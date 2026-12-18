@@ -283,6 +283,26 @@ mod tests {
     }
 
     #[tokio::test]
+    async fn releases_capacity_of_cancelled_requests() {
+        let hasher = PasswordHasher::new(NonZeroUsize::MIN, 1, MAX_WAIT);
+        let busy_worker = Arc::clone(&hasher.workers).acquire_owned().await.unwrap();
+        let waiting = tokio::spawn({
+            let hasher = hasher.clone();
+            async move { hasher.hash_password(password()).await }
+        });
+        while hasher.admissions.available_permits() > 1 {
+            tokio::task::yield_now().await;
+        }
+
+        waiting.abort();
+        assert!(waiting.await.unwrap_err().is_cancelled());
+        drop(busy_worker);
+
+        assert_eq!(hasher.admissions.available_permits(), 2);
+        assert!(hasher.hash_password(password()).await.is_ok());
+    }
+
+    #[tokio::test]
     async fn accepts_new_requests_once_capacity_is_free() {
         let hasher = PasswordHasher::new(NonZeroUsize::MIN, 0, MAX_WAIT);
 

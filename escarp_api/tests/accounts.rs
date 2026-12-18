@@ -6,8 +6,9 @@ use std::{borrow::Cow, future::Future, num::NonZeroUsize, path::Path, pin::Pin, 
 
 use escarp_api::{
     accounts::{
-        IdentityId, PasswordHasher, PublicProfile, RegisterUserError, Registration, Username,
-        find_public_profile_by_username, register_user,
+        ConfirmEmailVerificationError, IdentityId, PasswordHasher, PublicProfile,
+        RegisterUserError, Registration, Username, confirm_email_verification,
+        find_public_profile_by_username, issue_email_verification, register_user,
     },
     database,
 };
@@ -23,6 +24,7 @@ const UNIQUE_VIOLATION: &str = "23505";
 const PASSWORD: &str = "correct horse battery staple";
 const RESERVATION_PERIOD: Duration = Duration::from_secs(24 * 3600);
 const FIRST_AUTH_MIGRATION: i64 = 20261218140000;
+const VERIFIED_EMAIL_UNIQUENESS_MIGRATION: i64 = 20261218150000;
 
 fn password_hasher() -> PasswordHasher {
     PasswordHasher::new(NonZeroUsize::new(4).unwrap(), 16, Duration::from_secs(30))
@@ -589,4 +591,49 @@ async fn auth_migrations_preserve_existing_accounts(pool: PgPool) {
 
     let result = register(&pool, "jane", "other@example.com").await;
     assert!(matches!(result, Err(RegisterUserError::UsernameTaken)));
+}
+
+#[sqlx::test(migrations = false)]
+async fn verified_addresses_stay_exclusive_after_relaxing_email_uniqueness(pool: PgPool) {
+    Migrator::new(MigrationsBefore(VERIFIED_EMAIL_UNIQUENESS_MIGRATION))
+        .await
+        .unwrap()
+        .run(&pool)
+        .await
+        .unwrap();
+    let jane = IdentityId::generate();
+    for statement in [
+        "INSERT INTO identities (id, kind, username) VALUES ($1, 'user', 'jane')",
+        "INSERT INTO users (id) VALUES ($1)",
+        "INSERT INTO profiles (identity_id, display_name) VALUES ($1, 'Jane')",
+        "INSERT INTO user_emails (id, user_id, address, normalized_address, is_primary, verified_at)
+         VALUES (gen_random_uuid(), $1, 'jane@example.com', 'jane@example.com', true, now())",
+    ] {
+        sqlx::query(statement)
+            .bind(jane)
+            .execute(&pool)
+            .await
+            .unwrap();
+    }
+
+    database::run_migrations(&pool).await.unwrap();
+
+    let john = register_new_user(&pool, "john", "Jane@Example.com").await;
+    let token = issue_email_verification(&pool, john, Duration::from_secs(3600))
+        .await
+        .unwrap();
+    let result = confirm_email_verification(&pool, token.as_str()).await;
+
+    assert!(matches!(
+        result,
+        Err(ConfirmEmailVerificationError::EmailAddressTaken)
+    ));
+    let verified_owners: Vec<IdentityId> = sqlx::query_scalar(
+        "SELECT user_id FROM user_emails
+         WHERE normalized_address = 'jane@example.com' AND verified_at IS NOT NULL",
+    )
+    .fetch_all(&pool)
+    .await
+    .unwrap();
+    assert_eq!(verified_owners, [jane]);
 }

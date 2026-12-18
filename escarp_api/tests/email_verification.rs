@@ -280,7 +280,60 @@ async fn an_address_can_be_verified_by_one_account_only(pool: PgPool) {
         result,
         Err(ConfirmEmailVerificationError::EmailAddressTaken)
     ));
+    assert_eq!(verification_state(&pool, jane).await, Some(VERIFIED));
     assert_eq!(verification_state(&pool, john).await, Some(PENDING));
+    assert_eq!(count_tokens(&pool).await, 1);
+}
+
+#[sqlx::test(migrations = "../migrations")]
+async fn failed_confirmations_leave_no_partial_state(pool: PgPool) {
+    let id = register(&pool, "jane", "jane@example.com").await.unwrap();
+    let token = issue(&pool, id).await;
+    sqlx::raw_sql(
+        "CREATE FUNCTION reject_user_updates() RETURNS trigger LANGUAGE plpgsql AS $$
+         BEGIN RAISE EXCEPTION 'rejected'; END $$;
+         CREATE TRIGGER reject_user_updates BEFORE UPDATE ON users
+         FOR EACH ROW EXECUTE FUNCTION reject_user_updates();",
+    )
+    .execute(&pool)
+    .await
+    .unwrap();
+
+    let failed = confirm_email_verification(&pool, token.as_str()).await;
+
+    assert!(matches!(
+        failed,
+        Err(ConfirmEmailVerificationError::Database(_))
+    ));
+    assert_eq!(verification_state(&pool, id).await, Some(PENDING));
+    assert_eq!(count_tokens(&pool).await, 1);
+
+    sqlx::query("DROP TRIGGER reject_user_updates ON users")
+        .execute(&pool)
+        .await
+        .unwrap();
+    let retried = confirm_email_verification(&pool, token.as_str()).await;
+    assert_eq!(retried.unwrap(), id);
+}
+
+#[sqlx::test(migrations = "../migrations")]
+async fn concurrent_confirmations_with_one_token_succeed_once(pool: PgPool) {
+    let id = register(&pool, "jane", "jane@example.com").await.unwrap();
+    let token = issue(&pool, id).await;
+
+    let (first, second) = tokio::join!(
+        confirm_email_verification(&pool, token.as_str()),
+        confirm_email_verification(&pool, token.as_str()),
+    );
+
+    let results = [first, second];
+    assert_eq!(results.iter().filter(|result| result.is_ok()).count(), 1);
+    assert!(
+        results
+            .iter()
+            .any(|result| matches!(result, Err(ConfirmEmailVerificationError::InvalidToken)))
+    );
+    assert_eq!(verification_state(&pool, id).await, Some(VERIFIED));
 }
 
 #[sqlx::test(migrations = "../migrations")]
