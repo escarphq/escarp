@@ -879,6 +879,60 @@ paths:
         "403":
           $ref: "#/components/responses/PermissionDenied"
   /api/v1/articles:
+    get:
+      operationId: listArticles
+      summary: List published articles
+      description: >
+        Returns published articles without their documents, most recently
+        updated first; articles updated at the same time are ordered by
+        identifier. Pass `next_cursor` as `cursor` to request the following
+        page. An article that is updated while a client pages through the list
+        moves to the front, so it may be skipped or listed twice.
+      tags: [articles]
+      parameters:
+        - name: cursor
+          in: query
+          description: An opaque value returned as `next_cursor`.
+          schema:
+            type: string
+        - name: limit
+          in: query
+          schema:
+            type: integer
+            minimum: 1
+            maximum: 100
+            default: 50
+        - $ref: "#/components/parameters/IfNoneMatch"
+      responses:
+        "200":
+          description: A page of articles.
+          headers:
+            Cache-Control:
+              $ref: "#/components/headers/PublicCacheControl"
+            ETag:
+              $ref: "#/components/headers/ETag"
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [articles, next_cursor]
+                properties:
+                  articles:
+                    type: array
+                    items:
+                      $ref: "#/components/schemas/ArticleSummary"
+                  next_cursor:
+                    type: [string, "null"]
+        "304":
+          $ref: "#/components/responses/NotModified"
+        "400":
+          description: >
+            Invalid query parameters. Codes: `invalid_query`, `invalid_cursor`,
+            `invalid_limit`.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
     post:
       operationId: createArticle
       summary: Create an article
@@ -901,7 +955,8 @@ paths:
                   type: string
                   pattern: "^[a-z0-9]+(-[a-z0-9]+)*$"
                   maxLength: 100
-                  description: Must not have the form of a UUID.
+                  description: >
+                    Must not have the form of a UUID and must not be `random`.
                 summary:
                   $ref: "#/components/schemas/RevisionSummary"
                 document:
@@ -943,6 +998,46 @@ paths:
           $ref: "#/components/responses/ArticleWriteLimited"
         "503":
           $ref: "#/components/responses/DocumentWritesBusy"
+  /api/v1/articles/random:
+    get:
+      operationId: getRandomArticle
+      summary: Pick a random article
+      description: >
+        Returns the identifier and slug of a randomly chosen published
+        article. Every request picks again.
+      tags: [articles]
+      responses:
+        "200":
+          description: A random article.
+          headers:
+            Cache-Control:
+              $ref: "#/components/headers/NoStore"
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [article]
+                properties:
+                  article:
+                    type: object
+                    required: [id, slug]
+                    properties:
+                      id:
+                        type: string
+                        format: uuid
+                      slug:
+                        type: string
+                        pattern: "^[a-z0-9]+(-[a-z0-9]+)*$"
+                        maxLength: 100
+        "404":
+          description: "No article has been published yet. Code: `not_found`."
+          headers:
+            Cache-Control:
+              $ref: "#/components/headers/NoStore"
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
   /api/v1/articles/{article}:
     get:
       operationId: getArticle
@@ -975,8 +1070,9 @@ paths:
       operationId: listArticleRevisions
       summary: List the revisions of an article
       description: >
-        Returns revision metadata, newest first. Pass `next_cursor` as `cursor`
-        to request the following page.
+        Returns revision metadata, newest first, together with the current
+        revision and title of the article on every page. Pass `next_cursor` as
+        `cursor` to request the following page.
       tags: [articles]
       parameters:
         - $ref: "#/components/parameters/Article"
@@ -1006,8 +1102,15 @@ paths:
             application/json:
               schema:
                 type: object
-                required: [revisions, next_cursor]
+                required: [head_revision_id, title, revisions, next_cursor]
                 properties:
+                  head_revision_id:
+                    type: string
+                    format: uuid
+                    description: The current revision of the article.
+                  title:
+                    type: string
+                    description: The title of the current revision.
                   revisions:
                     type: array
                     items:
@@ -1992,6 +2095,30 @@ components:
           $ref: "#/components/schemas/Revision"
         document:
           $ref: "#/components/schemas/Document"
+    ArticleSummary:
+      type: object
+      required: [id, slug, title, created_at, updated_at, revision]
+      properties:
+        id:
+          type: string
+          format: uuid
+        slug:
+          type: string
+          pattern: "^[a-z0-9]+(-[a-z0-9]+)*$"
+          maxLength: 100
+        title:
+          type: string
+          description: The title of the current revision.
+        created_at:
+          type: string
+          format: date-time
+          description: When the first revision was published.
+        updated_at:
+          type: string
+          format: date-time
+          description: When the current revision was published.
+        revision:
+          $ref: "#/components/schemas/Revision"
     Revision:
       type: object
       required: [id, parent_id, author, summary, created_at]
