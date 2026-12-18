@@ -95,6 +95,15 @@ The API is configured through environment variables:
 | `ESCARP_SMTP_URL`                                  | required for `smtp`            |
 | `ESCARP_EMAIL_VERIFICATION_HASH_KEY`               | required for `file` and `smtp` |
 | `ESCARP_EMAIL_VERIFICATION_RESEND_QUEUE_CAPACITY`  | `100`                          |
+| `ESCARP_SESSION_IDLE_TIMEOUT_SECONDS`              | `604800` (7 days)              |
+| `ESCARP_SESSION_LIFETIME_SECONDS`                  | `2592000` (30 days)            |
+| `ESCARP_SESSION_MAX_PER_USER`                      | `100`                          |
+| `ESCARP_SESSION_COOKIE_SECURE`                     | `true`                         |
+| `ESCARP_SESSION_CLEANUP_INTERVAL_SECONDS`          | `600`                          |
+| `ESCARP_LOGIN_RATE_LIMIT_REQUESTS`                 | `20`                           |
+| `ESCARP_LOGIN_RATE_LIMIT_WINDOW_SECONDS`           | `300`                          |
+| `ESCARP_LOGIN_IDENTIFIER_LIMIT`                    | `10`                           |
+| `ESCARP_LOGIN_IDENTIFIER_LIMIT_WINDOW_SECONDS`     | `900`                          |
 | `RUST_LOG`                                         | `info`                         |
 
 `ESCARP_TRUSTED_PROXIES` is a comma-separated list of IP addresses or networks
@@ -116,6 +125,19 @@ are retried with increasing delays before delivery is abandoned; a resend
 request queues a new one. The per-client rate limits and the queue of resend
 lookups are held in memory per instance; a full queue is answered with
 `503 service_busy`.
+
+Logging in with a username or verified email address starts a server-side
+session. Only the SHA-256 hash of the session token is stored; the token itself
+is sent in the HttpOnly cookie `__Host-escarp_session`. A session expires after
+`ESCARP_SESSION_IDLE_TIMEOUT_SECONDS` without activity and at the latest after
+`ESCARP_SESSION_LIFETIME_SECONDS`. Logging in beyond
+`ESCARP_SESSION_MAX_PER_USER` revokes the least recently used sessions.
+State-changing requests authenticated by the cookie must send the session's
+CSRF token in the `X-CSRF-Token` header. Login attempts are limited per client
+and per identifier; both limits are held in memory per instance. Set
+`ESCARP_SESSION_COOKIE_SECURE=false` only for local development over plain
+HTTP on hosts other than `localhost`; the cookie is then named
+`escarp_session`.
 
 Delivery records identify recipients by an HMAC-SHA-256 of the address, keyed
 with `ESCARP_EMAIL_VERIFICATION_HASH_KEY` (at least 32 bytes, hex-encoded, for
