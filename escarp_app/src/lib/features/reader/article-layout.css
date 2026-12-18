@@ -82,18 +82,30 @@
 	}
 
 	.article-document .free-compact .canvas {
-		aspect-ratio: var(--compact-canvas-width) / var(--compact-canvas-height);
+		display: grid;
+		grid-template: auto / minmax(0, 1fr);
+		min-height: calc(var(--compact-canvas-height) * var(--canvas-unit));
+		overflow-x: clip;
+	}
+
+	.article-document .free-compact .canvas section {
+		display: grid;
+		grid-area: 1 / 1;
+		grid-template-rows: subgrid;
+		grid-template-columns: subgrid;
 	}
 
 	.article-document .free-compact .frame {
-		position: absolute;
-		top: calc(var(--compact-y) * var(--canvas-unit));
-		left: calc(var(--compact-x) * var(--canvas-unit));
+		grid-area: 1 / 1;
+		align-self: start;
+		justify-self: start;
 		z-index: var(--compact-z);
 		width: calc(var(--compact-width) * var(--canvas-unit));
 		max-width: none;
 		min-height: calc(var(--compact-height) * var(--canvas-unit));
 		margin: 0;
+		margin-top: calc(var(--compact-y) * var(--canvas-unit));
+		margin-left: calc(var(--compact-x) * var(--canvas-unit));
 		rotate: calc(var(--compact-rotation) * 1deg);
 	}
 
@@ -110,18 +122,30 @@
 	}
 
 	.article-document .free-medium .canvas {
-		aspect-ratio: var(--medium-canvas-width) / var(--medium-canvas-height);
+		display: grid;
+		grid-template: auto / minmax(0, 1fr);
+		min-height: calc(var(--medium-canvas-height) * var(--canvas-unit));
+		overflow-x: clip;
+	}
+
+	.article-document .free-medium .canvas section {
+		display: grid;
+		grid-area: 1 / 1;
+		grid-template-rows: subgrid;
+		grid-template-columns: subgrid;
 	}
 
 	.article-document .free-medium .frame {
-		position: absolute;
-		top: calc(var(--medium-y) * var(--canvas-unit));
-		left: calc(var(--medium-x) * var(--canvas-unit));
+		grid-area: 1 / 1;
+		align-self: start;
+		justify-self: start;
 		z-index: var(--medium-z);
 		width: calc(var(--medium-width) * var(--canvas-unit));
 		max-width: none;
 		min-height: calc(var(--medium-height) * var(--canvas-unit));
 		margin: 0;
+		margin-top: calc(var(--medium-y) * var(--canvas-unit));
+		margin-left: calc(var(--medium-x) * var(--canvas-unit));
 		rotate: calc(var(--medium-rotation) * 1deg);
 	}
 
@@ -142,18 +166,30 @@
 	}
 
 	.article-document .free-wide .canvas {
-		aspect-ratio: var(--wide-canvas-width) / var(--wide-canvas-height);
+		display: grid;
+		grid-template: auto / minmax(0, 1fr);
+		min-height: calc(var(--wide-canvas-height) * var(--canvas-unit));
+		overflow-x: clip;
+	}
+
+	.article-document .free-wide .canvas section {
+		display: grid;
+		grid-area: 1 / 1;
+		grid-template-rows: subgrid;
+		grid-template-columns: subgrid;
 	}
 
 	.article-document .free-wide .frame {
-		position: absolute;
-		top: calc(var(--wide-y) * var(--canvas-unit));
-		left: calc(var(--wide-x) * var(--canvas-unit));
+		grid-area: 1 / 1;
+		align-self: start;
+		justify-self: start;
 		z-index: var(--wide-z);
 		width: calc(var(--wide-width) * var(--canvas-unit));
 		max-width: none;
 		min-height: calc(var(--wide-height) * var(--canvas-unit));
 		margin: 0;
+		margin-top: calc(var(--wide-y) * var(--canvas-unit));
+		margin-left: calc(var(--wide-x) * var(--canvas-unit));
 		rotate: calc(var(--wide-rotation) * 1deg);
 	}
 
