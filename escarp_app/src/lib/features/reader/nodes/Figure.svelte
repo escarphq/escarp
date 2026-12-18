@@ -18,7 +18,7 @@
 	const priority = $derived(context.priorityFigureId === id);
 </script>
 
-<Frame frames={node.frames} layouts={context.layouts} kind="aside">
+<Frame {id} frames={node.frames} layouts={context.layouts} kind="aside">
 	<figure class="figure">
 		{#if media}
 			<img
