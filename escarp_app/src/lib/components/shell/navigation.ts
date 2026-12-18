@@ -10,7 +10,6 @@ export interface NavigationItem {
 }
 
 export const NAVIGATION_ITEMS = [
-	{ label: 'Subjects', href: '/#subjects' },
 	{ label: 'Random article', href: '/random' }
 ] as const satisfies readonly NavigationItem[];
 
