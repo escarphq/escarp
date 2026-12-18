@@ -4,6 +4,7 @@
 
 mod drafts;
 mod fixtures;
+mod groups;
 mod reader_fixtures;
 mod reading;
 mod serialization;
