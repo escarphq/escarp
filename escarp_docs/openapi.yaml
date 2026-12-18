@@ -1233,6 +1233,350 @@ paths:
           $ref: "#/components/responses/NotModified"
         "404":
           $ref: "#/components/responses/NotFound"
+  /api/v1/drafts:
+    get:
+      operationId: listDrafts
+      summary: List the drafts of the authenticated account
+      description: >
+        Returns the drafts of the account, most recently changed first,
+        without their documents. The list is bounded by the draft limit of the
+        account and therefore not paginated. Drafts are private: no account,
+        including administrators, can read the drafts of another account. Every
+        draft response, including errors, is sent with
+        `Cache-Control: no-store`.
+      tags: [drafts]
+      security:
+        - sessionCookie: []
+      parameters:
+        - name: article
+          in: query
+          description: Only return the draft of this article.
+          schema:
+            type: string
+            format: uuid
+      responses:
+        "200":
+          description: The drafts of the account.
+          headers:
+            Cache-Control:
+              $ref: "#/components/headers/NoStore"
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [drafts]
+                properties:
+                  drafts:
+                    type: array
+                    items:
+                      $ref: "#/components/schemas/DraftMetadata"
+        "400":
+          description: "The query is malformed. Code: `invalid_query`."
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+        "401":
+          $ref: "#/components/responses/Unauthenticated"
+    post:
+      operationId: createDraft
+      summary: Create a draft
+      description: >
+        Creates a private draft of a new article, or of an existing article
+        based on one of its revisions. An account has at most one draft per
+        existing article and any number of drafts for new articles, within its
+        draft limit and quota of stored bytes. Drafts are validated less
+        strictly than publications: blank headings, missing alternative text,
+        citations of unknown sources and facts without entries are reported as
+        diagnostics instead of errors. Every other rule applies unchanged.
+        A figure may only reference media of the account that is uploaded,
+        being processed or ready, or public media.
+      tags: [drafts]
+      security:
+        - sessionCookie: []
+          csrfToken: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [kind, document]
+              properties:
+                kind:
+                  type: string
+                  const: article
+                article_id:
+                  type: string
+                  format: uuid
+                  description: >
+                    The article to edit. Requires `base_revision_id`; omit
+                    both for a new article.
+                base_revision_id:
+                  type: string
+                  format: uuid
+                  description: A revision of `article_id`.
+                slug:
+                  type: string
+                  description: The planned slug of a new article.
+                document:
+                  $ref: "#/components/schemas/Document"
+      responses:
+        "201":
+          description: The draft was created.
+          headers:
+            Location:
+              description: Path of the draft.
+              schema:
+                type: string
+            Cache-Control:
+              $ref: "#/components/headers/NoStore"
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/SavedDraft"
+        "400":
+          description: >
+            Invalid input. Codes: `invalid_request_body`, `invalid_draft_kind`,
+            `invalid_draft_target`, `invalid_base_revision`, `invalid_slug`,
+            `unavailable_media` and the document validation codes.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+        "401":
+          $ref: "#/components/responses/Unauthenticated"
+        "403":
+          $ref: "#/components/responses/CsrfTokenInvalid"
+        "409":
+          description: >
+            The account already has a draft of this article (`draft_exists`,
+            with `details.draft_id`), or the draft limit or quota is exhausted
+            (`draft_quota_exceeded`, with `details.drafts`,
+            `details.stored_bytes`, `details.draft_limit` and
+            `details.quota_bytes`).
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+        "413":
+          $ref: "#/components/responses/PayloadTooLarge"
+        "429":
+          $ref: "#/components/responses/DraftWriteLimited"
+        "503":
+          $ref: "#/components/responses/DraftDocumentsBusy"
+  /api/v1/drafts/{draft_id}:
+    parameters:
+      - $ref: "#/components/parameters/DraftId"
+    get:
+      operationId: getDraft
+      summary: Get a draft
+      description: >
+        Returns a draft of the account with its document and current
+        diagnostics. Drafts of other accounts are reported as not found.
+      tags: [drafts]
+      security:
+        - sessionCookie: []
+      responses:
+        "200":
+          description: The draft.
+          headers:
+            Cache-Control:
+              $ref: "#/components/headers/NoStore"
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Draft"
+        "401":
+          $ref: "#/components/responses/Unauthenticated"
+        "404":
+          $ref: "#/components/responses/NotFound"
+        "409":
+          $ref: "#/components/responses/DraftPublished"
+        "503":
+          $ref: "#/components/responses/DraftDocumentsBusy"
+    put:
+      operationId: saveDraft
+      summary: Save a draft
+      description: >
+        Replaces the document of a draft if `version` is its current version
+        and returns the next version. A draft of an existing article may move
+        to another revision of the same article with `base_revision_id`; a
+        draft of a new article may change its planned `slug`. The article of a
+        draft never changes. References to media that was removed after it
+        was first referenced stay allowed; new references follow the rules of
+        creating a draft.
+      tags: [drafts]
+      security:
+        - sessionCookie: []
+          csrfToken: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [version, document]
+              properties:
+                version:
+                  type: integer
+                  minimum: 1
+                document:
+                  $ref: "#/components/schemas/Document"
+                base_revision_id:
+                  type: string
+                  format: uuid
+                slug:
+                  type: string
+      responses:
+        "200":
+          description: The draft was saved.
+          headers:
+            Cache-Control:
+              $ref: "#/components/headers/NoStore"
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/SavedDraft"
+        "400":
+          description: >
+            Invalid input. Codes: `invalid_request_body`, `invalid_version`,
+            `invalid_draft_target`, `invalid_base_revision`, `invalid_slug`,
+            `unavailable_media` and the document validation codes.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+        "401":
+          $ref: "#/components/responses/Unauthenticated"
+        "403":
+          $ref: "#/components/responses/CsrfTokenInvalid"
+        "404":
+          $ref: "#/components/responses/NotFound"
+        "409":
+          description: >
+            The draft has a newer version (`draft_conflict`, with
+            `details.current_version`), was published (`draft_published`), or
+            the quota is exhausted (`draft_quota_exceeded`).
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+        "413":
+          $ref: "#/components/responses/PayloadTooLarge"
+        "429":
+          $ref: "#/components/responses/DraftWriteLimited"
+        "503":
+          $ref: "#/components/responses/DraftDocumentsBusy"
+    delete:
+      operationId: deleteDraft
+      summary: Delete a draft
+      tags: [drafts]
+      security:
+        - sessionCookie: []
+          csrfToken: []
+      parameters:
+        - name: version
+          in: query
+          required: true
+          description: The current version of the draft.
+          schema:
+            type: integer
+            minimum: 1
+      responses:
+        "204":
+          description: The draft was deleted.
+          headers:
+            Cache-Control:
+              $ref: "#/components/headers/NoStore"
+        "400":
+          description: "The version is missing or invalid. Code: `invalid_version`."
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+        "401":
+          $ref: "#/components/responses/Unauthenticated"
+        "403":
+          $ref: "#/components/responses/CsrfTokenInvalid"
+        "404":
+          $ref: "#/components/responses/NotFound"
+        "409":
+          description: >
+            The draft has a newer version (`draft_conflict`) or was published
+            (`draft_published`).
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+  /api/v1/drafts/{draft_id}/publish:
+    parameters:
+      - $ref: "#/components/parameters/DraftId"
+    post:
+      operationId: publishDraft
+      summary: Publish a draft
+      description: >
+        Publishes the stored document of the draft at `version` as a new
+        article or as a revision of its article, and deletes the draft in the
+        same transaction. Publication applies exactly the validation, unknown
+        content, media and limit rules of publishing directly. A failed
+        publication keeps the draft unchanged. Repeating a successful request
+        with the same `version` and `summary` returns the original result
+        without publishing again, for 7 days; a different request gets
+        `draft_published`.
+      tags: [drafts]
+      security:
+        - sessionCookie: []
+          csrfToken: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [version]
+              properties:
+                version:
+                  type: integer
+                  minimum: 1
+                summary:
+                  $ref: "#/components/schemas/RevisionSummary"
+      responses:
+        "201":
+          $ref: "#/components/responses/ArticlePublished"
+        "400":
+          description: >
+            Invalid input or a document that cannot be published. Codes:
+            `invalid_request_body`, `invalid_version`, `invalid_summary`,
+            `slug_required`, `invalid_slug`, `invalid_title`,
+            `unknown_content`, `unavailable_media` and the document validation
+            codes.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+        "401":
+          $ref: "#/components/responses/Unauthenticated"
+        "403":
+          $ref: "#/components/responses/CsrfTokenInvalid"
+        "404":
+          $ref: "#/components/responses/NotFound"
+        "409":
+          description: >
+            The draft has a newer version (`draft_conflict`), was published by
+            a different request (`draft_published`), its base revision is no
+            longer current (`revision_conflict`, with
+            `details.head_revision_id`), the slug is taken (`slug_taken`), or
+            referenced media is not ready (`media_not_ready`) or not released
+            (`media_not_released`).
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+        "429":
+          $ref: "#/components/responses/ArticleWriteLimited"
+        "503":
+          $ref: "#/components/responses/DocumentWritesBusy"
   /api/v1/account/profile:
     get:
       operationId: getOwnProfile
@@ -1831,6 +2175,13 @@ components:
       schema:
         type: string
         format: uuid
+    DraftId:
+      name: draft_id
+      in: path
+      required: true
+      schema:
+        type: string
+        format: uuid
     IfNoneMatch:
       name: If-None-Match
       in: header
@@ -2315,6 +2666,94 @@ components:
       properties:
         media:
           $ref: "#/components/schemas/Media"
+    DraftMetadata:
+      type: object
+      required:
+        - id
+        - kind
+        - version
+        - article_id
+        - base_revision_id
+        - slug
+        - title
+        - created_at
+        - updated_at
+      properties:
+        id:
+          type: string
+          format: uuid
+        kind:
+          type: string
+          const: article
+        version:
+          type: integer
+          minimum: 1
+          description: Increases with every save.
+        article_id:
+          type: [string, "null"]
+          format: uuid
+          description: The edited article, or null for a new article.
+        base_revision_id:
+          type: [string, "null"]
+          format: uuid
+          description: The revision the draft is based on.
+        slug:
+          type: [string, "null"]
+          description: The planned slug of a new article.
+        title:
+          type: string
+          description: Plain text of the title heading, at most 300 characters.
+        created_at:
+          type: string
+          format: date-time
+        updated_at:
+          type: string
+          format: date-time
+    Diagnostic:
+      type: object
+      required: [code, location]
+      properties:
+        code:
+          type: string
+          description: >
+            `invalid_text` (blank heading), `invalid_figure` (missing
+            alternative text), `unknown_source` or `invalid_node` (facts
+            without entries).
+        location:
+          type: [string, "null"]
+          format: uuid
+    Diagnostics:
+      type: object
+      required: [diagnostics, diagnostics_truncated]
+      properties:
+        diagnostics:
+          type: array
+          maxItems: 100
+          description: >
+            Rules that publication would enforce, in reading order, then by
+            code.
+          items:
+            $ref: "#/components/schemas/Diagnostic"
+        diagnostics_truncated:
+          type: boolean
+    SavedDraft:
+      allOf:
+        - type: object
+          required: [draft]
+          properties:
+            draft:
+              $ref: "#/components/schemas/DraftMetadata"
+        - $ref: "#/components/schemas/Diagnostics"
+    Draft:
+      allOf:
+        - type: object
+          required: [draft, document]
+          properties:
+            draft:
+              $ref: "#/components/schemas/DraftMetadata"
+            document:
+              $ref: "#/components/schemas/Document"
+        - $ref: "#/components/schemas/Diagnostics"
     Error:
       type: object
       required: [error]
@@ -2332,7 +2771,8 @@ components:
               description: >
                 Machine-readable context for some codes, such as
                 `head_revision_id` for `revision_conflict`, `location` for
-                document errors or `media_id` for media references.
+                document errors, `media_id` for media references or
+                `current_version` for `draft_conflict`.
               properties:
                 head_revision_id:
                   type: string
@@ -2345,6 +2785,25 @@ components:
                   format: uuid
                 field:
                   type: string
+                current_version:
+                  type: integer
+                draft_id:
+                  type: string
+                  format: uuid
+                article_id:
+                  type: string
+                  format: uuid
+                revision_id:
+                  type: string
+                  format: uuid
+                drafts:
+                  type: integer
+                stored_bytes:
+                  type: integer
+                draft_limit:
+                  type: integer
+                quota_bytes:
+                  type: integer
   headers:
     RetryAfter:
       description: Seconds to wait before retrying.
@@ -2391,6 +2850,43 @@ components:
       headers:
         Retry-After:
           $ref: "#/components/headers/RetryAfter"
+      content:
+        application/json:
+          schema:
+            $ref: "#/components/schemas/Error"
+    DraftWriteLimited:
+      description: >
+        The account has created, saved or deleted too many drafts within the
+        configured window. Code: `rate_limited`.
+      headers:
+        Retry-After:
+          $ref: "#/components/headers/RetryAfter"
+        Cache-Control:
+          $ref: "#/components/headers/NoStore"
+      content:
+        application/json:
+          schema:
+            $ref: "#/components/schemas/Error"
+    DraftDocumentsBusy:
+      description: >
+        The server is processing as many draft documents as it allows at once.
+        Code: `service_busy`.
+      headers:
+        Retry-After:
+          $ref: "#/components/headers/RetryAfter"
+        Cache-Control:
+          $ref: "#/components/headers/NoStore"
+      content:
+        application/json:
+          schema:
+            $ref: "#/components/schemas/Error"
+    DraftPublished:
+      description: >
+        The draft was published and no longer exists. Code: `draft_published`,
+        with the result in `details.article_id` and `details.revision_id`.
+      headers:
+        Cache-Control:
+          $ref: "#/components/headers/NoStore"
       content:
         application/json:
           schema:
