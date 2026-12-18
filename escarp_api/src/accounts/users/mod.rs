@@ -6,5 +6,5 @@ mod repository;
 mod service;
 
 pub use email::{EmailAddress, EmailAddressError};
-pub(super) use repository::reclaim_expired_registrations;
+pub(super) use repository::reclaim_expired_registration;
 pub(super) use service::{CreateUserError, NewUser, create_user};

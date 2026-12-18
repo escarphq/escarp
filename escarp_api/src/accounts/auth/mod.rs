@@ -7,6 +7,4 @@ mod repository;
 
 pub(crate) use handlers::{AuthState, routes};
 pub use password::{Password, PasswordError, PasswordHasher, PasswordHashingError};
-pub use registration::{
-    RegisterUserError, Registration, RegistrationError, RegistrationOutcome, register_user,
-};
+pub use registration::{RegisterUserError, Registration, RegistrationError, register_user};

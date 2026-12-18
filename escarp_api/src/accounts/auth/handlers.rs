@@ -12,9 +12,7 @@ use serde::{Deserialize, Serialize};
 
 use super::{
     password::{PasswordHasher, PasswordHashingError},
-    registration::{
-        RegisterUserError, Registration, RegistrationError, RegistrationOutcome, register_user,
-    },
+    registration::{RegisterUserError, Registration, RegistrationError, register_user},
 };
 use crate::{
     accounts::UsernameError, config::RegistrationConfig, error::ApiError, rate_limit::RateLimiter,
@@ -93,36 +91,24 @@ async fn register(
     )
     .map_err(reject_registration)?;
 
-    let outcome = register_user(
+    let id = register_user(
         &state.db,
         &state.auth.password_hasher,
         registration,
         state.auth.reservation_period,
     )
-    .await;
-    match outcome {
-        Ok(RegistrationOutcome::Registered(id)) => {
-            tracing::info!(identity_id = %id.as_uuid(), "user registered");
+    .await
+    .map_err(|error| match error {
+        RegisterUserError::UsernameTaken => {
+            ApiError::conflict("username_taken", "username is already taken")
         }
-        Ok(RegistrationOutcome::EmailAlreadyRegistered) => {
-            tracing::info!("registration ignored for an already registered email address");
-        }
-        Err(RegisterUserError::UsernameTaken) => {
-            return Err(ApiError::conflict(
-                "username_taken",
-                "username is already taken",
-            ));
-        }
-        Err(RegisterUserError::PasswordHashing(PasswordHashingError::Busy)) => {
-            return Err(ApiError::ServiceBusy {
-                retry_after: state.auth.hashing_retry_after,
-            });
-        }
-        Err(error) => return Err(ApiError::internal(error)),
-    }
+        RegisterUserError::PasswordHashing(PasswordHashingError::Busy) => ApiError::ServiceBusy {
+            retry_after: state.auth.hashing_retry_after,
+        },
+        error => ApiError::internal(error),
+    })?;
+    tracing::info!(identity_id = %id.as_uuid(), "user registered");
 
-    // Both outcomes share one response so that registered email addresses
-    // cannot be discovered through this endpoint.
     Ok((
         StatusCode::ACCEPTED,
         Json(RegisterResponse {
