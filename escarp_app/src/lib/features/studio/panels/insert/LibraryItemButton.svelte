@@ -92,7 +92,7 @@
 	}
 
 	.tile {
-		--tile-preview-ratio: 8 / 5;
+		--tile-preview-ratio: 19 / 12;
 		--tile-disabled-opacity: 0.7;
 
 		display: grid;
@@ -130,7 +130,7 @@
 	}
 
 	.tile[aria-disabled] .preview {
-		color: var(--studio-text-subtle);
+		color: var(--studio-text-muted);
 	}
 
 	.tile[aria-disabled] .preview :global(.block-preview) {

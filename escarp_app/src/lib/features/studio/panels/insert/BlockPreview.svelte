@@ -1,6 +1,6 @@
 <!-- SPDX-License-Identifier: AGPL-3.0-only -->
 <script lang="ts">
-	import { PREVIEW_HEIGHT, PREVIEW_WIDTH, type PreviewMark } from './previews.ts';
+	import { PREVIEW_VIEW_BOX, type PreviewMark } from './previews.ts';
 
 	interface Props {
 		marks: readonly PreviewMark[];
@@ -11,7 +11,7 @@
 
 <svg
 	class="block-preview"
-	viewBox="0 0 {PREVIEW_WIDTH} {PREVIEW_HEIGHT}"
+	viewBox="{PREVIEW_VIEW_BOX.x} {PREVIEW_VIEW_BOX.y} {PREVIEW_VIEW_BOX.width} {PREVIEW_VIEW_BOX.height}"
 	preserveAspectRatio="xMidYMid meet"
 	aria-hidden="true"
 	focusable="false"
@@ -39,8 +39,8 @@
 
 <style>
 	.block-preview {
-		--preview-shade: 0.16;
-		--preview-ink: 0.42;
+		--preview-shade: 0.14;
+		--preview-ink: 0.5;
 		--preview-ink-strong: 0.8;
 		--preview-line: 0.4;
 		--preview-line-strong: 0.75;
