@@ -5,8 +5,9 @@ use std::{fmt, time::Duration};
 use sha2::{Digest, Sha256};
 use sqlx::PgPool;
 
+use super::EmailAddress;
 use super::repository::{self, MarkEmailVerifiedError};
-use crate::accounts::IdentityId;
+use crate::accounts::{IdentityId, Username};
 
 const TOKEN_BYTES: usize = 32;
 const HEX_DIGITS: &[u8; 16] = b"0123456789abcdef";
@@ -31,6 +32,12 @@ impl EmailVerificationToken {
     pub fn as_str(&self) -> &str {
         &self.0
     }
+
+    pub fn parse(input: &str) -> Option<Self> {
+        let valid =
+            input.len() == TOKEN_BYTES * 2 && input.bytes().all(|byte| HEX_DIGITS.contains(&byte));
+        valid.then(|| Self(input.to_owned()))
+    }
 }
 
 impl fmt::Debug for EmailVerificationToken {
@@ -43,10 +50,30 @@ fn hash_token(token: &str) -> [u8; 32] {
     Sha256::digest(token.as_bytes()).into()
 }
 
+fn hash_recipient(normalized_address: &str) -> [u8; 32] {
+    Sha256::digest(normalized_address.as_bytes()).into()
+}
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub struct EmailVerificationLimits {
+    pub per_recipient: u32,
+    pub per_account: u32,
+    pub window: Duration,
+}
+
+pub struct IssuedEmailVerification {
+    pub token: EmailVerificationToken,
+    pub recipient: String,
+    pub username: String,
+    pub expires_at_utc: String,
+}
+
 #[derive(Debug, thiserror::Error)]
 pub enum IssueEmailVerificationError {
     #[error("the account has no pending email verification")]
     NotPending,
+    #[error("too many verification emails were requested recently")]
+    LimitReached,
     #[error("failed to generate a verification token")]
     Random(#[source] getrandom::Error),
     #[error(transparent)]
@@ -63,23 +90,62 @@ pub enum ConfirmEmailVerificationError {
     Database(#[from] sqlx::Error),
 }
 
+// Every issued token counts against the limits before it is delivered, so
+// failed deliveries and retries cannot exceed them.
 pub async fn issue_email_verification(
     pool: &PgPool,
     user_id: IdentityId,
+    limits: &EmailVerificationLimits,
     validity: Duration,
-) -> Result<EmailVerificationToken, IssueEmailVerificationError> {
+) -> Result<IssuedEmailVerification, IssueEmailVerificationError> {
+    let mut transaction = pool.begin().await?;
+    let Some(target) =
+        repository::lock_pending_verification_target(&mut transaction, user_id).await?
+    else {
+        return Err(IssueEmailVerificationError::NotPending);
+    };
+
+    let recipient_hash = hash_recipient(&target.normalized_address);
+    repository::lock_recipient(&mut transaction, &recipient_hash).await?;
+    let recent = repository::count_recent_deliveries(
+        &mut transaction,
+        &recipient_hash,
+        user_id,
+        limits.window,
+    )
+    .await?;
+    if recent.to_recipient >= i64::from(limits.per_recipient)
+        || recent.to_account >= i64::from(limits.per_account)
+    {
+        return Err(IssueEmailVerificationError::LimitReached);
+    }
+
     let token = EmailVerificationToken::generate().map_err(IssueEmailVerificationError::Random)?;
-    let issued = repository::insert_email_verification_token(
-        pool,
+    repository::record_delivery(&mut transaction, &recipient_hash, user_id).await?;
+    let expires_at_utc = repository::insert_email_verification_token(
+        &mut transaction,
         &hash_token(token.as_str()),
+        target.email_id,
         user_id,
         validity,
     )
     .await?;
-    if !issued {
-        return Err(IssueEmailVerificationError::NotPending);
-    }
-    Ok(token)
+    transaction.commit().await?;
+
+    Ok(IssuedEmailVerification {
+        token,
+        recipient: target.address,
+        username: target.username,
+        expires_at_utc,
+    })
+}
+
+pub async fn find_pending_registration(
+    pool: &PgPool,
+    username: &Username,
+    email: &EmailAddress,
+) -> Result<Option<IdentityId>, sqlx::Error> {
+    repository::find_pending_registration(pool, username, email).await
 }
 
 // The account row is locked before the token is consumed, in the same order
@@ -145,6 +211,25 @@ mod tests {
 
         assert_ne!(hash.as_slice(), token.as_str().as_bytes());
         assert_eq!(hash, hash_token(token.as_str()));
+    }
+
+    #[test]
+    fn parses_only_well_formed_tokens() {
+        let token = EmailVerificationToken::generate().unwrap();
+
+        assert!(EmailVerificationToken::parse(token.as_str()).is_some());
+        for invalid in [
+            "",
+            "abc",
+            &token.as_str().to_uppercase(),
+            &format!("{}0", token.as_str()),
+            &"g".repeat(TOKEN_BYTES * 2),
+        ] {
+            assert!(
+                EmailVerificationToken::parse(invalid).is_none(),
+                "{invalid}"
+            );
+        }
     }
 
     #[test]

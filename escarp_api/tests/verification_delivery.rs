@@ -1,0 +1,298 @@
+// SPDX-License-Identifier: AGPL-3.0-only
+
+#![allow(clippy::unwrap_used)]
+
+mod common;
+
+use std::{fs, num::NonZeroUsize, path::PathBuf, time::Duration};
+
+use common::{decode_quoted_printable, token_from};
+use escarp_api::{
+    accounts::{
+        EmailVerificationLimits, IdentityId, IssueEmailVerificationError, PasswordHasher,
+        Registration, SendVerificationEmailError, VerificationEmailSettings,
+        confirm_email_verification, issue_email_verification, register_user,
+        send_verification_email,
+    },
+    config::{MailConfig, MailTransportConfig},
+    mail::Mailer,
+};
+use sqlx::PgPool;
+use uuid::Uuid;
+
+const PASSWORD: &str = "correct horse battery staple";
+const RESERVATION_PERIOD: Duration = Duration::from_secs(24 * 3600);
+const WINDOW: Duration = Duration::from_secs(3600);
+const APP_URL: &str = "https://escarp.test";
+
+struct Outbox {
+    directory: PathBuf,
+}
+
+impl Outbox {
+    fn new() -> Self {
+        let directory = std::env::temp_dir().join(format!("escarp-mail-{}", Uuid::now_v7()));
+        fs::create_dir_all(&directory).unwrap();
+        Self { directory }
+    }
+
+    fn mailer(&self) -> Mailer {
+        mailer_for(self.directory.clone())
+    }
+
+    fn messages(&self) -> Vec<String> {
+        fs::read_dir(&self.directory)
+            .unwrap()
+            .map(|entry| fs::read_to_string(entry.unwrap().path()).unwrap())
+            .collect()
+    }
+}
+
+impl Drop for Outbox {
+    fn drop(&mut self) {
+        let _ = fs::remove_dir_all(&self.directory);
+    }
+}
+
+fn mailer_for(directory: PathBuf) -> Mailer {
+    Mailer::from_config(&MailConfig {
+        transport: MailTransportConfig::File { directory },
+        sender: Some("Escarp <noreply@escarp.test>".to_owned()),
+    })
+    .unwrap()
+    .unwrap()
+}
+
+fn settings(per_recipient: u32, per_account: u32) -> VerificationEmailSettings {
+    VerificationEmailSettings {
+        public_app_url: APP_URL.to_owned(),
+        limits: limits(per_recipient, per_account),
+        token_validity: RESERVATION_PERIOD,
+    }
+}
+
+fn limits(per_recipient: u32, per_account: u32) -> EmailVerificationLimits {
+    EmailVerificationLimits {
+        per_recipient,
+        per_account,
+        window: WINDOW,
+    }
+}
+
+async fn register(pool: &PgPool, username: &str, email: &str) -> IdentityId {
+    let registration = Registration::parse(username, None, email, PASSWORD.to_owned()).unwrap();
+    let hasher = PasswordHasher::new(NonZeroUsize::MIN, 16, Duration::from_secs(30));
+    register_user(pool, &hasher, registration, RESERVATION_PERIOD)
+        .await
+        .unwrap()
+}
+
+async fn count_deliveries(pool: &PgPool) -> i64 {
+    sqlx::query_scalar("SELECT count(*) FROM email_verification_deliveries")
+        .fetch_one(pool)
+        .await
+        .unwrap()
+}
+
+#[sqlx::test(migrations = "../migrations")]
+async fn sends_a_link_that_confirms_the_account(pool: PgPool) {
+    let outbox = Outbox::new();
+    let id = register(&pool, "jane", "Jane@Example.com").await;
+
+    send_verification_email(&pool, &outbox.mailer(), id, &settings(5, 3))
+        .await
+        .unwrap();
+
+    let messages = outbox.messages();
+    assert_eq!(messages.len(), 1);
+    let message = &decode_quoted_printable(&messages[0]);
+    assert!(message.contains("To: Jane@Example.com"));
+    assert!(message.contains("Subject: Confirm your email address for Escarp"));
+    assert!(message.contains("Hello jane,"));
+    assert!(message.contains(&format!("{APP_URL}/verify-email#token=")));
+    assert!(message.contains(r#"<a href="https://escarp.test/verify-email#token="#));
+    let confirmed = confirm_email_verification(&pool, &token_from(&messages[0])).await;
+    assert_eq!(confirmed.unwrap(), id);
+}
+
+#[sqlx::test(migrations = "../migrations")]
+async fn limits_emails_per_account(pool: PgPool) {
+    let outbox = Outbox::new();
+    let id = register(&pool, "jane", "jane@example.com").await;
+    let settings = settings(10, 2);
+
+    for _ in 0..2 {
+        send_verification_email(&pool, &outbox.mailer(), id, &settings)
+            .await
+            .unwrap();
+    }
+    let third = send_verification_email(&pool, &outbox.mailer(), id, &settings).await;
+
+    assert!(matches!(
+        third,
+        Err(SendVerificationEmailError::Issue(
+            IssueEmailVerificationError::LimitReached
+        ))
+    ));
+    assert_eq!(outbox.messages().len(), 2);
+}
+
+#[sqlx::test(migrations = "../migrations")]
+async fn limits_emails_per_recipient_across_accounts(pool: PgPool) {
+    let outbox = Outbox::new();
+    let settings = settings(2, 10);
+    let mut accounts = Vec::new();
+    for username in ["jane", "john", "jack"] {
+        accounts.push(register(&pool, username, "shared@example.com").await);
+    }
+
+    let mut results = Vec::new();
+    for id in accounts {
+        results.push(send_verification_email(&pool, &outbox.mailer(), id, &settings).await);
+    }
+
+    assert!(results[0].is_ok() && results[1].is_ok());
+    assert!(matches!(
+        results[2],
+        Err(SendVerificationEmailError::Issue(
+            IssueEmailVerificationError::LimitReached
+        ))
+    ));
+    assert_eq!(outbox.messages().len(), 2);
+}
+
+#[sqlx::test(migrations = "../migrations")]
+async fn concurrent_requests_cannot_exceed_the_limits(pool: PgPool) {
+    let mut accounts = Vec::new();
+    for index in 0..4 {
+        accounts.push(register(&pool, &format!("user{index}"), "shared@example.com").await);
+    }
+    let limits = limits(3, 10);
+
+    let mut requests = Vec::new();
+    for _ in 0..3 {
+        for &id in &accounts {
+            let pool = pool.clone();
+            requests.push(tokio::spawn(async move {
+                issue_email_verification(&pool, id, &limits, RESERVATION_PERIOD).await
+            }));
+        }
+    }
+    let mut issued = 0;
+    for request in requests {
+        match request.await.unwrap() {
+            Ok(_) => issued += 1,
+            Err(IssueEmailVerificationError::LimitReached) => {}
+            Err(error) => panic!("unexpected error: {error}"),
+        }
+    }
+
+    assert_eq!(issued, 3);
+    assert_eq!(count_deliveries(&pool).await, 3);
+}
+
+#[sqlx::test(migrations = "../migrations")]
+async fn failed_deliveries_count_against_the_limits(pool: PgPool) {
+    let id = register(&pool, "jane", "jane@example.com").await;
+    let broken = Outbox::new();
+    let failing = broken.mailer();
+    fs::remove_dir_all(&broken.directory).unwrap();
+    let settings = settings(10, 1);
+
+    let failed = send_verification_email(&pool, &failing, id, &settings).await;
+    let retried = send_verification_email(&pool, &Outbox::new().mailer(), id, &settings).await;
+
+    assert!(matches!(
+        failed,
+        Err(SendVerificationEmailError::Delivery(_))
+    ));
+    assert!(matches!(
+        retried,
+        Err(SendVerificationEmailError::Issue(
+            IssueEmailVerificationError::LimitReached
+        ))
+    ));
+    let pending: bool = sqlx::query_scalar(
+        "SELECT users.verification_deadline > now() AND user_emails.verified_at IS NULL
+         FROM users JOIN user_emails ON user_emails.user_id = users.id
+         WHERE users.id = $1",
+    )
+    .bind(id)
+    .fetch_one(&pool)
+    .await
+    .unwrap();
+    assert!(pending);
+}
+
+#[sqlx::test(migrations = "../migrations")]
+async fn limits_apply_within_the_window_only(pool: PgPool) {
+    let id = register(&pool, "jane", "jane@example.com").await;
+    let limits = limits(1, 1);
+    issue_email_verification(&pool, id, &limits, RESERVATION_PERIOD)
+        .await
+        .unwrap();
+
+    sqlx::query("UPDATE email_verification_deliveries SET created_at = now() - interval '2 hours'")
+        .execute(&pool)
+        .await
+        .unwrap();
+
+    assert!(
+        issue_email_verification(&pool, id, &limits, RESERVATION_PERIOD)
+            .await
+            .is_ok()
+    );
+}
+
+#[sqlx::test(migrations = "../migrations")]
+async fn limits_survive_account_deletion(pool: PgPool) {
+    let first = register(&pool, "jane", "victim@example.com").await;
+    let limits = limits(1, 10);
+    issue_email_verification(&pool, first, &limits, RESERVATION_PERIOD)
+        .await
+        .unwrap();
+    sqlx::query("DELETE FROM identities WHERE id = $1")
+        .bind(first)
+        .execute(&pool)
+        .await
+        .unwrap();
+    let second = register(&pool, "john", "victim@example.com").await;
+
+    let result = issue_email_verification(&pool, second, &limits, RESERVATION_PERIOD).await;
+
+    assert!(matches!(
+        result,
+        Err(IssueEmailVerificationError::LimitReached)
+    ));
+}
+
+#[sqlx::test(migrations = "../migrations")]
+async fn does_not_send_to_accounts_without_pending_verification(pool: PgPool) {
+    let outbox = Outbox::new();
+    let settings = settings(10, 10);
+    let verified = register(&pool, "jane", "jane@example.com").await;
+    send_verification_email(&pool, &outbox.mailer(), verified, &settings)
+        .await
+        .unwrap();
+    confirm_email_verification(&pool, &token_from(&outbox.messages()[0]))
+        .await
+        .unwrap();
+    let expired = register(&pool, "john", "john@example.com").await;
+    sqlx::query("UPDATE users SET verification_deadline = now() WHERE id = $1")
+        .bind(expired)
+        .execute(&pool)
+        .await
+        .unwrap();
+
+    for id in [verified, expired, IdentityId::generate()] {
+        let result = send_verification_email(&pool, &outbox.mailer(), id, &settings).await;
+
+        assert!(matches!(
+            result,
+            Err(SendVerificationEmailError::Issue(
+                IssueEmailVerificationError::NotPending
+            ))
+        ));
+    }
+    assert_eq!(outbox.messages().len(), 1);
+}
