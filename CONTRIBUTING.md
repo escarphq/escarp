@@ -25,6 +25,8 @@ Alternatively, `docker compose up --build` runs the whole stack in containers.
   SQLx.
 - `escarp_app/` is the SvelteKit web application.
 - `migrations/` contains the PostgreSQL migrations, applied at API startup.
+- `escarp_docs/` contains technical documentation, including the architecture
+  notes in `escarp_docs/architecture.md`.
 
 The API is organized by business domain, such as `accounts/`. A domain owns its
 validation, business logic and persistence, and its `mod.rs` re-exports the
@@ -44,7 +46,7 @@ actual functionality, not anticipated needs.
 
 ## Code style
 
-- Write code, identifiers, comments and documentation in English.
+- Write code, identifiers and documentation in English.
 - Prefer simple, explicit code. Avoid wrappers, global state and hidden side
   effects.
 - Choose names that state intent, such as `publish_article_revision` rather
@@ -56,11 +58,18 @@ actual functionality, not anticipated needs.
 - Start each source file with a single SPDX header, for example
   `// SPDX-License-Identifier: AGPL-3.0-only`.
 
-Keep comments rare. Do not document an item only because it is public, and do
-not restate what the code already says. A short comment is worthwhile when the
-reason behind the code is not obvious, in particular for security invariants,
-concurrency guarantees and non-obvious constraints. If code needs a comment to
-be understood, try simplifying it first.
+Source files contain no comments. This covers inline, block and documentation
+comments in every language, including SQL and configuration files. The only
+exceptions are the SPDX header, directives that tools act on, such as `syntax=`
+lines in Dockerfiles, JSDoc type annotations, lint suppressions and version
+annotations on pinned GitHub Actions, and legally required notices.
+
+Make code self-explanatory through names, types, structure and explicit
+behavior; if code seems to need a comment, simplify it instead. Record security
+invariants, concurrency guarantees and design decisions in
+`escarp_docs/architecture.md`, and update it in the same change that affects
+them. Migrations that have been applied keep their existing comments, because
+editing them would change their checksums.
 
 ## Checks
 
