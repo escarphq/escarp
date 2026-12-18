@@ -145,6 +145,10 @@
 		min-inline-size: 0;
 		margin: 0;
 	}
+
+	.article-document .designed .group-auto-compact > .group-canvas > .frame-group {
+		inline-size: var(--compact-group-item-size);
+	}
 }
 
 @container article-document (40rem <= width < 64rem) {
@@ -212,6 +216,10 @@
 		flex: var(--medium-item-flex);
 		min-inline-size: 0;
 		margin: 0;
+	}
+
+	.article-document .designed .group-auto-medium > .group-canvas > .frame-group {
+		inline-size: var(--medium-group-item-size);
 	}
 }
 
@@ -284,5 +292,9 @@
 		flex: var(--wide-item-flex);
 		min-inline-size: 0;
 		margin: 0;
+	}
+
+	.article-document .designed .group-auto-wide > .group-canvas > .frame-group {
+		inline-size: var(--wide-group-item-size);
 	}
 }
