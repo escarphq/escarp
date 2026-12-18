@@ -1,10 +1,15 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 
+use std::time::Duration;
+
 use axum::{extract::rejection::JsonRejection, http::StatusCode};
 use escarp_core::document::DocumentError;
 use serde_json::json;
 
-use super::{CreateArticleError, FindArticleError, PublishRevisionError};
+use super::{
+    CreateArticleError, FindArticleError, PublishRevisionError, PublishingAllowanceError,
+    PublishingLimitExceeded, limits::DocumentWritesBusy,
+};
 use crate::error::{ApiError, ErrorDetails};
 
 pub(super) fn reject_request_body(rejection: &JsonRejection, expected: &str) -> ApiError {
@@ -29,6 +34,33 @@ pub(super) fn reject_document(error: &DocumentError) -> ApiError {
     }
 }
 
+const DOCUMENT_WRITES_RETRY_AFTER: Duration = Duration::from_secs(1);
+
+impl From<PublishingLimitExceeded> for ApiError {
+    fn from(exceeded: PublishingLimitExceeded) -> Self {
+        Self::RateLimited {
+            retry_after: exceeded.retry_after,
+        }
+    }
+}
+
+impl From<PublishingAllowanceError> for ApiError {
+    fn from(error: PublishingAllowanceError) -> Self {
+        match error {
+            PublishingAllowanceError::LimitExceeded(exceeded) => exceeded.into(),
+            PublishingAllowanceError::Database(error) => Self::internal(error),
+        }
+    }
+}
+
+impl From<DocumentWritesBusy> for ApiError {
+    fn from(_: DocumentWritesBusy) -> Self {
+        Self::ServiceBusy {
+            retry_after: DOCUMENT_WRITES_RETRY_AFTER,
+        }
+    }
+}
+
 impl From<FindArticleError> for ApiError {
     fn from(error: FindArticleError) -> Self {
         match error {
@@ -46,6 +78,7 @@ impl From<CreateArticleError> for ApiError {
                 Self::invalid_request("invalid_title", error)
             }
             CreateArticleError::InvalidDocument(error) => reject_document(&error),
+            CreateArticleError::LimitExceeded(exceeded) => exceeded.into(),
             CreateArticleError::Database(error) => Self::internal(error),
         }
     }
@@ -71,6 +104,7 @@ impl From<PublishRevisionError> for ApiError {
                 Self::invalid_request("invalid_title", error)
             }
             PublishRevisionError::InvalidDocument(error) => reject_document(&error),
+            PublishRevisionError::LimitExceeded(exceeded) => exceeded.into(),
             error => Self::internal(error),
         }
     }
@@ -125,6 +159,21 @@ mod tests {
             assert_eq!(status, expected_status);
             assert_eq!(body["error"]["code"], expected_code);
         }
+    }
+
+    #[tokio::test]
+    async fn maps_exhausted_limits_and_busy_writes() {
+        let exceeded = PublishingLimitExceeded {
+            retry_after: Duration::from_secs(90),
+        };
+        let response =
+            ApiError::from(PublishRevisionError::LimitExceeded(exceeded)).into_response();
+        assert_eq!(response.status(), StatusCode::TOO_MANY_REQUESTS);
+        assert_eq!(response.headers()["retry-after"], "90");
+
+        let (status, body) = response_body(DocumentWritesBusy.into()).await;
+        assert_eq!(status, StatusCode::SERVICE_UNAVAILABLE);
+        assert_eq!(body["error"]["code"], "service_busy");
     }
 
     #[tokio::test]
