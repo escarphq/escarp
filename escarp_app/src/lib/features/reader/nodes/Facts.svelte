@@ -2,7 +2,7 @@
 <script lang="ts">
 	import { listFactEntries } from '#lib/features/documents/content.ts';
 	import type { FactsNode } from '#lib/features/documents/types.ts';
-	import type { NodeProps } from '../context.ts';
+	import { findFrameLayouts, type NodeProps } from '../context.ts';
 	import Frame from '../Frame.svelte';
 	import InlineContent from '../InlineContent.svelte';
 
@@ -11,7 +11,7 @@
 	const entries = $derived(listFactEntries(node.entries));
 </script>
 
-<Frame {id} frames={node.frames} layouts={context.layouts} kind="aside">
+<Frame {id} frames={node.frames} layouts={findFrameLayouts(context, id)} kind="aside">
 	<aside class="facts" aria-label="Key facts">
 		<dl>
 			{#each entries as entry, index (index)}

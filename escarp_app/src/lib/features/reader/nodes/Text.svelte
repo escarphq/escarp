@@ -2,7 +2,7 @@
 <script lang="ts">
 	import { listKnownBlocks } from '#lib/features/documents/content.ts';
 	import type { TextNode } from '#lib/features/documents/types.ts';
-	import type { NodeProps } from '../context.ts';
+	import { findFrameLayouts, type NodeProps } from '../context.ts';
 	import Frame from '../Frame.svelte';
 	import InlineContent from '../InlineContent.svelte';
 
@@ -11,7 +11,7 @@
 	const blocks = $derived(listKnownBlocks(node.blocks));
 </script>
 
-<Frame {id} frames={node.frames} layouts={context.layouts} kind="text">
+<Frame {id} frames={node.frames} layouts={findFrameLayouts(context, id)} kind="text">
 	<div class="text">
 		{#each blocks as block, index (index)}
 			{#if block.type === 'paragraph'}

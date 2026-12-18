@@ -1,0 +1,351 @@
+{
+	"nodes": {
+		"01a28a86-7f80-7dc7-b7a0-76a155a83aac": {
+			"children": [
+				"01a28a86-7f81-771a-b579-9d29a99cf244",
+				"01a28a86-7f84-725b-8c4b-b5e99e79ef71",
+				"01a28a86-7f85-7493-8ef6-2618bb61ad66",
+				"01a28a86-7f86-7664-b768-4caf3aba42c7"
+			],
+			"layouts": {
+				"wide": {
+					"height": 1180,
+					"mode": "free",
+					"width": 1200
+				}
+			},
+			"type": "article"
+		},
+		"01a28a86-7f81-771a-b579-9d29a99cf244": {
+			"content": [
+				{
+					"text": "Columnar jointing",
+					"type": "text"
+				}
+			],
+			"frames": {
+				"wide": {
+					"height": 72,
+					"width": 720,
+					"x": 64,
+					"y": 96,
+					"z": 1
+				}
+			},
+			"type": "heading"
+		},
+		"01a28a86-7f84-725b-8c4b-b5e99e79ef71": {
+			"blocks": [
+				{
+					"content": [
+						{
+							"text": "Columnar jointing is a structure in which a body of rock splits into long, regular prisms. It forms most often in ",
+							"type": "text"
+						},
+						{
+							"marks": [
+								{
+									"type": "emphasis"
+								}
+							],
+							"text": "basalt",
+							"type": "text"
+						},
+						{
+							"text": " lava flows: the rock contracts as it cools and cracks into a network of mostly five- and six-sided columns.",
+							"type": "text"
+						},
+						{
+							"id": "01a28a86-7f87-74b1-b32f-be4eee825799",
+							"sources": ["01a28a86-7f82-7bc6-91e7-38e1993ece1c"],
+							"type": "citation"
+						}
+					],
+					"id": "01a28a86-7f88-7765-9a78-1533010c136c",
+					"type": "paragraph"
+				}
+			],
+			"frames": {
+				"wide": {
+					"height": 200,
+					"width": 640,
+					"x": 64,
+					"y": 192,
+					"z": 1
+				}
+			},
+			"type": "text"
+		},
+		"01a28a86-7f85-7493-8ef6-2618bb61ad66": {
+			"children": ["01a28a86-7f89-7fc3-b143-61be04b887c1", "01a28a86-7f8a-7c28-9a92-47c87053337f"],
+			"frames": {
+				"wide": {
+					"height": 240,
+					"width": 400,
+					"x": 752,
+					"y": 192,
+					"z": 1
+				}
+			},
+			"layouts": {
+				"wide": {
+					"height": 240,
+					"mode": "free",
+					"width": 400
+				}
+			},
+			"type": "group"
+		},
+		"01a28a86-7f86-7664-b768-4caf3aba42c7": {
+			"children": ["01a28a86-7f8d-7eb3-a314-673e31b09da5", "01a28a86-7f8e-72d1-940f-2bd1de9e0eb0"],
+			"type": "section"
+		},
+		"01a28a86-7f89-7fc3-b143-61be04b887c1": {
+			"fill": "#e8eef4",
+			"frames": {
+				"wide": {
+					"height": 240,
+					"width": 400,
+					"x": 0,
+					"y": 0,
+					"z": 0
+				}
+			},
+			"shape": "rectangle",
+			"type": "shape"
+		},
+		"01a28a86-7f8a-7c28-9a92-47c87053337f": {
+			"blocks": [
+				{
+					"content": [
+						{
+							"marks": [
+								{
+									"type": "strong"
+								}
+							],
+							"text": "Column width",
+							"type": "text"
+						},
+						{
+							"text": " depends on how fast the lava cooled. Flows that cooled slowly form wider columns than flows that cooled quickly.",
+							"type": "text"
+						},
+						{
+							"id": "01a28a86-7f8b-7c54-9235-878db66f93b4",
+							"sources": ["01a28a86-7f82-7bc6-91e7-38e1993ece1c"],
+							"type": "citation"
+						}
+					],
+					"id": "01a28a86-7f8c-7e40-bbe3-9d7aebf05dfc",
+					"type": "paragraph"
+				}
+			],
+			"frames": {
+				"wide": {
+					"height": 176,
+					"width": 336,
+					"x": 32,
+					"y": 32,
+					"z": 1
+				}
+			},
+			"type": "text"
+		},
+		"01a28a86-7f8d-7eb3-a314-673e31b09da5": {
+			"content": [
+				{
+					"text": "Notable sites",
+					"type": "text"
+				}
+			],
+			"frames": {
+				"wide": {
+					"height": 48,
+					"width": 720,
+					"x": 64,
+					"y": 488,
+					"z": 1
+				}
+			},
+			"type": "heading"
+		},
+		"01a28a86-7f8e-72d1-940f-2bd1de9e0eb0": {
+			"children": [
+				"01a28a86-7f8f-71ac-8b1f-4152c3a97c98",
+				"01a28a86-7f90-7852-bb4b-0f9b39444de9",
+				"01a28a86-7f91-7ec1-84b0-81ec9f8796d5"
+			],
+			"frames": {
+				"wide": {
+					"height": 320,
+					"width": 1088,
+					"x": 64,
+					"y": 560,
+					"z": 1
+				}
+			},
+			"layouts": {
+				"compact": {
+					"align": "stretch",
+					"direction": "column",
+					"gap": 16,
+					"mode": "auto",
+					"padding": 0
+				},
+				"wide": {
+					"align": "start",
+					"direction": "row",
+					"gap": 32,
+					"mode": "auto",
+					"padding": 0
+				}
+			},
+			"type": "group"
+		},
+		"01a28a86-7f8f-71ac-8b1f-4152c3a97c98": {
+			"blocks": [
+				{
+					"content": [
+						{
+							"marks": [
+								{
+									"type": "strong"
+								}
+							],
+							"text": "Giant's Causeway",
+							"type": "text"
+						},
+						{
+							"text": ", Northern Ireland: about 40,000 interlocking columns along the coast, listed as a World Heritage Site in 1986.",
+							"type": "text"
+						},
+						{
+							"id": "01a28a86-7f92-71a4-90c8-a9dd65185fd8",
+							"sources": ["01a28a86-7f83-720f-a1c4-c0cd2e0bc938"],
+							"type": "citation"
+						}
+					],
+					"id": "01a28a86-7f93-7bec-aa9f-1aea38bc3fea",
+					"type": "paragraph"
+				}
+			],
+			"type": "text"
+		},
+		"01a28a86-7f90-7852-bb4b-0f9b39444de9": {
+			"blocks": [
+				{
+					"content": [
+						{
+							"marks": [
+								{
+									"type": "strong"
+								}
+							],
+							"text": "Fingal's Cave",
+							"type": "text"
+						},
+						{
+							"text": ", Staffa, Scotland: a sea cave formed entirely in columnar basalt.",
+							"type": "text"
+						}
+					],
+					"id": "01a28a86-7f94-7992-8958-105101085428",
+					"type": "paragraph"
+				}
+			],
+			"type": "text"
+		},
+		"01a28a86-7f91-7ec1-84b0-81ec9f8796d5": {
+			"children": ["01a28a86-7f95-7cc4-b061-ec6c3f278f3d", "01a28a86-7f96-7347-af08-c6ba7fed2719"],
+			"layouts": {
+				"wide": {
+					"height": 200,
+					"mode": "free",
+					"width": 320
+				}
+			},
+			"type": "group"
+		},
+		"01a28a86-7f95-7cc4-b061-ec6c3f278f3d": {
+			"fill": "#2f3b4a33",
+			"frames": {
+				"wide": {
+					"height": 100,
+					"width": 100,
+					"x": 220,
+					"y": 0,
+					"z": 0
+				}
+			},
+			"shape": "ellipse",
+			"type": "shape"
+		},
+		"01a28a86-7f96-7347-af08-c6ba7fed2719": {
+			"blocks": [
+				{
+					"content": [
+						{
+							"marks": [
+								{
+									"type": "strong"
+								}
+							],
+							"text": "Svartifoss",
+							"type": "text"
+						},
+						{
+							"text": ", Iceland: a waterfall framed by dark basalt columns.",
+							"type": "text"
+						}
+					],
+					"id": "01a28a86-7f97-7450-bfc9-caa38d6a400d",
+					"type": "paragraph"
+				}
+			],
+			"frames": {
+				"wide": {
+					"height": 120,
+					"width": 280,
+					"x": 0,
+					"y": 24,
+					"z": 1
+				}
+			},
+			"type": "text"
+		}
+	},
+	"root": "01a28a86-7f80-7dc7-b7a0-76a155a83aac",
+	"schema": 1,
+	"sources": {
+		"01a28a86-7f82-7bc6-91e7-38e1993ece1c": {
+			"csl": {
+				"author": [
+					{
+						"family": "Goehring",
+						"given": "Lucas"
+					},
+					{
+						"family": "Morris",
+						"given": "Stephen W."
+					}
+				],
+				"container-title": "Journal of Geophysical Research",
+				"issued": {
+					"date-parts": [[2008]]
+				},
+				"title": "Scaling of columnar joints in basalt",
+				"type": "article-journal",
+				"volume": "113"
+			}
+		},
+		"01a28a86-7f83-720f-a1c4-c0cd2e0bc938": {
+			"csl": {
+				"URL": "https://whc.unesco.org/en/list/369",
+				"publisher": "UNESCO World Heritage Centre",
+				"title": "Giant's Causeway and Causeway Coast",
+				"type": "webpage"
+			}
+		}
+	}
+}

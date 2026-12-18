@@ -34,7 +34,10 @@
 </script>
 
 <div class="article-document">
-	<div class={['document-layout', freeLayoutClasses]} style={canvasStyle || undefined}>
+	<div
+		class={['document-layout', freeLayoutClasses, { designed: !readerView }]}
+		style={canvasStyle || undefined}
+	>
 		{#if contentsEntries.length > 0}
 			<div class="contents">
 				<TableOfContents entries={contentsEntries} />

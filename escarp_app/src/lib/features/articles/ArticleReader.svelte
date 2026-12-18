@@ -1,7 +1,8 @@
 <!-- SPDX-License-Identifier: AGPL-3.0-only -->
 <script lang="ts">
 	import type { Snippet } from 'svelte';
-	import { hasFreeLayout } from '#lib/features/documents/layout.ts';
+	import { hasDesignedLayout } from '#lib/features/documents/layout.ts';
+	import { buildDocumentTree } from '#lib/features/documents/tree.ts';
 	import ArticleDocument from '#lib/features/reader/ArticleDocument.svelte';
 	import ReaderViewToggle from '#lib/features/reader/ReaderViewToggle.svelte';
 	import type { PublishedArticle } from './api.ts';
@@ -18,7 +19,9 @@
 
 	let readerView = $state(false);
 
-	const hasDesignedLayout = $derived(hasFreeLayout(article.document.nodes[article.document.root]));
+	const designed = $derived(
+		hasDesignedLayout(article.document, buildDocumentTree(article.document))
+	);
 
 	function resolveMedia() {
 		return undefined;
@@ -30,7 +33,7 @@
 {/snippet}
 
 <div class="article-reader">
-	<ArticleTabs slug={article.slug} {active} tools={hasDesignedLayout ? readerTools : undefined} />
+	<ArticleTabs slug={article.slug} {active} tools={designed ? readerTools : undefined} />
 	{@render notice?.()}
 	<ArticleDocument document={article.document} {resolveMedia} {readerView} />
 	{#if footer}

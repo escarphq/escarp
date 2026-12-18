@@ -4,6 +4,7 @@ import BookOpenText from '@lucide/svelte/icons/book-open-text';
 import Circle from '@lucide/svelte/icons/circle';
 import ClipboardList from '@lucide/svelte/icons/clipboard-list';
 import FileQuestionMark from '@lucide/svelte/icons/file-question-mark';
+import Group from '@lucide/svelte/icons/group';
 import Heading1 from '@lucide/svelte/icons/heading-1';
 import Image from '@lucide/svelte/icons/image';
 import Pilcrow from '@lucide/svelte/icons/pilcrow';
@@ -91,6 +92,13 @@ const ELEMENTS: ElementDefinitions = {
 		icon: Section,
 		placeable: false,
 		capabilities: { canvas: STRUCTURAL, simple: { editContent: false, delete: true } },
+		describe: () => ''
+	},
+	group: {
+		label: 'Group',
+		icon: Group,
+		placeable: true,
+		capabilities: { canvas: STRUCTURAL, simple: { editContent: false, delete: false } },
 		describe: () => ''
 	},
 	heading: {

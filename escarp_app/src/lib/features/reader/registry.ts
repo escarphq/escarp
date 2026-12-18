@@ -6,6 +6,7 @@ import type { NodeProps } from './context.ts';
 import NodeChildren from './NodeChildren.svelte';
 import Facts from './nodes/Facts.svelte';
 import Figure from './nodes/Figure.svelte';
+import Group from './nodes/Group.svelte';
 import Heading from './nodes/Heading.svelte';
 import Section from './nodes/Section.svelte';
 import Shape from './nodes/Shape.svelte';
@@ -18,6 +19,7 @@ type NodeComponents = {
 const NODE_COMPONENTS: NodeComponents = {
 	article: NodeChildren,
 	section: Section,
+	group: Group,
 	heading: Heading,
 	text: Text,
 	figure: Figure,

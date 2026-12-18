@@ -27,7 +27,19 @@ export interface FreeLayout extends UnknownFields {
 	height: number;
 }
 
-export type KnownLayout = FreeLayout;
+export type AutoDirection = 'row' | 'column';
+
+export type AutoAlign = 'start' | 'center' | 'end' | 'stretch';
+
+export interface AutoLayout extends UnknownFields {
+	mode: 'auto';
+	direction: AutoDirection;
+	gap: number;
+	padding: number;
+	align: AutoAlign;
+}
+
+export type KnownLayout = FreeLayout | AutoLayout;
 
 export interface UnknownLayout extends UnknownFields {
 	mode: string;
@@ -123,6 +135,13 @@ export interface SectionNode extends UnknownFields {
 	children: NodeId[];
 }
 
+export interface GroupNode extends UnknownFields {
+	type: 'group';
+	children: NodeId[];
+	layouts?: Layouts;
+	frames?: Frames;
+}
+
 export interface HeadingNode extends UnknownFields {
 	type: 'heading';
 	content: Inline[];
@@ -158,11 +177,18 @@ export interface ShapeNode extends UnknownFields {
 }
 
 export type KnownNode =
-	ArticleNode | SectionNode | HeadingNode | TextNode | FigureNode | FactsNode | ShapeNode;
+	| ArticleNode
+	| SectionNode
+	| GroupNode
+	| HeadingNode
+	| TextNode
+	| FigureNode
+	| FactsNode
+	| ShapeNode;
 
 export type KnownNodeType = KnownNode['type'];
 
-export type PlaceableNode = HeadingNode | TextNode | FigureNode | FactsNode | ShapeNode;
+export type PlaceableNode = GroupNode | HeadingNode | TextNode | FigureNode | FactsNode | ShapeNode;
 
 export interface UnknownNode extends UnknownFields {
 	type: string;
