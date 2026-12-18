@@ -1,0 +1,146 @@
+// SPDX-License-Identifier: AGPL-3.0-only
+
+import { describe, expect, it, vi } from 'vitest';
+import type { ApiFetch } from '#lib/api/client.ts';
+import { loadArticleHead, loadArticleList, loadRandomArticle } from './api.ts';
+
+const ARTICLE_ID = '0193f1a0-0000-7000-8000-000000000001';
+const REVISION_ID = '0193f1a0-0000-7000-8000-000000000002';
+
+const revision = {
+	id: REVISION_ID,
+	parent_id: null,
+	author: { id: '0193f1a0-0000-7000-8000-000000000003', username: 'editor' },
+	summary: 'Create the article',
+	created_at: '2026-12-18T10:00:00Z'
+};
+
+function respondWith(status: number, body: unknown) {
+	return vi.fn<ApiFetch>(() =>
+		Promise.resolve(
+			new Response(JSON.stringify(body), {
+				status,
+				headers: { 'content-type': 'application/json' }
+			})
+		)
+	);
+}
+
+describe('loadArticleList', () => {
+	it('reads a page of articles without credentials', async () => {
+		const fetch = respondWith(200, {
+			articles: [
+				{
+					id: ARTICLE_ID,
+					slug: 'granite',
+					title: 'Granite',
+					created_at: '2026-12-18T10:00:00Z',
+					updated_at: '2026-12-18T10:00:00Z',
+					revision
+				}
+			],
+			next_cursor: 'opaque'
+		});
+
+		const result = await loadArticleList(fetch, { cursor: 'previous', limit: 10 });
+
+		expect(fetch).toHaveBeenCalledWith(
+			'/api/v1/articles?limit=10&cursor=previous',
+			expect.objectContaining({ credentials: 'omit' })
+		);
+		expect(result).toEqual({
+			ok: true,
+			value: {
+				articles: [
+					{
+						id: ARTICLE_ID,
+						slug: 'granite',
+						title: 'Granite',
+						createdAt: '2026-12-18T10:00:00Z',
+						updatedAt: '2026-12-18T10:00:00Z',
+						revision: {
+							id: REVISION_ID,
+							parentId: null,
+							author: revision.author,
+							summary: 'Create the article',
+							createdAt: '2026-12-18T10:00:00Z'
+						}
+					}
+				],
+				nextCursor: 'opaque'
+			}
+		});
+	});
+
+	it('treats a rejected cursor as a missing page', async () => {
+		const result = await loadArticleList(respondWith(400, { error: { code: 'invalid_cursor' } }), {
+			cursor: 'stale',
+			limit: 10
+		});
+
+		expect(result).toEqual({ ok: false, failure: 'not-found' });
+	});
+
+	it('rejects entries with slugs that are not article slugs', async () => {
+		const fetch = respondWith(200, {
+			articles: [{ id: ARTICLE_ID, slug: '../settings', title: 'Granite', revision }],
+			next_cursor: null
+		});
+
+		expect(await loadArticleList(fetch, { cursor: null, limit: 10 })).toEqual({
+			ok: false,
+			failure: 'unavailable'
+		});
+	});
+});
+
+describe('loadRandomArticle', () => {
+	it('reads the chosen article', async () => {
+		const fetch = respondWith(200, { article: { id: ARTICLE_ID, slug: 'lake-baikal' } });
+
+		expect(await loadRandomArticle(fetch)).toEqual({
+			ok: true,
+			value: { id: ARTICLE_ID, slug: 'lake-baikal' }
+		});
+	});
+
+	it('reports when no article exists', async () => {
+		const fetch = respondWith(404, { error: { code: 'not_found' } });
+
+		expect(await loadRandomArticle(fetch)).toEqual({ ok: false, failure: 'not-found' });
+	});
+
+	it('reports an unreachable api as unavailable', async () => {
+		const fetch = vi.fn<ApiFetch>(() => Promise.reject(new TypeError('fetch failed')));
+
+		expect(await loadRandomArticle(fetch)).toEqual({ ok: false, failure: 'unavailable' });
+	});
+});
+
+describe('loadArticleHead', () => {
+	it('reads the current revision and title from the first revision page', async () => {
+		const fetch = respondWith(200, {
+			head_revision_id: REVISION_ID,
+			title: 'Granite',
+			revisions: [revision],
+			next_cursor: null
+		});
+
+		const result = await loadArticleHead(fetch, 'granite');
+
+		expect(fetch).toHaveBeenCalledWith(
+			'/api/v1/articles/granite/revisions?limit=1',
+			expect.anything()
+		);
+		expect(result).toEqual({ ok: true, value: { headRevisionId: REVISION_ID, title: 'Granite' } });
+	});
+
+	it('rejects revision pages without the current revision', async () => {
+		const fetch = respondWith(200, { revisions: [revision], next_cursor: null });
+
+		expect(await loadArticleHead(fetch, 'granite')).toEqual({
+			ok: false,
+			failure: 'unavailable'
+		});
+	});
+});
