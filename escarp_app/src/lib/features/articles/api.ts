@@ -5,8 +5,10 @@ import { isRecord, loadPublicApiJson, type ApiFetch, type ApiResult } from '#lib
 import type { ArticleDocument } from '#lib/features/documents/types.ts';
 
 export const REVISION_PAGE_SIZE = 25;
+export const ARTICLE_LIST_PAGE_SIZE = 50;
 
 const UUID_PATTERN = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
+const SLUG_PATTERN = /^[a-z0-9]+(-[a-z0-9]+)*$/;
 
 export interface RevisionAuthor {
 	id: string;
@@ -30,8 +32,39 @@ export interface PublishedArticle {
 }
 
 export interface RevisionPage {
+	headRevisionId: string;
+	title: string;
 	revisions: RevisionInfo[];
 	nextCursor: string | null;
+}
+
+export interface ArticleHead {
+	headRevisionId: string;
+	title: string;
+}
+
+export interface ArticleListEntry {
+	id: string;
+	slug: string;
+	title: string;
+	createdAt: string;
+	updatedAt: string;
+	revision: RevisionInfo;
+}
+
+export interface ArticleListPage {
+	articles: ArticleListEntry[];
+	nextCursor: string | null;
+}
+
+export interface ArticleListRequest {
+	cursor: string | null;
+	limit: number;
+}
+
+export interface ArticleLink {
+	id: string;
+	slug: string;
 }
 
 export type ArticleLoadFailure = 'not-found' | 'unavailable';
@@ -44,7 +77,7 @@ export function requireLoaded<T>(load: ArticleLoad<T>): T {
 	error(503, 'Article temporarily unavailable');
 }
 
-export function isRevisionId(value: string): boolean {
+export function isUuid(value: string): boolean {
 	return UUID_PATTERN.test(value);
 }
 
@@ -81,6 +114,33 @@ export function loadRevisionPage(
 	);
 }
 
+export async function loadArticleHead(
+	fetch: ApiFetch,
+	article: string
+): Promise<ArticleLoad<ArticleHead>> {
+	const page = await loadResource(
+		fetch,
+		`/api/v1/articles/${encodeURIComponent(article)}/revisions?limit=1`,
+		readRevisionPage
+	);
+	if (!page.ok) return page;
+	const { headRevisionId, title } = page.value;
+	return { ok: true, value: { headRevisionId, title } };
+}
+
+export function loadArticleList(
+	fetch: ApiFetch,
+	request: ArticleListRequest
+): Promise<ArticleLoad<ArticleListPage>> {
+	const query = new URLSearchParams({ limit: String(request.limit) });
+	if (request.cursor !== null) query.set('cursor', request.cursor);
+	return loadResource(fetch, `/api/v1/articles?${query.toString()}`, readArticleListPage);
+}
+
+export function loadRandomArticle(fetch: ApiFetch): Promise<ArticleLoad<ArticleLink>> {
+	return loadResource(fetch, '/api/v1/articles/random', readRandomArticle);
+}
+
 async function loadResource<T>(
 	fetch: ApiFetch,
 	path: `/api/v1/${string}`,
@@ -91,7 +151,9 @@ async function loadResource<T>(
 
 function interpretResult<T>(result: ApiResult, read: (body: unknown) => T | null): ArticleLoad<T> {
 	if (!result.ok) {
-		const notFound = result.failure.kind === 'error' && result.failure.status === 404;
+		const notFound =
+			result.failure.kind === 'error' &&
+			(result.failure.status === 404 || result.failure.status === 400);
 		return { ok: false, failure: notFound ? 'not-found' : 'unavailable' };
 	}
 	const value = read(result.body);
@@ -100,6 +162,15 @@ function interpretResult<T>(result: ApiResult, read: (body: unknown) => T | null
 
 function readString(value: unknown): string | null {
 	return typeof value === 'string' ? value : null;
+}
+
+function readSlug(value: unknown): string | null {
+	return typeof value === 'string' && SLUG_PATTERN.test(value) ? value : null;
+}
+
+function readNextCursor(value: unknown): string | null | undefined {
+	if (value === null) return null;
+	return typeof value === 'string' ? value : undefined;
 }
 
 function readAuthor(value: unknown): RevisionAuthor | null {
@@ -142,15 +213,52 @@ function readArticle(body: unknown): PublishedArticle | null {
 	return { id, slug, title, revision, document };
 }
 
-function readRevisionPage(body: unknown): RevisionPage | null {
-	if (!isRecord(body) || !Array.isArray(body.revisions)) return null;
-	const revisions: RevisionInfo[] = [];
-	for (const entry of body.revisions) {
-		const revision = readRevision(entry);
-		if (revision === null) return null;
-		revisions.push(revision);
+function readEntries<T>(value: unknown, read: (entry: unknown) => T | null): T[] | null {
+	if (!Array.isArray(value)) return null;
+	const entries: T[] = [];
+	for (const entry of value) {
+		const item = read(entry);
+		if (item === null) return null;
+		entries.push(item);
 	}
-	const nextCursor = body.next_cursor === null ? null : readString(body.next_cursor);
-	if (nextCursor === null && body.next_cursor !== null) return null;
-	return { revisions, nextCursor };
+	return entries;
+}
+
+function readRevisionPage(body: unknown): RevisionPage | null {
+	if (!isRecord(body)) return null;
+	const headRevisionId = readString(body.head_revision_id);
+	const title = readString(body.title);
+	const revisions = readEntries(body.revisions, readRevision);
+	const nextCursor = readNextCursor(body.next_cursor);
+	if (headRevisionId === null || title === null || revisions === null) return null;
+	if (nextCursor === undefined) return null;
+	return { headRevisionId, title, revisions, nextCursor };
+}
+
+function readArticleListEntry(value: unknown): ArticleListEntry | null {
+	if (!isRecord(value)) return null;
+	const id = readString(value.id);
+	const slug = readSlug(value.slug);
+	const title = readString(value.title);
+	const createdAt = readString(value.created_at);
+	const updatedAt = readString(value.updated_at);
+	const revision = readRevision(value.revision);
+	if (id === null || slug === null || title === null || revision === null) return null;
+	if (createdAt === null || updatedAt === null) return null;
+	return { id, slug, title, createdAt, updatedAt, revision };
+}
+
+function readArticleListPage(body: unknown): ArticleListPage | null {
+	if (!isRecord(body)) return null;
+	const articles = readEntries(body.articles, readArticleListEntry);
+	const nextCursor = readNextCursor(body.next_cursor);
+	if (articles === null || nextCursor === undefined) return null;
+	return { articles, nextCursor };
+}
+
+function readRandomArticle(body: unknown): ArticleLink | null {
+	if (!isRecord(body) || !isRecord(body.article)) return null;
+	const id = readString(body.article.id);
+	const slug = readSlug(body.article.slug);
+	return id === null || slug === null ? null : { id, slug };
 }

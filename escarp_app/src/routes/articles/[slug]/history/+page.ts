@@ -3,7 +3,7 @@
 import { error, redirect } from '@sveltejs/kit';
 import { resolve } from '$app/paths';
 import {
-	isRevisionId,
+	isUuid,
 	loadArticle,
 	loadRevisionPage,
 	requireLoaded
@@ -12,22 +12,20 @@ import type { PageLoadEvent } from './$types';
 
 export async function load({ params, url, fetch }: PageLoadEvent) {
 	const cursor = url.searchParams.get('cursor');
-	if (cursor !== null && !isRevisionId(cursor)) error(404, 'Revision history page not found');
+	if (cursor !== null && !isUuid(cursor)) error(404, 'Revision history page not found');
 
-	const [article, page] = await Promise.all([
-		loadArticle(fetch, params.slug),
-		loadRevisionPage(fetch, params.slug, cursor)
-	]);
-	const { slug, title, revision } = requireLoaded(article);
-	if (slug !== params.slug) {
+	if (isUuid(params.slug)) {
+		const { slug } = requireLoaded(await loadArticle(fetch, params.slug));
 		const canonical = new URL(resolve('/articles/[slug]/history', { slug }), url);
 		redirect(308, `${canonical.pathname}${url.search}`);
 	}
+
+	const page = requireLoaded(await loadRevisionPage(fetch, params.slug, cursor));
 	return {
-		slug,
-		title,
-		currentRevisionId: revision.id,
-		page: requireLoaded(page),
+		slug: params.slug,
+		title: page.title,
+		currentRevisionId: page.headRevisionId,
+		page,
 		isFirstPage: cursor === null
 	};
 }

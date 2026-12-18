@@ -3,19 +3,19 @@
 import { error, redirect } from '@sveltejs/kit';
 import { resolve } from '$app/paths';
 import {
-	isRevisionId,
-	loadArticle,
+	isUuid,
+	loadArticleHead,
 	loadArticleRevision,
 	requireLoaded
 } from '#lib/features/articles/api.ts';
 import type { PageLoadEvent } from './$types';
 
 export async function load({ params, url, fetch }: PageLoadEvent) {
-	if (!isRevisionId(params.revision)) error(404, 'Revision not found');
+	if (!isUuid(params.revision)) error(404, 'Revision not found');
 
-	const [revision, current] = await Promise.all([
+	const [revision, head] = await Promise.all([
 		loadArticleRevision(fetch, params.slug, params.revision),
-		loadArticle(fetch, params.slug)
+		loadArticleHead(fetch, params.slug)
 	]);
 	const article = requireLoaded(revision);
 	if (article.slug !== params.slug || article.revision.id !== params.revision) {
@@ -25,5 +25,5 @@ export async function load({ params, url, fetch }: PageLoadEvent) {
 		});
 		redirect(308, new URL(canonical, url).pathname);
 	}
-	return { article, isCurrent: requireLoaded(current).revision.id === article.revision.id };
+	return { article, isCurrent: requireLoaded(head).headRevisionId === article.revision.id };
 }
