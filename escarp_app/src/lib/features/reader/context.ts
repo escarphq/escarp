@@ -43,7 +43,7 @@ export function createRenderContext(
 		tree,
 		headingLevels: deriveHeadingLevels(document, tree),
 		citationNumbers: numberCitedSources(document, readingOrder),
-		layouts: resolveLayouts(document.layouts),
+		layouts: resolveLayouts(document.nodes[document.root]),
 		resolveMedia,
 		priorityFigureId: readingOrder.find((id) => document.nodes[id].type === 'figure')
 	};

@@ -1,8 +1,18 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 
-import type { Breakpoint, CanvasLayout, Frame, Frames, Layouts } from './types.ts';
+import type {
+	Breakpoint,
+	DocumentNode,
+	Frame,
+	Frames,
+	FreeLayout,
+	KnownNodeType,
+	Layouts
+} from './types.ts';
 
 export const BREAKPOINTS: readonly Breakpoint[] = ['compact', 'medium', 'wide'];
+
+const LAYOUT_CONTAINER_TYPES: ReadonlySet<string> = new Set<KnownNodeType>(['article']);
 
 const LAYOUT_SOURCES: Readonly<Record<Breakpoint, readonly Breakpoint[]>> = {
 	compact: ['compact'],
@@ -18,47 +28,61 @@ export interface ResolvedLayout {
 
 export type ResolvedLayouts = Partial<Record<Breakpoint, ResolvedLayout>>;
 
+function isRecord(value: unknown): value is Record<string, unknown> {
+	return typeof value === 'object' && value !== null;
+}
+
 function isFiniteNumber(value: unknown): value is number {
 	return typeof value === 'number' && Number.isFinite(value);
 }
 
-function isCanvasLayout(layout: unknown): layout is CanvasLayout {
-	if (typeof layout !== 'object' || layout === null) return false;
-	const { width, height } = layout as Record<string, unknown>;
-	return isFiniteNumber(width) && isFiniteNumber(height) && width > 0 && height > 0;
+function isFreeLayout(layout: Record<string, unknown>): layout is FreeLayout {
+	const { mode, width, height } = layout;
+	return (
+		mode === 'free' && isFiniteNumber(width) && isFiniteNumber(height) && width > 0 && height > 0
+	);
 }
 
 function isFrame(frame: unknown): frame is Frame {
-	if (typeof frame !== 'object' || frame === null) return false;
-	const { x, y, width, height, rotation, z } = frame as Record<string, unknown>;
+	if (!isRecord(frame)) return false;
+	const { x, y, width, height, rotation, z } = frame;
 	return (
 		[x, y, width, height, z].every(isFiniteNumber) &&
 		(rotation === undefined || isFiniteNumber(rotation))
 	);
 }
 
+export function readLayouts(container: DocumentNode | undefined): Layouts | undefined {
+	if (!container || !LAYOUT_CONTAINER_TYPES.has(container.type)) return undefined;
+	const layouts: unknown = container.layouts;
+	return isRecord(layouts) ? layouts : undefined;
+}
+
 export function resolveLayout(
-	layouts: Layouts | undefined,
+	container: DocumentNode | undefined,
 	breakpoint: Breakpoint
 ): ResolvedLayout | undefined {
+	const layouts = readLayouts(container);
 	for (const source of LAYOUT_SOURCES[breakpoint]) {
 		const layout: unknown = layouts?.[source];
-		if (isCanvasLayout(layout)) return { source, width: layout.width, height: layout.height };
+		if (!isRecord(layout)) continue;
+		if (!isFreeLayout(layout)) return undefined;
+		return { source, width: layout.width, height: layout.height };
 	}
 	return undefined;
 }
 
-export function hasFreeLayout(layouts: Layouts | undefined): boolean {
-	return BREAKPOINTS.some((breakpoint) => resolveLayout(layouts, breakpoint) !== undefined);
-}
-
-export function resolveLayouts(layouts: Layouts | undefined): ResolvedLayouts {
+export function resolveLayouts(container: DocumentNode | undefined): ResolvedLayouts {
 	const resolved: ResolvedLayouts = {};
 	for (const breakpoint of BREAKPOINTS) {
-		const layout = resolveLayout(layouts, breakpoint);
+		const layout = resolveLayout(container, breakpoint);
 		if (layout) resolved[breakpoint] = layout;
 	}
 	return resolved;
+}
+
+export function hasFreeLayout(container: DocumentNode | undefined): boolean {
+	return Object.keys(resolveLayouts(container)).length > 0;
 }
 
 export function resolveFrame(

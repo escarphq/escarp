@@ -17,7 +17,7 @@
 
 	const article = $derived(data.article);
 	const hasDesignedLayout = $derived(
-		article !== undefined && hasFreeLayout(article.document.layouts)
+		article !== undefined && hasFreeLayout(article.document.nodes[article.document.root])
 	);
 
 	function resolveMedia(assetId: AssetId) {
