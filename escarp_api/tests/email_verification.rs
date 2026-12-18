@@ -177,6 +177,19 @@ async fn confirmation_invalidates_other_tokens_of_the_address(pool: PgPool) {
 }
 
 #[sqlx::test(migrations = "../migrations")]
+async fn issuing_a_new_token_keeps_earlier_tokens_valid(pool: PgPool) {
+    let id = register(&pool, "jane", "jane@example.com").await.unwrap();
+    let first = issue(&pool, id).await;
+    issue(&pool, id).await;
+
+    assert!(
+        confirm_email_verification(&pool, first.as_str())
+            .await
+            .is_ok()
+    );
+}
+
+#[sqlx::test(migrations = "../migrations")]
 async fn rejects_unknown_and_expired_tokens(pool: PgPool) {
     let id = register(&pool, "jane", "jane@example.com").await.unwrap();
     let token = issue(&pool, id).await;

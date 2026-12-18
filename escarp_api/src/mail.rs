@@ -11,6 +11,8 @@ use lettre::{
 use crate::config::{MailConfig, MailTransportConfig};
 
 const SMTP_TIMEOUT: Duration = Duration::from_secs(10);
+// The verification email outbox lease must stay longer than this.
+const SMTP_SEND_TIMEOUT: Duration = Duration::from_secs(60);
 
 #[derive(Clone)]
 pub struct Mailer {
@@ -53,6 +55,8 @@ pub enum SendEmailError {
     File(#[source] lettre::transport::file::Error),
     #[error("failed to deliver the message over SMTP")]
     Smtp(#[source] lettre::transport::smtp::Error),
+    #[error("SMTP delivery timed out")]
+    SmtpTimeout,
 }
 
 // Safe to log: unlike the error sources, neither the kind nor the SMTP status
@@ -63,6 +67,7 @@ impl SendEmailError {
             Self::Recipient(_) => "invalid_recipient",
             Self::Message(_) => "invalid_message",
             Self::File(_) => "file",
+            Self::SmtpTimeout => "smtp_timeout",
             Self::Smtp(error) if error.is_timeout() => "smtp_timeout",
             Self::Smtp(error) if error.is_tls() => "smtp_tls",
             Self::Smtp(error) if error.is_transient() => "smtp_transient",
@@ -125,11 +130,25 @@ impl Mailer {
                 transport.send(email).await.map_err(SendEmailError::File)?;
             }
             Transport::Smtp(transport) => {
-                transport.send(email).await.map_err(SendEmailError::Smtp)?;
+                send_over_smtp(transport, email, SMTP_SEND_TIMEOUT).await?;
             }
         }
         Ok(())
     }
+}
+
+// The transport's own timeout only bounds connecting; without this limit a
+// server that stops responding would stall delivery indefinitely.
+async fn send_over_smtp(
+    transport: &AsyncSmtpTransport<Tokio1Executor>,
+    email: Message,
+    limit: Duration,
+) -> Result<(), SendEmailError> {
+    tokio::time::timeout(limit, transport.send(email))
+        .await
+        .map_err(|_| SendEmailError::SmtpTimeout)?
+        .map_err(SendEmailError::Smtp)?;
+    Ok(())
 }
 
 #[cfg(test)]
@@ -207,5 +226,32 @@ mod tests {
         assert_eq!(error.kind(), "smtp_connection");
         assert_eq!(error.smtp_status(), None);
         assert!(!error.to_string().contains("jane@example.com"));
+    }
+
+    #[tokio::test]
+    async fn bounds_deliveries_to_unresponsive_smtp_servers() {
+        let listener = tokio::net::TcpListener::bind("127.0.0.1:0").await.unwrap();
+        let port = listener.local_addr().unwrap().port();
+        let server = tokio::spawn(async move {
+            let (_silent_connection, _) = listener.accept().await.unwrap();
+            tokio::time::sleep(Duration::from_secs(30)).await;
+        });
+        let transport = AsyncSmtpTransport::<Tokio1Executor>::builder_dangerous("127.0.0.1")
+            .port(port)
+            .timeout(Some(SMTP_TIMEOUT))
+            .build();
+        let email = Message::builder()
+            .from("noreply@escarp.example".parse().unwrap())
+            .to("jane@example.com".parse().unwrap())
+            .subject("Test")
+            .body("Test".to_owned())
+            .unwrap();
+
+        let error = send_over_smtp(&transport, email, Duration::from_millis(200))
+            .await
+            .unwrap_err();
+        server.abort();
+
+        assert_eq!(error.kind(), "smtp_timeout");
     }
 }
