@@ -9,10 +9,10 @@ export interface NavigationItem {
 	href: StaticRouteId | `${StaticRouteId}#${string}`;
 }
 
-export const NAVIGATION_ITEMS: readonly NavigationItem[] = [
+export const NAVIGATION_ITEMS = [
 	{ label: 'Subjects', href: '/#subjects' },
 	{ label: 'Random article', href: '/random' }
-];
+] as const satisfies readonly NavigationItem[];
 
 export function isNavigationItemActive(itemPath: string, currentPath: string): boolean {
 	if (itemPath.includes('#')) return false;
