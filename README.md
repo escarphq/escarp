@@ -68,6 +68,8 @@ Available on `main`:
 - Roles, permissions and an append-only audit log.
 - An API for creating articles and publishing revisions, with conflict
   detection for concurrent edits.
+- Image uploads in the API, processed into resized variants and stored in a
+  local directory or S3-compatible object storage.
 - The canonical article document model.
 - A web application with an article reader, sign-in and account settings.
 
@@ -76,8 +78,8 @@ Not available yet:
 - The homepage and the reader only show sample articles in development builds;
   they are not connected to the articles API yet.
 - Studio, Console and the developer platform.
-- Search, media uploads, categories, discussions, watchlists, translations and
-  change proposals.
+- Search, video and audio, categories, discussions, watchlists, translations
+  and change proposals.
 
 Work in progress is tracked in
 [open pull requests](https://github.com/escarphq/escarp/pulls).
@@ -103,7 +105,7 @@ docker compose up --build
 The web application is then available on `http://localhost:3000`. Escarp is not
 ready for production use yet. **[SELF_HOSTING.md](SELF_HOSTING.md)** covers the
 stack, the difference between development and production, every configuration
-setting and the setup of the first administrator.
+setting, media storage, backups and the setup of the first administrator.
 
 ## Contributing
 
