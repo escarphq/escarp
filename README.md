@@ -50,9 +50,9 @@ Start the full stack in containers:
 docker compose up --build
 ```
 
-The API listens on `http://localhost:8080`, the web application on
-`http://localhost:3000`. Ports can be changed through `ESCARP_API_PORT`,
-`ESCARP_APP_PORT` and `ESCARP_POSTGRES_PORT`.
+Caddy serves the web application on `http://localhost:3000` and forwards
+requests under `/api/` to the API, which is not exposed directly. Ports can be
+changed through `ESCARP_APP_PORT` and `ESCARP_POSTGRES_PORT`.
 
 To run the API and the web application natively, start only the database:
 
