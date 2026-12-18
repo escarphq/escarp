@@ -94,7 +94,7 @@ The API is configured through environment variables:
 | `ESCARP_MAIL_FILE_DIRECTORY`                       | required for `file`            |
 | `ESCARP_SMTP_URL`                                  | required for `smtp`            |
 | `ESCARP_EMAIL_VERIFICATION_HASH_KEY`               | required for `file` and `smtp` |
-| `ESCARP_MAIL_QUEUE_CAPACITY`                       | `100`                          |
+| `ESCARP_EMAIL_VERIFICATION_RESEND_QUEUE_CAPACITY`  | `100`                          |
 | `RUST_LOG`                                         | `info`                         |
 
 `ESCARP_TRUSTED_PROXIES` is a comma-separated list of IP addresses or networks
@@ -110,9 +110,12 @@ Verification emails link to `ESCARP_PUBLIC_APP_URL/verify-email#token=…`; the
 page posts the token to `POST /api/v1/auth/email-verification/confirm` after the
 user confirms. `POST /api/v1/auth/email-verification/resend` sends a new link.
 Each recipient address and account receives at most the configured number of
-verification emails per window, across all API instances. The per-client rate
-limits and the mail queue are held in memory per instance, and queued emails
-are lost on restart.
+verification emails per window, across all API instances; every delivery
+attempt counts. Pending emails are stored in PostgreSQL, survive restarts and
+are retried with increasing delays before delivery is abandoned; a resend
+request queues a new one. The per-client rate limits and the queue of resend
+lookups are held in memory per instance; a full queue is answered with
+`503 service_busy`.
 
 Delivery records identify recipients by an HMAC-SHA-256 of the address, keyed
 with `ESCARP_EMAIL_VERIFICATION_HASH_KEY` (at least 32 bytes, hex-encoded, for

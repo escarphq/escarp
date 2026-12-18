@@ -16,7 +16,8 @@ pub use users::{
     ConfirmEmailVerificationError, EmailAddress, EmailAddressError, EmailVerificationLimits,
     EmailVerificationToken, IssueEmailVerificationError, IssuedEmailVerification, RecipientHashKey,
     RecipientHashKeyError, RegistrationCleanup, SendVerificationEmailError,
-    VerificationEmailSettings, clean_up_registrations, confirm_email_verification,
-    find_pending_registration, issue_email_verification, run_registration_cleanup,
+    VerificationEmailDeliveries, VerificationEmailSettings, clean_up_registrations,
+    confirm_email_verification, deliver_verification_emails, issue_email_verification,
+    request_verification_email, run_registration_cleanup, run_verification_email_delivery,
     send_verification_email,
 };

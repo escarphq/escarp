@@ -4,15 +4,16 @@
 
 mod common;
 
-use std::{fs, num::NonZeroUsize, path::PathBuf, time::Duration};
+use std::{collections::HashSet, fs, num::NonZeroUsize, path::PathBuf, time::Duration};
 
 use common::{decode_quoted_printable, token_from};
 use escarp_api::{
     accounts::{
-        EmailVerificationLimits, IdentityId, IssueEmailVerificationError, PasswordHasher,
-        RecipientHashKey, Registration, SendVerificationEmailError, VerificationEmailSettings,
-        confirm_email_verification, issue_email_verification, register_user,
-        send_verification_email,
+        EmailAddress, EmailVerificationLimits, IdentityId, IssueEmailVerificationError,
+        PasswordHasher, RecipientHashKey, Registration, SendVerificationEmailError, Username,
+        VerificationEmailDeliveries, VerificationEmailSettings, clean_up_registrations,
+        confirm_email_verification, deliver_verification_emails, issue_email_verification,
+        register_user, request_verification_email, send_verification_email,
     },
     config::{MailConfig, MailTransportConfig},
     mail::Mailer,
@@ -55,6 +56,10 @@ impl Drop for Outbox {
     }
 }
 
+fn recipient_hash_key() -> RecipientHashKey {
+    RecipientHashKey::from_hex(&"5e".repeat(32)).unwrap()
+}
+
 fn mailer_for(directory: PathBuf) -> Mailer {
     Mailer::from_config(&MailConfig {
         transport: MailTransportConfig::File { directory },
@@ -73,10 +78,6 @@ fn settings(per_recipient: u32, per_account: u32) -> VerificationEmailSettings {
     }
 }
 
-fn recipient_hash_key() -> RecipientHashKey {
-    RecipientHashKey::from_hex(&"5e".repeat(32)).unwrap()
-}
-
 fn limits(per_recipient: u32, per_account: u32) -> EmailVerificationLimits {
     EmailVerificationLimits {
         per_recipient,
@@ -91,6 +92,60 @@ async fn register(pool: &PgPool, username: &str, email: &str) -> IdentityId {
     register_user(pool, &hasher, registration, RESERVATION_PERIOD)
         .await
         .unwrap()
+}
+
+async fn queued_attempts(pool: &PgPool, id: IdentityId) -> Option<i32> {
+    sqlx::query_scalar("SELECT attempts FROM email_verification_outbox WHERE user_id = $1")
+        .bind(id)
+        .fetch_optional(pool)
+        .await
+        .unwrap()
+}
+
+async fn count_queued(pool: &PgPool) -> i64 {
+    sqlx::query_scalar("SELECT count(*) FROM email_verification_outbox")
+        .fetch_one(pool)
+        .await
+        .unwrap()
+}
+
+async fn make_queued_emails_due(pool: &PgPool) {
+    sqlx::query("UPDATE email_verification_outbox SET available_at = now()")
+        .execute(pool)
+        .await
+        .unwrap();
+}
+
+async fn request(pool: &PgPool, username: &str, email: &str) -> bool {
+    let username = Username::parse(username).unwrap();
+    let email = EmailAddress::parse(email).unwrap();
+    request_verification_email(pool, &username, &email)
+        .await
+        .unwrap()
+}
+
+async fn deliver(
+    pool: &PgPool,
+    mailer: &Mailer,
+    settings: &VerificationEmailSettings,
+) -> VerificationEmailDeliveries {
+    deliver_verification_emails(pool, mailer, settings)
+        .await
+        .unwrap()
+}
+
+fn sent(count: u32) -> VerificationEmailDeliveries {
+    VerificationEmailDeliveries {
+        sent: count,
+        ..VerificationEmailDeliveries::default()
+    }
+}
+
+fn failing_mailer() -> Mailer {
+    let broken = Outbox::new();
+    let mailer = broken.mailer();
+    fs::remove_dir_all(&broken.directory).unwrap();
+    mailer
 }
 
 async fn count_deliveries(pool: &PgPool) -> i64 {
@@ -333,6 +388,185 @@ async fn does_not_send_to_accounts_without_pending_verification(pool: PgPool) {
         ));
     }
     assert_eq!(outbox.messages().len(), 1);
+}
+
+// No worker runs during registration; the queued email survives in the
+// database just as it would survive a restart.
+#[sqlx::test(migrations = "../migrations")]
+async fn registration_queues_a_durable_verification_email(pool: PgPool) {
+    let id = register(&pool, "jane", "jane@example.com").await;
+    assert_eq!(queued_attempts(&pool, id).await, Some(0));
+    let outbox = Outbox::new();
+
+    let deliveries = deliver(&pool, &outbox.mailer(), &settings(5, 3)).await;
+
+    assert_eq!(deliveries, sent(1));
+    assert_eq!(queued_attempts(&pool, id).await, None);
+    let messages = outbox.messages();
+    assert_eq!(messages.len(), 1);
+    confirm_email_verification(&pool, &token_from(&messages[0]))
+        .await
+        .unwrap();
+}
+
+#[sqlx::test(migrations = "../migrations")]
+async fn retries_failed_deliveries_and_counts_every_attempt(pool: PgPool) {
+    let id = register(&pool, "jane", "jane@example.com").await;
+    let settings = settings(10, 10);
+    let outbox = Outbox::new();
+
+    let failed = deliver(&pool, &failing_mailer(), &settings).await;
+    let before_retry_delay = deliver(&pool, &outbox.mailer(), &settings).await;
+    make_queued_emails_due(&pool).await;
+    let retried = deliver(&pool, &outbox.mailer(), &settings).await;
+
+    assert_eq!(
+        failed,
+        VerificationEmailDeliveries {
+            retried: 1,
+            ..VerificationEmailDeliveries::default()
+        }
+    );
+    assert_eq!(before_retry_delay, VerificationEmailDeliveries::default());
+    assert_eq!(retried, sent(1));
+    assert_eq!(queued_attempts(&pool, id).await, None);
+    assert_eq!(outbox.messages().len(), 1);
+    assert_eq!(count_deliveries(&pool).await, 2);
+}
+
+#[sqlx::test(migrations = "../migrations")]
+async fn gives_up_after_repeated_failures_without_blocking_new_requests(pool: PgPool) {
+    let id = register(&pool, "jane", "jane@example.com").await;
+    let settings = settings(10, 10);
+    let failing = failing_mailer();
+    let mut failures = VerificationEmailDeliveries::default();
+
+    for _ in 0..4 {
+        make_queued_emails_due(&pool).await;
+        let deliveries = deliver(&pool, &failing, &settings).await;
+        failures.retried += deliveries.retried;
+        failures.dropped += deliveries.dropped;
+    }
+    let requested = request(&pool, "jane", "jane@example.com").await;
+    let outbox = Outbox::new();
+    let delivered = deliver(&pool, &outbox.mailer(), &settings).await;
+
+    assert_eq!(failures.retried, 3);
+    assert_eq!(failures.dropped, 1);
+    assert!(requested);
+    assert_eq!(delivered, sent(1));
+    assert_eq!(queued_attempts(&pool, id).await, None);
+    confirm_email_verification(&pool, &token_from(&outbox.messages()[0]))
+        .await
+        .unwrap();
+}
+
+#[sqlx::test(migrations = "../migrations")]
+async fn suppressed_and_settled_requests_leave_the_outbox(pool: PgPool) {
+    let id = register(&pool, "jane", "jane@example.com").await;
+    let settings = settings(10, 1);
+    let outbox = Outbox::new();
+    deliver(&pool, &outbox.mailer(), &settings).await;
+
+    let requested = request(&pool, "jane", "jane@example.com").await;
+    let limited = deliver(&pool, &outbox.mailer(), &settings).await;
+    confirm_email_verification(&pool, &token_from(&outbox.messages()[0]))
+        .await
+        .unwrap();
+    let after_verification = request(&pool, "jane", "jane@example.com").await;
+
+    assert!(requested);
+    assert_eq!(
+        limited,
+        VerificationEmailDeliveries {
+            dropped: 1,
+            ..VerificationEmailDeliveries::default()
+        }
+    );
+    assert!(!after_verification);
+    assert_eq!(queued_attempts(&pool, id).await, None);
+    assert_eq!(outbox.messages().len(), 1);
+}
+
+#[sqlx::test(migrations = "../migrations")]
+async fn repeated_requests_collapse_into_one_delivery(pool: PgPool) {
+    register(&pool, "jane", "jane@example.com").await;
+    let outbox = Outbox::new();
+
+    let requests = [
+        request(&pool, "jane", "jane@example.com").await,
+        request(&pool, "jane", "JANE@example.com").await,
+    ];
+    let deliveries = deliver(&pool, &outbox.mailer(), &settings(10, 10)).await;
+
+    assert_eq!(requests, [false, false]);
+    assert_eq!(deliveries, sent(1));
+    assert_eq!(outbox.messages().len(), 1);
+}
+
+#[sqlx::test(migrations = "../migrations")]
+async fn ignores_requests_without_a_matching_pending_registration(pool: PgPool) {
+    register(&pool, "jane", "jane@example.com").await;
+    deliver(&pool, &Outbox::new().mailer(), &settings(10, 10)).await;
+
+    let requests = [
+        request(&pool, "jane", "other@example.com").await,
+        request(&pool, "john", "jane@example.com").await,
+    ];
+
+    assert_eq!(requests, [false, false]);
+    assert_eq!(count_queued(&pool).await, 0);
+}
+
+#[sqlx::test(migrations = "../migrations")]
+async fn concurrent_workers_deliver_each_email_once(pool: PgPool) {
+    for index in 0..6 {
+        register(
+            &pool,
+            &format!("user{index}"),
+            &format!("user{index}@example.com"),
+        )
+        .await;
+    }
+    let outbox = Outbox::new();
+    let settings = settings(10, 10);
+
+    let workers: Vec<_> = (0..3)
+        .map(|_| {
+            let pool = pool.clone();
+            let mailer = outbox.mailer();
+            let settings = settings.clone();
+            tokio::spawn(async move { deliver(&pool, &mailer, &settings).await })
+        })
+        .collect();
+    let mut delivered = 0;
+    for worker in workers {
+        delivered += worker.await.unwrap().sent;
+    }
+
+    assert_eq!(delivered, 6);
+    let messages = outbox.messages();
+    let recipients: HashSet<_> = messages
+        .iter()
+        .filter_map(|message| message.lines().find_map(|line| line.strip_prefix("To: ")))
+        .collect();
+    assert_eq!(messages.len(), 6);
+    assert_eq!(recipients.len(), 6);
+    assert_eq!(count_queued(&pool).await, 0);
+}
+
+#[sqlx::test(migrations = "../migrations")]
+async fn cleanup_removes_queued_emails_of_expired_registrations(pool: PgPool) {
+    let id = register(&pool, "jane", "jane@example.com").await;
+    sqlx::query("UPDATE users SET verification_deadline = now() WHERE id = $1")
+        .bind(id)
+        .execute(&pool)
+        .await
+        .unwrap();
+
+    clean_up_registrations(&pool, WINDOW).await.unwrap();
+
+    assert_eq!(count_queued(&pool).await, 0);
 }
 
 #[sqlx::test(migrations = "../migrations")]

@@ -43,6 +43,7 @@ pub(crate) async fn create_user(
     insert_profile(connection, id, &new_user.display_name).await?;
     repository::insert_primary_user_email(connection, UserEmailId::generate(), id, &new_user.email)
         .await?;
+    repository::insert_verification_email_request(connection, id).await?;
 
     Ok(id)
 }

@@ -6,9 +6,8 @@ use hmac::{Hmac, KeyInit, Mac};
 use sha2::{Digest, Sha256};
 use sqlx::PgPool;
 
-use super::EmailAddress;
 use super::repository::{self, MarkEmailVerifiedError};
-use crate::accounts::{IdentityId, Username};
+use crate::accounts::IdentityId;
 
 const TOKEN_BYTES: usize = 32;
 const MIN_RECIPIENT_HASH_KEY_BYTES: usize = 32;
@@ -203,14 +202,6 @@ pub async fn issue_email_verification(
         username: target.username,
         expires_at_utc,
     })
-}
-
-pub async fn find_pending_registration(
-    pool: &PgPool,
-    username: &Username,
-    email: &EmailAddress,
-) -> Result<Option<IdentityId>, sqlx::Error> {
-    repository::find_pending_registration(pool, username, email).await
 }
 
 // The account row is locked before the token is consumed, in the same order

@@ -6,6 +6,7 @@ mod models;
 mod repository;
 mod service;
 mod verification;
+mod verification_delivery;
 mod verification_mail;
 
 pub use cleanup::{RegistrationCleanup, clean_up_registrations, run_registration_cleanup};
@@ -15,7 +16,11 @@ pub(super) use service::{CreateUserError, NewUser, create_user};
 pub use verification::{
     ConfirmEmailVerificationError, EmailVerificationLimits, EmailVerificationToken,
     IssueEmailVerificationError, IssuedEmailVerification, RecipientHashKey, RecipientHashKeyError,
-    confirm_email_verification, find_pending_registration, issue_email_verification,
+    confirm_email_verification, issue_email_verification,
+};
+pub use verification_delivery::{
+    VerificationEmailDeliveries, deliver_verification_emails, request_verification_email,
+    run_verification_email_delivery,
 };
 pub use verification_mail::{
     SendVerificationEmailError, VerificationEmailSettings, send_verification_email,
