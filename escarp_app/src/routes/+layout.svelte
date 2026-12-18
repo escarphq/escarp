@@ -4,6 +4,7 @@
 	import '#lib/styles/tokens.css';
 	import '#lib/styles/base.css';
 	import { onMount } from 'svelte';
+	import { page } from '$app/state';
 	import faviconPng from '#lib/assets/favicon-32.png';
 	import favicon from '#lib/assets/favicon.svg';
 	import AppShell from '#lib/components/shell/AppShell.svelte';
@@ -20,6 +21,12 @@
 		themePreference.load();
 		void accountSession.refresh();
 	});
+
+	const STUDIO_ROUTE_PREFIX = '/studio/';
+
+	const fullscreen = $derived(
+		page.error === null && (page.route.id?.startsWith(STUDIO_ROUTE_PREFIX) ?? false)
+	);
 </script>
 
 <svelte:head>
@@ -27,6 +34,10 @@
 	<link rel="icon" href={favicon} type="image/svg+xml" />
 </svelte:head>
 
-<AppShell>
+{#if fullscreen}
 	{@render children()}
-</AppShell>
+{:else}
+	<AppShell>
+		{@render children()}
+	</AppShell>
+{/if}

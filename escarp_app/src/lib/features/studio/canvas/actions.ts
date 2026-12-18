@@ -10,7 +10,7 @@ import {
 } from '#lib/features/documents/operations.ts';
 import type { Frame, NodeId, ShapeKind } from '#lib/features/documents/types.ts';
 import type { CanvasEditor } from './canvas-editor.svelte.ts';
-import { normalizeRotation } from './geometry.ts';
+import { normalizeRotation, type Point } from './geometry.ts';
 import {
 	placeLayers,
 	restackLayers,
@@ -81,11 +81,14 @@ export function reorderLayers(editor: CanvasEditor, order: readonly NodeId[], la
 	editor.store.commit({ label, operations: restackLayers(editor.document, order, editor.layout) });
 }
 
-export function insertShape(editor: CanvasEditor, shape: ShapeKind) {
+export function insertShape(
+	editor: CanvasEditor,
+	shape: ShapeKind,
+	center: Point = editor.toDesign(editor.viewport.center())
+) {
 	const root = editor.tree.root;
 	if (root === undefined || !editor.editable) return;
 	const id = generateUuidV7();
-	const center = editor.toDesign(editor.viewport.center());
 	const node = createShape(editor.document, root, shape, editor.breakpoint, center);
 	const children: unknown = editor.document.nodes[root].children;
 	const index = Array.isArray(children) ? children.length : 0;

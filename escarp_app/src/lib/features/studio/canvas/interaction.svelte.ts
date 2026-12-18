@@ -137,6 +137,8 @@ export class CanvasInteraction {
 	guides = $state.raw<readonly Guide[]>([]);
 	spacePressed = $state(false);
 	panning = $state(false);
+	panTool = $state(false);
+	placer: ((design: Point) => void) | undefined = $state.raw();
 
 	constructor(editor: CanvasEditor) {
 		this.#editor = editor;
@@ -161,13 +163,18 @@ export class CanvasInteraction {
 		}
 		if (this.#gesture) return;
 		const panRequested =
-			event.button === MIDDLE_BUTTON || (event.button === PRIMARY_BUTTON && this.spacePressed);
+			event.button === MIDDLE_BUTTON ||
+			(event.button === PRIMARY_BUTTON && (this.spacePressed || this.panTool));
 		if (panRequested) {
 			this.#start(event, element, { kind: 'pan', last: point });
 			this.panning = true;
 			return;
 		}
 		if (event.button !== PRIMARY_BUTTON || this.#editor.readerPreview) return;
+		if (this.placer) {
+			this.placer(this.#editor.toDesign(point));
+			return;
+		}
 		const handle = readHandle(event.target);
 		if (handle !== undefined) {
 			const gesture = this.#startHandle(handle, point);
