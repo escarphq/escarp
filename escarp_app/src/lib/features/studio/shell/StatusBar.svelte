@@ -30,6 +30,10 @@
 	const hint = $derived.by(() => {
 		if (editor.readerPreview)
 			return { text: 'Reader preview. Editing is paused.', informative: true };
+		if (editor.textEdit) {
+			return { text: 'Editing text. Press Esc to finish.', informative: true };
+		}
+		if (session.textNotice) return { text: session.textNotice, informative: true };
 		const tool = findTool(session.tool);
 		if (tool.shape) {
 			return {

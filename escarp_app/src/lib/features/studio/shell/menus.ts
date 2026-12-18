@@ -94,6 +94,8 @@ export function createMenus(session: StudioSession, navigation: MenuNavigation):
 				entry('undo', historyLabel('Undo', store.undoLabel)),
 				entry('redo', historyLabel('Redo', store.redoLabel)),
 				separator('edit-1'),
+				entry('edit-text'),
+				separator('edit-3'),
 				...listClipboardEntries(session),
 				duplicateEntry(session),
 				entry('delete'),

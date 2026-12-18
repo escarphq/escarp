@@ -4,7 +4,7 @@
 	import type { MediaResolver } from '#lib/features/reader/media.ts';
 	import type { ArtboardTheme } from '../../session/studio-session.svelte.ts';
 	import type { CanvasEditor } from '../canvas-editor.svelte.ts';
-	import { measureStage } from '../measure.ts';
+	import { measureStage, NODE_ID_ATTRIBUTE } from '../measure.ts';
 
 	interface Props {
 		editor: CanvasEditor;
@@ -26,6 +26,18 @@
 
 	$effect(() => {
 		if (editor.document && stage) editor.measurement = measureStage(stage, editor.designScale);
+	});
+
+	$effect(() => {
+		const id = editor.textEdit?.id;
+		const frame =
+			id === undefined
+				? undefined
+				: stage?.querySelector(`[${NODE_ID_ATTRIBUTE}="${CSS.escape(id)}"]`);
+		if (!frame) return;
+		const observer = new ResizeObserver(measure);
+		observer.observe(frame);
+		return () => observer.disconnect();
 	});
 
 	$effect(() => {

@@ -11,6 +11,8 @@ import { BREAKPOINT_LABELS } from '../canvas/breakpoints.ts';
 import { CanvasEditor } from '../canvas/canvas-editor.svelte.ts';
 import { createCanvasCommands } from '../canvas/commands.ts';
 import { CanvasInteraction } from '../canvas/interaction.svelte.ts';
+import type { Point } from '../canvas/geometry.ts';
+import type { TextEditor } from '../text/text-editor.svelte.ts';
 import { createStudioCommands } from './studio-commands.ts';
 import { findTool, type ToolId } from './tools.ts';
 import { describePlainTitle, findTitleHeading, type PlainTitle } from './document-info.ts';
@@ -92,6 +94,8 @@ export class StudioSession {
 	contextMenu = $state.raw<ContextMenuRequest | undefined>();
 	shortcutsOpen = $state(false);
 	openArticleOpen = $state(false);
+	textNotice = $state<string | undefined>();
+	#textEditor: TextEditor | undefined;
 
 	constructor(options: StudioSessionOptions) {
 		this.article = options.article;
@@ -179,6 +183,36 @@ export class StudioSession {
 		this.editor.store.commit({
 			label: 'Rename document',
 			operations: [setNodeField(id, 'content', [{ type: 'text', text: title }])]
+		});
+	}
+
+	startTextEdit(id: NodeId, point?: Point) {
+		const { editor } = this;
+		if (editor.readerPreview || !editor.can(id, 'editText')) return;
+		this.finishTextEdit();
+		this.setTool('select');
+		editor.selection.replace([id]);
+		this.textNotice = undefined;
+		editor.textEdit = { id, point };
+	}
+
+	attachTextEditor(textEditor: TextEditor | undefined) {
+		this.#textEditor = textEditor;
+	}
+
+	finishTextEdit() {
+		const { editor } = this;
+		const request = editor.textEdit;
+		const textEditor = this.#textEditor;
+		if (!request) return;
+		editor.textEdit = undefined;
+		this.#textEditor = undefined;
+		const result = textEditor?.read();
+		if (result?.kind === 'invalid') this.textNotice = result.reason;
+		if (result?.kind !== 'changed' || !Object.hasOwn(this.document.nodes, request.id)) return;
+		editor.store.commit({
+			label: result.field === 'content' ? 'Edit heading' : 'Edit text',
+			operations: [setNodeField(request.id, result.field, result.value)]
 		});
 	}
 

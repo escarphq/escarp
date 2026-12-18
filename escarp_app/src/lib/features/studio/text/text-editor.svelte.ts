@@ -1,0 +1,166 @@
+// SPDX-License-Identifier: AGPL-3.0-only
+
+import { baseKeymap, toggleMark } from 'prosemirror-commands';
+import { history, redo, undo } from 'prosemirror-history';
+import { keymap } from 'prosemirror-keymap';
+import type { Node as EditorNode, Schema } from 'prosemirror-model';
+import { EditorState, Selection, TextSelection, type Command } from 'prosemirror-state';
+import { EditorView } from 'prosemirror-view';
+import type { Inline, TextBlock } from '#lib/features/documents/types.ts';
+import { exitEmptyListItem, liftListItemAtStart, toggleList, type ListKind } from './commands.ts';
+import {
+	createHeadingDocument,
+	createTextDocument,
+	readInlines,
+	readTextBlocks,
+	type CitationLabeler,
+	type IdGenerator
+} from './convert.ts';
+import { headingSchema, textSchema, type SimpleMarkName } from './schema.ts';
+
+export type TextEditTarget =
+	{ kind: 'heading'; content: unknown } | { kind: 'text'; blocks: unknown };
+
+export type TextEditResult =
+	| { kind: 'unchanged' }
+	| { kind: 'invalid'; reason: string }
+	| { kind: 'changed'; field: 'content'; value: Inline[] }
+	| { kind: 'changed'; field: 'blocks'; value: TextBlock[] };
+
+export interface TextEditorOptions {
+	mount: HTMLElement;
+	target: TextEditTarget;
+	labelCitation: CitationLabeler;
+	createId: IdGenerator;
+	onFinish: () => void;
+	onLinkRequest: () => void;
+}
+
+const EMPTY_HEADING_REASON = 'Headings need text. The previous text was kept.';
+
+const MARK_SHORTCUTS: Readonly<Record<string, SimpleMarkName>> = {
+	'Mod-b': 'strong',
+	'Mod-i': 'emphasis',
+	'Mod-e': 'code',
+	'Mod-,': 'subscript',
+	'Mod-.': 'superscript'
+};
+
+function createMarkKeymap(schema: Schema): Record<string, Command> {
+	return Object.fromEntries(
+		Object.entries(MARK_SHORTCUTS).map(([key, mark]) => [key, toggleMark(schema.marks[mark])])
+	);
+}
+
+export class TextEditor {
+	readonly kind: TextEditTarget['kind'];
+	readonly schema: Schema;
+	readonly view: EditorView;
+	state = $state.raw<EditorState>() as EditorState;
+	readonly #initial: EditorNode;
+	readonly #target: TextEditTarget;
+	readonly #createId: IdGenerator;
+
+	constructor(options: TextEditorOptions) {
+		const { mount, target, labelCitation } = options;
+		this.kind = target.kind;
+		this.#target = target;
+		this.#createId = options.createId;
+		this.schema = target.kind === 'heading' ? headingSchema : textSchema;
+		this.#initial =
+			target.kind === 'heading'
+				? createHeadingDocument(this.schema, target.content, labelCitation)
+				: createTextDocument(this.schema, target.blocks, labelCitation);
+		const finish: Command = () => {
+			options.onFinish();
+			return true;
+		};
+		const requestLink: Command = () => {
+			options.onLinkRequest();
+			return true;
+		};
+		const structureKeys: Record<string, Command> =
+			target.kind === 'heading'
+				? { Enter: finish, 'Shift-Enter': () => true }
+				: {
+						Enter: exitEmptyListItem,
+						Backspace: liftListItemAtStart,
+						'Shift-Enter': () => true,
+						'Mod-Shift-7': toggleList('numbered'),
+						'Mod-Shift-8': toggleList('bulleted')
+					};
+		this.state = EditorState.create({
+			doc: this.#initial,
+			plugins: [
+				history(),
+				keymap({
+					'Mod-z': undo,
+					'Mod-Shift-z': redo,
+					'Mod-y': redo,
+					Escape: finish,
+					'Mod-Enter': finish,
+					'Mod-k': requestLink,
+					...createMarkKeymap(this.schema)
+				}),
+				keymap(structureKeys),
+				keymap(baseKeymap)
+			]
+		});
+		this.view = new EditorView(
+			{ mount },
+			{
+				state: this.state,
+				dispatchTransaction: (transaction) => {
+					this.state = this.state.apply(transaction);
+					this.view.updateState(this.state);
+				}
+			}
+		);
+	}
+
+	run(command: Command): boolean {
+		const handled = command(this.state, this.view.dispatch, this.view);
+		this.view.focus();
+		return handled;
+	}
+
+	toggleMark(mark: SimpleMarkName) {
+		this.run(toggleMark(this.schema.marks[mark]));
+	}
+
+	toggleList(kind: ListKind) {
+		this.run(toggleList(kind));
+	}
+
+	focusAt(point: { x: number; y: number } | undefined) {
+		const position = point && this.view.posAtCoords({ left: point.x, top: point.y });
+		const doc = this.state.doc;
+		const selection = position
+			? TextSelection.near(doc.resolve(position.pos))
+			: Selection.atEnd(doc);
+		this.view.dispatch(this.state.tr.setSelection(selection));
+		this.view.focus();
+	}
+
+	read(): TextEditResult {
+		const doc = this.state.doc;
+		if (doc.eq(this.#initial)) return { kind: 'unchanged' };
+		if (this.#target.kind === 'heading') {
+			const content = readInlines(doc);
+			if (doc.textContent.trim() === '') {
+				return { kind: 'invalid', reason: EMPTY_HEADING_REASON };
+			}
+			return { kind: 'changed', field: 'content', value: content };
+		}
+		const original = Array.isArray(this.#target.blocks) ? (this.#target.blocks as TextBlock[]) : [];
+		return {
+			kind: 'changed',
+			field: 'blocks',
+			value: readTextBlocks(doc, this.#initial, original, this.#createId)
+		};
+	}
+
+	destroy() {
+		this.view.destroy();
+	}
+}
