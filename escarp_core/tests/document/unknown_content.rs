@@ -52,7 +52,7 @@ fn rejects_unknown_content_without_a_base_revision() {
     let mut layout_field = article_with_wide_layout();
     layout_field["nodes"][ARTICLE]["layouts"]["wide"]["grid"] = json!(8);
     let mut unknown_mode = article();
-    unknown_mode["nodes"][ARTICLE]["layouts"] = json!({ "compact": { "mode": "auto" } });
+    unknown_mode["nodes"][ARTICLE]["layouts"] = json!({ "compact": { "mode": "stack" } });
     let mut document_layouts = article();
     document_layouts["layouts"] = json!({ "wide": { "width": 1200, "height": 2400 } });
     let mut frame_field = article_with_wide_layout();
@@ -235,7 +235,7 @@ fn accepts_new_nodes_without_unknown_content() {
 #[test]
 fn accepts_unknown_layout_modes_only_when_unchanged() {
     let mut base = article_with_wide_layout();
-    base["nodes"][ARTICLE]["layouts"]["compact"] = json!({ "mode": "auto", "gap": 16 });
+    base["nodes"][ARTICLE]["layouts"]["compact"] = json!({ "mode": "stack", "gap": 16 });
     let mut moved_frames = base.clone();
     moved_frames["nodes"][SHAPE]["frames"]["wide"]["x"] = json!(500);
     let mut changed_mode = base.clone();

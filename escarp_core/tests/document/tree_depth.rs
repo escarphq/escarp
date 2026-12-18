@@ -21,7 +21,7 @@ fn nest_unknown_nodes(document: &mut Value, parent: &str, count: usize) -> Strin
     let mut parent = parent.to_owned();
     for offset in 0..count {
         let node = id(FIRST_NESTED_ID + u32::try_from(offset).unwrap());
-        document["nodes"][&node] = json!({ "type": "group", "children": [] });
+        document["nodes"][&node] = json!({ "type": "cluster", "children": [] });
         append_child(document, &parent, &node);
         parent = node;
     }

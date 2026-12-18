@@ -2161,7 +2161,11 @@ components:
           type: object
           description: >
             Nodes by identifier. The root node has the type `article` and may
-            carry `layouts`.
+            carry `layouts`. Nodes of the type `group` are presentational
+            layout containers: they hold any node except headings and
+            sections, may nest, keep the reading order of their children and
+            carry their own `layouts`. A node needs a frame for a breakpoint
+            exactly when its nearest layout container has a free layout there.
           additionalProperties:
             type: object
             required: [type]
@@ -2188,13 +2192,17 @@ components:
             type: string
         oneOf:
           - $ref: "#/components/schemas/FreeLayout"
+          - $ref: "#/components/schemas/AutoLayout"
           - type: object
             properties:
               mode:
                 not:
-                  const: free
+                  enum: [free, auto]
     FreeLayout:
       type: object
+      description: >
+        Children are placed by their frames. The width is at least 320 for
+        articles and at least 1 for groups.
       required: [mode, width, height]
       properties:
         mode:
@@ -2202,12 +2210,36 @@ components:
           const: free
         width:
           type: integer
-          minimum: 320
+          minimum: 1
           maximum: 4000
         height:
           type: integer
           minimum: 1
           maximum: 100000
+    AutoLayout:
+      type: object
+      description: >
+        Children are arranged in a row or column in reading order and carry no
+        frames for this breakpoint. Only groups may use auto layouts.
+      required: [mode, direction, gap, padding, align]
+      properties:
+        mode:
+          type: string
+          const: auto
+        direction:
+          type: string
+          enum: [row, column]
+        gap:
+          type: integer
+          minimum: 0
+          maximum: 1000
+        padding:
+          type: integer
+          minimum: 0
+          maximum: 1000
+        align:
+          type: string
+          enum: [start, center, end, stretch]
     RevisionSummary:
       type: string
       maxLength: 500

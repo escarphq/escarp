@@ -131,7 +131,7 @@ fn validate_children(document: &Document, id: Id, node: &Node) -> Result<(), Doc
             rest.iter()
                 .try_for_each(|&child| validate_child(document, child, true))
         }
-        NodeKind::Unknown { .. } => node
+        NodeKind::Group { .. } | NodeKind::Unknown { .. } => node
             .children()
             .iter()
             .try_for_each(|&child| validate_child(document, child, false)),
@@ -183,19 +183,25 @@ fn validate_node_frames(
     node: &Node,
     container_layouts: &BTreeMap<Breakpoint, Layout>,
 ) -> Result<(), DocumentError> {
-    if let Some(breakpoint) = node
-        .frames
-        .keys()
-        .find(|breakpoint| !container_layouts.contains_key(breakpoint))
-    {
-        return Err(DocumentError::new(
-            ErrorCode::FrameWithoutLayout,
-            Some(id),
-            format!(
-                "the layout container has no {} layout for this frame",
-                breakpoint.as_str()
-            ),
-        ));
+    for breakpoint in node.frames.keys() {
+        let Some(layout) = container_layouts.get(breakpoint) else {
+            return Err(frame_without_layout(
+                id,
+                format!(
+                    "the layout container has no {} layout for this frame",
+                    breakpoint.as_str()
+                ),
+            ));
+        };
+        if !layout.kind.places_children() {
+            return Err(frame_without_layout(
+                id,
+                format!(
+                    "the layout container arranges its children automatically in its {} layout",
+                    breakpoint.as_str()
+                ),
+            ));
+        }
     }
     if !node.kind.is_placeable() {
         return Ok(());
@@ -244,6 +250,10 @@ fn validate_section_depth(document: &Document) -> Result<(), DocumentError> {
 
 fn kind_of(document: &Document, id: Id) -> Option<&NodeKind> {
     document.node(id).map(|node| &node.kind)
+}
+
+fn frame_without_layout(id: Id, message: String) -> DocumentError {
+    DocumentError::new(ErrorCode::FrameWithoutLayout, Some(id), message)
 }
 
 fn heading_required(id: Id) -> DocumentError {
