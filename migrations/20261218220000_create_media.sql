@@ -1,3 +1,12 @@
+CREATE TABLE media_blobs (
+    sha256 BYTEA PRIMARY KEY,
+    byte_size BIGINT NOT NULL,
+    created_at TIMESTAMPTZ NOT NULL DEFAULT now(),
+    written_at TIMESTAMPTZ NOT NULL DEFAULT now(),
+    CONSTRAINT media_blobs_sha256_check CHECK (octet_length(sha256) = 32),
+    CONSTRAINT media_blobs_byte_size_check CHECK (byte_size >= 0)
+);
+
 CREATE TABLE media (
     id UUID PRIMARY KEY,
     owner_id UUID NOT NULL REFERENCES identities (id),
@@ -5,7 +14,7 @@ CREATE TABLE media (
     visibility TEXT NOT NULL DEFAULT 'unpublished',
     content_type TEXT,
     byte_size BIGINT NOT NULL,
-    sha256 BYTEA,
+    sha256 BYTEA REFERENCES media_blobs (sha256),
     width INTEGER,
     height INTEGER,
     description TEXT NOT NULL DEFAULT '',
@@ -58,6 +67,8 @@ CREATE TABLE media (
 
 CREATE INDEX media_owner_id_idx ON media (owner_id);
 
+CREATE INDEX media_sha256_idx ON media (sha256);
+
 CREATE INDEX media_queue_idx
     ON media (available_at)
     WHERE status IN ('pending', 'processing');
@@ -77,7 +88,7 @@ CREATE TABLE media_variants (
     width INTEGER NOT NULL,
     height INTEGER NOT NULL,
     byte_size BIGINT NOT NULL,
-    sha256 BYTEA NOT NULL,
+    sha256 BYTEA NOT NULL REFERENCES media_blobs (sha256),
     PRIMARY KEY (media_id, name),
     CONSTRAINT media_variants_name_check CHECK (name IN ('small', 'medium', 'large')),
     CONSTRAINT media_variants_content_type_check
@@ -86,6 +97,8 @@ CREATE TABLE media_variants (
     CONSTRAINT media_variants_byte_size_check CHECK (byte_size > 0),
     CONSTRAINT media_variants_sha256_check CHECK (octet_length(sha256) = 32)
 );
+
+CREATE INDEX media_variants_sha256_idx ON media_variants (sha256);
 
 CREATE TABLE article_revision_media (
     revision_id UUID NOT NULL REFERENCES article_revisions (id),

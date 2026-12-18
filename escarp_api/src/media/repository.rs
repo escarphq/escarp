@@ -126,6 +126,30 @@ pub(super) async fn insert_upload(
     Ok(())
 }
 
+pub(super) async fn register_blobs(
+    executor: impl PgExecutor<'_>,
+    blobs: &[(Checksum, u64)],
+) -> Result<(), sqlx::Error> {
+    let mut blobs = blobs.to_vec();
+    blobs.sort_unstable();
+    blobs.dedup_by_key(|(checksum, _)| *checksum);
+    let checksums: Vec<&[u8]> = blobs
+        .iter()
+        .map(|(checksum, _)| checksum.as_bytes().as_slice())
+        .collect();
+    let sizes: Vec<i64> = blobs.iter().map(|(_, size)| to_i64(*size)).collect();
+    sqlx::query(
+        "INSERT INTO media_blobs (sha256, byte_size)
+         SELECT * FROM unnest($1::BYTEA[], $2::BIGINT[])
+         ON CONFLICT (sha256) DO UPDATE SET written_at = now()",
+    )
+    .bind(checksums)
+    .bind(sizes)
+    .execute(executor)
+    .await?;
+    Ok(())
+}
+
 pub(super) async fn complete_upload(
     db: &PgPool,
     id: MediaId,
@@ -133,6 +157,8 @@ pub(super) async fn complete_upload(
     byte_size: u64,
     checksum: Checksum,
 ) -> Result<bool, sqlx::Error> {
+    let mut transaction = db.begin().await?;
+    register_blobs(&mut *transaction, &[(checksum, byte_size)]).await?;
     let result = sqlx::query(
         "UPDATE media
          SET status = 'pending', content_type = $2, byte_size = $3, sha256 = $4,
@@ -143,9 +169,13 @@ pub(super) async fn complete_upload(
     .bind(format.content_type())
     .bind(to_i64(byte_size))
     .bind(checksum.as_bytes().as_slice())
-    .execute(db)
+    .execute(&mut *transaction)
     .await?;
-    Ok(result.rows_affected() == 1)
+    if result.rows_affected() != 1 {
+        return Ok(false);
+    }
+    transaction.commit().await?;
+    Ok(true)
 }
 
 pub(super) async fn delete_upload(db: &PgPool, id: MediaId) -> Result<(), sqlx::Error> {
