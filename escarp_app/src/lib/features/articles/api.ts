@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 
 import { error } from '@sveltejs/kit';
-import { isRecord, loadApiJson, type ApiFetch, type ApiResult } from '#lib/api/client.ts';
+import { isRecord, loadPublicApiJson, type ApiFetch, type ApiResult } from '#lib/api/client.ts';
 import type { ArticleDocument } from '#lib/features/documents/types.ts';
 
 export const REVISION_PAGE_SIZE = 25;
@@ -86,7 +86,7 @@ async function loadResource<T>(
 	path: `/api/v1/${string}`,
 	read: (body: unknown) => T | null
 ): Promise<ArticleLoad<T>> {
-	return interpretResult(await loadApiJson(fetch, path), read);
+	return interpretResult(await loadPublicApiJson(fetch, path), read);
 }
 
 function interpretResult<T>(result: ApiResult, read: (body: unknown) => T | null): ArticleLoad<T> {
