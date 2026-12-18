@@ -1,0 +1,30 @@
+// SPDX-License-Identifier: AGPL-3.0-only
+
+import type { Component } from 'svelte';
+import type { KnownNode, KnownNodeType } from '#lib/features/documents/types.ts';
+import type { NodeProps } from './context.ts';
+import NodeChildren from './NodeChildren.svelte';
+import Facts from './nodes/Facts.svelte';
+import Figure from './nodes/Figure.svelte';
+import Heading from './nodes/Heading.svelte';
+import Section from './nodes/Section.svelte';
+import Shape from './nodes/Shape.svelte';
+import Text from './nodes/Text.svelte';
+
+type NodeComponents = {
+	[Type in KnownNodeType]: Component<NodeProps<Extract<KnownNode, { type: Type }>>>;
+};
+
+const NODE_COMPONENTS: NodeComponents = {
+	article: NodeChildren,
+	section: Section,
+	heading: Heading,
+	text: Text,
+	figure: Figure,
+	facts: Facts,
+	shape: Shape
+};
+
+export function resolveNodeComponent(node: KnownNode): Component<NodeProps<KnownNode>> {
+	return NODE_COMPONENTS[node.type] as Component<NodeProps<KnownNode>>;
+}

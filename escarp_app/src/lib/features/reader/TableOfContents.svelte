@@ -1,7 +1,5 @@
 <!-- SPDX-License-Identifier: AGPL-3.0-only -->
 <script lang="ts">
-	import { onMount } from 'svelte';
-
 	interface ContentsEntry {
 		id: string;
 		title: string;
@@ -15,7 +13,7 @@
 
 	let activeId = $state<string>();
 
-	onMount(() => {
+	$effect(() => {
 		const observer = new IntersectionObserver(
 			(observed) => {
 				for (const entry of observed) {
@@ -32,8 +30,8 @@
 	});
 </script>
 
-<nav class="table-of-contents" aria-labelledby="contents-heading">
-	<h2 id="contents-heading">Contents</h2>
+<nav class="table-of-contents" aria-labelledby="contents-label">
+	<p id="contents-label" class="label">Contents</p>
 	<ol>
 		{#each entries as entry (entry.id)}
 			<li>
@@ -56,9 +54,10 @@
 		font-size: var(--font-size-sm);
 	}
 
-	h2 {
+	.label {
 		color: var(--color-text-muted);
 		font-size: var(--font-size-sm);
+		font-weight: var(--font-weight-semibold);
 	}
 
 	ol {
