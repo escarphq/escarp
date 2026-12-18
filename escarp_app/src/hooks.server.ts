@@ -7,6 +7,8 @@ const API_PATH_PREFIX = '/api/';
 const PUBLIC_API_METHODS: ReadonlySet<string> = new Set(['GET', 'HEAD']);
 const UPSTREAM_TIMEOUT = { status: 504, code: 'upstream_timeout' };
 const UPSTREAM_UNREACHABLE = { status: 502, code: 'upstream_unreachable' };
+const UPSTREAM_RESPONSE_TOO_LARGE = { status: 502, code: 'upstream_response_too_large' };
+const MAX_UPSTREAM_RESPONSE_BYTES = 16 * 1024 * 1024;
 const retainedAbortChains = new Set<readonly Request[]>();
 const SERIALIZED_API_HEADERS: ReadonlySet<string> = new Set(['content-type', 'retry-after']);
 
@@ -38,7 +40,7 @@ export const handleFetch: HandleFetch = async ({ event, request, fetch }) => {
 	try {
 		return await readCompleteResponse(await fetch(upstreamRequest));
 	} catch {
-		return createUpstreamFailure(request.signal.aborted);
+		return createUpstreamFailure(request.signal.aborted ? UPSTREAM_TIMEOUT : UPSTREAM_UNREACHABLE);
 	} finally {
 		retainedAbortChains.delete(abortChain);
 	}
@@ -46,10 +48,21 @@ export const handleFetch: HandleFetch = async ({ event, request, fetch }) => {
 
 async function readCompleteResponse(response: Response): Promise<Response> {
 	if (response.body === null) return response;
-	return new Response(await response.arrayBuffer(), response);
+	const chunks: Uint8Array[] = [];
+	let receivedBytes = 0;
+	for await (const chunk of response.body) {
+		receivedBytes += chunk.byteLength;
+		if (receivedBytes > MAX_UPSTREAM_RESPONSE_BYTES) {
+			return createUpstreamFailure(UPSTREAM_RESPONSE_TOO_LARGE);
+		}
+		chunks.push(chunk);
+	}
+	return new Response(Buffer.concat(chunks, receivedBytes), response);
 }
 
-function createUpstreamFailure(timedOut: boolean): Response {
-	const { status, code } = timedOut ? UPSTREAM_TIMEOUT : UPSTREAM_UNREACHABLE;
-	return Response.json({ error: { code, message: 'The API did not answer.' } }, { status });
+function createUpstreamFailure({ status, code }: { status: number; code: string }): Response {
+	return Response.json(
+		{ error: { code, message: 'The API did not answer as expected.' } },
+		{ status }
+	);
 }
