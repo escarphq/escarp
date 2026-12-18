@@ -2,21 +2,57 @@
 
 use std::collections::{BTreeMap, HashSet};
 
-use super::{DocumentError, ErrorCode, Id, Source, fields::Object, limits::MAX_CONTENT_ITEMS};
+use super::{
+    DocumentError, ErrorCode, Id, Source,
+    diagnostics::{DeferredDiagnostic, Diagnostic, ValidationLevel},
+    fields::Object,
+    limits::MAX_CONTENT_ITEMS,
+};
 
 pub(super) struct Context<'a> {
     ids: HashSet<Id>,
     content_items: usize,
     sources: &'a BTreeMap<Id, Source>,
+    level: ValidationLevel,
+    node: Option<Id>,
+    reported: HashSet<Diagnostic>,
+    diagnostics: Vec<DeferredDiagnostic>,
 }
 
 impl<'a> Context<'a> {
-    pub(super) fn new(sources: &'a BTreeMap<Id, Source>) -> Self {
+    pub(super) fn new(sources: &'a BTreeMap<Id, Source>, level: ValidationLevel) -> Self {
         Self {
             ids: sources.keys().copied().collect(),
             content_items: 0,
             sources,
+            level,
+            node: None,
+            reported: HashSet::new(),
+            diagnostics: Vec::new(),
         }
+    }
+
+    pub(super) fn enter_node(&mut self, node: Id) {
+        self.node = Some(node);
+    }
+
+    pub(super) fn into_diagnostics(self) -> Vec<DeferredDiagnostic> {
+        self.diagnostics
+    }
+
+    pub(super) fn defer_in_draft(&mut self, error: DocumentError) -> Result<(), DocumentError> {
+        let (ValidationLevel::Draft, Some(node)) = (self.level, self.node) else {
+            return Err(error);
+        };
+        let diagnostic = Diagnostic {
+            code: error.code(),
+            location: error.location(),
+        };
+        if self.reported.insert(diagnostic) {
+            self.diagnostics
+                .push(DeferredDiagnostic { node, diagnostic });
+        }
+        Ok(())
     }
 
     pub(super) fn register_id(&mut self, id: Id) -> Result<(), DocumentError> {
@@ -55,11 +91,11 @@ impl<'a> Context<'a> {
         Ok(())
     }
 
-    pub(super) fn ensure_source(&self, source: Id, location: Id) -> Result<(), DocumentError> {
+    pub(super) fn ensure_source(&mut self, source: Id, location: Id) -> Result<(), DocumentError> {
         if self.sources.contains_key(&source) {
             return Ok(());
         }
-        Err(DocumentError::new(
+        self.defer_in_draft(DocumentError::new(
             ErrorCode::UnknownSource,
             Some(location),
             format!("source {source} does not exist"),
