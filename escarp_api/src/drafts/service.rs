@@ -4,7 +4,7 @@ use escarp_core::document::{
     CURRENT_SCHEMA_VERSION, Document, DocumentError, ErrorCode, ValidatedDocument, ValidationLevel,
 };
 use serde_json::Value;
-use sqlx::{PgConnection, PgPool};
+use sqlx::{PgConnection, PgExecutor, PgPool};
 
 use super::{
     Draft, DraftChanges, DraftId, DraftLimits, DraftMetadata, DraftPublication, DraftTarget,
@@ -377,7 +377,9 @@ pub async fn publish_draft(
 ) -> Result<DraftPublication, PublishDraftError> {
     let mut transaction = db.begin().await?;
     let Some(locked) = repository::lock_draft(&mut transaction, owner, draft).await? else {
-        return replay_publication(&mut transaction, owner, draft, expected, summary).await;
+        return find_publication_replay(&mut *transaction, owner, draft, expected, summary)
+            .await?
+            .ok_or(PublishDraftError::NotFound);
     };
     if locked.version != expected {
         return Err(PublishDraftError::Conflict {
@@ -436,16 +438,15 @@ pub async fn publish_draft(
     })
 }
 
-async fn replay_publication(
-    connection: &mut PgConnection,
+pub async fn find_publication_replay(
+    executor: impl PgExecutor<'_>,
     owner: IdentityId,
     draft: DraftId,
     expected: DraftVersion,
     summary: &RevisionSummary,
-) -> Result<DraftPublication, PublishDraftError> {
-    let Some(publication) = repository::find_publication(&mut *connection, owner, draft).await?
-    else {
-        return Err(PublishDraftError::NotFound);
+) -> Result<Option<DraftPublication>, PublishDraftError> {
+    let Some(publication) = repository::find_publication(executor, owner, draft).await? else {
+        return Ok(None);
     };
     if publication.draft_version != expected || publication.summary != summary.as_str() {
         return Err(PublishDraftError::AlreadyPublished {
@@ -453,11 +454,11 @@ async fn replay_publication(
             revision_id: publication.revision_id,
         });
     }
-    Ok(DraftPublication {
+    Ok(Some(DraftPublication {
         article_id: publication.article_id,
         revision_id: publication.revision_id,
         replayed: true,
-    })
+    }))
 }
 
 async fn find_missing_draft(
