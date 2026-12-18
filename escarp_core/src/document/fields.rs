@@ -130,6 +130,9 @@ impl Object {
     }
 
     pub(super) fn into_fields(self) -> Map<String, Value> {
+        if self.fields.is_empty() {
+            return Map::new();
+        }
         self.fields
     }
 
