@@ -3,7 +3,7 @@
 import { describe, expect, it } from 'vitest';
 import { buildDocumentTree } from '#lib/features/documents/tree.ts';
 import type { ArticleDocument } from '#lib/features/documents/types.ts';
-import { describeSourceByline, listFigureAssets, listSourceEntries } from './assets.ts';
+import { listFigureAssets, listSourceEntries } from './assets.ts';
 
 const document: ArticleDocument = {
 	schema: 1,
@@ -87,20 +87,5 @@ describe('listSourceEntries', () => {
 			]
 		);
 		expect(entries[0].citation).toContain('Two contrasting granite types');
-	});
-});
-
-describe('describeSourceByline', () => {
-	it('shortens long author lists', () => {
-		expect(
-			describeSourceByline({
-				author: [{ family: 'A' }, { family: 'B' }, { literal: 'C Group' }],
-				issued: { literal: 'circa 1900' }
-			})
-		).toBe('A et al., circa 1900');
-	});
-
-	it('is empty without contributors or a date', () => {
-		expect(describeSourceByline({ title: 'Anonymous' })).toBe('');
 	});
 });

@@ -3,7 +3,7 @@
 	import { tick, untrack } from 'svelte';
 	import type { NodeId } from '#lib/features/documents/types.ts';
 	import { getStudioSession } from '../../session/studio-session.svelte.ts';
-	import { listAncestors, listLayerRows } from '../entries.ts';
+	import { listAncestors, listLayerRows, listSelectionDescendants } from '../entries.ts';
 	import { moveFocusIndex } from '../roving-focus.ts';
 	import SearchField from '../SearchField.svelte';
 	import type { LayerRow, SelectionMode } from '../types.ts';
@@ -24,6 +24,9 @@
 		})
 	);
 	const focusIndex = $derived(findFocusIndex(rows, focusedId));
+	const selectedIds = $derived(new Set(editor.selectedIds));
+	const primaryId = $derived(editor.selectedIds.at(-1));
+	const selectionDescendants = $derived(listSelectionDescendants(rows, selectedIds));
 
 	$effect(() => {
 		const ids = editor.selection.ids;
@@ -178,7 +181,9 @@
 				{#each rows as row, index (row.id)}
 					<LayerTreeRow
 						{row}
-						selected={editor.selectedIds.includes(row.id)}
+						selected={selectedIds.has(row.id)}
+						primary={row.id === primaryId}
+						withinSelection={selectionDescendants.has(row.id)}
 						selectable={isSelectable(row)}
 						hovered={editor.hoveredId === row.id}
 						focusable={index === focusIndex}

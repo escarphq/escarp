@@ -41,8 +41,11 @@ export interface LibraryItem {
 	action: LibraryAction;
 }
 
+export type LibraryDisplay = 'compact' | 'preview';
+
 export interface LibraryGroup {
 	label: string;
+	display: LibraryDisplay;
 	items: readonly LibraryItem[];
 }
 
@@ -61,6 +64,7 @@ function unavailable(reason: string): LibraryAction {
 export const LIBRARY: readonly LibraryGroup[] = [
 	{
 		label: 'Basic',
+		display: 'compact',
 		items: [
 			{
 				id: 'heading',
@@ -89,35 +93,8 @@ export const LIBRARY: readonly LibraryGroup[] = [
 		]
 	},
 	{
-		label: 'Media',
-		items: [
-			{
-				id: 'image',
-				label: 'Image',
-				description: 'A figure with alternative text and caption.',
-				icon: ImageIcon,
-				keywords: ['figure', 'photo', 'gif'],
-				action: unavailable(MEDIA_REASON)
-			},
-			{
-				id: 'video',
-				label: 'Video',
-				description: 'An embedded video.',
-				icon: Video,
-				action: unavailable(VIDEO_REASON)
-			},
-			{
-				id: 'audio',
-				label: 'Audio',
-				description: 'An embedded audio recording.',
-				icon: AudioLines,
-				keywords: ['sound'],
-				action: unavailable(AUDIO_REASON)
-			}
-		]
-	},
-	{
 		label: 'Shapes',
+		display: 'compact',
 		items: [
 			{
 				id: 'rectangle',
@@ -146,7 +123,37 @@ export const LIBRARY: readonly LibraryGroup[] = [
 		]
 	},
 	{
+		label: 'Media',
+		display: 'preview',
+		items: [
+			{
+				id: 'image',
+				label: 'Image',
+				description: 'A figure with alternative text and caption.',
+				icon: ImageIcon,
+				keywords: ['figure', 'photo', 'gif'],
+				action: unavailable(MEDIA_REASON)
+			},
+			{
+				id: 'video',
+				label: 'Video',
+				description: 'An embedded video.',
+				icon: Video,
+				action: unavailable(VIDEO_REASON)
+			},
+			{
+				id: 'audio',
+				label: 'Audio',
+				description: 'An embedded audio recording.',
+				icon: AudioLines,
+				keywords: ['sound'],
+				action: unavailable(AUDIO_REASON)
+			}
+		]
+	},
+	{
 		label: 'Data',
+		display: 'preview',
 		items: [
 			{
 				id: 'facts',
@@ -205,6 +212,7 @@ export const LIBRARY: readonly LibraryGroup[] = [
 	},
 	{
 		label: 'Layout',
+		display: 'preview',
 		items: [
 			{
 				id: 'group',
@@ -233,6 +241,7 @@ export const LIBRARY: readonly LibraryGroup[] = [
 	},
 	{
 		label: 'Library',
+		display: 'preview',
 		items: [
 			{
 				id: 'components',
@@ -253,6 +262,10 @@ export const LIBRARY: readonly LibraryGroup[] = [
 	}
 ];
 
+export function isPlanned(item: LibraryItem): boolean {
+	return item.action.kind === 'unavailable';
+}
+
 function matchesQuery(item: LibraryItem, group: LibraryGroup, terms: readonly string[]): boolean {
 	const haystack = [item.label, item.description, group.label, ...(item.keywords ?? [])]
 		.join(' ')
@@ -268,6 +281,6 @@ export function filterLibrary(
 	if (terms.length === 0) return library;
 	return library.flatMap((group) => {
 		const items = group.items.filter((item) => matchesQuery(item, group, terms));
-		return items.length > 0 ? [{ label: group.label, items }] : [];
+		return items.length > 0 ? [{ ...group, items }] : [];
 	});
 }

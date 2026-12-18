@@ -3,15 +3,18 @@
 import type { NodeId } from '#lib/features/documents/types.ts';
 import type { ElementIcon } from '../elements/registry.ts';
 
-export interface ElementEntry {
+export interface LayerNote {
+	label: string;
+	detail: string;
+}
+
+export interface LayerRow {
 	id: NodeId;
 	label: string;
 	typeLabel: string;
 	icon: ElementIcon;
 	locked: boolean;
-}
-
-export interface LayerRow extends ElementEntry {
+	note: LayerNote | undefined;
 	depth: number;
 	parentId: NodeId | undefined;
 	position: number;
