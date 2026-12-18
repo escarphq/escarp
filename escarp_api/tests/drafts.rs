@@ -1526,3 +1526,66 @@ async fn media_cleanup_keeps_media_referenced_by_drafts(pool: PgPool) {
     assert_eq!(removed.abandoned_uploads, 1);
     assert_eq!(removed.failed_media, 1);
 }
+
+#[sqlx::test(migrations = "../migrations")]
+async fn media_cleanup_and_new_draft_references_never_conflict(pool: PgPool) {
+    let owner = insert_author(&pool, "jane").await;
+    let mut uploads = Vec::new();
+    for _ in 0..40 {
+        let media = insert_media(&pool, owner, "uploading", false).await;
+        sqlx::query("UPDATE media SET created_at = now() - interval '1 day' WHERE id = $1")
+            .bind(media)
+            .execute(&pool)
+            .await
+            .unwrap();
+        uploads.push(media);
+    }
+    let directory = TempDir::new().unwrap();
+    let media_state = MediaState::new(
+        MediaStorage::local(directory.path()).unwrap(),
+        &MediaConfig::default(),
+    );
+    let referencing = async {
+        let mut results = Vec::new();
+        for media in &uploads {
+            let body = with_figure(document("Escarp", "Body."), *media);
+            results.push((
+                *media,
+                create_draft(&pool, owner, new_article(None), body, &limits()).await,
+            ));
+        }
+        results
+    };
+    let cleaning = async {
+        let mut runs = Vec::new();
+        for _ in 0..20 {
+            runs.push(clean_up_media(&pool, &media_state).await);
+            tokio::task::yield_now().await;
+        }
+        runs
+    };
+
+    let (results, runs) = tokio::join!(referencing, cleaning);
+
+    for run in runs {
+        assert!(run.is_ok(), "{run:?}");
+    }
+    for (media, result) in results {
+        match result {
+            Ok(saved) => assert_eq!(
+                draft_references(&pool, saved.metadata.id).await,
+                vec![media]
+            ),
+            Err(CreateDraftError::UnavailableMedia(id)) => assert_eq!(id.as_uuid(), media),
+            Err(error) => panic!("unexpected error {error:?}"),
+        }
+    }
+    let dangling: i64 = sqlx::query_scalar(
+        "SELECT count(*) FROM document_draft_media
+         WHERE NOT EXISTS (SELECT 1 FROM media WHERE media.id = document_draft_media.media_id)",
+    )
+    .fetch_one(&pool)
+    .await
+    .unwrap();
+    assert_eq!(dangling, 0);
+}
