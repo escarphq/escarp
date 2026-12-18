@@ -16,7 +16,7 @@ import { isShapeKind } from '#lib/features/documents/shapes.ts';
 import { isKnownNode } from '#lib/features/documents/tree.ts';
 import type { DocumentNode, KnownNode, KnownNodeType } from '#lib/features/documents/types.ts';
 
-export type CanvasAction = 'select' | 'move' | 'resize' | 'rotate' | 'delete';
+export type CanvasAction = 'select' | 'move' | 'resize' | 'rotate' | 'delete' | 'editText';
 export type SimpleAction = 'editContent' | 'delete';
 
 interface ModeActions {
@@ -52,7 +52,8 @@ const FREELY_PLACED: ElementCapabilities['canvas'] = {
 	move: true,
 	resize: true,
 	rotate: true,
-	delete: true
+	delete: true,
+	editText: false
 };
 
 const STRUCTURAL: ElementCapabilities['canvas'] = {
@@ -60,7 +61,8 @@ const STRUCTURAL: ElementCapabilities['canvas'] = {
 	move: false,
 	resize: false,
 	rotate: false,
-	delete: false
+	delete: false,
+	editText: false
 };
 
 const SHAPE_LABELS = { rectangle: 'Rectangle', ellipse: 'Ellipse' } as const;
@@ -106,7 +108,7 @@ const ELEMENTS: ElementDefinitions = {
 		icon: Heading1,
 		placeable: true,
 		capabilities: {
-			canvas: { ...FREELY_PLACED, delete: false },
+			canvas: { ...FREELY_PLACED, delete: false, editText: true },
 			simple: { editContent: true, delete: false }
 		},
 		describe: (node) => excerpt(toPlainText(node.content))
@@ -115,7 +117,10 @@ const ELEMENTS: ElementDefinitions = {
 		label: 'Text',
 		icon: Pilcrow,
 		placeable: true,
-		capabilities: { canvas: FREELY_PLACED, simple: { editContent: true, delete: true } },
+		capabilities: {
+			canvas: { ...FREELY_PLACED, editText: true },
+			simple: { editContent: true, delete: true }
+		},
 		describe: (node) => describeTextBlocks(node.blocks)
 	},
 	figure: {

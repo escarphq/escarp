@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 
-import type { Breakpoint } from '#lib/features/documents/types.ts';
+import type { Breakpoint, NodeId } from '#lib/features/documents/types.ts';
 import { zoomToNodes } from '../canvas/view/framing.ts';
 import type { Command } from '../core/commands.ts';
 import { downloadDocument } from './download.ts';
@@ -146,8 +146,26 @@ function createViewCommands(session: StudioSession): Command[] {
 	];
 }
 
+function findEditableText(session: StudioSession): NodeId | undefined {
+	const { editor } = session;
+	const [id] = editor.selectedIds;
+	if (editor.selectedIds.length !== 1 || editor.readerPreview) return undefined;
+	return editor.can(id, 'editText') ? id : undefined;
+}
+
 function createDocumentCommands(session: StudioSession): Command[] {
 	return [
+		{
+			id: 'edit-text',
+			label: 'Edit text',
+			shortcuts: [{ key: 'enter' }],
+			isAvailable: () => findEditableText(session) !== undefined,
+			unavailableReason: () => 'Select one heading or text element.',
+			run: () => {
+				const id = findEditableText(session);
+				if (id !== undefined) session.startTextEdit(id);
+			}
+		},
 		{
 			id: 'open-article',
 			label: 'Open article',
