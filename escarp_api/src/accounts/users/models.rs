@@ -4,15 +4,11 @@ use uuid::Uuid;
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, sqlx::Type)]
 #[sqlx(transparent)]
-pub struct UserEmailId(Uuid);
+pub(super) struct UserEmailId(Uuid);
 
 impl UserEmailId {
-    pub fn generate() -> Self {
+    pub(super) fn generate() -> Self {
         Self(Uuid::now_v7())
-    }
-
-    pub fn as_uuid(&self) -> Uuid {
-        self.0
     }
 }
 
@@ -22,6 +18,6 @@ mod tests {
 
     #[test]
     fn generates_version_7_identifiers() {
-        assert_eq!(UserEmailId::generate().as_uuid().get_version_num(), 7);
+        assert_eq!(UserEmailId::generate().0.get_version_num(), 7);
     }
 }

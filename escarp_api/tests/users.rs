@@ -2,10 +2,9 @@
 
 #![allow(clippy::unwrap_used)]
 
-use escarp_api::{
-    identities::{IdentityId, IdentityKind, Username, repository::insert_identity},
-    profiles::{DisplayName, PublicProfile, repository::find_public_profile_by_username},
-    users::{CreateUserError, EmailAddress, NewUser, create_user},
+use escarp_api::accounts::{
+    CreateUserError, DisplayName, EmailAddress, IdentityId, NewUser, PublicProfile, Username,
+    create_user, find_public_profile_by_username,
 };
 use sqlx::PgPool;
 
@@ -25,6 +24,18 @@ fn database_error_code(error: sqlx::Error) -> String {
         sqlx::Error::Database(error) => error.code().unwrap_or_default().into_owned(),
         other => panic!("expected a database error, got {other:?}"),
     }
+}
+
+// Bots have no creation operation yet.
+async fn insert_bot_identity(pool: &PgPool, username: &str) -> IdentityId {
+    let id = IdentityId::generate();
+    sqlx::query("INSERT INTO identities (id, kind, username) VALUES ($1, 'bot', $2)")
+        .bind(id)
+        .bind(username)
+        .execute(pool)
+        .await
+        .unwrap();
+    id
 }
 
 #[derive(Debug, PartialEq, Eq, sqlx::FromRow)]
@@ -184,15 +195,7 @@ async fn concurrent_creation_with_same_email_succeeds_once(pool: PgPool) {
 
 #[sqlx::test(migrations = "../migrations")]
 async fn usernames_are_shared_across_identity_kinds(pool: PgPool) {
-    let mut connection = pool.acquire().await.unwrap();
-    insert_identity(
-        &mut connection,
-        IdentityId::generate(),
-        IdentityKind::Bot,
-        &Username::parse("archivist").unwrap(),
-    )
-    .await
-    .unwrap();
+    insert_bot_identity(&pool, "archivist").await;
 
     let result = create_user(&pool, &new_user("archivist", "jane@example.com")).await;
 
@@ -208,16 +211,7 @@ async fn accounts_require_a_user_identity(pool: PgPool) {
         .unwrap_err();
     assert_eq!(database_error_code(missing_identity), FOREIGN_KEY_VIOLATION);
 
-    let bot_id = IdentityId::generate();
-    let mut connection = pool.acquire().await.unwrap();
-    insert_identity(
-        &mut connection,
-        bot_id,
-        IdentityKind::Bot,
-        &Username::parse("archivist").unwrap(),
-    )
-    .await
-    .unwrap();
+    let bot_id = insert_bot_identity(&pool, "archivist").await;
 
     let bot_account = sqlx::query("INSERT INTO users (id) VALUES ($1)")
         .bind(bot_id)

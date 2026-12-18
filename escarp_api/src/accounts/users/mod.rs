@@ -2,9 +2,8 @@
 
 mod email;
 mod models;
-pub mod repository;
+mod repository;
 mod service;
 
 pub use email::{EmailAddress, EmailAddressError};
-pub use models::UserEmailId;
 pub use service::{CreateUserError, NewUser, create_user};

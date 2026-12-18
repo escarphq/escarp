@@ -8,14 +8,14 @@ use crate::database::violated_unique_constraint;
 const USERNAME_UNIQUE_CONSTRAINT: &str = "identities_username_key";
 
 #[derive(Debug, thiserror::Error)]
-pub enum InsertIdentityError {
+pub(crate) enum InsertIdentityError {
     #[error("username is already taken")]
     UsernameTaken,
     #[error(transparent)]
     Database(sqlx::Error),
 }
 
-pub async fn insert_identity(
+pub(crate) async fn insert_identity(
     connection: &mut PgConnection,
     id: IdentityId,
     kind: IdentityKind,
