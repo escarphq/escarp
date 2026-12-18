@@ -12,6 +12,7 @@
 		"build": "pnpm --recursive build",
 		"check": "pnpm --recursive check",
 		"lint": "pnpm --recursive lint",
-		"format": "pnpm --recursive format"
+		"format": "pnpm --recursive format",
+		"test": "pnpm --recursive test"
 	}
 }
