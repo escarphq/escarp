@@ -109,8 +109,10 @@ pub(crate) async fn authenticate_session(
     else {
         return Ok(None);
     };
-    if session.refresh_due {
-        repository::extend_session(pool, session.id, settings.idle_timeout).await?;
+    if session.refresh_due
+        && !repository::extend_session(pool, session.id, settings.idle_timeout).await?
+    {
+        return Ok(None);
     }
     Ok(Some(AuthenticatedSession {
         id: session.id,
@@ -159,7 +161,50 @@ pub(crate) async fn revoke_all_sessions(
 
 #[cfg(test)]
 mod tests {
+    use std::num::NonZeroUsize;
+
     use super::*;
+    use crate::accounts::{PasswordHasher, Registration, register_user};
+
+    const PASSWORD: &str = "correct horse battery staple";
+    const RESERVATION_PERIOD: Duration = Duration::from_secs(3600);
+
+    async fn start_refresh_due_session(
+        pool: &PgPool,
+        settings: &SessionSettings,
+    ) -> (StartedSession, IdentityId) {
+        let registration =
+            Registration::parse("jane", None, "jane@example.com", PASSWORD.to_owned()).unwrap();
+        let hasher = PasswordHasher::new(NonZeroUsize::MIN, 1, Duration::from_secs(30));
+        let user_id = register_user(pool, &hasher, registration, RESERVATION_PERIOD)
+            .await
+            .unwrap();
+        let started = start_session(pool, settings, user_id, None, None)
+            .await
+            .unwrap();
+        sqlx::query(
+            "UPDATE sessions SET last_seen_at = now() - interval '1 hour' WHERE token_hash = $1",
+        )
+        .bind(started.token.hash().as_slice())
+        .execute(pool)
+        .await
+        .unwrap();
+        (started, user_id)
+    }
+
+    async fn find_refresh_due_session(
+        pool: &PgPool,
+        settings: &SessionSettings,
+        token: &SessionToken,
+    ) -> SessionId {
+        let session =
+            repository::find_active_session(pool, &token.hash(), settings.refresh_interval)
+                .await
+                .unwrap()
+                .unwrap();
+        assert!(session.refresh_due);
+        session.id
+    }
 
     #[test]
     fn truncates_long_user_agents_by_character() {
@@ -178,5 +223,89 @@ mod tests {
 
         assert_eq!(short.refresh_interval, Duration::from_secs(15));
         assert_eq!(long.refresh_interval, MAX_REFRESH_INTERVAL);
+    }
+
+    #[sqlx::test(migrations = "../migrations")]
+    async fn refreshing_never_revives_a_session_that_expired_after_lookup(pool: PgPool) {
+        let settings = SessionSettings::new(&SessionConfig::default());
+        let (started, _) = start_refresh_due_session(&pool, &settings).await;
+        let id = find_refresh_due_session(&pool, &settings, &started.token).await;
+
+        sqlx::query("UPDATE sessions SET expires_at = now() - interval '1 second' WHERE id = $1")
+            .bind(id)
+            .execute(&pool)
+            .await
+            .unwrap();
+        let extended = repository::extend_session(&pool, id, settings.idle_timeout)
+            .await
+            .unwrap();
+
+        assert!(!extended);
+        let still_expired: bool =
+            sqlx::query_scalar("SELECT expires_at <= now() FROM sessions WHERE id = $1")
+                .bind(id)
+                .fetch_one(&pool)
+                .await
+                .unwrap();
+        assert!(still_expired);
+        assert!(
+            authenticate_session(&pool, &settings, started.token)
+                .await
+                .unwrap()
+                .is_none()
+        );
+    }
+
+    #[sqlx::test(migrations = "../migrations")]
+    async fn refreshing_never_revives_a_session_revoked_after_lookup(pool: PgPool) {
+        let settings = SessionSettings::new(&SessionConfig::default());
+        let (started, user_id) = start_refresh_due_session(&pool, &settings).await;
+        let id = find_refresh_due_session(&pool, &settings, &started.token).await;
+
+        assert!(revoke_session(&pool, user_id, id).await.unwrap());
+        let extended = repository::extend_session(&pool, id, settings.idle_timeout)
+            .await
+            .unwrap();
+
+        assert!(!extended);
+        let remaining: i64 = sqlx::query_scalar("SELECT count(*) FROM sessions")
+            .fetch_one(&pool)
+            .await
+            .unwrap();
+        assert_eq!(remaining, 0);
+        assert!(
+            authenticate_session(&pool, &settings, started.token)
+                .await
+                .unwrap()
+                .is_none()
+        );
+    }
+
+    #[sqlx::test(migrations = "../migrations")]
+    async fn refreshing_extends_active_sessions_within_their_lifetime(pool: PgPool) {
+        let settings = SessionSettings::new(&SessionConfig::default());
+        let (started, _) = start_refresh_due_session(&pool, &settings).await;
+        sqlx::query(
+            "UPDATE sessions SET absolute_expires_at = now() + interval '1 minute',
+                                 expires_at = now() + interval '1 minute'",
+        )
+        .execute(&pool)
+        .await
+        .unwrap();
+
+        let session = authenticate_session(&pool, &settings, started.token)
+            .await
+            .unwrap();
+
+        assert!(session.is_some());
+        let within_lifetime: bool = sqlx::query_scalar(
+            "SELECT expires_at = absolute_expires_at
+                    AND last_seen_at > now() - interval '1 minute'
+             FROM sessions",
+        )
+        .fetch_one(&pool)
+        .await
+        .unwrap();
+        assert!(within_lifetime);
     }
 }

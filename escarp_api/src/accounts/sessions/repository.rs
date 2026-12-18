@@ -121,8 +121,8 @@ pub(super) async fn extend_session(
     pool: &PgPool,
     id: SessionId,
     idle_timeout: Duration,
-) -> Result<(), sqlx::Error> {
-    sqlx::query(
+) -> Result<bool, sqlx::Error> {
+    let result = sqlx::query(
         "UPDATE sessions
          SET last_seen_at = now(),
              expires_at = LEAST(now() + make_interval(secs => $2), absolute_expires_at)
@@ -132,7 +132,7 @@ pub(super) async fn extend_session(
     .bind(idle_timeout.as_secs_f64())
     .execute(pool)
     .await?;
-    Ok(())
+    Ok(result.rows_affected() == 1)
 }
 
 pub(super) async fn list_active_sessions(
