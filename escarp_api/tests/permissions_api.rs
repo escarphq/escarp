@@ -1,0 +1,1123 @@
+// SPDX-License-Identifier: AGPL-3.0-only
+
+#![allow(clippy::unwrap_used)]
+
+use std::{net::SocketAddr, time::Duration};
+
+use axum::{
+    Router,
+    body::Body,
+    extract::ConnectInfo,
+    http::{
+        Method, Request, StatusCode,
+        header::{CONTENT_TYPE, COOKIE, SET_COOKIE},
+    },
+};
+use escarp_api::{
+    accounts::{
+        EmailVerificationLimits, IdentityId, RecipientHashKey, confirm_email_verification,
+        issue_email_verification,
+    },
+    app::build_router,
+    client_ip::TrustedProxies,
+    config::{EmailVerificationConfig, RegistrationConfig, SessionConfig},
+    permissions::{GrantAdministratorError, Permission, grant_administrator},
+    state::AppState,
+};
+use http_body_util::BodyExt;
+use serde_json::{Value, json};
+use sqlx::PgPool;
+use tower::ServiceExt;
+use uuid::Uuid;
+
+const CLIENT: &str = "198.51.100.7";
+const PASSWORD: &str = "correct horse battery staple";
+const UNLIMITED_REQUESTS: u32 = 1_000;
+const ALL_PERMISSIONS: [&str; 3] = ["audit_log.read", "roles.assign", "roles.manage"];
+
+#[derive(Clone)]
+struct TestApp {
+    router: Router,
+    pool: PgPool,
+}
+
+#[derive(Debug)]
+struct ApiResponse {
+    status: StatusCode,
+    body: Value,
+}
+
+impl ApiResponse {
+    fn error_code(&self) -> &str {
+        self.body["error"]["code"].as_str().unwrap()
+    }
+}
+
+#[derive(Clone)]
+struct Session {
+    cookie: String,
+    csrf_token: String,
+    identity_id: Uuid,
+}
+
+impl TestApp {
+    fn new(pool: PgPool) -> Self {
+        let registration = RegistrationConfig {
+            rate_limit_requests: UNLIMITED_REQUESTS,
+            ..RegistrationConfig::default()
+        };
+        let sessions = SessionConfig {
+            login_rate_limit_requests: UNLIMITED_REQUESTS,
+            login_identifier_limit: UNLIMITED_REQUESTS,
+            ..SessionConfig::default()
+        };
+        let router = build_router(AppState::new(
+            pool.clone(),
+            &registration,
+            &EmailVerificationConfig::default(),
+            &sessions,
+            TrustedProxies::default(),
+            None,
+        ));
+        Self { router, pool }
+    }
+
+    async fn send(
+        &self,
+        method: Method,
+        path: &str,
+        session: Option<&Session>,
+        csrf: bool,
+        body: Option<Value>,
+    ) -> ApiResponse {
+        let mut builder = Request::builder().method(method).uri(path);
+        if let Some(session) = session {
+            builder = builder.header(COOKIE, &session.cookie);
+            if csrf {
+                builder = builder.header("x-csrf-token", &session.csrf_token);
+            }
+        }
+        let mut request = match body {
+            Some(body) => builder
+                .header(CONTENT_TYPE, "application/json")
+                .body(Body::from(body.to_string()))
+                .unwrap(),
+            None => builder.body(Body::empty()).unwrap(),
+        };
+        let peer = SocketAddr::new(CLIENT.parse().unwrap(), 50_000);
+        request.extensions_mut().insert(ConnectInfo(peer));
+
+        let response = self.router.clone().oneshot(request).await.unwrap();
+        let status = response.status();
+        let bytes = response.into_body().collect().await.unwrap().to_bytes();
+        let body = serde_json::from_slice(&bytes).unwrap_or(Value::Null);
+        ApiResponse { status, body }
+    }
+
+    async fn get(&self, path: &str, session: &Session) -> ApiResponse {
+        self.send(Method::GET, path, Some(session), false, None)
+            .await
+    }
+
+    async fn change(
+        &self,
+        method: Method,
+        path: &str,
+        session: &Session,
+        body: Option<Value>,
+    ) -> ApiResponse {
+        self.send(method, path, Some(session), true, body).await
+    }
+
+    async fn register(&self, username: &str) -> Uuid {
+        let body = json!({
+            "username": username,
+            "email": format!("{username}@example.com"),
+            "password": PASSWORD,
+        });
+        let response = self
+            .send(
+                Method::POST,
+                "/api/v1/auth/register",
+                None,
+                false,
+                Some(body),
+            )
+            .await;
+        assert_eq!(response.status, StatusCode::ACCEPTED);
+        sqlx::query_scalar("SELECT id FROM identities WHERE username = $1")
+            .bind(username)
+            .fetch_one(&self.pool)
+            .await
+            .unwrap()
+    }
+
+    async fn register_verified(&self, username: &str) -> Uuid {
+        let id = self.register(username).await;
+        let identity_id: IdentityId = sqlx::query_scalar("SELECT id FROM users WHERE id = $1")
+            .bind(id)
+            .fetch_one(&self.pool)
+            .await
+            .unwrap();
+        let limits = EmailVerificationLimits {
+            per_recipient: UNLIMITED_REQUESTS,
+            per_account: UNLIMITED_REQUESTS,
+            window: Duration::from_secs(3600),
+        };
+        let key = RecipientHashKey::from_hex(&"5e".repeat(32)).unwrap();
+        let issued = issue_email_verification(
+            &self.pool,
+            identity_id,
+            &limits,
+            &key,
+            Duration::from_secs(3600),
+        )
+        .await
+        .unwrap();
+        confirm_email_verification(&self.pool, issued.token.as_str())
+            .await
+            .unwrap();
+        id
+    }
+
+    async fn log_in(&self, username: &str) -> Session {
+        let body = json!({ "identifier": username, "password": PASSWORD });
+        let mut request = Request::builder()
+            .method(Method::POST)
+            .uri("/api/v1/auth/login")
+            .header(CONTENT_TYPE, "application/json")
+            .body(Body::from(body.to_string()))
+            .unwrap();
+        let peer = SocketAddr::new(CLIENT.parse().unwrap(), 50_000);
+        request.extensions_mut().insert(ConnectInfo(peer));
+        let response = self.router.clone().oneshot(request).await.unwrap();
+        assert_eq!(response.status(), StatusCode::OK);
+        let cookie = response.headers()[SET_COOKIE]
+            .to_str()
+            .unwrap()
+            .split(';')
+            .next()
+            .unwrap()
+            .to_owned();
+        let bytes = response.into_body().collect().await.unwrap().to_bytes();
+        let body: Value = serde_json::from_slice(&bytes).unwrap();
+        Session {
+            cookie,
+            csrf_token: body["csrf_token"].as_str().unwrap().to_owned(),
+            identity_id: body["account"]["id"].as_str().unwrap().parse().unwrap(),
+        }
+    }
+
+    async fn administrator(&self, username: &str) -> Session {
+        self.register_verified(username).await;
+        grant_administrator(&self.pool, username).await.unwrap();
+        self.log_in(username).await
+    }
+
+    async fn member(&self, username: &str) -> Session {
+        self.register_verified(username).await;
+        self.log_in(username).await
+    }
+
+    async fn create_role(&self, session: &Session, name: &str, permissions: &[&str]) -> String {
+        let response = self
+            .change(
+                Method::POST,
+                "/api/v1/roles",
+                session,
+                Some(json!({ "name": name, "permissions": permissions })),
+            )
+            .await;
+        assert_eq!(response.status, StatusCode::CREATED, "{}", response.body);
+        response.body["role"]["id"].as_str().unwrap().to_owned()
+    }
+
+    async fn assign(&self, session: &Session, identity: Uuid, role_id: &str) -> ApiResponse {
+        self.change(
+            Method::PUT,
+            &format!("/api/v1/identities/{identity}/roles/{role_id}"),
+            session,
+            None,
+        )
+        .await
+    }
+
+    async fn unassign(&self, session: &Session, identity: Uuid, role_id: &str) -> ApiResponse {
+        self.change(
+            Method::DELETE,
+            &format!("/api/v1/identities/{identity}/roles/{role_id}"),
+            session,
+            None,
+        )
+        .await
+    }
+
+    async fn permissions_of(&self, session: &Session) -> Vec<String> {
+        let response = self.get("/api/v1/account/permissions", session).await;
+        assert_eq!(response.status, StatusCode::OK);
+        serde_json::from_value(response.body["permissions"].clone()).unwrap()
+    }
+
+    async fn administrator_role_id(&self) -> String {
+        sqlx::query_scalar::<_, Uuid>("SELECT id FROM roles WHERE name = 'Administrator'")
+            .fetch_one(&self.pool)
+            .await
+            .unwrap()
+            .to_string()
+    }
+
+    async fn audit_actions(&self, session: &Session) -> Vec<String> {
+        let response = self.get("/api/v1/audit-log", session).await;
+        assert_eq!(response.status, StatusCode::OK);
+        response.body["entries"]
+            .as_array()
+            .unwrap()
+            .iter()
+            .map(|entry| entry["action"].as_str().unwrap().to_owned())
+            .collect()
+    }
+}
+
+#[sqlx::test(migrations = "../migrations")]
+async fn grants_the_first_administrator_from_the_command_line(pool: PgPool) {
+    let app = TestApp::new(pool);
+    app.register_verified("alice").await;
+
+    let first = grant_administrator(&app.pool, "alice").await.unwrap();
+    let second = grant_administrator(&app.pool, "alice").await.unwrap();
+
+    assert!(first.role_created && first.newly_assigned);
+    assert_eq!(first.added_permissions, Permission::ALL);
+    assert!(!second.role_created && !second.newly_assigned);
+    assert!(second.added_permissions.is_empty());
+    assert_eq!(first.role_id, second.role_id);
+
+    let session = app.log_in("alice").await;
+    assert_eq!(app.permissions_of(&session).await, ALL_PERMISSIONS);
+    let log = app.get("/api/v1/audit-log", &session).await;
+    let entries = log.body["entries"].as_array().unwrap();
+    assert_eq!(entries.len(), 2);
+    assert_eq!(entries[0]["action"], "administrator.granted");
+    assert!(entries[0]["actor"].is_null());
+    assert_eq!(entries[0]["target"]["type"], "identity");
+    assert_eq!(entries[0]["target"]["username"], "alice");
+    assert_eq!(entries[0]["details"]["source"], "command_line");
+}
+
+#[sqlx::test(migrations = "../migrations")]
+async fn grants_administrators_only_to_verified_accounts(pool: PgPool) {
+    let app = TestApp::new(pool);
+    app.register("penny").await;
+
+    for username in ["penny", "nobody", "not a username"] {
+        let result = grant_administrator(&app.pool, username).await;
+
+        assert!(
+            matches!(result, Err(GrantAdministratorError::UnknownAccount)),
+            "{username}"
+        );
+    }
+    let roles: i64 = sqlx::query_scalar("SELECT count(*) FROM roles")
+        .fetch_one(&app.pool)
+        .await
+        .unwrap();
+    assert_eq!(roles, 0);
+}
+
+#[sqlx::test(migrations = "../migrations")]
+async fn completes_the_administrator_role_with_new_permissions(pool: PgPool) {
+    let app = TestApp::new(pool);
+    app.register_verified("alice").await;
+    grant_administrator(&app.pool, "alice").await.unwrap();
+    sqlx::query("DELETE FROM role_permissions WHERE permission = 'audit_log.read'")
+        .execute(&app.pool)
+        .await
+        .unwrap();
+
+    let grant = grant_administrator(&app.pool, "alice").await.unwrap();
+
+    assert_eq!(grant.added_permissions, [Permission::AuditLogRead]);
+}
+
+#[sqlx::test(migrations = "../migrations")]
+async fn requires_a_session(pool: PgPool) {
+    let app = TestApp::new(pool);
+
+    for (method, path) in [
+        (Method::GET, "/api/v1/permissions"),
+        (Method::GET, "/api/v1/account/permissions"),
+        (Method::GET, "/api/v1/roles"),
+        (Method::POST, "/api/v1/roles"),
+        (Method::GET, "/api/v1/audit-log"),
+    ] {
+        let response = app.send(method.clone(), path, None, false, None).await;
+
+        assert_eq!(response.status, StatusCode::UNAUTHORIZED, "{method} {path}");
+    }
+}
+
+#[sqlx::test(migrations = "../migrations")]
+async fn denies_accounts_without_permissions(pool: PgPool) {
+    let app = TestApp::new(pool);
+    let admin = app.administrator("alice").await;
+    let member = app.member("mira").await;
+    let role_id = app.administrator_role_id().await;
+
+    assert!(app.permissions_of(&member).await.is_empty());
+    let catalog = app.get("/api/v1/permissions", &member).await;
+    assert_eq!(catalog.status, StatusCode::OK);
+    assert_eq!(catalog.body["permissions"].as_array().unwrap().len(), 3);
+
+    let responses = [
+        app.get("/api/v1/roles", &member).await,
+        app.get(&format!("/api/v1/roles/{role_id}"), &member).await,
+        app.get("/api/v1/audit-log", &member).await,
+        app.get(
+            &format!("/api/v1/identities/{}/roles", admin.identity_id),
+            &member,
+        )
+        .await,
+        app.change(
+            Method::POST,
+            "/api/v1/roles",
+            &member,
+            Some(json!({ "name": "Helpers" })),
+        )
+        .await,
+        app.change(
+            Method::DELETE,
+            &format!("/api/v1/roles/{role_id}"),
+            &member,
+            None,
+        )
+        .await,
+        app.assign(&member, member.identity_id, &role_id).await,
+        app.unassign(&member, admin.identity_id, &role_id).await,
+    ];
+    for response in responses {
+        assert_eq!(response.status, StatusCode::FORBIDDEN, "{}", response.body);
+        assert_eq!(response.error_code(), "permission_denied");
+    }
+    assert!(app.permissions_of(&member).await.is_empty());
+    assert_eq!(app.permissions_of(&admin).await, ALL_PERMISSIONS);
+}
+
+#[sqlx::test(migrations = "../migrations")]
+async fn requires_the_csrf_token_for_changes(pool: PgPool) {
+    let app = TestApp::new(pool);
+    let admin = app.administrator("alice").await;
+
+    let response = app
+        .send(
+            Method::POST,
+            "/api/v1/roles",
+            Some(&admin),
+            false,
+            Some(json!({ "name": "Helpers" })),
+        )
+        .await;
+
+    assert_eq!(response.status, StatusCode::FORBIDDEN);
+    assert_eq!(response.error_code(), "csrf_token_invalid");
+}
+
+#[sqlx::test(migrations = "../migrations")]
+async fn manages_roles_and_their_permissions(pool: PgPool) {
+    let app = TestApp::new(pool);
+    let admin = app.administrator("alice").await;
+
+    let created = app
+        .change(
+            Method::POST,
+            "/api/v1/roles",
+            &admin,
+            Some(
+                json!({ "name": " Moderators ", "permissions": ["roles.assign", "roles.assign"] }),
+            ),
+        )
+        .await;
+    assert_eq!(created.status, StatusCode::CREATED);
+    assert_eq!(created.body["role"]["name"], "Moderators");
+    assert_eq!(created.body["role"]["permissions"], json!(["roles.assign"]));
+    let role_id = created.body["role"]["id"].as_str().unwrap().to_owned();
+    let path = format!("/api/v1/roles/{role_id}");
+
+    let renamed = app
+        .change(
+            Method::PATCH,
+            &path,
+            &admin,
+            Some(json!({ "name": "Stewards" })),
+        )
+        .await;
+    assert_eq!(renamed.body["role"]["name"], "Stewards");
+
+    let permission_path = format!("{path}/permissions/audit_log.read");
+    for _ in 0..2 {
+        let granted = app
+            .change(Method::PUT, &permission_path, &admin, None)
+            .await;
+        assert_eq!(granted.status, StatusCode::NO_CONTENT);
+    }
+    let shown = app.get(&path, &admin).await;
+    assert_eq!(
+        shown.body["role"]["permissions"],
+        json!(["audit_log.read", "roles.assign"])
+    );
+
+    let revoked = app
+        .change(Method::DELETE, &permission_path, &admin, None)
+        .await;
+    assert_eq!(revoked.status, StatusCode::NO_CONTENT);
+    let listed = app.get("/api/v1/roles", &admin).await;
+    let names: Vec<&str> = listed.body["roles"]
+        .as_array()
+        .unwrap()
+        .iter()
+        .map(|role| role["name"].as_str().unwrap())
+        .collect();
+    assert_eq!(names, ["Administrator", "Stewards"]);
+
+    let deleted = app.change(Method::DELETE, &path, &admin, None).await;
+    assert_eq!(deleted.status, StatusCode::NO_CONTENT);
+    assert_eq!(app.get(&path, &admin).await.status, StatusCode::NOT_FOUND);
+
+    assert_eq!(
+        app.audit_actions(&admin).await,
+        [
+            "role.deleted",
+            "role.permission_revoked",
+            "role.permission_granted",
+            "role.renamed",
+            "role.created",
+            "administrator.granted",
+        ]
+    );
+}
+
+#[sqlx::test(migrations = "../migrations")]
+async fn rejects_invalid_role_changes(pool: PgPool) {
+    let app = TestApp::new(pool);
+    let admin = app.administrator("alice").await;
+    let role_id = app.create_role(&admin, "Helpers", &[]).await;
+
+    let cases = [
+        (
+            json!({ "name": "  " }),
+            StatusCode::BAD_REQUEST,
+            "invalid_role_name",
+        ),
+        (
+            json!({ "name": "Admin\u{202E}" }),
+            StatusCode::BAD_REQUEST,
+            "invalid_role_name",
+        ),
+        (
+            json!({ "name": "Editors", "permissions": ["articles.delete"] }),
+            StatusCode::BAD_REQUEST,
+            "unknown_permission",
+        ),
+        (
+            json!({ "permissions": [] }),
+            StatusCode::BAD_REQUEST,
+            "invalid_request_body",
+        ),
+        (
+            json!({ "name": "helpers" }),
+            StatusCode::CONFLICT,
+            "role_name_taken",
+        ),
+        (
+            json!({ "name": "ADMINISTRATOR" }),
+            StatusCode::CONFLICT,
+            "role_name_taken",
+        ),
+    ];
+    for (body, status, code) in cases {
+        let response = app
+            .change(Method::POST, "/api/v1/roles", &admin, Some(body.clone()))
+            .await;
+
+        assert_eq!(response.status, status, "{body}");
+        assert_eq!(response.error_code(), code);
+    }
+
+    let renamed = app
+        .change(
+            Method::PATCH,
+            &format!("/api/v1/roles/{role_id}"),
+            &admin,
+            Some(json!({ "name": "Administrator" })),
+        )
+        .await;
+    assert_eq!(renamed.error_code(), "role_name_taken");
+    let recased = app
+        .change(
+            Method::PATCH,
+            &format!("/api/v1/roles/{role_id}"),
+            &admin,
+            Some(json!({ "name": "HELPERS" })),
+        )
+        .await;
+    assert_eq!(recased.status, StatusCode::OK);
+    assert_eq!(recased.body["role"]["name"], "HELPERS");
+
+    for path in [
+        format!("/api/v1/roles/{role_id}/permissions/articles.delete"),
+        "/api/v1/roles/not-a-role/permissions/roles.assign".to_owned(),
+        format!("/api/v1/roles/{}/permissions/roles.assign", Uuid::now_v7()),
+    ] {
+        let response = app.change(Method::PUT, &path, &admin, None).await;
+
+        assert_eq!(response.status, StatusCode::NOT_FOUND, "{path}");
+    }
+}
+
+#[sqlx::test(migrations = "../migrations")]
+async fn assigns_roles_to_verified_accounts_and_bots(pool: PgPool) {
+    let app = TestApp::new(pool);
+    let admin = app.administrator("alice").await;
+    let member = app.member("mira").await;
+    let pending = app.register("penny").await;
+    let bot = Uuid::now_v7();
+    sqlx::query("INSERT INTO identities (id, kind, username) VALUES ($1, 'bot', 'helper_bot')")
+        .bind(bot)
+        .execute(&app.pool)
+        .await
+        .unwrap();
+    let role_id = app
+        .create_role(&admin, "Auditors", &["audit_log.read"])
+        .await;
+
+    for _ in 0..2 {
+        let assigned = app.assign(&admin, member.identity_id, &role_id).await;
+        assert_eq!(assigned.status, StatusCode::NO_CONTENT);
+    }
+    assert_eq!(app.permissions_of(&member).await, ["audit_log.read"]);
+    assert_eq!(
+        app.get("/api/v1/audit-log", &member).await.status,
+        StatusCode::OK
+    );
+    assert_eq!(
+        app.assign(&admin, bot, &role_id).await.status,
+        StatusCode::NO_CONTENT
+    );
+    let bot_roles = app
+        .get(&format!("/api/v1/identities/{bot}/roles"), &admin)
+        .await;
+    assert_eq!(bot_roles.body["roles"][0]["name"], "Auditors");
+
+    let unverified = app.assign(&admin, pending, &role_id).await;
+    assert_eq!(unverified.status, StatusCode::CONFLICT);
+    assert_eq!(unverified.error_code(), "identity_not_eligible");
+    assert_eq!(
+        app.assign(&admin, Uuid::now_v7(), &role_id).await.status,
+        StatusCode::NOT_FOUND
+    );
+
+    let removed = app.unassign(&admin, member.identity_id, &role_id).await;
+    assert_eq!(removed.status, StatusCode::NO_CONTENT);
+    assert!(app.permissions_of(&member).await.is_empty());
+    assert_eq!(
+        app.get("/api/v1/audit-log", &member).await.status,
+        StatusCode::FORBIDDEN
+    );
+    assert_eq!(
+        app.unassign(&admin, member.identity_id, &role_id)
+            .await
+            .status,
+        StatusCode::NOT_FOUND
+    );
+
+    let log = app.get("/api/v1/audit-log?limit=1", &admin).await;
+    let entry = &log.body["entries"][0];
+    assert_eq!(entry["action"], "role.unassigned");
+    assert_eq!(entry["actor"]["username"], "alice");
+    assert_eq!(entry["target"]["username"], "mira");
+    assert_eq!(entry["details"]["role_name"], "Auditors");
+
+    let deleted = app
+        .change(
+            Method::DELETE,
+            &format!("/api/v1/roles/{role_id}"),
+            &admin,
+            None,
+        )
+        .await;
+    assert_eq!(deleted.status, StatusCode::NO_CONTENT);
+    let log = app.get("/api/v1/audit-log?limit=1", &admin).await;
+    assert_eq!(log.body["entries"][0]["action"], "role.deleted");
+    assert_eq!(log.body["entries"][0]["details"]["holders"], json!([bot]));
+}
+
+#[sqlx::test(migrations = "../migrations")]
+async fn only_verified_accounts_and_bots_can_hold_roles(pool: PgPool) {
+    let app = TestApp::new(pool);
+    let admin = app.administrator("alice").await;
+    let former = app.register_verified("fred").await;
+    sqlx::query("DELETE FROM users WHERE id = $1")
+        .bind(former)
+        .execute(&app.pool)
+        .await
+        .unwrap();
+    let mut ineligible = vec![former];
+    for (kind, username) in [("organization", "escarp_org"), ("system", "escarp_system")] {
+        let id = Uuid::now_v7();
+        sqlx::query("INSERT INTO identities (id, kind, username) VALUES ($1, $2, $3)")
+            .bind(id)
+            .bind(kind)
+            .bind(username)
+            .execute(&app.pool)
+            .await
+            .unwrap();
+        ineligible.push(id);
+    }
+    let role_id = app.create_role(&admin, "Helpers", &[]).await;
+
+    for identity in ineligible {
+        let response = app.assign(&admin, identity, &role_id).await;
+
+        assert_eq!(response.status, StatusCode::CONFLICT, "{identity}");
+        assert_eq!(response.error_code(), "identity_not_eligible");
+    }
+}
+
+#[sqlx::test(migrations = "../migrations")]
+async fn role_changes_cannot_affect_more_privileged_holders(pool: PgPool) {
+    let app = TestApp::new(pool);
+    let admin = app.administrator("alice").await;
+    let manager = app.member("manu").await;
+    let senior = app.member("sven").await;
+    let assigner = app.member("asa").await;
+    let managers = app
+        .create_role(&admin, "Managers", &["roles.assign", "roles.manage"])
+        .await;
+    let operators = app
+        .create_role(&admin, "Operators", &["roles.manage"])
+        .await;
+    let auditors = app
+        .create_role(&admin, "Auditors", &["audit_log.read"])
+        .await;
+    let assigners = app
+        .create_role(&admin, "Assigners", &["roles.assign"])
+        .await;
+    let curators = app
+        .create_role(&admin, "Curators", &["audit_log.read", "roles.manage"])
+        .await;
+    app.assign(&admin, manager.identity_id, &managers).await;
+    app.assign(&admin, senior.identity_id, &operators).await;
+    app.assign(&admin, senior.identity_id, &auditors).await;
+    app.assign(&admin, assigner.identity_id, &assigners).await;
+
+    let denied = [
+        app.change(
+            Method::DELETE,
+            &format!("/api/v1/roles/{operators}/permissions/roles.manage"),
+            &manager,
+            None,
+        )
+        .await,
+        app.change(
+            Method::PUT,
+            &format!("/api/v1/roles/{operators}/permissions/roles.assign"),
+            &manager,
+            None,
+        )
+        .await,
+        app.change(
+            Method::DELETE,
+            &format!("/api/v1/roles/{operators}"),
+            &manager,
+            None,
+        )
+        .await,
+    ];
+    for response in denied {
+        assert_eq!(response.status, StatusCode::FORBIDDEN, "{}", response.body);
+        assert_eq!(response.error_code(), "permission_denied");
+    }
+    assert_eq!(
+        app.permissions_of(&senior).await,
+        ["audit_log.read", "roles.manage"]
+    );
+
+    let curator = app.member("cora").await;
+    app.assign(&admin, curator.identity_id, &curators).await;
+    let empty = app.create_role(&curator, "Empty", &[]).await;
+    assert_eq!(
+        app.assign(&assigner, assigner.identity_id, &empty)
+            .await
+            .status,
+        StatusCode::NO_CONTENT
+    );
+    let collusion = app
+        .change(
+            Method::PUT,
+            &format!("/api/v1/roles/{empty}/permissions/roles.manage"),
+            &curator,
+            None,
+        )
+        .await;
+    assert_eq!(collusion.status, StatusCode::FORBIDDEN);
+    assert_eq!(app.permissions_of(&assigner).await, ["roles.assign"]);
+}
+
+#[sqlx::test(migrations = "../migrations")]
+async fn roles_with_unknown_permissions_cannot_be_managed(pool: PgPool) {
+    let app = TestApp::new(pool);
+    let admin = app.administrator("alice").await;
+    let member = app.member("mira").await;
+    let legacy = app.create_role(&admin, "Legacy", &[]).await;
+    sqlx::query(
+        "INSERT INTO role_permissions (role_id, permission) VALUES ($1, 'articles.retired')",
+    )
+    .bind(Uuid::parse_str(&legacy).unwrap())
+    .execute(&app.pool)
+    .await
+    .unwrap();
+
+    let shown = app.get(&format!("/api/v1/roles/{legacy}"), &admin).await;
+    assert_eq!(shown.body["role"]["permissions"], json!([]));
+    for response in [
+        app.assign(&admin, member.identity_id, &legacy).await,
+        app.change(
+            Method::DELETE,
+            &format!("/api/v1/roles/{legacy}"),
+            &admin,
+            None,
+        )
+        .await,
+    ] {
+        assert_eq!(response.status, StatusCode::FORBIDDEN, "{}", response.body);
+    }
+}
+
+#[sqlx::test(migrations = "../migrations")]
+async fn refuses_to_complete_a_shared_incomplete_administrator_role(pool: PgPool) {
+    let app = TestApp::new(pool);
+    let admin = app.administrator("alice").await;
+    let member = app.member("mira").await;
+    app.register_verified("bob").await;
+    let original = app.administrator_role_id().await;
+    app.change(
+        Method::PATCH,
+        &format!("/api/v1/roles/{original}"),
+        &admin,
+        Some(json!({ "name": "Admins" })),
+    )
+    .await;
+    let decoy = app.create_role(&admin, "administrator", &[]).await;
+    app.assign(&admin, member.identity_id, &decoy).await;
+
+    let result = grant_administrator(&app.pool, "bob").await;
+
+    assert!(matches!(
+        result,
+        Err(GrantAdministratorError::SharedIncompleteRole)
+    ));
+    assert!(app.permissions_of(&member).await.is_empty());
+    let bob = app.log_in("bob").await;
+    assert!(app.permissions_of(&bob).await.is_empty());
+}
+
+#[sqlx::test(migrations = "../migrations")]
+async fn guards_administrators_with_permissions_from_several_roles(pool: PgPool) {
+    let app = TestApp::new(pool);
+    let admin = app.administrator("alice").await;
+    let successor = app.member("sam").await;
+    let first = app
+        .create_role(&admin, "Auditing", &["audit_log.read", "roles.assign"])
+        .await;
+    let second = app.create_role(&admin, "Managing", &["roles.manage"]).await;
+    app.assign(&admin, successor.identity_id, &first).await;
+    app.assign(&admin, successor.identity_id, &second).await;
+    let administrator_role = app.administrator_role_id().await;
+    let stepped_down = app
+        .unassign(&admin, admin.identity_id, &administrator_role)
+        .await;
+    assert_eq!(stepped_down.status, StatusCode::NO_CONTENT);
+
+    let revoked = app
+        .change(
+            Method::DELETE,
+            &format!("/api/v1/roles/{second}/permissions/roles.manage"),
+            &successor,
+            None,
+        )
+        .await;
+
+    assert_eq!(revoked.status, StatusCode::CONFLICT);
+    assert_eq!(revoked.error_code(), "last_administrator");
+    assert_eq!(app.permissions_of(&successor).await, ALL_PERMISSIONS);
+}
+
+#[sqlx::test(migrations = "../migrations")]
+async fn role_managers_cannot_exceed_their_own_permissions(pool: PgPool) {
+    let app = TestApp::new(pool);
+    let admin = app.administrator("alice").await;
+    let manager = app.member("manu").await;
+    let managers = app
+        .create_role(&admin, "Role managers", &["roles.manage"])
+        .await;
+    app.assign(&admin, manager.identity_id, &managers).await;
+    let administrator_role = app.administrator_role_id().await;
+
+    let denied = [
+        app.change(
+            Method::POST,
+            "/api/v1/roles",
+            &manager,
+            Some(json!({ "name": "Auditors", "permissions": ["audit_log.read"] })),
+        )
+        .await,
+        app.change(
+            Method::PUT,
+            &format!("/api/v1/roles/{managers}/permissions/roles.assign"),
+            &manager,
+            None,
+        )
+        .await,
+        app.change(
+            Method::PATCH,
+            &format!("/api/v1/roles/{administrator_role}"),
+            &manager,
+            Some(json!({ "name": "Former administrators" })),
+        )
+        .await,
+        app.change(
+            Method::DELETE,
+            &format!("/api/v1/roles/{administrator_role}/permissions/roles.assign"),
+            &manager,
+            None,
+        )
+        .await,
+        app.change(
+            Method::DELETE,
+            &format!("/api/v1/roles/{administrator_role}"),
+            &manager,
+            None,
+        )
+        .await,
+        app.assign(&manager, manager.identity_id, &administrator_role)
+            .await,
+    ];
+    for response in denied {
+        assert_eq!(response.status, StatusCode::FORBIDDEN, "{}", response.body);
+        assert_eq!(response.error_code(), "permission_denied");
+    }
+    assert_eq!(app.permissions_of(&manager).await, ["roles.manage"]);
+
+    let helpers = app
+        .create_role(&manager, "Helpers", &["roles.manage"])
+        .await;
+    let removed = app
+        .change(
+            Method::DELETE,
+            &format!("/api/v1/roles/{helpers}"),
+            &manager,
+            None,
+        )
+        .await;
+    assert_eq!(removed.status, StatusCode::NO_CONTENT);
+}
+
+#[sqlx::test(migrations = "../migrations")]
+async fn role_assigners_cannot_escalate_or_strip_more_privileged_accounts(pool: PgPool) {
+    let app = TestApp::new(pool);
+    let admin = app.administrator("alice").await;
+    let assigner = app.member("asa").await;
+    let member = app.member("mira").await;
+    let assigners = app
+        .create_role(&admin, "Assigners", &["roles.assign"])
+        .await;
+    let auditors = app
+        .create_role(&admin, "Auditors", &["audit_log.read"])
+        .await;
+    app.assign(&admin, assigner.identity_id, &assigners).await;
+    let administrator_role = app.administrator_role_id().await;
+
+    let denied = [
+        app.assign(&assigner, assigner.identity_id, &administrator_role)
+            .await,
+        app.assign(&assigner, assigner.identity_id, &auditors).await,
+        app.assign(&assigner, member.identity_id, &auditors).await,
+        app.unassign(&assigner, admin.identity_id, &administrator_role)
+            .await,
+        app.assign(&assigner, admin.identity_id, &assigners).await,
+    ];
+    for response in denied {
+        assert_eq!(response.status, StatusCode::FORBIDDEN, "{}", response.body);
+        assert_eq!(response.error_code(), "permission_denied");
+    }
+
+    assert_eq!(
+        app.assign(&assigner, member.identity_id, &assigners)
+            .await
+            .status,
+        StatusCode::NO_CONTENT
+    );
+    assert_eq!(app.permissions_of(&member).await, ["roles.assign"]);
+    assert_eq!(app.permissions_of(&assigner).await, ["roles.assign"]);
+    assert_eq!(app.permissions_of(&admin).await, ALL_PERMISSIONS);
+}
+
+#[sqlx::test(migrations = "../migrations")]
+async fn keeps_at_least_one_administrator(pool: PgPool) {
+    let app = TestApp::new(pool);
+    let admin = app.administrator("alice").await;
+    let role_id = app.administrator_role_id().await;
+
+    let attempts = [
+        app.unassign(&admin, admin.identity_id, &role_id).await,
+        app.change(
+            Method::DELETE,
+            &format!("/api/v1/roles/{role_id}/permissions/audit_log.read"),
+            &admin,
+            None,
+        )
+        .await,
+        app.change(
+            Method::DELETE,
+            &format!("/api/v1/roles/{role_id}"),
+            &admin,
+            None,
+        )
+        .await,
+    ];
+    for response in attempts {
+        assert_eq!(response.status, StatusCode::CONFLICT, "{}", response.body);
+        assert_eq!(response.error_code(), "last_administrator");
+    }
+    assert_eq!(app.permissions_of(&admin).await, ALL_PERMISSIONS);
+
+    let successor = app.member("sam").await;
+    app.assign(&admin, successor.identity_id, &role_id).await;
+    let stepped_down = app.unassign(&admin, admin.identity_id, &role_id).await;
+
+    assert_eq!(stepped_down.status, StatusCode::NO_CONTENT);
+    assert!(app.permissions_of(&admin).await.is_empty());
+    assert_eq!(app.permissions_of(&successor).await, ALL_PERMISSIONS);
+}
+
+#[sqlx::test(migrations = "../migrations")]
+async fn serializes_concurrent_role_changes(pool: PgPool) {
+    let app = TestApp::new(pool);
+    let first = app.administrator("fiona").await;
+    let second = app.administrator("sven").await;
+    let role_id = app.administrator_role_id().await;
+
+    let (first_result, second_result) = tokio::join!(
+        app.unassign(&first, second.identity_id, &role_id),
+        app.unassign(&second, first.identity_id, &role_id),
+    );
+
+    let mut statuses = [first_result.status, second_result.status];
+    statuses.sort();
+    assert_eq!(statuses[0], StatusCode::NO_CONTENT);
+    assert!(matches!(
+        statuses[1],
+        StatusCode::FORBIDDEN | StatusCode::CONFLICT
+    ));
+    let administrators: i64 = sqlx::query_scalar("SELECT count(*) FROM role_assignments")
+        .fetch_one(&app.pool)
+        .await
+        .unwrap();
+    assert_eq!(administrators, 1);
+}
+
+#[sqlx::test(migrations = "../migrations")]
+async fn audit_log_entries_cannot_be_changed(pool: PgPool) {
+    let app = TestApp::new(pool);
+    let admin = app.administrator("alice").await;
+
+    for statement in [
+        "UPDATE audit_log_entries SET action = 'role.created'",
+        "DELETE FROM audit_log_entries",
+        "TRUNCATE audit_log_entries",
+    ] {
+        let error = sqlx::query(statement).execute(&app.pool).await.unwrap_err();
+
+        assert!(
+            error
+                .to_string()
+                .contains("audit log entries are immutable"),
+            "{statement}: {error}"
+        );
+    }
+    for method in [Method::DELETE, Method::PATCH, Method::PUT, Method::POST] {
+        let response = app
+            .change(method.clone(), "/api/v1/audit-log", &admin, None)
+            .await;
+
+        assert_eq!(response.status, StatusCode::METHOD_NOT_ALLOWED, "{method}");
+    }
+    assert_eq!(app.audit_actions(&admin).await, ["administrator.granted"]);
+
+    sqlx::query("DELETE FROM identities WHERE username = 'alice'")
+        .execute(&app.pool)
+        .await
+        .unwrap();
+    let remaining: i64 = sqlx::query_scalar("SELECT count(*) FROM audit_log_entries")
+        .fetch_one(&app.pool)
+        .await
+        .unwrap();
+    assert_eq!(remaining, 1);
+}
+
+#[sqlx::test(migrations = "../migrations")]
+async fn pages_through_the_audit_log(pool: PgPool) {
+    let app = TestApp::new(pool);
+    let admin = app.administrator("alice").await;
+    for name in ["One", "Two", "Three"] {
+        app.create_role(&admin, name, &[]).await;
+    }
+
+    let first = app.get("/api/v1/audit-log?limit=2", &admin).await;
+    let cursor = first.body["next_before"].as_str().unwrap().to_owned();
+    let second = app
+        .get(
+            &format!("/api/v1/audit-log?limit=2&before={cursor}"),
+            &admin,
+        )
+        .await;
+
+    let names = |page: &ApiResponse| -> Vec<String> {
+        page.body["entries"]
+            .as_array()
+            .unwrap()
+            .iter()
+            .map(|entry| entry["action"].as_str().unwrap().to_owned())
+            .collect()
+    };
+    assert_eq!(names(&first), ["role.created", "role.created"]);
+    assert_eq!(names(&second), ["role.created", "administrator.granted"]);
+    assert_eq!(first.body["entries"][0]["details"]["name"], "Three");
+    assert!(second.body["next_before"].is_string());
+    let last = app
+        .get(
+            &format!(
+                "/api/v1/audit-log?limit=2&before={}",
+                second.body["next_before"].as_str().unwrap()
+            ),
+            &admin,
+        )
+        .await;
+    assert!(last.body["entries"].as_array().unwrap().is_empty());
+    assert!(last.body["next_before"].is_null());
+
+    let unknown_cursor = app
+        .get(
+            &format!("/api/v1/audit-log?before={}", Uuid::now_v7()),
+            &admin,
+        )
+        .await;
+    assert_eq!(unknown_cursor.status, StatusCode::OK);
+    assert_eq!(unknown_cursor.body["entries"].as_array().unwrap().len(), 4);
+
+    for query in ["limit=0", "limit=101", "limit=x", "before=nope"] {
+        let response = app.get(&format!("/api/v1/audit-log?{query}"), &admin).await;
+
+        assert_eq!(response.status, StatusCode::BAD_REQUEST, "{query}");
+        assert_eq!(response.error_code(), "invalid_query");
+    }
+}
