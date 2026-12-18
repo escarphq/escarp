@@ -1,0 +1,108 @@
+// SPDX-License-Identifier: AGPL-3.0-only
+
+use escarp_core::document::{Diagnostic, Document};
+use serde::Serialize;
+
+use super::{Draft, DraftId, DraftKind, DraftMetadata, DraftVersion, SavedDraft};
+use crate::articles::{ArticleId, RevisionId};
+
+#[derive(Serialize)]
+struct DraftMetadataResponse<'a> {
+    id: DraftId,
+    kind: DraftKind,
+    version: DraftVersion,
+    article_id: Option<ArticleId>,
+    base_revision_id: Option<RevisionId>,
+    slug: Option<&'a str>,
+    title: &'a str,
+    created_at: &'a str,
+    updated_at: &'a str,
+}
+
+impl<'a> From<&'a DraftMetadata> for DraftMetadataResponse<'a> {
+    fn from(metadata: &'a DraftMetadata) -> Self {
+        Self {
+            id: metadata.id,
+            kind: metadata.kind,
+            version: metadata.version,
+            article_id: metadata.article_id,
+            base_revision_id: metadata.base_revision_id,
+            slug: metadata.slug.as_deref(),
+            title: &metadata.title,
+            created_at: &metadata.created_at,
+            updated_at: &metadata.updated_at,
+        }
+    }
+}
+
+#[derive(Serialize)]
+struct DiagnosticResponse {
+    code: &'static str,
+    location: Option<String>,
+}
+
+impl From<&Diagnostic> for DiagnosticResponse {
+    fn from(diagnostic: &Diagnostic) -> Self {
+        Self {
+            code: diagnostic.code.as_str(),
+            location: diagnostic.location.map(|location| location.to_string()),
+        }
+    }
+}
+
+#[derive(Serialize)]
+pub(super) struct DraftListResponse<'a> {
+    drafts: Vec<DraftMetadataResponse<'a>>,
+}
+
+impl<'a> From<&'a [DraftMetadata]> for DraftListResponse<'a> {
+    fn from(drafts: &'a [DraftMetadata]) -> Self {
+        Self {
+            drafts: drafts.iter().map(DraftMetadataResponse::from).collect(),
+        }
+    }
+}
+
+#[derive(Serialize)]
+pub(super) struct DraftResponse<'a> {
+    draft: DraftMetadataResponse<'a>,
+    document: &'a Document,
+    diagnostics: Vec<DiagnosticResponse>,
+    diagnostics_truncated: bool,
+}
+
+impl<'a> From<&'a Draft> for DraftResponse<'a> {
+    fn from(draft: &'a Draft) -> Self {
+        Self {
+            draft: DraftMetadataResponse::from(&draft.metadata),
+            document: &draft.document,
+            diagnostics: draft
+                .diagnostics
+                .iter()
+                .map(DiagnosticResponse::from)
+                .collect(),
+            diagnostics_truncated: draft.diagnostics_truncated,
+        }
+    }
+}
+
+#[derive(Serialize)]
+pub(super) struct SavedDraftResponse<'a> {
+    draft: DraftMetadataResponse<'a>,
+    diagnostics: Vec<DiagnosticResponse>,
+    diagnostics_truncated: bool,
+}
+
+impl<'a> From<&'a SavedDraft> for SavedDraftResponse<'a> {
+    fn from(saved: &'a SavedDraft) -> Self {
+        Self {
+            draft: DraftMetadataResponse::from(&saved.metadata),
+            diagnostics: saved
+                .diagnostics
+                .iter()
+                .map(DiagnosticResponse::from)
+                .collect(),
+            diagnostics_truncated: saved.diagnostics_truncated,
+        }
+    }
+}

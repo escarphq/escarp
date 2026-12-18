@@ -483,6 +483,43 @@ pub async fn remove_media(
     Ok(())
 }
 
+pub(crate) async fn replace_draft_media(
+    connection: &mut PgConnection,
+    draft: Uuid,
+    owner: IdentityId,
+    media: &[Uuid],
+) -> Result<(), MediaReferenceError> {
+    let mut wanted = media.to_vec();
+    wanted.sort_unstable();
+    wanted.dedup();
+    let existing = repository::find_draft_references(connection, draft).await?;
+    let added: Vec<Uuid> = wanted
+        .iter()
+        .filter(|id| !existing.contains(id))
+        .copied()
+        .collect();
+    let dropped: Vec<Uuid> = existing
+        .iter()
+        .filter(|id| wanted.binary_search(id).is_err())
+        .copied()
+        .collect();
+
+    if !added.is_empty() {
+        let referenceable =
+            repository::find_referenceable_draft_media(connection, owner, &added).await?;
+        if let Some(missing) = added.iter().find(|id| !referenceable.contains(id)) {
+            return Err(MediaReferenceError::Unavailable(MediaId::from(*missing)));
+        }
+    }
+    if !dropped.is_empty() {
+        repository::delete_draft_references(connection, draft, &dropped).await?;
+    }
+    if !added.is_empty() {
+        repository::insert_draft_references(connection, draft, &added).await?;
+    }
+    Ok(())
+}
+
 pub(crate) async fn attach_revision_media(
     connection: &mut PgConnection,
     revision: Uuid,

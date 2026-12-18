@@ -19,12 +19,12 @@ pub use models::{
     Attribution, Checksum, ImageFormat, Media, MediaId, MediaStatus, MediaVariant, MediaVisibility,
     RemovalReason, VariantFormat, VariantName,
 };
-pub(crate) use service::attach_revision_media;
 pub use service::{
     FindMediaError, MediaReferenceError, QuotaUsage, ReleaseMediaError, RemoveMediaError,
     UpdateAttributionError, UploadMediaError, VariantLocation, find_media, find_variant,
     release_media, remove_media, update_media_attribution, upload_media, withdraw_media_release,
 };
+pub(crate) use service::{attach_revision_media, replace_draft_media};
 pub use state::MediaState;
 pub use storage::{MediaStorage, StorageError, StorageSetupError};
 pub use validation::{
