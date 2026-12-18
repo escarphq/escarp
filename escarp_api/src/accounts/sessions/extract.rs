@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 
 use axum::{
-    extract::FromRequestParts,
+    extract::{FromRequestParts, OptionalFromRequestParts},
     http::{HeaderName, request::Parts},
 };
 
@@ -31,13 +31,32 @@ impl FromRequestParts<AppState> for CurrentSession {
     }
 }
 
+impl OptionalFromRequestParts<AppState> for CurrentSession {
+    type Rejection = ApiError;
+
+    async fn from_request_parts(
+        parts: &mut Parts,
+        state: &AppState,
+    ) -> Result<Option<Self>, ApiError> {
+        let Some(token) = state.sessions.cookie.read(&parts.headers) else {
+            return Ok(None);
+        };
+        authenticate_session(&state.db, &state.sessions, token)
+            .await
+            .map_err(ApiError::internal)
+            .map(|session| session.map(Self))
+    }
+}
+
 pub(crate) struct CsrfProtectedSession(pub(crate) AuthenticatedSession);
 
 impl FromRequestParts<AppState> for CsrfProtectedSession {
     type Rejection = ApiError;
 
     async fn from_request_parts(parts: &mut Parts, state: &AppState) -> Result<Self, ApiError> {
-        let CurrentSession(session) = CurrentSession::from_request_parts(parts, state).await?;
+        let CurrentSession(session) =
+            <CurrentSession as FromRequestParts<AppState>>::from_request_parts(parts, state)
+                .await?;
         let verified = parts
             .headers
             .get(CSRF_TOKEN_HEADER)

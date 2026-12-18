@@ -43,6 +43,19 @@ const DEFAULT_ARTICLE_LIMIT_WINDOW_SECONDS: u64 = SECONDS_PER_HOUR;
 const DEFAULT_ARTICLE_SNAPSHOT_QUOTA_BYTES: u64 = 256 * 1024 * 1024;
 const DEFAULT_ARTICLE_SNAPSHOT_QUOTA_WINDOW_SECONDS: u64 = 24 * SECONDS_PER_HOUR;
 const DEFAULT_ARTICLE_DOCUMENT_WRITE_CONCURRENCY: usize = 2;
+const DEFAULT_MEDIA_LOCAL_DIRECTORY: &str = "data/media";
+const DEFAULT_MEDIA_S3_REGION: &str = "us-east-1";
+const DEFAULT_MEDIA_MAX_UPLOAD_BYTES: u64 = 20 * 1024 * 1024;
+const MAX_MEDIA_UPLOAD_BYTES: u64 = 256 * 1024 * 1024;
+const DEFAULT_MEDIA_MAX_PIXELS: u64 = 40_000_000;
+const DEFAULT_MEDIA_MAX_DIMENSION: u32 = 16_384;
+const DEFAULT_MEDIA_QUOTA_BYTES: u64 = 2 * 1024 * 1024 * 1024;
+const DEFAULT_MEDIA_QUOTA_ITEMS: u32 = 5_000;
+const DEFAULT_MEDIA_UPLOAD_CONCURRENCY: usize = 4;
+const DEFAULT_MEDIA_ACCOUNT_UPLOAD_CONCURRENCY: u32 = 2;
+const DEFAULT_MEDIA_PROCESSING_CONCURRENCY: usize = 1;
+const DEFAULT_MEDIA_UPLOAD_TIMEOUT_SECONDS: u64 = 300;
+const DEFAULT_MEDIA_CLEANUP_INTERVAL_SECONDS: u64 = 600;
 const SECONDS_PER_HOUR: u64 = 3600;
 
 pub struct Config {
@@ -54,6 +67,8 @@ pub struct Config {
     pub email_verification: EmailVerificationConfig,
     pub sessions: SessionConfig,
     pub articles: ArticleConfig,
+    pub media: MediaConfig,
+    pub media_storage: MediaStorageConfig,
     pub mail: MailConfig,
 }
 
@@ -161,6 +176,53 @@ impl Default for ArticleConfig {
     }
 }
 
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct MediaConfig {
+    pub max_upload_bytes: u64,
+    pub max_pixels: u64,
+    pub max_dimension: u32,
+    pub quota_bytes: u64,
+    pub quota_items: u32,
+    pub upload_concurrency: NonZeroUsize,
+    pub account_upload_concurrency: u32,
+    pub processing_concurrency: NonZeroUsize,
+    pub upload_timeout: Duration,
+    pub cleanup_interval: Duration,
+}
+
+impl Default for MediaConfig {
+    fn default() -> Self {
+        Self {
+            max_upload_bytes: DEFAULT_MEDIA_MAX_UPLOAD_BYTES,
+            max_pixels: DEFAULT_MEDIA_MAX_PIXELS,
+            max_dimension: DEFAULT_MEDIA_MAX_DIMENSION,
+            quota_bytes: DEFAULT_MEDIA_QUOTA_BYTES,
+            quota_items: DEFAULT_MEDIA_QUOTA_ITEMS,
+            upload_concurrency: NonZeroUsize::new(DEFAULT_MEDIA_UPLOAD_CONCURRENCY)
+                .unwrap_or(NonZeroUsize::MIN),
+            account_upload_concurrency: DEFAULT_MEDIA_ACCOUNT_UPLOAD_CONCURRENCY,
+            processing_concurrency: NonZeroUsize::new(DEFAULT_MEDIA_PROCESSING_CONCURRENCY)
+                .unwrap_or(NonZeroUsize::MIN),
+            upload_timeout: Duration::from_secs(DEFAULT_MEDIA_UPLOAD_TIMEOUT_SECONDS),
+            cleanup_interval: Duration::from_secs(DEFAULT_MEDIA_CLEANUP_INTERVAL_SECONDS),
+        }
+    }
+}
+
+pub enum MediaStorageConfig {
+    Local { directory: PathBuf },
+    S3(S3StorageConfig),
+}
+
+pub struct S3StorageConfig {
+    pub bucket: String,
+    pub region: String,
+    pub endpoint: Option<String>,
+    pub access_key_id: String,
+    pub secret_access_key: String,
+    pub virtual_hosted_style: bool,
+}
+
 pub struct MailConfig {
     pub transport: MailTransportConfig,
     pub sender: Option<String>,
@@ -239,6 +301,8 @@ impl Config {
             email_verification: EmailVerificationConfig::from_lookup(&lookup)?,
             sessions: SessionConfig::from_lookup(&lookup)?,
             articles: ArticleConfig::from_lookup(&lookup)?,
+            media: MediaConfig::from_lookup(&lookup)?,
+            media_storage: MediaStorageConfig::from_lookup(&lookup)?,
             mail: MailConfig::from_lookup(&lookup)?,
         };
         let mail_enabled = !matches!(config.mail.transport, MailTransportConfig::Disabled);
@@ -621,6 +685,135 @@ impl ArticleConfig {
     }
 }
 
+impl MediaConfig {
+    fn from_lookup(lookup: &impl Fn(&str) -> Option<String>) -> Result<Self, ConfigError> {
+        let defaults = Self::default();
+        let max_upload_bytes = parse_or_default(
+            lookup,
+            "ESCARP_MEDIA_MAX_UPLOAD_BYTES",
+            defaults.max_upload_bytes,
+        )?;
+        let max_pixels = parse_or_default(lookup, "ESCARP_MEDIA_MAX_PIXELS", defaults.max_pixels)?;
+        let max_dimension =
+            parse_or_default(lookup, "ESCARP_MEDIA_MAX_DIMENSION", defaults.max_dimension)?;
+        let quota_bytes =
+            parse_or_default(lookup, "ESCARP_MEDIA_QUOTA_BYTES", defaults.quota_bytes)?;
+        let quota_items =
+            parse_or_default(lookup, "ESCARP_MEDIA_QUOTA_ITEMS", defaults.quota_items)?;
+        let upload_concurrency = parse_or_default(
+            lookup,
+            "ESCARP_MEDIA_UPLOAD_CONCURRENCY",
+            defaults.upload_concurrency,
+        )?;
+        let account_upload_concurrency = parse_or_default(
+            lookup,
+            "ESCARP_MEDIA_ACCOUNT_UPLOAD_CONCURRENCY",
+            defaults.account_upload_concurrency,
+        )?;
+        let processing_concurrency = parse_or_default(
+            lookup,
+            "ESCARP_MEDIA_PROCESSING_CONCURRENCY",
+            defaults.processing_concurrency,
+        )?;
+        let upload_timeout_seconds = parse_or_default(
+            lookup,
+            "ESCARP_MEDIA_UPLOAD_TIMEOUT_SECONDS",
+            DEFAULT_MEDIA_UPLOAD_TIMEOUT_SECONDS,
+        )?;
+        let cleanup_interval_seconds = parse_or_default(
+            lookup,
+            "ESCARP_MEDIA_CLEANUP_INTERVAL_SECONDS",
+            DEFAULT_MEDIA_CLEANUP_INTERVAL_SECONDS,
+        )?;
+
+        require_positive("ESCARP_MEDIA_MAX_UPLOAD_BYTES", max_upload_bytes)?;
+        if max_upload_bytes > MAX_MEDIA_UPLOAD_BYTES {
+            return Err(ConfigError::InvalidValue {
+                name: "ESCARP_MEDIA_MAX_UPLOAD_BYTES",
+                reason: format!("must not exceed {MAX_MEDIA_UPLOAD_BYTES}"),
+            });
+        }
+        require_positive("ESCARP_MEDIA_MAX_PIXELS", max_pixels)?;
+        require_positive("ESCARP_MEDIA_MAX_DIMENSION", max_dimension.into())?;
+        require_positive("ESCARP_MEDIA_QUOTA_BYTES", quota_bytes)?;
+        require_positive("ESCARP_MEDIA_QUOTA_ITEMS", quota_items.into())?;
+        require_positive(
+            "ESCARP_MEDIA_ACCOUNT_UPLOAD_CONCURRENCY",
+            account_upload_concurrency.into(),
+        )?;
+        require_positive(
+            "ESCARP_MEDIA_UPLOAD_TIMEOUT_SECONDS",
+            upload_timeout_seconds,
+        )?;
+        require_positive(
+            "ESCARP_MEDIA_CLEANUP_INTERVAL_SECONDS",
+            cleanup_interval_seconds,
+        )?;
+
+        Ok(Self {
+            max_upload_bytes,
+            max_pixels,
+            max_dimension,
+            quota_bytes,
+            quota_items,
+            upload_concurrency,
+            account_upload_concurrency,
+            processing_concurrency,
+            upload_timeout: Duration::from_secs(upload_timeout_seconds),
+            cleanup_interval: Duration::from_secs(cleanup_interval_seconds),
+        })
+    }
+}
+
+impl MediaStorageConfig {
+    fn from_lookup(lookup: &impl Fn(&str) -> Option<String>) -> Result<Self, ConfigError> {
+        match lookup("ESCARP_MEDIA_STORAGE").as_deref() {
+            None | Some("local") => Ok(Self::Local {
+                directory: lookup("ESCARP_MEDIA_LOCAL_DIRECTORY")
+                    .unwrap_or_else(|| DEFAULT_MEDIA_LOCAL_DIRECTORY.to_owned())
+                    .into(),
+            }),
+            Some("s3") => S3StorageConfig::from_lookup(lookup).map(Self::S3),
+            Some(other) => Err(ConfigError::InvalidValue {
+                name: "ESCARP_MEDIA_STORAGE",
+                reason: format!("expected `local` or `s3`, got `{other}`"),
+            }),
+        }
+    }
+}
+
+impl S3StorageConfig {
+    fn from_lookup(lookup: &impl Fn(&str) -> Option<String>) -> Result<Self, ConfigError> {
+        let required = |name: &'static str| lookup(name).ok_or(ConfigError::MissingValue(name));
+        let endpoint = lookup("ESCARP_MEDIA_S3_ENDPOINT");
+        if let Some(endpoint) = &endpoint {
+            let scheme = endpoint
+                .parse::<Uri>()
+                .ok()
+                .and_then(|uri| uri.scheme_str().map(str::to_owned));
+            if !matches!(scheme.as_deref(), Some("http" | "https")) {
+                return Err(ConfigError::InvalidValue {
+                    name: "ESCARP_MEDIA_S3_ENDPOINT",
+                    reason: "must be an http or https URL".to_owned(),
+                });
+            }
+        }
+        Ok(Self {
+            bucket: required("ESCARP_MEDIA_S3_BUCKET")?,
+            region: lookup("ESCARP_MEDIA_S3_REGION")
+                .unwrap_or_else(|| DEFAULT_MEDIA_S3_REGION.to_owned()),
+            endpoint,
+            access_key_id: required("ESCARP_MEDIA_S3_ACCESS_KEY_ID")?,
+            secret_access_key: required("ESCARP_MEDIA_S3_SECRET_ACCESS_KEY")?,
+            virtual_hosted_style: parse_or_default(
+                lookup,
+                "ESCARP_MEDIA_S3_VIRTUAL_HOSTED_STYLE",
+                false,
+            )?,
+        })
+    }
+}
+
 impl DatabaseConfig {
     fn from_lookup(lookup: &impl Fn(&str) -> Option<String>) -> Result<Self, ConfigError> {
         let url = lookup("DATABASE_URL").ok_or(ConfigError::MissingValue("DATABASE_URL"))?;
@@ -727,6 +920,11 @@ mod tests {
         );
         assert_eq!(config.sessions, SessionConfig::default());
         assert_eq!(config.articles, ArticleConfig::default());
+        assert_eq!(config.media, MediaConfig::default());
+        assert!(matches!(
+            config.media_storage,
+            MediaStorageConfig::Local { ref directory } if directory == &PathBuf::from("data/media")
+        ));
         assert!(config.sessions.cookie_secure);
         assert!(matches!(
             config.mail.transport,
@@ -1071,5 +1269,67 @@ mod tests {
         let result = config_from(&[DATABASE_URL, ("ESCARP_TRUSTED_PROXIES", "proxy.local")]);
 
         assert_eq!(invalid_variable_name(result), "ESCARP_TRUSTED_PROXIES");
+    }
+
+    #[test]
+    fn reads_s3_media_storage() {
+        let config = config_from(&[
+            DATABASE_URL,
+            ("ESCARP_MEDIA_STORAGE", "s3"),
+            ("ESCARP_MEDIA_S3_BUCKET", "escarp-media"),
+            ("ESCARP_MEDIA_S3_ENDPOINT", "https://objects.example"),
+            ("ESCARP_MEDIA_S3_ACCESS_KEY_ID", "access"),
+            ("ESCARP_MEDIA_S3_SECRET_ACCESS_KEY", "secret"),
+            ("ESCARP_MEDIA_S3_VIRTUAL_HOSTED_STYLE", "true"),
+        ])
+        .unwrap();
+
+        let MediaStorageConfig::S3(storage) = config.media_storage else {
+            panic!("expected S3 storage");
+        };
+        assert_eq!(storage.bucket, "escarp-media");
+        assert_eq!(storage.region, DEFAULT_MEDIA_S3_REGION);
+        assert_eq!(storage.endpoint.as_deref(), Some("https://objects.example"));
+        assert!(storage.virtual_hosted_style);
+    }
+
+    #[test]
+    fn requires_credentials_for_s3_media_storage() {
+        let result = config_from(&[
+            DATABASE_URL,
+            ("ESCARP_MEDIA_STORAGE", "s3"),
+            ("ESCARP_MEDIA_S3_BUCKET", "escarp-media"),
+        ]);
+
+        assert!(matches!(
+            result,
+            Err(ConfigError::MissingValue("ESCARP_MEDIA_S3_ACCESS_KEY_ID"))
+        ));
+    }
+
+    #[test]
+    fn rejects_invalid_media_settings() {
+        for (name, value) in [
+            ("ESCARP_MEDIA_STORAGE", "ftp"),
+            ("ESCARP_MEDIA_MAX_UPLOAD_BYTES", "0"),
+            ("ESCARP_MEDIA_MAX_UPLOAD_BYTES", "268435457"),
+            ("ESCARP_MEDIA_MAX_PIXELS", "0"),
+            ("ESCARP_MEDIA_ACCOUNT_UPLOAD_CONCURRENCY", "0"),
+            ("ESCARP_MEDIA_PROCESSING_CONCURRENCY", "0"),
+        ] {
+            let result = config_from(&[DATABASE_URL, (name, value)]);
+
+            assert_eq!(invalid_variable_name(result), name, "{name}={value}");
+        }
+
+        let result = config_from(&[
+            DATABASE_URL,
+            ("ESCARP_MEDIA_STORAGE", "s3"),
+            ("ESCARP_MEDIA_S3_BUCKET", "escarp-media"),
+            ("ESCARP_MEDIA_S3_ENDPOINT", "objects.example"),
+            ("ESCARP_MEDIA_S3_ACCESS_KEY_ID", "access"),
+            ("ESCARP_MEDIA_S3_SECRET_ACCESS_KEY", "secret"),
+        ]);
+        assert_eq!(invalid_variable_name(result), "ESCARP_MEDIA_S3_ENDPOINT");
     }
 }

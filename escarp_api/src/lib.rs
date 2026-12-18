@@ -10,6 +10,7 @@ pub mod database;
 mod error;
 mod health;
 pub mod mail;
+pub mod media;
 pub mod permissions;
 mod rate_limit;
 pub mod state;

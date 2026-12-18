@@ -1,0 +1,394 @@
+// SPDX-License-Identifier: AGPL-3.0-only
+
+use std::{sync::Arc, time::Duration};
+
+use axum::{
+    Json, Router,
+    body::Body,
+    extract::{DefaultBodyLimit, Path, State, rejection::JsonRejection},
+    http::{
+        HeaderMap, HeaderName, HeaderValue, StatusCode,
+        header::{
+            CACHE_CONTROL, CONTENT_LENGTH, CONTENT_SECURITY_POLICY, CONTENT_TYPE, ETAG,
+            IF_NONE_MATCH, X_CONTENT_TYPE_OPTIONS,
+        },
+    },
+    response::{IntoResponse, Response},
+    routing::{get, post},
+};
+use serde::{Deserialize, Serialize};
+use serde_json::json;
+
+use super::{
+    AttributionChanges, AttributionError, AttributionUpdate, FindMediaError, ImageFormat, Media,
+    MediaId, MediaState, MediaVisibility, RemovalReason, RemoveMediaError, UpdateAttributionError,
+    UploadMediaError, VariantName,
+    service::{self, VariantLocation},
+};
+use crate::{
+    accounts::{CsrfProtectedSession, CurrentSession, private_json},
+    error::{ApiError, ErrorDetails},
+    state::AppState,
+};
+
+const PUBLIC_METADATA_CACHE_CONTROL: HeaderValue = HeaderValue::from_static("public, max-age=60");
+const PUBLIC_VARIANT_CACHE_CONTROL: HeaderValue = HeaderValue::from_static("public, max-age=300");
+const NO_STORE: HeaderValue = HeaderValue::from_static("no-store");
+const PRIVATE_NO_STORE: HeaderValue = HeaderValue::from_static("private, no-store");
+const NOSNIFF: HeaderValue = HeaderValue::from_static("nosniff");
+const VARIANT_CONTENT_SECURITY_POLICY: HeaderValue =
+    HeaderValue::from_static("default-src 'none'; sandbox");
+const CROSS_ORIGIN_RESOURCE_POLICY: HeaderName =
+    HeaderName::from_static("cross-origin-resource-policy");
+const CROSS_ORIGIN: HeaderValue = HeaderValue::from_static("cross-origin");
+const SAME_ORIGIN: HeaderValue = HeaderValue::from_static("same-origin");
+const UPLOADS_RETRY_AFTER: Duration = Duration::from_secs(5);
+
+pub(crate) fn routes() -> Router<AppState> {
+    Router::new()
+        .route(
+            "/api/v1/media",
+            post(upload_media).layer(DefaultBodyLimit::disable()),
+        )
+        .route(
+            "/api/v1/media/{media_id}",
+            get(show_media).patch(update_media),
+        )
+        .route(
+            "/api/v1/media/{media_id}/variants/{variant}",
+            get(show_variant),
+        )
+        .route("/api/v1/media/{media_id}/removal", post(remove_media))
+}
+
+#[derive(Serialize)]
+struct MediaResponse {
+    media: MediaView,
+}
+
+#[derive(Serialize)]
+struct MediaView {
+    #[serde(flatten)]
+    media: Media,
+    variants: Vec<VariantView>,
+}
+
+#[derive(Serialize)]
+struct VariantView {
+    name: VariantName,
+    content_type: &'static str,
+    width: u32,
+    height: u32,
+    byte_size: u64,
+    url: String,
+}
+
+impl From<Media> for MediaResponse {
+    fn from(mut media: Media) -> Self {
+        let variants = std::mem::take(&mut media.variants)
+            .into_iter()
+            .map(|variant| VariantView {
+                url: format!(
+                    "/api/v1/media/{}/variants/{}",
+                    media.id,
+                    variant.name.as_str()
+                ),
+                name: variant.name,
+                content_type: variant.content_type,
+                width: variant.width,
+                height: variant.height,
+                byte_size: variant.byte_size,
+            })
+            .collect();
+        Self {
+            media: MediaView { media, variants },
+        }
+    }
+}
+
+#[derive(Deserialize)]
+#[serde(deny_unknown_fields)]
+struct UpdateMediaRequest {
+    description: Option<String>,
+    creator: Option<String>,
+    source_url: Option<String>,
+    license: Option<String>,
+    license_url: Option<String>,
+}
+
+#[derive(Deserialize)]
+#[serde(deny_unknown_fields)]
+struct RemoveMediaRequest {
+    reason: RemovalReason,
+}
+
+fn media_state(state: &AppState) -> Result<&Arc<MediaState>, ApiError> {
+    state
+        .media
+        .as_ref()
+        .ok_or_else(|| ApiError::ServiceUnavailable {
+            code: "media_unavailable",
+            message: "media storage is not configured on this server".to_owned(),
+        })
+}
+
+fn parse_media_id(value: &str) -> Result<MediaId, ApiError> {
+    MediaId::parse(value).ok_or(ApiError::NotFound)
+}
+
+async fn upload_media(
+    State(state): State<AppState>,
+    CsrfProtectedSession(session): CsrfProtectedSession,
+    headers: HeaderMap,
+    body: Body,
+) -> Result<Response, ApiError> {
+    let media = media_state(&state)?;
+    let format = headers
+        .get(CONTENT_TYPE)
+        .and_then(|value| value.to_str().ok())
+        .and_then(ImageFormat::from_content_type)
+        .ok_or_else(|| {
+            ApiError::unsupported_media_type(
+                "unsupported_media_type",
+                "uploads must be JPEG, PNG or WebP images",
+            )
+        })?;
+    let declared_length = headers
+        .get(CONTENT_LENGTH)
+        .and_then(|value| value.to_str().ok())
+        .and_then(|value| value.parse::<u64>().ok());
+    let uploaded = service::upload_media(
+        &state.db,
+        media,
+        session.user_id,
+        format,
+        declared_length,
+        body,
+    )
+    .await?;
+    Ok((
+        StatusCode::ACCEPTED,
+        private_json(MediaResponse::from(uploaded)),
+    )
+        .into_response())
+}
+
+async fn show_media(
+    State(state): State<AppState>,
+    session: Option<CurrentSession>,
+    Path(media_id): Path<String>,
+) -> Response {
+    let viewer = session.map(|CurrentSession(session)| session.user_id);
+    let result = async {
+        let id = parse_media_id(&media_id)?;
+        Ok::<_, ApiError>(service::find_media(&state.db, id, viewer).await?)
+    }
+    .await;
+    match result {
+        Ok(media) => {
+            let cache_control = if media.visibility == MediaVisibility::Public {
+                PUBLIC_METADATA_CACHE_CONTROL
+            } else {
+                PRIVATE_NO_STORE
+            };
+            (
+                [(CACHE_CONTROL, cache_control)],
+                Json(MediaResponse::from(media)),
+            )
+                .into_response()
+        }
+        Err(error) => without_caching(error),
+    }
+}
+
+async fn update_media(
+    State(state): State<AppState>,
+    CsrfProtectedSession(session): CsrfProtectedSession,
+    Path(media_id): Path<String>,
+    request: Result<Json<UpdateMediaRequest>, JsonRejection>,
+) -> Result<Response, ApiError> {
+    let id = parse_media_id(&media_id)?;
+    let Json(request) = request.map_err(|rejection| {
+        if rejection.status() == StatusCode::PAYLOAD_TOO_LARGE {
+            ApiError::PayloadTooLarge
+        } else {
+            ApiError::invalid_request(
+                "invalid_request_body",
+                "request body must be a JSON object with attribution fields",
+            )
+        }
+    })?;
+    let update = AttributionUpdate::parse(&AttributionChanges {
+        description: request.description.as_deref(),
+        creator: request.creator.as_deref(),
+        source_url: request.source_url.as_deref(),
+        license: request.license.as_deref(),
+        license_url: request.license_url.as_deref(),
+    })
+    .map_err(reject_attribution)?;
+    let media = service::update_media_attribution(&state.db, id, session.user_id, &update).await?;
+    Ok(private_json(MediaResponse::from(media)))
+}
+
+async fn show_variant(
+    State(state): State<AppState>,
+    session: Option<CurrentSession>,
+    Path((media_id, variant)): Path<(String, String)>,
+    headers: HeaderMap,
+) -> Response {
+    let viewer = session.map(|CurrentSession(session)| session.user_id);
+    let result = async {
+        let media = media_state(&state)?;
+        let id = parse_media_id(&media_id)?;
+        let name = VariantName::parse(&variant).ok_or(ApiError::NotFound)?;
+        let location = service::find_variant(&state.db, id, name, viewer).await?;
+        respond_with_variant(media, &location, &headers).await
+    }
+    .await;
+    result.unwrap_or_else(without_caching)
+}
+
+async fn respond_with_variant(
+    media: &MediaState,
+    location: &VariantLocation,
+    request_headers: &HeaderMap,
+) -> Result<Response, ApiError> {
+    let entity_tag = format!("\"{}\"", location.variant.checksum.to_hex());
+    let (cache_control, resource_policy) = if location.public {
+        (PUBLIC_VARIANT_CACHE_CONTROL, CROSS_ORIGIN)
+    } else {
+        (PRIVATE_NO_STORE, SAME_ORIGIN)
+    };
+    let entity_tag_header = HeaderValue::try_from(&entity_tag).map_err(ApiError::internal)?;
+    let headers = [
+        (CACHE_CONTROL, cache_control),
+        (ETAG, entity_tag_header),
+        (X_CONTENT_TYPE_OPTIONS, NOSNIFF),
+        (CONTENT_SECURITY_POLICY, VARIANT_CONTENT_SECURITY_POLICY),
+        (CROSS_ORIGIN_RESOURCE_POLICY, resource_policy),
+    ];
+    if matches_entity_tag(request_headers, &entity_tag) {
+        return Ok((StatusCode::NOT_MODIFIED, headers).into_response());
+    }
+    let blob = media
+        .storage
+        .open_blob(location.variant.checksum)
+        .await
+        .map_err(ApiError::internal)?;
+    let content = [
+        (
+            CONTENT_TYPE,
+            HeaderValue::from_static(location.variant.content_type),
+        ),
+        (CONTENT_LENGTH, HeaderValue::from(blob.size)),
+    ];
+    Ok((headers, content, blob.body).into_response())
+}
+
+fn matches_entity_tag(request_headers: &HeaderMap, entity_tag: &str) -> bool {
+    request_headers
+        .get_all(IF_NONE_MATCH)
+        .iter()
+        .filter_map(|value| value.to_str().ok())
+        .flat_map(|value| value.split(','))
+        .map(str::trim)
+        .any(|candidate| {
+            candidate == "*" || candidate.strip_prefix("W/").unwrap_or(candidate) == entity_tag
+        })
+}
+
+async fn remove_media(
+    State(state): State<AppState>,
+    CsrfProtectedSession(session): CsrfProtectedSession,
+    Path(media_id): Path<String>,
+    request: Result<Json<RemoveMediaRequest>, JsonRejection>,
+) -> Result<StatusCode, ApiError> {
+    let id = parse_media_id(&media_id)?;
+    let Json(request) = request.map_err(|_| {
+        ApiError::invalid_request(
+            "invalid_request_body",
+            "request body must be a JSON object with a reason: copyright, illegal, privacy or other",
+        )
+    })?;
+    service::remove_media(&state.db, session.user_id, id, request.reason).await?;
+    Ok(StatusCode::NO_CONTENT)
+}
+
+fn without_caching(error: ApiError) -> Response {
+    let mut response = error.into_response();
+    response.headers_mut().insert(CACHE_CONTROL, NO_STORE);
+    response
+}
+
+fn reject_attribution(error: AttributionError) -> ApiError {
+    let field = match &error {
+        AttributionError::TooLong { field, .. }
+        | AttributionError::InvalidCharacters { field }
+        | AttributionError::InvalidUrl { field } => *field,
+    };
+    let mut details = ErrorDetails::new();
+    details.insert("field".to_owned(), json!(field));
+    ApiError::invalid_request_with_details("invalid_attribution", error, details)
+}
+
+impl From<UploadMediaError> for ApiError {
+    fn from(error: UploadMediaError) -> Self {
+        match error {
+            UploadMediaError::TooLarge { .. } => Self::PayloadTooLarge,
+            UploadMediaError::UnsupportedType => {
+                Self::unsupported_media_type("unsupported_media_type", error)
+            }
+            UploadMediaError::QuotaExceeded(usage) => {
+                let mut details = ErrorDetails::new();
+                details.insert("used_bytes".to_owned(), json!(usage.used_bytes));
+                details.insert("quota_bytes".to_owned(), json!(usage.quota_bytes));
+                details.insert("items".to_owned(), json!(usage.items));
+                details.insert("quota_items".to_owned(), json!(usage.quota_items));
+                Self::conflict_with_details("media_quota_exceeded", error, details)
+            }
+            UploadMediaError::TooManyUploads => Self::RateLimited {
+                retry_after: UPLOADS_RETRY_AFTER,
+            },
+            UploadMediaError::Busy => Self::ServiceBusy {
+                retry_after: UPLOADS_RETRY_AFTER,
+            },
+            UploadMediaError::TimedOut => Self::RequestTimeout,
+            UploadMediaError::InterruptedBody | UploadMediaError::Expired => {
+                Self::invalid_request("upload_incomplete", error)
+            }
+            UploadMediaError::Storage(error) => Self::internal(error),
+            UploadMediaError::Database(error) => Self::internal(error),
+        }
+    }
+}
+
+impl From<FindMediaError> for ApiError {
+    fn from(error: FindMediaError) -> Self {
+        match error {
+            FindMediaError::NotFound => Self::NotFound,
+            FindMediaError::Removed => Self::gone("media_removed", error),
+            FindMediaError::Database(error) => Self::internal(error),
+        }
+    }
+}
+
+impl From<UpdateAttributionError> for ApiError {
+    fn from(error: UpdateAttributionError) -> Self {
+        match error {
+            UpdateAttributionError::NotFound => Self::NotFound,
+            UpdateAttributionError::Removed => Self::gone("media_removed", error),
+            UpdateAttributionError::Published => Self::conflict("media_published", error),
+            UpdateAttributionError::Database(error) => Self::internal(error),
+        }
+    }
+}
+
+impl From<RemoveMediaError> for ApiError {
+    fn from(error: RemoveMediaError) -> Self {
+        match error {
+            RemoveMediaError::PermissionDenied => Self::forbidden("permission_denied", error),
+            RemoveMediaError::NotFound => Self::NotFound,
+            RemoveMediaError::Database(error) => Self::internal(error),
+        }
+    }
+}

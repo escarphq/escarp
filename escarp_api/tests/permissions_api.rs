@@ -33,7 +33,12 @@ use uuid::Uuid;
 const CLIENT: &str = "198.51.100.7";
 const PASSWORD: &str = "correct horse battery staple";
 const UNLIMITED_REQUESTS: u32 = 1_000;
-const ALL_PERMISSIONS: [&str; 3] = ["audit_log.read", "roles.assign", "roles.manage"];
+const ALL_PERMISSIONS: [&str; 4] = [
+    "audit_log.read",
+    "media.remove",
+    "roles.assign",
+    "roles.manage",
+];
 
 #[derive(Clone)]
 struct TestApp {
@@ -367,7 +372,10 @@ async fn denies_accounts_without_permissions(pool: PgPool) {
     assert!(app.permissions_of(&member).await.is_empty());
     let catalog = app.get("/api/v1/permissions", &member).await;
     assert_eq!(catalog.status, StatusCode::OK);
-    assert_eq!(catalog.body["permissions"].as_array().unwrap().len(), 3);
+    assert_eq!(
+        catalog.body["permissions"].as_array().unwrap().len(),
+        ALL_PERMISSIONS.len()
+    );
 
     let responses = [
         app.get("/api/v1/roles", &member).await,
@@ -900,7 +908,11 @@ async fn guards_administrators_with_permissions_from_several_roles(pool: PgPool)
     let admin = app.administrator("alice").await;
     let successor = app.member("sam").await;
     let first = app
-        .create_role(&admin, "Auditing", &["audit_log.read", "roles.assign"])
+        .create_role(
+            &admin,
+            "Auditing",
+            &["audit_log.read", "media.remove", "roles.assign"],
+        )
         .await;
     let second = app.create_role(&admin, "Managing", &["roles.manage"]).await;
     app.assign(&admin, successor.identity_id, &first).await;

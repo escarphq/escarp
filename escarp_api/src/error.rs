@@ -34,12 +34,20 @@ pub enum ApiError {
         message: String,
         details: Option<ErrorDetails>,
     },
+    #[error("{message}")]
+    Gone { code: &'static str, message: String },
     #[error("the request body is too large")]
     PayloadTooLarge,
+    #[error("{message}")]
+    UnsupportedMediaType { code: &'static str, message: String },
+    #[error("the request took too long")]
+    RequestTimeout,
     #[error("too many requests, try again later")]
     RateLimited { retry_after: Duration },
     #[error("the service is busy, try again later")]
     ServiceBusy { retry_after: Duration },
+    #[error("{message}")]
+    ServiceUnavailable { code: &'static str, message: String },
     #[error("an internal error occurred")]
     Internal(#[source] Box<dyn Error + Send + Sync>),
 }
@@ -99,6 +107,20 @@ impl ApiError {
         }
     }
 
+    pub fn gone(code: &'static str, message: impl ToString) -> Self {
+        Self::Gone {
+            code,
+            message: message.to_string(),
+        }
+    }
+
+    pub fn unsupported_media_type(code: &'static str, message: impl ToString) -> Self {
+        Self::UnsupportedMediaType {
+            code,
+            message: message.to_string(),
+        }
+    }
+
     pub fn internal(source: impl Error + Send + Sync + 'static) -> Self {
         Self::Internal(Box::new(source))
     }
@@ -111,9 +133,14 @@ impl ApiError {
             Self::Unauthenticated { .. } => StatusCode::UNAUTHORIZED,
             Self::Forbidden { .. } => StatusCode::FORBIDDEN,
             Self::Conflict { .. } => StatusCode::CONFLICT,
+            Self::Gone { .. } => StatusCode::GONE,
             Self::PayloadTooLarge => StatusCode::PAYLOAD_TOO_LARGE,
+            Self::UnsupportedMediaType { .. } => StatusCode::UNSUPPORTED_MEDIA_TYPE,
+            Self::RequestTimeout => StatusCode::REQUEST_TIMEOUT,
             Self::RateLimited { .. } => StatusCode::TOO_MANY_REQUESTS,
-            Self::ServiceBusy { .. } => StatusCode::SERVICE_UNAVAILABLE,
+            Self::ServiceBusy { .. } | Self::ServiceUnavailable { .. } => {
+                StatusCode::SERVICE_UNAVAILABLE
+            }
             Self::Internal(_) => StatusCode::INTERNAL_SERVER_ERROR,
         }
     }
@@ -125,8 +152,12 @@ impl ApiError {
             Self::InvalidRequest { code, .. }
             | Self::Unauthenticated { code, .. }
             | Self::Forbidden { code, .. }
-            | Self::Conflict { code, .. } => code,
+            | Self::Conflict { code, .. }
+            | Self::Gone { code, .. }
+            | Self::UnsupportedMediaType { code, .. }
+            | Self::ServiceUnavailable { code, .. } => code,
             Self::PayloadTooLarge => "request_body_too_large",
+            Self::RequestTimeout => "request_timeout",
             Self::RateLimited { .. } => "rate_limited",
             Self::ServiceBusy { .. } => "service_busy",
             Self::Internal(_) => "internal_error",
