@@ -72,7 +72,7 @@ describe('layout styles', () => {
 			'group-free-wide'
 		]);
 		expect(formatGroupStyle(free, auto)).toBe(
-			'--compact-direction: column; --compact-gap: 12; --compact-padding: 0; --compact-align: flex-end; --compact-item-flex: none; ' +
+			'--compact-direction: column; --compact-gap: 12; --compact-padding: 0; --compact-align: flex-end; --compact-item-flex: none; --compact-group-item-size: 100%; ' +
 				'--medium-group-width: 400; --medium-group-height: 200; --wide-group-width: 400; --wide-group-height: 200'
 		);
 	});
