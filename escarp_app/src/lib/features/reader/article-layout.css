@@ -45,6 +45,10 @@
 	display: none;
 }
 
+.article-document .group-canvas {
+	display: flow-root;
+}
+
 @container article-document (width >= 40rem) {
 	.article-document .frame-aside {
 		float: inline-end;
@@ -95,7 +99,7 @@
 		grid-template-columns: subgrid;
 	}
 
-	.article-document .free-compact .frame {
+	.article-document .designed .placed-compact {
 		grid-area: 1 / 1;
 		align-self: start;
 		justify-self: start;
@@ -109,9 +113,37 @@
 		rotate: calc(var(--compact-rotation) * 1deg);
 	}
 
-	.article-document .free-compact .frame-decoration {
+	.article-document .designed .placed-compact.frame-decoration {
 		display: grid;
 		height: calc(var(--compact-height) * var(--canvas-unit));
+	}
+
+	.article-document .designed .group-free-compact {
+		container-type: inline-size;
+	}
+
+	.article-document .designed .group-free-compact > .group-canvas {
+		--canvas-unit: calc(100cqi / var(--compact-group-width));
+		--canvas-scale: tan(atan2(var(--canvas-unit), 1px));
+
+		display: grid;
+		grid-template: auto / minmax(0, 1fr);
+		min-height: calc(var(--compact-group-height) * var(--canvas-unit));
+		overflow-x: clip;
+	}
+
+	.article-document .designed .group-auto-compact > .group-canvas {
+		display: flex;
+		flex-direction: var(--compact-direction);
+		align-items: var(--compact-align);
+		gap: calc(var(--compact-gap) * var(--canvas-unit, 1px));
+		padding: calc(var(--compact-padding) * var(--canvas-unit, 1px));
+	}
+
+	.article-document .designed .group-auto-compact > .group-canvas > .frame {
+		flex: var(--compact-item-flex);
+		min-inline-size: 0;
+		margin: 0;
 	}
 }
 
@@ -135,7 +167,7 @@
 		grid-template-columns: subgrid;
 	}
 
-	.article-document .free-medium .frame {
+	.article-document .designed .placed-medium {
 		grid-area: 1 / 1;
 		align-self: start;
 		justify-self: start;
@@ -149,9 +181,37 @@
 		rotate: calc(var(--medium-rotation) * 1deg);
 	}
 
-	.article-document .free-medium .frame-decoration {
+	.article-document .designed .placed-medium.frame-decoration {
 		display: grid;
 		height: calc(var(--medium-height) * var(--canvas-unit));
+	}
+
+	.article-document .designed .group-free-medium {
+		container-type: inline-size;
+	}
+
+	.article-document .designed .group-free-medium > .group-canvas {
+		--canvas-unit: calc(100cqi / var(--medium-group-width));
+		--canvas-scale: tan(atan2(var(--canvas-unit), 1px));
+
+		display: grid;
+		grid-template: auto / minmax(0, 1fr);
+		min-height: calc(var(--medium-group-height) * var(--canvas-unit));
+		overflow-x: clip;
+	}
+
+	.article-document .designed .group-auto-medium > .group-canvas {
+		display: flex;
+		flex-direction: var(--medium-direction);
+		align-items: var(--medium-align);
+		gap: calc(var(--medium-gap) * var(--canvas-unit, 1px));
+		padding: calc(var(--medium-padding) * var(--canvas-unit, 1px));
+	}
+
+	.article-document .designed .group-auto-medium > .group-canvas > .frame {
+		flex: var(--medium-item-flex);
+		min-inline-size: 0;
+		margin: 0;
 	}
 }
 
@@ -179,7 +239,7 @@
 		grid-template-columns: subgrid;
 	}
 
-	.article-document .free-wide .frame {
+	.article-document .designed .placed-wide {
 		grid-area: 1 / 1;
 		align-self: start;
 		justify-self: start;
@@ -193,8 +253,36 @@
 		rotate: calc(var(--wide-rotation) * 1deg);
 	}
 
-	.article-document .free-wide .frame-decoration {
+	.article-document .designed .placed-wide.frame-decoration {
 		display: grid;
 		height: calc(var(--wide-height) * var(--canvas-unit));
+	}
+
+	.article-document .designed .group-free-wide {
+		container-type: inline-size;
+	}
+
+	.article-document .designed .group-free-wide > .group-canvas {
+		--canvas-unit: calc(100cqi / var(--wide-group-width));
+		--canvas-scale: tan(atan2(var(--canvas-unit), 1px));
+
+		display: grid;
+		grid-template: auto / minmax(0, 1fr);
+		min-height: calc(var(--wide-group-height) * var(--canvas-unit));
+		overflow-x: clip;
+	}
+
+	.article-document .designed .group-auto-wide > .group-canvas {
+		display: flex;
+		flex-direction: var(--wide-direction);
+		align-items: var(--wide-align);
+		gap: calc(var(--wide-gap) * var(--canvas-unit, 1px));
+		padding: calc(var(--wide-padding) * var(--canvas-unit, 1px));
+	}
+
+	.article-document .designed .group-auto-wide > .group-canvas > .frame {
+		flex: var(--wide-item-flex);
+		min-inline-size: 0;
+		margin: 0;
 	}
 }

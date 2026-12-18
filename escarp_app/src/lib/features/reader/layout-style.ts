@@ -1,9 +1,26 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 
-import { BREAKPOINTS, resolveFrame, type ResolvedLayouts } from '#lib/features/documents/layout.ts';
-import type { Frames } from '#lib/features/documents/types.ts';
+import {
+	BREAKPOINTS,
+	resolveFrame,
+	type ResolvedAutoLayouts,
+	type ResolvedLayouts
+} from '#lib/features/documents/layout.ts';
+import type { AutoAlign, AutoDirection, Frames } from '#lib/features/documents/types.ts';
 
-function declare(properties: Record<string, number>): string {
+const FLEX_ALIGNMENTS: Readonly<Record<AutoAlign, string>> = {
+	start: 'flex-start',
+	center: 'center',
+	end: 'flex-end',
+	stretch: 'stretch'
+};
+
+const ITEM_FLEX: Readonly<Record<AutoDirection, string>> = {
+	row: '1 1 0',
+	column: 'none'
+};
+
+function declare(properties: Record<string, number | string>): string {
 	return Object.entries(properties)
 		.map(([name, value]) => `${name}: ${value}`)
 		.join('; ');
@@ -38,6 +55,41 @@ export function formatFrameStyle(frames: Frames | undefined, layouts: ResolvedLa
 		properties[`--${breakpoint}-height`] = frame.height;
 		properties[`--${breakpoint}-rotation`] = frame.rotation ?? 0;
 		properties[`--${breakpoint}-z`] = Math.round(frame.z);
+	}
+	return declare(properties);
+}
+
+export function listPlacedClasses(frames: Frames | undefined, layouts: ResolvedLayouts): string[] {
+	return BREAKPOINTS.filter((breakpoint) => {
+		const layout = layouts[breakpoint];
+		return layout !== undefined && resolveFrame(frames, layout) !== undefined;
+	}).map((breakpoint) => `placed-${breakpoint}`);
+}
+
+export function listGroupLayoutClasses(free: ResolvedLayouts, auto: ResolvedAutoLayouts): string[] {
+	return BREAKPOINTS.flatMap((breakpoint) => {
+		if (free[breakpoint]) return [`group-free-${breakpoint}`];
+		if (auto[breakpoint]) return [`group-auto-${breakpoint}`];
+		return [];
+	});
+}
+
+export function formatGroupStyle(free: ResolvedLayouts, auto: ResolvedAutoLayouts): string {
+	const properties: Record<string, number | string> = {};
+	for (const breakpoint of BREAKPOINTS) {
+		const freeLayout = free[breakpoint];
+		if (freeLayout) {
+			properties[`--${breakpoint}-group-width`] = freeLayout.width;
+			properties[`--${breakpoint}-group-height`] = freeLayout.height;
+		}
+		const autoLayout = auto[breakpoint];
+		if (autoLayout) {
+			properties[`--${breakpoint}-direction`] = autoLayout.direction;
+			properties[`--${breakpoint}-gap`] = autoLayout.gap;
+			properties[`--${breakpoint}-padding`] = autoLayout.padding;
+			properties[`--${breakpoint}-align`] = FLEX_ALIGNMENTS[autoLayout.align];
+			properties[`--${breakpoint}-item-flex`] = ITEM_FLEX[autoLayout.direction];
+		}
 	}
 	return declare(properties);
 }
