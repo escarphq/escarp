@@ -1,0 +1,253 @@
+<!-- SPDX-License-Identifier: AGPL-3.0-only -->
+<script lang="ts">
+	import Eye from '@lucide/svelte/icons/eye';
+	import Monitor from '@lucide/svelte/icons/monitor';
+	import Redo2 from '@lucide/svelte/icons/redo-2';
+	import Smartphone from '@lucide/svelte/icons/smartphone';
+	import Tablet from '@lucide/svelte/icons/tablet';
+	import Undo2 from '@lucide/svelte/icons/undo-2';
+	import { goto } from '$app/navigation';
+	import { resolve } from '$app/paths';
+	import brandMark from '#lib/assets/favicon.svg';
+	import type { Breakpoint } from '#lib/features/documents/types.ts';
+	import { getStudioSession } from '../session/studio-session.svelte.ts';
+	import IconButton from '../ui/IconButton.svelte';
+	import MenuList from '../ui/MenuList.svelte';
+	import Segmented from '../ui/Segmented.svelte';
+	import AccountButton from './AccountButton.svelte';
+	import DocumentTitle from './DocumentTitle.svelte';
+	import { createMenus } from './menus.ts';
+	import PublishButton from './PublishButton.svelte';
+
+	const session = getStudioSession();
+	const { editor, commands } = session;
+
+	const menus = createMenus(session, {
+		openDocument: (slug) => void goto(resolve('/studio/[slug]', { slug })),
+		exitStudio: () => void goto(resolve('/articles/[slug]', { slug: session.slug }))
+	});
+
+	const BREAKPOINT_OPTIONS = [
+		{ value: 'wide', label: 'Desktop', icon: Monitor },
+		{ value: 'medium', label: 'Tablet', icon: Tablet },
+		{ value: 'compact', label: 'Mobile', icon: Smartphone }
+	] as const satisfies readonly { value: Breakpoint; label: string; icon: typeof Monitor }[];
+
+	let openMenuId = $state<string | undefined>();
+	let anchor = $state({ x: 0, y: 0 });
+	let focusFirst = $state(false);
+	let menubar: HTMLElement | undefined = $state();
+
+	const openMenu = $derived(menus.find((menu) => menu.id === openMenuId));
+
+	function open(id: string, focus: boolean) {
+		const button = menubar?.querySelector<HTMLElement>(`[data-menu-id="${id}"]`);
+		const rect = button?.getBoundingClientRect();
+		if (!rect) return;
+		anchor = { x: rect.left, y: rect.bottom + 2 };
+		focusFirst = focus;
+		openMenuId = id;
+	}
+
+	function close(returnFocus: boolean) {
+		const id = openMenuId;
+		openMenuId = undefined;
+		if (returnFocus && id) {
+			menubar?.querySelector<HTMLElement>(`[data-menu-id="${id}"]`)?.focus();
+		}
+	}
+
+	function navigate(direction: -1 | 1) {
+		const index = menus.findIndex((menu) => menu.id === openMenuId);
+		const next = menus[(index + direction + menus.length) % menus.length];
+		open(next.id, true);
+	}
+
+	function handleWindowPointerDown(event: PointerEvent) {
+		if (openMenuId === undefined) return;
+		const target = event.target;
+		if (target instanceof Element && target.closest('[data-menubar-root]')) return;
+		close(false);
+	}
+
+	function handleTriggerKeydown(event: KeyboardEvent, id: string) {
+		if (event.key === 'ArrowDown' || event.key === 'Enter' || event.key === ' ') {
+			event.preventDefault();
+			open(id, true);
+		} else if (event.key === 'ArrowRight' || event.key === 'ArrowLeft') {
+			event.preventDefault();
+			const index = menus.findIndex((menu) => menu.id === id);
+			const step = event.key === 'ArrowRight' ? 1 : -1;
+			const next = menus[(index + step + menus.length) % menus.length];
+			menubar?.querySelector<HTMLElement>(`[data-menu-id="${next.id}"]`)?.focus();
+		}
+	}
+</script>
+
+<svelte:window onpointerdown={handleWindowPointerDown} onblur={() => close(false)} />
+
+<header class="menubar" data-menubar-root>
+	<div class="brand">
+		<img class="mark" src={brandMark} alt="" />
+		<span class="product">Studio</span>
+	</div>
+
+	<nav class="menus" bind:this={menubar} aria-label="Studio">
+		<div role="menubar" aria-label="Studio menu" class="menu-row">
+			{#each menus as menu (menu.id)}
+				<button
+					type="button"
+					class={['menu-trigger', { open: openMenuId === menu.id }]}
+					role="menuitem"
+					aria-haspopup="menu"
+					aria-expanded={openMenuId === menu.id}
+					data-menu-id={menu.id}
+					onpointerdown={(event) => {
+						if (event.button !== 0) return;
+						event.preventDefault();
+						if (openMenuId === menu.id) close(false);
+						else open(menu.id, false);
+					}}
+					onpointerenter={() => {
+						if (openMenuId !== undefined && openMenuId !== menu.id) open(menu.id, false);
+					}}
+					onkeydown={(event) => handleTriggerKeydown(event, menu.id)}
+				>
+					{menu.label}
+				</button>
+			{/each}
+		</div>
+	</nav>
+
+	<div class="document">
+		<DocumentTitle />
+	</div>
+
+	<div class="actions">
+		<div class="group">
+			<IconButton
+				icon={Undo2}
+				label={editor.store.undoLabel ? `Undo ${editor.store.undoLabel.toLowerCase()}` : 'Undo'}
+				shortcut={commands.shortcut('undo')}
+				disabled={editor.store.undoLabel === undefined}
+				reason="Nothing to undo"
+				onclick={() => commands.run('undo')}
+			/>
+			<IconButton
+				icon={Redo2}
+				label={editor.store.redoLabel ? `Redo ${editor.store.redoLabel.toLowerCase()}` : 'Redo'}
+				shortcut={commands.shortcut('redo')}
+				disabled={editor.store.redoLabel === undefined}
+				reason="Nothing to redo"
+				onclick={() => commands.run('redo')}
+			/>
+		</div>
+		<span class="divider" aria-hidden="true"></span>
+		<div class="breakpoints">
+			<Segmented
+				label="Breakpoint"
+				options={BREAKPOINT_OPTIONS}
+				value={editor.breakpoint}
+				iconOnly
+				onchange={(breakpoint: Breakpoint) => session.setBreakpoint(breakpoint)}
+			/>
+		</div>
+		<span class="divider" aria-hidden="true"></span>
+		<IconButton
+			icon={Eye}
+			label="Reader preview"
+			pressed={editor.readerPreview}
+			onclick={() => commands.run('toggle-reader-preview')}
+		/>
+		<PublishButton />
+		<AccountButton />
+	</div>
+
+	{#if openMenu}
+		<MenuList
+			entries={openMenu.entries()}
+			label={openMenu.label}
+			x={anchor.x}
+			y={anchor.y}
+			{focusFirst}
+			onclose={(reason) => close(reason !== 'select')}
+			onnavigate={navigate}
+		/>
+	{/if}
+</header>
+
+<style>
+	.menubar {
+		display: grid;
+		grid-template-columns: auto auto minmax(0, 1fr) auto;
+		align-items: center;
+		gap: var(--studio-gap-5);
+		block-size: var(--studio-menubar-height);
+		padding-inline: var(--studio-gap-4);
+		border-block-end: 1px solid var(--studio-border);
+		background-color: var(--studio-chrome);
+	}
+
+	.brand {
+		display: flex;
+		align-items: center;
+		gap: var(--studio-gap-4);
+		padding-inline: var(--studio-gap-2) var(--studio-gap-3);
+	}
+
+	.mark {
+		inline-size: 1.25rem;
+		block-size: 1.25rem;
+	}
+
+	.product {
+		font-size: var(--studio-font-size-title);
+		font-weight: var(--font-weight-semibold);
+		letter-spacing: -0.005em;
+	}
+
+	.menu-row {
+		display: flex;
+		align-items: center;
+	}
+
+	.menu-trigger {
+		block-size: var(--studio-control-height);
+		padding-inline: var(--studio-gap-4);
+		border-radius: var(--studio-radius);
+		color: var(--studio-text-muted);
+	}
+
+	.menu-trigger:hover,
+	.menu-trigger.open {
+		background-color: var(--studio-hover);
+		color: var(--studio-text);
+	}
+
+	.document {
+		display: flex;
+		justify-content: center;
+		min-inline-size: 0;
+	}
+
+	.actions {
+		display: flex;
+		align-items: center;
+		gap: var(--studio-gap-3);
+	}
+
+	.group {
+		display: flex;
+		gap: var(--studio-gap-1);
+	}
+
+	.breakpoints {
+		inline-size: 5.25rem;
+	}
+
+	.divider {
+		inline-size: 1px;
+		block-size: 1.125rem;
+		background-color: var(--studio-border-strong);
+	}
+</style>
