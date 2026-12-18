@@ -51,8 +51,8 @@
 
 	.tab {
 		position: relative;
-		color: var(--studio-text-muted);
-		font-weight: var(--font-weight-semibold);
+		color: var(--studio-text-subtle);
+		font-weight: var(--font-weight-medium);
 		white-space: nowrap;
 	}
 
@@ -68,9 +68,9 @@
 		position: absolute;
 		inset-inline: 0;
 		inset-block-end: -1px;
-		block-size: 2px;
+		block-size: var(--studio-indicator-width);
 		border-radius: 1px;
-		background-color: var(--studio-accent);
+		background-color: var(--studio-text);
 		content: '';
 	}
 </style>

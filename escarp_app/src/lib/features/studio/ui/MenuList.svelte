@@ -262,8 +262,8 @@
 
 	.item:focus,
 	.item.open {
-		background-color: var(--studio-accent);
-		color: var(--studio-on-accent);
+		background-color: var(--studio-pressed);
+		color: var(--studio-text);
 	}
 
 	.item[aria-disabled] {
@@ -294,8 +294,7 @@
 	}
 
 	.item:focus .shortcut {
-		color: inherit;
-		opacity: 0.85;
+		color: var(--studio-text-muted);
 	}
 
 	.item :global(.chevron) {

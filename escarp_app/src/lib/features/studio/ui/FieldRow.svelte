@@ -29,6 +29,7 @@
 	.label {
 		overflow: hidden;
 		color: var(--studio-text-muted);
+		font-size: var(--studio-font-size-sm);
 		text-overflow: ellipsis;
 		white-space: nowrap;
 	}

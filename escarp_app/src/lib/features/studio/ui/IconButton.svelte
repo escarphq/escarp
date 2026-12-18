@@ -89,8 +89,8 @@
 
 	.active,
 	.active:hover:not([aria-disabled]) {
-		background-color: var(--studio-accent);
-		color: var(--studio-on-accent);
+		background-color: var(--studio-pressed);
+		color: var(--studio-accent-text);
 	}
 
 	.icon-button[aria-disabled] {
