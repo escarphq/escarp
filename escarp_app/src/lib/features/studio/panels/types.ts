@@ -11,9 +11,13 @@ export interface ElementEntry {
 	locked: boolean;
 }
 
-export interface OutlineEntry extends ElementEntry {
+export interface LayerRow extends ElementEntry {
 	depth: number;
+	parentId: NodeId | undefined;
+	position: number;
+	siblings: number;
 	hasChildren: boolean;
+	expanded: boolean;
 }
 
-export type SelectionMode = 'replace' | 'toggle' | 'add';
+export type SelectionMode = 'replace' | 'toggle' | 'range';

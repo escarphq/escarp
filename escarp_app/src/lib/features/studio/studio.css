@@ -76,7 +76,7 @@
 	--studio-text-disabled: #55585e;
 	--studio-accent-soft: color-mix(in oklch, var(--studio-accent) 22%, transparent);
 	--studio-accent-text: #ff8a63;
-	--studio-selection-row: color-mix(in oklch, var(--studio-accent) 16%, var(--studio-panel));
+	--studio-selection-row: color-mix(in oklch, var(--studio-accent) 10%, var(--studio-panel));
 	--studio-info: #7cb6e8;
 	--studio-warning: #e9b45c;
 	--studio-danger: #f0857c;
@@ -102,7 +102,7 @@
 	--studio-text-disabled: #b0b3b9;
 	--studio-accent-soft: color-mix(in oklch, var(--studio-accent) 16%, transparent);
 	--studio-accent-text: #c2410c;
-	--studio-selection-row: color-mix(in oklch, var(--studio-accent) 12%, var(--studio-panel));
+	--studio-selection-row: color-mix(in oklch, var(--studio-accent) 8%, var(--studio-panel));
 	--studio-info: #1f6fb2;
 	--studio-warning: #8a5600;
 	--studio-danger: #b33736;
