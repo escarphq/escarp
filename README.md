@@ -65,9 +65,10 @@ pnpm dev
 ```
 
 The development server forwards `/api` requests to `http://localhost:8080`;
-set `ESCARP_API_URL` to use a different API address. Verification emails link
-to `ESCARP_PUBLIC_APP_URL`, so set it to `http://localhost:5173` when you
-confirm accounts through the development server.
+set `ESCARP_API_URL` to use a different API address. Logins are only accepted
+from the origin of `ESCARP_PUBLIC_APP_URL`, which verification emails also
+link to, so set it to `http://localhost:5173` when you use the development
+server.
 
 ## Configuration
 
