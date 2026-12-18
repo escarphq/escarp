@@ -27,6 +27,8 @@ services:
       ESCARP_PUBLIC_APP_URL: http://localhost:${ESCARP_APP_PORT:-3000}
       ESCARP_TRUSTED_PROXIES: 10.0.0.0/8, 172.16.0.0/12, 192.168.0.0/16
       RUST_LOG: ${RUST_LOG:-info}
+    volumes:
+      - media-data:/var/lib/escarp/media
     depends_on:
       postgres:
         condition: service_healthy
@@ -51,3 +53,4 @@ services:
 
 volumes:
   postgres-data:
+  media-data:
