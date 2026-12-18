@@ -8,6 +8,7 @@
 		value?: ThemePreference;
 		onchange?: (value: ThemePreference) => void;
 		label?: string;
+		showLabels?: boolean;
 	}
 
 	interface ThemeOption {
@@ -23,7 +24,12 @@
 
 	const name = $props.id();
 
-	let { value = $bindable('system'), onchange, label = 'Theme' }: Props = $props();
+	let {
+		value = $bindable('system'),
+		onchange,
+		label = 'Theme',
+		showLabels = false
+	}: Props = $props();
 
 	function selectTheme(preference: ThemePreference) {
 		value = preference;
@@ -35,7 +41,10 @@
 	<legend class="visually-hidden">{label}</legend>
 	{#each THEME_PREFERENCES as preference (preference)}
 		{@const { label: optionLabel, icon: Icon } = THEME_OPTIONS[preference]}
-		<label class="option" title={optionLabel}>
+		<label
+			class={['option', { labelled: showLabels }]}
+			title={showLabels ? undefined : optionLabel}
+		>
 			<input
 				type="radio"
 				{name}
@@ -44,7 +53,7 @@
 				onchange={() => selectTheme(preference)}
 			/>
 			<Icon class="option-icon" aria-hidden="true" />
-			<span class="visually-hidden">{optionLabel}</span>
+			<span class={{ 'visually-hidden': !showLabels }}>{optionLabel}</span>
 		</label>
 	{/each}
 </fieldset>
@@ -74,6 +83,15 @@
 		transition:
 			background-color var(--duration-fast) var(--easing-standard),
 			color var(--duration-fast) var(--easing-standard);
+	}
+
+	.labelled {
+		display: inline-flex;
+		gap: var(--space-2);
+		inline-size: auto;
+		padding-inline: var(--space-3);
+		font-size: var(--font-size-sm);
+		font-weight: var(--font-weight-medium);
 	}
 
 	.option:hover {

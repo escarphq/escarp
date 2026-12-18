@@ -1,23 +1,13 @@
 <!-- SPDX-License-Identifier: AGPL-3.0-only -->
 <script lang="ts">
-	import { onMount } from 'svelte';
 	import ThemeSelector from '#lib/components/ui/ThemeSelector.svelte';
-	import {
-		applyThemePreference,
-		persistThemePreference,
-		readThemePreference,
-		type ThemePreference
-	} from '#lib/styles/theme.ts';
+	import type { ThemePreference } from '#lib/styles/theme.ts';
+	import { getThemePreference } from '#lib/styles/theme-preference.svelte.ts';
 
-	let theme = $state<ThemePreference>('system');
-
-	onMount(() => {
-		theme = readThemePreference(document.documentElement);
-	});
+	const theme = getThemePreference();
 
 	function selectTheme(preference: ThemePreference) {
-		applyThemePreference(document.documentElement, preference);
-		persistThemePreference(preference);
+		theme.select(preference);
 	}
 </script>
 
@@ -26,7 +16,7 @@
 		<p class="statement">Escarp is an independent, open-source encyclopedia.</p>
 		<div class="theme">
 			<span class="theme-label" aria-hidden="true">Theme</span>
-			<ThemeSelector bind:value={theme} onchange={selectTheme} />
+			<ThemeSelector value={theme.current} onchange={selectTheme} />
 		</div>
 	</div>
 </footer>

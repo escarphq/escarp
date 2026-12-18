@@ -1,6 +1,8 @@
 <!-- SPDX-License-Identifier: AGPL-3.0-only -->
 <script lang="ts">
+	import { Settings } from '@lucide/svelte';
 	import { resolve } from '$app/paths';
+	import { page } from '$app/state';
 	import { getAccountSession } from '#lib/features/auth/account-session.svelte.ts';
 
 	interface Props {
@@ -20,10 +22,15 @@
 
 {#if session.status === 'signed-in' && session.account}
 	<div class={['account-links', layout]}>
-		<p class="account-name">
-			<span class="visually-hidden">Signed in as</span>
-			{session.account.displayName}
-		</p>
+		<a
+			class="account-name"
+			href={resolve('/settings/profile')}
+			aria-current={page.route.id?.startsWith('/settings') ? 'page' : undefined}
+		>
+			<Settings class="account-icon" aria-hidden="true" />
+			<span class="visually-hidden">Account settings for</span>
+			<span class="account-label">{session.account.displayName}</span>
+		</a>
 		<button
 			type="button"
 			class="outlined"
@@ -75,14 +82,24 @@
 	}
 
 	.account-name {
+		gap: var(--space-2);
 		max-inline-size: var(--size-account-name);
-		overflow: hidden;
-		text-overflow: ellipsis;
-		display: block;
-		line-height: var(--size-control-sm);
 	}
 
-	.sign-in:hover {
+	.account-label {
+		overflow: hidden;
+		text-overflow: ellipsis;
+	}
+
+	.account-name :global(.account-icon) {
+		flex: none;
+		inline-size: var(--size-icon);
+		block-size: var(--size-icon);
+		color: var(--color-text-muted);
+	}
+
+	.sign-in:hover,
+	.account-name:hover {
 		color: var(--color-text);
 		text-decoration: underline;
 	}
@@ -116,6 +133,5 @@
 	.list .account-name {
 		justify-content: flex-start;
 		max-inline-size: none;
-		line-height: var(--size-control);
 	}
 </style>
