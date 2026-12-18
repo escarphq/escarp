@@ -5,6 +5,7 @@ import type { ArticleDocument, DocumentNode, KnownNode, KnownNodeType, NodeId } 
 const KNOWN_NODE_TYPES: ReadonlySet<string> = new Set<KnownNodeType>([
 	'article',
 	'section',
+	'group',
 	'heading',
 	'text',
 	'figure',

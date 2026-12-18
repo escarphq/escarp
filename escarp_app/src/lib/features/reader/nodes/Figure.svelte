@@ -4,7 +4,7 @@
 	import ImageCreditText from '#lib/features/articles/ImageCreditText.svelte';
 	import { hasInlineContent } from '#lib/features/documents/content.ts';
 	import type { FigureNode } from '#lib/features/documents/types.ts';
-	import type { NodeProps } from '../context.ts';
+	import { findFrameLayouts, type NodeProps } from '../context.ts';
 	import Frame from '../Frame.svelte';
 	import InlineContent from '../InlineContent.svelte';
 
@@ -18,7 +18,7 @@
 	const priority = $derived(context.priorityFigureId === id);
 </script>
 
-<Frame {id} frames={node.frames} layouts={context.layouts} kind="aside">
+<Frame {id} frames={node.frames} layouts={findFrameLayouts(context, id)} kind="aside">
 	<figure class="figure">
 		{#if media}
 			<img

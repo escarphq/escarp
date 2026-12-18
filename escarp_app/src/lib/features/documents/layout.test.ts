@@ -3,21 +3,35 @@
 import { describe, expect, it } from 'vitest';
 import {
 	canonicalizeFrame,
+	hasDesignedLayout,
 	hasFreeLayout,
+	mapLayoutContainers,
 	readLayouts,
+	resolveAutoLayout,
+	resolveAutoLayouts,
 	resolveFrame,
 	resolveLayout,
 	resolveLayouts
 } from './layout.ts';
-import type { DocumentNode, Frames, Layouts } from './types.ts';
+import { buildDocumentTree } from './tree.ts';
+import type { ArticleDocument, DocumentNode, Frames, Layouts } from './types.ts';
 
 const WIDE = { mode: 'free', width: 1200, height: 2400 } as const;
 const MEDIUM = { mode: 'free', width: 800, height: 2000 } as const;
 const COMPACT = { mode: 'free', width: 360, height: 1600 } as const;
 const STACK = { mode: 'stack', direction: 'column' };
+const AUTO = { mode: 'auto', direction: 'row', gap: 16, padding: 8, align: 'center' } as const;
 
 function article(layouts?: Layouts): DocumentNode {
 	return { type: 'article', children: [], layouts };
+}
+
+function group(layouts?: Layouts): DocumentNode {
+	return { type: 'group', children: [], layouts };
+}
+
+function documentWith(nodes: ArticleDocument['nodes']): ArticleDocument {
+	return { schema: 1, root: 'article', nodes, sources: {} };
 }
 
 describe('readLayouts', () => {
@@ -25,8 +39,9 @@ describe('readLayouts', () => {
 		const layouts = { wide: WIDE };
 
 		expect(readLayouts(article(layouts))).toBe(layouts);
+		expect(readLayouts(group(layouts))).toBe(layouts);
 		expect(readLayouts({ type: 'section', children: [], layouts })).toBeUndefined();
-		expect(readLayouts({ type: 'group', children: [], layouts })).toBeUndefined();
+		expect(readLayouts({ type: 'cluster', children: [], layouts })).toBeUndefined();
 		expect(readLayouts(undefined)).toBeUndefined();
 	});
 });
@@ -90,6 +105,88 @@ describe('resolveLayouts', () => {
 		expect(hasFreeLayout(article({ wide: WIDE }))).toBe(true);
 		expect(hasFreeLayout(article({ wide: STACK }))).toBe(false);
 		expect(hasFreeLayout(article())).toBe(false);
+	});
+});
+
+describe('resolveAutoLayout', () => {
+	it('resolves auto layouts of groups along the breakpoint chain', () => {
+		const expected = { source: 'wide', direction: 'row', gap: 16, padding: 8, align: 'center' };
+
+		expect(resolveAutoLayout(group({ wide: AUTO }), 'wide')).toEqual(expected);
+		expect(resolveAutoLayout(group({ wide: AUTO }), 'medium')).toEqual(expected);
+		expect(resolveAutoLayout(group({ wide: AUTO }), 'compact')).toBeUndefined();
+		expect(resolveLayout(group({ wide: AUTO }), 'wide')).toBeUndefined();
+	});
+
+	it('stops at the first own layout of another mode', () => {
+		expect(resolveAutoLayout(group({ wide: AUTO, medium: WIDE }), 'medium')).toBeUndefined();
+		expect(resolveLayout(group({ wide: AUTO, medium: WIDE }), 'medium')).toEqual({
+			source: 'medium',
+			width: 1200,
+			height: 2400
+		});
+		expect(resolveAutoLayout(group({ wide: AUTO, medium: STACK }), 'medium')).toBeUndefined();
+	});
+
+	it('ignores auto layouts outside groups and invalid auto layouts', () => {
+		expect(resolveAutoLayout(article({ wide: AUTO }), 'wide')).toBeUndefined();
+		for (const invalid of [
+			{ ...AUTO, direction: 'diagonal' },
+			{ ...AUTO, align: 'baseline' },
+			{ ...AUTO, gap: -1 },
+			{ ...AUTO, padding: 1001 },
+			{ ...AUTO, gap: '16px' }
+		]) {
+			expect(
+				resolveAutoLayout(group({ wide: invalid as Layouts['wide'] }), 'wide')
+			).toBeUndefined();
+		}
+	});
+
+	it('resolves every breakpoint', () => {
+		expect(Object.keys(resolveAutoLayouts(group({ wide: AUTO, compact: AUTO })))).toEqual([
+			'compact',
+			'medium',
+			'wide'
+		]);
+	});
+});
+
+describe('layout containers', () => {
+	const document = documentWith({
+		article: { type: 'article', children: ['title', 'outer'] },
+		title: { type: 'heading', content: [] },
+		outer: { type: 'group', children: ['inner', 'text'] },
+		inner: { type: 'group', children: ['shape'] },
+		text: { type: 'text', blocks: [] },
+		shape: { type: 'shape', shape: 'rectangle', fill: '#000000' }
+	});
+	const tree = buildDocumentTree(document);
+
+	it('maps every node to its nearest layout container', () => {
+		expect(Object.fromEntries(mapLayoutContainers(document, tree))).toEqual({
+			title: 'article',
+			outer: 'article',
+			inner: 'outer',
+			text: 'outer',
+			shape: 'inner'
+		});
+	});
+
+	it('reports designed layouts of the article and of groups', () => {
+		expect(hasDesignedLayout(document, tree)).toBe(false);
+
+		const withAutoGroup = documentWith({
+			...document.nodes,
+			inner: { type: 'group', children: ['shape'], layouts: { compact: AUTO } }
+		});
+		expect(hasDesignedLayout(withAutoGroup, buildDocumentTree(withAutoGroup))).toBe(true);
+
+		const withFreeArticle = documentWith({
+			...document.nodes,
+			article: { type: 'article', children: ['title', 'outer'], layouts: { wide: WIDE } }
+		});
+		expect(hasDesignedLayout(withFreeArticle, buildDocumentTree(withFreeArticle))).toBe(true);
 	});
 });
 

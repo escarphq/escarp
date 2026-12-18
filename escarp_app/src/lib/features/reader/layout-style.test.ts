@@ -1,9 +1,16 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 
 import { describe, expect, it } from 'vitest';
-import { resolveLayouts } from '#lib/features/documents/layout.ts';
-import type { Frames } from '#lib/features/documents/types.ts';
-import { formatCanvasStyle, formatFrameStyle, listFreeLayoutClasses } from './layout-style.ts';
+import { resolveAutoLayouts, resolveLayouts } from '#lib/features/documents/layout.ts';
+import type { DocumentNode, Frames } from '#lib/features/documents/types.ts';
+import {
+	formatCanvasStyle,
+	formatFrameStyle,
+	formatGroupStyle,
+	listFreeLayoutClasses,
+	listGroupLayoutClasses,
+	listPlacedClasses
+} from './layout-style.ts';
 
 describe('layout styles', () => {
 	const layouts = resolveLayouts({
@@ -37,5 +44,36 @@ describe('layout styles', () => {
 
 		expect(formatFrameStyle(frames as unknown as Frames, layouts)).toBe('');
 		expect(formatFrameStyle(undefined, layouts)).toBe('');
+	});
+
+	it('marks frames that their container places', () => {
+		const frames: Frames = { wide: { x: 0, y: 0, width: 10, height: 10, z: 0 } };
+
+		expect(listPlacedClasses(frames, layouts)).toEqual(['placed-medium', 'placed-wide']);
+		expect(listPlacedClasses(undefined, layouts)).toEqual([]);
+		expect(listPlacedClasses(frames, {})).toEqual([]);
+	});
+
+	it('declares the free and auto layouts of a group', () => {
+		const group: DocumentNode = {
+			type: 'group',
+			children: [],
+			layouts: {
+				wide: { mode: 'free', width: 400, height: 200 },
+				compact: { mode: 'auto', direction: 'column', gap: 12, padding: 0, align: 'end' }
+			}
+		};
+		const free = resolveLayouts(group);
+		const auto = resolveAutoLayouts(group);
+
+		expect(listGroupLayoutClasses(free, auto)).toEqual([
+			'group-auto-compact',
+			'group-free-medium',
+			'group-free-wide'
+		]);
+		expect(formatGroupStyle(free, auto)).toBe(
+			'--compact-direction: column; --compact-gap: 12; --compact-padding: 0; --compact-align: flex-end; --compact-item-flex: none; ' +
+				'--medium-group-width: 400; --medium-group-height: 200; --wide-group-width: 400; --wide-group-height: 200'
+		);
 	});
 });
