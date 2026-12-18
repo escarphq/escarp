@@ -1,15 +1,14 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 
-import { error } from '@sveltejs/kit';
+import { redirect } from '@sveltejs/kit';
+import { resolve } from '$app/paths';
+import { loadArticle, requireLoaded } from '#lib/features/articles/api.ts';
 import type { PageLoadEvent } from './$types';
-import { findArticle } from '#lib/features/articles/catalog.ts';
-import { loadArticleDocument } from '#lib/features/reader/loading.ts';
 
-export async function load({ params }: PageLoadEvent) {
-	const [summary, article] = await Promise.all([
-		findArticle(params.slug),
-		loadArticleDocument(params.slug)
-	]);
-	if (!summary) error(404, 'Article not found');
-	return { summary, article };
+export async function load({ params, url, fetch }: PageLoadEvent) {
+	const article = requireLoaded(await loadArticle(fetch, params.slug));
+	if (article.slug !== params.slug) {
+		redirect(308, new URL(resolve('/articles/[slug]', { slug: article.slug }), url).pathname);
+	}
+	return { article };
 }

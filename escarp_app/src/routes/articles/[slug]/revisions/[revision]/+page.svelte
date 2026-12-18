@@ -1,0 +1,32 @@
+<!-- SPDX-License-Identifier: AGPL-3.0-only -->
+<script lang="ts">
+	import { resolve } from '$app/paths';
+	import PageLayout from '#lib/components/layout/PageLayout.svelte';
+	import ArticleHead from '#lib/features/articles/ArticleHead.svelte';
+	import ArticleReader from '#lib/features/articles/ArticleReader.svelte';
+	import { formatRevisionDate } from '#lib/features/articles/format.ts';
+	import RevisionNotice from '#lib/features/articles/RevisionNotice.svelte';
+	import type { PageProps } from './$types';
+
+	let { data }: PageProps = $props();
+
+	const article = $derived(data.article);
+	const pageTitle = $derived(
+		`${article.title} (revision of ${formatRevisionDate(article.revision.createdAt)})`
+	);
+</script>
+
+<ArticleHead
+	title={pageTitle}
+	description=""
+	canonicalPath={resolve('/articles/[slug]', { slug: article.slug })}
+	indexable={false}
+/>
+
+<PageLayout title={pageTitle}>
+	<ArticleReader {article} active={null}>
+		{#snippet notice()}
+			<RevisionNotice slug={article.slug} revision={article.revision} isCurrent={data.isCurrent} />
+		{/snippet}
+	</ArticleReader>
+</PageLayout>

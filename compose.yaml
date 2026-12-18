@@ -37,6 +37,7 @@ services:
       dockerfile: escarp_app/Dockerfile
     environment:
       ORIGIN: http://localhost:${ESCARP_APP_PORT:-3000}
+      ESCARP_API_URL: http://api:8080
 
   proxy:
     image: caddy:2-alpine
