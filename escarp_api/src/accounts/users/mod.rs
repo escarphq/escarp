@@ -1,5 +1,6 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 
+mod cleanup;
 mod email;
 mod models;
 mod repository;
@@ -7,6 +8,7 @@ mod service;
 mod verification;
 mod verification_mail;
 
+pub use cleanup::{RegistrationCleanup, clean_up_registrations, run_registration_cleanup};
 pub use email::{EmailAddress, EmailAddressError};
 pub(super) use repository::reclaim_expired_registration;
 pub(super) use service::{CreateUserError, NewUser, create_user};

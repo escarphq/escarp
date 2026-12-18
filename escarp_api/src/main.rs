@@ -3,7 +3,7 @@
 use std::{io, net::SocketAddr, process::ExitCode};
 
 use escarp_api::{
-    app,
+    accounts, app,
     config::Config,
     database,
     mail::{Mailer, MailerSetupError},
@@ -75,6 +75,12 @@ async fn run(config: Config) -> Result<(), StartupError> {
         tracing::warn!("mail delivery is disabled; verification emails are not sent");
     }
 
+    let cleanup = tokio::spawn(accounts::run_registration_cleanup(
+        db.clone(),
+        config.email_verification.cleanup_interval,
+        config.email_verification.limit_window,
+    ));
+
     let listener = TcpListener::bind(config.bind_address)
         .await
         .map_err(StartupError::Bind)?;
@@ -96,6 +102,7 @@ async fn run(config: Config) -> Result<(), StartupError> {
     .await
     .map_err(StartupError::Serve);
 
+    cleanup.abort();
     db.close().await;
     served
 }

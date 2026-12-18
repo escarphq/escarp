@@ -15,6 +15,7 @@ pub use profiles::{DisplayName, DisplayNameError, PublicProfile, find_public_pro
 pub use users::{
     ConfirmEmailVerificationError, EmailAddress, EmailAddressError, EmailVerificationLimits,
     EmailVerificationToken, IssueEmailVerificationError, IssuedEmailVerification,
-    SendVerificationEmailError, VerificationEmailSettings, confirm_email_verification,
-    find_pending_registration, issue_email_verification, send_verification_email,
+    RegistrationCleanup, SendVerificationEmailError, VerificationEmailSettings,
+    clean_up_registrations, confirm_email_verification, find_pending_registration,
+    issue_email_verification, run_registration_cleanup, send_verification_email,
 };
