@@ -18,8 +18,7 @@ describe('listOutlineEntries', () => {
 				'history-heading': { type: 'heading', content: [{ type: 'text', text: 'History' }] },
 				timeline: { type: 'timeline' }
 			},
-			sources: {},
-			layouts: {}
+			sources: {}
 		};
 
 		const entries = listOutlineEntries(document, buildDocumentTree(document), 'canvas');

@@ -9,7 +9,14 @@ function createDocument(): ArticleDocument {
 		schema: 1,
 		root: 'article',
 		nodes: {
-			article: { type: 'article', children: ['title'] },
+			article: {
+				type: 'article',
+				children: ['title'],
+				layouts: {
+					wide: { mode: 'free', width: 1200, height: 1000 },
+					compact: { mode: 'free', width: 360, height: 1400 }
+				}
+			},
 			title: {
 				type: 'heading',
 				content: [],
@@ -19,8 +26,7 @@ function createDocument(): ArticleDocument {
 				}
 			}
 		},
-		sources: {},
-		layouts: { wide: { width: 1200, height: 1000 }, compact: { width: 360, height: 1400 } }
+		sources: {}
 	};
 }
 
@@ -41,7 +47,7 @@ describe('translateFrames', () => {
 
 describe('createShape', () => {
 	it('places a frame on top of every layout the document defines', () => {
-		const shape = createShape(createDocument(), 'ellipse', 'wide', { x: 600, y: 300 });
+		const shape = createShape(createDocument(), 'article', 'ellipse', 'wide', { x: 600, y: 300 });
 
 		expect(shape).toEqual({
 			type: 'shape',
@@ -55,7 +61,10 @@ describe('createShape', () => {
 	});
 
 	it('keeps the shape inside the canvas', () => {
-		const shape = createShape(createDocument(), 'rectangle', 'wide', { x: 1190, y: -50 });
+		const shape = createShape(createDocument(), 'article', 'rectangle', 'wide', {
+			x: 1190,
+			y: -50
+		});
 
 		expect(shape.frames?.wide).toEqual({ x: 1040, y: 0, width: 160, height: 160, z: 5 });
 	});

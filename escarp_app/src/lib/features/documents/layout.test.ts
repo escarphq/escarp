@@ -4,55 +4,92 @@ import { describe, expect, it } from 'vitest';
 import {
 	canonicalizeFrame,
 	hasFreeLayout,
+	readLayouts,
 	resolveFrame,
 	resolveLayout,
 	resolveLayouts
 } from './layout.ts';
-import type { Frames } from './types.ts';
+import type { DocumentNode, Frames, Layouts } from './types.ts';
 
-const WIDE = { width: 1200, height: 2400 };
-const MEDIUM = { width: 800, height: 2000 };
-const COMPACT = { width: 360, height: 1600 };
+const WIDE = { mode: 'free', width: 1200, height: 2400 } as const;
+const MEDIUM = { mode: 'free', width: 800, height: 2000 } as const;
+const COMPACT = { mode: 'free', width: 360, height: 1600 } as const;
+const STACK = { mode: 'stack', direction: 'column' };
+
+function article(layouts?: Layouts): DocumentNode {
+	return { type: 'article', children: [], layouts };
+}
+
+describe('readLayouts', () => {
+	it('reads layouts only from layout containers', () => {
+		const layouts = { wide: WIDE };
+
+		expect(readLayouts(article(layouts))).toBe(layouts);
+		expect(readLayouts({ type: 'section', children: [], layouts })).toBeUndefined();
+		expect(readLayouts({ type: 'group', children: [], layouts })).toBeUndefined();
+		expect(readLayouts(undefined)).toBeUndefined();
+	});
+});
 
 describe('resolveLayout', () => {
-	it('uses the wide layout for wide containers', () => {
-		expect(resolveLayout({ wide: WIDE, medium: MEDIUM }, 'wide')).toEqual({
+	it('uses the own wide layout for wide containers', () => {
+		expect(resolveLayout(article({ wide: WIDE, medium: MEDIUM }), 'wide')).toEqual({
 			source: 'wide',
-			...WIDE
+			width: 1200,
+			height: 2400
 		});
 	});
 
-	it('prefers the medium layout and falls back to the wide layout', () => {
-		expect(resolveLayout({ wide: WIDE, medium: MEDIUM }, 'medium')).toEqual({
+	it('prefers the own medium layout and falls back to the wide layout', () => {
+		expect(resolveLayout(article({ wide: WIDE, medium: MEDIUM }), 'medium')).toEqual({
 			source: 'medium',
-			...MEDIUM
+			width: 800,
+			height: 2000
 		});
-		expect(resolveLayout({ wide: WIDE }, 'medium')).toEqual({ source: 'wide', ...WIDE });
+		expect(resolveLayout(article({ wide: WIDE }), 'medium')).toEqual({
+			source: 'wide',
+			width: 1200,
+			height: 2400
+		});
 	});
 
 	it('never lets compact containers inherit another layout', () => {
-		expect(resolveLayout({ wide: WIDE, medium: MEDIUM }, 'compact')).toBeUndefined();
-		expect(resolveLayout({ compact: COMPACT }, 'compact')).toEqual({
+		expect(resolveLayout(article({ wide: WIDE, medium: MEDIUM }), 'compact')).toBeUndefined();
+		expect(resolveLayout(article({ compact: COMPACT }), 'compact')).toEqual({
 			source: 'compact',
-			...COMPACT
+			width: 360,
+			height: 1600
 		});
 	});
 
-	it('treats invalid canvases as missing', () => {
-		expect(resolveLayout({ wide: { width: 0, height: 100 } }, 'wide')).toBeUndefined();
-		expect(resolveLayout({ wide: { width: 1200, height: Infinity } }, 'wide')).toBeUndefined();
-		expect(resolveLayout(undefined, 'wide')).toBeUndefined();
+	it('renders unknown modes as flow without falling back', () => {
+		expect(resolveLayout(article({ wide: STACK }), 'wide')).toBeUndefined();
+		expect(resolveLayout(article({ wide: WIDE, medium: STACK }), 'medium')).toBeUndefined();
+		expect(resolveLayout(article({ wide: STACK }), 'medium')).toBeUndefined();
+	});
+
+	it('treats invalid free canvases as flow', () => {
+		expect(resolveLayout(article({ wide: { ...WIDE, width: 0 } }), 'wide')).toBeUndefined();
+		expect(resolveLayout(article({ wide: { ...WIDE, height: Infinity } }), 'wide')).toBeUndefined();
+		expect(
+			resolveLayout(
+				article({ wide: { width: 1200, height: 2400 } as unknown as typeof WIDE }),
+				'wide'
+			)
+		).toBeUndefined();
+		expect(resolveLayout(article(), 'wide')).toBeUndefined();
 	});
 });
 
 describe('resolveLayouts', () => {
 	it('resolves every breakpoint and reports whether any layout is free', () => {
-		expect(resolveLayouts({ wide: WIDE })).toEqual({
-			medium: { source: 'wide', ...WIDE },
-			wide: { source: 'wide', ...WIDE }
+		expect(resolveLayouts(article({ wide: WIDE }))).toEqual({
+			medium: { source: 'wide', width: 1200, height: 2400 },
+			wide: { source: 'wide', width: 1200, height: 2400 }
 		});
-		expect(hasFreeLayout({ wide: WIDE })).toBe(true);
-		expect(hasFreeLayout({})).toBe(false);
+		expect(hasFreeLayout(article({ wide: WIDE }))).toBe(true);
+		expect(hasFreeLayout(article({ wide: STACK }))).toBe(false);
+		expect(hasFreeLayout(article())).toBe(false);
 	});
 });
 
@@ -63,14 +100,14 @@ describe('resolveFrame', () => {
 	};
 
 	it('returns the frame of the layout source', () => {
-		const layout = resolveLayout({ wide: WIDE }, 'medium');
+		const layout = resolveLayout(article({ wide: WIDE }), 'medium');
 
 		expect(layout && resolveFrame(frames, layout)).toEqual(frames.wide);
 	});
 
 	it('rejects frames with invalid numbers', () => {
-		expect(resolveFrame(frames, { source: 'compact', ...COMPACT })).toBeUndefined();
-		expect(resolveFrame(undefined, { source: 'wide', ...WIDE })).toBeUndefined();
+		expect(resolveFrame(frames, { source: 'compact', width: 360, height: 1600 })).toBeUndefined();
+		expect(resolveFrame(undefined, { source: 'wide', width: 1200, height: 2400 })).toBeUndefined();
 	});
 });
 

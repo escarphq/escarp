@@ -26,7 +26,6 @@ describe('numberCitedSources', () => {
 			schema: 1,
 			root: 'article',
 			sources: SOURCES,
-			layouts: {},
 			nodes: {
 				article: { type: 'article', children: ['title', 'facts', 'lead', 'figure', 'section'] },
 				title: { type: 'heading', content: [{ type: 'text', text: 'Title' }, cite('gamma')] },
@@ -70,7 +69,6 @@ describe('numberCitedSources', () => {
 			schema: 1,
 			root: 'article',
 			sources: SOURCES,
-			layouts: {},
 			nodes: {
 				article: { type: 'article', children: ['title', 'text'] },
 				title: { type: 'heading', content: [{ type: 'footnote', citation: cite('alpha') }] },

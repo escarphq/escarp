@@ -5,6 +5,7 @@ import { setFrame, type Operation } from '#lib/features/documents/operations.ts'
 import type {
 	ArticleDocument,
 	Breakpoint,
+	DocumentNode,
 	Frame,
 	Frames,
 	NodeId,
@@ -39,20 +40,21 @@ function findTopZ(document: ArticleDocument, breakpoint: Breakpoint): number {
 	return top;
 }
 
-function listOwnLayouts(document: ArticleDocument) {
+function listOwnLayouts(container: DocumentNode | undefined) {
 	return BREAKPOINTS.flatMap((breakpoint) => {
-		const layout = resolveLayout(document.layouts, breakpoint);
+		const layout = resolveLayout(container, breakpoint);
 		return layout?.source === breakpoint ? [layout] : [];
 	});
 }
 
 export function createShape(
 	document: ArticleDocument,
+	containerId: NodeId,
 	shape: ShapeKind,
 	activeBreakpoint: Breakpoint,
 	center: Point
 ): ShapeNode {
-	const layouts = listOwnLayouts(document);
+	const layouts = listOwnLayouts(document.nodes[containerId]);
 	const active = layouts.find((layout) => layout.source === activeBreakpoint);
 	const frames: Frames = {};
 	for (const layout of layouts) {

@@ -34,7 +34,8 @@ export class CanvasEditor {
 
 	readonly document = $derived.by(() => this.store.document);
 	readonly tree = $derived(buildDocumentTree(this.document));
-	readonly layouts = $derived(resolveLayouts(this.document.layouts));
+	readonly container = $derived(this.document.nodes[this.document.root]);
+	readonly layouts = $derived(resolveLayouts(this.container));
 	readonly layout = $derived(this.layouts[this.breakpoint]);
 	readonly layoutMode: LayoutMode = $derived(
 		!this.layout ? 'flow' : this.layout.source === this.breakpoint ? 'own' : 'inherited'
@@ -59,7 +60,7 @@ export class CanvasEditor {
 
 	constructor(document: ArticleDocument) {
 		this.store = new DocumentStore(document);
-		const layouts = resolveLayouts(document.layouts);
+		const layouts = resolveLayouts(document.nodes[document.root]);
 		this.breakpoint =
 			PREFERRED_BREAKPOINTS.find((breakpoint) => layouts[breakpoint]?.source === breakpoint) ??
 			'wide';

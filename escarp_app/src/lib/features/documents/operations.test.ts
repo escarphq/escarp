@@ -19,7 +19,11 @@ function createDocument(): ArticleDocument {
 		schema: 1,
 		root: 'article',
 		nodes: {
-			article: { type: 'article', children: ['title', 'lead', 'history', 'timeline', 'backdrop'] },
+			article: {
+				type: 'article',
+				children: ['title', 'lead', 'history', 'timeline', 'backdrop'],
+				layouts: { wide: { mode: 'free', width: 1200, height: 1600 } }
+			},
 			title: {
 				type: 'heading',
 				content: [{ type: 'text', text: 'Granite' }],
@@ -55,7 +59,6 @@ function createDocument(): ArticleDocument {
 			}
 		},
 		sources: {},
-		layouts: { wide: { width: 1200, height: 1600 } },
 		future: { kept: true }
 	};
 }

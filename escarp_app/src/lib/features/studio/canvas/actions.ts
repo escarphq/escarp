@@ -86,7 +86,7 @@ export function insertShape(editor: CanvasEditor, shape: ShapeKind) {
 	if (root === undefined || !editor.editable) return;
 	const id = generateUuidV7();
 	const center = editor.toDesign(editor.viewport.center());
-	const node = createShape(editor.document, shape, editor.breakpoint, center);
+	const node = createShape(editor.document, root, shape, editor.breakpoint, center);
 	const children: unknown = editor.document.nodes[root].children;
 	const index = Array.isArray(children) ? children.length : 0;
 	editor.store.commit({

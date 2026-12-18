@@ -21,12 +21,21 @@ export interface Frame extends UnknownFields {
 
 export type Frames = Partial<Record<Breakpoint, Frame>> & UnknownFields;
 
-export interface CanvasLayout extends UnknownFields {
+export interface FreeLayout extends UnknownFields {
+	mode: 'free';
 	width: number;
 	height: number;
 }
 
-export type Layouts = Partial<Record<Breakpoint, CanvasLayout>> & UnknownFields;
+export type KnownLayout = FreeLayout;
+
+export interface UnknownLayout extends UnknownFields {
+	mode: string;
+}
+
+export type Layout = KnownLayout | UnknownLayout;
+
+export type Layouts = Partial<Record<Breakpoint, Layout>> & UnknownFields;
 
 export type SimpleMarkType = 'emphasis' | 'strong' | 'code' | 'subscript' | 'superscript';
 
@@ -106,6 +115,7 @@ export type ShapeKind = 'rectangle' | 'ellipse';
 export interface ArticleNode extends UnknownFields {
 	type: 'article';
 	children: NodeId[];
+	layouts?: Layouts;
 }
 
 export interface SectionNode extends UnknownFields {
@@ -200,5 +210,4 @@ export interface ArticleDocument extends UnknownFields {
 	root: NodeId;
 	nodes: Record<NodeId, DocumentNode>;
 	sources: Record<SourceId, Source>;
-	layouts: Layouts;
 }
