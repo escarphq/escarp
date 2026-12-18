@@ -11,7 +11,6 @@ use lettre::{
 use crate::config::{MailConfig, MailTransportConfig};
 
 const SMTP_TIMEOUT: Duration = Duration::from_secs(10);
-// The verification email outbox lease must stay longer than this.
 const SMTP_SEND_TIMEOUT: Duration = Duration::from_secs(60);
 
 #[derive(Clone)]
@@ -59,8 +58,6 @@ pub enum SendEmailError {
     SmtpTimeout,
 }
 
-// Safe to log: unlike the error sources, neither the kind nor the SMTP status
-// code contains addresses, message content, server replies or credentials.
 impl SendEmailError {
     pub fn kind(&self) -> &'static str {
         match self {
@@ -137,8 +134,6 @@ impl Mailer {
     }
 }
 
-// The transport's own timeout only bounds connecting; without this limit a
-// server that stops responding would stall delivery indefinitely.
 async fn send_over_smtp(
     transport: &AsyncSmtpTransport<Tokio1Executor>,
     email: Message,

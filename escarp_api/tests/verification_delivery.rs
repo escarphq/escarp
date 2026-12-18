@@ -390,8 +390,6 @@ async fn does_not_send_to_accounts_without_pending_verification(pool: PgPool) {
     assert_eq!(outbox.messages().len(), 1);
 }
 
-// No worker runs during registration; the queued email survives in the
-// database just as it would survive a restart.
 #[sqlx::test(migrations = "../migrations")]
 async fn registration_queues_a_durable_verification_email(pool: PgPool) {
     let id = register(&pool, "jane", "jane@example.com").await;

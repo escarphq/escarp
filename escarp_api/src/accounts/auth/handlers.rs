@@ -269,9 +269,6 @@ struct ResendVerificationRequest {
     email: String,
 }
 
-// The response never depends on whether a matching pending registration
-// exists or whether delivery limits suppress the email. A full queue is a
-// global condition and is reported as such.
 async fn resend_verification_email(
     State(state): State<AppState>,
     ConnectInfo(peer): ConnectInfo<SocketAddr>,

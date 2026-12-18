@@ -16,9 +16,6 @@ pub struct RegistrationCleanup {
     pub deliveries: u64,
 }
 
-// Each batch is a separate statement, so cleanup never holds locks for long.
-// Delivery records are kept for `delivery_retention` because delivery limits
-// count them.
 pub async fn clean_up_registrations(
     pool: &PgPool,
     delivery_retention: Duration,

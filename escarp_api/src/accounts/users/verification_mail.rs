@@ -51,9 +51,6 @@ pub async fn send_verification_email(
         .map_err(SendVerificationEmailError::Delivery)
 }
 
-// The token travels in the URL fragment, which browsers never send to a
-// server. Opening the link only shows a page; confirming takes a deliberate
-// POST, so link scanners cannot consume tokens.
 fn verification_message(issued: &IssuedEmailVerification, public_app_url: &str) -> EmailMessage {
     let link = format!(
         "{public_app_url}/verify-email#token={}",

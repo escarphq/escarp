@@ -51,10 +51,6 @@ fn hash_token(token: &str) -> [u8; 32] {
     Sha256::digest(token.as_bytes()).into()
 }
 
-// Delivery records identify recipients by a keyed hash, so a database dump
-// alone does not reveal which addresses received verification emails, and
-// known addresses cannot be confirmed by hashing them. All instances must use
-// the same key; a new key starts the per-recipient limits afresh.
 #[derive(Clone)]
 pub struct RecipientHashKey {
     bytes: Vec<u8>,
@@ -153,8 +149,6 @@ pub enum ConfirmEmailVerificationError {
     Database(#[from] sqlx::Error),
 }
 
-// Every issued token counts against the limits before it is delivered, so
-// failed deliveries and retries cannot exceed them.
 pub async fn issue_email_verification(
     pool: &PgPool,
     user_id: IdentityId,
@@ -298,8 +292,7 @@ mod tests {
     }
 
     #[test]
-    fn hashes_recipients_with_hmac_sha256() {
-        // RFC 4231, test case 6 key (131 bytes of 0xaa).
+    fn matches_the_rfc_4231_hmac_sha256_test_vector() {
         let key = RecipientHashKey::from_hex(&"aa".repeat(131)).unwrap();
 
         let hash = key.hash_recipient("Test Using Larger Than Block-Size Key - Hash Key First");

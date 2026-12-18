@@ -1,8 +1,3 @@
--- Records every verification email before it is sent so that delivery limits
--- per recipient and per account hold across retries, failures and instances.
--- user_id has no foreign key: deleting an account must not reset its limits.
--- Recipients are stored as HMAC-SHA-256 hashes of the normalized address,
--- keyed by a server-side secret.
 CREATE TABLE email_verification_deliveries (
     id BIGINT GENERATED ALWAYS AS IDENTITY PRIMARY KEY,
     recipient_hash BYTEA NOT NULL,

@@ -15,7 +15,6 @@ use super::{
 };
 use crate::{accounts::Username, mail::Mailer};
 
-// Must exceed one delivery attempt, including the SMTP timeout.
 const DELIVERY_LEASE: Duration = Duration::from_secs(5 * 60);
 const RETRY_DELAYS: [Duration; 3] = [
     Duration::from_secs(60),
@@ -45,9 +44,6 @@ pub async fn request_verification_email(
     repository::request_pending_verification_email(pool, username, email).await
 }
 
-// Delivery is at least once: a worker that stops between sending and
-// completing the row sends again after the lease. Every attempt is counted by
-// the delivery limits, so retries cannot exceed them.
 pub async fn deliver_verification_emails(
     pool: &PgPool,
     mailer: &Mailer,
@@ -124,8 +120,6 @@ async fn deliver_claimed(
     }
 }
 
-// Transport errors can quote the recipient address or the server reply, so
-// only their classification and status code are logged.
 fn log_delivery_failure(
     identity_id: uuid::Uuid,
     attempt: i32,

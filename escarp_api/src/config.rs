@@ -87,7 +87,6 @@ impl Default for EmailVerificationConfig {
     }
 }
 
-/// Intentionally not `Debug`: the SMTP URL may contain credentials.
 pub struct MailConfig {
     pub transport: MailTransportConfig,
     pub sender: Option<String>,
