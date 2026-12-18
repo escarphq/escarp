@@ -1,0 +1,233 @@
+// SPDX-License-Identifier: AGPL-3.0-only
+
+use escarp_core::document::{Document, DocumentError, ErrorCode};
+use serde_json::Value;
+use sqlx::{PgConnection, PgPool};
+
+use super::{
+    ArticleId, ArticleLookup, ArticleRevision, ArticleSlug, ArticleTitle, ArticleTitleError,
+    PublishedRevision, RevisionId, RevisionMetadata, RevisionPage, RevisionPageSize,
+    RevisionSummary,
+    repository::{self, InsertArticleError, NewRevision},
+};
+use crate::accounts::IdentityId;
+
+#[derive(Debug, thiserror::Error)]
+#[error("stored revision {} is not a valid document: {}", .revision.as_uuid(), .code.as_str())]
+pub struct StoredDocumentError {
+    revision: RevisionId,
+    code: ErrorCode,
+}
+
+#[derive(Debug, thiserror::Error)]
+pub enum CreateArticleError {
+    #[error("slug is already taken")]
+    SlugTaken,
+    #[error(transparent)]
+    InvalidTitle(#[from] ArticleTitleError),
+    #[error(transparent)]
+    InvalidDocument(DocumentError),
+    #[error(transparent)]
+    Database(#[from] sqlx::Error),
+}
+
+#[derive(Debug, thiserror::Error)]
+pub enum PublishRevisionError {
+    #[error("the article does not exist")]
+    NotFound,
+    #[error("the base revision is not the current revision of the article")]
+    Conflict { head: RevisionId },
+    #[error(transparent)]
+    InvalidTitle(#[from] ArticleTitleError),
+    #[error(transparent)]
+    InvalidDocument(DocumentError),
+    #[error(transparent)]
+    StoredDocument(#[from] StoredDocumentError),
+    #[error(transparent)]
+    Database(#[from] sqlx::Error),
+}
+
+#[derive(Debug, thiserror::Error)]
+pub enum FindArticleError {
+    #[error("the article or revision does not exist")]
+    NotFound,
+    #[error(transparent)]
+    StoredDocument(#[from] StoredDocumentError),
+    #[error(transparent)]
+    Database(#[from] sqlx::Error),
+}
+
+pub async fn create_article(
+    db: &PgPool,
+    author: IdentityId,
+    slug: &ArticleSlug,
+    document: &Document,
+    summary: &RevisionSummary,
+) -> Result<PublishedRevision, CreateArticleError> {
+    document
+        .check_unknown_content(None)
+        .map_err(CreateArticleError::InvalidDocument)?;
+    let title = ArticleTitle::from_document(document)?;
+    let article_id = ArticleId::generate();
+    let revision_id = RevisionId::generate();
+
+    let mut transaction = db.begin().await?;
+    repository::insert_article(&mut transaction, article_id, slug, &title, revision_id)
+        .await
+        .map_err(|error| match error {
+            InsertArticleError::SlugTaken => CreateArticleError::SlugTaken,
+            InsertArticleError::Database(error) => CreateArticleError::Database(error),
+        })?;
+    repository::insert_revision(
+        &mut transaction,
+        &NewRevision {
+            id: revision_id,
+            article_id,
+            parent_id: None,
+            author,
+            summary,
+            document,
+        },
+    )
+    .await?;
+    transaction.commit().await?;
+
+    Ok(PublishedRevision {
+        article_id,
+        revision_id,
+        parent_id: None,
+        title,
+    })
+}
+
+pub async fn publish_revision(
+    db: &PgPool,
+    article: ArticleId,
+    base: RevisionId,
+    author: IdentityId,
+    document: &Document,
+    summary: &RevisionSummary,
+) -> Result<PublishedRevision, PublishRevisionError> {
+    let title = ArticleTitle::from_document(document)?;
+    let revision_id = RevisionId::generate();
+
+    let mut transaction = db.begin().await?;
+    let head = repository::lock_article_head(&mut transaction, article)
+        .await?
+        .ok_or(PublishRevisionError::NotFound)?;
+    if head != base {
+        return Err(PublishRevisionError::Conflict { head });
+    }
+    check_unknown_content_against_base(&mut transaction, document, base).await?;
+    repository::insert_revision(
+        &mut transaction,
+        &NewRevision {
+            id: revision_id,
+            article_id: article,
+            parent_id: Some(base),
+            author,
+            summary,
+            document,
+        },
+    )
+    .await?;
+    repository::update_article_head(&mut transaction, article, revision_id, &title).await?;
+    transaction.commit().await?;
+
+    Ok(PublishedRevision {
+        article_id: article,
+        revision_id,
+        parent_id: Some(base),
+        title,
+    })
+}
+
+async fn check_unknown_content_against_base(
+    connection: &mut PgConnection,
+    document: &Document,
+    base: RevisionId,
+) -> Result<(), PublishRevisionError> {
+    if document.check_unknown_content(None).is_ok() {
+        return Ok(());
+    }
+    let stored = repository::load_revision_document(connection, base).await?;
+    let base_document = parse_stored_document(base, stored)?;
+    document
+        .check_unknown_content(Some(&base_document))
+        .map_err(PublishRevisionError::InvalidDocument)
+}
+
+pub async fn find_article(
+    db: &PgPool,
+    article: &ArticleLookup,
+) -> Result<ArticleRevision, FindArticleError> {
+    find_article_revision(db, article, None).await
+}
+
+pub async fn find_revision(
+    db: &PgPool,
+    article: &ArticleLookup,
+    revision: RevisionId,
+) -> Result<ArticleRevision, FindArticleError> {
+    find_article_revision(db, article, Some(revision)).await
+}
+
+async fn find_article_revision(
+    db: &PgPool,
+    article: &ArticleLookup,
+    revision: Option<RevisionId>,
+) -> Result<ArticleRevision, FindArticleError> {
+    let row = repository::find_article_revision(db, article, revision)
+        .await?
+        .ok_or(FindArticleError::NotFound)?;
+    let revision = RevisionMetadata::from(row.revision);
+    let document = parse_stored_document(revision.id, row.document)?;
+
+    Ok(ArticleRevision {
+        article_id: row.article_id,
+        slug: row.slug,
+        title: document.title_text(),
+        revision,
+        document,
+    })
+}
+
+pub async fn list_revisions(
+    db: &PgPool,
+    article: &ArticleLookup,
+    before: Option<RevisionId>,
+    page_size: RevisionPageSize,
+) -> Result<RevisionPage, FindArticleError> {
+    let article_id = repository::find_article_id(db, article)
+        .await?
+        .ok_or(FindArticleError::NotFound)?;
+    let limit = i64::from(page_size.get()) + 1;
+    let page_size = usize::from(page_size.get());
+    let mut revisions: Vec<RevisionMetadata> =
+        repository::list_revisions(db, article_id, before, limit)
+            .await?
+            .into_iter()
+            .map(RevisionMetadata::from)
+            .collect();
+
+    let next_cursor = if revisions.len() > page_size {
+        revisions.truncate(page_size);
+        revisions.last().map(|revision| revision.id)
+    } else {
+        None
+    };
+    Ok(RevisionPage {
+        revisions,
+        next_cursor,
+    })
+}
+
+fn parse_stored_document(
+    revision: RevisionId,
+    stored: Value,
+) -> Result<Document, StoredDocumentError> {
+    Document::from_value(stored).map_err(|error| StoredDocumentError {
+        revision,
+        code: error.code(),
+    })
+}

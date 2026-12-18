@@ -1,0 +1,632 @@
+// SPDX-License-Identifier: AGPL-3.0-only
+
+#![allow(clippy::unwrap_used)]
+
+use std::borrow::Cow;
+
+use escarp_api::{
+    accounts::IdentityId,
+    articles::{
+        ArticleId, ArticleLookup, ArticleSlug, ArticleSlugError, ArticleTitleError,
+        CreateArticleError, FindArticleError, PublishRevisionError, PublishedRevision, RevisionId,
+        RevisionPageSize, RevisionSummary, create_article, find_article, find_revision,
+        list_revisions, publish_revision,
+    },
+};
+use escarp_core::document::{Document, ErrorCode};
+use serde_json::{Value, json};
+use sqlx::PgPool;
+
+const FOREIGN_KEY_VIOLATION: &str = "23503";
+const RESTRICT_VIOLATION: &str = "23001";
+const UNIQUE_VIOLATION: &str = "23505";
+const CHECK_VIOLATION: &str = "23514";
+
+const ROOT: &str = "00000000-0000-7000-8000-000000000001";
+const HEADING: &str = "00000000-0000-7000-8000-000000000002";
+const INTRO: &str = "00000000-0000-7000-8000-000000000003";
+const PARAGRAPH: &str = "00000000-0000-7000-8000-000000000004";
+const WIDGET: &str = "00000000-0000-7000-8000-000000000005";
+
+fn document_value(title: &str, body: &str) -> Value {
+    json!({
+        "schema": 1,
+        "root": ROOT,
+        "nodes": {
+            ROOT: { "type": "article", "children": [HEADING, INTRO] },
+            HEADING: { "type": "heading", "content": [{ "type": "text", "text": title }] },
+            INTRO: {
+                "type": "text",
+                "blocks": [{
+                    "type": "paragraph",
+                    "id": PARAGRAPH,
+                    "content": [{ "type": "text", "text": body }]
+                }]
+            }
+        }
+    })
+}
+
+fn with_widget(mut document: Value, question: &str) -> Value {
+    document["nodes"][WIDGET] = json!({ "type": "poll", "question": question });
+    document["nodes"][ROOT]["children"]
+        .as_array_mut()
+        .unwrap()
+        .push(json!(WIDGET));
+    document
+}
+
+fn document(title: &str, body: &str) -> Document {
+    Document::from_value(document_value(title, body)).unwrap()
+}
+
+fn canonical(document: &Document) -> Value {
+    serde_json::to_value(document).unwrap()
+}
+
+fn slug(input: &str) -> ArticleSlug {
+    ArticleSlug::parse(input).unwrap()
+}
+
+fn summary(input: &str) -> RevisionSummary {
+    RevisionSummary::parse(input).unwrap()
+}
+
+fn by_slug(input: &str) -> ArticleLookup {
+    ArticleLookup::Slug(slug(input))
+}
+
+fn database_error_code(error: &sqlx::Error) -> Option<String> {
+    error.as_database_error()?.code().map(Cow::into_owned)
+}
+
+async fn insert_author(pool: &PgPool, username: &str) -> IdentityId {
+    let id = IdentityId::generate();
+    sqlx::query("INSERT INTO identities (id, kind, username) VALUES ($1, 'bot', $2)")
+        .bind(id)
+        .bind(username)
+        .execute(pool)
+        .await
+        .unwrap();
+    id
+}
+
+async fn create(pool: &PgPool, author: IdentityId, article_slug: &str) -> PublishedRevision {
+    create_article(
+        pool,
+        author,
+        &slug(article_slug),
+        &document("Escarp", "First version."),
+        &summary("Create article"),
+    )
+    .await
+    .unwrap()
+}
+
+async fn publish(
+    pool: &PgPool,
+    published: &PublishedRevision,
+    author: IdentityId,
+    body: &str,
+) -> Result<PublishedRevision, PublishRevisionError> {
+    publish_revision(
+        pool,
+        published.article_id,
+        published.revision_id,
+        author,
+        &document("Escarp", body),
+        &summary("Edit"),
+    )
+    .await
+}
+
+async fn insert_revision_with_document(
+    pool: &PgPool,
+    published: &PublishedRevision,
+    author: IdentityId,
+    document: &Value,
+) -> RevisionId {
+    let id = RevisionId::generate();
+    sqlx::query(
+        "INSERT INTO article_revisions
+             (id, article_id, parent_revision_id, author_identity_id, summary, schema_version,
+              document)
+         VALUES ($1, $2, $3, $4, '', 1, $5)",
+    )
+    .bind(id)
+    .bind(published.article_id)
+    .bind(published.revision_id)
+    .bind(author)
+    .bind(document)
+    .execute(pool)
+    .await
+    .unwrap();
+    sqlx::query("UPDATE articles SET head_revision_id = $1 WHERE id = $2")
+        .bind(id)
+        .bind(published.article_id)
+        .execute(pool)
+        .await
+        .unwrap();
+    id
+}
+
+#[sqlx::test(migrations = "../migrations")]
+async fn creates_articles_readable_by_slug_and_identifier(pool: PgPool) {
+    let author = insert_author(&pool, "jane").await;
+    let created = create(&pool, author, "escarp").await;
+
+    assert_eq!(created.parent_id, None);
+    assert_eq!(created.title.as_str(), "Escarp");
+    assert_eq!(created.article_id.as_uuid().get_version_num(), 7);
+
+    let by_identifier = find_article(&pool, &ArticleLookup::Id(created.article_id))
+        .await
+        .unwrap();
+    let by_slug = find_article(&pool, &by_slug("escarp")).await.unwrap();
+    assert_eq!(by_identifier, by_slug);
+
+    assert_eq!(by_slug.article_id, created.article_id);
+    assert_eq!(by_slug.slug, "escarp");
+    assert_eq!(by_slug.title, "Escarp");
+    assert_eq!(by_slug.revision.id, created.revision_id);
+    assert_eq!(by_slug.revision.parent_id, None);
+    assert_eq!(by_slug.revision.author.id, author);
+    assert_eq!(by_slug.revision.author.username, "jane");
+    assert_eq!(by_slug.revision.summary, "Create article");
+    assert_eq!(
+        by_slug.revision.created_at.len(),
+        "2026-12-18T19:00:00Z".len()
+    );
+    assert!(by_slug.revision.created_at.ends_with('Z'));
+    assert_eq!(by_slug.document, document("Escarp", "First version."));
+
+    let (title, stored): (String, Value) = sqlx::query_as(
+        "SELECT articles.title, article_revisions.document
+         FROM articles
+         JOIN article_revisions ON article_revisions.id = articles.head_revision_id
+         WHERE articles.id = $1",
+    )
+    .bind(created.article_id)
+    .fetch_one(&pool)
+    .await
+    .unwrap();
+    assert_eq!(title, "Escarp");
+    assert_eq!(stored, canonical(&document("Escarp", "First version.")));
+}
+
+#[sqlx::test(migrations = "../migrations")]
+async fn reports_missing_articles(pool: PgPool) {
+    assert!(matches!(
+        find_article(&pool, &by_slug("missing")).await,
+        Err(FindArticleError::NotFound)
+    ));
+    assert!(matches!(
+        find_article(&pool, &ArticleLookup::Id(ArticleId::generate())).await,
+        Err(FindArticleError::NotFound)
+    ));
+}
+
+#[sqlx::test(migrations = "../migrations")]
+async fn rejects_taken_slugs(pool: PgPool) {
+    let author = insert_author(&pool, "jane").await;
+    create(&pool, author, "escarp").await;
+
+    let result = create_article(
+        &pool,
+        author,
+        &slug("escarp"),
+        &document("Another", "Text."),
+        &summary(""),
+    )
+    .await;
+
+    assert!(matches!(result, Err(CreateArticleError::SlugTaken)));
+    let counts: (i64, i64) = sqlx::query_as(
+        "SELECT (SELECT count(*) FROM articles), (SELECT count(*) FROM article_revisions)",
+    )
+    .fetch_one(&pool)
+    .await
+    .unwrap();
+    assert_eq!(counts, (1, 1));
+}
+
+#[sqlx::test(migrations = "../migrations")]
+async fn slugs_must_not_resemble_identifiers(pool: PgPool) {
+    let identifier = ArticleId::generate().as_uuid();
+    assert_eq!(
+        ArticleSlug::parse(&identifier.to_string()),
+        Err(ArticleSlugError::ResemblesIdentifier)
+    );
+    assert_eq!(
+        ArticleSlug::parse(&identifier.simple().to_string()),
+        Err(ArticleSlugError::ResemblesIdentifier)
+    );
+
+    for invalid_slug in [
+        identifier.to_string(),
+        identifier.simple().to_string(),
+        "Escarp".to_owned(),
+        "a--b".to_owned(),
+        "a".repeat(101),
+    ] {
+        let error = sqlx::query(
+            "INSERT INTO articles (id, slug, title, head_revision_id) VALUES ($1, $2, 'Title', $3)",
+        )
+        .bind(ArticleId::generate())
+        .bind(&invalid_slug)
+        .bind(RevisionId::generate())
+        .execute(&pool)
+        .await
+        .unwrap_err();
+        assert_eq!(
+            database_error_code(&error).as_deref(),
+            Some(CHECK_VIOLATION),
+            "{invalid_slug}"
+        );
+    }
+}
+
+#[sqlx::test(migrations = "../migrations")]
+async fn rejects_titles_that_are_too_long(pool: PgPool) {
+    let author = insert_author(&pool, "jane").await;
+
+    let result = create_article(
+        &pool,
+        author,
+        &slug("long"),
+        &document(&"a".repeat(301), "Text."),
+        &summary(""),
+    )
+    .await;
+
+    assert!(matches!(
+        result,
+        Err(CreateArticleError::InvalidTitle(ArticleTitleError::TooLong))
+    ));
+}
+
+#[sqlx::test(migrations = "../migrations")]
+async fn publishes_revisions_on_the_current_head(pool: PgPool) {
+    let author = insert_author(&pool, "jane").await;
+    let editor = insert_author(&pool, "john").await;
+    let created = create(&pool, author, "escarp").await;
+
+    let published = publish_revision(
+        &pool,
+        created.article_id,
+        created.revision_id,
+        editor,
+        &document("Escarp encyclopedia", "Second version."),
+        &summary("Rename"),
+    )
+    .await
+    .unwrap();
+
+    assert_eq!(published.article_id, created.article_id);
+    assert_eq!(published.parent_id, Some(created.revision_id));
+    assert_eq!(published.title.as_str(), "Escarp encyclopedia");
+    assert!(published.revision_id > created.revision_id);
+
+    let article = find_article(&pool, &by_slug("escarp")).await.unwrap();
+    assert_eq!(article.title, "Escarp encyclopedia");
+    assert_eq!(article.revision.id, published.revision_id);
+    assert_eq!(article.revision.parent_id, Some(created.revision_id));
+    assert_eq!(article.revision.author.username, "john");
+    assert_eq!(article.revision.summary, "Rename");
+    assert_eq!(
+        article.document,
+        document("Escarp encyclopedia", "Second version.")
+    );
+
+    let title: String = sqlx::query_scalar("SELECT title FROM articles WHERE id = $1")
+        .bind(created.article_id)
+        .fetch_one(&pool)
+        .await
+        .unwrap();
+    assert_eq!(title, "Escarp encyclopedia");
+
+    let root = find_revision(&pool, &by_slug("escarp"), created.revision_id)
+        .await
+        .unwrap();
+    assert_eq!(root.title, "Escarp");
+    assert_eq!(root.document, document("Escarp", "First version."));
+}
+
+#[sqlx::test(migrations = "../migrations")]
+async fn rejects_publishing_on_a_stale_base(pool: PgPool) {
+    let author = insert_author(&pool, "jane").await;
+    let created = create(&pool, author, "escarp").await;
+    let first = publish(&pool, &created, author, "First edit.")
+        .await
+        .unwrap();
+
+    let result = publish(&pool, &created, author, "Conflicting edit.").await;
+
+    assert!(matches!(
+        result,
+        Err(PublishRevisionError::Conflict { head }) if head == first.revision_id
+    ));
+    let article = find_article(&pool, &by_slug("escarp")).await.unwrap();
+    assert_eq!(article.revision.id, first.revision_id);
+    assert_eq!(article.document, document("Escarp", "First edit."));
+}
+
+#[sqlx::test(migrations = "../migrations")]
+async fn rejects_publishing_to_missing_articles(pool: PgPool) {
+    let author = insert_author(&pool, "jane").await;
+    let created = create(&pool, author, "escarp").await;
+    let missing = PublishedRevision {
+        article_id: ArticleId::generate(),
+        ..created
+    };
+
+    let result = publish(&pool, &missing, author, "Edit.").await;
+
+    assert!(matches!(result, Err(PublishRevisionError::NotFound)));
+}
+
+#[sqlx::test(migrations = "../migrations")]
+async fn concurrent_publishes_from_one_base_never_overwrite_each_other(pool: PgPool) {
+    let author = insert_author(&pool, "jane").await;
+    let created = create(&pool, author, "escarp").await;
+
+    let first = tokio::spawn({
+        let pool = pool.clone();
+        let created = created.clone();
+        async move { publish(&pool, &created, author, "First edit.").await }
+    });
+    let second = tokio::spawn({
+        let pool = pool.clone();
+        let created = created.clone();
+        async move { publish(&pool, &created, author, "Second edit.").await }
+    });
+    let results = [first.await.unwrap(), second.await.unwrap()];
+
+    let winners: Vec<&PublishedRevision> = results.iter().filter_map(|r| r.as_ref().ok()).collect();
+    assert_eq!(winners.len(), 1);
+    let winner = winners[0].revision_id;
+    assert!(results.iter().any(|result| matches!(
+        result,
+        Err(PublishRevisionError::Conflict { head }) if *head == winner
+    )));
+
+    let revisions: i64 =
+        sqlx::query_scalar("SELECT count(*) FROM article_revisions WHERE article_id = $1")
+            .bind(created.article_id)
+            .fetch_one(&pool)
+            .await
+            .unwrap();
+    assert_eq!(revisions, 2);
+    let article = find_article(&pool, &by_slug("escarp")).await.unwrap();
+    assert_eq!(article.revision.id, winner);
+}
+
+#[sqlx::test(migrations = "../migrations")]
+async fn rejects_unknown_content_in_new_articles(pool: PgPool) {
+    let author = insert_author(&pool, "jane").await;
+    let document =
+        Document::from_value(with_widget(document_value("Escarp", "Text."), "Useful?")).unwrap();
+
+    let result = create_article(&pool, author, &slug("escarp"), &document, &summary("")).await;
+
+    let Err(CreateArticleError::InvalidDocument(error)) = result else {
+        panic!("unexpected result: {result:?}");
+    };
+    assert_eq!(error.code(), ErrorCode::UnknownContent);
+    assert_eq!(error.location().unwrap().to_string(), WIDGET);
+}
+
+#[sqlx::test(migrations = "../migrations")]
+async fn accepts_unknown_content_only_when_unchanged_from_the_base(pool: PgPool) {
+    let author = insert_author(&pool, "jane").await;
+    let created = create(&pool, author, "escarp").await;
+    let with_poll = with_widget(document_value("Escarp", "Text."), "Useful?");
+    let base = insert_revision_with_document(&pool, &created, author, &with_poll).await;
+    let base = PublishedRevision {
+        revision_id: base,
+        ..created
+    };
+
+    let unchanged = Document::from_value(with_widget(
+        document_value("Escarp", "Edited text."),
+        "Useful?",
+    ))
+    .unwrap();
+    let accepted = publish_revision(
+        &pool,
+        base.article_id,
+        base.revision_id,
+        author,
+        &unchanged,
+        &summary("Edit text"),
+    )
+    .await
+    .unwrap();
+
+    let changed = Document::from_value(with_widget(
+        document_value("Escarp", "Edited text."),
+        "Helpful?",
+    ))
+    .unwrap();
+    let mut added_field = with_widget(document_value("Escarp", "Edited text."), "Useful?");
+    added_field["nodes"][INTRO]["align"] = json!("center");
+    let added_field = Document::from_value(added_field).unwrap();
+
+    for document in [changed, added_field] {
+        let result = publish_revision(
+            &pool,
+            base.article_id,
+            accepted.revision_id,
+            author,
+            &document,
+            &summary(""),
+        )
+        .await;
+        let Err(PublishRevisionError::InvalidDocument(error)) = result else {
+            panic!("unexpected result: {result:?}");
+        };
+        assert_eq!(error.code(), ErrorCode::UnknownContent);
+    }
+
+    let article = find_article(&pool, &by_slug("escarp")).await.unwrap();
+    assert_eq!(article.revision.id, accepted.revision_id);
+    assert_eq!(article.document, unchanged);
+}
+
+#[sqlx::test(migrations = "../migrations")]
+async fn reports_stored_documents_that_cannot_be_read(pool: PgPool) {
+    let author = insert_author(&pool, "jane").await;
+    let created = create(&pool, author, "escarp").await;
+    let mut unsupported = document_value("Escarp", "Text.");
+    unsupported["schema"] = json!(99);
+    insert_revision_with_document(&pool, &created, author, &unsupported).await;
+
+    let result = find_article(&pool, &by_slug("escarp")).await;
+    assert!(matches!(result, Err(FindArticleError::StoredDocument(_))));
+
+    let root = find_revision(&pool, &by_slug("escarp"), created.revision_id).await;
+    assert!(root.is_ok());
+}
+
+#[sqlx::test(migrations = "../migrations")]
+async fn finds_revisions_only_within_their_article(pool: PgPool) {
+    let author = insert_author(&pool, "jane").await;
+    let escarp = create(&pool, author, "escarp").await;
+    create(&pool, author, "other").await;
+
+    let result = find_revision(&pool, &by_slug("other"), escarp.revision_id).await;
+
+    assert!(matches!(result, Err(FindArticleError::NotFound)));
+}
+
+#[sqlx::test(migrations = "../migrations")]
+async fn revisions_are_immutable(pool: PgPool) {
+    let author = insert_author(&pool, "jane").await;
+    let created = create(&pool, author, "escarp").await;
+
+    for statement in [
+        "UPDATE article_revisions SET summary = 'Changed'",
+        "UPDATE article_revisions SET document = '{}'::jsonb",
+        "DELETE FROM article_revisions",
+        "TRUNCATE article_revisions CASCADE",
+    ] {
+        let error = sqlx::query(statement).execute(&pool).await.unwrap_err();
+        assert_eq!(
+            database_error_code(&error).as_deref(),
+            Some(RESTRICT_VIOLATION),
+            "{statement}"
+        );
+    }
+
+    let article = find_article(&pool, &ArticleLookup::Id(created.article_id))
+        .await
+        .unwrap();
+    assert_eq!(article.revision.summary, "Create article");
+}
+
+#[sqlx::test(migrations = "../migrations")]
+async fn revisions_stay_within_their_article(pool: PgPool) {
+    let author = insert_author(&pool, "jane").await;
+    let escarp = create(&pool, author, "escarp").await;
+    let other = create(&pool, author, "other").await;
+
+    let foreign_parent = sqlx::query(
+        "INSERT INTO article_revisions
+             (id, article_id, parent_revision_id, author_identity_id, summary, schema_version,
+              document)
+         VALUES ($1, $2, $3, $4, '', 1, '{}')",
+    )
+    .bind(RevisionId::generate())
+    .bind(escarp.article_id)
+    .bind(other.revision_id)
+    .bind(author)
+    .execute(&pool)
+    .await
+    .unwrap_err();
+    assert_eq!(
+        database_error_code(&foreign_parent).as_deref(),
+        Some(FOREIGN_KEY_VIOLATION)
+    );
+
+    let second_root = sqlx::query(
+        "INSERT INTO article_revisions
+             (id, article_id, author_identity_id, summary, schema_version, document)
+         VALUES ($1, $2, $3, '', 1, '{}')",
+    )
+    .bind(RevisionId::generate())
+    .bind(escarp.article_id)
+    .bind(author)
+    .execute(&pool)
+    .await
+    .unwrap_err();
+    assert_eq!(
+        database_error_code(&second_root).as_deref(),
+        Some(UNIQUE_VIOLATION)
+    );
+
+    let foreign_head = sqlx::query("UPDATE articles SET head_revision_id = $1 WHERE id = $2")
+        .bind(other.revision_id)
+        .bind(escarp.article_id)
+        .execute(&pool)
+        .await
+        .unwrap_err();
+    assert_eq!(
+        database_error_code(&foreign_head).as_deref(),
+        Some(FOREIGN_KEY_VIOLATION)
+    );
+}
+
+#[sqlx::test(migrations = "../migrations")]
+async fn lists_revisions_newest_first_with_cursor_pagination(pool: PgPool) {
+    let author = insert_author(&pool, "jane").await;
+    let mut head = create(&pool, author, "escarp").await;
+    let mut expected = vec![head.revision_id];
+    for edit in 1..=4 {
+        head = publish(&pool, &head, author, &format!("Edit {edit}."))
+            .await
+            .unwrap();
+        expected.push(head.revision_id);
+    }
+    expected.reverse();
+    let page_size = RevisionPageSize::new(2).unwrap();
+
+    let mut listed = Vec::new();
+    let mut cursor = None;
+    let mut pages = 0;
+    loop {
+        let page = list_revisions(&pool, &by_slug("escarp"), cursor, page_size)
+            .await
+            .unwrap();
+        pages += 1;
+        listed.extend(page.revisions.iter().map(|revision| revision.id));
+        match page.next_cursor {
+            Some(next) => {
+                assert_eq!(page.revisions.len(), 2);
+                assert_eq!(page.revisions.last().unwrap().id, next);
+                cursor = Some(next);
+            }
+            None => break,
+        }
+    }
+
+    assert_eq!(listed, expected);
+    assert_eq!(pages, 3);
+
+    let all = list_revisions(
+        &pool,
+        &by_slug("escarp"),
+        None,
+        RevisionPageSize::new(5).unwrap(),
+    )
+    .await
+    .unwrap();
+    assert_eq!(all.revisions.len(), 5);
+    assert_eq!(all.next_cursor, None);
+    assert_eq!(all.revisions[0].parent_id, Some(expected[1]));
+    assert_eq!(all.revisions[4].parent_id, None);
+
+    assert!(matches!(
+        list_revisions(&pool, &by_slug("missing"), None, page_size).await,
+        Err(FindArticleError::NotFound)
+    ));
+}
