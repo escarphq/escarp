@@ -355,6 +355,29 @@ paths:
           $ref: "#/components/responses/Unauthenticated"
         "403":
           $ref: "#/components/responses/CsrfTokenInvalid"
+  /api/v1/auth/sessions/others:
+    delete:
+      operationId: revokeOtherSessions
+      summary: Log out of all other sessions
+      description: Revokes every session of the account except the current one.
+      tags: [auth]
+      security:
+        - sessionCookie: []
+          csrfToken: []
+      responses:
+        "200":
+          description: The other sessions were revoked.
+          headers:
+            Cache-Control:
+              $ref: "#/components/headers/NoStore"
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/RevokedSessions"
+        "401":
+          $ref: "#/components/responses/Unauthenticated"
+        "403":
+          $ref: "#/components/responses/CsrfTokenInvalid"
   /api/v1/auth/sessions/{id}:
     delete:
       operationId: revokeSession
@@ -1092,6 +1115,223 @@ paths:
           $ref: "#/components/responses/NotModified"
         "404":
           $ref: "#/components/responses/NotFound"
+  /api/v1/account/profile:
+    get:
+      operationId: getOwnProfile
+      summary: Get the profile of the authenticated account
+      tags: [account]
+      security:
+        - sessionCookie: []
+      responses:
+        "200":
+          $ref: "#/components/responses/OwnProfile"
+        "401":
+          $ref: "#/components/responses/Unauthenticated"
+    patch:
+      operationId: updateOwnProfile
+      summary: Update the profile of the authenticated account
+      description: >
+        Changes the given fields and keeps the others. Display names and
+        biographies are trimmed; a blank biography removes it.
+      tags: [account]
+      security:
+        - sessionCookie: []
+          csrfToken: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              minProperties: 1
+              properties:
+                display_name:
+                  type: string
+                  description: >
+                    At most 64 characters. Must not be blank and must not
+                    contain control characters, line separators or
+                    bidirectional formatting characters.
+                biography:
+                  type: string
+                  description: >
+                    Plain text of at most 500 characters and 10 lines. Line
+                    breaks are allowed; other control characters, line
+                    separators and bidirectional formatting characters are
+                    not.
+      responses:
+        "200":
+          $ref: "#/components/responses/OwnProfile"
+        "400":
+          description: >
+            Invalid input. Codes: `invalid_request_body`,
+            `invalid_display_name`, `invalid_biography`.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+        "401":
+          $ref: "#/components/responses/Unauthenticated"
+        "403":
+          $ref: "#/components/responses/CsrfTokenInvalid"
+        "429":
+          $ref: "#/components/responses/AccountRateLimited"
+  /api/v1/account/password:
+    post:
+      operationId: changePassword
+      summary: Change the password of the authenticated account
+      description: >
+        Requires the current password. On success every other session of the
+        account is revoked; the current session stays valid.
+      tags: [account]
+      security:
+        - sessionCookie: []
+          csrfToken: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [current_password, new_password]
+              properties:
+                current_password:
+                  type: string
+                  format: password
+                new_password:
+                  type: string
+                  format: password
+                  minLength: 15
+                  maxLength: 128
+      responses:
+        "200":
+          description: The password was changed.
+          headers:
+            Cache-Control:
+              $ref: "#/components/headers/NoStore"
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/RevokedSessions"
+        "400":
+          description: >
+            Invalid input. Codes: `invalid_request_body`,
+            `incorrect_password`, `invalid_password`, `password_unchanged`.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+        "401":
+          $ref: "#/components/responses/Unauthenticated"
+        "403":
+          $ref: "#/components/responses/CsrfTokenInvalid"
+        "409":
+          description: >
+            The password was changed by another request in the meantime.
+            Code: `password_changed`.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+        "429":
+          $ref: "#/components/responses/AccountRateLimited"
+        "503":
+          description: "Password hashing is at capacity. Code: `service_busy`."
+          headers:
+            Retry-After:
+              $ref: "#/components/headers/RetryAfter"
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+  /api/v1/account/badges:
+    get:
+      operationId: listOwnBadges
+      summary: List the badges of the authenticated account
+      description: >
+        Badges are recognitions. They never grant permissions and cannot be
+        awarded or removed by their holder.
+      tags: [account]
+      security:
+        - sessionCookie: []
+      responses:
+        "200":
+          $ref: "#/components/responses/OwnBadges"
+        "401":
+          $ref: "#/components/responses/Unauthenticated"
+  /api/v1/account/badges/featured:
+    put:
+      operationId: selectFeaturedBadges
+      summary: Choose the badges shown next to the name
+      description: >
+        Replaces the selection of badges shown next to the display name.
+        Only held badges that are not official can be selected; official
+        badges are always shown.
+      tags: [account]
+      security:
+        - sessionCookie: []
+          csrfToken: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [badges]
+              properties:
+                badges:
+                  type: array
+                  maxItems: 3
+                  uniqueItems: true
+                  items:
+                    $ref: "#/components/schemas/BadgeId"
+      responses:
+        "200":
+          $ref: "#/components/responses/OwnBadges"
+        "400":
+          description: >
+            Invalid selection. Codes: `invalid_request_body`,
+            `invalid_featured_badges`.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+        "401":
+          $ref: "#/components/responses/Unauthenticated"
+        "403":
+          $ref: "#/components/responses/CsrfTokenInvalid"
+        "429":
+          $ref: "#/components/responses/AccountRateLimited"
+  /api/v1/users/{username}:
+    get:
+      operationId: getPublicUser
+      summary: Get the public profile of a user or bot
+      description: >
+        Returns only public information. Accounts with an unverified email
+        address are not visible.
+      tags: [users]
+      parameters:
+        - name: username
+          in: path
+          required: true
+          schema:
+            type: string
+      responses:
+        "200":
+          description: The public profile.
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [user]
+                properties:
+                  user:
+                    $ref: "#/components/schemas/PublicUser"
+        "404":
+          description: "No visible user has this username. Code: `not_found`."
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
 components:
   parameters:
     RoleId:
@@ -1145,7 +1385,13 @@ components:
           const: pending_verification
     Account:
       type: object
-      required: [id, username, display_name, email]
+      required:
+        - id
+        - username
+        - display_name
+        - email
+        - email_verified
+        - registered_at
       properties:
         id:
           type: string
@@ -1157,6 +1403,93 @@ components:
         email:
           type: [string, "null"]
           format: email
+        email_verified:
+          type: boolean
+        registered_at:
+          type: string
+          format: date-time
+    OwnProfile:
+      type: object
+      required: [display_name, biography]
+      properties:
+        display_name:
+          type: string
+        biography:
+          type: string
+    RevokedSessions:
+      type: object
+      required: [revoked_sessions]
+      properties:
+        revoked_sessions:
+          type: integer
+          minimum: 0
+    BadgeId:
+      type: string
+      description: >
+        Stable badge identifier: `founder`, `staff`, `developer`,
+        `moderator`, `bot`, `founding_contributor`, `early_contributor`,
+        `founding_developer`, `alpha_tester`, `beta_tester`,
+        `distinguished_contributor`, `studio_creator`, `researcher`,
+        `widget_developer`, `translator`, `supporter`, `patron` or
+        `founding_supporter`. Clients should tolerate identifiers added in
+        later versions.
+      examples: [founder, translator]
+    BadgeCategory:
+      type: string
+      enum: [official, historical, community, supporter]
+    PublicBadge:
+      type: object
+      required: [id, name, description, category, shown_with_name]
+      properties:
+        id:
+          $ref: "#/components/schemas/BadgeId"
+        name:
+          type: string
+        description:
+          type: string
+        category:
+          $ref: "#/components/schemas/BadgeCategory"
+        shown_with_name:
+          type: boolean
+          description: >
+            Whether the badge appears next to the display name. Always true
+            for official badges.
+    OwnBadge:
+      allOf:
+        - $ref: "#/components/schemas/PublicBadge"
+        - type: object
+          required: [awarded_at, expires_at, selectable]
+          properties:
+            awarded_at:
+              type: [string, "null"]
+              format: date-time
+              description: Null for badges derived from the account type.
+            expires_at:
+              type: [string, "null"]
+              format: date-time
+            selectable:
+              type: boolean
+              description: Whether the holder may choose to show it next to the name.
+    PublicUser:
+      type: object
+      required: [id, username, display_name, biography, registered_at, badges]
+      properties:
+        id:
+          type: string
+          format: uuid
+        username:
+          type: string
+        display_name:
+          type: string
+        biography:
+          type: string
+        registered_at:
+          type: string
+          format: date-time
+        badges:
+          type: array
+          items:
+            $ref: "#/components/schemas/PublicBadge"
     Session:
       type: object
       required: [id, user_agent, created_at, last_seen_at, expires_at, current]
@@ -1451,6 +1784,46 @@ components:
       description: >
         The server is processing as many article documents as it allows at
         once. Code: `service_busy`.
+      headers:
+        Retry-After:
+          $ref: "#/components/headers/RetryAfter"
+      content:
+        application/json:
+          schema:
+            $ref: "#/components/schemas/Error"
+    OwnProfile:
+      description: The profile of the authenticated account.
+      headers:
+        Cache-Control:
+          $ref: "#/components/headers/NoStore"
+      content:
+        application/json:
+          schema:
+            type: object
+            required: [profile]
+            properties:
+              profile:
+                $ref: "#/components/schemas/OwnProfile"
+    OwnBadges:
+      description: The active badges of the authenticated account.
+      headers:
+        Cache-Control:
+          $ref: "#/components/headers/NoStore"
+      content:
+        application/json:
+          schema:
+            type: object
+            required: [badges, featured_limit]
+            properties:
+              badges:
+                type: array
+                items:
+                  $ref: "#/components/schemas/OwnBadge"
+              featured_limit:
+                type: integer
+                description: The maximum number of badges that can be selected.
+    AccountRateLimited:
+      description: "Too many changes for this account. Code: `rate_limited`."
       headers:
         Retry-After:
           $ref: "#/components/headers/RetryAfter"

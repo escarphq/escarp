@@ -46,12 +46,17 @@ pub(crate) enum LogInError {
     Database(#[from] sqlx::Error),
 }
 
+pub(crate) struct VerifiedLogin {
+    pub(crate) user_id: IdentityId,
+    pub(crate) password_hash: String,
+}
+
 pub(crate) async fn verify_login(
     pool: &PgPool,
     password_hasher: &PasswordHasher,
     identifier: &str,
     password: String,
-) -> Result<IdentityId, LogInError> {
+) -> Result<VerifiedLogin, LogInError> {
     let Some(password) = PasswordCandidate::parse(password) else {
         return Err(LogInError::InvalidCredentials);
     };
@@ -72,7 +77,10 @@ pub(crate) async fn verify_login(
     if !credential.verified {
         return Err(LogInError::EmailNotVerified);
     }
-    Ok(credential.user_id)
+    Ok(VerifiedLogin {
+        user_id: credential.user_id,
+        password_hash: credential.password_hash,
+    })
 }
 
 #[cfg(test)]

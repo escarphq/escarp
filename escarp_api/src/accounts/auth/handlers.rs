@@ -18,16 +18,17 @@ use sqlx::PgPool;
 use tokio::sync::Notify;
 
 use super::{
-    login::{LogInError, login_attempt_key, verify_login},
+    login::{LogInError, VerifiedLogin, login_attempt_key, verify_login},
     origin::AllowedOrigin,
     password::{PasswordHasher, PasswordHashingError},
+    password_change::{ChangePasswordError, PasswordChange, change_password},
     registration::{RegisterUserError, Registration, RegistrationError, register_user},
     resend_queue::{ResendQueue, ResendRequest},
 };
 use crate::{
     accounts::{
-        ConfirmEmailVerificationError, EmailAddress, EmailVerificationLimits,
-        EmailVerificationToken, Username, UsernameError, VerificationEmailSettings,
+        ConfirmEmailVerificationError, CsrfProtectedSession, EmailAddress, EmailVerificationLimits,
+        EmailVerificationToken, IdentityId, Username, UsernameError, VerificationEmailSettings,
         confirm_email_verification, run_verification_email_delivery,
         sessions::{SessionView, StartSessionError, StartedSession, private_json, start_session},
         users::{Account, find_account},
@@ -41,6 +42,10 @@ use crate::{
 };
 
 const RESEND_RETRY_AFTER: Duration = Duration::from_secs(5);
+const PASSWORD_CHANGE_LIMIT: u32 = 5;
+const PASSWORD_CHANGE_LIMIT_WINDOW: Duration = Duration::from_secs(15 * 60);
+const ACCOUNT_UPDATE_LIMIT: u32 = 30;
+const ACCOUNT_UPDATE_LIMIT_WINDOW: Duration = Duration::from_secs(10 * 60);
 
 pub(crate) struct AuthState {
     password_hasher: PasswordHasher,
@@ -48,6 +53,8 @@ pub(crate) struct AuthState {
     verification_limiter: RateLimiter,
     login_limiter: RateLimiter,
     login_identifier_limiter: RateLimiter<[u8; 32]>,
+    password_change_limiter: RateLimiter<IdentityId>,
+    account_update_limiter: RateLimiter<IdentityId>,
     login_origin: AllowedOrigin,
     reservation_period: Duration,
     hashing_retry_after: Duration,
@@ -115,11 +122,23 @@ impl AuthState {
                 sessions.login_identifier_limit_window,
             )
             .admitting_untracked_keys_when_full(),
+            password_change_limiter: RateLimiter::new(
+                PASSWORD_CHANGE_LIMIT,
+                PASSWORD_CHANGE_LIMIT_WINDOW,
+            ),
+            account_update_limiter: RateLimiter::new(
+                ACCOUNT_UPDATE_LIMIT,
+                ACCOUNT_UPDATE_LIMIT_WINDOW,
+            ),
             login_origin: AllowedOrigin::of_url(&email_verification.public_app_url),
             reservation_period: registration.reservation_period,
             resend_queue,
             delivery_wake,
         }
+    }
+
+    pub(crate) fn record_account_update(&self, user_id: IdentityId) -> Result<(), ApiError> {
+        record_identity_request(&self.account_update_limiter, user_id)
     }
 
     fn wake_verification_email_delivery(&self) {
@@ -141,6 +160,18 @@ pub(crate) fn routes() -> Router<AppState> {
             post(resend_verification_email),
         )
         .route("/api/v1/auth/login", post(log_in))
+        .route("/api/v1/account/password", post(update_password))
+}
+
+fn record_identity_request(
+    limiter: &RateLimiter<IdentityId>,
+    user_id: IdentityId,
+) -> Result<(), ApiError> {
+    limiter
+        .record_key(user_id)
+        .map_err(|limited| ApiError::RateLimited {
+            retry_after: limited.retry_after,
+        })
 }
 
 fn record_client_request(
@@ -374,7 +405,10 @@ async fn log_in(
             retry_after: limited.retry_after,
         })?;
 
-    let user_id = verify_login(
+    let VerifiedLogin {
+        user_id,
+        password_hash,
+    } = verify_login(
         &state.db,
         &state.auth.password_hasher,
         &request.identifier,
@@ -398,12 +432,13 @@ async fn log_in(
         &state.db,
         &state.sessions,
         user_id,
+        &password_hash,
         user_agent,
         replaced.as_ref(),
     )
     .await
     .map_err(|error| match error {
-        StartSessionError::UnknownUser => {
+        StartSessionError::StaleCredential => {
             ApiError::unauthenticated("invalid_credentials", LogInError::InvalidCredentials)
         }
         error => ApiError::internal(error),
@@ -426,4 +461,60 @@ async fn log_in(
         csrf_token: token.csrf_token(),
     };
     Ok(([(SET_COOKIE, cookie)], private_json(body)).into_response())
+}
+
+#[derive(Deserialize)]
+struct PasswordChangeRequest {
+    current_password: String,
+    new_password: String,
+}
+
+#[derive(Serialize)]
+struct PasswordChangeResponse {
+    revoked_sessions: u64,
+}
+
+async fn update_password(
+    State(state): State<AppState>,
+    CsrfProtectedSession(session): CsrfProtectedSession,
+    body: Result<Json<PasswordChangeRequest>, JsonRejection>,
+) -> Result<Response, ApiError> {
+    record_identity_request(&state.auth.password_change_limiter, session.user_id)?;
+    let Json(request) = body.map_err(|_| {
+        ApiError::invalid_request(
+            "invalid_request_body",
+            "request body must be a JSON object with current_password and new_password",
+        )
+    })?;
+
+    let revoked_sessions = change_password(
+        &state.db,
+        &state.auth.password_hasher,
+        &session,
+        PasswordChange {
+            current_password: request.current_password,
+            new_password: request.new_password,
+        },
+    )
+    .await
+    .map_err(|error| match error {
+        ChangePasswordError::IncorrectPassword => {
+            ApiError::invalid_request("incorrect_password", error)
+        }
+        ChangePasswordError::Unchanged => ApiError::invalid_request("password_unchanged", error),
+        ChangePasswordError::InvalidPassword(_) => {
+            ApiError::invalid_request("invalid_password", error)
+        }
+        ChangePasswordError::ConcurrentChange => ApiError::conflict("password_changed", error),
+        ChangePasswordError::PasswordHashing(PasswordHashingError::Busy) => ApiError::ServiceBusy {
+            retry_after: state.auth.hashing_retry_after,
+        },
+        error => ApiError::internal(error),
+    })?;
+    tracing::info!(
+        identity_id = %session.user_id.as_uuid(),
+        revoked = revoked_sessions,
+        "password changed"
+    );
+    Ok(private_json(PasswordChangeResponse { revoked_sessions }))
 }

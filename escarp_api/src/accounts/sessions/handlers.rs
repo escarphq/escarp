@@ -15,7 +15,10 @@ use serde::Serialize;
 use super::{
     extract::{CsrfProtectedSession, CurrentSession},
     models::{SessionId, SessionView},
-    service::{end_session, find_session, list_sessions, revoke_all_sessions, revoke_session},
+    service::{
+        end_session, find_session, list_sessions, revoke_all_sessions, revoke_other_sessions,
+        revoke_session,
+    },
 };
 use crate::{
     accounts::users::{Account, find_account},
@@ -34,6 +37,7 @@ pub(crate) fn routes() -> Router<AppState> {
             "/api/v1/auth/sessions",
             get(show_sessions).delete(log_out_everywhere),
         )
+        .route("/api/v1/auth/sessions/others", delete(log_out_elsewhere))
         .route("/api/v1/auth/sessions/{id}", delete(revoke_one_session))
 }
 
@@ -129,6 +133,26 @@ async fn log_out_everywhere(
         "all sessions revoked"
     );
     Ok(clear_session_cookie(&state))
+}
+
+#[derive(Serialize)]
+struct RevokedSessionsResponse {
+    revoked_sessions: u64,
+}
+
+async fn log_out_elsewhere(
+    State(state): State<AppState>,
+    CsrfProtectedSession(session): CsrfProtectedSession,
+) -> Result<Response, ApiError> {
+    let revoked_sessions = revoke_other_sessions(&state.db, session.user_id, session.id)
+        .await
+        .map_err(ApiError::internal)?;
+    tracing::info!(
+        identity_id = %session.user_id.as_uuid(),
+        revoked = revoked_sessions,
+        "other sessions revoked"
+    );
+    Ok(private_json(RevokedSessionsResponse { revoked_sessions }))
 }
 
 async fn revoke_one_session(

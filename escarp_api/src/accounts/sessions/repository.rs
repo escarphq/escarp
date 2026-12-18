@@ -2,7 +2,7 @@
 
 use std::time::Duration;
 
-use sqlx::{PgConnection, PgPool};
+use sqlx::{PgConnection, PgExecutor, PgPool};
 
 use super::models::{SessionId, SessionSummary};
 use crate::accounts::IdentityId;
@@ -16,14 +16,21 @@ macro_rules! session_summary_columns {
     };
 }
 
-pub(super) async fn lock_user(
+pub(super) async fn lock_user_with_password(
     connection: &mut PgConnection,
     user_id: IdentityId,
+    password_hash: &str,
 ) -> Result<bool, sqlx::Error> {
-    let locked = sqlx::query("SELECT 1 FROM users WHERE id = $1 FOR UPDATE")
-        .bind(user_id)
-        .fetch_optional(connection)
-        .await?;
+    let locked = sqlx::query(
+        "SELECT 1 FROM users
+         JOIN password_credentials ON password_credentials.user_id = users.id
+         WHERE users.id = $1 AND password_credentials.password_hash = $2
+         FOR UPDATE OF users",
+    )
+    .bind(user_id)
+    .bind(password_hash)
+    .fetch_optional(connection)
+    .await?;
     Ok(locked.is_some())
 }
 
@@ -180,6 +187,19 @@ pub(super) async fn delete_user_session(
         .execute(pool)
         .await?;
     Ok(result.rows_affected() == 1)
+}
+
+pub(super) async fn delete_other_user_sessions(
+    executor: impl PgExecutor<'_>,
+    user_id: IdentityId,
+    kept: SessionId,
+) -> Result<u64, sqlx::Error> {
+    let result = sqlx::query("DELETE FROM sessions WHERE user_id = $1 AND id <> $2")
+        .bind(user_id)
+        .bind(kept)
+        .execute(executor)
+        .await?;
+    Ok(result.rows_affected())
 }
 
 pub(super) async fn delete_user_sessions(

@@ -2,12 +2,9 @@
 
 use unicode_segmentation::UnicodeSegmentation;
 
-const MAX_DISPLAY_NAME_GRAPHEMES: usize = 64;
+use super::text::{is_blank_character, is_spoofing_character};
 
-const INVISIBLE_CHARACTERS: &[char] = &[
-    '\u{115F}', '\u{1160}', '\u{200B}', '\u{200C}', '\u{200D}', '\u{2060}', '\u{2800}', '\u{3164}',
-    '\u{FEFF}', '\u{FFA0}',
-];
+const MAX_DISPLAY_NAME_GRAPHEMES: usize = 64;
 
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct DisplayName(String);
@@ -45,13 +42,7 @@ impl DisplayName {
 }
 
 fn is_disallowed_character(character: char) -> bool {
-    character.is_control()
-        || matches!(character, '\u{202A}'..='\u{202E}' | '\u{2066}'..='\u{2069}')
-        || matches!(character, '\u{2028}' | '\u{2029}')
-}
-
-fn is_blank_character(character: char) -> bool {
-    character.is_whitespace() || INVISIBLE_CHARACTERS.contains(&character)
+    character.is_control() || is_spoofing_character(character)
 }
 
 #[cfg(test)]

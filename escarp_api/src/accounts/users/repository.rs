@@ -442,7 +442,10 @@ pub(crate) async fn find_account(
 ) -> Result<Option<Account>, sqlx::Error> {
     sqlx::query_as(
         "SELECT identities.id, identities.username, profiles.display_name,
-                user_emails.address AS email
+                user_emails.address AS email,
+                COALESCE(user_emails.verified_at IS NOT NULL, false) AS email_verified,
+                to_char(identities.created_at AT TIME ZONE 'UTC',
+                        'YYYY-MM-DD\"T\"HH24:MI:SS\"Z\"') AS registered_at
          FROM users
          JOIN identities ON identities.id = users.id
          JOIN profiles ON profiles.identity_id = users.id
