@@ -12,6 +12,7 @@ mod error;
 mod health;
 pub mod mail;
 pub mod media;
+mod pagination;
 pub mod permissions;
 mod rate_limit;
 pub mod state;

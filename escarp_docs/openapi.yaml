@@ -1810,6 +1810,56 @@ paths:
               schema:
                 $ref: "#/components/schemas/Error"
   /api/v1/media:
+    get:
+      operationId: listPublicMedia
+      summary: List public media
+      description: >
+        Lists published media that is ready, newest publication first, for
+        reuse in articles. Unpublished, removed, failed and unprocessed media
+        is never listed. `q` searches the description and creator: every word
+        must match the beginning of a word in either field, case-insensitively.
+        Words are separated by any character that is not a letter or digit,
+        and at most the first 8 words are used. A query without words returns
+        an empty page. Pass `next_cursor` as `cursor` to request the
+        following page.
+      tags: [media]
+      parameters:
+        - $ref: "#/components/parameters/MediaSearch"
+        - name: cursor
+          in: query
+          description: An opaque value returned as `next_cursor`.
+          schema:
+            type: string
+        - $ref: "#/components/parameters/PageLimit"
+      responses:
+        "200":
+          description: A page of public media.
+          headers:
+            Cache-Control:
+              $ref: "#/components/headers/PublicCacheControl"
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [media, next_cursor]
+                properties:
+                  media:
+                    type: array
+                    items:
+                      $ref: "#/components/schemas/LibraryMedia"
+                  next_cursor:
+                    type: [string, "null"]
+        "400":
+          description: >
+            The query is malformed. Codes: `invalid_query`, `invalid_search`,
+            `invalid_cursor`, `invalid_limit`.
+          headers:
+            Cache-Control:
+              $ref: "#/components/headers/NoStore"
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
     post:
       operationId: uploadMedia
       summary: Upload an image
@@ -1903,6 +1953,32 @@ paths:
                 $ref: "#/components/schemas/Error"
         "503":
           $ref: "#/components/responses/MediaUnavailable"
+  /api/v1/media/resolve:
+    get:
+      operationId: resolvePublicMedia
+      summary: Resolve public media in a batch
+      description: >
+        Resolves up to 100 media identifiers in one request, for example all
+        figures of an article. The session cookie is ignored, so the answer is
+        the same for every client: published media is `available`, published
+        media that was removed since is `removed`, and every other identifier,
+        including unpublished media of the caller, is `missing`. Duplicates
+        are answered once; entries keep the order of their first occurrence.
+      tags: [media]
+      parameters:
+        - $ref: "#/components/parameters/MediaIds"
+      responses:
+        "200":
+          description: One entry per distinct identifier.
+          headers:
+            Cache-Control:
+              $ref: "#/components/headers/PublicCacheControl"
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ResolvedMediaList"
+        "400":
+          $ref: "#/components/responses/InvalidMediaIds"
   /api/v1/media/{media_id}:
     get:
       operationId: getMedia
@@ -1995,6 +2071,49 @@ paths:
           description: >
             The media is released for publication (`media_released`) or
             already published (`media_published`).
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+        "410":
+          $ref: "#/components/responses/MediaRemoved"
+    delete:
+      operationId: deleteMedia
+      summary: Delete unpublished media
+      description: >
+        Deletes ready or failed media of the account that was never published
+        and frees its quota at once. Media that is still being uploaded or
+        processed, published media, media referenced by a published revision
+        and media referenced by drafts of the account cannot be deleted;
+        remove it from those drafts first. Stored files may be shared with
+        other media and stay in storage; they are not delivered any longer.
+      tags: [media]
+      security:
+        - sessionCookie: []
+          csrfToken: []
+      parameters:
+        - $ref: "#/components/parameters/MediaId"
+      responses:
+        "204":
+          description: The media was deleted.
+          headers:
+            Cache-Control:
+              $ref: "#/components/headers/NoStore"
+        "401":
+          $ref: "#/components/responses/Unauthenticated"
+        "403":
+          $ref: "#/components/responses/CsrfTokenInvalid"
+        "404":
+          $ref: "#/components/responses/NotFound"
+        "409":
+          description: >
+            The media is published (`media_published`), still being uploaded
+            or processed (`media_processing`), or referenced by drafts
+            (`media_in_use`, with up to 20 draft identifiers in
+            `details.draft_ids`).
+          headers:
+            Cache-Control:
+              $ref: "#/components/headers/NoStore"
           content:
             application/json:
               schema:
@@ -2160,6 +2279,95 @@ paths:
         "404":
           $ref: "#/components/responses/NotFound"
 components:
+  /api/v1/account/media:
+    get:
+      operationId: listOwnMedia
+      summary: List the media of the authenticated account
+      description: >
+        Lists the media uploaded by the account in every state, newest upload
+        first. `status` and `visibility` narrow the list; `q` searches like
+        the public media list. Pass `next_cursor` as `cursor` to request the
+        following page. Every response, including errors, is sent with
+        `Cache-Control: no-store`.
+      tags: [media]
+      security:
+        - sessionCookie: []
+      parameters:
+        - name: status
+          in: query
+          schema:
+            type: string
+            enum: [uploading, pending, processing, ready, failed, removed]
+        - name: visibility
+          in: query
+          schema:
+            type: string
+            enum: [unpublished, public]
+        - $ref: "#/components/parameters/MediaSearch"
+        - name: cursor
+          in: query
+          description: An opaque value returned as `next_cursor`.
+          schema:
+            type: string
+        - $ref: "#/components/parameters/PageLimit"
+      responses:
+        "200":
+          description: A page of the media of the account.
+          headers:
+            Cache-Control:
+              $ref: "#/components/headers/NoStore"
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [media, next_cursor]
+                properties:
+                  media:
+                    type: array
+                    items:
+                      $ref: "#/components/schemas/LibraryMedia"
+                  next_cursor:
+                    type: [string, "null"]
+        "400":
+          description: >
+            The query is malformed. Codes: `invalid_query`, `invalid_status`,
+            `invalid_visibility`, `invalid_search`, `invalid_cursor`,
+            `invalid_limit`.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+        "401":
+          $ref: "#/components/responses/Unauthenticated"
+  /api/v1/account/media/resolve:
+    get:
+      operationId: resolveOwnMedia
+      summary: Resolve media in a batch for the authenticated account
+      description: >
+        Resolves up to 100 media identifiers like the public batch, but with
+        the access of the account: its own media is `available` in every state
+        and `removed` once removed, other media resolves as in the public
+        batch. Every response, including errors, is sent with
+        `Cache-Control: no-store`.
+      tags: [media]
+      security:
+        - sessionCookie: []
+      parameters:
+        - $ref: "#/components/parameters/MediaIds"
+      responses:
+        "200":
+          description: One entry per distinct identifier.
+          headers:
+            Cache-Control:
+              $ref: "#/components/headers/NoStore"
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ResolvedMediaList"
+        "400":
+          $ref: "#/components/responses/InvalidMediaIds"
+        "401":
+          $ref: "#/components/responses/Unauthenticated"
   parameters:
     RoleId:
       name: role_id
@@ -2190,6 +2398,28 @@ components:
       schema:
         type: string
         format: uuid
+    MediaIds:
+      name: ids
+      in: query
+      required: true
+      description: Between 1 and 100 distinct media identifiers, separated by commas.
+      schema:
+        type: string
+    MediaSearch:
+      name: q
+      in: query
+      description: Words to search in the description and creator.
+      schema:
+        type: string
+        maxLength: 100
+    PageLimit:
+      name: limit
+      in: query
+      schema:
+        type: integer
+        minimum: 1
+        maximum: 100
+        default: 50
     DraftId:
       name: draft_id
       in: path
@@ -2713,6 +2943,72 @@ components:
       properties:
         media:
           $ref: "#/components/schemas/Media"
+    LibraryMedia:
+      type: object
+      description: Media as listed and resolved; the same as `Media` without `sha256`.
+      required:
+        [id, status, visibility, content_type, byte_size, width, height,
+         attribution, failure, created_at, released_at, published_at, variants]
+      properties:
+        id:
+          type: string
+          format: uuid
+        status:
+          type: string
+          enum: [uploading, pending, processing, ready, failed, removed]
+        visibility:
+          type: string
+          enum: [unpublished, public]
+        content_type:
+          type: [string, "null"]
+          enum: [image/jpeg, image/png, image/webp, null]
+        byte_size:
+          type: integer
+        width:
+          type: [integer, "null"]
+          description: Width of the original after applying the EXIF orientation.
+        height:
+          type: [integer, "null"]
+        attribution:
+          $ref: "#/components/schemas/MediaAttribution"
+        failure:
+          type: [string, "null"]
+          enum: [invalid_image, image_too_large, processing_failed, null]
+        created_at:
+          type: string
+          format: date-time
+        released_at:
+          type: [string, "null"]
+          format: date-time
+        published_at:
+          type: [string, "null"]
+          format: date-time
+        variants:
+          type: array
+          items:
+            $ref: "#/components/schemas/MediaVariant"
+    ResolvedMediaList:
+      type: object
+      required: [media]
+      properties:
+        media:
+          type: array
+          items:
+            type: object
+            required: [id, status]
+            properties:
+              id:
+                type: string
+                format: uuid
+              status:
+                type: string
+                enum: [available, removed, missing]
+                description: >
+                  `missing` covers media that does not exist and media the
+                  caller may not see, so the two cannot be told apart.
+              media:
+                $ref: "#/components/schemas/LibraryMedia"
+                description: Only present when the status is `available`.
     DraftMetadata:
       type: object
       required:
@@ -3064,6 +3360,17 @@ components:
         application/json:
           schema:
             $ref: "#/components/schemas/MediaResponse"
+    InvalidMediaIds:
+      description: >
+        `ids` is missing, malformed or lists more than 100 distinct
+        identifiers. Code: `invalid_media_ids`.
+      headers:
+        Cache-Control:
+          $ref: "#/components/headers/NoStore"
+      content:
+        application/json:
+          schema:
+            $ref: "#/components/schemas/Error"
     MediaRemoved:
       description: >
         The media was removed and is no longer delivered. Code:

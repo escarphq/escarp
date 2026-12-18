@@ -168,16 +168,7 @@ fn parse_page_query(
 }
 
 fn parse_page_size(limit: Option<&str>) -> Result<PageSize, ApiError> {
-    let Some(limit) = limit else {
-        return Ok(PageSize::default());
-    };
-    limit
-        .parse()
-        .ok()
-        .and_then(|limit| PageSize::new(limit).ok())
-        .ok_or_else(|| {
-            ApiError::invalid_request("invalid_limit", "limit must be between 1 and 100")
-        })
+    PageSize::parse(limit).map_err(|error| ApiError::invalid_request("invalid_limit", error))
 }
 
 async fn create_article_from_request(

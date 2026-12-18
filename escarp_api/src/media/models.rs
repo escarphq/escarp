@@ -54,6 +54,17 @@ pub enum MediaStatus {
 }
 
 impl MediaStatus {
+    pub(super) fn as_str(self) -> &'static str {
+        match self {
+            Self::Uploading => "uploading",
+            Self::Pending => "pending",
+            Self::Processing => "processing",
+            Self::Ready => "ready",
+            Self::Failed => "failed",
+            Self::Removed => "removed",
+        }
+    }
+
     pub(super) fn parse(value: &str) -> Option<Self> {
         match value {
             "uploading" => Some(Self::Uploading),
@@ -75,6 +86,13 @@ pub enum MediaVisibility {
 }
 
 impl MediaVisibility {
+    pub(super) fn as_str(self) -> &'static str {
+        match self {
+            Self::Unpublished => "unpublished",
+            Self::Public => "public",
+        }
+    }
+
     pub(super) fn parse(value: &str) -> Option<Self> {
         match value {
             "unpublished" => Some(Self::Unpublished),
