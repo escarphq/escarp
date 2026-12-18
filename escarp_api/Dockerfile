@@ -11,7 +11,7 @@ RUN --mount=type=cache,target=/usr/local/cargo/registry \
     && cp target/release/escarp_api /usr/local/bin/escarp_api
 
 FROM debian:trixie-slim
-RUN useradd --system --uid 10001 --no-create-home escarp
+RUN useradd --uid 10001 --user-group --no-create-home --shell /usr/sbin/nologin escarp
 COPY --from=build /usr/local/bin/escarp_api /usr/local/bin/escarp_api
 USER escarp
 ENV ESCARP_API_BIND_ADDRESS=0.0.0.0:8080 \
