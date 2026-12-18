@@ -18,6 +18,7 @@ your own machine:
 - PostgreSQL, the API, the web application and Caddy run as containers.
 - All ports are bound to `127.0.0.1`, and Caddy serves plain HTTP.
 - PostgreSQL uses the default credentials `escarp`/`escarp`.
+- Uploaded media is stored in a local Docker volume.
 - Email is disabled, so new accounts cannot be verified.
 
 There is no production configuration yet. A deployment that others can reach
@@ -25,7 +26,8 @@ has to be adapted by hand and needs at least:
 
 - TLS at the reverse proxy and an `https` address in `ESCARP_PUBLIC_APP_URL`
   and in the web application's `ORIGIN`.
-- A strong database password and regular database backups.
+- A strong database password and regular backups of the database and the
+  media storage, see [Backup and restore](#backup-and-restore).
 - An SMTP server for verification emails and a secret
   `ESCARP_EMAIL_VERIFICATION_HASH_KEY`.
 - `ESCARP_TRUSTED_PROXIES` limited to the actual reverse proxy.
@@ -36,6 +38,7 @@ has to be adapted by hand and needs at least:
 
 - Docker with Docker Compose.
 - An SMTP server, unless you only test locally.
+- Disk space for uploaded media, or a bucket in S3-compatible object storage.
 
 Building and running Escarp without containers is described in
 [CONTRIBUTING.md](CONTRIBUTING.md#development-setup).
@@ -48,7 +51,9 @@ docker compose up --build
 
 Caddy serves the web application on `http://localhost:3000` and forwards
 requests under `/api/` to the API, which is not exposed directly. The API
-applies database migrations at startup.
+applies database migrations at startup. PostgreSQL stores its data in the
+`postgres-data` volume and the API stores uploaded media in the `media-data`
+volume; both persist when the containers are recreated.
 
 The containers run a production build of the web application, so the homepage
 shows no sample articles. They also send no email, so new accounts cannot be
@@ -260,6 +265,111 @@ so they apply across all instances. Each instance reads at most
 answers further writes with `503 service_busy`; a large document can take
 around 110 MiB of memory while it is processed.
 
+### Media
+
+| Variable                                  | Default                 |
+| ----------------------------------------- | ----------------------- |
+| `ESCARP_MEDIA_MAX_UPLOAD_BYTES`           | `20971520` (20 MiB)     |
+| `ESCARP_MEDIA_MAX_PIXELS`                 | `40000000`              |
+| `ESCARP_MEDIA_MAX_DIMENSION`              | `16384`                 |
+| `ESCARP_MEDIA_QUOTA_BYTES`                | `2147483648` (2 GiB)    |
+| `ESCARP_MEDIA_QUOTA_ITEMS`                | `5000`                  |
+| `ESCARP_MEDIA_UPLOAD_CONCURRENCY`         | `4`                     |
+| `ESCARP_MEDIA_ACCOUNT_UPLOAD_CONCURRENCY` | `2`                     |
+| `ESCARP_MEDIA_PROCESSING_CONCURRENCY`     | `1`                     |
+| `ESCARP_MEDIA_UPLOAD_TIMEOUT_SECONDS`     | `300`                   |
+| `ESCARP_MEDIA_CLEANUP_INTERVAL_SECONDS`   | `600`                   |
+
+Accounts upload JPEG, PNG and WebP images through the API. An upload may be at
+most `ESCARP_MEDIA_MAX_UPLOAD_BYTES`, which cannot be set above 256 MiB, and
+must arrive within `ESCARP_MEDIA_UPLOAD_TIMEOUT_SECONDS`. Images with more than
+`ESCARP_MEDIA_MAX_PIXELS` pixels or a side longer than
+`ESCARP_MEDIA_MAX_DIMENSION` pixels are rejected. The API processes uploads in
+the background into variants with a longest side of at most 320, 1280 and 2560
+pixels. Only these re-encoded variants are delivered, never the uploaded file,
+so embedded metadata such as EXIF and GPS data is not published. Processing is
+retried with increasing delays and given up after five attempts.
+
+Each account may store up to `ESCARP_MEDIA_QUOTA_ITEMS` images whose uploaded
+files add up to at most `ESCARP_MEDIA_QUOTA_BYTES`, and run
+`ESCARP_MEDIA_ACCOUNT_UPLOAD_CONCURRENCY` uploads at a time. Failed uploads do
+not count; removed images do. The quota is counted in the database, so it
+applies across all instances. Each instance accepts
+`ESCARP_MEDIA_UPLOAD_CONCURRENCY` uploads at a time, answers further uploads
+with `503 service_busy` and processes `ESCARP_MEDIA_PROCESSING_CONCURRENCY`
+images at a time.
+
+Uploads and processing need memory. An upload is held in memory until it is
+stored, which takes up to `ESCARP_MEDIA_UPLOAD_CONCURRENCY` times
+`ESCARP_MEDIA_MAX_UPLOAD_BYTES` (80 MiB by default), and decoding an image may
+allocate up to 8 bytes per allowed pixel (about 320 MB by default) for each
+image processed at the same time.
+
+Every `ESCARP_MEDIA_CLEANUP_INTERVAL_SECONDS`, the API deletes uploads that
+were abandoned for twice the upload timeout, uploads whose processing failed
+more than 24 hours ago, and leftover temporary files.
+
+### Media storage
+
+| Variable                                 | Default             |
+| ---------------------------------------- | ------------------- |
+| `ESCARP_MEDIA_STORAGE` (`local` or `s3`) | `local`             |
+| `ESCARP_MEDIA_LOCAL_DIRECTORY`           | `data/media`        |
+| `ESCARP_MEDIA_S3_BUCKET`                 | required for `s3`   |
+| `ESCARP_MEDIA_S3_REGION`                 | `us-east-1`         |
+| `ESCARP_MEDIA_S3_ENDPOINT`               | none (Amazon S3)    |
+| `ESCARP_MEDIA_S3_ACCESS_KEY_ID`          | required for `s3`   |
+| `ESCARP_MEDIA_S3_SECRET_ACCESS_KEY`      | required for `s3`   |
+| `ESCARP_MEDIA_S3_VIRTUAL_HOSTED_STYLE`   | `false`             |
+
+Media files are stored outside the database. Uploads wait under `staging/`
+until they are processed; afterwards the uploaded file and its variants are
+kept under `blobs/`, named by their SHA-256 checksum, so identical files are
+stored once. The database records which files belong to which image, so the
+media storage is only usable together with its database. Escarp has no tool
+for moving media between storage backends; choose the backend before the first
+upload.
+
+**Local directory.** The API creates the directory if it is missing; a
+relative path is resolved against the working directory of the API. The
+container image sets it to `/var/lib/escarp/media`, where the Compose stack
+mounts the `media-data` volume. The API container runs as user ID `10001`,
+which must be able to write to the directory: if you mount a host directory
+instead of the volume, give that user ownership, for example with
+`chown -R 10001:10001 /srv/escarp/media`. A local directory can only be shared
+by API instances that see the same file system.
+
+**S3-compatible object storage.** Set `ESCARP_MEDIA_STORAGE=s3` and the
+bucket's connection details, for example in a `compose.override.yaml`:
+
+```yaml
+services:
+  api:
+    environment:
+      ESCARP_MEDIA_STORAGE: s3
+      ESCARP_MEDIA_S3_ENDPOINT: https://s3.example.com
+      ESCARP_MEDIA_S3_REGION: eu-central-1
+      ESCARP_MEDIA_S3_BUCKET: escarp-media
+      ESCARP_MEDIA_S3_ACCESS_KEY_ID: ${ESCARP_MEDIA_S3_ACCESS_KEY_ID}
+      ESCARP_MEDIA_S3_SECRET_ACCESS_KEY: ${ESCARP_MEDIA_S3_SECRET_ACCESS_KEY}
+```
+
+Docker Compose takes the two `${…}` values from the environment or the `.env`
+file next to `compose.yaml`, which keeps the credentials out of the override
+file.
+
+- Create the bucket before starting the API; the API does not create it.
+- Keep the bucket private. The API reads the files itself and delivers them
+  under `/api/v1/media/`, so clients never access the bucket.
+- The access key needs to read, write, delete and list objects in the bucket.
+  Only static access keys are supported.
+- Without `ESCARP_MEDIA_S3_ENDPOINT`, the API uses Amazon S3 in
+  `ESCARP_MEDIA_S3_REGION`. The endpoint must be an `http` or `https` URL;
+  use `http` only for local tests.
+- Requests use path-style addressing. Set
+  `ESCARP_MEDIA_S3_VIRTUAL_HOSTED_STYLE=true` if your provider requires the
+  bucket name in the host name.
+
 ## First administrator
 
 Permissions are defined by the server and granted through roles; an account or
@@ -283,6 +393,84 @@ refuses to complete an existing `Administrator` role that lacks permissions
 while other accounts hold it. Access to the server is the root of trust; there
 is no HTTP endpoint for creating the first administrator.
 
+### New permissions after an upgrade
+
+Existing administrators do not receive permissions that an upgrade introduces
+until the command runs again. Media support added the permission
+`media.remove`, which removes an image so that it is no longer delivered.
+Installations set up before it need to run the command once more for an
+existing administrator:
+
+```sh
+docker compose exec api escarp_api grant-administrator <username>
+```
+
+If other accounts also hold the `Administrator` role, the command refuses to
+change it. Remove the role from those accounts with
+`DELETE /api/v1/identities/{identity_id}/roles/{role_id}`, run the command, and
+assign the role to them again with
+`PUT /api/v1/identities/{identity_id}/roles/{role_id}`.
+
+## Backup and restore
+
+A complete backup consists of the PostgreSQL database and the media storage.
+Back up both in one run and keep them together. Dump the database first and
+copy the media storage afterwards: files are written before the database
+refers to them, and processed files are never deleted automatically, so the
+copy contains every file the dump refers to. Images that were still being
+processed during the backup may fail after a restore and have to be uploaded
+again. Back up your `.env` and override files separately; they contain
+credentials and `ESCARP_EMAIL_VERIFICATION_HASH_KEY`, which should not be
+stored with the database backup.
+
+With the Compose stack and local media storage, these commands write
+`escarp.dump` and `escarp-media.tar.gz` to the current directory. Docker
+Compose prefixes volume names with the project name, `escarp`; adjust the
+database user and name if you changed them.
+
+```sh
+docker compose exec -T postgres pg_dump --username=escarp --format=custom escarp > escarp.dump
+docker run --rm --volume escarp_media-data:/volume:ro --volume "$PWD":/backup alpine \
+  tar --create --gzip --file /backup/escarp-media.tar.gz --directory /volume .
+```
+
+To restore into a new installation with empty volumes, create the containers
+and volumes, start PostgreSQL alone, restore both backups and then start the
+stack:
+
+```sh
+docker compose create
+docker compose up --detach --wait postgres
+docker compose exec -T postgres pg_restore --username=escarp --dbname=escarp < escarp.dump
+docker run --rm --volume escarp_media-data:/volume --volume "$PWD":/backup alpine \
+  tar --extract --gzip --file /backup/escarp-media.tar.gz --directory /volume
+docker compose up --detach
+```
+
+The archive keeps the file owner, so the API can write to the restored files.
+`pg_restore` expects an empty database; the API must not start before the
+restore, because it would create the schema itself.
+
+With S3 storage, copy the bucket with your provider's tools after dumping the
+database, and restore it into the bucket the new installation uses.
+
+## Current limitations
+
+- The web application has no upload interface yet, and the reader does not
+  show images from the API. Images can only be uploaded and released through
+  the API.
+- Only JPEG, PNG and WebP images are supported; GIF, SVG, video and audio are
+  not.
+- Media storage only grows. Removed images keep their files and still count
+  towards the quota of their owner, and there is no clean-up of files that no
+  image refers to. Do not delete files from the media storage by hand.
+- Escarp cannot move media between local storage and S3.
+- Rate limits are held in memory per instance, so Escarp is meant to run as a
+  single API instance; several instances would also need shared media storage
+  such as S3.
+- There is no built-in backup schedule, export or import; use the commands in
+  [Backup and restore](#backup-and-restore).
+
 ## Health checks
 
 - `GET /health/live` reports whether the process is running.
@@ -293,8 +481,9 @@ Compose stack does not forward them.
 
 ## Security notes
 
-- Keep `.env` files, `ESCARP_SMTP_URL`, database credentials and
-  `ESCARP_EMAIL_VERIFICATION_HASH_KEY` out of version control and logs.
+- Keep `.env` files, `ESCARP_SMTP_URL`, database credentials,
+  `ESCARP_MEDIA_S3_SECRET_ACCESS_KEY` and `ESCARP_EMAIL_VERIFICATION_HASH_KEY`
+  out of version control and logs.
 - Keep `ESCARP_SESSION_COOKIE_SECURE` at its default whenever Escarp is served
   over HTTPS.
 - List only your own reverse proxies in `ESCARP_TRUSTED_PROXIES`; otherwise
