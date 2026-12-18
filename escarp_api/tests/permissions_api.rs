@@ -651,6 +651,79 @@ async fn assigns_roles_to_verified_accounts_and_bots(pool: PgPool) {
 }
 
 #[sqlx::test(migrations = "../migrations")]
+async fn role_changes_apply_to_existing_sessions(pool: PgPool) {
+    let app = TestApp::new(pool);
+    let admin = app.administrator("alice").await;
+    let member = app.member("mira").await;
+    let role_id = app.create_role(&admin, "Reviewers", &[]).await;
+    let set_permission = |method: Method, permission: &'static str| {
+        let app = app.clone();
+        let admin = admin.clone();
+        let path = format!("/api/v1/roles/{role_id}/permissions/{permission}");
+        async move {
+            let response = app.change(method, &path, &admin, None).await;
+            assert_eq!(response.status, StatusCode::NO_CONTENT);
+        }
+    };
+    let create_role = |name: &'static str| {
+        let app = app.clone();
+        let member = member.clone();
+        async move {
+            app.change(
+                Method::POST,
+                "/api/v1/roles",
+                &member,
+                Some(json!({ "name": name })),
+            )
+            .await
+            .status
+        }
+    };
+
+    assert_eq!(
+        app.assign(&admin, member.identity_id, &role_id)
+            .await
+            .status,
+        StatusCode::NO_CONTENT
+    );
+    assert_eq!(
+        app.get("/api/v1/audit-log", &member).await.status,
+        StatusCode::FORBIDDEN
+    );
+
+    set_permission(Method::PUT, "audit_log.read").await;
+    assert_eq!(
+        app.get("/api/v1/audit-log", &member).await.status,
+        StatusCode::OK
+    );
+
+    set_permission(Method::PUT, "roles.manage").await;
+    assert_eq!(create_role("Editors").await, StatusCode::CREATED);
+
+    set_permission(Method::DELETE, "roles.manage").await;
+    assert_eq!(create_role("Translators").await, StatusCode::FORBIDDEN);
+    assert_eq!(
+        app.get("/api/v1/audit-log", &member).await.status,
+        StatusCode::OK
+    );
+
+    let deleted = app
+        .change(
+            Method::DELETE,
+            &format!("/api/v1/roles/{role_id}"),
+            &admin,
+            None,
+        )
+        .await;
+    assert_eq!(deleted.status, StatusCode::NO_CONTENT);
+    assert_eq!(
+        app.get("/api/v1/audit-log", &member).await.status,
+        StatusCode::FORBIDDEN
+    );
+    assert!(app.permissions_of(&member).await.is_empty());
+}
+
+#[sqlx::test(migrations = "../migrations")]
 async fn only_verified_accounts_and_bots_can_hold_roles(pool: PgPool) {
     let app = TestApp::new(pool);
     let admin = app.administrator("alice").await;
