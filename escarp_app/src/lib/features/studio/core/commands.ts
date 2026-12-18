@@ -13,6 +13,8 @@ export interface Command {
 	label: string;
 	shortcuts?: readonly Shortcut[];
 	isAvailable: () => boolean;
+	unavailableReason?: () => string | undefined;
+	isActive?: () => boolean;
 	run: () => void;
 }
 
@@ -76,6 +78,11 @@ export class CommandRegistry {
 	run(id: string) {
 		const command = this.#commands.get(id);
 		if (command?.isAvailable()) command.run();
+	}
+
+	shortcut(id: string): string | undefined {
+		const shortcut = this.#commands.get(id)?.shortcuts?.[0];
+		return shortcut ? formatShortcut(shortcut, this.#apple) : undefined;
 	}
 
 	describe(id: string): string {

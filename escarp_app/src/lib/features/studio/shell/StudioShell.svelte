@@ -1,0 +1,159 @@
+<!-- SPDX-License-Identifier: AGPL-3.0-only -->
+<script lang="ts">
+	import '../studio.css';
+	import PanelLeftOpen from '@lucide/svelte/icons/panel-left-open';
+	import PanelRightOpen from '@lucide/svelte/icons/panel-right-open';
+	import { onMount } from 'svelte';
+	import StudioCanvas from '../canvas/view/StudioCanvas.svelte';
+	import { getStudioSession } from '../session/studio-session.svelte.ts';
+	import IconButton from '../ui/IconButton.svelte';
+	import ContextMenu from './ContextMenu.svelte';
+	import InspectorPanel from './InspectorPanel.svelte';
+	import LeftPanel from './LeftPanel.svelte';
+	import MenuBar from './MenuBar.svelte';
+	import { isActivatable, isTextEntry } from './keyboard.ts';
+	import ShortcutsDialog from './ShortcutsDialog.svelte';
+	import StatusBar from './StatusBar.svelte';
+	import ToolRail from './ToolRail.svelte';
+
+	const session = getStudioSession();
+	const { commands, interaction } = session;
+
+	onMount(() => session.restoreTheme());
+
+	function handleKeydown(event: KeyboardEvent) {
+		if (event.defaultPrevented) return;
+		if (event.code === 'Space' && !isActivatable(event.target) && !isTextEntry(event.target)) {
+			event.preventDefault();
+			interaction.spacePressed = true;
+			return;
+		}
+		if (isTextEntry(event.target)) return;
+		if (event.key === 'Escape' && interaction.cancel()) {
+			event.preventDefault();
+			return;
+		}
+		if (event.key === 'Escape' && session.tool !== 'select') {
+			event.preventDefault();
+			session.setTool('select');
+			return;
+		}
+		const command = commands.findByKeystroke(event);
+		if (!command) return;
+		event.preventDefault();
+		if (command.isAvailable()) command.run();
+	}
+
+	function handleKeyup(event: KeyboardEvent) {
+		if (event.code === 'Space') interaction.spacePressed = false;
+	}
+</script>
+
+<svelte:window
+	onkeydown={handleKeydown}
+	onkeyup={handleKeyup}
+	onblur={() => (interaction.spacePressed = false)}
+/>
+
+<div
+	class="studio shell"
+	data-studio-theme={session.theme}
+	style:--left-width="{session.panels.leftOpen ? session.panels.leftWidth : 0}px"
+	style:--inspector-width="{session.panels.inspectorOpen ? session.panels.inspectorWidth : 0}px"
+>
+	<MenuBar />
+	<div class="workbench">
+		<ToolRail />
+		{#if session.panels.leftOpen}
+			<LeftPanel />
+		{:else}
+			<span></span>
+		{/if}
+		<main class="workspace" aria-label="Workspace">
+			<StudioCanvas />
+			{#if !session.panels.leftOpen}
+				<div class="reopen start">
+					<IconButton
+						icon={PanelLeftOpen}
+						label="Show panel"
+						size="sm"
+						placement="right"
+						shortcut={commands.shortcut('toggle-left-panel')}
+						onclick={() => (session.panels.leftOpen = true)}
+					/>
+				</div>
+			{/if}
+			{#if !session.panels.inspectorOpen}
+				<div class="reopen end">
+					<IconButton
+						icon={PanelRightOpen}
+						label="Show inspector"
+						size="sm"
+						placement="left"
+						shortcut={commands.shortcut('toggle-inspector')}
+						onclick={() => (session.panels.inspectorOpen = true)}
+					/>
+				</div>
+			{/if}
+		</main>
+		{#if session.panels.inspectorOpen}
+			<InspectorPanel />
+		{:else}
+			<span></span>
+		{/if}
+	</div>
+	<StatusBar />
+	{#if session.contextMenu}
+		<ContextMenu request={session.contextMenu} />
+	{/if}
+	{#if session.shortcutsOpen}
+		<ShortcutsDialog />
+	{/if}
+</div>
+
+<style>
+	.shell {
+		position: fixed;
+		inset: 0;
+		display: grid;
+		grid-template-rows: var(--studio-menubar-height) minmax(0, 1fr) var(--studio-statusbar-height);
+		overflow: hidden;
+		user-select: none;
+	}
+
+	.workbench {
+		display: grid;
+		grid-template-columns:
+			var(--studio-toolrail-width) var(--left-width) minmax(0, 1fr)
+			var(--inspector-width);
+		min-block-size: 0;
+	}
+
+	.workspace {
+		position: relative;
+		min-inline-size: 0;
+		min-block-size: 0;
+	}
+
+	.reopen {
+		position: absolute;
+		inset-block-start: var(--studio-gap-4);
+		z-index: var(--studio-layer-chrome);
+		border-radius: var(--studio-radius);
+		background-color: var(--studio-panel);
+		box-shadow: 0 0 0 1px var(--studio-border);
+	}
+
+	.reopen.start {
+		inset-inline-start: var(--studio-gap-4);
+	}
+
+	.reopen.end {
+		inset-inline-end: var(--studio-gap-4);
+	}
+
+	.shell :global(input),
+	.shell :global(textarea) {
+		user-select: text;
+	}
+</style>
