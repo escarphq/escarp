@@ -1,10 +1,23 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 
 import { generateUuidV7 } from '#lib/features/documents/ids.ts';
-import { deleteNode, insertNode } from '#lib/features/documents/operations.ts';
+import { canonicalizeFrame } from '#lib/features/documents/layout.ts';
+import {
+	deleteNode,
+	insertNode,
+	setFrame,
+	setNodeField
+} from '#lib/features/documents/operations.ts';
 import type { Frame, NodeId, ShapeKind } from '#lib/features/documents/types.ts';
 import type { CanvasEditor } from './canvas-editor.svelte.ts';
-import { restackLayers, shiftLayers, type LayerShift } from './layers.ts';
+import { normalizeRotation } from './geometry.ts';
+import {
+	placeLayers,
+	restackLayers,
+	shiftLayers,
+	type LayerPlacement,
+	type LayerShift
+} from './layers.ts';
 import { createShape, translateFrames } from './transforms.ts';
 
 export const LAYER_SHIFT_LABELS: Readonly<Record<LayerShift, string>> = {
@@ -85,4 +98,27 @@ export function insertShape(editor: CanvasEditor, shape: ShapeKind) {
 
 export function selectAll(editor: CanvasEditor) {
 	editor.selection.replace(editor.hitOrder.filter((id) => editor.can(id, 'select')));
+}
+
+export function placeSelectedLayers(
+	editor: CanvasEditor,
+	anchorId: NodeId,
+	placement: LayerPlacement
+) {
+	const order = placeLayers(editor.stackingOrder, new Set(editor.selectedIds), anchorId, placement);
+	reorderLayers(editor, order, 'Reorder layers');
+}
+
+export function updateFrame(editor: CanvasEditor, id: NodeId, frame: Frame, label: string) {
+	if (!editor.editable || !editor.can(id, 'move')) return;
+	const rotation = normalizeRotation(frame.rotation ?? 0);
+	editor.store.commit({
+		label,
+		operations: [setFrame(id, editor.breakpoint, canonicalizeFrame({ ...frame, rotation }))]
+	});
+}
+
+export function updateShapeFill(editor: CanvasEditor, id: NodeId, fill: string) {
+	if (!editor.editable || editor.document.nodes[id]?.type !== 'shape') return;
+	editor.store.commit({ label: 'Change fill', operations: [setNodeField(id, 'fill', fill)] });
 }

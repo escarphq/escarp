@@ -7,6 +7,8 @@
 	import type { MediaResolver } from '#lib/features/reader/media.ts';
 	import { CommandRegistry, isApplePlatform } from '../core/commands.ts';
 	import { CanvasEditor } from './canvas-editor.svelte.ts';
+	import CanvasInspector from './CanvasInspector.svelte';
+	import CanvasSidebar from './CanvasSidebar.svelte';
 	import CanvasToolbar from './CanvasToolbar.svelte';
 	import CanvasViewport from './CanvasViewport.svelte';
 	import { createCanvasCommands } from './commands.ts';
@@ -86,10 +88,12 @@
 	</header>
 	<CanvasToolbar {editor} {commands} />
 	<main class="workspace">
+		<CanvasSidebar {editor} />
 		<div class="canvas-area">
 			<LayoutHint {editor} />
 			<CanvasViewport {editor} {interaction} {resolveMedia} />
 		</div>
+		<CanvasInspector {editor} />
 	</main>
 </div>
 
@@ -98,6 +102,9 @@
 		--studio-dash: 4 4;
 		--studio-disabled-opacity: 0.45;
 		--studio-zoom-label-size: 3.5rem;
+		--studio-sidebar-size: 16rem;
+		--studio-inspector-size: 16rem;
+		--studio-label-tracking: 0.06em;
 
 		display: grid;
 		grid-template-rows: auto auto minmax(0, 1fr);
@@ -159,7 +166,7 @@
 
 	.workspace {
 		display: grid;
-		grid-template-columns: minmax(0, 1fr);
+		grid-template-columns: var(--studio-sidebar-size) minmax(0, 1fr) var(--studio-inspector-size);
 		min-block-size: 0;
 	}
 
