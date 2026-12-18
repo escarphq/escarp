@@ -137,15 +137,10 @@ async fn collect_unreferenced_blobs(
         limits.timeout,
         delete_blob_objects(&mut transaction, media, &collected),
     )
-    .await;
-    let outcome = match deletion {
-        Ok(result) => result,
-        Err(_) => {
-            tokio::time::sleep(limits.settle).await;
-            Err(MediaCleanupError::BlobDeletionTimedOut)
-        }
-    };
-    if let Err(error) = outcome {
+    .await
+    .unwrap_or(Err(MediaCleanupError::BlobDeletionTimedOut));
+    if let Err(error) = deletion {
+        tokio::time::sleep(limits.settle).await;
         if let Err(rollback) = transaction.rollback().await {
             tracing::warn!(error = %rollback, "failed to roll back a blob collection");
         }
@@ -203,16 +198,49 @@ mod tests {
         .unwrap()
     }
 
+    async fn insert_collectable_blob(db: &PgPool, checksum: Checksum) {
+        sqlx::query(
+            "INSERT INTO media_blobs (sha256, byte_size, written_at)
+             VALUES ($1, 7, now() - interval '2 days')",
+        )
+        .bind(checksum.as_bytes().as_slice())
+        .execute(db)
+        .await
+        .unwrap();
+    }
+
+    #[sqlx::test(migrations = "../migrations")]
+    async fn keeps_blob_locks_until_failed_deletions_settle(db: PgPool) {
+        let directory = tempfile::TempDir::new().unwrap();
+        let checksum = Checksum::of(b"failing");
+        let hex = checksum.to_hex();
+        let occupied = directory.path().join("blobs").join(&hex[..2]).join(&hex);
+        std::fs::create_dir_all(&occupied).unwrap();
+        std::fs::write(occupied.join("occupied"), b"x").unwrap();
+        let storage = MediaStorage::local(directory.path()).unwrap();
+        let media = MediaState::new(storage, &MediaConfig::default());
+        insert_collectable_blob(&db, checksum).await;
+        let limits = BlobDeletionLimits {
+            timeout: Duration::from_secs(30),
+            settle: Duration::from_millis(300),
+        };
+
+        let started = std::time::Instant::now();
+        let result = collect_unreferenced_blobs(&db, &media, limits).await;
+
+        assert!(matches!(result, Err(MediaCleanupError::BlobDeletion(_))));
+        assert!(started.elapsed() >= limits.settle);
+        let rows: i64 = sqlx::query_scalar("SELECT count(*) FROM media_blobs")
+            .fetch_one(&db)
+            .await
+            .unwrap();
+        assert_eq!(rows, 1);
+    }
+
     #[sqlx::test(migrations = "../migrations")]
     async fn releases_blob_locks_when_storage_hangs(db: PgPool) {
         let media = MediaState::new(unresponsive_storage().await, &MediaConfig::default());
-        sqlx::query(
-            "INSERT INTO media_blobs (sha256, byte_size, written_at)
-             VALUES (sha256('hanging'), 7, now() - interval '2 days')",
-        )
-        .execute(&db)
-        .await
-        .unwrap();
+        insert_collectable_blob(&db, Checksum::of(b"hanging")).await;
         let limits = BlobDeletionLimits {
             timeout: Duration::from_millis(200),
             settle: Duration::from_millis(50),
