@@ -37,6 +37,12 @@ const DEFAULT_LOGIN_RATE_LIMIT_REQUESTS: u32 = 20;
 const DEFAULT_LOGIN_RATE_LIMIT_WINDOW_SECONDS: u64 = 300;
 const DEFAULT_LOGIN_IDENTIFIER_LIMIT: u32 = 10;
 const DEFAULT_LOGIN_IDENTIFIER_LIMIT_WINDOW_SECONDS: u64 = 900;
+const DEFAULT_ARTICLE_CREATION_LIMIT: u32 = 20;
+const DEFAULT_ARTICLE_PUBLISH_LIMIT: u32 = 120;
+const DEFAULT_ARTICLE_LIMIT_WINDOW_SECONDS: u64 = SECONDS_PER_HOUR;
+const DEFAULT_ARTICLE_SNAPSHOT_QUOTA_BYTES: u64 = 256 * 1024 * 1024;
+const DEFAULT_ARTICLE_SNAPSHOT_QUOTA_WINDOW_SECONDS: u64 = 24 * SECONDS_PER_HOUR;
+const DEFAULT_ARTICLE_DOCUMENT_WRITE_CONCURRENCY: usize = 2;
 const SECONDS_PER_HOUR: u64 = 3600;
 
 pub struct Config {
@@ -47,6 +53,7 @@ pub struct Config {
     pub registration: RegistrationConfig,
     pub email_verification: EmailVerificationConfig,
     pub sessions: SessionConfig,
+    pub articles: ArticleConfig,
     pub mail: MailConfig,
 }
 
@@ -122,6 +129,34 @@ impl Default for SessionConfig {
             login_identifier_limit_window: Duration::from_secs(
                 DEFAULT_LOGIN_IDENTIFIER_LIMIT_WINDOW_SECONDS,
             ),
+        }
+    }
+}
+
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct ArticleConfig {
+    pub creation_limit: u32,
+    pub publish_limit: u32,
+    pub limit_window: Duration,
+    pub snapshot_quota_bytes: u64,
+    pub snapshot_quota_window: Duration,
+    pub document_write_concurrency: NonZeroUsize,
+}
+
+impl Default for ArticleConfig {
+    fn default() -> Self {
+        Self {
+            creation_limit: DEFAULT_ARTICLE_CREATION_LIMIT,
+            publish_limit: DEFAULT_ARTICLE_PUBLISH_LIMIT,
+            limit_window: Duration::from_secs(DEFAULT_ARTICLE_LIMIT_WINDOW_SECONDS),
+            snapshot_quota_bytes: DEFAULT_ARTICLE_SNAPSHOT_QUOTA_BYTES,
+            snapshot_quota_window: Duration::from_secs(
+                DEFAULT_ARTICLE_SNAPSHOT_QUOTA_WINDOW_SECONDS,
+            ),
+            document_write_concurrency: NonZeroUsize::new(
+                DEFAULT_ARTICLE_DOCUMENT_WRITE_CONCURRENCY,
+            )
+            .unwrap_or(NonZeroUsize::MIN),
         }
     }
 }
@@ -203,6 +238,7 @@ impl Config {
             registration: RegistrationConfig::from_lookup(&lookup)?,
             email_verification: EmailVerificationConfig::from_lookup(&lookup)?,
             sessions: SessionConfig::from_lookup(&lookup)?,
+            articles: ArticleConfig::from_lookup(&lookup)?,
             mail: MailConfig::from_lookup(&lookup)?,
         };
         let mail_enabled = !matches!(config.mail.transport, MailTransportConfig::Disabled);
@@ -531,6 +567,60 @@ impl SessionConfig {
     }
 }
 
+impl ArticleConfig {
+    fn from_lookup(lookup: &impl Fn(&str) -> Option<String>) -> Result<Self, ConfigError> {
+        let defaults = Self::default();
+        let creation_limit = parse_or_default(
+            lookup,
+            "ESCARP_ARTICLE_CREATION_LIMIT",
+            defaults.creation_limit,
+        )?;
+        let publish_limit = parse_or_default(
+            lookup,
+            "ESCARP_ARTICLE_PUBLISH_LIMIT",
+            defaults.publish_limit,
+        )?;
+        let limit_window_seconds = parse_or_default(
+            lookup,
+            "ESCARP_ARTICLE_LIMIT_WINDOW_SECONDS",
+            DEFAULT_ARTICLE_LIMIT_WINDOW_SECONDS,
+        )?;
+        let snapshot_quota_bytes = parse_or_default(
+            lookup,
+            "ESCARP_ARTICLE_SNAPSHOT_QUOTA_BYTES",
+            defaults.snapshot_quota_bytes,
+        )?;
+        let snapshot_quota_window_seconds = parse_or_default(
+            lookup,
+            "ESCARP_ARTICLE_SNAPSHOT_QUOTA_WINDOW_SECONDS",
+            DEFAULT_ARTICLE_SNAPSHOT_QUOTA_WINDOW_SECONDS,
+        )?;
+        let document_write_concurrency = parse_or_default(
+            lookup,
+            "ESCARP_ARTICLE_DOCUMENT_WRITE_CONCURRENCY",
+            defaults.document_write_concurrency,
+        )?;
+
+        require_positive("ESCARP_ARTICLE_CREATION_LIMIT", creation_limit.into())?;
+        require_positive("ESCARP_ARTICLE_PUBLISH_LIMIT", publish_limit.into())?;
+        require_positive("ESCARP_ARTICLE_LIMIT_WINDOW_SECONDS", limit_window_seconds)?;
+        require_positive("ESCARP_ARTICLE_SNAPSHOT_QUOTA_BYTES", snapshot_quota_bytes)?;
+        require_positive(
+            "ESCARP_ARTICLE_SNAPSHOT_QUOTA_WINDOW_SECONDS",
+            snapshot_quota_window_seconds,
+        )?;
+
+        Ok(Self {
+            creation_limit,
+            publish_limit,
+            limit_window: Duration::from_secs(limit_window_seconds),
+            snapshot_quota_bytes,
+            snapshot_quota_window: Duration::from_secs(snapshot_quota_window_seconds),
+            document_write_concurrency,
+        })
+    }
+}
+
 impl DatabaseConfig {
     fn from_lookup(lookup: &impl Fn(&str) -> Option<String>) -> Result<Self, ConfigError> {
         let url = lookup("DATABASE_URL").ok_or(ConfigError::MissingValue("DATABASE_URL"))?;
@@ -636,6 +726,7 @@ mod tests {
             EmailVerificationConfig::default()
         );
         assert_eq!(config.sessions, SessionConfig::default());
+        assert_eq!(config.articles, ArticleConfig::default());
         assert!(config.sessions.cookie_secure);
         assert!(matches!(
             config.mail.transport,
@@ -879,6 +970,51 @@ mod tests {
             ("ESCARP_LOGIN_RATE_LIMIT_WINDOW_SECONDS", "0"),
             ("ESCARP_LOGIN_IDENTIFIER_LIMIT", "0"),
             ("ESCARP_LOGIN_IDENTIFIER_LIMIT_WINDOW_SECONDS", "0"),
+        ];
+
+        for (name, value) in cases {
+            let result = config_from(&[DATABASE_URL, (name, value)]);
+
+            assert_eq!(invalid_variable_name(result), name, "{value}");
+        }
+    }
+
+    #[test]
+    fn reads_article_settings() {
+        let config = config_from(&[
+            DATABASE_URL,
+            ("ESCARP_ARTICLE_CREATION_LIMIT", "2"),
+            ("ESCARP_ARTICLE_PUBLISH_LIMIT", "9"),
+            ("ESCARP_ARTICLE_LIMIT_WINDOW_SECONDS", "60"),
+            ("ESCARP_ARTICLE_SNAPSHOT_QUOTA_BYTES", "1048576"),
+            ("ESCARP_ARTICLE_SNAPSHOT_QUOTA_WINDOW_SECONDS", "600"),
+            ("ESCARP_ARTICLE_DOCUMENT_WRITE_CONCURRENCY", "1"),
+        ])
+        .unwrap();
+
+        assert_eq!(
+            config.articles,
+            ArticleConfig {
+                creation_limit: 2,
+                publish_limit: 9,
+                limit_window: Duration::from_secs(60),
+                snapshot_quota_bytes: 1_048_576,
+                snapshot_quota_window: Duration::from_secs(600),
+                document_write_concurrency: NonZeroUsize::MIN,
+            }
+        );
+    }
+
+    #[test]
+    fn rejects_invalid_article_settings() {
+        let cases = [
+            ("ESCARP_ARTICLE_CREATION_LIMIT", "0"),
+            ("ESCARP_ARTICLE_PUBLISH_LIMIT", "0"),
+            ("ESCARP_ARTICLE_LIMIT_WINDOW_SECONDS", "0"),
+            ("ESCARP_ARTICLE_SNAPSHOT_QUOTA_BYTES", "0"),
+            ("ESCARP_ARTICLE_SNAPSHOT_QUOTA_WINDOW_SECONDS", "0"),
+            ("ESCARP_ARTICLE_DOCUMENT_WRITE_CONCURRENCY", "0"),
+            ("ESCARP_ARTICLE_PUBLISH_LIMIT", "many"),
         ];
 
         for (name, value) in cases {

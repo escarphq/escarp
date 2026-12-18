@@ -6,8 +6,10 @@ use sqlx::{PgConnection, PgPool};
 
 use super::{
     ArticleId, ArticleLookup, ArticleRevision, ArticleSlug, ArticleTitle, ArticleTitleError,
-    PublishedRevision, RevisionId, RevisionMetadata, RevisionPage, RevisionPageSize,
+    Publication, PublishedRevision, PublishingAllowanceError, PublishingLimitExceeded,
+    PublishingLimits, RevisionId, RevisionMetadata, RevisionPage, RevisionPageSize,
     RevisionSummary,
+    limits::reserve_publication,
     repository::{self, InsertArticleError, NewRevision},
 };
 use crate::accounts::IdentityId;
@@ -28,7 +30,18 @@ pub enum CreateArticleError {
     #[error(transparent)]
     InvalidDocument(DocumentError),
     #[error(transparent)]
+    LimitExceeded(PublishingLimitExceeded),
+    #[error(transparent)]
     Database(#[from] sqlx::Error),
+}
+
+impl From<PublishingAllowanceError> for CreateArticleError {
+    fn from(error: PublishingAllowanceError) -> Self {
+        match error {
+            PublishingAllowanceError::LimitExceeded(exceeded) => Self::LimitExceeded(exceeded),
+            PublishingAllowanceError::Database(error) => Self::Database(error),
+        }
+    }
 }
 
 #[derive(Debug, thiserror::Error)]
@@ -44,7 +57,18 @@ pub enum PublishRevisionError {
     #[error(transparent)]
     StoredDocument(#[from] StoredDocumentError),
     #[error(transparent)]
+    LimitExceeded(PublishingLimitExceeded),
+    #[error(transparent)]
     Database(#[from] sqlx::Error),
+}
+
+impl From<PublishingAllowanceError> for PublishRevisionError {
+    fn from(error: PublishingAllowanceError) -> Self {
+        match error {
+            PublishingAllowanceError::LimitExceeded(exceeded) => Self::LimitExceeded(exceeded),
+            PublishingAllowanceError::Database(error) => Self::Database(error),
+        }
+    }
 }
 
 #[derive(Debug, thiserror::Error)]
@@ -63,15 +87,25 @@ pub async fn create_article(
     slug: &ArticleSlug,
     document: &Document,
     summary: &RevisionSummary,
+    limits: &PublishingLimits,
 ) -> Result<PublishedRevision, CreateArticleError> {
     document
         .check_unknown_content(None)
         .map_err(CreateArticleError::InvalidDocument)?;
     let title = ArticleTitle::from_document(document)?;
+    let encoded = repository::encode_document(document)?;
     let article_id = ArticleId::generate();
     let revision_id = RevisionId::generate();
 
     let mut transaction = db.begin().await?;
+    reserve_publication(
+        &mut transaction,
+        author,
+        Publication::Article,
+        encoded_size(&encoded),
+        limits,
+    )
+    .await?;
     repository::insert_article(&mut transaction, article_id, slug, &title, revision_id)
         .await
         .map_err(|error| match error {
@@ -86,7 +120,7 @@ pub async fn create_article(
             parent_id: None,
             author,
             summary,
-            document,
+            document: &encoded,
         },
     )
     .await?;
@@ -107,11 +141,21 @@ pub async fn publish_revision(
     author: IdentityId,
     document: &Document,
     summary: &RevisionSummary,
+    limits: &PublishingLimits,
 ) -> Result<PublishedRevision, PublishRevisionError> {
     let title = ArticleTitle::from_document(document)?;
+    let encoded = repository::encode_document(document)?;
     let revision_id = RevisionId::generate();
 
     let mut transaction = db.begin().await?;
+    reserve_publication(
+        &mut transaction,
+        author,
+        Publication::Revision,
+        encoded_size(&encoded),
+        limits,
+    )
+    .await?;
     let (article, head) = repository::lock_article_head(&mut transaction, article)
         .await?
         .ok_or(PublishRevisionError::NotFound)?;
@@ -127,7 +171,7 @@ pub async fn publish_revision(
             parent_id: Some(base),
             author,
             summary,
-            document,
+            document: &encoded,
         },
     )
     .await?;
@@ -140,6 +184,10 @@ pub async fn publish_revision(
         parent_id: Some(base),
         title,
     })
+}
+
+fn encoded_size(encoded: &str) -> u64 {
+    u64::try_from(encoded.len()).unwrap_or(u64::MAX)
 }
 
 async fn check_unknown_content_against_base(

@@ -45,7 +45,7 @@ CREATE UNIQUE INDEX article_revisions_root_key
     WHERE parent_revision_id IS NULL;
 
 CREATE INDEX article_revisions_author_idx
-    ON article_revisions (author_identity_id, id);
+    ON article_revisions (author_identity_id, created_at);
 
 ALTER TABLE articles
     ADD CONSTRAINT articles_head_revision_fkey

@@ -3,6 +3,7 @@
 mod caching;
 mod errors;
 mod handlers;
+mod limits;
 mod models;
 mod repository;
 mod responses;
@@ -10,6 +11,10 @@ mod service;
 mod validation;
 
 pub(crate) use handlers::routes;
+pub use limits::{
+    ArticleState, Publication, PublishingAllowanceError, PublishingLimitExceeded, PublishingLimits,
+    check_publishing_allowance,
+};
 pub use models::{
     ArticleId, ArticleLookup, ArticleRevision, PublishedRevision, RevisionAuthor, RevisionId,
     RevisionMetadata, RevisionPage, RevisionPageSize, RevisionPageSizeError,
