@@ -912,10 +912,13 @@ paths:
         "400":
           description: >
             Invalid input. Codes: `invalid_request_body`, `invalid_slug`,
-            `invalid_summary`, `invalid_title`, `unknown_content` and the
-            document validation codes such as `invalid_document`,
-            `missing_frame` or `invalid_text`. Document errors carry the
-            offending node or object in `details.location` when known.
+            `invalid_summary`, `invalid_title`, `unknown_content`,
+            `unavailable_media` and the document validation codes such as
+            `invalid_document`, `missing_frame` or `invalid_text`. Document
+            errors carry the offending node or object in `details.location`
+            when known. `unavailable_media` means a figure references media
+            that does not exist, is not published and not owned by the
+            author, or was removed; `details.media_id` names it.
           content:
             application/json:
               schema:
@@ -925,7 +928,10 @@ paths:
         "403":
           $ref: "#/components/responses/CsrfTokenInvalid"
         "409":
-          description: "The slug is taken. Code: `slug_taken`."
+          description: >
+            The slug is taken (`slug_taken`), or a figure references media of
+            the author that is still being processed (`media_not_ready`, with
+            `details.media_id`).
           content:
             application/json:
               schema:
@@ -1026,7 +1032,8 @@ paths:
       description: >
         Publishes a new revision on top of `base_revision_id`, which must be
         the current revision of the article. Unknown content is only accepted
-        unchanged from the base revision.
+        unchanged from the base revision. Ready, unpublished media of the
+        author that a figure references is published with the revision.
       tags: [articles]
       security:
         - sessionCookie: []
@@ -1054,9 +1061,12 @@ paths:
         "400":
           description: >
             Invalid input. Codes: `invalid_request_body`, `invalid_summary`,
-            `invalid_title`, `unknown_content` and the document validation
-            codes. Document errors carry the offending node or object in
-            `details.location` when known.
+            `invalid_title`, `unknown_content`, `unavailable_media` and the
+            document validation codes. Document errors carry the offending
+            node or object in `details.location` when known.
+            `unavailable_media` names the media in `details.media_id`; media
+            that the base revision already references stays usable even if it
+            was removed since.
           content:
             application/json:
               schema:
@@ -1069,9 +1079,11 @@ paths:
           $ref: "#/components/responses/NotFound"
         "409":
           description: >
-            The base revision is not the current revision. Code:
-            `revision_conflict`; `details.head_revision_id` is the current
-            revision.
+            The base revision is not the current revision
+            (`revision_conflict`, with the current revision in
+            `details.head_revision_id`), or a figure references media of the
+            author that is still being processed (`media_not_ready`, with
+            `details.media_id`).
           content:
             application/json:
               schema:
@@ -1332,6 +1344,290 @@ paths:
             application/json:
               schema:
                 $ref: "#/components/schemas/Error"
+  /api/v1/media:
+    post:
+      operationId: uploadMedia
+      summary: Upload an image
+      description: >
+        Uploads a JPEG, PNG or WebP image as the raw request body. The
+        `Content-Type` header must name the format, and the file content must
+        match it. The media is processed in the background and stays private
+        to the uploader until an article revision that references it is
+        published. Send `Content-Length`; uploads without it reserve the
+        maximum upload size against the quota while they run.
+      tags: [media]
+      security:
+        - sessionCookie: []
+          csrfToken: []
+      requestBody:
+        required: true
+        content:
+          image/jpeg:
+            schema:
+              type: string
+              contentMediaType: image/jpeg
+          image/png:
+            schema:
+              type: string
+              contentMediaType: image/png
+          image/webp:
+            schema:
+              type: string
+              contentMediaType: image/webp
+      responses:
+        "202":
+          description: The upload was stored and waits for processing.
+          headers:
+            Cache-Control:
+              $ref: "#/components/headers/NoStore"
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/MediaResponse"
+        "400":
+          description: "The upload did not complete. Code: `upload_incomplete`."
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+        "401":
+          $ref: "#/components/responses/Unauthenticated"
+        "403":
+          $ref: "#/components/responses/CsrfTokenInvalid"
+        "408":
+          description: "The upload took too long. Code: `request_timeout`."
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+        "409":
+          description: >
+            The media quota of the account is exhausted. Code:
+            `media_quota_exceeded`; `details` holds `used_bytes`,
+            `quota_bytes`, `items` and `quota_items`.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+        "413":
+          description: >
+            The upload exceeds the configured maximum size. Code:
+            `request_body_too_large`.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+        "415":
+          description: >
+            The content type is not JPEG, PNG or WebP, or the file does not
+            match it. Code: `unsupported_media_type`.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+        "429":
+          description: >
+            The account has as many uploads in progress as allowed. Code:
+            `rate_limited`.
+          headers:
+            Retry-After:
+              $ref: "#/components/headers/RetryAfter"
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+        "503":
+          $ref: "#/components/responses/MediaUnavailable"
+  /api/v1/media/{media_id}:
+    get:
+      operationId: getMedia
+      summary: Get media metadata
+      description: >
+        Returns published media to everyone. Unpublished media is only
+        returned to its uploader; to anyone else it does not exist.
+      tags: [media]
+      parameters:
+        - $ref: "#/components/parameters/MediaId"
+      responses:
+        "200":
+          description: The media with its delivered variants.
+          headers:
+            Cache-Control:
+              description: >
+                `public, max-age=60` for published media, otherwise
+                `private, no-store`.
+              schema:
+                type: string
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/MediaResponse"
+        "404":
+          $ref: "#/components/responses/NotFound"
+        "410":
+          $ref: "#/components/responses/MediaRemoved"
+    patch:
+      operationId: updateMediaAttribution
+      summary: Update the attribution of media
+      description: >
+        Changes the description, creator, source and license of unpublished
+        media of the account. Omitted fields keep their value; an empty string
+        clears a field. Attribution is frozen once the media is published.
+      tags: [media]
+      security:
+        - sessionCookie: []
+          csrfToken: []
+      parameters:
+        - $ref: "#/components/parameters/MediaId"
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              additionalProperties: false
+              properties:
+                description:
+                  type: string
+                  maxLength: 2000
+                creator:
+                  type: string
+                  maxLength: 300
+                source_url:
+                  type: string
+                  maxLength: 2000
+                  description: An `http` or `https` URL, or an empty string.
+                license:
+                  type: string
+                  maxLength: 200
+                license_url:
+                  type: string
+                  maxLength: 2000
+                  description: An `http` or `https` URL, or an empty string.
+      responses:
+        "200":
+          description: The updated media.
+          headers:
+            Cache-Control:
+              $ref: "#/components/headers/NoStore"
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/MediaResponse"
+        "400":
+          description: >
+            Invalid input. Codes: `invalid_request_body`,
+            `invalid_attribution` with the offending field in
+            `details.field`.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+        "401":
+          $ref: "#/components/responses/Unauthenticated"
+        "403":
+          $ref: "#/components/responses/CsrfTokenInvalid"
+        "404":
+          $ref: "#/components/responses/NotFound"
+        "409":
+          description: "The media is already published. Code: `media_published`."
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+        "410":
+          $ref: "#/components/responses/MediaRemoved"
+  /api/v1/media/{media_id}/variants/{variant}:
+    get:
+      operationId: getMediaVariant
+      summary: Get an image variant
+      description: >
+        Returns a processed variant of ready media under the same access rules
+        as its metadata. Variants are re-encoded without embedded metadata;
+        the uploaded original is never delivered.
+      tags: [media]
+      parameters:
+        - $ref: "#/components/parameters/MediaId"
+        - name: variant
+          in: path
+          required: true
+          schema:
+            $ref: "#/components/schemas/MediaVariantName"
+        - $ref: "#/components/parameters/IfNoneMatch"
+      responses:
+        "200":
+          description: The image.
+          headers:
+            Cache-Control:
+              description: >
+                `public, max-age=300` for published media, otherwise
+                `private, no-store`.
+              schema:
+                type: string
+            ETag:
+              $ref: "#/components/headers/ETag"
+          content:
+            image/jpeg:
+              schema:
+                type: string
+                contentMediaType: image/jpeg
+            image/webp:
+              schema:
+                type: string
+                contentMediaType: image/webp
+        "304":
+          description: The cached image with this entity tag is current.
+          headers:
+            ETag:
+              $ref: "#/components/headers/ETag"
+        "404":
+          $ref: "#/components/responses/NotFound"
+        "410":
+          $ref: "#/components/responses/MediaRemoved"
+        "503":
+          $ref: "#/components/responses/MediaUnavailable"
+  /api/v1/media/{media_id}/removal:
+    post:
+      operationId: removeMedia
+      summary: Remove media
+      description: >
+        Stops delivering media, for example after a copyright or privacy
+        complaint. Requires `media.remove` and is recorded in the audit log.
+        Revisions keep their reference, and repeating the request changes
+        nothing.
+      tags: [media]
+      security:
+        - sessionCookie: []
+          csrfToken: []
+      parameters:
+        - $ref: "#/components/parameters/MediaId"
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [reason]
+              additionalProperties: false
+              properties:
+                reason:
+                  type: string
+                  enum: [copyright, illegal, privacy, other]
+      responses:
+        "204":
+          description: The media is removed.
+        "400":
+          description: "Invalid input. Code: `invalid_request_body`."
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+        "401":
+          $ref: "#/components/responses/Unauthenticated"
+        "403":
+          $ref: "#/components/responses/ChangeForbidden"
+        "404":
+          $ref: "#/components/responses/NotFound"
 components:
   parameters:
     RoleId:
@@ -1356,6 +1652,13 @@ components:
       description: The identifier or the slug of an article.
       schema:
         type: string
+    MediaId:
+      name: media_id
+      in: path
+      required: true
+      schema:
+        type: string
+        format: uuid
     IfNoneMatch:
       name: If-None-Match
       in: header
@@ -1517,7 +1820,7 @@ components:
       pattern: "^[0-9a-f]{64}$"
     PermissionKey:
       type: string
-      enum: [audit_log.read, roles.assign, roles.manage]
+      enum: [audit_log.read, media.remove, roles.assign, roles.manage]
     PermissionKeys:
       type: array
       uniqueItems: true
@@ -1714,6 +2017,100 @@ components:
       maxLength: 500
       default: ""
       description: Surrounding whitespace is removed; control characters are rejected.
+    Media:
+      type: object
+      required:
+        [id, status, visibility, content_type, byte_size, sha256, width, height,
+         attribution, failure, created_at, published_at, variants]
+      properties:
+        id:
+          type: string
+          format: uuid
+        status:
+          type: string
+          enum: [uploading, pending, processing, ready, failed, removed]
+        visibility:
+          type: string
+          enum: [unpublished, public]
+        content_type:
+          type: [string, "null"]
+          enum: [image/jpeg, image/png, image/webp, null]
+          description: Format of the uploaded original.
+        byte_size:
+          type: integer
+          description: Size of the uploaded original in bytes.
+        sha256:
+          type: [string, "null"]
+          pattern: "^[0-9a-f]{64}$"
+          description: SHA-256 of the uploaded original.
+        width:
+          type: [integer, "null"]
+          description: Width after applying the EXIF orientation, once processed.
+        height:
+          type: [integer, "null"]
+        attribution:
+          $ref: "#/components/schemas/MediaAttribution"
+        failure:
+          type: [string, "null"]
+          enum: [invalid_image, image_too_large, processing_failed, null]
+        created_at:
+          type: string
+          format: date-time
+        published_at:
+          type: [string, "null"]
+          format: date-time
+        variants:
+          type: array
+          description: Empty until the media is ready.
+          items:
+            $ref: "#/components/schemas/MediaVariant"
+    MediaAttribution:
+      type: object
+      required: [description, creator, source_url, license, license_url]
+      properties:
+        description:
+          type: string
+        creator:
+          type: string
+        source_url:
+          type: [string, "null"]
+          format: uri
+        license:
+          type: string
+        license_url:
+          type: [string, "null"]
+          format: uri
+    MediaVariantName:
+      type: string
+      enum: [small, medium, large]
+      description: >
+        Longest edge of at most 320, 1280 and 2560 pixels. Images are never
+        enlarged, so a variant is omitted when it would equal the previous one.
+    MediaVariant:
+      type: object
+      required: [name, content_type, width, height, byte_size, url]
+      properties:
+        name:
+          $ref: "#/components/schemas/MediaVariantName"
+        content_type:
+          type: string
+          enum: [image/jpeg, image/webp]
+          description: JPEG originals yield JPEG variants; PNG and WebP yield lossless WebP.
+        width:
+          type: integer
+        height:
+          type: integer
+        byte_size:
+          type: integer
+        url:
+          type: string
+          description: Path of the variant on this server.
+    MediaResponse:
+      type: object
+      required: [media]
+      properties:
+        media:
+          $ref: "#/components/schemas/Media"
     Error:
       type: object
       required: [error]
@@ -1730,8 +2127,8 @@ components:
               type: object
               description: >
                 Machine-readable context for some codes, such as
-                `head_revision_id` for `revision_conflict` or `location` for
-                document errors.
+                `head_revision_id` for `revision_conflict`, `location` for
+                document errors or `media_id` for media references.
               properties:
                 head_revision_id:
                   type: string
@@ -1739,6 +2136,11 @@ components:
                 location:
                   type: string
                   format: uuid
+                media_id:
+                  type: string
+                  format: uuid
+                field:
+                  type: string
   headers:
     RetryAfter:
       description: Seconds to wait before retrying.
@@ -1905,6 +2307,29 @@ components:
         application/json:
           schema:
             $ref: "#/components/schemas/Article"
+    MediaUnavailable:
+      description: >
+        Too many uploads are in progress on this server (`service_busy`, with
+        `Retry-After`), or media storage is not configured
+        (`media_unavailable`).
+      headers:
+        Retry-After:
+          $ref: "#/components/headers/RetryAfter"
+      content:
+        application/json:
+          schema:
+            $ref: "#/components/schemas/Error"
+    MediaRemoved:
+      description: >
+        The media was removed and is no longer delivered. Code:
+        `media_removed`.
+      headers:
+        Cache-Control:
+          $ref: "#/components/headers/NoStore"
+      content:
+        application/json:
+          schema:
+            $ref: "#/components/schemas/Error"
     PayloadTooLarge:
       description: >
         The request body exceeds 8 MiB. Code: `request_body_too_large`.
