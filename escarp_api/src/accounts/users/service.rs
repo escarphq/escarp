@@ -1,6 +1,8 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 
-use sqlx::PgPool;
+use std::time::Duration;
+
+use sqlx::PgConnection;
 
 use super::{
     EmailAddress,
@@ -14,14 +16,14 @@ use crate::accounts::{
 };
 
 #[derive(Debug)]
-pub struct NewUser {
-    pub username: Username,
-    pub display_name: DisplayName,
-    pub email: EmailAddress,
+pub(crate) struct NewUser {
+    pub(crate) username: Username,
+    pub(crate) display_name: DisplayName,
+    pub(crate) email: EmailAddress,
 }
 
 #[derive(Debug, thiserror::Error)]
-pub enum CreateUserError {
+pub(crate) enum CreateUserError {
     #[error("username is already taken")]
     UsernameTaken,
     #[error("email address is already in use")]
@@ -30,32 +32,29 @@ pub enum CreateUserError {
     Database(#[from] sqlx::Error),
 }
 
-/// Creates the identity, account, profile and primary email of a new user
-/// in one transaction.
-pub async fn create_user(pool: &PgPool, new_user: &NewUser) -> Result<IdentityId, CreateUserError> {
+/// Creates the identity, account, profile and primary email of a new,
+/// unverified user inside the caller's transaction.
+pub(crate) async fn create_user(
+    connection: &mut PgConnection,
+    new_user: &NewUser,
+    verification_period: Duration,
+) -> Result<IdentityId, CreateUserError> {
     let id = IdentityId::generate();
-    let mut transaction = pool.begin().await?;
 
-    insert_identity(&mut transaction, id, IdentityKind::User, &new_user.username)
+    insert_identity(connection, id, IdentityKind::User, &new_user.username)
         .await
         .map_err(|error| match error {
             InsertIdentityError::UsernameTaken => CreateUserError::UsernameTaken,
             InsertIdentityError::Database(error) => CreateUserError::Database(error),
         })?;
-    repository::insert_user(&mut transaction, id).await?;
-    insert_profile(&mut transaction, id, &new_user.display_name).await?;
-    repository::insert_primary_user_email(
-        &mut transaction,
-        UserEmailId::generate(),
-        id,
-        &new_user.email,
-    )
-    .await
-    .map_err(|error| match error {
-        InsertUserEmailError::EmailTaken => CreateUserError::EmailTaken,
-        InsertUserEmailError::Database(error) => CreateUserError::Database(error),
-    })?;
+    repository::insert_user(connection, id, verification_period).await?;
+    insert_profile(connection, id, &new_user.display_name).await?;
+    repository::insert_primary_user_email(connection, UserEmailId::generate(), id, &new_user.email)
+        .await
+        .map_err(|error| match error {
+            InsertUserEmailError::EmailTaken => CreateUserError::EmailTaken,
+            InsertUserEmailError::Database(error) => CreateUserError::Database(error),
+        })?;
 
-    transaction.commit().await?;
     Ok(id)
 }

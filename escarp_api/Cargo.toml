@@ -7,10 +7,12 @@ license.workspace = true
 publish.workspace = true
 
 [dependencies]
+argon2.workspace = true
 axum.workspace = true
 dotenvy.workspace = true
 email_address.workspace = true
 idna.workspace = true
+ipnet.workspace = true
 serde.workspace = true
 sqlx.workspace = true
 thiserror.workspace = true

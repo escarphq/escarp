@@ -2,22 +2,45 @@
 
 #![allow(clippy::unwrap_used)]
 
-use std::borrow::Cow;
+use std::{borrow::Cow, future::Future, num::NonZeroUsize, path::Path, pin::Pin, time::Duration};
 
-use escarp_api::accounts::{
-    CreateUserError, DisplayName, EmailAddress, IdentityId, NewUser, PublicProfile, Username,
-    create_user, find_public_profile_by_username,
+use escarp_api::{
+    accounts::{
+        IdentityId, PasswordHasher, PublicProfile, RegisterUserError, Registration,
+        RegistrationOutcome, Username, find_public_profile_by_username, register_user,
+    },
+    database,
 };
-use sqlx::PgPool;
+use sqlx::{
+    PgPool,
+    error::BoxDynError,
+    migrate::{Migration, MigrationSource, Migrator},
+};
 
 const FOREIGN_KEY_VIOLATION: &str = "23503";
 const CHECK_VIOLATION: &str = "23514";
+const PASSWORD: &str = "correct horse battery staple";
+const RESERVATION_PERIOD: Duration = Duration::from_secs(24 * 3600);
+const FIRST_AUTH_MIGRATION: i64 = 20261218140000;
 
-fn new_user(username: &str, email: &str) -> NewUser {
-    NewUser {
-        username: Username::parse(username).unwrap(),
-        display_name: DisplayName::parse("Jane Doe 🦊").unwrap(),
-        email: EmailAddress::parse(email).unwrap(),
+fn password_hasher() -> PasswordHasher {
+    PasswordHasher::new(NonZeroUsize::new(4).unwrap())
+}
+
+async fn register(
+    pool: &PgPool,
+    username: &str,
+    email: &str,
+) -> Result<RegistrationOutcome, RegisterUserError> {
+    let registration =
+        Registration::parse(username, Some("Jane Doe 🦊"), email, PASSWORD.to_owned()).unwrap();
+    register_user(pool, &password_hasher(), registration, RESERVATION_PERIOD).await
+}
+
+async fn register_new_user(pool: &PgPool, username: &str, email: &str) -> IdentityId {
+    match register(pool, username, email).await.unwrap() {
+        RegistrationOutcome::Registered(id) => id,
+        RegistrationOutcome::EmailAlreadyRegistered => panic!("email address was already taken"),
     }
 }
 
@@ -37,12 +60,43 @@ async fn insert_bot_identity(pool: &PgPool, username: &str) -> IdentityId {
     id
 }
 
+async fn expire_reservation(pool: &PgPool, id: IdentityId) {
+    sqlx::query(
+        "UPDATE users SET verification_deadline = now() - interval '1 second' WHERE id = $1",
+    )
+    .bind(id)
+    .execute(pool)
+    .await
+    .unwrap();
+}
+
+async fn identity_exists(pool: &PgPool, id: IdentityId) -> bool {
+    sqlx::query_scalar("SELECT EXISTS (SELECT 1 FROM identities WHERE id = $1)")
+        .bind(id)
+        .fetch_one(pool)
+        .await
+        .unwrap()
+}
+
 #[derive(Debug, PartialEq, Eq, sqlx::FromRow)]
 struct AccountRowCounts {
     identities: i64,
     users: i64,
     profiles: i64,
     user_emails: i64,
+    password_credentials: i64,
+}
+
+impl AccountRowCounts {
+    const fn uniform(count: i64) -> Self {
+        Self {
+            identities: count,
+            users: count,
+            profiles: count,
+            user_emails: count,
+            password_credentials: count,
+        }
+    }
 }
 
 async fn count_account_rows(pool: &PgPool) -> AccountRowCounts {
@@ -51,7 +105,8 @@ async fn count_account_rows(pool: &PgPool) -> AccountRowCounts {
              (SELECT count(*) FROM identities) AS identities,
              (SELECT count(*) FROM users) AS users,
              (SELECT count(*) FROM profiles) AS profiles,
-             (SELECT count(*) FROM user_emails) AS user_emails",
+             (SELECT count(*) FROM user_emails) AS user_emails,
+             (SELECT count(*) FROM password_credentials) AS password_credentials",
     )
     .fetch_one(pool)
     .await
@@ -59,10 +114,8 @@ async fn count_account_rows(pool: &PgPool) -> AccountRowCounts {
 }
 
 #[sqlx::test(migrations = "../migrations")]
-async fn creates_user_with_profile_and_private_email(pool: PgPool) {
-    let id = create_user(&pool, &new_user("Jane_Doe", "Jane.Doe@Example.COM"))
-        .await
-        .unwrap();
+async fn registers_user_with_profile_private_email_and_password(pool: PgPool) {
+    let id = register_new_user(&pool, "Jane_Doe", "Jane.Doe@Example.COM").await;
 
     assert_eq!(id.as_uuid().get_version_num(), 7);
 
@@ -98,17 +151,41 @@ async fn creates_user_with_profile_and_private_email(pool: PgPool) {
     assert_eq!(normalized_address, "jane.doe@example.com");
     assert!(is_primary);
     assert!(!is_verified);
+
+    let password_hash: String =
+        sqlx::query_scalar("SELECT password_hash FROM password_credentials WHERE user_id = $1")
+            .bind(id)
+            .fetch_one(&pool)
+            .await
+            .unwrap();
+    assert!(password_hash.starts_with("$argon2id$v=19$m=19456,t=2,p=1$"));
+    assert!(!password_hash.contains(PASSWORD));
+}
+
+#[sqlx::test(migrations = "../migrations")]
+async fn reserves_the_account_for_the_configured_period(pool: PgPool) {
+    let id = register_new_user(&pool, "jane", "jane@example.com").await;
+
+    let remaining_seconds: f64 = sqlx::query_scalar(
+        "SELECT extract(epoch FROM verification_deadline - now())::float8
+         FROM users WHERE id = $1",
+    )
+    .bind(id)
+    .fetch_one(&pool)
+    .await
+    .unwrap();
+
+    let expected = RESERVATION_PERIOD.as_secs_f64();
+    assert!((expected - 60.0..=expected).contains(&remaining_seconds));
 }
 
 #[sqlx::test(migrations = "../migrations")]
 async fn rejects_usernames_that_differ_only_in_case(pool: PgPool) {
-    create_user(&pool, &new_user("jane", "jane@example.com"))
-        .await
-        .unwrap();
+    register_new_user(&pool, "jane", "jane@example.com").await;
 
-    let result = create_user(&pool, &new_user("JANE", "other@example.com")).await;
+    let result = register(&pool, "JANE", "other@example.com").await;
 
-    assert!(matches!(result, Err(CreateUserError::UsernameTaken)));
+    assert!(matches!(result, Err(RegisterUserError::UsernameTaken)));
 }
 
 #[sqlx::test(migrations = "../migrations")]
@@ -127,33 +204,48 @@ async fn database_rejects_non_lowercase_usernames(pool: PgPool) {
 }
 
 #[sqlx::test(migrations = "../migrations")]
-async fn rejects_emails_that_normalize_to_the_same_address(pool: PgPool) {
-    create_user(&pool, &new_user("jane", "jane@bücher.de"))
-        .await
-        .unwrap();
+async fn database_rejects_non_argon2id_password_hashes(pool: PgPool) {
+    let id = register_new_user(&pool, "jane", "jane@example.com").await;
 
-    let result = create_user(&pool, &new_user("john", "JANE@xn--bcher-kva.DE")).await;
+    let error =
+        sqlx::query("UPDATE password_credentials SET password_hash = $1 WHERE user_id = $2")
+            .bind(PASSWORD)
+            .bind(id)
+            .execute(&pool)
+            .await
+            .unwrap_err();
 
-    assert!(matches!(result, Err(CreateUserError::EmailTaken)));
+    assert_eq!(
+        database_error_code(&error).as_deref(),
+        Some(CHECK_VIOLATION)
+    );
 }
 
 #[sqlx::test(migrations = "../migrations")]
-async fn failed_creation_leaves_no_partial_account(pool: PgPool) {
-    create_user(&pool, &new_user("jane", "jane@example.com"))
-        .await
-        .unwrap();
+async fn does_not_register_emails_that_normalize_to_a_registered_address(pool: PgPool) {
+    register_new_user(&pool, "jane", "jane@bücher.de").await;
 
-    let result = create_user(&pool, &new_user("john", "jane@example.com")).await;
+    let result = register(&pool, "john", "JANE@xn--bcher-kva.DE").await;
 
-    assert!(matches!(result, Err(CreateUserError::EmailTaken)));
+    assert!(matches!(
+        result,
+        Ok(RegistrationOutcome::EmailAlreadyRegistered)
+    ));
+}
+
+#[sqlx::test(migrations = "../migrations")]
+async fn failed_registration_leaves_no_partial_account(pool: PgPool) {
+    register_new_user(&pool, "jane", "jane@example.com").await;
+
+    let result = register(&pool, "john", "jane@example.com").await;
+
+    assert!(matches!(
+        result,
+        Ok(RegistrationOutcome::EmailAlreadyRegistered)
+    ));
     assert_eq!(
         count_account_rows(&pool).await,
-        AccountRowCounts {
-            identities: 1,
-            users: 1,
-            profiles: 1,
-            user_emails: 1,
-        }
+        AccountRowCounts::uniform(1)
     );
     let john = find_public_profile_by_username(&pool, &Username::parse("john").unwrap())
         .await
@@ -162,46 +254,152 @@ async fn failed_creation_leaves_no_partial_account(pool: PgPool) {
 }
 
 #[sqlx::test(migrations = "../migrations")]
-async fn concurrent_creation_with_same_username_succeeds_once(pool: PgPool) {
-    let first = new_user("jane", "first@example.com");
-    let second = new_user("jane", "second@example.com");
+async fn concurrent_registrations_with_same_username_succeed_once(pool: PgPool) {
+    let (first, second) = tokio::join!(
+        register(&pool, "jane", "first@example.com"),
+        register(&pool, "jane", "second@example.com"),
+    );
 
-    let results = tokio::join!(create_user(&pool, &first), create_user(&pool, &second));
-
-    let outcomes = [results.0, results.1];
+    let outcomes = [first, second];
     assert_eq!(outcomes.iter().filter(|result| result.is_ok()).count(), 1);
     assert!(
         outcomes
             .iter()
-            .any(|result| matches!(result, Err(CreateUserError::UsernameTaken)))
+            .any(|result| matches!(result, Err(RegisterUserError::UsernameTaken)))
     );
-    assert_eq!(count_account_rows(&pool).await.identities, 1);
+    assert_eq!(
+        count_account_rows(&pool).await,
+        AccountRowCounts::uniform(1)
+    );
 }
 
 #[sqlx::test(migrations = "../migrations")]
-async fn concurrent_creation_with_same_email_succeeds_once(pool: PgPool) {
-    let first = new_user("jane", "shared@example.com");
-    let second = new_user("john", "Shared@Example.com");
+async fn concurrent_registrations_with_same_email_succeed_once(pool: PgPool) {
+    let (first, second) = tokio::join!(
+        register(&pool, "jane", "shared@example.com"),
+        register(&pool, "john", "Shared@Example.com"),
+    );
 
-    let results = tokio::join!(create_user(&pool, &first), create_user(&pool, &second));
-
-    let outcomes = [results.0, results.1];
-    assert_eq!(outcomes.iter().filter(|result| result.is_ok()).count(), 1);
-    assert!(
+    let outcomes = [first.unwrap(), second.unwrap()];
+    assert_eq!(
         outcomes
             .iter()
-            .any(|result| matches!(result, Err(CreateUserError::EmailTaken)))
+            .filter(|outcome| matches!(outcome, RegistrationOutcome::Registered(_)))
+            .count(),
+        1
     );
-    assert_eq!(count_account_rows(&pool).await.identities, 1);
+    assert!(outcomes.contains(&RegistrationOutcome::EmailAlreadyRegistered));
+    assert_eq!(
+        count_account_rows(&pool).await,
+        AccountRowCounts::uniform(1)
+    );
 }
 
 #[sqlx::test(migrations = "../migrations")]
 async fn usernames_are_shared_across_identity_kinds(pool: PgPool) {
     insert_bot_identity(&pool, "archivist").await;
 
-    let result = create_user(&pool, &new_user("archivist", "jane@example.com")).await;
+    let result = register(&pool, "archivist", "jane@example.com").await;
 
-    assert!(matches!(result, Err(CreateUserError::UsernameTaken)));
+    assert!(matches!(result, Err(RegisterUserError::UsernameTaken)));
+}
+
+#[sqlx::test(migrations = "../migrations")]
+async fn expired_registrations_release_username_and_email(pool: PgPool) {
+    let expired_id = register_new_user(&pool, "jane", "jane@example.com").await;
+    expire_reservation(&pool, expired_id).await;
+
+    let new_id = register_new_user(&pool, "jane", "other@example.com").await;
+
+    assert_ne!(new_id, expired_id);
+    assert!(!identity_exists(&pool, expired_id).await);
+    assert_eq!(
+        count_account_rows(&pool).await,
+        AccountRowCounts::uniform(1)
+    );
+
+    expire_reservation(&pool, new_id).await;
+    let email_id = register_new_user(&pool, "john", "Other@Example.com").await;
+
+    assert!(!identity_exists(&pool, new_id).await);
+    assert!(identity_exists(&pool, email_id).await);
+    assert_eq!(
+        count_account_rows(&pool).await,
+        AccountRowCounts::uniform(1)
+    );
+}
+
+#[sqlx::test(migrations = "../migrations")]
+async fn active_reservations_keep_username_and_email(pool: PgPool) {
+    let id = register_new_user(&pool, "jane", "jane@example.com").await;
+
+    let same_username = register(&pool, "jane", "other@example.com").await;
+    let same_email = register(&pool, "john", "jane@example.com").await;
+
+    assert!(matches!(
+        same_username,
+        Err(RegisterUserError::UsernameTaken)
+    ));
+    assert!(matches!(
+        same_email,
+        Ok(RegistrationOutcome::EmailAlreadyRegistered)
+    ));
+    assert!(identity_exists(&pool, id).await);
+}
+
+#[sqlx::test(migrations = "../migrations")]
+async fn verified_accounts_are_never_reclaimed(pool: PgPool) {
+    let id = register_new_user(&pool, "jane", "jane@example.com").await;
+    sqlx::query("UPDATE user_emails SET verified_at = now() WHERE user_id = $1")
+        .bind(id)
+        .execute(&pool)
+        .await
+        .unwrap();
+    expire_reservation(&pool, id).await;
+
+    let result = register(&pool, "jane", "other@example.com").await;
+
+    assert!(matches!(result, Err(RegisterUserError::UsernameTaken)));
+    assert!(identity_exists(&pool, id).await);
+}
+
+#[sqlx::test(migrations = "../migrations")]
+async fn accounts_without_deadline_are_never_reclaimed(pool: PgPool) {
+    let id = register_new_user(&pool, "jane", "jane@example.com").await;
+    sqlx::query("UPDATE users SET verification_deadline = NULL WHERE id = $1")
+        .bind(id)
+        .execute(&pool)
+        .await
+        .unwrap();
+
+    let result = register(&pool, "jane", "other@example.com").await;
+
+    assert!(matches!(result, Err(RegisterUserError::UsernameTaken)));
+    assert!(identity_exists(&pool, id).await);
+}
+
+#[sqlx::test(migrations = "../migrations")]
+async fn concurrent_reclaims_register_only_one_account(pool: PgPool) {
+    let expired_id = register_new_user(&pool, "jane", "jane@example.com").await;
+    expire_reservation(&pool, expired_id).await;
+
+    let (first, second) = tokio::join!(
+        register(&pool, "jane", "first@example.com"),
+        register(&pool, "jane", "second@example.com"),
+    );
+
+    let outcomes = [first, second];
+    assert_eq!(outcomes.iter().filter(|result| result.is_ok()).count(), 1);
+    assert!(
+        outcomes
+            .iter()
+            .any(|result| matches!(result, Err(RegisterUserError::UsernameTaken)))
+    );
+    assert!(!identity_exists(&pool, expired_id).await);
+    assert_eq!(
+        count_account_rows(&pool).await,
+        AccountRowCounts::uniform(1)
+    );
 }
 
 #[sqlx::test(migrations = "../migrations")]
@@ -241,8 +439,8 @@ async fn accounts_require_a_user_identity(pool: PgPool) {
 }
 
 #[sqlx::test(migrations = "../migrations")]
-async fn emails_require_an_account(pool: PgPool) {
-    let error = sqlx::query(
+async fn emails_and_credentials_require_an_account(pool: PgPool) {
+    let email_error = sqlx::query(
         "INSERT INTO user_emails (id, user_id, address, normalized_address)
          VALUES ($1, $2, 'jane@example.com', 'jane@example.com')",
     )
@@ -251,18 +449,27 @@ async fn emails_require_an_account(pool: PgPool) {
     .execute(&pool)
     .await
     .unwrap_err();
-
     assert_eq!(
-        database_error_code(&error).as_deref(),
+        database_error_code(&email_error).as_deref(),
+        Some(FOREIGN_KEY_VIOLATION)
+    );
+
+    let credential_error = sqlx::query(
+        "INSERT INTO password_credentials (user_id, password_hash) VALUES ($1, '$argon2id$')",
+    )
+    .bind(IdentityId::generate())
+    .execute(&pool)
+    .await
+    .unwrap_err();
+    assert_eq!(
+        database_error_code(&credential_error).as_deref(),
         Some(FOREIGN_KEY_VIOLATION)
     );
 }
 
 #[sqlx::test(migrations = "../migrations")]
 async fn deleting_an_account_keeps_the_public_identity(pool: PgPool) {
-    let id = create_user(&pool, &new_user("jane", "jane@example.com"))
-        .await
-        .unwrap();
+    let id = register_new_user(&pool, "jane", "jane@example.com").await;
 
     sqlx::query("DELETE FROM users WHERE id = $1")
         .bind(id)
@@ -277,18 +484,17 @@ async fn deleting_an_account_keeps_the_public_identity(pool: PgPool) {
             users: 0,
             profiles: 1,
             user_emails: 0,
+            password_credentials: 0,
         }
     );
 
-    let reuse = create_user(&pool, &new_user("jane", "jane@example.com")).await;
-    assert!(matches!(reuse, Err(CreateUserError::UsernameTaken)));
+    let reuse = register(&pool, "jane", "jane@example.com").await;
+    assert!(matches!(reuse, Err(RegisterUserError::UsernameTaken)));
 }
 
 #[sqlx::test(migrations = "../migrations")]
 async fn deleting_an_identity_removes_its_account_data(pool: PgPool) {
-    let id = create_user(&pool, &new_user("jane", "jane@example.com"))
-        .await
-        .unwrap();
+    let id = register_new_user(&pool, "jane", "jane@example.com").await;
 
     sqlx::query("DELETE FROM identities WHERE id = $1")
         .bind(id)
@@ -298,12 +504,7 @@ async fn deleting_an_identity_removes_its_account_data(pool: PgPool) {
 
     assert_eq!(
         count_account_rows(&pool).await,
-        AccountRowCounts {
-            identities: 0,
-            users: 0,
-            profiles: 0,
-            user_emails: 0,
-        }
+        AccountRowCounts::uniform(0)
     );
 }
 
@@ -321,8 +522,73 @@ async fn public_tables_hold_no_private_account_data(pool: PgPool) {
     assert!(!columns.is_empty());
     for column in columns {
         assert!(
-            !column.contains("email") && !column.contains("address"),
+            !["email", "address", "password", "verif"]
+                .iter()
+                .any(|private| column.contains(private)),
             "{column}"
         );
     }
+}
+
+#[derive(Debug)]
+struct MigrationsBefore(i64);
+
+impl MigrationSource<'static> for MigrationsBefore {
+    fn resolve(
+        self,
+    ) -> Pin<Box<dyn Future<Output = Result<Vec<Migration>, BoxDynError>> + Send + 'static>> {
+        Box::pin(async move {
+            let path = Path::new(env!("CARGO_MANIFEST_DIR")).join("../migrations");
+            let migrator = Migrator::new(path).await?;
+            Ok(migrator
+                .iter()
+                .filter(|migration| migration.version < self.0)
+                .cloned()
+                .collect())
+        })
+    }
+}
+
+#[sqlx::test(migrations = false)]
+async fn auth_migrations_preserve_existing_accounts(pool: PgPool) {
+    Migrator::new(MigrationsBefore(FIRST_AUTH_MIGRATION))
+        .await
+        .unwrap()
+        .run(&pool)
+        .await
+        .unwrap();
+    let id = IdentityId::generate();
+    for statement in [
+        "INSERT INTO identities (id, kind, username) VALUES ($1, 'user', 'jane')",
+        "INSERT INTO users (id) VALUES ($1)",
+        "INSERT INTO profiles (identity_id, display_name) VALUES ($1, 'Jane')",
+        "INSERT INTO user_emails (id, user_id, address, normalized_address, is_primary)
+         VALUES (gen_random_uuid(), $1, 'jane@example.com', 'jane@example.com', true)",
+    ] {
+        sqlx::query(statement)
+            .bind(id)
+            .execute(&pool)
+            .await
+            .unwrap();
+    }
+
+    database::run_migrations(&pool).await.unwrap();
+
+    let deadline_is_null: bool =
+        sqlx::query_scalar("SELECT verification_deadline IS NULL FROM users WHERE id = $1")
+            .bind(id)
+            .fetch_one(&pool)
+            .await
+            .unwrap();
+    assert!(deadline_is_null);
+    assert_eq!(
+        count_account_rows(&pool).await,
+        AccountRowCounts {
+            password_credentials: 0,
+            ..AccountRowCounts::uniform(1)
+        }
+    );
+
+    let result = register(&pool, "jane", "other@example.com").await;
+    assert!(matches!(result, Err(RegisterUserError::UsernameTaken)));
 }

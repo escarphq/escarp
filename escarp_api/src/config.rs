@@ -3,18 +3,28 @@
 use std::{
     env,
     net::{IpAddr, Ipv4Addr, SocketAddr},
+    num::NonZeroUsize,
     str::FromStr,
+    thread,
     time::Duration,
 };
+
+use crate::client_ip::TrustedProxies;
 
 const DEFAULT_BIND_ADDRESS: SocketAddr = SocketAddr::new(IpAddr::V4(Ipv4Addr::LOCALHOST), 8080);
 const DEFAULT_DATABASE_MAX_CONNECTIONS: u32 = 10;
 const DEFAULT_DATABASE_ACQUIRE_TIMEOUT_SECONDS: u64 = 5;
+const DEFAULT_REGISTRATION_RESERVATION_HOURS: u64 = 24;
+const DEFAULT_REGISTRATION_RATE_LIMIT_REQUESTS: u32 = 10;
+const DEFAULT_REGISTRATION_RATE_LIMIT_WINDOW_SECONDS: u64 = 3600;
+const SECONDS_PER_HOUR: u64 = 3600;
 
 pub struct Config {
     pub bind_address: SocketAddr,
     pub log_format: LogFormat,
+    pub trusted_proxies: TrustedProxies,
     pub database: DatabaseConfig,
+    pub registration: RegistrationConfig,
 }
 
 /// Intentionally not `Debug`: the URL may contain credentials.
@@ -23,6 +33,29 @@ pub struct DatabaseConfig {
     pub max_connections: u32,
     pub acquire_timeout: Duration,
     pub run_migrations: bool,
+}
+
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct RegistrationConfig {
+    /// How long an unverified account keeps its username and email address.
+    pub reservation_period: Duration,
+    pub rate_limit_requests: u32,
+    pub rate_limit_window: Duration,
+    pub password_hashing_concurrency: NonZeroUsize,
+}
+
+impl Default for RegistrationConfig {
+    fn default() -> Self {
+        Self {
+            reservation_period: Duration::from_secs(
+                DEFAULT_REGISTRATION_RESERVATION_HOURS * SECONDS_PER_HOUR,
+            ),
+            rate_limit_requests: DEFAULT_REGISTRATION_RATE_LIMIT_REQUESTS,
+            rate_limit_window: Duration::from_secs(DEFAULT_REGISTRATION_RATE_LIMIT_WINDOW_SECONDS),
+            password_hashing_concurrency: thread::available_parallelism()
+                .unwrap_or(NonZeroUsize::MIN),
+        }
+    }
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -64,7 +97,63 @@ impl Config {
                 DEFAULT_BIND_ADDRESS,
             )?,
             log_format: parse_or_default(&lookup, "ESCARP_LOG_FORMAT", LogFormat::Text)?,
+            trusted_proxies: parse_or_default(
+                &lookup,
+                "ESCARP_TRUSTED_PROXIES",
+                TrustedProxies::default(),
+            )?,
             database: DatabaseConfig::from_lookup(&lookup)?,
+            registration: RegistrationConfig::from_lookup(&lookup)?,
+        })
+    }
+}
+
+impl RegistrationConfig {
+    fn from_lookup(lookup: &impl Fn(&str) -> Option<String>) -> Result<Self, ConfigError> {
+        let defaults = Self::default();
+        let reservation_hours = parse_or_default(
+            lookup,
+            "ESCARP_REGISTRATION_RESERVATION_HOURS",
+            DEFAULT_REGISTRATION_RESERVATION_HOURS,
+        )?;
+        let rate_limit_requests = parse_or_default(
+            lookup,
+            "ESCARP_REGISTRATION_RATE_LIMIT_REQUESTS",
+            defaults.rate_limit_requests,
+        )?;
+        let rate_limit_window_seconds = parse_or_default(
+            lookup,
+            "ESCARP_REGISTRATION_RATE_LIMIT_WINDOW_SECONDS",
+            DEFAULT_REGISTRATION_RATE_LIMIT_WINDOW_SECONDS,
+        )?;
+        let password_hashing_concurrency = parse_or_default(
+            lookup,
+            "ESCARP_PASSWORD_HASHING_CONCURRENCY",
+            defaults.password_hashing_concurrency,
+        )?;
+
+        require_positive("ESCARP_REGISTRATION_RESERVATION_HOURS", reservation_hours)?;
+        require_positive(
+            "ESCARP_REGISTRATION_RATE_LIMIT_REQUESTS",
+            rate_limit_requests.into(),
+        )?;
+        require_positive(
+            "ESCARP_REGISTRATION_RATE_LIMIT_WINDOW_SECONDS",
+            rate_limit_window_seconds,
+        )?;
+        let reservation_seconds =
+            reservation_hours
+                .checked_mul(SECONDS_PER_HOUR)
+                .ok_or_else(|| ConfigError::InvalidValue {
+                    name: "ESCARP_REGISTRATION_RESERVATION_HOURS",
+                    reason: "is too large".to_owned(),
+                })?;
+
+        Ok(Self {
+            reservation_period: Duration::from_secs(reservation_seconds),
+            rate_limit_requests,
+            rate_limit_window: Duration::from_secs(rate_limit_window_seconds),
+            password_hashing_concurrency,
         })
     }
 }
@@ -165,6 +254,12 @@ mod tests {
             DEFAULT_DATABASE_MAX_CONNECTIONS
         );
         assert!(config.database.run_migrations);
+        assert_eq!(config.trusted_proxies, TrustedProxies::default());
+        assert_eq!(config.registration, RegistrationConfig::default());
+        assert_eq!(
+            config.registration.reservation_period,
+            Duration::from_secs(24 * 3600)
+        );
     }
 
     #[test]
@@ -176,6 +271,11 @@ mod tests {
             ("ESCARP_DATABASE_MAX_CONNECTIONS", "4"),
             ("ESCARP_DATABASE_ACQUIRE_TIMEOUT_SECONDS", "2"),
             ("ESCARP_DATABASE_RUN_MIGRATIONS", "false"),
+            ("ESCARP_TRUSTED_PROXIES", "10.0.0.0/8, 127.0.0.1"),
+            ("ESCARP_REGISTRATION_RESERVATION_HOURS", "48"),
+            ("ESCARP_REGISTRATION_RATE_LIMIT_REQUESTS", "3"),
+            ("ESCARP_REGISTRATION_RATE_LIMIT_WINDOW_SECONDS", "60"),
+            ("ESCARP_PASSWORD_HASHING_CONCURRENCY", "2"),
         ])
         .unwrap();
 
@@ -185,6 +285,19 @@ mod tests {
         assert_eq!(config.database.max_connections, 4);
         assert_eq!(config.database.acquire_timeout, Duration::from_secs(2));
         assert!(!config.database.run_migrations);
+        assert_eq!(
+            config.trusted_proxies,
+            "10.0.0.0/8,127.0.0.1".parse().unwrap()
+        );
+        assert_eq!(
+            config.registration,
+            RegistrationConfig {
+                reservation_period: Duration::from_secs(48 * 3600),
+                rate_limit_requests: 3,
+                rate_limit_window: Duration::from_secs(60),
+                password_hashing_concurrency: NonZeroUsize::new(2).unwrap(),
+            }
+        );
     }
 
     #[test]
@@ -212,5 +325,26 @@ mod tests {
             invalid_variable_name(result),
             "ESCARP_DATABASE_MAX_CONNECTIONS"
         );
+    }
+
+    #[test]
+    fn rejects_zero_registration_limits() {
+        for name in [
+            "ESCARP_REGISTRATION_RESERVATION_HOURS",
+            "ESCARP_REGISTRATION_RATE_LIMIT_REQUESTS",
+            "ESCARP_REGISTRATION_RATE_LIMIT_WINDOW_SECONDS",
+            "ESCARP_PASSWORD_HASHING_CONCURRENCY",
+        ] {
+            let result = config_from(&[DATABASE_URL, (name, "0")]);
+
+            assert_eq!(invalid_variable_name(result), name);
+        }
+    }
+
+    #[test]
+    fn rejects_invalid_trusted_proxies() {
+        let result = config_from(&[DATABASE_URL, ("ESCARP_TRUSTED_PROXIES", "proxy.local")]);
+
+        assert_eq!(invalid_variable_name(result), "ESCARP_TRUSTED_PROXIES");
     }
 }
