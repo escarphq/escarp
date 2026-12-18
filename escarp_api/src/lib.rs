@@ -9,3 +9,4 @@ pub mod identities;
 pub mod profiles;
 pub mod state;
 pub mod telemetry;
+pub mod users;
