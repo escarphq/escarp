@@ -3,6 +3,11 @@
 	import type { Snippet } from 'svelte';
 	import { hasDesignedLayout } from '#lib/features/documents/layout.ts';
 	import { buildDocumentTree } from '#lib/features/documents/tree.ts';
+	import {
+		createMediaProblemResolver,
+		createMediaResolver,
+		type DocumentMedia
+	} from '#lib/features/media/document-media.ts';
 	import ArticleDocument from '#lib/features/reader/ArticleDocument.svelte';
 	import ReaderViewToggle from '#lib/features/reader/ReaderViewToggle.svelte';
 	import type { PublishedArticle } from './api.ts';
@@ -10,22 +15,21 @@
 
 	interface Props {
 		article: PublishedArticle;
+		media: DocumentMedia;
 		active: 'article' | null;
 		notice?: Snippet;
 		footer?: Snippet;
 	}
 
-	let { article, active, notice, footer }: Props = $props();
+	let { article, media, active, notice, footer }: Props = $props();
 
 	let readerView = $state(false);
 
 	const designed = $derived(
 		hasDesignedLayout(article.document, buildDocumentTree(article.document))
 	);
-
-	function resolveMedia() {
-		return undefined;
-	}
+	const resolveMedia = $derived(createMediaResolver(media));
+	const describeMediaProblem = $derived(createMediaProblemResolver(media));
 </script>
 
 {#snippet readerTools()}
@@ -35,7 +39,7 @@
 <div class="article-reader">
 	<ArticleTabs slug={article.slug} {active} tools={designed ? readerTools : undefined} />
 	{@render notice?.()}
-	<ArticleDocument document={article.document} {resolveMedia} {readerView} />
+	<ArticleDocument document={article.document} {resolveMedia} {describeMediaProblem} {readerView} />
 	{#if footer}
 		<footer class="article-footer">{@render footer()}</footer>
 	{/if}

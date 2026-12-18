@@ -8,6 +8,7 @@ import {
 	loadArticleRevision,
 	requireLoaded
 } from '#lib/features/articles/api.ts';
+import { resolveDocumentMedia } from '#lib/features/media/document-media.ts';
 import type { PageLoadEvent } from './$types';
 
 export async function load({ params, url, fetch }: PageLoadEvent) {
@@ -25,5 +26,9 @@ export async function load({ params, url, fetch }: PageLoadEvent) {
 		});
 		redirect(308, new URL(canonical, url).pathname);
 	}
-	return { article, isCurrent: requireLoaded(head).headRevisionId === article.revision.id };
+	return {
+		article,
+		media: await resolveDocumentMedia(fetch, article.document),
+		isCurrent: requireLoaded(head).headRevisionId === article.revision.id
+	};
 }

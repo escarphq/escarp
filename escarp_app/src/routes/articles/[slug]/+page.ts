@@ -3,6 +3,7 @@
 import { redirect } from '@sveltejs/kit';
 import { resolve } from '$app/paths';
 import { loadArticle, requireLoaded } from '#lib/features/articles/api.ts';
+import { resolveDocumentMedia } from '#lib/features/media/document-media.ts';
 import type { PageLoadEvent } from './$types';
 
 export async function load({ params, url, fetch }: PageLoadEvent) {
@@ -10,5 +11,5 @@ export async function load({ params, url, fetch }: PageLoadEvent) {
 	if (article.slug !== params.slug) {
 		redirect(308, new URL(resolve('/articles/[slug]', { slug: article.slug }), url).pathname);
 	}
-	return { article };
+	return { article, media: await resolveDocumentMedia(fetch, article.document) };
 }
