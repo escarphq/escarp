@@ -6,5 +6,6 @@ mod fixtures;
 mod reading;
 mod serialization;
 mod structure;
+mod tree_depth;
 mod unknown_content;
 mod validation;
