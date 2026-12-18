@@ -47,7 +47,7 @@
 		align-items: center;
 		gap: var(--studio-gap-4);
 		inline-size: 100%;
-		block-size: var(--studio-control-height);
+		block-size: var(--studio-field-height);
 		padding-inline: var(--studio-gap-3);
 		border-radius: var(--studio-radius);
 		color: var(--studio-text-muted);
@@ -66,21 +66,22 @@
 
 	.active,
 	.active:hover {
-		background-color: var(--studio-selection-row);
+		background-color: var(--studio-raised);
 		color: var(--studio-text);
 	}
 
-	.active :global(.studio-icon) {
-		color: var(--studio-accent-text);
+	.active .detail {
+		color: var(--studio-text-muted);
 	}
 
 	.name {
-		font-weight: var(--font-weight-semibold);
+		font-weight: var(--font-weight-medium);
 	}
 
 	.detail {
 		overflow: hidden;
 		color: var(--studio-text-muted);
+		font-size: var(--studio-font-size-sm);
 		text-align: end;
 		text-overflow: ellipsis;
 		white-space: nowrap;

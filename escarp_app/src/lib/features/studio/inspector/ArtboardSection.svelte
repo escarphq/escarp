@@ -2,9 +2,9 @@
 <script lang="ts">
 	import type { Breakpoint } from '#lib/features/documents/types.ts';
 	import { BREAKPOINT_LABELS, getStudioSession } from '../session/studio-session.svelte.ts';
-	import FieldRow from '../ui/FieldRow.svelte';
 	import NumberField from '../ui/NumberField.svelte';
 	import PanelSection from '../ui/PanelSection.svelte';
+	import PropertyList from '../ui/PropertyList.svelte';
 	import Segmented from '../ui/Segmented.svelte';
 	import { BREAKPOINT_ICONS } from './breakpoints.ts';
 	import { describeLayoutMode, LAYOUT_MODE_LABELS } from './layout-notes.ts';
@@ -51,30 +51,15 @@
 			reason={SIZE_REASON}
 		/>
 	</div>
-	<FieldRow label="Layout">
-		<span class={['mode', editor.layoutMode]}>{LAYOUT_MODE_LABELS[editor.layoutMode]}</span>
-	</FieldRow>
+	<PropertyList properties={[{ label: 'Layout', value: LAYOUT_MODE_LABELS[editor.layoutMode] }]} />
 	<p class="note">{describeLayoutMode(editor.layoutMode, editor.breakpoint)}</p>
 </PanelSection>
 
 <style>
 	.pair {
 		display: grid;
-		grid-template-columns: repeat(2, minmax(0, 1fr));
+		grid-template-columns: repeat(2, minmax(0, 1fr)) var(--studio-field-height);
 		gap: var(--studio-gap-3);
-	}
-
-	.mode {
-		justify-self: start;
-		padding: var(--studio-gap-1) var(--studio-gap-3);
-		border-radius: var(--studio-radius);
-		background-color: var(--studio-raised);
-		color: var(--studio-text-muted);
-		font-size: var(--studio-font-size-sm);
-	}
-
-	.own {
-		color: var(--studio-text);
 	}
 
 	.note {
