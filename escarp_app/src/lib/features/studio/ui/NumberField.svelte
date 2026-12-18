@@ -44,7 +44,7 @@
 	let draft = $state<string | undefined>();
 	let scrub: { startX: number; startValue: number; pointerId: number } | undefined;
 
-	const displayed = $derived(draft ?? (mixed ? 'Mixed' : value === undefined ? '' : format(value)));
+	const displayed = $derived(draft ?? (mixed || value === undefined ? '' : format(value)));
 
 	function format(number: number): string {
 		return Number(number.toFixed(precision)).toString();
@@ -128,7 +128,7 @@
 		autocomplete="off"
 		spellcheck="false"
 		value={displayed}
-		{placeholder}
+		placeholder={mixed ? 'Mixed' : placeholder}
 		{disabled}
 		oninput={(event) => (draft = event.currentTarget.value)}
 		onfocus={(event) => event.currentTarget.select()}
