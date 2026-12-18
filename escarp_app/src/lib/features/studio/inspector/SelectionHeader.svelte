@@ -3,7 +3,7 @@
 	import Boxes from '@lucide/svelte/icons/boxes';
 	import type { Snippet } from 'svelte';
 	import type { DocumentNode } from '#lib/features/documents/types.ts';
-	import { resolveElement } from '../elements/registry.ts';
+	import { resolveElement, resolveElementIcon } from '../elements/registry.ts';
 
 	interface Props {
 		nodes: readonly DocumentNode[];
@@ -16,7 +16,10 @@
 	const shared = $derived(
 		definitions.every((definition) => definition === definitions[0]) ? definitions[0] : undefined
 	);
-	const Icon = $derived(shared?.icon ?? Boxes);
+	const icons = $derived(nodes.map((node) => resolveElementIcon(node)));
+	const Icon = $derived(
+		icons.length > 0 && icons.every((icon) => icon === icons[0]) ? icons[0] : Boxes
+	);
 	const title = $derived(nodes.length === 1 ? (shared?.label ?? '') : `${nodes.length} elements`);
 	const detail = $derived.by(() => {
 		if (nodes.length > 1) return shared?.label ?? 'Mixed types';
@@ -43,8 +46,9 @@
 		display: flex;
 		align-items: center;
 		gap: var(--studio-gap-4);
-		min-block-size: 2.75rem;
-		padding: var(--studio-gap-3) var(--studio-gap-3) var(--studio-gap-3) var(--studio-gap-5);
+		min-block-size: calc(var(--studio-panel-header-height) + var(--studio-gap-4));
+		padding-block: var(--studio-gap-3);
+		padding-inline: var(--studio-section-padding) var(--studio-gap-4);
 		border-block-end: 1px solid var(--studio-border);
 	}
 
@@ -71,7 +75,7 @@
 
 	.title {
 		overflow: hidden;
-		font-size: var(--studio-font-size-title);
+		font-size: var(--studio-font-size);
 		font-weight: var(--font-weight-semibold);
 		line-height: var(--studio-line-height);
 		text-overflow: ellipsis;

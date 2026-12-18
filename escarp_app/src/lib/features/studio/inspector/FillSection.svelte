@@ -89,7 +89,7 @@
 <style>
 	.row {
 		display: grid;
-		grid-template-columns: minmax(0, 1.4fr) minmax(0, 1fr);
+		grid-template-columns: repeat(2, minmax(0, 1fr)) var(--studio-field-height);
 		align-items: start;
 		gap: var(--studio-gap-3);
 	}

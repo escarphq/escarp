@@ -1,87 +1,76 @@
 <!-- SPDX-License-Identifier: AGPL-3.0-only -->
 <script lang="ts">
 	import Boxes from '@lucide/svelte/icons/boxes';
+	import FileQuestionMark from '@lucide/svelte/icons/file-question-mark';
+	import Shapes from '@lucide/svelte/icons/shapes';
 	import TextCursorInput from '@lucide/svelte/icons/text-cursor-input';
-	import { deriveHeadingLevels } from '#lib/features/documents/headings.ts';
-	import { isKnownNode } from '#lib/features/documents/tree.ts';
 	import { getStudioSession } from '../session/studio-session.svelte.ts';
-	import PanelSection from '../ui/PanelSection.svelte';
-	import SelectField from '../ui/SelectField.svelte';
+	import CitationsSection from './CitationsSection.svelte';
 	import EmptyHint from './EmptyHint.svelte';
 	import FactsPreview from './FactsPreview.svelte';
 	import FigureContent from './FigureContent.svelte';
+	import InspectorNotice from './InspectorNotice.svelte';
+	import IssuesSection from './IssuesSection.svelte';
+	import { listPlannedContent } from './planned.ts';
+	import PlannedSection from './PlannedSection.svelte';
+	import { resolveSelectionKind } from './selection-kind.ts';
 	import SelectionHeader from './SelectionHeader.svelte';
-	import TextPreview from './TextPreview.svelte';
+	import StructureSection from './StructureSection.svelte';
+	import TextSection from './TextSection.svelte';
 
 	const session = getStudioSession();
 	const { editor } = session;
 
-	const BINDING_REASON = 'Arrives with structured datasets.';
-	const NO_DATASETS: readonly { value: string; label: string }[] = [];
-
 	const ids = $derived(editor.selectedIds);
 	const id = $derived(ids.length === 1 ? ids[0] : undefined);
 	const node = $derived(id === undefined ? undefined : editor.document.nodes[id]);
-	const level = $derived(
-		node?.type === 'heading' && id !== undefined
-			? deriveHeadingLevels(editor.document, editor.tree).get(id)
-			: undefined
-	);
+	const kind = $derived(node === undefined ? 'mixed' : resolveSelectionKind([node]));
 </script>
 
 {#if ids.length === 0}
 	<EmptyHint
 		icon={TextCursorInput}
 		title="No selection"
-		text="Select an element to see its content, alternative text and captions."
+		text="Select an element to see its text, sources, accessibility and structure."
 	/>
 {:else if id === undefined || node === undefined}
 	<EmptyHint
 		icon={Boxes}
 		title="{ids.length} elements selected"
-		text="Select a single element to edit its content."
+		text="Select a single element to inspect its content."
 	/>
+	<IssuesSection {ids} />
 {:else}
 	<SelectionHeader nodes={[node]} />
-	{#if node.type === 'figure'}
+	{#if kind === 'figure'}
 		<FigureContent {id} {node} />
-	{:else if node.type === 'heading' || node.type === 'text'}
-		<TextPreview {node} {level} />
-	{:else if node.type === 'facts'}
+		<CitationsSection {node} hideWhenEmpty />
+		<StructureSection {id} />
+	{:else if kind === 'heading'}
+		<TextSection {node} />
+		<StructureSection {id} />
+		<CitationsSection {node} hideWhenEmpty />
+	{:else if kind === 'text'}
+		<TextSection {node} />
+		<CitationsSection {node} />
+		<StructureSection {id} />
+	{:else if kind === 'facts'}
 		<FactsPreview {node} />
-	{:else if node.type === 'shape'}
-		<p class="message">
-			Shapes are decorative. They have no content and stay outside the reading order.
-		</p>
-	{:else if !isKnownNode(node)}
-		<p class="message">
-			This element type is unknown to this version of Studio. It is preserved unchanged.
-		</p>
+		<CitationsSection {node} hideWhenEmpty />
+		<StructureSection {id} />
+	{:else if kind === 'shape'}
+		<InspectorNotice
+			icon={Shapes}
+			title="Decorative"
+			text="Shapes have no content and stay outside the reading order, so screen readers and the reader mode skip them."
+		/>
+	{:else}
+		<InspectorNotice
+			icon={FileQuestionMark}
+			title="Preserved"
+			text="This element type is unknown to this version of Studio. Studio preserves it unchanged."
+		/>
 	{/if}
-	{#if node.type !== 'shape'}
-		<PanelSection
-			title="Data bindings"
-			open={false}
-			note="Bindings to datasets with source, date and unit arrive with structured data. Values are then referenced instead of copied into text."
-		>
-			<SelectField
-				label="Dataset"
-				options={NO_DATASETS}
-				value={undefined}
-				placeholder="No datasets"
-				disabled
-				reason={BINDING_REASON}
-			/>
-		</PanelSection>
-	{/if}
+	<IssuesSection ids={[id]} />
+	<PlannedSection features={listPlannedContent(kind)} />
 {/if}
-
-<style>
-	.message {
-		padding: var(--studio-gap-5);
-		border-block-end: 1px solid var(--studio-border);
-		color: var(--studio-text-subtle);
-		font-size: var(--studio-font-size-sm);
-		line-height: var(--line-height-snug);
-	}
-</style>

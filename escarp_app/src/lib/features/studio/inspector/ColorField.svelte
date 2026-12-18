@@ -33,7 +33,7 @@
 	let invalid = $state(false);
 	let previewing = false;
 
-	const displayed = $derived(draft ?? (color === undefined ? 'Mixed' : formatHex(color)));
+	const displayed = $derived(draft ?? (color === undefined ? '' : formatHex(color)));
 
 	function commitDraft() {
 		if (draft === undefined) return;
@@ -105,6 +105,7 @@
 			spellcheck="false"
 			maxlength={9}
 			value={displayed}
+			placeholder={color === undefined ? 'Mixed' : undefined}
 			{disabled}
 			oninput={(event) => {
 				draft = event.currentTarget.value;
@@ -135,32 +136,35 @@
 		align-items: center;
 		gap: var(--studio-gap-3);
 		min-inline-size: 0;
-		block-size: var(--studio-control-height);
-		padding-inline: var(--studio-gap-2) var(--studio-gap-3);
+		block-size: var(--studio-field-height);
+		padding-inline: calc(var(--studio-gap-3) - 1px) var(--studio-gap-3);
 		border: 1px solid transparent;
 		border-radius: var(--studio-radius);
-		background-color: var(--studio-raised);
-		transition: border-color var(--studio-duration) linear;
+		background-color: var(--studio-field);
+		transition:
+			background-color var(--studio-duration) linear,
+			box-shadow var(--studio-duration) linear;
 	}
 
 	.color-field:hover:not(.disabled) {
-		border-color: var(--studio-border-strong);
+		background-color: var(--studio-field-hover);
 	}
 
 	.color-field:focus-within {
-		border-color: var(--studio-accent);
+		background-color: var(--studio-field);
+		box-shadow: inset 0 0 0 1px var(--studio-accent);
 	}
 
 	.invalid,
 	.invalid:focus-within {
-		border-color: var(--studio-danger);
+		box-shadow: inset 0 0 0 1px var(--studio-danger);
 	}
 
 	.swatch {
 		position: relative;
 		flex: none;
-		inline-size: 1rem;
-		block-size: 1rem;
+		inline-size: var(--studio-icon-size-sm);
+		block-size: var(--studio-icon-size-sm);
 		overflow: hidden;
 		border-radius: calc(var(--studio-radius) - 1px);
 		background:
@@ -192,16 +196,24 @@
 		padding: 0;
 		border: 0;
 		background: none;
+		color: var(--studio-text);
+		font-size: var(--studio-font-size);
 		font-variant-numeric: tabular-nums;
 		outline: none;
 	}
 
+	.hex::placeholder {
+		color: var(--studio-text-subtle);
+	}
+
 	.disabled {
-		background-color: color-mix(in oklch, var(--studio-raised) 55%, transparent);
+		border-style: dashed;
+		border-color: var(--studio-border-strong);
+		background-color: transparent;
 	}
 
 	.disabled .hex {
-		color: var(--studio-text-disabled);
+		color: var(--studio-text-muted);
 	}
 
 	.disabled .swatch {

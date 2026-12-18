@@ -65,7 +65,7 @@
 			placeholder="–"
 			oncommit={commit('y')}
 		/>
-		<span></span>
+		<span aria-hidden="true"></span>
 		<NumberField
 			label="Width"
 			prefix="W"
@@ -114,13 +114,17 @@
 <style>
 	.grid {
 		display: grid;
-		grid-template-columns: repeat(2, minmax(0, 1fr)) var(--studio-control-height);
+		grid-template-columns: repeat(2, minmax(0, 1fr)) var(--studio-field-height);
 		align-items: center;
 		gap: var(--studio-gap-3);
 	}
 
 	.grid > :global(.icon-button) {
 		justify-self: center;
+	}
+
+	.grid > :global(.icon-button[aria-pressed='true']) {
+		color: var(--studio-accent-text);
 	}
 
 	.reason {
