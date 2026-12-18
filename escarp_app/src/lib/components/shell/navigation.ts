@@ -7,10 +7,11 @@ type StaticRouteId = Exclude<RouteId, `${string}[${string}`>;
 export interface NavigationItem {
 	label: string;
 	href: StaticRouteId | `${StaticRouteId}#${string}`;
+	preloadData: 'hover' | 'off';
 }
 
 export const NAVIGATION_ITEMS = [
-	{ label: 'Random article', href: '/random' }
+	{ label: 'Random article', href: '/random', preloadData: 'off' }
 ] as const satisfies readonly NavigationItem[];
 
 export function isNavigationItemActive(itemPath: string, currentPath: string): boolean {
