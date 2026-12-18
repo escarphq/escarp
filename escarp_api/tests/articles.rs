@@ -4,18 +4,32 @@
 
 use std::borrow::Cow;
 
+use axum::{
+    Router,
+    body::Body,
+    http::{
+        HeaderMap, Request, StatusCode,
+        header::{CACHE_CONTROL, CONTENT_TYPE, ETAG, IF_NONE_MATCH},
+    },
+};
 use escarp_api::{
     accounts::IdentityId,
+    app::build_router,
     articles::{
         ArticleId, ArticleLookup, ArticleSlug, ArticleSlugError, ArticleTitleError,
         CreateArticleError, FindArticleError, PublishRevisionError, PublishedRevision, RevisionId,
         RevisionPageSize, RevisionSummary, create_article, find_article, find_revision,
         list_revisions, publish_revision,
     },
+    client_ip::TrustedProxies,
+    config::{EmailVerificationConfig, RegistrationConfig},
+    state::AppState,
 };
 use escarp_core::document::{Document, ErrorCode};
+use http_body_util::BodyExt;
 use serde_json::{Value, json};
 use sqlx::PgPool;
+use tower::ServiceExt;
 
 const FOREIGN_KEY_VIOLATION: &str = "23503";
 const RESTRICT_VIOLATION: &str = "23001";
@@ -629,4 +643,264 @@ async fn lists_revisions_newest_first_with_cursor_pagination(pool: PgPool) {
         list_revisions(&pool, &by_slug("missing"), None, page_size).await,
         Err(FindArticleError::NotFound)
     ));
+}
+
+fn router(pool: PgPool) -> Router {
+    build_router(AppState::new(
+        pool,
+        &RegistrationConfig::default(),
+        &EmailVerificationConfig::default(),
+        TrustedProxies::default(),
+        None,
+    ))
+}
+
+struct ApiResponse {
+    status: StatusCode,
+    headers: HeaderMap,
+    body: Vec<u8>,
+}
+
+impl ApiResponse {
+    fn json(&self) -> Value {
+        serde_json::from_slice(&self.body).unwrap()
+    }
+}
+
+async fn get(router: &Router, path: &str, if_none_match: Option<&str>) -> ApiResponse {
+    let mut request = Request::get(path);
+    if let Some(tag) = if_none_match {
+        request = request.header(IF_NONE_MATCH, tag);
+    }
+    let response = router
+        .clone()
+        .oneshot(request.body(Body::empty()).unwrap())
+        .await
+        .unwrap();
+    ApiResponse {
+        status: response.status(),
+        headers: response.headers().clone(),
+        body: response
+            .into_body()
+            .collect()
+            .await
+            .unwrap()
+            .to_bytes()
+            .to_vec(),
+    }
+}
+
+#[sqlx::test(migrations = "../migrations")]
+async fn serves_articles_with_cache_headers(pool: PgPool) {
+    let author = insert_author(&pool, "jane").await;
+    let created = create(&pool, author, "escarp").await;
+    let router = router(pool);
+
+    let response = get(&router, "/api/v1/articles/escarp", None).await;
+
+    assert_eq!(response.status, StatusCode::OK);
+    assert_eq!(response.headers[CONTENT_TYPE], "application/json");
+    assert_eq!(response.headers[CACHE_CONTROL], "public, max-age=60");
+    let etag = response.headers[ETAG].to_str().unwrap().to_owned();
+    assert_eq!(etag.len(), 66);
+    assert!(etag.starts_with('"') && etag.ends_with('"'));
+
+    let body = response.json();
+    let created_at = body["revision"]["created_at"].clone();
+    assert!(created_at.is_string());
+    assert_eq!(
+        body,
+        json!({
+            "id": created.article_id.as_uuid(),
+            "slug": "escarp",
+            "title": "Escarp",
+            "revision": {
+                "id": created.revision_id.as_uuid(),
+                "parent_id": null,
+                "author": { "id": author.as_uuid(), "username": "jane" },
+                "summary": "Create article",
+                "created_at": created_at
+            },
+            "document": canonical(&document("Escarp", "First version."))
+        })
+    );
+
+    let by_identifier = get(
+        &router,
+        &format!("/api/v1/articles/{}", created.article_id.as_uuid()),
+        None,
+    )
+    .await;
+    assert_eq!(by_identifier.status, StatusCode::OK);
+    assert_eq!(by_identifier.body, response.body);
+    assert_eq!(by_identifier.headers[ETAG], etag.as_str());
+}
+
+#[sqlx::test(migrations = "../migrations")]
+async fn answers_matching_entity_tags_with_not_modified(pool: PgPool) {
+    let author = insert_author(&pool, "jane").await;
+    let created = create(&pool, author, "escarp").await;
+    let router = router(pool.clone());
+    let first = get(&router, "/api/v1/articles/escarp", None).await;
+    let etag = first.headers[ETAG].to_str().unwrap().to_owned();
+
+    let cached = get(&router, "/api/v1/articles/escarp", Some(&etag)).await;
+    assert_eq!(cached.status, StatusCode::NOT_MODIFIED);
+    assert!(cached.body.is_empty());
+    assert_eq!(cached.headers[ETAG], etag.as_str());
+    assert_eq!(cached.headers[CACHE_CONTROL], "public, max-age=60");
+
+    publish(&pool, &created, author, "Edited.").await.unwrap();
+    let changed = get(&router, "/api/v1/articles/escarp", Some(&etag)).await;
+    assert_eq!(changed.status, StatusCode::OK);
+    assert_ne!(changed.headers[ETAG], etag.as_str());
+}
+
+#[sqlx::test(migrations = "../migrations")]
+async fn serves_individual_revisions(pool: PgPool) {
+    let author = insert_author(&pool, "jane").await;
+    let created = create(&pool, author, "escarp").await;
+    let edited = publish(&pool, &created, author, "Edited.").await.unwrap();
+    let router = router(pool);
+
+    let response = get(
+        &router,
+        &format!(
+            "/api/v1/articles/escarp/revisions/{}",
+            created.revision_id.as_uuid()
+        ),
+        None,
+    )
+    .await;
+
+    assert_eq!(response.status, StatusCode::OK);
+    assert_eq!(response.headers[CACHE_CONTROL], "public, max-age=60");
+    let body = response.json();
+    assert_eq!(body["id"], json!(created.article_id.as_uuid()));
+    assert_eq!(body["revision"]["id"], json!(created.revision_id.as_uuid()));
+    assert_eq!(
+        body["document"],
+        canonical(&document("Escarp", "First version."))
+    );
+
+    let head = get(
+        &router,
+        &format!(
+            "/api/v1/articles/escarp/revisions/{}",
+            edited.revision_id.as_uuid()
+        ),
+        None,
+    )
+    .await;
+    let article = get(&router, "/api/v1/articles/escarp", None).await;
+    assert_eq!(head.body, article.body);
+}
+
+#[sqlx::test(migrations = "../migrations")]
+async fn serves_revision_lists(pool: PgPool) {
+    let author = insert_author(&pool, "jane").await;
+    let created = create(&pool, author, "escarp").await;
+    let edited = publish(&pool, &created, author, "Edited.").await.unwrap();
+    let router = router(pool);
+
+    let first = get(&router, "/api/v1/articles/escarp/revisions?limit=1", None).await;
+    assert_eq!(first.status, StatusCode::OK);
+    assert_eq!(first.headers[CACHE_CONTROL], "public, max-age=60");
+    assert!(first.headers.contains_key(ETAG));
+    let body = first.json();
+    assert_eq!(body["revisions"].as_array().unwrap().len(), 1);
+    assert_eq!(
+        body["revisions"][0]["id"],
+        json!(edited.revision_id.as_uuid())
+    );
+    assert_eq!(
+        body["revisions"][0]["parent_id"],
+        json!(created.revision_id.as_uuid())
+    );
+    assert_eq!(body["revisions"][0]["author"]["username"], "jane");
+    assert_eq!(body["revisions"][0]["summary"], "Edit");
+    assert!(body["revisions"][0]["created_at"].is_string());
+    assert!(body["revisions"][0].get("document").is_none());
+    assert_eq!(body["next_cursor"], json!(edited.revision_id.as_uuid()));
+
+    let second = get(
+        &router,
+        &format!(
+            "/api/v1/articles/escarp/revisions?limit=1&cursor={}",
+            edited.revision_id.as_uuid()
+        ),
+        None,
+    )
+    .await
+    .json();
+    assert_eq!(
+        second["revisions"][0]["id"],
+        json!(created.revision_id.as_uuid())
+    );
+    assert_eq!(second["next_cursor"], Value::Null);
+}
+
+#[sqlx::test(migrations = "../migrations")]
+async fn rejects_invalid_revision_list_parameters(pool: PgPool) {
+    let author = insert_author(&pool, "jane").await;
+    create(&pool, author, "escarp").await;
+    let router = router(pool);
+
+    for (query, code) in [
+        ("limit=0", "invalid_limit"),
+        ("limit=101", "invalid_limit"),
+        ("limit=ten", "invalid_limit"),
+        ("cursor=", "invalid_cursor"),
+        ("cursor=not-a-revision", "invalid_cursor"),
+    ] {
+        let response = get(
+            &router,
+            &format!("/api/v1/articles/escarp/revisions?{query}"),
+            None,
+        )
+        .await;
+        assert_eq!(response.status, StatusCode::BAD_REQUEST, "{query}");
+        assert_eq!(response.json()["error"]["code"], code, "{query}");
+    }
+}
+
+#[sqlx::test(migrations = "../migrations")]
+async fn answers_missing_articles_and_revisions_with_not_found(pool: PgPool) {
+    let author = insert_author(&pool, "jane").await;
+    let escarp = create(&pool, author, "escarp").await;
+    create(&pool, author, "other").await;
+    let router = router(pool);
+
+    for path in [
+        "/api/v1/articles/missing".to_owned(),
+        "/api/v1/articles/Not%20A%20Slug".to_owned(),
+        format!("/api/v1/articles/{}", ArticleId::generate().as_uuid()),
+        "/api/v1/articles/missing/revisions".to_owned(),
+        format!(
+            "/api/v1/articles/other/revisions/{}",
+            escarp.revision_id.as_uuid()
+        ),
+        "/api/v1/articles/escarp/revisions/not-a-revision".to_owned(),
+    ] {
+        let response = get(&router, &path, None).await;
+        assert_eq!(response.status, StatusCode::NOT_FOUND, "{path}");
+        assert_eq!(response.json()["error"]["code"], "not_found", "{path}");
+        assert!(!response.headers.contains_key(CACHE_CONTROL), "{path}");
+    }
+}
+
+#[sqlx::test(migrations = "../migrations")]
+async fn hides_unreadable_stored_documents_behind_internal_errors(pool: PgPool) {
+    let author = insert_author(&pool, "jane").await;
+    let created = create(&pool, author, "escarp").await;
+    let mut unsupported = document_value("Escarp", "Secret text.");
+    unsupported["schema"] = json!(99);
+    insert_revision_with_document(&pool, &created, author, &unsupported).await;
+    let router = router(pool);
+
+    let response = get(&router, "/api/v1/articles/escarp", None).await;
+
+    assert_eq!(response.status, StatusCode::INTERNAL_SERVER_ERROR);
+    assert_eq!(response.json()["error"]["code"], "internal_error");
+    assert!(!String::from_utf8(response.body).unwrap().contains("Secret"));
 }

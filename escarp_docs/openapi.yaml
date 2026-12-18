@@ -176,7 +176,138 @@ paths:
             application/json:
               schema:
                 $ref: "#/components/schemas/Error"
+  /api/v1/articles/{article}:
+    get:
+      operationId: getArticle
+      summary: Get an article
+      description: >
+        Returns the current revision of an article with its document in the
+        canonical format.
+      tags: [articles]
+      parameters:
+        - $ref: "#/components/parameters/Article"
+        - $ref: "#/components/parameters/IfNoneMatch"
+      responses:
+        "200":
+          description: The article at its current revision.
+          headers:
+            Cache-Control:
+              $ref: "#/components/headers/PublicCacheControl"
+            ETag:
+              $ref: "#/components/headers/ETag"
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Article"
+        "304":
+          $ref: "#/components/responses/NotModified"
+        "404":
+          $ref: "#/components/responses/NotFound"
+  /api/v1/articles/{article}/revisions:
+    get:
+      operationId: listArticleRevisions
+      summary: List the revisions of an article
+      description: >
+        Returns revision metadata, newest first. Pass `next_cursor` as `cursor`
+        to request the following page.
+      tags: [articles]
+      parameters:
+        - $ref: "#/components/parameters/Article"
+        - name: cursor
+          in: query
+          description: Returns revisions older than this revision.
+          schema:
+            type: string
+            format: uuid
+        - name: limit
+          in: query
+          schema:
+            type: integer
+            minimum: 1
+            maximum: 100
+            default: 50
+        - $ref: "#/components/parameters/IfNoneMatch"
+      responses:
+        "200":
+          description: A page of revisions.
+          headers:
+            Cache-Control:
+              $ref: "#/components/headers/PublicCacheControl"
+            ETag:
+              $ref: "#/components/headers/ETag"
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [revisions, next_cursor]
+                properties:
+                  revisions:
+                    type: array
+                    items:
+                      $ref: "#/components/schemas/Revision"
+                  next_cursor:
+                    type: [string, "null"]
+                    format: uuid
+        "304":
+          $ref: "#/components/responses/NotModified"
+        "400":
+          description: >
+            Invalid query parameters. Codes: `invalid_query`, `invalid_cursor`,
+            `invalid_limit`.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+        "404":
+          $ref: "#/components/responses/NotFound"
+  /api/v1/articles/{article}/revisions/{revision}:
+    get:
+      operationId: getArticleRevision
+      summary: Get a revision of an article
+      description: >
+        Returns an article at the given revision. The response has the same
+        shape as the current article.
+      tags: [articles]
+      parameters:
+        - $ref: "#/components/parameters/Article"
+        - name: revision
+          in: path
+          required: true
+          schema:
+            type: string
+            format: uuid
+        - $ref: "#/components/parameters/IfNoneMatch"
+      responses:
+        "200":
+          description: The article at the requested revision.
+          headers:
+            Cache-Control:
+              $ref: "#/components/headers/PublicCacheControl"
+            ETag:
+              $ref: "#/components/headers/ETag"
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Article"
+        "304":
+          $ref: "#/components/responses/NotModified"
+        "404":
+          $ref: "#/components/responses/NotFound"
 components:
+  parameters:
+    Article:
+      name: article
+      in: path
+      required: true
+      description: The identifier or the slug of an article.
+      schema:
+        type: string
+    IfNoneMatch:
+      name: If-None-Match
+      in: header
+      description: Entity tags of cached representations.
+      schema:
+        type: string
   schemas:
     PendingVerification:
       type: object
@@ -185,6 +316,67 @@ components:
         status:
           type: string
           const: pending_verification
+    Article:
+      type: object
+      required: [id, slug, title, revision, document]
+      properties:
+        id:
+          type: string
+          format: uuid
+        slug:
+          type: string
+          pattern: "^[a-z0-9]+(-[a-z0-9]+)*$"
+          maxLength: 100
+        title:
+          type: string
+        revision:
+          $ref: "#/components/schemas/Revision"
+        document:
+          $ref: "#/components/schemas/Document"
+    Revision:
+      type: object
+      required: [id, parent_id, author, summary, created_at]
+      properties:
+        id:
+          type: string
+          format: uuid
+        parent_id:
+          type: [string, "null"]
+          format: uuid
+        author:
+          type: object
+          required: [id, username]
+          properties:
+            id:
+              type: string
+              format: uuid
+            username:
+              type: string
+        summary:
+          type: string
+          maxLength: 500
+        created_at:
+          type: string
+          format: date-time
+    Document:
+      type: object
+      description: >
+        An article document in the canonical format. Content of unknown types
+        must be preserved unchanged.
+      required: [schema, root, nodes, sources, layouts]
+      properties:
+        schema:
+          type: integer
+          minimum: 1
+        root:
+          type: string
+          format: uuid
+        nodes:
+          type: object
+        sources:
+          type: object
+        layouts:
+          type: object
     Error:
       type: object
       required: [error]
@@ -202,12 +394,34 @@ components:
       description: Seconds to wait before retrying.
       schema:
         type: integer
+    PublicCacheControl:
+      description: Shared caches may keep the response briefly.
+      schema:
+        type: string
+        const: public, max-age=60
+    ETag:
+      description: Strong entity tag of the response body.
+      schema:
+        type: string
   responses:
     RateLimited:
       description: "Too many requests from this client. Code: `rate_limited`."
       headers:
         Retry-After:
           $ref: "#/components/headers/RetryAfter"
+      content:
+        application/json:
+          schema:
+            $ref: "#/components/schemas/Error"
+    NotModified:
+      description: The cached representation with this entity tag is current.
+      headers:
+        Cache-Control:
+          $ref: "#/components/headers/PublicCacheControl"
+        ETag:
+          $ref: "#/components/headers/ETag"
+    NotFound:
+      description: "The article or revision does not exist. Code: `not_found`."
       content:
         application/json:
           schema:
