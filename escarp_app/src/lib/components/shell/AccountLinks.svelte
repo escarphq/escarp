@@ -1,9 +1,11 @@
 <!-- SPDX-License-Identifier: AGPL-3.0-only -->
 <script lang="ts">
-	import { Settings } from '@lucide/svelte';
+	import { LogOut, Settings } from '@lucide/svelte';
 	import { resolve } from '$app/paths';
 	import { page } from '$app/state';
 	import { getAccountSession } from '#lib/features/auth/account-session.svelte.ts';
+	import DefaultAvatar from '#lib/features/profiles/DefaultAvatar.svelte';
+	import AccountMenu from './AccountMenu.svelte';
 
 	interface Props {
 		layout?: 'bar' | 'list';
@@ -20,23 +22,35 @@
 	}
 </script>
 
-{#if session.status === 'signed-in' && session.account}
-	<div class={['account-links', layout]}>
+{#if session.status === 'signed-in' && session.account && layout === 'bar'}
+	<AccountMenu account={session.account} signingOut={session.signingOut} onSignOut={signOut} />
+{:else if session.status === 'signed-in' && session.account}
+	<div class="account-links list">
+		<p class="identity">
+			<DefaultAvatar
+				username={session.account.username}
+				displayName={session.account.displayName}
+			/>
+			<span class="names">
+				<span class="display-name">{session.account.displayName}</span>
+				<span class="handle">@{session.account.username}</span>
+			</span>
+		</p>
 		<a
-			class="account-name"
+			class="account-action"
 			href={resolve('/settings/profile')}
 			aria-current={page.route.id?.startsWith('/settings') ? 'page' : undefined}
 		>
 			<Settings class="account-icon" aria-hidden="true" />
-			<span class="visually-hidden">Account settings for</span>
-			<span class="account-label">{session.account.displayName}</span>
+			Account settings
 		</a>
 		<button
 			type="button"
-			class="outlined"
+			class="account-action"
 			aria-disabled={session.signingOut ? 'true' : undefined}
 			onclick={signOut}
 		>
+			<LogOut class="account-icon" aria-hidden="true" />
 			{session.signingOut ? 'Signing out…' : 'Sign out'}
 		</button>
 	</div>
@@ -68,8 +82,7 @@
 	}
 
 	a,
-	button,
-	.account-name {
+	button {
 		display: inline-flex;
 		align-items: center;
 		justify-content: center;
@@ -81,25 +94,7 @@
 		white-space: nowrap;
 	}
 
-	.account-name {
-		gap: var(--space-2);
-		max-inline-size: var(--size-account-name);
-	}
-
-	.account-label {
-		overflow: hidden;
-		text-overflow: ellipsis;
-	}
-
-	.account-name :global(.account-icon) {
-		flex: none;
-		inline-size: var(--size-icon);
-		block-size: var(--size-icon);
-		color: var(--color-text-muted);
-	}
-
-	.sign-in:hover,
-	.account-name:hover {
+	.sign-in:hover {
 		color: var(--color-text);
 		text-decoration: underline;
 	}
@@ -123,15 +118,62 @@
 	}
 
 	.list a,
-	.list button,
-	.list .account-name {
+	.list button {
 		block-size: var(--size-control);
 		font-size: var(--font-size-md);
 	}
 
-	.list .sign-in,
-	.list .account-name {
+	.list .sign-in {
 		justify-content: flex-start;
-		max-inline-size: none;
+	}
+
+	.identity {
+		display: flex;
+		align-items: center;
+		gap: var(--space-3);
+		margin-block-end: var(--space-2);
+		min-inline-size: 0;
+	}
+
+	.names {
+		display: grid;
+		min-inline-size: 0;
+	}
+
+	.display-name,
+	.handle {
+		overflow: hidden;
+		text-overflow: ellipsis;
+		white-space: nowrap;
+	}
+
+	.display-name {
+		font-weight: var(--font-weight-semibold);
+	}
+
+	.handle {
+		color: var(--color-text-muted);
+		font-size: var(--font-size-sm);
+	}
+
+	.account-action {
+		justify-content: flex-start;
+		gap: var(--space-3);
+		padding: 0;
+		border: 0;
+		background-color: transparent;
+		cursor: pointer;
+	}
+
+	.account-action:hover {
+		color: var(--color-text);
+		text-decoration: underline;
+	}
+
+	.account-action :global(.account-icon) {
+		flex: none;
+		inline-size: var(--size-icon);
+		block-size: var(--size-icon);
+		color: var(--color-text-muted);
 	}
 </style>
