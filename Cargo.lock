@@ -462,6 +462,7 @@ dependencies = [
  "dotenvy",
  "email_address 0.3.0",
  "getrandom 0.4.4",
+ "hmac",
  "http-body-util",
  "idna",
  "ipnet",

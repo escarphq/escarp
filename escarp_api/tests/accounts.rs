@@ -7,8 +7,9 @@ use std::{borrow::Cow, future::Future, num::NonZeroUsize, path::Path, pin::Pin, 
 use escarp_api::{
     accounts::{
         ConfirmEmailVerificationError, EmailVerificationLimits, IdentityId, PasswordHasher,
-        PublicProfile, RegisterUserError, Registration, Username, confirm_email_verification,
-        find_public_profile_by_username, issue_email_verification, register_user,
+        PublicProfile, RecipientHashKey, RegisterUserError, Registration, Username,
+        confirm_email_verification, find_public_profile_by_username, issue_email_verification,
+        register_user,
     },
     database,
 };
@@ -25,6 +26,10 @@ const PASSWORD: &str = "correct horse battery staple";
 const RESERVATION_PERIOD: Duration = Duration::from_secs(24 * 3600);
 const FIRST_AUTH_MIGRATION: i64 = 20261218140000;
 const VERIFIED_EMAIL_UNIQUENESS_MIGRATION: i64 = 20261218150000;
+
+fn recipient_hash_key() -> RecipientHashKey {
+    RecipientHashKey::from_hex(&"5e".repeat(32)).unwrap()
+}
 
 fn password_hasher() -> PasswordHasher {
     PasswordHasher::new(NonZeroUsize::new(4).unwrap(), 16, Duration::from_secs(30))
@@ -624,9 +629,15 @@ async fn verified_addresses_stay_exclusive_after_relaxing_email_uniqueness(pool:
         per_account: 1,
         window: Duration::from_secs(3600),
     };
-    let issued = issue_email_verification(&pool, john, &limits, Duration::from_secs(3600))
-        .await
-        .unwrap();
+    let issued = issue_email_verification(
+        &pool,
+        john,
+        &limits,
+        &recipient_hash_key(),
+        Duration::from_secs(3600),
+    )
+    .await
+    .unwrap();
     let result = confirm_email_verification(&pool, issued.token.as_str()).await;
 
     assert!(matches!(

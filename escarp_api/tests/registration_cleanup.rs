@@ -5,8 +5,9 @@
 use std::{num::NonZeroUsize, time::Duration};
 
 use escarp_api::accounts::{
-    EmailVerificationLimits, IdentityId, PasswordHasher, Registration, RegistrationCleanup,
-    clean_up_registrations, confirm_email_verification, issue_email_verification, register_user,
+    EmailVerificationLimits, IdentityId, PasswordHasher, RecipientHashKey, Registration,
+    RegistrationCleanup, clean_up_registrations, confirm_email_verification,
+    issue_email_verification, register_user,
 };
 use sqlx::PgPool;
 
@@ -19,6 +20,10 @@ const LIMITS: EmailVerificationLimits = EmailVerificationLimits {
     window: RETENTION,
 };
 const CLEANUP_TIMEOUT: Duration = Duration::from_secs(10);
+
+fn recipient_hash_key() -> RecipientHashKey {
+    RecipientHashKey::from_hex(&"5e".repeat(32)).unwrap()
+}
 
 async fn register(pool: &PgPool, username: &str, email: &str) -> IdentityId {
     let registration = Registration::parse(username, None, email, PASSWORD.to_owned()).unwrap();
@@ -64,10 +69,16 @@ async fn removes_only_expired_unverified_registrations(pool: PgPool) {
     expire_reservation(&pool, expired).await;
     let pending = register(&pool, "pending", "pending@example.com").await;
     let verified = register(&pool, "verified", "verified@example.com").await;
-    let token = issue_email_verification(&pool, verified, &LIMITS, RESERVATION_PERIOD)
-        .await
-        .unwrap()
-        .token;
+    let token = issue_email_verification(
+        &pool,
+        verified,
+        &LIMITS,
+        &recipient_hash_key(),
+        RESERVATION_PERIOD,
+    )
+    .await
+    .unwrap()
+    .token;
     confirm_email_verification(&pool, token.as_str())
         .await
         .unwrap();
@@ -101,9 +112,15 @@ async fn removes_only_expired_unverified_registrations(pool: PgPool) {
 async fn removes_expired_tokens_and_old_delivery_records(pool: PgPool) {
     let id = register(&pool, "jane", "jane@example.com").await;
     for _ in 0..2 {
-        issue_email_verification(&pool, id, &LIMITS, RESERVATION_PERIOD)
-            .await
-            .unwrap();
+        issue_email_verification(
+            &pool,
+            id,
+            &LIMITS,
+            &recipient_hash_key(),
+            RESERVATION_PERIOD,
+        )
+        .await
+        .unwrap();
     }
     sqlx::query(
         "UPDATE email_verification_tokens SET expires_at = now() - interval '1 second'
@@ -217,10 +234,16 @@ async fn concurrent_cleanup_and_registration_reclaim_the_username_once(pool: PgP
 #[sqlx::test(migrations = "../migrations")]
 async fn tokens_of_removed_registrations_cannot_confirm_successors(pool: PgPool) {
     let expired = register(&pool, "jane", "jane@example.com").await;
-    let stale = issue_email_verification(&pool, expired, &LIMITS, RESERVATION_PERIOD)
-        .await
-        .unwrap()
-        .token;
+    let stale = issue_email_verification(
+        &pool,
+        expired,
+        &LIMITS,
+        &recipient_hash_key(),
+        RESERVATION_PERIOD,
+    )
+    .await
+    .unwrap()
+    .token;
     expire_reservation(&pool, expired).await;
     clean_up_registrations(&pool, RETENTION).await.unwrap();
     let successor = register(&pool, "jane", "jane@example.com").await;

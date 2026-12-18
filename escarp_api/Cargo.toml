@@ -12,6 +12,7 @@ axum.workspace = true
 dotenvy.workspace = true
 email_address.workspace = true
 getrandom.workspace = true
+hmac.workspace = true
 idna.workspace = true
 ipnet.workspace = true
 lettre.workspace = true

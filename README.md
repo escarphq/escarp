@@ -93,6 +93,7 @@ The API is configured through environment variables:
 | `ESCARP_MAIL_FROM`                                 | required for `file` and `smtp` |
 | `ESCARP_MAIL_FILE_DIRECTORY`                       | required for `file`            |
 | `ESCARP_SMTP_URL`                                  | required for `smtp`            |
+| `ESCARP_EMAIL_VERIFICATION_HASH_KEY`               | required for `file` and `smtp` |
 | `ESCARP_MAIL_QUEUE_CAPACITY`                       | `100`                          |
 | `RUST_LOG`                                         | `info`                         |
 
@@ -111,7 +112,16 @@ user confirms. `POST /api/v1/auth/email-verification/resend` sends a new link.
 Each recipient address and account receives at most the configured number of
 verification emails per window, across all API instances. The per-client rate
 limits and the mail queue are held in memory per instance, and queued emails
-are lost on restart. With `ESCARP_MAIL_TRANSPORT=file`, emails are written to
+are lost on restart.
+
+Delivery records identify recipients by an HMAC-SHA-256 of the address, keyed
+with `ESCARP_EMAIL_VERIFICATION_HASH_KEY` (at least 32 bytes, hex-encoded, for
+example from `openssl rand -hex 32`). All instances must use the same key.
+Changing the key restarts the per-recipient limits for one limit window; the
+per-account limits are unaffected. Keep the key outside the database and its
+backups.
+
+With `ESCARP_MAIL_TRANSPORT=file`, emails are written to
 `ESCARP_MAIL_FILE_DIRECTORY` for local development instead of being sent.
 `ESCARP_SMTP_URL` takes the form `smtps://user:password@host:465` or
 `smtp://user:password@host:587?tls=required`.

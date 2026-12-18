@@ -6,7 +6,7 @@ use std::{num::NonZeroUsize, time::Duration};
 
 use escarp_api::accounts::{
     ConfirmEmailVerificationError, EmailVerificationLimits, EmailVerificationToken, IdentityId,
-    IssueEmailVerificationError, PasswordHasher, RegisterUserError, Registration,
+    IssueEmailVerificationError, PasswordHasher, RecipientHashKey, RegisterUserError, Registration,
     confirm_email_verification, issue_email_verification, register_user,
 };
 use sqlx::PgPool;
@@ -21,6 +21,10 @@ const UNLIMITED: EmailVerificationLimits = EmailVerificationLimits {
 };
 const LOCK_WAIT_TIMEOUT: Duration = Duration::from_secs(10);
 
+fn recipient_hash_key() -> RecipientHashKey {
+    RecipientHashKey::from_hex(&"5e".repeat(32)).unwrap()
+}
+
 async fn register(
     pool: &PgPool,
     username: &str,
@@ -32,10 +36,16 @@ async fn register(
 }
 
 async fn issue(pool: &PgPool, user_id: IdentityId) -> EmailVerificationToken {
-    issue_email_verification(pool, user_id, &UNLIMITED, TOKEN_VALIDITY)
-        .await
-        .unwrap()
-        .token
+    issue_email_verification(
+        pool,
+        user_id,
+        &UNLIMITED,
+        &recipient_hash_key(),
+        TOKEN_VALIDITY,
+    )
+    .await
+    .unwrap()
+    .token
 }
 
 async fn expire_reservation(pool: &PgPool, id: IdentityId) {
@@ -193,10 +203,16 @@ async fn rejects_unknown_and_expired_tokens(pool: PgPool) {
 async fn tokens_expire_with_the_reservation(pool: PgPool) {
     let id = register(&pool, "jane", "jane@example.com").await.unwrap();
 
-    let token = issue_email_verification(&pool, id, &UNLIMITED, RESERVATION_PERIOD * 2)
-        .await
-        .unwrap()
-        .token;
+    let token = issue_email_verification(
+        &pool,
+        id,
+        &UNLIMITED,
+        &recipient_hash_key(),
+        RESERVATION_PERIOD * 2,
+    )
+    .await
+    .unwrap()
+    .token;
 
     let token_outlives_reservation: bool = sqlx::query_scalar(
         "SELECT email_verification_tokens.expires_at > users.verification_deadline
@@ -233,7 +249,8 @@ async fn issues_tokens_only_for_pending_accounts(pool: PgPool) {
 
     for id in [verified, expired, IdentityId::generate()] {
         assert!(matches!(
-            issue_email_verification(&pool, id, &UNLIMITED, TOKEN_VALIDITY).await,
+            issue_email_verification(&pool, id, &UNLIMITED, &recipient_hash_key(), TOKEN_VALIDITY)
+                .await,
             Err(IssueEmailVerificationError::NotPending)
         ));
     }
