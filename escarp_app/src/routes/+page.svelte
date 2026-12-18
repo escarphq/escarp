@@ -25,15 +25,12 @@
 
 <svelte:head>
 	<title>Escarp</title>
-	<meta name="description" content="Escarp ist eine unabhängige, quelloffene Enzyklopädie." />
+	<meta name="description" content="Escarp is an independent, open-source encyclopedia." />
 </svelte:head>
 
 <main>
 	<h1><Wordmark /></h1>
-	<p>
-		Eine unabhängige, quelloffene Enzyklopädie. Escarp befindet sich in einer frühen
-		Entwicklungsphase.
-	</p>
+	<p>An independent, open-source encyclopedia. Escarp is in early development.</p>
 </main>
 
 <footer>

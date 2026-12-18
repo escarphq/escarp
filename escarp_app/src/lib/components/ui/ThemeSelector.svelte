@@ -10,13 +10,13 @@
 
 	const THEME_LABELS: Record<ThemePreference, string> = {
 		system: 'System',
-		light: 'Hell',
-		dark: 'Dunkel'
+		light: 'Light',
+		dark: 'Dark'
 	};
 
 	const id = $props.id();
 
-	let { value = $bindable('system'), onchange, label = 'Farbschema' }: Props = $props();
+	let { value = $bindable('system'), onchange, label = 'Theme' }: Props = $props();
 
 	function selectTheme(event: Event & { currentTarget: HTMLSelectElement }) {
 		const selected = event.currentTarget.value;
