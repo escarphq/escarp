@@ -12,10 +12,15 @@ RUN --mount=type=cache,target=/usr/local/cargo/registry \
     && cp target/release/escarp_api /usr/local/bin/escarp_api
 
 FROM debian:trixie-slim
-RUN useradd --uid 10001 --user-group --no-create-home --shell /usr/sbin/nologin escarp
+RUN apt-get update \
+    && apt-get install --yes --no-install-recommends ca-certificates \
+    && rm -rf /var/lib/apt/lists/*
+RUN useradd --uid 10001 --user-group --no-create-home --shell /usr/sbin/nologin escarp \
+    && install --directory --owner=escarp --group=escarp /var/lib/escarp/media
 COPY --from=build /usr/local/bin/escarp_api /usr/local/bin/escarp_api
 USER escarp
 ENV ESCARP_API_BIND_ADDRESS=0.0.0.0:8080 \
-    ESCARP_LOG_FORMAT=json
+    ESCARP_LOG_FORMAT=json \
+    ESCARP_MEDIA_LOCAL_DIRECTORY=/var/lib/escarp/media
 EXPOSE 8080
 CMD ["escarp_api"]
