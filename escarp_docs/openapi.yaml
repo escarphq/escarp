@@ -176,6 +176,244 @@ paths:
             application/json:
               schema:
                 $ref: "#/components/schemas/Error"
+  /api/v1/auth/login:
+    post:
+      operationId: logIn
+      summary: Log in
+      description: >
+        Verifies a username or verified email address and password and starts
+        a server-side session. The session token is only sent in an HttpOnly
+        cookie. Unknown accounts, wrong passwords and malformed identifiers
+        produce the same response. Only accounts with a verified email address
+        can log in. A session cookie sent with the request is revoked.
+        Attempts are limited per client and per identifier. Browser requests
+        must come from the origin of the configured public app URL: an
+        `Origin` header must match it, and requests without `Origin` are
+        rejected when `Sec-Fetch-Site` marks them as cross-origin.
+      tags: [auth]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [identifier, password]
+              properties:
+                identifier:
+                  type: string
+                  description: A username or a verified email address.
+                password:
+                  type: string
+                  maxLength: 128
+      responses:
+        "200":
+          description: The session was started.
+          headers:
+            Set-Cookie:
+              description: >
+                The session cookie, `__Host-escarp_session` with the `Secure`,
+                `HttpOnly` and `SameSite=Lax` attributes.
+              schema:
+                type: string
+            Cache-Control:
+              $ref: "#/components/headers/NoStore"
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [account, session, csrf_token]
+                properties:
+                  account:
+                    $ref: "#/components/schemas/Account"
+                  session:
+                    $ref: "#/components/schemas/Session"
+                  csrf_token:
+                    $ref: "#/components/schemas/CsrfToken"
+        "400":
+          description: "The request body is malformed. Code: `invalid_request_body`."
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+        "401":
+          description: >
+            The identifier or password is incorrect. Code:
+            `invalid_credentials`.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+        "403":
+          description: >
+            The request comes from another origin (code `origin_not_allowed`),
+            or the password is correct but the email address of the account is
+            not verified (code `email_not_verified`).
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+        "429":
+          $ref: "#/components/responses/RateLimited"
+        "503":
+          description: "Password hashing is at capacity. Code: `service_busy`."
+          headers:
+            Retry-After:
+              $ref: "#/components/headers/RetryAfter"
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+  /api/v1/auth/logout:
+    post:
+      operationId: logOut
+      summary: Log out of the current session
+      tags: [auth]
+      security:
+        - sessionCookie: []
+          csrfToken: []
+      responses:
+        "204":
+          description: The current session was revoked and the cookie cleared.
+          headers:
+            Set-Cookie:
+              $ref: "#/components/headers/ClearedSessionCookie"
+        "401":
+          $ref: "#/components/responses/Unauthenticated"
+        "403":
+          $ref: "#/components/responses/CsrfTokenInvalid"
+  /api/v1/auth/session:
+    get:
+      operationId: getCurrentSession
+      summary: Get the current session
+      description: >
+        Returns the current session and its CSRF token, which clients must
+        send in the `X-CSRF-Token` header of state-changing requests.
+      tags: [auth]
+      security:
+        - sessionCookie: []
+      responses:
+        "200":
+          description: The current session.
+          headers:
+            Cache-Control:
+              $ref: "#/components/headers/NoStore"
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [session, csrf_token]
+                properties:
+                  session:
+                    $ref: "#/components/schemas/Session"
+                  csrf_token:
+                    $ref: "#/components/schemas/CsrfToken"
+        "401":
+          $ref: "#/components/responses/Unauthenticated"
+  /api/v1/auth/sessions:
+    get:
+      operationId: listSessions
+      summary: List the active sessions of the account
+      description: >
+        The number of sessions per account is limited, so the list is not
+        paginated. The most recently used sessions come first.
+      tags: [auth]
+      security:
+        - sessionCookie: []
+      responses:
+        "200":
+          description: The active sessions.
+          headers:
+            Cache-Control:
+              $ref: "#/components/headers/NoStore"
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [sessions]
+                properties:
+                  sessions:
+                    type: array
+                    items:
+                      $ref: "#/components/schemas/Session"
+        "401":
+          $ref: "#/components/responses/Unauthenticated"
+    delete:
+      operationId: revokeAllSessions
+      summary: Log out of all sessions
+      description: Revokes every session of the account, including the current one.
+      tags: [auth]
+      security:
+        - sessionCookie: []
+          csrfToken: []
+      responses:
+        "204":
+          description: All sessions were revoked and the cookie cleared.
+          headers:
+            Set-Cookie:
+              $ref: "#/components/headers/ClearedSessionCookie"
+        "401":
+          $ref: "#/components/responses/Unauthenticated"
+        "403":
+          $ref: "#/components/responses/CsrfTokenInvalid"
+  /api/v1/auth/sessions/{id}:
+    delete:
+      operationId: revokeSession
+      summary: Revoke a session
+      description: >
+        Revokes one session of the account. Revoking the current session also
+        clears the cookie.
+      tags: [auth]
+      security:
+        - sessionCookie: []
+          csrfToken: []
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema:
+            type: string
+            format: uuid
+      responses:
+        "204":
+          description: The session was revoked.
+          headers:
+            Set-Cookie:
+              $ref: "#/components/headers/ClearedSessionCookie"
+        "401":
+          $ref: "#/components/responses/Unauthenticated"
+        "403":
+          $ref: "#/components/responses/CsrfTokenInvalid"
+        "404":
+          description: >
+            The account has no session with this identifier. Code:
+            `not_found`.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+  /api/v1/account:
+    get:
+      operationId: getAccount
+      summary: Get the authenticated account
+      tags: [account]
+      security:
+        - sessionCookie: []
+      responses:
+        "200":
+          description: The authenticated account.
+          headers:
+            Cache-Control:
+              $ref: "#/components/headers/NoStore"
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [account]
+                properties:
+                  account:
+                    $ref: "#/components/schemas/Account"
+        "401":
+          $ref: "#/components/responses/Unauthenticated"
   /api/v1/articles/{article}:
     get:
       operationId: getArticle
@@ -294,6 +532,19 @@ paths:
         "404":
           $ref: "#/components/responses/NotFound"
 components:
+  securitySchemes:
+    sessionCookie:
+      type: apiKey
+      in: cookie
+      name: __Host-escarp_session
+      description: >
+        Server-side session. Instances that disable secure cookies for local
+        development use the name `escarp_session`.
+    csrfToken:
+      type: apiKey
+      in: header
+      name: X-CSRF-Token
+      description: The `csrf_token` of the current session.
   parameters:
     Article:
       name: article
@@ -316,6 +567,47 @@ components:
         status:
           type: string
           const: pending_verification
+    Account:
+      type: object
+      required: [id, username, display_name, email]
+      properties:
+        id:
+          type: string
+          format: uuid
+        username:
+          type: string
+        display_name:
+          type: string
+        email:
+          type: [string, "null"]
+          format: email
+    Session:
+      type: object
+      required: [id, user_agent, created_at, last_seen_at, expires_at, current]
+      properties:
+        id:
+          type: string
+          format: uuid
+        user_agent:
+          type: [string, "null"]
+          maxLength: 256
+        created_at:
+          type: string
+          format: date-time
+        last_seen_at:
+          type: string
+          format: date-time
+        expires_at:
+          type: string
+          format: date-time
+          description: >
+            Moves forward with activity, but never beyond the absolute
+            lifetime of the session.
+        current:
+          type: boolean
+    CsrfToken:
+      type: string
+      pattern: "^[0-9a-f]{64}$"
     Article:
       type: object
       required: [id, slug, title, revision, document]
@@ -439,6 +731,14 @@ components:
       description: Seconds to wait before retrying.
       schema:
         type: integer
+    NoStore:
+      schema:
+        type: string
+        const: no-store
+    ClearedSessionCookie:
+      description: Clears the session cookie with `Max-Age=0`.
+      schema:
+        type: string
     PublicCacheControl:
       description: Shared caches may keep the response briefly.
       schema:
@@ -454,6 +754,22 @@ components:
       headers:
         Retry-After:
           $ref: "#/components/headers/RetryAfter"
+      content:
+        application/json:
+          schema:
+            $ref: "#/components/schemas/Error"
+    Unauthenticated:
+      description: >
+        The session cookie is missing, invalid, expired or revoked. Code:
+        `unauthenticated`.
+      content:
+        application/json:
+          schema:
+            $ref: "#/components/schemas/Error"
+    CsrfTokenInvalid:
+      description: >
+        The `X-CSRF-Token` header is missing or does not belong to the
+        session. Code: `csrf_token_invalid`.
       content:
         application/json:
           schema:

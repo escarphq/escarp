@@ -22,7 +22,7 @@ use escarp_api::{
         list_revisions, publish_revision,
     },
     client_ip::TrustedProxies,
-    config::{EmailVerificationConfig, RegistrationConfig},
+    config::{EmailVerificationConfig, RegistrationConfig, SessionConfig},
     state::AppState,
 };
 use escarp_core::document::{Document, ErrorCode};
@@ -650,6 +650,7 @@ fn router(pool: PgPool) -> Router {
         pool,
         &RegistrationConfig::default(),
         &EmailVerificationConfig::default(),
+        &SessionConfig::default(),
         TrustedProxies::default(),
         None,
     ))

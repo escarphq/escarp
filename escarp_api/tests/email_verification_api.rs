@@ -17,7 +17,9 @@ use escarp_api::{
     accounts::RecipientHashKey,
     app::build_router,
     client_ip::TrustedProxies,
-    config::{EmailVerificationConfig, MailConfig, MailTransportConfig, RegistrationConfig},
+    config::{
+        EmailVerificationConfig, MailConfig, MailTransportConfig, RegistrationConfig, SessionConfig,
+    },
     mail::Mailer,
     state::AppState,
 };
@@ -61,6 +63,7 @@ impl TestApp {
             pool,
             &registration,
             &verification,
+            &SessionConfig::default(),
             TrustedProxies::default(),
             mailer,
         ));
