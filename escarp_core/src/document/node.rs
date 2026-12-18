@@ -290,11 +290,11 @@ fn parse_heading(
 ) -> Result<NodeKind, DocumentError> {
     let content = parse_content(object.array("content")?, id, context)?;
     if !has_visible_text(&content) {
-        return Err(DocumentError::new(
+        context.defer_in_draft(DocumentError::new(
             ErrorCode::InvalidText,
             Some(id),
             "headings must contain text that is not only whitespace",
-        ));
+        ))?;
     }
     Ok(NodeKind::Heading { content })
 }
@@ -312,7 +312,9 @@ fn parse_figure(
         return Err(object.error("decorative figures must not have alternative text"));
     }
     if !decorative && alt.trim().is_empty() {
-        return Err(object.error("figures need alternative text unless they are decorative"));
+        context.defer_in_draft(
+            object.error("figures need alternative text unless they are decorative"),
+        )?;
     }
     validate_text(&alt, MAX_ALT_LENGTH, object)?;
     let caption = object
@@ -334,7 +336,7 @@ fn parse_facts(
 ) -> Result<NodeKind, DocumentError> {
     let values = object.array("entries")?;
     if values.is_empty() {
-        return Err(object.error("facts nodes must contain at least one entry"));
+        context.defer_in_draft(object.error("facts nodes must contain at least one entry"))?;
     }
     context.count_content_items(values.len(), id)?;
     let entries = values
