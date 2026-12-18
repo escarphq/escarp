@@ -7,6 +7,7 @@ pub mod config;
 pub mod database;
 mod error;
 mod health;
+pub mod mail;
 mod rate_limit;
 pub mod state;
 pub mod telemetry;
