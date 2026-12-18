@@ -1,0 +1,17 @@
+{
+	"name": "escarp",
+	"private": true,
+	"license": "AGPL-3.0-only",
+	"type": "module",
+	"packageManager": "pnpm@12.29.0",
+	"engines": {
+		"node": ">=22.17"
+	},
+	"scripts": {
+		"dev": "pnpm --filter @escarp/app dev",
+		"build": "pnpm --recursive build",
+		"check": "pnpm --recursive check",
+		"lint": "pnpm --recursive lint",
+		"format": "pnpm --recursive format"
+	}
+}

@@ -4,10 +4,6 @@
 # Node
 node_modules/
 
-# SvelteKit
-.svelte-kit/
-/escarp_app/build/
-
 # Environment
 .env
 .env.*
