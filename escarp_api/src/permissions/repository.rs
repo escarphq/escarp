@@ -63,6 +63,16 @@ pub(super) async fn lock_role_changes(connection: &mut PgConnection) -> Result<(
     Ok(())
 }
 
+pub(super) async fn share_role_changes_lock(
+    connection: &mut PgConnection,
+) -> Result<(), sqlx::Error> {
+    sqlx::query("SELECT pg_advisory_xact_lock_shared($1)")
+        .bind(ROLE_CHANGES_LOCK_KEY)
+        .execute(connection)
+        .await?;
+    Ok(())
+}
+
 pub(super) async fn find_identity_permissions(
     executor: impl PgExecutor<'_>,
     identity_id: IdentityId,
