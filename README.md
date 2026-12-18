@@ -1,2 +1,77 @@
-# escarp
-An independent, open-source encyclopedia with a freeform visual editor, collaborative editing, public APIs and self-hosting support.
+# Escarp
+
+Escarp is an independent, open-source encyclopedia built around accessibility,
+creative freedom, transparency and the preservation of knowledge.
+
+The project is in early development. No product features are available yet.
+
+## Repository
+
+| Path          | Purpose                                   |
+| ------------- | ----------------------------------------- |
+| `escarp_api/` | HTTP API (Rust, Axum, SQLx)               |
+| `escarp_app/` | Web application (SvelteKit, TypeScript)   |
+| `migrations/` | PostgreSQL migrations, applied at startup |
+
+## Requirements
+
+- Rust (version pinned in `rust-toolchain.toml`)
+- Node.js 22.17 or newer
+- pnpm (version pinned in `package.json`)
+- Docker with Docker Compose
+
+## Development
+
+Start the full stack in containers:
+
+```sh
+docker compose up --build
+```
+
+The API listens on `http://localhost:8080`, the web application on
+`http://localhost:3000`. Ports can be changed through `ESCARP_API_PORT`,
+`ESCARP_APP_PORT` and `ESCARP_POSTGRES_PORT`.
+
+To run the API and the web application natively, start only the database:
+
+```sh
+cp .env.example .env
+docker compose up -d postgres
+cargo run --package escarp_api
+pnpm install
+pnpm dev
+```
+
+## Configuration
+
+The API is configured through environment variables:
+
+| Variable                                  | Default          |
+| ----------------------------------------- | ---------------- |
+| `DATABASE_URL`                            | required         |
+| `ESCARP_API_BIND_ADDRESS`                 | `127.0.0.1:8080` |
+| `ESCARP_LOG_FORMAT` (`text` or `json`)    | `text`           |
+| `ESCARP_DATABASE_MAX_CONNECTIONS`         | `10`             |
+| `ESCARP_DATABASE_ACQUIRE_TIMEOUT_SECONDS` | `5`              |
+| `ESCARP_DATABASE_RUN_MIGRATIONS`          | `true`           |
+| `RUST_LOG`                                | `info`           |
+
+Health endpoints:
+
+- `GET /health/live` reports whether the process is running.
+- `GET /health/ready` reports whether the database is reachable.
+
+## Checks
+
+```sh
+cargo fmt --all --check
+cargo clippy --all-targets --locked -- -D warnings
+cargo test --locked
+pnpm check
+pnpm lint
+pnpm build
+```
+
+## License
+
+Escarp is licensed under the [GNU Affero General Public License v3.0 only](LICENSE).
