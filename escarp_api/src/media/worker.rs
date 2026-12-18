@@ -54,7 +54,7 @@ pub async fn process_next_media(db: &PgPool, media: &MediaState) -> Result<bool,
     let outcome = if claim.attempts > MAX_PROCESSING_ATTEMPTS {
         Outcome::Failed("processing_failed")
     } else {
-        process_claim(media, &claim).await
+        process_claim(db, media, &claim).await
     };
     match outcome {
         Outcome::Completed(processed) => {
@@ -84,7 +84,7 @@ pub async fn process_next_media(db: &PgPool, media: &MediaState) -> Result<bool,
     Ok(true)
 }
 
-async fn process_claim(media: &MediaState, claim: &ClaimedMedia) -> Outcome {
+async fn process_claim(db: &PgPool, media: &MediaState, claim: &ClaimedMedia) -> Outcome {
     let (Some(format), Some(expected), Ok(byte_size)) = (
         ImageFormat::from_content_type(&claim.content_type),
         Checksum::from_slice(&claim.sha256),
@@ -125,6 +125,14 @@ async fn process_claim(media: &MediaState, claim: &ClaimedMedia) -> Outcome {
             .iter()
             .map(|variant| (variant.checksum, variant.data.clone())),
     );
+    let registered: Vec<(Checksum, u64)> = blobs
+        .iter()
+        .map(|(checksum, data)| (*checksum, data.len() as u64))
+        .collect();
+    if let Err(error) = repository::register_blobs(db, &registered).await {
+        tracing::warn!(%error, media_id = %claim.id, "failed to register media blobs");
+        return Outcome::Retry;
+    }
     for (checksum, data) in blobs {
         if let Err(error) = media.storage.put_blob(checksum, data).await {
             tracing::warn!(%error, media_id = %claim.id, "failed to store media");
