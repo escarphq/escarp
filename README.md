@@ -134,10 +134,16 @@ is sent in the HttpOnly cookie `__Host-escarp_session`. A session expires after
 `ESCARP_SESSION_MAX_PER_USER` revokes the least recently used sessions.
 State-changing requests authenticated by the cookie must send the session's
 CSRF token in the `X-CSRF-Token` header. Login attempts are limited per client
-and per identifier; both limits are held in memory per instance. Set
-`ESCARP_SESSION_COOKIE_SECURE=false` only for local development over plain
-HTTP on hosts other than `localhost`; the cookie is then named
-`escarp_session`.
+and per identifier; both limits are held in memory per instance. Browsers may
+only log in from the origin of `ESCARP_PUBLIC_APP_URL`, so set it to the address
+of the web application, including the development server's port. The expected
+origin comes from this setting alone, never from `Host` or forwarded headers.
+`ESCARP_SESSION_COOKIE_SECURE=false` is only accepted when
+`ESCARP_PUBLIC_APP_URL` is an `http` URL on `localhost` or a loopback, private
+or link-local address, for development where browsers reject secure cookies;
+the cookie is then named `escarp_session`. Behind a TLS-terminating reverse
+proxy, keep the default: the `Secure` attribute does not depend on how the
+proxy reaches the API.
 
 Delivery records identify recipients by an HMAC-SHA-256 of the address, keyed
 with `ESCARP_EMAIL_VERIFICATION_HASH_KEY` (at least 32 bytes, hex-encoded, for

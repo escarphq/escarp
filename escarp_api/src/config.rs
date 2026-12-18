@@ -211,7 +211,39 @@ impl Config {
                 "ESCARP_EMAIL_VERIFICATION_HASH_KEY",
             ));
         }
+        if !config.sessions.cookie_secure
+            && !is_local_development_url(&config.email_verification.public_app_url)
+        {
+            return Err(ConfigError::InvalidValue {
+                name: "ESCARP_SESSION_COOKIE_SECURE",
+                reason: "may only be false when ESCARP_PUBLIC_APP_URL is an http URL on \
+                         localhost or a loopback, private or link-local address"
+                    .to_owned(),
+            });
+        }
         Ok(config)
+    }
+}
+
+fn is_local_development_url(url: &str) -> bool {
+    let Ok(uri) = url.parse::<Uri>() else {
+        return false;
+    };
+    let Some(host) = uri.host().filter(|_| uri.scheme_str() == Some("http")) else {
+        return false;
+    };
+    let host = host.to_ascii_lowercase();
+    if host == "localhost" || host.ends_with(".localhost") {
+        return true;
+    }
+    match host.trim_start_matches('[').trim_end_matches(']').parse() {
+        Ok(IpAddr::V4(address)) => {
+            address.is_loopback() || address.is_private() || address.is_link_local()
+        }
+        Ok(IpAddr::V6(address)) => {
+            address.is_loopback() || address.is_unique_local() || address.is_unicast_link_local()
+        }
+        Err(_) => false,
     }
 }
 
@@ -853,6 +885,48 @@ mod tests {
             let result = config_from(&[DATABASE_URL, (name, value)]);
 
             assert_eq!(invalid_variable_name(result), name, "{value}");
+        }
+    }
+
+    #[test]
+    fn allows_insecure_session_cookies_only_for_local_http_development() {
+        for url in [
+            "http://localhost:5173",
+            "http://escarp.localhost",
+            "http://127.0.0.1:3000",
+            "http://192.168.1.20:3000",
+            "http://10.0.0.5",
+            "http://[::1]:3000",
+            "http://[fd00::5]",
+        ] {
+            let result = config_from(&[
+                DATABASE_URL,
+                ("ESCARP_PUBLIC_APP_URL", url),
+                ("ESCARP_SESSION_COOKIE_SECURE", "false"),
+            ]);
+
+            assert!(!result.unwrap().sessions.cookie_secure, "{url}");
+        }
+
+        for url in [
+            "https://localhost:3000",
+            "https://escarp.example",
+            "http://escarp.example",
+            "http://localhost.escarp.example",
+            "http://203.0.113.10",
+            "http://[2001:db8::1]",
+        ] {
+            let result = config_from(&[
+                DATABASE_URL,
+                ("ESCARP_PUBLIC_APP_URL", url),
+                ("ESCARP_SESSION_COOKIE_SECURE", "false"),
+            ]);
+
+            assert_eq!(
+                invalid_variable_name(result),
+                "ESCARP_SESSION_COOKIE_SECURE",
+                "{url}"
+            );
         }
     }
 
