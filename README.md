@@ -6,118 +6,67 @@
 <p align="center">
   <a href="https://github.com/escarphq/escarp/actions/workflows/ci.yml"><img src="https://img.shields.io/github/actions/workflow/status/escarphq/escarp/ci.yml?branch=main&label=CI" alt="CI status"></a>
   <a href="LICENSE"><img src="https://img.shields.io/badge/license-AGPL--3.0--only-555" alt="License: AGPL-3.0-only"></a>
-  <img src="https://img.shields.io/badge/status-early%20development-c2410c" alt="Status: early development">
+  <img src="https://img.shields.io/badge/status-pre--alpha-c2410c" alt="Status: pre-alpha">
 </p>
 
 Escarp is an independent, open-source encyclopedia. It does not ask whether a
 subject is notable enough, only whether it can be documented: anything that can
-be described accurately and backed by sources has a place, regardless of its
-popularity, commercial success or public recognition.
+be described accurately and backed by sources has a place, whether or not it is
+popular, commercially successful or widely known. Quality, privacy and
+moderation rules still apply.
 
-Articles in Escarp are designed documents. Authors decide how an article is
-presented, while its content stays structured, accessible and searchable, and
-every change remains visible in a transparent revision history.
+What sets Escarp apart is that an article is also a designed page. With Escarp
+Studio, authors will be able to decide how their knowledge is presented,
+arranging text, images, facts and shapes freely and adapting the layout to each
+screen size, or simply write in reading order when design is not the point.
+Underneath every design is an open, versioned document that keeps content
+separate from presentation, so headings, reading order and citations survive any
+layout, and readers can always switch to a plain reader view.
 
-> [!NOTE]
-> Escarp is in early development. There are no releases and no public instance
-> yet. The [development status](#development-status) shows what already works.
+Edits are published immediately and kept in an immutable revision history, and
+administrative actions are recorded in an audit log. Reading requires no
+account, and there is no advertising and no mandatory telemetry. Escarp's own
+web application uses the same public, documented API that is open to everyone
+else, and a small installation runs on a single server without depending on
+services operated by the project.
 
-## Principles
+## Status
 
-- **No notability threshold.** Contributions still have to meet quality,
-  privacy and moderation requirements.
-- **Transparent.** Edits are published immediately and recorded in an immutable
-  revision history. Administrative actions are recorded in an audit log, and
-  moderation will follow the same rule.
-- **Open.** Free software under AGPL-3.0, with a public, documented API that
-  first-party and third-party clients share. Encyclopedia content is intended
-  to be published under CC BY-SA 4.0.
-- **Private by design.** No advertising, no mandatory telemetry and no account
-  required for reading.
-- **Self-hostable.** A small installation runs on a single server and does not
-  depend on services operated by the Escarp project.
-- **Accessible.** Semantic HTML, a consistent reader view and layouts that
-  reflow on small screens and at high zoom levels.
+Escarp is pre-alpha. There are no releases and no public instance yet.
 
-Articles are stored in an open, versioned document format that keeps content
-separate from design. However an article is laid out, its reading order,
-headings and citations stay intact.
-
-## Studio, Console and the developer platform
-
-**Escarp Studio** will be the editor for articles: a simple mode for text,
-sources and corrections, and a canvas mode for layers, free positioning and
-responsive layouts, with collaborative editing in both. Studio is being
-designed and is not available yet.
-
-**Escarp Console** will be the workspace for moderation and instance
-administration. It is planned; the roles, permissions and audit log it builds
-on already exist in the API.
-
-**The developer platform** will let others build bots, clients and integrations
-with application registration, scoped bot credentials, OAuth2, webhooks and
-WebSocket events. It is planned. The first endpoints of the versioned REST API
-are available and described in [OpenAPI](escarp_docs/openapi.yaml).
-
-## Development status
-
-Available on `main`:
-
-- Accounts with email verification, sessions, account settings and public
-  profiles in the API.
-- Roles, permissions and an append-only audit log.
-- An API for creating articles and publishing revisions, with conflict
-  detection for concurrent edits.
-- Image uploads in the API, processed into resized variants and stored in a
-  local directory or S3-compatible object storage.
-- The canonical article document model.
-- A web application with an article reader, sign-in and account settings.
-
-Not available yet:
-
-- The homepage and the reader only show sample articles in development builds;
-  they are not connected to the articles API yet.
-- Studio, Console and the developer platform.
-- Search, video and audio, categories, discussions, watchlists, translations
-  and change proposals.
-
-Work in progress is tracked in
+The API already handles accounts, roles, articles with their revisions, private
+drafts and image uploads, and the web application reads published articles,
+their history and their images from it. Studio is being built and is not part of
+the application yet, so articles can currently only be created through the API.
+Search, moderation tools and the developer platform for bots and integrations
+are still to come. Work in progress happens in
 [open pull requests](https://github.com/escarphq/escarp/pulls).
 
-## Technology
+## Running Escarp
 
-| Area            | Stack                                 |
-| --------------- | ------------------------------------- |
-| API             | Rust, Axum, Tokio, SQLx               |
-| Database        | PostgreSQL                            |
-| Document model  | Rust (`escarp_core`)                  |
-| Web application | SvelteKit, Svelte 5, TypeScript, Vite |
-| Deployment      | Docker Compose, Caddy                 |
-
-## Self-hosting
-
-Escarp is built to run on your own server. To start the current stack locally:
+To start the current stack locally:
 
 ```sh
 docker compose up --build
 ```
 
 The web application is then available on `http://localhost:3000`. Escarp is not
-ready for production use yet. **[SELF_HOSTING.md](SELF_HOSTING.md)** covers the
-stack, the difference between development and production, every configuration
-setting, media storage, backups and the setup of the first administrator.
+ready for production use. [SELF_HOSTING.md](SELF_HOSTING.md) explains how to run
+your own instance, including configuration, media storage, backups and the
+first administrator.
 
-## Contributing
+## Development
 
-Contributions are welcome. [CONTRIBUTING.md](CONTRIBUTING.md) describes the
-development setup, code style, checks and how changes are reviewed. Questions
-and ideas belong in
-[Discussions](https://github.com/escarphq/escarp/discussions).
+The API is written in Rust with Axum and PostgreSQL, and the web application in
+SvelteKit and TypeScript. `escarp_core` defines the article document format
+that both of them follow. The public API is described in
+[OpenAPI](escarp_docs/openapi.yaml).
 
-## Security
-
-Please report vulnerabilities privately as described in
-[SECURITY.md](SECURITY.md), never in public issues.
+Contributions are welcome. [CONTRIBUTING.md](CONTRIBUTING.md) covers the
+development setup, checks and review process, and questions and ideas belong in
+[Discussions](https://github.com/escarphq/escarp/discussions). Please report
+security vulnerabilities privately as described in [SECURITY.md](SECURITY.md),
+never in public issues.
 
 ## License
 
