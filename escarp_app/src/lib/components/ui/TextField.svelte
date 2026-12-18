@@ -19,7 +19,9 @@
 		hint,
 		error,
 		id = generatedId,
+		class: className,
 		'aria-describedby': describedByFromProps,
+		'aria-invalid': invalidFromProps,
 		...rest
 	}: Props = $props();
 
@@ -30,18 +32,19 @@
 			.filter(Boolean)
 			.join(' ') || undefined
 	);
+	const invalid = $derived(error ? true : invalidFromProps);
 </script>
 
 <div class="field">
 	<label for={id}>{label}</label>
 	<input
+		{...rest}
 		{id}
 		{type}
 		bind:value
-		aria-invalid={error ? 'true' : undefined}
+		class={[className, { invalid: Boolean(error) }]}
+		aria-invalid={invalid}
 		aria-describedby={describedBy}
-		class:invalid={Boolean(error)}
-		{...rest}
 	/>
 	{#if hint}
 		<p id={hintId} class="hint">{hint}</p>
