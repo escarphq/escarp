@@ -2,7 +2,7 @@
 
 #![allow(clippy::unwrap_used)]
 
-use std::net::SocketAddr;
+use std::{net::SocketAddr, num::NonZeroUsize};
 
 use axum::{
     Router,
@@ -236,6 +236,42 @@ async fn does_not_reveal_registered_email_addresses(pool: PgPool) {
         .await
         .unwrap();
     assert_eq!(john, None);
+}
+
+#[sqlx::test(migrations = "../migrations")]
+async fn rejects_registrations_beyond_the_hashing_capacity(pool: PgPool) {
+    let config = RegistrationConfig {
+        rate_limit_requests: UNLIMITED_REQUESTS,
+        password_hashing_concurrency: NonZeroUsize::MIN,
+        password_hashing_queue_limit: 0,
+        ..RegistrationConfig::default()
+    };
+    let router = build_router(AppState::new(pool, &config, TrustedProxies::default()));
+    let jane = registration_body("jane", "jane@example.com");
+    let john = registration_body("john", "john@example.com");
+    let jack = registration_body("jack", "jack@example.com");
+
+    let responses = tokio::join!(
+        post_register(&router, CLIENT, &jane),
+        post_register(&router, CLIENT, &john),
+        post_register(&router, CLIENT, &jack),
+    );
+
+    let responses = [responses.0, responses.1, responses.2];
+    let busy: Vec<_> = responses
+        .iter()
+        .filter(|response| response.status == StatusCode::SERVICE_UNAVAILABLE)
+        .collect();
+    assert!(
+        responses
+            .iter()
+            .any(|response| response.status == StatusCode::ACCEPTED)
+    );
+    assert!(!busy.is_empty());
+    for response in busy {
+        assert_eq!(response.body["error"]["code"], "service_busy");
+        assert!(response.headers.contains_key(RETRY_AFTER));
+    }
 }
 
 #[sqlx::test(migrations = "../migrations")]

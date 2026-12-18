@@ -24,7 +24,7 @@ const RESERVATION_PERIOD: Duration = Duration::from_secs(24 * 3600);
 const FIRST_AUTH_MIGRATION: i64 = 20261218140000;
 
 fn password_hasher() -> PasswordHasher {
-    PasswordHasher::new(NonZeroUsize::new(4).unwrap())
+    PasswordHasher::new(NonZeroUsize::new(4).unwrap(), 16, Duration::from_secs(30))
 }
 
 async fn register(

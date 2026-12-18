@@ -23,6 +23,8 @@ pub enum ApiError {
     Conflict { code: &'static str, message: String },
     #[error("too many requests, try again later")]
     RateLimited { retry_after: Duration },
+    #[error("the service is busy, try again later")]
+    ServiceBusy { retry_after: Duration },
     #[error("an internal error occurred")]
     Internal(#[source] Box<dyn Error + Send + Sync>),
 }
@@ -53,6 +55,7 @@ impl ApiError {
             Self::InvalidRequest { .. } => StatusCode::BAD_REQUEST,
             Self::Conflict { .. } => StatusCode::CONFLICT,
             Self::RateLimited { .. } => StatusCode::TOO_MANY_REQUESTS,
+            Self::ServiceBusy { .. } => StatusCode::SERVICE_UNAVAILABLE,
             Self::Internal(_) => StatusCode::INTERNAL_SERVER_ERROR,
         }
     }
@@ -63,6 +66,7 @@ impl ApiError {
             Self::DatabaseUnavailable(_) => "database_unavailable",
             Self::InvalidRequest { code, .. } | Self::Conflict { code, .. } => code,
             Self::RateLimited { .. } => "rate_limited",
+            Self::ServiceBusy { .. } => "service_busy",
             Self::Internal(_) => "internal_error",
         }
     }
@@ -82,12 +86,16 @@ struct ErrorBody {
 impl IntoResponse for ApiError {
     fn into_response(self) -> Response {
         let status = self.status();
-        if status.is_server_error() {
+        if matches!(self, Self::ServiceBusy { .. }) {
+            tracing::warn!("request rejected because the service is busy");
+        } else if status.is_server_error() {
             tracing::error!(error = ?self, "request failed");
         }
 
         let retry_after = match &self {
-            Self::RateLimited { retry_after } => Some(retry_after_seconds(*retry_after)),
+            Self::RateLimited { retry_after } | Self::ServiceBusy { retry_after } => {
+                Some(retry_after_seconds(*retry_after))
+            }
             _ => None,
         };
         let body = ErrorResponse {
