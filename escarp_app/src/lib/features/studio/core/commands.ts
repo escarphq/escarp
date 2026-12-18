@@ -1,0 +1,96 @@
+// SPDX-License-Identifier: AGPL-3.0-only
+
+export interface Shortcut {
+	key: string;
+	code?: string;
+	mod?: boolean;
+	shift?: boolean;
+	alt?: boolean;
+}
+
+export interface Command {
+	id: string;
+	label: string;
+	shortcuts?: readonly Shortcut[];
+	isAvailable: () => boolean;
+	run: () => void;
+}
+
+export interface Keystroke {
+	key: string;
+	code: string;
+	ctrlKey: boolean;
+	metaKey: boolean;
+	shiftKey: boolean;
+	altKey: boolean;
+}
+
+const APPLE_PLATFORM_PATTERN = /Mac|iPhone|iPad/;
+
+const KEY_NAMES: Readonly<Record<string, string>> = {
+	arrowleft: '←',
+	arrowright: '→',
+	arrowup: '↑',
+	arrowdown: '↓',
+	delete: 'Delete',
+	backspace: 'Backspace',
+	escape: 'Esc'
+};
+
+export function isApplePlatform(): boolean {
+	return typeof navigator !== 'undefined' && APPLE_PLATFORM_PATTERN.test(navigator.userAgent);
+}
+
+export function matchesShortcut(stroke: Keystroke, shortcut: Shortcut, apple: boolean): boolean {
+	const mod = apple ? stroke.metaKey : stroke.ctrlKey;
+	return (
+		mod === Boolean(shortcut.mod) &&
+		stroke.shiftKey === Boolean(shortcut.shift) &&
+		stroke.altKey === Boolean(shortcut.alt) &&
+		(stroke.key.toLowerCase() === shortcut.key || stroke.code === shortcut.code)
+	);
+}
+
+export function formatShortcut(shortcut: Shortcut, apple: boolean): string {
+	const parts: string[] = [];
+	if (shortcut.mod) parts.push(apple ? '⌘' : 'Ctrl');
+	if (shortcut.shift) parts.push(apple ? '⇧' : 'Shift');
+	if (shortcut.alt) parts.push(apple ? '⌥' : 'Alt');
+	parts.push(KEY_NAMES[shortcut.key] ?? shortcut.key.toUpperCase());
+	return parts.join(apple ? '' : '+');
+}
+
+export class CommandRegistry {
+	readonly #commands = new Map<string, Command>();
+	readonly #apple: boolean;
+
+	constructor(commands: readonly Command[], apple: boolean) {
+		for (const command of commands) this.#commands.set(command.id, command);
+		this.#apple = apple;
+	}
+
+	get(id: string): Command | undefined {
+		return this.#commands.get(id);
+	}
+
+	run(id: string) {
+		const command = this.#commands.get(id);
+		if (command?.isAvailable()) command.run();
+	}
+
+	describe(id: string): string {
+		const command = this.#commands.get(id);
+		if (!command) return '';
+		const shortcut = command.shortcuts?.[0];
+		return shortcut ? `${command.label} (${formatShortcut(shortcut, this.#apple)})` : command.label;
+	}
+
+	findByKeystroke(stroke: Keystroke): Command | undefined {
+		for (const command of this.#commands.values()) {
+			if (command.shortcuts?.some((shortcut) => matchesShortcut(stroke, shortcut, this.#apple))) {
+				return command;
+			}
+		}
+		return undefined;
+	}
+}
