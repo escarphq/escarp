@@ -14,8 +14,8 @@ Implemented:
 - API service with configuration, structured logging and health endpoints
 - PostgreSQL connection with migrations applied at startup
 - Persistence for identities, user accounts, profiles and email addresses
-- Registration through `POST /api/v1/auth/register` with Argon2id password
-  hashing and per-client rate limiting (no login or email verification yet)
+- Registration with Argon2id password hashing, email verification and
+  automatic cleanup of expired registrations (no login yet)
 - Web application foundation with shared design tokens
 - Docker Compose development environment and CI
 
@@ -28,11 +28,12 @@ Planned:
 
 ## Repository
 
-| Path          | Purpose                                   |
-| ------------- | ----------------------------------------- |
-| `escarp_api/` | HTTP API (Rust, Axum, SQLx)               |
-| `escarp_app/` | Web application (SvelteKit, TypeScript)   |
-| `migrations/` | PostgreSQL migrations, applied at startup |
+| Path           | Purpose                                   |
+| -------------- | ----------------------------------------- |
+| `escarp_api/`  | HTTP API (Rust, Axum, SQLx)               |
+| `escarp_app/`  | Web application (SvelteKit, TypeScript)   |
+| `migrations/`  | PostgreSQL migrations, applied at startup |
+| `escarp_docs/` | API documentation (OpenAPI)               |
 
 ## Requirements
 
@@ -67,30 +68,55 @@ pnpm dev
 
 The API is configured through environment variables:
 
-| Variable                                        | Default          |
-| ----------------------------------------------- | ---------------- |
-| `DATABASE_URL`                                  | required         |
-| `ESCARP_API_BIND_ADDRESS`                       | `127.0.0.1:8080` |
-| `ESCARP_LOG_FORMAT` (`text` or `json`)          | `text`           |
-| `ESCARP_DATABASE_MAX_CONNECTIONS`               | `10`             |
-| `ESCARP_DATABASE_ACQUIRE_TIMEOUT_SECONDS`       | `5`              |
-| `ESCARP_DATABASE_RUN_MIGRATIONS`                | `true`           |
-| `ESCARP_TRUSTED_PROXIES`                        | none             |
-| `ESCARP_REGISTRATION_RESERVATION_HOURS`         | `24`             |
-| `ESCARP_REGISTRATION_RATE_LIMIT_REQUESTS`       | `10`             |
-| `ESCARP_REGISTRATION_RATE_LIMIT_WINDOW_SECONDS` | `3600`           |
-| `ESCARP_PASSWORD_HASHING_CONCURRENCY`           | CPU cores        |
-| `ESCARP_PASSWORD_HASHING_QUEUE_LIMIT`           | `32`             |
-| `ESCARP_PASSWORD_HASHING_MAX_WAIT_SECONDS`      | `5`              |
-| `RUST_LOG`                                      | `info`           |
+| Variable                                           | Default                        |
+| -------------------------------------------------- | ------------------------------ |
+| `DATABASE_URL`                                     | required                       |
+| `ESCARP_API_BIND_ADDRESS`                          | `127.0.0.1:8080`               |
+| `ESCARP_LOG_FORMAT` (`text` or `json`)             | `text`                         |
+| `ESCARP_DATABASE_MAX_CONNECTIONS`                  | `10`                           |
+| `ESCARP_DATABASE_ACQUIRE_TIMEOUT_SECONDS`          | `5`                            |
+| `ESCARP_DATABASE_RUN_MIGRATIONS`                   | `true`                         |
+| `ESCARP_TRUSTED_PROXIES`                           | none                           |
+| `ESCARP_REGISTRATION_RESERVATION_HOURS`            | `24`                           |
+| `ESCARP_REGISTRATION_RATE_LIMIT_REQUESTS`          | `10`                           |
+| `ESCARP_REGISTRATION_RATE_LIMIT_WINDOW_SECONDS`    | `3600`                         |
+| `ESCARP_PASSWORD_HASHING_CONCURRENCY`              | CPU cores                      |
+| `ESCARP_PASSWORD_HASHING_QUEUE_LIMIT`              | `32`                           |
+| `ESCARP_PASSWORD_HASHING_MAX_WAIT_SECONDS`         | `5`                            |
+| `ESCARP_REGISTRATION_CLEANUP_INTERVAL_SECONDS`     | `300`                          |
+| `ESCARP_PUBLIC_APP_URL`                            | `http://localhost:3000`        |
+| `ESCARP_EMAIL_VERIFICATION_RECIPIENT_LIMIT`        | `5`                            |
+| `ESCARP_EMAIL_VERIFICATION_ACCOUNT_LIMIT`          | `3`                            |
+| `ESCARP_EMAIL_VERIFICATION_LIMIT_WINDOW_SECONDS`   | `3600`                         |
+| `ESCARP_EMAIL_VERIFICATION_RATE_LIMIT_REQUESTS`    | `10`                           |
+| `ESCARP_MAIL_TRANSPORT` (`none`, `file` or `smtp`) | `none`                         |
+| `ESCARP_MAIL_FROM`                                 | required for `file` and `smtp` |
+| `ESCARP_MAIL_FILE_DIRECTORY`                       | required for `file`            |
+| `ESCARP_SMTP_URL`                                  | required for `smtp`            |
+| `ESCARP_MAIL_QUEUE_CAPACITY`                       | `100`                          |
+| `RUST_LOG`                                         | `info`                         |
 
 `ESCARP_TRUSTED_PROXIES` is a comma-separated list of IP addresses or networks
 of reverse proxies. `X-Forwarded-For` is only evaluated for requests from these
 addresses. Unverified accounts reserve their username for
 `ESCARP_REGISTRATION_RESERVATION_HOURS`; afterwards a new registration may
-claim it. An email address becomes unique once it is verified. Registrations
-beyond the password hashing capacity and queue limit are rejected with
-`503 service_busy`.
+claim it. Expired registrations are deleted every
+`ESCARP_REGISTRATION_CLEANUP_INTERVAL_SECONDS`. An email address becomes unique
+once it is verified. Registrations beyond the password hashing capacity and
+queue limit are rejected with `503 service_busy`.
+
+Verification emails link to `ESCARP_PUBLIC_APP_URL/verify-email#token=…`; the
+page posts the token to `POST /api/v1/auth/email-verification/confirm` after the
+user confirms. `POST /api/v1/auth/email-verification/resend` sends a new link.
+Each recipient address and account receives at most the configured number of
+verification emails per window, across all API instances. The per-client rate
+limits and the mail queue are held in memory per instance, and queued emails
+are lost on restart. With `ESCARP_MAIL_TRANSPORT=file`, emails are written to
+`ESCARP_MAIL_FILE_DIRECTORY` for local development instead of being sent.
+`ESCARP_SMTP_URL` takes the form `smtps://user:password@host:465` or
+`smtp://user:password@host:587?tls=required`.
+
+The endpoints are documented in [`escarp_docs/openapi.yaml`](escarp_docs/openapi.yaml).
 
 Health endpoints:
 

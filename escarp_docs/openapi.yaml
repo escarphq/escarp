@@ -1,0 +1,203 @@
+openapi: 3.1.0
+info:
+  title: Escarp API
+  version: v1
+  license:
+    name: AGPL-3.0-only
+    identifier: AGPL-3.0-only
+paths:
+  /api/v1/auth/register:
+    post:
+      operationId: registerUser
+      summary: Register an account
+      description: >
+        Creates an unverified account that reserves its username until the
+        registration expires, and sends a verification email. The response is
+        the same whether or not the email address is already in use.
+      tags: [auth]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [username, email, password]
+              properties:
+                username:
+                  type: string
+                  minLength: 3
+                  maxLength: 32
+                display_name:
+                  type: string
+                email:
+                  type: string
+                  format: email
+                password:
+                  type: string
+                  minLength: 15
+                  maxLength: 128
+      responses:
+        "202":
+          description: The account was created and awaits email verification.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/PendingVerification"
+        "400":
+          description: >
+            Invalid input. Codes: `invalid_request_body`, `invalid_username`,
+            `username_reserved`, `invalid_display_name`, `invalid_email`,
+            `invalid_password`.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+        "409":
+          description: "The username is taken. Code: `username_taken`."
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+        "429":
+          $ref: "#/components/responses/RateLimited"
+        "503":
+          description: "Password hashing is at capacity. Code: `service_busy`."
+          headers:
+            Retry-After:
+              $ref: "#/components/headers/RetryAfter"
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+  /api/v1/auth/email-verification/confirm:
+    post:
+      operationId: confirmEmailVerification
+      summary: Confirm an email address
+      description: >
+        Consumes a verification token from a verification email. Tokens are
+        single-use and expire with the registration. Clients must only call
+        this endpoint after an explicit user action.
+      tags: [auth]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [token]
+              properties:
+                token:
+                  type: string
+                  pattern: "^[0-9a-f]{64}$"
+      responses:
+        "200":
+          description: The email address is verified.
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [status]
+                properties:
+                  status:
+                    type: string
+                    const: verified
+        "400":
+          description: >
+            The token is malformed, unknown, used or expired. Codes:
+            `invalid_request_body`, `invalid_token`.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+        "409":
+          description: >
+            Another account has already verified this email address. Code:
+            `email_address_taken`.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+        "429":
+          $ref: "#/components/responses/RateLimited"
+  /api/v1/auth/email-verification/resend:
+    post:
+      operationId: resendVerificationEmail
+      summary: Request a new verification email
+      description: >
+        Sends a new verification email if the username belongs to a pending
+        registration with this email address and delivery limits allow it.
+        The response is the same in every case.
+      tags: [auth]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [username, email]
+              properties:
+                username:
+                  type: string
+                  minLength: 3
+                  maxLength: 32
+                email:
+                  type: string
+                  format: email
+      responses:
+        "202":
+          description: The request was accepted.
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [status]
+                properties:
+                  status:
+                    type: string
+                    const: accepted
+        "400":
+          description: >
+            Invalid input. Codes: `invalid_request_body`, `invalid_username`,
+            `invalid_email`.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+        "429":
+          $ref: "#/components/responses/RateLimited"
+components:
+  schemas:
+    PendingVerification:
+      type: object
+      required: [status]
+      properties:
+        status:
+          type: string
+          const: pending_verification
+    Error:
+      type: object
+      required: [error]
+      properties:
+        error:
+          type: object
+          required: [code, message]
+          properties:
+            code:
+              type: string
+            message:
+              type: string
+  headers:
+    RetryAfter:
+      description: Seconds to wait before retrying.
+      schema:
+        type: integer
+  responses:
+    RateLimited:
+      description: "Too many requests from this client. Code: `rate_limited`."
+      headers:
+        Retry-After:
+          $ref: "#/components/headers/RetryAfter"
+      content:
+        application/json:
+          schema:
+            $ref: "#/components/schemas/Error"
