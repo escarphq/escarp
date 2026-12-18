@@ -1,0 +1,68 @@
+/* SPDX-License-Identifier: AGPL-3.0-only */
+
+*,
+*::before,
+*::after {
+	box-sizing: border-box;
+}
+
+* {
+	margin: 0;
+}
+
+html {
+	-webkit-text-size-adjust: 100%;
+	text-size-adjust: 100%;
+}
+
+body {
+	min-height: 100dvh;
+	background: var(--color-background);
+	color: var(--color-text);
+	font-family: var(--font-family-sans);
+	font-size: var(--font-size-md);
+	line-height: var(--line-height-normal);
+	-webkit-font-smoothing: antialiased;
+}
+
+h1,
+h2,
+h3,
+h4 {
+	line-height: var(--line-height-tight);
+	text-wrap: balance;
+}
+
+p {
+	text-wrap: pretty;
+}
+
+img,
+svg,
+video,
+canvas {
+	display: block;
+	max-width: 100%;
+}
+
+input,
+button,
+textarea,
+select {
+	font: inherit;
+}
+
+a {
+	color: var(--color-accent);
+	text-underline-offset: 0.15em;
+	transition: color var(--duration-fast) var(--easing-standard);
+}
+
+a:hover {
+	color: var(--color-accent-hover);
+}
+
+:focus-visible {
+	outline: var(--border-width-thick) solid var(--color-focus-ring);
+	outline-offset: var(--border-width-thick);
+}
