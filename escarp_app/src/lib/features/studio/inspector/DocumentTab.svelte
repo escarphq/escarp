@@ -50,8 +50,8 @@
 
 	const canvasItems: BreakpointItem[] = $derived(
 		INSPECTED_BREAKPOINTS.map((breakpoint) => {
-			const mode = readLayoutMode(editor.layouts, breakpoint);
-			const layout = editor.layouts[breakpoint];
+			const mode = readLayoutMode(editor.articleLayouts, breakpoint);
+			const layout = editor.articleLayouts[breakpoint];
 			return {
 				breakpoint,
 				detail: describeCanvas(mode, layout),

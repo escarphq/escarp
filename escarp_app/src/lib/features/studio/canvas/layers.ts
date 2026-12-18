@@ -12,12 +12,13 @@ export type LayerPlacement = 'above' | 'below';
 export function listStackingOrder(
 	document: ArticleDocument,
 	tree: DocumentTree,
-	layout: ResolvedLayout
+	layout: ResolvedLayout,
+	members: ReadonlySet<NodeId>
 ): NodeId[] {
 	const layers: { id: NodeId; z: number; index: number }[] = [];
 	tree.order.forEach((id, index) => {
 		const node = document.nodes[id];
-		if (!resolveElement(node).placeable) return;
+		if (!members.has(id) || !resolveElement(node).placeable) return;
 		const frame = resolveFrame(node.frames as Frames | undefined, layout);
 		if (frame) layers.push({ id, z: Math.round(frame.z), index });
 	});

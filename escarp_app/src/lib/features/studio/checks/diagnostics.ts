@@ -4,6 +4,7 @@ import { numberCitedSources, listUncitedSources } from '#lib/features/documents/
 import { listKnownBlocks, toPlainText } from '#lib/features/documents/content.ts';
 import {
 	BREAKPOINTS,
+	mapLayoutContainers,
 	resolveFrame,
 	resolveLayouts,
 	type ResolvedLayout
@@ -44,7 +45,8 @@ const PLACEABLE_TYPES: ReadonlySet<string> = new Set<KnownNodeType>([
 	'text',
 	'figure',
 	'facts',
-	'shape'
+	'shape',
+	'group'
 ]);
 
 interface CheckContext {
@@ -163,8 +165,8 @@ function checkFrame(
 	return undefined;
 }
 
-function resolveOwnLayouts({ document, tree }: CheckContext) {
-	const layouts = resolveLayouts(tree.root === undefined ? undefined : document.nodes[tree.root]);
+function resolveOwnLayouts(container: DocumentNode | undefined) {
+	const layouts = resolveLayouts(container);
 	return BREAKPOINTS.flatMap((breakpoint) => {
 		const layout = layouts[breakpoint];
 		return layout?.source === breakpoint ? [{ breakpoint, layout }] : [];
@@ -172,7 +174,9 @@ function resolveOwnLayouts({ document, tree }: CheckContext) {
 }
 
 function checkCanvasWidths(context: CheckContext): Diagnostic[] {
-	return resolveOwnLayouts(context).flatMap(({ breakpoint, layout }): Diagnostic[] => {
+	const { document, tree } = context;
+	const article = tree.root === undefined ? undefined : document.nodes[tree.root];
+	return resolveOwnLayouts(article).flatMap(({ breakpoint, layout }): Diagnostic[] => {
 		const mismatch = findCanvasWidthMismatch(breakpoint, layout.width);
 		if (!mismatch) return [];
 		return [
@@ -188,11 +192,22 @@ function checkCanvasWidths(context: CheckContext): Diagnostic[] {
 
 function checkFrames(context: CheckContext): Diagnostic[] {
 	const { document, tree } = context;
+	const containers = mapLayoutContainers(document, tree);
 	const placeable = tree.order.filter((nodeId) => PLACEABLE_TYPES.has(document.nodes[nodeId].type));
-	return resolveOwnLayouts(context).flatMap(({ breakpoint, layout }) =>
+	const layoutsByContainer = new Map<NodeId, ReturnType<typeof resolveOwnLayouts>>();
+	return BREAKPOINTS.flatMap((breakpoint) =>
 		placeable.flatMap((nodeId) => {
+			const containerId = containers.get(nodeId);
+			if (containerId === undefined) return [];
+			let layouts = layoutsByContainer.get(containerId);
+			if (!layouts) {
+				layouts = resolveOwnLayouts(document.nodes[containerId]);
+				layoutsByContainer.set(containerId, layouts);
+			}
+			const own = layouts.find((entry) => entry.breakpoint === breakpoint);
+			if (!own) return [];
 			const frames = document.nodes[nodeId].frames as Frames | undefined;
-			const diagnostic = checkFrame(nodeId, breakpoint, frames, layout);
+			const diagnostic = checkFrame(nodeId, breakpoint, frames, own.layout);
 			return diagnostic ? [diagnostic] : [];
 		})
 	);

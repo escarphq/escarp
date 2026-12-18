@@ -21,8 +21,8 @@
 		icon: BREAKPOINT_ICONS[breakpoint]
 	}));
 
-	const width = $derived(editor.layout?.width ?? editor.stageWidth);
-	const height = $derived(editor.layout?.height);
+	const width = $derived(editor.articleLayout?.width ?? editor.stageWidth);
+	const height = $derived(editor.articleLayout?.height);
 </script>
 
 <PanelSection title="Canvas">
@@ -51,8 +51,10 @@
 			reason={SIZE_REASON}
 		/>
 	</div>
-	<PropertyList properties={[{ label: 'Layout', value: LAYOUT_MODE_LABELS[editor.layoutMode] }]} />
-	<p class="note">{describeLayoutMode(editor.layoutMode, editor.breakpoint)}</p>
+	<PropertyList
+		properties={[{ label: 'Layout', value: LAYOUT_MODE_LABELS[editor.articleLayoutMode] }]}
+	/>
+	<p class="note">{describeLayoutMode(editor.articleLayoutMode, editor.breakpoint)}</p>
 </PanelSection>
 
 <style>

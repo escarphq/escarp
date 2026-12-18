@@ -5,7 +5,6 @@ import { separator, type MenuAction, type MenuDefinition, type MenuEntry } from 
 
 export const CLIPBOARD_REASON = 'Copy and paste arrive with the clipboard format for documents.';
 export const DUPLICATE_REASON = 'Duplicating arrives with the clipboard format for documents.';
-export const GROUP_REASON = 'Groups arrive with layout containers.';
 
 export function commandEntry(
 	session: StudioSession,
@@ -48,8 +47,12 @@ export function duplicateEntry(session: StudioSession): MenuAction {
 	return unavailable('duplicate', 'Duplicate', DUPLICATE_REASON, modShortcut(session, 'D'));
 }
 
-export function groupEntry(session: StudioSession): MenuAction {
-	return unavailable('group', 'Group selection', GROUP_REASON, modShortcut(session, 'G'));
+export function listGroupEntries(session: StudioSession): MenuAction[] {
+	return [
+		commandEntry(session, 'group'),
+		commandEntry(session, 'add-auto-layout'),
+		commandEntry(session, 'ungroup')
+	];
 }
 
 function historyLabel(prefix: string, label: string | undefined): string {
@@ -163,7 +166,7 @@ export function createMenus(session: StudioSession, navigation: MenuNavigation):
 				entry('layer-backward'),
 				entry('layer-back'),
 				separator('arrange-1'),
-				groupEntry(session)
+				...listGroupEntries(session)
 			]
 		},
 		{

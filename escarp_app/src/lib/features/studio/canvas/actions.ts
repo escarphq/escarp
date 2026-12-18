@@ -2,12 +2,7 @@
 
 import { generateUuidV7 } from '#lib/features/documents/ids.ts';
 import { canonicalizeFrame } from '#lib/features/documents/layout.ts';
-import {
-	deleteNode,
-	insertNode,
-	setFrame,
-	setNodeField
-} from '#lib/features/documents/operations.ts';
+import { deleteNode, insertNode, setNodeField } from '#lib/features/documents/operations.ts';
 import type { Frame, NodeId, ShapeKind } from '#lib/features/documents/types.ts';
 import type { CanvasEditor } from './canvas-editor.svelte.ts';
 import { normalizeRotation, type Point } from './geometry.ts';
@@ -18,6 +13,18 @@ import {
 	type LayerPlacement,
 	type LayerShift
 } from './layers.ts';
+import {
+	describeGroupBlocker,
+	describeUngroupBlocker,
+	frameOperations,
+	groupNodes,
+	groupNodesWithAutoLayout,
+	setGroupLayoutMode,
+	ungroupNodes,
+	updateAutoLayout,
+	type AutoLayoutSettings,
+	type GroupLayoutMode
+} from './grouping.ts';
 import { createShape, translateFrames } from './transforms.ts';
 
 export const LAYER_SHIFT_LABELS: Readonly<Record<LayerShift, string>> = {
@@ -117,8 +124,96 @@ export function updateFrame(editor: CanvasEditor, id: NodeId, frame: Frame, labe
 	const rotation = normalizeRotation(frame.rotation ?? 0);
 	editor.store.commit({
 		label,
-		operations: [setFrame(id, editor.breakpoint, canonicalizeFrame({ ...frame, rotation }))]
+		operations: frameOperations(
+			editor.document,
+			id,
+			editor.breakpoint,
+			canonicalizeFrame({ ...frame, rotation })
+		)
 	});
+}
+
+export function describeGroupSelectionBlocker(editor: CanvasEditor): string | undefined {
+	if (editor.readerPreview) return 'Leave the reader preview to group elements.';
+	return describeGroupBlocker(editor.document, editor.selectedIds);
+}
+
+export function groupSelection(editor: CanvasEditor) {
+	if (describeGroupSelectionBlocker(editor) !== undefined) return;
+	const id = generateUuidV7();
+	editor.store.commit({
+		label: 'Group',
+		operations: groupNodes(editor.document, editor.selectedIds, id)
+	});
+	editor.selection.replace([id]);
+}
+
+export function addAutoLayoutToSelection(editor: CanvasEditor) {
+	if (describeGroupSelectionBlocker(editor) !== undefined) return;
+	const id = generateUuidV7();
+	editor.store.commit({
+		label: 'Add auto layout',
+		operations: groupNodesWithAutoLayout(editor.document, editor.selectedIds, id, 'row')
+	});
+	editor.selection.replace([id]);
+}
+
+export function describeUngroupSelectionBlocker(editor: CanvasEditor): string | undefined {
+	if (editor.readerPreview) return 'Leave the reader preview to ungroup elements.';
+	return describeUngroupBlocker(editor.document, editor.selectedIds);
+}
+
+export function ungroupSelection(editor: CanvasEditor) {
+	if (describeUngroupSelectionBlocker(editor) !== undefined) return;
+	const groups = editor.selectedIds.filter((id) => editor.document.nodes[id]?.type === 'group');
+	const children = groups.flatMap((id) => editor.tree.children.get(id) ?? []);
+	editor.store.commit({ label: 'Ungroup', operations: ungroupNodes(editor.document, groups) });
+	editor.selection.replace(children);
+}
+
+function measureChildBoxes(editor: CanvasEditor, groupId: NodeId) {
+	const group = editor.boxes.get(groupId);
+	const boxes = new Map<NodeId, { x: number; y: number; width: number; height: number }>();
+	if (!group) return boxes;
+	for (const child of editor.tree.children.get(groupId) ?? []) {
+		const box = editor.boxes.get(child);
+		if (box) {
+			boxes.set(child, {
+				x: box.x - group.x,
+				y: box.y - group.y,
+				width: box.width,
+				height: box.height
+			});
+		}
+	}
+	return boxes;
+}
+
+const LAYOUT_MODE_LABELS: Readonly<Record<GroupLayoutMode, string>> = {
+	free: 'Use free layout',
+	row: 'Use row layout',
+	column: 'Use column layout',
+	flow: 'Use reading flow'
+};
+
+export function changeGroupLayoutMode(editor: CanvasEditor, id: NodeId, mode: GroupLayoutMode) {
+	const box = editor.boxes.get(id);
+	const frame = editor.frameOf(id);
+	const size = frame ?? box;
+	const operations = setGroupLayoutMode(editor.document, id, editor.breakpoint, mode, {
+		size: size && { width: size.width, height: size.height },
+		childBoxes: measureChildBoxes(editor, id)
+	});
+	if (operations.length > 0) editor.store.commit({ label: LAYOUT_MODE_LABELS[mode], operations });
+}
+
+export function changeAutoLayout(
+	editor: CanvasEditor,
+	id: NodeId,
+	settings: Partial<AutoLayoutSettings>
+) {
+	const operations = updateAutoLayout(editor.document, id, editor.breakpoint, settings);
+	if (operations.length > 0) editor.store.commit({ label: 'Change auto layout', operations });
 }
 
 export function updateShapeFill(editor: CanvasEditor, id: NodeId, fill: string) {
