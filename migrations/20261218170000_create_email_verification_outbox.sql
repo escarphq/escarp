@@ -1,7 +1,3 @@
--- Verification emails waiting for delivery. Rows are written in the same
--- transaction as the registration or resend request, so requests survive
--- restarts and any instance can deliver them. One row per account collapses
--- repeated requests into one delivery.
 CREATE TABLE email_verification_outbox (
     user_id UUID PRIMARY KEY REFERENCES users (id) ON DELETE CASCADE,
     attempts INTEGER NOT NULL DEFAULT 0,

@@ -115,8 +115,6 @@ impl TestApp {
             .collect()
     }
 
-    // Resend lookups and deliveries each run in order on a single worker, so
-    // once the expected message arrives, earlier requests have been handled.
     async fn wait_for_messages(&self, expected: usize) -> Vec<String> {
         let started = tokio::time::Instant::now();
         loop {
@@ -327,8 +325,6 @@ async fn validates_resend_input(pool: PgPool) {
     assert_eq!(email_body["error"]["code"], "invalid_email");
 }
 
-// A worker blocked on a locked account cannot drain the queue. The full queue
-// is reported to every client alike, whether or not its request matches.
 #[sqlx::test(migrations = "../migrations")]
 async fn reports_a_full_resend_queue_as_service_busy(pool: PgPool) {
     let app = TestApp::new(

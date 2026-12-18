@@ -87,8 +87,6 @@ pub(super) struct PendingVerificationTarget {
     pub(super) username: String,
 }
 
-// Shares the users row lock with verification and reclamation, so the account
-// cannot be verified or deleted while a token is issued for it.
 pub(super) async fn lock_pending_verification_target(
     connection: &mut PgConnection,
     user_id: IdentityId,
@@ -109,8 +107,6 @@ pub(super) async fn lock_pending_verification_target(
     .await
 }
 
-// Serializes deliveries to one recipient across all accounts and instances.
-// Taken after the users row lock; nothing else takes this lock.
 pub(super) async fn lock_recipient(
     connection: &mut PgConnection,
     recipient_hash: &[u8; 32],
@@ -165,8 +161,6 @@ pub(super) async fn record_delivery(
     Ok(())
 }
 
-// A token never outlives the reservation of its account. Returns the
-// expiration formatted for display.
 pub(super) async fn insert_email_verification_token(
     connection: &mut PgConnection,
     token_hash: &[u8],
@@ -295,8 +289,6 @@ pub(super) async fn insert_verification_email_request(
     Ok(())
 }
 
-// Takes the users row lock first, like issuance, so a registration that is
-// being verified or deleted is either queued before or not at all.
 pub(super) async fn request_pending_verification_email(
     pool: &PgPool,
     username: &Username,
@@ -328,9 +320,6 @@ pub(super) struct ClaimedVerificationEmail {
     pub(super) attempts: i32,
 }
 
-// The lease hides the row from other workers while it is being delivered. A
-// worker that stops mid-delivery leaves the row to be retried once the lease
-// expires.
 pub(super) async fn claim_verification_email(
     pool: &PgPool,
     lease: Duration,
@@ -353,8 +342,6 @@ pub(super) async fn claim_verification_email(
     .await
 }
 
-// Matching the attempt keeps a worker whose lease expired from touching a row
-// that another worker has claimed since.
 pub(super) async fn complete_verification_email(
     pool: &PgPool,
     claimed: &ClaimedVerificationEmail,
@@ -385,8 +372,6 @@ pub(super) async fn retry_verification_email(
     Ok(())
 }
 
-// Locked rows belong to a concurrent verification, reclamation or token
-// issuance and are skipped; a later run removes them if they are still expired.
 pub(super) async fn delete_expired_registrations(
     pool: &PgPool,
     batch_size: i64,

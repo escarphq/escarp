@@ -18,9 +18,6 @@ pub(super) struct ResendRequest {
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub(super) struct ResendQueueFull;
 
-// Requests are answered before the lookup happens, so response timing does
-// not depend on whether a matching registration exists. The queue only holds
-// lookups; matches are stored in the durable verification email outbox.
 pub(super) struct ResendQueue {
     requests: mpsc::Sender<ResendRequest>,
 }
