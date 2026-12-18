@@ -49,6 +49,7 @@
 		commandEntry(session, 'zoom-out'),
 		separator('zoom-1'),
 		commandEntry(session, 'zoom-to-fit'),
+		commandEntry(session, 'zoom-to-selection'),
 		commandEntry(session, 'zoom-actual-size')
 	]);
 </script>
@@ -130,7 +131,6 @@
 	.selection {
 		flex: none;
 		color: var(--studio-text);
-		font-variant-numeric: tabular-nums;
 	}
 
 	.hint {
@@ -155,7 +155,6 @@
 		min-inline-size: 2.75rem;
 		block-size: var(--studio-control-height-sm);
 		border-radius: var(--studio-radius);
-		font-variant-numeric: tabular-nums;
 		text-align: center;
 	}
 

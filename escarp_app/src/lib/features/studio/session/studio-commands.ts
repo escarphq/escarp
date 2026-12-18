@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 
 import type { Breakpoint } from '#lib/features/documents/types.ts';
+import { zoomToNodes } from '../canvas/view/framing.ts';
 import type { Command } from '../core/commands.ts';
 import { downloadDocument } from './download.ts';
 import type { LeftPanelTab, StudioSession, StudioTheme } from './studio-session.svelte.ts';
@@ -85,9 +86,17 @@ function createViewCommands(session: StudioSession): Command[] {
 		{
 			id: 'zoom-actual-size',
 			label: 'Zoom to 100%',
-			shortcuts: [{ key: ')', code: 'Digit0', shift: true }],
+			shortcuts: [{ key: '0', code: 'Digit0', shift: true }],
 			isAvailable: () => true,
 			run: () => viewport.zoomAt(viewport.center(), 1)
+		},
+		{
+			id: 'zoom-to-selection',
+			label: 'Zoom to selection',
+			shortcuts: [{ key: '2', code: 'Digit2', shift: true }],
+			isAvailable: () => session.editor.selectedIds.length > 0,
+			unavailableReason: () => 'Select an element first.',
+			run: () => zoomToNodes(session.editor, session.editor.selectedIds)
 		},
 		{
 			id: 'toggle-rulers',

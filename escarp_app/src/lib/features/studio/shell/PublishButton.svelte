@@ -18,8 +18,10 @@
 		block-size: var(--studio-control-height);
 		padding-inline: var(--studio-gap-5);
 		border-radius: var(--studio-radius);
-		background-color: color-mix(in oklch, var(--studio-accent) 45%, var(--studio-chrome));
-		color: color-mix(in oklch, var(--studio-on-accent) 75%, transparent);
+		border: var(--border-width-thin) solid var(--studio-border-strong);
+		background-color: var(--studio-raised);
+		color: var(--studio-text-subtle);
+		cursor: default;
 		font-weight: var(--font-weight-semibold);
 	}
 </style>

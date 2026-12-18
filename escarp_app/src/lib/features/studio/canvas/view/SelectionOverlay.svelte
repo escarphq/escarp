@@ -40,8 +40,8 @@
 		});
 		const box = single?.box ?? selectionBounds;
 		return {
-			x: bottom.x,
-			y: bottom.y + SIZE_BADGE_OFFSET,
+			x: Math.round(bottom.x),
+			y: Math.round(bottom.y + SIZE_BADGE_OFFSET),
 			text: `${Math.round(box.width)} × ${Math.round(box.height)}`
 		};
 	});
@@ -118,7 +118,7 @@
 
 	.overlay :global(.selection-outline) {
 		stroke: var(--studio-accent);
-		stroke-width: 1.5;
+		stroke-width: 1;
 	}
 
 	.overlay :global(.selection-outline.readonly) {
@@ -150,7 +150,6 @@
 		background-color: var(--studio-accent);
 		color: var(--studio-on-accent);
 		font-size: var(--studio-font-size-xs);
-		font-variant-numeric: tabular-nums;
 		line-height: 1.4;
 		white-space: nowrap;
 		transform: translateX(-50%);

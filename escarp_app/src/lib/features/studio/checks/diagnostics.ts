@@ -1,0 +1,223 @@
+// SPDX-License-Identifier: AGPL-3.0-only
+
+import { numberCitedSources, listUncitedSources } from '#lib/features/documents/citations.ts';
+import { listKnownBlocks, toPlainText } from '#lib/features/documents/content.ts';
+import {
+	BREAKPOINTS,
+	resolveFrame,
+	resolveLayouts,
+	type ResolvedLayout
+} from '#lib/features/documents/layout.ts';
+import {
+	buildDocumentTree,
+	isKnownNode,
+	listReadingOrder,
+	type DocumentTree
+} from '#lib/features/documents/tree.ts';
+import type {
+	ArticleDocument,
+	Breakpoint,
+	DocumentNode,
+	Frames,
+	KnownNodeType,
+	NodeId
+} from '#lib/features/documents/types.ts';
+import { boundingRect } from '../canvas/geometry.ts';
+
+export type DiagnosticSeverity = 'error' | 'warning' | 'info';
+
+export interface Diagnostic {
+	id: string;
+	severity: DiagnosticSeverity;
+	message: string;
+	nodeId?: NodeId;
+	breakpoint?: Breakpoint;
+}
+
+export type DiagnosticCounts = Readonly<Record<DiagnosticSeverity, number>>;
+
+export const SEVERITY_ORDER: readonly DiagnosticSeverity[] = ['error', 'warning', 'info'];
+
+const PLACEABLE_TYPES: ReadonlySet<string> = new Set<KnownNodeType>([
+	'heading',
+	'text',
+	'figure',
+	'facts',
+	'shape'
+]);
+
+interface CheckContext {
+	document: ArticleDocument;
+	tree: DocumentTree;
+}
+
+function isRecord(value: unknown): value is Record<string, unknown> {
+	return typeof value === 'object' && value !== null;
+}
+
+function isEmptyText(node: DocumentNode): boolean {
+	const blocks: unknown = node.blocks;
+	if (!Array.isArray(blocks)) return true;
+	const known = listKnownBlocks(blocks);
+	if (known.length < blocks.filter(isRecord).length) return false;
+	return known.every((block) =>
+		block.type === 'paragraph'
+			? toPlainText(block.content) === ''
+			: block.items.every((item) => toPlainText(item) === '')
+	);
+}
+
+function isMissingAlt(node: DocumentNode): boolean {
+	const alt: unknown = node.alt;
+	return node.decorative !== true && (typeof alt !== 'string' || alt.trim() === '');
+}
+
+function checkContent({ document, tree }: CheckContext): Diagnostic[] {
+	const titleId = tree.root === undefined ? undefined : tree.children.get(tree.root)?.[0];
+	return tree.order.flatMap((nodeId): Diagnostic[] => {
+		const node = document.nodes[nodeId];
+		if (!isKnownNode(node)) {
+			return [
+				{
+					id: `unknown-type:${nodeId}`,
+					severity: 'info',
+					nodeId,
+					message: `Unknown element “${node.type}” is preserved but not editable.`
+				}
+			];
+		}
+		if (node.type === 'heading' && toPlainText(node.content) === '') {
+			return nodeId === titleId
+				? [
+						{
+							id: `empty-title:${nodeId}`,
+							severity: 'error',
+							nodeId,
+							message: 'Article title is empty.'
+						}
+					]
+				: [
+						{
+							id: `empty-heading:${nodeId}`,
+							severity: 'warning',
+							nodeId,
+							message: 'Empty heading.'
+						}
+					];
+		}
+		if (node.type === 'text' && isEmptyText(node)) {
+			return [
+				{ id: `empty-text:${nodeId}`, severity: 'warning', nodeId, message: 'Empty text block.' }
+			];
+		}
+		if (node.type === 'figure' && isMissingAlt(node)) {
+			return [
+				{
+					id: `missing-alt:${nodeId}`,
+					severity: 'error',
+					nodeId,
+					message: 'Image has no alternative text.'
+				}
+			];
+		}
+		return [];
+	});
+}
+
+function checkFrame(
+	nodeId: NodeId,
+	breakpoint: Breakpoint,
+	frames: Frames | undefined,
+	layout: ResolvedLayout
+): Diagnostic | undefined {
+	const frame = resolveFrame(frames, layout);
+	const location = { nodeId, breakpoint };
+	if (!frame) {
+		return {
+			id: `missing-frame:${breakpoint}:${nodeId}`,
+			severity: 'error',
+			message: 'No position for this breakpoint.',
+			...location
+		};
+	}
+	const bounds = boundingRect({ ...frame, rotation: frame.rotation ?? 0 });
+	const right = bounds.x + bounds.width;
+	const bottom = bounds.y + bounds.height;
+	if (right <= 0 || bounds.x >= layout.width || bottom <= 0 || bounds.y >= layout.height) {
+		return {
+			id: `outside-canvas:${breakpoint}:${nodeId}`,
+			severity: 'warning',
+			message: 'Outside the canvas.',
+			...location
+		};
+	}
+	if (bounds.x < 0 || right > layout.width || bounds.y < 0 || bottom > layout.height) {
+		return {
+			id: `past-canvas:${breakpoint}:${nodeId}`,
+			severity: 'warning',
+			message: 'Extends past the canvas edge.',
+			...location
+		};
+	}
+	return undefined;
+}
+
+function checkFrames({ document, tree }: CheckContext): Diagnostic[] {
+	const layouts = resolveLayouts(tree.root === undefined ? undefined : document.nodes[tree.root]);
+	const placeable = tree.order.filter((nodeId) => PLACEABLE_TYPES.has(document.nodes[nodeId].type));
+	return BREAKPOINTS.flatMap((breakpoint) => {
+		const layout = layouts[breakpoint];
+		if (layout?.source !== breakpoint) return [];
+		return placeable.flatMap((nodeId) => {
+			const frames = document.nodes[nodeId].frames as Frames | undefined;
+			const diagnostic = checkFrame(nodeId, breakpoint, frames, layout);
+			return diagnostic ? [diagnostic] : [];
+		});
+	});
+}
+
+function describeSource(document: ArticleDocument, sourceId: string): string {
+	const title: unknown = document.sources[sourceId]?.csl?.title;
+	return typeof title === 'string' && title.trim() !== '' ? `“${title.trim()}”` : 'A source';
+}
+
+function checkSources({ document, tree }: CheckContext): Diagnostic[] {
+	const cited = numberCitedSources(document, listReadingOrder(document, tree));
+	return listUncitedSources(document, cited).map((sourceId) => ({
+		id: `uncited-source:${sourceId}`,
+		severity: 'info',
+		message: `${describeSource(document, sourceId)} is never cited.`
+	}));
+}
+
+export function checkDocument(document: ArticleDocument): Diagnostic[] {
+	const context = { document, tree: buildDocumentTree(document) };
+	const diagnostics = [...checkContent(context), ...checkFrames(context), ...checkSources(context)];
+	return SEVERITY_ORDER.flatMap((severity) =>
+		diagnostics.filter((diagnostic) => diagnostic.severity === severity)
+	);
+}
+
+export function countDiagnostics(diagnostics: readonly Diagnostic[]): DiagnosticCounts {
+	const counts = { error: 0, warning: 0, info: 0 };
+	for (const diagnostic of diagnostics) counts[diagnostic.severity] += 1;
+	return counts;
+}
+
+const SEVERITY_NOUNS: Readonly<Record<DiagnosticSeverity, [string, string]>> = {
+	error: ['error', 'errors'],
+	warning: ['warning', 'warnings'],
+	info: ['note', 'notes']
+};
+
+export function summarizeDiagnostics(counts: DiagnosticCounts): string {
+	const parts = SEVERITY_ORDER.filter((severity) => counts[severity] > 0).map((severity) => {
+		const [singular, plural] = SEVERITY_NOUNS[severity];
+		return `${counts[severity]} ${counts[severity] === 1 ? singular : plural}`;
+	});
+	return parts.length === 0 ? 'No issues' : parts.join(', ');
+}
+
+export function highestSeverity(counts: DiagnosticCounts): DiagnosticSeverity | undefined {
+	return SEVERITY_ORDER.find((severity) => counts[severity] > 0);
+}
