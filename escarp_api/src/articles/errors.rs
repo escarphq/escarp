@@ -55,6 +55,14 @@ fn reject_unready_media(error: &impl ToString, media: MediaId) -> ApiError {
     ApiError::conflict_with_details("media_not_ready", error.to_string(), media_details(media))
 }
 
+fn reject_unreleased_media(error: &impl ToString, media: MediaId) -> ApiError {
+    ApiError::conflict_with_details(
+        "media_not_released",
+        error.to_string(),
+        media_details(media),
+    )
+}
+
 const DOCUMENT_WRITES_RETRY_AFTER: Duration = Duration::from_secs(1);
 
 impl From<PublishingLimitExceeded> for ApiError {
@@ -102,6 +110,7 @@ impl From<CreateArticleError> for ApiError {
             CreateArticleError::LimitExceeded(exceeded) => exceeded.into(),
             CreateArticleError::UnavailableMedia(id) => reject_unavailable_media(&error, id),
             CreateArticleError::MediaNotReady(id) => reject_unready_media(&error, id),
+            CreateArticleError::MediaNotReleased(id) => reject_unreleased_media(&error, id),
             CreateArticleError::Database(error) => Self::internal(error),
         }
     }
@@ -130,6 +139,7 @@ impl From<PublishRevisionError> for ApiError {
             PublishRevisionError::LimitExceeded(exceeded) => exceeded.into(),
             PublishRevisionError::UnavailableMedia(id) => reject_unavailable_media(&error, id),
             PublishRevisionError::MediaNotReady(id) => reject_unready_media(&error, id),
+            PublishRevisionError::MediaNotReleased(id) => reject_unreleased_media(&error, id),
             error => Self::internal(error),
         }
     }

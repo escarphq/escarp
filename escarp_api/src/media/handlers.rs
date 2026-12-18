@@ -21,8 +21,8 @@ use serde_json::json;
 
 use super::{
     AttributionChanges, AttributionError, AttributionUpdate, FindMediaError, ImageFormat, Media,
-    MediaId, MediaState, MediaVisibility, RemovalReason, RemoveMediaError, UpdateAttributionError,
-    UploadMediaError, VariantName,
+    MediaId, MediaState, MediaVisibility, ReleaseMediaError, ReleaseRequirementError,
+    RemovalReason, RemoveMediaError, UpdateAttributionError, UploadMediaError, VariantName,
     service::{self, VariantLocation},
 };
 use crate::{
@@ -57,6 +57,10 @@ pub(crate) fn routes() -> Router<AppState> {
         .route(
             "/api/v1/media/{media_id}/variants/{variant}",
             get(show_variant),
+        )
+        .route(
+            "/api/v1/media/{media_id}/release",
+            post(release_media).delete(withdraw_media_release),
         )
         .route("/api/v1/media/{media_id}/removal", post(remove_media))
 }
@@ -113,7 +117,6 @@ struct UpdateMediaRequest {
     creator: Option<String>,
     source_url: Option<String>,
     license: Option<String>,
-    license_url: Option<String>,
 }
 
 #[derive(Deserialize)]
@@ -223,10 +226,29 @@ async fn update_media(
         creator: request.creator.as_deref(),
         source_url: request.source_url.as_deref(),
         license: request.license.as_deref(),
-        license_url: request.license_url.as_deref(),
     })
     .map_err(reject_attribution)?;
     let media = service::update_media_attribution(&state.db, id, session.user_id, &update).await?;
+    Ok(private_json(MediaResponse::from(media)))
+}
+
+async fn release_media(
+    State(state): State<AppState>,
+    CsrfProtectedSession(session): CsrfProtectedSession,
+    Path(media_id): Path<String>,
+) -> Result<Response, ApiError> {
+    let id = parse_media_id(&media_id)?;
+    let media = service::release_media(&state.db, id, session.user_id).await?;
+    Ok(private_json(MediaResponse::from(media)))
+}
+
+async fn withdraw_media_release(
+    State(state): State<AppState>,
+    CsrfProtectedSession(session): CsrfProtectedSession,
+    Path(media_id): Path<String>,
+) -> Result<Response, ApiError> {
+    let id = parse_media_id(&media_id)?;
+    let media = service::withdraw_media_release(&state.db, id, session.user_id).await?;
     Ok(private_json(MediaResponse::from(media)))
 }
 
@@ -325,6 +347,7 @@ fn reject_attribution(error: AttributionError) -> ApiError {
         AttributionError::TooLong { field, .. }
         | AttributionError::InvalidCharacters { field }
         | AttributionError::InvalidUrl { field } => *field,
+        AttributionError::UnknownLicense => "license",
     };
     let mut details = ErrorDetails::new();
     details.insert("field".to_owned(), json!(field));
@@ -378,7 +401,30 @@ impl From<UpdateAttributionError> for ApiError {
             UpdateAttributionError::NotFound => Self::NotFound,
             UpdateAttributionError::Removed => Self::gone("media_removed", error),
             UpdateAttributionError::Published => Self::conflict("media_published", error),
+            UpdateAttributionError::Released => Self::conflict("media_released", error),
             UpdateAttributionError::Database(error) => Self::internal(error),
+        }
+    }
+}
+
+impl From<ReleaseMediaError> for ApiError {
+    fn from(error: ReleaseMediaError) -> Self {
+        match error {
+            ReleaseMediaError::NotFound => Self::NotFound,
+            ReleaseMediaError::Removed => Self::gone("media_removed", error),
+            ReleaseMediaError::NotReady => Self::conflict("media_not_ready", error),
+            ReleaseMediaError::Published => Self::conflict("media_published", error),
+            ReleaseMediaError::Requirement(ReleaseRequirementError::LicenseRequired) => {
+                Self::conflict("media_license_required", error)
+            }
+            ReleaseMediaError::Requirement(ReleaseRequirementError::AttributionRequired {
+                field,
+            }) => {
+                let mut details = ErrorDetails::new();
+                details.insert("field".to_owned(), json!(field));
+                Self::conflict_with_details("media_attribution_required", error, details)
+            }
+            ReleaseMediaError::Database(error) => Self::internal(error),
         }
     }
 }

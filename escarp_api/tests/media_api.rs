@@ -295,6 +295,37 @@ impl TestApp {
         response.json()["media"]["id"].as_str().unwrap().to_owned()
     }
 
+    async fn release(&self, session: &Session, id: &str) -> ApiResponse {
+        self.send(
+            Method::POST,
+            &format!("/api/v1/media/{id}/release"),
+            Some(session),
+            &[],
+            Body::empty(),
+        )
+        .await
+    }
+
+    async fn release_for_publication(&self, session: &Session, id: &str) {
+        let licensed = self
+            .send_json(
+                Method::PATCH,
+                &format!("/api/v1/media/{id}"),
+                session,
+                &json!({ "license": "CC0-1.0" }),
+            )
+            .await;
+        assert_eq!(licensed.status, StatusCode::OK, "{:?}", licensed.bytes);
+        let released = self.release(session, id).await;
+        assert_eq!(released.status, StatusCode::OK, "{:?}", released.bytes);
+    }
+
+    async fn upload_released(&self, session: &Session, data: &[u8]) -> String {
+        let id = self.upload_ready(session, data).await;
+        self.release_for_publication(session, &id).await;
+        id
+    }
+
     async fn process_all(&self) {
         while process_next_media(&self.pool, &self.media).await.unwrap() {}
     }
@@ -524,6 +555,8 @@ async fn assert_upload_and_delivery(app: &TestApp) {
         StatusCode::NOT_FOUND
     );
 
+    app.release_for_publication(&jane, &id).await;
+    assert_eq!(app.get(&path, None).await.status, StatusCode::NOT_FOUND);
     let created = app.create_article(&jane, "escarp", &[&id]).await;
     assert_eq!(created.status, StatusCode::CREATED, "{:?}", created.bytes);
 
@@ -819,10 +852,11 @@ async fn deduplicates_files_without_sharing_media(pool: PgPool) {
             Method::PATCH,
             &format!("/api/v1/media/{first}"),
             &jane,
-            &json!({ "creator": "Jane", "license": "CC BY-SA 4.0" }),
+            &json!({ "creator": "Jane", "license": "CC-BY-SA-4.0" }),
         )
         .await;
     assert_eq!(attributed.status, StatusCode::OK);
+    assert_eq!(app.release(&jane, &first).await.status, StatusCode::OK);
     let created = app.create_article(&jane, "escarp", &[&first]).await;
     assert_eq!(created.status, StatusCode::CREATED);
 
@@ -863,8 +897,7 @@ async fn edits_attribution_until_publication(pool: PgPool) {
                 "description": "  A test image  ",
                 "creator": "Jane",
                 "source_url": "https://example.com/source",
-                "license": "CC BY-SA 4.0",
-                "license_url": "https://creativecommons.org/licenses/by-sa/4.0/"
+                "license": "CC-BY-SA-4.0"
             }),
         )
         .await;
@@ -875,6 +908,24 @@ async fn edits_attribution_until_publication(pool: PgPool) {
     assert_eq!(
         media["attribution"]["source_url"],
         "https://example.com/source"
+    );
+    assert_eq!(media["attribution"]["license"], "CC-BY-SA-4.0");
+    assert_eq!(
+        media["attribution"]["license_url"],
+        "https://creativecommons.org/licenses/by-sa/4.0/"
+    );
+    let unknown_license = app
+        .send_json(
+            Method::PATCH,
+            &path,
+            &jane,
+            &json!({ "license": "All rights reserved" }),
+        )
+        .await;
+    assert_eq!(unknown_license.status, StatusCode::BAD_REQUEST);
+    assert_eq!(
+        unknown_license.json()["error"]["details"]["field"],
+        "license"
     );
 
     let partial = app
@@ -911,10 +962,45 @@ async fn edits_attribution_until_publication(pool: PgPool) {
         .await;
     assert_eq!(foreign.status, StatusCode::NOT_FOUND);
 
+    let release = format!("/api/v1/media/{id}/release");
+    let released = app.release(&jane, &id).await;
+    assert_eq!(released.status, StatusCode::OK);
+    assert!(released.json()["media"]["released_at"].is_string());
+    let locked = app
+        .send_json(
+            Method::PATCH,
+            &path,
+            &jane,
+            &json!({ "creator": "Jane Doe" }),
+        )
+        .await;
+    assert_eq!(locked.status, StatusCode::CONFLICT);
+    assert_eq!(locked.error_code(), "media_released");
+    let withdrawn = app
+        .send(Method::DELETE, &release, Some(&jane), &[], Body::empty())
+        .await;
+    assert_eq!(withdrawn.status, StatusCode::OK);
+    assert_eq!(withdrawn.json()["media"]["released_at"], Value::Null);
+    let reopened = app
+        .send_json(
+            Method::PATCH,
+            &path,
+            &jane,
+            &json!({ "creator": "Jane Doe" }),
+        )
+        .await;
+    assert_eq!(reopened.status, StatusCode::OK);
+    assert_eq!(app.release(&jane, &id).await.status, StatusCode::OK);
+
     assert_eq!(
         app.create_article(&jane, "escarp", &[&id]).await.status,
         StatusCode::CREATED
     );
+    let kept = app
+        .send(Method::DELETE, &release, Some(&jane), &[], Body::empty())
+        .await;
+    assert_eq!(kept.status, StatusCode::CONFLICT);
+    assert_eq!(kept.error_code(), "media_published");
     let frozen = app
         .send_json(
             Method::PATCH,
@@ -953,6 +1039,11 @@ async fn checks_media_references_when_publishing(pool: PgPool) {
     );
 
     app.process_all().await;
+    let unreleased = app.create_article(&jane, "escarp", &[&pending]).await;
+    assert_eq!(unreleased.status, StatusCode::CONFLICT);
+    assert_eq!(unreleased.error_code(), "media_not_released");
+    assert_eq!(unreleased.json()["error"]["details"]["media_id"], pending);
+    app.release_for_publication(&jane, &pending).await;
     let created = app.create_article(&jane, "escarp", &[&pending]).await;
     assert_eq!(created.status, StatusCode::CREATED);
     let reused = app
@@ -972,8 +1063,8 @@ async fn keeps_media_of_earlier_revisions(pool: PgPool) {
     let jane = app.sign_in("jane").await;
     let alice = app.sign_in("alice").await;
     grant_administrator(&app.pool, "alice").await.unwrap();
-    let first = app.upload_ready(&jane, &png(16, 16)).await;
-    let second = app.upload_ready(&jane, &png(24, 24)).await;
+    let first = app.upload_released(&jane, &png(16, 16)).await;
+    let second = app.upload_released(&jane, &png(24, 24)).await;
 
     let created = app.create_article(&jane, "escarp", &[&first]).await;
     let root = created.json()["revision"]["id"].clone();
@@ -1037,7 +1128,7 @@ async fn removes_media_with_permission_and_audit(pool: PgPool) {
     let app = TestApp::new(pool, Backend::local());
     let jane = app.sign_in("jane").await;
     let alice = app.sign_in("alice").await;
-    let id = app.upload_ready(&jane, &png(16, 16)).await;
+    let id = app.upload_released(&jane, &png(16, 16)).await;
     let unpublished = app.upload_ready(&jane, &png(20, 20)).await;
     app.create_article(&jane, "escarp", &[&id]).await;
     let removal = format!("/api/v1/media/{id}/removal");
@@ -1198,6 +1289,14 @@ async fn lock_waiters(pool: &PgPool) -> i64 {
     .unwrap()
 }
 
+async fn media_visibility(pool: &PgPool, id: &str) -> (String, bool) {
+    sqlx::query_as("SELECT visibility, released_at IS NOT NULL FROM media WHERE id = $1")
+        .bind(Uuid::parse_str(id).unwrap())
+        .fetch_one(pool)
+        .await
+        .unwrap()
+}
+
 #[sqlx::test(migrations = "../migrations")]
 async fn rejects_removals_after_a_concurrent_permission_revocation(pool: PgPool) {
     let app = Arc::new(TestApp::new(pool, Backend::local()));
@@ -1238,6 +1337,162 @@ async fn rejects_removals_after_a_concurrent_permission_revocation(pool: PgPool)
             .await
             .unwrap();
     assert_eq!(audited, 0);
+}
+
+#[sqlx::test(migrations = "../migrations")]
+async fn requires_an_explicit_release_with_a_license(pool: PgPool) {
+    let app = TestApp::new(pool, Backend::local());
+    let jane = app.sign_in("jane").await;
+    let john = app.sign_in("john").await;
+    let id = app.upload_ready(&jane, &png(16, 16)).await;
+    let pending = app.upload(&jane, "image/png", &png(8, 8)).await;
+    let pending = pending.json()["media"]["id"].as_str().unwrap().to_owned();
+    let path = format!("/api/v1/media/{id}");
+
+    let unreleased = app.create_article(&jane, "escarp", &[&id]).await;
+    assert_eq!(unreleased.status, StatusCode::CONFLICT);
+    assert_eq!(unreleased.error_code(), "media_not_released");
+    let unlicensed = app.release(&jane, &id).await;
+    assert_eq!(unlicensed.status, StatusCode::CONFLICT);
+    assert_eq!(unlicensed.error_code(), "media_license_required");
+
+    app.send_json(
+        Method::PATCH,
+        &path,
+        &jane,
+        &json!({ "license": "CC-BY-4.0" }),
+    )
+    .await;
+    let anonymous = app.release(&jane, &id).await;
+    assert_eq!(anonymous.error_code(), "media_attribution_required");
+    assert_eq!(anonymous.json()["error"]["details"]["field"], "creator");
+    app.send_json(
+        Method::PATCH,
+        &path,
+        &jane,
+        &json!({ "license": "public-domain" }),
+    )
+    .await;
+    let unsourced = app.release(&jane, &id).await;
+    assert_eq!(unsourced.error_code(), "media_attribution_required");
+    assert_eq!(unsourced.json()["error"]["details"]["field"], "source_url");
+
+    app.send_json(
+        Method::PATCH,
+        &path,
+        &jane,
+        &json!({ "license": "CC-BY-4.0", "creator": "Jane" }),
+    )
+    .await;
+    let released = app.release(&jane, &id).await;
+    assert_eq!(released.status, StatusCode::OK);
+    assert_eq!(released.header(CACHE_CONTROL), "no-store");
+    let repeated = app.release(&jane, &id).await;
+    assert_eq!(repeated.status, StatusCode::OK);
+    assert_eq!(
+        repeated.json()["media"]["released_at"],
+        released.json()["media"]["released_at"]
+    );
+    assert_eq!(app.release(&john, &id).await.status, StatusCode::NOT_FOUND);
+    assert_eq!(
+        app.release(&jane, &pending).await.error_code(),
+        "media_not_ready"
+    );
+    assert_eq!(app.get(&path, None).await.status, StatusCode::NOT_FOUND);
+
+    let created = app.create_article(&jane, "escarp", &[&id]).await;
+    assert_eq!(created.status, StatusCode::CREATED);
+    let public = app.get(&path, None).await;
+    assert_eq!(public.status, StatusCode::OK);
+    assert_eq!(
+        public.json()["media"]["attribution"]["license"],
+        "CC-BY-4.0"
+    );
+}
+
+#[sqlx::test(migrations = "../migrations")]
+async fn checks_the_release_inside_the_publication_transaction(pool: PgPool) {
+    let app = Arc::new(TestApp::new(pool, Backend::local()));
+    let jane = Arc::new(app.sign_in("jane").await);
+    let id = app.upload_released(&jane, &png(16, 16)).await;
+
+    let mut withdrawal = app.pool.begin().await.unwrap();
+    sqlx::query("UPDATE media SET released_at = NULL WHERE id = $1")
+        .bind(Uuid::parse_str(&id).unwrap())
+        .execute(&mut *withdrawal)
+        .await
+        .unwrap();
+    let publication = {
+        let (app, jane, id) = (Arc::clone(&app), Arc::clone(&jane), id.clone());
+        tokio::spawn(async move { app.create_article(&jane, "escarp", &[&id]).await })
+    };
+    wait_until(|| async { lock_waiters(&app.pool).await == 1 }).await;
+    withdrawal.commit().await.unwrap();
+    let publication = publication.await.unwrap();
+
+    assert_eq!(publication.status, StatusCode::CONFLICT);
+    assert_eq!(publication.error_code(), "media_not_released");
+    assert_eq!(
+        media_visibility(&app.pool, &id).await,
+        ("unpublished".to_owned(), false)
+    );
+    let articles: i64 = sqlx::query_scalar("SELECT count(*) FROM articles")
+        .fetch_one(&app.pool)
+        .await
+        .unwrap();
+    assert_eq!(articles, 0);
+}
+
+#[sqlx::test(migrations = "../migrations")]
+async fn publishes_released_media_from_parallel_revisions(pool: PgPool) {
+    let app = TestApp::new(pool, Backend::local());
+    let jane = app.sign_in("jane").await;
+    let id = app.upload_released(&jane, &png(16, 16)).await;
+    let media = [id.as_str()];
+
+    let (first, second) = tokio::join!(
+        app.create_article(&jane, "first", &media),
+        app.create_article(&jane, "second", &media)
+    );
+
+    assert_eq!(first.status, StatusCode::CREATED, "{:?}", first.bytes);
+    assert_eq!(second.status, StatusCode::CREATED, "{:?}", second.bytes);
+    assert_eq!(
+        media_visibility(&app.pool, &id).await,
+        ("public".to_owned(), true)
+    );
+    let references: i64 = sqlx::query_scalar("SELECT count(*) FROM article_revision_media")
+        .fetch_one(&app.pool)
+        .await
+        .unwrap();
+    assert_eq!(references, 2);
+}
+
+#[sqlx::test(migrations = "../migrations")]
+async fn serializes_release_withdrawals_with_publications(pool: PgPool) {
+    let app = TestApp::new(pool, Backend::local());
+    let jane = app.sign_in("jane").await;
+    let id = app.upload_released(&jane, &png(16, 16)).await;
+    let release = format!("/api/v1/media/{id}/release");
+    let media = [id.as_str()];
+
+    let (published, withdrawn) = tokio::join!(
+        app.create_article(&jane, "escarp", &media),
+        app.send(Method::DELETE, &release, Some(&jane), &[], Body::empty())
+    );
+
+    let state = media_visibility(&app.pool, &id).await;
+    match (published.status, withdrawn.status) {
+        (StatusCode::CREATED, StatusCode::CONFLICT) => {
+            assert_eq!(withdrawn.error_code(), "media_published");
+            assert_eq!(state, ("public".to_owned(), true));
+        }
+        (StatusCode::CONFLICT, StatusCode::OK) => {
+            assert_eq!(published.error_code(), "media_not_released");
+            assert_eq!(state, ("unpublished".to_owned(), false));
+        }
+        outcome => panic!("inconsistent outcome {outcome:?}"),
+    }
 }
 
 #[sqlx::test(migrations = "../migrations")]
