@@ -5,29 +5,19 @@ import Group from '@lucide/svelte/icons/group';
 import MessageSquare from '@lucide/svelte/icons/message-square';
 import PenTool from '@lucide/svelte/icons/pen-tool';
 import Ruler from '@lucide/svelte/icons/ruler';
+import type { StudioSession } from '../session/studio-session.svelte.ts';
 import type { MenuEntry } from '../ui/menu.ts';
+import { commandEntry } from './menus.ts';
 
-const GROUP_REASON = 'Groups and auto layout arrive with the group element.';
+export function listMoreTools(session: StudioSession): MenuEntry[] {
+	return [
+		commandEntry(session, 'group', { label: 'Group', icon: Group }),
+		commandEntry(session, 'add-auto-layout', { label: 'Auto layout', icon: Columns2 }),
+		...PLANNED_TOOLS
+	];
+}
 
-export const MORE_TOOLS: readonly MenuEntry[] = [
-	{
-		kind: 'action',
-		id: 'group',
-		label: 'Group',
-		icon: Group,
-		disabled: true,
-		reason: GROUP_REASON,
-		run: () => {}
-	},
-	{
-		kind: 'action',
-		id: 'auto-layout',
-		label: 'Auto layout',
-		icon: Columns2,
-		disabled: true,
-		reason: GROUP_REASON,
-		run: () => {}
-	},
+const PLANNED_TOOLS: readonly MenuEntry[] = [
 	{
 		kind: 'action',
 		id: 'pen',

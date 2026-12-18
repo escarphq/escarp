@@ -1,7 +1,6 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 
 import { SvelteMap } from 'svelte/reactivity';
-import { setFrame } from '#lib/features/documents/operations.ts';
 import type { Frame, NodeId } from '#lib/features/documents/types.ts';
 import { collectMovableFrames } from './actions.ts';
 import type { CanvasEditor } from './canvas-editor.svelte.ts';
@@ -25,7 +24,9 @@ import {
 	snapResizedBox,
 	type SnapContext
 } from './gestures.ts';
+import { frameOperations } from './grouping.ts';
 import { RESIZE_HANDLES, resizeBox, type ResizeHandle } from './resize.ts';
+import { pickBoxes } from './scope.ts';
 import type { Guide, RulerGuide } from './snapping.ts';
 import { translateFrames } from './transforms.ts';
 
@@ -183,6 +184,7 @@ export class CanvasInteraction {
 			if (gesture) this.#start(event, element, gesture);
 			return;
 		}
+		this.#editor.leaveScopeAt(point);
 		const hit = this.hitTest(point);
 		const gesture =
 			hit === undefined
@@ -296,8 +298,10 @@ export class CanvasInteraction {
 		const canvas = editor.layout
 			? { x: 0, y: 0, width: editor.layout.width, height: editor.layout.height }
 			: undefined;
+		const targets = pickBoxes(editor.boxes, editor.members);
+		const rulerGuides = editor.scoped ? [] : this.#readRulerGuides();
 		return {
-			lines: collectSnapTargets(editor.boxes, moving, canvas, this.#readRulerGuides()),
+			lines: collectSnapTargets(targets, moving, canvas, rulerGuides),
 			threshold: SNAP_DISTANCE / editor.screenScale,
 			gridSize: editor.gridSnapping ? GRID_SIZE : undefined
 		};
@@ -431,7 +435,8 @@ export class CanvasInteraction {
 	}
 
 	#frameTransaction(label: string, id: NodeId, frame: Frame) {
-		return { label, operations: [setFrame(id, this.#editor.breakpoint, frame)] };
+		const editor = this.#editor;
+		return { label, operations: frameOperations(editor.document, id, editor.breakpoint, frame) };
 	}
 
 	#moveTransaction(frames: ReadonlyMap<NodeId, Frame>, offset: Point) {

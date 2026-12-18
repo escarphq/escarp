@@ -6,7 +6,7 @@
 	import { TOOLS } from '../session/tools.ts';
 	import IconButton from '../ui/IconButton.svelte';
 	import MenuList from '../ui/MenuList.svelte';
-	import { MORE_TOOLS } from './more-tools.ts';
+	import { listMoreTools } from './more-tools.ts';
 
 	const session = getStudioSession();
 
@@ -62,7 +62,7 @@
 
 {#if moreAnchor}
 	<MenuList
-		entries={MORE_TOOLS}
+		entries={listMoreTools(session)}
 		label="More tools"
 		x={moreAnchor.x}
 		y={moreAnchor.y}

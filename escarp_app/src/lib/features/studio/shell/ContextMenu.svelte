@@ -3,7 +3,7 @@
 	import { getStudioSession, type ContextMenuRequest } from '../session/studio-session.svelte.ts';
 	import MenuList from '../ui/MenuList.svelte';
 	import { separator, type MenuEntry } from '../ui/menu.ts';
-	import { commandEntry, duplicateEntry, groupEntry, listClipboardEntries } from './menus.ts';
+	import { commandEntry, duplicateEntry, listClipboardEntries, listGroupEntries } from './menus.ts';
 
 	interface Props {
 		request: ContextMenuRequest;
@@ -40,7 +40,7 @@
 			entry('layer-backward'),
 			entry('layer-back'),
 			separator('element-2'),
-			groupEntry(session),
+			...listGroupEntries(session),
 			separator('element-3'),
 			entry('zoom-to-selection'),
 			{ ...entry('panel-layers', 'Show in layers'), checked: undefined },

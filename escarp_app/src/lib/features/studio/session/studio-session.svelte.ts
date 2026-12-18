@@ -150,6 +150,9 @@ export class StudioSession {
 
 	freeLayoutReason(): string {
 		const label = BREAKPOINT_LABELS[this.editor.breakpoint];
+		if (this.editor.scoped && this.editor.layoutMode !== 'inherited') {
+			return `This group arranges its elements on ${label}. Switch it to a free layout to position them.`;
+		}
 		return this.editor.layoutMode === 'inherited'
 			? `${label} inherits the Desktop layout. Edit positions on Desktop.`
 			: `${label} uses the reading flow. Free positioning needs a free layout.`;

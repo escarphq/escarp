@@ -65,14 +65,14 @@
 	const artboardLabel = $derived({
 		position: editor.viewport.toScreen({ x: 0, y: 0 }),
 		name: BREAKPOINT_LABELS[editor.breakpoint],
-		detail: editor.layout
-			? `${editor.stageWidth} px${editor.layoutMode === 'inherited' ? ' · scaled from Desktop' : ''}`
+		detail: editor.articleLayout
+			? `${editor.stageWidth} px${editor.articleLayoutMode === 'inherited' ? ' · scaled from Desktop' : ''}`
 			: `${editor.stageWidth} px · Reading flow`
 	});
 
 	const widthMismatch = $derived(
-		editor.layoutMode === 'own' && editor.layout
-			? findCanvasWidthMismatch(editor.breakpoint, editor.layout.width)
+		editor.articleLayoutMode === 'own' && editor.articleLayout
+			? findCanvasWidthMismatch(editor.breakpoint, editor.articleLayout.width)
 			: undefined
 	);
 
@@ -202,10 +202,14 @@
 		}
 		if (!element || editor.readerPreview) return;
 		const rect = element.getBoundingClientRect();
-		const targetId = interaction.hitTest({
-			x: event.clientX - rect.left,
-			y: event.clientY - rect.top
-		});
+		const point = { x: event.clientX - rect.left, y: event.clientY - rect.top };
+		const targetId = interaction.hitTest(point);
+		if (targetId !== undefined && editor.document.nodes[targetId]?.type === 'group') {
+			editor.enterScope(targetId);
+			const innerId = interaction.hitTest(point);
+			if (innerId !== undefined) editor.selection.replace([innerId]);
+			return;
+		}
 		if (targetId !== undefined && editor.can(targetId, 'editText')) {
 			session.startTextEdit(targetId, { x: event.clientX, y: event.clientY });
 		}
