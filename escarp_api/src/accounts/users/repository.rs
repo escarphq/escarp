@@ -28,6 +28,8 @@ pub(super) async fn insert_user(
     Ok(())
 }
 
+// Unverified addresses are not unique. Resolving an account by email address
+// must only consider verified rows.
 pub(super) async fn insert_primary_user_email(
     connection: &mut PgConnection,
     id: UserEmailId,
