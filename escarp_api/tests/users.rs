@@ -2,6 +2,8 @@
 
 #![allow(clippy::unwrap_used)]
 
+use std::borrow::Cow;
+
 use escarp_api::accounts::{
     CreateUserError, DisplayName, EmailAddress, IdentityId, NewUser, PublicProfile, Username,
     create_user, find_public_profile_by_username,
@@ -19,11 +21,8 @@ fn new_user(username: &str, email: &str) -> NewUser {
     }
 }
 
-fn database_error_code(error: sqlx::Error) -> String {
-    match error {
-        sqlx::Error::Database(error) => error.code().unwrap_or_default().into_owned(),
-        other => panic!("expected a database error, got {other:?}"),
-    }
+fn database_error_code(error: &sqlx::Error) -> Option<String> {
+    error.as_database_error()?.code().map(Cow::into_owned)
 }
 
 // Bots have no creation operation yet.
@@ -121,7 +120,10 @@ async fn database_rejects_non_lowercase_usernames(pool: PgPool) {
             .await
             .unwrap_err();
 
-    assert_eq!(database_error_code(error), CHECK_VIOLATION);
+    assert_eq!(
+        database_error_code(&error).as_deref(),
+        Some(CHECK_VIOLATION)
+    );
 }
 
 #[sqlx::test(migrations = "../migrations")]
@@ -209,24 +211,33 @@ async fn accounts_require_a_user_identity(pool: PgPool) {
         .execute(&pool)
         .await
         .unwrap_err();
-    assert_eq!(database_error_code(missing_identity), FOREIGN_KEY_VIOLATION);
+    assert_eq!(
+        database_error_code(&missing_identity).as_deref(),
+        Some(FOREIGN_KEY_VIOLATION)
+    );
 
     let bot_id = insert_bot_identity(&pool, "archivist").await;
 
-    let bot_account = sqlx::query("INSERT INTO users (id) VALUES ($1)")
+    let bot_error = sqlx::query("INSERT INTO users (id) VALUES ($1)")
         .bind(bot_id)
         .execute(&pool)
         .await
         .unwrap_err();
-    assert_eq!(database_error_code(bot_account), FOREIGN_KEY_VIOLATION);
+    assert_eq!(
+        database_error_code(&bot_error).as_deref(),
+        Some(FOREIGN_KEY_VIOLATION)
+    );
 
-    let disguised_bot_account =
+    let disguised_bot_error =
         sqlx::query("INSERT INTO users (id, identity_kind) VALUES ($1, 'bot')")
             .bind(bot_id)
             .execute(&pool)
             .await
             .unwrap_err();
-    assert_eq!(database_error_code(disguised_bot_account), CHECK_VIOLATION);
+    assert_eq!(
+        database_error_code(&disguised_bot_error).as_deref(),
+        Some(CHECK_VIOLATION)
+    );
 }
 
 #[sqlx::test(migrations = "../migrations")]
@@ -241,7 +252,10 @@ async fn emails_require_an_account(pool: PgPool) {
     .await
     .unwrap_err();
 
-    assert_eq!(database_error_code(error), FOREIGN_KEY_VIOLATION);
+    assert_eq!(
+        database_error_code(&error).as_deref(),
+        Some(FOREIGN_KEY_VIOLATION)
+    );
 }
 
 #[sqlx::test(migrations = "../migrations")]
