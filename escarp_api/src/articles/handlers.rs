@@ -12,7 +12,7 @@ use axum::{
         header::{CACHE_CONTROL, LOCATION},
     },
     response::{IntoResponse, Response},
-    routing::{get, post},
+    routing::get,
 };
 use escarp_core::document::Document;
 use serde::{Deserialize, de::DeserializeOwned};
@@ -20,13 +20,16 @@ use serde_json::Value;
 use uuid::Uuid;
 
 use super::{
-    ArticleLookup, ArticleRevision, ArticleSlug, Publication, RevisionId, RevisionPageSize,
+    ArticleCursor, ArticleLookup, ArticleRevision, ArticleSlug, PageSize, Publication, RevisionId,
     RevisionSummary,
     caching::respond_with_public_json,
     check_publishing_allowance, create_article,
     errors::{reject_document, reject_request_body},
-    find_article, find_revision, list_revisions, publish_revision,
-    responses::{ArticleResponse, RevisionListResponse},
+    find_article, find_random_article, find_revision, list_articles, list_revisions,
+    publish_revision,
+    responses::{
+        ArticleListResponse, ArticleResponse, RandomArticleResponse, RevisionListResponse,
+    },
 };
 use crate::{accounts::CsrfProtectedSession, error::ApiError, state::AppState};
 
@@ -38,8 +41,9 @@ pub(crate) fn routes() -> Router<AppState> {
     Router::new()
         .route(
             "/api/v1/articles",
-            post(create_article_from_request.layer(write_limit)),
+            get(list_published_articles).post(create_article_from_request.layer(write_limit)),
         )
+        .route("/api/v1/articles/random", get(get_random_article))
         .route("/api/v1/articles/{article}", get(get_article))
         .route(
             "/api/v1/articles/{article}/revisions",
@@ -52,7 +56,7 @@ pub(crate) fn routes() -> Router<AppState> {
 }
 
 #[derive(Deserialize)]
-struct RevisionListQuery {
+struct PageQuery {
     cursor: Option<String>,
     limit: Option<String>,
 }
@@ -106,13 +110,11 @@ async fn get_article_revision(
 async fn list_article_revisions(
     State(state): State<AppState>,
     path: Result<Path<String>, PathRejection>,
-    query: Result<Query<RevisionListQuery>, QueryRejection>,
+    query: Result<Query<PageQuery>, QueryRejection>,
     headers: HeaderMap,
 ) -> Result<Response, ApiError> {
     let article = parse_article_path(path)?;
-    let Query(query) = query.map_err(|_| {
-        ApiError::invalid_request("invalid_query", "the query parameters are malformed")
-    })?;
+    let Query(query) = parse_page_query(query)?;
     let cursor = query
         .cursor
         .map(|cursor| Uuid::try_parse(&cursor).map(RevisionId::from))
@@ -120,19 +122,62 @@ async fn list_article_revisions(
         .map_err(|_| {
             ApiError::invalid_request("invalid_cursor", "cursor must be a revision identifier")
         })?;
-    let page_size = match query.limit {
-        None => RevisionPageSize::default(),
-        Some(limit) => limit
-            .parse()
-            .ok()
-            .and_then(|limit| RevisionPageSize::new(limit).ok())
-            .ok_or_else(|| {
-                ApiError::invalid_request("invalid_limit", "limit must be between 1 and 100")
-            })?,
-    };
+    let page_size = parse_page_size(query.limit.as_deref())?;
 
     let page = list_revisions(&state.db, &article, cursor, page_size).await?;
     respond_with_public_json(&headers, &RevisionListResponse::from(&page))
+}
+
+async fn list_published_articles(
+    State(state): State<AppState>,
+    query: Result<Query<PageQuery>, QueryRejection>,
+    headers: HeaderMap,
+) -> Result<Response, ApiError> {
+    let Query(query) = parse_page_query(query)?;
+    let cursor = query
+        .cursor
+        .as_deref()
+        .map(ArticleCursor::parse)
+        .transpose()
+        .map_err(|error| ApiError::invalid_request("invalid_cursor", error))?;
+    let page_size = parse_page_size(query.limit.as_deref())?;
+
+    let page = list_articles(&state.db, cursor, page_size)
+        .await
+        .map_err(ApiError::internal)?;
+    respond_with_public_json(&headers, &ArticleListResponse::from(&page))
+}
+
+async fn get_random_article(State(state): State<AppState>) -> Result<Response, ApiError> {
+    let article = find_random_article(&state.db)
+        .await
+        .map_err(ApiError::internal)?;
+    let response = match article {
+        Some(article) => Json(RandomArticleResponse::from(&article)).into_response(),
+        None => ApiError::NotFound.into_response(),
+    };
+    Ok(([(CACHE_CONTROL, NO_STORE)], response).into_response())
+}
+
+fn parse_page_query(
+    query: Result<Query<PageQuery>, QueryRejection>,
+) -> Result<Query<PageQuery>, ApiError> {
+    query.map_err(|_| {
+        ApiError::invalid_request("invalid_query", "the query parameters are malformed")
+    })
+}
+
+fn parse_page_size(limit: Option<&str>) -> Result<PageSize, ApiError> {
+    let Some(limit) = limit else {
+        return Ok(PageSize::default());
+    };
+    limit
+        .parse()
+        .ok()
+        .and_then(|limit| PageSize::new(limit).ok())
+        .ok_or_else(|| {
+            ApiError::invalid_request("invalid_limit", "limit must be between 1 and 100")
+        })
 }
 
 async fn create_article_from_request(
@@ -150,7 +195,7 @@ async fn create_article_from_request(
     let _document_write = state.articles.begin_document_write()?;
     let request: CreateArticleRequest =
         read_write_request(request, &state, "slug, summary and document").await?;
-    let slug = ArticleSlug::parse(&request.slug)
+    let slug = ArticleSlug::parse_for_new_article(&request.slug)
         .map_err(|error| ApiError::invalid_request("invalid_slug", error))?;
     let summary = parse_summary(&request.summary)?;
     let document = parse_document(request.document)?;

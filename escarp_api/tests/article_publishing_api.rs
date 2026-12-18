@@ -420,6 +420,11 @@ async fn rejects_invalid_requests_with_stable_codes(pool: PgPool) {
             None,
         ),
         (
+            json!({ "slug": "random", "summary": "", "document": valid }),
+            "invalid_slug",
+            None,
+        ),
+        (
             json!({ "slug": "escarp", "summary": "Line\nbreak", "document": valid }),
             "invalid_summary",
             None,

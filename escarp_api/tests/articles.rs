@@ -16,10 +16,10 @@ use escarp_api::{
     accounts::IdentityId,
     app::build_router,
     articles::{
-        ArticleId, ArticleLookup, ArticleSlug, ArticleSlugError, ArticleTitleError,
-        CreateArticleError, FindArticleError, PublishRevisionError, PublishedRevision,
-        PublishingLimits, RevisionId, RevisionPageSize, RevisionSummary, create_article,
-        find_article, find_revision, list_revisions, publish_revision,
+        ArticleCursor, ArticleId, ArticleLookup, ArticleSlug, ArticleSlugError, ArticleTitleError,
+        CreateArticleError, FindArticleError, PageSize, PublishRevisionError, PublishedRevision,
+        PublishingLimits, RevisionId, RevisionSummary, create_article, find_article,
+        find_random_article, find_revision, list_articles, list_revisions, publish_revision,
     },
     client_ip::TrustedProxies,
     config::{ArticleConfig, EmailVerificationConfig, RegistrationConfig, SessionConfig},
@@ -269,6 +269,7 @@ async fn slugs_must_not_resemble_identifiers(pool: PgPool) {
         "Escarp".to_owned(),
         "a--b".to_owned(),
         "a".repeat(101),
+        "random".to_owned(),
     ] {
         let error = sqlx::query(
             "INSERT INTO articles (id, slug, title, head_revision_id) VALUES ($1, $2, 'Title', $3)",
@@ -621,7 +622,7 @@ async fn lists_revisions_newest_first_with_cursor_pagination(pool: PgPool) {
         expected.push(head.revision_id);
     }
     expected.reverse();
-    let page_size = RevisionPageSize::new(2).unwrap();
+    let page_size = PageSize::new(2).unwrap();
 
     let mut listed = Vec::new();
     let mut cursor = None;
@@ -645,14 +646,9 @@ async fn lists_revisions_newest_first_with_cursor_pagination(pool: PgPool) {
     assert_eq!(listed, expected);
     assert_eq!(pages, 3);
 
-    let all = list_revisions(
-        &pool,
-        &by_slug("escarp"),
-        None,
-        RevisionPageSize::new(5).unwrap(),
-    )
-    .await
-    .unwrap();
+    let all = list_revisions(&pool, &by_slug("escarp"), None, PageSize::new(5).unwrap())
+        .await
+        .unwrap();
     assert_eq!(all.revisions.len(), 5);
     assert_eq!(all.next_cursor, None);
     assert_eq!(all.revisions[0].parent_id, Some(expected[1]));
@@ -662,6 +658,163 @@ async fn lists_revisions_newest_first_with_cursor_pagination(pool: PgPool) {
         list_revisions(&pool, &by_slug("missing"), None, page_size).await,
         Err(FindArticleError::NotFound)
     ));
+}
+
+#[sqlx::test(migrations = "../migrations")]
+async fn lists_revisions_with_the_current_head_on_every_page(pool: PgPool) {
+    let author = insert_author(&pool, "jane").await;
+    let created = create(&pool, author, "escarp").await;
+    let renamed = publish_revision(
+        &pool,
+        &by_slug("escarp"),
+        created.revision_id,
+        author,
+        &document("Escarp Encyclopedia", "Renamed."),
+        &summary("Rename"),
+        &default_limits(),
+    )
+    .await
+    .unwrap();
+    let page_size = PageSize::new(1).unwrap();
+
+    let first = list_revisions(&pool, &by_slug("escarp"), None, page_size)
+        .await
+        .unwrap();
+    let second = list_revisions(&pool, &by_slug("escarp"), first.next_cursor, page_size)
+        .await
+        .unwrap();
+
+    for page in [&first, &second] {
+        assert_eq!(page.head_revision_id, renamed.revision_id);
+        assert_eq!(page.title, "Escarp Encyclopedia");
+    }
+    assert_eq!(second.revisions[0].id, created.revision_id);
+    assert_eq!(second.next_cursor, None);
+}
+
+async fn set_updated_at(pool: &PgPool, article: ArticleId, timestamp: &str) {
+    sqlx::query("UPDATE articles SET updated_at = $2::timestamptz WHERE id = $1")
+        .bind(article)
+        .bind(timestamp)
+        .execute(pool)
+        .await
+        .unwrap();
+}
+
+#[sqlx::test(migrations = "../migrations")]
+async fn lists_articles_by_latest_update_with_cursor_pagination(pool: PgPool) {
+    let author = insert_author(&pool, "jane").await;
+    let mut tied = Vec::new();
+    for article_slug in ["alpha", "beta", "gamma"] {
+        let article = create(&pool, author, article_slug).await;
+        set_updated_at(&pool, article.article_id, "2026-12-18 10:00:00.123456+00").await;
+        tied.push(article.article_id);
+    }
+    let older = create(&pool, author, "delta").await;
+    set_updated_at(&pool, older.article_id, "2026-12-18 10:00:00.123455+00").await;
+    let newer = create(&pool, author, "epsilon").await;
+    set_updated_at(&pool, newer.article_id, "2026-12-18 10:00:00.123457+00").await;
+    tied.sort_by_key(|id| std::cmp::Reverse(id.as_uuid()));
+    let mut expected = vec![newer.article_id];
+    expected.extend(tied);
+    expected.push(older.article_id);
+    let page_size = PageSize::new(2).unwrap();
+
+    let mut listed = Vec::new();
+    let mut cursor = None;
+    let mut pages = 0;
+    loop {
+        let page = list_articles(&pool, cursor, page_size).await.unwrap();
+        pages += 1;
+        listed.extend(page.articles.iter().map(|article| article.article_id));
+        match page.next_cursor {
+            Some(next) => {
+                assert_eq!(page.articles.len(), 2);
+                let reparsed = ArticleCursor::parse(&next.to_string()).unwrap();
+                cursor = Some(reparsed);
+            }
+            None => break,
+        }
+    }
+
+    assert_eq!(listed, expected);
+    assert_eq!(pages, 3);
+}
+
+#[sqlx::test(migrations = "../migrations")]
+async fn lists_articles_with_their_current_head_revision(pool: PgPool) {
+    let jane = insert_author(&pool, "jane").await;
+    let john = insert_author(&pool, "john").await;
+    let created = create(&pool, jane, "escarp").await;
+    let edited = publish_revision(
+        &pool,
+        &by_slug("escarp"),
+        created.revision_id,
+        john,
+        &document("Escarp Encyclopedia", "Edited."),
+        &summary("Rename"),
+        &default_limits(),
+    )
+    .await
+    .unwrap();
+    let other = create(&pool, jane, "other").await;
+    set_updated_at(&pool, other.article_id, "2000-01-01 00:00:00+00").await;
+
+    let page = list_articles(&pool, None, PageSize::default())
+        .await
+        .unwrap();
+
+    assert_eq!(page.next_cursor, None);
+    assert_eq!(page.articles.len(), 2);
+    let article = &page.articles[0];
+    assert_eq!(article.article_id, created.article_id);
+    assert_eq!(article.slug, "escarp");
+    assert_eq!(article.title, "Escarp Encyclopedia");
+    assert_eq!(article.revision.id, edited.revision_id);
+    assert_eq!(article.revision.parent_id, Some(created.revision_id));
+    assert_eq!(article.revision.author.username, "john");
+    assert_eq!(article.revision.summary, "Rename");
+    assert_eq!(article.updated_at, article.revision.created_at);
+    let root = list_revisions(
+        &pool,
+        &by_slug("escarp"),
+        Some(edited.revision_id),
+        PageSize::default(),
+    )
+    .await
+    .unwrap();
+    assert_eq!(article.created_at, root.revisions[0].created_at);
+    assert_eq!(page.articles[1].article_id, other.article_id);
+    assert_eq!(page.articles[1].updated_at, "2000-01-01T00:00:00Z");
+}
+
+#[sqlx::test(migrations = "../migrations")]
+async fn finds_no_articles_in_an_empty_encyclopedia(pool: PgPool) {
+    let page = list_articles(&pool, None, PageSize::default())
+        .await
+        .unwrap();
+    assert!(page.articles.is_empty());
+    assert_eq!(page.next_cursor, None);
+    assert_eq!(find_random_article(&pool).await.unwrap(), None);
+}
+
+#[sqlx::test(migrations = "../migrations")]
+async fn picks_random_articles_on_both_sides_of_the_random_point(pool: PgPool) {
+    let author = insert_author(&pool, "jane").await;
+    let only = create(&pool, author, "escarp").await;
+
+    for random_key in [0.0, 0.999_999_999] {
+        sqlx::query("UPDATE articles SET random_key = $1")
+            .bind(random_key)
+            .execute(&pool)
+            .await
+            .unwrap();
+        for _ in 0..5 {
+            let article = find_random_article(&pool).await.unwrap().unwrap();
+            assert_eq!(article.article_id, only.article_id);
+            assert_eq!(article.slug, "escarp");
+        }
+    }
 }
 
 fn router(pool: PgPool) -> Router {
@@ -859,6 +1012,176 @@ async fn serves_revision_lists(pool: PgPool) {
         json!(created.revision_id.as_uuid())
     );
     assert_eq!(second["next_cursor"], Value::Null);
+    for page in [&body, &second] {
+        assert_eq!(
+            page["head_revision_id"],
+            json!(edited.revision_id.as_uuid())
+        );
+        assert_eq!(page["title"], "Escarp");
+    }
+}
+
+#[sqlx::test(migrations = "../migrations")]
+async fn serves_article_lists(pool: PgPool) {
+    let author = insert_author(&pool, "jane").await;
+    let older = create(&pool, author, "older").await;
+    set_updated_at(&pool, older.article_id, "2026-01-01 00:00:00+00").await;
+    let newer = create(&pool, author, "newer").await;
+    let router = router(pool.clone());
+
+    let first = get(&router, "/api/v1/articles?limit=1", None).await;
+    assert_eq!(first.status, StatusCode::OK);
+    assert_eq!(first.headers[CONTENT_TYPE], "application/json");
+    assert_eq!(first.headers[CACHE_CONTROL], "public, max-age=60");
+    let etag = first.headers[ETAG].to_str().unwrap().to_owned();
+    let body = first.json();
+    let created_at = body["articles"][0]["created_at"].clone();
+    let next_cursor = body["next_cursor"].as_str().unwrap().to_owned();
+    assert_eq!(
+        body,
+        json!({
+            "articles": [{
+                "id": newer.article_id.as_uuid(),
+                "slug": "newer",
+                "title": "Escarp",
+                "created_at": created_at,
+                "updated_at": created_at,
+                "revision": {
+                    "id": newer.revision_id.as_uuid(),
+                    "parent_id": null,
+                    "author": { "id": author.as_uuid(), "username": "jane" },
+                    "summary": "Create article",
+                    "created_at": created_at
+                }
+            }],
+            "next_cursor": next_cursor
+        })
+    );
+
+    let cached = get(&router, "/api/v1/articles?limit=1", Some(&etag)).await;
+    assert_eq!(cached.status, StatusCode::NOT_MODIFIED);
+
+    let second = get(
+        &router,
+        &format!("/api/v1/articles?limit=1&cursor={next_cursor}"),
+        None,
+    )
+    .await
+    .json();
+    assert_eq!(
+        second["articles"][0]["id"],
+        json!(older.article_id.as_uuid())
+    );
+    assert_eq!(second["articles"][0]["updated_at"], "2026-01-01T00:00:00Z");
+    assert_eq!(second["next_cursor"], Value::Null);
+
+    publish(&pool, &older, author, "Edited.").await.unwrap();
+    let reordered = get(&router, "/api/v1/articles?limit=1", Some(&etag)).await;
+    assert_eq!(reordered.status, StatusCode::OK);
+    assert_eq!(
+        reordered.json()["articles"][0]["id"],
+        json!(older.article_id.as_uuid())
+    );
+}
+
+#[sqlx::test(migrations = "../migrations")]
+async fn serves_empty_article_lists(pool: PgPool) {
+    let response = get(&router(pool), "/api/v1/articles", None).await;
+
+    assert_eq!(response.status, StatusCode::OK);
+    assert_eq!(response.headers[CACHE_CONTROL], "public, max-age=60");
+    assert_eq!(
+        response.json(),
+        json!({ "articles": [], "next_cursor": null })
+    );
+}
+
+#[sqlx::test(migrations = "../migrations")]
+async fn rejects_invalid_article_list_parameters(pool: PgPool) {
+    let author = insert_author(&pool, "jane").await;
+    let created = create(&pool, author, "escarp").await;
+    let router = router(pool);
+    let id = created.article_id.as_uuid().simple();
+
+    for (query, code) in [
+        ("limit=0", "invalid_limit"),
+        ("limit=101", "invalid_limit"),
+        ("limit=-1", "invalid_limit"),
+        ("limit=ten", "invalid_limit"),
+        ("limit=1&limit=2", "invalid_query"),
+        ("cursor=", "invalid_cursor"),
+        ("cursor=escarp", "invalid_cursor"),
+        ("cursor=1797552000123456", "invalid_cursor"),
+        ("cursor=1797552000123456.escarp", "invalid_cursor"),
+        (&format!("cursor=-1.{id}"), "invalid_cursor"),
+        (
+            &format!("cursor=9223372036854775807.{id}"),
+            "invalid_cursor",
+        ),
+    ] {
+        let response = get(&router, &format!("/api/v1/articles?{query}"), None).await;
+        assert_eq!(response.status, StatusCode::BAD_REQUEST, "{query}");
+        assert_eq!(response.json()["error"]["code"], code, "{query}");
+    }
+}
+
+#[sqlx::test(migrations = "../migrations")]
+async fn serves_random_articles_without_caching(pool: PgPool) {
+    let author = insert_author(&pool, "jane").await;
+    let mut created = Vec::new();
+    for article_slug in ["alpha", "beta", "gamma"] {
+        created.push(create(&pool, author, article_slug).await.article_id);
+    }
+    let router = router(pool);
+
+    for _ in 0..10 {
+        let response = get(&router, "/api/v1/articles/random", None).await;
+        assert_eq!(response.status, StatusCode::OK);
+        assert_eq!(response.headers[CACHE_CONTROL], "no-store");
+        assert!(!response.headers.contains_key(ETAG));
+        let body = response.json();
+        let article = body["article"].as_object().unwrap();
+        assert_eq!(article.len(), 2);
+        let id = ArticleId::from(uuid::Uuid::try_parse(article["id"].as_str().unwrap()).unwrap());
+        let position = created.iter().position(|created| *created == id).unwrap();
+        assert_eq!(article["slug"], ["alpha", "beta", "gamma"][position]);
+    }
+}
+
+#[sqlx::test(migrations = "../migrations")]
+async fn answers_random_requests_without_articles_with_not_found(pool: PgPool) {
+    let response = get(&router(pool), "/api/v1/articles/random", None).await;
+
+    assert_eq!(response.status, StatusCode::NOT_FOUND);
+    assert_eq!(response.headers[CACHE_CONTROL], "no-store");
+    assert_eq!(response.json()["error"]["code"], "not_found");
+}
+
+#[sqlx::test(migrations = "../migrations")]
+async fn keeps_existing_articles_with_reserved_slugs_reachable(pool: PgPool) {
+    sqlx::query("ALTER TABLE articles DROP CONSTRAINT articles_slug_not_reserved_check")
+        .execute(&pool)
+        .await
+        .unwrap();
+    let author = insert_author(&pool, "jane").await;
+    let legacy = create(&pool, author, "random").await;
+    let router = router(pool);
+
+    let random = get(&router, "/api/v1/articles/random", None).await.json();
+    assert_eq!(random["article"]["slug"], "random");
+    let by_identifier = get(
+        &router,
+        &format!("/api/v1/articles/{}", legacy.article_id.as_uuid()),
+        None,
+    )
+    .await;
+    assert_eq!(by_identifier.status, StatusCode::OK);
+    let revisions = get(&router, "/api/v1/articles/random/revisions", None).await;
+    assert_eq!(revisions.status, StatusCode::OK);
+    assert_eq!(
+        revisions.json()["head_revision_id"],
+        json!(legacy.revision_id.as_uuid())
+    );
 }
 
 #[sqlx::test(migrations = "../migrations")]

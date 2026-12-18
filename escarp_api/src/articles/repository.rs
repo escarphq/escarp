@@ -6,8 +6,8 @@ use sqlx::{PgConnection, PgPool};
 use uuid::Uuid;
 
 use super::{
-    ArticleId, ArticleLookup, ArticleSlug, ArticleTitle, PublishingLimits, RevisionAuthor,
-    RevisionId, RevisionMetadata, RevisionSummary,
+    ArticleCursor, ArticleId, ArticleLookup, ArticleSlug, ArticleSummary, ArticleTitle,
+    PublishingLimits, RandomArticle, RevisionAuthor, RevisionId, RevisionMetadata, RevisionSummary,
 };
 use crate::{accounts::IdentityId, database::violated_unique_constraint};
 
@@ -62,6 +62,38 @@ impl From<RevisionRow> for RevisionMetadata {
             },
             summary: row.summary,
             created_at: row.created_at,
+        }
+    }
+}
+
+#[derive(sqlx::FromRow)]
+pub(super) struct ArticleHeadRow {
+    pub(super) id: ArticleId,
+    pub(super) head_revision_id: RevisionId,
+    pub(super) title: String,
+}
+
+#[derive(sqlx::FromRow)]
+pub(super) struct ArticleSummaryRow {
+    pub(super) article_id: ArticleId,
+    slug: String,
+    title: String,
+    article_created_at: String,
+    article_updated_at: String,
+    pub(super) updated_at_micros: i64,
+    #[sqlx(flatten)]
+    revision: RevisionRow,
+}
+
+impl From<ArticleSummaryRow> for ArticleSummary {
+    fn from(row: ArticleSummaryRow) -> Self {
+        Self {
+            article_id: row.article_id,
+            slug: row.slug,
+            title: row.title,
+            created_at: row.article_created_at,
+            updated_at: row.article_updated_at,
+            revision: RevisionMetadata::from(row.revision),
         }
     }
 }
@@ -220,16 +252,81 @@ fn lookup_keys(lookup: &ArticleLookup) -> (Option<ArticleId>, Option<&str>) {
     }
 }
 
-pub(super) async fn find_article_id(
-    pool: &PgPool,
+pub(super) async fn find_article_head(
+    connection: &mut PgConnection,
     lookup: &ArticleLookup,
-) -> Result<Option<ArticleId>, sqlx::Error> {
+) -> Result<Option<ArticleHeadRow>, sqlx::Error> {
     let (id, slug) = lookup_keys(lookup);
-    sqlx::query_scalar("SELECT id FROM articles WHERE id = $1 OR slug = $2")
+    sqlx::query_as("SELECT id, head_revision_id, title FROM articles WHERE id = $1 OR slug = $2")
         .bind(id)
         .bind(slug)
-        .fetch_optional(pool)
+        .fetch_optional(connection)
         .await
+}
+
+pub(super) async fn list_articles(
+    pool: &PgPool,
+    after: Option<ArticleCursor>,
+    limit: i64,
+) -> Result<Vec<ArticleSummaryRow>, sqlx::Error> {
+    sqlx::query_as(
+        "SELECT articles.id AS article_id,
+                articles.slug,
+                articles.title,
+                to_char(articles.created_at AT TIME ZONE 'UTC',
+                        'YYYY-MM-DD\"T\"HH24:MI:SS\"Z\"') AS article_created_at,
+                to_char(articles.updated_at AT TIME ZONE 'UTC',
+                        'YYYY-MM-DD\"T\"HH24:MI:SS\"Z\"') AS article_updated_at,
+                (extract(epoch FROM articles.updated_at) * 1000000)::int8 AS updated_at_micros,
+                article_revisions.id,
+                article_revisions.parent_revision_id,
+                article_revisions.author_identity_id,
+                identities.username AS author_username,
+                article_revisions.summary,
+                to_char(article_revisions.created_at AT TIME ZONE 'UTC',
+                        'YYYY-MM-DD\"T\"HH24:MI:SS\"Z\"') AS created_at
+         FROM articles
+         JOIN article_revisions
+             ON article_revisions.article_id = articles.id
+            AND article_revisions.id = articles.head_revision_id
+         JOIN identities ON identities.id = article_revisions.author_identity_id
+         WHERE (articles.updated_at, articles.id) < (
+             COALESCE('epoch'::timestamptz + $1 * interval '1 microsecond', 'infinity'),
+             $2
+         )
+         ORDER BY articles.updated_at DESC, articles.id DESC
+         LIMIT $3",
+    )
+    .bind(after.map(|cursor| cursor.updated_at_micros))
+    .bind(after.map_or(Uuid::max(), |cursor| cursor.article_id.as_uuid()))
+    .bind(limit)
+    .fetch_all(pool)
+    .await
+}
+
+pub(super) async fn find_random_article(
+    pool: &PgPool,
+) -> Result<Option<RandomArticle>, sqlx::Error> {
+    let article: Option<(ArticleId, String)> = sqlx::query_as(
+        "SELECT article_id, slug
+         FROM (
+             (SELECT id AS article_id, slug, 0 AS pass
+              FROM articles
+              WHERE random_key >= (SELECT random())
+              ORDER BY random_key
+              LIMIT 1)
+             UNION ALL
+             (SELECT id AS article_id, slug, 1 AS pass
+              FROM articles
+              ORDER BY random_key
+              LIMIT 1)
+         ) AS candidates
+         ORDER BY pass
+         LIMIT 1",
+    )
+    .fetch_optional(pool)
+    .await?;
+    Ok(article.map(|(article_id, slug)| RandomArticle { article_id, slug }))
 }
 
 pub(super) async fn find_article_revision(
@@ -264,7 +361,7 @@ pub(super) async fn find_article_revision(
 }
 
 pub(super) async fn list_revisions(
-    pool: &PgPool,
+    connection: &mut PgConnection,
     article: ArticleId,
     before: Option<RevisionId>,
     limit: i64,
@@ -286,6 +383,6 @@ pub(super) async fn list_revisions(
     .bind(article)
     .bind(before.map_or(Uuid::max(), |revision| revision.as_uuid()))
     .bind(limit)
-    .fetch_all(pool)
+    .fetch_all(connection)
     .await
 }

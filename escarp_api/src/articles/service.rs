@@ -6,10 +6,10 @@ use sqlx::{PgConnection, PgPool};
 use uuid::Uuid;
 
 use super::{
-    ArticleId, ArticleLookup, ArticleRevision, ArticleSlug, ArticleTitle, ArticleTitleError,
-    Publication, PublishedRevision, PublishingAllowanceError, PublishingLimitExceeded,
-    PublishingLimits, RevisionId, RevisionMetadata, RevisionPage, RevisionPageSize,
-    RevisionSummary,
+    ArticleCursor, ArticleId, ArticleLookup, ArticlePage, ArticleRevision, ArticleSlug,
+    ArticleSummary, ArticleTitle, ArticleTitleError, PageSize, Publication, PublishedRevision,
+    PublishingAllowanceError, PublishingLimitExceeded, PublishingLimits, RandomArticle, RevisionId,
+    RevisionMetadata, RevisionPage, RevisionSummary,
     limits::reserve_publication,
     repository::{self, InsertArticleError, NewRevision},
 };
@@ -309,30 +309,62 @@ pub async fn list_revisions(
     db: &PgPool,
     article: &ArticleLookup,
     before: Option<RevisionId>,
-    page_size: RevisionPageSize,
+    page_size: PageSize,
 ) -> Result<RevisionPage, FindArticleError> {
-    let article_id = repository::find_article_id(db, article)
+    let mut transaction = db.begin().await?;
+    sqlx::query("SET TRANSACTION ISOLATION LEVEL REPEATABLE READ, READ ONLY")
+        .execute(&mut *transaction)
+        .await?;
+    let head = repository::find_article_head(&mut transaction, article)
         .await?
         .ok_or(FindArticleError::NotFound)?;
-    let limit = i64::from(page_size.get()) + 1;
-    let page_size = usize::from(page_size.get());
-    let mut revisions: Vec<RevisionMetadata> =
-        repository::list_revisions(db, article_id, before, limit)
-            .await?
-            .into_iter()
-            .map(RevisionMetadata::from)
-            .collect();
+    let rows =
+        repository::list_revisions(&mut transaction, head.id, before, fetch_limit(page_size))
+            .await?;
+    transaction.commit().await?;
 
-    let next_cursor = if revisions.len() > page_size {
-        revisions.truncate(page_size);
-        revisions.last().map(|revision| revision.id)
-    } else {
-        None
-    };
+    let mut revisions: Vec<RevisionMetadata> =
+        rows.into_iter().map(RevisionMetadata::from).collect();
+    let next_cursor = truncate_to_page(&mut revisions, page_size).map(|revision| revision.id);
     Ok(RevisionPage {
+        head_revision_id: head.head_revision_id,
+        title: head.title,
         revisions,
         next_cursor,
     })
+}
+
+pub async fn list_articles(
+    db: &PgPool,
+    after: Option<ArticleCursor>,
+    page_size: PageSize,
+) -> Result<ArticlePage, sqlx::Error> {
+    let mut rows = repository::list_articles(db, after, fetch_limit(page_size)).await?;
+    let next_cursor = truncate_to_page(&mut rows, page_size).map(|row| ArticleCursor {
+        updated_at_micros: row.updated_at_micros,
+        article_id: row.article_id,
+    });
+    Ok(ArticlePage {
+        articles: rows.into_iter().map(ArticleSummary::from).collect(),
+        next_cursor,
+    })
+}
+
+pub async fn find_random_article(db: &PgPool) -> Result<Option<RandomArticle>, sqlx::Error> {
+    repository::find_random_article(db).await
+}
+
+fn fetch_limit(page_size: PageSize) -> i64 {
+    i64::from(page_size.get()) + 1
+}
+
+fn truncate_to_page<T>(items: &mut Vec<T>, page_size: PageSize) -> Option<&T> {
+    let page_size = usize::from(page_size.get());
+    if items.len() <= page_size {
+        return None;
+    }
+    items.truncate(page_size);
+    items.last()
 }
 
 fn parse_stored_document(
