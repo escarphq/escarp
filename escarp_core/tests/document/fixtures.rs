@@ -121,14 +121,14 @@ pub fn article() -> Value {
                 }
             },
             PAPER: { "csl": { "type": "article-journal", "title": "Open Knowledge" } }
-        },
-        "layouts": {}
+        }
     })
 }
 
 pub fn article_with_wide_layout() -> Value {
     let mut document = article();
-    document["layouts"] = json!({ "wide": { "width": 1200, "height": 2400 } });
+    document["nodes"][ARTICLE]["layouts"] =
+        json!({ "wide": { "mode": "free", "width": 1200, "height": 2400 } });
     for (index, id) in PLACEABLE_NODES.iter().enumerate() {
         document["nodes"][id]["frames"] = json!({
             "wide": { "x": 40, "y": 100 * index, "width": 600, "height": 80, "z": index }

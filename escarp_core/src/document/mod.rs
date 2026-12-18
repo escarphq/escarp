@@ -20,7 +20,7 @@ pub use canonical::{CURRENT_SCHEMA_VERSION, Document};
 pub use error::{DocumentError, ErrorCode};
 pub use id::Id;
 pub use inline::{Inline, InlineKind, Mark, MarkKind};
-pub use layout::{Breakpoint, CanvasLayout, Frame};
+pub use layout::{Breakpoint, Frame, Layout, LayoutKind};
 pub use node::{FactEntry, Node, NodeKind, ShapeKind};
 pub use reading::ReadingOrder;
 pub use source::Source;

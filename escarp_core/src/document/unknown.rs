@@ -7,7 +7,7 @@ use serde_json::{Map, Value};
 
 use super::{
     Block, BlockKind, Breakpoint, Document, DocumentError, ErrorCode, Id, Inline, InlineKind,
-    MarkKind, Node, NodeKind, Source,
+    Layout, LayoutKind, MarkKind, Node, NodeKind, Source,
 };
 
 #[derive(Serialize)]
@@ -15,6 +15,11 @@ enum Fragment<'a> {
     Node {
         node_type: &'a str,
         children: Option<&'a [Id]>,
+        fields: &'a Map<String, Value>,
+    },
+    Layout {
+        breakpoint: Breakpoint,
+        mode: &'a str,
         fields: &'a Map<String, Value>,
     },
     Block {
@@ -111,13 +116,6 @@ fn ensure_in_base<'a>(
 fn document_fragments(document: &Document) -> Vec<Fragment<'_>> {
     let mut fragments = Vec::new();
     push_fields(&mut fragments, FieldOwner::Document, document.extra());
-    for (&breakpoint, layout) in document.layouts() {
-        push_fields(
-            &mut fragments,
-            FieldOwner::Layout(breakpoint),
-            &layout.extra,
-        );
-    }
     fragments
 }
 
@@ -146,6 +144,11 @@ fn node_fragments(node: &Node) -> Vec<Fragment<'_>> {
         push_fields(&mut fragments, FieldOwner::Frame(breakpoint), &frame.extra);
     }
     match &node.kind {
+        NodeKind::Article { layouts, .. } => {
+            for (&breakpoint, layout) in layouts {
+                push_layout(&mut fragments, breakpoint, layout);
+            }
+        }
         NodeKind::Heading { content } => push_content(&mut fragments, content),
         NodeKind::Text { blocks } => {
             for block in blocks {
@@ -166,6 +169,19 @@ fn node_fragments(node: &Node) -> Vec<Fragment<'_>> {
         _ => {}
     }
     fragments
+}
+
+fn push_layout<'a>(fragments: &mut Vec<Fragment<'a>>, breakpoint: Breakpoint, layout: &'a Layout) {
+    match &layout.kind {
+        LayoutKind::Unknown { mode } => fragments.push(Fragment::Layout {
+            breakpoint,
+            mode,
+            fields: &layout.extra,
+        }),
+        LayoutKind::Free { .. } => {
+            push_fields(fragments, FieldOwner::Layout(breakpoint), &layout.extra);
+        }
+    }
 }
 
 fn push_block<'a>(fragments: &mut Vec<Fragment<'a>>, block: &'a Block) {

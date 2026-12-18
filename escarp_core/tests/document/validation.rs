@@ -39,7 +39,7 @@ fn with_frame(frame: Value) -> Value {
 
 fn with_layout(layout: Value) -> Value {
     let mut document = article();
-    document["layouts"] = json!({ "compact": layout });
+    document["nodes"][ARTICLE]["layouts"] = json!({ "compact": layout });
     document
 }
 
@@ -387,19 +387,33 @@ fn accepts_frames_at_their_limits() {
 #[test]
 fn validates_layouts() {
     for layout in [
-        json!({ "width": 319, "height": 100 }),
-        json!({ "width": 4001, "height": 100 }),
-        json!({ "width": 320, "height": 0 }),
-        json!({ "width": 320, "height": 100_001 }),
-        json!({ "width": 1200.0, "height": 100 }),
-        json!({ "width": 1200 }),
+        json!({ "mode": "free", "width": 319, "height": 100 }),
+        json!({ "mode": "free", "width": 4001, "height": 100 }),
+        json!({ "mode": "free", "width": 320, "height": 0 }),
+        json!({ "mode": "free", "width": 320, "height": 100_001 }),
+        json!({ "mode": "free", "width": 1200.0, "height": 100 }),
+        json!({ "mode": "free", "width": 1200 }),
+        json!({ "width": 1200, "height": 100 }),
+        json!({ "mode": 1, "width": 1200, "height": 100 }),
         json!(1200),
     ] {
         assert_eq!(rejection(with_layout(layout)), ErrorCode::InvalidLayout);
     }
     let mut unknown_breakpoint = article();
-    unknown_breakpoint["layouts"] = json!({ "print": { "width": 800, "height": 1000 } });
+    unknown_breakpoint["nodes"][ARTICLE]["layouts"] =
+        json!({ "print": { "mode": "free", "width": 800, "height": 1000 } });
     assert_eq!(rejection(unknown_breakpoint), ErrorCode::InvalidLayout);
+    let mut not_an_object = article();
+    not_an_object["nodes"][ARTICLE]["layouts"] = json!([]);
+    assert_eq!(rejection(not_an_object), ErrorCode::InvalidLayout);
+    for (width, height) in [(320, 1), (4000, 100_000)] {
+        let mut document = article_with_wide_layout();
+        document["nodes"][ARTICLE]["layouts"]["wide"] =
+            json!({ "mode": "free", "width": width, "height": height });
+        assert!(Document::from_value(document).is_ok());
+    }
+    let unknown_mode = with_layout(json!({ "mode": "auto", "width": "anything" }));
+    assert!(Document::from_value(unknown_mode).is_ok());
 }
 
 #[test]

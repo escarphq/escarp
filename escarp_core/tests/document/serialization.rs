@@ -55,18 +55,45 @@ fn writes_the_current_schema_version() {
 }
 
 #[test]
-fn always_writes_sources_and_layouts() {
+fn always_writes_sources() {
     let mut document = article();
     document["nodes"][INTRO] = paragraph_node(PARAGRAPH, json!([]));
     document["nodes"][HISTORY_TEXT] = paragraph_node(HISTORY_PARAGRAPH, json!([]));
-    let object = document.as_object_mut().unwrap();
-    object.remove("sources");
-    object.remove("layouts");
+    document.as_object_mut().unwrap().remove("sources");
 
     let serialized = round_trip(document);
 
     assert_eq!(serialized["sources"], json!({}));
-    assert_eq!(serialized["layouts"], json!({}));
+}
+
+#[test]
+fn omits_empty_article_layouts() {
+    let mut document = article();
+    document["nodes"][ARTICLE]["layouts"] = json!({});
+
+    let serialized = round_trip(document);
+
+    assert_eq!(serialized, article());
+}
+
+#[test]
+fn preserves_document_level_layouts_as_an_unknown_field() {
+    let mut document = article();
+    document["layouts"] = json!({ "wide": { "width": 1200, "height": 2400 } });
+
+    let parsed = parse(document.clone());
+
+    assert!(parsed.extra().contains_key("layouts"));
+    assert_eq!(serde_json::to_value(parsed).unwrap(), document);
+}
+
+#[test]
+fn preserves_unknown_layout_modes() {
+    let mut document = article_with_wide_layout();
+    document["nodes"][ARTICLE]["layouts"]["compact"] =
+        json!({ "mode": "auto", "direction": "column", "gap": 16 });
+
+    assert_eq!(round_trip(document.clone()), document);
 }
 
 #[test]
@@ -199,7 +226,7 @@ fn preserves_unknown_inlines_marks_and_fields() {
 fn preserves_unknown_source_and_layout_fields() {
     let mut document = article_with_wide_layout();
     document["sources"][BOOK]["note"] = json!("checked");
-    document["layouts"]["wide"]["background"] = json!({ "color": "#ffffff" });
+    document["nodes"][ARTICLE]["layouts"]["wide"]["background"] = json!({ "color": "#ffffff" });
 
     assert_eq!(round_trip(document.clone()), document);
 }
