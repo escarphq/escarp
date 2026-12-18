@@ -1,0 +1,92 @@
+// SPDX-License-Identifier: AGPL-3.0-only
+
+mod app;
+mod config;
+mod error;
+mod health;
+mod telemetry;
+
+use std::{io, process::ExitCode};
+
+use tokio::net::TcpListener;
+
+use crate::config::Config;
+
+#[tokio::main]
+async fn main() -> ExitCode {
+    if let Err(error) = dotenvy::dotenv()
+        && !error.not_found()
+    {
+        eprintln!("failed to load .env file: {error}");
+        return ExitCode::FAILURE;
+    }
+
+    let config = match Config::from_env() {
+        Ok(config) => config,
+        Err(error) => {
+            eprintln!("invalid configuration: {error}");
+            return ExitCode::FAILURE;
+        }
+    };
+
+    if let Err(error) = telemetry::init_logging(config.log_format) {
+        eprintln!("failed to initialize logging: {error}");
+        return ExitCode::FAILURE;
+    }
+
+    match run(config).await {
+        Ok(()) => ExitCode::SUCCESS,
+        Err(error) => {
+            tracing::error!(%error, "escarp_api stopped");
+            ExitCode::FAILURE
+        }
+    }
+}
+
+#[derive(Debug, thiserror::Error)]
+enum StartupError {
+    #[error("failed to bind listener: {0}")]
+    Bind(#[source] io::Error),
+    #[error("server error: {0}")]
+    Serve(#[source] io::Error),
+}
+
+async fn run(config: Config) -> Result<(), StartupError> {
+    let listener = TcpListener::bind(config.bind_address)
+        .await
+        .map_err(StartupError::Bind)?;
+    tracing::info!(address = %config.bind_address, "escarp_api listening");
+
+    axum::serve(listener, app::build_router())
+        .with_graceful_shutdown(shutdown_signal())
+        .await
+        .map_err(StartupError::Serve)
+}
+
+async fn shutdown_signal() {
+    let ctrl_c = async {
+        if let Err(error) = tokio::signal::ctrl_c().await {
+            tracing::error!(%error, "failed to listen for ctrl-c");
+        }
+    };
+
+    #[cfg(unix)]
+    let terminate = async {
+        match tokio::signal::unix::signal(tokio::signal::unix::SignalKind::terminate()) {
+            Ok(mut signal) => {
+                signal.recv().await;
+            }
+            Err(error) => tracing::error!(%error, "failed to listen for SIGTERM"),
+        }
+    };
+
+    #[cfg(not(unix))]
+    let terminate = std::future::pending::<()>();
+
+    tokio::select! {
+        () = ctrl_c => {},
+        () = terminate => {},
+    }
+
+    tracing::info!("shutdown signal received");
+}
