@@ -12,4 +12,7 @@ pub use auth::{
 };
 pub use identities::{IdentityId, IdentityKind, Username, UsernameError};
 pub use profiles::{DisplayName, DisplayNameError, PublicProfile, find_public_profile_by_username};
-pub use users::{EmailAddress, EmailAddressError};
+pub use users::{
+    ConfirmEmailVerificationError, EmailAddress, EmailAddressError, EmailVerificationToken,
+    IssueEmailVerificationError, confirm_email_verification, issue_email_verification,
+};
