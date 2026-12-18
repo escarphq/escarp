@@ -9,9 +9,11 @@ use uuid::Uuid;
 
 use super::{
     AttributionUpdate, Checksum, ImageFormat, Media, MediaId, MediaState, MediaStatus,
-    MediaStorage, MediaVariant, MediaVisibility, RemovalReason, VariantName,
+    MediaStorage, MediaVariant, MediaVisibility, ReleaseRequirementError, RemovalReason,
+    VariantName,
     repository::{self, PublicationCandidate},
     storage::StorageError,
+    validation::check_release_requirements,
 };
 use crate::{
     accounts::IdentityId,
@@ -69,6 +71,24 @@ pub enum UpdateAttributionError {
     Removed,
     #[error("the attribution of published media cannot be changed")]
     Published,
+    #[error("the media is released for publication; withdraw the release to change it")]
+    Released,
+    #[error(transparent)]
+    Database(#[from] sqlx::Error),
+}
+
+#[derive(Debug, thiserror::Error)]
+pub enum ReleaseMediaError {
+    #[error("the media does not exist")]
+    NotFound,
+    #[error("the media has been removed")]
+    Removed,
+    #[error("the media is not processed yet")]
+    NotReady,
+    #[error("the media is already published")]
+    Published,
+    #[error(transparent)]
+    Requirement(#[from] ReleaseRequirementError),
     #[error(transparent)]
     Database(#[from] sqlx::Error),
 }
@@ -89,6 +109,8 @@ pub enum MediaReferenceError {
     Unavailable(MediaId),
     #[error("the document references media that is not ready yet")]
     NotReady(MediaId),
+    #[error("the document references media that is not released for publication")]
+    NotReleased(MediaId),
     #[error(transparent)]
     Database(#[from] sqlx::Error),
 }
@@ -362,7 +384,69 @@ pub async fn update_media_attribution(
     if media.status == MediaStatus::Removed {
         return Err(UpdateAttributionError::Removed);
     }
-    Err(UpdateAttributionError::Published)
+    if media.visibility == MediaVisibility::Public {
+        return Err(UpdateAttributionError::Published);
+    }
+    Err(UpdateAttributionError::Released)
+}
+
+pub async fn release_media(
+    db: &PgPool,
+    id: MediaId,
+    owner: IdentityId,
+) -> Result<Media, ReleaseMediaError> {
+    let mut transaction = db.begin().await?;
+    let candidate = repository::lock_release_candidate(&mut transaction, id, owner)
+        .await?
+        .ok_or(ReleaseMediaError::NotFound)?;
+    match MediaStatus::parse(&candidate.status) {
+        Some(MediaStatus::Removed) => return Err(ReleaseMediaError::Removed),
+        Some(MediaStatus::Ready) => {}
+        _ => return Err(ReleaseMediaError::NotReady),
+    }
+    if !candidate.released {
+        check_release_requirements(
+            candidate.license.as_deref(),
+            &candidate.creator,
+            candidate.source_url.as_deref(),
+        )?;
+        repository::mark_released(&mut transaction, id).await?;
+    }
+    transaction.commit().await?;
+    find_released_media(db, id, owner).await
+}
+
+pub async fn withdraw_media_release(
+    db: &PgPool,
+    id: MediaId,
+    owner: IdentityId,
+) -> Result<Media, ReleaseMediaError> {
+    if !repository::withdraw_release(db, id, owner).await? {
+        let media = repository::find_media(db, id)
+            .await?
+            .filter(|media| media.owner_id == owner)
+            .ok_or(ReleaseMediaError::NotFound)?;
+        return Err(if media.status == MediaStatus::Removed {
+            ReleaseMediaError::Removed
+        } else {
+            ReleaseMediaError::Published
+        });
+    }
+    find_released_media(db, id, owner).await
+}
+
+async fn find_released_media(
+    db: &PgPool,
+    id: MediaId,
+    owner: IdentityId,
+) -> Result<Media, ReleaseMediaError> {
+    find_media(db, id, Some(owner))
+        .await
+        .map_err(|error| match error {
+            FindMediaError::Database(error) => ReleaseMediaError::Database(error),
+            FindMediaError::NotFound => ReleaseMediaError::NotFound,
+            FindMediaError::Removed => ReleaseMediaError::Removed,
+        })
 }
 
 pub async fn remove_media(
@@ -423,6 +507,9 @@ pub(crate) async fn attach_revision_media(
             Reference::Usable => {}
             Reference::Publishable => to_publish.push(*id),
             Reference::NotReady => return Err(MediaReferenceError::NotReady(MediaId::from(*id))),
+            Reference::NotReleased => {
+                return Err(MediaReferenceError::NotReleased(MediaId::from(*id)));
+            }
             Reference::Unavailable => unresolved.push(*id),
         }
     }
@@ -446,6 +533,7 @@ enum Reference {
     Usable,
     Publishable,
     NotReady,
+    NotReleased,
     Unavailable,
 }
 
@@ -457,7 +545,19 @@ fn classify_reference(candidate: Option<&PublicationCandidate>, author: Identity
     let public = MediaVisibility::parse(&candidate.visibility) == Some(MediaVisibility::Public);
     match status {
         Some(MediaStatus::Ready) if public => Reference::Usable,
-        Some(MediaStatus::Ready) if candidate.owner_id == author => Reference::Publishable,
+        Some(MediaStatus::Ready) if candidate.owner_id == author => {
+            let releasable = check_release_requirements(
+                candidate.license.as_deref(),
+                &candidate.creator,
+                candidate.source_url.as_deref(),
+            )
+            .is_ok();
+            if candidate.released && releasable {
+                Reference::Publishable
+            } else {
+                Reference::NotReleased
+            }
+        }
         Some(MediaStatus::Uploading | MediaStatus::Pending | MediaStatus::Processing)
             if candidate.owner_id == author =>
         {

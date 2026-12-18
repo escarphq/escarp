@@ -20,14 +20,14 @@ CREATE TABLE media (
     description TEXT NOT NULL DEFAULT '',
     creator TEXT NOT NULL DEFAULT '',
     source_url TEXT,
-    license TEXT NOT NULL DEFAULT '',
-    license_url TEXT,
+    license TEXT,
     failure TEXT,
     removal_reason TEXT,
     attempts INTEGER NOT NULL DEFAULT 0,
     available_at TIMESTAMPTZ NOT NULL DEFAULT now(),
     created_at TIMESTAMPTZ NOT NULL DEFAULT now(),
     updated_at TIMESTAMPTZ NOT NULL DEFAULT now(),
+    released_at TIMESTAMPTZ,
     published_at TIMESTAMPTZ,
     removed_at TIMESTAMPTZ,
     CONSTRAINT media_status_check
@@ -46,6 +46,10 @@ CREATE TABLE media (
         CHECK (status <> 'ready' OR width IS NOT NULL),
     CONSTRAINT media_published_check
         CHECK ((visibility = 'public') = (published_at IS NOT NULL)),
+    CONSTRAINT media_released_check
+        CHECK (released_at IS NULL OR (license IS NOT NULL AND status IN ('ready', 'removed'))),
+    CONSTRAINT media_public_released_check
+        CHECK (visibility = 'unpublished' OR released_at IS NOT NULL),
     CONSTRAINT media_public_status_check
         CHECK (visibility = 'unpublished' OR status IN ('ready', 'removed')),
     CONSTRAINT media_failure_check
@@ -60,9 +64,8 @@ CREATE TABLE media (
     CONSTRAINT media_attempts_check CHECK (attempts >= 0),
     CONSTRAINT media_description_length_check CHECK (char_length(description) <= 2000),
     CONSTRAINT media_creator_length_check CHECK (char_length(creator) <= 300),
-    CONSTRAINT media_license_length_check CHECK (char_length(license) <= 200),
-    CONSTRAINT media_source_url_length_check CHECK (char_length(source_url) <= 2000),
-    CONSTRAINT media_license_url_length_check CHECK (char_length(license_url) <= 2000)
+    CONSTRAINT media_license_check CHECK (license ~ '^[A-Za-z0-9][A-Za-z0-9.-]{0,49}$'),
+    CONSTRAINT media_source_url_length_check CHECK (char_length(source_url) <= 2000)
 );
 
 CREATE INDEX media_owner_id_idx ON media (owner_id);
