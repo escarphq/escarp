@@ -1,6 +1,8 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 
 mod handlers;
+mod login;
+mod origin;
 mod password;
 mod registration;
 mod repository;

@@ -81,6 +81,11 @@ async fn run(config: Config) -> Result<(), StartupError> {
         config.email_verification.limit_window,
     ));
 
+    let session_cleanup = tokio::spawn(accounts::run_session_cleanup(
+        db.clone(),
+        config.sessions.cleanup_interval,
+    ));
+
     let listener = TcpListener::bind(config.bind_address)
         .await
         .map_err(StartupError::Bind)?;
@@ -90,6 +95,7 @@ async fn run(config: Config) -> Result<(), StartupError> {
         db.clone(),
         &config.registration,
         &config.email_verification,
+        &config.sessions,
         config.trusted_proxies,
         mailer,
     );
@@ -103,6 +109,7 @@ async fn run(config: Config) -> Result<(), StartupError> {
     .map_err(StartupError::Serve);
 
     cleanup.abort();
+    session_cleanup.abort();
     db.close().await;
     served
 }

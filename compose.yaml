@@ -24,9 +24,9 @@ services:
     environment:
       DATABASE_URL: postgres://${POSTGRES_USER:-escarp}:${POSTGRES_PASSWORD:-escarp}@postgres:5432/${POSTGRES_DB:-escarp}
       ESCARP_LOG_FORMAT: text
+      ESCARP_PUBLIC_APP_URL: http://localhost:${ESCARP_APP_PORT:-3000}
+      ESCARP_TRUSTED_PROXIES: 10.0.0.0/8, 172.16.0.0/12, 192.168.0.0/16
       RUST_LOG: ${RUST_LOG:-info}
-    ports:
-      - "127.0.0.1:${ESCARP_API_PORT:-8080}:8080"
     depends_on:
       postgres:
         condition: service_healthy
@@ -37,8 +37,16 @@ services:
       dockerfile: escarp_app/Dockerfile
     environment:
       ORIGIN: http://localhost:${ESCARP_APP_PORT:-3000}
+
+  proxy:
+    image: caddy:2-alpine
+    volumes:
+      - ./Caddyfile:/etc/caddy/Caddyfile:ro
     ports:
-      - "127.0.0.1:${ESCARP_APP_PORT:-3000}:3000"
+      - "127.0.0.1:${ESCARP_APP_PORT:-3000}:80"
+    depends_on:
+      - api
+      - app
 
 volumes:
   postgres-data:
