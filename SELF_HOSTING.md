@@ -334,7 +334,11 @@ image processed at the same time.
 
 Every `ESCARP_MEDIA_CLEANUP_INTERVAL_SECONDS`, the API deletes uploads that
 were abandoned for twice the upload timeout, uploads whose processing failed
-more than 24 hours ago, and leftover temporary files.
+more than 24 hours ago, and leftover temporary files. It also deletes stored
+files that no image refers to anymore, for example after an account deleted an
+unpublished image, provided they were last written more than 24 hours ago. The
+age counts from writing the file, not from deleting the image, so an older file
+can disappear with the next clean-up.
 
 ### Media storage
 
@@ -441,24 +445,34 @@ procedure for it yet.
 ## Backup and restore
 
 A complete backup consists of the PostgreSQL database and the media storage.
-Back up both in one run and keep them together. Dump the database first and
-copy the media storage afterwards: files are written before the database
-refers to them, and processed files are never deleted automatically, so the
-copy contains every file the dump refers to. Images that were still being
-processed during the backup may fail after a restore and have to be uploaded
-again. Back up your `.env` and override files separately; they contain
+Both must be copied while nothing writes to them, so stop the API before the
+database dump and start it again only after the media storage has been copied.
+While it runs, the API deletes files that no image refers to anymore, and a
+file that the dump still refers to could be gone before it is copied.
+
+Stop every API instance that uses the same database or media storage,
+including instances on other servers. Background jobs such as image processing
+and clean-up run inside the API, so they stop with it. Also pause your own
+scripts or tools that write to either of them. Escarp is unavailable until the
+API is running again.
+
+Keep the dump and the media copy together and always restore both from the same
+backup. Back up your `.env` and override files separately; they contain
 credentials and `ESCARP_EMAIL_VERIFICATION_HASH_KEY`, which should not be
 stored with the database backup.
 
 With the Compose stack and local media storage, these commands write
 `escarp.dump` and `escarp-media.tar.gz` to the current directory. Docker
 Compose prefixes volume names with the project name, `escarp`; adjust the
-database user and name if you changed them.
+database user and name if you changed them. If a step fails, start the API
+again and repeat the whole backup.
 
 ```sh
+docker compose stop api
 docker compose exec -T postgres pg_dump --username=escarp --format=custom escarp > escarp.dump
 docker run --rm --volume escarp_media-data:/volume:ro --volume "$PWD":/backup alpine \
   tar --create --gzip --file /backup/escarp-media.tar.gz --directory /volume .
+docker compose start api
 ```
 
 To restore into a new installation with empty volumes, create the containers
@@ -478,19 +492,18 @@ The archive keeps the file owner, so the API can write to the restored files.
 `pg_restore` expects an empty database; the API must not start before the
 restore, because it would create the schema itself.
 
-With S3 storage, copy the bucket with your provider's tools after dumping the
-database, and restore it into the bucket the new installation uses.
+With S3 storage, copy the whole bucket with your provider's tools instead of the
+volume, also while every API instance is stopped, and restore it into the
+bucket the new installation uses.
 
 ## Current limitations
 
-- The web application has no upload interface yet, and the reader does not
-  show images from the API. Images can only be uploaded and released through
-  the API.
+- The web application has no upload interface yet. Images can only be uploaded
+  and released through the API; the reader shows them once they are published.
 - Only JPEG, PNG and WebP images are supported; GIF, SVG, video and audio are
   not.
-- Media storage only grows. Removed images keep their files and still count
-  towards the quota of their owner, and there is no clean-up of files that no
-  image refers to. Do not delete files from the media storage by hand.
+- Images removed by moderation keep their files and still count towards the
+  quota of their owner. Do not delete files from the media storage by hand.
 - Escarp cannot move media between local storage and S3.
 - Rate limits are held in memory per instance, so Escarp is meant to run as a
   single API instance; several instances would also need shared media storage
