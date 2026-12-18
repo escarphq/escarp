@@ -3,11 +3,11 @@
 import bot from './icons/bot.svg';
 import distinguishedContributor from './icons/distinguished-contributor.svg';
 import foundingContributor from './icons/founding-contributor.svg';
-import foundingSupporter from './icons/founding-supporter.svg';
 import moderator from './icons/moderator.svg';
 import staff from './icons/staff.svg';
 import studioCreator from './icons/studio-creator.svg';
 import summit from './icons/summit.svg';
+import summitPioneer from './icons/summit-pioneer.svg';
 import translator from './icons/translator.svg';
 import widgetDeveloper from './icons/widget-developer.svg';
 
@@ -16,7 +16,7 @@ const BADGE_ICONS: ReadonlyMap<string, string> = new Map([
 	['moderator', moderator],
 	['bot', bot],
 	['founding_contributor', foundingContributor],
-	['founding_supporter', foundingSupporter],
+	['summit_pioneer', summitPioneer],
 	['distinguished_contributor', distinguishedContributor],
 	['studio_creator', studioCreator],
 	['widget_developer', widgetDeveloper],
