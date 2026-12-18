@@ -1,5 +1,6 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 
+mod blobs;
 mod cleanup;
 mod handlers;
 mod library;
@@ -13,6 +14,9 @@ mod storage;
 mod validation;
 mod worker;
 
+pub use blobs::{
+    BlobDeletions, StuckBlobDeletions, delete_retired_blobs, retire_unreferenced_blobs,
+};
 pub use cleanup::{MediaCleanup, MediaCleanupError, clean_up_media, run_media_cleanup};
 pub(crate) use handlers::routes;
 pub use library::{

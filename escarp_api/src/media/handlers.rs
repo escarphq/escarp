@@ -406,7 +406,7 @@ async fn respond_with_variant(
     }
     let blob = media
         .storage
-        .open_blob(location.variant.checksum)
+        .open_blob(location.blob)
         .await
         .map_err(ApiError::internal)?;
     let content = [

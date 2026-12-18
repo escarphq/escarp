@@ -8,7 +8,8 @@ use uuid::Uuid;
 use super::{
     Attribution, AttributionUpdate, Checksum, ImageFormat, Media, MediaId, MediaLicense,
     MediaStatus, MediaVariant, MediaVisibility, RemovalReason, VariantFormat, VariantName,
-    processing::EncodedVariant,
+    blobs::{BlobGeneration, BlobKey, lock_current_blobs, register_blobs},
+    processing::ProcessedImage,
 };
 use crate::accounts::IdentityId;
 
@@ -90,6 +91,20 @@ struct VariantRow {
     height: i32,
     byte_size: i64,
     sha256: Vec<u8>,
+}
+
+#[derive(sqlx::FromRow)]
+struct StoredVariantRow {
+    #[sqlx(flatten)]
+    variant: VariantRow,
+    generation: BlobGeneration,
+}
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub(super) enum Completion {
+    Completed,
+    ClaimLost,
+    BlobsRetired,
 }
 
 #[derive(sqlx::FromRow)]
@@ -175,30 +190,6 @@ pub(super) async fn insert_upload(
     .bind(owner)
     .bind(to_i64(reserved_bytes))
     .execute(connection)
-    .await?;
-    Ok(())
-}
-
-pub(super) async fn register_blobs(
-    executor: impl PgExecutor<'_>,
-    blobs: &[(Checksum, u64)],
-) -> Result<(), sqlx::Error> {
-    let mut blobs = blobs.to_vec();
-    blobs.sort_unstable();
-    blobs.dedup_by_key(|(checksum, _)| *checksum);
-    let checksums: Vec<&[u8]> = blobs
-        .iter()
-        .map(|(checksum, _)| checksum.as_bytes().as_slice())
-        .collect();
-    let sizes: Vec<i64> = blobs.iter().map(|(_, size)| to_i64(*size)).collect();
-    sqlx::query(
-        "INSERT INTO media_blobs (sha256, byte_size)
-         SELECT * FROM unnest($1::BYTEA[], $2::BIGINT[])
-         ON CONFLICT (sha256) DO UPDATE SET written_at = now()",
-    )
-    .bind(checksums)
-    .bind(sizes)
-    .execute(executor)
     .await?;
     Ok(())
 }
@@ -387,6 +378,31 @@ pub(super) async fn find_variants<'e>(
     Ok(variants)
 }
 
+pub(super) async fn find_variant(
+    db: &PgPool,
+    id: MediaId,
+    name: VariantName,
+) -> Result<Option<(MediaVariant, BlobKey)>, sqlx::Error> {
+    let row: Option<StoredVariantRow> = sqlx::query_as(
+        "SELECT name, content_type, width, height, media_variants.byte_size, sha256, generation
+         FROM media_variants
+         JOIN media_blobs USING (sha256)
+         WHERE media_id = $1 AND name = $2",
+    )
+    .bind(id)
+    .bind(name.as_str())
+    .fetch_optional(db)
+    .await?;
+    Ok(row.and_then(|row| {
+        let variant = variant_from_row(row.variant)?;
+        let blob = BlobKey {
+            checksum: variant.checksum,
+            generation: row.generation,
+        };
+        Some((variant, blob))
+    }))
+}
+
 pub(super) async fn update_attribution(
     db: &PgPool,
     id: MediaId,
@@ -485,10 +501,9 @@ pub(super) async fn claim_next_media(
 pub(super) async fn complete_processing(
     db: &PgPool,
     claim: &ClaimedMedia,
-    width: u32,
-    height: u32,
-    variants: &[EncodedVariant],
-) -> Result<bool, sqlx::Error> {
+    processed: &ProcessedImage,
+    blobs: &[BlobKey],
+) -> Result<Completion, sqlx::Error> {
     let mut transaction = db.begin().await?;
     let updated = sqlx::query(
         "UPDATE media
@@ -497,14 +512,17 @@ pub(super) async fn complete_processing(
     )
     .bind(claim.id)
     .bind(claim.attempts)
-    .bind(to_i32(width))
-    .bind(to_i32(height))
+    .bind(to_i32(processed.width))
+    .bind(to_i32(processed.height))
     .execute(&mut *transaction)
     .await?;
     if updated.rows_affected() != 1 {
-        return Ok(false);
+        return Ok(Completion::ClaimLost);
     }
-    for variant in variants {
+    if !lock_current_blobs(&mut transaction, blobs).await? {
+        return Ok(Completion::BlobsRetired);
+    }
+    for variant in &processed.variants {
         sqlx::query(
             "INSERT INTO media_variants
                  (media_id, name, content_type, width, height, byte_size, sha256)
@@ -521,7 +539,7 @@ pub(super) async fn complete_processing(
         .await?;
     }
     transaction.commit().await?;
-    Ok(true)
+    Ok(Completion::Completed)
 }
 
 pub(super) async fn fail_processing(
@@ -783,65 +801,6 @@ pub(super) async fn delete_stale_uploads(
     let deleted = delete_unreferenced_by_drafts(&mut transaction, &candidates).await?;
     transaction.commit().await?;
     Ok(deleted)
-}
-
-pub(super) async fn lock_collectable_blobs(
-    connection: &mut PgConnection,
-    grace_period: Duration,
-    limit: i64,
-) -> Result<Vec<Vec<u8>>, sqlx::Error> {
-    sqlx::query_scalar(
-        "SELECT sha256 FROM media_blobs
-         WHERE written_at < now() - make_interval(secs => $1)
-           AND NOT EXISTS (SELECT 1 FROM media WHERE media.sha256 = media_blobs.sha256)
-           AND NOT EXISTS (
-               SELECT 1 FROM media_variants WHERE media_variants.sha256 = media_blobs.sha256
-           )
-         ORDER BY written_at
-         LIMIT $2
-         FOR UPDATE SKIP LOCKED",
-    )
-    .bind(grace_period.as_secs_f64())
-    .bind(limit)
-    .fetch_all(connection)
-    .await
-}
-
-pub(super) async fn delete_unreferenced_blobs(
-    connection: &mut PgConnection,
-    candidates: &[Vec<u8>],
-) -> Result<Vec<(Checksum, u64)>, sqlx::Error> {
-    if candidates.is_empty() {
-        return Ok(Vec::new());
-    }
-    let rows: Vec<(Vec<u8>, i64)> = sqlx::query_as(
-        "DELETE FROM media_blobs
-         WHERE sha256 = ANY($1)
-           AND NOT EXISTS (SELECT 1 FROM media WHERE media.sha256 = media_blobs.sha256)
-           AND NOT EXISTS (
-               SELECT 1 FROM media_variants WHERE media_variants.sha256 = media_blobs.sha256
-           )
-         RETURNING sha256, byte_size",
-    )
-    .bind(candidates)
-    .fetch_all(connection)
-    .await?;
-    Ok(rows
-        .into_iter()
-        .filter_map(|(checksum, byte_size)| {
-            Some((
-                Checksum::from_slice(&checksum)?,
-                u64::try_from(byte_size).ok()?,
-            ))
-        })
-        .collect())
-}
-
-pub(super) async fn confirm_transaction_open(
-    connection: &mut PgConnection,
-) -> Result<(), sqlx::Error> {
-    sqlx::query("SELECT 1").execute(connection).await?;
-    Ok(())
 }
 
 pub(super) async fn delete_failed_media(
