@@ -498,9 +498,8 @@ bucket the new installation uses.
 
 ## Current limitations
 
-- The web application has no upload interface yet, and the reader does not
-  show images from the API. Images can only be uploaded and released through
-  the API.
+- The web application has no upload interface yet. Images can only be uploaded
+  and released through the API; the reader shows them once they are published.
 - Only JPEG, PNG and WebP images are supported; GIF, SVG, video and audio are
   not.
 - Images removed by moderation keep their files and still count towards the
