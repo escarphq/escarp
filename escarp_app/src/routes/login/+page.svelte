@@ -1,36 +1,33 @@
 <!-- SPDX-License-Identifier: AGPL-3.0-only -->
 <script lang="ts">
 	import { resolve } from '$app/paths';
-	import PageLayout from '#lib/components/layout/PageLayout.svelte';
 	import Notice from '#lib/components/ui/Notice.svelte';
+	import { getAccountSession } from '#lib/features/auth/account-session.svelte.ts';
+	import AuthPage from '#lib/features/auth/AuthPage.svelte';
+	import SignInForm from '#lib/features/auth/SignInForm.svelte';
+
+	const session = getAccountSession();
 </script>
 
-<PageLayout width="reading" title="Sign in">
-	<h1>Sign in</h1>
-	<p>You can read every public article without an account.</p>
-	<Notice title="Accounts are not available yet">
-		Signing in is still being developed and not possible yet.
-	</Notice>
-	<p class="links">
-		Need an account? <a href={resolve('/register')}>Create an account</a>
-		<span aria-hidden="true">·</span>
-		<a href={resolve('/')}>Back to the homepage</a>
-	</p>
-</PageLayout>
+<AuthPage title="Sign in">
+	{#snippet lead()}
+		<p>Sign in to contribute to Escarp. Reading needs no account.</p>
+	{/snippet}
 
-<style>
-	h1 {
-		margin-block-end: var(--space-3);
-		font-size: var(--font-size-2xl);
-	}
+	{#if session.status === 'signed-in' && session.account}
+		<Notice tone="success" title="You are signed in">
+			You are signed in as {session.account.displayName}.
+			<a href={resolve('/')}>Go to the homepage</a>
+		</Notice>
+	{:else}
+		<SignInForm />
+	{/if}
 
-	p {
-		margin-block-end: var(--space-4);
-		color: var(--color-text-muted);
-		line-height: var(--line-height-reading);
-	}
-
-	.links {
-		margin-block: var(--space-4) 0;
-	}
-</style>
+	{#snippet aside()}
+		<h2>New to Escarp?</h2>
+		<p>Anyone can contribute. Every documentable subject has a place here.</p>
+		<p><a href={resolve('/register')}>Create an account</a></p>
+		<h2>No confirmation email?</h2>
+		<p><a href={resolve('/verify-email/resend')}>Request a new confirmation email</a></p>
+	{/snippet}
+</AuthPage>

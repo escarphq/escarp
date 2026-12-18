@@ -79,6 +79,9 @@
 	--size-header: 4rem;
 	--size-drawer: 20rem;
 	--size-header-search: 22rem;
+	--size-auth-column: 28rem;
+	--size-auth-aside: 18rem;
+	--size-account-name: 12rem;
 	--size-thumbnail: 4rem;
 
 	--layer-overlay: 100;
@@ -98,6 +101,7 @@
 	--duration-fast: 120ms;
 	--duration-normal: 200ms;
 	--duration-slow: 320ms;
+	--duration-rotation: 1s;
 	--easing-standard: cubic-bezier(0.2, 0, 0, 1);
 	--easing-exit: cubic-bezier(0.4, 0, 1, 1);
 }

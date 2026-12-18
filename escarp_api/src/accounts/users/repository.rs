@@ -4,7 +4,10 @@ use std::time::Duration;
 
 use sqlx::{PgConnection, PgPool};
 
-use super::{EmailAddress, models::UserEmailId};
+use super::{
+    EmailAddress,
+    models::{Account, UserEmailId},
+};
 use crate::{
     accounts::{IdentityId, Username},
     database::violated_unique_constraint,
@@ -431,4 +434,22 @@ pub(super) async fn delete_old_email_verification_deliveries(
     .execute(pool)
     .await?;
     Ok(result.rows_affected())
+}
+
+pub(crate) async fn find_account(
+    pool: &PgPool,
+    user_id: IdentityId,
+) -> Result<Option<Account>, sqlx::Error> {
+    sqlx::query_as(
+        "SELECT identities.id, identities.username, profiles.display_name,
+                user_emails.address AS email
+         FROM users
+         JOIN identities ON identities.id = users.id
+         JOIN profiles ON profiles.identity_id = users.id
+         LEFT JOIN user_emails ON user_emails.user_id = users.id AND user_emails.is_primary
+         WHERE users.id = $1",
+    )
+    .bind(user_id)
+    .fetch_optional(pool)
+    .await
 }
