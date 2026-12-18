@@ -5,6 +5,11 @@ import { ESCARP_API_URL } from '$app/env/private';
 
 const API_PATH_PREFIX = '/api/';
 const PUBLIC_API_METHODS: ReadonlySet<string> = new Set(['GET', 'HEAD']);
+const UPSTREAM_TIMEOUT = { status: 504, code: 'upstream_timeout' };
+const UPSTREAM_UNREACHABLE = { status: 502, code: 'upstream_unreachable' };
+const UPSTREAM_RESPONSE_TOO_LARGE = { status: 502, code: 'upstream_response_too_large' };
+const MAX_UPSTREAM_RESPONSE_BYTES = 16 * 1024 * 1024;
+const retainedAbortChains = new Set<readonly Request[]>();
 const SERIALIZED_API_HEADERS: ReadonlySet<string> = new Set(['content-type', 'retry-after']);
 
 export const handle: Handle = ({ event, resolve }) =>
@@ -12,7 +17,7 @@ export const handle: Handle = ({ event, resolve }) =>
 		filterSerializedResponseHeaders: (name) => SERIALIZED_API_HEADERS.has(name)
 	});
 
-export const handleFetch: HandleFetch = ({ event, request, fetch }) => {
+export const handleFetch: HandleFetch = async ({ event, request, fetch }) => {
 	const url = new URL(request.url);
 	if (
 		url.origin !== event.url.origin ||
@@ -24,12 +29,40 @@ export const handleFetch: HandleFetch = ({ event, request, fetch }) => {
 	const headers = new Headers();
 	const accept = request.headers.get('accept');
 	if (accept) headers.set('accept', accept);
-	return fetch(
-		new Request(`${ESCARP_API_URL}${url.pathname}${url.search}`, {
-			method: request.method,
-			headers,
-			credentials: 'omit',
-			signal: request.signal
-		})
-	);
+	const upstreamRequest = new Request(`${ESCARP_API_URL}${url.pathname}${url.search}`, {
+		method: request.method,
+		headers,
+		credentials: 'omit',
+		signal: request.signal
+	});
+	const abortChain = [request, upstreamRequest];
+	retainedAbortChains.add(abortChain);
+	try {
+		return await readCompleteResponse(await fetch(upstreamRequest));
+	} catch {
+		return createUpstreamFailure(request.signal.aborted ? UPSTREAM_TIMEOUT : UPSTREAM_UNREACHABLE);
+	} finally {
+		retainedAbortChains.delete(abortChain);
+	}
 };
+
+async function readCompleteResponse(response: Response): Promise<Response> {
+	if (response.body === null) return response;
+	const chunks: Uint8Array[] = [];
+	let receivedBytes = 0;
+	for await (const chunk of response.body) {
+		receivedBytes += chunk.byteLength;
+		if (receivedBytes > MAX_UPSTREAM_RESPONSE_BYTES) {
+			return createUpstreamFailure(UPSTREAM_RESPONSE_TOO_LARGE);
+		}
+		chunks.push(chunk);
+	}
+	return new Response(Buffer.concat(chunks, receivedBytes), response);
+}
+
+function createUpstreamFailure({ status, code }: { status: number; code: string }): Response {
+	return Response.json(
+		{ error: { code, message: 'The API did not answer as expected.' } },
+		{ status }
+	);
+}
