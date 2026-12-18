@@ -5,14 +5,14 @@
 	import type { NodeProps } from '../context.ts';
 	import Frame from '../Frame.svelte';
 
-	let { node, context }: NodeProps<ShapeNode> = $props();
+	let { id, node, context }: NodeProps<ShapeNode> = $props();
 
 	const fill = $derived(resolveShapeFill(node.fill));
 	const shape = $derived(isShapeKind(node.shape) ? node.shape : undefined);
 </script>
 
 {#if fill && shape}
-	<Frame frames={node.frames} layouts={context.layouts} kind="decoration">
+	<Frame {id} frames={node.frames} layouts={context.layouts} kind="decoration">
 		<div class={['shape', shape]} style:--shape-fill={fill}></div>
 	</Frame>
 {/if}

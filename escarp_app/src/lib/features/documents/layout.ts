@@ -92,3 +92,18 @@ export function resolveFrame(
 	const frame: unknown = frames?.[layout.source];
 	return isFrame(frame) ? frame : undefined;
 }
+
+export function canonicalizeFrame(frame: Frame): Frame {
+	const rotation = Math.round(frame.rotation ?? 0);
+	const canonical: Frame = {
+		...frame,
+		x: Math.round(frame.x),
+		y: Math.round(frame.y),
+		width: Math.round(frame.width),
+		height: Math.round(frame.height),
+		z: Math.round(frame.z)
+	};
+	if (rotation === 0) delete canonical.rotation;
+	else canonical.rotation = rotation;
+	return canonical;
+}
