@@ -3,12 +3,13 @@
 import type { ApiFetch } from '#lib/api/client.ts';
 import type { ArticleDocument, AssetId } from '#lib/features/documents/types.ts';
 import type { MediaProblemResolver, MediaResolver } from '#lib/features/reader/media.ts';
-import { loadPublicMedia, type MediaResolution } from './api.ts';
+import { isUuid } from '#lib/features/articles/api.ts';
+import { MAX_MEDIA_PER_RESOLVE, resolvePublicMedia, type MediaResolution } from './api.ts';
 
 export type DocumentMedia = Readonly<Record<AssetId, MediaResolution>>;
 
-const MEDIA_REQUEST_TIMEOUT_MS = 5000;
-const PARALLEL_MEDIA_REQUESTS = 6;
+const MEDIA_RESOLVE_TIMEOUT_MS = 3000;
+const PARALLEL_RESOLVE_REQUESTS = 4;
 
 export function listFigureMedia(document: ArticleDocument): AssetId[] {
 	const assetIds = new Set<AssetId>();
@@ -22,19 +23,32 @@ export async function resolveDocumentMedia(
 	fetch: ApiFetch,
 	document: ArticleDocument
 ): Promise<DocumentMedia> {
-	const pending = listFigureMedia(document);
-	const resolved: Record<AssetId, MediaResolution> = {};
+	const assetIds = listFigureMedia(document);
+	const resolved: Record<AssetId, MediaResolution> = Object.fromEntries(
+		assetIds
+			.filter((assetId) => !isUuid(assetId))
+			.map((assetId) => [assetId, { status: 'missing' }])
+	);
+	const pending = splitIntoBatches(assetIds.filter(isUuid));
 	async function resolveNext(): Promise<void> {
-		for (let assetId = pending.shift(); assetId !== undefined; assetId = pending.shift()) {
-			resolved[assetId] = await loadPublicMedia(
-				fetch,
-				assetId,
-				AbortSignal.timeout(MEDIA_REQUEST_TIMEOUT_MS)
+		for (let batch = pending.shift(); batch !== undefined; batch = pending.shift()) {
+			Object.assign(
+				resolved,
+				await resolvePublicMedia(fetch, batch, AbortSignal.timeout(MEDIA_RESOLVE_TIMEOUT_MS))
 			);
 		}
 	}
-	await Promise.all(Array.from({ length: PARALLEL_MEDIA_REQUESTS }, resolveNext));
+	const workers = Math.min(PARALLEL_RESOLVE_REQUESTS, pending.length);
+	await Promise.all(Array.from({ length: workers }, resolveNext));
 	return resolved;
+}
+
+function splitIntoBatches(assetIds: readonly AssetId[]): AssetId[][] {
+	const batches: AssetId[][] = [];
+	for (let start = 0; start < assetIds.length; start += MAX_MEDIA_PER_RESOLVE) {
+		batches.push(assetIds.slice(start, start + MAX_MEDIA_PER_RESOLVE));
+	}
+	return batches;
 }
 
 export function createMediaResolver(media: DocumentMedia): MediaResolver {
