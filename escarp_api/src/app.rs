@@ -7,12 +7,13 @@ use tower_http::{
 };
 use tracing::{Level, Span};
 
-use crate::{accounts, error::ApiError, health, permissions, state::AppState};
+use crate::{accounts, articles, error::ApiError, health, permissions, state::AppState};
 
 pub fn build_router(state: AppState) -> Router {
     Router::new()
         .merge(health::routes())
         .merge(accounts::routes())
+        .merge(articles::routes())
         .merge(permissions::routes())
         .fallback(respond_not_found)
         .layer(PropagateRequestIdLayer::x_request_id())
@@ -57,7 +58,7 @@ mod tests {
     use super::*;
     use crate::{
         client_ip::TrustedProxies,
-        config::{EmailVerificationConfig, RegistrationConfig, SessionConfig},
+        config::{ArticleConfig, EmailVerificationConfig, RegistrationConfig, SessionConfig},
     };
 
     const UNREACHABLE_DATABASE_URL: &str = "postgres://escarp@127.0.0.1:1/escarp";
@@ -72,6 +73,7 @@ mod tests {
             &RegistrationConfig::default(),
             &EmailVerificationConfig::default(),
             &SessionConfig::default(),
+            &ArticleConfig::default(),
             TrustedProxies::default(),
             None,
         ))

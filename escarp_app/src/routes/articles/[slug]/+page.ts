@@ -2,14 +2,14 @@
 
 import { error } from '@sveltejs/kit';
 import type { PageLoadEvent } from './$types';
-import { loadPreviewDocument } from '#lib/features/article-preview/documents.ts';
 import { findArticle } from '#lib/features/articles/catalog.ts';
+import { loadArticleDocument } from '#lib/features/reader/loading.ts';
 
 export async function load({ params }: PageLoadEvent) {
-	const [summary, previewDocument] = await Promise.all([
+	const [summary, article] = await Promise.all([
 		findArticle(params.slug),
-		loadPreviewDocument(params.slug)
+		loadArticleDocument(params.slug)
 	]);
 	if (!summary) error(404, 'Article not found');
-	return { summary, previewDocument };
+	return { summary, article };
 }

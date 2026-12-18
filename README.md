@@ -110,6 +110,12 @@ The API is configured through environment variables:
 | `ESCARP_LOGIN_RATE_LIMIT_WINDOW_SECONDS`           | `300`                          |
 | `ESCARP_LOGIN_IDENTIFIER_LIMIT`                    | `10`                           |
 | `ESCARP_LOGIN_IDENTIFIER_LIMIT_WINDOW_SECONDS`     | `900`                          |
+| `ESCARP_ARTICLE_CREATION_LIMIT`                    | `20`                           |
+| `ESCARP_ARTICLE_PUBLISH_LIMIT`                     | `120`                          |
+| `ESCARP_ARTICLE_LIMIT_WINDOW_SECONDS`              | `3600`                         |
+| `ESCARP_ARTICLE_SNAPSHOT_QUOTA_BYTES`              | `268435456` (256 MiB)          |
+| `ESCARP_ARTICLE_SNAPSHOT_QUOTA_WINDOW_SECONDS`     | `86400` (24 hours)             |
+| `ESCARP_ARTICLE_DOCUMENT_WRITE_CONCURRENCY`        | `2`                            |
 | `RUST_LOG`                                         | `info`                         |
 
 `ESCARP_TRUSTED_PROXIES` is a comma-separated list of IP addresses or networks
@@ -162,6 +168,16 @@ With `ESCARP_MAIL_TRANSPORT=file`, emails are written to
 `ESCARP_MAIL_FILE_DIRECTORY` for local development instead of being sent.
 `ESCARP_SMTP_URL` takes the form `smtps://user:password@host:465` or
 `smtp://user:password@host:587?tls=required`.
+
+Each account may create `ESCARP_ARTICLE_CREATION_LIMIT` articles and publish
+`ESCARP_ARTICLE_PUBLISH_LIMIT` revisions, including new articles, within
+`ESCARP_ARTICLE_LIMIT_WINDOW_SECONDS`. The stored size of its revisions within
+`ESCARP_ARTICLE_SNAPSHOT_QUOTA_WINDOW_SECONDS` may not exceed
+`ESCARP_ARTICLE_SNAPSHOT_QUOTA_BYTES`. These limits are counted in the database,
+so they apply across all instances. Each instance reads at most
+`ESCARP_ARTICLE_DOCUMENT_WRITE_CONCURRENCY` article documents at a time and
+answers further writes with `503 service_busy`; a large document can take
+around 110 MiB of memory while it is processed.
 
 Permissions are defined by the server and granted through roles; an account or
 bot can hold several roles. Nobody can grant a permission they do not hold, and

@@ -1,0 +1,41 @@
+<!-- SPDX-License-Identifier: AGPL-3.0-only -->
+<script lang="ts">
+	import { listKnownInlines } from '#lib/features/documents/content.ts';
+	import type { KnownMark, SimpleMarkType } from '#lib/features/documents/types.ts';
+	import Citation from './Citation.svelte';
+	import type { RenderContext } from './context.ts';
+
+	interface Props {
+		content: unknown;
+		context: RenderContext;
+	}
+
+	const MARK_ELEMENTS: Readonly<Record<SimpleMarkType, string>> = {
+		emphasis: 'em',
+		strong: 'strong',
+		code: 'code',
+		subscript: 'sub',
+		superscript: 'sup'
+	};
+
+	let { content, context }: Props = $props();
+
+	const inlines = $derived(listKnownInlines(content));
+</script>
+
+{#snippet markedText(text: string, marks: KnownMark[])}
+	{@const [mark, ...innerMarks] = marks}
+	{#if mark === undefined}{text}{:else if mark.type === 'link'}<a
+			href={mark.href}
+			rel="external nofollow ugc noopener"
+		>
+			{@render markedText(text, innerMarks)}
+		</a>{:else}<svelte:element this={MARK_ELEMENTS[mark.type]}>
+			{@render markedText(text, innerMarks)}
+		</svelte:element>{/if}
+{/snippet}
+
+{#each inlines as inline, index (index)}{#if inline.type === 'text'}{@render markedText(
+			inline.text,
+			inline.marks
+		)}{:else}<Citation citation={inline} citationNumbers={context.citationNumbers} />{/if}{/each}

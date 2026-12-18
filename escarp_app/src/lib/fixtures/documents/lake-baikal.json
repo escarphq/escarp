@@ -1,0 +1,485 @@
+{
+	"schema": 1,
+	"root": "01a28861-2e80-74da-b95b-f7dd15ff9100",
+	"nodes": {
+		"01a28861-2e80-74da-b95b-f7dd15ff9100": {
+			"children": [
+				"01a28861-2e81-7e13-8b63-3c2c204e9644",
+				"01a28861-2e83-76e8-b3fc-1145115f4c81",
+				"01a28861-2e90-7a56-93d3-e83ff8cb601a",
+				"01a28861-2e97-76a3-ba7c-2aca3851eff8",
+				"01a28861-2e9f-71b0-af4a-d3aa944d17c8",
+				"01a28861-2ea7-7d1c-9883-12e59f320063",
+				"01a28861-2eae-7a01-a772-d213b72c22af",
+				"01a28861-2eb3-7fae-8cb4-9c6dafc8a9f8"
+			],
+			"type": "article"
+		},
+		"01a28861-2e81-7e13-8b63-3c2c204e9644": {
+			"content": [
+				{
+					"text": "Lake Baikal",
+					"type": "text"
+				}
+			],
+			"type": "heading"
+		},
+		"01a28861-2e83-76e8-b3fc-1145115f4c81": {
+			"alt": "Cape Burkhan, a rocky headland on Olkhon Island, rising from the clear water of Lake Baikal",
+			"media": "01a28861-2e82-7795-bfc1-9fba96adcd2b",
+			"type": "figure"
+		},
+		"01a28861-2e90-7a56-93d3-e83ff8cb601a": {
+			"entries": [
+				{
+					"id": "01a28861-2e84-74c9-b001-fd7fd745a595",
+					"label": [
+						{
+							"text": "Location",
+							"type": "text"
+						}
+					],
+					"value": [
+						{
+							"text": "Siberia, Russia",
+							"type": "text"
+						}
+					]
+				},
+				{
+					"id": "01a28861-2e85-72de-b69e-ac05aaf3129e",
+					"label": [
+						{
+							"text": "Type",
+							"type": "text"
+						}
+					],
+					"value": [
+						{
+							"text": "Rift lake",
+							"type": "text"
+						}
+					]
+				},
+				{
+					"id": "01a28861-2e86-7a92-8b89-872e4d828ab8",
+					"label": [
+						{
+							"text": "Primary inflow",
+							"type": "text"
+						}
+					],
+					"value": [
+						{
+							"text": "Selenga",
+							"type": "text"
+						}
+					]
+				},
+				{
+					"id": "01a28861-2e87-73e0-a9f1-3dca00966a45",
+					"label": [
+						{
+							"text": "Primary outflow",
+							"type": "text"
+						}
+					],
+					"value": [
+						{
+							"text": "Angara",
+							"type": "text"
+						}
+					]
+				},
+				{
+					"id": "01a28861-2e88-7f9e-bc2b-2987cd2ce672",
+					"label": [
+						{
+							"text": "Maximum length",
+							"type": "text"
+						}
+					],
+					"value": [
+						{
+							"text": "636 km",
+							"type": "text"
+						}
+					]
+				},
+				{
+					"id": "01a28861-2e89-76a9-9c72-8c658c354055",
+					"label": [
+						{
+							"text": "Maximum width",
+							"type": "text"
+						}
+					],
+					"value": [
+						{
+							"text": "79 km",
+							"type": "text"
+						}
+					]
+				},
+				{
+					"id": "01a28861-2e8a-792d-aebd-d0a8093167e7",
+					"label": [
+						{
+							"text": "Surface area",
+							"type": "text"
+						}
+					],
+					"value": [
+						{
+							"text": "About 31,500 km²",
+							"type": "text"
+						}
+					]
+				},
+				{
+					"id": "01a28861-2e8b-7fad-b2c8-e11977fcc569",
+					"label": [
+						{
+							"text": "Maximum depth",
+							"type": "text"
+						}
+					],
+					"value": [
+						{
+							"text": "1,642 m",
+							"type": "text"
+						}
+					]
+				},
+				{
+					"id": "01a28861-2e8c-7a4a-bfce-769466e8e158",
+					"label": [
+						{
+							"text": "Water volume",
+							"type": "text"
+						}
+					],
+					"value": [
+						{
+							"text": "About 23,600 km³",
+							"type": "text"
+						}
+					]
+				},
+				{
+					"id": "01a28861-2e8d-7972-a948-638f5df2f9e0",
+					"label": [
+						{
+							"text": "Surface elevation",
+							"type": "text"
+						}
+					],
+					"value": [
+						{
+							"text": "About 455 m",
+							"type": "text"
+						}
+					]
+				},
+				{
+					"id": "01a28861-2e8e-76cb-a7c3-cc36a79cc1c8",
+					"label": [
+						{
+							"text": "Largest island",
+							"type": "text"
+						}
+					],
+					"value": [
+						{
+							"text": "Olkhon",
+							"type": "text"
+						}
+					]
+				},
+				{
+					"id": "01a28861-2e8f-7c4f-a5b1-3874b4aeacdf",
+					"label": [
+						{
+							"text": "World Heritage Site",
+							"type": "text"
+						}
+					],
+					"value": [
+						{
+							"text": "Since 1996",
+							"type": "text"
+						}
+					]
+				}
+			],
+			"type": "facts"
+		},
+		"01a28861-2e97-76a3-ba7c-2aca3851eff8": {
+			"blocks": [
+				{
+					"content": [
+						{
+							"text": "Lake Baikal is a rift lake in southern Siberia, Russia, between Irkutsk Oblast to the northwest and the Republic of Buryatia to the southeast. With a maximum depth of 1,642 metres it is the deepest lake in the world, and by volume it is the largest freshwater lake, holding roughly a fifth of the world’s unfrozen surface fresh water.",
+							"type": "text"
+						},
+						{
+							"id": "01a28861-2e91-75aa-8326-54046407eb50",
+							"sources": [
+								"01a28861-2e92-7f26-9f4e-15365c288a79",
+								"01a28861-2e93-7124-b2e8-0936fd10e9f0"
+							],
+							"type": "citation"
+						}
+					],
+					"id": "01a28861-2e94-7574-a39d-d99ecc40d5c4",
+					"type": "paragraph"
+				},
+				{
+					"content": [
+						{
+							"text": "Baikal is also considered one of the oldest lakes on Earth, with an estimated age of 25 to 30 million years. Its long isolation has produced an exceptionally diverse freshwater fauna, a large share of which is found nowhere else.",
+							"type": "text"
+						},
+						{
+							"id": "01a28861-2e95-7e45-9473-eadb7358dbd6",
+							"sources": ["01a28861-2e93-7124-b2e8-0936fd10e9f0"],
+							"type": "citation"
+						}
+					],
+					"id": "01a28861-2e96-74b6-82f4-6cc1993c318d",
+					"type": "paragraph"
+				}
+			],
+			"type": "text"
+		},
+		"01a28861-2e98-742b-9cc7-f4edcde4358a": {
+			"content": [
+				{
+					"text": "Geography and hydrology",
+					"type": "text"
+				}
+			],
+			"type": "heading"
+		},
+		"01a28861-2e9e-7753-9ad9-c8427b93237c": {
+			"blocks": [
+				{
+					"content": [
+						{
+							"text": "The lake is crescent-shaped and extends about 636 kilometres from southwest to northeast, with a width of up to 79 kilometres. Its surface lies about 455 metres above sea level.",
+							"type": "text"
+						},
+						{
+							"id": "01a28861-2e99-75dd-b92b-b420a169d21f",
+							"sources": ["01a28861-2e92-7f26-9f4e-15365c288a79"],
+							"type": "citation"
+						}
+					],
+					"id": "01a28861-2e9a-7dfd-a099-70ff91229124",
+					"type": "paragraph"
+				},
+				{
+					"content": [
+						{
+							"text": "More than 300 rivers and streams flow into Baikal. The largest is the Selenga, which enters from the southeast. The Angara is the only river that drains the lake, flowing north from its southwestern end towards the Yenisei.",
+							"type": "text"
+						},
+						{
+							"id": "01a28861-2e9b-7599-b847-3d76dda70116",
+							"sources": ["01a28861-2e92-7f26-9f4e-15365c288a79"],
+							"type": "citation"
+						}
+					],
+					"id": "01a28861-2e9c-7d6c-ba1e-cbdec51bb1e7",
+					"type": "paragraph"
+				},
+				{
+					"content": [
+						{
+							"text": "Olkhon, the largest of the lake’s islands, lies close to the western shore. In winter the surface of the lake usually freezes over for several months.",
+							"type": "text"
+						}
+					],
+					"id": "01a28861-2e9d-7446-9a42-6d244a546a07",
+					"type": "paragraph"
+				}
+			],
+			"type": "text"
+		},
+		"01a28861-2e9f-71b0-af4a-d3aa944d17c8": {
+			"children": ["01a28861-2e98-742b-9cc7-f4edcde4358a", "01a28861-2e9e-7753-9ad9-c8427b93237c"],
+			"type": "section"
+		},
+		"01a28861-2ea0-7ffc-b982-0146ac5af2cc": {
+			"content": [
+				{
+					"text": "Geology",
+					"type": "text"
+				}
+			],
+			"type": "heading"
+		},
+		"01a28861-2ea6-7183-bad7-5f16fcd85dc0": {
+			"blocks": [
+				{
+					"content": [
+						{
+							"text": "Baikal occupies the Baikal Rift Zone, where the Earth’s crust is slowly being pulled apart. The rift is still active, and earthquakes are frequent in the surrounding region.",
+							"type": "text"
+						},
+						{
+							"id": "01a28861-2ea1-7181-815e-b31cf833d03d",
+							"sources": ["01a28861-2e92-7f26-9f4e-15365c288a79"],
+							"type": "citation"
+						}
+					],
+					"id": "01a28861-2ea2-7812-9c32-67a229ea7cd4",
+					"type": "paragraph"
+				},
+				{
+					"content": [
+						{
+							"text": "Beneath the lake bed, sediments several kilometres thick fill the rift, so the underlying basin is considerably deeper than the water column above it.",
+							"type": "text"
+						},
+						{
+							"id": "01a28861-2ea3-7b6c-a74b-6d90c87fca94",
+							"sources": ["01a28861-2ea4-7a11-8054-42c6d6b9f53a"],
+							"type": "citation"
+						}
+					],
+					"id": "01a28861-2ea5-7b2f-855f-7470c39a6d61",
+					"type": "paragraph"
+				}
+			],
+			"type": "text"
+		},
+		"01a28861-2ea7-7d1c-9883-12e59f320063": {
+			"children": ["01a28861-2ea0-7ffc-b982-0146ac5af2cc", "01a28861-2ea6-7183-bad7-5f16fcd85dc0"],
+			"type": "section"
+		},
+		"01a28861-2ea8-76d0-a82b-21e1351a5d38": {
+			"content": [
+				{
+					"text": "Ecology",
+					"type": "text"
+				}
+			],
+			"type": "heading"
+		},
+		"01a28861-2ead-72c3-a31e-296edbfc1510": {
+			"blocks": [
+				{
+					"content": [
+						{
+							"text": "Thousands of plant and animal species live in and around the lake, and a large proportion of them are endemic. The best known is the Baikal seal, or nerpa, one of the few seals that live exclusively in fresh water.",
+							"type": "text"
+						},
+						{
+							"id": "01a28861-2ea9-750c-929c-fb826f101dbb",
+							"sources": [
+								"01a28861-2e93-7124-b2e8-0936fd10e9f0",
+								"01a28861-2ea4-7a11-8054-42c6d6b9f53a"
+							],
+							"type": "citation"
+						}
+					],
+					"id": "01a28861-2eaa-7878-a423-281b38df3f43",
+					"type": "paragraph"
+				},
+				{
+					"content": [
+						{
+							"text": "Other characteristic species include the omul, a whitefish of commercial importance, and the golomyanka, a translucent fish of the deep open water.",
+							"type": "text"
+						},
+						{
+							"id": "01a28861-2eab-7874-9539-dd06ea111d53",
+							"sources": ["01a28861-2ea4-7a11-8054-42c6d6b9f53a"],
+							"type": "citation"
+						}
+					],
+					"id": "01a28861-2eac-7683-8e92-c9d9938b915d",
+					"type": "paragraph"
+				}
+			],
+			"type": "text"
+		},
+		"01a28861-2eae-7a01-a772-d213b72c22af": {
+			"children": ["01a28861-2ea8-76d0-a82b-21e1351a5d38", "01a28861-2ead-72c3-a31e-296edbfc1510"],
+			"type": "section"
+		},
+		"01a28861-2eaf-7881-9c6a-7eb5ea2e6e02": {
+			"content": [
+				{
+					"text": "Conservation",
+					"type": "text"
+				}
+			],
+			"type": "heading"
+		},
+		"01a28861-2eb2-7a7f-838d-f5fe0e53834f": {
+			"blocks": [
+				{
+					"content": [
+						{
+							"text": "Lake Baikal was inscribed on the UNESCO World Heritage List in 1996. Industrial pollution and growing tourism along its shores have been among the main concerns for its protection.",
+							"type": "text"
+						},
+						{
+							"id": "01a28861-2eb0-73d3-8542-4e1e6392a6d7",
+							"sources": ["01a28861-2e93-7124-b2e8-0936fd10e9f0"],
+							"type": "citation"
+						}
+					],
+					"id": "01a28861-2eb1-7ff2-ace5-23ba9445c672",
+					"type": "paragraph"
+				}
+			],
+			"type": "text"
+		},
+		"01a28861-2eb3-7fae-8cb4-9c6dafc8a9f8": {
+			"children": ["01a28861-2eaf-7881-9c6a-7eb5ea2e6e02", "01a28861-2eb2-7a7f-838d-f5fe0e53834f"],
+			"type": "section"
+		}
+	},
+	"sources": {
+		"01a28861-2e92-7f26-9f4e-15365c288a79": {
+			"csl": {
+				"URL": "https://www.britannica.com/place/Lake-Baikal",
+				"container-title": "Encyclopædia Britannica",
+				"title": "Lake Baikal",
+				"type": "entry-encyclopedia"
+			}
+		},
+		"01a28861-2e93-7124-b2e8-0936fd10e9f0": {
+			"csl": {
+				"URL": "https://whc.unesco.org/en/list/754",
+				"container-title": "UNESCO World Heritage Centre",
+				"title": "Lake Baikal",
+				"type": "webpage"
+			}
+		},
+		"01a28861-2ea4-7a11-8054-42c6d6b9f53a": {
+			"csl": {
+				"author": [
+					{
+						"family": "Kozhova",
+						"given": "O. M."
+					},
+					{
+						"family": "Izmest’eva",
+						"given": "L. R."
+					}
+				],
+				"issued": {
+					"date-parts": [[1998]]
+				},
+				"publisher": "Backhuys Publishers",
+				"publisher-place": "Leiden",
+				"title": "Lake Baikal: Evolution and Biodiversity",
+				"type": "book"
+			}
+		}
+	}
+}

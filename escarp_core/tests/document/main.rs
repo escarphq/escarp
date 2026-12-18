@@ -3,6 +3,7 @@
 #![allow(clippy::unwrap_used)]
 
 mod fixtures;
+mod reader_fixtures;
 mod reading;
 mod serialization;
 mod structure;

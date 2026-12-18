@@ -1,0 +1,52 @@
+<!-- SPDX-License-Identifier: AGPL-3.0-only -->
+<script lang="ts">
+	import './article-layout.css';
+	import { listContents } from '#lib/features/documents/headings.ts';
+	import type { ArticleDocument } from '#lib/features/documents/types.ts';
+	import { createRenderContext } from './context.ts';
+	import { formatCanvasStyle, listFreeLayoutClasses } from './layout-style.ts';
+	import type { MediaResolver } from './media.ts';
+	import NodeRenderer from './NodeRenderer.svelte';
+	import References from './References.svelte';
+	import TableOfContents from './TableOfContents.svelte';
+
+	interface Props {
+		document: ArticleDocument;
+		resolveMedia: MediaResolver;
+		readerView?: boolean;
+	}
+
+	const REFERENCES_ID = 'references';
+	const FURTHER_READING_ID = 'further-reading';
+
+	let { document, resolveMedia, readerView = false }: Props = $props();
+
+	const context = $derived(createRenderContext(document, resolveMedia));
+	const freeLayoutClasses = $derived(readerView ? [] : listFreeLayoutClasses(context.layouts));
+	const canvasStyle = $derived(formatCanvasStyle(context.layouts));
+	const contentsEntries = $derived([
+		...listContents(document, context.tree).map(({ headingId, title }) => ({
+			id: headingId,
+			title
+		})),
+		...(context.citationNumbers.size > 0 ? [{ id: REFERENCES_ID, title: 'References' }] : [])
+	]);
+</script>
+
+<div class="article-document">
+	<div class={['document-layout', freeLayoutClasses]} style={canvasStyle || undefined}>
+		{#if contentsEntries.length > 0}
+			<div class="contents">
+				<TableOfContents entries={contentsEntries} />
+			</div>
+		{/if}
+		<article class="article">
+			<div class="canvas">
+				{#if context.tree.root !== undefined}
+					<NodeRenderer id={context.tree.root} {context} />
+				{/if}
+			</div>
+			<References {context} referencesId={REFERENCES_ID} furtherReadingId={FURTHER_READING_ID} />
+		</article>
+	</div>
+</div>
