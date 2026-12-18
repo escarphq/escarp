@@ -49,7 +49,8 @@ headings and citations stay intact.
 
 **Escarp Studio** will be the editor for articles: a simple mode for text,
 sources and corrections, and a canvas mode for layers, free positioning and
-responsive layouts. Studio is being designed and is not available yet.
+responsive layouts, with collaborative editing in both. Studio is being
+designed and is not available yet.
 
 **Escarp Console** will be the workspace for moderation and instance
 administration. It is planned; the roles, permissions and audit log it builds
@@ -77,7 +78,8 @@ Not available yet:
 - The homepage and the reader only show sample articles in development builds;
   they are not connected to the articles API yet.
 - Studio, Console and the developer platform.
-- Search, media uploads, categories, discussions, watchlists and translations.
+- Search, media uploads, categories, discussions, watchlists, translations and
+  change proposals.
 
 Work in progress is tracked in
 [open pull requests](https://github.com/escarphq/escarp/pulls).
