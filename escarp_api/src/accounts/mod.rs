@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 
 mod auth;
+mod badges;
 mod identities;
 mod profiles;
 mod sessions;
@@ -13,9 +14,16 @@ pub use auth::{
     Password, PasswordError, PasswordHasher, PasswordHashingError, RegisterUserError, Registration,
     RegistrationError, register_user,
 };
+pub use badges::{
+    AwardBadgeError, Badge, BadgeAward, BadgeCategory, BadgeOrigin, BadgeRevocation, HeldBadge,
+    RevokeBadgeError, award_badge, list_held_badges, revoke_badge,
+};
 pub use identities::{IdentityId, IdentityKind, Username, UsernameError};
-pub use profiles::{DisplayName, DisplayNameError, PublicProfile, find_public_profile_by_username};
-pub(crate) use sessions::SessionSettings;
+pub use profiles::{
+    Biography, BiographyError, DisplayName, DisplayNameError, PublicProfile,
+    find_public_profile_by_username,
+};
+pub(crate) use sessions::{CsrfProtectedSession, CurrentSession, SessionSettings, private_json};
 pub use sessions::{clean_up_expired_sessions, run_session_cleanup};
 pub use users::{
     ConfirmEmailVerificationError, EmailAddress, EmailAddressError, EmailVerificationLimits,
@@ -28,5 +36,8 @@ pub use users::{
 };
 
 pub(crate) fn routes() -> Router<crate::state::AppState> {
-    auth::routes().merge(sessions::routes())
+    auth::routes()
+        .merge(sessions::routes())
+        .merge(profiles::routes())
+        .merge(badges::routes())
 }

@@ -10,6 +10,9 @@ mod service;
 mod token;
 
 pub use cleanup::{clean_up_expired_sessions, run_session_cleanup};
+pub(crate) use extract::{CsrfProtectedSession, CurrentSession};
 pub(crate) use handlers::{private_json, routes};
-pub(crate) use models::{SessionView, StartedSession};
-pub(crate) use service::{SessionSettings, StartSessionError, start_session};
+pub(crate) use models::{AuthenticatedSession, SessionView, StartedSession};
+pub(crate) use service::{
+    SessionSettings, StartSessionError, revoke_other_sessions, start_session,
+};

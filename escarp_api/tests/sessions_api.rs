@@ -557,6 +557,8 @@ async fn returns_the_authenticated_account(pool: PgPool) {
 
     assert_eq!(response.status, StatusCode::OK);
     assert_eq!(response.headers[CACHE_CONTROL], "no-store");
+    let registered_at = response.body["account"]["registered_at"].as_str().unwrap();
+    assert!(registered_at.ends_with('Z'), "{registered_at}");
     assert_eq!(
         response.body,
         json!({ "account": {
@@ -564,6 +566,8 @@ async fn returns_the_authenticated_account(pool: PgPool) {
             "username": "jane",
             "display_name": "jane",
             "email": "jane@example.com",
+            "email_verified": true,
+            "registered_at": registered_at,
         }})
     );
 }

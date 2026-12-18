@@ -2,7 +2,7 @@
 
 use std::time::Duration;
 
-use sqlx::PgPool;
+use sqlx::{PgExecutor, PgPool};
 
 use super::{
     cookie::SessionCookie,
@@ -38,8 +38,8 @@ impl SessionSettings {
 
 #[derive(Debug, thiserror::Error)]
 pub(crate) enum StartSessionError {
-    #[error("the account does not exist")]
-    UnknownUser,
+    #[error("the account does not exist or its password has changed")]
+    StaleCredential,
     #[error("failed to generate a session token")]
     Random(#[source] getrandom::Error),
     #[error(transparent)]
@@ -50,6 +50,7 @@ pub(crate) async fn start_session(
     pool: &PgPool,
     settings: &SessionSettings,
     user_id: IdentityId,
+    password_hash: &str,
     user_agent: Option<&str>,
     replaced: Option<&SessionToken>,
 ) -> Result<StartedSession, StartSessionError> {
@@ -57,8 +58,8 @@ pub(crate) async fn start_session(
     let user_agent = user_agent.map(truncate_user_agent);
 
     let mut transaction = pool.begin().await?;
-    if !repository::lock_user(&mut transaction, user_id).await? {
-        return Err(StartSessionError::UnknownUser);
+    if !repository::lock_user_with_password(&mut transaction, user_id, password_hash).await? {
+        return Err(StartSessionError::StaleCredential);
     }
     if let Some(replaced) = replaced {
         repository::delete_session_by_token_hash(&mut transaction, &replaced.hash()).await?;
@@ -152,6 +153,14 @@ pub(crate) async fn revoke_session(
     repository::delete_user_session(pool, user_id, id).await
 }
 
+pub(crate) async fn revoke_other_sessions(
+    executor: impl PgExecutor<'_>,
+    user_id: IdentityId,
+    kept: SessionId,
+) -> Result<u64, sqlx::Error> {
+    repository::delete_other_user_sessions(executor, user_id, kept).await
+}
+
 pub(crate) async fn revoke_all_sessions(
     pool: &PgPool,
     user_id: IdentityId,
@@ -179,7 +188,13 @@ mod tests {
         let user_id = register_user(pool, &hasher, registration, RESERVATION_PERIOD)
             .await
             .unwrap();
-        let started = start_session(pool, settings, user_id, None, None)
+        let password_hash: String =
+            sqlx::query_scalar("SELECT password_hash FROM password_credentials WHERE user_id = $1")
+                .bind(user_id)
+                .fetch_one(pool)
+                .await
+                .unwrap();
+        let started = start_session(pool, settings, user_id, &password_hash, None, None)
             .await
             .unwrap();
         sqlx::query(
@@ -204,6 +219,21 @@ mod tests {
                 .unwrap();
         assert!(session.refresh_due);
         session.id
+    }
+
+    #[sqlx::test(migrations = "../migrations")]
+    async fn refuses_sessions_for_a_password_that_changed_since_verification(pool: PgPool) {
+        let settings = SessionSettings::new(&SessionConfig::default());
+        let (_, user_id) = start_refresh_due_session(&pool, &settings).await;
+
+        let stale = start_session(&pool, &settings, user_id, "$argon2id$stale", None, None).await;
+
+        assert!(matches!(stale, Err(StartSessionError::StaleCredential)));
+        let sessions: i64 = sqlx::query_scalar("SELECT count(*) FROM sessions")
+            .fetch_one(&pool)
+            .await
+            .unwrap();
+        assert_eq!(sessions, 1);
     }
 
     #[test]

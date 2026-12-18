@@ -35,6 +35,12 @@ impl IdentityKind {
             Self::System => "system",
         }
     }
+
+    pub fn parse(value: &str) -> Option<Self> {
+        [Self::User, Self::Bot, Self::Organization, Self::System]
+            .into_iter()
+            .find(|kind| kind.as_str() == value)
+    }
 }
 
 #[cfg(test)]
@@ -54,5 +60,18 @@ mod tests {
         let second = IdentityId::generate();
 
         assert!(first.as_uuid() < second.as_uuid());
+    }
+
+    #[test]
+    fn parses_stored_kinds() {
+        for kind in [
+            IdentityKind::User,
+            IdentityKind::Bot,
+            IdentityKind::Organization,
+            IdentityKind::System,
+        ] {
+            assert_eq!(IdentityKind::parse(kind.as_str()), Some(kind));
+        }
+        assert_eq!(IdentityKind::parse("User"), None);
     }
 }

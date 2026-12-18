@@ -21,6 +21,8 @@ pub(crate) struct Account {
     pub(crate) username: String,
     pub(crate) display_name: String,
     pub(crate) email: Option<String>,
+    pub(crate) email_verified: bool,
+    pub(crate) registered_at: String,
 }
 
 #[cfg(test)]
