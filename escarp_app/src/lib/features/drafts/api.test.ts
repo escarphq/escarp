@@ -1,0 +1,92 @@
+// SPDX-License-Identifier: AGPL-3.0-only
+
+import { afterEach, describe, expect, it, vi } from 'vitest';
+import type { ArticleDocument } from '#lib/features/documents/types.ts';
+import { draftApi } from './api.ts';
+
+const DOCUMENT: ArticleDocument = { schema: 1, root: 'a', nodes: {}, sources: {}, future: true };
+const METADATA = {
+	id: 'draft',
+	kind: 'article',
+	version: 3,
+	article_id: 'article',
+	base_revision_id: 'revision',
+	slug: null,
+	title: 'Granite',
+	created_at: '2026-12-18T10:00:00Z',
+	updated_at: '2026-12-18T11:00:00Z'
+};
+
+function respondWith(...responses: { status: number; body: unknown }[]) {
+	const fetch = vi.fn<(url: string, init: RequestInit) => Promise<Response>>(() => {
+		const { status, body } = responses.shift() ?? { status: 500, body: null };
+		const headers = { 'content-type': 'application/json' };
+		return Promise.resolve(new Response(JSON.stringify(body), { status, headers }));
+	});
+	vi.stubGlobal('fetch', fetch);
+	return fetch;
+}
+
+function readRequest(fetch: ReturnType<typeof respondWith>, index = 0) {
+	const [url, init] = fetch.mock.calls[index];
+	return { url, method: init.method, headers: init.headers, body: init.body as string };
+}
+
+afterEach(() => vi.unstubAllGlobals());
+
+describe('draftApi', () => {
+	it('loads the CSRF token before the account it belongs to', async () => {
+		const account = { id: 'account', username: 'ada', display_name: 'Ada' };
+		const fetch = respondWith(
+			{ status: 200, body: { session: {}, csrf_token: 'token' } },
+			{ status: 200, body: { account } }
+		);
+		const lookup = await draftApi.loadCredentials();
+		expect(lookup).toMatchObject({ kind: 'signed-in', credentials: { csrfToken: 'token' } });
+		expect(fetch.mock.calls.map(([url]) => url)).toEqual([
+			'/api/v1/auth/session',
+			'/api/v1/account'
+		]);
+	});
+
+	it('creates a draft of an article with its base revision', async () => {
+		const fetch = respondWith({ status: 201, body: { draft: METADATA, diagnostics: [] } });
+		const target = { kind: 'article', articleId: 'article', baseRevisionId: 'revision' } as const;
+		const result = await draftApi.create('token', target, DOCUMENT);
+		expect(result).toMatchObject({ ok: true, value: { draft: { version: 3 } } });
+		const request = readRequest(fetch);
+		expect(request).toMatchObject({ method: 'POST', headers: { 'X-CSRF-Token': 'token' } });
+		expect(JSON.parse(request.body)).toEqual({
+			kind: 'article',
+			article_id: 'article',
+			base_revision_id: 'revision',
+			document: DOCUMENT
+		});
+	});
+
+	it('saves with the version it is based on', async () => {
+		const fetch = respondWith({ status: 200, body: { draft: METADATA, diagnostics: [] } });
+		const target = { kind: 'new', slug: 'granite' } as const;
+		await draftApi.save('token', { id: 'draft', version: 2 }, target, DOCUMENT);
+		const request = readRequest(fetch);
+		expect(request).toMatchObject({ method: 'PUT', url: '/api/v1/drafts/draft' });
+		expect(JSON.parse(request.body)).toEqual({ version: 2, slug: 'granite', document: DOCUMENT });
+	});
+
+	it('passes on public error details', async () => {
+		const error = { code: 'draft_conflict', message: '', details: { current_version: 4 } };
+		respondWith({ status: 409, body: { error } });
+		const result = await draftApi.load('draft');
+		expect(result).toMatchObject({
+			ok: false,
+			failure: { code: 'draft_conflict', details: { current_version: 4 } }
+		});
+	});
+
+	it('does not treat an unreadable response as a saved draft', async () => {
+		respondWith({ status: 200, body: { draft: { id: 'draft' } } });
+		const target = { kind: 'new', slug: null } as const;
+		const result = await draftApi.save('token', { id: 'draft', version: 2 }, target, DOCUMENT);
+		expect(result).toMatchObject({ ok: false, failure: { code: 'unexpected_response' } });
+	});
+});
