@@ -2,7 +2,7 @@
 <script lang="ts">
 	import FileText from '@lucide/svelte/icons/file-text';
 	import { UNTITLED } from '../session/document-info.ts';
-	import { SAVE_REASON } from '../session/studio-commands.ts';
+	import { describeDocumentStatus } from '../session/document-status.ts';
 	import { getStudioSession } from '../session/studio-session.svelte.ts';
 	import { tooltip } from '../ui/tooltip.ts';
 
@@ -11,6 +11,8 @@
 	const session = getStudioSession();
 
 	let draft = $state<string | undefined>();
+
+	const status = $derived(describeDocumentStatus(session.dirty));
 
 	function commit() {
 		if (draft === undefined) return;
@@ -46,14 +48,12 @@
 		onkeydown={handleKeydown}
 	/>
 	<span
-		class={['status', { dirty: session.dirty }]}
-		{@attach tooltip({
-			label: session.dirty ? 'Unsaved changes' : 'Sample document',
-			detail: SAVE_REASON
-		})}
+		class={['status', status.tone]}
+		role="status"
+		{@attach tooltip({ label: status.label, detail: status.detail })}
 	>
-		<span class="dot" aria-hidden="true"></span>
-		{session.dirty ? 'Unsaved' : 'Sample'}
+		<status.icon class="studio-icon" aria-hidden="true" />
+		{status.label}
 	</span>
 </div>
 
@@ -101,23 +101,22 @@
 		flex: none;
 		align-items: center;
 		gap: var(--studio-gap-2);
-		block-size: var(--studio-control-height-sm);
-		padding-inline: var(--studio-gap-3) var(--studio-gap-4);
-		border-radius: var(--radius-full);
-		background-color: var(--studio-field);
-		color: var(--studio-text-muted);
+		padding-inline: var(--studio-gap-2);
+		color: var(--studio-text-subtle);
 		font-size: var(--studio-font-size-sm);
 		white-space: nowrap;
 	}
 
-	.dot {
-		inline-size: 0.375rem;
-		block-size: 0.375rem;
-		border-radius: var(--radius-full);
-		background-color: var(--studio-text-subtle);
+	.status :global(.studio-icon) {
+		inline-size: var(--studio-icon-size-xs);
+		block-size: var(--studio-icon-size-xs);
 	}
 
-	.dirty .dot {
-		background-color: var(--studio-warning);
+	.attention {
+		color: var(--studio-text-muted);
+	}
+
+	.attention :global(.studio-icon) {
+		color: var(--studio-warning);
 	}
 </style>
