@@ -5,16 +5,21 @@ use std::{sync::Arc, time::Duration};
 use sqlx::PgPool;
 use uuid::Uuid;
 
-use super::{MediaState, repository, storage::StorageError};
+use super::{Checksum, MediaState, repository, storage::StorageError};
 
 const CLEANUP_BATCH_SIZE: i64 = 100;
 const FAILED_MEDIA_RETENTION: Duration = Duration::from_secs(24 * 3600);
+const BLOB_GRACE_PERIOD: Duration = Duration::from_secs(24 * 3600);
+const BLOB_BATCH_SIZE: i64 = 50;
+const MAX_BLOB_BATCHES_PER_RUN: usize = 20;
 
 #[derive(Debug, Default, PartialEq, Eq)]
 pub struct MediaCleanup {
     pub abandoned_uploads: usize,
     pub failed_media: u64,
     pub orphaned_staging: usize,
+    pub collected_blobs: usize,
+    pub freed_bytes: u64,
 }
 
 #[derive(Debug, thiserror::Error)]
@@ -23,6 +28,8 @@ pub enum MediaCleanupError {
     Database(#[from] sqlx::Error),
     #[error(transparent)]
     Storage(#[from] StorageError),
+    #[error("failed to delete an unreferenced media blob")]
+    BlobDeletion(#[source] StorageError),
 }
 
 pub async fn run_media_cleanup(db: PgPool, media: Arc<MediaState>) {
@@ -35,6 +42,8 @@ pub async fn run_media_cleanup(db: PgPool, media: Arc<MediaState>) {
                     abandoned_uploads = cleanup.abandoned_uploads,
                     failed_media = cleanup.failed_media,
                     orphaned_staging = cleanup.orphaned_staging,
+                    collected_blobs = cleanup.collected_blobs,
+                    freed_bytes = cleanup.freed_bytes,
                     "media cleanup finished"
                 );
             }
@@ -89,5 +98,34 @@ pub async fn clean_up_media(
             }
         }
     }
+
+    for _ in 0..MAX_BLOB_BATCHES_PER_RUN {
+        let (collected, locked) = collect_unreferenced_blobs(db, media).await?;
+        cleanup.collected_blobs += collected.len();
+        cleanup.freed_bytes += collected.iter().map(|(_, size)| size).sum::<u64>();
+        if (locked as i64) < BLOB_BATCH_SIZE {
+            break;
+        }
+    }
     Ok(cleanup)
+}
+
+async fn collect_unreferenced_blobs(
+    db: &PgPool,
+    media: &MediaState,
+) -> Result<(Vec<(Checksum, u64)>, usize), MediaCleanupError> {
+    let mut transaction = db.begin().await?;
+    let candidates =
+        repository::lock_collectable_blobs(&mut transaction, BLOB_GRACE_PERIOD, BLOB_BATCH_SIZE)
+            .await?;
+    let collected = repository::delete_unreferenced_blobs(&mut transaction, &candidates).await?;
+    for (checksum, _) in &collected {
+        media
+            .storage
+            .delete_blob(*checksum)
+            .await
+            .map_err(MediaCleanupError::BlobDeletion)?;
+    }
+    transaction.commit().await?;
+    Ok((collected, candidates.len()))
 }

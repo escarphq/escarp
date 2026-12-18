@@ -159,6 +159,13 @@ impl MediaStorage {
         Ok(())
     }
 
+    pub(super) async fn delete_blob(&self, checksum: Checksum) -> Result<(), StorageError> {
+        match self.store.delete(&blob_path(checksum)).await {
+            Ok(()) | Err(object_store::Error::NotFound { .. }) => Ok(()),
+            Err(error) => Err(StorageError::Store(error)),
+        }
+    }
+
     pub(super) async fn open_blob(&self, checksum: Checksum) -> Result<BlobStream, StorageError> {
         let object = self.store.get(&blob_path(checksum)).await?;
         let size = object.meta.size;
