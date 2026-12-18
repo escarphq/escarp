@@ -33,6 +33,7 @@
 				'zoom-in',
 				'zoom-out',
 				'zoom-to-fit',
+				'zoom-to-selection',
 				'zoom-actual-size',
 				'toggle-rulers',
 				'toggle-dot-grid',

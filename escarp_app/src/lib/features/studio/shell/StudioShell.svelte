@@ -126,6 +126,7 @@
 		grid-template-columns:
 			var(--studio-toolrail-width) var(--left-width) minmax(0, 1fr)
 			var(--inspector-width);
+		grid-template-rows: minmax(0, 1fr);
 		min-block-size: 0;
 	}
 
@@ -137,7 +138,7 @@
 
 	.reopen {
 		position: absolute;
-		inset-block-start: var(--studio-gap-4);
+		inset-block-start: calc(var(--studio-ruler-size) + var(--studio-gap-4));
 		z-index: var(--studio-layer-chrome);
 		border-radius: var(--studio-radius);
 		background-color: var(--studio-panel);
@@ -145,7 +146,7 @@
 	}
 
 	.reopen.start {
-		inset-inline-start: var(--studio-gap-4);
+		inset-inline-start: calc(var(--studio-ruler-size) + var(--studio-gap-4));
 	}
 
 	.reopen.end {

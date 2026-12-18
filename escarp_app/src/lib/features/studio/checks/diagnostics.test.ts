@@ -1,0 +1,190 @@
+// SPDX-License-Identifier: AGPL-3.0-only
+
+import { describe, expect, it } from 'vitest';
+import type { ArticleDocument, DocumentNode } from '#lib/features/documents/types.ts';
+import {
+	checkDocument,
+	countDiagnostics,
+	highestSeverity,
+	summarizeDiagnostics
+} from './diagnostics.ts';
+
+const WIDE_LAYOUT = { mode: 'free', width: 1200, height: 800 };
+
+function frame(x: number, y: number, width = 100, height = 100) {
+	return { wide: { x, y, width, height, z: 0 } };
+}
+
+function text(value: string) {
+	return [{ type: 'text', text: value }];
+}
+
+function createDocument(
+	nodes: Record<string, DocumentNode> = {},
+	options: { layouts?: Record<string, unknown>; sources?: ArticleDocument['sources'] } = {}
+): ArticleDocument {
+	return {
+		schema: 1,
+		root: 'article',
+		nodes: {
+			article: {
+				type: 'article',
+				children: ['title', 'body', ...Object.keys(nodes)],
+				layouts: options.layouts ?? { wide: WIDE_LAYOUT }
+			},
+			title: { type: 'heading', content: text('Granite'), frames: frame(0, 0) },
+			body: {
+				type: 'text',
+				blocks: [
+					{
+						id: 'paragraph',
+						type: 'paragraph',
+						content: [...text('Rock'), { type: 'citation', id: 'c', sources: ['cited'] }]
+					}
+				],
+				frames: frame(0, 120)
+			},
+			...nodes
+		},
+		sources: options.sources ?? { cited: { csl: { title: 'Rocks' } } }
+	};
+}
+
+describe('checkDocument', () => {
+	it('reports nothing for a complete document', () => {
+		expect(checkDocument(createDocument())).toEqual([]);
+	});
+
+	it('requires alternative text unless a figure is decorative', () => {
+		const document = createDocument({
+			photo: { type: 'figure', media: 'm', alt: ' ', frames: frame(0, 300) },
+			ornament: { type: 'figure', media: 'm', alt: '', decorative: true, frames: frame(0, 400) }
+		});
+		expect(checkDocument(document)).toEqual([
+			{
+				id: 'missing-alt:photo',
+				severity: 'error',
+				nodeId: 'photo',
+				message: 'Image has no alternative text.'
+			}
+		]);
+	});
+
+	it('flags an empty title, empty headings and empty text', () => {
+		const document = createDocument({
+			section: { type: 'section', children: ['heading', 'empty', 'list'] },
+			heading: { type: 'heading', content: [], frames: frame(0, 300) },
+			empty: {
+				type: 'text',
+				blocks: [{ id: 'p', type: 'paragraph', content: text('  ') }],
+				frames: frame(0, 400)
+			},
+			list: {
+				type: 'text',
+				blocks: [{ id: 'l', type: 'list', ordered: false, items: [{ id: 'i', content: [] }] }],
+				frames: frame(0, 500)
+			}
+		});
+		document.nodes.title = { ...document.nodes.title, content: [] };
+		const found = checkDocument(document).map(({ id, severity }) => [id, severity]);
+		expect(found).toEqual([
+			['empty-title:title', 'error'],
+			['empty-heading:heading', 'warning'],
+			['empty-text:empty', 'warning'],
+			['empty-text:list', 'warning']
+		]);
+	});
+
+	it('treats text with unknown blocks as content', () => {
+		const document = createDocument({
+			chart: { type: 'text', blocks: [{ type: 'chart', data: [1] }], frames: frame(0, 300) }
+		});
+		expect(checkDocument(document)).toEqual([]);
+	});
+
+	it('reports unknown node types as preserved notes', () => {
+		const document = createDocument({ timeline: { type: 'timeline', frames: frame(0, 300) } });
+		expect(checkDocument(document)).toEqual([
+			{
+				id: 'unknown-type:timeline',
+				severity: 'info',
+				nodeId: 'timeline',
+				message: 'Unknown element “timeline” is preserved but not editable.'
+			}
+		]);
+	});
+
+	it('checks frames against the canvas of each breakpoint with an own layout', () => {
+		const document = createDocument({
+			edge: { type: 'shape', shape: 'rectangle', fill: '#000000', frames: frame(1150, 0) },
+			away: { type: 'shape', shape: 'ellipse', fill: '#000000', frames: frame(-300, 0) },
+			above: { type: 'shape', shape: 'ellipse', fill: '#000000', frames: frame(10, -20) },
+			loose: { type: 'shape', shape: 'ellipse', fill: '#000000' }
+		});
+		const found = checkDocument(document).map(({ id, severity, breakpoint }) => [
+			id,
+			severity,
+			breakpoint
+		]);
+		expect(found).toEqual([
+			['missing-frame:wide:loose', 'error', 'wide'],
+			['past-canvas:wide:edge', 'warning', 'wide'],
+			['outside-canvas:wide:away', 'warning', 'wide'],
+			['past-canvas:wide:above', 'warning', 'wide']
+		]);
+	});
+
+	it('uses the rotated bounds of a frame', () => {
+		const document = createDocument({
+			tilted: {
+				type: 'shape',
+				shape: 'rectangle',
+				fill: '#000000',
+				frames: { wide: { x: 1080, y: 300, width: 100, height: 100, rotation: 45, z: 0 } }
+			}
+		});
+		expect(checkDocument(document).map(({ id }) => id)).toEqual(['past-canvas:wide:tilted']);
+	});
+
+	it('skips breakpoints without an own free layout', () => {
+		const document = createDocument(
+			{ loose: { type: 'shape', shape: 'ellipse', fill: '#000000' } },
+			{ layouts: { wide: WIDE_LAYOUT, compact: { mode: 'stack' } } }
+		);
+		expect(checkDocument(document).map(({ id }) => id)).toEqual(['missing-frame:wide:loose']);
+	});
+
+	it('lists sources that are never cited', () => {
+		const document = createDocument(
+			{},
+			{
+				sources: {
+					cited: { csl: { title: 'Rocks' } },
+					spare: { csl: { title: ' Minerals ' } },
+					untitled: { csl: {} }
+				}
+			}
+		);
+		expect(checkDocument(document)).toEqual([
+			{ id: 'uncited-source:spare', severity: 'info', message: '“Minerals” is never cited.' },
+			{ id: 'uncited-source:untitled', severity: 'info', message: 'A source is never cited.' }
+		]);
+	});
+});
+
+describe('summarizeDiagnostics', () => {
+	it('counts by severity and names the highest one', () => {
+		const document = createDocument({
+			photo: { type: 'figure', media: 'm', alt: '', frames: frame(0, 300) },
+			timeline: { type: 'timeline' },
+			empty: { type: 'text', blocks: [], frames: frame(0, 400) },
+			other: { type: 'text', blocks: [], frames: frame(0, 500) }
+		});
+		const counts = countDiagnostics(checkDocument(document));
+		expect(counts).toEqual({ error: 1, warning: 2, info: 1 });
+		expect(summarizeDiagnostics(counts)).toBe('1 error, 2 warnings, 1 note');
+		expect(highestSeverity(counts)).toBe('error');
+		expect(summarizeDiagnostics({ error: 0, warning: 0, info: 0 })).toBe('No issues');
+		expect(highestSeverity({ error: 0, warning: 0, info: 0 })).toBeUndefined();
+	});
+});
