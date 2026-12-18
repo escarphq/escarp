@@ -2,7 +2,7 @@
 
 import { isRecord } from '#lib/api/client.ts';
 
-export const BADGE_CATEGORIES = ['official', 'historical', 'community', 'supporter'] as const;
+export const BADGE_CATEGORIES = ['official', 'historical', 'community', 'summit'] as const;
 
 export type BadgeCategory = (typeof BADGE_CATEGORIES)[number];
 
@@ -18,7 +18,7 @@ export const BADGE_CATEGORY_LABELS: Record<BadgeCategory, string> = {
 	official: 'Official',
 	historical: 'Historical',
 	community: 'Community',
-	supporter: 'Supporter'
+	summit: 'Summit'
 };
 
 export function readBadgeSummary(value: unknown): BadgeSummary | null {
