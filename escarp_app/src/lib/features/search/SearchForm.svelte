@@ -1,0 +1,165 @@
+<!-- SPDX-License-Identifier: AGPL-3.0-only -->
+<script lang="ts">
+	import { Search } from '@lucide/svelte';
+	import { resolve } from '$app/paths';
+
+	interface Props {
+		variant?: 'compact' | 'prominent';
+		value?: string;
+		label?: string;
+		landmarkLabel?: string;
+	}
+
+	const id = $props.id();
+
+	let {
+		variant = 'compact',
+		value = $bindable(''),
+		label = 'Search Escarp',
+		landmarkLabel = 'Search'
+	}: Props = $props();
+</script>
+
+<form
+	role="search"
+	aria-label={landmarkLabel}
+	action={resolve('/search')}
+	method="get"
+	class={['search-form', variant]}
+>
+	<label for={id} class="visually-hidden">{label}</label>
+	<Search class="search-icon" aria-hidden="true" />
+	<input
+		{id}
+		bind:value
+		type="search"
+		name="q"
+		placeholder={label}
+		autocomplete="off"
+		spellcheck="false"
+		enterkeyhint="search"
+	/>
+	{#if variant === 'prominent'}
+		<button type="submit">Search</button>
+	{/if}
+</form>
+
+<style>
+	.search-form {
+		position: relative;
+		display: flex;
+		align-items: center;
+		inline-size: 100%;
+	}
+
+	.search-form :global(.search-icon) {
+		position: absolute;
+		inset-inline-start: var(--space-3);
+		inline-size: var(--size-icon);
+		block-size: var(--size-icon);
+		color: var(--color-text-muted);
+		pointer-events: none;
+	}
+
+	input {
+		flex: 1;
+		min-inline-size: 0;
+		padding-inline: calc(var(--space-3) + var(--size-icon) + var(--space-2)) var(--space-3);
+		border: var(--border-width-thin) solid var(--color-control-border);
+		border-radius: var(--radius-md);
+		background-color: var(--color-surface);
+		color: var(--color-text);
+		transition: border-color var(--duration-fast) var(--easing-standard);
+	}
+
+	input::placeholder {
+		color: var(--color-text-muted);
+		opacity: 1;
+	}
+
+	input:hover {
+		border-color: var(--color-text-muted);
+	}
+
+	input:focus-visible {
+		border-color: var(--color-focus-ring);
+		outline-offset: 0;
+	}
+
+	input::-webkit-search-cancel-button {
+		cursor: pointer;
+	}
+
+	.compact input {
+		block-size: var(--size-control-sm);
+		background-color: var(--color-surface-muted);
+		font-size: var(--font-size-sm);
+	}
+
+	.compact input:focus-visible {
+		background-color: var(--color-surface);
+	}
+
+	.prominent {
+		block-size: var(--size-control-lg);
+		border: var(--border-width-thin) solid var(--color-control-border);
+		border-radius: var(--radius-md);
+		background-color: var(--color-surface);
+		transition: border-color var(--duration-fast) var(--easing-standard);
+	}
+
+	.prominent:hover {
+		border-color: var(--color-text-muted);
+	}
+
+	.prominent:has(input:focus-visible) {
+		border-color: var(--color-focus-ring);
+		outline: var(--border-width-thick) solid var(--color-focus-ring);
+		outline-offset: var(--border-width-thick);
+	}
+
+	.prominent input {
+		block-size: 100%;
+		border: none;
+		border-radius: var(--radius-md) 0 0 var(--radius-md);
+		background-color: transparent;
+		font-size: var(--font-size-lg);
+	}
+
+	.prominent input:focus-visible {
+		outline: none;
+	}
+
+	.prominent :global(.search-icon) {
+		inline-size: var(--size-icon-lg);
+		block-size: var(--size-icon-lg);
+	}
+
+	.prominent button {
+		align-self: stretch;
+		margin: calc(-1 * var(--border-width-thin));
+		padding-inline: var(--space-5);
+		border: none;
+		border-radius: 0 var(--radius-md) var(--radius-md) 0;
+		background-color: var(--color-action);
+		color: var(--color-on-action);
+		font-weight: var(--font-weight-medium);
+		cursor: pointer;
+		transition: background-color var(--duration-fast) var(--easing-standard);
+	}
+
+	.prominent button:hover {
+		background-color: var(--color-action-hover);
+	}
+
+	.prominent button:focus-visible {
+		outline-color: var(--color-on-action);
+		outline-offset: calc(-1 * var(--space-1));
+	}
+
+	@media (width < 30rem) {
+		.prominent button {
+			padding-inline: var(--space-4);
+		}
+	}
+</style>
