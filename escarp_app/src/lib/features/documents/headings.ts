@@ -67,3 +67,9 @@ export function listContents(document: ArticleDocument, tree: DocumentTree): Con
 	if (tree.root !== undefined) collectSections(tree.root);
 	return entries;
 }
+
+export function findArticleTitle(document: ArticleDocument, tree: DocumentTree): string {
+	const titleId = tree.root === undefined ? undefined : tree.children.get(tree.root)?.[0];
+	if (titleId === undefined || document.nodes[titleId].type !== 'heading') return '';
+	return toPlainText(document.nodes[titleId].content);
+}
