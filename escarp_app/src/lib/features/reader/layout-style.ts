@@ -20,6 +20,11 @@ const ITEM_FLEX: Readonly<Record<AutoDirection, string>> = {
 	column: 'none'
 };
 
+const GROUP_ITEM_SIZE: Readonly<Record<AutoDirection, string>> = {
+	row: 'auto',
+	column: '100%'
+};
+
 function declare(properties: Record<string, number | string>): string {
 	return Object.entries(properties)
 		.map(([name, value]) => `${name}: ${value}`)
@@ -89,6 +94,7 @@ export function formatGroupStyle(free: ResolvedLayouts, auto: ResolvedAutoLayout
 			properties[`--${breakpoint}-padding`] = autoLayout.padding;
 			properties[`--${breakpoint}-align`] = FLEX_ALIGNMENTS[autoLayout.align];
 			properties[`--${breakpoint}-item-flex`] = ITEM_FLEX[autoLayout.direction];
+			properties[`--${breakpoint}-group-item-size`] = GROUP_ITEM_SIZE[autoLayout.direction];
 		}
 	}
 	return declare(properties);
