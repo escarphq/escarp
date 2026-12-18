@@ -82,6 +82,9 @@
 	--size-auth-column: 28rem;
 	--size-auth-aside: 18rem;
 	--size-account-name: 12rem;
+	--size-settings-navigation: 12rem;
+	--size-settings-content: 44rem;
+	--size-settings-label: 12rem;
 	--size-thumbnail: 4rem;
 
 	--layer-overlay: 100;

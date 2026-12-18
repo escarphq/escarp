@@ -1,6 +1,12 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 
-import { getApiJson, postApiJson, type ApiFailure, type ApiResult } from '#lib/api/client.ts';
+import {
+	getApiJson,
+	isRecord,
+	postApiJson,
+	type ApiFailure,
+	type ApiResult
+} from '#lib/api/client.ts';
 
 export interface RegistrationRequest {
 	username: string;
@@ -34,8 +40,10 @@ export type AccountLookup =
 
 export type SignOutResult = { ok: true } | { ok: false; failure: ApiFailure };
 
-const CSRF_TOKEN_HEADER = 'X-CSRF-Token';
-const UNEXPECTED_RESPONSE: ApiFailure = {
+export type CsrfTokenLookup = { ok: true; token: string } | { ok: false; failure: ApiFailure };
+
+export const CSRF_TOKEN_HEADER = 'X-CSRF-Token';
+export const UNEXPECTED_RESPONSE: ApiFailure = {
 	kind: 'error',
 	status: 200,
 	code: 'unexpected_response',
@@ -65,15 +73,21 @@ export async function loadAccount(): Promise<AccountLookup> {
 		: { kind: 'failed', failure: UNEXPECTED_RESPONSE };
 }
 
-export async function signOut(): Promise<SignOutResult> {
+export async function loadCsrfToken(): Promise<CsrfTokenLookup> {
 	const session = await getApiJson('/api/v1/auth/session');
-	if (!session.ok) return isUnauthenticated(session.failure) ? { ok: true } : session;
+	if (!session.ok) return session;
+	const token = readCsrfToken(session.body);
+	return token === null ? { ok: false, failure: UNEXPECTED_RESPONSE } : { ok: true, token };
+}
 
-	const csrfToken = readCsrfToken(session.body);
-	if (csrfToken === null) return { ok: false, failure: UNEXPECTED_RESPONSE };
+export async function signOut(): Promise<SignOutResult> {
+	const csrfToken = await loadCsrfToken();
+	if (!csrfToken.ok) {
+		return isUnauthenticated(csrfToken.failure) ? { ok: true } : csrfToken;
+	}
 
 	const result = await postApiJson('/api/v1/auth/logout', undefined, {
-		[CSRF_TOKEN_HEADER]: csrfToken
+		[CSRF_TOKEN_HEADER]: csrfToken.token
 	});
 	if (!result.ok && !isUnauthenticated(result.failure)) return result;
 	return { ok: true };
@@ -99,7 +113,7 @@ export function requestVerificationEmail(request: VerificationEmailRequest): Pro
 	});
 }
 
-function isUnauthenticated(failure: ApiFailure): boolean {
+export function isUnauthenticated(failure: ApiFailure): boolean {
 	return failure.kind === 'error' && failure.status === 401;
 }
 
@@ -115,8 +129,4 @@ function readAccount(body: unknown): Account | null {
 function readCsrfToken(body: unknown): string | null {
 	if (!isRecord(body)) return null;
 	return typeof body.csrf_token === 'string' ? body.csrf_token : null;
-}
-
-function isRecord(value: unknown): value is Record<string, unknown> {
-	return typeof value === 'object' && value !== null;
 }
