@@ -3,21 +3,34 @@
 	import { resolve } from '$app/paths';
 	import { page } from '$app/state';
 	import PageLayout from '#lib/components/layout/PageLayout.svelte';
+	import RetryButton from '#lib/components/ui/RetryButton.svelte';
 
 	const notFound = $derived(page.status === 404);
-	const heading = $derived(notFound ? 'Page not found' : 'Something went wrong');
+	const unavailable = $derived(page.status === 503);
+	const heading = $derived(
+		notFound ? 'Page not found' : unavailable ? 'Temporarily unavailable' : 'Something went wrong'
+	);
 </script>
+
+<svelte:head>
+	<meta name="robots" content="noindex" />
+</svelte:head>
 
 <PageLayout width="reading" title={heading}>
 	<h1>{heading}</h1>
 	<p>
 		{#if notFound}
 			This page does not exist or may have been moved. Check the address or try searching instead.
+		{:else if unavailable}
+			Escarp could not load this page right now. Try again in a moment.
 		{:else}
 			An unexpected error occurred. Try again in a moment.
 		{/if}
 	</p>
 	<p class="links">
+		{#if unavailable}
+			<RetryButton />
+		{/if}
 		<a href={resolve('/')}>Go to the homepage</a>
 		<a href={resolve('/search')}>Search Escarp</a>
 	</p>

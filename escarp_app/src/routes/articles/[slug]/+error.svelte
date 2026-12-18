@@ -3,6 +3,7 @@
 	import { resolve } from '$app/paths';
 	import { page } from '$app/state';
 	import PageLayout from '#lib/components/layout/PageLayout.svelte';
+	import RetryButton from '#lib/components/ui/RetryButton.svelte';
 
 	const REVISION_ROUTE = '/articles/[slug]/revisions/[revision]';
 	const HISTORY_ROUTE = '/articles/[slug]/history';
@@ -39,7 +40,7 @@
 	</p>
 	<p class="links">
 		{#if unavailable}
-			<button type="button" class="retry" onclick={() => location.reload()}>Try again</button>
+			<RetryButton />
 		{/if}
 		{#if notFound && page.params.slug && page.route.id !== null && page.route.id !== '/articles/[slug]'}
 			<a href={resolve('/articles/[slug]', { slug: page.params.slug })}>Go to the article</a>
@@ -58,20 +59,6 @@
 	p {
 		color: var(--color-text-muted);
 		line-height: var(--line-height-reading);
-	}
-
-	.retry {
-		padding: 0;
-		border: 0;
-		background: none;
-		color: var(--color-accent);
-		font: inherit;
-		text-decoration: underline;
-		cursor: pointer;
-	}
-
-	.retry:hover {
-		color: var(--color-accent-hover);
 	}
 
 	.links {
