@@ -1,0 +1,22 @@
+// SPDX-License-Identifier: AGPL-3.0-only
+
+use std::ops::RangeInclusive;
+
+pub const MAX_NODES: usize = 10_000;
+pub const MAX_CONTENT_ITEMS: usize = 50_000;
+pub const MAX_SOURCES: usize = 5_000;
+pub const MAX_INLINE_ELEMENTS: usize = 10_000;
+pub const MAX_TEXT_RUN_LENGTH: usize = 100_000;
+pub const MAX_MARKS_PER_RUN: usize = 16;
+pub const MAX_HREF_LENGTH: usize = 2_048;
+pub const MAX_ALT_LENGTH: usize = 2_000;
+pub const MAX_LOCATOR_LENGTH: usize = 200;
+pub const MAX_CSL_ITEM_BYTES: usize = 64 * 1024;
+pub const MAX_SECTION_DEPTH: usize = 5;
+
+pub const CANVAS_WIDTH_RANGE: RangeInclusive<u32> = 320..=4_000;
+pub const CANVAS_HEIGHT_RANGE: RangeInclusive<u32> = 1..=100_000;
+pub const FRAME_POSITION_RANGE: RangeInclusive<f64> = -100_000.0..=100_000.0;
+pub const MAX_FRAME_SIZE: f64 = 100_000.0;
+pub const FRAME_ROTATION_RANGE: RangeInclusive<f64> = -360.0..=360.0;
+pub const FRAME_Z_RANGE: RangeInclusive<i32> = -10_000..=10_000;

@@ -1,0 +1,350 @@
+// SPDX-License-Identifier: AGPL-3.0-only
+
+use std::collections::BTreeMap;
+
+use serde::{Serialize, Serializer, ser::SerializeMap};
+use serde_json::{Map, Value};
+
+use super::{
+    Block, Breakpoint, DocumentError, ErrorCode, Frame, Id, Inline,
+    block::parse_blocks,
+    context::Context,
+    fields::{Object, serialize_fields, validate_text},
+    inline::{has_visible_text, parse_content},
+    layout::parse_frames,
+    limits::{MAX_ALT_LENGTH, MAX_NODES},
+};
+
+#[derive(Debug, Clone, PartialEq)]
+pub struct Node {
+    pub kind: NodeKind,
+    pub frames: BTreeMap<Breakpoint, Frame>,
+    pub extra: Map<String, Value>,
+}
+
+#[derive(Debug, Clone, PartialEq)]
+pub enum NodeKind {
+    Article {
+        children: Vec<Id>,
+    },
+    Section {
+        children: Vec<Id>,
+    },
+    Heading {
+        content: Vec<Inline>,
+    },
+    Text {
+        blocks: Vec<Block>,
+    },
+    Figure {
+        media: Id,
+        alt: String,
+        decorative: bool,
+        caption: Option<Vec<Inline>>,
+    },
+    Facts {
+        entries: Vec<FactEntry>,
+    },
+    Shape {
+        shape: ShapeKind,
+        fill: String,
+    },
+    Unknown {
+        node_type: String,
+        children: Option<Vec<Id>>,
+    },
+}
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize)]
+#[serde(rename_all = "lowercase")]
+pub enum ShapeKind {
+    Rectangle,
+    Ellipse,
+}
+
+#[derive(Debug, Clone, PartialEq, Serialize)]
+pub struct FactEntry {
+    pub id: Id,
+    pub label: Vec<Inline>,
+    pub value: Vec<Inline>,
+    #[serde(flatten)]
+    pub extra: Map<String, Value>,
+}
+
+impl Node {
+    pub fn children(&self) -> &[Id] {
+        match &self.kind {
+            NodeKind::Article { children }
+            | NodeKind::Section { children }
+            | NodeKind::Unknown {
+                children: Some(children),
+                ..
+            } => children,
+            _ => &[],
+        }
+    }
+}
+
+impl NodeKind {
+    pub fn type_name(&self) -> &str {
+        match self {
+            Self::Article { .. } => "article",
+            Self::Section { .. } => "section",
+            Self::Heading { .. } => "heading",
+            Self::Text { .. } => "text",
+            Self::Figure { .. } => "figure",
+            Self::Facts { .. } => "facts",
+            Self::Shape { .. } => "shape",
+            Self::Unknown { node_type, .. } => node_type,
+        }
+    }
+
+    pub fn is_placeable(&self) -> bool {
+        matches!(
+            self,
+            Self::Heading { .. }
+                | Self::Text { .. }
+                | Self::Figure { .. }
+                | Self::Facts { .. }
+                | Self::Shape { .. }
+        )
+    }
+
+    pub fn is_container(&self) -> bool {
+        matches!(self, Self::Article { .. } | Self::Section { .. })
+    }
+
+    pub fn is_presentation(&self) -> bool {
+        matches!(self, Self::Shape { .. })
+    }
+
+    pub fn is_unknown(&self) -> bool {
+        matches!(self, Self::Unknown { .. })
+    }
+
+    fn accepts_frames(&self) -> bool {
+        self.is_placeable() || self.is_unknown()
+    }
+}
+
+impl Serialize for Node {
+    fn serialize<S: Serializer>(&self, serializer: S) -> Result<S::Ok, S::Error> {
+        let mut map = serializer.serialize_map(None)?;
+        map.serialize_entry("type", self.kind.type_name())?;
+        match &self.kind {
+            NodeKind::Article { children } | NodeKind::Section { children } => {
+                map.serialize_entry("children", children)?;
+            }
+            NodeKind::Heading { content } => map.serialize_entry("content", content)?,
+            NodeKind::Text { blocks } => map.serialize_entry("blocks", blocks)?,
+            NodeKind::Figure {
+                media,
+                alt,
+                decorative,
+                caption,
+            } => {
+                map.serialize_entry("media", media)?;
+                map.serialize_entry("alt", alt)?;
+                if *decorative {
+                    map.serialize_entry("decorative", decorative)?;
+                }
+                if let Some(caption) = caption {
+                    map.serialize_entry("caption", caption)?;
+                }
+            }
+            NodeKind::Facts { entries } => map.serialize_entry("entries", entries)?,
+            NodeKind::Shape { shape, fill } => {
+                map.serialize_entry("shape", shape)?;
+                map.serialize_entry("fill", fill)?;
+            }
+            NodeKind::Unknown { children, .. } => {
+                if let Some(children) = children {
+                    map.serialize_entry("children", children)?;
+                }
+            }
+        }
+        if !self.frames.is_empty() {
+            map.serialize_entry("frames", &self.frames)?;
+        }
+        serialize_fields(&mut map, &self.extra)?;
+        map.end()
+    }
+}
+
+pub(super) fn parse_node(
+    id: Id,
+    value: Value,
+    context: &mut Context,
+) -> Result<Node, DocumentError> {
+    let mut object = Object::from_value(value, ErrorCode::InvalidNode, Some(id), "a node")?;
+    let node_type = object.string("type")?;
+    let kind = match node_type.as_str() {
+        "article" => NodeKind::Article {
+            children: parse_children(&mut object, id)?.unwrap_or_default(),
+        },
+        "section" => NodeKind::Section {
+            children: parse_children(&mut object, id)?.unwrap_or_default(),
+        },
+        "heading" => parse_heading(&mut object, id, context)?,
+        "text" => NodeKind::Text {
+            blocks: parse_blocks(object.array("blocks")?, id, context)?,
+        },
+        "figure" => parse_figure(&mut object, id, context)?,
+        "facts" => parse_facts(&mut object, id, context)?,
+        "shape" => parse_shape(&mut object)?,
+        _ => NodeKind::Unknown {
+            children: parse_children(&mut object, id)?,
+            node_type,
+        },
+    };
+    if object.contains("children") {
+        return Err(DocumentError::new(
+            ErrorCode::InvalidChildren,
+            Some(id),
+            format!("{} nodes cannot have children", kind.type_name()),
+        ));
+    }
+    let frames = match object.take("frames") {
+        Some(frames) if kind.accepts_frames() => parse_frames(frames, id)?,
+        Some(_) => {
+            return Err(DocumentError::new(
+                ErrorCode::InvalidFrame,
+                Some(id),
+                format!("{} nodes cannot have frames", kind.type_name()),
+            ));
+        }
+        None => BTreeMap::new(),
+    };
+    Ok(Node {
+        kind,
+        frames,
+        extra: object.into_fields(),
+    })
+}
+
+fn parse_children(object: &mut Object, node: Id) -> Result<Option<Vec<Id>>, DocumentError> {
+    let Some(value) = object.take("children") else {
+        return Ok(None);
+    };
+    let Value::Array(values) = value else {
+        return Err(DocumentError::new(
+            ErrorCode::InvalidChildren,
+            Some(node),
+            "`children` must be an array",
+        ));
+    };
+    if values.len() > MAX_NODES {
+        return Err(DocumentError::new(
+            ErrorCode::LimitExceeded,
+            Some(node),
+            format!("a node must not have more than {MAX_NODES} children"),
+        ));
+    }
+    values
+        .iter()
+        .map(|value| {
+            Id::from_json(value).ok_or_else(|| {
+                DocumentError::new(
+                    ErrorCode::InvalidId,
+                    Some(node),
+                    "children must be lowercase hyphenated UUIDs",
+                )
+            })
+        })
+        .collect::<Result<Vec<_>, _>>()
+        .map(Some)
+}
+
+fn parse_heading(
+    object: &mut Object,
+    id: Id,
+    context: &mut Context,
+) -> Result<NodeKind, DocumentError> {
+    let content = parse_content(object.array("content")?, id, context)?;
+    if !has_visible_text(&content) {
+        return Err(DocumentError::new(
+            ErrorCode::InvalidText,
+            Some(id),
+            "headings must contain text that is not only whitespace",
+        ));
+    }
+    Ok(NodeKind::Heading { content })
+}
+
+fn parse_figure(
+    object: &mut Object,
+    id: Id,
+    context: &mut Context,
+) -> Result<NodeKind, DocumentError> {
+    object.set_code(ErrorCode::InvalidFigure);
+    let media = object.id("media")?;
+    let decorative = object.optional_bool("decorative")?.unwrap_or(false);
+    let alt = object.optional_string("alt")?.unwrap_or_default();
+    if decorative && !alt.is_empty() {
+        return Err(object.error("decorative figures must not have alternative text"));
+    }
+    if !decorative && alt.trim().is_empty() {
+        return Err(object.error("figures need alternative text unless they are decorative"));
+    }
+    validate_text(&alt, MAX_ALT_LENGTH, object)?;
+    let caption = object
+        .optional_array("caption")?
+        .map(|caption| parse_content(caption, id, context))
+        .transpose()?;
+    Ok(NodeKind::Figure {
+        media,
+        alt,
+        decorative,
+        caption,
+    })
+}
+
+fn parse_facts(
+    object: &mut Object,
+    id: Id,
+    context: &mut Context,
+) -> Result<NodeKind, DocumentError> {
+    let values = object.array("entries")?;
+    if values.is_empty() {
+        return Err(object.error("facts nodes must contain at least one entry"));
+    }
+    context.count_content_items(values.len(), id)?;
+    let entries = values
+        .into_iter()
+        .map(|value| {
+            let mut entry =
+                Object::from_value(value, ErrorCode::InvalidNode, Some(id), "a fact entry")?;
+            let entry_id = context.take_element_id(&mut entry)?;
+            let label = parse_content(entry.array("label")?, entry_id, context)?;
+            let value = parse_content(entry.array("value")?, entry_id, context)?;
+            Ok(FactEntry {
+                id: entry_id,
+                label,
+                value,
+                extra: entry.into_fields(),
+            })
+        })
+        .collect::<Result<Vec<_>, DocumentError>>()?;
+    Ok(NodeKind::Facts { entries })
+}
+
+fn parse_shape(object: &mut Object) -> Result<NodeKind, DocumentError> {
+    object.set_code(ErrorCode::InvalidShape);
+    let shape = match object.string("shape")?.as_str() {
+        "rectangle" => ShapeKind::Rectangle,
+        "ellipse" => ShapeKind::Ellipse,
+        _ => return Err(object.error("shapes must be a rectangle or an ellipse")),
+    };
+    let fill = object.string("fill")?;
+    if !is_color(&fill) {
+        return Err(object.error("fill must be a color in the form #rrggbb or #rrggbbaa"));
+    }
+    Ok(NodeKind::Shape { shape, fill })
+}
+
+fn is_color(value: &str) -> bool {
+    let Some(hex) = value.strip_prefix('#') else {
+        return false;
+    };
+    matches!(hex.len(), 6 | 8) && hex.bytes().all(|byte| byte.is_ascii_hexdigit())
+}

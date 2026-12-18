@@ -1,0 +1,10 @@
+// SPDX-License-Identifier: AGPL-3.0-only
+
+#![allow(clippy::unwrap_used)]
+
+mod fixtures;
+mod reading;
+mod serialization;
+mod structure;
+mod unknown_content;
+mod validation;
