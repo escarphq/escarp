@@ -2,6 +2,7 @@
 
 #![allow(clippy::unwrap_used)]
 
+mod drafts;
 mod fixtures;
 mod reader_fixtures;
 mod reading;

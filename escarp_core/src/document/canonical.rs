@@ -8,6 +8,7 @@ use serde_json::{Map, Value};
 use super::{
     DocumentError, ErrorCode, Id, Node, Source,
     context::Context,
+    diagnostics::{DeferredDiagnostic, ValidatedDocument, ValidationLevel},
     fields::{Object, serialize_fields},
     limits::MAX_NODES,
     node::parse_node,
@@ -38,10 +39,21 @@ impl Document {
     }
 
     pub fn from_value(value: Value) -> Result<Self, DocumentError> {
+        Self::from_value_with(value, ValidationLevel::Publication)
+            .map(|validated| validated.document)
+    }
+
+    pub fn from_value_with(
+        value: Value,
+        level: ValidationLevel,
+    ) -> Result<ValidatedDocument, DocumentError> {
         let mut object =
             Object::from_value(value, ErrorCode::InvalidDocument, None, "the document")?;
         match read_schema_version(&mut object)? {
-            CURRENT_SCHEMA_VERSION => Self::from_current_schema(object),
+            CURRENT_SCHEMA_VERSION => {
+                let (document, diagnostics) = Self::from_current_schema(object, level)?;
+                Ok(ValidatedDocument::new(document, diagnostics))
+            }
             version => Err(DocumentError::new(
                 ErrorCode::UnsupportedSchemaVersion,
                 None,
@@ -72,14 +84,19 @@ impl Document {
         &self.extra
     }
 
-    fn from_current_schema(mut object: Object) -> Result<Self, DocumentError> {
+    fn from_current_schema(
+        mut object: Object,
+        level: ValidationLevel,
+    ) -> Result<(Self, Vec<DeferredDiagnostic>), DocumentError> {
         let root = object.id("root")?;
         let sources = object
             .take("sources")
             .map(parse_sources)
             .transpose()?
             .unwrap_or_default();
-        let nodes = parse_nodes(object.required("nodes")?, &sources)?;
+        let mut context = Context::new(&sources, level);
+        let nodes = parse_nodes(object.required("nodes")?, &mut context)?;
+        let diagnostics = context.into_diagnostics();
         let document = Self {
             root,
             nodes,
@@ -87,7 +104,7 @@ impl Document {
             extra: object.into_fields(),
         };
         validate_structure(&document)?;
-        Ok(document)
+        Ok((document, diagnostics))
     }
 }
 
@@ -118,10 +135,7 @@ fn read_schema_version(object: &mut Object) -> Result<u64, DocumentError> {
         })
 }
 
-fn parse_nodes(
-    value: Value,
-    sources: &BTreeMap<Id, Source>,
-) -> Result<BTreeMap<Id, Node>, DocumentError> {
+fn parse_nodes(value: Value, context: &mut Context) -> Result<BTreeMap<Id, Node>, DocumentError> {
     let Value::Object(entries) = value else {
         return Err(DocumentError::new(
             ErrorCode::InvalidDocument,
@@ -136,13 +150,13 @@ fn parse_nodes(
             format!("a document must not contain more than {MAX_NODES} nodes"),
         ));
     }
-    let mut context = Context::new(sources);
     entries
         .into_iter()
         .map(|(key, value)| {
             let id = key.parse::<Id>()?;
             context.register_id(id)?;
-            Ok((id, parse_node(id, value, &mut context)?))
+            context.enter_node(id);
+            Ok((id, parse_node(id, value, context)?))
         })
         .collect()
 }

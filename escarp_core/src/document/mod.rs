@@ -3,6 +3,7 @@
 mod block;
 mod canonical;
 mod context;
+mod diagnostics;
 mod error;
 mod fields;
 mod id;
@@ -17,6 +18,7 @@ mod unknown;
 
 pub use block::{Block, BlockKind, ListItem};
 pub use canonical::{CURRENT_SCHEMA_VERSION, Document};
+pub use diagnostics::{Diagnostic, ValidatedDocument, ValidationLevel};
 pub use error::{DocumentError, ErrorCode};
 pub use id::Id;
 pub use inline::{Inline, InlineKind, Mark, MarkKind};
