@@ -33,8 +33,11 @@ private to their domain, so other modules call domain operations instead of
 running queries. HTTP handlers only translate requests and responses, and
 operations that must succeed together run in a transaction.
 
-The web application is organized by feature under `src/lib/features/`.
-Components move to a shared directory only once several features use them.
+The web application keeps reusable UI components in `src/lib/components/` and
+design tokens in `src/lib/styles/`. Feature-specific code belongs in its own
+directory under `src/lib/features/` and moves to a shared directory only once
+several features use it. Use the existing design tokens instead of hardcoded
+colors, spacing or typography.
 
 Add directories, modules, dependencies and abstractions only when they serve
 actual functionality, not anticipated needs.
@@ -126,4 +129,5 @@ Pull requests are merged with rebase to keep individual commits in the history.
 ## License
 
 Escarp is licensed under AGPL-3.0-only, and contributions are accepted under
-the same license.
+the same license. Third-party assets such as fonts keep their own license,
+which is stored next to them.
