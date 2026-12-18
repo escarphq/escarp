@@ -20,9 +20,9 @@ cp .env.example .env
 ```
 
 `.env.example` writes emails to the `mail-outbox/` directory instead of sending
-them, which needs a key for the delivery limits. In `.env`, set
-`ESCARP_EMAIL_VERIFICATION_HASH_KEY` to a key from `openssl rand -hex 32`, and
-add the address of the development server:
+them, which needs a key for the delivery limits. In `.env`, replace the empty
+`ESCARP_EMAIL_VERIFICATION_HASH_KEY=` line with a key from
+`openssl rand -hex 32`, and add the address of the development server:
 
 ```sh
 ESCARP_EMAIL_VERIFICATION_HASH_KEY=<64 hexadecimal characters>
@@ -106,7 +106,8 @@ change their checksums.
 
 ## Checks
 
-CI runs the following, so run them locally before opening a pull request:
+CI runs these checks, among others, so run them locally before opening a pull
+request:
 
 ```sh
 cargo fmt --all --check

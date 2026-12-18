@@ -52,7 +52,10 @@ applies database migrations at startup.
 
 The containers run a production build of the web application, so the homepage
 shows no sample articles. They also send no email, so new accounts cannot be
-verified until a mail transport is configured.
+verified until a mail transport is configured, see
+[Email and SMTP](#email-and-smtp). To try the full sign-up flow locally, use
+the native setup in [CONTRIBUTING.md](CONTRIBUTING.md#development-setup), which
+writes emails to a directory.
 
 The Compose file reads these variables from the environment or a `.env` file
 next to it:
@@ -93,8 +96,8 @@ web application to the public address of that origin.
 
 `ESCARP_TRUSTED_PROXIES` is a comma-separated list of IP addresses or networks
 of reverse proxies. `X-Forwarded-For` is only evaluated for requests from these
-addresses; the Compose stack trusts the private address ranges of its container
-network. Rate limits group IPv6 clients by their `/64` network.
+addresses; the Compose stack trusts all private IPv4 ranges (`10.0.0.0/8`,
+`172.16.0.0/12` and `192.168.0.0/16`). Rate limits group IPv6 clients by their `/64` network.
 
 ## Configuration
 
@@ -186,8 +189,8 @@ instance; a full queue is answered with `503 service_busy`.
 Delivery records identify recipients by an HMAC-SHA-256 of the address, keyed
 with `ESCARP_EMAIL_VERIFICATION_HASH_KEY` (at least 32 bytes, hex-encoded, for
 example from `openssl rand -hex 32`). All instances must use the same key.
-Changing the key restarts the per-recipient limits for one limit window; the
-per-account limits are unaffected. Keep the key outside the database and its
+Changing the key starts the per-recipient limits afresh; the per-account
+limits are unaffected. Keep the key outside the database and its
 backups.
 
 ### Sessions and cookies
@@ -228,9 +231,10 @@ not depend on how the proxy reaches the API.
 | `ESCARP_LOGIN_IDENTIFIER_LIMIT`                 | `10`    |
 | `ESCARP_LOGIN_IDENTIFIER_LIMIT_WINDOW_SECONDS`  | `900`   |
 
-Registrations, verification email requests and login attempts are limited per
-client address; verification email requests use
-`ESCARP_EMAIL_VERIFICATION_LIMIT_WINDOW_SECONDS` as their window. Login
+Registrations, email verification requests (confirmations and requests for a
+new link) and login attempts are limited per client address; email
+verification requests use `ESCARP_EMAIL_VERIFICATION_LIMIT_WINDOW_SECONDS` as
+their window. Login
 attempts are also limited per identifier. Password changes are limited to 5
 per account in 15 minutes, and profile and badge changes to 30 per account in
 10 minutes. All of these limits are held in memory per instance.
@@ -264,8 +268,8 @@ roles and role assignments can only be changed where they affect accounts whose
 permissions do not exceed the caller's. Changes to roles are recorded in an
 audit log that the API cannot alter.
 
-To grant the first administrator, register and verify an account, then run
-the following on the server:
+To grant the first administrator, register and verify an account, which
+requires a configured mail transport, then run the following on the server:
 
 ```sh
 escarp_api grant-administrator <username>
@@ -284,6 +288,9 @@ is no HTTP endpoint for creating the first administrator.
 - `GET /health/live` reports whether the process is running.
 - `GET /health/ready` reports whether the database is reachable.
 
+Both are served by the API outside `/api/`, so the Caddy configuration of the
+Compose stack does not forward them.
+
 ## Security notes
 
 - Keep `.env` files, `ESCARP_SMTP_URL`, database credentials and
@@ -292,7 +299,6 @@ is no HTTP endpoint for creating the first administrator.
   over HTTPS.
 - List only your own reverse proxies in `ESCARP_TRUSTED_PROXIES`; otherwise
   clients can choose the address that rate limits see.
-- Back up the database, and store the hash key separately from those backups.
 - Report vulnerabilities privately as described in [SECURITY.md](SECURITY.md).
 
 The endpoints of the API are documented in
