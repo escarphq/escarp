@@ -56,7 +56,7 @@ mod tests {
     use super::*;
     use crate::{
         client_ip::TrustedProxies,
-        config::{EmailVerificationConfig, RegistrationConfig},
+        config::{EmailVerificationConfig, RegistrationConfig, SessionConfig},
     };
 
     const UNREACHABLE_DATABASE_URL: &str = "postgres://escarp@127.0.0.1:1/escarp";
@@ -70,6 +70,7 @@ mod tests {
             db,
             &RegistrationConfig::default(),
             &EmailVerificationConfig::default(),
+            &SessionConfig::default(),
             TrustedProxies::default(),
             None,
         ))
