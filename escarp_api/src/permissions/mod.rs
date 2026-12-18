@@ -12,3 +12,4 @@ pub use administrator::{AdministratorGrant, GrantAdministratorError, grant_admin
 pub use catalog::{Permission, PermissionSet};
 pub(crate) use handlers::routes;
 pub use models::{RoleId, RoleName};
+pub(crate) use service::{RoleError, authorize};

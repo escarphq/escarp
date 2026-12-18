@@ -1,12 +1,13 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 
-use std::{io, net::SocketAddr, process::ExitCode};
+use std::{io, net::SocketAddr, process::ExitCode, sync::Arc};
 
 use escarp_api::{
     accounts, app,
     config::Config,
     database,
     mail::{Mailer, MailerSetupError},
+    media::{self, MediaState, MediaStorage, StorageSetupError},
     permissions::{GrantAdministratorError, grant_administrator},
     state::AppState,
     telemetry,
@@ -86,6 +87,8 @@ enum StartupError {
     Migration(#[source] MigrateError),
     #[error("failed to configure mail delivery: {0}")]
     Mail(#[source] MailerSetupError),
+    #[error("failed to set up media storage: {0}")]
+    MediaStorage(#[source] StorageSetupError),
     #[error("failed to bind listener: {0}")]
     Bind(#[source] io::Error),
     #[error("server error: {0}")]
@@ -159,6 +162,18 @@ async fn run(config: Config) -> Result<(), StartupError> {
         config.sessions.cleanup_interval,
     ));
 
+    let media_storage =
+        MediaStorage::from_config(&config.media_storage).map_err(StartupError::MediaStorage)?;
+    let media_state = Arc::new(MediaState::new(media_storage, &config.media));
+    let media_processing = tokio::spawn(media::run_media_processing(
+        db.clone(),
+        Arc::clone(&media_state),
+    ));
+    let media_cleanup = tokio::spawn(media::run_media_cleanup(
+        db.clone(),
+        Arc::clone(&media_state),
+    ));
+
     let listener = TcpListener::bind(config.bind_address)
         .await
         .map_err(StartupError::Bind)?;
@@ -172,7 +187,8 @@ async fn run(config: Config) -> Result<(), StartupError> {
         &config.articles,
         config.trusted_proxies,
         mailer,
-    );
+    )
+    .with_media(media_state);
     let router = app::build_router(state);
     let served = axum::serve(
         listener,
@@ -184,6 +200,8 @@ async fn run(config: Config) -> Result<(), StartupError> {
 
     cleanup.abort();
     session_cleanup.abort();
+    media_processing.abort();
+    media_cleanup.abort();
     db.close().await;
     served
 }

@@ -10,6 +10,7 @@ use crate::{
     client_ip::TrustedProxies,
     config::{ArticleConfig, EmailVerificationConfig, RegistrationConfig, SessionConfig},
     mail::Mailer,
+    media::MediaState,
 };
 
 #[derive(Clone)]
@@ -19,6 +20,7 @@ pub struct AppState {
     pub(crate) sessions: Arc<SessionSettings>,
     pub(crate) articles: Arc<ArticleState>,
     pub(crate) trusted_proxies: Arc<TrustedProxies>,
+    pub(crate) media: Option<Arc<MediaState>>,
 }
 
 impl AppState {
@@ -43,6 +45,12 @@ impl AppState {
             articles: Arc::new(ArticleState::new(articles)),
             db,
             trusted_proxies: Arc::new(trusted_proxies),
+            media: None,
         }
+    }
+
+    pub fn with_media(mut self, media: Arc<MediaState>) -> Self {
+        self.media = Some(media);
+        self
     }
 }

@@ -7,18 +7,25 @@ use serde::{Serialize, Serializer};
 #[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord, Hash)]
 pub enum Permission {
     AuditLogRead,
+    MediaRemove,
     RolesAssign,
     RolesManage,
 }
 
 impl Permission {
-    pub const ALL: [Self; 3] = [Self::AuditLogRead, Self::RolesAssign, Self::RolesManage];
+    pub const ALL: [Self; 4] = [
+        Self::AuditLogRead,
+        Self::MediaRemove,
+        Self::RolesAssign,
+        Self::RolesManage,
+    ];
 
     pub fn key(self) -> &'static str {
         match self {
             Self::RolesManage => "roles.manage",
             Self::RolesAssign => "roles.assign",
             Self::AuditLogRead => "audit_log.read",
+            Self::MediaRemove => "media.remove",
         }
     }
 
@@ -27,6 +34,7 @@ impl Permission {
             Self::RolesManage => "Create, rename and delete roles and change their permissions.",
             Self::RolesAssign => "Assign roles to accounts and bots and remove them.",
             Self::AuditLogRead => "Read the audit log.",
+            Self::MediaRemove => "Remove media so that it is no longer delivered.",
         }
     }
 
