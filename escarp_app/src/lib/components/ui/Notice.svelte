@@ -1,18 +1,23 @@
 <!-- SPDX-License-Identifier: AGPL-3.0-only -->
 <script lang="ts">
-	import { Info } from '@lucide/svelte';
+	import { CircleAlert, CircleCheck, Info } from '@lucide/svelte';
 	import type { Snippet } from 'svelte';
 
 	interface Props {
 		title: string;
+		tone?: 'info' | 'success' | 'danger';
 		children?: Snippet;
 	}
 
-	let { title, children }: Props = $props();
+	let { title, tone = 'info', children }: Props = $props();
+
+	const TONE_ICONS = { info: Info, success: CircleCheck, danger: CircleAlert };
+
+	const Icon = $derived(TONE_ICONS[tone]);
 </script>
 
-<div class="notice" role="note">
-	<Info class="notice-icon" aria-hidden="true" />
+<div class={['notice', tone]} role="note">
+	<Icon class="notice-icon" aria-hidden="true" />
 	<div class="notice-body">
 		<p class="notice-title">{title}</p>
 		{#if children}
@@ -32,12 +37,24 @@
 		font-size: var(--font-size-sm);
 	}
 
+	.danger {
+		border-color: var(--color-danger);
+	}
+
 	.notice :global(.notice-icon) {
 		flex-shrink: 0;
 		inline-size: var(--size-icon);
 		block-size: var(--size-icon);
 		margin-block-start: calc((1lh - var(--size-icon)) / 2);
 		color: var(--color-accent);
+	}
+
+	.success :global(.notice-icon) {
+		color: var(--color-success);
+	}
+
+	.danger :global(.notice-icon) {
+		color: var(--color-danger);
 	}
 
 	.notice-body {
