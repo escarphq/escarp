@@ -29,6 +29,14 @@ const DEFAULT_EMAIL_VERIFICATION_LIMIT_WINDOW_SECONDS: u64 = 3600;
 const DEFAULT_EMAIL_VERIFICATION_RATE_LIMIT_REQUESTS: u32 = 10;
 const DEFAULT_RESEND_QUEUE_CAPACITY: usize = 100;
 const DEFAULT_REGISTRATION_CLEANUP_INTERVAL_SECONDS: u64 = 300;
+const DEFAULT_SESSION_IDLE_TIMEOUT_SECONDS: u64 = 7 * 24 * SECONDS_PER_HOUR;
+const DEFAULT_SESSION_LIFETIME_SECONDS: u64 = 30 * 24 * SECONDS_PER_HOUR;
+const DEFAULT_SESSION_MAX_PER_USER: u32 = 100;
+const DEFAULT_SESSION_CLEANUP_INTERVAL_SECONDS: u64 = 600;
+const DEFAULT_LOGIN_RATE_LIMIT_REQUESTS: u32 = 20;
+const DEFAULT_LOGIN_RATE_LIMIT_WINDOW_SECONDS: u64 = 300;
+const DEFAULT_LOGIN_IDENTIFIER_LIMIT: u32 = 10;
+const DEFAULT_LOGIN_IDENTIFIER_LIMIT_WINDOW_SECONDS: u64 = 900;
 const SECONDS_PER_HOUR: u64 = 3600;
 
 pub struct Config {
@@ -38,6 +46,7 @@ pub struct Config {
     pub database: DatabaseConfig,
     pub registration: RegistrationConfig,
     pub email_verification: EmailVerificationConfig,
+    pub sessions: SessionConfig,
     pub mail: MailConfig,
 }
 
@@ -82,6 +91,37 @@ impl Default for EmailVerificationConfig {
                 .unwrap_or(NonZeroUsize::MIN),
             cleanup_interval: Duration::from_secs(DEFAULT_REGISTRATION_CLEANUP_INTERVAL_SECONDS),
             recipient_hash_key: None,
+        }
+    }
+}
+
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct SessionConfig {
+    pub idle_timeout: Duration,
+    pub lifetime: Duration,
+    pub max_per_user: u32,
+    pub cookie_secure: bool,
+    pub cleanup_interval: Duration,
+    pub login_rate_limit_requests: u32,
+    pub login_rate_limit_window: Duration,
+    pub login_identifier_limit: u32,
+    pub login_identifier_limit_window: Duration,
+}
+
+impl Default for SessionConfig {
+    fn default() -> Self {
+        Self {
+            idle_timeout: Duration::from_secs(DEFAULT_SESSION_IDLE_TIMEOUT_SECONDS),
+            lifetime: Duration::from_secs(DEFAULT_SESSION_LIFETIME_SECONDS),
+            max_per_user: DEFAULT_SESSION_MAX_PER_USER,
+            cookie_secure: true,
+            cleanup_interval: Duration::from_secs(DEFAULT_SESSION_CLEANUP_INTERVAL_SECONDS),
+            login_rate_limit_requests: DEFAULT_LOGIN_RATE_LIMIT_REQUESTS,
+            login_rate_limit_window: Duration::from_secs(DEFAULT_LOGIN_RATE_LIMIT_WINDOW_SECONDS),
+            login_identifier_limit: DEFAULT_LOGIN_IDENTIFIER_LIMIT,
+            login_identifier_limit_window: Duration::from_secs(
+                DEFAULT_LOGIN_IDENTIFIER_LIMIT_WINDOW_SECONDS,
+            ),
         }
     }
 }
@@ -162,6 +202,7 @@ impl Config {
             database: DatabaseConfig::from_lookup(&lookup)?,
             registration: RegistrationConfig::from_lookup(&lookup)?,
             email_verification: EmailVerificationConfig::from_lookup(&lookup)?,
+            sessions: SessionConfig::from_lookup(&lookup)?,
             mail: MailConfig::from_lookup(&lookup)?,
         };
         let mail_enabled = !matches!(config.mail.transport, MailTransportConfig::Disabled);
@@ -366,6 +407,98 @@ impl RegistrationConfig {
     }
 }
 
+impl SessionConfig {
+    fn from_lookup(lookup: &impl Fn(&str) -> Option<String>) -> Result<Self, ConfigError> {
+        let defaults = Self::default();
+        let idle_timeout_seconds = parse_or_default(
+            lookup,
+            "ESCARP_SESSION_IDLE_TIMEOUT_SECONDS",
+            DEFAULT_SESSION_IDLE_TIMEOUT_SECONDS,
+        )?;
+        let lifetime_seconds = parse_or_default(
+            lookup,
+            "ESCARP_SESSION_LIFETIME_SECONDS",
+            DEFAULT_SESSION_LIFETIME_SECONDS,
+        )?;
+        let max_per_user =
+            parse_or_default(lookup, "ESCARP_SESSION_MAX_PER_USER", defaults.max_per_user)?;
+        let cookie_secure = parse_or_default(
+            lookup,
+            "ESCARP_SESSION_COOKIE_SECURE",
+            defaults.cookie_secure,
+        )?;
+        let cleanup_interval_seconds = parse_or_default(
+            lookup,
+            "ESCARP_SESSION_CLEANUP_INTERVAL_SECONDS",
+            DEFAULT_SESSION_CLEANUP_INTERVAL_SECONDS,
+        )?;
+        let login_rate_limit_requests = parse_or_default(
+            lookup,
+            "ESCARP_LOGIN_RATE_LIMIT_REQUESTS",
+            defaults.login_rate_limit_requests,
+        )?;
+        let login_rate_limit_window_seconds = parse_or_default(
+            lookup,
+            "ESCARP_LOGIN_RATE_LIMIT_WINDOW_SECONDS",
+            DEFAULT_LOGIN_RATE_LIMIT_WINDOW_SECONDS,
+        )?;
+        let login_identifier_limit = parse_or_default(
+            lookup,
+            "ESCARP_LOGIN_IDENTIFIER_LIMIT",
+            defaults.login_identifier_limit,
+        )?;
+        let login_identifier_limit_window_seconds = parse_or_default(
+            lookup,
+            "ESCARP_LOGIN_IDENTIFIER_LIMIT_WINDOW_SECONDS",
+            DEFAULT_LOGIN_IDENTIFIER_LIMIT_WINDOW_SECONDS,
+        )?;
+
+        require_positive("ESCARP_SESSION_IDLE_TIMEOUT_SECONDS", idle_timeout_seconds)?;
+        require_positive("ESCARP_SESSION_LIFETIME_SECONDS", lifetime_seconds)?;
+        require_positive("ESCARP_SESSION_MAX_PER_USER", max_per_user.into())?;
+        require_positive(
+            "ESCARP_SESSION_CLEANUP_INTERVAL_SECONDS",
+            cleanup_interval_seconds,
+        )?;
+        require_positive(
+            "ESCARP_LOGIN_RATE_LIMIT_REQUESTS",
+            login_rate_limit_requests.into(),
+        )?;
+        require_positive(
+            "ESCARP_LOGIN_RATE_LIMIT_WINDOW_SECONDS",
+            login_rate_limit_window_seconds,
+        )?;
+        require_positive(
+            "ESCARP_LOGIN_IDENTIFIER_LIMIT",
+            login_identifier_limit.into(),
+        )?;
+        require_positive(
+            "ESCARP_LOGIN_IDENTIFIER_LIMIT_WINDOW_SECONDS",
+            login_identifier_limit_window_seconds,
+        )?;
+        if idle_timeout_seconds > lifetime_seconds {
+            return Err(ConfigError::InvalidValue {
+                name: "ESCARP_SESSION_IDLE_TIMEOUT_SECONDS",
+                reason: "must not exceed ESCARP_SESSION_LIFETIME_SECONDS".to_owned(),
+            });
+        }
+
+        Ok(Self {
+            idle_timeout: Duration::from_secs(idle_timeout_seconds),
+            lifetime: Duration::from_secs(lifetime_seconds),
+            max_per_user,
+            cookie_secure,
+            cleanup_interval: Duration::from_secs(cleanup_interval_seconds),
+            login_rate_limit_requests,
+            login_rate_limit_window: Duration::from_secs(login_rate_limit_window_seconds),
+            login_identifier_limit,
+            login_identifier_limit_window: Duration::from_secs(
+                login_identifier_limit_window_seconds,
+            ),
+        })
+    }
+}
+
 impl DatabaseConfig {
     fn from_lookup(lookup: &impl Fn(&str) -> Option<String>) -> Result<Self, ConfigError> {
         let url = lookup("DATABASE_URL").ok_or(ConfigError::MissingValue("DATABASE_URL"))?;
@@ -470,6 +603,8 @@ mod tests {
             config.email_verification,
             EmailVerificationConfig::default()
         );
+        assert_eq!(config.sessions, SessionConfig::default());
+        assert!(config.sessions.cookie_secure);
         assert!(matches!(
             config.mail.transport,
             MailTransportConfig::Disabled
@@ -658,6 +793,60 @@ mod tests {
             ("ESCARP_EMAIL_VERIFICATION_HASH_KEY", "too-short"),
             ("ESCARP_EMAIL_VERIFICATION_HASH_KEY", "abcd"),
             ("ESCARP_REGISTRATION_CLEANUP_INTERVAL_SECONDS", "0"),
+        ];
+
+        for (name, value) in cases {
+            let result = config_from(&[DATABASE_URL, (name, value)]);
+
+            assert_eq!(invalid_variable_name(result), name, "{value}");
+        }
+    }
+
+    #[test]
+    fn reads_session_settings() {
+        let config = config_from(&[
+            DATABASE_URL,
+            ("ESCARP_SESSION_IDLE_TIMEOUT_SECONDS", "600"),
+            ("ESCARP_SESSION_LIFETIME_SECONDS", "3600"),
+            ("ESCARP_SESSION_MAX_PER_USER", "5"),
+            ("ESCARP_SESSION_COOKIE_SECURE", "false"),
+            ("ESCARP_SESSION_CLEANUP_INTERVAL_SECONDS", "30"),
+            ("ESCARP_LOGIN_RATE_LIMIT_REQUESTS", "7"),
+            ("ESCARP_LOGIN_RATE_LIMIT_WINDOW_SECONDS", "60"),
+            ("ESCARP_LOGIN_IDENTIFIER_LIMIT", "3"),
+            ("ESCARP_LOGIN_IDENTIFIER_LIMIT_WINDOW_SECONDS", "120"),
+        ])
+        .unwrap();
+
+        assert_eq!(
+            config.sessions,
+            SessionConfig {
+                idle_timeout: Duration::from_secs(600),
+                lifetime: Duration::from_secs(3600),
+                max_per_user: 5,
+                cookie_secure: false,
+                cleanup_interval: Duration::from_secs(30),
+                login_rate_limit_requests: 7,
+                login_rate_limit_window: Duration::from_secs(60),
+                login_identifier_limit: 3,
+                login_identifier_limit_window: Duration::from_secs(120),
+            }
+        );
+    }
+
+    #[test]
+    fn rejects_invalid_session_settings() {
+        let cases = [
+            ("ESCARP_SESSION_IDLE_TIMEOUT_SECONDS", "0"),
+            ("ESCARP_SESSION_IDLE_TIMEOUT_SECONDS", "999999999"),
+            ("ESCARP_SESSION_LIFETIME_SECONDS", "0"),
+            ("ESCARP_SESSION_MAX_PER_USER", "0"),
+            ("ESCARP_SESSION_COOKIE_SECURE", "maybe"),
+            ("ESCARP_SESSION_CLEANUP_INTERVAL_SECONDS", "0"),
+            ("ESCARP_LOGIN_RATE_LIMIT_REQUESTS", "0"),
+            ("ESCARP_LOGIN_RATE_LIMIT_WINDOW_SECONDS", "0"),
+            ("ESCARP_LOGIN_IDENTIFIER_LIMIT", "0"),
+            ("ESCARP_LOGIN_IDENTIFIER_LIMIT_WINDOW_SECONDS", "0"),
         ];
 
         for (name, value) in cases {

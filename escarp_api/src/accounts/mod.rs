@@ -3,15 +3,20 @@
 mod auth;
 mod identities;
 mod profiles;
+mod sessions;
 mod users;
 
-pub(crate) use auth::{AuthState, routes};
+use axum::Router;
+
+pub(crate) use auth::AuthState;
 pub use auth::{
     Password, PasswordError, PasswordHasher, PasswordHashingError, RegisterUserError, Registration,
     RegistrationError, register_user,
 };
 pub use identities::{IdentityId, IdentityKind, Username, UsernameError};
 pub use profiles::{DisplayName, DisplayNameError, PublicProfile, find_public_profile_by_username};
+pub(crate) use sessions::SessionSettings;
+pub use sessions::{clean_up_expired_sessions, run_session_cleanup};
 pub use users::{
     ConfirmEmailVerificationError, EmailAddress, EmailAddressError, EmailVerificationLimits,
     EmailVerificationToken, IssueEmailVerificationError, IssuedEmailVerification, RecipientHashKey,
@@ -21,3 +26,7 @@ pub use users::{
     request_verification_email, run_registration_cleanup, run_verification_email_delivery,
     send_verification_email,
 };
+
+pub(crate) fn routes() -> Router<crate::state::AppState> {
+    auth::routes().merge(sessions::routes())
+}

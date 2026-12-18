@@ -5,9 +5,9 @@ use std::sync::Arc;
 use sqlx::PgPool;
 
 use crate::{
-    accounts::AuthState,
+    accounts::{AuthState, SessionSettings},
     client_ip::TrustedProxies,
-    config::{EmailVerificationConfig, RegistrationConfig},
+    config::{EmailVerificationConfig, RegistrationConfig, SessionConfig},
     mail::Mailer,
 };
 
@@ -15,6 +15,7 @@ use crate::{
 pub struct AppState {
     pub(crate) db: PgPool,
     pub(crate) auth: Arc<AuthState>,
+    pub(crate) sessions: Arc<SessionSettings>,
     pub(crate) trusted_proxies: Arc<TrustedProxies>,
 }
 
@@ -23,6 +24,7 @@ impl AppState {
         db: PgPool,
         registration: &RegistrationConfig,
         email_verification: &EmailVerificationConfig,
+        sessions: &SessionConfig,
         trusted_proxies: TrustedProxies,
         mailer: Option<Mailer>,
     ) -> Self {
@@ -31,8 +33,10 @@ impl AppState {
                 &db,
                 registration,
                 email_verification,
+                sessions,
                 mailer,
             )),
+            sessions: Arc::new(SessionSettings::new(sessions)),
             db,
             trusted_proxies: Arc::new(trusted_proxies),
         }

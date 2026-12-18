@@ -5,7 +5,11 @@ use std::{net::SocketAddr, sync::Arc, time::Duration};
 use axum::{
     Json, Router,
     extract::{ConnectInfo, State, rejection::JsonRejection},
-    http::{HeaderMap, StatusCode},
+    http::{
+        HeaderMap, StatusCode,
+        header::{SET_COOKIE, USER_AGENT},
+    },
+    response::{IntoResponse, Response},
     routing::post,
 };
 use serde::{Deserialize, Serialize};
@@ -14,6 +18,7 @@ use sqlx::PgPool;
 use tokio::sync::Notify;
 
 use super::{
+    login::{LogInError, login_attempt_key, verify_login},
     password::{PasswordHasher, PasswordHashingError},
     registration::{RegisterUserError, Registration, RegistrationError, register_user},
     resend_queue::{ResendQueue, ResendRequest},
@@ -23,9 +28,11 @@ use crate::{
         ConfirmEmailVerificationError, EmailAddress, EmailVerificationLimits,
         EmailVerificationToken, Username, UsernameError, VerificationEmailSettings,
         confirm_email_verification, run_verification_email_delivery,
+        sessions::{SessionView, StartSessionError, StartedSession, private_json, start_session},
+        users::{Account, find_account},
     },
     client_ip::TrustedProxies,
-    config::{EmailVerificationConfig, RegistrationConfig},
+    config::{EmailVerificationConfig, RegistrationConfig, SessionConfig},
     error::ApiError,
     mail::Mailer,
     rate_limit::RateLimiter,
@@ -38,6 +45,8 @@ pub(crate) struct AuthState {
     password_hasher: PasswordHasher,
     registration_limiter: RateLimiter,
     verification_limiter: RateLimiter,
+    login_limiter: RateLimiter,
+    login_identifier_limiter: RateLimiter<[u8; 32]>,
     reservation_period: Duration,
     hashing_retry_after: Duration,
     resend_queue: ResendQueue,
@@ -49,6 +58,7 @@ impl AuthState {
         db: &PgPool,
         registration: &RegistrationConfig,
         email_verification: &EmailVerificationConfig,
+        sessions: &SessionConfig,
         mailer: Option<Mailer>,
     ) -> Self {
         let delivery_wake = mailer
@@ -94,6 +104,15 @@ impl AuthState {
                 email_verification.rate_limit_requests,
                 email_verification.limit_window,
             ),
+            login_limiter: RateLimiter::new(
+                sessions.login_rate_limit_requests,
+                sessions.login_rate_limit_window,
+            ),
+            login_identifier_limiter: RateLimiter::new(
+                sessions.login_identifier_limit,
+                sessions.login_identifier_limit_window,
+            )
+            .admitting_untracked_keys_when_full(),
             reservation_period: registration.reservation_period,
             resend_queue,
             delivery_wake,
@@ -118,6 +137,7 @@ pub(crate) fn routes() -> Router<AppState> {
             "/api/v1/auth/email-verification/resend",
             post(resend_verification_email),
         )
+        .route("/api/v1/auth/login", post(log_in))
 }
 
 fn record_client_request(
@@ -304,4 +324,97 @@ async fn resend_verification_email(
         StatusCode::ACCEPTED,
         Json(StatusResponse { status: "accepted" }),
     ))
+}
+
+#[derive(Deserialize)]
+struct LoginRequest {
+    identifier: String,
+    password: String,
+}
+
+#[derive(Serialize)]
+struct LoginResponse {
+    account: Account,
+    session: SessionView,
+    csrf_token: String,
+}
+
+async fn log_in(
+    State(state): State<AppState>,
+    ConnectInfo(peer): ConnectInfo<SocketAddr>,
+    headers: HeaderMap,
+    body: Result<Json<LoginRequest>, JsonRejection>,
+) -> Result<Response, ApiError> {
+    record_client_request(
+        &state.auth.login_limiter,
+        &state.trusted_proxies,
+        peer,
+        &headers,
+    )?;
+    let Json(request) = body.map_err(|_| {
+        ApiError::invalid_request(
+            "invalid_request_body",
+            "request body must be a JSON object with identifier and password",
+        )
+    })?;
+    state
+        .auth
+        .login_identifier_limiter
+        .record_key(login_attempt_key(&request.identifier))
+        .map_err(|limited| ApiError::RateLimited {
+            retry_after: limited.retry_after,
+        })?;
+
+    let user_id = verify_login(
+        &state.db,
+        &state.auth.password_hasher,
+        &request.identifier,
+        request.password,
+    )
+    .await
+    .map_err(|error| match error {
+        LogInError::InvalidCredentials => ApiError::unauthenticated("invalid_credentials", error),
+        LogInError::EmailNotVerified => ApiError::forbidden("email_not_verified", error),
+        LogInError::PasswordHashing(PasswordHashingError::Busy) => ApiError::ServiceBusy {
+            retry_after: state.auth.hashing_retry_after,
+        },
+        error => ApiError::internal(error),
+    })?;
+
+    let user_agent = headers
+        .get(USER_AGENT)
+        .and_then(|value| value.to_str().ok());
+    let replaced = state.sessions.cookie.read(&headers);
+    let StartedSession { token, summary } = start_session(
+        &state.db,
+        &state.sessions,
+        user_id,
+        user_agent,
+        replaced.as_ref(),
+    )
+    .await
+    .map_err(|error| match error {
+        StartSessionError::UnknownUser => {
+            ApiError::unauthenticated("invalid_credentials", LogInError::InvalidCredentials)
+        }
+        error => ApiError::internal(error),
+    })?;
+    let account = find_account(&state.db, user_id)
+        .await
+        .map_err(ApiError::internal)?
+        .ok_or_else(|| {
+            ApiError::unauthenticated("invalid_credentials", LogInError::InvalidCredentials)
+        })?;
+    tracing::info!(identity_id = %user_id.as_uuid(), "session started");
+
+    let cookie = state.sessions.cookie.issue(&token, state.sessions.lifetime);
+    let body = LoginResponse {
+        account,
+        session: SessionView {
+            summary,
+            current: true,
+        },
+        csrf_token: token.csrf_token(),
+    };
+    Ok(([(SET_COOKIE, cookie)], private_json(body)).into_response())
 }
