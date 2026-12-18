@@ -86,10 +86,11 @@ The API is configured through environment variables:
 
 `ESCARP_TRUSTED_PROXIES` is a comma-separated list of IP addresses or networks
 of reverse proxies. `X-Forwarded-For` is only evaluated for requests from these
-addresses. Unverified accounts keep their username and email address for
+addresses. Unverified accounts reserve their username for
 `ESCARP_REGISTRATION_RESERVATION_HOURS`; afterwards a new registration may
-claim them. Registrations beyond the password hashing capacity and queue
-limit are rejected with `503 service_busy`.
+claim it. An email address becomes unique once it is verified. Registrations
+beyond the password hashing capacity and queue limit are rejected with
+`503 service_busy`.
 
 Health endpoints:
 

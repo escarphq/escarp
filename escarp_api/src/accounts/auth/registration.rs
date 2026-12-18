@@ -11,7 +11,7 @@ use super::{
 use crate::accounts::{
     DisplayName, DisplayNameError, EmailAddress, EmailAddressError, IdentityId, Username,
     UsernameError,
-    users::{CreateUserError, NewUser, create_user, reclaim_expired_registrations},
+    users::{CreateUserError, NewUser, create_user, reclaim_expired_registration},
 };
 
 /// Validated registration input.
@@ -57,13 +57,6 @@ impl Registration {
     }
 }
 
-#[derive(Debug, Clone, Copy, PartialEq, Eq)]
-pub enum RegistrationOutcome {
-    Registered(IdentityId),
-    /// Nothing was created. Callers must not reveal this to clients.
-    EmailAlreadyRegistered,
-}
-
 #[derive(Debug, thiserror::Error)]
 pub enum RegisterUserError {
     #[error("username is already taken")]
@@ -74,14 +67,15 @@ pub enum RegisterUserError {
     Database(#[from] sqlx::Error),
 }
 
-/// Registers an unverified user with a password credential. The account
-/// reserves its username and email address for `reservation_period`.
+// Whether the email address already belongs to an account must not change
+// the result or timing. Unverified accounts may share an address; only
+// verification enforces uniqueness.
 pub async fn register_user(
     pool: &PgPool,
     password_hasher: &PasswordHasher,
     registration: Registration,
     reservation_period: Duration,
-) -> Result<RegistrationOutcome, RegisterUserError> {
+) -> Result<IdentityId, RegisterUserError> {
     let Registration {
         username,
         display_name,
@@ -98,23 +92,20 @@ pub async fn register_user(
     };
 
     let mut transaction = pool.begin().await?;
-    let reclaimed =
-        reclaim_expired_registrations(&mut transaction, &new_user.username, &new_user.email)
-            .await?;
-    if reclaimed > 0 {
-        tracing::info!(reclaimed, "reclaimed expired unverified registrations");
+    if reclaim_expired_registration(&mut transaction, &new_user.username).await? > 0 {
+        tracing::info!("reclaimed an expired unverified registration");
     }
 
-    let id = match create_user(&mut transaction, &new_user, reservation_period).await {
-        Ok(id) => id,
-        Err(CreateUserError::UsernameTaken) => return Err(RegisterUserError::UsernameTaken),
-        Err(CreateUserError::EmailTaken) => return Ok(RegistrationOutcome::EmailAlreadyRegistered),
-        Err(CreateUserError::Database(error)) => return Err(error.into()),
-    };
+    let id = create_user(&mut transaction, &new_user, reservation_period)
+        .await
+        .map_err(|error| match error {
+            CreateUserError::UsernameTaken => RegisterUserError::UsernameTaken,
+            CreateUserError::Database(error) => RegisterUserError::Database(error),
+        })?;
     insert_password_credential(&mut transaction, id, &password_hash).await?;
     transaction.commit().await?;
 
-    Ok(RegistrationOutcome::Registered(id))
+    Ok(id)
 }
 
 #[cfg(test)]

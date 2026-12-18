@@ -8,7 +8,7 @@ mod users;
 pub(crate) use auth::{AuthState, routes};
 pub use auth::{
     Password, PasswordError, PasswordHasher, PasswordHashingError, RegisterUserError, Registration,
-    RegistrationError, RegistrationOutcome, register_user,
+    RegistrationError, register_user,
 };
 pub use identities::{IdentityId, IdentityKind, Username, UsernameError};
 pub use profiles::{DisplayName, DisplayNameError, PublicProfile, find_public_profile_by_username};

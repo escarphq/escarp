@@ -235,7 +235,7 @@ async fn does_not_reveal_registered_email_addresses(pool: PgPool) {
     let john = find_public_profile_by_username(&pool, &Username::parse("john").unwrap())
         .await
         .unwrap();
-    assert_eq!(john, None);
+    assert!(john.is_some());
 }
 
 #[sqlx::test(migrations = "../migrations")]

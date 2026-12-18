@@ -4,11 +4,7 @@ use std::time::Duration;
 
 use sqlx::PgConnection;
 
-use super::{
-    EmailAddress,
-    models::UserEmailId,
-    repository::{self, InsertUserEmailError},
-};
+use super::{EmailAddress, models::UserEmailId, repository};
 use crate::accounts::{
     DisplayName, IdentityId, IdentityKind, Username,
     identities::repository::{InsertIdentityError, insert_identity},
@@ -26,8 +22,6 @@ pub(crate) struct NewUser {
 pub(crate) enum CreateUserError {
     #[error("username is already taken")]
     UsernameTaken,
-    #[error("email address is already in use")]
-    EmailTaken,
     #[error(transparent)]
     Database(#[from] sqlx::Error),
 }
@@ -50,11 +44,7 @@ pub(crate) async fn create_user(
     repository::insert_user(connection, id, verification_period).await?;
     insert_profile(connection, id, &new_user.display_name).await?;
     repository::insert_primary_user_email(connection, UserEmailId::generate(), id, &new_user.email)
-        .await
-        .map_err(|error| match error {
-            InsertUserEmailError::EmailTaken => CreateUserError::EmailTaken,
-            InsertUserEmailError::Database(error) => CreateUserError::Database(error),
-        })?;
+        .await?;
 
     Ok(id)
 }
