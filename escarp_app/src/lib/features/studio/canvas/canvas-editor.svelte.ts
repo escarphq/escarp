@@ -13,6 +13,11 @@ import { Viewport } from './viewport.svelte.ts';
 
 export type LayoutMode = 'own' | 'inherited' | 'flow';
 
+export interface TextEditRequest {
+	id: NodeId;
+	point: Point | undefined;
+}
+
 const PREVIEW_WIDTHS: Readonly<Record<Breakpoint, number>> = {
 	compact: 375,
 	medium: 800,
@@ -30,6 +35,7 @@ export class CanvasEditor {
 	gridSnapping = $state(false);
 	readerPreview = $state(false);
 	hoveredId = $state<NodeId | undefined>(undefined);
+	textEdit = $state.raw<TextEditRequest | undefined>(undefined);
 	measurement = $state.raw<StageMeasurement>(EMPTY_MEASUREMENT);
 
 	readonly document = $derived.by(() => this.store.document);
@@ -69,7 +75,7 @@ export class CanvasEditor {
 	can(id: NodeId, action: CanvasAction): boolean {
 		const node = this.document.nodes[id];
 		if (!node || !canPerform(node, 'canvas', action)) return false;
-		return action === 'select' || this.editable;
+		return action === 'select' || action === 'editText' || this.editable;
 	}
 
 	frameOf(id: NodeId) {

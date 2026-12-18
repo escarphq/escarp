@@ -26,6 +26,7 @@
 	import Ruler from './Ruler.svelte';
 	import SelectionOverlay from './SelectionOverlay.svelte';
 	import Stage from './Stage.svelte';
+	import InlineTextEditor from '../../text/InlineTextEditor.svelte';
 
 	const session = getStudioSession();
 	const { editor, interaction } = session;
@@ -172,7 +173,18 @@
 		endGuideDrag();
 	}
 
+	function isWithinTextEditor(target: EventTarget | null): boolean {
+		return (
+			target instanceof Element &&
+			target.closest('.studio-text-editor, [data-text-format-bar]') !== null
+		);
+	}
+
 	function handlePointerDown(event: PointerEvent) {
+		if (editor.textEdit) {
+			if (isWithinTextEditor(event.target)) return;
+			session.finishTextEdit();
+		}
 		const guide = findGuideAt(session.guides, event.target);
 		if (guide && event.button === 0) {
 			startGuideDrag(event, guide.axis, guide.id);
@@ -182,12 +194,25 @@
 	}
 
 	function handleDoubleClick(event: MouseEvent) {
+		if (isWithinTextEditor(event.target)) return;
 		const guide = findGuideAt(session.guides, event.target);
-		if (guide) session.guides = removeGuide(session.guides, guide.id);
+		if (guide) {
+			session.guides = removeGuide(session.guides, guide.id);
+			return;
+		}
+		if (!element || editor.readerPreview) return;
+		const rect = element.getBoundingClientRect();
+		const targetId = interaction.hitTest({
+			x: event.clientX - rect.left,
+			y: event.clientY - rect.top
+		});
+		if (targetId !== undefined && editor.can(targetId, 'editText')) {
+			session.startTextEdit(targetId, { x: event.clientX, y: event.clientY });
+		}
 	}
 
 	function openContextMenu(event: MouseEvent) {
-		if (!element || editor.readerPreview) return;
+		if (!element || editor.readerPreview || isWithinTextEditor(event.target)) return;
 		event.preventDefault();
 		const rect = element.getBoundingClientRect();
 		const targetId = interaction.hitTest({
@@ -287,6 +312,11 @@
 				interactive={guidesInteractive}
 			/>
 			<SelectionOverlay {editor} {interaction} />
+			{#if editor.textEdit && element}
+				{#key editor.textEdit.id}
+					<InlineTextEditor request={editor.textEdit} host={element} />
+				{/key}
+			{/if}
 		{/if}
 	</div>
 </div>
