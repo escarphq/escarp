@@ -11,6 +11,7 @@ use super::{
     AttributionUpdate, Checksum, ImageFormat, Media, MediaId, MediaState, MediaStatus,
     MediaStorage, MediaVariant, MediaVisibility, ReleaseRequirementError, RemovalReason,
     VariantName,
+    blobs::BlobKey,
     repository::{self, PublicationCandidate},
     storage::StorageError,
     validation::check_release_requirements,
@@ -126,6 +127,7 @@ impl From<RoleError> for RemoveMediaError {
 
 pub struct VariantLocation {
     pub variant: MediaVariant,
+    pub(super) blob: BlobKey,
     pub public: bool,
 }
 
@@ -333,13 +335,12 @@ pub async fn find_variant(
     if media.status != MediaStatus::Ready {
         return Err(FindMediaError::NotFound);
     }
-    let variant = repository::find_variants(db, id)
+    let (variant, blob) = repository::find_variant(db, id, name)
         .await?
-        .into_iter()
-        .find(|variant| variant.name == name)
         .ok_or(FindMediaError::NotFound)?;
     Ok(VariantLocation {
         variant,
+        blob,
         public: media.visibility == MediaVisibility::Public,
     })
 }

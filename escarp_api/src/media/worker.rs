@@ -1,14 +1,15 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 
-use std::{sync::Arc, time::Duration};
+use std::{collections::HashMap, sync::Arc, time::Duration};
 
 use futures_util::future::join_all;
 use sqlx::PgPool;
 
 use super::{
     Checksum, ImageFormat, MediaState,
+    blobs::{self, BlobKey},
     processing::{ProcessedImage, process_image},
-    repository::{self, ClaimedMedia},
+    repository::{self, ClaimedMedia, Completion},
     storage::StorageError,
 };
 
@@ -23,7 +24,7 @@ const ERROR_BACKOFF: Duration = Duration::from_secs(5);
 pub struct ProcessingError(#[from] sqlx::Error);
 
 enum Outcome {
-    Completed(ProcessedImage),
+    Completed(ProcessedImage, Vec<BlobKey>),
     Failed(&'static str),
     Retry,
 }
@@ -57,17 +58,11 @@ pub async fn process_next_media(db: &PgPool, media: &MediaState) -> Result<bool,
         process_claim(db, media, &claim).await
     };
     match outcome {
-        Outcome::Completed(processed) => {
-            let completed = repository::complete_processing(
-                db,
-                &claim,
-                processed.width,
-                processed.height,
-                &processed.variants,
-            )
-            .await?;
-            if completed {
-                delete_staging(media, &claim).await;
+        Outcome::Completed(processed, blobs) => {
+            match repository::complete_processing(db, &claim, &processed, &blobs).await? {
+                Completion::Completed => delete_staging(media, &claim).await,
+                Completion::ClaimLost => {}
+                Completion::BlobsRetired => reschedule(db, &claim).await?,
             }
         }
         Outcome::Failed(failure) => {
@@ -76,12 +71,14 @@ pub async fn process_next_media(db: &PgPool, media: &MediaState) -> Result<bool,
                 delete_staging(media, &claim).await;
             }
         }
-        Outcome::Retry => {
-            let delay = RETRY_DELAY * u32::try_from(claim.attempts).unwrap_or(1);
-            repository::reschedule_processing(db, &claim, delay).await?;
-        }
+        Outcome::Retry => reschedule(db, &claim).await?,
     }
     Ok(true)
+}
+
+async fn reschedule(db: &PgPool, claim: &ClaimedMedia) -> Result<(), sqlx::Error> {
+    let delay = RETRY_DELAY * u32::try_from(claim.attempts).unwrap_or(1);
+    repository::reschedule_processing(db, claim, delay).await
 }
 
 async fn process_claim(db: &PgPool, media: &MediaState, claim: &ClaimedMedia) -> Outcome {
@@ -118,28 +115,34 @@ async fn process_claim(db: &PgPool, media: &MediaState, claim: &ClaimedMedia) ->
             }
         };
 
-    let mut blobs = vec![(expected, data)];
-    blobs.extend(
+    let mut contents = HashMap::from([(expected, data)]);
+    contents.extend(
         processed
             .variants
             .iter()
             .map(|variant| (variant.checksum, variant.data.clone())),
     );
-    let registered: Vec<(Checksum, u64)> = blobs
+    let sizes: Vec<(Checksum, u64)> = contents
         .iter()
         .map(|(checksum, data)| (*checksum, data.len() as u64))
         .collect();
-    if let Err(error) = repository::register_blobs(db, &registered).await {
-        tracing::warn!(%error, media_id = %claim.id, "failed to register media blobs");
-        return Outcome::Retry;
-    }
-    for (checksum, data) in blobs {
-        if let Err(error) = media.storage.put_blob(checksum, data).await {
+    let blobs = match blobs::register_blobs(db, &sizes).await {
+        Ok(blobs) => blobs,
+        Err(error) => {
+            tracing::warn!(%error, media_id = %claim.id, "failed to register media blobs");
+            return Outcome::Retry;
+        }
+    };
+    for blob in &blobs {
+        let Some(data) = contents.remove(&blob.checksum) else {
+            continue;
+        };
+        if let Err(error) = media.storage.put_blob(*blob, data).await {
             tracing::warn!(%error, media_id = %claim.id, "failed to store media");
             return Outcome::Retry;
         }
     }
-    Outcome::Completed(processed)
+    Outcome::Completed(processed, blobs)
 }
 
 async fn delete_staging(media: &MediaState, claim: &ClaimedMedia) {

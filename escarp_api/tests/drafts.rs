@@ -174,11 +174,14 @@ async fn insert_media(pool: &PgPool, owner: IdentityId, status: &str, public: bo
     let id = Uuid::now_v7();
     let mut sha256 = id.as_bytes().to_vec();
     sha256.extend_from_slice(id.as_bytes());
-    sqlx::query("INSERT INTO media_blobs (sha256, byte_size) VALUES ($1, 100)")
-        .bind(&sha256)
-        .execute(pool)
-        .await
-        .unwrap();
+    sqlx::query(
+        "INSERT INTO media_blobs (sha256, byte_size, generation)
+         VALUES ($1, 100, gen_random_uuid())",
+    )
+    .bind(&sha256)
+    .execute(pool)
+    .await
+    .unwrap();
     let released = status == "ready" || status == "removed";
     sqlx::query(
         "INSERT INTO media

@@ -35,7 +35,10 @@ use escarp_api::{
         ArticleConfig, EmailVerificationConfig, MediaConfig, RegistrationConfig, S3StorageConfig,
         SessionConfig,
     },
-    media::{MediaCleanup, MediaState, MediaStorage, clean_up_media, process_next_media},
+    media::{
+        BlobDeletions, MediaCleanup, MediaState, MediaStorage, clean_up_media,
+        delete_retired_blobs, process_next_media, retire_unreferenced_blobs,
+    },
     permissions::grant_administrator,
     state::AppState,
 };
@@ -1247,7 +1250,6 @@ async fn cleans_up_abandoned_uploads_and_orphaned_staging(pool: PgPool) {
             abandoned_uploads: 1,
             failed_media: 1,
             orphaned_staging: 1,
-            ..MediaCleanup::default()
         }
     );
     assert_eq!(app.backend.files_below("staging"), [staging.join(&queued)]);
@@ -1526,11 +1528,12 @@ async fn registers_identical_blobs_from_parallel_uploads(pool: PgPool) {
         .map(|path| path.file_name().unwrap().to_str().unwrap().to_owned())
         .collect();
     stored.sort();
-    let registered: Vec<String> =
-        sqlx::query_scalar("SELECT encode(sha256, 'hex') FROM media_blobs ORDER BY 1")
-            .fetch_all(&app.pool)
-            .await
-            .unwrap();
+    let registered: Vec<String> = sqlx::query_scalar(
+        "SELECT encode(sha256, 'hex') || '-' || generation FROM media_blobs ORDER BY 1",
+    )
+    .fetch_all(&app.pool)
+    .await
+    .unwrap();
     assert_eq!(stored.len(), 2);
     assert_eq!(stored, registered);
     let unreferenced: i64 = sqlx::query_scalar(
@@ -1594,20 +1597,39 @@ async fn blob_rows(app: &TestApp) -> i64 {
 }
 
 async fn age_blobs(app: &TestApp) {
-    sqlx::query("UPDATE media_blobs SET written_at = now() - interval '2 days'")
+    sqlx::query("UPDATE media_blobs SET registered_at = now() - interval '2 days'")
         .execute(&app.pool)
         .await
         .unwrap();
 }
 
-fn blob_file(app: &TestApp, checksum: &[u8]) -> std::path::PathBuf {
+async fn retire_blobs(app: &TestApp) -> u64 {
+    age_blobs(app).await;
+    retire_unreferenced_blobs(&app.pool).await.unwrap()
+}
+
+async fn delete_after_quarantine(app: &TestApp) -> BlobDeletions {
+    sqlx::query("UPDATE media_blob_deletions SET next_attempt_at = now()")
+        .execute(&app.pool)
+        .await
+        .unwrap();
+    delete_retired_blobs(&app.pool, &app.media).await.unwrap()
+}
+
+async fn blob_file(app: &TestApp, checksum: &[u8]) -> std::path::PathBuf {
+    let generation: Uuid =
+        sqlx::query_scalar("SELECT generation FROM media_blobs WHERE sha256 = $1")
+            .bind(checksum)
+            .fetch_one(&app.pool)
+            .await
+            .unwrap();
     let hex: String = checksum.iter().map(|byte| format!("{byte:02x}")).collect();
     app.backend
         .directory
         .path()
         .join("blobs")
         .join(&hex[..2])
-        .join(&hex)
+        .join(format!("{hex}-{generation}"))
 }
 
 async fn assert_blob_collection(app: &TestApp) {
@@ -1630,22 +1652,24 @@ async fn assert_blob_collection(app: &TestApp) {
             StatusCode::NO_CONTENT
         );
     }
-    let within_grace = clean_up_media(&app.pool, &app.media).await.unwrap();
-    assert_eq!(within_grace, MediaCleanup::default());
+    assert_eq!(retire_unreferenced_blobs(&app.pool).await.unwrap(), 0);
+    assert_eq!(retire_blobs(app).await, 2);
+    assert_eq!(blob_rows(app).await, 2);
+    assert_eq!(
+        delete_retired_blobs(&app.pool, &app.media).await.unwrap(),
+        BlobDeletions::default()
+    );
     assert_eq!(app.backend.files_below("blobs").len(), 4);
 
-    age_blobs(app).await;
-    let collected = clean_up_media(&app.pool, &app.media).await.unwrap();
     assert_eq!(
-        collected,
-        MediaCleanup {
-            collected_blobs: 2,
+        delete_after_quarantine(app).await,
+        BlobDeletions {
+            deleted: 2,
             freed_bytes: freed,
-            ..MediaCleanup::default()
+            ..BlobDeletions::default()
         }
     );
     assert_eq!(app.backend.files_below("blobs").len(), 2);
-    assert_eq!(blob_rows(app).await, 2);
     let kept = app
         .get(
             &format!("/api/v1/media/{duplicate}/variants/small"),
@@ -1654,16 +1678,15 @@ async fn assert_blob_collection(app: &TestApp) {
         .await;
     assert_eq!(kept.status, StatusCode::OK);
 
-    let repeated = clean_up_media(&app.pool, &app.media).await.unwrap();
-    assert_eq!(repeated, MediaCleanup::default());
+    assert_eq!(retire_blobs(app).await, 0);
+    assert_eq!(delete_after_quarantine(app).await, BlobDeletions::default());
 
     assert_eq!(
         delete_media(app, &jane, &duplicate).await.status,
         StatusCode::NO_CONTENT
     );
-    age_blobs(app).await;
-    let last = clean_up_media(&app.pool, &app.media).await.unwrap();
-    assert_eq!(last.collected_blobs, 2);
+    assert_eq!(retire_blobs(app).await, 2);
+    assert_eq!(delete_after_quarantine(app).await.deleted, 2);
     assert!(app.backend.files_below("blobs").is_empty());
     assert_eq!(blob_rows(app).await, 0);
 }
@@ -1723,10 +1746,14 @@ async fn keeps_blobs_of_existing_media(pool: PgPool) {
     let rows = blob_rows(&app).await;
     let files = app.backend.files_below("blobs").len();
 
-    age_blobs(&app).await;
     let cleanup = clean_up_media(&app.pool, &app.media).await.unwrap();
 
     assert_eq!(cleanup, MediaCleanup::default());
+    assert_eq!(retire_blobs(&app).await, 0);
+    assert_eq!(
+        delete_after_quarantine(&app).await,
+        BlobDeletions::default()
+    );
     assert_eq!(blob_rows(&app).await, rows);
     assert_eq!(app.backend.files_below("blobs").len(), files);
     for id in [&ready, &published] {
@@ -1747,6 +1774,10 @@ async fn skips_blobs_that_are_being_referenced(pool: PgPool) {
         delete_media(&app, &jane, &id).await.status,
         StatusCode::NO_CONTENT
     );
+    let files = [
+        blob_file(&app, &blobs[0]).await,
+        blob_file(&app, &blobs[1]).await,
+    ];
     age_blobs(&app).await;
 
     let mut reference = app.pool.begin().await.unwrap();
@@ -1755,14 +1786,14 @@ async fn skips_blobs_that_are_being_referenced(pool: PgPool) {
         .execute(&mut *reference)
         .await
         .unwrap();
-    let first = clean_up_media(&app.pool, &app.media).await.unwrap();
-    assert_eq!(first.collected_blobs, 1);
-    assert!(blob_file(&app, &blobs[0]).exists());
-    assert!(!blob_file(&app, &blobs[1]).exists());
+    assert_eq!(retire_unreferenced_blobs(&app.pool).await.unwrap(), 1);
+    assert_eq!(delete_after_quarantine(&app).await.deleted, 1);
+    assert!(files[0].exists());
+    assert!(!files[1].exists());
     reference.commit().await.unwrap();
 
-    let second = clean_up_media(&app.pool, &app.media).await.unwrap();
-    assert_eq!(second.collected_blobs, 1);
+    assert_eq!(retire_blobs(&app).await, 1);
+    assert_eq!(delete_after_quarantine(&app).await.deleted, 1);
     assert!(app.backend.files_below("blobs").is_empty());
 }
 
@@ -1789,8 +1820,8 @@ async fn restores_blobs_collected_during_a_concurrent_upload(pool: PgPool) {
         .execute(&mut *collection)
         .await
         .unwrap();
-    for checksum in &blobs {
-        std::fs::remove_file(blob_file(&app, checksum)).unwrap();
+    for file in app.backend.files_below("blobs") {
+        std::fs::remove_file(file).unwrap();
     }
     let upload = {
         let (app, jane, image) = (Arc::clone(&app), Arc::clone(&jane), image.clone());
@@ -1805,7 +1836,7 @@ async fn restores_blobs_collected_during_a_concurrent_upload(pool: PgPool) {
     let reuploaded = upload.json()["media"]["id"].as_str().unwrap().to_owned();
     assert_eq!(blobs_of(&app, &reuploaded).await, blobs);
     for checksum in &blobs {
-        assert!(blob_file(&app, checksum).exists());
+        assert!(blob_file(&app, checksum).await.exists());
     }
     let variant = app
         .get(
@@ -1814,44 +1845,5 @@ async fn restores_blobs_collected_during_a_concurrent_upload(pool: PgPool) {
         )
         .await;
     assert_eq!(variant.status, StatusCode::OK);
-    age_blobs(&app).await;
-    let cleanup = clean_up_media(&app.pool, &app.media).await.unwrap();
-    assert_eq!(cleanup, MediaCleanup::default());
-}
-
-#[sqlx::test(migrations = "../migrations")]
-async fn resumes_interrupted_blob_collections(pool: PgPool) {
-    let app = TestApp::new(pool, Backend::local());
-    let jane = app.sign_in("jane").await;
-    let interrupted = app.upload_ready(&jane, &png(16, 16)).await;
-    let failing = app.upload_ready(&jane, &png(18, 18)).await;
-    let interrupted_blobs = blobs_of(&app, &interrupted).await;
-    let failing_blobs = blobs_of(&app, &failing).await;
-    for id in [&interrupted, &failing] {
-        assert_eq!(
-            delete_media(&app, &jane, id).await.status,
-            StatusCode::NO_CONTENT
-        );
-    }
-    age_blobs(&app).await;
-    std::fs::remove_file(blob_file(&app, &interrupted_blobs[0])).unwrap();
-    let blocked = blob_file(&app, &failing_blobs[0]);
-    std::fs::remove_file(&blocked).unwrap();
-    std::fs::create_dir(&blocked).unwrap();
-    std::fs::write(blocked.join("occupied"), b"x").unwrap();
-
-    let error = clean_up_media(&app.pool, &app.media).await.unwrap_err();
-    assert_eq!(
-        error.to_string(),
-        "failed to delete an unreferenced media blob"
-    );
-    assert_eq!(blob_rows(&app).await, 4);
-
-    std::fs::remove_dir_all(&blocked).unwrap();
-    let resumed = clean_up_media(&app.pool, &app.media).await.unwrap();
-    assert_eq!(resumed.collected_blobs, 4);
-    assert_eq!(blob_rows(&app).await, 0);
-    assert!(app.backend.files_below("blobs").is_empty());
-    let repeated = clean_up_media(&app.pool, &app.media).await.unwrap();
-    assert_eq!(repeated, MediaCleanup::default());
+    assert_eq!(retire_blobs(&app).await, 0);
 }

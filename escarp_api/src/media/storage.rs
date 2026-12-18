@@ -12,7 +12,10 @@ use object_store::{
     path::Path,
 };
 
-use super::{Checksum, MediaId};
+use super::{
+    MediaId,
+    blobs::{BlobGeneration, BlobKey},
+};
 use crate::config::{MediaStorageConfig, S3StorageConfig};
 
 const STAGING_PREFIX: &str = "staging";
@@ -148,26 +151,22 @@ impl MediaStorage {
             .collect())
     }
 
-    pub(super) async fn put_blob(
-        &self,
-        checksum: Checksum,
-        data: Bytes,
-    ) -> Result<(), StorageError> {
+    pub(super) async fn put_blob(&self, blob: BlobKey, data: Bytes) -> Result<(), StorageError> {
         self.store
-            .put(&blob_path(checksum), PutPayload::from(data))
+            .put(&blob_path(blob), PutPayload::from(data))
             .await?;
         Ok(())
     }
 
-    pub(super) async fn delete_blob(&self, checksum: Checksum) -> Result<(), StorageError> {
-        match self.store.delete(&blob_path(checksum)).await {
+    pub(super) async fn delete_blob(&self, blob: BlobKey) -> Result<(), StorageError> {
+        match self.store.delete(&blob_path(blob)).await {
             Ok(()) | Err(object_store::Error::NotFound { .. }) => Ok(()),
             Err(error) => Err(StorageError::Store(error)),
         }
     }
 
-    pub(super) async fn open_blob(&self, checksum: Checksum) -> Result<BlobStream, StorageError> {
-        let object = self.store.get(&blob_path(checksum)).await?;
+    pub(super) async fn open_blob(&self, blob: BlobKey) -> Result<BlobStream, StorageError> {
+        let object = self.store.get(&blob_path(blob)).await?;
         let size = object.meta.size;
         Ok(BlobStream {
             body: Body::from_stream(object.into_stream()),
@@ -180,17 +179,23 @@ fn staging_path(id: MediaId) -> Path {
     Path::from(format!("{STAGING_PREFIX}/{id}"))
 }
 
-fn blob_path(checksum: Checksum) -> Path {
-    let hex = checksum.to_hex();
-    Path::from(format!("{BLOB_PREFIX}/{}/{hex}", &hex[..2]))
+fn blob_path(blob: BlobKey) -> Path {
+    let hex = blob.checksum.to_hex();
+    let shard = &hex[..2];
+    if blob.generation == BlobGeneration::LEGACY {
+        Path::from(format!("{BLOB_PREFIX}/{shard}/{hex}"))
+    } else {
+        Path::from(format!("{BLOB_PREFIX}/{shard}/{hex}-{}", blob.generation))
+    }
 }
 
 #[cfg(test)]
 mod tests {
     use super::*;
+    use crate::media::Checksum;
 
     #[test]
-    fn derives_paths_from_ids_and_checksums() {
+    fn derives_paths_from_ids_and_blob_keys() {
         let id = MediaId::parse("0193e5d2-4f6a-7c00-8000-000000000001").unwrap();
         let checksum = Checksum::of(b"");
 
@@ -199,8 +204,13 @@ mod tests {
             "staging/0193e5d2-4f6a-7c00-8000-000000000001"
         );
         assert_eq!(
-            blob_path(checksum).as_ref(),
+            blob_path(BlobKey::legacy(checksum)).as_ref(),
             "blobs/e3/e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+        );
+        assert_eq!(
+            blob_path(BlobKey::with_generation(checksum, id.as_uuid())).as_ref(),
+            "blobs/e3/e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855\
+             -0193e5d2-4f6a-7c00-8000-000000000001"
         );
     }
 }
