@@ -14,6 +14,7 @@ use axum::{
 };
 use common::token_from;
 use escarp_api::{
+    accounts::RecipientHashKey,
     app::build_router,
     client_ip::TrustedProxies,
     config::{EmailVerificationConfig, MailConfig, MailTransportConfig, RegistrationConfig},
@@ -51,6 +52,10 @@ impl TestApp {
         let registration = RegistrationConfig {
             rate_limit_requests: UNLIMITED_REQUESTS,
             ..RegistrationConfig::default()
+        };
+        let verification = EmailVerificationConfig {
+            recipient_hash_key: Some(RecipientHashKey::from_hex(&"5e".repeat(32)).unwrap()),
+            ..verification
         };
         let router = build_router(AppState::new(
             pool,

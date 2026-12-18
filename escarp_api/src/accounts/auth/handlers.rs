@@ -47,23 +47,26 @@ impl AuthState {
         email_verification: &EmailVerificationConfig,
         mailer: Option<Mailer>,
     ) -> Self {
-        let mail_queue = mailer.map(|mailer| {
-            let settings = VerificationEmailSettings {
-                public_app_url: email_verification.public_app_url.clone(),
-                limits: EmailVerificationLimits {
-                    per_recipient: email_verification.recipient_limit,
-                    per_account: email_verification.account_limit,
-                    window: email_verification.limit_window,
-                },
-                token_validity: registration.reservation_period,
-            };
-            VerificationMailQueue::start(
-                db.clone(),
-                mailer,
-                settings,
-                email_verification.mail_queue_capacity,
-            )
-        });
+        let mail_queue = mailer
+            .zip(email_verification.recipient_hash_key.clone())
+            .map(|(mailer, recipient_hash_key)| {
+                let settings = VerificationEmailSettings {
+                    public_app_url: email_verification.public_app_url.clone(),
+                    limits: EmailVerificationLimits {
+                        per_recipient: email_verification.recipient_limit,
+                        per_account: email_verification.account_limit,
+                        window: email_verification.limit_window,
+                    },
+                    recipient_hash_key,
+                    token_validity: registration.reservation_period,
+                };
+                VerificationMailQueue::start(
+                    db.clone(),
+                    mailer,
+                    settings,
+                    email_verification.mail_queue_capacity,
+                )
+            });
 
         Self {
             password_hasher: PasswordHasher::new(

@@ -14,8 +14,8 @@ pub(super) use repository::reclaim_expired_registration;
 pub(super) use service::{CreateUserError, NewUser, create_user};
 pub use verification::{
     ConfirmEmailVerificationError, EmailVerificationLimits, EmailVerificationToken,
-    IssueEmailVerificationError, IssuedEmailVerification, confirm_email_verification,
-    find_pending_registration, issue_email_verification,
+    IssueEmailVerificationError, IssuedEmailVerification, RecipientHashKey, RecipientHashKeyError,
+    confirm_email_verification, find_pending_registration, issue_email_verification,
 };
 pub use verification_mail::{
     SendVerificationEmailError, VerificationEmailSettings, send_verification_email,

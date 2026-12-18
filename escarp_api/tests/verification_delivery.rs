@@ -10,13 +10,14 @@ use common::{decode_quoted_printable, token_from};
 use escarp_api::{
     accounts::{
         EmailVerificationLimits, IdentityId, IssueEmailVerificationError, PasswordHasher,
-        Registration, SendVerificationEmailError, VerificationEmailSettings,
+        RecipientHashKey, Registration, SendVerificationEmailError, VerificationEmailSettings,
         confirm_email_verification, issue_email_verification, register_user,
         send_verification_email,
     },
     config::{MailConfig, MailTransportConfig},
     mail::Mailer,
 };
+use sha2::{Digest, Sha256};
 use sqlx::PgPool;
 use uuid::Uuid;
 
@@ -67,8 +68,13 @@ fn settings(per_recipient: u32, per_account: u32) -> VerificationEmailSettings {
     VerificationEmailSettings {
         public_app_url: APP_URL.to_owned(),
         limits: limits(per_recipient, per_account),
+        recipient_hash_key: recipient_hash_key(),
         token_validity: RESERVATION_PERIOD,
     }
+}
+
+fn recipient_hash_key() -> RecipientHashKey {
+    RecipientHashKey::from_hex(&"5e".repeat(32)).unwrap()
 }
 
 fn limits(per_recipient: u32, per_account: u32) -> EmailVerificationLimits {
@@ -174,7 +180,14 @@ async fn concurrent_requests_cannot_exceed_the_limits(pool: PgPool) {
         for &id in &accounts {
             let pool = pool.clone();
             requests.push(tokio::spawn(async move {
-                issue_email_verification(&pool, id, &limits, RESERVATION_PERIOD).await
+                issue_email_verification(
+                    &pool,
+                    id,
+                    &limits,
+                    &recipient_hash_key(),
+                    RESERVATION_PERIOD,
+                )
+                .await
             }));
         }
     }
@@ -228,9 +241,15 @@ async fn failed_deliveries_count_against_the_limits(pool: PgPool) {
 async fn limits_apply_within_the_window_only(pool: PgPool) {
     let id = register(&pool, "jane", "jane@example.com").await;
     let limits = limits(1, 1);
-    issue_email_verification(&pool, id, &limits, RESERVATION_PERIOD)
-        .await
-        .unwrap();
+    issue_email_verification(
+        &pool,
+        id,
+        &limits,
+        &recipient_hash_key(),
+        RESERVATION_PERIOD,
+    )
+    .await
+    .unwrap();
 
     sqlx::query("UPDATE email_verification_deliveries SET created_at = now() - interval '2 hours'")
         .execute(&pool)
@@ -238,9 +257,15 @@ async fn limits_apply_within_the_window_only(pool: PgPool) {
         .unwrap();
 
     assert!(
-        issue_email_verification(&pool, id, &limits, RESERVATION_PERIOD)
-            .await
-            .is_ok()
+        issue_email_verification(
+            &pool,
+            id,
+            &limits,
+            &recipient_hash_key(),
+            RESERVATION_PERIOD
+        )
+        .await
+        .is_ok()
     );
 }
 
@@ -248,9 +273,15 @@ async fn limits_apply_within_the_window_only(pool: PgPool) {
 async fn limits_survive_account_deletion(pool: PgPool) {
     let first = register(&pool, "jane", "victim@example.com").await;
     let limits = limits(1, 10);
-    issue_email_verification(&pool, first, &limits, RESERVATION_PERIOD)
-        .await
-        .unwrap();
+    issue_email_verification(
+        &pool,
+        first,
+        &limits,
+        &recipient_hash_key(),
+        RESERVATION_PERIOD,
+    )
+    .await
+    .unwrap();
     sqlx::query("DELETE FROM identities WHERE id = $1")
         .bind(first)
         .execute(&pool)
@@ -258,7 +289,14 @@ async fn limits_survive_account_deletion(pool: PgPool) {
         .unwrap();
     let second = register(&pool, "john", "victim@example.com").await;
 
-    let result = issue_email_verification(&pool, second, &limits, RESERVATION_PERIOD).await;
+    let result = issue_email_verification(
+        &pool,
+        second,
+        &limits,
+        &recipient_hash_key(),
+        RESERVATION_PERIOD,
+    )
+    .await;
 
     assert!(matches!(
         result,
@@ -295,4 +333,51 @@ async fn does_not_send_to_accounts_without_pending_verification(pool: PgPool) {
         ));
     }
     assert_eq!(outbox.messages().len(), 1);
+}
+
+#[sqlx::test(migrations = "../migrations")]
+async fn recipient_limits_are_keyed_by_the_configured_secret(pool: PgPool) {
+    let first = register(&pool, "jane", "shared@example.com").await;
+    let second = register(&pool, "john", "shared@example.com").await;
+    let limits = limits(1, 10);
+    let rotated = RecipientHashKey::from_hex(&"a7".repeat(32)).unwrap();
+
+    issue_email_verification(
+        &pool,
+        first,
+        &limits,
+        &recipient_hash_key(),
+        RESERVATION_PERIOD,
+    )
+    .await
+    .unwrap();
+    let same_key = issue_email_verification(
+        &pool,
+        second,
+        &limits,
+        &recipient_hash_key(),
+        RESERVATION_PERIOD,
+    )
+    .await;
+    let new_key =
+        issue_email_verification(&pool, second, &limits, &rotated, RESERVATION_PERIOD).await;
+
+    assert!(matches!(
+        same_key,
+        Err(IssueEmailVerificationError::LimitReached)
+    ));
+    assert!(new_key.is_ok());
+    let hashes: Vec<Vec<u8>> =
+        sqlx::query_scalar("SELECT recipient_hash FROM email_verification_deliveries")
+            .fetch_all(&pool)
+            .await
+            .unwrap();
+    let unkeyed = Sha256::digest(b"shared@example.com");
+    assert_eq!(hashes.len(), 2);
+    assert_ne!(hashes[0], hashes[1]);
+    assert!(
+        hashes
+            .iter()
+            .all(|hash| hash.as_slice() != unkeyed.as_slice())
+    );
 }

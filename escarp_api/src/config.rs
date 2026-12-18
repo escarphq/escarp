@@ -12,7 +12,7 @@ use std::{
 
 use axum::http::Uri;
 
-use crate::client_ip::TrustedProxies;
+use crate::{accounts::RecipientHashKey, client_ip::TrustedProxies};
 
 const DEFAULT_BIND_ADDRESS: SocketAddr = SocketAddr::new(IpAddr::V4(Ipv4Addr::LOCALHOST), 8080);
 const DEFAULT_DATABASE_MAX_CONNECTIONS: u32 = 10;
@@ -68,6 +68,7 @@ pub struct EmailVerificationConfig {
     pub rate_limit_requests: u32,
     pub mail_queue_capacity: NonZeroUsize,
     pub cleanup_interval: Duration,
+    pub recipient_hash_key: Option<RecipientHashKey>,
 }
 
 impl Default for EmailVerificationConfig {
@@ -81,6 +82,7 @@ impl Default for EmailVerificationConfig {
             mail_queue_capacity: NonZeroUsize::new(DEFAULT_MAIL_QUEUE_CAPACITY)
                 .unwrap_or(NonZeroUsize::MIN),
             cleanup_interval: Duration::from_secs(DEFAULT_REGISTRATION_CLEANUP_INTERVAL_SECONDS),
+            recipient_hash_key: None,
         }
     }
 }
@@ -147,7 +149,7 @@ impl Config {
     }
 
     fn from_lookup(lookup: impl Fn(&str) -> Option<String>) -> Result<Self, ConfigError> {
-        Ok(Self {
+        let config = Self {
             bind_address: parse_or_default(
                 &lookup,
                 "ESCARP_API_BIND_ADDRESS",
@@ -163,7 +165,14 @@ impl Config {
             registration: RegistrationConfig::from_lookup(&lookup)?,
             email_verification: EmailVerificationConfig::from_lookup(&lookup)?,
             mail: MailConfig::from_lookup(&lookup)?,
-        })
+        };
+        let mail_enabled = !matches!(config.mail.transport, MailTransportConfig::Disabled);
+        if mail_enabled && config.email_verification.recipient_hash_key.is_none() {
+            return Err(ConfigError::MissingValue(
+                "ESCARP_EMAIL_VERIFICATION_HASH_KEY",
+            ));
+        }
+        Ok(config)
     }
 }
 
@@ -205,6 +214,15 @@ impl EmailVerificationConfig {
             DEFAULT_REGISTRATION_CLEANUP_INTERVAL_SECONDS,
         )?;
 
+        let recipient_hash_key = lookup("ESCARP_EMAIL_VERIFICATION_HASH_KEY")
+            .map(|key| {
+                RecipientHashKey::from_hex(key.trim()).map_err(|error| ConfigError::InvalidValue {
+                    name: "ESCARP_EMAIL_VERIFICATION_HASH_KEY",
+                    reason: error.to_string(),
+                })
+            })
+            .transpose()?;
+
         require_positive(
             "ESCARP_EMAIL_VERIFICATION_RECIPIENT_LIMIT",
             recipient_limit.into(),
@@ -234,6 +252,7 @@ impl EmailVerificationConfig {
             rate_limit_requests,
             mail_queue_capacity,
             cleanup_interval: Duration::from_secs(cleanup_interval_seconds),
+            recipient_hash_key,
         })
     }
 }
@@ -417,6 +436,8 @@ mod tests {
     use super::*;
 
     const DATABASE_URL: (&str, &str) = ("DATABASE_URL", "postgres://localhost/escarp");
+    const RECIPIENT_HASH_KEY: &str =
+        "000102030405060708090a0b0c0d0e0f101112131415161718191a1b1c1d1e1f";
 
     fn config_from(variables: &[(&str, &str)]) -> Result<Config, ConfigError> {
         let variables: HashMap<String, String> = variables
@@ -556,6 +577,7 @@ mod tests {
             ("ESCARP_EMAIL_VERIFICATION_RATE_LIMIT_REQUESTS", "4"),
             ("ESCARP_MAIL_QUEUE_CAPACITY", "8"),
             ("ESCARP_REGISTRATION_CLEANUP_INTERVAL_SECONDS", "60"),
+            ("ESCARP_EMAIL_VERIFICATION_HASH_KEY", RECIPIENT_HASH_KEY),
             ("ESCARP_MAIL_TRANSPORT", "smtp"),
             ("ESCARP_SMTP_URL", "smtps://user:secret@smtp.example:465"),
             ("ESCARP_MAIL_FROM", "Escarp <noreply@escarp.example>"),
@@ -572,6 +594,7 @@ mod tests {
                 rate_limit_requests: 4,
                 mail_queue_capacity: NonZeroUsize::new(8).unwrap(),
                 cleanup_interval: Duration::from_secs(60),
+                recipient_hash_key: Some(RecipientHashKey::from_hex(RECIPIENT_HASH_KEY).unwrap()),
             }
         );
         assert!(matches!(
@@ -598,6 +621,14 @@ mod tests {
                     ("ESCARP_MAIL_FILE_DIRECTORY", "mail"),
                 ],
                 "ESCARP_MAIL_FROM",
+            ),
+            (
+                vec![
+                    ("ESCARP_MAIL_TRANSPORT", "file"),
+                    ("ESCARP_MAIL_FILE_DIRECTORY", "mail"),
+                    ("ESCARP_MAIL_FROM", "noreply@escarp.example"),
+                ],
+                "ESCARP_EMAIL_VERIFICATION_HASH_KEY",
             ),
         ];
 
@@ -626,6 +657,8 @@ mod tests {
             ("ESCARP_EMAIL_VERIFICATION_LIMIT_WINDOW_SECONDS", "0"),
             ("ESCARP_EMAIL_VERIFICATION_RATE_LIMIT_REQUESTS", "0"),
             ("ESCARP_MAIL_QUEUE_CAPACITY", "0"),
+            ("ESCARP_EMAIL_VERIFICATION_HASH_KEY", "too-short"),
+            ("ESCARP_EMAIL_VERIFICATION_HASH_KEY", "abcd"),
             ("ESCARP_REGISTRATION_CLEANUP_INTERVAL_SECONDS", "0"),
         ];
 

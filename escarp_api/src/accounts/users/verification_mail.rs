@@ -6,7 +6,7 @@ use sqlx::PgPool;
 
 use super::verification::{
     EmailVerificationLimits, IssueEmailVerificationError, IssuedEmailVerification,
-    issue_email_verification,
+    RecipientHashKey, issue_email_verification,
 };
 use crate::{
     accounts::IdentityId,
@@ -15,10 +15,11 @@ use crate::{
 
 const SUBJECT: &str = "Confirm your email address for Escarp";
 
-#[derive(Debug, Clone, PartialEq, Eq)]
+#[derive(Debug, Clone)]
 pub struct VerificationEmailSettings {
     pub public_app_url: String,
     pub limits: EmailVerificationLimits,
+    pub recipient_hash_key: RecipientHashKey,
     pub token_validity: Duration,
 }
 
@@ -36,8 +37,14 @@ pub async fn send_verification_email(
     user_id: IdentityId,
     settings: &VerificationEmailSettings,
 ) -> Result<(), SendVerificationEmailError> {
-    let issued =
-        issue_email_verification(pool, user_id, &settings.limits, settings.token_validity).await?;
+    let issued = issue_email_verification(
+        pool,
+        user_id,
+        &settings.limits,
+        &settings.recipient_hash_key,
+        settings.token_validity,
+    )
+    .await?;
     mailer
         .send(verification_message(&issued, &settings.public_app_url))
         .await
