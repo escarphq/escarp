@@ -334,11 +334,22 @@ image processed at the same time.
 
 Every `ESCARP_MEDIA_CLEANUP_INTERVAL_SECONDS`, the API deletes uploads that
 were abandoned for twice the upload timeout, uploads whose processing failed
-more than 24 hours ago, and leftover temporary files. It also deletes stored
-files that no image refers to anymore, for example after an account deleted an
-unpublished image, provided they were last written more than 24 hours ago. The
-age counts from writing the file, not from deleting the image, so an older file
-can disappear with the next clean-up.
+more than 24 hours ago, and leftover temporary files. The same clean-up deletes
+stored files that no image refers to anymore, for example after an account
+deleted an unpublished image, in two steps:
+
+1. A file is retired once no image refers to it and at least 24 hours have
+   passed since an upload or its processing last registered it. This period
+   does not start when the image is deleted, so the file of an older image can
+   be retired by the next clean-up.
+2. A retired file stays in the media storage for another 24 hours and is
+   deleted by the next clean-up after that. It is never used again; if the same
+   content is uploaded once more, it is stored as a new file.
+
+Both periods are fixed. Failed deletions are repeated at intervals that grow to
+one day until they succeed. From the eighth failed attempt on, the API logs the
+warning `retired media blobs cannot be deleted from the media storage`; check
+the write and delete permissions and any retention rules of the storage then.
 
 ### Media storage
 
@@ -355,11 +366,14 @@ can disappear with the next clean-up.
 
 Media files are stored outside the database. Uploads wait under `staging/`
 until they are processed; afterwards the uploaded file and its variants are
-kept under `blobs/`, named by their SHA-256 checksum, so identical files are
-stored once. The database records which files belong to which image, so the
-media storage is only usable together with its database. Escarp has no tool
-for moving media between storage backends; choose the backend before the first
-upload.
+kept under `blobs/`, named by their SHA-256 checksum and, for files stored since
+the [media storage upgrade](#media-storage-upgrade), a unique suffix. Images
+with identical files share them. The database records which files belong to
+which image, so the media storage is only usable together with its database.
+Every installation needs its own directory or bucket; two installations must
+never share one, because they could delete each other's files. Escarp has no
+tool for moving media between storage backends; choose the backend before the
+first upload.
 
 **Local directory.** The API creates the directory if it is missing; a
 relative path is resolved against the working directory of the API. The
@@ -394,6 +408,8 @@ file.
   under `/api/v1/media/`, so clients never access the bucket.
 - The access key needs to read, write, delete and list objects in the bucket.
   Only static access keys are supported.
+- With bucket versioning or object lock, the provider may keep the content of
+  files that Escarp has deleted.
 - Without `ESCARP_MEDIA_S3_ENDPOINT`, the API uses Amazon S3 in
   `ESCARP_MEDIA_S3_REGION`. The endpoint must be an `http` or `https` URL;
   use `http` only for local tests.
@@ -447,8 +463,9 @@ procedure for it yet.
 A complete backup consists of the PostgreSQL database and the media storage.
 Both must be copied while nothing writes to them, so stop the API before the
 database dump and start it again only after the media storage has been copied.
-While it runs, the API deletes files that no image refers to anymore, and a
-file that the dump still refers to could be gone before it is copied.
+While it runs, the API keeps adding and deleting files, so a dump and a copy of
+the media storage would not reliably match. The waiting periods before files
+are deleted do not change this.
 
 Stop every API instance that uses the same database or media storage,
 including instances on other servers. Background jobs such as image processing
@@ -495,6 +512,40 @@ restore, because it would create the schema itself.
 With S3 storage, copy the whole bucket with your provider's tools instead of the
 volume, also while every API instance is stopped, and restore it into the
 bucket the new installation uses.
+
+## Upgrading
+
+The API applies database migrations when it starts. Create a backup before every
+upgrade. To keep the downtime short, check out the new version and build it
+while the old one is still running:
+
+```sh
+docker compose build
+docker compose stop api
+```
+
+Then create the backup as described in
+[Backup and restore](#backup-and-restore), but leave out the final
+`docker compose start api`, which would start the old version again. Start the
+new version afterwards:
+
+```sh
+docker compose up --detach
+```
+
+### Media storage upgrade
+
+The migration `20261218270000_add_media_blob_generations` changes how media
+files are tracked. When you upgrade from a version without it:
+
+- Stop every running API instance before the first instance of the new version
+  starts; a rolling upgrade is not possible. An old instance that keeps running
+  fails to accept uploads and cannot deliver newly stored images.
+- The old version cannot be used with the migrated database. The only way back
+  is to restore the database and the media storage from the backup made before
+  the upgrade.
+- Existing files stay where they are and nothing has to be moved. Images that
+  were being processed when the API stopped are processed again after the start.
 
 ## Current limitations
 
