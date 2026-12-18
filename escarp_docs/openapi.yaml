@@ -363,7 +363,7 @@ components:
       description: >
         An article document in the canonical format. Content of unknown types
         must be preserved unchanged.
-      required: [schema, root, nodes, sources, layouts]
+      required: [schema, root, nodes, sources]
       properties:
         schema:
           type: integer
@@ -373,10 +373,55 @@ components:
           format: uuid
         nodes:
           type: object
+          description: >
+            Nodes by identifier. The root node has the type `article` and may
+            carry `layouts`.
+          additionalProperties:
+            type: object
+            required: [type]
+            properties:
+              type:
+                type: string
+              layouts:
+                $ref: "#/components/schemas/Layouts"
         sources:
           type: object
-        layouts:
-          type: object
+    Layouts:
+      type: object
+      description: >
+        Layouts of a layout container by breakpoint. A breakpoint without a
+        layout renders as flow. Layouts with an unknown `mode` must be
+        preserved unchanged.
+      propertyNames:
+        enum: [compact, medium, wide]
+      additionalProperties:
+        type: object
+        required: [mode]
+        properties:
+          mode:
+            type: string
+        oneOf:
+          - $ref: "#/components/schemas/FreeLayout"
+          - type: object
+            properties:
+              mode:
+                not:
+                  const: free
+    FreeLayout:
+      type: object
+      required: [mode, width, height]
+      properties:
+        mode:
+          type: string
+          const: free
+        width:
+          type: integer
+          minimum: 320
+          maximum: 4000
+        height:
+          type: integer
+          minimum: 1
+          maximum: 100000
     Error:
       type: object
       required: [error]
