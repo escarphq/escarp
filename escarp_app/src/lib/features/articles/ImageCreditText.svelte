@@ -7,11 +7,20 @@
 	}
 
 	let { credit }: Props = $props();
+
+	const SEPARATOR = ', ';
+
+	const hasOrigin = $derived(credit.author !== '' || credit.sourceUrl !== undefined);
 </script>
 
-<a href={credit.sourceUrl} rel="external noopener">{credit.author}</a>,
-{#if credit.licenseUrl}
-	<a href={credit.licenseUrl} rel="external license noopener">
-		{credit.license}
-	</a>{:else}{credit.license}{/if}{#if credit.changes},
-	{credit.changes}{/if}
+{#if credit.author && credit.sourceUrl}
+	<a href={credit.sourceUrl} rel="external noopener noreferrer">{credit.author}</a>
+{:else if credit.author}
+	{credit.author}
+{:else if credit.sourceUrl}
+	<a href={credit.sourceUrl} rel="external noopener noreferrer">Source</a>
+{/if}{#if hasOrigin}{SEPARATOR}{/if}{#if credit.licenseUrl}
+	<a href={credit.licenseUrl} rel="external license noopener noreferrer">{credit.license}</a>
+{:else}
+	{credit.license}
+{/if}{#if credit.changes}{SEPARATOR}{credit.changes}{/if}

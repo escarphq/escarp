@@ -7,33 +7,64 @@
 	import { findFrameLayouts, type NodeProps } from '../context.ts';
 	import Frame from '../Frame.svelte';
 	import InlineContent from '../InlineContent.svelte';
+	import type { MediaProblem } from '../media.ts';
+	import { formatFigureSizes } from '../media-sizes.ts';
 
 	let { id, node, context }: NodeProps<FigureNode> = $props();
 
-	const media = $derived(
-		typeof node.media === 'string' ? context.resolveMedia(node.media) : undefined
+	const PROBLEM_MESSAGES: Readonly<Record<MediaProblem, string>> = {
+		removed: 'Image removed',
+		missing: 'Image unavailable',
+		unavailable: 'Image could not be loaded'
+	};
+
+	let failedSource = $state<string>();
+
+	const layouts = $derived(findFrameLayouts(context, id));
+	const assetId = $derived(typeof node.media === 'string' ? node.media : undefined);
+	const resolved = $derived(assetId === undefined ? undefined : context.resolveMedia(assetId));
+	const media = $derived(resolved?.src === failedSource ? undefined : resolved);
+	const problem = $derived<MediaProblem>(
+		resolved
+			? 'unavailable'
+			: assetId === undefined
+				? 'missing'
+				: (context.describeMediaProblem(assetId) ?? 'missing')
 	);
+	const srcset = $derived(
+		media?.sources?.map((source) => `${source.url} ${source.width}w`).join(', ') || undefined
+	);
+	const sizes = $derived(srcset ? formatFigureSizes(node.frames, layouts) : undefined);
 	const alt = $derived(node.decorative === true || typeof node.alt !== 'string' ? '' : node.alt);
 	const hasCaption = $derived(hasInlineContent(node.caption));
 	const priority = $derived(context.priorityFigureId === id);
+
+	function markFailed(source: string) {
+		failedSource = source;
+	}
 </script>
 
-<Frame {id} frames={node.frames} layouts={findFrameLayouts(context, id)} kind="aside">
+<Frame {id} frames={node.frames} {layouts} kind="aside">
 	<figure class="figure">
 		{#if media}
+			{@const source = media.src}
 			<img
+				loading={priority ? 'eager' : 'lazy'}
+				fetchpriority={priority ? 'high' : 'auto'}
+				decoding="async"
+				{srcset}
+				{sizes}
 				src={media.src}
 				{alt}
 				width={media.width}
 				height={media.height}
-				loading={priority ? 'eager' : 'lazy'}
-				fetchpriority={priority ? 'high' : 'auto'}
-				decoding="async"
+				style:--media-width="{media.width}px"
+				onerror={() => markFailed(source)}
 			/>
 		{:else}
-			<div class="unavailable">
+			<div class="unavailable" data-media-problem={problem}>
 				<ImageOff class="unavailable-icon" aria-hidden="true" />
-				<p>Image unavailable</p>
+				<p>{PROBLEM_MESSAGES[problem]}</p>
 				{#if alt}
 					<p class="unavailable-alt">{alt}</p>
 				{/if}
@@ -61,6 +92,7 @@
 
 	img {
 		inline-size: 100%;
+		max-inline-size: var(--media-width);
 		block-size: 100%;
 		min-block-size: 0;
 		object-fit: cover;

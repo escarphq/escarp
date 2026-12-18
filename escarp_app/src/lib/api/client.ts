@@ -19,6 +19,7 @@ interface ApiRequest {
 	fetch?: ApiFetch;
 	cache?: RequestCache;
 	credentials?: RequestCredentials;
+	signal?: AbortSignal;
 }
 
 const UNKNOWN_ERROR_CODE = 'unknown';
@@ -27,8 +28,18 @@ export function getApiJson(path: ApiPath): Promise<ApiResult> {
 	return sendApiRequest(path, { method: 'GET' });
 }
 
-export function loadPublicApiJson(fetch: ApiFetch, path: ApiPath): Promise<ApiResult> {
-	return sendApiRequest(path, { method: 'GET', fetch, cache: 'default', credentials: 'omit' });
+export function loadPublicApiJson(
+	fetch: ApiFetch,
+	path: ApiPath,
+	signal?: AbortSignal
+): Promise<ApiResult> {
+	return sendApiRequest(path, {
+		method: 'GET',
+		fetch,
+		cache: 'default',
+		credentials: 'omit',
+		signal
+	});
 }
 
 export function postApiJson(
@@ -60,7 +71,8 @@ async function sendApiRequest(path: ApiPath, request: ApiRequest): Promise<ApiRe
 			headers,
 			body: request.payload === undefined ? undefined : JSON.stringify(request.payload),
 			cache: request.cache ?? 'no-store',
-			credentials: request.credentials ?? 'same-origin'
+			credentials: request.credentials ?? 'same-origin',
+			signal: request.signal
 		});
 	} catch {
 		return { ok: false, failure: { kind: 'unreachable' } };
