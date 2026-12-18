@@ -1,0 +1,93 @@
+// SPDX-License-Identifier: AGPL-3.0-only
+
+import { describe, expect, it } from 'vitest';
+import { applyTransaction } from '#lib/features/documents/operations.ts';
+import { buildDocumentTree } from '#lib/features/documents/tree.ts';
+import type { ArticleDocument } from '#lib/features/documents/types.ts';
+import { placeInsertion } from '../../canvas/placement.ts';
+import { filterLibrary, LIBRARY } from './library.ts';
+
+function createIds() {
+	let next = 0;
+	return () => `00000000-0000-7000-8000-${String((next += 1)).padStart(12, '0')}`;
+}
+
+const document: ArticleDocument = {
+	schema: 1,
+	root: 'article',
+	nodes: {
+		article: {
+			type: 'article',
+			children: ['title'],
+			layouts: { wide: { mode: 'free', width: 1200, height: 400 } }
+		},
+		title: {
+			type: 'heading',
+			content: [{ type: 'text', text: 'Granite' }],
+			frames: { wide: { x: 64, y: 64, width: 600, height: 72, z: 0 } }
+		}
+	},
+	sources: {}
+};
+
+describe('filterLibrary', () => {
+	it('returns every group without a query', () => {
+		expect(filterLibrary(LIBRARY, '  ')).toBe(LIBRARY);
+	});
+
+	it('matches labels, descriptions, keywords and group names case-insensitively', () => {
+		const labels = (query: string) =>
+			filterLibrary(LIBRARY, query).flatMap((group) => group.items.map((item) => item.label));
+
+		expect(labels('ELLIPSE')).toEqual(['Ellipse']);
+		expect(labels('infobox')).toEqual(['Facts box']);
+		expect(labels('media')).toEqual(['Image', 'Video', 'Audio']);
+		expect(labels('shape circle')).toEqual(['Ellipse']);
+		expect(labels('nothing like this')).toEqual([]);
+	});
+
+	it('keeps every item identifier unique', () => {
+		const ids = LIBRARY.flatMap((group) => group.items.map((item) => item.id));
+		expect(new Set(ids).size).toBe(ids.length);
+	});
+});
+
+describe('content blueprints', () => {
+	const contentItems = LIBRARY.flatMap((group) => group.items).filter(
+		(item) => item.action.kind === 'content'
+	);
+
+	it('offers only content that stays visible without a text editor', () => {
+		expect(contentItems.map((item) => item.id)).toEqual(['heading']);
+	});
+
+	it.each(contentItems.map((item) => [item.id, item] as const))(
+		'inserts %s as a framed, reachable node with unique ids',
+		(_id, item) => {
+			if (item.action.kind !== 'content') throw new Error('Expected a content item');
+			const insertion = item.action.create(createIds());
+			const { document: next } = applyTransaction(document, placeInsertion(document, insertion));
+			const tree = buildDocumentTree(next);
+
+			expect(tree.children.get('article')).toEqual(['title', insertion.nodeId]);
+			for (const { id } of insertion.placed) {
+				expect(tree.order).toContain(id);
+				expect(next.nodes[id].frames).toHaveProperty('wide');
+			}
+		}
+	);
+
+	it('starts a section with a heading that has visible text', () => {
+		const heading = LIBRARY[0].items[0];
+		if (heading.action.kind !== 'content') throw new Error('Expected a content item');
+		const insertion = heading.action.create(createIds());
+		const section = insertion.nodes[insertion.nodeId];
+		const [headingId] = section.children as string[];
+
+		expect(section.type).toBe('section');
+		expect(insertion.nodes[headingId]).toEqual({
+			type: 'heading',
+			content: [{ type: 'text', text: 'New section' }]
+		});
+	});
+});
