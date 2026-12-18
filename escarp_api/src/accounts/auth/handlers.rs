@@ -19,7 +19,6 @@ use crate::{
     state::AppState,
 };
 
-/// Shared state of the authentication endpoints.
 pub(crate) struct AuthState {
     password_hasher: PasswordHasher,
     registration_limiter: RateLimiter,

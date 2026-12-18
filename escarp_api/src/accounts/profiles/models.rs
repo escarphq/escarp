@@ -2,7 +2,6 @@
 
 use crate::accounts::IdentityId;
 
-/// Profile information that may be shown to anyone.
 #[derive(Debug, Clone, PartialEq, Eq, sqlx::FromRow)]
 pub struct PublicProfile {
     pub id: IdentityId,

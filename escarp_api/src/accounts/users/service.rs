@@ -26,8 +26,6 @@ pub(crate) enum CreateUserError {
     Database(#[from] sqlx::Error),
 }
 
-/// Creates the identity, account, profile and primary email of a new,
-/// unverified user inside the caller's transaction.
 pub(crate) async fn create_user(
     connection: &mut PgConnection,
     new_user: &NewUser,

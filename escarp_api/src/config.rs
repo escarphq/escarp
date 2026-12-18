@@ -39,7 +39,6 @@ pub struct DatabaseConfig {
 
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct RegistrationConfig {
-    /// How long an unverified account keeps its username and email address.
     pub reservation_period: Duration,
     pub rate_limit_requests: u32,
     pub rate_limit_window: Duration,

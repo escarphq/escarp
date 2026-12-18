@@ -6,12 +6,8 @@ use email_address::Options;
 
 const MAX_EMAIL_ADDRESS_LENGTH: usize = 254;
 
-/// A validated email address that keeps the address as entered and a
-/// normalized form used for uniqueness.
-///
-/// Normalization lowercases the local part and converts the domain to
-/// lowercase ASCII (IDNA). Provider-specific rules such as removing dots
-/// or `+tags` are not applied because they differ between providers.
+// Provider-specific rules such as removing dots or `+tags` are not applied
+// during normalization because they differ between providers.
 #[derive(Clone, PartialEq, Eq)]
 pub struct EmailAddress {
     address: String,

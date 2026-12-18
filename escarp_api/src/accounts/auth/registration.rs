@@ -14,7 +14,6 @@ use crate::accounts::{
     users::{CreateUserError, NewUser, create_user, reclaim_expired_registration},
 };
 
-/// Validated registration input.
 #[derive(Debug)]
 pub struct Registration {
     username: Username,
@@ -36,7 +35,6 @@ pub enum RegistrationError {
 }
 
 impl Registration {
-    /// Without a display name, the username is used as display name.
     pub fn parse(
         username: &str,
         display_name: Option<&str>,
