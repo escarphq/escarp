@@ -104,7 +104,7 @@
 </script>
 
 <label
-	class={['number-field', { disabled }]}
+	class={['number-field', { disabled, mixed }]}
 	{@attach tooltip(disabled && reason ? { label, detail: reason } : undefined)}
 >
 	<span
@@ -135,7 +135,7 @@
 		onblur={commitDraft}
 		onkeydown={handleKeydown}
 	/>
-	{#if unit}
+	{#if unit && !mixed}
 		<span class="unit" aria-hidden="true">{unit}</span>
 	{/if}
 </label>
@@ -145,48 +145,58 @@
 		display: flex;
 		align-items: center;
 		min-inline-size: 0;
-		block-size: var(--studio-control-height);
+		block-size: var(--studio-field-height);
 		border: 1px solid transparent;
 		border-radius: var(--studio-radius);
-		background-color: var(--studio-raised);
-		transition: border-color var(--studio-duration) linear;
+		background-color: var(--studio-field);
+		transition:
+			background-color var(--studio-duration) linear,
+			box-shadow var(--studio-duration) linear;
 	}
 
 	.number-field:hover:not(.disabled) {
-		border-color: var(--studio-border-strong);
+		background-color: var(--studio-field-hover);
 	}
 
 	.number-field:focus-within {
-		border-color: var(--studio-accent);
+		background-color: var(--studio-field);
+		box-shadow: inset 0 0 0 1px var(--studio-accent);
 	}
 
 	.affix {
 		display: grid;
 		place-items: center;
 		flex: none;
-		inline-size: 1.5rem;
+		inline-size: var(--studio-field-height);
 		block-size: 100%;
 		color: var(--studio-text-subtle);
 		font-size: var(--studio-font-size-sm);
 		user-select: none;
+		transition: color var(--studio-duration) linear;
 	}
 
 	.affix :global(.studio-icon) {
-		inline-size: var(--studio-icon-size-sm);
-		block-size: var(--studio-icon-size-sm);
+		inline-size: var(--studio-font-size);
+		block-size: var(--studio-font-size);
 	}
 
 	.scrubbable {
 		cursor: ew-resize;
 	}
 
+	.scrubbable:hover {
+		color: var(--studio-text);
+	}
+
 	input {
 		flex: 1;
 		min-inline-size: 0;
 		block-size: 100%;
-		padding: 0;
+		padding: 0 var(--studio-gap-3) 0 0;
 		border: 0;
 		background: none;
+		color: var(--studio-text);
+		font-size: var(--studio-font-size);
 		font-variant-numeric: tabular-nums;
 		outline: none;
 	}
@@ -196,18 +206,26 @@
 	}
 
 	.unit {
-		padding-inline: var(--studio-gap-2) var(--studio-gap-3);
+		flex: none;
+		padding-inline-end: var(--studio-gap-3);
 		color: var(--studio-text-subtle);
 		font-size: var(--studio-font-size-sm);
+		user-select: none;
 	}
 
 	.disabled {
-		background-color: color-mix(in oklch, var(--studio-raised) 55%, transparent);
+		border-style: dashed;
+		border-color: var(--studio-border-strong);
+		background-color: transparent;
 	}
 
-	.disabled input,
+	.disabled input {
+		color: var(--studio-text-muted);
+	}
+
 	.disabled .affix,
-	.disabled .unit {
+	.disabled .unit,
+	.disabled input::placeholder {
 		color: var(--studio-text-disabled);
 	}
 </style>

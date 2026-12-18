@@ -61,7 +61,16 @@
 		transform: translateX(0.75rem);
 	}
 
+	.toggle:hover:not([aria-disabled], [aria-checked='true']) .thumb {
+		background-color: var(--studio-text);
+	}
+
 	.toggle[aria-disabled] {
-		opacity: 0.45;
+		background-color: transparent;
+		box-shadow: inset 0 0 0 1px var(--studio-border-strong);
+	}
+
+	.toggle[aria-disabled] .thumb {
+		background-color: var(--studio-text-disabled);
 	}
 </style>

@@ -11,6 +11,7 @@
 	import brandMark from '#lib/assets/favicon.svg';
 	import type { Breakpoint } from '#lib/features/documents/types.ts';
 	import { getStudioSession } from '../session/studio-session.svelte.ts';
+	import { tooltip } from '../ui/tooltip.ts';
 	import IconButton from '../ui/IconButton.svelte';
 	import MenuList from '../ui/MenuList.svelte';
 	import Segmented from '../ui/Segmented.svelte';
@@ -87,44 +88,42 @@
 <svelte:window onpointerdown={handleWindowPointerDown} onblur={() => close(false)} />
 
 <header class="menubar" data-menubar-root>
-	<div class="brand">
-		<img class="mark" src={brandMark} alt="" />
-		<span class="product">Studio</span>
-	</div>
-
-	<nav class="menus" bind:this={menubar} aria-label="Studio">
-		<div role="menubar" aria-label="Studio menu" class="menu-row">
-			{#each menus as menu (menu.id)}
-				<button
-					type="button"
-					class={['menu-trigger', { open: openMenuId === menu.id }]}
-					role="menuitem"
-					aria-haspopup="menu"
-					aria-expanded={openMenuId === menu.id}
-					data-menu-id={menu.id}
-					onpointerdown={(event) => {
-						if (event.button !== 0) return;
-						event.preventDefault();
-						if (openMenuId === menu.id) close(false);
-						else open(menu.id, false);
-					}}
-					onpointerenter={() => {
-						if (openMenuId !== undefined && openMenuId !== menu.id) open(menu.id, false);
-					}}
-					onkeydown={(event) => handleTriggerKeydown(event, menu.id)}
-				>
-					{menu.label}
-				</button>
-			{/each}
+	<div class="start">
+		<div class="brand">
+			<img class="mark" src={brandMark} alt="" />
+			<span class="product">Studio</span>
 		</div>
-	</nav>
 
-	<div class="document">
-		<DocumentTitle />
-	</div>
+		<nav class="menus" bind:this={menubar} aria-label="Studio">
+			<div role="menubar" aria-label="Studio menu" class="menu-row">
+				{#each menus as menu (menu.id)}
+					<button
+						type="button"
+						class={['menu-trigger', { open: openMenuId === menu.id }]}
+						role="menuitem"
+						aria-haspopup="menu"
+						aria-expanded={openMenuId === menu.id}
+						data-menu-id={menu.id}
+						onpointerdown={(event) => {
+							if (event.button !== 0) return;
+							event.preventDefault();
+							if (openMenuId === menu.id) close(false);
+							else open(menu.id, false);
+						}}
+						onpointerenter={() => {
+							if (openMenuId !== undefined && openMenuId !== menu.id) open(menu.id, false);
+						}}
+						onkeydown={(event) => handleTriggerKeydown(event, menu.id)}
+					>
+						{menu.label}
+					</button>
+				{/each}
+			</div>
+		</nav>
 
-	<div class="actions">
-		<div class="group">
+		<span class="divider" aria-hidden="true"></span>
+
+		<div class="history">
 			<IconButton
 				icon={Undo2}
 				label={editor.store.undoLabel ? `Undo ${editor.store.undoLabel.toLowerCase()}` : 'Undo'}
@@ -142,7 +141,13 @@
 				onclick={() => commands.run('redo')}
 			/>
 		</div>
-		<span class="divider" aria-hidden="true"></span>
+	</div>
+
+	<div class="document">
+		<DocumentTitle />
+	</div>
+
+	<div class="end">
 		<div class="breakpoints">
 			<Segmented
 				label="Breakpoint"
@@ -152,13 +157,21 @@
 				onchange={(breakpoint: Breakpoint) => session.setBreakpoint(breakpoint)}
 			/>
 		</div>
-		<span class="divider" aria-hidden="true"></span>
-		<IconButton
-			icon={Eye}
-			label="Reader preview"
-			pressed={editor.readerPreview}
+		<button
+			type="button"
+			class="preview"
+			aria-pressed={editor.readerPreview}
+			{@attach tooltip({
+				label: 'Reader preview',
+				shortcut: commands.shortcut('toggle-reader-preview'),
+				detail: 'Shows the article as readers see it, without editing chrome.'
+			})}
 			onclick={() => commands.run('toggle-reader-preview')}
-		/>
+		>
+			<Eye class="studio-icon" aria-hidden="true" />
+			Preview
+		</button>
+		<span class="divider" aria-hidden="true"></span>
 		<PublishButton />
 		<AccountButton />
 	</div>
@@ -179,7 +192,7 @@
 <style>
 	.menubar {
 		display: grid;
-		grid-template-columns: auto auto minmax(0, 1fr) auto;
+		grid-template-columns: minmax(0, 1fr) auto minmax(0, 1fr);
 		align-items: center;
 		gap: var(--studio-gap-5);
 		block-size: var(--studio-menubar-height);
@@ -188,11 +201,24 @@
 		background-color: var(--studio-chrome);
 	}
 
-	.brand {
+	.start,
+	.end {
 		display: flex;
 		align-items: center;
+		gap: var(--studio-gap-3);
+		min-inline-size: 0;
+	}
+
+	.end {
+		justify-content: flex-end;
+	}
+
+	.brand {
+		display: flex;
+		flex: none;
+		align-items: center;
 		gap: var(--studio-gap-4);
-		padding-inline: var(--studio-gap-2) var(--studio-gap-3);
+		padding-inline: var(--studio-gap-2) var(--studio-gap-4);
 	}
 
 	.mark {
@@ -203,7 +229,6 @@
 	.product {
 		font-size: var(--studio-font-size-title);
 		font-weight: var(--font-weight-semibold);
-		letter-spacing: -0.005em;
 	}
 
 	.menu-row {
@@ -224,30 +249,49 @@
 		color: var(--studio-text);
 	}
 
+	.history {
+		display: flex;
+		flex: none;
+		gap: var(--studio-gap-1);
+	}
+
 	.document {
 		display: flex;
 		justify-content: center;
 		min-inline-size: 0;
 	}
 
-	.actions {
-		display: flex;
-		align-items: center;
-		gap: var(--studio-gap-3);
-	}
-
-	.group {
-		display: flex;
-		gap: var(--studio-gap-1);
-	}
-
 	.breakpoints {
+		flex: none;
 		inline-size: 5.25rem;
 	}
 
+	.preview {
+		display: inline-flex;
+		flex: none;
+		align-items: center;
+		gap: var(--studio-gap-3);
+		block-size: var(--studio-control-height);
+		padding-inline: var(--studio-gap-3) var(--studio-gap-4);
+		border-radius: var(--studio-radius);
+		color: var(--studio-text-muted);
+	}
+
+	.preview:hover {
+		background-color: var(--studio-hover);
+		color: var(--studio-text);
+	}
+
+	.preview[aria-pressed='true'] {
+		background-color: var(--studio-pressed);
+		color: var(--studio-accent-text);
+	}
+
 	.divider {
+		flex: none;
 		inline-size: 1px;
 		block-size: 1.125rem;
+		margin-inline: var(--studio-gap-2);
 		background-color: var(--studio-border-strong);
 	}
 </style>
