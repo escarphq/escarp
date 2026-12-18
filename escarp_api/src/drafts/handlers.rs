@@ -18,7 +18,7 @@ use uuid::Uuid;
 
 use super::{
     DraftChanges, DraftId, DraftKind, DraftTarget, DraftVersion, create_draft, delete_draft,
-    find_draft, list_drafts, publish_draft,
+    find_draft, find_publication_replay, list_drafts, publish_draft,
     responses::{DraftListResponse, DraftResponse, SavedDraftResponse},
     save_draft,
 };
@@ -282,6 +282,15 @@ async fn publish_draft_from_request(
     request: Request,
 ) -> Result<Response, ApiError> {
     let draft = parse_draft_path(path)?;
+    let request: PublishDraftRequest = read_json(request, &state, "version and summary").await?;
+    let version = parse_version(request.version)?;
+    let summary = RevisionSummary::parse(&request.summary)
+        .map_err(|error| ApiError::invalid_request("invalid_summary", error))?;
+    if let Some(replayed) =
+        find_publication_replay(&state.db, session.user_id, draft, version, &summary).await?
+    {
+        return respond_published(&state, replayed.article_id, replayed.revision_id).await;
+    }
     check_publishing_allowance(
         &state.db,
         session.user_id,
@@ -290,10 +299,6 @@ async fn publish_draft_from_request(
     )
     .await?;
     let _document_write = state.articles.begin_document_write()?;
-    let request: PublishDraftRequest = read_json(request, &state, "version and summary").await?;
-    let version = parse_version(request.version)?;
-    let summary = RevisionSummary::parse(&request.summary)
-        .map_err(|error| ApiError::invalid_request("invalid_summary", error))?;
 
     let publication = publish_draft(
         &state.db,
