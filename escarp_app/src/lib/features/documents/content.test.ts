@@ -92,4 +92,14 @@ describe('toPlainText', () => {
 			])
 		).toBe('Lake Baikal');
 	});
+
+	it('trims surrounding whitespace like the core title', () => {
+		expect(
+			toPlainText([
+				{ type: 'text', text: '  The ' },
+				{ type: 'text', text: 'Escarp' },
+				{ type: 'text', text: ' Project ' }
+			])
+		).toBe('The Escarp Project');
+	});
 });

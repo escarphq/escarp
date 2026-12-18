@@ -82,7 +82,8 @@ export function hasInlineContent(content: unknown): boolean {
 export function toPlainText(content: unknown): string {
 	return listKnownInlines(content)
 		.map((inline) => (inline.type === 'text' ? inline.text : ''))
-		.join('');
+		.join('')
+		.trim();
 }
 
 export function listKnownBlocks(blocks: unknown): RenderableBlock[] {
