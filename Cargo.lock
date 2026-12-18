@@ -461,6 +461,7 @@ dependencies = [
  "axum",
  "dotenvy",
  "email_address 0.3.0",
+ "escarp_core",
  "getrandom 0.4.4",
  "hmac",
  "http-body-util",
@@ -478,6 +479,17 @@ dependencies = [
  "tracing",
  "tracing-subscriber",
  "unicode-segmentation",
+ "uuid",
+]
+
+[[package]]
+name = "escarp_core"
+version = "0.1.0"
+dependencies = [
+ "serde",
+ "serde_json",
+ "thiserror",
+ "url",
  "uuid",
 ]
 

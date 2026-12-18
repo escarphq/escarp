@@ -17,7 +17,7 @@ use escarp_api::{
     accounts::{Username, find_public_profile_by_username},
     app::build_router,
     client_ip::TrustedProxies,
-    config::{EmailVerificationConfig, RegistrationConfig, SessionConfig},
+    config::{ArticleConfig, EmailVerificationConfig, RegistrationConfig, SessionConfig},
     state::AppState,
 };
 use http_body_util::BodyExt;
@@ -39,6 +39,7 @@ fn router(pool: PgPool, rate_limit_requests: u32) -> Router {
         &config,
         &EmailVerificationConfig::default(),
         &SessionConfig::default(),
+        &ArticleConfig::default(),
         TrustedProxies::default(),
         None,
     ))
@@ -258,6 +259,7 @@ async fn rejects_registrations_beyond_the_hashing_capacity(pool: PgPool) {
         &config,
         &EmailVerificationConfig::default(),
         &SessionConfig::default(),
+        &ArticleConfig::default(),
         TrustedProxies::default(),
         None,
     ));
