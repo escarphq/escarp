@@ -8,4 +8,6 @@ mod serialization;
 mod structure;
 mod tree_depth;
 mod unknown_content;
+mod unknown_isolation;
+mod unknown_limits;
 mod validation;
