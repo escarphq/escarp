@@ -1,8 +1,9 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 
-use escarp_core::document::{Document, DocumentError, ErrorCode};
+use escarp_core::document::{Document, DocumentError, ErrorCode, NodeKind};
 use serde_json::Value;
 use sqlx::{PgConnection, PgPool};
+use uuid::Uuid;
 
 use super::{
     ArticleId, ArticleLookup, ArticleRevision, ArticleSlug, ArticleTitle, ArticleTitleError,
@@ -12,7 +13,10 @@ use super::{
     limits::reserve_publication,
     repository::{self, InsertArticleError, NewRevision},
 };
-use crate::accounts::IdentityId;
+use crate::{
+    accounts::IdentityId,
+    media::{MediaId, MediaReferenceError, attach_revision_media},
+};
 
 #[derive(Debug, thiserror::Error)]
 #[error("stored revision {} is not a valid document: {}", .revision.as_uuid(), .code.as_str())]
@@ -31,8 +35,22 @@ pub enum CreateArticleError {
     InvalidDocument(DocumentError),
     #[error(transparent)]
     LimitExceeded(PublishingLimitExceeded),
+    #[error("the document references media that does not exist or is not available")]
+    UnavailableMedia(MediaId),
+    #[error("the document references media that is not ready yet")]
+    MediaNotReady(MediaId),
     #[error(transparent)]
     Database(#[from] sqlx::Error),
+}
+
+impl From<MediaReferenceError> for CreateArticleError {
+    fn from(error: MediaReferenceError) -> Self {
+        match error {
+            MediaReferenceError::Unavailable(id) => Self::UnavailableMedia(id),
+            MediaReferenceError::NotReady(id) => Self::MediaNotReady(id),
+            MediaReferenceError::Database(error) => Self::Database(error),
+        }
+    }
 }
 
 impl From<PublishingAllowanceError> for CreateArticleError {
@@ -58,8 +76,22 @@ pub enum PublishRevisionError {
     StoredDocument(#[from] StoredDocumentError),
     #[error(transparent)]
     LimitExceeded(PublishingLimitExceeded),
+    #[error("the document references media that does not exist or is not available")]
+    UnavailableMedia(MediaId),
+    #[error("the document references media that is not ready yet")]
+    MediaNotReady(MediaId),
     #[error(transparent)]
     Database(#[from] sqlx::Error),
+}
+
+impl From<MediaReferenceError> for PublishRevisionError {
+    fn from(error: MediaReferenceError) -> Self {
+        match error {
+            MediaReferenceError::Unavailable(id) => Self::UnavailableMedia(id),
+            MediaReferenceError::NotReady(id) => Self::MediaNotReady(id),
+            MediaReferenceError::Database(error) => Self::Database(error),
+        }
+    }
 }
 
 impl From<PublishingAllowanceError> for PublishRevisionError {
@@ -124,6 +156,14 @@ pub async fn create_article(
         },
     )
     .await?;
+    attach_revision_media(
+        &mut transaction,
+        revision_id.as_uuid(),
+        None,
+        author,
+        &referenced_media(document),
+    )
+    .await?;
     transaction.commit().await?;
 
     Ok(PublishedRevision {
@@ -175,6 +215,14 @@ pub async fn publish_revision(
         },
     )
     .await?;
+    attach_revision_media(
+        &mut transaction,
+        revision_id.as_uuid(),
+        Some(base.as_uuid()),
+        author,
+        &referenced_media(document),
+    )
+    .await?;
     repository::update_article_head(&mut transaction, article, revision_id, &title).await?;
     transaction.commit().await?;
 
@@ -184,6 +232,17 @@ pub async fn publish_revision(
         parent_id: Some(base),
         title,
     })
+}
+
+fn referenced_media(document: &Document) -> Vec<Uuid> {
+    document
+        .nodes()
+        .values()
+        .filter_map(|node| match node.kind {
+            NodeKind::Figure { media, .. } => Some(media.as_uuid()),
+            _ => None,
+        })
+        .collect()
 }
 
 fn encoded_size(encoded: &str) -> u64 {

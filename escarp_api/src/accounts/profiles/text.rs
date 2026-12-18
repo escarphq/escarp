@@ -5,7 +5,7 @@ const INVISIBLE_CHARACTERS: &[char] = &[
     '\u{FEFF}', '\u{FFA0}',
 ];
 
-pub(super) fn is_spoofing_character(character: char) -> bool {
+pub(crate) fn is_spoofing_character(character: char) -> bool {
     matches!(character, '\u{202A}'..='\u{202E}' | '\u{2066}'..='\u{2069}')
         || matches!(character, '\u{2028}' | '\u{2029}')
 }

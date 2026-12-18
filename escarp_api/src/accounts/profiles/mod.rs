@@ -12,3 +12,4 @@ pub use display_name::{DisplayName, DisplayNameError};
 pub(crate) use handlers::routes;
 pub use models::PublicProfile;
 pub use repository::find_public_profile_by_username;
+pub(crate) use text::is_spoofing_character;
