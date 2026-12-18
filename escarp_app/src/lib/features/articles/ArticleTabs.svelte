@@ -1,0 +1,88 @@
+<!-- SPDX-License-Identifier: AGPL-3.0-only -->
+<script lang="ts">
+	import type { Snippet } from 'svelte';
+	import { resolve } from '$app/paths';
+
+	type ArticleView = 'article' | 'history';
+
+	interface Props {
+		slug: string;
+		active: ArticleView | null;
+		tools?: Snippet;
+	}
+
+	let { slug, active, tools }: Props = $props();
+
+	const views = $derived([
+		{ id: 'article', label: 'Article', href: resolve('/articles/[slug]', { slug }) },
+		{ id: 'history', label: 'History', href: resolve('/articles/[slug]/history', { slug }) }
+	] satisfies { id: ArticleView; label: string; href: string }[]);
+</script>
+
+<div class="article-tabs">
+	<nav aria-label="Article">
+		<ul>
+			{#each views as view (view.id)}
+				<li>
+					<a href={view.href} aria-current={view.id === active ? 'page' : undefined}>
+						{view.label}
+					</a>
+				</li>
+			{/each}
+		</ul>
+	</nav>
+	{#if tools}
+		<div class="tools">{@render tools()}</div>
+	{/if}
+</div>
+
+<style>
+	.article-tabs {
+		display: flex;
+		flex-wrap: wrap;
+		align-items: flex-end;
+		justify-content: space-between;
+		gap: var(--space-2) var(--space-4);
+		border-block-end: var(--border-width-thin) solid var(--color-border);
+	}
+
+	ul {
+		display: flex;
+		gap: var(--space-5);
+		margin: 0;
+		padding: 0;
+		list-style: none;
+	}
+
+	a {
+		display: inline-flex;
+		align-items: center;
+		min-block-size: var(--size-control);
+		color: var(--color-text-muted);
+		font-size: var(--font-size-sm);
+		font-weight: var(--font-weight-medium);
+		text-decoration: none;
+		box-shadow: inset 0 calc(-1 * var(--border-width-thick)) 0 transparent;
+		transition:
+			color var(--duration-fast) var(--easing-standard),
+			box-shadow var(--duration-fast) var(--easing-standard);
+	}
+
+	a:hover {
+		color: var(--color-text);
+		box-shadow: inset 0 calc(-1 * var(--border-width-thick)) 0 var(--color-border);
+	}
+
+	a[aria-current='page'] {
+		color: var(--color-text);
+		font-weight: var(--font-weight-semibold);
+		box-shadow: inset 0 calc(-1 * var(--border-width-thick)) 0 var(--color-accent);
+	}
+
+	.tools {
+		display: flex;
+		align-items: center;
+		gap: var(--space-2);
+		padding-block-end: var(--space-2);
+	}
+</style>

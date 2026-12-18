@@ -66,11 +66,6 @@ export async function loadHomepage(): Promise<HomepageData> {
 	};
 }
 
-export async function findArticle(slug: string): Promise<ArticleSummary | undefined> {
-	const { entries } = await loadCatalog();
-	return entries.find((entry) => entry.slug === slug);
-}
-
 export async function pickRandomArticle(): Promise<ArticleSummary | undefined> {
 	const { entries } = await loadCatalog();
 	return entries[Math.floor(Math.random() * entries.length)];

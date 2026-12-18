@@ -1,0 +1,30 @@
+// SPDX-License-Identifier: AGPL-3.0-only
+
+import type { Handle, HandleFetch } from '@sveltejs/kit/hooks';
+import { ESCARP_API_URL } from '$app/env/private';
+
+const API_PATH_PREFIX = '/api/';
+const SERIALIZED_API_HEADERS: ReadonlySet<string> = new Set(['content-type', 'retry-after']);
+
+export const handle: Handle = ({ event, resolve }) =>
+	resolve(event, {
+		filterSerializedResponseHeaders: (name) => SERIALIZED_API_HEADERS.has(name)
+	});
+
+export const handleFetch: HandleFetch = ({ event, request, fetch }) => {
+	const url = new URL(request.url);
+	if (url.origin !== event.url.origin || !url.pathname.startsWith(API_PATH_PREFIX)) {
+		return fetch(request);
+	}
+	const headers = new Headers();
+	const accept = request.headers.get('accept');
+	if (accept) headers.set('accept', accept);
+	return fetch(
+		new Request(`${ESCARP_API_URL}${url.pathname}${url.search}`, {
+			method: request.method,
+			headers,
+			credentials: 'omit',
+			signal: request.signal
+		})
+	);
+};
