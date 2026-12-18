@@ -1,7 +1,13 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 
 export type ApiFailure =
-	| { kind: 'error'; status: number; code: string; retryAfterSeconds: number | null }
+	| {
+			kind: 'error';
+			status: number;
+			code: string;
+			retryAfterSeconds: number | null;
+			details?: Readonly<Record<string, unknown>>;
+	  }
 	| { kind: 'unreachable' };
 
 export type ApiResult = { ok: true; body: unknown } | { ok: false; failure: ApiFailure };
@@ -24,22 +30,17 @@ interface ApiRequest {
 
 const UNKNOWN_ERROR_CODE = 'unknown';
 
-export function getApiJson(path: ApiPath): Promise<ApiResult> {
-	return sendApiRequest(path, { method: 'GET' });
+export function getApiJson(path: ApiPath, signal?: AbortSignal): Promise<ApiResult> {
+	return sendApiRequest(path, { method: 'GET', signal });
 }
 
 export function loadPublicApiJson(
 	fetch: ApiFetch,
 	path: ApiPath,
-	signal?: AbortSignal
+	signal?: AbortSignal,
+	cache: RequestCache = 'default'
 ): Promise<ApiResult> {
-	return sendApiRequest(path, {
-		method: 'GET',
-		fetch,
-		cache: 'default',
-		credentials: 'omit',
-		signal
-	});
+	return sendApiRequest(path, { method: 'GET', fetch, cache, credentials: 'omit', signal });
 }
 
 export function postApiJson(
@@ -54,9 +55,10 @@ export function sendApiJson(
 	method: Exclude<ApiMethod, 'GET'>,
 	path: ApiPath,
 	payload?: unknown,
-	headers?: Record<string, string>
+	headers?: Record<string, string>,
+	signal?: AbortSignal
 ): Promise<ApiResult> {
-	return sendApiRequest(path, { method, payload, headers });
+	return sendApiRequest(path, { method, payload, headers, signal });
 }
 
 async function sendApiRequest(path: ApiPath, request: ApiRequest): Promise<ApiResult> {
@@ -80,13 +82,15 @@ async function sendApiRequest(path: ApiPath, request: ApiRequest): Promise<ApiRe
 
 	if (response.ok) return { ok: true, body: await readBody(response) };
 
+	const error = readError(await readBody(response));
 	return {
 		ok: false,
 		failure: {
 			kind: 'error',
 			status: response.status,
-			code: extractErrorCode(await readBody(response)) ?? UNKNOWN_ERROR_CODE,
-			retryAfterSeconds: readRetryAfterSeconds(response.headers)
+			code: typeof error?.code === 'string' ? error.code : UNKNOWN_ERROR_CODE,
+			retryAfterSeconds: readRetryAfterSeconds(response.headers),
+			details: isRecord(error?.details) ? error.details : undefined
 		}
 	};
 }
@@ -100,11 +104,8 @@ async function readBody(response: Response): Promise<unknown> {
 	}
 }
 
-function extractErrorCode(body: unknown): string | null {
-	if (typeof body !== 'object' || body === null || !('error' in body)) return null;
-	const { error } = body;
-	if (typeof error !== 'object' || error === null || !('code' in error)) return null;
-	return typeof error.code === 'string' ? error.code : null;
+function readError(body: unknown): Record<string, unknown> | undefined {
+	return isRecord(body) && isRecord(body.error) ? body.error : undefined;
 }
 
 function readRetryAfterSeconds(headers: Headers): number | null {

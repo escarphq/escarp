@@ -1,7 +1,13 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 
 import { error } from '@sveltejs/kit';
-import { isRecord, loadPublicApiJson, type ApiFetch, type ApiResult } from '#lib/api/client.ts';
+import {
+	isRecord,
+	loadPublicApiJson,
+	type ApiFetch,
+	type ApiPath,
+	type ApiResult
+} from '#lib/api/client.ts';
 import type { ArticleDocument } from '#lib/features/documents/types.ts';
 
 export const REVISION_PAGE_SIZE = 25;
@@ -85,7 +91,18 @@ export function loadArticle(
 	fetch: ApiFetch,
 	article: string
 ): Promise<ArticleLoad<PublishedArticle>> {
-	return loadResource(fetch, `/api/v1/articles/${encodeURIComponent(article)}`, readArticle);
+	return loadResource(fetch, articlePath(article), readArticle);
+}
+
+export function loadCurrentArticle(
+	fetch: ApiFetch,
+	article: string
+): Promise<ArticleLoad<PublishedArticle>> {
+	return loadResource(fetch, articlePath(article), readArticle, 'no-cache');
+}
+
+function articlePath(article: string): ApiPath {
+	return `/api/v1/articles/${encodeURIComponent(article)}`;
 }
 
 export function loadArticleRevision(
@@ -143,10 +160,11 @@ export function loadRandomArticle(fetch: ApiFetch): Promise<ArticleLoad<ArticleL
 
 async function loadResource<T>(
 	fetch: ApiFetch,
-	path: `/api/v1/${string}`,
-	read: (body: unknown) => T | null
+	path: ApiPath,
+	read: (body: unknown) => T | null,
+	cache?: RequestCache
 ): Promise<ArticleLoad<T>> {
-	return interpretResult(await loadPublicApiJson(fetch, path), read);
+	return interpretResult(await loadPublicApiJson(fetch, path, undefined, cache), read);
 }
 
 function interpretResult<T>(result: ApiResult, read: (body: unknown) => T | null): ArticleLoad<T> {
@@ -192,7 +210,7 @@ function readRevision(value: unknown): RevisionInfo | null {
 	return { id, parentId, author, summary, createdAt };
 }
 
-function readDocument(value: unknown): ArticleDocument | null {
+export function readDocument(value: unknown): ArticleDocument | null {
 	if (!isRecord(value)) return null;
 	const { schema, root, nodes, sources } = value;
 	if (typeof schema !== 'number' || typeof root !== 'string') return null;
@@ -200,7 +218,7 @@ function readDocument(value: unknown): ArticleDocument | null {
 	return value as ArticleDocument;
 }
 
-function readArticle(body: unknown): PublishedArticle | null {
+export function readArticle(body: unknown): PublishedArticle | null {
 	if (!isRecord(body)) return null;
 	const id = readString(body.id);
 	const slug = readString(body.slug);
