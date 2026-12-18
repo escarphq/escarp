@@ -35,7 +35,7 @@ Planned:
 
 - Rust (version pinned in `rust-toolchain.toml`)
 - Node.js 22.17 or newer
-- pnpm (version pinned in `package.json`)
+- pnpm 9.7 or newer (switches to the version pinned in `package.json`)
 - Docker with Docker Compose
 
 ## Development
