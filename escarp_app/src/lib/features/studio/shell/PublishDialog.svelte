@@ -1,0 +1,270 @@
+<!-- SPDX-License-Identifier: AGPL-3.0-only -->
+<script lang="ts">
+	import { goto } from '$app/navigation';
+	import { resolve } from '$app/paths';
+	import type { ApiFailure } from '#lib/api/client.ts';
+	import { loadCurrentArticle, type PublishedArticle } from '#lib/features/articles/api.ts';
+	import { hasCode } from '../drafts/failures.ts';
+	import {
+		describeDiagnostics,
+		describeFailure,
+		describeRejection,
+		type DocumentProblem
+	} from '../drafts/messages.ts';
+	import { findSlugProblem, suggestSlug } from '../drafts/slug.ts';
+	import { getStudioSession } from '../session/studio-session.svelte.ts';
+	import ActionButton from '../ui/ActionButton.svelte';
+	import Dialog from '../ui/Dialog.svelte';
+	import DialogField from '../ui/DialogField.svelte';
+	import { showNode } from './show-node.ts';
+
+	type View =
+		| { kind: 'form' }
+		| { kind: 'problems'; problems: readonly DocumentProblem[] }
+		| { kind: 'outdated'; headRevisionId: string }
+		| { kind: 'unconfirmed' }
+		| { kind: 'failed'; message: string }
+		| { kind: 'published'; article: PublishedArticle };
+
+	const SLUG_CODES = ['slug_taken', 'slug_required', 'invalid_slug'];
+	const MAX_SUMMARY_LENGTH = 500;
+
+	const session = getStudioSession();
+	const { sync } = session;
+	const formId = $props.id();
+
+	let dialog: HTMLDialogElement | undefined = $state();
+	let view = $state.raw<View>({
+		kind: sync.unconfirmedSummary === undefined ? 'form' : 'unconfirmed'
+	});
+	let slug = $state(
+		(sync.target.kind === 'new' ? sync.target.slug : null) ?? suggestSlug(session.title.text)
+	);
+	let slugError = $state<string | undefined>();
+	let summary = $state(sync.unconfirmedSummary ?? '');
+	let busy = $state(false);
+
+	const isNew = $derived(sync.target.kind === 'new');
+
+	function describeRejected(failure: ApiFailure): View {
+		const problem = describeRejection(session.readCurrentDocument(), failure);
+		return problem
+			? { kind: 'problems', problems: [problem] }
+			: { kind: 'failed', message: describeFailure(failure) };
+	}
+
+	async function publish() {
+		if (busy) return;
+		if (sync.target.kind === 'new') {
+			slug = slug.trim();
+			slugError = findSlugProblem(slug);
+			if (slugError !== undefined) return;
+			sync.setSlug(slug);
+		}
+		busy = true;
+		const outcome = await sync.publish(summary.trim());
+		busy = false;
+		switch (outcome.kind) {
+			case 'incomplete':
+				view = {
+					kind: 'problems',
+					problems: describeDiagnostics(session.document, sync.diagnostics)
+				};
+				return;
+			case 'unsaved':
+				showSaveProblem();
+				return;
+			case 'failed':
+				if (SLUG_CODES.some((code) => hasCode(outcome.failure, code))) {
+					slugError = describeFailure(outcome.failure);
+					view = { kind: 'form' };
+					return;
+				}
+				view = describeRejected(outcome.failure);
+				return;
+			default:
+				view = outcome;
+		}
+	}
+
+	function showSaveProblem() {
+		const { status } = sync;
+		if (status.kind === 'paused') {
+			dialog?.close();
+			session.draftDecisionOpen = true;
+		} else if (status.kind === 'troubled') {
+			view = describeRejected(status.trouble.failure);
+		} else {
+			view = { kind: 'failed', message: 'The draft could not be saved before publishing.' };
+		}
+	}
+
+	async function replaceRevision(headRevisionId: string) {
+		sync.moveToRevision(headRevisionId);
+		await publish();
+	}
+
+	function show(nodeId: string) {
+		dialog?.close();
+		void showNode(session, nodeId);
+	}
+
+	function close() {
+		session.publishOpen = false;
+		if (view.kind === 'published') continueEditing(view.article);
+	}
+
+	function continueEditing(article: PublishedArticle) {
+		void goto(resolve('/studio/[slug]', { slug: article.slug }), { refreshAll: true });
+	}
+
+	async function viewArticle({ slug }: PublishedArticle) {
+		busy = true;
+		await loadCurrentArticle(fetch, slug);
+		await goto(resolve('/articles/[slug]', { slug }));
+	}
+</script>
+
+<Dialog
+	bind:element={dialog}
+	title={view.kind === 'published' ? 'Published' : 'Publish'}
+	locked={busy}
+	onclose={close}
+>
+	{#if view.kind === 'published'}
+		<p>
+			“{view.article.title}” is published. Everyone can read it now, and the revision history shows
+			your changes.
+		</p>
+	{:else}
+		{#if view.kind === 'problems'}
+			<div role="alert" class="notice">
+				<p>The draft is kept, but it cannot be published yet:</p>
+				<ul>
+					{#each view.problems as problem, index (index)}
+						{@const { nodeId } = problem}
+						<li>
+							<span>{problem.message}</span>
+							{#if nodeId !== undefined}
+								<ActionButton onclick={() => show(nodeId)}>Show</ActionButton>
+							{/if}
+						</li>
+					{/each}
+				</ul>
+			</div>
+		{:else if view.kind === 'outdated'}
+			<div role="alert" class="notice">
+				<p>
+					The article was changed after you started this draft. Nothing was published and your draft
+					is unchanged.
+				</p>
+				<p>
+					<a
+						href={resolve('/articles/[slug]/revisions/[revision]', {
+							slug: session.articleReference ?? '',
+							revision: view.headRevisionId
+						})}
+						target="_blank"
+					>
+						Read the current revision
+					</a>
+					and add what is missing to your draft. If you replace it, your version becomes the article and
+					the other changes remain in the revision history only.
+				</p>
+			</div>
+		{:else if view.kind === 'unconfirmed'}
+			<p role="alert" class="notice">
+				The connection was interrupted, so it is unclear whether the article was published. Try
+				again to find out. It is not published twice.
+			</p>
+		{:else if view.kind === 'failed'}
+			<p role="alert" class="notice">Nothing was published. {view.message}</p>
+		{/if}
+		<form
+			id={formId}
+			onsubmit={(event) => {
+				event.preventDefault();
+				void publish();
+			}}
+		>
+			{#if isNew}
+				<DialogField
+					label="Address"
+					autofocus
+					hint="The article appears at /articles/{slug || '…'}"
+					error={slugError}
+					disabled={busy || view.kind === 'unconfirmed'}
+					oninput={() => (slugError = undefined)}
+					bind:value={slug}
+				/>
+			{/if}
+			<DialogField
+				label="Summary of your changes"
+				autofocus={!isNew}
+				placeholder={isNew ? 'Create the article' : 'What did you change?'}
+				hint="Optional. Shown in the public revision history."
+				maxlength={MAX_SUMMARY_LENGTH}
+				disabled={busy || view.kind === 'unconfirmed'}
+				bind:value={summary}
+			/>
+		</form>
+	{/if}
+
+	{#snippet actions()}
+		{#if view.kind === 'published'}
+			{@const { article } = view}
+			<ActionButton disabled={busy} onclick={() => dialog?.close()}>Continue editing</ActionButton>
+			<ActionButton primary disabled={busy} onclick={() => void viewArticle(article)}>
+				View article
+			</ActionButton>
+		{:else}
+			<ActionButton disabled={busy} onclick={() => dialog?.close()}>Cancel</ActionButton>
+			{#if view.kind === 'outdated'}
+				{@const { headRevisionId } = view}
+				<ActionButton primary disabled={busy} onclick={() => void replaceRevision(headRevisionId)}>
+					Replace with my version
+				</ActionButton>
+			{:else}
+				<ActionButton type="submit" form={formId} primary disabled={busy}>
+					{busy ? 'Publishing…' : view.kind === 'form' ? 'Publish' : 'Try again'}
+				</ActionButton>
+			{/if}
+		{/if}
+	{/snippet}
+</Dialog>
+
+<style>
+	form {
+		display: grid;
+		gap: var(--studio-gap-5);
+	}
+
+	.notice {
+		display: grid;
+		gap: var(--studio-gap-3);
+		padding: var(--studio-gap-4) var(--studio-gap-5);
+		border-inline-start: var(--studio-indicator-width) solid var(--studio-warning);
+		background-color: var(--studio-raised);
+	}
+
+	.notice a {
+		color: var(--studio-accent-text);
+	}
+
+	ul {
+		display: grid;
+		gap: var(--studio-gap-3);
+		max-block-size: 14rem;
+		margin: 0;
+		padding: 0;
+		overflow-y: auto;
+		list-style: none;
+	}
+
+	li {
+		display: flex;
+		align-items: center;
+		justify-content: space-between;
+		gap: var(--studio-gap-4);
+	}
+</style>

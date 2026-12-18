@@ -22,7 +22,7 @@
 		{initials}
 	</span>
 {:else if account.status === 'signed-out'}
-	<a class="sign-in" href={resolve('/login')}>Sign in</a>
+	<a class="sign-in" href={resolve('/login')} target="_blank">Sign in</a>
 {:else}
 	<span class="avatar placeholder" aria-hidden="true"></span>
 {/if}

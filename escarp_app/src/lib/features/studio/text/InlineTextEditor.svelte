@@ -175,6 +175,7 @@
 			target,
 			labelCitation: labelCitations(),
 			createId: generateUuidV7,
+			onChange: () => session.sync.changed(),
 			onFinish: () => session.finishTextEdit(),
 			onLinkRequest: () => void openLinkField()
 		});

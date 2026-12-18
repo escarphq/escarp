@@ -2,6 +2,7 @@
 
 import { describe, expect, it } from 'vitest';
 import type { RevisionInfo } from '#lib/features/articles/api.ts';
+import type { SyncStatus } from '../drafts/draft-sync.svelte.ts';
 import { describeDocumentStatus } from './document-status.ts';
 
 const REVISION: RevisionInfo = {
@@ -12,21 +13,60 @@ const REVISION: RevisionInfo = {
 	createdAt: '2026-12-18T10:30:00Z'
 };
 
+function describeStatus(status: SyncStatus, overrides: { canBackUp?: boolean } = {}) {
+	return describeDocumentStatus({ status, revision: REVISION, canBackUp: true, ...overrides });
+}
+
 describe('describeDocumentStatus', () => {
 	it('names the published revision an unchanged document was opened from', () => {
-		const status = describeDocumentStatus(false, REVISION);
+		const status = describeStatus({ kind: 'unchanged' });
 		expect(status).toMatchObject({ label: 'Published', tone: 'neutral' });
 		expect(status.detail).toContain('December 18, 2026, 10:30 UTC by ada');
 	});
 
 	it('leaves out an author that cannot be resolved', () => {
-		const status = describeDocumentStatus(false, { ...REVISION, author: null });
+		const status = describeDocumentStatus({
+			status: { kind: 'unchanged' },
+			revision: { ...REVISION, author: null },
+			canBackUp: true
+		});
 		expect(status.detail).toBe('Published revision of December 18, 2026, 10:30 UTC.');
 	});
 
-	it('reports unsaved changes without claiming they were saved', () => {
-		const status = describeDocumentStatus(true, REVISION);
+	it('does not call a new article published', () => {
+		const status = describeDocumentStatus({
+			status: { kind: 'unchanged' },
+			revision: undefined,
+			canBackUp: true
+		});
+		expect(status.label).toBe('New article');
+	});
+
+	it('warns when unsaved changes cannot be kept in the browser', () => {
+		const status = describeStatus({ kind: 'pending' }, { canBackUp: false });
 		expect(status).toMatchObject({ label: 'Unsaved changes', tone: 'attention' });
-		expect(status.detail).toContain('not stored');
+		expect(status.detail).toContain('lost if you close this tab');
+	});
+
+	it('tells being offline apart from a rejected document', () => {
+		const offline = describeStatus({
+			kind: 'troubled',
+			trouble: { failure: { kind: 'unreachable' }, retrying: true }
+		});
+		const rejected = describeStatus({
+			kind: 'troubled',
+			trouble: {
+				failure: { kind: 'error', status: 400, code: 'invalid_frame', retryAfterSeconds: null },
+				retrying: false
+			}
+		});
+		expect(offline.label).toBe('Offline');
+		expect(rejected.label).toBe('Not saved');
+		expect(rejected.detail).toContain('invalid position or size');
+	});
+
+	it('names a conflict', () => {
+		const status = describeStatus({ kind: 'paused', pause: { kind: 'missing' } });
+		expect(status).toMatchObject({ label: 'Draft deleted', tone: 'attention' });
 	});
 });

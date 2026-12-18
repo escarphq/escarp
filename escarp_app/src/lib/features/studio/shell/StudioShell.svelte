@@ -11,7 +11,9 @@
 	import InspectorPanel from './InspectorPanel.svelte';
 	import LeftPanel from './LeftPanel.svelte';
 	import MenuBar from './MenuBar.svelte';
+	import DraftDecisionDialog from './DraftDecisionDialog.svelte';
 	import OpenArticleDialog from './OpenArticleDialog.svelte';
+	import PublishDialog from './PublishDialog.svelte';
 	import { isActivatable, isTextEntry } from './keyboard.ts';
 	import ShortcutsDialog from './ShortcutsDialog.svelte';
 	import StatusBar from './StatusBar.svelte';
@@ -23,13 +25,17 @@
 	onMount(() => session.restoreTheme());
 
 	function handleKeydown(event: KeyboardEvent) {
-		if (event.defaultPrevented) return;
-		if (event.code === 'Space' && !isActivatable(event.target) && !isTextEntry(event.target)) {
+		if (event.defaultPrevented || document.querySelector('dialog[open]')) return;
+		const typing = isTextEntry(event.target);
+		if (event.code === 'Space' && !isActivatable(event.target) && !typing) {
 			event.preventDefault();
 			interaction.spacePressed = true;
 			return;
 		}
-		if (isTextEntry(event.target)) return;
+		if (typing) {
+			runWhileTyping(event);
+			return;
+		}
 		if (event.key === 'Enter' && isActivatable(event.target)) return;
 		if (event.key === 'Escape' && interaction.cancel()) {
 			event.preventDefault();
@@ -43,6 +49,14 @@
 		const command = commands.findByKeystroke(event);
 		if (!command) return;
 		event.preventDefault();
+		if (command.isAvailable()) command.run();
+	}
+
+	function runWhileTyping(event: KeyboardEvent) {
+		const command = commands.findByKeystroke(event);
+		if (!command?.whileTyping) return;
+		event.preventDefault();
+		if (event.target instanceof HTMLInputElement) event.target.blur();
 		if (command.isAvailable()) command.run();
 	}
 
@@ -113,6 +127,12 @@
 	{/if}
 	{#if session.openArticleOpen}
 		<OpenArticleDialog />
+	{/if}
+	{#if session.publishOpen}
+		<PublishDialog />
+	{/if}
+	{#if session.draftDecisionOpen && session.sync.pause}
+		<DraftDecisionDialog pause={session.sync.pause} />
 	{/if}
 </div>
 

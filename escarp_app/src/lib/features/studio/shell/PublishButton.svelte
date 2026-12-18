@@ -1,14 +1,22 @@
 <!-- SPDX-License-Identifier: AGPL-3.0-only -->
 <script lang="ts">
-	import { PUBLISH_REASON } from '../session/studio-commands.ts';
+	import { getStudioSession } from '../session/studio-session.svelte.ts';
 	import { tooltip } from '../ui/tooltip.ts';
+
+	const session = getStudioSession();
+
+	const command = session.commands.get('publish');
+	const available = $derived(command?.isAvailable() ?? false);
+	const reason = $derived(available ? undefined : command?.unavailableReason?.());
 </script>
 
 <button
 	type="button"
-	class="publish"
-	aria-disabled="true"
-	{@attach tooltip({ label: 'Publish', detail: PUBLISH_REASON })}
+	class={['publish', { available }]}
+	aria-disabled={!available}
+	aria-haspopup="dialog"
+	{@attach tooltip(reason ? { label: 'Publish', detail: reason } : undefined)}
+	onclick={() => session.commands.run('publish')}
 >
 	Publish
 </button>
@@ -23,5 +31,15 @@
 		color: var(--studio-text-subtle);
 		cursor: default;
 		font-weight: var(--font-weight-semibold);
+	}
+
+	.publish.available {
+		border-color: transparent;
+		background-color: var(--studio-accent);
+		color: var(--studio-on-accent);
+	}
+
+	.publish.available:hover {
+		background-color: color-mix(in oklab, var(--studio-accent) 90%, var(--studio-text));
 	}
 </style>
