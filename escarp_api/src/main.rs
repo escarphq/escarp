@@ -120,7 +120,7 @@ async fn run_grant_administrator(config: Config, username: &str) -> Result<(), S
         .map(|permission| permission.key())
         .collect();
     println!(
-        "{username} holds the Administrator role ({}); role {}, permissions added: {}",
+        "the account holds the Administrator role ({}); role {}, permissions added: {}",
         if grant.newly_assigned {
             "newly assigned"
         } else {

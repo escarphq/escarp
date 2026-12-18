@@ -312,10 +312,10 @@ async fn grants_administrators_only_to_verified_accounts(pool: PgPool) {
     for username in ["penny", "nobody", "not a username"] {
         let result = grant_administrator(&app.pool, username).await;
 
-        assert!(
-            matches!(result, Err(GrantAdministratorError::UnknownAccount)),
-            "{username}"
-        );
+        assert!(matches!(
+            result,
+            Err(GrantAdministratorError::UnknownAccount)
+        ));
     }
     let roles: i64 = sqlx::query_scalar("SELECT count(*) FROM roles")
         .fetch_one(&app.pool)
