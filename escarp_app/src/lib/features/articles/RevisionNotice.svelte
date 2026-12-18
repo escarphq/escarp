@@ -22,8 +22,9 @@
 		</h2>
 		<p>
 			Published
-			<time datetime={revision.createdAt}>{formatRevisionTimestamp(revision.createdAt)}</time>
-			by {revision.author.username}.
+			<time datetime={revision.createdAt}>
+				{formatRevisionTimestamp(revision.createdAt)}
+			</time>{revision.author ? ` by ${revision.author.username}` : ''}.
 			{#if !isCurrent}
 				It may differ significantly from the current version of this article.
 			{/if}

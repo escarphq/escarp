@@ -28,8 +28,7 @@
 				Last edited on
 				<time datetime={article.revision.createdAt}>
 					{formatRevisionDate(article.revision.createdAt)}
-				</time>
-				by {article.revision.author.username}.
+				</time>{article.revision.author ? ` by ${article.revision.author.username}` : ''}.
 				<a href={resolve('/articles/[slug]/history', { slug: article.slug })}>View history</a>
 			</p>
 		{/snippet}
