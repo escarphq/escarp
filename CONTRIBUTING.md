@@ -159,7 +159,8 @@ mention migrations, breaking changes, security considerations or known
 limitations when they matter for review. Test lists, CI results and file
 inventories are already visible on GitHub and do not belong in the description.
 
-Pull requests are merged with rebase to keep individual commits in the history.
+Pull requests are squash-merged, so each one becomes a single commit on `main`
+titled after the pull request.
 
 ## Sensitive information
 
