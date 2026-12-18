@@ -28,12 +28,21 @@
 	});
 
 	const hint = $derived.by(() => {
-		if (editor.readerPreview) return 'Reader preview. Editing is paused.';
+		if (editor.readerPreview)
+			return { text: 'Reader preview. Editing is paused.', informative: true };
 		const tool = findTool(session.tool);
-		if (tool.shape) return `Click on the canvas to place a ${tool.label.toLowerCase()}.`;
-		if (session.tool === 'hand') return 'Drag to move the canvas.';
-		if (!editor.editable) return session.freeLayoutReason();
-		return 'Shift-click to add to the selection. Space and drag to pan.';
+		if (tool.shape) {
+			return {
+				text: `Click on the canvas to place a ${tool.label.toLowerCase()}.`,
+				informative: true
+			};
+		}
+		if (session.tool === 'hand') return { text: 'Drag to move the canvas.', informative: true };
+		if (!editor.editable) return { text: session.freeLayoutReason(), informative: true };
+		return {
+			text: 'Shift-click to add to the selection. Space and drag to pan.',
+			informative: false
+		};
 	});
 
 	const dimensions = $derived.by(() => {
@@ -56,7 +65,7 @@
 
 <footer class="status-bar">
 	<span class="item selection">{selectionText}</span>
-	<span class="item hint">{hint}</span>
+	<span class={['item', 'hint', { informative: hint.informative }]}>{hint.text}</span>
 	<div class="trailing">
 		<ChecksButton />
 		<span class="item">{dimensions}</span>
@@ -137,6 +146,10 @@
 		flex: 1;
 		min-inline-size: 0;
 		color: var(--studio-text-subtle);
+	}
+
+	.hint.informative {
+		color: var(--studio-text-muted);
 	}
 
 	.trailing {

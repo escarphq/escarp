@@ -26,7 +26,7 @@ import {
 	type SnapContext
 } from './gestures.ts';
 import { RESIZE_HANDLES, resizeBox, type ResizeHandle } from './resize.ts';
-import type { Guide } from './snapping.ts';
+import type { Guide, RulerGuide } from './snapping.ts';
 import { translateFrames } from './transforms.ts';
 
 const PRIMARY_BUTTON = 0;
@@ -127,6 +127,7 @@ function wheelDelta(event: WheelEvent): Point {
 
 export class CanvasInteraction {
 	readonly #editor: CanvasEditor;
+	readonly #readRulerGuides: () => readonly RulerGuide[];
 	#gesture: Gesture | undefined;
 	#pointerId: number | undefined;
 	#pending: PointerSample | undefined;
@@ -140,8 +141,9 @@ export class CanvasInteraction {
 	panTool = $state(false);
 	placer: ((design: Point) => void) | undefined = $state.raw();
 
-	constructor(editor: CanvasEditor) {
+	constructor(editor: CanvasEditor, readRulerGuides: () => readonly RulerGuide[]) {
 		this.#editor = editor;
+		this.#readRulerGuides = readRulerGuides;
 	}
 
 	hitTest(screen: Point): NodeId | undefined {
@@ -295,7 +297,7 @@ export class CanvasInteraction {
 			? { x: 0, y: 0, width: editor.layout.width, height: editor.layout.height }
 			: undefined;
 		return {
-			lines: collectSnapTargets(editor.boxes, moving, canvas),
+			lines: collectSnapTargets(editor.boxes, moving, canvas, this.#readRulerGuides()),
 			threshold: SNAP_DISTANCE / editor.screenScale,
 			gridSize: editor.gridSnapping ? GRID_SIZE : undefined
 		};

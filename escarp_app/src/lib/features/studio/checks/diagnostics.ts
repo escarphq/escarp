@@ -22,6 +22,7 @@ import type {
 	KnownNodeType,
 	NodeId
 } from '#lib/features/documents/types.ts';
+import { describeCanvasWidthMismatch, findCanvasWidthMismatch } from '../canvas/breakpoints.ts';
 import { boundingRect } from '../canvas/geometry.ts';
 
 export type DiagnosticSeverity = 'error' | 'warning' | 'info';
@@ -162,18 +163,39 @@ function checkFrame(
 	return undefined;
 }
 
-function checkFrames({ document, tree }: CheckContext): Diagnostic[] {
+function resolveOwnLayouts({ document, tree }: CheckContext) {
 	const layouts = resolveLayouts(tree.root === undefined ? undefined : document.nodes[tree.root]);
-	const placeable = tree.order.filter((nodeId) => PLACEABLE_TYPES.has(document.nodes[nodeId].type));
 	return BREAKPOINTS.flatMap((breakpoint) => {
 		const layout = layouts[breakpoint];
-		if (layout?.source !== breakpoint) return [];
-		return placeable.flatMap((nodeId) => {
+		return layout?.source === breakpoint ? [{ breakpoint, layout }] : [];
+	});
+}
+
+function checkCanvasWidths(context: CheckContext): Diagnostic[] {
+	return resolveOwnLayouts(context).flatMap(({ breakpoint, layout }): Diagnostic[] => {
+		const mismatch = findCanvasWidthMismatch(breakpoint, layout.width);
+		if (!mismatch) return [];
+		return [
+			{
+				id: `canvas-width:${breakpoint}`,
+				severity: 'warning',
+				message: describeCanvasWidthMismatch(mismatch),
+				breakpoint
+			}
+		];
+	});
+}
+
+function checkFrames(context: CheckContext): Diagnostic[] {
+	const { document, tree } = context;
+	const placeable = tree.order.filter((nodeId) => PLACEABLE_TYPES.has(document.nodes[nodeId].type));
+	return resolveOwnLayouts(context).flatMap(({ breakpoint, layout }) =>
+		placeable.flatMap((nodeId) => {
 			const frames = document.nodes[nodeId].frames as Frames | undefined;
 			const diagnostic = checkFrame(nodeId, breakpoint, frames, layout);
 			return diagnostic ? [diagnostic] : [];
-		});
-	});
+		})
+	);
 }
 
 function describeSource(document: ArticleDocument, sourceId: string): string {
@@ -192,7 +214,12 @@ function checkSources({ document, tree }: CheckContext): Diagnostic[] {
 
 export function checkDocument(document: ArticleDocument): Diagnostic[] {
 	const context = { document, tree: buildDocumentTree(document) };
-	const diagnostics = [...checkContent(context), ...checkFrames(context), ...checkSources(context)];
+	const diagnostics = [
+		...checkContent(context),
+		...checkCanvasWidths(context),
+		...checkFrames(context),
+		...checkSources(context)
+	];
 	return SEVERITY_ORDER.flatMap((severity) =>
 		diagnostics.filter((diagnostic) => diagnostic.severity === severity)
 	);
