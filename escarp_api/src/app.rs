@@ -28,7 +28,6 @@ async fn respond_not_found() -> ApiError {
     ApiError::NotFound
 }
 
-// Query strings are left out because they may carry sensitive values.
 fn make_request_span(request: &Request<Body>) -> Span {
     let request_id = request
         .extensions()

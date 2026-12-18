@@ -8,8 +8,6 @@ use tokio::{sync::Semaphore, task::JoinError, time::timeout};
 const MIN_PASSWORD_LENGTH: usize = 15;
 const MAX_PASSWORD_LENGTH: usize = 128;
 
-// OWASP Password Storage Cheat Sheet: Argon2id with 19 MiB, 2 iterations
-// and 1 degree of parallelism.
 const ARGON2_MEMORY_KIB: u32 = 19 * 1024;
 const ARGON2_ITERATIONS: u32 = 2;
 const ARGON2_PARALLELISM: u32 = 1;
@@ -23,8 +21,6 @@ const ARGON2_PARAMS: Params = match Params::new(
     Err(_) => panic!("invalid Argon2 parameters"),
 };
 
-/// A password exactly as entered: never trimmed, normalized or truncated.
-/// Its length is counted in Unicode scalar values.
 pub struct Password(String);
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, thiserror::Error)]
@@ -78,8 +74,6 @@ pub enum PasswordHashingError {
     Busy,
 }
 
-// Hashing is memory- and CPU-intensive: overload is rejected instead of
-// queueing without bound.
 #[derive(Clone)]
 pub struct PasswordHasher {
     admissions: Arc<Semaphore>,

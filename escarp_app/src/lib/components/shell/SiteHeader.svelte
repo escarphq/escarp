@@ -15,7 +15,6 @@
 	let drawerOpen = $state(false);
 
 	const isHome = $derived(page.url.pathname === resolve('/'));
-	// The homepage and the search page already lead with the wordmark or a prominent search field.
 	const showsSearch = $derived(!isHome && page.url.pathname !== resolve('/search'));
 </script>
 
@@ -120,7 +119,6 @@
 		color: var(--color-text);
 	}
 
-	/* Keep in sync with DESKTOP_QUERY in MobileNavigation. */
 	@media (width >= 48rem) {
 		.inner {
 			padding-inline: var(--space-5);

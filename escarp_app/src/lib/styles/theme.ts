@@ -4,7 +4,6 @@ export const THEME_PREFERENCES = ['system', 'light', 'dark'] as const;
 
 export type ThemePreference = (typeof THEME_PREFERENCES)[number];
 
-// Read before first paint by the inline script in src/app.html.
 export const THEME_STORAGE_KEY = 'escarp-theme';
 
 export function isThemePreference(value: unknown): value is ThemePreference {

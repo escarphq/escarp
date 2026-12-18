@@ -65,9 +65,6 @@ pub enum RegisterUserError {
     Database(#[from] sqlx::Error),
 }
 
-// Whether the email address already belongs to an account must not change
-// the result or timing. Unverified accounts may share an address; only
-// verification enforces uniqueness.
 pub async fn register_user(
     pool: &PgPool,
     password_hasher: &PasswordHasher,
@@ -81,7 +78,6 @@ pub async fn register_user(
         password,
     } = registration;
 
-    // Hashing takes long, so it happens before any connection is acquired.
     let password_hash = password_hasher.hash_password(password).await?;
     let new_user = NewUser {
         username,

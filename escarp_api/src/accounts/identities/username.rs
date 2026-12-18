@@ -75,7 +75,6 @@ fn is_username_character(character: char) -> bool {
     character.is_ascii_lowercase() || character.is_ascii_digit() || matches!(character, '_' | '.')
 }
 
-// Separators are ignored so that names such as `ad.min` cannot imitate reserved names.
 fn is_reserved_username(username: &str) -> bool {
     let without_separators: String = username
         .chars()

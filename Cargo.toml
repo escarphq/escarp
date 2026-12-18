@@ -32,7 +32,6 @@ tracing-subscriber = { version = "0.3.24", features = ["env-filter", "json"] }
 unicode-segmentation = "1.14.0"
 uuid = { version = "1.29.3", features = ["serde", "v7"] }
 
-# Password hashing is too slow for tests without optimizations.
 [profile.dev.package.argon2]
 opt-level = 3
 

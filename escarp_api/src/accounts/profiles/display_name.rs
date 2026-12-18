@@ -4,18 +4,9 @@ use unicode_segmentation::UnicodeSegmentation;
 
 const MAX_DISPLAY_NAME_GRAPHEMES: usize = 64;
 
-/// Invisible characters that must not make up a display name on their own.
 const INVISIBLE_CHARACTERS: &[char] = &[
-    '\u{115F}', // Hangul choseong filler
-    '\u{1160}', // Hangul jungseong filler
-    '\u{200B}', // Zero width space
-    '\u{200C}', // Zero width non-joiner
-    '\u{200D}', // Zero width joiner
-    '\u{2060}', // Word joiner
-    '\u{2800}', // Braille pattern blank
-    '\u{3164}', // Hangul filler
-    '\u{FEFF}', // Zero width no-break space
-    '\u{FFA0}', // Halfwidth Hangul filler
+    '\u{115F}', '\u{1160}', '\u{200B}', '\u{200C}', '\u{200D}', '\u{2060}', '\u{2800}', '\u{3164}',
+    '\u{FEFF}', '\u{FFA0}',
 ];
 
 #[derive(Debug, Clone, PartialEq, Eq)]
@@ -53,7 +44,6 @@ impl DisplayName {
     }
 }
 
-// Bidirectional embeddings, overrides and isolates enable text spoofing.
 fn is_disallowed_character(character: char) -> bool {
     character.is_control()
         || matches!(character, '\u{202A}'..='\u{202E}' | '\u{2066}'..='\u{2069}')

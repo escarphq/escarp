@@ -44,7 +44,7 @@ actual functionality, not anticipated needs.
 
 ## Code style
 
-- Write code, identifiers, comments and documentation in English.
+- Write code, identifiers and documentation in English.
 - Prefer simple, explicit code. Avoid wrappers, global state and hidden side
   effects.
 - Choose names that state intent, such as `publish_article_revision` rather
@@ -56,11 +56,16 @@ actual functionality, not anticipated needs.
 - Start each source file with a single SPDX header, for example
   `// SPDX-License-Identifier: AGPL-3.0-only`.
 
-Keep comments rare. Do not document an item only because it is public, and do
-not restate what the code already says. A short comment is worthwhile when the
-reason behind the code is not obvious, in particular for security invariants,
-concurrency guarantees and non-obvious constraints. If code needs a comment to
-be understood, try simplifying it first.
+Source files contain no comments. This covers inline, block and documentation
+comments in every language, including SQL and configuration files. The only
+exceptions are the SPDX header, directives that tools act on, such as `syntax=`
+lines in Dockerfiles, JSDoc type annotations, lint suppressions and version
+annotations on pinned GitHub Actions, and legally required notices.
+
+Make code self-explanatory through names, types, structure and explicit
+behavior; if code seems to need a comment, simplify it instead. Migrations that
+have been applied keep their existing comments, because editing them would
+change their checksums.
 
 ## Checks
 

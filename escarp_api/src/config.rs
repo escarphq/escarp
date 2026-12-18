@@ -41,7 +41,6 @@ pub struct Config {
     pub mail: MailConfig,
 }
 
-/// Intentionally not `Debug`: the URL may contain credentials.
 pub struct DatabaseConfig {
     pub url: String,
     pub max_connections: u32,
