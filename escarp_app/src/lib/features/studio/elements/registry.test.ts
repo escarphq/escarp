@@ -1,8 +1,18 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 
+import Circle from '@lucide/svelte/icons/circle';
+import Pilcrow from '@lucide/svelte/icons/pilcrow';
+import Shapes from '@lucide/svelte/icons/shapes';
+import Square from '@lucide/svelte/icons/square';
 import { describe, expect, it } from 'vitest';
 import type { DocumentNode } from '#lib/features/documents/types.ts';
-import { canPerform, describeNode, isLocked, resolveElement } from './registry.ts';
+import {
+	canPerform,
+	describeNode,
+	isLocked,
+	resolveElement,
+	resolveElementIcon
+} from './registry.ts';
 
 describe('element registry', () => {
 	it('lets the canvas transform placeable elements but not delete headings', () => {
@@ -44,5 +54,14 @@ describe('element registry', () => {
 		expect(describeNode(text)).toBe('Granite is a coarse-grained intrusive igneous ro…');
 		expect(describeNode({ type: 'figure', media: 'm', alt: '' })).toBe('Figure');
 		expect(describeNode({ type: 'shape', shape: 'rectangle', fill: '#000000' })).toBe('Rectangle');
+	});
+
+	it('resolves shape icons per kind and falls back to the generic shapes icon', () => {
+		const shape = (kind: string): DocumentNode => ({ type: 'shape', shape: kind, fill: '#000000' });
+
+		expect(resolveElementIcon(shape('rectangle'))).toBe(Square);
+		expect(resolveElementIcon(shape('ellipse'))).toBe(Circle);
+		expect(resolveElementIcon(shape('star'))).toBe(Shapes);
+		expect(resolveElementIcon({ type: 'text', blocks: [] })).toBe(Pilcrow);
 	});
 });

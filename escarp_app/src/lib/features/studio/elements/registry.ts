@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 
 import BookOpenText from '@lucide/svelte/icons/book-open-text';
+import Circle from '@lucide/svelte/icons/circle';
 import ClipboardList from '@lucide/svelte/icons/clipboard-list';
 import FileQuestionMark from '@lucide/svelte/icons/file-question-mark';
 import Heading1 from '@lucide/svelte/icons/heading-1';
@@ -8,6 +9,7 @@ import Image from '@lucide/svelte/icons/image';
 import Pilcrow from '@lucide/svelte/icons/pilcrow';
 import Section from '@lucide/svelte/icons/section';
 import Shapes from '@lucide/svelte/icons/shapes';
+import Square from '@lucide/svelte/icons/square';
 import { listKnownBlocks, toPlainText } from '#lib/features/documents/content.ts';
 import { isShapeKind } from '#lib/features/documents/shapes.ts';
 import { isKnownNode } from '#lib/features/documents/tree.ts';
@@ -35,6 +37,7 @@ export interface ElementDefinition<Node extends DocumentNode = DocumentNode> {
 	placeable: boolean;
 	capabilities: ElementCapabilities;
 	describe: (node: Node) => string;
+	iconFor?: (node: Node) => ElementIcon;
 }
 
 type ElementDefinitions = {
@@ -60,6 +63,7 @@ const STRUCTURAL: ElementCapabilities['canvas'] = {
 };
 
 const SHAPE_LABELS = { rectangle: 'Rectangle', ellipse: 'Ellipse' } as const;
+const SHAPE_ICONS = { rectangle: Square, ellipse: Circle } as const;
 
 function excerpt(text: string): string {
 	const trimmed = text.trim();
@@ -125,7 +129,8 @@ const ELEMENTS: ElementDefinitions = {
 		icon: Shapes,
 		placeable: true,
 		capabilities: { canvas: FREELY_PLACED, simple: { editContent: false, delete: false } },
-		describe: (node) => (isShapeKind(node.shape) ? SHAPE_LABELS[node.shape] : '')
+		describe: (node) => (isShapeKind(node.shape) ? SHAPE_LABELS[node.shape] : ''),
+		iconFor: (node) => (isShapeKind(node.shape) ? SHAPE_ICONS[node.shape] : Shapes)
 	}
 };
 
@@ -140,6 +145,11 @@ const UNKNOWN_ELEMENT: ElementDefinition = {
 export function resolveElement(node: DocumentNode): ElementDefinition {
 	if (!isKnownNode(node)) return UNKNOWN_ELEMENT;
 	return ELEMENTS[node.type] as ElementDefinition;
+}
+
+export function resolveElementIcon(node: DocumentNode): ElementIcon {
+	const definition = resolveElement(node);
+	return definition.iconFor?.(node) ?? definition.icon;
 }
 
 export function canPerform<Mode extends EditorMode>(

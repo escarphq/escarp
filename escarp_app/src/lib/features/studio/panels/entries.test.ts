@@ -1,9 +1,10 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 
+import Circle from '@lucide/svelte/icons/circle';
 import { describe, expect, it } from 'vitest';
 import { buildDocumentTree } from '#lib/features/documents/tree.ts';
 import type { ArticleDocument } from '#lib/features/documents/types.ts';
-import { listAncestors, listLayerRows } from './entries.ts';
+import { listAncestors, listLayerRows, listSelectionDescendants } from './entries.ts';
 
 const document: ArticleDocument = {
 	schema: 1,
@@ -36,11 +37,11 @@ describe('listLayerRows', () => {
 		const rows = listLayerRows(document, tree, 'canvas', { collapsed: new Set(), query: '' });
 
 		expect(summarize(rows)).toEqual([
-			{ id: 'article', depth: 0, label: 'Article', locked: true, expanded: true },
-			{ id: 'title', depth: 1, label: 'Granite', locked: false, expanded: false },
+			{ id: 'article', depth: 0, label: 'Granite', locked: true, expanded: true },
+			{ id: 'title', depth: 1, label: 'Title', locked: false, expanded: false },
 			{ id: 'backdrop', depth: 1, label: 'Ellipse', locked: false, expanded: false },
 			{ id: 'history', depth: 1, label: 'History', locked: true, expanded: true },
-			{ id: 'history-heading', depth: 2, label: 'History', locked: false, expanded: false },
+			{ id: 'history-heading', depth: 2, label: 'Heading', locked: false, expanded: false },
 			{ id: 'timeline', depth: 2, label: 'timeline', locked: true, expanded: false }
 		]);
 		expect(rows.find((row) => row.id === 'history')).toMatchObject({
@@ -48,6 +49,18 @@ describe('listLayerRows', () => {
 			position: 3,
 			siblings: 3
 		});
+	});
+
+	it('shows heading levels, decorative shapes and unknown elements', () => {
+		const rows = listLayerRows(document, tree, 'canvas', { collapsed: new Set(), query: '' });
+		const byId = new Map(rows.map((row) => [row.id, row]));
+
+		expect(byId.get('title')?.typeLabel).toBe('Heading level 1');
+		expect(byId.get('history-heading')?.typeLabel).toBe('Heading level 2');
+		expect(byId.get('backdrop')?.icon).toBe(Circle);
+		expect(byId.get('backdrop')?.note?.label).toBe('Decorative');
+		expect(byId.get('timeline')?.note?.label).toBe('Unknown');
+		expect(byId.get('history')?.note).toBeUndefined();
 	});
 
 	it('hides the descendants of collapsed containers', () => {
@@ -69,10 +82,31 @@ describe('listLayerRows', () => {
 		expect(rows.map((row) => row.id)).toEqual(['article', 'history', 'timeline']);
 	});
 
+	it('finds headings by their text', () => {
+		const rows = listLayerRows(document, tree, 'canvas', {
+			collapsed: new Set(),
+			query: 'history'
+		});
+
+		expect(rows.map((row) => row.id)).toEqual(['article', 'history', 'history-heading']);
+	});
+
 	it('matches element type labels', () => {
 		const rows = listLayerRows(document, tree, 'canvas', { collapsed: new Set(), query: 'shape' });
 
 		expect(rows.map((row) => row.id)).toEqual(['article', 'backdrop']);
+	});
+});
+
+describe('listSelectionDescendants', () => {
+	it('marks every row inside a selected container', () => {
+		const rows = listLayerRows(document, tree, 'canvas', { collapsed: new Set(), query: '' });
+
+		expect([...listSelectionDescendants(rows, new Set(['history']))]).toEqual([
+			'history-heading',
+			'timeline'
+		]);
+		expect(listSelectionDescendants(rows, new Set(['title'])).size).toBe(0);
 	});
 });
 

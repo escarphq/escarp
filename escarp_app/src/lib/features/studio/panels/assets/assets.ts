@@ -3,14 +3,9 @@
 import { listUncitedSources, numberCitedSources } from '#lib/features/documents/citations.ts';
 import { toPlainText } from '#lib/features/documents/content.ts';
 import { listReadingOrder, type DocumentTree } from '#lib/features/documents/tree.ts';
-import type {
-	ArticleDocument,
-	CslItem,
-	CslName,
-	NodeId,
-	SourceId
-} from '#lib/features/documents/types.ts';
+import type { ArticleDocument, CslItem, NodeId, SourceId } from '#lib/features/documents/types.ts';
 import { formatCitation } from '#lib/features/reader/citation-style.ts';
+import { describeSourceByline, describeSourceTitle } from '../../sources/source-labels.ts';
 
 export interface FigureAsset {
 	id: NodeId;
@@ -27,10 +22,8 @@ export interface SourceEntry {
 	citation: string;
 }
 
-export const UNTITLED_SOURCE = 'Untitled source';
 const MISSING_ALT = 'Figure without alternative text';
 const DECORATIVE_FIGURE = 'Decorative figure';
-const MANY_NAMES = 3;
 
 function readText(value: unknown): string | undefined {
 	if (typeof value === 'number' && Number.isFinite(value)) return String(value);
@@ -56,39 +49,11 @@ export function listFigureAssets(document: ArticleDocument, tree: DocumentTree):
 	});
 }
 
-function readNames(names: unknown): string[] {
-	if (!Array.isArray(names)) return [];
-	return names.flatMap((name: CslName) => {
-		const text = readText(name?.literal) ?? readText(name?.family) ?? readText(name?.given);
-		return text === undefined ? [] : [text];
-	});
-}
-
-function formatNameList(names: readonly string[]): string | undefined {
-	if (names.length === 0) return undefined;
-	if (names.length >= MANY_NAMES) return `${names[0]} et al.`;
-	return names.join(' & ');
-}
-
-function readYear(item: CslItem): string | undefined {
-	const year: unknown = item.issued?.['date-parts']?.[0]?.[0];
-	return readText(year) ?? readText(item.issued?.literal) ?? readText(item.issued?.raw);
-}
-
-export function describeSourceByline(item: CslItem): string {
-	const contributors =
-		formatNameList(readNames(item.author)) ??
-		formatNameList(readNames(item.editor)) ??
-		readText(item['container-title']) ??
-		readText(item.publisher);
-	return [contributors, readYear(item)].filter(Boolean).join(', ');
-}
-
 function describeSource(id: SourceId, item: CslItem, number: number | undefined): SourceEntry {
 	return {
 		id,
 		number,
-		title: readText(item.title) ?? UNTITLED_SOURCE,
+		title: describeSourceTitle(item),
 		byline: describeSourceByline(item),
 		citation: formatCitation(item)
 			.map((segment) => segment.text)
