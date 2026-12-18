@@ -8,10 +8,8 @@ use uuid::Uuid;
 
 use super::{ArticleSlug, ArticleTitle};
 use crate::accounts::IdentityId;
-
-const DEFAULT_PAGE_SIZE: u8 = 50;
-const MAX_PAGE_SIZE: u8 = 100;
-const MAX_CURSOR_TIMESTAMP_MICROS: i64 = 253_402_300_800_000_000;
+use crate::pagination::TimestampCursor;
+pub use crate::pagination::{PageSize, PageSizeError};
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, Serialize, sqlx::Type)]
 #[serde(transparent)]
@@ -144,28 +142,21 @@ pub struct ArticleCursorError;
 
 impl ArticleCursor {
     pub fn parse(input: &str) -> Result<Self, ArticleCursorError> {
-        let (micros, id) = input.split_once('.').ok_or(ArticleCursorError)?;
-        let updated_at_micros = micros
-            .parse()
-            .ok()
-            .filter(|micros| (0..MAX_CURSOR_TIMESTAMP_MICROS).contains(micros))
-            .ok_or(ArticleCursorError)?;
-        let article_id = Uuid::try_parse(id).map_err(|_| ArticleCursorError)?;
+        let cursor = TimestampCursor::parse(input).ok_or(ArticleCursorError)?;
         Ok(Self {
-            updated_at_micros,
-            article_id: ArticleId(article_id),
+            updated_at_micros: cursor.micros,
+            article_id: ArticleId(cursor.id),
         })
     }
 }
 
 impl fmt::Display for ArticleCursor {
     fn fmt(&self, formatter: &mut fmt::Formatter<'_>) -> fmt::Result {
-        write!(
-            formatter,
-            "{}.{}",
-            self.updated_at_micros,
-            self.article_id.0.simple()
-        )
+        TimestampCursor {
+            micros: self.updated_at_micros,
+            id: self.article_id.0,
+        }
+        .fmt(formatter)
     }
 }
 
@@ -175,36 +166,10 @@ impl Serialize for ArticleCursor {
     }
 }
 
-#[derive(Debug, Clone, Copy, PartialEq, Eq)]
-pub struct PageSize(u8);
-
-#[derive(Debug, Clone, Copy, PartialEq, Eq, thiserror::Error)]
-#[error("page size must be between 1 and 100")]
-pub struct PageSizeError;
-
-impl PageSize {
-    pub fn new(size: u32) -> Result<Self, PageSizeError> {
-        u8::try_from(size)
-            .ok()
-            .filter(|size| (1..=MAX_PAGE_SIZE).contains(size))
-            .map(Self)
-            .ok_or(PageSizeError)
-    }
-
-    pub fn get(self) -> u8 {
-        self.0
-    }
-}
-
-impl Default for PageSize {
-    fn default() -> Self {
-        Self(DEFAULT_PAGE_SIZE)
-    }
-}
-
 #[cfg(test)]
 mod tests {
     use super::*;
+    use crate::pagination::MAX_CURSOR_TIMESTAMP_MICROS;
 
     #[test]
     fn generates_time_ordered_version_7_identifiers() {
@@ -229,14 +194,6 @@ mod tests {
             Some(ArticleLookup::Slug(ArticleSlug::parse("escarp").unwrap()))
         );
         assert_eq!(ArticleLookup::parse("Not A Slug"), None);
-    }
-
-    #[test]
-    fn bounds_the_page_size() {
-        assert_eq!(PageSize::default().get(), 50);
-        assert_eq!(PageSize::new(100).unwrap().get(), 100);
-        assert_eq!(PageSize::new(0), Err(PageSizeError));
-        assert_eq!(PageSize::new(101), Err(PageSizeError));
     }
 
     #[test]
