@@ -154,6 +154,37 @@ describe('checkDocument', () => {
 		expect(checkDocument(document).map(({ id }) => id)).toEqual(['missing-frame:wide:loose']);
 	});
 
+	it('warns about own canvases whose width falls outside their breakpoint', () => {
+		const document = createDocument(
+			{},
+			{ layouts: { wide: { mode: 'free', width: 900, height: 800 } } }
+		);
+		expect(checkDocument(document)).toEqual([
+			{
+				id: 'canvas-width:wide',
+				severity: 'warning',
+				message:
+					'Desktop canvas is 900 px wide, below the Desktop range (from 1024 px). It renders as Tablet.',
+				breakpoint: 'wide'
+			}
+		]);
+	});
+
+	it('checks own medium canvases but not the scaled stage of an inherited one', () => {
+		const document = createDocument(
+			{},
+			{ layouts: { wide: WIDE_LAYOUT, medium: { mode: 'free', width: 1100, height: 800 } } }
+		);
+		expect(checkDocument(document).map(({ id }) => id)).toEqual([
+			'missing-frame:medium:title',
+			'missing-frame:medium:body',
+			'canvas-width:medium'
+		]);
+		expect(checkDocument(createDocument()).map(({ id }) => id)).not.toContain(
+			'canvas-width:medium'
+		);
+	});
+
 	it('lists sources that are never cited', () => {
 		const document = createDocument(
 			{},

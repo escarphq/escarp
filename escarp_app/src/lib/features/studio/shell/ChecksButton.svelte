@@ -33,7 +33,8 @@
 	function describe(diagnostic: Diagnostic): string {
 		const node =
 			diagnostic.nodeId === undefined ? undefined : editor.document.nodes[diagnostic.nodeId];
-		const parts = [node ? resolveElement(node).label : 'Sources'];
+		const subject = diagnostic.breakpoint ? 'Canvas' : 'Sources';
+		const parts = [node ? resolveElement(node).label : subject];
 		if (diagnostic.breakpoint) parts.push(BREAKPOINT_LABELS[diagnostic.breakpoint]);
 		return parts.join(' · ');
 	}

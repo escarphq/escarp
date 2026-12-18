@@ -14,12 +14,15 @@ import {
 } from './geometry.ts';
 import type { ResizeHandle } from './resize.ts';
 import {
+	collectGuideLines,
 	collectSnapLines,
 	listGuides,
+	mergeSnapLines,
 	snapAxis,
 	snapMovingRect,
 	type Axis,
 	type Guide,
+	type RulerGuide,
 	type SnapLines
 } from './snapping.ts';
 
@@ -42,12 +45,14 @@ export interface SnappedBox {
 export function collectSnapTargets(
 	boxes: ReadonlyMap<NodeId, Box>,
 	moving: readonly NodeId[],
-	canvas: Rect | undefined
+	canvas: Rect | undefined,
+	guides: readonly RulerGuide[]
 ): SnapLines {
 	const targets = [...boxes]
 		.filter(([id]) => !moving.includes(id))
 		.map(([, box]) => boundingRect(box));
-	return collectSnapLines(canvas ? [canvas, ...targets] : targets);
+	if (!canvas) return collectSnapLines(targets);
+	return mergeSnapLines(collectSnapLines([canvas, ...targets]), collectGuideLines(guides, canvas));
 }
 
 export function constrainToAxis(offset: Point): Point {

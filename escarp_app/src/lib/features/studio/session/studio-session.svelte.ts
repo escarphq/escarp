@@ -6,6 +6,7 @@ import type { ArticleDocument, Breakpoint, NodeId } from '#lib/features/document
 import type { MediaResolver } from '#lib/features/reader/media.ts';
 import { CommandRegistry, isApplePlatform } from '../core/commands.ts';
 import { insertShape } from '../canvas/actions.ts';
+import { BREAKPOINT_LABELS } from '../canvas/breakpoints.ts';
 import { CanvasEditor } from '../canvas/canvas-editor.svelte.ts';
 import { createCanvasCommands } from '../canvas/commands.ts';
 import { CanvasInteraction } from '../canvas/interaction.svelte.ts';
@@ -17,6 +18,8 @@ import {
 	type PlainTitle,
 	type StudioDocumentInfo
 } from './document-info.ts';
+
+export { BREAKPOINT_LABELS };
 
 export type StudioTheme = 'dark' | 'light';
 export type LeftPanelTab = 'layers' | 'insert' | 'assets';
@@ -56,12 +59,6 @@ export const PANEL_WIDTH_LIMITS = {
 } as const;
 
 const THEME_STORAGE_KEY = 'escarp-studio-theme';
-
-export const BREAKPOINT_LABELS: Readonly<Record<Breakpoint, string>> = {
-	wide: 'Desktop',
-	medium: 'Tablet',
-	compact: 'Mobile'
-};
 
 function readStoredTheme(): StudioTheme {
 	try {
@@ -109,7 +106,7 @@ export class StudioSession {
 		this.availableDocuments = options.availableDocuments;
 		this.#initialDocument = options.document;
 		this.editor = new CanvasEditor(options.document);
-		this.interaction = new CanvasInteraction(this.editor);
+		this.interaction = new CanvasInteraction(this.editor, () => this.guides);
 		this.commands = new CommandRegistry(
 			[...createCanvasCommands(this.editor), ...createStudioCommands(this)],
 			this.apple

@@ -17,6 +17,11 @@ export interface Guide {
 	end: number;
 }
 
+export interface RulerGuide {
+	axis: Axis;
+	position: number;
+}
+
 export interface SnapLines {
 	x: readonly SnapLine[];
 	y: readonly SnapLine[];
@@ -57,6 +62,18 @@ export function collectSnapLines(targets: readonly Rect[]): SnapLines {
 			listRectLines(target, axis).map((position) => ({ position, ...extentAcross(target, axis) }))
 		);
 	return { x: collect('x'), y: collect('y') };
+}
+
+export function collectGuideLines(guides: readonly RulerGuide[], canvas: Rect): SnapLines {
+	const collect = (axis: Axis) =>
+		guides
+			.filter((guide) => guide.axis === axis)
+			.map((guide) => ({ position: guide.position, ...extentAcross(canvas, axis) }));
+	return { x: collect('x'), y: collect('y') };
+}
+
+export function mergeSnapLines(first: SnapLines, second: SnapLines): SnapLines {
+	return { x: [...first.x, ...second.x], y: [...first.y, ...second.y] };
 }
 
 export function snapAxis(
