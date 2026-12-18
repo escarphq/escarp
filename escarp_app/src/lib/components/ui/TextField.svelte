@@ -47,7 +47,7 @@
 		<p id={hintId} class="hint">{hint}</p>
 	{/if}
 	{#if error}
-		<p id={errorId} class="error"><span class="error-cue">Fehler:</span> {error}</p>
+		<p id={errorId} class="error"><span class="error-cue">Error:</span> {error}</p>
 	{/if}
 </div>
 
