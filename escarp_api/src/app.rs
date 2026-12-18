@@ -7,11 +7,12 @@ use tower_http::{
 };
 use tracing::{Level, Span};
 
-use crate::{error::ApiError, health, state::AppState};
+use crate::{accounts, error::ApiError, health, state::AppState};
 
 pub fn build_router(state: AppState) -> Router {
     Router::new()
         .merge(health::routes())
+        .merge(accounts::routes())
         .fallback(respond_not_found)
         .layer(PropagateRequestIdLayer::x_request_id())
         .layer(
@@ -54,6 +55,7 @@ mod tests {
     use tower::ServiceExt;
 
     use super::*;
+    use crate::{client_ip::TrustedProxies, config::RegistrationConfig};
 
     const UNREACHABLE_DATABASE_URL: &str = "postgres://escarp@127.0.0.1:1/escarp";
 
@@ -62,7 +64,11 @@ mod tests {
             .acquire_timeout(Duration::from_secs(1))
             .connect_lazy(UNREACHABLE_DATABASE_URL)
             .unwrap();
-        build_router(AppState { db })
+        build_router(AppState::new(
+            db,
+            &RegistrationConfig::default(),
+            TrustedProxies::default(),
+        ))
     }
 
     async fn send_get(router: Router, path: &str) -> (StatusCode, Option<String>, Value) {

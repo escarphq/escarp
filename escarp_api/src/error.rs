@@ -1,8 +1,10 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 
+use std::{error::Error, time::Duration};
+
 use axum::{
     Json,
-    http::StatusCode,
+    http::{HeaderValue, StatusCode, header::RETRY_AFTER},
     response::{IntoResponse, Response},
 };
 use serde::Serialize;
@@ -15,13 +17,43 @@ pub enum ApiError {
     NotFound,
     #[error("the database is unavailable")]
     DatabaseUnavailable(#[source] sqlx::Error),
+    #[error("{message}")]
+    InvalidRequest { code: &'static str, message: String },
+    #[error("{message}")]
+    Conflict { code: &'static str, message: String },
+    #[error("too many requests, try again later")]
+    RateLimited { retry_after: Duration },
+    #[error("an internal error occurred")]
+    Internal(#[source] Box<dyn Error + Send + Sync>),
 }
 
 impl ApiError {
+    pub fn invalid_request(code: &'static str, message: impl ToString) -> Self {
+        Self::InvalidRequest {
+            code,
+            message: message.to_string(),
+        }
+    }
+
+    pub fn conflict(code: &'static str, message: impl ToString) -> Self {
+        Self::Conflict {
+            code,
+            message: message.to_string(),
+        }
+    }
+
+    pub fn internal(source: impl Error + Send + Sync + 'static) -> Self {
+        Self::Internal(Box::new(source))
+    }
+
     fn status(&self) -> StatusCode {
         match self {
             Self::NotFound => StatusCode::NOT_FOUND,
             Self::DatabaseUnavailable(_) => StatusCode::SERVICE_UNAVAILABLE,
+            Self::InvalidRequest { .. } => StatusCode::BAD_REQUEST,
+            Self::Conflict { .. } => StatusCode::CONFLICT,
+            Self::RateLimited { .. } => StatusCode::TOO_MANY_REQUESTS,
+            Self::Internal(_) => StatusCode::INTERNAL_SERVER_ERROR,
         }
     }
 
@@ -29,6 +61,9 @@ impl ApiError {
         match self {
             Self::NotFound => "not_found",
             Self::DatabaseUnavailable(_) => "database_unavailable",
+            Self::InvalidRequest { code, .. } | Self::Conflict { code, .. } => code,
+            Self::RateLimited { .. } => "rate_limited",
+            Self::Internal(_) => "internal_error",
         }
     }
 }
@@ -51,12 +86,51 @@ impl IntoResponse for ApiError {
             tracing::error!(error = ?self, "request failed");
         }
 
+        let retry_after = match &self {
+            Self::RateLimited { retry_after } => Some(retry_after_seconds(*retry_after)),
+            _ => None,
+        };
         let body = ErrorResponse {
             error: ErrorBody {
                 code: self.code(),
                 message: self.to_string(),
             },
         };
-        (status, Json(body)).into_response()
+
+        let mut response = (status, Json(body)).into_response();
+        if let Some(seconds) = retry_after {
+            response
+                .headers_mut()
+                .insert(RETRY_AFTER, HeaderValue::from(seconds));
+        }
+        response
+    }
+}
+
+fn retry_after_seconds(retry_after: Duration) -> u64 {
+    let seconds = retry_after.as_secs() + u64::from(retry_after.subsec_nanos() > 0);
+    seconds.max(1)
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn rounds_retry_after_up_to_whole_seconds() {
+        assert_eq!(retry_after_seconds(Duration::from_millis(1500)), 2);
+        assert_eq!(retry_after_seconds(Duration::from_secs(30)), 30);
+        assert_eq!(retry_after_seconds(Duration::ZERO), 1);
+    }
+
+    #[test]
+    fn rate_limited_responses_carry_retry_after() {
+        let response = ApiError::RateLimited {
+            retry_after: Duration::from_secs(42),
+        }
+        .into_response();
+
+        assert_eq!(response.status(), StatusCode::TOO_MANY_REQUESTS);
+        assert_eq!(response.headers()[RETRY_AFTER], "42");
     }
 }

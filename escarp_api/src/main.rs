@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 
-use std::{io, process::ExitCode};
+use std::{io, net::SocketAddr, process::ExitCode};
 
 use escarp_api::{app, config::Config, database, state::AppState, telemetry};
 use sqlx::migrate::MigrateError;
@@ -66,10 +66,15 @@ async fn run(config: Config) -> Result<(), StartupError> {
         .map_err(StartupError::Bind)?;
     tracing::info!(address = %config.bind_address, "escarp_api listening");
 
-    let served = axum::serve(listener, app::build_router(AppState { db: db.clone() }))
-        .with_graceful_shutdown(shutdown_signal())
-        .await
-        .map_err(StartupError::Serve);
+    let state = AppState::new(db.clone(), &config.registration, config.trusted_proxies);
+    let router = app::build_router(state);
+    let served = axum::serve(
+        listener,
+        router.into_make_service_with_connect_info::<SocketAddr>(),
+    )
+    .with_graceful_shutdown(shutdown_signal())
+    .await
+    .map_err(StartupError::Serve);
 
     db.close().await;
     served

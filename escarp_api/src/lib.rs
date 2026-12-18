@@ -2,9 +2,11 @@
 
 pub mod accounts;
 pub mod app;
+pub mod client_ip;
 pub mod config;
 pub mod database;
 mod error;
 mod health;
+mod rate_limit;
 pub mod state;
 pub mod telemetry;
