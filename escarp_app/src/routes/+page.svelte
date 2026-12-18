@@ -26,8 +26,7 @@
 	<div class="home">
 		{#if data.usingFixtures}
 			<FixturePreviewNotice>
-				The articles on this page are local sample data. Reading, search and accounts are not
-				available yet.
+				The articles on this page are local sample data. Reading and search are not available yet.
 			</FixturePreviewNotice>
 		{/if}
 

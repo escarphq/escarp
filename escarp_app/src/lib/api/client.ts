@@ -4,43 +4,65 @@ export type ApiFailure =
 	| { kind: 'error'; status: number; code: string; retryAfterSeconds: number | null }
 	| { kind: 'unreachable' };
 
-export type ApiResult = { ok: true } | { ok: false; failure: ApiFailure };
+export type ApiResult = { ok: true; body: unknown } | { ok: false; failure: ApiFailure };
 
 type ApiPath = `/api/v1/${string}`;
 
+interface ApiRequest {
+	method: 'GET' | 'POST';
+	payload?: unknown;
+	headers?: Record<string, string>;
+}
+
 const UNKNOWN_ERROR_CODE = 'unknown';
 
-export async function postApiJson(path: ApiPath, payload: unknown): Promise<ApiResult> {
+export function getApiJson(path: ApiPath): Promise<ApiResult> {
+	return sendApiRequest(path, { method: 'GET' });
+}
+
+export function postApiJson(
+	path: ApiPath,
+	payload?: unknown,
+	headers?: Record<string, string>
+): Promise<ApiResult> {
+	return sendApiRequest(path, { method: 'POST', payload, headers });
+}
+
+async function sendApiRequest(path: ApiPath, request: ApiRequest): Promise<ApiResult> {
+	const headers: Record<string, string> = { Accept: 'application/json', ...request.headers };
+	if (request.payload !== undefined) headers['Content-Type'] = 'application/json';
+
 	let response: Response;
 	try {
 		response = await fetch(path, {
-			method: 'POST',
-			headers: { 'Content-Type': 'application/json', Accept: 'application/json' },
-			body: JSON.stringify(payload)
+			method: request.method,
+			headers,
+			body: request.payload === undefined ? undefined : JSON.stringify(request.payload),
+			cache: 'no-store'
 		});
 	} catch {
 		return { ok: false, failure: { kind: 'unreachable' } };
 	}
 
-	if (response.ok) return { ok: true };
+	if (response.ok) return { ok: true, body: await readBody(response) };
 
 	return {
 		ok: false,
 		failure: {
 			kind: 'error',
 			status: response.status,
-			code: await readErrorCode(response),
+			code: extractErrorCode(await readBody(response)) ?? UNKNOWN_ERROR_CODE,
 			retryAfterSeconds: readRetryAfterSeconds(response.headers)
 		}
 	};
 }
 
-async function readErrorCode(response: Response): Promise<string> {
+async function readBody(response: Response): Promise<unknown> {
+	if (!response.headers.get('Content-Type')?.includes('application/json')) return null;
 	try {
-		const body: unknown = await response.json();
-		return extractErrorCode(body) ?? UNKNOWN_ERROR_CODE;
+		return (await response.json()) as unknown;
 	} catch {
-		return UNKNOWN_ERROR_CODE;
+		return null;
 	}
 }
 
