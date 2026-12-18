@@ -1,25 +1,41 @@
 /* SPDX-License-Identifier: AGPL-3.0-only */
 
+/* light-dark() resolves where a custom property is declared, so every theme scope redeclares colors. */
+:root,
+[data-theme] {
+	--color-background: light-dark(#fafcfe, #0e1114);
+	--color-surface: light-dark(#ffffff, #191c20);
+	--color-surface-muted: light-dark(#f0f4f8, #24292f);
+	--color-text: light-dark(#161b22, #f0f2f4);
+	--color-text-muted: light-dark(#4f565f, #afb5bc);
+	--color-border: light-dark(#dde2e6, #2d3135);
+	--color-control-border: light-dark(#778390, #89939d);
+	--color-accent: light-dark(#006697, #5ab8df);
+	--color-accent-hover: light-dark(#004c73, #92d8f7);
+	--color-on-accent: light-dark(#ffffff, #121d24);
+	--color-focus-ring: light-dark(#006697, #5ab8df);
+	--color-danger: light-dark(#b33736, #f28881);
+	--color-success: light-dark(#006e3b, #63d18f);
+	--color-warning: light-dark(#8a5600, #edbb64);
+	--color-brand: #ff5c2b;
+	--color-brand-text: light-dark(#c2410c, #ff7a4f);
+	--color-action: #c2410c;
+	--color-action-hover: light-dark(#a5360a, #ad3a0b);
+	--color-on-action: #ffffff;
+}
+
 :root {
 	color-scheme: light dark;
 
-	--color-background: light-dark(oklch(98.4% 0.004 85), oklch(17.5% 0.008 255));
-	--color-surface: light-dark(oklch(100% 0 0), oklch(21.5% 0.009 255));
-	--color-surface-muted: light-dark(oklch(95.5% 0.006 85), oklch(25% 0.01 255));
-	--color-text: light-dark(oklch(22% 0.012 255), oklch(93% 0.006 85));
-	--color-text-muted: light-dark(oklch(46% 0.012 255), oklch(72% 0.01 85));
-	--color-border: light-dark(oklch(88% 0.008 85), oklch(32% 0.012 255));
-	--color-accent: light-dark(oklch(46% 0.11 250), oklch(76% 0.1 250));
-	--color-accent-hover: light-dark(oklch(39% 0.12 250), oklch(83% 0.09 250));
-	--color-on-accent: light-dark(oklch(98.4% 0.004 85), oklch(17.5% 0.008 255));
-	--color-focus-ring: light-dark(oklch(56% 0.16 250), oklch(80% 0.12 250));
-	--color-danger: light-dark(oklch(50% 0.17 27), oklch(74% 0.14 27));
-	--color-success: light-dark(oklch(48% 0.11 150), oklch(76% 0.12 150));
-
 	--font-family-sans:
-		system-ui, -apple-system, 'Segoe UI', Roboto, 'Helvetica Neue', Arial, sans-serif;
+		'Radio Canada Big', system-ui, -apple-system, 'Segoe UI', Roboto, 'Helvetica Neue', Arial,
+		sans-serif;
+	--font-family-reading:
+		'Radio Canada', system-ui, -apple-system, 'Segoe UI', Roboto, 'Helvetica Neue', Arial,
+		sans-serif;
 	--font-family-serif: 'Iowan Old Style', 'Palatino Linotype', Palatino, Charter, Georgia, serif;
-	--font-family-mono: ui-monospace, 'Cascadia Code', 'SF Mono', Menlo, Consolas, monospace;
+	--font-family-mono:
+		'JetBrains Mono', ui-monospace, 'Cascadia Code', 'SF Mono', Menlo, Consolas, monospace;
 
 	--font-size-xs: 0.75rem;
 	--font-size-sm: 0.875rem;
@@ -29,6 +45,8 @@
 	--font-size-2xl: 1.75rem;
 	--font-size-3xl: 2.25rem;
 	--font-size-4xl: 3rem;
+	--font-size-reading: 1.0625rem;
+	--font-size-title: 2.5rem;
 
 	--font-weight-regular: 400;
 	--font-weight-medium: 500;
@@ -52,6 +70,7 @@
 
 	--measure-reading: 68ch;
 	--width-content: 72rem;
+	--size-control: 2.5rem;
 
 	--border-width-thin: 1px;
 	--border-width-thick: 2px;
@@ -77,4 +96,21 @@
 		--duration-normal: 0ms;
 		--duration-slow: 0ms;
 	}
+}
+
+[data-theme='light'] {
+	color-scheme: light;
+}
+
+[data-theme='dark'] {
+	color-scheme: dark;
+}
+
+[data-theme='system'] {
+	color-scheme: light dark;
+}
+
+[data-theme]:not(:root) {
+	color: var(--color-text);
+	background-color: var(--color-background);
 }

@@ -66,3 +66,10 @@ a:hover {
 	outline: var(--border-width-thick) solid var(--color-focus-ring);
 	outline-offset: var(--border-width-thick);
 }
+
+code,
+kbd,
+samp,
+pre {
+	font-family: var(--font-family-mono);
+}

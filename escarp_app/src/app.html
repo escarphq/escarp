@@ -4,6 +4,20 @@
 		<meta charset="utf-8" />
 		<meta name="viewport" content="width=device-width, initial-scale=1" />
 		<meta name="text-scale" content="scale" />
+		<script>
+			// Keep in sync with src/lib/styles/theme.ts.
+			{
+				let storedTheme = null;
+				try {
+					storedTheme = localStorage.getItem('escarp-theme');
+				} catch {
+					storedTheme = null;
+				}
+				if (storedTheme === 'light' || storedTheme === 'dark') {
+					document.documentElement.dataset.theme = storedTheme;
+				}
+			}
+		</script>
 		%sveltekit.head%
 	</head>
 	<body data-sveltekit-preload-data="hover">
