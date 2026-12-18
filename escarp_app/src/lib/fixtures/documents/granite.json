@@ -1,0 +1,559 @@
+{
+	"schema": 1,
+	"root": "01a28861-2eb4-7eae-969b-b9d355036e99",
+	"nodes": {
+		"01a28861-2eb4-7eae-969b-b9d355036e99": {
+			"children": [
+				"01a28861-2eb7-7ded-a836-977dc9ed64f4",
+				"01a28861-2eb5-783e-8b9e-a654bbb9df43",
+				"01a28861-2eb6-7e1b-8c15-51e25f3e7d10",
+				"01a28861-2ebb-7e9b-89f5-aa60ac9a5198",
+				"01a28861-2ebd-7146-bb53-cdbaba51601a",
+				"01a28861-2ebe-7c57-900e-d9d692aa1c70",
+				"01a28861-2ec4-7b49-9147-0a76712c5c6c",
+				"01a28861-2eca-75b1-b8de-4d6748fa5188",
+				"01a28861-2ed1-7deb-962a-7318724651f7",
+				"01a28861-2ed0-7119-a1cf-9e66fe54638d",
+				"01a28861-2eda-7bb5-8e82-faee10dafef0"
+			],
+			"type": "article"
+		},
+		"01a28861-2eb5-783e-8b9e-a654bbb9df43": {
+			"fill": "#c2410c24",
+			"frames": {
+				"wide": {
+					"height": 360,
+					"width": 360,
+					"x": 800,
+					"y": 24,
+					"z": 0
+				}
+			},
+			"shape": "ellipse",
+			"type": "shape"
+		},
+		"01a28861-2eb6-7e1b-8c15-51e25f3e7d10": {
+			"fill": "#c2410c",
+			"frames": {
+				"wide": {
+					"height": 8,
+					"width": 96,
+					"x": 64,
+					"y": 72,
+					"z": 1
+				}
+			},
+			"shape": "rectangle",
+			"type": "shape"
+		},
+		"01a28861-2eb7-7ded-a836-977dc9ed64f4": {
+			"content": [
+				{
+					"text": "Granite",
+					"type": "text"
+				}
+			],
+			"frames": {
+				"wide": {
+					"height": 72,
+					"width": 600,
+					"x": 64,
+					"y": 96,
+					"z": 2
+				}
+			},
+			"type": "heading"
+		},
+		"01a28861-2ebb-7e9b-89f5-aa60ac9a5198": {
+			"blocks": [
+				{
+					"content": [
+						{
+							"text": "Granite is a coarse-grained intrusive igneous rock composed mainly of quartz, alkali feldspar and plagioclase. It forms when magma cools slowly deep below the surface of the Earth, which allows mineral grains large enough to be seen with the naked eye to grow.",
+							"type": "text"
+						},
+						{
+							"id": "01a28861-2eb8-7efc-a726-b4475181b4d8",
+							"sources": ["01a28861-2eb9-722c-be6b-d2eddf83c722"],
+							"type": "citation"
+						}
+					],
+					"id": "01a28861-2eba-7d34-880e-31973429caf9",
+					"type": "paragraph"
+				}
+			],
+			"frames": {
+				"wide": {
+					"height": 300,
+					"width": 600,
+					"x": 64,
+					"y": 184,
+					"z": 2
+				}
+			},
+			"type": "text"
+		},
+		"01a28861-2ebd-7146-bb53-cdbaba51601a": {
+			"alt": "A weathered slab of reddish granite lying in grass",
+			"caption": [
+				{
+					"text": "A weathered slab of red granite",
+					"type": "text"
+				}
+			],
+			"frames": {
+				"wide": {
+					"height": 330,
+					"rotation": -3,
+					"width": 380,
+					"x": 760,
+					"y": 96,
+					"z": 3
+				}
+			},
+			"media": "01a28861-2ebc-7923-8300-5ee6bcd9d393",
+			"type": "figure"
+		},
+		"01a28861-2ebe-7c57-900e-d9d692aa1c70": {
+			"fill": "#00669724",
+			"frames": {
+				"wide": {
+					"height": 300,
+					"width": 380,
+					"x": 784,
+					"y": 548,
+					"z": 1
+				}
+			},
+			"shape": "rectangle",
+			"type": "shape"
+		},
+		"01a28861-2ec4-7b49-9147-0a76712c5c6c": {
+			"entries": [
+				{
+					"id": "01a28861-2ebf-7577-b622-1da4ee0c70fc",
+					"label": [
+						{
+							"text": "Rock type",
+							"type": "text"
+						}
+					],
+					"value": [
+						{
+							"text": "Intrusive igneous",
+							"type": "text"
+						}
+					]
+				},
+				{
+					"id": "01a28861-2ec0-7f4a-b6e2-9e506191c4c5",
+					"label": [
+						{
+							"text": "Grain size",
+							"type": "text"
+						}
+					],
+					"value": [
+						{
+							"text": "Coarse",
+							"type": "text"
+						}
+					]
+				},
+				{
+					"id": "01a28861-2ec1-7f0d-a873-c30bf77fbc78",
+					"label": [
+						{
+							"text": "Essential minerals",
+							"type": "text"
+						}
+					],
+					"value": [
+						{
+							"text": "Quartz, alkali feldspar, plagioclase",
+							"type": "text"
+						}
+					]
+				},
+				{
+					"id": "01a28861-2ec2-7abb-b257-e194b0efda37",
+					"label": [
+						{
+							"text": "Common minor minerals",
+							"type": "text"
+						}
+					],
+					"value": [
+						{
+							"text": "Biotite, muscovite, hornblende",
+							"type": "text"
+						}
+					]
+				},
+				{
+					"id": "01a28861-2ec3-75ac-ae30-e55d7477f0b9",
+					"label": [
+						{
+							"text": "Typical colours",
+							"type": "text"
+						}
+					],
+					"value": [
+						{
+							"text": "Grey, pink, red",
+							"type": "text"
+						}
+					]
+				}
+			],
+			"frames": {
+				"wide": {
+					"height": 300,
+					"width": 380,
+					"x": 760,
+					"y": 524,
+					"z": 2
+				}
+			},
+			"type": "facts"
+		},
+		"01a28861-2ec5-77a9-918a-3808db3f0725": {
+			"content": [
+				{
+					"text": "Composition",
+					"type": "text"
+				}
+			],
+			"frames": {
+				"wide": {
+					"height": 48,
+					"width": 600,
+					"x": 64,
+					"y": 520,
+					"z": 2
+				}
+			},
+			"type": "heading"
+		},
+		"01a28861-2ec9-7343-aaa8-56ef0564a986": {
+			"blocks": [
+				{
+					"content": [
+						{
+							"text": "In the classification of the ",
+							"type": "text"
+						},
+						{
+							"marks": [
+								{
+									"href": "https://www.iugs.org/",
+									"type": "link"
+								}
+							],
+							"text": "International Union of Geological Sciences",
+							"type": "text"
+						},
+						{
+							"text": ", a plutonic rock is a granite when quartz (SiO",
+							"type": "text"
+						},
+						{
+							"marks": [
+								{
+									"type": "subscript"
+								}
+							],
+							"text": "2",
+							"type": "text"
+						},
+						{
+							"text": ") makes up 20 to 60 per cent of its quartz and feldspar, and plagioclase accounts for 10 to 65 per cent of its feldspar.",
+							"type": "text"
+						},
+						{
+							"id": "01a28861-2ec6-72be-bff2-eda5837fdef6",
+							"sources": ["01a28861-2ec7-703e-9eaf-eb9632248ae1"],
+							"type": "citation"
+						},
+						{
+							"text": " Biotite, muscovite and hornblende are common minor minerals. Pink and red granites owe their colour mainly to alkali feldspar.",
+							"type": "text"
+						}
+					],
+					"id": "01a28861-2ec8-7e53-af99-fa6d4bcced22",
+					"type": "paragraph"
+				}
+			],
+			"frames": {
+				"wide": {
+					"height": 380,
+					"width": 600,
+					"x": 64,
+					"y": 584,
+					"z": 2
+				}
+			},
+			"type": "text"
+		},
+		"01a28861-2eca-75b1-b8de-4d6748fa5188": {
+			"children": ["01a28861-2ec5-77a9-918a-3808db3f0725", "01a28861-2ec9-7343-aaa8-56ef0564a986"],
+			"type": "section"
+		},
+		"01a28861-2ecb-725e-a6a1-4c4c3c688fa2": {
+			"content": [
+				{
+					"text": "Origin",
+					"type": "text"
+				}
+			],
+			"frames": {
+				"wide": {
+					"height": 48,
+					"width": 600,
+					"x": 64,
+					"y": 1040,
+					"z": 2
+				}
+			},
+			"type": "heading"
+		},
+		"01a28861-2ecf-79d1-b774-f7d8a5e1c91a": {
+			"blocks": [
+				{
+					"content": [
+						{
+							"text": "Granitic magma forms mainly by partial melting of the continental crust. Chappell and White distinguished ",
+							"type": "text"
+						},
+						{
+							"marks": [
+								{
+									"type": "emphasis"
+								}
+							],
+							"text": "I-type",
+							"type": "text"
+						},
+						{
+							"text": " granites, derived from igneous source rocks, from ",
+							"type": "text"
+						},
+						{
+							"marks": [
+								{
+									"type": "emphasis"
+								}
+							],
+							"text": "S-type",
+							"type": "text"
+						},
+						{
+							"text": " granites, derived from sedimentary source rocks.",
+							"type": "text"
+						},
+						{
+							"id": "01a28861-2ecc-74bd-a9de-33a4bf574b79",
+							"sources": ["01a28861-2ecd-7ce7-8075-3244dbf917f1"],
+							"type": "citation"
+						}
+					],
+					"id": "01a28861-2ece-7f00-a8af-23a824a2e1e4",
+					"type": "paragraph"
+				}
+			],
+			"frames": {
+				"wide": {
+					"height": 320,
+					"width": 600,
+					"x": 64,
+					"y": 1104,
+					"z": 2
+				}
+			},
+			"type": "text"
+		},
+		"01a28861-2ed0-7119-a1cf-9e66fe54638d": {
+			"children": ["01a28861-2ecb-725e-a6a1-4c4c3c688fa2", "01a28861-2ecf-79d1-b774-f7d8a5e1c91a"],
+			"type": "section"
+		},
+		"01a28861-2ed1-7deb-962a-7318724651f7": {
+			"fill": "#c2410c",
+			"frames": {
+				"wide": {
+					"height": 4,
+					"width": 380,
+					"x": 760,
+					"y": 1016,
+					"z": 1
+				}
+			},
+			"shape": "rectangle",
+			"type": "shape"
+		},
+		"01a28861-2ed2-7756-a3db-98fd5ea063d6": {
+			"content": [
+				{
+					"text": "Uses",
+					"type": "text"
+				}
+			],
+			"frames": {
+				"wide": {
+					"height": 48,
+					"width": 380,
+					"x": 760,
+					"y": 1040,
+					"z": 2
+				}
+			},
+			"type": "heading"
+		},
+		"01a28861-2ed9-73c3-9534-a4694d1e678a": {
+			"blocks": [
+				{
+					"content": [
+						{
+							"text": "Granite is hard and resists weathering, which has made it a widespread building and monument stone.",
+							"type": "text"
+						},
+						{
+							"id": "01a28861-2ed3-7d71-b53b-6e4cffc76628",
+							"sources": ["01a28861-2eb9-722c-be6b-d2eddf83c722"],
+							"type": "citation"
+						}
+					],
+					"id": "01a28861-2ed4-7a27-ac27-7e76527f31e8",
+					"type": "paragraph"
+				},
+				{
+					"id": "01a28861-2ed5-7250-b23d-b96efb6fb711",
+					"items": [
+						{
+							"content": [
+								{
+									"text": "Building and paving stone",
+									"type": "text"
+								}
+							],
+							"id": "01a28861-2ed6-706d-b505-d23504e9c513"
+						},
+						{
+							"content": [
+								{
+									"text": "Monuments and memorials",
+									"type": "text"
+								}
+							],
+							"id": "01a28861-2ed7-70e2-bf70-adf09577a173"
+						},
+						{
+							"content": [
+								{
+									"text": "Flooring and worktops",
+									"type": "text"
+								}
+							],
+							"id": "01a28861-2ed8-7e03-a1e9-b540ff1601c9"
+						}
+					],
+					"ordered": false,
+					"type": "list"
+				}
+			],
+			"frames": {
+				"wide": {
+					"height": 320,
+					"width": 380,
+					"x": 760,
+					"y": 1104,
+					"z": 2
+				}
+			},
+			"type": "text"
+		},
+		"01a28861-2eda-7bb5-8e82-faee10dafef0": {
+			"children": ["01a28861-2ed2-7756-a3db-98fd5ea063d6", "01a28861-2ed9-73c3-9534-a4694d1e678a"],
+			"type": "section"
+		}
+	},
+	"sources": {
+		"01a28861-2eb9-722c-be6b-d2eddf83c722": {
+			"csl": {
+				"URL": "https://www.britannica.com/science/granite",
+				"accessed": {
+					"date-parts": [[2026, 12, 18]]
+				},
+				"container-title": "Encyclopædia Britannica",
+				"title": "Granite",
+				"type": "entry-encyclopedia"
+			}
+		},
+		"01a28861-2ec7-703e-9eaf-eb9632248ae1": {
+			"csl": {
+				"DOI": "10.1017/CBO9780511535581",
+				"edition": "2",
+				"editor": [
+					{
+						"family": "Le Maitre",
+						"given": "R. W."
+					}
+				],
+				"issued": {
+					"date-parts": [[2002]]
+				},
+				"publisher": "Cambridge University Press",
+				"publisher-place": "Cambridge",
+				"title": "Igneous Rocks: A Classification and Glossary of Terms",
+				"type": "book"
+			}
+		},
+		"01a28861-2ecd-7ce7-8075-3244dbf917f1": {
+			"csl": {
+				"DOI": "10.1046/j.1440-0952.2001.00882.x",
+				"author": [
+					{
+						"family": "Chappell",
+						"given": "B. W."
+					},
+					{
+						"family": "White",
+						"given": "A. J. R."
+					}
+				],
+				"container-title": "Australian Journal of Earth Sciences",
+				"issue": "4",
+				"issued": {
+					"date-parts": [[2001]]
+				},
+				"page": "489–499",
+				"title": "Two contrasting granite types: 25 years later",
+				"type": "article-journal",
+				"volume": "48"
+			}
+		},
+		"01a28861-2edb-7104-9dc0-61e018df2e4b": {
+			"csl": {
+				"author": [
+					{
+						"family": "Pitcher",
+						"given": "W. S."
+					}
+				],
+				"edition": "2",
+				"issued": {
+					"date-parts": [[1997]]
+				},
+				"publisher": "Chapman & Hall",
+				"publisher-place": "London",
+				"title": "The Nature and Origin of Granite",
+				"type": "book"
+			}
+		}
+	},
+	"layouts": {
+		"wide": {
+			"height": 1480,
+			"width": 1200
+		}
+	}
+}

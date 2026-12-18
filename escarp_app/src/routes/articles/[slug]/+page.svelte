@@ -6,23 +6,42 @@
 	import ArticleFigure from '#lib/features/articles/ArticleFigure.svelte';
 	import FixturePreviewNotice from '#lib/features/articles/FixturePreviewNotice.svelte';
 	import SubjectLabel from '#lib/features/articles/SubjectLabel.svelte';
-	import ArticlePreview from '#lib/features/article-preview/ArticlePreview.svelte';
+	import { hasFreeLayout } from '#lib/features/documents/layout.ts';
+	import type { AssetId } from '#lib/features/documents/types.ts';
+	import ArticleDocument from '#lib/features/reader/ArticleDocument.svelte';
+	import ReaderViewToggle from '#lib/features/reader/ReaderViewToggle.svelte';
 
 	let { data }: PageProps = $props();
+
+	let readerView = $state(false);
+
+	const article = $derived(data.article);
+	const hasDesignedLayout = $derived(
+		article !== undefined && hasFreeLayout(article.document.layouts)
+	);
+
+	function resolveMedia(assetId: AssetId) {
+		return article?.media[assetId];
+	}
 </script>
 
 <svelte:head>
 	<meta name="description" content={data.summary.description} />
 </svelte:head>
 
-{#if data.previewDocument}
+{#if article}
 	<PageLayout title={data.summary.title}>
 		<div class="article-page">
 			<FixturePreviewNotice>
-				Temporary article preview with local sample content and a provisional layout. Article
-				rendering, editing and revision history are not available yet.
+				This article uses local sample content. Editing and revision history are not available yet.
 			</FixturePreviewNotice>
-			<ArticlePreview summary={data.summary} document={data.previewDocument} />
+			<div class="article-toolbar">
+				<SubjectLabel subject={data.summary.subject} />
+				{#if hasDesignedLayout}
+					<ReaderViewToggle bind:pressed={readerView} />
+				{/if}
+			</div>
+			<ArticleDocument document={article.document} {resolveMedia} {readerView} />
 		</div>
 	</PageLayout>
 {:else}
@@ -49,6 +68,14 @@
 	.article-page {
 		display: grid;
 		gap: var(--space-5);
+	}
+
+	.article-toolbar {
+		display: flex;
+		flex-wrap: wrap;
+		align-items: center;
+		justify-content: space-between;
+		gap: var(--space-3);
 	}
 
 	.preview {

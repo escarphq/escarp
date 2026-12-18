@@ -1,0 +1,164 @@
+/* SPDX-License-Identifier: AGPL-3.0-only */
+
+.article-document {
+	--document-contents-size: 12rem;
+	--document-aside-size: 18rem;
+
+	container: article-document / inline-size;
+}
+
+.article-document .contents {
+	display: none;
+}
+
+.article-document .canvas {
+	position: relative;
+	isolation: isolate;
+	display: flow-root;
+}
+
+.article-document .frame {
+	display: block;
+	margin-block-end: var(--space-4);
+}
+
+.article-document .frame-heading {
+	display: flow-root;
+	margin-block: var(--space-6) var(--space-3);
+}
+
+.article-document .canvas > :where(.frame-heading:first-child) {
+	margin-block-start: 0;
+	margin-block-end: var(--space-5);
+}
+
+.article-document .frame-text {
+	max-inline-size: var(--measure-reading);
+}
+
+.article-document .frame-aside {
+	display: grid;
+	margin-block-end: var(--space-5);
+}
+
+.article-document .frame-decoration {
+	display: none;
+}
+
+@container article-document (width >= 40rem) {
+	.article-document .frame-aside {
+		float: inline-end;
+		clear: inline-end;
+		inline-size: var(--document-aside-size);
+		margin-inline-start: var(--space-5);
+	}
+}
+
+@container article-document (width >= 64rem) {
+	.article-document .document-layout {
+		display: flex;
+		align-items: flex-start;
+		gap: var(--space-7);
+	}
+
+	.article-document .contents {
+		position: sticky;
+		inset-block-start: var(--space-5);
+		display: block;
+		flex: none;
+		inline-size: var(--document-contents-size);
+	}
+
+	.article-document .article {
+		flex: 1;
+		min-inline-size: 0;
+	}
+}
+
+@container article-document (width < 40rem) {
+	.article-document .free-compact {
+		--canvas-unit: calc(100cqi / var(--compact-canvas-width));
+		--canvas-scale: tan(atan2(var(--canvas-unit), 1px));
+	}
+
+	.article-document .free-compact .canvas {
+		aspect-ratio: var(--compact-canvas-width) / var(--compact-canvas-height);
+	}
+
+	.article-document .free-compact .frame {
+		position: absolute;
+		top: calc(var(--compact-y) * var(--canvas-unit));
+		left: calc(var(--compact-x) * var(--canvas-unit));
+		z-index: var(--compact-z);
+		width: calc(var(--compact-width) * var(--canvas-unit));
+		max-width: none;
+		min-height: calc(var(--compact-height) * var(--canvas-unit));
+		margin: 0;
+		rotate: calc(var(--compact-rotation) * 1deg);
+	}
+
+	.article-document .free-compact .frame-decoration {
+		display: grid;
+		height: calc(var(--compact-height) * var(--canvas-unit));
+	}
+}
+
+@container article-document (40rem <= width < 64rem) {
+	.article-document .free-medium {
+		--canvas-unit: calc(100cqi / var(--medium-canvas-width));
+		--canvas-scale: tan(atan2(var(--canvas-unit), 1px));
+	}
+
+	.article-document .free-medium .canvas {
+		aspect-ratio: var(--medium-canvas-width) / var(--medium-canvas-height);
+	}
+
+	.article-document .free-medium .frame {
+		position: absolute;
+		top: calc(var(--medium-y) * var(--canvas-unit));
+		left: calc(var(--medium-x) * var(--canvas-unit));
+		z-index: var(--medium-z);
+		width: calc(var(--medium-width) * var(--canvas-unit));
+		max-width: none;
+		min-height: calc(var(--medium-height) * var(--canvas-unit));
+		margin: 0;
+		rotate: calc(var(--medium-rotation) * 1deg);
+	}
+
+	.article-document .free-medium .frame-decoration {
+		display: grid;
+		height: calc(var(--medium-height) * var(--canvas-unit));
+	}
+}
+
+@container article-document (width >= 64rem) {
+	.article-document .free-wide .contents {
+		display: none;
+	}
+
+	.article-document .free-wide {
+		--canvas-unit: calc(100cqi / var(--wide-canvas-width));
+		--canvas-scale: tan(atan2(var(--canvas-unit), 1px));
+	}
+
+	.article-document .free-wide .canvas {
+		aspect-ratio: var(--wide-canvas-width) / var(--wide-canvas-height);
+	}
+
+	.article-document .free-wide .frame {
+		position: absolute;
+		top: calc(var(--wide-y) * var(--canvas-unit));
+		left: calc(var(--wide-x) * var(--canvas-unit));
+		z-index: var(--wide-z);
+		width: calc(var(--wide-width) * var(--canvas-unit));
+		max-width: none;
+		min-height: calc(var(--wide-height) * var(--canvas-unit));
+		margin: 0;
+		rotate: calc(var(--wide-rotation) * 1deg);
+	}
+
+	.article-document .free-wide .frame-decoration {
+		display: grid;
+		height: calc(var(--wide-height) * var(--canvas-unit));
+	}
+}

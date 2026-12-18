@@ -1,0 +1,28 @@
+<!-- SPDX-License-Identifier: AGPL-3.0-only -->
+<script lang="ts">
+	import { isShapeKind, resolveShapeFill } from '#lib/features/documents/shapes.ts';
+	import type { ShapeNode } from '#lib/features/documents/types.ts';
+	import type { NodeProps } from '../context.ts';
+	import Frame from '../Frame.svelte';
+
+	let { node, context }: NodeProps<ShapeNode> = $props();
+
+	const fill = $derived(resolveShapeFill(node.fill));
+	const shape = $derived(isShapeKind(node.shape) ? node.shape : undefined);
+</script>
+
+{#if fill && shape}
+	<Frame frames={node.frames} layouts={context.layouts} kind="decoration">
+		<div class={['shape', shape]} style:--shape-fill={fill}></div>
+	</Frame>
+{/if}
+
+<style>
+	.shape {
+		background-color: var(--shape-fill);
+	}
+
+	.ellipse {
+		border-radius: 50%;
+	}
+</style>
