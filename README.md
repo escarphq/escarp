@@ -1,8 +1,6 @@
 <p align="center">
-  <picture>
-    <source media="(prefers-color-scheme: dark)" srcset=".github/assets/banner-dark.svg">
-    <img src=".github/assets/banner-light.svg" alt="Escarp. Every documentable subject has a place." width="100%">
-  </picture>
+  <img src=".github/assets/banner-light.svg#gh-light-mode-only" alt="Escarp. Every documentable subject has a place." width="100%">
+  <img src=".github/assets/banner-dark.svg#gh-dark-mode-only" alt="Escarp. Every documentable subject has a place." width="100%">
 </p>
 
 <p align="center">
