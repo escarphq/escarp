@@ -22,7 +22,7 @@
 />
 
 <PageLayout title={article.title}>
-	<ArticleReader {article} active="article">
+	<ArticleReader {article} media={data.media} active="article">
 		{#snippet footer()}
 			<p>
 				Last edited on

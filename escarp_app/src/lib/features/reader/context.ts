@@ -14,7 +14,7 @@ import type {
 	NodeId,
 	SourceId
 } from '#lib/features/documents/types.ts';
-import type { MediaResolver } from './media.ts';
+import type { MediaProblemResolver, MediaResolver } from './media.ts';
 
 export interface RenderContext {
 	document: ArticleDocument;
@@ -23,6 +23,7 @@ export interface RenderContext {
 	citationNumbers: ReadonlyMap<SourceId, number>;
 	layouts: ResolvedLayouts;
 	resolveMedia: MediaResolver;
+	describeMediaProblem: MediaProblemResolver;
 	priorityFigureId: NodeId | undefined;
 }
 
@@ -34,7 +35,8 @@ export interface NodeProps<Node extends DocumentNode = DocumentNode> {
 
 export function createRenderContext(
 	document: ArticleDocument,
-	resolveMedia: MediaResolver
+	resolveMedia: MediaResolver,
+	describeMediaProblem: MediaProblemResolver = () => undefined
 ): RenderContext {
 	const tree = buildDocumentTree(document);
 	const readingOrder = listReadingOrder(document, tree);
@@ -45,6 +47,7 @@ export function createRenderContext(
 		citationNumbers: numberCitedSources(document, readingOrder),
 		layouts: resolveLayouts(document.nodes[document.root]),
 		resolveMedia,
+		describeMediaProblem,
 		priorityFigureId: readingOrder.find((id) => document.nodes[id].type === 'figure')
 	};
 }

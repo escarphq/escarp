@@ -109,6 +109,12 @@
 		rotate: calc(var(--compact-rotation) * 1deg);
 	}
 
+	.article-document .free-compact .frame-aside img {
+		max-inline-size: 100%;
+		aspect-ratio: auto;
+		contain: size;
+	}
+
 	.article-document .free-compact .frame-decoration {
 		display: grid;
 		height: calc(var(--compact-height) * var(--canvas-unit));
@@ -147,6 +153,12 @@
 		margin-top: calc(var(--medium-y) * var(--canvas-unit));
 		margin-left: calc(var(--medium-x) * var(--canvas-unit));
 		rotate: calc(var(--medium-rotation) * 1deg);
+	}
+
+	.article-document .free-medium .frame-aside img {
+		max-inline-size: 100%;
+		aspect-ratio: auto;
+		contain: size;
 	}
 
 	.article-document .free-medium .frame-decoration {
@@ -191,6 +203,12 @@
 		margin-top: calc(var(--wide-y) * var(--canvas-unit));
 		margin-left: calc(var(--wide-x) * var(--canvas-unit));
 		rotate: calc(var(--wide-rotation) * 1deg);
+	}
+
+	.article-document .free-wide .frame-aside img {
+		max-inline-size: 100%;
+		aspect-ratio: auto;
+		contain: size;
 	}
 
 	.article-document .free-wide .frame-decoration {
