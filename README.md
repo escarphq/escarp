@@ -13,6 +13,8 @@ Implemented:
 
 - API service with configuration, structured logging and health endpoints
 - PostgreSQL connection with migrations applied at startup
+- Persistence for identities, user accounts, profiles and email addresses
+  (no registration or login yet)
 - Web application foundation with shared design tokens
 - Docker Compose development environment and CI
 
@@ -89,6 +91,10 @@ pnpm check
 pnpm lint
 pnpm build
 ```
+
+The Rust tests need a running PostgreSQL server and `DATABASE_URL`, for
+example through `docker compose up -d postgres` and the values from
+`.env.example`. Each database test runs in its own temporary database.
 
 ## License
 
