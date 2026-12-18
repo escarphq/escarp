@@ -58,6 +58,8 @@
 	--line-height-normal: 1.5;
 	--line-height-reading: 1.7;
 
+	--letter-spacing-tight: -0.02em;
+
 	--space-1: 0.25rem;
 	--space-2: 0.5rem;
 	--space-3: 0.75rem;
@@ -71,6 +73,16 @@
 	--measure-reading: 68ch;
 	--width-content: 72rem;
 	--size-control: 2.5rem;
+	--size-control-sm: 2rem;
+	--size-control-lg: 3rem;
+	--size-icon: 1.125rem;
+	--size-icon-lg: 1.25rem;
+	--size-header: 4rem;
+	--size-drawer: 20rem;
+	--size-header-search: 22rem;
+	--size-thumbnail: 4rem;
+
+	--layer-overlay: 100;
 
 	--border-width-thin: 1px;
 	--border-width-thick: 2px;
@@ -82,6 +94,7 @@
 
 	--shadow-sm: 0 1px 2px oklch(0% 0 0 / 0.06);
 	--shadow-md: 0 4px 12px oklch(0% 0 0 / 0.08);
+	--color-backdrop: oklch(0% 0 0 / 0.5);
 
 	--duration-fast: 120ms;
 	--duration-normal: 200ms;

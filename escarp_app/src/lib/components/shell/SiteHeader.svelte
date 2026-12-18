@@ -1,0 +1,148 @@
+<!-- SPDX-License-Identifier: AGPL-3.0-only -->
+<script lang="ts">
+	import { Menu, Search } from '@lucide/svelte';
+	import { resolve } from '$app/paths';
+	import { page } from '$app/state';
+	import Wordmark from '#lib/components/ui/Wordmark.svelte';
+	import SearchForm from '#lib/features/search/SearchForm.svelte';
+	import AccountLinks from './AccountLinks.svelte';
+	import IconButton from './IconButton.svelte';
+	import MobileNavigation from './MobileNavigation.svelte';
+	import NavigationList from './NavigationList.svelte';
+
+	const drawerId = $props.id();
+
+	let drawerOpen = $state(false);
+
+	const isHome = $derived(page.url.pathname === resolve('/'));
+	// The homepage and the search page already lead with the wordmark or a prominent search field.
+	const showsSearch = $derived(!isHome && page.url.pathname !== resolve('/search'));
+</script>
+
+<header class="site-header">
+	<div class="inner">
+		{#if !isHome}
+			<a class="brand" href={resolve('/')} aria-label="Escarp home">
+				<Wordmark aria-hidden="true" />
+			</a>
+		{/if}
+		<nav class="primary-navigation" aria-label="Main">
+			<NavigationList />
+		</nav>
+		<div class="tools">
+			{#if showsSearch}
+				<div class="search">
+					<SearchForm variant="compact" landmarkLabel="Global search" />
+				</div>
+				<a class="search-link" href={resolve('/search')} aria-label="Search">
+					<Search aria-hidden="true" />
+				</a>
+			{/if}
+			<div class="account">
+				<AccountLinks />
+			</div>
+			<IconButton
+				class="menu-button"
+				label="Open menu"
+				aria-expanded={drawerOpen}
+				aria-controls={drawerId}
+				onclick={() => (drawerOpen = true)}
+			>
+				<Menu aria-hidden="true" />
+			</IconButton>
+		</div>
+	</div>
+	<MobileNavigation id={drawerId} bind:open={drawerOpen} />
+</header>
+
+<style>
+	.site-header {
+		border-block-end: var(--border-width-thin) solid var(--color-border);
+	}
+
+	.inner {
+		display: flex;
+		align-items: center;
+		gap: var(--space-6);
+		max-inline-size: var(--width-content);
+		block-size: var(--size-header);
+		margin-inline: auto;
+		padding-inline: var(--space-4);
+	}
+
+	.brand {
+		display: flex;
+		flex: none;
+		color: var(--color-text);
+		font-size: var(--font-size-3xl);
+	}
+
+	.primary-navigation,
+	.account,
+	.search {
+		display: none;
+	}
+
+	.tools {
+		display: flex;
+		align-items: center;
+		gap: var(--space-4);
+		flex: 1;
+		justify-content: flex-end;
+		min-inline-size: 0;
+	}
+
+	.search {
+		flex: 1;
+		max-inline-size: var(--size-header-search);
+	}
+
+	.search-link {
+		display: grid;
+		place-items: center;
+		inline-size: var(--size-control);
+		block-size: var(--size-control);
+		border-radius: var(--radius-md);
+		color: var(--color-text);
+	}
+
+	.search-link:hover {
+		background-color: var(--color-surface-muted);
+		color: var(--color-text);
+	}
+
+	.search-link :global(svg) {
+		inline-size: var(--size-icon);
+		block-size: var(--size-icon);
+	}
+
+	.tools :global(.menu-button) {
+		color: var(--color-text);
+	}
+
+	/* Keep in sync with DESKTOP_QUERY in MobileNavigation. */
+	@media (width >= 48rem) {
+		.inner {
+			padding-inline: var(--space-5);
+		}
+
+		.primary-navigation,
+		.account {
+			display: block;
+		}
+
+		.tools :global(.menu-button) {
+			display: none;
+		}
+	}
+
+	@media (width >= 64rem) {
+		.search {
+			display: block;
+		}
+
+		.search-link {
+			display: none;
+		}
+	}
+</style>
