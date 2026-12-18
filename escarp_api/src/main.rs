@@ -1,20 +1,10 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 
-mod app;
-mod config;
-mod database;
-mod error;
-mod health;
-mod state;
-mod telemetry;
-
 use std::{io, process::ExitCode};
 
-use tokio::net::TcpListener;
-
+use escarp_api::{app, config::Config, database, state::AppState, telemetry};
 use sqlx::migrate::MigrateError;
-
-use crate::{config::Config, state::AppState};
+use tokio::net::TcpListener;
 
 #[tokio::main]
 async fn main() -> ExitCode {
