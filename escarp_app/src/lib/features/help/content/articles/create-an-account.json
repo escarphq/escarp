@@ -1,0 +1,222 @@
+{
+	"slug": "create-an-account",
+	"category": "getting-started",
+	"related": ["confirmation-email-missing", "password-and-sessions"],
+	"updated_at": "2026-12-18T00:00:00Z",
+	"document": {
+		"schema": 1,
+		"root": "01a28e00-0017-7cf5-b00f-eab6b1785201",
+		"nodes": {
+			"01a28e00-0017-7cf5-b00f-eab6b1785201": {
+				"children": [
+					"01a28e00-0018-72ba-a844-973cf0214936",
+					"01a28e00-001a-77a4-84a3-c831d857fb49",
+					"01a28e00-001b-7405-809a-236ef3d44303",
+					"01a28e00-0023-7849-9634-0a0c70abf9f3",
+					"01a28e00-0027-701d-a67d-ef960bf506bb"
+				],
+				"type": "article"
+			},
+			"01a28e00-0018-72ba-a844-973cf0214936": {
+				"content": [
+					{
+						"text": "Create an account",
+						"type": "text"
+					}
+				],
+				"type": "heading"
+			},
+			"01a28e00-001a-77a4-84a3-c831d857fb49": {
+				"blocks": [
+					{
+						"content": [
+							{
+								"text": "You do not need an account to read Escarp. An account gives you a username that is shown publicly with your contributions.",
+								"type": "text"
+							}
+						],
+						"id": "01a28e00-0019-7bbf-90a7-b8a4a5ca8fc3",
+						"type": "paragraph"
+					}
+				],
+				"type": "text"
+			},
+			"01a28e00-001b-7405-809a-236ef3d44303": {
+				"children": [
+					"01a28e00-001c-75fd-abae-92639c936c74",
+					"01a28e00-0022-7f51-b19f-d1b6b26c71f4"
+				],
+				"type": "section"
+			},
+			"01a28e00-001c-75fd-abae-92639c936c74": {
+				"content": [
+					{
+						"text": "Sign up",
+						"type": "text"
+					}
+				],
+				"type": "heading"
+			},
+			"01a28e00-0022-7f51-b19f-d1b6b26c71f4": {
+				"blocks": [
+					{
+						"id": "01a28e00-001d-70f0-b253-77dbefd9da0a",
+						"items": [
+							{
+								"content": [
+									{
+										"text": "Select ",
+										"type": "text"
+									},
+									{
+										"marks": [
+											{
+												"type": "strong"
+											}
+										],
+										"text": "Create account",
+										"type": "text"
+									},
+									{
+										"text": " at the top of the page. On small screens, open the menu first.",
+										"type": "text"
+									}
+								],
+								"id": "01a28e00-001e-7f2d-b8cc-54e4b655a155"
+							},
+							{
+								"content": [
+									{
+										"text": "Choose a username with 3 to 32 letters, digits, underscores and periods. You can also add a display name in any language and script.",
+										"type": "text"
+									}
+								],
+								"id": "01a28e00-001f-7a5c-9050-72dfb347ce86"
+							},
+							{
+								"content": [
+									{
+										"text": "Enter your email address. It is used to confirm your account and is never shown publicly.",
+										"type": "text"
+									}
+								],
+								"id": "01a28e00-0020-757e-ba22-a0533f4efb0b"
+							},
+							{
+								"content": [
+									{
+										"text": "Choose a password and select ",
+										"type": "text"
+									},
+									{
+										"marks": [
+											{
+												"type": "strong"
+											}
+										],
+										"text": "Create account",
+										"type": "text"
+									},
+									{
+										"text": ".",
+										"type": "text"
+									}
+								],
+								"id": "01a28e00-0021-776d-802c-d4269accbe29"
+							}
+						],
+						"ordered": true,
+						"type": "list"
+					}
+				],
+				"type": "text"
+			},
+			"01a28e00-0023-7849-9634-0a0c70abf9f3": {
+				"children": [
+					"01a28e00-0024-7ef6-a50a-c01882144bed",
+					"01a28e00-0026-766d-85cd-da6b123ca07c"
+				],
+				"type": "section"
+			},
+			"01a28e00-0024-7ef6-a50a-c01882144bed": {
+				"content": [
+					{
+						"text": "Choose a strong password",
+						"type": "text"
+					}
+				],
+				"type": "heading"
+			},
+			"01a28e00-0026-766d-85cd-da6b123ca07c": {
+				"blocks": [
+					{
+						"content": [
+							{
+								"text": "A password needs at least 15 characters. A passphrase of several words works well and is easier to remember than a short, complicated password.",
+								"type": "text"
+							}
+						],
+						"id": "01a28e00-0025-73ec-a118-0e251c9b8954",
+						"type": "paragraph"
+					}
+				],
+				"type": "text"
+			},
+			"01a28e00-0027-701d-a67d-ef960bf506bb": {
+				"children": [
+					"01a28e00-0028-74df-b3c2-13901a2a713c",
+					"01a28e00-002b-7da4-b572-efdab6b7f659"
+				],
+				"type": "section"
+			},
+			"01a28e00-0028-74df-b3c2-13901a2a713c": {
+				"content": [
+					{
+						"text": "Confirm your email address",
+						"type": "text"
+					}
+				],
+				"type": "heading"
+			},
+			"01a28e00-002b-7da4-b572-efdab6b7f659": {
+				"blocks": [
+					{
+						"content": [
+							{
+								"text": "Open the link in the confirmation email and select ",
+								"type": "text"
+							},
+							{
+								"marks": [
+									{
+										"type": "strong"
+									}
+								],
+								"text": "Confirm email address",
+								"type": "text"
+							},
+							{
+								"text": ". You can sign in after that.",
+								"type": "text"
+							}
+						],
+						"id": "01a28e00-0029-7793-8bbe-cee2d21c70fd",
+						"type": "paragraph"
+					},
+					{
+						"content": [
+							{
+								"text": "If you do not confirm the address, the registration is removed automatically after a while.",
+								"type": "text"
+							}
+						],
+						"id": "01a28e00-002a-7eee-9a43-a3d653aaffc1",
+						"type": "paragraph"
+					}
+				],
+				"type": "text"
+			}
+		},
+		"sources": {}
+	}
+}

@@ -1,0 +1,209 @@
+{
+	"slug": "confirmation-email-missing",
+	"category": "troubleshooting",
+	"related": ["create-an-account"],
+	"updated_at": "2026-12-18T00:00:00Z",
+	"document": {
+		"schema": 1,
+		"root": "01a28e00-006e-724c-a37c-9bee30de1fa6",
+		"nodes": {
+			"01a28e00-006e-724c-a37c-9bee30de1fa6": {
+				"children": [
+					"01a28e00-006f-79f2-a8a9-7154cdcd7c0d",
+					"01a28e00-0071-7e25-9744-67c15468136b",
+					"01a28e00-0072-7f40-8286-ea7168b48832",
+					"01a28e00-007b-7855-8895-21997dc7e44f",
+					"01a28e00-007f-7d7f-a2bf-50d4f7654142"
+				],
+				"type": "article"
+			},
+			"01a28e00-006f-79f2-a8a9-7154cdcd7c0d": {
+				"content": [
+					{
+						"text": "The confirmation email does not arrive",
+						"type": "text"
+					}
+				],
+				"type": "heading"
+			},
+			"01a28e00-0071-7e25-9744-67c15468136b": {
+				"blocks": [
+					{
+						"content": [
+							{
+								"text": "A confirmation email can take a few minutes to arrive. If it does not, work through these steps.",
+								"type": "text"
+							}
+						],
+						"id": "01a28e00-0070-7896-9df9-b5b72b857238",
+						"type": "paragraph"
+					}
+				],
+				"type": "text"
+			},
+			"01a28e00-0072-7f40-8286-ea7168b48832": {
+				"children": [
+					"01a28e00-0073-77a4-95c9-91538c956a44",
+					"01a28e00-007a-7ee9-8731-c0166dadd76c"
+				],
+				"type": "section"
+			},
+			"01a28e00-0073-77a4-95c9-91538c956a44": {
+				"content": [
+					{
+						"text": "Request a new email",
+						"type": "text"
+					}
+				],
+				"type": "heading"
+			},
+			"01a28e00-007a-7ee9-8731-c0166dadd76c": {
+				"blocks": [
+					{
+						"id": "01a28e00-0074-7b24-8e85-d86dfb5f1d21",
+						"items": [
+							{
+								"content": [
+									{
+										"text": "Look in your spam folder.",
+										"type": "text"
+									}
+								],
+								"id": "01a28e00-0075-7df1-b386-ebab76e20f53"
+							},
+							{
+								"content": [
+									{
+										"text": "Try to sign in. If your address is not confirmed yet, select ",
+										"type": "text"
+									},
+									{
+										"marks": [
+											{
+												"type": "strong"
+											}
+										],
+										"text": "Request a new confirmation email",
+										"type": "text"
+									},
+									{
+										"text": ".",
+										"type": "text"
+									}
+								],
+								"id": "01a28e00-0076-7da6-b8b0-b54063ab1ef7"
+							},
+							{
+								"content": [
+									{
+										"text": "Enter your username and the email address you used to create the account.",
+										"type": "text"
+									}
+								],
+								"id": "01a28e00-0077-769a-bc87-6ec829ba9a26"
+							},
+							{
+								"content": [
+									{
+										"text": "Select ",
+										"type": "text"
+									},
+									{
+										"marks": [
+											{
+												"type": "strong"
+											}
+										],
+										"text": "Send confirmation email",
+										"type": "text"
+									},
+									{
+										"text": ".",
+										"type": "text"
+									}
+								],
+								"id": "01a28e00-0078-7317-995f-01ca3ad65513"
+							}
+						],
+						"ordered": true,
+						"type": "list"
+					},
+					{
+						"content": [
+							{
+								"text": "Links you received earlier stay valid, so you can use whichever email arrives first.",
+								"type": "text"
+							}
+						],
+						"id": "01a28e00-0079-7952-b59a-d8813d48480f",
+						"type": "paragraph"
+					}
+				],
+				"type": "text"
+			},
+			"01a28e00-007b-7855-8895-21997dc7e44f": {
+				"children": [
+					"01a28e00-007c-7336-91e6-7bdca06878c3",
+					"01a28e00-007e-7c5a-9b52-2327f6b31d4a"
+				],
+				"type": "section"
+			},
+			"01a28e00-007c-7336-91e6-7bdca06878c3": {
+				"content": [
+					{
+						"text": "The link no longer works",
+						"type": "text"
+					}
+				],
+				"type": "heading"
+			},
+			"01a28e00-007e-7c5a-9b52-2327f6b31d4a": {
+				"blocks": [
+					{
+						"content": [
+							{
+								"text": "A confirmation link can be used only once and expires after a while. If you have already confirmed your address, sign in as usual. Otherwise, request a new email.",
+								"type": "text"
+							}
+						],
+						"id": "01a28e00-007d-7ee0-a140-7f4cfad293b1",
+						"type": "paragraph"
+					}
+				],
+				"type": "text"
+			},
+			"01a28e00-007f-7d7f-a2bf-50d4f7654142": {
+				"children": [
+					"01a28e00-0080-7b9b-91bc-44c908a7d2ff",
+					"01a28e00-0082-7df0-8085-cb849da8b3b3"
+				],
+				"type": "section"
+			},
+			"01a28e00-0080-7b9b-91bc-44c908a7d2ff": {
+				"content": [
+					{
+						"text": "The registration was removed",
+						"type": "text"
+					}
+				],
+				"type": "heading"
+			},
+			"01a28e00-0082-7df0-8085-cb849da8b3b3": {
+				"blocks": [
+					{
+						"content": [
+							{
+								"text": "Accounts that are never confirmed are removed automatically. In that case, create your account again.",
+								"type": "text"
+							}
+						],
+						"id": "01a28e00-0081-77d6-bf12-e508c2e3103e",
+						"type": "paragraph"
+					}
+				],
+				"type": "text"
+			}
+		},
+		"sources": {}
+	}
+}
