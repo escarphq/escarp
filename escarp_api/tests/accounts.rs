@@ -663,12 +663,17 @@ async fn badge_catalog_revision_keeps_awards_and_their_history(pool: PgPool) {
         .await
         .unwrap();
     let jane = IdentityId::generate();
+    let john = IdentityId::generate();
     let administrator = IdentityId::generate();
-    sqlx::query("INSERT INTO identities (id, kind, username) VALUES ($1, 'user', 'jane')")
-        .bind(jane)
-        .execute(&pool)
-        .await
-        .unwrap();
+    sqlx::query(
+        "INSERT INTO identities (id, kind, username)
+         VALUES ($1, 'user', 'jane'), ($2, 'user', 'john')",
+    )
+    .bind(jane)
+    .bind(john)
+    .execute(&pool)
+    .await
+    .unwrap();
     sqlx::query(
         "INSERT INTO identity_badges
              (id, identity_id, badge, origin, awarded_by, note, awarded_at, expires_at,
@@ -687,10 +692,18 @@ async fn badge_catalog_revision_keeps_awards_and_their_history(pool: PgPool) {
               '2026-03-01T00:00:00Z', NULL,
               '2026-04-01T00:00:00Z', 'revoked', $2, 'Correction', false),
              (gen_random_uuid(), $1, 'translator', 'system', NULL, NULL,
-              '2026-05-01T00:00:00Z', NULL, NULL, NULL, NULL, NULL, true)",
+              '2026-05-01T00:00:00Z', NULL, NULL, NULL, NULL, NULL, true),
+             (gen_random_uuid(), $1, 'founding_supporter', 'administrator', $2, 'Mistake',
+              '2026-01-01T00:00:00Z', '2099-01-01T00:00:00Z',
+              '2026-02-01T00:00:00Z', 'revoked', $2, 'Correction', false),
+             (gen_random_uuid(), $1, 'founding_supporter', 'administrator', $2, 'Early member',
+              '2026-03-01T00:00:00Z', '2099-03-01T00:00:00Z', NULL, NULL, NULL, NULL, true),
+             (gen_random_uuid(), $3, 'founding_supporter', 'system', NULL, NULL,
+              '2026-01-01T00:00:00Z', '2026-02-01T00:00:00Z', NULL, NULL, NULL, NULL, false)",
     )
     .bind(jane)
     .bind(administrator)
+    .bind(john)
     .execute(&pool)
     .await
     .unwrap();
@@ -706,6 +719,11 @@ async fn badge_catalog_revision_keeps_awards_and_their_history(pool: PgPool) {
         let current = old["ended_at"].is_null();
         if badge == "supporter" {
             expected["badge"] = "summit".into();
+        } else if badge == "founding_supporter" {
+            expected["badge"] = "summit_pioneer".into();
+            if current && old["expires_at"] == "2099-03-01T00:00:00+00:00" {
+                expected["expires_at"] = serde_json::Value::Null;
+            }
         } else if current && ["researcher", "founder"].contains(&badge) {
             assert!(new["ended_at"].is_string(), "{badge}");
             expected["ended_at"] = new["ended_at"].clone();
@@ -722,9 +740,23 @@ async fn badge_catalog_revision_keeps_awards_and_their_history(pool: PgPool) {
         .iter()
         .map(|held| (held.badge, held.shown_with_name()))
         .collect();
-    assert_eq!(shown, [(Badge::Translator, true), (Badge::Summit, true)]);
-    assert_eq!(held[1].awarded_at.as_deref(), Some("2026-07-01T00:00:00Z"));
-    assert_eq!(held[1].expires_at.as_deref(), Some("2099-07-01T00:00:00Z"));
+    assert_eq!(
+        shown,
+        [
+            (Badge::SummitPioneer, true),
+            (Badge::Translator, true),
+            (Badge::Summit, true)
+        ]
+    );
+    assert_eq!(held[0].awarded_at.as_deref(), Some("2026-03-01T00:00:00Z"));
+    assert_eq!(held[0].expires_at, None);
+    assert_eq!(held[2].awarded_at.as_deref(), Some("2026-07-01T00:00:00Z"));
+    assert_eq!(held[2].expires_at.as_deref(), Some("2099-07-01T00:00:00Z"));
+
+    let lapsed = list_held_badges(&pool, john, IdentityKind::User)
+        .await
+        .unwrap();
+    assert!(lapsed.is_empty());
 }
 
 async fn badge_rows(pool: &PgPool) -> Vec<serde_json::Value> {

@@ -692,7 +692,7 @@ async fn rejects_invalid_badge_awards(pool: PgPool) {
     let bot = app.award_with(award(Badge::Bot, None, None)).await;
     let expiring_historical = app
         .award_with(award(
-            Badge::FoundingSupporter,
+            Badge::SummitPioneer,
             Some(Duration::from_secs(60)),
             None,
         ))
