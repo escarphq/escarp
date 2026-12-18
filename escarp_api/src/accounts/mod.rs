@@ -19,6 +19,7 @@ pub use badges::{
     RevokeBadgeError, award_badge, list_held_badges, revoke_badge,
 };
 pub use identities::{IdentityId, IdentityKind, Username, UsernameError};
+pub(crate) use identities::{find_active_identity, find_identity, find_verified_user_by_username};
 pub use profiles::{
     Biography, BiographyError, DisplayName, DisplayNameError, PublicProfile,
     find_public_profile_by_username,

@@ -163,6 +163,24 @@ With `ESCARP_MAIL_TRANSPORT=file`, emails are written to
 `ESCARP_SMTP_URL` takes the form `smtps://user:password@host:465` or
 `smtp://user:password@host:587?tls=required`.
 
+Permissions are defined by the server and granted through roles; an account or
+bot can hold several roles. Nobody can grant a permission they do not hold, and
+roles and role assignments can only be changed where they affect accounts whose
+permissions do not exceed the caller's. Changes to roles are recorded in an
+audit log that the API cannot alter. To grant the first administrator, register and verify an account,
+then run the following on the server:
+
+```sh
+escarp_api grant-administrator <username>
+```
+
+With Docker Compose, run
+`docker compose exec api escarp_api grant-administrator <username>`. The
+command assigns the `Administrator` role, which holds every permission, and
+also restores that role's permissions after an upgrade adds new ones. It
+refuses to complete an existing `Administrator` role that lacks permissions
+while other accounts hold it.
+
 The endpoints are documented in [`escarp_docs/openapi.yaml`](escarp_docs/openapi.yaml).
 
 Health endpoints:
