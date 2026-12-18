@@ -6,8 +6,8 @@ use std::{borrow::Cow, future::Future, num::NonZeroUsize, path::Path, pin::Pin, 
 
 use escarp_api::{
     accounts::{
-        ConfirmEmailVerificationError, IdentityId, PasswordHasher, PublicProfile,
-        RegisterUserError, Registration, Username, confirm_email_verification,
+        ConfirmEmailVerificationError, EmailVerificationLimits, IdentityId, PasswordHasher,
+        PublicProfile, RegisterUserError, Registration, Username, confirm_email_verification,
         find_public_profile_by_username, issue_email_verification, register_user,
     },
     database,
@@ -619,10 +619,15 @@ async fn verified_addresses_stay_exclusive_after_relaxing_email_uniqueness(pool:
     database::run_migrations(&pool).await.unwrap();
 
     let john = register_new_user(&pool, "john", "Jane@Example.com").await;
-    let token = issue_email_verification(&pool, john, Duration::from_secs(3600))
+    let limits = EmailVerificationLimits {
+        per_recipient: 1,
+        per_account: 1,
+        window: Duration::from_secs(3600),
+    };
+    let issued = issue_email_verification(&pool, john, &limits, Duration::from_secs(3600))
         .await
         .unwrap();
-    let result = confirm_email_verification(&pool, token.as_str()).await;
+    let result = confirm_email_verification(&pool, issued.token.as_str()).await;
 
     assert!(matches!(
         result,

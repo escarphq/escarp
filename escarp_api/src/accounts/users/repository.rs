@@ -79,29 +79,135 @@ pub(crate) async fn reclaim_expired_registration(
     Ok(result.rows_affected())
 }
 
-// A token never outlives the reservation of its account.
-pub(super) async fn insert_email_verification_token(
-    pool: &PgPool,
-    token_hash: &[u8],
+#[derive(sqlx::FromRow)]
+pub(super) struct PendingVerificationTarget {
+    pub(super) email_id: UserEmailId,
+    pub(super) address: String,
+    pub(super) normalized_address: String,
+    pub(super) username: String,
+}
+
+// Shares the users row lock with verification and reclamation, so the account
+// cannot be verified or deleted while a token is issued for it.
+pub(super) async fn lock_pending_verification_target(
+    connection: &mut PgConnection,
     user_id: IdentityId,
-    validity: Duration,
-) -> Result<bool, sqlx::Error> {
-    let result = sqlx::query(
-        "INSERT INTO email_verification_tokens (token_hash, user_email_id, expires_at)
-         SELECT $1, user_emails.id,
-                LEAST(now() + make_interval(secs => $3), users.verification_deadline)
+) -> Result<Option<PendingVerificationTarget>, sqlx::Error> {
+    sqlx::query_as(
+        "SELECT user_emails.id AS email_id, user_emails.address,
+                user_emails.normalized_address, identities.username
          FROM users
+         JOIN identities ON identities.id = users.id
          JOIN user_emails ON user_emails.user_id = users.id AND user_emails.is_primary
-         WHERE users.id = $2
+         WHERE users.id = $1
+           AND user_emails.verified_at IS NULL
+           AND (users.verification_deadline IS NULL OR users.verification_deadline > now())
+         FOR SHARE OF users",
+    )
+    .bind(user_id)
+    .fetch_optional(connection)
+    .await
+}
+
+pub(super) async fn find_pending_registration(
+    pool: &PgPool,
+    username: &Username,
+    email: &EmailAddress,
+) -> Result<Option<IdentityId>, sqlx::Error> {
+    sqlx::query_scalar(
+        "SELECT users.id
+         FROM users
+         JOIN identities ON identities.id = users.id
+         JOIN user_emails ON user_emails.user_id = users.id AND user_emails.is_primary
+         WHERE identities.username = $1
+           AND user_emails.normalized_address = $2
            AND user_emails.verified_at IS NULL
            AND (users.verification_deadline IS NULL OR users.verification_deadline > now())",
     )
-    .bind(token_hash)
+    .bind(username.as_str())
+    .bind(email.normalized())
+    .fetch_optional(pool)
+    .await
+}
+
+// Serializes deliveries to one recipient across all accounts and instances.
+// Taken after the users row lock; nothing else takes this lock.
+pub(super) async fn lock_recipient(
+    connection: &mut PgConnection,
+    recipient_hash: &[u8; 32],
+) -> Result<(), sqlx::Error> {
+    let mut key = [0_u8; 8];
+    key.copy_from_slice(&recipient_hash[..8]);
+    sqlx::query("SELECT pg_advisory_xact_lock($1)")
+        .bind(i64::from_be_bytes(key))
+        .execute(connection)
+        .await?;
+    Ok(())
+}
+
+#[derive(sqlx::FromRow)]
+pub(super) struct RecentDeliveries {
+    pub(super) to_recipient: i64,
+    pub(super) to_account: i64,
+}
+
+pub(super) async fn count_recent_deliveries(
+    connection: &mut PgConnection,
+    recipient_hash: &[u8; 32],
+    user_id: IdentityId,
+    window: Duration,
+) -> Result<RecentDeliveries, sqlx::Error> {
+    sqlx::query_as(
+        "SELECT count(*) FILTER (WHERE recipient_hash = $1) AS to_recipient,
+                count(*) FILTER (WHERE user_id = $2) AS to_account
+         FROM email_verification_deliveries
+         WHERE (recipient_hash = $1 OR user_id = $2)
+           AND created_at > now() - make_interval(secs => $3)",
+    )
+    .bind(recipient_hash.as_slice())
     .bind(user_id)
-    .bind(validity.as_secs_f64())
-    .execute(pool)
+    .bind(window.as_secs_f64())
+    .fetch_one(connection)
+    .await
+}
+
+pub(super) async fn record_delivery(
+    connection: &mut PgConnection,
+    recipient_hash: &[u8; 32],
+    user_id: IdentityId,
+) -> Result<(), sqlx::Error> {
+    sqlx::query(
+        "INSERT INTO email_verification_deliveries (recipient_hash, user_id) VALUES ($1, $2)",
+    )
+    .bind(recipient_hash.as_slice())
+    .bind(user_id)
+    .execute(connection)
     .await?;
-    Ok(result.rows_affected() == 1)
+    Ok(())
+}
+
+// A token never outlives the reservation of its account. Returns the
+// expiration formatted for display.
+pub(super) async fn insert_email_verification_token(
+    connection: &mut PgConnection,
+    token_hash: &[u8],
+    email_id: UserEmailId,
+    user_id: IdentityId,
+    validity: Duration,
+) -> Result<String, sqlx::Error> {
+    sqlx::query_scalar(
+        "INSERT INTO email_verification_tokens (token_hash, user_email_id, expires_at)
+         SELECT $1, $2, LEAST(now() + make_interval(secs => $3), users.verification_deadline)
+         FROM users
+         WHERE users.id = $4
+         RETURNING to_char(expires_at AT TIME ZONE 'UTC', 'YYYY-MM-DD HH24:MI \"UTC\"')",
+    )
+    .bind(token_hash)
+    .bind(email_id)
+    .bind(validity.as_secs_f64())
+    .bind(user_id)
+    .fetch_one(connection)
+    .await
 }
 
 pub(super) async fn find_email_verification_target(

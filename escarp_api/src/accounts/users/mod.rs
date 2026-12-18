@@ -5,11 +5,16 @@ mod models;
 mod repository;
 mod service;
 mod verification;
+mod verification_mail;
 
 pub use email::{EmailAddress, EmailAddressError};
 pub(super) use repository::reclaim_expired_registration;
 pub(super) use service::{CreateUserError, NewUser, create_user};
 pub use verification::{
-    ConfirmEmailVerificationError, EmailVerificationToken, IssueEmailVerificationError,
-    confirm_email_verification, issue_email_verification,
+    ConfirmEmailVerificationError, EmailVerificationLimits, EmailVerificationToken,
+    IssueEmailVerificationError, IssuedEmailVerification, confirm_email_verification,
+    find_pending_registration, issue_email_verification,
+};
+pub use verification_mail::{
+    SendVerificationEmailError, VerificationEmailSettings, send_verification_email,
 };
