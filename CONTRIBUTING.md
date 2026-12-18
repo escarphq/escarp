@@ -25,8 +25,6 @@ Alternatively, `docker compose up --build` runs the whole stack in containers.
   SQLx.
 - `escarp_app/` is the SvelteKit web application.
 - `migrations/` contains the PostgreSQL migrations, applied at API startup.
-- `escarp_docs/` contains technical documentation, including the architecture
-  notes in `escarp_docs/architecture.md`.
 
 The API is organized by business domain, such as `accounts/`. A domain owns its
 validation, business logic and persistence, and its `mod.rs` re-exports the
@@ -65,11 +63,9 @@ lines in Dockerfiles, JSDoc type annotations, lint suppressions and version
 annotations on pinned GitHub Actions, and legally required notices.
 
 Make code self-explanatory through names, types, structure and explicit
-behavior; if code seems to need a comment, simplify it instead. Record security
-invariants, concurrency guarantees and design decisions in
-`escarp_docs/architecture.md`, and update it in the same change that affects
-them. Migrations that have been applied keep their existing comments, because
-editing them would change their checksums.
+behavior; if code seems to need a comment, simplify it instead. Migrations that
+have been applied keep their existing comments, because editing them would
+change their checksums.
 
 ## Checks
 
