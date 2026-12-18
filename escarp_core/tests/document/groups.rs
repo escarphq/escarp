@@ -1,7 +1,8 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 
 use escarp_core::document::{
-    AutoAlign, AutoDirection, Breakpoint, Document, ErrorCode, LayoutKind, NodeKind,
+    AutoAlign, AutoDirection, Breakpoint, Diagnostic, Document, ErrorCode, LayoutKind, NodeKind,
+    ValidationLevel,
     limits::{MAX_NODES, MAX_TREE_DEPTH},
 };
 use serde_json::{Value, json};
@@ -54,6 +55,12 @@ fn free_group() -> Value {
         Some(json!({ "wide": { "mode": "free", "width": 400, "height": 200 } })),
         Some(json!({ "wide": frame(10, 10) })),
     )
+}
+
+fn assert_rejected(document: Value, code: ErrorCode) {
+    assert_eq!(rejection(document.clone()), code);
+    let draft = Document::from_value_with(document, ValidationLevel::Draft);
+    assert_eq!(draft.unwrap_err().code(), code);
 }
 
 fn with_group_layout(layout: Value) -> Value {
@@ -117,7 +124,7 @@ fn groups_need_frames_in_free_containers() {
         .unwrap()
         .remove("frames");
 
-    assert_eq!(rejection(unframed), ErrorCode::MissingFrame);
+    assert_rejected(unframed, ErrorCode::MissingFrame);
 }
 
 #[test]
@@ -127,7 +134,7 @@ fn frames_follow_the_nearest_layout_container() {
         .as_object_mut()
         .unwrap()
         .remove("frames");
-    assert_eq!(rejection(missing_child_frame), ErrorCode::MissingFrame);
+    assert_rejected(missing_child_frame, ErrorCode::MissingFrame);
 
     let mut foreign_breakpoint = free_group();
     foreign_breakpoint["nodes"][ARTICLE]["layouts"]["medium"] =
@@ -137,12 +144,12 @@ fn frames_follow_the_nearest_layout_container() {
     }
     assert!(Document::from_value(foreign_breakpoint.clone()).is_ok());
     foreign_breakpoint["nodes"][GROUP_TEXT]["frames"]["medium"] = frame(0, 0);
-    assert_eq!(rejection(foreign_breakpoint), ErrorCode::FrameWithoutLayout);
+    assert_rejected(foreign_breakpoint, ErrorCode::FrameWithoutLayout);
 
     let flow = with_group(None, None);
     assert!(Document::from_value(flow).is_ok());
     let framed_flow = with_group(None, Some(json!({ "wide": frame(0, 0) })));
-    assert_eq!(rejection(framed_flow), ErrorCode::FrameWithoutLayout);
+    assert_rejected(framed_flow, ErrorCode::FrameWithoutLayout);
 }
 
 #[test]
@@ -153,7 +160,7 @@ fn auto_layouts_place_their_children() {
         Some(json!({ "wide": auto_layout() })),
         Some(json!({ "wide": frame(0, 0) })),
     );
-    assert_eq!(rejection(framed), ErrorCode::FrameWithoutLayout);
+    assert_rejected(framed, ErrorCode::FrameWithoutLayout);
 }
 
 #[test]
@@ -195,7 +202,7 @@ fn validates_auto_layouts() {
         without("padding"),
         without("align"),
     ] {
-        assert_eq!(rejection(document), ErrorCode::InvalidLayout);
+        assert_rejected(document, ErrorCode::InvalidLayout);
     }
     for (gap, padding) in [(0, 0), (1000, 1000)] {
         let mut layout = auto_layout();
@@ -227,7 +234,7 @@ fn articles_cannot_use_auto_layouts() {
     let mut document = article();
     document["nodes"][ARTICLE]["layouts"] = json!({ "compact": auto_layout() });
 
-    assert_eq!(rejection(document), ErrorCode::InvalidLayout);
+    assert_rejected(document, ErrorCode::InvalidLayout);
 }
 
 #[test]
@@ -241,8 +248,8 @@ fn limits_free_group_widths() {
 
     assert!(Document::from_value(free(1)).is_ok());
     assert!(Document::from_value(free(4000)).is_ok());
-    assert_eq!(rejection(free(0)), ErrorCode::InvalidLayout);
-    assert_eq!(rejection(free(4001)), ErrorCode::InvalidLayout);
+    assert_rejected(free(0), ErrorCode::InvalidLayout);
+    assert_rejected(free(4001), ErrorCode::InvalidLayout);
 }
 
 #[test]
@@ -258,16 +265,16 @@ fn groups_hold_content_but_no_structure() {
     let mut with_heading = with_group(None, None);
     with_heading["nodes"][&id(300)] = heading("Grouped heading");
     with_heading["nodes"][GROUP]["children"] = json!([GROUP_TEXT, GROUP_SHAPE, id(300)]);
-    assert_eq!(rejection(with_heading), ErrorCode::MisplacedHeading);
+    assert_rejected(with_heading, ErrorCode::MisplacedHeading);
 
     let mut with_section = with_group(None, None);
     with_section["nodes"][GROUP]["children"] = json!([GROUP_TEXT, GROUP_SHAPE, HISTORY]);
     with_section["nodes"][ARTICLE]["children"] = json!([TITLE, INTRO, FIGURE, FACTS, SHAPE, GROUP]);
-    assert_eq!(rejection(with_section), ErrorCode::InvalidChildren);
+    assert_rejected(with_section, ErrorCode::InvalidChildren);
 
     let mut with_layouts_on_section = with_group(None, None);
     with_layouts_on_section["nodes"][HISTORY]["layouts"] = json!({});
-    assert_eq!(rejection(with_layouts_on_section), ErrorCode::InvalidLayout);
+    assert_rejected(with_layouts_on_section, ErrorCode::InvalidLayout);
 }
 
 #[test]
@@ -306,7 +313,7 @@ fn groups_count_towards_the_tree_depth() {
         .unwrap()
         .push(json!(groups[0]));
 
-    assert_eq!(rejection(document), ErrorCode::TreeTooDeep);
+    assert_rejected(document, ErrorCode::TreeTooDeep);
 }
 
 #[test]
@@ -324,7 +331,7 @@ fn groups_count_towards_the_node_limit() {
         .unwrap()
         .extend(groups.iter().map(|group| json!(group)));
 
-    assert_eq!(rejection(document), ErrorCode::LimitExceeded);
+    assert_rejected(document, ErrorCode::LimitExceeded);
 }
 
 #[test]
@@ -383,4 +390,40 @@ fn unknown_group_layouts_must_come_from_the_base_revision() {
             .check_unknown_content(None)
             .is_ok()
     );
+}
+
+#[test]
+fn drafts_report_unfinished_content_inside_nested_groups_in_reading_order() {
+    let inner = id(600);
+    let figure = id(601);
+    let facts = id(602);
+    let mut document = free_group();
+    document["nodes"][GROUP]["children"] = json!([GROUP_TEXT, inner, GROUP_SHAPE]);
+    document["nodes"][&inner] = json!({
+        "type": "group",
+        "children": [figure, facts],
+        "layouts": { "wide": auto_layout() },
+        "frames": { "wide": frame(10, 60) }
+    });
+    document["nodes"][&figure] = json!({ "type": "figure", "media": MEDIA, "alt": "" });
+    document["nodes"][&facts] = json!({ "type": "facts", "entries": [] });
+    document["nodes"][ARTICLE]["children"] =
+        json!([TITLE, GROUP, INTRO, HISTORY, FIGURE, FACTS, SHAPE]);
+    document["nodes"][HISTORY_HEADING]["content"] = json!([]);
+
+    let validated = Document::from_value_with(document.clone(), ValidationLevel::Draft).unwrap();
+    let diagnostic = |code, location: &str| Diagnostic {
+        code,
+        location: Some(location.parse().unwrap()),
+    };
+    assert_eq!(
+        validated.diagnostics,
+        vec![
+            diagnostic(ErrorCode::InvalidFigure, &figure),
+            diagnostic(ErrorCode::InvalidNode, &facts),
+            diagnostic(ErrorCode::InvalidText, HISTORY_HEADING),
+        ]
+    );
+    assert_eq!(serde_json::to_value(&validated.document).unwrap(), document);
+    assert!(Document::from_value(document).is_err());
 }
