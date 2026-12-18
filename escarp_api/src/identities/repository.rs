@@ -1,0 +1,35 @@
+// SPDX-License-Identifier: AGPL-3.0-only
+
+use sqlx::PgConnection;
+
+use super::{IdentityId, IdentityKind, Username};
+use crate::database::violated_unique_constraint;
+
+const USERNAME_UNIQUE_CONSTRAINT: &str = "identities_username_key";
+
+#[derive(Debug, thiserror::Error)]
+pub enum InsertIdentityError {
+    #[error("username is already taken")]
+    UsernameTaken,
+    #[error(transparent)]
+    Database(sqlx::Error),
+}
+
+pub async fn insert_identity(
+    connection: &mut PgConnection,
+    id: IdentityId,
+    kind: IdentityKind,
+    username: &Username,
+) -> Result<(), InsertIdentityError> {
+    sqlx::query("INSERT INTO identities (id, kind, username) VALUES ($1, $2, $3)")
+        .bind(id)
+        .bind(kind.as_str())
+        .bind(username.as_str())
+        .execute(connection)
+        .await
+        .map_err(|error| match violated_unique_constraint(&error) {
+            Some(USERNAME_UNIQUE_CONSTRAINT) => InsertIdentityError::UsernameTaken,
+            _ => InsertIdentityError::Database(error),
+        })?;
+    Ok(())
+}
