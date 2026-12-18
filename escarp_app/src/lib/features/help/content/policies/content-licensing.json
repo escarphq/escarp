@@ -1,0 +1,167 @@
+{
+	"slug": "content-licensing",
+	"status": "draft",
+	"updated_at": "2026-12-18T00:00:00Z",
+	"document": {
+		"schema": 1,
+		"root": "01a28e00-00a8-7bc0-8730-fd341593e1ca",
+		"nodes": {
+			"01a28e00-00a8-7bc0-8730-fd341593e1ca": {
+				"children": [
+					"01a28e00-00a9-7184-8180-4d6330f693b3",
+					"01a28e00-00ab-706c-95cf-206724365cc8",
+					"01a28e00-00ac-799d-b4ec-1cd2d3cde6b5",
+					"01a28e00-00b0-73ff-b233-3b0c9ddc849d",
+					"01a28e00-00b4-7138-9ea2-c1c029e68097"
+				],
+				"type": "article"
+			},
+			"01a28e00-00a9-7184-8180-4d6330f693b3": {
+				"content": [
+					{
+						"text": "Content licensing",
+						"type": "text"
+					}
+				],
+				"type": "heading"
+			},
+			"01a28e00-00ab-706c-95cf-206724365cc8": {
+				"blocks": [
+					{
+						"content": [
+							{
+								"text": "Encyclopedia content is intended to be published under a free license, so that anyone can reuse it.",
+								"type": "text"
+							}
+						],
+						"id": "01a28e00-00aa-795b-b742-2f369e845bd4",
+						"type": "paragraph"
+					}
+				],
+				"type": "text"
+			},
+			"01a28e00-00ac-799d-b4ec-1cd2d3cde6b5": {
+				"children": [
+					"01a28e00-00ad-768c-86f8-7587fec4e5ca",
+					"01a28e00-00af-72a0-8a44-d094b85d14ad"
+				],
+				"type": "section"
+			},
+			"01a28e00-00ad-768c-86f8-7587fec4e5ca": {
+				"content": [
+					{
+						"text": "Articles",
+						"type": "text"
+					}
+				],
+				"type": "heading"
+			},
+			"01a28e00-00af-72a0-8a44-d094b85d14ad": {
+				"blocks": [
+					{
+						"content": [
+							{
+								"text": "Contributions to the encyclopedia are intended to use the ",
+								"type": "text"
+							},
+							{
+								"marks": [
+									{
+										"href": "https://creativecommons.org/licenses/by-sa/4.0/",
+										"type": "link"
+									}
+								],
+								"text": "Creative Commons Attribution-ShareAlike 4.0",
+								"type": "text"
+							},
+							{
+								"text": " license.",
+								"type": "text"
+							}
+						],
+						"id": "01a28e00-00ae-7a8e-b320-85530647bfeb",
+						"type": "paragraph"
+					}
+				],
+				"type": "text"
+			},
+			"01a28e00-00b0-73ff-b233-3b0c9ddc849d": {
+				"children": [
+					"01a28e00-00b1-7990-9bf6-c8a1a44aad58",
+					"01a28e00-00b3-76c9-a272-eec6ceb19930"
+				],
+				"type": "section"
+			},
+			"01a28e00-00b1-7990-9bf6-c8a1a44aad58": {
+				"content": [
+					{
+						"text": "Images and other media",
+						"type": "text"
+					}
+				],
+				"type": "heading"
+			},
+			"01a28e00-00b3-76c9-a272-eec6ceb19930": {
+				"blocks": [
+					{
+						"content": [
+							{
+								"text": "Media keeps its own license, which is shown next to it together with its creator where known.",
+								"type": "text"
+							}
+						],
+						"id": "01a28e00-00b2-7588-8f98-cb64a3ff48a2",
+						"type": "paragraph"
+					}
+				],
+				"type": "text"
+			},
+			"01a28e00-00b4-7138-9ea2-c1c029e68097": {
+				"children": [
+					"01a28e00-00b5-7908-81a7-df05f1e369a9",
+					"01a28e00-00b7-7110-b0ea-c0aa21362784"
+				],
+				"type": "section"
+			},
+			"01a28e00-00b5-7908-81a7-df05f1e369a9": {
+				"content": [
+					{
+						"text": "Software",
+						"type": "text"
+					}
+				],
+				"type": "heading"
+			},
+			"01a28e00-00b7-7110-b0ea-c0aa21362784": {
+				"blocks": [
+					{
+						"content": [
+							{
+								"text": "The Escarp software is licensed separately under the ",
+								"type": "text"
+							},
+							{
+								"marks": [
+									{
+										"href": "https://www.gnu.org/licenses/agpl-3.0.html",
+										"type": "link"
+									}
+								],
+								"text": "GNU Affero General Public License, version 3 only",
+								"type": "text"
+							},
+							{
+								"text": ".",
+								"type": "text"
+							}
+						],
+						"id": "01a28e00-00b6-79f6-9e51-2a04fef4d1ae",
+						"type": "paragraph"
+					}
+				],
+				"type": "text"
+			}
+		},
+		"sources": {}
+	}
+}

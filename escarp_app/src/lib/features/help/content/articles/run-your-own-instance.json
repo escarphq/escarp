@@ -1,0 +1,216 @@
+{
+	"slug": "run-your-own-instance",
+	"category": "self-hosting",
+	"related": ["what-is-escarp"],
+	"updated_at": "2026-12-18T00:00:00Z",
+	"document": {
+		"schema": 1,
+		"root": "01a28e00-0083-78c6-82f6-4a3c260c04d3",
+		"nodes": {
+			"01a28e00-0083-78c6-82f6-4a3c260c04d3": {
+				"children": [
+					"01a28e00-0084-7bb5-8a99-f46bbf29dbd0",
+					"01a28e00-0086-7093-84bd-3a40aaf40324",
+					"01a28e00-0087-7b91-b714-a12768fd64c0",
+					"01a28e00-008e-77e3-9b5d-d00b4eb0f5b7",
+					"01a28e00-0094-7a7b-9bee-460d1a6aa5b1"
+				],
+				"type": "article"
+			},
+			"01a28e00-0084-7bb5-8a99-f46bbf29dbd0": {
+				"content": [
+					{
+						"text": "Run your own instance",
+						"type": "text"
+					}
+				],
+				"type": "heading"
+			},
+			"01a28e00-0086-7093-84bd-3a40aaf40324": {
+				"blocks": [
+					{
+						"content": [
+							{
+								"text": "You can host Escarp yourself. The included setup is meant for trying it out on your own computer, not for production.",
+								"type": "text"
+							}
+						],
+						"id": "01a28e00-0085-7893-b92e-783a9c405399",
+						"type": "paragraph"
+					}
+				],
+				"type": "text"
+			},
+			"01a28e00-0087-7b91-b714-a12768fd64c0": {
+				"children": [
+					"01a28e00-0088-72a5-a162-8c4515762fe2",
+					"01a28e00-008d-7567-b5f8-72caa773464a"
+				],
+				"type": "section"
+			},
+			"01a28e00-0088-72a5-a162-8c4515762fe2": {
+				"content": [
+					{
+						"text": "What you need",
+						"type": "text"
+					}
+				],
+				"type": "heading"
+			},
+			"01a28e00-008d-7567-b5f8-72caa773464a": {
+				"blocks": [
+					{
+						"id": "01a28e00-0089-7d86-8001-00aa9435b324",
+						"items": [
+							{
+								"content": [
+									{
+										"text": "Docker with Docker Compose.",
+										"type": "text"
+									}
+								],
+								"id": "01a28e00-008a-7b55-9a98-32e96327dfc6"
+							},
+							{
+								"content": [
+									{
+										"text": "An SMTP server, unless you only test locally.",
+										"type": "text"
+									}
+								],
+								"id": "01a28e00-008b-72fe-878e-641a710477fe"
+							},
+							{
+								"content": [
+									{
+										"text": "Disk space for images, or a bucket in S3-compatible object storage.",
+										"type": "text"
+									}
+								],
+								"id": "01a28e00-008c-7d8c-91bf-a7ebc0959b67"
+							}
+						],
+						"ordered": false,
+						"type": "list"
+					}
+				],
+				"type": "text"
+			},
+			"01a28e00-008e-77e3-9b5d-d00b4eb0f5b7": {
+				"children": [
+					"01a28e00-008f-76e7-a4cf-fddc994ef32e",
+					"01a28e00-0093-7bbc-a170-40ec5cd8b2e7"
+				],
+				"type": "section"
+			},
+			"01a28e00-008f-76e7-a4cf-fddc994ef32e": {
+				"content": [
+					{
+						"text": "Start Escarp",
+						"type": "text"
+					}
+				],
+				"type": "heading"
+			},
+			"01a28e00-0093-7bbc-a170-40ec5cd8b2e7": {
+				"blocks": [
+					{
+						"content": [
+							{
+								"text": "Run this command in a copy of the repository:",
+								"type": "text"
+							}
+						],
+						"id": "01a28e00-0090-731e-b520-3d56b1d20cf7",
+						"type": "paragraph"
+					},
+					{
+						"content": [
+							{
+								"marks": [
+									{
+										"type": "code"
+									}
+								],
+								"text": "docker compose up --build",
+								"type": "text"
+							}
+						],
+						"id": "01a28e00-0091-78a8-8370-81416032192f",
+						"type": "paragraph"
+					},
+					{
+						"content": [
+							{
+								"text": "The web application is then available at ",
+								"type": "text"
+							},
+							{
+								"marks": [
+									{
+										"type": "code"
+									}
+								],
+								"text": "http://localhost:3000",
+								"type": "text"
+							},
+							{
+								"text": ". The included setup sends no email, so new accounts cannot be confirmed until you configure a mail server.",
+								"type": "text"
+							}
+						],
+						"id": "01a28e00-0092-7ec0-844a-ebcc0c548d89",
+						"type": "paragraph"
+					}
+				],
+				"type": "text"
+			},
+			"01a28e00-0094-7a7b-9bee-460d1a6aa5b1": {
+				"children": [
+					"01a28e00-0095-7e89-a7c4-5c066fe76ab4",
+					"01a28e00-0097-7305-8d89-85ecdb995aef"
+				],
+				"type": "section"
+			},
+			"01a28e00-0095-7e89-a7c4-5c066fe76ab4": {
+				"content": [
+					{
+						"text": "Before others use it",
+						"type": "text"
+					}
+				],
+				"type": "heading"
+			},
+			"01a28e00-0097-7305-8d89-85ecdb995aef": {
+				"blocks": [
+					{
+						"content": [
+							{
+								"text": "A public instance needs at least TLS, a strong database password, backups and a mail server. The ",
+								"type": "text"
+							},
+							{
+								"marks": [
+									{
+										"href": "https://github.com/escarphq/escarp/blob/main/SELF_HOSTING.md",
+										"type": "link"
+									}
+								],
+								"text": "self-hosting guide",
+								"type": "text"
+							},
+							{
+								"text": " describes every setting and the current limitations.",
+								"type": "text"
+							}
+						],
+						"id": "01a28e00-0096-73c2-a74e-b745e8d3c959",
+						"type": "paragraph"
+					}
+				],
+				"type": "text"
+			}
+		},
+		"sources": {}
+	}
+}
