@@ -45,6 +45,8 @@ jobs:
         run: cargo clippy --all-targets --locked -- -D warnings
 
       - name: Test
+        env:
+          DATABASE_URL: postgres://escarp:escarp@localhost:5432/escarp
         run: cargo test --locked
 
       - name: Smoke test against PostgreSQL
