@@ -5,7 +5,8 @@ import { applyTransaction } from '#lib/features/documents/operations.ts';
 import { buildDocumentTree } from '#lib/features/documents/tree.ts';
 import type { ArticleDocument } from '#lib/features/documents/types.ts';
 import { placeInsertion } from '../../canvas/placement.ts';
-import { filterLibrary, LIBRARY } from './library.ts';
+import { filterLibrary, isPlanned, LIBRARY } from './library.ts';
+import { findBlockPreview } from './previews.ts';
 
 function createIds() {
 	let next = 0;
@@ -49,6 +50,25 @@ describe('filterLibrary', () => {
 	it('keeps every item identifier unique', () => {
 		const ids = LIBRARY.flatMap((group) => group.items.map((item) => item.id));
 		expect(new Set(ids).size).toBe(ids.length);
+	});
+});
+
+describe('library presentation', () => {
+	it('gives every item in a preview group its own schematic preview', () => {
+		const previewItems = LIBRARY.filter((group) => group.display === 'preview').flatMap(
+			(group) => group.items
+		);
+
+		expect(previewItems.length).toBeGreaterThan(0);
+		for (const item of previewItems) expect(findBlockPreview(item.id)).toBeDefined();
+	});
+
+	it('marks only items without an implementation as planned', () => {
+		const available = LIBRARY.flatMap((group) => group.items)
+			.filter((item) => !isPlanned(item))
+			.map((item) => item.id);
+
+		expect(available).toEqual(['heading', 'rectangle', 'ellipse']);
 	});
 });
 

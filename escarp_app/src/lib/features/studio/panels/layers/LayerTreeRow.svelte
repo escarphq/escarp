@@ -6,11 +6,14 @@
 	import LockOpen from '@lucide/svelte/icons/lock-open';
 	import IconButton from '../../ui/IconButton.svelte';
 	import { tooltip } from '../../ui/tooltip.ts';
+	import { truncationTitle } from '../truncation-title.ts';
 	import type { LayerRow } from '../types.ts';
 
 	interface Props {
 		row: LayerRow;
 		selected: boolean;
+		primary: boolean;
+		withinSelection: boolean;
 		selectable: boolean;
 		hovered: boolean;
 		focusable: boolean;
@@ -24,6 +27,8 @@
 	let {
 		row,
 		selected,
+		primary,
+		withinSelection,
 		selectable,
 		hovered,
 		focusable,
@@ -36,16 +41,38 @@
 
 	const VISIBILITY_REASON = 'Hiding layers is planned as document data and not available yet.';
 	const LOCKING_REASON = 'Locking layers is planned as document data and not available yet.';
+	const FIRST_GUIDED_LEVEL = 1;
 
-	const levels = $derived(Array.from({ length: row.depth }, (_, level) => level));
+	const guideLevels = $derived(
+		Array.from(
+			{ length: Math.max(row.depth - FIRST_GUIDED_LEVEL, 0) },
+			(_, index) => index + FIRST_GUIDED_LEVEL
+		)
+	);
 	const lockedLeaf = $derived(row.locked && !row.hasChildren);
 	const lockedDetail = $derived(
 		`${row.typeLabel} cannot be edited in the Canvas editor. Studio keeps it unchanged.`
 	);
+	const spokenDetails = $derived(
+		[row.typeLabel, row.note?.detail, lockedLeaf ? 'not editable' : undefined]
+			.filter(Boolean)
+			.join(', ')
+	);
 </script>
 
 <li
-	class={['row', { selected, hovered, container: row.hasChildren, inert: !selectable }]}
+	class={[
+		'row',
+		{
+			selected,
+			primary,
+			hovered,
+			'within-selection': withinSelection && !selected,
+			container: row.hasChildren,
+			'locked-leaf': lockedLeaf,
+			inert: !selectable
+		}
+	]}
 	role="treeitem"
 	aria-level={row.depth + 1}
 	aria-posinset={row.position}
@@ -61,7 +88,7 @@
 	{onpointerenter}
 	{onpointerleave}
 >
-	{#each levels as level (level)}
+	{#each guideLevels as level (level)}
 		<span class="guide" style:--guide-level={level} aria-hidden="true"></span>
 	{/each}
 	{#if row.hasChildren}
@@ -72,8 +99,16 @@
 		<span class="toggle" aria-hidden="true"></span>
 	{/if}
 	<row.icon class="studio-icon type-icon" aria-hidden="true" />
-	<span class="label">{row.label}</span>
-	<span class="visually-hidden">, {row.typeLabel}{lockedLeaf ? ', not editable' : ''}</span>
+	<span class="label" {@attach truncationTitle(row.label)}>{row.label}</span>
+	{#if row.note}
+		<span
+			class="note"
+			{@attach tooltip({ label: row.note.label, detail: row.note.detail }, 'right')}
+		>
+			{row.note.label}
+		</span>
+	{/if}
+	<span class="visually-hidden">, {spokenDetails}</span>
 	<span class="actions" data-layer-action>
 		<IconButton
 			icon={Eye}
@@ -110,17 +145,25 @@
 
 <style>
 	.row {
+		--layer-chevron-size: var(--studio-icon-size-sm);
+		--layer-inset: var(--studio-gap-4);
+
 		position: relative;
 		display: flex;
 		align-items: center;
 		gap: var(--studio-gap-3);
 		block-size: var(--studio-tree-row-height);
-		padding-inline: calc(var(--studio-gap-4) + var(--layer-depth) * var(--studio-tree-indent))
+		padding-inline: calc(var(--layer-inset) + var(--layer-depth) * var(--studio-tree-indent))
 			var(--studio-gap-2);
 		color: var(--studio-text);
-		font-size: var(--studio-font-size-sm);
+		font-size: var(--studio-font-size);
 		cursor: default;
 		user-select: none;
+	}
+
+	.row:focus-visible {
+		outline: 1px solid var(--studio-accent);
+		outline-offset: -1px;
 	}
 
 	.row:hover,
@@ -128,17 +171,32 @@
 		background-color: var(--studio-hover);
 	}
 
+	.within-selection {
+		background-color: var(--studio-selection-row-weak);
+	}
+
 	.selected,
 	.selected:hover {
 		background-color: var(--studio-selection-row);
+	}
+
+	.primary::before {
+		position: absolute;
+		inset-block: var(--studio-gap-2);
+		inset-inline-start: 0;
+		inline-size: var(--studio-indicator-width);
+		border-start-end-radius: var(--studio-indicator-width);
+		border-end-end-radius: var(--studio-indicator-width);
+		background-color: var(--studio-accent);
+		content: '';
 	}
 
 	.guide {
 		position: absolute;
 		inset-block: 0;
 		inset-inline-start: calc(
-			var(--studio-gap-4) + var(--guide-level) * var(--studio-tree-indent) +
-				var(--studio-icon-size-sm) / 2
+			var(--layer-inset) + var(--guide-level) * var(--studio-tree-indent) +
+				var(--layer-chevron-size) / 2
 		);
 		inline-size: 1px;
 		background-color: var(--studio-border);
@@ -148,8 +206,8 @@
 		display: grid;
 		flex: none;
 		place-items: center;
-		inline-size: var(--studio-icon-size-sm);
-		block-size: var(--studio-icon-size-sm);
+		inline-size: var(--layer-chevron-size);
+		block-size: var(--layer-chevron-size);
 		margin-inline-end: calc(var(--studio-gap-1) * -1);
 		color: var(--studio-text-subtle);
 	}
@@ -175,11 +233,11 @@
 	}
 
 	.selected :global(.type-icon) {
-		color: var(--studio-accent-text);
+		color: var(--studio-text);
 	}
 
 	.label {
-		flex: 1;
+		flex: 0 1 auto;
 		min-inline-size: 0;
 		overflow: hidden;
 		text-overflow: ellipsis;
@@ -190,14 +248,25 @@
 		font-weight: var(--font-weight-medium);
 	}
 
-	.inert:not(.container) .label {
+	.locked-leaf .label {
 		color: var(--studio-text-muted);
+	}
+
+	.note {
+		flex: 1 1 0;
+		min-inline-size: 0;
+		overflow: hidden;
+		color: var(--studio-text-subtle);
+		font-size: var(--studio-font-size-sm);
+		text-overflow: ellipsis;
+		white-space: nowrap;
 	}
 
 	.actions {
 		display: flex;
 		flex: none;
 		align-items: center;
+		margin-inline-start: auto;
 	}
 
 	.actions > :global(.icon-button) {

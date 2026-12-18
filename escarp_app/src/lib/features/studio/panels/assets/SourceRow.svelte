@@ -1,6 +1,7 @@
 <!-- SPDX-License-Identifier: AGPL-3.0-only -->
 <script lang="ts">
 	import ChevronRight from '@lucide/svelte/icons/chevron-right';
+	import { truncationTitle } from '../truncation-title.ts';
 	import type { SourceEntry } from './assets.ts';
 
 	interface Props {
@@ -16,7 +17,7 @@
 			<ChevronRight class="studio-icon chevron" aria-hidden="true" />
 			<span class="number">{source.number ?? '–'}</span>
 			<span class="text">
-				<span class="title">{source.title}</span>
+				<span class="title" {@attach truncationTitle(source.title)}>{source.title}</span>
 				{#if source.byline !== ''}
 					<span class="byline">{source.byline}</span>
 				{/if}
@@ -32,11 +33,16 @@
 </li>
 
 <style>
+	.source {
+		--source-number-width: 1.25rem;
+		--source-inset: var(--studio-gap-3);
+	}
+
 	.summary {
 		display: flex;
 		align-items: flex-start;
 		gap: var(--studio-gap-3);
-		padding: var(--studio-gap-2) var(--studio-gap-3);
+		padding: var(--studio-gap-2) var(--source-inset);
 		border-radius: var(--studio-radius);
 		list-style: none;
 		cursor: default;
@@ -48,6 +54,11 @@
 
 	.summary:hover {
 		background-color: var(--studio-hover);
+	}
+
+	.summary:focus-visible {
+		outline: 1px solid var(--studio-accent);
+		outline-offset: -1px;
 	}
 
 	.summary :global(.chevron) {
@@ -64,10 +75,12 @@
 
 	.number {
 		flex: none;
-		min-inline-size: var(--studio-icon-size-sm);
+		inline-size: var(--source-number-width);
 		color: var(--studio-text-subtle);
 		font-size: var(--studio-font-size-sm);
-		line-height: inherit;
+		font-variant-numeric: tabular-nums;
+		line-height: calc(var(--studio-font-size) * var(--studio-line-height));
+		text-align: end;
 	}
 
 	.text {
@@ -83,19 +96,23 @@
 	}
 
 	.title {
-		font-size: var(--studio-font-size-sm);
+		color: var(--studio-text);
+		font-size: var(--studio-font-size);
 	}
 
 	.byline {
 		color: var(--studio-text-subtle);
-		font-size: var(--studio-font-size-xs);
+		font-size: var(--studio-font-size-sm);
 	}
 
 	.details {
 		display: grid;
 		gap: var(--studio-gap-2);
-		padding: var(--studio-gap-1) var(--studio-gap-3) var(--studio-gap-4)
-			calc(var(--studio-gap-3) * 3 + var(--studio-icon-size-sm) * 2);
+		padding: var(--studio-gap-1) var(--source-inset) var(--studio-gap-4)
+			calc(
+				var(--source-inset) + var(--studio-icon-size-sm) + var(--source-number-width) +
+					var(--studio-gap-3) * 2
+			);
 		color: var(--studio-text-muted);
 		font-size: var(--studio-font-size-sm);
 		line-height: var(--line-height-snug);

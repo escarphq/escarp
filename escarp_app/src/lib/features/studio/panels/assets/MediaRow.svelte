@@ -1,6 +1,7 @@
 <!-- SPDX-License-Identifier: AGPL-3.0-only -->
 <script lang="ts">
 	import ImageIcon from '@lucide/svelte/icons/image';
+	import { truncationTitle } from '../truncation-title.ts';
 	import type { FigureAsset } from './assets.ts';
 
 	interface Props {
@@ -17,7 +18,7 @@
 <li>
 	<button
 		type="button"
-		class={['media-row', { selected }]}
+		class={['media-row', { selected, decorative: figure.decorative }]}
 		aria-pressed={selected}
 		aria-disabled={selectable ? undefined : true}
 		onclick={() => {
@@ -30,7 +31,7 @@
 			<ImageIcon class="studio-icon" />
 		</span>
 		<span class="text">
-			<span class="label">{figure.label}</span>
+			<span class="label" {@attach truncationTitle(figure.label)}>{figure.label}</span>
 			{#if figure.caption !== ''}
 				<span class="caption">{figure.caption}</span>
 			{/if}
@@ -53,6 +54,11 @@
 		background-color: var(--studio-hover);
 	}
 
+	.media-row:focus-visible {
+		outline: 1px solid var(--studio-accent);
+		outline-offset: -1px;
+	}
+
 	.selected,
 	.selected:hover:not([aria-disabled]) {
 		background-color: var(--studio-selection-row);
@@ -66,7 +72,7 @@
 		block-size: var(--studio-control-height);
 		border: 1px solid var(--studio-border);
 		border-radius: var(--studio-radius);
-		background-color: var(--studio-raised);
+		background-color: var(--studio-field);
 		color: var(--studio-text-subtle);
 	}
 
@@ -76,7 +82,7 @@
 	}
 
 	.selected .thumbnail {
-		color: var(--studio-accent-text);
+		color: var(--studio-text);
 	}
 
 	.text {
@@ -92,11 +98,16 @@
 	}
 
 	.label {
-		font-size: var(--studio-font-size-sm);
+		color: var(--studio-text);
+		font-size: var(--studio-font-size);
+	}
+
+	.decorative .label {
+		color: var(--studio-text-muted);
 	}
 
 	.caption {
 		color: var(--studio-text-subtle);
-		font-size: var(--studio-font-size-xs);
+		font-size: var(--studio-font-size-sm);
 	}
 </style>
