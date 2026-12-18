@@ -4,6 +4,7 @@ import { applyTransaction, type Transaction } from '#lib/features/documents/oper
 import type { ArticleDocument } from '#lib/features/documents/types.ts';
 import {
 	EMPTY_HISTORY,
+	isAtOrigin,
 	recordHistoryEntry,
 	takeRedoEntry,
 	takeUndoEntry,
@@ -32,6 +33,10 @@ export class DocumentStore {
 
 	get committedDocument(): ArticleDocument {
 		return this.#committed;
+	}
+
+	get changed(): boolean {
+		return !isAtOrigin(this.#history);
 	}
 
 	get undoLabel(): string | undefined {

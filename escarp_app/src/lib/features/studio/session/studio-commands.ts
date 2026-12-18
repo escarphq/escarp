@@ -149,6 +149,13 @@ function createViewCommands(session: StudioSession): Command[] {
 function createDocumentCommands(session: StudioSession): Command[] {
 	return [
 		{
+			id: 'open-article',
+			label: 'Open article',
+			shortcuts: [{ key: 'o', mod: true }],
+			isAvailable: () => true,
+			run: () => (session.openArticleOpen = true)
+		},
+		{
 			id: 'save',
 			label: 'Save draft',
 			shortcuts: [{ key: 's', mod: true }],

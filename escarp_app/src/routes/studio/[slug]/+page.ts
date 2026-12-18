@@ -1,19 +1,17 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 
-import { error } from '@sveltejs/kit';
+import { error, redirect } from '@sveltejs/kit';
+import { resolve } from '$app/paths';
+import { loadArticle, requireLoaded } from '#lib/features/articles/api.ts';
 import type { PageLoadEvent } from './$types';
-import { loadArticleDocument } from '#lib/features/reader/loading.ts';
 
 export const ssr = false;
 
-export async function load({ params }: PageLoadEvent) {
-	const article = await loadArticleDocument(params.slug);
-	if (!article) error(404, 'Article not found');
-	const { developmentFixtureArticles } = await import('#lib/fixtures/articles.ts');
-	const availableDocuments = developmentFixtureArticles.flatMap((fixture) =>
-		fixture.slug === 'granite' || fixture.slug === 'lake-baikal'
-			? [{ slug: fixture.slug, title: fixture.title, kind: 'article' as const }]
-			: []
-	);
-	return { slug: params.slug, article, availableDocuments };
+export async function load({ params, fetch }: PageLoadEvent) {
+	if (!import.meta.env.DEV) error(404, 'Not found');
+	const article = requireLoaded(await loadArticle(fetch, params.slug));
+	if (article.slug !== params.slug) {
+		redirect(308, resolve('/studio/[slug]', { slug: article.slug }));
+	}
+	return { article };
 }

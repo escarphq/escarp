@@ -4,6 +4,7 @@ import { describe, expect, it } from 'vitest';
 import { setFrame, type Transaction } from '#lib/features/documents/operations.ts';
 import {
 	EMPTY_HISTORY,
+	isAtOrigin,
 	recordHistoryEntry,
 	takeRedoEntry,
 	takeUndoEntry,
@@ -103,5 +104,23 @@ describe('history', () => {
 
 		expect(history.past).toHaveLength(LIMITS.maxEntries);
 		expect(history.past[0].transaction).toEqual(moveTo(3));
+	});
+
+	it('returns to the origin only when every recorded entry is undone', () => {
+		let history = record(EMPTY_HISTORY, createEntry(0, 1, 0));
+		expect(isAtOrigin(history)).toBe(false);
+		history = takeUndoEntry(history)!.history;
+		expect(isAtOrigin(history)).toBe(true);
+		history = takeRedoEntry(history)!.history;
+		expect(isAtOrigin(history)).toBe(false);
+	});
+
+	it('never reports the origin once trimmed entries can no longer be undone', () => {
+		let history = EMPTY_HISTORY;
+		for (let step = 0; step < LIMITS.maxEntries + 1; step += 1) {
+			history = record(history, createEntry(step, step + 1, step * 1000));
+		}
+		while (history.past.length > 0) history = takeUndoEntry(history)!.history;
+		expect(isAtOrigin(history)).toBe(false);
 	});
 });
