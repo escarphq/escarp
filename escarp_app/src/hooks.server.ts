@@ -4,6 +4,7 @@ import type { Handle, HandleFetch } from '@sveltejs/kit/hooks';
 import { ESCARP_API_URL } from '$app/env/private';
 
 const API_PATH_PREFIX = '/api/';
+const PUBLIC_API_METHODS: ReadonlySet<string> = new Set(['GET', 'HEAD']);
 const SERIALIZED_API_HEADERS: ReadonlySet<string> = new Set(['content-type', 'retry-after']);
 
 export const handle: Handle = ({ event, resolve }) =>
@@ -13,7 +14,11 @@ export const handle: Handle = ({ event, resolve }) =>
 
 export const handleFetch: HandleFetch = ({ event, request, fetch }) => {
 	const url = new URL(request.url);
-	if (url.origin !== event.url.origin || !url.pathname.startsWith(API_PATH_PREFIX)) {
+	if (
+		url.origin !== event.url.origin ||
+		!url.pathname.startsWith(API_PATH_PREFIX) ||
+		!PUBLIC_API_METHODS.has(request.method)
+	) {
 		return fetch(request);
 	}
 	const headers = new Headers();
