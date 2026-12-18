@@ -2,7 +2,7 @@
 <script lang="ts">
 	import type { Guide } from '../../session/studio-session.svelte.ts';
 	import type { CanvasEditor } from '../canvas-editor.svelte.ts';
-	import { GUIDE_ATTRIBUTE, type GuideDraft } from './guides.ts';
+	import { GUIDE_ATTRIBUTE, listRestingGuides, type GuideDraft } from './guides.ts';
 
 	interface Props {
 		editor: CanvasEditor;
@@ -13,7 +13,7 @@
 
 	let { editor, guides, draft, interactive }: Props = $props();
 
-	const visibleGuides = $derived(guides.filter((guide) => guide.id !== draft?.id));
+	const visibleGuides = $derived(listRestingGuides(guides, draft));
 
 	function offsetOf(axis: Guide['axis'], position: number): number {
 		const screen = editor.toScreen({ x: position, y: position });
@@ -109,8 +109,9 @@
 		position: absolute;
 		padding: 0.0625rem var(--studio-gap-3);
 		border-radius: var(--studio-radius);
-		background-color: var(--studio-guide);
-		color: var(--studio-on-accent);
+		background-color: var(--studio-panel);
+		box-shadow: 0 0 0 1px var(--studio-guide);
+		color: var(--studio-text);
 		font-size: var(--studio-font-size-xs);
 		line-height: 1.4;
 		white-space: nowrap;

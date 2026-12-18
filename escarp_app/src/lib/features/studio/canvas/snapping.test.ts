@@ -1,7 +1,13 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 
 import { describe, expect, it } from 'vitest';
-import { collectSnapLines, snapAxis, snapMovingRect } from './snapping.ts';
+import {
+	collectGuideLines,
+	collectSnapLines,
+	mergeSnapLines,
+	snapAxis,
+	snapMovingRect
+} from './snapping.ts';
 
 const canvas = { x: 0, y: 0, width: 1200, height: 1000 };
 const target = { x: 400, y: 300, width: 200, height: 100 };
@@ -52,5 +58,46 @@ describe('snapAxis', () => {
 
 		expect(snapAxis([295, 352], lines, 6)?.offset).toBe(-2);
 		expect(snapAxis([10], lines, 6)).toBeUndefined();
+	});
+});
+
+describe('ruler guides', () => {
+	const guides = collectGuideLines(
+		[
+			{ axis: 'x', position: 820 },
+			{ axis: 'y', position: 640 }
+		],
+		canvas
+	);
+
+	it('span the canvas across their axis', () => {
+		expect(guides).toEqual({
+			x: [{ position: 820, start: 0, end: 1000 }],
+			y: [{ position: 640, start: 0, end: 1200 }]
+		});
+	});
+
+	it('attract edges and centers like element lines', () => {
+		const lines = mergeSnapLines(collectSnapLines([canvas, target]), guides);
+		const snap = snapMovingRect({ x: 716, y: 612, width: 100, height: 50 }, lines, {
+			threshold: 5,
+			gridSize: 8
+		});
+
+		expect(snap.offset).toEqual({ x: 4, y: 3 });
+		expect(snap.guides).toEqual([
+			{ axis: 'x', position: 820, start: 0, end: 1000 },
+			{ axis: 'y', position: 640, start: 0, end: 1200 }
+		]);
+	});
+
+	it('leave rectangles beyond the threshold to the grid', () => {
+		const snap = snapMovingRect({ x: 703, y: 500, width: 100, height: 50 }, guides, {
+			threshold: 5,
+			gridSize: 8
+		});
+
+		expect(snap.offset).toEqual({ x: 1, y: 4 });
+		expect(snap.guides).toEqual([]);
 	});
 });

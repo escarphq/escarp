@@ -55,3 +55,19 @@ export function moveGuide(
 export function removeGuide(guides: readonly Guide[], id: number): readonly Guide[] {
 	return guides.filter((guide) => guide.id !== id);
 }
+
+export function applyGuideDraft(guides: readonly Guide[], draft: GuideDraft): readonly Guide[] {
+	if (draft.id === undefined) {
+		return draft.discarding ? guides : addGuide(guides, draft.axis, draft.position);
+	}
+	return draft.discarding
+		? removeGuide(guides, draft.id)
+		: moveGuide(guides, draft.id, draft.position);
+}
+
+export function listRestingGuides(
+	guides: readonly Guide[],
+	draft: GuideDraft | undefined
+): readonly Guide[] {
+	return draft?.id === undefined ? guides : guides.filter((guide) => guide.id !== draft.id);
+}

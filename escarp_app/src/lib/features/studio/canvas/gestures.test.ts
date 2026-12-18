@@ -20,15 +20,25 @@ const east = RESIZE_HANDLES.find((handle) => handle.id === 'e')!;
 
 describe('collectSnapTargets', () => {
 	it('ignores the moving elements', () => {
-		const lines = collectSnapTargets(boxes, ['moving'], canvas);
+		const lines = collectSnapTargets(boxes, ['moving'], canvas, []);
 
 		expect(lines.x.map((line) => line.position)).toEqual([0, 600, 1200, 400, 500, 600]);
+	});
+
+	it('adds ruler guides across the canvas', () => {
+		const lines = collectSnapTargets(boxes, ['moving'], canvas, [
+			{ axis: 'x', position: 250 },
+			{ axis: 'y', position: 90 }
+		]);
+
+		expect(lines.x.at(-1)).toEqual({ position: 250, start: 0, end: 1000 });
+		expect(lines.y.at(-1)).toEqual({ position: 90, start: 0, end: 1200 });
 	});
 });
 
 describe('snapMoveOffset', () => {
 	it('adds the snapping correction to the pointer offset', () => {
-		const lines = collectSnapTargets(boxes, ['moving'], canvas);
+		const lines = collectSnapTargets(boxes, ['moving'], canvas, []);
 		const snapped = snapMoveOffset(
 			{ x: 100, y: 100, width: 100, height: 50 },
 			{ x: 297, y: 0 },
@@ -48,7 +58,7 @@ describe('constrainToAxis', () => {
 });
 
 describe('snapResizedBox', () => {
-	const lines = collectSnapTargets(boxes, ['moving'], canvas);
+	const lines = collectSnapTargets(boxes, ['moving'], canvas, []);
 
 	it('snaps the dragged edge to nearby lines', () => {
 		const snapped = snapResizedBox({ x: 100, y: 100, width: 297, height: 50, rotation: 0 }, east, {
@@ -60,6 +70,18 @@ describe('snapResizedBox', () => {
 		expect(snapped.box.width).toBe(300);
 		expect(snapped.box.x).toBe(100);
 		expect(snapped.guides).toHaveLength(1);
+	});
+
+	it('snaps the dragged edge to ruler guides', () => {
+		const guided = collectSnapTargets(boxes, ['moving'], canvas, [{ axis: 'x', position: 250 }]);
+		const snapped = snapResizedBox({ x: 100, y: 100, width: 146, height: 50, rotation: 0 }, east, {
+			lines: guided,
+			threshold: 6,
+			gridSize: 8
+		});
+
+		expect(snapped.box.width).toBe(150);
+		expect(snapped.guides).toEqual([{ axis: 'x', position: 250, start: 0, end: 1000 }]);
 	});
 
 	it('falls back to the grid and leaves rotated boxes alone', () => {

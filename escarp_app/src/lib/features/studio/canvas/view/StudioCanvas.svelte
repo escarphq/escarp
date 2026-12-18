@@ -1,17 +1,23 @@
 <!-- SPDX-License-Identifier: AGPL-3.0-only -->
 <script lang="ts">
+	import TriangleAlert from '@lucide/svelte/icons/triangle-alert';
 	import { untrack } from 'svelte';
 	import type { Breakpoint } from '#lib/features/documents/types.ts';
-	import { BREAKPOINT_LABELS, getStudioSession } from '../../session/studio-session.svelte.ts';
+	import { getStudioSession } from '../../session/studio-session.svelte.ts';
+	import { tooltip } from '../../ui/tooltip.ts';
+	import {
+		BREAKPOINT_LABELS,
+		describeCanvasWidthMismatch,
+		findCanvasWidthMismatch
+	} from '../breakpoints.ts';
 	import type { Point } from '../geometry.ts';
 	import { measureNodeBounds } from './framing.ts';
 	import GuideLayer from './GuideLayer.svelte';
 	import {
-		addGuide,
+		applyGuideDraft,
 		findGuideAt,
 		guideAxisForRuler,
 		isOverRuler,
-		moveGuide,
 		readGuidePosition,
 		removeGuide,
 		type GuideAxis,
@@ -35,7 +41,7 @@
 	let fittedBreakpoint: Breakpoint | undefined;
 	let viewportCorner: Point | undefined;
 	let guideDraft = $state<GuideDraft | undefined>();
-	let guidePointerId: number | undefined;
+	let guideCapture: { element: Element | undefined; pointerId: number } | undefined;
 
 	const selectionBounds = $derived(measureNodeBounds(editor, editor.selectedIds));
 	const rulerOrigin = $derived(editor.toScreen({ x: 0, y: 0 }));
@@ -62,6 +68,12 @@
 			? `${editor.stageWidth} px${editor.layoutMode === 'inherited' ? ' · scaled from Desktop' : ''}`
 			: `${editor.stageWidth} px · Reading flow`
 	});
+
+	const widthMismatch = $derived(
+		editor.layoutMode === 'own' && editor.layout
+			? findCanvasWidthMismatch(editor.breakpoint, editor.layout.width)
+			: undefined
+	);
 
 	$effect(() => {
 		const breakpoint = editor.breakpoint;
@@ -118,36 +130,46 @@
 		if (event.button !== 0 || editor.readerPreview || guideDraft) return;
 		event.preventDefault();
 		event.stopPropagation();
-		if (event.currentTarget instanceof Element) {
-			event.currentTarget.setPointerCapture(event.pointerId);
-		}
-		guidePointerId = event.pointerId;
+		const target = event.currentTarget instanceof Element ? event.currentTarget : undefined;
+		target?.setPointerCapture(event.pointerId);
+		guideCapture = { element: target, pointerId: event.pointerId };
 		guideDraft = draftGuide(event, axis, id);
 	}
 
+	function isGuidePointer(event: PointerEvent): boolean {
+		return event.pointerId === guideCapture?.pointerId;
+	}
+
+	function endGuideDrag() {
+		const capture = guideCapture;
+		if (capture?.element?.hasPointerCapture(capture.pointerId)) {
+			capture.element.releasePointerCapture(capture.pointerId);
+		}
+		guideCapture = undefined;
+		guideDraft = undefined;
+	}
+
 	function updateGuideDrag(event: PointerEvent) {
-		if (!guideDraft || event.pointerId !== guidePointerId) return;
+		if (!guideDraft || !isGuidePointer(event)) return;
 		guideDraft = draftGuide(event, guideDraft.axis, guideDraft.id);
 	}
 
 	function finishGuideDrag(event: PointerEvent) {
-		if (!guideDraft || event.pointerId !== guidePointerId) return;
+		if (!guideDraft || !isGuidePointer(event)) return;
 		const draft = draftGuide(event, guideDraft.axis, guideDraft.id);
-		guideDraft = undefined;
-		guidePointerId = undefined;
-		if (draft.id === undefined) {
-			if (!draft.discarding) session.guides = addGuide(session.guides, draft.axis, draft.position);
-			return;
-		}
-		session.guides = draft.discarding
-			? removeGuide(session.guides, draft.id)
-			: moveGuide(session.guides, draft.id, draft.position);
+		endGuideDrag();
+		session.guides = applyGuideDraft(session.guides, draft);
 	}
 
 	function cancelGuideDrag(event: PointerEvent) {
-		if (event.pointerId !== guidePointerId) return;
-		guideDraft = undefined;
-		guidePointerId = undefined;
+		if (isGuidePointer(event)) endGuideDrag();
+	}
+
+	function cancelGuideDragOnEscape(event: KeyboardEvent) {
+		if (event.key !== 'Escape' || !guideDraft) return;
+		event.preventDefault();
+		event.stopImmediatePropagation();
+		endGuideDrag();
 	}
 
 	function handlePointerDown(event: PointerEvent) {
@@ -180,6 +202,7 @@
 </script>
 
 <svelte:window
+	onkeydowncapture={cancelGuideDragOnEscape}
 	onpointermove={updateGuideDrag}
 	onpointerup={finishGuideDrag}
 	onpointercancel={cancelGuideDrag}
@@ -237,6 +260,23 @@
 		>
 			<strong>{artboardLabel.name}</strong>
 			{artboardLabel.detail}
+			{#if widthMismatch}
+				<span
+					class="width-warning"
+					role="presentation"
+					onpointerdown={(event) => event.stopPropagation()}
+					{@attach tooltip(
+						{
+							label: 'Canvas width outside its breakpoint',
+							detail: describeCanvasWidthMismatch(widthMismatch)
+						},
+						'top'
+					)}
+				>
+					<TriangleAlert class="studio-icon" aria-hidden="true" />
+					Renders as {BREAKPOINT_LABELS[widthMismatch.renderedAs]}
+				</span>
+			{/if}
 		</span>
 		<Stage {editor} resolveMedia={session.resolveMedia} theme={session.view.artboardTheme} />
 		{#if !editor.readerPreview}
@@ -318,5 +358,18 @@
 	.artboard-label strong {
 		color: var(--studio-text-muted);
 		font-weight: var(--font-weight-semibold);
+	}
+
+	.width-warning {
+		display: inline-flex;
+		align-items: center;
+		gap: var(--studio-gap-2);
+		color: var(--studio-warning);
+		pointer-events: auto;
+	}
+
+	.width-warning :global(.studio-icon) {
+		inline-size: var(--studio-icon-size-sm);
+		block-size: var(--studio-icon-size-sm);
 	}
 </style>

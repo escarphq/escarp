@@ -23,6 +23,7 @@
 		major: string;
 		minor: string;
 		label: string;
+		band: string;
 		accent: string;
 		accentLabel: string;
 	}
@@ -37,7 +38,6 @@
 	const MINOR_TICK = 3;
 	const LABEL_INSET = 7;
 	const LABEL_GAP = 6;
-	const BAND_OPACITY = 0.1;
 
 	let { axis, projection, range, theme, onguidestart }: Props = $props();
 
@@ -54,6 +54,7 @@
 			major: read('--studio-text-subtle'),
 			minor: read('--studio-text-disabled'),
 			label: read('--studio-text-subtle'),
+			band: read('--studio-hover'),
 			accent: read('--studio-accent'),
 			accentLabel: read('--studio-accent-text')
 		};
@@ -122,11 +123,9 @@
 		if (range) {
 			const start = origin + range.start * scale;
 			const end = origin + range.end * scale;
-			context.globalAlpha = BAND_OPACITY;
-			context.fillStyle = palette.accent;
+			context.fillStyle = palette.band;
 			if (horizontal) context.fillRect(start, 0, end - start, thickness);
 			else context.fillRect(0, start, thickness, end - start);
-			context.globalAlpha = 1;
 			const first = measure(range.start, start);
 			const last = measure(range.end, end);
 			edgeLabels = [
