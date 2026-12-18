@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 
-use crate::identities::IdentityId;
+use crate::accounts::IdentityId;
 
 /// Profile information that may be shown to anyone.
 #[derive(Debug, Clone, PartialEq, Eq, sqlx::FromRow)]

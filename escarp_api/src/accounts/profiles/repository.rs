@@ -3,9 +3,9 @@
 use sqlx::{PgConnection, PgPool};
 
 use super::{DisplayName, PublicProfile};
-use crate::identities::{IdentityId, Username};
+use crate::accounts::{IdentityId, Username};
 
-pub async fn insert_profile(
+pub(crate) async fn insert_profile(
     connection: &mut PgConnection,
     identity_id: IdentityId,
     display_name: &DisplayName,

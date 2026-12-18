@@ -3,15 +3,14 @@
 use sqlx::PgPool;
 
 use super::{
-    EmailAddress, UserEmailId,
+    EmailAddress,
+    models::UserEmailId,
     repository::{self, InsertUserEmailError},
 };
-use crate::{
-    identities::{
-        IdentityId, IdentityKind, Username,
-        repository::{InsertIdentityError, insert_identity},
-    },
-    profiles::{DisplayName, repository::insert_profile},
+use crate::accounts::{
+    DisplayName, IdentityId, IdentityKind, Username,
+    identities::repository::{InsertIdentityError, insert_identity},
+    profiles::repository::insert_profile,
 };
 
 #[derive(Debug)]

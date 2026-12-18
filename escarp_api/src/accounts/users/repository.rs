@@ -2,20 +2,23 @@
 
 use sqlx::PgConnection;
 
-use super::{EmailAddress, UserEmailId};
-use crate::{database::violated_unique_constraint, identities::IdentityId};
+use super::{EmailAddress, models::UserEmailId};
+use crate::{accounts::IdentityId, database::violated_unique_constraint};
 
 const NORMALIZED_EMAIL_UNIQUE_CONSTRAINT: &str = "user_emails_normalized_address_key";
 
 #[derive(Debug, thiserror::Error)]
-pub enum InsertUserEmailError {
+pub(super) enum InsertUserEmailError {
     #[error("email address is already in use")]
     EmailTaken,
     #[error(transparent)]
     Database(sqlx::Error),
 }
 
-pub async fn insert_user(connection: &mut PgConnection, id: IdentityId) -> Result<(), sqlx::Error> {
+pub(super) async fn insert_user(
+    connection: &mut PgConnection,
+    id: IdentityId,
+) -> Result<(), sqlx::Error> {
     sqlx::query("INSERT INTO users (id) VALUES ($1)")
         .bind(id)
         .execute(connection)
@@ -23,7 +26,7 @@ pub async fn insert_user(connection: &mut PgConnection, id: IdentityId) -> Resul
     Ok(())
 }
 
-pub async fn insert_primary_user_email(
+pub(super) async fn insert_primary_user_email(
     connection: &mut PgConnection,
     id: UserEmailId,
     user_id: IdentityId,
