@@ -3,8 +3,11 @@
 	import PageLayout from '#lib/components/layout/PageLayout.svelte';
 	import Wordmark from '#lib/components/ui/Wordmark.svelte';
 	import ContributeInvitation from '#lib/features/home/ContributeInvitation.svelte';
-	import HomeSection from '#lib/features/home/HomeSection.svelte';
+	import RecentlyUpdatedArticles from '#lib/features/home/RecentlyUpdatedArticles.svelte';
 	import SearchForm from '#lib/features/search/SearchForm.svelte';
+	import type { PageProps } from './$types';
+
+	let { data }: PageProps = $props();
 </script>
 
 <svelte:head>
@@ -24,12 +27,7 @@
 			</div>
 		</section>
 
-		<HomeSection id="articles" title="Articles">
-			<p class="empty">
-				Article listings are not available yet. Published articles can be opened directly by their
-				address.
-			</p>
-		</HomeSection>
+		<RecentlyUpdatedArticles result={data.recentlyUpdated} />
 
 		<ContributeInvitation />
 	</div>
@@ -64,11 +62,6 @@
 		inline-size: 100%;
 		max-inline-size: 44rem;
 		margin-block-start: var(--space-3);
-	}
-
-	.empty {
-		max-inline-size: var(--measure-reading);
-		color: var(--color-text-muted);
 	}
 
 	@media (width >= 48rem) {
