@@ -468,7 +468,7 @@ async fn changes_the_password_and_revokes_other_sessions(pool: PgPool) {
 
     let response = app.change_password(&current, PASSWORD, NEW_PASSWORD).await;
 
-    assert_eq!(response.status, StatusCode::OK, "{}", response.body);
+    assert_eq!(response.status, StatusCode::OK);
     assert_eq!(response.headers[CACHE_CONTROL], "no-store");
     assert_eq!(response.body, json!({ "revoked_sessions": 2 }));
     assert_eq!(
