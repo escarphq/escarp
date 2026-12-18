@@ -2,7 +2,7 @@
 <script lang="ts">
 	import { isShapeKind, resolveShapeFill } from '#lib/features/documents/shapes.ts';
 	import type { ShapeNode } from '#lib/features/documents/types.ts';
-	import type { NodeProps } from '../context.ts';
+	import { findFrameLayouts, type NodeProps } from '../context.ts';
 	import Frame from '../Frame.svelte';
 
 	let { id, node, context }: NodeProps<ShapeNode> = $props();
@@ -12,7 +12,7 @@
 </script>
 
 {#if fill && shape}
-	<Frame {id} frames={node.frames} layouts={context.layouts} kind="decoration">
+	<Frame {id} frames={node.frames} layouts={findFrameLayouts(context, id)} kind="decoration">
 		<div class={['shape', shape]} style:--shape-fill={fill}></div>
 	</Frame>
 {/if}
