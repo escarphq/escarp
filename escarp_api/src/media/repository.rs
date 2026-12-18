@@ -476,6 +476,66 @@ pub(super) async fn insert_revision_references(
     Ok(())
 }
 
+pub(super) async fn find_draft_references(
+    connection: &mut PgConnection,
+    draft: Uuid,
+) -> Result<Vec<Uuid>, sqlx::Error> {
+    sqlx::query_scalar("SELECT media_id FROM document_draft_media WHERE draft_id = $1")
+        .bind(draft)
+        .fetch_all(connection)
+        .await
+}
+
+pub(super) async fn find_referenceable_draft_media(
+    connection: &mut PgConnection,
+    owner: IdentityId,
+    ids: &[Uuid],
+) -> Result<Vec<Uuid>, sqlx::Error> {
+    sqlx::query_scalar(
+        "SELECT id FROM media
+         WHERE id = ANY($1)
+           AND (
+               (owner_id = $2 AND status IN ('uploading', 'pending', 'processing', 'ready'))
+               OR (visibility = 'public' AND status = 'ready')
+           )
+         ORDER BY id
+         FOR KEY SHARE",
+    )
+    .bind(ids)
+    .bind(owner)
+    .fetch_all(connection)
+    .await
+}
+
+pub(super) async fn delete_draft_references(
+    connection: &mut PgConnection,
+    draft: Uuid,
+    ids: &[Uuid],
+) -> Result<(), sqlx::Error> {
+    sqlx::query("DELETE FROM document_draft_media WHERE draft_id = $1 AND media_id = ANY($2)")
+        .bind(draft)
+        .bind(ids)
+        .execute(connection)
+        .await?;
+    Ok(())
+}
+
+pub(super) async fn insert_draft_references(
+    connection: &mut PgConnection,
+    draft: Uuid,
+    ids: &[Uuid],
+) -> Result<(), sqlx::Error> {
+    sqlx::query(
+        "INSERT INTO document_draft_media (draft_id, media_id)
+         SELECT $1, unnest($2::UUID[])",
+    )
+    .bind(draft)
+    .bind(ids)
+    .execute(connection)
+    .await?;
+    Ok(())
+}
+
 pub(super) async fn lock_media_owner(
     connection: &mut PgConnection,
     id: MediaId,
@@ -514,6 +574,9 @@ pub(super) async fn delete_stale_uploads(
          WHERE id IN (
              SELECT id FROM media
              WHERE status = 'uploading' AND created_at < now() - make_interval(secs => $1)
+               AND NOT EXISTS (
+                   SELECT 1 FROM document_draft_media WHERE document_draft_media.media_id = media.id
+               )
              LIMIT $2
              FOR UPDATE SKIP LOCKED
          )
@@ -535,6 +598,9 @@ pub(super) async fn delete_failed_media(
          WHERE id IN (
              SELECT id FROM media
              WHERE status = 'failed' AND updated_at < now() - make_interval(secs => $1)
+               AND NOT EXISTS (
+                   SELECT 1 FROM document_draft_media WHERE document_draft_media.media_id = media.id
+               )
              LIMIT $2
              FOR UPDATE SKIP LOCKED
          )",

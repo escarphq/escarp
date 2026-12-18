@@ -5,7 +5,7 @@ use std::{io, net::SocketAddr, process::ExitCode, sync::Arc};
 use escarp_api::{
     accounts, app,
     config::Config,
-    database,
+    database, drafts,
     mail::{Mailer, MailerSetupError},
     media::{self, MediaState, MediaStorage, StorageSetupError},
     permissions::{GrantAdministratorError, grant_administrator},
@@ -174,6 +174,8 @@ async fn run(config: Config) -> Result<(), StartupError> {
         Arc::clone(&media_state),
     ));
 
+    let draft_cleanup = tokio::spawn(drafts::run_draft_cleanup(db.clone()));
+
     let listener = TcpListener::bind(config.bind_address)
         .await
         .map_err(StartupError::Bind)?;
@@ -188,6 +190,7 @@ async fn run(config: Config) -> Result<(), StartupError> {
         config.trusted_proxies,
         mailer,
     )
+    .with_drafts(&config.drafts)
     .with_media(media_state);
     let router = app::build_router(state);
     let served = axum::serve(
@@ -202,6 +205,7 @@ async fn run(config: Config) -> Result<(), StartupError> {
     session_cleanup.abort();
     media_processing.abort();
     media_cleanup.abort();
+    draft_cleanup.abort();
     db.close().await;
     served
 }

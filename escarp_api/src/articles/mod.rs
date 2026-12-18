@@ -10,7 +10,8 @@ mod responses;
 mod service;
 mod validation;
 
-pub(crate) use handlers::routes;
+pub(crate) use errors::{reject_document, reject_request_body, reject_unavailable_media};
+pub(crate) use handlers::{MAX_WRITE_REQUEST_BYTES, respond_published, routes};
 pub use limits::{
     ArticleState, Publication, PublishingAllowanceError, PublishingLimitExceeded, PublishingLimits,
     check_publishing_allowance,
@@ -24,6 +25,9 @@ pub use service::{
     CreateArticleError, FindArticleError, PublishRevisionError, StoredDocumentError,
     create_article, find_article, find_random_article, find_revision, list_articles,
     list_revisions, publish_revision,
+};
+pub(crate) use service::{
+    create_article_in_transaction, publish_revision_in_transaction, referenced_media,
 };
 pub use validation::{
     ArticleSlug, ArticleSlugError, ArticleTitle, ArticleTitleError, RevisionSummary,
