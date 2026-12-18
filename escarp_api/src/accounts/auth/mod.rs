@@ -4,6 +4,7 @@ mod handlers;
 mod login;
 mod origin;
 mod password;
+mod password_change;
 mod registration;
 mod repository;
 mod resend_queue;

@@ -63,3 +63,43 @@ pub(super) async fn find_login_credential(
         }
     }
 }
+
+pub(super) async fn find_password_hash(
+    pool: &PgPool,
+    user_id: IdentityId,
+) -> Result<Option<String>, sqlx::Error> {
+    sqlx::query_scalar("SELECT password_hash FROM password_credentials WHERE user_id = $1")
+        .bind(user_id)
+        .fetch_optional(pool)
+        .await
+}
+
+pub(super) async fn lock_user(
+    connection: &mut PgConnection,
+    user_id: IdentityId,
+) -> Result<(), sqlx::Error> {
+    sqlx::query("SELECT 1 FROM users WHERE id = $1 FOR UPDATE")
+        .bind(user_id)
+        .fetch_optional(connection)
+        .await?;
+    Ok(())
+}
+
+pub(super) async fn replace_password_hash(
+    connection: &mut PgConnection,
+    user_id: IdentityId,
+    current_hash: &str,
+    new_hash: &PasswordHash,
+) -> Result<bool, sqlx::Error> {
+    let result = sqlx::query(
+        "UPDATE password_credentials
+         SET password_hash = $3, updated_at = now()
+         WHERE user_id = $1 AND password_hash = $2",
+    )
+    .bind(user_id)
+    .bind(current_hash)
+    .bind(new_hash.as_str())
+    .execute(connection)
+    .await?;
+    Ok(result.rows_affected() == 1)
+}
