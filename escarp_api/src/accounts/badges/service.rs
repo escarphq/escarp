@@ -240,10 +240,11 @@ mod tests {
     fn skips_unknown_badges_and_sorts_by_catalog_order() {
         let held = collect_held_badges(
             vec![
+                row("summit", true),
                 row("translator", true),
-                row("retired_badge", true),
-                row("founder", false),
-                row("alpha_tester", false),
+                row("founder", true),
+                row("staff", false),
+                row("founding_supporter", false),
             ],
             IdentityKind::User,
         );
@@ -251,14 +252,19 @@ mod tests {
         let badges: Vec<Badge> = held.iter().map(|held| held.badge).collect();
         assert_eq!(
             badges,
-            [Badge::Founder, Badge::AlphaTester, Badge::Translator]
+            [
+                Badge::Staff,
+                Badge::FoundingSupporter,
+                Badge::Translator,
+                Badge::Summit
+            ]
         );
     }
 
     #[test]
     fn always_shows_official_badges_with_the_name() {
         let held = collect_held_badges(
-            vec![row("staff", false), row("researcher", false)],
+            vec![row("staff", false), row("studio_creator", false)],
             IdentityKind::User,
         );
 

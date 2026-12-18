@@ -6,10 +6,10 @@ use std::{borrow::Cow, future::Future, num::NonZeroUsize, path::Path, pin::Pin, 
 
 use escarp_api::{
     accounts::{
-        ConfirmEmailVerificationError, EmailVerificationLimits, IdentityId, PasswordHasher,
-        PublicProfile, RecipientHashKey, RegisterUserError, Registration, Username,
+        Badge, ConfirmEmailVerificationError, EmailVerificationLimits, IdentityId, IdentityKind,
+        PasswordHasher, PublicProfile, RecipientHashKey, RegisterUserError, Registration, Username,
         confirm_email_verification, find_public_profile_by_username, issue_email_verification,
-        register_user,
+        list_held_badges, register_user,
     },
     database,
 };
@@ -26,6 +26,7 @@ const PASSWORD: &str = "correct horse battery staple";
 const RESERVATION_PERIOD: Duration = Duration::from_secs(24 * 3600);
 const FIRST_AUTH_MIGRATION: i64 = 20261218140000;
 const VERIFIED_EMAIL_UNIQUENESS_MIGRATION: i64 = 20261218150000;
+const BADGE_CATALOG_REVISION_MIGRATION: i64 = 20261218230000;
 
 fn recipient_hash_key() -> RecipientHashKey {
     RecipientHashKey::from_hex(&"5e".repeat(32)).unwrap()
@@ -651,4 +652,84 @@ async fn verified_addresses_stay_exclusive_after_relaxing_email_uniqueness(pool:
     .await
     .unwrap();
     assert_eq!(verified_owners, [jane]);
+}
+
+#[sqlx::test(migrations = false)]
+async fn badge_catalog_revision_keeps_awards_and_their_history(pool: PgPool) {
+    Migrator::new(MigrationsBefore(BADGE_CATALOG_REVISION_MIGRATION))
+        .await
+        .unwrap()
+        .run(&pool)
+        .await
+        .unwrap();
+    let jane = IdentityId::generate();
+    let administrator = IdentityId::generate();
+    sqlx::query("INSERT INTO identities (id, kind, username) VALUES ($1, 'user', 'jane')")
+        .bind(jane)
+        .execute(&pool)
+        .await
+        .unwrap();
+    sqlx::query(
+        "INSERT INTO identity_badges
+             (id, identity_id, badge, origin, awarded_by, note, awarded_at, expires_at,
+              ended_at, end_reason, ended_by, end_note, featured)
+         VALUES
+             (gen_random_uuid(), $1, 'supporter', 'administrator', $2, 'First year',
+              '2026-01-01T00:00:00Z', '2026-06-01T00:00:00Z',
+              '2026-07-01T00:00:00Z', 'superseded', NULL, NULL, false),
+             (gen_random_uuid(), $1, 'supporter', 'administrator', $2, 'Renewed',
+              '2026-07-01T00:00:00Z', '2099-07-01T00:00:00Z', NULL, NULL, NULL, NULL, true),
+             (gen_random_uuid(), $1, 'researcher', 'system', NULL, NULL,
+              '2026-02-01T00:00:00Z', NULL, NULL, NULL, NULL, NULL, true),
+             (gen_random_uuid(), $1, 'founder', 'administrator', $2, NULL,
+              '2026-01-01T00:00:00Z', NULL, NULL, NULL, NULL, NULL, false),
+             (gen_random_uuid(), $1, 'patron', 'administrator', $2, NULL,
+              '2026-03-01T00:00:00Z', NULL,
+              '2026-04-01T00:00:00Z', 'revoked', $2, 'Correction', false),
+             (gen_random_uuid(), $1, 'translator', 'system', NULL, NULL,
+              '2026-05-01T00:00:00Z', NULL, NULL, NULL, NULL, NULL, true)",
+    )
+    .bind(jane)
+    .bind(administrator)
+    .execute(&pool)
+    .await
+    .unwrap();
+    let before = badge_rows(&pool).await;
+
+    database::run_migrations(&pool).await.unwrap();
+
+    let after = badge_rows(&pool).await;
+    assert_eq!(after.len(), before.len());
+    for (old, new) in before.iter().zip(&after) {
+        let mut expected = old.clone();
+        let badge = old["badge"].as_str().unwrap();
+        let current = old["ended_at"].is_null();
+        if badge == "supporter" {
+            expected["badge"] = "summit".into();
+        } else if current && ["researcher", "founder"].contains(&badge) {
+            assert!(new["ended_at"].is_string(), "{badge}");
+            expected["ended_at"] = new["ended_at"].clone();
+            expected["end_reason"] = "retired".into();
+            expected["featured"] = false.into();
+        }
+        assert_eq!(new, &expected, "{badge}");
+    }
+
+    let held = list_held_badges(&pool, jane, IdentityKind::User)
+        .await
+        .unwrap();
+    let shown: Vec<(Badge, bool)> = held
+        .iter()
+        .map(|held| (held.badge, held.shown_with_name()))
+        .collect();
+    assert_eq!(shown, [(Badge::Translator, true), (Badge::Summit, true)]);
+    assert_eq!(held[1].awarded_at.as_deref(), Some("2026-07-01T00:00:00Z"));
+    assert_eq!(held[1].expires_at.as_deref(), Some("2099-07-01T00:00:00Z"));
+}
+
+async fn badge_rows(pool: &PgPool) -> Vec<serde_json::Value> {
+    sqlx::query_scalar("SELECT to_jsonb(identity_badges) FROM identity_badges ORDER BY id")
+        .fetch_all(pool)
+        .await
+        .unwrap()
 }
