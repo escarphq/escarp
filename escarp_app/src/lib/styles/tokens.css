@@ -1,6 +1,5 @@
 /* SPDX-License-Identifier: AGPL-3.0-only */
 
-/* light-dark() resolves where a custom property is declared, so every theme scope redeclares colors. */
 :root,
 [data-theme] {
 	--color-background: light-dark(#fafcfe, #0e1114);

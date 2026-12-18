@@ -7,7 +7,6 @@ use ipnet::IpNet;
 
 const X_FORWARDED_FOR: HeaderName = HeaderName::from_static("x-forwarded-for");
 
-// Forwarded headers from any other peer are ignored.
 #[derive(Debug, Clone, Default, PartialEq, Eq)]
 pub struct TrustedProxies(Vec<IpNet>);
 
@@ -35,8 +34,6 @@ impl FromStr for TrustedProxies {
 }
 
 impl TrustedProxies {
-    /// Walks the forwarded chain from the nearest hop and returns the first
-    /// address that is not a trusted proxy.
     pub fn resolve_client_ip(&self, peer: IpAddr, headers: &HeaderMap) -> IpAddr {
         let mut client = peer.to_canonical();
         if !self.is_trusted(client) {

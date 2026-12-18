@@ -13,7 +13,6 @@
 		open?: boolean;
 	}
 
-	// Keep in sync with the header breakpoint.
 	const DESKTOP_QUERY = '(min-width: 48rem)';
 
 	let { id, open = $bindable(false) }: Props = $props();

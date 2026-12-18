@@ -29,7 +29,6 @@ pub struct Config {
     pub registration: RegistrationConfig,
 }
 
-/// Intentionally not `Debug`: the URL may contain credentials.
 pub struct DatabaseConfig {
     pub url: String,
     pub max_connections: u32,

@@ -1,15 +1,11 @@
-# Rust
 /target/
 
-# Node
 node_modules/
 
-# Environment
 .env
 .env.*
 !.env.example
 
-# Editors and operating systems
 .idea/
 .vscode/
 .DS_Store

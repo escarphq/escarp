@@ -28,8 +28,6 @@ pub(super) async fn insert_user(
     Ok(())
 }
 
-// Unverified addresses are not unique. Resolving an account by email address
-// must only consider verified rows.
 pub(super) async fn insert_primary_user_email(
     connection: &mut PgConnection,
     id: UserEmailId,
@@ -49,8 +47,6 @@ pub(super) async fn insert_primary_user_email(
     Ok(())
 }
 
-// The users row is locked and re-checked before deletion. Verification clears
-// the deadline under the same lock, so a verified account is never deleted.
 pub(crate) async fn reclaim_expired_registration(
     connection: &mut PgConnection,
     username: &Username,
@@ -79,7 +75,6 @@ pub(crate) async fn reclaim_expired_registration(
     Ok(result.rows_affected())
 }
 
-// A token never outlives the reservation of its account.
 pub(super) async fn insert_email_verification_token(
     pool: &PgPool,
     token_hash: &[u8],
@@ -119,7 +114,6 @@ pub(super) async fn find_email_verification_target(
     .await
 }
 
-// Takes the same lock as reclamation, so the two never overlap.
 pub(super) async fn lock_unexpired_user(
     connection: &mut PgConnection,
     user_id: IdentityId,

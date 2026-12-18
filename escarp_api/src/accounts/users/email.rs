@@ -6,8 +6,6 @@ use email_address::Options;
 
 const MAX_EMAIL_ADDRESS_LENGTH: usize = 254;
 
-// Provider-specific rules such as removing dots or `+tags` are not applied
-// during normalization because they differ between providers.
 #[derive(Clone, PartialEq, Eq)]
 pub struct EmailAddress {
     address: String,
@@ -59,7 +57,6 @@ impl EmailAddress {
     }
 }
 
-// Email addresses are personal data and must not end up in logs.
 impl fmt::Debug for EmailAddress {
     fn fmt(&self, formatter: &mut fmt::Formatter<'_>) -> fmt::Result {
         formatter.write_str("EmailAddress(<redacted>)")

@@ -48,7 +48,6 @@ fn database_error_code(error: &sqlx::Error) -> Option<String> {
     error.as_database_error()?.code().map(Cow::into_owned)
 }
 
-// Bots have no creation operation yet.
 async fn insert_bot_identity(pool: &PgPool, username: &str) -> IdentityId {
     let id = IdentityId::generate();
     sqlx::query("INSERT INTO identities (id, kind, username) VALUES ($1, 'bot', $2)")

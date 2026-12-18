@@ -11,8 +11,6 @@ use crate::accounts::IdentityId;
 const TOKEN_BYTES: usize = 32;
 const HEX_DIGITS: &[u8; 16] = b"0123456789abcdef";
 
-// Only the SHA-256 hash of a token is stored. Tokens are single-use and bound
-// to one email row of one account.
 pub struct EmailVerificationToken(String);
 
 impl EmailVerificationToken {
@@ -27,7 +25,6 @@ impl EmailVerificationToken {
         Ok(Self(token))
     }
 
-    // Never log the secret or return it through the API.
     pub fn as_str(&self) -> &str {
         &self.0
     }
@@ -82,9 +79,6 @@ pub async fn issue_email_verification(
     Ok(token)
 }
 
-// The account row is locked before the token is consumed, in the same order
-// as reclamation, so the two are serialized. Reclamation deletes the tokens,
-// so they can never confirm a later account with the same username or address.
 pub async fn confirm_email_verification(
     pool: &PgPool,
     token: &str,

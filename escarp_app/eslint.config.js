@@ -23,7 +23,6 @@ export default defineConfig(
 			globals: { ...globals.browser, ...globals.node }
 		},
 		rules: {
-			// TypeScript already reports undefined identifiers.
 			'no-undef': 'off'
 		}
 	},

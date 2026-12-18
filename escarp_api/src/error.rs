@@ -9,8 +9,6 @@ use axum::{
 };
 use serde::Serialize;
 
-/// Errors returned to API clients. The `Display` output is the public message;
-/// internal details stay in the error source and are only logged.
 #[derive(Debug, thiserror::Error)]
 pub enum ApiError {
     #[error("the requested resource does not exist")]
