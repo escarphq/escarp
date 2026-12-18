@@ -3,7 +3,10 @@
 use escarp_core::document::Document;
 use serde::Serialize;
 
-use super::{ArticleId, ArticleRevision, RevisionId, RevisionMetadata, RevisionPage};
+use super::{
+    ArticleCursor, ArticleId, ArticlePage, ArticleRevision, ArticleSummary, RandomArticle,
+    RevisionId, RevisionMetadata, RevisionPage,
+};
 use crate::accounts::IdentityId;
 
 #[derive(Serialize)]
@@ -59,6 +62,8 @@ impl<'a> From<&'a ArticleRevision> for ArticleResponse<'a> {
 
 #[derive(Serialize)]
 pub(super) struct RevisionListResponse<'a> {
+    head_revision_id: RevisionId,
+    title: &'a str,
     revisions: Vec<RevisionResponse<'a>>,
     next_cursor: Option<RevisionId>,
 }
@@ -66,8 +71,74 @@ pub(super) struct RevisionListResponse<'a> {
 impl<'a> From<&'a RevisionPage> for RevisionListResponse<'a> {
     fn from(page: &'a RevisionPage) -> Self {
         Self {
+            head_revision_id: page.head_revision_id,
+            title: &page.title,
             revisions: page.revisions.iter().map(RevisionResponse::from).collect(),
             next_cursor: page.next_cursor,
+        }
+    }
+}
+
+#[derive(Serialize)]
+struct ArticleSummaryResponse<'a> {
+    id: ArticleId,
+    slug: &'a str,
+    title: &'a str,
+    created_at: &'a str,
+    updated_at: &'a str,
+    revision: RevisionResponse<'a>,
+}
+
+impl<'a> From<&'a ArticleSummary> for ArticleSummaryResponse<'a> {
+    fn from(article: &'a ArticleSummary) -> Self {
+        Self {
+            id: article.article_id,
+            slug: &article.slug,
+            title: &article.title,
+            created_at: &article.created_at,
+            updated_at: &article.updated_at,
+            revision: RevisionResponse::from(&article.revision),
+        }
+    }
+}
+
+#[derive(Serialize)]
+pub(super) struct ArticleListResponse<'a> {
+    articles: Vec<ArticleSummaryResponse<'a>>,
+    next_cursor: Option<ArticleCursor>,
+}
+
+impl<'a> From<&'a ArticlePage> for ArticleListResponse<'a> {
+    fn from(page: &'a ArticlePage) -> Self {
+        Self {
+            articles: page
+                .articles
+                .iter()
+                .map(ArticleSummaryResponse::from)
+                .collect(),
+            next_cursor: page.next_cursor,
+        }
+    }
+}
+
+#[derive(Serialize)]
+struct ArticleReferenceResponse<'a> {
+    id: ArticleId,
+    slug: &'a str,
+}
+
+#[derive(Serialize)]
+pub(super) struct RandomArticleResponse<'a> {
+    article: ArticleReferenceResponse<'a>,
+}
+
+impl<'a> From<&'a RandomArticle> for RandomArticleResponse<'a> {
+    fn from(article: &'a RandomArticle) -> Self {
+        Self {
+            article: ArticleReferenceResponse {
+                id: article.article_id,
+                slug: &article.slug,
+            },
         }
     }
 }
