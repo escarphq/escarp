@@ -31,7 +31,7 @@
 		{/if}
 
 		<section class="portal" aria-labelledby="home-heading">
-			<h1 id="home-heading" class="wordmark"><Wordmark /></h1>
+			<h1 id="home-heading" class="wordmark"><Wordmark lockup="home" /></h1>
 			<p class="tagline">The open encyclopedia</p>
 			<div class="search">
 				<SearchForm variant="prominent" />
