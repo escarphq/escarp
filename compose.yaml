@@ -1,0 +1,44 @@
+name: escarp
+
+services:
+  postgres:
+    image: postgres:18-alpine
+    environment:
+      POSTGRES_USER: ${POSTGRES_USER:-escarp}
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:-escarp}
+      POSTGRES_DB: ${POSTGRES_DB:-escarp}
+    ports:
+      - "127.0.0.1:${ESCARP_POSTGRES_PORT:-5432}:5432"
+    volumes:
+      - postgres-data:/var/lib/postgresql
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready --username=$${POSTGRES_USER} --dbname=$${POSTGRES_DB}"]
+      interval: 5s
+      timeout: 5s
+      retries: 10
+
+  api:
+    build:
+      context: .
+      dockerfile: escarp_api/Dockerfile
+    environment:
+      DATABASE_URL: postgres://${POSTGRES_USER:-escarp}:${POSTGRES_PASSWORD:-escarp}@postgres:5432/${POSTGRES_DB:-escarp}
+      ESCARP_LOG_FORMAT: text
+      RUST_LOG: ${RUST_LOG:-info}
+    ports:
+      - "127.0.0.1:${ESCARP_API_PORT:-8080}:8080"
+    depends_on:
+      postgres:
+        condition: service_healthy
+
+  app:
+    build:
+      context: .
+      dockerfile: escarp_app/Dockerfile
+    environment:
+      ORIGIN: http://localhost:${ESCARP_APP_PORT:-3000}
+    ports:
+      - "127.0.0.1:${ESCARP_APP_PORT:-3000}:3000"
+
+volumes:
+  postgres-data:
