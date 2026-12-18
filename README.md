@@ -14,7 +14,8 @@ Implemented:
 - API service with configuration, structured logging and health endpoints
 - PostgreSQL connection with migrations applied at startup
 - Persistence for identities, user accounts, profiles and email addresses
-  (no registration or login yet)
+- Registration through `POST /api/v1/auth/register` with Argon2id password
+  hashing and per-client rate limiting (no login or email verification yet)
 - Web application foundation with shared design tokens
 - Docker Compose development environment and CI
 
@@ -66,15 +67,26 @@ pnpm dev
 
 The API is configured through environment variables:
 
-| Variable                                  | Default          |
-| ----------------------------------------- | ---------------- |
-| `DATABASE_URL`                            | required         |
-| `ESCARP_API_BIND_ADDRESS`                 | `127.0.0.1:8080` |
-| `ESCARP_LOG_FORMAT` (`text` or `json`)    | `text`           |
-| `ESCARP_DATABASE_MAX_CONNECTIONS`         | `10`             |
-| `ESCARP_DATABASE_ACQUIRE_TIMEOUT_SECONDS` | `5`              |
-| `ESCARP_DATABASE_RUN_MIGRATIONS`          | `true`           |
-| `RUST_LOG`                                | `info`           |
+| Variable                                        | Default          |
+| ----------------------------------------------- | ---------------- |
+| `DATABASE_URL`                                  | required         |
+| `ESCARP_API_BIND_ADDRESS`                       | `127.0.0.1:8080` |
+| `ESCARP_LOG_FORMAT` (`text` or `json`)          | `text`           |
+| `ESCARP_DATABASE_MAX_CONNECTIONS`               | `10`             |
+| `ESCARP_DATABASE_ACQUIRE_TIMEOUT_SECONDS`       | `5`              |
+| `ESCARP_DATABASE_RUN_MIGRATIONS`                | `true`           |
+| `ESCARP_TRUSTED_PROXIES`                        | none             |
+| `ESCARP_REGISTRATION_RESERVATION_HOURS`         | `24`             |
+| `ESCARP_REGISTRATION_RATE_LIMIT_REQUESTS`       | `10`             |
+| `ESCARP_REGISTRATION_RATE_LIMIT_WINDOW_SECONDS` | `3600`           |
+| `ESCARP_PASSWORD_HASHING_CONCURRENCY`           | CPU cores        |
+| `RUST_LOG`                                      | `info`           |
+
+`ESCARP_TRUSTED_PROXIES` is a comma-separated list of IP addresses or networks
+of reverse proxies. `X-Forwarded-For` is only evaluated for requests from these
+addresses. Unverified accounts keep their username and email address for
+`ESCARP_REGISTRATION_RESERVATION_HOURS`; afterwards a new registration may
+claim them.
 
 Health endpoints:
 
