@@ -95,6 +95,10 @@
 		padding: 0 var(--studio-gap-5) var(--studio-gap-5);
 	}
 
+	.content[hidden] {
+		display: none;
+	}
+
 	.note {
 		color: var(--studio-text-subtle);
 		font-size: var(--studio-font-size-sm);

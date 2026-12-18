@@ -1,0 +1,215 @@
+<!-- SPDX-License-Identifier: AGPL-3.0-only -->
+<script lang="ts">
+	import { tooltip } from '../ui/tooltip.ts';
+	import { formatHex, parseHexInput, type HexInput } from './fill.ts';
+
+	interface Props {
+		label: string;
+		color: string | undefined;
+		fill: string | undefined;
+		disabled?: boolean;
+		reason?: string;
+		onpreview: (color: string) => void;
+		oncancel: () => void;
+		oncommit: (input: HexInput) => void;
+	}
+
+	const FALLBACK_PICKER_COLOR = '#000000';
+
+	let {
+		label,
+		color,
+		fill,
+		disabled = false,
+		reason,
+		onpreview,
+		oncancel,
+		oncommit
+	}: Props = $props();
+
+	const errorId = $props.id();
+
+	let draft = $state<string | undefined>();
+	let invalid = $state(false);
+	let previewing = false;
+
+	const displayed = $derived(draft ?? (color === undefined ? 'Mixed' : formatHex(color)));
+
+	function commitDraft() {
+		if (draft === undefined) return;
+		const parsed = parseHexInput(draft);
+		if (!parsed) {
+			invalid = true;
+			return;
+		}
+		draft = undefined;
+		invalid = false;
+		if (parsed.color !== color || parsed.opacity !== undefined) oncommit(parsed);
+	}
+
+	function revert() {
+		draft = undefined;
+		invalid = false;
+	}
+
+	function handleKeydown(event: KeyboardEvent & { currentTarget: HTMLInputElement }) {
+		if (event.key === 'Enter') {
+			commitDraft();
+			if (!invalid) event.currentTarget.select();
+		} else if (event.key === 'Escape') {
+			revert();
+			event.currentTarget.blur();
+		}
+	}
+
+	function previewPicked(value: string) {
+		previewing = true;
+		onpreview(value);
+	}
+
+	function commitPicked(value: string) {
+		previewing = false;
+		oncommit({ color: value });
+	}
+
+	function cancelPicking() {
+		if (!previewing) return;
+		previewing = false;
+		oncancel();
+	}
+</script>
+
+<div class="color-input">
+	<div
+		class={['color-field', { disabled, invalid }]}
+		{@attach tooltip(disabled && reason ? { label, detail: reason } : undefined)}
+	>
+		<label class="swatch" style:--swatch-fill={fill ?? 'transparent'}>
+			<span class="visually-hidden">{label} picker</span>
+			<input
+				type="color"
+				value={color ?? FALLBACK_PICKER_COLOR}
+				{disabled}
+				oninput={(event) => previewPicked(event.currentTarget.value)}
+				onchange={(event) => commitPicked(event.currentTarget.value)}
+				onblur={cancelPicking}
+			/>
+		</label>
+		<input
+			class="hex"
+			type="text"
+			aria-label="{label} hex value"
+			aria-invalid={invalid || undefined}
+			aria-describedby={invalid ? errorId : undefined}
+			autocomplete="off"
+			spellcheck="false"
+			maxlength={9}
+			value={displayed}
+			{disabled}
+			oninput={(event) => {
+				draft = event.currentTarget.value;
+				invalid = false;
+			}}
+			onfocus={(event) => event.currentTarget.select()}
+			onblur={() => {
+				commitDraft();
+				if (invalid) revert();
+			}}
+			onkeydown={handleKeydown}
+		/>
+	</div>
+	{#if invalid}
+		<p id={errorId} class="error">Use a hex color such as C2410C or C2410C80.</p>
+	{/if}
+</div>
+
+<style>
+	.color-input {
+		display: grid;
+		gap: var(--studio-gap-2);
+		min-inline-size: 0;
+	}
+
+	.color-field {
+		display: flex;
+		align-items: center;
+		gap: var(--studio-gap-3);
+		min-inline-size: 0;
+		block-size: var(--studio-control-height);
+		padding-inline: var(--studio-gap-2) var(--studio-gap-3);
+		border: 1px solid transparent;
+		border-radius: var(--studio-radius);
+		background-color: var(--studio-raised);
+		transition: border-color var(--studio-duration) linear;
+	}
+
+	.color-field:hover:not(.disabled) {
+		border-color: var(--studio-border-strong);
+	}
+
+	.color-field:focus-within {
+		border-color: var(--studio-accent);
+	}
+
+	.invalid,
+	.invalid:focus-within {
+		border-color: var(--studio-danger);
+	}
+
+	.swatch {
+		position: relative;
+		flex: none;
+		inline-size: 1rem;
+		block-size: 1rem;
+		overflow: hidden;
+		border-radius: calc(var(--studio-radius) - 1px);
+		background:
+			linear-gradient(var(--swatch-fill), var(--swatch-fill)),
+			repeating-conic-gradient(var(--studio-pressed) 0 25%, var(--studio-panel) 0 50%) 0 0 / 0.5rem
+				0.5rem;
+		box-shadow: inset 0 0 0 1px color-mix(in oklch, var(--studio-text) 16%, transparent);
+	}
+
+	.swatch input {
+		position: absolute;
+		inset: 0;
+		inline-size: 100%;
+		block-size: 100%;
+		padding: 0;
+		border: 0;
+		opacity: 0;
+	}
+
+	.swatch:has(input:focus-visible) {
+		outline: var(--border-width-thick) solid var(--studio-accent);
+		outline-offset: 1px;
+	}
+
+	.hex {
+		flex: 1;
+		min-inline-size: 0;
+		block-size: 100%;
+		padding: 0;
+		border: 0;
+		background: none;
+		font-variant-numeric: tabular-nums;
+		outline: none;
+	}
+
+	.disabled {
+		background-color: color-mix(in oklch, var(--studio-raised) 55%, transparent);
+	}
+
+	.disabled .hex {
+		color: var(--studio-text-disabled);
+	}
+
+	.disabled .swatch {
+		opacity: 0.5;
+	}
+
+	.error {
+		color: var(--studio-danger);
+		font-size: var(--studio-font-size-sm);
+	}
+</style>
