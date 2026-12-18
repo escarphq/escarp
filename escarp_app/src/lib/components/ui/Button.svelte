@@ -9,10 +9,16 @@
 		children: Snippet;
 	}
 
-	let { variant = 'secondary', type = 'button', children, ...rest }: Props = $props();
+	let {
+		variant = 'secondary',
+		type = 'button',
+		class: className,
+		children,
+		...rest
+	}: Props = $props();
 </script>
 
-<button {type} class={variant} {...rest}>
+<button {...rest} {type} class={[variant, className]}>
 	{@render children()}
 </button>
 
