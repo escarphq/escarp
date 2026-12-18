@@ -27,33 +27,49 @@ interface Variant {
 	height: number;
 }
 
-export async function loadPublicMedia(
+export const MAX_MEDIA_PER_RESOLVE = 100;
+
+export async function resolvePublicMedia(
 	fetch: ApiFetch,
-	assetId: AssetId,
+	assetIds: readonly AssetId[],
 	signal?: AbortSignal
-): Promise<MediaResolution> {
+): Promise<Record<AssetId, MediaResolution>> {
 	const result = await loadPublicApiJson(
 		fetch,
-		`/api/v1/media/${encodeURIComponent(assetId)}`,
+		`/api/v1/media/resolve?ids=${assetIds.map(encodeURIComponent).join(',')}`,
 		signal
 	);
-	if (!result.ok) {
-		if (result.failure.kind === 'unreachable') return { status: 'unavailable' };
-		if (result.failure.status === 410) return { status: 'removed' };
-		if (result.failure.status === 404) return { status: 'missing' };
-		return { status: 'unavailable' };
-	}
-	return readMediaResponse(assetId, result.body);
+	const entries = result.ok ? readResolvedEntries(result.body) : new Map<string, MediaResolution>();
+	return Object.fromEntries(
+		assetIds.map((assetId) => [
+			assetId,
+			entries.get(assetId.toLowerCase()) ?? { status: 'unavailable' }
+		])
+	);
 }
 
-function readMediaResponse(assetId: AssetId, body: unknown): MediaResolution {
-	if (!isRecord(body) || !isRecord(body.media)) return { status: 'unavailable' };
-	const { media } = body;
-	if (media.id !== assetId) return { status: 'unavailable' };
-	if (media.status === 'removed') return { status: 'removed' };
+function readResolvedEntries(body: unknown): Map<string, MediaResolution> {
+	const entries = new Map<string, MediaResolution>();
+	if (!isRecord(body) || !Array.isArray(body.media)) return entries;
+	for (const entry of body.media) {
+		if (!isRecord(entry) || typeof entry.id !== 'string') continue;
+		entries.set(entry.id.toLowerCase(), readResolvedEntry(entry.id, entry));
+	}
+	return entries;
+}
+
+function readResolvedEntry(id: string, entry: Record<string, unknown>): MediaResolution {
+	if (entry.status === 'removed') return { status: 'removed' };
+	if (entry.status === 'missing') return { status: 'missing' };
+	if (entry.status !== 'available') return { status: 'unavailable' };
+	return readAvailableMedia(id, entry.media);
+}
+
+function readAvailableMedia(id: string, media: unknown): MediaResolution {
+	if (!isRecord(media) || media.id !== id) return { status: 'unavailable' };
 	if (media.status !== 'ready' || media.visibility !== 'public') return { status: 'missing' };
 
-	const variants = readVariants(assetId, media.variants);
+	const variants = readVariants(id, media.variants);
 	const credit = readCredit(media.attribution);
 	if (!credit) return { status: 'unavailable' };
 
@@ -74,7 +90,7 @@ function readMediaResponse(assetId: AssetId, body: unknown): MediaResolution {
 	};
 }
 
-function readVariants(assetId: AssetId, value: unknown): Variant[] {
+function readVariants(id: string, value: unknown): Variant[] {
 	if (!Array.isArray(value)) return [];
 	const variants: Variant[] = [];
 	for (const entry of value) {
@@ -82,7 +98,7 @@ function readVariants(assetId: AssetId, value: unknown): Variant[] {
 		const { name, url, width, height, content_type: contentType } = entry;
 		if (typeof name !== 'string' || !VARIANT_NAMES.includes(name)) continue;
 		if (typeof contentType !== 'string' || !VARIANT_CONTENT_TYPES.has(contentType)) continue;
-		if (url !== `/api/v1/media/${encodeURIComponent(assetId)}/variants/${name}`) continue;
+		if (url !== `/api/v1/media/${encodeURIComponent(id)}/variants/${name}`) continue;
 		if (!isPositiveInteger(width) || !isPositiveInteger(height)) continue;
 		variants.push({ name, url, width, height });
 	}
