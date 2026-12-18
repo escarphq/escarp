@@ -7,14 +7,42 @@ use escarp_api::{
     config::Config,
     database,
     mail::{Mailer, MailerSetupError},
+    permissions::{GrantAdministratorError, grant_administrator},
     state::AppState,
     telemetry,
 };
 use sqlx::migrate::MigrateError;
 use tokio::net::TcpListener;
 
+const USAGE: &str = "usage: escarp_api [grant-administrator <username>]";
+
+enum Command {
+    Serve,
+    GrantAdministrator { username: String },
+}
+
+impl Command {
+    fn parse(arguments: &[String]) -> Option<Self> {
+        match arguments {
+            [] => Some(Self::Serve),
+            [command, username] if command == "grant-administrator" => {
+                Some(Self::GrantAdministrator {
+                    username: username.clone(),
+                })
+            }
+            _ => None,
+        }
+    }
+}
+
 #[tokio::main]
 async fn main() -> ExitCode {
+    let arguments: Vec<String> = std::env::args().skip(1).collect();
+    let Some(command) = Command::parse(&arguments) else {
+        eprintln!("{USAGE}");
+        return ExitCode::FAILURE;
+    };
+
     if let Err(error) = dotenvy::dotenv()
         && !error.not_found()
     {
@@ -35,7 +63,13 @@ async fn main() -> ExitCode {
         return ExitCode::FAILURE;
     }
 
-    match run(config).await {
+    let result = match command {
+        Command::Serve => run(config).await,
+        Command::GrantAdministrator { username } => {
+            run_grant_administrator(config, &username).await
+        }
+    };
+    match result {
         Ok(()) => ExitCode::SUCCESS,
         Err(error) => {
             tracing::error!(%error, "escarp_api stopped");
@@ -56,9 +90,11 @@ enum StartupError {
     Bind(#[source] io::Error),
     #[error("server error: {0}")]
     Serve(#[source] io::Error),
+    #[error("failed to grant the administrator role: {0}")]
+    GrantAdministrator(#[source] GrantAdministratorError),
 }
 
-async fn run(config: Config) -> Result<(), StartupError> {
+async fn connect(config: &Config) -> Result<sqlx::PgPool, StartupError> {
     let db = database::connect_database(&config.database)
         .await
         .map_err(StartupError::DatabaseConnection)?;
@@ -69,6 +105,43 @@ async fn run(config: Config) -> Result<(), StartupError> {
             .map_err(StartupError::Migration)?;
         tracing::info!("database migrations applied");
     }
+    Ok(db)
+}
+
+async fn run_grant_administrator(config: Config, username: &str) -> Result<(), StartupError> {
+    let db = connect(&config).await?;
+    let granted = grant_administrator(&db, username).await;
+    db.close().await;
+    let grant = granted.map_err(StartupError::GrantAdministrator)?;
+
+    let added: Vec<&str> = grant
+        .added_permissions
+        .iter()
+        .map(|permission| permission.key())
+        .collect();
+    println!(
+        "{username} holds the Administrator role ({}); role {}, permissions added: {}",
+        if grant.newly_assigned {
+            "newly assigned"
+        } else {
+            "already assigned"
+        },
+        if grant.role_created {
+            "created"
+        } else {
+            "already existed"
+        },
+        if added.is_empty() {
+            "none".to_owned()
+        } else {
+            added.join(", ")
+        },
+    );
+    Ok(())
+}
+
+async fn run(config: Config) -> Result<(), StartupError> {
+    let db = connect(&config).await?;
 
     let mailer = Mailer::from_config(&config.mail).map_err(StartupError::Mail)?;
     if mailer.is_none() {
@@ -140,4 +213,25 @@ async fn shutdown_signal() {
     }
 
     tracing::info!("shutdown signal received");
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    fn arguments(values: &[&str]) -> Vec<String> {
+        values.iter().map(|value| (*value).to_owned()).collect()
+    }
+
+    #[test]
+    fn parses_commands() {
+        assert!(matches!(Command::parse(&[]), Some(Command::Serve)));
+        assert!(matches!(
+            Command::parse(&arguments(&["grant-administrator", "alice"])),
+            Some(Command::GrantAdministrator { username }) if username == "alice"
+        ));
+        assert!(Command::parse(&arguments(&["grant-administrator"])).is_none());
+        assert!(Command::parse(&arguments(&["grant-administrator", "alice", "bob"])).is_none());
+        assert!(Command::parse(&arguments(&["serve"])).is_none());
+    }
 }
