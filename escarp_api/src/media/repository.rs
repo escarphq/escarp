@@ -6,8 +6,8 @@ use sqlx::{PgConnection, PgExecutor, PgPool};
 use uuid::Uuid;
 
 use super::{
-    Attribution, AttributionUpdate, Checksum, ImageFormat, Media, MediaId, MediaStatus,
-    MediaVariant, MediaVisibility, RemovalReason, VariantFormat, VariantName,
+    Attribution, AttributionUpdate, Checksum, ImageFormat, Media, MediaId, MediaLicense,
+    MediaStatus, MediaVariant, MediaVisibility, RemovalReason, VariantFormat, VariantName,
     processing::EncodedVariant,
 };
 use crate::accounts::IdentityId;
@@ -35,10 +35,10 @@ struct MediaRow {
     description: String,
     creator: String,
     source_url: Option<String>,
-    license: String,
-    license_url: Option<String>,
+    license: Option<String>,
     failure: Option<String>,
     created_at: String,
+    released_at: Option<String>,
     published_at: Option<String>,
 }
 
@@ -67,6 +67,19 @@ pub(super) struct PublicationCandidate {
     pub(super) owner_id: IdentityId,
     pub(super) status: String,
     pub(super) visibility: String,
+    pub(super) released: bool,
+    pub(super) license: Option<String>,
+    pub(super) creator: String,
+    pub(super) source_url: Option<String>,
+}
+
+#[derive(sqlx::FromRow)]
+pub(super) struct ReleaseCandidate {
+    pub(super) status: String,
+    pub(super) released: bool,
+    pub(super) license: Option<String>,
+    pub(super) creator: String,
+    pub(super) source_url: Option<String>,
 }
 
 pub(super) async fn lock_owner_uploads(
@@ -192,9 +205,11 @@ pub(super) async fn find_media<'e>(
 ) -> Result<Option<Media>, sqlx::Error> {
     let row: Option<MediaRow> = sqlx::query_as(
         "SELECT id, owner_id, status, visibility, content_type, byte_size, sha256, width, height,
-                description, creator, source_url, license, license_url, failure,
+                description, creator, source_url, license, failure,
                 to_char(created_at AT TIME ZONE 'UTC', 'YYYY-MM-DD\"T\"HH24:MI:SS\"Z\"')
                     AS created_at,
+                to_char(released_at AT TIME ZONE 'UTC', 'YYYY-MM-DD\"T\"HH24:MI:SS\"Z\"')
+                    AS released_at,
                 to_char(published_at AT TIME ZONE 'UTC', 'YYYY-MM-DD\"T\"HH24:MI:SS\"Z\"')
                     AS published_at
          FROM media
@@ -234,10 +249,10 @@ pub(super) async fn update_attribution(
          SET description = COALESCE($3, description),
              creator = COALESCE($4, creator),
              source_url = CASE WHEN $5 THEN $6 ELSE source_url END,
-             license = COALESCE($7, license),
-             license_url = CASE WHEN $8 THEN $9 ELSE license_url END,
+             license = CASE WHEN $7 THEN $8 ELSE license END,
              updated_at = now()
-         WHERE id = $1 AND owner_id = $2 AND visibility = 'unpublished' AND status <> 'removed'",
+         WHERE id = $1 AND owner_id = $2 AND visibility = 'unpublished' AND status <> 'removed'
+           AND released_at IS NULL",
     )
     .bind(id)
     .bind(owner)
@@ -245,9 +260,52 @@ pub(super) async fn update_attribution(
     .bind(&update.creator)
     .bind(update.source_url.is_some())
     .bind(update.source_url.clone().flatten())
-    .bind(&update.license)
-    .bind(update.license_url.is_some())
-    .bind(update.license_url.clone().flatten())
+    .bind(update.license.is_some())
+    .bind(update.license.flatten().map(MediaLicense::key))
+    .execute(db)
+    .await?;
+    Ok(result.rows_affected() == 1)
+}
+
+pub(super) async fn lock_release_candidate(
+    connection: &mut PgConnection,
+    id: MediaId,
+    owner: IdentityId,
+) -> Result<Option<ReleaseCandidate>, sqlx::Error> {
+    sqlx::query_as(
+        "SELECT status, released_at IS NOT NULL AS released, license, creator, source_url
+         FROM media
+         WHERE id = $1 AND owner_id = $2
+         FOR NO KEY UPDATE",
+    )
+    .bind(id)
+    .bind(owner)
+    .fetch_optional(connection)
+    .await
+}
+
+pub(super) async fn mark_released(
+    connection: &mut PgConnection,
+    id: MediaId,
+) -> Result<(), sqlx::Error> {
+    sqlx::query("UPDATE media SET released_at = now(), updated_at = now() WHERE id = $1")
+        .bind(id)
+        .execute(connection)
+        .await?;
+    Ok(())
+}
+
+pub(super) async fn withdraw_release(
+    db: &PgPool,
+    id: MediaId,
+    owner: IdentityId,
+) -> Result<bool, sqlx::Error> {
+    let result = sqlx::query(
+        "UPDATE media SET released_at = NULL, updated_at = now()
+         WHERE id = $1 AND owner_id = $2 AND visibility = 'unpublished' AND status <> 'removed'",
+    )
+    .bind(id)
+    .bind(owner)
     .execute(db)
     .await?;
     Ok(result.rows_affected() == 1)
@@ -359,7 +417,8 @@ pub(super) async fn lock_publication_candidates(
     ids: &[Uuid],
 ) -> Result<Vec<PublicationCandidate>, sqlx::Error> {
     sqlx::query_as(
-        "SELECT id, owner_id, status, visibility
+        "SELECT id, owner_id, status, visibility, released_at IS NOT NULL AS released, license,
+                creator, source_url
          FROM media
          WHERE id = ANY($1)
          ORDER BY id
@@ -392,7 +451,8 @@ pub(super) async fn publish_media(
     sqlx::query(
         "UPDATE media
          SET visibility = 'public', published_at = now(), updated_at = now()
-         WHERE id = ANY($1) AND visibility = 'unpublished' AND status = 'ready'",
+         WHERE id = ANY($1) AND visibility = 'unpublished' AND status = 'ready'
+           AND released_at IS NOT NULL",
     )
     .bind(ids)
     .execute(connection)
@@ -524,12 +584,17 @@ fn media_from_row(row: MediaRow) -> Option<Media> {
             description: row.description,
             creator: row.creator,
             source_url: row.source_url,
+            license_url: row
+                .license
+                .as_deref()
+                .and_then(MediaLicense::parse)
+                .map(MediaLicense::url),
             license: row.license,
-            license_url: row.license_url,
         },
         variants: Vec::new(),
         failure: row.failure,
         created_at: row.created_at,
+        released_at: row.released_at,
         published_at: row.published_at,
     })
 }
