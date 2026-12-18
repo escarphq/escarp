@@ -18,6 +18,10 @@ pub enum ApiError {
     #[error("{message}")]
     InvalidRequest { code: &'static str, message: String },
     #[error("{message}")]
+    Unauthenticated { code: &'static str, message: String },
+    #[error("{message}")]
+    Forbidden { code: &'static str, message: String },
+    #[error("{message}")]
     Conflict { code: &'static str, message: String },
     #[error("too many requests, try again later")]
     RateLimited { retry_after: Duration },
@@ -30,6 +34,20 @@ pub enum ApiError {
 impl ApiError {
     pub fn invalid_request(code: &'static str, message: impl ToString) -> Self {
         Self::InvalidRequest {
+            code,
+            message: message.to_string(),
+        }
+    }
+
+    pub fn unauthenticated(code: &'static str, message: impl ToString) -> Self {
+        Self::Unauthenticated {
+            code,
+            message: message.to_string(),
+        }
+    }
+
+    pub fn forbidden(code: &'static str, message: impl ToString) -> Self {
+        Self::Forbidden {
             code,
             message: message.to_string(),
         }
@@ -51,6 +69,8 @@ impl ApiError {
             Self::NotFound => StatusCode::NOT_FOUND,
             Self::DatabaseUnavailable(_) => StatusCode::SERVICE_UNAVAILABLE,
             Self::InvalidRequest { .. } => StatusCode::BAD_REQUEST,
+            Self::Unauthenticated { .. } => StatusCode::UNAUTHORIZED,
+            Self::Forbidden { .. } => StatusCode::FORBIDDEN,
             Self::Conflict { .. } => StatusCode::CONFLICT,
             Self::RateLimited { .. } => StatusCode::TOO_MANY_REQUESTS,
             Self::ServiceBusy { .. } => StatusCode::SERVICE_UNAVAILABLE,
@@ -62,7 +82,10 @@ impl ApiError {
         match self {
             Self::NotFound => "not_found",
             Self::DatabaseUnavailable(_) => "database_unavailable",
-            Self::InvalidRequest { code, .. } | Self::Conflict { code, .. } => code,
+            Self::InvalidRequest { code, .. }
+            | Self::Unauthenticated { code, .. }
+            | Self::Forbidden { code, .. }
+            | Self::Conflict { code, .. } => code,
             Self::RateLimited { .. } => "rate_limited",
             Self::ServiceBusy { .. } => "service_busy",
             Self::Internal(_) => "internal_error",
