@@ -32,6 +32,7 @@ export interface TextEditorOptions {
 	target: TextEditTarget;
 	labelCitation: CitationLabeler;
 	createId: IdGenerator;
+	onChange: () => void;
 	onFinish: () => void;
 	onLinkRequest: () => void;
 }
@@ -113,6 +114,7 @@ export class TextEditor {
 				dispatchTransaction: (transaction) => {
 					this.state = this.state.apply(transaction);
 					this.view.updateState(this.state);
+					if (transaction.docChanged) options.onChange();
 				}
 			}
 		);

@@ -22,7 +22,7 @@
 		void accountSession.refresh();
 	});
 
-	const STUDIO_ROUTE_PREFIX = '/studio/';
+	const STUDIO_ROUTE_PREFIX = '/studio';
 
 	const fullscreen = $derived(
 		page.error === null && (page.route.id?.startsWith(STUDIO_ROUTE_PREFIX) ?? false)

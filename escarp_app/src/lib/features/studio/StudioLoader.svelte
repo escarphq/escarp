@@ -1,0 +1,164 @@
+<!-- SPDX-License-Identifier: AGPL-3.0-only -->
+<script lang="ts">
+	import { onMount } from 'svelte';
+	import { goto } from '$app/navigation';
+	import { resolve } from '$app/paths';
+	import { loadCurrentArticle } from '#lib/features/articles/api.ts';
+	import { getAccountSession } from '#lib/features/auth/account-session.svelte.ts';
+	import type { Account } from '#lib/features/auth/api.ts';
+	import { generateUuidV7 } from '#lib/features/documents/ids.ts';
+	import { draftApi, type DraftMetadata, type DraftTarget } from '#lib/features/drafts/api.ts';
+	import type { MediaResolver } from '#lib/features/reader/media.ts';
+	import { TabLease } from './drafts/document-lease.ts';
+	import { localDrafts } from './drafts/local-drafts.ts';
+	import { describeFailure } from './drafts/messages.ts';
+	import { createNewDocument } from './drafts/new-document.ts';
+	import {
+		openDocument,
+		type OpenResult,
+		type OpenServices,
+		type StudioTarget
+	} from './drafts/open-document.ts';
+	import { downloadDocument } from './session/download.ts';
+	import Studio from './Studio.svelte';
+	import StudioPage from './shell/StudioPage.svelte';
+	import ActionButton from './ui/ActionButton.svelte';
+
+	interface Props {
+		target: StudioTarget;
+		resolveMedia: MediaResolver;
+	}
+
+	interface OpenedDocument {
+		result: OpenResult;
+		services: OpenServices;
+	}
+
+	const PENDING_FILE_NAME = 'unsaved-changes';
+
+	let { target, resolveMedia }: Props = $props();
+
+	const accountSession = getAccountSession();
+
+	let opened = $state.raw<OpenedDocument | undefined>();
+	let unmounted = false;
+
+	async function reopen(takeOver?: boolean) {
+		opened = undefined;
+		let current = target;
+		if (current.kind === 'article') {
+			const article = await loadCurrentArticle(fetch, current.article.id);
+			if (unmounted) return;
+			if (article.ok) current = { kind: 'article', article: article.value };
+		}
+		await open(takeOver, current);
+	}
+
+	async function open(takeOver = false, documentTarget = target) {
+		opened = undefined;
+		const services: OpenServices = {
+			api: draftApi,
+			local: localDrafts,
+			lease: new TabLease(),
+			writer: generateUuidV7(),
+			createDocument: () => createNewDocument(generateUuidV7)
+		};
+		const result = await openDocument(documentTarget, services, takeOver);
+		if (unmounted || result.kind !== 'ready') services.lease.release();
+		if (unmounted) return;
+		if (result.kind === 'belongs-to-article') {
+			await goto(resolve('/studio/[slug]', { slug: result.articleId }), { replace: true });
+			return;
+		}
+		opened = { result, services };
+	}
+
+	function followDraft(draftTarget: DraftTarget, draft: DraftMetadata) {
+		if (draftTarget.kind === 'new') {
+			void goto(resolve('/studio/drafts/[draft]', { draft: draft.id }), {
+				replace: true,
+				shallow: true
+			});
+		} else if (target.kind !== 'article') {
+			void goto(resolve('/studio/[slug]', { slug: draftTarget.articleId }), {
+				replace: true
+			});
+		}
+	}
+
+	onMount(() => {
+		void open();
+		return () => {
+			unmounted = true;
+		};
+	});
+</script>
+
+{#if !opened}
+	<StudioPage>
+		<p role="status">Opening…</p>
+	</StudioPage>
+{:else if opened.result.kind === 'ready'}
+	<Studio
+		opening={opened.result.opening}
+		services={opened.services}
+		{resolveMedia}
+		onBound={followDraft}
+		onSignedIn={(account: Account) => accountSession.signedIn(account)}
+		reopen={(takeOver?: boolean) => void reopen(takeOver)}
+	/>
+{:else}
+	{@const { result } = opened}
+	<StudioPage>
+		{#if result.kind === 'elsewhere'}
+			<h1>This draft is open in another tab</h1>
+			<p>
+				Only one tab can edit a draft, so that tabs do not overwrite each other. If you continue
+				here, the other tab saves its changes and stops editing.
+			</p>
+			<div class="actions">
+				<ActionButton primary onclick={() => void open(true)}>Edit here</ActionButton>
+			</div>
+		{:else if result.kind === 'signed-out'}
+			<h1>Sign in to open this draft</h1>
+			<p>Drafts are private. Only the account that created a draft can open it.</p>
+			<div class="actions">
+				<a href={resolve('/login')} target="_blank">Sign in in a new tab</a>
+				<ActionButton primary onclick={() => void open()}>Open draft</ActionButton>
+			</div>
+		{:else if result.kind === 'unsupported'}
+			{@const { pending } = result}
+			<h1>This draft cannot be opened here</h1>
+			<p>
+				It uses a document format that this version of Escarp does not support. The draft was not
+				changed, and Studio does not save over it.
+			</p>
+			{#if pending}
+				<p>This browser also holds unsaved changes to it.</p>
+				<div class="actions">
+					<ActionButton onclick={() => downloadDocument(pending, PENDING_FILE_NAME)}>
+						Download unsaved changes
+					</ActionButton>
+				</div>
+			{/if}
+		{:else if result.kind === 'missing'}
+			<h1>Draft not found</h1>
+			<p>The draft was deleted or belongs to a different account.</p>
+		{:else if result.kind === 'failed'}
+			<h1>The document could not be opened</h1>
+			<p>{describeFailure(result.failure)} Changes stored in this browser are not affected.</p>
+			<div class="actions">
+				<ActionButton primary onclick={() => void open()}>Try again</ActionButton>
+			</div>
+		{/if}
+		<p><a href={resolve('/studio')}>Go to your drafts</a></p>
+	</StudioPage>
+{/if}
+
+<style>
+	.actions {
+		display: flex;
+		align-items: center;
+		gap: var(--studio-gap-5);
+	}
+</style>

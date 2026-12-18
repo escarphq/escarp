@@ -1,0 +1,343 @@
+// SPDX-License-Identifier: AGPL-3.0-only
+
+import type { ApiFailure } from '#lib/api/client.ts';
+import type { PublishedArticle } from '#lib/features/articles/api.ts';
+import type { Account } from '#lib/features/auth/api.ts';
+import type { ArticleDocument } from '#lib/features/documents/types.ts';
+import type {
+	DraftApi,
+	DraftDiagnostic,
+	DraftMetadata,
+	DraftResult,
+	DraftTarget,
+	SavedDraft
+} from '#lib/features/drafts/api.ts';
+import type { DocumentLease, LeaseHandlers } from './document-lease.ts';
+import { ownsLocalDraft, type LocalDraft, type LocalDrafts } from './local-drafts.ts';
+
+export const ADA: Account = { id: 'account-ada', username: 'ada', displayName: 'Ada' };
+export const BEN: Account = { id: 'account-ben', username: 'ben', displayName: 'Ben' };
+
+interface StoredDraft {
+	owner: string;
+	draft: DraftMetadata;
+	document: ArticleDocument;
+}
+
+interface Receipt {
+	version: number;
+	summary: string;
+	article: PublishedArticle;
+}
+
+type Operation = 'create' | 'save' | 'publish' | 'load' | 'list' | 'loadCredentials';
+type Interruption = ApiFailure | 'lost-request' | 'lost-response' | Promise<void>;
+
+export function failWith(
+	status: number,
+	code: string,
+	details?: Record<string, unknown>,
+	retryAfterSeconds: number | null = null
+): ApiFailure {
+	return { kind: 'error', status, code, retryAfterSeconds, details };
+}
+
+export class FakeDraftServer implements DraftApi {
+	account: Account | null = ADA;
+	online = true;
+	headRevisionId = 'revision-1';
+	diagnostics: DraftDiagnostic[] = [];
+	readonly drafts = new Map<string, StoredDraft>();
+	readonly calls: Operation[] = [];
+	readonly published: ArticleDocument[] = [];
+	readonly #receipts = new Map<string, Receipt>();
+	readonly #interruptions = new Map<Operation, Interruption[]>();
+	#nextId = 1;
+
+	interrupt(operation: Operation, ...interruptions: Interruption[]) {
+		this.#interruptions.set(operation, interruptions);
+	}
+
+	count(operation: Operation): number {
+		return this.calls.filter((call) => call === operation).length;
+	}
+
+	find(id: string): StoredDraft {
+		const stored = this.drafts.get(id);
+		if (!stored) throw new Error(`Unknown draft ${id}`);
+		return stored;
+	}
+
+	only(): StoredDraft {
+		const [stored, ...others] = this.drafts.values();
+		if (!stored || others.length > 0) throw new Error(`Found ${this.drafts.size} drafts`);
+		return stored;
+	}
+
+	changeElsewhere(id: string, document: ArticleDocument) {
+		const stored = this.find(id);
+		const draft = { ...stored.draft, version: stored.draft.version + 1 };
+		this.drafts.set(id, { ...stored, document, draft });
+	}
+
+	publishElsewhere(id: string) {
+		const stored = this.find(id);
+		this.#publish(stored, stored.draft.version, 'elsewhere');
+	}
+
+	loadCredentials: DraftApi['loadCredentials'] = async () => {
+		this.calls.push('loadCredentials');
+		await Promise.resolve();
+		if (!this.online) return { kind: 'failed', failure: { kind: 'unreachable' } };
+		if (!this.account) return { kind: 'signed-out' };
+		const { account } = this;
+		return { kind: 'signed-in', credentials: { account, csrfToken: `csrf-${account.id}` } };
+	};
+
+	list: DraftApi['list'] = (articleId) =>
+		this.#respond('list', () => ({
+			ok: true,
+			value: [...this.drafts.values()]
+				.filter(({ owner }) => owner === this.account?.id)
+				.map(({ draft }) => draft)
+				.filter((draft) => articleId === undefined || draft.articleId === articleId)
+		}));
+
+	load: DraftApi['load'] = (id) =>
+		this.#respond('load', () => {
+			const found = this.#locate(id);
+			if ('kind' in found) return { ok: false, failure: found };
+			const document = structuredClone(found.document);
+			return {
+				ok: true,
+				value: { draft: found.draft, document, diagnostics: this.diagnostics }
+			};
+		});
+
+	create: DraftApi['create'] = (csrfToken, target, document) =>
+		this.#write('create', csrfToken, (owner) => {
+			const existing = [...this.drafts.values()].find(
+				(stored) =>
+					stored.owner === owner &&
+					target.kind === 'article' &&
+					stored.draft.articleId === target.articleId
+			);
+			if (existing) {
+				const failure = failWith(409, 'draft_exists', { draft_id: existing.draft.id });
+				return { ok: false, failure };
+			}
+			const draft = this.#describe(`draft-${this.#nextId++}`, 1, target);
+			return this.#store({ owner, draft, document });
+		});
+
+	save: DraftApi['save'] = (csrfToken, { id, version }, target, document) =>
+		this.#write('save', csrfToken, (owner) => {
+			const found = this.#requireVersion(id, version);
+			if ('kind' in found) return { ok: false, failure: found };
+			return this.#store({ owner, draft: this.#describe(id, version + 1, target), document });
+		});
+
+	publish: DraftApi['publish'] = (csrfToken, { id, version }, summary) =>
+		this.#write('publish', csrfToken, () => {
+			const receipt = this.#receipts.get(id);
+			if (receipt?.version === version && receipt.summary === summary) {
+				return { ok: true, value: receipt.article };
+			}
+			const found = this.#requireVersion(id, version);
+			if ('kind' in found) return { ok: false, failure: found };
+			const { articleId, baseRevisionId } = found.draft;
+			if (articleId !== null && baseRevisionId !== this.headRevisionId) {
+				const failure = failWith(409, 'revision_conflict', {
+					head_revision_id: this.headRevisionId
+				});
+				return { ok: false, failure };
+			}
+			return { ok: true, value: this.#publish(found, version, summary) };
+		});
+
+	#publish(stored: StoredDraft, version: number, summary: string): PublishedArticle {
+		const { draft, document } = stored;
+		this.headRevisionId = `${draft.id}-revision`;
+		const article: PublishedArticle = {
+			id: draft.articleId ?? `${draft.id}-article`,
+			slug: draft.slug ?? 'granite',
+			title: draft.title,
+			revision: {
+				id: this.headRevisionId,
+				parentId: null,
+				author: null,
+				summary,
+				createdAt: '2026-12-18T12:00:00Z'
+			},
+			document
+		};
+		this.published.push(document);
+		this.#receipts.set(draft.id, { version, summary, article });
+		this.drafts.delete(draft.id);
+		return article;
+	}
+
+	#describe(id: string, version: number, target: DraftTarget): DraftMetadata {
+		const isArticle = target.kind === 'article';
+		return {
+			id,
+			version,
+			articleId: isArticle ? target.articleId : null,
+			baseRevisionId: isArticle ? target.baseRevisionId : null,
+			slug: isArticle ? null : target.slug,
+			title: 'Granite',
+			updatedAt: '2026-12-18T11:00:00Z'
+		};
+	}
+
+	#store(stored: StoredDraft): DraftResult<SavedDraft> {
+		this.drafts.set(stored.draft.id, { ...stored, document: structuredClone(stored.document) });
+		return { ok: true, value: { draft: stored.draft, diagnostics: this.diagnostics } };
+	}
+
+	#locate(id: string): StoredDraft | ApiFailure {
+		const receipt = this.#receipts.get(id);
+		if (receipt) {
+			return failWith(409, 'draft_published', {
+				article_id: receipt.article.id,
+				revision_id: receipt.article.revision.id
+			});
+		}
+		const stored = this.drafts.get(id);
+		return stored && stored.owner === this.account?.id ? stored : failWith(404, 'not_found');
+	}
+
+	#requireVersion(id: string, version: number): StoredDraft | ApiFailure {
+		const found = this.#locate(id);
+		if ('kind' in found || found.draft.version === version) return found;
+		return failWith(409, 'draft_conflict', { current_version: found.draft.version });
+	}
+
+	#write<T>(
+		operation: Operation,
+		csrfToken: string,
+		run: (owner: string) => DraftResult<T>
+	): Promise<DraftResult<T>> {
+		return this.#respond(operation, () => {
+			if (!this.account) return { ok: false, failure: failWith(401, 'unauthenticated') };
+			if (csrfToken !== `csrf-${this.account.id}`) {
+				return { ok: false, failure: failWith(403, 'csrf_token_invalid') };
+			}
+			return run(this.account.id);
+		});
+	}
+
+	async #respond<T>(operation: Operation, run: () => DraftResult<T>): Promise<DraftResult<T>> {
+		this.calls.push(operation);
+		const interruption = this.#interruptions.get(operation)?.shift();
+		await (interruption instanceof Promise ? interruption : Promise.resolve());
+		if (!this.online || interruption === 'lost-request') {
+			return { ok: false, failure: { kind: 'unreachable' } };
+		}
+		if (interruption === 'lost-response') {
+			run();
+			return { ok: false, failure: { kind: 'unreachable' } };
+		}
+		if (interruption && !(interruption instanceof Promise)) {
+			return { ok: false, failure: interruption };
+		}
+		return run();
+	}
+}
+
+export class FakeLocalDrafts implements LocalDrafts {
+	available = true;
+	readonly records = new Map<string, LocalDraft>();
+
+	find(accountId: string, key: string): LocalDraft | undefined {
+		return this.records.get(`${accountId} ${key}`);
+	}
+
+	read: LocalDrafts['read'] = async (accountId, key) => {
+		await this.#access();
+		return this.find(accountId, key) ?? null;
+	};
+
+	claim: LocalDrafts['claim'] = async (accountId, key, writer) => {
+		await this.#access();
+		const stored = this.find(accountId, key);
+		const claimed = { ...(stored ?? { accountId, key, updatedAt: 0, pending: null }), writer };
+		this.records.set(`${accountId} ${key}`, claimed);
+		return stored ?? null;
+	};
+
+	write: LocalDrafts['write'] = async (draft) => {
+		await this.#access();
+		if (!ownsLocalDraft(this.find(draft.accountId, draft.key), draft.writer)) return false;
+		this.records.set(`${draft.accountId} ${draft.key}`, structuredClone(draft));
+		return true;
+	};
+
+	remove: LocalDrafts['remove'] = async (accountId, key, writer) => {
+		await this.#access();
+		if (ownsLocalDraft(this.find(accountId, key), writer)) {
+			this.records.delete(`${accountId} ${key}`);
+		}
+	};
+
+	listPending: LocalDrafts['listPending'] = async (accountId) => {
+		await this.#access();
+		return [...this.records.values()].filter(
+			(draft) => draft.accountId === accountId && draft.pending !== null
+		);
+	};
+
+	async #access() {
+		await Promise.resolve();
+		if (!this.available) throw new Error('Storage is not available.');
+	}
+}
+
+class FakeLease implements DocumentLease {
+	readonly #holders: Map<string, FakeLease>;
+	#name: string | undefined;
+	#handlers: LeaseHandlers | undefined;
+
+	constructor(holders: Map<string, FakeLease>) {
+		this.#holders = holders;
+	}
+
+	handle(handlers: LeaseHandlers) {
+		this.#handlers = handlers;
+	}
+
+	async acquire(name: string): Promise<boolean> {
+		await Promise.resolve();
+		const holder = this.#holders.get(name);
+		if (holder && holder !== this) return false;
+		this.release();
+		this.#name = name;
+		this.#holders.set(name, this);
+		return true;
+	}
+
+	async takeOver(name: string): Promise<void> {
+		const holder = this.#holders.get(name);
+		if (holder && holder !== this) await holder.handOver();
+		await this.acquire(name);
+	}
+
+	async handOver(): Promise<void> {
+		await this.#handlers?.prepareHandover();
+		this.release();
+		this.#handlers?.lost();
+	}
+
+	release() {
+		if (this.#name !== undefined) this.#holders.delete(this.#name);
+		this.#name = undefined;
+	}
+}
+
+export class FakeLeases {
+	readonly #holders = new Map<string, FakeLease>();
+
+	open(): DocumentLease {
+		return new FakeLease(this.#holders);
+	}
+}

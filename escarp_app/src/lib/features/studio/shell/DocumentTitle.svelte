@@ -12,7 +12,17 @@
 
 	let draft = $state<string | undefined>();
 
-	const status = $derived(describeDocumentStatus(session.dirty, session.article.revision));
+	const status = $derived(
+		describeDocumentStatus({
+			status: session.sync.status,
+			revision: session.article?.revision,
+			canBackUp: session.sync.canBackUp
+		})
+	);
+	const decisionNeeded = $derived(session.sync.status.kind === 'paused');
+	const announcement = $derived(
+		status.tone === 'attention' && session.sync.status.kind !== 'pending' ? status.label : ''
+	);
 
 	function commit() {
 		if (draft === undefined) return;
@@ -47,14 +57,27 @@
 		onblur={commit}
 		onkeydown={handleKeydown}
 	/>
-	<span
-		class={['status', status.tone]}
-		role="status"
-		{@attach tooltip({ label: status.label, detail: status.detail })}
-	>
-		<status.icon class="studio-icon" aria-hidden="true" />
-		{status.label}
-	</span>
+	{#if decisionNeeded}
+		<button
+			type="button"
+			class={['status', status.tone]}
+			aria-haspopup="dialog"
+			{@attach tooltip({ label: status.label, detail: status.detail })}
+			onclick={() => (session.draftDecisionOpen = true)}
+		>
+			<status.icon class="studio-icon" aria-hidden="true" />
+			{status.label}
+		</button>
+	{:else}
+		<span
+			class={['status', status.tone]}
+			{@attach tooltip({ label: status.label, detail: status.detail })}
+		>
+			<status.icon class="studio-icon" aria-hidden="true" />
+			{status.label}
+		</span>
+	{/if}
+	<span class="visually-hidden" role="status">{announcement}</span>
 </div>
 
 <style>
@@ -105,6 +128,16 @@
 		color: var(--studio-text-subtle);
 		font-size: var(--studio-font-size-sm);
 		white-space: nowrap;
+	}
+
+	button.status {
+		block-size: var(--studio-control-height);
+		border-radius: var(--studio-radius);
+	}
+
+	button.status:hover {
+		background-color: var(--studio-hover);
+		color: var(--studio-text);
 	}
 
 	.status :global(.studio-icon) {

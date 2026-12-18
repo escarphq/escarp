@@ -1,7 +1,5 @@
 <!-- SPDX-License-Identifier: AGPL-3.0-only -->
 <script lang="ts">
-	import { tick } from 'svelte';
-	import { revealNodes } from '../canvas/view/framing.ts';
 	import ChecksPopover from '../checks/ChecksPopover.svelte';
 	import {
 		checkDocument,
@@ -14,6 +12,7 @@
 	import { resolveElement } from '../elements/registry.ts';
 	import { BREAKPOINT_LABELS, getStudioSession } from '../session/studio-session.svelte.ts';
 	import { tooltip } from '../ui/tooltip.ts';
+	import { showNode } from './show-node.ts';
 
 	const session = getStudioSession();
 	const { editor } = session;
@@ -50,18 +49,11 @@
 		if (returnFocus) trigger?.focus();
 	}
 
-	async function showDiagnostic(diagnostic: Diagnostic) {
+	function showDiagnostic(diagnostic: Diagnostic) {
 		close(false);
 		const { nodeId, breakpoint } = diagnostic;
 		if (breakpoint && breakpoint !== editor.breakpoint) session.setBreakpoint(breakpoint);
-		if (nodeId === undefined) return;
-		editor.selection.replace([nodeId]);
-		await tick();
-		requestAnimationFrame(() => {
-			if (revealNodes(editor, [nodeId])) return;
-			session.panels.leftOpen = true;
-			session.panels.leftTab = 'layers';
-		});
+		if (nodeId !== undefined) void showNode(session, nodeId);
 	}
 
 	function handleWindowPointerDown(event: PointerEvent) {

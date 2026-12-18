@@ -1,0 +1,776 @@
+// SPDX-License-Identifier: AGPL-3.0-only
+
+import type { ApiFailure } from '#lib/api/client.ts';
+import type { PublishedArticle } from '#lib/features/articles/api.ts';
+import type { Account } from '#lib/features/auth/api.ts';
+import type { ArticleDocument } from '#lib/features/documents/types.ts';
+import type {
+	Credentials,
+	DraftApi,
+	DraftDiagnostic,
+	DraftMetadata,
+	DraftResult,
+	DraftTarget,
+	LoadedDraft,
+	SavedDraft
+} from '#lib/features/drafts/api.ts';
+import type { DocumentLease } from './document-lease.ts';
+import {
+	hasCode,
+	hasStatus,
+	hasUncertainOutcome,
+	isTemporary,
+	isUnsupported,
+	readDetail
+} from './failures.ts';
+import {
+	articleKey,
+	draftKey,
+	type LocalDrafts,
+	type PendingChanges,
+	type SaveAttempt
+} from './local-drafts.ts';
+import { isSameDocument } from './same-document.ts';
+
+export const SAVE_DELAY_MS = 2000;
+export const SAVE_DEADLINE_MS = 15_000;
+export const LOCAL_SAVE_DELAY_MS = 250;
+export const RETRY_DELAYS_MS: readonly number[] = [2000, 5000, 10_000, 20_000, 30_000, 60_000];
+const MAX_ATTEMPTED_DOCUMENTS = 5;
+const HANDOVER_SAVE_LIMIT_MS = 4000;
+const MILLISECONDS_PER_SECOND = 1000;
+
+export type SyncPause =
+	| { kind: 'signed-out' }
+	| { kind: 'other-account' }
+	| { kind: 'elsewhere' }
+	| { kind: 'conflict'; draft: DraftMetadata }
+	| { kind: 'local-copy' }
+	| { kind: 'published'; articleId: string | undefined; revisionId: string | undefined }
+	| { kind: 'missing' }
+	| { kind: 'unsupported' };
+
+export interface SyncTrouble {
+	failure: ApiFailure;
+	retrying: boolean;
+}
+
+export type SyncStatus =
+	| { kind: 'unchanged' }
+	| { kind: 'pending' }
+	| { kind: 'saving' }
+	| { kind: 'saved'; draft: DraftMetadata }
+	| { kind: 'troubled'; trouble: SyncTrouble }
+	| { kind: 'paused'; pause: SyncPause };
+
+export type PublishOutcome =
+	| { kind: 'published'; article: PublishedArticle }
+	| { kind: 'incomplete' }
+	| { kind: 'unsaved' }
+	| { kind: 'unconfirmed' }
+	| { kind: 'outdated'; headRevisionId: string }
+	| { kind: 'failed'; failure: ApiFailure };
+
+export interface SyncStart {
+	account: Account | null;
+	key: string;
+	target: DraftTarget;
+	draft: DraftMetadata | null;
+	diagnostics: readonly DraftDiagnostic[];
+	unsaved: boolean;
+	attempt: SaveAttempt | null;
+	pause: SyncPause | null;
+	stored: boolean;
+}
+
+export interface SyncOptions {
+	start: SyncStart;
+	api: DraftApi;
+	local: LocalDrafts;
+	lease: DocumentLease;
+	writer: string;
+	readDocument: () => ArticleDocument;
+	readTitle: () => string;
+	isUntouched: () => boolean;
+	prepareHandover?: () => void;
+	onBound?: (target: DraftTarget, draft: DraftMetadata) => void;
+	onSignedIn?: (account: Account) => void;
+}
+
+interface PublishRequest {
+	version: number;
+	summary: string;
+}
+
+function withinLimit(work: Promise<unknown>, milliseconds: number): Promise<unknown> {
+	return Promise.race([work, new Promise((resolve) => setTimeout(resolve, milliseconds))]);
+}
+
+function isUnreadableDraft(failure: ApiFailure): boolean {
+	return isUnsupported(failure) || hasStatus(failure, 404) || hasCode(failure, 'draft_published');
+}
+
+function bindingKey(target: DraftTarget, draft: DraftMetadata): string {
+	return target.kind === 'article' ? articleKey(target.articleId) : draftKey(draft.id);
+}
+
+export class DraftSync {
+	readonly #options: SyncOptions;
+	#account = $state.raw<Account | null>(null);
+	#credentials: Credentials | null = null;
+	#key: string;
+	#attempt: SaveAttempt | null;
+	#active: Promise<void> | null = null;
+	#saveTimer: ReturnType<typeof setTimeout> | undefined;
+	#storeTimer: ReturnType<typeof setTimeout> | undefined;
+	#storing: Promise<void> | null = null;
+	#storeAgain = false;
+	#firstChangeAt: number | undefined;
+	#lastChangeAt = 0;
+	#retryAt: number | undefined;
+	#failedSaves = 0;
+	#disposed = false;
+	#publishing = false;
+	#detached = false;
+	#unconfirmed = $state.raw<PublishRequest | null>(null);
+
+	#target = $state.raw<DraftTarget>({ kind: 'new', slug: null });
+	#draft = $state.raw<DraftMetadata | null>(null);
+	#diagnostics = $state.raw<readonly DraftDiagnostic[]>([]);
+	#generation = $state(0);
+	#savedGeneration = $state(0);
+	#storedGeneration = $state(0);
+	#storageFailed = $state(false);
+	#saving = $state(false);
+	#pause = $state.raw<SyncPause | null>(null);
+	#trouble = $state.raw<SyncTrouble | null>(null);
+	#finished = $state(false);
+
+	constructor(options: SyncOptions) {
+		const { start } = options;
+		this.#options = options;
+		this.#account = start.account;
+		this.#key = start.key;
+		this.#target = start.target;
+		this.#draft = start.draft;
+		this.#diagnostics = start.diagnostics;
+		this.#attempt = start.attempt;
+		this.#pause = start.pause;
+		this.#storageFailed = !start.stored;
+		if (start.unsaved) {
+			this.#generation = 1;
+			this.#storedGeneration = start.stored ? 1 : 0;
+			this.#markChange();
+		}
+		options.lease.handle({
+			prepareHandover: () => this.#prepareHandover(),
+			lost: () => this.#pauseWith({ kind: 'elsewhere' })
+		});
+		this.#schedule();
+	}
+
+	get account(): Account | null {
+		return this.#account;
+	}
+
+	get target(): DraftTarget {
+		return this.#target;
+	}
+
+	get draft(): DraftMetadata | null {
+		return this.#draft;
+	}
+
+	get diagnostics(): readonly DraftDiagnostic[] {
+		return this.#diagnostics;
+	}
+
+	get pause(): SyncPause | null {
+		return this.#pause;
+	}
+
+	get unsaved(): boolean {
+		return !this.#finished && this.#generation !== this.#savedGeneration;
+	}
+
+	get storedLocally(): boolean {
+		return (
+			this.#account !== null && !this.#storageFailed && this.#storedGeneration === this.#generation
+		);
+	}
+
+	get canBackUp(): boolean {
+		return this.#account !== null && !this.#storageFailed;
+	}
+
+	get unconfirmedSummary(): string | undefined {
+		return this.#unconfirmed?.summary;
+	}
+
+	get publishable(): boolean {
+		return this.#pause === null && !this.#finished && (this.#draft !== null || this.unsaved);
+	}
+
+	get status(): SyncStatus {
+		const pause = this.#pause;
+		if (pause && (pause.kind !== 'signed-out' || this.unsaved)) return { kind: 'paused', pause };
+		if (this.#saving) return { kind: 'saving' };
+		if (this.#trouble) return { kind: 'troubled', trouble: this.#trouble };
+		if (this.unsaved) return { kind: 'pending' };
+		if (this.#draft) return { kind: 'saved', draft: this.#draft };
+		return { kind: 'unchanged' };
+	}
+
+	changed() {
+		if (this.#finished || this.#disposed || this.#pause?.kind === 'elsewhere') return;
+		this.#generation += 1;
+		if (this.#isPristine()) {
+			this.#savedGeneration = this.#generation;
+			this.#firstChangeAt = undefined;
+			this.#trouble = null;
+			this.#stopSaveTimer();
+			this.#storeSoon();
+			return;
+		}
+		this.#markChange();
+		if (this.#trouble && !this.#trouble.retrying) this.#trouble = null;
+		this.#storeSoon();
+		this.#schedule();
+	}
+
+	setSlug(slug: string) {
+		if (this.#target.kind !== 'new' || this.#target.slug === slug) return;
+		this.#target = { kind: 'new', slug };
+		this.changed();
+	}
+
+	moveToRevision(baseRevisionId: string) {
+		if (this.#target.kind !== 'article') return;
+		this.#target = { ...this.#target, baseRevisionId };
+		this.changed();
+	}
+
+	async flush(): Promise<boolean> {
+		const goal = this.#generation;
+		if (this.#active) await this.#active;
+		while (this.#savedGeneration < goal && this.#canSave()) {
+			await this.#save();
+			if (this.#trouble) break;
+		}
+		return this.#savedGeneration >= goal;
+	}
+
+	async storeNow(): Promise<void> {
+		clearTimeout(this.#storeTimer);
+		this.#storeTimer = undefined;
+		if (this.#storing) {
+			this.#storeAgain = true;
+			return this.#storing;
+		}
+		this.#storing = this.#storeLatest().finally(() => (this.#storing = null));
+		return this.#storing;
+	}
+
+	retryNow() {
+		if (!this.#trouble?.retrying) return;
+		this.#retryAt = undefined;
+		this.#schedule();
+	}
+
+	async resume(): Promise<void> {
+		const kind = this.#pause?.kind;
+		if (kind !== 'signed-out' && kind !== 'other-account') return;
+		const lookup = await this.#options.api.loadCredentials();
+		if (lookup.kind !== 'signed-in' || this.#pause?.kind !== kind) return;
+		this.#pause = null;
+		this.#credentials = lookup.credentials;
+		if (!(await this.#acceptAccount(lookup.credentials.account))) return;
+		this.#options.onSignedIn?.(lookup.credentials.account);
+		this.#schedule();
+	}
+
+	overwriteConflict(): Promise<boolean> {
+		if (this.#pause?.kind !== 'conflict') return Promise.resolve(false);
+		this.#draft = this.#pause.draft;
+		return this.#saveAfterDecision();
+	}
+
+	saveAsNewDraft(): Promise<boolean> {
+		const pause = this.#pause;
+		if (pause?.kind !== 'missing' && pause?.kind !== 'published') return Promise.resolve(false);
+		if (pause.kind === 'published' && this.#target.kind === 'new') {
+			const { articleId, revisionId } = pause;
+			if (articleId === undefined || revisionId === undefined) return Promise.resolve(false);
+			this.#target = { kind: 'article', articleId, baseRevisionId: revisionId };
+		}
+		this.#draft = null;
+		this.#detached = true;
+		return this.#saveAfterDecision();
+	}
+
+	async replaceLocalCopy(): Promise<boolean> {
+		if (this.#pause?.kind !== 'local-copy' || !this.#account) return false;
+		await this.#claim(this.#account);
+		return this.#saveAfterDecision();
+	}
+
+	async discard(): Promise<void> {
+		this.#stopSaveTimer();
+		clearTimeout(this.#storeTimer);
+		this.#finished = true;
+		await this.#storing;
+		await this.#removeLocalCopy();
+	}
+
+	async publish(summary: string): Promise<PublishOutcome> {
+		const repeated = this.unsaved ? null : this.#unconfirmed;
+		if (!(await this.flush()) || !this.#draft) return { kind: 'unsaved' };
+		if (!repeated && this.#diagnostics.length > 0) return { kind: 'incomplete' };
+		const request = repeated ?? { version: this.#draft.version, summary };
+		const draft = { id: this.#draft.id, version: request.version };
+		this.#publishing = true;
+		try {
+			const result = await this.#authorized((csrfToken) =>
+				this.#options.api.publish(csrfToken, draft, request.summary)
+			);
+			if (!result) return { kind: 'unsaved' };
+			if (!result.ok) return await this.#rejectPublication(request, result.failure);
+			this.#unconfirmed = null;
+			await this.discard();
+			return { kind: 'published', article: result.value };
+		} finally {
+			this.#publishing = false;
+			this.#schedule();
+		}
+	}
+
+	dispose() {
+		if (this.#disposed) return;
+		this.#disposed = true;
+		this.#stopSaveTimer();
+		const closing = this.unsaved ? this.storeNow() : this.#removeLocalCopy();
+		void closing.finally(() => this.#options.lease.release());
+	}
+
+	async #rejectPublication(request: PublishRequest, failure: ApiFailure): Promise<PublishOutcome> {
+		if (hasUncertainOutcome(failure)) {
+			this.#unconfirmed = request;
+			return { kind: 'unconfirmed' };
+		}
+		if (isTemporary(failure) && this.#unconfirmed) return { kind: 'failed', failure };
+		this.#unconfirmed = null;
+		if (hasCode(failure, 'revision_conflict')) {
+			const headRevisionId = readDetail(failure, 'head_revision_id');
+			if (headRevisionId !== undefined) return { kind: 'outdated', headRevisionId };
+		}
+		if (hasCode(failure, 'draft_conflict') && this.#draft) {
+			await this.#reconcile(this.#draft.id);
+			return { kind: 'unsaved' };
+		}
+		return this.#pauseForFailure(failure) ? { kind: 'unsaved' } : { kind: 'failed', failure };
+	}
+
+	#isPristine(): boolean {
+		if (this.#detached || this.#draft !== null || this.#attempt !== null) return false;
+		return this.#options.isUntouched();
+	}
+
+	#markChange() {
+		this.#lastChangeAt = Date.now();
+		this.#firstChangeAt ??= this.#lastChangeAt;
+	}
+
+	#canSave(): boolean {
+		return !this.#disposed && !this.#finished && this.#pause === null && !this.#publishing;
+	}
+
+	#stopSaveTimer() {
+		clearTimeout(this.#saveTimer);
+		this.#saveTimer = undefined;
+	}
+
+	#schedule() {
+		this.#stopSaveTimer();
+		if (!this.#canSave() || this.#active || !this.unsaved) return;
+		if (this.#trouble && !this.#trouble.retrying) return;
+		const now = Date.now();
+		const firstChangeAt = this.#firstChangeAt ?? now;
+		const due = this.#trouble
+			? (this.#retryAt ?? now)
+			: Math.min(this.#lastChangeAt + SAVE_DELAY_MS, firstChangeAt + SAVE_DEADLINE_MS);
+		this.#saveTimer = setTimeout(() => void this.#save(), Math.max(due - now, 0));
+	}
+
+	#save(): Promise<void> {
+		this.#stopSaveTimer();
+		this.#active ??= this.#saveOnce().finally(() => {
+			this.#active = null;
+			this.#saving = false;
+			this.#schedule();
+		});
+		return this.#active;
+	}
+
+	#saveAfterDecision(): Promise<boolean> {
+		this.#pause = null;
+		this.#trouble = null;
+		this.#attempt = null;
+		this.#generation += 1;
+		this.#markChange();
+		return this.flush();
+	}
+
+	async #saveOnce(): Promise<void> {
+		this.#saving = true;
+		const firstChangeAt = this.#firstChangeAt;
+		try {
+			if (!(await this.#identify())) return;
+			if (this.#attempt && !(await this.#settleAttempt(this.#attempt))) return;
+			await this.#send();
+		} catch (error) {
+			console.error('The draft could not be saved.', error);
+			this.#retryLater({ kind: 'unreachable' });
+		} finally {
+			if (this.unsaved && this.#trouble) this.#firstChangeAt ??= firstChangeAt;
+		}
+	}
+
+	async #send(): Promise<void> {
+		const { api, readDocument } = this.#options;
+		const generation = this.#generation;
+		const document = readDocument();
+		const target = this.#target;
+		const draft = this.#draft;
+		const earlier = this.#attempt;
+		this.#firstChangeAt = undefined;
+		this.#attempt = {
+			draft: draft && { id: draft.id, version: draft.version },
+			documents: [...(earlier?.documents ?? []), document].slice(-MAX_ATTEMPTED_DOCUMENTS)
+		};
+		await this.storeNow();
+		if (this.#pause) return;
+		const result = await this.#authorized((csrfToken) =>
+			draft ? api.save(csrfToken, draft, target, document) : api.create(csrfToken, target, document)
+		);
+		if (!result) {
+			this.#attempt = earlier;
+			return;
+		}
+		if (result.ok) {
+			await this.#acceptSaved(result.value, generation);
+			return;
+		}
+		if (!hasUncertainOutcome(result.failure)) this.#attempt = earlier;
+		await this.#rejectSave(result.failure, document, generation);
+	}
+
+	async #acceptSaved(saved: SavedDraft, generation: number): Promise<void> {
+		const created = this.#draft?.id !== saved.draft.id;
+		this.#draft = saved.draft;
+		this.#diagnostics = saved.diagnostics;
+		this.#savedGeneration = generation;
+		this.#attempt = null;
+		this.#unconfirmed = null;
+		this.#settleTrouble();
+		if (created) await this.#bindTo(saved.draft);
+		await this.storeNow();
+	}
+
+	async #bindTo(draft: DraftMetadata): Promise<void> {
+		const previousKey = this.#key;
+		const key = bindingKey(this.#target, draft);
+		if (key !== previousKey && this.#account) {
+			const { lease, local, writer } = this.#options;
+			const account = this.#account;
+			if (!(await lease.acquire(this.#leaseName(account, key)))) {
+				this.#pauseWith({ kind: 'elsewhere' });
+				return;
+			}
+			await this.#storing;
+			this.#key = key;
+			await this.#useStorage(() => local.claim(account.id, key, writer));
+			await this.storeNow();
+			await this.#useStorage(() => local.remove(account.id, previousKey, writer));
+		}
+		if (!this.#disposed) this.#options.onBound?.(this.#target, draft);
+	}
+
+	async #rejectSave(
+		failure: ApiFailure,
+		document: ArticleDocument,
+		generation: number
+	): Promise<void> {
+		if (hasUncertainOutcome(failure) || isTemporary(failure)) {
+			this.#retryLater(failure);
+		} else if (hasCode(failure, 'draft_conflict') && this.#draft) {
+			await this.#reconcile(this.#draft.id, { document, generation });
+		} else if (hasCode(failure, 'draft_exists')) {
+			const draftId = readDetail(failure, 'draft_id');
+			if (draftId !== undefined) await this.#reconcile(draftId, { document, generation });
+			else this.#stopWith(failure);
+		} else if (!this.#pauseForFailure(failure)) {
+			this.#stopWith(failure);
+		}
+		await this.storeNow();
+	}
+
+	async #reconcile(
+		draftId: string,
+		sent?: { document: ArticleDocument; generation: number }
+	): Promise<void> {
+		const loaded = await this.#options.api.load(draftId);
+		if (!loaded.ok) {
+			this.#deferFor(loaded.failure);
+			return;
+		}
+		const { draft, document, diagnostics } = loaded.value;
+		if (sent && isSameDocument(document, sent.document) && this.#isSameBinding(draft)) {
+			await this.#acceptSaved({ draft, diagnostics }, sent.generation);
+			return;
+		}
+		if (this.#attempt && this.#isOwnAttempt(this.#attempt, draft, document)) {
+			await this.#acceptSaved({ draft, diagnostics }, this.#savedGeneration);
+			this.#lastChangeAt = 0;
+			this.#firstChangeAt ??= 0;
+			return;
+		}
+		this.#pauseWith({ kind: 'conflict', draft });
+	}
+
+	#isSameBinding(draft: DraftMetadata): boolean {
+		return this.#target.kind === 'article'
+			? this.#target.baseRevisionId === draft.baseRevisionId
+			: this.#target.slug === null || this.#target.slug === draft.slug;
+	}
+
+	#isOwnAttempt(attempt: SaveAttempt, draft: DraftMetadata, document: ArticleDocument): boolean {
+		if (attempt.draft && attempt.draft.id !== draft.id) return false;
+		if (draft.version !== (attempt.draft?.version ?? 0) + 1) return false;
+		return attempt.documents.some((attempted) => isSameDocument(attempted, document));
+	}
+
+	async #settleAttempt(attempt: SaveAttempt): Promise<boolean> {
+		if (this.#draft) return this.#inspectDraft(attempt, this.#draft.id);
+		const { api } = this.#options;
+		const target = this.#target;
+		const listed = await api.list(target.kind === 'article' ? target.articleId : undefined);
+		if (!listed.ok) return this.#deferFor(listed.failure);
+		if (target.kind === 'article') {
+			const [existing] = listed.value;
+			return existing === undefined || this.#inspectDraft(attempt, existing.id);
+		}
+		return this.#findCreatedDraft(attempt, listed.value);
+	}
+
+	async #inspectDraft(attempt: SaveAttempt, draftId: string): Promise<boolean> {
+		const loaded = await this.#options.api.load(draftId);
+		if (!loaded.ok) return this.#deferFor(loaded.failure);
+		const { draft } = loaded.value;
+		const current = this.#draft;
+		if (current?.id === draft.id && current.version === draft.version) return true;
+		return this.#adoptAttempt(attempt, loaded.value);
+	}
+
+	async #findCreatedDraft(
+		attempt: SaveAttempt,
+		drafts: readonly DraftMetadata[]
+	): Promise<boolean> {
+		const root = attempt.documents[0]?.root;
+		for (const { id, articleId } of drafts) {
+			if (articleId !== null) continue;
+			const loaded = await this.#options.api.load(id);
+			if (loaded.ok) {
+				if (loaded.value.document.root === root) return this.#adoptAttempt(attempt, loaded.value);
+			} else if (!isUnreadableDraft(loaded.failure)) {
+				return this.#deferFor(loaded.failure);
+			}
+		}
+		return true;
+	}
+
+	async #adoptAttempt(attempt: SaveAttempt, loaded: LoadedDraft): Promise<boolean> {
+		if (!this.#isOwnAttempt(attempt, loaded.draft, loaded.document)) {
+			this.#pauseWith({ kind: 'conflict', draft: loaded.draft });
+			return false;
+		}
+		await this.#acceptSaved(loaded, this.#savedGeneration);
+		return this.#pause === null;
+	}
+
+	#deferFor(failure: ApiFailure): false {
+		if (!this.#pauseForFailure(failure)) this.#retryLater(failure);
+		return false;
+	}
+
+	async #authorized<T>(
+		request: (csrfToken: string) => Promise<DraftResult<T>>
+	): Promise<DraftResult<T> | null> {
+		const credentials = await this.#identify();
+		if (!credentials) return null;
+		const result = await request(credentials.csrfToken);
+		if (result.ok || !hasCode(result.failure, 'csrf_token_invalid')) return result;
+		this.#credentials = null;
+		const renewed = await this.#identify();
+		return renewed && request(renewed.csrfToken);
+	}
+
+	async #identify(): Promise<Credentials | null> {
+		if (this.#credentials) return this.#credentials;
+		const lookup = await this.#options.api.loadCredentials();
+		if (lookup.kind === 'failed') {
+			this.#retryLater(lookup.failure);
+			return null;
+		}
+		if (lookup.kind === 'signed-out') {
+			this.#pauseWith({ kind: 'signed-out' });
+			return null;
+		}
+		this.#credentials = lookup.credentials;
+		return (await this.#acceptAccount(lookup.credentials.account)) ? lookup.credentials : null;
+	}
+
+	async #acceptAccount(account: Account): Promise<boolean> {
+		if (this.#account) {
+			if (this.#account.id === account.id) return true;
+			this.#pauseWith({ kind: 'other-account' });
+			return false;
+		}
+		const { lease, local } = this.#options;
+		if (!(await lease.acquire(this.#leaseName(account, this.#key)))) {
+			this.#pauseWith({ kind: 'elsewhere' });
+			return false;
+		}
+		this.#account = account;
+		const stored = await this.#useStorage(() => local.read(account.id, this.#key));
+		if (stored?.pending) {
+			this.#pauseWith({ kind: 'local-copy' });
+			return false;
+		}
+		await this.#claim(account);
+		return true;
+	}
+
+	async #claim(account: Account): Promise<void> {
+		const { local, writer } = this.#options;
+		await this.#useStorage(() => local.claim(account.id, this.#key, writer));
+		this.#pause = null;
+		await this.storeNow();
+	}
+
+	#leaseName(account: Account, key: string): string {
+		return `${account.id}:${key}`;
+	}
+
+	#pauseForFailure(failure: ApiFailure): boolean {
+		if (hasStatus(failure, 401)) {
+			this.#pauseWith({ kind: 'signed-out' });
+		} else if (isUnsupported(failure)) {
+			this.#pauseWith({ kind: 'unsupported' });
+		} else if (hasCode(failure, 'draft_published')) {
+			this.#pauseWith({
+				kind: 'published',
+				articleId: readDetail(failure, 'article_id'),
+				revisionId: readDetail(failure, 'revision_id')
+			});
+		} else if (hasStatus(failure, 404)) {
+			this.#pauseWith({ kind: 'missing' });
+		} else {
+			return false;
+		}
+		return true;
+	}
+
+	#pauseWith(pause: SyncPause) {
+		if (this.#finished || this.#pause?.kind === 'elsewhere') return;
+		if (pause.kind === 'signed-out' || pause.kind === 'other-account') this.#credentials = null;
+		this.#stopSaveTimer();
+		this.#settleTrouble();
+		this.#pause = pause;
+	}
+
+	#settleTrouble() {
+		this.#trouble = null;
+		this.#retryAt = undefined;
+		this.#failedSaves = 0;
+	}
+
+	#retryLater(failure: ApiFailure) {
+		const delay = RETRY_DELAYS_MS[Math.min(this.#failedSaves, RETRY_DELAYS_MS.length - 1)];
+		const requested = failure.kind === 'error' ? (failure.retryAfterSeconds ?? 0) : 0;
+		this.#failedSaves += 1;
+		this.#retryAt = Date.now() + Math.max(delay, requested * MILLISECONDS_PER_SECOND);
+		this.#trouble = { failure, retrying: true };
+	}
+
+	#stopWith(failure: ApiFailure) {
+		this.#settleTrouble();
+		this.#trouble = { failure, retrying: false };
+	}
+
+	async #prepareHandover(): Promise<void> {
+		this.#options.prepareHandover?.();
+		await this.storeNow();
+		if (this.#canSave() || this.#active) {
+			await withinLimit(this.flush(), HANDOVER_SAVE_LIMIT_MS);
+		}
+		this.#stopSaveTimer();
+		await this.storeNow();
+	}
+
+	#storeSoon() {
+		if (!this.#account || this.#storeTimer !== undefined) return;
+		this.#storeTimer = setTimeout(() => void this.storeNow(), LOCAL_SAVE_DELAY_MS);
+	}
+
+	async #storeLatest(): Promise<void> {
+		do {
+			this.#storeAgain = false;
+			await this.#storeOnce();
+		} while (this.#storeAgain);
+	}
+
+	async #storeOnce(): Promise<void> {
+		const account = this.#account;
+		const kind = this.#pause?.kind;
+		if (!account || this.#finished || kind === 'elsewhere' || kind === 'local-copy') return;
+		const generation = this.#generation;
+		const { local, writer } = this.#options;
+		const pending = this.unsaved ? this.#describePending() : null;
+		const owned = await this.#useStorage(() =>
+			local.write({ accountId: account.id, key: this.#key, writer, updatedAt: Date.now(), pending })
+		);
+		if (owned === false) this.#pauseWith({ kind: 'elsewhere' });
+		if (owned) this.#storedGeneration = generation;
+	}
+
+	#describePending(): PendingChanges {
+		const { readDocument, readTitle } = this.#options;
+		const draft = this.#draft;
+		return {
+			target: this.#target,
+			draft: draft && { id: draft.id, version: draft.version },
+			title: readTitle(),
+			document: readDocument(),
+			attempt: this.#attempt
+		};
+	}
+
+	async #removeLocalCopy(): Promise<void> {
+		const account = this.#account;
+		if (!account || this.#pause?.kind === 'local-copy') return;
+		const { local, writer } = this.#options;
+		await this.#useStorage(() => local.remove(account.id, this.#key, writer));
+	}
+
+	async #useStorage<T>(run: () => Promise<T>): Promise<T | undefined> {
+		try {
+			const value = await run();
+			this.#storageFailed = false;
+			return value;
+		} catch (error) {
+			if (!this.#storageFailed) console.warn('Changes could not be stored in this browser.', error);
+			this.#storageFailed = true;
+			return undefined;
+		}
+	}
+}

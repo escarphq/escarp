@@ -3,13 +3,12 @@
 import type { Breakpoint, NodeId } from '#lib/features/documents/types.ts';
 import { zoomToNodes } from '../canvas/view/framing.ts';
 import type { Command } from '../core/commands.ts';
+import type { DraftSync } from '../drafts/draft-sync.svelte.ts';
+import { describePause } from '../drafts/messages.ts';
 import { downloadDocument } from './download.ts';
 import type { LeftPanelTab, StudioSession, StudioTheme } from './studio-session.svelte.ts';
 import { BREAKPOINT_LABELS } from './studio-session.svelte.ts';
 import { TOOLS } from './tools.ts';
-
-export const SAVE_REASON = 'Drafts are not stored yet. Changes stay in this browser tab.';
-export const PUBLISH_REASON = 'Publishing from Studio is not available yet.';
 
 const PANEL_TABS: readonly { tab: LeftPanelTab; label: string; key: string }[] = [
 	{ tab: 'layers', label: 'Show layers', key: '1' },
@@ -153,6 +152,10 @@ function findEditableText(session: StudioSession): NodeId | undefined {
 	return editor.can(id, 'editText') ? id : undefined;
 }
 
+function describePublishBlocker(sync: DraftSync): string {
+	return sync.pause ? describePause(sync.pause).detail : 'There are no changes to publish.';
+}
+
 function createDocumentCommands(session: StudioSession): Command[] {
 	return [
 		{
@@ -177,22 +180,29 @@ function createDocumentCommands(session: StudioSession): Command[] {
 			id: 'save',
 			label: 'Save draft',
 			shortcuts: [{ key: 's', mod: true }],
-			isAvailable: () => false,
-			unavailableReason: () => SAVE_REASON,
-			run: () => {}
+			whileTyping: true,
+			isAvailable: () => session.sync.unsaved,
+			unavailableReason: () => 'There are no unsaved changes.',
+			run: () => {
+				if (session.sync.pause) session.draftDecisionOpen = true;
+				else void session.sync.flush();
+			}
 		},
 		{
 			id: 'publish',
 			label: 'Publish',
-			isAvailable: () => false,
-			unavailableReason: () => PUBLISH_REASON,
-			run: () => {}
+			isAvailable: () => session.sync.publishable,
+			unavailableReason: () => describePublishBlocker(session.sync),
+			run: () => {
+				session.finishTextEdit();
+				session.publishOpen = true;
+			}
 		},
 		{
 			id: 'download-document',
 			label: 'Download document JSON',
 			isAvailable: () => true,
-			run: () => downloadDocument(session.editor.store.committedDocument, session.slug)
+			run: () => downloadDocument(session.readCurrentDocument(), session.fileName)
 		},
 		{
 			id: 'show-shortcuts',

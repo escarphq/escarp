@@ -22,6 +22,7 @@ export class DocumentStore {
 	#committed: ArticleDocument;
 	#preview = $state.raw<ArticleDocument | undefined>(undefined);
 	#history = $state.raw<History>(EMPTY_HISTORY);
+	onChange: (() => void) | undefined;
 
 	constructor(document: ArticleDocument) {
 		this.#committed = $state.raw(document);
@@ -57,6 +58,7 @@ export class DocumentStore {
 			{ transaction, inverse, coalesceKey: options.coalesceKey, recordedAt: performance.now() },
 			HISTORY_LIMITS
 		);
+		this.onChange?.();
 	}
 
 	preview(transaction: Transaction) {
@@ -73,6 +75,7 @@ export class DocumentStore {
 		this.#preview = undefined;
 		this.#committed = applyTransaction(this.#committed, taken.entry.inverse).document;
 		this.#history = taken.history;
+		this.onChange?.();
 	}
 
 	redo() {
@@ -81,5 +84,6 @@ export class DocumentStore {
 		this.#preview = undefined;
 		this.#committed = applyTransaction(this.#committed, taken.entry.transaction).document;
 		this.#history = taken.history;
+		this.onChange?.();
 	}
 }

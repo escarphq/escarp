@@ -1,8 +1,14 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 
 import { createContext } from 'svelte';
-import { setNodeField } from '#lib/features/documents/operations.ts';
+import {
+	applyTransaction,
+	setNodeField,
+	type Operation
+} from '#lib/features/documents/operations.ts';
 import type { PublishedArticle } from '#lib/features/articles/api.ts';
+import type { Account } from '#lib/features/auth/api.ts';
+import type { DraftMetadata, DraftTarget } from '#lib/features/drafts/api.ts';
 import type { ArticleDocument, Breakpoint, NodeId } from '#lib/features/documents/types.ts';
 import type { MediaResolver } from '#lib/features/reader/media.ts';
 import { CommandRegistry, isApplePlatform } from '../core/commands.ts';
@@ -12,14 +18,17 @@ import { CanvasEditor } from '../canvas/canvas-editor.svelte.ts';
 import { createCanvasCommands } from '../canvas/commands.ts';
 import { CanvasInteraction } from '../canvas/interaction.svelte.ts';
 import type { Point } from '../canvas/geometry.ts';
+import { DraftSync } from '../drafts/draft-sync.svelte.ts';
+import type { OpenServices, StudioOpening } from '../drafts/open-document.ts';
 import type { TextEditor } from '../text/text-editor.svelte.ts';
 import { createStudioCommands } from './studio-commands.ts';
+import { readStoredTheme, storeTheme, type StudioTheme } from './studio-theme.ts';
 import { findTool, type ToolId } from './tools.ts';
 import { describePlainTitle, findTitleHeading, type PlainTitle } from './document-info.ts';
 
 export { BREAKPOINT_LABELS };
 
-export type StudioTheme = 'dark' | 'light';
+export type { StudioTheme };
 export type LeftPanelTab = 'layers' | 'insert' | 'assets';
 export type InspectorTab = 'design' | 'content' | 'document';
 export type ArtboardTheme = 'light' | 'dark';
@@ -56,23 +65,19 @@ export const PANEL_WIDTH_LIMITS = {
 	inspector: { min: 240, max: 420, initial: 288 }
 } as const;
 
-const THEME_STORAGE_KEY = 'escarp-studio-theme';
-
-function readStoredTheme(): StudioTheme {
-	try {
-		return localStorage.getItem(THEME_STORAGE_KEY) === 'light' ? 'light' : 'dark';
-	} catch {
-		return 'dark';
-	}
-}
-
 export interface StudioSessionOptions {
-	article: PublishedArticle;
+	opening: StudioOpening;
+	services: Omit<OpenServices, 'createDocument'>;
 	resolveMedia: MediaResolver;
+	onBound: (target: DraftTarget, draft: DraftMetadata) => void;
+	onSignedIn: (account: Account) => void;
+	reopen: (takeOver?: boolean) => void;
 }
 
 export class StudioSession {
-	readonly article: PublishedArticle;
+	readonly article: PublishedArticle | null;
+	readonly sync: DraftSync;
+	readonly reopen: (takeOver?: boolean) => void;
 	readonly editor: CanvasEditor;
 	readonly interaction: CanvasInteraction;
 	readonly commands: CommandRegistry;
@@ -94,13 +99,31 @@ export class StudioSession {
 	contextMenu = $state.raw<ContextMenuRequest | undefined>();
 	shortcutsOpen = $state(false);
 	openArticleOpen = $state(false);
+	publishOpen = $state(false);
+	draftDecisionOpen = $state(false);
 	textNotice = $state<string | undefined>();
 	#textEditor: TextEditor | undefined;
 
 	constructor(options: StudioSessionOptions) {
-		this.article = options.article;
+		const { opening, services } = options;
+		this.article = opening.article;
 		this.resolveMedia = options.resolveMedia;
-		this.editor = new CanvasEditor(options.article.document);
+		this.reopen = options.reopen;
+		this.editor = new CanvasEditor(opening.document);
+		this.sync = new DraftSync({
+			start: opening.start,
+			...services,
+			readDocument: () => this.readCurrentDocument(),
+			readTitle: () => this.title.text,
+			isUntouched: () =>
+				!opening.start.unsaved &&
+				!this.editor.store.changed &&
+				this.#readTextOperation() === undefined,
+			prepareHandover: () => this.finishTextEdit(),
+			onBound: options.onBound,
+			onSignedIn: options.onSignedIn
+		});
+		this.editor.store.onChange = () => this.sync.changed();
 		this.interaction = new CanvasInteraction(this.editor, () => this.guides);
 		this.commands = new CommandRegistry(
 			[...createCanvasCommands(this.editor), ...createStudioCommands(this)],
@@ -108,8 +131,14 @@ export class StudioSession {
 		);
 	}
 
-	get slug(): string {
-		return this.article.slug;
+	get articleReference(): string | undefined {
+		if (this.article) return this.article.slug;
+		return this.sync.target.kind === 'article' ? this.sync.target.articleId : undefined;
+	}
+
+	get fileName(): string {
+		const { target } = this.sync;
+		return this.article?.slug ?? (target.kind === 'new' ? target.slug : null) ?? 'article';
 	}
 
 	get document(): ArticleDocument {
@@ -124,8 +153,20 @@ export class StudioSession {
 		return describePlainTitle(this.document, this.titleHeadingId);
 	}
 
-	get dirty(): boolean {
-		return this.editor.store.changed;
+	readCurrentDocument(): ArticleDocument {
+		const document = this.editor.store.committedDocument;
+		const operation = this.#readTextOperation();
+		if (!operation) return document;
+		return applyTransaction(document, { label: 'Edit text', operations: [operation] }).document;
+	}
+
+	#readTextOperation(): Operation | undefined {
+		const request = this.editor.textEdit;
+		if (!request) return undefined;
+		const result = this.#textEditor?.read();
+		if (result?.kind !== 'changed') return undefined;
+		if (!Object.hasOwn(this.editor.store.committedDocument.nodes, request.id)) return undefined;
+		return setNodeField(request.id, result.field, result.value);
 	}
 
 	restoreTheme() {
@@ -134,11 +175,7 @@ export class StudioSession {
 
 	setTheme(theme: StudioTheme) {
 		this.theme = theme;
-		try {
-			localStorage.setItem(THEME_STORAGE_KEY, theme);
-		} catch (error) {
-			console.warn('The Studio theme could not be stored.', error);
-		}
+		storeTheme(theme);
 	}
 
 	toolUnavailableReason(id: ToolId): string | undefined {
