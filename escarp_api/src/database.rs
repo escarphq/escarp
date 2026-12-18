@@ -26,3 +26,12 @@ pub async fn verify_database_connection(pool: &PgPool) -> Result<(), sqlx::Error
     sqlx::query("SELECT 1").execute(pool).await?;
     Ok(())
 }
+
+pub fn violated_unique_constraint(error: &sqlx::Error) -> Option<&str> {
+    match error {
+        sqlx::Error::Database(database_error) if database_error.is_unique_violation() => {
+            database_error.constraint()
+        }
+        _ => None,
+    }
+}

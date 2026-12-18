@@ -5,5 +5,6 @@ pub mod config;
 pub mod database;
 mod error;
 mod health;
+pub mod identities;
 pub mod state;
 pub mod telemetry;
