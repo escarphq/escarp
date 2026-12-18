@@ -39,6 +39,8 @@ pub enum CreateArticleError {
     UnavailableMedia(MediaId),
     #[error("the document references media that is not ready yet")]
     MediaNotReady(MediaId),
+    #[error("the document references media that is not released for publication")]
+    MediaNotReleased(MediaId),
     #[error(transparent)]
     Database(#[from] sqlx::Error),
 }
@@ -48,6 +50,7 @@ impl From<MediaReferenceError> for CreateArticleError {
         match error {
             MediaReferenceError::Unavailable(id) => Self::UnavailableMedia(id),
             MediaReferenceError::NotReady(id) => Self::MediaNotReady(id),
+            MediaReferenceError::NotReleased(id) => Self::MediaNotReleased(id),
             MediaReferenceError::Database(error) => Self::Database(error),
         }
     }
@@ -80,6 +83,8 @@ pub enum PublishRevisionError {
     UnavailableMedia(MediaId),
     #[error("the document references media that is not ready yet")]
     MediaNotReady(MediaId),
+    #[error("the document references media that is not released for publication")]
+    MediaNotReleased(MediaId),
     #[error(transparent)]
     Database(#[from] sqlx::Error),
 }
@@ -89,6 +94,7 @@ impl From<MediaReferenceError> for PublishRevisionError {
         match error {
             MediaReferenceError::Unavailable(id) => Self::UnavailableMedia(id),
             MediaReferenceError::NotReady(id) => Self::MediaNotReady(id),
+            MediaReferenceError::NotReleased(id) => Self::MediaNotReleased(id),
             MediaReferenceError::Database(error) => Self::Database(error),
         }
     }

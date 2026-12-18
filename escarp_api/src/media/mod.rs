@@ -2,6 +2,7 @@
 
 mod cleanup;
 mod handlers;
+mod licenses;
 mod models;
 mod processing;
 mod repository;
@@ -13,17 +14,20 @@ mod worker;
 
 pub use cleanup::{MediaCleanup, MediaCleanupError, clean_up_media, run_media_cleanup};
 pub(crate) use handlers::routes;
+pub use licenses::MediaLicense;
 pub use models::{
     Attribution, Checksum, ImageFormat, Media, MediaId, MediaStatus, MediaVariant, MediaVisibility,
     RemovalReason, VariantFormat, VariantName,
 };
 pub(crate) use service::attach_revision_media;
 pub use service::{
-    FindMediaError, MediaReferenceError, QuotaUsage, RemoveMediaError, UpdateAttributionError,
-    UploadMediaError, VariantLocation, find_media, find_variant, remove_media,
-    update_media_attribution, upload_media,
+    FindMediaError, MediaReferenceError, QuotaUsage, ReleaseMediaError, RemoveMediaError,
+    UpdateAttributionError, UploadMediaError, VariantLocation, find_media, find_variant,
+    release_media, remove_media, update_media_attribution, upload_media, withdraw_media_release,
 };
 pub use state::MediaState;
 pub use storage::{MediaStorage, StorageError, StorageSetupError};
-pub use validation::{AttributionChanges, AttributionError, AttributionUpdate};
+pub use validation::{
+    AttributionChanges, AttributionError, AttributionUpdate, ReleaseRequirementError,
+};
 pub use worker::{ProcessingError, process_next_media, run_media_processing};

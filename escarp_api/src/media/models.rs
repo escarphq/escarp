@@ -243,8 +243,8 @@ pub struct Attribution {
     pub description: String,
     pub creator: String,
     pub source_url: Option<String>,
-    pub license: String,
-    pub license_url: Option<String>,
+    pub license: Option<String>,
+    pub license_url: Option<&'static str>,
 }
 
 #[derive(Debug, Clone, Serialize)]
@@ -275,6 +275,7 @@ pub struct Media {
     pub variants: Vec<MediaVariant>,
     pub failure: Option<String>,
     pub created_at: String,
+    pub released_at: Option<String>,
     pub published_at: Option<String>,
 }
 

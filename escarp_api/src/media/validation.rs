@@ -2,11 +2,11 @@
 
 use url::Url;
 
+use super::MediaLicense;
 use crate::accounts::is_spoofing_character;
 
 const MAX_DESCRIPTION_LENGTH: usize = 2000;
 const MAX_CREATOR_LENGTH: usize = 300;
-const MAX_LICENSE_LENGTH: usize = 200;
 const MAX_URL_LENGTH: usize = 2000;
 
 #[derive(Debug, Clone, PartialEq, Eq, thiserror::Error)]
@@ -17,6 +17,16 @@ pub enum AttributionError {
     InvalidCharacters { field: &'static str },
     #[error("{field} must be an http or https URL")]
     InvalidUrl { field: &'static str },
+    #[error("license must be one of the supported license keys")]
+    UnknownLicense,
+}
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq, thiserror::Error)]
+pub enum ReleaseRequirementError {
+    #[error("media needs a supported license before it can be released for publication")]
+    LicenseRequired,
+    #[error("the license of the media requires {field} before it can be released for publication")]
+    AttributionRequired { field: &'static str },
 }
 
 #[derive(Debug, Default)]
@@ -25,7 +35,6 @@ pub struct AttributionChanges<'a> {
     pub creator: Option<&'a str>,
     pub source_url: Option<&'a str>,
     pub license: Option<&'a str>,
-    pub license_url: Option<&'a str>,
 }
 
 #[derive(Debug, Default, PartialEq, Eq)]
@@ -33,8 +42,7 @@ pub struct AttributionUpdate {
     pub(super) description: Option<String>,
     pub(super) creator: Option<String>,
     pub(super) source_url: Option<Option<String>>,
-    pub(super) license: Option<String>,
-    pub(super) license_url: Option<Option<String>>,
+    pub(super) license: Option<Option<MediaLicense>>,
 }
 
 impl AttributionUpdate {
@@ -52,16 +60,38 @@ impl AttributionUpdate {
                 .source_url
                 .map(|value| parse_url("source_url", value))
                 .transpose()?,
-            license: changes
-                .license
-                .map(|value| parse_text("license", value, MAX_LICENSE_LENGTH, false))
-                .transpose()?,
-            license_url: changes
-                .license_url
-                .map(|value| parse_url("license_url", value))
-                .transpose()?,
+            license: changes.license.map(parse_license).transpose()?,
         })
     }
+}
+
+pub(super) fn check_release_requirements(
+    license: Option<&str>,
+    creator: &str,
+    source_url: Option<&str>,
+) -> Result<MediaLicense, ReleaseRequirementError> {
+    let license = license
+        .and_then(MediaLicense::parse)
+        .ok_or(ReleaseRequirementError::LicenseRequired)?;
+    if license.requires_creator() && creator.is_empty() {
+        return Err(ReleaseRequirementError::AttributionRequired { field: "creator" });
+    }
+    if license.requires_source() && source_url.is_none() {
+        return Err(ReleaseRequirementError::AttributionRequired {
+            field: "source_url",
+        });
+    }
+    Ok(license)
+}
+
+fn parse_license(value: &str) -> Result<Option<MediaLicense>, AttributionError> {
+    let value = value.trim();
+    if value.is_empty() {
+        return Ok(None);
+    }
+    MediaLicense::parse(value)
+        .map(Some)
+        .ok_or(AttributionError::UnknownLicense)
 }
 
 fn parse_text(
@@ -124,8 +154,7 @@ mod tests {
             description: Some("Line one\nLine two"),
             creator: Some(" Ada Lovelace "),
             source_url: Some("https://Example.org/a b"),
-            license_url: Some(""),
-            ..AttributionChanges::default()
+            license: Some(""),
         })
         .unwrap();
 
@@ -135,8 +164,52 @@ mod tests {
             update.source_url,
             Some(Some("https://example.org/a%20b".to_owned()))
         );
-        assert_eq!(update.license_url, Some(None));
-        assert_eq!(update.license, None);
+        assert_eq!(update.license, Some(None));
+    }
+
+    #[test]
+    fn accepts_only_catalog_licenses() {
+        let parse = |license| {
+            AttributionUpdate::parse(&AttributionChanges {
+                license: Some(license),
+                ..AttributionChanges::default()
+            })
+        };
+
+        assert_eq!(
+            parse(" CC-BY-SA-4.0 ").unwrap().license,
+            Some(Some(MediaLicense::CcBySa))
+        );
+        assert_eq!(
+            parse("All rights reserved"),
+            Err(AttributionError::UnknownLicense)
+        );
+    }
+
+    #[test]
+    fn requires_attribution_for_releases() {
+        assert_eq!(
+            check_release_requirements(None, "Ada", None),
+            Err(ReleaseRequirementError::LicenseRequired)
+        );
+        assert_eq!(
+            check_release_requirements(Some("proprietary"), "Ada", None),
+            Err(ReleaseRequirementError::LicenseRequired)
+        );
+        assert_eq!(
+            check_release_requirements(Some("CC-BY-4.0"), "", None),
+            Err(ReleaseRequirementError::AttributionRequired { field: "creator" })
+        );
+        assert_eq!(
+            check_release_requirements(Some("public-domain"), "", None),
+            Err(ReleaseRequirementError::AttributionRequired {
+                field: "source_url"
+            })
+        );
+        assert_eq!(
+            check_release_requirements(Some("CC0-1.0"), "", None),
+            Ok(MediaLicense::Cc0)
+        );
     }
 
     #[test]
