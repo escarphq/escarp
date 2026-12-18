@@ -1247,6 +1247,7 @@ async fn cleans_up_abandoned_uploads_and_orphaned_staging(pool: PgPool) {
             abandoned_uploads: 1,
             failed_media: 1,
             orphaned_staging: 1,
+            ..MediaCleanup::default()
         }
     );
     assert_eq!(app.backend.files_below("staging"), [staging.join(&queued)]);
@@ -1549,4 +1550,308 @@ async fn registers_identical_blobs_from_parallel_uploads(pool: PgPool) {
             .await
             .is_err()
     );
+}
+
+async fn delete_media(app: &TestApp, session: &Session, id: &str) -> ApiResponse {
+    app.send(
+        Method::DELETE,
+        &format!("/api/v1/media/{id}"),
+        Some(session),
+        &[],
+        Body::empty(),
+    )
+    .await
+}
+
+async fn blobs_of(app: &TestApp, id: &str) -> Vec<Vec<u8>> {
+    sqlx::query_scalar(
+        "SELECT sha256 FROM media WHERE id = $1
+         UNION
+         SELECT sha256 FROM media_variants WHERE media_id = $1",
+    )
+    .bind(Uuid::parse_str(id).unwrap())
+    .fetch_all(&app.pool)
+    .await
+    .unwrap()
+}
+
+async fn stored_bytes_of(app: &TestApp, blobs: &[Vec<u8>]) -> u64 {
+    let bytes: i64 = sqlx::query_scalar(
+        "SELECT COALESCE(sum(byte_size), 0)::int8 FROM media_blobs WHERE sha256 = ANY($1)",
+    )
+    .bind(blobs)
+    .fetch_one(&app.pool)
+    .await
+    .unwrap();
+    u64::try_from(bytes).unwrap()
+}
+
+async fn blob_rows(app: &TestApp) -> i64 {
+    sqlx::query_scalar("SELECT count(*) FROM media_blobs")
+        .fetch_one(&app.pool)
+        .await
+        .unwrap()
+}
+
+async fn age_blobs(app: &TestApp) {
+    sqlx::query("UPDATE media_blobs SET written_at = now() - interval '2 days'")
+        .execute(&app.pool)
+        .await
+        .unwrap();
+}
+
+fn blob_file(app: &TestApp, checksum: &[u8]) -> std::path::PathBuf {
+    let hex: String = checksum.iter().map(|byte| format!("{byte:02x}")).collect();
+    app.backend
+        .directory
+        .path()
+        .join("blobs")
+        .join(&hex[..2])
+        .join(&hex)
+}
+
+async fn assert_blob_collection(app: &TestApp) {
+    let jane = app.sign_in("jane").await;
+    let single = app.upload_ready(&jane, &png(64, 48)).await;
+    let shared = app.upload_ready(&jane, &png(80, 60)).await;
+    let duplicate = app.upload_ready(&jane, &png(80, 60)).await;
+    let single_blobs = blobs_of(app, &single).await;
+    assert_eq!(single_blobs.len(), 2);
+    assert_eq!(
+        blobs_of(app, &shared).await,
+        blobs_of(app, &duplicate).await
+    );
+    assert_eq!(app.backend.files_below("blobs").len(), 4);
+    let freed = stored_bytes_of(app, &single_blobs).await;
+
+    for id in [&single, &shared] {
+        assert_eq!(
+            delete_media(app, &jane, id).await.status,
+            StatusCode::NO_CONTENT
+        );
+    }
+    let within_grace = clean_up_media(&app.pool, &app.media).await.unwrap();
+    assert_eq!(within_grace, MediaCleanup::default());
+    assert_eq!(app.backend.files_below("blobs").len(), 4);
+
+    age_blobs(app).await;
+    let collected = clean_up_media(&app.pool, &app.media).await.unwrap();
+    assert_eq!(
+        collected,
+        MediaCleanup {
+            collected_blobs: 2,
+            freed_bytes: freed,
+            ..MediaCleanup::default()
+        }
+    );
+    assert_eq!(app.backend.files_below("blobs").len(), 2);
+    assert_eq!(blob_rows(app).await, 2);
+    let kept = app
+        .get(
+            &format!("/api/v1/media/{duplicate}/variants/small"),
+            Some(&jane),
+        )
+        .await;
+    assert_eq!(kept.status, StatusCode::OK);
+
+    let repeated = clean_up_media(&app.pool, &app.media).await.unwrap();
+    assert_eq!(repeated, MediaCleanup::default());
+
+    assert_eq!(
+        delete_media(app, &jane, &duplicate).await.status,
+        StatusCode::NO_CONTENT
+    );
+    age_blobs(app).await;
+    let last = clean_up_media(&app.pool, &app.media).await.unwrap();
+    assert_eq!(last.collected_blobs, 2);
+    assert!(app.backend.files_below("blobs").is_empty());
+    assert_eq!(blob_rows(app).await, 0);
+}
+
+#[sqlx::test(migrations = "../migrations")]
+async fn collects_unreferenced_blobs_with_local_storage(pool: PgPool) {
+    let app = TestApp::new(pool, Backend::local());
+    assert_blob_collection(&app).await;
+}
+
+#[sqlx::test(migrations = "../migrations")]
+async fn collects_unreferenced_blobs_with_s3_storage(pool: PgPool) {
+    let app = TestApp::new(pool, Backend::s3().await);
+    assert_blob_collection(&app).await;
+}
+
+#[sqlx::test(migrations = "../migrations")]
+async fn keeps_blobs_of_existing_media(pool: PgPool) {
+    let app = TestApp::new(pool, Backend::local());
+    let jane = app.sign_in("jane").await;
+    let alice = app.sign_in("alice").await;
+    grant_administrator(&app.pool, "alice").await.unwrap();
+    let ready = app.upload_ready(&jane, &png(16, 16)).await;
+    let published = app.upload_released(&jane, &png(18, 18)).await;
+    let removed = app.upload_released(&jane, &png(20, 20)).await;
+    let created = app
+        .create_article(&jane, "escarp", &[&published, &removed])
+        .await;
+    assert_eq!(created.status, StatusCode::CREATED, "{:?}", created.bytes);
+    let removal = app
+        .send_json(
+            Method::POST,
+            &format!("/api/v1/media/{removed}/removal"),
+            &alice,
+            &json!({ "reason": "other" }),
+        )
+        .await;
+    assert_eq!(removal.status, StatusCode::NO_CONTENT);
+    let drafted = app.upload_ready(&jane, &png(22, 22)).await;
+    let draft = app
+        .send_json(
+            Method::POST,
+            "/api/v1/drafts",
+            &jane,
+            &json!({ "kind": "article", "document": document_with_figures(&[&drafted]) }),
+        )
+        .await;
+    assert_eq!(draft.status, StatusCode::CREATED, "{:?}", draft.bytes);
+    let failed = app.upload_ready(&jane, &png(24, 24)).await;
+    sqlx::query("UPDATE media SET status = 'failed', failure = 'processing_failed' WHERE id = $1")
+        .bind(Uuid::parse_str(&failed).unwrap())
+        .execute(&app.pool)
+        .await
+        .unwrap();
+    let pending = app.upload(&jane, "image/png", &png(26, 26)).await;
+    assert_eq!(pending.status, StatusCode::ACCEPTED);
+    let rows = blob_rows(&app).await;
+    let files = app.backend.files_below("blobs").len();
+
+    age_blobs(&app).await;
+    let cleanup = clean_up_media(&app.pool, &app.media).await.unwrap();
+
+    assert_eq!(cleanup, MediaCleanup::default());
+    assert_eq!(blob_rows(&app).await, rows);
+    assert_eq!(app.backend.files_below("blobs").len(), files);
+    for id in [&ready, &published] {
+        let variant = app
+            .get(&format!("/api/v1/media/{id}/variants/small"), Some(&jane))
+            .await;
+        assert_eq!(variant.status, StatusCode::OK);
+    }
+}
+
+#[sqlx::test(migrations = "../migrations")]
+async fn skips_blobs_that_are_being_referenced(pool: PgPool) {
+    let app = TestApp::new(pool, Backend::local());
+    let jane = app.sign_in("jane").await;
+    let id = app.upload_ready(&jane, &png(16, 16)).await;
+    let blobs = blobs_of(&app, &id).await;
+    assert_eq!(
+        delete_media(&app, &jane, &id).await.status,
+        StatusCode::NO_CONTENT
+    );
+    age_blobs(&app).await;
+
+    let mut reference = app.pool.begin().await.unwrap();
+    sqlx::query("SELECT 1 FROM media_blobs WHERE sha256 = $1 FOR KEY SHARE")
+        .bind(&blobs[0])
+        .execute(&mut *reference)
+        .await
+        .unwrap();
+    let first = clean_up_media(&app.pool, &app.media).await.unwrap();
+    assert_eq!(first.collected_blobs, 1);
+    assert!(blob_file(&app, &blobs[0]).exists());
+    assert!(!blob_file(&app, &blobs[1]).exists());
+    reference.commit().await.unwrap();
+
+    let second = clean_up_media(&app.pool, &app.media).await.unwrap();
+    assert_eq!(second.collected_blobs, 1);
+    assert!(app.backend.files_below("blobs").is_empty());
+}
+
+#[sqlx::test(migrations = "../migrations")]
+async fn restores_blobs_collected_during_a_concurrent_upload(pool: PgPool) {
+    let app = Arc::new(TestApp::new(pool, Backend::local()));
+    let jane = Arc::new(app.sign_in("jane").await);
+    let image = png(16, 16);
+    let id = app.upload_ready(&jane, &image).await;
+    let blobs = blobs_of(&app, &id).await;
+    assert_eq!(
+        delete_media(&app, &jane, &id).await.status,
+        StatusCode::NO_CONTENT
+    );
+
+    let mut collection = app.pool.begin().await.unwrap();
+    sqlx::query("SELECT 1 FROM media_blobs WHERE sha256 = ANY($1) FOR UPDATE")
+        .bind(&blobs)
+        .execute(&mut *collection)
+        .await
+        .unwrap();
+    sqlx::query("DELETE FROM media_blobs WHERE sha256 = ANY($1)")
+        .bind(&blobs)
+        .execute(&mut *collection)
+        .await
+        .unwrap();
+    for checksum in &blobs {
+        std::fs::remove_file(blob_file(&app, checksum)).unwrap();
+    }
+    let upload = {
+        let (app, jane, image) = (Arc::clone(&app), Arc::clone(&jane), image.clone());
+        tokio::spawn(async move { app.upload(&jane, "image/png", &image).await })
+    };
+    wait_until(|| async { lock_waiters(&app.pool).await == 1 }).await;
+    collection.commit().await.unwrap();
+    let upload = upload.await.unwrap();
+    assert_eq!(upload.status, StatusCode::ACCEPTED, "{:?}", upload.bytes);
+    app.process_all().await;
+
+    let reuploaded = upload.json()["media"]["id"].as_str().unwrap().to_owned();
+    assert_eq!(blobs_of(&app, &reuploaded).await, blobs);
+    for checksum in &blobs {
+        assert!(blob_file(&app, checksum).exists());
+    }
+    let variant = app
+        .get(
+            &format!("/api/v1/media/{reuploaded}/variants/small"),
+            Some(&jane),
+        )
+        .await;
+    assert_eq!(variant.status, StatusCode::OK);
+    age_blobs(&app).await;
+    let cleanup = clean_up_media(&app.pool, &app.media).await.unwrap();
+    assert_eq!(cleanup, MediaCleanup::default());
+}
+
+#[sqlx::test(migrations = "../migrations")]
+async fn resumes_interrupted_blob_collections(pool: PgPool) {
+    let app = TestApp::new(pool, Backend::local());
+    let jane = app.sign_in("jane").await;
+    let interrupted = app.upload_ready(&jane, &png(16, 16)).await;
+    let failing = app.upload_ready(&jane, &png(18, 18)).await;
+    let interrupted_blobs = blobs_of(&app, &interrupted).await;
+    let failing_blobs = blobs_of(&app, &failing).await;
+    for id in [&interrupted, &failing] {
+        assert_eq!(
+            delete_media(&app, &jane, id).await.status,
+            StatusCode::NO_CONTENT
+        );
+    }
+    age_blobs(&app).await;
+    std::fs::remove_file(blob_file(&app, &interrupted_blobs[0])).unwrap();
+    let blocked = blob_file(&app, &failing_blobs[0]);
+    std::fs::remove_file(&blocked).unwrap();
+    std::fs::create_dir(&blocked).unwrap();
+    std::fs::write(blocked.join("occupied"), b"x").unwrap();
+
+    let error = clean_up_media(&app.pool, &app.media).await.unwrap_err();
+    assert_eq!(
+        error.to_string(),
+        "failed to delete an unreferenced media blob"
+    );
+    assert_eq!(blob_rows(&app).await, 4);
+
+    std::fs::remove_dir_all(&blocked).unwrap();
+    let resumed = clean_up_media(&app.pool, &app.media).await.unwrap();
+    assert_eq!(resumed.collected_blobs, 4);
+    assert_eq!(blob_rows(&app).await, 0);
+    assert!(app.backend.files_below("blobs").is_empty());
+    let repeated = clean_up_media(&app.pool, &app.media).await.unwrap();
+    assert_eq!(repeated, MediaCleanup::default());
 }

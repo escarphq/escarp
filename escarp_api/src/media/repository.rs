@@ -785,6 +785,65 @@ pub(super) async fn delete_stale_uploads(
     Ok(deleted)
 }
 
+pub(super) async fn lock_collectable_blobs(
+    connection: &mut PgConnection,
+    grace_period: Duration,
+    limit: i64,
+) -> Result<Vec<Vec<u8>>, sqlx::Error> {
+    sqlx::query_scalar(
+        "SELECT sha256 FROM media_blobs
+         WHERE written_at < now() - make_interval(secs => $1)
+           AND NOT EXISTS (SELECT 1 FROM media WHERE media.sha256 = media_blobs.sha256)
+           AND NOT EXISTS (
+               SELECT 1 FROM media_variants WHERE media_variants.sha256 = media_blobs.sha256
+           )
+         ORDER BY written_at
+         LIMIT $2
+         FOR UPDATE SKIP LOCKED",
+    )
+    .bind(grace_period.as_secs_f64())
+    .bind(limit)
+    .fetch_all(connection)
+    .await
+}
+
+pub(super) async fn delete_unreferenced_blobs(
+    connection: &mut PgConnection,
+    candidates: &[Vec<u8>],
+) -> Result<Vec<(Checksum, u64)>, sqlx::Error> {
+    if candidates.is_empty() {
+        return Ok(Vec::new());
+    }
+    let rows: Vec<(Vec<u8>, i64)> = sqlx::query_as(
+        "DELETE FROM media_blobs
+         WHERE sha256 = ANY($1)
+           AND NOT EXISTS (SELECT 1 FROM media WHERE media.sha256 = media_blobs.sha256)
+           AND NOT EXISTS (
+               SELECT 1 FROM media_variants WHERE media_variants.sha256 = media_blobs.sha256
+           )
+         RETURNING sha256, byte_size",
+    )
+    .bind(candidates)
+    .fetch_all(connection)
+    .await?;
+    Ok(rows
+        .into_iter()
+        .filter_map(|(checksum, byte_size)| {
+            Some((
+                Checksum::from_slice(&checksum)?,
+                u64::try_from(byte_size).ok()?,
+            ))
+        })
+        .collect())
+}
+
+pub(super) async fn confirm_transaction_open(
+    connection: &mut PgConnection,
+) -> Result<(), sqlx::Error> {
+    sqlx::query("SELECT 1").execute(connection).await?;
+    Ok(())
+}
+
 pub(super) async fn delete_failed_media(
     db: &PgPool,
     older_than: Duration,
