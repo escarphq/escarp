@@ -8,7 +8,7 @@ pub enum Badge {
     Moderator,
     Bot,
     FoundingContributor,
-    FoundingSupporter,
+    SummitPioneer,
     DistinguishedContributor,
     StudioCreator,
     WidgetDeveloper,
@@ -31,7 +31,7 @@ impl Badge {
         Self::Moderator,
         Self::Bot,
         Self::FoundingContributor,
-        Self::FoundingSupporter,
+        Self::SummitPioneer,
         Self::DistinguishedContributor,
         Self::StudioCreator,
         Self::WidgetDeveloper,
@@ -45,7 +45,7 @@ impl Badge {
             Self::Moderator => "moderator",
             Self::Bot => "bot",
             Self::FoundingContributor => "founding_contributor",
-            Self::FoundingSupporter => "founding_supporter",
+            Self::SummitPioneer => "summit_pioneer",
             Self::DistinguishedContributor => "distinguished_contributor",
             Self::StudioCreator => "studio_creator",
             Self::WidgetDeveloper => "widget_developer",
@@ -64,7 +64,7 @@ impl Badge {
             Self::Moderator => "Moderator",
             Self::Bot => "Bot",
             Self::FoundingContributor => "Founding Contributor",
-            Self::FoundingSupporter => "Founding Supporter",
+            Self::SummitPioneer => "Summit Pioneer",
             Self::DistinguishedContributor => "Distinguished Contributor",
             Self::StudioCreator => "Studio Creator",
             Self::WidgetDeveloper => "Widget Developer",
@@ -79,7 +79,7 @@ impl Badge {
             Self::Moderator => "Moderates content and discussions on Escarp.",
             Self::Bot => "Automated account operated by a developer.",
             Self::FoundingContributor => "Contributed to Escarp before its public launch.",
-            Self::FoundingSupporter => "Supported Escarp financially from the beginning.",
+            Self::SummitPioneer => "Supported Escarp Summit as one of its first members.",
             Self::DistinguishedContributor => {
                 "Recognized by the community for exceptional contributions."
             }
@@ -93,7 +93,7 @@ impl Badge {
     pub fn category(self) -> BadgeCategory {
         match self {
             Self::Staff | Self::Moderator | Self::Bot => BadgeCategory::Official,
-            Self::FoundingContributor | Self::FoundingSupporter => BadgeCategory::Historical,
+            Self::FoundingContributor | Self::SummitPioneer => BadgeCategory::Historical,
             Self::DistinguishedContributor
             | Self::StudioCreator
             | Self::WidgetDeveloper

@@ -21,3 +21,13 @@ WHERE ended_at IS NULL
       'researcher',
       'patron'
   );
+
+UPDATE identity_badges
+SET badge = 'summit_pioneer'
+WHERE badge = 'founding_supporter';
+
+UPDATE identity_badges
+SET expires_at = NULL
+WHERE badge = 'summit_pioneer'
+  AND ended_at IS NULL
+  AND expires_at > now();

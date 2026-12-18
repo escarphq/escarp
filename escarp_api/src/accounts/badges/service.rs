@@ -244,7 +244,7 @@ mod tests {
                 row("translator", true),
                 row("founder", true),
                 row("staff", false),
-                row("founding_supporter", false),
+                row("summit_pioneer", false),
             ],
             IdentityKind::User,
         );
@@ -254,7 +254,7 @@ mod tests {
             badges,
             [
                 Badge::Staff,
-                Badge::FoundingSupporter,
+                Badge::SummitPioneer,
                 Badge::Translator,
                 Badge::Summit
             ]

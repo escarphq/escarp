@@ -1427,7 +1427,7 @@ components:
       type: string
       description: >
         Stable badge identifier: `staff`, `moderator`, `bot`,
-        `founding_contributor`, `founding_supporter`,
+        `founding_contributor`, `summit_pioneer`,
         `distinguished_contributor`, `studio_creator`, `widget_developer`,
         `translator` or `summit`. Clients should tolerate identifiers added
         in later versions.
