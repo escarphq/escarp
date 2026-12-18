@@ -1,8 +1,11 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 
-use std::collections::{HashMap, HashSet};
+use std::collections::{BTreeMap, HashMap, HashSet};
 
-use super::{Document, DocumentError, ErrorCode, Id, Node, NodeKind, limits::MAX_SECTION_DEPTH};
+use super::{
+    Breakpoint, Document, DocumentError, ErrorCode, Id, Layout, Node, NodeKind,
+    limits::MAX_SECTION_DEPTH,
+};
 
 pub(super) fn validate_structure(document: &Document) -> Result<(), DocumentError> {
     validate_root(document)?;
@@ -10,8 +13,8 @@ pub(super) fn validate_structure(document: &Document) -> Result<(), DocumentErro
     validate_reachability(document, &parents)?;
     for (&id, node) in document.nodes() {
         validate_children(document, id, node)?;
-        validate_frames(document, id, node)?;
     }
+    validate_frames(document)?;
     validate_section_depth(document)
 }
 
@@ -99,7 +102,7 @@ fn validate_reachability(
 
 fn validate_children(document: &Document, id: Id, node: &Node) -> Result<(), DocumentError> {
     match &node.kind {
-        NodeKind::Article { children } | NodeKind::Section { children } => {
+        NodeKind::Article { children, .. } | NodeKind::Section { children } => {
             let Some((&first, rest)) = children.split_first() else {
                 return Err(heading_required(id));
             };
@@ -142,17 +145,35 @@ fn validate_child(
     }
 }
 
-fn validate_frames(document: &Document, id: Id, node: &Node) -> Result<(), DocumentError> {
+fn validate_frames(document: &Document) -> Result<(), DocumentError> {
+    let no_layouts = BTreeMap::new();
+    let mut pending = vec![(document.root(), &no_layouts)];
+    while let Some((id, container_layouts)) = pending.pop() {
+        let Some(node) = document.node(id) else {
+            continue;
+        };
+        validate_node_frames(id, node, container_layouts)?;
+        let child_layouts = node.kind.layouts().unwrap_or(container_layouts);
+        pending.extend(node.children().iter().map(|&child| (child, child_layouts)));
+    }
+    Ok(())
+}
+
+fn validate_node_frames(
+    id: Id,
+    node: &Node,
+    container_layouts: &BTreeMap<Breakpoint, Layout>,
+) -> Result<(), DocumentError> {
     if let Some(breakpoint) = node
         .frames
         .keys()
-        .find(|breakpoint| !document.layouts().contains_key(breakpoint))
+        .find(|breakpoint| !container_layouts.contains_key(breakpoint))
     {
         return Err(DocumentError::new(
             ErrorCode::FrameWithoutLayout,
             Some(id),
             format!(
-                "the document has no {} layout for this frame",
+                "the layout container has no {} layout for this frame",
                 breakpoint.as_str()
             ),
         ));
@@ -160,10 +181,10 @@ fn validate_frames(document: &Document, id: Id, node: &Node) -> Result<(), Docum
     if !node.kind.is_placeable() {
         return Ok(());
     }
-    if let Some(breakpoint) = document
-        .layouts()
-        .keys()
-        .find(|breakpoint| !node.frames.contains_key(breakpoint))
+    if let Some(breakpoint) = container_layouts
+        .iter()
+        .find(|(breakpoint, layout)| layout.kind.is_free() && !node.frames.contains_key(breakpoint))
+        .map(|(breakpoint, _)| breakpoint)
     {
         return Err(DocumentError::new(
             ErrorCode::MissingFrame,

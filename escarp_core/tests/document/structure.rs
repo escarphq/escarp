@@ -1,6 +1,8 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 
-use escarp_core::document::{Document, ErrorCode, limits::MAX_SECTION_DEPTH};
+use escarp_core::document::{
+    Breakpoint, Document, ErrorCode, LayoutKind, limits::MAX_SECTION_DEPTH,
+};
 use serde_json::{Value, json};
 
 use crate::fixtures::*;
@@ -227,8 +229,86 @@ fn rejects_malformed_children() {
 #[test]
 fn accepts_frames_for_every_placeable_node() {
     let document = parse(article_with_wide_layout());
+    let layouts = document.node(document.root()).unwrap().kind.layouts();
 
-    assert_eq!(document.layouts().len(), 1);
+    assert_eq!(
+        layouts.unwrap()[&Breakpoint::Wide].kind,
+        LayoutKind::Free {
+            width: 1200,
+            height: 2400
+        }
+    );
+}
+
+#[test]
+fn rejects_medium_frames_without_an_own_medium_layout() {
+    let mut document = article_with_wide_layout();
+    document["nodes"][SHAPE]["frames"]["medium"] =
+        json!({ "x": 0, "y": 0, "width": 10, "height": 10, "z": 0 });
+
+    assert_eq!(rejection(document), ErrorCode::FrameWithoutLayout);
+}
+
+#[test]
+fn applies_the_article_layout_to_nodes_inside_sections_and_unknown_nodes() {
+    let mut document = article_with_wide_layout();
+    document["nodes"][&id(100)] = json!({ "type": "carousel", "children": [FIGURE] });
+    document["nodes"][ARTICLE]["children"] = json!([TITLE, INTRO, HISTORY, id(100), FACTS, SHAPE]);
+    let mut figure_without_frame = document.clone();
+    figure_without_frame["nodes"][FIGURE]
+        .as_object_mut()
+        .unwrap()
+        .remove("frames");
+    let mut heading_without_frame = article_with_wide_layout();
+    heading_without_frame["nodes"][HISTORY_HEADING]
+        .as_object_mut()
+        .unwrap()
+        .remove("frames");
+
+    assert!(Document::from_value(document).is_ok());
+    assert_eq!(rejection(figure_without_frame), ErrorCode::MissingFrame);
+    assert_eq!(rejection(heading_without_frame), ErrorCode::MissingFrame);
+}
+
+#[test]
+fn unknown_layout_modes_neither_require_nor_forbid_frames() {
+    let mut without_frames = article();
+    without_frames["nodes"][ARTICLE]["layouts"] = json!({ "compact": { "mode": "auto" } });
+    let mut with_frame = without_frames.clone();
+    with_frame["nodes"][SHAPE]["frames"] =
+        json!({ "compact": { "x": 0, "y": 0, "width": 10, "height": 10, "z": 0 } });
+
+    assert!(Document::from_value(without_frames).is_ok());
+    assert!(Document::from_value(with_frame).is_ok());
+}
+
+#[test]
+fn only_articles_may_carry_layouts() {
+    let layouts = json!({ "wide": { "mode": "free", "width": 1200, "height": 2400 } });
+    let mut on_section = article();
+    on_section["nodes"][HISTORY]["layouts"] = layouts.clone();
+    let mut on_text = article();
+    on_text["nodes"][INTRO]["layouts"] = layouts.clone();
+    let mut on_unknown = article();
+    on_unknown["nodes"][&id(100)] = json!({ "type": "group", "layouts": layouts });
+    on_unknown["nodes"][ARTICLE]["children"]
+        .as_array_mut()
+        .unwrap()
+        .push(json!(id(100)));
+
+    assert_eq!(rejection(on_section), ErrorCode::InvalidLayout);
+    assert_eq!(rejection(on_text), ErrorCode::InvalidLayout);
+    assert!(Document::from_value(on_unknown).is_ok());
+}
+
+#[test]
+fn ignores_document_level_layouts() {
+    let mut document = article();
+    document["layouts"] = json!({ "wide": { "width": 1200, "height": 2400 } });
+    document["nodes"][SHAPE]["frames"] =
+        json!({ "wide": { "x": 0, "y": 0, "width": 10, "height": 10, "z": 0 } });
+
+    assert_eq!(rejection(document), ErrorCode::FrameWithoutLayout);
 }
 
 #[test]

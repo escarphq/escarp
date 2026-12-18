@@ -6,12 +6,12 @@ use serde::{Serialize, Serializer, ser::SerializeMap};
 use serde_json::{Map, Value};
 
 use super::{
-    Block, Breakpoint, DocumentError, ErrorCode, Frame, Id, Inline,
+    Block, Breakpoint, DocumentError, ErrorCode, Frame, Id, Inline, Layout,
     block::parse_blocks,
     context::Context,
     fields::{Object, serialize_fields, validate_text},
     inline::{has_visible_text, parse_content},
-    layout::parse_frames,
+    layout::{parse_frames, parse_layouts},
     limits::{MAX_ALT_LENGTH, MAX_NODES},
 };
 
@@ -26,6 +26,7 @@ pub struct Node {
 pub enum NodeKind {
     Article {
         children: Vec<Id>,
+        layouts: BTreeMap<Breakpoint, Layout>,
     },
     Section {
         children: Vec<Id>,
@@ -74,7 +75,7 @@ pub struct FactEntry {
 impl Node {
     pub fn children(&self) -> &[Id] {
         match &self.kind {
-            NodeKind::Article { children }
+            NodeKind::Article { children, .. }
             | NodeKind::Section { children }
             | NodeKind::Unknown {
                 children: Some(children),
@@ -114,6 +115,17 @@ impl NodeKind {
         matches!(self, Self::Article { .. } | Self::Section { .. })
     }
 
+    pub fn is_layout_container(&self) -> bool {
+        matches!(self, Self::Article { .. })
+    }
+
+    pub fn layouts(&self) -> Option<&BTreeMap<Breakpoint, Layout>> {
+        match self {
+            Self::Article { layouts, .. } => Some(layouts),
+            _ => None,
+        }
+    }
+
     pub fn is_presentation(&self) -> bool {
         matches!(self, Self::Shape { .. })
     }
@@ -132,9 +144,13 @@ impl Serialize for Node {
         let mut map = serializer.serialize_map(None)?;
         map.serialize_entry("type", self.kind.type_name())?;
         match &self.kind {
-            NodeKind::Article { children } | NodeKind::Section { children } => {
+            NodeKind::Article { children, layouts } => {
                 map.serialize_entry("children", children)?;
+                if !layouts.is_empty() {
+                    map.serialize_entry("layouts", layouts)?;
+                }
             }
+            NodeKind::Section { children } => map.serialize_entry("children", children)?,
             NodeKind::Heading { content } => map.serialize_entry("content", content)?,
             NodeKind::Text { blocks } => map.serialize_entry("blocks", blocks)?,
             NodeKind::Figure {
@@ -181,6 +197,11 @@ pub(super) fn parse_node(
     let kind = match node_type.as_str() {
         "article" => NodeKind::Article {
             children: parse_children(&mut object, id)?.unwrap_or_default(),
+            layouts: object
+                .take("layouts")
+                .map(|layouts| parse_layouts(layouts, id))
+                .transpose()?
+                .unwrap_or_default(),
         },
         "section" => NodeKind::Section {
             children: parse_children(&mut object, id)?.unwrap_or_default(),
@@ -197,6 +218,13 @@ pub(super) fn parse_node(
             node_type,
         },
     };
+    if !kind.is_unknown() && object.contains("layouts") {
+        return Err(DocumentError::new(
+            ErrorCode::InvalidLayout,
+            Some(id),
+            format!("{} nodes cannot have layouts", kind.type_name()),
+        ));
+    }
     if object.contains("children") {
         return Err(DocumentError::new(
             ErrorCode::InvalidChildren,
