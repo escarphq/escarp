@@ -43,6 +43,9 @@
 		}
 		if (session.tool === 'hand') return { text: 'Drag to move the canvas.', informative: true };
 		if (!editor.editable) return { text: session.freeLayoutReason(), informative: true };
+		if (editor.scoped) {
+			return { text: 'Editing inside a group. Press Esc to leave it.', informative: true };
+		}
 		return {
 			text: 'Shift-click to add to the selection. Space and drag to pan.',
 			informative: false
@@ -51,7 +54,8 @@
 
 	const dimensions = $derived.by(() => {
 		const label = BREAKPOINT_LABELS[editor.breakpoint];
-		if (editor.layout) return `${label} · ${editor.layout.width} × ${editor.layout.height}`;
+		const layout = editor.articleLayout;
+		if (layout) return `${label} · ${layout.width} × ${layout.height}`;
 		return `${label} · ${editor.stageWidth} px · Flow`;
 	});
 

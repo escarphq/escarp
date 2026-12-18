@@ -100,7 +100,7 @@ const ELEMENTS: ElementDefinitions = {
 		label: 'Group',
 		icon: Group,
 		placeable: true,
-		capabilities: { canvas: STRUCTURAL, simple: { editContent: false, delete: false } },
+		capabilities: { canvas: FREELY_PLACED, simple: { editContent: false, delete: false } },
 		describe: () => ''
 	},
 	heading: {

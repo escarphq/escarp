@@ -7,6 +7,7 @@
 	import EmptyHint from './EmptyHint.svelte';
 	import FigureImageSection from './FigureImageSection.svelte';
 	import FillSection from './FillSection.svelte';
+	import GroupLayoutSection from './GroupLayoutSection.svelte';
 	import IssuesSection from './IssuesSection.svelte';
 	import LayerOrderButtons from './LayerOrderButtons.svelte';
 	import { listPlannedDesign } from './planned.ts';
@@ -43,6 +44,8 @@
 		<FillSection {ids} />
 	{:else if kind === 'figure' && nodes.length === 1}
 		<FigureImageSection node={nodes[0]} />
+	{:else if kind === 'group' && ids.length === 1}
+		<GroupLayoutSection id={ids[0]} />
 	{/if}
 	<ResponsiveSection {nodes} />
 	<IssuesSection {ids} />

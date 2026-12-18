@@ -5,12 +5,17 @@ import {
 	canShiftLayers,
 	collectMovableFrames,
 	deleteSelection,
+	addAutoLayoutToSelection,
+	describeGroupSelectionBlocker,
+	describeUngroupSelectionBlocker,
+	groupSelection,
 	insertShape,
 	LAYER_SHIFT_LABELS,
 	listDeletableIds,
 	nudgeSelection,
 	selectAll,
-	shiftSelectedLayers
+	shiftSelectedLayers,
+	ungroupSelection
 } from './actions.ts';
 import type { CanvasEditor } from './canvas-editor.svelte.ts';
 import type { LayerShift } from './layers.ts';
@@ -97,8 +102,32 @@ export function createCanvasCommands(editor: CanvasEditor): Command[] {
 			id: 'clear-selection',
 			label: 'Clear selection',
 			shortcuts: [{ key: 'escape' }],
-			isAvailable: () => selection.ids.length > 0,
-			run: () => selection.clear()
+			isAvailable: () => selection.ids.length > 0 || editor.scoped,
+			run: () => (editor.scoped ? editor.selectScope() : selection.clear())
+		},
+		{
+			id: 'group',
+			label: 'Group selection',
+			shortcuts: [{ key: 'g', mod: true }],
+			isAvailable: () => describeGroupSelectionBlocker(editor) === undefined,
+			unavailableReason: () => describeGroupSelectionBlocker(editor),
+			run: () => groupSelection(editor)
+		},
+		{
+			id: 'add-auto-layout',
+			label: 'Add auto layout',
+			shortcuts: [{ key: 'a', shift: true }],
+			isAvailable: () => describeGroupSelectionBlocker(editor) === undefined,
+			unavailableReason: () => describeGroupSelectionBlocker(editor),
+			run: () => addAutoLayoutToSelection(editor)
+		},
+		{
+			id: 'ungroup',
+			label: 'Ungroup',
+			shortcuts: [{ key: 'g', mod: true, shift: true }],
+			isAvailable: () => describeUngroupSelectionBlocker(editor) === undefined,
+			unavailableReason: () => describeUngroupSelectionBlocker(editor),
+			run: () => ungroupSelection(editor)
 		},
 		...createNudgeCommands(editor),
 		...createLayerCommands(editor),

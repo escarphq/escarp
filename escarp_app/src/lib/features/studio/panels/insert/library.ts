@@ -52,7 +52,9 @@ export interface LibraryGroup {
 const LATER_SCHEMA = 'arrive with a later document schema.';
 const VIDEO_REASON = 'Video needs media storage, which Escarp does not provide yet.';
 const AUDIO_REASON = 'Audio needs media storage, which Escarp does not provide yet.';
-const LAYOUT_REASON = `Groups and auto layout ${LATER_SCHEMA}`;
+const GROUP_REASON = 'Select elements on the canvas and group them.';
+const COLUMNS_REASON = 'Select elements on the canvas and add an auto layout.';
+const CONTAINER_REASON = `Backgrounds and padding for groups ${LATER_SCHEMA}`;
 const WRITING_REASON = 'Empty blocks would stay invisible until the text editor can fill them.';
 const COMPONENTS_REASON = 'Components arrive with the component library.';
 const WIDGETS_REASON = 'Widgets run in a sandbox that is not available yet.';
@@ -219,7 +221,7 @@ export const LIBRARY: readonly LibraryGroup[] = [
 				label: 'Group',
 				description: 'Groups elements so they move together.',
 				icon: Group,
-				action: unavailable(LAYOUT_REASON)
+				action: unavailable(GROUP_REASON)
 			},
 			{
 				id: 'columns',
@@ -227,7 +229,7 @@ export const LIBRARY: readonly LibraryGroup[] = [
 				description: 'Arranges elements side by side.',
 				icon: Columns2,
 				keywords: ['auto layout', 'grid'],
-				action: unavailable(LAYOUT_REASON)
+				action: unavailable(COLUMNS_REASON)
 			},
 			{
 				id: 'container',
@@ -235,7 +237,7 @@ export const LIBRARY: readonly LibraryGroup[] = [
 				description: 'A box with its own background and padding.',
 				icon: Box,
 				keywords: ['frame'],
-				action: unavailable(LAYOUT_REASON)
+				action: unavailable(CONTAINER_REASON)
 			}
 		]
 	},

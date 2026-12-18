@@ -1,0 +1,483 @@
+// SPDX-License-Identifier: AGPL-3.0-only
+
+import {
+	BREAKPOINTS,
+	canonicalizeFrame,
+	mapLayoutContainers,
+	readLayouts,
+	resolveFrame,
+	resolveLayout,
+	type ResolvedLayout
+} from '#lib/features/documents/layout.ts';
+import {
+	applyTransaction,
+	deleteNode,
+	insertNode,
+	moveNode,
+	setFrame,
+	setNodeField,
+	type Operation
+} from '#lib/features/documents/operations.ts';
+import { buildDocumentTree, type DocumentTree } from '#lib/features/documents/tree.ts';
+import type {
+	ArticleDocument,
+	AutoAlign,
+	AutoDirection,
+	AutoLayout,
+	Breakpoint,
+	Frame,
+	Frames,
+	GroupNode,
+	Layout,
+	Layouts,
+	NodeId
+} from '#lib/features/documents/types.ts';
+import { boundingRect, boxCenter, rotatePoint, unionRects, type Rect } from './geometry.ts';
+import { listStackingOrder } from './layers.ts';
+
+export type GroupLayoutMode = 'free' | AutoDirection | 'flow';
+
+export interface AutoLayoutSettings {
+	gap: number;
+	padding: number;
+	align: AutoAlign;
+}
+
+export const DEFAULT_AUTO_LAYOUT: AutoLayoutSettings = { gap: 16, padding: 0, align: 'start' };
+
+const GROUP_FIELDS: ReadonlySet<string> = new Set(['type', 'children', 'layouts', 'frames']);
+const UNGROUPABLE_TYPES: ReadonlySet<string> = new Set(['article', 'section', 'heading']);
+const MAX_GROUP_WIDTH = 4000;
+const MAX_GROUP_HEIGHT = 100_000;
+const FALLBACK_GROUP_SIZE = { width: 400, height: 240 };
+
+interface Structure {
+	document: ArticleDocument;
+	tree: DocumentTree;
+	containers: ReadonlyMap<NodeId, NodeId>;
+	parents: ReadonlyMap<NodeId, NodeId>;
+}
+
+function readStructure(document: ArticleDocument): Structure {
+	const tree = buildDocumentTree(document);
+	const parents = new Map<NodeId, NodeId>();
+	for (const [parent, children] of tree.children) {
+		for (const child of children) parents.set(child, parent);
+	}
+	return { document, tree, containers: mapLayoutContainers(document, tree), parents };
+}
+
+function listOwnFreeLayouts(structure: Structure, containerId: NodeId): ResolvedLayout[] {
+	const container = structure.document.nodes[containerId];
+	return BREAKPOINTS.flatMap((breakpoint) => {
+		const layout = resolveLayout(container, breakpoint);
+		return layout?.source === breakpoint ? [layout] : [];
+	});
+}
+
+function readFrames(structure: Structure, id: NodeId): Frames | undefined {
+	return structure.document.nodes[id]?.frames as Frames | undefined;
+}
+
+function listMembers(structure: Structure, containerId: NodeId): Set<NodeId> {
+	return new Set(
+		[...structure.containers].filter(([, container]) => container === containerId).map(([id]) => id)
+	);
+}
+
+function frameBounds(frame: Frame): Rect {
+	return boundingRect({ ...frame, rotation: frame.rotation ?? 0 });
+}
+
+function clampSize(value: number, max: number): number {
+	return Math.min(Math.max(Math.round(value), 1), max);
+}
+
+function hasOnlyGroupFields(node: GroupNode): boolean {
+	return Object.keys(node).every((field) => GROUP_FIELDS.has(field));
+}
+
+function hasUnknownLayouts(node: GroupNode): boolean {
+	const layouts = readLayouts(node);
+	if (!layouts) return false;
+	return Object.entries(layouts).some(
+		([key, layout]) =>
+			!BREAKPOINTS.includes(key as Breakpoint) ||
+			(layout as Layout | undefined)?.mode === undefined ||
+			!['free', 'auto'].includes((layout as Layout).mode)
+	);
+}
+
+function sortByTreeOrder(structure: Structure, ids: readonly NodeId[]): NodeId[] {
+	const order = structure.tree.order;
+	return [...ids].sort((a, b) => order.indexOf(a) - order.indexOf(b));
+}
+
+export function describeGroupBlocker(
+	document: ArticleDocument,
+	ids: readonly NodeId[]
+): string | undefined {
+	if (ids.length === 0) return 'Select the elements to group.';
+	const structure = readStructure(document);
+	if (ids.some((id) => UNGROUPABLE_TYPES.has(document.nodes[id]?.type ?? 'article'))) {
+		return 'Headings and sections cannot be grouped.';
+	}
+	const parent = structure.parents.get(ids[0]);
+	if (parent === undefined || ids.some((id) => structure.parents.get(id) !== parent)) {
+		return 'Select elements that share the same parent.';
+	}
+	const containerId = structure.containers.get(ids[0]);
+	if (containerId === undefined) return 'Select elements that share the same parent.';
+	const layouts = listOwnFreeLayouts(structure, containerId);
+	const freeBreakpoints = new Set<string>(layouts.map((layout) => layout.source));
+	for (const id of ids) {
+		const frames = readFrames(structure, id) ?? {};
+		if (Object.keys(frames).some((key) => !freeBreakpoints.has(key))) {
+			return 'Some elements are placed by a layout Studio cannot edit yet.';
+		}
+		if (layouts.some((layout) => !resolveFrame(frames, layout))) {
+			return 'Some elements have no position on every canvas.';
+		}
+	}
+	return undefined;
+}
+
+export function groupNodes(
+	document: ArticleDocument,
+	ids: readonly NodeId[],
+	groupId: NodeId
+): Operation[] {
+	const structure = readStructure(document);
+	const ordered = sortByTreeOrder(structure, ids);
+	const parentId = structure.parents.get(ordered[0]);
+	const containerId = structure.containers.get(ordered[0]);
+	if (parentId === undefined || containerId === undefined) return [];
+	const siblings = structure.tree.children.get(parentId) ?? [];
+	const group: GroupNode = { type: 'group', children: [] };
+	const layouts: Layouts = {};
+	const frames: Frames = {};
+	const childFrames: Operation[] = [];
+	for (const layout of listOwnFreeLayouts(structure, containerId)) {
+		const placed = ordered.flatMap((id) => {
+			const frame = resolveFrame(readFrames(structure, id), layout);
+			return frame ? [{ id, frame }] : [];
+		});
+		const bounds = unionRects(placed.map(({ frame }) => frameBounds(frame)));
+		if (!bounds) continue;
+		const x = Math.floor(bounds.x);
+		const y = Math.floor(bounds.y);
+		const width = clampSize(Math.ceil(bounds.x + bounds.width) - x, MAX_GROUP_WIDTH);
+		const height = clampSize(Math.ceil(bounds.y + bounds.height) - y, MAX_GROUP_HEIGHT);
+		const z = Math.max(...placed.map(({ frame }) => Math.round(frame.z)));
+		frames[layout.source] = { x, y, width, height, z };
+		layouts[layout.source] = { mode: 'free', width, height };
+		const stacked = [...placed].sort((a, b) => a.frame.z - b.frame.z);
+		stacked.forEach(({ id, frame }, rank) => {
+			childFrames.push(
+				setFrame(
+					id,
+					layout.source,
+					canonicalizeFrame({ ...frame, x: frame.x - x, y: frame.y - y, z: rank })
+				)
+			);
+		});
+	}
+	if (Object.keys(layouts).length > 0) group.layouts = layouts;
+	if (Object.keys(frames).length > 0) group.frames = frames;
+	return [
+		insertNode(parentId, siblings.indexOf(ordered[0]), groupId, group),
+		...ordered.map((id, index) => moveNode(id, groupId, index)),
+		...childFrames
+	];
+}
+
+export function describeUngroupBlocker(
+	document: ArticleDocument,
+	ids: readonly NodeId[]
+): string | undefined {
+	const groups = ids.filter((id) => document.nodes[id]?.type === 'group');
+	if (groups.length === 0) return 'Select a group to ungroup.';
+	for (const id of groups) {
+		const group = document.nodes[id] as GroupNode;
+		if (!hasOnlyGroupFields(group) || hasUnknownLayouts(group)) {
+			return 'This group has settings Studio cannot preserve.';
+		}
+	}
+	return undefined;
+}
+
+function releaseFrame(
+	childFrame: Frame | undefined,
+	groupFrame: Frame,
+	groupLayout: ResolvedLayout | undefined,
+	index: number,
+	count: number
+): Frame {
+	if (!childFrame || !groupLayout) {
+		const height = groupFrame.height / count;
+		return {
+			x: groupFrame.x,
+			y: groupFrame.y + index * height,
+			width: groupFrame.width,
+			height,
+			z: 0
+		};
+	}
+	const scale = groupFrame.width / groupLayout.width;
+	const groupRotation = groupFrame.rotation ?? 0;
+	const groupCenter = { x: groupFrame.width / 2, y: groupFrame.height / 2 };
+	const center = boxCenter({
+		x: childFrame.x * scale,
+		y: childFrame.y * scale,
+		width: childFrame.width * scale,
+		height: childFrame.height * scale
+	});
+	const rotated = rotatePoint(
+		{ x: center.x - groupCenter.x, y: center.y - groupCenter.y },
+		groupRotation
+	);
+	const width = childFrame.width * scale;
+	const height = childFrame.height * scale;
+	return {
+		...childFrame,
+		x: groupFrame.x + groupCenter.x + rotated.x - width / 2,
+		y: groupFrame.y + groupCenter.y + rotated.y - height / 2,
+		width,
+		height,
+		rotation: (childFrame.rotation ?? 0) + groupRotation
+	};
+}
+
+function ungroupNode(document: ArticleDocument, groupId: NodeId): Operation[] {
+	const structure = readStructure(document);
+	const group = document.nodes[groupId] as GroupNode;
+	const parentId = structure.parents.get(groupId);
+	const containerId = structure.containers.get(groupId);
+	if (parentId === undefined || containerId === undefined) return [];
+	const children = structure.tree.children.get(groupId) ?? [];
+	const index = (structure.tree.children.get(parentId) ?? []).indexOf(groupId);
+	const layouts = listOwnFreeLayouts(structure, containerId);
+	const frameOperations: Operation[] = [];
+	const released = new Set(layouts.map((layout) => layout.source));
+	for (const child of children) {
+		for (const key of Object.keys(readFrames(structure, child) ?? {})) {
+			if (!released.has(key as Breakpoint)) {
+				frameOperations.push(setFrame(child, key as Breakpoint, undefined));
+			}
+		}
+	}
+	const members = listMembers(structure, containerId);
+	for (const layout of layouts) {
+		const groupFrame = resolveFrame(group.frames, layout);
+		if (!groupFrame) continue;
+		const groupLayout = resolveLayout(group, layout.source);
+		const inner = groupLayout
+			? listStackingOrder(document, structure.tree, groupLayout, new Set(children))
+			: [];
+		const childOrder = [...inner, ...children.filter((child) => !inner.includes(child))];
+		const order = listStackingOrder(document, structure.tree, layout, members).flatMap((id) =>
+			id === groupId ? childOrder : [id]
+		);
+		order.forEach((id, z) => {
+			const placed = childOrder.includes(id);
+			const frame = placed
+				? releaseFrame(
+						groupLayout && resolveFrame(readFrames(structure, id), groupLayout),
+						groupFrame,
+						groupLayout,
+						children.indexOf(id),
+						children.length
+					)
+				: resolveFrame(readFrames(structure, id), layout);
+			if (!frame || (!placed && frame.z === z)) return;
+			frameOperations.push(setFrame(id, layout.source, canonicalizeFrame({ ...frame, z })));
+		});
+	}
+	return [
+		...children.map((child, offset) => moveNode(child, parentId, index + offset)),
+		deleteNode(groupId),
+		...frameOperations
+	];
+}
+
+export function ungroupNodes(document: ArticleDocument, ids: readonly NodeId[]): Operation[] {
+	const operations: Operation[] = [];
+	let current = document;
+	for (const id of ids) {
+		if (current.nodes[id]?.type !== 'group') continue;
+		const step = ungroupNode(current, id);
+		operations.push(...step);
+		current = applyTransaction(current, { label: 'Ungroup', operations: step }).document;
+	}
+	return operations;
+}
+
+function readEffectiveLayout(
+	group: GroupNode | undefined,
+	breakpoint: Breakpoint
+): { source: Breakpoint; layout: Layout } | undefined {
+	const layouts = readLayouts(group);
+	const own = layouts?.[breakpoint];
+	if (own) return { source: breakpoint, layout: own };
+	const inherited = breakpoint === 'medium' ? layouts?.wide : undefined;
+	return inherited && { source: 'wide', layout: inherited };
+}
+
+export interface GroupLayoutState {
+	mode: GroupLayoutMode | 'unknown';
+	inheritedFrom: Breakpoint | undefined;
+	auto: AutoLayoutSettings | undefined;
+}
+
+export function readGroupLayout(
+	group: GroupNode | undefined,
+	breakpoint: Breakpoint
+): GroupLayoutState {
+	const effective = readEffectiveLayout(group, breakpoint);
+	const inheritedFrom = effective && effective.source !== breakpoint ? effective.source : undefined;
+	const layout = effective?.layout;
+	if (!layout) return { mode: 'flow', inheritedFrom, auto: undefined };
+	if (layout.mode === 'free') return { mode: 'free', inheritedFrom, auto: undefined };
+	if (layout.mode !== 'auto') return { mode: 'unknown', inheritedFrom, auto: undefined };
+	const { direction, gap, padding, align } = layout as AutoLayout;
+	const mode = direction === 'row' || direction === 'column' ? direction : 'unknown';
+	return { mode, inheritedFrom, auto: { gap, padding, align } };
+}
+
+export function describeLayoutModeBlocker(
+	group: GroupNode | undefined,
+	breakpoint: Breakpoint,
+	mode: GroupLayoutMode
+): string | undefined {
+	if (mode === 'flow' && breakpoint === 'medium' && readLayouts(group)?.wide) {
+		return 'Medium uses the wide layout unless it has its own.';
+	}
+	return undefined;
+}
+
+function withLayout(group: GroupNode, breakpoint: Breakpoint, layout: Layout | undefined) {
+	const layouts: Layouts = { ...(readLayouts(group) ?? {}) };
+	if (layout) layouts[breakpoint] = layout;
+	else delete layouts[breakpoint];
+	return Object.keys(layouts).length === 0 ? undefined : layouts;
+}
+
+export interface FreeLayoutPlacement {
+	size: { width: number; height: number } | undefined;
+	childBoxes: ReadonlyMap<NodeId, Rect>;
+}
+
+export function setGroupLayoutMode(
+	document: ArticleDocument,
+	groupId: NodeId,
+	breakpoint: Breakpoint,
+	mode: GroupLayoutMode,
+	placement: FreeLayoutPlacement
+): Operation[] {
+	const group = document.nodes[groupId] as GroupNode | undefined;
+	if (group?.type !== 'group') return [];
+	const children = buildDocumentTree(document).children.get(groupId) ?? [];
+	const current = readEffectiveLayout(group, breakpoint)?.layout;
+	if (mode === 'free') {
+		const size = placement.size ?? FALLBACK_GROUP_SIZE;
+		const width = clampSize(size.width, MAX_GROUP_WIDTH);
+		const height = clampSize(size.height, MAX_GROUP_HEIGHT);
+		const count = Math.max(children.length, 1);
+		return [
+			setNodeField(
+				groupId,
+				'layouts',
+				withLayout(group, breakpoint, { mode: 'free', width, height })
+			),
+			...children.map((child, index) => {
+				const box = placement.childBoxes.get(child) ?? {
+					x: 0,
+					y: (index * height) / count,
+					width,
+					height: height / count
+				};
+				return setFrame(child, breakpoint, canonicalizeFrame({ ...box, z: index }));
+			})
+		];
+	}
+	const clearFrames = children.flatMap((child) =>
+		(document.nodes[child].frames as Frames | undefined)?.[breakpoint]
+			? [setFrame(child, breakpoint, undefined)]
+			: []
+	);
+	if (mode === 'flow') {
+		return [
+			setNodeField(groupId, 'layouts', withLayout(group, breakpoint, undefined)),
+			...clearFrames
+		];
+	}
+	const settings = current?.mode === 'auto' ? (current as AutoLayout) : { ...DEFAULT_AUTO_LAYOUT };
+	const layout: AutoLayout = {
+		...(current?.mode === 'auto' ? current : {}),
+		mode: 'auto',
+		direction: mode,
+		gap: settings.gap,
+		padding: settings.padding,
+		align: settings.align
+	};
+	return [setNodeField(groupId, 'layouts', withLayout(group, breakpoint, layout)), ...clearFrames];
+}
+
+export function updateAutoLayout(
+	document: ArticleDocument,
+	groupId: NodeId,
+	breakpoint: Breakpoint,
+	settings: Partial<AutoLayoutSettings>
+): Operation[] {
+	const group = document.nodes[groupId] as GroupNode | undefined;
+	const current = readEffectiveLayout(group, breakpoint)?.layout;
+	if (group?.type !== 'group' || current?.mode !== 'auto') return [];
+	return [
+		setNodeField(groupId, 'layouts', withLayout(group, breakpoint, { ...current, ...settings }))
+	];
+}
+
+export function frameOperations(
+	document: ArticleDocument,
+	id: NodeId,
+	breakpoint: Breakpoint,
+	frame: Frame
+): Operation[] {
+	const operations: Operation[] = [setFrame(id, breakpoint, frame)];
+	const node = document.nodes[id];
+	if (node?.type !== 'group') return operations;
+	const group = node as GroupNode;
+	const layout = readLayouts(group)?.[breakpoint];
+	const previous = group.frames?.[breakpoint];
+	if (layout?.mode !== 'free' || !previous) return operations;
+	if (layout.width !== previous.width || layout.height !== previous.height) return operations;
+	const width = clampSize(frame.width, MAX_GROUP_WIDTH);
+	const height = clampSize(frame.height, MAX_GROUP_HEIGHT);
+	if (layout.width === width && layout.height === height) return operations;
+	operations.push(
+		setNodeField(id, 'layouts', withLayout(group, breakpoint, { ...layout, width, height }))
+	);
+	return operations;
+}
+
+export function groupNodesWithAutoLayout(
+	document: ArticleDocument,
+	ids: readonly NodeId[],
+	groupId: NodeId,
+	direction: AutoDirection
+): Operation[] {
+	const grouping = groupNodes(document, ids, groupId);
+	const grouped = applyTransaction(document, { label: 'Group', operations: grouping }).document;
+	const group = grouped.nodes[groupId] as GroupNode | undefined;
+	const breakpoints = Object.keys(readLayouts(group) ?? {}) as Breakpoint[];
+	let current = grouped;
+	const layoutOperations = breakpoints.flatMap((breakpoint) => {
+		const step = setGroupLayoutMode(current, groupId, breakpoint, direction, {
+			size: undefined,
+			childBoxes: new Map()
+		});
+		current = applyTransaction(current, { label: 'Auto layout', operations: step }).document;
+		return step;
+	});
+	return [...grouping, ...layoutOperations];
+}

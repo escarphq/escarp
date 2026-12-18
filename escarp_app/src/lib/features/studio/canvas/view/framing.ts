@@ -65,12 +65,12 @@ export function measureNodeBounds(editor: CanvasEditor, ids: readonly NodeId[]):
 }
 
 function toStageRect(editor: CanvasEditor, rect: Rect): Rect {
-	const { origin } = editor.measurement;
+	const origin = editor.toStage(rect);
 	return {
-		x: origin.x + rect.x * editor.designScale,
-		y: origin.y + rect.y * editor.designScale,
-		width: rect.width * editor.designScale,
-		height: rect.height * editor.designScale
+		x: origin.x,
+		y: origin.y,
+		width: rect.width * editor.stageScale,
+		height: rect.height * editor.stageScale
 	};
 }
 
