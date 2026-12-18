@@ -80,13 +80,16 @@ The API is configured through environment variables:
 | `ESCARP_REGISTRATION_RATE_LIMIT_REQUESTS`       | `10`             |
 | `ESCARP_REGISTRATION_RATE_LIMIT_WINDOW_SECONDS` | `3600`           |
 | `ESCARP_PASSWORD_HASHING_CONCURRENCY`           | CPU cores        |
+| `ESCARP_PASSWORD_HASHING_QUEUE_LIMIT`           | `32`             |
+| `ESCARP_PASSWORD_HASHING_MAX_WAIT_SECONDS`      | `5`              |
 | `RUST_LOG`                                      | `info`           |
 
 `ESCARP_TRUSTED_PROXIES` is a comma-separated list of IP addresses or networks
 of reverse proxies. `X-Forwarded-For` is only evaluated for requests from these
 addresses. Unverified accounts keep their username and email address for
 `ESCARP_REGISTRATION_RESERVATION_HOURS`; afterwards a new registration may
-claim them.
+claim them. Registrations beyond the password hashing capacity and queue
+limit are rejected with `503 service_busy`.
 
 Health endpoints:
 

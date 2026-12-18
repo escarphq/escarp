@@ -1,9 +1,9 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 
-use std::{fmt, num::NonZeroUsize, sync::Arc};
+use std::{fmt, num::NonZeroUsize, sync::Arc, time::Duration};
 
 use argon2::{Algorithm, Argon2, Params, PasswordHasher as _, Version, password_hash};
-use tokio::{sync::Semaphore, task::JoinError};
+use tokio::{sync::Semaphore, task::JoinError, time::timeout};
 
 const MIN_PASSWORD_LENGTH: usize = 15;
 const MAX_PASSWORD_LENGTH: usize = 128;
@@ -75,22 +75,29 @@ pub enum PasswordHashingError {
     Argon2(#[source] password_hash::Error),
     #[error("password hashing task failed")]
     Task(#[source] JoinError),
-    #[error("password hashing is unavailable")]
-    Unavailable,
+    #[error("password hashing is at capacity")]
+    Busy,
 }
 
-/// Hashes passwords on the blocking thread pool. Hashing is memory- and
-/// CPU-intensive, so the number of concurrent hashes is bounded.
+// Hashing is memory- and CPU-intensive: overload is rejected instead of
+// queueing without bound.
 #[derive(Clone)]
 pub struct PasswordHasher {
-    permits: Arc<Semaphore>,
+    admissions: Arc<Semaphore>,
+    workers: Arc<Semaphore>,
+    max_wait: Duration,
 }
 
 impl PasswordHasher {
-    pub fn new(max_concurrent_hashes: NonZeroUsize) -> Self {
-        let permits = max_concurrent_hashes.get().min(Semaphore::MAX_PERMITS);
+    pub fn new(concurrency: NonZeroUsize, queue_limit: usize, max_wait: Duration) -> Self {
+        let workers = concurrency.get().min(Semaphore::MAX_PERMITS);
+        let admissions = workers
+            .saturating_add(queue_limit)
+            .min(Semaphore::MAX_PERMITS);
         Self {
-            permits: Arc::new(Semaphore::new(permits)),
+            admissions: Arc::new(Semaphore::new(admissions)),
+            workers: Arc::new(Semaphore::new(workers)),
+            max_wait,
         }
     }
 
@@ -98,13 +105,16 @@ impl PasswordHasher {
         &self,
         password: Password,
     ) -> Result<PasswordHash, PasswordHashingError> {
-        let permit = Arc::clone(&self.permits)
-            .acquire_owned()
+        let admission = Arc::clone(&self.admissions)
+            .try_acquire_owned()
+            .map_err(|_| PasswordHashingError::Busy)?;
+        let worker = timeout(self.max_wait, Arc::clone(&self.workers).acquire_owned())
             .await
-            .map_err(|_| PasswordHashingError::Unavailable)?;
+            .map_err(|_| PasswordHashingError::Busy)?
+            .map_err(|_| PasswordHashingError::Busy)?;
 
         tokio::task::spawn_blocking(move || {
-            let _permit = permit;
+            let _permits = (admission, worker);
             hash_with_argon2id(&password)
         })
         .await
@@ -125,8 +135,14 @@ mod tests {
 
     use super::*;
 
+    const MAX_WAIT: Duration = Duration::from_secs(5);
+
     fn hasher() -> PasswordHasher {
-        PasswordHasher::new(NonZeroUsize::MIN)
+        PasswordHasher::new(NonZeroUsize::MIN, 4, MAX_WAIT)
+    }
+
+    fn password() -> Password {
+        Password::parse("correct horse battery staple".to_owned()).unwrap()
     }
 
     fn verify(password: &str, hash: &PasswordHash) -> bool {
@@ -239,5 +255,46 @@ mod tests {
         let hash = PasswordHash("$argon2id$v=19$secret".to_owned());
 
         assert_eq!(format!("{hash:?}"), "PasswordHash(<redacted>)");
+    }
+
+    #[tokio::test]
+    async fn rejects_requests_beyond_the_queue_limit() {
+        let hasher = PasswordHasher::new(NonZeroUsize::MIN, 1, MAX_WAIT);
+
+        let (first, second, third) = tokio::join!(
+            hasher.hash_password(password()),
+            hasher.hash_password(password()),
+            hasher.hash_password(password()),
+        );
+
+        assert!(first.is_ok());
+        assert!(second.is_ok());
+        assert!(matches!(third, Err(PasswordHashingError::Busy)));
+    }
+
+    #[tokio::test]
+    async fn stops_waiting_after_the_maximum_wait() {
+        let hasher = PasswordHasher::new(NonZeroUsize::MIN, 1, Duration::from_millis(10));
+        let _busy_worker = Arc::clone(&hasher.workers).acquire_owned().await.unwrap();
+
+        let result = hasher.hash_password(password()).await;
+
+        assert!(matches!(result, Err(PasswordHashingError::Busy)));
+        assert_eq!(hasher.admissions.available_permits(), 2);
+    }
+
+    #[tokio::test]
+    async fn accepts_new_requests_once_capacity_is_free() {
+        let hasher = PasswordHasher::new(NonZeroUsize::MIN, 0, MAX_WAIT);
+
+        let (first, second) = tokio::join!(
+            hasher.hash_password(password()),
+            hasher.hash_password(password())
+        );
+        let third = hasher.hash_password(password()).await;
+
+        assert!(first.is_ok());
+        assert!(matches!(second, Err(PasswordHashingError::Busy)));
+        assert!(third.is_ok());
     }
 }

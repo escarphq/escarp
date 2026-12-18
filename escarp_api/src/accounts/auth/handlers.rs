@@ -11,7 +11,7 @@ use axum::{
 use serde::{Deserialize, Serialize};
 
 use super::{
-    password::PasswordHasher,
+    password::{PasswordHasher, PasswordHashingError},
     registration::{
         RegisterUserError, Registration, RegistrationError, RegistrationOutcome, register_user,
     },
@@ -26,12 +26,18 @@ pub(crate) struct AuthState {
     password_hasher: PasswordHasher,
     registration_limiter: RateLimiter,
     reservation_period: Duration,
+    hashing_retry_after: Duration,
 }
 
 impl AuthState {
     pub(crate) fn new(config: &RegistrationConfig) -> Self {
         Self {
-            password_hasher: PasswordHasher::new(config.password_hashing_concurrency),
+            password_hasher: PasswordHasher::new(
+                config.password_hashing_concurrency,
+                config.password_hashing_queue_limit,
+                config.password_hashing_max_wait,
+            ),
+            hashing_retry_after: config.password_hashing_max_wait,
             registration_limiter: RateLimiter::new(
                 config.rate_limit_requests,
                 config.rate_limit_window,
@@ -106,6 +112,11 @@ async fn register(
                 "username_taken",
                 "username is already taken",
             ));
+        }
+        Err(RegisterUserError::PasswordHashing(PasswordHashingError::Busy)) => {
+            return Err(ApiError::ServiceBusy {
+                retry_after: state.auth.hashing_retry_after,
+            });
         }
         Err(error) => return Err(ApiError::internal(error)),
     }

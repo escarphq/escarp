@@ -17,6 +17,8 @@ const DEFAULT_DATABASE_ACQUIRE_TIMEOUT_SECONDS: u64 = 5;
 const DEFAULT_REGISTRATION_RESERVATION_HOURS: u64 = 24;
 const DEFAULT_REGISTRATION_RATE_LIMIT_REQUESTS: u32 = 10;
 const DEFAULT_REGISTRATION_RATE_LIMIT_WINDOW_SECONDS: u64 = 3600;
+const DEFAULT_PASSWORD_HASHING_QUEUE_LIMIT: usize = 32;
+const DEFAULT_PASSWORD_HASHING_MAX_WAIT_SECONDS: u64 = 5;
 const SECONDS_PER_HOUR: u64 = 3600;
 
 pub struct Config {
@@ -42,6 +44,8 @@ pub struct RegistrationConfig {
     pub rate_limit_requests: u32,
     pub rate_limit_window: Duration,
     pub password_hashing_concurrency: NonZeroUsize,
+    pub password_hashing_queue_limit: usize,
+    pub password_hashing_max_wait: Duration,
 }
 
 impl Default for RegistrationConfig {
@@ -54,6 +58,10 @@ impl Default for RegistrationConfig {
             rate_limit_window: Duration::from_secs(DEFAULT_REGISTRATION_RATE_LIMIT_WINDOW_SECONDS),
             password_hashing_concurrency: thread::available_parallelism()
                 .unwrap_or(NonZeroUsize::MIN),
+            password_hashing_queue_limit: DEFAULT_PASSWORD_HASHING_QUEUE_LIMIT,
+            password_hashing_max_wait: Duration::from_secs(
+                DEFAULT_PASSWORD_HASHING_MAX_WAIT_SECONDS,
+            ),
         }
     }
 }
@@ -131,6 +139,16 @@ impl RegistrationConfig {
             "ESCARP_PASSWORD_HASHING_CONCURRENCY",
             defaults.password_hashing_concurrency,
         )?;
+        let password_hashing_queue_limit = parse_or_default(
+            lookup,
+            "ESCARP_PASSWORD_HASHING_QUEUE_LIMIT",
+            defaults.password_hashing_queue_limit,
+        )?;
+        let password_hashing_max_wait_seconds = parse_or_default(
+            lookup,
+            "ESCARP_PASSWORD_HASHING_MAX_WAIT_SECONDS",
+            DEFAULT_PASSWORD_HASHING_MAX_WAIT_SECONDS,
+        )?;
 
         require_positive("ESCARP_REGISTRATION_RESERVATION_HOURS", reservation_hours)?;
         require_positive(
@@ -140,6 +158,10 @@ impl RegistrationConfig {
         require_positive(
             "ESCARP_REGISTRATION_RATE_LIMIT_WINDOW_SECONDS",
             rate_limit_window_seconds,
+        )?;
+        require_positive(
+            "ESCARP_PASSWORD_HASHING_MAX_WAIT_SECONDS",
+            password_hashing_max_wait_seconds,
         )?;
         let reservation_seconds =
             reservation_hours
@@ -154,6 +176,8 @@ impl RegistrationConfig {
             rate_limit_requests,
             rate_limit_window: Duration::from_secs(rate_limit_window_seconds),
             password_hashing_concurrency,
+            password_hashing_queue_limit,
+            password_hashing_max_wait: Duration::from_secs(password_hashing_max_wait_seconds),
         })
     }
 }
@@ -276,6 +300,8 @@ mod tests {
             ("ESCARP_REGISTRATION_RATE_LIMIT_REQUESTS", "3"),
             ("ESCARP_REGISTRATION_RATE_LIMIT_WINDOW_SECONDS", "60"),
             ("ESCARP_PASSWORD_HASHING_CONCURRENCY", "2"),
+            ("ESCARP_PASSWORD_HASHING_QUEUE_LIMIT", "0"),
+            ("ESCARP_PASSWORD_HASHING_MAX_WAIT_SECONDS", "3"),
         ])
         .unwrap();
 
@@ -296,6 +322,8 @@ mod tests {
                 rate_limit_requests: 3,
                 rate_limit_window: Duration::from_secs(60),
                 password_hashing_concurrency: NonZeroUsize::new(2).unwrap(),
+                password_hashing_queue_limit: 0,
+                password_hashing_max_wait: Duration::from_secs(3),
             }
         );
     }
@@ -334,6 +362,7 @@ mod tests {
             "ESCARP_REGISTRATION_RATE_LIMIT_REQUESTS",
             "ESCARP_REGISTRATION_RATE_LIMIT_WINDOW_SECONDS",
             "ESCARP_PASSWORD_HASHING_CONCURRENCY",
+            "ESCARP_PASSWORD_HASHING_MAX_WAIT_SECONDS",
         ] {
             let result = config_from(&[DATABASE_URL, (name, "0")]);
 
