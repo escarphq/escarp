@@ -4,24 +4,16 @@ use serde::{Serialize, Serializer};
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord, Hash)]
 pub enum Badge {
-    Founder,
     Staff,
-    Developer,
     Moderator,
     Bot,
     FoundingContributor,
-    EarlyContributor,
-    FoundingDeveloper,
-    AlphaTester,
-    BetaTester,
+    FoundingSupporter,
     DistinguishedContributor,
     StudioCreator,
-    Researcher,
     WidgetDeveloper,
     Translator,
-    Supporter,
-    Patron,
-    FoundingSupporter,
+    Summit,
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize)]
@@ -30,51 +22,35 @@ pub enum BadgeCategory {
     Official,
     Historical,
     Community,
-    Supporter,
+    Summit,
 }
 
 impl Badge {
-    pub const ALL: [Self; 18] = [
-        Self::Founder,
+    pub const ALL: [Self; 10] = [
         Self::Staff,
-        Self::Developer,
         Self::Moderator,
         Self::Bot,
         Self::FoundingContributor,
-        Self::EarlyContributor,
-        Self::FoundingDeveloper,
-        Self::AlphaTester,
-        Self::BetaTester,
+        Self::FoundingSupporter,
         Self::DistinguishedContributor,
         Self::StudioCreator,
-        Self::Researcher,
         Self::WidgetDeveloper,
         Self::Translator,
-        Self::Supporter,
-        Self::Patron,
-        Self::FoundingSupporter,
+        Self::Summit,
     ];
 
     pub fn key(self) -> &'static str {
         match self {
-            Self::Founder => "founder",
             Self::Staff => "staff",
-            Self::Developer => "developer",
             Self::Moderator => "moderator",
             Self::Bot => "bot",
             Self::FoundingContributor => "founding_contributor",
-            Self::EarlyContributor => "early_contributor",
-            Self::FoundingDeveloper => "founding_developer",
-            Self::AlphaTester => "alpha_tester",
-            Self::BetaTester => "beta_tester",
+            Self::FoundingSupporter => "founding_supporter",
             Self::DistinguishedContributor => "distinguished_contributor",
             Self::StudioCreator => "studio_creator",
-            Self::Researcher => "researcher",
             Self::WidgetDeveloper => "widget_developer",
             Self::Translator => "translator",
-            Self::Supporter => "supporter",
-            Self::Patron => "patron",
-            Self::FoundingSupporter => "founding_supporter",
+            Self::Summit => "summit",
         }
     }
 
@@ -84,68 +60,45 @@ impl Badge {
 
     pub fn name(self) -> &'static str {
         match self {
-            Self::Founder => "Founder",
             Self::Staff => "Staff",
-            Self::Developer => "Developer",
             Self::Moderator => "Moderator",
             Self::Bot => "Bot",
             Self::FoundingContributor => "Founding Contributor",
-            Self::EarlyContributor => "Early Contributor",
-            Self::FoundingDeveloper => "Founding Developer",
-            Self::AlphaTester => "Alpha Tester",
-            Self::BetaTester => "Beta Tester",
+            Self::FoundingSupporter => "Founding Supporter",
             Self::DistinguishedContributor => "Distinguished Contributor",
             Self::StudioCreator => "Studio Creator",
-            Self::Researcher => "Researcher",
             Self::WidgetDeveloper => "Widget Developer",
             Self::Translator => "Translator",
-            Self::Supporter => "Supporter",
-            Self::Patron => "Patron",
-            Self::FoundingSupporter => "Founding Supporter",
+            Self::Summit => "Summit",
         }
     }
 
     pub fn description(self) -> &'static str {
         match self {
-            Self::Founder => "Founded Escarp.",
             Self::Staff => "Member of the Escarp team.",
-            Self::Developer => "Develops the Escarp software as part of the Escarp team.",
             Self::Moderator => "Moderates content and discussions on Escarp.",
             Self::Bot => "Automated account operated by a developer.",
             Self::FoundingContributor => "Contributed to Escarp before its public launch.",
-            Self::EarlyContributor => "Contributed during the early public phase of Escarp.",
-            Self::FoundingDeveloper => "Helped build the first version of the Escarp software.",
-            Self::AlphaTester => "Tested Escarp during its alpha phase.",
-            Self::BetaTester => "Tested Escarp during its beta phase.",
+            Self::FoundingSupporter => "Supported Escarp financially from the beginning.",
             Self::DistinguishedContributor => {
                 "Recognized by the community for exceptional contributions."
             }
             Self::StudioCreator => "Recognized for outstanding article designs made in Studio.",
-            Self::Researcher => "Recognized for thorough research and careful sourcing.",
             Self::WidgetDeveloper => "Develops widgets for Escarp articles.",
             Self::Translator => "Helps translate Escarp into other languages.",
-            Self::Supporter => "Supports Escarp financially.",
-            Self::Patron => "Supports Escarp financially on a sustained basis.",
-            Self::FoundingSupporter => "Supported Escarp financially from the beginning.",
+            Self::Summit => "Supports Escarp as a member of Escarp Summit.",
         }
     }
 
     pub fn category(self) -> BadgeCategory {
         match self {
-            Self::Founder | Self::Staff | Self::Developer | Self::Moderator | Self::Bot => {
-                BadgeCategory::Official
-            }
-            Self::FoundingContributor
-            | Self::EarlyContributor
-            | Self::FoundingDeveloper
-            | Self::AlphaTester
-            | Self::BetaTester => BadgeCategory::Historical,
+            Self::Staff | Self::Moderator | Self::Bot => BadgeCategory::Official,
+            Self::FoundingContributor | Self::FoundingSupporter => BadgeCategory::Historical,
             Self::DistinguishedContributor
             | Self::StudioCreator
-            | Self::Researcher
             | Self::WidgetDeveloper
             | Self::Translator => BadgeCategory::Community,
-            Self::Supporter | Self::Patron | Self::FoundingSupporter => BadgeCategory::Supporter,
+            Self::Summit => BadgeCategory::Summit,
         }
     }
 
@@ -184,8 +137,8 @@ mod tests {
             assert!(!badge.name().is_empty());
             assert!(badge.description().ends_with('.'));
         }
-        assert_eq!(Badge::parse("Founder"), None);
-        assert_eq!(Badge::parse("founder "), None);
+        assert_eq!(Badge::parse("Staff"), None);
+        assert_eq!(Badge::parse("staff "), None);
     }
 
     #[test]
@@ -213,7 +166,7 @@ mod tests {
                 BadgeCategory::Official,
                 BadgeCategory::Historical,
                 BadgeCategory::Community,
-                BadgeCategory::Supporter
+                BadgeCategory::Summit
             ]
         );
     }

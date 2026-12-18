@@ -692,21 +692,19 @@ async fn rejects_invalid_badge_awards(pool: PgPool) {
     let bot = app.award_with(award(Badge::Bot, None, None)).await;
     let expiring_historical = app
         .award_with(award(
-            Badge::AlphaTester,
+            Badge::FoundingSupporter,
             Some(Duration::from_secs(60)),
             None,
         ))
         .await;
     let zero_validity = app
-        .award_with(award(Badge::Supporter, Some(Duration::ZERO), None))
+        .award_with(award(Badge::Summit, Some(Duration::ZERO), None))
         .await;
-    let blank_note = app
-        .award_with(award(Badge::Supporter, None, Some("  ")))
-        .await;
+    let blank_note = app.award_with(award(Badge::Summit, None, Some("  "))).await;
     let unknown = app
         .award_with(BadgeAward {
             identity: escarp_api::accounts::IdentityId::generate(),
-            ..award(Badge::Supporter, None, None)
+            ..award(Badge::Summit, None, None)
         })
         .await;
 
@@ -774,7 +772,7 @@ async fn expired_badges_disappear_and_can_be_awarded_again(pool: PgPool) {
     let jane = app.register_verified("jane", "jane@example.com").await;
     app.award_with(BadgeAward {
         identity: jane,
-        badge: Badge::Supporter,
+        badge: Badge::Summit,
         origin: BadgeOrigin::System,
         valid_for: Some(Duration::from_secs(3600)),
         note: None,
@@ -792,7 +790,7 @@ async fn expired_badges_disappear_and_can_be_awarded_again(pool: PgPool) {
     .await
     .unwrap();
     let expired = app.get("/api/v1/account/badges", &session).await;
-    let renewed = app.award(jane, Badge::Supporter).await;
+    let renewed = app.award(jane, Badge::Summit).await;
     let reasons: Vec<Option<String>> =
         sqlx::query_scalar("SELECT end_reason FROM identity_badges ORDER BY awarded_at")
             .fetch_all(&app.pool)
@@ -811,7 +809,7 @@ async fn lists_own_badges_in_catalog_order(pool: PgPool) {
     let jane = app.register_verified("jane", "jane@example.com").await;
     let session = app.log_in("jane").await;
     let empty = app.get("/api/v1/account/badges", &session).await;
-    for badge in [Badge::Patron, Badge::Staff, Badge::BetaTester] {
+    for badge in [Badge::Summit, Badge::Staff, Badge::FoundingContributor] {
         app.award(jane, badge).await.unwrap();
     }
 
@@ -821,7 +819,7 @@ async fn lists_own_badges_in_catalog_order(pool: PgPool) {
     assert_eq!(response.headers[CACHE_CONTROL], "no-store");
     assert_eq!(
         badge_ids(&response, "own"),
-        ["staff", "beta_tester", "patron"]
+        ["staff", "founding_contributor", "summit"]
     );
     let staff = &response.body["badges"][0];
     assert_eq!(staff["name"], "Staff");
@@ -841,15 +839,17 @@ async fn selects_badges_shown_next_to_the_name(pool: PgPool) {
     let session = app.log_in("jane").await;
     for badge in [
         Badge::Moderator,
-        Badge::AlphaTester,
-        Badge::Researcher,
+        Badge::FoundingContributor,
+        Badge::StudioCreator,
         Badge::Translator,
-        Badge::Supporter,
+        Badge::Summit,
     ] {
         app.award(jane, badge).await.unwrap();
     }
 
-    let selected = app.feature(&session, &["translator", "alpha_tester"]).await;
+    let selected = app
+        .feature(&session, &["translator", "founding_contributor"])
+        .await;
     let shown: Vec<&str> = selected.body["badges"]
         .as_array()
         .unwrap()
@@ -867,7 +867,7 @@ async fn selects_badges_shown_next_to_the_name(pool: PgPool) {
         .collect();
 
     assert_eq!(selected.status, StatusCode::OK);
-    assert_eq!(shown, ["moderator", "alpha_tester", "translator"]);
+    assert_eq!(shown, ["moderator", "founding_contributor", "translator"]);
     assert_eq!(still_shown, ["moderator"]);
 }
 
@@ -879,27 +879,32 @@ async fn rejects_manipulated_badge_selections(pool: PgPool) {
     let session = app.log_in("jane").await;
     for badge in [
         Badge::Staff,
-        Badge::AlphaTester,
-        Badge::Researcher,
+        Badge::FoundingContributor,
+        Badge::StudioCreator,
         Badge::Translator,
-        Badge::Supporter,
+        Badge::Summit,
     ] {
         app.award(jane, badge).await.unwrap();
     }
-    app.award(john, Badge::Patron).await.unwrap();
-    app.award(jane, Badge::Patron).await.unwrap();
-    app.revoke(jane, Badge::Patron, john, "Correction")
+    app.award(john, Badge::WidgetDeveloper).await.unwrap();
+    app.award(jane, Badge::WidgetDeveloper).await.unwrap();
+    app.revoke(jane, Badge::WidgetDeveloper, john, "Correction")
         .await
         .unwrap();
 
     let selections: [&[&str]; 7] = [
         &["staff"],
-        &["founder"],
-        &["patron"],
+        &["moderator"],
+        &["widget_developer"],
         &["bot"],
-        &["unknown_badge"],
-        &["researcher", "researcher"],
-        &["alpha_tester", "researcher", "translator", "supporter"],
+        &["founder"],
+        &["studio_creator", "studio_creator"],
+        &[
+            "founding_contributor",
+            "studio_creator",
+            "translator",
+            "summit",
+        ],
     ];
     for selection in selections {
         let response = app.feature(&session, selection).await;
@@ -911,7 +916,7 @@ async fn rejects_manipulated_badge_selections(pool: PgPool) {
             Method::POST,
             "/api/v1/account/badges",
             &session,
-            Some(&json!({ "badge": "founder" })),
+            Some(&json!({ "badge": "moderator" })),
         )
         .await;
     let held = list_held_badges(&app.pool, jane, IdentityKind::User)
@@ -924,7 +929,7 @@ async fn rejects_manipulated_badge_selections(pool: PgPool) {
 
     assert_eq!(self_grant.status, StatusCode::METHOD_NOT_ALLOWED);
     assert_eq!(held.len(), 5);
-    assert!(held.iter().all(|held| held.badge != Badge::Founder));
+    assert!(held.iter().all(|held| held.badge != Badge::Moderator));
     assert_eq!(featured, 0);
 }
 
@@ -943,15 +948,15 @@ async fn exposes_only_public_profile_data(pool: PgPool) {
     .await;
     app.award_with(BadgeAward {
         identity: jane,
-        badge: Badge::Researcher,
+        badge: Badge::StudioCreator,
         origin: BadgeOrigin::Administrator(admin),
         valid_for: Some(Duration::from_secs(3600)),
         note: Some("Internal reasoning".to_owned()),
     })
     .await
     .unwrap();
-    app.award(jane, Badge::Developer).await.unwrap();
-    app.feature(&session, &["researcher"]).await;
+    app.award(jane, Badge::Moderator).await.unwrap();
+    app.feature(&session, &["studio_creator"]).await;
 
     let response = app.public_get("/api/v1/users/Jane").await;
 
@@ -968,16 +973,16 @@ async fn exposes_only_public_profile_data(pool: PgPool) {
             "registered_at": registered_at,
             "badges": [
                 {
-                    "id": "developer",
-                    "name": "Developer",
-                    "description": "Develops the Escarp software as part of the Escarp team.",
+                    "id": "moderator",
+                    "name": "Moderator",
+                    "description": "Moderates content and discussions on Escarp.",
                     "category": "official",
                     "shown_with_name": true,
                 },
                 {
-                    "id": "researcher",
-                    "name": "Researcher",
-                    "description": "Recognized for thorough research and careful sourcing.",
+                    "id": "studio_creator",
+                    "name": "Studio Creator",
+                    "description": "Recognized for outstanding article designs made in Studio.",
                     "category": "community",
                     "shown_with_name": true,
                 },

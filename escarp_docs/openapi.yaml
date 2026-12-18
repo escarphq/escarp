@@ -1426,17 +1426,15 @@ components:
     BadgeId:
       type: string
       description: >
-        Stable badge identifier: `founder`, `staff`, `developer`,
-        `moderator`, `bot`, `founding_contributor`, `early_contributor`,
-        `founding_developer`, `alpha_tester`, `beta_tester`,
-        `distinguished_contributor`, `studio_creator`, `researcher`,
-        `widget_developer`, `translator`, `supporter`, `patron` or
-        `founding_supporter`. Clients should tolerate identifiers added in
-        later versions.
-      examples: [founder, translator]
+        Stable badge identifier: `staff`, `moderator`, `bot`,
+        `founding_contributor`, `founding_supporter`,
+        `distinguished_contributor`, `studio_creator`, `widget_developer`,
+        `translator` or `summit`. Clients should tolerate identifiers added
+        in later versions.
+      examples: [staff, summit]
     BadgeCategory:
       type: string
-      enum: [official, historical, community, supporter]
+      enum: [official, historical, community, summit]
     PublicBadge:
       type: object
       required: [id, name, description, category, shown_with_name]
