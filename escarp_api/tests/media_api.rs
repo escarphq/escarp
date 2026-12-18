@@ -1239,3 +1239,59 @@ async fn rejects_removals_after_a_concurrent_permission_revocation(pool: PgPool)
             .unwrap();
     assert_eq!(audited, 0);
 }
+
+#[sqlx::test(migrations = "../migrations")]
+async fn registers_identical_blobs_from_parallel_uploads(pool: PgPool) {
+    let app = TestApp::new(pool, Backend::local());
+    let jane = app.sign_in("jane").await;
+    let john = app.sign_in("john").await;
+    let data = png(48, 48);
+
+    let (first, second) = tokio::join!(
+        app.upload(&jane, "image/png", &data),
+        app.upload(&john, "image/png", &data)
+    );
+    assert_eq!(first.status, StatusCode::ACCEPTED);
+    assert_eq!(second.status, StatusCode::ACCEPTED);
+    let (processed_first, processed_second) = tokio::join!(
+        process_next_media(&app.pool, &app.media),
+        process_next_media(&app.pool, &app.media)
+    );
+    assert!(processed_first.unwrap() && processed_second.unwrap());
+
+    for response in [&first, &second] {
+        let id = response.json()["media"]["id"].as_str().unwrap().to_owned();
+        assert_eq!(app.media_status(&id).await, "ready");
+    }
+    let mut stored: Vec<String> = app
+        .backend
+        .files_below("blobs")
+        .iter()
+        .map(|path| path.file_name().unwrap().to_str().unwrap().to_owned())
+        .collect();
+    stored.sort();
+    let registered: Vec<String> =
+        sqlx::query_scalar("SELECT encode(sha256, 'hex') FROM media_blobs ORDER BY 1")
+            .fetch_all(&app.pool)
+            .await
+            .unwrap();
+    assert_eq!(stored.len(), 2);
+    assert_eq!(stored, registered);
+    let unreferenced: i64 = sqlx::query_scalar(
+        "SELECT count(*) FROM media_blobs
+         WHERE NOT EXISTS (SELECT 1 FROM media WHERE media.sha256 = media_blobs.sha256)
+           AND NOT EXISTS (
+               SELECT 1 FROM media_variants WHERE media_variants.sha256 = media_blobs.sha256
+           )",
+    )
+    .fetch_one(&app.pool)
+    .await
+    .unwrap();
+    assert_eq!(unreferenced, 0);
+    assert!(
+        sqlx::query("DELETE FROM media_blobs")
+            .execute(&app.pool)
+            .await
+            .is_err()
+    );
+}
