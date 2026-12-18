@@ -4,6 +4,8 @@ import adapter from '@sveltejs/adapter-node';
 import { sveltekit } from '@sveltejs/kit/vite';
 import { defineConfig } from 'vite';
 
+const apiProxy = { '/api': process.env.ESCARP_API_URL ?? 'http://localhost:8080' };
+
 export default defineConfig({
 	plugins: [
 		sveltekit({
@@ -13,5 +15,7 @@ export default defineConfig({
 			},
 			adapter: adapter()
 		})
-	]
+	],
+	server: { proxy: apiProxy },
+	preview: { proxy: apiProxy }
 });

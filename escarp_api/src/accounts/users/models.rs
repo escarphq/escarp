@@ -1,6 +1,9 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 
+use serde::Serialize;
 use uuid::Uuid;
+
+use crate::accounts::IdentityId;
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, sqlx::Type)]
 #[sqlx(transparent)]
@@ -10,6 +13,14 @@ impl UserEmailId {
     pub(super) fn generate() -> Self {
         Self(Uuid::now_v7())
     }
+}
+
+#[derive(Serialize, sqlx::FromRow)]
+pub(crate) struct Account {
+    pub(crate) id: IdentityId,
+    pub(crate) username: String,
+    pub(crate) display_name: String,
+    pub(crate) email: Option<String>,
 }
 
 #[cfg(test)]

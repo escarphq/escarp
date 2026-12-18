@@ -2,7 +2,9 @@
 
 use std::{fmt, num::NonZeroUsize, sync::Arc, time::Duration};
 
-use argon2::{Algorithm, Argon2, Params, PasswordHasher as _, Version, password_hash};
+use argon2::{
+    Algorithm, Argon2, Params, PasswordHasher as _, PasswordVerifier as _, Version, password_hash,
+};
 use tokio::{sync::Semaphore, task::JoinError, time::timeout};
 
 const MIN_PASSWORD_LENGTH: usize = 15;
@@ -20,6 +22,8 @@ const ARGON2_PARAMS: Params = match Params::new(
     Ok(params) => params,
     Err(_) => panic!("invalid Argon2 parameters"),
 };
+
+const UNKNOWN_ACCOUNT_PASSWORD_HASH: &str = "$argon2id$v=19$m=19456,t=2,p=1$s2m4MN4CEr0foIsattU2fQ$yoHcyZVDk1x9y58a3KHyySD2B53uIud9m3MKTc1r+QI";
 
 pub struct Password(String);
 
@@ -47,6 +51,23 @@ impl Password {
 impl fmt::Debug for Password {
     fn fmt(&self, formatter: &mut fmt::Formatter<'_>) -> fmt::Result {
         formatter.write_str("Password(<redacted>)")
+    }
+}
+
+pub(crate) struct PasswordCandidate(String);
+
+impl PasswordCandidate {
+    pub(crate) fn parse(input: String) -> Option<Self> {
+        let length = input.chars().count();
+        (1..=MAX_PASSWORD_LENGTH)
+            .contains(&length)
+            .then_some(Self(input))
+    }
+}
+
+impl fmt::Debug for PasswordCandidate {
+    fn fmt(&self, formatter: &mut fmt::Formatter<'_>) -> fmt::Result {
+        formatter.write_str("PasswordCandidate(<redacted>)")
     }
 }
 
@@ -98,6 +119,23 @@ impl PasswordHasher {
         &self,
         password: Password,
     ) -> Result<PasswordHash, PasswordHashingError> {
+        self.run_bounded(move || hash_with_argon2id(&password))
+            .await?
+    }
+
+    pub(crate) async fn verify_password(
+        &self,
+        candidate: PasswordCandidate,
+        stored_hash: Option<String>,
+    ) -> Result<bool, PasswordHashingError> {
+        self.run_bounded(move || verify_with_argon2(&candidate, stored_hash.as_deref()))
+            .await?
+    }
+
+    async fn run_bounded<T: Send + 'static>(
+        &self,
+        work: impl FnOnce() -> T + Send + 'static,
+    ) -> Result<T, PasswordHashingError> {
         let admission = Arc::clone(&self.admissions)
             .try_acquire_owned()
             .map_err(|_| PasswordHashingError::Busy)?;
@@ -108,10 +146,23 @@ impl PasswordHasher {
 
         tokio::task::spawn_blocking(move || {
             let _permits = (admission, worker);
-            hash_with_argon2id(&password)
+            work()
         })
         .await
-        .map_err(PasswordHashingError::Task)?
+        .map_err(PasswordHashingError::Task)
+    }
+}
+
+#[cfg(test)]
+impl PasswordHasher {
+    pub(super) fn occupy_all_capacity(&self) -> Vec<tokio::sync::OwnedSemaphorePermit> {
+        [&self.admissions, &self.workers]
+            .into_iter()
+            .filter_map(|semaphore| {
+                let available = u32::try_from(semaphore.available_permits()).ok()?;
+                Arc::clone(semaphore).try_acquire_many_owned(available).ok()
+            })
+            .collect()
     }
 }
 
@@ -122,10 +173,20 @@ fn hash_with_argon2id(password: &Password) -> Result<PasswordHash, PasswordHashi
         .map_err(PasswordHashingError::Argon2)
 }
 
+fn verify_with_argon2(
+    candidate: &PasswordCandidate,
+    stored_hash: Option<&str>,
+) -> Result<bool, PasswordHashingError> {
+    let hash = stored_hash.unwrap_or(UNKNOWN_ACCOUNT_PASSWORD_HASH);
+    match Argon2::default().verify_password(candidate.0.as_bytes(), hash) {
+        Ok(()) => Ok(stored_hash.is_some()),
+        Err(password_hash::Error::PasswordInvalid) => Ok(false),
+        Err(error) => Err(PasswordHashingError::Argon2(error)),
+    }
+}
+
 #[cfg(test)]
 mod tests {
-    use argon2::PasswordVerifier;
-
     use super::*;
 
     const MAX_WAIT: Duration = Duration::from_secs(5);
@@ -309,5 +370,78 @@ mod tests {
         assert!(first.is_ok());
         assert!(matches!(second, Err(PasswordHashingError::Busy)));
         assert!(third.is_ok());
+    }
+
+    fn candidate(input: &str) -> PasswordCandidate {
+        PasswordCandidate::parse(input.to_owned()).unwrap()
+    }
+
+    #[test]
+    fn accepts_any_candidate_within_the_maximum_length() {
+        assert!(PasswordCandidate::parse("short".to_owned()).is_some());
+        assert!(PasswordCandidate::parse("密".repeat(128)).is_some());
+        assert!(PasswordCandidate::parse(String::new()).is_none());
+        assert!(PasswordCandidate::parse("a".repeat(129)).is_none());
+        assert_eq!(
+            format!("{:?}", candidate("secret")),
+            "PasswordCandidate(<redacted>)"
+        );
+    }
+
+    #[tokio::test]
+    async fn verifies_passwords_against_stored_hashes() {
+        let hasher = hasher();
+        let hash = hasher.hash_password(password()).await.unwrap();
+        let stored = Some(hash.as_str().to_owned());
+
+        let correct = hasher
+            .verify_password(candidate("correct horse battery staple"), stored.clone())
+            .await
+            .unwrap();
+        let wrong = hasher
+            .verify_password(candidate("correct horse battery stapler"), stored)
+            .await
+            .unwrap();
+
+        assert!(correct);
+        assert!(!wrong);
+    }
+
+    #[tokio::test]
+    async fn rejects_every_password_without_a_stored_hash() {
+        let verified = hasher()
+            .verify_password(candidate("correct horse battery staple"), None)
+            .await
+            .unwrap();
+
+        assert!(!verified);
+    }
+
+    #[test]
+    fn unknown_account_hash_uses_the_current_parameters() {
+        let parsed = password_hash::phc::PasswordHash::new(UNKNOWN_ACCOUNT_PASSWORD_HASH).unwrap();
+
+        let params = Params::try_from(&parsed).unwrap();
+
+        assert_eq!(parsed.algorithm, Algorithm::Argon2id.ident());
+        assert_eq!(params.m_cost(), ARGON2_MEMORY_KIB);
+        assert_eq!(params.t_cost(), ARGON2_ITERATIONS);
+        assert_eq!(params.p_cost(), ARGON2_PARALLELISM);
+    }
+
+    #[tokio::test]
+    async fn verification_shares_the_hashing_capacity() {
+        let hasher = PasswordHasher::new(NonZeroUsize::MIN, 0, MAX_WAIT);
+        let _busy_worker = Arc::clone(&hasher.workers).acquire_owned().await.unwrap();
+        let _admission = Arc::clone(&hasher.admissions)
+            .acquire_owned()
+            .await
+            .unwrap();
+
+        let result = hasher
+            .verify_password(candidate("correct horse battery staple"), None)
+            .await;
+
+        assert!(matches!(result, Err(PasswordHashingError::Busy)));
     }
 }

@@ -2,6 +2,7 @@
 
 use std::{
     collections::HashMap,
+    hash::Hash,
     net::{IpAddr, Ipv6Addr},
     sync::{Mutex, PoisonError},
     time::{Duration, Instant},
@@ -10,11 +11,18 @@ use std::{
 const MAX_TRACKED_CLIENTS: usize = 100_000;
 const IPV6_CLIENT_PREFIX_MASK: u128 = !0 << 64;
 
-pub struct RateLimiter {
+pub struct RateLimiter<K = IpAddr> {
     max_requests: u32,
     window: Duration,
     capacity: usize,
-    windows: Mutex<HashMap<IpAddr, RequestWindow>>,
+    overflow: Overflow,
+    windows: Mutex<HashMap<K, RequestWindow>>,
+}
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+enum Overflow {
+    Reject,
+    Admit,
 }
 
 struct RequestWindow {
@@ -27,7 +35,7 @@ pub struct RateLimited {
     pub retry_after: Duration,
 }
 
-impl RateLimiter {
+impl<K: Hash + Eq> RateLimiter<K> {
     pub fn new(max_requests: u32, window: Duration) -> Self {
         Self::with_capacity(max_requests, window, MAX_TRACKED_CLIENTS)
     }
@@ -37,24 +45,34 @@ impl RateLimiter {
             max_requests,
             window,
             capacity,
+            overflow: Overflow::Reject,
             windows: Mutex::new(HashMap::new()),
         }
     }
 
-    pub fn record_request(&self, client: IpAddr) -> Result<(), RateLimited> {
-        self.record_request_at(client, Instant::now())
+    pub fn admitting_untracked_keys_when_full(self) -> Self {
+        Self {
+            overflow: Overflow::Admit,
+            ..self
+        }
     }
 
-    fn record_request_at(&self, client: IpAddr, now: Instant) -> Result<(), RateLimited> {
-        let key = rate_limit_key(client);
+    pub fn record_key(&self, key: K) -> Result<(), RateLimited> {
+        self.record_key_at(key, Instant::now())
+    }
+
+    fn record_key_at(&self, key: K, now: Instant) -> Result<(), RateLimited> {
         let mut windows = self.windows.lock().unwrap_or_else(PoisonError::into_inner);
 
         if !windows.contains_key(&key) && windows.len() >= self.capacity {
             windows.retain(|_, window| now.duration_since(window.started_at) < self.window);
             if windows.len() >= self.capacity {
-                return Err(RateLimited {
-                    retry_after: self.window,
-                });
+                return match self.overflow {
+                    Overflow::Reject => Err(RateLimited {
+                        retry_after: self.window,
+                    }),
+                    Overflow::Admit => Ok(()),
+                };
             }
         }
 
@@ -76,6 +94,16 @@ impl RateLimiter {
 
         window.requests += 1;
         Ok(())
+    }
+}
+
+impl RateLimiter<IpAddr> {
+    pub fn record_request(&self, client: IpAddr) -> Result<(), RateLimited> {
+        self.record_request_at(client, Instant::now())
+    }
+
+    fn record_request_at(&self, client: IpAddr, now: Instant) -> Result<(), RateLimited> {
+        self.record_key_at(rate_limit_key(client), now)
     }
 }
 
@@ -172,6 +200,16 @@ mod tests {
     }
 
     #[test]
+    fn limits_arbitrary_keys() {
+        let limiter = RateLimiter::new(1, WINDOW);
+        let now = Instant::now();
+
+        assert!(limiter.record_key_at("jane", now).is_ok());
+        assert!(limiter.record_key_at("john", now).is_ok());
+        assert!(limiter.record_key_at("jane", now).is_err());
+    }
+
+    #[test]
     fn bounds_the_number_of_tracked_clients() {
         let limiter = RateLimiter::with_capacity(5, WINDOW, 2);
         let now = Instant::now();
@@ -184,5 +222,17 @@ mod tests {
         let later = now + WINDOW;
         assert!(limiter.record_request_at(ip("198.51.100.3"), later).is_ok());
         assert!(limiter.windows.lock().unwrap().len() <= 2);
+    }
+
+    #[test]
+    fn admits_untracked_keys_when_full_if_configured() {
+        let limiter = RateLimiter::with_capacity(1, WINDOW, 1).admitting_untracked_keys_when_full();
+        let now = Instant::now();
+
+        assert!(limiter.record_key_at("jane", now).is_ok());
+        assert!(limiter.record_key_at("john", now).is_ok());
+        assert!(limiter.record_key_at("john", now).is_ok());
+        assert!(limiter.record_key_at("jane", now).is_err());
+        assert_eq!(limiter.windows.lock().unwrap().len(), 1);
     }
 }

@@ -1,24 +1,35 @@
 <!-- SPDX-License-Identifier: AGPL-3.0-only -->
 <script lang="ts">
+	import { LoaderCircle } from '@lucide/svelte';
 	import type { Snippet } from 'svelte';
 	import type { HTMLButtonAttributes } from 'svelte/elements';
 
 	interface Props extends HTMLButtonAttributes {
 		variant?: 'primary' | 'secondary' | 'quiet';
 		type?: 'button' | 'submit' | 'reset';
+		pending?: boolean;
 		children: Snippet;
 	}
 
 	let {
 		variant = 'secondary',
 		type = 'button',
+		pending = false,
 		class: className,
 		children,
 		...rest
 	}: Props = $props();
 </script>
 
-<button {...rest} {type} class={[variant, className]}>
+<button
+	{...rest}
+	{type}
+	class={[variant, className]}
+	aria-disabled={pending ? 'true' : rest['aria-disabled']}
+>
+	{#if pending}
+		<LoaderCircle class="pending-icon" aria-hidden="true" />
+	{/if}
 	{@render children()}
 </button>
 
@@ -70,5 +81,27 @@
 		border-color: var(--color-border);
 		color: var(--color-text-muted);
 		cursor: not-allowed;
+	}
+
+	button[aria-disabled='true'] {
+		cursor: progress;
+	}
+
+	button :global(.pending-icon) {
+		flex: none;
+		inline-size: var(--size-icon);
+		block-size: var(--size-icon);
+	}
+
+	@media (prefers-reduced-motion: no-preference) {
+		button :global(.pending-icon) {
+			animation: spin var(--duration-rotation) linear infinite;
+		}
+	}
+
+	@keyframes spin {
+		to {
+			rotate: 1turn;
+		}
 	}
 </style>
