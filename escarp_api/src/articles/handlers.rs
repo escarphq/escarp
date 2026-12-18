@@ -20,8 +20,8 @@ use serde_json::Value;
 use uuid::Uuid;
 
 use super::{
-    ArticleCursor, ArticleLookup, ArticleRevision, ArticleSlug, PageSize, Publication, RevisionId,
-    RevisionSummary,
+    ArticleCursor, ArticleId, ArticleLookup, ArticleRevision, ArticleSlug, PageSize, Publication,
+    RevisionId, RevisionSummary,
     caching::respond_with_public_json,
     check_publishing_allowance, create_article,
     errors::{reject_document, reject_request_body},
@@ -33,7 +33,7 @@ use super::{
 };
 use crate::{accounts::CsrfProtectedSession, error::ApiError, state::AppState};
 
-const MAX_WRITE_REQUEST_BYTES: usize = 8 * 1024 * 1024;
+pub(crate) const MAX_WRITE_REQUEST_BYTES: usize = 8 * 1024 * 1024;
 const NO_STORE: HeaderValue = HeaderValue::from_static("no-store");
 
 pub(crate) fn routes() -> Router<AppState> {
@@ -215,16 +215,7 @@ async fn create_article_from_request(
         "article created"
     );
 
-    let article = find_revision(
-        &state.db,
-        &ArticleLookup::Id(published.article_id),
-        published.revision_id,
-    )
-    .await?;
-    respond_created(
-        format!("/api/v1/articles/{}", published.article_id.as_uuid()),
-        &article,
-    )
+    respond_published(&state, published.article_id, published.revision_id).await
 }
 
 async fn publish_article_revision(
@@ -263,20 +254,7 @@ async fn publish_article_revision(
         "article revision published"
     );
 
-    let article = find_revision(
-        &state.db,
-        &ArticleLookup::Id(published.article_id),
-        published.revision_id,
-    )
-    .await?;
-    respond_created(
-        format!(
-            "/api/v1/articles/{}/revisions/{}",
-            published.article_id.as_uuid(),
-            published.revision_id.as_uuid()
-        ),
-        &article,
-    )
+    respond_published(&state, published.article_id, published.revision_id).await
 }
 
 async fn read_write_request<T: DeserializeOwned>(
@@ -297,6 +275,23 @@ fn parse_summary(summary: &str) -> Result<RevisionSummary, ApiError> {
 
 fn parse_document(document: Value) -> Result<Document, ApiError> {
     Document::from_value(document).map_err(|error| reject_document(&error))
+}
+
+pub(crate) async fn respond_published(
+    state: &AppState,
+    article_id: ArticleId,
+    revision_id: RevisionId,
+) -> Result<Response, ApiError> {
+    let article = find_revision(&state.db, &ArticleLookup::Id(article_id), revision_id).await?;
+    let location = match article.revision.parent_id {
+        None => format!("/api/v1/articles/{}", article_id.as_uuid()),
+        Some(_) => format!(
+            "/api/v1/articles/{}/revisions/{}",
+            article_id.as_uuid(),
+            revision_id.as_uuid()
+        ),
+    };
+    respond_created(location, &article)
 }
 
 fn respond_created(location: String, article: &ArticleRevision) -> Result<Response, ApiError> {
