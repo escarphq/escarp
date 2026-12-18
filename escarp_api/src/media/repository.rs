@@ -569,23 +569,24 @@ pub(super) async fn delete_stale_uploads(
     older_than: Duration,
     limit: i64,
 ) -> Result<Vec<MediaId>, sqlx::Error> {
-    sqlx::query_scalar(
-        "DELETE FROM media
-         WHERE id IN (
-             SELECT id FROM media
-             WHERE status = 'uploading' AND created_at < now() - make_interval(secs => $1)
-               AND NOT EXISTS (
-                   SELECT 1 FROM document_draft_media WHERE document_draft_media.media_id = media.id
-               )
-             LIMIT $2
-             FOR UPDATE SKIP LOCKED
-         )
-         RETURNING id",
+    let mut transaction = db.begin().await?;
+    let candidates: Vec<MediaId> = sqlx::query_scalar(
+        "SELECT id FROM media
+         WHERE status = 'uploading' AND created_at < now() - make_interval(secs => $1)
+           AND NOT EXISTS (
+               SELECT 1 FROM document_draft_media WHERE document_draft_media.media_id = media.id
+           )
+         ORDER BY id
+         LIMIT $2
+         FOR UPDATE SKIP LOCKED",
     )
     .bind(older_than.as_secs_f64())
     .bind(limit)
-    .fetch_all(db)
-    .await
+    .fetch_all(&mut *transaction)
+    .await?;
+    let deleted = delete_unreferenced_by_drafts(&mut transaction, &candidates).await?;
+    transaction.commit().await?;
+    Ok(deleted)
 }
 
 pub(super) async fn delete_failed_media(
@@ -593,23 +594,44 @@ pub(super) async fn delete_failed_media(
     older_than: Duration,
     limit: i64,
 ) -> Result<u64, sqlx::Error> {
-    let result = sqlx::query(
-        "DELETE FROM media
-         WHERE id IN (
-             SELECT id FROM media
-             WHERE status = 'failed' AND updated_at < now() - make_interval(secs => $1)
-               AND NOT EXISTS (
-                   SELECT 1 FROM document_draft_media WHERE document_draft_media.media_id = media.id
-               )
-             LIMIT $2
-             FOR UPDATE SKIP LOCKED
-         )",
+    let mut transaction = db.begin().await?;
+    let candidates: Vec<MediaId> = sqlx::query_scalar(
+        "SELECT id FROM media
+         WHERE status = 'failed' AND updated_at < now() - make_interval(secs => $1)
+           AND NOT EXISTS (
+               SELECT 1 FROM document_draft_media WHERE document_draft_media.media_id = media.id
+           )
+         ORDER BY id
+         LIMIT $2
+         FOR UPDATE SKIP LOCKED",
     )
     .bind(older_than.as_secs_f64())
     .bind(limit)
-    .execute(db)
+    .fetch_all(&mut *transaction)
     .await?;
-    Ok(result.rows_affected())
+    let deleted = delete_unreferenced_by_drafts(&mut transaction, &candidates).await?;
+    transaction.commit().await?;
+    Ok(deleted.len() as u64)
+}
+
+async fn delete_unreferenced_by_drafts(
+    connection: &mut PgConnection,
+    candidates: &[MediaId],
+) -> Result<Vec<MediaId>, sqlx::Error> {
+    if candidates.is_empty() {
+        return Ok(Vec::new());
+    }
+    sqlx::query_scalar(
+        "DELETE FROM media
+         WHERE id = ANY($1)
+           AND NOT EXISTS (
+               SELECT 1 FROM document_draft_media WHERE document_draft_media.media_id = media.id
+           )
+         RETURNING id",
+    )
+    .bind(candidates)
+    .fetch_all(connection)
+    .await
 }
 
 pub(super) async fn find_staged_media(
