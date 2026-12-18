@@ -10,42 +10,113 @@ use axum::{
 };
 use serde::{Deserialize, Serialize};
 
+use sqlx::PgPool;
+
 use super::{
     password::{PasswordHasher, PasswordHashingError},
     registration::{RegisterUserError, Registration, RegistrationError, register_user},
+    verification_mail_queue::{VerificationMailJob, VerificationMailQueue},
 };
 use crate::{
-    accounts::UsernameError, config::RegistrationConfig, error::ApiError, rate_limit::RateLimiter,
+    accounts::{
+        ConfirmEmailVerificationError, EmailAddress, EmailVerificationLimits,
+        EmailVerificationToken, Username, UsernameError, VerificationEmailSettings,
+        confirm_email_verification,
+    },
+    client_ip::TrustedProxies,
+    config::{EmailVerificationConfig, RegistrationConfig},
+    error::ApiError,
+    mail::Mailer,
+    rate_limit::RateLimiter,
     state::AppState,
 };
 
 pub(crate) struct AuthState {
     password_hasher: PasswordHasher,
     registration_limiter: RateLimiter,
+    verification_limiter: RateLimiter,
     reservation_period: Duration,
     hashing_retry_after: Duration,
+    mail_queue: Option<VerificationMailQueue>,
 }
 
 impl AuthState {
-    pub(crate) fn new(config: &RegistrationConfig) -> Self {
+    pub(crate) fn new(
+        db: &PgPool,
+        registration: &RegistrationConfig,
+        email_verification: &EmailVerificationConfig,
+        mailer: Option<Mailer>,
+    ) -> Self {
+        let mail_queue = mailer.map(|mailer| {
+            let settings = VerificationEmailSettings {
+                public_app_url: email_verification.public_app_url.clone(),
+                limits: EmailVerificationLimits {
+                    per_recipient: email_verification.recipient_limit,
+                    per_account: email_verification.account_limit,
+                    window: email_verification.limit_window,
+                },
+                token_validity: registration.reservation_period,
+            };
+            VerificationMailQueue::start(
+                db.clone(),
+                mailer,
+                settings,
+                email_verification.mail_queue_capacity,
+            )
+        });
+
         Self {
             password_hasher: PasswordHasher::new(
-                config.password_hashing_concurrency,
-                config.password_hashing_queue_limit,
-                config.password_hashing_max_wait,
+                registration.password_hashing_concurrency,
+                registration.password_hashing_queue_limit,
+                registration.password_hashing_max_wait,
             ),
-            hashing_retry_after: config.password_hashing_max_wait,
+            hashing_retry_after: registration.password_hashing_max_wait,
             registration_limiter: RateLimiter::new(
-                config.rate_limit_requests,
-                config.rate_limit_window,
+                registration.rate_limit_requests,
+                registration.rate_limit_window,
             ),
-            reservation_period: config.reservation_period,
+            verification_limiter: RateLimiter::new(
+                email_verification.rate_limit_requests,
+                email_verification.limit_window,
+            ),
+            reservation_period: registration.reservation_period,
+            mail_queue,
+        }
+    }
+
+    fn enqueue_verification_email(&self, job: VerificationMailJob) {
+        if let Some(queue) = &self.mail_queue {
+            queue.enqueue(job);
         }
     }
 }
 
 pub(crate) fn routes() -> Router<AppState> {
-    Router::new().route("/api/v1/auth/register", post(register))
+    Router::new()
+        .route("/api/v1/auth/register", post(register))
+        .route(
+            "/api/v1/auth/email-verification/confirm",
+            post(confirm_email),
+        )
+        .route(
+            "/api/v1/auth/email-verification/resend",
+            post(resend_verification_email),
+        )
+}
+
+fn record_client_request(
+    limiter: &RateLimiter,
+    trusted_proxies: &TrustedProxies,
+    peer: SocketAddr,
+    headers: &HeaderMap,
+) -> Result<(), ApiError> {
+    let client_ip = trusted_proxies.resolve_client_ip(peer.ip(), headers);
+    limiter
+        .record_request(client_ip)
+        .map_err(|limited| ApiError::RateLimited {
+            retry_after: limited.retry_after,
+        })
 }
 
 #[derive(Deserialize)]
@@ -67,14 +138,12 @@ async fn register(
     headers: HeaderMap,
     body: Result<Json<RegisterRequest>, JsonRejection>,
 ) -> Result<(StatusCode, Json<RegisterResponse>), ApiError> {
-    let client_ip = state.trusted_proxies.resolve_client_ip(peer.ip(), &headers);
-    state
-        .auth
-        .registration_limiter
-        .record_request(client_ip)
-        .map_err(|limited| ApiError::RateLimited {
-            retry_after: limited.retry_after,
-        })?;
+    record_client_request(
+        &state.auth.registration_limiter,
+        &state.trusted_proxies,
+        peer,
+        &headers,
+    )?;
 
     let Json(request) = body.map_err(|_| {
         ApiError::invalid_request(
@@ -107,6 +176,9 @@ async fn register(
         error => ApiError::internal(error),
     })?;
     tracing::info!(identity_id = %id.as_uuid(), "user registered");
+    state
+        .auth
+        .enqueue_verification_email(VerificationMailJob::Registered(id));
 
     Ok((
         StatusCode::ACCEPTED,
@@ -125,4 +197,96 @@ fn reject_registration(error: RegistrationError) -> ApiError {
         RegistrationError::Password(_) => "invalid_password",
     };
     ApiError::invalid_request(code, error)
+}
+
+#[derive(Deserialize)]
+struct ConfirmEmailRequest {
+    token: String,
+}
+
+#[derive(Serialize)]
+struct StatusResponse {
+    status: &'static str,
+}
+
+async fn confirm_email(
+    State(state): State<AppState>,
+    ConnectInfo(peer): ConnectInfo<SocketAddr>,
+    headers: HeaderMap,
+    body: Result<Json<ConfirmEmailRequest>, JsonRejection>,
+) -> Result<Json<StatusResponse>, ApiError> {
+    record_client_request(
+        &state.auth.verification_limiter,
+        &state.trusted_proxies,
+        peer,
+        &headers,
+    )?;
+    let Json(request) = body.map_err(|_| {
+        ApiError::invalid_request(
+            "invalid_request_body",
+            "request body must be a JSON object with a token",
+        )
+    })?;
+    let invalid_token = || {
+        ApiError::invalid_request(
+            "invalid_token",
+            "the verification token is invalid or expired",
+        )
+    };
+    let token = EmailVerificationToken::parse(&request.token).ok_or_else(invalid_token)?;
+
+    let id = confirm_email_verification(&state.db, token.as_str())
+        .await
+        .map_err(|error| match error {
+            ConfirmEmailVerificationError::InvalidToken => invalid_token(),
+            ConfirmEmailVerificationError::EmailAddressTaken => ApiError::conflict(
+                "email_address_taken",
+                "the email address is already verified by another account",
+            ),
+            ConfirmEmailVerificationError::Database(error) => ApiError::internal(error),
+        })?;
+    tracing::info!(identity_id = %id.as_uuid(), "email address verified");
+
+    Ok(Json(StatusResponse { status: "verified" }))
+}
+
+#[derive(Deserialize)]
+struct ResendVerificationRequest {
+    username: String,
+    email: String,
+}
+
+// The response never depends on whether a matching pending registration
+// exists or whether delivery limits suppress the email.
+async fn resend_verification_email(
+    State(state): State<AppState>,
+    ConnectInfo(peer): ConnectInfo<SocketAddr>,
+    headers: HeaderMap,
+    body: Result<Json<ResendVerificationRequest>, JsonRejection>,
+) -> Result<(StatusCode, Json<StatusResponse>), ApiError> {
+    record_client_request(
+        &state.auth.verification_limiter,
+        &state.trusted_proxies,
+        peer,
+        &headers,
+    )?;
+    let Json(request) = body.map_err(|_| {
+        ApiError::invalid_request(
+            "invalid_request_body",
+            "request body must be a JSON object with username and email",
+        )
+    })?;
+    let username = Username::parse(&request.username)
+        .map_err(|error| ApiError::invalid_request("invalid_username", error))?;
+    let email = EmailAddress::parse(&request.email)
+        .map_err(|error| ApiError::invalid_request("invalid_email", error))?;
+
+    state
+        .auth
+        .enqueue_verification_email(VerificationMailJob::Resend { username, email });
+
+    Ok((
+        StatusCode::ACCEPTED,
+        Json(StatusResponse { status: "accepted" }),
+    ))
 }
