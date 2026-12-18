@@ -4,6 +4,7 @@
 	import '#lib/styles/tokens.css';
 	import '#lib/styles/base.css';
 	import { onMount } from 'svelte';
+	import faviconPng from '#lib/assets/favicon-32.png';
 	import favicon from '#lib/assets/favicon.svg';
 	import AppShell from '#lib/components/shell/AppShell.svelte';
 	import { AccountSession, setAccountSession } from '#lib/features/auth/account-session.svelte.ts';
@@ -22,7 +23,8 @@
 </script>
 
 <svelte:head>
-	<link rel="icon" href={favicon} />
+	<link rel="icon" href={faviconPng} sizes="32x32" type="image/png" />
+	<link rel="icon" href={favicon} type="image/svg+xml" />
 </svelte:head>
 
 <AppShell>

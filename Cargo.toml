@@ -1,5 +1,5 @@
 [workspace]
-members = ["escarp_api"]
+members = ["escarp_api", "escarp_core"]
 resolver = "3"
 
 [workspace.package]
@@ -13,6 +13,7 @@ argon2 = "0.6.0"
 axum = "0.8.9"
 dotenvy = "0.15.7"
 email_address = { version = "0.3.0", default-features = false, features = ["std"] }
+escarp_core = { path = "escarp_core" }
 getrandom = "0.4.4"
 hmac = "0.13.0"
 http-body-util = "0.1.5"
@@ -30,6 +31,7 @@ tower-http = { version = "0.7.1", features = ["request-id", "trace", "util"] }
 tracing = "0.1.45"
 tracing-subscriber = { version = "0.3.24", features = ["env-filter", "json"] }
 unicode-segmentation = "1.14.0"
+url = "2.5.9"
 uuid = { version = "1.29.3", features = ["serde", "v7"] }
 
 [profile.dev.package.argon2]
