@@ -71,6 +71,20 @@ pub(crate) async fn authorize(
     accepted: &[Permission],
 ) -> Result<(), RoleError> {
     let permissions = repository::find_identity_permissions(pool, identity_id).await?;
+    require_any(&permissions, accepted)
+}
+
+pub(crate) async fn authorize_in_transaction(
+    connection: &mut PgConnection,
+    identity_id: IdentityId,
+    accepted: &[Permission],
+) -> Result<(), RoleError> {
+    repository::share_role_changes_lock(connection).await?;
+    let permissions = repository::find_identity_permissions(&mut *connection, identity_id).await?;
+    require_any(&permissions, accepted)
+}
+
+fn require_any(permissions: &PermissionSet, accepted: &[Permission]) -> Result<(), RoleError> {
     if accepted
         .iter()
         .any(|permission| permissions.contains(*permission))

@@ -1185,3 +1185,57 @@ async fn reports_missing_media_storage(pool: PgPool) {
     let body: Value = serde_json::from_slice(&bytes).unwrap();
     assert_eq!(body["error"]["code"], "media_unavailable");
 }
+
+const ROLE_CHANGES_LOCK_KEY: i64 = 0x6573_6361_7270_726f;
+
+async fn lock_waiters(pool: &PgPool) -> i64 {
+    sqlx::query_scalar(
+        "SELECT count(*) FROM pg_stat_activity
+         WHERE datname = current_database() AND wait_event_type = 'Lock'",
+    )
+    .fetch_one(pool)
+    .await
+    .unwrap()
+}
+
+#[sqlx::test(migrations = "../migrations")]
+async fn rejects_removals_after_a_concurrent_permission_revocation(pool: PgPool) {
+    let app = Arc::new(TestApp::new(pool, Backend::local()));
+    let jane = app.sign_in("jane").await;
+    let mona = Arc::new(app.sign_in("mona").await);
+    grant_administrator(&app.pool, "mona").await.unwrap();
+    let id = app.upload_ready(&jane, &png(16, 16)).await;
+
+    let mut revocation = app.pool.begin().await.unwrap();
+    sqlx::query("SELECT pg_advisory_xact_lock($1)")
+        .bind(ROLE_CHANGES_LOCK_KEY)
+        .execute(&mut *revocation)
+        .await
+        .unwrap();
+    sqlx::query("DELETE FROM role_assignments WHERE identity_id = $1")
+        .bind(mona.user_id.as_uuid())
+        .execute(&mut *revocation)
+        .await
+        .unwrap();
+    let removal = {
+        let (app, mona) = (Arc::clone(&app), Arc::clone(&mona));
+        let path = format!("/api/v1/media/{id}/removal");
+        tokio::spawn(async move {
+            app.send_json(Method::POST, &path, &mona, &json!({ "reason": "other" }))
+                .await
+        })
+    };
+    wait_until(|| async { lock_waiters(&app.pool).await == 1 }).await;
+    revocation.commit().await.unwrap();
+    let removal = removal.await.unwrap();
+
+    assert_eq!(removal.status, StatusCode::FORBIDDEN);
+    assert_eq!(removal.error_code(), "permission_denied");
+    assert_eq!(app.media_status(&id).await, "ready");
+    let audited: i64 =
+        sqlx::query_scalar("SELECT count(*) FROM audit_log_entries WHERE action = 'media.removed'")
+            .fetch_one(&app.pool)
+            .await
+            .unwrap();
+    assert_eq!(audited, 0);
+}
