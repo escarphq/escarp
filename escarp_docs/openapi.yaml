@@ -909,6 +909,10 @@ paths:
                 $ref: "#/components/schemas/Error"
         "413":
           $ref: "#/components/responses/PayloadTooLarge"
+        "429":
+          $ref: "#/components/responses/ArticleWriteLimited"
+        "503":
+          $ref: "#/components/responses/DocumentWritesBusy"
   /api/v1/articles/{article}:
     get:
       operationId: getArticle
@@ -1051,6 +1055,10 @@ paths:
                 $ref: "#/components/schemas/Error"
         "413":
           $ref: "#/components/responses/PayloadTooLarge"
+        "429":
+          $ref: "#/components/responses/ArticleWriteLimited"
+        "503":
+          $ref: "#/components/responses/DocumentWritesBusy"
   /api/v1/articles/{article}/revisions/{revision}:
     get:
       operationId: getArticleRevision
@@ -1427,6 +1435,29 @@ components:
       schema:
         type: string
   responses:
+    ArticleWriteLimited:
+      description: >
+        The account has reached its limit of new articles or revisions, or its
+        quota of stored revision bytes, within the configured window. Code:
+        `rate_limited`.
+      headers:
+        Retry-After:
+          $ref: "#/components/headers/RetryAfter"
+      content:
+        application/json:
+          schema:
+            $ref: "#/components/schemas/Error"
+    DocumentWritesBusy:
+      description: >
+        The server is processing as many article documents as it allows at
+        once. Code: `service_busy`.
+      headers:
+        Retry-After:
+          $ref: "#/components/headers/RetryAfter"
+      content:
+        application/json:
+          schema:
+            $ref: "#/components/schemas/Error"
     RateLimited:
       description: "Too many requests from this client. Code: `rate_limited`."
       headers:
