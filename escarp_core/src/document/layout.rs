@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 
-use std::collections::BTreeMap;
+use std::{collections::BTreeMap, ops::RangeInclusive};
 
 use serde::{Serialize, Serializer, ser::SerializeMap};
 use serde_json::{Map, Value};
@@ -9,8 +9,8 @@ use super::{
     DocumentError, ErrorCode, Id,
     fields::{Object, serialize_fields},
     limits::{
-        CANVAS_HEIGHT_RANGE, CANVAS_WIDTH_RANGE, FRAME_POSITION_RANGE, FRAME_ROTATION_RANGE,
-        FRAME_Z_RANGE, MAX_FRAME_SIZE,
+        AUTO_LAYOUT_SPACING_RANGE, CANVAS_HEIGHT_RANGE, CANVAS_WIDTH_RANGE, FRAME_POSITION_RANGE,
+        FRAME_ROTATION_RANGE, FRAME_Z_RANGE, GROUP_WIDTH_RANGE, MAX_FRAME_SIZE,
     },
 };
 
@@ -30,9 +30,51 @@ pub struct Layout {
 
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub enum LayoutKind {
-    Free { width: u32, height: u32 },
-    Unknown { mode: String },
+    Free {
+        width: u32,
+        height: u32,
+    },
+    Auto {
+        direction: AutoDirection,
+        gap: u32,
+        padding: u32,
+        align: AutoAlign,
+    },
+    Unknown {
+        mode: String,
+    },
 }
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, Serialize)]
+#[serde(rename_all = "lowercase")]
+pub enum AutoDirection {
+    Row,
+    Column,
+}
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, Serialize)]
+#[serde(rename_all = "lowercase")]
+pub enum AutoAlign {
+    Start,
+    Center,
+    End,
+    Stretch,
+}
+
+pub(super) struct LayoutRules {
+    width: RangeInclusive<u32>,
+    allows_auto: bool,
+}
+
+pub(super) const ARTICLE_LAYOUTS: LayoutRules = LayoutRules {
+    width: CANVAS_WIDTH_RANGE,
+    allows_auto: false,
+};
+
+pub(super) const GROUP_LAYOUTS: LayoutRules = LayoutRules {
+    width: GROUP_WIDTH_RANGE,
+    allows_auto: true,
+};
 
 #[derive(Debug, Clone, PartialEq, Serialize)]
 pub struct Frame {
@@ -55,6 +97,7 @@ impl LayoutKind {
     pub fn mode(&self) -> &str {
         match self {
             Self::Free { .. } => "free",
+            Self::Auto { .. } => "auto",
             Self::Unknown { mode } => mode,
         }
     }
@@ -62,15 +105,33 @@ impl LayoutKind {
     pub fn is_free(&self) -> bool {
         matches!(self, Self::Free { .. })
     }
+
+    pub fn places_children(&self) -> bool {
+        !matches!(self, Self::Auto { .. })
+    }
 }
 
 impl Serialize for Layout {
     fn serialize<S: Serializer>(&self, serializer: S) -> Result<S::Ok, S::Error> {
         let mut map = serializer.serialize_map(None)?;
         map.serialize_entry("mode", self.kind.mode())?;
-        if let LayoutKind::Free { width, height } = &self.kind {
-            map.serialize_entry("width", width)?;
-            map.serialize_entry("height", height)?;
+        match &self.kind {
+            LayoutKind::Free { width, height } => {
+                map.serialize_entry("width", width)?;
+                map.serialize_entry("height", height)?;
+            }
+            LayoutKind::Auto {
+                direction,
+                gap,
+                padding,
+                align,
+            } => {
+                map.serialize_entry("direction", direction)?;
+                map.serialize_entry("gap", gap)?;
+                map.serialize_entry("padding", padding)?;
+                map.serialize_entry("align", align)?;
+            }
+            LayoutKind::Unknown { .. } => {}
         }
         serialize_fields(&mut map, &self.extra)?;
         map.end()
@@ -99,6 +160,7 @@ impl Breakpoint {
 pub(super) fn parse_layouts(
     value: Value,
     node: Id,
+    rules: &LayoutRules,
 ) -> Result<BTreeMap<Breakpoint, Layout>, DocumentError> {
     let Value::Object(entries) = value else {
         return Err(invalid_layout(node, "`layouts` must be an object"));
@@ -112,7 +174,7 @@ pub(super) fn parse_layouts(
                     "layouts must use the breakpoints compact, medium or wide",
                 )
             })?;
-            Ok((breakpoint, parse_layout(value, node)?))
+            Ok((breakpoint, parse_layout(value, node, rules)?))
         })
         .collect()
 }
@@ -138,11 +200,13 @@ pub(super) fn parse_frames(
         .collect()
 }
 
-fn parse_layout(value: Value, node: Id) -> Result<Layout, DocumentError> {
+fn parse_layout(value: Value, node: Id, rules: &LayoutRules) -> Result<Layout, DocumentError> {
     let mut object = Object::from_value(value, ErrorCode::InvalidLayout, Some(node), "a layout")?;
     let mode = object.string("mode")?;
     let kind = match mode.as_str() {
-        "free" => parse_free_layout(&mut object)?,
+        "free" => parse_free_layout(&mut object, &rules.width)?,
+        "auto" if rules.allows_auto => parse_auto_layout(&mut object)?,
+        "auto" => return Err(object.error("this node cannot use an auto layout")),
         _ => LayoutKind::Unknown { mode },
     };
     Ok(Layout {
@@ -151,16 +215,19 @@ fn parse_layout(value: Value, node: Id) -> Result<Layout, DocumentError> {
     })
 }
 
-fn parse_free_layout(object: &mut Object) -> Result<LayoutKind, DocumentError> {
+fn parse_free_layout(
+    object: &mut Object,
+    width_range: &RangeInclusive<u32>,
+) -> Result<LayoutKind, DocumentError> {
     let width = object.integer("width")?;
     let width = u32::try_from(width)
         .ok()
-        .filter(|width| CANVAS_WIDTH_RANGE.contains(width))
+        .filter(|width| width_range.contains(width))
         .ok_or_else(|| {
             object.error(format!(
                 "layout width must be between {} and {}",
-                CANVAS_WIDTH_RANGE.start(),
-                CANVAS_WIDTH_RANGE.end()
+                width_range.start(),
+                width_range.end()
             ))
         })?;
     let height = object.integer("height")?;
@@ -175,6 +242,45 @@ fn parse_free_layout(object: &mut Object) -> Result<LayoutKind, DocumentError> {
             ))
         })?;
     Ok(LayoutKind::Free { width, height })
+}
+
+fn parse_auto_layout(object: &mut Object) -> Result<LayoutKind, DocumentError> {
+    let direction = match object.string("direction")?.as_str() {
+        "row" => AutoDirection::Row,
+        "column" => AutoDirection::Column,
+        _ => return Err(object.error("auto layout direction must be row or column")),
+    };
+    let gap = parse_spacing(object, "gap")?;
+    let padding = parse_spacing(object, "padding")?;
+    let align = match object.string("align")?.as_str() {
+        "start" => AutoAlign::Start,
+        "center" => AutoAlign::Center,
+        "end" => AutoAlign::End,
+        "stretch" => AutoAlign::Stretch,
+        _ => {
+            return Err(object.error("auto layout alignment must be start, center, end or stretch"));
+        }
+    };
+    Ok(LayoutKind::Auto {
+        direction,
+        gap,
+        padding,
+        align,
+    })
+}
+
+fn parse_spacing(object: &mut Object, key: &str) -> Result<u32, DocumentError> {
+    let value = object.integer(key)?;
+    u32::try_from(value)
+        .ok()
+        .filter(|value| AUTO_LAYOUT_SPACING_RANGE.contains(value))
+        .ok_or_else(|| {
+            object.error(format!(
+                "auto layout {key} must be between {} and {}",
+                AUTO_LAYOUT_SPACING_RANGE.start(),
+                AUTO_LAYOUT_SPACING_RANGE.end()
+            ))
+        })
 }
 
 fn parse_frame(value: Value, node: Id) -> Result<Frame, DocumentError> {

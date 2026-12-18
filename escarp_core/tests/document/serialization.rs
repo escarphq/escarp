@@ -91,7 +91,7 @@ fn preserves_document_level_layouts_as_an_unknown_field() {
 fn preserves_unknown_layout_modes() {
     let mut document = article_with_wide_layout();
     document["nodes"][ARTICLE]["layouts"]["compact"] =
-        json!({ "mode": "auto", "direction": "column", "gap": 16 });
+        json!({ "mode": "stack", "direction": "column", "gap": 16 });
 
     assert_eq!(round_trip(document.clone()), document);
 }

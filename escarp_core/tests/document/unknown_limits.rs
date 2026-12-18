@@ -112,7 +112,7 @@ fn counts_unknown_nodes() {
 fn limits_the_children_of_unknown_nodes() {
     let mut document = article();
     document["nodes"][&id(100)] = json!({
-        "type": "group",
+        "type": "cluster",
         "children": vec![id(101); MAX_NODES + 1]
     });
 

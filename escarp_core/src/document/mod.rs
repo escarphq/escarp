@@ -22,7 +22,7 @@ pub use diagnostics::{Diagnostic, ValidatedDocument, ValidationLevel};
 pub use error::{DocumentError, ErrorCode};
 pub use id::Id;
 pub use inline::{Inline, InlineKind, Mark, MarkKind};
-pub use layout::{Breakpoint, Frame, Layout, LayoutKind};
+pub use layout::{AutoAlign, AutoDirection, Breakpoint, Frame, Layout, LayoutKind};
 pub use node::{FactEntry, Node, NodeKind, ShapeKind};
 pub use reading::ReadingOrder;
 pub use source::Source;

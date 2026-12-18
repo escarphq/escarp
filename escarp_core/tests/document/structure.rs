@@ -273,7 +273,7 @@ fn applies_the_article_layout_to_nodes_inside_sections_and_unknown_nodes() {
 #[test]
 fn unknown_layout_modes_neither_require_nor_forbid_frames() {
     let mut without_frames = article();
-    without_frames["nodes"][ARTICLE]["layouts"] = json!({ "compact": { "mode": "auto" } });
+    without_frames["nodes"][ARTICLE]["layouts"] = json!({ "compact": { "mode": "stack" } });
     let mut with_frame = without_frames.clone();
     with_frame["nodes"][SHAPE]["frames"] =
         json!({ "compact": { "x": 0, "y": 0, "width": 10, "height": 10, "z": 0 } });
@@ -290,7 +290,7 @@ fn only_articles_may_carry_layouts() {
     let mut on_text = article();
     on_text["nodes"][INTRO]["layouts"] = layouts.clone();
     let mut on_unknown = article();
-    on_unknown["nodes"][&id(100)] = json!({ "type": "group", "layouts": layouts });
+    on_unknown["nodes"][&id(100)] = json!({ "type": "cluster", "layouts": layouts });
     on_unknown["nodes"][ARTICLE]["children"]
         .as_array_mut()
         .unwrap()
