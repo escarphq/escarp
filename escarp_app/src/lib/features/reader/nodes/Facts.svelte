@@ -6,12 +6,12 @@
 	import Frame from '../Frame.svelte';
 	import InlineContent from '../InlineContent.svelte';
 
-	let { node, context }: NodeProps<FactsNode> = $props();
+	let { id, node, context }: NodeProps<FactsNode> = $props();
 
 	const entries = $derived(listFactEntries(node.entries));
 </script>
 
-<Frame frames={node.frames} layouts={context.layouts} kind="aside">
+<Frame {id} frames={node.frames} layouts={context.layouts} kind="aside">
 	<aside class="facts" aria-label="Key facts">
 		<dl>
 			{#each entries as entry, index (index)}

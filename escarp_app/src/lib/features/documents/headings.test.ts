@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 
 import { describe, expect, it } from 'vitest';
-import { deriveHeadingLevels, listContents } from './headings.ts';
+import { deriveHeadingLevels, findArticleTitle, listContents } from './headings.ts';
 import { buildDocumentTree } from './tree.ts';
 import type { ArticleDocument, DocumentNode } from './types.ts';
 
@@ -96,5 +96,26 @@ describe('listContents', () => {
 			{ headingId: 'wrapped-heading', title: 'Wrapped section' },
 			{ headingId: 'heading-1', title: 'Level 1' }
 		]);
+	});
+});
+
+describe('findArticleTitle', () => {
+	it('reads the plain text of the root heading', () => {
+		const document = createDocument({
+			article: { type: 'article', children: ['title', 'text'] },
+			title: heading('Granite'),
+			text: { type: 'text', blocks: [] }
+		});
+
+		expect(findArticleTitle(document, buildDocumentTree(document))).toBe('Granite');
+	});
+
+	it('returns an empty title when the article does not start with a heading', () => {
+		const document = createDocument({
+			article: { type: 'article', children: ['text'] },
+			text: { type: 'text', blocks: [] }
+		});
+
+		expect(findArticleTitle(document, buildDocumentTree(document))).toBe('');
 	});
 });

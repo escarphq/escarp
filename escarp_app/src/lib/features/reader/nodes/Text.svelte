@@ -6,12 +6,12 @@
 	import Frame from '../Frame.svelte';
 	import InlineContent from '../InlineContent.svelte';
 
-	let { node, context }: NodeProps<TextNode> = $props();
+	let { id, node, context }: NodeProps<TextNode> = $props();
 
 	const blocks = $derived(listKnownBlocks(node.blocks));
 </script>
 
-<Frame frames={node.frames} layouts={context.layouts} kind="text">
+<Frame {id} frames={node.frames} layouts={context.layouts} kind="text">
 	<div class="text">
 		{#each blocks as block, index (index)}
 			{#if block.type === 'paragraph'}
