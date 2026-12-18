@@ -127,6 +127,22 @@ pub async fn create_article(
     summary: &RevisionSummary,
     limits: &PublishingLimits,
 ) -> Result<PublishedRevision, CreateArticleError> {
+    let mut transaction = db.begin().await?;
+    let published =
+        create_article_in_transaction(&mut transaction, author, slug, document, summary, limits)
+            .await?;
+    transaction.commit().await?;
+    Ok(published)
+}
+
+pub(crate) async fn create_article_in_transaction(
+    transaction: &mut PgConnection,
+    author: IdentityId,
+    slug: &ArticleSlug,
+    document: &Document,
+    summary: &RevisionSummary,
+    limits: &PublishingLimits,
+) -> Result<PublishedRevision, CreateArticleError> {
     document
         .check_unknown_content(None)
         .map_err(CreateArticleError::InvalidDocument)?;
@@ -135,23 +151,22 @@ pub async fn create_article(
     let article_id = ArticleId::generate();
     let revision_id = RevisionId::generate();
 
-    let mut transaction = db.begin().await?;
     reserve_publication(
-        &mut transaction,
+        &mut *transaction,
         author,
         Publication::Article,
         encoded_size(&encoded),
         limits,
     )
     .await?;
-    repository::insert_article(&mut transaction, article_id, slug, &title, revision_id)
+    repository::insert_article(&mut *transaction, article_id, slug, &title, revision_id)
         .await
         .map_err(|error| match error {
             InsertArticleError::SlugTaken => CreateArticleError::SlugTaken,
             InsertArticleError::Database(error) => CreateArticleError::Database(error),
         })?;
     repository::insert_revision(
-        &mut transaction,
+        &mut *transaction,
         &NewRevision {
             id: revision_id,
             article_id,
@@ -163,14 +178,13 @@ pub async fn create_article(
     )
     .await?;
     attach_revision_media(
-        &mut transaction,
+        &mut *transaction,
         revision_id.as_uuid(),
         None,
         author,
         &referenced_media(document),
     )
     .await?;
-    transaction.commit().await?;
 
     Ok(PublishedRevision {
         article_id,
@@ -189,28 +203,51 @@ pub async fn publish_revision(
     summary: &RevisionSummary,
     limits: &PublishingLimits,
 ) -> Result<PublishedRevision, PublishRevisionError> {
+    let mut transaction = db.begin().await?;
+    let published = publish_revision_in_transaction(
+        &mut transaction,
+        article,
+        base,
+        author,
+        document,
+        summary,
+        limits,
+    )
+    .await?;
+    transaction.commit().await?;
+    Ok(published)
+}
+
+pub(crate) async fn publish_revision_in_transaction(
+    transaction: &mut PgConnection,
+    article: &ArticleLookup,
+    base: RevisionId,
+    author: IdentityId,
+    document: &Document,
+    summary: &RevisionSummary,
+    limits: &PublishingLimits,
+) -> Result<PublishedRevision, PublishRevisionError> {
     let title = ArticleTitle::from_document(document)?;
     let encoded = repository::encode_document(document)?;
     let revision_id = RevisionId::generate();
 
-    let mut transaction = db.begin().await?;
     reserve_publication(
-        &mut transaction,
+        &mut *transaction,
         author,
         Publication::Revision,
         encoded_size(&encoded),
         limits,
     )
     .await?;
-    let (article, head) = repository::lock_article_head(&mut transaction, article)
+    let (article, head) = repository::lock_article_head(&mut *transaction, article)
         .await?
         .ok_or(PublishRevisionError::NotFound)?;
     if head != base {
         return Err(PublishRevisionError::Conflict { head });
     }
-    check_unknown_content_against_base(&mut transaction, document, base).await?;
+    check_unknown_content_against_base(&mut *transaction, document, base).await?;
     repository::insert_revision(
-        &mut transaction,
+        &mut *transaction,
         &NewRevision {
             id: revision_id,
             article_id: article,
@@ -222,15 +259,14 @@ pub async fn publish_revision(
     )
     .await?;
     attach_revision_media(
-        &mut transaction,
+        &mut *transaction,
         revision_id.as_uuid(),
         Some(base.as_uuid()),
         author,
         &referenced_media(document),
     )
     .await?;
-    repository::update_article_head(&mut transaction, article, revision_id, &title).await?;
-    transaction.commit().await?;
+    repository::update_article_head(&mut *transaction, article, revision_id, &title).await?;
 
     Ok(PublishedRevision {
         article_id: article,
@@ -240,7 +276,7 @@ pub async fn publish_revision(
     })
 }
 
-fn referenced_media(document: &Document) -> Vec<Uuid> {
+pub(crate) fn referenced_media(document: &Document) -> Vec<Uuid> {
     document
         .nodes()
         .values()

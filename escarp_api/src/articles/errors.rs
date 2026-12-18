@@ -15,7 +15,7 @@ use crate::{
     media::MediaId,
 };
 
-pub(super) fn reject_request_body(rejection: &JsonRejection, expected: &str) -> ApiError {
+pub(crate) fn reject_request_body(rejection: &JsonRejection, expected: &str) -> ApiError {
     if rejection.status() == StatusCode::PAYLOAD_TOO_LARGE {
         return ApiError::PayloadTooLarge;
     }
@@ -25,7 +25,7 @@ pub(super) fn reject_request_body(rejection: &JsonRejection, expected: &str) -> 
     )
 }
 
-pub(super) fn reject_document(error: &DocumentError) -> ApiError {
+pub(crate) fn reject_document(error: &DocumentError) -> ApiError {
     let code = error.code().as_str();
     match error.location() {
         Some(location) => {
@@ -43,7 +43,7 @@ fn media_details(media: MediaId) -> ErrorDetails {
     details
 }
 
-fn reject_unavailable_media(error: &impl ToString, media: MediaId) -> ApiError {
+pub(crate) fn reject_unavailable_media(error: &impl ToString, media: MediaId) -> ApiError {
     ApiError::invalid_request_with_details(
         "unavailable_media",
         error.to_string(),
