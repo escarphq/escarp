@@ -344,7 +344,10 @@ pub async fn find_variant(
     })
 }
 
-fn check_access(media: &Media, viewer: Option<IdentityId>) -> Result<(), FindMediaError> {
+pub(super) fn check_access(
+    media: &Media,
+    viewer: Option<IdentityId>,
+) -> Result<(), FindMediaError> {
     let owned = viewer == Some(media.owner_id);
     let public = media.visibility == MediaVisibility::Public;
     match media.status {

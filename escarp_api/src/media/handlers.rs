@@ -5,7 +5,11 @@ use std::{sync::Arc, time::Duration};
 use axum::{
     Json, Router,
     body::Body,
-    extract::{DefaultBodyLimit, Path, State, rejection::JsonRejection},
+    extract::{
+        DefaultBodyLimit, Path, Query, State,
+        rejection::{JsonRejection, QueryRejection},
+    },
+    handler::Handler,
     http::{
         HeaderMap, HeaderName, HeaderValue, StatusCode,
         header::{
@@ -13,6 +17,7 @@ use axum::{
             IF_NONE_MATCH, X_CONTENT_TYPE_OPTIONS,
         },
     },
+    middleware,
     response::{IntoResponse, Response},
     routing::{get, post},
 };
@@ -20,14 +25,17 @@ use serde::{Deserialize, Serialize};
 use serde_json::json;
 
 use super::{
-    AttributionChanges, AttributionError, AttributionUpdate, FindMediaError, ImageFormat, Media,
-    MediaId, MediaState, MediaVisibility, ReleaseMediaError, ReleaseRequirementError,
-    RemovalReason, RemoveMediaError, UpdateAttributionError, UploadMediaError, VariantName,
+    Attribution, AttributionChanges, AttributionError, AttributionUpdate, DeleteMediaError,
+    FindMediaError, ImageFormat, Media, MediaId, MediaIdList, MediaResolution, MediaSearch,
+    MediaState, MediaStatus, MediaVariant, MediaVisibility, OwnMediaFilter, PublicMediaCursor,
+    ReleaseMediaError, ReleaseRequirementError, RemovalReason, RemoveMediaError, ResolvedMedia,
+    UpdateAttributionError, UploadMediaError, VariantName, library,
     service::{self, VariantLocation},
 };
 use crate::{
-    accounts::{CsrfProtectedSession, CurrentSession, private_json},
+    accounts::{CsrfProtectedSession, CurrentSession, IdentityId, private_json},
     error::{ApiError, ErrorDetails},
+    pagination::PageSize,
     state::AppState,
 };
 
@@ -45,14 +53,19 @@ const SAME_ORIGIN: HeaderValue = HeaderValue::from_static("same-origin");
 const UPLOADS_RETRY_AFTER: Duration = Duration::from_secs(5);
 
 pub(crate) fn routes() -> Router<AppState> {
+    let own_library = Router::new()
+        .route("/api/v1/account/media", get(list_own_media))
+        .route("/api/v1/account/media/resolve", get(resolve_own_media))
+        .layer(middleware::map_response(forbid_storing_responses));
     Router::new()
         .route(
             "/api/v1/media",
-            post(upload_media).layer(DefaultBodyLimit::disable()),
+            get(list_public_media).post(upload_media.layer(DefaultBodyLimit::disable())),
         )
+        .route("/api/v1/media/resolve", get(resolve_public_media))
         .route(
             "/api/v1/media/{media_id}",
-            get(show_media).patch(update_media),
+            get(show_media).patch(update_media).delete(delete_media),
         )
         .route(
             "/api/v1/media/{media_id}/variants/{variant}",
@@ -63,6 +76,7 @@ pub(crate) fn routes() -> Router<AppState> {
             post(release_media).delete(withdraw_media_release),
         )
         .route("/api/v1/media/{media_id}/removal", post(remove_media))
+        .merge(own_library)
 }
 
 #[derive(Serialize)]
@@ -87,25 +101,123 @@ struct VariantView {
     url: String,
 }
 
+#[derive(Serialize)]
+struct LibraryMediaView {
+    id: MediaId,
+    status: MediaStatus,
+    visibility: MediaVisibility,
+    content_type: Option<&'static str>,
+    byte_size: u64,
+    width: Option<u32>,
+    height: Option<u32>,
+    attribution: Attribution,
+    failure: Option<String>,
+    created_at: String,
+    released_at: Option<String>,
+    published_at: Option<String>,
+    variants: Vec<VariantView>,
+}
+
+#[derive(Serialize)]
+struct OwnMediaListResponse {
+    media: Vec<LibraryMediaView>,
+    next_cursor: Option<MediaId>,
+}
+
+#[derive(Serialize)]
+struct PublicMediaListResponse {
+    media: Vec<LibraryMediaView>,
+    next_cursor: Option<PublicMediaCursor>,
+}
+
+#[derive(Serialize)]
+struct ResolvedMediaListResponse {
+    media: Vec<ResolvedMediaView>,
+}
+
+#[derive(Serialize)]
+struct ResolvedMediaView {
+    id: MediaId,
+    status: &'static str,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    media: Option<LibraryMediaView>,
+}
+
+#[derive(Deserialize)]
+struct OwnMediaQuery {
+    status: Option<String>,
+    visibility: Option<String>,
+    q: Option<String>,
+    cursor: Option<String>,
+    limit: Option<String>,
+}
+
+#[derive(Deserialize)]
+struct PublicMediaQuery {
+    q: Option<String>,
+    cursor: Option<String>,
+    limit: Option<String>,
+}
+
+#[derive(Deserialize)]
+struct ResolveMediaQuery {
+    ids: Option<String>,
+}
+
+fn variant_views(id: MediaId, variants: Vec<MediaVariant>) -> Vec<VariantView> {
+    variants
+        .into_iter()
+        .map(|variant| VariantView {
+            url: format!("/api/v1/media/{id}/variants/{}", variant.name.as_str()),
+            name: variant.name,
+            content_type: variant.content_type,
+            width: variant.width,
+            height: variant.height,
+            byte_size: variant.byte_size,
+        })
+        .collect()
+}
+
 impl From<Media> for MediaResponse {
     fn from(mut media: Media) -> Self {
-        let variants = std::mem::take(&mut media.variants)
-            .into_iter()
-            .map(|variant| VariantView {
-                url: format!(
-                    "/api/v1/media/{}/variants/{}",
-                    media.id,
-                    variant.name.as_str()
-                ),
-                name: variant.name,
-                content_type: variant.content_type,
-                width: variant.width,
-                height: variant.height,
-                byte_size: variant.byte_size,
-            })
-            .collect();
+        let variants = variant_views(media.id, std::mem::take(&mut media.variants));
         Self {
             media: MediaView { media, variants },
+        }
+    }
+}
+
+impl From<Media> for LibraryMediaView {
+    fn from(media: Media) -> Self {
+        Self {
+            variants: variant_views(media.id, media.variants),
+            id: media.id,
+            status: media.status,
+            visibility: media.visibility,
+            content_type: media.content_type,
+            byte_size: media.byte_size,
+            width: media.width,
+            height: media.height,
+            attribution: media.attribution,
+            failure: media.failure,
+            created_at: media.created_at,
+            released_at: media.released_at,
+            published_at: media.published_at,
+        }
+    }
+}
+
+impl From<ResolvedMedia> for ResolvedMediaView {
+    fn from(resolved: ResolvedMedia) -> Self {
+        let (status, media) = match resolved.resolution {
+            MediaResolution::Available(media) => ("available", Some((*media).into())),
+            MediaResolution::Removed => ("removed", None),
+            MediaResolution::Missing => ("missing", None),
+        };
+        Self {
+            id: resolved.id,
+            status,
+            media,
         }
     }
 }
@@ -336,6 +448,169 @@ async fn remove_media(
     Ok(StatusCode::NO_CONTENT)
 }
 
+async fn list_own_media(
+    State(state): State<AppState>,
+    CurrentSession(session): CurrentSession,
+    query: Result<Query<OwnMediaQuery>, QueryRejection>,
+) -> Result<Response, ApiError> {
+    let Query(query) = parse_query(query)?;
+    let filter = OwnMediaFilter {
+        status: query
+            .status
+            .as_deref()
+            .map(|status| {
+                MediaStatus::parse(status).ok_or_else(|| {
+                    ApiError::invalid_request(
+                        "invalid_status",
+                        "status must be uploading, pending, processing, ready, failed or removed",
+                    )
+                })
+            })
+            .transpose()?,
+        visibility: query
+            .visibility
+            .as_deref()
+            .map(|visibility| {
+                MediaVisibility::parse(visibility).ok_or_else(|| {
+                    ApiError::invalid_request(
+                        "invalid_visibility",
+                        "visibility must be unpublished or public",
+                    )
+                })
+            })
+            .transpose()?,
+        search: parse_search(query.q.as_deref())?,
+    };
+    let cursor = query
+        .cursor
+        .as_deref()
+        .map(|cursor| {
+            MediaId::parse(cursor).ok_or_else(|| {
+                ApiError::invalid_request("invalid_cursor", "cursor must be a media identifier")
+            })
+        })
+        .transpose()?;
+    let page_size = parse_page_size(query.limit.as_deref())?;
+    let page = library::list_own_media(&state.db, session.user_id, &filter, cursor, page_size)
+        .await
+        .map_err(ApiError::internal)?;
+    Ok(Json(OwnMediaListResponse {
+        media: page.media.into_iter().map(Into::into).collect(),
+        next_cursor: page.next_cursor,
+    })
+    .into_response())
+}
+
+async fn list_public_media(
+    State(state): State<AppState>,
+    query: Result<Query<PublicMediaQuery>, QueryRejection>,
+) -> Response {
+    let result = async {
+        let Query(query) = parse_query(query)?;
+        let search = parse_search(query.q.as_deref())?;
+        let cursor = query
+            .cursor
+            .as_deref()
+            .map(PublicMediaCursor::parse)
+            .transpose()
+            .map_err(|error| ApiError::invalid_request("invalid_cursor", error))?;
+        let page_size = parse_page_size(query.limit.as_deref())?;
+        library::list_public_media(&state.db, search.as_ref(), cursor, page_size)
+            .await
+            .map_err(ApiError::internal)
+    }
+    .await;
+    match result {
+        Ok(page) => (
+            [(CACHE_CONTROL, PUBLIC_METADATA_CACHE_CONTROL)],
+            Json(PublicMediaListResponse {
+                media: page.media.into_iter().map(Into::into).collect(),
+                next_cursor: page.next_cursor,
+            }),
+        )
+            .into_response(),
+        Err(error) => without_caching(error),
+    }
+}
+
+async fn resolve_public_media(
+    State(state): State<AppState>,
+    query: Result<Query<ResolveMediaQuery>, QueryRejection>,
+) -> Response {
+    match resolve_for(&state, query, None).await {
+        Ok(response) => (
+            [(CACHE_CONTROL, PUBLIC_METADATA_CACHE_CONTROL)],
+            Json(response),
+        )
+            .into_response(),
+        Err(error) => without_caching(error),
+    }
+}
+
+async fn resolve_own_media(
+    State(state): State<AppState>,
+    CurrentSession(session): CurrentSession,
+    query: Result<Query<ResolveMediaQuery>, QueryRejection>,
+) -> Result<Response, ApiError> {
+    let response = resolve_for(&state, query, Some(session.user_id)).await?;
+    Ok(Json(response).into_response())
+}
+
+async fn resolve_for(
+    state: &AppState,
+    query: Result<Query<ResolveMediaQuery>, QueryRejection>,
+    viewer: Option<IdentityId>,
+) -> Result<ResolvedMediaListResponse, ApiError> {
+    let Query(query) = parse_query(query)?;
+    let ids = MediaIdList::parse(query.ids.as_deref().unwrap_or_default())
+        .map_err(|error| ApiError::invalid_request("invalid_media_ids", error))?;
+    let resolved = library::resolve_media(&state.db, &ids, viewer)
+        .await
+        .map_err(ApiError::internal)?;
+    Ok(ResolvedMediaListResponse {
+        media: resolved.into_iter().map(Into::into).collect(),
+    })
+}
+
+async fn delete_media(
+    State(state): State<AppState>,
+    CsrfProtectedSession(session): CsrfProtectedSession,
+    Path(media_id): Path<String>,
+) -> Response {
+    let result = async {
+        let id = parse_media_id(&media_id)?;
+        library::delete_media(&state.db, session.user_id, id).await?;
+        Ok::<_, ApiError>(StatusCode::NO_CONTENT)
+    }
+    .await;
+    match result {
+        Ok(status) => ([(CACHE_CONTROL, NO_STORE)], status).into_response(),
+        Err(error) => without_caching(error),
+    }
+}
+
+fn parse_query<T>(query: Result<Query<T>, QueryRejection>) -> Result<Query<T>, ApiError> {
+    query.map_err(|_| {
+        ApiError::invalid_request("invalid_query", "the query parameters are malformed")
+    })
+}
+
+fn parse_search(query: Option<&str>) -> Result<Option<MediaSearch>, ApiError> {
+    let Some(query) = query else {
+        return Ok(None);
+    };
+    MediaSearch::parse(query).map_err(|error| ApiError::invalid_request("invalid_search", error))
+}
+
+fn parse_page_size(limit: Option<&str>) -> Result<PageSize, ApiError> {
+    PageSize::parse(limit).map_err(|error| ApiError::invalid_request("invalid_limit", error))
+}
+
+async fn forbid_storing_responses(mut response: Response) -> Response {
+    response.headers_mut().insert(CACHE_CONTROL, NO_STORE);
+    response
+}
+
 fn without_caching(error: ApiError) -> Response {
     let mut response = error.into_response();
     response.headers_mut().insert(CACHE_CONTROL, NO_STORE);
@@ -435,6 +710,23 @@ impl From<RemoveMediaError> for ApiError {
             RemoveMediaError::PermissionDenied => Self::forbidden("permission_denied", error),
             RemoveMediaError::NotFound => Self::NotFound,
             RemoveMediaError::Database(error) => Self::internal(error),
+        }
+    }
+}
+
+impl From<DeleteMediaError> for ApiError {
+    fn from(error: DeleteMediaError) -> Self {
+        match error {
+            DeleteMediaError::NotFound => Self::NotFound,
+            DeleteMediaError::Removed => Self::gone("media_removed", error),
+            DeleteMediaError::Published => Self::conflict("media_published", error),
+            DeleteMediaError::Processing => Self::conflict("media_processing", error),
+            DeleteMediaError::InUse { ref drafts } => {
+                let mut details = ErrorDetails::new();
+                details.insert("draft_ids".to_owned(), json!(drafts));
+                Self::conflict_with_details("media_in_use", error, details)
+            }
+            DeleteMediaError::Database(error) => Self::internal(error),
         }
     }
 }
