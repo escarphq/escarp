@@ -1,14 +1,17 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 
+use std::fmt;
+
 use escarp_core::document::Document;
-use serde::Serialize;
+use serde::{Serialize, Serializer};
 use uuid::Uuid;
 
 use super::{ArticleSlug, ArticleTitle};
 use crate::accounts::IdentityId;
 
-const DEFAULT_REVISION_PAGE_SIZE: u8 = 50;
-const MAX_REVISION_PAGE_SIZE: u8 = 100;
+const DEFAULT_PAGE_SIZE: u8 = 50;
+const MAX_PAGE_SIZE: u8 = 100;
+const MAX_CURSOR_TIMESTAMP_MICROS: i64 = 253_402_300_800_000_000;
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, Serialize, sqlx::Type)]
 #[serde(transparent)]
@@ -101,24 +104,91 @@ pub struct ArticleRevision {
 
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct RevisionPage {
+    pub head_revision_id: RevisionId,
+    pub title: String,
     pub revisions: Vec<RevisionMetadata>,
     pub next_cursor: Option<RevisionId>,
 }
 
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct ArticleSummary {
+    pub article_id: ArticleId,
+    pub slug: String,
+    pub title: String,
+    pub created_at: String,
+    pub updated_at: String,
+    pub revision: RevisionMetadata,
+}
+
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct ArticlePage {
+    pub articles: Vec<ArticleSummary>,
+    pub next_cursor: Option<ArticleCursor>,
+}
+
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct RandomArticle {
+    pub article_id: ArticleId,
+    pub slug: String,
+}
+
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
-pub struct RevisionPageSize(u8);
+pub struct ArticleCursor {
+    pub(super) updated_at_micros: i64,
+    pub(super) article_id: ArticleId,
+}
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq, thiserror::Error)]
+#[error("cursor must be a value returned as next_cursor")]
+pub struct ArticleCursorError;
+
+impl ArticleCursor {
+    pub fn parse(input: &str) -> Result<Self, ArticleCursorError> {
+        let (micros, id) = input.split_once('.').ok_or(ArticleCursorError)?;
+        let updated_at_micros = micros
+            .parse()
+            .ok()
+            .filter(|micros| (0..MAX_CURSOR_TIMESTAMP_MICROS).contains(micros))
+            .ok_or(ArticleCursorError)?;
+        let article_id = Uuid::try_parse(id).map_err(|_| ArticleCursorError)?;
+        Ok(Self {
+            updated_at_micros,
+            article_id: ArticleId(article_id),
+        })
+    }
+}
+
+impl fmt::Display for ArticleCursor {
+    fn fmt(&self, formatter: &mut fmt::Formatter<'_>) -> fmt::Result {
+        write!(
+            formatter,
+            "{}.{}",
+            self.updated_at_micros,
+            self.article_id.0.simple()
+        )
+    }
+}
+
+impl Serialize for ArticleCursor {
+    fn serialize<S: Serializer>(&self, serializer: S) -> Result<S::Ok, S::Error> {
+        serializer.collect_str(self)
+    }
+}
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub struct PageSize(u8);
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, thiserror::Error)]
 #[error("page size must be between 1 and 100")]
-pub struct RevisionPageSizeError;
+pub struct PageSizeError;
 
-impl RevisionPageSize {
-    pub fn new(size: u32) -> Result<Self, RevisionPageSizeError> {
+impl PageSize {
+    pub fn new(size: u32) -> Result<Self, PageSizeError> {
         u8::try_from(size)
             .ok()
-            .filter(|size| (1..=MAX_REVISION_PAGE_SIZE).contains(size))
+            .filter(|size| (1..=MAX_PAGE_SIZE).contains(size))
             .map(Self)
-            .ok_or(RevisionPageSizeError)
+            .ok_or(PageSizeError)
     }
 
     pub fn get(self) -> u8 {
@@ -126,9 +196,9 @@ impl RevisionPageSize {
     }
 }
 
-impl Default for RevisionPageSize {
+impl Default for PageSize {
     fn default() -> Self {
-        Self(DEFAULT_REVISION_PAGE_SIZE)
+        Self(DEFAULT_PAGE_SIZE)
     }
 }
 
@@ -162,10 +232,42 @@ mod tests {
     }
 
     #[test]
-    fn bounds_the_revision_page_size() {
-        assert_eq!(RevisionPageSize::default().get(), 50);
-        assert_eq!(RevisionPageSize::new(100).unwrap().get(), 100);
-        assert_eq!(RevisionPageSize::new(0), Err(RevisionPageSizeError));
-        assert_eq!(RevisionPageSize::new(101), Err(RevisionPageSizeError));
+    fn bounds_the_page_size() {
+        assert_eq!(PageSize::default().get(), 50);
+        assert_eq!(PageSize::new(100).unwrap().get(), 100);
+        assert_eq!(PageSize::new(0), Err(PageSizeError));
+        assert_eq!(PageSize::new(101), Err(PageSizeError));
+    }
+
+    #[test]
+    fn round_trips_article_cursors() {
+        let cursor = ArticleCursor {
+            updated_at_micros: 1_797_552_000_123_456,
+            article_id: ArticleId::generate(),
+        };
+
+        assert_eq!(ArticleCursor::parse(&cursor.to_string()), Ok(cursor));
+    }
+
+    #[test]
+    fn rejects_malformed_article_cursors() {
+        let id = Uuid::now_v7().simple();
+        for input in [
+            String::new(),
+            "1797552000123456".to_owned(),
+            format!("{id}"),
+            format!(".{id}"),
+            format!("-1.{id}"),
+            format!("{MAX_CURSOR_TIMESTAMP_MICROS}.{id}"),
+            format!("9223372036854775808.{id}"),
+            format!("1.5.{id}"),
+            "1797552000123456.not-an-identifier".to_owned(),
+        ] {
+            assert_eq!(
+                ArticleCursor::parse(&input),
+                Err(ArticleCursorError),
+                "{input}"
+            );
+        }
     }
 }
