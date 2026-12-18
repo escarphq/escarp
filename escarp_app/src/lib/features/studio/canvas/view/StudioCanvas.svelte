@@ -3,6 +3,21 @@
 	import { untrack } from 'svelte';
 	import type { Breakpoint } from '#lib/features/documents/types.ts';
 	import { BREAKPOINT_LABELS, getStudioSession } from '../../session/studio-session.svelte.ts';
+	import type { Point } from '../geometry.ts';
+	import { measureNodeBounds } from './framing.ts';
+	import GuideLayer from './GuideLayer.svelte';
+	import {
+		addGuide,
+		findGuideAt,
+		guideAxisForRuler,
+		isOverRuler,
+		moveGuide,
+		readGuidePosition,
+		removeGuide,
+		type GuideAxis,
+		type GuideDraft
+	} from './guides.ts';
+	import Ruler from './Ruler.svelte';
 	import SelectionOverlay from './SelectionOverlay.svelte';
 	import Stage from './Stage.svelte';
 
@@ -12,11 +27,27 @@
 	const DOT_SPACING = 16;
 	const MIN_DOT_SPACING = 10;
 	const ARTBOARD_LABEL_OFFSET = 20;
+	const RULER_AXES: readonly GuideAxis[] = ['x', 'y'];
 
 	const descriptionId = $props.id();
 
 	let element: HTMLDivElement | undefined = $state();
 	let fittedBreakpoint: Breakpoint | undefined;
+	let viewportCorner: Point | undefined;
+	let guideDraft = $state<GuideDraft | undefined>();
+	let guidePointerId: number | undefined;
+
+	const selectionBounds = $derived(measureNodeBounds(editor, editor.selectedIds));
+	const rulerOrigin = $derived(editor.toScreen({ x: 0, y: 0 }));
+	const rulerRanges = $derived(
+		selectionBounds && {
+			x: { start: selectionBounds.x, end: selectionBounds.x + selectionBounds.width },
+			y: { start: selectionBounds.y, end: selectionBounds.y + selectionBounds.height }
+		}
+	);
+	const guidesInteractive = $derived(
+		!interaction.spacePressed && session.tool !== 'hand' && interaction.placer === undefined
+	);
 
 	const dotSpacing = $derived.by(() => {
 		let spacing = DOT_SPACING * editor.viewport.zoom;
@@ -40,12 +71,98 @@
 	});
 
 	$effect(() => {
+		void [editor.viewport.width, editor.viewport.height];
+		if (element) viewportCorner = readCorner(element);
+	});
+
+	$effect(() => {
+		void session.view.rulers;
+		if (!element) return;
+		const corner = readCorner(element);
+		const previous = viewportCorner;
+		viewportCorner = corner;
+		if (previous) {
+			untrack(() => editor.viewport.panBy(previous.x - corner.x, previous.y - corner.y));
+		}
+	});
+
+	$effect(() => {
 		const target = element;
 		if (!target) return;
 		const onWheel = (event: WheelEvent) => interaction.wheel(event, target);
 		target.addEventListener('wheel', onWheel, { passive: false });
 		return () => target.removeEventListener('wheel', onWheel);
 	});
+
+	function readCorner(target: HTMLElement): Point {
+		const rect = target.getBoundingClientRect();
+		return { x: rect.left, y: rect.top };
+	}
+
+	function readViewportPoint(event: PointerEvent): Point {
+		const corner = element ? readCorner(element) : { x: 0, y: 0 };
+		return { x: event.clientX - corner.x, y: event.clientY - corner.y };
+	}
+
+	function draftGuide(event: PointerEvent, axis: GuideAxis, id: number | undefined): GuideDraft {
+		const point = readViewportPoint(event);
+		return {
+			id,
+			axis,
+			position: readGuidePosition(axis, editor.toDesign(point)),
+			discarding: isOverRuler(axis, point)
+		};
+	}
+
+	function startGuideDrag(event: PointerEvent, axis: GuideAxis, id: number | undefined) {
+		if (event.button !== 0 || editor.readerPreview || guideDraft) return;
+		event.preventDefault();
+		event.stopPropagation();
+		if (event.currentTarget instanceof Element) {
+			event.currentTarget.setPointerCapture(event.pointerId);
+		}
+		guidePointerId = event.pointerId;
+		guideDraft = draftGuide(event, axis, id);
+	}
+
+	function updateGuideDrag(event: PointerEvent) {
+		if (!guideDraft || event.pointerId !== guidePointerId) return;
+		guideDraft = draftGuide(event, guideDraft.axis, guideDraft.id);
+	}
+
+	function finishGuideDrag(event: PointerEvent) {
+		if (!guideDraft || event.pointerId !== guidePointerId) return;
+		const draft = draftGuide(event, guideDraft.axis, guideDraft.id);
+		guideDraft = undefined;
+		guidePointerId = undefined;
+		if (draft.id === undefined) {
+			if (!draft.discarding) session.guides = addGuide(session.guides, draft.axis, draft.position);
+			return;
+		}
+		session.guides = draft.discarding
+			? removeGuide(session.guides, draft.id)
+			: moveGuide(session.guides, draft.id, draft.position);
+	}
+
+	function cancelGuideDrag(event: PointerEvent) {
+		if (event.pointerId !== guidePointerId) return;
+		guideDraft = undefined;
+		guidePointerId = undefined;
+	}
+
+	function handlePointerDown(event: PointerEvent) {
+		const guide = findGuideAt(session.guides, event.target);
+		if (guide && event.button === 0) {
+			startGuideDrag(event, guide.axis, guide.id);
+			return;
+		}
+		if (element) interaction.pointerDown(event, element);
+	}
+
+	function handleDoubleClick(event: MouseEvent) {
+		const guide = findGuideAt(session.guides, event.target);
+		if (guide) session.guides = removeGuide(session.guides, guide.id);
+	}
 
 	function openContextMenu(event: MouseEvent) {
 		if (!element || editor.readerPreview) return;
@@ -62,55 +179,104 @@
 	}
 </script>
 
-<div
-	bind:this={element}
-	bind:clientWidth={editor.viewport.width}
-	bind:clientHeight={editor.viewport.height}
-	class={[
-		'viewport',
-		{
-			dots: session.view.dotGrid,
-			grab: interaction.spacePressed || session.tool === 'hand',
-			panning: interaction.panning,
-			placing: interaction.placer !== undefined
-		}
-	]}
-	style:--dot-spacing="{dotSpacing}px"
-	style:--dot-x="{editor.viewport.x}px"
-	style:--dot-y="{editor.viewport.y}px"
-	role="application"
-	aria-label="Canvas"
-	aria-describedby={descriptionId}
-	onpointerdown={(event) => element && interaction.pointerDown(event, element)}
-	onpointermove={(event) => element && interaction.pointerMove(event, element)}
-	onpointerup={(event) => element && interaction.pointerUp(event, element)}
-	onpointercancel={(event) => interaction.pointerCancel(event)}
-	onpointerleave={() => interaction.pointerLeave()}
-	oncontextmenu={openContextMenu}
->
-	<p id={descriptionId} class="visually-hidden">
-		Select elements with the pointer or in the layers panel. Arrow keys move the selection, and the
-		inspector sets exact positions.
-	</p>
-	<span
-		class="artboard-label"
-		style:left="{artboardLabel.position.x}px"
-		style:top="{artboardLabel.position.y - ARTBOARD_LABEL_OFFSET}px"
-	>
-		<strong>{artboardLabel.name}</strong>
-		{artboardLabel.detail}
-	</span>
-	<Stage {editor} resolveMedia={session.resolveMedia} theme={session.view.artboardTheme} />
-	{#if !editor.readerPreview}
-		<SelectionOverlay {editor} {interaction} />
+<svelte:window
+	onpointermove={updateGuideDrag}
+	onpointerup={finishGuideDrag}
+	onpointercancel={cancelGuideDrag}
+/>
+
+<div class={['canvas-area', { 'with-rulers': session.view.rulers }]}>
+	{#if session.view.rulers}
+		<div class="corner" aria-hidden="true"></div>
+		{#each RULER_AXES as axis (axis)}
+			<Ruler
+				{axis}
+				projection={{ origin: rulerOrigin[axis], scale: editor.screenScale }}
+				range={rulerRanges?.[axis]}
+				theme={session.theme}
+				onguidestart={(event: PointerEvent) =>
+					startGuideDrag(event, guideAxisForRuler(axis), undefined)}
+			/>
+		{/each}
 	{/if}
+	<div
+		bind:this={element}
+		bind:clientWidth={editor.viewport.width}
+		bind:clientHeight={editor.viewport.height}
+		class={[
+			'viewport',
+			{
+				dots: session.view.dotGrid,
+				grab: interaction.spacePressed || session.tool === 'hand',
+				panning: interaction.panning,
+				placing: interaction.placer !== undefined
+			}
+		]}
+		style:--dot-spacing="{dotSpacing}px"
+		style:--dot-x="{editor.viewport.x}px"
+		style:--dot-y="{editor.viewport.y}px"
+		role="application"
+		aria-label="Canvas"
+		aria-describedby={descriptionId}
+		onpointerdown={handlePointerDown}
+		ondblclick={handleDoubleClick}
+		onpointermove={(event) => element && interaction.pointerMove(event, element)}
+		onpointerup={(event) => element && interaction.pointerUp(event, element)}
+		onpointercancel={(event) => interaction.pointerCancel(event)}
+		onpointerleave={() => interaction.pointerLeave()}
+		oncontextmenu={openContextMenu}
+	>
+		<p id={descriptionId} class="visually-hidden">
+			Select elements with the pointer or in the layers panel. Arrow keys move the selection, and
+			the inspector sets exact positions.
+		</p>
+		<span
+			class="artboard-label"
+			style:left="{Math.round(artboardLabel.position.x)}px"
+			style:top="{Math.round(artboardLabel.position.y - ARTBOARD_LABEL_OFFSET)}px"
+		>
+			<strong>{artboardLabel.name}</strong>
+			{artboardLabel.detail}
+		</span>
+		<Stage {editor} resolveMedia={session.resolveMedia} theme={session.view.artboardTheme} />
+		{#if !editor.readerPreview}
+			<GuideLayer
+				{editor}
+				guides={session.guides}
+				draft={guideDraft}
+				interactive={guidesInteractive}
+			/>
+			<SelectionOverlay {editor} {interaction} />
+		{/if}
+	</div>
 </div>
 
 <style>
-	.viewport {
-		position: relative;
+	.canvas-area {
+		display: grid;
+		grid-template: 'viewport' minmax(0, 1fr) / minmax(0, 1fr);
 		inline-size: 100%;
 		block-size: 100%;
+	}
+
+	.with-rulers {
+		grid-template:
+			'corner top' var(--studio-ruler-size)
+			'left viewport' minmax(0, 1fr)
+			/ var(--studio-ruler-size) minmax(0, 1fr);
+	}
+
+	.corner {
+		grid-area: corner;
+		z-index: var(--studio-layer-rulers);
+		border-block-end: 1px solid var(--studio-border);
+		border-inline-end: 1px solid var(--studio-border);
+		background-color: var(--studio-chrome);
+	}
+
+	.viewport {
+		position: relative;
+		grid-area: viewport;
 		overflow: hidden;
 		background-color: var(--studio-workspace);
 		touch-action: none;

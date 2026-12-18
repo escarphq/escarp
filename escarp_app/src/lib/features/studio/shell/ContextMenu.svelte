@@ -3,7 +3,7 @@
 	import { getStudioSession, type ContextMenuRequest } from '../session/studio-session.svelte.ts';
 	import MenuList from '../ui/MenuList.svelte';
 	import { separator, type MenuEntry } from '../ui/menu.ts';
-	import { CLIPBOARD_REASON, commandEntry } from './menus.ts';
+	import { commandEntry, duplicateEntry, groupEntry, listClipboardEntries } from './menus.ts';
 
 	interface Props {
 		request: ContextMenuRequest;
@@ -15,17 +15,10 @@
 
 	const entries = $derived.by((): MenuEntry[] => {
 		const entry = (id: string, label?: string) => commandEntry(session, id, { label });
-		const paste: MenuEntry = {
-			kind: 'action',
-			id: 'paste',
-			label: 'Paste',
-			disabled: true,
-			reason: CLIPBOARD_REASON,
-			run: () => {}
-		};
+		const clipboard = listClipboardEntries(session);
 		if (request.targetId === undefined) {
 			return [
-				paste,
+				...clipboard.filter((action) => action.id === 'paste'),
 				separator('canvas-1'),
 				entry('select-all'),
 				separator('canvas-2'),
@@ -33,19 +26,26 @@
 				entry('zoom-actual-size'),
 				separator('canvas-3'),
 				entry('toggle-rulers'),
-				entry('toggle-dot-grid')
+				entry('toggle-dot-grid'),
+				commandEntry(session, 'toggle-grid', { checked: session.editor.gridSnapping }),
+				entry('clear-guides')
 			];
 		}
 		return [
-			entry('delete'),
-			paste,
+			...clipboard,
+			duplicateEntry(session),
 			separator('element-1'),
 			entry('layer-front'),
 			entry('layer-forward'),
 			entry('layer-backward'),
 			entry('layer-back'),
 			separator('element-2'),
-			entry('panel-layers', 'Show in layers')
+			groupEntry(session),
+			separator('element-3'),
+			entry('zoom-to-selection'),
+			{ ...entry('panel-layers', 'Show in layers'), checked: undefined },
+			separator('element-4'),
+			entry('delete')
 		];
 	});
 
@@ -60,7 +60,7 @@
 
 <MenuList
 	{entries}
-	label="Context menu"
+	label={request.targetId === undefined ? 'Canvas' : 'Selection'}
 	x={request.x}
 	y={request.y}
 	alignRight={request.x}

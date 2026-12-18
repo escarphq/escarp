@@ -4,11 +4,13 @@ import type { StudioSession } from '../session/studio-session.svelte.ts';
 import { separator, type MenuAction, type MenuDefinition, type MenuEntry } from '../ui/menu.ts';
 
 export const CLIPBOARD_REASON = 'Copy and paste arrive with the clipboard format for documents.';
+export const DUPLICATE_REASON = 'Duplicating arrives with the clipboard format for documents.';
+export const GROUP_REASON = 'Groups arrive with layout containers.';
 
 export function commandEntry(
 	session: StudioSession,
 	id: string,
-	overrides: Partial<Pick<MenuAction, 'label' | 'icon'>> = {}
+	overrides: Partial<Pick<MenuAction, 'label' | 'icon' | 'checked'>> = {}
 ): MenuAction {
 	const command = session.commands.get(id);
 	if (!command) throw new Error(`Unknown Studio command: ${id}`);
@@ -19,7 +21,7 @@ export function commandEntry(
 		label: overrides.label ?? command.label,
 		icon: overrides.icon,
 		shortcut: session.commands.shortcut(id),
-		checked: command.isActive?.(),
+		checked: overrides.checked ?? command.isActive?.(),
 		disabled: !available,
 		reason: available ? undefined : command.unavailableReason?.(),
 		run: () => session.commands.run(id)
@@ -28,6 +30,26 @@ export function commandEntry(
 
 function unavailable(id: string, label: string, reason: string, shortcut?: string): MenuAction {
 	return { kind: 'action', id, label, shortcut, disabled: true, reason, run: () => {} };
+}
+
+function modShortcut(session: StudioSession, key: string): string {
+	return session.apple ? `⌘${key}` : `Ctrl+${key}`;
+}
+
+export function listClipboardEntries(session: StudioSession): MenuAction[] {
+	return [
+		unavailable('cut', 'Cut', CLIPBOARD_REASON, modShortcut(session, 'X')),
+		unavailable('copy', 'Copy', CLIPBOARD_REASON, modShortcut(session, 'C')),
+		unavailable('paste', 'Paste', CLIPBOARD_REASON, modShortcut(session, 'V'))
+	];
+}
+
+export function duplicateEntry(session: StudioSession): MenuAction {
+	return unavailable('duplicate', 'Duplicate', DUPLICATE_REASON, modShortcut(session, 'D'));
+}
+
+export function groupEntry(session: StudioSession): MenuAction {
+	return unavailable('group', 'Group selection', GROUP_REASON, modShortcut(session, 'G'));
 }
 
 function historyLabel(prefix: string, label: string | undefined): string {
@@ -41,8 +63,8 @@ export interface MenuNavigation {
 
 export function createMenus(session: StudioSession, navigation: MenuNavigation): MenuDefinition[] {
 	const entry = (id: string, label?: string) => commandEntry(session, id, { label });
-	const { store } = session.editor;
-	const mod = session.apple ? '⌘' : 'Ctrl+';
+	const { editor } = session;
+	const { store } = editor;
 
 	return [
 		{
@@ -77,9 +99,8 @@ export function createMenus(session: StudioSession, navigation: MenuNavigation):
 				entry('undo', historyLabel('Undo', store.undoLabel)),
 				entry('redo', historyLabel('Redo', store.redoLabel)),
 				separator('edit-1'),
-				unavailable('cut', 'Cut', CLIPBOARD_REASON, `${mod}X`),
-				unavailable('copy', 'Copy', CLIPBOARD_REASON, `${mod}C`),
-				unavailable('paste', 'Paste', CLIPBOARD_REASON, `${mod}V`),
+				...listClipboardEntries(session),
+				duplicateEntry(session),
 				entry('delete'),
 				separator('edit-2'),
 				entry('select-all'),
@@ -93,11 +114,12 @@ export function createMenus(session: StudioSession, navigation: MenuNavigation):
 				entry('zoom-in'),
 				entry('zoom-out'),
 				entry('zoom-to-fit'),
+				entry('zoom-to-selection'),
 				entry('zoom-actual-size'),
 				separator('view-1'),
 				entry('toggle-rulers'),
 				entry('toggle-dot-grid'),
-				entry('toggle-grid'),
+				commandEntry(session, 'toggle-grid', { checked: editor.gridSnapping }),
 				entry('clear-guides'),
 				separator('view-2'),
 				{
@@ -110,7 +132,7 @@ export function createMenus(session: StudioSession, navigation: MenuNavigation):
 						entry('breakpoint-compact')
 					]
 				},
-				entry('toggle-reader-preview'),
+				commandEntry(session, 'toggle-reader-preview', { checked: editor.readerPreview }),
 				separator('view-3'),
 				entry('toggle-left-panel'),
 				entry('toggle-inspector'),
@@ -142,7 +164,9 @@ export function createMenus(session: StudioSession, navigation: MenuNavigation):
 				entry('layer-front'),
 				entry('layer-forward'),
 				entry('layer-backward'),
-				entry('layer-back')
+				entry('layer-back'),
+				separator('arrange-1'),
+				groupEntry(session)
 			]
 		},
 		{
