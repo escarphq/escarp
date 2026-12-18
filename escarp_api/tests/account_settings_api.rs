@@ -1030,7 +1030,7 @@ async fn derives_the_bot_badge_for_bot_identities(pool: PgPool) {
 }
 
 #[sqlx::test(migrations = "../migrations")]
-async fn badges_grant_no_access_to_other_accounts(pool: PgPool) {
+async fn badges_grant_no_permissions_or_access_to_other_accounts(pool: PgPool) {
     let app = TestApp::new(pool);
     let jane = app.register_verified("jane", "jane@example.com").await;
     app.register_verified("john", "john@example.com").await;
@@ -1057,8 +1057,28 @@ async fn badges_grant_no_access_to_other_accounts(pool: PgPool) {
         )
         .await;
     let account = app.get("/api/v1/account", &jane_session).await;
+    let permissions = app.get("/api/v1/account/permissions", &jane_session).await;
+    let create_role = app
+        .mutate(
+            Method::POST,
+            "/api/v1/roles",
+            &jane_session,
+            Some(&json!({ "name": "Badge holders" })),
+        )
+        .await;
 
     assert_eq!(revoke_foreign.status, StatusCode::NOT_FOUND);
+    assert_eq!(permissions.status, StatusCode::OK);
+    assert_eq!(permissions.body["roles"], json!([]));
+    assert_eq!(permissions.body["permissions"], json!([]));
+    for path in ["/api/v1/roles", "/api/v1/audit-log"] {
+        assert_eq!(
+            app.get(path, &jane_session).await.status,
+            StatusCode::FORBIDDEN,
+            "{path}"
+        );
+    }
+    assert_eq!(create_role.status, StatusCode::FORBIDDEN);
     assert_eq!(
         app.get("/api/v1/account", &john_session).await.status,
         StatusCode::OK
