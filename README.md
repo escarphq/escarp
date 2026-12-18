@@ -1,9 +1,27 @@
 # Escarp
 
 Escarp is an independent, open-source encyclopedia built around accessibility,
-creative freedom, transparency and the preservation of knowledge.
+creative freedom, transparency and the preservation of knowledge. Every
+documentable subject deserves a place, without artificial notability
+requirements.
 
-The project is in early development. No product features are available yet.
+## Status
+
+Escarp is in early development. No encyclopedia features are available yet.
+
+Implemented:
+
+- API service with configuration, structured logging and health endpoints
+- PostgreSQL connection with migrations applied at startup
+- Web application foundation with shared design tokens
+- Docker Compose development environment and CI
+
+Planned:
+
+- Articles with transparent revision history
+- Visual article editor with collaborative editing
+- Public, documented REST API for third-party developers
+- Self-hosting support
 
 ## Repository
 
