@@ -406,10 +406,10 @@ docker compose exec api escarp_api grant-administrator <username>
 ```
 
 If other accounts also hold the `Administrator` role, the command refuses to
-change it. Remove the role from those accounts with
-`DELETE /api/v1/identities/{identity_id}/roles/{role_id}`, run the command, and
-assign the role to them again with
-`PUT /api/v1/identities/{identity_id}/roles/{role_id}`.
+change it and the role keeps its current permissions. Adding new permissions to
+a role held by several administrators needs a controlled migration step that is
+planned and reviewed separately for the installation; there is no general
+procedure for it yet.
 
 ## Backup and restore
 
