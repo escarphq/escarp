@@ -412,7 +412,7 @@ fn validates_layouts() {
             json!({ "mode": "free", "width": width, "height": height });
         assert!(Document::from_value(document).is_ok());
     }
-    let unknown_mode = with_layout(json!({ "mode": "auto", "width": "anything" }));
+    let unknown_mode = with_layout(json!({ "mode": "stack", "width": "anything" }));
     assert!(Document::from_value(unknown_mode).is_ok());
 }
 

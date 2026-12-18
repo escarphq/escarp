@@ -10,7 +10,7 @@ const HIDDEN: &str = "00000000-0000-7000-8000-000000000101";
 const HIDDEN_PARAGRAPH: &str = "00000000-0000-7000-8000-000000000102";
 
 fn with_hidden_node(mut document: Value, hidden: Value) -> Value {
-    document["nodes"][GROUP] = json!({ "type": "group", "children": [HIDDEN] });
+    document["nodes"][GROUP] = json!({ "type": "cluster", "children": [HIDDEN] });
     document["nodes"][HIDDEN] = hidden;
     document["nodes"][ARTICLE]["children"]
         .as_array_mut()
@@ -92,7 +92,7 @@ fn applies_tree_rules_to_children_of_unknown_nodes() {
     let mut orphan_group = with_hidden_node(article(), hidden_paragraph(json!([])));
     orphan_group["nodes"][ARTICLE]["children"] =
         json!([TITLE, INTRO, HISTORY, FIGURE, FACTS, SHAPE]);
-    let mut cycle = with_hidden_node(article(), json!({ "type": "group", "children": [GROUP] }));
+    let mut cycle = with_hidden_node(article(), json!({ "type": "cluster", "children": [GROUP] }));
     cycle["nodes"][ARTICLE]["children"] = json!([TITLE, INTRO, HISTORY, FIGURE, FACTS, SHAPE]);
 
     assert_eq!(rejection(shared_child), ErrorCode::MultipleParents);
