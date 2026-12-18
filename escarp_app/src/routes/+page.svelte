@@ -10,7 +10,6 @@
 		type ThemePreference
 	} from '#lib/styles/theme.ts';
 
-	// Server and hydration render the system default; the stored choice is applied in app.html.
 	let theme = $state<ThemePreference>('system');
 
 	onMount(() => {
