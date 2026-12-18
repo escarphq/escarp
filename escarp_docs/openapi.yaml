@@ -930,8 +930,9 @@ paths:
         "409":
           description: >
             The slug is taken (`slug_taken`), or a figure references media of
-            the author that is still being processed (`media_not_ready`, with
-            `details.media_id`).
+            the author that is still being processed (`media_not_ready`) or
+            not released for publication (`media_not_released`), with the
+            media in `details.media_id`.
           content:
             application/json:
               schema:
@@ -1032,8 +1033,9 @@ paths:
       description: >
         Publishes a new revision on top of `base_revision_id`, which must be
         the current revision of the article. Unknown content is only accepted
-        unchanged from the base revision. Ready, unpublished media of the
-        author that a figure references is published with the revision.
+        unchanged from the base revision. Unpublished media of the author that
+        a figure references must be released for publication; it is published
+        with the revision.
       tags: [articles]
       security:
         - sessionCookie: []
@@ -1082,8 +1084,9 @@ paths:
             The base revision is not the current revision
             (`revision_conflict`, with the current revision in
             `details.head_revision_id`), or a figure references media of the
-            author that is still being processed (`media_not_ready`, with
-            `details.media_id`).
+            author that is still being processed (`media_not_ready`) or not
+            released for publication (`media_not_released`), with the media
+            in `details.media_id`.
           content:
             application/json:
               schema:
@@ -1352,8 +1355,8 @@ paths:
         Uploads a JPEG, PNG or WebP image as the raw request body. The
         `Content-Type` header must name the format, and the file content must
         match it. The media is processed in the background and stays private
-        to the uploader until an article revision that references it is
-        published. Send `Content-Length`; uploads without it reserve the
+        to the uploader until the uploader releases it for publication and an
+        article revision that references it is published. Send `Content-Length`; uploads without it reserve the
         maximum upload size against the quota while they run.
       tags: [media]
       security:
@@ -1472,7 +1475,8 @@ paths:
       description: >
         Changes the description, creator, source and license of unpublished
         media of the account. Omitted fields keep their value; an empty string
-        clears a field. Attribution is frozen once the media is published.
+        clears a field. Attribution cannot change while the media is released
+        for publication or once it is published.
       tags: [media]
       security:
         - sessionCookie: []
@@ -1499,11 +1503,7 @@ paths:
                   description: An `http` or `https` URL, or an empty string.
                 license:
                   type: string
-                  maxLength: 200
-                license_url:
-                  type: string
-                  maxLength: 2000
-                  description: An `http` or `https` URL, or an empty string.
+                  enum: ["", CC0-1.0, CC-BY-4.0, CC-BY-SA-4.0, public-domain]
       responses:
         "200":
           description: The updated media.
@@ -1523,6 +1523,74 @@ paths:
             application/json:
               schema:
                 $ref: "#/components/schemas/Error"
+        "401":
+          $ref: "#/components/responses/Unauthenticated"
+        "403":
+          $ref: "#/components/responses/CsrfTokenInvalid"
+        "404":
+          $ref: "#/components/responses/NotFound"
+        "409":
+          description: >
+            The media is released for publication (`media_released`) or
+            already published (`media_published`).
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+        "410":
+          $ref: "#/components/responses/MediaRemoved"
+  /api/v1/media/{media_id}/release:
+    post:
+      operationId: releaseMedia
+      summary: Release media for publication
+      description: >
+        Marks ready media of the account as approved for publication. The
+        media stays private; it becomes public only when an article revision
+        that references it is published. Requires a supported license, a
+        creator for `CC-BY-4.0` and `CC-BY-SA-4.0`, and a source for
+        `public-domain`. Releasing released media changes nothing.
+      tags: [media]
+      security:
+        - sessionCookie: []
+          csrfToken: []
+      parameters:
+        - $ref: "#/components/parameters/MediaId"
+      responses:
+        "200":
+          $ref: "#/components/responses/OwnMedia"
+        "401":
+          $ref: "#/components/responses/Unauthenticated"
+        "403":
+          $ref: "#/components/responses/CsrfTokenInvalid"
+        "404":
+          $ref: "#/components/responses/NotFound"
+        "409":
+          description: >
+            The media cannot be released. Codes: `media_not_ready`,
+            `media_license_required`, `media_attribution_required` with the
+            missing field in `details.field`.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+        "410":
+          $ref: "#/components/responses/MediaRemoved"
+    delete:
+      operationId: withdrawMediaRelease
+      summary: Withdraw the release of media
+      description: >
+        Withdraws the release of unpublished media, so that its attribution
+        can change again and no revision publishes it. Withdrawing an
+        unreleased media changes nothing.
+      tags: [media]
+      security:
+        - sessionCookie: []
+          csrfToken: []
+      parameters:
+        - $ref: "#/components/parameters/MediaId"
+      responses:
+        "200":
+          $ref: "#/components/responses/OwnMedia"
         "401":
           $ref: "#/components/responses/Unauthenticated"
         "403":
@@ -1592,7 +1660,8 @@ paths:
       summary: Remove media
       description: >
         Stops delivering media, for example after a copyright or privacy
-        complaint. Requires `media.remove` and is recorded in the audit log.
+        complaint. Requires `media.remove`, checked again in the same
+        transaction as the removal, and is recorded in the audit log.
         Revisions keep their reference, and repeating the request changes
         nothing.
       tags: [media]
@@ -2021,7 +2090,7 @@ components:
       type: object
       required:
         [id, status, visibility, content_type, byte_size, sha256, width, height,
-         attribution, failure, created_at, published_at, variants]
+         attribution, failure, created_at, released_at, published_at, variants]
       properties:
         id:
           type: string
@@ -2056,6 +2125,10 @@ components:
         created_at:
           type: string
           format: date-time
+        released_at:
+          type: [string, "null"]
+          format: date-time
+          description: When the uploader released the media for publication.
         published_at:
           type: [string, "null"]
           format: date-time
@@ -2076,10 +2149,14 @@ components:
           type: [string, "null"]
           format: uri
         license:
-          type: string
+          type: [string, "null"]
+          description: >
+            A supported license key: `CC0-1.0`, `CC-BY-4.0`, `CC-BY-SA-4.0` or
+            `public-domain`.
         license_url:
           type: [string, "null"]
           format: uri
+          description: Canonical URL of the license, derived from its key.
     MediaVariantName:
       type: string
       enum: [small, medium, large]
@@ -2319,6 +2396,15 @@ components:
         application/json:
           schema:
             $ref: "#/components/schemas/Error"
+    OwnMedia:
+      description: The media of the account.
+      headers:
+        Cache-Control:
+          $ref: "#/components/headers/NoStore"
+      content:
+        application/json:
+          schema:
+            $ref: "#/components/schemas/MediaResponse"
     MediaRemoved:
       description: >
         The media was removed and is no longer delivered. Code:
