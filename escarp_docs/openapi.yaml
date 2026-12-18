@@ -1392,7 +1392,20 @@ paths:
         "404":
           $ref: "#/components/responses/NotFound"
         "409":
-          $ref: "#/components/responses/DraftPublished"
+          description: >
+            The draft was published (`draft_published`, with
+            `details.article_id` and `details.revision_id`), or it contains a
+            newer schema version (`unsupported_schema_version`) or content
+            that this server version cannot read (`unsupported_document`),
+            for example after a rollback. Such drafts stay unchanged and can
+            still be listed, overwritten or deleted.
+          headers:
+            Cache-Control:
+              $ref: "#/components/headers/NoStore"
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
         "503":
           $ref: "#/components/responses/DraftDocumentsBusy"
     put:
@@ -1522,8 +1535,8 @@ paths:
         content, media and limit rules of publishing directly. A failed
         publication keeps the draft unchanged. Repeating a successful request
         with the same `version` and `summary` returns the original result
-        without publishing again, for 7 days; a different request gets
-        `draft_published`.
+        without publishing again, for 7 days, even when the publishing limit
+        is exhausted; a different request gets `draft_published`.
       tags: [drafts]
       security:
         - sessionCookie: []
@@ -1564,7 +1577,9 @@ paths:
         "409":
           description: >
             The draft has a newer version (`draft_conflict`), was published by
-            a different request (`draft_published`), its base revision is no
+            a different request (`draft_published`), cannot be read by this
+            server version (`unsupported_schema_version`,
+            `unsupported_document`), its base revision is no
             longer current (`revision_conflict`, with
             `details.head_revision_id`), the slug is taken (`slug_taken`), or
             referenced media is not ready (`media_not_ready`) or not released
@@ -2874,17 +2889,6 @@ components:
       headers:
         Retry-After:
           $ref: "#/components/headers/RetryAfter"
-        Cache-Control:
-          $ref: "#/components/headers/NoStore"
-      content:
-        application/json:
-          schema:
-            $ref: "#/components/schemas/Error"
-    DraftPublished:
-      description: >
-        The draft was published and no longer exists. Code: `draft_published`,
-        with the result in `details.article_id` and `details.revision_id`.
-      headers:
         Cache-Control:
           $ref: "#/components/headers/NoStore"
       content:
