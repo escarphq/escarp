@@ -13,6 +13,7 @@ export interface History {
 	past: readonly HistoryEntry[];
 	future: readonly HistoryEntry[];
 	openEntry: HistoryEntry | undefined;
+	trimmed: boolean;
 }
 
 export interface HistoryLimits {
@@ -20,7 +21,12 @@ export interface HistoryLimits {
 	coalesceWindow: number;
 }
 
-export const EMPTY_HISTORY: History = { past: [], future: [], openEntry: undefined };
+export const EMPTY_HISTORY: History = {
+	past: [],
+	future: [],
+	openEntry: undefined,
+	trimmed: false
+};
 
 function canCoalesce(previous: HistoryEntry, entry: HistoryEntry, window: number) {
 	return (
@@ -57,7 +63,12 @@ export function recordHistoryEntry(
 		canCoalesce(previous, entry, limits.coalesceWindow);
 	const recorded = coalesce ? mergeEntries(previous, entry) : entry;
 	const past = coalesce ? [...history.past.slice(0, -1), recorded] : [...history.past, recorded];
-	return { past: past.slice(-limits.maxEntries), future: [], openEntry: recorded };
+	return {
+		past: past.slice(-limits.maxEntries),
+		future: [],
+		openEntry: recorded,
+		trimmed: history.trimmed || past.length > limits.maxEntries
+	};
 }
 
 export function takeUndoEntry(
@@ -70,7 +81,8 @@ export function takeUndoEntry(
 		history: {
 			past: history.past.slice(0, -1),
 			future: [...history.future, entry],
-			openEntry: undefined
+			openEntry: undefined,
+			trimmed: history.trimmed
 		}
 	};
 }
@@ -85,7 +97,12 @@ export function takeRedoEntry(
 		history: {
 			past: [...history.past, entry],
 			future: history.future.slice(0, -1),
-			openEntry: undefined
+			openEntry: undefined,
+			trimmed: history.trimmed
 		}
 	};
+}
+
+export function isAtOrigin(history: History): boolean {
+	return history.past.length === 0 && !history.trimmed;
 }

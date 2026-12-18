@@ -4,14 +4,6 @@ import { toPlainText } from '#lib/features/documents/content.ts';
 import type { DocumentTree } from '#lib/features/documents/tree.ts';
 import type { ArticleDocument, NodeId } from '#lib/features/documents/types.ts';
 
-export type StudioDocumentKind = 'article' | 'profile';
-
-export interface StudioDocumentInfo {
-	slug: string;
-	title: string;
-	kind: StudioDocumentKind;
-}
-
 export interface PlainTitle {
 	text: string;
 	editable: boolean;

@@ -2,6 +2,7 @@
 
 import { createContext } from 'svelte';
 import { setNodeField } from '#lib/features/documents/operations.ts';
+import type { PublishedArticle } from '#lib/features/articles/api.ts';
 import type { ArticleDocument, Breakpoint, NodeId } from '#lib/features/documents/types.ts';
 import type { MediaResolver } from '#lib/features/reader/media.ts';
 import { CommandRegistry, isApplePlatform } from '../core/commands.ts';
@@ -12,12 +13,7 @@ import { createCanvasCommands } from '../canvas/commands.ts';
 import { CanvasInteraction } from '../canvas/interaction.svelte.ts';
 import { createStudioCommands } from './studio-commands.ts';
 import { findTool, type ToolId } from './tools.ts';
-import {
-	describePlainTitle,
-	findTitleHeading,
-	type PlainTitle,
-	type StudioDocumentInfo
-} from './document-info.ts';
+import { describePlainTitle, findTitleHeading, type PlainTitle } from './document-info.ts';
 
 export { BREAKPOINT_LABELS };
 
@@ -69,21 +65,17 @@ function readStoredTheme(): StudioTheme {
 }
 
 export interface StudioSessionOptions {
-	slug: string;
-	document: ArticleDocument;
+	article: PublishedArticle;
 	resolveMedia: MediaResolver;
-	availableDocuments: readonly StudioDocumentInfo[];
 }
 
 export class StudioSession {
-	readonly slug: string;
+	readonly article: PublishedArticle;
 	readonly editor: CanvasEditor;
 	readonly interaction: CanvasInteraction;
 	readonly commands: CommandRegistry;
 	readonly resolveMedia: MediaResolver;
-	readonly availableDocuments: readonly StudioDocumentInfo[];
 	readonly apple = isApplePlatform();
-	readonly #initialDocument: ArticleDocument;
 
 	tool = $state<ToolId>('select');
 	theme = $state<StudioTheme>('dark');
@@ -99,18 +91,21 @@ export class StudioSession {
 	guides = $state.raw<readonly Guide[]>([]);
 	contextMenu = $state.raw<ContextMenuRequest | undefined>();
 	shortcutsOpen = $state(false);
+	openArticleOpen = $state(false);
 
 	constructor(options: StudioSessionOptions) {
-		this.slug = options.slug;
+		this.article = options.article;
 		this.resolveMedia = options.resolveMedia;
-		this.availableDocuments = options.availableDocuments;
-		this.#initialDocument = options.document;
-		this.editor = new CanvasEditor(options.document);
+		this.editor = new CanvasEditor(options.article.document);
 		this.interaction = new CanvasInteraction(this.editor, () => this.guides);
 		this.commands = new CommandRegistry(
 			[...createCanvasCommands(this.editor), ...createStudioCommands(this)],
 			this.apple
 		);
+	}
+
+	get slug(): string {
+		return this.article.slug;
 	}
 
 	get document(): ArticleDocument {
@@ -126,7 +121,7 @@ export class StudioSession {
 	}
 
 	get dirty(): boolean {
-		return this.editor.store.committedDocument !== this.#initialDocument;
+		return this.editor.store.changed;
 	}
 
 	restoreTheme() {
