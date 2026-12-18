@@ -6,10 +6,12 @@ export type ApiFailure =
 
 export type ApiResult = { ok: true; body: unknown } | { ok: false; failure: ApiFailure };
 
-type ApiPath = `/api/v1/${string}`;
+export type ApiPath = `/api/v1/${string}`;
+
+type ApiMethod = 'GET' | 'POST' | 'PUT' | 'PATCH' | 'DELETE';
 
 interface ApiRequest {
-	method: 'GET' | 'POST';
+	method: ApiMethod;
 	payload?: unknown;
 	headers?: Record<string, string>;
 }
@@ -26,6 +28,15 @@ export function postApiJson(
 	headers?: Record<string, string>
 ): Promise<ApiResult> {
 	return sendApiRequest(path, { method: 'POST', payload, headers });
+}
+
+export function sendApiJson(
+	method: Exclude<ApiMethod, 'GET'>,
+	path: ApiPath,
+	payload?: unknown,
+	headers?: Record<string, string>
+): Promise<ApiResult> {
+	return sendApiRequest(path, { method, payload, headers });
 }
 
 async function sendApiRequest(path: ApiPath, request: ApiRequest): Promise<ApiResult> {
@@ -77,4 +88,8 @@ function readRetryAfterSeconds(headers: Headers): number | null {
 	const value = headers.get('Retry-After');
 	if (value === null || !/^\d+$/.test(value.trim())) return null;
 	return Number.parseInt(value, 10);
+}
+
+export function isRecord(value: unknown): value is Record<string, unknown> {
+	return typeof value === 'object' && value !== null;
 }
