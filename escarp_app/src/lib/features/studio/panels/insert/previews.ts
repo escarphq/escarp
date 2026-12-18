@@ -20,10 +20,16 @@ export type PreviewMark =
 	| (MarkStyle & { kind: 'line'; x1: number; y1: number; x2: number; y2: number })
 	| (MarkStyle & { kind: 'path'; d: string });
 
-export const PREVIEW_WIDTH = 96;
-export const PREVIEW_HEIGHT = 56;
+export const PREVIEW_VIEW_BOX = { x: 10, y: 4, width: 76, height: 48 } as const;
 
+const FRAME = { left: 16, top: 8, width: 64, height: 40 } as const;
+const FRAME_RIGHT = FRAME.left + FRAME.width;
+const FRAME_BOTTOM = FRAME.top + FRAME.height;
+const CENTER_X = PREVIEW_VIEW_BOX.x + PREVIEW_VIEW_BOX.width / 2;
+const CENTER_Y = PREVIEW_VIEW_BOX.y + PREVIEW_VIEW_BOX.height / 2;
+const FRAME_RADIUS = 2;
 const BAR_HEIGHT = 3;
+const LINE_GAP = 7;
 
 function box(
 	x: number,
@@ -34,6 +40,13 @@ function box(
 	options: { radius?: number; dashed?: boolean } = {}
 ): PreviewMark {
 	return { kind: 'rect', x, y, width, height, tone, radius: options.radius ?? 1, ...options };
+}
+
+function frame(tone: PreviewTone, options: { dashed?: boolean } = {}): PreviewMark {
+	return box(FRAME.left, FRAME.top, FRAME.width, FRAME.height, tone, {
+		radius: FRAME_RADIUS,
+		...options
+	});
 }
 
 function bar(x: number, y: number, width: number, tone: PreviewTone = 'ink'): PreviewMark {
@@ -59,131 +72,146 @@ function path(d: string, tone: PreviewTone): PreviewMark {
 	return { kind: 'path', d, tone };
 }
 
-function waveform(heights: readonly number[]): PreviewMark[] {
-	const center = 28;
-	const left = 21;
-	const step = 5;
+function centeredRow(count: number, width: number, gap: number): number[] {
+	const total = count * width + (count - 1) * gap;
+	const left = CENTER_X - total / 2;
+	return Array.from({ length: count }, (_, index) => left + index * (width + gap));
+}
+
+function waveform(): PreviewMark[] {
+	const heights = [6, 10, 16, 12, 22, 30, 24, 30, 22, 12, 16, 10, 6];
 	const width = 2;
-	return heights.map((height, index) =>
-		box(left + index * step, center - height / 2, width, height, 'ink', { radius: width / 2 })
+	const gap = 2.5;
+	return centeredRow(heights.length, width, gap).map((x, index) =>
+		box(x, CENTER_Y - heights[index] / 2, width, heights[index], 'ink-strong', {
+			radius: width / 2
+		})
 	);
 }
 
-function chartBars(): PreviewMark[] {
+function chart(): PreviewMark[] {
 	const heights = [12, 22, 16, 28, 20];
-	const baseline = 44;
-	const left = 23;
-	const step = 11;
-	const width = 7;
-	return heights.map((height, index) =>
-		box(left + index * step, baseline - height, width, height, 'ink')
+	const baseline = FRAME_BOTTOM - 4;
+	const axisLeft = FRAME.left + 2;
+	const axisRight = FRAME_RIGHT - 2;
+	return [
+		...centeredRow(heights.length, 7, 4).map((x, index) =>
+			box(x, baseline - heights[index], 7, heights[index], 'ink', { radius: 1 })
+		),
+		line(axisLeft, baseline, axisRight, baseline, 'line-strong'),
+		line(axisLeft, FRAME.top + 2, axisLeft, baseline)
+	];
+}
+
+function timeline(): PreviewMark[] {
+	const dots = centeredRow(4, 0, 17);
+	const labelWidth = 14;
+	return [
+		line(FRAME.left, CENTER_Y, FRAME_RIGHT, CENTER_Y, 'line-strong'),
+		...dots.flatMap((x, index) => [
+			dot(x, CENTER_Y, 3, index === 0 ? 'ink-strong' : 'ink'),
+			bar(
+				x - labelWidth / 2,
+				index % 2 === 0 ? CENTER_Y - 11 : CENTER_Y + 8,
+				labelWidth,
+				index === 0 ? 'ink-strong' : 'ink'
+			)
+		])
+	];
+}
+
+function textLines(left: number, top: number, widths: readonly number[]): PreviewMark[] {
+	return widths.map((width, index) =>
+		bar(left, top + index * LINE_GAP, width, index === 0 ? 'ink-strong' : 'ink')
 	);
 }
 
 const BLOCK_PREVIEWS: Readonly<Record<string, readonly PreviewMark[]>> = {
 	image: [
-		box(18, 8, 60, 40, 'shade', { radius: 2 }),
-		dot(64, 18, 4, 'ink'),
-		path('M18 44 L36 26 L48 38 L56 31 L78 46 L78 48 L18 48 Z', 'ink')
+		frame('shade'),
+		dot(68, 18, 4, 'ink'),
+		path('M16 46 L33 28 L44 39 L52 32 L80 46 L80 48 L16 48 Z', 'ink')
 	],
 	video: [
-		box(18, 8, 60, 40, 'shade', { radius: 2 }),
-		path('M43 19 L55 26 L43 33 Z', 'ink-strong'),
-		line(24, 42, 72, 42),
-		line(24, 42, 42, 42, 'line-strong'),
-		dot(42, 42, 2, 'ink-strong')
+		frame('shade'),
+		path('M44 19 L54 25.5 L44 32 Z', 'ink-strong'),
+		line(22, 41, 74, 41),
+		line(22, 41, 40, 41, 'line-strong'),
+		dot(40, 41, 2, 'ink-strong')
 	],
-	audio: waveform([4, 10, 18, 8, 24, 14, 6, 20, 26, 12, 16, 6, 10, 4]),
+	audio: waveform(),
 	facts: [
-		box(22, 6, 52, 44, 'line', { radius: 2 }),
-		bar(28, 12, 22, 'ink-strong'),
-		bar(28, 22, 12),
-		bar(44, 22, 24),
-		line(28, 29, 68, 29),
-		bar(28, 33, 12),
-		bar(44, 33, 18),
-		line(28, 40, 68, 40),
-		bar(28, 44, 12),
-		bar(44, 44, 22)
+		box(22, FRAME.top, 52, FRAME.height, 'line', { radius: FRAME_RADIUS }),
+		bar(28, 13, 22, 'ink-strong'),
+		...[22, 31, 40].flatMap((y, index) => [
+			bar(28, y, 12),
+			bar(44, y, [24, 18, 22][index]),
+			...(index < 2 ? [line(28, y + 6, 68, y + 6)] : [])
+		])
 	],
 	table: [
-		box(16, 8, 64, 10, 'shade', { radius: 0 }),
-		box(16, 8, 64, 40, 'line', { radius: 2 }),
-		line(16, 18, 80, 18),
-		line(16, 28, 80, 28),
-		line(16, 38, 80, 38),
-		line(37, 8, 37, 48),
-		line(59, 8, 59, 48)
+		box(FRAME.left, FRAME.top, FRAME.width, 10, 'shade', { radius: 0 }),
+		frame('line'),
+		line(FRAME.left, 18, FRAME_RIGHT, 18),
+		line(FRAME.left, 28, FRAME_RIGHT, 28),
+		line(FRAME.left, 38, FRAME_RIGHT, 38),
+		line(37, FRAME.top, 37, FRAME_BOTTOM),
+		line(59, FRAME.top, 59, FRAME_BOTTOM)
 	],
-	chart: [...chartBars(), line(18, 44, 78, 44, 'line-strong'), line(18, 10, 18, 44)],
+	chart: chart(),
 	map: [
-		box(16, 8, 64, 40, 'line', { radius: 2 }),
+		frame('line'),
 		path(
-			'M24 30 C24 20 34 15 42 18 C49 20 54 14 63 16 C72 18 74 28 69 35 C64 42 53 39 46 42 C37 46 24 40 24 30 Z',
+			'M24 30 C24 21 33 16 41 18 C48 20 54 14 63 16 C72 18 74 28 69 35 C64 42 53 39 46 42 C37 46 24 39 24 30 Z',
 			'shade'
 		),
-		path('M42 18 C45 26 52 28 58 34', 'line'),
-		dot(56, 27, 3, 'ink-strong')
+		{ kind: 'circle', x: 54, y: 26, radius: 6, tone: 'line-strong' },
+		dot(54, 26, 2.5, 'ink-strong')
 	],
-	timeline: [
-		line(14, 30, 82, 30, 'line-strong'),
-		dot(22, 30, 3, 'ink-strong'),
-		dot(41, 30, 3, 'ink'),
-		dot(60, 30, 3, 'ink'),
-		dot(76, 30, 3, 'ink-strong'),
-		bar(16, 18, 12),
-		bar(35, 38, 14),
-		bar(54, 18, 12),
-		bar(68, 38, 14)
-	],
+	timeline: timeline(),
 	formula: [
-		path('M20 16 H32 M20 16 L27 28 L20 40 H32', 'line-strong'),
-		line(38, 25, 46, 25, 'line-strong'),
-		line(38, 31, 46, 31, 'line-strong'),
-		bar(58, 17, 16, 'ink'),
-		line(52, 28, 80, 28, 'line-strong'),
-		bar(55, 36, 22, 'ink')
+		path('M31 18 H21 L27 28 L21 38 H31', 'line-strong'),
+		line(37, 25, 45, 25, 'line-strong'),
+		line(37, 31, 45, 31, 'line-strong'),
+		bar(53, 20, 20),
+		line(51, 28, 75, 28, 'line-strong'),
+		bar(55, 33, 16)
 	],
 	code: [
-		box(16, 8, 64, 40, 'shade', { radius: 2 }),
-		bar(22, 15, 18, 'ink-strong'),
-		bar(28, 22, 30),
-		bar(28, 29, 22),
-		bar(34, 36, 16),
-		bar(22, 42, 8, 'ink-strong')
+		frame('shade'),
+		...[13, 20, 27, 34, 41].map((y) => bar(21, y, 3, 'ink')),
+		bar(28, 13, 20, 'ink-strong'),
+		bar(34, 20, 28),
+		bar(34, 27, 20),
+		bar(40, 34, 14),
+		bar(28, 41, 8, 'ink-strong')
 	],
 	group: [
-		box(16, 8, 64, 40, 'line', { radius: 2, dashed: true }),
-		box(23, 14, 28, 20, 'shade', { radius: 2 }),
-		dot(60, 32, 10, 'shade'),
-		bar(23, 39, 20)
+		frame('line', { dashed: true }),
+		box(25, 15, 26, 20, 'ink', { radius: 2 }),
+		dot(59, 31, 10, 'shade')
 	],
 	columns: [
-		box(16, 10, 30, 36, 'shade', { radius: 2 }),
-		box(50, 10, 30, 36, 'shade', { radius: 2 }),
-		bar(21, 16, 16, 'ink-strong'),
-		bar(21, 23, 20),
-		bar(21, 29, 14),
-		bar(55, 16, 16, 'ink-strong'),
-		bar(55, 23, 20),
-		bar(55, 29, 14)
+		box(FRAME.left, FRAME.top, 30, FRAME.height, 'shade', { radius: FRAME_RADIUS }),
+		box(50, FRAME.top, 30, FRAME.height, 'shade', { radius: FRAME_RADIUS }),
+		...textLines(21, 15, [16, 20, 14, 18]),
+		...textLines(55, 15, [16, 20, 14, 18])
 	],
 	container: [
-		box(16, 8, 64, 40, 'shade', { radius: 3 }),
+		frame('shade'),
 		box(23, 14, 50, 28, 'line', { radius: 1, dashed: true }),
-		bar(28, 20, 22, 'ink-strong'),
-		bar(28, 27, 36),
-		bar(28, 34, 28)
+		...textLines(29, 20, [22, 38, 30])
 	],
 	components: [
-		box(22, 8, 52, 40, 'line', { radius: 2 }),
-		box(22, 8, 52, 16, 'shade', { radius: 2 }),
-		path('M30 12 L34 16 L30 20 L26 16 Z', 'ink-strong'),
-		bar(28, 30, 26, 'ink-strong'),
-		bar(28, 37, 36)
+		frame('line'),
+		box(FRAME.left, FRAME.top, FRAME.width, 16, 'shade', { radius: FRAME_RADIUS }),
+		path('M28 12 L32 16 L28 20 L24 16 Z', 'ink-strong'),
+		bar(36, 14.5, 22, 'ink-strong'),
+		bar(24, 30, 32),
+		bar(24, 37, 44)
 	],
 	widgets: [
-		box(18, 8, 60, 40, 'line', { radius: 2 }),
+		frame('line'),
 		bar(24, 15, 20, 'ink-strong'),
 		line(24, 28, 72, 28),
 		line(24, 28, 50, 28, 'line-strong'),
