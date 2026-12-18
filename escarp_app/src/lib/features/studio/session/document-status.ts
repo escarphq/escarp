@@ -1,7 +1,9 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 
 import CircleDot from '@lucide/svelte/icons/circle-dot';
-import FlaskConical from '@lucide/svelte/icons/flask-conical';
+import Globe from '@lucide/svelte/icons/globe';
+import type { RevisionInfo } from '#lib/features/articles/api.ts';
+import { formatRevisionTimestamp } from '#lib/features/articles/format.ts';
 import type { StudioIcon } from '../ui/icon.ts';
 import { SAVE_REASON } from './studio-commands.ts';
 
@@ -14,20 +16,19 @@ export interface DocumentStatus {
 	tone: DocumentStatusTone;
 }
 
-const DEMO_STATUS: DocumentStatus = {
-	label: 'Demo',
-	detail: `Sample document. ${SAVE_REASON}`,
-	icon: FlaskConical,
-	tone: 'neutral'
-};
-
-const UNSAVED_STATUS: DocumentStatus = {
-	label: 'Unsaved changes',
-	detail: SAVE_REASON,
-	icon: CircleDot,
-	tone: 'attention'
-};
-
-export function describeDocumentStatus(dirty: boolean): DocumentStatus {
-	return dirty ? UNSAVED_STATUS : DEMO_STATUS;
+export function describeDocumentStatus(dirty: boolean, revision: RevisionInfo): DocumentStatus {
+	if (dirty) {
+		return {
+			label: 'Unsaved changes',
+			detail: `Not saved and not published. ${SAVE_REASON}`,
+			icon: CircleDot,
+			tone: 'attention'
+		};
+	}
+	return {
+		label: 'Published',
+		detail: `Published revision of ${formatRevisionTimestamp(revision.createdAt)} by ${revision.author.username}.`,
+		icon: Globe,
+		tone: 'neutral'
+	};
 }

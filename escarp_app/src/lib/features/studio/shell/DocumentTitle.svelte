@@ -12,7 +12,7 @@
 
 	let draft = $state<string | undefined>();
 
-	const status = $derived(describeDocumentStatus(session.dirty));
+	const status = $derived(describeDocumentStatus(session.dirty, session.article.revision));
 
 	function commit() {
 		if (draft === undefined) return;

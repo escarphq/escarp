@@ -24,7 +24,8 @@
 	const { editor, commands } = session;
 
 	const menus = createMenus(session, {
-		openDocument: (slug) => void goto(resolve('/studio/[slug]', { slug })),
+		viewPublished: () =>
+			void window.open(resolve('/articles/[slug]', { slug: session.slug }), '_blank', 'noopener'),
 		exitStudio: () => void goto(resolve('/articles/[slug]', { slug: session.slug }))
 	});
 
