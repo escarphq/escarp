@@ -126,7 +126,7 @@ paths:
       description: >
         Sends a new verification email if the username belongs to a pending
         registration with this email address and delivery limits allow it.
-        The response is the same in every case.
+        The response does not depend on whether an account matches.
       tags: [auth]
       requestBody:
         required: true
@@ -165,6 +165,17 @@ paths:
                 $ref: "#/components/schemas/Error"
         "429":
           $ref: "#/components/responses/RateLimited"
+        "503":
+          description: >
+            Too many resend requests are waiting to be processed. Code:
+            `service_busy`.
+          headers:
+            Retry-After:
+              $ref: "#/components/headers/RetryAfter"
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
 components:
   schemas:
     PendingVerification:

@@ -27,7 +27,7 @@ const DEFAULT_EMAIL_VERIFICATION_RECIPIENT_LIMIT: u32 = 5;
 const DEFAULT_EMAIL_VERIFICATION_ACCOUNT_LIMIT: u32 = 3;
 const DEFAULT_EMAIL_VERIFICATION_LIMIT_WINDOW_SECONDS: u64 = 3600;
 const DEFAULT_EMAIL_VERIFICATION_RATE_LIMIT_REQUESTS: u32 = 10;
-const DEFAULT_MAIL_QUEUE_CAPACITY: usize = 100;
+const DEFAULT_RESEND_QUEUE_CAPACITY: usize = 100;
 const DEFAULT_REGISTRATION_CLEANUP_INTERVAL_SECONDS: u64 = 300;
 const SECONDS_PER_HOUR: u64 = 3600;
 
@@ -66,7 +66,7 @@ pub struct EmailVerificationConfig {
     pub account_limit: u32,
     pub limit_window: Duration,
     pub rate_limit_requests: u32,
-    pub mail_queue_capacity: NonZeroUsize,
+    pub resend_queue_capacity: NonZeroUsize,
     pub cleanup_interval: Duration,
     pub recipient_hash_key: Option<RecipientHashKey>,
 }
@@ -79,7 +79,7 @@ impl Default for EmailVerificationConfig {
             account_limit: DEFAULT_EMAIL_VERIFICATION_ACCOUNT_LIMIT,
             limit_window: Duration::from_secs(DEFAULT_EMAIL_VERIFICATION_LIMIT_WINDOW_SECONDS),
             rate_limit_requests: DEFAULT_EMAIL_VERIFICATION_RATE_LIMIT_REQUESTS,
-            mail_queue_capacity: NonZeroUsize::new(DEFAULT_MAIL_QUEUE_CAPACITY)
+            resend_queue_capacity: NonZeroUsize::new(DEFAULT_RESEND_QUEUE_CAPACITY)
                 .unwrap_or(NonZeroUsize::MIN),
             cleanup_interval: Duration::from_secs(DEFAULT_REGISTRATION_CLEANUP_INTERVAL_SECONDS),
             recipient_hash_key: None,
@@ -203,10 +203,10 @@ impl EmailVerificationConfig {
             "ESCARP_EMAIL_VERIFICATION_RATE_LIMIT_REQUESTS",
             defaults.rate_limit_requests,
         )?;
-        let mail_queue_capacity = parse_or_default(
+        let resend_queue_capacity = parse_or_default(
             lookup,
-            "ESCARP_MAIL_QUEUE_CAPACITY",
-            defaults.mail_queue_capacity,
+            "ESCARP_EMAIL_VERIFICATION_RESEND_QUEUE_CAPACITY",
+            defaults.resend_queue_capacity,
         )?;
         let cleanup_interval_seconds = parse_or_default(
             lookup,
@@ -250,7 +250,7 @@ impl EmailVerificationConfig {
             account_limit,
             limit_window: Duration::from_secs(limit_window_seconds),
             rate_limit_requests,
-            mail_queue_capacity,
+            resend_queue_capacity,
             cleanup_interval: Duration::from_secs(cleanup_interval_seconds),
             recipient_hash_key,
         })
@@ -575,7 +575,7 @@ mod tests {
             ("ESCARP_EMAIL_VERIFICATION_ACCOUNT_LIMIT", "1"),
             ("ESCARP_EMAIL_VERIFICATION_LIMIT_WINDOW_SECONDS", "600"),
             ("ESCARP_EMAIL_VERIFICATION_RATE_LIMIT_REQUESTS", "4"),
-            ("ESCARP_MAIL_QUEUE_CAPACITY", "8"),
+            ("ESCARP_EMAIL_VERIFICATION_RESEND_QUEUE_CAPACITY", "8"),
             ("ESCARP_REGISTRATION_CLEANUP_INTERVAL_SECONDS", "60"),
             ("ESCARP_EMAIL_VERIFICATION_HASH_KEY", RECIPIENT_HASH_KEY),
             ("ESCARP_MAIL_TRANSPORT", "smtp"),
@@ -592,7 +592,7 @@ mod tests {
                 account_limit: 1,
                 limit_window: Duration::from_secs(600),
                 rate_limit_requests: 4,
-                mail_queue_capacity: NonZeroUsize::new(8).unwrap(),
+                resend_queue_capacity: NonZeroUsize::new(8).unwrap(),
                 cleanup_interval: Duration::from_secs(60),
                 recipient_hash_key: Some(RecipientHashKey::from_hex(RECIPIENT_HASH_KEY).unwrap()),
             }
@@ -656,7 +656,7 @@ mod tests {
             ("ESCARP_EMAIL_VERIFICATION_ACCOUNT_LIMIT", "0"),
             ("ESCARP_EMAIL_VERIFICATION_LIMIT_WINDOW_SECONDS", "0"),
             ("ESCARP_EMAIL_VERIFICATION_RATE_LIMIT_REQUESTS", "0"),
-            ("ESCARP_MAIL_QUEUE_CAPACITY", "0"),
+            ("ESCARP_EMAIL_VERIFICATION_RESEND_QUEUE_CAPACITY", "0"),
             ("ESCARP_EMAIL_VERIFICATION_HASH_KEY", "too-short"),
             ("ESCARP_EMAIL_VERIFICATION_HASH_KEY", "abcd"),
             ("ESCARP_REGISTRATION_CLEANUP_INTERVAL_SECONDS", "0"),

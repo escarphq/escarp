@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 
-use std::{net::SocketAddr, time::Duration};
+use std::{net::SocketAddr, sync::Arc, time::Duration};
 
 use axum::{
     Json, Router,
@@ -11,17 +11,18 @@ use axum::{
 use serde::{Deserialize, Serialize};
 
 use sqlx::PgPool;
+use tokio::sync::Notify;
 
 use super::{
     password::{PasswordHasher, PasswordHashingError},
     registration::{RegisterUserError, Registration, RegistrationError, register_user},
-    verification_mail_queue::{VerificationMailJob, VerificationMailQueue},
+    resend_queue::{ResendQueue, ResendRequest},
 };
 use crate::{
     accounts::{
         ConfirmEmailVerificationError, EmailAddress, EmailVerificationLimits,
         EmailVerificationToken, Username, UsernameError, VerificationEmailSettings,
-        confirm_email_verification,
+        confirm_email_verification, run_verification_email_delivery,
     },
     client_ip::TrustedProxies,
     config::{EmailVerificationConfig, RegistrationConfig},
@@ -31,13 +32,16 @@ use crate::{
     state::AppState,
 };
 
+const RESEND_RETRY_AFTER: Duration = Duration::from_secs(5);
+
 pub(crate) struct AuthState {
     password_hasher: PasswordHasher,
     registration_limiter: RateLimiter,
     verification_limiter: RateLimiter,
     reservation_period: Duration,
     hashing_retry_after: Duration,
-    mail_queue: Option<VerificationMailQueue>,
+    resend_queue: ResendQueue,
+    delivery_wake: Option<Arc<Notify>>,
 }
 
 impl AuthState {
@@ -47,7 +51,7 @@ impl AuthState {
         email_verification: &EmailVerificationConfig,
         mailer: Option<Mailer>,
     ) -> Self {
-        let mail_queue = mailer
+        let delivery_wake = mailer
             .zip(email_verification.recipient_hash_key.clone())
             .map(|(mailer, recipient_hash_key)| {
                 let settings = VerificationEmailSettings {
@@ -60,13 +64,20 @@ impl AuthState {
                     recipient_hash_key,
                     token_validity: registration.reservation_period,
                 };
-                VerificationMailQueue::start(
+                let wake = Arc::new(Notify::new());
+                tokio::spawn(run_verification_email_delivery(
                     db.clone(),
                     mailer,
                     settings,
-                    email_verification.mail_queue_capacity,
-                )
+                    Arc::clone(&wake),
+                ));
+                wake
             });
+        let resend_queue = ResendQueue::start(
+            db.clone(),
+            delivery_wake.clone(),
+            email_verification.resend_queue_capacity,
+        );
 
         Self {
             password_hasher: PasswordHasher::new(
@@ -84,13 +95,14 @@ impl AuthState {
                 email_verification.limit_window,
             ),
             reservation_period: registration.reservation_period,
-            mail_queue,
+            resend_queue,
+            delivery_wake,
         }
     }
 
-    fn enqueue_verification_email(&self, job: VerificationMailJob) {
-        if let Some(queue) = &self.mail_queue {
-            queue.enqueue(job);
+    fn wake_verification_email_delivery(&self) {
+        if let Some(wake) = &self.delivery_wake {
+            wake.notify_one();
         }
     }
 }
@@ -179,9 +191,7 @@ async fn register(
         error => ApiError::internal(error),
     })?;
     tracing::info!(identity_id = %id.as_uuid(), "user registered");
-    state
-        .auth
-        .enqueue_verification_email(VerificationMailJob::Registered(id));
+    state.auth.wake_verification_email_delivery();
 
     Ok((
         StatusCode::ACCEPTED,
@@ -260,7 +270,8 @@ struct ResendVerificationRequest {
 }
 
 // The response never depends on whether a matching pending registration
-// exists or whether delivery limits suppress the email.
+// exists or whether delivery limits suppress the email. A full queue is a
+// global condition and is reported as such.
 async fn resend_verification_email(
     State(state): State<AppState>,
     ConnectInfo(peer): ConnectInfo<SocketAddr>,
@@ -286,7 +297,11 @@ async fn resend_verification_email(
 
     state
         .auth
-        .enqueue_verification_email(VerificationMailJob::Resend { username, email });
+        .resend_queue
+        .enqueue(ResendRequest { username, email })
+        .map_err(|_| ApiError::ServiceBusy {
+            retry_after: RESEND_RETRY_AFTER,
+        })?;
 
     Ok((
         StatusCode::ACCEPTED,

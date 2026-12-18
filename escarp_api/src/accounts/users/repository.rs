@@ -109,27 +109,6 @@ pub(super) async fn lock_pending_verification_target(
     .await
 }
 
-pub(super) async fn find_pending_registration(
-    pool: &PgPool,
-    username: &Username,
-    email: &EmailAddress,
-) -> Result<Option<IdentityId>, sqlx::Error> {
-    sqlx::query_scalar(
-        "SELECT users.id
-         FROM users
-         JOIN identities ON identities.id = users.id
-         JOIN user_emails ON user_emails.user_id = users.id AND user_emails.is_primary
-         WHERE identities.username = $1
-           AND user_emails.normalized_address = $2
-           AND user_emails.verified_at IS NULL
-           AND (users.verification_deadline IS NULL OR users.verification_deadline > now())",
-    )
-    .bind(username.as_str())
-    .bind(email.normalized())
-    .fetch_optional(pool)
-    .await
-}
-
 // Serializes deliveries to one recipient across all accounts and instances.
 // Taken after the users row lock; nothing else takes this lock.
 pub(super) async fn lock_recipient(
@@ -299,6 +278,110 @@ pub(super) async fn finish_user_verification(
         .bind(email_id)
         .execute(&mut *connection)
         .await?;
+    Ok(())
+}
+
+pub(super) async fn insert_verification_email_request(
+    connection: &mut PgConnection,
+    user_id: IdentityId,
+) -> Result<(), sqlx::Error> {
+    sqlx::query(
+        "INSERT INTO email_verification_outbox (user_id) VALUES ($1)
+         ON CONFLICT (user_id) DO NOTHING",
+    )
+    .bind(user_id)
+    .execute(connection)
+    .await?;
+    Ok(())
+}
+
+// Takes the users row lock first, like issuance, so a registration that is
+// being verified or deleted is either queued before or not at all.
+pub(super) async fn request_pending_verification_email(
+    pool: &PgPool,
+    username: &Username,
+    email: &EmailAddress,
+) -> Result<bool, sqlx::Error> {
+    let result = sqlx::query(
+        "INSERT INTO email_verification_outbox (user_id)
+         SELECT users.id
+         FROM users
+         JOIN identities ON identities.id = users.id
+         JOIN user_emails ON user_emails.user_id = users.id AND user_emails.is_primary
+         WHERE identities.username = $1
+           AND user_emails.normalized_address = $2
+           AND user_emails.verified_at IS NULL
+           AND (users.verification_deadline IS NULL OR users.verification_deadline > now())
+         FOR SHARE OF users
+         ON CONFLICT (user_id) DO NOTHING",
+    )
+    .bind(username.as_str())
+    .bind(email.normalized())
+    .execute(pool)
+    .await?;
+    Ok(result.rows_affected() > 0)
+}
+
+#[derive(sqlx::FromRow)]
+pub(super) struct ClaimedVerificationEmail {
+    pub(super) user_id: IdentityId,
+    pub(super) attempts: i32,
+}
+
+// The lease hides the row from other workers while it is being delivered. A
+// worker that stops mid-delivery leaves the row to be retried once the lease
+// expires.
+pub(super) async fn claim_verification_email(
+    pool: &PgPool,
+    lease: Duration,
+) -> Result<Option<ClaimedVerificationEmail>, sqlx::Error> {
+    sqlx::query_as(
+        "UPDATE email_verification_outbox
+         SET attempts = attempts + 1,
+             available_at = now() + make_interval(secs => $1)
+         WHERE user_id = (
+             SELECT user_id FROM email_verification_outbox
+             WHERE available_at <= now()
+             ORDER BY available_at
+             LIMIT 1
+             FOR UPDATE SKIP LOCKED
+         )
+         RETURNING user_id, attempts",
+    )
+    .bind(lease.as_secs_f64())
+    .fetch_optional(pool)
+    .await
+}
+
+// Matching the attempt keeps a worker whose lease expired from touching a row
+// that another worker has claimed since.
+pub(super) async fn complete_verification_email(
+    pool: &PgPool,
+    claimed: &ClaimedVerificationEmail,
+) -> Result<(), sqlx::Error> {
+    sqlx::query("DELETE FROM email_verification_outbox WHERE user_id = $1 AND attempts = $2")
+        .bind(claimed.user_id)
+        .bind(claimed.attempts)
+        .execute(pool)
+        .await?;
+    Ok(())
+}
+
+pub(super) async fn retry_verification_email(
+    pool: &PgPool,
+    claimed: &ClaimedVerificationEmail,
+    delay: Duration,
+) -> Result<(), sqlx::Error> {
+    sqlx::query(
+        "UPDATE email_verification_outbox
+         SET available_at = now() + make_interval(secs => $3)
+         WHERE user_id = $1 AND attempts = $2",
+    )
+    .bind(claimed.user_id)
+    .bind(claimed.attempts)
+    .bind(delay.as_secs_f64())
+    .execute(pool)
+    .await?;
     Ok(())
 }
 

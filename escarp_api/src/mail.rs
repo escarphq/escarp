@@ -55,6 +55,31 @@ pub enum SendEmailError {
     Smtp(#[source] lettre::transport::smtp::Error),
 }
 
+// Safe to log: unlike the error sources, neither the kind nor the SMTP status
+// code contains addresses, message content, server replies or credentials.
+impl SendEmailError {
+    pub fn kind(&self) -> &'static str {
+        match self {
+            Self::Recipient(_) => "invalid_recipient",
+            Self::Message(_) => "invalid_message",
+            Self::File(_) => "file",
+            Self::Smtp(error) if error.is_timeout() => "smtp_timeout",
+            Self::Smtp(error) if error.is_tls() => "smtp_tls",
+            Self::Smtp(error) if error.is_transient() => "smtp_transient",
+            Self::Smtp(error) if error.is_permanent() => "smtp_permanent",
+            Self::Smtp(error) if error.is_response() || error.is_client() => "smtp_protocol",
+            Self::Smtp(_) => "smtp_connection",
+        }
+    }
+
+    pub fn smtp_status(&self) -> Option<String> {
+        match self {
+            Self::Smtp(error) => error.status().map(|code| code.to_string()),
+            _ => None,
+        }
+    }
+}
+
 impl Mailer {
     pub fn from_config(config: &MailConfig) -> Result<Option<Self>, MailerSetupError> {
         let transport = match &config.transport {
@@ -158,5 +183,29 @@ mod tests {
             Mailer::from_config(&missing_sender),
             Err(MailerSetupError::MissingSender)
         ));
+    }
+
+    #[tokio::test]
+    async fn classifies_smtp_failures_without_exposing_the_recipient() {
+        let mailer = Mailer::from_config(&smtp_config(
+            "smtp://127.0.0.1:1",
+            Some("noreply@escarp.example"),
+        ))
+        .unwrap()
+        .unwrap();
+
+        let error = mailer
+            .send(EmailMessage {
+                recipient: "jane@example.com".to_owned(),
+                subject: "Test",
+                text: "Test".to_owned(),
+                html: "<p>Test</p>".to_owned(),
+            })
+            .await
+            .unwrap_err();
+
+        assert_eq!(error.kind(), "smtp_connection");
+        assert_eq!(error.smtp_status(), None);
+        assert!(!error.to_string().contains("jane@example.com"));
     }
 }

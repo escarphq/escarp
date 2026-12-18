@@ -4,7 +4,7 @@
 
 mod common;
 
-use std::{fs, net::SocketAddr, path::PathBuf, time::Duration};
+use std::{fs, net::SocketAddr, num::NonZeroUsize, path::PathBuf, time::Duration};
 
 use axum::{
     Router,
@@ -115,8 +115,8 @@ impl TestApp {
             .collect()
     }
 
-    // Jobs run in order on a single worker, so once the expected message
-    // arrives, every earlier job has been processed as well.
+    // Resend lookups and deliveries each run in order on a single worker, so
+    // once the expected message arrives, earlier requests have been handled.
     async fn wait_for_messages(&self, expected: usize) -> Vec<String> {
         let started = tokio::time::Instant::now();
         loop {
@@ -325,4 +325,36 @@ async fn validates_resend_input(pool: PgPool) {
     assert_eq!(username_body["error"]["code"], "invalid_username");
     assert_eq!(email_status, StatusCode::BAD_REQUEST);
     assert_eq!(email_body["error"]["code"], "invalid_email");
+}
+
+// A worker blocked on a locked account cannot drain the queue. The full queue
+// is reported to every client alike, whether or not its request matches.
+#[sqlx::test(migrations = "../migrations")]
+async fn reports_a_full_resend_queue_as_service_busy(pool: PgPool) {
+    let app = TestApp::new(
+        pool.clone(),
+        EmailVerificationConfig {
+            rate_limit_requests: UNLIMITED_REQUESTS,
+            resend_queue_capacity: NonZeroUsize::MIN,
+            ..EmailVerificationConfig::default()
+        },
+    );
+    app.register("jane", "jane@example.com").await;
+    app.wait_for_messages(1).await;
+    let mut lock = pool.begin().await.unwrap();
+    sqlx::query("SELECT id FROM users FOR UPDATE")
+        .execute(&mut *lock)
+        .await
+        .unwrap();
+
+    let mut statuses = Vec::new();
+    for _ in 0..3 {
+        statuses.push(app.resend(CLIENT, "jane", "jane@example.com").await.0);
+    }
+    let (unknown_status, unknown_body) = app.resend(CLIENT, "nobody", "nobody@example.com").await;
+    lock.rollback().await.unwrap();
+
+    assert!(statuses.contains(&StatusCode::SERVICE_UNAVAILABLE));
+    assert_eq!(unknown_status, StatusCode::SERVICE_UNAVAILABLE);
+    assert_eq!(unknown_body["error"]["code"], "service_busy");
 }
