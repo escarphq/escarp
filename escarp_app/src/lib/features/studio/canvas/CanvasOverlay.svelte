@@ -2,7 +2,10 @@
 <script lang="ts">
 	import type { CanvasEditor } from './canvas-editor.svelte.ts';
 	import type { CanvasInteraction } from './interaction.svelte.ts';
+	import { boundingRect, unionRects } from './geometry.ts';
 	import ScreenBox from './ScreenBox.svelte';
+	import ScreenGuide from './ScreenGuide.svelte';
+	import TransformHandles from './TransformHandles.svelte';
 
 	interface Props {
 		editor: CanvasEditor;
@@ -27,6 +30,12 @@
 			return box ? [{ id, box }] : [];
 		})
 	);
+	const groupBox = $derived.by(() => {
+		if (selectedBoxes.length < 2) return undefined;
+		const bounds = unionRects(selectedBoxes.map(({ box }) => boundingRect(box)));
+		return bounds && { ...bounds, rotation: 0 };
+	});
+	const single = $derived(selectedBoxes.length === 1 ? selectedBoxes[0] : undefined);
 </script>
 
 <svg class="overlay" aria-hidden="true">
@@ -36,12 +45,31 @@
 	{#if hoveredBox}
 		<ScreenBox {editor} box={hoveredBox} class="hover-outline" />
 	{/if}
+	{#if groupBox}
+		<ScreenBox {editor} box={groupBox} class="group-outline" />
+	{/if}
 	{#each selectedBoxes as { id, box } (id)}
 		<ScreenBox
 			{editor}
 			{box}
 			class={editor.editable ? 'selection-outline' : 'selection-outline readonly'}
 		/>
+	{/each}
+	{#if single && (editor.can(single.id, 'resize') || editor.can(single.id, 'rotate'))}
+		<ScreenBox {editor} box={single.box} class="handle-frame">
+			{#snippet children({ width, height })}
+				<TransformHandles
+					{width}
+					{height}
+					rotation={single.box.rotation}
+					resizable={editor.can(single.id, 'resize')}
+					rotatable={editor.can(single.id, 'rotate')}
+				/>
+			{/snippet}
+		</ScreenBox>
+	{/if}
+	{#each interaction.guides as guide, index (index)}
+		<ScreenGuide {editor} {guide} />
 	{/each}
 	{#if interaction.marquee}
 		<rect
@@ -89,6 +117,16 @@
 	.overlay :global(.selection-outline.readonly) {
 		stroke: var(--color-text-muted);
 		stroke-dasharray: var(--studio-dash);
+	}
+
+	.overlay :global(.group-outline) {
+		stroke: var(--color-accent);
+		stroke-width: var(--border-width-thin);
+		stroke-dasharray: var(--studio-dash);
+	}
+
+	.overlay :global(.handle-frame) {
+		stroke: none;
 	}
 
 	.marquee {

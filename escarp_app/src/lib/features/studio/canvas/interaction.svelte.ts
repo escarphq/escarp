@@ -1,17 +1,32 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 
 import { SvelteMap } from 'svelte/reactivity';
+import { setFrame } from '#lib/features/documents/operations.ts';
 import type { Frame, NodeId } from '#lib/features/documents/types.ts';
 import { collectMovableFrames } from './actions.ts';
 import type { CanvasEditor } from './canvas-editor.svelte.ts';
 import {
 	boundingRect,
+	boxCenter,
 	containsPoint,
 	rectFromPoints,
 	rectsIntersect,
+	unionRects,
+	type Box,
 	type Point,
 	type Rect
 } from './geometry.ts';
+import {
+	collectSnapTargets,
+	constrainToAxis,
+	resizeFrame,
+	rotateFrame,
+	snapMoveOffset,
+	snapResizedBox,
+	type SnapContext
+} from './gestures.ts';
+import { RESIZE_HANDLES, resizeBox, type ResizeHandle } from './resize.ts';
+import type { Guide } from './snapping.ts';
 import { translateFrames } from './transforms.ts';
 
 const PRIMARY_BUTTON = 0;
@@ -19,6 +34,13 @@ const MIDDLE_BUTTON = 1;
 const DRAG_THRESHOLD = 3;
 const WHEEL_ZOOM_SENSITIVITY = 0.002;
 const WHEEL_LINE_HEIGHT = 16;
+const SNAP_DISTANCE = 6;
+const GRID_SIZE = 8;
+const ROTATION_STEP = 15;
+const MIN_FRAME_SIZE = 8;
+
+export const HANDLE_ATTRIBUTE = 'data-handle';
+export const ROTATION_HANDLE = 'rotate';
 
 interface PointerSample {
 	screen: Point;
@@ -41,7 +63,29 @@ interface MoveGesture {
 	kind: 'move';
 	origin: Point;
 	frames: ReadonlyMap<NodeId, Frame>;
+	bounds: Rect;
+	snap: SnapContext;
 	offset: Point | undefined;
+}
+
+interface ResizeGesture {
+	kind: 'resize';
+	id: NodeId;
+	handle: ResizeHandle;
+	origin: Point;
+	box: Box;
+	frame: Frame;
+	snap: SnapContext;
+	result: Frame | undefined;
+}
+
+interface RotateGesture {
+	kind: 'rotate';
+	id: NodeId;
+	origin: Point;
+	center: Point;
+	frame: Frame;
+	result: Frame | undefined;
 }
 
 interface PinchGesture {
@@ -50,7 +94,8 @@ interface PinchGesture {
 	midpoint: Point;
 }
 
-type Gesture = PanGesture | MarqueeGesture | MoveGesture | PinchGesture;
+type Gesture =
+	PanGesture | MarqueeGesture | MoveGesture | ResizeGesture | RotateGesture | PinchGesture;
 
 function readPoint(event: PointerEvent | WheelEvent, element: HTMLElement): Point {
 	const bounds = element.getBoundingClientRect();
@@ -59,6 +104,11 @@ function readPoint(event: PointerEvent | WheelEvent, element: HTMLElement): Poin
 
 function sampleOf(event: PointerEvent, element: HTMLElement): PointerSample {
 	return { screen: readPoint(event, element), shiftKey: event.shiftKey, altKey: event.altKey };
+}
+
+function readHandle(target: EventTarget | null): string | undefined {
+	if (!(target instanceof Element)) return undefined;
+	return target.closest(`[${HANDLE_ATTRIBUTE}]`)?.getAttribute(HANDLE_ATTRIBUTE) ?? undefined;
 }
 
 function distanceBetween(a: Point, b: Point): number {
@@ -84,6 +134,7 @@ export class CanvasInteraction {
 	readonly #touches = new SvelteMap<number, Point>();
 
 	marquee = $state.raw<Rect | undefined>(undefined);
+	guides = $state.raw<readonly Guide[]>([]);
 	spacePressed = $state(false);
 	panning = $state(false);
 
@@ -117,6 +168,12 @@ export class CanvasInteraction {
 			return;
 		}
 		if (event.button !== PRIMARY_BUTTON || this.#editor.readerPreview) return;
+		const handle = readHandle(event.target);
+		if (handle !== undefined) {
+			const gesture = this.#startHandle(handle, point);
+			if (gesture) this.#start(event, element, gesture);
+			return;
+		}
 		const hit = this.hitTest(point);
 		const gesture =
 			hit === undefined
@@ -197,8 +254,44 @@ export class CanvasInteraction {
 		else if (!selection.has(hit)) selection.replace([hit]);
 		if (!selection.has(hit)) return undefined;
 		const frames = collectMovableFrames(this.#editor);
-		if (frames.size === 0) return undefined;
-		return { kind: 'move', origin: point, frames, offset: undefined };
+		const bounds = unionRects(
+			[...frames.keys()].flatMap((id) => {
+				const box = this.#editor.boxes.get(id);
+				return box ? [boundingRect(box)] : [];
+			})
+		);
+		if (!bounds) return undefined;
+		const snap = this.#snapContext([...frames.keys()]);
+		return { kind: 'move', origin: point, frames, bounds, snap, offset: undefined };
+	}
+
+	#startHandle(handleId: string, point: Point): Gesture | undefined {
+		const editor = this.#editor;
+		const [id] = editor.selectedIds;
+		const box = id === undefined ? undefined : editor.boxes.get(id);
+		const frame = id === undefined ? undefined : editor.frameOf(id);
+		if (editor.selectedIds.length !== 1 || !box || !frame) return undefined;
+		if (handleId === ROTATION_HANDLE) {
+			if (!editor.can(id, 'rotate')) return undefined;
+			const origin = editor.toDesign(point);
+			return { kind: 'rotate', id, origin, center: boxCenter(box), frame, result: undefined };
+		}
+		const handle = RESIZE_HANDLES.find((candidate) => candidate.id === handleId);
+		if (!handle || !editor.can(id, 'resize')) return undefined;
+		const snap = this.#snapContext([id]);
+		return { kind: 'resize', id, handle, origin: point, box, frame, snap, result: undefined };
+	}
+
+	#snapContext(moving: readonly NodeId[]): SnapContext {
+		const editor = this.#editor;
+		const canvas = editor.layout
+			? { x: 0, y: 0, width: editor.layout.width, height: editor.layout.height }
+			: undefined;
+		return {
+			lines: collectSnapTargets(editor.boxes, moving, canvas),
+			threshold: SNAP_DISTANCE / editor.screenScale,
+			gridSize: editor.gridSnapping ? GRID_SIZE : undefined
+		};
 	}
 
 	#startMarquee(point: Point, additive: boolean): Gesture {
@@ -243,6 +336,10 @@ export class CanvasInteraction {
 				return this.#applyMarquee(gesture, sample);
 			case 'move':
 				return this.#applyMove(gesture, sample);
+			case 'resize':
+				return this.#applyResize(gesture, sample);
+			case 'rotate':
+				return this.#applyRotate(gesture, sample);
 		}
 	}
 
@@ -279,13 +376,53 @@ export class CanvasInteraction {
 			y: sample.screen.y - gesture.origin.y
 		};
 		if (!gesture.offset && Math.hypot(screenDelta.x, screenDelta.y) < DRAG_THRESHOLD) return;
-		const offset = { x: screenDelta.x / editor.screenScale, y: screenDelta.y / editor.screenScale };
-		if (sample.shiftKey) {
-			if (Math.abs(offset.x) >= Math.abs(offset.y)) offset.y = 0;
-			else offset.x = 0;
-		}
+		const pointerOffset = {
+			x: screenDelta.x / editor.screenScale,
+			y: screenDelta.y / editor.screenScale
+		};
+		const constrained = sample.shiftKey ? constrainToAxis(pointerOffset) : pointerOffset;
+		const snapped = snapMoveOffset(gesture.bounds, constrained, gesture.snap);
+		const offset = {
+			x: sample.shiftKey && constrained.x === 0 ? 0 : snapped.offset.x,
+			y: sample.shiftKey && constrained.y === 0 ? 0 : snapped.offset.y
+		};
 		gesture.offset = offset;
+		this.guides = snapped.guides.filter(
+			(guide) => !sample.shiftKey || (guide.axis === 'x' ? offset.x : offset.y) !== 0
+		);
 		editor.store.preview(this.#moveTransaction(gesture.frames, offset));
+	}
+
+	#applyResize(gesture: ResizeGesture, sample: PointerSample) {
+		const editor = this.#editor;
+		const delta = {
+			x: (sample.screen.x - gesture.origin.x) / editor.screenScale,
+			y: (sample.screen.y - gesture.origin.y) / editor.screenScale
+		};
+		const resized = resizeBox(gesture.box, gesture.handle, delta, {
+			keepAspectRatio: sample.shiftKey,
+			fromCenter: sample.altKey,
+			minSize: MIN_FRAME_SIZE
+		});
+		const snapped =
+			sample.shiftKey || sample.altKey
+				? { box: resized, guides: [] }
+				: snapResizedBox(resized, gesture.handle, gesture.snap);
+		this.guides = snapped.guides;
+		gesture.result = resizeFrame(gesture.frame, gesture.box, snapped.box);
+		editor.store.preview(this.#frameTransaction('Resize', gesture.id, gesture.result));
+	}
+
+	#applyRotate(gesture: RotateGesture, sample: PointerSample) {
+		const editor = this.#editor;
+		const pointer = editor.toDesign(sample.screen);
+		const step = sample.shiftKey ? ROTATION_STEP : undefined;
+		gesture.result = rotateFrame(gesture.frame, gesture.center, gesture.origin, pointer, step);
+		editor.store.preview(this.#frameTransaction('Rotate', gesture.id, gesture.result));
+	}
+
+	#frameTransaction(label: string, id: NodeId, frame: Frame) {
+		return { label, operations: [setFrame(id, this.#editor.breakpoint, frame)] };
 	}
 
 	#moveTransaction(frames: ReadonlyMap<NodeId, Frame>, offset: Point) {
@@ -294,8 +431,13 @@ export class CanvasInteraction {
 
 	#finish() {
 		const gesture = this.#gesture;
+		const store = this.#editor.store;
 		if (gesture?.kind === 'move' && gesture.offset) {
-			this.#editor.store.commit(this.#moveTransaction(gesture.frames, gesture.offset));
+			store.commit(this.#moveTransaction(gesture.frames, gesture.offset));
+		} else if (gesture?.kind === 'resize' && gesture.result) {
+			store.commit(this.#frameTransaction('Resize', gesture.id, gesture.result));
+		} else if (gesture?.kind === 'rotate' && gesture.result) {
+			store.commit(this.#frameTransaction('Rotate', gesture.id, gesture.result));
 		}
 	}
 
@@ -306,6 +448,7 @@ export class CanvasInteraction {
 		this.#gesture = undefined;
 		this.#pointerId = undefined;
 		this.marquee = undefined;
+		this.guides = [];
 		this.panning = false;
 	}
 }
