@@ -1,10 +1,13 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 
+mod caching;
+mod handlers;
 mod models;
 mod repository;
 mod service;
 mod validation;
 
+pub(crate) use handlers::routes;
 pub use models::{
     ArticleId, ArticleLookup, ArticleRevision, PublishedRevision, RevisionAuthor, RevisionId,
     RevisionMetadata, RevisionPage, RevisionPageSize, RevisionPageSizeError,
