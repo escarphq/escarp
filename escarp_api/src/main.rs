@@ -169,6 +169,7 @@ async fn run(config: Config) -> Result<(), StartupError> {
         &config.registration,
         &config.email_verification,
         &config.sessions,
+        &config.articles,
         config.trusted_proxies,
         mailer,
     );

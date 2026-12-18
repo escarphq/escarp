@@ -8,6 +8,9 @@ use axum::{
     response::{IntoResponse, Response},
 };
 use serde::Serialize;
+use serde_json::{Map, Value};
+
+pub type ErrorDetails = Map<String, Value>;
 
 #[derive(Debug, thiserror::Error)]
 pub enum ApiError {
@@ -16,13 +19,23 @@ pub enum ApiError {
     #[error("the database is unavailable")]
     DatabaseUnavailable(#[source] sqlx::Error),
     #[error("{message}")]
-    InvalidRequest { code: &'static str, message: String },
+    InvalidRequest {
+        code: &'static str,
+        message: String,
+        details: Option<ErrorDetails>,
+    },
     #[error("{message}")]
     Unauthenticated { code: &'static str, message: String },
     #[error("{message}")]
     Forbidden { code: &'static str, message: String },
     #[error("{message}")]
-    Conflict { code: &'static str, message: String },
+    Conflict {
+        code: &'static str,
+        message: String,
+        details: Option<ErrorDetails>,
+    },
+    #[error("the request body is too large")]
+    PayloadTooLarge,
     #[error("too many requests, try again later")]
     RateLimited { retry_after: Duration },
     #[error("the service is busy, try again later")]
@@ -36,6 +49,19 @@ impl ApiError {
         Self::InvalidRequest {
             code,
             message: message.to_string(),
+            details: None,
+        }
+    }
+
+    pub fn invalid_request_with_details(
+        code: &'static str,
+        message: impl ToString,
+        details: ErrorDetails,
+    ) -> Self {
+        Self::InvalidRequest {
+            code,
+            message: message.to_string(),
+            details: Some(details),
         }
     }
 
@@ -57,6 +83,19 @@ impl ApiError {
         Self::Conflict {
             code,
             message: message.to_string(),
+            details: None,
+        }
+    }
+
+    pub fn conflict_with_details(
+        code: &'static str,
+        message: impl ToString,
+        details: ErrorDetails,
+    ) -> Self {
+        Self::Conflict {
+            code,
+            message: message.to_string(),
+            details: Some(details),
         }
     }
 
@@ -72,6 +111,7 @@ impl ApiError {
             Self::Unauthenticated { .. } => StatusCode::UNAUTHORIZED,
             Self::Forbidden { .. } => StatusCode::FORBIDDEN,
             Self::Conflict { .. } => StatusCode::CONFLICT,
+            Self::PayloadTooLarge => StatusCode::PAYLOAD_TOO_LARGE,
             Self::RateLimited { .. } => StatusCode::TOO_MANY_REQUESTS,
             Self::ServiceBusy { .. } => StatusCode::SERVICE_UNAVAILABLE,
             Self::Internal(_) => StatusCode::INTERNAL_SERVER_ERROR,
@@ -86,6 +126,7 @@ impl ApiError {
             | Self::Unauthenticated { code, .. }
             | Self::Forbidden { code, .. }
             | Self::Conflict { code, .. } => code,
+            Self::PayloadTooLarge => "request_body_too_large",
             Self::RateLimited { .. } => "rate_limited",
             Self::ServiceBusy { .. } => "service_busy",
             Self::Internal(_) => "internal_error",
@@ -102,6 +143,8 @@ struct ErrorResponse {
 struct ErrorBody {
     code: &'static str,
     message: String,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    details: Option<ErrorDetails>,
 }
 
 impl IntoResponse for ApiError {
@@ -119,10 +162,17 @@ impl IntoResponse for ApiError {
             }
             _ => None,
         };
+        let code = self.code();
+        let message = self.to_string();
+        let details = match self {
+            Self::InvalidRequest { details, .. } | Self::Conflict { details, .. } => details,
+            _ => None,
+        };
         let body = ErrorResponse {
             error: ErrorBody {
-                code: self.code(),
-                message: self.to_string(),
+                code,
+                message,
+                details,
             },
         };
 
@@ -143,6 +193,9 @@ fn retry_after_seconds(retry_after: Duration) -> u64 {
 
 #[cfg(test)]
 mod tests {
+    use http_body_util::BodyExt;
+    use serde_json::json;
+
     use super::*;
 
     #[test]
@@ -161,5 +214,62 @@ mod tests {
 
         assert_eq!(response.status(), StatusCode::TOO_MANY_REQUESTS);
         assert_eq!(response.headers()[RETRY_AFTER], "42");
+    }
+
+    async fn response_body(error: ApiError) -> (StatusCode, Value) {
+        let response = error.into_response();
+        let status = response.status();
+        let bytes = response.into_body().collect().await.unwrap().to_bytes();
+        (status, serde_json::from_slice(&bytes).unwrap())
+    }
+
+    #[tokio::test]
+    async fn serializes_details_only_when_present() {
+        let mut details = ErrorDetails::new();
+        details.insert("head_revision_id".to_owned(), json!("abc"));
+
+        let (status, body) = response_body(ApiError::conflict_with_details(
+            "conflict", "changed", details,
+        ))
+        .await;
+        assert_eq!(status, StatusCode::CONFLICT);
+        assert_eq!(
+            body,
+            json!({
+                "error": {
+                    "code": "conflict",
+                    "message": "changed",
+                    "details": { "head_revision_id": "abc" }
+                }
+            })
+        );
+
+        let (_, body) = response_body(ApiError::invalid_request("invalid", "bad")).await;
+        assert_eq!(
+            body,
+            json!({ "error": { "code": "invalid", "message": "bad" } })
+        );
+    }
+
+    #[tokio::test]
+    async fn hides_internal_error_sources() {
+        let (status, body) =
+            response_body(ApiError::internal(std::io::Error::other("secret detail"))).await;
+
+        assert_eq!(status, StatusCode::INTERNAL_SERVER_ERROR);
+        assert_eq!(
+            body,
+            json!({
+                "error": { "code": "internal_error", "message": "an internal error occurred" }
+            })
+        );
+    }
+
+    #[tokio::test]
+    async fn reports_oversized_bodies() {
+        let (status, body) = response_body(ApiError::PayloadTooLarge).await;
+
+        assert_eq!(status, StatusCode::PAYLOAD_TOO_LARGE);
+        assert_eq!(body["error"]["code"], "request_body_too_large");
     }
 }

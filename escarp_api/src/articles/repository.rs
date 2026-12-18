@@ -1,0 +1,291 @@
+// SPDX-License-Identifier: AGPL-3.0-only
+
+use escarp_core::document::{CURRENT_SCHEMA_VERSION, Document};
+use serde_json::Value;
+use sqlx::{PgConnection, PgPool};
+use uuid::Uuid;
+
+use super::{
+    ArticleId, ArticleLookup, ArticleSlug, ArticleTitle, PublishingLimits, RevisionAuthor,
+    RevisionId, RevisionMetadata, RevisionSummary,
+};
+use crate::{accounts::IdentityId, database::violated_unique_constraint};
+
+const SLUG_UNIQUE_CONSTRAINT: &str = "articles_slug_key";
+const AUTHOR_PUBLICATIONS_LOCK_NAMESPACE: i32 = 0x6172_7469;
+
+#[derive(Debug, thiserror::Error)]
+pub(super) enum InsertArticleError {
+    #[error("slug is already taken")]
+    SlugTaken,
+    #[error(transparent)]
+    Database(sqlx::Error),
+}
+
+pub(super) struct NewRevision<'a> {
+    pub(super) id: RevisionId,
+    pub(super) article_id: ArticleId,
+    pub(super) parent_id: Option<RevisionId>,
+    pub(super) author: IdentityId,
+    pub(super) summary: &'a RevisionSummary,
+    pub(super) document: &'a str,
+}
+
+#[derive(sqlx::FromRow)]
+pub(super) struct PublishingUsage {
+    pub(super) creations: i64,
+    pub(super) revisions: i64,
+    pub(super) stored_bytes: i64,
+    pub(super) creations_reset_seconds: Option<f64>,
+    pub(super) revisions_reset_seconds: Option<f64>,
+    pub(super) stored_bytes_reset_seconds: Option<f64>,
+}
+
+#[derive(sqlx::FromRow)]
+pub(super) struct RevisionRow {
+    id: RevisionId,
+    parent_revision_id: Option<RevisionId>,
+    author_identity_id: IdentityId,
+    author_username: String,
+    summary: String,
+    created_at: String,
+}
+
+impl From<RevisionRow> for RevisionMetadata {
+    fn from(row: RevisionRow) -> Self {
+        Self {
+            id: row.id,
+            parent_id: row.parent_revision_id,
+            author: RevisionAuthor {
+                id: row.author_identity_id,
+                username: row.author_username,
+            },
+            summary: row.summary,
+            created_at: row.created_at,
+        }
+    }
+}
+
+#[derive(sqlx::FromRow)]
+pub(super) struct ArticleRevisionRow {
+    pub(super) article_id: ArticleId,
+    pub(super) slug: String,
+    #[sqlx(flatten)]
+    pub(super) revision: RevisionRow,
+    pub(super) document: Value,
+}
+
+pub(super) async fn insert_article(
+    connection: &mut PgConnection,
+    id: ArticleId,
+    slug: &ArticleSlug,
+    title: &ArticleTitle,
+    head: RevisionId,
+) -> Result<(), InsertArticleError> {
+    sqlx::query("INSERT INTO articles (id, slug, title, head_revision_id) VALUES ($1, $2, $3, $4)")
+        .bind(id)
+        .bind(slug.as_str())
+        .bind(title.as_str())
+        .bind(head)
+        .execute(connection)
+        .await
+        .map_err(|error| match violated_unique_constraint(&error) {
+            Some(SLUG_UNIQUE_CONSTRAINT) => InsertArticleError::SlugTaken,
+            _ => InsertArticleError::Database(error),
+        })?;
+    Ok(())
+}
+
+pub(super) fn encode_document(document: &Document) -> Result<String, sqlx::Error> {
+    serde_json::to_string(document).map_err(|error| sqlx::Error::Encode(Box::new(error)))
+}
+
+pub(super) async fn insert_revision(
+    connection: &mut PgConnection,
+    revision: &NewRevision<'_>,
+) -> Result<(), sqlx::Error> {
+    let schema_version = i32::try_from(CURRENT_SCHEMA_VERSION)
+        .map_err(|error| sqlx::Error::Encode(Box::new(error)))?;
+    sqlx::query(
+        "INSERT INTO article_revisions
+             (id, article_id, parent_revision_id, author_identity_id, summary, schema_version,
+              document)
+         VALUES ($1, $2, $3, $4, $5, $6, $7::jsonb)",
+    )
+    .bind(revision.id)
+    .bind(revision.article_id)
+    .bind(revision.parent_id)
+    .bind(revision.author)
+    .bind(revision.summary.as_str())
+    .bind(schema_version)
+    .bind(revision.document)
+    .execute(connection)
+    .await?;
+    Ok(())
+}
+
+pub(super) async fn lock_author_publications(
+    connection: &mut PgConnection,
+    author: IdentityId,
+) -> Result<(), sqlx::Error> {
+    sqlx::query("SELECT pg_advisory_xact_lock($1, $2)")
+        .bind(AUTHOR_PUBLICATIONS_LOCK_NAMESPACE)
+        .bind(author_lock_key(author))
+        .execute(connection)
+        .await?;
+    Ok(())
+}
+
+fn author_lock_key(author: IdentityId) -> i32 {
+    let (high, low) = author.as_uuid().as_u64_pair();
+    let folded = high ^ low;
+    (folded ^ (folded >> 32)) as i32
+}
+
+pub(super) async fn find_publishing_usage(
+    connection: &mut PgConnection,
+    author: IdentityId,
+    limits: &PublishingLimits,
+) -> Result<PublishingUsage, sqlx::Error> {
+    sqlx::query_as(
+        "SELECT
+             count(*) FILTER (WHERE age < $2 AND parent_revision_id IS NULL) AS creations,
+             count(*) FILTER (WHERE age < $2) AS revisions,
+             COALESCE(sum(stored_bytes) FILTER (WHERE age < $3), 0)::int8 AS stored_bytes,
+             $2 - max(age) FILTER (WHERE age < $2 AND parent_revision_id IS NULL)
+                 AS creations_reset_seconds,
+             $2 - max(age) FILTER (WHERE age < $2) AS revisions_reset_seconds,
+             $3 - max(age) FILTER (WHERE age < $3) AS stored_bytes_reset_seconds
+         FROM (
+             SELECT parent_revision_id,
+                    pg_column_size(document) AS stored_bytes,
+                    extract(epoch FROM now() - created_at)::float8 AS age
+             FROM article_revisions
+             WHERE author_identity_id = $1
+               AND created_at > now() - make_interval(secs => GREATEST($2, $3))
+         ) AS recent",
+    )
+    .bind(author)
+    .bind(limits.window.as_secs_f64())
+    .bind(limits.stored_bytes_window.as_secs_f64())
+    .fetch_one(connection)
+    .await
+}
+
+pub(super) async fn lock_article_head(
+    connection: &mut PgConnection,
+    lookup: &ArticleLookup,
+) -> Result<Option<(ArticleId, RevisionId)>, sqlx::Error> {
+    let (id, slug) = lookup_keys(lookup);
+    sqlx::query_as(
+        "SELECT id, head_revision_id FROM articles WHERE id = $1 OR slug = $2 FOR UPDATE",
+    )
+    .bind(id)
+    .bind(slug)
+    .fetch_optional(connection)
+    .await
+}
+
+pub(super) async fn load_revision_document(
+    connection: &mut PgConnection,
+    revision: RevisionId,
+) -> Result<Value, sqlx::Error> {
+    sqlx::query_scalar("SELECT document FROM article_revisions WHERE id = $1")
+        .bind(revision)
+        .fetch_one(connection)
+        .await
+}
+
+pub(super) async fn update_article_head(
+    connection: &mut PgConnection,
+    article: ArticleId,
+    head: RevisionId,
+    title: &ArticleTitle,
+) -> Result<(), sqlx::Error> {
+    sqlx::query(
+        "UPDATE articles SET head_revision_id = $2, title = $3, updated_at = now() WHERE id = $1",
+    )
+    .bind(article)
+    .bind(head)
+    .bind(title.as_str())
+    .execute(connection)
+    .await?;
+    Ok(())
+}
+
+fn lookup_keys(lookup: &ArticleLookup) -> (Option<ArticleId>, Option<&str>) {
+    match lookup {
+        ArticleLookup::Id(id) => (Some(*id), None),
+        ArticleLookup::Slug(slug) => (None, Some(slug.as_str())),
+    }
+}
+
+pub(super) async fn find_article_id(
+    pool: &PgPool,
+    lookup: &ArticleLookup,
+) -> Result<Option<ArticleId>, sqlx::Error> {
+    let (id, slug) = lookup_keys(lookup);
+    sqlx::query_scalar("SELECT id FROM articles WHERE id = $1 OR slug = $2")
+        .bind(id)
+        .bind(slug)
+        .fetch_optional(pool)
+        .await
+}
+
+pub(super) async fn find_article_revision(
+    pool: &PgPool,
+    lookup: &ArticleLookup,
+    revision: Option<RevisionId>,
+) -> Result<Option<ArticleRevisionRow>, sqlx::Error> {
+    let (id, slug) = lookup_keys(lookup);
+    sqlx::query_as(
+        "SELECT articles.id AS article_id,
+                articles.slug,
+                article_revisions.id,
+                article_revisions.parent_revision_id,
+                article_revisions.author_identity_id,
+                identities.username AS author_username,
+                article_revisions.summary,
+                to_char(article_revisions.created_at AT TIME ZONE 'UTC',
+                        'YYYY-MM-DD\"T\"HH24:MI:SS\"Z\"') AS created_at,
+                article_revisions.document
+         FROM articles
+         JOIN article_revisions
+             ON article_revisions.article_id = articles.id
+            AND article_revisions.id = COALESCE($3, articles.head_revision_id)
+         JOIN identities ON identities.id = article_revisions.author_identity_id
+         WHERE articles.id = $1 OR articles.slug = $2",
+    )
+    .bind(id)
+    .bind(slug)
+    .bind(revision)
+    .fetch_optional(pool)
+    .await
+}
+
+pub(super) async fn list_revisions(
+    pool: &PgPool,
+    article: ArticleId,
+    before: Option<RevisionId>,
+    limit: i64,
+) -> Result<Vec<RevisionRow>, sqlx::Error> {
+    sqlx::query_as(
+        "SELECT article_revisions.id,
+                article_revisions.parent_revision_id,
+                article_revisions.author_identity_id,
+                identities.username AS author_username,
+                article_revisions.summary,
+                to_char(article_revisions.created_at AT TIME ZONE 'UTC',
+                        'YYYY-MM-DD\"T\"HH24:MI:SS\"Z\"') AS created_at
+         FROM article_revisions
+         JOIN identities ON identities.id = article_revisions.author_identity_id
+         WHERE article_revisions.article_id = $1 AND article_revisions.id < $2
+         ORDER BY article_revisions.id DESC
+         LIMIT $3",
+    )
+    .bind(article)
+    .bind(before.map_or(Uuid::max(), |revision| revision.as_uuid()))
+    .bind(limit)
+    .fetch_all(pool)
+    .await
+}

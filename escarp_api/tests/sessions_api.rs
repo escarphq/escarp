@@ -20,7 +20,7 @@ use escarp_api::{
     },
     app::build_router,
     client_ip::TrustedProxies,
-    config::{EmailVerificationConfig, RegistrationConfig, SessionConfig},
+    config::{ArticleConfig, EmailVerificationConfig, RegistrationConfig, SessionConfig},
     state::AppState,
 };
 use http_body_util::BodyExt;
@@ -90,6 +90,7 @@ impl TestApp {
             &registration,
             &EmailVerificationConfig::default(),
             &sessions,
+            &ArticleConfig::default(),
             TrustedProxies::default(),
             None,
         ));
@@ -458,6 +459,7 @@ async fn checks_the_origin_against_the_public_app_url(pool: PgPool) {
             ..EmailVerificationConfig::default()
         },
         &unlimited_sessions(),
+        &ArticleConfig::default(),
         TrustedProxies::default(),
         None,
     ));

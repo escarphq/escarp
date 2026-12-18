@@ -20,7 +20,7 @@ use escarp_api::{
     },
     app::build_router,
     client_ip::TrustedProxies,
-    config::{EmailVerificationConfig, RegistrationConfig, SessionConfig},
+    config::{ArticleConfig, EmailVerificationConfig, RegistrationConfig, SessionConfig},
     permissions::{GrantAdministratorError, Permission, grant_administrator},
     state::AppState,
 };
@@ -76,6 +76,7 @@ impl TestApp {
             &registration,
             &EmailVerificationConfig::default(),
             &sessions,
+            &ArticleConfig::default(),
             TrustedProxies::default(),
             None,
         ));

@@ -855,6 +855,243 @@ paths:
           $ref: "#/components/responses/Unauthenticated"
         "403":
           $ref: "#/components/responses/PermissionDenied"
+  /api/v1/articles:
+    post:
+      operationId: createArticle
+      summary: Create an article
+      description: >
+        Creates an article with its first revision, authored by the account of
+        the session. Any signed-in account may create articles.
+      tags: [articles]
+      security:
+        - sessionCookie: []
+          csrfToken: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [slug, document]
+              properties:
+                slug:
+                  type: string
+                  pattern: "^[a-z0-9]+(-[a-z0-9]+)*$"
+                  maxLength: 100
+                  description: Must not have the form of a UUID.
+                summary:
+                  $ref: "#/components/schemas/RevisionSummary"
+                document:
+                  $ref: "#/components/schemas/Document"
+      responses:
+        "201":
+          $ref: "#/components/responses/ArticlePublished"
+        "400":
+          description: >
+            Invalid input. Codes: `invalid_request_body`, `invalid_slug`,
+            `invalid_summary`, `invalid_title`, `unknown_content` and the
+            document validation codes such as `invalid_document`,
+            `missing_frame` or `invalid_text`. Document errors carry the
+            offending node or object in `details.location` when known.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+        "401":
+          $ref: "#/components/responses/Unauthenticated"
+        "403":
+          $ref: "#/components/responses/CsrfTokenInvalid"
+        "409":
+          description: "The slug is taken. Code: `slug_taken`."
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+        "413":
+          $ref: "#/components/responses/PayloadTooLarge"
+        "429":
+          $ref: "#/components/responses/ArticleWriteLimited"
+        "503":
+          $ref: "#/components/responses/DocumentWritesBusy"
+  /api/v1/articles/{article}:
+    get:
+      operationId: getArticle
+      summary: Get an article
+      description: >
+        Returns the current revision of an article with its document in the
+        canonical format.
+      tags: [articles]
+      parameters:
+        - $ref: "#/components/parameters/Article"
+        - $ref: "#/components/parameters/IfNoneMatch"
+      responses:
+        "200":
+          description: The article at its current revision.
+          headers:
+            Cache-Control:
+              $ref: "#/components/headers/PublicCacheControl"
+            ETag:
+              $ref: "#/components/headers/ETag"
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Article"
+        "304":
+          $ref: "#/components/responses/NotModified"
+        "404":
+          $ref: "#/components/responses/NotFound"
+  /api/v1/articles/{article}/revisions:
+    get:
+      operationId: listArticleRevisions
+      summary: List the revisions of an article
+      description: >
+        Returns revision metadata, newest first. Pass `next_cursor` as `cursor`
+        to request the following page.
+      tags: [articles]
+      parameters:
+        - $ref: "#/components/parameters/Article"
+        - name: cursor
+          in: query
+          description: Returns revisions older than this revision.
+          schema:
+            type: string
+            format: uuid
+        - name: limit
+          in: query
+          schema:
+            type: integer
+            minimum: 1
+            maximum: 100
+            default: 50
+        - $ref: "#/components/parameters/IfNoneMatch"
+      responses:
+        "200":
+          description: A page of revisions.
+          headers:
+            Cache-Control:
+              $ref: "#/components/headers/PublicCacheControl"
+            ETag:
+              $ref: "#/components/headers/ETag"
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [revisions, next_cursor]
+                properties:
+                  revisions:
+                    type: array
+                    items:
+                      $ref: "#/components/schemas/Revision"
+                  next_cursor:
+                    type: [string, "null"]
+                    format: uuid
+        "304":
+          $ref: "#/components/responses/NotModified"
+        "400":
+          description: >
+            Invalid query parameters. Codes: `invalid_query`, `invalid_cursor`,
+            `invalid_limit`.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+        "404":
+          $ref: "#/components/responses/NotFound"
+    post:
+      operationId: publishArticleRevision
+      summary: Publish a revision
+      description: >
+        Publishes a new revision on top of `base_revision_id`, which must be
+        the current revision of the article. Unknown content is only accepted
+        unchanged from the base revision.
+      tags: [articles]
+      security:
+        - sessionCookie: []
+          csrfToken: []
+      parameters:
+        - $ref: "#/components/parameters/Article"
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [base_revision_id, document]
+              properties:
+                base_revision_id:
+                  type: string
+                  format: uuid
+                summary:
+                  $ref: "#/components/schemas/RevisionSummary"
+                document:
+                  $ref: "#/components/schemas/Document"
+      responses:
+        "201":
+          $ref: "#/components/responses/ArticlePublished"
+        "400":
+          description: >
+            Invalid input. Codes: `invalid_request_body`, `invalid_summary`,
+            `invalid_title`, `unknown_content` and the document validation
+            codes. Document errors carry the offending node or object in
+            `details.location` when known.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+        "401":
+          $ref: "#/components/responses/Unauthenticated"
+        "403":
+          $ref: "#/components/responses/CsrfTokenInvalid"
+        "404":
+          $ref: "#/components/responses/NotFound"
+        "409":
+          description: >
+            The base revision is not the current revision. Code:
+            `revision_conflict`; `details.head_revision_id` is the current
+            revision.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+        "413":
+          $ref: "#/components/responses/PayloadTooLarge"
+        "429":
+          $ref: "#/components/responses/ArticleWriteLimited"
+        "503":
+          $ref: "#/components/responses/DocumentWritesBusy"
+  /api/v1/articles/{article}/revisions/{revision}:
+    get:
+      operationId: getArticleRevision
+      summary: Get a revision of an article
+      description: >
+        Returns an article at the given revision. The response has the same
+        shape as the current article.
+      tags: [articles]
+      parameters:
+        - $ref: "#/components/parameters/Article"
+        - name: revision
+          in: path
+          required: true
+          schema:
+            type: string
+            format: uuid
+        - $ref: "#/components/parameters/IfNoneMatch"
+      responses:
+        "200":
+          description: The article at the requested revision.
+          headers:
+            Cache-Control:
+              $ref: "#/components/headers/PublicCacheControl"
+            ETag:
+              $ref: "#/components/headers/ETag"
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Article"
+        "304":
+          $ref: "#/components/responses/NotModified"
+        "404":
+          $ref: "#/components/responses/NotFound"
 components:
   parameters:
     RoleId:
@@ -872,6 +1109,19 @@ components:
       schema:
         type: string
         format: uuid
+    Article:
+      name: article
+      in: path
+      required: true
+      description: The identifier or the slug of an article.
+      schema:
+        type: string
+    IfNoneMatch:
+      name: If-None-Match
+      in: header
+      description: Entity tags of cached representations.
+      schema:
+        type: string
   securitySchemes:
     sessionCookie:
       type: apiKey
@@ -1022,6 +1272,117 @@ components:
         details:
           type: object
           description: Action-specific values recorded at the time of the action.
+    Article:
+      type: object
+      required: [id, slug, title, revision, document]
+      properties:
+        id:
+          type: string
+          format: uuid
+        slug:
+          type: string
+          pattern: "^[a-z0-9]+(-[a-z0-9]+)*$"
+          maxLength: 100
+        title:
+          type: string
+        revision:
+          $ref: "#/components/schemas/Revision"
+        document:
+          $ref: "#/components/schemas/Document"
+    Revision:
+      type: object
+      required: [id, parent_id, author, summary, created_at]
+      properties:
+        id:
+          type: string
+          format: uuid
+        parent_id:
+          type: [string, "null"]
+          format: uuid
+        author:
+          type: object
+          required: [id, username]
+          properties:
+            id:
+              type: string
+              format: uuid
+            username:
+              type: string
+        summary:
+          type: string
+          maxLength: 500
+        created_at:
+          type: string
+          format: date-time
+    Document:
+      type: object
+      description: >
+        An article document in the canonical format. Content of unknown types
+        must be preserved unchanged.
+      required: [schema, root, nodes, sources]
+      properties:
+        schema:
+          type: integer
+          minimum: 1
+        root:
+          type: string
+          format: uuid
+        nodes:
+          type: object
+          description: >
+            Nodes by identifier. The root node has the type `article` and may
+            carry `layouts`.
+          additionalProperties:
+            type: object
+            required: [type]
+            properties:
+              type:
+                type: string
+              layouts:
+                $ref: "#/components/schemas/Layouts"
+        sources:
+          type: object
+    Layouts:
+      type: object
+      description: >
+        Layouts of a layout container by breakpoint. A breakpoint without a
+        layout renders as flow. Layouts with an unknown `mode` must be
+        preserved unchanged.
+      propertyNames:
+        enum: [compact, medium, wide]
+      additionalProperties:
+        type: object
+        required: [mode]
+        properties:
+          mode:
+            type: string
+        oneOf:
+          - $ref: "#/components/schemas/FreeLayout"
+          - type: object
+            properties:
+              mode:
+                not:
+                  const: free
+    FreeLayout:
+      type: object
+      required: [mode, width, height]
+      properties:
+        mode:
+          type: string
+          const: free
+        width:
+          type: integer
+          minimum: 320
+          maximum: 4000
+        height:
+          type: integer
+          minimum: 1
+          maximum: 100000
+    RevisionSummary:
+      type: string
+      maxLength: 500
+      default: ""
+      description: Surrounding whitespace is removed; control characters are rejected.
     Error:
       type: object
       required: [error]
@@ -1034,6 +1395,19 @@ components:
               type: string
             message:
               type: string
+            details:
+              type: object
+              description: >
+                Machine-readable context for some codes, such as
+                `head_revision_id` for `revision_conflict` or `location` for
+                document errors.
+              properties:
+                head_revision_id:
+                  type: string
+                  format: uuid
+                location:
+                  type: string
+                  format: uuid
   headers:
     RetryAfter:
       description: Seconds to wait before retrying.
@@ -1047,7 +1421,43 @@ components:
       description: Clears the session cookie with `Max-Age=0`.
       schema:
         type: string
+    PublicCacheControl:
+      description: Shared caches may keep the response briefly.
+      schema:
+        type: string
+        const: public, max-age=60
+    ETag:
+      description: Strong entity tag of the response body.
+      schema:
+        type: string
+    Location:
+      description: Path of the published revision.
+      schema:
+        type: string
   responses:
+    ArticleWriteLimited:
+      description: >
+        The account has reached its limit of new articles or revisions, or its
+        quota of stored revision bytes, within the configured window. Code:
+        `rate_limited`.
+      headers:
+        Retry-After:
+          $ref: "#/components/headers/RetryAfter"
+      content:
+        application/json:
+          schema:
+            $ref: "#/components/schemas/Error"
+    DocumentWritesBusy:
+      description: >
+        The server is processing as many article documents as it allows at
+        once. Code: `service_busy`.
+      headers:
+        Retry-After:
+          $ref: "#/components/headers/RetryAfter"
+      content:
+        application/json:
+          schema:
+            $ref: "#/components/schemas/Error"
     RateLimited:
       description: "Too many requests from this client. Code: `rate_limited`."
       headers:
@@ -1100,6 +1510,33 @@ components:
       description: >
         The change would leave no account holding every permission. Code:
         `last_administrator`.
+      content:
+        application/json:
+          schema:
+            $ref: "#/components/schemas/Error"
+    NotModified:
+      description: The cached representation with this entity tag is current.
+      headers:
+        Cache-Control:
+          $ref: "#/components/headers/PublicCacheControl"
+        ETag:
+          $ref: "#/components/headers/ETag"
+    ArticlePublished:
+      description: >
+        The revision was published. The body has the same shape as the article
+        at that revision.
+      headers:
+        Location:
+          $ref: "#/components/headers/Location"
+        Cache-Control:
+          $ref: "#/components/headers/NoStore"
+      content:
+        application/json:
+          schema:
+            $ref: "#/components/schemas/Article"
+    PayloadTooLarge:
+      description: >
+        The request body exceeds 8 MiB. Code: `request_body_too_large`.
       content:
         application/json:
           schema:
