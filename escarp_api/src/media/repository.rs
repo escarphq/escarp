@@ -13,6 +13,25 @@ use super::{
 use crate::accounts::IdentityId;
 
 const MEDIA_UPLOADS_LOCK_NAMESPACE: i32 = 0x6d65_6469;
+const MAX_LISTED_DRAFT_REFERENCES: i64 = 20;
+
+macro_rules! select_media {
+    ($tail:literal) => {
+        concat!(
+            "SELECT id, owner_id, status, visibility, content_type, byte_size, sha256, width,
+                    height, description, creator, source_url, license, failure,
+                    to_char(created_at AT TIME ZONE 'UTC', 'YYYY-MM-DD\"T\"HH24:MI:SS\"Z\"')
+                        AS created_at,
+                    to_char(released_at AT TIME ZONE 'UTC', 'YYYY-MM-DD\"T\"HH24:MI:SS\"Z\"')
+                        AS released_at,
+                    to_char(published_at AT TIME ZONE 'UTC', 'YYYY-MM-DD\"T\"HH24:MI:SS\"Z\"')
+                        AS published_at,
+                    (extract(epoch FROM published_at) * 1000000)::int8 AS published_at_micros
+             FROM media ",
+            $tail
+        )
+    };
+}
 
 #[derive(sqlx::FromRow)]
 pub(super) struct UploadUsage {
@@ -40,6 +59,27 @@ struct MediaRow {
     created_at: String,
     released_at: Option<String>,
     published_at: Option<String>,
+}
+
+#[derive(sqlx::FromRow)]
+struct PublicMediaRow {
+    #[sqlx(flatten)]
+    media: MediaRow,
+    published_at_micros: Option<i64>,
+}
+
+#[derive(sqlx::FromRow)]
+struct OwnedVariantRow {
+    media_id: MediaId,
+    #[sqlx(flatten)]
+    variant: VariantRow,
+}
+
+#[derive(sqlx::FromRow)]
+pub(super) struct DeletionCandidate {
+    pub(super) owner_id: IdentityId,
+    pub(super) status: String,
+    pub(super) visibility: String,
 }
 
 #[derive(sqlx::FromRow)]
@@ -203,22 +243,131 @@ pub(super) async fn find_media<'e>(
     executor: impl PgExecutor<'e>,
     id: MediaId,
 ) -> Result<Option<Media>, sqlx::Error> {
-    let row: Option<MediaRow> = sqlx::query_as(
-        "SELECT id, owner_id, status, visibility, content_type, byte_size, sha256, width, height,
-                description, creator, source_url, license, failure,
-                to_char(created_at AT TIME ZONE 'UTC', 'YYYY-MM-DD\"T\"HH24:MI:SS\"Z\"')
-                    AS created_at,
-                to_char(released_at AT TIME ZONE 'UTC', 'YYYY-MM-DD\"T\"HH24:MI:SS\"Z\"')
-                    AS released_at,
-                to_char(published_at AT TIME ZONE 'UTC', 'YYYY-MM-DD\"T\"HH24:MI:SS\"Z\"')
-                    AS published_at
-         FROM media
-         WHERE id = $1",
-    )
-    .bind(id)
-    .fetch_optional(executor)
-    .await?;
+    let row: Option<MediaRow> = sqlx::query_as(select_media!("WHERE id = $1"))
+        .bind(id)
+        .fetch_optional(executor)
+        .await?;
     Ok(row.and_then(media_from_row))
+}
+
+pub(super) async fn find_media_by_ids(
+    db: &PgPool,
+    ids: &[MediaId],
+) -> Result<Vec<Media>, sqlx::Error> {
+    let rows: Vec<MediaRow> = sqlx::query_as(select_media!("WHERE id = ANY($1)"))
+        .bind(ids)
+        .fetch_all(db)
+        .await?;
+    Ok(rows.into_iter().filter_map(media_from_row).collect())
+}
+
+pub(super) async fn list_own_media(
+    db: &PgPool,
+    owner: IdentityId,
+    status: Option<MediaStatus>,
+    visibility: Option<MediaVisibility>,
+    query: Option<&str>,
+    before: Option<MediaId>,
+    limit: i64,
+) -> Result<Vec<Media>, sqlx::Error> {
+    let rows: Vec<MediaRow> = sqlx::query_as(select_media!(
+        "WHERE owner_id = $1
+           AND ($2::TEXT IS NULL OR status = $2)
+           AND ($3::TEXT IS NULL OR visibility = $3)
+           AND ($4::TEXT IS NULL
+                OR to_tsvector('simple', description || ' ' || creator)
+                   @@ to_tsquery('simple', $4))
+           AND id < $5
+         ORDER BY id DESC
+         LIMIT $6"
+    ))
+    .bind(owner)
+    .bind(status.map(MediaStatus::as_str))
+    .bind(visibility.map(MediaVisibility::as_str))
+    .bind(query)
+    .bind(before.map_or(Uuid::max(), MediaId::as_uuid))
+    .bind(limit)
+    .fetch_all(db)
+    .await?;
+    Ok(rows.into_iter().filter_map(media_from_row).collect())
+}
+
+pub(super) async fn list_public_media(
+    db: &PgPool,
+    before: Option<(i64, Uuid)>,
+    limit: i64,
+) -> Result<Vec<(Media, i64)>, sqlx::Error> {
+    let rows: Vec<PublicMediaRow> = sqlx::query_as(select_media!(
+        "WHERE status = 'ready' AND visibility = 'public'
+           AND (published_at, id) < (
+               COALESCE('epoch'::timestamptz + $1 * interval '1 microsecond', 'infinity'),
+               $2
+           )
+         ORDER BY published_at DESC, id DESC
+         LIMIT $3"
+    ))
+    .bind(before.map(|(micros, _)| micros))
+    .bind(before.map_or(Uuid::max(), |(_, id)| id))
+    .bind(limit)
+    .fetch_all(db)
+    .await?;
+    Ok(public_media_from_rows(rows))
+}
+
+pub(super) async fn search_public_media(
+    db: &PgPool,
+    query: &str,
+    before: Option<(i64, Uuid)>,
+    limit: i64,
+) -> Result<Vec<(Media, i64)>, sqlx::Error> {
+    let rows: Vec<PublicMediaRow> = sqlx::query_as(select_media!(
+        "WHERE status = 'ready' AND visibility = 'public'
+           AND to_tsvector('simple', description || ' ' || creator)
+               @@ to_tsquery('simple', $1)
+           AND (published_at, id) < (
+               COALESCE('epoch'::timestamptz + $2 * interval '1 microsecond', 'infinity'),
+               $3
+           )
+         ORDER BY published_at DESC, id DESC
+         LIMIT $4"
+    ))
+    .bind(query)
+    .bind(before.map(|(micros, _)| micros))
+    .bind(before.map_or(Uuid::max(), |(_, id)| id))
+    .bind(limit)
+    .fetch_all(db)
+    .await?;
+    Ok(public_media_from_rows(rows))
+}
+
+fn public_media_from_rows(rows: Vec<PublicMediaRow>) -> Vec<(Media, i64)> {
+    rows.into_iter()
+        .filter_map(|row| {
+            let micros = row.published_at_micros?;
+            Some((media_from_row(row.media)?, micros))
+        })
+        .collect()
+}
+
+pub(super) async fn find_variants_of(
+    db: &PgPool,
+    ids: &[MediaId],
+) -> Result<Vec<(MediaId, MediaVariant)>, sqlx::Error> {
+    if ids.is_empty() {
+        return Ok(Vec::new());
+    }
+    let rows: Vec<OwnedVariantRow> = sqlx::query_as(
+        "SELECT media_id, name, content_type, width, height, byte_size, sha256
+         FROM media_variants
+         WHERE media_id = ANY($1)",
+    )
+    .bind(ids)
+    .fetch_all(db)
+    .await?;
+    Ok(rows
+        .into_iter()
+        .filter_map(|row| Some((row.media_id, variant_from_row(row.variant)?)))
+        .collect())
 }
 
 pub(super) async fn find_variants<'e>(
@@ -561,6 +710,53 @@ pub(super) async fn mark_removed(
     .bind(reason.as_str())
     .execute(connection)
     .await?;
+    Ok(())
+}
+
+pub(super) async fn lock_deletion_candidate(
+    connection: &mut PgConnection,
+    id: MediaId,
+) -> Result<Option<DeletionCandidate>, sqlx::Error> {
+    sqlx::query_as("SELECT owner_id, status, visibility FROM media WHERE id = $1 FOR UPDATE")
+        .bind(id)
+        .fetch_optional(connection)
+        .await
+}
+
+pub(super) async fn has_revision_references(
+    connection: &mut PgConnection,
+    id: MediaId,
+) -> Result<bool, sqlx::Error> {
+    sqlx::query_scalar("SELECT EXISTS (SELECT 1 FROM article_revision_media WHERE media_id = $1)")
+        .bind(id)
+        .fetch_one(connection)
+        .await
+}
+
+pub(super) async fn find_referencing_drafts(
+    connection: &mut PgConnection,
+    id: MediaId,
+) -> Result<Vec<Uuid>, sqlx::Error> {
+    sqlx::query_scalar(
+        "SELECT draft_id FROM document_draft_media
+         WHERE media_id = $1
+         ORDER BY draft_id
+         LIMIT $2",
+    )
+    .bind(id)
+    .bind(MAX_LISTED_DRAFT_REFERENCES)
+    .fetch_all(connection)
+    .await
+}
+
+pub(super) async fn delete_media(
+    connection: &mut PgConnection,
+    id: MediaId,
+) -> Result<(), sqlx::Error> {
+    sqlx::query("DELETE FROM media WHERE id = $1")
+        .bind(id)
+        .execute(connection)
+        .await?;
     Ok(())
 }
 

@@ -2,6 +2,7 @@
 
 mod cleanup;
 mod handlers;
+mod library;
 mod licenses;
 mod models;
 mod processing;
@@ -14,6 +15,12 @@ mod worker;
 
 pub use cleanup::{MediaCleanup, MediaCleanupError, clean_up_media, run_media_cleanup};
 pub(crate) use handlers::routes;
+pub use library::{
+    DeleteMediaError, MAX_RESOLVED_MEDIA, MediaIdList, MediaIdListError, MediaResolution,
+    MediaSearch, MediaSearchError, OwnMediaFilter, OwnMediaPage, PublicMediaCursor,
+    PublicMediaCursorError, PublicMediaPage, ResolvedMedia, delete_media, list_own_media,
+    list_public_media, resolve_media,
+};
 pub use licenses::MediaLicense;
 pub use models::{
     Attribution, Checksum, ImageFormat, Media, MediaId, MediaStatus, MediaVariant, MediaVisibility,
