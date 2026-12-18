@@ -18,7 +18,7 @@ import type {
 	NodeId,
 	SourceId
 } from '#lib/features/documents/types.ts';
-import type { MediaResolver } from './media.ts';
+import type { MediaProblemResolver, MediaResolver } from './media.ts';
 
 export interface RenderContext {
 	document: ArticleDocument;
@@ -28,6 +28,7 @@ export interface RenderContext {
 	layouts: ResolvedLayouts;
 	frameLayouts: ReadonlyMap<NodeId, ResolvedLayouts>;
 	resolveMedia: MediaResolver;
+	describeMediaProblem: MediaProblemResolver;
 	priorityFigureId: NodeId | undefined;
 }
 
@@ -62,7 +63,8 @@ export function findFrameLayouts(context: RenderContext, id: NodeId): ResolvedLa
 
 export function createRenderContext(
 	document: ArticleDocument,
-	resolveMedia: MediaResolver
+	resolveMedia: MediaResolver,
+	describeMediaProblem: MediaProblemResolver = () => undefined
 ): RenderContext {
 	const tree = buildDocumentTree(document);
 	const readingOrder = listReadingOrder(document, tree);
@@ -74,6 +76,7 @@ export function createRenderContext(
 		layouts: resolveLayouts(document.nodes[document.root]),
 		frameLayouts: mapFrameLayouts(document, tree),
 		resolveMedia,
+		describeMediaProblem,
 		priorityFigureId: readingOrder.find((id) => document.nodes[id].type === 'figure')
 	};
 }

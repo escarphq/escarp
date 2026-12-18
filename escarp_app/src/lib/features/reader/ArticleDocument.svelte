@@ -5,7 +5,7 @@
 	import type { ArticleDocument } from '#lib/features/documents/types.ts';
 	import { createRenderContext } from './context.ts';
 	import { formatCanvasStyle, listFreeLayoutClasses } from './layout-style.ts';
-	import type { MediaResolver } from './media.ts';
+	import type { MediaProblemResolver, MediaResolver } from './media.ts';
 	import NodeRenderer from './NodeRenderer.svelte';
 	import References from './References.svelte';
 	import TableOfContents from './TableOfContents.svelte';
@@ -13,15 +13,16 @@
 	interface Props {
 		document: ArticleDocument;
 		resolveMedia: MediaResolver;
+		describeMediaProblem?: MediaProblemResolver;
 		readerView?: boolean;
 	}
 
 	const REFERENCES_ID = 'references';
 	const FURTHER_READING_ID = 'further-reading';
 
-	let { document, resolveMedia, readerView = false }: Props = $props();
+	let { document, resolveMedia, describeMediaProblem, readerView = false }: Props = $props();
 
-	const context = $derived(createRenderContext(document, resolveMedia));
+	const context = $derived(createRenderContext(document, resolveMedia, describeMediaProblem));
 	const freeLayoutClasses = $derived(readerView ? [] : listFreeLayoutClasses(context.layouts));
 	const canvasStyle = $derived(formatCanvasStyle(context.layouts));
 	const contentsEntries = $derived([

@@ -24,7 +24,7 @@
 />
 
 <PageLayout title={pageTitle}>
-	<ArticleReader {article} active={null}>
+	<ArticleReader {article} media={data.media} active={null}>
 		{#snippet notice()}
 			<RevisionNotice slug={article.slug} revision={article.revision} isCurrent={data.isCurrent} />
 		{/snippet}
