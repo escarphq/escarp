@@ -62,6 +62,24 @@ fn reject_published_draft(
     ApiError::conflict_with_details("draft_published", error.to_string(), details)
 }
 
+fn reject_unreadable_draft(draft: DraftId, code: ErrorCode) -> ApiError {
+    tracing::warn!(
+        draft_id = %draft.as_uuid(),
+        code = code.as_str(),
+        "stored draft cannot be read by this server version"
+    );
+    if code == ErrorCode::UnsupportedSchemaVersion {
+        return ApiError::conflict(
+            "unsupported_schema_version",
+            "the draft was saved with a newer document schema",
+        );
+    }
+    ApiError::conflict(
+        "unsupported_document",
+        "the draft contains content that this server version cannot read",
+    )
+}
+
 fn reject_unknown_base_revision(error: &impl ToString) -> ApiError {
     ApiError::invalid_request("invalid_base_revision", error.to_string())
 }
@@ -122,14 +140,8 @@ impl From<FindDraftError> for ApiError {
                 article_id,
                 revision_id,
             } => reject_published_draft(&error, article_id, revision_id),
-            FindDraftError::StoredDocument {
-                code: ErrorCode::UnsupportedSchemaVersion,
-                ..
-            } => Self::conflict(
-                "unsupported_schema_version",
-                "the draft was saved with a newer document schema",
-            ),
-            error => Self::internal(error),
+            FindDraftError::StoredDocument { draft, code } => reject_unreadable_draft(draft, code),
+            FindDraftError::Database(error) => Self::internal(error),
         }
     }
 }
@@ -143,6 +155,9 @@ impl From<PublishDraftError> for ApiError {
                 revision_id,
             } => reject_published_draft(&error, article_id, revision_id),
             PublishDraftError::Conflict { current } => reject_stale_version(&error, current),
+            PublishDraftError::StoredDocument { draft, code } => {
+                reject_unreadable_draft(draft, code)
+            }
             PublishDraftError::InvalidDocument(error) => reject_document(&error),
             PublishDraftError::SlugRequired => Self::invalid_request("slug_required", error),
             PublishDraftError::InvalidSlug(error) => Self::invalid_request("invalid_slug", error),
