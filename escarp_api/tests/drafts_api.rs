@@ -853,3 +853,123 @@ async fn replays_publications_even_when_the_publishing_limit_is_exhausted(pool: 
     assert_eq!(foreign.status, StatusCode::NOT_FOUND);
     assert_eq!(app.revision_count().await, 1);
 }
+
+async fn insert_stored_draft(app: &TestApp, owner: &Session, document: &Value) -> String {
+    let id = Uuid::now_v7();
+    let encoded = document.to_string();
+    let mut transaction = app.pool.begin().await.unwrap();
+    sqlx::query(
+        "INSERT INTO document_drafts
+             (id, owner_id, kind, schema_version, document, document_bytes, title)
+         VALUES ($1, $2, 'article', 1, $3::jsonb, $4, 'Escarp')",
+    )
+    .bind(id)
+    .bind(owner.user_id)
+    .bind(&encoded)
+    .bind(i32::try_from(encoded.len()).unwrap())
+    .execute(&mut *transaction)
+    .await
+    .unwrap();
+    sqlx::query(
+        "INSERT INTO article_drafts (draft_id, kind, owner_id, proposed_slug)
+         VALUES ($1, 'article', $2, 'escarp')",
+    )
+    .bind(id)
+    .bind(owner.user_id)
+    .execute(&mut *transaction)
+    .await
+    .unwrap();
+    transaction.commit().await.unwrap();
+    id.to_string()
+}
+
+async fn stored_draft(app: &TestApp, draft: &str) -> (i64, Value) {
+    sqlx::query_as("SELECT version, document FROM document_drafts WHERE id = $1::uuid")
+        .bind(draft)
+        .fetch_one(&app.pool)
+        .await
+        .unwrap()
+}
+
+fn document_from_a_newer_server() -> Value {
+    let group = "00000000-0000-7000-8000-000000000009";
+    json!({
+        "schema": 1,
+        "root": ROOT,
+        "nodes": {
+            ROOT: {
+                "type": "article",
+                "children": [HEADING, group],
+                "layouts": { "wide": { "mode": "free", "width": 1000, "height": 800 } }
+            },
+            HEADING: {
+                "type": "heading",
+                "content": [{ "type": "text", "text": "Escarp" }],
+                "frames": { "wide": { "x": 40, "y": 40, "width": 600, "height": 80, "z": 1 } }
+            },
+            group: {
+                "type": "group",
+                "children": [INTRO],
+                "layouts": { "wide": { "mode": "auto", "direction": "column", "gap": 8 } },
+                "frames": { "wide": { "x": 40, "y": 200, "width": 600, "height": 300, "z": 2 } }
+            },
+            INTRO: {
+                "type": "text",
+                "blocks": [{
+                    "type": "paragraph",
+                    "id": PARAGRAPH,
+                    "content": [{ "type": "text", "text": SECRET }]
+                }]
+            }
+        },
+        "sources": {}
+    })
+}
+
+#[sqlx::test(migrations = "../migrations")]
+async fn rejects_drafts_this_server_cannot_read_without_changing_them(pool: PgPool) {
+    let app = TestApp::new(pool);
+    let jane = app.sign_in("jane").await;
+    let mut newer_schema = document("Escarp", "Text.");
+    newer_schema["schema"] = json!(99);
+
+    for (document, code) in [
+        (document_from_a_newer_server(), "unsupported_document"),
+        (newer_schema, "unsupported_schema_version"),
+    ] {
+        let draft = insert_stored_draft(&app, &jane, &document).await;
+        let before = stored_draft(&app, &draft).await;
+        let path = format!("/api/v1/drafts/{draft}");
+
+        let read = app.read(&path, Some(&jane)).await;
+        assert_eq!(read.status, StatusCode::CONFLICT, "{}", read.body);
+        assert_eq!(read.error_code(), code);
+        read.assert_not_stored();
+        assert!(!read.body.to_string().contains(SECRET));
+
+        let published = app
+            .write(
+                Method::POST,
+                &format!("{path}/publish"),
+                &jane,
+                &json!({ "version": 1, "summary": "Publish" }),
+            )
+            .await;
+        assert_eq!(published.status, StatusCode::CONFLICT, "{}", published.body);
+        assert_eq!(published.error_code(), code);
+        published.assert_not_stored();
+
+        assert_eq!(stored_draft(&app, &draft).await, before);
+        let listed = app.read("/api/v1/drafts", Some(&jane)).await;
+        assert!(
+            listed.body["drafts"]
+                .as_array()
+                .unwrap()
+                .iter()
+                .any(|entry| entry["id"] == draft.as_str())
+        );
+        let deleted = app.delete(&format!("{path}?version=1"), &jane).await;
+        assert_eq!(deleted.status, StatusCode::NO_CONTENT);
+    }
+    assert_eq!(app.revision_count().await, 0);
+}

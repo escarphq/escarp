@@ -107,6 +107,8 @@ pub enum PublishDraftError {
     },
     #[error("the draft has changed since this version")]
     Conflict { current: DraftVersion },
+    #[error("stored draft {} is not a valid document: {}", .draft.as_uuid(), .code.as_str())]
+    StoredDocument { draft: DraftId, code: ErrorCode },
     #[error(transparent)]
     InvalidDocument(DocumentError),
     #[error("a slug is required to publish a new article")]
@@ -387,7 +389,10 @@ pub async fn publish_draft(
         });
     }
     let stored = repository::load_document(&mut transaction, draft).await?;
-    let document = Document::from_value(stored).map_err(PublishDraftError::InvalidDocument)?;
+    let document = match Document::from_value(stored) {
+        Ok(document) => document,
+        Err(error) => return Err(classify_unpublishable(&mut transaction, draft, error).await),
+    };
     let published = match (locked.article_id, locked.base_revision_id) {
         (Some(article_id), Some(base)) => publish_revision_in_transaction(
             &mut transaction,
@@ -459,6 +464,24 @@ pub async fn find_publication_replay(
         revision_id: publication.revision_id,
         replayed: true,
     }))
+}
+
+async fn classify_unpublishable(
+    connection: &mut PgConnection,
+    draft: DraftId,
+    error: DocumentError,
+) -> PublishDraftError {
+    let stored = match repository::load_document(connection, draft).await {
+        Ok(stored) => stored,
+        Err(error) => return PublishDraftError::Database(error),
+    };
+    match Document::from_value_with(stored, ValidationLevel::Draft) {
+        Ok(_) => PublishDraftError::InvalidDocument(error),
+        Err(unreadable) => PublishDraftError::StoredDocument {
+            draft,
+            code: unreadable.code(),
+        },
+    }
 }
 
 async fn find_missing_draft(
