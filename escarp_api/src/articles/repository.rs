@@ -111,12 +111,16 @@ pub(super) async fn insert_revision(
 
 pub(super) async fn lock_article_head(
     connection: &mut PgConnection,
-    article: ArticleId,
-) -> Result<Option<RevisionId>, sqlx::Error> {
-    sqlx::query_scalar("SELECT head_revision_id FROM articles WHERE id = $1 FOR UPDATE")
-        .bind(article)
-        .fetch_optional(connection)
-        .await
+    lookup: &ArticleLookup,
+) -> Result<Option<(ArticleId, RevisionId)>, sqlx::Error> {
+    let (id, slug) = lookup_keys(lookup);
+    sqlx::query_as(
+        "SELECT id, head_revision_id FROM articles WHERE id = $1 OR slug = $2 FOR UPDATE",
+    )
+    .bind(id)
+    .bind(slug)
+    .fetch_optional(connection)
+    .await
 }
 
 pub(super) async fn load_revision_document(

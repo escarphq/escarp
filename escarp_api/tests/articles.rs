@@ -125,7 +125,7 @@ async fn publish(
 ) -> Result<PublishedRevision, PublishRevisionError> {
     publish_revision(
         pool,
-        published.article_id,
+        &ArticleLookup::Id(published.article_id),
         published.revision_id,
         author,
         &document("Escarp", body),
@@ -307,7 +307,7 @@ async fn publishes_revisions_on_the_current_head(pool: PgPool) {
 
     let published = publish_revision(
         &pool,
-        created.article_id,
+        &ArticleLookup::Id(created.article_id),
         created.revision_id,
         editor,
         &document("Escarp encyclopedia", "Second version."),
@@ -448,7 +448,7 @@ async fn accepts_unknown_content_only_when_unchanged_from_the_base(pool: PgPool)
     .unwrap();
     let accepted = publish_revision(
         &pool,
-        base.article_id,
+        &ArticleLookup::Id(base.article_id),
         base.revision_id,
         author,
         &unchanged,
@@ -469,7 +469,7 @@ async fn accepts_unknown_content_only_when_unchanged_from_the_base(pool: PgPool)
     for document in [changed, added_field] {
         let result = publish_revision(
             &pool,
-            base.article_id,
+            &ArticleLookup::Id(base.article_id),
             accepted.revision_id,
             author,
             &document,
