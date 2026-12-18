@@ -13,18 +13,22 @@ use serde::Serialize;
 pub enum ApiError {
     #[error("the requested resource does not exist")]
     NotFound,
+    #[error("the database is unavailable")]
+    DatabaseUnavailable(#[source] sqlx::Error),
 }
 
 impl ApiError {
     fn status(&self) -> StatusCode {
         match self {
             Self::NotFound => StatusCode::NOT_FOUND,
+            Self::DatabaseUnavailable(_) => StatusCode::SERVICE_UNAVAILABLE,
         }
     }
 
     fn code(&self) -> &'static str {
         match self {
             Self::NotFound => "not_found",
+            Self::DatabaseUnavailable(_) => "database_unavailable",
         }
     }
 }

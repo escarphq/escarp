@@ -7,9 +7,9 @@ use tower_http::{
 };
 use tracing::{Level, Span};
 
-use crate::{error::ApiError, health};
+use crate::{error::ApiError, health, state::AppState};
 
-pub fn build_router() -> Router {
+pub fn build_router(state: AppState) -> Router {
     Router::new()
         .merge(health::routes())
         .fallback(respond_not_found)
@@ -20,6 +20,7 @@ pub fn build_router() -> Router {
                 .on_response(DefaultOnResponse::new().level(Level::INFO)),
         )
         .layer(SetRequestIdLayer::x_request_id(MakeRequestUuid))
+        .with_state(state)
 }
 
 async fn respond_not_found() -> ApiError {
@@ -44,12 +45,25 @@ fn make_request_span(request: &Request<Body>) -> Span {
 
 #[cfg(test)]
 mod tests {
+    use std::time::Duration;
+
     use axum::http::StatusCode;
     use http_body_util::BodyExt;
     use serde_json::{Value, json};
+    use sqlx::postgres::PgPoolOptions;
     use tower::ServiceExt;
 
     use super::*;
+
+    const UNREACHABLE_DATABASE_URL: &str = "postgres://escarp@127.0.0.1:1/escarp";
+
+    fn router_without_database() -> Router {
+        let db = PgPoolOptions::new()
+            .acquire_timeout(Duration::from_secs(1))
+            .connect_lazy(UNREACHABLE_DATABASE_URL)
+            .unwrap();
+        build_router(AppState { db })
+    }
 
     async fn send_get(router: Router, path: &str) -> (StatusCode, Option<String>, Value) {
         let request = Request::get(path).body(Body::empty()).unwrap();
@@ -65,15 +79,23 @@ mod tests {
 
     #[tokio::test]
     async fn liveness_reports_ok() {
-        let (status, _, body) = send_get(build_router(), "/health/live").await;
+        let (status, _, body) = send_get(router_without_database(), "/health/live").await;
 
         assert_eq!(status, StatusCode::OK);
         assert_eq!(body, json!({ "status": "ok" }));
     }
 
     #[tokio::test]
+    async fn readiness_fails_without_database() {
+        let (status, _, body) = send_get(router_without_database(), "/health/ready").await;
+
+        assert_eq!(status, StatusCode::SERVICE_UNAVAILABLE);
+        assert_eq!(body["error"]["code"], "database_unavailable");
+    }
+
+    #[tokio::test]
     async fn unknown_route_returns_error_code() {
-        let (status, _, body) = send_get(build_router(), "/does-not-exist").await;
+        let (status, _, body) = send_get(router_without_database(), "/does-not-exist").await;
 
         assert_eq!(status, StatusCode::NOT_FOUND);
         assert_eq!(body["error"]["code"], "not_found");
@@ -81,7 +103,7 @@ mod tests {
 
     #[tokio::test]
     async fn responses_carry_request_id() {
-        let (_, request_id, _) = send_get(build_router(), "/health/live").await;
+        let (_, request_id, _) = send_get(router_without_database(), "/health/live").await;
 
         assert!(request_id.is_some_and(|id| !id.is_empty()));
     }

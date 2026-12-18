@@ -2,15 +2,19 @@
 
 mod app;
 mod config;
+mod database;
 mod error;
 mod health;
+mod state;
 mod telemetry;
 
 use std::{io, process::ExitCode};
 
 use tokio::net::TcpListener;
 
-use crate::config::Config;
+use sqlx::migrate::MigrateError;
+
+use crate::{config::Config, state::AppState};
 
 #[tokio::main]
 async fn main() -> ExitCode {
@@ -45,6 +49,10 @@ async fn main() -> ExitCode {
 
 #[derive(Debug, thiserror::Error)]
 enum StartupError {
+    #[error("failed to connect to database: {0}")]
+    DatabaseConnection(#[source] sqlx::Error),
+    #[error("failed to run database migrations: {0}")]
+    Migration(#[source] MigrateError),
     #[error("failed to bind listener: {0}")]
     Bind(#[source] io::Error),
     #[error("server error: {0}")]
@@ -52,15 +60,29 @@ enum StartupError {
 }
 
 async fn run(config: Config) -> Result<(), StartupError> {
+    let db = database::connect_database(&config.database)
+        .await
+        .map_err(StartupError::DatabaseConnection)?;
+
+    if config.database.run_migrations {
+        database::run_migrations(&db)
+            .await
+            .map_err(StartupError::Migration)?;
+        tracing::info!("database migrations applied");
+    }
+
     let listener = TcpListener::bind(config.bind_address)
         .await
         .map_err(StartupError::Bind)?;
     tracing::info!(address = %config.bind_address, "escarp_api listening");
 
-    axum::serve(listener, app::build_router())
+    let served = axum::serve(listener, app::build_router(AppState { db: db.clone() }))
         .with_graceful_shutdown(shutdown_signal())
         .await
-        .map_err(StartupError::Serve)
+        .map_err(StartupError::Serve);
+
+    db.close().await;
+    served
 }
 
 async fn shutdown_signal() {
