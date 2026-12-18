@@ -1,5 +1,6 @@
 <!-- SPDX-License-Identifier: AGPL-3.0-only -->
 <script lang="ts">
+	import { formatRevisionDate } from '#lib/features/articles/format.ts';
 	import { numberCitedSources } from '#lib/features/documents/citations.ts';
 	import type { ResolvedLayout } from '#lib/features/documents/layout.ts';
 	import { listReadingOrder } from '#lib/features/documents/tree.ts';
@@ -19,7 +20,6 @@
 	const session = getStudioSession();
 	const { editor } = session;
 
-	const KIND_LABELS = { article: 'Article', profile: 'Profile' } as const;
 	const MISSING_TITLE_REASON = 'This document has no title heading.';
 	const FORMATTED_TITLE_REASON = 'The title contains formatting. Edit it with the text editor.';
 
@@ -29,9 +29,7 @@
 		if (session.titleHeadingId === undefined) return MISSING_TITLE_REASON;
 		return title.editable ? undefined : FORMATTED_TITLE_REASON;
 	});
-	const kind = $derived(
-		session.availableDocuments.find((entry) => entry.slug === session.slug)?.kind ?? 'article'
-	);
+	const revision = $derived(session.article.revision);
 	const nodeCount = $derived(Object.keys(document.nodes).length);
 	const sourceCount = $derived(Object.keys(document.sources).length);
 	const citedCount = $derived(
@@ -75,7 +73,9 @@
 	</FieldRow>
 	<PropertyList
 		properties={[
-			{ label: 'Kind', value: KIND_LABELS[kind] },
+			{ label: 'Kind', value: 'Article' },
+			{ label: 'Revision', value: formatRevisionDate(revision.createdAt) },
+			{ label: 'Author', value: revision.author?.username ?? 'Unknown' },
 			{ label: 'Schema', value: `Version ${document.schema}` },
 			{ label: 'Elements', value: String(nodeCount) },
 			{ label: 'Sources', value: describeSources(sourceCount, citedCount) },

@@ -57,7 +57,7 @@ function historyLabel(prefix: string, label: string | undefined): string {
 }
 
 export interface MenuNavigation {
-	openDocument: (slug: string) => void;
+	viewPublished: () => void;
 	exitStudio: () => void;
 }
 
@@ -71,17 +71,12 @@ export function createMenus(session: StudioSession, navigation: MenuNavigation):
 			id: 'file',
 			label: 'File',
 			entries: (): MenuEntry[] => [
+				entry('open-article', 'Open article…'),
 				{
-					kind: 'submenu',
-					id: 'open-document',
-					label: 'Open sample document',
-					entries: session.availableDocuments.map((document) => ({
-						kind: 'action',
-						id: `open-${document.slug}`,
-						label: document.title,
-						checked: document.slug === session.slug,
-						run: () => navigation.openDocument(document.slug)
-					}))
+					kind: 'action',
+					id: 'view-published',
+					label: 'View published article',
+					run: navigation.viewPublished
 				},
 				separator('file-1'),
 				entry('save'),

@@ -11,6 +11,7 @@
 	import InspectorPanel from './InspectorPanel.svelte';
 	import LeftPanel from './LeftPanel.svelte';
 	import MenuBar from './MenuBar.svelte';
+	import OpenArticleDialog from './OpenArticleDialog.svelte';
 	import { isActivatable, isTextEntry } from './keyboard.ts';
 	import ShortcutsDialog from './ShortcutsDialog.svelte';
 	import StatusBar from './StatusBar.svelte';
@@ -108,6 +109,9 @@
 	{/if}
 	{#if session.shortcutsOpen}
 		<ShortcutsDialog />
+	{/if}
+	{#if session.openArticleOpen}
+		<OpenArticleDialog />
 	{/if}
 </div>
 
