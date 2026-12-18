@@ -10,16 +10,25 @@ export type ApiPath = `/api/v1/${string}`;
 
 type ApiMethod = 'GET' | 'POST' | 'PUT' | 'PATCH' | 'DELETE';
 
+export type ApiFetch = typeof fetch;
+
 interface ApiRequest {
 	method: ApiMethod;
 	payload?: unknown;
 	headers?: Record<string, string>;
+	fetch?: ApiFetch;
+	cache?: RequestCache;
+	credentials?: RequestCredentials;
 }
 
 const UNKNOWN_ERROR_CODE = 'unknown';
 
 export function getApiJson(path: ApiPath): Promise<ApiResult> {
 	return sendApiRequest(path, { method: 'GET' });
+}
+
+export function loadPublicApiJson(fetch: ApiFetch, path: ApiPath): Promise<ApiResult> {
+	return sendApiRequest(path, { method: 'GET', fetch, cache: 'default', credentials: 'omit' });
 }
 
 export function postApiJson(
@@ -43,13 +52,15 @@ async function sendApiRequest(path: ApiPath, request: ApiRequest): Promise<ApiRe
 	const headers: Record<string, string> = { Accept: 'application/json', ...request.headers };
 	if (request.payload !== undefined) headers['Content-Type'] = 'application/json';
 
+	const send = request.fetch ?? fetch;
 	let response: Response;
 	try {
-		response = await fetch(path, {
+		response = await send(path, {
 			method: request.method,
 			headers,
 			body: request.payload === undefined ? undefined : JSON.stringify(request.payload),
-			cache: 'no-store'
+			cache: request.cache ?? 'no-store',
+			credentials: request.credentials ?? 'same-origin'
 		});
 	} catch {
 		return { ok: false, failure: { kind: 'unreachable' } };

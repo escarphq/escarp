@@ -9,7 +9,7 @@
 	<div class="random">
 		<h1>Random article</h1>
 		<Notice title="Random article is not available yet">
-			There are no articles to choose from yet.
+			Escarp cannot choose from the published articles yet.
 		</Notice>
 		<p><a href={resolve('/')}>Back to the homepage</a></p>
 	</div>
