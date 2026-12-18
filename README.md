@@ -30,7 +30,8 @@ every change remains visible in a transparent revision history.
 - **No notability threshold.** Contributions still have to meet quality,
   privacy and moderation requirements.
 - **Transparent.** Edits are published immediately and recorded in an immutable
-  revision history. Moderation and administrative actions are auditable.
+  revision history. Administrative actions are recorded in an audit log, and
+  moderation will follow the same rule.
 - **Open.** Free software under AGPL-3.0, with a public, documented API that
   first-party and third-party clients share. Encyclopedia content is intended
   to be published under CC BY-SA 4.0.
@@ -83,8 +84,9 @@ endpoints of the versioned REST API are available and described in
 Available on `main`:
 
 - **Accounts.** Registration with email verification, sign-in with a username
-  or verified email address, server-side sessions with CSRF protection, session
-  management and rate limits.
+  or verified email address, server-side sessions with CSRF protection and rate
+  limits, account settings for profile, password and sessions, public profiles
+  in the API and recognition badges.
 - **Permissions.** A server-defined permission catalog, roles with protection
   against privilege escalation, an append-only audit log and a server command
   that grants the first administrator.
@@ -95,10 +97,10 @@ Available on `main`:
   article documents in `escarp_core`, including free layouts, citations and
   forward-compatible handling of unknown content.
 - **Web application.** Homepage, navigation, light and dark themes, sign-in,
-  registration and email verification, and an article reader with free
-  layouts, table of contents, references and reader view.
+  registration, email verification and account settings, and an article reader
+  with free layouts, table of contents, references and reader view.
 - **Operations.** Docker Compose stack, CI for the API, the web application and
-  the container images, and an OpenAPI description of all endpoints.
+  the container images, and an OpenAPI description of the REST API.
 
 Not available yet:
 
@@ -170,8 +172,9 @@ cp .env.example .env
 ```
 
 `.env.example` writes emails to the `mail-outbox/` directory instead of sending
-them, which needs a key for the delivery limits. Add these lines to `.env`,
-with a key from `openssl rand -hex 32`:
+them, which needs a key for the delivery limits. In `.env`, set
+`ESCARP_EMAIL_VERIFICATION_HASH_KEY` to a key from `openssl rand -hex 32`, and
+add the address of the development server:
 
 ```sh
 ESCARP_EMAIL_VERIFICATION_HASH_KEY=<64 hexadecimal characters>
@@ -190,8 +193,8 @@ pnpm dev
 ```
 
 The development server runs on `http://localhost:5173` and forwards `/api`
-requests to `http://localhost:8080`; set `ESCARP_API_URL` to use a different
-API address. Browsers may only sign in from the origin of
+requests to `http://localhost:8080`; to use a different API address, set the
+environment variable `ESCARP_API_URL` when starting it. Browsers may only sign in from the origin of
 `ESCARP_PUBLIC_APP_URL`, which verification emails also link to.
 
 ### First administrator
@@ -205,7 +208,7 @@ escarp_api grant-administrator <username>
 With Docker Compose, run
 `docker compose exec api escarp_api grant-administrator <username>`. The
 command assigns the `Administrator` role, which holds every permission, and
-also restores that role's permissions after an upgrade adds new ones. It
+also adds permissions to that role when an upgrade introduces new ones. It
 refuses to complete an existing `Administrator` role that lacks permissions
 while other accounts hold it.
 
@@ -337,8 +340,8 @@ Browsers may only log in from the origin of `ESCARP_PUBLIC_APP_URL`, so set it
 to the address of the web application, including the development server's
 port. The expected origin comes from this setting alone, never from `Host` or
 forwarded headers. `ESCARP_SESSION_COOKIE_SECURE=false` is only accepted when
-`ESCARP_PUBLIC_APP_URL` is an `http` URL on `localhost` or a loopback, private
-or link-local address, for development where browsers reject secure cookies;
+`ESCARP_PUBLIC_APP_URL` is an `http` URL on `localhost`, `*.localhost` or a
+loopback, private or link-local address, for development where browsers reject secure cookies;
 the cookie is then named `escarp_session`. Behind a TLS-terminating reverse
 proxy, keep the default: the `Secure` attribute does not depend on how the
 proxy reaches the API.
