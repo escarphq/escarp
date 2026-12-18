@@ -1,11 +1,15 @@
 <!-- SPDX-License-Identifier: AGPL-3.0-only -->
 <script lang="ts">
+	import { numberCitedSources } from '#lib/features/documents/citations.ts';
 	import type { ResolvedLayout } from '#lib/features/documents/layout.ts';
+	import { listReadingOrder } from '#lib/features/documents/tree.ts';
 	import type { Breakpoint } from '#lib/features/documents/types.ts';
 	import type { LayoutMode } from '../canvas/canvas-editor.svelte.ts';
+	import { checkDocument, countDiagnostics, summarizeDiagnostics } from '../checks/diagnostics.ts';
 	import { BREAKPOINT_LABELS, getStudioSession } from '../session/studio-session.svelte.ts';
 	import FieldRow from '../ui/FieldRow.svelte';
 	import PanelSection from '../ui/PanelSection.svelte';
+	import PropertyList from '../ui/PropertyList.svelte';
 	import TextField from '../ui/TextField.svelte';
 	import BreakpointList from './BreakpointList.svelte';
 	import type { BreakpointItem } from './breakpoints.ts';
@@ -30,6 +34,15 @@
 	);
 	const nodeCount = $derived(Object.keys(document.nodes).length);
 	const sourceCount = $derived(Object.keys(document.sources).length);
+	const citedCount = $derived(
+		numberCitedSources(document, listReadingOrder(document, editor.tree)).size
+	);
+	const checkSummary = $derived(summarizeDiagnostics(countDiagnostics(checkDocument(document))));
+
+	function describeSources(total: number, cited: number): string {
+		if (total === 0) return 'None';
+		return `${total}, ${cited} cited`;
+	}
 
 	function describeCanvas(mode: LayoutMode, layout: ResolvedLayout | undefined): string {
 		if (!layout) return LAYOUT_MODE_LABELS.flow;
@@ -60,16 +73,15 @@
 			oncommit={(text: string) => session.renameTitle(text)}
 		/>
 	</FieldRow>
-	<dl class="facts">
-		<dt>Kind</dt>
-		<dd>{KIND_LABELS[kind]}</dd>
-		<dt>Schema</dt>
-		<dd>Version {document.schema}</dd>
-		<dt>Elements</dt>
-		<dd>{nodeCount}</dd>
-		<dt>Sources</dt>
-		<dd>{sourceCount}</dd>
-	</dl>
+	<PropertyList
+		properties={[
+			{ label: 'Kind', value: KIND_LABELS[kind] },
+			{ label: 'Schema', value: `Version ${document.schema}` },
+			{ label: 'Elements', value: String(nodeCount) },
+			{ label: 'Sources', value: describeSources(sourceCount, citedCount) },
+			{ label: 'Checks', value: checkSummary }
+		]}
+	/>
 	{#if titleReason}
 		<p class="note">{titleReason}</p>
 	{/if}
@@ -95,23 +107,6 @@
 </PanelSection>
 
 <style>
-	.facts {
-		display: grid;
-		grid-template-columns: var(--studio-field-label-width) minmax(0, 1fr);
-		column-gap: var(--studio-gap-4);
-		row-gap: var(--studio-gap-3);
-		margin: 0;
-		padding-block-start: var(--studio-gap-2);
-	}
-
-	dt {
-		color: var(--studio-text-muted);
-	}
-
-	dd {
-		margin: 0;
-	}
-
 	.note {
 		color: var(--studio-text-subtle);
 		font-size: var(--studio-font-size-sm);

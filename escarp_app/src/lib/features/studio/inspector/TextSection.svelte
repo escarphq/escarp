@@ -3,27 +3,25 @@
 	import { listKnownBlocks, toPlainText } from '#lib/features/documents/content.ts';
 	import type { DocumentNode } from '#lib/features/documents/types.ts';
 	import PanelSection from '../ui/PanelSection.svelte';
+	import PropertyList from '../ui/PropertyList.svelte';
+	import { formatBlockCount, formatWordCount, summarizeTextBlocks } from './text-summary.ts';
 
 	interface Props {
 		node: DocumentNode;
-		level: number | undefined;
 	}
 
-	let { node, level }: Props = $props();
+	let { node }: Props = $props();
+
+	const READ_ONLY_NOTE = 'Read-only preview. Text editing arrives with the text editor.';
 
 	const blocks = $derived(node.type === 'text' ? listKnownBlocks(node.blocks) : []);
 	const heading = $derived(node.type === 'heading' ? toPlainText(node.content) : '');
+	const summary = $derived(summarizeTextBlocks(node.type === 'text' ? node.blocks : []));
 </script>
 
-<PanelSection
-	title={node.type === 'heading' ? 'Heading' : 'Text'}
-	note="Text editing arrives with the text editor. This is a plain-text preview."
->
+<PanelSection title="Text">
 	{#if node.type === 'heading'}
-		{#if level !== undefined}
-			<p class="meta">Level {level}, derived from the section depth</p>
-		{/if}
-		<p class="preview heading">{heading || 'Empty heading'}</p>
+		<p class={['preview', 'heading', { empty: heading === '' }]}>{heading || 'Empty heading'}</p>
 	{:else}
 		<div class="preview">
 			{#each blocks as block, index (index)}
@@ -40,23 +38,25 @@
 				<p class="empty">No text</p>
 			{/each}
 		</div>
+		<PropertyList
+			properties={[
+				{ label: 'Blocks', value: formatBlockCount(summary) },
+				{ label: 'Length', value: formatWordCount(summary.words) }
+			]}
+		/>
 	{/if}
+	<p class="note">{READ_ONLY_NOTE}</p>
 </PanelSection>
 
 <style>
-	.meta {
-		color: var(--studio-text-subtle);
-		font-size: var(--studio-font-size-sm);
-	}
-
 	.preview {
 		display: grid;
 		gap: var(--studio-gap-4);
-		max-block-size: 18rem;
+		max-block-size: 14rem;
 		overflow-y: auto;
-		padding: var(--studio-gap-4);
+		padding: var(--studio-gap-3) var(--studio-gap-4);
 		border-radius: var(--studio-radius);
-		background-color: var(--studio-raised);
+		background-color: var(--studio-field);
 		color: var(--studio-text-muted);
 		line-height: var(--line-height-snug);
 		scrollbar-width: thin;
@@ -75,7 +75,15 @@
 		padding-inline-start: var(--studio-gap-6);
 	}
 
-	.empty {
+	.empty,
+	.heading.empty {
 		color: var(--studio-text-subtle);
+		font-weight: inherit;
+	}
+
+	.note {
+		color: var(--studio-text-subtle);
+		font-size: var(--studio-font-size-sm);
+		line-height: var(--line-height-snug);
 	}
 </style>

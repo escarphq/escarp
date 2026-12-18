@@ -13,49 +13,58 @@
 	const entries = $derived(listFactEntries(node.entries));
 </script>
 
-<PanelSection
-	title="Entries"
-	note="Key facts are edited with the text editor. Entries are shown in reading order."
->
+<PanelSection title="Entries" badge={entries.length > 0 ? entries.length : undefined}>
 	{#if entries.length > 0}
 		<dl class="facts">
 			{#each entries as entry, index (index)}
-				<dt>{toPlainText(entry.label)}</dt>
-				<dd>{toPlainText(entry.value)}</dd>
+				<div class="entry">
+					<dt>{toPlainText(entry.label)}</dt>
+					<dd>{toPlainText(entry.value)}</dd>
+				</div>
 			{/each}
 		</dl>
 	{:else}
-		<p class="empty">No entries</p>
+		<p class="note">No entries</p>
 	{/if}
+	<p class="note">Read-only, in reading order. Entry editing arrives with the text editor.</p>
 </PanelSection>
 
 <style>
 	.facts {
 		display: grid;
-		grid-template-columns: minmax(0, 2fr) minmax(0, 3fr);
 		margin: 0;
-		border-radius: var(--studio-radius);
-		background-color: var(--studio-raised);
 		line-height: var(--line-height-snug);
 	}
 
-	dt,
-	dd {
-		margin: 0;
-		padding: var(--studio-gap-3) var(--studio-gap-4);
-		overflow-wrap: anywhere;
+	.entry {
+		display: grid;
+		grid-template-columns: minmax(0, 2fr) minmax(0, 3fr);
+		gap: var(--studio-gap-4);
+		padding-block: var(--studio-gap-3);
+	}
+
+	.entry:first-child {
+		padding-block-start: 0;
+	}
+
+	.entry + .entry {
+		border-block-start: 1px solid var(--studio-border);
 	}
 
 	dt {
 		color: var(--studio-text-muted);
+		font-size: var(--studio-font-size-sm);
+		overflow-wrap: anywhere;
 	}
 
-	dt:not(:first-of-type),
-	dt:not(:first-of-type) + dd {
-		border-block-start: 1px solid var(--studio-border);
+	dd {
+		margin: 0;
+		overflow-wrap: anywhere;
 	}
 
-	.empty {
+	.note {
 		color: var(--studio-text-subtle);
+		font-size: var(--studio-font-size-sm);
+		line-height: var(--line-height-snug);
 	}
 </style>

@@ -12,32 +12,38 @@
 </script>
 
 <div class="empty-hint">
-	<Icon class="studio-icon" aria-hidden="true" />
-	<p class="title">{title}</p>
+	<p class="title">
+		<Icon class="studio-icon" aria-hidden="true" />
+		{title}
+	</p>
 	<p class="text">{text}</p>
 </div>
 
 <style>
 	.empty-hint {
 		display: grid;
-		justify-items: center;
 		gap: var(--studio-gap-2);
-		padding: var(--studio-gap-6) var(--studio-gap-6) var(--studio-gap-5);
-		color: var(--studio-text-subtle);
-		text-align: center;
-	}
-
-	.empty-hint :global(.studio-icon) {
-		margin-block-end: var(--studio-gap-2);
+		padding: var(--studio-section-padding);
+		border-block-end: 1px solid var(--studio-border);
 	}
 
 	.title {
+		display: flex;
+		align-items: center;
+		gap: var(--studio-gap-3);
 		color: var(--studio-text-muted);
+		font-size: var(--studio-font-size-sm);
 		font-weight: var(--font-weight-semibold);
 	}
 
+	.title :global(.studio-icon) {
+		inline-size: var(--studio-icon-size-sm);
+		block-size: var(--studio-icon-size-sm);
+		color: var(--studio-text-subtle);
+	}
+
 	.text {
-		max-inline-size: 15rem;
+		color: var(--studio-text-subtle);
 		font-size: var(--studio-font-size-sm);
 		line-height: var(--line-height-snug);
 	}
