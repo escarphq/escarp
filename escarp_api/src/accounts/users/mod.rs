@@ -1,15 +1,27 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 
+mod cleanup;
 mod email;
 mod models;
 mod repository;
 mod service;
 mod verification;
+mod verification_delivery;
+mod verification_mail;
 
+pub use cleanup::{RegistrationCleanup, clean_up_registrations, run_registration_cleanup};
 pub use email::{EmailAddress, EmailAddressError};
 pub(super) use repository::reclaim_expired_registration;
 pub(super) use service::{CreateUserError, NewUser, create_user};
 pub use verification::{
-    ConfirmEmailVerificationError, EmailVerificationToken, IssueEmailVerificationError,
+    ConfirmEmailVerificationError, EmailVerificationLimits, EmailVerificationToken,
+    IssueEmailVerificationError, IssuedEmailVerification, RecipientHashKey, RecipientHashKeyError,
     confirm_email_verification, issue_email_verification,
+};
+pub use verification_delivery::{
+    VerificationEmailDeliveries, deliver_verification_emails, request_verification_email,
+    run_verification_email_delivery,
+};
+pub use verification_mail::{
+    SendVerificationEmailError, VerificationEmailSettings, send_verification_email,
 };

@@ -5,16 +5,25 @@
 use std::{num::NonZeroUsize, time::Duration};
 
 use escarp_api::accounts::{
-    ConfirmEmailVerificationError, EmailVerificationToken, IdentityId, IssueEmailVerificationError,
-    PasswordHasher, RegisterUserError, Registration, confirm_email_verification,
-    issue_email_verification, register_user,
+    ConfirmEmailVerificationError, EmailVerificationLimits, EmailVerificationToken, IdentityId,
+    IssueEmailVerificationError, PasswordHasher, RecipientHashKey, RegisterUserError, Registration,
+    confirm_email_verification, issue_email_verification, register_user,
 };
 use sqlx::PgPool;
 
 const PASSWORD: &str = "correct horse battery staple";
 const RESERVATION_PERIOD: Duration = Duration::from_secs(24 * 3600);
 const TOKEN_VALIDITY: Duration = Duration::from_secs(3600);
+const UNLIMITED: EmailVerificationLimits = EmailVerificationLimits {
+    per_recipient: u32::MAX,
+    per_account: u32::MAX,
+    window: Duration::from_secs(3600),
+};
 const LOCK_WAIT_TIMEOUT: Duration = Duration::from_secs(10);
+
+fn recipient_hash_key() -> RecipientHashKey {
+    RecipientHashKey::from_hex(&"5e".repeat(32)).unwrap()
+}
 
 async fn register(
     pool: &PgPool,
@@ -27,9 +36,16 @@ async fn register(
 }
 
 async fn issue(pool: &PgPool, user_id: IdentityId) -> EmailVerificationToken {
-    issue_email_verification(pool, user_id, TOKEN_VALIDITY)
-        .await
-        .unwrap()
+    issue_email_verification(
+        pool,
+        user_id,
+        &UNLIMITED,
+        &recipient_hash_key(),
+        TOKEN_VALIDITY,
+    )
+    .await
+    .unwrap()
+    .token
 }
 
 async fn expire_reservation(pool: &PgPool, id: IdentityId) {
@@ -161,6 +177,19 @@ async fn confirmation_invalidates_other_tokens_of_the_address(pool: PgPool) {
 }
 
 #[sqlx::test(migrations = "../migrations")]
+async fn issuing_a_new_token_keeps_earlier_tokens_valid(pool: PgPool) {
+    let id = register(&pool, "jane", "jane@example.com").await.unwrap();
+    let first = issue(&pool, id).await;
+    issue(&pool, id).await;
+
+    assert!(
+        confirm_email_verification(&pool, first.as_str())
+            .await
+            .is_ok()
+    );
+}
+
+#[sqlx::test(migrations = "../migrations")]
 async fn rejects_unknown_and_expired_tokens(pool: PgPool) {
     let id = register(&pool, "jane", "jane@example.com").await.unwrap();
     let token = issue(&pool, id).await;
@@ -187,9 +216,16 @@ async fn rejects_unknown_and_expired_tokens(pool: PgPool) {
 async fn tokens_expire_with_the_reservation(pool: PgPool) {
     let id = register(&pool, "jane", "jane@example.com").await.unwrap();
 
-    let token = issue_email_verification(&pool, id, RESERVATION_PERIOD * 2)
-        .await
-        .unwrap();
+    let token = issue_email_verification(
+        &pool,
+        id,
+        &UNLIMITED,
+        &recipient_hash_key(),
+        RESERVATION_PERIOD * 2,
+    )
+    .await
+    .unwrap()
+    .token;
 
     let token_outlives_reservation: bool = sqlx::query_scalar(
         "SELECT email_verification_tokens.expires_at > users.verification_deadline
@@ -226,7 +262,8 @@ async fn issues_tokens_only_for_pending_accounts(pool: PgPool) {
 
     for id in [verified, expired, IdentityId::generate()] {
         assert!(matches!(
-            issue_email_verification(&pool, id, TOKEN_VALIDITY).await,
+            issue_email_verification(&pool, id, &UNLIMITED, &recipient_hash_key(), TOKEN_VALIDITY)
+                .await,
             Err(IssueEmailVerificationError::NotPending)
         ));
     }

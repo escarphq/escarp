@@ -5,103 +5,83 @@ the security invariants, concurrency guarantees and design decisions that the
 code relies on but cannot express through names and types alone. Update it in
 the same change that alters one of these rules.
 
-## API
-
-### Requests and errors
-
-- `ApiError` separates public and internal information: its `Display` output is
-  the message returned to clients, while internal details remain in the error
-  source and are only logged.
-- Request logs record the path without the query string, because query strings
-  may carry sensitive values.
-- `DatabaseConfig` deliberately does not implement `Debug`, because the
-  database URL may contain credentials.
-
-### Client addresses and rate limits
-
-- `X-Forwarded-For` is only evaluated for requests from configured trusted
-  proxies; forwarded headers from any other peer are ignored.
-- The forwarded chain is walked from the nearest hop, and the first address
-  that is not a trusted proxy is the client address.
-- Rate limits group IPv6 clients by their `/64` network, because a single
-  subscriber usually controls the whole network.
-- When the rate limit table is full and no window has expired, new clients are
-  rejected, so memory use stays bounded.
-
 ## Accounts
 
-### Passwords and registration
+### Email verification links
 
-- Passwords are hashed with Argon2id using the parameters recommended by the
-  OWASP Password Storage Cheat Sheet: 19 MiB of memory, 2 iterations and a
-  parallelism of 1.
-- A password is used exactly as entered. It is never trimmed, normalized or
-  truncated, and its length is counted in Unicode scalar values.
-- Hashing is memory- and CPU-intensive. Requests beyond the hashing capacity
-  and queue limit are rejected with `503 service_busy` instead of queueing
-  without bound.
-- Registration hashes the password before acquiring a database connection, so
-  slow hashing never holds a connection.
-- Whether an email address already belongs to an account must not change the
-  result or timing of a registration. Unverified accounts may share an address;
-  only verification enforces uniqueness.
+- The token travels in the URL fragment, which browsers never send to a server.
+  Opening the link only shows a page; confirming takes a deliberate `POST`, so
+  link scanners cannot consume tokens.
+- Issuing a new token leaves earlier tokens valid. Tokens are removed when they
+  are used, when the address is verified, when the registration is removed, or
+  once they expire.
 
-### Usernames and display names
+### Verification email requests
 
-- Separators are ignored when a username is compared with reserved names, so
-  names such as `ad.min` cannot imitate them.
-- Display names must not consist only of whitespace or invisible characters:
-  Hangul choseong filler (U+115F), Hangul jungseong filler (U+1160), zero width
-  space (U+200B), zero width non-joiner (U+200C), zero width joiner (U+200D),
-  word joiner (U+2060), Braille pattern blank (U+2800), Hangul filler (U+3164),
-  zero width no-break space (U+FEFF) and halfwidth Hangul filler (U+FFA0).
-- Control characters, line and paragraph separators and bidirectional
-  embeddings, overrides and isolates (U+202A to U+202E, U+2066 to U+2069) are
-  rejected because they enable text spoofing.
+- Registration and resend responses never depend on whether a matching pending
+  registration exists or whether delivery limits suppress the email.
+- Resend requests are answered before the lookup happens. Each instance keeps
+  the lookups in one bounded in-memory queue processed by a single worker. A
+  full queue is a global condition and is answered with `503 service_busy`.
+- Matching requests are stored in the `email_verification_outbox` table.
+  Registration writes the row in the same transaction as the account, so
+  requests survive restarts and any instance can deliver them. One row per
+  account collapses repeated requests into one delivery.
 
-### Email addresses
+### Verification email delivery
 
-- Email addresses are personal data and must not appear in logs; their `Debug`
-  output is redacted.
-- Normalization does not apply provider-specific rules such as removing dots or
-  `+tags`, because these rules differ between providers.
-- Unverified addresses are not unique. Resolving an account by email address
-  must only consider verified addresses.
+- Delivery is at least once. A worker claims a row with a lease that hides it
+  from other workers; a worker that stops between sending and completing the
+  row leaves it to be retried once the lease expires.
+- Completing or rescheduling a row requires the attempt number of the claim,
+  so a worker whose lease expired cannot touch a row that another worker has
+  claimed since.
+- The lease (5 minutes) must exceed one delivery attempt. The SMTP transport's
+  own timeout only bounds connecting, so the whole SMTP exchange is limited to
+  60 seconds; without that limit an unresponsive server would stall delivery
+  indefinitely.
+- Transport errors can quote the recipient address or the server reply. Only
+  the error kind and the SMTP status code are logged, and neither contains
+  addresses, message content, server replies or credentials.
+- `MailConfig` deliberately does not implement `Debug`, because the SMTP URL
+  may contain credentials.
 
-### Email verification and reclamation
+### Delivery limits
 
-- Only the SHA-256 hash of a verification token is stored. Tokens are
-  single-use and bound to one email address of one account, and the secret is
-  never logged or returned through the API.
-- A token never outlives the reservation of its account.
-- Reclaiming an expired registration locks the `users` row and re-checks it
-  before deletion. Verification clears the reservation deadline under the same
-  lock, so a verified account is never deleted.
-- Confirmation locks the account row before consuming the token, in the same
-  order as reclamation, so the two are serialized. Reclamation deletes the
-  tokens of the removed account, so they can never confirm a later account with
-  the same username or address.
+- Every issued token is recorded in `email_verification_deliveries` before it
+  is delivered, so failed deliveries and retries count against the limits per
+  recipient and per account across all instances.
+- Delivery records have no foreign key to the account, so deleting an account
+  does not reset its limits. Records are kept for one limit window.
+- Recipients are stored as an HMAC-SHA-256 of the normalized address, keyed
+  with a server-side secret. A database dump alone does not reveal which
+  addresses received verification emails, and known addresses cannot be
+  confirmed by hashing them. All instances must use the same key; a new key
+  starts the per-recipient limits afresh.
 
-## Web application
+### Locking
 
-- `src/app.html` applies the stored theme with an inline script before the
-  first paint. The storage key and theme values must match
-  `src/lib/styles/theme.ts`.
-- The desktop breakpoint (`48rem`) appears in `DESKTOP_QUERY` in
-  `MobileNavigation.svelte` and in the media query of `SiteHeader.svelte`; both
-  must change together.
-- The header omits its search field on the homepage and the search page, which
-  already lead with the wordmark or a prominent search field.
-- `light-dark()` resolves where a custom property is declared, so every theme
-  scope in `tokens.css` redeclares the colors.
-- ESLint's `no-undef` rule is disabled because TypeScript already reports
-  undefined identifiers.
+- Token issuance shares the `users` row lock with verification and
+  reclamation, so an account cannot be verified or deleted while a token is
+  issued for it.
+- After the row lock, issuance takes a transaction-scoped advisory lock derived
+  from the recipient hash. It serializes deliveries to one recipient across all
+  accounts and instances; nothing else takes this lock.
+- Resend requests take the `users` row lock before writing to the outbox, so a
+  registration that is being verified or deleted is either queued before or
+  not at all.
+
+### Registration cleanup
+
+- Each cleanup batch is a separate statement, so cleanup never holds locks for
+  long.
+- Rows locked by a concurrent verification, reclamation or token issuance are
+  skipped; a later run removes them if they are still expired.
+- Delivery records are kept for the limit window because the delivery limits
+  count them.
 
 ## Build and tests
 
-- `escarp_api/build.rs` rebuilds the embedded migrations whenever the
-  `migrations/` directory changes.
-- The development profile compiles `argon2` with optimizations, because
-  password hashing is otherwise too slow for tests.
-- Integration tests create bot identities with SQL, because bots have no
-  creation operation yet.
+- The email verification API tests rely on resend lookups and deliveries each
+  running in order on a single worker: once an expected message arrives,
+  earlier requests have been handled.

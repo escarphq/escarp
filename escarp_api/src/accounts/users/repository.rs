@@ -75,28 +75,108 @@ pub(crate) async fn reclaim_expired_registration(
     Ok(result.rows_affected())
 }
 
+#[derive(sqlx::FromRow)]
+pub(super) struct PendingVerificationTarget {
+    pub(super) email_id: UserEmailId,
+    pub(super) address: String,
+    pub(super) normalized_address: String,
+    pub(super) username: String,
+}
+
+pub(super) async fn lock_pending_verification_target(
+    connection: &mut PgConnection,
+    user_id: IdentityId,
+) -> Result<Option<PendingVerificationTarget>, sqlx::Error> {
+    sqlx::query_as(
+        "SELECT user_emails.id AS email_id, user_emails.address,
+                user_emails.normalized_address, identities.username
+         FROM users
+         JOIN identities ON identities.id = users.id
+         JOIN user_emails ON user_emails.user_id = users.id AND user_emails.is_primary
+         WHERE users.id = $1
+           AND user_emails.verified_at IS NULL
+           AND (users.verification_deadline IS NULL OR users.verification_deadline > now())
+         FOR SHARE OF users",
+    )
+    .bind(user_id)
+    .fetch_optional(connection)
+    .await
+}
+
+pub(super) async fn lock_recipient(
+    connection: &mut PgConnection,
+    recipient_hash: &[u8; 32],
+) -> Result<(), sqlx::Error> {
+    let mut key = [0_u8; 8];
+    key.copy_from_slice(&recipient_hash[..8]);
+    sqlx::query("SELECT pg_advisory_xact_lock($1)")
+        .bind(i64::from_be_bytes(key))
+        .execute(connection)
+        .await?;
+    Ok(())
+}
+
+#[derive(sqlx::FromRow)]
+pub(super) struct RecentDeliveries {
+    pub(super) to_recipient: i64,
+    pub(super) to_account: i64,
+}
+
+pub(super) async fn count_recent_deliveries(
+    connection: &mut PgConnection,
+    recipient_hash: &[u8; 32],
+    user_id: IdentityId,
+    window: Duration,
+) -> Result<RecentDeliveries, sqlx::Error> {
+    sqlx::query_as(
+        "SELECT count(*) FILTER (WHERE recipient_hash = $1) AS to_recipient,
+                count(*) FILTER (WHERE user_id = $2) AS to_account
+         FROM email_verification_deliveries
+         WHERE (recipient_hash = $1 OR user_id = $2)
+           AND created_at > now() - make_interval(secs => $3)",
+    )
+    .bind(recipient_hash.as_slice())
+    .bind(user_id)
+    .bind(window.as_secs_f64())
+    .fetch_one(connection)
+    .await
+}
+
+pub(super) async fn record_delivery(
+    connection: &mut PgConnection,
+    recipient_hash: &[u8; 32],
+    user_id: IdentityId,
+) -> Result<(), sqlx::Error> {
+    sqlx::query(
+        "INSERT INTO email_verification_deliveries (recipient_hash, user_id) VALUES ($1, $2)",
+    )
+    .bind(recipient_hash.as_slice())
+    .bind(user_id)
+    .execute(connection)
+    .await?;
+    Ok(())
+}
+
 pub(super) async fn insert_email_verification_token(
-    pool: &PgPool,
+    connection: &mut PgConnection,
     token_hash: &[u8],
+    email_id: UserEmailId,
     user_id: IdentityId,
     validity: Duration,
-) -> Result<bool, sqlx::Error> {
-    let result = sqlx::query(
+) -> Result<String, sqlx::Error> {
+    sqlx::query_scalar(
         "INSERT INTO email_verification_tokens (token_hash, user_email_id, expires_at)
-         SELECT $1, user_emails.id,
-                LEAST(now() + make_interval(secs => $3), users.verification_deadline)
+         SELECT $1, $2, LEAST(now() + make_interval(secs => $3), users.verification_deadline)
          FROM users
-         JOIN user_emails ON user_emails.user_id = users.id AND user_emails.is_primary
-         WHERE users.id = $2
-           AND user_emails.verified_at IS NULL
-           AND (users.verification_deadline IS NULL OR users.verification_deadline > now())",
+         WHERE users.id = $4
+         RETURNING to_char(expires_at AT TIME ZONE 'UTC', 'YYYY-MM-DD HH24:MI \"UTC\"')",
     )
     .bind(token_hash)
-    .bind(user_id)
+    .bind(email_id)
     .bind(validity.as_secs_f64())
-    .execute(pool)
-    .await?;
-    Ok(result.rows_affected() == 1)
+    .bind(user_id)
+    .fetch_one(connection)
+    .await
 }
 
 pub(super) async fn find_email_verification_target(
@@ -188,4 +268,167 @@ pub(super) async fn finish_user_verification(
         .execute(&mut *connection)
         .await?;
     Ok(())
+}
+
+pub(super) async fn insert_verification_email_request(
+    connection: &mut PgConnection,
+    user_id: IdentityId,
+) -> Result<(), sqlx::Error> {
+    sqlx::query(
+        "INSERT INTO email_verification_outbox (user_id) VALUES ($1)
+         ON CONFLICT (user_id) DO NOTHING",
+    )
+    .bind(user_id)
+    .execute(connection)
+    .await?;
+    Ok(())
+}
+
+pub(super) async fn request_pending_verification_email(
+    pool: &PgPool,
+    username: &Username,
+    email: &EmailAddress,
+) -> Result<bool, sqlx::Error> {
+    let result = sqlx::query(
+        "INSERT INTO email_verification_outbox (user_id)
+         SELECT users.id
+         FROM users
+         JOIN identities ON identities.id = users.id
+         JOIN user_emails ON user_emails.user_id = users.id AND user_emails.is_primary
+         WHERE identities.username = $1
+           AND user_emails.normalized_address = $2
+           AND user_emails.verified_at IS NULL
+           AND (users.verification_deadline IS NULL OR users.verification_deadline > now())
+         FOR SHARE OF users
+         ON CONFLICT (user_id) DO NOTHING",
+    )
+    .bind(username.as_str())
+    .bind(email.normalized())
+    .execute(pool)
+    .await?;
+    Ok(result.rows_affected() > 0)
+}
+
+#[derive(sqlx::FromRow)]
+pub(super) struct ClaimedVerificationEmail {
+    pub(super) user_id: IdentityId,
+    pub(super) attempts: i32,
+}
+
+pub(super) async fn claim_verification_email(
+    pool: &PgPool,
+    lease: Duration,
+) -> Result<Option<ClaimedVerificationEmail>, sqlx::Error> {
+    sqlx::query_as(
+        "UPDATE email_verification_outbox
+         SET attempts = attempts + 1,
+             available_at = now() + make_interval(secs => $1)
+         WHERE user_id = (
+             SELECT user_id FROM email_verification_outbox
+             WHERE available_at <= now()
+             ORDER BY available_at
+             LIMIT 1
+             FOR UPDATE SKIP LOCKED
+         )
+         RETURNING user_id, attempts",
+    )
+    .bind(lease.as_secs_f64())
+    .fetch_optional(pool)
+    .await
+}
+
+pub(super) async fn complete_verification_email(
+    pool: &PgPool,
+    claimed: &ClaimedVerificationEmail,
+) -> Result<(), sqlx::Error> {
+    sqlx::query("DELETE FROM email_verification_outbox WHERE user_id = $1 AND attempts = $2")
+        .bind(claimed.user_id)
+        .bind(claimed.attempts)
+        .execute(pool)
+        .await?;
+    Ok(())
+}
+
+pub(super) async fn retry_verification_email(
+    pool: &PgPool,
+    claimed: &ClaimedVerificationEmail,
+    delay: Duration,
+) -> Result<(), sqlx::Error> {
+    sqlx::query(
+        "UPDATE email_verification_outbox
+         SET available_at = now() + make_interval(secs => $3)
+         WHERE user_id = $1 AND attempts = $2",
+    )
+    .bind(claimed.user_id)
+    .bind(claimed.attempts)
+    .bind(delay.as_secs_f64())
+    .execute(pool)
+    .await?;
+    Ok(())
+}
+
+pub(super) async fn delete_expired_registrations(
+    pool: &PgPool,
+    batch_size: i64,
+) -> Result<u64, sqlx::Error> {
+    let result = sqlx::query(
+        "WITH expired AS (
+             SELECT users.id
+             FROM users
+             WHERE users.verification_deadline <= now()
+               AND NOT EXISTS (
+                   SELECT 1 FROM user_emails
+                   WHERE user_emails.user_id = users.id
+                     AND user_emails.verified_at IS NOT NULL
+               )
+             ORDER BY users.verification_deadline
+             LIMIT $1
+             FOR UPDATE OF users SKIP LOCKED
+         )
+         DELETE FROM identities
+         USING expired
+         WHERE identities.id = expired.id",
+    )
+    .bind(batch_size)
+    .execute(pool)
+    .await?;
+    Ok(result.rows_affected())
+}
+
+pub(super) async fn delete_expired_email_verification_tokens(
+    pool: &PgPool,
+    batch_size: i64,
+) -> Result<u64, sqlx::Error> {
+    let result = sqlx::query(
+        "DELETE FROM email_verification_tokens
+         WHERE token_hash IN (
+             SELECT token_hash FROM email_verification_tokens
+             WHERE expires_at <= now()
+             LIMIT $1
+         )",
+    )
+    .bind(batch_size)
+    .execute(pool)
+    .await?;
+    Ok(result.rows_affected())
+}
+
+pub(super) async fn delete_old_email_verification_deliveries(
+    pool: &PgPool,
+    retention: Duration,
+    batch_size: i64,
+) -> Result<u64, sqlx::Error> {
+    let result = sqlx::query(
+        "DELETE FROM email_verification_deliveries
+         WHERE id IN (
+             SELECT id FROM email_verification_deliveries
+             WHERE created_at <= now() - make_interval(secs => $1)
+             LIMIT $2
+         )",
+    )
+    .bind(retention.as_secs_f64())
+    .bind(batch_size)
+    .execute(pool)
+    .await?;
+    Ok(result.rows_affected())
 }

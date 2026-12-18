@@ -13,6 +13,11 @@ pub use auth::{
 pub use identities::{IdentityId, IdentityKind, Username, UsernameError};
 pub use profiles::{DisplayName, DisplayNameError, PublicProfile, find_public_profile_by_username};
 pub use users::{
-    ConfirmEmailVerificationError, EmailAddress, EmailAddressError, EmailVerificationToken,
-    IssueEmailVerificationError, confirm_email_verification, issue_email_verification,
+    ConfirmEmailVerificationError, EmailAddress, EmailAddressError, EmailVerificationLimits,
+    EmailVerificationToken, IssueEmailVerificationError, IssuedEmailVerification, RecipientHashKey,
+    RecipientHashKeyError, RegistrationCleanup, SendVerificationEmailError,
+    VerificationEmailDeliveries, VerificationEmailSettings, clean_up_registrations,
+    confirm_email_verification, deliver_verification_emails, issue_email_verification,
+    request_verification_email, run_registration_cleanup, run_verification_email_delivery,
+    send_verification_email,
 };

@@ -54,7 +54,10 @@ mod tests {
     use tower::ServiceExt;
 
     use super::*;
-    use crate::{client_ip::TrustedProxies, config::RegistrationConfig};
+    use crate::{
+        client_ip::TrustedProxies,
+        config::{EmailVerificationConfig, RegistrationConfig},
+    };
 
     const UNREACHABLE_DATABASE_URL: &str = "postgres://escarp@127.0.0.1:1/escarp";
 
@@ -66,7 +69,9 @@ mod tests {
         build_router(AppState::new(
             db,
             &RegistrationConfig::default(),
+            &EmailVerificationConfig::default(),
             TrustedProxies::default(),
+            None,
         ))
     }
 

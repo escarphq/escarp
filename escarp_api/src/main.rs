@@ -2,7 +2,14 @@
 
 use std::{io, net::SocketAddr, process::ExitCode};
 
-use escarp_api::{app, config::Config, database, state::AppState, telemetry};
+use escarp_api::{
+    accounts, app,
+    config::Config,
+    database,
+    mail::{Mailer, MailerSetupError},
+    state::AppState,
+    telemetry,
+};
 use sqlx::migrate::MigrateError;
 use tokio::net::TcpListener;
 
@@ -43,6 +50,8 @@ enum StartupError {
     DatabaseConnection(#[source] sqlx::Error),
     #[error("failed to run database migrations: {0}")]
     Migration(#[source] MigrateError),
+    #[error("failed to configure mail delivery: {0}")]
+    Mail(#[source] MailerSetupError),
     #[error("failed to bind listener: {0}")]
     Bind(#[source] io::Error),
     #[error("server error: {0}")]
@@ -61,12 +70,29 @@ async fn run(config: Config) -> Result<(), StartupError> {
         tracing::info!("database migrations applied");
     }
 
+    let mailer = Mailer::from_config(&config.mail).map_err(StartupError::Mail)?;
+    if mailer.is_none() {
+        tracing::warn!("mail delivery is disabled; verification emails are not sent");
+    }
+
+    let cleanup = tokio::spawn(accounts::run_registration_cleanup(
+        db.clone(),
+        config.email_verification.cleanup_interval,
+        config.email_verification.limit_window,
+    ));
+
     let listener = TcpListener::bind(config.bind_address)
         .await
         .map_err(StartupError::Bind)?;
     tracing::info!(address = %config.bind_address, "escarp_api listening");
 
-    let state = AppState::new(db.clone(), &config.registration, config.trusted_proxies);
+    let state = AppState::new(
+        db.clone(),
+        &config.registration,
+        &config.email_verification,
+        config.trusted_proxies,
+        mailer,
+    );
     let router = app::build_router(state);
     let served = axum::serve(
         listener,
@@ -76,6 +102,7 @@ async fn run(config: Config) -> Result<(), StartupError> {
     .await
     .map_err(StartupError::Serve);
 
+    cleanup.abort();
     db.close().await;
     served
 }

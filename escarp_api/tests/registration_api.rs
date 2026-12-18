@@ -17,7 +17,7 @@ use escarp_api::{
     accounts::{Username, find_public_profile_by_username},
     app::build_router,
     client_ip::TrustedProxies,
-    config::RegistrationConfig,
+    config::{EmailVerificationConfig, RegistrationConfig},
     state::AppState,
 };
 use http_body_util::BodyExt;
@@ -34,7 +34,13 @@ fn router(pool: PgPool, rate_limit_requests: u32) -> Router {
         rate_limit_requests,
         ..RegistrationConfig::default()
     };
-    build_router(AppState::new(pool, &config, TrustedProxies::default()))
+    build_router(AppState::new(
+        pool,
+        &config,
+        &EmailVerificationConfig::default(),
+        TrustedProxies::default(),
+        None,
+    ))
 }
 
 struct ApiResponse {
@@ -246,7 +252,13 @@ async fn rejects_registrations_beyond_the_hashing_capacity(pool: PgPool) {
         password_hashing_queue_limit: 0,
         ..RegistrationConfig::default()
     };
-    let router = build_router(AppState::new(pool, &config, TrustedProxies::default()));
+    let router = build_router(AppState::new(
+        pool,
+        &config,
+        &EmailVerificationConfig::default(),
+        TrustedProxies::default(),
+        None,
+    ));
     let jane = registration_body("jane", "jane@example.com");
     let john = registration_body("john", "john@example.com");
     let jack = registration_body("jack", "jack@example.com");

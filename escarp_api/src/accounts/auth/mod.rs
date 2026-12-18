@@ -4,6 +4,7 @@ mod handlers;
 mod password;
 mod registration;
 mod repository;
+mod resend_queue;
 
 pub(crate) use handlers::{AuthState, routes};
 pub use password::{Password, PasswordError, PasswordHasher, PasswordHashingError};

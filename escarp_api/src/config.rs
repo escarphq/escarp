@@ -4,12 +4,15 @@ use std::{
     env,
     net::{IpAddr, Ipv4Addr, SocketAddr},
     num::NonZeroUsize,
+    path::PathBuf,
     str::FromStr,
     thread,
     time::Duration,
 };
 
-use crate::client_ip::TrustedProxies;
+use axum::http::Uri;
+
+use crate::{accounts::RecipientHashKey, client_ip::TrustedProxies};
 
 const DEFAULT_BIND_ADDRESS: SocketAddr = SocketAddr::new(IpAddr::V4(Ipv4Addr::LOCALHOST), 8080);
 const DEFAULT_DATABASE_MAX_CONNECTIONS: u32 = 10;
@@ -19,6 +22,13 @@ const DEFAULT_REGISTRATION_RATE_LIMIT_REQUESTS: u32 = 10;
 const DEFAULT_REGISTRATION_RATE_LIMIT_WINDOW_SECONDS: u64 = 3600;
 const DEFAULT_PASSWORD_HASHING_QUEUE_LIMIT: usize = 32;
 const DEFAULT_PASSWORD_HASHING_MAX_WAIT_SECONDS: u64 = 5;
+const DEFAULT_PUBLIC_APP_URL: &str = "http://localhost:3000";
+const DEFAULT_EMAIL_VERIFICATION_RECIPIENT_LIMIT: u32 = 5;
+const DEFAULT_EMAIL_VERIFICATION_ACCOUNT_LIMIT: u32 = 3;
+const DEFAULT_EMAIL_VERIFICATION_LIMIT_WINDOW_SECONDS: u64 = 3600;
+const DEFAULT_EMAIL_VERIFICATION_RATE_LIMIT_REQUESTS: u32 = 10;
+const DEFAULT_RESEND_QUEUE_CAPACITY: usize = 100;
+const DEFAULT_REGISTRATION_CLEANUP_INTERVAL_SECONDS: u64 = 300;
 const SECONDS_PER_HOUR: u64 = 3600;
 
 pub struct Config {
@@ -27,6 +37,8 @@ pub struct Config {
     pub trusted_proxies: TrustedProxies,
     pub database: DatabaseConfig,
     pub registration: RegistrationConfig,
+    pub email_verification: EmailVerificationConfig,
+    pub mail: MailConfig,
 }
 
 pub struct DatabaseConfig {
@@ -44,6 +56,45 @@ pub struct RegistrationConfig {
     pub password_hashing_concurrency: NonZeroUsize,
     pub password_hashing_queue_limit: usize,
     pub password_hashing_max_wait: Duration,
+}
+
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct EmailVerificationConfig {
+    pub public_app_url: String,
+    pub recipient_limit: u32,
+    pub account_limit: u32,
+    pub limit_window: Duration,
+    pub rate_limit_requests: u32,
+    pub resend_queue_capacity: NonZeroUsize,
+    pub cleanup_interval: Duration,
+    pub recipient_hash_key: Option<RecipientHashKey>,
+}
+
+impl Default for EmailVerificationConfig {
+    fn default() -> Self {
+        Self {
+            public_app_url: DEFAULT_PUBLIC_APP_URL.to_owned(),
+            recipient_limit: DEFAULT_EMAIL_VERIFICATION_RECIPIENT_LIMIT,
+            account_limit: DEFAULT_EMAIL_VERIFICATION_ACCOUNT_LIMIT,
+            limit_window: Duration::from_secs(DEFAULT_EMAIL_VERIFICATION_LIMIT_WINDOW_SECONDS),
+            rate_limit_requests: DEFAULT_EMAIL_VERIFICATION_RATE_LIMIT_REQUESTS,
+            resend_queue_capacity: NonZeroUsize::new(DEFAULT_RESEND_QUEUE_CAPACITY)
+                .unwrap_or(NonZeroUsize::MIN),
+            cleanup_interval: Duration::from_secs(DEFAULT_REGISTRATION_CLEANUP_INTERVAL_SECONDS),
+            recipient_hash_key: None,
+        }
+    }
+}
+
+pub struct MailConfig {
+    pub transport: MailTransportConfig,
+    pub sender: Option<String>,
+}
+
+pub enum MailTransportConfig {
+    Disabled,
+    File { directory: PathBuf },
+    Smtp { url: String },
 }
 
 impl Default for RegistrationConfig {
@@ -96,7 +147,7 @@ impl Config {
     }
 
     fn from_lookup(lookup: impl Fn(&str) -> Option<String>) -> Result<Self, ConfigError> {
-        Ok(Self {
+        let config = Self {
             bind_address: parse_or_default(
                 &lookup,
                 "ESCARP_API_BIND_ADDRESS",
@@ -110,7 +161,142 @@ impl Config {
             )?,
             database: DatabaseConfig::from_lookup(&lookup)?,
             registration: RegistrationConfig::from_lookup(&lookup)?,
+            email_verification: EmailVerificationConfig::from_lookup(&lookup)?,
+            mail: MailConfig::from_lookup(&lookup)?,
+        };
+        let mail_enabled = !matches!(config.mail.transport, MailTransportConfig::Disabled);
+        if mail_enabled && config.email_verification.recipient_hash_key.is_none() {
+            return Err(ConfigError::MissingValue(
+                "ESCARP_EMAIL_VERIFICATION_HASH_KEY",
+            ));
+        }
+        Ok(config)
+    }
+}
+
+impl EmailVerificationConfig {
+    fn from_lookup(lookup: &impl Fn(&str) -> Option<String>) -> Result<Self, ConfigError> {
+        let defaults = Self::default();
+        let public_app_url = match lookup("ESCARP_PUBLIC_APP_URL") {
+            Some(url) => parse_public_app_url(&url)?,
+            None => defaults.public_app_url,
+        };
+        let recipient_limit = parse_or_default(
+            lookup,
+            "ESCARP_EMAIL_VERIFICATION_RECIPIENT_LIMIT",
+            defaults.recipient_limit,
+        )?;
+        let account_limit = parse_or_default(
+            lookup,
+            "ESCARP_EMAIL_VERIFICATION_ACCOUNT_LIMIT",
+            defaults.account_limit,
+        )?;
+        let limit_window_seconds = parse_or_default(
+            lookup,
+            "ESCARP_EMAIL_VERIFICATION_LIMIT_WINDOW_SECONDS",
+            DEFAULT_EMAIL_VERIFICATION_LIMIT_WINDOW_SECONDS,
+        )?;
+        let rate_limit_requests = parse_or_default(
+            lookup,
+            "ESCARP_EMAIL_VERIFICATION_RATE_LIMIT_REQUESTS",
+            defaults.rate_limit_requests,
+        )?;
+        let resend_queue_capacity = parse_or_default(
+            lookup,
+            "ESCARP_EMAIL_VERIFICATION_RESEND_QUEUE_CAPACITY",
+            defaults.resend_queue_capacity,
+        )?;
+        let cleanup_interval_seconds = parse_or_default(
+            lookup,
+            "ESCARP_REGISTRATION_CLEANUP_INTERVAL_SECONDS",
+            DEFAULT_REGISTRATION_CLEANUP_INTERVAL_SECONDS,
+        )?;
+
+        let recipient_hash_key = lookup("ESCARP_EMAIL_VERIFICATION_HASH_KEY")
+            .map(|key| {
+                RecipientHashKey::from_hex(key.trim()).map_err(|error| ConfigError::InvalidValue {
+                    name: "ESCARP_EMAIL_VERIFICATION_HASH_KEY",
+                    reason: error.to_string(),
+                })
+            })
+            .transpose()?;
+
+        require_positive(
+            "ESCARP_EMAIL_VERIFICATION_RECIPIENT_LIMIT",
+            recipient_limit.into(),
+        )?;
+        require_positive(
+            "ESCARP_EMAIL_VERIFICATION_ACCOUNT_LIMIT",
+            account_limit.into(),
+        )?;
+        require_positive(
+            "ESCARP_EMAIL_VERIFICATION_LIMIT_WINDOW_SECONDS",
+            limit_window_seconds,
+        )?;
+        require_positive(
+            "ESCARP_EMAIL_VERIFICATION_RATE_LIMIT_REQUESTS",
+            rate_limit_requests.into(),
+        )?;
+        require_positive(
+            "ESCARP_REGISTRATION_CLEANUP_INTERVAL_SECONDS",
+            cleanup_interval_seconds,
+        )?;
+
+        Ok(Self {
+            public_app_url,
+            recipient_limit,
+            account_limit,
+            limit_window: Duration::from_secs(limit_window_seconds),
+            rate_limit_requests,
+            resend_queue_capacity,
+            cleanup_interval: Duration::from_secs(cleanup_interval_seconds),
+            recipient_hash_key,
         })
+    }
+}
+
+fn parse_public_app_url(value: &str) -> Result<String, ConfigError> {
+    let invalid = |reason: &str| ConfigError::InvalidValue {
+        name: "ESCARP_PUBLIC_APP_URL",
+        reason: reason.to_owned(),
+    };
+    let uri: Uri = value
+        .parse()
+        .map_err(|_| invalid("must be an absolute http or https URL"))?;
+    if !matches!(uri.scheme_str(), Some("http" | "https")) || uri.authority().is_none() {
+        return Err(invalid("must be an absolute http or https URL"));
+    }
+    if uri.query().is_some() || value.contains('#') {
+        return Err(invalid("must not contain a query or fragment"));
+    }
+    Ok(value.trim_end_matches('/').to_owned())
+}
+
+impl MailConfig {
+    fn from_lookup(lookup: &impl Fn(&str) -> Option<String>) -> Result<Self, ConfigError> {
+        let transport = match lookup("ESCARP_MAIL_TRANSPORT").as_deref() {
+            None | Some("none") => MailTransportConfig::Disabled,
+            Some("file") => MailTransportConfig::File {
+                directory: lookup("ESCARP_MAIL_FILE_DIRECTORY")
+                    .ok_or(ConfigError::MissingValue("ESCARP_MAIL_FILE_DIRECTORY"))?
+                    .into(),
+            },
+            Some("smtp") => MailTransportConfig::Smtp {
+                url: lookup("ESCARP_SMTP_URL")
+                    .ok_or(ConfigError::MissingValue("ESCARP_SMTP_URL"))?,
+            },
+            Some(other) => {
+                return Err(ConfigError::InvalidValue {
+                    name: "ESCARP_MAIL_TRANSPORT",
+                    reason: format!("expected `none`, `file` or `smtp`, got `{other}`"),
+                });
+            }
+        };
+        let sender = lookup("ESCARP_MAIL_FROM");
+        if sender.is_none() && !matches!(transport, MailTransportConfig::Disabled) {
+            return Err(ConfigError::MissingValue("ESCARP_MAIL_FROM"));
+        }
+        Ok(Self { transport, sender })
     }
 }
 
@@ -248,6 +434,8 @@ mod tests {
     use super::*;
 
     const DATABASE_URL: (&str, &str) = ("DATABASE_URL", "postgres://localhost/escarp");
+    const RECIPIENT_HASH_KEY: &str =
+        "000102030405060708090a0b0c0d0e0f101112131415161718191a1b1c1d1e1f";
 
     fn config_from(variables: &[(&str, &str)]) -> Result<Config, ConfigError> {
         let variables: HashMap<String, String> = variables
@@ -278,6 +466,14 @@ mod tests {
         assert!(config.database.run_migrations);
         assert_eq!(config.trusted_proxies, TrustedProxies::default());
         assert_eq!(config.registration, RegistrationConfig::default());
+        assert_eq!(
+            config.email_verification,
+            EmailVerificationConfig::default()
+        );
+        assert!(matches!(
+            config.mail.transport,
+            MailTransportConfig::Disabled
+        ));
         assert_eq!(
             config.registration.reservation_period,
             Duration::from_secs(24 * 3600)
@@ -365,6 +561,109 @@ mod tests {
             let result = config_from(&[DATABASE_URL, (name, "0")]);
 
             assert_eq!(invalid_variable_name(result), name);
+        }
+    }
+
+    #[test]
+    fn reads_email_verification_settings() {
+        let config = config_from(&[
+            DATABASE_URL,
+            ("ESCARP_PUBLIC_APP_URL", "https://escarp.example/wiki/"),
+            ("ESCARP_EMAIL_VERIFICATION_RECIPIENT_LIMIT", "2"),
+            ("ESCARP_EMAIL_VERIFICATION_ACCOUNT_LIMIT", "1"),
+            ("ESCARP_EMAIL_VERIFICATION_LIMIT_WINDOW_SECONDS", "600"),
+            ("ESCARP_EMAIL_VERIFICATION_RATE_LIMIT_REQUESTS", "4"),
+            ("ESCARP_EMAIL_VERIFICATION_RESEND_QUEUE_CAPACITY", "8"),
+            ("ESCARP_REGISTRATION_CLEANUP_INTERVAL_SECONDS", "60"),
+            ("ESCARP_EMAIL_VERIFICATION_HASH_KEY", RECIPIENT_HASH_KEY),
+            ("ESCARP_MAIL_TRANSPORT", "smtp"),
+            ("ESCARP_SMTP_URL", "smtps://user:secret@smtp.example:465"),
+            ("ESCARP_MAIL_FROM", "Escarp <noreply@escarp.example>"),
+        ])
+        .unwrap();
+
+        assert_eq!(
+            config.email_verification,
+            EmailVerificationConfig {
+                public_app_url: "https://escarp.example/wiki".to_owned(),
+                recipient_limit: 2,
+                account_limit: 1,
+                limit_window: Duration::from_secs(600),
+                rate_limit_requests: 4,
+                resend_queue_capacity: NonZeroUsize::new(8).unwrap(),
+                cleanup_interval: Duration::from_secs(60),
+                recipient_hash_key: Some(RecipientHashKey::from_hex(RECIPIENT_HASH_KEY).unwrap()),
+            }
+        );
+        assert!(matches!(
+            config.mail.transport,
+            MailTransportConfig::Smtp { ref url } if url == "smtps://user:secret@smtp.example:465"
+        ));
+        assert_eq!(
+            config.mail.sender.as_deref(),
+            Some("Escarp <noreply@escarp.example>")
+        );
+    }
+
+    #[test]
+    fn requires_transport_settings_when_mail_is_enabled() {
+        let cases = [
+            (
+                vec![("ESCARP_MAIL_TRANSPORT", "file")],
+                "ESCARP_MAIL_FILE_DIRECTORY",
+            ),
+            (vec![("ESCARP_MAIL_TRANSPORT", "smtp")], "ESCARP_SMTP_URL"),
+            (
+                vec![
+                    ("ESCARP_MAIL_TRANSPORT", "file"),
+                    ("ESCARP_MAIL_FILE_DIRECTORY", "mail"),
+                ],
+                "ESCARP_MAIL_FROM",
+            ),
+            (
+                vec![
+                    ("ESCARP_MAIL_TRANSPORT", "file"),
+                    ("ESCARP_MAIL_FILE_DIRECTORY", "mail"),
+                    ("ESCARP_MAIL_FROM", "noreply@escarp.example"),
+                ],
+                "ESCARP_EMAIL_VERIFICATION_HASH_KEY",
+            ),
+        ];
+
+        for (variables, missing) in cases {
+            let mut variables = variables;
+            variables.push(DATABASE_URL);
+            let result = config_from(&variables);
+
+            assert!(
+                matches!(result, Err(ConfigError::MissingValue(name)) if name == missing),
+                "{missing}"
+            );
+        }
+    }
+
+    #[test]
+    fn rejects_invalid_mail_settings() {
+        let cases = [
+            ("ESCARP_MAIL_TRANSPORT", "sendmail"),
+            ("ESCARP_PUBLIC_APP_URL", "escarp.example"),
+            ("ESCARP_PUBLIC_APP_URL", "ftp://escarp.example"),
+            ("ESCARP_PUBLIC_APP_URL", "https://escarp.example/?next=/"),
+            ("ESCARP_PUBLIC_APP_URL", "https://escarp.example/#top"),
+            ("ESCARP_EMAIL_VERIFICATION_RECIPIENT_LIMIT", "0"),
+            ("ESCARP_EMAIL_VERIFICATION_ACCOUNT_LIMIT", "0"),
+            ("ESCARP_EMAIL_VERIFICATION_LIMIT_WINDOW_SECONDS", "0"),
+            ("ESCARP_EMAIL_VERIFICATION_RATE_LIMIT_REQUESTS", "0"),
+            ("ESCARP_EMAIL_VERIFICATION_RESEND_QUEUE_CAPACITY", "0"),
+            ("ESCARP_EMAIL_VERIFICATION_HASH_KEY", "too-short"),
+            ("ESCARP_EMAIL_VERIFICATION_HASH_KEY", "abcd"),
+            ("ESCARP_REGISTRATION_CLEANUP_INTERVAL_SECONDS", "0"),
+        ];
+
+        for (name, value) in cases {
+            let result = config_from(&[DATABASE_URL, (name, value)]);
+
+            assert_eq!(invalid_variable_name(result), name, "{value}");
         }
     }
 
