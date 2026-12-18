@@ -2,16 +2,17 @@
 
 use escarp_core::document::{CURRENT_SCHEMA_VERSION, Document};
 use serde_json::Value;
-use sqlx::{PgConnection, PgPool, types::Json};
+use sqlx::{PgConnection, PgPool};
 use uuid::Uuid;
 
 use super::{
-    ArticleId, ArticleLookup, ArticleSlug, ArticleTitle, RevisionAuthor, RevisionId,
-    RevisionMetadata, RevisionSummary,
+    ArticleId, ArticleLookup, ArticleSlug, ArticleTitle, PublishingLimits, RevisionAuthor,
+    RevisionId, RevisionMetadata, RevisionSummary,
 };
 use crate::{accounts::IdentityId, database::violated_unique_constraint};
 
 const SLUG_UNIQUE_CONSTRAINT: &str = "articles_slug_key";
+const AUTHOR_PUBLICATIONS_LOCK_NAMESPACE: i32 = 0x6172_7469;
 
 #[derive(Debug, thiserror::Error)]
 pub(super) enum InsertArticleError {
@@ -27,7 +28,17 @@ pub(super) struct NewRevision<'a> {
     pub(super) parent_id: Option<RevisionId>,
     pub(super) author: IdentityId,
     pub(super) summary: &'a RevisionSummary,
-    pub(super) document: &'a Document,
+    pub(super) document: &'a str,
+}
+
+#[derive(sqlx::FromRow)]
+pub(super) struct PublishingUsage {
+    pub(super) creations: i64,
+    pub(super) revisions: i64,
+    pub(super) stored_bytes: i64,
+    pub(super) creations_reset_seconds: Option<f64>,
+    pub(super) revisions_reset_seconds: Option<f64>,
+    pub(super) stored_bytes_reset_seconds: Option<f64>,
 }
 
 #[derive(sqlx::FromRow)]
@@ -85,6 +96,10 @@ pub(super) async fn insert_article(
     Ok(())
 }
 
+pub(super) fn encode_document(document: &Document) -> Result<String, sqlx::Error> {
+    serde_json::to_string(document).map_err(|error| sqlx::Error::Encode(Box::new(error)))
+}
+
 pub(super) async fn insert_revision(
     connection: &mut PgConnection,
     revision: &NewRevision<'_>,
@@ -95,7 +110,7 @@ pub(super) async fn insert_revision(
         "INSERT INTO article_revisions
              (id, article_id, parent_revision_id, author_identity_id, summary, schema_version,
               document)
-         VALUES ($1, $2, $3, $4, $5, $6, $7)",
+         VALUES ($1, $2, $3, $4, $5, $6, $7::jsonb)",
     )
     .bind(revision.id)
     .bind(revision.article_id)
@@ -103,10 +118,58 @@ pub(super) async fn insert_revision(
     .bind(revision.author)
     .bind(revision.summary.as_str())
     .bind(schema_version)
-    .bind(Json(revision.document))
+    .bind(revision.document)
     .execute(connection)
     .await?;
     Ok(())
+}
+
+pub(super) async fn lock_author_publications(
+    connection: &mut PgConnection,
+    author: IdentityId,
+) -> Result<(), sqlx::Error> {
+    sqlx::query("SELECT pg_advisory_xact_lock($1, $2)")
+        .bind(AUTHOR_PUBLICATIONS_LOCK_NAMESPACE)
+        .bind(author_lock_key(author))
+        .execute(connection)
+        .await?;
+    Ok(())
+}
+
+fn author_lock_key(author: IdentityId) -> i32 {
+    let (high, low) = author.as_uuid().as_u64_pair();
+    let folded = high ^ low;
+    (folded ^ (folded >> 32)) as i32
+}
+
+pub(super) async fn find_publishing_usage(
+    connection: &mut PgConnection,
+    author: IdentityId,
+    limits: &PublishingLimits,
+) -> Result<PublishingUsage, sqlx::Error> {
+    sqlx::query_as(
+        "SELECT
+             count(*) FILTER (WHERE age < $2 AND parent_revision_id IS NULL) AS creations,
+             count(*) FILTER (WHERE age < $2) AS revisions,
+             COALESCE(sum(stored_bytes) FILTER (WHERE age < $3), 0)::int8 AS stored_bytes,
+             $2 - max(age) FILTER (WHERE age < $2 AND parent_revision_id IS NULL)
+                 AS creations_reset_seconds,
+             $2 - max(age) FILTER (WHERE age < $2) AS revisions_reset_seconds,
+             $3 - max(age) FILTER (WHERE age < $3) AS stored_bytes_reset_seconds
+         FROM (
+             SELECT parent_revision_id,
+                    pg_column_size(document) AS stored_bytes,
+                    extract(epoch FROM now() - created_at)::float8 AS age
+             FROM article_revisions
+             WHERE author_identity_id = $1
+               AND created_at > now() - make_interval(secs => GREATEST($2, $3))
+         ) AS recent",
+    )
+    .bind(author)
+    .bind(limits.window.as_secs_f64())
+    .bind(limits.stored_bytes_window.as_secs_f64())
+    .fetch_one(connection)
+    .await
 }
 
 pub(super) async fn lock_article_head(

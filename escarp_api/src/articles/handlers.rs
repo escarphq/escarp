@@ -3,8 +3,8 @@
 use axum::{
     Json, Router,
     extract::{
-        DefaultBodyLimit, Path, Query, State,
-        rejection::{JsonRejection, PathRejection, QueryRejection},
+        DefaultBodyLimit, FromRequest, Path, Query, Request, State,
+        rejection::{PathRejection, QueryRejection},
     },
     handler::Handler,
     http::{
@@ -15,14 +15,15 @@ use axum::{
     routing::{get, post},
 };
 use escarp_core::document::Document;
-use serde::Deserialize;
+use serde::{Deserialize, de::DeserializeOwned};
 use serde_json::Value;
 use uuid::Uuid;
 
 use super::{
-    ArticleLookup, ArticleRevision, ArticleSlug, RevisionId, RevisionPageSize, RevisionSummary,
+    ArticleLookup, ArticleRevision, ArticleSlug, Publication, RevisionId, RevisionPageSize,
+    RevisionSummary,
     caching::respond_with_public_json,
-    create_article,
+    check_publishing_allowance, create_article,
     errors::{reject_document, reject_request_body},
     find_article, find_revision, list_revisions, publish_revision,
     responses::{ArticleResponse, RevisionListResponse},
@@ -137,16 +138,32 @@ async fn list_article_revisions(
 async fn create_article_from_request(
     State(state): State<AppState>,
     CsrfProtectedSession(session): CsrfProtectedSession,
-    body: Result<Json<CreateArticleRequest>, JsonRejection>,
+    request: Request,
 ) -> Result<Response, ApiError> {
-    let Json(request) =
-        body.map_err(|rejection| reject_request_body(&rejection, "slug, summary and document"))?;
+    check_publishing_allowance(
+        &state.db,
+        session.user_id,
+        Publication::Article,
+        &state.articles.limits,
+    )
+    .await?;
+    let _document_write = state.articles.begin_document_write()?;
+    let request: CreateArticleRequest =
+        read_write_request(request, &state, "slug, summary and document").await?;
     let slug = ArticleSlug::parse(&request.slug)
         .map_err(|error| ApiError::invalid_request("invalid_slug", error))?;
     let summary = parse_summary(&request.summary)?;
     let document = parse_document(request.document)?;
 
-    let published = create_article(&state.db, session.user_id, &slug, &document, &summary).await?;
+    let published = create_article(
+        &state.db,
+        session.user_id,
+        &slug,
+        &document,
+        &summary,
+        &state.articles.limits,
+    )
+    .await?;
     tracing::info!(
         article_id = %published.article_id.as_uuid(),
         revision_id = %published.revision_id.as_uuid(),
@@ -169,12 +186,19 @@ async fn publish_article_revision(
     State(state): State<AppState>,
     CsrfProtectedSession(session): CsrfProtectedSession,
     path: Result<Path<String>, PathRejection>,
-    body: Result<Json<PublishRevisionRequest>, JsonRejection>,
+    request: Request,
 ) -> Result<Response, ApiError> {
     let article = parse_article_path(path)?;
-    let Json(request) = body.map_err(|rejection| {
-        reject_request_body(&rejection, "base_revision_id, summary and document")
-    })?;
+    check_publishing_allowance(
+        &state.db,
+        session.user_id,
+        Publication::Revision,
+        &state.articles.limits,
+    )
+    .await?;
+    let _document_write = state.articles.begin_document_write()?;
+    let request: PublishRevisionRequest =
+        read_write_request(request, &state, "base_revision_id, summary and document").await?;
     let summary = parse_summary(&request.summary)?;
     let document = parse_document(request.document)?;
 
@@ -185,6 +209,7 @@ async fn publish_article_revision(
         session.user_id,
         &document,
         &summary,
+        &state.articles.limits,
     )
     .await?;
     tracing::info!(
@@ -207,6 +232,17 @@ async fn publish_article_revision(
         ),
         &article,
     )
+}
+
+async fn read_write_request<T: DeserializeOwned>(
+    request: Request,
+    state: &AppState,
+    expected: &str,
+) -> Result<T, ApiError> {
+    let Json(body) = Json::<T>::from_request(request, state)
+        .await
+        .map_err(|rejection| reject_request_body(&rejection, expected))?;
+    Ok(body)
 }
 
 fn parse_summary(summary: &str) -> Result<RevisionSummary, ApiError> {

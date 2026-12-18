@@ -10,7 +10,7 @@ use axum::{
     extract::ConnectInfo,
     http::{
         HeaderMap, Method, Request, StatusCode,
-        header::{CACHE_CONTROL, CONTENT_TYPE, COOKIE, LOCATION, SET_COOKIE},
+        header::{CACHE_CONTROL, CONTENT_TYPE, COOKIE, LOCATION, RETRY_AFTER, SET_COOKIE},
     },
 };
 use escarp_api::{
@@ -20,7 +20,7 @@ use escarp_api::{
     },
     app::build_router,
     client_ip::TrustedProxies,
-    config::{EmailVerificationConfig, RegistrationConfig, SessionConfig},
+    config::{ArticleConfig, EmailVerificationConfig, RegistrationConfig, SessionConfig},
     state::AppState,
 };
 use http_body_util::BodyExt;
@@ -89,6 +89,10 @@ struct TestApp {
 
 impl TestApp {
     fn new(pool: PgPool) -> Self {
+        Self::with_article_config(pool, &ArticleConfig::default())
+    }
+
+    fn with_article_config(pool: PgPool, articles: &ArticleConfig) -> Self {
         let sessions = SessionConfig {
             login_rate_limit_requests: UNLIMITED_REQUESTS,
             login_identifier_limit: UNLIMITED_REQUESTS,
@@ -99,6 +103,7 @@ impl TestApp {
             &RegistrationConfig::default(),
             &EmailVerificationConfig::default(),
             &sessions,
+            articles,
             TrustedProxies::default(),
             None,
         ));
@@ -495,4 +500,54 @@ async fn rejects_revisions_of_missing_articles(pool: PgPool) {
 
     assert_eq!(response.status, StatusCode::NOT_FOUND);
     assert_eq!(response.error_code(), "not_found");
+}
+
+#[sqlx::test(migrations = "../migrations")]
+async fn rate_limits_writes_before_reading_the_request_body(pool: PgPool) {
+    let app = TestApp::with_article_config(
+        pool,
+        &ArticleConfig {
+            creation_limit: 1,
+            publish_limit: 2,
+            ..ArticleConfig::default()
+        },
+    );
+    let jane = app.sign_in("jane").await;
+    let john = app.sign_in("john").await;
+    let created = app.create_article(&jane, "escarp").await;
+    let invalid = json!({ "slug": "other", "document": {} });
+    let oversized = json!({
+        "slug": "other",
+        "summary": "a".repeat(MAX_WRITE_REQUEST_BYTES),
+        "document": document("Escarp", "Text.")
+    });
+
+    for body in [&invalid, &oversized] {
+        let response = app.post("/api/v1/articles", &jane, body).await;
+        assert_eq!(response.status, StatusCode::TOO_MANY_REQUESTS);
+        assert_eq!(response.error_code(), "rate_limited");
+        let retry_after: u64 = response.headers[RETRY_AFTER]
+            .to_str()
+            .unwrap()
+            .parse()
+            .unwrap();
+        assert!((1..=3600).contains(&retry_after));
+    }
+
+    let revision = json!({
+        "base_revision_id": created.body["revision"]["id"],
+        "document": document("Escarp", "Second version.")
+    });
+    let published = app
+        .post("/api/v1/articles/escarp/revisions", &jane, &revision)
+        .await;
+    assert_eq!(published.status, StatusCode::CREATED, "{}", published.body);
+    let limited = app
+        .post("/api/v1/articles/escarp/revisions", &jane, &invalid)
+        .await;
+    assert_eq!(limited.status, StatusCode::TOO_MANY_REQUESTS);
+    assert_eq!(limited.error_code(), "rate_limited");
+
+    let other = app.create_article(&john, "other").await;
+    assert_eq!(other.status, StatusCode::CREATED, "{}", other.body);
 }

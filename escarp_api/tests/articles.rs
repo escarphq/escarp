@@ -2,7 +2,7 @@
 
 #![allow(clippy::unwrap_used)]
 
-use std::borrow::Cow;
+use std::{borrow::Cow, time::Duration};
 
 use axum::{
     Router,
@@ -17,12 +17,12 @@ use escarp_api::{
     app::build_router,
     articles::{
         ArticleId, ArticleLookup, ArticleSlug, ArticleSlugError, ArticleTitleError,
-        CreateArticleError, FindArticleError, PublishRevisionError, PublishedRevision, RevisionId,
-        RevisionPageSize, RevisionSummary, create_article, find_article, find_revision,
-        list_revisions, publish_revision,
+        CreateArticleError, FindArticleError, PublishRevisionError, PublishedRevision,
+        PublishingLimits, RevisionId, RevisionPageSize, RevisionSummary, create_article,
+        find_article, find_revision, list_revisions, publish_revision,
     },
     client_ip::TrustedProxies,
-    config::{EmailVerificationConfig, RegistrationConfig, SessionConfig},
+    config::{ArticleConfig, EmailVerificationConfig, RegistrationConfig, SessionConfig},
     state::AppState,
 };
 use escarp_core::document::{Document, ErrorCode};
@@ -94,6 +94,10 @@ fn database_error_code(error: &sqlx::Error) -> Option<String> {
     error.as_database_error()?.code().map(Cow::into_owned)
 }
 
+fn default_limits() -> PublishingLimits {
+    PublishingLimits::from(&ArticleConfig::default())
+}
+
 async fn insert_author(pool: &PgPool, username: &str) -> IdentityId {
     let id = IdentityId::generate();
     sqlx::query("INSERT INTO identities (id, kind, username) VALUES ($1, 'bot', $2)")
@@ -112,6 +116,7 @@ async fn create(pool: &PgPool, author: IdentityId, article_slug: &str) -> Publis
         &slug(article_slug),
         &document("Escarp", "First version."),
         &summary("Create article"),
+        &default_limits(),
     )
     .await
     .unwrap()
@@ -130,6 +135,7 @@ async fn publish(
         author,
         &document("Escarp", body),
         &summary("Edit"),
+        &default_limits(),
     )
     .await
 }
@@ -231,6 +237,7 @@ async fn rejects_taken_slugs(pool: PgPool) {
         &slug("escarp"),
         &document("Another", "Text."),
         &summary(""),
+        &default_limits(),
     )
     .await;
 
@@ -290,6 +297,7 @@ async fn rejects_titles_that_are_too_long(pool: PgPool) {
         &slug("long"),
         &document(&"a".repeat(301), "Text."),
         &summary(""),
+        &default_limits(),
     )
     .await;
 
@@ -312,6 +320,7 @@ async fn publishes_revisions_on_the_current_head(pool: PgPool) {
         editor,
         &document("Escarp encyclopedia", "Second version."),
         &summary("Rename"),
+        &default_limits(),
     )
     .await
     .unwrap();
@@ -421,7 +430,15 @@ async fn rejects_unknown_content_in_new_articles(pool: PgPool) {
     let document =
         Document::from_value(with_widget(document_value("Escarp", "Text."), "Useful?")).unwrap();
 
-    let result = create_article(&pool, author, &slug("escarp"), &document, &summary("")).await;
+    let result = create_article(
+        &pool,
+        author,
+        &slug("escarp"),
+        &document,
+        &summary(""),
+        &default_limits(),
+    )
+    .await;
 
     let Err(CreateArticleError::InvalidDocument(error)) = result else {
         panic!("unexpected result: {result:?}");
@@ -453,6 +470,7 @@ async fn accepts_unknown_content_only_when_unchanged_from_the_base(pool: PgPool)
         author,
         &unchanged,
         &summary("Edit text"),
+        &default_limits(),
     )
     .await
     .unwrap();
@@ -474,6 +492,7 @@ async fn accepts_unknown_content_only_when_unchanged_from_the_base(pool: PgPool)
             author,
             &document,
             &summary(""),
+            &default_limits(),
         )
         .await;
         let Err(PublishRevisionError::InvalidDocument(error)) = result else {
@@ -651,6 +670,7 @@ fn router(pool: PgPool) -> Router {
         &RegistrationConfig::default(),
         &EmailVerificationConfig::default(),
         &SessionConfig::default(),
+        &ArticleConfig::default(),
         TrustedProxies::default(),
         None,
     ))
@@ -904,4 +924,251 @@ async fn hides_unreadable_stored_documents_behind_internal_errors(pool: PgPool) 
     assert_eq!(response.status, StatusCode::INTERNAL_SERVER_ERROR);
     assert_eq!(response.json()["error"]["code"], "internal_error");
     assert!(!String::from_utf8(response.body).unwrap().contains("Secret"));
+}
+
+fn limits(creations: u32, revisions: u32, stored_bytes: u64) -> PublishingLimits {
+    PublishingLimits {
+        creations,
+        revisions,
+        stored_bytes,
+        ..default_limits()
+    }
+}
+
+async fn create_limited(
+    pool: &PgPool,
+    author: IdentityId,
+    article_slug: &str,
+    limits: &PublishingLimits,
+) -> Result<PublishedRevision, CreateArticleError> {
+    create_article(
+        pool,
+        author,
+        &slug(article_slug),
+        &document("Escarp", "First version."),
+        &summary(""),
+        limits,
+    )
+    .await
+}
+
+async fn publish_limited(
+    pool: &PgPool,
+    published: &PublishedRevision,
+    document: &Document,
+    limits: &PublishingLimits,
+) -> Result<PublishedRevision, PublishRevisionError> {
+    let author: IdentityId =
+        sqlx::query_scalar("SELECT author_identity_id FROM article_revisions WHERE id = $1")
+            .bind(published.revision_id)
+            .fetch_one(pool)
+            .await
+            .unwrap();
+    publish_revision(
+        pool,
+        &ArticleLookup::Id(published.article_id),
+        published.revision_id,
+        author,
+        document,
+        &summary(""),
+        limits,
+    )
+    .await
+}
+
+async fn revision_count(pool: &PgPool, author: IdentityId) -> i64 {
+    sqlx::query_scalar("SELECT count(*) FROM article_revisions WHERE author_identity_id = $1")
+        .bind(author)
+        .fetch_one(pool)
+        .await
+        .unwrap()
+}
+
+#[sqlx::test(migrations = "../migrations")]
+async fn limits_article_creations_per_account(pool: PgPool) {
+    let author = insert_author(&pool, "jane").await;
+    let other = insert_author(&pool, "john").await;
+    let limits = limits(2, 100, u64::MAX);
+    let first = create_limited(&pool, author, "first", &limits)
+        .await
+        .unwrap();
+    create_limited(&pool, author, "second", &limits)
+        .await
+        .unwrap();
+
+    let result = create_limited(&pool, author, "third", &limits).await;
+
+    let Err(CreateArticleError::LimitExceeded(exceeded)) = result else {
+        panic!("unexpected result: {result:?}");
+    };
+    assert!(exceeded.retry_after > Duration::ZERO);
+    assert!(exceeded.retry_after <= limits.window);
+    assert_eq!(revision_count(&pool, author).await, 2);
+    create_limited(&pool, other, "third", &limits)
+        .await
+        .unwrap();
+    publish_limited(&pool, &first, &document("Escarp", "Edit."), &limits)
+        .await
+        .unwrap();
+}
+
+#[sqlx::test(migrations = "../migrations")]
+async fn limits_published_revisions_per_account(pool: PgPool) {
+    let author = insert_author(&pool, "jane").await;
+    let other = insert_author(&pool, "john").await;
+    let limits = limits(100, 3, u64::MAX);
+    let created = create_limited(&pool, author, "escarp", &limits)
+        .await
+        .unwrap();
+    let second = publish_limited(&pool, &created, &document("Escarp", "Two."), &limits)
+        .await
+        .unwrap();
+    let third = publish_limited(&pool, &second, &document("Escarp", "Three."), &limits)
+        .await
+        .unwrap();
+
+    let result = publish_limited(&pool, &third, &document("Escarp", "Four."), &limits).await;
+
+    assert!(matches!(
+        result,
+        Err(PublishRevisionError::LimitExceeded(_))
+    ));
+    assert!(matches!(
+        create_limited(&pool, author, "other", &limits).await,
+        Err(CreateArticleError::LimitExceeded(_))
+    ));
+    assert_eq!(
+        find_article(&pool, &by_slug("escarp"))
+            .await
+            .unwrap()
+            .revision
+            .id,
+        third.revision_id
+    );
+    let foreign = create_limited(&pool, other, "foreign", &limits)
+        .await
+        .unwrap();
+    publish_limited(&pool, &foreign, &document("Escarp", "Two."), &limits)
+        .await
+        .unwrap();
+}
+
+#[sqlx::test(migrations = "../migrations")]
+async fn limits_stored_snapshot_bytes_per_account(pool: PgPool) {
+    let author = insert_author(&pool, "jane").await;
+    let created = create_limited(&pool, author, "escarp", &default_limits())
+        .await
+        .unwrap();
+    let stored: i64 = sqlx::query_scalar(
+        "SELECT sum(pg_column_size(document))::int8 FROM article_revisions
+         WHERE author_identity_id = $1",
+    )
+    .bind(author)
+    .fetch_one(&pool)
+    .await
+    .unwrap();
+    let next = document("Escarp", &"Long text. ".repeat(50));
+    let next_bytes = u64::try_from(serde_json::to_string(&next).unwrap().len()).unwrap();
+    let quota = u64::try_from(stored).unwrap() + next_bytes;
+
+    let result = publish_limited(&pool, &created, &next, &limits(100, 100, quota - 1)).await;
+    let Err(PublishRevisionError::LimitExceeded(exceeded)) = result else {
+        panic!("unexpected result: {result:?}");
+    };
+    assert!(exceeded.retry_after <= default_limits().stored_bytes_window);
+    assert_eq!(revision_count(&pool, author).await, 1);
+
+    let published = publish_limited(&pool, &created, &next, &limits(100, 100, quota))
+        .await
+        .unwrap();
+    let rejected = publish_limited(
+        &pool,
+        &published,
+        &document("Escarp", "Short."),
+        &limits(100, 100, quota),
+    )
+    .await;
+    assert!(matches!(
+        rejected,
+        Err(PublishRevisionError::LimitExceeded(_))
+    ));
+}
+
+#[sqlx::test(migrations = "../migrations")]
+async fn ignores_revisions_outside_the_window(pool: PgPool) {
+    let author = insert_author(&pool, "jane").await;
+    let hourly = limits(1, 1, u64::MAX);
+    create_limited(&pool, author, "first", &hourly)
+        .await
+        .unwrap();
+    assert!(matches!(
+        create_limited(&pool, author, "second", &hourly).await,
+        Err(CreateArticleError::LimitExceeded(_))
+    ));
+
+    tokio::time::sleep(Duration::from_millis(50)).await;
+    let short_window = PublishingLimits {
+        window: Duration::from_millis(10),
+        ..hourly
+    };
+    create_limited(&pool, author, "second", &short_window)
+        .await
+        .unwrap();
+}
+
+#[sqlx::test(migrations = "../migrations")]
+async fn serializes_concurrent_creations_of_one_author(pool: PgPool) {
+    let author = insert_author(&pool, "jane").await;
+    let limits = limits(3, 100, u64::MAX);
+
+    let attempts = (0..8).map(|index| {
+        let pool = pool.clone();
+        let limits = limits.clone();
+        tokio::spawn(async move {
+            create_limited(&pool, author, &format!("article-{index}"), &limits).await
+        })
+    });
+    let mut created = 0;
+    for attempt in attempts.collect::<Vec<_>>() {
+        match attempt.await.unwrap() {
+            Ok(_) => created += 1,
+            Err(CreateArticleError::LimitExceeded(_)) => {}
+            Err(error) => panic!("unexpected error: {error:?}"),
+        }
+    }
+
+    assert_eq!(created, 3);
+    assert_eq!(revision_count(&pool, author).await, 3);
+}
+
+#[sqlx::test(migrations = "../migrations")]
+async fn serializes_concurrent_publishes_of_one_author(pool: PgPool) {
+    let author = insert_author(&pool, "jane").await;
+    let mut articles = Vec::new();
+    for index in 0..4 {
+        articles.push(create(&pool, author, &format!("article-{index}")).await);
+    }
+    let limits = limits(100, 6, u64::MAX);
+
+    let attempts: Vec<_> = articles
+        .into_iter()
+        .map(|article| {
+            let pool = pool.clone();
+            let limits = limits.clone();
+            tokio::spawn(async move {
+                publish_limited(&pool, &article, &document("Escarp", "Edit."), &limits).await
+            })
+        })
+        .collect();
+    let mut published = 0;
+    for attempt in attempts {
+        match attempt.await.unwrap() {
+            Ok(_) => published += 1,
+            Err(PublishRevisionError::LimitExceeded(_)) => {}
+            Err(error) => panic!("unexpected error: {error:?}"),
+        }
+    }
+
+    assert_eq!(published, 2);
+    assert_eq!(revision_count(&pool, author).await, 6);
 }
