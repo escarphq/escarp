@@ -20,6 +20,7 @@ pub use badges::{
 };
 pub use identities::{IdentityId, IdentityKind, Username, UsernameError};
 pub(crate) use identities::{find_active_identity, find_identity, find_verified_user_by_username};
+pub(crate) use profiles::is_spoofing_character;
 pub use profiles::{
     Biography, BiographyError, DisplayName, DisplayNameError, PublicProfile,
     find_public_profile_by_username,

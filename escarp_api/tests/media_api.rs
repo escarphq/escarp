@@ -1,0 +1,1187 @@
+// SPDX-License-Identifier: AGPL-3.0-only
+
+#![allow(clippy::unwrap_used)]
+
+use std::{
+    fs::File,
+    io::Cursor,
+    net::SocketAddr,
+    num::NonZeroUsize,
+    path::Path,
+    sync::Arc,
+    time::{Duration, SystemTime},
+};
+
+use axum::{
+    Router,
+    body::{Body, Bytes},
+    extract::ConnectInfo,
+    http::{
+        HeaderMap, Method, Request, StatusCode,
+        header::{
+            CACHE_CONTROL, CONTENT_LENGTH, CONTENT_SECURITY_POLICY, CONTENT_TYPE, COOKIE, ETAG,
+            IF_NONE_MATCH, SET_COOKIE, X_CONTENT_TYPE_OPTIONS,
+        },
+    },
+};
+use escarp_api::{
+    accounts::{
+        EmailVerificationLimits, IdentityId, PasswordHasher, RecipientHashKey, Registration,
+        confirm_email_verification, issue_email_verification, register_user,
+    },
+    app::build_router,
+    client_ip::TrustedProxies,
+    config::{
+        ArticleConfig, EmailVerificationConfig, MediaConfig, RegistrationConfig, S3StorageConfig,
+        SessionConfig,
+    },
+    media::{MediaCleanup, MediaState, MediaStorage, clean_up_media, process_next_media},
+    permissions::grant_administrator,
+    state::AppState,
+};
+use futures_util::{StreamExt, stream};
+use http_body_util::BodyExt;
+use hyper_util::{
+    rt::{TokioExecutor, TokioIo},
+    server::conn::auto::Builder as ConnectionBuilder,
+};
+use s3s::{auth::SimpleAuth, service::S3ServiceBuilder};
+use s3s_fs::FileSystem;
+use serde_json::{Value, json};
+use sqlx::PgPool;
+use tempfile::TempDir;
+use tokio::net::TcpListener;
+use tower::ServiceExt;
+use uuid::Uuid;
+
+const CLIENT: &str = "198.51.100.7";
+const PASSWORD: &str = "correct horse battery staple";
+const UNLIMITED_REQUESTS: u32 = 1_000;
+const CSRF_HEADER: &str = "x-csrf-token";
+const VALIDITY: Duration = Duration::from_secs(3600);
+const S3_BUCKET: &str = "escarp-media";
+const S3_ACCESS_KEY: &str = "escarp-test";
+const S3_SECRET_KEY: &str = "escarp-test-secret";
+const WAIT_STEP: Duration = Duration::from_millis(20);
+const WAIT_ATTEMPTS: u32 = 250;
+
+const ROOT: &str = "00000000-0000-7000-8000-000000000001";
+const HEADING: &str = "00000000-0000-7000-8000-000000000002";
+
+fn document_with_figures(media: &[&str]) -> Value {
+    let figures: Vec<String> = (0..media.len())
+        .map(|index| format!("00000000-0000-7000-8000-{:012}", 100 + index))
+        .collect();
+    let mut children = vec![json!(HEADING)];
+    children.extend(figures.iter().map(|id| json!(id)));
+    let mut nodes = json!({
+        ROOT: { "type": "article", "children": children },
+        HEADING: { "type": "heading", "content": [{ "type": "text", "text": "Escarp" }] }
+    });
+    for (id, media) in figures.iter().zip(media) {
+        nodes[id] = json!({ "type": "figure", "media": media, "alt": "A test image" });
+    }
+    json!({ "schema": 1, "root": ROOT, "nodes": nodes })
+}
+
+fn png(width: u32, height: u32) -> Vec<u8> {
+    encode(width, height, image::ImageFormat::Png)
+}
+
+fn jpeg(width: u32, height: u32) -> Vec<u8> {
+    encode(width, height, image::ImageFormat::Jpeg)
+}
+
+fn encode(width: u32, height: u32, format: image::ImageFormat) -> Vec<u8> {
+    let image = image::RgbImage::from_fn(width, height, |x, y| {
+        image::Rgb([
+            u8::try_from(x % 256).unwrap(),
+            u8::try_from(y % 256).unwrap(),
+            128,
+        ])
+    });
+    let mut bytes = Cursor::new(Vec::new());
+    image.write_to(&mut bytes, format).unwrap();
+    bytes.into_inner()
+}
+
+struct Session {
+    user_id: IdentityId,
+    cookie: String,
+    csrf_token: String,
+}
+
+struct ApiResponse {
+    status: StatusCode,
+    headers: HeaderMap,
+    bytes: Bytes,
+}
+
+impl ApiResponse {
+    fn json(&self) -> Value {
+        serde_json::from_slice(&self.bytes).unwrap()
+    }
+
+    fn error_code(&self) -> String {
+        self.json()["error"]["code"].as_str().unwrap().to_owned()
+    }
+
+    fn header(&self, name: impl axum::http::header::AsHeaderName) -> &str {
+        self.headers.get(name).unwrap().to_str().unwrap()
+    }
+}
+
+struct Backend {
+    storage: MediaStorage,
+    directory: TempDir,
+}
+
+impl Backend {
+    fn local() -> Self {
+        let directory = TempDir::new().unwrap();
+        let storage = MediaStorage::local(directory.path()).unwrap();
+        Self { storage, directory }
+    }
+
+    async fn s3() -> Self {
+        let directory = TempDir::new().unwrap();
+        std::fs::create_dir(directory.path().join(S3_BUCKET)).unwrap();
+        let mut builder = S3ServiceBuilder::new(FileSystem::new(directory.path()).unwrap());
+        builder.set_auth(SimpleAuth::from_single(S3_ACCESS_KEY, S3_SECRET_KEY));
+        let service = builder.build();
+        let listener = TcpListener::bind("127.0.0.1:0").await.unwrap();
+        let address = listener.local_addr().unwrap();
+        tokio::spawn(async move {
+            loop {
+                let Ok((stream, _)) = listener.accept().await else {
+                    return;
+                };
+                let service = service.clone();
+                tokio::spawn(async move {
+                    let _ = ConnectionBuilder::new(TokioExecutor::new())
+                        .serve_connection(TokioIo::new(stream), service)
+                        .await;
+                });
+            }
+        });
+        let storage = MediaStorage::s3(&S3StorageConfig {
+            bucket: S3_BUCKET.to_owned(),
+            region: "us-east-1".to_owned(),
+            endpoint: Some(format!("http://{address}")),
+            access_key_id: S3_ACCESS_KEY.to_owned(),
+            secret_access_key: S3_SECRET_KEY.to_owned(),
+            virtual_hosted_style: false,
+        })
+        .unwrap();
+        Self { storage, directory }
+    }
+
+    fn files_below(&self, folder: &str) -> Vec<std::path::PathBuf> {
+        let mut files = Vec::new();
+        let mut pending = vec![self.directory.path().to_path_buf()];
+        while let Some(path) = pending.pop() {
+            for entry in std::fs::read_dir(&path).unwrap() {
+                let entry = entry.unwrap();
+                let path = entry.path();
+                if path.is_dir() {
+                    pending.push(path);
+                } else if path.components().any(|part| part.as_os_str() == folder) {
+                    files.push(path);
+                }
+            }
+        }
+        files
+    }
+}
+
+struct TestApp {
+    router: Router,
+    pool: PgPool,
+    media: Arc<MediaState>,
+    backend: Backend,
+}
+
+impl TestApp {
+    fn new(pool: PgPool, backend: Backend) -> Self {
+        Self::with_config(pool, backend, &MediaConfig::default())
+    }
+
+    fn with_config(pool: PgPool, backend: Backend, config: &MediaConfig) -> Self {
+        let media = Arc::new(MediaState::new(backend.storage.clone(), config));
+        let router = build_router(app_state(pool.clone()).with_media(Arc::clone(&media)));
+        Self {
+            router,
+            pool,
+            media,
+            backend,
+        }
+    }
+
+    async fn send(
+        &self,
+        method: Method,
+        path: &str,
+        session: Option<&Session>,
+        headers: &[(&str, &str)],
+        body: Body,
+    ) -> ApiResponse {
+        let mut builder = Request::builder().method(method).uri(path);
+        if let Some(session) = session {
+            builder = builder
+                .header(COOKIE, &session.cookie)
+                .header(CSRF_HEADER, &session.csrf_token);
+        }
+        for (name, value) in headers {
+            builder = builder.header(*name, *value);
+        }
+        let mut request = builder.body(body).unwrap();
+        let peer = SocketAddr::new(CLIENT.parse().unwrap(), 50_000);
+        request.extensions_mut().insert(ConnectInfo(peer));
+
+        let response = self.router.clone().oneshot(request).await.unwrap();
+        let status = response.status();
+        let headers = response.headers().clone();
+        let bytes = response.into_body().collect().await.unwrap().to_bytes();
+        ApiResponse {
+            status,
+            headers,
+            bytes,
+        }
+    }
+
+    async fn get(&self, path: &str, session: Option<&Session>) -> ApiResponse {
+        self.send(Method::GET, path, session, &[], Body::empty())
+            .await
+    }
+
+    async fn send_json(
+        &self,
+        method: Method,
+        path: &str,
+        session: &Session,
+        body: &Value,
+    ) -> ApiResponse {
+        self.send(
+            method,
+            path,
+            Some(session),
+            &[("content-type", "application/json")],
+            Body::from(body.to_string()),
+        )
+        .await
+    }
+
+    async fn upload(&self, session: &Session, content_type: &str, data: &[u8]) -> ApiResponse {
+        let length = data.len().to_string();
+        self.send(
+            Method::POST,
+            "/api/v1/media",
+            Some(session),
+            &[("content-type", content_type), ("content-length", &length)],
+            Body::from(data.to_vec()),
+        )
+        .await
+    }
+
+    async fn upload_ready(&self, session: &Session, data: &[u8]) -> String {
+        let response = self.upload(session, "image/png", data).await;
+        assert_eq!(
+            response.status,
+            StatusCode::ACCEPTED,
+            "{:?}",
+            response.bytes
+        );
+        self.process_all().await;
+        response.json()["media"]["id"].as_str().unwrap().to_owned()
+    }
+
+    async fn process_all(&self) {
+        while process_next_media(&self.pool, &self.media).await.unwrap() {}
+    }
+
+    async fn create_article(&self, session: &Session, slug: &str, media: &[&str]) -> ApiResponse {
+        let body = json!({
+            "slug": slug,
+            "summary": "Create article",
+            "document": document_with_figures(media)
+        });
+        self.send_json(Method::POST, "/api/v1/articles", session, &body)
+            .await
+    }
+
+    async fn publish_revision(
+        &self,
+        session: &Session,
+        slug: &str,
+        base: &Value,
+        media: &[&str],
+    ) -> ApiResponse {
+        let body = json!({
+            "base_revision_id": base,
+            "summary": "Update article",
+            "document": document_with_figures(media)
+        });
+        self.send_json(
+            Method::POST,
+            &format!("/api/v1/articles/{slug}/revisions"),
+            session,
+            &body,
+        )
+        .await
+    }
+
+    async fn sign_in(&self, username: &str) -> Session {
+        sign_in(&self.router, &self.pool, username).await
+    }
+
+    async fn media_status(&self, id: &str) -> String {
+        sqlx::query_scalar("SELECT status FROM media WHERE id = $1")
+            .bind(Uuid::parse_str(id).unwrap())
+            .fetch_one(&self.pool)
+            .await
+            .unwrap()
+    }
+
+    async fn media_count(&self) -> i64 {
+        sqlx::query_scalar("SELECT count(*) FROM media")
+            .fetch_one(&self.pool)
+            .await
+            .unwrap()
+    }
+}
+
+fn app_state(pool: PgPool) -> AppState {
+    let sessions = SessionConfig {
+        login_rate_limit_requests: UNLIMITED_REQUESTS,
+        login_identifier_limit: UNLIMITED_REQUESTS,
+        ..SessionConfig::default()
+    };
+    AppState::new(
+        pool,
+        &RegistrationConfig::default(),
+        &EmailVerificationConfig::default(),
+        &sessions,
+        &ArticleConfig::default(),
+        TrustedProxies::default(),
+        None,
+    )
+}
+
+async fn sign_in(router: &Router, pool: &PgPool, username: &str) -> Session {
+    let hasher = PasswordHasher::new(NonZeroUsize::new(4).unwrap(), 16, VALIDITY);
+    let registration = Registration::parse(
+        username,
+        None,
+        &format!("{username}@example.com"),
+        PASSWORD.to_owned(),
+    )
+    .unwrap();
+    let user_id = register_user(pool, &hasher, registration, VALIDITY)
+        .await
+        .unwrap();
+    let limits = EmailVerificationLimits {
+        per_recipient: UNLIMITED_REQUESTS,
+        per_account: UNLIMITED_REQUESTS,
+        window: VALIDITY,
+    };
+    let key = RecipientHashKey::from_hex(&"5e".repeat(32)).unwrap();
+    let issued = issue_email_verification(pool, user_id, &limits, &key, VALIDITY)
+        .await
+        .unwrap();
+    confirm_email_verification(pool, issued.token.as_str())
+        .await
+        .unwrap();
+
+    let body = json!({ "identifier": username, "password": PASSWORD });
+    let mut request = Request::builder()
+        .method(Method::POST)
+        .uri("/api/v1/auth/login")
+        .header(CONTENT_TYPE, "application/json")
+        .body(Body::from(body.to_string()))
+        .unwrap();
+    let peer = SocketAddr::new(CLIENT.parse().unwrap(), 50_000);
+    request.extensions_mut().insert(ConnectInfo(peer));
+    let response = router.clone().oneshot(request).await.unwrap();
+    assert_eq!(response.status(), StatusCode::OK);
+    let cookie = response.headers()[SET_COOKIE]
+        .to_str()
+        .unwrap()
+        .split(';')
+        .next()
+        .unwrap()
+        .to_owned();
+    let bytes = response.into_body().collect().await.unwrap().to_bytes();
+    let body: Value = serde_json::from_slice(&bytes).unwrap();
+    Session {
+        user_id,
+        cookie,
+        csrf_token: body["csrf_token"].as_str().unwrap().to_owned(),
+    }
+}
+
+async fn wait_until<F, Fut>(mut condition: F)
+where
+    F: FnMut() -> Fut,
+    Fut: Future<Output = bool>,
+{
+    for _ in 0..WAIT_ATTEMPTS {
+        if condition().await {
+            return;
+        }
+        tokio::time::sleep(WAIT_STEP).await;
+    }
+    panic!("condition was not met in time");
+}
+
+fn backdate(path: &Path) {
+    let old = SystemTime::now() - Duration::from_secs(24 * 3600);
+    File::options()
+        .write(true)
+        .open(path)
+        .unwrap()
+        .set_modified(old)
+        .unwrap();
+}
+
+async fn assert_upload_and_delivery(app: &TestApp) {
+    let jane = app.sign_in("jane").await;
+    let john = app.sign_in("john").await;
+
+    let uploaded = app.upload(&jane, "image/jpeg", &jpeg(800, 450)).await;
+    assert_eq!(
+        uploaded.status,
+        StatusCode::ACCEPTED,
+        "{:?}",
+        uploaded.bytes
+    );
+    assert_eq!(uploaded.header(CACHE_CONTROL), "no-store");
+    let media = uploaded.json()["media"].clone();
+    assert_eq!(media["status"], "pending");
+    assert_eq!(media["visibility"], "unpublished");
+    assert_eq!(media["content_type"], "image/jpeg");
+    assert!(media.get("owner_id").is_none());
+    let id = media["id"].as_str().unwrap().to_owned();
+    let path = format!("/api/v1/media/{id}");
+
+    assert_eq!(app.get(&path, None).await.status, StatusCode::NOT_FOUND);
+    assert_eq!(
+        app.get(&path, Some(&john)).await.status,
+        StatusCode::NOT_FOUND
+    );
+
+    assert!(process_next_media(&app.pool, &app.media).await.unwrap());
+    assert!(!process_next_media(&app.pool, &app.media).await.unwrap());
+
+    let shown = app.get(&path, Some(&jane)).await;
+    assert_eq!(shown.status, StatusCode::OK);
+    assert_eq!(shown.header(CACHE_CONTROL), "private, no-store");
+    let media = shown.json()["media"].clone();
+    assert_eq!(media["status"], "ready");
+    assert_eq!(
+        (media["width"].clone(), media["height"].clone()),
+        (json!(800), json!(450))
+    );
+    let variants = media["variants"].as_array().unwrap();
+    assert_eq!(variants.len(), 2);
+    assert_eq!(variants[0]["name"], "small");
+    assert_eq!(variants[0]["content_type"], "image/jpeg");
+    assert_eq!(
+        (variants[0]["width"].clone(), variants[0]["height"].clone()),
+        (json!(320), json!(180))
+    );
+    assert_eq!(variants[1]["name"], "medium");
+    assert_eq!(variants[1]["width"], 800);
+    let small = variants[0]["url"].as_str().unwrap().to_owned();
+    assert_eq!(small, format!("/api/v1/media/{id}/variants/small"));
+
+    let private = app.get(&small, Some(&jane)).await;
+    assert_eq!(private.status, StatusCode::OK);
+    assert_eq!(private.header(CONTENT_TYPE), "image/jpeg");
+    assert_eq!(private.header(CACHE_CONTROL), "private, no-store");
+    assert_eq!(
+        private.header("cross-origin-resource-policy"),
+        "same-origin"
+    );
+    assert_eq!(private.header(X_CONTENT_TYPE_OPTIONS), "nosniff");
+    assert_eq!(
+        private.header(CONTENT_SECURITY_POLICY),
+        "default-src 'none'; sandbox"
+    );
+    assert_eq!(
+        private.header(CONTENT_LENGTH),
+        private.bytes.len().to_string()
+    );
+    let decoded = image::load_from_memory(&private.bytes).unwrap();
+    assert_eq!((decoded.width(), decoded.height()), (320, 180));
+    assert_eq!(app.get(&small, None).await.status, StatusCode::NOT_FOUND);
+    assert_eq!(
+        app.get(&small, Some(&john)).await.status,
+        StatusCode::NOT_FOUND
+    );
+    let original = format!("/api/v1/media/{id}/variants/original");
+    assert_eq!(
+        app.get(&original, Some(&jane)).await.status,
+        StatusCode::NOT_FOUND
+    );
+
+    let created = app.create_article(&jane, "escarp", &[&id]).await;
+    assert_eq!(created.status, StatusCode::CREATED, "{:?}", created.bytes);
+
+    let public = app.get(&path, None).await;
+    assert_eq!(public.status, StatusCode::OK);
+    assert_eq!(public.header(CACHE_CONTROL), "public, max-age=60");
+    assert_eq!(public.json()["media"]["visibility"], "public");
+    let delivered = app.get(&small, None).await;
+    assert_eq!(delivered.status, StatusCode::OK);
+    assert_eq!(delivered.header(CACHE_CONTROL), "public, max-age=300");
+    assert_eq!(
+        delivered.header("cross-origin-resource-policy"),
+        "cross-origin"
+    );
+    assert_eq!(delivered.bytes, private.bytes);
+    let entity_tag = delivered.header(ETAG).to_owned();
+    let revalidated = app
+        .send(
+            Method::GET,
+            &small,
+            None,
+            &[(IF_NONE_MATCH.as_str(), &entity_tag)],
+            Body::empty(),
+        )
+        .await;
+    assert_eq!(revalidated.status, StatusCode::NOT_MODIFIED);
+    assert!(revalidated.bytes.is_empty());
+}
+
+#[sqlx::test(migrations = "../migrations")]
+async fn uploads_and_delivers_media_with_local_storage(pool: PgPool) {
+    let app = TestApp::new(pool, Backend::local());
+
+    assert_upload_and_delivery(&app).await;
+
+    assert!(app.backend.files_below("staging").is_empty());
+    assert_eq!(app.backend.files_below("blobs").len(), 3);
+}
+
+#[sqlx::test(migrations = "../migrations")]
+async fn uploads_and_delivers_media_with_s3_storage(pool: PgPool) {
+    let app = TestApp::new(pool, Backend::s3().await);
+
+    assert_upload_and_delivery(&app).await;
+
+    assert!(app.backend.files_below("staging").is_empty());
+    assert_eq!(app.backend.files_below("blobs").len(), 3);
+}
+
+#[sqlx::test(migrations = "../migrations")]
+async fn cleans_up_staging_with_s3_storage(pool: PgPool) {
+    let app = TestApp::new(pool, Backend::s3().await);
+    let jane = app.sign_in("jane").await;
+
+    let rejected = app
+        .upload(&jane, "image/png", b"\x89PNG\r\n\x1a\n not an image")
+        .await;
+    assert_eq!(rejected.status, StatusCode::ACCEPTED);
+    app.process_all().await;
+
+    assert!(app.backend.files_below("staging").is_empty());
+    let cleanup = clean_up_media(&app.pool, &app.media).await.unwrap();
+    assert_eq!(cleanup, MediaCleanup::default());
+}
+
+#[sqlx::test(migrations = "../migrations")]
+async fn requires_a_session_and_csrf_token_for_uploads(pool: PgPool) {
+    let app = TestApp::new(pool, Backend::local());
+    let jane = app.sign_in("jane").await;
+    let data = png(16, 16);
+
+    let anonymous = app
+        .send(
+            Method::POST,
+            "/api/v1/media",
+            None,
+            &[("content-type", "image/png")],
+            Body::from(data.clone()),
+        )
+        .await;
+    let without_token = app
+        .send(
+            Method::POST,
+            "/api/v1/media",
+            None,
+            &[("content-type", "image/png"), ("cookie", &jane.cookie)],
+            Body::from(data),
+        )
+        .await;
+
+    assert_eq!(anonymous.status, StatusCode::UNAUTHORIZED);
+    assert_eq!(without_token.status, StatusCode::FORBIDDEN);
+    assert_eq!(without_token.error_code(), "csrf_token_invalid");
+    assert_eq!(app.media_count().await, 0);
+}
+
+#[sqlx::test(migrations = "../migrations")]
+async fn rejects_files_that_are_not_the_declared_image_type(pool: PgPool) {
+    let app = TestApp::new(pool, Backend::local());
+    let jane = app.sign_in("jane").await;
+
+    let mismatched = app.upload(&jane, "image/png", &jpeg(16, 16)).await;
+    let svg = app
+        .upload(
+            &jane,
+            "image/svg+xml",
+            b"<svg xmlns=\"http://www.w3.org/2000/svg\"/>",
+        )
+        .await;
+    let disguised = app
+        .upload(
+            &jane,
+            "image/webp",
+            b"<svg xmlns=\"http://www.w3.org/2000/svg\"/>",
+        )
+        .await;
+    let empty = app.upload(&jane, "image/png", b"").await;
+
+    for response in [&mismatched, &svg, &disguised, &empty] {
+        assert_eq!(response.status, StatusCode::UNSUPPORTED_MEDIA_TYPE);
+        assert_eq!(response.error_code(), "unsupported_media_type");
+    }
+    assert_eq!(app.media_count().await, 0);
+    assert!(app.backend.files_below("staging").is_empty());
+}
+
+#[sqlx::test(migrations = "../migrations")]
+async fn rejects_uploads_above_the_size_limit(pool: PgPool) {
+    let config = MediaConfig {
+        max_upload_bytes: 1024,
+        ..MediaConfig::default()
+    };
+    let app = TestApp::with_config(pool, Backend::local(), &config);
+    let jane = app.sign_in("jane").await;
+    let mut data = png(8, 8);
+    data.resize(4096, 0);
+
+    let declared = app.upload(&jane, "image/png", &data).await;
+    let streamed = app
+        .send(
+            Method::POST,
+            "/api/v1/media",
+            Some(&jane),
+            &[("content-type", "image/png")],
+            Body::from_stream(stream::iter(
+                data.chunks(512)
+                    .map(|chunk| Ok::<_, std::io::Error>(Bytes::copy_from_slice(chunk)))
+                    .collect::<Vec<_>>(),
+            )),
+        )
+        .await;
+
+    assert_eq!(declared.status, StatusCode::PAYLOAD_TOO_LARGE);
+    assert_eq!(streamed.status, StatusCode::PAYLOAD_TOO_LARGE);
+    assert_eq!(app.media_count().await, 0);
+    assert!(app.backend.files_below("staging").is_empty());
+}
+
+#[sqlx::test(migrations = "../migrations")]
+async fn enforces_media_quotas_per_account(pool: PgPool) {
+    let data = png(32, 32);
+    let config = MediaConfig {
+        quota_items: 2,
+        quota_bytes: u64::try_from(data.len() * 3).unwrap(),
+        ..MediaConfig::default()
+    };
+    let app = TestApp::with_config(pool, Backend::local(), &config);
+    let jane = app.sign_in("jane").await;
+    let john = app.sign_in("john").await;
+
+    assert_eq!(
+        app.upload(&jane, "image/png", &data).await.status,
+        StatusCode::ACCEPTED
+    );
+    assert_eq!(
+        app.upload(&jane, "image/png", &data).await.status,
+        StatusCode::ACCEPTED
+    );
+    let exceeded = app.upload(&jane, "image/png", &data).await;
+
+    assert_eq!(exceeded.status, StatusCode::CONFLICT);
+    assert_eq!(exceeded.error_code(), "media_quota_exceeded");
+    let details = &exceeded.json()["error"]["details"];
+    assert_eq!(details["items"], 2);
+    assert_eq!(details["quota_items"], 2);
+    assert_eq!(details["used_bytes"], data.len() * 2);
+    assert_eq!(
+        app.upload(&john, "image/png", &data).await.status,
+        StatusCode::ACCEPTED
+    );
+}
+
+#[sqlx::test(migrations = "../migrations")]
+async fn counts_byte_quotas_before_uploads_complete(pool: PgPool) {
+    let data = png(32, 32);
+    let config = MediaConfig {
+        quota_bytes: u64::try_from(data.len() * 3 / 2).unwrap(),
+        ..MediaConfig::default()
+    };
+    let app = TestApp::with_config(pool, Backend::local(), &config);
+    let jane = app.sign_in("jane").await;
+
+    let (first, second) = tokio::join!(
+        app.upload(&jane, "image/png", &data),
+        app.upload(&jane, "image/png", &data)
+    );
+
+    let mut statuses = [first.status, second.status];
+    statuses.sort();
+    assert_eq!(statuses, [StatusCode::ACCEPTED, StatusCode::CONFLICT]);
+    assert_eq!(app.media_count().await, 1);
+}
+
+#[sqlx::test(migrations = "../migrations")]
+async fn limits_concurrent_uploads_and_discards_interrupted_ones(pool: PgPool) {
+    let config = MediaConfig {
+        account_upload_concurrency: 1,
+        ..MediaConfig::default()
+    };
+    let app = Arc::new(TestApp::with_config(pool, Backend::local(), &config));
+    let jane = Arc::new(app.sign_in("jane").await);
+    let data = png(32, 32);
+
+    let stalled = {
+        let (app, jane) = (Arc::clone(&app), Arc::clone(&jane));
+        let first = Bytes::copy_from_slice(&data[..16]);
+        tokio::spawn(async move {
+            let body = stream::iter([Ok::<_, std::io::Error>(first)]).chain(stream::pending());
+            app.send(
+                Method::POST,
+                "/api/v1/media",
+                Some(&jane),
+                &[("content-type", "image/png")],
+                Body::from_stream(body),
+            )
+            .await
+        })
+    };
+    wait_until(|| async { app.media_count().await == 1 }).await;
+
+    let rejected = app.upload(&jane, "image/png", &data).await;
+    assert_eq!(rejected.status, StatusCode::TOO_MANY_REQUESTS);
+
+    stalled.abort();
+    wait_until(|| async { app.media_count().await == 0 }).await;
+    assert_eq!(
+        app.upload(&jane, "image/png", &data).await.status,
+        StatusCode::ACCEPTED
+    );
+}
+
+#[sqlx::test(migrations = "../migrations")]
+async fn marks_images_that_cannot_be_processed_as_failed(pool: PgPool) {
+    let config = MediaConfig {
+        max_dimension: 64,
+        ..MediaConfig::default()
+    };
+    let app = TestApp::with_config(pool, Backend::local(), &config);
+    let jane = app.sign_in("jane").await;
+    let mut corrupt = png(32, 32);
+    corrupt.truncate(40);
+
+    let invalid = app.upload(&jane, "image/png", &corrupt).await;
+    let oversized = app.upload(&jane, "image/png", &png(65, 8)).await;
+    app.process_all().await;
+
+    for (response, failure) in [(invalid, "invalid_image"), (oversized, "image_too_large")] {
+        let id = response.json()["media"]["id"].as_str().unwrap().to_owned();
+        let shown = app.get(&format!("/api/v1/media/{id}"), Some(&jane)).await;
+        let media = &shown.json()["media"];
+        assert_eq!(media["status"], "failed");
+        assert_eq!(media["failure"], failure);
+        assert_eq!(media["variants"], json!([]));
+        let referenced = app.create_article(&jane, "escarp", &[&id]).await;
+        assert_eq!(referenced.status, StatusCode::BAD_REQUEST);
+        assert_eq!(referenced.error_code(), "unavailable_media");
+    }
+    assert!(app.backend.files_below("staging").is_empty());
+    assert!(app.backend.files_below("blobs").is_empty());
+}
+
+#[sqlx::test(migrations = "../migrations")]
+async fn deduplicates_files_without_sharing_media(pool: PgPool) {
+    let app = TestApp::new(pool, Backend::local());
+    let jane = app.sign_in("jane").await;
+    let john = app.sign_in("john").await;
+    let data = png(48, 48);
+
+    let first = app.upload_ready(&jane, &data).await;
+    let second = app.upload_ready(&john, &data).await;
+    let attributed = app
+        .send_json(
+            Method::PATCH,
+            &format!("/api/v1/media/{first}"),
+            &jane,
+            &json!({ "creator": "Jane", "license": "CC BY-SA 4.0" }),
+        )
+        .await;
+    assert_eq!(attributed.status, StatusCode::OK);
+    let created = app.create_article(&jane, "escarp", &[&first]).await;
+    assert_eq!(created.status, StatusCode::CREATED);
+
+    assert_ne!(first, second);
+    assert_eq!(app.backend.files_below("blobs").len(), 2);
+    let johns = app
+        .get(&format!("/api/v1/media/{second}"), Some(&john))
+        .await;
+    assert_eq!(johns.json()["media"]["visibility"], "unpublished");
+    assert_eq!(johns.json()["media"]["attribution"]["creator"], "");
+    assert_eq!(
+        app.get(&format!("/api/v1/media/{second}"), None)
+            .await
+            .status,
+        StatusCode::NOT_FOUND
+    );
+    let charged: Vec<i64> = sqlx::query_scalar("SELECT byte_size FROM media ORDER BY created_at")
+        .fetch_all(&app.pool)
+        .await
+        .unwrap();
+    assert_eq!(charged, [i64::try_from(data.len()).unwrap(); 2]);
+}
+
+#[sqlx::test(migrations = "../migrations")]
+async fn edits_attribution_until_publication(pool: PgPool) {
+    let app = TestApp::new(pool, Backend::local());
+    let jane = app.sign_in("jane").await;
+    let john = app.sign_in("john").await;
+    let id = app.upload_ready(&jane, &png(16, 16)).await;
+    let path = format!("/api/v1/media/{id}");
+
+    let updated = app
+        .send_json(
+            Method::PATCH,
+            &path,
+            &jane,
+            &json!({
+                "description": "  A test image  ",
+                "creator": "Jane",
+                "source_url": "https://example.com/source",
+                "license": "CC BY-SA 4.0",
+                "license_url": "https://creativecommons.org/licenses/by-sa/4.0/"
+            }),
+        )
+        .await;
+    assert_eq!(updated.status, StatusCode::OK);
+    assert_eq!(updated.header(CACHE_CONTROL), "no-store");
+    let media = &updated.json()["media"];
+    assert_eq!(media["attribution"]["description"], "A test image");
+    assert_eq!(
+        media["attribution"]["source_url"],
+        "https://example.com/source"
+    );
+
+    let partial = app
+        .send_json(Method::PATCH, &path, &jane, &json!({ "source_url": "" }))
+        .await;
+    assert_eq!(
+        partial.json()["media"]["attribution"]["source_url"],
+        Value::Null
+    );
+    assert_eq!(partial.json()["media"]["attribution"]["creator"], "Jane");
+
+    let invalid = app
+        .send_json(
+            Method::PATCH,
+            &path,
+            &jane,
+            &json!({ "source_url": "javascript:alert(1)" }),
+        )
+        .await;
+    assert_eq!(invalid.status, StatusCode::BAD_REQUEST);
+    assert_eq!(invalid.error_code(), "invalid_attribution");
+    assert_eq!(invalid.json()["error"]["details"]["field"], "source_url");
+    let spoofed = app
+        .send_json(
+            Method::PATCH,
+            &path,
+            &jane,
+            &json!({ "creator": "Jane\u{202e}" }),
+        )
+        .await;
+    assert_eq!(spoofed.status, StatusCode::BAD_REQUEST);
+    let foreign = app
+        .send_json(Method::PATCH, &path, &john, &json!({ "creator": "John" }))
+        .await;
+    assert_eq!(foreign.status, StatusCode::NOT_FOUND);
+
+    assert_eq!(
+        app.create_article(&jane, "escarp", &[&id]).await.status,
+        StatusCode::CREATED
+    );
+    let frozen = app
+        .send_json(
+            Method::PATCH,
+            &path,
+            &jane,
+            &json!({ "creator": "Someone else" }),
+        )
+        .await;
+    assert_eq!(frozen.status, StatusCode::CONFLICT);
+    assert_eq!(frozen.error_code(), "media_published");
+}
+
+#[sqlx::test(migrations = "../migrations")]
+async fn checks_media_references_when_publishing(pool: PgPool) {
+    let app = TestApp::new(pool, Backend::local());
+    let jane = app.sign_in("jane").await;
+    let john = app.sign_in("john").await;
+    let pending = app.upload(&jane, "image/png", &png(16, 16)).await;
+    let pending = pending.json()["media"]["id"].as_str().unwrap().to_owned();
+    let unknown = Uuid::now_v7().to_string();
+
+    let not_ready = app.create_article(&jane, "escarp", &[&pending]).await;
+    assert_eq!(not_ready.status, StatusCode::CONFLICT);
+    assert_eq!(not_ready.error_code(), "media_not_ready");
+    assert_eq!(not_ready.json()["error"]["details"]["media_id"], pending);
+
+    let foreign = app.create_article(&john, "escarp", &[&pending]).await;
+    let missing = app.create_article(&john, "escarp", &[&unknown]).await;
+    assert_eq!(foreign.status, StatusCode::BAD_REQUEST);
+    assert_eq!(foreign.error_code(), "unavailable_media");
+    assert_eq!(missing.status, StatusCode::BAD_REQUEST);
+    assert_eq!(missing.error_code(), "unavailable_media");
+    assert_eq!(
+        foreign.json()["error"]["message"],
+        missing.json()["error"]["message"]
+    );
+
+    app.process_all().await;
+    let created = app.create_article(&jane, "escarp", &[&pending]).await;
+    assert_eq!(created.status, StatusCode::CREATED);
+    let reused = app
+        .create_article(&john, "johns-article", &[&pending])
+        .await;
+    assert_eq!(reused.status, StatusCode::CREATED);
+    let articles: i64 = sqlx::query_scalar("SELECT count(*) FROM articles")
+        .fetch_one(&app.pool)
+        .await
+        .unwrap();
+    assert_eq!(articles, 2);
+}
+
+#[sqlx::test(migrations = "../migrations")]
+async fn keeps_media_of_earlier_revisions(pool: PgPool) {
+    let app = TestApp::new(pool, Backend::local());
+    let jane = app.sign_in("jane").await;
+    let alice = app.sign_in("alice").await;
+    grant_administrator(&app.pool, "alice").await.unwrap();
+    let first = app.upload_ready(&jane, &png(16, 16)).await;
+    let second = app.upload_ready(&jane, &png(24, 24)).await;
+
+    let created = app.create_article(&jane, "escarp", &[&first]).await;
+    let root = created.json()["revision"]["id"].clone();
+    let replaced = app
+        .publish_revision(&jane, "escarp", &root, &[&second])
+        .await;
+    assert_eq!(replaced.status, StatusCode::CREATED, "{:?}", replaced.bytes);
+    let head = replaced.json()["revision"]["id"].clone();
+
+    let references: Vec<(Uuid, Uuid)> = sqlx::query_as(
+        "SELECT revision_id, media_id FROM article_revision_media ORDER BY revision_id",
+    )
+    .fetch_all(&app.pool)
+    .await
+    .unwrap();
+    let ids = |revision: &Value, media: &str| {
+        (
+            Uuid::parse_str(revision.as_str().unwrap()).unwrap(),
+            Uuid::parse_str(media).unwrap(),
+        )
+    };
+    assert_eq!(references, [ids(&root, &first), ids(&head, &second)]);
+    assert_eq!(
+        app.get(&format!("/api/v1/media/{first}"), None)
+            .await
+            .status,
+        StatusCode::OK
+    );
+
+    let removal = app
+        .send_json(
+            Method::POST,
+            &format!("/api/v1/media/{second}/removal"),
+            &alice,
+            &json!({ "reason": "copyright" }),
+        )
+        .await;
+    assert_eq!(removal.status, StatusCode::NO_CONTENT);
+    let kept = app
+        .publish_revision(&jane, "escarp", &head, &[&second])
+        .await;
+    assert_eq!(kept.status, StatusCode::CREATED, "{:?}", kept.bytes);
+    let elsewhere = app.create_article(&jane, "other", &[&second]).await;
+    assert_eq!(elsewhere.error_code(), "unavailable_media");
+
+    let changes = [
+        "DELETE FROM article_revision_media",
+        "UPDATE article_revision_media SET media_id = media_id",
+        "TRUNCATE article_revision_media",
+    ];
+    for change in changes {
+        assert!(
+            sqlx::query(change).execute(&app.pool).await.is_err(),
+            "{change}"
+        );
+    }
+}
+
+#[sqlx::test(migrations = "../migrations")]
+async fn removes_media_with_permission_and_audit(pool: PgPool) {
+    let app = TestApp::new(pool, Backend::local());
+    let jane = app.sign_in("jane").await;
+    let alice = app.sign_in("alice").await;
+    let id = app.upload_ready(&jane, &png(16, 16)).await;
+    let unpublished = app.upload_ready(&jane, &png(20, 20)).await;
+    app.create_article(&jane, "escarp", &[&id]).await;
+    let removal = format!("/api/v1/media/{id}/removal");
+    let reason = json!({ "reason": "privacy" });
+
+    let denied = app.send_json(Method::POST, &removal, &jane, &reason).await;
+    assert_eq!(denied.status, StatusCode::FORBIDDEN);
+    assert_eq!(denied.error_code(), "permission_denied");
+
+    grant_administrator(&app.pool, "alice").await.unwrap();
+    let invalid = app
+        .send_json(
+            Method::POST,
+            &removal,
+            &alice,
+            &json!({ "reason": "boring" }),
+        )
+        .await;
+    assert_eq!(invalid.status, StatusCode::BAD_REQUEST);
+    for _ in 0..2 {
+        let removed = app.send_json(Method::POST, &removal, &alice, &reason).await;
+        assert_eq!(removed.status, StatusCode::NO_CONTENT);
+    }
+    let removed_unpublished = app
+        .send_json(
+            Method::POST,
+            &format!("/api/v1/media/{unpublished}/removal"),
+            &alice,
+            &reason,
+        )
+        .await;
+    assert_eq!(removed_unpublished.status, StatusCode::NO_CONTENT);
+
+    let gone = app.get(&format!("/api/v1/media/{id}"), None).await;
+    assert_eq!(gone.status, StatusCode::GONE);
+    assert_eq!(gone.error_code(), "media_removed");
+    assert_eq!(gone.header(CACHE_CONTROL), "no-store");
+    let variant = app
+        .get(&format!("/api/v1/media/{id}/variants/small"), None)
+        .await;
+    assert_eq!(variant.status, StatusCode::GONE);
+    assert_eq!(variant.header(CACHE_CONTROL), "no-store");
+    let hidden = format!("/api/v1/media/{unpublished}");
+    assert_eq!(app.get(&hidden, None).await.status, StatusCode::NOT_FOUND);
+    assert_eq!(
+        app.get(&hidden, Some(&alice)).await.status,
+        StatusCode::NOT_FOUND
+    );
+    assert_eq!(app.get(&hidden, Some(&jane)).await.status, StatusCode::GONE);
+
+    let entries: Vec<(Option<Uuid>, String, String, Value)> = sqlx::query_as(
+        "SELECT actor_id, action, target_type, details FROM audit_log_entries
+         WHERE target_id = $1",
+    )
+    .bind(Uuid::parse_str(&id).unwrap())
+    .fetch_all(&app.pool)
+    .await
+    .unwrap();
+    assert_eq!(
+        entries,
+        [(
+            Some(alice.user_id.as_uuid()),
+            "media.removed".to_owned(),
+            "media".to_owned(),
+            json!({ "reason": "privacy", "owner_id": jane.user_id.as_uuid() })
+        )]
+    );
+}
+
+#[sqlx::test(migrations = "../migrations")]
+async fn cleans_up_abandoned_uploads_and_orphaned_staging(pool: PgPool) {
+    let app = TestApp::new(pool, Backend::local());
+    let jane = app.sign_in("jane").await;
+    let queued = app.upload(&jane, "image/png", &png(16, 16)).await;
+    let queued = queued.json()["media"]["id"].as_str().unwrap().to_owned();
+    let failed = app
+        .upload(&jane, "image/png", b"\x89PNG\r\n\x1a\n broken")
+        .await;
+    let failed = failed.json()["media"]["id"].as_str().unwrap().to_owned();
+    sqlx::query("UPDATE media SET available_at = now() + interval '1 hour' WHERE id = $1")
+        .bind(Uuid::parse_str(&queued).unwrap())
+        .execute(&app.pool)
+        .await
+        .unwrap();
+    app.process_all().await;
+    sqlx::query("UPDATE media SET updated_at = now() - interval '2 days' WHERE id = $1")
+        .bind(Uuid::parse_str(&failed).unwrap())
+        .execute(&app.pool)
+        .await
+        .unwrap();
+
+    let abandoned = Uuid::now_v7();
+    sqlx::query(
+        "INSERT INTO media (id, owner_id, status, byte_size, created_at)
+         VALUES ($1, $2, 'uploading', 100, now() - interval '1 day')",
+    )
+    .bind(abandoned)
+    .bind(jane.user_id.as_uuid())
+    .execute(&app.pool)
+    .await
+    .unwrap();
+    let staging = app.backend.directory.path().join("staging");
+    let orphan = Uuid::now_v7();
+    for id in [abandoned, orphan] {
+        std::fs::write(staging.join(id.to_string()), b"partial").unwrap();
+    }
+    for file in app.backend.files_below("staging") {
+        backdate(&file);
+    }
+
+    let cleanup = clean_up_media(&app.pool, &app.media).await.unwrap();
+
+    assert_eq!(
+        cleanup,
+        MediaCleanup {
+            abandoned_uploads: 1,
+            failed_media: 1,
+            orphaned_staging: 1,
+        }
+    );
+    assert_eq!(app.backend.files_below("staging"), [staging.join(&queued)]);
+    assert_eq!(app.media_count().await, 1);
+    sqlx::query("UPDATE media SET available_at = now()")
+        .execute(&app.pool)
+        .await
+        .unwrap();
+    app.process_all().await;
+    assert_eq!(app.media_status(&queued).await, "ready");
+}
+
+#[sqlx::test(migrations = "../migrations")]
+async fn reports_missing_media_storage(pool: PgPool) {
+    let router = build_router(app_state(pool));
+    let mut request = Request::builder()
+        .uri(format!("/api/v1/media/{}/variants/small", Uuid::now_v7()))
+        .body(Body::empty())
+        .unwrap();
+    let peer = SocketAddr::new(CLIENT.parse().unwrap(), 50_000);
+    request.extensions_mut().insert(ConnectInfo(peer));
+
+    let response = router.oneshot(request).await.unwrap();
+
+    assert_eq!(response.status(), StatusCode::SERVICE_UNAVAILABLE);
+    let bytes = response.into_body().collect().await.unwrap().to_bytes();
+    let body: Value = serde_json::from_slice(&bytes).unwrap();
+    assert_eq!(body["error"]["code"], "media_unavailable");
+}
