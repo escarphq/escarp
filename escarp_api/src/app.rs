@@ -7,13 +7,16 @@ use tower_http::{
 };
 use tracing::{Level, Span};
 
-use crate::{accounts, articles, error::ApiError, health, media, permissions, state::AppState};
+use crate::{
+    accounts, articles, drafts, error::ApiError, health, media, permissions, state::AppState,
+};
 
 pub fn build_router(state: AppState) -> Router {
     Router::new()
         .merge(health::routes())
         .merge(accounts::routes())
         .merge(articles::routes())
+        .merge(drafts::routes())
         .merge(permissions::routes())
         .merge(media::routes())
         .fallback(respond_not_found)

@@ -43,6 +43,11 @@ const DEFAULT_ARTICLE_LIMIT_WINDOW_SECONDS: u64 = SECONDS_PER_HOUR;
 const DEFAULT_ARTICLE_SNAPSHOT_QUOTA_BYTES: u64 = 256 * 1024 * 1024;
 const DEFAULT_ARTICLE_SNAPSHOT_QUOTA_WINDOW_SECONDS: u64 = 24 * SECONDS_PER_HOUR;
 const DEFAULT_ARTICLE_DOCUMENT_WRITE_CONCURRENCY: usize = 2;
+const DEFAULT_DRAFT_LIMIT: u32 = 100;
+const DEFAULT_DRAFT_QUOTA_BYTES: u64 = 50 * 1024 * 1024;
+const DEFAULT_DRAFT_SAVE_LIMIT: u32 = 60;
+const DEFAULT_DRAFT_SAVE_LIMIT_WINDOW_SECONDS: u64 = 60;
+const DEFAULT_DRAFT_DOCUMENT_CONCURRENCY: usize = 2;
 const DEFAULT_MEDIA_LOCAL_DIRECTORY: &str = "data/media";
 const DEFAULT_MEDIA_S3_REGION: &str = "us-east-1";
 const DEFAULT_MEDIA_MAX_UPLOAD_BYTES: u64 = 20 * 1024 * 1024;
@@ -67,6 +72,7 @@ pub struct Config {
     pub email_verification: EmailVerificationConfig,
     pub sessions: SessionConfig,
     pub articles: ArticleConfig,
+    pub drafts: DraftConfig,
     pub media: MediaConfig,
     pub media_storage: MediaStorageConfig,
     pub mail: MailConfig,
@@ -172,6 +178,28 @@ impl Default for ArticleConfig {
                 DEFAULT_ARTICLE_DOCUMENT_WRITE_CONCURRENCY,
             )
             .unwrap_or(NonZeroUsize::MIN),
+        }
+    }
+}
+
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct DraftConfig {
+    pub draft_limit: u32,
+    pub quota_bytes: u64,
+    pub save_limit: u32,
+    pub save_limit_window: Duration,
+    pub document_concurrency: NonZeroUsize,
+}
+
+impl Default for DraftConfig {
+    fn default() -> Self {
+        Self {
+            draft_limit: DEFAULT_DRAFT_LIMIT,
+            quota_bytes: DEFAULT_DRAFT_QUOTA_BYTES,
+            save_limit: DEFAULT_DRAFT_SAVE_LIMIT,
+            save_limit_window: Duration::from_secs(DEFAULT_DRAFT_SAVE_LIMIT_WINDOW_SECONDS),
+            document_concurrency: NonZeroUsize::new(DEFAULT_DRAFT_DOCUMENT_CONCURRENCY)
+                .unwrap_or(NonZeroUsize::MIN),
         }
     }
 }
@@ -301,6 +329,7 @@ impl Config {
             email_verification: EmailVerificationConfig::from_lookup(&lookup)?,
             sessions: SessionConfig::from_lookup(&lookup)?,
             articles: ArticleConfig::from_lookup(&lookup)?,
+            drafts: DraftConfig::from_lookup(&lookup)?,
             media: MediaConfig::from_lookup(&lookup)?,
             media_storage: MediaStorageConfig::from_lookup(&lookup)?,
             mail: MailConfig::from_lookup(&lookup)?,
@@ -685,6 +714,42 @@ impl ArticleConfig {
     }
 }
 
+impl DraftConfig {
+    fn from_lookup(lookup: &impl Fn(&str) -> Option<String>) -> Result<Self, ConfigError> {
+        let defaults = Self::default();
+        let draft_limit = parse_or_default(lookup, "ESCARP_DRAFT_LIMIT", defaults.draft_limit)?;
+        let quota_bytes =
+            parse_or_default(lookup, "ESCARP_DRAFT_QUOTA_BYTES", defaults.quota_bytes)?;
+        let save_limit = parse_or_default(lookup, "ESCARP_DRAFT_SAVE_LIMIT", defaults.save_limit)?;
+        let save_limit_window_seconds = parse_or_default(
+            lookup,
+            "ESCARP_DRAFT_SAVE_LIMIT_WINDOW_SECONDS",
+            DEFAULT_DRAFT_SAVE_LIMIT_WINDOW_SECONDS,
+        )?;
+        let document_concurrency = parse_or_default(
+            lookup,
+            "ESCARP_DRAFT_DOCUMENT_CONCURRENCY",
+            defaults.document_concurrency,
+        )?;
+
+        require_positive("ESCARP_DRAFT_LIMIT", draft_limit.into())?;
+        require_positive("ESCARP_DRAFT_QUOTA_BYTES", quota_bytes)?;
+        require_positive("ESCARP_DRAFT_SAVE_LIMIT", save_limit.into())?;
+        require_positive(
+            "ESCARP_DRAFT_SAVE_LIMIT_WINDOW_SECONDS",
+            save_limit_window_seconds,
+        )?;
+
+        Ok(Self {
+            draft_limit,
+            quota_bytes,
+            save_limit,
+            save_limit_window: Duration::from_secs(save_limit_window_seconds),
+            document_concurrency,
+        })
+    }
+}
+
 impl MediaConfig {
     fn from_lookup(lookup: &impl Fn(&str) -> Option<String>) -> Result<Self, ConfigError> {
         let defaults = Self::default();
@@ -920,6 +985,7 @@ mod tests {
         );
         assert_eq!(config.sessions, SessionConfig::default());
         assert_eq!(config.articles, ArticleConfig::default());
+        assert_eq!(config.drafts, DraftConfig::default());
         assert_eq!(config.media, MediaConfig::default());
         assert!(matches!(
             config.media_storage,
@@ -1213,6 +1279,48 @@ mod tests {
             ("ESCARP_ARTICLE_SNAPSHOT_QUOTA_WINDOW_SECONDS", "0"),
             ("ESCARP_ARTICLE_DOCUMENT_WRITE_CONCURRENCY", "0"),
             ("ESCARP_ARTICLE_PUBLISH_LIMIT", "many"),
+        ];
+
+        for (name, value) in cases {
+            let result = config_from(&[DATABASE_URL, (name, value)]);
+
+            assert_eq!(invalid_variable_name(result), name, "{value}");
+        }
+    }
+
+    #[test]
+    fn reads_draft_settings() {
+        let config = config_from(&[
+            DATABASE_URL,
+            ("ESCARP_DRAFT_LIMIT", "5"),
+            ("ESCARP_DRAFT_QUOTA_BYTES", "1048576"),
+            ("ESCARP_DRAFT_SAVE_LIMIT", "10"),
+            ("ESCARP_DRAFT_SAVE_LIMIT_WINDOW_SECONDS", "30"),
+            ("ESCARP_DRAFT_DOCUMENT_CONCURRENCY", "1"),
+        ])
+        .unwrap();
+
+        assert_eq!(
+            config.drafts,
+            DraftConfig {
+                draft_limit: 5,
+                quota_bytes: 1_048_576,
+                save_limit: 10,
+                save_limit_window: Duration::from_secs(30),
+                document_concurrency: NonZeroUsize::MIN,
+            }
+        );
+    }
+
+    #[test]
+    fn rejects_invalid_draft_settings() {
+        let cases = [
+            ("ESCARP_DRAFT_LIMIT", "0"),
+            ("ESCARP_DRAFT_QUOTA_BYTES", "0"),
+            ("ESCARP_DRAFT_SAVE_LIMIT", "0"),
+            ("ESCARP_DRAFT_SAVE_LIMIT_WINDOW_SECONDS", "0"),
+            ("ESCARP_DRAFT_DOCUMENT_CONCURRENCY", "0"),
+            ("ESCARP_DRAFT_QUOTA_BYTES", "plenty"),
         ];
 
         for (name, value) in cases {

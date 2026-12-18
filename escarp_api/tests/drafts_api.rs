@@ -1,0 +1,803 @@
+// SPDX-License-Identifier: AGPL-3.0-only
+
+#![allow(clippy::unwrap_used)]
+
+use std::{net::SocketAddr, num::NonZeroUsize, time::Duration};
+
+use axum::{
+    Router,
+    body::Body,
+    extract::ConnectInfo,
+    http::{
+        HeaderMap, Method, Request, StatusCode,
+        header::{CACHE_CONTROL, CONTENT_TYPE, COOKIE, LOCATION, RETRY_AFTER, SET_COOKIE},
+    },
+};
+use escarp_api::{
+    accounts::{
+        EmailVerificationLimits, IdentityId, PasswordHasher, RecipientHashKey, Registration,
+        confirm_email_verification, issue_email_verification, register_user,
+    },
+    app::build_router,
+    client_ip::TrustedProxies,
+    config::{
+        ArticleConfig, DraftConfig, EmailVerificationConfig, RegistrationConfig, SessionConfig,
+    },
+    state::AppState,
+};
+use http_body_util::BodyExt;
+use serde_json::{Value, json};
+use sqlx::PgPool;
+use tower::ServiceExt;
+use uuid::Uuid;
+
+const CLIENT: &str = "198.51.100.7";
+const PASSWORD: &str = "correct horse battery staple";
+const UNLIMITED_REQUESTS: u32 = 1_000;
+const CSRF_HEADER: &str = "x-csrf-token";
+const VALIDITY: Duration = Duration::from_secs(3600);
+const SECRET: &str = "Confidential unfinished sentence";
+
+const ROOT: &str = "00000000-0000-7000-8000-000000000001";
+const HEADING: &str = "00000000-0000-7000-8000-000000000002";
+const INTRO: &str = "00000000-0000-7000-8000-000000000003";
+const PARAGRAPH: &str = "00000000-0000-7000-8000-000000000004";
+
+fn document(title: &str, body: &str) -> Value {
+    let title = if title.is_empty() {
+        json!([])
+    } else {
+        json!([{ "type": "text", "text": title }])
+    };
+    json!({
+        "schema": 1,
+        "root": ROOT,
+        "nodes": {
+            ROOT: { "type": "article", "children": [HEADING, INTRO] },
+            HEADING: { "type": "heading", "content": title },
+            INTRO: {
+                "type": "text",
+                "blocks": [{
+                    "type": "paragraph",
+                    "id": PARAGRAPH,
+                    "content": [{ "type": "text", "text": body }]
+                }]
+            }
+        }
+    })
+}
+
+struct Session {
+    user_id: IdentityId,
+    cookie: String,
+    csrf_token: String,
+}
+
+struct ApiResponse {
+    status: StatusCode,
+    headers: HeaderMap,
+    body: Value,
+}
+
+impl ApiResponse {
+    fn error_code(&self) -> &str {
+        self.body["error"]["code"].as_str().unwrap()
+    }
+
+    fn assert_not_stored(&self) {
+        assert_eq!(self.headers[CACHE_CONTROL], "no-store", "{}", self.body);
+    }
+}
+
+struct TestApp {
+    router: Router,
+    pool: PgPool,
+}
+
+impl TestApp {
+    fn new(pool: PgPool) -> Self {
+        Self::with_draft_config(pool, &DraftConfig::default())
+    }
+
+    fn with_draft_config(pool: PgPool, drafts: &DraftConfig) -> Self {
+        let sessions = SessionConfig {
+            login_rate_limit_requests: UNLIMITED_REQUESTS,
+            login_identifier_limit: UNLIMITED_REQUESTS,
+            ..SessionConfig::default()
+        };
+        let state = AppState::new(
+            pool.clone(),
+            &RegistrationConfig::default(),
+            &EmailVerificationConfig::default(),
+            &sessions,
+            &ArticleConfig::default(),
+            TrustedProxies::default(),
+            None,
+        )
+        .with_drafts(drafts);
+        Self {
+            router: build_router(state),
+            pool,
+        }
+    }
+
+    async fn send_raw(
+        &self,
+        method: Method,
+        path: &str,
+        session: Option<&Session>,
+        csrf_token: Option<&str>,
+        body: Option<String>,
+    ) -> ApiResponse {
+        let mut builder = Request::builder().method(method).uri(path);
+        if let Some(session) = session {
+            builder = builder.header(COOKIE, &session.cookie);
+        }
+        if let Some(csrf_token) = csrf_token {
+            builder = builder.header(CSRF_HEADER, csrf_token);
+        }
+        let mut request = match body {
+            Some(body) => builder
+                .header(CONTENT_TYPE, "application/json")
+                .body(Body::from(body))
+                .unwrap(),
+            None => builder.body(Body::empty()).unwrap(),
+        };
+        let peer = SocketAddr::new(CLIENT.parse().unwrap(), 50_000);
+        request.extensions_mut().insert(ConnectInfo(peer));
+
+        let response = self.router.clone().oneshot(request).await.unwrap();
+        let status = response.status();
+        let headers = response.headers().clone();
+        let bytes = response.into_body().collect().await.unwrap().to_bytes();
+        let body = if bytes.is_empty() {
+            Value::Null
+        } else {
+            serde_json::from_slice(&bytes).unwrap()
+        };
+        ApiResponse {
+            status,
+            headers,
+            body,
+        }
+    }
+
+    async fn write(
+        &self,
+        method: Method,
+        path: &str,
+        session: &Session,
+        body: &Value,
+    ) -> ApiResponse {
+        self.send_raw(
+            method,
+            path,
+            Some(session),
+            Some(&session.csrf_token),
+            Some(body.to_string()),
+        )
+        .await
+    }
+
+    async fn read(&self, path: &str, session: Option<&Session>) -> ApiResponse {
+        self.send_raw(Method::GET, path, session, None, None).await
+    }
+
+    async fn delete(&self, path: &str, session: &Session) -> ApiResponse {
+        self.send_raw(
+            Method::DELETE,
+            path,
+            Some(session),
+            Some(&session.csrf_token),
+            None,
+        )
+        .await
+    }
+
+    async fn sign_in(&self, username: &str) -> Session {
+        let hasher = PasswordHasher::new(NonZeroUsize::new(4).unwrap(), 16, VALIDITY);
+        let registration = Registration::parse(
+            username,
+            None,
+            &format!("{username}@example.com"),
+            PASSWORD.to_owned(),
+        )
+        .unwrap();
+        let user_id = register_user(&self.pool, &hasher, registration, VALIDITY)
+            .await
+            .unwrap();
+        let limits = EmailVerificationLimits {
+            per_recipient: UNLIMITED_REQUESTS,
+            per_account: UNLIMITED_REQUESTS,
+            window: VALIDITY,
+        };
+        let key = RecipientHashKey::from_hex(&"5e".repeat(32)).unwrap();
+        let issued = issue_email_verification(&self.pool, user_id, &limits, &key, VALIDITY)
+            .await
+            .unwrap();
+        confirm_email_verification(&self.pool, issued.token.as_str())
+            .await
+            .unwrap();
+
+        let body = json!({ "identifier": username, "password": PASSWORD });
+        let response = self
+            .send_raw(
+                Method::POST,
+                "/api/v1/auth/login",
+                None,
+                None,
+                Some(body.to_string()),
+            )
+            .await;
+        assert_eq!(response.status, StatusCode::OK, "{}", response.body);
+        let cookie = response.headers[SET_COOKIE]
+            .to_str()
+            .unwrap()
+            .split(';')
+            .next()
+            .unwrap()
+            .to_owned();
+        Session {
+            user_id,
+            cookie,
+            csrf_token: response.body["csrf_token"].as_str().unwrap().to_owned(),
+        }
+    }
+
+    async fn create_new_article_draft(&self, session: &Session, slug: Option<&str>) -> String {
+        let mut body = json!({ "kind": "article", "document": document("Escarp", SECRET) });
+        if let Some(slug) = slug {
+            body["slug"] = json!(slug);
+        }
+        let response = self
+            .write(Method::POST, "/api/v1/drafts", session, &body)
+            .await;
+        assert_eq!(response.status, StatusCode::CREATED, "{}", response.body);
+        response.body["draft"]["id"].as_str().unwrap().to_owned()
+    }
+
+    async fn publish_article(&self, session: &Session, slug: &str) -> (String, String) {
+        let body = json!({
+            "slug": slug,
+            "summary": "Create article",
+            "document": document("Escarp", "Public text.")
+        });
+        let response = self
+            .write(Method::POST, "/api/v1/articles", session, &body)
+            .await;
+        assert_eq!(response.status, StatusCode::CREATED, "{}", response.body);
+        (
+            response.body["id"].as_str().unwrap().to_owned(),
+            response.body["revision"]["id"].as_str().unwrap().to_owned(),
+        )
+    }
+
+    async fn revision_count(&self) -> i64 {
+        sqlx::query_scalar("SELECT count(*) FROM article_revisions")
+            .fetch_one(&self.pool)
+            .await
+            .unwrap()
+    }
+}
+
+#[sqlx::test(migrations = "../migrations")]
+async fn requires_a_session_and_csrf_token(pool: PgPool) {
+    let app = TestApp::new(pool);
+    let jane = app.sign_in("jane").await;
+    let draft = app.create_new_article_draft(&jane, None).await;
+    let path = format!("/api/v1/drafts/{draft}");
+    let publish = format!("/api/v1/drafts/{draft}/publish");
+    let create = json!({ "kind": "article", "document": document("Escarp", "Text.") });
+    let save = json!({ "version": 1, "document": document("Escarp", "Text.") });
+    let publication = json!({ "version": 1, "summary": "" });
+
+    for path in ["/api/v1/drafts", path.as_str()] {
+        let anonymous = app.read(path, None).await;
+        assert_eq!(anonymous.status, StatusCode::UNAUTHORIZED);
+        assert_eq!(anonymous.error_code(), "unauthenticated");
+        anonymous.assert_not_stored();
+    }
+
+    for (method, path, body) in [
+        (Method::POST, "/api/v1/drafts", Some(&create)),
+        (Method::PUT, path.as_str(), Some(&save)),
+        (Method::DELETE, &format!("{path}?version=1"), None),
+        (Method::POST, publish.as_str(), Some(&publication)),
+    ] {
+        let body = body.map(Value::to_string);
+        let anonymous = app
+            .send_raw(method.clone(), path, None, None, body.clone())
+            .await;
+        assert_eq!(
+            anonymous.status,
+            StatusCode::UNAUTHORIZED,
+            "{method} {path}"
+        );
+        anonymous.assert_not_stored();
+
+        let without_token = app
+            .send_raw(method.clone(), path, Some(&jane), None, body.clone())
+            .await;
+        assert_eq!(
+            without_token.status,
+            StatusCode::FORBIDDEN,
+            "{method} {path}"
+        );
+        assert_eq!(without_token.error_code(), "csrf_token_invalid");
+        without_token.assert_not_stored();
+
+        let wrong_token = app
+            .send_raw(
+                method.clone(),
+                path,
+                Some(&jane),
+                Some(&"0".repeat(64)),
+                body,
+            )
+            .await;
+        assert_eq!(wrong_token.status, StatusCode::FORBIDDEN, "{method} {path}");
+    }
+
+    let found = app.read(&path, Some(&jane)).await;
+    assert_eq!(found.status, StatusCode::OK);
+    assert_eq!(found.body["draft"]["version"], 1);
+    assert_eq!(app.revision_count().await, 0);
+}
+
+#[sqlx::test(migrations = "../migrations")]
+async fn manages_drafts_with_optimistic_versions(pool: PgPool) {
+    let app = TestApp::new(pool);
+    let jane = app.sign_in("jane").await;
+
+    let created = app
+        .write(
+            Method::POST,
+            "/api/v1/drafts",
+            &jane,
+            &json!({ "kind": "article", "slug": "escarp", "document": document("", "Draft.") }),
+        )
+        .await;
+    assert_eq!(created.status, StatusCode::CREATED, "{}", created.body);
+    created.assert_not_stored();
+    let id = created.body["draft"]["id"].as_str().unwrap().to_owned();
+    let path = format!("/api/v1/drafts/{id}");
+    assert_eq!(created.headers[LOCATION], path.as_str());
+    assert_eq!(created.body["draft"]["kind"], "article");
+    assert_eq!(created.body["draft"]["version"], 1);
+    assert_eq!(created.body["draft"]["slug"], "escarp");
+    assert_eq!(created.body["draft"]["article_id"], Value::Null);
+    assert_eq!(created.body["draft"]["base_revision_id"], Value::Null);
+    assert_eq!(created.body["draft"]["title"], "");
+    assert_eq!(
+        created.body["diagnostics"],
+        json!([{ "code": "invalid_text", "location": HEADING }])
+    );
+    assert_eq!(created.body["diagnostics_truncated"], false);
+    assert!(created.body.get("document").is_none());
+
+    let found = app.read(&path, Some(&jane)).await;
+    assert_eq!(found.status, StatusCode::OK);
+    found.assert_not_stored();
+    assert_eq!(found.body["draft"], created.body["draft"]);
+    assert_eq!(
+        found.body["document"]["nodes"][INTRO]["blocks"][0]["id"],
+        PARAGRAPH
+    );
+    assert_eq!(found.body["diagnostics"], created.body["diagnostics"]);
+
+    let saved = app
+        .write(
+            Method::PUT,
+            &path,
+            &jane,
+            &json!({ "version": 1, "document": document("Escarp", "Saved.") }),
+        )
+        .await;
+    assert_eq!(saved.status, StatusCode::OK, "{}", saved.body);
+    saved.assert_not_stored();
+    assert_eq!(saved.body["draft"]["version"], 2);
+    assert_eq!(saved.body["draft"]["title"], "Escarp");
+    assert_eq!(saved.body["diagnostics"], json!([]));
+
+    let stale = app
+        .write(
+            Method::PUT,
+            &path,
+            &jane,
+            &json!({ "version": 1, "document": document("Escarp", "Other tab.") }),
+        )
+        .await;
+    assert_eq!(stale.status, StatusCode::CONFLICT);
+    assert_eq!(stale.error_code(), "draft_conflict");
+    assert_eq!(stale.body["error"]["details"]["current_version"], 2);
+    stale.assert_not_stored();
+
+    let listed = app.read("/api/v1/drafts", Some(&jane)).await;
+    assert_eq!(listed.status, StatusCode::OK);
+    listed.assert_not_stored();
+    assert_eq!(listed.body["drafts"], json!([saved.body["draft"]]));
+
+    for query in ["", "?version=0", "?version=abc"] {
+        let invalid = app.delete(&format!("{path}{query}"), &jane).await;
+        assert_eq!(invalid.status, StatusCode::BAD_REQUEST, "{query}");
+        assert_eq!(invalid.error_code(), "invalid_version");
+    }
+    let stale_delete = app.delete(&format!("{path}?version=1"), &jane).await;
+    assert_eq!(stale_delete.error_code(), "draft_conflict");
+    let deleted = app.delete(&format!("{path}?version=2"), &jane).await;
+    assert_eq!(deleted.status, StatusCode::NO_CONTENT);
+    deleted.assert_not_stored();
+
+    let gone = app.read(&path, Some(&jane)).await;
+    assert_eq!(gone.status, StatusCode::NOT_FOUND);
+    gone.assert_not_stored();
+}
+
+#[sqlx::test(migrations = "../migrations")]
+async fn hides_drafts_of_other_accounts(pool: PgPool) {
+    let app = TestApp::new(pool);
+    let jane = app.sign_in("jane").await;
+    let john = app.sign_in("john").await;
+    let draft = app.create_new_article_draft(&jane, Some("escarp")).await;
+    let missing = Uuid::now_v7().to_string();
+
+    let mut responses = Vec::new();
+    for id in [draft.as_str(), missing.as_str()] {
+        let path = format!("/api/v1/drafts/{id}");
+        responses.push(vec![
+            app.read(&path, Some(&john)).await,
+            app.write(
+                Method::PUT,
+                &path,
+                &john,
+                &json!({ "version": 1, "document": document("Escarp", "Overwritten.") }),
+            )
+            .await,
+            app.delete(&format!("{path}?version=1"), &john).await,
+            app.write(
+                Method::POST,
+                &format!("{path}/publish"),
+                &john,
+                &json!({ "version": 1, "summary": "" }),
+            )
+            .await,
+        ]);
+    }
+    for (foreign, absent) in responses[0].iter().zip(&responses[1]) {
+        assert_eq!(foreign.status, StatusCode::NOT_FOUND);
+        assert_eq!(foreign.body, absent.body);
+        assert_eq!(foreign.status, absent.status);
+        foreign.assert_not_stored();
+    }
+    let malformed = app.read("/api/v1/drafts/not-a-draft", Some(&john)).await;
+    assert_eq!(malformed.status, StatusCode::NOT_FOUND);
+    assert_eq!(malformed.body, responses[1][0].body);
+
+    let listed = app.read("/api/v1/drafts", Some(&john)).await;
+    assert_eq!(listed.body["drafts"], json!([]));
+    let own = app
+        .read(&format!("/api/v1/drafts/{draft}"), Some(&jane))
+        .await;
+    assert_eq!(own.body["draft"]["version"], 1);
+    assert_eq!(app.revision_count().await, 0);
+}
+
+#[sqlx::test(migrations = "../migrations")]
+async fn binds_at_most_one_draft_per_account_to_an_article(pool: PgPool) {
+    let app = TestApp::new(pool);
+    let jane = app.sign_in("jane").await;
+    let (other, _) = app.publish_article(&jane, "other").await;
+    let (article, revision) = app.publish_article(&jane, "escarp").await;
+    let body = json!({
+        "kind": "article",
+        "article_id": article,
+        "base_revision_id": revision,
+        "document": document("Escarp", SECRET)
+    });
+
+    let first = app
+        .write(Method::POST, "/api/v1/drafts", &jane, &body)
+        .await;
+    assert_eq!(first.status, StatusCode::CREATED, "{}", first.body);
+    assert_eq!(first.body["draft"]["article_id"], article.as_str());
+    assert_eq!(first.body["draft"]["base_revision_id"], revision.as_str());
+    let second = app
+        .write(Method::POST, "/api/v1/drafts", &jane, &body)
+        .await;
+    assert_eq!(second.status, StatusCode::CONFLICT);
+    assert_eq!(second.error_code(), "draft_exists");
+    assert_eq!(
+        second.body["error"]["details"]["draft_id"],
+        first.body["draft"]["id"]
+    );
+
+    let filtered = app
+        .read(&format!("/api/v1/drafts?article={article}"), Some(&jane))
+        .await;
+    assert_eq!(filtered.body["drafts"], json!([first.body["draft"]]));
+    let invalid_filter = app.read("/api/v1/drafts?article=escarp", Some(&jane)).await;
+    assert_eq!(invalid_filter.status, StatusCode::BAD_REQUEST);
+    assert_eq!(invalid_filter.error_code(), "invalid_query");
+
+    for (target, code) in [
+        (json!({ "kind": "profile" }), "invalid_draft_kind"),
+        (
+            json!({ "kind": "article", "article_id": article }),
+            "invalid_draft_target",
+        ),
+        (
+            json!({ "kind": "article", "article_id": article, "base_revision_id": revision, "slug": "other" }),
+            "invalid_draft_target",
+        ),
+        (
+            json!({ "kind": "article", "article_id": other, "base_revision_id": revision }),
+            "invalid_base_revision",
+        ),
+        (
+            json!({ "kind": "article", "slug": "random" }),
+            "invalid_slug",
+        ),
+    ] {
+        let mut body = target;
+        body["document"] = document("Escarp", "Text.");
+        let rejected = app
+            .write(Method::POST, "/api/v1/drafts", &jane, &body)
+            .await;
+        assert_eq!(rejected.status, StatusCode::BAD_REQUEST, "{body}");
+        assert_eq!(rejected.error_code(), code, "{body}");
+        rejected.assert_not_stored();
+    }
+}
+
+#[sqlx::test(migrations = "../migrations")]
+async fn publishes_drafts_once_and_replays_lost_responses(pool: PgPool) {
+    let app = TestApp::new(pool);
+    let jane = app.sign_in("jane").await;
+    let draft = app.create_new_article_draft(&jane, Some("escarp")).await;
+    let path = format!("/api/v1/drafts/{draft}/publish");
+    let request = json!({ "version": 1, "summary": "First publication" });
+
+    let published = app.write(Method::POST, &path, &jane, &request).await;
+    assert_eq!(published.status, StatusCode::CREATED, "{}", published.body);
+    published.assert_not_stored();
+    let article = published.body["id"].as_str().unwrap();
+    let revision = published.body["revision"]["id"].as_str().unwrap();
+    assert_eq!(
+        published.headers[LOCATION],
+        format!("/api/v1/articles/{article}").as_str()
+    );
+    assert_eq!(published.body["slug"], "escarp");
+    assert_eq!(published.body["revision"]["summary"], "First publication");
+    assert_eq!(
+        published.body["revision"]["author"]["id"],
+        jane.user_id.as_uuid().to_string()
+    );
+    let public = app.read(&format!("/api/v1/articles/{article}"), None).await;
+    assert_eq!(public.body, published.body);
+
+    let replayed = app.write(Method::POST, &path, &jane, &request).await;
+    assert_eq!(replayed.status, StatusCode::CREATED);
+    assert_eq!(replayed.body, published.body);
+    assert_eq!(replayed.headers[LOCATION], published.headers[LOCATION]);
+    assert_eq!(app.revision_count().await, 1);
+
+    let expected_details = json!({ "article_id": article, "revision_id": revision });
+    for different in [
+        json!({ "version": 1, "summary": "Another summary" }),
+        json!({ "version": 2, "summary": "First publication" }),
+    ] {
+        let rejected = app.write(Method::POST, &path, &jane, &different).await;
+        assert_eq!(rejected.status, StatusCode::CONFLICT, "{different}");
+        assert_eq!(rejected.error_code(), "draft_published");
+        assert_eq!(rejected.body["error"]["details"], expected_details);
+    }
+    let draft_path = format!("/api/v1/drafts/{draft}");
+    let read = app.read(&draft_path, Some(&jane)).await;
+    assert_eq!(read.error_code(), "draft_published");
+    read.assert_not_stored();
+    let saved = app
+        .write(
+            Method::PUT,
+            &draft_path,
+            &jane,
+            &json!({ "version": 1, "document": document("Escarp", "Late autosave.") }),
+        )
+        .await;
+    assert_eq!(saved.error_code(), "draft_published");
+    assert_eq!(saved.body["error"]["details"], expected_details);
+
+    let john = app.sign_in("john").await;
+    let foreign = app.write(Method::POST, &path, &john, &request).await;
+    assert_eq!(foreign.status, StatusCode::NOT_FOUND);
+    assert_eq!(app.revision_count().await, 1);
+}
+
+#[sqlx::test(migrations = "../migrations")]
+async fn keeps_drafts_when_publishing_fails(pool: PgPool) {
+    let app = TestApp::new(pool);
+    let jane = app.sign_in("jane").await;
+    let (article, revision) = app.publish_article(&jane, "escarp").await;
+    let created = app
+        .write(
+            Method::POST,
+            "/api/v1/drafts",
+            &jane,
+            &json!({
+                "kind": "article",
+                "article_id": article,
+                "base_revision_id": revision,
+                "document": document("", "Edit.")
+            }),
+        )
+        .await;
+    let draft = created.body["draft"]["id"].as_str().unwrap().to_owned();
+    let path = format!("/api/v1/drafts/{draft}/publish");
+
+    let invalid = app
+        .write(
+            Method::POST,
+            &path,
+            &jane,
+            &json!({ "version": 1, "summary": "Edit" }),
+        )
+        .await;
+    assert_eq!(invalid.status, StatusCode::BAD_REQUEST, "{}", invalid.body);
+    assert_eq!(invalid.error_code(), "invalid_text");
+    invalid.assert_not_stored();
+
+    app.write(
+        Method::PUT,
+        &format!("/api/v1/drafts/{draft}"),
+        &jane,
+        &json!({ "version": 1, "document": document("Escarp", "Edit.") }),
+    )
+    .await;
+    let concurrent = app
+        .write(
+            Method::POST,
+            &format!("/api/v1/articles/{article}/revisions"),
+            &jane,
+            &json!({
+                "base_revision_id": revision,
+                "summary": "Direct edit",
+                "document": document("Escarp", "Direct.")
+            }),
+        )
+        .await;
+    assert_eq!(
+        concurrent.status,
+        StatusCode::CREATED,
+        "{}",
+        concurrent.body
+    );
+
+    let stale = app
+        .write(
+            Method::POST,
+            &path,
+            &jane,
+            &json!({ "version": 2, "summary": "Edit" }),
+        )
+        .await;
+    assert_eq!(stale.status, StatusCode::CONFLICT);
+    assert_eq!(stale.error_code(), "revision_conflict");
+    assert_eq!(
+        stale.body["error"]["details"]["head_revision_id"],
+        concurrent.body["revision"]["id"]
+    );
+    let kept = app
+        .read(&format!("/api/v1/drafts/{draft}"), Some(&jane))
+        .await;
+    assert_eq!(kept.status, StatusCode::OK);
+    assert_eq!(kept.body["draft"]["version"], 2);
+    assert_eq!(kept.body["draft"]["base_revision_id"], revision.as_str());
+    assert_eq!(app.revision_count().await, 2);
+}
+
+#[sqlx::test(migrations = "../migrations")]
+async fn never_exposes_drafts_in_public_responses(pool: PgPool) {
+    let app = TestApp::new(pool);
+    let jane = app.sign_in("jane").await;
+    let (article, revision) = app.publish_article(&jane, "escarp").await;
+    app.write(
+        Method::POST,
+        "/api/v1/drafts",
+        &jane,
+        &json!({
+            "kind": "article",
+            "article_id": article,
+            "base_revision_id": revision,
+            "document": document("Secret title", SECRET)
+        }),
+    )
+    .await;
+    app.create_new_article_draft(&jane, Some("secret-slug"))
+        .await;
+
+    for path in [
+        "/api/v1/articles".to_owned(),
+        "/api/v1/articles/escarp".to_owned(),
+        format!("/api/v1/articles/{article}"),
+        format!("/api/v1/articles/{article}/revisions"),
+        format!("/api/v1/articles/{article}/revisions/{revision}"),
+        "/api/v1/articles/random".to_owned(),
+    ] {
+        for session in [None, Some(&jane)] {
+            let response = app.read(&path, session).await;
+            assert_eq!(response.status, StatusCode::OK, "{path}");
+            let text = response.body.to_string();
+            assert!(!text.contains(SECRET), "{path}");
+            assert!(!text.contains("Secret title"), "{path}");
+            assert!(!text.contains("secret-slug"), "{path}");
+        }
+    }
+    let unpublished = app.read("/api/v1/articles/secret-slug", Some(&jane)).await;
+    assert_eq!(unpublished.status, StatusCode::NOT_FOUND);
+}
+
+#[sqlx::test(migrations = "../migrations")]
+async fn limits_writes_before_reading_documents(pool: PgPool) {
+    let drafts = DraftConfig {
+        save_limit: 2,
+        ..DraftConfig::default()
+    };
+    let app = TestApp::with_draft_config(pool, &drafts);
+    let jane = app.sign_in("jane").await;
+    let john = app.sign_in("john").await;
+    app.create_new_article_draft(&jane, None).await;
+    let malformed = app
+        .send_raw(
+            Method::POST,
+            "/api/v1/drafts",
+            Some(&jane),
+            Some(&jane.csrf_token),
+            Some("{ not json".to_owned()),
+        )
+        .await;
+    assert_eq!(malformed.status, StatusCode::BAD_REQUEST);
+
+    let limited = app
+        .send_raw(
+            Method::POST,
+            "/api/v1/drafts",
+            Some(&jane),
+            Some(&jane.csrf_token),
+            Some("{ not json".to_owned()),
+        )
+        .await;
+    assert_eq!(limited.status, StatusCode::TOO_MANY_REQUESTS);
+    assert!(limited.headers.contains_key(RETRY_AFTER));
+    limited.assert_not_stored();
+
+    let reads = app.read("/api/v1/drafts", Some(&jane)).await;
+    assert_eq!(reads.status, StatusCode::OK);
+    app.create_new_article_draft(&john, None).await;
+}
+
+#[sqlx::test(migrations = "../migrations")]
+async fn reports_exhausted_quotas(pool: PgPool) {
+    let drafts = DraftConfig {
+        draft_limit: 1,
+        ..DraftConfig::default()
+    };
+    let app = TestApp::with_draft_config(pool, &drafts);
+    let jane = app.sign_in("jane").await;
+    app.create_new_article_draft(&jane, None).await;
+
+    let rejected = app
+        .write(
+            Method::POST,
+            "/api/v1/drafts",
+            &jane,
+            &json!({ "kind": "article", "document": document("Escarp", "Second.") }),
+        )
+        .await;
+
+    assert_eq!(rejected.status, StatusCode::CONFLICT);
+    assert_eq!(rejected.error_code(), "draft_quota_exceeded");
+    let details = &rejected.body["error"]["details"];
+    assert_eq!(details["drafts"], 1);
+    assert_eq!(details["draft_limit"], 1);
+    assert_eq!(details["quota_bytes"], drafts.quota_bytes);
+    assert!(details["stored_bytes"].as_u64().unwrap() > 0);
+}

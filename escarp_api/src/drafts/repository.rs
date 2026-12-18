@@ -1,0 +1,448 @@
+// SPDX-License-Identifier: AGPL-3.0-only
+
+use std::time::Duration;
+
+use serde_json::Value;
+use sqlx::{PgConnection, PgExecutor, PgPool};
+
+use super::{DraftId, DraftKind, DraftMetadata, DraftTarget, DraftVersion};
+use crate::{
+    accounts::IdentityId,
+    articles::{ArticleId, ArticleSlug, RevisionId},
+};
+
+const OWNER_DRAFTS_LOCK_NAMESPACE: i32 = 0x6472_6674;
+
+pub(super) struct NewDraft<'a> {
+    pub(super) id: DraftId,
+    pub(super) owner: IdentityId,
+    pub(super) kind: DraftKind,
+    pub(super) stored: &'a StoredDraftDocument,
+}
+
+pub(super) struct StoredDraftDocument {
+    pub(super) schema_version: i32,
+    pub(super) encoded: String,
+    pub(super) bytes: i32,
+    pub(super) title: String,
+}
+
+#[derive(sqlx::FromRow)]
+pub(super) struct DraftUsageRow {
+    pub(super) drafts: i64,
+    pub(super) stored_bytes: i64,
+}
+
+#[derive(sqlx::FromRow)]
+pub(super) struct LockedDraft {
+    pub(super) version: DraftVersion,
+    pub(super) document_bytes: i32,
+    pub(super) article_id: Option<ArticleId>,
+    pub(super) base_revision_id: Option<RevisionId>,
+    pub(super) proposed_slug: Option<String>,
+}
+
+#[derive(sqlx::FromRow)]
+pub(super) struct PublicationRow {
+    pub(super) article_id: ArticleId,
+    pub(super) revision_id: RevisionId,
+    pub(super) draft_version: DraftVersion,
+    pub(super) summary: String,
+}
+
+#[derive(sqlx::FromRow)]
+struct DraftMetadataRow {
+    id: DraftId,
+    version: DraftVersion,
+    article_id: Option<ArticleId>,
+    base_revision_id: Option<RevisionId>,
+    proposed_slug: Option<String>,
+    title: String,
+    created_at: String,
+    updated_at: String,
+}
+
+impl From<DraftMetadataRow> for DraftMetadata {
+    fn from(row: DraftMetadataRow) -> Self {
+        Self {
+            id: row.id,
+            kind: DraftKind::Article,
+            version: row.version,
+            article_id: row.article_id,
+            base_revision_id: row.base_revision_id,
+            slug: row.proposed_slug,
+            title: row.title,
+            created_at: row.created_at,
+            updated_at: row.updated_at,
+        }
+    }
+}
+
+#[derive(sqlx::FromRow)]
+pub(super) struct DraftDocumentRow {
+    #[sqlx(flatten)]
+    metadata: DraftMetadataRow,
+    pub(super) document: Value,
+}
+
+impl DraftDocumentRow {
+    pub(super) fn into_parts(self) -> (DraftMetadata, Value) {
+        (DraftMetadata::from(self.metadata), self.document)
+    }
+}
+
+pub(super) async fn lock_owner_drafts(
+    connection: &mut PgConnection,
+    owner: IdentityId,
+) -> Result<(), sqlx::Error> {
+    sqlx::query("SELECT pg_advisory_xact_lock($1, $2)")
+        .bind(OWNER_DRAFTS_LOCK_NAMESPACE)
+        .bind(owner_lock_key(owner))
+        .execute(connection)
+        .await?;
+    Ok(())
+}
+
+fn owner_lock_key(owner: IdentityId) -> i32 {
+    let (high, low) = owner.as_uuid().as_u64_pair();
+    let folded = high ^ low;
+    (folded ^ (folded >> 32)) as i32
+}
+
+pub(super) async fn find_usage(
+    connection: &mut PgConnection,
+    owner: IdentityId,
+    excluding: Option<DraftId>,
+) -> Result<DraftUsageRow, sqlx::Error> {
+    sqlx::query_as(
+        "SELECT count(*) AS drafts, COALESCE(sum(document_bytes), 0)::int8 AS stored_bytes
+         FROM document_drafts
+         WHERE owner_id = $1 AND id IS DISTINCT FROM $2",
+    )
+    .bind(owner)
+    .bind(excluding)
+    .fetch_one(connection)
+    .await
+}
+
+pub(super) async fn find_article_draft(
+    connection: &mut PgConnection,
+    owner: IdentityId,
+    article: ArticleId,
+) -> Result<Option<DraftId>, sqlx::Error> {
+    sqlx::query_scalar(
+        "SELECT draft_id FROM article_drafts WHERE owner_id = $1 AND article_id = $2",
+    )
+    .bind(owner)
+    .bind(article)
+    .fetch_optional(connection)
+    .await
+}
+
+pub(super) async fn revision_belongs_to_article(
+    connection: &mut PgConnection,
+    article: ArticleId,
+    revision: RevisionId,
+) -> Result<bool, sqlx::Error> {
+    sqlx::query_scalar(
+        "SELECT EXISTS (SELECT 1 FROM article_revisions WHERE article_id = $1 AND id = $2)",
+    )
+    .bind(article)
+    .bind(revision)
+    .fetch_one(connection)
+    .await
+}
+
+pub(super) async fn insert_draft(
+    connection: &mut PgConnection,
+    draft: &NewDraft<'_>,
+) -> Result<(), sqlx::Error> {
+    sqlx::query(
+        "INSERT INTO document_drafts
+             (id, owner_id, kind, schema_version, document, document_bytes, title)
+         VALUES ($1, $2, $3, $4, $5::jsonb, $6, $7)",
+    )
+    .bind(draft.id)
+    .bind(draft.owner)
+    .bind(draft.kind.as_str())
+    .bind(draft.stored.schema_version)
+    .bind(&draft.stored.encoded)
+    .bind(draft.stored.bytes)
+    .bind(&draft.stored.title)
+    .execute(connection)
+    .await?;
+    Ok(())
+}
+
+pub(super) async fn insert_article_binding(
+    connection: &mut PgConnection,
+    draft: DraftId,
+    owner: IdentityId,
+    target: &DraftTarget,
+) -> Result<(), sqlx::Error> {
+    let (article, base, slug) = match target {
+        DraftTarget::NewArticle { slug } => (None, None, slug.as_ref().map(ArticleSlug::as_str)),
+        DraftTarget::Article {
+            article_id,
+            base_revision_id,
+        } => (Some(*article_id), Some(*base_revision_id), None),
+    };
+    sqlx::query(
+        "INSERT INTO article_drafts
+             (draft_id, kind, owner_id, article_id, base_revision_id, proposed_slug)
+         VALUES ($1, $2, $3, $4, $5, $6)",
+    )
+    .bind(draft)
+    .bind(DraftKind::Article.as_str())
+    .bind(owner)
+    .bind(article)
+    .bind(base)
+    .bind(slug)
+    .execute(connection)
+    .await?;
+    Ok(())
+}
+
+pub(super) async fn lock_draft(
+    connection: &mut PgConnection,
+    owner: IdentityId,
+    draft: DraftId,
+) -> Result<Option<LockedDraft>, sqlx::Error> {
+    sqlx::query_as(
+        "SELECT document_drafts.version,
+                document_drafts.document_bytes,
+                article_drafts.article_id,
+                article_drafts.base_revision_id,
+                article_drafts.proposed_slug
+         FROM document_drafts
+         JOIN article_drafts ON article_drafts.draft_id = document_drafts.id
+         WHERE document_drafts.id = $1 AND document_drafts.owner_id = $2
+         FOR UPDATE OF document_drafts",
+    )
+    .bind(draft)
+    .bind(owner)
+    .fetch_optional(connection)
+    .await
+}
+
+pub(super) async fn load_document(
+    connection: &mut PgConnection,
+    draft: DraftId,
+) -> Result<Value, sqlx::Error> {
+    sqlx::query_scalar("SELECT document FROM document_drafts WHERE id = $1")
+        .bind(draft)
+        .fetch_one(connection)
+        .await
+}
+
+pub(super) async fn update_document(
+    connection: &mut PgConnection,
+    draft: DraftId,
+    stored: &StoredDraftDocument,
+) -> Result<(), sqlx::Error> {
+    sqlx::query(
+        "UPDATE document_drafts
+         SET version = version + 1,
+             schema_version = $2,
+             document = $3::jsonb,
+             document_bytes = $4,
+             title = $5,
+             updated_at = now()
+         WHERE id = $1",
+    )
+    .bind(draft)
+    .bind(stored.schema_version)
+    .bind(&stored.encoded)
+    .bind(stored.bytes)
+    .bind(&stored.title)
+    .execute(connection)
+    .await?;
+    Ok(())
+}
+
+pub(super) async fn update_base_revision(
+    connection: &mut PgConnection,
+    draft: DraftId,
+    base: RevisionId,
+) -> Result<(), sqlx::Error> {
+    sqlx::query("UPDATE article_drafts SET base_revision_id = $2 WHERE draft_id = $1")
+        .bind(draft)
+        .bind(base)
+        .execute(connection)
+        .await?;
+    Ok(())
+}
+
+pub(super) async fn update_proposed_slug(
+    connection: &mut PgConnection,
+    draft: DraftId,
+    slug: &ArticleSlug,
+) -> Result<(), sqlx::Error> {
+    sqlx::query("UPDATE article_drafts SET proposed_slug = $2 WHERE draft_id = $1")
+        .bind(draft)
+        .bind(slug.as_str())
+        .execute(connection)
+        .await?;
+    Ok(())
+}
+
+pub(super) async fn delete_draft(
+    connection: &mut PgConnection,
+    draft: DraftId,
+) -> Result<(), sqlx::Error> {
+    sqlx::query("DELETE FROM document_drafts WHERE id = $1")
+        .bind(draft)
+        .execute(connection)
+        .await?;
+    Ok(())
+}
+
+pub(super) async fn find_metadata(
+    executor: impl PgExecutor<'_>,
+    owner: IdentityId,
+    draft: DraftId,
+) -> Result<Option<DraftMetadata>, sqlx::Error> {
+    let row: Option<DraftMetadataRow> = sqlx::query_as(
+        "SELECT document_drafts.id,
+                document_drafts.version,
+                article_drafts.article_id,
+                article_drafts.base_revision_id,
+                article_drafts.proposed_slug,
+                document_drafts.title,
+                to_char(document_drafts.created_at AT TIME ZONE 'UTC',
+                        'YYYY-MM-DD\"T\"HH24:MI:SS\"Z\"') AS created_at,
+                to_char(document_drafts.updated_at AT TIME ZONE 'UTC',
+                        'YYYY-MM-DD\"T\"HH24:MI:SS\"Z\"') AS updated_at
+         FROM document_drafts
+         JOIN article_drafts ON article_drafts.draft_id = document_drafts.id
+         WHERE document_drafts.id = $1 AND document_drafts.owner_id = $2",
+    )
+    .bind(draft)
+    .bind(owner)
+    .fetch_optional(executor)
+    .await?;
+    Ok(row.map(DraftMetadata::from))
+}
+
+pub(super) async fn find_draft(
+    pool: &PgPool,
+    owner: IdentityId,
+    draft: DraftId,
+) -> Result<Option<DraftDocumentRow>, sqlx::Error> {
+    sqlx::query_as(
+        "SELECT document_drafts.id,
+                document_drafts.version,
+                article_drafts.article_id,
+                article_drafts.base_revision_id,
+                article_drafts.proposed_slug,
+                document_drafts.title,
+                to_char(document_drafts.created_at AT TIME ZONE 'UTC',
+                        'YYYY-MM-DD\"T\"HH24:MI:SS\"Z\"') AS created_at,
+                to_char(document_drafts.updated_at AT TIME ZONE 'UTC',
+                        'YYYY-MM-DD\"T\"HH24:MI:SS\"Z\"') AS updated_at,
+                document_drafts.document
+         FROM document_drafts
+         JOIN article_drafts ON article_drafts.draft_id = document_drafts.id
+         WHERE document_drafts.id = $1 AND document_drafts.owner_id = $2",
+    )
+    .bind(draft)
+    .bind(owner)
+    .fetch_optional(pool)
+    .await
+}
+
+pub(super) async fn list_drafts(
+    pool: &PgPool,
+    owner: IdentityId,
+    article: Option<ArticleId>,
+) -> Result<Vec<DraftMetadata>, sqlx::Error> {
+    let rows: Vec<DraftMetadataRow> = sqlx::query_as(
+        "SELECT document_drafts.id,
+                document_drafts.version,
+                article_drafts.article_id,
+                article_drafts.base_revision_id,
+                article_drafts.proposed_slug,
+                document_drafts.title,
+                to_char(document_drafts.created_at AT TIME ZONE 'UTC',
+                        'YYYY-MM-DD\"T\"HH24:MI:SS\"Z\"') AS created_at,
+                to_char(document_drafts.updated_at AT TIME ZONE 'UTC',
+                        'YYYY-MM-DD\"T\"HH24:MI:SS\"Z\"') AS updated_at
+         FROM document_drafts
+         JOIN article_drafts ON article_drafts.draft_id = document_drafts.id
+         WHERE document_drafts.owner_id = $1
+           AND ($2::uuid IS NULL OR article_drafts.article_id = $2)
+         ORDER BY document_drafts.updated_at DESC, document_drafts.id DESC",
+    )
+    .bind(owner)
+    .bind(article)
+    .fetch_all(pool)
+    .await?;
+    Ok(rows.into_iter().map(DraftMetadata::from).collect())
+}
+
+pub(super) async fn find_publication(
+    executor: impl PgExecutor<'_>,
+    owner: IdentityId,
+    draft: DraftId,
+) -> Result<Option<PublicationRow>, sqlx::Error> {
+    sqlx::query_as(
+        "SELECT article_draft_publications.article_id,
+                article_draft_publications.revision_id,
+                article_draft_publications.draft_version,
+                article_revisions.summary
+         FROM article_draft_publications
+         JOIN article_revisions
+             ON article_revisions.id = article_draft_publications.revision_id
+         WHERE article_draft_publications.draft_id = $1
+           AND article_draft_publications.owner_id = $2",
+    )
+    .bind(draft)
+    .bind(owner)
+    .fetch_optional(executor)
+    .await
+}
+
+pub(super) async fn insert_publication(
+    connection: &mut PgConnection,
+    draft: DraftId,
+    owner: IdentityId,
+    version: DraftVersion,
+    article: ArticleId,
+    revision: RevisionId,
+) -> Result<(), sqlx::Error> {
+    sqlx::query(
+        "INSERT INTO article_draft_publications
+             (draft_id, owner_id, draft_version, article_id, revision_id)
+         VALUES ($1, $2, $3, $4, $5)",
+    )
+    .bind(draft)
+    .bind(owner)
+    .bind(version)
+    .bind(article)
+    .bind(revision)
+    .execute(connection)
+    .await?;
+    Ok(())
+}
+
+pub(super) async fn delete_expired_publications(
+    pool: &PgPool,
+    retention: Duration,
+    limit: i64,
+) -> Result<u64, sqlx::Error> {
+    let result = sqlx::query(
+        "DELETE FROM article_draft_publications
+         WHERE draft_id IN (
+             SELECT draft_id FROM article_draft_publications
+             WHERE published_at < now() - make_interval(secs => $1)
+             ORDER BY published_at
+             LIMIT $2
+             FOR UPDATE SKIP LOCKED
+         )",
+    )
+    .bind(retention.as_secs_f64())
+    .bind(limit)
+    .execute(pool)
+    .await?;
+    Ok(result.rows_affected())
+}

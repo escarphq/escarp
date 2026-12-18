@@ -8,7 +8,10 @@ use crate::{
     accounts::{AuthState, SessionSettings},
     articles::ArticleState,
     client_ip::TrustedProxies,
-    config::{ArticleConfig, EmailVerificationConfig, RegistrationConfig, SessionConfig},
+    config::{
+        ArticleConfig, DraftConfig, EmailVerificationConfig, RegistrationConfig, SessionConfig,
+    },
+    drafts::DraftState,
     mail::Mailer,
     media::MediaState,
 };
@@ -19,6 +22,7 @@ pub struct AppState {
     pub(crate) auth: Arc<AuthState>,
     pub(crate) sessions: Arc<SessionSettings>,
     pub(crate) articles: Arc<ArticleState>,
+    pub(crate) drafts: Arc<DraftState>,
     pub(crate) trusted_proxies: Arc<TrustedProxies>,
     pub(crate) media: Option<Arc<MediaState>>,
 }
@@ -43,10 +47,16 @@ impl AppState {
             )),
             sessions: Arc::new(SessionSettings::new(sessions)),
             articles: Arc::new(ArticleState::new(articles)),
+            drafts: Arc::new(DraftState::new(&DraftConfig::default())),
             db,
             trusted_proxies: Arc::new(trusted_proxies),
             media: None,
         }
+    }
+
+    pub fn with_drafts(mut self, drafts: &DraftConfig) -> Self {
+        self.drafts = Arc::new(DraftState::new(drafts));
+        self
     }
 
     pub fn with_media(mut self, media: Arc<MediaState>) -> Self {
