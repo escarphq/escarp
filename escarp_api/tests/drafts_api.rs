@@ -698,6 +698,129 @@ async fn keeps_drafts_when_publishing_fails(pool: PgPool) {
     assert_eq!(app.revision_count().await, 2);
 }
 
+fn grouped_document(facts_entries: Value, child_frames: bool) -> Value {
+    let group = "00000000-0000-7000-8000-000000000010";
+    let row = "00000000-0000-7000-8000-000000000011";
+    let shape = "00000000-0000-7000-8000-000000000012";
+    let facts = "00000000-0000-7000-8000-000000000013";
+    let frame = |y: u32| json!({ "wide": { "x": 0, "y": y, "width": 400, "height": 80, "z": 0 } });
+    let mut document = document("Escarp", "Grouped.");
+    document["nodes"][ROOT]["children"] = json!([HEADING, INTRO, group]);
+    document["nodes"][ROOT]["layouts"] =
+        json!({ "wide": { "mode": "free", "width": 1200, "height": 900 } });
+    document["nodes"][HEADING]["frames"] = frame(0);
+    document["nodes"][INTRO]["frames"] = frame(100);
+    document["nodes"][group] = json!({
+        "type": "group",
+        "children": [row],
+        "layouts": { "wide": { "mode": "free", "width": 600, "height": 300 } },
+        "frames": frame(200)
+    });
+    document["nodes"][row] = json!({
+        "type": "group",
+        "children": [shape, facts],
+        "layouts": {
+            "wide": { "mode": "auto", "direction": "row", "gap": 16, "padding": 8, "align": "center" }
+        },
+        "frames": frame(0)
+    });
+    document["nodes"][shape] = json!({ "type": "shape", "shape": "ellipse", "fill": "#336699" });
+    document["nodes"][facts] = json!({ "type": "facts", "entries": facts_entries });
+    if child_frames {
+        document["nodes"][shape]["frames"] = frame(0);
+    }
+    document
+}
+
+#[sqlx::test(migrations = "../migrations")]
+async fn validates_groups_in_drafts_and_publications(pool: PgPool) {
+    let app = TestApp::new(pool);
+    let jane = app.sign_in("jane").await;
+    let facts = "00000000-0000-7000-8000-000000000013";
+
+    let misplaced = app
+        .write(
+            Method::POST,
+            "/api/v1/drafts",
+            &jane,
+            &json!({ "kind": "article", "document": grouped_document(json!([]), true) }),
+        )
+        .await;
+    assert_eq!(
+        misplaced.status,
+        StatusCode::BAD_REQUEST,
+        "{}",
+        misplaced.body
+    );
+    assert_eq!(misplaced.error_code(), "frame_without_layout");
+
+    let created = app
+        .write(
+            Method::POST,
+            "/api/v1/drafts",
+            &jane,
+            &json!({
+                "kind": "article",
+                "slug": "basalt",
+                "document": grouped_document(json!([]), false)
+            }),
+        )
+        .await;
+    assert_eq!(created.status, StatusCode::CREATED, "{}", created.body);
+    assert_eq!(
+        created.body["diagnostics"],
+        json!([{ "code": "invalid_node", "location": facts }])
+    );
+    let draft = created.body["draft"]["id"].as_str().unwrap().to_owned();
+    let publish_path = format!("/api/v1/drafts/{draft}/publish");
+
+    let unfinished = app
+        .write(
+            Method::POST,
+            &publish_path,
+            &jane,
+            &json!({ "version": 1, "summary": "Basalt" }),
+        )
+        .await;
+    assert_eq!(unfinished.status, StatusCode::BAD_REQUEST);
+    assert_eq!(unfinished.error_code(), "invalid_node");
+
+    let finished = grouped_document(
+        json!([{
+            "id": "00000000-0000-7000-8000-000000000014",
+            "label": [{ "type": "text", "text": "Rock" }],
+            "value": [{ "type": "text", "text": "Basalt" }]
+        }]),
+        false,
+    );
+    let saved = app
+        .write(
+            Method::PUT,
+            &format!("/api/v1/drafts/{draft}"),
+            &jane,
+            &json!({ "version": 1, "document": finished }),
+        )
+        .await;
+    assert_eq!(saved.status, StatusCode::OK, "{}", saved.body);
+    assert_eq!(saved.body["diagnostics"], json!([]));
+
+    let published = app
+        .write(
+            Method::POST,
+            &publish_path,
+            &jane,
+            &json!({ "version": 2, "summary": "Basalt" }),
+        )
+        .await;
+    assert_eq!(published.status, StatusCode::CREATED, "{}", published.body);
+    let article = published.body["id"].as_str().unwrap();
+    let stored = app.read(&format!("/api/v1/articles/{article}"), None).await;
+    assert_eq!(stored.status, StatusCode::OK, "{}", stored.body);
+    let mut expected = finished;
+    expected["sources"] = json!({});
+    assert_eq!(stored.body["document"], expected);
+}
+
 #[sqlx::test(migrations = "../migrations")]
 async fn never_exposes_drafts_in_public_responses(pool: PgPool) {
     let app = TestApp::new(pool);
