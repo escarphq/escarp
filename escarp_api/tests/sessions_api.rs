@@ -379,6 +379,108 @@ async fn rejects_malformed_login_requests(pool: PgPool) {
     assert_eq!(response.error_code(), "invalid_request_body");
 }
 
+async fn attempt_login_with_headers(app: &TestApp, headers: &[(&str, &str)]) -> (StatusCode, bool) {
+    let body = json!({ "identifier": "jane", "password": PASSWORD }).to_string();
+    let mut builder = Request::builder()
+        .method(Method::POST)
+        .uri("/api/v1/auth/login")
+        .header(CONTENT_TYPE, "application/json");
+    for (name, value) in headers {
+        builder = builder.header(*name, *value);
+    }
+    let mut request = builder.body(Body::from(body)).unwrap();
+    let peer = SocketAddr::new(CLIENT.parse().unwrap(), 50_000);
+    request.extensions_mut().insert(ConnectInfo(peer));
+
+    let response = app.router.clone().oneshot(request).await.unwrap();
+    (
+        response.status(),
+        response.headers().contains_key(SET_COOKIE),
+    )
+}
+
+#[sqlx::test(migrations = "../migrations")]
+async fn accepts_logins_from_the_app_origin_and_non_browser_clients(pool: PgPool) {
+    let app = TestApp::with_defaults(pool);
+    app.register_verified("jane", "jane@example.com").await;
+
+    for headers in [
+        &[
+            ("origin", "http://localhost:3000"),
+            ("sec-fetch-site", "same-origin"),
+        ][..],
+        &[("origin", "http://LOCALHOST:3000")],
+        &[("sec-fetch-site", "none")],
+        &[],
+    ] {
+        let (status, cookie_set) = attempt_login_with_headers(&app, headers).await;
+
+        assert_eq!(status, StatusCode::OK, "{headers:?}");
+        assert!(cookie_set);
+    }
+}
+
+#[sqlx::test(migrations = "../migrations")]
+async fn rejects_logins_from_foreign_origins(pool: PgPool) {
+    let app = TestApp::with_defaults(pool);
+    let id = app.register_verified("jane", "jane@example.com").await;
+
+    for headers in [
+        &[
+            ("origin", "https://evil.example"),
+            ("sec-fetch-site", "cross-site"),
+        ][..],
+        &[("origin", "http://localhost:3001")],
+        &[("origin", "https://localhost:3000")],
+        &[("origin", "null")],
+        &[("sec-fetch-site", "cross-site")],
+        &[("sec-fetch-site", "same-site")],
+    ] {
+        let (status, cookie_set) = attempt_login_with_headers(&app, headers).await;
+
+        assert_eq!(status, StatusCode::FORBIDDEN, "{headers:?}");
+        assert!(!cookie_set);
+    }
+    assert_eq!(app.session_count(id).await, 0);
+}
+
+#[sqlx::test(migrations = "../migrations")]
+async fn checks_the_origin_against_the_public_app_url(pool: PgPool) {
+    let registration = RegistrationConfig {
+        rate_limit_requests: UNLIMITED_REQUESTS,
+        ..RegistrationConfig::default()
+    };
+    let router = build_router(AppState::new(
+        pool.clone(),
+        &registration,
+        &EmailVerificationConfig {
+            public_app_url: "https://escarp.example/wiki".to_owned(),
+            ..EmailVerificationConfig::default()
+        },
+        &unlimited_sessions(),
+        TrustedProxies::default(),
+        None,
+    ));
+    let app = TestApp { router, pool };
+    app.register_verified("jane", "jane@example.com").await;
+
+    let (same_origin, _) =
+        attempt_login_with_headers(&app, &[("origin", "https://escarp.example")]).await;
+    let (forwarded, _) = attempt_login_with_headers(
+        &app,
+        &[
+            ("origin", "https://evil.example"),
+            ("host", "evil.example"),
+            ("x-forwarded-host", "evil.example"),
+            ("x-forwarded-proto", "https"),
+        ],
+    )
+    .await;
+
+    assert_eq!(same_origin, StatusCode::OK);
+    assert_eq!(forwarded, StatusCode::FORBIDDEN);
+}
+
 #[sqlx::test(migrations = "../migrations")]
 async fn requires_json_login_requests(pool: PgPool) {
     let app = TestApp::with_defaults(pool);

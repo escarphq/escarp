@@ -19,6 +19,7 @@ use tokio::sync::Notify;
 
 use super::{
     login::{LogInError, login_attempt_key, verify_login},
+    origin::AllowedOrigin,
     password::{PasswordHasher, PasswordHashingError},
     registration::{RegisterUserError, Registration, RegistrationError, register_user},
     resend_queue::{ResendQueue, ResendRequest},
@@ -47,6 +48,7 @@ pub(crate) struct AuthState {
     verification_limiter: RateLimiter,
     login_limiter: RateLimiter,
     login_identifier_limiter: RateLimiter<[u8; 32]>,
+    login_origin: AllowedOrigin,
     reservation_period: Duration,
     hashing_retry_after: Duration,
     resend_queue: ResendQueue,
@@ -113,6 +115,7 @@ impl AuthState {
                 sessions.login_identifier_limit_window,
             )
             .admitting_untracked_keys_when_full(),
+            login_origin: AllowedOrigin::of_url(&email_verification.public_app_url),
             reservation_period: registration.reservation_period,
             resend_queue,
             delivery_wake,
@@ -345,6 +348,12 @@ async fn log_in(
     headers: HeaderMap,
     body: Result<Json<LoginRequest>, JsonRejection>,
 ) -> Result<Response, ApiError> {
+    if !state.auth.login_origin.permits(&headers) {
+        return Err(ApiError::forbidden(
+            "origin_not_allowed",
+            "requests from this origin are not allowed",
+        ));
+    }
     record_client_request(
         &state.auth.login_limiter,
         &state.trusted_proxies,

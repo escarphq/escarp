@@ -2,6 +2,7 @@
 
 mod handlers;
 mod login;
+mod origin;
 mod password;
 mod registration;
 mod repository;

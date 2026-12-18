@@ -186,7 +186,10 @@ paths:
         cookie. Unknown accounts, wrong passwords and malformed identifiers
         produce the same response. Only accounts with a verified email address
         can log in. A session cookie sent with the request is revoked.
-        Attempts are limited per client and per identifier.
+        Attempts are limited per client and per identifier. Browser requests
+        must come from the origin of the configured public app URL: an
+        `Origin` header must match it, and requests without `Origin` are
+        rejected when `Sec-Fetch-Site` marks them as cross-origin.
       tags: [auth]
       requestBody:
         required: true
@@ -242,8 +245,9 @@ paths:
                 $ref: "#/components/schemas/Error"
         "403":
           description: >
-            The password is correct but the email address of the account is
-            not verified. Code: `email_not_verified`.
+            The request comes from another origin (code `origin_not_allowed`),
+            or the password is correct but the email address of the account is
+            not verified (code `email_not_verified`).
           content:
             application/json:
               schema:
