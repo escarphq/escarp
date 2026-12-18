@@ -16,7 +16,7 @@ use super::{
 use crate::{
     accounts::IdentityId,
     audit::{AuditEvent, record_audit_event},
-    permissions::{Permission, RoleError, authorize},
+    permissions::{Permission, RoleError, authorize, authorize_in_transaction},
 };
 
 #[derive(Debug, thiserror::Error)]
@@ -91,6 +91,15 @@ pub enum MediaReferenceError {
     NotReady(MediaId),
     #[error(transparent)]
     Database(#[from] sqlx::Error),
+}
+
+impl From<RoleError> for RemoveMediaError {
+    fn from(error: RoleError) -> Self {
+        match error {
+            RoleError::Database(error) => Self::Database(error),
+            _ => Self::PermissionDenied,
+        }
+    }
 }
 
 pub struct VariantLocation {
@@ -362,13 +371,9 @@ pub async fn remove_media(
     id: MediaId,
     reason: RemovalReason,
 ) -> Result<(), RemoveMediaError> {
-    authorize(db, actor, &[Permission::MediaRemove])
-        .await
-        .map_err(|error| match error {
-            RoleError::Database(error) => RemoveMediaError::Database(error),
-            _ => RemoveMediaError::PermissionDenied,
-        })?;
+    authorize(db, actor, &[Permission::MediaRemove]).await?;
     let mut transaction = db.begin().await?;
+    authorize_in_transaction(&mut transaction, actor, &[Permission::MediaRemove]).await?;
     let (owner, status) = repository::lock_media_owner(&mut transaction, id)
         .await?
         .ok_or(RemoveMediaError::NotFound)?;
