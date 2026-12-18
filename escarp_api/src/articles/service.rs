@@ -102,7 +102,7 @@ pub async fn create_article(
 
 pub async fn publish_revision(
     db: &PgPool,
-    article: ArticleId,
+    article: &ArticleLookup,
     base: RevisionId,
     author: IdentityId,
     document: &Document,
@@ -112,7 +112,7 @@ pub async fn publish_revision(
     let revision_id = RevisionId::generate();
 
     let mut transaction = db.begin().await?;
-    let head = repository::lock_article_head(&mut transaction, article)
+    let (article, head) = repository::lock_article_head(&mut transaction, article)
         .await?
         .ok_or(PublishRevisionError::NotFound)?;
     if head != base {

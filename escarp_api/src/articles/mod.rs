@@ -1,9 +1,11 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 
 mod caching;
+mod errors;
 mod handlers;
 mod models;
 mod repository;
+mod responses;
 mod service;
 mod validation;
 
