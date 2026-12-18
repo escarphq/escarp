@@ -13,6 +13,7 @@ pub const MAX_ALT_LENGTH: usize = 2_000;
 pub const MAX_LOCATOR_LENGTH: usize = 200;
 pub const MAX_CSL_ITEM_BYTES: usize = 64 * 1024;
 pub const MAX_SECTION_DEPTH: usize = 5;
+pub const MAX_TREE_DEPTH: usize = 32;
 
 pub const CANVAS_WIDTH_RANGE: RangeInclusive<u32> = 320..=4_000;
 pub const CANVAS_HEIGHT_RANGE: RangeInclusive<u32> = 1..=100_000;

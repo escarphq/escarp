@@ -4,13 +4,14 @@ use std::collections::{BTreeMap, HashMap, HashSet};
 
 use super::{
     Breakpoint, Document, DocumentError, ErrorCode, Id, Layout, Node, NodeKind,
-    limits::MAX_SECTION_DEPTH,
+    limits::{MAX_SECTION_DEPTH, MAX_TREE_DEPTH},
 };
 
 pub(super) fn validate_structure(document: &Document) -> Result<(), DocumentError> {
     validate_root(document)?;
     let parents = collect_parents(document)?;
     validate_reachability(document, &parents)?;
+    validate_tree_depth(document)?;
     for (&id, node) in document.nodes() {
         validate_children(document, id, node)?;
     }
@@ -98,6 +99,24 @@ fn validate_reachability(
         Some(unreachable),
         format!("node {unreachable} is part of a cycle"),
     ))
+}
+
+fn validate_tree_depth(document: &Document) -> Result<(), DocumentError> {
+    let mut pending = vec![(document.root(), 1)];
+    while let Some((id, depth)) = pending.pop() {
+        let Some(node) = document.node(id) else {
+            continue;
+        };
+        if depth > MAX_TREE_DEPTH {
+            return Err(DocumentError::new(
+                ErrorCode::TreeTooDeep,
+                Some(id),
+                format!("the node tree must not be more than {MAX_TREE_DEPTH} levels deep"),
+            ));
+        }
+        pending.extend(node.children().iter().map(|&child| (child, depth + 1)));
+    }
+    Ok(())
 }
 
 fn validate_children(document: &Document, id: Id, node: &Node) -> Result<(), DocumentError> {
