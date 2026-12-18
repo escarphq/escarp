@@ -2,7 +2,6 @@
 <script lang="ts">
 	import Link from '@lucide/svelte/icons/link';
 	import RotateCw from '@lucide/svelte/icons/rotate-cw';
-	import Unlink from '@lucide/svelte/icons/unlink';
 	import type { Frame, NodeId } from '#lib/features/documents/types.ts';
 	import { canPerform } from '../elements/registry.ts';
 	import { getStudioSession } from '../session/studio-session.svelte.ts';
@@ -87,7 +86,7 @@
 			oncommit={commit('height')}
 		/>
 		<IconButton
-			icon={keepProportions ? Link : Unlink}
+			icon={Link}
 			label="Constrain proportions"
 			size="sm"
 			pressed={keepProportions}
