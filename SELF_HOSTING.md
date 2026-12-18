@@ -265,6 +265,33 @@ so they apply across all instances. Each instance reads at most
 answers further writes with `503 service_busy`; a large document can take
 around 110 MiB of memory while it is processed.
 
+### Drafts
+
+| Variable                                 | Default             |
+| ---------------------------------------- | ------------------- |
+| `ESCARP_DRAFT_LIMIT`                     | `100`               |
+| `ESCARP_DRAFT_QUOTA_BYTES`               | `52428800` (50 MiB) |
+| `ESCARP_DRAFT_SAVE_LIMIT`                | `60`                |
+| `ESCARP_DRAFT_SAVE_LIMIT_WINDOW_SECONDS` | `60`                |
+| `ESCARP_DRAFT_DOCUMENT_CONCURRENCY`      | `2`                 |
+
+Drafts are private to their owner. Each account may keep up to
+`ESCARP_DRAFT_LIMIT` drafts, and the stored documents of all its drafts may not
+exceed `ESCARP_DRAFT_QUOTA_BYTES`, measured as canonical, uncompressed bytes.
+Both limits are counted in the database, so they apply across all instances and
+restarts. Drafts never expire on their own.
+
+Each account may create or save drafts `ESCARP_DRAFT_SAVE_LIMIT` times within
+`ESCARP_DRAFT_SAVE_LIMIT_WINDOW_SECONDS`; this limit is held in memory per
+instance. Each instance processes at most `ESCARP_DRAFT_DOCUMENT_CONCURRENCY`
+draft documents at a time and answers further requests with
+`503 service_busy`. In the worst case, an 8 MiB draft document can take around
+170 MiB of memory while it is processed, and draft and article document
+concurrency add up.
+
+Publishing a draft counts against the `ESCARP_ARTICLE_*` limits exactly like
+publishing directly.
+
 ### Media
 
 | Variable                                  | Default                 |
