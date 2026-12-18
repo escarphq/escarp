@@ -5,6 +5,7 @@
 
 	interface Props {
 		variant?: 'compact' | 'prominent';
+		action?: '/search' | '/help/search';
 		value?: string;
 		label?: string;
 		landmarkLabel?: string;
@@ -14,6 +15,7 @@
 
 	let {
 		variant = 'compact',
+		action = '/search',
 		value = $bindable(''),
 		label = 'Search Escarp',
 		landmarkLabel = 'Search'
@@ -23,7 +25,7 @@
 <form
 	role="search"
 	aria-label={landmarkLabel}
-	action={resolve('/search')}
+	action={resolve(action)}
 	method="get"
 	class={['search-form', variant]}
 >

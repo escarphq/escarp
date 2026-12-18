@@ -4,18 +4,29 @@
 	import { resolve } from '$app/paths';
 	import { page } from '$app/state';
 	import Wordmark from '#lib/components/ui/Wordmark.svelte';
+	import { HELP_MESSAGES } from '#lib/features/help/messages.ts';
 	import SearchForm from '#lib/features/search/SearchForm.svelte';
 	import AccountLinks from './AccountLinks.svelte';
 	import IconButton from './IconButton.svelte';
 	import MobileNavigation from './MobileNavigation.svelte';
 	import NavigationList from './NavigationList.svelte';
+	import { isNavigationItemActive } from './navigation.ts';
 
 	const drawerId = $props.id();
 
 	let drawerOpen = $state(false);
 
 	const isHome = $derived(page.url.pathname === resolve('/'));
-	const showsSearch = $derived(!isHome && page.url.pathname !== resolve('/search'));
+	const isHelp = $derived(isNavigationItemActive(resolve('/help'), page.url.pathname));
+	const searchAction = $derived(isHelp ? '/help/search' : '/search');
+	const searchLabel = $derived(isHelp ? HELP_MESSAGES.search.label : undefined);
+	const pathsWithOwnSearch: readonly string[] = [
+		resolve('/'),
+		resolve('/search'),
+		resolve('/help'),
+		resolve('/help/search')
+	];
+	const showsSearch = $derived(!pathsWithOwnSearch.includes(page.url.pathname));
 </script>
 
 <header class="site-header">
@@ -31,9 +42,14 @@
 		<div class="tools">
 			{#if showsSearch}
 				<div class="search">
-					<SearchForm variant="compact" landmarkLabel="Global search" />
+					<SearchForm
+						variant="compact"
+						action={searchAction}
+						label={searchLabel}
+						landmarkLabel={searchLabel ?? 'Global search'}
+					/>
 				</div>
-				<a class="search-link" href={resolve('/search')} aria-label="Search">
+				<a class="search-link" href={resolve(searchAction)} aria-label={searchLabel ?? 'Search'}>
 					<Search aria-hidden="true" />
 				</a>
 			{/if}

@@ -1,6 +1,8 @@
 <!-- SPDX-License-Identifier: AGPL-3.0-only -->
 <script lang="ts">
+	import { resolve } from '$app/paths';
 	import ThemeSelector from '#lib/components/ui/ThemeSelector.svelte';
+	import { HELP_MESSAGES } from '#lib/features/help/messages.ts';
 	import type { ThemePreference } from '#lib/styles/theme.ts';
 	import { getThemePreference } from '#lib/styles/theme-preference.svelte.ts';
 
@@ -14,6 +16,7 @@
 <footer class="site-footer">
 	<div class="inner">
 		<p class="statement">Escarp is an independent, open-source encyclopedia.</p>
+		<a class="help" href={resolve('/help')}>{HELP_MESSAGES.name}</a>
 		<div class="theme">
 			<span class="theme-label" aria-hidden="true">Theme</span>
 			<ThemeSelector value={theme.current} onchange={selectTheme} />
@@ -43,6 +46,10 @@
 		font-size: var(--font-size-sm);
 	}
 
+	.help {
+		font-size: var(--font-size-sm);
+	}
+
 	.theme {
 		display: flex;
 		align-items: center;
@@ -57,6 +64,10 @@
 	@media (width >= 48rem) {
 		.inner {
 			padding-inline: var(--space-5);
+		}
+
+		.help {
+			margin-inline-start: auto;
 		}
 	}
 </style>

@@ -1,0 +1,256 @@
+{
+	"slug": "read-and-navigate-articles",
+	"category": "reading-discovering",
+	"related": ["image-credits", "what-is-escarp"],
+	"updated_at": "2026-12-18T00:00:00Z",
+	"document": {
+		"schema": 1,
+		"root": "01a28e00-0041-7379-8e8b-7f4770a17235",
+		"nodes": {
+			"01a28e00-0041-7379-8e8b-7f4770a17235": {
+				"children": [
+					"01a28e00-0042-7804-b55a-c45fdb471073",
+					"01a28e00-0044-7685-aa35-6620105dda52",
+					"01a28e00-0045-765a-a40a-22859bfead68",
+					"01a28e00-0049-79b9-96b2-eabeb29047c0",
+					"01a28e00-004d-78dc-b991-11d99741cac5",
+					"01a28e00-0051-7f6e-9841-2f33fad17092",
+					"01a28e00-0055-702c-95b9-552a7807c6f2"
+				],
+				"type": "article"
+			},
+			"01a28e00-0042-7804-b55a-c45fdb471073": {
+				"content": [
+					{
+						"text": "Read and navigate articles",
+						"type": "text"
+					}
+				],
+				"type": "heading"
+			},
+			"01a28e00-0044-7685-aa35-6620105dda52": {
+				"blocks": [
+					{
+						"content": [
+							{
+								"text": "Articles can have a design of their own, but their text, reading order and sources always stay accessible.",
+								"type": "text"
+							}
+						],
+						"id": "01a28e00-0043-797b-b4fc-b9336492dbff",
+						"type": "paragraph"
+					}
+				],
+				"type": "text"
+			},
+			"01a28e00-0045-765a-a40a-22859bfead68": {
+				"children": [
+					"01a28e00-0046-7d16-a65f-cc8bc7ef97ad",
+					"01a28e00-0048-79a8-8a10-47f7b94bb1db"
+				],
+				"type": "section"
+			},
+			"01a28e00-0046-7d16-a65f-cc8bc7ef97ad": {
+				"content": [
+					{
+						"text": "Find an article",
+						"type": "text"
+					}
+				],
+				"type": "heading"
+			},
+			"01a28e00-0048-79a8-8a10-47f7b94bb1db": {
+				"blocks": [
+					{
+						"content": [
+							{
+								"text": "The homepage lists the most recently updated articles, and ",
+								"type": "text"
+							},
+							{
+								"marks": [
+									{
+										"type": "strong"
+									}
+								],
+								"text": "Random article",
+								"type": "text"
+							},
+							{
+								"text": " opens one by chance. Searching articles is not available yet.",
+								"type": "text"
+							}
+						],
+						"id": "01a28e00-0047-7995-af74-9ce108abd216",
+						"type": "paragraph"
+					}
+				],
+				"type": "text"
+			},
+			"01a28e00-0049-79b9-96b2-eabeb29047c0": {
+				"children": [
+					"01a28e00-004a-71bc-a380-60eda7a7dc06",
+					"01a28e00-004c-7f0a-9c3b-4abbe50d637e"
+				],
+				"type": "section"
+			},
+			"01a28e00-004a-71bc-a380-60eda7a7dc06": {
+				"content": [
+					{
+						"text": "Switch to the reader view",
+						"type": "text"
+					}
+				],
+				"type": "heading"
+			},
+			"01a28e00-004c-7f0a-9c3b-4abbe50d637e": {
+				"blocks": [
+					{
+						"content": [
+							{
+								"text": "Articles with a custom layout show a ",
+								"type": "text"
+							},
+							{
+								"marks": [
+									{
+										"type": "strong"
+									}
+								],
+								"text": "Reader view",
+								"type": "text"
+							},
+							{
+								"text": " button. It presents the same content in a plain layout in reading order. Select it again to return to the design.",
+								"type": "text"
+							}
+						],
+						"id": "01a28e00-004b-7924-bbba-0a40466abff5",
+						"type": "paragraph"
+					}
+				],
+				"type": "text"
+			},
+			"01a28e00-004d-78dc-b991-11d99741cac5": {
+				"children": [
+					"01a28e00-004e-7adb-99e6-06f8c8d6eb30",
+					"01a28e00-0050-7eae-bdfe-203f7b2a55cc"
+				],
+				"type": "section"
+			},
+			"01a28e00-004e-7adb-99e6-06f8c8d6eb30": {
+				"content": [
+					{
+						"text": "Check the sources",
+						"type": "text"
+					}
+				],
+				"type": "heading"
+			},
+			"01a28e00-0050-7eae-bdfe-203f7b2a55cc": {
+				"blocks": [
+					{
+						"content": [
+							{
+								"text": "Numbers in brackets lead to the list of references at the end of the article. Sources that are not cited in the text are listed under ",
+								"type": "text"
+							},
+							{
+								"marks": [
+									{
+										"type": "strong"
+									}
+								],
+								"text": "Further reading",
+								"type": "text"
+							},
+							{
+								"text": ".",
+								"type": "text"
+							}
+						],
+						"id": "01a28e00-004f-787d-bf88-ea2d51d20f17",
+						"type": "paragraph"
+					}
+				],
+				"type": "text"
+			},
+			"01a28e00-0051-7f6e-9841-2f33fad17092": {
+				"children": [
+					"01a28e00-0052-7712-ab0d-249c8e353d1e",
+					"01a28e00-0054-77d8-ab56-db87df52ca40"
+				],
+				"type": "section"
+			},
+			"01a28e00-0052-7712-ab0d-249c8e353d1e": {
+				"content": [
+					{
+						"text": "See earlier versions",
+						"type": "text"
+					}
+				],
+				"type": "heading"
+			},
+			"01a28e00-0054-77d8-ab56-db87df52ca40": {
+				"blocks": [
+					{
+						"content": [
+							{
+								"text": "Select ",
+								"type": "text"
+							},
+							{
+								"marks": [
+									{
+										"type": "strong"
+									}
+								],
+								"text": "History",
+								"type": "text"
+							},
+							{
+								"text": " above an article to see every published revision with its date, author and edit summary. Open a revision to read the article as it was at that time.",
+								"type": "text"
+							}
+						],
+						"id": "01a28e00-0053-7d33-97ea-4531416202c5",
+						"type": "paragraph"
+					}
+				],
+				"type": "text"
+			},
+			"01a28e00-0055-702c-95b9-552a7807c6f2": {
+				"children": [
+					"01a28e00-0056-7d4a-b3b8-2c2665928f57",
+					"01a28e00-0058-7c6c-9f1a-d533dc27f5fa"
+				],
+				"type": "section"
+			},
+			"01a28e00-0056-7d4a-b3b8-2c2665928f57": {
+				"content": [
+					{
+						"text": "Change the appearance",
+						"type": "text"
+					}
+				],
+				"type": "heading"
+			},
+			"01a28e00-0058-7c6c-9f1a-d533dc27f5fa": {
+				"blocks": [
+					{
+						"content": [
+							{
+								"text": "Choose a light or dark theme at the bottom of any page, or let Escarp follow your system setting. The choice applies to the browser you are using.",
+								"type": "text"
+							}
+						],
+						"id": "01a28e00-0057-7329-9469-82f77eb2916d",
+						"type": "paragraph"
+					}
+				],
+				"type": "text"
+			}
+		},
+		"sources": {}
+	}
+}

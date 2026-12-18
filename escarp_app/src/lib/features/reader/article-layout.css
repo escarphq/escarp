@@ -1,7 +1,6 @@
 /* SPDX-License-Identifier: AGPL-3.0-only */
 
 .article-document {
-	--document-contents-size: 12rem;
 	--document-aside-size: 18rem;
 
 	container: article-document / inline-size;
@@ -70,7 +69,7 @@
 		inset-block-start: var(--space-5);
 		display: block;
 		flex: none;
-		inline-size: var(--document-contents-size);
+		inline-size: var(--size-document-contents);
 	}
 
 	.article-document .article {
