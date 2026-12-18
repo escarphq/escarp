@@ -14,6 +14,7 @@ email_address.workspace = true
 getrandom.workspace = true
 idna.workspace = true
 ipnet.workspace = true
+lettre.workspace = true
 serde.workspace = true
 sha2.workspace = true
 sqlx.workspace = true
