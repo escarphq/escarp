@@ -414,6 +414,447 @@ paths:
                     $ref: "#/components/schemas/Account"
         "401":
           $ref: "#/components/responses/Unauthenticated"
+  /api/v1/account/permissions:
+    get:
+      operationId: getAccountPermissions
+      summary: Get the roles and permissions of the authenticated account
+      tags: [account]
+      security:
+        - sessionCookie: []
+      responses:
+        "200":
+          description: The roles of the account and the permissions they grant.
+          headers:
+            Cache-Control:
+              $ref: "#/components/headers/NoStore"
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [roles, permissions]
+                properties:
+                  roles:
+                    type: array
+                    items:
+                      $ref: "#/components/schemas/RoleReference"
+                  permissions:
+                    $ref: "#/components/schemas/PermissionKeys"
+        "401":
+          $ref: "#/components/responses/Unauthenticated"
+  /api/v1/permissions:
+    get:
+      operationId: listPermissions
+      summary: List the permission catalog
+      description: Permissions are defined by the server and cannot be created.
+      tags: [permissions]
+      security:
+        - sessionCookie: []
+      responses:
+        "200":
+          description: Every permission the server knows.
+          headers:
+            Cache-Control:
+              $ref: "#/components/headers/NoStore"
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [permissions]
+                properties:
+                  permissions:
+                    type: array
+                    items:
+                      type: object
+                      required: [key, description]
+                      properties:
+                        key:
+                          $ref: "#/components/schemas/PermissionKey"
+                        description:
+                          type: string
+        "401":
+          $ref: "#/components/responses/Unauthenticated"
+  /api/v1/roles:
+    get:
+      operationId: listRoles
+      summary: List roles
+      description: Requires `roles.manage` or `roles.assign`.
+      tags: [permissions]
+      security:
+        - sessionCookie: []
+      responses:
+        "200":
+          description: All roles, ordered by name.
+          headers:
+            Cache-Control:
+              $ref: "#/components/headers/NoStore"
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [roles]
+                properties:
+                  roles:
+                    type: array
+                    maxItems: 200
+                    items:
+                      $ref: "#/components/schemas/Role"
+        "401":
+          $ref: "#/components/responses/Unauthenticated"
+        "403":
+          $ref: "#/components/responses/PermissionDenied"
+    post:
+      operationId: createRole
+      summary: Create a role
+      description: >
+        Requires `roles.manage` and every permission given to the new role.
+        At most 200 roles can exist.
+      tags: [permissions]
+      security:
+        - sessionCookie: []
+          csrfToken: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [name]
+              properties:
+                name:
+                  $ref: "#/components/schemas/RoleName"
+                permissions:
+                  $ref: "#/components/schemas/PermissionKeys"
+      responses:
+        "201":
+          description: The role was created.
+          headers:
+            Cache-Control:
+              $ref: "#/components/headers/NoStore"
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/RoleResponse"
+        "400":
+          description: >
+            The body is malformed (`invalid_request_body`), the name is
+            invalid (`invalid_role_name`) or a permission is unknown
+            (`unknown_permission`).
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+        "401":
+          $ref: "#/components/responses/Unauthenticated"
+        "403":
+          $ref: "#/components/responses/ChangeForbidden"
+        "409":
+          description: >
+            Another role has this name, ignoring case (`role_name_taken`), or
+            the role limit is reached (`role_limit_reached`).
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+  /api/v1/roles/{role_id}:
+    parameters:
+      - $ref: "#/components/parameters/RoleId"
+    get:
+      operationId: getRole
+      summary: Get a role
+      description: Requires `roles.manage` or `roles.assign`.
+      tags: [permissions]
+      security:
+        - sessionCookie: []
+      responses:
+        "200":
+          description: The role.
+          headers:
+            Cache-Control:
+              $ref: "#/components/headers/NoStore"
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/RoleResponse"
+        "401":
+          $ref: "#/components/responses/Unauthenticated"
+        "403":
+          $ref: "#/components/responses/PermissionDenied"
+        "404":
+          $ref: "#/components/responses/NotFound"
+    patch:
+      operationId: renameRole
+      summary: Rename a role
+      description: Requires `roles.manage` and every permission of the role.
+      tags: [permissions]
+      security:
+        - sessionCookie: []
+          csrfToken: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [name]
+              properties:
+                name:
+                  $ref: "#/components/schemas/RoleName"
+      responses:
+        "200":
+          description: The renamed role.
+          headers:
+            Cache-Control:
+              $ref: "#/components/headers/NoStore"
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/RoleResponse"
+        "400":
+          description: >
+            The body is malformed (`invalid_request_body`) or the name is
+            invalid (`invalid_role_name`).
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+        "401":
+          $ref: "#/components/responses/Unauthenticated"
+        "403":
+          $ref: "#/components/responses/ChangeForbidden"
+        "404":
+          $ref: "#/components/responses/NotFound"
+        "409":
+          description: "Another role has this name, ignoring case. Code: `role_name_taken`."
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+    delete:
+      operationId: deleteRole
+      summary: Delete a role
+      description: >
+        Requires `roles.manage` and every permission of the role. The
+        permissions of every holder must not exceed those of the caller.
+        Removes the role from every account and bot that holds it.
+      tags: [permissions]
+      security:
+        - sessionCookie: []
+          csrfToken: []
+      responses:
+        "204":
+          description: The role was deleted.
+        "401":
+          $ref: "#/components/responses/Unauthenticated"
+        "403":
+          $ref: "#/components/responses/ChangeForbidden"
+        "404":
+          $ref: "#/components/responses/NotFound"
+        "409":
+          $ref: "#/components/responses/LastAdministrator"
+  /api/v1/roles/{role_id}/permissions/{permission}:
+    parameters:
+      - $ref: "#/components/parameters/RoleId"
+      - name: permission
+        in: path
+        required: true
+        schema:
+          $ref: "#/components/schemas/PermissionKey"
+    put:
+      operationId: grantRolePermission
+      summary: Add a permission to a role
+      description: >
+        Requires `roles.manage`, the permission itself and every permission
+        of the role. The permissions of every holder must not exceed those of
+        the caller. Adding a permission the role already has changes nothing.
+      tags: [permissions]
+      security:
+        - sessionCookie: []
+          csrfToken: []
+      responses:
+        "204":
+          description: The role has the permission.
+        "401":
+          $ref: "#/components/responses/Unauthenticated"
+        "403":
+          $ref: "#/components/responses/ChangeForbidden"
+        "404":
+          description: "The role or permission does not exist. Code: `not_found`."
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+    delete:
+      operationId: revokeRolePermission
+      summary: Remove a permission from a role
+      description: >
+        Requires `roles.manage` and every permission of the role. The
+        permissions of every holder must not exceed those of the caller.
+        Removing a permission the role does not have changes nothing.
+      tags: [permissions]
+      security:
+        - sessionCookie: []
+          csrfToken: []
+      responses:
+        "204":
+          description: The role no longer has the permission.
+        "401":
+          $ref: "#/components/responses/Unauthenticated"
+        "403":
+          $ref: "#/components/responses/ChangeForbidden"
+        "404":
+          description: "The role or permission does not exist. Code: `not_found`."
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+        "409":
+          $ref: "#/components/responses/LastAdministrator"
+  /api/v1/identities/{identity_id}/roles:
+    parameters:
+      - $ref: "#/components/parameters/IdentityId"
+    get:
+      operationId: listIdentityRoles
+      summary: List the roles of an account or bot
+      description: Requires `roles.assign`.
+      tags: [permissions]
+      security:
+        - sessionCookie: []
+      responses:
+        "200":
+          description: The roles of the account or bot.
+          headers:
+            Cache-Control:
+              $ref: "#/components/headers/NoStore"
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [roles]
+                properties:
+                  roles:
+                    type: array
+                    items:
+                      $ref: "#/components/schemas/RoleReference"
+        "401":
+          $ref: "#/components/responses/Unauthenticated"
+        "403":
+          $ref: "#/components/responses/PermissionDenied"
+        "404":
+          $ref: "#/components/responses/NotFound"
+  /api/v1/identities/{identity_id}/roles/{role_id}:
+    parameters:
+      - $ref: "#/components/parameters/IdentityId"
+      - $ref: "#/components/parameters/RoleId"
+    put:
+      operationId: assignRole
+      summary: Assign a role to an account or bot
+      description: >
+        Requires `roles.assign` and every permission of the role. The current
+        permissions of the account or bot must not exceed those of the caller.
+        Only verified accounts and bots can hold roles. Assigning a role that
+        is already held changes nothing.
+      tags: [permissions]
+      security:
+        - sessionCookie: []
+          csrfToken: []
+      responses:
+        "204":
+          description: The account or bot holds the role.
+        "401":
+          $ref: "#/components/responses/Unauthenticated"
+        "403":
+          $ref: "#/components/responses/ChangeForbidden"
+        "404":
+          $ref: "#/components/responses/NotFound"
+        "409":
+          description: >
+            The account is not verified or cannot hold roles. Code:
+            `identity_not_eligible`.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+    delete:
+      operationId: unassignRole
+      summary: Remove a role from an account or bot
+      description: >
+        Requires `roles.assign` and every permission of the role. The current
+        permissions of the account or bot must not exceed those of the caller.
+      tags: [permissions]
+      security:
+        - sessionCookie: []
+          csrfToken: []
+      responses:
+        "204":
+          description: The role was removed.
+        "401":
+          $ref: "#/components/responses/Unauthenticated"
+        "403":
+          $ref: "#/components/responses/ChangeForbidden"
+        "404":
+          description: >
+            The account, bot or role does not exist, or the role is not
+            assigned. Code: `not_found`.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+        "409":
+          $ref: "#/components/responses/LastAdministrator"
+  /api/v1/audit-log:
+    get:
+      operationId: listAuditLogEntries
+      summary: List audit log entries
+      description: >
+        Requires `audit_log.read`. Entries are ordered from newest to oldest
+        and cannot be changed or deleted through the API.
+      tags: [audit]
+      security:
+        - sessionCookie: []
+      parameters:
+        - name: before
+          in: query
+          description: Return entries older than this entry, from `next_before`.
+          schema:
+            type: string
+            format: uuid
+        - name: limit
+          in: query
+          schema:
+            type: integer
+            minimum: 1
+            maximum: 100
+            default: 50
+      responses:
+        "200":
+          description: A page of audit log entries.
+          headers:
+            Cache-Control:
+              $ref: "#/components/headers/NoStore"
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [entries, next_before]
+                properties:
+                  entries:
+                    type: array
+                    items:
+                      $ref: "#/components/schemas/AuditLogEntry"
+                  next_before:
+                    type: [string, "null"]
+                    format: uuid
+                    description: Cursor for the next page, or null on the last page.
+        "400":
+          description: "`before` or `limit` is invalid. Code: `invalid_query`."
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+        "401":
+          $ref: "#/components/responses/Unauthenticated"
+        "403":
+          $ref: "#/components/responses/PermissionDenied"
   /api/v1/articles:
     post:
       operationId: createArticle
@@ -644,20 +1085,22 @@ paths:
         "404":
           $ref: "#/components/responses/NotFound"
 components:
-  securitySchemes:
-    sessionCookie:
-      type: apiKey
-      in: cookie
-      name: __Host-escarp_session
-      description: >
-        Server-side session. Instances that disable secure cookies for local
-        development use the name `escarp_session`.
-    csrfToken:
-      type: apiKey
-      in: header
-      name: X-CSRF-Token
-      description: The `csrf_token` of the current session.
   parameters:
+    RoleId:
+      name: role_id
+      in: path
+      required: true
+      schema:
+        type: string
+        format: uuid
+    IdentityId:
+      name: identity_id
+      in: path
+      required: true
+      description: Identifier of an account or bot.
+      schema:
+        type: string
+        format: uuid
     Article:
       name: article
       in: path
@@ -671,6 +1114,19 @@ components:
       description: Entity tags of cached representations.
       schema:
         type: string
+  securitySchemes:
+    sessionCookie:
+      type: apiKey
+      in: cookie
+      name: __Host-escarp_session
+      description: >
+        Server-side session. Instances that disable secure cookies for local
+        development use the name `escarp_session`.
+    csrfToken:
+      type: apiKey
+      in: header
+      name: X-CSRF-Token
+      description: The `csrf_token` of the current session.
   schemas:
     PendingVerification:
       type: object
@@ -720,6 +1176,94 @@ components:
     CsrfToken:
       type: string
       pattern: "^[0-9a-f]{64}$"
+    PermissionKey:
+      type: string
+      enum: [audit_log.read, roles.assign, roles.manage]
+    PermissionKeys:
+      type: array
+      uniqueItems: true
+      description: Ordered by key.
+      items:
+        $ref: "#/components/schemas/PermissionKey"
+    RoleName:
+      type: string
+      description: >
+        1 to 64 characters after trimming, without control, invisible or
+        bidirectional formatting characters. Unique ignoring case.
+    Role:
+      type: object
+      required: [id, name, permissions, created_at, updated_at]
+      properties:
+        id:
+          type: string
+          format: uuid
+        name:
+          type: string
+        permissions:
+          $ref: "#/components/schemas/PermissionKeys"
+        created_at:
+          type: string
+          format: date-time
+        updated_at:
+          type: string
+          format: date-time
+    RoleResponse:
+      type: object
+      required: [role]
+      properties:
+        role:
+          $ref: "#/components/schemas/Role"
+    RoleReference:
+      type: object
+      required: [id, name]
+      properties:
+        id:
+          type: string
+          format: uuid
+        name:
+          type: string
+    AuditLogEntry:
+      type: object
+      required: [id, occurred_at, action, actor, target, details]
+      properties:
+        id:
+          type: string
+          format: uuid
+        occurred_at:
+          type: string
+          format: date-time
+        action:
+          type: string
+          examples: [role.created, role.assigned, administrator.granted]
+        actor:
+          description: Null for actions run on the server, such as granting the first administrator.
+          oneOf:
+            - type: "null"
+            - type: object
+              required: [id, username]
+              properties:
+                id:
+                  type: string
+                  format: uuid
+                username:
+                  type: [string, "null"]
+                  description: Null once the account or bot no longer exists.
+        target:
+          type: object
+          required: [type, id]
+          properties:
+            type:
+              type: string
+              examples: [role, identity]
+            id:
+              type: string
+              format: uuid
+            username:
+              type: string
+              description: Present for existing accounts and bots.
+        details:
+          type: object
+          description: Action-specific values recorded at the time of the action.
     Article:
       type: object
       required: [id, slug, title, revision, document]
@@ -908,6 +1452,37 @@ components:
         application/json:
           schema:
             $ref: "#/components/schemas/Error"
+    PermissionDenied:
+      description: >
+        The account lacks the required permissions. Code:
+        `permission_denied`.
+      content:
+        application/json:
+          schema:
+            $ref: "#/components/schemas/Error"
+    ChangeForbidden:
+      description: >
+        The `X-CSRF-Token` header is missing or invalid
+        (`csrf_token_invalid`), or the account lacks the required permissions
+        (`permission_denied`).
+      content:
+        application/json:
+          schema:
+            $ref: "#/components/schemas/Error"
+    NotFound:
+      description: "The resource does not exist. Code: `not_found`."
+      content:
+        application/json:
+          schema:
+            $ref: "#/components/schemas/Error"
+    LastAdministrator:
+      description: >
+        The change would leave no account holding every permission. Code:
+        `last_administrator`.
+      content:
+        application/json:
+          schema:
+            $ref: "#/components/schemas/Error"
     NotModified:
       description: The cached representation with this entity tag is current.
       headers:
@@ -915,12 +1490,6 @@ components:
           $ref: "#/components/headers/PublicCacheControl"
         ETag:
           $ref: "#/components/headers/ETag"
-    NotFound:
-      description: "The article or revision does not exist. Code: `not_found`."
-      content:
-        application/json:
-          schema:
-            $ref: "#/components/schemas/Error"
     ArticlePublished:
       description: >
         The revision was published. The body has the same shape as the article

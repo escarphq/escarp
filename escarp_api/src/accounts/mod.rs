@@ -14,8 +14,9 @@ pub use auth::{
     RegistrationError, register_user,
 };
 pub use identities::{IdentityId, IdentityKind, Username, UsernameError};
+pub(crate) use identities::{find_active_identity, find_identity, find_verified_user_by_username};
 pub use profiles::{DisplayName, DisplayNameError, PublicProfile, find_public_profile_by_username};
-pub(crate) use sessions::{CsrfProtectedSession, SessionSettings};
+pub(crate) use sessions::{CsrfProtectedSession, CurrentSession, SessionSettings, private_json};
 pub use sessions::{clean_up_expired_sessions, run_session_cleanup};
 pub use users::{
     ConfirmEmailVerificationError, EmailAddress, EmailAddressError, EmailVerificationLimits,
