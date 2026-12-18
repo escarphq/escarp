@@ -35,17 +35,28 @@ function createDocument(): ArticleDocument {
 }
 
 const layout = resolveLayout(createDocument().nodes.article, 'wide')!;
+const ALL: ReadonlySet<string> = new Set(Object.keys(createDocument().nodes));
 
 describe('listStackingOrder', () => {
 	it('orders placeable nodes by z and then by reading order', () => {
 		const document = createDocument();
 
-		expect(listStackingOrder(document, buildDocumentTree(document), layout)).toEqual([
+		expect(listStackingOrder(document, buildDocumentTree(document), layout, ALL)).toEqual([
 			'backdrop',
 			'body-text',
 			'title',
 			'body-heading',
 			'timeline'
+		]);
+	});
+
+	it('only stacks the members of one layout container', () => {
+		const document = createDocument();
+		const members = new Set(['title', 'backdrop']);
+
+		expect(listStackingOrder(document, buildDocumentTree(document), layout, members)).toEqual([
+			'backdrop',
+			'title'
 		]);
 	});
 });
@@ -80,7 +91,7 @@ describe('restackLayers', () => {
 		const document = createDocument();
 		const tree = buildDocumentTree(document);
 		const order = shiftLayers(
-			listStackingOrder(document, tree, layout),
+			listStackingOrder(document, tree, layout, ALL),
 			new Set(['backdrop']),
 			'front'
 		);
@@ -96,7 +107,7 @@ describe('restackLayers', () => {
 			'timeline',
 			'backdrop'
 		]);
-		expect(listStackingOrder(next, buildDocumentTree(next), layout)).toEqual(order);
+		expect(listStackingOrder(next, buildDocumentTree(next), layout, ALL)).toEqual(order);
 		expect(next.nodes.backdrop.frames).toEqual({
 			wide: { x: 0, y: 0, width: 10, height: 10, z: 4 }
 		});
