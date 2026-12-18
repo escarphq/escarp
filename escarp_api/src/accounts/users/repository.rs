@@ -301,3 +301,71 @@ pub(super) async fn finish_user_verification(
         .await?;
     Ok(())
 }
+
+// Locked rows belong to a concurrent verification, reclamation or token
+// issuance and are skipped; a later run removes them if they are still expired.
+pub(super) async fn delete_expired_registrations(
+    pool: &PgPool,
+    batch_size: i64,
+) -> Result<u64, sqlx::Error> {
+    let result = sqlx::query(
+        "WITH expired AS (
+             SELECT users.id
+             FROM users
+             WHERE users.verification_deadline <= now()
+               AND NOT EXISTS (
+                   SELECT 1 FROM user_emails
+                   WHERE user_emails.user_id = users.id
+                     AND user_emails.verified_at IS NOT NULL
+               )
+             ORDER BY users.verification_deadline
+             LIMIT $1
+             FOR UPDATE OF users SKIP LOCKED
+         )
+         DELETE FROM identities
+         USING expired
+         WHERE identities.id = expired.id",
+    )
+    .bind(batch_size)
+    .execute(pool)
+    .await?;
+    Ok(result.rows_affected())
+}
+
+pub(super) async fn delete_expired_email_verification_tokens(
+    pool: &PgPool,
+    batch_size: i64,
+) -> Result<u64, sqlx::Error> {
+    let result = sqlx::query(
+        "DELETE FROM email_verification_tokens
+         WHERE token_hash IN (
+             SELECT token_hash FROM email_verification_tokens
+             WHERE expires_at <= now()
+             LIMIT $1
+         )",
+    )
+    .bind(batch_size)
+    .execute(pool)
+    .await?;
+    Ok(result.rows_affected())
+}
+
+pub(super) async fn delete_old_email_verification_deliveries(
+    pool: &PgPool,
+    retention: Duration,
+    batch_size: i64,
+) -> Result<u64, sqlx::Error> {
+    let result = sqlx::query(
+        "DELETE FROM email_verification_deliveries
+         WHERE id IN (
+             SELECT id FROM email_verification_deliveries
+             WHERE created_at <= now() - make_interval(secs => $1)
+             LIMIT $2
+         )",
+    )
+    .bind(retention.as_secs_f64())
+    .bind(batch_size)
+    .execute(pool)
+    .await?;
+    Ok(result.rows_affected())
+}
