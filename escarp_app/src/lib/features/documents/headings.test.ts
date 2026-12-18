@@ -6,7 +6,7 @@ import { buildDocumentTree } from './tree.ts';
 import type { ArticleDocument, DocumentNode } from './types.ts';
 
 function createDocument(nodes: Record<string, DocumentNode>): ArticleDocument {
-	return { schema: 1, root: 'article', nodes, sources: {}, layouts: {} };
+	return { schema: 1, root: 'article', nodes, sources: {} };
 }
 
 function heading(text: string): DocumentNode {

@@ -6,11 +6,15 @@ import type { Frames } from '#lib/features/documents/types.ts';
 import { formatCanvasStyle, formatFrameStyle, listFreeLayoutClasses } from './layout-style.ts';
 
 describe('layout styles', () => {
-	const layouts = resolveLayouts({ wide: { width: 1200, height: 2400 } });
+	const layouts = resolveLayouts({
+		type: 'article',
+		children: [],
+		layouts: { wide: { mode: 'free', width: 1200, height: 2400 } }
+	});
 
 	it('lists the breakpoints that render a free layout', () => {
 		expect(listFreeLayoutClasses(layouts)).toEqual(['free-medium', 'free-wide']);
-		expect(listFreeLayoutClasses(resolveLayouts({}))).toEqual([]);
+		expect(listFreeLayoutClasses(resolveLayouts(undefined))).toEqual([]);
 	});
 
 	it('declares the canvas of every free breakpoint', () => {

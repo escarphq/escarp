@@ -16,6 +16,13 @@
 				"01a28861-2ed0-7119-a1cf-9e66fe54638d",
 				"01a28861-2eda-7bb5-8e82-faee10dafef0"
 			],
+			"layouts": {
+				"wide": {
+					"height": 1480,
+					"mode": "free",
+					"width": 1200
+				}
+			},
 			"type": "article"
 		},
 		"01a28861-2eb5-783e-8b9e-a654bbb9df43": {
@@ -548,12 +555,6 @@
 				"title": "The Nature and Origin of Granite",
 				"type": "book"
 			}
-		}
-	},
-	"layouts": {
-		"wide": {
-			"height": 1480,
-			"width": 1200
 		}
 	}
 }
