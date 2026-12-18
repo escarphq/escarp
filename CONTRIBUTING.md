@@ -2,28 +2,65 @@
 
 Thank you for helping build Escarp. This guide describes how to set up the
 project and what a change needs before it can be merged. The
-[README](README.md) covers configuration and the current project status.
+[README](README.md) gives an overview of the project and its current state,
+and [SELF_HOSTING.md](SELF_HOSTING.md) describes the Docker Compose stack and
+every configuration setting.
 
 ## Development setup
 
 You need Rust (rustup installs the toolchain pinned in `rust-toolchain.toml`),
-Node.js 22.17 or newer, pnpm 9.7 or newer and Docker with Docker Compose.
+Node.js 22.17 or newer, pnpm 9.7 or newer (it switches to the version pinned in
+`package.json`) and Docker with Docker Compose.
+
+Start PostgreSQL in a container and create a local configuration:
 
 ```sh
-cp .env.example .env
 docker compose up -d postgres
+cp .env.example .env
+```
+
+`.env.example` writes emails to the `mail-outbox/` directory instead of sending
+them, which needs a key for the delivery limits. In `.env`, set
+`ESCARP_EMAIL_VERIFICATION_HASH_KEY` to a key from `openssl rand -hex 32`, and
+add the address of the development server:
+
+```sh
+ESCARP_EMAIL_VERIFICATION_HASH_KEY=<64 hexadecimal characters>
+ESCARP_PUBLIC_APP_URL=http://localhost:5173
+```
+
+Then start the API and, in a second terminal, the web application:
+
+```sh
 cargo run --package escarp_api
+```
+
+```sh
 pnpm install
 pnpm dev
 ```
 
-Alternatively, `docker compose up --build` runs the whole stack in containers.
+The development server runs on `http://localhost:5173` and forwards `/api`
+requests to `http://localhost:8080`; to use a different API address, set the
+environment variable `ESCARP_API_URL` when starting it. Browsers may only sign
+in from the origin of `ESCARP_PUBLIC_APP_URL`, and verification emails link to
+it. Development builds show sample articles on the homepage and in the reader.
+
+To try administrative features, grant your local account the administrator
+role as described in
+[SELF_HOSTING.md](SELF_HOSTING.md#first-administrator).
+
+Alternatively, `docker compose up --build` runs the whole stack in containers,
+as described in [SELF_HOSTING.md](SELF_HOSTING.md#running-with-docker-compose).
 
 ## Repository layout
 
 - `escarp_api/` is the HTTP API, a Rust modular monolith built with Axum and
   SQLx.
+- `escarp_core/` is the canonical article document model, a Rust library
+  used by the API.
 - `escarp_app/` is the SvelteKit web application.
+- `escarp_docs/` contains the OpenAPI description of the API.
 - `migrations/` contains the PostgreSQL migrations, applied at API startup.
 
 The API is organized by business domain, such as `accounts/`. A domain owns its
@@ -77,11 +114,13 @@ cargo clippy --all-targets --locked -- -D warnings
 cargo test --locked
 pnpm check
 pnpm lint
+pnpm test
 pnpm build
 ```
 
-The Rust tests need a running PostgreSQL server and `DATABASE_URL`. Each
-database test runs in its own temporary database.
+The Rust tests need a running PostgreSQL server and `DATABASE_URL`, for
+example through `docker compose up -d postgres` and the values from
+`.env.example`. Each database test runs in its own temporary database.
 
 Add tests for the behavior you change, especially permissions, authentication,
 validation and database constraints, and add a regression test when fixing a
@@ -124,7 +163,8 @@ Pull requests are merged with rebase to keep individual commits in the history.
 ## Sensitive information
 
 - Never commit credentials, tokens, `.env` files or other local configuration.
-  Document new settings in `.env.example` and the README instead.
+  Document new settings in `.env.example` and [SELF_HOSTING.md](SELF_HOSTING.md)
+  instead.
 - Do not log passwords, tokens or unnecessary personal data.
 - Keep personal notes and editor or tool-specific files out of the repository.
   Use `.git/info/exclude` for local ignore patterns rather than `.gitignore`.
