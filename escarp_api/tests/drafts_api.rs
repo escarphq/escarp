@@ -100,6 +100,10 @@ impl TestApp {
     }
 
     fn with_draft_config(pool: PgPool, drafts: &DraftConfig) -> Self {
+        Self::with_configs(pool, drafts, &ArticleConfig::default())
+    }
+
+    fn with_configs(pool: PgPool, drafts: &DraftConfig, articles: &ArticleConfig) -> Self {
         let sessions = SessionConfig {
             login_rate_limit_requests: UNLIMITED_REQUESTS,
             login_identifier_limit: UNLIMITED_REQUESTS,
@@ -110,7 +114,7 @@ impl TestApp {
             &RegistrationConfig::default(),
             &EmailVerificationConfig::default(),
             &sessions,
-            &ArticleConfig::default(),
+            articles,
             TrustedProxies::default(),
             None,
         )
@@ -800,4 +804,52 @@ async fn reports_exhausted_quotas(pool: PgPool) {
     assert_eq!(details["draft_limit"], 1);
     assert_eq!(details["quota_bytes"], drafts.quota_bytes);
     assert!(details["stored_bytes"].as_u64().unwrap() > 0);
+}
+
+#[sqlx::test(migrations = "../migrations")]
+async fn replays_publications_even_when_the_publishing_limit_is_exhausted(pool: PgPool) {
+    let articles = ArticleConfig {
+        publish_limit: 1,
+        ..ArticleConfig::default()
+    };
+    let app = TestApp::with_configs(pool, &DraftConfig::default(), &articles);
+    let jane = app.sign_in("jane").await;
+    let john = app.sign_in("john").await;
+    let draft = app.create_new_article_draft(&jane, Some("escarp")).await;
+    let next = app.create_new_article_draft(&jane, Some("second")).await;
+    let path = format!("/api/v1/drafts/{draft}/publish");
+    let request = json!({ "version": 1, "summary": "Publish" });
+
+    let published = app.write(Method::POST, &path, &jane, &request).await;
+    assert_eq!(published.status, StatusCode::CREATED, "{}", published.body);
+
+    let replayed = app.write(Method::POST, &path, &jane, &request).await;
+    assert_eq!(replayed.status, StatusCode::CREATED, "{}", replayed.body);
+    assert_eq!(replayed.body, published.body);
+    replayed.assert_not_stored();
+
+    let different = app
+        .write(
+            Method::POST,
+            &path,
+            &jane,
+            &json!({ "version": 1, "summary": "Other" }),
+        )
+        .await;
+    assert_eq!(different.error_code(), "draft_published");
+
+    let limited = app
+        .write(
+            Method::POST,
+            &format!("/api/v1/drafts/{next}/publish"),
+            &jane,
+            &request,
+        )
+        .await;
+    assert_eq!(limited.status, StatusCode::TOO_MANY_REQUESTS);
+    limited.assert_not_stored();
+
+    let foreign = app.write(Method::POST, &path, &john, &request).await;
+    assert_eq!(foreign.status, StatusCode::NOT_FOUND);
+    assert_eq!(app.revision_count().await, 1);
 }
