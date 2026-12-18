@@ -16,7 +16,14 @@
 		{@const href = resolve(item.href)}
 		{@const active = isNavigationItemActive(href, page.url.pathname)}
 		<li>
-			<a {href} class={{ active }} aria-current={active ? 'page' : undefined}>{item.label}</a>
+			<a
+				{href}
+				class={{ active }}
+				aria-current={active ? 'page' : undefined}
+				data-sveltekit-preload-data={item.preloadData}
+			>
+				{item.label}
+			</a>
 		</li>
 	{/each}
 </ul>
