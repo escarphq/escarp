@@ -26,7 +26,6 @@ const RESERVED_USERNAMES: &[&str] = &[
     "webmaster",
 ];
 
-/// A validated username in its normalized lowercase form.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct Username(String);
 

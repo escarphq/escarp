@@ -7,8 +7,7 @@ use ipnet::IpNet;
 
 const X_FORWARDED_FOR: HeaderName = HeaderName::from_static("x-forwarded-for");
 
-/// Reverse proxies whose `X-Forwarded-For` header is trusted. Forwarded
-/// headers from any other peer are ignored.
+// Forwarded headers from any other peer are ignored.
 #[derive(Debug, Clone, Default, PartialEq, Eq)]
 pub struct TrustedProxies(Vec<IpNet>);
 

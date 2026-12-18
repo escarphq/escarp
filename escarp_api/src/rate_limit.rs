@@ -10,11 +10,9 @@ use std::{
 const MAX_TRACKED_CLIENTS: usize = 100_000;
 const IPV6_CLIENT_PREFIX_MASK: u128 = !0 << 64;
 
-/// Fixed-window request limits per client address, held in memory.
-///
-/// IPv6 clients are grouped by their /64 network because a single
-/// subscriber usually controls the whole network. Memory is bounded: when
-/// the table is full and no window has expired, new clients are rejected.
+// IPv6 clients are grouped by their /64 network because a single subscriber
+// usually controls the whole network. When the table is full and no window
+// has expired, new clients are rejected to keep memory bounded.
 pub struct RateLimiter {
     max_requests: u32,
     window: Duration,

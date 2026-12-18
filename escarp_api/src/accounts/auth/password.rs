@@ -54,7 +54,6 @@ impl fmt::Debug for Password {
     }
 }
 
-/// An Argon2id password hash in PHC string format.
 pub(crate) struct PasswordHash(String);
 
 impl PasswordHash {

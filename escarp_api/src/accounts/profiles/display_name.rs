@@ -18,7 +18,6 @@ const INVISIBLE_CHARACTERS: &[char] = &[
     '\u{FFA0}', // Halfwidth Hangul filler
 ];
 
-/// A trimmed display name of 1 to 64 grapheme clusters.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct DisplayName(String);
 
