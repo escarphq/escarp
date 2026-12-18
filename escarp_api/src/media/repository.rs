@@ -837,6 +837,13 @@ pub(super) async fn delete_unreferenced_blobs(
         .collect())
 }
 
+pub(super) async fn confirm_transaction_open(
+    connection: &mut PgConnection,
+) -> Result<(), sqlx::Error> {
+    sqlx::query("SELECT 1").execute(connection).await?;
+    Ok(())
+}
+
 pub(super) async fn delete_failed_media(
     db: &PgPool,
     older_than: Duration,
