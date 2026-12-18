@@ -515,23 +515,47 @@ bucket the new installation uses.
 
 ## Upgrading
 
-The API applies database migrations when it starts. Create a backup before every
-upgrade. To keep the downtime short, check out the new version and build it
-while the old one is still running:
+The API applies database migrations when it starts. Upgrade in this order:
 
-```sh
-docker compose build
-docker compose stop api
-```
+1. Check out the new version and build it. The old version keeps running, which
+   keeps the downtime short.
 
-Then create the backup as described in
-[Backup and restore](#backup-and-restore), but leave out the final
-`docker compose start api`, which would start the old version again. Start the
-new version afterwards:
+   ```sh
+   docker compose build
+   ```
 
-```sh
-docker compose up --detach
-```
+2. Stop every API instance, including instances on other servers.
+
+   ```sh
+   docker compose stop api
+   ```
+
+3. Create a complete backup of the database and the media storage as described
+   in [Backup and restore](#backup-and-restore), but leave out the final
+   `docker compose start api`. Continue only after every step of the backup has
+   succeeded.
+4. Start the new version. Its first start migrates the database.
+
+   ```sh
+   docker compose up --detach
+   ```
+
+**If something fails before step 4,** the database has not been migrated.
+`docker compose start api` starts the existing container again, which still
+runs the old version. Do not use `docker compose up` for this, because it starts
+the new version. Repeat the upgrade from step 2 later, with a new backup.
+
+**If something fails from step 4 on,** treat the database as migrated, even if
+the new version did not start. To return to the old version:
+
+1. Make sure that the backup from step 3 is complete and stored outside the
+   Docker volumes. Everything written after it will be lost.
+2. Check out the old version and run `docker compose build`.
+3. Remove the containers and volumes with `docker compose down --volumes`. This
+   deletes the current database and the local media storage.
+4. Restore the database and the media storage as described in
+   [Backup and restore](#backup-and-restore). With S3 storage, restore the
+   bucket from the same backup.
 
 ### Media storage upgrade
 
