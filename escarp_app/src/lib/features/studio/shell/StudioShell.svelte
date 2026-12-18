@@ -30,6 +30,7 @@
 			return;
 		}
 		if (isTextEntry(event.target)) return;
+		if (event.key === 'Enter' && isActivatable(event.target)) return;
 		if (event.key === 'Escape' && interaction.cancel()) {
 			event.preventDefault();
 			return;

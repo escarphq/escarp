@@ -31,7 +31,11 @@
 	const groupBox = $derived(
 		selectedBoxes.length > 1 && selectionBounds ? { ...selectionBounds, rotation: 0 } : undefined
 	);
-	const single = $derived(selectedBoxes.length === 1 ? selectedBoxes[0] : undefined);
+	const single = $derived(
+		selectedBoxes.length === 1 && selectedBoxes[0].id !== editor.textEdit?.id
+			? selectedBoxes[0]
+			: undefined
+	);
 	const sizeBadge = $derived.by(() => {
 		if (!selectionBounds) return undefined;
 		const bottom = editor.toScreen({
