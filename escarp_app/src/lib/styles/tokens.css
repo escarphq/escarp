@@ -110,7 +110,6 @@
 	color-scheme: light dark;
 }
 
-/* color is inherited as a computed value, so a scoped theme must resolve its own. */
 [data-theme]:not(:root) {
 	color: var(--color-text);
 	background-color: var(--color-background);
