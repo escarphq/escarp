@@ -414,6 +414,60 @@ paths:
                     $ref: "#/components/schemas/Account"
         "401":
           $ref: "#/components/responses/Unauthenticated"
+  /api/v1/articles:
+    post:
+      operationId: createArticle
+      summary: Create an article
+      description: >
+        Creates an article with its first revision, authored by the account of
+        the session. Any signed-in account may create articles.
+      tags: [articles]
+      security:
+        - sessionCookie: []
+          csrfToken: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [slug, document]
+              properties:
+                slug:
+                  type: string
+                  pattern: "^[a-z0-9]+(-[a-z0-9]+)*$"
+                  maxLength: 100
+                  description: Must not have the form of a UUID.
+                summary:
+                  $ref: "#/components/schemas/RevisionSummary"
+                document:
+                  $ref: "#/components/schemas/Document"
+      responses:
+        "201":
+          $ref: "#/components/responses/ArticlePublished"
+        "400":
+          description: >
+            Invalid input. Codes: `invalid_request_body`, `invalid_slug`,
+            `invalid_summary`, `invalid_title`, `unknown_content` and the
+            document validation codes such as `invalid_document`,
+            `missing_frame` or `invalid_text`. Document errors carry the
+            offending node or object in `details.location` when known.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+        "401":
+          $ref: "#/components/responses/Unauthenticated"
+        "403":
+          $ref: "#/components/responses/CsrfTokenInvalid"
+        "409":
+          description: "The slug is taken. Code: `slug_taken`."
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+        "413":
+          $ref: "#/components/responses/PayloadTooLarge"
   /api/v1/articles/{article}:
     get:
       operationId: getArticle
@@ -498,6 +552,64 @@ paths:
                 $ref: "#/components/schemas/Error"
         "404":
           $ref: "#/components/responses/NotFound"
+    post:
+      operationId: publishArticleRevision
+      summary: Publish a revision
+      description: >
+        Publishes a new revision on top of `base_revision_id`, which must be
+        the current revision of the article. Unknown content is only accepted
+        unchanged from the base revision.
+      tags: [articles]
+      security:
+        - sessionCookie: []
+          csrfToken: []
+      parameters:
+        - $ref: "#/components/parameters/Article"
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [base_revision_id, document]
+              properties:
+                base_revision_id:
+                  type: string
+                  format: uuid
+                summary:
+                  $ref: "#/components/schemas/RevisionSummary"
+                document:
+                  $ref: "#/components/schemas/Document"
+      responses:
+        "201":
+          $ref: "#/components/responses/ArticlePublished"
+        "400":
+          description: >
+            Invalid input. Codes: `invalid_request_body`, `invalid_summary`,
+            `invalid_title`, `unknown_content` and the document validation
+            codes. Document errors carry the offending node or object in
+            `details.location` when known.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+        "401":
+          $ref: "#/components/responses/Unauthenticated"
+        "403":
+          $ref: "#/components/responses/CsrfTokenInvalid"
+        "404":
+          $ref: "#/components/responses/NotFound"
+        "409":
+          description: >
+            The base revision is not the current revision. Code:
+            `revision_conflict`; `details.head_revision_id` is the current
+            revision.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+        "413":
+          $ref: "#/components/responses/PayloadTooLarge"
   /api/v1/articles/{article}/revisions/{revision}:
     get:
       operationId: getArticleRevision
@@ -714,6 +826,11 @@ components:
           type: integer
           minimum: 1
           maximum: 100000
+    RevisionSummary:
+      type: string
+      maxLength: 500
+      default: ""
+      description: Surrounding whitespace is removed; control characters are rejected.
     Error:
       type: object
       required: [error]
@@ -726,6 +843,19 @@ components:
               type: string
             message:
               type: string
+            details:
+              type: object
+              description: >
+                Machine-readable context for some codes, such as
+                `head_revision_id` for `revision_conflict` or `location` for
+                document errors.
+              properties:
+                head_revision_id:
+                  type: string
+                  format: uuid
+                location:
+                  type: string
+                  format: uuid
   headers:
     RetryAfter:
       description: Seconds to wait before retrying.
@@ -746,6 +876,10 @@ components:
         const: public, max-age=60
     ETag:
       description: Strong entity tag of the response body.
+      schema:
+        type: string
+    Location:
+      description: Path of the published revision.
       schema:
         type: string
   responses:
@@ -783,6 +917,26 @@ components:
           $ref: "#/components/headers/ETag"
     NotFound:
       description: "The article or revision does not exist. Code: `not_found`."
+      content:
+        application/json:
+          schema:
+            $ref: "#/components/schemas/Error"
+    ArticlePublished:
+      description: >
+        The revision was published. The body has the same shape as the article
+        at that revision.
+      headers:
+        Location:
+          $ref: "#/components/headers/Location"
+        Cache-Control:
+          $ref: "#/components/headers/NoStore"
+      content:
+        application/json:
+          schema:
+            $ref: "#/components/schemas/Article"
+    PayloadTooLarge:
+      description: >
+        The request body exceeds 8 MiB. Code: `request_body_too_large`.
       content:
         application/json:
           schema:
