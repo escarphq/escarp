@@ -6,6 +6,7 @@
 	import Button from '#lib/components/ui/Button.svelte';
 	import Notice from '#lib/components/ui/Notice.svelte';
 	import TextField from '#lib/components/ui/TextField.svelte';
+	import { getAccountSession } from './account-session.svelte.ts';
 	import { signIn } from './api.ts';
 	import { describeGeneralFailure } from './failures.ts';
 	import { focusFirstInvalidField } from './focus.ts';
@@ -14,6 +15,8 @@
 
 	type SignInFailure =
 		{ kind: 'credentials' } | { kind: 'unverified' } | { kind: 'general'; message: string };
+
+	const session = getAccountSession();
 
 	let form = $state<HTMLFormElement>();
 	let identifier = $state('');
@@ -57,7 +60,8 @@
 
 		if (result.ok) {
 			password = '';
-			await goto(resolve('/'), { invalidateAll: true });
+			session.signedIn(result.account);
+			await goto(resolve('/'));
 			return;
 		}
 
