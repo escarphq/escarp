@@ -18,7 +18,7 @@ export interface RevisionAuthor {
 export interface RevisionInfo {
 	id: string;
 	parentId: string | null;
-	author: RevisionAuthor;
+	author: RevisionAuthor | null;
 	summary: string;
 	createdAt: string;
 }
@@ -176,8 +176,8 @@ function readNextCursor(value: unknown): string | null | undefined {
 function readAuthor(value: unknown): RevisionAuthor | null {
 	if (!isRecord(value)) return null;
 	const id = readString(value.id);
-	const username = readString(value.username);
-	return id === null || username === null ? null : { id, username };
+	const username = readString(value.username)?.trim();
+	return id === null || !username ? null : { id, username };
 }
 
 function readRevision(value: unknown): RevisionInfo | null {
@@ -187,7 +187,7 @@ function readRevision(value: unknown): RevisionInfo | null {
 	const summary = readString(value.summary);
 	const createdAt = readString(value.created_at);
 	const parentId = value.parent_id === null ? null : readString(value.parent_id);
-	if (id === null || author === null || summary === null || createdAt === null) return null;
+	if (id === null || summary === null || createdAt === null) return null;
 	if (parentId === null && value.parent_id !== null) return null;
 	return { id, parentId, author, summary, createdAt };
 }

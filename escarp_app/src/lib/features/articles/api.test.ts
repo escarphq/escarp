@@ -81,6 +81,30 @@ describe('loadArticleList', () => {
 		expect(result).toEqual({ ok: false, failure: 'not-found' });
 	});
 
+	it('keeps entries whose author cannot be resolved', async () => {
+		const entry = {
+			id: ARTICLE_ID,
+			slug: 'granite',
+			title: 'Granite',
+			created_at: '2026-12-18T10:00:00Z',
+			updated_at: '2026-12-18T10:00:00Z'
+		};
+		const fetch = respondWith(200, {
+			articles: [
+				{ ...entry, revision: { ...revision, author: null } },
+				{ ...entry, revision: { ...revision, author: { id: revision.author.id, username: ' ' } } }
+			],
+			next_cursor: null
+		});
+
+		const result = await loadArticleList(fetch, { cursor: null, limit: 10 });
+
+		expect(result.ok && result.value.articles.map((article) => article.revision.author)).toEqual([
+			null,
+			null
+		]);
+	});
+
 	it('rejects entries with slugs that are not article slugs', async () => {
 		const fetch = respondWith(200, {
 			articles: [{ id: ARTICLE_ID, slug: '../settings', title: 'Granite', revision }],

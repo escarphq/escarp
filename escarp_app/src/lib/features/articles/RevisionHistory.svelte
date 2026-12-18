@@ -31,7 +31,9 @@
 					{#if revision.id === currentRevisionId}
 						<span class="current">Current</span>
 					{/if}
-					<span class="author">by {revision.author.username}</span>
+					{#if revision.author}
+						<span class="author">by {revision.author.username}</span>
+					{/if}
 				</div>
 				{#if revision.summary}
 					<p class="summary">{revision.summary}</p>

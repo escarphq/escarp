@@ -22,7 +22,9 @@
 				<time datetime={article.updatedAt} title={formatRevisionTimestamp(article.updatedAt)}>
 					{formatRevisionDate(article.updatedAt)}
 				</time>
-				by {article.revision.author.username}
+				{#if article.revision.author}
+					by {article.revision.author.username}
+				{/if}
 			</p>
 			{#if article.revision.summary}
 				<p class="summary">{article.revision.summary}</p>
