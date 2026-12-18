@@ -50,7 +50,11 @@ fn rejects_unknown_content_without_a_base_revision() {
     let mut source_field = article();
     source_field["sources"][BOOK]["note"] = json!("checked");
     let mut layout_field = article_with_wide_layout();
-    layout_field["layouts"]["wide"]["grid"] = json!(8);
+    layout_field["nodes"][ARTICLE]["layouts"]["wide"]["grid"] = json!(8);
+    let mut unknown_mode = article();
+    unknown_mode["nodes"][ARTICLE]["layouts"] = json!({ "compact": { "mode": "auto" } });
+    let mut document_layouts = article();
+    document_layouts["layouts"] = json!({ "wide": { "width": 1200, "height": 2400 } });
     let mut frame_field = article_with_wide_layout();
     frame_field["nodes"][SHAPE]["frames"]["wide"]["opacity"] = json!(0.5);
     let mut unknown_mark = article();
@@ -61,6 +65,8 @@ fn rejects_unknown_content_without_a_base_revision() {
         document_field,
         source_field,
         layout_field,
+        unknown_mode,
+        document_layouts,
         frame_field,
         unknown_mark,
         with_widget(article()),
@@ -224,4 +230,29 @@ fn accepts_new_nodes_without_unknown_content() {
 
     assert!(Document::from_value(document.clone()).is_ok());
     assert!(check(document, Some(base)).is_ok());
+}
+
+#[test]
+fn accepts_unknown_layout_modes_only_when_unchanged() {
+    let mut base = article_with_wide_layout();
+    base["nodes"][ARTICLE]["layouts"]["compact"] = json!({ "mode": "auto", "gap": 16 });
+    let mut moved_frames = base.clone();
+    moved_frames["nodes"][SHAPE]["frames"]["wide"]["x"] = json!(500);
+    let mut changed_mode = base.clone();
+    changed_mode["nodes"][ARTICLE]["layouts"]["compact"]["gap"] = json!(24);
+    let mut other_breakpoint = base.clone();
+    let compact = other_breakpoint["nodes"][ARTICLE]["layouts"]
+        .as_object_mut()
+        .unwrap()
+        .remove("compact")
+        .unwrap();
+    other_breakpoint["nodes"][ARTICLE]["layouts"]["medium"] = compact;
+
+    assert!(check(base.clone(), Some(base.clone())).is_ok());
+    assert!(check(moved_frames, Some(base.clone())).is_ok());
+    for document in [changed_mode, other_breakpoint] {
+        let error = check(document, Some(base.clone())).unwrap_err();
+        assert_eq!(error.code(), ErrorCode::UnknownContent);
+        assert_eq!(error.location().unwrap().to_string(), ARTICLE);
+    }
 }

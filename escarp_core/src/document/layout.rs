@@ -2,12 +2,12 @@
 
 use std::collections::BTreeMap;
 
-use serde::{Serialize, Serializer};
+use serde::{Serialize, Serializer, ser::SerializeMap};
 use serde_json::{Map, Value};
 
 use super::{
     DocumentError, ErrorCode, Id,
-    fields::Object,
+    fields::{Object, serialize_fields},
     limits::{
         CANVAS_HEIGHT_RANGE, CANVAS_WIDTH_RANGE, FRAME_POSITION_RANGE, FRAME_ROTATION_RANGE,
         FRAME_Z_RANGE, MAX_FRAME_SIZE,
@@ -22,12 +22,16 @@ pub enum Breakpoint {
     Wide,
 }
 
-#[derive(Debug, Clone, PartialEq, Eq, Serialize)]
-pub struct CanvasLayout {
-    pub width: u32,
-    pub height: u32,
-    #[serde(flatten)]
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct Layout {
+    pub kind: LayoutKind,
     pub extra: Map<String, Value>,
+}
+
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub enum LayoutKind {
+    Free { width: u32, height: u32 },
+    Unknown { mode: String },
 }
 
 #[derive(Debug, Clone, PartialEq, Serialize)]
@@ -45,6 +49,32 @@ pub struct Frame {
     pub z: i32,
     #[serde(flatten)]
     pub extra: Map<String, Value>,
+}
+
+impl LayoutKind {
+    pub fn mode(&self) -> &str {
+        match self {
+            Self::Free { .. } => "free",
+            Self::Unknown { mode } => mode,
+        }
+    }
+
+    pub fn is_free(&self) -> bool {
+        matches!(self, Self::Free { .. })
+    }
+}
+
+impl Serialize for Layout {
+    fn serialize<S: Serializer>(&self, serializer: S) -> Result<S::Ok, S::Error> {
+        let mut map = serializer.serialize_map(None)?;
+        map.serialize_entry("mode", self.kind.mode())?;
+        if let LayoutKind::Free { width, height } = &self.kind {
+            map.serialize_entry("width", width)?;
+            map.serialize_entry("height", height)?;
+        }
+        serialize_fields(&mut map, &self.extra)?;
+        map.end()
+    }
 }
 
 impl Breakpoint {
@@ -68,17 +98,21 @@ impl Breakpoint {
 
 pub(super) fn parse_layouts(
     value: Value,
-) -> Result<BTreeMap<Breakpoint, CanvasLayout>, DocumentError> {
+    node: Id,
+) -> Result<BTreeMap<Breakpoint, Layout>, DocumentError> {
     let Value::Object(entries) = value else {
-        return Err(invalid_layout("`layouts` must be an object"));
+        return Err(invalid_layout(node, "`layouts` must be an object"));
     };
     entries
         .into_iter()
         .map(|(name, value)| {
             let breakpoint = Breakpoint::from_name(&name).ok_or_else(|| {
-                invalid_layout("layouts must use the breakpoints compact, medium or wide")
+                invalid_layout(
+                    node,
+                    "layouts must use the breakpoints compact, medium or wide",
+                )
             })?;
-            Ok((breakpoint, parse_canvas_layout(value)?))
+            Ok((breakpoint, parse_layout(value, node)?))
         })
         .collect()
 }
@@ -104,8 +138,20 @@ pub(super) fn parse_frames(
         .collect()
 }
 
-fn parse_canvas_layout(value: Value) -> Result<CanvasLayout, DocumentError> {
-    let mut object = Object::from_value(value, ErrorCode::InvalidLayout, None, "a layout")?;
+fn parse_layout(value: Value, node: Id) -> Result<Layout, DocumentError> {
+    let mut object = Object::from_value(value, ErrorCode::InvalidLayout, Some(node), "a layout")?;
+    let mode = object.string("mode")?;
+    let kind = match mode.as_str() {
+        "free" => parse_free_layout(&mut object)?,
+        _ => LayoutKind::Unknown { mode },
+    };
+    Ok(Layout {
+        kind,
+        extra: object.into_fields(),
+    })
+}
+
+fn parse_free_layout(object: &mut Object) -> Result<LayoutKind, DocumentError> {
     let width = object.integer("width")?;
     let width = u32::try_from(width)
         .ok()
@@ -128,11 +174,7 @@ fn parse_canvas_layout(value: Value) -> Result<CanvasLayout, DocumentError> {
                 CANVAS_HEIGHT_RANGE.end()
             ))
         })?;
-    Ok(CanvasLayout {
-        width,
-        height,
-        extra: object.into_fields(),
-    })
+    Ok(LayoutKind::Free { width, height })
 }
 
 fn parse_frame(value: Value, node: Id) -> Result<Frame, DocumentError> {
@@ -187,8 +229,8 @@ fn is_frame_size(size: f64) -> bool {
     size > 0.0 && size <= MAX_FRAME_SIZE
 }
 
-fn invalid_layout(message: &str) -> DocumentError {
-    DocumentError::new(ErrorCode::InvalidLayout, None, message)
+fn invalid_layout(node: Id, message: &str) -> DocumentError {
+    DocumentError::new(ErrorCode::InvalidLayout, Some(node), message)
 }
 
 fn invalid_frame(node: Id, message: &str) -> DocumentError {

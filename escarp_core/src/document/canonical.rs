@@ -6,10 +6,9 @@ use serde::{Serialize, Serializer, ser::SerializeMap};
 use serde_json::{Map, Value};
 
 use super::{
-    Breakpoint, CanvasLayout, DocumentError, ErrorCode, Id, Node, Source,
+    DocumentError, ErrorCode, Id, Node, Source,
     context::Context,
     fields::{Object, serialize_fields},
-    layout::parse_layouts,
     limits::MAX_NODES,
     node::parse_node,
     source::parse_sources,
@@ -23,7 +22,6 @@ pub struct Document {
     root: Id,
     nodes: BTreeMap<Id, Node>,
     sources: BTreeMap<Id, Source>,
-    layouts: BTreeMap<Breakpoint, CanvasLayout>,
     extra: Map<String, Value>,
 }
 
@@ -70,21 +68,12 @@ impl Document {
         &self.sources
     }
 
-    pub fn layouts(&self) -> &BTreeMap<Breakpoint, CanvasLayout> {
-        &self.layouts
-    }
-
     pub fn extra(&self) -> &Map<String, Value> {
         &self.extra
     }
 
     fn from_current_schema(mut object: Object) -> Result<Self, DocumentError> {
         let root = object.id("root")?;
-        let layouts = object
-            .take("layouts")
-            .map(parse_layouts)
-            .transpose()?
-            .unwrap_or_default();
         let sources = object
             .take("sources")
             .map(parse_sources)
@@ -95,7 +84,6 @@ impl Document {
             root,
             nodes,
             sources,
-            layouts,
             extra: object.into_fields(),
         };
         validate_structure(&document)?;
@@ -110,7 +98,6 @@ impl Serialize for Document {
         map.serialize_entry("root", &self.root)?;
         map.serialize_entry("nodes", &self.nodes)?;
         map.serialize_entry("sources", &self.sources)?;
-        map.serialize_entry("layouts", &self.layouts)?;
         serialize_fields(&mut map, &self.extra)?;
         map.end()
     }
