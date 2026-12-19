@@ -17,6 +17,7 @@ const RESERVED_USERNAMES: &[&str] = &[
     "null",
     "official",
     "postmaster",
+    "rhemon",
     "root",
     "security",
     "staff",
@@ -59,11 +60,16 @@ impl Username {
         if username.contains("..") {
             return Err(UsernameError::ConsecutivePeriods);
         }
-        if is_reserved_username(&username) {
-            return Err(UsernameError::Reserved);
-        }
 
         Ok(Self(username))
+    }
+
+    pub fn parse_for_registration(input: &str) -> Result<Self, UsernameError> {
+        let username = Self::parse(input)?;
+        if is_reserved_username(username.as_str()) {
+            return Err(UsernameError::Reserved);
+        }
+        Ok(username)
     }
 
     pub fn as_str(&self) -> &str {
@@ -152,24 +158,38 @@ mod tests {
             "Administrator",
             "system",
             "escarp",
+            "rhemon",
             "support",
             "api",
             "root",
         ] {
-            assert_eq!(Username::parse(input), Err(UsernameError::Reserved));
+            assert_eq!(
+                Username::parse_for_registration(input),
+                Err(UsernameError::Reserved)
+            );
         }
     }
 
     #[test]
     fn rejects_reserved_usernames_with_separators() {
-        for input in ["ad.min", "_root_", "e.s.c.a.r.p"] {
-            assert_eq!(Username::parse(input), Err(UsernameError::Reserved));
+        for input in ["ad.min", "_root_", "e.s.c.a.r.p", "rhe_mon"] {
+            assert_eq!(
+                Username::parse_for_registration(input),
+                Err(UsernameError::Reserved)
+            );
+        }
+    }
+
+    #[test]
+    fn parses_reserved_usernames_of_existing_accounts() {
+        for input in ["rhemon", "rhe.mon", "escarp"] {
+            assert_eq!(Username::parse(input).unwrap().as_str(), input);
         }
     }
 
     #[test]
     fn allows_usernames_containing_reserved_words() {
-        assert!(Username::parse("rootbeer").is_ok());
-        assert!(Username::parse("api_docs_fan").is_ok());
+        assert!(Username::parse_for_registration("rootbeer").is_ok());
+        assert!(Username::parse_for_registration("api_docs_fan").is_ok());
     }
 }

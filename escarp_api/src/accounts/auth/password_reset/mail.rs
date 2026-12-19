@@ -6,7 +6,7 @@ use crate::{
     mail::EmailMessage,
 };
 
-const SUBJECT: &str = "Reset your Escarp password";
+const SUBJECT: &str = "Reset your Rhemon password";
 
 pub(super) fn password_reset_message(
     issued: &IssuedPasswordReset,
@@ -22,7 +22,7 @@ pub(super) fn password_reset_message(
     let text = format!(
         "Hello {username},\n\
          \n\
-         We received a request to reset the password of your Escarp account.\n\
+         We received a request to reset the password of your Rhemon account.\n\
          Open the link below to choose a new password:\n\
          \n\
          {link}\n\
@@ -30,11 +30,11 @@ pub(super) fn password_reset_message(
          The link expires on {expires_at} and works only once. If you did not\n\
          request this, you can ignore this email. Your password stays unchanged.\n\
          \n\
-         Escarp\n"
+         Rhemon\n"
     );
     let html = render_action_email(&ActionEmail {
         username,
-        introduction: "We received a request to reset the password of your Escarp account.",
+        introduction: "We received a request to reset the password of your Rhemon account.",
         link: &link,
         action: "Choose a new password",
         note: &format!(

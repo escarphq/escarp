@@ -311,6 +311,20 @@ async fn grants_the_first_administrator_from_the_command_line(pool: PgPool) {
 }
 
 #[sqlx::test(migrations = "../migrations")]
+async fn grants_administrators_whose_username_became_reserved(pool: PgPool) {
+    let app = TestApp::new(pool);
+    app.register_verified("alice").await;
+    sqlx::query("UPDATE identities SET username = 'rhemon'")
+        .execute(&app.pool)
+        .await
+        .unwrap();
+
+    let grant = grant_administrator(&app.pool, "rhemon").await.unwrap();
+
+    assert!(grant.newly_assigned);
+}
+
+#[sqlx::test(migrations = "../migrations")]
 async fn grants_administrators_only_to_verified_accounts(pool: PgPool) {
     let app = TestApp::new(pool);
     app.register("penny").await;

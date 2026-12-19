@@ -1,6 +1,6 @@
 openapi: 3.1.0
 info:
-  title: Escarp API
+  title: Rhemon API
   version: v1
   license:
     name: AGPL-3.0-only
