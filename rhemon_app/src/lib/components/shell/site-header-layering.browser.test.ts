@@ -29,6 +29,20 @@ const OVERHANGING_SHAPE = '0198f2d0-0000-7000-8000-000000000003';
 const UPPER_SHAPE = '0198f2d0-0000-7000-8000-000000000004';
 const LOWER_SHAPE = '0198f2d0-0000-7000-8000-000000000005';
 
+vi.mock('$app/state', async (importOriginal) => ({
+	...(await importOriginal<typeof import('$app/state')>()),
+	page: {
+		data: {},
+		error: null,
+		form: null,
+		params: { slug: 'overhanging-shapes' },
+		route: { id: '/articles/[slug]' },
+		state: {},
+		status: 200,
+		url: new URL('https://rhemon.example/articles/overhanging-shapes')
+	}
+}));
+
 let mounted: Record<string, unknown> | undefined;
 
 function onEveryBreakpoint<Value>(value: Value): Record<Breakpoint, Value> {
