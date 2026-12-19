@@ -21,7 +21,7 @@ export function describeArticle(document: ArticleDocument): string {
 	return '';
 }
 
-function shortenDescription(text: string): string {
+export function shortenDescription(text: string): string {
 	const characters = Array.from(text);
 	if (characters.length <= DESCRIPTION_LENGTH) return text;
 	const shortened = characters.slice(0, DESCRIPTION_LENGTH - 1).join('');
