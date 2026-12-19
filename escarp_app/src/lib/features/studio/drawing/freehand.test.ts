@@ -4,7 +4,7 @@ import { describe, expect, it } from 'vitest';
 import type { PathPoint } from '#lib/features/documents/types.ts';
 import type { Point } from '../canvas/geometry.ts';
 import { fitFreehandPath } from './freehand.ts';
-import { distanceBetween, locateOnPath, measurePathBounds } from './path-geometry.ts';
+import { distanceBetween, measurePathBounds } from './path-geometry.ts';
 
 const TOLERANCE = 1.5;
 const CURVE_SAMPLES = 50;
@@ -19,13 +19,26 @@ function evaluateSegment(start: PathPoint, end: PathPoint, t: number): Point {
 	return { x: mix('x'), y: mix('y') };
 }
 
+function distanceToSegment(point: Point, start: Point, end: Point): number {
+	const x = end.x - start.x;
+	const y = end.y - start.y;
+	const squaredLength = x * x + y * y;
+	const t =
+		squaredLength === 0 ? 0 : ((point.x - start.x) * x + (point.y - start.y) * y) / squaredLength;
+	const reach = Math.min(Math.max(t, 0), 1);
+	return distanceBetween(point, { x: start.x + reach * x, y: start.y + reach * y });
+}
+
 function measureDeviation(samples: readonly Point[], path: readonly PathPoint[]): number {
-	const polyline = samples.map(({ x, y }) => ({ x, y }));
 	let deviation = 0;
 	for (let segment = 1; segment < path.length; segment += 1) {
 		for (let step = 0; step <= CURVE_SAMPLES; step += 1) {
 			const point = evaluateSegment(path[segment - 1], path[segment], step / CURVE_SAMPLES);
-			deviation = Math.max(deviation, locateOnPath(polyline, false, point)!.distance);
+			let nearest = Infinity;
+			for (let index = 1; index < samples.length; index += 1) {
+				nearest = Math.min(nearest, distanceToSegment(point, samples[index - 1], samples[index]));
+			}
+			deviation = Math.max(deviation, nearest);
 		}
 	}
 	return deviation;

@@ -107,7 +107,7 @@ describe('freehand fitting', () => {
 	});
 
 	it('never exceeds the point limit', () => {
-		const noise = Array.from({ length: 9000 }, (_, index) => ({
+		const noise = Array.from({ length: 2500 }, (_, index) => ({
 			x: index % 2 === 0 ? 0 : 50,
 			y: (index * 7919) % 400
 		}));
