@@ -19,6 +19,7 @@ type NodeComponents = {
 
 const NODE_COMPONENTS: NodeComponents = {
 	article: NodeChildren,
+	profile: NodeChildren,
 	section: Section,
 	group: Group,
 	heading: Heading,

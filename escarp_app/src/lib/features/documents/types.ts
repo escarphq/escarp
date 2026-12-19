@@ -130,6 +130,12 @@ export interface ArticleNode extends UnknownFields {
 	layouts?: Layouts;
 }
 
+export interface ProfileNode extends UnknownFields {
+	type: 'profile';
+	children: NodeId[];
+	layouts?: Layouts;
+}
+
 export interface SectionNode extends UnknownFields {
 	type: 'section';
 	children: NodeId[];
@@ -207,6 +213,7 @@ export interface PathNode extends UnknownFields {
 
 export type KnownNode =
 	| ArticleNode
+	| ProfileNode
 	| SectionNode
 	| GroupNode
 	| HeadingNode
@@ -218,7 +225,7 @@ export type KnownNode =
 
 export type KnownNodeType = KnownNode['type'];
 
-export type PlaceableNode = Exclude<KnownNode, ArticleNode | SectionNode>;
+export type PlaceableNode = Exclude<KnownNode, ArticleNode | ProfileNode | SectionNode>;
 
 export interface UnknownNode extends UnknownFields {
 	type: string;

@@ -17,7 +17,7 @@ export interface NodeStructure {
 	headingLevel: HeadingLevel | undefined;
 }
 
-const STRUCTURAL_TYPES: ReadonlySet<string> = new Set(['article', 'section']);
+const STRUCTURAL_TYPES: ReadonlySet<string> = new Set(['article', 'profile', 'section']);
 
 function listAncestors(tree: DocumentTree, id: NodeId): NodeId[] {
 	const parents = new Map<NodeId, NodeId>();

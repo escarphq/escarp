@@ -63,6 +63,20 @@ describe('listLayerRows', () => {
 		expect(byId.get('history')?.note).toBeUndefined();
 	});
 
+	it('labels a profile root by its title', () => {
+		const nodes = {
+			...document.nodes,
+			article: { type: 'profile', children: ['title', 'backdrop', 'history'] }
+		};
+		const profile = { ...document, nodes };
+		const [root] = listLayerRows(profile, buildDocumentTree(profile), 'canvas', {
+			collapsed: new Set(),
+			query: ''
+		});
+
+		expect(root).toMatchObject({ label: 'Granite', typeLabel: 'Profile', locked: true });
+	});
+
 	it('hides the descendants of collapsed containers', () => {
 		const rows = listLayerRows(document, tree, 'canvas', {
 			collapsed: new Set(['history']),

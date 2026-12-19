@@ -12,6 +12,7 @@ import Section from '@lucide/svelte/icons/section';
 import Shapes from '@lucide/svelte/icons/shapes';
 import Spline from '@lucide/svelte/icons/spline';
 import Square from '@lucide/svelte/icons/square';
+import UserRound from '@lucide/svelte/icons/user-round';
 import { listKnownBlocks, toPlainText } from '#lib/features/documents/content.ts';
 import { isShapeKind } from '#lib/features/documents/shapes.ts';
 import { isKnownNode } from '#lib/features/documents/tree.ts';
@@ -86,6 +87,13 @@ const ELEMENTS: ElementDefinitions = {
 	article: {
 		label: 'Article',
 		icon: BookOpenText,
+		placeable: false,
+		capabilities: { canvas: STRUCTURAL, simple: { editContent: false, delete: false } },
+		describe: () => ''
+	},
+	profile: {
+		label: 'Profile',
+		icon: UserRound,
 		placeable: false,
 		capabilities: { canvas: STRUCTURAL, simple: { editContent: false, delete: false } },
 		describe: () => ''

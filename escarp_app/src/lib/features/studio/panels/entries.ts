@@ -77,7 +77,7 @@ function labelLayer(
 			icon: HEADING_ICONS[level]
 		};
 	}
-	const container = node.type === 'article' || node.type === 'section';
+	const container = node.type === 'article' || node.type === 'profile' || node.type === 'section';
 	return {
 		label: container ? describeContainer(document, tree, id) : describeNode(node),
 		typeLabel: definition.label,
