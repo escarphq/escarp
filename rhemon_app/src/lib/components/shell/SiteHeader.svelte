@@ -80,7 +80,10 @@
 
 <style>
 	.site-header {
+		position: relative;
+		z-index: var(--layer-header);
 		border-block-end: var(--border-width-thin) solid var(--color-border);
+		background-color: var(--color-background);
 	}
 
 	.inner {
