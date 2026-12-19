@@ -44,7 +44,7 @@
 		session.finishTextEdit();
 		if (leaving || (!sync.unsaved && !media.uploads.unfinished)) return;
 		navigation.cancel();
-		if (navigation.type === 'leave') void sync.storeNow();
+		if (navigation.type === 'leave') sync.storeBeforeUnload();
 		else void saveAndLeave(navigation);
 	});
 
@@ -66,7 +66,7 @@
 
 	function handleVisibility() {
 		if (document.visibilityState === 'hidden') {
-			void sync.storeNow();
+			sync.storeBeforeUnload();
 			void sync.flush();
 		} else {
 			void resume();
@@ -93,7 +93,7 @@
 		media.store.keepPolling();
 	}}
 	onfocus={() => void resume()}
-	onpagehide={() => void sync.storeNow()}
+	onpagehide={() => sync.storeBeforeUnload()}
 />
 <svelte:document onvisibilitychange={handleVisibility} />
 
