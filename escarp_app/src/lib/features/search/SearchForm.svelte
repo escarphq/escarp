@@ -88,6 +88,7 @@
 
 	input {
 		flex: 1;
+		inline-size: 0;
 		min-inline-size: 0;
 		padding-inline: calc(var(--space-3) + var(--size-icon) + var(--space-2)) var(--space-3);
 		border: var(--border-width-thin) solid var(--color-control-border);
