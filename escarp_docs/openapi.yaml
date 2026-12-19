@@ -1233,6 +1233,105 @@ paths:
           $ref: "#/components/responses/NotModified"
         "404":
           $ref: "#/components/responses/NotFound"
+  /api/v1/search:
+    get:
+      operationId: searchArticles
+      summary: Search published articles
+      description: >
+        Searches the title, headings, body text, facts, captions and
+        alternative text of the current revision of every article. Drafts and
+        earlier revisions are never searched. No session is needed.
+
+
+        Every word of `q` must occur in the article. Upper and lower case,
+        accents and compatibility forms make no difference, and words are
+        separated by any character that is not a letter or digit. Words of at
+        least 3 characters also match the beginning of longer words; shorter
+        words must match completely, except at the beginning of a title. Text
+        in scripts without spaces between words, such as Chinese, Japanese and
+        Thai, is matched by character sequences. At most the first 16 distinct
+        words are used. A `q` that consists of symbols only is compared with
+        the beginning of titles.
+
+
+        Articles whose title equals `q` come first, then titles that start
+        with it, then titles that contain every word, then all other matches.
+        Within each group, articles are ordered by relevance and then by
+        identifier.
+
+
+        Results are limited, not exhaustive: very common words match more
+        articles than the search ranks, so there is no total count. Pass
+        `next_cursor` as `cursor` with the same `q` to request the following
+        page. An article that is updated while a client pages through the
+        results may be skipped or listed twice.
+      tags: [articles]
+      parameters:
+        - name: q
+          in: query
+          required: true
+          description: >
+            The search text. Leading and trailing whitespace is removed before
+            the length is counted in Unicode code points.
+          schema:
+            type: string
+            minLength: 1
+            maxLength: 200
+        - name: cursor
+          in: query
+          description: An opaque value returned as `next_cursor` for the same `q`.
+          schema:
+            type: string
+        - name: limit
+          in: query
+          schema:
+            type: integer
+            minimum: 1
+            maximum: 50
+            default: 20
+        - $ref: "#/components/parameters/IfNoneMatch"
+      responses:
+        "200":
+          description: A page of articles, which is empty when nothing matches.
+          headers:
+            Cache-Control:
+              $ref: "#/components/headers/PublicCacheControl"
+            ETag:
+              $ref: "#/components/headers/ETag"
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [articles, next_cursor]
+                properties:
+                  articles:
+                    type: array
+                    items:
+                      $ref: "#/components/schemas/ArticleSearchResult"
+                  next_cursor:
+                    type: [string, "null"]
+        "304":
+          $ref: "#/components/responses/NotModified"
+        "400":
+          description: >
+            Invalid query parameters. Codes: `invalid_query`, `invalid_search`
+            when `q` is missing, blank or too long, `invalid_cursor`,
+            `invalid_limit`.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+        "503":
+          description: >
+            Too many searches are running at once, or the search took too long.
+            Code: `service_busy`.
+          headers:
+            Retry-After:
+              $ref: "#/components/headers/RetryAfter"
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
   /api/v1/drafts:
     get:
       operationId: listDrafts
@@ -2715,6 +2814,37 @@ components:
           description: When the current revision was published.
         revision:
           $ref: "#/components/schemas/Revision"
+    ArticleSearchResult:
+      type: object
+      required: [id, slug, title, updated_at, excerpt]
+      properties:
+        id:
+          type: string
+          format: uuid
+        slug:
+          type: string
+        title:
+          type: string
+        updated_at:
+          type: string
+          format: date-time
+        excerpt:
+          type: array
+          description: >
+            Consecutive segments of a short excerpt of the body text, at most
+            about 200 characters, with an ellipsis wherever text was cut off.
+            The text is plain text, not HTML. Without a match in the body text
+            the excerpt is the beginning of the text; it is empty for articles
+            without body text.
+          items:
+            type: object
+            required: [text, match]
+            properties:
+              text:
+                type: string
+              match:
+                type: boolean
+                description: Whether the segment matches a word of `q`.
     Revision:
       type: object
       required: [id, parent_id, author, summary, created_at]
