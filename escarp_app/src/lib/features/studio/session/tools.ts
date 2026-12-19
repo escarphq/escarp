@@ -4,13 +4,16 @@ import Circle from '@lucide/svelte/icons/circle';
 import Hand from '@lucide/svelte/icons/hand';
 import ImageIcon from '@lucide/svelte/icons/image';
 import MousePointer2 from '@lucide/svelte/icons/mouse-pointer-2';
+import Pencil from '@lucide/svelte/icons/pencil';
+import PenTool from '@lucide/svelte/icons/pen-tool';
 import Square from '@lucide/svelte/icons/square';
 import Type from '@lucide/svelte/icons/type';
 import type { ShapeKind } from '#lib/features/documents/types.ts';
 import type { Shortcut } from '../core/commands.ts';
+import type { DrawingToolId } from '../drawing/drawing.svelte.ts';
 import type { StudioIcon } from '../ui/icon.ts';
 
-export type ToolId = 'select' | 'hand' | 'text' | 'image' | 'rectangle' | 'ellipse';
+export type ToolId = 'select' | 'hand' | 'text' | 'image' | 'rectangle' | 'ellipse' | DrawingToolId;
 
 export interface ToolDefinition {
 	id: ToolId;
@@ -18,6 +21,7 @@ export interface ToolDefinition {
 	icon: StudioIcon;
 	shortcut: Shortcut;
 	shape?: ShapeKind;
+	drawing?: DrawingToolId;
 	unavailableReason?: string;
 }
 
@@ -41,7 +45,15 @@ export const TOOLS: readonly ToolDefinition[] = [
 		shortcut: { key: 'r' },
 		shape: 'rectangle'
 	},
-	{ id: 'ellipse', label: 'Ellipse', icon: Circle, shortcut: { key: 'o' }, shape: 'ellipse' }
+	{ id: 'ellipse', label: 'Ellipse', icon: Circle, shortcut: { key: 'o' }, shape: 'ellipse' },
+	{ id: 'pen', label: 'Pen', icon: PenTool, shortcut: { key: 'p' }, drawing: 'pen' },
+	{
+		id: 'pencil',
+		label: 'Pencil',
+		icon: Pencil,
+		shortcut: { key: 'p', shift: true },
+		drawing: 'pencil'
+	}
 ];
 
 export function findTool(id: ToolId): ToolDefinition {

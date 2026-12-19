@@ -4,7 +4,6 @@ import type { StudioSession } from '../session/studio-session.svelte.ts';
 import { separator, type MenuAction, type MenuDefinition, type MenuEntry } from '../ui/menu.ts';
 
 export const CLIPBOARD_REASON = 'Copy and paste arrive with the clipboard format for documents.';
-export const DUPLICATE_REASON = 'Duplicating arrives with the clipboard format for documents.';
 
 export function commandEntry(
 	session: StudioSession,
@@ -41,10 +40,6 @@ export function listClipboardEntries(session: StudioSession): MenuAction[] {
 		unavailable('copy', 'Copy', CLIPBOARD_REASON, modShortcut(session, 'C')),
 		unavailable('paste', 'Paste', CLIPBOARD_REASON, modShortcut(session, 'V'))
 	];
-}
-
-export function duplicateEntry(session: StudioSession): MenuAction {
-	return unavailable('duplicate', 'Duplicate', DUPLICATE_REASON, modShortcut(session, 'D'));
 }
 
 export function listGroupEntries(session: StudioSession): MenuAction[] {
@@ -104,7 +99,7 @@ export function createMenus(session: StudioSession, navigation: MenuNavigation):
 				entry('edit-text'),
 				separator('edit-3'),
 				...listClipboardEntries(session),
-				duplicateEntry(session),
+				entry('duplicate'),
 				entry('delete'),
 				separator('edit-2'),
 				entry('select-all'),

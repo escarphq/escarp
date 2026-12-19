@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 
-import { resolveShapeFill } from '#lib/features/documents/shapes.ts';
+import { resolveColor } from '#lib/features/documents/colors.ts';
 
 export interface FillParts {
 	color: string;
@@ -20,7 +20,7 @@ const SHORT_HEX_PATTERN = /^#?([0-9a-f])([0-9a-f])([0-9a-f])$/i;
 const HEX_PATTERN = /^#?([0-9a-f]{6}|[0-9a-f]{8})$/i;
 
 export function splitFill(fill: unknown): FillParts | undefined {
-	const resolved = resolveShapeFill(fill)?.toLowerCase();
+	const resolved = resolveColor(fill)?.toLowerCase();
 	if (resolved === undefined) return undefined;
 	const color = resolved.slice(0, COLOR_LENGTH);
 	const alpha = resolved.slice(COLOR_LENGTH);

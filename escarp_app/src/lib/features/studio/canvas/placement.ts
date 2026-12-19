@@ -15,7 +15,11 @@ import {
 	type Operation,
 	type Transaction
 } from '#lib/features/documents/operations.ts';
-import { buildDocumentTree, type DocumentTree } from '#lib/features/documents/tree.ts';
+import {
+	buildDocumentTree,
+	isDecorative,
+	type DocumentTree
+} from '#lib/features/documents/tree.ts';
 import type {
 	ArticleDocument,
 	Breakpoint,
@@ -118,7 +122,7 @@ function resolveColumn(
 	const frames = listFrames(document, container, layout);
 	const [titleId] = container.members;
 	const anchor =
-		frames.find(({ id }) => id === titleId) ?? frames.find(({ node }) => node.type !== 'shape');
+		frames.find(({ id }) => id === titleId) ?? frames.find(({ node }) => !isDecorative(node));
 	if (!anchor) {
 		return { x: PLACEMENT_GAP, width: Math.max(layout.width - 2 * PLACEMENT_GAP, 1) };
 	}

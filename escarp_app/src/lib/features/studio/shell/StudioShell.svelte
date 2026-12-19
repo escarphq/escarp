@@ -23,7 +23,7 @@
 	import ToolRail from './ToolRail.svelte';
 
 	const session = getStudioSession();
-	const { commands, interaction } = session;
+	const { commands, drawing, interaction } = session;
 
 	onMount(() => session.restoreTheme());
 
@@ -41,6 +41,10 @@
 		}
 		if (event.key === 'Enter' && isActivatable(event.target)) return;
 		if (event.key === 'Escape' && interaction.cancel()) {
+			event.preventDefault();
+			return;
+		}
+		if (drawing.handleKey(event)) {
 			event.preventDefault();
 			return;
 		}

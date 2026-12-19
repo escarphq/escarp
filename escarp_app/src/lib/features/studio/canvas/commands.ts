@@ -6,7 +6,9 @@ import {
 	collectMovableFrames,
 	deleteSelection,
 	addAutoLayoutToSelection,
+	describeDuplicateSelectionBlocker,
 	describeGroupSelectionBlocker,
+	duplicateSelection,
 	describeUngroupSelectionBlocker,
 	groupSelection,
 	insertShape,
@@ -90,6 +92,14 @@ export function createCanvasCommands(editor: CanvasEditor): Command[] {
 			shortcuts: [{ key: 'delete' }, { key: 'backspace' }],
 			isAvailable: () => editor.editable && listDeletableIds(editor).length > 0,
 			run: () => deleteSelection(editor)
+		},
+		{
+			id: 'duplicate',
+			label: 'Duplicate',
+			shortcuts: [{ key: 'd', mod: true }],
+			isAvailable: () => describeDuplicateSelectionBlocker(editor) === undefined,
+			unavailableReason: () => describeDuplicateSelectionBlocker(editor),
+			run: () => duplicateSelection(editor)
 		},
 		{
 			id: 'select-all',

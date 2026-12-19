@@ -2,6 +2,7 @@
 <script lang="ts">
 	import Minus from '@lucide/svelte/icons/minus';
 	import Plus from '@lucide/svelte/icons/plus';
+	import type { DrawingToolId } from '../drawing/drawing.svelte.ts';
 	import { resolveElement } from '../elements/registry.ts';
 	import { BREAKPOINT_LABELS, getStudioSession } from '../session/studio-session.svelte.ts';
 	import { findTool } from '../session/tools.ts';
@@ -12,9 +13,15 @@
 	import ChecksButton from './ChecksButton.svelte';
 
 	const session = getStudioSession();
-	const { editor } = session;
+	const { editor, drawing } = session;
 
 	const PERCENT = 100;
+	const DRAWING_HINTS: Readonly<Record<DrawingToolId, string>> = {
+		pencil: 'Drag to draw. Press Esc to stop drawing.',
+		pen: 'Click to add points, drag to curve. Click the first point to close, press Enter to finish.'
+	};
+	const EDIT_PATH_HINT =
+		'Drag points and handles. Click the path to add a point. Press Esc to finish.';
 
 	const selectionText = $derived.by(() => {
 		const ids = editor.selectedIds;
@@ -34,7 +41,10 @@
 			return { text: 'Editing text. Press Esc to finish.', informative: true };
 		}
 		if (session.textNotice) return { text: session.textNotice, informative: true };
+		if (drawing.notice) return { text: drawing.notice, informative: true };
+		if (drawing.editPath) return { text: EDIT_PATH_HINT, informative: true };
 		const tool = findTool(session.tool);
+		if (tool.drawing) return { text: DRAWING_HINTS[tool.drawing], informative: true };
 		if (tool.shape) {
 			return {
 				text: `Click on the canvas to place a ${tool.label.toLowerCase()}.`,

@@ -3,7 +3,7 @@
 	import { getStudioSession, type ContextMenuRequest } from '../session/studio-session.svelte.ts';
 	import MenuList from '../ui/MenuList.svelte';
 	import { separator, type MenuEntry } from '../ui/menu.ts';
-	import { commandEntry, duplicateEntry, listClipboardEntries, listGroupEntries } from './menus.ts';
+	import { commandEntry, listClipboardEntries, listGroupEntries } from './menus.ts';
 
 	interface Props {
 		request: ContextMenuRequest;
@@ -33,7 +33,7 @@
 		}
 		return [
 			...clipboard,
-			duplicateEntry(session),
+			entry('duplicate'),
 			separator('element-1'),
 			entry('layer-front'),
 			entry('layer-forward'),

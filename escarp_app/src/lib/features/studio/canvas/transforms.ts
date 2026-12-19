@@ -31,7 +31,7 @@ export function translateFrames(
 	);
 }
 
-function findTopZ(document: ArticleDocument, breakpoint: Breakpoint): number {
+export function findTopZ(document: ArticleDocument, breakpoint: Breakpoint): number {
 	let top = -1;
 	for (const node of Object.values(document.nodes)) {
 		const frame = (node.frames as Frames | undefined)?.[breakpoint];

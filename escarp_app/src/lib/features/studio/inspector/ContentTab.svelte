@@ -12,6 +12,7 @@
 	import InspectorNotice from './InspectorNotice.svelte';
 	import IssuesSection from './IssuesSection.svelte';
 	import { listPlannedContent } from './planned.ts';
+	import PathContent from './PathContent.svelte';
 	import PlannedSection from './PlannedSection.svelte';
 	import { resolveSelectionKind } from './selection-kind.ts';
 	import SelectionHeader from './SelectionHeader.svelte';
@@ -57,6 +58,9 @@
 	{:else if kind === 'facts'}
 		<FactsPreview {node} />
 		<CitationsSection {node} hideWhenEmpty />
+		<StructureSection {id} />
+	{:else if kind === 'path'}
+		<PathContent {id} {node} />
 		<StructureSection {id} />
 	{:else if kind === 'shape'}
 		<InspectorNotice
