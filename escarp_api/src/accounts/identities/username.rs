@@ -17,6 +17,7 @@ const RESERVED_USERNAMES: &[&str] = &[
     "null",
     "official",
     "postmaster",
+    "rhemon",
     "root",
     "security",
     "staff",
@@ -152,6 +153,7 @@ mod tests {
             "Administrator",
             "system",
             "escarp",
+            "rhemon",
             "support",
             "api",
             "root",
@@ -162,7 +164,7 @@ mod tests {
 
     #[test]
     fn rejects_reserved_usernames_with_separators() {
-        for input in ["ad.min", "_root_", "e.s.c.a.r.p"] {
+        for input in ["ad.min", "_root_", "e.s.c.a.r.p", "rhe_mon"] {
             assert_eq!(Username::parse(input), Err(UsernameError::Reserved));
         }
     }

@@ -75,18 +75,18 @@ impl Badge {
 
     pub fn description(self) -> &'static str {
         match self {
-            Self::Staff => "Member of the Escarp team.",
-            Self::Moderator => "Moderates content and discussions on Escarp.",
+            Self::Staff => "Member of the Rhemon team.",
+            Self::Moderator => "Moderates content and discussions on Rhemon.",
             Self::Bot => "Automated account operated by a developer.",
-            Self::FoundingContributor => "Contributed to Escarp before its public launch.",
-            Self::SummitPioneer => "Supported Escarp Summit as one of its first members.",
+            Self::FoundingContributor => "Contributed to Rhemon before its public launch.",
+            Self::SummitPioneer => "Supported Rhemon Summit as one of its first members.",
             Self::DistinguishedContributor => {
                 "Recognized by the community for exceptional contributions."
             }
             Self::StudioCreator => "Recognized for outstanding article designs made in Studio.",
-            Self::WidgetDeveloper => "Develops widgets for Escarp articles.",
-            Self::Translator => "Helps translate Escarp into other languages.",
-            Self::Summit => "Supports Escarp as a member of Escarp Summit.",
+            Self::WidgetDeveloper => "Develops widgets for Rhemon articles.",
+            Self::Translator => "Helps translate Rhemon into other languages.",
+            Self::Summit => "Supports Rhemon as a member of Rhemon Summit.",
         }
     }
 

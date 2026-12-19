@@ -21,7 +21,7 @@ pub(super) fn render_action_email(email: &ActionEmail<'_>) -> String {
          font-family:system-ui,-apple-system,'Segoe UI',sans-serif;line-height:1.5\">\n\
          <div style=\"max-width:520px;margin:0 auto;padding:32px;background:#ffffff;\
          border-radius:12px\">\n\
-         <p style=\"margin:0 0 24px;font-size:20px;font-weight:700;color:#c2410c\">Escarp</p>\n\
+         <p style=\"margin:0 0 24px;font-size:20px;font-weight:700;color:#c2410c\">Rhemon</p>\n\
          <p>Hello {username},</p>\n\
          <p>{introduction}</p>\n\
          <p style=\"margin:24px 0\"><a href=\"{link}\" style=\"display:inline-block;\

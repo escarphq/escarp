@@ -16,7 +16,7 @@ use crate::{
     mail::{EmailMessage, Mailer, SendEmailError},
 };
 
-const SUBJECT: &str = "Confirm your email address for Escarp";
+const SUBJECT: &str = "Confirm your email address for Rhemon";
 
 #[derive(Debug, Clone)]
 pub struct VerificationEmailSettings {
@@ -65,25 +65,25 @@ fn verification_message(issued: &IssuedEmailVerification, public_app_url: &str) 
     let text = format!(
         "Hello {username},\n\
          \n\
-         Please confirm the email address of your new Escarp account. Open the\n\
+         Please confirm the email address of your new Rhemon account. Open the\n\
          link below and select \"Confirm email address\":\n\
          \n\
          {link}\n\
          \n\
-         The link expires on {expires_at}. If you did not create an Escarp\n\
+         The link expires on {expires_at}. If you did not create a Rhemon\n\
          account, you can ignore this email. The unconfirmed account will be\n\
          removed automatically.\n\
          \n\
-         Escarp\n"
+         Rhemon\n"
     );
 
     let html = render_action_email(&ActionEmail {
         username,
-        introduction: "Please confirm the email address of your new Escarp account.",
+        introduction: "Please confirm the email address of your new Rhemon account.",
         link: &link,
         action: "Confirm email address",
         note: &format!(
-            "The link expires on {expires_at}. If you did not create an Escarp account, you can \
+            "The link expires on {expires_at}. If you did not create a Rhemon account, you can \
              ignore this email. The unconfirmed account will be removed automatically."
         ),
     });

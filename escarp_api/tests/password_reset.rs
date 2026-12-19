@@ -81,7 +81,7 @@ impl Outbox {
         fs::read_dir(&self.directory)
             .unwrap()
             .map(|entry| fs::read_to_string(entry.unwrap().path()).unwrap())
-            .filter(|message| message.contains("Subject: Reset your Escarp password"))
+            .filter(|message| message.contains("Subject: Reset your Rhemon password"))
             .collect()
     }
 

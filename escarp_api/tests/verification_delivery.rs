@@ -168,7 +168,7 @@ async fn sends_a_link_that_confirms_the_account(pool: PgPool) {
     assert_eq!(messages.len(), 1);
     let message = &decode_quoted_printable(&messages[0]);
     assert!(message.contains("To: Jane@Example.com"));
-    assert!(message.contains("Subject: Confirm your email address for Escarp"));
+    assert!(message.contains("Subject: Confirm your email address for Rhemon"));
     assert!(message.contains("Hello jane,"));
     assert!(message.contains(&format!("{APP_URL}/verify-email#token=")));
     assert!(message.contains(r#"<a href="https://escarp.test/verify-email#token="#));

@@ -1104,7 +1104,7 @@ async fn exposes_only_public_profile_data(pool: PgPool) {
                 {
                     "id": "moderator",
                     "name": "Moderator",
-                    "description": "Moderates content and discussions on Escarp.",
+                    "description": "Moderates content and discussions on Rhemon.",
                     "category": "official",
                     "shown_with_name": true,
                 },
