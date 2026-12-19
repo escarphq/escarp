@@ -11,9 +11,10 @@
 
 	interface Props {
 		mediaId: AssetId;
+		onclose: () => void;
 	}
 
-	let { mediaId }: Props = $props();
+	let { mediaId, onclose }: Props = $props();
 
 	const session = getStudioSession();
 	const { store } = session.media;
@@ -41,12 +42,7 @@
 	}
 </script>
 
-<Dialog
-	bind:element={dialog}
-	title="Release image for publication"
-	locked={busy}
-	onclose={() => (session.mediaDialog = undefined)}
->
+<Dialog bind:element={dialog} title="Release image for publication" locked={busy} {onclose}>
 	{#if media}
 		<div class="image">
 			<span class="preview"><MediaThumbnail src={findThumbnail(media)} /></span>

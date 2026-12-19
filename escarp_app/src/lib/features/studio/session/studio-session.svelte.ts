@@ -269,6 +269,10 @@ export class StudioSession {
 		this.#showAssets(mediaId);
 	}
 
+	closeMediaDialog(request: MediaDialogRequest) {
+		if (this.mediaDialog === request) this.mediaDialog = undefined;
+	}
+
 	#showAssets(mediaId: AssetId | undefined) {
 		this.panels.leftOpen = true;
 		this.panels.leftTab = 'assets';

@@ -136,11 +136,10 @@
 	{#if session.publishOpen}
 		<PublishDialog />
 	{/if}
-	{#if session.mediaDialog?.kind === 'release'}
-		<ReleaseDialog mediaId={session.mediaDialog.mediaId} />
-	{:else if session.mediaDialog?.kind === 'delete'}
-		<DeleteMediaDialog mediaId={session.mediaDialog.mediaId} />
-	{/if}
+	{#each session.mediaDialog ? [session.mediaDialog] : [] as request (request)}
+		{@const MediaDialog = request.kind === 'release' ? ReleaseDialog : DeleteMediaDialog}
+		<MediaDialog mediaId={request.mediaId} onclose={() => session.closeMediaDialog(request)} />
+	{/each}
 	{#if session.draftDecisionOpen && session.sync.pause}
 		<DraftDecisionDialog pause={session.sync.pause} />
 	{/if}

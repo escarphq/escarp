@@ -13,6 +13,7 @@
 
 	interface Props {
 		mediaId: AssetId;
+		onclose: () => void;
 	}
 
 	interface DraftLink {
@@ -20,7 +21,7 @@
 		title: string;
 	}
 
-	let { mediaId }: Props = $props();
+	let { mediaId, onclose }: Props = $props();
 
 	const session = getStudioSession();
 	const { editor, sync } = session;
@@ -65,12 +66,7 @@
 	}
 </script>
 
-<Dialog
-	bind:element={dialog}
-	title="Delete image"
-	locked={busy}
-	onclose={() => (session.mediaDialog = undefined)}
->
+<Dialog bind:element={dialog} title="Delete image" locked={busy} {onclose}>
 	{#if usedHere}
 		<p class="notice" role="status">
 			This document uses the image. Remove it from the document before you delete it.
