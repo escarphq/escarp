@@ -11,6 +11,7 @@ use std::{
 };
 
 use axum::http::Uri;
+use url::{Host, Url};
 
 use crate::{accounts::RecipientHashKey, client_ip::TrustedProxies};
 
@@ -61,6 +62,8 @@ const DEFAULT_MEDIA_ACCOUNT_UPLOAD_CONCURRENCY: u32 = 2;
 const DEFAULT_MEDIA_PROCESSING_CONCURRENCY: usize = 1;
 const DEFAULT_MEDIA_UPLOAD_TIMEOUT_SECONDS: u64 = 300;
 const DEFAULT_MEDIA_CLEANUP_INTERVAL_SECONDS: u64 = 600;
+const DEFAULT_OPENSEARCH_INDEX_PREFIX: &str = "escarp";
+const MAX_OPENSEARCH_INDEX_PREFIX_LENGTH: usize = 50;
 const SECONDS_PER_HOUR: u64 = 3600;
 
 pub struct Config {
@@ -75,6 +78,7 @@ pub struct Config {
     pub drafts: DraftConfig,
     pub media: MediaConfig,
     pub media_storage: MediaStorageConfig,
+    pub search: SearchConfig,
     pub mail: MailConfig,
 }
 
@@ -251,6 +255,23 @@ pub struct S3StorageConfig {
     pub virtual_hosted_style: bool,
 }
 
+pub enum SearchConfig {
+    Disabled,
+    OpenSearch(OpenSearchConfig),
+}
+
+pub struct OpenSearchConfig {
+    pub url: Url,
+    pub credentials: Option<OpenSearchCredentials>,
+    pub ca_certificate: Option<PathBuf>,
+    pub index_prefix: String,
+}
+
+pub struct OpenSearchCredentials {
+    pub username: String,
+    pub password: String,
+}
+
 pub struct MailConfig {
     pub transport: MailTransportConfig,
     pub sender: Option<String>,
@@ -332,6 +353,7 @@ impl Config {
             drafts: DraftConfig::from_lookup(&lookup)?,
             media: MediaConfig::from_lookup(&lookup)?,
             media_storage: MediaStorageConfig::from_lookup(&lookup)?,
+            search: SearchConfig::from_lookup(&lookup)?,
             mail: MailConfig::from_lookup(&lookup)?,
         };
         let mail_enabled = !matches!(config.mail.transport, MailTransportConfig::Disabled);
@@ -879,6 +901,108 @@ impl S3StorageConfig {
     }
 }
 
+impl SearchConfig {
+    fn from_lookup(lookup: &impl Fn(&str) -> Option<String>) -> Result<Self, ConfigError> {
+        match lookup("ESCARP_SEARCH_PROVIDER").as_deref() {
+            None | Some("disabled") => Ok(Self::Disabled),
+            Some("opensearch") => OpenSearchConfig::from_lookup(lookup).map(Self::OpenSearch),
+            Some(other) => Err(ConfigError::InvalidValue {
+                name: "ESCARP_SEARCH_PROVIDER",
+                reason: format!("expected `disabled` or `opensearch`, got `{other}`"),
+            }),
+        }
+    }
+}
+
+impl OpenSearchConfig {
+    fn from_lookup(lookup: &impl Fn(&str) -> Option<String>) -> Result<Self, ConfigError> {
+        let url = lookup("ESCARP_OPENSEARCH_URL")
+            .ok_or(ConfigError::MissingValue("ESCARP_OPENSEARCH_URL"))?;
+        let url = parse_opensearch_url(&url)?;
+        let credentials = match (
+            lookup("ESCARP_OPENSEARCH_USERNAME"),
+            lookup("ESCARP_OPENSEARCH_PASSWORD"),
+        ) {
+            (None, None) => None,
+            (Some(username), Some(password)) => Some(OpenSearchCredentials { username, password }),
+            (None, Some(_)) => {
+                return Err(ConfigError::MissingValue("ESCARP_OPENSEARCH_USERNAME"));
+            }
+            (Some(_), None) => {
+                return Err(ConfigError::MissingValue("ESCARP_OPENSEARCH_PASSWORD"));
+            }
+        };
+        if credentials.is_some() && url.scheme() != "https" && !is_loopback_url(&url) {
+            return Err(ConfigError::InvalidValue {
+                name: "ESCARP_OPENSEARCH_URL",
+                reason: "must use https when credentials are configured".to_owned(),
+            });
+        }
+        let index_prefix = lookup("ESCARP_OPENSEARCH_INDEX_PREFIX")
+            .unwrap_or_else(|| DEFAULT_OPENSEARCH_INDEX_PREFIX.to_owned());
+        if !is_valid_index_prefix(&index_prefix) {
+            return Err(ConfigError::InvalidValue {
+                name: "ESCARP_OPENSEARCH_INDEX_PREFIX",
+                reason: format!(
+                    "must start with a lowercase letter or digit, contain only lowercase letters, \
+                     digits, `-` and `_`, and have at most {MAX_OPENSEARCH_INDEX_PREFIX_LENGTH} \
+                     characters"
+                ),
+            });
+        }
+        Ok(Self {
+            url,
+            credentials,
+            ca_certificate: lookup("ESCARP_OPENSEARCH_CA_CERTIFICATE_FILE").map(PathBuf::from),
+            index_prefix,
+        })
+    }
+}
+
+fn parse_opensearch_url(value: &str) -> Result<Url, ConfigError> {
+    let invalid = |reason: &str| ConfigError::InvalidValue {
+        name: "ESCARP_OPENSEARCH_URL",
+        reason: reason.to_owned(),
+    };
+    let mut url = Url::parse(value).map_err(|_| invalid("must be an http or https URL"))?;
+    if !matches!(url.scheme(), "http" | "https") {
+        return Err(invalid("must be an http or https URL"));
+    }
+    if !url.username().is_empty() || url.password().is_some() {
+        return Err(invalid(
+            "must not contain credentials; use ESCARP_OPENSEARCH_USERNAME and \
+             ESCARP_OPENSEARCH_PASSWORD",
+        ));
+    }
+    if url.query().is_some() || url.fragment().is_some() {
+        return Err(invalid("must not contain a query or fragment"));
+    }
+    if !url.path().ends_with('/') {
+        let path = format!("{}/", url.path());
+        url.set_path(&path);
+    }
+    Ok(url)
+}
+
+fn is_loopback_url(url: &Url) -> bool {
+    match url.host() {
+        Some(Host::Domain(host)) => host == "localhost",
+        Some(Host::Ipv4(address)) => address.is_loopback(),
+        Some(Host::Ipv6(address)) => address.is_loopback(),
+        None => false,
+    }
+}
+
+fn is_valid_index_prefix(prefix: &str) -> bool {
+    let is_alphanumeric =
+        |character: char| character.is_ascii_lowercase() || character.is_ascii_digit();
+    prefix.len() <= MAX_OPENSEARCH_INDEX_PREFIX_LENGTH
+        && prefix.starts_with(is_alphanumeric)
+        && prefix
+            .chars()
+            .all(|character| is_alphanumeric(character) || matches!(character, '-' | '_'))
+}
+
 impl DatabaseConfig {
     fn from_lookup(lookup: &impl Fn(&str) -> Option<String>) -> Result<Self, ConfigError> {
         let url = lookup("DATABASE_URL").ok_or(ConfigError::MissingValue("DATABASE_URL"))?;
@@ -1413,6 +1537,92 @@ mod tests {
             result,
             Err(ConfigError::MissingValue("ESCARP_MEDIA_S3_ACCESS_KEY_ID"))
         ));
+    }
+
+    #[test]
+    fn reads_opensearch_settings() {
+        let default = config_from(&[DATABASE_URL]).unwrap();
+        assert!(matches!(default.search, SearchConfig::Disabled));
+
+        let config = config_from(&[
+            DATABASE_URL,
+            ("ESCARP_SEARCH_PROVIDER", "opensearch"),
+            (
+                "ESCARP_OPENSEARCH_URL",
+                "https://search.example.org:9200/cluster",
+            ),
+            ("ESCARP_OPENSEARCH_USERNAME", "escarp"),
+            ("ESCARP_OPENSEARCH_PASSWORD", "secret"),
+            ("ESCARP_OPENSEARCH_CA_CERTIFICATE_FILE", "/run/ca.pem"),
+            ("ESCARP_OPENSEARCH_INDEX_PREFIX", "wiki-1"),
+        ])
+        .unwrap();
+        let SearchConfig::OpenSearch(search) = config.search else {
+            panic!("expected OpenSearch");
+        };
+        assert_eq!(
+            search.url.as_str(),
+            "https://search.example.org:9200/cluster/"
+        );
+        let credentials = search.credentials.unwrap();
+        assert_eq!(credentials.username, "escarp");
+        assert_eq!(credentials.password, "secret");
+        assert_eq!(search.ca_certificate, Some(PathBuf::from("/run/ca.pem")));
+        assert_eq!(search.index_prefix, "wiki-1");
+    }
+
+    #[test]
+    fn sends_opensearch_credentials_only_over_https_or_loopback() {
+        for (url, allowed) in [
+            ("https://search.example.org", true),
+            ("http://127.0.0.1:9200", true),
+            ("http://localhost:9200", true),
+            ("http://[::1]:9200", true),
+            ("http://opensearch:9200", false),
+            ("http://localhost.example.org", false),
+            ("http://10.0.0.2:9200", false),
+        ] {
+            let result = config_from(&[
+                DATABASE_URL,
+                ("ESCARP_SEARCH_PROVIDER", "opensearch"),
+                ("ESCARP_OPENSEARCH_URL", url),
+                ("ESCARP_OPENSEARCH_USERNAME", "escarp"),
+                ("ESCARP_OPENSEARCH_PASSWORD", "secret"),
+            ]);
+            assert_eq!(result.is_ok(), allowed, "{url}");
+        }
+    }
+
+    #[test]
+    fn rejects_invalid_opensearch_settings() {
+        let complete = [
+            DATABASE_URL,
+            ("ESCARP_SEARCH_PROVIDER", "opensearch"),
+            ("ESCARP_OPENSEARCH_URL", "http://opensearch:9200"),
+        ];
+        assert!(config_from(&complete).is_ok());
+        assert!(config_from(&complete[..2]).is_err());
+        for (name, value) in [
+            ("ESCARP_SEARCH_PROVIDER", "postgres"),
+            ("ESCARP_OPENSEARCH_URL", "opensearch:9200"),
+            ("ESCARP_OPENSEARCH_URL", "https://escarp:secret@example.org"),
+            ("ESCARP_OPENSEARCH_URL", "https://example.org/?pretty"),
+            ("ESCARP_OPENSEARCH_USERNAME", "escarp"),
+            ("ESCARP_OPENSEARCH_PASSWORD", "secret"),
+            ("ESCARP_OPENSEARCH_INDEX_PREFIX", ""),
+            ("ESCARP_OPENSEARCH_INDEX_PREFIX", "-escarp"),
+            ("ESCARP_OPENSEARCH_INDEX_PREFIX", "Escarp"),
+            ("ESCARP_OPENSEARCH_INDEX_PREFIX", "escarp*"),
+        ] {
+            let mut variables: Vec<_> = complete
+                .into_iter()
+                .filter(|(existing, _)| *existing != name)
+                .collect();
+            variables.push((name, value));
+            let result = config_from(&variables);
+            assert!(result.is_err(), "{name}={value}");
+            assert!(!result.err().unwrap().to_string().contains("secret"));
+        }
     }
 
     #[test]

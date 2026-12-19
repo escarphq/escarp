@@ -4,6 +4,20 @@ use std::collections::HashSet;
 
 use super::{Block, BlockKind, Document, Id, Inline, InlineKind, Node, NodeKind};
 
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum PassageRole {
+    Title,
+    Heading,
+    Body,
+    AlternativeText,
+}
+
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct TextPassage {
+    pub role: PassageRole,
+    pub text: String,
+}
+
 pub struct ReadingOrder<'a> {
     document: &'a Document,
     pending: Vec<Id>,
@@ -29,21 +43,30 @@ impl<'a> Iterator for ReadingOrder<'a> {
 
 impl Document {
     pub fn title_text(&self) -> String {
-        let heading = self
-            .node(self.root())
-            .and_then(|root| root.children().first())
-            .and_then(|&heading| self.node(heading));
-        let Some(NodeKind::Heading { content }) = heading.map(|heading| &heading.kind) else {
-            return String::new();
-        };
-        let text: String = content
-            .iter()
-            .filter_map(|inline| match &inline.kind {
-                InlineKind::Text { text, .. } => Some(text.as_str()),
-                _ => None,
-            })
-            .collect();
-        text.trim().to_owned()
+        match self.title_heading().map(|(_, node)| &node.kind) {
+            Some(NodeKind::Heading { content }) => plain_text(content).trim().to_owned(),
+            _ => String::new(),
+        }
+    }
+
+    pub fn text_passages(&self) -> Vec<TextPassage> {
+        let title = self.title_heading().map(|(id, _)| id);
+        let mut passages = Vec::new();
+        for (id, node) in self.reading_order() {
+            let heading_role = if Some(id) == title {
+                PassageRole::Title
+            } else {
+                PassageRole::Heading
+            };
+            collect_passages(node, heading_role, &mut passages);
+        }
+        passages.retain(|passage| !passage.text.trim().is_empty());
+        passages
+    }
+
+    fn title_heading(&self) -> Option<(Id, &Node)> {
+        let &id = self.node(self.root())?.children().first()?;
+        Some((id, self.node(id)?))
     }
 
     pub fn reading_order(&self) -> ReadingOrder<'_> {
@@ -71,6 +94,41 @@ impl Document {
         }
         cited
     }
+}
+
+fn collect_passages(node: &Node, heading_role: PassageRole, passages: &mut Vec<TextPassage>) {
+    let mut push = |role, text| passages.push(TextPassage { role, text });
+    match &node.kind {
+        NodeKind::Heading { content } => push(heading_role, plain_text(content)),
+        NodeKind::Facts { entries } => {
+            for entry in entries {
+                let label = plain_text(&entry.label);
+                let value = plain_text(&entry.value);
+                push(
+                    PassageRole::Body,
+                    format!("{}: {}", label.trim(), value.trim()),
+                );
+            }
+        }
+        kind => {
+            if let NodeKind::Figure { alt, .. } = kind {
+                push(PassageRole::AlternativeText, alt.clone());
+            }
+            for content in inline_contents(node) {
+                push(PassageRole::Body, plain_text(content));
+            }
+        }
+    }
+}
+
+fn plain_text(content: &[Inline]) -> String {
+    content
+        .iter()
+        .filter_map(|inline| match &inline.kind {
+            InlineKind::Text { text, .. } => Some(text.as_str()),
+            _ => None,
+        })
+        .collect()
 }
 
 fn inline_contents(node: &Node) -> Vec<&[Inline]> {

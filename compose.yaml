@@ -17,6 +17,29 @@ services:
       timeout: 5s
       retries: 10
 
+  opensearch:
+    image: opensearchproject/opensearch:3.10.1
+    environment:
+      discovery.type: single-node
+      DISABLE_INSTALL_DEMO_CONFIG: "true"
+      DISABLE_PERFORMANCE_ANALYZER_AGENT_CLI: "true"
+      DISABLE_SECURITY_PLUGIN: "true"
+      OPENSEARCH_JAVA_OPTS: -Xms${ESCARP_OPENSEARCH_HEAP:-512m} -Xmx${ESCARP_OPENSEARCH_HEAP:-512m}
+      search.insights.top_queries.cpu.enabled: "false"
+      search.insights.top_queries.exporter.type: none
+      search.insights.top_queries.latency.enabled: "false"
+      search.insights.top_queries.memory.enabled: "false"
+    networks:
+      - search
+    volumes:
+      - opensearch-data:/usr/share/opensearch/data
+    healthcheck:
+      test: ["CMD-SHELL", "curl --fail --silent 'http://localhost:9200/_cluster/health?wait_for_status=yellow&timeout=3s'"]
+      interval: 10s
+      timeout: 5s
+      retries: 10
+      start_period: 60s
+
   api:
     build:
       context: .
@@ -24,11 +47,16 @@ services:
     environment:
       DATABASE_URL: postgres://${POSTGRES_USER:-escarp}:${POSTGRES_PASSWORD:-escarp}@postgres:5432/${POSTGRES_DB:-escarp}
       ESCARP_LOG_FORMAT: text
+      ESCARP_OPENSEARCH_URL: http://opensearch:9200
       ESCARP_PUBLIC_APP_URL: http://localhost:${ESCARP_APP_PORT:-3000}
+      ESCARP_SEARCH_PROVIDER: opensearch
       ESCARP_TRUSTED_PROXIES: 10.0.0.0/8, 172.16.0.0/12, 192.168.0.0/16
       RUST_LOG: ${RUST_LOG:-info}
     volumes:
       - media-data:/var/lib/escarp/media
+    networks:
+      - default
+      - search
     depends_on:
       postgres:
         condition: service_healthy
@@ -51,6 +79,11 @@ services:
       - api
       - app
 
+networks:
+  search:
+    internal: true
+
 volumes:
   postgres-data:
   media-data:
+  opensearch-data:
