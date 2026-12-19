@@ -4,7 +4,7 @@ import { describe, expect, it } from 'vitest';
 import { applyTransaction } from '#lib/features/documents/operations.ts';
 import type { ArticleDocument, PathNode, PathPoint } from '#lib/features/documents/types.ts';
 import { describeDuplicateBlocker, duplicateNodes } from '../canvas/duplicate.ts';
-import { groupNodesWithAutoLayout } from '../canvas/grouping.ts';
+import { groupNodesWithAutoLayout, ungroupNodes } from '../canvas/grouping.ts';
 import {
 	createPathNode,
 	DEFAULT_STROKE,
@@ -141,5 +141,66 @@ describe('path nodes', () => {
 		expect(copied.nodes['copy-1']).toEqual(document.nodes.path);
 		expect(describeDuplicateBlocker(document, ['group'])).toBeUndefined();
 		expect(describeDuplicateBlocker(document, ['text'])).toBeDefined();
+	});
+
+	it('keeps the stacking order of duplicated elements on every canvas', () => {
+		const place = (wide: number, compact: number): PathNode => {
+			const node = createPath();
+			node.frames!.wide!.z = wide;
+			node.frames!.compact!.z = compact;
+			return node;
+		};
+		const document = createDocument({ first: place(5, 1), second: place(2, 4) });
+		let next = 0;
+		const operations = duplicateNodes(document, ['first', 'second'], () => `copy-${next++}`);
+		const { nodes } = applyTransaction(document, { label: 'Duplicate', operations }).document;
+		const [first, second] = [nodes['copy-0'] as PathNode, nodes['copy-1'] as PathNode];
+
+		expect([second.frames!.wide!.z, first.frames!.wide!.z]).toEqual([6, 7]);
+		expect([first.frames!.compact!.z, second.frames!.compact!.z]).toEqual([5, 6]);
+	});
+
+	it('refuses copies beyond the point limit of a document', () => {
+		const points = Array.from({ length: 2000 }, (_, index) => ({ x: index, y: 0 }));
+		const full = { ...createPath(), points };
+		const paths: ArticleDocument['nodes'] = {};
+		for (let index = 0; index < 24; index += 1) paths[`path-${index}`] = full;
+		const document = createDocument(paths);
+
+		expect(describeDuplicateBlocker(document, ['path-0'])).toBeUndefined();
+		expect(describeDuplicateBlocker(document, ['path-0', 'path-1'])).toMatch(/limit/);
+	});
+
+	it('keeps the size of drawings when an auto layout group is dissolved', () => {
+		const document = createDocument({
+			group: {
+				type: 'group',
+				children: ['small', 'large'],
+				layouts: {
+					wide: { mode: 'auto', direction: 'column', gap: 0, padding: 0, align: 'start' }
+				},
+				frames: {
+					wide: { x: 20, y: 30, width: 300, height: 240, z: 0 },
+					compact: { x: 0, y: 0, width: 90, height: 80, z: 0 }
+				}
+			}
+		});
+		const line = {
+			type: 'path',
+			points: [
+				{ x: 0, y: 0 },
+				{ x: 10, y: 10 }
+			]
+		};
+		document.nodes.small = { ...line, width: 100, height: 40 };
+		document.nodes.large = { ...line, width: 600, height: 120 };
+		const operations = ungroupNodes(document, ['group']);
+		const { nodes } = applyTransaction(document, { label: 'Ungroup', operations }).document;
+
+		expect((nodes.small as PathNode).frames).toMatchObject({
+			wide: { x: 20, y: 30, width: 100, height: 40 },
+			compact: { width: 90, height: 36 }
+		});
+		expect((nodes.large as PathNode).frames!.wide).toMatchObject({ width: 300, height: 60 });
 	});
 });
