@@ -6,6 +6,7 @@
 	import ArticleReader from '#lib/features/articles/ArticleReader.svelte';
 	import { formatRevisionDate } from '#lib/features/articles/format.ts';
 	import { describeArticle } from '#lib/features/articles/metadata.ts';
+	import ProfileLink from '#lib/features/profiles/ProfileLink.svelte';
 	import InlineMessage from '#lib/i18n/InlineMessage.svelte';
 	import { m } from '#lib/paraglide/messages.js';
 	import type { PageProps } from './$types';
@@ -15,9 +16,10 @@
 	const article = $derived(data.article);
 	const articlePath = $derived(resolve('/articles/[slug]', { slug: article.slug }));
 
-	function describeLastEdit(date: string): string {
-		const author = article.revision.author?.username;
-		return author ? m.article_last_edited_by({ date, author }) : m.article_last_edited({ date });
+	function describeLastEdit(date: string, author: string): string {
+		return article.revision.author
+			? m.article_last_edited_by({ date, author })
+			: m.article_last_edited({ date });
 	}
 </script>
 
@@ -36,6 +38,11 @@
 					<time datetime={article.revision.createdAt}>
 						{formatRevisionDate(article.revision.createdAt)}
 					</time>
+					{#snippet second()}
+						{#if article.revision.author}
+							<ProfileLink username={article.revision.author.username} />
+						{/if}
+					{/snippet}
 				</InlineMessage>
 				<a href={resolve('/articles/[slug]/history', { slug: article.slug })}>
 					{m.article_view_history()}
