@@ -4,7 +4,7 @@
 
 mod common;
 
-use std::{fs, net::SocketAddr, path::PathBuf, time::Duration};
+use std::{fs, net::SocketAddr, path::PathBuf, sync::LazyLock, time::Duration};
 
 use axum::{
     Router,
@@ -38,9 +38,6 @@ use tower::ServiceExt;
 use uuid::Uuid;
 
 const CLIENT: &str = "198.51.100.7";
-const PASSWORD: &str = "correct horse battery staple";
-const NEW_PASSWORD: &str = "a completely different passphrase";
-const OTHER_PASSWORD: &str = "yet another long passphrase";
 const EMAIL: &str = "jane@example.com";
 const APP_URL: &str = "https://escarp.test";
 const UNLIMITED_REQUESTS: u32 = 1_000;
@@ -48,6 +45,15 @@ const WINDOW: Duration = Duration::from_secs(3600);
 const WAIT_LIMIT: Duration = Duration::from_secs(30);
 const REQUEST_PATH: &str = "/api/v1/auth/password-reset/request";
 const CONFIRM_PATH: &str = "/api/v1/auth/password-reset/confirm";
+
+static PASSWORD: LazyLock<String> = LazyLock::new(generate_password);
+static NEW_PASSWORD: LazyLock<String> = LazyLock::new(generate_password);
+static OTHER_PASSWORD: LazyLock<String> = LazyLock::new(generate_password);
+static THIRD_PASSWORD: LazyLock<String> = LazyLock::new(generate_password);
+
+fn generate_password() -> String {
+    Uuid::now_v7().to_string()
+}
 
 struct Outbox {
     directory: PathBuf,
@@ -208,7 +214,7 @@ impl TestApp {
     }
 
     async fn register(&self, username: &str, email: &str) {
-        let body = json!({ "username": username, "email": email, "password": PASSWORD });
+        let body = json!({ "username": username, "email": email, "password": *PASSWORD });
         let response = self.post("/api/v1/auth/register", &body).await;
         assert_eq!(response.status, StatusCode::ACCEPTED);
     }
@@ -321,8 +327,8 @@ async fn resets_the_password_through_the_emailed_link(pool: PgPool) {
     let outbox = Outbox::new();
     let app = TestApp::new(&pool, &unlimited_config(), Some(outbox.mailer()));
     app.register_verified("jane", "Jane@Example.com").await;
-    let session = session_cookie(&app.log_in(PASSWORD).await);
-    app.log_in(PASSWORD).await;
+    let session = session_cookie(&app.log_in(&PASSWORD).await);
+    app.log_in(&PASSWORD).await;
 
     let requested = app.request_reset("JANE@example.com").await;
     let messages = outbox.wait_for_reset_messages(1).await;
@@ -337,7 +343,7 @@ async fn resets_the_password_through_the_emailed_link(pool: PgPool) {
             CLIENT,
             CONFIRM_PATH,
             &[(COOKIE.as_str(), &session)],
-            &json!({ "token": token, "new_password": NEW_PASSWORD }),
+            &json!({ "token": token, "new_password": *NEW_PASSWORD }),
         )
         .await;
 
@@ -360,10 +366,10 @@ async fn resets_the_password_through_the_emailed_link(pool: PgPool) {
         .await;
     assert_eq!(account.status, StatusCode::UNAUTHORIZED);
     assert_eq!(
-        app.log_in(PASSWORD).await.error_code(),
+        app.log_in(&PASSWORD).await.error_code(),
         "invalid_credentials"
     );
-    assert_eq!(app.log_in(NEW_PASSWORD).await.status, StatusCode::OK);
+    assert_eq!(app.log_in(&NEW_PASSWORD).await.status, StatusCode::OK);
 }
 
 #[sqlx::test(migrations = "../migrations")]
@@ -429,7 +435,7 @@ async fn rejects_malformed_unknown_expired_and_used_tokens(pool: PgPool) {
     app.register_verified("jane", EMAIL).await;
     let used = app.issue_token().await;
     assert_eq!(
-        app.confirm_reset(&used, NEW_PASSWORD).await.status,
+        app.confirm_reset(&used, &NEW_PASSWORD).await.status,
         StatusCode::OK
     );
     let expired = app.issue_token().await;
@@ -439,13 +445,13 @@ async fn rejects_malformed_unknown_expired_and_used_tokens(pool: PgPool) {
         .unwrap();
 
     for token in ["not-a-token", &"0".repeat(64), &used, &expired] {
-        let response = app.confirm_reset(token, OTHER_PASSWORD).await;
+        let response = app.confirm_reset(token, &OTHER_PASSWORD).await;
 
         assert_eq!(response.status, StatusCode::BAD_REQUEST, "{token}");
         assert_eq!(response.error_code(), "invalid_token");
         assert!(!response.body.to_string().contains(token));
     }
-    assert_eq!(app.log_in(NEW_PASSWORD).await.status, StatusCode::OK);
+    assert_eq!(app.log_in(&NEW_PASSWORD).await.status, StatusCode::OK);
 }
 
 #[sqlx::test(migrations = "../migrations")]
@@ -458,7 +464,7 @@ async fn rejects_tokens_whose_address_is_no_longer_verified(pool: PgPool) {
         .await
         .unwrap();
 
-    let response = app.confirm_reset(&token, NEW_PASSWORD).await;
+    let response = app.confirm_reset(&token, &NEW_PASSWORD).await;
 
     assert_eq!(response.error_code(), "invalid_token");
 }
@@ -474,7 +480,7 @@ async fn invalid_input_keeps_the_token_usable(pool: PgPool) {
     let missing = app.post(CONFIRM_PATH, &json!({ "token": token })).await;
     let invalid_email = app.request_reset("not-an-email").await;
     let missing_email = app.post(REQUEST_PATH, &json!({})).await;
-    let confirmed = app.confirm_reset(&token, NEW_PASSWORD).await;
+    let confirmed = app.confirm_reset(&token, &NEW_PASSWORD).await;
 
     assert_eq!(short.error_code(), "invalid_password");
     assert_eq!(long.error_code(), "invalid_password");
@@ -492,15 +498,15 @@ async fn applies_exactly_one_of_several_concurrent_resets(pool: PgPool) {
     let second = app.issue_token().await;
 
     let responses = tokio::join!(
-        app.confirm_reset(&first, NEW_PASSWORD),
-        app.confirm_reset(&first, OTHER_PASSWORD),
-        app.confirm_reset(&second, "a third long passphrase"),
+        app.confirm_reset(&first, &NEW_PASSWORD),
+        app.confirm_reset(&first, &OTHER_PASSWORD),
+        app.confirm_reset(&second, &THIRD_PASSWORD),
     );
 
     let results = [
-        (responses.0, NEW_PASSWORD),
-        (responses.1, OTHER_PASSWORD),
-        (responses.2, "a third long passphrase"),
+        (responses.0, NEW_PASSWORD.as_str()),
+        (responses.1, OTHER_PASSWORD.as_str()),
+        (responses.2, THIRD_PASSWORD.as_str()),
     ];
     let (applied, rejected): (Vec<_>, Vec<_>) = results
         .iter()
@@ -518,13 +524,13 @@ async fn a_reset_only_affects_its_own_account(pool: PgPool) {
     let app = TestApp::without_mail(&pool);
     app.register_verified("jane", EMAIL).await;
     app.register_verified("john", "john@example.com").await;
-    let johns_login = json!({ "identifier": "john", "password": PASSWORD });
+    let johns_login = json!({ "identifier": "john", "password": *PASSWORD });
     app.post("/api/v1/auth/login", &johns_login).await;
     let token = app.issue_token().await;
     assert!(request(&pool, EMAIL).await);
     assert!(request(&pool, "john@example.com").await);
 
-    let confirmed = app.confirm_reset(&token, NEW_PASSWORD).await;
+    let confirmed = app.confirm_reset(&token, &NEW_PASSWORD).await;
 
     assert_eq!(confirmed.status, StatusCode::OK);
     assert_eq!(app.count("requests").await, 1);
@@ -539,7 +545,7 @@ async fn a_password_change_invalidates_tokens_and_queued_requests(pool: PgPool) 
     app.register_verified("jane", EMAIL).await;
     let token = app.issue_token().await;
     assert!(request(&pool, EMAIL).await);
-    let login = app.log_in(PASSWORD).await;
+    let login = app.log_in(&PASSWORD).await;
     let csrf_token = login.body["csrf_token"].as_str().unwrap();
 
     let changed = app
@@ -551,15 +557,15 @@ async fn a_password_change_invalidates_tokens_and_queued_requests(pool: PgPool) 
                 (COOKIE.as_str(), &session_cookie(&login)),
                 ("x-csrf-token", csrf_token),
             ],
-            &json!({ "current_password": PASSWORD, "new_password": NEW_PASSWORD }),
+            &json!({ "current_password": *PASSWORD, "new_password": *NEW_PASSWORD }),
         )
         .await;
-    let reset = app.confirm_reset(&token, OTHER_PASSWORD).await;
+    let reset = app.confirm_reset(&token, &OTHER_PASSWORD).await;
 
     assert_eq!(changed.status, StatusCode::OK);
     assert_eq!(reset.error_code(), "invalid_token");
     assert_eq!(app.count("requests").await, 0);
-    assert_eq!(app.log_in(NEW_PASSWORD).await.status, StatusCode::OK);
+    assert_eq!(app.log_in(&NEW_PASSWORD).await.status, StatusCode::OK);
 }
 
 #[sqlx::test(migrations = "../migrations")]
@@ -607,7 +613,7 @@ async fn a_delivery_overtaken_by_a_password_change_issues_no_token(pool: PgPool)
 async fn rolls_back_completely_when_a_reset_fails(pool: PgPool) {
     let app = TestApp::without_mail(&pool);
     app.register_verified("jane", EMAIL).await;
-    app.log_in(PASSWORD).await;
+    app.log_in(&PASSWORD).await;
     let token = app.issue_token().await;
     sqlx::raw_sql(
         "CREATE FUNCTION fail_session_deletion() RETURNS trigger LANGUAGE plpgsql
@@ -619,13 +625,13 @@ async fn rolls_back_completely_when_a_reset_fails(pool: PgPool) {
     .await
     .unwrap();
 
-    let failed = app.confirm_reset(&token, NEW_PASSWORD).await;
-    let old_password = app.log_in(PASSWORD).await;
+    let failed = app.confirm_reset(&token, &NEW_PASSWORD).await;
+    let old_password = app.log_in(&PASSWORD).await;
     sqlx::raw_sql("DROP TRIGGER fail_session_deletion ON sessions")
         .execute(&pool)
         .await
         .unwrap();
-    let repeated = app.confirm_reset(&token, NEW_PASSWORD).await;
+    let repeated = app.confirm_reset(&token, &NEW_PASSWORD).await;
 
     assert_eq!(failed.status, StatusCode::INTERNAL_SERVER_ERROR);
     assert!(!failed.body.to_string().contains("sessions"));
@@ -646,12 +652,14 @@ async fn limits_requests_and_confirmations_per_client(pool: PgPool) {
     for _ in 0..2 {
         assert_eq!(app.request_reset(EMAIL).await.status, StatusCode::ACCEPTED);
         assert_eq!(
-            app.confirm_reset(&unknown_token, NEW_PASSWORD).await.status,
+            app.confirm_reset(&unknown_token, &NEW_PASSWORD)
+                .await
+                .status,
             StatusCode::BAD_REQUEST
         );
     }
     let limited_request = app.request_reset(EMAIL).await;
-    let limited_confirmation = app.confirm_reset(&unknown_token, NEW_PASSWORD).await;
+    let limited_confirmation = app.confirm_reset(&unknown_token, &NEW_PASSWORD).await;
     let other_client = app
         .send(
             Method::POST,
@@ -743,7 +751,7 @@ async fn retries_failed_deliveries_and_allows_a_new_request_after_giving_up(pool
     assert_eq!(recovered.sent, 1);
     let token = token_from(&outbox.reset_messages()[0]);
     assert_eq!(
-        app.confirm_reset(&token, NEW_PASSWORD).await.status,
+        app.confirm_reset(&token, &NEW_PASSWORD).await.status,
         StatusCode::OK
     );
 }

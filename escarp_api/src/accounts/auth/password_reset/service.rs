@@ -165,8 +165,6 @@ mod tests {
     use super::*;
     use crate::accounts::{Registration, register_user};
 
-    const PASSWORD: &str = "correct horse battery staple";
-
     #[test]
     fn redacts_debug_output() {
         let token = PasswordResetToken::generate().unwrap();
@@ -177,8 +175,13 @@ mod tests {
     #[sqlx::test(migrations = "../migrations")]
     async fn hashes_only_for_valid_tokens_and_keeps_them_when_hashing_is_busy(pool: PgPool) {
         let hasher = PasswordHasher::new(NonZeroUsize::MIN, 0, Duration::from_secs(30));
-        let registration =
-            Registration::parse("jane", None, "jane@example.com", PASSWORD.to_owned()).unwrap();
+        let registration = Registration::parse(
+            "jane",
+            None,
+            "jane@example.com",
+            generate_secret_token().unwrap(),
+        )
+        .unwrap();
         let user_id = register_user(&pool, &hasher, registration, TOKEN_VALIDITY)
             .await
             .unwrap();
@@ -200,7 +203,7 @@ mod tests {
         .await
         .unwrap();
         let unknown = PasswordResetToken::generate().unwrap();
-        let new_password = || Password::parse("a completely different passphrase".to_owned());
+        let new_password = || Password::parse(generate_secret_token().unwrap());
 
         let occupied = hasher.occupy_all_capacity();
         let unknown = reset_password(&pool, &hasher, &unknown, new_password().unwrap()).await;
