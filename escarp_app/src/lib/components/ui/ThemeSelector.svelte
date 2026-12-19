@@ -1,7 +1,10 @@
 <!-- SPDX-License-Identifier: AGPL-3.0-only -->
 <script lang="ts">
-	import { Monitor, Moon, Sun } from '@lucide/svelte';
+	import Monitor from '@lucide/svelte/icons/monitor';
+	import Moon from '@lucide/svelte/icons/moon';
+	import Sun from '@lucide/svelte/icons/sun';
 	import type { Component } from 'svelte';
+	import { m } from '#lib/paraglide/messages.js';
 	import { THEME_PREFERENCES, type ThemePreference } from '#lib/styles/theme.ts';
 
 	interface Props {
@@ -12,14 +15,14 @@
 	}
 
 	interface ThemeOption {
-		label: string;
+		label: () => string;
 		icon: Component<{ class?: string; 'aria-hidden'?: boolean | 'true' | 'false' }>;
 	}
 
 	const THEME_OPTIONS: Record<ThemePreference, ThemeOption> = {
-		system: { label: 'System', icon: Monitor },
-		light: { label: 'Light', icon: Sun },
-		dark: { label: 'Dark', icon: Moon }
+		system: { label: m.theme_system, icon: Monitor },
+		light: { label: m.theme_light, icon: Sun },
+		dark: { label: m.theme_dark, icon: Moon }
 	};
 
 	const name = $props.id();
@@ -27,7 +30,7 @@
 	let {
 		value = $bindable('system'),
 		onchange,
-		label = 'Theme',
+		label = m.theme_label(),
 		showLabels = false
 	}: Props = $props();
 
@@ -43,7 +46,7 @@
 		{@const { label: optionLabel, icon: Icon } = THEME_OPTIONS[preference]}
 		<label
 			class={['option', { labelled: showLabels }]}
-			title={showLabels ? undefined : optionLabel}
+			title={showLabels ? undefined : optionLabel()}
 		>
 			<input
 				type="radio"
@@ -53,7 +56,7 @@
 				onchange={() => selectTheme(preference)}
 			/>
 			<Icon class="option-icon" aria-hidden="true" />
-			<span class={{ 'visually-hidden': !showLabels }}>{optionLabel}</span>
+			<span class={{ 'visually-hidden': !showLabels }}>{optionLabel()}</span>
 		</label>
 	{/each}
 </fieldset>
