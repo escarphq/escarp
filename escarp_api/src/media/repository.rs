@@ -631,8 +631,11 @@ pub(super) async fn publish_media(
     sqlx::query(
         "UPDATE media
          SET visibility = 'public', published_at = now(), updated_at = now()
-         WHERE id = ANY($1) AND visibility = 'unpublished' AND status = 'ready'
-           AND released_at IS NOT NULL",
+         WHERE id = ANY($1) AND status = 'ready' AND released_at IS NOT NULL
+           AND (visibility = 'unpublished' OR NOT EXISTS (
+               SELECT 1 FROM article_revision_media
+               WHERE article_revision_media.media_id = media.id
+           ))",
     )
     .bind(ids)
     .execute(connection)

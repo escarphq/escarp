@@ -1086,8 +1086,8 @@ paths:
             `invalid_document`, `missing_frame` or `invalid_text`. Document
             errors carry the offending node or object in `details.location`
             when known. `unavailable_media` means a figure references media
-            that does not exist, is not published and not owned by the
-            author, or was removed; `details.media_id` names it.
+            that does not exist, was removed, or belongs to another account
+            and is not used by an article; `details.media_id` names it.
           content:
             application/json:
               schema:
@@ -3222,7 +3222,9 @@ components:
           type: [string, "null"]
           format: date-time
           description: >
-            When the media last became public. Null while it is unpublished.
+            When the media last became public, or when an article first used
+            it if it was already public as an avatar. Null while it is
+            unpublished.
         variants:
           type: array
           description: Empty until the media is ready.

@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 
-use sqlx::PgPool;
+use sqlx::{PgConnection, PgPool};
 use uuid::Uuid;
 
 use super::{
@@ -14,7 +14,7 @@ use crate::{
         badges::{PublicBadge, list_held_badges},
     },
     media::{
-        FindMediaError, MediaId, MediaReferenceError, find_media, publish_replacing_media,
+        FindMediaError, MediaId, MediaReferenceError, find_visible_media, publish_replacing_media,
         unpublish_unused_media, variant_views,
     },
 };
@@ -56,8 +56,9 @@ pub(super) async fn find_own_profile(
     db: &PgPool,
     identity: IdentityId,
 ) -> Result<Option<OwnProfile>, sqlx::Error> {
-    match repository::find_own_profile(db, identity).await? {
-        Some(row) => own_profile(db, row).await.map(Some),
+    let mut connection = db.acquire().await?;
+    match repository::find_own_profile(&mut connection, identity).await? {
+        Some(row) => own_profile(&mut connection, row).await.map(Some),
         None => Ok(None),
     }
 }
@@ -84,23 +85,25 @@ pub(super) async fn update_own_profile(
     if let (Some(_), Some(replaced)) = (changes.avatar, current.avatar) {
         unpublish_unused_media(&mut transaction, &[replaced]).await?;
     }
+    let profile = own_profile(&mut transaction, row).await?;
     transaction.commit().await?;
-    Ok(own_profile(db, row).await?)
+    Ok(profile)
 }
 
 pub(super) async fn find_public_user(
     db: &PgPool,
     username: &Username,
 ) -> Result<Option<PublicUser>, sqlx::Error> {
-    let Some(row) = repository::find_public_user(db, username).await? else {
+    let mut connection = db.acquire().await?;
+    let Some(row) = repository::find_public_user(&mut connection, username).await? else {
         return Ok(None);
     };
     let Some(kind) = IdentityKind::parse(&row.kind) else {
         return Ok(None);
     };
-    let badges = list_held_badges(db, row.id, kind).await?;
+    let badges = list_held_badges(&mut *connection, row.id, kind).await?;
     Ok(Some(PublicUser {
-        avatar: find_avatar(db, row.avatar_media_id).await?,
+        avatar: find_avatar(&mut connection, row.avatar_media_id).await?,
         username: row.username,
         display_name: row.display_name,
         biography: row.biography,
@@ -109,9 +112,12 @@ pub(super) async fn find_public_user(
     }))
 }
 
-async fn own_profile(db: &PgPool, row: OwnProfileRow) -> Result<OwnProfile, sqlx::Error> {
+async fn own_profile(
+    connection: &mut PgConnection,
+    row: OwnProfileRow,
+) -> Result<OwnProfile, sqlx::Error> {
     Ok(OwnProfile {
-        avatar: find_avatar(db, row.avatar_media_id).await?,
+        avatar: find_avatar(connection, row.avatar_media_id).await?,
         username: row.username,
         display_name: row.display_name,
         biography: row.biography,
@@ -119,11 +125,14 @@ async fn own_profile(db: &PgPool, row: OwnProfileRow) -> Result<OwnProfile, sqlx
     })
 }
 
-async fn find_avatar(db: &PgPool, media_id: Option<Uuid>) -> Result<Option<Avatar>, sqlx::Error> {
+async fn find_avatar(
+    connection: &mut PgConnection,
+    media_id: Option<Uuid>,
+) -> Result<Option<Avatar>, sqlx::Error> {
     let Some(media_id) = media_id else {
         return Ok(None);
     };
-    match find_media(db, MediaId::from(media_id), None).await {
+    match find_visible_media(connection, MediaId::from(media_id), None).await {
         Ok(media) => Ok(Some(Avatar {
             media_id: media.id,
             attribution: media.attribution,

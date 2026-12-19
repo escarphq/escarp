@@ -38,7 +38,7 @@ pub async fn find_public_profile_by_username(
 }
 
 pub(super) async fn find_own_profile(
-    pool: &PgPool,
+    connection: &mut PgConnection,
     identity_id: IdentityId,
 ) -> Result<Option<OwnProfileRow>, sqlx::Error> {
     sqlx::query_as(
@@ -49,7 +49,7 @@ pub(super) async fn find_own_profile(
          WHERE profiles.identity_id = $1",
     )
     .bind(identity_id)
-    .fetch_optional(pool)
+    .fetch_optional(connection)
     .await
 }
 
@@ -95,7 +95,7 @@ pub(super) async fn update_profile(
 }
 
 pub(super) async fn find_public_user(
-    pool: &PgPool,
+    connection: &mut PgConnection,
     username: &Username,
 ) -> Result<Option<PublicUserRow>, sqlx::Error> {
     sqlx::query_as(
@@ -115,6 +115,6 @@ pub(super) async fn find_public_user(
                     AND users.verification_deadline IS NULL))",
     )
     .bind(username.as_str())
-    .fetch_optional(pool)
+    .fetch_optional(connection)
     .await
 }
