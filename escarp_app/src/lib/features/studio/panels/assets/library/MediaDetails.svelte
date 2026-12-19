@@ -31,7 +31,7 @@
 		loading: 'Loading image…',
 		unavailable: 'The image could not be loaded.',
 		missing: 'This image does not exist or is not available to you.',
-		removed: 'This image was removed from Escarp.'
+		removed: 'This image was removed from Rhemon.'
 	} as const;
 
 	let { id, onback }: Props = $props();

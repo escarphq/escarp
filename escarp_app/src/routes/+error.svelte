@@ -37,7 +37,7 @@
 			<RetryButton />
 		{/if}
 		<a href={resolve('/')}>{m.common_go_home()}</a>
-		<a href={resolve('/search')}>{m.common_search_escarp()}</a>
+		<a href={resolve('/search')}>{m.common_search_site()}</a>
 	</p>
 </PageLayout>
 

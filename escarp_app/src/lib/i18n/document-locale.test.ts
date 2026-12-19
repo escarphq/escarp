@@ -16,14 +16,14 @@ const documentElement = { lang: 'de' };
 vi.stubGlobal('document', {
 	documentElement,
 	get cookie() {
-		return 'escarp-locale=ar';
+		return 'rhemon-locale=ar';
 	},
 	set cookie(value: string) {
 		writtenCookies.push(value);
 	}
 });
 vi.stubGlobal('window', {
-	location: { href: 'https://escarp.example/', protocol: 'https:', reload }
+	location: { href: 'https://rhemon.example/', protocol: 'https:', reload }
 });
 
 const { adoptDocumentLocale } = await import('./document-locale.ts');
@@ -68,7 +68,7 @@ describe('adoptDocumentLocale', () => {
 		await runtime.setLocale('en');
 
 		expect(writtenCookies).toEqual([
-			'escarp-locale=en; path=/; max-age=34560000; samesite=lax; secure'
+			'rhemon-locale=en; path=/; max-age=34560000; samesite=lax; secure'
 		]);
 		expect(reload).toHaveBeenCalledOnce();
 	});

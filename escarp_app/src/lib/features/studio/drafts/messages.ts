@@ -41,16 +41,16 @@ const PAUSES: Readonly<Record<SyncPause['kind'], PauseDescription>> = {
 	},
 	published: {
 		label: 'Already published',
-		detail: 'This draft was published elsewhere. Your later changes are not saved to Escarp.'
+		detail: 'This draft was published elsewhere. Your later changes are not saved to Rhemon.'
 	},
 	missing: {
 		label: 'Draft deleted',
-		detail: 'The saved draft no longer exists. Your changes are not saved to Escarp.'
+		detail: 'The saved draft no longer exists. Your changes are not saved to Rhemon.'
 	},
 	unsupported: {
 		label: 'Unsupported format',
 		detail:
-			'This Escarp server cannot read the format of the document. Nothing is saved or overwritten.'
+			'This Rhemon server cannot read the format of the document. Nothing is saved or overwritten.'
 	}
 };
 
@@ -72,7 +72,7 @@ const DOCUMENT_PROBLEMS: Readonly<Record<string, string>> = {
 	invalid_citation: 'A citation is not valid.',
 	invalid_source: 'A source is not valid.',
 	invalid_path: 'A drawing is not valid.',
-	limit_exceeded: 'The document is larger than Escarp allows.',
+	limit_exceeded: 'The document is larger than Rhemon allows.',
 	unknown_content:
 		'The document contains an element that this server does not know. It was kept, but it cannot be published.',
 	unavailable_media: 'An image was removed, does not exist or is not available to you.',
@@ -108,18 +108,18 @@ export function isDocumentProblem(failure: ApiFailure): boolean {
 }
 
 export function describeFailure(failure: ApiFailure): string {
-	if (failure.kind === 'unreachable') return 'Escarp could not be reached.';
+	if (failure.kind === 'unreachable') return 'Rhemon could not be reached.';
 	const { code, status, retryAfterSeconds } = failure;
 	if (code === 'rate_limited') {
 		return `You reached a limit for saving or publishing. Try again ${describeRetryDelay(retryAfterSeconds)}.`;
 	}
-	if (code === 'service_busy') return 'Escarp is handling a lot of requests right now.';
+	if (code === 'service_busy') return 'Rhemon is handling a lot of requests right now.';
 	if (code === 'draft_quota_exceeded') return describeQuota(failure);
 	if (status === PAYLOAD_TOO_LARGE) return 'The document is too large to be saved.';
 	return (
 		FAILURES[code] ??
 		DOCUMENT_PROBLEMS[code] ??
-		`Escarp did not accept the document (${code.replaceAll('_', ' ')}).`
+		`Rhemon did not accept the document (${code.replaceAll('_', ' ')}).`
 	);
 }
 

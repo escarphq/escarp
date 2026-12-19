@@ -7,7 +7,7 @@
 </script>
 
 <svelte:head>
-	<title>Draft · Studio · Escarp</title>
+	<title>Draft · Studio · Rhemon</title>
 </svelte:head>
 
 {#key data.draftId}

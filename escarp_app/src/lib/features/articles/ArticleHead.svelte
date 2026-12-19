@@ -24,7 +24,7 @@
 		<meta name="robots" content="noindex" />
 	{/if}
 	<meta property="og:type" content="article" />
-	<meta property="og:site_name" content="Escarp" />
+	<meta property="og:site_name" content="Rhemon" />
 	<meta property="og:title" content={title} />
 	<meta property="og:url" content={canonicalUrl} />
 </svelte:head>

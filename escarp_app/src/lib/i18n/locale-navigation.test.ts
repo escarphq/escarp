@@ -9,7 +9,7 @@ const pseudoLocales = await vi.hoisted(async () => {
 
 vi.mock('#lib/paraglide/runtime.js', () => pseudoLocales.load('runtime'));
 
-const ORIGIN = 'https://escarp.example';
+const ORIGIN = 'https://rhemon.example';
 
 const page = { cookie: '', languages: ['en'] };
 
@@ -78,7 +78,7 @@ describe('loadPageInOtherLocale', () => {
 		['de', '/', '/help/de'],
 		['en', '/', '/studio']
 	] as const)('keeps client navigation within %s from %s to %s', (locale, from, to) => {
-		page.cookie = `escarp-locale=${locale}`;
+		page.cookie = `rhemon-locale=${locale}`;
 		openDocument(locale, from);
 
 		expect(navigate(from, to)).toBeUndefined();
@@ -97,7 +97,7 @@ describe('loadPageInOtherLocale', () => {
 	});
 
 	it('returns to the chosen language after a page with a fixed language', () => {
-		page.cookie = 'escarp-locale=de';
+		page.cookie = 'rhemon-locale=de';
 		openDocument('en', '/studio/granite');
 
 		expect(navigate('/studio/granite', '/articles/granite')).toBeInstanceOf(Promise);
@@ -129,7 +129,7 @@ describe('reloadRestoredPage', () => {
 		['a page without a chosen language', 'de', '/', '', false],
 		['a page with a fixed language', 'en', '/help', 'de', false]
 	] as const)('handles %s', (_, locale, path, choice, reloads) => {
-		page.cookie = choice && `escarp-locale=${choice}`;
+		page.cookie = choice && `rhemon-locale=${choice}`;
 		openDocument(locale, path);
 
 		reloadRestoredPage({ persisted: true });
@@ -138,7 +138,7 @@ describe('reloadRestoredPage', () => {
 	});
 
 	it('ignores pages that were loaded normally', () => {
-		page.cookie = 'escarp-locale=de';
+		page.cookie = 'rhemon-locale=de';
 		openDocument('en', '/');
 
 		reloadRestoredPage({ persisted: false });
@@ -153,7 +153,7 @@ describe('chooseLocale', () => {
 
 		await chooseLocale('de');
 
-		expect(page.cookie).toBe('escarp-locale=de');
+		expect(page.cookie).toBe('rhemon-locale=de');
 		expect(location.reload).toHaveBeenCalledOnce();
 		expect(location.assign).not.toHaveBeenCalled();
 	});
@@ -171,7 +171,7 @@ describe('chooseLocale', () => {
 
 		await chooseLocale('de');
 
-		expect(page.cookie).toBe('escarp-locale=de');
+		expect(page.cookie).toBe('rhemon-locale=de');
 		expect(location.reload).not.toHaveBeenCalled();
 	});
 });

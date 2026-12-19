@@ -12,7 +12,7 @@
 
 	const DISCARD_PROMPT = 'Leave Studio? Your unsaved changes will be lost.';
 	const KEPT_PROMPT =
-		'Your changes could not be saved to Escarp. They are kept in this browser, and Studio restores them when you open this draft again. Leave anyway?';
+		'Your changes could not be saved to Rhemon. They are kept in this browser, and Studio restores them when you open this draft again. Leave anyway?';
 	const UPLOADS_PROMPT = 'Leave Studio? Uploads in progress will be cancelled.';
 	const LEAVE_SAVE_LIMIT_MS = 8000;
 

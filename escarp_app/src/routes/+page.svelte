@@ -20,6 +20,7 @@
 		<section class="portal" aria-labelledby="home-heading">
 			<h1 id="home-heading" class="wordmark"><Wordmark lockup="home" /></h1>
 			<p class="tagline">{m.home_tagline()}</p>
+			<p class="subtitle">{m.home_subtitle()}</p>
 			<div class="search">
 				<SearchForm variant="prominent" />
 			</div>
@@ -54,6 +55,10 @@
 	.tagline {
 		color: var(--color-text-muted);
 		font-size: var(--font-size-lg);
+	}
+
+	.subtitle {
+		color: var(--color-text-muted);
 	}
 
 	.search {

@@ -46,7 +46,7 @@
 		{#if notFound && page.params.slug && page.route.id !== null && page.route.id !== '/articles/[slug]'}
 			<a href={resolve('/articles/[slug]', { slug: page.params.slug })}>{m.article_go_to()}</a>
 		{/if}
-		<a href={resolve('/search')}>{m.common_search_escarp()}</a>
+		<a href={resolve('/search')}>{m.common_search_site()}</a>
 		<a href={resolve('/')}>{m.common_go_home()}</a>
 	</p>
 </PageLayout>

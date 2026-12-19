@@ -1,7 +1,7 @@
 {
 	"slug": "run-your-own-instance",
 	"category": "self-hosting",
-	"related": ["what-is-escarp"],
+	"related": ["what-is-rhemon"],
 	"updated_at": "2026-12-18T00:00:00Z",
 	"document": {
 		"schema": 1,
@@ -31,7 +31,7 @@
 					{
 						"content": [
 							{
-								"text": "You can host Escarp yourself. The included setup is meant for trying it out on your own computer, not for production.",
+								"text": "You can host Rhemon yourself. The included setup is meant for trying it out on your own computer, not for production.",
 								"type": "text"
 							}
 						],
@@ -106,7 +106,7 @@
 			"01a28e00-008f-76e7-a4cf-fddc994ef32e": {
 				"content": [
 					{
-						"text": "Start Escarp",
+						"text": "Start Rhemon",
 						"type": "text"
 					}
 				],

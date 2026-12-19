@@ -127,7 +127,7 @@
 			{@const { pending } = result}
 			<h1>This draft cannot be opened here</h1>
 			<p>
-				It uses a document format that this version of Escarp does not support. The draft was not
+				It uses a document format that this version of Rhemon does not support. The draft was not
 				changed, and Studio does not save over it.
 			</p>
 			{#if pending}

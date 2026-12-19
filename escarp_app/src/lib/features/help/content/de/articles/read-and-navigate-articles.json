@@ -1,7 +1,7 @@
 {
 	"slug": "read-and-navigate-articles",
 	"category": "reading-discovering",
-	"related": ["image-credits", "what-is-escarp"],
+	"related": ["image-credits", "what-is-rhemon"],
 	"updated_at": "2026-12-19T00:00:00Z",
 	"document": {
 		"schema": 1,
@@ -260,7 +260,7 @@
 					{
 						"content": [
 							{
-								"text": "Wähle unten auf jeder Seite ein helles oder dunkles Farbschema, oder lass Escarp deiner Systemeinstellung folgen. Dort stellst du auch die Sprache für Menüs, Formulare und den Hilfebereich ein. Artikel behalten ihre eigene Sprache. Beides gilt für den Browser, den du gerade verwendest.",
+								"text": "Wähle unten auf jeder Seite ein helles oder dunkles Farbschema, oder lass Rhemon deiner Systemeinstellung folgen. Dort stellst du auch die Sprache für Menüs, Formulare und den Hilfebereich ein. Artikel behalten ihre eigene Sprache. Beides gilt für den Browser, den du gerade verwendest.",
 								"type": "text"
 							}
 						],

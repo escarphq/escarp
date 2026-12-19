@@ -7,8 +7,8 @@ import { findPathLocale } from '#lib/i18n/path-locale.ts';
 import { cookieName, getTextDirection } from '#lib/paraglide/runtime.js';
 import { paraglideMiddleware } from '#lib/paraglide/server.js';
 
-const LANGUAGE_PLACEHOLDER = '%escarp.lang%';
-const TEXT_DIRECTION_PLACEHOLDER = '%escarp.dir%';
+const LANGUAGE_PLACEHOLDER = '%rhemon.lang%';
+const TEXT_DIRECTION_PLACEHOLDER = '%rhemon.dir%';
 const API_PATH_PREFIX = '/api/';
 const PUBLIC_API_METHODS: ReadonlySet<string> = new Set(['GET', 'HEAD']);
 const UPSTREAM_TIMEOUT = { status: 504, code: 'upstream_timeout' };

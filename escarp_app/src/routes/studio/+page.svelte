@@ -4,7 +4,7 @@
 </script>
 
 <svelte:head>
-	<title>Studio · Escarp</title>
+	<title>Studio · Rhemon</title>
 </svelte:head>
 
 <StudioStart />

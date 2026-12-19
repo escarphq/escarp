@@ -10,7 +10,7 @@
 
 	let { title, width = 'content', children }: Props = $props();
 
-	const documentTitle = $derived(title ? `${title} · Escarp` : 'Escarp');
+	const documentTitle = $derived(title ? `${title} · Rhemon` : 'Rhemon');
 </script>
 
 <svelte:head>

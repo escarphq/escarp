@@ -65,14 +65,14 @@ describe('handle', () => {
 	it.each([
 		[
 			'the stored choice first',
-			{ cookie: 'escarp-locale=ar', 'accept-language': 'de' },
+			{ cookie: 'rhemon-locale=ar', 'accept-language': 'de' },
 			'ar',
 			'rtl'
 		],
 		['the browser language next', { 'accept-language': 'fr, de-AT;q=0.8, en;q=0.5' }, 'de', 'ltr'],
 		[
 			'the browser language for unknown choices',
-			{ cookie: 'escarp-locale=xx', 'accept-language': 'de' },
+			{ cookie: 'rhemon-locale=xx', 'accept-language': 'de' },
 			'de',
 			'ltr'
 		],
@@ -94,7 +94,7 @@ describe('handle', () => {
 		['/studio', 'de', 'en'],
 		['/studio/granite', 'de', 'en']
 	])('takes the language of %s from its address', async (pathname, preferred, language) => {
-		const headers = { cookie: `escarp-locale=${preferred}`, 'accept-language': preferred };
+		const headers = { cookie: `rhemon-locale=${preferred}`, 'accept-language': preferred };
 		const forwarded: (string | null)[] = [];
 
 		const response = await openPage(
@@ -133,7 +133,7 @@ describe('handle', () => {
 
 		const pages = await Promise.all(
 			requests.map(async ({ locale, pause }) => {
-				const response = await openPage({ cookie: `escarp-locale=${locale}` }, async () => {
+				const response = await openPage({ cookie: `rhemon-locale=${locale}` }, async () => {
 					await delay(pause);
 					const selector = render(ThemeSelector).body;
 					await delay(pause);
@@ -161,7 +161,7 @@ describe('handle', () => {
 				const forwarded: Request[] = [];
 				let content = '';
 				await openPage(
-					{ cookie: `escarp-locale=${locale}`, 'accept-language': locale },
+					{ cookie: `rhemon-locale=${locale}`, 'accept-language': locale },
 					async (event) => {
 						const response = await handleFetch({
 							event,

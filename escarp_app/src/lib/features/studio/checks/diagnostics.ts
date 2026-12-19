@@ -239,7 +239,7 @@ function describeMediaIssue(
 		case 'missing':
 			return { severity: 'error', message: 'Image does not exist or is not available to you.' };
 		case 'removed':
-			return { severity: 'warning', message: 'Image was removed from Escarp.' };
+			return { severity: 'warning', message: 'Image was removed from Rhemon.' };
 		case 'available': {
 			const { media } = entry;
 			if (media.status === 'failed') {

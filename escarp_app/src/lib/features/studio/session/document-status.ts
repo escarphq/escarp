@@ -41,7 +41,7 @@ function describeTrouble(trouble: SyncTrouble, canBackUp: boolean): DocumentStat
 	if (trouble.failure.kind === 'unreachable') {
 		return {
 			label: 'Offline',
-			detail: `Escarp could not be reached. ${backup} Saving is tried again automatically.`,
+			detail: `Rhemon could not be reached. ${backup} Saving is tried again automatically.`,
 			icon: CloudOff,
 			tone: 'attention'
 		};
@@ -83,14 +83,14 @@ export function describeDocumentStatus(context: DocumentStatusContext): Document
 		case 'pending':
 			return {
 				label: 'Unsaved changes',
-				detail: `Not saved to Escarp yet. ${describeBackup(canBackUp)}`,
+				detail: `Not saved to Rhemon yet. ${describeBackup(canBackUp)}`,
 				icon: CircleDot,
 				tone: 'attention'
 			};
 		case 'saving':
 			return {
 				label: 'Saving…',
-				detail: 'Your changes are being sent to Escarp.',
+				detail: 'Your changes are being sent to Rhemon.',
 				icon: CloudUpload,
 				tone: 'neutral'
 			};
