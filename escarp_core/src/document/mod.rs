@@ -24,5 +24,5 @@ pub use id::Id;
 pub use inline::{Inline, InlineKind, Mark, MarkKind};
 pub use layout::{AutoAlign, AutoDirection, Breakpoint, Frame, Layout, LayoutKind};
 pub use node::{FactEntry, Node, NodeKind, ShapeKind};
-pub use reading::ReadingOrder;
+pub use reading::{PassageRole, ReadingOrder, TextPassage};
 pub use source::Source;
