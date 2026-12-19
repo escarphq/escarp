@@ -6,7 +6,7 @@ use serde::{Serialize, Serializer, ser::SerializeMap};
 use serde_json::{Map, Value};
 
 use super::{
-    DocumentError, ErrorCode, Id, Node, Source,
+    DocumentError, DocumentKind, ErrorCode, Id, Node, Source,
     context::Context,
     diagnostics::{DeferredDiagnostic, ValidatedDocument, ValidationLevel},
     fields::{Object, serialize_fields},
@@ -39,19 +39,20 @@ impl Document {
     }
 
     pub fn from_value(value: Value) -> Result<Self, DocumentError> {
-        Self::from_value_with(value, ValidationLevel::Publication)
+        Self::from_value_with(value, DocumentKind::Article, ValidationLevel::Publication)
             .map(|validated| validated.document)
     }
 
     pub fn from_value_with(
         value: Value,
+        kind: DocumentKind,
         level: ValidationLevel,
     ) -> Result<ValidatedDocument, DocumentError> {
         let mut object =
             Object::from_value(value, ErrorCode::InvalidDocument, None, "the document")?;
         match read_schema_version(&mut object)? {
             CURRENT_SCHEMA_VERSION => {
-                let (document, diagnostics) = Self::from_current_schema(object, level)?;
+                let (document, diagnostics) = Self::from_current_schema(object, kind, level)?;
                 Ok(ValidatedDocument::new(document, diagnostics))
             }
             version => Err(DocumentError::new(
@@ -86,6 +87,7 @@ impl Document {
 
     fn from_current_schema(
         mut object: Object,
+        kind: DocumentKind,
         level: ValidationLevel,
     ) -> Result<(Self, Vec<DeferredDiagnostic>), DocumentError> {
         let root = object.id("root")?;
@@ -103,7 +105,7 @@ impl Document {
             sources,
             extra: object.into_fields(),
         };
-        validate_structure(&document)?;
+        validate_structure(&document, kind)?;
         Ok((document, diagnostics))
     }
 }

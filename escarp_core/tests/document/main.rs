@@ -6,6 +6,7 @@ mod drafts;
 mod fixtures;
 mod groups;
 mod paths;
+mod profiles;
 mod reader_fixtures;
 mod reading;
 mod serialization;

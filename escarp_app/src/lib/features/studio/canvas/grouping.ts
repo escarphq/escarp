@@ -49,7 +49,12 @@ export interface AutoLayoutSettings {
 export const DEFAULT_AUTO_LAYOUT: AutoLayoutSettings = { gap: 16, padding: 0, align: 'start' };
 
 const GROUP_FIELDS: ReadonlySet<string> = new Set(['type', 'children', 'layouts', 'frames']);
-const UNGROUPABLE_TYPES: ReadonlySet<string> = new Set(['article', 'section', 'heading']);
+const UNGROUPABLE_TYPES: ReadonlySet<string> = new Set([
+	'article',
+	'profile',
+	'section',
+	'heading'
+]);
 const MAX_GROUP_WIDTH = 4000;
 const MAX_GROUP_HEIGHT = 100_000;
 const FALLBACK_GROUP_SIZE = { width: 400, height: 240 };

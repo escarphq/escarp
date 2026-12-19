@@ -5,7 +5,7 @@ use std::{
     path::{Path, PathBuf},
 };
 
-use escarp_core::document::Document;
+use escarp_core::document::{Document, DocumentError, DocumentKind, ValidationLevel};
 use serde_json::Value;
 
 const CONTRACT_SUFFIX: &str = ".contract.json";
@@ -36,6 +36,17 @@ fn read_json(path: &Path) -> Value {
     serde_json::from_slice(&fs::read(path).unwrap()).unwrap()
 }
 
+fn parse_fixture(path: &Path) -> Result<Document, DocumentError> {
+    let value = read_json(path);
+    let root = value["root"].as_str().unwrap();
+    let kind = match value["nodes"][root]["type"].as_str().unwrap() {
+        "profile" => DocumentKind::Profile,
+        _ => DocumentKind::Article,
+    };
+    Document::from_value_with(value, kind, ValidationLevel::Publication)
+        .map(|validated| validated.document)
+}
+
 fn id_strings(value: &Value) -> Vec<String> {
     value
         .as_array()
@@ -62,13 +73,12 @@ fn finds_reader_fixtures_with_contracts() {
 #[test]
 fn reader_fixtures_are_valid_canonical_documents() {
     for fixture in list_reader_fixtures() {
-        let bytes = fs::read(&fixture).unwrap();
-        let document = Document::from_slice(&bytes)
+        let document = parse_fixture(&fixture)
             .unwrap_or_else(|error| panic!("{}: {error}", fixture.display()));
 
         assert_eq!(
             serde_json::to_value(&document).unwrap(),
-            serde_json::from_slice::<Value>(&bytes).unwrap(),
+            read_json(&fixture),
             "{} is not in canonical form",
             fixture.display()
         );
@@ -78,7 +88,7 @@ fn reader_fixtures_are_valid_canonical_documents() {
 #[test]
 fn reader_fixtures_match_their_contracts() {
     for fixture in list_reader_fixtures() {
-        let document = Document::from_slice(&fs::read(&fixture).unwrap()).unwrap();
+        let document = parse_fixture(&fixture).unwrap();
         let contract = read_json(&contract_path(&fixture));
         let reading_order: Vec<String> = document
             .reading_order()

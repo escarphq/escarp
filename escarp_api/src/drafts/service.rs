@@ -1,7 +1,8 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 
 use escarp_core::document::{
-    CURRENT_SCHEMA_VERSION, Document, DocumentError, ErrorCode, ValidatedDocument, ValidationLevel,
+    CURRENT_SCHEMA_VERSION, Document, DocumentError, DocumentKind, ErrorCode, ValidatedDocument,
+    ValidationLevel,
 };
 use serde_json::Value;
 use sqlx::{PgConnection, PgExecutor, PgPool};
@@ -205,8 +206,9 @@ pub async fn create_draft(
     document: Value,
     limits: &DraftLimits,
 ) -> Result<SavedDraft, CreateDraftError> {
-    let validated = Document::from_value_with(document, ValidationLevel::Draft)
-        .map_err(CreateDraftError::InvalidDocument)?;
+    let validated =
+        Document::from_value_with(document, DocumentKind::Article, ValidationLevel::Draft)
+            .map_err(CreateDraftError::InvalidDocument)?;
     let stored = store_document(&validated.document)?;
     let id = DraftId::generate();
 
@@ -269,8 +271,9 @@ pub async fn save_draft(
     changes: DraftChanges,
     limits: &DraftLimits,
 ) -> Result<SavedDraft, SaveDraftError> {
-    let validated = Document::from_value_with(document, ValidationLevel::Draft)
-        .map_err(SaveDraftError::InvalidDocument)?;
+    let validated =
+        Document::from_value_with(document, DocumentKind::Article, ValidationLevel::Draft)
+            .map_err(SaveDraftError::InvalidDocument)?;
     let stored = store_document(&validated.document)?;
 
     let mut transaction = db.begin().await?;
@@ -347,12 +350,11 @@ pub async fn find_draft(
     };
     let (metadata, document) = row.into_parts();
     let validated =
-        Document::from_value_with(document, ValidationLevel::Draft).map_err(|error| {
-            FindDraftError::StoredDocument {
+        Document::from_value_with(document, DocumentKind::Article, ValidationLevel::Draft)
+            .map_err(|error| FindDraftError::StoredDocument {
                 draft,
                 code: error.code(),
-            }
-        })?;
+            })?;
     Ok(Draft {
         metadata,
         document: validated.document,
@@ -475,7 +477,7 @@ async fn classify_unpublishable(
         Ok(stored) => stored,
         Err(error) => return PublishDraftError::Database(error),
     };
-    match Document::from_value_with(stored, ValidationLevel::Draft) {
+    match Document::from_value_with(stored, DocumentKind::Article, ValidationLevel::Draft) {
         Ok(_) => PublishDraftError::InvalidDocument(error),
         Err(unreadable) => PublishDraftError::StoredDocument {
             draft,

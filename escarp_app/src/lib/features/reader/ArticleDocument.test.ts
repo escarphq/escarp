@@ -2,6 +2,7 @@
 
 import { render } from 'svelte/server';
 import { describe, expect, it, vi } from 'vitest';
+import fieldNotes from '#lib/fixtures/documents/field-notes-profile.json';
 import granite from '#lib/fixtures/documents/granite.json';
 
 import { overwriteGetLocale } from '#lib/paraglide/runtime.js';
@@ -26,5 +27,19 @@ describe('ArticleDocument', () => {
 		expect(body).toContain('>Einzelnachweise</h2>');
 		expect(body).toMatch(/<a href="#references"(?![^>]* lang=)/);
 		expect(body).toMatch(/<p lang="de"[^>]*>Bild nicht verfügbar</);
+	});
+
+	it.each([false, true])('renders a profile like an article, reader view %s', (readerView) => {
+		const article = structuredClone(fieldNotes);
+		article.nodes[fieldNotes.root as '0198f2d0-0000-7000-8000-000000000001'].type = 'article';
+		const [profileBody, articleBody] = [fieldNotes, article].map(
+			(document) =>
+				render(ArticleDocument, { props: { document, resolveMedia: () => undefined, readerView } })
+					.body
+		);
+
+		expect(profileBody).toMatch(/<h1[^>]*>.*Field notes from the Alps/);
+		expect(/class="document-layout[^"]* free-wide designed/.test(profileBody)).toBe(!readerView);
+		expect(profileBody).toBe(articleBody);
 	});
 });
