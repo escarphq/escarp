@@ -5,6 +5,7 @@ import { canonicalizeFrame } from '#lib/features/documents/layout.ts';
 import { deleteNode, insertNode, setNodeField } from '#lib/features/documents/operations.ts';
 import type { Frame, NodeId, ShapeKind } from '#lib/features/documents/types.ts';
 import type { CanvasEditor } from './canvas-editor.svelte.ts';
+import { describeDuplicateBlocker, duplicateNodes } from './duplicate.ts';
 import { normalizeRotation, type Point } from './geometry.ts';
 import {
 	placeLayers,
@@ -59,6 +60,18 @@ export function deleteSelection(editor: CanvasEditor) {
 	if (ids.length === 0) return;
 	editor.store.commit({ label: 'Delete', operations: ids.map((id) => deleteNode(id)) });
 	editor.selection.clear();
+}
+
+export function describeDuplicateSelectionBlocker(editor: CanvasEditor): string | undefined {
+	if (editor.readerPreview) return 'Leave the reader preview to duplicate elements.';
+	return describeDuplicateBlocker(editor.document, editor.selectedIds);
+}
+
+export function duplicateSelection(editor: CanvasEditor) {
+	if (describeDuplicateSelectionBlocker(editor) !== undefined) return;
+	const operations = duplicateNodes(editor.document, editor.selectedIds, generateUuidV7);
+	editor.store.commit({ label: 'Duplicate', operations });
+	editor.selection.replace(operations.map((operation) => operation.nodeId));
 }
 
 export function nudgeSelection(editor: CanvasEditor, dx: number, dy: number) {

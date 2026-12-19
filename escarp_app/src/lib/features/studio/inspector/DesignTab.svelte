@@ -4,6 +4,7 @@
 	import { getStudioSession } from '../session/studio-session.svelte.ts';
 	import AlignmentBar from './AlignmentBar.svelte';
 	import ArtboardSection from './ArtboardSection.svelte';
+	import DrawingSettings from './DrawingSettings.svelte';
 	import EmptyHint from './EmptyHint.svelte';
 	import FigureImageSection from './FigureImageSection.svelte';
 	import FillSection from './FillSection.svelte';
@@ -11,6 +12,7 @@
 	import IssuesSection from './IssuesSection.svelte';
 	import LayerOrderButtons from './LayerOrderButtons.svelte';
 	import { listPlannedDesign } from './planned.ts';
+	import PathDesign from './PathDesign.svelte';
 	import PlannedSection from './PlannedSection.svelte';
 	import ResponsiveSection from './ResponsiveSection.svelte';
 	import { resolveSelectionKind } from './selection-kind.ts';
@@ -18,14 +20,16 @@
 	import TransformSection from './TransformSection.svelte';
 
 	const session = getStudioSession();
-	const { editor } = session;
+	const { editor, drawing } = session;
 
 	const ids = $derived(editor.selectedIds);
 	const nodes = $derived(ids.map((id) => editor.document.nodes[id]));
 	const kind = $derived(resolveSelectionKind(nodes));
 </script>
 
-{#if ids.length === 0}
+{#if ids.length === 0 && drawing.tool}
+	<DrawingSettings tool={drawing.tool} />
+{:else if ids.length === 0}
 	<EmptyHint
 		icon={MousePointer2}
 		title="No selection"
@@ -42,6 +46,8 @@
 	<TransformSection {ids} />
 	{#if kind === 'shape'}
 		<FillSection {ids} />
+	{:else if kind === 'path'}
+		<PathDesign {ids} />
 	{:else if kind === 'figure' && nodes.length === 1}
 		<FigureImageSection node={nodes[0]} />
 	{:else if kind === 'group' && ids.length === 1}

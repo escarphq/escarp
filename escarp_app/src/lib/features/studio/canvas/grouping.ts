@@ -33,6 +33,7 @@ import type {
 	NodeId
 } from '#lib/features/documents/types.ts';
 import { boundingRect, boxCenter, rotatePoint, unionRects, type Rect } from './geometry.ts';
+import { scalePathToFrame } from '../drawing/path-nodes.ts';
 import { listStackingOrder } from './layers.ts';
 
 export type GroupLayoutMode = 'free' | AutoDirection | 'flow';
@@ -400,11 +401,12 @@ export function setGroupLayoutMode(
 			})
 		];
 	}
-	const clearFrames = children.flatMap((child) =>
-		(document.nodes[child].frames as Frames | undefined)?.[breakpoint]
-			? [setFrame(child, breakpoint, undefined)]
-			: []
-	);
+	const clearFrames = children.flatMap((child) => {
+		const node = document.nodes[child];
+		const frame = (node.frames as Frames | undefined)?.[breakpoint];
+		if (!frame) return [];
+		return [...scalePathToFrame(child, node, frame), setFrame(child, breakpoint, undefined)];
+	});
 	if (mode === 'flow') {
 		return [
 			setNodeField(groupId, 'layouts', withLayout(group, breakpoint, undefined)),

@@ -16,6 +16,7 @@
 		findCanvasWidthMismatch
 	} from '../breakpoints.ts';
 	import type { Point } from '../geometry.ts';
+	import DrawingOverlay from '../../drawing/DrawingOverlay.svelte';
 	import DropHint from './DropHint.svelte';
 	import { measureNodeBounds } from './framing.ts';
 	import GuideLayer from './GuideLayer.svelte';
@@ -36,7 +37,7 @@
 	import InlineTextEditor from '../../text/InlineTextEditor.svelte';
 
 	const session = getStudioSession();
-	const { editor, interaction } = session;
+	const { editor, interaction, drawing } = session;
 
 	const DOT_SPACING = 16;
 	const MIN_DOT_SPACING = 10;
@@ -61,7 +62,10 @@
 		}
 	);
 	const guidesInteractive = $derived(
-		!interaction.spacePressed && session.tool !== 'hand' && interaction.placer === undefined
+		!interaction.spacePressed &&
+			session.tool !== 'hand' &&
+			interaction.placer === undefined &&
+			!drawing.active
 	);
 
 	const dotSpacing = $derived.by(() => {
@@ -125,6 +129,10 @@
 		const onWheel = (event: WheelEvent) => interaction.wheel(event, target);
 		target.addEventListener('wheel', onWheel, { passive: false });
 		return () => target.removeEventListener('wheel', onWheel);
+	});
+
+	$effect(() => {
+		if (drawing.editId !== undefined && !drawing.editPath) untrack(() => drawing.finishEdit());
 	});
 
 	function readCorner(target: HTMLElement): Point {
@@ -223,11 +231,19 @@
 		if (!element || editor.readerPreview) return;
 		const rect = element.getBoundingClientRect();
 		const point = { x: event.clientX - rect.left, y: event.clientY - rect.top };
+		if (interaction.pressedTool) {
+			drawing.doublePress(point);
+			return;
+		}
 		const targetId = interaction.hitTest(point);
 		if (targetId !== undefined && editor.document.nodes[targetId]?.type === 'group') {
 			editor.enterScope(targetId);
 			const innerId = interaction.hitTest(point);
 			if (innerId !== undefined) editor.selection.replace([innerId]);
+			return;
+		}
+		if (targetId !== undefined && drawing.canEdit(targetId)) {
+			drawing.startEdit(targetId);
 			return;
 		}
 		if (targetId !== undefined && editor.can(targetId, 'editText')) {
@@ -304,7 +320,7 @@
 				dots: session.view.dotGrid,
 				grab: interaction.spacePressed || session.tool === 'hand',
 				panning: interaction.panning,
-				placing: interaction.placer !== undefined
+				placing: interaction.placer !== undefined || drawing.tool !== undefined
 			}
 		]}
 		style:--dot-spacing="{dotSpacing}px"
@@ -366,7 +382,12 @@
 				draft={guideDraft}
 				interactive={guidesInteractive}
 			/>
-			<SelectionOverlay {editor} {interaction} />
+			<SelectionOverlay
+				{editor}
+				{interaction}
+				editingId={editor.textEdit?.id ?? drawing.editPath?.id}
+			/>
+			<DrawingOverlay {editor} {drawing} />
 			<UploadLayer />
 			{#if inlineTextEdit && element}
 				{#key inlineTextEdit.id}

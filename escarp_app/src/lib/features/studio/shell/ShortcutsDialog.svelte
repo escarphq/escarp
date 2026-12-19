@@ -9,13 +9,23 @@
 	const GROUPS: readonly { title: string; ids: readonly string[] }[] = [
 		{
 			title: 'Tools',
-			ids: ['tool-select', 'tool-hand', 'tool-text', 'tool-image', 'tool-rectangle', 'tool-ellipse']
+			ids: [
+				'tool-select',
+				'tool-hand',
+				'tool-text',
+				'tool-image',
+				'tool-rectangle',
+				'tool-ellipse',
+				'tool-pen',
+				'tool-pencil'
+			]
 		},
 		{
 			title: 'Edit',
 			ids: [
 				'undo',
 				'redo',
+				'duplicate',
 				'delete',
 				'select-all',
 				'clear-selection',

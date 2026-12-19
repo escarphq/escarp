@@ -113,7 +113,7 @@ export function distributeSelection(editor: CanvasEditor, axis: DistributionAxis
 	commitOffsets(editor, frames, distributeRects(rects, axis), DISTRIBUTION_LABELS[axis]);
 }
 
-function fillTransaction(editor: CanvasEditor, fills: ReadonlyMap<NodeId, string>) {
+function fillTransaction(editor: CanvasEditor, fills: ReadonlyMap<NodeId, string | undefined>) {
 	const operations = [...fills]
 		.filter(([id]) => editor.document.nodes[id]?.type === 'shape')
 		.map(([id, fill]) => setNodeField(id, 'fill', fill));
@@ -125,7 +125,10 @@ export function previewShapeFills(editor: CanvasEditor, fills: ReadonlyMap<NodeI
 	editor.store.preview(fillTransaction(editor, fills));
 }
 
-export function commitShapeFills(editor: CanvasEditor, fills: ReadonlyMap<NodeId, string>) {
+export function commitShapeFills(
+	editor: CanvasEditor,
+	fills: ReadonlyMap<NodeId, string | undefined>
+) {
 	if (!editor.editable) return;
 	editor.store.commit(fillTransaction(editor, fills));
 }

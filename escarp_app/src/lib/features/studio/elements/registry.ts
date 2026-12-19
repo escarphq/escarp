@@ -10,6 +10,7 @@ import Image from '@lucide/svelte/icons/image';
 import Pilcrow from '@lucide/svelte/icons/pilcrow';
 import Section from '@lucide/svelte/icons/section';
 import Shapes from '@lucide/svelte/icons/shapes';
+import Spline from '@lucide/svelte/icons/spline';
 import Square from '@lucide/svelte/icons/square';
 import { listKnownBlocks, toPlainText } from '#lib/features/documents/content.ts';
 import { isShapeKind } from '#lib/features/documents/shapes.ts';
@@ -147,6 +148,13 @@ const ELEMENTS: ElementDefinitions = {
 		capabilities: { canvas: FREELY_PLACED, simple: { editContent: false, delete: false } },
 		describe: (node) => (isShapeKind(node.shape) ? SHAPE_LABELS[node.shape] : ''),
 		iconFor: (node) => (isShapeKind(node.shape) ? SHAPE_ICONS[node.shape] : Shapes)
+	},
+	path: {
+		label: 'Drawing',
+		icon: Spline,
+		placeable: true,
+		capabilities: { canvas: FREELY_PLACED, simple: { editContent: false, delete: false } },
+		describe: (node) => (typeof node.alt === 'string' ? excerpt(node.alt) : '')
 	}
 };
 

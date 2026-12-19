@@ -3,7 +3,6 @@
 import Columns2 from '@lucide/svelte/icons/columns-2';
 import Group from '@lucide/svelte/icons/group';
 import MessageSquare from '@lucide/svelte/icons/message-square';
-import PenTool from '@lucide/svelte/icons/pen-tool';
 import Ruler from '@lucide/svelte/icons/ruler';
 import type { StudioSession } from '../session/studio-session.svelte.ts';
 import type { MenuEntry } from '../ui/menu.ts';
@@ -18,15 +17,6 @@ export function listMoreTools(session: StudioSession): MenuEntry[] {
 }
 
 const PLANNED_TOOLS: readonly MenuEntry[] = [
-	{
-		kind: 'action',
-		id: 'pen',
-		label: 'Pen',
-		icon: PenTool,
-		disabled: true,
-		reason: 'Vector paths are not part of the document model yet.',
-		run: () => {}
-	},
 	{
 		kind: 'action',
 		id: 'measure',
