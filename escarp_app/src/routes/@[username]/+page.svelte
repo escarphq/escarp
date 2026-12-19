@@ -4,13 +4,23 @@
 	import { page } from '$app/state';
 	import PageLayout from '#lib/components/layout/PageLayout.svelte';
 	import { shortenDescription } from '#lib/features/articles/metadata.ts';
-	import ProfileHeader from '#lib/features/profiles/ProfileHeader.svelte';
+	import Notice from '#lib/components/ui/Notice.svelte';
+	import RetryButton from '#lib/components/ui/RetryButton.svelte';
+	import { getAccountSession } from '#lib/features/auth/account-session.svelte.ts';
+	import {
+		createMediaProblemResolver,
+		createMediaResolver
+	} from '#lib/features/media/document-media.ts';
+	import PrivateDocumentNotice from '#lib/features/profiles/PrivateDocumentNotice.svelte';
+	import ProfileView from '#lib/features/profiles/ProfileView.svelte';
 	import { m } from '#lib/paraglide/messages.js';
 	import type { PageProps } from './$types';
 
 	let { data }: PageProps = $props();
 
+	const session = getAccountSession();
 	const profile = $derived(data.profile);
+	const isOwnProfile = $derived(session.account?.username === profile.username);
 	const title = $derived(`${profile.displayName} (@${profile.username})`);
 	const description = $derived(
 		profile.biography
@@ -33,17 +43,50 @@
 	<meta property="profile:username" content={profile.username} />
 </svelte:head>
 
+{#snippet editLink()}
+	<a class="edit" href={resolve('/settings/profile')}>{m.profile_edit()}</a>
+{/snippet}
+
 <PageLayout {title}>
-	<div class="profile">
-		<ProfileHeader {profile} />
-	</div>
+	<ProfileView
+		{profile}
+		document={data.content.status === 'published' ? data.content.document : null}
+		resolveMedia={createMediaResolver(data.media)}
+		describeMediaProblem={createMediaProblemResolver(data.media)}
+		actions={isOwnProfile ? editLink : undefined}
+	/>
+	{#if data.content.status === 'unavailable'}
+		<div class="document-state">
+			<Notice title={m.profile_document_unavailable_title()}>
+				<p>{m.profile_document_unavailable_message()}</p>
+				<RetryButton />
+			</Notice>
+		</div>
+	{:else if isOwnProfile && data.content.status === 'none'}
+		<div class="document-state"><PrivateDocumentNotice /></div>
+	{/if}
 </PageLayout>
 
 <style>
-	.profile {
-		display: grid;
-		grid-template-columns: minmax(0, 1fr);
-		gap: var(--space-7);
-		max-inline-size: var(--size-settings-content);
+	.edit {
+		display: inline-flex;
+		align-items: center;
+		min-block-size: var(--size-control);
+		padding-inline: var(--space-4);
+		border: var(--border-width-thin) solid var(--color-control-border);
+		border-radius: var(--radius-md);
+		background-color: var(--color-surface);
+		color: var(--color-text);
+		font-weight: var(--font-weight-medium);
+		text-decoration: none;
+	}
+
+	.edit:hover {
+		background-color: var(--color-surface-muted);
+		color: var(--color-text);
+	}
+
+	.document-state {
+		margin-block-start: var(--space-6);
 	}
 </style>
