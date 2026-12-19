@@ -10,7 +10,8 @@ const KNOWN_NODE_TYPES: ReadonlySet<string> = new Set<KnownNodeType>([
 	'text',
 	'figure',
 	'facts',
-	'shape'
+	'shape',
+	'path'
 ]);
 
 export interface DocumentTree {
@@ -21,6 +22,10 @@ export interface DocumentTree {
 
 export function isKnownNode(node: DocumentNode): node is KnownNode {
 	return KNOWN_NODE_TYPES.has(node.type);
+}
+
+export function isDecorative(node: DocumentNode): boolean {
+	return node.type === 'shape' || (node.type === 'path' && !node.alt);
 }
 
 function hasNode(document: ArticleDocument, id: NodeId): boolean {
@@ -68,5 +73,5 @@ export function buildDocumentTree(document: ArticleDocument): DocumentTree {
 }
 
 export function listReadingOrder(document: ArticleDocument, tree: DocumentTree): NodeId[] {
-	return tree.order.filter((id) => document.nodes[id].type !== 'shape');
+	return tree.order.filter((id) => !isDecorative(document.nodes[id]));
 }

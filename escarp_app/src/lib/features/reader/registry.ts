@@ -8,6 +8,7 @@ import Facts from './nodes/Facts.svelte';
 import Figure from './nodes/Figure.svelte';
 import Group from './nodes/Group.svelte';
 import Heading from './nodes/Heading.svelte';
+import Path from './nodes/Path.svelte';
 import Section from './nodes/Section.svelte';
 import Shape from './nodes/Shape.svelte';
 import Text from './nodes/Text.svelte';
@@ -24,7 +25,8 @@ const NODE_COMPONENTS: NodeComponents = {
 	text: Text,
 	figure: Figure,
 	facts: Facts,
-	shape: Shape
+	shape: Shape,
+	path: Path
 };
 
 export function resolveNodeComponent(node: KnownNode): Component<NodeProps<KnownNode>> {
