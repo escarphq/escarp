@@ -2,15 +2,17 @@
 
 import { error } from '@sveltejs/kit';
 import {
+	getApiJson,
 	interpretResult,
 	isRecord,
 	loadPublicApiJson,
 	type ApiFetch,
 	type ApiOutcome
 } from '#lib/api/client.ts';
+import { readDocument } from '#lib/features/articles/api.ts';
 import type { ImageCredit } from '#lib/features/articles/types.ts';
 import { readBadgeSummary, type BadgeSummary } from '#lib/features/badges/types.ts';
-import type { AssetId } from '#lib/features/documents/types.ts';
+import type { ArticleDocument, AssetId } from '#lib/features/documents/types.ts';
 import { readCredit, readVariants, type MediaVariant } from '#lib/features/media/api.ts';
 
 export interface ProfileAvatar {
@@ -28,6 +30,9 @@ export interface PublicProfile {
 	badges: readonly BadgeSummary[];
 }
 
+export type ProfileDocumentLoad =
+	{ status: 'published'; document: ArticleDocument } | { status: 'none' | 'unavailable' };
+
 export async function loadPublicProfile(
 	fetch: ApiFetch,
 	username: string
@@ -37,6 +42,27 @@ export async function loadPublicProfile(
 		await loadPublicApiJson(fetch, path, undefined, 'no-cache'),
 		readPublicProfile
 	);
+}
+
+export async function loadPublicProfileDocument(
+	fetch: ApiFetch,
+	username: string
+): Promise<ProfileDocumentLoad> {
+	const path = `/api/v1/users/${encodeURIComponent(username)}/document` as const;
+	const outcome = interpretResult(
+		await loadPublicApiJson(fetch, path, undefined, 'no-cache'),
+		readProfileDocument
+	);
+	if (outcome.ok) return { status: 'published', document: outcome.value };
+	const { failure } = outcome;
+	const missing = failure.kind === 'error' && failure.status === 404;
+	return { status: missing ? 'none' : 'unavailable' };
+}
+
+export async function isOwnProfileDocumentPrivate(): Promise<boolean> {
+	const result = await getApiJson('/api/v1/account/profile/document');
+	if (!result.ok || !isRecord(result.body) || !isRecord(result.body.profile_document)) return false;
+	return result.body.profile_document.visibility === 'private';
 }
 
 export function requireProfile(outcome: ApiOutcome<PublicProfile>): PublicProfile {
@@ -53,6 +79,11 @@ export function readProfileAvatar(value: unknown): ProfileAvatar | null | undefi
 	const variants = readVariants(value.media_id, value.variants);
 	if (credit === undefined || variants.length === 0) return undefined;
 	return { mediaId: value.media_id, credit, variants };
+}
+
+function readProfileDocument(body: unknown): ArticleDocument | null {
+	if (!isRecord(body) || !isRecord(body.profile_document)) return null;
+	return readDocument(body.profile_document.document);
 }
 
 function readPublicProfile(body: unknown): PublicProfile | null {

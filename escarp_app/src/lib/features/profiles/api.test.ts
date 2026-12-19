@@ -2,7 +2,12 @@
 
 import { describe, expect, it, vi } from 'vitest';
 import type { ApiFetch } from '#lib/api/client.ts';
-import { loadPublicProfile, readProfileAvatar, requireProfile } from './api.ts';
+import {
+	loadPublicProfile,
+	loadPublicProfileDocument,
+	readProfileAvatar,
+	requireProfile
+} from './api.ts';
 
 const MEDIA_ID = '0193f1a0-0000-7000-8000-000000000001';
 
@@ -90,6 +95,34 @@ describe('loadPublicProfile', () => {
 			'ada'
 		);
 		expect(() => requireProfile(outcome)).toThrow(expect.objectContaining({ status: pageStatus }));
+	});
+});
+
+describe('loadPublicProfileDocument', () => {
+	const document = { schema: 1, root: 'root', nodes: { root: { type: 'profile' } }, sources: {} };
+
+	it('reads the published document without credentials', async () => {
+		const fetch = respondWith(200, {
+			profile_document: { revision_id: MEDIA_ID, published_at: '2026-12-19T10:00:00Z', document }
+		});
+
+		expect(await loadPublicProfileDocument(fetch, 'ada')).toEqual({
+			status: 'published',
+			document
+		});
+		expect(fetch).toHaveBeenCalledWith(
+			'/api/v1/users/ada/document',
+			expect.objectContaining({ credentials: 'omit' })
+		);
+	});
+
+	it.each([
+		[404, 'none'],
+		[500, 'unavailable'],
+		[200, 'unavailable']
+	])('answers status %i without a document as %s', async (status, expected) => {
+		const load = await loadPublicProfileDocument(respondWith(status, {}), 'ada');
+		expect(load).toEqual({ status: expected });
 	});
 });
 

@@ -1,8 +1,7 @@
 <!-- SPDX-License-Identifier: AGPL-3.0-only -->
 <script lang="ts">
-	import { resolve } from '$app/paths';
+	import type { Snippet } from 'svelte';
 	import ImageCreditText from '#lib/features/articles/ImageCreditText.svelte';
-	import { getAccountSession } from '#lib/features/auth/account-session.svelte.ts';
 	import NameWithBadges from '#lib/features/badges/NameWithBadges.svelte';
 	import { localizedDateTimeFormat } from '#lib/i18n/formatting.ts';
 	import { m } from '#lib/paraglide/messages.js';
@@ -11,18 +10,17 @@
 
 	interface Props {
 		profile: PublicProfile;
+		introducesDocument?: boolean;
+		actions?: Snippet;
 	}
 
-	let { profile }: Props = $props();
+	let { profile, introducesDocument = false, actions }: Props = $props();
 
 	const registrationFormat = localizedDateTimeFormat({
 		month: 'long',
 		year: 'numeric',
 		timeZone: 'UTC'
 	});
-
-	const session = getAccountSession();
-	const isOwnProfile = $derived(session.account?.username === profile.username);
 </script>
 
 <header class="profile-header">
@@ -33,15 +31,17 @@
 		size="profile"
 	/>
 	<div class="identity">
-		<h1><NameWithBadges name={profile.displayName} badges={profile.badges} /></h1>
+		<svelte:element this={introducesDocument ? 'p' : 'h1'} class="name">
+			<NameWithBadges name={profile.displayName} badges={profile.badges} />
+		</svelte:element>
 		<p class="username">@{profile.username}</p>
 	</div>
-	{#if isOwnProfile}
-		<a class="edit" href={resolve('/settings/profile')}>{m.profile_edit()}</a>
+	{#if actions}
+		<div class="actions">{@render actions()}</div>
 	{/if}
 	<div class="about">
 		{#if profile.biography}
-			<p class="biography" dir="auto">{profile.biography}</p>
+			<p class="biography" lang="" dir="auto">{profile.biography}</p>
 		{/if}
 		<p class="detail">
 			{m.profile_joined({ date: registrationFormat().format(new Date(profile.registeredAt)) })}
@@ -68,7 +68,7 @@
 		gap: var(--space-1);
 	}
 
-	h1 {
+	.name {
 		font-size: var(--font-size-3xl);
 		font-weight: var(--font-weight-semibold);
 		letter-spacing: var(--letter-spacing-tight);
@@ -78,24 +78,6 @@
 	.username {
 		color: var(--color-text-muted);
 		overflow-wrap: anywhere;
-	}
-
-	.edit {
-		display: inline-flex;
-		align-items: center;
-		min-block-size: var(--size-control);
-		padding-inline: var(--space-4);
-		border: var(--border-width-thin) solid var(--color-control-border);
-		border-radius: var(--radius-md);
-		background-color: var(--color-surface);
-		color: var(--color-text);
-		font-weight: var(--font-weight-medium);
-		text-decoration: none;
-	}
-
-	.edit:hover {
-		background-color: var(--color-surface-muted);
-		color: var(--color-text);
 	}
 
 	.about {
@@ -124,13 +106,12 @@
 			column-gap: var(--space-4);
 		}
 
-		h1 {
+		.name {
 			font-size: var(--font-size-2xl);
 		}
 
-		.edit {
+		.actions {
 			grid-column: 1 / -1;
-			justify-self: start;
 		}
 
 		.about {
