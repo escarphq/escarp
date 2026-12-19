@@ -15,8 +15,11 @@ guide describes how to run the current stack and how the API is configured.
 The repository ships one Docker Compose setup, meant for running Escarp on
 your own machine:
 
-- PostgreSQL, the API, the web application and Caddy run as containers.
+- PostgreSQL, OpenSearch, the API, the web application and Caddy run as
+  containers.
 - All ports are bound to `127.0.0.1`, and Caddy serves plain HTTP.
+- OpenSearch runs without authentication or TLS. It publishes no port and is
+  only reachable from the API over an internal network; keep it that way.
 - PostgreSQL uses the default credentials `escarp`/`escarp`.
 - Uploaded media is stored in a local Docker volume.
 - Email is disabled, so new accounts cannot be verified.
@@ -39,6 +42,9 @@ has to be adapted by hand and needs at least:
 - Docker with Docker Compose.
 - An SMTP server, unless you only test locally.
 - Disk space for uploaded media, or a bucket in S3-compatible object storage.
+- Memory and disk space for OpenSearch and, on Linux, a kernel setting, see
+  [Resources for OpenSearch](#resources-for-opensearch). Search is optional;
+  Escarp also runs without it.
 
 Building and running Escarp without containers is described in
 [CONTRIBUTING.md](CONTRIBUTING.md#development-setup).
@@ -52,8 +58,9 @@ docker compose up --build
 Caddy serves the web application on `http://localhost:3000` and forwards
 requests under `/api/` to the API, which is not exposed directly. The API
 applies database migrations at startup. PostgreSQL stores its data in the
-`postgres-data` volume and the API stores uploaded media in the `media-data`
-volume; both persist when the containers are recreated.
+`postgres-data` volume, the API stores uploaded media in the `media-data`
+volume and OpenSearch keeps the search index in the `opensearch-data` volume;
+all of them persist when the containers are recreated.
 
 The containers run a production build of the web application, so the homepage
 shows no sample articles. They also send no email, so new accounts cannot be
@@ -65,14 +72,15 @@ writes emails to a directory.
 The Compose file reads these variables from the environment or a `.env` file
 next to it:
 
-| Variable               | Default  | Purpose                                 |
-| ---------------------- | -------- | --------------------------------------- |
-| `ESCARP_APP_PORT`      | `3000`   | Port of the web application on the host |
-| `ESCARP_POSTGRES_PORT` | `5432`   | Port of PostgreSQL on the host          |
-| `POSTGRES_USER`        | `escarp` | Database user                           |
-| `POSTGRES_PASSWORD`    | `escarp` | Database password                       |
-| `POSTGRES_DB`          | `escarp` | Database name                           |
-| `RUST_LOG`             | `info`   | Log filter of the API                   |
+| Variable                 | Default  | Purpose                                 |
+| ------------------------ | -------- | --------------------------------------- |
+| `ESCARP_APP_PORT`        | `3000`   | Port of the web application on the host |
+| `ESCARP_POSTGRES_PORT`   | `5432`   | Port of PostgreSQL on the host          |
+| `ESCARP_OPENSEARCH_HEAP` | `512m`   | Java heap of OpenSearch                 |
+| `POSTGRES_USER`          | `escarp` | Database user                           |
+| `POSTGRES_PASSWORD`      | `escarp` | Database password                       |
+| `POSTGRES_DB`            | `escarp` | Database name                           |
+| `RUST_LOG`               | `info`   | Log filter of the API                   |
 
 Other API settings can be added to the `api` service, for example in a
 `compose.override.yaml`, which Docker Compose merges automatically. Keep files
@@ -417,6 +425,120 @@ file.
   `ESCARP_MEDIA_S3_VIRTUAL_HOSTED_STYLE=true` if your provider requires the
   bucket name in the host name.
 
+### Search
+
+| Variable                                           | Default                   |
+| -------------------------------------------------- | ------------------------- |
+| `ESCARP_SEARCH_PROVIDER` (`disabled`/`opensearch`) | `disabled`                |
+| `ESCARP_OPENSEARCH_URL`                            | required for `opensearch` |
+| `ESCARP_OPENSEARCH_USERNAME`                       | none                      |
+| `ESCARP_OPENSEARCH_PASSWORD`                       | none                      |
+| `ESCARP_OPENSEARCH_CA_CERTIFICATE_FILE`            | none                      |
+| `ESCARP_OPENSEARCH_INDEX_PREFIX`                   | `escarp`                  |
+
+The article search uses OpenSearch. The Compose stack starts OpenSearch 3.10.1,
+the only version Escarp has been tested with, and sets the provider and URL for
+it. Outside Compose, search is off until you configure it. The index only
+contains published articles and is derived from PostgreSQL, which remains the
+source of truth.
+
+#### Resources for OpenSearch
+
+These values were measured with 100,000 generated articles of 13 KiB each and
+the default heap of 512 MiB. Your own articles will lead to other values.
+
+| Measurement                                 | Value         |
+| ------------------------------------------- | ------------- |
+| Memory with an empty index                  | 1.0 GiB       |
+| Memory after indexing                       | 1.3 GiB       |
+| Highest memory, under search load           | 1.6 GiB       |
+| Size of the index, right after it was built | 2.1 GB        |
+| Size of the index, a few minutes later      | 1.3 GB        |
+| Time to build the index                     | a few minutes |
+
+The test ran on Docker Desktop for Windows with 28 CPUs and 15.5 GiB of memory,
+not on a Linux server. Memory means the OpenSearch process without the file
+system cache, which takes additional memory while it is free. With the container
+limited to 1.5 GiB and 2 CPUs, indexing and searching the same articles also
+completed.
+
+`ESCARP_OPENSEARCH_HEAP` sets the minimum and maximum Java heap. OpenSearch
+needs clearly more memory than its heap, and the Compose file sets no memory
+limit for the container.
+
+On Linux, OpenSearch asks for a `vm.max_map_count` of at least `262144`. Set it
+on the host, not in the container. The bundled service runs as a single node,
+for which OpenSearch skips its startup checks, so it does not report a value
+that is too low. Check the current value:
+
+```sh
+cat /proc/sys/vm/max_map_count
+```
+
+If it is lower, set it permanently:
+
+```sh
+echo 'vm.max_map_count=262144' | sudo tee /etc/sysctl.d/99-opensearch.conf
+sudo sysctl --system
+```
+
+#### External cluster
+
+To use your own cluster, override the settings in a `compose.override.yaml`.
+The profile keeps the bundled service from starting:
+
+```yaml
+services:
+  opensearch:
+    profiles: ["bundled-search"]
+  api:
+    environment:
+      ESCARP_OPENSEARCH_URL: https://search.example.com:9200
+      ESCARP_OPENSEARCH_USERNAME: ${ESCARP_OPENSEARCH_USERNAME}
+      ESCARP_OPENSEARCH_PASSWORD: ${ESCARP_OPENSEARCH_PASSWORD}
+      ESCARP_OPENSEARCH_CA_CERTIFICATE_FILE: /etc/escarp/opensearch-ca.pem
+    volumes:
+      - ./opensearch-ca.pem:/etc/escarp/opensearch-ca.pem:ro
+```
+
+- Use `https`. The API refuses to start if credentials are combined with an
+  `http` URL, except for `localhost` and loopback addresses. Without
+  credentials it accepts `http`; only use that on a private network, because
+  anyone who reaches an unprotected OpenSearch can change or delete its data.
+- Set the user name and password together and never as part of the URL.
+- `ESCARP_OPENSEARCH_CA_CERTIFICATE_FILE` is only needed for a private
+  certificate authority. It names a PEM file that user ID `10001` can read.
+  Leave it and the volume out if the certificate is publicly trusted.
+- Use a separate account that may create, delete, refresh, read and write
+  indexes starting with `<prefix>-articles-` and manage their aliases.
+- Every installation that shares a cluster needs its own
+  `ESCARP_OPENSEARCH_INDEX_PREFIX`.
+- The cluster must allow inline scripts, which the ranking uses.
+
+To run the Compose stack without search, keep the `opensearch` entry above and
+set only `ESCARP_SEARCH_PROVIDER: disabled` for the API.
+
+#### Outages and rebuilding the index
+
+If OpenSearch is down or restarts, only search is affected: it answers with
+`503 search_unavailable`, while reading, writing and publishing continue.
+`/health/ready` does not cover search. Changes wait in PostgreSQL and are
+indexed once OpenSearch is back. Look for `updating the search index failed`
+and `maintaining the search index failed` in the API log.
+
+The API builds the index in the background and logs `search index is active`
+when it is done. It also detects an index that is missing or does not match the
+database, for example after a lost volume, and rebuilds it without intervention.
+To request a rebuild yourself while the API is running:
+
+```sh
+docker compose exec api escarp_api rebuild-search-index
+```
+
+An existing index keeps answering searches until the new one is complete, so
+the disk needs room for both. Without an existing index, search stays
+unavailable until then.
+
 ## First administrator
 
 Permissions are defined by the server and granted through roles; an account or
@@ -472,6 +594,10 @@ including instances on other servers. Background jobs such as image processing
 and clean-up run inside the API, so they stop with it. Also pause your own
 scripts or tools that write to either of them. Escarp is unavailable until the
 API is running again.
+
+The search index does not need a backup. After a restore, the API rebuilds it
+from PostgreSQL, see
+[Outages and rebuilding the index](#outages-and-rebuilding-the-index).
 
 Keep the dump and the media copy together and always restore both from the same
 backup. Back up your `.env` and override files separately; they contain
@@ -571,6 +697,24 @@ files are tracked. When you upgrade from a version without it:
 - Existing files stay where they are and nothing has to be moved. Images that
   were being processed when the API stopped are processed again after the start.
 
+### Search upgrade
+
+The migration `20261219110000_create_article_search_outbox` adds the article
+search. When you upgrade from a version without it:
+
+- With the Compose stack, check the [resources](#resources-for-opensearch)
+  first. OpenSearch is a new service that starts in step 4; run
+  `docker compose pull opensearch` before step 2 to keep the downtime short.
+- Without the Compose stack, search stays off and answers with
+  `503 search_not_configured` until you set `ESCARP_SEARCH_PROVIDER`.
+- Existing articles are indexed in the background after the start. Search
+  answers with `503 search_unavailable` until this is done; everything else
+  works.
+- The old version does not start with the migrated database. To return to it,
+  restore the backup as described above. Its Compose file does not know
+  OpenSearch, so add `--remove-orphans` to the `docker compose down` command and
+  delete the index with `docker volume rm escarp_opensearch-data`.
+
 ## Current limitations
 
 - The web application has no upload interface yet. Images can only be uploaded
@@ -597,8 +741,8 @@ Compose stack does not forward them.
 ## Security notes
 
 - Keep `.env` files, `ESCARP_SMTP_URL`, database credentials,
-  `ESCARP_MEDIA_S3_SECRET_ACCESS_KEY` and `ESCARP_EMAIL_VERIFICATION_HASH_KEY`
-  out of version control and logs.
+  `ESCARP_MEDIA_S3_SECRET_ACCESS_KEY`, `ESCARP_OPENSEARCH_PASSWORD` and
+  `ESCARP_EMAIL_VERIFICATION_HASH_KEY` out of version control and logs.
 - Keep `ESCARP_SESSION_COOKIE_SECURE` at its default whenever Escarp is served
   over HTTPS.
 - List only your own reverse proxies in `ESCARP_TRUSTED_PROXIES`; otherwise
