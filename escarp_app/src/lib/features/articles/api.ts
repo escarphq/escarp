@@ -182,11 +182,11 @@ function readString(value: unknown): string | null {
 	return typeof value === 'string' ? value : null;
 }
 
-function readSlug(value: unknown): string | null {
+export function readSlug(value: unknown): string | null {
 	return typeof value === 'string' && SLUG_PATTERN.test(value) ? value : null;
 }
 
-function readNextCursor(value: unknown): string | null | undefined {
+export function readNextCursor(value: unknown): string | null | undefined {
 	if (value === null) return null;
 	return typeof value === 'string' ? value : undefined;
 }
@@ -231,7 +231,7 @@ export function readArticle(body: unknown): PublishedArticle | null {
 	return { id, slug, title, revision, document };
 }
 
-function readEntries<T>(value: unknown, read: (entry: unknown) => T | null): T[] | null {
+export function readEntries<T>(value: unknown, read: (entry: unknown) => T | null): T[] | null {
 	if (!Array.isArray(value)) return null;
 	const entries: T[] = [];
 	for (const entry of value) {

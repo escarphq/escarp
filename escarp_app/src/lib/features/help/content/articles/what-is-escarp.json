@@ -2,7 +2,7 @@
 	"slug": "what-is-escarp",
 	"category": "getting-started",
 	"related": ["create-an-account", "read-and-navigate-articles"],
-	"updated_at": "2026-12-18T00:00:00Z",
+	"updated_at": "2026-12-19T00:00:00Z",
 	"document": {
 		"schema": 1,
 		"root": "01a28e00-0001-762a-80ec-9383d9661a51",
@@ -156,6 +156,15 @@
 							{
 								"content": [
 									{
+										"text": "search the titles and text of all articles,",
+										"type": "text"
+									}
+								],
+								"id": "01a28e00-00ba-7fb1-a507-4628e6cb63f2"
+							},
+							{
+								"content": [
+									{
 										"text": "open a random article or the most recently updated ones,",
 										"type": "text"
 									}
@@ -178,7 +187,7 @@
 					{
 						"content": [
 							{
-								"text": "Searching articles and writing them in the browser are not available yet.",
+								"text": "Writing articles in the browser is not available yet.",
 								"type": "text"
 							}
 						],
