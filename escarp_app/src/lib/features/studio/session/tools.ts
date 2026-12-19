@@ -22,7 +22,6 @@ export interface ToolDefinition {
 }
 
 export const TEXT_EDITING_REASON = 'Writing on the canvas arrives with the text editor.';
-export const MEDIA_REASON = 'Images need media storage, which Escarp does not provide yet.';
 
 export const TOOLS: readonly ToolDefinition[] = [
 	{ id: 'select', label: 'Select', icon: MousePointer2, shortcut: { key: 'v' } },
@@ -34,13 +33,7 @@ export const TOOLS: readonly ToolDefinition[] = [
 		shortcut: { key: 't' },
 		unavailableReason: TEXT_EDITING_REASON
 	},
-	{
-		id: 'image',
-		label: 'Image',
-		icon: ImageIcon,
-		shortcut: { key: 'i' },
-		unavailableReason: MEDIA_REASON
-	},
+	{ id: 'image', label: 'Image', icon: ImageIcon, shortcut: { key: 'i' } },
 	{
 		id: 'rectangle',
 		label: 'Rectangle',

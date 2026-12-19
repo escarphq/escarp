@@ -20,6 +20,7 @@ export function findUnavailableReason(
 			return action.reason;
 		case 'shape':
 			return session.editor.editable ? undefined : session.freeLayoutReason();
+		case 'media':
 		case 'content':
 			return session.editor.tree.root === undefined ? MISSING_ARTICLE_REASON : undefined;
 	}
@@ -48,6 +49,7 @@ function insertContent(editor: CanvasEditor, insertion: Insertion) {
 export function insertLibraryItem(session: StudioSession, item: LibraryItem) {
 	if (findUnavailableReason(session, item)) return;
 	const { action } = item;
-	if (action.kind === 'shape') insertShape(session.editor, action.shape);
+	if (action.kind === 'media') session.openMediaLibrary();
+	else if (action.kind === 'shape') insertShape(session.editor, action.shape);
 	else if (action.kind === 'content') insertContent(session.editor, action.create(generateUuidV7));
 }

@@ -3,6 +3,11 @@
 	import TriangleAlert from '@lucide/svelte/icons/triangle-alert';
 	import { untrack } from 'svelte';
 	import type { Breakpoint } from '#lib/features/documents/types.ts';
+	import {
+		findTransferKind,
+		readMediaTransfer,
+		type TransferKind
+	} from '../../media/media-transfer.ts';
 	import { getStudioSession } from '../../session/studio-session.svelte.ts';
 	import { tooltip } from '../../ui/tooltip.ts';
 	import {
@@ -11,6 +16,7 @@
 		findCanvasWidthMismatch
 	} from '../breakpoints.ts';
 	import type { Point } from '../geometry.ts';
+	import DropHint from './DropHint.svelte';
 	import { measureNodeBounds } from './framing.ts';
 	import GuideLayer from './GuideLayer.svelte';
 	import {
@@ -26,6 +32,7 @@
 	import Ruler from './Ruler.svelte';
 	import SelectionOverlay from './SelectionOverlay.svelte';
 	import Stage from './Stage.svelte';
+	import UploadLayer from './UploadLayer.svelte';
 	import InlineTextEditor from '../../text/InlineTextEditor.svelte';
 
 	const session = getStudioSession();
@@ -41,6 +48,7 @@
 	let element: HTMLDivElement | undefined = $state();
 	let fittedBreakpoint: Breakpoint | undefined;
 	let viewportCorner: Point | undefined;
+	let transferKind = $state<TransferKind | undefined>();
 	let guideDraft = $state<GuideDraft | undefined>();
 	let guideCapture: { element: Element | undefined; pointerId: number } | undefined;
 
@@ -68,6 +76,18 @@
 		detail: editor.articleLayout
 			? `${editor.stageWidth} px${editor.articleLayoutMode === 'inherited' ? ' · scaled from Desktop' : ''}`
 			: `${editor.stageWidth} px · Reading flow`
+	});
+
+	const inlineTextEdit = $derived(
+		editor.textEdit && editor.document.nodes[editor.textEdit.id]?.type !== 'figure'
+			? editor.textEdit
+			: undefined
+	);
+
+	const dropHint = $derived.by(() => {
+		if (transferKind === undefined) return undefined;
+		const action = transferKind === 'files' ? 'upload and insert' : 'insert';
+		return editor.editable ? `Drop to ${action} here` : `Drop to ${action} at the end`;
 	});
 
 	const widthMismatch = $derived(
@@ -112,7 +132,7 @@
 		return { x: rect.left, y: rect.top };
 	}
 
-	function readViewportPoint(event: PointerEvent): Point {
+	function readViewportPoint(event: MouseEvent): Point {
 		const corner = element ? readCorner(element) : { x: 0, y: 0 };
 		return { x: event.clientX - corner.x, y: event.clientY - corner.y };
 	}
@@ -215,6 +235,29 @@
 		}
 	}
 
+	function handleDragOver(event: DragEvent) {
+		const kind = findTransferKind(event.dataTransfer);
+		if (kind === undefined || !event.dataTransfer || editor.readerPreview) return;
+		event.preventDefault();
+		event.dataTransfer.dropEffect = 'copy';
+		transferKind = kind;
+	}
+
+	function handleDragLeave(event: DragEvent) {
+		if (!element?.contains(event.relatedTarget as Node | null)) transferKind = undefined;
+	}
+
+	function handleDrop(event: DragEvent) {
+		const kind = findTransferKind(event.dataTransfer);
+		transferKind = undefined;
+		if (kind === undefined || !event.dataTransfer || editor.readerPreview) return;
+		event.preventDefault();
+		session.finishTextEdit();
+		const point = readViewportPoint(event);
+		if (kind === 'media') session.dropMedia(readMediaTransfer(event.dataTransfer), point);
+		else session.dropFiles(event.dataTransfer.files, point);
+	}
+
 	function openContextMenu(event: MouseEvent) {
 		if (!element || editor.readerPreview || isWithinTextEditor(event.target)) return;
 		event.preventDefault();
@@ -277,6 +320,9 @@
 		onpointercancel={(event) => interaction.pointerCancel(event)}
 		onpointerleave={() => interaction.pointerLeave()}
 		oncontextmenu={openContextMenu}
+		ondragover={handleDragOver}
+		ondragleave={handleDragLeave}
+		ondrop={handleDrop}
 	>
 		<p id={descriptionId} class="visually-hidden">
 			Select elements with the pointer or in the layers panel. Arrow keys move the selection, and
@@ -307,7 +353,12 @@
 				</span>
 			{/if}
 		</span>
-		<Stage {editor} resolveMedia={session.resolveMedia} theme={session.view.artboardTheme} />
+		<Stage
+			{editor}
+			resolveMedia={session.media.store.resolve}
+			describeMediaProblem={session.media.store.describeProblem}
+			theme={session.view.artboardTheme}
+		/>
 		{#if !editor.readerPreview}
 			<GuideLayer
 				{editor}
@@ -316,10 +367,14 @@
 				interactive={guidesInteractive}
 			/>
 			<SelectionOverlay {editor} {interaction} />
-			{#if editor.textEdit && element}
-				{#key editor.textEdit.id}
-					<InlineTextEditor request={editor.textEdit} host={element} />
+			<UploadLayer />
+			{#if inlineTextEdit && element}
+				{#key inlineTextEdit.id}
+					<InlineTextEditor request={inlineTextEdit} host={element} />
 				{/key}
+			{/if}
+			{#if dropHint}
+				<DropHint text={dropHint} />
 			{/if}
 		{/if}
 	</div>

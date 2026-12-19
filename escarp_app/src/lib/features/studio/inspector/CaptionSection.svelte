@@ -1,0 +1,60 @@
+<!-- SPDX-License-Identifier: AGPL-3.0-only -->
+<script lang="ts">
+	import { hasInlineContent, toPlainText } from '#lib/features/documents/content.ts';
+	import type { DocumentNode, NodeId } from '#lib/features/documents/types.ts';
+	import { getStudioSession } from '../session/studio-session.svelte.ts';
+	import PanelSection from '../ui/PanelSection.svelte';
+	import CaptionEditor from './CaptionEditor.svelte';
+
+	interface Props {
+		id: NodeId;
+		node: DocumentNode;
+	}
+
+	let { id, node }: Props = $props();
+
+	const session = getStudioSession();
+	const { editor } = session;
+
+	const request = $derived(editor.textEdit?.id === id ? editor.textEdit : undefined);
+	const empty = $derived(!hasInlineContent(node.caption));
+</script>
+
+<PanelSection title="Caption">
+	{#if request}
+		{#key request}
+			<CaptionEditor {request} />
+		{/key}
+	{:else}
+		<button
+			type="button"
+			class={['caption', { empty }]}
+			aria-label={empty ? 'Add caption' : 'Edit caption'}
+			disabled={editor.readerPreview}
+			onclick={() => session.startTextEdit(id)}
+		>
+			{empty ? 'Add a caption' : toPlainText(node.caption)}
+		</button>
+	{/if}
+</PanelSection>
+
+<style>
+	.caption {
+		padding: var(--studio-gap-3) var(--studio-gap-4);
+		border-radius: var(--studio-radius);
+		background-color: var(--studio-field);
+		color: var(--studio-text);
+		line-height: var(--line-height-snug);
+		overflow-wrap: anywhere;
+		text-align: start;
+		cursor: text;
+	}
+
+	.caption:hover:not(:disabled) {
+		background-color: var(--studio-field-hover);
+	}
+
+	.empty {
+		color: var(--studio-text-subtle);
+	}
+</style>

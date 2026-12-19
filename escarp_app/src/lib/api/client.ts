@@ -12,6 +12,8 @@ export type ApiFailure =
 
 export type ApiResult = { ok: true; body: unknown } | { ok: false; failure: ApiFailure };
 
+export type ApiOutcome<T> = { ok: true; value: T } | { ok: false; failure: ApiFailure };
+
 export type ApiPath = `/api/v1/${string}`;
 
 type ApiMethod = 'GET' | 'POST' | 'PUT' | 'PATCH' | 'DELETE';
@@ -29,6 +31,13 @@ interface ApiRequest {
 }
 
 const UNKNOWN_ERROR_CODE = 'unknown';
+
+export const UNEXPECTED_RESPONSE: ApiFailure = {
+	kind: 'error',
+	status: 200,
+	code: 'unexpected_response',
+	retryAfterSeconds: null
+};
 
 export function getApiJson(path: ApiPath, signal?: AbortSignal): Promise<ApiResult> {
 	return sendApiRequest(path, { method: 'GET', signal });
@@ -82,17 +91,44 @@ async function sendApiRequest(path: ApiPath, request: ApiRequest): Promise<ApiRe
 
 	if (response.ok) return { ok: true, body: await readBody(response) };
 
-	const error = readError(await readBody(response));
 	return {
 		ok: false,
-		failure: {
-			kind: 'error',
-			status: response.status,
-			code: typeof error?.code === 'string' ? error.code : UNKNOWN_ERROR_CODE,
-			retryAfterSeconds: readRetryAfterSeconds(response.headers),
-			details: isRecord(error?.details) ? error.details : undefined
-		}
+		failure: describeErrorResponse(
+			response.status,
+			await readBody(response),
+			response.headers.get('Retry-After')
+		)
 	};
+}
+
+export function describeErrorResponse(
+	status: number,
+	body: unknown,
+	retryAfter: string | null
+): ApiFailure {
+	const error = readError(body);
+	return {
+		kind: 'error',
+		status,
+		code: typeof error?.code === 'string' ? error.code : UNKNOWN_ERROR_CODE,
+		retryAfterSeconds: readRetryAfterSeconds(retryAfter),
+		details: isRecord(error?.details) ? error.details : undefined
+	};
+}
+
+export function interpretResult<T>(
+	result: ApiResult,
+	read: (body: unknown) => T | null
+): ApiOutcome<T> {
+	if (!result.ok) return result;
+	const value = read(result.body);
+	return value === null ? { ok: false, failure: UNEXPECTED_RESPONSE } : { ok: true, value };
+}
+
+export function readAll<T>(value: unknown, read: (entry: unknown) => T | null): T[] | null {
+	if (!Array.isArray(value)) return null;
+	const entries = value.map(read);
+	return entries.includes(null) ? null : (entries as T[]);
 }
 
 async function readBody(response: Response): Promise<unknown> {
@@ -108,8 +144,7 @@ function readError(body: unknown): Record<string, unknown> | undefined {
 	return isRecord(body) && isRecord(body.error) ? body.error : undefined;
 }
 
-function readRetryAfterSeconds(headers: Headers): number | null {
-	const value = headers.get('Retry-After');
+function readRetryAfterSeconds(value: string | null): number | null {
 	if (value === null || !/^\d+$/.test(value.trim())) return null;
 	return Number.parseInt(value, 10);
 }

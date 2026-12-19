@@ -58,7 +58,7 @@ const TEXT_INSERTION: Insertion = {
 			blocks: [{ id: 'new-paragraph', type: 'paragraph', content: [] }]
 		}
 	},
-	placed: [{ id: 'new-text', height: 96 }]
+	placed: [{ id: 'new-text', measure: ({ width }) => ({ width, height: 96 }) }]
 };
 
 const SECTION_INSERTION: Insertion = {
@@ -68,7 +68,7 @@ const SECTION_INSERTION: Insertion = {
 		'new-section': { type: 'section', children: ['new-heading'] },
 		'new-heading': { type: 'heading', content: [{ type: 'text', text: 'New section' }] }
 	},
-	placed: [{ id: 'new-heading', height: 48 }]
+	placed: [{ id: 'new-heading', measure: ({ width }) => ({ width, height: 48 }) }]
 };
 
 describe('placeInsertion', () => {
