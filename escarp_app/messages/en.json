@@ -2,6 +2,7 @@
 	"account_create": "Create account",
 	"account_menu": "Account",
 	"account_menu_trigger": "Account menu for {username}",
+	"account_profile": "Your profile",
 	"account_settings": "Account settings",
 	"account_sign_in": "Sign in",
 	"account_sign_out": "Sign out",

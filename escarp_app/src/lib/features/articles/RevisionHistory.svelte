@@ -1,6 +1,8 @@
 <!-- SPDX-License-Identifier: AGPL-3.0-only -->
 <script lang="ts">
 	import { resolve } from '$app/paths';
+	import ProfileLink from '#lib/features/profiles/ProfileLink.svelte';
+	import InlineMessage from '#lib/i18n/InlineMessage.svelte';
 	import { m } from '#lib/paraglide/messages.js';
 	import type { RevisionPage } from './api.ts';
 	import { formatRevisionTimestamp } from './format.ts';
@@ -34,7 +36,11 @@
 						<span class="current">{m.revision_current()}</span>
 					{/if}
 					{#if revision.author}
-						<span class="author">{m.revision_author({ author: revision.author.username })}</span>
+						<span class="author">
+							<InlineMessage message={(author: string) => m.revision_author({ author })}>
+								<ProfileLink username={revision.author.username} />
+							</InlineMessage>
+						</span>
 					{/if}
 				</div>
 				{#if revision.summary}

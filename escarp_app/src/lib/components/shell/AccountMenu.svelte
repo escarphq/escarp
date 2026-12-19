@@ -1,6 +1,6 @@
 <!-- SPDX-License-Identifier: AGPL-3.0-only -->
 <script lang="ts">
-	import { ChevronDown, LogOut, Settings } from '@lucide/svelte';
+	import { ChevronDown, LogOut, Settings, User } from '@lucide/svelte';
 	import { tick } from 'svelte';
 	import { afterNavigate } from '$app/navigation';
 	import { resolve } from '$app/paths';
@@ -142,6 +142,14 @@
 			tabindex="-1"
 			onkeydown={handleMenuKeydown}
 		>
+			<a
+				role="menuitem"
+				tabindex="-1"
+				href={resolve('/@[username]', { username: account.username })}
+			>
+				<User class="item-icon" aria-hidden="true" />
+				{m.account_profile()}
+			</a>
 			<a role="menuitem" tabindex="-1" href={resolve('/settings/profile')}>
 				<Settings class="item-icon" aria-hidden="true" />
 				{m.account_settings()}

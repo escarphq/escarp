@@ -1,6 +1,7 @@
 <!-- SPDX-License-Identifier: AGPL-3.0-only -->
 <script lang="ts">
 	import { resolve } from '$app/paths';
+	import ProfileLink from '#lib/features/profiles/ProfileLink.svelte';
 	import InlineMessage from '#lib/i18n/InlineMessage.svelte';
 	import { m } from '#lib/paraglide/messages.js';
 	import type { ArticleListEntry } from './api.ts';
@@ -13,12 +14,17 @@
 
 	let { articles }: Props = $props();
 
-	function describeLastChange({ revision }: ArticleListEntry, date: string): string {
-		const author = revision.author?.username;
+	function describeLastChange(
+		{ revision }: ArticleListEntry,
+		date: string,
+		author: string
+	): string {
 		if (revision.parentId === null) {
-			return author ? m.articles_published_by({ date, author }) : m.articles_published({ date });
+			return revision.author
+				? m.articles_published_by({ date, author })
+				: m.articles_published({ date });
 		}
-		return author ? m.articles_updated_by({ date, author }) : m.articles_updated({ date });
+		return revision.author ? m.articles_updated_by({ date, author }) : m.articles_updated({ date });
 	}
 </script>
 
@@ -33,10 +39,17 @@
 				{article.title}
 			</a>
 			<p class="meta">
-				<InlineMessage message={(date: string) => describeLastChange(article, date)}>
+				<InlineMessage
+					message={(date: string, author: string) => describeLastChange(article, date, author)}
+				>
 					<time datetime={article.updatedAt} title={formatRevisionTimestamp(article.updatedAt)}>
 						{formatRevisionDate(article.updatedAt)}
 					</time>
+					{#snippet second()}
+						{#if article.revision.author}
+							<ProfileLink username={article.revision.author.username} />
+						{/if}
+					{/snippet}
 				</InlineMessage>
 			</p>
 			{#if article.revision.summary}
