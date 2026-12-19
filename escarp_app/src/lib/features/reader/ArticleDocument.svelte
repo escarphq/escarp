@@ -3,6 +3,7 @@
 	import './article-layout.css';
 	import { listContents } from '#lib/features/documents/headings.ts';
 	import type { ArticleDocument } from '#lib/features/documents/types.ts';
+	import { m } from '#lib/paraglide/messages.js';
 	import { createRenderContext } from './context.ts';
 	import { formatCanvasStyle, listFreeLayoutClasses } from './layout-style.ts';
 	import type { MediaProblemResolver, MediaResolver } from './media.ts';
@@ -12,6 +13,7 @@
 
 	interface Props {
 		document: ArticleDocument;
+		language?: string;
 		resolveMedia: MediaResolver;
 		describeMediaProblem?: MediaProblemResolver;
 		readerView?: boolean;
@@ -20,7 +22,13 @@
 	const REFERENCES_ID = 'references';
 	const FURTHER_READING_ID = 'further-reading';
 
-	let { document, resolveMedia, describeMediaProblem, readerView = false }: Props = $props();
+	let {
+		document,
+		language,
+		resolveMedia,
+		describeMediaProblem,
+		readerView = false
+	}: Props = $props();
 
 	const context = $derived(createRenderContext(document, resolveMedia, describeMediaProblem));
 	const freeLayoutClasses = $derived(readerView ? [] : listFreeLayoutClasses(context.layouts));
@@ -28,9 +36,12 @@
 	const contentsEntries = $derived([
 		...listContents(document, context.tree).map(({ headingId, title }) => ({
 			id: headingId,
-			title
+			title,
+			language
 		})),
-		...(context.citationNumbers.size > 0 ? [{ id: REFERENCES_ID, title: 'References' }] : [])
+		...(context.citationNumbers.size > 0
+			? [{ id: REFERENCES_ID, title: m.reader_references() }]
+			: [])
 	]);
 </script>
 
@@ -45,7 +56,7 @@
 			</div>
 		{/if}
 		<article class="article">
-			<div class="canvas">
+			<div class="canvas" lang={language}>
 				{#if context.tree.root !== undefined}
 					<NodeRenderer id={context.tree.root} {context} />
 				{/if}

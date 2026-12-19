@@ -4,11 +4,16 @@
 	import { page } from '$app/state';
 	import PageLayout from '#lib/components/layout/PageLayout.svelte';
 	import RetryButton from '#lib/components/ui/RetryButton.svelte';
+	import { m } from '#lib/paraglide/messages.js';
 
 	const notFound = $derived(page.status === 404);
 	const unavailable = $derived(page.status === 503);
 	const heading = $derived(
-		notFound ? 'Page not found' : unavailable ? 'Temporarily unavailable' : 'Something went wrong'
+		notFound
+			? m.error_page_not_found_title()
+			: unavailable
+				? m.error_page_unavailable_title()
+				: m.error_page_generic_title()
 	);
 </script>
 
@@ -20,19 +25,19 @@
 	<h1>{heading}</h1>
 	<p>
 		{#if notFound}
-			This page does not exist or may have been moved. Check the address or try searching instead.
+			{m.error_page_not_found_text()}
 		{:else if unavailable}
-			Escarp could not load this page right now. Try again in a moment.
+			{m.error_page_unavailable_text()}
 		{:else}
-			An unexpected error occurred. Try again in a moment.
+			{m.error_page_generic_text()}
 		{/if}
 	</p>
 	<p class="links">
 		{#if unavailable}
 			<RetryButton />
 		{/if}
-		<a href={resolve('/')}>Go to the homepage</a>
-		<a href={resolve('/search')}>Search Escarp</a>
+		<a href={resolve('/')}>{m.common_go_home()}</a>
+		<a href={resolve('/search')}>{m.common_search_escarp()}</a>
 	</p>
 </PageLayout>
 

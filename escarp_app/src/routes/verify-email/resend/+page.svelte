@@ -3,19 +3,19 @@
 	import { resolve } from '$app/paths';
 	import AuthPage from '#lib/features/auth/AuthPage.svelte';
 	import ResendVerificationForm from '#lib/features/auth/ResendVerificationForm.svelte';
+	import { m } from '#lib/paraglide/messages.js';
 </script>
 
-<AuthPage title="Resend confirmation email">
+<AuthPage title={m.auth_resend_title()}>
 	{#snippet lead()}
 		<p>
-			Enter the username and email address of your new account. If the account still awaits
-			confirmation, we send you a new link.
+			{m.auth_resend_lead()}
 		</p>
 	{/snippet}
 
 	<ResendVerificationForm />
 	<p class="alternate">
-		Already confirmed? <a href={resolve('/login')}>Sign in</a>
+		{m.auth_resend_confirmed()} <a href={resolve('/login')}>{m.account_sign_in()}</a>
 	</p>
 </AuthPage>
 

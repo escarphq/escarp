@@ -4,6 +4,7 @@
 	import { page } from '$app/state';
 	import PageLayout from '#lib/components/layout/PageLayout.svelte';
 	import RetryButton from '#lib/components/ui/RetryButton.svelte';
+	import { m } from '#lib/paraglide/messages.js';
 
 	const REVISION_ROUTE = '/articles/[slug]/revisions/[revision]';
 	const HISTORY_ROUTE = '/articles/[slug]/history';
@@ -11,11 +12,11 @@
 	const unavailable = $derived(page.status === 503);
 	const notFound = $derived(page.status === 404);
 	const heading = $derived.by(() => {
-		if (unavailable) return 'Article temporarily unavailable';
-		if (!notFound) return 'Something went wrong';
-		if (page.route.id === REVISION_ROUTE) return 'Revision not found';
-		if (page.route.id === HISTORY_ROUTE) return 'Page not found';
-		return 'Article not found';
+		if (unavailable) return m.article_unavailable_title();
+		if (!notFound) return m.error_page_generic_title();
+		if (page.route.id === REVISION_ROUTE) return m.revision_not_found_title();
+		if (page.route.id === HISTORY_ROUTE) return m.error_page_not_found_title();
+		return m.article_not_found_title();
 	});
 </script>
 
@@ -27,15 +28,15 @@
 	<h1>{heading}</h1>
 	<p>
 		{#if unavailable}
-			Escarp could not load this article right now. Try again in a moment.
+			{m.article_unavailable_text()}
 		{:else if notFound && page.route.id === REVISION_ROUTE}
-			This article has no revision with this address.
+			{m.revision_not_found_text()}
 		{:else if notFound && page.route.id === HISTORY_ROUTE}
-			This page of the revision history does not exist.
+			{m.revision_history_not_found()}
 		{:else if notFound}
-			Escarp has no article at this address. It may have been moved, or it has not been written yet.
+			{m.article_not_found_text()}
 		{:else}
-			An unexpected error occurred. Try again in a moment.
+			{m.error_page_generic_text()}
 		{/if}
 	</p>
 	<p class="links">
@@ -43,10 +44,10 @@
 			<RetryButton />
 		{/if}
 		{#if notFound && page.params.slug && page.route.id !== null && page.route.id !== '/articles/[slug]'}
-			<a href={resolve('/articles/[slug]', { slug: page.params.slug })}>Go to the article</a>
+			<a href={resolve('/articles/[slug]', { slug: page.params.slug })}>{m.article_go_to()}</a>
 		{/if}
-		<a href={resolve('/search')}>Search Escarp</a>
-		<a href={resolve('/')}>Go to the homepage</a>
+		<a href={resolve('/search')}>{m.common_search_escarp()}</a>
+		<a href={resolve('/')}>{m.common_go_home()}</a>
 	</p>
 </PageLayout>
 

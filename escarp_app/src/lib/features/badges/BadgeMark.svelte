@@ -2,6 +2,7 @@
 <script lang="ts">
 	import { Award } from '@lucide/svelte';
 	import { findBadgeIcon } from './icons.ts';
+	import { describeBadge } from './messages.ts';
 	import type { BadgeSummary } from './types.ts';
 
 	interface Props {
@@ -13,14 +14,15 @@
 	let { badge, size = 'inline', decorative = false }: Props = $props();
 
 	const icon = $derived(findBadgeIcon(badge.id));
-	const tooltip = $derived(`${badge.name}: ${badge.description}`);
+	const text = $derived(describeBadge(badge));
+	const tooltip = $derived(`${text.name}: ${text.description}`);
 </script>
 
 {#if icon}
 	<img
 		class={['badge-mark', size]}
 		src={icon}
-		alt={decorative ? '' : badge.name}
+		alt={decorative ? '' : text.name}
 		title={decorative ? undefined : tooltip}
 		width="24"
 		height="24"
@@ -30,7 +32,7 @@
 	<span
 		class={['badge-mark', 'fallback', size]}
 		role={decorative ? undefined : 'img'}
-		aria-label={decorative ? undefined : badge.name}
+		aria-label={decorative ? undefined : text.name}
 		aria-hidden={decorative ? 'true' : undefined}
 		title={decorative ? undefined : tooltip}
 	>

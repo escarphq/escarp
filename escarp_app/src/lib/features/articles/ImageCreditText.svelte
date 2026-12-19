@@ -1,5 +1,6 @@
 <!-- SPDX-License-Identifier: AGPL-3.0-only -->
 <script lang="ts">
+	import { m } from '#lib/paraglide/messages.js';
 	import type { ImageCredit } from './types.ts';
 
 	interface Props {
@@ -18,7 +19,7 @@
 {:else if credit.author}
 	{credit.author}
 {:else if credit.sourceUrl}
-	<a href={credit.sourceUrl} rel="external noopener noreferrer">Source</a>
+	<a href={credit.sourceUrl} rel="external noopener noreferrer">{m.reader_credit_source()}</a>
 {/if}{#if hasOrigin}{SEPARATOR}{/if}{#if credit.licenseUrl}
 	<a href={credit.licenseUrl} rel="external license noopener noreferrer">{credit.license}</a>
 {:else}

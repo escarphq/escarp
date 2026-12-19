@@ -6,13 +6,17 @@
 	import ArticleReader from '#lib/features/articles/ArticleReader.svelte';
 	import { formatRevisionDate } from '#lib/features/articles/format.ts';
 	import RevisionNotice from '#lib/features/articles/RevisionNotice.svelte';
+	import { m } from '#lib/paraglide/messages.js';
 	import type { PageProps } from './$types';
 
 	let { data }: PageProps = $props();
 
 	const article = $derived(data.article);
 	const pageTitle = $derived(
-		`${article.title} (revision of ${formatRevisionDate(article.revision.createdAt)})`
+		m.revision_page_title({
+			title: article.title,
+			date: formatRevisionDate(article.revision.createdAt)
+		})
 	);
 </script>
 

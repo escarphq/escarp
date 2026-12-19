@@ -1,5 +1,6 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 
+import { m } from '#lib/paraglide/messages.js';
 import type { CslDate, CslItem, CslName } from '#lib/features/documents/types.ts';
 
 export type CitationSegment =
@@ -49,7 +50,9 @@ function formatContributors(item: CslItem): string | undefined {
 	if (authors) return authors;
 	const editors = formatNames(item.editor);
 	if (!editors) return undefined;
-	return `${editors} (${countNames(item.editor) > 1 ? 'eds.' : 'ed.'})`;
+	return countNames(item.editor) > 1
+		? m.reader_source_editors({ names: editors })
+		: m.reader_source_editor({ names: editors });
 }
 
 function readDateParts(date: CslDate | undefined): number[] {
@@ -80,7 +83,9 @@ function formatIsoDate(date: CslDate | undefined): string | undefined {
 function formatTitle(item: CslItem, hasContainer: boolean): CitationSegment | undefined {
 	const title = readText(item.title);
 	if (!title) return undefined;
-	return hasContainer ? { kind: 'text', text: `“${title}”` } : { kind: 'title', text: title };
+	return hasContainer
+		? { kind: 'text', text: m.reader_source_quoted_title({ title }) }
+		: { kind: 'title', text: title };
 }
 
 function formatContainer(item: CslItem): Sentence {
@@ -131,7 +136,8 @@ function formatLocation(item: CslItem): Sentence {
 		href ? { kind: 'link', text: url, href } : { kind: 'text', text: url }
 	];
 	const accessed = formatIsoDate(item.accessed);
-	if (accessed) location.push({ kind: 'text', text: ` (accessed ${accessed})` });
+	if (accessed)
+		location.push({ kind: 'text', text: ` (${m.reader_source_accessed({ date: accessed })})` });
 	return location;
 }
 

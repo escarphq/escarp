@@ -1,6 +1,7 @@
 <!-- SPDX-License-Identifier: AGPL-3.0-only -->
 <script lang="ts">
 	import { listUncitedSources } from '#lib/features/documents/citations.ts';
+	import { m } from '#lib/paraglide/messages.js';
 	import type { RenderContext } from './context.ts';
 	import CitationText from './CitationText.svelte';
 
@@ -18,7 +19,7 @@
 
 {#if citedSourceIds.length > 0}
 	<section class="source-list" aria-labelledby={referencesId}>
-		<h2 id={referencesId}>References</h2>
+		<h2 id={referencesId}>{m.reader_references()}</h2>
 		<ol>
 			{#each citedSourceIds as sourceId (sourceId)}
 				<li id="reference-{sourceId}">
@@ -31,7 +32,7 @@
 
 {#if uncitedSourceIds.length > 0}
 	<section class="source-list" aria-labelledby={furtherReadingId}>
-		<h2 id={furtherReadingId}>Further reading</h2>
+		<h2 id={furtherReadingId}>{m.reader_further_reading()}</h2>
 		<ul>
 			{#each uncitedSourceIds as sourceId (sourceId)}
 				<li><CitationText item={context.document.sources[sourceId]?.csl} /></li>

@@ -4,6 +4,7 @@
 	import { resolve } from '$app/paths';
 	import { navigating } from '$app/state';
 	import PageLayout from '#lib/components/layout/PageLayout.svelte';
+	import { m } from '#lib/paraglide/messages.js';
 	import type { ArticleSearchLoad } from './api.ts';
 	import { resolveSearchPath } from './links.ts';
 	import SearchForm from './SearchForm.svelte';
@@ -21,7 +22,7 @@
 	let retrying = $state(false);
 
 	const searching = $derived(retrying || navigating.to?.route.id === '/search');
-	const title = $derived(query ? `${query} – Search` : 'Search');
+	const title = $derived(query ? m.search_page_title({ query }) : m.search_title());
 
 	afterNavigate(({ type, from, to }) => {
 		const repeated = type === 'form' && from?.url.href === to?.url.href;
@@ -44,37 +45,38 @@
 
 <PageLayout width="reading" {title}>
 	<div class="search-page">
-		<h1>Search</h1>
+		<h1>{m.search_title()}</h1>
 		<SearchForm variant="prominent" value={query} />
-		<p class="visually-hidden" role="status">{searching ? 'Searching…' : ''}</p>
-		<section class={{ searching }} aria-label="Search results" aria-busy={searching}>
+		<p class="visually-hidden" role="status">{searching ? m.search_pending() : ''}</p>
+		<section class={{ searching }} aria-label={m.search_results()} aria-busy={searching}>
 			{#if search === null}
-				<p>Enter one or more words to search the titles and text of all published articles.</p>
-				<p><a href={resolve('/articles')}>Browse recently updated articles</a></p>
+				<p>{m.search_intro()}</p>
+				<p><a href={resolve('/articles')}>{m.search_browse_recent()}</a></p>
 			{:else if !search.ok}
 				<SearchProblem failure={search.failure} {query} onretry={retrySearch} />
 			{:else}
 				{@const { articles, nextCursor } = search.page}
 				{#if articles.length > 0}
-					<h2>{isFirstPage ? 'Results for' : 'More results for'} “{query}”</h2>
+					<h2>
+						{isFirstPage ? m.search_results_for({ query }) : m.search_more_results_for({ query })}
+					</h2>
 					<SearchResultList results={articles} />
 				{:else if isFirstPage}
-					<h2>No results for “{query}”</h2>
+					<h2>{m.search_no_results({ query })}</h2>
 					<p>
-						An article has to contain every word you enter. Check the spelling, or try fewer or more
-						general words.
+						{m.search_no_results_hint()}
 					</p>
-					<p><a href={resolve('/articles')}>Browse recently updated articles</a></p>
+					<p><a href={resolve('/articles')}>{m.search_browse_recent()}</a></p>
 				{:else}
-					<h2>No further results for “{query}”</h2>
+					<h2>{m.search_no_further_results({ query })}</h2>
 				{/if}
 				{#if !isFirstPage || nextCursor !== null}
-					<nav aria-label="Pages of results">
+					<nav aria-label={m.search_pages()}>
 						{#if !isFirstPage}
-							<a href={resolveSearchPath(query)}>First page</a>
+							<a href={resolveSearchPath(query)}>{m.common_first_page()}</a>
 						{/if}
 						{#if nextCursor !== null}
-							<a class="next" href={resolveSearchPath(query, nextCursor)}>Next page</a>
+							<a class="next" href={resolveSearchPath(query, nextCursor)}>{m.common_next_page()}</a>
 						{/if}
 					</nav>
 				{/if}

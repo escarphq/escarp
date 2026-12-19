@@ -2,6 +2,7 @@
 <script lang="ts">
 	import Button from '#lib/components/ui/Button.svelte';
 	import FormAlert from '#lib/features/auth/FormAlert.svelte';
+	import { m } from '#lib/paraglide/messages.js';
 
 	interface Props {
 		title: string;
@@ -15,7 +16,7 @@
 <div class="load-failure">
 	<FormAlert {title} {message} />
 	<div>
-		<Button onclick={onretry}>Try again</Button>
+		<Button onclick={onretry}>{m.common_try_again()}</Button>
 	</div>
 </div>
 

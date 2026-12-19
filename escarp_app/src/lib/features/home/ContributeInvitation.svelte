@@ -1,14 +1,14 @@
 <!-- SPDX-License-Identifier: AGPL-3.0-only -->
 <script lang="ts">
 	import { resolve } from '$app/paths';
+	import { m } from '#lib/paraglide/messages.js';
 </script>
 
 <section class="contribute" aria-labelledby="contribute-heading">
-	<h2 id="contribute-heading">Contribute</h2>
+	<h2 id="contribute-heading">{m.home_contribute_title()}</h2>
 	<p>
-		Escarp has no notability threshold. If a subject can be documented with sources, it belongs
-		here, and every change stays visible in its revision history.
-		<a href={resolve('/register')}>Create an account</a>
+		{m.home_contribute_text()}
+		<a href={resolve('/register')}>{m.auth_create_account_link()}</a>
 	</p>
 </section>
 

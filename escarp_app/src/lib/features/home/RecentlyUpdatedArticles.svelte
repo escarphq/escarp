@@ -5,6 +5,7 @@
 	import RetryButton from '#lib/components/ui/RetryButton.svelte';
 	import ArticleList from '#lib/features/articles/ArticleList.svelte';
 	import type { ArticleListPage, ArticleLoad } from '#lib/features/articles/api.ts';
+	import { m } from '#lib/paraglide/messages.js';
 	import HomeSection from './HomeSection.svelte';
 
 	interface Props {
@@ -18,18 +19,18 @@
 	}
 </script>
 
-<HomeSection id="recently-updated" title="Recently updated articles">
+<HomeSection id="recently-updated" title={m.articles_recent_title()}>
 	{#if !result.ok}
 		<p class="state">
-			Recently updated articles could not be loaded right now.
+			{m.home_recent_failed()}
 			<RetryButton onretry={reloadArticles} />
 		</p>
 	{:else if result.value.articles.length === 0}
-		<p class="state">No articles have been published yet.</p>
+		<p class="state">{m.articles_empty()}</p>
 	{:else}
 		<ArticleList articles={result.value.articles} />
 		{#if result.value.nextCursor !== null}
-			<p class="more"><a href={resolve('/articles')}>More recently updated articles</a></p>
+			<p class="more"><a href={resolve('/articles')}>{m.home_recent_more()}</a></p>
 		{/if}
 	{/if}
 </HomeSection>

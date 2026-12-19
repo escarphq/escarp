@@ -4,30 +4,30 @@
 	import Notice from '#lib/components/ui/Notice.svelte';
 	import AuthPage from '#lib/features/auth/AuthPage.svelte';
 	import PasswordResetRequestForm from '#lib/features/auth/PasswordResetRequestForm.svelte';
+	import { m } from '#lib/paraglide/messages.js';
 </script>
 
-<AuthPage title="Forgot your password?">
+<AuthPage title={m.auth_login_forgot()}>
 	{#snippet lead()}
 		<p>
-			Enter the email address of your account. We send you a link that lets you choose a new
-			password.
+			{m.auth_forgot_lead()}
 		</p>
 	{/snippet}
 
 	<noscript>
-		<Notice title="JavaScript is required">
-			Turn on JavaScript in your browser and reload this page to request a reset link.
+		<Notice title={m.common_javascript_required()}>
+			{m.auth_forgot_javascript()}
 		</Notice>
 	</noscript>
 	<PasswordResetRequestForm />
 	<p class="alternate">
-		Remember your password? <a href={resolve('/login')}>Sign in</a>
+		{m.auth_forgot_remember()} <a href={resolve('/login')}>{m.account_sign_in()}</a>
 	</p>
 
 	{#snippet aside()}
-		<h2>New account?</h2>
-		<p>Reset links are only sent to confirmed email addresses.</p>
-		<p><a href={resolve('/verify-email/resend')}>Request a new confirmation email</a></p>
+		<h2>{m.auth_forgot_new_account_title()}</h2>
+		<p>{m.auth_forgot_new_account_text()}</p>
+		<p><a href={resolve('/verify-email/resend')}>{m.auth_resend_link()}</a></p>
 	{/snippet}
 </AuthPage>
 

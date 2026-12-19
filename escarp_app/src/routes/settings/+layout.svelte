@@ -7,31 +7,34 @@
 	import { findSettingsSection } from '#lib/features/account-settings/sections.ts';
 	import SettingsNavigation from '#lib/features/account-settings/SettingsNavigation.svelte';
 	import { getAccountSession } from '#lib/features/auth/account-session.svelte.ts';
+	import { m } from '#lib/paraglide/messages.js';
 	import type { LayoutProps } from './$types';
 
 	let { children }: LayoutProps = $props();
 
 	const session = getAccountSession();
 	const section = $derived(findSettingsSection(page.route.id));
-	const title = $derived(section ? `${section.label} settings` : 'Settings');
+	const title = $derived(
+		section ? m.settings_section_title({ section: section.label() }) : m.settings_title()
+	);
 </script>
 
 <PageLayout {title}>
 	<div class="settings">
 		<header class="settings-header">
-			<h1>Settings</h1>
+			<h1>{m.settings_title()}</h1>
 		</header>
 		<SettingsNavigation />
 		<div class="settings-content">
 			{#if session.status === 'signed-in'}
 				{@render children()}
 			{:else if session.status === 'signed-out'}
-				<Notice title="Sign in to manage your account">
-					Settings are only available while you are signed in.
-					<a href={resolve('/login')}>Sign in</a>
+				<Notice title={m.settings_signed_out_title()}>
+					{m.settings_signed_out_text()}
+					<a href={resolve('/login')}>{m.account_sign_in()}</a>
 				</Notice>
 			{:else}
-				<p class="loading" role="status">Checking your session…</p>
+				<p class="loading" role="status">{m.settings_checking_session()}</p>
 			{/if}
 		</div>
 	</div>

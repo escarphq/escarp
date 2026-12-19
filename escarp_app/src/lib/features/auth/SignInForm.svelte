@@ -6,6 +6,7 @@
 	import Button from '#lib/components/ui/Button.svelte';
 	import Notice from '#lib/components/ui/Notice.svelte';
 	import TextField from '#lib/components/ui/TextField.svelte';
+	import { m } from '#lib/paraglide/messages.js';
 	import { getAccountSession } from './account-session.svelte.ts';
 	import { signIn } from './api.ts';
 	import { describeGeneralFailure } from './failures.ts';
@@ -27,10 +28,10 @@
 	let failure = $state<SignInFailure | null>(null);
 
 	const identifierError = $derived(
-		attempted && identifier.trim().length === 0 ? 'Enter your username or email address.' : null
+		attempted && identifier.trim().length === 0 ? m.auth_login_identifier_missing() : null
 	);
 	const passwordError = $derived(
-		attempted && password.length === 0 ? 'Enter your password.' : null
+		attempted && password.length === 0 ? m.auth_login_password_missing() : null
 	);
 
 	function classifyFailure(apiFailure: ApiFailure): SignInFailure {
@@ -72,23 +73,20 @@
 
 <form method="post" novalidate aria-busy={submitting} bind:this={form} onsubmit={submit}>
 	{#if failure?.kind === 'credentials'}
-		<FormAlert
-			title="You are not signed in"
-			message="The username, email address or password is incorrect."
-		/>
+		<FormAlert title={m.auth_login_failed_title()} message={m.auth_login_failed_credentials()} />
 	{:else if failure?.kind === 'unverified'}
 		<div role="alert">
-			<Notice tone="danger" title="Confirm your email address first">
-				Open the link in the confirmation email to activate your account.
-				<a href={resolve('/verify-email/resend')}>Request a new confirmation email</a>
+			<Notice tone="danger" title={m.auth_login_unverified_title()}>
+				{m.auth_login_unverified_text()}
+				<a href={resolve('/verify-email/resend')}>{m.auth_resend_link()}</a>
 			</Notice>
 		</div>
 	{:else if failure?.kind === 'general'}
-		<FormAlert title="You are not signed in" message={failure.message} />
+		<FormAlert title={m.auth_login_failed_title()} message={failure.message} />
 	{/if}
 
 	<TextField
-		label="Username or email address"
+		label={m.auth_login_identifier()}
 		name="identifier"
 		bind:value={identifier}
 		error={identifierError ?? undefined}
@@ -98,7 +96,7 @@
 		required
 	/>
 	<PasswordField
-		label="Password"
+		label={m.auth_password()}
 		name="password"
 		bind:value={password}
 		bind:visible={passwordVisible}
@@ -109,7 +107,7 @@
 
 	<div class="actions">
 		<Button type="submit" variant="primary" pending={submitting}>
-			{submitting ? 'Signing in…' : 'Sign in'}
+			{submitting ? m.auth_login_pending() : m.account_sign_in()}
 		</Button>
 	</div>
 </form>

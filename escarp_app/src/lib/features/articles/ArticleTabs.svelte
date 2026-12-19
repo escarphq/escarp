@@ -2,6 +2,7 @@
 <script lang="ts">
 	import type { Snippet } from 'svelte';
 	import { resolve } from '$app/paths';
+	import { m } from '#lib/paraglide/messages.js';
 
 	type ArticleView = 'article' | 'history';
 
@@ -14,13 +15,17 @@
 	let { slug, active, tools }: Props = $props();
 
 	const views = $derived([
-		{ id: 'article', label: 'Article', href: resolve('/articles/[slug]', { slug }) },
-		{ id: 'history', label: 'History', href: resolve('/articles/[slug]/history', { slug }) }
+		{ id: 'article', label: m.article_tab_article(), href: resolve('/articles/[slug]', { slug }) },
+		{
+			id: 'history',
+			label: m.article_tab_history(),
+			href: resolve('/articles/[slug]/history', { slug })
+		}
 	] satisfies { id: ArticleView; label: string; href: string }[]);
 </script>
 
 <div class="article-tabs">
-	<nav aria-label="Article">
+	<nav aria-label={m.article_tab_article()}>
 		<ul>
 			{#each views as view (view.id)}
 				<li>
