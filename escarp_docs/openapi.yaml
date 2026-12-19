@@ -3105,6 +3105,12 @@ components:
                 type: string
               layouts:
                 $ref: "#/components/schemas/Layouts"
+            if:
+              properties:
+                type:
+                  const: path
+            then:
+              $ref: "#/components/schemas/Path"
         sources:
           type: object
     Path:
@@ -3112,11 +3118,13 @@ components:
       description: >
         A vector drawing made of straight and cubic Bézier segments. Points
         use the coordinate box of `width` and `height`, which the frame
-        scales to its size; parts of the curve may lie outside the box. The
-        stroke width is in design pixels and does not scale with the frame.
+        scales to its size. Points may lie outside the box, but only the box
+        and half of the stroke width around it are shown. The stroke width is
+        in design pixels and does not scale with the frame.
         A path without `alt` is decorative and outside the reading order.
         Invalid paths are rejected with `invalid_path`. A document holds at
-        most 50000 points in all paths.
+        most 50000 points in all paths; more are rejected with
+        `limit_exceeded`.
       required: [type, width, height, points]
       properties:
         type:
@@ -3166,6 +3174,8 @@ components:
         alt:
           type: string
           maxLength: 2000
+          description: >
+            Must not consist only of whitespace or contain control characters.
     PathPosition:
       type: object
       required: [x, y]
