@@ -4,11 +4,12 @@ import {
 	getApiJson,
 	isRecord,
 	sendApiJson,
+	UNEXPECTED_RESPONSE,
 	type ApiFailure,
 	type ApiPath,
 	type ApiResult
 } from '#lib/api/client.ts';
-import { CSRF_TOKEN_HEADER, UNEXPECTED_RESPONSE, loadCsrfToken } from '#lib/features/auth/api.ts';
+import { CSRF_TOKEN_HEADER, loadCsrfToken } from '#lib/features/auth/api.ts';
 import { readBadgeSummary, type BadgeSummary } from '#lib/features/badges/types.ts';
 
 export type Loaded<T> = { ok: true; value: T } | { ok: false; failure: ApiFailure };
