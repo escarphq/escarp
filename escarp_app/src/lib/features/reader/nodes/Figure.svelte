@@ -7,7 +7,7 @@
 	import { findFrameLayouts, type NodeProps } from '../context.ts';
 	import Frame from '../Frame.svelte';
 	import InlineContent from '../InlineContent.svelte';
-	import type { MediaProblem } from '../media.ts';
+	import type { MediaProblem, ResolvedMedia } from '../media.ts';
 	import { formatFigureSizes } from '../media-sizes.ts';
 
 	let { id, node, context }: NodeProps<FigureNode> = $props();
@@ -15,15 +15,18 @@
 	const PROBLEM_MESSAGES: Readonly<Record<MediaProblem, string>> = {
 		removed: 'Image removed',
 		missing: 'Image unavailable',
-		unavailable: 'Image could not be loaded'
+		unavailable: 'Image could not be loaded',
+		loading: 'Loading image',
+		processing: 'Image is being processed',
+		failed: 'Image could not be processed'
 	};
 
-	let failedSource = $state<string>();
+	let failed = $state.raw<ResolvedMedia>();
 
 	const layouts = $derived(findFrameLayouts(context, id));
 	const assetId = $derived(typeof node.media === 'string' ? node.media : undefined);
 	const resolved = $derived(assetId === undefined ? undefined : context.resolveMedia(assetId));
-	const media = $derived(resolved?.src === failedSource ? undefined : resolved);
+	const media = $derived(resolved === failed ? undefined : resolved);
 	const problem = $derived<MediaProblem>(
 		resolved
 			? 'unavailable'
@@ -39,15 +42,15 @@
 	const hasCaption = $derived(hasInlineContent(node.caption));
 	const priority = $derived(context.priorityFigureId === id);
 
-	function markFailed(source: string) {
-		failedSource = source;
+	function markFailed(source: ResolvedMedia) {
+		failed = source;
 	}
 </script>
 
 <Frame {id} frames={node.frames} {layouts} kind="aside">
 	<figure class="figure">
 		{#if media}
-			{@const source = media.src}
+			{@const source = media}
 			<img
 				loading={priority ? 'eager' : 'lazy'}
 				fetchpriority={priority ? 'high' : 'auto'}
@@ -70,12 +73,12 @@
 				{/if}
 			</div>
 		{/if}
-		{#if hasCaption || media}
+		{#if hasCaption || media?.credit}
 			<figcaption>
 				{#if hasCaption}
 					<span class="caption"><InlineContent content={node.caption} {context} /></span>
 				{/if}
-				{#if media}
+				{#if media?.credit}
 					<span class="credit"><ImageCreditText credit={media.credit} /></span>
 				{/if}
 			</figcaption>
