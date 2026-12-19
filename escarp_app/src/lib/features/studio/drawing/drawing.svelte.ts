@@ -8,17 +8,13 @@ import {
 	type Transaction
 } from '#lib/features/documents/operations.ts';
 import {
+	countPathPoints,
 	MAX_DOCUMENT_PATH_POINTS,
 	MAX_PATH_POINTS,
 	MIN_PATH_POINTS,
 	resolvePath
 } from '#lib/features/documents/paths.ts';
-import type {
-	ArticleDocument,
-	NodeId,
-	PathNode,
-	PathPoint
-} from '#lib/features/documents/types.ts';
+import type { NodeId, PathNode, PathPoint } from '#lib/features/documents/types.ts';
 import type { CanvasEditor } from '../canvas/canvas-editor.svelte.ts';
 import { constrainToAxis } from '../canvas/gestures.ts';
 import type { Point } from '../canvas/geometry.ts';
@@ -88,6 +84,11 @@ interface HandleGesture {
 	result: readonly PathPoint[] | undefined;
 }
 
+interface SelectedPoint {
+	index: number;
+	pointCount: number;
+}
+
 type DrawingGesture =
 	| { kind: 'stroke' }
 	| { kind: 'start' }
@@ -118,14 +119,6 @@ export const DEFAULT_PATH_STYLE: PathStyle = {
 	fill: undefined
 };
 
-function countPathPoints(document: ArticleDocument): number {
-	let count = 0;
-	for (const node of Object.values(document.nodes)) {
-		if (node.type === 'path' && Array.isArray(node.points)) count += node.points.length;
-	}
-	return count;
-}
-
 function constrainAngle(origin: Point, position: Point): Point {
 	const distance = distanceBetween(origin, position);
 	const angle =
@@ -146,16 +139,22 @@ export class Drawing implements PointerTool {
 	tool = $state<DrawingToolId | undefined>();
 	style = $state.raw<PathStyle>(DEFAULT_PATH_STYLE);
 	stroke = $state.raw<readonly Point[]>([]);
-	start = $state.raw<PathPoint | undefined>();
 	pointer = $state.raw<Point | undefined>();
 	notice = $state<string | undefined>();
 	editId = $state<NodeId | undefined>();
+	#start = $state.raw<PathPoint | undefined>();
 	#penId = $state<NodeId | undefined>();
-	#pointIndex = $state<number | undefined>();
+	#selectedPoint = $state.raw<SelectedPoint | undefined>();
 
 	readonly penPath: ActivePath | undefined = $derived.by(() => {
 		const path = this.#readPath(this.#penId);
 		return path?.closed ? undefined : path;
+	});
+	readonly start: PathPoint | undefined = $derived.by(() => {
+		const { store } = this.#editor;
+		const pathId = this.#penId;
+		const deleted = pathId !== undefined && !store.document.nodes[pathId];
+		return deleted && store.redoLabel === undefined ? undefined : this.#start;
 	});
 	readonly editPath: ActivePath | undefined = $derived.by(() => {
 		const { ids } = this.#editor.selection;
@@ -163,8 +162,10 @@ export class Drawing implements PointerTool {
 		return ids[0] === this.editId ? this.#readPath(this.editId) : undefined;
 	});
 	readonly pointIndex: number | undefined = $derived.by(() => {
-		const index = this.#pointIndex;
-		return index !== undefined && this.editPath?.points[index] ? index : undefined;
+		const selected = this.#selectedPoint;
+		return selected && selected.pointCount === this.editPath?.points.length
+			? selected.index
+			: undefined;
 	});
 
 	constructor(editor: CanvasEditor, leaveTool: () => void) {
@@ -174,6 +175,11 @@ export class Drawing implements PointerTool {
 
 	get active(): boolean {
 		return this.tool !== undefined || this.editPath !== undefined;
+	}
+
+	get toolStyle(): PathStyle {
+		if (this.tool !== 'pencil' || this.style.stroke) return this.style;
+		return { ...this.style, stroke: DEFAULT_STROKE };
 	}
 
 	get pointKind(): PointKind | undefined {
@@ -192,6 +198,7 @@ export class Drawing implements PointerTool {
 
 	setTool(tool: DrawingToolId | undefined) {
 		const editor = this.#editor;
+		this.release();
 		this.tool = tool;
 		this.#resetPen();
 		this.notice = undefined;
@@ -211,12 +218,12 @@ export class Drawing implements PointerTool {
 		this.#leaveTool();
 		this.#editor.selection.replace([id]);
 		this.editId = id;
-		this.#pointIndex = undefined;
+		this.#selectedPoint = undefined;
 	}
 
 	finishEdit() {
 		this.editId = undefined;
-		this.#pointIndex = undefined;
+		this.#selectedPoint = undefined;
 	}
 
 	press(sample: PointerSample): boolean {
@@ -231,6 +238,7 @@ export class Drawing implements PointerTool {
 		const gesture = this.#gesture;
 		const sample = samples.at(-1);
 		if (!gesture || !sample) return;
+		if (this.#isOutdated(gesture)) return this.cancel();
 		switch (gesture.kind) {
 			case 'stroke':
 				this.stroke = [
@@ -239,8 +247,8 @@ export class Drawing implements PointerTool {
 				];
 				return;
 			case 'start': {
-				const handle = this.start && this.#readHandle(this.start, sample);
-				if (this.start) this.start = withSymmetricHandles(this.start, handle);
+				const start = this.#start;
+				if (start) this.#start = withSymmetricHandles(start, this.#readHandle(start, sample));
 				return;
 			}
 			case 'append':
@@ -261,13 +269,13 @@ export class Drawing implements PointerTool {
 	release() {
 		const gesture = this.#gesture;
 		const { store } = this.#editor;
+		if (gesture && this.#isOutdated(gesture)) return this.cancel();
 		this.#gesture = undefined;
 		switch (gesture?.kind) {
 			case 'stroke':
 				return this.#finishStroke();
 			case 'append':
 				store.commit(this.#appendTransaction(gesture));
-				this.#penId = gesture.id;
 				return;
 			case 'close':
 				store.commit(this.#closeTransaction(gesture));
@@ -289,7 +297,8 @@ export class Drawing implements PointerTool {
 		const gesture = this.#gesture;
 		this.#gesture = undefined;
 		this.stroke = [];
-		if (gesture?.kind === 'start') this.start = undefined;
+		if (gesture?.kind === 'start') this.#start = undefined;
+		if (gesture?.kind === 'append' && !gesture.path) this.#penId = undefined;
 		if (gesture) this.#editor.store.cancelPreview();
 	}
 
@@ -305,14 +314,14 @@ export class Drawing implements PointerTool {
 		if (!path) return;
 		const index = this.#findPoint(path.points, this.#editor.toDesign(screen), TOUCH_REACH);
 		if (index === undefined) return;
-		this.#pointIndex = index;
+		this.#selectPoint(index, path.points);
 		this.setPointKind(this.pointKind === 'smooth' ? 'corner' : 'smooth');
 	}
 
 	handleKey(event: KeyboardEvent): boolean {
 		const modified = event.ctrlKey || event.metaKey;
 		if (modified && !event.shiftKey && event.key.toLowerCase() === 'z') {
-			return this.#takeBackStart();
+			return this.#takeBackGesture() || this.#takeBackStart();
 		}
 		if (modified || event.altKey) return false;
 		switch (event.key) {
@@ -330,11 +339,13 @@ export class Drawing implements PointerTool {
 		}
 	}
 
-	finishPen(id: NodeId | undefined = this.penPath?.id) {
+	finishPen(id?: NodeId) {
+		this.release();
+		const pathId = id ?? this.penPath?.id;
 		this.#resetPen();
-		if (id === undefined) return;
+		if (pathId === undefined) return;
 		this.#leaveTool();
-		this.#editor.selection.replace([id]);
+		this.#editor.selection.replace([pathId]);
 	}
 
 	setPointKind(kind: PointKind) {
@@ -354,7 +365,7 @@ export class Drawing implements PointerTool {
 		const index = this.pointIndex;
 		if (!path || index === undefined) return;
 		const { store, selection } = this.#editor;
-		this.#pointIndex = undefined;
+		this.#selectedPoint = undefined;
 		if (path.points.length <= MIN_PATH_POINTS) {
 			this.finishEdit();
 			store.commit({ label: 'Delete', operations: [deleteNode(path.id)] });
@@ -387,8 +398,20 @@ export class Drawing implements PointerTool {
 
 	#resetPen() {
 		this.#penId = undefined;
-		this.start = undefined;
+		this.#start = undefined;
 		this.pointer = undefined;
+	}
+
+	#selectPoint(index: number, points: readonly PathPoint[]) {
+		this.#selectedPoint = { index, pointCount: points.length };
+	}
+
+	#isOutdated(gesture: DrawingGesture): boolean {
+		if (gesture.kind === 'stroke') return false;
+		if (gesture.kind === 'start') return this.#start === undefined;
+		const { path } = gesture;
+		if (!path) return this.#start === undefined;
+		return this.#editor.store.committedDocument.nodes[path.id] !== path.node;
 	}
 
 	#isNear(point: Point, position: Point, reach: number): boolean {
@@ -402,11 +425,11 @@ export class Drawing implements PointerTool {
 		return { x: position.x - origin.x, y: position.y - origin.y };
 	}
 
-	#refusePoints(current: number): boolean {
-		if (current >= MAX_PATH_POINTS) this.notice = PATH_LIMIT_NOTICE;
-		else if (countPathPoints(this.#editor.store.committedDocument) >= MAX_DOCUMENT_PATH_POINTS) {
-			this.notice = DOCUMENT_LIMIT_NOTICE;
-		}
+	#refusePoints(path: ActivePath | undefined): boolean {
+		const added = path ? 1 : MIN_PATH_POINTS;
+		const total = countPathPoints(this.#editor.store.committedDocument) + added;
+		if (path && path.points.length >= MAX_PATH_POINTS) this.notice = PATH_LIMIT_NOTICE;
+		else if (total > MAX_DOCUMENT_PATH_POINTS) this.notice = DOCUMENT_LIMIT_NOTICE;
 		return this.notice !== undefined;
 	}
 
@@ -437,10 +460,11 @@ export class Drawing implements PointerTool {
 		const path = this.penPath;
 		this.pointer = undefined;
 		if (!path && !this.start) {
+			this.#resetPen();
 			editor.leaveScopeAt(sample.screen);
 			if (!editor.editable) return;
 			const { x, y } = editor.toDesign(sample.screen);
-			this.start = { x, y };
+			this.#start = { x, y };
 			this.#gesture = { kind: 'start' };
 			return;
 		}
@@ -456,7 +480,7 @@ export class Drawing implements PointerTool {
 			if (path) this.finishPen();
 			return;
 		}
-		if (this.#refusePoints(points.length)) return;
+		if (this.#refusePoints(path)) return;
 		const gesture: AppendGesture = {
 			kind: 'append',
 			id: path?.id ?? generateUuidV7(),
@@ -482,7 +506,7 @@ export class Drawing implements PointerTool {
 		}
 		const index = this.#findPoint(path.points, origin, reach);
 		if (index !== undefined) {
-			this.#pointIndex = index;
+			this.#selectPoint(index, path.points);
 			this.#gesture = {
 				kind: 'point',
 				label: 'Move point',
@@ -500,7 +524,7 @@ export class Drawing implements PointerTool {
 			this.finishEdit();
 			return false;
 		}
-		if (this.#refusePoints(path.points.length)) return true;
+		if (this.#refusePoints(path)) return true;
 		const points = insertPathPoint(path.points, location);
 		const inserted = location.segment + 1;
 		this.#gesture = {
@@ -513,7 +537,7 @@ export class Drawing implements PointerTool {
 			changed: true
 		};
 		editor.store.preview(this.#pointsTransaction('Add point', path, points));
-		this.#pointIndex = inserted;
+		this.#selectPoint(inserted, points);
 		return true;
 	}
 
@@ -581,7 +605,14 @@ export class Drawing implements PointerTool {
 		const document = editor.store.committedDocument;
 		const container = editor.scope;
 		const children: unknown = document.nodes[container].children;
-		const node = createPathNode(document, container, editor.breakpoint, points, false, this.style);
+		const node = createPathNode(
+			document,
+			container,
+			editor.breakpoint,
+			points,
+			false,
+			this.toolStyle
+		);
 		return {
 			label,
 			operations: [insertNode(container, Array.isArray(children) ? children.length : 0, id, node)]
@@ -601,7 +632,7 @@ export class Drawing implements PointerTool {
 	#appendTransaction({ id, path, position, handle }: AppendGesture): Transaction {
 		const point = withSymmetricHandles(position, handle);
 		if (path) return this.#pointsTransaction('Add point', path, [...path.points, point]);
-		return this.#insertTransaction('Draw path', id, [this.start!, point]);
+		return this.#insertTransaction('Draw path', id, [this.#start!, point]);
 	}
 
 	#closeTransaction({ path, handle }: CloseGesture): Transaction {
@@ -614,6 +645,12 @@ export class Drawing implements PointerTool {
 			...transaction,
 			operations: [...transaction.operations, setNodeField(path.id, 'fill', fill)]
 		};
+	}
+
+	#takeBackGesture(): boolean {
+		if (!this.#gesture) return false;
+		this.cancel();
+		return true;
 	}
 
 	#takeBackStart(): boolean {

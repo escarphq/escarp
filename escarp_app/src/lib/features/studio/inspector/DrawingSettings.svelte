@@ -26,7 +26,7 @@
 </script>
 
 <StrokeSection
-	strokes={new Map([[tool, drawing.style.stroke]])}
+	strokes={new Map([[tool, drawing.toolStyle.stroke]])}
 	removable={tool === 'pen'}
 	onpreview={setStroke}
 	oncancel={() => {}}
