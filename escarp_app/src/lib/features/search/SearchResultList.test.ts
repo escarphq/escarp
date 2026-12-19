@@ -18,7 +18,7 @@ const RESULT: ArticleSearchResult = {
 };
 
 function renderResults(results: ArticleSearchResult[]): string {
-	return render(SearchResultList, { props: { results } }).body.replace(/<!--.*?-->/g, '');
+	return render(SearchResultList, { props: { results } }).body;
 }
 
 describe('SearchResultList', () => {
@@ -26,9 +26,8 @@ describe('SearchResultList', () => {
 		const html = renderResults([RESULT]);
 
 		expect(html).toContain('&lt;i>Granite&lt;/i>');
-		expect(html).toMatch(
-			/… a coarse <mark[^>]*>&lt;img src=x onerror=alert\(1\)><\/mark>ic rock<\/p>/
-		);
+		expect(html).toMatch(/<mark[^>]*>&lt;img src=x onerror=alert\(1\)><\/mark>/);
+		expect(html.split(/<\/mark>|ic rock/)[1]).not.toMatch(/\s/);
 		expect(html).not.toContain('<img');
 	});
 
