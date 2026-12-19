@@ -19,7 +19,11 @@ export const BREAKPOINTS: readonly Breakpoint[] = ['compact', 'medium', 'wide'];
 
 export const AUTO_LAYOUT_SPACING_MAX = 1000;
 
-const LAYOUT_CONTAINER_TYPES: ReadonlySet<string> = new Set<KnownNodeType>(['article', 'group']);
+const LAYOUT_CONTAINER_TYPES: ReadonlySet<string> = new Set<KnownNodeType>([
+	'article',
+	'profile',
+	'group'
+]);
 
 const AUTO_LAYOUT_CONTAINER_TYPES: ReadonlySet<string> = new Set<KnownNodeType>(['group']);
 
