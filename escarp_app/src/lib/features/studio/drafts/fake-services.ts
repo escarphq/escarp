@@ -247,6 +247,7 @@ export class FakeDraftServer implements DraftApi {
 
 export class FakeLocalDrafts implements LocalDrafts {
 	available = true;
+	stalled = false;
 	readonly records = new Map<string, LocalDraft>();
 
 	find(accountId: string, key: string): LocalDraft | undefined {
@@ -273,6 +274,11 @@ export class FakeLocalDrafts implements LocalDrafts {
 		return true;
 	};
 
+	writeBeforeUnload: LocalDrafts['writeBeforeUnload'] = (draft) => {
+		if (!ownsLocalDraft(this.find(draft.accountId, draft.key), draft.writer)) return;
+		this.records.set(`${draft.accountId} ${draft.key}`, structuredClone(draft));
+	};
+
 	remove: LocalDrafts['remove'] = async (accountId, key, writer) => {
 		await this.#access();
 		if (ownsLocalDraft(this.find(accountId, key), writer)) {
@@ -288,7 +294,7 @@ export class FakeLocalDrafts implements LocalDrafts {
 	};
 
 	async #access() {
-		await Promise.resolve();
+		await (this.stalled ? new Promise(() => undefined) : Promise.resolve());
 		if (!this.available) throw new Error('Storage is not available.');
 	}
 }

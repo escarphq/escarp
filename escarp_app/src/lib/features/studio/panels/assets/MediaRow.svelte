@@ -1,18 +1,29 @@
 <!-- SPDX-License-Identifier: AGPL-3.0-only -->
 <script lang="ts">
-	import ImageIcon from '@lucide/svelte/icons/image';
+	import { describeCondition, findThumbnail, type MediaEntry } from '../../media/media-state.ts';
+	import MediaStatus from '../../media/view/MediaStatus.svelte';
+	import MediaThumbnail from '../../media/view/MediaThumbnail.svelte';
 	import { truncationTitle } from '../truncation-title.ts';
 	import type { FigureAsset } from './assets.ts';
 
 	interface Props {
 		figure: FigureAsset;
+		entry: MediaEntry | undefined;
 		selected: boolean;
 		selectable: boolean;
 		onselect: () => void;
 		onhover: (hovered: boolean) => void;
 	}
 
-	let { figure, selected, selectable, onselect, onhover }: Props = $props();
+	let { figure, entry, selected, selectable, onselect, onhover }: Props = $props();
+
+	const media = $derived(entry?.kind === 'available' ? entry.media : undefined);
+	const broken = $derived(
+		entry?.kind === 'missing' || entry?.kind === 'removed' || media?.status === 'failed'
+	);
+	const condition = $derived(
+		media && media.visibility === 'unpublished' ? describeCondition(media) : undefined
+	);
 </script>
 
 <li>
@@ -28,12 +39,15 @@
 		onpointerleave={() => onhover(false)}
 	>
 		<span class="thumbnail" aria-hidden="true">
-			<ImageIcon class="studio-icon" />
+			<MediaThumbnail src={media && findThumbnail(media)} {broken} />
 		</span>
 		<span class="text">
 			<span class="label" {@attach truncationTitle(figure.label)}>{figure.label}</span>
 			{#if figure.caption !== ''}
 				<span class="caption">{figure.caption}</span>
+			{/if}
+			{#if condition}
+				<MediaStatus {condition} />
 			{/if}
 		</span>
 	</button>
@@ -67,7 +81,7 @@
 	.thumbnail {
 		display: grid;
 		flex: none;
-		place-items: center;
+		overflow: hidden;
 		inline-size: var(--studio-control-height);
 		block-size: var(--studio-control-height);
 		border: 1px solid var(--studio-border);

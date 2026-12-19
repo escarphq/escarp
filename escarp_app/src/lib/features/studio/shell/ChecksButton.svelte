@@ -2,7 +2,6 @@
 <script lang="ts">
 	import ChecksPopover from '../checks/ChecksPopover.svelte';
 	import {
-		checkDocument,
 		countDiagnostics,
 		highestSeverity,
 		summarizeDiagnostics,
@@ -23,7 +22,7 @@
 	let trigger: HTMLButtonElement | undefined = $state();
 	let anchor = $state<{ right: number; bottom: number } | undefined>();
 
-	const diagnostics = $derived(checkDocument(editor.store.committedDocument));
+	const diagnostics = $derived(session.check(editor.store.committedDocument));
 	const counts = $derived(countDiagnostics(diagnostics));
 	const severity = $derived(highestSeverity(counts));
 	const summary = $derived(summarizeDiagnostics(counts));

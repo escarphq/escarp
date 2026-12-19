@@ -1,7 +1,7 @@
 <!-- SPDX-License-Identifier: AGPL-3.0-only -->
 <script lang="ts">
 	import type { NodeId } from '#lib/features/documents/types.ts';
-	import { checkDocument, type Diagnostic } from '../checks/diagnostics.ts';
+	import type { Diagnostic } from '../checks/diagnostics.ts';
 	import { NO_ISSUES_ICON, SEVERITY_ICONS, SEVERITY_LABELS } from '../checks/severity.ts';
 	import { describeNode } from '../elements/registry.ts';
 	import { BREAKPOINT_LABELS, getStudioSession } from '../session/studio-session.svelte.ts';
@@ -19,7 +19,7 @@
 
 	const NoIssuesIcon = NO_ISSUES_ICON;
 
-	const issues = $derived(listSelectionIssues(checkDocument(editor.document), ids));
+	const issues = $derived(listSelectionIssues(session.check(editor.document), ids));
 
 	function describeLocation(issue: Diagnostic): string {
 		const node = issue.nodeId === undefined ? undefined : editor.document.nodes[issue.nodeId];

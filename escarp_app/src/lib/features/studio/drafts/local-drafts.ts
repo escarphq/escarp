@@ -2,6 +2,7 @@
 
 import type { DraftMetadata, DraftTarget } from '#lib/features/drafts/api.ts';
 import type { ArticleDocument } from '#lib/features/documents/types.ts';
+import { UnloadCopies } from './unload-copies.ts';
 
 export type StoredVersion = Pick<DraftMetadata, 'id' | 'version'>;
 
@@ -30,6 +31,7 @@ export interface LocalDrafts {
 	read: (accountId: string, key: string) => Promise<LocalDraft | null>;
 	claim: (accountId: string, key: string, writer: string) => Promise<LocalDraft | null>;
 	write: (draft: LocalDraft) => Promise<boolean>;
+	writeBeforeUnload: (draft: LocalDraft) => void;
 	remove: (accountId: string, key: string, writer: string) => Promise<void>;
 	listPending: (accountId: string) => Promise<LocalDraft[]>;
 }
@@ -37,6 +39,8 @@ export interface LocalDrafts {
 const DATABASE_NAME = 'escarp-studio';
 const DATABASE_VERSION = 1;
 const STORE_NAME = 'drafts';
+
+const unloadCopies = new UnloadCopies(() => localStorage);
 
 export function articleKey(articleId: string): string {
 	return `article:${articleId}`;
@@ -57,6 +61,14 @@ export function readNewArticleKey(key: string): string | undefined {
 
 export function ownsLocalDraft(stored: LocalDraft | undefined, writer: string): boolean {
 	return stored === undefined || stored.writer === writer;
+}
+
+export function chooseLatestDraft(
+	stored: LocalDraft | undefined,
+	copy: LocalDraft | undefined
+): LocalDraft | undefined {
+	if (!copy || !ownsLocalDraft(stored, copy.writer)) return stored;
+	return stored && stored.updatedAt > copy.updatedAt ? stored : copy;
 }
 
 function awaitRequest<T>(request: IDBRequest<T>): Promise<T> {
@@ -109,45 +121,61 @@ async function readStored(
 
 export const localDrafts: LocalDrafts = {
 	read(accountId, key) {
-		return withStore(
-			'readonly',
-			async (store) => (await readStored(store, accountId, key)) ?? null
-		);
-	},
-
-	claim(accountId, key, writer) {
-		return withStore('readwrite', async (store) => {
+		return withStore('readonly', async (store) => {
 			const stored = await readStored(store, accountId, key);
-			const claimed: LocalDraft = {
-				...(stored ?? { accountId, key, updatedAt: Date.now(), pending: null }),
-				writer
-			};
-			store.put(claimed);
-			return stored ?? null;
+			return chooseLatestDraft(stored, unloadCopies.find(accountId, key)) ?? null;
 		});
 	},
 
-	write(draft) {
-		return withStore('readwrite', async (store) => {
+	async claim(accountId, key, writer) {
+		const latest = await withStore('readwrite', async (store) => {
+			const stored = await readStored(store, accountId, key);
+			const found = chooseLatestDraft(stored, unloadCopies.find(accountId, key));
+			const claimed: LocalDraft = {
+				...(found ?? { accountId, key, updatedAt: Date.now(), pending: null }),
+				writer
+			};
+			store.put(claimed);
+			return found ?? null;
+		});
+		unloadCopies.remove(accountId, key);
+		return latest;
+	},
+
+	async write(draft) {
+		const owned = await withStore('readwrite', async (store) => {
 			const stored = await readStored(store, draft.accountId, draft.key);
 			if (!ownsLocalDraft(stored, draft.writer)) return false;
 			store.put(draft);
 			return true;
 		});
+		if (owned) unloadCopies.removeOlder(draft);
+		return owned;
 	},
 
-	remove(accountId, key, writer) {
-		return withStore('readwrite', async (store) => {
+	writeBeforeUnload(draft) {
+		unloadCopies.put(draft);
+	},
+
+	async remove(accountId, key, writer) {
+		const owned = await withStore('readwrite', async (store) => {
 			const stored = await readStored(store, accountId, key);
-			if (stored !== undefined && ownsLocalDraft(stored, writer)) store.delete([accountId, key]);
+			if (!ownsLocalDraft(stored, writer)) return false;
+			store.delete([accountId, key]);
+			return true;
 		});
+		if (owned) unloadCopies.remove(accountId, key);
 	},
 
 	listPending(accountId) {
 		return withStore('readonly', async (store) => {
 			const range = IDBKeyRange.bound([accountId], [accountId, []]);
 			const drafts = (await awaitRequest(store.getAll(range))) as LocalDraft[];
-			return drafts.filter((draft) => draft.pending !== null);
+			const latest = new Map(drafts.map((draft) => [draft.key, draft]));
+			for (const copy of unloadCopies.list(accountId)) {
+				latest.set(copy.key, chooseLatestDraft(latest.get(copy.key), copy) ?? copy);
+			}
+			return [...latest.values()].filter((draft) => draft.pending !== null);
 		});
 	}
 };

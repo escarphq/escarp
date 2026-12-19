@@ -497,6 +497,39 @@ describe('reopening', () => {
 		expect(readHeading(server.only().document)).toBe('Two');
 	});
 
+	it('restores a change when the page unloads before it was stored', async () => {
+		const first = await open();
+		first.rename('One');
+		await elapse(SAVE_DELAY_MS);
+		first.rename('Two');
+		local.stalled = true;
+		first.sync.storeBeforeUnload();
+		leases = new FakeLeases();
+		local.stalled = false;
+		const second = await open();
+		expect(readHeading(second.store.committedDocument)).toBe('Two');
+		expect(second.sync.unsaved).toBe(true);
+	});
+
+	it('writes nothing while unloading when everything is stored', async () => {
+		const first = await open();
+		const writeBeforeUnload = vi.spyOn(local, 'writeBeforeUnload');
+		first.sync.storeBeforeUnload();
+		first.rename('One');
+		await elapse(LOCAL_SAVE_DELAY_MS);
+		first.sync.storeBeforeUnload();
+		expect(writeBeforeUnload).not.toHaveBeenCalled();
+	});
+
+	it('writes nothing while unloading after another tab took over', async () => {
+		const first = await open();
+		await open(ARTICLE_TARGET, true);
+		const writeBeforeUnload = vi.spyOn(local, 'writeBeforeUnload');
+		first.rename('Late');
+		first.sync.storeBeforeUnload();
+		expect(writeBeforeUnload).not.toHaveBeenCalled();
+	});
+
 	it('keeps the base revision of changes restored after the article moved on', async () => {
 		const first = await open();
 		server.online = false;

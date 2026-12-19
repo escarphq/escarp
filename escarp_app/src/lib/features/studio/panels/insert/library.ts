@@ -23,13 +23,13 @@ import Table from '@lucide/svelte/icons/table';
 import Video from '@lucide/svelte/icons/video';
 import type { ShapeKind } from '#lib/features/documents/types.ts';
 import type { Insertion } from '../../canvas/placement.ts';
-import { MEDIA_REASON } from '../../session/tools.ts';
 import type { StudioIcon } from '../../ui/icon.ts';
 import { createSectionInsertion, type CreateId } from './blueprints.ts';
 
 export type LibraryAction =
 	| { kind: 'shape'; shape: ShapeKind }
 	| { kind: 'content'; create: (createId: CreateId) => Insertion }
+	| { kind: 'media' }
 	| { kind: 'unavailable'; reason: string };
 
 export interface LibraryItem {
@@ -50,8 +50,8 @@ export interface LibraryGroup {
 }
 
 const LATER_SCHEMA = 'arrive with a later document schema.';
-const VIDEO_REASON = 'Video needs media storage, which Escarp does not provide yet.';
-const AUDIO_REASON = 'Audio needs media storage, which Escarp does not provide yet.';
+const VIDEO_REASON = 'Escarp cannot store video yet.';
+const AUDIO_REASON = 'Escarp cannot store audio yet.';
 const GROUP_REASON = 'Select elements on the canvas and group them.';
 const COLUMNS_REASON = 'Select elements on the canvas and add an auto layout.';
 const CONTAINER_REASON = `Backgrounds and padding for groups ${LATER_SCHEMA}`;
@@ -131,10 +131,10 @@ export const LIBRARY: readonly LibraryGroup[] = [
 			{
 				id: 'image',
 				label: 'Image',
-				description: 'A figure with alternative text and caption.',
+				description: 'Choose an image from your media or upload one.',
 				icon: ImageIcon,
-				keywords: ['figure', 'photo', 'gif'],
-				action: unavailable(MEDIA_REASON)
+				keywords: ['figure', 'photo', 'upload'],
+				action: { kind: 'media' }
 			},
 			{
 				id: 'video',

@@ -12,11 +12,12 @@ export interface ResolvedMedia {
 	src: string;
 	width: number;
 	height: number;
-	credit: ImageCredit;
+	credit?: ImageCredit;
 	sources?: readonly MediaSource[];
 }
 
-export type MediaProblem = 'removed' | 'missing' | 'unavailable';
+export type MediaProblem =
+	'removed' | 'missing' | 'unavailable' | 'loading' | 'processing' | 'failed';
 
 export type MediaResolver = (assetId: AssetId) => ResolvedMedia | undefined;
 
