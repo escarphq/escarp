@@ -5,6 +5,7 @@
 	import { page } from '$app/state';
 	import { getAccountSession } from '#lib/features/auth/account-session.svelte.ts';
 	import DefaultAvatar from '#lib/features/profiles/DefaultAvatar.svelte';
+	import { m } from '#lib/paraglide/messages.js';
 	import AccountMenu from './AccountMenu.svelte';
 
 	interface Props {
@@ -42,7 +43,7 @@
 			aria-current={page.route.id?.startsWith('/settings') ? 'page' : undefined}
 		>
 			<Settings class="account-icon" aria-hidden="true" />
-			Account settings
+			{m.account_settings()}
 		</a>
 		<button
 			type="button"
@@ -51,7 +52,7 @@
 			onclick={signOut}
 		>
 			<LogOut class="account-icon" aria-hidden="true" />
-			{session.signingOut ? 'Signing out…' : 'Sign out'}
+			{session.signingOut ? m.account_signing_out() : m.account_sign_out()}
 		</button>
 	</div>
 {:else}
@@ -59,8 +60,8 @@
 		class={['account-links', layout, { pending: session.status === 'unknown' }]}
 		inert={session.status === 'unknown'}
 	>
-		<a class="sign-in" href={resolve('/login')}>Sign in</a>
-		<a class="outlined" href={resolve('/register')}>Create account</a>
+		<a class="sign-in" href={resolve('/login')}>{m.account_sign_in()}</a>
+		<a class="outlined" href={resolve('/register')}>{m.account_create()}</a>
 	</div>
 {/if}
 

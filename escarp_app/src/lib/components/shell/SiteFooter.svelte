@@ -2,7 +2,7 @@
 <script lang="ts">
 	import { resolve } from '$app/paths';
 	import ThemeSelector from '#lib/components/ui/ThemeSelector.svelte';
-	import { HELP_MESSAGES } from '#lib/features/help/messages.ts';
+	import { m } from '#lib/paraglide/messages.js';
 	import type { ThemePreference } from '#lib/styles/theme.ts';
 	import { getThemePreference } from '#lib/styles/theme-preference.svelte.ts';
 
@@ -15,10 +15,10 @@
 
 <footer class="site-footer">
 	<div class="inner">
-		<p class="statement">Escarp is an independent, open-source encyclopedia.</p>
-		<a class="help" href={resolve('/help')}>{HELP_MESSAGES.name}</a>
+		<p class="statement">{m.footer_statement()}</p>
+		<a class="help" href={resolve('/help')}>{m.footer_help()}</a>
 		<div class="theme">
-			<span class="theme-label" aria-hidden="true">Theme</span>
+			<span class="theme-label" aria-hidden="true">{m.theme_label()}</span>
 			<ThemeSelector value={theme.current} onchange={selectTheme} />
 		</div>
 	</div>

@@ -8,7 +8,6 @@
 	import type { Account } from '#lib/features/auth/api.ts';
 	import { generateUuidV7 } from '#lib/features/documents/ids.ts';
 	import { draftApi, type DraftMetadata, type DraftTarget } from '#lib/features/drafts/api.ts';
-	import type { MediaResolver } from '#lib/features/reader/media.ts';
 	import { TabLease } from './drafts/document-lease.ts';
 	import { localDrafts } from './drafts/local-drafts.ts';
 	import { describeFailure } from './drafts/messages.ts';
@@ -26,7 +25,6 @@
 
 	interface Props {
 		target: StudioTarget;
-		resolveMedia: MediaResolver;
 	}
 
 	interface OpenedDocument {
@@ -36,7 +34,7 @@
 
 	const PENDING_FILE_NAME = 'unsaved-changes';
 
-	let { target, resolveMedia }: Props = $props();
+	let { target }: Props = $props();
 
 	const accountSession = getAccountSession();
 
@@ -102,7 +100,6 @@
 	<Studio
 		opening={opened.result.opening}
 		services={opened.services}
-		{resolveMedia}
 		onBound={followDraft}
 		onSignedIn={(account: Account) => accountSession.signedIn(account)}
 		reopen={(takeOver?: boolean) => void reopen(takeOver)}

@@ -2,11 +2,13 @@
 
 import {
 	getApiJson,
+	interpretResult,
 	isRecord,
+	readAll,
 	sendApiJson,
 	type ApiFailure,
-	type ApiPath,
-	type ApiResult
+	type ApiOutcome,
+	type ApiPath
 } from '#lib/api/client.ts';
 import { readArticle, readDocument, type PublishedArticle } from '#lib/features/articles/api.ts';
 import {
@@ -14,7 +16,6 @@ import {
 	loadAccount,
 	loadCsrfToken,
 	isUnauthenticated,
-	UNEXPECTED_RESPONSE,
 	type Account
 } from '#lib/features/auth/api.ts';
 import type { ArticleDocument } from '#lib/features/documents/types.ts';
@@ -57,7 +58,7 @@ export type CredentialsLookup =
 	| { kind: 'signed-out' }
 	| { kind: 'failed'; failure: ApiFailure };
 
-export type DraftResult<T> = { ok: true; value: T } | { ok: false; failure: ApiFailure };
+export type DraftResult<T> = ApiOutcome<T>;
 
 export interface DraftApi {
 	loadCredentials: () => Promise<CredentialsLookup>;
@@ -115,12 +116,6 @@ function readDiagnostic(value: unknown): DraftDiagnostic | null {
 	return { code: value.code, location };
 }
 
-function readAll<T>(value: unknown, read: (entry: unknown) => T | null): T[] | null {
-	if (!Array.isArray(value)) return null;
-	const entries = value.map(read);
-	return entries.includes(null) ? null : (entries as T[]);
-}
-
 function readDraftList(body: unknown): DraftMetadata[] | null {
 	return isRecord(body) ? readAll(body.drafts, readMetadata) : null;
 }
@@ -136,12 +131,6 @@ function readLoadedDraft(body: unknown): LoadedDraft | null {
 	const saved = readSavedDraft(body);
 	const document = isRecord(body) ? readDocument(body.document) : null;
 	return saved === null || document === null ? null : { ...saved, document };
-}
-
-function interpret<T>(result: ApiResult, read: (body: unknown) => T | null): DraftResult<T> {
-	if (!result.ok) return result;
-	const value = read(result.body);
-	return value === null ? { ok: false, failure: UNEXPECTED_RESPONSE } : { ok: true, value };
 }
 
 async function loadCredentials(): Promise<CredentialsLookup> {
@@ -164,11 +153,14 @@ export const draftApi: DraftApi = {
 
 	async list(articleId) {
 		const query = articleId === undefined ? '' : `?article=${encodeURIComponent(articleId)}`;
-		return interpret(await getApiJson(`/api/v1/drafts${query}`, limitDuration()), readDraftList);
+		return interpretResult(
+			await getApiJson(`/api/v1/drafts${query}`, limitDuration()),
+			readDraftList
+		);
 	},
 
 	async load(id) {
-		return interpret(await getApiJson(draftPath(id), limitDuration()), readLoadedDraft);
+		return interpretResult(await getApiJson(draftPath(id), limitDuration()), readLoadedDraft);
 	},
 
 	async create(csrfToken, target, document) {
@@ -183,7 +175,7 @@ export const draftApi: DraftApi = {
 			{ [CSRF_TOKEN_HEADER]: csrfToken },
 			limitDuration()
 		);
-		return interpret(result, readSavedDraft);
+		return interpretResult(result, readSavedDraft);
 	},
 
 	async save(csrfToken, draft, target, document) {
@@ -198,7 +190,7 @@ export const draftApi: DraftApi = {
 			{ [CSRF_TOKEN_HEADER]: csrfToken },
 			limitDuration()
 		);
-		return interpret(result, readSavedDraft);
+		return interpretResult(result, readSavedDraft);
 	},
 
 	async publish(csrfToken, draft, summary) {
@@ -209,6 +201,6 @@ export const draftApi: DraftApi = {
 			{ [CSRF_TOKEN_HEADER]: csrfToken },
 			limitDuration()
 		);
-		return interpret(result, readArticle);
+		return interpretResult(result, readArticle);
 	}
 };

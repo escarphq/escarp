@@ -176,8 +176,8 @@ describe('resolvePublicMedia', () => {
 			media: { credit: { author: '', license: 'CC0 1.0' } }
 		});
 		if (resolved?.status !== 'available') return;
-		expect(resolved.media.credit.sourceUrl).toBeUndefined();
-		expect(resolved.media.credit.licenseUrl).toBeUndefined();
+		expect(resolved.media.credit?.sourceUrl).toBeUndefined();
+		expect(resolved.media.credit?.licenseUrl).toBeUndefined();
 	});
 
 	it.each([

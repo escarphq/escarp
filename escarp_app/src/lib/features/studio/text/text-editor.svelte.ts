@@ -7,7 +7,13 @@ import type { Node as EditorNode, Schema } from 'prosemirror-model';
 import { EditorState, Selection, TextSelection, type Command } from 'prosemirror-state';
 import { EditorView } from 'prosemirror-view';
 import type { Inline, TextBlock } from '#lib/features/documents/types.ts';
-import { exitEmptyListItem, liftListItemAtStart, toggleList, type ListKind } from './commands.ts';
+import {
+	exitEmptyListItem,
+	findLinkHref,
+	liftListItemAtStart,
+	toggleList,
+	type ListKind
+} from './commands.ts';
 import {
 	createHeadingDocument,
 	createTextDocument,
@@ -19,12 +25,15 @@ import {
 import { headingSchema, textSchema, type SimpleMarkName } from './schema.ts';
 
 export type TextEditTarget =
-	{ kind: 'heading'; content: unknown } | { kind: 'text'; blocks: unknown };
+	| { kind: 'heading'; content: unknown }
+	| { kind: 'caption'; content: unknown }
+	| { kind: 'text'; blocks: unknown };
 
 export type TextEditResult =
 	| { kind: 'unchanged' }
 	| { kind: 'invalid'; reason: string }
 	| { kind: 'changed'; field: 'content'; value: Inline[] }
+	| { kind: 'changed'; field: 'caption'; value: Inline[] | undefined }
 	| { kind: 'changed'; field: 'blocks'; value: TextBlock[] };
 
 export interface TextEditorOptions {
@@ -34,7 +43,6 @@ export interface TextEditorOptions {
 	createId: IdGenerator;
 	onChange: () => void;
 	onFinish: () => void;
-	onLinkRequest: () => void;
 }
 
 const EMPTY_HEADING_REASON = 'Headings need text. The previous text was kept.';
@@ -58,6 +66,7 @@ export class TextEditor {
 	readonly schema: Schema;
 	readonly view: EditorView;
 	state = $state.raw<EditorState>() as EditorState;
+	linkDraft = $state<string | undefined>();
 	readonly #initial: EditorNode;
 	readonly #target: TextEditTarget;
 	readonly #createId: IdGenerator;
@@ -67,29 +76,29 @@ export class TextEditor {
 		this.kind = target.kind;
 		this.#target = target;
 		this.#createId = options.createId;
-		this.schema = target.kind === 'heading' ? headingSchema : textSchema;
+		this.schema = target.kind === 'text' ? textSchema : headingSchema;
 		this.#initial =
-			target.kind === 'heading'
-				? createHeadingDocument(this.schema, target.content, labelCitation)
-				: createTextDocument(this.schema, target.blocks, labelCitation);
+			target.kind === 'text'
+				? createTextDocument(this.schema, target.blocks, labelCitation)
+				: createHeadingDocument(this.schema, target.content, labelCitation);
 		const finish: Command = () => {
 			options.onFinish();
 			return true;
 		};
 		const requestLink: Command = () => {
-			options.onLinkRequest();
+			this.requestLink();
 			return true;
 		};
 		const structureKeys: Record<string, Command> =
-			target.kind === 'heading'
-				? { Enter: finish, 'Shift-Enter': () => true }
-				: {
+			target.kind === 'text'
+				? {
 						Enter: exitEmptyListItem,
 						Backspace: liftListItemAtStart,
 						'Shift-Enter': () => true,
 						'Mod-Shift-7': toggleList('numbered'),
 						'Mod-Shift-8': toggleList('bulleted')
-					};
+					}
+				: { Enter: finish, 'Shift-Enter': () => true };
 		this.state = EditorState.create({
 			doc: this.#initial,
 			plugins: [
@@ -134,6 +143,15 @@ export class TextEditor {
 		this.run(toggleList(kind));
 	}
 
+	requestLink() {
+		this.linkDraft = findLinkHref(this.state) ?? '';
+	}
+
+	closeLink() {
+		this.linkDraft = undefined;
+		this.view.focus();
+	}
+
 	focusAt(point: { x: number; y: number } | undefined) {
 		const position = point && this.view.posAtCoords({ left: point.x, top: point.y });
 		const doc = this.state.doc;
@@ -147,6 +165,11 @@ export class TextEditor {
 	read(): TextEditResult {
 		const doc = this.state.doc;
 		if (doc.eq(this.#initial)) return { kind: 'unchanged' };
+		if (this.#target.kind === 'caption') {
+			const content = readInlines(doc);
+			const empty = doc.textContent.trim() === '' && content.every(({ type }) => type === 'text');
+			return { kind: 'changed', field: 'caption', value: empty ? undefined : content };
+		}
 		if (this.#target.kind === 'heading') {
 			const content = readInlines(doc);
 			if (doc.textContent.trim() === '') {

@@ -11,3 +11,5 @@
 escarp_app/node_modules
 escarp_app/.svelte-kit
 escarp_app/build
+escarp_app/project.inlang/cache
+escarp_app/src/lib/paraglide

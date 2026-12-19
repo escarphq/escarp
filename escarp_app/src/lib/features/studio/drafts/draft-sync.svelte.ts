@@ -26,6 +26,7 @@ import {
 import {
 	articleKey,
 	draftKey,
+	type LocalDraft,
 	type LocalDrafts,
 	type PendingChanges,
 	type SaveAttempt
@@ -269,6 +270,14 @@ export class DraftSync {
 		}
 		this.#storing = this.#storeLatest().finally(() => (this.#storing = null));
 		return this.#storing;
+	}
+
+	storeBeforeUnload() {
+		const record = this.#describeLocalDraft();
+		if (record && this.#storedGeneration !== this.#generation) {
+			this.#options.local.writeBeforeUnload(record);
+		}
+		void this.storeNow();
 	}
 
 	retryNow() {
@@ -730,17 +739,27 @@ export class DraftSync {
 	}
 
 	async #storeOnce(): Promise<void> {
-		const account = this.#account;
-		const kind = this.#pause?.kind;
-		if (!account || this.#finished || kind === 'elsewhere' || kind === 'local-copy') return;
+		const record = this.#describeLocalDraft();
+		if (!record) return;
 		const generation = this.#generation;
-		const { local, writer } = this.#options;
-		const pending = this.unsaved ? this.#describePending() : null;
-		const owned = await this.#useStorage(() =>
-			local.write({ accountId: account.id, key: this.#key, writer, updatedAt: Date.now(), pending })
-		);
+		const owned = await this.#useStorage(() => this.#options.local.write(record));
 		if (owned === false) this.#pauseWith({ kind: 'elsewhere' });
 		if (owned) this.#storedGeneration = generation;
+	}
+
+	#describeLocalDraft(): LocalDraft | undefined {
+		const account = this.#account;
+		const kind = this.#pause?.kind;
+		if (!account || this.#finished || kind === 'elsewhere' || kind === 'local-copy') {
+			return undefined;
+		}
+		return {
+			accountId: account.id,
+			key: this.#key,
+			writer: this.#options.writer,
+			updatedAt: Date.now(),
+			pending: this.unsaved ? this.#describePending() : null
+		};
 	}
 
 	#describePending(): PendingChanges {

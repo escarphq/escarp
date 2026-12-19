@@ -1,7 +1,7 @@
 <!-- SPDX-License-Identifier: AGPL-3.0-only -->
 <script lang="ts">
 	import ArticleDocument from '#lib/features/reader/ArticleDocument.svelte';
-	import type { MediaResolver } from '#lib/features/reader/media.ts';
+	import type { MediaProblemResolver, MediaResolver } from '#lib/features/reader/media.ts';
 	import type { ArtboardTheme } from '../../session/studio-session.svelte.ts';
 	import type { CanvasEditor } from '../canvas-editor.svelte.ts';
 	import { measureStage, NODE_ID_ATTRIBUTE } from '../measure.ts';
@@ -9,10 +9,11 @@
 	interface Props {
 		editor: CanvasEditor;
 		resolveMedia: MediaResolver;
+		describeMediaProblem: MediaProblemResolver;
 		theme: ArtboardTheme;
 	}
 
-	let { editor, resolveMedia, theme }: Props = $props();
+	let { editor, resolveMedia, describeMediaProblem, theme }: Props = $props();
 
 	let stage: HTMLDivElement | undefined = $state();
 
@@ -57,7 +58,7 @@
 	style:transform
 	onloadcapture={measure}
 >
-	<ArticleDocument document={editor.document} {resolveMedia} />
+	<ArticleDocument document={editor.document} {resolveMedia} {describeMediaProblem} />
 </div>
 
 <style>

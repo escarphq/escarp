@@ -7,10 +7,11 @@
 		label: string;
 		placeholder: string;
 		value: string;
+		maxlength?: number;
 		onkeydown?: (event: KeyboardEvent) => void;
 	}
 
-	let { label, placeholder, value = $bindable(), onkeydown }: Props = $props();
+	let { label, placeholder, value = $bindable(), maxlength, onkeydown }: Props = $props();
 
 	let input: HTMLInputElement | undefined = $state();
 
@@ -39,6 +40,7 @@
 		autocomplete="off"
 		spellcheck="false"
 		{placeholder}
+		{maxlength}
 		onkeydown={handleKeydown}
 	/>
 	{#if value !== ''}

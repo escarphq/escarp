@@ -6,6 +6,7 @@
 	import { resolve } from '$app/paths';
 	import type { Account } from '#lib/features/auth/api.ts';
 	import DefaultAvatar from '#lib/features/profiles/DefaultAvatar.svelte';
+	import { m } from '#lib/paraglide/messages.js';
 
 	interface Props {
 		account: Account;
@@ -115,6 +116,7 @@
 		bind:this={trigger}
 		type="button"
 		class="trigger"
+		aria-label={m.account_menu_trigger({ username: account.username })}
 		aria-haspopup="menu"
 		aria-expanded={open}
 		aria-controls={menuId}
@@ -123,7 +125,6 @@
 		onkeydown={handleTriggerKeydown}
 	>
 		<DefaultAvatar username={account.username} displayName={account.displayName} />
-		<span class="visually-hidden">Account menu for</span>
 		<span class="username">{account.username}</span>
 		<ChevronDown class="chevron" aria-hidden="true" />
 	</button>
@@ -137,13 +138,13 @@
 			id={menuId}
 			class="menu"
 			role="menu"
-			aria-label="Account"
+			aria-label={m.account_menu()}
 			tabindex="-1"
 			onkeydown={handleMenuKeydown}
 		>
 			<a role="menuitem" tabindex="-1" href={resolve('/settings/profile')}>
 				<Settings class="item-icon" aria-hidden="true" />
-				Account settings
+				{m.account_settings()}
 			</a>
 			<button
 				role="menuitem"
@@ -153,7 +154,7 @@
 				onclick={signOut}
 			>
 				<LogOut class="item-icon" aria-hidden="true" />
-				{signingOut ? 'Signing out…' : 'Sign out'}
+				{signingOut ? m.account_signing_out() : m.account_sign_out()}
 			</button>
 		</div>
 	</div>

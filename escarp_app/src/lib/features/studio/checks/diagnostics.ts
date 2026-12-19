@@ -17,6 +17,7 @@ import {
 } from '#lib/features/documents/tree.ts';
 import type {
 	ArticleDocument,
+	AssetId,
 	Breakpoint,
 	DocumentNode,
 	Frames,
@@ -25,6 +26,7 @@ import type {
 } from '#lib/features/documents/types.ts';
 import { describeCanvasWidthMismatch, findCanvasWidthMismatch } from '../canvas/breakpoints.ts';
 import { boundingRect } from '../canvas/geometry.ts';
+import { describeFailedProcessing, isInProgress, type MediaEntry } from '../media/media-state.ts';
 
 export type DiagnosticSeverity = 'error' | 'warning' | 'info';
 
@@ -48,6 +50,8 @@ const PLACEABLE_TYPES: ReadonlySet<string> = new Set<KnownNodeType>([
 	'shape',
 	'group'
 ]);
+
+export type MediaEntryLookup = (id: AssetId) => MediaEntry | undefined;
 
 interface CheckContext {
 	document: ArticleDocument;
@@ -227,10 +231,50 @@ function checkSources({ document, tree }: CheckContext): Diagnostic[] {
 	}));
 }
 
-export function checkDocument(document: ArticleDocument): Diagnostic[] {
+function describeMediaIssue(
+	entry: MediaEntry
+): Pick<Diagnostic, 'severity' | 'message'> | undefined {
+	switch (entry.kind) {
+		case 'missing':
+			return { severity: 'error', message: 'Image does not exist or is not available to you.' };
+		case 'removed':
+			return { severity: 'warning', message: 'Image was removed from Escarp.' };
+		case 'available': {
+			const { media } = entry;
+			if (media.status === 'failed') {
+				return { severity: 'error', message: describeFailedProcessing(media) };
+			}
+			if (isInProgress(media)) {
+				return { severity: 'info', message: 'Image is still being processed.' };
+			}
+			if (media.visibility === 'unpublished' && media.releasedAt === null) {
+				return { severity: 'warning', message: 'Image is private. Release it before publishing.' };
+			}
+			return undefined;
+		}
+		default:
+			return undefined;
+	}
+}
+
+function checkMedia({ document, tree }: CheckContext, findMedia: MediaEntryLookup): Diagnostic[] {
+	return tree.order.flatMap((nodeId) => {
+		const node = document.nodes[nodeId];
+		if (node.type !== 'figure' || typeof node.media !== 'string') return [];
+		const entry = findMedia(node.media);
+		const issue = entry && describeMediaIssue(entry);
+		return issue ? [{ id: `media:${nodeId}`, nodeId, ...issue }] : [];
+	});
+}
+
+export function checkDocument(
+	document: ArticleDocument,
+	findMedia: MediaEntryLookup = () => undefined
+): Diagnostic[] {
 	const context = { document, tree: buildDocumentTree(document) };
 	const diagnostics = [
 		...checkContent(context),
+		...checkMedia(context, findMedia),
 		...checkCanvasWidths(context),
 		...checkFrames(context),
 		...checkSources(context)

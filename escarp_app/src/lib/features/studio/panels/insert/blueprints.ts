@@ -19,6 +19,6 @@ export function createSectionInsertion(createId: CreateId): Insertion {
 			[sectionId]: { type: 'section', children: [headingId] },
 			[headingId]: { type: 'heading', content: [{ type: 'text', text: NEW_SECTION_TITLE }] }
 		},
-		placed: [{ id: headingId, height: HEADING_HEIGHT }]
+		placed: [{ id: headingId, measure: ({ width }) => ({ width, height: HEADING_HEIGHT }) }]
 	};
 }

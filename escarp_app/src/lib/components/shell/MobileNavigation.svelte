@@ -4,6 +4,7 @@
 	import { afterNavigate } from '$app/navigation';
 	import { resolve } from '$app/paths';
 	import Wordmark from '#lib/components/ui/Wordmark.svelte';
+	import { m } from '#lib/paraglide/messages.js';
 	import AccountLinks from './AccountLinks.svelte';
 	import IconButton from './IconButton.svelte';
 	import NavigationList from './NavigationList.svelte';
@@ -53,20 +54,20 @@
 <dialog
 	{id}
 	bind:this={dialog}
-	aria-label="Menu"
+	aria-label={m.navigation_menu()}
 	onclose={() => (open = false)}
 	onclick={closeOnBackdropClick}
 >
 	<div class="panel" onclick={closeOnLinkActivation} role="presentation">
 		<div class="header">
-			<a class="brand" href={resolve('/')} aria-label="Escarp home">
+			<a class="brand" href={resolve('/')} aria-label={m.navigation_home()}>
 				<Wordmark aria-hidden="true" />
 			</a>
-			<IconButton label="Close menu" onclick={() => (open = false)}>
+			<IconButton label={m.navigation_close_menu()} onclick={() => (open = false)}>
 				<X aria-hidden="true" />
 			</IconButton>
 		</div>
-		<nav class="navigation" aria-label="Main">
+		<nav class="navigation" aria-label={m.navigation_main()}>
 			<NavigationList layout="list" />
 		</nav>
 		<div class="footer">

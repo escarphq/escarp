@@ -25,7 +25,8 @@ function createBrowserRequest(path: string, method = 'GET'): Request {
 		method,
 		headers: {
 			accept: 'application/json',
-			cookie: '__Host-escarp_session=secret',
+			'accept-language': 'de',
+			cookie: '__Host-escarp_session=secret; escarp-locale=de',
 			authorization: 'Bearer secret',
 			'x-csrf-token': 'secret'
 		}
