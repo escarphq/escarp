@@ -1,6 +1,6 @@
-# Contributing to Escarp
+# Contributing to Rhemon
 
-Thank you for helping build Escarp. This guide describes how to set up the
+Thank you for helping build Rhemon. This guide describes how to set up the
 project and what a change needs before it can be merged. The
 [README](README.md) gives an overview of the project and its current state,
 and [SELF_HOSTING.md](SELF_HOSTING.md) describes the Docker Compose stack and
@@ -175,6 +175,6 @@ titled after the pull request.
 
 ## License
 
-Escarp is licensed under AGPL-3.0-only, and contributions are accepted under
+Rhemon is licensed under AGPL-3.0-only, and contributions are accepted under
 the same license. Third-party assets such as fonts keep their own license,
 which is stored next to them.
