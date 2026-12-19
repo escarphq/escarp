@@ -16,6 +16,10 @@
 	display: flow-root;
 }
 
+.article-document .canvas:has(.frame-path) {
+	overflow: clip;
+}
+
 .article-document .frame {
 	display: block;
 	margin-block-end: var(--space-4);
@@ -45,6 +49,7 @@
 }
 
 .article-document .frame-path {
+	grid-template-rows: minmax(0, 1fr);
 	inline-size: fit-content;
 	max-inline-size: 100%;
 	block-size: fit-content;
@@ -175,7 +180,7 @@
 
 	.article-document .designed .group-auto-compact > .group-canvas > .frame-path {
 		display: block;
-		flex: 0 1 auto;
+		max-inline-size: max-content;
 	}
 
 	.article-document .designed .group-auto-compact > .group-canvas > .frame-group {
@@ -264,7 +269,7 @@
 
 	.article-document .designed .group-auto-medium > .group-canvas > .frame-path {
 		display: block;
-		flex: 0 1 auto;
+		max-inline-size: max-content;
 	}
 
 	.article-document .designed .group-auto-medium > .group-canvas > .frame-group {
@@ -357,7 +362,7 @@
 
 	.article-document .designed .group-auto-wide > .group-canvas > .frame-path {
 		display: block;
-		flex: 0 1 auto;
+		max-inline-size: max-content;
 	}
 
 	.article-document .designed .group-auto-wide > .group-canvas > .frame-group {

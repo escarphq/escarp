@@ -35,9 +35,12 @@
 
 <style>
 	svg {
+		--stroke-size: calc(var(--path-stroke-width) * var(--canvas-unit, 1px));
+
 		overflow: visible;
+		clip-path: inset(calc(var(--stroke-size) / -2));
 		stroke-linecap: round;
 		stroke-linejoin: round;
-		stroke-width: calc(var(--path-stroke-width) * var(--canvas-unit, 1px));
+		stroke-width: var(--stroke-size);
 	}
 </style>
