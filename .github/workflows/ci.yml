@@ -69,8 +69,8 @@ jobs:
           DATABASE_URL: postgres://rhemon:rhemon@localhost:5432/rhemon
           RHEMON_API_BIND_ADDRESS: 127.0.0.1:8080
         run: |
-          cargo build --locked --package escarp_api
-          ./target/debug/escarp_api &
+          cargo build --locked --package rhemon_api
+          ./target/debug/rhemon_api &
           for attempt in $(seq 1 30); do
             if curl --fail --silent http://127.0.0.1:8080/health/ready; then
               exit 0

@@ -33,7 +33,7 @@ RHEMON_PUBLIC_APP_URL=http://localhost:5173
 Then start the API and, in a second terminal, the web application:
 
 ```sh
-cargo run --package escarp_api
+cargo run --package rhemon_api
 ```
 
 ```sh
@@ -56,12 +56,12 @@ as described in [SELF_HOSTING.md](SELF_HOSTING.md#running-with-docker-compose).
 
 ## Repository layout
 
-- `escarp_api/` is the HTTP API, a Rust modular monolith built with Axum and
+- `rhemon_api/` is the HTTP API, a Rust modular monolith built with Axum and
   SQLx.
-- `escarp_core/` is the canonical article document model, a Rust library
+- `rhemon_core/` is the canonical article document model, a Rust library
   used by the API.
-- `escarp_app/` is the SvelteKit web application.
-- `escarp_docs/` contains the OpenAPI description of the API.
+- `rhemon_app/` is the SvelteKit web application.
+- `rhemon_docs/` contains the OpenAPI description of the API.
 - `migrations/` contains the PostgreSQL migrations, applied at API startup.
 
 The API is organized by business domain, such as `accounts/`. A domain owns its

@@ -43,7 +43,7 @@ services:
   api:
     build:
       context: .
-      dockerfile: escarp_api/Dockerfile
+      dockerfile: rhemon_api/Dockerfile
     environment:
       DATABASE_URL: postgres://${POSTGRES_USER}:${POSTGRES_PASSWORD}@postgres:5432/${POSTGRES_DB}
       RHEMON_LOG_FORMAT: text
@@ -64,7 +64,7 @@ services:
   app:
     build:
       context: .
-      dockerfile: escarp_app/Dockerfile
+      dockerfile: rhemon_app/Dockerfile
     environment:
       ORIGIN: http://localhost:${RHEMON_APP_PORT}
       RHEMON_API_URL: http://api:8080
