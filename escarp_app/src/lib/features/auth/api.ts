@@ -4,6 +4,7 @@ import {
 	getApiJson,
 	isRecord,
 	postApiJson,
+	UNEXPECTED_RESPONSE,
 	type ApiFailure,
 	type ApiResult
 } from '#lib/api/client.ts';
@@ -43,12 +44,6 @@ export type SignOutResult = { ok: true } | { ok: false; failure: ApiFailure };
 export type CsrfTokenLookup = { ok: true; token: string } | { ok: false; failure: ApiFailure };
 
 export const CSRF_TOKEN_HEADER = 'X-CSRF-Token';
-export const UNEXPECTED_RESPONSE: ApiFailure = {
-	kind: 'error',
-	status: 200,
-	code: 'unexpected_response',
-	retryAfterSeconds: null
-};
 
 export async function signIn(request: SignInRequest): Promise<SignInResult> {
 	const result = await postApiJson('/api/v1/auth/login', {
