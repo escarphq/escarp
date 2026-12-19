@@ -8,6 +8,7 @@
 		"src",
 		"project.inlang/*.ts",
 		"vite.config.ts",
+		"vitest.config.ts",
 		"prettier.config.js",
 		"eslint.config.js"
 	]

@@ -104,6 +104,12 @@ jobs:
       - name: Test
         run: pnpm test
 
+      - name: Install test browser
+        run: pnpm --filter @rhemon/app exec playwright install --with-deps --only-shell chromium
+
+      - name: Test in browser
+        run: pnpm --filter @rhemon/app test:browser
+
       - name: Build
         run: pnpm build
 
