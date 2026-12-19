@@ -2,7 +2,11 @@
 
 import type { Handle, HandleFetch } from '@sveltejs/kit/hooks';
 import { ESCARP_API_URL } from '$app/env/private';
+import { getTextDirection } from '#lib/paraglide/runtime.js';
+import { paraglideMiddleware } from '#lib/paraglide/server.js';
 
+const LANGUAGE_PLACEHOLDER = '%escarp.lang%';
+const TEXT_DIRECTION_PLACEHOLDER = '%escarp.dir%';
 const API_PATH_PREFIX = '/api/';
 const PUBLIC_API_METHODS: ReadonlySet<string> = new Set(['GET', 'HEAD']);
 const UPSTREAM_TIMEOUT = { status: 504, code: 'upstream_timeout' };
@@ -13,9 +17,15 @@ const retainedAbortChains = new Set<readonly Request[]>();
 const SERIALIZED_API_HEADERS: ReadonlySet<string> = new Set(['content-type', 'retry-after']);
 
 export const handle: Handle = ({ event, resolve }) =>
-	resolve(event, {
-		filterSerializedResponseHeaders: (name) => SERIALIZED_API_HEADERS.has(name)
-	});
+	paraglideMiddleware(event.request, ({ locale }) =>
+		resolve(event, {
+			filterSerializedResponseHeaders: (name) => SERIALIZED_API_HEADERS.has(name),
+			transformPageChunk: ({ html }) =>
+				html
+					.replace(LANGUAGE_PLACEHOLDER, locale)
+					.replace(TEXT_DIRECTION_PLACEHOLDER, getTextDirection(locale))
+		})
+	);
 
 export const handleFetch: HandleFetch = async ({ event, request, fetch }) => {
 	const url = new URL(request.url);
