@@ -14,7 +14,8 @@ use crate::{
         badges::{PublicBadge, list_held_badges},
     },
     media::{
-        FindMediaError, MediaId, MediaReferenceError, find_media, publish_own_media, variant_views,
+        FindMediaError, MediaId, MediaReferenceError, find_media, publish_replacing_media,
+        unpublish_unused_media, variant_views,
     },
 };
 
@@ -68,16 +69,21 @@ pub(super) async fn update_own_profile(
     changes: &ProfileChanges,
 ) -> Result<OwnProfile, UpdateProfileError> {
     let mut transaction = db.begin().await?;
-    let current = repository::lock_profile_version(&mut transaction, identity)
+    let current = repository::lock_profile(&mut transaction, identity)
         .await?
         .ok_or(UpdateProfileError::NotFound)?;
-    if current != version {
-        return Err(UpdateProfileError::StaleVersion { current });
+    if current.version != version {
+        return Err(UpdateProfileError::StaleVersion {
+            current: current.version,
+        });
     }
-    if let Some(Some(avatar)) = changes.avatar {
-        publish_own_media(&mut transaction, avatar, identity).await?;
+    if let Some(avatar) = changes.avatar {
+        publish_replacing_media(&mut transaction, identity, current.avatar, avatar).await?;
     }
     let row = repository::update_profile(&mut transaction, identity, changes).await?;
+    if let (Some(_), Some(replaced)) = (changes.avatar, current.avatar) {
+        unpublish_unused_media(&mut transaction, &[replaced]).await?;
+    }
     transaction.commit().await?;
     Ok(own_profile(db, row).await?)
 }

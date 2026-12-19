@@ -23,6 +23,12 @@ pub(super) struct Avatar {
 }
 
 #[derive(sqlx::FromRow)]
+pub(super) struct LockedProfile {
+    pub(super) version: i64,
+    pub(super) avatar: Option<MediaId>,
+}
+
+#[derive(sqlx::FromRow)]
 pub(super) struct OwnProfileRow {
     pub(super) username: String,
     pub(super) display_name: String,

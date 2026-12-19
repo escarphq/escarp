@@ -570,23 +570,40 @@ pub(crate) async fn attach_revision_media(
     Ok(())
 }
 
-pub(crate) async fn publish_own_media(
+pub(crate) async fn publish_replacing_media(
     connection: &mut PgConnection,
-    media: MediaId,
     owner: IdentityId,
+    replaced: Option<MediaId>,
+    media: Option<MediaId>,
 ) -> Result<(), MediaReferenceError> {
-    let ids = [media.as_uuid()];
+    let ids: Vec<Uuid> = [replaced, media]
+        .into_iter()
+        .flatten()
+        .map(MediaId::as_uuid)
+        .collect();
     let candidates = repository::lock_publication_candidates(connection, &ids).await?;
+    let Some(media) = media else {
+        return Ok(());
+    };
     let candidate = candidates
         .iter()
-        .find(|candidate| candidate.owner_id == owner);
+        .find(|candidate| candidate.id == media && candidate.owner_id == owner);
     match classify_reference(candidate, owner) {
         Reference::Usable => Ok(()),
-        Reference::Publishable => Ok(repository::publish_media(connection, &ids).await?),
+        Reference::Publishable => {
+            Ok(repository::publish_media(connection, &[media.as_uuid()]).await?)
+        }
         Reference::NotReady => Err(MediaReferenceError::NotReady(media)),
         Reference::NotReleased => Err(MediaReferenceError::NotReleased(media)),
         Reference::Unavailable => Err(MediaReferenceError::Unavailable(media)),
     }
+}
+
+pub(crate) async fn unpublish_unused_media(
+    connection: &mut PgConnection,
+    media: &[MediaId],
+) -> Result<(), sqlx::Error> {
+    repository::unpublish_unused_media(connection, media).await
 }
 
 enum Reference {
@@ -602,10 +619,13 @@ fn classify_reference(candidate: Option<&PublicationCandidate>, author: Identity
         return Reference::Unavailable;
     };
     let status = MediaStatus::parse(&candidate.status);
+    let owned = candidate.owner_id == author;
     let public = MediaVisibility::parse(&candidate.visibility) == Some(MediaVisibility::Public);
     match status {
-        Some(MediaStatus::Ready) if public => Reference::Usable,
-        Some(MediaStatus::Ready) if candidate.owner_id == author => {
+        Some(MediaStatus::Ready) if public && (owned || candidate.used_in_articles) => {
+            Reference::Usable
+        }
+        Some(MediaStatus::Ready) if owned => {
             let releasable = check_release_requirements(
                 candidate.license.as_deref(),
                 &candidate.creator,
@@ -618,9 +638,7 @@ fn classify_reference(candidate: Option<&PublicationCandidate>, author: Identity
                 Reference::NotReleased
             }
         }
-        Some(MediaStatus::Uploading | MediaStatus::Pending | MediaStatus::Processing)
-            if candidate.owner_id == author =>
-        {
+        Some(MediaStatus::Uploading | MediaStatus::Pending | MediaStatus::Processing) if owned => {
             Reference::NotReady
         }
         _ => Reference::Unavailable,

@@ -569,7 +569,7 @@ async fn assert_upload_and_delivery(app: &TestApp) {
     assert_eq!(public.json()["media"]["visibility"], "public");
     let delivered = app.get(&small, None).await;
     assert_eq!(delivered.status, StatusCode::OK);
-    assert_eq!(delivered.header(CACHE_CONTROL), "public, max-age=300");
+    assert_eq!(delivered.header(CACHE_CONTROL), "public, max-age=60");
     assert_eq!(
         delivered.header("cross-origin-resource-policy"),
         "cross-origin"
@@ -1908,6 +1908,169 @@ async fn publishes_released_media_as_an_avatar(pool: PgPool) {
     assert_eq!(cleared.json()["profile"]["avatar"], Value::Null);
     assert_eq!(cleared.json()["profile"]["display_name"], "Jane Doe");
     assert_eq!(public_avatar(&app, "jane").await, Value::Null);
+}
+
+async fn assert_publicly_available(app: &TestApp, id: &str, available: bool) {
+    let status = if available {
+        StatusCode::OK
+    } else {
+        StatusCode::NOT_FOUND
+    };
+    for path in [
+        format!("/api/v1/media/{id}"),
+        format!("/api/v1/media/{id}/variants/small"),
+    ] {
+        assert_eq!(app.get(&path, None).await.status, status, "{path}");
+    }
+}
+
+async fn listed_publicly(app: &TestApp, id: &str) -> bool {
+    let listed = app.get("/api/v1/media", None).await.json();
+    listed["media"]
+        .as_array()
+        .unwrap()
+        .iter()
+        .any(|media| media["id"] == id)
+}
+
+#[sqlx::test(migrations = "../migrations")]
+async fn withdraws_avatars_without_another_public_use(pool: PgPool) {
+    let app = TestApp::new(pool, Backend::local());
+    let jane = app.sign_in("jane").await;
+    let first = app.upload_released(&jane, &png(16, 16)).await;
+    let second = app.upload_released(&jane, &png(18, 18)).await;
+    set_avatar(&app, &jane, 1, Some(&first)).await;
+    assert_publicly_available(&app, &first, true).await;
+    let variant = format!("/api/v1/media/{first}/variants/small");
+    let entity_tag = app.get(&variant, None).await.header(ETAG).to_owned();
+    let draft = app
+        .send_json(
+            Method::POST,
+            "/api/v1/drafts",
+            &jane,
+            &json!({ "kind": "article", "document": document_with_figures(&[&first]) }),
+        )
+        .await;
+    assert_eq!(draft.status, StatusCode::CREATED, "{:?}", draft.bytes);
+
+    let replaced = set_avatar(&app, &jane, 2, Some(&second)).await;
+
+    assert_eq!(replaced.status, StatusCode::OK, "{:?}", replaced.bytes);
+    assert_publicly_available(&app, &first, false).await;
+    assert_publicly_available(&app, &second, true).await;
+    let revalidated = app
+        .send(
+            Method::GET,
+            &variant,
+            None,
+            &[("if-none-match", &entity_tag)],
+            Body::empty(),
+        )
+        .await;
+    assert_eq!(revalidated.status, StatusCode::NOT_FOUND);
+    let own = app.get(&variant, Some(&jane)).await;
+    assert_eq!(own.status, StatusCode::OK);
+    assert_eq!(own.header(CACHE_CONTROL), "private, no-store");
+    let metadata = app
+        .get(&format!("/api/v1/media/{first}"), Some(&jane))
+        .await
+        .json();
+    assert_eq!(metadata["media"]["visibility"], "unpublished");
+    assert_eq!(metadata["media"]["published_at"], Value::Null);
+    assert!(metadata["media"]["released_at"].is_string());
+
+    let restored = set_avatar(&app, &jane, 3, Some(&first)).await;
+    assert_eq!(restored.status, StatusCode::OK, "{:?}", restored.bytes);
+    assert_publicly_available(&app, &first, true).await;
+    assert_publicly_available(&app, &second, false).await;
+    let repeated = set_avatar(&app, &jane, 4, Some(&first)).await;
+    assert_eq!(repeated.status, StatusCode::OK, "{:?}", repeated.bytes);
+    assert_publicly_available(&app, &first, true).await;
+    let rejected = set_avatar(&app, &jane, 5, Some(&Uuid::now_v7().to_string())).await;
+    assert_eq!(rejected.error_code(), "unavailable_media");
+    assert_publicly_available(&app, &first, true).await;
+
+    set_avatar(&app, &jane, 5, None).await;
+    assert_publicly_available(&app, &first, false).await;
+    let deleted = delete_media(&app, &jane, &second).await;
+    assert_eq!(deleted.status, StatusCode::NO_CONTENT);
+}
+
+#[sqlx::test(migrations = "../migrations")]
+async fn keeps_avatars_public_while_articles_use_them(pool: PgPool) {
+    let app = TestApp::new(pool, Backend::local());
+    let jane = app.sign_in("jane").await;
+    let id = app.upload_released(&jane, &png(16, 16)).await;
+    set_avatar(&app, &jane, 1, Some(&id)).await;
+    let created = app.create_article(&jane, "escarp", &[&id]).await;
+    assert_eq!(created.status, StatusCode::CREATED, "{:?}", created.bytes);
+    let base = created.json()["revision"]["id"].clone();
+    let revised = app.publish_revision(&jane, "escarp", &base, &[]).await;
+    assert_eq!(revised.status, StatusCode::CREATED, "{:?}", revised.bytes);
+
+    set_avatar(&app, &jane, 2, None).await;
+
+    assert_publicly_available(&app, &id, true).await;
+    assert!(listed_publicly(&app, &id).await);
+}
+
+#[sqlx::test(migrations = "../migrations")]
+async fn sees_article_uses_committed_while_an_avatar_is_removed(pool: PgPool) {
+    let app = Arc::new(TestApp::new(pool, Backend::local()));
+    let jane = Arc::new(app.sign_in("jane").await);
+    let id = app.upload_released(&jane, &png(16, 16)).await;
+    set_avatar(&app, &jane, 1, Some(&id)).await;
+    app.create_article(&jane, "escarp", &[]).await;
+
+    let mut publication = app.pool.begin().await.unwrap();
+    sqlx::query("SELECT id FROM media WHERE id = $1 FOR NO KEY UPDATE")
+        .bind(Uuid::parse_str(&id).unwrap())
+        .execute(&mut *publication)
+        .await
+        .unwrap();
+    sqlx::query(
+        "INSERT INTO article_revision_media (revision_id, media_id)
+         SELECT id, $1 FROM article_revisions",
+    )
+    .bind(Uuid::parse_str(&id).unwrap())
+    .execute(&mut *publication)
+    .await
+    .unwrap();
+    let removal = {
+        let (app, jane) = (Arc::clone(&app), Arc::clone(&jane));
+        tokio::spawn(async move { set_avatar(&app, &jane, 2, None).await })
+    };
+    wait_until(|| async { lock_waiters(&app.pool).await > 0 }).await;
+    publication.commit().await.unwrap();
+
+    assert_eq!(removal.await.unwrap().status, StatusCode::OK);
+    assert_eq!(media_visibility(&app.pool, &id).await.0, "public");
+}
+
+#[sqlx::test(migrations = "../migrations")]
+async fn reserves_media_shown_only_as_an_avatar_for_its_owner(pool: PgPool) {
+    let app = TestApp::new(pool, Backend::local());
+    let jane = app.sign_in("jane").await;
+    let alice = app.sign_in("alice").await;
+    let id = app.upload_released(&jane, &png(16, 16)).await;
+    set_avatar(&app, &jane, 1, Some(&id)).await;
+    let draft = json!({ "kind": "article", "document": document_with_figures(&[&id]) });
+
+    assert!(!listed_publicly(&app, &id).await);
+    let reused = app.create_article(&alice, "reuse", &[&id]).await;
+    assert_eq!(reused.status, StatusCode::BAD_REQUEST);
+    assert_eq!(reused.error_code(), "unavailable_media");
+    let drafted = app
+        .send_json(Method::POST, "/api/v1/drafts", &alice, &draft)
+        .await;
+    assert_eq!(drafted.status, StatusCode::BAD_REQUEST);
+    assert_eq!(drafted.error_code(), "unavailable_media");
+
+    let created = app.create_article(&jane, "escarp", &[&id]).await;
+    assert_eq!(created.status, StatusCode::CREATED, "{:?}", created.bytes);
+    assert!(listed_publicly(&app, &id).await);
+    let reused = app.create_article(&alice, "reuse", &[&id]).await;
+    assert_eq!(reused.status, StatusCode::CREATED, "{:?}", reused.bytes);
 }
 
 #[sqlx::test(migrations = "../migrations")]

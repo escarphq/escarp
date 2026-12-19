@@ -4,7 +4,7 @@ use sqlx::{PgConnection, PgPool};
 
 use super::{
     Biography, DisplayName, PublicProfile,
-    models::{OwnProfileRow, PublicUserRow},
+    models::{LockedProfile, OwnProfileRow, PublicUserRow},
     service::ProfileChanges,
 };
 use crate::accounts::{IdentityId, Username};
@@ -53,14 +53,19 @@ pub(super) async fn find_own_profile(
     .await
 }
 
-pub(super) async fn lock_profile_version(
+pub(super) async fn lock_profile(
     connection: &mut PgConnection,
     identity_id: IdentityId,
-) -> Result<Option<i64>, sqlx::Error> {
-    sqlx::query_scalar("SELECT version FROM profiles WHERE identity_id = $1 FOR NO KEY UPDATE")
-        .bind(identity_id)
-        .fetch_optional(connection)
-        .await
+) -> Result<Option<LockedProfile>, sqlx::Error> {
+    sqlx::query_as(
+        "SELECT version, avatar_media_id AS avatar
+         FROM profiles
+         WHERE identity_id = $1
+         FOR NO KEY UPDATE",
+    )
+    .bind(identity_id)
+    .fetch_optional(connection)
+    .await
 }
 
 pub(super) async fn update_profile(

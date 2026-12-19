@@ -126,6 +126,7 @@ pub(super) struct PublicationCandidate {
     pub(super) license: Option<String>,
     pub(super) creator: String,
     pub(super) source_url: Option<String>,
+    pub(super) used_in_articles: bool,
 }
 
 #[derive(sqlx::FromRow)]
@@ -290,6 +291,10 @@ pub(super) async fn list_public_media(
 ) -> Result<Vec<(Media, i64)>, sqlx::Error> {
     let rows: Vec<PublicMediaRow> = sqlx::query_as(select_media!(
         "WHERE status = 'ready' AND visibility = 'public'
+           AND EXISTS (
+               SELECT 1 FROM article_revision_media
+               WHERE article_revision_media.media_id = media.id
+           )
            AND (published_at, id) < (
                COALESCE('epoch'::timestamptz + $1 * interval '1 microsecond', 'infinity'),
                $2
@@ -313,6 +318,10 @@ pub(super) async fn search_public_media(
 ) -> Result<Vec<(Media, i64)>, sqlx::Error> {
     let rows: Vec<PublicMediaRow> = sqlx::query_as(select_media!(
         "WHERE status = 'ready' AND visibility = 'public'
+           AND EXISTS (
+               SELECT 1 FROM article_revision_media
+               WHERE article_revision_media.media_id = media.id
+           )
            AND to_tsvector('simple', description || ' ' || creator)
                @@ to_tsquery('simple', $1)
            AND (published_at, id) < (
@@ -585,7 +594,11 @@ pub(super) async fn lock_publication_candidates(
 ) -> Result<Vec<PublicationCandidate>, sqlx::Error> {
     sqlx::query_as(
         "SELECT id, owner_id, status, visibility, released_at IS NOT NULL AS released, license,
-                creator, source_url
+                creator, source_url,
+                EXISTS (
+                    SELECT 1 FROM article_revision_media
+                    WHERE article_revision_media.media_id = media.id
+                ) AS used_in_articles
          FROM media
          WHERE id = ANY($1)
          ORDER BY id
@@ -620,6 +633,28 @@ pub(super) async fn publish_media(
          SET visibility = 'public', published_at = now(), updated_at = now()
          WHERE id = ANY($1) AND visibility = 'unpublished' AND status = 'ready'
            AND released_at IS NOT NULL",
+    )
+    .bind(ids)
+    .execute(connection)
+    .await?;
+    Ok(())
+}
+
+pub(super) async fn unpublish_unused_media(
+    connection: &mut PgConnection,
+    ids: &[MediaId],
+) -> Result<(), sqlx::Error> {
+    sqlx::query(
+        "UPDATE media
+         SET visibility = 'unpublished', published_at = NULL, updated_at = now()
+         WHERE id = ANY($1) AND visibility = 'public' AND status = 'ready'
+           AND NOT EXISTS (
+               SELECT 1 FROM article_revision_media
+               WHERE article_revision_media.media_id = media.id
+           )
+           AND NOT EXISTS (
+               SELECT 1 FROM profiles WHERE profiles.avatar_media_id = media.id
+           )",
     )
     .bind(ids)
     .execute(connection)
@@ -663,7 +698,13 @@ pub(super) async fn find_referenceable_draft_media(
          WHERE id = ANY($1)
            AND (
                (owner_id = $2 AND status IN ('uploading', 'pending', 'processing', 'ready'))
-               OR (visibility = 'public' AND status = 'ready')
+               OR (
+                   visibility = 'public' AND status = 'ready'
+                   AND EXISTS (
+                       SELECT 1 FROM article_revision_media
+                       WHERE article_revision_media.media_id = media.id
+                   )
+               )
            )
          ORDER BY id
          FOR KEY SHARE",

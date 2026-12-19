@@ -37,7 +37,9 @@ pub use service::{
     UpdateAttributionError, UploadMediaError, VariantLocation, find_media, find_variant,
     release_media, remove_media, update_media_attribution, upload_media, withdraw_media_release,
 };
-pub(crate) use service::{attach_revision_media, publish_own_media, replace_draft_media};
+pub(crate) use service::{
+    attach_revision_media, publish_replacing_media, replace_draft_media, unpublish_unused_media,
+};
 pub use state::MediaState;
 pub use storage::{MediaStorage, StorageError, StorageSetupError};
 pub use validation::{

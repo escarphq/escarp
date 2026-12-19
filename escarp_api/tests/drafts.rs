@@ -170,7 +170,7 @@ async fn draft_count(pool: &PgPool) -> i64 {
         .unwrap()
 }
 
-async fn insert_media(pool: &PgPool, owner: IdentityId, status: &str, public: bool) -> Uuid {
+async fn insert_media(pool: &PgPool, owner: IdentityId, status: &str) -> Uuid {
     let id = Uuid::now_v7();
     let mut sha256 = id.as_bytes().to_vec();
     sha256.extend_from_slice(id.as_bytes());
@@ -185,12 +185,11 @@ async fn insert_media(pool: &PgPool, owner: IdentityId, status: &str, public: bo
     let released = status == "ready" || status == "removed";
     sqlx::query(
         "INSERT INTO media
-             (id, owner_id, status, visibility, content_type, byte_size, sha256, width, height,
-              license, released_at, published_at, failure, removed_at, removal_reason)
-         VALUES ($1, $2, $3, $4, 'image/png', 100, $5, 10, 10,
-                 CASE WHEN $6 THEN 'CC0-1.0' END,
-                 CASE WHEN $6 THEN now() END,
-                 CASE WHEN $4 = 'public' THEN now() END,
+             (id, owner_id, status, content_type, byte_size, sha256, width, height,
+              license, released_at, failure, removed_at, removal_reason)
+         VALUES ($1, $2, $3, 'image/png', 100, $4, 10, 10,
+                 CASE WHEN $5 THEN 'CC0-1.0' END,
+                 CASE WHEN $5 THEN now() END,
                  CASE WHEN $3 = 'failed' THEN 'decoding_failed' END,
                  CASE WHEN $3 = 'removed' THEN now() END,
                  CASE WHEN $3 = 'removed' THEN 'other' END)",
@@ -198,13 +197,27 @@ async fn insert_media(pool: &PgPool, owner: IdentityId, status: &str, public: bo
     .bind(id)
     .bind(owner)
     .bind(status)
-    .bind(if public { "public" } else { "unpublished" })
     .bind(&sha256)
     .bind(released)
     .execute(pool)
     .await
     .unwrap();
     id
+}
+
+async fn insert_published_media(pool: &PgPool, owner: IdentityId) -> Uuid {
+    let media = insert_media(pool, owner, "ready").await;
+    create_article(
+        pool,
+        owner,
+        &slug("published"),
+        &Document::from_value(with_figure(document("Published", "Text."), media)).unwrap(),
+        &summary("Create article"),
+        &publishing_limits(),
+    )
+    .await
+    .unwrap();
+    media
 }
 
 async fn remove_media(pool: &PgPool, media: Uuid) {
@@ -1000,7 +1013,7 @@ async fn serializes_saving_deleting_and_publishing_one_draft(pool: PgPool) {
 #[sqlx::test(migrations = "../migrations")]
 async fn rolls_back_failed_publications(pool: PgPool) {
     let owner = insert_author(&pool, "jane").await;
-    let media = insert_media(&pool, owner, "uploading", false).await;
+    let media = insert_media(&pool, owner, "uploading").await;
     let body = with_figure(document("Escarp", "Body."), media);
     let saved = draft(&pool, owner, new_article(Some("escarp")), body).await;
     let id = saved.metadata.id;
@@ -1144,13 +1157,13 @@ async fn insert_head_with_document(
 async fn references_only_media_the_owner_may_use(pool: PgPool) {
     let jane = insert_author(&pool, "jane").await;
     let john = insert_author(&pool, "john").await;
-    let own_upload = insert_media(&pool, jane, "uploading", false).await;
-    let own_ready = insert_media(&pool, jane, "ready", false).await;
-    let public = insert_media(&pool, john, "ready", true).await;
-    let foreign_private = insert_media(&pool, john, "ready", false).await;
-    let foreign_upload = insert_media(&pool, john, "uploading", false).await;
-    let own_removed = insert_media(&pool, jane, "removed", false).await;
-    let own_failed = insert_media(&pool, jane, "failed", false).await;
+    let own_upload = insert_media(&pool, jane, "uploading").await;
+    let own_ready = insert_media(&pool, jane, "ready").await;
+    let public = insert_published_media(&pool, john).await;
+    let foreign_private = insert_media(&pool, john, "ready").await;
+    let foreign_upload = insert_media(&pool, john, "uploading").await;
+    let own_removed = insert_media(&pool, jane, "removed").await;
+    let own_failed = insert_media(&pool, jane, "failed").await;
 
     for media in [own_upload, own_ready, public] {
         let saved = draft(
@@ -1192,8 +1205,8 @@ async fn references_only_media_the_owner_may_use(pool: PgPool) {
 async fn keeps_references_to_media_removed_later(pool: PgPool) {
     let jane = insert_author(&pool, "jane").await;
     let john = insert_author(&pool, "john").await;
-    let public = insert_media(&pool, john, "ready", true).await;
-    let replacement = insert_media(&pool, jane, "uploading", false).await;
+    let public = insert_published_media(&pool, john).await;
+    let replacement = insert_media(&pool, jane, "uploading").await;
     let body = with_figure(document("Escarp", "Body."), public);
     let saved = draft(&pool, jane, new_article(Some("escarp")), body.clone()).await;
     let id = saved.metadata.id;
@@ -1258,7 +1271,7 @@ async fn keeps_references_to_media_removed_later(pool: PgPool) {
 #[sqlx::test(migrations = "../migrations")]
 async fn requires_released_media_when_publishing_drafts(pool: PgPool) {
     let owner = insert_author(&pool, "jane").await;
-    let media = insert_media(&pool, owner, "ready", false).await;
+    let media = insert_media(&pool, owner, "ready").await;
     sqlx::query("UPDATE media SET released_at = NULL WHERE id = $1")
         .bind(media)
         .execute(&pool)
@@ -1489,8 +1502,8 @@ async fn removes_publication_receipts_after_their_retention(pool: PgPool) {
 #[sqlx::test(migrations = "../migrations")]
 async fn media_cleanup_keeps_media_referenced_by_drafts(pool: PgPool) {
     let owner = insert_author(&pool, "jane").await;
-    let stale_upload = insert_media(&pool, owner, "uploading", false).await;
-    let failing = insert_media(&pool, owner, "uploading", false).await;
+    let stale_upload = insert_media(&pool, owner, "uploading").await;
+    let failing = insert_media(&pool, owner, "uploading").await;
     let mut body = with_figure(document("Escarp", "Body."), stale_upload);
     body["nodes"][WIDGET] = json!({ "type": "figure", "media": failing, "alt": "Second" });
     body["nodes"][ROOT]["children"]
@@ -1535,7 +1548,7 @@ async fn media_cleanup_and_new_draft_references_never_conflict(pool: PgPool) {
     let owner = insert_author(&pool, "jane").await;
     let mut uploads = Vec::new();
     for _ in 0..40 {
-        let media = insert_media(&pool, owner, "uploading", false).await;
+        let media = insert_media(&pool, owner, "uploading").await;
         sqlx::query("UPDATE media SET created_at = now() - interval '1 day' WHERE id = $1")
             .bind(media)
             .execute(&pool)

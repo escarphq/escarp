@@ -1512,7 +1512,8 @@ paths:
         citations of unknown sources and facts without entries are reported as
         diagnostics instead of errors. Every other rule applies unchanged.
         A figure may only reference media of the account that is uploaded,
-        being processed or ready, or public media.
+        being processed or ready, or public media used by an article. Drafts
+        never publish media or keep it public.
       tags: [drafts]
       security:
         - sessionCookie: []
@@ -1833,10 +1834,11 @@ paths:
         Changes the given fields if `version` is the current version of the
         profile, keeps the others and returns the profile with its next
         version. Display names and biographies are trimmed; a blank biography
-        removes it. Setting an avatar publishes the media permanently under
-        its license: it appears in the public media library, can no longer be
-        deleted by its owner and stays public when the avatar changes. The
-        username cannot be changed.
+        removes it. Setting an avatar makes the media public. Once the avatar
+        is replaced or removed, the previous media is unpublished again in the
+        same transaction, unless an article revision uses it; it stays
+        released, and its owner can use it again, withdraw its release or
+        delete it. Public responses may be cached for up to 60 seconds. The username cannot be changed.
       tags: [account]
       security:
         - sessionCookie: []
@@ -2079,10 +2081,12 @@ paths:
       operationId: listPublicMedia
       summary: List public media
       description: >
-        Lists published media that is ready, newest publication first, for
-        reuse in articles. Unpublished, removed, failed and unprocessed media
-        is never listed. `q` searches the description and creator: every word
-        must match the beginning of a word in either field, case-insensitively.
+        Lists public media that is ready and used by an article, newest
+        publication first, for reuse in articles. Media that is only shown as
+        an avatar is not listed and can only be used by its owner.
+        Unpublished, removed, failed and unprocessed media is never listed.
+        `q` searches the description and creator: every word must match the
+        beginning of a word in either field, case-insensitively.
         Words are separated by any character that is not a letter or digit,
         and at most the first 8 words are used. A query without words returns
         an empty page. Pass `next_cursor` as `cursor` to request the
@@ -2346,7 +2350,7 @@ paths:
       operationId: deleteMedia
       summary: Delete unpublished media
       description: >
-        Deletes ready or failed media of the account that was never published
+        Deletes ready or failed media of the account that is not published
         and frees its quota at once. Media that is still being uploaded or
         processed, published media, media referenced by a published revision
         and media referenced by drafts of the account cannot be deleted;
@@ -2475,7 +2479,7 @@ paths:
           headers:
             Cache-Control:
               description: >
-                `public, max-age=300` for published media, otherwise
+                `public, max-age=60` for published media, otherwise
                 `private, no-store`.
               schema:
                 type: string
@@ -3217,6 +3221,8 @@ components:
         published_at:
           type: [string, "null"]
           format: date-time
+          description: >
+            When the media last became public. Null while it is unpublished.
         variants:
           type: array
           description: Empty until the media is ready.
