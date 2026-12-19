@@ -64,7 +64,7 @@
 		} else {
 			verification = verificationAfterFailure(token, result.failure);
 		}
-		await focusElement(heading);
+		await focusElement(() => heading);
 	}
 
 	function verificationAfterFailure(token: string, failure: ApiFailure): Verification {

@@ -27,7 +27,7 @@
 		sending = false;
 		if (result.ok) {
 			resent = true;
-			await focusElement(confirmation);
+			await focusElement(() => confirmation);
 		} else {
 			resendError = describeGeneralFailure(result.failure);
 		}

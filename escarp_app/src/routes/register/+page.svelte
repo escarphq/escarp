@@ -12,7 +12,7 @@
 
 	async function showConfirmationStep(pending: VerificationEmailRequest) {
 		registration = pending;
-		await focusElement(heading);
+		await focusElement(() => heading);
 	}
 </script>
 

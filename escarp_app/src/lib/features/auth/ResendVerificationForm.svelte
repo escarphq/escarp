@@ -55,7 +55,7 @@
 
 		if (result.ok) {
 			acceptedEmail = trimmedEmail;
-			await focusElement(confirmation);
+			await focusElement(() => confirmation);
 			return;
 		}
 

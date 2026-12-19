@@ -54,13 +54,13 @@
 
 	async function showSuccess() {
 		step = { kind: 'reset' };
-		await focusElement(heading);
+		await focusElement(() => heading);
 		await session.refresh();
 	}
 
 	async function showRejection() {
 		step = { kind: 'rejected' };
-		await focusElement(heading);
+		await focusElement(() => heading);
 	}
 </script>
 
