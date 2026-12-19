@@ -2,6 +2,7 @@
 
 mod blobs;
 mod cleanup;
+mod errors;
 mod handlers;
 mod library;
 mod licenses;
@@ -18,7 +19,8 @@ pub use blobs::{
     BlobDeletions, StuckBlobDeletions, delete_retired_blobs, retire_unreferenced_blobs,
 };
 pub use cleanup::{MediaCleanup, MediaCleanupError, clean_up_media, run_media_cleanup};
-pub(crate) use handlers::routes;
+pub(crate) use errors::{reject_unavailable_media, reject_unready_media, reject_unreleased_media};
+pub(crate) use handlers::{VariantView, routes, variant_views};
 pub use library::{
     DeleteMediaError, MAX_RESOLVED_MEDIA, MediaIdList, MediaIdListError, MediaResolution,
     MediaSearch, MediaSearchError, OwnMediaFilter, OwnMediaPage, PublicMediaCursor,
@@ -35,7 +37,7 @@ pub use service::{
     UpdateAttributionError, UploadMediaError, VariantLocation, find_media, find_variant,
     release_media, remove_media, update_media_attribution, upload_media, withdraw_media_release,
 };
-pub(crate) use service::{attach_revision_media, replace_draft_media};
+pub(crate) use service::{attach_revision_media, publish_own_media, replace_draft_media};
 pub use state::MediaState;
 pub use storage::{MediaStorage, StorageError, StorageSetupError};
 pub use validation::{

@@ -10,8 +10,9 @@ use super::{
     PublishDraftError, SaveDraftError, limits::DraftDocumentsBusy,
 };
 use crate::{
-    articles::{ArticleId, RevisionId, reject_document, reject_unavailable_media},
+    articles::{ArticleId, RevisionId, reject_document},
     error::{ApiError, ErrorDetails},
+    media::reject_unavailable_media,
 };
 
 const DRAFT_DOCUMENTS_RETRY_AFTER: Duration = Duration::from_secs(1);

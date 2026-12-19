@@ -1847,3 +1847,164 @@ async fn restores_blobs_collected_during_a_concurrent_upload(pool: PgPool) {
     assert_eq!(variant.status, StatusCode::OK);
     assert_eq!(retire_blobs(&app).await, 0);
 }
+
+async fn set_avatar(
+    app: &TestApp,
+    session: &Session,
+    version: i64,
+    media: Option<&str>,
+) -> ApiResponse {
+    app.send_json(
+        Method::PATCH,
+        "/api/v1/account/profile",
+        session,
+        &json!({ "version": version, "avatar_media_id": media }),
+    )
+    .await
+}
+
+async fn public_avatar(app: &TestApp, username: &str) -> Value {
+    let response = app.get(&format!("/api/v1/users/{username}"), None).await;
+    assert_eq!(response.status, StatusCode::OK);
+    response.json()["user"]["avatar"].clone()
+}
+
+#[sqlx::test(migrations = "../migrations")]
+async fn publishes_released_media_as_an_avatar(pool: PgPool) {
+    let app = TestApp::new(pool, Backend::local());
+    let jane = app.sign_in("jane").await;
+    let id = app.upload_released(&jane, &png(400, 300)).await;
+
+    let set = set_avatar(&app, &jane, 1, Some(&id)).await;
+
+    assert_eq!(set.status, StatusCode::OK, "{:?}", set.bytes);
+    assert_eq!(
+        media_visibility(&app.pool, &id).await,
+        ("public".to_owned(), true)
+    );
+    let media = app.get(&format!("/api/v1/media/{id}"), None).await.json();
+    let avatar = json!({
+        "media_id": id,
+        "attribution": media["media"]["attribution"],
+        "variants": media["media"]["variants"],
+    });
+    assert_eq!(set.json()["profile"]["avatar"], avatar);
+    assert_eq!(public_avatar(&app, "jane").await, avatar);
+    let url = avatar["variants"][0]["url"].as_str().unwrap();
+    assert_eq!(app.get(url, None).await.status, StatusCode::OK);
+    let deleted = delete_media(&app, &jane, &id).await;
+    assert_eq!(deleted.status, StatusCode::CONFLICT);
+
+    let renamed = app
+        .send_json(
+            Method::PATCH,
+            "/api/v1/account/profile",
+            &jane,
+            &json!({ "version": 2, "display_name": "Jane Doe" }),
+        )
+        .await;
+    assert_eq!(renamed.json()["profile"]["avatar"], avatar);
+    let cleared = set_avatar(&app, &jane, 3, None).await;
+    assert_eq!(cleared.json()["profile"]["avatar"], Value::Null);
+    assert_eq!(cleared.json()["profile"]["display_name"], "Jane Doe");
+    assert_eq!(public_avatar(&app, "jane").await, Value::Null);
+}
+
+#[sqlx::test(migrations = "../migrations")]
+async fn accepts_only_own_released_media_as_an_avatar(pool: PgPool) {
+    let app = TestApp::new(pool, Backend::local());
+    let jane = app.sign_in("jane").await;
+    let alice = app.sign_in("alice").await;
+    let foreign = app.upload_released(&alice, &png(16, 16)).await;
+    let published = app.upload_released(&alice, &png(18, 18)).await;
+    app.create_article(&alice, "escarp", &[&published]).await;
+    let unreleased = app.upload_ready(&jane, &png(20, 20)).await;
+    let failed = app.upload(&jane, "image/png", &png(16, 16)[..60]).await;
+    let failed = failed.json()["media"]["id"].as_str().unwrap().to_owned();
+    app.process_all().await;
+    assert_eq!(app.media_status(&failed).await, "failed");
+    let pending = app.upload(&jane, "image/png", &png(22, 22)).await;
+    let pending = pending.json()["media"]["id"].as_str().unwrap().to_owned();
+    let unknown = Uuid::now_v7().to_string();
+
+    let cases = [
+        (&foreign, StatusCode::BAD_REQUEST, "unavailable_media"),
+        (&published, StatusCode::BAD_REQUEST, "unavailable_media"),
+        (&failed, StatusCode::BAD_REQUEST, "unavailable_media"),
+        (&unknown, StatusCode::BAD_REQUEST, "unavailable_media"),
+        (&pending, StatusCode::CONFLICT, "media_not_ready"),
+        (&unreleased, StatusCode::CONFLICT, "media_not_released"),
+    ];
+    for (id, status, code) in cases {
+        let response = set_avatar(&app, &jane, 1, Some(id)).await;
+        assert_eq!(response.status, status, "{code}");
+        assert_eq!(response.error_code(), code);
+        assert_eq!(
+            response.json()["error"]["details"],
+            json!({ "media_id": id })
+        );
+    }
+    for id in [&foreign, &unreleased] {
+        assert_eq!(
+            media_visibility(&app.pool, id).await.0,
+            "unpublished".to_owned()
+        );
+    }
+    let profile = app.get("/api/v1/account/profile", Some(&jane)).await;
+    assert_eq!(profile.json()["profile"]["version"], 1);
+    assert_eq!(profile.json()["profile"]["avatar"], Value::Null);
+}
+
+#[sqlx::test(migrations = "../migrations")]
+async fn keeps_media_unpublished_when_the_profile_version_is_stale(pool: PgPool) {
+    let app = TestApp::new(pool, Backend::local());
+    let jane = app.sign_in("jane").await;
+    let first = app.upload_released(&jane, &png(16, 16)).await;
+    let second = app.upload_released(&jane, &png(18, 18)).await;
+
+    let (left, right) = tokio::join!(
+        set_avatar(&app, &jane, 1, Some(&first)),
+        set_avatar(&app, &jane, 1, Some(&second)),
+    );
+
+    let (winner, loser) = if left.status == StatusCode::OK {
+        (&first, &second)
+    } else {
+        (&second, &first)
+    };
+    let mut statuses = [left.status, right.status];
+    statuses.sort();
+    assert_eq!(statuses, [StatusCode::OK, StatusCode::CONFLICT]);
+    assert_eq!(media_visibility(&app.pool, winner).await.0, "public");
+    assert_eq!(media_visibility(&app.pool, loser).await.0, "unpublished");
+    assert_eq!(
+        public_avatar(&app, "jane").await["media_id"],
+        winner.as_str()
+    );
+}
+
+#[sqlx::test(migrations = "../migrations")]
+async fn hides_avatars_whose_media_was_removed(pool: PgPool) {
+    let app = TestApp::new(pool, Backend::local());
+    let jane = app.sign_in("jane").await;
+    let alice = app.sign_in("alice").await;
+    grant_administrator(&app.pool, "alice").await.unwrap();
+    let id = app.upload_released(&jane, &png(16, 16)).await;
+    set_avatar(&app, &jane, 1, Some(&id)).await;
+
+    let removed = app
+        .send_json(
+            Method::POST,
+            &format!("/api/v1/media/{id}/removal"),
+            &alice,
+            &json!({ "reason": "privacy" }),
+        )
+        .await;
+
+    assert_eq!(removed.status, StatusCode::NO_CONTENT);
+    assert_eq!(public_avatar(&app, "jane").await, Value::Null);
+    let own = app.get("/api/v1/account/profile", Some(&jane)).await;
+    assert_eq!(own.json()["profile"]["avatar"], Value::Null);
+    let again = set_avatar(&app, &jane, 2, Some(&id)).await;
+    assert_eq!(again.error_code(), "unavailable_media");
+}

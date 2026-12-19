@@ -1830,8 +1830,13 @@ paths:
       operationId: updateOwnProfile
       summary: Update the profile of the authenticated account
       description: >
-        Changes the given fields and keeps the others. Display names and
-        biographies are trimmed; a blank biography removes it.
+        Changes the given fields if `version` is the current version of the
+        profile, keeps the others and returns the profile with its next
+        version. Display names and biographies are trimmed; a blank biography
+        removes it. Setting an avatar publishes the media permanently under
+        its license: it appears in the public media library, can no longer be
+        deleted by its owner and stays public when the avatar changes. The
+        username cannot be changed.
       tags: [account]
       security:
         - sessionCookie: []
@@ -1842,8 +1847,21 @@ paths:
           application/json:
             schema:
               type: object
-              minProperties: 1
+              additionalProperties: false
+              minProperties: 2
+              required: [version]
               properties:
+                version:
+                  type: integer
+                  format: int64
+                  minimum: 1
+                  description: The version of the profile that the change is based on.
+                avatar_media_id:
+                  type: [string, "null"]
+                  format: uuid
+                  description: >
+                    Media of the account that is ready and released for
+                    publication or already public. Null removes the avatar.
                 display_name:
                   type: string
                   description: >
@@ -1862,8 +1880,11 @@ paths:
           $ref: "#/components/responses/OwnProfile"
         "400":
           description: >
-            Invalid input. Codes: `invalid_request_body`,
-            `invalid_display_name`, `invalid_biography`.
+            Invalid input. Codes: `invalid_request_body`, `invalid_version`,
+            `invalid_display_name`, `invalid_biography`, or
+            `unavailable_media` with the media in `details.media_id` if the
+            avatar is missing, belongs to another account, failed or was
+            removed.
           content:
             application/json:
               schema:
@@ -1872,6 +1893,17 @@ paths:
           $ref: "#/components/responses/Unauthenticated"
         "403":
           $ref: "#/components/responses/CsrfTokenInvalid"
+        "409":
+          description: >
+            The profile has changed since `version` (`profile_conflict`, with
+            `details.current_version`), or the avatar is still being processed
+            (`media_not_ready`) or not released for publication
+            (`media_not_released`), with the media in `details.media_id`.
+            Nothing was changed.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
         "429":
           $ref: "#/components/responses/AccountRateLimited"
   /api/v1/account/password:
@@ -2006,18 +2038,26 @@ paths:
       operationId: getPublicUser
       summary: Get the public profile of a user or bot
       description: >
-        Returns only public information. Accounts with an unverified email
-        address are not visible.
+        Returns only public information. Unknown, malformed and reserved
+        usernames, accounts with an unverified email address and deleted
+        accounts all give the same response.
       tags: [users]
       parameters:
         - name: username
           in: path
           required: true
+          description: The username, compared case-insensitively.
           schema:
             type: string
+        - $ref: "#/components/parameters/IfNoneMatch"
       responses:
         "200":
           description: The public profile.
+          headers:
+            Cache-Control:
+              $ref: "#/components/headers/PublicCacheControl"
+            ETag:
+              $ref: "#/components/headers/ETag"
           content:
             application/json:
               schema:
@@ -2026,6 +2066,8 @@ paths:
                 properties:
                   user:
                     $ref: "#/components/schemas/PublicUser"
+        "304":
+          $ref: "#/components/responses/NotModified"
         "404":
           description: "No visible user has this username. Code: `not_found`."
           content:
@@ -2350,7 +2392,8 @@ paths:
       description: >
         Marks ready media of the account as approved for publication. The
         media stays private; it becomes public only when an article revision
-        that references it is published. Requires a supported license, a
+        that references it is published or the account uses it as its avatar.
+        Requires a supported license, a
         creator for `CC-BY-4.0` and `CC-BY-SA-4.0`, and a source for
         `public-domain`. Releasing released media changes nothing.
       tags: [media]
@@ -2702,14 +2745,46 @@ components:
         registered_at:
           type: string
           format: date-time
+    Username:
+      type: string
+      minLength: 3
+      maxLength: 32
+      pattern: "^[a-z0-9_]+(\\.[a-z0-9_]+)*$"
+      description: Unique and stable name of the account. It cannot be changed.
+    Avatar:
+      type: [object, "null"]
+      description: >
+        The public media shown as avatar. Null if none is set or the media was
+        removed.
+      required: [media_id, attribution, variants]
+      properties:
+        media_id:
+          type: string
+          format: uuid
+        attribution:
+          $ref: "#/components/schemas/MediaAttribution"
+        variants:
+          type: array
+          items:
+            $ref: "#/components/schemas/MediaVariant"
     OwnProfile:
       type: object
-      required: [display_name, biography]
+      required: [username, display_name, biography, avatar, version]
       properties:
+        username:
+          $ref: "#/components/schemas/Username"
         display_name:
           type: string
         biography:
           type: string
+          description: Plain text. It must never be interpreted as markup.
+        avatar:
+          $ref: "#/components/schemas/Avatar"
+        version:
+          type: integer
+          format: int64
+          minimum: 1
+          description: Increases with every change of the profile.
     RevokedSessions:
       type: object
       required: [revoked_sessions]
@@ -2764,17 +2839,18 @@ components:
               description: Whether the holder may choose to show it next to the name.
     PublicUser:
       type: object
-      required: [id, username, display_name, biography, registered_at, badges]
+      required:
+        [username, display_name, biography, avatar, registered_at, badges]
       properties:
-        id:
-          type: string
-          format: uuid
         username:
-          type: string
+          $ref: "#/components/schemas/Username"
         display_name:
           type: string
         biography:
           type: string
+          description: Plain text. It must never be interpreted as markup.
+        avatar:
+          $ref: "#/components/schemas/Avatar"
         registered_at:
           type: string
           format: date-time
@@ -3369,7 +3445,7 @@ components:
                 Machine-readable context for some codes, such as
                 `head_revision_id` for `revision_conflict`, `location` for
                 document errors, `media_id` for media references or
-                `current_version` for `draft_conflict`.
+                `current_version` for `draft_conflict` and `profile_conflict`.
               properties:
                 head_revision_id:
                   type: string

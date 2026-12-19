@@ -1,8 +1,12 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 
 use serde::Serialize;
+use uuid::Uuid;
 
-use crate::accounts::{IdentityId, badges::PublicBadge};
+use crate::{
+    accounts::{IdentityId, badges::PublicBadge},
+    media::{Attribution, MediaId, VariantView},
+};
 
 #[derive(Debug, Clone, PartialEq, Eq, sqlx::FromRow)]
 pub struct PublicProfile {
@@ -11,10 +15,29 @@ pub struct PublicProfile {
     pub display_name: String,
 }
 
-#[derive(Debug, Serialize, sqlx::FromRow)]
-pub(crate) struct OwnProfile {
-    pub(crate) display_name: String,
-    pub(crate) biography: String,
+#[derive(Serialize)]
+pub(super) struct Avatar {
+    pub(super) media_id: MediaId,
+    pub(super) attribution: Attribution,
+    pub(super) variants: Vec<VariantView>,
+}
+
+#[derive(sqlx::FromRow)]
+pub(super) struct OwnProfileRow {
+    pub(super) username: String,
+    pub(super) display_name: String,
+    pub(super) biography: String,
+    pub(super) avatar_media_id: Option<Uuid>,
+    pub(super) version: i64,
+}
+
+#[derive(Serialize)]
+pub(super) struct OwnProfile {
+    pub(super) username: String,
+    pub(super) display_name: String,
+    pub(super) biography: String,
+    pub(super) avatar: Option<Avatar>,
+    pub(super) version: i64,
 }
 
 #[derive(sqlx::FromRow)]
@@ -24,15 +47,16 @@ pub(super) struct PublicUserRow {
     pub(super) kind: String,
     pub(super) display_name: String,
     pub(super) biography: String,
+    pub(super) avatar_media_id: Option<Uuid>,
     pub(super) registered_at: String,
 }
 
 #[derive(Serialize)]
 pub(super) struct PublicUser {
-    pub(super) id: IdentityId,
     pub(super) username: String,
     pub(super) display_name: String,
     pub(super) biography: String,
+    pub(super) avatar: Option<Avatar>,
     pub(super) registered_at: String,
     pub(super) badges: Vec<PublicBadge>,
 }

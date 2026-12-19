@@ -570,6 +570,25 @@ pub(crate) async fn attach_revision_media(
     Ok(())
 }
 
+pub(crate) async fn publish_own_media(
+    connection: &mut PgConnection,
+    media: MediaId,
+    owner: IdentityId,
+) -> Result<(), MediaReferenceError> {
+    let ids = [media.as_uuid()];
+    let candidates = repository::lock_publication_candidates(connection, &ids).await?;
+    let candidate = candidates
+        .iter()
+        .find(|candidate| candidate.owner_id == owner);
+    match classify_reference(candidate, owner) {
+        Reference::Usable => Ok(()),
+        Reference::Publishable => Ok(repository::publish_media(connection, &ids).await?),
+        Reference::NotReady => Err(MediaReferenceError::NotReady(media)),
+        Reference::NotReleased => Err(MediaReferenceError::NotReleased(media)),
+        Reference::Unavailable => Err(MediaReferenceError::Unavailable(media)),
+    }
+}
+
 enum Reference {
     Usable,
     Publishable,

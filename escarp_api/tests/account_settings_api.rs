@@ -10,7 +10,10 @@ use axum::{
     extract::ConnectInfo,
     http::{
         HeaderMap, Method, Request, StatusCode,
-        header::{CACHE_CONTROL, CONTENT_TYPE, COOKIE, RETRY_AFTER, SET_COOKIE, USER_AGENT},
+        header::{
+            CACHE_CONTROL, CONTENT_TYPE, COOKIE, ETAG, IF_NONE_MATCH, RETRY_AFTER, SET_COOKIE,
+            USER_AGENT,
+        },
     },
 };
 use escarp_api::{
@@ -24,6 +27,7 @@ use escarp_api::{
     config::{ArticleConfig, EmailVerificationConfig, RegistrationConfig, SessionConfig},
     state::AppState,
 };
+use futures_util::future::join_all;
 use http_body_util::BodyExt;
 use serde_json::{Value, json};
 use sqlx::PgPool;
@@ -108,7 +112,10 @@ impl TestApp {
         };
         let peer = SocketAddr::new(CLIENT.parse().unwrap(), 50_000);
         request.extensions_mut().insert(ConnectInfo(peer));
+        self.dispatch(request).await
+    }
 
+    async fn dispatch(&self, request: Request<Body>) -> ApiResponse {
         let response = self.router.clone().oneshot(request).await.unwrap();
         let status = response.status();
         let headers = response.headers().clone();
@@ -158,6 +165,17 @@ impl TestApp {
 
     async fn public_get(&self, path: &str) -> ApiResponse {
         self.send(Method::GET, path, None, None).await
+    }
+
+    async fn revalidate(&self, path: &str, entity_tag: &str) -> ApiResponse {
+        let mut request = Request::builder()
+            .uri(path)
+            .header(IF_NONE_MATCH, entity_tag)
+            .body(Body::empty())
+            .unwrap();
+        let peer = SocketAddr::new(CLIENT.parse().unwrap(), 50_000);
+        request.extensions_mut().insert(ConnectInfo(peer));
+        self.dispatch(request).await
     }
 
     async fn mutate(
@@ -281,6 +299,16 @@ impl TestApp {
     }
 }
 
+fn profile_body(display_name: &str, biography: &str, version: i64) -> Value {
+    json!({ "profile": {
+        "username": "jane",
+        "display_name": display_name,
+        "biography": biography,
+        "avatar": null,
+        "version": version,
+    }})
+}
+
 fn badge_ids(response: &ApiResponse, list: &str) -> Vec<String> {
     let badges = match list {
         "own" => &response.body["badges"],
@@ -306,7 +334,11 @@ async fn reads_and_updates_the_own_profile(pool: PgPool) {
             Method::PATCH,
             "/api/v1/account/profile",
             &session,
-            Some(&json!({ "display_name": "  Jane Doe ", "biography": "Maps.\r\nRivers." })),
+            Some(&json!({
+                "version": 1,
+                "display_name": "  Jane Doe ",
+                "biography": "Maps.\r\nRivers.",
+            })),
         )
         .await;
     let biography_only = app
@@ -314,24 +346,15 @@ async fn reads_and_updates_the_own_profile(pool: PgPool) {
             Method::PATCH,
             "/api/v1/account/profile",
             &session,
-            Some(&json!({ "biography": "" })),
+            Some(&json!({ "version": 2, "biography": "" })),
         )
         .await;
 
     assert_eq!(initial.status, StatusCode::OK);
     assert_eq!(initial.headers[CACHE_CONTROL], "no-store");
-    assert_eq!(
-        initial.body,
-        json!({ "profile": { "display_name": "jane", "biography": "" } })
-    );
-    assert_eq!(
-        updated.body,
-        json!({ "profile": { "display_name": "Jane Doe", "biography": "Maps.\nRivers." } })
-    );
-    assert_eq!(
-        biography_only.body,
-        json!({ "profile": { "display_name": "Jane Doe", "biography": "" } })
-    );
+    assert_eq!(initial.body, profile_body("jane", "", 1));
+    assert_eq!(updated.body, profile_body("Jane Doe", "Maps.\nRivers.", 2));
+    assert_eq!(biography_only.body, profile_body("Jane Doe", "", 3));
 }
 
 #[sqlx::test(migrations = "../migrations")]
@@ -342,16 +365,46 @@ async fn rejects_invalid_profile_updates(pool: PgPool) {
 
     let cases = [
         (json!({}), "invalid_request_body"),
-        (json!({ "display_name": 42 }), "invalid_request_body"),
-        (json!({ "display_name": "   " }), "invalid_display_name"),
+        (json!({ "version": 1 }), "invalid_request_body"),
+        (json!({ "display_name": "Jane" }), "invalid_request_body"),
         (
-            json!({ "display_name": "Jane\u{202E}" }),
+            json!({ "version": "1", "display_name": "Jane" }),
+            "invalid_request_body",
+        ),
+        (
+            json!({ "version": 0, "display_name": "Jane" }),
+            "invalid_version",
+        ),
+        (
+            json!({ "version": 1, "display_name": "Jane", "username": "janet" }),
+            "invalid_request_body",
+        ),
+        (
+            json!({ "version": 1, "avatar_media_id": "../secret" }),
+            "invalid_request_body",
+        ),
+        (
+            json!({ "version": 1, "display_name": 42 }),
+            "invalid_request_body",
+        ),
+        (
+            json!({ "version": 1, "display_name": "   " }),
             "invalid_display_name",
         ),
-        (json!({ "biography": "a".repeat(501) }), "invalid_biography"),
-        (json!({ "biography": "Tab\there" }), "invalid_biography"),
         (
-            json!({ "biography": (["line"; 11].join("\n")) }),
+            json!({ "version": 1, "display_name": "Jane\u{202E}" }),
+            "invalid_display_name",
+        ),
+        (
+            json!({ "version": 1, "biography": "a".repeat(501) }),
+            "invalid_biography",
+        ),
+        (
+            json!({ "version": 1, "biography": "Tab\there" }),
+            "invalid_biography",
+        ),
+        (
+            json!({ "version": 1, "biography": (["line"; 11].join("\n")) }),
             "invalid_biography",
         ),
     ];
@@ -368,7 +421,78 @@ async fn rejects_invalid_profile_updates(pool: PgPool) {
         assert_eq!(response.error_code(), code, "{body}");
     }
     let profile = app.get("/api/v1/account/profile", &session).await;
-    assert_eq!(profile.body["profile"]["display_name"], "jane");
+    assert_eq!(profile.body, profile_body("jane", "", 1));
+}
+
+#[sqlx::test(migrations = "../migrations")]
+async fn rejects_profile_updates_from_a_stale_version(pool: PgPool) {
+    let app = TestApp::new(pool);
+    app.register_verified("jane", "jane@example.com").await;
+    let session = app.log_in("jane").await;
+    let update = |version: i64, name: &str| json!({ "version": version, "display_name": name });
+
+    let first = app
+        .mutate(
+            Method::PATCH,
+            "/api/v1/account/profile",
+            &session,
+            Some(&update(1, "First")),
+        )
+        .await;
+    assert_eq!(first.status, StatusCode::OK);
+    for version in [1, 3] {
+        let stale = app
+            .mutate(
+                Method::PATCH,
+                "/api/v1/account/profile",
+                &session,
+                Some(&update(version, "Stale")),
+            )
+            .await;
+        assert_eq!(stale.status, StatusCode::CONFLICT);
+        assert_eq!(stale.error_code(), "profile_conflict");
+        assert_eq!(
+            stale.body["error"]["details"],
+            json!({ "current_version": 2 })
+        );
+    }
+    let profile = app.get("/api/v1/account/profile", &session).await;
+    assert_eq!(profile.body, profile_body("First", "", 2));
+}
+
+#[sqlx::test(migrations = "../migrations")]
+async fn applies_one_of_several_parallel_profile_updates(pool: PgPool) {
+    let app = TestApp::new(pool);
+    app.register_verified("jane", "jane@example.com").await;
+    let session = app.log_in("jane").await;
+    let bodies: Vec<Value> = (0..5)
+        .map(|index| json!({ "version": 1, "display_name": format!("Jane {index}") }))
+        .collect();
+
+    let responses = join_all(bodies.iter().map(|body| {
+        app.mutate(
+            Method::PATCH,
+            "/api/v1/account/profile",
+            &session,
+            Some(body),
+        )
+    }))
+    .await;
+
+    let saved: Vec<&ApiResponse> = responses
+        .iter()
+        .filter(|response| response.status == StatusCode::OK)
+        .collect();
+    let conflicts = responses
+        .iter()
+        .filter(|response| {
+            response.status == StatusCode::CONFLICT && response.error_code() == "profile_conflict"
+        })
+        .count();
+    assert_eq!((saved.len(), conflicts), (1, 4));
+    let profile = app.get("/api/v1/account/profile", &session).await;
+    assert_eq!(profile.body, saved[0].body);
+    assert_eq!(profile.body["profile"]["version"], 2);
 }
 
 #[sqlx::test(migrations = "../migrations")]
@@ -376,7 +500,7 @@ async fn requires_a_session_and_csrf_token_for_account_changes(pool: PgPool) {
     let app = TestApp::new(pool);
     app.register_verified("jane", "jane@example.com").await;
     let session = app.log_in("jane").await;
-    let profile = json!({ "display_name": "Mallory" });
+    let profile = json!({ "version": 1, "display_name": "Mallory" });
     let password = json!({ "current_password": PASSWORD, "new_password": NEW_PASSWORD });
     let featured = json!({ "badges": [] });
     let requests = [
@@ -436,9 +560,10 @@ async fn limits_account_updates_per_account(pool: PgPool) {
     app.register_verified("john", "john@example.com").await;
     let jane = app.log_in("jane").await;
     let john = app.log_in("john").await;
-    let body = json!({ "biography": "Updated" });
+    let body = json!({ "version": 1, "biography": "Updated" });
 
-    for _ in 0..30 {
+    for version in 1..=30 {
+        let body = json!({ "version": version, "biography": "Updated" });
         let response = app
             .mutate(Method::PATCH, "/api/v1/account/profile", &jane, Some(&body))
             .await;
@@ -943,7 +1068,11 @@ async fn exposes_only_public_profile_data(pool: PgPool) {
         Method::PATCH,
         "/api/v1/account/profile",
         &session,
-        Some(&json!({ "display_name": "Jane Doe", "biography": "Cartographer." })),
+        Some(&json!({
+            "version": 1,
+            "display_name": "Jane Doe",
+            "biography": "Cartographer.",
+        })),
     )
     .await;
     app.award_with(BadgeAward {
@@ -966,10 +1095,10 @@ async fn exposes_only_public_profile_data(pool: PgPool) {
     assert_eq!(
         response.body,
         json!({ "user": {
-            "id": jane.as_uuid().to_string(),
             "username": "jane",
             "display_name": "Jane Doe",
             "biography": "Cartographer.",
+            "avatar": null,
             "registered_at": registered_at,
             "badges": [
                 {
@@ -994,6 +1123,7 @@ async fn exposes_only_public_profile_data(pool: PgPool) {
         "jane@example.com",
         "Internal reasoning",
         &admin.as_uuid().to_string(),
+        &jane.as_uuid().to_string(),
         "EscarpTest",
     ] {
         assert!(!text.contains(private), "{private}");
@@ -1001,19 +1131,60 @@ async fn exposes_only_public_profile_data(pool: PgPool) {
 }
 
 #[sqlx::test(migrations = "../migrations")]
-async fn hides_unverified_and_unknown_accounts(pool: PgPool) {
+async fn revalidates_public_profiles(pool: PgPool) {
+    let app = TestApp::new(pool);
+    app.register_verified("jane", "jane@example.com").await;
+    let session = app.log_in("jane").await;
+    let path = "/api/v1/users/jane";
+
+    let first = app.public_get(path).await;
+    let entity_tag = first.headers[ETAG].to_str().unwrap().to_owned();
+    let unchanged = app.revalidate(path, &entity_tag).await;
+    app.mutate(
+        Method::PATCH,
+        "/api/v1/account/profile",
+        &session,
+        Some(&json!({ "version": 1, "display_name": "Jane Doe" })),
+    )
+    .await;
+    let changed = app.revalidate(path, &entity_tag).await;
+
+    assert_eq!(first.headers[CACHE_CONTROL], "public, max-age=60");
+    assert_eq!(unchanged.status, StatusCode::NOT_MODIFIED);
+    assert_eq!(changed.status, StatusCode::OK);
+    assert_eq!(changed.body["user"]["display_name"], "Jane Doe");
+}
+
+#[sqlx::test(migrations = "../migrations")]
+async fn hides_unavailable_accounts_without_distinction(pool: PgPool) {
     let app = TestApp::new(pool);
     app.register("pending", "pending@example.com").await;
+    let deleted = app
+        .register_verified("deleted", "deleted@example.com")
+        .await;
+    sqlx::query("DELETE FROM users WHERE id = $1")
+        .bind(deleted)
+        .execute(&app.pool)
+        .await
+        .unwrap();
+    sqlx::query("INSERT INTO identities (id, kind, username) VALUES ($1, 'organization', 'acme')")
+        .bind(Uuid::now_v7())
+        .execute(&app.pool)
+        .await
+        .unwrap();
+    let unknown = app.public_get("/api/v1/users/nobody").await;
 
     for path in [
         "/api/v1/users/pending",
-        "/api/v1/users/nobody",
+        "/api/v1/users/deleted",
+        "/api/v1/users/acme",
         "/api/v1/users/a",
         "/api/v1/users/admin",
     ] {
         let response = app.public_get(path).await;
         assert_eq!(response.status, StatusCode::NOT_FOUND, "{path}");
         assert_eq!(response.error_code(), "not_found");
+        assert_eq!(response.body, unknown.body, "{path}");
     }
 }
 

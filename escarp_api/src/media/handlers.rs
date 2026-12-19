@@ -92,7 +92,7 @@ struct MediaView {
 }
 
 #[derive(Serialize)]
-struct VariantView {
+pub(crate) struct VariantView {
     name: VariantName,
     content_type: &'static str,
     width: u32,
@@ -164,7 +164,7 @@ struct ResolveMediaQuery {
     ids: Option<String>,
 }
 
-fn variant_views(id: MediaId, variants: Vec<MediaVariant>) -> Vec<VariantView> {
+pub(crate) fn variant_views(id: MediaId, variants: Vec<MediaVariant>) -> Vec<VariantView> {
     variants
         .into_iter()
         .map(|variant| VariantView {

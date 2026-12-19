@@ -1,6 +1,5 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 
-mod caching;
 mod errors;
 mod handlers;
 mod limits;
@@ -11,7 +10,7 @@ mod search;
 mod service;
 mod validation;
 
-pub(crate) use errors::{reject_document, reject_request_body, reject_unavailable_media};
+pub(crate) use errors::{reject_document, reject_request_body};
 pub(crate) use handlers::{MAX_WRITE_REQUEST_BYTES, respond_published, routes};
 pub use limits::{
     ArticleState, Publication, PublishingAllowanceError, PublishingLimitExceeded, PublishingLimits,

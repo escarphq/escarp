@@ -4,7 +4,8 @@ use sqlx::{PgConnection, PgPool};
 
 use super::{
     Biography, DisplayName, PublicProfile,
-    models::{OwnProfile, PublicUserRow},
+    models::{OwnProfileRow, PublicUserRow},
+    service::ProfileChanges,
 };
 use crate::accounts::{IdentityId, Username};
 
@@ -39,31 +40,52 @@ pub async fn find_public_profile_by_username(
 pub(super) async fn find_own_profile(
     pool: &PgPool,
     identity_id: IdentityId,
-) -> Result<Option<OwnProfile>, sqlx::Error> {
-    sqlx::query_as("SELECT display_name, biography FROM profiles WHERE identity_id = $1")
+) -> Result<Option<OwnProfileRow>, sqlx::Error> {
+    sqlx::query_as(
+        "SELECT identities.username, profiles.display_name, profiles.biography,
+                profiles.avatar_media_id, profiles.version
+         FROM profiles
+         JOIN identities ON identities.id = profiles.identity_id
+         WHERE profiles.identity_id = $1",
+    )
+    .bind(identity_id)
+    .fetch_optional(pool)
+    .await
+}
+
+pub(super) async fn lock_profile_version(
+    connection: &mut PgConnection,
+    identity_id: IdentityId,
+) -> Result<Option<i64>, sqlx::Error> {
+    sqlx::query_scalar("SELECT version FROM profiles WHERE identity_id = $1 FOR NO KEY UPDATE")
         .bind(identity_id)
-        .fetch_optional(pool)
+        .fetch_optional(connection)
         .await
 }
 
 pub(super) async fn update_profile(
-    pool: &PgPool,
+    connection: &mut PgConnection,
     identity_id: IdentityId,
-    display_name: Option<&DisplayName>,
-    biography: Option<&Biography>,
-) -> Result<Option<OwnProfile>, sqlx::Error> {
+    changes: &ProfileChanges,
+) -> Result<OwnProfileRow, sqlx::Error> {
     sqlx::query_as(
         "UPDATE profiles
-         SET display_name = COALESCE($2, display_name),
-             biography = COALESCE($3, biography),
+         SET display_name = COALESCE($2, profiles.display_name),
+             biography = COALESCE($3, profiles.biography),
+             avatar_media_id = CASE WHEN $4 THEN $5 ELSE profiles.avatar_media_id END,
+             version = profiles.version + 1,
              updated_at = now()
-         WHERE identity_id = $1
-         RETURNING display_name, biography",
+         FROM identities
+         WHERE profiles.identity_id = $1 AND identities.id = profiles.identity_id
+         RETURNING identities.username, profiles.display_name, profiles.biography,
+                   profiles.avatar_media_id, profiles.version",
     )
     .bind(identity_id)
-    .bind(display_name.map(DisplayName::as_str))
-    .bind(biography.map(Biography::as_str))
-    .fetch_optional(pool)
+    .bind(changes.display_name.as_ref().map(DisplayName::as_str))
+    .bind(changes.biography.as_ref().map(Biography::as_str))
+    .bind(changes.avatar.is_some())
+    .bind(changes.avatar.flatten())
+    .fetch_one(connection)
     .await
 }
 
@@ -75,6 +97,7 @@ pub(super) async fn find_public_user(
         "SELECT identities.id, identities.username, identities.kind,
                 COALESCE(profiles.display_name, identities.username) AS display_name,
                 COALESCE(profiles.biography, '') AS biography,
+                profiles.avatar_media_id,
                 to_char(identities.created_at AT TIME ZONE 'UTC',
                         'YYYY-MM-DD\"T\"HH24:MI:SS\"Z\"') AS registered_at
          FROM identities
@@ -82,7 +105,9 @@ pub(super) async fn find_public_user(
          LEFT JOIN users ON users.id = identities.id
          WHERE identities.username = $1
            AND (identities.kind = 'bot'
-                OR (identities.kind = 'user' AND users.verification_deadline IS NULL))",
+                OR (identities.kind = 'user'
+                    AND users.id IS NOT NULL
+                    AND users.verification_deadline IS NULL))",
     )
     .bind(username.as_str())
     .fetch_optional(pool)
