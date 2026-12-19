@@ -2,12 +2,15 @@
 <script lang="ts">
 	import type { Snippet } from 'svelte';
 	import { formatRevisionDate } from '#lib/features/articles/format.ts';
+	import InlineMessage from '#lib/i18n/InlineMessage.svelte';
+	import { getLocale } from '#lib/paraglide/runtime.js';
 	import { listContents } from '#lib/features/documents/headings.ts';
 	import { buildDocumentTree } from '#lib/features/documents/tree.ts';
 	import ArticleDocument from '#lib/features/reader/ArticleDocument.svelte';
+	import { m } from '#lib/paraglide/messages.js';
 	import HelpEntryLink from './HelpEntryLink.svelte';
 	import HelpPage from './HelpPage.svelte';
-	import { HELP_MESSAGES } from './messages.ts';
+
 	import type { HelpDocument } from './types.ts';
 
 	interface Props {
@@ -32,7 +35,7 @@
 		{@render notice?.()}
 		{#if contents.length > 0}
 			<details>
-				<summary>{HELP_MESSAGES.document.contents}</summary>
+				<summary>{m.reader_contents()}</summary>
 				<ol>
 					{#each contents as { headingId, title } (headingId)}
 						<li><a href="#{headingId}">{title}</a></li>
@@ -41,12 +44,16 @@
 			</details>
 		{/if}
 		{#key helpDocument.slug}
-			<ArticleDocument document={helpDocument.document} resolveMedia={() => undefined} />
+			<ArticleDocument
+				document={helpDocument.document}
+				language={getLocale()}
+				resolveMedia={() => undefined}
+			/>
 		{/key}
 		<footer class={{ 'beside-contents': contents.length > 0 }}>
 			{#if helpDocument.related.length > 0}
 				<section aria-labelledby="related-heading">
-					<h2 id="related-heading">{HELP_MESSAGES.document.related}</h2>
+					<h2 id="related-heading">{m.help_related()}</h2>
 					<ul>
 						{#each helpDocument.related as entry (entry.slug)}
 							<li><HelpEntryLink {entry} /></li>
@@ -55,8 +62,11 @@
 				</section>
 			{/if}
 			<p>
-				{HELP_MESSAGES.document.updated}
-				<time datetime={helpDocument.updatedAt}>{formatRevisionDate(helpDocument.updatedAt)}</time>
+				<InlineMessage message={(date: string) => m.help_updated({ date })}>
+					<time datetime={helpDocument.updatedAt}>
+						{formatRevisionDate(helpDocument.updatedAt)}
+					</time>
+				</InlineMessage>
 			</p>
 		</footer>
 	</div>

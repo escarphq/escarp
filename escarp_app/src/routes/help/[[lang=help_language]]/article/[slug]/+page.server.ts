@@ -2,11 +2,12 @@
 
 import { error } from '@sveltejs/kit';
 import { findHelpDocument } from '#lib/features/help/documents.server.ts';
-import { HELP_MESSAGES } from '#lib/features/help/messages.ts';
+import { m } from '#lib/paraglide/messages.js';
+
 import type { PageServerLoadEvent } from './$types';
 
 export async function load({ params }: PageServerLoadEvent) {
 	const helpDocument = await findHelpDocument('article', params.slug);
-	if (!helpDocument) error(404, HELP_MESSAGES.errors.notFoundTitle);
+	if (!helpDocument) error(404, m.help_not_found_title());
 	return { helpDocument };
 }

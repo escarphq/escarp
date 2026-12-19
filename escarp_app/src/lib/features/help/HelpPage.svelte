@@ -6,9 +6,11 @@
 	import { resolve } from '$app/paths';
 	import { page } from '$app/state';
 	import PageLayout from '#lib/components/layout/PageLayout.svelte';
+	import { localizePathname } from '#lib/i18n/path-locale.ts';
+	import { m } from '#lib/paraglide/messages.js';
+	import { baseLocale, locales, type Locale } from '#lib/paraglide/runtime.js';
 	import { HELP_CATEGORIES, type HelpCategorySlug } from './categories.ts';
-	import { resolveHelpCategoryPath } from './links.ts';
-	import { HELP_MESSAGES } from './messages.ts';
+	import { resolveHelpCategoryPath, resolveHelpHomePath } from './links.ts';
 
 	interface Props {
 		title?: string;
@@ -20,9 +22,13 @@
 
 	let { title, description, category, indexable = true, children }: Props = $props();
 
-	const helpPath = resolve('/help');
+	const helpPath = $derived(resolveHelpHomePath());
 	const canonicalUrl = $derived(new URL(page.url.pathname, page.url.origin).href);
-	const documentTitle = $derived(title ? `${title} · ${HELP_MESSAGES.name}` : HELP_MESSAGES.name);
+	const documentTitle = $derived(title ? m.help_page_title({ title }) : m.footer_help());
+
+	function localizeUrl(locale: Locale): string {
+		return new URL(localizePathname(page.url.pathname, locale), page.url.origin).href;
+	}
 </script>
 
 <svelte:head>
@@ -31,6 +37,10 @@
 	{/if}
 	{#if indexable}
 		<link rel="canonical" href={canonicalUrl} />
+		{#each locales as locale (locale)}
+			<link rel="alternate" hreflang={locale} href={localizeUrl(locale)} />
+		{/each}
+		<link rel="alternate" hreflang="x-default" href={localizeUrl(baseLocale)} />
 	{:else}
 		<meta name="robots" content="noindex" />
 	{/if}
@@ -39,24 +49,24 @@
 <PageLayout title={documentTitle}>
 	<div class="help-page">
 		<div class="bar">
-			<nav aria-label={HELP_MESSAGES.breadcrumbs}>
+			<nav aria-label={m.help_breadcrumbs()}>
 				<ol>
 					<li>
 						<a href={helpPath} aria-current={page.url.pathname === helpPath ? 'page' : undefined}>
-							{HELP_MESSAGES.name}
+							{m.footer_help()}
 						</a>
 					</li>
 					{#if category}
 						<li>
 							<ChevronRight class="separator" aria-hidden="true" />
-							<a href={resolveHelpCategoryPath(category)}>{HELP_CATEGORIES[category].title}</a>
+							<a href={resolveHelpCategoryPath(category)}>{HELP_CATEGORIES[category].title()}</a>
 						</li>
 					{/if}
 				</ol>
 			</nav>
 			<a class="back" href={resolve('/')}>
 				<ArrowLeft class="back-icon" aria-hidden="true" />
-				{HELP_MESSAGES.backToEncyclopedia}
+				{m.help_back()}
 			</a>
 		</div>
 		{@render children()}

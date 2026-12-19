@@ -2,7 +2,8 @@
 <script lang="ts">
 	import Notice from '#lib/components/ui/Notice.svelte';
 	import HelpTopicPage from '#lib/features/help/HelpTopicPage.svelte';
-	import { HELP_MESSAGES } from '#lib/features/help/messages.ts';
+	import { m } from '#lib/paraglide/messages.js';
+
 	import type { PageProps } from './$types';
 
 	let { data }: PageProps = $props();
@@ -11,8 +12,8 @@
 </script>
 
 {#snippet draftNotice()}
-	<Notice title={HELP_MESSAGES.policies.noneInForceTitle}>
-		{HELP_MESSAGES.policies.noneInForceText}
+	<Notice title={m.help_policies_not_in_force_title()}>
+		{m.help_policies_not_in_force_text()}
 	</Notice>
 {/snippet}
 

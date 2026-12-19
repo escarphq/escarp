@@ -1,6 +1,8 @@
 <!-- SPDX-License-Identifier: AGPL-3.0-only -->
 <script lang="ts">
+	import LanguageSelector from '#lib/components/ui/LanguageSelector.svelte';
 	import ThemeSelector from '#lib/components/ui/ThemeSelector.svelte';
+	import { m } from '#lib/paraglide/messages.js';
 	import type { ThemePreference } from '#lib/styles/theme.ts';
 	import { getThemePreference } from '#lib/styles/theme-preference.svelte.ts';
 	import PreferenceRow from './PreferenceRow.svelte';
@@ -14,15 +16,15 @@
 </script>
 
 <SettingsPanel
-	title="Preferences"
-	description="Preferences apply to this browser and are not stored with your account."
+	title={m.settings_preferences_title()}
+	description={m.settings_preferences_description()}
 >
 	<div class="preferences">
-		<PreferenceRow
-			title="Theme"
-			description="Use a light or dark appearance, or follow your system setting."
-		>
+		<PreferenceRow title={m.theme_label()} description={m.settings_preferences_theme()}>
 			<ThemeSelector value={theme.current} onchange={selectTheme} showLabels />
+		</PreferenceRow>
+		<PreferenceRow title={m.language_label()} description={m.settings_preferences_language()}>
+			<LanguageSelector />
 		</PreferenceRow>
 	</div>
 </SettingsPanel>

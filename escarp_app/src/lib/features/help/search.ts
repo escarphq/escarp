@@ -3,6 +3,7 @@
 import { listInlineContents, toPlainText } from '#lib/features/documents/content.ts';
 import { buildDocumentTree, listReadingOrder } from '#lib/features/documents/tree.ts';
 import type { ArticleDocument, DocumentNode } from '#lib/features/documents/types.ts';
+import type { Locale } from '#lib/paraglide/runtime.js';
 
 interface SearchableDocument {
 	title: string;
@@ -19,7 +20,8 @@ const COMBINING_MARKS = /\p{M}+/gu;
 
 export function findMatchingDocuments<T extends SearchableDocument>(
 	documents: readonly T[],
-	query: string
+	query: string,
+	locale: Locale
 ): T[] {
 	const terms = normalizeSearchText(query).split(TERM_SEPARATORS).filter(Boolean);
 	if (terms.length === 0) return [];
@@ -32,7 +34,7 @@ export function findMatchingDocuments<T extends SearchableDocument>(
 			(first, second) =>
 				second.relevance.titleTerms - first.relevance.titleTerms ||
 				second.relevance.headingTerms - first.relevance.headingTerms ||
-				first.document.title.localeCompare(second.document.title, 'en')
+				first.document.title.localeCompare(second.document.title, locale)
 		)
 		.map(({ document }) => document);
 }
@@ -53,7 +55,7 @@ function rateRelevance(
 }
 
 function normalizeSearchText(text: string): string {
-	return text.normalize('NFKD').replace(COMBINING_MARKS, '').toLowerCase();
+	return text.normalize('NFKD').replace(COMBINING_MARKS, '').toLowerCase().replaceAll('ß', 'ss');
 }
 
 function isHeading({ type }: DocumentNode): boolean {

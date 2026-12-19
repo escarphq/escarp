@@ -86,6 +86,33 @@ describe('handle', () => {
 		);
 	});
 
+	it.each([
+		['/help', 'de', 'en'],
+		['/help/article/create-an-account', 'ar', 'en'],
+		['/help/de', 'en', 'de'],
+		['/help/de/article/create-an-account', 'ar', 'de'],
+		['/studio', 'de', 'en'],
+		['/studio/granite', 'de', 'en']
+	])('takes the language of %s from its address', async (pathname, preferred, language) => {
+		const headers = { cookie: `escarp-locale=${preferred}`, 'accept-language': preferred };
+		const forwarded: (string | null)[] = [];
+
+		const response = await openPage(
+			headers,
+			({ request }) => {
+				forwarded.push(request.headers.get('cookie'));
+				return NAVIGATION_ITEMS[0].label();
+			},
+			pathname
+		);
+
+		const html = await response.text();
+		expect(readDocumentLocale(html)).toBe(`<html lang="${language}" dir="ltr">`);
+		expect(html).toContain(pseudoTranslate(language as PseudoLocale, 'Random article'));
+		expect(forwarded).toEqual([headers.cookie]);
+		expect(response.headers.get('vary')).toBe('Cookie, Accept-Language');
+	});
+
 	it('keeps shared caches from mixing languages', async () => {
 		const response = await openPage({ 'accept-language': 'de' });
 

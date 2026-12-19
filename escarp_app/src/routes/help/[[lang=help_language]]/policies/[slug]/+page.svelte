@@ -2,14 +2,15 @@
 <script lang="ts">
 	import Notice from '#lib/components/ui/Notice.svelte';
 	import HelpDocumentPage from '#lib/features/help/HelpDocumentPage.svelte';
-	import { HELP_MESSAGES } from '#lib/features/help/messages.ts';
+	import { m } from '#lib/paraglide/messages.js';
+
 	import type { PageProps } from './$types';
 
 	let { data }: PageProps = $props();
 </script>
 
 {#snippet draftNotice()}
-	<Notice title={HELP_MESSAGES.policies.draftTitle}>{HELP_MESSAGES.policies.draftText}</Notice>
+	<Notice title={m.help_policy_draft_title()}>{m.help_policy_draft_text()}</Notice>
 {/snippet}
 
 <HelpDocumentPage
