@@ -62,9 +62,9 @@ If you already run an installation, keep your `.env` and follow
 ## Development
 
 The API is written in Rust with Axum and PostgreSQL, and the web application in
-SvelteKit and TypeScript. `escarp_core` defines the article document format
+SvelteKit and TypeScript. `rhemon_core` defines the article document format
 that both of them follow. The public API is described in
-[OpenAPI](escarp_docs/openapi.yaml).
+[OpenAPI](rhemon_docs/openapi.yaml).
 
 Contributions are welcome. [CONTRIBUTING.md](CONTRIBUTING.md) covers the
 development setup, checks and review process, and questions and ideas belong in

@@ -548,7 +548,7 @@ database, for example after a lost volume, and rebuilds it without intervention.
 To request a rebuild yourself while the API is running:
 
 ```sh
-docker compose exec api escarp_api rebuild-search-index
+docker compose exec api rhemon_api rebuild-search-index
 ```
 
 An existing index keeps answering searches until the new one is complete, so
@@ -567,11 +567,11 @@ To grant the first administrator, register and verify an account, which
 requires a configured mail transport, then run the following on the server:
 
 ```sh
-escarp_api grant-administrator <username>
+rhemon_api grant-administrator <username>
 ```
 
 With Docker Compose, run
-`docker compose exec api escarp_api grant-administrator <username>`. The
+`docker compose exec api rhemon_api grant-administrator <username>`. The
 command assigns the `Administrator` role, which holds every permission, and
 also adds permissions to that role when an upgrade introduces new ones. It
 refuses to complete an existing `Administrator` role that lacks permissions
@@ -587,7 +587,7 @@ Installations set up before it need to run the command once more for an
 existing administrator:
 
 ```sh
-docker compose exec api escarp_api grant-administrator <username>
+docker compose exec api rhemon_api grant-administrator <username>
 ```
 
 If other accounts also hold the `Administrator` role, the command refuses to
@@ -769,6 +769,10 @@ Then upgrade as described above. Afterwards:
   `RHEMON_OPENSEARCH_INDEX_PREFIX` to `escarp` for the API. An external cluster
   whose account may only use indexes starting with `escarp-articles-` needs this
   setting or new permissions.
+- The command in the API container is now called `rhemon_api` instead of
+  `escarp_api`, for example in
+  `docker compose exec api rhemon_api grant-administrator <username>`. Change
+  your own scripts, and also `RUST_LOG` if it names `escarp_api`.
 
 If the new version started with the wrong project name, the site is empty but
 your data is still in the old volumes. Run `docker compose down` without
@@ -845,4 +849,4 @@ Compose stack does not forward them.
 - Report vulnerabilities privately as described in [SECURITY.md](SECURITY.md).
 
 The endpoints of the API are documented in
-[`escarp_docs/openapi.yaml`](escarp_docs/openapi.yaml).
+[`rhemon_docs/openapi.yaml`](rhemon_docs/openapi.yaml).

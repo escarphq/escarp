@@ -185,7 +185,7 @@ importers:
 
   .: {}
 
-  escarp_app:
+  rhemon_app:
     devDependencies:
       '@eslint/js':
         specifier: ^10.0.1

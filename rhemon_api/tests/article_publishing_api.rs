@@ -1,0 +1,558 @@
+// SPDX-License-Identifier: AGPL-3.0-only
+
+#![allow(clippy::unwrap_used)]
+
+use std::{net::SocketAddr, num::NonZeroUsize, time::Duration};
+
+use axum::{
+    Router,
+    body::Body,
+    extract::ConnectInfo,
+    http::{
+        HeaderMap, Method, Request, StatusCode,
+        header::{CACHE_CONTROL, CONTENT_TYPE, COOKIE, LOCATION, RETRY_AFTER, SET_COOKIE},
+    },
+};
+use http_body_util::BodyExt;
+use rhemon_api::{
+    accounts::{
+        EmailVerificationLimits, IdentityId, PasswordHasher, RecipientHashKey, Registration,
+        confirm_email_verification, issue_email_verification, register_user,
+    },
+    app::build_router,
+    client_ip::TrustedProxies,
+    config::{ArticleConfig, EmailVerificationConfig, RegistrationConfig, SessionConfig},
+    state::AppState,
+};
+use serde_json::{Value, json};
+use sqlx::PgPool;
+use tower::ServiceExt;
+
+const CLIENT: &str = "198.51.100.7";
+const PASSWORD: &str = "correct horse battery staple";
+const UNLIMITED_REQUESTS: u32 = 1_000;
+const CSRF_HEADER: &str = "x-csrf-token";
+const VALIDITY: Duration = Duration::from_secs(3600);
+const MAX_WRITE_REQUEST_BYTES: usize = 8 * 1024 * 1024;
+
+const ROOT: &str = "00000000-0000-7000-8000-000000000001";
+const HEADING: &str = "00000000-0000-7000-8000-000000000002";
+const INTRO: &str = "00000000-0000-7000-8000-000000000003";
+const PARAGRAPH: &str = "00000000-0000-7000-8000-000000000004";
+const WIDGET: &str = "00000000-0000-7000-8000-000000000005";
+
+fn document(title: &str, body: &str) -> Value {
+    json!({
+        "schema": 1,
+        "root": ROOT,
+        "nodes": {
+            ROOT: { "type": "article", "children": [HEADING, INTRO] },
+            HEADING: { "type": "heading", "content": [{ "type": "text", "text": title }] },
+            INTRO: {
+                "type": "text",
+                "blocks": [{
+                    "type": "paragraph",
+                    "id": PARAGRAPH,
+                    "content": [{ "type": "text", "text": body }]
+                }]
+            }
+        }
+    })
+}
+
+struct Session {
+    user_id: IdentityId,
+    cookie: String,
+    csrf_token: String,
+}
+
+struct ApiResponse {
+    status: StatusCode,
+    headers: HeaderMap,
+    body: Value,
+}
+
+impl ApiResponse {
+    fn error_code(&self) -> &str {
+        self.body["error"]["code"].as_str().unwrap()
+    }
+
+    fn location(&self) -> &str {
+        self.headers[LOCATION].to_str().unwrap()
+    }
+}
+
+struct TestApp {
+    router: Router,
+    pool: PgPool,
+}
+
+impl TestApp {
+    fn new(pool: PgPool) -> Self {
+        Self::with_article_config(pool, &ArticleConfig::default())
+    }
+
+    fn with_article_config(pool: PgPool, articles: &ArticleConfig) -> Self {
+        let sessions = SessionConfig {
+            login_rate_limit_requests: UNLIMITED_REQUESTS,
+            login_identifier_limit: UNLIMITED_REQUESTS,
+            ..SessionConfig::default()
+        };
+        let router = build_router(AppState::new(
+            pool.clone(),
+            &RegistrationConfig::default(),
+            &EmailVerificationConfig::default(),
+            &sessions,
+            articles,
+            TrustedProxies::default(),
+            None,
+        ));
+        Self { router, pool }
+    }
+
+    async fn send_raw(
+        &self,
+        method: Method,
+        path: &str,
+        session: Option<&Session>,
+        csrf_token: Option<&str>,
+        body: Option<String>,
+    ) -> ApiResponse {
+        let mut builder = Request::builder().method(method).uri(path);
+        if let Some(session) = session {
+            builder = builder.header(COOKIE, &session.cookie);
+        }
+        if let Some(csrf_token) = csrf_token {
+            builder = builder.header(CSRF_HEADER, csrf_token);
+        }
+        let mut request = match body {
+            Some(body) => builder
+                .header(CONTENT_TYPE, "application/json")
+                .body(Body::from(body))
+                .unwrap(),
+            None => builder.body(Body::empty()).unwrap(),
+        };
+        let peer = SocketAddr::new(CLIENT.parse().unwrap(), 50_000);
+        request.extensions_mut().insert(ConnectInfo(peer));
+
+        let response = self.router.clone().oneshot(request).await.unwrap();
+        let status = response.status();
+        let headers = response.headers().clone();
+        let bytes = response.into_body().collect().await.unwrap().to_bytes();
+        let body = if bytes.is_empty() {
+            Value::Null
+        } else {
+            serde_json::from_slice(&bytes).unwrap()
+        };
+        ApiResponse {
+            status,
+            headers,
+            body,
+        }
+    }
+
+    async fn post(&self, path: &str, session: &Session, body: &Value) -> ApiResponse {
+        self.send_raw(
+            Method::POST,
+            path,
+            Some(session),
+            Some(&session.csrf_token),
+            Some(body.to_string()),
+        )
+        .await
+    }
+
+    async fn get(&self, path: &str) -> ApiResponse {
+        self.send_raw(Method::GET, path, None, None, None).await
+    }
+
+    async fn sign_in(&self, username: &str) -> Session {
+        let hasher = PasswordHasher::new(NonZeroUsize::new(4).unwrap(), 16, VALIDITY);
+        let registration = Registration::parse(
+            username,
+            None,
+            &format!("{username}@example.com"),
+            PASSWORD.to_owned(),
+        )
+        .unwrap();
+        let user_id = register_user(&self.pool, &hasher, registration, VALIDITY)
+            .await
+            .unwrap();
+        let limits = EmailVerificationLimits {
+            per_recipient: UNLIMITED_REQUESTS,
+            per_account: UNLIMITED_REQUESTS,
+            window: VALIDITY,
+        };
+        let key = RecipientHashKey::from_hex(&"5e".repeat(32)).unwrap();
+        let issued = issue_email_verification(&self.pool, user_id, &limits, &key, VALIDITY)
+            .await
+            .unwrap();
+        confirm_email_verification(&self.pool, issued.token.as_str())
+            .await
+            .unwrap();
+
+        let body = json!({ "identifier": username, "password": PASSWORD });
+        let response = self
+            .send_raw(
+                Method::POST,
+                "/api/v1/auth/login",
+                None,
+                None,
+                Some(body.to_string()),
+            )
+            .await;
+        assert_eq!(response.status, StatusCode::OK, "{}", response.body);
+        let cookie = response.headers[SET_COOKIE]
+            .to_str()
+            .unwrap()
+            .split(';')
+            .next()
+            .unwrap()
+            .to_owned();
+        Session {
+            user_id,
+            cookie,
+            csrf_token: response.body["csrf_token"].as_str().unwrap().to_owned(),
+        }
+    }
+
+    async fn create_article(&self, session: &Session, slug: &str) -> ApiResponse {
+        let body = json!({
+            "slug": slug,
+            "summary": "Create article",
+            "document": document("Rhemon", "First version.")
+        });
+        let response = self.post("/api/v1/articles", session, &body).await;
+        assert_eq!(response.status, StatusCode::CREATED, "{}", response.body);
+        response
+    }
+}
+
+#[sqlx::test(migrations = "../migrations")]
+async fn creates_articles_authored_by_the_session_user(pool: PgPool) {
+    let app = TestApp::new(pool);
+    let jane = app.sign_in("jane").await;
+    let john = app.sign_in("john").await;
+    let body = json!({
+        "slug": "rhemon",
+        "summary": "Create article",
+        "document": document("Rhemon", "First version."),
+        "author": { "id": john.user_id.as_uuid(), "username": "john" },
+        "author_identity_id": john.user_id.as_uuid()
+    });
+
+    let response = app.post("/api/v1/articles", &jane, &body).await;
+
+    assert_eq!(response.status, StatusCode::CREATED, "{}", response.body);
+    assert_eq!(response.headers[CACHE_CONTROL], "no-store");
+    let article_id = response.body["id"].as_str().unwrap();
+    assert_eq!(
+        response.location(),
+        format!("/api/v1/articles/{article_id}")
+    );
+    assert_eq!(response.body["slug"], "rhemon");
+    assert_eq!(response.body["title"], "Rhemon");
+    assert_eq!(response.body["revision"]["parent_id"], Value::Null);
+    assert_eq!(response.body["revision"]["summary"], "Create article");
+    assert_eq!(
+        response.body["revision"]["author"],
+        json!({ "id": jane.user_id.as_uuid(), "username": "jane" })
+    );
+    assert_eq!(response.body["document"]["root"], ROOT);
+    assert_eq!(response.body["document"]["sources"], json!({}));
+
+    let fetched = app.get(response.location()).await;
+    assert_eq!(fetched.status, StatusCode::OK);
+    assert_eq!(fetched.body, response.body);
+}
+
+#[sqlx::test(migrations = "../migrations")]
+async fn publishes_revisions_on_the_current_head(pool: PgPool) {
+    let app = TestApp::new(pool);
+    let jane = app.sign_in("jane").await;
+    let created = app.create_article(&jane, "rhemon").await;
+    let article_id = created.body["id"].as_str().unwrap();
+    let base = created.body["revision"]["id"].clone();
+
+    let response = app
+        .post(
+            "/api/v1/articles/rhemon/revisions",
+            &jane,
+            &json!({
+                "base_revision_id": base,
+                "summary": "Rename",
+                "document": document("Rhemon encyclopedia", "Second version.")
+            }),
+        )
+        .await;
+
+    assert_eq!(response.status, StatusCode::CREATED, "{}", response.body);
+    assert_eq!(response.headers[CACHE_CONTROL], "no-store");
+    let revision_id = response.body["revision"]["id"].as_str().unwrap();
+    assert_eq!(
+        response.location(),
+        format!("/api/v1/articles/{article_id}/revisions/{revision_id}")
+    );
+    assert_eq!(response.body["id"], article_id);
+    assert_eq!(response.body["title"], "Rhemon encyclopedia");
+    assert_eq!(response.body["revision"]["parent_id"], base);
+    assert_eq!(response.body["revision"]["author"]["username"], "jane");
+
+    let fetched = app.get(response.location()).await;
+    assert_eq!(fetched.body, response.body);
+    let current = app.get(&format!("/api/v1/articles/{article_id}")).await;
+    assert_eq!(current.body, response.body);
+}
+
+#[sqlx::test(migrations = "../migrations")]
+async fn rejects_stale_base_revisions_with_the_current_head(pool: PgPool) {
+    let app = TestApp::new(pool);
+    let jane = app.sign_in("jane").await;
+    let created = app.create_article(&jane, "rhemon").await;
+    let base = created.body["revision"]["id"].clone();
+    let publish = |body: &'static str| {
+        json!({
+            "base_revision_id": base,
+            "summary": "",
+            "document": document("Rhemon", body)
+        })
+    };
+    let first = app
+        .post(
+            "/api/v1/articles/rhemon/revisions",
+            &jane,
+            &publish("First."),
+        )
+        .await;
+    assert_eq!(first.status, StatusCode::CREATED);
+
+    let stale = app
+        .post(
+            "/api/v1/articles/rhemon/revisions",
+            &jane,
+            &publish("Second."),
+        )
+        .await;
+
+    assert_eq!(stale.status, StatusCode::CONFLICT);
+    assert_eq!(stale.error_code(), "revision_conflict");
+    assert_eq!(
+        stale.body["error"]["details"]["head_revision_id"],
+        first.body["revision"]["id"]
+    );
+}
+
+#[sqlx::test(migrations = "../migrations")]
+async fn rejects_taken_slugs(pool: PgPool) {
+    let app = TestApp::new(pool);
+    let jane = app.sign_in("jane").await;
+    app.create_article(&jane, "rhemon").await;
+
+    let response = app
+        .post(
+            "/api/v1/articles",
+            &jane,
+            &json!({ "slug": "rhemon", "summary": "", "document": document("Other", "Text.") }),
+        )
+        .await;
+
+    assert_eq!(response.status, StatusCode::CONFLICT);
+    assert_eq!(response.error_code(), "slug_taken");
+}
+
+#[sqlx::test(migrations = "../migrations")]
+async fn requires_a_session_and_its_csrf_token(pool: PgPool) {
+    let app = TestApp::new(pool);
+    let jane = app.sign_in("jane").await;
+    app.create_article(&jane, "rhemon").await;
+    let body = json!({ "slug": "other", "summary": "", "document": document("Other", "Text.") })
+        .to_string();
+
+    for path in ["/api/v1/articles", "/api/v1/articles/rhemon/revisions"] {
+        let anonymous = app
+            .send_raw(Method::POST, path, None, None, Some(body.clone()))
+            .await;
+        assert_eq!(anonymous.status, StatusCode::UNAUTHORIZED, "{path}");
+        assert_eq!(anonymous.error_code(), "unauthenticated", "{path}");
+
+        for csrf_token in [None, Some("0".repeat(64).as_str())] {
+            let forged = app
+                .send_raw(
+                    Method::POST,
+                    path,
+                    Some(&jane),
+                    csrf_token,
+                    Some(body.clone()),
+                )
+                .await;
+            assert_eq!(forged.status, StatusCode::FORBIDDEN, "{path}");
+            assert_eq!(forged.error_code(), "csrf_token_invalid", "{path}");
+        }
+    }
+
+    let count: i64 = sqlx::query_scalar("SELECT count(*) FROM articles")
+        .fetch_one(&app.pool)
+        .await
+        .unwrap();
+    assert_eq!(count, 1);
+}
+
+#[sqlx::test(migrations = "../migrations")]
+async fn rejects_invalid_requests_with_stable_codes(pool: PgPool) {
+    let app = TestApp::new(pool);
+    let jane = app.sign_in("jane").await;
+    let valid = document("Rhemon", "Text.");
+    let mut blank_heading = document("Rhemon", "Text.");
+    blank_heading["nodes"][HEADING]["content"] = json!([{ "type": "text", "text": "   " }]);
+    let mut widget = document("Rhemon", "Text.");
+    widget["nodes"][WIDGET] = json!({ "type": "poll", "question": "Useful?" });
+    widget["nodes"][ROOT]["children"] = json!([HEADING, INTRO, WIDGET]);
+
+    for (body, code, location) in [
+        (
+            json!({ "slug": "Rhemon", "summary": "", "document": valid }),
+            "invalid_slug",
+            None,
+        ),
+        (
+            json!({ "slug": ROOT, "summary": "", "document": valid }),
+            "invalid_slug",
+            None,
+        ),
+        (
+            json!({ "slug": "random", "summary": "", "document": valid }),
+            "invalid_slug",
+            None,
+        ),
+        (
+            json!({ "slug": "rhemon", "summary": "Line\nbreak", "document": valid }),
+            "invalid_summary",
+            None,
+        ),
+        (
+            json!({ "slug": "rhemon", "document": { "schema": 1 } }),
+            "invalid_document",
+            None,
+        ),
+        (
+            json!({ "slug": "rhemon", "document": blank_heading }),
+            "invalid_text",
+            Some(HEADING),
+        ),
+        (
+            json!({ "slug": "rhemon", "document": widget }),
+            "unknown_content",
+            Some(WIDGET),
+        ),
+        (
+            json!({ "summary": "", "document": valid }),
+            "invalid_request_body",
+            None,
+        ),
+    ] {
+        let response = app.post("/api/v1/articles", &jane, &body).await;
+        assert_eq!(response.status, StatusCode::BAD_REQUEST, "{body}");
+        assert_eq!(response.error_code(), code, "{body}");
+        assert_eq!(
+            response.body["error"]["details"]["location"].as_str(),
+            location,
+            "{body}"
+        );
+    }
+
+    let malformed = app
+        .send_raw(
+            Method::POST,
+            "/api/v1/articles",
+            Some(&jane),
+            Some(&jane.csrf_token),
+            Some("{".to_owned()),
+        )
+        .await;
+    assert_eq!(malformed.status, StatusCode::BAD_REQUEST);
+    assert_eq!(malformed.error_code(), "invalid_request_body");
+}
+
+#[sqlx::test(migrations = "../migrations")]
+async fn rejects_oversized_request_bodies(pool: PgPool) {
+    let app = TestApp::new(pool);
+    let jane = app.sign_in("jane").await;
+    let body = json!({
+        "slug": "rhemon",
+        "summary": "a".repeat(MAX_WRITE_REQUEST_BYTES),
+        "document": document("Rhemon", "Text.")
+    });
+
+    let response = app.post("/api/v1/articles", &jane, &body).await;
+
+    assert_eq!(response.status, StatusCode::PAYLOAD_TOO_LARGE);
+    assert_eq!(response.error_code(), "request_body_too_large");
+}
+
+#[sqlx::test(migrations = "../migrations")]
+async fn rejects_revisions_of_missing_articles(pool: PgPool) {
+    let app = TestApp::new(pool);
+    let jane = app.sign_in("jane").await;
+    let body = json!({
+        "base_revision_id": ROOT,
+        "summary": "",
+        "document": document("Rhemon", "Text.")
+    });
+
+    let response = app
+        .post("/api/v1/articles/missing/revisions", &jane, &body)
+        .await;
+
+    assert_eq!(response.status, StatusCode::NOT_FOUND);
+    assert_eq!(response.error_code(), "not_found");
+}
+
+#[sqlx::test(migrations = "../migrations")]
+async fn rate_limits_writes_before_reading_the_request_body(pool: PgPool) {
+    let app = TestApp::with_article_config(
+        pool,
+        &ArticleConfig {
+            creation_limit: 1,
+            publish_limit: 2,
+            ..ArticleConfig::default()
+        },
+    );
+    let jane = app.sign_in("jane").await;
+    let john = app.sign_in("john").await;
+    let created = app.create_article(&jane, "rhemon").await;
+    let invalid = json!({ "slug": "other", "document": {} });
+    let oversized = json!({
+        "slug": "other",
+        "summary": "a".repeat(MAX_WRITE_REQUEST_BYTES),
+        "document": document("Rhemon", "Text.")
+    });
+
+    for body in [&invalid, &oversized] {
+        let response = app.post("/api/v1/articles", &jane, body).await;
+        assert_eq!(response.status, StatusCode::TOO_MANY_REQUESTS);
+        assert_eq!(response.error_code(), "rate_limited");
+        let retry_after: u64 = response.headers[RETRY_AFTER]
+            .to_str()
+            .unwrap()
+            .parse()
+            .unwrap();
+        assert!((1..=3600).contains(&retry_after));
+    }
+
+    let revision = json!({
+        "base_revision_id": created.body["revision"]["id"],
+        "document": document("Rhemon", "Second version.")
+    });
+    let published = app
+        .post("/api/v1/articles/rhemon/revisions", &jane, &revision)
+        .await;
+    assert_eq!(published.status, StatusCode::CREATED, "{}", published.body);
+    let limited = app
+        .post("/api/v1/articles/rhemon/revisions", &jane, &invalid)
+        .await;
+    assert_eq!(limited.status, StatusCode::TOO_MANY_REQUESTS);
+    assert_eq!(limited.error_code(), "rate_limited");
+
+    let other = app.create_article(&john, "other").await;
+    assert_eq!(other.status, StatusCode::CREATED, "{}", other.body);
+}

@@ -1,5 +1,5 @@
 {
-	"name": "escarp",
+	"name": "rhemon",
 	"private": true,
 	"license": "AGPL-3.0-only",
 	"type": "module",
@@ -8,7 +8,7 @@
 		"node": ">=22.17"
 	},
 	"scripts": {
-		"dev": "pnpm --filter @escarp/app dev",
+		"dev": "pnpm --filter @rhemon/app dev",
 		"build": "pnpm --recursive build",
 		"check": "pnpm --recursive check",
 		"lint": "pnpm --recursive lint",
