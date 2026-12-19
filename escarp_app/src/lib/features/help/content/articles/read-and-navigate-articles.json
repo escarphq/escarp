@@ -2,7 +2,7 @@
 	"slug": "read-and-navigate-articles",
 	"category": "reading-discovering",
 	"related": ["image-credits", "what-is-escarp"],
-	"updated_at": "2026-12-18T00:00:00Z",
+	"updated_at": "2026-12-19T00:00:00Z",
 	"document": {
 		"schema": 1,
 		"root": "01a28e00-0041-7379-8e8b-7f4770a17235",
@@ -64,7 +64,27 @@
 					{
 						"content": [
 							{
-								"text": "The homepage lists the most recently updated articles, and ",
+								"text": "Use the search field on the homepage or at the top of any article. On small screens, select the magnifying glass at the top. Each result shows the title, a short excerpt with the matching words in bold, and the date of the last change.",
+								"type": "text"
+							}
+						],
+						"id": "01a28e00-00b8-7160-b03c-70b0dfb0a1af",
+						"type": "paragraph"
+					},
+					{
+						"content": [
+							{
+								"text": "An article has to contain every word you enter, in its title or its text. The beginning of a word is enough if you enter at least three characters, and capital letters and accents make no difference. New articles and changes can take a short while to appear.",
+								"type": "text"
+							}
+						],
+						"id": "01a28e00-00b9-7ba6-9148-0aea8b631d07",
+						"type": "paragraph"
+					},
+					{
+						"content": [
+							{
+								"text": "The homepage also lists the most recently updated articles, and ",
 								"type": "text"
 							},
 							{
@@ -77,7 +97,7 @@
 								"type": "text"
 							},
 							{
-								"text": " opens one by chance. Searching articles is not available yet.",
+								"text": " opens one by chance.",
 								"type": "text"
 							}
 						],

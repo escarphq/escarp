@@ -12,21 +12,27 @@
 	import NavigationList from './NavigationList.svelte';
 	import { isNavigationItemActive } from './navigation.ts';
 
+	const PAGES_WITH_OWN_SEARCH = ['/', '/search', '/help', '/help/search'] as const;
+
+	type PageWithOwnSearch = (typeof PAGES_WITH_OWN_SEARCH)[number];
+
 	const drawerId = $props.id();
 
 	let drawerOpen = $state(false);
 
-	const isHome = $derived(page.url.pathname === resolve('/'));
-	const isHelp = $derived(isNavigationItemActive(resolve('/help'), page.url.pathname));
+	const isHome = $derived(isCurrentPage('/'));
+	const isHelp = $derived(isNavigationItemActive(resolvePathname('/help'), page.url.pathname));
 	const searchAction = $derived(isHelp ? '/help/search' : '/search');
 	const searchLabel = $derived(isHelp ? HELP_MESSAGES.search.label : undefined);
-	const pathsWithOwnSearch: readonly string[] = [
-		resolve('/'),
-		resolve('/search'),
-		resolve('/help'),
-		resolve('/help/search')
-	];
-	const showsSearch = $derived(!pathsWithOwnSearch.includes(page.url.pathname));
+	const showsSearch = $derived(!PAGES_WITH_OWN_SEARCH.some(isCurrentPage));
+
+	function isCurrentPage(path: PageWithOwnSearch): boolean {
+		return resolvePathname(path) === page.url.pathname;
+	}
+
+	function resolvePathname(path: PageWithOwnSearch): string {
+		return new URL(resolve(path), page.url.href).pathname;
+	}
 </script>
 
 <header class="site-header">
