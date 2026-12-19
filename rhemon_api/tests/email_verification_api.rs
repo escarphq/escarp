@@ -124,7 +124,9 @@ impl TestApp {
         let started = tokio::time::Instant::now();
         loop {
             let messages = self.messages();
-            if messages.len() >= expected {
+            if messages.len() >= expected
+                && messages.iter().all(|message| message.contains("</html>"))
+            {
                 return messages;
             }
             assert!(
