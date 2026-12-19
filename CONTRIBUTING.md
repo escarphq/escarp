@@ -12,21 +12,22 @@ You need Rust (rustup installs the toolchain pinned in `rust-toolchain.toml`),
 Node.js 22.17 or newer, pnpm 9.7 or newer (it switches to the version pinned in
 `package.json`) and Docker with Docker Compose.
 
-Start PostgreSQL in a container and create a local configuration:
+For a new setup, create a local configuration and start PostgreSQL in a
+container:
 
 ```sh
-docker compose up -d postgres
 cp .env.example .env
+docker compose up -d postgres
 ```
 
 `.env.example` writes emails to the `mail-outbox/` directory instead of sending
 them, which needs a key for the delivery limits. In `.env`, replace the empty
-`ESCARP_EMAIL_VERIFICATION_HASH_KEY=` line with a key from
+`RHEMON_EMAIL_VERIFICATION_HASH_KEY=` line with a key from
 `openssl rand -hex 32`, and add the address of the development server:
 
 ```sh
-ESCARP_EMAIL_VERIFICATION_HASH_KEY=<64 hexadecimal characters>
-ESCARP_PUBLIC_APP_URL=http://localhost:5173
+RHEMON_EMAIL_VERIFICATION_HASH_KEY=<64 hexadecimal characters>
+RHEMON_PUBLIC_APP_URL=http://localhost:5173
 ```
 
 Then start the API and, in a second terminal, the web application:
@@ -42,8 +43,8 @@ pnpm dev
 
 The development server runs on `http://localhost:5173` and forwards `/api`
 requests to `http://localhost:8080`; to use a different API address, set the
-environment variable `ESCARP_API_URL` when starting it. Browsers may only sign
-in from the origin of `ESCARP_PUBLIC_APP_URL`, and verification emails link to
+environment variable `RHEMON_API_URL` when starting it. Browsers may only sign
+in from the origin of `RHEMON_PUBLIC_APP_URL`, and verification emails link to
 it. Development builds show sample articles on the homepage and in the reader.
 
 To try administrative features, grant your local account the administrator

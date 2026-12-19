@@ -325,7 +325,7 @@ paths:
           headers:
             Set-Cookie:
               description: >
-                The session cookie, `__Host-escarp_session` with the `Secure`,
+                The session cookie, `__Host-rhemon_session` with the `Secure`,
                 `HttpOnly` and `SameSite=Lax` attributes.
               schema:
                 type: string
@@ -2707,10 +2707,10 @@ components:
     sessionCookie:
       type: apiKey
       in: cookie
-      name: __Host-escarp_session
+      name: __Host-rhemon_session
       description: >
         Server-side session. Instances that disable secure cookies for local
-        development use the name `escarp_session`.
+        development use the name `rhemon_session`.
     csrfToken:
       type: apiKey
       in: header

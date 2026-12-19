@@ -5,7 +5,11 @@ import adapter from '@sveltejs/adapter-node';
 import { sveltekit } from '@sveltejs/kit/vite';
 import { defineConfig } from 'vite';
 
-const apiProxy = { '/api': process.env.ESCARP_API_URL ?? 'http://localhost:8080' };
+if (process.env.ESCARP_API_URL !== undefined) {
+	throw new Error('ESCARP_API_URL is now called RHEMON_API_URL. Rename the variable.');
+}
+
+const apiProxy = { '/api': process.env.RHEMON_API_URL ?? 'http://localhost:8080' };
 
 export default defineConfig({
 	plugins: [

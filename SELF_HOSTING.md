@@ -1,18 +1,18 @@
-# Self-hosting Escarp
+# Self-hosting Rhemon
 
-Escarp is designed to be self-hosted: a small installation runs on a single
-server and does not depend on services operated by the Escarp project. This
+Rhemon is designed to be self-hosted: a small installation runs on a single
+server and does not depend on services operated by the Rhemon project. This
 guide describes how to run the current stack and how the API is configured.
 
 > [!WARNING]
-> Escarp is in early development and not ready for production use. There are
+> Rhemon is in early development and not ready for production use. There are
 > no releases and no published container images, and the web application does
 > not show articles from the API yet. The included Docker Compose setup is a
 > development stack. Expect breaking changes until the first release.
 
 ## Development stack and production
 
-The repository ships one Docker Compose setup, meant for running Escarp on
+The repository ships one Docker Compose setup, meant for running Rhemon on
 your own machine:
 
 - PostgreSQL, OpenSearch, the API, the web application and Caddy run as
@@ -20,20 +20,20 @@ your own machine:
 - All ports are bound to `127.0.0.1`, and Caddy serves plain HTTP.
 - OpenSearch runs without authentication or TLS. It publishes no port and is
   only reachable from the API over an internal network; keep it that way.
-- PostgreSQL uses the default credentials `escarp`/`escarp`.
+- `.env.example` sets the database credentials to `rhemon`/`rhemon`.
 - Uploaded media is stored in a local Docker volume.
 - Email is disabled, so new accounts cannot be verified.
 
 There is no production configuration yet. A deployment that others can reach
 has to be adapted by hand and needs at least:
 
-- TLS at the reverse proxy and an `https` address in `ESCARP_PUBLIC_APP_URL`
+- TLS at the reverse proxy and an `https` address in `RHEMON_PUBLIC_APP_URL`
   and in the web application's `ORIGIN`.
 - A strong database password and regular backups of the database and the
   media storage, see [Backup and restore](#backup-and-restore).
 - An SMTP server for verification emails and a secret
-  `ESCARP_EMAIL_VERIFICATION_HASH_KEY`.
-- `ESCARP_TRUSTED_PROXIES` limited to the actual reverse proxy.
+  `RHEMON_EMAIL_VERIFICATION_HASH_KEY`.
+- `RHEMON_TRUSTED_PROXIES` limited to the actual reverse proxy.
 - A single API instance. Rate limits and the queue of verification email
   requests are held in memory per instance, so several instances weaken them.
 
@@ -44,14 +44,18 @@ has to be adapted by hand and needs at least:
 - Disk space for uploaded media, or a bucket in S3-compatible object storage.
 - Memory and disk space for OpenSearch and, on Linux, a kernel setting, see
   [Resources for OpenSearch](#resources-for-opensearch). Search is optional;
-  Escarp also runs without it.
+  Rhemon also runs without it.
 
-Building and running Escarp without containers is described in
+Building and running Rhemon without containers is described in
 [CONTRIBUTING.md](CONTRIBUTING.md#development-setup).
 
 ## Running with Docker Compose
 
+This section is for a new installation. If you already run one, do not copy
+`.env.example`; read [Upgrading](#upgrading) first.
+
 ```sh
+cp .env.example .env
 docker compose up --build
 ```
 
@@ -70,17 +74,29 @@ the native setup in [CONTRIBUTING.md](CONTRIBUTING.md#development-setup), which
 writes emails to a directory.
 
 The Compose file reads these variables from the environment or a `.env` file
-next to it:
+next to it. All of them except `RUST_LOG` are required: without one of them,
+every Compose command stops before it creates or starts anything.
 
-| Variable                 | Default  | Purpose                                 |
-| ------------------------ | -------- | --------------------------------------- |
-| `ESCARP_APP_PORT`        | `3000`   | Port of the web application on the host |
-| `ESCARP_POSTGRES_PORT`   | `5432`   | Port of PostgreSQL on the host          |
-| `ESCARP_OPENSEARCH_HEAP` | `512m`   | Java heap of OpenSearch                 |
-| `POSTGRES_USER`          | `escarp` | Database user                           |
-| `POSTGRES_PASSWORD`      | `escarp` | Database password                       |
-| `POSTGRES_DB`            | `escarp` | Database name                           |
-| `RUST_LOG`               | `info`   | Log filter of the API                   |
+| Variable                 | `.env.example` | Purpose                                 |
+| ------------------------ | -------------- | --------------------------------------- |
+| `COMPOSE_PROJECT_NAME`   | `rhemon`       | Prefix of containers and volumes        |
+| `POSTGRES_USER`          | `rhemon`       | Database user                           |
+| `POSTGRES_PASSWORD`      | `rhemon`       | Database password                       |
+| `POSTGRES_DB`            | `rhemon`       | Database name                           |
+| `RHEMON_APP_PORT`        | `3000`         | Port of the web application on the host |
+| `RHEMON_POSTGRES_PORT`   | `5432`         | Port of PostgreSQL on the host          |
+| `RHEMON_OPENSEARCH_HEAP` | `512m`         | Java heap of OpenSearch                 |
+| `RUST_LOG`               | `info`         | Log filter of the API                   |
+
+The other values in `.env.example`, starting with `DATABASE_URL`, only configure
+an API that runs without a container, as in
+[CONTRIBUTING.md](CONTRIBUTING.md#development-setup); the Compose stack ignores
+them.
+
+Choose the project name and the database values before the first start. Docker
+Compose finds the volumes of an installation by its project name, so a
+different name starts with empty volumes. PostgreSQL only reads the database
+values when it creates its volume.
 
 Other API settings can be added to the `api` service, for example in a
 `compose.override.yaml`, which Docker Compose merges automatically. Keep files
@@ -104,10 +120,10 @@ Caddy routes `/api/*` to the API and everything else to the web application:
 ```
 
 Any reverse proxy works if it keeps this split and passes the `Origin` header
-through unchanged. Set `ESCARP_PUBLIC_APP_URL` on the API and `ORIGIN` on the
+through unchanged. Set `RHEMON_PUBLIC_APP_URL` on the API and `ORIGIN` on the
 web application to the public address of that origin.
 
-`ESCARP_TRUSTED_PROXIES` is a comma-separated list of IP addresses or networks
+`RHEMON_TRUSTED_PROXIES` is a comma-separated list of IP addresses or networks
 of reverse proxies. `X-Forwarded-For` is only evaluated for requests from these
 addresses; the Compose stack trusts all private IPv4 ranges (`10.0.0.0/8`,
 `172.16.0.0/12` and `192.168.0.0/16`). Rate limits group IPv6 clients by their `/64` network.
@@ -121,7 +137,7 @@ file from its working directory or one of its parent directories.
 
 | Variable                | Default                 |
 | ----------------------- | ----------------------- |
-| `ESCARP_PUBLIC_APP_URL` | `http://localhost:3000` |
+| `RHEMON_PUBLIC_APP_URL` | `http://localhost:3000` |
 
 The public address of the web application. Verification emails link to it,
 and browsers may only log in from its origin, so it must include the port if
@@ -132,9 +148,9 @@ from `Host` or forwarded headers.
 
 | Variable                               | Default          |
 | -------------------------------------- | ---------------- |
-| `ESCARP_API_BIND_ADDRESS`              | `127.0.0.1:8080` |
-| `ESCARP_LOG_FORMAT` (`text` or `json`) | `text`           |
-| `ESCARP_TRUSTED_PROXIES`               | none             |
+| `RHEMON_API_BIND_ADDRESS`              | `127.0.0.1:8080` |
+| `RHEMON_LOG_FORMAT` (`text` or `json`) | `text`           |
+| `RHEMON_TRUSTED_PROXIES`               | none             |
 | `RUST_LOG`                             | `info`           |
 
 The API container image binds to `0.0.0.0:8080` and logs JSON by default; the
@@ -145,9 +161,9 @@ Compose stack switches the log format to `text`.
 | Variable                                  | Default  |
 | ----------------------------------------- | -------- |
 | `DATABASE_URL`                            | required |
-| `ESCARP_DATABASE_MAX_CONNECTIONS`         | `10`     |
-| `ESCARP_DATABASE_ACQUIRE_TIMEOUT_SECONDS` | `5`      |
-| `ESCARP_DATABASE_RUN_MIGRATIONS`          | `true`   |
+| `RHEMON_DATABASE_MAX_CONNECTIONS`         | `10`     |
+| `RHEMON_DATABASE_ACQUIRE_TIMEOUT_SECONDS` | `5`      |
+| `RHEMON_DATABASE_RUN_MIGRATIONS`          | `true`   |
 
 `DATABASE_URL` takes the form `postgres://user:password@host:5432/database`.
 The Compose stack uses PostgreSQL 18 and stores its data in the
@@ -157,16 +173,16 @@ The Compose stack uses PostgreSQL 18 and stores its data in the
 
 | Variable                                       | Default   |
 | ---------------------------------------------- | --------- |
-| `ESCARP_REGISTRATION_RESERVATION_HOURS`        | `24`      |
-| `ESCARP_REGISTRATION_CLEANUP_INTERVAL_SECONDS` | `300`     |
-| `ESCARP_PASSWORD_HASHING_CONCURRENCY`          | CPU cores |
-| `ESCARP_PASSWORD_HASHING_QUEUE_LIMIT`          | `32`      |
-| `ESCARP_PASSWORD_HASHING_MAX_WAIT_SECONDS`     | `5`       |
+| `RHEMON_REGISTRATION_RESERVATION_HOURS`        | `24`      |
+| `RHEMON_REGISTRATION_CLEANUP_INTERVAL_SECONDS` | `300`     |
+| `RHEMON_PASSWORD_HASHING_CONCURRENCY`          | CPU cores |
+| `RHEMON_PASSWORD_HASHING_QUEUE_LIMIT`          | `32`      |
+| `RHEMON_PASSWORD_HASHING_MAX_WAIT_SECONDS`     | `5`       |
 
 Unverified accounts reserve their username for
-`ESCARP_REGISTRATION_RESERVATION_HOURS`; afterwards a new registration may
+`RHEMON_REGISTRATION_RESERVATION_HOURS`; afterwards a new registration may
 claim it. Expired registrations are deleted every
-`ESCARP_REGISTRATION_CLEANUP_INTERVAL_SECONDS`. An email address becomes unique
+`RHEMON_REGISTRATION_CLEANUP_INTERVAL_SECONDS`. An email address becomes unique
 once it is verified. Registrations and logins beyond the password hashing
 capacity and queue limit are rejected with `503 service_busy`.
 
@@ -174,22 +190,22 @@ capacity and queue limit are rejected with `503 service_busy`.
 
 | Variable                                           | Default                        |
 | -------------------------------------------------- | ------------------------------ |
-| `ESCARP_MAIL_TRANSPORT` (`none`, `file` or `smtp`) | `none`                         |
-| `ESCARP_MAIL_FROM`                                 | required for `file` and `smtp` |
-| `ESCARP_MAIL_FILE_DIRECTORY`                       | required for `file`            |
-| `ESCARP_SMTP_URL`                                  | required for `smtp`            |
-| `ESCARP_EMAIL_VERIFICATION_HASH_KEY`               | required for `file` and `smtp` |
-| `ESCARP_EMAIL_VERIFICATION_RECIPIENT_LIMIT`        | `5`                            |
-| `ESCARP_EMAIL_VERIFICATION_ACCOUNT_LIMIT`          | `3`                            |
-| `ESCARP_EMAIL_VERIFICATION_LIMIT_WINDOW_SECONDS`   | `3600`                         |
-| `ESCARP_EMAIL_VERIFICATION_RESEND_QUEUE_CAPACITY`  | `100`                          |
+| `RHEMON_MAIL_TRANSPORT` (`none`, `file` or `smtp`) | `none`                         |
+| `RHEMON_MAIL_FROM`                                 | required for `file` and `smtp` |
+| `RHEMON_MAIL_FILE_DIRECTORY`                       | required for `file`            |
+| `RHEMON_SMTP_URL`                                  | required for `smtp`            |
+| `RHEMON_EMAIL_VERIFICATION_HASH_KEY`               | required for `file` and `smtp` |
+| `RHEMON_EMAIL_VERIFICATION_RECIPIENT_LIMIT`        | `5`                            |
+| `RHEMON_EMAIL_VERIFICATION_ACCOUNT_LIMIT`          | `3`                            |
+| `RHEMON_EMAIL_VERIFICATION_LIMIT_WINDOW_SECONDS`   | `3600`                         |
+| `RHEMON_EMAIL_VERIFICATION_RESEND_QUEUE_CAPACITY`  | `100`                          |
 
-`ESCARP_SMTP_URL` takes the form `smtps://user:password@host:465` or
-`smtp://user:password@host:587?tls=required`. With `ESCARP_MAIL_TRANSPORT=file`,
-emails are written to `ESCARP_MAIL_FILE_DIRECTORY` instead of being sent, which
+`RHEMON_SMTP_URL` takes the form `smtps://user:password@host:465` or
+`smtp://user:password@host:587?tls=required`. With `RHEMON_MAIL_TRANSPORT=file`,
+emails are written to `RHEMON_MAIL_FILE_DIRECTORY` instead of being sent, which
 is meant for local development.
 
-Verification emails link to `ESCARP_PUBLIC_APP_URL/verify-email#token=…`; the
+Verification emails link to `RHEMON_PUBLIC_APP_URL/verify-email#token=…`; the
 page posts the token to `POST /api/v1/auth/email-verification/confirm` after the
 user confirms. `POST /api/v1/auth/email-verification/resend` sends a new link.
 Each recipient address and account receives at most the configured number of
@@ -200,7 +216,7 @@ request queues a new one. The queue of resend lookups is held in memory per
 instance; a full queue is answered with `503 service_busy`.
 
 Delivery records identify recipients by an HMAC-SHA-256 of the address, keyed
-with `ESCARP_EMAIL_VERIFICATION_HASH_KEY` (at least 32 bytes, hex-encoded, for
+with `RHEMON_EMAIL_VERIFICATION_HASH_KEY` (at least 32 bytes, hex-encoded, for
 example from `openssl rand -hex 32`). All instances must use the same key.
 Changing the key starts the per-recipient limits afresh; the per-account
 limits are unaffected. Keep the key outside the database and its
@@ -210,25 +226,25 @@ backups.
 
 | Variable                                  | Default             |
 | ----------------------------------------- | ------------------- |
-| `ESCARP_SESSION_IDLE_TIMEOUT_SECONDS`     | `604800` (7 days)   |
-| `ESCARP_SESSION_LIFETIME_SECONDS`         | `2592000` (30 days) |
-| `ESCARP_SESSION_MAX_PER_USER`             | `100`               |
-| `ESCARP_SESSION_COOKIE_SECURE`            | `true`              |
-| `ESCARP_SESSION_CLEANUP_INTERVAL_SECONDS` | `600`               |
+| `RHEMON_SESSION_IDLE_TIMEOUT_SECONDS`     | `604800` (7 days)   |
+| `RHEMON_SESSION_LIFETIME_SECONDS`         | `2592000` (30 days) |
+| `RHEMON_SESSION_MAX_PER_USER`             | `100`               |
+| `RHEMON_SESSION_COOKIE_SECURE`            | `true`              |
+| `RHEMON_SESSION_CLEANUP_INTERVAL_SECONDS` | `600`               |
 
 Logging in with a username or verified email address starts a server-side
 session. Only the SHA-256 hash of the session token is stored; the token itself
-is sent in the HttpOnly cookie `__Host-escarp_session`. A session expires after
-`ESCARP_SESSION_IDLE_TIMEOUT_SECONDS` without activity and at the latest after
-`ESCARP_SESSION_LIFETIME_SECONDS`. Logging in beyond
-`ESCARP_SESSION_MAX_PER_USER` revokes the least recently used sessions.
+is sent in the HttpOnly cookie `__Host-rhemon_session`. A session expires after
+`RHEMON_SESSION_IDLE_TIMEOUT_SECONDS` without activity and at the latest after
+`RHEMON_SESSION_LIFETIME_SECONDS`. Logging in beyond
+`RHEMON_SESSION_MAX_PER_USER` revokes the least recently used sessions.
 State-changing requests authenticated by the cookie must send the session's
 CSRF token in the `X-CSRF-Token` header.
 
-`ESCARP_SESSION_COOKIE_SECURE=false` is only accepted when
-`ESCARP_PUBLIC_APP_URL` is an `http` URL on `localhost`, `*.localhost` or a
+`RHEMON_SESSION_COOKIE_SECURE=false` is only accepted when
+`RHEMON_PUBLIC_APP_URL` is an `http` URL on `localhost`, `*.localhost` or a
 loopback, private or link-local address, for development where browsers reject
-secure cookies; the cookie is then named `escarp_session`. Behind a
+secure cookies; the cookie is then named `rhemon_session`. Behind a
 TLS-terminating reverse proxy, keep the default: the `Secure` attribute does
 not depend on how the proxy reaches the API.
 
@@ -236,17 +252,17 @@ not depend on how the proxy reaches the API.
 
 | Variable                                        | Default |
 | ----------------------------------------------- | ------- |
-| `ESCARP_REGISTRATION_RATE_LIMIT_REQUESTS`       | `10`    |
-| `ESCARP_REGISTRATION_RATE_LIMIT_WINDOW_SECONDS` | `3600`  |
-| `ESCARP_EMAIL_VERIFICATION_RATE_LIMIT_REQUESTS` | `10`    |
-| `ESCARP_LOGIN_RATE_LIMIT_REQUESTS`              | `20`    |
-| `ESCARP_LOGIN_RATE_LIMIT_WINDOW_SECONDS`        | `300`   |
-| `ESCARP_LOGIN_IDENTIFIER_LIMIT`                 | `10`    |
-| `ESCARP_LOGIN_IDENTIFIER_LIMIT_WINDOW_SECONDS`  | `900`   |
+| `RHEMON_REGISTRATION_RATE_LIMIT_REQUESTS`       | `10`    |
+| `RHEMON_REGISTRATION_RATE_LIMIT_WINDOW_SECONDS` | `3600`  |
+| `RHEMON_EMAIL_VERIFICATION_RATE_LIMIT_REQUESTS` | `10`    |
+| `RHEMON_LOGIN_RATE_LIMIT_REQUESTS`              | `20`    |
+| `RHEMON_LOGIN_RATE_LIMIT_WINDOW_SECONDS`        | `300`   |
+| `RHEMON_LOGIN_IDENTIFIER_LIMIT`                 | `10`    |
+| `RHEMON_LOGIN_IDENTIFIER_LIMIT_WINDOW_SECONDS`  | `900`   |
 
 Registrations, email verification requests (confirmations and requests for a
 new link) and login attempts are limited per client address; email
-verification requests use `ESCARP_EMAIL_VERIFICATION_LIMIT_WINDOW_SECONDS` as
+verification requests use `RHEMON_EMAIL_VERIFICATION_LIMIT_WINDOW_SECONDS` as
 their window. Login
 attempts are also limited per identifier. Password changes are limited to 5
 per account in 15 minutes, and profile and badge changes to 30 per account in
@@ -256,20 +272,20 @@ per account in 15 minutes, and profile and badge changes to 30 per account in
 
 | Variable                                       | Default               |
 | ---------------------------------------------- | --------------------- |
-| `ESCARP_ARTICLE_CREATION_LIMIT`                | `20`                  |
-| `ESCARP_ARTICLE_PUBLISH_LIMIT`                 | `120`                 |
-| `ESCARP_ARTICLE_LIMIT_WINDOW_SECONDS`          | `3600`                |
-| `ESCARP_ARTICLE_SNAPSHOT_QUOTA_BYTES`          | `268435456` (256 MiB) |
-| `ESCARP_ARTICLE_SNAPSHOT_QUOTA_WINDOW_SECONDS` | `86400` (24 hours)    |
-| `ESCARP_ARTICLE_DOCUMENT_WRITE_CONCURRENCY`    | `2`                   |
+| `RHEMON_ARTICLE_CREATION_LIMIT`                | `20`                  |
+| `RHEMON_ARTICLE_PUBLISH_LIMIT`                 | `120`                 |
+| `RHEMON_ARTICLE_LIMIT_WINDOW_SECONDS`          | `3600`                |
+| `RHEMON_ARTICLE_SNAPSHOT_QUOTA_BYTES`          | `268435456` (256 MiB) |
+| `RHEMON_ARTICLE_SNAPSHOT_QUOTA_WINDOW_SECONDS` | `86400` (24 hours)    |
+| `RHEMON_ARTICLE_DOCUMENT_WRITE_CONCURRENCY`    | `2`                   |
 
-Each account may create `ESCARP_ARTICLE_CREATION_LIMIT` articles and publish
-`ESCARP_ARTICLE_PUBLISH_LIMIT` revisions, including new articles, within
-`ESCARP_ARTICLE_LIMIT_WINDOW_SECONDS`. The stored size of its revisions within
-`ESCARP_ARTICLE_SNAPSHOT_QUOTA_WINDOW_SECONDS` may not exceed
-`ESCARP_ARTICLE_SNAPSHOT_QUOTA_BYTES`. These limits are counted in the database,
+Each account may create `RHEMON_ARTICLE_CREATION_LIMIT` articles and publish
+`RHEMON_ARTICLE_PUBLISH_LIMIT` revisions, including new articles, within
+`RHEMON_ARTICLE_LIMIT_WINDOW_SECONDS`. The stored size of its revisions within
+`RHEMON_ARTICLE_SNAPSHOT_QUOTA_WINDOW_SECONDS` may not exceed
+`RHEMON_ARTICLE_SNAPSHOT_QUOTA_BYTES`. These limits are counted in the database,
 so they apply across all instances. Each instance reads at most
-`ESCARP_ARTICLE_DOCUMENT_WRITE_CONCURRENCY` article documents at a time and
+`RHEMON_ARTICLE_DOCUMENT_WRITE_CONCURRENCY` article documents at a time and
 answers further writes with `503 service_busy`; a large document can take
 around 110 MiB of memory while it is processed.
 
@@ -277,70 +293,70 @@ around 110 MiB of memory while it is processed.
 
 | Variable                                 | Default             |
 | ---------------------------------------- | ------------------- |
-| `ESCARP_DRAFT_LIMIT`                     | `100`               |
-| `ESCARP_DRAFT_QUOTA_BYTES`               | `52428800` (50 MiB) |
-| `ESCARP_DRAFT_SAVE_LIMIT`                | `60`                |
-| `ESCARP_DRAFT_SAVE_LIMIT_WINDOW_SECONDS` | `60`                |
-| `ESCARP_DRAFT_DOCUMENT_CONCURRENCY`      | `2`                 |
+| `RHEMON_DRAFT_LIMIT`                     | `100`               |
+| `RHEMON_DRAFT_QUOTA_BYTES`               | `52428800` (50 MiB) |
+| `RHEMON_DRAFT_SAVE_LIMIT`                | `60`                |
+| `RHEMON_DRAFT_SAVE_LIMIT_WINDOW_SECONDS` | `60`                |
+| `RHEMON_DRAFT_DOCUMENT_CONCURRENCY`      | `2`                 |
 
 Drafts are private to their owner. Each account may keep up to
-`ESCARP_DRAFT_LIMIT` drafts, and the stored documents of all its drafts may not
-exceed `ESCARP_DRAFT_QUOTA_BYTES`, measured as canonical, uncompressed bytes.
+`RHEMON_DRAFT_LIMIT` drafts, and the stored documents of all its drafts may not
+exceed `RHEMON_DRAFT_QUOTA_BYTES`, measured as canonical, uncompressed bytes.
 Both limits are counted in the database, so they apply across all instances and
 restarts. Drafts never expire on their own.
 
-Each account may create or save drafts `ESCARP_DRAFT_SAVE_LIMIT` times within
-`ESCARP_DRAFT_SAVE_LIMIT_WINDOW_SECONDS`; this limit is held in memory per
-instance. Each instance processes at most `ESCARP_DRAFT_DOCUMENT_CONCURRENCY`
+Each account may create or save drafts `RHEMON_DRAFT_SAVE_LIMIT` times within
+`RHEMON_DRAFT_SAVE_LIMIT_WINDOW_SECONDS`; this limit is held in memory per
+instance. Each instance processes at most `RHEMON_DRAFT_DOCUMENT_CONCURRENCY`
 draft documents at a time and answers further requests with
 `503 service_busy`. In the worst case, an 8 MiB draft document can take around
 170 MiB of memory while it is processed, and draft and article document
 concurrency add up.
 
-Publishing a draft counts against the `ESCARP_ARTICLE_*` limits exactly like
+Publishing a draft counts against the `RHEMON_ARTICLE_*` limits exactly like
 publishing directly.
 
 ### Media
 
 | Variable                                  | Default                 |
 | ----------------------------------------- | ----------------------- |
-| `ESCARP_MEDIA_MAX_UPLOAD_BYTES`           | `20971520` (20 MiB)     |
-| `ESCARP_MEDIA_MAX_PIXELS`                 | `40000000`              |
-| `ESCARP_MEDIA_MAX_DIMENSION`              | `16384`                 |
-| `ESCARP_MEDIA_QUOTA_BYTES`                | `2147483648` (2 GiB)    |
-| `ESCARP_MEDIA_QUOTA_ITEMS`                | `5000`                  |
-| `ESCARP_MEDIA_UPLOAD_CONCURRENCY`         | `4`                     |
-| `ESCARP_MEDIA_ACCOUNT_UPLOAD_CONCURRENCY` | `2`                     |
-| `ESCARP_MEDIA_PROCESSING_CONCURRENCY`     | `1`                     |
-| `ESCARP_MEDIA_UPLOAD_TIMEOUT_SECONDS`     | `300`                   |
-| `ESCARP_MEDIA_CLEANUP_INTERVAL_SECONDS`   | `600`                   |
+| `RHEMON_MEDIA_MAX_UPLOAD_BYTES`           | `20971520` (20 MiB)     |
+| `RHEMON_MEDIA_MAX_PIXELS`                 | `40000000`              |
+| `RHEMON_MEDIA_MAX_DIMENSION`              | `16384`                 |
+| `RHEMON_MEDIA_QUOTA_BYTES`                | `2147483648` (2 GiB)    |
+| `RHEMON_MEDIA_QUOTA_ITEMS`                | `5000`                  |
+| `RHEMON_MEDIA_UPLOAD_CONCURRENCY`         | `4`                     |
+| `RHEMON_MEDIA_ACCOUNT_UPLOAD_CONCURRENCY` | `2`                     |
+| `RHEMON_MEDIA_PROCESSING_CONCURRENCY`     | `1`                     |
+| `RHEMON_MEDIA_UPLOAD_TIMEOUT_SECONDS`     | `300`                   |
+| `RHEMON_MEDIA_CLEANUP_INTERVAL_SECONDS`   | `600`                   |
 
 Accounts upload JPEG, PNG and WebP images through the API. An upload may be at
-most `ESCARP_MEDIA_MAX_UPLOAD_BYTES`, which cannot be set above 256 MiB, and
-must arrive within `ESCARP_MEDIA_UPLOAD_TIMEOUT_SECONDS`. Images with more than
-`ESCARP_MEDIA_MAX_PIXELS` pixels or a side longer than
-`ESCARP_MEDIA_MAX_DIMENSION` pixels are rejected. The API processes uploads in
+most `RHEMON_MEDIA_MAX_UPLOAD_BYTES`, which cannot be set above 256 MiB, and
+must arrive within `RHEMON_MEDIA_UPLOAD_TIMEOUT_SECONDS`. Images with more than
+`RHEMON_MEDIA_MAX_PIXELS` pixels or a side longer than
+`RHEMON_MEDIA_MAX_DIMENSION` pixels are rejected. The API processes uploads in
 the background into variants with a longest side of at most 320, 1280 and 2560
 pixels. Only these re-encoded variants are delivered, never the uploaded file,
 so embedded metadata such as EXIF and GPS data is not published. Processing is
 retried with increasing delays and given up after five attempts.
 
-Each account may store up to `ESCARP_MEDIA_QUOTA_ITEMS` images whose uploaded
-files add up to at most `ESCARP_MEDIA_QUOTA_BYTES`, and run
-`ESCARP_MEDIA_ACCOUNT_UPLOAD_CONCURRENCY` uploads at a time. Failed uploads do
+Each account may store up to `RHEMON_MEDIA_QUOTA_ITEMS` images whose uploaded
+files add up to at most `RHEMON_MEDIA_QUOTA_BYTES`, and run
+`RHEMON_MEDIA_ACCOUNT_UPLOAD_CONCURRENCY` uploads at a time. Failed uploads do
 not count; removed images do. The quota is counted in the database, so it
 applies across all instances. Each instance accepts
-`ESCARP_MEDIA_UPLOAD_CONCURRENCY` uploads at a time, answers further uploads
-with `503 service_busy` and processes `ESCARP_MEDIA_PROCESSING_CONCURRENCY`
+`RHEMON_MEDIA_UPLOAD_CONCURRENCY` uploads at a time, answers further uploads
+with `503 service_busy` and processes `RHEMON_MEDIA_PROCESSING_CONCURRENCY`
 images at a time.
 
 Uploads and processing need memory. An upload is held in memory until it is
-stored, which takes up to `ESCARP_MEDIA_UPLOAD_CONCURRENCY` times
-`ESCARP_MEDIA_MAX_UPLOAD_BYTES` (80 MiB by default), and decoding an image may
+stored, which takes up to `RHEMON_MEDIA_UPLOAD_CONCURRENCY` times
+`RHEMON_MEDIA_MAX_UPLOAD_BYTES` (80 MiB by default), and decoding an image may
 allocate up to 8 bytes per allowed pixel (about 320 MB by default) for each
 image processed at the same time.
 
-Every `ESCARP_MEDIA_CLEANUP_INTERVAL_SECONDS`, the API deletes uploads that
+Every `RHEMON_MEDIA_CLEANUP_INTERVAL_SECONDS`, the API deletes uploads that
 were abandoned for twice the upload timeout, uploads whose processing failed
 more than 24 hours ago, and leftover temporary files. The same clean-up deletes
 stored files that no image refers to anymore, for example after an account
@@ -363,14 +379,14 @@ the write and delete permissions and any retention rules of the storage then.
 
 | Variable                                 | Default             |
 | ---------------------------------------- | ------------------- |
-| `ESCARP_MEDIA_STORAGE` (`local` or `s3`) | `local`             |
-| `ESCARP_MEDIA_LOCAL_DIRECTORY`           | `data/media`        |
-| `ESCARP_MEDIA_S3_BUCKET`                 | required for `s3`   |
-| `ESCARP_MEDIA_S3_REGION`                 | `us-east-1`         |
-| `ESCARP_MEDIA_S3_ENDPOINT`               | none (Amazon S3)    |
-| `ESCARP_MEDIA_S3_ACCESS_KEY_ID`          | required for `s3`   |
-| `ESCARP_MEDIA_S3_SECRET_ACCESS_KEY`      | required for `s3`   |
-| `ESCARP_MEDIA_S3_VIRTUAL_HOSTED_STYLE`   | `false`             |
+| `RHEMON_MEDIA_STORAGE` (`local` or `s3`) | `local`             |
+| `RHEMON_MEDIA_LOCAL_DIRECTORY`           | `data/media`        |
+| `RHEMON_MEDIA_S3_BUCKET`                 | required for `s3`   |
+| `RHEMON_MEDIA_S3_REGION`                 | `us-east-1`         |
+| `RHEMON_MEDIA_S3_ENDPOINT`               | none (Amazon S3)    |
+| `RHEMON_MEDIA_S3_ACCESS_KEY_ID`          | required for `s3`   |
+| `RHEMON_MEDIA_S3_SECRET_ACCESS_KEY`      | required for `s3`   |
+| `RHEMON_MEDIA_S3_VIRTUAL_HOSTED_STYLE`   | `false`             |
 
 Media files are stored outside the database. Uploads wait under `staging/`
 until they are processed; afterwards the uploaded file and its variants are
@@ -379,32 +395,32 @@ the [media storage upgrade](#media-storage-upgrade), a unique suffix. Images
 with identical files share them. The database records which files belong to
 which image, so the media storage is only usable together with its database.
 Every installation needs its own directory or bucket; two installations must
-never share one, because they could delete each other's files. Escarp has no
+never share one, because they could delete each other's files. Rhemon has no
 tool for moving media between storage backends; choose the backend before the
 first upload.
 
 **Local directory.** The API creates the directory if it is missing; a
 relative path is resolved against the working directory of the API. The
-container image sets it to `/var/lib/escarp/media`, where the Compose stack
+container image sets it to `/var/lib/rhemon/media`, where the Compose stack
 mounts the `media-data` volume. The API container runs as user ID `10001`,
 which must be able to write to the directory: if you mount a host directory
 instead of the volume, give that user ownership, for example with
-`chown -R 10001:10001 /srv/escarp/media`. A local directory can only be shared
+`chown -R 10001:10001 /srv/rhemon/media`. A local directory can only be shared
 by API instances that see the same file system.
 
-**S3-compatible object storage.** Set `ESCARP_MEDIA_STORAGE=s3` and the
+**S3-compatible object storage.** Set `RHEMON_MEDIA_STORAGE=s3` and the
 bucket's connection details, for example in a `compose.override.yaml`:
 
 ```yaml
 services:
   api:
     environment:
-      ESCARP_MEDIA_STORAGE: s3
-      ESCARP_MEDIA_S3_ENDPOINT: https://s3.example.com
-      ESCARP_MEDIA_S3_REGION: eu-central-1
-      ESCARP_MEDIA_S3_BUCKET: escarp-media
-      ESCARP_MEDIA_S3_ACCESS_KEY_ID: ${ESCARP_MEDIA_S3_ACCESS_KEY_ID}
-      ESCARP_MEDIA_S3_SECRET_ACCESS_KEY: ${ESCARP_MEDIA_S3_SECRET_ACCESS_KEY}
+      RHEMON_MEDIA_STORAGE: s3
+      RHEMON_MEDIA_S3_ENDPOINT: https://s3.example.com
+      RHEMON_MEDIA_S3_REGION: eu-central-1
+      RHEMON_MEDIA_S3_BUCKET: rhemon-media
+      RHEMON_MEDIA_S3_ACCESS_KEY_ID: ${RHEMON_MEDIA_S3_ACCESS_KEY_ID}
+      RHEMON_MEDIA_S3_SECRET_ACCESS_KEY: ${RHEMON_MEDIA_S3_SECRET_ACCESS_KEY}
 ```
 
 Docker Compose takes the two `${…}` values from the environment or the `.env`
@@ -417,27 +433,27 @@ file.
 - The access key needs to read, write, delete and list objects in the bucket.
   Only static access keys are supported.
 - With bucket versioning or object lock, the provider may keep the content of
-  files that Escarp has deleted.
-- Without `ESCARP_MEDIA_S3_ENDPOINT`, the API uses Amazon S3 in
-  `ESCARP_MEDIA_S3_REGION`. The endpoint must be an `http` or `https` URL;
+  files that Rhemon has deleted.
+- Without `RHEMON_MEDIA_S3_ENDPOINT`, the API uses Amazon S3 in
+  `RHEMON_MEDIA_S3_REGION`. The endpoint must be an `http` or `https` URL;
   use `http` only for local tests.
 - Requests use path-style addressing. Set
-  `ESCARP_MEDIA_S3_VIRTUAL_HOSTED_STYLE=true` if your provider requires the
+  `RHEMON_MEDIA_S3_VIRTUAL_HOSTED_STYLE=true` if your provider requires the
   bucket name in the host name.
 
 ### Search
 
 | Variable                                           | Default                   |
 | -------------------------------------------------- | ------------------------- |
-| `ESCARP_SEARCH_PROVIDER` (`disabled`/`opensearch`) | `disabled`                |
-| `ESCARP_OPENSEARCH_URL`                            | required for `opensearch` |
-| `ESCARP_OPENSEARCH_USERNAME`                       | none                      |
-| `ESCARP_OPENSEARCH_PASSWORD`                       | none                      |
-| `ESCARP_OPENSEARCH_CA_CERTIFICATE_FILE`            | none                      |
-| `ESCARP_OPENSEARCH_INDEX_PREFIX`                   | `escarp`                  |
+| `RHEMON_SEARCH_PROVIDER` (`disabled`/`opensearch`) | `disabled`                |
+| `RHEMON_OPENSEARCH_URL`                            | required for `opensearch` |
+| `RHEMON_OPENSEARCH_USERNAME`                       | none                      |
+| `RHEMON_OPENSEARCH_PASSWORD`                       | none                      |
+| `RHEMON_OPENSEARCH_CA_CERTIFICATE_FILE`            | none                      |
+| `RHEMON_OPENSEARCH_INDEX_PREFIX`                   | `rhemon`                  |
 
 The article search uses OpenSearch. The Compose stack starts OpenSearch 3.10.1,
-the only version Escarp has been tested with, and sets the provider and URL for
+the only version Rhemon has been tested with, and sets the provider and URL for
 it. Outside Compose, search is off until you configure it. The index only
 contains published articles and is derived from PostgreSQL, which remains the
 source of truth.
@@ -462,7 +478,7 @@ system cache, which takes additional memory while it is free. With the container
 limited to 1.5 GiB and 2 CPUs, indexing and searching the same articles also
 completed.
 
-`ESCARP_OPENSEARCH_HEAP` sets the minimum and maximum Java heap. OpenSearch
+`RHEMON_OPENSEARCH_HEAP` sets the minimum and maximum Java heap. OpenSearch
 needs clearly more memory than its heap, and the Compose file sets no memory
 limit for the container.
 
@@ -493,12 +509,12 @@ services:
     profiles: ["bundled-search"]
   api:
     environment:
-      ESCARP_OPENSEARCH_URL: https://search.example.com:9200
-      ESCARP_OPENSEARCH_USERNAME: ${ESCARP_OPENSEARCH_USERNAME}
-      ESCARP_OPENSEARCH_PASSWORD: ${ESCARP_OPENSEARCH_PASSWORD}
-      ESCARP_OPENSEARCH_CA_CERTIFICATE_FILE: /etc/escarp/opensearch-ca.pem
+      RHEMON_OPENSEARCH_URL: https://search.example.com:9200
+      RHEMON_OPENSEARCH_USERNAME: ${RHEMON_OPENSEARCH_USERNAME}
+      RHEMON_OPENSEARCH_PASSWORD: ${RHEMON_OPENSEARCH_PASSWORD}
+      RHEMON_OPENSEARCH_CA_CERTIFICATE_FILE: /etc/rhemon/opensearch-ca.pem
     volumes:
-      - ./opensearch-ca.pem:/etc/escarp/opensearch-ca.pem:ro
+      - ./opensearch-ca.pem:/etc/rhemon/opensearch-ca.pem:ro
 ```
 
 - Use `https`. The API refuses to start if credentials are combined with an
@@ -506,17 +522,17 @@ services:
   credentials it accepts `http`; only use that on a private network, because
   anyone who reaches an unprotected OpenSearch can change or delete its data.
 - Set the user name and password together and never as part of the URL.
-- `ESCARP_OPENSEARCH_CA_CERTIFICATE_FILE` is only needed for a private
+- `RHEMON_OPENSEARCH_CA_CERTIFICATE_FILE` is only needed for a private
   certificate authority. It names a PEM file that user ID `10001` can read.
   Leave it and the volume out if the certificate is publicly trusted.
 - Use a separate account that may create, delete, refresh, read and write
   indexes starting with `<prefix>-articles-` and manage their aliases.
 - Every installation that shares a cluster needs its own
-  `ESCARP_OPENSEARCH_INDEX_PREFIX`.
+  `RHEMON_OPENSEARCH_INDEX_PREFIX`.
 - The cluster must allow inline scripts, which the ranking uses.
 
 To run the Compose stack without search, keep the `opensearch` entry above and
-set only `ESCARP_SEARCH_PROVIDER: disabled` for the API.
+set only `RHEMON_SEARCH_PROVIDER: disabled` for the API.
 
 #### Outages and rebuilding the index
 
@@ -592,7 +608,7 @@ are deleted do not change this.
 Stop every API instance that uses the same database or media storage,
 including instances on other servers. Background jobs such as image processing
 and clean-up run inside the API, so they stop with it. Also pause your own
-scripts or tools that write to either of them. Escarp is unavailable until the
+scripts or tools that write to either of them. Rhemon is unavailable until the
 API is running again.
 
 The search index does not need a backup. After a restore, the API rebuilds it
@@ -601,20 +617,21 @@ from PostgreSQL, see
 
 Keep the dump and the media copy together and always restore both from the same
 backup. Back up your `.env` and override files separately; they contain
-credentials and `ESCARP_EMAIL_VERIFICATION_HASH_KEY`, which should not be
+credentials and `RHEMON_EMAIL_VERIFICATION_HASH_KEY`, which should not be
 stored with the database backup.
 
 With the Compose stack and local media storage, these commands write
-`escarp.dump` and `escarp-media.tar.gz` to the current directory. Docker
-Compose prefixes volume names with the project name, `escarp`; adjust the
-database user and name if you changed them. If a step fails, start the API
+`rhemon.dump` and `rhemon-media.tar.gz` to the current directory. PostgreSQL
+must be running; if you stopped the whole stack, start it alone first with
+`docker compose up --detach --wait postgres`. If a step fails, start the API
 again and repeat the whole backup.
 
 ```sh
 docker compose stop api
-docker compose exec -T postgres pg_dump --username=escarp --format=custom escarp > escarp.dump
-docker run --rm --volume escarp_media-data:/volume:ro --volume "$PWD":/backup alpine \
-  tar --create --gzip --file /backup/escarp-media.tar.gz --directory /volume .
+docker compose exec -T postgres \
+  sh -c 'pg_dump --username="$POSTGRES_USER" --format=custom "$POSTGRES_DB"' > rhemon.dump
+docker compose run --rm --no-deps -T api \
+  tar --create --gzip --directory /var/lib/rhemon/media . > rhemon-media.tar.gz
 docker compose start api
 ```
 
@@ -625,13 +642,13 @@ stack:
 ```sh
 docker compose create
 docker compose up --detach --wait postgres
-docker compose exec -T postgres pg_restore --username=escarp --dbname=escarp < escarp.dump
-docker run --rm --volume escarp_media-data:/volume --volume "$PWD":/backup alpine \
-  tar --extract --gzip --file /backup/escarp-media.tar.gz --directory /volume
+docker compose exec -T postgres \
+  sh -c 'pg_restore --username="$POSTGRES_USER" --dbname="$POSTGRES_DB" --no-owner' < rhemon.dump
+docker compose run --rm --no-deps -T api \
+  tar --extract --gzip --directory /var/lib/rhemon/media < rhemon-media.tar.gz
 docker compose up --detach
 ```
 
-The archive keeps the file owner, so the API can write to the restored files.
 `pg_restore` expects an empty database; the API must not start before the
 restore, because it would create the schema itself.
 
@@ -641,7 +658,10 @@ bucket the new installation uses.
 
 ## Upgrading
 
-The API applies database migrations when it starts. Upgrade in this order:
+The API applies database migrations when it starts. If your installation was
+set up while the project was called Escarp, first follow
+[Upgrade from Escarp to Rhemon](#upgrade-from-escarp-to-rhemon). Upgrade in this
+order:
 
 1. Check out the new version and build it. The old version keeps running, which
    keeps the downtime short.
@@ -683,6 +703,81 @@ the new version did not start. To return to the old version:
    [Backup and restore](#backup-and-restore). With S3 storage, restore the
    bucket from the same backup.
 
+### Upgrade from Escarp to Rhemon
+
+The project was renamed, and with it the configuration variables, the default
+database values and the media directory in the container. Existing data stays
+where it is and keeps its names; nothing is moved. Without the settings below,
+the new version stops with a message instead of starting with empty volumes.
+
+Prepare the installation before step 1 of the upgrade:
+
+1. Keep a copy of your `.env` and override files. The old version needs them if
+   you have to return to it.
+2. Find the project name of your installation. It is `escarp` unless you chose
+   another one, for example with `docker compose -p <name>`.
+
+   ```sh
+   docker compose ls --all
+   ```
+
+   If the containers have been removed, the volumes still show the name as
+   `<project>_postgres-data`:
+
+   ```sh
+   docker volume ls
+   ```
+
+3. Check out the new version and add these lines to `.env`, or create the file.
+   Do not copy `.env.example`. The values are the former defaults: use your
+   project name, and keep every value you had set yourself.
+
+   ```sh
+   COMPOSE_PROJECT_NAME=escarp
+   POSTGRES_USER=escarp
+   POSTGRES_PASSWORD=escarp
+   POSTGRES_DB=escarp
+   RHEMON_APP_PORT=3000
+   RHEMON_POSTGRES_PORT=5432
+   RHEMON_OPENSEARCH_HEAP=512m
+   ```
+
+4. Rename every variable that starts with `ESCARP_` to `RHEMON_`, in `.env`, in
+   override files and wherever else you set them. The API and the web
+   application do not start while they see an old name. Compose does not report
+   `ESCARP_APP_PORT`, `ESCARP_POSTGRES_PORT` and `ESCARP_OPENSEARCH_HEAP`; move
+   their values to the new names.
+5. If an override file mounts your own directory or volume at
+   `/var/lib/escarp/media`, change the target to `/var/lib/rhemon/media`. The API
+   does not start while the old path exists.
+6. Check that Compose finds the existing installation:
+
+   ```sh
+   docker compose ps --all
+   ```
+
+   The list must show your containers. If it is empty although you have not
+   removed them, the project name is wrong; correct it before you continue. If
+   you have removed the containers, the list is always empty; check instead that
+   `docker volume ls` shows `<project>_postgres-data` with the name from `.env`.
+
+Then upgrade as described above. Afterwards:
+
+- Everyone has to sign in again, because the session cookie has a new name.
+- The API builds a new search index in the background. Search answers with
+  `503 search_unavailable` until this is done. To keep the existing index, set
+  `RHEMON_OPENSEARCH_INDEX_PREFIX` to `escarp` for the API. An external cluster
+  whose account may only use indexes starting with `escarp-articles-` needs this
+  setting or new permissions.
+
+If the new version started with the wrong project name, the site is empty but
+your data is still in the old volumes. Run `docker compose down` without
+`--volumes`, correct `COMPOSE_PROJECT_NAME` and start again.
+
+To return to the old version, follow the steps above and put the copies of your
+`.env` and override files back when you check out the old version. Use the
+restore commands of the guide in that version.
+
 ### Media storage upgrade
 
 The migration `20261218270000_add_media_blob_generations` changes how media
@@ -706,14 +801,14 @@ search. When you upgrade from a version without it:
   first. OpenSearch is a new service that starts in step 4; run
   `docker compose pull opensearch` before step 2 to keep the downtime short.
 - Without the Compose stack, search stays off and answers with
-  `503 search_not_configured` until you set `ESCARP_SEARCH_PROVIDER`.
+  `503 search_not_configured` until you set `RHEMON_SEARCH_PROVIDER`.
 - Existing articles are indexed in the background after the start. Search
   answers with `503 search_unavailable` until this is done; everything else
   works.
 - The old version does not start with the migrated database. To return to it,
   restore the backup as described above. Its Compose file does not know
   OpenSearch, so add `--remove-orphans` to the `docker compose down` command and
-  delete the index with `docker volume rm escarp_opensearch-data`.
+  delete the index with `docker volume rm <project>_opensearch-data`.
 
 ## Current limitations
 
@@ -723,8 +818,8 @@ search. When you upgrade from a version without it:
   not.
 - Images removed by moderation keep their files and still count towards the
   quota of their owner. Do not delete files from the media storage by hand.
-- Escarp cannot move media between local storage and S3.
-- Rate limits are held in memory per instance, so Escarp is meant to run as a
+- Rhemon cannot move media between local storage and S3.
+- Rate limits are held in memory per instance, so Rhemon is meant to run as a
   single API instance; several instances would also need shared media storage
   such as S3.
 - There is no built-in backup schedule, export or import; use the commands in
@@ -740,12 +835,12 @@ Compose stack does not forward them.
 
 ## Security notes
 
-- Keep `.env` files, `ESCARP_SMTP_URL`, database credentials,
-  `ESCARP_MEDIA_S3_SECRET_ACCESS_KEY`, `ESCARP_OPENSEARCH_PASSWORD` and
-  `ESCARP_EMAIL_VERIFICATION_HASH_KEY` out of version control and logs.
-- Keep `ESCARP_SESSION_COOKIE_SECURE` at its default whenever Escarp is served
+- Keep `.env` files, `RHEMON_SMTP_URL`, database credentials,
+  `RHEMON_MEDIA_S3_SECRET_ACCESS_KEY`, `RHEMON_OPENSEARCH_PASSWORD` and
+  `RHEMON_EMAIL_VERIFICATION_HASH_KEY` out of version control and logs.
+- Keep `RHEMON_SESSION_COOKIE_SECURE` at its default whenever Rhemon is served
   over HTTPS.
-- List only your own reverse proxies in `ESCARP_TRUSTED_PROXIES`; otherwise
+- List only your own reverse proxies in `RHEMON_TRUSTED_PROXIES`; otherwise
   clients can choose the address that rate limits see.
 - Report vulnerabilities privately as described in [SECURITY.md](SECURITY.md).
 

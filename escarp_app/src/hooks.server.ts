@@ -2,7 +2,7 @@
 
 import type { RequestEvent } from '@sveltejs/kit';
 import type { Handle, HandleFetch } from '@sveltejs/kit/hooks';
-import { ESCARP_API_URL } from '$app/env/private';
+import { RHEMON_API_URL } from '$app/env/private';
 import { findPathLocale } from '#lib/i18n/path-locale.ts';
 import { cookieName, getTextDirection } from '#lib/paraglide/runtime.js';
 import { paraglideMiddleware } from '#lib/paraglide/server.js';
@@ -47,7 +47,7 @@ export const handleFetch: HandleFetch = async ({ event, request, fetch }) => {
 	const headers = new Headers();
 	const accept = request.headers.get('accept');
 	if (accept) headers.set('accept', accept);
-	const upstreamRequest = new Request(`${ESCARP_API_URL}${url.pathname}${url.search}`, {
+	const upstreamRequest = new Request(`${RHEMON_API_URL}${url.pathname}${url.search}`, {
 		method: request.method,
 		headers,
 		credentials: 'omit',

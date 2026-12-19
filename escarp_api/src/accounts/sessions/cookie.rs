@@ -6,8 +6,8 @@ use axum::http::{HeaderMap, HeaderValue, header::COOKIE};
 
 use super::token::SessionToken;
 
-const SECURE_COOKIE_NAME: &str = "__Host-escarp_session";
-const INSECURE_COOKIE_NAME: &str = "escarp_session";
+const SECURE_COOKIE_NAME: &str = "__Host-rhemon_session";
+const INSECURE_COOKIE_NAME: &str = "rhemon_session";
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub(crate) struct SessionCookie {
@@ -80,7 +80,7 @@ mod tests {
         assert_eq!(
             header,
             format!(
-                "__Host-escarp_session={}; Path=/; Max-Age=60; HttpOnly; SameSite=Lax; Secure",
+                "__Host-rhemon_session={}; Path=/; Max-Age=60; HttpOnly; SameSite=Lax; Secure",
                 "ab".repeat(32)
             )
         );
@@ -90,7 +90,7 @@ mod tests {
     fn omits_secure_attribute_when_disabled() {
         let header = SessionCookie::new(false).issue(&token(), Duration::from_secs(60));
 
-        assert!(header.to_str().unwrap().starts_with("escarp_session="));
+        assert!(header.to_str().unwrap().starts_with("rhemon_session="));
         assert!(!header.to_str().unwrap().contains("Secure"));
         assert!(header.to_str().unwrap().contains("HttpOnly"));
     }
@@ -101,7 +101,7 @@ mod tests {
 
         assert_eq!(
             header,
-            "__Host-escarp_session=; Path=/; Max-Age=0; HttpOnly; SameSite=Lax; Secure"
+            "__Host-rhemon_session=; Path=/; Max-Age=0; HttpOnly; SameSite=Lax; Secure"
         );
     }
 
@@ -110,7 +110,7 @@ mod tests {
         let cookie = SessionCookie::new(true);
         let headers = cookie_headers(&[
             "theme=dark",
-            &format!("lang=en; __Host-escarp_session={}", "ab".repeat(32)),
+            &format!("lang=en; __Host-rhemon_session={}", "ab".repeat(32)),
         ]);
 
         assert_eq!(cookie.read(&headers).unwrap().as_str(), "ab".repeat(32));
@@ -119,7 +119,7 @@ mod tests {
     #[test]
     fn reads_the_session_token_next_to_non_ascii_cookies() {
         let cookie = SessionCookie::new(true);
-        let mut value = b"note=caf\xe9; __Host-escarp_session=".to_vec();
+        let mut value = b"note=caf\xe9; __Host-rhemon_session=".to_vec();
         value.extend_from_slice("ab".repeat(32).as_bytes());
         let mut headers = HeaderMap::new();
         headers.append(COOKIE, HeaderValue::from_bytes(&value).unwrap());
@@ -130,8 +130,8 @@ mod tests {
     #[test]
     fn ignores_malformed_and_foreign_cookies() {
         let cookie = SessionCookie::new(true);
-        let insecure_name = cookie_headers(&[&format!("escarp_session={}", "ab".repeat(32))]);
-        let malformed = cookie_headers(&["__Host-escarp_session=not-a-token"]);
+        let insecure_name = cookie_headers(&[&format!("rhemon_session={}", "ab".repeat(32))]);
+        let malformed = cookie_headers(&["__Host-rhemon_session=not-a-token"]);
 
         assert!(cookie.read(&insecure_name).is_none());
         assert!(cookie.read(&malformed).is_none());

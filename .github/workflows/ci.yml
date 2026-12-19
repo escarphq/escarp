@@ -20,13 +20,13 @@ jobs:
       postgres:
         image: postgres:18-alpine
         env:
-          POSTGRES_USER: escarp
-          POSTGRES_PASSWORD: escarp
-          POSTGRES_DB: escarp
+          POSTGRES_USER: rhemon
+          POSTGRES_PASSWORD: rhemon
+          POSTGRES_DB: rhemon
         ports:
           - 5432:5432
         options: >-
-          --health-cmd "pg_isready --username=escarp --dbname=escarp"
+          --health-cmd "pg_isready --username=rhemon --dbname=rhemon"
           --health-interval 5s
           --health-timeout 5s
           --health-retries 10
@@ -60,14 +60,14 @@ jobs:
 
       - name: Test
         env:
-          DATABASE_URL: postgres://escarp:escarp@localhost:5432/escarp
-          ESCARP_OPENSEARCH_URL: http://localhost:9200
+          DATABASE_URL: postgres://rhemon:rhemon@localhost:5432/rhemon
+          RHEMON_OPENSEARCH_URL: http://localhost:9200
         run: cargo test --locked
 
       - name: Smoke test against PostgreSQL
         env:
-          DATABASE_URL: postgres://escarp:escarp@localhost:5432/escarp
-          ESCARP_API_BIND_ADDRESS: 127.0.0.1:8080
+          DATABASE_URL: postgres://rhemon:rhemon@localhost:5432/rhemon
+          RHEMON_API_BIND_ADDRESS: 127.0.0.1:8080
         run: |
           cargo build --locked --package escarp_api
           ./target/debug/escarp_api &
@@ -116,4 +116,6 @@ jobs:
       - uses: docker/setup-buildx-action@f87e5991a6d7451dcb8d9637bfbc97413f497069 # v4.4.1
 
       - name: Build images
-        run: docker compose build
+        run: |
+          cp .env.example .env
+          docker compose build

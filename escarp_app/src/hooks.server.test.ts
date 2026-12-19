@@ -5,7 +5,7 @@ import { runInNewContext } from 'node:vm';
 import type { RequestEvent } from '@sveltejs/kit';
 import { describe, expect, it, vi } from 'vitest';
 
-vi.mock('$app/env/private', () => ({ ESCARP_API_URL: 'http://api.internal:8080' }));
+vi.mock('$app/env/private', () => ({ RHEMON_API_URL: 'http://api.internal:8080' }));
 
 const { handleFetch } = await import('./hooks.server.ts');
 
@@ -26,7 +26,7 @@ function createBrowserRequest(path: string, method = 'GET'): Request {
 		headers: {
 			accept: 'application/json',
 			'accept-language': 'de',
-			cookie: '__Host-escarp_session=secret; rhemon-locale=de',
+			cookie: '__Host-rhemon_session=secret; rhemon-locale=de',
 			authorization: 'Bearer secret',
 			'x-csrf-token': 'secret'
 		}

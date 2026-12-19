@@ -183,8 +183,8 @@ async fn publish(
 }
 
 fn engine_url() -> Url {
-    std::env::var("ESCARP_OPENSEARCH_URL")
-        .expect("ESCARP_OPENSEARCH_URL must be set to run the search tests")
+    std::env::var("RHEMON_OPENSEARCH_URL")
+        .expect("RHEMON_OPENSEARCH_URL must be set to run the search tests")
         .parse()
         .unwrap()
 }

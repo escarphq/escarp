@@ -165,6 +165,8 @@ async fn run_rebuild_search_index(config: Config) -> Result<(), StartupError> {
 }
 
 async fn run(config: Config) -> Result<(), StartupError> {
+    let media_storage =
+        MediaStorage::from_config(&config.media_storage).map_err(StartupError::MediaStorage)?;
     let db = connect(&config).await?;
 
     let mailer = Mailer::from_config(&config.mail).map_err(StartupError::Mail)?;
@@ -191,8 +193,6 @@ async fn run(config: Config) -> Result<(), StartupError> {
         config.sessions.cleanup_interval,
     ));
 
-    let media_storage =
-        MediaStorage::from_config(&config.media_storage).map_err(StartupError::MediaStorage)?;
     let media_state = Arc::new(MediaState::new(media_storage, &config.media));
     let media_processing = tokio::spawn(media::run_media_processing(
         db.clone(),
