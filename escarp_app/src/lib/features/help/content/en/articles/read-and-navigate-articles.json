@@ -1,7 +1,7 @@
 {
 	"slug": "read-and-navigate-articles",
 	"category": "reading-discovering",
-	"related": ["image-credits", "what-is-escarp"],
+	"related": ["image-credits", "what-is-rhemon"],
 	"updated_at": "2026-12-19T00:00:00Z",
 	"document": {
 		"schema": 1,
@@ -260,7 +260,7 @@
 					{
 						"content": [
 							{
-								"text": "Choose a light or dark theme at the bottom of any page, or let Escarp follow your system setting. You can also choose the language of menus, forms and the Help Center there. Articles keep their own language. Both choices apply to the browser you are using.",
+								"text": "Choose a light or dark theme at the bottom of any page, or let Rhemon follow your system setting. You can also choose the language of menus, forms and the Help Center there. Articles keep their own language. Both choices apply to the browser you are using.",
 								"type": "text"
 							}
 						],

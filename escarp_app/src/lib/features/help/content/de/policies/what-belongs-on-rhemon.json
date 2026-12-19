@@ -1,5 +1,5 @@
 {
-	"slug": "what-belongs-on-escarp",
+	"slug": "what-belongs-on-rhemon",
 	"status": "draft",
 	"updated_at": "2026-12-18T00:00:00Z",
 	"document": {
@@ -19,7 +19,7 @@
 			"01a28e00-0099-7ca8-8ec0-938dcd0e8af4": {
 				"content": [
 					{
-						"text": "Was auf Escarp gehört",
+						"text": "Was auf Rhemon gehört",
 						"type": "text"
 					}
 				],
@@ -30,7 +30,7 @@
 					{
 						"content": [
 							{
-								"text": "Escarp hat Platz für jedes Thema, das sich dokumentieren lässt, ob es nun weithin bekannt ist oder nicht.",
+								"text": "Rhemon hat Platz für jedes Thema, das sich dokumentieren lässt, ob es nun weithin bekannt ist oder nicht.",
 								"type": "text"
 							}
 						],

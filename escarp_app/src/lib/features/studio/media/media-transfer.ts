@@ -2,7 +2,7 @@
 
 import type { AssetId } from '#lib/features/documents/types.ts';
 
-const MEDIA_TYPE = 'application/x-escarp-media';
+const MEDIA_TYPE = 'application/x-rhemon-media';
 const FILES_TYPE = 'Files';
 
 export type TransferKind = 'files' | 'media';

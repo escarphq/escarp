@@ -50,8 +50,8 @@ export interface LibraryGroup {
 }
 
 const LATER_SCHEMA = 'arrive with a later document schema.';
-const VIDEO_REASON = 'Escarp cannot store video yet.';
-const AUDIO_REASON = 'Escarp cannot store audio yet.';
+const VIDEO_REASON = 'Rhemon cannot store video yet.';
+const AUDIO_REASON = 'Rhemon cannot store audio yet.';
 const GROUP_REASON = 'Select elements on the canvas and group them.';
 const COLUMNS_REASON = 'Select elements on the canvas and add an auto layout.';
 const CONTAINER_REASON = `Backgrounds and padding for groups ${LATER_SCHEMA}`;

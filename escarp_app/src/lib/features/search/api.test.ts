@@ -29,7 +29,7 @@ describe('searchArticles', () => {
 		const result = await search(fetch, 'a+b/c=');
 
 		const [path, request] = fetch.mock.calls[0];
-		const url = new URL(path as string, 'https://escarp.example');
+		const url = new URL(path as string, 'https://rhemon.example');
 		expect(url.pathname).toBe('/api/v1/search');
 		expect(Object.fromEntries(url.searchParams)).toEqual({
 			q: 'granite & “ice”',

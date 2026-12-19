@@ -44,9 +44,9 @@ export const HELP_CATEGORIES = {
 		description: m.help_topic_writing_editing_text,
 		icon: PenLine
 	},
-	'escarp-studio': {
-		title: m.help_topic_escarp_studio,
-		description: m.help_topic_escarp_studio_text,
+	studio: {
+		title: m.help_topic_studio,
+		description: m.help_topic_studio_text,
 		icon: PenTool
 	},
 	'media-licensing': {
@@ -69,9 +69,9 @@ export const HELP_CATEGORIES = {
 		description: m.help_topic_policies_guidelines_text,
 		icon: ScrollText
 	},
-	'escarp-summit': {
-		title: m.help_topic_escarp_summit,
-		description: m.help_topic_escarp_summit_text,
+	summit: {
+		title: m.help_topic_summit,
+		description: m.help_topic_summit_text,
 		icon: MountainSnow
 	},
 	developers: {

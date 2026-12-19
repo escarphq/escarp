@@ -31,13 +31,13 @@ export interface ReleaseBlocker {
 
 const PROCESSING_FAILURES: Readonly<Record<string, string>> = {
 	invalid_image: 'The file is damaged or is not a valid image.',
-	image_too_large: 'The image has more pixels than Escarp accepts.',
-	processing_failed: 'Escarp could not process the image.'
+	image_too_large: 'The image has more pixels than Rhemon accepts.',
+	processing_failed: 'Rhemon could not process the image.'
 };
 
 const REMOVED: MediaCondition = {
 	label: 'Removed',
-	detail: 'This image was removed from Escarp and is not delivered any longer.',
+	detail: 'This image was removed from Rhemon and is not delivered any longer.',
 	tone: 'danger'
 };
 
@@ -80,7 +80,7 @@ export function describeCondition(media: LibraryMedia): MediaCondition {
 		case 'processing':
 			return {
 				label: 'Processing',
-				detail: 'Escarp is preparing the image. This usually takes a few seconds.',
+				detail: 'Rhemon is preparing the image. This usually takes a few seconds.',
 				tone: 'progress'
 			};
 		case 'ready':

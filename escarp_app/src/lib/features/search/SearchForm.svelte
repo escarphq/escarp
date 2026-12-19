@@ -22,7 +22,7 @@
 		variant = 'compact',
 		action = resolve('/search'),
 		value = '',
-		label = m.common_search_escarp(),
+		label = m.common_search_site(),
 		landmarkLabel = m.navigation_search()
 	}: Props = $props();
 

@@ -36,7 +36,7 @@
 	<link rel="canonical" href={canonicalUrl} />
 	<meta name="description" content={description} />
 	<meta property="og:type" content="profile" />
-	<meta property="og:site_name" content="Escarp" />
+	<meta property="og:site_name" content="Rhemon" />
 	<meta property="og:title" content={title} />
 	<meta property="og:description" content={description} />
 	<meta property="og:url" content={canonicalUrl} />

@@ -12,7 +12,7 @@ describe('readArticleReference', () => {
 	});
 
 	it('reads the article from reader and Studio addresses', () => {
-		expect(readArticleReference('https://escarp.example/articles/lake-baikal')).toBe('lake-baikal');
+		expect(readArticleReference('https://rhemon.example/articles/lake-baikal')).toBe('lake-baikal');
 		expect(readArticleReference('/articles/granite/history')).toBe('granite');
 		expect(readArticleReference('http://localhost:5173/studio/granite?x=1')).toBe('granite');
 	});
@@ -20,6 +20,6 @@ describe('readArticleReference', () => {
 	it('rejects input that names no article', () => {
 		expect(readArticleReference('')).toBeUndefined();
 		expect(readArticleReference('two words')).toBeUndefined();
-		expect(readArticleReference('https://escarp.example/search?q=granite')).toBeUndefined();
+		expect(readArticleReference('https://rhemon.example/search?q=granite')).toBeUndefined();
 	});
 });

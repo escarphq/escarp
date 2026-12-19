@@ -2,7 +2,7 @@
 
 export type StudioTheme = 'dark' | 'light';
 
-const THEME_STORAGE_KEY = 'escarp-studio-theme';
+const THEME_STORAGE_KEY = 'rhemon-studio-theme';
 
 export function readStoredTheme(): StudioTheme {
 	try {

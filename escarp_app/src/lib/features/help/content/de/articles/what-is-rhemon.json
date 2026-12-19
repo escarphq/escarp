@@ -1,5 +1,5 @@
 {
-	"slug": "what-is-escarp",
+	"slug": "what-is-rhemon",
 	"category": "getting-started",
 	"related": ["create-an-account", "read-and-navigate-articles"],
 	"updated_at": "2026-12-19T00:00:00Z",
@@ -20,7 +20,7 @@
 			"01a28e00-0002-7448-91d9-c96408bae0b6": {
 				"content": [
 					{
-						"text": "What Escarp is",
+						"text": "Was Rhemon ist",
 						"type": "text"
 					}
 				],
@@ -31,7 +31,7 @@
 					{
 						"content": [
 							{
-								"text": "Escarp is an independent, open-source encyclopedia for every subject that can be documented.",
+								"text": "Rhemon ist eine unabhängige, quelloffene Enzyklopädie für jedes Thema, das sich dokumentieren lässt.",
 								"type": "text"
 							}
 						],
@@ -51,7 +51,7 @@
 			"01a28e00-0006-7e3b-9a75-3338c37832bf": {
 				"content": [
 					{
-						"text": "What belongs here",
+						"text": "Was hierher gehört",
 						"type": "text"
 					}
 				],
@@ -62,7 +62,7 @@
 					{
 						"content": [
 							{
-								"text": "Escarp does not ask whether a subject is notable enough, only whether it can be described accurately and backed by sources. It does not matter if a subject is popular, commercially successful or widely known.",
+								"text": "Rhemon fragt nicht, ob ein Thema relevant genug ist, sondern nur, ob es sich zutreffend beschreiben und mit Quellen belegen lässt. Es spielt keine Rolle, ob ein Thema beliebt, kommerziell erfolgreich oder weithin bekannt ist.",
 								"type": "text"
 							}
 						],
@@ -82,7 +82,7 @@
 			"01a28e00-000a-7430-9dab-cf5dc433f68c": {
 				"content": [
 					{
-						"text": "Reading and contributing",
+						"text": "Lesen und mitmachen",
 						"type": "text"
 					}
 				],
@@ -93,7 +93,7 @@
 					{
 						"content": [
 							{
-								"text": "Reading needs no account, and there is no advertising.",
+								"text": "Zum Lesen brauchst du kein Konto, und es gibt keine Werbung.",
 								"type": "text"
 							}
 						],
@@ -103,7 +103,7 @@
 					{
 						"content": [
 							{
-								"text": "Edits are published immediately. Every published version stays in the revision history, so you can always see how an article has changed.",
+								"text": "Bearbeitungen werden sofort veröffentlicht. Jede veröffentlichte Version bleibt in der Versionsgeschichte, sodass du immer sehen kannst, wie sich ein Artikel verändert hat.",
 								"type": "text"
 							}
 						],
@@ -123,7 +123,7 @@
 			"01a28e00-000f-75ef-ae0c-fb0a50482b92": {
 				"content": [
 					{
-						"text": "What you can do today",
+						"text": "Was du heute tun kannst",
 						"type": "text"
 					}
 				],
@@ -134,7 +134,7 @@
 					{
 						"content": [
 							{
-								"text": "Escarp is in early development. In the web application you can currently:",
+								"text": "Rhemon ist in einer frühen Entwicklungsphase. In der Webanwendung kannst du derzeit:",
 								"type": "text"
 							}
 						],
@@ -147,7 +147,7 @@
 							{
 								"content": [
 									{
-										"text": "read published articles and their revision history,",
+										"text": "veröffentlichte Artikel und ihre Versionsgeschichte lesen,",
 										"type": "text"
 									}
 								],
@@ -156,7 +156,7 @@
 							{
 								"content": [
 									{
-										"text": "search the titles and text of all articles,",
+										"text": "die Titel und Texte aller Artikel durchsuchen,",
 										"type": "text"
 									}
 								],
@@ -165,7 +165,7 @@
 							{
 								"content": [
 									{
-										"text": "open a random article or the most recently updated ones,",
+										"text": "einen zufälligen Artikel oder die zuletzt aktualisierten öffnen,",
 										"type": "text"
 									}
 								],
@@ -174,7 +174,7 @@
 							{
 								"content": [
 									{
-										"text": "create an account and manage it in your settings.",
+										"text": "ein Konto erstellen und in den Einstellungen verwalten.",
 										"type": "text"
 									}
 								],
@@ -187,7 +187,7 @@
 					{
 						"content": [
 							{
-								"text": "Writing articles in the browser is not available yet.",
+								"text": "Artikel im Browser zu schreiben ist noch nicht möglich.",
 								"type": "text"
 							}
 						],

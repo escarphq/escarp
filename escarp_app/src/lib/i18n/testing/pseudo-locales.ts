@@ -25,7 +25,7 @@ export function pseudoTranslate(locale: PseudoLocale, text: string): string {
 }
 
 export async function compilePseudoLocales(): Promise<PseudoLocaleModules> {
-	const directory = await mkdtemp(path.join(tmpdir(), 'escarp-pseudo-locales-'));
+	const directory = await mkdtemp(path.join(tmpdir(), 'rhemon-pseudo-locales-'));
 	const project = path.join(directory, 'project.inlang');
 	const outdir = path.join(directory, 'paraglide');
 	await mkdir(project);

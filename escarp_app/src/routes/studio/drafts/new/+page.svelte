@@ -7,7 +7,7 @@
 </script>
 
 <svelte:head>
-	<title>New article · Studio · Escarp</title>
+	<title>New article · Studio · Rhemon</title>
 </svelte:head>
 
 {#key data.id}

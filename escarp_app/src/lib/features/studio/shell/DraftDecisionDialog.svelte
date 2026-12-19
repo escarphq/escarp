@@ -47,7 +47,7 @@
 <Dialog title={description.label} {locked} onclose={() => (session.draftDecisionOpen = false)}>
 	{#if pause.kind === 'conflict'}
 		<p>
-			This draft was changed in another tab or on another device. The version saved on Escarp is
+			This draft was changed in another tab or on another device. The version saved on Rhemon is
 			from {formatRevisionTimestamp(pause.draft.updatedAt)}. Nothing was overwritten.
 		</p>
 		<ul>

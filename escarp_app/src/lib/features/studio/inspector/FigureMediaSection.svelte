@@ -25,7 +25,7 @@
 	);
 	const missingText = $derived.by(() => {
 		if (entry === undefined || entry.kind === 'loading') return 'Loading image…';
-		if (entry.kind === 'removed') return 'This image was removed from Escarp.';
+		if (entry.kind === 'removed') return 'This image was removed from Rhemon.';
 		return entry.kind === 'missing'
 			? 'This image does not exist or is not available to you.'
 			: 'The image could not be loaded.';

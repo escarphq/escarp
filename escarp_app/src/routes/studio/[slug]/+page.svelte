@@ -7,7 +7,7 @@
 </script>
 
 <svelte:head>
-	<title>Studio · Escarp</title>
+	<title>Studio · Rhemon</title>
 </svelte:head>
 
 {#key data.article.revision.id}

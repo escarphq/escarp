@@ -97,9 +97,9 @@ describe('toPlainText', () => {
 		expect(
 			toPlainText([
 				{ type: 'text', text: '  The ' },
-				{ type: 'text', text: 'Escarp' },
+				{ type: 'text', text: 'Rhemon' },
 				{ type: 'text', text: ' Project ' }
 			])
-		).toBe('The Escarp Project');
+		).toBe('The Rhemon Project');
 	});
 });
