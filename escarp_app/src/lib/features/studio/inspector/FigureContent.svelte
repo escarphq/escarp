@@ -1,12 +1,12 @@
 <!-- SPDX-License-Identifier: AGPL-3.0-only -->
 <script lang="ts">
-	import { toPlainText } from '#lib/features/documents/content.ts';
 	import type { DocumentNode, NodeId } from '#lib/features/documents/types.ts';
 	import { getStudioSession } from '../session/studio-session.svelte.ts';
 	import PanelSection from '../ui/PanelSection.svelte';
-	import PropertyList from '../ui/PropertyList.svelte';
 	import TextField from '../ui/TextField.svelte';
 	import Toggle from '../ui/Toggle.svelte';
+	import CaptionSection from './CaptionSection.svelte';
+	import FigureMediaSection from './FigureMediaSection.svelte';
 	import { setFigureAlt, setFigureDecorative } from './inspector-actions.ts';
 
 	interface Props {
@@ -16,18 +16,13 @@
 
 	let { id, node }: Props = $props();
 
-	const session = getStudioSession();
-	const { editor } = session;
+	const { editor } = getStudioSession();
 
 	const ALT_MAX_LENGTH = 1000;
 	const DECORATIVE_REASON = 'Decorative figures have no alternative text.';
 
 	const alt = $derived(typeof node.alt === 'string' ? node.alt : '');
 	const decorative = $derived(node.decorative === true);
-	const caption = $derived(toPlainText(node.caption));
-	const media = $derived(
-		typeof node.media === 'string' ? session.resolveMedia(node.media) : undefined
-	);
 	const status = $derived.by(() => {
 		if (decorative) return { label: 'Decorative, skipped by screen readers', tone: 'muted' };
 		if (alt.trim() === '') return { label: 'Missing alternative text', tone: 'missing' };
@@ -57,23 +52,8 @@
 	/>
 </PanelSection>
 
-<PanelSection title="Caption">
-	<p class={['caption', { empty: caption === '' }]}>{caption || 'No caption'}</p>
-	<p class="note">Read-only preview. Caption editing arrives with the text editor.</p>
-</PanelSection>
-
-<PanelSection title="Credit">
-	{#if media}
-		<PropertyList
-			properties={[
-				{ label: 'Author', value: media.credit.author },
-				{ label: 'License', value: media.credit.license }
-			]}
-		/>
-	{:else}
-		<p class="note">This media asset is not available in Studio.</p>
-	{/if}
-</PanelSection>
+<CaptionSection {id} {node} />
+<FigureMediaSection {node} />
 
 <style>
 	.status {
@@ -119,24 +99,5 @@
 	.toggle-label {
 		color: var(--studio-text-muted);
 		font-size: var(--studio-font-size-sm);
-	}
-
-	.caption {
-		padding: var(--studio-gap-3) var(--studio-gap-4);
-		border-radius: var(--studio-radius);
-		background-color: var(--studio-field);
-		color: var(--studio-text-muted);
-		line-height: var(--line-height-snug);
-		overflow-wrap: anywhere;
-	}
-
-	.caption.empty {
-		color: var(--studio-text-subtle);
-	}
-
-	.note {
-		color: var(--studio-text-subtle);
-		font-size: var(--studio-font-size-sm);
-		line-height: var(--line-height-snug);
 	}
 </style>

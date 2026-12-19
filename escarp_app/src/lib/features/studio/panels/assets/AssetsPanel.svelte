@@ -1,93 +1,66 @@
 <!-- SPDX-License-Identifier: AGPL-3.0-only -->
 <script lang="ts">
-	import Plus from '@lucide/svelte/icons/plus';
-	import Upload from '@lucide/svelte/icons/upload';
-	import { getStudioSession } from '../../session/studio-session.svelte.ts';
-	import { MEDIA_REASON } from '../../session/tools.ts';
-	import IconButton from '../../ui/IconButton.svelte';
-	import PanelSection from '../../ui/PanelSection.svelte';
-	import { listFigureAssets, listSourceEntries } from './assets.ts';
-	import MediaRow from './MediaRow.svelte';
-	import SourceRow from './SourceRow.svelte';
+	import type { AssetId } from '#lib/features/documents/types.ts';
+	import { getStudioSession, type AssetsView } from '../../session/studio-session.svelte.ts';
+	import Segmented from '../../ui/Segmented.svelte';
+	import DocumentAssets from './DocumentAssets.svelte';
+	import MediaDetails from './library/MediaDetails.svelte';
+	import MediaLibrary from './library/MediaLibrary.svelte';
 
-	const SOURCE_EDITING_REASON = 'Editing sources arrives with the source editor.';
+	const VIEWS: readonly { value: AssetsView; label: string }[] = [
+		{ value: 'document', label: 'Document' },
+		{ value: 'own', label: 'Your media' },
+		{ value: 'public', label: 'Public' }
+	];
 
 	const session = getStudioSession();
-	const { editor } = session;
 
-	const figures = $derived(listFigureAssets(editor.document, editor.tree));
-	const sources = $derived(listSourceEntries(editor.document, editor.tree));
+	let returnTo = $state<AssetId | undefined>();
+
+	function closeDetails(id: AssetId) {
+		returnTo = id;
+		session.openMediaId = undefined;
+	}
+
+	function changeView(view: AssetsView) {
+		returnTo = undefined;
+		session.assetsView = view;
+	}
 </script>
 
-<div class="assets-panel">
-	<PanelSection title="Media">
-		{#snippet actions()}
-			<span class="count">{figures.length}</span>
-			<IconButton icon={Upload} label="Upload media" size="sm" disabled reason={MEDIA_REASON} />
-		{/snippet}
-		{#if figures.length === 0}
-			<p class="empty">No media in this document.</p>
-		{:else}
-			<ul class="list">
-				{#each figures as figure (figure.id)}
-					<MediaRow
-						{figure}
-						selected={editor.selectedIds.includes(figure.id)}
-						selectable={editor.can(figure.id, 'select')}
-						onselect={() => editor.selection.replace([figure.id])}
-						onhover={(hovered) => (editor.hoveredId = hovered ? figure.id : undefined)}
-					/>
-				{/each}
-			</ul>
-		{/if}
-	</PanelSection>
-	<PanelSection title="Sources">
-		{#snippet actions()}
-			<span class="count">{sources.length}</span>
-			<IconButton
-				icon={Plus}
-				label="Add source"
-				size="sm"
-				disabled
-				reason={SOURCE_EDITING_REASON}
+{#if session.openMediaId !== undefined}
+	{@const id = session.openMediaId}
+	{#key id}
+		<MediaDetails {id} onback={() => closeDetails(id)} />
+	{/key}
+{:else}
+	<div class="assets-panel">
+		<div class="views">
+			<Segmented
+				label="Show"
+				options={VIEWS}
+				value={session.assetsView}
+				onchange={(view: AssetsView) => changeView(view)}
 			/>
-		{/snippet}
-		{#if sources.length === 0}
-			<p class="empty">No sources yet.</p>
+		</div>
+		{#if session.assetsView === 'document'}
+			<DocumentAssets />
 		{:else}
-			<ul class="list">
-				{#each sources as source (source.id)}
-					<SourceRow {source} />
-				{/each}
-			</ul>
+			{#key session.assetsView}
+				<MediaLibrary owned={session.assetsView === 'own'} {returnTo} />
+			{/key}
 		{/if}
-	</PanelSection>
-</div>
+	</div>
+{/if}
 
 <style>
 	.assets-panel {
-		block-size: 100%;
-		overflow-y: auto;
-	}
-
-	.count {
-		align-self: center;
-		min-inline-size: var(--studio-icon-size-sm);
-		color: var(--studio-text-subtle);
-		font-size: var(--studio-font-size-sm);
-		text-align: end;
-	}
-
-	.list {
 		display: grid;
-		margin: 0 calc(var(--studio-gap-2) - var(--studio-gap-5));
-		padding: 0;
-		list-style: none;
+		grid-template-rows: auto minmax(0, 1fr);
+		block-size: 100%;
 	}
 
-	.empty {
-		padding-inline: var(--studio-gap-4);
-		color: var(--studio-text-subtle);
-		font-size: var(--studio-font-size-sm);
+	.views {
+		padding: var(--studio-gap-4);
 	}
 </style>

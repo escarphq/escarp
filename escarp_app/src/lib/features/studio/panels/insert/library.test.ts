@@ -68,7 +68,7 @@ describe('library presentation', () => {
 			.filter((item) => !isPlanned(item))
 			.map((item) => item.id);
 
-		expect(available).toEqual(['heading', 'rectangle', 'ellipse']);
+		expect(available).toEqual(['heading', 'rectangle', 'ellipse', 'image']);
 	});
 });
 

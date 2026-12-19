@@ -1,5 +1,6 @@
 <!-- SPDX-License-Identifier: AGPL-3.0-only -->
 <script lang="ts">
+	import { onMount } from 'svelte';
 	import { goto } from '$app/navigation';
 	import { resolve } from '$app/paths';
 	import type { ApiFailure } from '#lib/api/client.ts';
@@ -12,6 +13,7 @@
 		type DocumentProblem
 	} from '../drafts/messages.ts';
 	import { findSlugProblem, suggestSlug } from '../drafts/slug.ts';
+	import { listPublishBlockers } from '../media/publish-blockers.ts';
 	import { getStudioSession } from '../session/studio-session.svelte.ts';
 	import ActionButton from '../ui/ActionButton.svelte';
 	import Dialog from '../ui/Dialog.svelte';
@@ -30,7 +32,7 @@
 	const MAX_SUMMARY_LENGTH = 500;
 
 	const session = getStudioSession();
-	const { sync } = session;
+	const { editor, media, sync } = session;
 	const formId = $props.id();
 
 	let dialog: HTMLDialogElement | undefined = $state();
@@ -44,7 +46,12 @@
 	let summary = $state(sync.unconfirmedSummary ?? '');
 	let busy = $state(false);
 
+	const blockers = $derived(
+		listPublishBlockers(editor.document, editor.tree.order, (id) => media.store.find(id))
+	);
 	const isNew = $derived(sync.target.kind === 'new');
+
+	onMount(() => void media.refreshDocument());
 
 	function describeRejected(failure: ApiFailure): View {
 		const problem = describeRejection(session.readCurrentDocument(), failure);
@@ -62,7 +69,14 @@
 			sync.setSlug(slug);
 		}
 		busy = true;
+		await media.refreshDocument();
+		if (blockers.length > 0) {
+			busy = false;
+			view = { kind: 'form' };
+			return;
+		}
 		const outcome = await sync.publish(summary.trim());
+		if (outcome.kind === 'failed') await media.refreshDocument();
 		busy = false;
 		switch (outcome.kind) {
 			case 'incomplete':
@@ -80,7 +94,7 @@
 					view = { kind: 'form' };
 					return;
 				}
-				view = describeRejected(outcome.failure);
+				view = blockers.length > 0 ? { kind: 'form' } : describeRejected(outcome.failure);
 				return;
 			default:
 				view = outcome;
@@ -180,6 +194,37 @@
 		{:else if view.kind === 'failed'}
 			<p role="alert" class="notice">Nothing was published. {view.message}</p>
 		{/if}
+		{#if blockers.length > 0}
+			<div role="status" class="notice">
+				<p>Some images cannot be published yet:</p>
+				<ul>
+					{#each blockers as blocker (blocker.mediaId)}
+						<li>
+							<span>{blocker.message}</span>
+							<span class="item-actions">
+								<ActionButton disabled={busy} onclick={() => show(blocker.nodeId)}>
+									Show
+								</ActionButton>
+								{#if blocker.releasable}
+									<ActionButton
+										disabled={busy}
+										onclick={() =>
+											(session.mediaDialog = { kind: 'release', mediaId: blocker.mediaId })}
+									>
+										Release…
+									</ActionButton>
+								{/if}
+							</span>
+						</li>
+					{/each}
+				</ul>
+			</div>
+		{/if}
+		{#if session.canvasUploads.pending.length > 0}
+			<p role="status" class="notice">
+				Images that are still being uploaded are not part of the document yet.
+			</p>
+		{/if}
 		<form
 			id={formId}
 			onsubmit={(event) => {
@@ -259,6 +304,12 @@
 		padding: 0;
 		overflow-y: auto;
 		list-style: none;
+	}
+
+	.item-actions {
+		display: flex;
+		flex: none;
+		gap: var(--studio-gap-3);
 	}
 
 	li {

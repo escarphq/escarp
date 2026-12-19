@@ -61,11 +61,12 @@ describe('listFigureAssets', () => {
 		expect(listFigureAssets(document, tree)).toEqual([
 			{
 				id: 'photo',
+				media: 'asset',
 				label: 'A slab of red granite',
 				caption: 'Weathered granite',
 				decorative: false
 			},
-			{ id: 'ornament', label: 'Decorative figure', caption: '', decorative: true }
+			{ id: 'ornament', media: 'asset', label: 'Decorative figure', caption: '', decorative: true }
 		]);
 	});
 });

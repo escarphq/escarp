@@ -2,7 +2,7 @@
 
 import { canonicalizeFrame } from '#lib/features/documents/layout.ts';
 import { setFrame, setNodeField, type Operation } from '#lib/features/documents/operations.ts';
-import type { Frame, NodeId } from '#lib/features/documents/types.ts';
+import type { AssetId, Frame, NodeId } from '#lib/features/documents/types.ts';
 import { collectMovableFrames } from '../canvas/actions.ts';
 import type { CanvasEditor } from '../canvas/canvas-editor.svelte.ts';
 import { boundingRect, normalizeRotation, type Point, type Rect } from '../canvas/geometry.ts';
@@ -136,6 +136,16 @@ export function setFigureAlt(editor: CanvasEditor, id: NodeId, alt: string) {
 	editor.store.commit({
 		label: 'Change alternative text',
 		operations: [setNodeField(id, 'alt', alt)]
+	});
+}
+
+export function replaceFigureMedia(editor: CanvasEditor, id: NodeId, media: AssetId) {
+	const node = editor.document.nodes[id];
+	if (node?.type !== 'figure' || node.media === media) return;
+	const description = node.decorative === true ? [] : [setNodeField(id, 'alt', '')];
+	editor.store.commit({
+		label: 'Replace image',
+		operations: [setNodeField(id, 'media', media), ...description]
 	});
 }
 

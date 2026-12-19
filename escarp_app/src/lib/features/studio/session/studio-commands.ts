@@ -159,11 +159,17 @@ function describePublishBlocker(sync: DraftSync): string {
 function createDocumentCommands(session: StudioSession): Command[] {
 	return [
 		{
+			id: 'insert-image',
+			label: 'Insert image',
+			isAvailable: () => true,
+			run: () => session.openMediaLibrary()
+		},
+		{
 			id: 'edit-text',
 			label: 'Edit text',
 			shortcuts: [{ key: 'enter' }],
 			isAvailable: () => findEditableText(session) !== undefined,
-			unavailableReason: () => 'Select one heading or text element.',
+			unavailableReason: () => 'Select one heading, text or image.',
 			run: () => {
 				const id = findEditableText(session);
 				if (id !== undefined) session.startTextEdit(id);

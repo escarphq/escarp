@@ -2,6 +2,7 @@
 <script lang="ts">
 	import type { DocumentNode } from '#lib/features/documents/types.ts';
 	import { getStudioSession } from '../session/studio-session.svelte.ts';
+	import ActionButton from '../ui/ActionButton.svelte';
 	import PanelSection from '../ui/PanelSection.svelte';
 	import PropertyList from '../ui/PropertyList.svelte';
 	import { formatAspectRatio } from './media-size.ts';
@@ -15,7 +16,7 @@
 	const session = getStudioSession();
 
 	const media = $derived(
-		typeof node.media === 'string' ? session.resolveMedia(node.media) : undefined
+		typeof node.media === 'string' ? session.media.store.resolve(node.media) : undefined
 	);
 	const ratio = $derived(media ? formatAspectRatio(media.width, media.height) : undefined);
 </script>
@@ -29,8 +30,9 @@
 			]}
 		/>
 	{:else}
-		<p class="note">This media asset is not available in Studio.</p>
+		<p class="note">The image is not available. The Content tab explains why.</p>
 	{/if}
+	<ActionButton onclick={() => session.openMediaLibrary()}>Replace image…</ActionButton>
 </PanelSection>
 
 <style>

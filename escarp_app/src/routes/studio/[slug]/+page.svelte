@@ -11,8 +11,5 @@
 </svelte:head>
 
 {#key data.article.revision.id}
-	<StudioLoader
-		target={{ kind: 'article', article: data.article }}
-		resolveMedia={() => undefined}
-	/>
+	<StudioLoader target={{ kind: 'article', article: data.article }} />
 {/key}

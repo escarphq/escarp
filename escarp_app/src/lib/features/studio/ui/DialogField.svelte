@@ -1,32 +1,50 @@
 <!-- SPDX-License-Identifier: AGPL-3.0-only -->
 <script lang="ts">
-	import type { HTMLInputAttributes } from 'svelte/elements';
+	import type { FullAutoFill, HTMLInputAttributes } from 'svelte/elements';
 
-	interface Props extends Omit<HTMLInputAttributes, 'value' | 'class'> {
+	interface Props extends Pick<
+		HTMLInputAttributes,
+		'type' | 'placeholder' | 'maxlength' | 'disabled' | 'autofocus'
+	> {
 		label: string;
 		value: string;
+		multiline?: boolean;
 		hint?: string;
 		error?: string;
+		oninput?: () => void;
+		onblur?: () => void;
 	}
 
-	let { label, value = $bindable(), hint, error, ...rest }: Props = $props();
+	const AUTOCOMPLETE: FullAutoFill = 'off';
+
+	let {
+		label,
+		value = $bindable(),
+		multiline = false,
+		type = 'text',
+		hint,
+		error,
+		...rest
+	}: Props = $props();
 
 	const id = $props.id();
 	const description = $derived(error ?? hint);
+	const attributes = $derived({
+		id,
+		autocomplete: AUTOCOMPLETE,
+		'aria-invalid': error !== undefined,
+		'aria-describedby': description ? `${id}-hint` : undefined,
+		...rest
+	});
 </script>
 
 <div class="field">
 	<label for={id}>{label}</label>
-	<input
-		{id}
-		type="text"
-		autocomplete="off"
-		spellcheck="false"
-		aria-invalid={error !== undefined}
-		aria-describedby={description ? `${id}-hint` : undefined}
-		bind:value
-		{...rest}
-	/>
+	{#if multiline}
+		<textarea rows="3" bind:value {...attributes}></textarea>
+	{:else}
+		<input {type} spellcheck="false" bind:value {...attributes} />
+	{/if}
 	{#if description}
 		<p id="{id}-hint" class={['hint', { error: error !== undefined }]}>{description}</p>
 	{/if}
@@ -43,8 +61,9 @@
 		font-size: var(--studio-font-size-sm);
 	}
 
-	input {
-		block-size: var(--studio-control-height);
+	input,
+	textarea {
+		min-inline-size: 0;
 		padding-inline: var(--studio-gap-4);
 		border: 1px solid transparent;
 		border-radius: var(--studio-radius);
@@ -55,19 +74,34 @@
 		user-select: text;
 	}
 
-	input:focus {
+	input {
+		block-size: var(--studio-control-height);
+	}
+
+	textarea {
+		padding-block: var(--studio-gap-3);
+		line-height: var(--line-height-snug);
+		resize: vertical;
+		scrollbar-width: thin;
+	}
+
+	input:focus,
+	textarea:focus {
 		box-shadow: inset 0 0 0 1px var(--studio-accent);
 	}
 
-	input[aria-invalid='true'] {
+	input[aria-invalid='true'],
+	textarea[aria-invalid='true'] {
 		box-shadow: inset 0 0 0 1px var(--studio-danger);
 	}
 
-	input::placeholder {
+	input::placeholder,
+	textarea::placeholder {
 		color: var(--studio-text-subtle);
 	}
 
-	input:disabled {
+	input:disabled,
+	textarea:disabled {
 		color: var(--studio-text-subtle);
 	}
 

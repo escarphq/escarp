@@ -147,6 +147,10 @@ export class CanvasInteraction {
 		this.#readRulerGuides = readRulerGuides;
 	}
 
+	get gesturing(): boolean {
+		return this.#gesture !== undefined;
+	}
+
 	hitTest(screen: Point): NodeId | undefined {
 		const editor = this.#editor;
 		const design = editor.toDesign(screen);
