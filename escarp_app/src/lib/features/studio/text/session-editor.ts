@@ -1,0 +1,81 @@
+// SPDX-License-Identifier: AGPL-3.0-only
+
+import { numberCitedSources } from '#lib/features/documents/citations.ts';
+import { generateUuidV7 } from '#lib/features/documents/ids.ts';
+import { listReadingOrder } from '#lib/features/documents/tree.ts';
+import type { DocumentNode } from '#lib/features/documents/types.ts';
+import type { CanvasEditor, TextEditRequest } from '../canvas/canvas-editor.svelte.ts';
+import type { StudioSession } from '../session/studio-session.svelte.ts';
+import type { CitationLabeler } from './convert.ts';
+import { TextEditor, type TextEditTarget } from './text-editor.svelte.ts';
+
+export const TEXT_EDITOR_CLASS = 'studio-text-editor';
+
+const TARGET_LABELS: Readonly<Record<TextEditTarget['kind'], string>> = {
+	heading: 'Heading text',
+	text: 'Text',
+	caption: 'Caption'
+};
+
+function readTarget(node: DocumentNode | undefined): TextEditTarget | undefined {
+	switch (node?.type) {
+		case 'heading':
+			return { kind: 'heading', content: node.content };
+		case 'text':
+			return { kind: 'text', blocks: node.blocks };
+		case 'figure':
+			return { kind: 'caption', content: node.caption };
+		default:
+			return undefined;
+	}
+}
+
+function labelCitations(editor: CanvasEditor): CitationLabeler {
+	const { document } = editor;
+	const numbers = numberCitedSources(document, listReadingOrder(document, editor.tree));
+	return (citation) => {
+		const sources = Array.isArray(citation.sources) ? citation.sources : [];
+		return sources
+			.map((source) => numbers.get(source as string))
+			.filter((number) => number !== undefined)
+			.join(', ');
+	};
+}
+
+export function openTextEditor(
+	session: StudioSession,
+	request: TextEditRequest,
+	mount: HTMLElement
+): TextEditor | undefined {
+	const { editor } = session;
+	const target = readTarget(editor.document.nodes[request.id]);
+	if (!target) return undefined;
+	mount.spellcheck = true;
+	mount.setAttribute('role', 'textbox');
+	mount.setAttribute('aria-multiline', String(target.kind === 'text'));
+	mount.setAttribute('aria-label', TARGET_LABELS[target.kind]);
+	const textEditor = new TextEditor({
+		mount,
+		target,
+		labelCitation: labelCitations(editor),
+		createId: generateUuidV7,
+		onChange: () => session.sync.changed(),
+		onFinish: () => session.finishTextEdit()
+	});
+	session.attachTextEditor(textEditor);
+	textEditor.focusAt(target.kind === 'caption' ? undefined : request.point);
+	return textEditor;
+}
+
+export function finishWhenFocusLeaves(
+	session: StudioSession,
+	contains: (target: Node) => boolean
+): (event: FocusEvent) => void {
+	const isInside = (target: EventTarget | null) => target instanceof Node && contains(target);
+	return (event) => {
+		if (isInside(event.relatedTarget)) return;
+		queueMicrotask(() => {
+			if (document.hasFocus() && !isInside(document.activeElement)) session.finishTextEdit();
+		});
+	};
+}
