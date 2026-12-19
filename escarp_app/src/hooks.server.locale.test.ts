@@ -19,7 +19,7 @@ const pseudoLocales = await vi.hoisted(async () => {
 });
 
 vi.mock('@lucide/svelte', () => ({ ImageOff: () => undefined }));
-vi.mock('$app/env/private', () => ({ ESCARP_API_URL: 'http://api.internal:8080' }));
+vi.mock('$app/env/private', () => ({ RHEMON_API_URL: 'http://api.internal:8080' }));
 vi.mock('#lib/paraglide/messages.js', () => pseudoLocales.load('messages'));
 vi.mock('#lib/paraglide/runtime.js', () => pseudoLocales.load('runtime'));
 vi.mock('#lib/paraglide/server.js', () => pseudoLocales.load('server'));

@@ -34,11 +34,11 @@ pub struct EmailMessage {
 
 #[derive(Debug, thiserror::Error)]
 pub enum MailerSetupError {
-    #[error("ESCARP_MAIL_FROM is required when mail delivery is enabled")]
+    #[error("RHEMON_MAIL_FROM is required when mail delivery is enabled")]
     MissingSender,
-    #[error("invalid ESCARP_MAIL_FROM")]
+    #[error("invalid RHEMON_MAIL_FROM")]
     InvalidSender(#[source] AddressError),
-    #[error("invalid ESCARP_SMTP_URL")]
+    #[error("invalid RHEMON_SMTP_URL")]
     InvalidSmtpUrl(#[source] lettre::transport::smtp::Error),
     #[error("failed to create the mail file directory")]
     FileDirectory(#[source] io::Error),
@@ -162,8 +162,8 @@ mod tests {
     #[test]
     fn builds_an_smtp_mailer_without_connecting() {
         let config = smtp_config(
-            "smtps://user:secret@smtp.escarp.test:465",
-            Some("Escarp <noreply@escarp.test>"),
+            "smtps://user:secret@smtp.rhemon.test:465",
+            Some("Rhemon <noreply@rhemon.test>"),
         );
 
         assert!(Mailer::from_config(&config).unwrap().is_some());
@@ -181,9 +181,9 @@ mod tests {
 
     #[test]
     fn rejects_invalid_smtp_settings() {
-        let invalid_url = smtp_config("smtp-relay", Some("noreply@escarp.test"));
-        let invalid_sender = smtp_config("smtp://smtp.escarp.test", Some("not an address"));
-        let missing_sender = smtp_config("smtp://smtp.escarp.test", None);
+        let invalid_url = smtp_config("smtp-relay", Some("noreply@rhemon.test"));
+        let invalid_sender = smtp_config("smtp://smtp.rhemon.test", Some("not an address"));
+        let missing_sender = smtp_config("smtp://smtp.rhemon.test", None);
 
         assert!(matches!(
             Mailer::from_config(&invalid_url),
@@ -203,7 +203,7 @@ mod tests {
     async fn classifies_smtp_failures_without_exposing_the_recipient() {
         let mailer = Mailer::from_config(&smtp_config(
             "smtp://127.0.0.1:1",
-            Some("noreply@escarp.example"),
+            Some("noreply@rhemon.example"),
         ))
         .unwrap()
         .unwrap();
@@ -236,7 +236,7 @@ mod tests {
             .timeout(Some(SMTP_TIMEOUT))
             .build();
         let email = Message::builder()
-            .from("noreply@escarp.example".parse().unwrap())
+            .from("noreply@rhemon.example".parse().unwrap())
             .to("jane@example.com".parse().unwrap())
             .subject("Test")
             .body("Test".to_owned())

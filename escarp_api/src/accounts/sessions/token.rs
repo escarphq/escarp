@@ -7,7 +7,7 @@ use sha2::{Digest, Sha256};
 
 const TOKEN_BYTES: usize = 32;
 const CSRF_TOKEN_BYTES: usize = 32;
-const CSRF_CONTEXT: &[u8] = b"escarp.session.csrf";
+const CSRF_CONTEXT: &[u8] = b"rhemon.session.csrf";
 const HEX_DIGITS: &[u8; 16] = b"0123456789abcdef";
 
 pub(crate) struct SessionToken(String);

@@ -316,7 +316,7 @@ async fn issues_secure_http_only_cookies(pool: PgPool) {
     let response = app.attempt_login(CLIENT, "jane", PASSWORD).await;
     let cookie = response.set_cookie().unwrap();
 
-    assert!(cookie.starts_with("__Host-escarp_session="));
+    assert!(cookie.starts_with("__Host-rhemon_session="));
     assert!(cookie.contains("; Path=/;"));
     assert!(cookie.contains("; HttpOnly"));
     assert!(cookie.contains("; SameSite=Lax"));
@@ -595,9 +595,9 @@ async fn returns_the_authenticated_account(pool: PgPool) {
 #[sqlx::test(migrations = "../migrations")]
 async fn requires_a_valid_session(pool: PgPool) {
     let app = TestApp::with_defaults(pool);
-    let forged = format!("__Host-escarp_session={}", "ab".repeat(32));
+    let forged = format!("__Host-rhemon_session={}", "ab".repeat(32));
 
-    for cookie in [None, Some("__Host-escarp_session=garbage"), Some(&*forged)] {
+    for cookie in [None, Some("__Host-rhemon_session=garbage"), Some(&*forged)] {
         let session = cookie.map(|cookie| (cookie, None));
         let response = app
             .send(Method::GET, "/api/v1/account", session, None, CLIENT)

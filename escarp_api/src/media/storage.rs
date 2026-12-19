@@ -2,6 +2,7 @@
 
 use std::{
     fmt,
+    path::PathBuf,
     sync::Arc,
     time::{Duration, SystemTime, UNIX_EPOCH},
 };
@@ -20,6 +21,7 @@ use crate::config::{MediaStorageConfig, S3StorageConfig};
 
 const STAGING_PREFIX: &str = "staging";
 const BLOB_PREFIX: &str = "blobs";
+const FORMER_MEDIA_DIRECTORY: &str = "/var/lib/escarp/media";
 
 #[derive(Debug, thiserror::Error)]
 pub enum StorageSetupError {
@@ -27,6 +29,15 @@ pub enum StorageSetupError {
     Directory(#[source] std::io::Error),
     #[error("failed to configure the media storage: {0}")]
     Store(#[source] object_store::Error),
+    #[error(
+        "{} exists, but the media directory is {}; mount the existing files at the media directory",
+        .former.display(),
+        .configured.display()
+    )]
+    FormerDirectory {
+        former: PathBuf,
+        configured: PathBuf,
+    },
 }
 
 #[derive(Debug, thiserror::Error)]
@@ -69,10 +80,26 @@ pub(super) struct BlobStream {
     pub(super) size: u64,
 }
 
+fn reject_former_directory(
+    former: &std::path::Path,
+    configured: &std::path::Path,
+) -> Result<(), StorageSetupError> {
+    if former == configured || !former.exists() {
+        return Ok(());
+    }
+    Err(StorageSetupError::FormerDirectory {
+        former: former.to_owned(),
+        configured: configured.to_owned(),
+    })
+}
+
 impl MediaStorage {
     pub fn from_config(config: &MediaStorageConfig) -> Result<Self, StorageSetupError> {
         match config {
-            MediaStorageConfig::Local { directory } => Self::local(directory),
+            MediaStorageConfig::Local { directory } => {
+                reject_former_directory(std::path::Path::new(FORMER_MEDIA_DIRECTORY), directory)?;
+                Self::local(directory)
+            }
             MediaStorageConfig::S3(config) => Self::s3(config),
         }
     }
@@ -193,6 +220,20 @@ fn blob_path(blob: BlobKey) -> Path {
 mod tests {
     use super::*;
     use crate::media::Checksum;
+
+    #[test]
+    fn rejects_files_mounted_at_the_former_directory() {
+        let existing = std::env::temp_dir();
+        let other = existing.join("rhemon-media");
+        let missing = existing.join("missing-media-directory");
+
+        assert!(matches!(
+            reject_former_directory(&existing, &other),
+            Err(StorageSetupError::FormerDirectory { .. })
+        ));
+        assert!(reject_former_directory(&existing, &existing).is_ok());
+        assert!(reject_former_directory(&missing, &other).is_ok());
+    }
 
     #[test]
     fn derives_paths_from_ids_and_blob_keys() {

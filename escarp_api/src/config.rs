@@ -2,6 +2,7 @@
 
 use std::{
     env,
+    ffi::OsString,
     net::{IpAddr, Ipv4Addr, SocketAddr},
     num::NonZeroUsize,
     path::PathBuf,
@@ -62,7 +63,9 @@ const DEFAULT_MEDIA_ACCOUNT_UPLOAD_CONCURRENCY: u32 = 2;
 const DEFAULT_MEDIA_PROCESSING_CONCURRENCY: usize = 1;
 const DEFAULT_MEDIA_UPLOAD_TIMEOUT_SECONDS: u64 = 300;
 const DEFAULT_MEDIA_CLEANUP_INTERVAL_SECONDS: u64 = 600;
-const DEFAULT_OPENSEARCH_INDEX_PREFIX: &str = "escarp";
+const VARIABLE_PREFIX: &str = "RHEMON_";
+const FORMER_VARIABLE_PREFIX: &str = "ESCARP_";
+const DEFAULT_OPENSEARCH_INDEX_PREFIX: &str = "rhemon";
 const MAX_OPENSEARCH_INDEX_PREFIX_LENGTH: usize = 50;
 const SECONDS_PER_HOUR: u64 = 3600;
 
@@ -325,10 +328,17 @@ pub enum ConfigError {
     MissingValue(&'static str),
     #[error("invalid value for {name}: {reason}")]
     InvalidValue { name: &'static str, reason: String },
+    #[error(
+        "environment variables now start with {VARIABLE_PREFIX} instead of \
+         {FORMER_VARIABLE_PREFIX}; rename {}",
+        .0.join(", ")
+    )]
+    RenamedVariables(Vec<String>),
 }
 
 impl Config {
     pub fn from_env() -> Result<Self, ConfigError> {
+        reject_renamed_variables(env::vars_os().map(|(name, _)| name))?;
         Self::from_lookup(|name| env::var(name).ok())
     }
 
@@ -336,13 +346,13 @@ impl Config {
         let config = Self {
             bind_address: parse_or_default(
                 &lookup,
-                "ESCARP_API_BIND_ADDRESS",
+                "RHEMON_API_BIND_ADDRESS",
                 DEFAULT_BIND_ADDRESS,
             )?,
-            log_format: parse_or_default(&lookup, "ESCARP_LOG_FORMAT", LogFormat::Text)?,
+            log_format: parse_or_default(&lookup, "RHEMON_LOG_FORMAT", LogFormat::Text)?,
             trusted_proxies: parse_or_default(
                 &lookup,
-                "ESCARP_TRUSTED_PROXIES",
+                "RHEMON_TRUSTED_PROXIES",
                 TrustedProxies::default(),
             )?,
             database: DatabaseConfig::from_lookup(&lookup)?,
@@ -359,21 +369,33 @@ impl Config {
         let mail_enabled = !matches!(config.mail.transport, MailTransportConfig::Disabled);
         if mail_enabled && config.email_verification.recipient_hash_key.is_none() {
             return Err(ConfigError::MissingValue(
-                "ESCARP_EMAIL_VERIFICATION_HASH_KEY",
+                "RHEMON_EMAIL_VERIFICATION_HASH_KEY",
             ));
         }
         if !config.sessions.cookie_secure
             && !is_local_development_url(&config.email_verification.public_app_url)
         {
             return Err(ConfigError::InvalidValue {
-                name: "ESCARP_SESSION_COOKIE_SECURE",
-                reason: "may only be false when ESCARP_PUBLIC_APP_URL is an http URL on \
+                name: "RHEMON_SESSION_COOKIE_SECURE",
+                reason: "may only be false when RHEMON_PUBLIC_APP_URL is an http URL on \
                          localhost or a loopback, private or link-local address"
                     .to_owned(),
             });
         }
         Ok(config)
     }
+}
+
+fn reject_renamed_variables(names: impl Iterator<Item = OsString>) -> Result<(), ConfigError> {
+    let mut renamed: Vec<String> = names
+        .map(|name| name.to_string_lossy().into_owned())
+        .filter(|name| name.starts_with(FORMER_VARIABLE_PREFIX))
+        .collect();
+    if renamed.is_empty() {
+        return Ok(());
+    }
+    renamed.sort_unstable();
+    Err(ConfigError::RenamedVariables(renamed))
 }
 
 fn is_local_development_url(url: &str) -> bool {
@@ -401,68 +423,68 @@ fn is_local_development_url(url: &str) -> bool {
 impl EmailVerificationConfig {
     fn from_lookup(lookup: &impl Fn(&str) -> Option<String>) -> Result<Self, ConfigError> {
         let defaults = Self::default();
-        let public_app_url = match lookup("ESCARP_PUBLIC_APP_URL") {
+        let public_app_url = match lookup("RHEMON_PUBLIC_APP_URL") {
             Some(url) => parse_public_app_url(&url)?,
             None => defaults.public_app_url,
         };
         let recipient_limit = parse_or_default(
             lookup,
-            "ESCARP_EMAIL_VERIFICATION_RECIPIENT_LIMIT",
+            "RHEMON_EMAIL_VERIFICATION_RECIPIENT_LIMIT",
             defaults.recipient_limit,
         )?;
         let account_limit = parse_or_default(
             lookup,
-            "ESCARP_EMAIL_VERIFICATION_ACCOUNT_LIMIT",
+            "RHEMON_EMAIL_VERIFICATION_ACCOUNT_LIMIT",
             defaults.account_limit,
         )?;
         let limit_window_seconds = parse_or_default(
             lookup,
-            "ESCARP_EMAIL_VERIFICATION_LIMIT_WINDOW_SECONDS",
+            "RHEMON_EMAIL_VERIFICATION_LIMIT_WINDOW_SECONDS",
             DEFAULT_EMAIL_VERIFICATION_LIMIT_WINDOW_SECONDS,
         )?;
         let rate_limit_requests = parse_or_default(
             lookup,
-            "ESCARP_EMAIL_VERIFICATION_RATE_LIMIT_REQUESTS",
+            "RHEMON_EMAIL_VERIFICATION_RATE_LIMIT_REQUESTS",
             defaults.rate_limit_requests,
         )?;
         let resend_queue_capacity = parse_or_default(
             lookup,
-            "ESCARP_EMAIL_VERIFICATION_RESEND_QUEUE_CAPACITY",
+            "RHEMON_EMAIL_VERIFICATION_RESEND_QUEUE_CAPACITY",
             defaults.resend_queue_capacity,
         )?;
         let cleanup_interval_seconds = parse_or_default(
             lookup,
-            "ESCARP_REGISTRATION_CLEANUP_INTERVAL_SECONDS",
+            "RHEMON_REGISTRATION_CLEANUP_INTERVAL_SECONDS",
             DEFAULT_REGISTRATION_CLEANUP_INTERVAL_SECONDS,
         )?;
 
-        let recipient_hash_key = lookup("ESCARP_EMAIL_VERIFICATION_HASH_KEY")
+        let recipient_hash_key = lookup("RHEMON_EMAIL_VERIFICATION_HASH_KEY")
             .map(|key| {
                 RecipientHashKey::from_hex(key.trim()).map_err(|error| ConfigError::InvalidValue {
-                    name: "ESCARP_EMAIL_VERIFICATION_HASH_KEY",
+                    name: "RHEMON_EMAIL_VERIFICATION_HASH_KEY",
                     reason: error.to_string(),
                 })
             })
             .transpose()?;
 
         require_positive(
-            "ESCARP_EMAIL_VERIFICATION_RECIPIENT_LIMIT",
+            "RHEMON_EMAIL_VERIFICATION_RECIPIENT_LIMIT",
             recipient_limit.into(),
         )?;
         require_positive(
-            "ESCARP_EMAIL_VERIFICATION_ACCOUNT_LIMIT",
+            "RHEMON_EMAIL_VERIFICATION_ACCOUNT_LIMIT",
             account_limit.into(),
         )?;
         require_positive(
-            "ESCARP_EMAIL_VERIFICATION_LIMIT_WINDOW_SECONDS",
+            "RHEMON_EMAIL_VERIFICATION_LIMIT_WINDOW_SECONDS",
             limit_window_seconds,
         )?;
         require_positive(
-            "ESCARP_EMAIL_VERIFICATION_RATE_LIMIT_REQUESTS",
+            "RHEMON_EMAIL_VERIFICATION_RATE_LIMIT_REQUESTS",
             rate_limit_requests.into(),
         )?;
         require_positive(
-            "ESCARP_REGISTRATION_CLEANUP_INTERVAL_SECONDS",
+            "RHEMON_REGISTRATION_CLEANUP_INTERVAL_SECONDS",
             cleanup_interval_seconds,
         )?;
 
@@ -481,7 +503,7 @@ impl EmailVerificationConfig {
 
 fn parse_public_app_url(value: &str) -> Result<String, ConfigError> {
     let invalid = |reason: &str| ConfigError::InvalidValue {
-        name: "ESCARP_PUBLIC_APP_URL",
+        name: "RHEMON_PUBLIC_APP_URL",
         reason: reason.to_owned(),
     };
     let uri: Uri = value
@@ -498,27 +520,27 @@ fn parse_public_app_url(value: &str) -> Result<String, ConfigError> {
 
 impl MailConfig {
     fn from_lookup(lookup: &impl Fn(&str) -> Option<String>) -> Result<Self, ConfigError> {
-        let transport = match lookup("ESCARP_MAIL_TRANSPORT").as_deref() {
+        let transport = match lookup("RHEMON_MAIL_TRANSPORT").as_deref() {
             None | Some("none") => MailTransportConfig::Disabled,
             Some("file") => MailTransportConfig::File {
-                directory: lookup("ESCARP_MAIL_FILE_DIRECTORY")
-                    .ok_or(ConfigError::MissingValue("ESCARP_MAIL_FILE_DIRECTORY"))?
+                directory: lookup("RHEMON_MAIL_FILE_DIRECTORY")
+                    .ok_or(ConfigError::MissingValue("RHEMON_MAIL_FILE_DIRECTORY"))?
                     .into(),
             },
             Some("smtp") => MailTransportConfig::Smtp {
-                url: lookup("ESCARP_SMTP_URL")
-                    .ok_or(ConfigError::MissingValue("ESCARP_SMTP_URL"))?,
+                url: lookup("RHEMON_SMTP_URL")
+                    .ok_or(ConfigError::MissingValue("RHEMON_SMTP_URL"))?,
             },
             Some(other) => {
                 return Err(ConfigError::InvalidValue {
-                    name: "ESCARP_MAIL_TRANSPORT",
+                    name: "RHEMON_MAIL_TRANSPORT",
                     reason: format!("expected `none`, `file` or `smtp`, got `{other}`"),
                 });
             }
         };
-        let sender = lookup("ESCARP_MAIL_FROM");
+        let sender = lookup("RHEMON_MAIL_FROM");
         if sender.is_none() && !matches!(transport, MailTransportConfig::Disabled) {
-            return Err(ConfigError::MissingValue("ESCARP_MAIL_FROM"));
+            return Err(ConfigError::MissingValue("RHEMON_MAIL_FROM"));
         }
         Ok(Self { transport, sender })
     }
@@ -529,53 +551,53 @@ impl RegistrationConfig {
         let defaults = Self::default();
         let reservation_hours = parse_or_default(
             lookup,
-            "ESCARP_REGISTRATION_RESERVATION_HOURS",
+            "RHEMON_REGISTRATION_RESERVATION_HOURS",
             DEFAULT_REGISTRATION_RESERVATION_HOURS,
         )?;
         let rate_limit_requests = parse_or_default(
             lookup,
-            "ESCARP_REGISTRATION_RATE_LIMIT_REQUESTS",
+            "RHEMON_REGISTRATION_RATE_LIMIT_REQUESTS",
             defaults.rate_limit_requests,
         )?;
         let rate_limit_window_seconds = parse_or_default(
             lookup,
-            "ESCARP_REGISTRATION_RATE_LIMIT_WINDOW_SECONDS",
+            "RHEMON_REGISTRATION_RATE_LIMIT_WINDOW_SECONDS",
             DEFAULT_REGISTRATION_RATE_LIMIT_WINDOW_SECONDS,
         )?;
         let password_hashing_concurrency = parse_or_default(
             lookup,
-            "ESCARP_PASSWORD_HASHING_CONCURRENCY",
+            "RHEMON_PASSWORD_HASHING_CONCURRENCY",
             defaults.password_hashing_concurrency,
         )?;
         let password_hashing_queue_limit = parse_or_default(
             lookup,
-            "ESCARP_PASSWORD_HASHING_QUEUE_LIMIT",
+            "RHEMON_PASSWORD_HASHING_QUEUE_LIMIT",
             defaults.password_hashing_queue_limit,
         )?;
         let password_hashing_max_wait_seconds = parse_or_default(
             lookup,
-            "ESCARP_PASSWORD_HASHING_MAX_WAIT_SECONDS",
+            "RHEMON_PASSWORD_HASHING_MAX_WAIT_SECONDS",
             DEFAULT_PASSWORD_HASHING_MAX_WAIT_SECONDS,
         )?;
 
-        require_positive("ESCARP_REGISTRATION_RESERVATION_HOURS", reservation_hours)?;
+        require_positive("RHEMON_REGISTRATION_RESERVATION_HOURS", reservation_hours)?;
         require_positive(
-            "ESCARP_REGISTRATION_RATE_LIMIT_REQUESTS",
+            "RHEMON_REGISTRATION_RATE_LIMIT_REQUESTS",
             rate_limit_requests.into(),
         )?;
         require_positive(
-            "ESCARP_REGISTRATION_RATE_LIMIT_WINDOW_SECONDS",
+            "RHEMON_REGISTRATION_RATE_LIMIT_WINDOW_SECONDS",
             rate_limit_window_seconds,
         )?;
         require_positive(
-            "ESCARP_PASSWORD_HASHING_MAX_WAIT_SECONDS",
+            "RHEMON_PASSWORD_HASHING_MAX_WAIT_SECONDS",
             password_hashing_max_wait_seconds,
         )?;
         let reservation_seconds =
             reservation_hours
                 .checked_mul(SECONDS_PER_HOUR)
                 .ok_or_else(|| ConfigError::InvalidValue {
-                    name: "ESCARP_REGISTRATION_RESERVATION_HOURS",
+                    name: "RHEMON_REGISTRATION_RESERVATION_HOURS",
                     reason: "is too large".to_owned(),
                 })?;
 
@@ -595,74 +617,74 @@ impl SessionConfig {
         let defaults = Self::default();
         let idle_timeout_seconds = parse_or_default(
             lookup,
-            "ESCARP_SESSION_IDLE_TIMEOUT_SECONDS",
+            "RHEMON_SESSION_IDLE_TIMEOUT_SECONDS",
             DEFAULT_SESSION_IDLE_TIMEOUT_SECONDS,
         )?;
         let lifetime_seconds = parse_or_default(
             lookup,
-            "ESCARP_SESSION_LIFETIME_SECONDS",
+            "RHEMON_SESSION_LIFETIME_SECONDS",
             DEFAULT_SESSION_LIFETIME_SECONDS,
         )?;
         let max_per_user =
-            parse_or_default(lookup, "ESCARP_SESSION_MAX_PER_USER", defaults.max_per_user)?;
+            parse_or_default(lookup, "RHEMON_SESSION_MAX_PER_USER", defaults.max_per_user)?;
         let cookie_secure = parse_or_default(
             lookup,
-            "ESCARP_SESSION_COOKIE_SECURE",
+            "RHEMON_SESSION_COOKIE_SECURE",
             defaults.cookie_secure,
         )?;
         let cleanup_interval_seconds = parse_or_default(
             lookup,
-            "ESCARP_SESSION_CLEANUP_INTERVAL_SECONDS",
+            "RHEMON_SESSION_CLEANUP_INTERVAL_SECONDS",
             DEFAULT_SESSION_CLEANUP_INTERVAL_SECONDS,
         )?;
         let login_rate_limit_requests = parse_or_default(
             lookup,
-            "ESCARP_LOGIN_RATE_LIMIT_REQUESTS",
+            "RHEMON_LOGIN_RATE_LIMIT_REQUESTS",
             defaults.login_rate_limit_requests,
         )?;
         let login_rate_limit_window_seconds = parse_or_default(
             lookup,
-            "ESCARP_LOGIN_RATE_LIMIT_WINDOW_SECONDS",
+            "RHEMON_LOGIN_RATE_LIMIT_WINDOW_SECONDS",
             DEFAULT_LOGIN_RATE_LIMIT_WINDOW_SECONDS,
         )?;
         let login_identifier_limit = parse_or_default(
             lookup,
-            "ESCARP_LOGIN_IDENTIFIER_LIMIT",
+            "RHEMON_LOGIN_IDENTIFIER_LIMIT",
             defaults.login_identifier_limit,
         )?;
         let login_identifier_limit_window_seconds = parse_or_default(
             lookup,
-            "ESCARP_LOGIN_IDENTIFIER_LIMIT_WINDOW_SECONDS",
+            "RHEMON_LOGIN_IDENTIFIER_LIMIT_WINDOW_SECONDS",
             DEFAULT_LOGIN_IDENTIFIER_LIMIT_WINDOW_SECONDS,
         )?;
 
-        require_positive("ESCARP_SESSION_IDLE_TIMEOUT_SECONDS", idle_timeout_seconds)?;
-        require_positive("ESCARP_SESSION_LIFETIME_SECONDS", lifetime_seconds)?;
-        require_positive("ESCARP_SESSION_MAX_PER_USER", max_per_user.into())?;
+        require_positive("RHEMON_SESSION_IDLE_TIMEOUT_SECONDS", idle_timeout_seconds)?;
+        require_positive("RHEMON_SESSION_LIFETIME_SECONDS", lifetime_seconds)?;
+        require_positive("RHEMON_SESSION_MAX_PER_USER", max_per_user.into())?;
         require_positive(
-            "ESCARP_SESSION_CLEANUP_INTERVAL_SECONDS",
+            "RHEMON_SESSION_CLEANUP_INTERVAL_SECONDS",
             cleanup_interval_seconds,
         )?;
         require_positive(
-            "ESCARP_LOGIN_RATE_LIMIT_REQUESTS",
+            "RHEMON_LOGIN_RATE_LIMIT_REQUESTS",
             login_rate_limit_requests.into(),
         )?;
         require_positive(
-            "ESCARP_LOGIN_RATE_LIMIT_WINDOW_SECONDS",
+            "RHEMON_LOGIN_RATE_LIMIT_WINDOW_SECONDS",
             login_rate_limit_window_seconds,
         )?;
         require_positive(
-            "ESCARP_LOGIN_IDENTIFIER_LIMIT",
+            "RHEMON_LOGIN_IDENTIFIER_LIMIT",
             login_identifier_limit.into(),
         )?;
         require_positive(
-            "ESCARP_LOGIN_IDENTIFIER_LIMIT_WINDOW_SECONDS",
+            "RHEMON_LOGIN_IDENTIFIER_LIMIT_WINDOW_SECONDS",
             login_identifier_limit_window_seconds,
         )?;
         if idle_timeout_seconds > lifetime_seconds {
             return Err(ConfigError::InvalidValue {
-                name: "ESCARP_SESSION_IDLE_TIMEOUT_SECONDS",
-                reason: "must not exceed ESCARP_SESSION_LIFETIME_SECONDS".to_owned(),
+                name: "RHEMON_SESSION_IDLE_TIMEOUT_SECONDS",
+                reason: "must not exceed RHEMON_SESSION_LIFETIME_SECONDS".to_owned(),
             });
         }
 
@@ -687,41 +709,41 @@ impl ArticleConfig {
         let defaults = Self::default();
         let creation_limit = parse_or_default(
             lookup,
-            "ESCARP_ARTICLE_CREATION_LIMIT",
+            "RHEMON_ARTICLE_CREATION_LIMIT",
             defaults.creation_limit,
         )?;
         let publish_limit = parse_or_default(
             lookup,
-            "ESCARP_ARTICLE_PUBLISH_LIMIT",
+            "RHEMON_ARTICLE_PUBLISH_LIMIT",
             defaults.publish_limit,
         )?;
         let limit_window_seconds = parse_or_default(
             lookup,
-            "ESCARP_ARTICLE_LIMIT_WINDOW_SECONDS",
+            "RHEMON_ARTICLE_LIMIT_WINDOW_SECONDS",
             DEFAULT_ARTICLE_LIMIT_WINDOW_SECONDS,
         )?;
         let snapshot_quota_bytes = parse_or_default(
             lookup,
-            "ESCARP_ARTICLE_SNAPSHOT_QUOTA_BYTES",
+            "RHEMON_ARTICLE_SNAPSHOT_QUOTA_BYTES",
             defaults.snapshot_quota_bytes,
         )?;
         let snapshot_quota_window_seconds = parse_or_default(
             lookup,
-            "ESCARP_ARTICLE_SNAPSHOT_QUOTA_WINDOW_SECONDS",
+            "RHEMON_ARTICLE_SNAPSHOT_QUOTA_WINDOW_SECONDS",
             DEFAULT_ARTICLE_SNAPSHOT_QUOTA_WINDOW_SECONDS,
         )?;
         let document_write_concurrency = parse_or_default(
             lookup,
-            "ESCARP_ARTICLE_DOCUMENT_WRITE_CONCURRENCY",
+            "RHEMON_ARTICLE_DOCUMENT_WRITE_CONCURRENCY",
             defaults.document_write_concurrency,
         )?;
 
-        require_positive("ESCARP_ARTICLE_CREATION_LIMIT", creation_limit.into())?;
-        require_positive("ESCARP_ARTICLE_PUBLISH_LIMIT", publish_limit.into())?;
-        require_positive("ESCARP_ARTICLE_LIMIT_WINDOW_SECONDS", limit_window_seconds)?;
-        require_positive("ESCARP_ARTICLE_SNAPSHOT_QUOTA_BYTES", snapshot_quota_bytes)?;
+        require_positive("RHEMON_ARTICLE_CREATION_LIMIT", creation_limit.into())?;
+        require_positive("RHEMON_ARTICLE_PUBLISH_LIMIT", publish_limit.into())?;
+        require_positive("RHEMON_ARTICLE_LIMIT_WINDOW_SECONDS", limit_window_seconds)?;
+        require_positive("RHEMON_ARTICLE_SNAPSHOT_QUOTA_BYTES", snapshot_quota_bytes)?;
         require_positive(
-            "ESCARP_ARTICLE_SNAPSHOT_QUOTA_WINDOW_SECONDS",
+            "RHEMON_ARTICLE_SNAPSHOT_QUOTA_WINDOW_SECONDS",
             snapshot_quota_window_seconds,
         )?;
 
@@ -739,26 +761,26 @@ impl ArticleConfig {
 impl DraftConfig {
     fn from_lookup(lookup: &impl Fn(&str) -> Option<String>) -> Result<Self, ConfigError> {
         let defaults = Self::default();
-        let draft_limit = parse_or_default(lookup, "ESCARP_DRAFT_LIMIT", defaults.draft_limit)?;
+        let draft_limit = parse_or_default(lookup, "RHEMON_DRAFT_LIMIT", defaults.draft_limit)?;
         let quota_bytes =
-            parse_or_default(lookup, "ESCARP_DRAFT_QUOTA_BYTES", defaults.quota_bytes)?;
-        let save_limit = parse_or_default(lookup, "ESCARP_DRAFT_SAVE_LIMIT", defaults.save_limit)?;
+            parse_or_default(lookup, "RHEMON_DRAFT_QUOTA_BYTES", defaults.quota_bytes)?;
+        let save_limit = parse_or_default(lookup, "RHEMON_DRAFT_SAVE_LIMIT", defaults.save_limit)?;
         let save_limit_window_seconds = parse_or_default(
             lookup,
-            "ESCARP_DRAFT_SAVE_LIMIT_WINDOW_SECONDS",
+            "RHEMON_DRAFT_SAVE_LIMIT_WINDOW_SECONDS",
             DEFAULT_DRAFT_SAVE_LIMIT_WINDOW_SECONDS,
         )?;
         let document_concurrency = parse_or_default(
             lookup,
-            "ESCARP_DRAFT_DOCUMENT_CONCURRENCY",
+            "RHEMON_DRAFT_DOCUMENT_CONCURRENCY",
             defaults.document_concurrency,
         )?;
 
-        require_positive("ESCARP_DRAFT_LIMIT", draft_limit.into())?;
-        require_positive("ESCARP_DRAFT_QUOTA_BYTES", quota_bytes)?;
-        require_positive("ESCARP_DRAFT_SAVE_LIMIT", save_limit.into())?;
+        require_positive("RHEMON_DRAFT_LIMIT", draft_limit.into())?;
+        require_positive("RHEMON_DRAFT_QUOTA_BYTES", quota_bytes)?;
+        require_positive("RHEMON_DRAFT_SAVE_LIMIT", save_limit.into())?;
         require_positive(
-            "ESCARP_DRAFT_SAVE_LIMIT_WINDOW_SECONDS",
+            "RHEMON_DRAFT_SAVE_LIMIT_WINDOW_SECONDS",
             save_limit_window_seconds,
         )?;
 
@@ -777,63 +799,63 @@ impl MediaConfig {
         let defaults = Self::default();
         let max_upload_bytes = parse_or_default(
             lookup,
-            "ESCARP_MEDIA_MAX_UPLOAD_BYTES",
+            "RHEMON_MEDIA_MAX_UPLOAD_BYTES",
             defaults.max_upload_bytes,
         )?;
-        let max_pixels = parse_or_default(lookup, "ESCARP_MEDIA_MAX_PIXELS", defaults.max_pixels)?;
+        let max_pixels = parse_or_default(lookup, "RHEMON_MEDIA_MAX_PIXELS", defaults.max_pixels)?;
         let max_dimension =
-            parse_or_default(lookup, "ESCARP_MEDIA_MAX_DIMENSION", defaults.max_dimension)?;
+            parse_or_default(lookup, "RHEMON_MEDIA_MAX_DIMENSION", defaults.max_dimension)?;
         let quota_bytes =
-            parse_or_default(lookup, "ESCARP_MEDIA_QUOTA_BYTES", defaults.quota_bytes)?;
+            parse_or_default(lookup, "RHEMON_MEDIA_QUOTA_BYTES", defaults.quota_bytes)?;
         let quota_items =
-            parse_or_default(lookup, "ESCARP_MEDIA_QUOTA_ITEMS", defaults.quota_items)?;
+            parse_or_default(lookup, "RHEMON_MEDIA_QUOTA_ITEMS", defaults.quota_items)?;
         let upload_concurrency = parse_or_default(
             lookup,
-            "ESCARP_MEDIA_UPLOAD_CONCURRENCY",
+            "RHEMON_MEDIA_UPLOAD_CONCURRENCY",
             defaults.upload_concurrency,
         )?;
         let account_upload_concurrency = parse_or_default(
             lookup,
-            "ESCARP_MEDIA_ACCOUNT_UPLOAD_CONCURRENCY",
+            "RHEMON_MEDIA_ACCOUNT_UPLOAD_CONCURRENCY",
             defaults.account_upload_concurrency,
         )?;
         let processing_concurrency = parse_or_default(
             lookup,
-            "ESCARP_MEDIA_PROCESSING_CONCURRENCY",
+            "RHEMON_MEDIA_PROCESSING_CONCURRENCY",
             defaults.processing_concurrency,
         )?;
         let upload_timeout_seconds = parse_or_default(
             lookup,
-            "ESCARP_MEDIA_UPLOAD_TIMEOUT_SECONDS",
+            "RHEMON_MEDIA_UPLOAD_TIMEOUT_SECONDS",
             DEFAULT_MEDIA_UPLOAD_TIMEOUT_SECONDS,
         )?;
         let cleanup_interval_seconds = parse_or_default(
             lookup,
-            "ESCARP_MEDIA_CLEANUP_INTERVAL_SECONDS",
+            "RHEMON_MEDIA_CLEANUP_INTERVAL_SECONDS",
             DEFAULT_MEDIA_CLEANUP_INTERVAL_SECONDS,
         )?;
 
-        require_positive("ESCARP_MEDIA_MAX_UPLOAD_BYTES", max_upload_bytes)?;
+        require_positive("RHEMON_MEDIA_MAX_UPLOAD_BYTES", max_upload_bytes)?;
         if max_upload_bytes > MAX_MEDIA_UPLOAD_BYTES {
             return Err(ConfigError::InvalidValue {
-                name: "ESCARP_MEDIA_MAX_UPLOAD_BYTES",
+                name: "RHEMON_MEDIA_MAX_UPLOAD_BYTES",
                 reason: format!("must not exceed {MAX_MEDIA_UPLOAD_BYTES}"),
             });
         }
-        require_positive("ESCARP_MEDIA_MAX_PIXELS", max_pixels)?;
-        require_positive("ESCARP_MEDIA_MAX_DIMENSION", max_dimension.into())?;
-        require_positive("ESCARP_MEDIA_QUOTA_BYTES", quota_bytes)?;
-        require_positive("ESCARP_MEDIA_QUOTA_ITEMS", quota_items.into())?;
+        require_positive("RHEMON_MEDIA_MAX_PIXELS", max_pixels)?;
+        require_positive("RHEMON_MEDIA_MAX_DIMENSION", max_dimension.into())?;
+        require_positive("RHEMON_MEDIA_QUOTA_BYTES", quota_bytes)?;
+        require_positive("RHEMON_MEDIA_QUOTA_ITEMS", quota_items.into())?;
         require_positive(
-            "ESCARP_MEDIA_ACCOUNT_UPLOAD_CONCURRENCY",
+            "RHEMON_MEDIA_ACCOUNT_UPLOAD_CONCURRENCY",
             account_upload_concurrency.into(),
         )?;
         require_positive(
-            "ESCARP_MEDIA_UPLOAD_TIMEOUT_SECONDS",
+            "RHEMON_MEDIA_UPLOAD_TIMEOUT_SECONDS",
             upload_timeout_seconds,
         )?;
         require_positive(
-            "ESCARP_MEDIA_CLEANUP_INTERVAL_SECONDS",
+            "RHEMON_MEDIA_CLEANUP_INTERVAL_SECONDS",
             cleanup_interval_seconds,
         )?;
 
@@ -854,15 +876,15 @@ impl MediaConfig {
 
 impl MediaStorageConfig {
     fn from_lookup(lookup: &impl Fn(&str) -> Option<String>) -> Result<Self, ConfigError> {
-        match lookup("ESCARP_MEDIA_STORAGE").as_deref() {
+        match lookup("RHEMON_MEDIA_STORAGE").as_deref() {
             None | Some("local") => Ok(Self::Local {
-                directory: lookup("ESCARP_MEDIA_LOCAL_DIRECTORY")
+                directory: lookup("RHEMON_MEDIA_LOCAL_DIRECTORY")
                     .unwrap_or_else(|| DEFAULT_MEDIA_LOCAL_DIRECTORY.to_owned())
                     .into(),
             }),
             Some("s3") => S3StorageConfig::from_lookup(lookup).map(Self::S3),
             Some(other) => Err(ConfigError::InvalidValue {
-                name: "ESCARP_MEDIA_STORAGE",
+                name: "RHEMON_MEDIA_STORAGE",
                 reason: format!("expected `local` or `s3`, got `{other}`"),
             }),
         }
@@ -872,7 +894,7 @@ impl MediaStorageConfig {
 impl S3StorageConfig {
     fn from_lookup(lookup: &impl Fn(&str) -> Option<String>) -> Result<Self, ConfigError> {
         let required = |name: &'static str| lookup(name).ok_or(ConfigError::MissingValue(name));
-        let endpoint = lookup("ESCARP_MEDIA_S3_ENDPOINT");
+        let endpoint = lookup("RHEMON_MEDIA_S3_ENDPOINT");
         if let Some(endpoint) = &endpoint {
             let scheme = endpoint
                 .parse::<Uri>()
@@ -880,21 +902,21 @@ impl S3StorageConfig {
                 .and_then(|uri| uri.scheme_str().map(str::to_owned));
             if !matches!(scheme.as_deref(), Some("http" | "https")) {
                 return Err(ConfigError::InvalidValue {
-                    name: "ESCARP_MEDIA_S3_ENDPOINT",
+                    name: "RHEMON_MEDIA_S3_ENDPOINT",
                     reason: "must be an http or https URL".to_owned(),
                 });
             }
         }
         Ok(Self {
-            bucket: required("ESCARP_MEDIA_S3_BUCKET")?,
-            region: lookup("ESCARP_MEDIA_S3_REGION")
+            bucket: required("RHEMON_MEDIA_S3_BUCKET")?,
+            region: lookup("RHEMON_MEDIA_S3_REGION")
                 .unwrap_or_else(|| DEFAULT_MEDIA_S3_REGION.to_owned()),
             endpoint,
-            access_key_id: required("ESCARP_MEDIA_S3_ACCESS_KEY_ID")?,
-            secret_access_key: required("ESCARP_MEDIA_S3_SECRET_ACCESS_KEY")?,
+            access_key_id: required("RHEMON_MEDIA_S3_ACCESS_KEY_ID")?,
+            secret_access_key: required("RHEMON_MEDIA_S3_SECRET_ACCESS_KEY")?,
             virtual_hosted_style: parse_or_default(
                 lookup,
-                "ESCARP_MEDIA_S3_VIRTUAL_HOSTED_STYLE",
+                "RHEMON_MEDIA_S3_VIRTUAL_HOSTED_STYLE",
                 false,
             )?,
         })
@@ -903,11 +925,11 @@ impl S3StorageConfig {
 
 impl SearchConfig {
     fn from_lookup(lookup: &impl Fn(&str) -> Option<String>) -> Result<Self, ConfigError> {
-        match lookup("ESCARP_SEARCH_PROVIDER").as_deref() {
+        match lookup("RHEMON_SEARCH_PROVIDER").as_deref() {
             None | Some("disabled") => Ok(Self::Disabled),
             Some("opensearch") => OpenSearchConfig::from_lookup(lookup).map(Self::OpenSearch),
             Some(other) => Err(ConfigError::InvalidValue {
-                name: "ESCARP_SEARCH_PROVIDER",
+                name: "RHEMON_SEARCH_PROVIDER",
                 reason: format!("expected `disabled` or `opensearch`, got `{other}`"),
             }),
         }
@@ -916,33 +938,33 @@ impl SearchConfig {
 
 impl OpenSearchConfig {
     fn from_lookup(lookup: &impl Fn(&str) -> Option<String>) -> Result<Self, ConfigError> {
-        let url = lookup("ESCARP_OPENSEARCH_URL")
-            .ok_or(ConfigError::MissingValue("ESCARP_OPENSEARCH_URL"))?;
+        let url = lookup("RHEMON_OPENSEARCH_URL")
+            .ok_or(ConfigError::MissingValue("RHEMON_OPENSEARCH_URL"))?;
         let url = parse_opensearch_url(&url)?;
         let credentials = match (
-            lookup("ESCARP_OPENSEARCH_USERNAME"),
-            lookup("ESCARP_OPENSEARCH_PASSWORD"),
+            lookup("RHEMON_OPENSEARCH_USERNAME"),
+            lookup("RHEMON_OPENSEARCH_PASSWORD"),
         ) {
             (None, None) => None,
             (Some(username), Some(password)) => Some(OpenSearchCredentials { username, password }),
             (None, Some(_)) => {
-                return Err(ConfigError::MissingValue("ESCARP_OPENSEARCH_USERNAME"));
+                return Err(ConfigError::MissingValue("RHEMON_OPENSEARCH_USERNAME"));
             }
             (Some(_), None) => {
-                return Err(ConfigError::MissingValue("ESCARP_OPENSEARCH_PASSWORD"));
+                return Err(ConfigError::MissingValue("RHEMON_OPENSEARCH_PASSWORD"));
             }
         };
         if credentials.is_some() && url.scheme() != "https" && !is_loopback_url(&url) {
             return Err(ConfigError::InvalidValue {
-                name: "ESCARP_OPENSEARCH_URL",
+                name: "RHEMON_OPENSEARCH_URL",
                 reason: "must use https when credentials are configured".to_owned(),
             });
         }
-        let index_prefix = lookup("ESCARP_OPENSEARCH_INDEX_PREFIX")
+        let index_prefix = lookup("RHEMON_OPENSEARCH_INDEX_PREFIX")
             .unwrap_or_else(|| DEFAULT_OPENSEARCH_INDEX_PREFIX.to_owned());
         if !is_valid_index_prefix(&index_prefix) {
             return Err(ConfigError::InvalidValue {
-                name: "ESCARP_OPENSEARCH_INDEX_PREFIX",
+                name: "RHEMON_OPENSEARCH_INDEX_PREFIX",
                 reason: format!(
                     "must start with a lowercase letter or digit, contain only lowercase letters, \
                      digits, `-` and `_`, and have at most {MAX_OPENSEARCH_INDEX_PREFIX_LENGTH} \
@@ -953,7 +975,7 @@ impl OpenSearchConfig {
         Ok(Self {
             url,
             credentials,
-            ca_certificate: lookup("ESCARP_OPENSEARCH_CA_CERTIFICATE_FILE").map(PathBuf::from),
+            ca_certificate: lookup("RHEMON_OPENSEARCH_CA_CERTIFICATE_FILE").map(PathBuf::from),
             index_prefix,
         })
     }
@@ -961,7 +983,7 @@ impl OpenSearchConfig {
 
 fn parse_opensearch_url(value: &str) -> Result<Url, ConfigError> {
     let invalid = |reason: &str| ConfigError::InvalidValue {
-        name: "ESCARP_OPENSEARCH_URL",
+        name: "RHEMON_OPENSEARCH_URL",
         reason: reason.to_owned(),
     };
     let mut url = Url::parse(value).map_err(|_| invalid("must be an http or https URL"))?;
@@ -970,8 +992,8 @@ fn parse_opensearch_url(value: &str) -> Result<Url, ConfigError> {
     }
     if !url.username().is_empty() || url.password().is_some() {
         return Err(invalid(
-            "must not contain credentials; use ESCARP_OPENSEARCH_USERNAME and \
-             ESCARP_OPENSEARCH_PASSWORD",
+            "must not contain credentials; use RHEMON_OPENSEARCH_USERNAME and \
+             RHEMON_OPENSEARCH_PASSWORD",
         ));
     }
     if url.query().is_some() || url.fragment().is_some() {
@@ -1008,19 +1030,19 @@ impl DatabaseConfig {
         let url = lookup("DATABASE_URL").ok_or(ConfigError::MissingValue("DATABASE_URL"))?;
         let max_connections = parse_or_default(
             lookup,
-            "ESCARP_DATABASE_MAX_CONNECTIONS",
+            "RHEMON_DATABASE_MAX_CONNECTIONS",
             DEFAULT_DATABASE_MAX_CONNECTIONS,
         )?;
         let acquire_timeout_seconds = parse_or_default(
             lookup,
-            "ESCARP_DATABASE_ACQUIRE_TIMEOUT_SECONDS",
+            "RHEMON_DATABASE_ACQUIRE_TIMEOUT_SECONDS",
             DEFAULT_DATABASE_ACQUIRE_TIMEOUT_SECONDS,
         )?;
-        let run_migrations = parse_or_default(lookup, "ESCARP_DATABASE_RUN_MIGRATIONS", true)?;
+        let run_migrations = parse_or_default(lookup, "RHEMON_DATABASE_RUN_MIGRATIONS", true)?;
 
-        require_positive("ESCARP_DATABASE_MAX_CONNECTIONS", max_connections.into())?;
+        require_positive("RHEMON_DATABASE_MAX_CONNECTIONS", max_connections.into())?;
         require_positive(
-            "ESCARP_DATABASE_ACQUIRE_TIMEOUT_SECONDS",
+            "RHEMON_DATABASE_ACQUIRE_TIMEOUT_SECONDS",
             acquire_timeout_seconds,
         )?;
 
@@ -1070,7 +1092,7 @@ mod tests {
 
     use super::*;
 
-    const DATABASE_URL: (&str, &str) = ("DATABASE_URL", "postgres://localhost/escarp");
+    const DATABASE_URL: (&str, &str) = ("DATABASE_URL", "postgres://localhost/rhemon");
     const RECIPIENT_HASH_KEY: &str =
         "000102030405060708090a0b0c0d0e0f101112131415161718191a1b1c1d1e1f";
 
@@ -1080,6 +1102,28 @@ mod tests {
             .map(|(name, value)| (name.to_string(), value.to_string()))
             .collect();
         Config::from_lookup(|name| variables.get(name).cloned())
+    }
+
+    #[test]
+    fn rejects_variables_with_the_former_prefix() {
+        let names = |names: &[&str]| names.iter().map(OsString::from).collect::<Vec<_>>();
+
+        let error = reject_renamed_variables(
+            names(&["ESCARP_SMTP_URL", "DATABASE_URL", "ESCARP_LOG_FORMAT"]).into_iter(),
+        )
+        .unwrap_err();
+
+        assert_eq!(
+            error.to_string(),
+            "environment variables now start with RHEMON_ instead of ESCARP_; \
+             rename ESCARP_LOG_FORMAT, ESCARP_SMTP_URL"
+        );
+        assert!(
+            reject_renamed_variables(
+                names(&["DATABASE_URL", "RHEMON_LOG_FORMAT", "MY_ESCARP_NOTE"]).into_iter()
+            )
+            .is_ok()
+        );
     }
 
     fn invalid_variable_name(result: Result<Config, ConfigError>) -> &'static str {
@@ -1130,18 +1174,18 @@ mod tests {
     fn reads_values_from_variables() {
         let config = config_from(&[
             DATABASE_URL,
-            ("ESCARP_API_BIND_ADDRESS", "0.0.0.0:9000"),
-            ("ESCARP_LOG_FORMAT", "json"),
-            ("ESCARP_DATABASE_MAX_CONNECTIONS", "4"),
-            ("ESCARP_DATABASE_ACQUIRE_TIMEOUT_SECONDS", "2"),
-            ("ESCARP_DATABASE_RUN_MIGRATIONS", "false"),
-            ("ESCARP_TRUSTED_PROXIES", "10.0.0.0/8, 127.0.0.1"),
-            ("ESCARP_REGISTRATION_RESERVATION_HOURS", "48"),
-            ("ESCARP_REGISTRATION_RATE_LIMIT_REQUESTS", "3"),
-            ("ESCARP_REGISTRATION_RATE_LIMIT_WINDOW_SECONDS", "60"),
-            ("ESCARP_PASSWORD_HASHING_CONCURRENCY", "2"),
-            ("ESCARP_PASSWORD_HASHING_QUEUE_LIMIT", "0"),
-            ("ESCARP_PASSWORD_HASHING_MAX_WAIT_SECONDS", "3"),
+            ("RHEMON_API_BIND_ADDRESS", "0.0.0.0:9000"),
+            ("RHEMON_LOG_FORMAT", "json"),
+            ("RHEMON_DATABASE_MAX_CONNECTIONS", "4"),
+            ("RHEMON_DATABASE_ACQUIRE_TIMEOUT_SECONDS", "2"),
+            ("RHEMON_DATABASE_RUN_MIGRATIONS", "false"),
+            ("RHEMON_TRUSTED_PROXIES", "10.0.0.0/8, 127.0.0.1"),
+            ("RHEMON_REGISTRATION_RESERVATION_HOURS", "48"),
+            ("RHEMON_REGISTRATION_RATE_LIMIT_REQUESTS", "3"),
+            ("RHEMON_REGISTRATION_RATE_LIMIT_WINDOW_SECONDS", "60"),
+            ("RHEMON_PASSWORD_HASHING_CONCURRENCY", "2"),
+            ("RHEMON_PASSWORD_HASHING_QUEUE_LIMIT", "0"),
+            ("RHEMON_PASSWORD_HASHING_MAX_WAIT_SECONDS", "3"),
         ])
         .unwrap();
 
@@ -1180,29 +1224,29 @@ mod tests {
 
     #[test]
     fn rejects_unparsable_values() {
-        let result = config_from(&[DATABASE_URL, ("ESCARP_LOG_FORMAT", "yaml")]);
+        let result = config_from(&[DATABASE_URL, ("RHEMON_LOG_FORMAT", "yaml")]);
 
-        assert_eq!(invalid_variable_name(result), "ESCARP_LOG_FORMAT");
+        assert_eq!(invalid_variable_name(result), "RHEMON_LOG_FORMAT");
     }
 
     #[test]
     fn rejects_zero_database_connections() {
-        let result = config_from(&[DATABASE_URL, ("ESCARP_DATABASE_MAX_CONNECTIONS", "0")]);
+        let result = config_from(&[DATABASE_URL, ("RHEMON_DATABASE_MAX_CONNECTIONS", "0")]);
 
         assert_eq!(
             invalid_variable_name(result),
-            "ESCARP_DATABASE_MAX_CONNECTIONS"
+            "RHEMON_DATABASE_MAX_CONNECTIONS"
         );
     }
 
     #[test]
     fn rejects_zero_registration_limits() {
         for name in [
-            "ESCARP_REGISTRATION_RESERVATION_HOURS",
-            "ESCARP_REGISTRATION_RATE_LIMIT_REQUESTS",
-            "ESCARP_REGISTRATION_RATE_LIMIT_WINDOW_SECONDS",
-            "ESCARP_PASSWORD_HASHING_CONCURRENCY",
-            "ESCARP_PASSWORD_HASHING_MAX_WAIT_SECONDS",
+            "RHEMON_REGISTRATION_RESERVATION_HOURS",
+            "RHEMON_REGISTRATION_RATE_LIMIT_REQUESTS",
+            "RHEMON_REGISTRATION_RATE_LIMIT_WINDOW_SECONDS",
+            "RHEMON_PASSWORD_HASHING_CONCURRENCY",
+            "RHEMON_PASSWORD_HASHING_MAX_WAIT_SECONDS",
         ] {
             let result = config_from(&[DATABASE_URL, (name, "0")]);
 
@@ -1214,24 +1258,24 @@ mod tests {
     fn reads_email_verification_settings() {
         let config = config_from(&[
             DATABASE_URL,
-            ("ESCARP_PUBLIC_APP_URL", "https://escarp.example/wiki/"),
-            ("ESCARP_EMAIL_VERIFICATION_RECIPIENT_LIMIT", "2"),
-            ("ESCARP_EMAIL_VERIFICATION_ACCOUNT_LIMIT", "1"),
-            ("ESCARP_EMAIL_VERIFICATION_LIMIT_WINDOW_SECONDS", "600"),
-            ("ESCARP_EMAIL_VERIFICATION_RATE_LIMIT_REQUESTS", "4"),
-            ("ESCARP_EMAIL_VERIFICATION_RESEND_QUEUE_CAPACITY", "8"),
-            ("ESCARP_REGISTRATION_CLEANUP_INTERVAL_SECONDS", "60"),
-            ("ESCARP_EMAIL_VERIFICATION_HASH_KEY", RECIPIENT_HASH_KEY),
-            ("ESCARP_MAIL_TRANSPORT", "smtp"),
-            ("ESCARP_SMTP_URL", "smtps://user:secret@smtp.example:465"),
-            ("ESCARP_MAIL_FROM", "Escarp <noreply@escarp.example>"),
+            ("RHEMON_PUBLIC_APP_URL", "https://rhemon.example/wiki/"),
+            ("RHEMON_EMAIL_VERIFICATION_RECIPIENT_LIMIT", "2"),
+            ("RHEMON_EMAIL_VERIFICATION_ACCOUNT_LIMIT", "1"),
+            ("RHEMON_EMAIL_VERIFICATION_LIMIT_WINDOW_SECONDS", "600"),
+            ("RHEMON_EMAIL_VERIFICATION_RATE_LIMIT_REQUESTS", "4"),
+            ("RHEMON_EMAIL_VERIFICATION_RESEND_QUEUE_CAPACITY", "8"),
+            ("RHEMON_REGISTRATION_CLEANUP_INTERVAL_SECONDS", "60"),
+            ("RHEMON_EMAIL_VERIFICATION_HASH_KEY", RECIPIENT_HASH_KEY),
+            ("RHEMON_MAIL_TRANSPORT", "smtp"),
+            ("RHEMON_SMTP_URL", "smtps://user:secret@smtp.example:465"),
+            ("RHEMON_MAIL_FROM", "Rhemon <noreply@rhemon.example>"),
         ])
         .unwrap();
 
         assert_eq!(
             config.email_verification,
             EmailVerificationConfig {
-                public_app_url: "https://escarp.example/wiki".to_owned(),
+                public_app_url: "https://rhemon.example/wiki".to_owned(),
                 recipient_limit: 2,
                 account_limit: 1,
                 limit_window: Duration::from_secs(600),
@@ -1247,7 +1291,7 @@ mod tests {
         ));
         assert_eq!(
             config.mail.sender.as_deref(),
-            Some("Escarp <noreply@escarp.example>")
+            Some("Rhemon <noreply@rhemon.example>")
         );
     }
 
@@ -1255,24 +1299,24 @@ mod tests {
     fn requires_transport_settings_when_mail_is_enabled() {
         let cases = [
             (
-                vec![("ESCARP_MAIL_TRANSPORT", "file")],
-                "ESCARP_MAIL_FILE_DIRECTORY",
+                vec![("RHEMON_MAIL_TRANSPORT", "file")],
+                "RHEMON_MAIL_FILE_DIRECTORY",
             ),
-            (vec![("ESCARP_MAIL_TRANSPORT", "smtp")], "ESCARP_SMTP_URL"),
+            (vec![("RHEMON_MAIL_TRANSPORT", "smtp")], "RHEMON_SMTP_URL"),
             (
                 vec![
-                    ("ESCARP_MAIL_TRANSPORT", "file"),
-                    ("ESCARP_MAIL_FILE_DIRECTORY", "mail"),
+                    ("RHEMON_MAIL_TRANSPORT", "file"),
+                    ("RHEMON_MAIL_FILE_DIRECTORY", "mail"),
                 ],
-                "ESCARP_MAIL_FROM",
+                "RHEMON_MAIL_FROM",
             ),
             (
                 vec![
-                    ("ESCARP_MAIL_TRANSPORT", "file"),
-                    ("ESCARP_MAIL_FILE_DIRECTORY", "mail"),
-                    ("ESCARP_MAIL_FROM", "noreply@escarp.example"),
+                    ("RHEMON_MAIL_TRANSPORT", "file"),
+                    ("RHEMON_MAIL_FILE_DIRECTORY", "mail"),
+                    ("RHEMON_MAIL_FROM", "noreply@rhemon.example"),
                 ],
-                "ESCARP_EMAIL_VERIFICATION_HASH_KEY",
+                "RHEMON_EMAIL_VERIFICATION_HASH_KEY",
             ),
         ];
 
@@ -1291,19 +1335,19 @@ mod tests {
     #[test]
     fn rejects_invalid_mail_settings() {
         let cases = [
-            ("ESCARP_MAIL_TRANSPORT", "sendmail"),
-            ("ESCARP_PUBLIC_APP_URL", "escarp.example"),
-            ("ESCARP_PUBLIC_APP_URL", "ftp://escarp.example"),
-            ("ESCARP_PUBLIC_APP_URL", "https://escarp.example/?next=/"),
-            ("ESCARP_PUBLIC_APP_URL", "https://escarp.example/#top"),
-            ("ESCARP_EMAIL_VERIFICATION_RECIPIENT_LIMIT", "0"),
-            ("ESCARP_EMAIL_VERIFICATION_ACCOUNT_LIMIT", "0"),
-            ("ESCARP_EMAIL_VERIFICATION_LIMIT_WINDOW_SECONDS", "0"),
-            ("ESCARP_EMAIL_VERIFICATION_RATE_LIMIT_REQUESTS", "0"),
-            ("ESCARP_EMAIL_VERIFICATION_RESEND_QUEUE_CAPACITY", "0"),
-            ("ESCARP_EMAIL_VERIFICATION_HASH_KEY", "too-short"),
-            ("ESCARP_EMAIL_VERIFICATION_HASH_KEY", "abcd"),
-            ("ESCARP_REGISTRATION_CLEANUP_INTERVAL_SECONDS", "0"),
+            ("RHEMON_MAIL_TRANSPORT", "sendmail"),
+            ("RHEMON_PUBLIC_APP_URL", "rhemon.example"),
+            ("RHEMON_PUBLIC_APP_URL", "ftp://rhemon.example"),
+            ("RHEMON_PUBLIC_APP_URL", "https://rhemon.example/?next=/"),
+            ("RHEMON_PUBLIC_APP_URL", "https://rhemon.example/#top"),
+            ("RHEMON_EMAIL_VERIFICATION_RECIPIENT_LIMIT", "0"),
+            ("RHEMON_EMAIL_VERIFICATION_ACCOUNT_LIMIT", "0"),
+            ("RHEMON_EMAIL_VERIFICATION_LIMIT_WINDOW_SECONDS", "0"),
+            ("RHEMON_EMAIL_VERIFICATION_RATE_LIMIT_REQUESTS", "0"),
+            ("RHEMON_EMAIL_VERIFICATION_RESEND_QUEUE_CAPACITY", "0"),
+            ("RHEMON_EMAIL_VERIFICATION_HASH_KEY", "too-short"),
+            ("RHEMON_EMAIL_VERIFICATION_HASH_KEY", "abcd"),
+            ("RHEMON_REGISTRATION_CLEANUP_INTERVAL_SECONDS", "0"),
         ];
 
         for (name, value) in cases {
@@ -1317,15 +1361,15 @@ mod tests {
     fn reads_session_settings() {
         let config = config_from(&[
             DATABASE_URL,
-            ("ESCARP_SESSION_IDLE_TIMEOUT_SECONDS", "600"),
-            ("ESCARP_SESSION_LIFETIME_SECONDS", "3600"),
-            ("ESCARP_SESSION_MAX_PER_USER", "5"),
-            ("ESCARP_SESSION_COOKIE_SECURE", "false"),
-            ("ESCARP_SESSION_CLEANUP_INTERVAL_SECONDS", "30"),
-            ("ESCARP_LOGIN_RATE_LIMIT_REQUESTS", "7"),
-            ("ESCARP_LOGIN_RATE_LIMIT_WINDOW_SECONDS", "60"),
-            ("ESCARP_LOGIN_IDENTIFIER_LIMIT", "3"),
-            ("ESCARP_LOGIN_IDENTIFIER_LIMIT_WINDOW_SECONDS", "120"),
+            ("RHEMON_SESSION_IDLE_TIMEOUT_SECONDS", "600"),
+            ("RHEMON_SESSION_LIFETIME_SECONDS", "3600"),
+            ("RHEMON_SESSION_MAX_PER_USER", "5"),
+            ("RHEMON_SESSION_COOKIE_SECURE", "false"),
+            ("RHEMON_SESSION_CLEANUP_INTERVAL_SECONDS", "30"),
+            ("RHEMON_LOGIN_RATE_LIMIT_REQUESTS", "7"),
+            ("RHEMON_LOGIN_RATE_LIMIT_WINDOW_SECONDS", "60"),
+            ("RHEMON_LOGIN_IDENTIFIER_LIMIT", "3"),
+            ("RHEMON_LOGIN_IDENTIFIER_LIMIT_WINDOW_SECONDS", "120"),
         ])
         .unwrap();
 
@@ -1348,16 +1392,16 @@ mod tests {
     #[test]
     fn rejects_invalid_session_settings() {
         let cases = [
-            ("ESCARP_SESSION_IDLE_TIMEOUT_SECONDS", "0"),
-            ("ESCARP_SESSION_IDLE_TIMEOUT_SECONDS", "999999999"),
-            ("ESCARP_SESSION_LIFETIME_SECONDS", "0"),
-            ("ESCARP_SESSION_MAX_PER_USER", "0"),
-            ("ESCARP_SESSION_COOKIE_SECURE", "maybe"),
-            ("ESCARP_SESSION_CLEANUP_INTERVAL_SECONDS", "0"),
-            ("ESCARP_LOGIN_RATE_LIMIT_REQUESTS", "0"),
-            ("ESCARP_LOGIN_RATE_LIMIT_WINDOW_SECONDS", "0"),
-            ("ESCARP_LOGIN_IDENTIFIER_LIMIT", "0"),
-            ("ESCARP_LOGIN_IDENTIFIER_LIMIT_WINDOW_SECONDS", "0"),
+            ("RHEMON_SESSION_IDLE_TIMEOUT_SECONDS", "0"),
+            ("RHEMON_SESSION_IDLE_TIMEOUT_SECONDS", "999999999"),
+            ("RHEMON_SESSION_LIFETIME_SECONDS", "0"),
+            ("RHEMON_SESSION_MAX_PER_USER", "0"),
+            ("RHEMON_SESSION_COOKIE_SECURE", "maybe"),
+            ("RHEMON_SESSION_CLEANUP_INTERVAL_SECONDS", "0"),
+            ("RHEMON_LOGIN_RATE_LIMIT_REQUESTS", "0"),
+            ("RHEMON_LOGIN_RATE_LIMIT_WINDOW_SECONDS", "0"),
+            ("RHEMON_LOGIN_IDENTIFIER_LIMIT", "0"),
+            ("RHEMON_LOGIN_IDENTIFIER_LIMIT_WINDOW_SECONDS", "0"),
         ];
 
         for (name, value) in cases {
@@ -1371,12 +1415,12 @@ mod tests {
     fn reads_article_settings() {
         let config = config_from(&[
             DATABASE_URL,
-            ("ESCARP_ARTICLE_CREATION_LIMIT", "2"),
-            ("ESCARP_ARTICLE_PUBLISH_LIMIT", "9"),
-            ("ESCARP_ARTICLE_LIMIT_WINDOW_SECONDS", "60"),
-            ("ESCARP_ARTICLE_SNAPSHOT_QUOTA_BYTES", "1048576"),
-            ("ESCARP_ARTICLE_SNAPSHOT_QUOTA_WINDOW_SECONDS", "600"),
-            ("ESCARP_ARTICLE_DOCUMENT_WRITE_CONCURRENCY", "1"),
+            ("RHEMON_ARTICLE_CREATION_LIMIT", "2"),
+            ("RHEMON_ARTICLE_PUBLISH_LIMIT", "9"),
+            ("RHEMON_ARTICLE_LIMIT_WINDOW_SECONDS", "60"),
+            ("RHEMON_ARTICLE_SNAPSHOT_QUOTA_BYTES", "1048576"),
+            ("RHEMON_ARTICLE_SNAPSHOT_QUOTA_WINDOW_SECONDS", "600"),
+            ("RHEMON_ARTICLE_DOCUMENT_WRITE_CONCURRENCY", "1"),
         ])
         .unwrap();
 
@@ -1396,13 +1440,13 @@ mod tests {
     #[test]
     fn rejects_invalid_article_settings() {
         let cases = [
-            ("ESCARP_ARTICLE_CREATION_LIMIT", "0"),
-            ("ESCARP_ARTICLE_PUBLISH_LIMIT", "0"),
-            ("ESCARP_ARTICLE_LIMIT_WINDOW_SECONDS", "0"),
-            ("ESCARP_ARTICLE_SNAPSHOT_QUOTA_BYTES", "0"),
-            ("ESCARP_ARTICLE_SNAPSHOT_QUOTA_WINDOW_SECONDS", "0"),
-            ("ESCARP_ARTICLE_DOCUMENT_WRITE_CONCURRENCY", "0"),
-            ("ESCARP_ARTICLE_PUBLISH_LIMIT", "many"),
+            ("RHEMON_ARTICLE_CREATION_LIMIT", "0"),
+            ("RHEMON_ARTICLE_PUBLISH_LIMIT", "0"),
+            ("RHEMON_ARTICLE_LIMIT_WINDOW_SECONDS", "0"),
+            ("RHEMON_ARTICLE_SNAPSHOT_QUOTA_BYTES", "0"),
+            ("RHEMON_ARTICLE_SNAPSHOT_QUOTA_WINDOW_SECONDS", "0"),
+            ("RHEMON_ARTICLE_DOCUMENT_WRITE_CONCURRENCY", "0"),
+            ("RHEMON_ARTICLE_PUBLISH_LIMIT", "many"),
         ];
 
         for (name, value) in cases {
@@ -1416,11 +1460,11 @@ mod tests {
     fn reads_draft_settings() {
         let config = config_from(&[
             DATABASE_URL,
-            ("ESCARP_DRAFT_LIMIT", "5"),
-            ("ESCARP_DRAFT_QUOTA_BYTES", "1048576"),
-            ("ESCARP_DRAFT_SAVE_LIMIT", "10"),
-            ("ESCARP_DRAFT_SAVE_LIMIT_WINDOW_SECONDS", "30"),
-            ("ESCARP_DRAFT_DOCUMENT_CONCURRENCY", "1"),
+            ("RHEMON_DRAFT_LIMIT", "5"),
+            ("RHEMON_DRAFT_QUOTA_BYTES", "1048576"),
+            ("RHEMON_DRAFT_SAVE_LIMIT", "10"),
+            ("RHEMON_DRAFT_SAVE_LIMIT_WINDOW_SECONDS", "30"),
+            ("RHEMON_DRAFT_DOCUMENT_CONCURRENCY", "1"),
         ])
         .unwrap();
 
@@ -1439,12 +1483,12 @@ mod tests {
     #[test]
     fn rejects_invalid_draft_settings() {
         let cases = [
-            ("ESCARP_DRAFT_LIMIT", "0"),
-            ("ESCARP_DRAFT_QUOTA_BYTES", "0"),
-            ("ESCARP_DRAFT_SAVE_LIMIT", "0"),
-            ("ESCARP_DRAFT_SAVE_LIMIT_WINDOW_SECONDS", "0"),
-            ("ESCARP_DRAFT_DOCUMENT_CONCURRENCY", "0"),
-            ("ESCARP_DRAFT_QUOTA_BYTES", "plenty"),
+            ("RHEMON_DRAFT_LIMIT", "0"),
+            ("RHEMON_DRAFT_QUOTA_BYTES", "0"),
+            ("RHEMON_DRAFT_SAVE_LIMIT", "0"),
+            ("RHEMON_DRAFT_SAVE_LIMIT_WINDOW_SECONDS", "0"),
+            ("RHEMON_DRAFT_DOCUMENT_CONCURRENCY", "0"),
+            ("RHEMON_DRAFT_QUOTA_BYTES", "plenty"),
         ];
 
         for (name, value) in cases {
@@ -1458,7 +1502,7 @@ mod tests {
     fn allows_insecure_session_cookies_only_for_local_http_development() {
         for url in [
             "http://localhost:5173",
-            "http://escarp.localhost",
+            "http://rhemon.localhost",
             "http://127.0.0.1:3000",
             "http://192.168.1.20:3000",
             "http://10.0.0.5",
@@ -1467,8 +1511,8 @@ mod tests {
         ] {
             let result = config_from(&[
                 DATABASE_URL,
-                ("ESCARP_PUBLIC_APP_URL", url),
-                ("ESCARP_SESSION_COOKIE_SECURE", "false"),
+                ("RHEMON_PUBLIC_APP_URL", url),
+                ("RHEMON_SESSION_COOKIE_SECURE", "false"),
             ]);
 
             assert!(!result.unwrap().sessions.cookie_secure, "{url}");
@@ -1476,21 +1520,21 @@ mod tests {
 
         for url in [
             "https://localhost:3000",
-            "https://escarp.example",
-            "http://escarp.example",
-            "http://localhost.escarp.example",
+            "https://rhemon.example",
+            "http://rhemon.example",
+            "http://localhost.rhemon.example",
             "http://203.0.113.10",
             "http://[2001:db8::1]",
         ] {
             let result = config_from(&[
                 DATABASE_URL,
-                ("ESCARP_PUBLIC_APP_URL", url),
-                ("ESCARP_SESSION_COOKIE_SECURE", "false"),
+                ("RHEMON_PUBLIC_APP_URL", url),
+                ("RHEMON_SESSION_COOKIE_SECURE", "false"),
             ]);
 
             assert_eq!(
                 invalid_variable_name(result),
-                "ESCARP_SESSION_COOKIE_SECURE",
+                "RHEMON_SESSION_COOKIE_SECURE",
                 "{url}"
             );
         }
@@ -1498,28 +1542,28 @@ mod tests {
 
     #[test]
     fn rejects_invalid_trusted_proxies() {
-        let result = config_from(&[DATABASE_URL, ("ESCARP_TRUSTED_PROXIES", "proxy.local")]);
+        let result = config_from(&[DATABASE_URL, ("RHEMON_TRUSTED_PROXIES", "proxy.local")]);
 
-        assert_eq!(invalid_variable_name(result), "ESCARP_TRUSTED_PROXIES");
+        assert_eq!(invalid_variable_name(result), "RHEMON_TRUSTED_PROXIES");
     }
 
     #[test]
     fn reads_s3_media_storage() {
         let config = config_from(&[
             DATABASE_URL,
-            ("ESCARP_MEDIA_STORAGE", "s3"),
-            ("ESCARP_MEDIA_S3_BUCKET", "escarp-media"),
-            ("ESCARP_MEDIA_S3_ENDPOINT", "https://objects.example"),
-            ("ESCARP_MEDIA_S3_ACCESS_KEY_ID", "access"),
-            ("ESCARP_MEDIA_S3_SECRET_ACCESS_KEY", "secret"),
-            ("ESCARP_MEDIA_S3_VIRTUAL_HOSTED_STYLE", "true"),
+            ("RHEMON_MEDIA_STORAGE", "s3"),
+            ("RHEMON_MEDIA_S3_BUCKET", "rhemon-media"),
+            ("RHEMON_MEDIA_S3_ENDPOINT", "https://objects.example"),
+            ("RHEMON_MEDIA_S3_ACCESS_KEY_ID", "access"),
+            ("RHEMON_MEDIA_S3_SECRET_ACCESS_KEY", "secret"),
+            ("RHEMON_MEDIA_S3_VIRTUAL_HOSTED_STYLE", "true"),
         ])
         .unwrap();
 
         let MediaStorageConfig::S3(storage) = config.media_storage else {
             panic!("expected S3 storage");
         };
-        assert_eq!(storage.bucket, "escarp-media");
+        assert_eq!(storage.bucket, "rhemon-media");
         assert_eq!(storage.region, DEFAULT_MEDIA_S3_REGION);
         assert_eq!(storage.endpoint.as_deref(), Some("https://objects.example"));
         assert!(storage.virtual_hosted_style);
@@ -1529,13 +1573,13 @@ mod tests {
     fn requires_credentials_for_s3_media_storage() {
         let result = config_from(&[
             DATABASE_URL,
-            ("ESCARP_MEDIA_STORAGE", "s3"),
-            ("ESCARP_MEDIA_S3_BUCKET", "escarp-media"),
+            ("RHEMON_MEDIA_STORAGE", "s3"),
+            ("RHEMON_MEDIA_S3_BUCKET", "rhemon-media"),
         ]);
 
         assert!(matches!(
             result,
-            Err(ConfigError::MissingValue("ESCARP_MEDIA_S3_ACCESS_KEY_ID"))
+            Err(ConfigError::MissingValue("RHEMON_MEDIA_S3_ACCESS_KEY_ID"))
         ));
     }
 
@@ -1546,15 +1590,15 @@ mod tests {
 
         let config = config_from(&[
             DATABASE_URL,
-            ("ESCARP_SEARCH_PROVIDER", "opensearch"),
+            ("RHEMON_SEARCH_PROVIDER", "opensearch"),
             (
-                "ESCARP_OPENSEARCH_URL",
+                "RHEMON_OPENSEARCH_URL",
                 "https://search.example.org:9200/cluster",
             ),
-            ("ESCARP_OPENSEARCH_USERNAME", "escarp"),
-            ("ESCARP_OPENSEARCH_PASSWORD", "secret"),
-            ("ESCARP_OPENSEARCH_CA_CERTIFICATE_FILE", "/run/ca.pem"),
-            ("ESCARP_OPENSEARCH_INDEX_PREFIX", "wiki-1"),
+            ("RHEMON_OPENSEARCH_USERNAME", "rhemon"),
+            ("RHEMON_OPENSEARCH_PASSWORD", "secret"),
+            ("RHEMON_OPENSEARCH_CA_CERTIFICATE_FILE", "/run/ca.pem"),
+            ("RHEMON_OPENSEARCH_INDEX_PREFIX", "wiki-1"),
         ])
         .unwrap();
         let SearchConfig::OpenSearch(search) = config.search else {
@@ -1565,7 +1609,7 @@ mod tests {
             "https://search.example.org:9200/cluster/"
         );
         let credentials = search.credentials.unwrap();
-        assert_eq!(credentials.username, "escarp");
+        assert_eq!(credentials.username, "rhemon");
         assert_eq!(credentials.password, "secret");
         assert_eq!(search.ca_certificate, Some(PathBuf::from("/run/ca.pem")));
         assert_eq!(search.index_prefix, "wiki-1");
@@ -1584,10 +1628,10 @@ mod tests {
         ] {
             let result = config_from(&[
                 DATABASE_URL,
-                ("ESCARP_SEARCH_PROVIDER", "opensearch"),
-                ("ESCARP_OPENSEARCH_URL", url),
-                ("ESCARP_OPENSEARCH_USERNAME", "escarp"),
-                ("ESCARP_OPENSEARCH_PASSWORD", "secret"),
+                ("RHEMON_SEARCH_PROVIDER", "opensearch"),
+                ("RHEMON_OPENSEARCH_URL", url),
+                ("RHEMON_OPENSEARCH_USERNAME", "rhemon"),
+                ("RHEMON_OPENSEARCH_PASSWORD", "secret"),
             ]);
             assert_eq!(result.is_ok(), allowed, "{url}");
         }
@@ -1597,22 +1641,22 @@ mod tests {
     fn rejects_invalid_opensearch_settings() {
         let complete = [
             DATABASE_URL,
-            ("ESCARP_SEARCH_PROVIDER", "opensearch"),
-            ("ESCARP_OPENSEARCH_URL", "http://opensearch:9200"),
+            ("RHEMON_SEARCH_PROVIDER", "opensearch"),
+            ("RHEMON_OPENSEARCH_URL", "http://opensearch:9200"),
         ];
         assert!(config_from(&complete).is_ok());
         assert!(config_from(&complete[..2]).is_err());
         for (name, value) in [
-            ("ESCARP_SEARCH_PROVIDER", "postgres"),
-            ("ESCARP_OPENSEARCH_URL", "opensearch:9200"),
-            ("ESCARP_OPENSEARCH_URL", "https://escarp:secret@example.org"),
-            ("ESCARP_OPENSEARCH_URL", "https://example.org/?pretty"),
-            ("ESCARP_OPENSEARCH_USERNAME", "escarp"),
-            ("ESCARP_OPENSEARCH_PASSWORD", "secret"),
-            ("ESCARP_OPENSEARCH_INDEX_PREFIX", ""),
-            ("ESCARP_OPENSEARCH_INDEX_PREFIX", "-escarp"),
-            ("ESCARP_OPENSEARCH_INDEX_PREFIX", "Escarp"),
-            ("ESCARP_OPENSEARCH_INDEX_PREFIX", "escarp*"),
+            ("RHEMON_SEARCH_PROVIDER", "postgres"),
+            ("RHEMON_OPENSEARCH_URL", "opensearch:9200"),
+            ("RHEMON_OPENSEARCH_URL", "https://rhemon:secret@example.org"),
+            ("RHEMON_OPENSEARCH_URL", "https://example.org/?pretty"),
+            ("RHEMON_OPENSEARCH_USERNAME", "rhemon"),
+            ("RHEMON_OPENSEARCH_PASSWORD", "secret"),
+            ("RHEMON_OPENSEARCH_INDEX_PREFIX", ""),
+            ("RHEMON_OPENSEARCH_INDEX_PREFIX", "-rhemon"),
+            ("RHEMON_OPENSEARCH_INDEX_PREFIX", "Rhemon"),
+            ("RHEMON_OPENSEARCH_INDEX_PREFIX", "rhemon*"),
         ] {
             let mut variables: Vec<_> = complete
                 .into_iter()
@@ -1628,12 +1672,12 @@ mod tests {
     #[test]
     fn rejects_invalid_media_settings() {
         for (name, value) in [
-            ("ESCARP_MEDIA_STORAGE", "ftp"),
-            ("ESCARP_MEDIA_MAX_UPLOAD_BYTES", "0"),
-            ("ESCARP_MEDIA_MAX_UPLOAD_BYTES", "268435457"),
-            ("ESCARP_MEDIA_MAX_PIXELS", "0"),
-            ("ESCARP_MEDIA_ACCOUNT_UPLOAD_CONCURRENCY", "0"),
-            ("ESCARP_MEDIA_PROCESSING_CONCURRENCY", "0"),
+            ("RHEMON_MEDIA_STORAGE", "ftp"),
+            ("RHEMON_MEDIA_MAX_UPLOAD_BYTES", "0"),
+            ("RHEMON_MEDIA_MAX_UPLOAD_BYTES", "268435457"),
+            ("RHEMON_MEDIA_MAX_PIXELS", "0"),
+            ("RHEMON_MEDIA_ACCOUNT_UPLOAD_CONCURRENCY", "0"),
+            ("RHEMON_MEDIA_PROCESSING_CONCURRENCY", "0"),
         ] {
             let result = config_from(&[DATABASE_URL, (name, value)]);
 
@@ -1642,12 +1686,12 @@ mod tests {
 
         let result = config_from(&[
             DATABASE_URL,
-            ("ESCARP_MEDIA_STORAGE", "s3"),
-            ("ESCARP_MEDIA_S3_BUCKET", "escarp-media"),
-            ("ESCARP_MEDIA_S3_ENDPOINT", "objects.example"),
-            ("ESCARP_MEDIA_S3_ACCESS_KEY_ID", "access"),
-            ("ESCARP_MEDIA_S3_SECRET_ACCESS_KEY", "secret"),
+            ("RHEMON_MEDIA_STORAGE", "s3"),
+            ("RHEMON_MEDIA_S3_BUCKET", "rhemon-media"),
+            ("RHEMON_MEDIA_S3_ENDPOINT", "objects.example"),
+            ("RHEMON_MEDIA_S3_ACCESS_KEY_ID", "access"),
+            ("RHEMON_MEDIA_S3_SECRET_ACCESS_KEY", "secret"),
         ]);
-        assert_eq!(invalid_variable_name(result), "ESCARP_MEDIA_S3_ENDPOINT");
+        assert_eq!(invalid_variable_name(result), "RHEMON_MEDIA_S3_ENDPOINT");
     }
 }
