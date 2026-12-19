@@ -23,9 +23,16 @@ describe('drawing styles', () => {
 		);
 	});
 
-	it('keeps drawings inside their box and the article canvas', () => {
-		expect(readRule('.article-document .canvas:has(.frame-path)')).toContain('overflow: clip');
-		expect(pathSource).toContain('clip-path: inset(calc(var(--stroke-size) / -2))');
+	it('keeps drawings near their box and lets clicks pass through', () => {
+		expect(pathSource).toContain(
+			'clip-path: inset(max(var(--stroke-size) / -2, -1 * var(--space-7)))'
+		);
+		expect(readRule('\n.article-document .frame-path')).toContain('pointer-events: none');
+	});
+
+	it('never clips other elements because of a drawing', () => {
+		expect(layoutStyles).not.toMatch(/:has\([^)]*frame-path/);
+		expect(readRule('\n.article-document .canvas')).not.toContain('overflow');
 	});
 
 	it.each(BREAKPOINTS)('shares the width of an auto layout row with its siblings on %s', (name) => {

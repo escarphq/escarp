@@ -3119,8 +3119,8 @@ components:
         A vector drawing made of straight and cubic Bézier segments. Points
         use the coordinate box of `width` and `height`, which the frame
         scales to its size. Points may lie outside the box, but only the box
-        and half of the stroke width around it are shown. The stroke width is
-        in design pixels and does not scale with the frame.
+        and a limited margin for the stroke around it are shown. The stroke
+        width is in design pixels and does not scale with the frame.
         A path without `alt` is decorative and outside the reading order.
         Invalid paths are rejected with `invalid_path`. A document holds at
         most 50000 points in all paths; more are rejected with

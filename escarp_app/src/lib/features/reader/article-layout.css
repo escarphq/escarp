@@ -16,10 +16,6 @@
 	display: flow-root;
 }
 
-.article-document .canvas:has(.frame-path) {
-	overflow: clip;
-}
-
 .article-document .frame {
 	display: block;
 	margin-block-end: var(--space-4);
@@ -53,6 +49,7 @@
 	inline-size: fit-content;
 	max-inline-size: 100%;
 	block-size: fit-content;
+	pointer-events: none;
 }
 
 .article-document .frame-path[aria-hidden] {

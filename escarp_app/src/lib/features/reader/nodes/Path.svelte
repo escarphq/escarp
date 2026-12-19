@@ -38,7 +38,7 @@
 		--stroke-size: calc(var(--path-stroke-width) * var(--canvas-unit, 1px));
 
 		overflow: visible;
-		clip-path: inset(calc(var(--stroke-size) / -2));
+		clip-path: inset(max(var(--stroke-size) / -2, -1 * var(--space-7)));
 		stroke-linecap: round;
 		stroke-linejoin: round;
 		stroke-width: var(--stroke-size);
