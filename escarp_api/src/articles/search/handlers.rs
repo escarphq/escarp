@@ -16,9 +16,7 @@ use super::{
     SearchCursor, SearchPageSize, search_articles,
 };
 use crate::{
-    articles::{ArticleId, caching::respond_with_public_json},
-    error::ApiError,
-    state::AppState,
+    articles::ArticleId, caching::respond_with_public_json, error::ApiError, state::AppState,
 };
 
 const BUSY_RETRY_AFTER: Duration = Duration::from_secs(1);

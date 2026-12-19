@@ -21,9 +21,7 @@ use uuid::Uuid;
 
 use super::{
     ArticleCursor, ArticleId, ArticleLookup, ArticleRevision, ArticleSlug, PageSize, Publication,
-    RevisionId, RevisionSummary,
-    caching::respond_with_public_json,
-    check_publishing_allowance, create_article,
+    RevisionId, RevisionSummary, check_publishing_allowance, create_article,
     errors::{reject_document, reject_request_body},
     find_article, find_random_article, find_revision, list_articles, list_revisions,
     publish_revision,
@@ -32,7 +30,10 @@ use super::{
     },
     search,
 };
-use crate::{accounts::CsrfProtectedSession, error::ApiError, state::AppState};
+use crate::{
+    accounts::CsrfProtectedSession, caching::respond_with_public_json, error::ApiError,
+    state::AppState,
+};
 
 pub(crate) const MAX_WRITE_REQUEST_BYTES: usize = 8 * 1024 * 1024;
 const NO_STORE: HeaderValue = HeaderValue::from_static("no-store");

@@ -16,7 +16,7 @@ const PUBLIC_CACHE_CONTROL: HeaderValue = HeaderValue::from_static("public, max-
 const JSON_CONTENT_TYPE: HeaderValue = HeaderValue::from_static("application/json");
 const HEX_DIGITS: &[u8; 16] = b"0123456789abcdef";
 
-pub(super) fn respond_with_public_json(
+pub(crate) fn respond_with_public_json(
     request_headers: &HeaderMap,
     value: &impl Serialize,
 ) -> Result<Response, ApiError> {

@@ -12,7 +12,7 @@ use super::{
 };
 use crate::{
     error::{ApiError, ErrorDetails},
-    media::MediaId,
+    media::{reject_unavailable_media, reject_unready_media, reject_unreleased_media},
 };
 
 pub(crate) fn reject_request_body(rejection: &JsonRejection, expected: &str) -> ApiError {
@@ -35,32 +35,6 @@ pub(crate) fn reject_document(error: &DocumentError) -> ApiError {
         }
         None => ApiError::invalid_request(code, error),
     }
-}
-
-fn media_details(media: MediaId) -> ErrorDetails {
-    let mut details = ErrorDetails::new();
-    details.insert("media_id".to_owned(), json!(media.to_string()));
-    details
-}
-
-pub(crate) fn reject_unavailable_media(error: &impl ToString, media: MediaId) -> ApiError {
-    ApiError::invalid_request_with_details(
-        "unavailable_media",
-        error.to_string(),
-        media_details(media),
-    )
-}
-
-fn reject_unready_media(error: &impl ToString, media: MediaId) -> ApiError {
-    ApiError::conflict_with_details("media_not_ready", error.to_string(), media_details(media))
-}
-
-fn reject_unreleased_media(error: &impl ToString, media: MediaId) -> ApiError {
-    ApiError::conflict_with_details(
-        "media_not_released",
-        error.to_string(),
-        media_details(media),
-    )
 }
 
 const DOCUMENT_WRITES_RETRY_AFTER: Duration = Duration::from_secs(1);

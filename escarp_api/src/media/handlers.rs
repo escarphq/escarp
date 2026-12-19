@@ -39,8 +39,7 @@ use crate::{
     state::AppState,
 };
 
-const PUBLIC_METADATA_CACHE_CONTROL: HeaderValue = HeaderValue::from_static("public, max-age=60");
-const PUBLIC_VARIANT_CACHE_CONTROL: HeaderValue = HeaderValue::from_static("public, max-age=300");
+const PUBLIC_CACHE_CONTROL: HeaderValue = HeaderValue::from_static("public, max-age=60");
 const NO_STORE: HeaderValue = HeaderValue::from_static("no-store");
 const PRIVATE_NO_STORE: HeaderValue = HeaderValue::from_static("private, no-store");
 const NOSNIFF: HeaderValue = HeaderValue::from_static("nosniff");
@@ -92,7 +91,7 @@ struct MediaView {
 }
 
 #[derive(Serialize)]
-struct VariantView {
+pub(crate) struct VariantView {
     name: VariantName,
     content_type: &'static str,
     width: u32,
@@ -164,7 +163,7 @@ struct ResolveMediaQuery {
     ids: Option<String>,
 }
 
-fn variant_views(id: MediaId, variants: Vec<MediaVariant>) -> Vec<VariantView> {
+pub(crate) fn variant_views(id: MediaId, variants: Vec<MediaVariant>) -> Vec<VariantView> {
     variants
         .into_iter()
         .map(|variant| VariantView {
@@ -303,7 +302,7 @@ async fn show_media(
     match result {
         Ok(media) => {
             let cache_control = if media.visibility == MediaVisibility::Public {
-                PUBLIC_METADATA_CACHE_CONTROL
+                PUBLIC_CACHE_CONTROL
             } else {
                 PRIVATE_NO_STORE
             };
@@ -390,7 +389,7 @@ async fn respond_with_variant(
 ) -> Result<Response, ApiError> {
     let entity_tag = format!("\"{}\"", location.variant.checksum.to_hex());
     let (cache_control, resource_policy) = if location.public {
-        (PUBLIC_VARIANT_CACHE_CONTROL, CROSS_ORIGIN)
+        (PUBLIC_CACHE_CONTROL, CROSS_ORIGIN)
     } else {
         (PRIVATE_NO_STORE, SAME_ORIGIN)
     };
@@ -523,7 +522,7 @@ async fn list_public_media(
     .await;
     match result {
         Ok(page) => (
-            [(CACHE_CONTROL, PUBLIC_METADATA_CACHE_CONTROL)],
+            [(CACHE_CONTROL, PUBLIC_CACHE_CONTROL)],
             Json(PublicMediaListResponse {
                 media: page.media.into_iter().map(Into::into).collect(),
                 next_cursor: page.next_cursor,
@@ -539,11 +538,7 @@ async fn resolve_public_media(
     query: Result<Query<ResolveMediaQuery>, QueryRejection>,
 ) -> Response {
     match resolve_for(&state, query, None).await {
-        Ok(response) => (
-            [(CACHE_CONTROL, PUBLIC_METADATA_CACHE_CONTROL)],
-            Json(response),
-        )
-            .into_response(),
+        Ok(response) => ([(CACHE_CONTROL, PUBLIC_CACHE_CONTROL)], Json(response)).into_response(),
         Err(error) => without_caching(error),
     }
 }

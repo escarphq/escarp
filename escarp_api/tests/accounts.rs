@@ -27,6 +27,7 @@ const RESERVATION_PERIOD: Duration = Duration::from_secs(24 * 3600);
 const FIRST_AUTH_MIGRATION: i64 = 20261218140000;
 const VERIFIED_EMAIL_UNIQUENESS_MIGRATION: i64 = 20261218150000;
 const BADGE_CATALOG_REVISION_MIGRATION: i64 = 20261218230000;
+const PROFILE_AVATAR_MIGRATION: i64 = 20261219130000;
 
 fn recipient_hash_key() -> RecipientHashKey {
     RecipientHashKey::from_hex(&"5e".repeat(32)).unwrap()
@@ -757,6 +758,45 @@ async fn badge_catalog_revision_keeps_awards_and_their_history(pool: PgPool) {
         .await
         .unwrap();
     assert!(lapsed.is_empty());
+}
+
+#[sqlx::test(migrations = false)]
+async fn profile_avatar_migration_preserves_existing_profiles(pool: PgPool) {
+    Migrator::new(MigrationsBefore(PROFILE_AVATAR_MIGRATION))
+        .await
+        .unwrap()
+        .run(&pool)
+        .await
+        .unwrap();
+    let jane = IdentityId::generate();
+    sqlx::query("INSERT INTO identities (id, kind, username) VALUES ($1, 'user', 'jane')")
+        .bind(jane)
+        .execute(&pool)
+        .await
+        .unwrap();
+    sqlx::query(
+        "INSERT INTO profiles (identity_id, display_name, biography)
+         VALUES ($1, 'Jane Doe', 'Cartographer.')",
+    )
+    .bind(jane)
+    .execute(&pool)
+    .await
+    .unwrap();
+    let mut expected = profile_row(&pool, jane).await;
+
+    database::run_migrations(&pool).await.unwrap();
+
+    expected["version"] = 1.into();
+    expected["avatar_media_id"] = serde_json::Value::Null;
+    assert_eq!(profile_row(&pool, jane).await, expected);
+}
+
+async fn profile_row(pool: &PgPool, identity: IdentityId) -> serde_json::Value {
+    sqlx::query_scalar("SELECT to_jsonb(profiles) FROM profiles WHERE identity_id = $1")
+        .bind(identity)
+        .fetch_one(pool)
+        .await
+        .unwrap()
 }
 
 async fn badge_rows(pool: &PgPool) -> Vec<serde_json::Value> {

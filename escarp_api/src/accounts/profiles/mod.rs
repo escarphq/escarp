@@ -5,6 +5,7 @@ mod display_name;
 mod handlers;
 mod models;
 pub(super) mod repository;
+mod service;
 mod text;
 
 pub use biography::{Biography, BiographyError};
