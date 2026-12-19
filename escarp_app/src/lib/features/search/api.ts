@@ -60,6 +60,10 @@ export async function searchArticles(
 	return page === null ? { ok: false, failure: 'unavailable' } : { ok: true, page };
 }
 
+export function isSearchOutage(failure: SearchFailure): boolean {
+	return failure !== 'invalid-search' && failure !== 'invalid-page';
+}
+
 function classifyFailure(failure: ApiFailure): SearchFailure {
 	if (failure.kind === 'unreachable') return 'unavailable';
 	return FAILURES_BY_CODE.get(failure.code) ?? 'unavailable';
