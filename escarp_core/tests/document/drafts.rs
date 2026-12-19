@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 
 use escarp_core::document::{
-    Diagnostic, Document, ErrorCode, Id, ValidatedDocument, ValidationLevel,
+    Diagnostic, Document, DocumentKind, ErrorCode, Id, ValidatedDocument, ValidationLevel,
     limits::MAX_DIAGNOSTICS,
 };
 use serde_json::{Value, json};
@@ -9,11 +9,11 @@ use serde_json::{Value, json};
 use crate::fixtures::*;
 
 fn draft(value: Value) -> ValidatedDocument {
-    Document::from_value_with(value, ValidationLevel::Draft).unwrap()
+    Document::from_value_with(value, DocumentKind::Article, ValidationLevel::Draft).unwrap()
 }
 
 fn draft_rejection(value: Value) -> ErrorCode {
-    Document::from_value_with(value, ValidationLevel::Draft)
+    Document::from_value_with(value, DocumentKind::Article, ValidationLevel::Draft)
         .unwrap_err()
         .code()
 }
@@ -85,9 +85,13 @@ fn publication_rejects_what_drafts_report() {
 
         assert_eq!(rejection(document.clone()), code);
         assert_eq!(
-            Document::from_value_with(document.clone(), ValidationLevel::Publication)
-                .unwrap_err()
-                .code(),
+            Document::from_value_with(
+                document.clone(),
+                DocumentKind::Article,
+                ValidationLevel::Publication
+            )
+            .unwrap_err()
+            .code(),
             code
         );
         assert_eq!(draft(document).diagnostics.len(), 1);

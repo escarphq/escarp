@@ -147,7 +147,9 @@ fn node_fragments(node: &Node) -> Vec<Fragment<'_>> {
         push_fields(&mut fragments, FieldOwner::Frame(breakpoint), &frame.extra);
     }
     match &node.kind {
-        NodeKind::Article { layouts, .. } | NodeKind::Group { layouts, .. } => {
+        NodeKind::Article { layouts, .. }
+        | NodeKind::Profile { layouts, .. }
+        | NodeKind::Group { layouts, .. } => {
             for (&breakpoint, layout) in layouts {
                 push_layout(&mut fragments, breakpoint, layout);
             }

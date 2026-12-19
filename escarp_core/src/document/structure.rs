@@ -3,12 +3,15 @@
 use std::collections::{BTreeMap, HashMap, HashSet};
 
 use super::{
-    Breakpoint, Document, DocumentError, ErrorCode, Id, Layout, Node, NodeKind,
+    Breakpoint, Document, DocumentError, DocumentKind, ErrorCode, Id, Layout, Node, NodeKind,
     limits::{MAX_SECTION_DEPTH, MAX_TREE_DEPTH},
 };
 
-pub(super) fn validate_structure(document: &Document) -> Result<(), DocumentError> {
-    validate_root(document)?;
+pub(super) fn validate_structure(
+    document: &Document,
+    kind: DocumentKind,
+) -> Result<(), DocumentError> {
+    validate_root(document, kind)?;
     let parents = collect_parents(document)?;
     validate_reachability(document, &parents)?;
     validate_tree_depth(document)?;
@@ -19,7 +22,7 @@ pub(super) fn validate_structure(document: &Document) -> Result<(), DocumentErro
     validate_section_depth(document)
 }
 
-fn validate_root(document: &Document) -> Result<(), DocumentError> {
+fn validate_root(document: &Document, kind: DocumentKind) -> Result<(), DocumentError> {
     let root = document.root();
     let Some(node) = document.node(root) else {
         return Err(DocumentError::new(
@@ -28,11 +31,11 @@ fn validate_root(document: &Document) -> Result<(), DocumentError> {
             "the root node does not exist",
         ));
     };
-    if !matches!(node.kind, NodeKind::Article { .. }) {
+    if DocumentKind::of_root(&node.kind) != Some(kind) {
         return Err(DocumentError::new(
             ErrorCode::InvalidRoot,
             Some(root),
-            "the root node must be an article",
+            format!("the root node must have the type `{}`", kind.root_type()),
         ));
     }
     Ok(())
@@ -121,7 +124,9 @@ fn validate_tree_depth(document: &Document) -> Result<(), DocumentError> {
 
 fn validate_children(document: &Document, id: Id, node: &Node) -> Result<(), DocumentError> {
     match &node.kind {
-        NodeKind::Article { children, .. } | NodeKind::Section { children } => {
+        NodeKind::Article { children, .. }
+        | NodeKind::Profile { children, .. }
+        | NodeKind::Section { children } => {
             let Some((&first, rest)) = children.split_first() else {
                 return Err(heading_required(id));
             };
@@ -148,17 +153,17 @@ fn validate_child(
         Some(NodeKind::Heading { .. }) => Err(DocumentError::new(
             ErrorCode::MisplacedHeading,
             Some(child),
-            "headings are only allowed as the first child of an article or section",
+            "headings are only allowed as the first child of an article, profile or section",
         )),
-        Some(NodeKind::Article { .. }) => Err(DocumentError::new(
+        Some(NodeKind::Article { .. } | NodeKind::Profile { .. }) => Err(DocumentError::new(
             ErrorCode::InvalidRoot,
             Some(child),
-            "only the root node may be an article",
+            "only the root node may be an article or profile",
         )),
         Some(NodeKind::Section { .. }) if !allows_sections => Err(DocumentError::new(
             ErrorCode::InvalidChildren,
             Some(child),
-            "sections are only allowed inside an article or section",
+            "sections are only allowed inside an article, profile or section",
         )),
         _ => Ok(()),
     }
@@ -260,6 +265,6 @@ fn heading_required(id: Id) -> DocumentError {
     DocumentError::new(
         ErrorCode::HeadingRequired,
         Some(id),
-        "the first child of an article or section must be a heading",
+        "the first child of an article, profile or section must be a heading",
     )
 }

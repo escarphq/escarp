@@ -19,7 +19,7 @@ use escarp_api::{
     },
     media::{MediaCleanup, MediaState, MediaStorage, clean_up_media},
 };
-use escarp_core::document::{Document, ErrorCode};
+use escarp_core::document::{Document, DocumentKind, ErrorCode, ValidationLevel};
 use serde_json::{Value, json};
 use sqlx::PgPool;
 use tempfile::TempDir;
@@ -268,7 +268,7 @@ async fn stores_incomplete_drafts_with_diagnostics(pool: PgPool) {
 
 fn canonical_draft(document: Value) -> Value {
     serde_json::to_value(
-        Document::from_value_with(document, escarp_core::document::ValidationLevel::Draft)
+        Document::from_value_with(document, DocumentKind::Article, ValidationLevel::Draft)
             .unwrap()
             .document,
     )
@@ -286,11 +286,15 @@ async fn rejects_structurally_invalid_drafts(pool: PgPool) {
         "text": "link",
         "marks": [{ "type": "link", "href": "javascript:alert(1)" }]
     }]);
+    let mut profile = document("Jane", "Text.");
+    let root = profile["root"].as_str().unwrap().to_owned();
+    profile["nodes"][&root]["type"] = json!("profile");
 
     for (body, code) in [
         (json!({ "schema": 1 }), ErrorCode::InvalidDocument),
         (duplicate, ErrorCode::DuplicateId),
         (bad_link, ErrorCode::InvalidLink),
+        (profile, ErrorCode::InvalidRoot),
     ] {
         let error = create_draft(&pool, owner, new_article(None), body, &limits())
             .await

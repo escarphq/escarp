@@ -1,8 +1,8 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 
 use escarp_core::document::{
-    AutoAlign, AutoDirection, Breakpoint, Diagnostic, Document, ErrorCode, LayoutKind, NodeKind,
-    ValidationLevel,
+    AutoAlign, AutoDirection, Breakpoint, Diagnostic, Document, DocumentKind, ErrorCode,
+    LayoutKind, NodeKind, ValidationLevel,
     limits::{MAX_NODES, MAX_TREE_DEPTH},
 };
 use serde_json::{Value, json};
@@ -59,7 +59,7 @@ fn free_group() -> Value {
 
 fn assert_rejected(document: Value, code: ErrorCode) {
     assert_eq!(rejection(document.clone()), code);
-    let draft = Document::from_value_with(document, ValidationLevel::Draft);
+    let draft = Document::from_value_with(document, DocumentKind::Article, ValidationLevel::Draft);
     assert_eq!(draft.unwrap_err().code(), code);
 }
 
@@ -411,7 +411,12 @@ fn drafts_report_unfinished_content_inside_nested_groups_in_reading_order() {
         json!([TITLE, GROUP, INTRO, HISTORY, FIGURE, FACTS, SHAPE]);
     document["nodes"][HISTORY_HEADING]["content"] = json!([]);
 
-    let validated = Document::from_value_with(document.clone(), ValidationLevel::Draft).unwrap();
+    let validated = Document::from_value_with(
+        document.clone(),
+        DocumentKind::Article,
+        ValidationLevel::Draft,
+    )
+    .unwrap();
     let diagnostic = |code, location: &str| Diagnostic {
         code,
         location: Some(location.parse().unwrap()),
