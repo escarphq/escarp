@@ -47,6 +47,7 @@ are still to come. Work in progress happens in
 To start the current stack locally:
 
 ```sh
+cp .env.example .env
 docker compose up --build
 ```
 
@@ -54,6 +55,9 @@ The web application is then available on `http://localhost:3000`. Rhemon is not
 ready for production use. [SELF_HOSTING.md](SELF_HOSTING.md) explains how to run
 your own instance, including configuration, media storage, backups and the
 first administrator.
+
+If you already run an installation, follow
+[Upgrading](SELF_HOSTING.md#upgrading) instead of copying `.env.example`.
 
 ## Development
 

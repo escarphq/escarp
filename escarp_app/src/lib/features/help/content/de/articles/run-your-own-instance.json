@@ -117,11 +117,26 @@
 					{
 						"content": [
 							{
-								"text": "Führe diesen Befehl in einer Kopie des Repositorys aus:",
+								"text": "Führe diese Befehle in einer Kopie des Repositorys aus:",
 								"type": "text"
 							}
 						],
 						"id": "01a28e00-0090-731e-b520-3d56b1d20cf7",
+						"type": "paragraph"
+					},
+					{
+						"content": [
+							{
+								"marks": [
+									{
+										"type": "code"
+									}
+								],
+								"text": "cp .env.example .env",
+								"type": "text"
+							}
+						],
+						"id": "01a28e00-0105-7a3c-9f52-5d1c93abe1d7",
 						"type": "paragraph"
 					},
 					{
