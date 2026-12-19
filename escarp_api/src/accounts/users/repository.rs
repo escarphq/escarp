@@ -106,7 +106,7 @@ pub(super) async fn lock_pending_verification_target(
     .await
 }
 
-pub(super) async fn lock_recipient(
+pub(crate) async fn lock_recipient(
     connection: &mut PgConnection,
     recipient_hash: &[u8; 32],
 ) -> Result<(), sqlx::Error> {

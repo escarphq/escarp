@@ -1,14 +1,20 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 
+mod email_request_queue;
 mod handlers;
 mod login;
 mod origin;
 mod password;
 mod password_change;
+mod password_reset;
 mod registration;
 mod repository;
-mod resend_queue;
 
 pub(crate) use handlers::{AuthState, routes};
 pub use password::{Password, PasswordError, PasswordHasher, PasswordHashingError};
+pub use password_reset::{
+    PasswordResetCleanup, PasswordResetEmailDeliveries, PasswordResetEmailSettings,
+    clean_up_password_resets, deliver_password_reset_emails, request_password_reset,
+    run_password_reset_cleanup,
+};
 pub use registration::{RegisterUserError, Registration, RegistrationError, register_user};

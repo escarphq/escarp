@@ -162,10 +162,10 @@ pub(crate) async fn revoke_other_sessions(
 }
 
 pub(crate) async fn revoke_all_sessions(
-    pool: &PgPool,
+    executor: impl PgExecutor<'_>,
     user_id: IdentityId,
 ) -> Result<u64, sqlx::Error> {
-    repository::delete_user_sessions(pool, user_id).await
+    repository::delete_user_sessions(executor, user_id).await
 }
 
 #[cfg(test)]

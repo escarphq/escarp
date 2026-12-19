@@ -169,10 +169,18 @@ async fn run(config: Config) -> Result<(), StartupError> {
 
     let mailer = Mailer::from_config(&config.mail).map_err(StartupError::Mail)?;
     if mailer.is_none() {
-        tracing::warn!("mail delivery is disabled; verification emails are not sent");
+        tracing::warn!(
+            "mail delivery is disabled; verification and password reset emails are not sent"
+        );
     }
 
     let cleanup = tokio::spawn(accounts::run_registration_cleanup(
+        db.clone(),
+        config.email_verification.cleanup_interval,
+        config.email_verification.limit_window,
+    ));
+
+    let password_reset_cleanup = tokio::spawn(accounts::run_password_reset_cleanup(
         db.clone(),
         config.email_verification.cleanup_interval,
         config.email_verification.limit_window,
@@ -230,6 +238,7 @@ async fn run(config: Config) -> Result<(), StartupError> {
     .map_err(StartupError::Serve);
 
     cleanup.abort();
+    password_reset_cleanup.abort();
     session_cleanup.abort();
     media_processing.abort();
     media_cleanup.abort();

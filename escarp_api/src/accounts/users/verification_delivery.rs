@@ -13,15 +13,19 @@ use super::{
         SendVerificationEmailError, VerificationEmailSettings, send_verification_email,
     },
 };
-use crate::{accounts::Username, mail::Mailer};
+use crate::{
+    accounts::{
+        Username,
+        email_outbox::{DELIVERY_LEASE, retry_delay, wait_for_requests},
+    },
+    mail::Mailer,
+};
 
-const DELIVERY_LEASE: Duration = Duration::from_secs(5 * 60);
 const RETRY_DELAYS: [Duration; 3] = [
     Duration::from_secs(60),
     Duration::from_secs(10 * 60),
     Duration::from_secs(60 * 60),
 ];
-const POLL_INTERVAL: Duration = Duration::from_secs(10);
 
 #[derive(Debug, Default, Clone, Copy, PartialEq, Eq)]
 pub struct VerificationEmailDeliveries {
@@ -70,10 +74,7 @@ pub async fn run_verification_email_delivery(
         if let Err(error) = deliver_verification_emails(&pool, &mailer, &settings).await {
             tracing::error!(%error, "verification email delivery stopped");
         }
-        tokio::select! {
-            () = wake.notified() => {}
-            () = tokio::time::sleep(POLL_INTERVAL) => {}
-        }
+        wait_for_requests(&wake).await;
     }
 }
 
@@ -103,10 +104,7 @@ async fn deliver_claimed(
         Err(error) => error,
     };
 
-    let retry_delay = usize::try_from(attempt)
-        .ok()
-        .and_then(|attempt| RETRY_DELAYS.get(attempt.checked_sub(1)?))
-        .copied();
+    let retry_delay = retry_delay(&RETRY_DELAYS, attempt);
     log_delivery_failure(identity_id, attempt, &error, retry_delay);
     match retry_delay {
         Some(delay) => {

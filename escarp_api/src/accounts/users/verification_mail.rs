@@ -9,7 +9,10 @@ use super::verification::{
     RecipientHashKey, issue_email_verification,
 };
 use crate::{
-    accounts::IdentityId,
+    accounts::{
+        IdentityId,
+        email_layout::{ActionEmail, render_action_email},
+    },
     mail::{EmailMessage, Mailer, SendEmailError},
 };
 
@@ -74,62 +77,21 @@ fn verification_message(issued: &IssuedEmailVerification, public_app_url: &str) 
          Escarp\n"
     );
 
-    let username = escape_html(username);
-    let link = escape_html(&link);
-    let expires_at = escape_html(expires_at);
-    let html = format!(
-        "<!DOCTYPE html>\n\
-         <html lang=\"en\">\n\
-         <body style=\"margin:0;padding:24px;background:#f0f4f8;color:#161b22;\
-         font-family:system-ui,-apple-system,'Segoe UI',sans-serif;line-height:1.5\">\n\
-         <div style=\"max-width:520px;margin:0 auto;padding:32px;background:#ffffff;\
-         border-radius:12px\">\n\
-         <p style=\"margin:0 0 24px;font-size:20px;font-weight:700;color:#c2410c\">Escarp</p>\n\
-         <p>Hello {username},</p>\n\
-         <p>Please confirm the email address of your new Escarp account.</p>\n\
-         <p style=\"margin:24px 0\"><a href=\"{link}\" style=\"display:inline-block;\
-         padding:12px 20px;border-radius:8px;background:#006697;color:#ffffff;\
-         font-weight:600;text-decoration:none\">Confirm email address</a></p>\n\
-         <p style=\"color:#4f565f;font-size:14px\">The link expires on {expires_at}. \
-         If you did not create an Escarp account, you can ignore this email. \
-         The unconfirmed account will be removed automatically.</p>\n\
-         </div>\n\
-         </body>\n\
-         </html>\n"
-    );
+    let html = render_action_email(&ActionEmail {
+        username,
+        introduction: "Please confirm the email address of your new Escarp account.",
+        link: &link,
+        action: "Confirm email address",
+        note: &format!(
+            "The link expires on {expires_at}. If you did not create an Escarp account, you can \
+             ignore this email. The unconfirmed account will be removed automatically."
+        ),
+    });
 
     EmailMessage {
         recipient: issued.recipient.clone(),
         subject: SUBJECT,
         text,
         html,
-    }
-}
-
-fn escape_html(value: &str) -> String {
-    let mut escaped = String::with_capacity(value.len());
-    for character in value.chars() {
-        match character {
-            '&' => escaped.push_str("&amp;"),
-            '<' => escaped.push_str("&lt;"),
-            '>' => escaped.push_str("&gt;"),
-            '"' => escaped.push_str("&quot;"),
-            '\'' => escaped.push_str("&#39;"),
-            other => escaped.push(other),
-        }
-    }
-    escaped
-}
-
-#[cfg(test)]
-mod tests {
-    use super::*;
-
-    #[test]
-    fn escapes_html_special_characters() {
-        assert_eq!(
-            escape_html(r#"<a href="x">&'</a>"#),
-            "&lt;a href=&quot;x&quot;&gt;&amp;&#39;&lt;/a&gt;"
-        );
     }
 }

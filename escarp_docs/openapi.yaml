@@ -176,6 +176,120 @@ paths:
             application/json:
               schema:
                 $ref: "#/components/schemas/Error"
+  /api/v1/auth/password-reset/request:
+    post:
+      operationId: requestPasswordReset
+      summary: Request a password reset email
+      description: >
+        Sends an email with a reset link if the address is the verified
+        address of an account and delivery limits allow it. The response does
+        not depend on whether an account matches. The link opens
+        `/reset-password` in the app and carries the token in the URL
+        fragment.
+      tags: [auth]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [email]
+              properties:
+                email:
+                  type: string
+                  format: email
+      responses:
+        "202":
+          description: The request was accepted.
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [status]
+                properties:
+                  status:
+                    type: string
+                    const: accepted
+        "400":
+          description: >
+            Invalid input. Codes: `invalid_request_body`, `invalid_email`.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+        "429":
+          $ref: "#/components/responses/RateLimited"
+        "503":
+          description: >
+            Too many password reset requests are waiting to be processed.
+            Code: `service_busy`.
+          headers:
+            Retry-After:
+              $ref: "#/components/headers/RetryAfter"
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+  /api/v1/auth/password-reset/confirm:
+    post:
+      operationId: confirmPasswordReset
+      summary: Set a new password with a reset token
+      description: >
+        Consumes a token from a password reset email and sets a new password.
+        Tokens are single-use and expire after 30 minutes. On success every
+        session and every other reset token of the account is revoked, and no
+        session is started. If the request fails with a code other than
+        `invalid_token`, the token stays usable until it expires. Clients must
+        only call this endpoint after an explicit user action.
+      tags: [auth]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [token, new_password]
+              properties:
+                token:
+                  type: string
+                  pattern: "^[0-9a-f]{64}$"
+                new_password:
+                  type: string
+                  format: password
+                  minLength: 15
+                  maxLength: 128
+      responses:
+        "200":
+          description: The password was reset.
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [status]
+                properties:
+                  status:
+                    type: string
+                    const: password_reset
+        "400":
+          description: >
+            Invalid input. Codes: `invalid_request_body`, `invalid_password`,
+            and `invalid_token` for malformed, unknown, expired and used
+            tokens.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+        "429":
+          $ref: "#/components/responses/RateLimited"
+        "503":
+          description: "Password hashing is at capacity. Code: `service_busy`."
+          headers:
+            Retry-After:
+              $ref: "#/components/headers/RetryAfter"
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
   /api/v1/auth/login:
     post:
       operationId: logIn
@@ -1765,8 +1879,9 @@ paths:
       operationId: changePassword
       summary: Change the password of the authenticated account
       description: >
-        Requires the current password. On success every other session of the
-        account is revoked; the current session stays valid.
+        Requires the current password. On success every other session and every
+        password reset token of the account is revoked; the current session
+        stays valid.
       tags: [account]
       security:
         - sessionCookie: []
