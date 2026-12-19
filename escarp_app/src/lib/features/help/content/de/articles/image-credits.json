@@ -1,0 +1,219 @@
+{
+	"slug": "image-credits",
+	"category": "media-licensing",
+	"related": ["read-and-navigate-articles"],
+	"updated_at": "2026-12-18T00:00:00Z",
+	"document": {
+		"schema": 1,
+		"root": "01a28e00-0059-7073-8461-4a7fad10a2ce",
+		"nodes": {
+			"01a28e00-0059-7073-8461-4a7fad10a2ce": {
+				"children": [
+					"01a28e00-005a-7c83-930a-c64a6613fc34",
+					"01a28e00-005c-764e-828b-cff1250a0af8",
+					"01a28e00-005d-7bc7-92e2-f2bfcc052c45",
+					"01a28e00-0061-741b-af56-ac85e71c60ca",
+					"01a28e00-006a-74dc-9a44-52c324c1b8a0"
+				],
+				"type": "article"
+			},
+			"01a28e00-005a-7c83-930a-c64a6613fc34": {
+				"content": [
+					{
+						"text": "Bildnachweise verstehen",
+						"type": "text"
+					}
+				],
+				"type": "heading"
+			},
+			"01a28e00-005c-764e-828b-cff1250a0af8": {
+				"blocks": [
+					{
+						"content": [
+							{
+								"text": "Die Zeile unter einem Bild nennt die Lizenz und, soweit bekannt, wer das Bild erstellt hat.",
+								"type": "text"
+							}
+						],
+						"id": "01a28e00-005b-7072-ba45-cf32f94df4f7",
+						"type": "paragraph"
+					}
+				],
+				"type": "text"
+			},
+			"01a28e00-005d-7bc7-92e2-f2bfcc052c45": {
+				"children": [
+					"01a28e00-005e-7cb6-a816-006dd968992b",
+					"01a28e00-0060-7ce2-ac6d-f33b138be501"
+				],
+				"type": "section"
+			},
+			"01a28e00-005e-7cb6-a816-006dd968992b": {
+				"content": [
+					{
+						"text": "Einen Bildnachweis lesen",
+						"type": "text"
+					}
+				],
+				"type": "heading"
+			},
+			"01a28e00-0060-7ce2-ac6d-f33b138be501": {
+				"blocks": [
+					{
+						"content": [
+							{
+								"text": "Der Name der Person, die das Bild erstellt hat, führt zur Quelle, wenn eine angegeben ist. Die Lizenz führt zu ihrem vollständigen Text.",
+								"type": "text"
+							}
+						],
+						"id": "01a28e00-005f-794a-ac2e-ea80883cf328",
+						"type": "paragraph"
+					}
+				],
+				"type": "text"
+			},
+			"01a28e00-0061-741b-af56-ac85e71c60ca": {
+				"children": [
+					"01a28e00-0062-750d-b80f-5c8a589c3f7d",
+					"01a28e00-0069-79f0-85b8-a12d7cb7af5d"
+				],
+				"type": "section"
+			},
+			"01a28e00-0062-750d-b80f-5c8a589c3f7d": {
+				"content": [
+					{
+						"text": "Die Lizenzen",
+						"type": "text"
+					}
+				],
+				"type": "heading"
+			},
+			"01a28e00-0069-79f0-85b8-a12d7cb7af5d": {
+				"blocks": [
+					{
+						"id": "01a28e00-0063-7b15-baff-2a89eeac3ca1",
+						"items": [
+							{
+								"content": [
+									{
+										"marks": [
+											{
+												"type": "strong"
+											}
+										],
+										"text": "CC0 1.0",
+										"type": "text"
+									},
+									{
+										"text": ": Wer das Bild erstellt hat, verzichtet auf alle Rechte, soweit das gesetzlich möglich ist.",
+										"type": "text"
+									}
+								],
+								"id": "01a28e00-0064-7c58-b30b-509634cc4c39"
+							},
+							{
+								"content": [
+									{
+										"marks": [
+											{
+												"type": "strong"
+											}
+										],
+										"text": "CC BY 4.0",
+										"type": "text"
+									},
+									{
+										"text": ": Du darfst das Bild weiterverwenden, wenn du nennst, wer es erstellt hat.",
+										"type": "text"
+									}
+								],
+								"id": "01a28e00-0065-7603-b2f1-fb9bb99630f8"
+							},
+							{
+								"content": [
+									{
+										"marks": [
+											{
+												"type": "strong"
+											}
+										],
+										"text": "CC BY-SA 4.0",
+										"type": "text"
+									},
+									{
+										"text": ": Du darfst das Bild weiterverwenden, wenn du nennst, wer es erstellt hat, und deine Bearbeitungen unter derselben Lizenz weitergibst.",
+										"type": "text"
+									}
+								],
+								"id": "01a28e00-0066-7475-883b-7cf56bbb0080"
+							},
+							{
+								"content": [
+									{
+										"marks": [
+											{
+												"type": "strong"
+											}
+										],
+										"text": "Gemeinfrei",
+										"type": "text"
+									},
+									{
+										"text": ": Das Bild ist nicht urheberrechtlich geschützt.",
+										"type": "text"
+									}
+								],
+								"id": "01a28e00-0067-72bc-8bfd-e0de4a4a52a5"
+							}
+						],
+						"ordered": false,
+						"type": "list"
+					},
+					{
+						"content": [
+							{
+								"text": "Das ist nur eine Zusammenfassung. Lies die verlinkte Lizenz, bevor du ein Bild weiterverwendest.",
+								"type": "text"
+							}
+						],
+						"id": "01a28e00-0068-7c7b-b1eb-bbd59bb49e8e",
+						"type": "paragraph"
+					}
+				],
+				"type": "text"
+			},
+			"01a28e00-006a-74dc-9a44-52c324c1b8a0": {
+				"children": [
+					"01a28e00-006b-7284-8aec-a0ddce110278",
+					"01a28e00-006d-773f-90ca-4cd8e540c8bf"
+				],
+				"type": "section"
+			},
+			"01a28e00-006b-7284-8aec-a0ddce110278": {
+				"content": [
+					{
+						"text": "Wenn ein Bild fehlt",
+						"type": "text"
+					}
+				],
+				"type": "heading"
+			},
+			"01a28e00-006d-773f-90ca-4cd8e540c8bf": {
+				"blocks": [
+					{
+						"content": [
+							{
+								"text": "Ein Platzhalter zeigt, ob ein Bild entfernt wurde oder nicht geladen werden konnte. Der Rest des Artikels bleibt lesbar. Wenn ein Bild nicht geladen werden konnte, lade die Seite nach einem Moment neu.",
+								"type": "text"
+							}
+						],
+						"id": "01a28e00-006c-7436-9d7a-294e801bdfbd",
+						"type": "paragraph"
+					}
+				],
+				"type": "text"
+			}
+		},
+		"sources": {}
+	}
+}

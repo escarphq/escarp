@@ -43,7 +43,7 @@ const DOCUMENTS = [
 ];
 
 function searchTitles(query: string, documents = DOCUMENTS): string[] {
-	return findMatchingDocuments(documents, query).map(({ title }) => title);
+	return findMatchingDocuments(documents, query, 'en').map(({ title }) => title);
 }
 
 describe('findMatchingDocuments', () => {
@@ -100,6 +100,13 @@ describe('findMatchingDocuments', () => {
 	it('ignores case, accents and punctuation', () => {
 		expect(searchTitles('CAFE')).toEqual(['Change your password']);
 		expect(searchTitles('“e-mail”')).toEqual(['Create an account']);
+	});
+
+	it('treats ß like ss', () => {
+		const documents = [createDocument('Schließen', 'Überblick', 'Text')];
+
+		expect(searchTitles('schliessen', documents)).toEqual(['Schließen']);
+		expect(searchTitles('SCHLIEẞEN', documents)).toEqual(['Schließen']);
 	});
 
 	it('finds nothing without a search term', () => {

@@ -1,15 +1,15 @@
 <!-- SPDX-License-Identifier: AGPL-3.0-only -->
 <script lang="ts">
 	import Button from '#lib/components/ui/Button.svelte';
+	import { m } from '#lib/paraglide/messages.js';
 	import { confirmPasswordReset } from './api.ts';
 	import { describeGeneralFailure } from './failures.ts';
 	import { focusFirstInvalidField } from './focus.ts';
 	import FormAlert from './FormAlert.svelte';
 	import PasswordField from './PasswordField.svelte';
 	import {
-		PASSWORD_MAX_LENGTH,
-		PASSWORD_MIN_LENGTH,
-		PASSWORD_RULES,
+		describePasswordLengthLimits,
+		describePasswordRules,
 		validateNewPassword
 	} from './validation.ts';
 
@@ -34,7 +34,7 @@
 		(attempted ? validateNewPassword(password) : null) ?? serverError ?? undefined
 	);
 	const confirmationError = $derived(
-		attempted && confirmation !== password ? 'The passwords do not match.' : undefined
+		attempted && confirmation !== password ? m.auth_password_mismatch() : undefined
 	);
 
 	async function submit(event: SubmitEvent) {
@@ -63,7 +63,7 @@
 			return;
 		}
 		if (result.failure.kind === 'error' && result.failure.code === 'invalid_password') {
-			serverError = `Use between ${PASSWORD_MIN_LENGTH} and ${PASSWORD_MAX_LENGTH} characters.`;
+			serverError = describePasswordLengthLimits();
 			await focusFirstInvalidField(form);
 			return;
 		}
@@ -73,22 +73,22 @@
 
 <form method="post" novalidate aria-busy={submitting} bind:this={form} onsubmit={submit}>
 	{#if formError}
-		<FormAlert title="Your password was not reset" message={formError} />
+		<FormAlert title={m.auth_reset_failed_title()} message={formError} />
 	{/if}
 
 	<PasswordField
-		label="New password"
+		label={m.auth_password_new()}
 		name="new_password"
 		bind:value={password}
 		bind:visible={passwordsVisible}
-		hint={PASSWORD_RULES}
+		hint={describePasswordRules()}
 		error={passwordError}
 		autocomplete="new-password"
 		required
 		oninput={() => (serverError = null)}
 	/>
 	<PasswordField
-		label="Confirm new password"
+		label={m.auth_password_confirm()}
 		name="new_password_confirmation"
 		bind:value={confirmation}
 		bind:visible={passwordsVisible}
@@ -99,7 +99,7 @@
 
 	<div class="actions">
 		<Button type="submit" variant="primary" pending={submitting}>
-			{submitting ? 'Resetting password…' : 'Reset password'}
+			{submitting ? m.auth_reset_pending() : m.auth_reset_title()}
 		</Button>
 	</div>
 </form>

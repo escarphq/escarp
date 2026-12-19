@@ -2,9 +2,10 @@
 <script lang="ts">
 	import { Menu, Search } from '@lucide/svelte';
 	import { resolve } from '$app/paths';
+	import type { RouteId } from '$app/types';
 	import { page } from '$app/state';
 	import Wordmark from '#lib/components/ui/Wordmark.svelte';
-	import { HELP_MESSAGES } from '#lib/features/help/messages.ts';
+	import { resolveHelpHomePath, resolveHelpSearchPath } from '#lib/features/help/links.ts';
 	import SearchForm from '#lib/features/search/SearchForm.svelte';
 	import { m } from '#lib/paraglide/messages.js';
 	import AccountLinks from './AccountLinks.svelte';
@@ -13,27 +14,23 @@
 	import NavigationList from './NavigationList.svelte';
 	import { isNavigationItemActive } from './navigation.ts';
 
-	const PAGES_WITH_OWN_SEARCH = ['/', '/search', '/help', '/help/search'] as const;
-
-	type PageWithOwnSearch = (typeof PAGES_WITH_OWN_SEARCH)[number];
+	const ROUTES_WITH_OWN_SEARCH: ReadonlySet<RouteId | null> = new Set<RouteId>([
+		'/',
+		'/search',
+		'/help/[[lang=help_language]]',
+		'/help/[[lang=help_language]]/search'
+	]);
 
 	const drawerId = $props.id();
 
 	let drawerOpen = $state(false);
 
-	const isHome = $derived(isCurrentPage('/'));
-	const isHelp = $derived(isNavigationItemActive(resolvePathname('/help'), page.url.pathname));
-	const searchAction = $derived(isHelp ? '/help/search' : '/search');
-	const searchLabel = $derived(isHelp ? HELP_MESSAGES.search.label : undefined);
-	const showsSearch = $derived(!PAGES_WITH_OWN_SEARCH.some(isCurrentPage));
-
-	function isCurrentPage(path: PageWithOwnSearch): boolean {
-		return resolvePathname(path) === page.url.pathname;
-	}
-
-	function resolvePathname(path: PageWithOwnSearch): string {
-		return new URL(resolve(path), page.url.href).pathname;
-	}
+	const isHome = $derived(page.route.id === '/');
+	const helpPathname = $derived(new URL(resolveHelpHomePath(), page.url.href).pathname);
+	const isHelp = $derived(isNavigationItemActive(helpPathname, page.url.pathname));
+	const searchAction = $derived(isHelp ? resolveHelpSearchPath() : resolve('/search'));
+	const searchLabel = $derived(isHelp ? m.help_search() : undefined);
+	const showsSearch = $derived(!ROUTES_WITH_OWN_SEARCH.has(page.route.id));
 </script>
 
 <header class="site-header">
@@ -58,7 +55,7 @@
 				</div>
 				<a
 					class="search-link"
-					href={resolve(searchAction)}
+					href={searchAction}
 					aria-label={searchLabel ?? m.navigation_search()}
 				>
 					<Search aria-hidden="true" />

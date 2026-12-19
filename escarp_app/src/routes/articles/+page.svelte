@@ -4,26 +4,25 @@
 	import { page as currentPage } from '$app/state';
 	import PageLayout from '#lib/components/layout/PageLayout.svelte';
 	import ArticleList from '#lib/features/articles/ArticleList.svelte';
+	import { m } from '#lib/paraglide/messages.js';
 	import type { PageProps } from './$types';
 
 	let { data }: PageProps = $props();
-
-	const PAGE_TITLE = 'Recently updated articles';
 </script>
 
 <svelte:head>
-	<meta name="description" content="Published Escarp articles, most recently updated first." />
+	<meta name="description" content={m.articles_recent_description()} />
 	<link rel="canonical" href={new URL(resolve('/articles'), currentPage.url.origin).href} />
 	{#if !data.isFirstPage}
 		<meta name="robots" content="noindex" />
 	{/if}
 </svelte:head>
 
-<PageLayout title={PAGE_TITLE}>
+<PageLayout title={m.articles_recent_title()}>
 	<div class="articles-page">
 		<header>
-			<h1>{PAGE_TITLE}</h1>
-			<p>Published articles, most recently updated first. Dates are shown in UTC.</p>
+			<h1>{m.articles_recent_title()}</h1>
+			<p>{m.articles_recent_lead()}</p>
 		</header>
 
 		{#if data.page.articles.length > 0}
@@ -31,19 +30,19 @@
 				<ArticleList articles={data.page.articles} />
 			</div>
 		{:else if data.isFirstPage}
-			<p class="empty">No articles have been published yet.</p>
+			<p class="empty">{m.articles_empty()}</p>
 		{:else}
-			<p class="empty">There are no further articles.</p>
+			<p class="empty">{m.articles_no_more()}</p>
 		{/if}
 
 		{#if !data.isFirstPage || data.page.nextCursor !== null}
-			<nav class="pagination" aria-label="Article list pages">
+			<nav class="pagination" aria-label={m.articles_pages()}>
 				{#if !data.isFirstPage}
-					<a href={resolve('/articles')}>First page</a>
+					<a href={resolve('/articles')}>{m.common_first_page()}</a>
 				{/if}
 				{#if data.page.nextCursor !== null}
 					<a href={resolve(`/articles?cursor=${encodeURIComponent(data.page.nextCursor)}`)}>
-						Next page
+						{m.common_next_page()}
 					</a>
 				{/if}
 			</nav>

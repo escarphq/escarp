@@ -1,7 +1,8 @@
 <!-- SPDX-License-Identifier: AGPL-3.0-only -->
 <script lang="ts">
+	import { m } from '#lib/paraglide/messages.js';
 	import { resolveHelpEntryPath } from './links.ts';
-	import { HELP_MESSAGES } from './messages.ts';
+
 	import type { HelpEntry } from './types.ts';
 
 	interface Props {
@@ -13,7 +14,7 @@
 
 <a href={resolveHelpEntryPath(entry)}>{entry.title}</a>
 {#if entry.draft}
-	<span class="draft">{HELP_MESSAGES.policies.draft}</span>
+	<span class="draft">{m.help_policy_draft()}</span>
 {/if}
 
 <style>

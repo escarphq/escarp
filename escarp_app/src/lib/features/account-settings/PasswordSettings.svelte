@@ -6,7 +6,9 @@
 	import { focusFirstInvalidField } from '#lib/features/auth/focus.ts';
 	import FormAlert from '#lib/features/auth/FormAlert.svelte';
 	import PasswordField from '#lib/features/auth/PasswordField.svelte';
-	import { PASSWORD_RULES, validateNewPassword } from '#lib/features/auth/validation.ts';
+	import { describePasswordRules, validateNewPassword } from '#lib/features/auth/validation.ts';
+	import InlineMessage from '#lib/i18n/InlineMessage.svelte';
+	import { m } from '#lib/paraglide/messages.js';
 	import { changePassword } from './api.ts';
 	import { describeSettingsFailure, isFailureCode } from './failures.ts';
 	import SettingsPanel from './SettingsPanel.svelte';
@@ -28,20 +30,18 @@
 
 	const currentError = $derived(
 		serverCurrentError ??
-			(attempted && currentPassword.length === 0 ? 'Enter your current password.' : null)
+			(attempted && currentPassword.length === 0 ? m.settings_security_current_missing() : null)
 	);
 	const newError = $derived(
 		serverNewError ?? (attempted ? validateNewPassword(newPassword) : null)
 	);
 	const confirmationError = $derived(
-		attempted && confirmation !== newPassword ? 'The passwords do not match.' : null
+		attempted && confirmation !== newPassword ? m.auth_password_mismatch() : null
 	);
 
 	function describeRevokedSessions(count: number): string {
-		if (count === 0) return 'No other sessions were signed in.';
-		return count === 1
-			? 'You were signed out of 1 other session.'
-			: `You were signed out of ${count} other sessions.`;
+		if (count === 0) return m.settings_security_revoked_none();
+		return m.settings_security_revoked({ count });
 	}
 
 	async function submit(event: SubmitEvent) {
@@ -72,13 +72,13 @@
 			return;
 		}
 		if (isFailureCode(result.failure, 'incorrect_password')) {
-			serverCurrentError = 'The current password is incorrect.';
+			serverCurrentError = m.settings_security_current_incorrect();
 		} else if (isFailureCode(result.failure, 'password_unchanged')) {
-			serverNewError = 'Choose a password that differs from your current one.';
+			serverNewError = m.settings_security_unchanged();
 		} else if (isFailureCode(result.failure, 'invalid_password')) {
-			serverNewError = PASSWORD_RULES;
+			serverNewError = describePasswordRules();
 		} else if (isFailureCode(result.failure, 'password_changed')) {
-			failure = 'Your password was just changed elsewhere. Use the new password and try again.';
+			failure = m.settings_security_changed_elsewhere();
 			return;
 		} else {
 			failure = describeSettingsFailure(result.failure);
@@ -88,16 +88,13 @@
 	}
 </script>
 
-<SettingsPanel
-	title="Security"
-	description="Change your password. Changing it signs you out everywhere except on this device."
->
+<SettingsPanel title={m.settings_security_title()} description={m.settings_security_description()}>
 	<form method="post" novalidate aria-busy={submitting} bind:this={form} onsubmit={submit}>
 		{#if failure}
-			<FormAlert title="Your password was not changed" message={failure} />
+			<FormAlert title={m.settings_security_failed()} message={failure} />
 		{/if}
 		<StatusMessage
-			message={revokedSessions === null ? null : 'Your password was changed'}
+			message={revokedSessions === null ? null : m.settings_security_changed()}
 			detail={revokedSessions === null ? null : describeRevokedSessions(revokedSessions)}
 		/>
 
@@ -112,7 +109,7 @@
 			aria-hidden="true"
 		/>
 		<PasswordField
-			label="Current password"
+			label={m.settings_security_current()}
 			name="current_password"
 			bind:value={currentPassword}
 			bind:visible={passwordsVisible}
@@ -122,18 +119,18 @@
 			required
 		/>
 		<PasswordField
-			label="New password"
+			label={m.auth_password_new()}
 			name="new_password"
 			bind:value={newPassword}
 			bind:visible={passwordsVisible}
 			oninput={() => (serverNewError = null)}
 			error={newError ?? undefined}
-			hint={PASSWORD_RULES}
+			hint={describePasswordRules()}
 			autocomplete="new-password"
 			required
 		/>
 		<PasswordField
-			label="Confirm new password"
+			label={m.auth_password_confirm()}
 			name="new_password_confirmation"
 			bind:value={confirmation}
 			bind:visible={passwordsVisible}
@@ -144,15 +141,15 @@
 
 		<div class="actions">
 			<Button type="submit" variant="primary" pending={submitting}>
-				{submitting ? 'Changing password…' : 'Change password'}
+				{submitting ? m.settings_security_pending() : m.settings_security_submit()}
 			</Button>
 		</div>
 	</form>
 
 	<p class="related">
-		To review the devices that are signed in, open <a href={resolve('/settings/sessions')}>
-			Sessions
-		</a>.
+		<InlineMessage message={(link: string) => m.settings_security_sessions_hint({ link })}>
+			<a href={resolve('/settings/sessions')}>{m.settings_sessions_title()}</a>
+		</InlineMessage>
 	</p>
 </SettingsPanel>
 

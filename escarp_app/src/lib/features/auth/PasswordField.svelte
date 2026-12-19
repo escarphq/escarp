@@ -3,6 +3,7 @@
 	import { Eye, EyeOff } from '@lucide/svelte';
 	import type { HTMLInputAttributes } from 'svelte/elements';
 	import TextField from '#lib/components/ui/TextField.svelte';
+	import { m } from '#lib/paraglide/messages.js';
 
 	interface Props extends Omit<HTMLInputAttributes, 'type' | 'value' | 'autocomplete'> {
 		label: string;
@@ -22,7 +23,7 @@
 		...rest
 	}: Props = $props();
 
-	const toggleLabel = $derived(visible ? 'Hide password' : 'Show password');
+	const toggleLabel = $derived(visible ? m.auth_password_hide() : m.auth_password_show());
 </script>
 
 <TextField
@@ -39,7 +40,7 @@
 			class="visibility-toggle"
 			aria-controls={id}
 			aria-pressed={visible}
-			aria-label="Show password"
+			aria-label={m.auth_password_show()}
 			title={toggleLabel}
 			onclick={() => (visible = !visible)}
 		>

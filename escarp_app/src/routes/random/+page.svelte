@@ -2,17 +2,18 @@
 <script lang="ts">
 	import { resolve } from '$app/paths';
 	import PageLayout from '#lib/components/layout/PageLayout.svelte';
+	import { m } from '#lib/paraglide/messages.js';
 </script>
 
 <svelte:head>
 	<meta name="robots" content="noindex" />
 </svelte:head>
 
-<PageLayout width="reading" title="Random article">
+<PageLayout width="reading" title={m.navigation_random_article()}>
 	<div class="random">
-		<h1>Random article</h1>
-		<p>No articles have been published yet, so there is nothing to choose from.</p>
-		<p><a href={resolve('/')}>Back to the homepage</a></p>
+		<h1>{m.navigation_random_article()}</h1>
+		<p>{m.articles_random_empty()}</p>
+		<p><a href={resolve('/')}>{m.articles_random_back()}</a></p>
 	</div>
 </PageLayout>
 

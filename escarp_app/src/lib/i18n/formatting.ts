@@ -12,6 +12,10 @@ export function localizedNumberFormat(options?: Intl.NumberFormatOptions): () =>
 	return cachePerLocale((locale) => new Intl.NumberFormat(locale, options));
 }
 
+export function localizedListFormat(options?: Intl.ListFormatOptions): () => Intl.ListFormat {
+	return cachePerLocale((locale) => new Intl.ListFormat(locale, options));
+}
+
 function cachePerLocale<Format>(createFormat: (locale: string) => Format): () => Format {
 	const formats = new Map<string, Format>();
 	return () => {

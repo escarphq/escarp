@@ -34,7 +34,7 @@
 			{#if designed}
 				<div class="tools"><ReaderViewToggle bind:pressed={readerView} /></div>
 			{/if}
-			<ArticleDocument {document} {resolveMedia} {describeMediaProblem} {readerView} />
+			<ArticleDocument {document} language="" {resolveMedia} {describeMediaProblem} {readerView} />
 		</div>
 	{/if}
 </div>

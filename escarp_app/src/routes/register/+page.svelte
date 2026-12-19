@@ -6,6 +6,8 @@
 	import { focusElement } from '#lib/features/auth/focus.ts';
 	import RegistrationForm from '#lib/features/auth/RegistrationForm.svelte';
 	import RegistrationReceived from '#lib/features/auth/RegistrationReceived.svelte';
+	import InlineMessage from '#lib/i18n/InlineMessage.svelte';
+	import { m } from '#lib/paraglide/messages.js';
 
 	let registration = $state<VerificationEmailRequest | null>(null);
 	let heading = $state<HTMLHeadingElement>();
@@ -17,19 +19,20 @@
 </script>
 
 <AuthPage
-	title="Create account"
-	heading={registration ? 'Check your email' : 'Create account'}
+	title={m.account_create()}
+	heading={registration ? m.auth_register_check_email() : m.account_create()}
 	bind:headingElement={heading}
 >
 	{#snippet lead()}
 		{#if registration}
 			<p>
-				We are sending a confirmation link to <strong>{registration.email}</strong>.
+				<InlineMessage message={(email: string) => m.auth_register_sending({ email })}>
+					<strong>{registration.email}</strong>
+				</InlineMessage>
 			</p>
 		{:else}
 			<p>
-				Reading Escarp never requires an account. With one, you can write and improve articles, and
-				your contributions are credited to you.
+				{m.auth_register_lead()}
 			</p>
 		{/if}
 	{/snippet}
@@ -39,16 +42,16 @@
 	{:else}
 		<RegistrationForm onregistered={showConfirmationStep} />
 		<p class="alternate">
-			Already have an account? <a href={resolve('/login')}>Sign in</a>
+			{m.auth_register_have_account()} <a href={resolve('/login')}>{m.account_sign_in()}</a>
 		</p>
 	{/if}
 
 	{#snippet aside()}
-		<h2>About accounts</h2>
+		<h2>{m.auth_register_about_title()}</h2>
 		<ul>
-			<li>Your username is public and appears in the revision history of every page you edit.</li>
-			<li>Your email address stays private. It is used to confirm your account.</li>
-			<li>Escarp shows no advertising and does not require an account to read.</li>
+			<li>{m.auth_register_about_username()}</li>
+			<li>{m.auth_register_about_email()}</li>
+			<li>{m.auth_register_about_advertising()}</li>
 		</ul>
 	{/snippet}
 </AuthPage>

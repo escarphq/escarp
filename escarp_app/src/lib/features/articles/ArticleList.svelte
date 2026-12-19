@@ -1,33 +1,46 @@
 <!-- SPDX-License-Identifier: AGPL-3.0-only -->
 <script lang="ts">
 	import { resolve } from '$app/paths';
+	import InlineMessage from '#lib/i18n/InlineMessage.svelte';
+	import { m } from '#lib/paraglide/messages.js';
 	import type { ArticleListEntry } from './api.ts';
 	import { formatRevisionDate, formatRevisionTimestamp } from './format.ts';
+	import { ARTICLE_LANGUAGE } from './language.ts';
 
 	interface Props {
 		articles: ArticleListEntry[];
 	}
 
 	let { articles }: Props = $props();
+
+	function describeLastChange({ revision }: ArticleListEntry, date: string): string {
+		const author = revision.author?.username;
+		if (revision.parentId === null) {
+			return author ? m.articles_published_by({ date, author }) : m.articles_published({ date });
+		}
+		return author ? m.articles_updated_by({ date, author }) : m.articles_updated({ date });
+	}
 </script>
 
 <ol class="article-list">
 	{#each articles as article (article.id)}
 		<li>
-			<a class="title" href={resolve('/articles/[slug]', { slug: article.slug })}>
+			<a
+				class="title"
+				href={resolve('/articles/[slug]', { slug: article.slug })}
+				lang={ARTICLE_LANGUAGE}
+			>
 				{article.title}
 			</a>
 			<p class="meta">
-				{article.revision.parentId === null ? 'Published' : 'Updated'}
-				<time datetime={article.updatedAt} title={formatRevisionTimestamp(article.updatedAt)}>
-					{formatRevisionDate(article.updatedAt)}
-				</time>
-				{#if article.revision.author}
-					by {article.revision.author.username}
-				{/if}
+				<InlineMessage message={(date: string) => describeLastChange(article, date)}>
+					<time datetime={article.updatedAt} title={formatRevisionTimestamp(article.updatedAt)}>
+						{formatRevisionDate(article.updatedAt)}
+					</time>
+				</InlineMessage>
 			</p>
 			{#if article.revision.summary}
-				<p class="summary">{article.revision.summary}</p>
+				<p class="summary" lang={ARTICLE_LANGUAGE}>{article.revision.summary}</p>
 			{/if}
 		</li>
 	{/each}

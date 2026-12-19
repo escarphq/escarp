@@ -5,23 +5,21 @@
 	import ContributeInvitation from '#lib/features/home/ContributeInvitation.svelte';
 	import RecentlyUpdatedArticles from '#lib/features/home/RecentlyUpdatedArticles.svelte';
 	import SearchForm from '#lib/features/search/SearchForm.svelte';
+	import { m } from '#lib/paraglide/messages.js';
 	import type { PageProps } from './$types';
 
 	let { data }: PageProps = $props();
 </script>
 
 <svelte:head>
-	<meta
-		name="description"
-		content="Escarp is an independent, open-source encyclopedia where every documentable subject has a place."
-	/>
+	<meta name="description" content={m.home_description()} />
 </svelte:head>
 
 <PageLayout>
 	<div class="home">
 		<section class="portal" aria-labelledby="home-heading">
 			<h1 id="home-heading" class="wordmark"><Wordmark lockup="home" /></h1>
-			<p class="tagline">The open encyclopedia</p>
+			<p class="tagline">{m.home_tagline()}</p>
 			<div class="search">
 				<SearchForm variant="prominent" />
 			</div>

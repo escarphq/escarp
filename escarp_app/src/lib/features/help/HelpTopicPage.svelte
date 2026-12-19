@@ -1,11 +1,12 @@
 <!-- SPDX-License-Identifier: AGPL-3.0-only -->
 <script lang="ts">
 	import type { Snippet } from 'svelte';
+	import { m } from '#lib/paraglide/messages.js';
 	import { HELP_CATEGORIES } from './categories.ts';
 	import HelpEntryList from './HelpEntryList.svelte';
 	import HelpPage from './HelpPage.svelte';
 	import { resolveHelpCategoryPath } from './links.ts';
-	import { HELP_MESSAGES } from './messages.ts';
+
 	import type { HelpTopic } from './types.ts';
 
 	interface Props {
@@ -23,22 +24,24 @@
 	);
 </script>
 
-<HelpPage title={category.title} description={category.description}>
+<HelpPage title={category.title()} description={category.description()}>
 	<div class="topic-page">
 		<div class="main">
 			<header>
 				<Icon class="topic-icon" aria-hidden="true" />
-				<h1>{category.title}</h1>
-				<p>{category.description}</p>
+				<h1>{category.title()}</h1>
+				<p>{category.description()}</p>
 			</header>
 			{@render notice?.()}
 			<HelpEntryList entries={topic.entries} />
 		</div>
 		<nav aria-labelledby="other-topics">
-			<h2 id="other-topics">{HELP_MESSAGES.topic.otherTopics}</h2>
+			<h2 id="other-topics">{m.help_other_topics()}</h2>
 			<ul>
 				{#each otherTopics as { category } (category)}
-					<li><a href={resolveHelpCategoryPath(category)}>{HELP_CATEGORIES[category].title}</a></li>
+					<li>
+						<a href={resolveHelpCategoryPath(category)}>{HELP_CATEGORIES[category].title()}</a>
+					</li>
 				{/each}
 			</ul>
 		</nav>

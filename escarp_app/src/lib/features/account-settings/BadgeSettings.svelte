@@ -7,7 +7,10 @@
 	import FormAlert from '#lib/features/auth/FormAlert.svelte';
 	import BadgeTile from '#lib/features/badges/BadgeTile.svelte';
 	import NameWithBadges from '#lib/features/badges/NameWithBadges.svelte';
+	import { describeBadge } from '#lib/features/badges/messages.ts';
 	import DefaultAvatar from '#lib/features/profiles/DefaultAvatar.svelte';
+	import InlineMessage from '#lib/i18n/InlineMessage.svelte';
+	import { m } from '#lib/paraglide/messages.js';
 	import { loadOwnBadges, saveFeaturedBadges, type OwnBadges } from './api.ts';
 	import { describeSettingsFailure } from './failures.ts';
 	import { formatDate } from './format.ts';
@@ -83,32 +86,28 @@
 		saving = false;
 		if (result.ok) {
 			applyBadges(result.value);
-			confirmation = 'Your badge selection was saved.';
+			confirmation = m.settings_badges_saved();
 		} else {
 			failure = describeSettingsFailure(result.failure);
 		}
 	}
 </script>
 
-<SettingsPanel
-	title="Badges"
-	description="Badges recognize roles and contributions. They are awarded by the Escarp team and grant no permissions."
->
+<SettingsPanel title={m.settings_badges_title()} description={m.settings_badges_description()}>
 	{#if loadError}
-		<LoadFailure title="Your badges could not be loaded" message={loadError} onretry={load} />
+		<LoadFailure title={m.settings_badges_load_failed()} message={loadError} onretry={load} />
 	{:else if owned === null}
-		<p class="muted" role="status">Loading your badges…</p>
+		<p class="muted" role="status">{m.settings_badges_loading()}</p>
 	{:else if owned.badges.length === 0}
 		<div class="empty">
-			<p class="empty-title">You have no badges yet</p>
+			<p class="empty-title">{m.settings_badges_empty_title()}</p>
 			<p class="muted">
-				Badges are awarded for recognized roles and contributions. They cannot be requested and are
-				never awarded automatically for edit counts.
+				{m.settings_badges_empty_text()}
 			</p>
 		</div>
 	{:else}
-		<div class="preview" aria-label="Preview of your name" role="group">
-			<p class="preview-label">Preview</p>
+		<div class="preview" aria-label={m.settings_badges_preview_label()} role="group">
+			<p class="preview-label">{m.settings_badges_preview()}</p>
 			<div class="preview-name">
 				<DefaultAvatar
 					username={session.account?.username ?? ''}
@@ -119,12 +118,12 @@
 		</div>
 
 		{#if failure}
-			<FormAlert title="Your selection was not saved" message={failure} />
+			<FormAlert title={m.settings_badges_save_failed()} message={failure} />
 		{/if}
 		<StatusMessage message={confirmation} />
 
 		<p id={hintId} class="muted">
-			Choose up to {limit} badges to show next to your name. Official badges are always shown.
+			{m.settings_badges_hint({ limit })}
 		</p>
 		<ul class="badges">
 			{#each owned.badges as badge (badge.id)}
@@ -132,12 +131,16 @@
 					<BadgeTile {badge}>
 						{#snippet details()}
 							{#if badge.awardedAt}
-								Awarded <time datetime={badge.awardedAt}>{formatDate(badge.awardedAt)}</time>
+								<InlineMessage message={(date: string) => m.settings_badges_awarded({ date })}>
+									<time datetime={badge.awardedAt}>{formatDate(badge.awardedAt)}</time>
+								</InlineMessage>
 							{:else}
-								Assigned automatically to this account type
+								{m.settings_badges_assigned()}
 							{/if}
 							{#if badge.expiresAt}
-								· Expires <time datetime={badge.expiresAt}>{formatDate(badge.expiresAt)}</time>
+								· <InlineMessage message={(date: string) => m.settings_badges_expires({ date })}>
+									<time datetime={badge.expiresAt}>{formatDate(badge.expiresAt)}</time>
+								</InlineMessage>
 							{/if}
 						{/snippet}
 						{#snippet control()}
@@ -150,10 +153,12 @@
 										aria-describedby={hintId}
 										onchange={(event) => toggle(badge.id, event.currentTarget.checked)}
 									/>
-									Show<span class="visually-hidden"> {badge.name} next to my name</span>
+									{m.settings_badges_show()}<span class="visually-hidden">
+										{m.settings_badges_show_context({ badge: describeBadge(badge).name })}
+									</span>
 								</label>
 							{:else}
-								<span class="always">Always shown</span>
+								<span class="always">{m.settings_badges_always()}</span>
 							{/if}
 						{/snippet}
 					</BadgeTile>
@@ -163,7 +168,7 @@
 
 		<div class="actions">
 			<Button variant="primary" pending={saving} disabled={!changed && !saving} onclick={save}>
-				{saving ? 'Saving…' : 'Save selection'}
+				{saving ? m.common_saving() : m.settings_badges_save()}
 			</Button>
 		</div>
 	{/if}

@@ -2,6 +2,8 @@
 <script lang="ts">
 	import { History } from '@lucide/svelte';
 	import { resolve } from '$app/paths';
+	import InlineMessage from '#lib/i18n/InlineMessage.svelte';
+	import { m } from '#lib/paraglide/messages.js';
 	import type { RevisionInfo } from './api.ts';
 	import { formatRevisionTimestamp } from './format.ts';
 
@@ -12,31 +14,36 @@
 	}
 
 	let { slug, revision, isCurrent }: Props = $props();
+
+	function describePublication(date: string): string {
+		return revision.author
+			? m.revision_notice_published_by({ date, author: revision.author.username })
+			: m.revision_notice_published({ date });
+	}
 </script>
 
 <section class={['revision-notice', { old: !isCurrent }]} aria-labelledby="revision-notice-title">
 	<History class="icon" aria-hidden="true" />
 	<div class="body">
 		<h2 id="revision-notice-title">
-			{isCurrent ? 'This is the current revision' : 'You are viewing an old revision'}
+			{isCurrent ? m.revision_notice_current() : m.revision_notice_old()}
 		</h2>
 		<p>
-			Published
-			<time datetime={revision.createdAt}>
-				{formatRevisionTimestamp(revision.createdAt)}
-			</time>{revision.author ? ` by ${revision.author.username}` : ''}.
+			<InlineMessage message={describePublication}>
+				<time datetime={revision.createdAt}>{formatRevisionTimestamp(revision.createdAt)}</time>
+			</InlineMessage>
 			{#if !isCurrent}
-				It may differ significantly from the current version of this article.
+				{m.revision_notice_differs()}
 			{/if}
 		</p>
 		{#if revision.summary}
-			<p class="summary">Summary: {revision.summary}</p>
+			<p class="summary">{m.revision_notice_summary({ summary: revision.summary })}</p>
 		{/if}
 		<p class="links">
 			<a href={resolve('/articles/[slug]', { slug })}>
-				{isCurrent ? 'Read the article' : 'Go to the current revision'}
+				{isCurrent ? m.revision_notice_read() : m.revision_notice_go_current()}
 			</a>
-			<a href={resolve('/articles/[slug]/history', { slug })}>Revision history</a>
+			<a href={resolve('/articles/[slug]/history', { slug })}>{m.revision_history()}</a>
 		</p>
 	</div>
 </section>

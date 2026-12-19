@@ -2,19 +2,18 @@
 <script lang="ts">
 	import Button from '#lib/components/ui/Button.svelte';
 	import TextField from '#lib/components/ui/TextField.svelte';
+	import { m } from '#lib/paraglide/messages.js';
 	import { registerAccount, type VerificationEmailRequest } from './api.ts';
 	import { describeGeneralFailure } from './failures.ts';
 	import { focusFirstInvalidField } from './focus.ts';
 	import FormAlert from './FormAlert.svelte';
 	import PasswordField from './PasswordField.svelte';
 	import {
+		describePasswordLengthLimits,
+		describePasswordRules,
 		normalizeDisplayName,
-		PASSWORD_MAX_LENGTH,
-		PASSWORD_MIN_LENGTH,
-		PASSWORD_RULES,
 		USERNAME_MAX_LENGTH,
 		USERNAME_MIN_LENGTH,
-		USERNAME_RULES,
 		validateDisplayName,
 		validateEmailAddress,
 		validateNewPassword,
@@ -28,30 +27,32 @@
 		onregistered: (registration: VerificationEmailRequest) => void;
 	}
 
-	const SERVER_FIELD_ERRORS: Record<string, { field: Field; message: string }> = {
+	const USERNAME_LENGTH = { min: USERNAME_MIN_LENGTH, max: USERNAME_MAX_LENGTH };
+
+	const SERVER_FIELD_ERRORS: Record<string, { field: Field; message: () => string }> = {
 		invalid_username: {
 			field: 'username',
-			message: `Use ${USERNAME_MIN_LENGTH}–${USERNAME_MAX_LENGTH} letters, digits, underscores and periods.`
+			message: () => m.auth_username_invalid(USERNAME_LENGTH)
 		},
 		username_reserved: {
 			field: 'username',
-			message: 'This username is reserved. Choose a different one.'
+			message: m.auth_username_reserved
 		},
 		username_taken: {
 			field: 'username',
-			message: 'This username is already taken. Choose a different one.'
+			message: m.auth_username_taken
 		},
 		invalid_display_name: {
 			field: 'displayName',
-			message: 'Remove line breaks, control characters and invisible formatting characters.'
+			message: m.auth_display_name_invalid
 		},
 		invalid_email: {
 			field: 'email',
-			message: 'Enter a valid email address, such as name@example.com.'
+			message: m.auth_email_invalid
 		},
 		invalid_password: {
 			field: 'password',
-			message: `Use between ${PASSWORD_MIN_LENGTH} and ${PASSWORD_MAX_LENGTH} characters.`
+			message: describePasswordLengthLimits
 		}
 	};
 
@@ -119,7 +120,7 @@
 		const { failure } = result;
 		const fieldError = failure.kind === 'error' ? SERVER_FIELD_ERRORS[failure.code] : undefined;
 		if (fieldError) {
-			serverErrors = { [fieldError.field]: fieldError.message };
+			serverErrors = { [fieldError.field]: fieldError.message() };
 			await focusFirstInvalidField(form);
 			return;
 		}
@@ -129,14 +130,14 @@
 
 <form method="post" novalidate aria-busy={submitting} bind:this={form} onsubmit={submit}>
 	{#if formError}
-		<FormAlert title="Your account was not created" message={formError} />
+		<FormAlert title={m.auth_register_failed_title()} message={formError} />
 	{/if}
 
 	<TextField
-		label="Username"
+		label={m.auth_username()}
 		name="username"
 		bind:value={username}
-		hint={`${USERNAME_RULES} Shown publicly with your contributions.`}
+		hint={m.auth_username_hint(USERNAME_LENGTH)}
 		error={errorFor('username')}
 		autocomplete="username"
 		autocapitalize="none"
@@ -145,20 +146,20 @@
 		oninput={() => clearServerError('username')}
 	/>
 	<TextField
-		label="Display name (optional)"
+		label={m.auth_display_name_optional()}
 		name="display_name"
 		bind:value={displayName}
-		hint="How your name appears to other readers. Any language and script."
+		hint={m.auth_display_name_hint()}
 		error={errorFor('displayName')}
 		autocomplete="nickname"
 		oninput={() => clearServerError('displayName')}
 	/>
 	<TextField
-		label="Email address"
+		label={m.auth_email()}
 		name="email"
 		type="email"
 		bind:value={email}
-		hint="Used to confirm your account. Never shown publicly."
+		hint={m.auth_email_hint()}
 		error={errorFor('email')}
 		autocomplete="email"
 		spellcheck="false"
@@ -166,11 +167,11 @@
 		oninput={() => clearServerError('email')}
 	/>
 	<PasswordField
-		label="Password"
+		label={m.auth_password()}
 		name="password"
 		bind:value={password}
 		bind:visible={passwordVisible}
-		hint={PASSWORD_RULES}
+		hint={describePasswordRules()}
 		error={errorFor('password')}
 		autocomplete="new-password"
 		required
@@ -179,7 +180,7 @@
 
 	<div class="actions">
 		<Button type="submit" variant="primary" pending={submitting}>
-			{submitting ? 'Creating account…' : 'Create account'}
+			{submitting ? m.auth_register_pending() : m.account_create()}
 		</Button>
 	</div>
 </form>

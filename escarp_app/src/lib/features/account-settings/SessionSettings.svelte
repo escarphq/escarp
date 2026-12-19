@@ -4,6 +4,8 @@
 	import { onMount } from 'svelte';
 	import Button from '#lib/components/ui/Button.svelte';
 	import FormAlert from '#lib/features/auth/FormAlert.svelte';
+	import InlineMessage from '#lib/i18n/InlineMessage.svelte';
+	import { m } from '#lib/paraglide/messages.js';
 	import { loadSessions, revokeOtherSessions, revokeSession, type SessionDetails } from './api.ts';
 	import { describeSettingsFailure, isFailureCode } from './failures.ts';
 	import { formatDateTime } from './format.ts';
@@ -49,7 +51,9 @@
 		revoking = null;
 		if (result.ok || isFailureCode(result.failure, 'not_found')) {
 			sessions = sessions?.filter((candidate) => candidate.id !== session.id) ?? null;
-			announcement = `Signed out of ${describeUserAgent(session.userAgent)}.`;
+			announcement = m.settings_sessions_revoked_device({
+				device: describeUserAgent(session.userAgent)
+			});
 			return;
 		}
 		failure = describeSettingsFailure(result.failure);
@@ -68,24 +72,18 @@
 			return;
 		}
 		sessions = sessions?.filter((session) => session.current) ?? null;
-		announcement =
-			result.value === 1
-				? 'Signed out of 1 other session.'
-				: `Signed out of ${result.value} other sessions.`;
+		announcement = m.settings_sessions_revoked_others({ count: result.value });
 	}
 </script>
 
-<SettingsPanel
-	title="Sessions"
-	description="Devices and browsers that are signed in to your account. Sign out of any you do not recognize."
->
+<SettingsPanel title={m.settings_sessions_title()} description={m.settings_sessions_description()}>
 	{#if loadError}
-		<LoadFailure title="Your sessions could not be loaded" message={loadError} onretry={load} />
+		<LoadFailure title={m.settings_sessions_load_failed()} message={loadError} onretry={load} />
 	{:else if sessions === null}
-		<p class="muted" role="status">Loading your sessions…</p>
+		<p class="muted" role="status">{m.settings_sessions_loading()}</p>
 	{:else}
 		{#if failure}
-			<FormAlert title="The session was not signed out" message={failure} />
+			<FormAlert title={m.settings_sessions_revoke_failed()} message={failure} />
 		{/if}
 		<StatusMessage message={announcement} />
 
@@ -98,15 +96,17 @@
 						<p class="device">
 							{describeUserAgent(session.userAgent)}
 							{#if session.current}
-								<span class="current">This device</span>
+								<span class="current">{m.settings_sessions_current()}</span>
 							{/if}
 						</p>
 						<p class="muted">
-							Last active <time datetime={session.lastSeenAt}>
-								{formatDateTime(session.lastSeenAt)}
-							</time>
-							· Signed in
-							<time datetime={session.createdAt}>{formatDateTime(session.createdAt)}</time>
+							<InlineMessage message={(date: string) => m.settings_sessions_last_active({ date })}>
+								<time datetime={session.lastSeenAt}>{formatDateTime(session.lastSeenAt)}</time>
+							</InlineMessage>
+							·
+							<InlineMessage message={(date: string) => m.settings_sessions_signed_in({ date })}>
+								<time datetime={session.createdAt}>{formatDateTime(session.createdAt)}</time>
+							</InlineMessage>
 						</p>
 					</div>
 					{#if !session.current}
@@ -115,8 +115,10 @@
 							pending={revoking === session.id}
 							onclick={() => revoke(session)}
 						>
-							Sign out<span class="visually-hidden">
-								of {describeUserAgent(session.userAgent)}
+							{m.account_sign_out()}<span class="visually-hidden">
+								{m.settings_sessions_revoke_device({
+									device: describeUserAgent(session.userAgent)
+								})}
 							</span>
 						</Button>
 					{/if}
@@ -128,22 +130,24 @@
 			<div class="bulk">
 				{#if confirmingOthers}
 					<p>
-						Sign out of {otherSessions.length === 1
-							? '1 other session'
-							: `${otherSessions.length} other sessions`}? This device stays signed in.
+						{m.settings_sessions_confirm_others({ count: otherSessions.length })}
 					</p>
 					<div class="bulk-actions">
 						<Button variant="primary" pending={revokingOthers} onclick={revokeOthers}>
-							{revokingOthers ? 'Signing out…' : 'Sign out of other sessions'}
+							{revokingOthers ? m.account_signing_out() : m.settings_sessions_revoke_others()}
 						</Button>
-						<Button variant="quiet" onclick={() => (confirmingOthers = false)}>Cancel</Button>
+						<Button variant="quiet" onclick={() => (confirmingOthers = false)}>
+							{m.settings_sessions_cancel()}
+						</Button>
 					</div>
 				{:else}
-					<Button onclick={() => (confirmingOthers = true)}>Sign out of all other sessions</Button>
+					<Button onclick={() => (confirmingOthers = true)}>
+						{m.settings_sessions_revoke_all()}
+					</Button>
 				{/if}
 			</div>
 		{:else}
-			<p class="muted">No other devices are signed in.</p>
+			<p class="muted">{m.settings_sessions_none()}</p>
 		{/if}
 	{/if}
 </SettingsPanel>

@@ -2,10 +2,11 @@
 <script lang="ts">
 	import { resolve } from '$app/paths';
 	import { page } from '$app/state';
+	import { m } from '#lib/paraglide/messages.js';
 	import { SETTINGS_SECTIONS } from './sections.ts';
 </script>
 
-<nav class="settings-navigation" aria-label="Settings">
+<nav class="settings-navigation" aria-label={m.settings_title()}>
 	<ul>
 		{#each SETTINGS_SECTIONS as section (section.route)}
 			<li>
@@ -13,7 +14,7 @@
 					href={resolve(section.route)}
 					aria-current={page.route.id === section.route ? 'page' : undefined}
 				>
-					{section.label}
+					{section.label()}
 				</a>
 			</li>
 		{/each}

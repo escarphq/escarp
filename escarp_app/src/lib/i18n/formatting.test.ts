@@ -1,7 +1,11 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 
 import { beforeEach, describe, expect, it, vi } from 'vitest';
-import { localizedDateTimeFormat, localizedNumberFormat } from './formatting.ts';
+import {
+	localizedDateTimeFormat,
+	localizedListFormat,
+	localizedNumberFormat
+} from './formatting.ts';
 
 const { getLocale } = vi.hoisted(() => ({ getLocale: vi.fn<() => string>() }));
 
@@ -27,6 +31,14 @@ describe('localized formats', () => {
 		expect(numberFormat().format(1234.5)).toBe('1,234.5');
 		getLocale.mockReturnValue('de');
 		expect(numberFormat().format(1234.5)).toBe('1.234,5');
+	});
+
+	it('joins lists in the current language', () => {
+		const listFormat = localizedListFormat({ type: 'conjunction' });
+
+		expect(listFormat().format(['A', 'B', 'C'])).toBe('A, B, and C');
+		getLocale.mockReturnValue('de');
+		expect(listFormat().format(['A', 'B', 'C'])).toBe('A, B und C');
 	});
 
 	it('creates each format once per language', () => {

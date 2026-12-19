@@ -30,7 +30,7 @@ const { NAVIGATION_ITEMS } = await import('#lib/components/shell/navigation.ts')
 const { formatRevisionDate } = await import('#lib/features/articles/format.ts');
 const { default: ArticleDocument } = await import('#lib/features/reader/ArticleDocument.svelte');
 
-const PAGE_URL = 'http://localhost:5173/articles/granite';
+const ORIGIN = 'http://localhost:5173';
 const REVISION_DATES: Record<PseudoLocale, string> = {
 	en: 'March 4, 2026',
 	de: '4. März 2026',
@@ -41,10 +41,11 @@ afterAll(() => pseudoLocales.remove());
 
 async function openPage(
 	headers: Record<string, string>,
-	renderBody: (event: RequestEvent) => string | Promise<string> = () => ''
+	renderBody: (event: RequestEvent) => string | Promise<string> = () => '',
+	pathname = '/articles/granite'
 ): Promise<Response> {
-	const request = new Request(PAGE_URL, { headers });
-	const event = { request, url: new URL(PAGE_URL) } as RequestEvent;
+	const url = new URL(pathname, ORIGIN);
+	const event = { request: new Request(url, { headers }), url } as RequestEvent;
 	return handle({
 		event,
 		resolve: async (resolvedEvent, options) => {
@@ -83,6 +84,33 @@ describe('handle', () => {
 		expect(readDocumentLocale(await response.text())).toBe(
 			`<html lang="${language}" dir="${direction}">`
 		);
+	});
+
+	it.each([
+		['/help', 'de', 'en'],
+		['/help/article/create-an-account', 'ar', 'en'],
+		['/help/de', 'en', 'de'],
+		['/help/de/article/create-an-account', 'ar', 'de'],
+		['/studio', 'de', 'en'],
+		['/studio/granite', 'de', 'en']
+	])('takes the language of %s from its address', async (pathname, preferred, language) => {
+		const headers = { cookie: `escarp-locale=${preferred}`, 'accept-language': preferred };
+		const forwarded: (string | null)[] = [];
+
+		const response = await openPage(
+			headers,
+			({ request }) => {
+				forwarded.push(request.headers.get('cookie'));
+				return NAVIGATION_ITEMS[0].label();
+			},
+			pathname
+		);
+
+		const html = await response.text();
+		expect(readDocumentLocale(html)).toBe(`<html lang="${language}" dir="ltr">`);
+		expect(html).toContain(pseudoTranslate(language as PseudoLocale, 'Random article'));
+		expect(forwarded).toEqual([headers.cookie]);
+		expect(response.headers.get('vary')).toBe('Cookie, Accept-Language');
 	});
 
 	it('keeps shared caches from mixing languages', async () => {
@@ -127,7 +155,7 @@ describe('handle', () => {
 		}
 	});
 
-	it('keeps api responses and article content independent of the language', async () => {
+	it('translates only the labels around article content', async () => {
 		const results = await Promise.all(
 			PSEUDO_LOCALES.map(async (locale) => {
 				const forwarded: Request[] = [];
@@ -154,7 +182,12 @@ describe('handle', () => {
 						return content;
 					}
 				);
-				return { content, headers: forwarded.map(({ headers }) => [...headers]) };
+				return {
+					content: content
+						.replaceAll(`[${locale}] `, '')
+						.replaceAll(`lang="${locale}"`, 'lang="en"'),
+					headers: forwarded.map(({ headers }) => [...headers])
+				};
 			})
 		);
 

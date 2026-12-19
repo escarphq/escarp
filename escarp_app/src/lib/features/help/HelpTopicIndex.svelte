@@ -1,9 +1,11 @@
 <!-- SPDX-License-Identifier: AGPL-3.0-only -->
 <script lang="ts">
+	import { localizedListFormat } from '#lib/i18n/formatting.ts';
+	import { m } from '#lib/paraglide/messages.js';
 	import { HELP_CATEGORIES } from './categories.ts';
 	import HelpEntryLink from './HelpEntryLink.svelte';
 	import { resolveHelpCategoryPath } from './links.ts';
-	import { formatTitleList, HELP_MESSAGES } from './messages.ts';
+
 	import type { HelpTopic } from './types.ts';
 
 	interface Props {
@@ -12,13 +14,15 @@
 
 	const PREVIEWED_ENTRIES = 4;
 
+	const titleListFormat = localizedListFormat({ type: 'conjunction' });
+
 	let { topics }: Props = $props();
 
 	const availableTopics = $derived(topics.filter(({ entries }) => entries.length > 0));
 	const plannedTitles = $derived(
 		topics
 			.filter(({ entries }) => entries.length === 0)
-			.map(({ category }) => HELP_CATEGORIES[category].title)
+			.map(({ category }) => HELP_CATEGORIES[category].title())
 	);
 </script>
 
@@ -28,8 +32,8 @@
 		<section aria-labelledby="topic-{category}">
 			<Icon class="topic-icon" aria-hidden="true" />
 			<div class="topic">
-				<h2 id="topic-{category}"><a href={resolveHelpCategoryPath(category)}>{title}</a></h2>
-				<p>{description}</p>
+				<h2 id="topic-{category}"><a href={resolveHelpCategoryPath(category)}>{title()}</a></h2>
+				<p>{description()}</p>
 				<ul>
 					{#each entries.slice(0, PREVIEWED_ENTRIES) as entry (entry.slug)}
 						<li><HelpEntryLink {entry} /></li>
@@ -41,7 +45,9 @@
 </div>
 
 {#if plannedTitles.length > 0}
-	<p class="planned">{HELP_MESSAGES.home.plannedTopics(formatTitleList(plannedTitles))}</p>
+	<p class="planned">
+		{m.help_planned_topics({ titles: titleListFormat().format(plannedTitles) })}
+	</p>
 {/if}
 
 <style>

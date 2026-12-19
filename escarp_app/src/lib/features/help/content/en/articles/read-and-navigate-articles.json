@@ -249,7 +249,7 @@
 			"01a28e00-0056-7d4a-b3b8-2c2665928f57": {
 				"content": [
 					{
-						"text": "Change the appearance",
+						"text": "Change the appearance and language",
 						"type": "text"
 					}
 				],
@@ -260,7 +260,7 @@
 					{
 						"content": [
 							{
-								"text": "Choose a light or dark theme at the bottom of any page, or let Escarp follow your system setting. The choice applies to the browser you are using.",
+								"text": "Choose a light or dark theme at the bottom of any page, or let Escarp follow your system setting. You can also choose the language of menus, forms and the Help Center there. Articles keep their own language. Both choices apply to the browser you are using.",
 								"type": "text"
 							}
 						],

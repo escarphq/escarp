@@ -2,7 +2,8 @@
 <script lang="ts">
 	import type { Snippet } from 'svelte';
 	import BadgeMark from './BadgeMark.svelte';
-	import { BADGE_CATEGORY_LABELS, type BadgeSummary } from './types.ts';
+	import { BADGE_CATEGORY_LABELS, describeBadge } from './messages.ts';
+	import type { BadgeSummary } from './types.ts';
 
 	interface Props {
 		badge: BadgeSummary;
@@ -13,16 +14,17 @@
 	let { badge, details, control }: Props = $props();
 
 	const nameId = $props.id();
+	const text = $derived(describeBadge(badge));
 </script>
 
 <article class="badge-tile" aria-labelledby={nameId}>
 	<BadgeMark {badge} size="large" decorative />
 	<div class="body">
 		<p class="heading">
-			<span id={nameId} class="name">{badge.name}</span>
-			<span class={['category', badge.category]}>{BADGE_CATEGORY_LABELS[badge.category]}</span>
+			<span id={nameId} class="name">{text.name}</span>
+			<span class={['category', badge.category]}>{BADGE_CATEGORY_LABELS[badge.category]()}</span>
 		</p>
-		<p class="description">{badge.description}</p>
+		<p class="description">{text.description}</p>
 		{#if details}
 			<div class="details">{@render details()}</div>
 		{/if}

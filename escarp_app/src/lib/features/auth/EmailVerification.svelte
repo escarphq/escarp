@@ -5,6 +5,7 @@
 	import { resolve } from '$app/paths';
 	import type { ApiFailure } from '#lib/api/client.ts';
 	import Button from '#lib/components/ui/Button.svelte';
+	import { m } from '#lib/paraglide/messages.js';
 	import { confirmEmailVerification } from './api.ts';
 	import AuthPage from './AuthPage.svelte';
 	import { describeGeneralFailure } from './failures.ts';
@@ -22,15 +23,15 @@
 		| { kind: 'expired' }
 		| { kind: 'taken' };
 
-	const HEADINGS: Record<Verification['kind'], string> = {
-		reading: 'Confirm your email address',
-		missing: 'Confirm your email address',
-		malformed: 'This link is incomplete',
-		ready: 'Confirm your email address',
-		confirming: 'Confirm your email address',
-		verified: 'Email address confirmed',
-		expired: 'This link can no longer be used',
-		taken: 'This email address is already in use'
+	const HEADINGS: Record<Verification['kind'], () => string> = {
+		reading: m.auth_verify_heading,
+		missing: m.auth_verify_heading,
+		malformed: m.auth_link_incomplete,
+		ready: m.auth_verify_heading,
+		confirming: m.auth_verify_heading,
+		verified: m.auth_verify_heading_done,
+		expired: m.auth_link_unusable,
+		taken: m.auth_verify_heading_taken
 	};
 
 	let verification = $state<Verification>({ kind: 'reading' });
@@ -78,36 +79,32 @@
 <svelte:window onhashchange={captureLinkFromHashChange} />
 
 <AuthPage
-	title="Confirm email address"
-	heading={HEADINGS[verification.kind]}
+	title={m.auth_verify_title()}
+	heading={HEADINGS[verification.kind]()}
 	bind:headingElement={heading}
 >
 	{#snippet lead()}
 		{#if verification.kind === 'reading'}
-			<p>Reading the confirmation link…</p>
+			<p>{m.auth_verify_text_reading()}</p>
 		{:else if verification.kind === 'missing'}
 			<p>
-				To confirm your email address, open the link in the confirmation email we sent you. The link
-				takes you back to this page.
+				{m.auth_verify_text_missing()}
 			</p>
 		{:else if verification.kind === 'malformed'}
 			<p>
-				The confirmation link seems to be cut off. Copy the complete link from the email into your
-				browser, or request a new email.
+				{m.auth_verify_text_malformed()}
 			</p>
 		{:else if verification.kind === 'ready' || verification.kind === 'confirming'}
-			<p>Confirm that this email address belongs to you to activate your new Escarp account.</p>
+			<p>{m.auth_verify_text_ready()}</p>
 		{:else if verification.kind === 'verified'}
-			<p>Your account is active. Thank you for joining Escarp.</p>
+			<p>{m.auth_verify_text_done()}</p>
 		{:else if verification.kind === 'expired'}
 			<p>
-				Confirmation links can be used only once and expire after a while. If you already confirmed
-				your address, your account is active. Otherwise, request a new email.
+				{m.auth_verify_text_expired()}
 			</p>
 		{:else if verification.kind === 'taken'}
 			<p>
-				Another account has already confirmed this email address. Create your account with a
-				different address, or use the account that confirmed it.
+				{m.auth_verify_text_taken()}
 			</p>
 		{/if}
 	{/snippet}
@@ -116,10 +113,7 @@
 		{@const token = verification.token}
 		<div class="confirmation">
 			{#if verification.kind === 'ready' && verification.retryMessage}
-				<FormAlert
-					title="Your email address was not confirmed"
-					message={verification.retryMessage}
-				/>
+				<FormAlert title={m.auth_verify_failed_title()} message={verification.retryMessage} />
 			{/if}
 			<div>
 				<Button
@@ -127,23 +121,23 @@
 					pending={verification.kind === 'confirming'}
 					onclick={() => verification.kind === 'ready' && confirm(token)}
 				>
-					{verification.kind === 'confirming' ? 'Confirming…' : 'Confirm email address'}
+					{verification.kind === 'confirming' ? m.auth_verify_pending() : m.auth_verify_title()}
 				</Button>
 			</div>
 		</div>
 	{:else if verification.kind === 'verified'}
 		<p class="links">
-			<a href={resolve('/login')}>Sign in</a>
-			<a href={resolve('/')}>Go to the homepage</a>
+			<a href={resolve('/login')}>{m.account_sign_in()}</a>
+			<a href={resolve('/')}>{m.common_go_home()}</a>
 		</p>
 	{:else if verification.kind === 'missing' || verification.kind === 'malformed' || verification.kind === 'expired'}
 		<p class="links">
-			<a href={resolve('/verify-email/resend')}>Request a new confirmation email</a>
+			<a href={resolve('/verify-email/resend')}>{m.auth_resend_link()}</a>
 		</p>
 	{:else if verification.kind === 'taken'}
 		<p class="links">
-			<a href={resolve('/register')}>Create an account</a>
-			<a href={resolve('/login')}>Sign in</a>
+			<a href={resolve('/register')}>{m.auth_create_account_link()}</a>
+			<a href={resolve('/login')}>{m.account_sign_in()}</a>
 		</p>
 	{/if}
 </AuthPage>

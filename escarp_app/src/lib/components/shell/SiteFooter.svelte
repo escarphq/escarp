@@ -1,7 +1,8 @@
 <!-- SPDX-License-Identifier: AGPL-3.0-only -->
 <script lang="ts">
-	import { resolve } from '$app/paths';
+	import LanguageSelector from '#lib/components/ui/LanguageSelector.svelte';
 	import ThemeSelector from '#lib/components/ui/ThemeSelector.svelte';
+	import { resolveHelpHomePath } from '#lib/features/help/links.ts';
 	import { m } from '#lib/paraglide/messages.js';
 	import type { ThemePreference } from '#lib/styles/theme.ts';
 	import { getThemePreference } from '#lib/styles/theme-preference.svelte.ts';
@@ -16,9 +17,13 @@
 <footer class="site-footer">
 	<div class="inner">
 		<p class="statement">{m.footer_statement()}</p>
-		<a class="help" href={resolve('/help')}>{m.footer_help()}</a>
-		<div class="theme">
-			<span class="theme-label" aria-hidden="true">{m.theme_label()}</span>
+		<a class="help" href={resolveHelpHomePath()}>{m.footer_help()}</a>
+		<div class="preference">
+			<span class="preference-label" aria-hidden="true">{m.language_label()}</span>
+			<LanguageSelector />
+		</div>
+		<div class="preference">
+			<span class="preference-label" aria-hidden="true">{m.theme_label()}</span>
 			<ThemeSelector value={theme.current} onchange={selectTheme} />
 		</div>
 	</div>
@@ -50,13 +55,13 @@
 		font-size: var(--font-size-sm);
 	}
 
-	.theme {
+	.preference {
 		display: flex;
 		align-items: center;
 		gap: var(--space-3);
 	}
 
-	.theme-label {
+	.preference-label {
 		color: var(--color-text-muted);
 		font-size: var(--font-size-sm);
 	}

@@ -2,6 +2,7 @@
 <script lang="ts">
 	import { CircleAlert, CircleCheck } from '@lucide/svelte';
 	import { onMount } from 'svelte';
+	import { m } from '#lib/paraglide/messages.js';
 	import { loadAccountDetails, type AccountDetails } from './api.ts';
 	import { describeSettingsFailure } from './failures.ts';
 	import { formatDate } from './format.ts';
@@ -26,39 +27,36 @@
 	}
 </script>
 
-<SettingsPanel
-	title="Account"
-	description="Details that identify your account. Your email address is never shown publicly."
->
+<SettingsPanel title={m.settings_account_title()} description={m.settings_account_description()}>
 	{#if loadError}
-		<LoadFailure title="Your account could not be loaded" message={loadError} onretry={load} />
+		<LoadFailure title={m.settings_account_load_failed()} message={loadError} onretry={load} />
 	{:else if account === null}
-		<p class="loading" role="status">Loading your account…</p>
+		<p class="loading" role="status">{m.settings_account_loading()}</p>
 	{:else}
 		<dl class="details">
 			<div class="row">
-				<dt>Username</dt>
+				<dt>{m.auth_username()}</dt>
 				<dd>@{account.username}</dd>
 			</div>
 			<div class="row">
-				<dt>Email address</dt>
+				<dt>{m.auth_email()}</dt>
 				<dd>
-					<span class="email">{account.email ?? 'No email address'}</span>
+					<span class="email">{account.email ?? m.settings_account_no_email()}</span>
 					{#if account.email}
 						<span class={['status', account.emailVerified ? 'verified' : 'unverified']}>
 							{#if account.emailVerified}
 								<CircleCheck aria-hidden="true" />
-								Verified
+								{m.settings_account_verified()}
 							{:else}
 								<CircleAlert aria-hidden="true" />
-								Not verified
+								{m.settings_account_unverified()}
 							{/if}
 						</span>
 					{/if}
 				</dd>
 			</div>
 			<div class="row">
-				<dt>Member since</dt>
+				<dt>{m.settings_account_member_since()}</dt>
 				<dd><time datetime={account.registeredAt}>{formatDate(account.registeredAt)}</time></dd>
 			</div>
 		</dl>

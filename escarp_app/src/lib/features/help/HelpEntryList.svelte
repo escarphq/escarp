@@ -18,7 +18,7 @@
 			<p class="title"><HelpEntryLink {entry} /></p>
 			<p class="summary">{entry.summary}</p>
 			{#if showCategory}
-				<p class="category">{HELP_CATEGORIES[entry.category].title}</p>
+				<p class="category">{HELP_CATEGORIES[entry.category].title()}</p>
 			{/if}
 		</li>
 	{/each}
