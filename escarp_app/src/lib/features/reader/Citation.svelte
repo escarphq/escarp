@@ -2,6 +2,8 @@
 <script lang="ts">
 	import type { RenderableInline } from '#lib/features/documents/content.ts';
 	import type { SourceId } from '#lib/features/documents/types.ts';
+	import { m } from '#lib/paraglide/messages.js';
+	import { getLocale } from '#lib/paraglide/runtime.js';
 
 	interface Props {
 		citation: Extract<RenderableInline, { type: 'citation' }>;
@@ -21,7 +23,8 @@
 {#if references.length > 0}&#8288;<sup class="citation">
 		{#each references as { sourceId, number }, index (index)}<a
 				href="#reference-{sourceId}"
-				aria-label="Reference {number}"
+				lang={getLocale()}
+				aria-label={m.reader_reference({ number })}
 			>
 				[{number}]
 			</a>{/each}{#if citation.locator}<span class="locator">: {citation.locator}</span>{/if}

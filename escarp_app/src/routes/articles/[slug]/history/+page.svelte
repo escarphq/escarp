@@ -4,12 +4,14 @@
 	import PageLayout from '#lib/components/layout/PageLayout.svelte';
 	import ArticleHead from '#lib/features/articles/ArticleHead.svelte';
 	import ArticleTabs from '#lib/features/articles/ArticleTabs.svelte';
+	import { ARTICLE_LANGUAGE } from '#lib/features/articles/language.ts';
 	import RevisionHistory from '#lib/features/articles/RevisionHistory.svelte';
+	import { m } from '#lib/paraglide/messages.js';
 	import type { PageProps } from './$types';
 
 	let { data }: PageProps = $props();
 
-	const pageTitle = $derived(`${data.title}: Revision history`);
+	const pageTitle = $derived(m.revision_history_title({ title: data.title }));
 </script>
 
 <ArticleHead
@@ -23,12 +25,11 @@
 	<div class="history-page">
 		<ArticleTabs slug={data.slug} active="history" />
 		<header>
-			<h1>{data.title}</h1>
-			<p>Revision history</p>
+			<h1 lang={ARTICLE_LANGUAGE}>{data.title}</h1>
+			<p>{m.revision_history()}</p>
 		</header>
 		<p class="explanation">
-			Every published change is kept. Select a date to read the article as it was at that time.
-			Times are shown in UTC.
+			{m.revision_history_explanation()}
 		</p>
 		<RevisionHistory
 			slug={data.slug}

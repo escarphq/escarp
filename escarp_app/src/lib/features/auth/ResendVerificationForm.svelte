@@ -3,6 +3,7 @@
 	import Button from '#lib/components/ui/Button.svelte';
 	import Notice from '#lib/components/ui/Notice.svelte';
 	import TextField from '#lib/components/ui/TextField.svelte';
+	import { m } from '#lib/paraglide/messages.js';
 	import { requestVerificationEmail } from './api.ts';
 	import { describeGeneralFailure } from './failures.ts';
 	import { focusElement, focusFirstInvalidField } from './focus.ts';
@@ -11,11 +12,11 @@
 
 	type Field = 'username' | 'email';
 
-	const SERVER_FIELD_ERRORS: Record<string, { field: Field; message: string }> = {
-		invalid_username: { field: 'username', message: 'Enter the username you registered with.' },
+	const SERVER_FIELD_ERRORS: Record<string, { field: Field; message: () => string }> = {
+		invalid_username: { field: 'username', message: m.auth_username_registered },
 		invalid_email: {
 			field: 'email',
-			message: 'Enter a valid email address, such as name@example.com.'
+			message: m.auth_email_invalid
 		}
 	};
 
@@ -62,7 +63,7 @@
 		const { failure } = result;
 		const fieldError = failure.kind === 'error' ? SERVER_FIELD_ERRORS[failure.code] : undefined;
 		if (fieldError) {
-			serverErrors = { [fieldError.field]: fieldError.message };
+			serverErrors = { [fieldError.field]: fieldError.message() };
 			await focusFirstInvalidField(form);
 			return;
 		}
@@ -73,18 +74,17 @@
 <form method="post" novalidate aria-busy={submitting} bind:this={form} onsubmit={submit}>
 	{#if acceptedEmail}
 		<div class="confirmation" role="status" tabindex="-1" bind:this={confirmation}>
-			<Notice tone="success" title="Request received">
-				If an account with this username is waiting for confirmation of {acceptedEmail}, a new link
-				is on its way. It can take a few minutes to arrive. Links you received earlier stay valid.
+			<Notice tone="success" title={m.auth_resend_accepted_title()}>
+				{m.auth_resend_accepted_text({ email: acceptedEmail })}
 			</Notice>
 		</div>
 	{/if}
 	{#if formError}
-		<FormAlert title="No email was requested" message={formError} />
+		<FormAlert title={m.auth_no_email_requested()} message={formError} />
 	{/if}
 
 	<TextField
-		label="Username"
+		label={m.auth_username()}
 		name="username"
 		bind:value={username}
 		error={usernameError ?? serverErrors.username}
@@ -95,11 +95,11 @@
 		oninput={() => clearServerError('username')}
 	/>
 	<TextField
-		label="Email address"
+		label={m.auth_email()}
 		name="email"
 		type="email"
 		bind:value={email}
-		hint="The address you used when you created the account."
+		hint={m.auth_resend_email_hint()}
 		error={emailError ?? serverErrors.email}
 		autocomplete="email"
 		spellcheck="false"
@@ -109,7 +109,7 @@
 
 	<div class="actions">
 		<Button type="submit" variant="primary" pending={submitting}>
-			{submitting ? 'Sending…' : 'Send confirmation email'}
+			{submitting ? m.common_sending() : m.auth_resend_submit()}
 		</Button>
 	</div>
 </form>

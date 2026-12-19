@@ -2,6 +2,8 @@
 <script lang="ts">
 	import Button from '#lib/components/ui/Button.svelte';
 	import Notice from '#lib/components/ui/Notice.svelte';
+	import InlineMessage from '#lib/i18n/InlineMessage.svelte';
+	import { m } from '#lib/paraglide/messages.js';
 	import { requestVerificationEmail, type VerificationEmailRequest } from './api.ts';
 	import { describeGeneralFailure } from './failures.ts';
 	import { focusElement } from './focus.ts';
@@ -35,30 +37,30 @@
 </script>
 
 <div class="received">
-	<Notice tone="success" title="Account created for {registration.username}">
-		Open the link in the email to activate your account. If you do not confirm it, the registration
-		is removed automatically after a while.
+	<Notice tone="success" title={m.auth_received_title({ username: registration.username })}>
+		{m.auth_received_text()}
 	</Notice>
 
 	<section class="help" aria-labelledby="registration-help-heading">
-		<h2 id="registration-help-heading">No email?</h2>
+		<h2 id="registration-help-heading">{m.auth_received_help_title()}</h2>
 		<p>
-			It can take a few minutes to arrive. Check your spam folder, and make sure
-			<strong>{registration.email}</strong> is spelled correctly.
+			<InlineMessage message={(email: string) => m.auth_received_help_text({ email })}>
+				<strong>{registration.email}</strong>
+			</InlineMessage>
 		</p>
 		{#if resent}
 			<div class="confirmation" role="status" tabindex="-1" bind:this={confirmation}>
-				<Notice tone="success" title="Email requested">
-					A new confirmation link is on its way. Links you received earlier stay valid.
+				<Notice tone="success" title={m.auth_received_resent_title()}>
+					{m.auth_received_resent_text()}
 				</Notice>
 			</div>
 		{/if}
 		{#if resendError}
-			<FormAlert title="No email was requested" message={resendError} />
+			<FormAlert title={m.auth_no_email_requested()} message={resendError} />
 		{/if}
 		<div class="actions">
 			<Button variant="secondary" pending={sending} onclick={resend}>
-				{sending ? 'Sending…' : 'Send the email again'}
+				{sending ? m.common_sending() : m.auth_received_resend()}
 			</Button>
 		</div>
 	</section>

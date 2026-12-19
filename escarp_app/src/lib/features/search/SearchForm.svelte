@@ -5,11 +5,12 @@
 	import { afterNavigate, beforeNavigate } from '$app/navigation';
 	import { resolve } from '$app/paths';
 	import { navigating } from '$app/state';
+	import { m } from '#lib/paraglide/messages.js';
 	import { MAX_SEARCH_LENGTH } from './api.ts';
 
 	interface Props {
 		variant?: 'compact' | 'prominent';
-		action?: '/search' | '/help/search';
+		action?: string;
 		value?: string;
 		label?: string;
 		landmarkLabel?: string;
@@ -19,10 +20,10 @@
 
 	let {
 		variant = 'compact',
-		action = '/search',
+		action = resolve('/search'),
 		value = '',
-		label = 'Search Escarp',
-		landmarkLabel = 'Search'
+		label = m.common_search_escarp(),
+		landmarkLabel = m.navigation_search()
 	}: Props = $props();
 
 	let text = $state(untrack(() => value));
@@ -39,14 +40,14 @@
 		appliedValue = value;
 	});
 
-	const searching = $derived(navigating.to?.url.pathname === resolve(action));
+	const searching = $derived(navigating.to?.url.pathname === action);
 	const Icon = $derived(searching ? LoaderCircle : Search);
 </script>
 
 <form
 	role="search"
 	aria-label={landmarkLabel}
-	action={resolve(action)}
+	{action}
 	method="get"
 	class={['search-form', variant]}
 >
@@ -64,7 +65,7 @@
 		enterkeyhint="search"
 	/>
 	{#if variant === 'prominent'}
-		<button type="submit">Search</button>
+		<button type="submit">{m.search_submit()}</button>
 	{/if}
 </form>
 

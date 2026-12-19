@@ -6,12 +6,19 @@
 	import ArticleReader from '#lib/features/articles/ArticleReader.svelte';
 	import { formatRevisionDate } from '#lib/features/articles/format.ts';
 	import { describeArticle } from '#lib/features/articles/metadata.ts';
+	import InlineMessage from '#lib/i18n/InlineMessage.svelte';
+	import { m } from '#lib/paraglide/messages.js';
 	import type { PageProps } from './$types';
 
 	let { data }: PageProps = $props();
 
 	const article = $derived(data.article);
 	const articlePath = $derived(resolve('/articles/[slug]', { slug: article.slug }));
+
+	function describeLastEdit(date: string): string {
+		const author = article.revision.author?.username;
+		return author ? m.article_last_edited_by({ date, author }) : m.article_last_edited({ date });
+	}
 </script>
 
 <ArticleHead
@@ -25,11 +32,14 @@
 	<ArticleReader {article} media={data.media} active="article">
 		{#snippet footer()}
 			<p>
-				Last edited on
-				<time datetime={article.revision.createdAt}>
-					{formatRevisionDate(article.revision.createdAt)}
-				</time>{article.revision.author ? ` by ${article.revision.author.username}` : ''}.
-				<a href={resolve('/articles/[slug]/history', { slug: article.slug })}>View history</a>
+				<InlineMessage message={describeLastEdit}>
+					<time datetime={article.revision.createdAt}>
+						{formatRevisionDate(article.revision.createdAt)}
+					</time>
+				</InlineMessage>
+				<a href={resolve('/articles/[slug]/history', { slug: article.slug })}>
+					{m.article_view_history()}
+				</a>
 			</p>
 		{/snippet}
 	</ArticleReader>

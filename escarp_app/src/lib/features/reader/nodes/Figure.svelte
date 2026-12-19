@@ -4,6 +4,8 @@
 	import ImageCreditText from '#lib/features/articles/ImageCreditText.svelte';
 	import { hasInlineContent } from '#lib/features/documents/content.ts';
 	import type { FigureNode } from '#lib/features/documents/types.ts';
+	import { m } from '#lib/paraglide/messages.js';
+	import { getLocale } from '#lib/paraglide/runtime.js';
 	import { findFrameLayouts, type NodeProps } from '../context.ts';
 	import Frame from '../Frame.svelte';
 	import InlineContent from '../InlineContent.svelte';
@@ -12,13 +14,13 @@
 
 	let { id, node, context }: NodeProps<FigureNode> = $props();
 
-	const PROBLEM_MESSAGES: Readonly<Record<MediaProblem, string>> = {
-		removed: 'Image removed',
-		missing: 'Image unavailable',
-		unavailable: 'Image could not be loaded',
-		loading: 'Loading image',
-		processing: 'Image is being processed',
-		failed: 'Image could not be processed'
+	const PROBLEM_MESSAGES: Readonly<Record<MediaProblem, () => string>> = {
+		removed: m.reader_image_removed,
+		missing: m.reader_image_missing,
+		unavailable: m.reader_image_unavailable,
+		loading: m.reader_image_loading,
+		processing: m.reader_image_processing,
+		failed: m.reader_image_failed
 	};
 
 	let failed = $state.raw<ResolvedMedia>();
@@ -67,7 +69,7 @@
 		{:else}
 			<div class="unavailable" data-media-problem={problem}>
 				<ImageOff class="unavailable-icon" aria-hidden="true" />
-				<p>{PROBLEM_MESSAGES[problem]}</p>
+				<p lang={getLocale()}>{PROBLEM_MESSAGES[problem]()}</p>
 				{#if alt}
 					<p class="unavailable-alt">{alt}</p>
 				{/if}
@@ -79,7 +81,7 @@
 					<span class="caption"><InlineContent content={node.caption} {context} /></span>
 				{/if}
 				{#if media?.credit}
-					<span class="credit"><ImageCreditText credit={media.credit} /></span>
+					<span class="credit" lang={getLocale()}><ImageCreditText credit={media.credit} /></span>
 				{/if}
 			</figcaption>
 		{/if}

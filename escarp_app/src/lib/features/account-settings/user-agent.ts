@@ -1,5 +1,7 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 
+import { m } from '#lib/paraglide/messages.js';
+
 interface Pattern {
 	name: string;
 	pattern: RegExp;
@@ -24,12 +26,10 @@ const PLATFORMS: readonly Pattern[] = [
 	{ name: 'Linux', pattern: /Linux/ }
 ];
 
-export const UNKNOWN_DEVICE = 'Unknown device';
-
 export function describeUserAgent(userAgent: string | null): string {
-	if (userAgent === null) return UNKNOWN_DEVICE;
+	if (userAgent === null) return m.settings_sessions_device_unknown();
 	const browser = BROWSERS.find(({ pattern }) => pattern.test(userAgent))?.name;
 	const platform = PLATFORMS.find(({ pattern }) => pattern.test(userAgent))?.name;
-	if (browser && platform) return `${browser} on ${platform}`;
-	return browser ?? platform ?? UNKNOWN_DEVICE;
+	if (browser && platform) return m.settings_sessions_device({ browser, platform });
+	return browser ?? platform ?? m.settings_sessions_device_unknown();
 }

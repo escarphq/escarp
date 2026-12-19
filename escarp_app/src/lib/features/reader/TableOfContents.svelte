@@ -1,8 +1,10 @@
 <!-- SPDX-License-Identifier: AGPL-3.0-only -->
 <script lang="ts">
+	import { m } from '#lib/paraglide/messages.js';
 	interface ContentsEntry {
 		id: string;
 		title: string;
+		language?: string;
 	}
 
 	interface Props {
@@ -31,12 +33,13 @@
 </script>
 
 <nav class="table-of-contents" aria-labelledby="contents-label">
-	<p id="contents-label" class="label">Contents</p>
+	<p id="contents-label" class="label">{m.reader_contents()}</p>
 	<ol>
 		{#each entries as entry (entry.id)}
 			<li>
 				<a
 					href="#{entry.id}"
+					lang={entry.language}
 					class={{ active: entry.id === activeId }}
 					aria-current={entry.id === activeId ? 'location' : undefined}
 				>

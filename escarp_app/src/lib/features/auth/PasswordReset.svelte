@@ -4,6 +4,7 @@
 	import { goto } from '$app/navigation';
 	import { resolve } from '$app/paths';
 	import Notice from '#lib/components/ui/Notice.svelte';
+	import { m } from '#lib/paraglide/messages.js';
 	import { getAccountSession } from './account-session.svelte.ts';
 	import AuthPage from './AuthPage.svelte';
 	import { focusElement } from './focus.ts';
@@ -18,13 +19,13 @@
 		| { kind: 'reset' }
 		| { kind: 'rejected' };
 
-	const HEADINGS: Record<PasswordResetStep['kind'], string> = {
-		reading: 'Choose a new password',
-		missing: 'Open the link in your email',
-		malformed: 'This link is incomplete',
-		ready: 'Choose a new password',
-		reset: 'Your password was reset',
-		rejected: 'This link can no longer be used'
+	const HEADINGS: Record<PasswordResetStep['kind'], () => string> = {
+		reading: m.auth_reset_heading_ready,
+		missing: m.auth_reset_heading_missing,
+		malformed: m.auth_link_incomplete,
+		ready: m.auth_reset_heading_ready,
+		reset: m.auth_reset_heading_done,
+		rejected: m.auth_link_unusable
 	};
 
 	const session = getAccountSession();
@@ -66,34 +67,34 @@
 
 <svelte:window onhashchange={captureLinkFromAddress} />
 
-<AuthPage title="Reset password" heading={HEADINGS[step.kind]} bind:headingElement={heading}>
+<AuthPage
+	title={m.auth_reset_title()}
+	heading={HEADINGS[step.kind]()}
+	bind:headingElement={heading}
+>
 	{#snippet lead()}
 		{#if step.kind === 'reading' || step.kind === 'ready'}
-			<p>Resetting your password signs you out on every device.</p>
+			<p>{m.auth_reset_text_ready()}</p>
 		{:else if step.kind === 'missing'}
 			<p>
-				To choose a new password, open the link in the email we sent you. The link takes you back to
-				this page. If you reloaded the page, open the link again.
+				{m.auth_reset_text_missing()}
 			</p>
 		{:else if step.kind === 'malformed'}
 			<p>
-				The reset link seems to be cut off. Copy the complete link from the email into your browser,
-				or request a new one.
+				{m.auth_reset_text_malformed()}
 			</p>
 		{:else if step.kind === 'reset'}
-			<p>You were signed out on every device. Sign in with your new password.</p>
+			<p>{m.auth_reset_text_done()}</p>
 		{:else if step.kind === 'rejected'}
 			<p>
-				Reset links work only once and expire after 30 minutes. If you already chose a new password
-				with this link, sign in with it. Otherwise, request a new link.
+				{m.auth_reset_text_rejected()}
 			</p>
 		{/if}
 	{/snippet}
 
 	<noscript>
-		<Notice title="JavaScript is required">
-			Turn on JavaScript in your browser and reload this page to choose a new password. Your link
-			has not been used.
+		<Notice title={m.common_javascript_required()}>
+			{m.auth_reset_javascript()}
 		</Notice>
 	</noscript>
 
@@ -105,11 +106,11 @@
 			onrejected={showRejection}
 		/>
 	{:else if step.kind === 'reset'}
-		<p><a href={resolve('/login')}>Sign in</a></p>
+		<p><a href={resolve('/login')}>{m.account_sign_in()}</a></p>
 	{:else if step.kind !== 'reading'}
 		<p class="links">
-			<a href={resolve('/forgot-password')}>Request a new link</a>
-			<a href={resolve('/login')}>Sign in</a>
+			<a href={resolve('/forgot-password')}>{m.auth_reset_request_link()}</a>
+			<a href={resolve('/login')}>{m.account_sign_in()}</a>
 		</p>
 	{/if}
 </AuthPage>

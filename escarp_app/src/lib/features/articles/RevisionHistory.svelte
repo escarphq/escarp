@@ -1,8 +1,10 @@
 <!-- SPDX-License-Identifier: AGPL-3.0-only -->
 <script lang="ts">
 	import { resolve } from '$app/paths';
+	import { m } from '#lib/paraglide/messages.js';
 	import type { RevisionPage } from './api.ts';
 	import { formatRevisionTimestamp } from './format.ts';
+	import { ARTICLE_LANGUAGE } from './language.ts';
 
 	interface Props {
 		slug: string;
@@ -15,7 +17,7 @@
 </script>
 
 {#if page.revisions.length === 0}
-	<p class="empty">There are no revisions on this page.</p>
+	<p class="empty">{m.revision_history_empty()}</p>
 {:else}
 	<ol class="revisions">
 		{#each page.revisions as revision (revision.id)}
@@ -29,16 +31,16 @@
 						<time datetime={revision.createdAt}>{formatRevisionTimestamp(revision.createdAt)}</time>
 					</a>
 					{#if revision.id === currentRevisionId}
-						<span class="current">Current</span>
+						<span class="current">{m.revision_current()}</span>
 					{/if}
 					{#if revision.author}
-						<span class="author">by {revision.author.username}</span>
+						<span class="author">{m.revision_author({ author: revision.author.username })}</span>
 					{/if}
 				</div>
 				{#if revision.summary}
-					<p class="summary">{revision.summary}</p>
+					<p class="summary" lang={ARTICLE_LANGUAGE}>{revision.summary}</p>
 				{:else}
-					<p class="summary missing">No edit summary</p>
+					<p class="summary missing">{m.revision_no_summary()}</p>
 				{/if}
 			</li>
 		{/each}
@@ -46,9 +48,9 @@
 {/if}
 
 {#if !isFirstPage || page.nextCursor}
-	<nav class="pagination" aria-label="Revision history pages">
+	<nav class="pagination" aria-label={m.revision_history_pages()}>
 		{#if !isFirstPage}
-			<a href={resolve('/articles/[slug]/history', { slug })}>Newest revisions</a>
+			<a href={resolve('/articles/[slug]/history', { slug })}>{m.revision_newest()}</a>
 		{/if}
 		{#if page.nextCursor}
 			<a
@@ -56,7 +58,7 @@
 					slug
 				})}
 			>
-				Older revisions
+				{m.revision_older()}
 			</a>
 		{/if}
 	</nav>

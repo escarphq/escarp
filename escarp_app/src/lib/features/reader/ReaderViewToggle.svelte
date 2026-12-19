@@ -1,6 +1,7 @@
 <!-- SPDX-License-Identifier: AGPL-3.0-only -->
 <script lang="ts">
 	import { BookOpenText } from '@lucide/svelte';
+	import { m } from '#lib/paraglide/messages.js';
 
 	interface Props {
 		pressed: boolean;
@@ -16,7 +17,7 @@
 	onclick={() => (pressed = !pressed)}
 >
 	<BookOpenText class="icon" aria-hidden="true" />
-	Reader view
+	{m.reader_view()}
 </button>
 
 <style>

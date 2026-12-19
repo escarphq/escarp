@@ -14,13 +14,6 @@ export interface BadgeSummary {
 	shownWithName: boolean;
 }
 
-export const BADGE_CATEGORY_LABELS: Record<BadgeCategory, string> = {
-	official: 'Official',
-	historical: 'Historical',
-	community: 'Community',
-	summit: 'Summit'
-};
-
 export function readBadgeSummary(value: unknown): BadgeSummary | null {
 	if (!isRecord(value)) return null;
 	const { id, name, description, category, shown_with_name: shownWithName } = value;

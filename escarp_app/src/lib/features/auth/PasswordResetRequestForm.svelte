@@ -4,6 +4,7 @@
 	import Button from '#lib/components/ui/Button.svelte';
 	import Notice from '#lib/components/ui/Notice.svelte';
 	import TextField from '#lib/components/ui/TextField.svelte';
+	import { m } from '#lib/paraglide/messages.js';
 	import { requestPasswordReset } from './api.ts';
 	import { describeGeneralFailure } from './failures.ts';
 	import { focusFirstInvalidField } from './focus.ts';
@@ -53,7 +54,7 @@
 			return;
 		}
 		if (result.failure.kind === 'error' && result.failure.code === 'invalid_email') {
-			serverError = 'Enter a valid email address, such as name@example.com.';
+			serverError = m.auth_email_invalid();
 			await focusFirstInvalidField(form);
 			return;
 		}
@@ -64,18 +65,17 @@
 <form method="post" novalidate aria-busy={submitting} bind:this={form} onsubmit={submit}>
 	{#if acceptedEmail}
 		<div class="confirmation" role="status" tabindex="-1" bind:this={confirmation}>
-			<Notice tone="success" title="Check your email">
-				If {acceptedEmail} is the confirmed address of an account, a reset link is on its way. It can
-				take a few minutes to arrive and is valid for 30 minutes. Check your spam folder too.
+			<Notice tone="success" title={m.auth_register_check_email()}>
+				{m.auth_forgot_accepted_text({ email: acceptedEmail })}
 			</Notice>
 		</div>
 	{/if}
 	{#if formError}
-		<FormAlert title="No reset link was requested" message={formError} />
+		<FormAlert title={m.auth_forgot_failed_title()} message={formError} />
 	{/if}
 
 	<TextField
-		label="Email address"
+		label={m.auth_email()}
 		name="email"
 		type="email"
 		bind:value={email}
@@ -88,7 +88,7 @@
 
 	<div class="actions">
 		<Button type="submit" variant="primary" disabled={!interactive} pending={submitting}>
-			{submitting ? 'Sending…' : 'Send reset link'}
+			{submitting ? m.common_sending() : m.auth_forgot_submit()}
 		</Button>
 	</div>
 </form>

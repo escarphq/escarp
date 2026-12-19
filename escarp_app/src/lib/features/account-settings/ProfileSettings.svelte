@@ -7,7 +7,9 @@
 	import { getAccountSession } from '#lib/features/auth/account-session.svelte.ts';
 	import { focusFirstInvalidField } from '#lib/features/auth/focus.ts';
 	import FormAlert from '#lib/features/auth/FormAlert.svelte';
+	import { DISPLAY_NAME_MAX_LENGTH } from '#lib/features/auth/validation.ts';
 	import DefaultAvatar from '#lib/features/profiles/DefaultAvatar.svelte';
+	import { m } from '#lib/paraglide/messages.js';
 	import { loadProfile, updateProfile, type OwnProfile } from './api.ts';
 	import { describeSettingsFailure, isFailureCode } from './failures.ts';
 	import LoadFailure from './LoadFailure.svelte';
@@ -85,7 +87,7 @@
 			biography: biography.trim() === saved.biography ? undefined : biography
 		};
 		if (changes.displayName === undefined && changes.biography === undefined) {
-			confirmation = 'Your profile is up to date.';
+			confirmation = m.settings_profile_unchanged();
 			return;
 		}
 
@@ -99,13 +101,13 @@
 			if (session.account) {
 				session.signedIn({ ...session.account, displayName: result.value.displayName });
 			}
-			confirmation = 'Your profile was saved.';
+			confirmation = m.settings_profile_saved();
 			return;
 		}
 		if (isFailureCode(result.failure, 'invalid_display_name')) {
-			serverDisplayNameError = 'This display name is not allowed. Remove special characters.';
+			serverDisplayNameError = m.settings_profile_display_name_invalid();
 		} else if (isFailureCode(result.failure, 'invalid_biography')) {
-			serverBiographyError = 'This biography is not allowed. Remove special characters.';
+			serverBiographyError = m.settings_profile_biography_invalid();
 		} else {
 			failure = describeSettingsFailure(result.failure);
 			return;
@@ -114,14 +116,11 @@
 	}
 </script>
 
-<SettingsPanel
-	title="Profile"
-	description="Your display name and biography are public and appear wherever you contribute."
->
+<SettingsPanel title={m.settings_profile_title()} description={m.settings_profile_description()}>
 	{#if loadError}
-		<LoadFailure title="Your profile could not be loaded" message={loadError} onretry={load} />
+		<LoadFailure title={m.settings_profile_load_failed()} message={loadError} onretry={load} />
 	{:else if saved === null}
-		<p class="loading" role="status">Loading your profile…</p>
+		<p class="loading" role="status">{m.settings_profile_loading()}</p>
 	{:else}
 		<div class="identity">
 			<DefaultAvatar {username} displayName={displayName || saved.displayName} size="large" />
@@ -131,39 +130,42 @@
 			</div>
 		</div>
 		<p class="avatar-note">
-			Your avatar is generated from your name. Uploading a profile picture is not available yet.
+			{m.settings_profile_avatar_note()}
 		</p>
 
 		<form method="post" novalidate aria-busy={saving} bind:this={form} onsubmit={submit}>
 			{#if failure}
-				<FormAlert title="Your profile was not saved" message={failure} />
+				<FormAlert title={m.settings_profile_save_failed()} message={failure} />
 			{/if}
 			<StatusMessage message={confirmation} />
 
 			<TextField
-				label="Display name"
+				label={m.settings_profile_display_name()}
 				name="display_name"
 				bind:value={displayName}
 				oninput={() => (serverDisplayNameError = null)}
 				error={displayNameError ?? undefined}
-				hint="Shown next to your contributions. Up to 64 characters."
+				hint={m.settings_profile_display_name_hint({ max: DISPLAY_NAME_MAX_LENGTH })}
 				autocomplete="nickname"
 				maxlength={256}
 				required
 			/>
 			<TextArea
-				label="Biography"
+				label={m.settings_profile_biography()}
 				name="biography"
 				bind:value={biography}
 				oninput={() => (serverBiographyError = null)}
 				error={biographyError ?? undefined}
-				hint={`Plain text, up to ${BIOGRAPHY_MAX_LENGTH} characters. ${biographyLength} of ${BIOGRAPHY_MAX_LENGTH} used.`}
+				hint={m.settings_profile_biography_hint({
+					max: BIOGRAPHY_MAX_LENGTH,
+					length: biographyLength
+				})}
 				rows={4}
 			/>
 
 			<div class="actions">
 				<Button type="submit" variant="primary" pending={saving}>
-					{saving ? 'Saving…' : 'Save profile'}
+					{saving ? m.common_saving() : m.settings_profile_save()}
 				</Button>
 			</div>
 		</form>
