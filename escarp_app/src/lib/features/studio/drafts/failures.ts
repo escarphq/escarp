@@ -1,0 +1,37 @@
+// SPDX-License-Identifier: AGPL-3.0-only
+
+import type { ApiFailure } from '#lib/api/client.ts';
+
+const UNSUPPORTED_CODES: ReadonlySet<string> = new Set([
+	'unsupported_schema_version',
+	'unsupported_document'
+]);
+const TEMPORARY_CODES: ReadonlySet<string> = new Set(['rate_limited', 'service_busy']);
+const FIRST_SERVER_ERROR = 500;
+
+export function hasCode(failure: ApiFailure, code: string): boolean {
+	return failure.kind === 'error' && failure.code === code;
+}
+
+export function hasStatus(failure: ApiFailure, status: number): boolean {
+	return failure.kind === 'error' && failure.status === status;
+}
+
+export function isUnsupported(failure: ApiFailure): boolean {
+	return failure.kind === 'error' && UNSUPPORTED_CODES.has(failure.code);
+}
+
+export function isTemporary(failure: ApiFailure): boolean {
+	return failure.kind === 'error' && TEMPORARY_CODES.has(failure.code);
+}
+
+export function hasUncertainOutcome(failure: ApiFailure): boolean {
+	if (failure.kind === 'unreachable') return true;
+	if (isTemporary(failure)) return false;
+	return failure.status < 400 || failure.status >= FIRST_SERVER_ERROR;
+}
+
+export function readDetail(failure: ApiFailure, name: string): string | undefined {
+	const value = failure.kind === 'error' ? failure.details?.[name] : undefined;
+	return typeof value === 'string' ? value : undefined;
+}

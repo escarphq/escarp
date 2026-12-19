@@ -1,0 +1,695 @@
+// SPDX-License-Identifier: AGPL-3.0-only
+
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import granite from '#lib/fixtures/documents/granite.json';
+import type { PublishedArticle } from '#lib/features/articles/api.ts';
+import { setNodeField } from '#lib/features/documents/operations.ts';
+import type { ArticleDocument, NodeId } from '#lib/features/documents/types.ts';
+import { DocumentStore } from '../core/document-store.svelte.ts';
+import {
+	DraftSync,
+	LOCAL_SAVE_DELAY_MS,
+	RETRY_DELAYS_MS,
+	SAVE_DEADLINE_MS,
+	SAVE_DELAY_MS
+} from './draft-sync.svelte.ts';
+import {
+	ADA,
+	BEN,
+	failWith,
+	FakeDraftServer,
+	FakeLeases,
+	FakeLocalDrafts
+} from './fake-services.ts';
+import { articleKey, draftKey, newArticleKey } from './local-drafts.ts';
+import { createNewDocument } from './new-document.ts';
+import { openDocument, type StudioTarget } from './open-document.ts';
+
+const GRANITE = granite as unknown as ArticleDocument;
+const ARTICLE: PublishedArticle = {
+	id: 'article-1',
+	slug: 'granite',
+	title: 'Granite',
+	revision: {
+		id: 'revision-1',
+		parentId: null,
+		author: null,
+		summary: '',
+		createdAt: '2026-12-18T10:00:00Z'
+	},
+	document: GRANITE
+};
+const ARTICLE_TARGET: StudioTarget = { kind: 'article', article: ARTICLE };
+const KEY = articleKey(ARTICLE.id);
+
+let server: FakeDraftServer;
+let local: FakeLocalDrafts;
+let leases: FakeLeases;
+let writers = 0;
+let ids = 0;
+
+function findHeading(document: ArticleDocument): NodeId {
+	const children = document.nodes[document.root].children as NodeId[];
+	return children[0];
+}
+
+function readHeading(document: ArticleDocument): string {
+	const content = document.nodes[findHeading(document)].content as { text: string }[];
+	return content.map(({ text }) => text).join('');
+}
+
+async function openWith(target: StudioTarget, takeOver: boolean) {
+	const services = {
+		api: server,
+		local,
+		lease: leases.open(),
+		writer: `writer-${++writers}`,
+		createDocument: () => createNewDocument(() => `node-${++ids}`)
+	};
+	const result = await openDocument(target, services, takeOver);
+	if (result.kind !== 'ready') services.lease.release();
+	return { services, result };
+}
+
+async function openKind(target: StudioTarget = ARTICLE_TARGET) {
+	return (await openWith(target, false)).result.kind;
+}
+
+async function open(target: StudioTarget = ARTICLE_TARGET, takeOver = false) {
+	const { services, result } = await openWith(target, takeOver);
+	if (result.kind !== 'ready') throw new Error(`Opened as ${result.kind}`);
+	const { start, document } = result.opening;
+	const store = new DocumentStore(document);
+	const sync = new DraftSync({
+		...services,
+		start,
+		readDocument: () => store.committedDocument,
+		readTitle: () => readHeading(store.committedDocument),
+		isUntouched: () => !start.unsaved && !store.changed
+	});
+	store.onChange = () => sync.changed();
+	function rename(text: string) {
+		const id = findHeading(store.committedDocument);
+		const content = [{ type: 'text', text }];
+		store.commit({ label: 'Rename', operations: [setNodeField(id, 'content', content)] });
+	}
+	return { sync, store, rename };
+}
+
+async function close(opened: { sync: DraftSync }) {
+	opened.sync.dispose();
+	await elapse(0);
+}
+
+async function elapse(milliseconds: number) {
+	await vi.advanceTimersByTimeAsync(milliseconds);
+}
+
+function readPendingHeading(accountId: string, key: string): string | undefined {
+	const pending = local.find(accountId, key)?.pending;
+	return pending ? readHeading(pending.document) : undefined;
+}
+
+beforeEach(() => {
+	vi.useFakeTimers({ now: new Date('2026-12-18T10:00:00Z') });
+	vi.spyOn(console, 'warn').mockImplementation(() => undefined);
+	server = new FakeDraftServer();
+	local = new FakeLocalDrafts();
+	leases = new FakeLeases();
+});
+
+afterEach(() => {
+	vi.useRealTimers();
+	vi.restoreAllMocks();
+});
+
+describe('autosave', () => {
+	it('creates no draft while nothing changed', async () => {
+		const { sync } = await open();
+		await elapse(60_000);
+		expect(server.count('create')).toBe(0);
+		expect(sync.status.kind).toBe('unchanged');
+	});
+
+	it('saves two seconds after the last change', async () => {
+		const { sync, rename } = await open();
+		rename('One');
+		await elapse(SAVE_DELAY_MS - 100);
+		rename('Two');
+		await elapse(SAVE_DELAY_MS - 100);
+		expect(server.count('create')).toBe(0);
+		expect(sync.status.kind).toBe('pending');
+		await elapse(100);
+		expect(readHeading(server.only().document)).toBe('Two');
+		expect(sync.status).toMatchObject({ kind: 'saved', draft: { version: 1 } });
+	});
+
+	it('saves continuous changes after fifteen seconds at the latest', async () => {
+		const { rename } = await open();
+		for (let time = 0; time < SAVE_DEADLINE_MS; time += 1000) {
+			expect(server.count('create')).toBe(0);
+			rename(`Change ${time}`);
+			await elapse(1000);
+		}
+		expect(server.count('create')).toBe(1);
+	});
+
+	it('keeps changes made while a save is running and saves them next', async () => {
+		const { sync, rename } = await open();
+		let finish = () => {};
+		server.interrupt('create', new Promise<void>((resolve) => (finish = resolve)));
+		rename('First');
+		await elapse(SAVE_DELAY_MS);
+		expect(sync.status.kind).toBe('saving');
+		rename('Second');
+		await elapse(SAVE_DELAY_MS / 2);
+		expect(server.count('create')).toBe(1);
+		expect(server.count('save')).toBe(0);
+		expect(sync.draft).toBeNull();
+		finish();
+		await elapse(0);
+		expect(readHeading(server.find('draft-1').document)).toBe('First');
+		expect(sync.draft?.version).toBe(1);
+		await elapse(SAVE_DELAY_MS);
+		expect(readHeading(server.only().document)).toBe('Second');
+		expect(sync.status).toMatchObject({ kind: 'saved', draft: { version: 2 } });
+	});
+
+	it('forgets changes that were undone before the first save', async () => {
+		const { sync, store, rename } = await open();
+		rename('One');
+		store.undo();
+		await elapse(60_000);
+		expect(server.count('create')).toBe(0);
+		expect(sync.status.kind).toBe('unchanged');
+		expect(local.find(ADA.id, KEY)?.pending).toBeNull();
+	});
+
+	it('keeps undo and redo working across saves and saves their result', async () => {
+		const { store, rename } = await open();
+		rename('One');
+		await elapse(SAVE_DELAY_MS);
+		store.undo();
+		await elapse(SAVE_DELAY_MS);
+		expect(readHeading(server.only().document)).toBe(readHeading(GRANITE));
+		store.redo();
+		await elapse(SAVE_DELAY_MS);
+		expect(readHeading(server.only().document)).toBe('One');
+		expect(server.only().draft.version).toBe(3);
+	});
+
+	it('sends unknown fields, layouts and media references unchanged', async () => {
+		const extended = structuredClone(GRANITE);
+		extended.future = { nested: [1, { keep: true }] };
+		extended.nodes[findHeading(extended)].futureField = 'kept';
+		const { rename } = await open({
+			kind: 'article',
+			article: { ...ARTICLE, document: extended }
+		});
+		rename('Renamed');
+		await elapse(SAVE_DELAY_MS);
+		const expected = structuredClone(extended);
+		expected.nodes[findHeading(expected)].content = [{ type: 'text', text: 'Renamed' }];
+		expect(server.only().document).toEqual(expected);
+		const figures = Object.values(expected.nodes).filter(({ type }) => type === 'figure');
+		expect(figures.every(({ media }) => typeof media === 'string')).toBe(true);
+		expect(figures.length).toBeGreaterThan(0);
+	});
+});
+
+describe('failures', () => {
+	it('keeps changes in the browser while offline and saves them later', async () => {
+		const { sync, rename } = await open();
+		server.online = false;
+		rename('Offline');
+		await elapse(SAVE_DELAY_MS);
+		expect(sync.status).toMatchObject({
+			kind: 'troubled',
+			trouble: { failure: { kind: 'unreachable' }, retrying: true }
+		});
+		expect(sync.storedLocally).toBe(true);
+		expect(readPendingHeading(ADA.id, KEY)).toBe('Offline');
+
+		server.online = true;
+		sync.retryNow();
+		await elapse(0);
+		expect(readHeading(server.only().document)).toBe('Offline');
+		expect(local.find(ADA.id, KEY)?.pending).toBeNull();
+	});
+
+	it('waits as long as the server asks for', async () => {
+		const { sync, rename } = await open();
+		server.interrupt('create', failWith(429, 'rate_limited', undefined, 40));
+		rename('One');
+		await elapse(SAVE_DELAY_MS);
+		rename('Two');
+		await elapse(39_000);
+		expect(server.count('create')).toBe(1);
+		await elapse(1000);
+		expect(sync.status.kind).toBe('saved');
+		expect(readHeading(server.only().document)).toBe('Two');
+	});
+
+	it('stops after a rejected document until the next change', async () => {
+		const { sync, rename } = await open();
+		server.interrupt('create', failWith(400, 'invalid_frame'));
+		rename('One');
+		await elapse(120_000);
+		expect(server.count('create')).toBe(1);
+		expect(sync.status).toMatchObject({ kind: 'troubled', trouble: { retrying: false } });
+		rename('Two');
+		await elapse(SAVE_DELAY_MS);
+		expect(sync.status.kind).toBe('saved');
+	});
+
+	it('saves to the server when the browser cannot store changes', async () => {
+		local.available = false;
+		const { sync, rename } = await open();
+		rename('One');
+		await elapse(LOCAL_SAVE_DELAY_MS);
+		expect(sync.canBackUp).toBe(false);
+		await elapse(SAVE_DELAY_MS);
+		expect(sync.status.kind).toBe('saved');
+	});
+
+	it('recognizes its own save when only the response was lost', async () => {
+		const { sync, rename } = await open();
+		rename('One');
+		await elapse(SAVE_DELAY_MS);
+		server.interrupt('save', 'lost-response');
+		rename('Two');
+		await elapse(SAVE_DELAY_MS);
+		expect(sync.status.kind).toBe('troubled');
+		rename('Three');
+		await elapse(RETRY_DELAYS_MS[0]);
+		expect(sync.status).toMatchObject({ kind: 'saved', draft: { version: 3 } });
+		expect(readHeading(server.only().document)).toBe('Three');
+	});
+
+	it.each(['lost-response', 'lost-request'] as const)(
+		'creates one draft of a new article after a %s',
+		async (interruption) => {
+			const { sync, rename } = await open({ kind: 'new', id: 'n1' });
+			server.interrupt('create', interruption);
+			rename('New');
+			await elapse(SAVE_DELAY_MS);
+			rename('Newer');
+			await elapse(RETRY_DELAYS_MS[0]);
+			expect(sync.status.kind).toBe('saved');
+			expect(readHeading(server.only().document)).toBe('Newer');
+		}
+	);
+
+	it('recognizes its own draft of an article when only the response was lost', async () => {
+		const { sync, rename } = await open();
+		server.interrupt('create', 'lost-response');
+		rename('One');
+		await elapse(SAVE_DELAY_MS + RETRY_DELAYS_MS[0]);
+		expect(sync.status.kind).toBe('saved');
+		expect(server.drafts.size).toBe(1);
+	});
+});
+
+describe('conflicts', () => {
+	async function openConflict() {
+		const opened = await open();
+		opened.rename('Mine');
+		await elapse(SAVE_DELAY_MS);
+		server.changeElsewhere('draft-1', { ...GRANITE, other: true });
+		opened.rename('Mine again');
+		await elapse(SAVE_DELAY_MS);
+		return opened;
+	}
+
+	it('never overwrites a newer version without a decision', async () => {
+		const { sync, rename } = await openConflict();
+		expect(sync.status).toMatchObject({ kind: 'paused', pause: { kind: 'conflict' } });
+		rename('Mine later');
+		await elapse(120_000);
+		expect(server.only().document.other).toBe(true);
+		expect(readPendingHeading(ADA.id, KEY)).toBe('Mine later');
+	});
+
+	it('overwrites only the version the user decided about', async () => {
+		const { sync } = await openConflict();
+		server.changeElsewhere('draft-1', { ...GRANITE, other: 'newer' });
+		expect(await sync.overwriteConflict()).toBe(false);
+		expect(sync.pause?.kind).toBe('conflict');
+		expect(server.only().document.other).toBe('newer');
+		expect(await sync.overwriteConflict()).toBe(true);
+		expect(readHeading(server.only().document)).toBe('Mine again');
+	});
+
+	it('loads the saved version after the local changes were discarded', async () => {
+		const opened = await openConflict();
+		await opened.sync.discard();
+		await close(opened);
+		const reopened = await open();
+		expect(reopened.store.committedDocument.other).toBe(true);
+		expect(reopened.sync.status.kind).toBe('saved');
+	});
+
+	it('saves a draft again that was deleted elsewhere, even after undoing', async () => {
+		const { sync, store, rename } = await open();
+		rename('One');
+		await elapse(SAVE_DELAY_MS);
+		server.drafts.clear();
+		rename('Two');
+		await elapse(SAVE_DELAY_MS);
+		expect(sync.pause?.kind).toBe('missing');
+		expect(await sync.saveAsNewDraft()).toBe(true);
+		store.undo();
+		store.undo();
+		await elapse(SAVE_DELAY_MS);
+		expect(readHeading(server.only().document)).toBe(readHeading(GRANITE));
+	});
+
+	it('keeps the original base when a draft was published elsewhere', async () => {
+		const { sync, rename } = await open();
+		rename('One');
+		await elapse(SAVE_DELAY_MS);
+		server.publishElsewhere('draft-1');
+		rename('Two');
+		await elapse(SAVE_DELAY_MS);
+		expect(sync.pause?.kind).toBe('published');
+		expect(await sync.saveAsNewDraft()).toBe(true);
+		expect(server.only().draft.baseRevisionId).toBe('revision-1');
+		expect((await sync.publish('')).kind).toBe('outdated');
+	});
+
+	it('never saves over a draft the server cannot read', async () => {
+		const { sync, rename } = await open();
+		rename('One');
+		await elapse(SAVE_DELAY_MS);
+		server.changeElsewhere('draft-1', { ...GRANITE, other: true });
+		server.interrupt('load', failWith(409, 'unsupported_document'));
+		rename('Two');
+		await elapse(120_000);
+		expect(sync.pause?.kind).toBe('unsupported');
+		expect(server.count('save')).toBe(1);
+		expect(server.only().document.other).toBe(true);
+	});
+});
+
+describe('accounts', () => {
+	it('never saves changes of one account to another', async () => {
+		const { sync, rename } = await open();
+		server.account = BEN;
+		rename('Ada only');
+		await elapse(120_000);
+		expect(sync.pause?.kind).toBe('other-account');
+		expect(server.drafts.size).toBe(0);
+		expect(local.find(BEN.id, KEY)).toBeUndefined();
+
+		server.account = ADA;
+		await sync.resume();
+		await elapse(0);
+		expect(server.only().owner).toBe(ADA.id);
+	});
+
+	it('does not save with a session that changed after the first save', async () => {
+		const { sync, rename } = await open({ kind: 'new', id: 'n1' });
+		rename('One');
+		await elapse(SAVE_DELAY_MS);
+		server.account = BEN;
+		rename('Two');
+		await elapse(SAVE_DELAY_MS);
+		expect(sync.pause?.kind).toBe('other-account');
+		expect(server.only().owner).toBe(ADA.id);
+		expect(readHeading(server.only().document)).toBe('One');
+	});
+
+	it('does not offer the changes of another account', async () => {
+		const first = await open();
+		server.online = false;
+		first.rename('Ada only');
+		await elapse(SAVE_DELAY_MS);
+		await close(first);
+		server.online = true;
+		server.account = BEN;
+		const second = await open();
+		expect(second.sync.unsaved).toBe(false);
+		expect(readHeading(second.store.committedDocument)).toBe(readHeading(GRANITE));
+		expect(await local.listPending(BEN.id)).toEqual([]);
+	});
+
+	it('continues after the session expired', async () => {
+		const { sync, rename } = await open();
+		rename('One');
+		await elapse(SAVE_DELAY_MS);
+		server.account = null;
+		rename('Two');
+		await elapse(SAVE_DELAY_MS);
+		expect(sync.pause?.kind).toBe('signed-out');
+		expect(sync.storedLocally).toBe(true);
+		server.account = ADA;
+		await sync.resume();
+		await elapse(0);
+		expect(readHeading(server.only().document)).toBe('Two');
+	});
+
+	it('does not replace older unsaved changes found after signing in', async () => {
+		const earlier = await open();
+		server.online = false;
+		earlier.rename('Older');
+		await elapse(SAVE_DELAY_MS);
+		await close(earlier);
+		server.online = true;
+		server.account = null;
+		const { sync, rename } = await open();
+		rename('Newer');
+		await elapse(SAVE_DELAY_MS);
+		server.account = ADA;
+		await sync.resume();
+		expect(sync.pause?.kind).toBe('local-copy');
+		await elapse(60_000);
+		expect(readPendingHeading(ADA.id, KEY)).toBe('Older');
+		expect(await sync.replaceLocalCopy()).toBe(true);
+		expect(readHeading(server.only().document)).toBe('Newer');
+	});
+});
+
+describe('reopening', () => {
+	it('restores the saved draft', async () => {
+		const first = await open();
+		first.rename('Saved');
+		await elapse(SAVE_DELAY_MS);
+		await close(first);
+		expect(local.records.size).toBe(0);
+		const second = await open();
+		expect(readHeading(second.store.committedDocument)).toBe('Saved');
+		expect(second.sync.status).toMatchObject({ kind: 'saved', draft: { version: 1 } });
+	});
+
+	it('restores and saves changes that never reached the server', async () => {
+		const first = await open();
+		first.rename('One');
+		await elapse(SAVE_DELAY_MS);
+		server.online = false;
+		first.rename('Two');
+		await elapse(LOCAL_SAVE_DELAY_MS);
+		await close(first);
+		server.online = true;
+		const second = await open();
+		expect(readHeading(second.store.committedDocument)).toBe('Two');
+		expect(second.sync.unsaved).toBe(true);
+		await elapse(SAVE_DELAY_MS);
+		expect(readHeading(server.only().document)).toBe('Two');
+	});
+
+	it('keeps the base revision of changes restored after the article moved on', async () => {
+		const first = await open();
+		server.online = false;
+		first.rename('Old base');
+		await elapse(LOCAL_SAVE_DELAY_MS);
+		await close(first);
+		server.online = true;
+		server.headRevisionId = 'revision-2';
+		const revision = { ...ARTICLE.revision, id: 'revision-2' };
+		const second = await open({ kind: 'article', article: { ...ARTICLE, revision } });
+		expect(second.sync.target).toMatchObject({ baseRevisionId: 'revision-1' });
+		expect((await second.sync.publish('')).kind).toBe('outdated');
+	});
+
+	it('recognizes a save that finished after the tab was closed', async () => {
+		const first = await open();
+		first.rename('One');
+		await elapse(SAVE_DELAY_MS);
+		server.interrupt('save', 'lost-response');
+		first.rename('Two');
+		await elapse(SAVE_DELAY_MS);
+		first.rename('Three');
+		await close(first);
+		const second = await open();
+		expect(second.sync.pause).toBeNull();
+		await elapse(SAVE_DELAY_MS);
+		expect(readHeading(server.only().document)).toBe('Three');
+	});
+
+	it('asks for a decision when the draft changed in the meantime', async () => {
+		const first = await open();
+		first.rename('One');
+		await elapse(SAVE_DELAY_MS);
+		server.online = false;
+		first.rename('Two');
+		await elapse(LOCAL_SAVE_DELAY_MS);
+		await close(first);
+		server.online = true;
+		server.changeElsewhere('draft-1', { ...GRANITE, other: true });
+		const second = await open();
+		expect(second.sync.pause?.kind).toBe('conflict');
+		expect(readHeading(second.store.committedDocument)).toBe('Two');
+		await elapse(60_000);
+		expect(server.only().document.other).toBe(true);
+	});
+
+	it('moves the local copy of a new article to its draft', async () => {
+		const first = await open({ kind: 'new', id: 'n1' });
+		first.rename('New');
+		await elapse(SAVE_DELAY_MS);
+		server.online = false;
+		first.rename('Newer');
+		await elapse(LOCAL_SAVE_DELAY_MS);
+		expect(local.find(ADA.id, newArticleKey('n1'))).toBeUndefined();
+		expect(readPendingHeading(ADA.id, draftKey('draft-1'))).toBe('Newer');
+		await close(first);
+		server.online = true;
+		const second = await open({ kind: 'draft', draftId: 'draft-1' });
+		expect(readHeading(second.store.committedDocument)).toBe('Newer');
+	});
+
+	it.each(['unsupported_document', 'unsupported_schema_version'])(
+		'does not open or save a draft with %s',
+		async (code) => {
+			const first = await open();
+			first.rename('One');
+			await elapse(SAVE_DELAY_MS);
+			await close(first);
+			server.interrupt('load', failWith(409, code));
+			expect(await openKind()).toBe('unsupported');
+			expect(server.count('save')).toBe(0);
+		}
+	);
+
+	it('does not open a document with a newer schema', async () => {
+		const article = { ...ARTICLE, document: { ...GRANITE, schema: 2 } };
+		expect(await openKind({ kind: 'article', article })).toBe('unsupported');
+	});
+
+	it('treats a draft of another account as missing', async () => {
+		const first = await open({ kind: 'new', id: 'n1' });
+		first.rename('Private');
+		await elapse(SAVE_DELAY_MS);
+		server.account = BEN;
+		expect(await openKind({ kind: 'draft', draftId: 'draft-1' })).toBe('missing');
+	});
+});
+
+describe('tabs', () => {
+	it('lets only one tab edit a draft', async () => {
+		await open();
+		expect(await openKind()).toBe('elsewhere');
+	});
+
+	it('hands over the latest changes and then stops saving', async () => {
+		const first = await open();
+		first.rename('From the first tab');
+		const second = await open(ARTICLE_TARGET, true);
+		expect(readHeading(second.store.committedDocument)).toBe('From the first tab');
+		expect(first.sync.pause?.kind).toBe('elsewhere');
+		first.rename('Too late');
+		await elapse(60_000);
+		second.rename('From the second tab');
+		await elapse(SAVE_DELAY_MS);
+		expect(readHeading(server.only().document)).toBe('From the second tab');
+	});
+
+	it('stops when another tab claimed the local copy', async () => {
+		const { sync, rename } = await open();
+		await local.claim(ADA.id, KEY, 'another-tab');
+		rename('One');
+		await elapse(LOCAL_SAVE_DELAY_MS);
+		expect(sync.pause?.kind).toBe('elsewhere');
+		await elapse(60_000);
+		expect(server.count('create')).toBe(0);
+	});
+});
+
+describe('publishing', () => {
+	it('saves pending changes first and publishes exactly them', async () => {
+		const { sync, rename } = await open();
+		rename('Final');
+		const outcome = await sync.publish('Rename');
+		expect(outcome).toMatchObject({
+			kind: 'published',
+			article: { revision: { summary: 'Rename' } }
+		});
+		expect(readHeading(server.published[0])).toBe('Final');
+		expect(sync.unsaved).toBe(false);
+		expect(local.records.size).toBe(0);
+	});
+
+	it('publishes a new article under the chosen address', async () => {
+		const { sync, rename } = await open({ kind: 'new', id: 'n1' });
+		rename('Basalt');
+		await elapse(SAVE_DELAY_MS);
+		sync.setSlug('basalt');
+		expect(await sync.publish('')).toMatchObject({
+			kind: 'published',
+			article: { slug: 'basalt' }
+		});
+	});
+
+	it('does not publish incomplete documents', async () => {
+		const { sync, rename } = await open();
+		server.diagnostics = [{ code: 'invalid_figure', location: 'figure' }];
+		rename('One');
+		expect((await sync.publish('')).kind).toBe('incomplete');
+		expect(server.count('publish')).toBe(0);
+		expect(server.drafts.size).toBe(1);
+	});
+
+	it('keeps the draft when publishing is rejected', async () => {
+		const { sync, rename } = await open();
+		server.interrupt('publish', failWith(409, 'media_not_released', { media_id: 'm' }));
+		rename('One');
+		expect(await sync.publish('')).toMatchObject({
+			kind: 'failed',
+			failure: { code: 'media_not_released' }
+		});
+		expect(sync.status.kind).toBe('saved');
+		rename('Two');
+		await elapse(SAVE_DELAY_MS);
+		expect(readHeading(server.only().document)).toBe('Two');
+	});
+
+	it('replaces a newer revision only after an explicit decision', async () => {
+		const { sync, rename } = await open();
+		rename('One');
+		server.headRevisionId = 'revision-2';
+		expect(await sync.publish('')).toEqual({ kind: 'outdated', headRevisionId: 'revision-2' });
+		expect(server.published).toHaveLength(0);
+		sync.moveToRevision('revision-2');
+		expect((await sync.publish('')).kind).toBe('published');
+	});
+
+	it('repeats an unconfirmed publication without publishing twice', async () => {
+		const { sync, rename } = await open();
+		server.interrupt('publish', 'lost-response');
+		rename('One');
+		expect((await sync.publish('First')).kind).toBe('unconfirmed');
+		expect(sync.unconfirmedSummary).toBe('First');
+		expect((await sync.publish('Ignored')).kind).toBe('published');
+		expect(server.published).toHaveLength(1);
+	});
+
+	it('reports a conflict instead of publishing a version changed elsewhere', async () => {
+		const { sync, rename } = await open();
+		rename('One');
+		await elapse(SAVE_DELAY_MS);
+		server.changeElsewhere('draft-1', { ...GRANITE, other: true });
+		expect((await sync.publish('')).kind).toBe('unsaved');
+		expect(sync.pause?.kind).toBe('conflict');
+		expect(server.published).toHaveLength(0);
+	});
+});

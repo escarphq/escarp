@@ -29,7 +29,7 @@
 		if (session.titleHeadingId === undefined) return MISSING_TITLE_REASON;
 		return title.editable ? undefined : FORMATTED_TITLE_REASON;
 	});
-	const revision = $derived(session.article.revision);
+	const revision = $derived(session.article?.revision);
 	const nodeCount = $derived(Object.keys(document.nodes).length);
 	const sourceCount = $derived(Object.keys(document.sources).length);
 	const citedCount = $derived(
@@ -74,8 +74,12 @@
 	<PropertyList
 		properties={[
 			{ label: 'Kind', value: 'Article' },
-			{ label: 'Revision', value: formatRevisionDate(revision.createdAt) },
-			{ label: 'Author', value: revision.author?.username ?? 'Unknown' },
+			...(revision
+				? [
+						{ label: 'Revision', value: formatRevisionDate(revision.createdAt) },
+						{ label: 'Author', value: revision.author?.username ?? 'Unknown' }
+					]
+				: [{ label: 'Revision', value: 'Not published' }]),
 			{ label: 'Schema', value: `Version ${document.schema}` },
 			{ label: 'Elements', value: String(nodeCount) },
 			{ label: 'Sources', value: describeSources(sourceCount, citedCount) },

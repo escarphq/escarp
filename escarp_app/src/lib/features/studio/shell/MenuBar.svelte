@@ -24,9 +24,16 @@
 	const { editor, commands } = session;
 
 	const menus = createMenus(session, {
-		viewPublished: () =>
-			void window.open(resolve('/articles/[slug]', { slug: session.slug }), '_blank', 'noopener'),
-		exitStudio: () => void goto(resolve('/articles/[slug]', { slug: session.slug }))
+		newArticle: () => void goto(resolve('/studio/drafts/new')),
+		get viewPublished() {
+			const slug = session.articleReference;
+			if (slug === undefined) return undefined;
+			return () => void window.open(resolve('/articles/[slug]', { slug }), '_blank', 'noopener');
+		},
+		exitStudio: () => {
+			const slug = session.articleReference;
+			void goto(slug === undefined ? resolve('/') : resolve('/articles/[slug]', { slug }));
+		}
 	});
 
 	const BREAKPOINT_OPTIONS = [

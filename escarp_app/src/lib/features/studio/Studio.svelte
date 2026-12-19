@@ -1,7 +1,7 @@
 <!-- SPDX-License-Identifier: AGPL-3.0-only -->
 <script lang="ts">
-	import { untrack } from 'svelte';
-	import { beforeNavigate } from '$app/navigation';
+	import { onMount, untrack } from 'svelte';
+	import { beforeNavigate, goto } from '$app/navigation';
 	import StudioShell from './shell/StudioShell.svelte';
 	import {
 		setStudioSession,
@@ -10,15 +10,74 @@
 	} from './session/studio-session.svelte.ts';
 
 	const DISCARD_PROMPT = 'Leave Studio? Your unsaved changes will be lost.';
+	const KEPT_PROMPT =
+		'Your changes could not be saved to Escarp. They are kept in this browser, and Studio restores them when you open this draft again. Leave anyway?';
+	const LEAVE_SAVE_LIMIT_MS = 8000;
+
+	type BeforeNavigate = Parameters<Parameters<typeof beforeNavigate>[0]>[0];
 
 	let options: StudioSessionOptions = $props();
 
 	const session = setStudioSession(new StudioSession(untrack(() => options)));
+	const { sync } = session;
+
+	let leaving = false;
+
+	$effect(() => {
+		const pause = sync.pause;
+		if (pause && (pause.kind !== 'signed-out' || untrack(() => sync.account) !== null)) {
+			session.draftDecisionOpen = true;
+		}
+	});
 
 	beforeNavigate((navigation) => {
-		if (!session.dirty) return;
-		if (navigation.type === 'leave' || !confirm(DISCARD_PROMPT)) navigation.cancel();
+		if (navigation.shallow) return;
+		session.finishTextEdit();
+		if (leaving || !sync.unsaved) return;
+		navigation.cancel();
+		if (navigation.type === 'leave') void sync.storeNow();
+		else void saveAndLeave(navigation);
 	});
+
+	async function saveAndLeave(navigation: BeforeNavigate) {
+		await sync.storeNow();
+		await Promise.race([
+			sync.flush(),
+			new Promise((resolve) => setTimeout(resolve, LEAVE_SAVE_LIMIT_MS))
+		]);
+		if (sync.unsaved && !confirm(sync.storedLocally ? KEPT_PROMPT : DISCARD_PROMPT)) return;
+		leaving = true;
+		if (navigation.type === 'popstate') history.go(navigation.delta);
+		else if (navigation.to) {
+			// eslint-disable-next-line svelte/no-navigation-without-resolve
+			await goto(navigation.to.url);
+		}
+	}
+
+	function handleVisibility() {
+		if (document.visibilityState === 'hidden') {
+			void sync.storeNow();
+			void sync.flush();
+		} else {
+			void resume();
+		}
+	}
+
+	async function resume() {
+		const wasAnonymous = sync.account === null;
+		const unchanged = !sync.unsaved;
+		await sync.resume();
+		if (wasAnonymous && unchanged && sync.account !== null && !sync.unsaved) session.reopen();
+	}
+
+	onMount(() => () => sync.dispose());
 </script>
+
+<svelte:window
+	ononline={() => sync.retryNow()}
+	onfocus={() => void resume()}
+	onpagehide={() => void sync.storeNow()}
+/>
+<svelte:document onvisibilitychange={handleVisibility} />
 
 <StudioShell />

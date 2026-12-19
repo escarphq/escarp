@@ -2,7 +2,7 @@
 
 import { describe, expect, it, vi } from 'vitest';
 import type { ApiFetch } from '#lib/api/client.ts';
-import { loadArticleHead, loadArticleList, loadRandomArticle } from './api.ts';
+import { loadArticleHead, loadArticleList, loadCurrentArticle, loadRandomArticle } from './api.ts';
 
 const ARTICLE_ID = '0193f1a0-0000-7000-8000-000000000001';
 const REVISION_ID = '0193f1a0-0000-7000-8000-000000000002';
@@ -138,6 +138,27 @@ describe('loadRandomArticle', () => {
 		const fetch = vi.fn<ApiFetch>(() => Promise.reject(new TypeError('fetch failed')));
 
 		expect(await loadRandomArticle(fetch)).toEqual({ ok: false, failure: 'unavailable' });
+	});
+});
+
+describe('loadCurrentArticle', () => {
+	it('revalidates cached responses, so a new revision is never missed', async () => {
+		const document = { schema: 1, root: ARTICLE_ID, nodes: {}, sources: {} };
+		const fetch = respondWith(200, {
+			id: ARTICLE_ID,
+			slug: 'granite',
+			title: 'Granite',
+			revision,
+			document
+		});
+
+		const result = await loadCurrentArticle(fetch, 'granite');
+
+		expect(result).toMatchObject({ ok: true, value: { revision: { id: REVISION_ID } } });
+		expect(fetch).toHaveBeenCalledWith(
+			'/api/v1/articles/granite',
+			expect.objectContaining({ cache: 'no-cache', credentials: 'omit' })
+		);
 	});
 });
 

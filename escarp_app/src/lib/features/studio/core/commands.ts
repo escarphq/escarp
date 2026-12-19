@@ -12,6 +12,7 @@ export interface Command {
 	id: string;
 	label: string;
 	shortcuts?: readonly Shortcut[];
+	whileTyping?: boolean;
 	isAvailable: () => boolean;
 	unavailableReason?: () => string | undefined;
 	isActive?: () => boolean;
