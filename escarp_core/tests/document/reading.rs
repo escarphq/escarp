@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 
-use escarp_core::document::NodeKind;
+use escarp_core::document::{NodeKind, PassageRole};
 use serde_json::json;
 
 use crate::fixtures::*;
@@ -101,4 +101,95 @@ fn classifies_node_types() {
     assert!(kind(SHAPE).is_presentation());
     assert!(!kind(FIGURE).is_presentation());
     assert!(matches!(kind(TITLE), NodeKind::Heading { .. }));
+}
+
+fn passages(document: serde_json::Value) -> Vec<(PassageRole, String)> {
+    parse(document)
+        .text_passages()
+        .into_iter()
+        .map(|passage| (passage.role, passage.text))
+        .collect()
+}
+
+#[test]
+fn reads_text_passages_in_reading_order() {
+    let expected = [
+        (PassageRole::Title, "Escarp"),
+        (PassageRole::Body, "Escarp is an open encyclopedia."),
+        (PassageRole::Body, "Free"),
+        (PassageRole::Heading, "History"),
+        (PassageRole::Body, "Founded in 2026."),
+        (PassageRole::AlternativeText, "The Escarp logo"),
+        (PassageRole::Body, "Logo"),
+        (PassageRole::Body, "License: AGPL-3.0-only"),
+    ]
+    .map(|(role, text)| (role, text.to_owned()));
+
+    assert_eq!(passages(article()), expected);
+}
+
+#[test]
+fn joins_marked_runs_within_a_word() {
+    let mut document = article();
+    document["nodes"][INTRO] = paragraph_node(
+        PARAGRAPH,
+        json!([
+            { "type": "text", "text": "SiO" },
+            { "type": "text", "text": "2", "marks": [{ "type": "subscript" }] },
+            { "type": "badge", "label": "hidden" }
+        ]),
+    );
+
+    assert_eq!(
+        passages(document)[1],
+        (PassageRole::Body, "SiO2".to_owned())
+    );
+}
+
+#[test]
+fn reads_passages_of_groups_and_unknown_containers() {
+    let mut document = article();
+    document["nodes"][&id(100)] = json!({ "type": "group", "children": [id(101)] });
+    document["nodes"][&id(101)] = json!({ "type": "group", "children": [INTRO, SHAPE] });
+    document["nodes"][&id(102)] =
+        json!({ "type": "carousel", "label": "hidden", "children": [FACTS] });
+    document["nodes"][ARTICLE]["children"] = json!([TITLE, id(100), id(102), HISTORY, FIGURE]);
+
+    let texts: Vec<String> = passages(document)
+        .into_iter()
+        .map(|(_, text)| text)
+        .collect();
+
+    assert_eq!(
+        texts[..4],
+        [
+            "Escarp",
+            "Escarp is an open encyclopedia.",
+            "Free",
+            "License: AGPL-3.0-only"
+        ]
+    );
+    assert!(!texts.iter().any(|text| text.contains("hidden")));
+}
+
+#[test]
+fn omits_empty_passages_and_decorative_figures() {
+    let mut document = article();
+    document["nodes"][INTRO] = paragraph_node(PARAGRAPH, json!([]));
+    document["nodes"][FIGURE] = json!({ "type": "figure", "media": MEDIA, "decorative": true });
+
+    let roles: Vec<PassageRole> = passages(document)
+        .into_iter()
+        .map(|(role, _)| role)
+        .collect();
+
+    assert_eq!(
+        roles,
+        [
+            PassageRole::Title,
+            PassageRole::Heading,
+            PassageRole::Body,
+            PassageRole::Body
+        ]
+    );
 }

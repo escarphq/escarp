@@ -6,7 +6,7 @@ use sqlx::PgPool;
 
 use crate::{
     accounts::{AuthState, SessionSettings},
-    articles::ArticleState,
+    articles::{ArticleState, SearchState},
     client_ip::TrustedProxies,
     config::{
         ArticleConfig, DraftConfig, EmailVerificationConfig, RegistrationConfig, SessionConfig,
@@ -25,6 +25,7 @@ pub struct AppState {
     pub(crate) drafts: Arc<DraftState>,
     pub(crate) trusted_proxies: Arc<TrustedProxies>,
     pub(crate) media: Option<Arc<MediaState>>,
+    pub(crate) search: Arc<SearchState>,
 }
 
 impl AppState {
@@ -51,6 +52,7 @@ impl AppState {
             db,
             trusted_proxies: Arc::new(trusted_proxies),
             media: None,
+            search: Arc::new(SearchState::default()),
         }
     }
 
@@ -61,6 +63,11 @@ impl AppState {
 
     pub fn with_media(mut self, media: Arc<MediaState>) -> Self {
         self.media = Some(media);
+        self
+    }
+
+    pub fn with_search(mut self, search: Arc<SearchState>) -> Self {
+        self.search = search;
         self
     }
 }

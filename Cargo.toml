@@ -27,6 +27,7 @@ lettre = { version = "0.11.26", default-features = false, features = ["builder",
 object_store = { version = "0.14.3", default-features = false, features = ["aws", "fs"] }
 s3s = "0.14.1"
 s3s-fs = "0.14.1"
+opensearch = { version = "2.4.0", default-features = false, features = ["rustls-tls"] }
 serde = { version = "1.0.230", features = ["derive"] }
 serde_json = "1.0.157"
 sha2 = "0.11.3"
@@ -38,6 +39,7 @@ tower = "0.5.3"
 tower-http = { version = "0.7.1", features = ["request-id", "trace", "util"] }
 tracing = "0.1.45"
 tracing-subscriber = { version = "0.3.24", features = ["env-filter", "json"] }
+unicode-normalization = "0.1.25"
 unicode-segmentation = "1.14.0"
 url = "2.5.9"
 uuid = { version = "1.29.3", features = ["serde", "v7"] }

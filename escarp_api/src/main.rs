@@ -4,6 +4,10 @@ use std::{io, net::SocketAddr, process::ExitCode, sync::Arc};
 
 use escarp_api::{
     accounts, app,
+    articles::{
+        SearchEngineSetupError, SearchIndexingError, SearchState, rebuild_search_index,
+        run_search_indexing,
+    },
     config::Config,
     database, drafts,
     mail::{Mailer, MailerSetupError},
@@ -15,11 +19,12 @@ use escarp_api::{
 use sqlx::migrate::MigrateError;
 use tokio::net::TcpListener;
 
-const USAGE: &str = "usage: escarp_api [grant-administrator <username>]";
+const USAGE: &str = "usage: escarp_api [grant-administrator <username> | rebuild-search-index]";
 
 enum Command {
     Serve,
     GrantAdministrator { username: String },
+    RebuildSearchIndex,
 }
 
 impl Command {
@@ -31,6 +36,7 @@ impl Command {
                     username: username.clone(),
                 })
             }
+            [command] if command == "rebuild-search-index" => Some(Self::RebuildSearchIndex),
             _ => None,
         }
     }
@@ -69,6 +75,7 @@ async fn main() -> ExitCode {
         Command::GrantAdministrator { username } => {
             run_grant_administrator(config, &username).await
         }
+        Command::RebuildSearchIndex => run_rebuild_search_index(config).await,
     };
     match result {
         Ok(()) => ExitCode::SUCCESS,
@@ -89,6 +96,10 @@ enum StartupError {
     Mail(#[source] MailerSetupError),
     #[error("failed to set up media storage: {0}")]
     MediaStorage(#[source] StorageSetupError),
+    #[error("failed to set up the search provider: {0}")]
+    Search(#[source] SearchEngineSetupError),
+    #[error("failed to request a new search index: {0}")]
+    RebuildSearchIndex(#[source] SearchIndexingError),
     #[error("failed to bind listener: {0}")]
     Bind(#[source] io::Error),
     #[error("server error: {0}")]
@@ -143,6 +154,16 @@ async fn run_grant_administrator(config: Config, username: &str) -> Result<(), S
     Ok(())
 }
 
+async fn run_rebuild_search_index(config: Config) -> Result<(), StartupError> {
+    let search = SearchState::new(&config.search).map_err(StartupError::Search)?;
+    let db = connect(&config).await?;
+    let requested = rebuild_search_index(&db, &search).await;
+    db.close().await;
+    requested.map_err(StartupError::RebuildSearchIndex)?;
+    println!("a running server builds the new search index in the background");
+    Ok(())
+}
+
 async fn run(config: Config) -> Result<(), StartupError> {
     let db = connect(&config).await?;
 
@@ -176,6 +197,12 @@ async fn run(config: Config) -> Result<(), StartupError> {
 
     let draft_cleanup = tokio::spawn(drafts::run_draft_cleanup(db.clone()));
 
+    let search = Arc::new(SearchState::new(&config.search).map_err(StartupError::Search)?);
+    if !search.is_configured() {
+        tracing::warn!("search is disabled; no search provider is configured");
+    }
+    let search_indexing = tokio::spawn(run_search_indexing(db.clone(), Arc::clone(&search)));
+
     let listener = TcpListener::bind(config.bind_address)
         .await
         .map_err(StartupError::Bind)?;
@@ -191,7 +218,8 @@ async fn run(config: Config) -> Result<(), StartupError> {
         mailer,
     )
     .with_drafts(&config.drafts)
-    .with_media(media_state);
+    .with_media(media_state)
+    .with_search(search);
     let router = app::build_router(state);
     let served = axum::serve(
         listener,
@@ -206,6 +234,7 @@ async fn run(config: Config) -> Result<(), StartupError> {
     media_processing.abort();
     media_cleanup.abort();
     draft_cleanup.abort();
+    search_indexing.abort();
     db.close().await;
     served
 }
@@ -253,6 +282,11 @@ mod tests {
             Command::parse(&arguments(&["grant-administrator", "alice"])),
             Some(Command::GrantAdministrator { username }) if username == "alice"
         ));
+        assert!(matches!(
+            Command::parse(&arguments(&["rebuild-search-index"])),
+            Some(Command::RebuildSearchIndex)
+        ));
+        assert!(Command::parse(&arguments(&["rebuild-search-index", "now"])).is_none());
         assert!(Command::parse(&arguments(&["grant-administrator"])).is_none());
         assert!(Command::parse(&arguments(&["grant-administrator", "alice", "bob"])).is_none());
         assert!(Command::parse(&arguments(&["serve"])).is_none());

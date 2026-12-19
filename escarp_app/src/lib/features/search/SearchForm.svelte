@@ -1,7 +1,11 @@
 <!-- SPDX-License-Identifier: AGPL-3.0-only -->
 <script lang="ts">
-	import { Search } from '@lucide/svelte';
+	import { LoaderCircle, Search } from '@lucide/svelte';
+	import { untrack } from 'svelte';
+	import { afterNavigate, beforeNavigate } from '$app/navigation';
 	import { resolve } from '$app/paths';
+	import { navigating } from '$app/state';
+	import { MAX_SEARCH_LENGTH } from './api.ts';
 
 	interface Props {
 		variant?: 'compact' | 'prominent';
@@ -16,10 +20,27 @@
 	let {
 		variant = 'compact',
 		action = '/search',
-		value = $bindable(''),
+		value = '',
 		label = 'Search Escarp',
 		landmarkLabel = 'Search'
 	}: Props = $props();
+
+	let text = $state(untrack(() => value));
+	let textBeforeNavigation = '';
+	let appliedValue = untrack(() => value);
+
+	beforeNavigate(() => {
+		textBeforeNavigation = text;
+	});
+
+	afterNavigate(() => {
+		const editedMeanwhile = text !== textBeforeNavigation;
+		if (value !== appliedValue && !editedMeanwhile) text = value;
+		appliedValue = value;
+	});
+
+	const searching = $derived(navigating.to?.url.pathname === resolve(action));
+	const Icon = $derived(searching ? LoaderCircle : Search);
 </script>
 
 <form
@@ -30,12 +51,13 @@
 	class={['search-form', variant]}
 >
 	<label for={id} class="visually-hidden">{label}</label>
-	<Search class="search-icon" aria-hidden="true" />
+	<Icon class={['search-icon', { searching }]} aria-hidden="true" />
 	<input
 		{id}
-		bind:value
+		bind:value={text}
 		type="search"
 		name="q"
+		maxlength={MAX_SEARCH_LENGTH}
 		placeholder={label}
 		autocomplete="off"
 		spellcheck="false"
@@ -157,6 +179,18 @@
 	.prominent button:focus-visible {
 		outline-color: var(--color-on-action);
 		outline-offset: calc(-1 * var(--space-1));
+	}
+
+	@media (prefers-reduced-motion: no-preference) {
+		.search-form :global(.searching) {
+			animation: spin var(--duration-rotation) linear infinite;
+		}
+	}
+
+	@keyframes spin {
+		to {
+			rotate: 1turn;
+		}
 	}
 
 	@media (width < 30rem) {

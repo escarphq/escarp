@@ -7,6 +7,7 @@ mod limits;
 mod models;
 mod repository;
 mod responses;
+mod search;
 mod service;
 mod validation;
 
@@ -20,6 +21,13 @@ pub use models::{
     ArticleCursor, ArticleCursorError, ArticleId, ArticleLookup, ArticlePage, ArticleRevision,
     ArticleSummary, PageSize, PageSizeError, PublishedRevision, RandomArticle, RevisionAuthor,
     RevisionId, RevisionMetadata, RevisionPage,
+};
+pub use search::{
+    ArticleSearch, ArticleSearchError, ArticleSearchPage, ArticleSearchResult, ExcerptSegment,
+    SearchArticlesError, SearchCursor, SearchCursorError, SearchEngineError,
+    SearchEngineSetupError, SearchIndexingError, SearchPageSize, SearchPageSizeError, SearchState,
+    adopt_search_index, index_changed_articles, maintain_search_index, rebuild_search_index,
+    run_search_indexing, search_articles,
 };
 pub use service::{
     CreateArticleError, FindArticleError, PublishRevisionError, StoredDocumentError,

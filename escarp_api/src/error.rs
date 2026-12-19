@@ -47,7 +47,11 @@ pub enum ApiError {
     #[error("the service is busy, try again later")]
     ServiceBusy { retry_after: Duration },
     #[error("{message}")]
-    ServiceUnavailable { code: &'static str, message: String },
+    ServiceUnavailable {
+        code: &'static str,
+        message: String,
+        retry_after: Option<Duration>,
+    },
     #[error("an internal error occurred")]
     Internal(#[source] Box<dyn Error + Send + Sync>),
 }
@@ -181,8 +185,10 @@ struct ErrorBody {
 impl IntoResponse for ApiError {
     fn into_response(self) -> Response {
         let status = self.status();
-        if matches!(self, Self::ServiceBusy { .. }) {
+        if let Self::ServiceBusy { .. } = self {
             tracing::warn!("request rejected because the service is busy");
+        } else if let Self::ServiceUnavailable { code, .. } = self {
+            tracing::warn!(code, "request rejected because a service is unavailable");
         } else if status.is_server_error() {
             tracing::error!(error = ?self, "request failed");
         }
@@ -191,6 +197,7 @@ impl IntoResponse for ApiError {
             Self::RateLimited { retry_after } | Self::ServiceBusy { retry_after } => {
                 Some(retry_after_seconds(*retry_after))
             }
+            Self::ServiceUnavailable { retry_after, .. } => retry_after.map(retry_after_seconds),
             _ => None,
         };
         let code = self.code();
