@@ -299,7 +299,7 @@ pub(super) async fn list_public_media(
                COALESCE('epoch'::timestamptz + $1 * interval '1 microsecond', 'infinity'),
                $2
            )
-         ORDER BY published_at DESC, id DESC
+         ORDER BY media.published_at DESC, media.id DESC
          LIMIT $3"
     ))
     .bind(before.map(|(micros, _)| micros))
@@ -328,7 +328,7 @@ pub(super) async fn search_public_media(
                COALESCE('epoch'::timestamptz + $2 * interval '1 microsecond', 'infinity'),
                $3
            )
-         ORDER BY published_at DESC, id DESC
+         ORDER BY media.published_at DESC, media.id DESC
          LIMIT $4"
     ))
     .bind(query)

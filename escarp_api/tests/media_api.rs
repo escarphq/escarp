@@ -2120,6 +2120,11 @@ async fn lists_avatars_by_their_first_article_use(pool: PgPool) {
     app.create_article(&jane, "second", &[&avatar]).await;
     let expected = [avatar.as_str(), figure.as_str()];
     assert_eq!(public_library(&app, "").await, expected);
+    let first = app.get("/api/v1/media?limit=1", None).await.json();
+    assert_eq!(first["media"][0]["id"], avatar);
+    let cursor = first["next_cursor"].as_str().unwrap();
+    let rest = public_library(&app, &format!("?limit=1&cursor={cursor}")).await;
+    assert_eq!(rest, [figure.as_str()]);
 
     app.create_article(&jane, "third", &[&figure]).await;
     assert_eq!(public_library(&app, "").await, expected);
