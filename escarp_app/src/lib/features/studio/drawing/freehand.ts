@@ -19,6 +19,8 @@ const TANGENT_REACH = 2;
 const CHORD_HANDLE_RATIO = 1 / 3;
 const MIN_HANDLE_RATIO = 1e-6;
 const REPARAMETERIZE_ERROR_FACTOR = 16;
+const GAP_SAMPLES = 4;
+const GAP_BULGE_RATIO = 1 / 4;
 
 function add(a: Point, b: Point): Point {
 	return { x: a.x + b.x, y: a.y + b.y };
@@ -72,16 +74,28 @@ function findTangent(points: readonly Point[], from: number, limit: number, reac
 	return normalize(subtract(points[index], points[from]));
 }
 
-function parameterize(points: readonly Point[], { first, last }: Run): number[] {
+function measureLengths(points: readonly Point[], { first, last }: Run): number[] {
 	const lengths = [0];
 	for (let index = first + 1; index <= last; index += 1) {
 		lengths.push(lengths[lengths.length - 1] + distanceBetween(points[index], points[index - 1]));
 	}
-	const total = lengths[lengths.length - 1];
-	return lengths.map((length) => length / total);
+	return lengths;
 }
 
-function fitCurve(points: readonly Point[], run: Run, parameters: readonly number[]): Curve {
+function distanceToLine(point: Point, start: Point, end: Point): number {
+	const direction = subtract(end, start);
+	const squaredLength = dot(direction, direction);
+	if (squaredLength === 0) return distanceBetween(point, start);
+	const t = Math.min(Math.max(dot(subtract(point, start), direction) / squaredLength, 0), 1);
+	return distanceBetween(point, add(start, scale(direction, t)));
+}
+
+function fitCurve(
+	points: readonly Point[],
+	run: Run,
+	parameters: readonly number[],
+	maxHandleLength: number
+): Curve {
 	const start = points[run.first];
 	const end = points[run.last];
 	let c00 = 0;
@@ -107,7 +121,8 @@ function fitCurve(points: readonly Point[], run: Run, parameters: readonly numbe
 	let startLength = determinant === 0 ? 0 : (x0 * c11 - x1 * c01) / determinant;
 	let endLength = determinant === 0 ? 0 : (c00 * x1 - c01 * x0) / determinant;
 	const minimum = chord * MIN_HANDLE_RATIO;
-	if (!(startLength > minimum && endLength > minimum)) {
+	const usable = (length: number) => length > minimum && length <= maxHandleLength;
+	if (!usable(startLength) || !usable(endLength)) {
 		startLength = fallback;
 		endLength = fallback;
 	}
@@ -136,7 +151,7 @@ function improveParameter(curve: Curve, point: Point, t: number): number {
 	return Math.min(Math.max(t - dot(offset, first) / denominator, 0), 1);
 }
 
-function measureError(
+function measureSampleError(
 	points: readonly Point[],
 	run: Run,
 	curve: Curve,
@@ -157,20 +172,45 @@ function measureError(
 	return { error, index };
 }
 
+function measureGapError(
+	points: readonly Point[],
+	run: Run,
+	curve: Curve,
+	parameters: readonly number[]
+): number {
+	let error = 0;
+	for (let offset = 1; offset < parameters.length; offset += 1) {
+		const start = points[run.first + offset - 1];
+		const end = points[run.first + offset];
+		const from = parameters[offset - 1];
+		const step = (parameters[offset] - from) / GAP_SAMPLES;
+		const bulge = distanceBetween(start, end) * GAP_BULGE_RATIO;
+		for (let sample = 1; sample < GAP_SAMPLES; sample += 1) {
+			const point = evaluate(curve, from + step * sample);
+			error = Math.max(error, distanceToLine(point, start, end) - bulge);
+		}
+	}
+	return error;
+}
+
 function fitRun(points: readonly Point[], run: Run, tolerance: number): Curve | number {
-	let parameters = parameterize(points, run);
-	let curve = fitCurve(points, run, parameters);
-	let { error, index } = measureError(points, run, curve, parameters);
+	const lengths = measureLengths(points, run);
+	const total = lengths[lengths.length - 1];
+	let parameters = lengths.map((length) => length / total);
+	let curve = fitCurve(points, run, parameters, total);
+	if (run.last - run.first === 1) return curve;
+	let { error, index } = measureSampleError(points, run, curve, parameters);
 	for (let pass = 0; pass < REPARAMETERIZATIONS && error > tolerance; pass += 1) {
 		if (error > tolerance * REPARAMETERIZE_ERROR_FACTOR) break;
 		const current = curve;
 		parameters = parameters.map((t, offset) =>
 			improveParameter(current, points[run.first + offset], t)
 		);
-		curve = fitCurve(points, run, parameters);
-		({ error, index } = measureError(points, run, curve, parameters));
+		curve = fitCurve(points, run, parameters, total);
+		({ error, index } = measureSampleError(points, run, curve, parameters));
 	}
-	return error <= tolerance ? curve : index;
+	if (error > tolerance) return index;
+	return measureGapError(points, run, curve, parameters) <= tolerance ? curve : index;
 }
 
 function fitCurves(points: readonly Point[], tolerance: number): Curve[] {
