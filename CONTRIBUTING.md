@@ -12,11 +12,11 @@ You need Rust (rustup installs the toolchain pinned in `rust-toolchain.toml`),
 Node.js 22.17 or newer, pnpm 9.7 or newer (it switches to the version pinned in
 `package.json`) and Docker with Docker Compose.
 
-Create a local configuration and start PostgreSQL in a container:
+Start PostgreSQL in a container and create a local configuration:
 
 ```sh
-cp .env.example .env
 docker compose up -d postgres
+cp .env.example .env
 ```
 
 `.env.example` writes emails to the `mail-outbox/` directory instead of sending
