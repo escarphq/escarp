@@ -658,10 +658,9 @@ bucket the new installation uses.
 
 ## Upgrading
 
-The API applies database migrations when it starts. If your installation was
-set up while the project was called Escarp, first follow
-[Upgrade from Escarp to Rhemon](#upgrade-from-escarp-to-rhemon). Upgrade in this
-order:
+Keep your existing `.env`, including the project name and the database values,
+and do not replace it with `.env.example`. The API applies database migrations
+when it starts. Upgrade in this order:
 
 1. Check out the new version and build it. The old version keeps running, which
    keeps the downtime short.
@@ -702,85 +701,6 @@ the new version did not start. To return to the old version:
 4. Restore the database and the media storage as described in
    [Backup and restore](#backup-and-restore). With S3 storage, restore the
    bucket from the same backup.
-
-### Upgrade from Escarp to Rhemon
-
-The project was renamed, and with it the configuration variables, the default
-database values and the media directory in the container. Existing data stays
-where it is and keeps its names; nothing is moved. Without the settings below,
-the new version stops with a message instead of starting with empty volumes.
-
-Prepare the installation before step 1 of the upgrade:
-
-1. Keep a copy of your `.env` and override files. The old version needs them if
-   you have to return to it.
-2. Find the project name of your installation. It is `escarp` unless you chose
-   another one, for example with `docker compose -p <name>`.
-
-   ```sh
-   docker compose ls --all
-   ```
-
-   If the containers have been removed, the volumes still show the name as
-   `<project>_postgres-data`:
-
-   ```sh
-   docker volume ls
-   ```
-
-3. Check out the new version and add these lines to `.env`, or create the file.
-   Do not copy `.env.example`. The values are the former defaults: use your
-   project name, and keep every value you had set yourself.
-
-   ```sh
-   COMPOSE_PROJECT_NAME=escarp
-   POSTGRES_USER=escarp
-   POSTGRES_PASSWORD=escarp
-   POSTGRES_DB=escarp
-   RHEMON_APP_PORT=3000
-   RHEMON_POSTGRES_PORT=5432
-   RHEMON_OPENSEARCH_HEAP=512m
-   ```
-
-4. Rename every variable that starts with `ESCARP_` to `RHEMON_`, in `.env`, in
-   override files and wherever else you set them. The API and the web
-   application do not start while they see an old name. Compose does not report
-   `ESCARP_APP_PORT`, `ESCARP_POSTGRES_PORT` and `ESCARP_OPENSEARCH_HEAP`; move
-   their values to the new names.
-5. If an override file mounts your own directory or volume at
-   `/var/lib/escarp/media`, change the target to `/var/lib/rhemon/media`. The API
-   does not start while the old path exists.
-6. Check that Compose finds the existing installation:
-
-   ```sh
-   docker compose ps --all
-   ```
-
-   The list must show your containers. If it is empty although you have not
-   removed them, the project name is wrong; correct it before you continue. If
-   you have removed the containers, the list is always empty; check instead that
-   `docker volume ls` shows `<project>_postgres-data` with the name from `.env`.
-
-Then upgrade as described above. Afterwards:
-
-- Everyone has to sign in again, because the session cookie has a new name.
-- The API builds a new search index in the background. Search answers with
-  `503 search_unavailable` until this is done. To keep the existing index, set
-  `RHEMON_OPENSEARCH_INDEX_PREFIX` to `escarp` for the API. An external cluster
-  whose account may only use indexes starting with `escarp-articles-` needs this
-  setting or new permissions.
-- The command in the API container is now called `rhemon_api` instead of
-  `escarp_api`, for example in
-  `docker compose exec api rhemon_api grant-administrator <username>`. Change
-  your own scripts, and also `RUST_LOG` if it names `escarp_api`.
-
-If the new version started with the wrong project name, the site is empty but
-your data is still in the old volumes. Run `docker compose down` without
-`--volumes`, correct `COMPOSE_PROJECT_NAME` and start again.
-
-To return to the old version, follow the steps above and put the copies of your
-`.env` and override files back when you check out the old version. Use the
-restore commands of the guide in that version.
 
 ### Media storage upgrade
 
