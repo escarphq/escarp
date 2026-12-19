@@ -4,6 +4,8 @@ const AVATAR_HUES = [25, 70, 145, 190, 235, 285, 330] as const;
 const FNV_OFFSET_BASIS = 0x811c9dc5;
 const FNV_PRIME = 0x01000193;
 
+export type AvatarSize = 'small' | 'large' | 'profile';
+
 export function avatarHue(username: string): number {
 	let hash = FNV_OFFSET_BASIS;
 	for (const character of username) {
