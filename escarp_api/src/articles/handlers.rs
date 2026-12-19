@@ -30,6 +30,7 @@ use super::{
     responses::{
         ArticleListResponse, ArticleResponse, RandomArticleResponse, RevisionListResponse,
     },
+    search,
 };
 use crate::{accounts::CsrfProtectedSession, error::ApiError, state::AppState};
 
@@ -53,6 +54,7 @@ pub(crate) fn routes() -> Router<AppState> {
             "/api/v1/articles/{article}/revisions/{revision}",
             get(get_article_revision),
         )
+        .merge(search::routes())
 }
 
 #[derive(Deserialize)]

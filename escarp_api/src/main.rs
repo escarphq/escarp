@@ -4,6 +4,7 @@ use std::{io, net::SocketAddr, process::ExitCode, sync::Arc};
 
 use escarp_api::{
     accounts, app,
+    articles::{self, IndexingSummary},
     config::Config,
     database, drafts,
     mail::{Mailer, MailerSetupError},
@@ -85,6 +86,8 @@ enum StartupError {
     DatabaseConnection(#[source] sqlx::Error),
     #[error("failed to run database migrations: {0}")]
     Migration(#[source] MigrateError),
+    #[error("failed to update the search index: {0}")]
+    SearchIndex(#[source] sqlx::Error),
     #[error("failed to configure mail delivery: {0}")]
     Mail(#[source] MailerSetupError),
     #[error("failed to set up media storage: {0}")]
@@ -109,6 +112,17 @@ async fn connect(config: &Config) -> Result<sqlx::PgPool, StartupError> {
         tracing::info!("database migrations applied");
     }
     Ok(db)
+}
+
+async fn update_search_index(db: &sqlx::PgPool) -> Result<(), StartupError> {
+    let IndexingSummary {
+        indexed,
+        unreadable,
+    } = articles::index_outdated_articles(db)
+        .await
+        .map_err(StartupError::SearchIndex)?;
+    tracing::info!(indexed, unreadable, "search index is up to date");
+    Ok(())
 }
 
 async fn run_grant_administrator(config: Config, username: &str) -> Result<(), StartupError> {
@@ -145,6 +159,7 @@ async fn run_grant_administrator(config: Config, username: &str) -> Result<(), S
 
 async fn run(config: Config) -> Result<(), StartupError> {
     let db = connect(&config).await?;
+    update_search_index(&db).await?;
 
     let mailer = Mailer::from_config(&config.mail).map_err(StartupError::Mail)?;
     if mailer.is_none() {

@@ -12,6 +12,7 @@ use super::{
     RevisionMetadata, RevisionPage, RevisionSummary,
     limits::reserve_publication,
     repository::{self, InsertArticleError, NewRevision},
+    search::{SearchEntry, save_search_entry},
 };
 use crate::{
     accounts::IdentityId,
@@ -148,6 +149,7 @@ pub(crate) async fn create_article_in_transaction(
         .map_err(CreateArticleError::InvalidDocument)?;
     let title = ArticleTitle::from_document(document)?;
     let encoded = repository::encode_document(document)?;
+    let search_entry = SearchEntry::from_document(document);
     let article_id = ArticleId::generate();
     let revision_id = RevisionId::generate();
 
@@ -185,6 +187,7 @@ pub(crate) async fn create_article_in_transaction(
         &referenced_media(document),
     )
     .await?;
+    save_search_entry(&mut *transaction, article_id, revision_id, &search_entry).await?;
 
     Ok(PublishedRevision {
         article_id,
@@ -229,6 +232,7 @@ pub(crate) async fn publish_revision_in_transaction(
 ) -> Result<PublishedRevision, PublishRevisionError> {
     let title = ArticleTitle::from_document(document)?;
     let encoded = repository::encode_document(document)?;
+    let search_entry = SearchEntry::from_document(document);
     let revision_id = RevisionId::generate();
 
     reserve_publication(
@@ -267,6 +271,7 @@ pub(crate) async fn publish_revision_in_transaction(
     )
     .await?;
     repository::update_article_head(&mut *transaction, article, revision_id, &title).await?;
+    save_search_entry(&mut *transaction, article, revision_id, &search_entry).await?;
 
     Ok(PublishedRevision {
         article_id: article,
