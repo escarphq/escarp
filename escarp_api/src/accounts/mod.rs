@@ -2,8 +2,11 @@
 
 mod auth;
 mod badges;
+mod email_layout;
+mod email_outbox;
 mod identities;
 mod profiles;
+mod secret_token;
 mod sessions;
 mod users;
 
@@ -11,8 +14,10 @@ use axum::Router;
 
 pub(crate) use auth::AuthState;
 pub use auth::{
-    Password, PasswordError, PasswordHasher, PasswordHashingError, RegisterUserError, Registration,
-    RegistrationError, register_user,
+    Password, PasswordError, PasswordHasher, PasswordHashingError, PasswordResetCleanup,
+    PasswordResetEmailDeliveries, PasswordResetEmailSettings, RegisterUserError, Registration,
+    RegistrationError, clean_up_password_resets, deliver_password_reset_emails, register_user,
+    request_password_reset, run_password_reset_cleanup,
 };
 pub use badges::{
     AwardBadgeError, Badge, BadgeAward, BadgeCategory, BadgeOrigin, BadgeRevocation, HeldBadge,

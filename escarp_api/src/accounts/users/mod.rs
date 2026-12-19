@@ -13,7 +13,7 @@ pub use cleanup::{RegistrationCleanup, clean_up_registrations, run_registration_
 pub use email::{EmailAddress, EmailAddressError};
 pub(crate) use models::Account;
 pub(crate) use repository::find_account;
-pub(super) use repository::reclaim_expired_registration;
+pub(super) use repository::{lock_recipient, reclaim_expired_registration};
 pub(super) use service::{CreateUserError, NewUser, create_user};
 pub use verification::{
     ConfirmEmailVerificationError, EmailVerificationLimits, EmailVerificationToken,

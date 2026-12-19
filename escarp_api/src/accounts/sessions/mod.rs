@@ -14,5 +14,5 @@ pub(crate) use extract::{CsrfProtectedSession, CurrentSession};
 pub(crate) use handlers::{private_json, routes};
 pub(crate) use models::{AuthenticatedSession, SessionView, StartedSession};
 pub(crate) use service::{
-    SessionSettings, StartSessionError, revoke_other_sessions, start_session,
+    SessionSettings, StartSessionError, revoke_all_sessions, revoke_other_sessions, start_session,
 };

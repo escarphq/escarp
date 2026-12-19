@@ -18,18 +18,19 @@ use sqlx::PgPool;
 use tokio::sync::Notify;
 
 use super::{
+    email_request_queue::EmailRequestQueue,
     login::{LogInError, VerifiedLogin, login_attempt_key, verify_login},
     origin::AllowedOrigin,
     password::{PasswordHasher, PasswordHashingError},
     password_change::{ChangePasswordError, PasswordChange, change_password},
+    password_reset::{self, PasswordResetState},
     registration::{RegisterUserError, Registration, RegistrationError, register_user},
-    resend_queue::{ResendQueue, ResendRequest},
 };
 use crate::{
     accounts::{
         ConfirmEmailVerificationError, CsrfProtectedSession, EmailAddress, EmailVerificationLimits,
         EmailVerificationToken, IdentityId, Username, UsernameError, VerificationEmailSettings,
-        confirm_email_verification, run_verification_email_delivery,
+        confirm_email_verification, request_verification_email, run_verification_email_delivery,
         sessions::{SessionView, StartSessionError, StartedSession, private_json, start_session},
         users::{Account, find_account},
     },
@@ -47,8 +48,14 @@ const PASSWORD_CHANGE_LIMIT_WINDOW: Duration = Duration::from_secs(15 * 60);
 const ACCOUNT_UPDATE_LIMIT: u32 = 30;
 const ACCOUNT_UPDATE_LIMIT_WINDOW: Duration = Duration::from_secs(10 * 60);
 
+struct ResendRequest {
+    username: Username,
+    email: EmailAddress,
+}
+
 pub(crate) struct AuthState {
-    password_hasher: PasswordHasher,
+    pub(super) password_hasher: PasswordHasher,
+    pub(super) password_reset: PasswordResetState,
     registration_limiter: RateLimiter,
     verification_limiter: RateLimiter,
     login_limiter: RateLimiter,
@@ -57,8 +64,8 @@ pub(crate) struct AuthState {
     account_update_limiter: RateLimiter<IdentityId>,
     login_origin: AllowedOrigin,
     reservation_period: Duration,
-    hashing_retry_after: Duration,
-    resend_queue: ResendQueue,
+    pub(super) hashing_retry_after: Duration,
+    resend_queue: EmailRequestQueue<ResendRequest>,
     delivery_wake: Option<Arc<Notify>>,
 }
 
@@ -70,6 +77,7 @@ impl AuthState {
         sessions: &SessionConfig,
         mailer: Option<Mailer>,
     ) -> Self {
+        let password_reset = PasswordResetState::new(db, email_verification, mailer.clone());
         let delivery_wake = mailer
             .zip(email_verification.recipient_hash_key.clone())
             .map(|(mailer, recipient_hash_key)| {
@@ -92,10 +100,14 @@ impl AuthState {
                 ));
                 wake
             });
-        let resend_queue = ResendQueue::start(
-            db.clone(),
-            delivery_wake.clone(),
+        let pool = db.clone();
+        let resend_queue = EmailRequestQueue::start(
             email_verification.resend_queue_capacity,
+            delivery_wake.clone(),
+            move |ResendRequest { username, email }| {
+                let pool = pool.clone();
+                async move { request_verification_email(&pool, &username, &email).await }
+            },
         );
 
         Self {
@@ -104,6 +116,7 @@ impl AuthState {
                 registration.password_hashing_queue_limit,
                 registration.password_hashing_max_wait,
             ),
+            password_reset,
             hashing_retry_after: registration.password_hashing_max_wait,
             registration_limiter: RateLimiter::new(
                 registration.rate_limit_requests,
@@ -161,6 +174,7 @@ pub(crate) fn routes() -> Router<AppState> {
         )
         .route("/api/v1/auth/login", post(log_in))
         .route("/api/v1/account/password", post(update_password))
+        .merge(password_reset::routes())
 }
 
 fn record_identity_request(
@@ -174,7 +188,7 @@ fn record_identity_request(
         })
 }
 
-fn record_client_request(
+pub(super) fn record_client_request(
     limiter: &RateLimiter,
     trusted_proxies: &TrustedProxies,
     peer: SocketAddr,
@@ -272,8 +286,8 @@ struct ConfirmEmailRequest {
 }
 
 #[derive(Serialize)]
-struct StatusResponse {
-    status: &'static str,
+pub(super) struct StatusResponse {
+    pub(super) status: &'static str,
 }
 
 async fn confirm_email(

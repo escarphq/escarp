@@ -4,6 +4,7 @@ use sqlx::PgPool;
 
 use super::{
     password::{Password, PasswordCandidate, PasswordError, PasswordHasher, PasswordHashingError},
+    password_reset::invalidate_password_resets,
     repository::{find_password_hash, lock_user, replace_password_hash},
 };
 use crate::accounts::sessions::{AuthenticatedSession, revoke_other_sessions};
@@ -57,6 +58,7 @@ pub(crate) async fn change_password(
     if !replace_password_hash(&mut transaction, session.user_id, &current_hash, &new_hash).await? {
         return Err(ChangePasswordError::ConcurrentChange);
     }
+    invalidate_password_resets(&mut transaction, session.user_id).await?;
     let revoked = revoke_other_sessions(&mut *transaction, session.user_id, session.id).await?;
     transaction.commit().await?;
     Ok(revoked)

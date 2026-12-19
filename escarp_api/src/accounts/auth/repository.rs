@@ -103,3 +103,20 @@ pub(super) async fn replace_password_hash(
     .await?;
     Ok(result.rows_affected() == 1)
 }
+
+pub(super) async fn set_password_hash(
+    connection: &mut PgConnection,
+    user_id: IdentityId,
+    new_hash: &PasswordHash,
+) -> Result<bool, sqlx::Error> {
+    let result = sqlx::query(
+        "UPDATE password_credentials
+         SET password_hash = $2, updated_at = now()
+         WHERE user_id = $1",
+    )
+    .bind(user_id)
+    .bind(new_hash.as_str())
+    .execute(connection)
+    .await?;
+    Ok(result.rows_affected() == 1)
+}

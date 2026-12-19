@@ -203,12 +203,12 @@ pub(super) async fn delete_other_user_sessions(
 }
 
 pub(super) async fn delete_user_sessions(
-    pool: &PgPool,
+    executor: impl PgExecutor<'_>,
     user_id: IdentityId,
 ) -> Result<u64, sqlx::Error> {
     let result = sqlx::query("DELETE FROM sessions WHERE user_id = $1")
         .bind(user_id)
-        .execute(pool)
+        .execute(executor)
         .await?;
     Ok(result.rows_affected())
 }
