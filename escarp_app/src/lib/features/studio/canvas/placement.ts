@@ -3,6 +3,7 @@
 import {
 	BREAKPOINTS,
 	canonicalizeFrame,
+	mapLayoutContainers,
 	readLayouts,
 	resolveFrame,
 	resolveLayout,
@@ -17,19 +18,26 @@ import {
 import { buildDocumentTree, type DocumentTree } from '#lib/features/documents/tree.ts';
 import type {
 	ArticleDocument,
+	Breakpoint,
 	DocumentNode,
 	Frame,
 	Frames,
 	NodeId
 } from '#lib/features/documents/types.ts';
 import { resolveElement } from '../elements/registry.ts';
-import { boundingRect } from './geometry.ts';
+import { boundingRect, type Rect } from './geometry.ts';
+import type { Size } from './viewport.svelte.ts';
 
 export const PLACEMENT_GAP = 24;
 
 export interface PlacedNode {
 	id: NodeId;
-	height: number;
+	measure: (available: Size) => Size;
+}
+
+export interface InsertionTarget {
+	containerId: NodeId;
+	position?: { breakpoint: Breakpoint; area: Rect };
 }
 
 export interface Insertion {
@@ -42,6 +50,12 @@ export interface Insertion {
 interface Column {
 	x: number;
 	width: number;
+}
+
+interface Container {
+	id: NodeId;
+	node: DocumentNode;
+	members: readonly NodeId[];
 }
 
 interface OccupiedArea {
@@ -61,8 +75,22 @@ function listOwnLayouts(container: DocumentNode): ResolvedLayout[] {
 	});
 }
 
-function listFrames(document: ArticleDocument, tree: DocumentTree, layout: ResolvedLayout) {
-	return tree.order.flatMap((id) => {
+function findContainer(
+	document: ArticleDocument,
+	tree: DocumentTree,
+	id: NodeId | undefined
+): Container | undefined {
+	if (id === undefined || !Object.hasOwn(document.nodes, id)) return undefined;
+	const containers = mapLayoutContainers(document, tree);
+	return {
+		id,
+		node: document.nodes[id],
+		members: tree.order.filter((member) => containers.get(member) === id)
+	};
+}
+
+function listFrames(document: ArticleDocument, container: Container, layout: ResolvedLayout) {
+	return container.members.flatMap((id) => {
 		const node = document.nodes[id];
 		if (!resolveElement(node).placeable) return [];
 		const frame = resolveFrame(node.frames as Frames | undefined, layout);
@@ -84,11 +112,11 @@ function measureOccupiedArea(frames: readonly Frame[]): OccupiedArea | undefined
 
 function resolveColumn(
 	document: ArticleDocument,
-	tree: DocumentTree,
+	container: Container,
 	layout: ResolvedLayout
 ): Column {
-	const frames = listFrames(document, tree, layout);
-	const titleId = tree.root === undefined ? undefined : tree.children.get(tree.root)?.[0];
+	const frames = listFrames(document, container, layout);
+	const [titleId] = container.members;
 	const anchor =
 		frames.find(({ id }) => id === titleId) ?? frames.find(({ node }) => node.type !== 'shape');
 	if (!anchor) {
@@ -98,21 +126,22 @@ function resolveColumn(
 	return { x, width: Math.min(anchor.frame.width, layout.width - x) };
 }
 
-function placeInLayout(
+function placeBelow(
 	document: ArticleDocument,
-	tree: DocumentTree,
+	container: Container,
 	layout: ResolvedLayout,
 	placed: readonly PlacedNode[]
 ): LayoutPlacement {
-	const column = resolveColumn(document, tree, layout);
+	const column = resolveColumn(document, container, layout);
 	const occupied = measureOccupiedArea(
-		listFrames(document, tree, layout).map(({ frame }) => frame)
+		listFrames(document, container, layout).map(({ frame }) => frame)
 	);
 	const frames = new Map<NodeId, Frame>();
 	let y = occupied ? occupied.bottom + PLACEMENT_GAP : column.x;
 	let z = occupied ? occupied.topZ + 1 : 0;
-	for (const { id, height } of placed) {
-		frames.set(id, canonicalizeFrame({ x: column.x, y, width: column.width, height, z }));
+	for (const { id, measure } of placed) {
+		const { width, height } = measure({ width: column.width, height: Infinity });
+		frames.set(id, canonicalizeFrame({ x: column.x, y, width, height, z }));
 		y += height + PLACEMENT_GAP;
 		z += 1;
 	}
@@ -120,6 +149,43 @@ function placeInLayout(
 	if (placedBottom + PLACEMENT_GAP <= layout.height) return { frames, height: layout.height };
 	const margin = occupied ? Math.max(layout.height - occupied.bottom, PLACEMENT_GAP) : column.x;
 	return { frames, height: Math.ceil(placedBottom + margin) };
+}
+
+function keepInside(start: number, size: number, limit: number): number {
+	return Math.max(Math.min(start, limit - size), 0);
+}
+
+function placeWithin(
+	document: ArticleDocument,
+	container: Container,
+	layout: ResolvedLayout,
+	placed: readonly PlacedNode[],
+	area: Rect | undefined
+): LayoutPlacement {
+	const occupied = measureOccupiedArea(
+		listFrames(document, container, layout).map(({ frame }) => frame)
+	);
+	const frames = new Map<NodeId, Frame>();
+	let z = occupied ? occupied.topZ + 1 : 0;
+	let { height } = layout;
+	for (const { id, measure } of placed) {
+		const size = area ?? measure(layout);
+		const x = keepInside(area?.x ?? (layout.width - size.width) / 2, size.width, layout.width);
+		const y = Math.max(area?.y ?? (layout.height - size.height) / 2, 0);
+		frames.set(
+			id,
+			canonicalizeFrame({
+				x: Math.round(x),
+				y: Math.round(y),
+				width: Math.round(Math.min(size.width, layout.width)),
+				height: Math.round(size.height),
+				z
+			})
+		);
+		height = Math.max(height, Math.ceil(y + size.height));
+		z += 1;
+	}
+	return { frames, height };
 }
 
 function attachFrames(
@@ -155,27 +221,36 @@ function growLayouts(
 	return changed ? [setNodeField(containerId, 'layouts', grown)] : [];
 }
 
-export function placeInsertion(document: ArticleDocument, insertion: Insertion): Transaction {
+export function placeInsertion(
+	document: ArticleDocument,
+	insertion: Insertion,
+	target?: InsertionTarget
+): Transaction {
 	const tree = buildDocumentTree(document);
-	const containerId = tree.root;
-	if (containerId === undefined) return { label: insertion.label, operations: [] };
-	const container = document.nodes[containerId];
+	const wanted = findContainer(document, tree, target?.containerId);
+	const container = wanted ?? findContainer(document, tree, tree.root);
+	if (!container) return { label: insertion.label, operations: [] };
+	const position = wanted && target?.position;
 	const placements = new Map(
-		listOwnLayouts(container).map((layout) => [
-			layout,
-			placeInLayout(document, tree, layout, insertion.placed)
-		])
+		listOwnLayouts(container.node).map((layout) => {
+			const area = layout.source === position?.breakpoint ? position.area : undefined;
+			const within = area !== undefined || container.id !== tree.root;
+			const placement = within
+				? placeWithin(document, container, layout, insertion.placed, area)
+				: placeBelow(document, container, layout, insertion.placed);
+			return [layout, placement];
+		})
 	);
-	const children: unknown = container.children;
+	const children: unknown = container.node.children;
 	const insert: InsertNodeOperation = {
 		type: 'insertNode',
-		parentId: containerId,
+		parentId: container.id,
 		index: Array.isArray(children) ? children.length : 0,
 		nodeId: insertion.nodeId,
 		nodes: attachFrames(insertion, placements)
 	};
 	return {
 		label: insertion.label,
-		operations: [insert, ...growLayouts(container, containerId, placements)]
+		operations: [insert, ...growLayouts(container.node, container.id, placements)]
 	};
 }
