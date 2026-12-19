@@ -1,11 +1,11 @@
 <!-- SPDX-License-Identifier: AGPL-3.0-only -->
 <script lang="ts">
-	import { avatarHue, avatarInitial } from './avatar.ts';
+	import { avatarHue, avatarInitial, type AvatarSize } from './avatar.ts';
 
 	interface Props {
 		username: string;
 		displayName: string;
-		size?: 'small' | 'large';
+		size?: AvatarSize;
 	}
 
 	let { username, displayName, size = 'small' }: Props = $props();
@@ -42,5 +42,11 @@
 		inline-size: var(--size-thumbnail);
 		block-size: var(--size-thumbnail);
 		font-size: var(--font-size-2xl);
+	}
+
+	.profile {
+		inline-size: var(--size-profile-avatar);
+		block-size: var(--size-profile-avatar);
+		font-size: var(--font-size-3xl);
 	}
 </style>

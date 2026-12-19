@@ -1,16 +1,29 @@
 <!-- SPDX-License-Identifier: AGPL-3.0-only -->
 <script lang="ts">
 	import { onMount } from 'svelte';
+	import { resolve } from '$app/paths';
 	import Button from '#lib/components/ui/Button.svelte';
 	import TextArea from '#lib/components/ui/TextArea.svelte';
 	import TextField from '#lib/components/ui/TextField.svelte';
+	import type { ApiFailure } from '#lib/api/client.ts';
 	import { getAccountSession } from '#lib/features/auth/account-session.svelte.ts';
 	import { focusFirstInvalidField } from '#lib/features/auth/focus.ts';
 	import FormAlert from '#lib/features/auth/FormAlert.svelte';
-	import DefaultAvatar from '#lib/features/profiles/DefaultAvatar.svelte';
+	import { m } from '#lib/paraglide/messages.js';
 	import { loadProfile, updateProfile, type OwnProfile } from './api.ts';
+	import AvatarField from './AvatarField.svelte';
 	import { describeSettingsFailure, isFailureCode } from './failures.ts';
 	import LoadFailure from './LoadFailure.svelte';
+	import ProfileConflict from './ProfileConflict.svelte';
+	import {
+		createProfileChanges,
+		createProfileDraft,
+		listChangedFields,
+		listConflictingFields,
+		rebaseProfileDraft,
+		type ProfileDraft,
+		type ProfileField
+	} from './profile-draft.ts';
 	import SettingsPanel from './SettingsPanel.svelte';
 	import StatusMessage from './StatusMessage.svelte';
 	import {
@@ -20,28 +33,29 @@
 		validateRequiredDisplayName
 	} from './validation.ts';
 
+	const DISPLAY_NAME_INPUT_LIMIT = 256;
+
 	const session = getAccountSession();
 
-	let saved = $state<OwnProfile | null>(null);
+	let saved = $state.raw<OwnProfile | null>(null);
 	let loadError = $state<string | null>(null);
 	let form = $state<HTMLFormElement>();
-	let displayName = $state('');
-	let biography = $state('');
+	let avatarField = $state<{ focus: () => void }>();
+	let draft = $state<ProfileDraft>({ displayName: '', biography: '', avatar: null });
 	let attempted = $state(false);
 	let saving = $state(false);
-	let serverDisplayNameError = $state<string | null>(null);
-	let serverBiographyError = $state<string | null>(null);
+	let serverErrors = $state<Partial<Record<ProfileField, string>>>({});
 	let failure = $state<string | null>(null);
+	let conflicts = $state.raw<readonly ProfileField[] | null>(null);
 	let confirmation = $state<string | null>(null);
 
-	const username = $derived(session.account?.username ?? '');
 	const displayNameError = $derived(
-		serverDisplayNameError ?? (attempted ? validateRequiredDisplayName(displayName) : null)
+		serverErrors.displayName ?? (attempted ? validateRequiredDisplayName(draft.displayName) : null)
 	);
 	const biographyError = $derived(
-		serverBiographyError ?? (attempted ? validateBiography(biography) : null)
+		serverErrors.biography ?? (attempted ? validateBiography(draft.biography) : null)
 	);
-	const biographyLength = $derived(countGraphemes(biography.trim()));
+	const biographyLength = $derived(countGraphemes(draft.biography.trim()));
 
 	onMount(() => {
 		void load();
@@ -54,19 +68,14 @@
 			loadError = describeSettingsFailure(result.failure);
 			return;
 		}
-		applyProfile(result.value);
-	}
-
-	function applyProfile(profile: OwnProfile) {
-		saved = profile;
-		displayName = profile.displayName;
-		biography = profile.biography;
+		saved = result.value;
+		draft = createProfileDraft(result.value);
 	}
 
 	function clearMessages() {
-		serverDisplayNameError = null;
-		serverBiographyError = null;
+		serverErrors = {};
 		failure = null;
+		conflicts = null;
 		confirmation = null;
 	}
 
@@ -80,90 +89,134 @@
 			await focusFirstInvalidField(form);
 			return;
 		}
-		const changes = {
-			displayName: displayName.trim() === saved.displayName ? undefined : displayName,
-			biography: biography.trim() === saved.biography ? undefined : biography
-		};
-		if (changes.displayName === undefined && changes.biography === undefined) {
-			confirmation = 'Your profile is up to date.';
+		const base = createProfileDraft(saved);
+		const submitted = $state.snapshot(draft);
+		if (listChangedFields(base, submitted).length === 0) {
+			confirmation = m.profile_unchanged();
 			return;
 		}
 
 		saving = true;
-		const result = await updateProfile(changes);
-		saving = false;
-
+		const result = await updateProfile(saved.version, createProfileChanges(base, submitted));
 		if (result.ok) {
-			attempted = false;
-			applyProfile(result.value);
-			if (session.account) {
-				session.signedIn({ ...session.account, displayName: result.value.displayName });
-			}
-			confirmation = 'Your profile was saved.';
-			return;
-		}
-		if (isFailureCode(result.failure, 'invalid_display_name')) {
-			serverDisplayNameError = 'This display name is not allowed. Remove special characters.';
-		} else if (isFailureCode(result.failure, 'invalid_biography')) {
-			serverBiographyError = 'This biography is not allowed. Remove special characters.';
+			applySavedProfile(result.value, submitted);
+		} else if (isFailureCode(result.failure, 'profile_conflict')) {
+			await loadConflictingProfile(base);
 		} else {
-			failure = describeSettingsFailure(result.failure);
+			await showFailure(result.failure);
+		}
+		saving = false;
+	}
+
+	function applySavedProfile(profile: OwnProfile, submitted: ProfileDraft) {
+		attempted = false;
+		draft = rebaseProfileDraft(draft, submitted, createProfileDraft(profile));
+		saved = profile;
+		if (session.account) {
+			session.signedIn({ ...session.account, displayName: profile.displayName });
+		}
+		confirmation = m.profile_saved();
+	}
+
+	async function loadConflictingProfile(base: ProfileDraft) {
+		const result = await loadProfile();
+		if (!result.ok) {
+			failure = m.profile_conflict_reload_failed();
 			return;
 		}
-		await focusFirstInvalidField(form);
+		const latest = createProfileDraft(result.value);
+		conflicts = listConflictingFields(draft, base, latest);
+		draft = rebaseProfileDraft(draft, base, latest);
+		saved = result.value;
+	}
+
+	async function showFailure(cause: ApiFailure) {
+		const code = cause.kind === 'error' ? cause.code : null;
+		switch (code) {
+			case 'invalid_display_name':
+				serverErrors = { displayName: m.profile_display_name_not_allowed() };
+				break;
+			case 'invalid_biography':
+				serverErrors = { biography: m.profile_biography_not_allowed() };
+				break;
+			case 'unavailable_media':
+				serverErrors = { avatar: m.profile_avatar_unavailable() };
+				break;
+			case 'media_not_ready':
+				serverErrors = { avatar: m.profile_avatar_not_ready() };
+				break;
+			case 'media_not_released':
+				serverErrors = { avatar: m.profile_avatar_not_released() };
+				break;
+			default:
+				failure = describeSettingsFailure(cause);
+				return;
+		}
+		if (serverErrors.avatar) avatarField?.focus();
+		else await focusFirstInvalidField(form);
+	}
+
+	function discardChanges() {
+		if (saved === null) return;
+		draft = createProfileDraft(saved);
+		attempted = false;
+		clearMessages();
+		form?.querySelector('input')?.focus();
 	}
 </script>
 
-<SettingsPanel
-	title="Profile"
-	description="Your display name and biography are public and appear wherever you contribute."
->
+<SettingsPanel title={m.profile_settings_title()} description={m.profile_settings_description()}>
 	{#if loadError}
-		<LoadFailure title="Your profile could not be loaded" message={loadError} onretry={load} />
+		<LoadFailure title={m.profile_settings_load_failed()} message={loadError} onretry={load} />
 	{:else if saved === null}
-		<p class="loading" role="status">Loading your profile…</p>
+		<p class="loading" role="status">{m.profile_settings_loading()}</p>
 	{:else}
-		<div class="identity">
-			<DefaultAvatar {username} displayName={displayName || saved.displayName} size="large" />
-			<div class="identity-text">
-				<p class="identity-name">{displayName.trim() || saved.displayName}</p>
-				<p class="identity-username">@{username}</p>
-			</div>
-		</div>
-		<p class="avatar-note">
-			Your avatar is generated from your name. Uploading a profile picture is not available yet.
+		<p class="public-link">
+			<a href={resolve('/@[username]', { username: saved.username })}>{m.profile_view_public()}</a>
+			<span class="username">@{saved.username}</span>
 		</p>
 
 		<form method="post" novalidate aria-busy={saving} bind:this={form} onsubmit={submit}>
 			{#if failure}
-				<FormAlert title="Your profile was not saved" message={failure} />
+				<FormAlert title={m.profile_save_failed()} message={failure} />
+			{/if}
+			{#if conflicts}
+				<ProfileConflict {conflicts} current={saved} ondiscard={discardChanges} />
 			{/if}
 			<StatusMessage message={confirmation} />
 
+			<AvatarField
+				bind:this={avatarField}
+				username={saved.username}
+				displayName={draft.displayName.trim() || saved.displayName}
+				bind:avatar={draft.avatar}
+				error={serverErrors.avatar ?? null}
+				onchange={() => (serverErrors.avatar = undefined)}
+			/>
 			<TextField
-				label="Display name"
+				label={m.profile_display_name_label()}
 				name="display_name"
-				bind:value={displayName}
-				oninput={() => (serverDisplayNameError = null)}
+				bind:value={draft.displayName}
+				oninput={() => (serverErrors.displayName = undefined)}
 				error={displayNameError ?? undefined}
-				hint="Shown next to your contributions. Up to 64 characters."
+				hint={m.profile_display_name_hint()}
 				autocomplete="nickname"
-				maxlength={256}
+				maxlength={DISPLAY_NAME_INPUT_LIMIT}
 				required
 			/>
 			<TextArea
-				label="Biography"
+				label={m.profile_biography_label()}
 				name="biography"
-				bind:value={biography}
-				oninput={() => (serverBiographyError = null)}
+				bind:value={draft.biography}
+				oninput={() => (serverErrors.biography = undefined)}
 				error={biographyError ?? undefined}
-				hint={`Plain text, up to ${BIOGRAPHY_MAX_LENGTH} characters. ${biographyLength} of ${BIOGRAPHY_MAX_LENGTH} used.`}
+				hint={m.profile_biography_hint({ limit: BIOGRAPHY_MAX_LENGTH, used: biographyLength })}
 				rows={4}
 			/>
 
 			<div class="actions">
 				<Button type="submit" variant="primary" pending={saving}>
-					{saving ? 'Saving…' : 'Save profile'}
+					{saving ? m.profile_saving() : m.profile_save()}
 				</Button>
 			</div>
 		</form>
@@ -172,34 +225,20 @@
 
 <style>
 	.loading,
-	.avatar-note {
+	.username {
 		color: var(--color-text-muted);
+	}
+
+	.loading,
+	.public-link {
 		font-size: var(--font-size-sm);
 	}
 
-	.identity {
+	.public-link {
 		display: flex;
-		align-items: center;
-		gap: var(--space-4);
-	}
-
-	.identity-text {
-		display: grid;
-		min-inline-size: 0;
-	}
-
-	.identity-name {
-		font-size: var(--font-size-lg);
-		font-weight: var(--font-weight-semibold);
+		flex-wrap: wrap;
+		gap: var(--space-1) var(--space-3);
 		overflow-wrap: anywhere;
-	}
-
-	.identity-username {
-		color: var(--color-text-muted);
-	}
-
-	.avatar-note {
-		margin-block-start: calc(-1 * var(--space-3));
 	}
 
 	form {
