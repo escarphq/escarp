@@ -21,6 +21,7 @@
 		</Notice>
 	{:else}
 		<SignInForm />
+		<p><a href={resolve('/forgot-password')}>Forgot your password?</a></p>
 	{/if}
 
 	{#snippet aside()}

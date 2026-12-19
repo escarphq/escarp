@@ -20,6 +20,11 @@ export interface VerificationEmailRequest {
 	email: string;
 }
 
+export interface PasswordResetConfirmation {
+	token: string;
+	newPassword: string;
+}
+
 export interface SignInRequest {
 	identifier: string;
 	password: string;
@@ -110,6 +115,17 @@ export function requestVerificationEmail(request: VerificationEmailRequest): Pro
 	return postApiJson('/api/v1/auth/email-verification/resend', {
 		username: request.username,
 		email: request.email
+	});
+}
+
+export function requestPasswordReset(email: string): Promise<ApiResult> {
+	return postApiJson('/api/v1/auth/password-reset/request', { email });
+}
+
+export function confirmPasswordReset(confirmation: PasswordResetConfirmation): Promise<ApiResult> {
+	return postApiJson('/api/v1/auth/password-reset/confirm', {
+		token: confirmation.token,
+		new_password: confirmation.newPassword
 	});
 }
 
