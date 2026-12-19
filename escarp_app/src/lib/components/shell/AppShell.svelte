@@ -1,6 +1,7 @@
 <!-- SPDX-License-Identifier: AGPL-3.0-only -->
 <script lang="ts">
 	import type { Snippet } from 'svelte';
+	import { m } from '#lib/paraglide/messages.js';
 	import SiteFooter from './SiteFooter.svelte';
 	import SiteHeader from './SiteHeader.svelte';
 
@@ -11,7 +12,7 @@
 	let { children }: Props = $props();
 </script>
 
-<a class="skip-link visually-hidden" href="#main-content">Skip to content</a>
+<a class="skip-link visually-hidden" href="#main-content">{m.shell_skip_to_content()}</a>
 
 <div class="shell">
 	<SiteHeader />

@@ -6,6 +6,7 @@
 	import Wordmark from '#lib/components/ui/Wordmark.svelte';
 	import { HELP_MESSAGES } from '#lib/features/help/messages.ts';
 	import SearchForm from '#lib/features/search/SearchForm.svelte';
+	import { m } from '#lib/paraglide/messages.js';
 	import AccountLinks from './AccountLinks.svelte';
 	import IconButton from './IconButton.svelte';
 	import MobileNavigation from './MobileNavigation.svelte';
@@ -38,11 +39,11 @@
 <header class="site-header">
 	<div class="inner">
 		{#if !isHome}
-			<a class="brand" href={resolve('/')} aria-label="Escarp home">
+			<a class="brand" href={resolve('/')} aria-label={m.navigation_home()}>
 				<Wordmark aria-hidden="true" />
 			</a>
 		{/if}
-		<nav class="primary-navigation" aria-label="Main">
+		<nav class="primary-navigation" aria-label={m.navigation_main()}>
 			<NavigationList />
 		</nav>
 		<div class="tools">
@@ -52,10 +53,14 @@
 						variant="compact"
 						action={searchAction}
 						label={searchLabel}
-						landmarkLabel={searchLabel ?? 'Global search'}
+						landmarkLabel={searchLabel ?? m.navigation_global_search()}
 					/>
 				</div>
-				<a class="search-link" href={resolve(searchAction)} aria-label={searchLabel ?? 'Search'}>
+				<a
+					class="search-link"
+					href={resolve(searchAction)}
+					aria-label={searchLabel ?? m.navigation_search()}
+				>
 					<Search aria-hidden="true" />
 				</a>
 			{/if}
@@ -64,7 +69,7 @@
 			</div>
 			<IconButton
 				class="menu-button"
-				label="Open menu"
+				label={m.navigation_open_menu()}
 				aria-expanded={drawerOpen}
 				aria-controls={drawerId}
 				onclick={() => (drawerOpen = true)}

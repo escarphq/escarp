@@ -22,7 +22,7 @@
 				aria-current={active ? 'page' : undefined}
 				data-sveltekit-preload-data={item.preloadData}
 			>
-				{item.label}
+				{item.label()}
 			</a>
 		</li>
 	{/each}
