@@ -1,0 +1,81 @@
+{
+	"schema": 1,
+	"root": "0198f2c0-0000-7000-8000-000000000001",
+	"nodes": {
+		"0198f2c0-0000-7000-8000-000000000001": {
+			"type": "article",
+			"children": [
+				"0198f2c0-0000-7000-8000-000000000002",
+				"0198f2c0-0000-7000-8000-000000000003",
+				"0198f2c0-0000-7000-8000-000000000004",
+				"0198f2c0-0000-7000-8000-000000000005"
+			],
+			"layouts": { "wide": { "mode": "free", "width": 1200, "height": 600 } }
+		},
+		"0198f2c0-0000-7000-8000-000000000002": {
+			"type": "heading",
+			"content": [{ "type": "text", "text": "Leaf shapes" }],
+			"frames": { "wide": { "x": 80, "y": 60, "width": 600, "height": 72, "z": 1 } }
+		},
+		"0198f2c0-0000-7000-8000-000000000003": {
+			"type": "path",
+			"width": 320,
+			"height": 12,
+			"points": [
+				{ "x": 0, "y": 6, "out": { "x": 80, "y": -12 } },
+				{ "x": 320, "y": 6, "in": { "x": -80, "y": 12 } }
+			],
+			"stroke": { "color": "#c2410c", "width": 4 },
+			"frames": { "wide": { "x": 80, "y": 140, "width": 320, "height": 12, "z": 0 } }
+		},
+		"0198f2c0-0000-7000-8000-000000000004": {
+			"type": "path",
+			"width": 200,
+			"height": 120,
+			"points": [
+				{ "x": 0, "y": 60, "out": { "x": 40, "y": -80 } },
+				{ "x": 200, "y": 60, "in": { "x": -60, "y": -80 }, "out": { "x": -60, "y": 80 } },
+				{ "x": 0, "y": 60, "in": { "x": 40, "y": 80 } }
+			],
+			"closed": true,
+			"fill": "#4d7c0f80",
+			"stroke": { "color": "#365314", "width": 2.5 },
+			"alt": "Outline of an elliptic leaf",
+			"frames": {
+				"wide": { "x": 80, "y": 200, "width": 300, "height": 180, "rotation": -15, "z": 2 }
+			}
+		},
+		"0198f2c0-0000-7000-8000-000000000005": {
+			"type": "group",
+			"children": ["0198f2c0-0000-7000-8000-000000000006", "0198f2c0-0000-7000-8000-000000000007"],
+			"layouts": {
+				"wide": { "mode": "auto", "direction": "row", "gap": 16, "padding": 0, "align": "center" }
+			},
+			"frames": { "wide": { "x": 480, "y": 200, "width": 560, "height": 120, "z": 0 } }
+		},
+		"0198f2c0-0000-7000-8000-000000000006": {
+			"type": "path",
+			"width": 48,
+			"height": 48,
+			"points": [
+				{ "x": 8, "y": 24 },
+				{ "x": 40, "y": 24 },
+				{ "x": 28, "y": 12 },
+				{ "x": 40, "y": 24 },
+				{ "x": 28, "y": 36 }
+			],
+			"stroke": { "color": "#1c1917", "width": 3 }
+		},
+		"0198f2c0-0000-7000-8000-000000000007": {
+			"type": "text",
+			"blocks": [
+				{
+					"id": "0198f2c0-0000-7000-8000-000000000008",
+					"type": "paragraph",
+					"content": [{ "type": "text", "text": "Elliptic leaves are widest in the middle." }]
+				}
+			]
+		}
+	},
+	"sources": {}
+}

@@ -176,6 +176,35 @@ export interface ShapeNode extends UnknownFields {
 	frames?: Frames;
 }
 
+export interface PathHandle extends UnknownFields {
+	x: number;
+	y: number;
+}
+
+export interface PathPoint extends UnknownFields {
+	x: number;
+	y: number;
+	in?: PathHandle;
+	out?: PathHandle;
+}
+
+export interface Stroke extends UnknownFields {
+	color: string;
+	width: number;
+}
+
+export interface PathNode extends UnknownFields {
+	type: 'path';
+	width: number;
+	height: number;
+	points: PathPoint[];
+	closed?: boolean;
+	fill?: string;
+	stroke?: Stroke;
+	alt?: string;
+	frames?: Frames;
+}
+
 export type KnownNode =
 	| ArticleNode
 	| SectionNode
@@ -184,11 +213,12 @@ export type KnownNode =
 	| TextNode
 	| FigureNode
 	| FactsNode
-	| ShapeNode;
+	| ShapeNode
+	| PathNode;
 
 export type KnownNodeType = KnownNode['type'];
 
-export type PlaceableNode = GroupNode | HeadingNode | TextNode | FigureNode | FactsNode | ShapeNode;
+export type PlaceableNode = Exclude<KnownNode, ArticleNode | SectionNode>;
 
 export interface UnknownNode extends UnknownFields {
 	type: string;
