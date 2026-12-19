@@ -1,0 +1,203 @@
+{
+	"slug": "what-is-escarp",
+	"category": "getting-started",
+	"related": ["create-an-account", "read-and-navigate-articles"],
+	"updated_at": "2026-12-19T00:00:00Z",
+	"document": {
+		"schema": 1,
+		"root": "01a28e00-0001-762a-80ec-9383d9661a51",
+		"nodes": {
+			"01a28e00-0001-762a-80ec-9383d9661a51": {
+				"children": [
+					"01a28e00-0002-7448-91d9-c96408bae0b6",
+					"01a28e00-0004-777b-bf1c-2686b0100019",
+					"01a28e00-0005-7414-b9d8-7c0b6366f6f5",
+					"01a28e00-0009-7f78-b810-67974cdf5a2a",
+					"01a28e00-000e-7f11-99ec-b8a6bbdede0b"
+				],
+				"type": "article"
+			},
+			"01a28e00-0002-7448-91d9-c96408bae0b6": {
+				"content": [
+					{
+						"text": "Was Escarp ist",
+						"type": "text"
+					}
+				],
+				"type": "heading"
+			},
+			"01a28e00-0004-777b-bf1c-2686b0100019": {
+				"blocks": [
+					{
+						"content": [
+							{
+								"text": "Escarp ist eine unabhängige, quelloffene Enzyklopädie für jedes Thema, das sich dokumentieren lässt.",
+								"type": "text"
+							}
+						],
+						"id": "01a28e00-0003-749a-ba67-a8897257d17d",
+						"type": "paragraph"
+					}
+				],
+				"type": "text"
+			},
+			"01a28e00-0005-7414-b9d8-7c0b6366f6f5": {
+				"children": [
+					"01a28e00-0006-7e3b-9a75-3338c37832bf",
+					"01a28e00-0008-7490-9319-f8b92cfec6d7"
+				],
+				"type": "section"
+			},
+			"01a28e00-0006-7e3b-9a75-3338c37832bf": {
+				"content": [
+					{
+						"text": "Was hierher gehört",
+						"type": "text"
+					}
+				],
+				"type": "heading"
+			},
+			"01a28e00-0008-7490-9319-f8b92cfec6d7": {
+				"blocks": [
+					{
+						"content": [
+							{
+								"text": "Escarp fragt nicht, ob ein Thema relevant genug ist, sondern nur, ob es sich zutreffend beschreiben und mit Quellen belegen lässt. Es spielt keine Rolle, ob ein Thema beliebt, kommerziell erfolgreich oder weithin bekannt ist.",
+								"type": "text"
+							}
+						],
+						"id": "01a28e00-0007-7d10-a234-208c0455af58",
+						"type": "paragraph"
+					}
+				],
+				"type": "text"
+			},
+			"01a28e00-0009-7f78-b810-67974cdf5a2a": {
+				"children": [
+					"01a28e00-000a-7430-9dab-cf5dc433f68c",
+					"01a28e00-000d-70a0-9989-912499c66096"
+				],
+				"type": "section"
+			},
+			"01a28e00-000a-7430-9dab-cf5dc433f68c": {
+				"content": [
+					{
+						"text": "Lesen und mitmachen",
+						"type": "text"
+					}
+				],
+				"type": "heading"
+			},
+			"01a28e00-000d-70a0-9989-912499c66096": {
+				"blocks": [
+					{
+						"content": [
+							{
+								"text": "Zum Lesen brauchst du kein Konto, und es gibt keine Werbung.",
+								"type": "text"
+							}
+						],
+						"id": "01a28e00-000b-7967-9452-23a0357d63e1",
+						"type": "paragraph"
+					},
+					{
+						"content": [
+							{
+								"text": "Bearbeitungen werden sofort veröffentlicht. Jede veröffentlichte Version bleibt in der Versionsgeschichte, sodass du immer sehen kannst, wie sich ein Artikel verändert hat.",
+								"type": "text"
+							}
+						],
+						"id": "01a28e00-000c-7875-a648-edd2250c727b",
+						"type": "paragraph"
+					}
+				],
+				"type": "text"
+			},
+			"01a28e00-000e-7f11-99ec-b8a6bbdede0b": {
+				"children": [
+					"01a28e00-000f-75ef-ae0c-fb0a50482b92",
+					"01a28e00-0016-7980-a766-1a85e6d504d7"
+				],
+				"type": "section"
+			},
+			"01a28e00-000f-75ef-ae0c-fb0a50482b92": {
+				"content": [
+					{
+						"text": "Was du heute tun kannst",
+						"type": "text"
+					}
+				],
+				"type": "heading"
+			},
+			"01a28e00-0016-7980-a766-1a85e6d504d7": {
+				"blocks": [
+					{
+						"content": [
+							{
+								"text": "Escarp ist in einer frühen Entwicklungsphase. In der Webanwendung kannst du derzeit:",
+								"type": "text"
+							}
+						],
+						"id": "01a28e00-0010-7980-8cde-ca9afc7c8edf",
+						"type": "paragraph"
+					},
+					{
+						"id": "01a28e00-0011-7603-83b1-239c5a2e4843",
+						"items": [
+							{
+								"content": [
+									{
+										"text": "veröffentlichte Artikel und ihre Versionsgeschichte lesen,",
+										"type": "text"
+									}
+								],
+								"id": "01a28e00-0012-7c0a-a1dd-91a91e21e4c2"
+							},
+							{
+								"content": [
+									{
+										"text": "die Titel und Texte aller Artikel durchsuchen,",
+										"type": "text"
+									}
+								],
+								"id": "01a28e00-00ba-7fb1-a507-4628e6cb63f2"
+							},
+							{
+								"content": [
+									{
+										"text": "einen zufälligen Artikel oder die zuletzt aktualisierten öffnen,",
+										"type": "text"
+									}
+								],
+								"id": "01a28e00-0013-705f-ac1c-e44a246f176b"
+							},
+							{
+								"content": [
+									{
+										"text": "ein Konto erstellen und in den Einstellungen verwalten.",
+										"type": "text"
+									}
+								],
+								"id": "01a28e00-0014-7719-ae4d-94ffb32c9c94"
+							}
+						],
+						"ordered": false,
+						"type": "list"
+					},
+					{
+						"content": [
+							{
+								"text": "Artikel im Browser zu schreiben ist noch nicht möglich.",
+								"type": "text"
+							}
+						],
+						"id": "01a28e00-0015-704b-ad8b-827147dd2f41",
+						"type": "paragraph"
+					}
+				],
+				"type": "text"
+			}
+		},
+		"sources": {}
+	}
+}

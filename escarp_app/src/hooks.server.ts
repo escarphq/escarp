@@ -1,8 +1,10 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 
+import type { RequestEvent } from '@sveltejs/kit';
 import type { Handle, HandleFetch } from '@sveltejs/kit/hooks';
 import { ESCARP_API_URL } from '$app/env/private';
-import { getTextDirection } from '#lib/paraglide/runtime.js';
+import { findPathLocale } from '#lib/i18n/path-locale.ts';
+import { cookieName, getTextDirection } from '#lib/paraglide/runtime.js';
 import { paraglideMiddleware } from '#lib/paraglide/server.js';
 
 const LANGUAGE_PLACEHOLDER = '%escarp.lang%';
@@ -17,7 +19,7 @@ const retainedAbortChains = new Set<readonly Request[]>();
 const SERIALIZED_API_HEADERS: ReadonlySet<string> = new Set(['content-type', 'retry-after']);
 
 export const handle: Handle = ({ event, resolve }) =>
-	paraglideMiddleware(event.request, ({ locale }) =>
+	paraglideMiddleware(createLocaleRequest(event), ({ locale }) =>
 		resolve(event, {
 			filterSerializedResponseHeaders: (name) => SERIALIZED_API_HEADERS.has(name),
 			transformPageChunk: ({ html }) =>
@@ -26,6 +28,12 @@ export const handle: Handle = ({ event, resolve }) =>
 					.replace(TEXT_DIRECTION_PLACEHOLDER, getTextDirection(locale))
 		})
 	);
+
+function createLocaleRequest({ request, url }: RequestEvent): Request {
+	const pathLocale = findPathLocale(url.pathname);
+	if (pathLocale === undefined) return request;
+	return new Request(url, { headers: { cookie: `${cookieName}=${pathLocale}` } });
+}
 
 export const handleFetch: HandleFetch = async ({ event, request, fetch }) => {
 	const url = new URL(request.url);

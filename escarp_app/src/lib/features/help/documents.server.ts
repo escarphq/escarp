@@ -4,6 +4,7 @@ import { describeArticle } from '#lib/features/articles/metadata.ts';
 import { findArticleTitle } from '#lib/features/documents/headings.ts';
 import { buildDocumentTree } from '#lib/features/documents/tree.ts';
 import type { ArticleDocument } from '#lib/features/documents/types.ts';
+import { getLocale, type Locale } from '#lib/paraglide/runtime.js';
 import { HELP_CATEGORY_SLUGS, POLICIES_CATEGORY, type HelpCategorySlug } from './categories.ts';
 import { findMatchingDocuments } from './search.ts';
 import type { HelpDocument, HelpEntry, HelpTopic } from './types.ts';
@@ -29,10 +30,10 @@ type StoredDocument = HelpEntry & {
 	relatedSlugs: string[];
 };
 
-const articleModules = import.meta.glob<HelpArticleRecord>('./content/articles/*.json', {
+const articleModules = import.meta.glob<HelpArticleRecord>('./content/*/articles/*.json', {
 	import: 'default'
 });
-const policyModules = import.meta.glob<PolicyRecord>('./content/policies/*.json', {
+const policyModules = import.meta.glob<PolicyRecord>('./content/*/policies/*.json', {
 	import: 'default'
 });
 
@@ -63,20 +64,25 @@ export async function findHelpDocument(
 }
 
 export async function searchHelp(query: string): Promise<HelpEntry[]> {
-	return findMatchingDocuments(await loadDocuments(), query).map(toEntry);
+	return findMatchingDocuments(await loadDocuments(), query, getLocale()).map(toEntry);
 }
 
 async function loadDocuments(): Promise<StoredDocument[]> {
+	const locale = getLocale();
 	const [articles, policies] = await Promise.all([
-		loadRecords(articleModules),
-		loadRecords(policyModules)
+		loadRecords(articleModules, locale),
+		loadRecords(policyModules, locale)
 	]);
 	const documents = [...articles.map(readArticleRecord), ...policies.map(readPolicyRecord)];
-	return documents.sort((first, second) => first.title.localeCompare(second.title, 'en'));
+	return documents.sort((first, second) => first.title.localeCompare(second.title, locale));
 }
 
-function loadRecords<T>(modules: Record<string, () => Promise<T>>): Promise<T[]> {
-	return Promise.all(Object.values(modules).map((load) => load()));
+function loadRecords<T>(modules: Record<string, () => Promise<T>>, locale: Locale): Promise<T[]> {
+	return Promise.all(
+		Object.entries(modules)
+			.filter(([path]) => path.startsWith(`./content/${locale}/`))
+			.map(([, load]) => load())
+	);
 }
 
 function readArticleRecord(record: HelpArticleRecord): StoredDocument {

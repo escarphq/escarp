@@ -4,11 +4,13 @@
 	import '#lib/styles/tokens.css';
 	import '#lib/styles/base.css';
 	import { onMount } from 'svelte';
+	import { onNavigate } from '$app/navigation';
 	import { page } from '$app/state';
 	import faviconPng from '#lib/assets/favicon-32.png';
 	import favicon from '#lib/assets/favicon.svg';
 	import AppShell from '#lib/components/shell/AppShell.svelte';
 	import { AccountSession, setAccountSession } from '#lib/features/auth/account-session.svelte.ts';
+	import { loadPageInOtherLocale, reloadRestoredPage } from '#lib/i18n/locale-navigation.ts';
 	import { ThemePreferenceState, setThemePreference } from '#lib/styles/theme-preference.svelte.ts';
 	import type { LayoutProps } from './$types';
 
@@ -16,6 +18,8 @@
 
 	const accountSession = setAccountSession(new AccountSession());
 	const themePreference = setThemePreference(new ThemePreferenceState());
+
+	onNavigate(loadPageInOtherLocale);
 
 	onMount(() => {
 		themePreference.load();
@@ -28,6 +32,8 @@
 		page.error === null && (page.route.id?.startsWith(STUDIO_ROUTE_PREFIX) ?? false)
 	);
 </script>
+
+<svelte:window onpageshow={reloadRestoredPage} />
 
 <svelte:head>
 	<link rel="icon" href={faviconPng} sizes="32x32" type="image/png" />

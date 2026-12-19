@@ -1,23 +1,21 @@
 <!-- SPDX-License-Identifier: AGPL-3.0-only -->
 <script lang="ts">
-	import { resolve } from '$app/paths';
 	import { page } from '$app/state';
 	import HelpPage from '#lib/features/help/HelpPage.svelte';
-	import { HELP_MESSAGES } from '#lib/features/help/messages.ts';
-
-	const MESSAGES = HELP_MESSAGES.errors;
+	import { resolveHelpHomePath, resolveHelpSearchPath } from '#lib/features/help/links.ts';
+	import { m } from '#lib/paraglide/messages.js';
 
 	const notFound = $derived(page.status === 404);
-	const heading = $derived(notFound ? MESSAGES.notFoundTitle : MESSAGES.unexpectedTitle);
+	const heading = $derived(notFound ? m.help_not_found_title() : m.error_page_generic_title());
 </script>
 
 <HelpPage title={heading} indexable={false}>
 	<div class="error">
 		<h1>{heading}</h1>
-		<p>{notFound ? MESSAGES.notFoundText : MESSAGES.unexpectedText}</p>
+		<p>{notFound ? m.help_not_found_text() : m.error_page_generic_text()}</p>
 		<p class="links">
-			<a href={resolve('/help')}>{MESSAGES.goToHelp}</a>
-			<a href={resolve('/help/search')}>{HELP_MESSAGES.search.label}</a>
+			<a href={resolveHelpHomePath()}>{m.help_go_to()}</a>
+			<a href={resolveHelpSearchPath()}>{m.help_search()}</a>
 		</p>
 	</div>
 </HelpPage>

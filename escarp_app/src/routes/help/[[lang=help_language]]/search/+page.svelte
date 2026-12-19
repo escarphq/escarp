@@ -1,35 +1,36 @@
 <!-- SPDX-License-Identifier: AGPL-3.0-only -->
 <script lang="ts">
-	import { resolve } from '$app/paths';
 	import HelpEntryList from '#lib/features/help/HelpEntryList.svelte';
 	import HelpPage from '#lib/features/help/HelpPage.svelte';
-	import { HELP_MESSAGES } from '#lib/features/help/messages.ts';
+	import { resolveHelpHomePath, resolveHelpSearchPath } from '#lib/features/help/links.ts';
 	import SearchForm from '#lib/features/search/SearchForm.svelte';
+	import { m } from '#lib/paraglide/messages.js';
 	import type { PageProps } from './$types';
-
-	const MESSAGES = HELP_MESSAGES.search;
 
 	let { data }: PageProps = $props();
 </script>
 
-<HelpPage title={MESSAGES.documentTitle(data.query)} indexable={false}>
+<HelpPage
+	title={data.query ? m.search_page_title({ query: data.query }) : m.search_title()}
+	indexable={false}
+>
 	<div class="search-page">
-		<h1>{MESSAGES.label}</h1>
+		<h1>{m.help_search()}</h1>
 		<SearchForm
 			variant="prominent"
-			action="/help/search"
-			label={MESSAGES.label}
+			action={resolveHelpSearchPath()}
+			label={m.help_search()}
 			value={data.query}
 		/>
 		{#if data.results.length > 0}
-			<h2>{MESSAGES.resultCount(data.results.length, data.query)}</h2>
+			<h2>{m.help_search_results({ count: data.results.length, query: data.query })}</h2>
 			<HelpEntryList entries={data.results} showCategory />
 		{:else}
 			{#if data.query}
-				<h2>{MESSAGES.noResults(data.query)}</h2>
+				<h2>{m.search_no_results({ query: data.query })}</h2>
 			{/if}
-			<p>{data.query ? MESSAGES.noResultsHint : MESSAGES.emptyQuery}</p>
-			<p><a href={resolve('/help')}>{MESSAGES.browseTopics}</a></p>
+			<p>{data.query ? m.help_search_hint() : m.help_search_empty()}</p>
+			<p><a href={resolveHelpHomePath()}>{m.help_search_browse()}</a></p>
 		{/if}
 	</div>
 </HelpPage>

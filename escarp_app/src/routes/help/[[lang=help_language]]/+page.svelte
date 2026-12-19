@@ -2,17 +2,18 @@
 <script lang="ts">
 	import HelpPage from '#lib/features/help/HelpPage.svelte';
 	import HelpTopicIndex from '#lib/features/help/HelpTopicIndex.svelte';
-	import { HELP_MESSAGES } from '#lib/features/help/messages.ts';
+	import { resolveHelpSearchPath } from '#lib/features/help/links.ts';
 	import SearchForm from '#lib/features/search/SearchForm.svelte';
+	import { m } from '#lib/paraglide/messages.js';
 	import type { PageProps } from './$types';
 
 	let { data }: PageProps = $props();
 </script>
 
-<HelpPage description={HELP_MESSAGES.description}>
+<HelpPage description={m.help_description()}>
 	<div class="intro">
-		<h1>{HELP_MESSAGES.home.heading}</h1>
-		<SearchForm variant="prominent" action="/help/search" label={HELP_MESSAGES.search.label} />
+		<h1>{m.help_heading()}</h1>
+		<SearchForm variant="prominent" action={resolveHelpSearchPath()} label={m.help_search()} />
 	</div>
 	<HelpTopicIndex topics={data.topics} />
 </HelpPage>

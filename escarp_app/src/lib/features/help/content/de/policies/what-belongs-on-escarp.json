@@ -1,0 +1,139 @@
+{
+	"slug": "what-belongs-on-escarp",
+	"status": "draft",
+	"updated_at": "2026-12-18T00:00:00Z",
+	"document": {
+		"schema": 1,
+		"root": "01a28e00-0098-7a6a-9f61-33fc6b7e1517",
+		"nodes": {
+			"01a28e00-0098-7a6a-9f61-33fc6b7e1517": {
+				"children": [
+					"01a28e00-0099-7ca8-8ec0-938dcd0e8af4",
+					"01a28e00-009b-7e89-9c36-705a7ffb0053",
+					"01a28e00-009c-7ee9-bb0a-0dea6eb4d4a6",
+					"01a28e00-00a0-7338-9617-c665f2127573",
+					"01a28e00-00a4-7b90-87dc-4d8f6d360dc8"
+				],
+				"type": "article"
+			},
+			"01a28e00-0099-7ca8-8ec0-938dcd0e8af4": {
+				"content": [
+					{
+						"text": "Was auf Escarp gehört",
+						"type": "text"
+					}
+				],
+				"type": "heading"
+			},
+			"01a28e00-009b-7e89-9c36-705a7ffb0053": {
+				"blocks": [
+					{
+						"content": [
+							{
+								"text": "Escarp hat Platz für jedes Thema, das sich dokumentieren lässt, ob es nun weithin bekannt ist oder nicht.",
+								"type": "text"
+							}
+						],
+						"id": "01a28e00-009a-7443-b8bf-6a6a1d4e1ba5",
+						"type": "paragraph"
+					}
+				],
+				"type": "text"
+			},
+			"01a28e00-009c-7ee9-bb0a-0dea6eb4d4a6": {
+				"children": [
+					"01a28e00-009d-7cfb-817f-75cdb377b6d2",
+					"01a28e00-009f-74ac-85e3-e41605b25675"
+				],
+				"type": "section"
+			},
+			"01a28e00-009d-7cfb-817f-75cdb377b6d2": {
+				"content": [
+					{
+						"text": "Dokumentierbare Themen",
+						"type": "text"
+					}
+				],
+				"type": "heading"
+			},
+			"01a28e00-009f-74ac-85e3-e41605b25675": {
+				"blocks": [
+					{
+						"content": [
+							{
+								"text": "Ein Thema muss nicht relevant, beliebt oder kommerziell erfolgreich sein. Es muss sich zutreffend beschreiben lassen.",
+								"type": "text"
+							}
+						],
+						"id": "01a28e00-009e-76ea-b2b4-2fb170565583",
+						"type": "paragraph"
+					}
+				],
+				"type": "text"
+			},
+			"01a28e00-00a0-7338-9617-c665f2127573": {
+				"children": [
+					"01a28e00-00a1-7620-b86d-2a99a7e9af31",
+					"01a28e00-00a3-7493-b251-2ea45058d17d"
+				],
+				"type": "section"
+			},
+			"01a28e00-00a1-7620-b86d-2a99a7e9af31": {
+				"content": [
+					{
+						"text": "Quellen",
+						"type": "text"
+					}
+				],
+				"type": "heading"
+			},
+			"01a28e00-00a3-7493-b251-2ea45058d17d": {
+				"blocks": [
+					{
+						"content": [
+							{
+								"text": "Aussagen müssen mit Quellen belegt sein, damit sie sich überprüfen lassen.",
+								"type": "text"
+							}
+						],
+						"id": "01a28e00-00a2-7ff6-a046-d92613318eb8",
+						"type": "paragraph"
+					}
+				],
+				"type": "text"
+			},
+			"01a28e00-00a4-7b90-87dc-4d8f6d360dc8": {
+				"children": [
+					"01a28e00-00a5-7a00-8f5b-6b716beb3814",
+					"01a28e00-00a7-7b4f-a2e6-1a95d9c57594"
+				],
+				"type": "section"
+			},
+			"01a28e00-00a5-7a00-8f5b-6b716beb3814": {
+				"content": [
+					{
+						"text": "Grenzen",
+						"type": "text"
+					}
+				],
+				"type": "heading"
+			},
+			"01a28e00-00a7-7b4f-a2e6-1a95d9c57594": {
+				"blocks": [
+					{
+						"content": [
+							{
+								"text": "Dass es keine Relevanzhürde gibt, heißt nicht, dass es keine Regeln gibt. Für Artikel gelten weiterhin Anforderungen an Qualität, Datenschutz und Moderation.",
+								"type": "text"
+							}
+						],
+						"id": "01a28e00-00a6-7f3e-9653-be586cf99eca",
+						"type": "paragraph"
+					}
+				],
+				"type": "text"
+			}
+		},
+		"sources": {}
+	}
+}
