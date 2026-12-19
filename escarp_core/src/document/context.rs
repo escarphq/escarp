@@ -6,12 +6,13 @@ use super::{
     DocumentError, ErrorCode, Id, Source,
     diagnostics::{DeferredDiagnostic, Diagnostic, ValidationLevel},
     fields::Object,
-    limits::MAX_CONTENT_ITEMS,
+    limits::{MAX_CONTENT_ITEMS, MAX_DOCUMENT_PATH_POINTS},
 };
 
 pub(super) struct Context<'a> {
     ids: HashSet<Id>,
     content_items: usize,
+    path_points: usize,
     sources: &'a BTreeMap<Id, Source>,
     level: ValidationLevel,
     node: Option<Id>,
@@ -24,6 +25,7 @@ impl<'a> Context<'a> {
         Self {
             ids: sources.keys().copied().collect(),
             content_items: 0,
+            path_points: 0,
             sources,
             level,
             node: None,
@@ -85,6 +87,24 @@ impl<'a> Context<'a> {
                 Some(location),
                 format!(
                     "a document must not contain more than {MAX_CONTENT_ITEMS} blocks, list items and fact entries"
+                ),
+            ));
+        }
+        Ok(())
+    }
+
+    pub(super) fn count_path_points(
+        &mut self,
+        count: usize,
+        location: Id,
+    ) -> Result<(), DocumentError> {
+        self.path_points += count;
+        if self.path_points > MAX_DOCUMENT_PATH_POINTS {
+            return Err(DocumentError::new(
+                ErrorCode::LimitExceeded,
+                Some(location),
+                format!(
+                    "a document must not contain more than {MAX_DOCUMENT_PATH_POINTS} path points"
                 ),
             ));
         }

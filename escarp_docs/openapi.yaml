@@ -3096,6 +3096,7 @@ components:
             sections, may nest, keep the reading order of their children and
             carry their own `layouts`. A node needs a frame for a breakpoint
             exactly when its nearest layout container has a free layout there.
+            Nodes of the type `path` are vector drawings described by `Path`.
           additionalProperties:
             type: object
             required: [type]
@@ -3106,6 +3107,77 @@ components:
                 $ref: "#/components/schemas/Layouts"
         sources:
           type: object
+    Path:
+      type: object
+      description: >
+        A vector drawing made of straight and cubic Bézier segments. Points
+        use the coordinate box of `width` and `height`, which the frame
+        scales to its size; parts of the curve may lie outside the box. The
+        stroke width is in design pixels and does not scale with the frame.
+        A path without `alt` is decorative and outside the reading order.
+        Invalid paths are rejected with `invalid_path`. A document holds at
+        most 50000 points in all paths.
+      required: [type, width, height, points]
+      properties:
+        type:
+          type: string
+          const: path
+        width:
+          type: number
+          exclusiveMinimum: 0
+          maximum: 100000
+        height:
+          type: number
+          exclusiveMinimum: 0
+          maximum: 100000
+        points:
+          type: array
+          minItems: 2
+          maxItems: 2000
+          items:
+            allOf:
+              - $ref: "#/components/schemas/PathPosition"
+              - type: object
+                properties:
+                  in:
+                    description: Control handle of the incoming segment, relative to the point.
+                    $ref: "#/components/schemas/PathPosition"
+                  out:
+                    description: Control handle of the outgoing segment, relative to the point.
+                    $ref: "#/components/schemas/PathPosition"
+        closed:
+          type: boolean
+          default: false
+        fill:
+          type: string
+          pattern: "^#(?:[0-9A-Fa-f]{6}|[0-9A-Fa-f]{8})$"
+          description: Only allowed for closed paths.
+        stroke:
+          type: object
+          required: [color, width]
+          properties:
+            color:
+              type: string
+              pattern: "^#(?:[0-9A-Fa-f]{6}|[0-9A-Fa-f]{8})$"
+            width:
+              type: number
+              exclusiveMinimum: 0
+              maximum: 1000
+        alt:
+          type: string
+          maxLength: 2000
+    PathPosition:
+      type: object
+      required: [x, y]
+      properties:
+        x:
+          type: number
+          minimum: -100000
+          maximum: 100000
+        y:
+          type: number
+          minimum: -100000
+          maximum: 100000
     Layouts:
       type: object
       description: >

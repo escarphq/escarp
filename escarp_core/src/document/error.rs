@@ -32,6 +32,7 @@ pub enum ErrorCode {
     InvalidSource,
     InvalidFigure,
     InvalidShape,
+    InvalidPath,
     LimitExceeded,
     UnknownContent,
 }
@@ -67,6 +68,7 @@ impl ErrorCode {
             Self::InvalidSource => "invalid_source",
             Self::InvalidFigure => "invalid_figure",
             Self::InvalidShape => "invalid_shape",
+            Self::InvalidPath => "invalid_path",
             Self::LimitExceeded => "limit_exceeded",
             Self::UnknownContent => "unknown_content",
         }
