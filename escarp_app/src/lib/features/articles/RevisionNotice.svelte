@@ -2,6 +2,7 @@
 <script lang="ts">
 	import { History } from '@lucide/svelte';
 	import { resolve } from '$app/paths';
+	import ProfileLink from '#lib/features/profiles/ProfileLink.svelte';
 	import InlineMessage from '#lib/i18n/InlineMessage.svelte';
 	import { m } from '#lib/paraglide/messages.js';
 	import type { RevisionInfo } from './api.ts';
@@ -15,9 +16,9 @@
 
 	let { slug, revision, isCurrent }: Props = $props();
 
-	function describePublication(date: string): string {
+	function describePublication(date: string, author: string): string {
 		return revision.author
-			? m.revision_notice_published_by({ date, author: revision.author.username })
+			? m.revision_notice_published_by({ date, author })
 			: m.revision_notice_published({ date });
 	}
 </script>
@@ -31,6 +32,11 @@
 		<p>
 			<InlineMessage message={describePublication}>
 				<time datetime={revision.createdAt}>{formatRevisionTimestamp(revision.createdAt)}</time>
+				{#snippet second()}
+					{#if revision.author}
+						<ProfileLink username={revision.author.username} />
+					{/if}
+				{/snippet}
 			</InlineMessage>
 			{#if !isCurrent}
 				{m.revision_notice_differs()}

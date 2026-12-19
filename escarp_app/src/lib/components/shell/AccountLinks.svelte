@@ -1,6 +1,6 @@
 <!-- SPDX-License-Identifier: AGPL-3.0-only -->
 <script lang="ts">
-	import { LogOut, Settings } from '@lucide/svelte';
+	import { LogOut, Settings, User } from '@lucide/svelte';
 	import { resolve } from '$app/paths';
 	import { page } from '$app/state';
 	import { getAccountSession } from '#lib/features/auth/account-session.svelte.ts';
@@ -37,6 +37,17 @@
 				<span class="handle">@{session.account.username}</span>
 			</span>
 		</p>
+		<a
+			class="account-action"
+			href={resolve('/@[username]', { username: session.account.username })}
+			aria-current={page.route.id === '/@[username]' &&
+			page.params.username === session.account.username
+				? 'page'
+				: undefined}
+		>
+			<User class="account-icon" aria-hidden="true" />
+			{m.account_profile()}
+		</a>
 		<a
 			class="account-action"
 			href={resolve('/settings/profile')}
