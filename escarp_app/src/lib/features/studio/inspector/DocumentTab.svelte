@@ -6,7 +6,7 @@
 	import { listReadingOrder } from '#lib/features/documents/tree.ts';
 	import type { Breakpoint } from '#lib/features/documents/types.ts';
 	import type { LayoutMode } from '../canvas/canvas-editor.svelte.ts';
-	import { checkDocument, countDiagnostics, summarizeDiagnostics } from '../checks/diagnostics.ts';
+	import { countDiagnostics, summarizeDiagnostics } from '../checks/diagnostics.ts';
 	import { BREAKPOINT_LABELS, getStudioSession } from '../session/studio-session.svelte.ts';
 	import FieldRow from '../ui/FieldRow.svelte';
 	import PanelSection from '../ui/PanelSection.svelte';
@@ -35,7 +35,7 @@
 	const citedCount = $derived(
 		numberCitedSources(document, listReadingOrder(document, editor.tree)).size
 	);
-	const checkSummary = $derived(summarizeDiagnostics(countDiagnostics(checkDocument(document))));
+	const checkSummary = $derived(summarizeDiagnostics(countDiagnostics(session.check(document))));
 
 	function describeSources(total: number, cited: number): string {
 		if (total === 0) return 'None';

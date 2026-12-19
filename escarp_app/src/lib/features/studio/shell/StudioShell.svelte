@@ -5,6 +5,9 @@
 	import PanelRightOpen from '@lucide/svelte/icons/panel-right-open';
 	import { onMount } from 'svelte';
 	import StudioCanvas from '../canvas/view/StudioCanvas.svelte';
+	import { refuseFileDrop } from '../media/media-transfer.ts';
+	import DeleteMediaDialog from '../media/view/DeleteMediaDialog.svelte';
+	import ReleaseDialog from '../media/view/ReleaseDialog.svelte';
 	import { getStudioSession } from '../session/studio-session.svelte.ts';
 	import IconButton from '../ui/IconButton.svelte';
 	import ContextMenu from './ContextMenu.svelte';
@@ -69,6 +72,8 @@
 	onkeydown={handleKeydown}
 	onkeyup={handleKeyup}
 	onblur={() => (interaction.spacePressed = false)}
+	ondragover={refuseFileDrop}
+	ondrop={refuseFileDrop}
 />
 
 <div
@@ -130,6 +135,11 @@
 	{/if}
 	{#if session.publishOpen}
 		<PublishDialog />
+	{/if}
+	{#if session.mediaDialog?.kind === 'release'}
+		<ReleaseDialog mediaId={session.mediaDialog.mediaId} />
+	{:else if session.mediaDialog?.kind === 'delete'}
+		<DeleteMediaDialog mediaId={session.mediaDialog.mediaId} />
 	{/if}
 	{#if session.draftDecisionOpen && session.sync.pause}
 		<DraftDecisionDialog pause={session.sync.pause} />

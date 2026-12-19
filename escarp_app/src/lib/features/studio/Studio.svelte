@@ -2,6 +2,7 @@
 <script lang="ts">
 	import { onMount, untrack } from 'svelte';
 	import { beforeNavigate, goto } from '$app/navigation';
+	import { listFigureMedia } from '#lib/features/media/document-media.ts';
 	import StudioShell from './shell/StudioShell.svelte';
 	import {
 		setStudioSession,
@@ -12,6 +13,7 @@
 	const DISCARD_PROMPT = 'Leave Studio? Your unsaved changes will be lost.';
 	const KEPT_PROMPT =
 		'Your changes could not be saved to Escarp. They are kept in this browser, and Studio restores them when you open this draft again. Leave anyway?';
+	const UPLOADS_PROMPT = 'Leave Studio? Uploads in progress will be cancelled.';
 	const LEAVE_SAVE_LIMIT_MS = 8000;
 
 	type BeforeNavigate = Parameters<Parameters<typeof beforeNavigate>[0]>[0];
@@ -19,9 +21,16 @@
 	let options: StudioSessionOptions = $props();
 
 	const session = setStudioSession(new StudioSession(untrack(() => options)));
-	const { sync } = session;
+	const { editor, media, sync } = session;
 
 	let leaving = false;
+
+	const documentMedia = $derived(listFigureMedia(editor.document).join(','));
+
+	$effect(() => {
+		const ids = documentMedia === '' ? [] : documentMedia.split(',');
+		untrack(() => void media.store.ensure(ids));
+	});
 
 	$effect(() => {
 		const pause = sync.pause;
@@ -33,13 +42,14 @@
 	beforeNavigate((navigation) => {
 		if (navigation.shallow) return;
 		session.finishTextEdit();
-		if (leaving || !sync.unsaved) return;
+		if (leaving || (!sync.unsaved && !media.uploads.unfinished)) return;
 		navigation.cancel();
 		if (navigation.type === 'leave') void sync.storeNow();
 		else void saveAndLeave(navigation);
 	});
 
 	async function saveAndLeave(navigation: BeforeNavigate) {
+		if (media.uploads.unfinished && !confirm(UPLOADS_PROMPT)) return;
 		await sync.storeNow();
 		await Promise.race([
 			sync.flush(),
@@ -67,14 +77,21 @@
 		const wasAnonymous = sync.account === null;
 		const unchanged = !sync.unsaved;
 		await sync.resume();
+		void media.revalidate();
 		if (wasAnonymous && unchanged && sync.account !== null && !sync.unsaved) session.reopen();
 	}
 
-	onMount(() => () => sync.dispose());
+	onMount(() => () => {
+		media.dispose();
+		sync.dispose();
+	});
 </script>
 
 <svelte:window
-	ononline={() => sync.retryNow()}
+	ononline={() => {
+		sync.retryNow();
+		media.store.keepPolling();
+	}}
 	onfocus={() => void resume()}
 	onpagehide={() => void sync.storeNow()}
 />

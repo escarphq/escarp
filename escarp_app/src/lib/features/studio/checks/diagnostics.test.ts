@@ -2,6 +2,8 @@
 
 import { describe, expect, it } from 'vitest';
 import type { ArticleDocument, DocumentNode } from '#lib/features/documents/types.ts';
+import { createMedia } from '../media/fake-media.ts';
+import { createMediaEntry, type MediaEntry } from '../media/media-state.ts';
 import {
 	checkDocument,
 	countDiagnostics,
@@ -199,6 +201,34 @@ describe('checkDocument', () => {
 		expect(checkDocument(document)).toEqual([
 			{ id: 'uncited-source:spare', severity: 'info', message: '“Minerals” is never cited.' },
 			{ id: 'uncited-source:untitled', severity: 'info', message: 'A source is never cited.' }
+		]);
+	});
+});
+
+describe('media diagnostics', () => {
+	it('explains images that are not ready for readers', () => {
+		const entries: Record<string, MediaEntry> = {
+			private: createMediaEntry(createMedia(1)),
+			released: createMediaEntry(createMedia(2, { releasedAt: '2026-12-19T11:00:00Z' })),
+			processing: createMediaEntry(createMedia(3, { status: 'processing' })),
+			failed: createMediaEntry(createMedia(4, { status: 'failed' })),
+			removed: { kind: 'removed', media: undefined },
+			missing: { kind: 'missing' },
+			unavailable: { kind: 'unavailable' }
+		};
+		const figures = Object.keys(entries).map((media, index) => [
+			media,
+			{ type: 'figure', media, alt: 'Granite', frames: frame(0, 300 + index) }
+		]);
+		const document = createDocument(Object.fromEntries(figures) as Record<string, DocumentNode>);
+		const found = checkDocument(document, (id) => entries[id]);
+
+		expect(found.map(({ id, severity }) => [id, severity])).toEqual([
+			['media:failed', 'error'],
+			['media:missing', 'error'],
+			['media:private', 'warning'],
+			['media:removed', 'warning'],
+			['media:processing', 'info']
 		]);
 	});
 });

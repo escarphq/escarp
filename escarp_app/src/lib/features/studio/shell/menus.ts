@@ -155,6 +155,7 @@ export function createMenus(session: StudioSession, navigation: MenuNavigation):
 			id: 'insert',
 			label: 'Insert',
 			entries: (): MenuEntry[] => [
+				entry('insert-image', 'Image…'),
 				entry('insert-rectangle', 'Rectangle'),
 				entry('insert-ellipse', 'Ellipse'),
 				separator('insert-1'),

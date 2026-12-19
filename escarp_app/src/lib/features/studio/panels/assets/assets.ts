@@ -3,12 +3,19 @@
 import { listUncitedSources, numberCitedSources } from '#lib/features/documents/citations.ts';
 import { toPlainText } from '#lib/features/documents/content.ts';
 import { listReadingOrder, type DocumentTree } from '#lib/features/documents/tree.ts';
-import type { ArticleDocument, CslItem, NodeId, SourceId } from '#lib/features/documents/types.ts';
+import type {
+	ArticleDocument,
+	AssetId,
+	CslItem,
+	NodeId,
+	SourceId
+} from '#lib/features/documents/types.ts';
 import { formatCitation } from '#lib/features/reader/citation-style.ts';
 import { describeSourceByline, describeSourceTitle } from '../../sources/source-labels.ts';
 
 export interface FigureAsset {
 	id: NodeId;
+	media: AssetId | undefined;
 	label: string;
 	caption: string;
 	decorative: boolean;
@@ -41,6 +48,7 @@ export function listFigureAssets(document: ArticleDocument, tree: DocumentTree):
 		return [
 			{
 				id,
+				media: typeof node.media === 'string' ? node.media : undefined,
 				label: alt ?? (decorative ? DECORATIVE_FIGURE : MISSING_ALT),
 				caption: toPlainText(node.caption).trim(),
 				decorative

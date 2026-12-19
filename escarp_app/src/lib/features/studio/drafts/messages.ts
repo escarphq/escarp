@@ -74,7 +74,7 @@ const DOCUMENT_PROBLEMS: Readonly<Record<string, string>> = {
 	limit_exceeded: 'The document is larger than Escarp allows.',
 	unknown_content:
 		'The document contains an element that this server does not know. It was kept, but it cannot be published.',
-	unavailable_media: 'An image does not exist or is not available to you.',
+	unavailable_media: 'An image was removed, does not exist or is not available to you.',
 	media_not_ready: 'An image is still being processed.',
 	media_not_released: 'An image has not been released for publication yet.'
 };

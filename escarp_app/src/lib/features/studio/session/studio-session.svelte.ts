@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 
-import { createContext } from 'svelte';
+import { createContext, tick } from 'svelte';
 import {
 	applyTransaction,
 	setNodeField,
@@ -8,9 +8,16 @@ import {
 } from '#lib/features/documents/operations.ts';
 import type { PublishedArticle } from '#lib/features/articles/api.ts';
 import type { Account } from '#lib/features/auth/api.ts';
-import type { DraftMetadata, DraftTarget } from '#lib/features/drafts/api.ts';
-import type { ArticleDocument, Breakpoint, NodeId } from '#lib/features/documents/types.ts';
-import type { MediaResolver } from '#lib/features/reader/media.ts';
+import type { DraftApi, DraftMetadata, DraftTarget } from '#lib/features/drafts/api.ts';
+import { generateUuidV7 } from '#lib/features/documents/ids.ts';
+import type {
+	ArticleDocument,
+	AssetId,
+	Breakpoint,
+	NodeId
+} from '#lib/features/documents/types.ts';
+import { listFigureMedia } from '#lib/features/media/document-media.ts';
+import { mediaApi, type LibraryMedia, type MediaApi } from '#lib/features/media/library-api.ts';
 import { CommandRegistry, isApplePlatform } from '../core/commands.ts';
 import { insertShape } from '../canvas/actions.ts';
 import { BREAKPOINT_LABELS } from '../canvas/breakpoints.ts';
@@ -18,8 +25,13 @@ import { CanvasEditor } from '../canvas/canvas-editor.svelte.ts';
 import { createCanvasCommands } from '../canvas/commands.ts';
 import { CanvasInteraction } from '../canvas/interaction.svelte.ts';
 import type { Point } from '../canvas/geometry.ts';
+import { revealNodes } from '../canvas/view/framing.ts';
 import { DraftSync } from '../drafts/draft-sync.svelte.ts';
 import type { OpenServices, StudioOpening } from '../drafts/open-document.ts';
+import { checkDocument, type Diagnostic } from '../checks/diagnostics.ts';
+import { CanvasUploads } from '../media/canvas-uploads.svelte.ts';
+import { findFigureSpot, insertFigure, type InsertionSpot } from '../media/figures.ts';
+import { StudioMedia } from '../media/studio-media.svelte.ts';
 import type { TextEditor } from '../text/text-editor.svelte.ts';
 import { createStudioCommands } from './studio-commands.ts';
 import { readStoredTheme, storeTheme, type StudioTheme } from './studio-theme.ts';
@@ -32,6 +44,12 @@ export type { StudioTheme };
 export type LeftPanelTab = 'layers' | 'insert' | 'assets';
 export type InspectorTab = 'design' | 'content' | 'document';
 export type ArtboardTheme = 'light' | 'dark';
+export type AssetsView = 'document' | 'own' | 'public';
+
+export interface MediaDialogRequest {
+	kind: 'release' | 'delete';
+	mediaId: AssetId;
+}
 
 export interface PanelLayout {
 	leftOpen: boolean;
@@ -68,11 +86,17 @@ export const PANEL_WIDTH_LIMITS = {
 export interface StudioSessionOptions {
 	opening: StudioOpening;
 	services: Omit<OpenServices, 'createDocument'>;
-	resolveMedia: MediaResolver;
+	mediaApi?: MediaApi;
 	onBound: (target: DraftTarget, draft: DraftMetadata) => void;
 	onSignedIn: (account: Account) => void;
 	reopen: (takeOver?: boolean) => void;
 }
+
+const TEXT_EDIT_LABELS = {
+	content: 'Edit heading',
+	blocks: 'Edit text',
+	caption: 'Edit caption'
+} as const;
 
 export class StudioSession {
 	readonly article: PublishedArticle | null;
@@ -81,7 +105,9 @@ export class StudioSession {
 	readonly editor: CanvasEditor;
 	readonly interaction: CanvasInteraction;
 	readonly commands: CommandRegistry;
-	readonly resolveMedia: MediaResolver;
+	readonly media: StudioMedia;
+	readonly canvasUploads: CanvasUploads;
+	readonly listDrafts: DraftApi['list'];
 	readonly apple = isApplePlatform();
 
 	tool = $state<ToolId>('select');
@@ -102,13 +128,16 @@ export class StudioSession {
 	publishOpen = $state(false);
 	draftDecisionOpen = $state(false);
 	textNotice = $state<string | undefined>();
+	assetsView = $state<AssetsView>('document');
+	openMediaId = $state<AssetId | undefined>();
+	mediaDialog = $state.raw<MediaDialogRequest | undefined>();
 	#textEditor: TextEditor | undefined;
 
 	constructor(options: StudioSessionOptions) {
 		const { opening, services } = options;
 		this.article = opening.article;
-		this.resolveMedia = options.resolveMedia;
 		this.reopen = options.reopen;
+		this.listDrafts = services.api.list;
 		this.editor = new CanvasEditor(opening.document);
 		this.sync = new DraftSync({
 			start: opening.start,
@@ -123,6 +152,15 @@ export class StudioSession {
 			onBound: options.onBound,
 			onSignedIn: options.onSignedIn
 		});
+		this.media = new StudioMedia({
+			api: options.mediaApi ?? mediaApi,
+			loadCredentials: () => services.api.loadCredentials(),
+			readOwner: () => this.sync.account,
+			listDocumentMedia: () => listFigureMedia(this.editor.store.committedDocument)
+		});
+		this.canvasUploads = new CanvasUploads(this.media.uploads, (media, spot) =>
+			this.#insertUploaded(media, spot)
+		);
 		this.editor.store.onChange = () => this.sync.changed();
 		this.interaction = new CanvasInteraction(this.editor, () => this.guides);
 		this.commands = new CommandRegistry(
@@ -197,6 +235,10 @@ export class StudioSession {
 
 	setTool(id: ToolId) {
 		if (this.toolUnavailableReason(id)) return;
+		if (id === 'image') {
+			this.openMediaLibrary();
+			return;
+		}
 		const tool = findTool(id);
 		this.tool = id;
 		this.interaction.panTool = id === 'hand';
@@ -212,6 +254,57 @@ export class StudioSession {
 	setBreakpoint(breakpoint: Breakpoint) {
 		this.editor.breakpoint = breakpoint;
 		if (this.toolUnavailableReason(this.tool)) this.setTool('select');
+	}
+
+	check(document: ArticleDocument): Diagnostic[] {
+		return checkDocument(document, (id) => this.media.store.find(id));
+	}
+
+	openMediaLibrary() {
+		if (this.assetsView === 'document') this.assetsView = 'own';
+		this.#showAssets(undefined);
+	}
+
+	openMedia(mediaId: AssetId) {
+		this.#showAssets(mediaId);
+	}
+
+	#showAssets(mediaId: AssetId | undefined) {
+		this.panels.leftOpen = true;
+		this.panels.leftTab = 'assets';
+		this.openMediaId = mediaId;
+	}
+
+	#findInsertionSpot(screen: Point): InsertionSpot {
+		const { editor } = this;
+		return findFigureSpot(editor, editor.toDesign(screen)) ?? editor.scope;
+	}
+
+	insertMedia(media: LibraryMedia, screen: Point = this.editor.viewport.center()) {
+		const { editor } = this;
+		const id = insertFigure(editor, media, this.#findInsertionSpot(screen), generateUuidV7);
+		if (id === undefined) return;
+		editor.selection.replace([id]);
+		void tick().then(() => requestAnimationFrame(() => revealNodes(editor, [id])));
+	}
+
+	dropMedia(mediaId: AssetId, screen: Point) {
+		const entry = this.media.store.find(mediaId);
+		if (entry?.kind !== 'available' || entry.media.status !== 'ready') return;
+		this.editor.leaveScopeAt(screen);
+		this.insertMedia(entry.media, screen);
+	}
+
+	dropFiles(files: Iterable<File>, screen: Point) {
+		this.editor.leaveScopeAt(screen);
+		this.canvasUploads.add(files, this.#findInsertionSpot(screen));
+	}
+
+	#insertUploaded(media: LibraryMedia, spot: InsertionSpot) {
+		const { editor, interaction } = this;
+		const id = insertFigure(editor, media, spot, generateUuidV7);
+		const idle = editor.selection.ids.length === 0 && !editor.textEdit && !interaction.gesturing;
+		if (id !== undefined && idle) editor.selection.replace([id]);
 	}
 
 	renameTitle(text: string) {
@@ -233,6 +326,10 @@ export class StudioSession {
 		this.setTool('select');
 		editor.selection.replace([id]);
 		this.textNotice = undefined;
+		if (editor.document.nodes[id].type === 'figure') {
+			this.panels.inspectorOpen = true;
+			this.panels.inspectorTab = 'content';
+		}
 		editor.textEdit = { id, point };
 	}
 
@@ -251,7 +348,7 @@ export class StudioSession {
 		if (result?.kind === 'invalid') this.textNotice = result.reason;
 		if (result?.kind !== 'changed' || !Object.hasOwn(this.document.nodes, request.id)) return;
 		editor.store.commit({
-			label: result.field === 'content' ? 'Edit heading' : 'Edit text',
+			label: TEXT_EDIT_LABELS[result.field],
 			operations: [setNodeField(request.id, result.field, result.value)]
 		});
 	}

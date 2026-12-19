@@ -127,7 +127,10 @@ const ELEMENTS: ElementDefinitions = {
 		label: 'Figure',
 		icon: Image,
 		placeable: true,
-		capabilities: { canvas: FREELY_PLACED, simple: { editContent: true, delete: true } },
+		capabilities: {
+			canvas: { ...FREELY_PLACED, editText: true },
+			simple: { editContent: true, delete: true }
+		},
 		describe: (node) => (typeof node.alt === 'string' ? excerpt(node.alt) : '')
 	},
 	facts: {

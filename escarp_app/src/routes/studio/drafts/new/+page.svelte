@@ -11,5 +11,5 @@
 </svelte:head>
 
 {#key data.id}
-	<StudioLoader target={{ kind: 'new', id: data.id }} resolveMedia={() => undefined} />
+	<StudioLoader target={{ kind: 'new', id: data.id }} />
 {/key}
