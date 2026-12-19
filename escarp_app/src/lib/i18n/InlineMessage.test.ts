@@ -9,10 +9,10 @@ const children = createRawSnippet(() => ({ render: () => '<time>today</time>' })
 const second = createRawSnippet(() => ({ render: () => '<a>ada</a>' }));
 
 function renderMessage(message: (slot: string, secondSlot: string) => string): string {
-	return render(InlineMessage, { props: { message, children, second } }).body.replace(
-		/<!--.*?-->/g,
-		''
-	);
+	return render(InlineMessage, { props: { message, children, second } })
+		.body.split('<!--')
+		.map((part) => part.split('-->').at(-1))
+		.join('');
 }
 
 describe('InlineMessage', () => {
