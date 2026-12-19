@@ -312,12 +312,21 @@ pub async fn find_media(
     id: MediaId,
     viewer: Option<IdentityId>,
 ) -> Result<Media, FindMediaError> {
-    let mut media = repository::find_media(db, id)
+    let mut connection = db.acquire().await?;
+    find_visible_media(&mut connection, id, viewer).await
+}
+
+pub(crate) async fn find_visible_media(
+    connection: &mut PgConnection,
+    id: MediaId,
+    viewer: Option<IdentityId>,
+) -> Result<Media, FindMediaError> {
+    let mut media = repository::find_media(&mut *connection, id)
         .await?
         .ok_or(FindMediaError::NotFound)?;
     check_access(&media, viewer)?;
     if media.status == MediaStatus::Ready {
-        media.variants = repository::find_variants(db, id).await?;
+        media.variants = repository::find_variants(&mut *connection, id).await?;
     }
     Ok(media)
 }
@@ -545,8 +554,8 @@ pub(crate) async fn attach_revision_media(
             .iter()
             .find(|candidate| candidate.id.as_uuid() == *id);
         match classify_reference(candidate, author) {
-            Reference::Usable => {}
-            Reference::Publishable => to_publish.push(*id),
+            Reference::Usable if candidate.is_some_and(|media| media.used_in_articles) => {}
+            Reference::Usable | Reference::Publishable => to_publish.push(*id),
             Reference::NotReady => return Err(MediaReferenceError::NotReady(MediaId::from(*id))),
             Reference::NotReleased => {
                 return Err(MediaReferenceError::NotReleased(MediaId::from(*id)));

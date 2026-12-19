@@ -299,7 +299,7 @@ pub(super) async fn list_public_media(
                COALESCE('epoch'::timestamptz + $1 * interval '1 microsecond', 'infinity'),
                $2
            )
-         ORDER BY published_at DESC, id DESC
+         ORDER BY media.published_at DESC, media.id DESC
          LIMIT $3"
     ))
     .bind(before.map(|(micros, _)| micros))
@@ -328,7 +328,7 @@ pub(super) async fn search_public_media(
                COALESCE('epoch'::timestamptz + $2 * interval '1 microsecond', 'infinity'),
                $3
            )
-         ORDER BY published_at DESC, id DESC
+         ORDER BY media.published_at DESC, media.id DESC
          LIMIT $4"
     ))
     .bind(query)
@@ -631,8 +631,11 @@ pub(super) async fn publish_media(
     sqlx::query(
         "UPDATE media
          SET visibility = 'public', published_at = now(), updated_at = now()
-         WHERE id = ANY($1) AND visibility = 'unpublished' AND status = 'ready'
-           AND released_at IS NOT NULL",
+         WHERE id = ANY($1) AND status = 'ready' AND released_at IS NOT NULL
+           AND (visibility = 'unpublished' OR NOT EXISTS (
+               SELECT 1 FROM article_revision_media
+               WHERE article_revision_media.media_id = media.id
+           ))",
     )
     .bind(ids)
     .execute(connection)

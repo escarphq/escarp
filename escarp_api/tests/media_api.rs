@@ -1924,13 +1924,22 @@ async fn assert_publicly_available(app: &TestApp, id: &str, available: bool) {
     }
 }
 
-async fn listed_publicly(app: &TestApp, id: &str) -> bool {
-    let listed = app.get("/api/v1/media", None).await.json();
-    listed["media"]
+async fn public_library(app: &TestApp, query: &str) -> Vec<String> {
+    let page = app.get(&format!("/api/v1/media{query}"), None).await;
+    assert_eq!(page.status, StatusCode::OK);
+    page.json()["media"]
         .as_array()
         .unwrap()
         .iter()
-        .any(|media| media["id"] == id)
+        .map(|media| media["id"].as_str().unwrap().to_owned())
+        .collect()
+}
+
+async fn listed_publicly(app: &TestApp, id: &str) -> bool {
+    public_library(app, "")
+        .await
+        .iter()
+        .any(|listed| listed == id)
 }
 
 #[sqlx::test(migrations = "../migrations")]
@@ -2071,6 +2080,77 @@ async fn reserves_media_shown_only_as_an_avatar_for_its_owner(pool: PgPool) {
     assert!(listed_publicly(&app, &id).await);
     let reused = app.create_article(&alice, "reuse", &[&id]).await;
     assert_eq!(reused.status, StatusCode::CREATED, "{:?}", reused.bytes);
+}
+
+#[sqlx::test(migrations = "../migrations")]
+async fn excludes_media_shown_only_as_an_avatar_from_search(pool: PgPool) {
+    let app = TestApp::new(pool, Backend::local());
+    let jane = app.sign_in("jane").await;
+    let id = app.upload_ready(&jane, &png(16, 16)).await;
+    let described = app
+        .send_json(
+            Method::PATCH,
+            &format!("/api/v1/media/{id}"),
+            &jane,
+            &json!({ "description": "Lighthouse at dawn" }),
+        )
+        .await;
+    assert_eq!(described.status, StatusCode::OK, "{:?}", described.bytes);
+    app.release_for_publication(&jane, &id).await;
+    let set = set_avatar(&app, &jane, 1, Some(&id)).await;
+    assert_eq!(set.status, StatusCode::OK, "{:?}", set.bytes);
+
+    assert!(public_library(&app, "?q=lighthouse").await.is_empty());
+
+    let created = app.create_article(&jane, "escarp", &[&id]).await;
+    assert_eq!(created.status, StatusCode::CREATED, "{:?}", created.bytes);
+    assert_eq!(public_library(&app, "?q=lighthouse").await, [id]);
+}
+
+#[sqlx::test(migrations = "../migrations")]
+async fn lists_avatars_by_their_first_article_use(pool: PgPool) {
+    let app = TestApp::new(pool, Backend::local());
+    let jane = app.sign_in("jane").await;
+    let avatar = app.upload_released(&jane, &png(16, 16)).await;
+    let figure = app.upload_released(&jane, &png(18, 18)).await;
+    set_avatar(&app, &jane, 1, Some(&avatar)).await;
+    app.create_article(&jane, "first", &[&figure]).await;
+    assert_eq!(public_library(&app, "").await, [figure.as_str()]);
+
+    app.create_article(&jane, "second", &[&avatar]).await;
+    let expected = [avatar.as_str(), figure.as_str()];
+    assert_eq!(public_library(&app, "").await, expected);
+    let first = app.get("/api/v1/media?limit=1", None).await.json();
+    assert_eq!(first["media"][0]["id"], avatar);
+    let cursor = first["next_cursor"].as_str().unwrap();
+    let rest = public_library(&app, &format!("?limit=1&cursor={cursor}")).await;
+    assert_eq!(rest, [figure.as_str()]);
+
+    app.create_article(&jane, "third", &[&figure]).await;
+    assert_eq!(public_library(&app, "").await, expected);
+}
+
+#[sqlx::test(migrations = "../migrations")]
+async fn keeps_the_profile_unchanged_when_its_response_cannot_be_loaded(pool: PgPool) {
+    let app = TestApp::new(pool, Backend::local());
+    let jane = app.sign_in("jane").await;
+    let id = app.upload_released(&jane, &png(16, 16)).await;
+    sqlx::query("ALTER TABLE media_variants RENAME TO unavailable_media_variants")
+        .execute(&app.pool)
+        .await
+        .unwrap();
+
+    let failed = set_avatar(&app, &jane, 1, Some(&id)).await;
+
+    assert_eq!(failed.status, StatusCode::INTERNAL_SERVER_ERROR);
+    sqlx::query("ALTER TABLE unavailable_media_variants RENAME TO media_variants")
+        .execute(&app.pool)
+        .await
+        .unwrap();
+    assert_eq!(media_visibility(&app.pool, &id).await.0, "unpublished");
+    let retried = set_avatar(&app, &jane, 1, Some(&id)).await;
+    assert_eq!(retried.status, StatusCode::OK, "{:?}", retried.bytes);
+    assert_eq!(retried.json()["profile"]["avatar"]["media_id"], id);
 }
 
 #[sqlx::test(migrations = "../migrations")]
