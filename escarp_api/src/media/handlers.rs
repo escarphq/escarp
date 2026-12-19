@@ -244,6 +244,7 @@ fn media_state(state: &AppState) -> Result<&Arc<MediaState>, ApiError> {
         .ok_or_else(|| ApiError::ServiceUnavailable {
             code: "media_unavailable",
             message: "media storage is not configured on this server".to_owned(),
+            retry_after: None,
         })
 }
 
