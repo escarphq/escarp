@@ -1,13 +1,14 @@
 <!-- SPDX-License-Identifier: AGPL-3.0-only -->
 <script lang="ts">
-	import { isShapeKind, resolveShapeFill } from '#lib/features/documents/shapes.ts';
+	import { resolveColor } from '#lib/features/documents/colors.ts';
+	import { isShapeKind } from '#lib/features/documents/shapes.ts';
 	import type { ShapeNode } from '#lib/features/documents/types.ts';
 	import { findFrameLayouts, type NodeProps } from '../context.ts';
 	import Frame from '../Frame.svelte';
 
 	let { id, node, context }: NodeProps<ShapeNode> = $props();
 
-	const fill = $derived(resolveShapeFill(node.fill));
+	const fill = $derived(resolveColor(node.fill));
 	const shape = $derived(isShapeKind(node.shape) ? node.shape : undefined);
 </script>
 

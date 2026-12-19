@@ -331,7 +331,7 @@ fn parse_frame(value: Value, node: Id) -> Result<Frame, DocumentError> {
     })
 }
 
-fn is_frame_size(size: f64) -> bool {
+pub(super) fn is_frame_size(size: f64) -> bool {
     size > 0.0 && size <= MAX_FRAME_SIZE
 }
 
@@ -343,7 +343,10 @@ fn invalid_frame(node: Id, message: &str) -> DocumentError {
     DocumentError::new(ErrorCode::InvalidFrame, Some(node), message)
 }
 
-fn serialize_number<S: Serializer>(value: &f64, serializer: S) -> Result<S::Ok, S::Error> {
+pub(super) fn serialize_number<S: Serializer>(
+    value: &f64,
+    serializer: S,
+) -> Result<S::Ok, S::Error> {
     if value.fract() == 0.0 {
         serializer.serialize_i64(*value as i64)
     } else {

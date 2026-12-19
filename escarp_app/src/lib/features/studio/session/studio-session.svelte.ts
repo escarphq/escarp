@@ -26,6 +26,7 @@ import { createCanvasCommands } from '../canvas/commands.ts';
 import { CanvasInteraction } from '../canvas/interaction.svelte.ts';
 import type { Point } from '../canvas/geometry.ts';
 import { revealNodes } from '../canvas/view/framing.ts';
+import { Drawing } from '../drawing/drawing.svelte.ts';
 import { DraftSync } from '../drafts/draft-sync.svelte.ts';
 import type { OpenServices, StudioOpening } from '../drafts/open-document.ts';
 import { checkDocument, type Diagnostic } from '../checks/diagnostics.ts';
@@ -104,6 +105,7 @@ export class StudioSession {
 	readonly reopen: (takeOver?: boolean) => void;
 	readonly editor: CanvasEditor;
 	readonly interaction: CanvasInteraction;
+	readonly drawing: Drawing;
 	readonly commands: CommandRegistry;
 	readonly media: StudioMedia;
 	readonly canvasUploads: CanvasUploads;
@@ -163,6 +165,8 @@ export class StudioSession {
 		);
 		this.editor.store.onChange = () => this.sync.changed();
 		this.interaction = new CanvasInteraction(this.editor, () => this.guides);
+		this.drawing = new Drawing(this.editor, () => this.setTool('select'));
+		this.interaction.pointerTool = this.drawing;
 		this.commands = new CommandRegistry(
 			[...createCanvasCommands(this.editor), ...createStudioCommands(this)],
 			this.apple
@@ -219,7 +223,7 @@ export class StudioSession {
 	toolUnavailableReason(id: ToolId): string | undefined {
 		const tool = findTool(id);
 		if (tool.unavailableReason) return tool.unavailableReason;
-		if (tool.shape && !this.editor.editable) return this.freeLayoutReason();
+		if ((tool.shape || tool.drawing) && !this.editor.editable) return this.freeLayoutReason();
 		return undefined;
 	}
 
@@ -242,6 +246,7 @@ export class StudioSession {
 		const tool = findTool(id);
 		this.tool = id;
 		this.interaction.panTool = id === 'hand';
+		this.drawing.setTool(tool.drawing);
 		const shape = tool.shape;
 		this.interaction.placer = shape
 			? (point) => {
@@ -253,7 +258,7 @@ export class StudioSession {
 
 	setBreakpoint(breakpoint: Breakpoint) {
 		this.editor.breakpoint = breakpoint;
-		if (this.toolUnavailableReason(this.tool)) this.setTool('select');
+		this.setTool(this.toolUnavailableReason(this.tool) ? 'select' : this.tool);
 	}
 
 	check(document: ArticleDocument): Diagnostic[] {

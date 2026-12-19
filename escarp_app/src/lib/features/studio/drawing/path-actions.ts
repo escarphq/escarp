@@ -1,0 +1,52 @@
+// SPDX-License-Identifier: AGPL-3.0-only
+
+import { setNodeField, type Transaction } from '#lib/features/documents/operations.ts';
+import { resolvePath } from '#lib/features/documents/paths.ts';
+import type { NodeId, PathNode, Stroke } from '#lib/features/documents/types.ts';
+import type { CanvasEditor } from '../canvas/canvas-editor.svelte.ts';
+import { replacePathPoints } from './path-nodes.ts';
+
+export function findPathNode(editor: CanvasEditor, id: NodeId): PathNode | undefined {
+	const node = editor.document.nodes[id];
+	return node?.type === 'path' && resolvePath(node) ? (node as PathNode) : undefined;
+}
+
+export function changePathFills(
+	editor: CanvasEditor,
+	fills: ReadonlyMap<NodeId, string | undefined>
+): Transaction {
+	const operations = [...fills].flatMap(([id, fill]) =>
+		findPathNode(editor, id)?.closed === true ? [setNodeField(id, 'fill', fill)] : []
+	);
+	return { label: 'Change fill', operations };
+}
+
+export function changePathStrokes(
+	editor: CanvasEditor,
+	strokes: ReadonlyMap<NodeId, Stroke | undefined>
+): Transaction {
+	const operations = [...strokes].flatMap(([id, stroke]) => {
+		const node = findPathNode(editor, id);
+		if (!node) return [];
+		return [setNodeField(id, 'stroke', stroke && { ...node.stroke, ...stroke })];
+	});
+	return { label: 'Change stroke', operations };
+}
+
+export function setPathsClosed(editor: CanvasEditor, ids: readonly NodeId[], closed: boolean) {
+	const operations = ids.flatMap((id) => {
+		const node = findPathNode(editor, id);
+		if (!node || (node.closed === true) === closed) return [];
+		return replacePathPoints(id, node, node.points, closed);
+	});
+	editor.store.commit({ label: closed ? 'Close path' : 'Open path', operations });
+}
+
+export function setPathAlt(editor: CanvasEditor, id: NodeId, alt: string) {
+	const node = findPathNode(editor, id);
+	if (!node || (node.alt ?? '') === alt) return;
+	editor.store.commit({
+		label: 'Change alternative text',
+		operations: [setNodeField(id, 'alt', alt === '' ? undefined : alt)]
+	});
+}

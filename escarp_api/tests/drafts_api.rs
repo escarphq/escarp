@@ -822,6 +822,79 @@ async fn validates_groups_in_drafts_and_publications(pool: PgPool) {
 }
 
 #[sqlx::test(migrations = "../migrations")]
+async fn stores_and_publishes_paths_unchanged(pool: PgPool) {
+    let app = TestApp::new(pool);
+    let jane = app.sign_in("jane").await;
+    let path = "00000000-0000-7000-8000-000000000020";
+    let mut drawing = document("Escarp", "Drawn.");
+    drawing["nodes"][ROOT]["children"] = json!([HEADING, INTRO, path]);
+    drawing["nodes"][path] = json!({
+        "type": "path",
+        "width": 120,
+        "height": 60.5,
+        "points": [
+            { "x": 0, "y": 30.25, "out": { "x": 12.5, "y": -30 } },
+            { "x": 120, "y": 0, "in": { "x": -40, "y": 0 } },
+            { "x": 60, "y": 60.5 }
+        ],
+        "closed": true,
+        "fill": "#ffcc0080",
+        "stroke": { "color": "#1c1917", "width": 2.5 },
+        "alt": "A hand-drawn leaf"
+    });
+
+    let mut markup = drawing.clone();
+    markup["nodes"][path]["points"] = json!("M0 0L10 10");
+    let rejected = app
+        .write(
+            Method::POST,
+            "/api/v1/drafts",
+            &jane,
+            &json!({ "kind": "article", "document": markup }),
+        )
+        .await;
+    assert_eq!(
+        rejected.status,
+        StatusCode::BAD_REQUEST,
+        "{}",
+        rejected.body
+    );
+    assert_eq!(rejected.error_code(), "invalid_path");
+    assert_eq!(rejected.body["error"]["details"]["location"], path);
+
+    let created = app
+        .write(
+            Method::POST,
+            "/api/v1/drafts",
+            &jane,
+            &json!({ "kind": "article", "slug": "leaf", "document": drawing }),
+        )
+        .await;
+    assert_eq!(created.status, StatusCode::CREATED, "{}", created.body);
+    assert_eq!(created.body["diagnostics"], json!([]));
+    let draft = created.body["draft"]["id"].as_str().unwrap().to_owned();
+    let mut expected = drawing;
+    expected["sources"] = json!({});
+    let reloaded = app
+        .read(&format!("/api/v1/drafts/{draft}"), Some(&jane))
+        .await;
+    assert_eq!(reloaded.body["document"], expected, "{}", reloaded.body);
+
+    let published = app
+        .write(
+            Method::POST,
+            &format!("/api/v1/drafts/{draft}/publish"),
+            &jane,
+            &json!({ "version": 1, "summary": "Leaf" }),
+        )
+        .await;
+    assert_eq!(published.status, StatusCode::CREATED, "{}", published.body);
+    let article = published.body["id"].as_str().unwrap();
+    let stored = app.read(&format!("/api/v1/articles/{article}"), None).await;
+    assert_eq!(stored.body["document"], expected, "{}", stored.body);
+}
+
+#[sqlx::test(migrations = "../migrations")]
 async fn never_exposes_drafts_in_public_responses(pool: PgPool) {
     let app = TestApp::new(pool);
     let jane = app.sign_in("jane").await;

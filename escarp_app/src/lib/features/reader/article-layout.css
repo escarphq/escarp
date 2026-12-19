@@ -44,6 +44,24 @@
 	display: none;
 }
 
+.article-document .frame-path {
+	grid-template-rows: minmax(0, 1fr);
+	inline-size: fit-content;
+	max-inline-size: 100%;
+	block-size: fit-content;
+	pointer-events: none;
+}
+
+.article-document .frame-path[aria-hidden] {
+	display: none;
+}
+
+.article-document .frame-path svg {
+	inline-size: calc(var(--path-width) * var(--canvas-unit, 1px));
+	block-size: auto;
+	aspect-ratio: var(--path-width) / var(--path-height);
+}
+
 .article-document .group-canvas {
 	display: flow-root;
 }
@@ -118,9 +136,15 @@
 		contain: size;
 	}
 
-	.article-document .designed .placed-compact.frame-decoration {
+	.article-document .designed .placed-compact:is(.frame-decoration, .frame-path) {
 		display: grid;
 		height: calc(var(--compact-height) * var(--canvas-unit));
+	}
+
+	.article-document .designed .placed-compact.frame-path svg {
+		inline-size: 100%;
+		block-size: 100%;
+		aspect-ratio: auto;
 	}
 
 	.article-document .designed .group-free-compact {
@@ -149,6 +173,11 @@
 		flex: var(--compact-item-flex);
 		min-inline-size: 0;
 		margin: 0;
+	}
+
+	.article-document .designed .group-auto-compact > .group-canvas > .frame-path {
+		display: block;
+		max-inline-size: max-content;
 	}
 
 	.article-document .designed .group-auto-compact > .group-canvas > .frame-group {
@@ -196,9 +225,15 @@
 		contain: size;
 	}
 
-	.article-document .designed .placed-medium.frame-decoration {
+	.article-document .designed .placed-medium:is(.frame-decoration, .frame-path) {
 		display: grid;
 		height: calc(var(--medium-height) * var(--canvas-unit));
+	}
+
+	.article-document .designed .placed-medium.frame-path svg {
+		inline-size: 100%;
+		block-size: 100%;
+		aspect-ratio: auto;
 	}
 
 	.article-document .designed .group-free-medium {
@@ -227,6 +262,11 @@
 		flex: var(--medium-item-flex);
 		min-inline-size: 0;
 		margin: 0;
+	}
+
+	.article-document .designed .group-auto-medium > .group-canvas > .frame-path {
+		display: block;
+		max-inline-size: max-content;
 	}
 
 	.article-document .designed .group-auto-medium > .group-canvas > .frame-group {
@@ -278,9 +318,15 @@
 		contain: size;
 	}
 
-	.article-document .designed .placed-wide.frame-decoration {
+	.article-document .designed .placed-wide:is(.frame-decoration, .frame-path) {
 		display: grid;
 		height: calc(var(--wide-height) * var(--canvas-unit));
+	}
+
+	.article-document .designed .placed-wide.frame-path svg {
+		inline-size: 100%;
+		block-size: 100%;
+		aspect-ratio: auto;
 	}
 
 	.article-document .designed .group-free-wide {
@@ -309,6 +355,11 @@
 		flex: var(--wide-item-flex);
 		min-inline-size: 0;
 		margin: 0;
+	}
+
+	.article-document .designed .group-auto-wide > .group-canvas > .frame-path {
+		display: block;
+		max-inline-size: max-content;
 	}
 
 	.article-document .designed .group-auto-wide > .group-canvas > .frame-group {

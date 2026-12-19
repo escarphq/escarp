@@ -6,13 +6,15 @@ use serde::{Serialize, Serializer, ser::SerializeMap};
 use serde_json::{Map, Value};
 
 use super::{
-    Block, Breakpoint, DocumentError, ErrorCode, Frame, Id, Inline, Layout,
+    Block, Breakpoint, DocumentError, ErrorCode, Frame, Id, Inline, Layout, Path,
     block::parse_blocks,
+    color::is_color,
     context::Context,
     fields::{Object, serialize_fields, validate_text},
     inline::{has_visible_text, parse_content},
     layout::{ARTICLE_LAYOUTS, GROUP_LAYOUTS, LayoutRules, parse_frames, parse_layouts},
     limits::{MAX_ALT_LENGTH, MAX_NODES},
+    path::parse_path,
 };
 
 #[derive(Debug, Clone, PartialEq)]
@@ -54,6 +56,7 @@ pub enum NodeKind {
         shape: ShapeKind,
         fill: String,
     },
+    Path(Path),
     Unknown {
         node_type: String,
         children: Option<Vec<Id>>,
@@ -102,6 +105,7 @@ impl NodeKind {
             Self::Figure { .. } => "figure",
             Self::Facts { .. } => "facts",
             Self::Shape { .. } => "shape",
+            Self::Path(_) => "path",
             Self::Unknown { node_type, .. } => node_type,
         }
     }
@@ -115,6 +119,7 @@ impl NodeKind {
                 | Self::Figure { .. }
                 | Self::Facts { .. }
                 | Self::Shape { .. }
+                | Self::Path(_)
         )
     }
 
@@ -137,7 +142,11 @@ impl NodeKind {
     }
 
     pub fn is_presentation(&self) -> bool {
-        matches!(self, Self::Shape { .. })
+        match self {
+            Self::Shape { .. } => true,
+            Self::Path(path) => path.alt.is_empty(),
+            _ => false,
+        }
     }
 
     pub fn is_unknown(&self) -> bool {
@@ -183,6 +192,7 @@ impl Serialize for Node {
                 map.serialize_entry("shape", shape)?;
                 map.serialize_entry("fill", fill)?;
             }
+            NodeKind::Path(path) => path.serialize_into(&mut map)?,
             NodeKind::Unknown { children, .. } => {
                 if let Some(children) = children {
                     map.serialize_entry("children", children)?;
@@ -223,6 +233,7 @@ pub(super) fn parse_node(
         "figure" => parse_figure(&mut object, id, context)?,
         "facts" => parse_facts(&mut object, id, context)?,
         "shape" => parse_shape(&mut object)?,
+        "path" => NodeKind::Path(parse_path(&mut object, id, context)?),
         _ => NodeKind::Unknown {
             children: parse_children(&mut object, id)?,
             node_type,
@@ -392,11 +403,4 @@ fn parse_shape(object: &mut Object) -> Result<NodeKind, DocumentError> {
         return Err(object.error("fill must be a color in the form #rrggbb or #rrggbbaa"));
     }
     Ok(NodeKind::Shape { shape, fill })
-}
-
-fn is_color(value: &str) -> bool {
-    let Some(hex) = value.strip_prefix('#') else {
-        return false;
-    };
-    matches!(hex.len(), 6 | 8) && hex.bytes().all(|byte| byte.is_ascii_hexdigit())
 }

@@ -18,6 +18,7 @@ import {
 	setNodeField,
 	type Operation
 } from '#lib/features/documents/operations.ts';
+import { resolvePath } from '#lib/features/documents/paths.ts';
 import { buildDocumentTree, type DocumentTree } from '#lib/features/documents/tree.ts';
 import type {
 	ArticleDocument,
@@ -25,6 +26,7 @@ import type {
 	AutoDirection,
 	AutoLayout,
 	Breakpoint,
+	DocumentNode,
 	Frame,
 	Frames,
 	GroupNode,
@@ -33,6 +35,7 @@ import type {
 	NodeId
 } from '#lib/features/documents/types.ts';
 import { boundingRect, boxCenter, rotatePoint, unionRects, type Rect } from './geometry.ts';
+import { scalePathToFrame } from '../drawing/path-nodes.ts';
 import { listStackingOrder } from './layers.ts';
 
 export type GroupLayoutMode = 'free' | AutoDirection | 'flow';
@@ -206,7 +209,15 @@ export function describeUngroupBlocker(
 	return undefined;
 }
 
+function keepDrawingSize(node: DocumentNode, slot: Frame): Frame {
+	const path = node.type === 'path' ? resolvePath(node) : undefined;
+	if (!path) return slot;
+	const width = Math.min(path.width, slot.width);
+	return { ...slot, width, height: (path.height * width) / path.width };
+}
+
 function releaseFrame(
+	child: DocumentNode,
 	childFrame: Frame | undefined,
 	groupFrame: Frame,
 	groupLayout: ResolvedLayout | undefined,
@@ -215,13 +226,13 @@ function releaseFrame(
 ): Frame {
 	if (!childFrame || !groupLayout) {
 		const height = groupFrame.height / count;
-		return {
+		return keepDrawingSize(child, {
 			x: groupFrame.x,
 			y: groupFrame.y + index * height,
 			width: groupFrame.width,
 			height,
 			z: 0
-		};
+		});
 	}
 	const scale = groupFrame.width / groupLayout.width;
 	const groupRotation = groupFrame.rotation ?? 0;
@@ -282,6 +293,7 @@ function ungroupNode(document: ArticleDocument, groupId: NodeId): Operation[] {
 			const placed = childOrder.includes(id);
 			const frame = placed
 				? releaseFrame(
+						document.nodes[id],
 						groupLayout && resolveFrame(readFrames(structure, id), groupLayout),
 						groupFrame,
 						groupLayout,
@@ -400,11 +412,12 @@ export function setGroupLayoutMode(
 			})
 		];
 	}
-	const clearFrames = children.flatMap((child) =>
-		(document.nodes[child].frames as Frames | undefined)?.[breakpoint]
-			? [setFrame(child, breakpoint, undefined)]
-			: []
-	);
+	const clearFrames = children.flatMap((child) => {
+		const node = document.nodes[child];
+		const frame = (node.frames as Frames | undefined)?.[breakpoint];
+		if (!frame) return [];
+		return [...scalePathToFrame(child, node, frame), setFrame(child, breakpoint, undefined)];
+	});
 	if (mode === 'flow') {
 		return [
 			setNodeField(groupId, 'layouts', withLayout(group, breakpoint, undefined)),

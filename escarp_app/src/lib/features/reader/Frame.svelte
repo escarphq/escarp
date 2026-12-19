@@ -9,11 +9,12 @@
 		id: NodeId;
 		frames: Frames | undefined;
 		layouts: ResolvedLayouts;
-		kind: 'heading' | 'text' | 'aside' | 'decoration' | 'group';
+		kind: 'heading' | 'text' | 'aside' | 'decoration' | 'path' | 'group';
+		decorative?: boolean;
 		children: Snippet;
 	}
 
-	let { id, frames, layouts, kind, children }: Props = $props();
+	let { id, frames, layouts, kind, decorative = kind === 'decoration', children }: Props = $props();
 
 	const style = $derived(formatFrameStyle(frames, layouts));
 	const placedClasses = $derived(listPlacedClasses(frames, layouts));
@@ -23,7 +24,7 @@
 	class={['frame', `frame-${kind}`, placedClasses]}
 	data-node-id={id}
 	style={style || undefined}
-	aria-hidden={kind === 'decoration' ? 'true' : undefined}
+	aria-hidden={decorative ? 'true' : undefined}
 >
 	{@render children()}
 </div>

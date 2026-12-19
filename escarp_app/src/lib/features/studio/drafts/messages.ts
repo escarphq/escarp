@@ -71,6 +71,7 @@ const DOCUMENT_PROBLEMS: Readonly<Record<string, string>> = {
 	invalid_link: 'A link address is not allowed.',
 	invalid_citation: 'A citation is not valid.',
 	invalid_source: 'A source is not valid.',
+	invalid_path: 'A drawing is not valid.',
 	limit_exceeded: 'The document is larger than Escarp allows.',
 	unknown_content:
 		'The document contains an element that this server does not know. It was kept, but it cannot be published.',

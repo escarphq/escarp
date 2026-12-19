@@ -2,7 +2,7 @@
 
 use std::collections::HashSet;
 
-use super::{Block, BlockKind, Document, Id, Inline, InlineKind, Node, NodeKind};
+use super::{Block, BlockKind, Document, Id, Inline, InlineKind, Node, NodeKind, Path};
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum PassageRole {
@@ -111,7 +111,7 @@ fn collect_passages(node: &Node, heading_role: PassageRole, passages: &mut Vec<T
             }
         }
         kind => {
-            if let NodeKind::Figure { alt, .. } = kind {
+            if let NodeKind::Figure { alt, .. } | NodeKind::Path(Path { alt, .. }) = kind {
                 push(PassageRole::AlternativeText, alt.clone());
             }
             for content in inline_contents(node) {

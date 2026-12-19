@@ -1,5 +1,6 @@
 <!-- SPDX-License-Identifier: AGPL-3.0-only -->
 <script lang="ts">
+	import type { NodeId } from '#lib/features/documents/types.ts';
 	import type { CanvasEditor } from '../canvas-editor.svelte.ts';
 	import { boundingRect, unionRects } from '../geometry.ts';
 	import type { CanvasInteraction } from '../interaction.svelte.ts';
@@ -10,11 +11,12 @@
 	interface Props {
 		editor: CanvasEditor;
 		interaction: CanvasInteraction;
+		editingId: NodeId | undefined;
 	}
 
 	const SIZE_BADGE_OFFSET = 8;
 
-	let { editor, interaction }: Props = $props();
+	let { editor, interaction, editingId }: Props = $props();
 
 	const hoveredBox = $derived(
 		editor.hoveredId !== undefined && !editor.selectedIds.includes(editor.hoveredId)
@@ -32,9 +34,7 @@
 		selectedBoxes.length > 1 && selectionBounds ? { ...selectionBounds, rotation: 0 } : undefined
 	);
 	const single = $derived(
-		selectedBoxes.length === 1 && selectedBoxes[0].id !== editor.textEdit?.id
-			? selectedBoxes[0]
-			: undefined
+		selectedBoxes.length === 1 && selectedBoxes[0].id !== editingId ? selectedBoxes[0] : undefined
 	);
 	const sizeBadge = $derived.by(() => {
 		if (!selectionBounds) return undefined;

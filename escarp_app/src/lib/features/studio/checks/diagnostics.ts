@@ -48,6 +48,7 @@ const PLACEABLE_TYPES: ReadonlySet<string> = new Set<KnownNodeType>([
 	'figure',
 	'facts',
 	'shape',
+	'path',
 	'group'
 ]);
 

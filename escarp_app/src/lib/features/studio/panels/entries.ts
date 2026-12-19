@@ -6,7 +6,7 @@ import Heading3 from '@lucide/svelte/icons/heading-3';
 import Heading4 from '@lucide/svelte/icons/heading-4';
 import Heading5 from '@lucide/svelte/icons/heading-5';
 import Heading6 from '@lucide/svelte/icons/heading-6';
-import { isKnownNode, type DocumentTree } from '#lib/features/documents/tree.ts';
+import { isDecorative, isKnownNode, type DocumentTree } from '#lib/features/documents/tree.ts';
 import {
 	deriveHeadingLevels,
 	findSectionHeading,
@@ -88,7 +88,7 @@ function labelLayer(
 function noteLayer(document: ArticleDocument, id: NodeId): LayerNote | undefined {
 	const node = document.nodes[id];
 	if (!isKnownNode(node)) return UNKNOWN_NOTE;
-	return node.type === 'shape' ? DECORATIVE_NOTE : undefined;
+	return isDecorative(node) ? DECORATIVE_NOTE : undefined;
 }
 
 function splitQuery(query: string): string[] {

@@ -24,6 +24,7 @@ import {
 	snapResizedBox,
 	type SnapContext
 } from './gestures.ts';
+import { hitsPath } from '../drawing/path-nodes.ts';
 import { frameOperations } from './grouping.ts';
 import { RESIZE_HANDLES, resizeBox, type ResizeHandle } from './resize.ts';
 import { pickBoxes } from './scope.ts';
@@ -39,14 +40,29 @@ const SNAP_DISTANCE = 6;
 const GRID_SIZE = 8;
 const ROTATION_STEP = 15;
 const MIN_FRAME_SIZE = 8;
+const PATH_HIT_REACH = 6;
 
 export const HANDLE_ATTRIBUTE = 'data-handle';
 export const ROTATION_HANDLE = 'rotate';
 
-interface PointerSample {
+export interface PointerSample {
 	screen: Point;
 	shiftKey: boolean;
 	altKey: boolean;
+	touch: boolean;
+}
+
+export interface PointerTool {
+	readonly active: boolean;
+	press: (sample: PointerSample) => boolean;
+	drag: (samples: readonly PointerSample[]) => void;
+	release: () => void;
+	cancel: () => void;
+	hover: (sample: PointerSample) => void;
+}
+
+interface ToolGesture {
+	kind: 'tool';
 }
 
 interface PanGesture {
@@ -96,7 +112,13 @@ interface PinchGesture {
 }
 
 type Gesture =
-	PanGesture | MarqueeGesture | MoveGesture | ResizeGesture | RotateGesture | PinchGesture;
+	| PanGesture
+	| MarqueeGesture
+	| MoveGesture
+	| ResizeGesture
+	| RotateGesture
+	| PinchGesture
+	| ToolGesture;
 
 function readPoint(event: PointerEvent | WheelEvent, element: HTMLElement): Point {
 	const bounds = element.getBoundingClientRect();
@@ -104,7 +126,17 @@ function readPoint(event: PointerEvent | WheelEvent, element: HTMLElement): Poin
 }
 
 function sampleOf(event: PointerEvent, element: HTMLElement): PointerSample {
-	return { screen: readPoint(event, element), shiftKey: event.shiftKey, altKey: event.altKey };
+	return {
+		screen: readPoint(event, element),
+		shiftKey: event.shiftKey,
+		altKey: event.altKey,
+		touch: event.pointerType === 'touch'
+	};
+}
+
+function listSamples(event: PointerEvent, element: HTMLElement): PointerSample[] {
+	const coalesced = event.getCoalescedEvents?.() ?? [];
+	return (coalesced.length > 0 ? coalesced : [event]).map((entry) => sampleOf(entry, element));
 }
 
 function readHandle(target: EventTarget | null): string | undefined {
@@ -141,6 +173,8 @@ export class CanvasInteraction {
 	panning = $state(false);
 	panTool = $state(false);
 	placer: ((design: Point) => void) | undefined = $state.raw();
+	pointerTool: PointerTool | undefined;
+	pressedTool = false;
 
 	constructor(editor: CanvasEditor, readRulerGuides: () => readonly RulerGuide[]) {
 		this.#editor = editor;
@@ -156,12 +190,18 @@ export class CanvasInteraction {
 		const design = editor.toDesign(screen);
 		return editor.hitOrder.find((id) => {
 			const box = editor.boxes.get(id);
-			return box !== undefined && editor.can(id, 'select') && containsPoint(box, design);
+			if (!box || !editor.can(id, 'select')) return false;
+			const node = editor.document.nodes[id];
+			if (node.type === 'path' && !editor.selection.has(id)) {
+				return hitsPath(node, box, design, PATH_HIT_REACH / editor.screenScale);
+			}
+			return containsPoint(box, design);
 		});
 	}
 
 	pointerDown(event: PointerEvent, element: HTMLElement) {
 		const point = readPoint(event, element);
+		this.pressedTool = false;
 		if (event.pointerType === 'touch') this.#touches.set(event.pointerId, point);
 		if (this.#touches.size === 2) {
 			this.cancel();
@@ -180,6 +220,11 @@ export class CanvasInteraction {
 		if (event.button !== PRIMARY_BUTTON || this.#editor.readerPreview) return;
 		if (this.placer) {
 			this.placer(this.#editor.toDesign(point));
+			return;
+		}
+		if (this.pointerTool?.press(sampleOf(event, element))) {
+			this.pressedTool = true;
+			this.#start(event, element, { kind: 'tool' });
 			return;
 		}
 		const handle = readHandle(event.target);
@@ -201,14 +246,23 @@ export class CanvasInteraction {
 		const point = readPoint(event, element);
 		if (this.#touches.has(event.pointerId)) this.#touches.set(event.pointerId, point);
 		if (this.#gesture?.kind === 'pinch') {
-			this.#schedule({ screen: point, shiftKey: false, altKey: false });
+			this.#schedule(sampleOf(event, element));
 			return;
 		}
 		if (!this.#gesture) {
+			if (this.pointerTool?.active) {
+				this.#editor.hoveredId = undefined;
+				this.pointerTool.hover(sampleOf(event, element));
+				return;
+			}
 			this.#editor.hoveredId = this.#editor.readerPreview ? undefined : this.hitTest(point);
 			return;
 		}
 		if (event.pointerId !== this.#pointerId) return;
+		if (this.#gesture.kind === 'tool') {
+			this.pointerTool?.drag(listSamples(event, element));
+			return;
+		}
 		this.#schedule(sampleOf(event, element));
 	}
 
@@ -219,6 +273,15 @@ export class CanvasInteraction {
 			return;
 		}
 		if (event.pointerId !== this.#pointerId || !this.#gesture) return;
+		if (this.#gesture.kind === 'tool') {
+			try {
+				this.pointerTool?.drag([sampleOf(event, element)]);
+				this.pointerTool?.release();
+			} finally {
+				this.#reset();
+			}
+			return;
+		}
 		this.#apply(sampleOf(event, element));
 		this.#finish();
 		this.#reset();
@@ -236,6 +299,7 @@ export class CanvasInteraction {
 	cancel(): boolean {
 		if (!this.#gesture) return false;
 		this.#editor.store.cancelPreview();
+		if (this.#gesture.kind === 'tool') this.pointerTool?.cancel();
 		if (this.#gesture.kind === 'marquee')
 			this.#editor.selection.replace(this.#gesture.baseSelection);
 		this.#reset();
