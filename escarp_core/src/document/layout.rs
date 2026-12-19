@@ -66,7 +66,7 @@ pub(super) struct LayoutRules {
     allows_auto: bool,
 }
 
-pub(super) const ARTICLE_LAYOUTS: LayoutRules = LayoutRules {
+pub(super) const ROOT_LAYOUTS: LayoutRules = LayoutRules {
     width: CANVAS_WIDTH_RANGE,
     allows_auto: false,
 };

@@ -12,7 +12,7 @@ use super::{
     context::Context,
     fields::{Object, serialize_fields, validate_text},
     inline::{has_visible_text, parse_content},
-    layout::{ARTICLE_LAYOUTS, GROUP_LAYOUTS, LayoutRules, parse_frames, parse_layouts},
+    layout::{GROUP_LAYOUTS, LayoutRules, ROOT_LAYOUTS, parse_frames, parse_layouts},
     limits::{MAX_ALT_LENGTH, MAX_NODES},
     path::parse_path,
 };
@@ -27,6 +27,10 @@ pub struct Node {
 #[derive(Debug, Clone, PartialEq)]
 pub enum NodeKind {
     Article {
+        children: Vec<Id>,
+        layouts: BTreeMap<Breakpoint, Layout>,
+    },
+    Profile {
         children: Vec<Id>,
         layouts: BTreeMap<Breakpoint, Layout>,
     },
@@ -83,6 +87,7 @@ impl Node {
     pub fn children(&self) -> &[Id] {
         match &self.kind {
             NodeKind::Article { children, .. }
+            | NodeKind::Profile { children, .. }
             | NodeKind::Section { children }
             | NodeKind::Group { children, .. }
             | NodeKind::Unknown {
@@ -98,6 +103,7 @@ impl NodeKind {
     pub fn type_name(&self) -> &str {
         match self {
             Self::Article { .. } => "article",
+            Self::Profile { .. } => "profile",
             Self::Section { .. } => "section",
             Self::Group { .. } => "group",
             Self::Heading { .. } => "heading",
@@ -126,17 +132,22 @@ impl NodeKind {
     pub fn is_container(&self) -> bool {
         matches!(
             self,
-            Self::Article { .. } | Self::Section { .. } | Self::Group { .. }
+            Self::Article { .. } | Self::Profile { .. } | Self::Section { .. } | Self::Group { .. }
         )
     }
 
     pub fn is_layout_container(&self) -> bool {
-        matches!(self, Self::Article { .. } | Self::Group { .. })
+        matches!(
+            self,
+            Self::Article { .. } | Self::Profile { .. } | Self::Group { .. }
+        )
     }
 
     pub fn layouts(&self) -> Option<&BTreeMap<Breakpoint, Layout>> {
         match self {
-            Self::Article { layouts, .. } | Self::Group { layouts, .. } => Some(layouts),
+            Self::Article { layouts, .. }
+            | Self::Profile { layouts, .. }
+            | Self::Group { layouts, .. } => Some(layouts),
             _ => None,
         }
     }
@@ -163,7 +174,9 @@ impl Serialize for Node {
         let mut map = serializer.serialize_map(None)?;
         map.serialize_entry("type", self.kind.type_name())?;
         match &self.kind {
-            NodeKind::Article { children, layouts } | NodeKind::Group { children, layouts } => {
+            NodeKind::Article { children, layouts }
+            | NodeKind::Profile { children, layouts }
+            | NodeKind::Group { children, layouts } => {
                 map.serialize_entry("children", children)?;
                 if !layouts.is_empty() {
                     map.serialize_entry("layouts", layouts)?;
@@ -217,7 +230,11 @@ pub(super) fn parse_node(
     let kind = match node_type.as_str() {
         "article" => NodeKind::Article {
             children: parse_children(&mut object, id)?.unwrap_or_default(),
-            layouts: parse_own_layouts(&mut object, id, &ARTICLE_LAYOUTS)?,
+            layouts: parse_own_layouts(&mut object, id, &ROOT_LAYOUTS)?,
+        },
+        "profile" => NodeKind::Profile {
+            children: parse_children(&mut object, id)?.unwrap_or_default(),
+            layouts: parse_own_layouts(&mut object, id, &ROOT_LAYOUTS)?,
         },
         "section" => NodeKind::Section {
             children: parse_children(&mut object, id)?.unwrap_or_default(),
