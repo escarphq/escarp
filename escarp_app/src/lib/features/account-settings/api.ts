@@ -11,6 +11,8 @@ import {
 } from '#lib/api/client.ts';
 import { CSRF_TOKEN_HEADER, loadCsrfToken } from '#lib/features/auth/api.ts';
 import { readBadgeSummary, type BadgeSummary } from '#lib/features/badges/types.ts';
+import type { AssetId } from '#lib/features/documents/types.ts';
+import { readProfileAvatar, type ProfileAvatar } from '#lib/features/profiles/api.ts';
 
 export type Loaded<T> = { ok: true; value: T } | { ok: false; failure: ApiFailure };
 
@@ -23,13 +25,17 @@ export interface AccountDetails {
 }
 
 export interface OwnProfile {
+	username: string;
 	displayName: string;
 	biography: string;
+	avatar: ProfileAvatar | null;
+	version: number;
 }
 
 export interface ProfileChanges {
 	displayName?: string;
 	biography?: string;
+	avatarMediaId?: AssetId | null;
 }
 
 export interface PasswordChange {
@@ -66,10 +72,15 @@ export async function loadProfile(): Promise<Loaded<OwnProfile>> {
 	return parse(await getApiJson('/api/v1/account/profile'), readOwnProfile);
 }
 
-export async function updateProfile(changes: ProfileChanges): Promise<Loaded<OwnProfile>> {
+export async function updateProfile(
+	version: number,
+	changes: ProfileChanges
+): Promise<Loaded<OwnProfile>> {
 	const result = await mutate('PATCH', '/api/v1/account/profile', {
+		version,
 		display_name: changes.displayName,
-		biography: changes.biography
+		biography: changes.biography,
+		avatar_media_id: changes.avatarMediaId
 	});
 	return parse(result, readOwnProfile);
 }
@@ -151,9 +162,18 @@ function readAccountDetails(body: unknown): AccountDetails | null {
 
 function readOwnProfile(body: unknown): OwnProfile | null {
 	if (!isRecord(body) || !isRecord(body.profile)) return null;
-	const { display_name: displayName, biography } = body.profile;
-	if (typeof displayName !== 'string' || typeof biography !== 'string') return null;
-	return { displayName, biography };
+	const { username, display_name: displayName, biography, version } = body.profile;
+	const avatar = readProfileAvatar(body.profile.avatar);
+	if (
+		typeof username !== 'string' ||
+		typeof displayName !== 'string' ||
+		typeof biography !== 'string' ||
+		typeof version !== 'number' ||
+		avatar === undefined
+	) {
+		return null;
+	}
+	return { username, displayName, biography, avatar, version };
 }
 
 function readRevokedSessions(body: unknown): number | null {

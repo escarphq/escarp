@@ -1,0 +1,58 @@
+<!-- SPDX-License-Identifier: AGPL-3.0-only -->
+<script lang="ts">
+	import type { Snippet } from 'svelte';
+	import { hasDesignedLayout } from '#lib/features/documents/layout.ts';
+	import { buildDocumentTree } from '#lib/features/documents/tree.ts';
+	import type { ArticleDocument as ProfileDocument } from '#lib/features/documents/types.ts';
+	import ArticleDocument from '#lib/features/reader/ArticleDocument.svelte';
+	import type { MediaProblemResolver, MediaResolver } from '#lib/features/reader/media.ts';
+	import ReaderViewToggle from '#lib/features/reader/ReaderViewToggle.svelte';
+	import type { PublicProfile } from './api.ts';
+	import ProfileHeader from './ProfileHeader.svelte';
+
+	interface Props {
+		profile: PublicProfile;
+		document: ProfileDocument | null;
+		resolveMedia: MediaResolver;
+		describeMediaProblem?: MediaProblemResolver;
+		actions?: Snippet;
+	}
+
+	let { profile, document, resolveMedia, describeMediaProblem, actions }: Props = $props();
+
+	let readerView = $state(false);
+
+	const designed = $derived(
+		document !== null && hasDesignedLayout(document, buildDocumentTree(document))
+	);
+</script>
+
+<div class="profile-view">
+	<ProfileHeader {profile} introducesDocument={document !== null} {actions} />
+	{#if document}
+		<div class="content">
+			{#if designed}
+				<div class="tools"><ReaderViewToggle bind:pressed={readerView} /></div>
+			{/if}
+			<ArticleDocument {document} {resolveMedia} {describeMediaProblem} {readerView} />
+		</div>
+	{/if}
+</div>
+
+<style>
+	.profile-view,
+	.content {
+		display: grid;
+		grid-template-columns: minmax(0, 1fr);
+		gap: var(--space-5);
+	}
+
+	.content {
+		padding-block-start: var(--space-5);
+		border-block-start: var(--border-width-thin) solid var(--color-border);
+	}
+
+	.tools {
+		justify-self: end;
+	}
+</style>
