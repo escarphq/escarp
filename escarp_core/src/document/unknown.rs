@@ -7,7 +7,7 @@ use serde_json::{Map, Value};
 
 use super::{
     Block, BlockKind, Breakpoint, Document, DocumentError, ErrorCode, Id, Inline, InlineKind,
-    Layout, LayoutKind, MarkKind, Node, NodeKind, Source,
+    Layout, LayoutKind, MarkKind, Node, NodeKind, Path, Source,
 };
 
 #[derive(Serialize)]
@@ -51,6 +51,9 @@ enum FieldOwner {
     Block,
     ListItem,
     FactEntry,
+    PathPoint,
+    PathHandle,
+    Stroke,
     Inline,
     Mark,
 }
@@ -166,9 +169,22 @@ fn node_fragments(node: &Node) -> Vec<Fragment<'_>> {
                 push_content(&mut fragments, &entry.value);
             }
         }
+        NodeKind::Path(path) => push_path(&mut fragments, path),
         _ => {}
     }
     fragments
+}
+
+fn push_path<'a>(fragments: &mut Vec<Fragment<'a>>, path: &'a Path) {
+    for point in &path.points {
+        push_fields(fragments, FieldOwner::PathPoint, &point.extra);
+        for handle in [&point.handle_in, &point.handle_out].into_iter().flatten() {
+            push_fields(fragments, FieldOwner::PathHandle, &handle.extra);
+        }
+    }
+    if let Some(stroke) = &path.stroke {
+        push_fields(fragments, FieldOwner::Stroke, &stroke.extra);
+    }
 }
 
 fn push_layout<'a>(fragments: &mut Vec<Fragment<'a>>, breakpoint: Breakpoint, layout: &'a Layout) {

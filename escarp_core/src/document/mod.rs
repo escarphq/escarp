@@ -2,6 +2,7 @@
 
 mod block;
 mod canonical;
+mod color;
 mod context;
 mod diagnostics;
 mod error;
@@ -11,6 +12,7 @@ mod inline;
 mod layout;
 pub mod limits;
 mod node;
+mod path;
 mod reading;
 mod source;
 mod structure;
@@ -24,5 +26,6 @@ pub use id::Id;
 pub use inline::{Inline, InlineKind, Mark, MarkKind};
 pub use layout::{AutoAlign, AutoDirection, Breakpoint, Frame, Layout, LayoutKind};
 pub use node::{FactEntry, Node, NodeKind, ShapeKind};
+pub use path::{Path, PathHandle, PathPoint, Stroke};
 pub use reading::{PassageRole, ReadingOrder, TextPassage};
 pub use source::Source;
