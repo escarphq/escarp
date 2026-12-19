@@ -274,9 +274,12 @@ export class CanvasInteraction {
 		}
 		if (event.pointerId !== this.#pointerId || !this.#gesture) return;
 		if (this.#gesture.kind === 'tool') {
-			this.pointerTool?.drag([sampleOf(event, element)]);
-			this.pointerTool?.release();
-			this.#reset();
+			try {
+				this.pointerTool?.drag([sampleOf(event, element)]);
+				this.pointerTool?.release();
+			} finally {
+				this.#reset();
+			}
 			return;
 		}
 		this.#apply(sampleOf(event, element));

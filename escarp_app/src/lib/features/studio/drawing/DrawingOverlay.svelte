@@ -63,8 +63,8 @@
 		<path
 			class="live-stroke"
 			d={liveStroke}
-			stroke={drawing.style.stroke?.color ?? 'var(--studio-accent)'}
-			stroke-width={(drawing.style.stroke?.width ?? 1) * editor.screenScale}
+			stroke={drawing.toolStyle.stroke?.color}
+			stroke-width={(drawing.toolStyle.stroke?.width ?? 1) * editor.screenScale}
 		/>
 	{/if}
 	{#if active}

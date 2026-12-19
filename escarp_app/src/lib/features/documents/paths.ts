@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 
 import { resolveColor } from './colors.ts';
-import type { DocumentNode, PathPoint, Stroke } from './types.ts';
+import type { ArticleDocument, DocumentNode, PathPoint, Stroke } from './types.ts';
 
 export const MIN_PATH_POINTS = 2;
 export const MAX_PATH_POINTS = 2000;
@@ -67,6 +67,14 @@ export function resolvePath(node: DocumentNode): ResolvedPath | undefined {
 		fill: closed ? resolveColor(node.fill) : undefined,
 		stroke: resolveStroke(node.stroke)
 	};
+}
+
+export function countPathPoints(document: ArticleDocument): number {
+	let count = 0;
+	for (const node of Object.values(document.nodes)) {
+		if (node.type === 'path' && Array.isArray(node.points)) count += node.points.length;
+	}
+	return count;
 }
 
 function formatSegment(start: PathPoint, end: PathPoint): string {
