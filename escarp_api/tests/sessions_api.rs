@@ -292,6 +292,23 @@ async fn logs_in_with_username_or_verified_email(pool: PgPool) {
 }
 
 #[sqlx::test(migrations = "../migrations")]
+async fn keeps_accounts_whose_username_became_reserved(pool: PgPool) {
+    let app = TestApp::with_defaults(pool.clone());
+    let id = app.register_verified("keeper", "keeper@example.com").await;
+    sqlx::query("UPDATE identities SET username = 'rhemon' WHERE id = $1")
+        .bind(id)
+        .execute(&pool)
+        .await
+        .unwrap();
+
+    let session = app.log_in("Rhemon").await;
+    let profile = app.get("/api/v1/users/rhemon", &session).await;
+
+    assert_eq!(profile.status, StatusCode::OK);
+    assert_eq!(profile.body["user"]["username"], "rhemon");
+}
+
+#[sqlx::test(migrations = "../migrations")]
 async fn issues_secure_http_only_cookies(pool: PgPool) {
     let app = TestApp::with_defaults(pool);
     app.register_verified("jane", "jane@example.com").await;
@@ -341,6 +358,7 @@ async fn rejects_invalid_credentials_uniformly(pool: PgPool) {
         ("jane@example.com", "wrong password entirely"),
         ("john", PASSWORD),
         ("john@example.com", PASSWORD),
+        ("rhemon", PASSWORD),
         ("not a valid identifier", PASSWORD),
         ("jane", ""),
     ];

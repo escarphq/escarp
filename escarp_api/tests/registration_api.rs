@@ -148,6 +148,22 @@ async fn rejects_invalid_input_with_stable_error_codes(pool: PgPool) {
             registration_body("Admin", "jane@example.com"),
             "username_reserved",
         ),
+        (
+            registration_body("rhemon", "jane@example.com"),
+            "username_reserved",
+        ),
+        (
+            registration_body("Rhemon", "jane@example.com"),
+            "username_reserved",
+        ),
+        (
+            registration_body("RHEMON", "jane@example.com"),
+            "username_reserved",
+        ),
+        (
+            registration_body("rhe.mon", "jane@example.com"),
+            "username_reserved",
+        ),
         (registration_body("jane", "jane@localhost"), "invalid_email"),
         (
             registration_body("jane", "Jane <jane@example.com>"),

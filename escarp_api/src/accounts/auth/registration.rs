@@ -41,7 +41,7 @@ impl Registration {
         email: &str,
         password: String,
     ) -> Result<Self, RegistrationError> {
-        let username = Username::parse(username)?;
+        let username = Username::parse_for_registration(username)?;
         let display_name = DisplayName::parse(display_name.unwrap_or(username.as_str()))?;
         let email = EmailAddress::parse(email)?;
         let password = Password::parse(password)?;
