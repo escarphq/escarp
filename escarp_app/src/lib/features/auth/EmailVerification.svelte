@@ -10,7 +10,7 @@
 	import { describeGeneralFailure } from './failures.ts';
 	import { focusElement } from './focus.ts';
 	import FormAlert from './FormAlert.svelte';
-	import { readVerificationToken } from './verification-token.ts';
+	import { containsVerificationToken, readVerificationToken } from './verification-token.ts';
 
 	type Verification =
 		| { kind: 'reading' }
@@ -39,7 +39,8 @@
 	onMount(captureLinkFromAddress);
 
 	function captureLinkFromHashChange() {
-		if (window.location.hash && verification.kind !== 'confirming') captureLinkFromAddress();
+		if (verification.kind === 'confirming') return;
+		if (containsVerificationToken(window.location.hash)) captureLinkFromAddress();
 	}
 
 	function captureLinkFromAddress() {
@@ -63,7 +64,7 @@
 		} else {
 			verification = verificationAfterFailure(token, result.failure);
 		}
-		await focusElement(heading);
+		await focusElement(() => heading);
 	}
 
 	function verificationAfterFailure(token: string, failure: ApiFailure): Verification {

@@ -7,7 +7,7 @@ export async function focusFirstInvalidField(form: HTMLFormElement | undefined):
 	form?.querySelector<HTMLElement>('[aria-invalid="true"]')?.focus();
 }
 
-export async function focusElement(element: HTMLElement | undefined): Promise<void> {
+export async function focusElement(getElement: () => HTMLElement | undefined): Promise<void> {
 	await tick();
-	element?.focus();
+	getElement()?.focus();
 }

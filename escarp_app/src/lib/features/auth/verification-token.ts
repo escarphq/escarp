@@ -12,3 +12,7 @@ export function readVerificationToken(fragment: string): VerificationTokenReadin
 	if (token === null || token.length === 0) return { kind: 'missing' };
 	return TOKEN_SHAPE.test(token) ? { kind: 'found', token } : { kind: 'malformed' };
 }
+
+export function containsVerificationToken(fragment: string): boolean {
+	return readVerificationToken(fragment).kind !== 'missing';
+}
