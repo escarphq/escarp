@@ -76,9 +76,11 @@
 			This document uses the image. Remove it from the document before you delete it.
 		</p>
 	{:else}
+		<p>Delete “{media ? describeMedia(media) : 'Image'}” permanently? It cannot be restored.</p>
 		<p>
-			Delete “{media ? describeMedia(media) : 'Image'}” permanently? Undo cannot bring it back, even
-			if you removed it from this document only just now.
+			Undo in Studio does not bring back a deleted image. If you undo a step and the image appears
+			in the document again, only an empty placeholder is left. Remove or replace it, because the
+			draft cannot be saved until then.
 		</p>
 	{/if}
 	{#if problem}
