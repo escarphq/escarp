@@ -17,6 +17,7 @@
 	import DraftDecisionDialog from './DraftDecisionDialog.svelte';
 	import OpenArticleDialog from './OpenArticleDialog.svelte';
 	import PublishDialog from './PublishDialog.svelte';
+	import CreateTranslationDialog from '../translations/CreateTranslationDialog.svelte';
 	import { isActivatable, isTextEntry } from './keyboard.ts';
 	import ShortcutsDialog from './ShortcutsDialog.svelte';
 	import StatusBar from './StatusBar.svelte';
@@ -139,6 +140,9 @@
 	{/if}
 	{#if session.publishOpen}
 		<PublishDialog />
+	{/if}
+	{#if session.translationOpen && session.articleId !== undefined}
+		<CreateTranslationDialog articleId={session.articleId} />
 	{/if}
 	{#each session.mediaDialog ? [session.mediaDialog] : [] as request (request)}
 		{@const MediaDialog = request.kind === 'release' ? ReleaseDialog : DeleteMediaDialog}

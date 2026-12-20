@@ -133,6 +133,7 @@ export class StudioSession {
 	shortcutsOpen = $state(false);
 	openArticleOpen = $state(false);
 	publishOpen = $state(false);
+	translationOpen = $state(false);
 	draftDecisionOpen = $state(false);
 	textNotice = $state<string | undefined>();
 	assetsView = $state<AssetsView>('document');

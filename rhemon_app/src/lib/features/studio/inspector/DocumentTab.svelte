@@ -1,5 +1,6 @@
 <!-- SPDX-License-Identifier: AGPL-3.0-only -->
 <script lang="ts">
+	import { resolveRevisionPath } from '#lib/features/articles/address.ts';
 	import { formatRevisionDate } from '#lib/features/articles/format.ts';
 	import { numberCitedSources } from '#lib/features/documents/citations.ts';
 	import type { ResolvedLayout } from '#lib/features/documents/layout.ts';
@@ -30,6 +31,9 @@
 
 	const document = $derived(session.document);
 	const title = $derived(session.title);
+	const translationSource = $derived(
+		session.sync.target.kind === 'new' ? session.sync.target.translationSource : undefined
+	);
 	const titleReason = $derived.by(() => {
 		if (session.titleHeadingId === undefined) return MISSING_TITLE_REASON;
 		return title.editable ? undefined : FORMATTED_TITLE_REASON;
@@ -97,6 +101,20 @@
 			/>
 		</FieldRow>
 	{/if}
+	{#if translationSource}
+		<FieldRow label="Translated from">
+			<a
+				class="original"
+				href={resolveRevisionPath(
+					{ slug: translationSource.articleId },
+					translationSource.revisionId
+				)}
+				target="_blank"
+			>
+				Original version
+			</a>
+		</FieldRow>
+	{/if}
 	<PropertyList
 		properties={[
 			{ label: 'Kind', value: profile ? 'Profile page' : 'Article' },
@@ -143,6 +161,10 @@
 </PanelSection>
 
 <style>
+	.original {
+		color: var(--studio-accent-text);
+	}
+
 	.note {
 		color: var(--studio-text-subtle);
 		font-size: var(--studio-font-size-sm);

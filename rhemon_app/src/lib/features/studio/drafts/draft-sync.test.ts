@@ -1008,3 +1008,224 @@ describe('profile pages', () => {
 		expect(await openKind(PROFILE_TARGET)).toBe('signed-out');
 	});
 });
+
+describe('translations', () => {
+	const SOURCE = { articleId: ARTICLE.id, revisionId: ARTICLE.revision.id };
+	const TRANSLATION_TARGET: StudioTarget = {
+		kind: 'new',
+		id: 'n1',
+		translation: { original: ARTICLE, language: 'de' }
+	};
+	const NEW_KEY = newArticleKey('n1');
+
+	function seedTranslation(language: string, document: ArticleDocument) {
+		const target: DraftTarget = {
+			kind: 'new',
+			slug: null,
+			language,
+			translationSource: SOURCE
+		};
+		return server.create(`csrf-${ADA.id}`, target, document);
+	}
+
+	it('creates no draft until the first change, then exactly one with the whole original', async () => {
+		const { sync, store, rename } = await open(TRANSLATION_TARGET);
+		await elapse(60_000);
+		expect(server.count('create')).toBe(0);
+		expect(sync.unsaved).toBe(false);
+		expect(sync.status.kind).toBe('unchanged');
+		expect(store.committedDocument).toEqual(GRANITE);
+
+		rename('Granit');
+		await elapse(SAVE_DELAY_MS);
+		expect(server.count('create')).toBe(1);
+		const { draft, document } = server.only();
+		expect(draft).toMatchObject({ translationSource: SOURCE, language: 'de', articleId: null });
+		expect(Object.keys(document.nodes)).toEqual(Object.keys(GRANITE.nodes));
+		expect(document.root).toBe(GRANITE.root);
+		expect(document.nodes[document.root].layouts).toEqual(GRANITE.nodes[GRANITE.root].layouts);
+		expect(readHeading(document)).toBe('Granit');
+	});
+
+	it('never changes the original document', async () => {
+		const before = structuredClone(ARTICLE);
+		const { rename } = await open(TRANSLATION_TARGET);
+		rename('Granit');
+		await elapse(SAVE_DELAY_MS);
+		expect(ARTICLE).toEqual(before);
+		expect(readHeading(ARTICLE.document)).toBe(readHeading(before.document));
+	});
+
+	it('adopts the draft that was created when only the response was lost', async () => {
+		const { sync, rename } = await open(TRANSLATION_TARGET);
+		server.interrupt('create', 'lost-response');
+		rename('Granit');
+		await elapse(SAVE_DELAY_MS);
+		expect(sync.status.kind).toBe('troubled');
+		await elapse(RETRY_DELAYS_MS[0]);
+		expect(sync.status).toMatchObject({ kind: 'saved', draft: { id: 'draft-1' } });
+		expect(server.drafts.size).toBe(1);
+		expect(server.count('create')).toBe(1);
+	});
+
+	it('does not adopt a translation into another language that has identical content', async () => {
+		const { sync, store, rename } = await open(TRANSLATION_TARGET);
+		rename('Granit');
+		await seedTranslation('fr', store.committedDocument);
+		const other = server.find('draft-1');
+		server.interrupt('create', 'lost-response');
+		await elapse(SAVE_DELAY_MS);
+		await elapse(RETRY_DELAYS_MS[0]);
+		expect(sync.pause).toBeNull();
+		expect(sync.status).toMatchObject({ kind: 'saved', draft: { id: 'draft-2', language: 'de' } });
+		expect(server.drafts.size).toBe(2);
+		expect(server.find('draft-1')).toEqual(other);
+	});
+
+	it('does not adopt a translation into the same language with different content', async () => {
+		await seedTranslation('de', GRANITE);
+		const { sync, rename } = await open(TRANSLATION_TARGET);
+		server.interrupt('create', 'lost-response');
+		rename('Granit');
+		await elapse(SAVE_DELAY_MS);
+		await elapse(RETRY_DELAYS_MS[0]);
+		expect(sync.pause).toBeNull();
+		expect(sync.status).toMatchObject({ kind: 'saved', draft: { id: 'draft-2' } });
+		expect(readHeading(server.find('draft-1').document)).toBe(readHeading(GRANITE));
+		expect(readHeading(server.find('draft-2').document)).toBe('Granit');
+		expect(server.find('draft-1').draft.version).toBe(1);
+	});
+
+	it('does not adopt an earlier draft into the same language with identical content', async () => {
+		const { sync, store, rename } = await open(TRANSLATION_TARGET);
+		rename('Granit');
+		await seedTranslation('de', store.committedDocument);
+		const earlier = server.find('draft-1');
+		server.interrupt('create', 'lost-response');
+		await elapse(SAVE_DELAY_MS);
+		await elapse(RETRY_DELAYS_MS[0]);
+		expect(sync.pause).toBeNull();
+		expect(sync.status).toMatchObject({ kind: 'saved', draft: { id: 'draft-2', language: 'de' } });
+		expect(server.drafts.size).toBe(2);
+		expect(server.find('draft-1')).toEqual(earlier);
+	});
+
+	it('creates nothing while the existing drafts cannot be listed', async () => {
+		const { sync, rename } = await open(TRANSLATION_TARGET);
+		server.interrupt('list', 'lost-request');
+		rename('Granit');
+		await elapse(SAVE_DELAY_MS);
+		expect(server.count('create')).toBe(0);
+		expect(sync.status.kind).toBe('troubled');
+		await elapse(RETRY_DELAYS_MS[0]);
+		expect(sync.status.kind).toBe('saved');
+		expect(server.count('create')).toBe(1);
+	});
+
+	it('creates the draft once with its source after a lost request', async () => {
+		const { sync, rename } = await open(TRANSLATION_TARGET);
+		server.interrupt('create', 'lost-request');
+		rename('Granit');
+		await elapse(SAVE_DELAY_MS);
+		await elapse(RETRY_DELAYS_MS[0]);
+		expect(sync.status.kind).toBe('saved');
+		expect(server.drafts.size).toBe(1);
+		expect(server.only().draft).toMatchObject({ translationSource: SOURCE, language: 'de' });
+	});
+
+	it('adopts the created draft after the language was changed while offline', async () => {
+		const { sync, rename } = await open(TRANSLATION_TARGET);
+		server.interrupt('create', 'lost-response');
+		rename('Granit');
+		await elapse(SAVE_DELAY_MS);
+		expect(sync.status.kind).toBe('troubled');
+		server.online = false;
+		sync.setLanguage('fr');
+		await elapse(RETRY_DELAYS_MS[0]);
+		server.online = true;
+		sync.retryNow();
+		await elapse(SAVE_DELAY_MS);
+		await elapse(RETRY_DELAYS_MS[1]);
+		expect(server.drafts.size).toBe(1);
+		expect(sync.status.kind).toBe('saved');
+		expect(server.only().draft).toMatchObject({ language: 'fr', translationSource: SOURCE });
+	});
+
+	it('keeps source and language of changes that only reached the browser', async () => {
+		const first = await open(TRANSLATION_TARGET);
+		server.online = false;
+		first.rename('Granit');
+		await elapse(SAVE_DELAY_MS);
+		await elapse(LOCAL_SAVE_DELAY_MS);
+		expect(local.find(ADA.id, NEW_KEY)?.pending?.target).toMatchObject({
+			language: 'de',
+			translationSource: SOURCE
+		});
+		await close(first);
+		server.online = true;
+
+		const second = await open({ kind: 'new', id: 'n1' });
+		expect(readHeading(second.store.committedDocument)).toBe('Granit');
+		expect(second.sync.unsaved).toBe(true);
+		await elapse(SAVE_DELAY_MS);
+		expect(server.only().draft).toMatchObject({ translationSource: SOURCE, language: 'de' });
+		expect(readHeading(server.only().document)).toBe('Granit');
+	});
+
+	it('keeps the source when a deleted draft is saved as a new one', async () => {
+		const { sync, rename } = await open(TRANSLATION_TARGET);
+		rename('Granit');
+		await elapse(SAVE_DELAY_MS);
+		server.drafts.clear();
+		rename('Granit 2');
+		await elapse(SAVE_DELAY_MS);
+		expect(sync.pause?.kind).toBe('missing');
+		expect(await sync.saveAsNewDraft()).toBe(true);
+		expect(server.only().draft).toMatchObject({ translationSource: SOURCE, language: 'de' });
+		expect(readHeading(server.only().document)).toBe('Granit 2');
+	});
+
+	it('keeps the draft when the language already exists and publishes after another language was chosen', async () => {
+		const { sync, rename } = await open(TRANSLATION_TARGET);
+		rename('Granit');
+		server.versions.set('de', 'article-9');
+		expect(await sync.publish('')).toMatchObject({
+			kind: 'failed',
+			failure: { code: 'translation_exists', details: { article_id: 'article-9' } }
+		});
+		expect(server.published).toHaveLength(0);
+		expect(server.drafts.size).toBe(1);
+
+		sync.setLanguage('fr');
+		expect(await sync.publish('')).toMatchObject({
+			kind: 'published',
+			publication: { article: { language: 'fr' } }
+		});
+		expect(server.published).toHaveLength(1);
+	});
+
+	it('publishes an unchanged copy through a draft with its source', async () => {
+		const { sync } = await open(TRANSLATION_TARGET);
+		sync.setSlug('granit');
+		expect(sync.unsaved).toBe(false);
+		expect(await sync.publish('')).toMatchObject({
+			kind: 'published',
+			publication: { article: { language: 'de' } }
+		});
+		expect(server.count('create')).toBe(1);
+		expect(server.published).toHaveLength(1);
+	});
+
+	it('publishes the same article again after a lost response', async () => {
+		const { sync, rename } = await open(TRANSLATION_TARGET);
+		server.interrupt('publish', 'lost-response');
+		rename('Granit');
+		expect((await sync.publish('')).kind).toBe('unconfirmed');
+		const outcome = await sync.publish('');
+		expect(outcome).toMatchObject({ kind: 'published' });
+		expect(server.published).toHaveLength(1);
+		expect(outcome.kind === 'published' && outcome.publication).toMatchObject({
+			article: { id: server.versions.get('de'), language: 'de' }
+		});
+	});
+});

@@ -35,10 +35,15 @@ import {
 import type { DocumentType } from './new-document.ts';
 import { isSameDocument } from './same-document.ts';
 
+export interface NewTranslation {
+	original: PublishedArticle;
+	language: string;
+}
+
 export type StudioTarget =
 	| { kind: 'article'; article: PublishedArticle }
 	| { kind: 'draft'; draftId: string }
-	| { kind: 'new'; id: string }
+	| { kind: 'new'; id: string; translation?: NewTranslation }
 	| { kind: 'profile' };
 
 export interface StudioOpening {
@@ -118,6 +123,22 @@ function documentKey(target: StudioTarget): string {
 	}
 }
 
+function describeNewArticle(translation?: NewTranslation): DraftTarget {
+	if (!translation) return { kind: 'new', slug: null, language: UNDETERMINED_LANGUAGE };
+	const { original, language } = translation;
+	return {
+		kind: 'new',
+		slug: null,
+		language,
+		translationSource: { articleId: original.id, revisionId: original.revision.id }
+	};
+}
+
+function findPublishedDocument(target: StudioTarget): ArticleDocument | undefined {
+	if (target.kind === 'article') return target.article.document;
+	return target.kind === 'new' ? target.translation?.original.document : undefined;
+}
+
 function initialTarget(target: StudioTarget, profile: OwnProfileDocument | null): DraftTarget {
 	switch (target.kind) {
 		case 'article':
@@ -132,8 +153,10 @@ function initialTarget(target: StudioTarget, profile: OwnProfileDocument | null)
 				baseRevisionId: profile?.revisionId ?? null,
 				language: profile?.language ?? UNDETERMINED_LANGUAGE
 			};
-		default:
-			return { kind: 'new', slug: null, language: UNDETERMINED_LANGUAGE };
+		case 'new':
+			return describeNewArticle(target.translation);
+		case 'draft':
+			return describeNewArticle();
 	}
 }
 
@@ -278,7 +301,7 @@ async function openForAccount(
 			profile,
 			document:
 				server?.document ??
-				article?.document ??
+				findPublishedDocument(target) ??
 				profile?.document ??
 				services.createDocument(target.kind === 'profile' ? 'profile' : 'article'),
 			start: {
@@ -298,9 +321,8 @@ export async function openDocument(
 	services: OpenServices,
 	takeOver: boolean
 ): Promise<OpenResult> {
-	if (target.kind === 'article' && !isSupportedSchema(target.article.document)) {
-		return { kind: 'unsupported', pending: null };
-	}
+	const published = findPublishedDocument(target);
+	if (published && !isSupportedSchema(published)) return { kind: 'unsupported', pending: null };
 	const lookup = await services.api.loadCredentials();
 	if (lookup.kind === 'failed') return { kind: 'failed', failure: lookup.failure };
 	const key = documentKey(target);
@@ -312,7 +334,7 @@ export async function openDocument(
 			opening: {
 				article,
 				profile: null,
-				document: article?.document ?? services.createDocument('article'),
+				document: published ?? services.createDocument('article'),
 				start: {
 					account: null,
 					key,

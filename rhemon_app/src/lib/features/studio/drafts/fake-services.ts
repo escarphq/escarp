@@ -12,7 +12,8 @@ import type {
 	DraftResult,
 	DraftTarget,
 	Publication,
-	SavedDraft
+	SavedDraft,
+	TranslationSource
 } from '#lib/features/drafts/api.ts';
 import type {
 	OwnProfileDocument,
@@ -65,6 +66,7 @@ export class FakeDraftServer implements DraftApi {
 	online = true;
 	headRevisionId = 'revision-1';
 	profile: OwnProfileDocument | null = null;
+	readonly versions = new Map<string, string>();
 	diagnostics: DraftDiagnostic[] = [];
 	readonly drafts = new Map<string, StoredDraft>();
 	readonly calls: Operation[] = [];
@@ -171,9 +173,14 @@ export class FakeDraftServer implements DraftApi {
 			}
 			const found = this.#requireVersion(id, version);
 			if ('kind' in found) return { ok: false, failure: found };
-			const { articleId, baseRevisionId, kind, language } = found.draft;
+			const { articleId, baseRevisionId, kind, language, translationSource } = found.draft;
 			if (kind === 'article' && articleId === null && language === UNDETERMINED_LANGUAGE) {
 				return { ok: false, failure: failWith(400, 'language_required') };
+			}
+			const existing = translationSource ? this.versions.get(language) : undefined;
+			if (existing !== undefined) {
+				const failure = failWith(409, 'translation_exists', { article_id: existing });
+				return { ok: false, failure };
 			}
 			const currentRevisionId =
 				kind === 'profile' ? this.profile?.revisionId : articleId && this.headRevisionId;
@@ -250,6 +257,7 @@ export class FakeDraftServer implements DraftApi {
 			},
 			document
 		};
+		if (draft.translationSource) this.versions.set(article.language, article.id);
 		return { kind: 'article', article };
 	}
 
@@ -262,9 +270,16 @@ export class FakeDraftServer implements DraftApi {
 			baseRevisionId: target.kind === 'new' ? null : target.baseRevisionId,
 			slug: target.kind === 'new' ? target.slug : null,
 			language: target.kind === 'article' ? 'und' : target.language,
+			translationSource: this.#findTranslationSource(id, target),
 			title: 'Granite',
 			updatedAt: '2026-12-18T11:00:00Z'
 		};
+	}
+
+	#findTranslationSource(id: string, target: DraftTarget): TranslationSource | null {
+		const stored = this.drafts.get(id);
+		if (stored) return stored.draft.translationSource;
+		return (target.kind === 'new' && target.translationSource) || null;
 	}
 
 	#store(stored: StoredDraft): DraftResult<SavedDraft> {

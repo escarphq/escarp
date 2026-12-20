@@ -6,19 +6,20 @@
 	import { draftApi } from '#lib/features/drafts/api.ts';
 	import { UNTITLED } from '../session/document-info.ts';
 	import ActionButton from '../ui/ActionButton.svelte';
-	import { mergeDraftEntries, type DraftEntry, type DraftLocation } from './draft-entries.ts';
-	import { localDrafts, type LocalDraft } from './local-drafts.ts';
+	import {
+		loadOwnDrafts,
+		resolveDraftPath,
+		type DraftEntry,
+		type DraftListing,
+		type DraftLocation
+	} from './draft-entries.ts';
+	import { describeLanguage } from './languages.ts';
+	import { localDrafts } from './local-drafts.ts';
 	import { describeFailure } from './messages.ts';
 
 	interface Props {
 		onopen?: () => void;
 	}
-
-	type Listing =
-		| { kind: 'loading' }
-		| { kind: 'signed-out' }
-		| { kind: 'failed'; message: string }
-		| { kind: 'ready'; entries: readonly DraftEntry[] };
 
 	const KIND_LABELS: Readonly<Record<DraftLocation['kind'], string>> = {
 		article: 'Published article',
@@ -29,59 +30,30 @@
 
 	let { onopen }: Props = $props();
 
-	let listing = $state.raw<Listing>({ kind: 'loading' });
+	let listing = $state.raw<DraftListing | undefined>();
 
-	function resolveLocation(location: DraftLocation): string {
-		switch (location.kind) {
-			case 'article':
-				return resolve('/studio/[article]', { article: location.articleId });
-			case 'draft':
-				return resolve('/studio/drafts/[draft]', { draft: location.draftId });
-			case 'new':
-				return `${resolve('/studio/drafts/new')}?id=${location.id}`;
-			case 'profile':
-				return resolve('/studio/drafts/profile');
-		}
-	}
-
-	async function listLocalDrafts(accountId: string): Promise<LocalDraft[]> {
-		try {
-			return await localDrafts.listPending(accountId);
-		} catch (error) {
-			console.warn('Changes stored in this browser could not be listed.', error);
-			return [];
-		}
+	function describeKind({ location, translation }: DraftEntry): string {
+		if (!translation) return KIND_LABELS[location.kind];
+		return `Translation into ${describeLanguage(translation.language)}`;
 	}
 
 	async function load() {
-		listing = { kind: 'loading' };
-		const lookup = await draftApi.loadCredentials();
-		if (lookup.kind === 'signed-out') {
-			listing = { kind: 'signed-out' };
-			return;
-		}
-		const drafts = lookup.kind === 'failed' ? lookup : await draftApi.list();
-		if ('failure' in drafts) {
-			listing = { kind: 'failed', message: describeFailure(drafts.failure) };
-			return;
-		}
-		if (lookup.kind === 'failed') return;
-		const local = await listLocalDrafts(lookup.credentials.account.id);
-		listing = { kind: 'ready', entries: mergeDraftEntries(drafts.value, local) };
+		listing = undefined;
+		listing = await loadOwnDrafts(draftApi, localDrafts);
 	}
 
 	onMount(() => void load());
 </script>
 
-<section class="drafts" aria-label="Your drafts" aria-busy={listing.kind === 'loading'}>
+<section class="drafts" aria-label="Your drafts" aria-busy={!listing}>
 	<h3>Your drafts</h3>
-	{#if listing.kind === 'loading'}
+	{#if !listing}
 		<p class="note">Loading drafts…</p>
 	{:else if listing.kind === 'signed-out'}
 		<p class="note"><a href={resolve('/login')}>Sign in</a> to save and find your drafts.</p>
 	{:else if listing.kind === 'failed'}
 		<div class="failed" role="alert">
-			<p>Your drafts could not be loaded. {listing.message}</p>
+			<p>Your drafts could not be loaded. {describeFailure(listing.failure)}</p>
 			<ActionButton onclick={() => void load()}>Try again</ActionButton>
 		</div>
 	{:else if listing.entries.length === 0}
@@ -91,10 +63,10 @@
 			{#each listing.entries as entry (entry.key)}
 				<li>
 					<!-- eslint-disable-next-line svelte/no-navigation-without-resolve -->
-					<a class="entry" href={resolveLocation(entry.location)} onclick={() => onopen?.()}>
+					<a class="entry" href={resolveDraftPath(entry.location)} onclick={() => onopen?.()}>
 						<span class="title">{entry.title || UNTITLED}</span>
 						<span class="meta">
-							{KIND_LABELS[entry.location.kind]} ·
+							{describeKind(entry)} ·
 							{formatRevisionTimestamp(entry.updatedAt)}
 						</span>
 						{#if entry.unsaved}

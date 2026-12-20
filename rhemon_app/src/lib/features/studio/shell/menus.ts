@@ -93,6 +93,7 @@ export function createMenus(session: StudioSession, navigation: MenuNavigation):
 						: `This ${session.profile ? 'page' : 'article'} is not public.`,
 					run: () => navigation.viewPublished?.()
 				},
+				...(session.profile ? [] : [entry('create-translation', 'Create translation…')]),
 				separator('file-1'),
 				entry('save'),
 				entry('download-document'),

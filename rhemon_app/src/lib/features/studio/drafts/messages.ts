@@ -90,6 +90,8 @@ const FAILURES: Readonly<Record<string, string>> = {
 	revision_conflict: 'The published page has changed in the meantime. Check it and try again.',
 	invalid_language: 'This language is not supported.',
 	slug_taken: 'Another article in this language uses this address or used it before.',
+	translation_exists: 'The article already has a version in this language.',
+	invalid_translation_source: 'The original version of this translation could not be found.',
 	invalid_summary: 'Use at most 500 characters on a single line for the summary.',
 	invalid_base_revision: 'The revision this draft is based on does not belong to the article.',
 	account_changed: 'You are signed in with a different account now.'

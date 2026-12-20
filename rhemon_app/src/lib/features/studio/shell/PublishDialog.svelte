@@ -12,14 +12,14 @@
 	import { loadCurrentArticle, type PublishedArticle } from '#lib/features/articles/api.ts';
 	import type { Publication } from '#lib/features/drafts/api.ts';
 	import { UNDETERMINED_LANGUAGE } from '#lib/features/documents/content-languages.ts';
-	import { hasCode } from '../drafts/failures.ts';
+	import { hasCode, readDetail } from '../drafts/failures.ts';
 	import {
 		describeDiagnostics,
 		describeFailure,
 		describeRejection,
 		type DocumentProblem
 	} from '../drafts/messages.ts';
-	import { listLanguageOptions } from '../drafts/languages.ts';
+	import { describeLanguage, listLanguageOptions } from '../drafts/languages.ts';
 	import { findSlugProblem, suggestSlug } from '../drafts/slug.ts';
 	import { listPublishBlockers } from '../media/publish-blockers.ts';
 	import { describeArticleUrl } from '../session/article-reference.ts';
@@ -34,6 +34,7 @@
 		| { kind: 'form' }
 		| { kind: 'problems'; problems: readonly DocumentProblem[] }
 		| { kind: 'outdated'; headRevisionId: string }
+		| { kind: 'translated'; language: string; articleId: string }
 		| { kind: 'unconfirmed' }
 		| { kind: 'failed'; message: string }
 		| { kind: 'published'; publication: Publication };
@@ -121,11 +122,22 @@
 					view = { kind: 'form' };
 					return;
 				}
+				if (showExistingTranslation(outcome.failure)) return;
 				view = blockers.length > 0 ? { kind: 'form' } : describeRejected(outcome.failure);
 				return;
 			default:
 				view = outcome;
 		}
+	}
+
+	function showExistingTranslation(failure: ApiFailure): boolean {
+		const articleId = readDetail(failure, 'article_id');
+		const { language } = session;
+		if (!hasCode(failure, 'translation_exists') || articleId === undefined) return false;
+		if (language === undefined) return false;
+		languageError = describeFailure(failure);
+		view = { kind: 'translated', language, articleId };
+		return true;
 	}
 
 	function showSaveProblem() {
@@ -229,6 +241,18 @@
 					</p>
 				{/if}
 			</div>
+		{:else if view.kind === 'translated'}
+			<div role="alert" class="notice">
+				<p>
+					The article already exists in
+					<a href={resolveArticlePath({ slug: view.articleId })} target="_blank">
+						{describeLanguage(view.language)}
+					</a>. Nothing was published and your draft is unchanged.
+				</p>
+				<p>
+					Add what is missing to the existing version, or choose another language for your draft.
+				</p>
+			</div>
 		{:else if view.kind === 'unconfirmed'}
 			<p role="alert" class="notice">
 				The connection was interrupted, so it is unclear whether the {profile ? 'page' : 'article'} was
@@ -294,6 +318,7 @@
 						error={languageError}
 						onchange={(language: string) => {
 							languageError = undefined;
+							if (view.kind === 'translated') view = { kind: 'form' };
 							sync.setLanguage(language);
 						}}
 					/>

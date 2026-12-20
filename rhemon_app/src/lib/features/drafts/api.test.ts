@@ -2,7 +2,7 @@
 
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import type { ArticleDocument } from '#lib/features/documents/types.ts';
-import { draftApi } from './api.ts';
+import { draftApi, readDraftTarget, type DraftMetadata } from './api.ts';
 
 const DOCUMENT: ArticleDocument = { schema: 1, root: 'a', nodes: {}, sources: {}, future: true };
 const METADATA = {
@@ -157,5 +157,118 @@ describe('draftApi', () => {
 		const target = { kind: 'new', slug: null, language: 'und' } as const;
 		const result = await draftApi.save('token', { id: 'draft', version: 2 }, target, DOCUMENT);
 		expect(result).toMatchObject({ ok: false, failure: { code: 'unexpected_response' } });
+	});
+
+	describe('translations', () => {
+		const SOURCE = { article_id: 'original', revision_id: 'original-revision' };
+		const TRANSLATION = { ...METADATA, article_id: null, base_revision_id: null, language: 'de' };
+
+		it('sends the source revision when a translation draft is created', async () => {
+			const fetch = respondWith({ status: 201, body: { draft: TRANSLATION, diagnostics: [] } });
+			const target = {
+				kind: 'new',
+				slug: null,
+				language: 'de',
+				translationSource: { articleId: 'original', revisionId: 'original-revision' }
+			} as const;
+			await draftApi.create('token', target, DOCUMENT);
+			expect(JSON.parse(readRequest(fetch).body)).toEqual({
+				kind: 'article',
+				language: 'de',
+				translation_source_revision_id: 'original-revision',
+				document: DOCUMENT
+			});
+		});
+
+		it('never sends the source revision when a draft is saved', async () => {
+			const fetch = respondWith({ status: 200, body: { draft: TRANSLATION, diagnostics: [] } });
+			const target = {
+				kind: 'new',
+				slug: 'granit',
+				language: 'de',
+				translationSource: { articleId: 'original', revisionId: 'original-revision' }
+			} as const;
+			await draftApi.save('token', { id: 'draft', version: 1 }, target, DOCUMENT);
+			expect(JSON.parse(readRequest(fetch).body)).toEqual({
+				version: 1,
+				slug: 'granit',
+				language: 'de',
+				document: DOCUMENT
+			});
+		});
+
+		it('reads the source of a translation draft', async () => {
+			respondWith({
+				status: 200,
+				body: {
+					draft: { ...TRANSLATION, translation_source: SOURCE },
+					diagnostics: [],
+					document: DOCUMENT
+				}
+			});
+			const result = await draftApi.load('draft');
+			expect(result).toMatchObject({
+				ok: true,
+				value: {
+					draft: {
+						translationSource: { articleId: 'original', revisionId: 'original-revision' }
+					}
+				}
+			});
+		});
+
+		it.each([
+			['is missing', undefined],
+			['is null', null]
+		])('reads a draft whose source %s as no translation', async (_, translationSource) => {
+			respondWith({
+				status: 200,
+				body: { drafts: [{ ...TRANSLATION, translation_source: translationSource }] }
+			});
+			const result = await draftApi.list();
+			expect(result).toMatchObject({ ok: true, value: [{ translationSource: null }] });
+		});
+
+		it.each([
+			['a string', 'original'],
+			['an array', []],
+			['without a revision', { article_id: 'original' }],
+			['without an article', { revision_id: 'original-revision' }],
+			['with numbers', { article_id: 1, revision_id: 2 }]
+		])('rejects a source that is %s', async (_, translationSource) => {
+			respondWith({
+				status: 200,
+				body: { drafts: [{ ...TRANSLATION, translation_source: translationSource }] }
+			});
+			const result = await draftApi.list();
+			expect(result).toMatchObject({ ok: false, failure: { code: 'unexpected_response' } });
+		});
+
+		it('keeps the source in the target of a draft of a new article', () => {
+			const translationSource = { articleId: 'original', revisionId: 'original-revision' };
+			const draft: DraftMetadata = {
+				id: 'draft',
+				kind: 'article',
+				version: 1,
+				articleId: null,
+				baseRevisionId: null,
+				slug: 'granit',
+				language: 'de',
+				translationSource,
+				title: 'Granit',
+				updatedAt: '2026-12-18T11:00:00Z'
+			};
+			expect(readDraftTarget(draft)).toEqual({
+				kind: 'new',
+				slug: 'granit',
+				language: 'de',
+				translationSource
+			});
+			expect(readDraftTarget({ ...draft, translationSource: null })).toEqual({
+				kind: 'new',
+				slug: 'granit',
+				language: 'de'
+			});
+		});
 	});
 });

@@ -41,10 +41,11 @@
 
 	let opened = $state.raw<OpenedDocument | undefined>();
 	let unmounted = false;
+	let savedDraft: StudioTarget | undefined;
 
 	async function reopen(takeOver?: boolean) {
 		opened = undefined;
-		let current = target;
+		let current = savedDraft ?? target;
 		if (current.kind === 'article') {
 			const article = await loadCurrentArticle(fetch, current.article.id);
 			if (unmounted) return;
@@ -53,7 +54,7 @@
 		await open(takeOver, current);
 	}
 
-	async function open(takeOver = false, documentTarget = target) {
+	async function open(takeOver = false, documentTarget = savedDraft ?? target) {
 		opened = undefined;
 		const services: OpenServices = {
 			api: draftApi,
@@ -79,6 +80,7 @@
 
 	function followDraft(draftTarget: DraftTarget, draft: DraftMetadata) {
 		if (draftTarget.kind === 'new') {
+			savedDraft = { kind: 'draft', draftId: draft.id };
 			void goto(resolve('/studio/drafts/[draft]', { draft: draft.id }), {
 				replace: true,
 				shallow: true

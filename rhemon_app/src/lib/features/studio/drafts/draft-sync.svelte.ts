@@ -41,6 +41,7 @@ export const SAVE_DEADLINE_MS = 15_000;
 export const LOCAL_SAVE_DELAY_MS = 250;
 export const RETRY_DELAYS_MS: readonly number[] = [2000, 5000, 10_000, 20_000, 30_000, 60_000];
 const MAX_ATTEMPTED_DOCUMENTS = 5;
+const FIRST_DRAFT_VERSION = 1;
 const HANDOVER_SAVE_LIMIT_MS = 4000;
 const MILLISECONDS_PER_SECOND = 1000;
 
@@ -361,6 +362,10 @@ export class DraftSync {
 
 	async publish(summary: string): Promise<PublishOutcome> {
 		const repeated = this.unsaved ? null : this.#unconfirmed;
+		if (this.#isUnchangedTranslation()) {
+			this.#generation += 1;
+			this.#markChange();
+		}
 		const saved = await this.flush();
 		if (this.#slugRejection) return { kind: 'failed', failure: this.#slugRejection };
 		if (!saved || !this.#draft) return { kind: 'unsaved' };
@@ -419,6 +424,11 @@ export class DraftSync {
 		if (this.#detached || this.#draft !== null || this.#attempt !== null) return false;
 		if (this.#hasNewLanguage()) return false;
 		return this.#options.isUntouched();
+	}
+
+	#isUnchangedTranslation(): boolean {
+		const target = this.#target;
+		return target.kind === 'new' && !!target.translationSource && !this.#draft && !this.unsaved;
 	}
 
 	#hasNewLanguage(): boolean {
@@ -497,10 +507,16 @@ export class DraftSync {
 		const target = this.#target;
 		const draft = this.#draft;
 		const earlier = this.#attempt;
+		const otherDrafts = earlier ? earlier.otherDrafts : await this.#listOtherTranslations();
+		if (otherDrafts === null) return;
 		this.#firstChangeAt = undefined;
 		this.#attempt = {
 			draft: draft && { id: draft.id, version: draft.version },
-			documents: [...(earlier?.documents ?? []), document].slice(-MAX_ATTEMPTED_DOCUMENTS)
+			documents: [...(earlier?.documents ?? []), document].slice(-MAX_ATTEMPTED_DOCUMENTS),
+			...(target.kind === 'new' && {
+				languages: [...(earlier?.languages ?? []), target.language].slice(-MAX_ATTEMPTED_DOCUMENTS)
+			}),
+			...(otherDrafts && { otherDrafts })
 		};
 		await this.storeNow();
 		if (this.#pause) return;
@@ -517,6 +533,20 @@ export class DraftSync {
 		}
 		if (!hasUncertainOutcome(result.failure)) this.#attempt = earlier;
 		await this.#rejectSave(result.failure, { target, document, generation });
+	}
+
+	async #listOtherTranslations(): Promise<readonly string[] | undefined | null> {
+		const target = this.#target;
+		if (this.#draft || target.kind !== 'new' || !target.translationSource) return undefined;
+		const { revisionId } = target.translationSource;
+		const listed = await this.#options.api.list({ kind: 'article' });
+		if (!listed.ok) {
+			this.#deferFor(listed.failure);
+			return null;
+		}
+		return listed.value
+			.filter(({ translationSource }) => translationSource?.revisionId === revisionId)
+			.map(({ id }) => id);
 	}
 
 	async #acceptSaved(saved: SavedDraft, generation: number): Promise<void> {
@@ -612,6 +642,14 @@ export class DraftSync {
 		return attempt.documents.some((attempted) => isSameDocument(attempted, document));
 	}
 
+	#isCreatedTranslation(attempt: SaveAttempt, { draft, document }: LoadedDraft): boolean {
+		if (draft.version !== FIRST_DRAFT_VERSION) return false;
+		return attempt.documents.some(
+			(attempted, index) =>
+				attempt.languages?.[index] === draft.language && isSameDocument(attempted, document)
+		);
+	}
+
 	async #settleAttempt(attempt: SaveAttempt): Promise<boolean> {
 		if (this.#draft) return this.#inspectDraft(attempt, this.#draft.id);
 		const { api } = this.#options;
@@ -643,11 +681,16 @@ export class DraftSync {
 		drafts: readonly DraftMetadata[]
 	): Promise<boolean> {
 		const root = attempt.documents[0]?.root;
-		for (const { id, articleId } of drafts) {
-			if (articleId !== null) continue;
+		const source = this.#target.kind === 'new' ? this.#target.translationSource : undefined;
+		for (const { id, articleId, translationSource } of drafts) {
+			if (articleId !== null || translationSource?.revisionId !== source?.revisionId) continue;
+			if (attempt.otherDrafts?.includes(id)) continue;
 			const loaded = await this.#options.api.load(id);
 			if (loaded.ok) {
-				if (loaded.value.document.root === root) return this.#adoptAttempt(attempt, loaded.value);
+				const created = source
+					? this.#isCreatedTranslation(attempt, loaded.value)
+					: loaded.value.document.root === root;
+				if (created) return this.#adoptAttempt(attempt, loaded.value);
 			} else if (!isUnreadableDraft(loaded.failure)) {
 				return this.#deferFor(loaded.failure);
 			}

@@ -205,6 +205,16 @@ function createDocumentCommands(session: StudioSession): Command[] {
 			}
 		},
 		{
+			id: 'create-translation',
+			label: 'Create translation',
+			isAvailable: () => session.articleId !== undefined,
+			unavailableReason: () => 'Publish the article first.',
+			run: () => {
+				session.finishTextEdit();
+				session.translationOpen = true;
+			}
+		},
+		{
 			id: 'download-document',
 			label: 'Download document JSON',
 			isAvailable: () => true,

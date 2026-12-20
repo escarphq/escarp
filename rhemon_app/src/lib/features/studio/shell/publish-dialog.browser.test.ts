@@ -4,10 +4,11 @@ import { mount, unmount, type Component } from 'svelte';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { page } from 'vitest/browser';
 import { goto } from '$app/navigation';
+import type { PublishedArticle } from '#lib/features/articles/api.ts';
 import { generateUuidV7 } from '#lib/features/documents/ids.ts';
 import { failWith, FakeDraftServer, FakeLeases, FakeLocalDrafts } from '../drafts/fake-services.ts';
 import { createNewDocument } from '../drafts/new-document.ts';
-import { openDocument, type StudioOpening } from '../drafts/open-document.ts';
+import { openDocument, type NewTranslation, type StudioOpening } from '../drafts/open-document.ts';
 import { setStudioSession, StudioSession } from '../session/studio-session.svelte.ts';
 import PublishDialog from './PublishDialog.svelte';
 
@@ -20,8 +21,9 @@ const fetchMock = vi.fn<typeof fetch>();
 
 let server: FakeDraftServer;
 let mounted: Record<string, unknown> | undefined;
+let studioSession: StudioSession | undefined;
 
-async function openNewArticle() {
+async function openNewArticle(translation?: NewTranslation) {
 	const services = {
 		api: server,
 		profileDocuments: server.profileDocuments,
@@ -30,7 +32,7 @@ async function openNewArticle() {
 		writer: 'writer',
 		createDocument: () => createNewDocument(generateUuidV7, 'article')
 	};
-	const result = await openDocument({ kind: 'new', id: 'new-1' }, services, false);
+	const result = await openDocument({ kind: 'new', id: 'new-1', translation }, services, false);
 	if (result.kind !== 'ready') throw new Error(`Opening ended with ${result.kind}`);
 	return { opening: result.opening, services };
 }
@@ -40,15 +42,14 @@ function mountDialog(
 	services: Awaited<ReturnType<typeof openNewArticle>>['services']
 ) {
 	const DialogInStudio: Component = (internals) => {
-		setStudioSession(
-			new StudioSession({
-				opening,
-				services,
-				onBound: () => undefined,
-				onSignedIn: () => undefined,
-				reopen: () => undefined
-			})
-		);
+		studioSession = new StudioSession({
+			opening,
+			services,
+			onBound: () => undefined,
+			onSignedIn: () => undefined,
+			reopen: () => undefined
+		});
+		setStudioSession(studioSession);
 		return PublishDialog(internals, {});
 	};
 	mounted = mount(DialogInStudio, { target: document.body, context: new Map() });
@@ -108,5 +109,69 @@ describe('publishing a new article', () => {
 		await publish.click();
 		await expect.element(page.getByRole('button', { name: 'View article' })).toBeVisible();
 		expect(server.published).toHaveLength(1);
+	});
+});
+
+describe('publishing a translation', () => {
+	const EXISTING_GERMAN_ARTICLE = 'article-9';
+
+	beforeEach(async () => {
+		if (mounted) await unmount(mounted);
+		mounted = undefined;
+		server = new FakeDraftServer();
+		server.versions.set('de', EXISTING_GERMAN_ARTICLE);
+		const original: PublishedArticle = {
+			id: 'article-1',
+			slug: 'granite',
+			language: 'en',
+			title: 'Granite',
+			revision: {
+				id: 'revision-1',
+				parentId: null,
+				author: null,
+				summary: '',
+				createdAt: '2026-12-18T12:00:00Z'
+			},
+			document: createNewDocument(generateUuidV7, 'article')
+		};
+		const { opening, services } = await openNewArticle({ original, language: 'de' });
+		mountDialog(opening, services);
+		studioSession?.renameTitle('Granit');
+	});
+
+	it('links the existing version and keeps the draft', async () => {
+		await address.fill('granit');
+		await publish.click();
+		const existing = page.getByRole('link', { name: 'German' });
+		await expect.element(existing).toHaveAttribute('href', '/articles/article-9');
+		await expect.element(existing).toHaveAttribute('target', '_blank');
+		await expect
+			.element(page.getByRole('alert'))
+			.toMatchTextContent(/Nothing was published and your draft is unchanged\./);
+		await expect.element(language).toHaveValue('de');
+		await expect
+			.element(language)
+			.toHaveAccessibleDescription('The article already has a version in this language.');
+		expect(server.published).toHaveLength(0);
+		expect(server.drafts.size).toBe(1);
+		expect(server.only().draft.translationSource).toEqual({
+			articleId: 'article-1',
+			revisionId: 'revision-1'
+		});
+		expect(goto).not.toHaveBeenCalled();
+	});
+
+	it('publishes after choosing another language', async () => {
+		await address.fill('granit');
+		await publish.click();
+		await expect.element(page.getByRole('link', { name: 'German' })).toBeVisible();
+		await language.selectOptions('fr');
+		await expect.element(page.getByRole('link', { name: 'German' })).not.toBeInTheDocument();
+		await publish.click();
+		await expect.element(page.getByRole('button', { name: 'View article' })).toBeVisible();
+		expect(server.published).toHaveLength(1);
+		expect(server.drafts.size).toBe(0);
+		expect(server.versions.get('fr')).toBeDefined();
+		expect(server.versions.get('de')).toBe(EXISTING_GERMAN_ARTICLE);
 	});
 });

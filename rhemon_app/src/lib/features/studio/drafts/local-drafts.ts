@@ -9,6 +9,8 @@ export type StoredVersion = Pick<DraftMetadata, 'id' | 'version'>;
 export interface SaveAttempt {
 	draft: StoredVersion | null;
 	documents: readonly ArticleDocument[];
+	languages?: readonly string[];
+	otherDrafts?: readonly string[];
 }
 
 export interface PendingChanges {

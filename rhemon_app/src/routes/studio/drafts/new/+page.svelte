@@ -7,9 +7,9 @@
 </script>
 
 <svelte:head>
-	<title>New article · Studio · Rhemon</title>
+	<title>{data.translation ? 'New translation' : 'New article'} · Studio · Rhemon</title>
 </svelte:head>
 
 {#key data.id}
-	<StudioLoader target={{ kind: 'new', id: data.id }} />
+	<StudioLoader target={{ kind: 'new', id: data.id, translation: data.translation }} />
 {/key}

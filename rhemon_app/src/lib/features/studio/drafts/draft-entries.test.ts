@@ -1,8 +1,9 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 
-import { describe, expect, it } from 'vitest';
+import { afterEach, describe, expect, it, vi } from 'vitest';
 import type { DraftMetadata, DraftTarget } from '#lib/features/drafts/api.ts';
-import { mergeDraftEntries } from './draft-entries.ts';
+import { loadOwnDrafts, mergeDraftEntries } from './draft-entries.ts';
+import { ADA, failWith, FakeDraftServer, FakeLocalDrafts } from './fake-services.ts';
 import { articleKey, newArticleKey, PROFILE_KEY, type LocalDraft } from './local-drafts.ts';
 
 function serverDraft(id: string, articleId: string | null, updatedAt: string): DraftMetadata {
@@ -14,6 +15,7 @@ function serverDraft(id: string, articleId: string | null, updatedAt: string): D
 		baseRevisionId: null,
 		slug: null,
 		language: 'und',
+		translationSource: null,
 		title: id,
 		updatedAt
 	};
@@ -81,5 +83,134 @@ describe('mergeDraftEntries', () => {
 			pending: null
 		};
 		expect(mergeDraftEntries([], [saved])).toEqual([]);
+	});
+});
+
+describe('translations', () => {
+	const translationSource = { articleId: 'original', revisionId: 'original-revision' };
+
+	it('describes the source and language of a saved translation', () => {
+		const saved: DraftMetadata = {
+			...serverDraft('one', null, '2026-12-18T10:00:00Z'),
+			language: 'de',
+			translationSource
+		};
+		expect(mergeDraftEntries([saved], [])).toEqual([
+			expect.objectContaining({ translation: { source: translationSource, language: 'de' } })
+		]);
+	});
+
+	it('describes no translation for ordinary drafts', () => {
+		const [entry] = mergeDraftEntries([serverDraft('one', null, '2026-12-18T10:00:00Z')], []);
+		expect(entry).not.toHaveProperty('translation');
+	});
+
+	it('describes the source and language of changes that only exist in this browser', () => {
+		const entries = mergeDraftEntries(
+			[],
+			[
+				localDraft(newArticleKey('n'), {
+					kind: 'new',
+					slug: null,
+					language: 'fr',
+					translationSource
+				})
+			]
+		);
+		expect(entries).toEqual([
+			expect.objectContaining({
+				location: { kind: 'new', id: 'n' },
+				unsaved: true,
+				translation: { source: translationSource, language: 'fr' }
+			})
+		]);
+	});
+
+	it('keeps the translation of a saved draft that has unsaved changes', () => {
+		const saved: DraftMetadata = {
+			...serverDraft('one', null, '2026-12-18T10:00:00Z'),
+			language: 'de',
+			translationSource
+		};
+		const unsaved = localDraft('draft:one', {
+			kind: 'new',
+			slug: null,
+			language: 'de',
+			translationSource
+		});
+		expect(mergeDraftEntries([saved], [unsaved])).toEqual([
+			expect.objectContaining({
+				unsaved: true,
+				translation: { source: translationSource, language: 'de' }
+			})
+		]);
+	});
+});
+
+describe('loadOwnDrafts', () => {
+	afterEach(() => vi.restoreAllMocks());
+
+	function createServices() {
+		vi.spyOn(console, 'warn').mockImplementation(() => undefined);
+		return { server: new FakeDraftServer(), local: new FakeLocalDrafts() };
+	}
+
+	it('reports that nobody is signed in', async () => {
+		const { server, local } = createServices();
+		server.account = null;
+		expect(await loadOwnDrafts(server, local)).toEqual({ kind: 'signed-out' });
+	});
+
+	it('reports a failed account lookup', async () => {
+		const { server, local } = createServices();
+		server.online = false;
+		expect(await loadOwnDrafts(server, local)).toEqual({
+			kind: 'failed',
+			failure: { kind: 'unreachable' }
+		});
+	});
+
+	it('reports a failed draft list', async () => {
+		const { server, local } = createServices();
+		const failure = failWith(500, 'internal_error');
+		server.interrupt('list', failure);
+		expect(await loadOwnDrafts(server, local)).toEqual({ kind: 'failed', failure });
+	});
+
+	it('lists saved drafts together with changes stored in this browser', async () => {
+		const { server, local } = createServices();
+		await server.create(
+			`csrf-${ADA.id}`,
+			{ kind: 'new', slug: null, language: 'de' },
+			{ schema: 1, root: 'a', nodes: {}, sources: {} }
+		);
+		local.records.set(`${ADA.id} ${newArticleKey('n')}`, {
+			...localDraft(newArticleKey('n'), { kind: 'new', slug: null, language: 'fr' }),
+			accountId: ADA.id
+		});
+		const listing = await loadOwnDrafts(server, local);
+		expect(listing).toMatchObject({ kind: 'ready' });
+		expect(listing.kind === 'ready' && listing.entries.map(({ location }) => location)).toEqual(
+			expect.arrayContaining([
+				{ kind: 'draft', draftId: 'draft-1' },
+				{ kind: 'new', id: 'n' }
+			])
+		);
+	});
+
+	it('still lists saved drafts when this browser cannot store changes', async () => {
+		const { server, local } = createServices();
+		await server.create(
+			`csrf-${ADA.id}`,
+			{ kind: 'new', slug: null, language: 'de' },
+			{ schema: 1, root: 'a', nodes: {}, sources: {} }
+		);
+		local.available = false;
+		const listing = await loadOwnDrafts(server, local);
+		expect(listing).toMatchObject({
+			kind: 'ready',
+			entries: [{ location: { kind: 'draft', draftId: 'draft-1' }, unsaved: false }]
+		});
+		expect(console.warn).toHaveBeenCalled();
 	});
 });

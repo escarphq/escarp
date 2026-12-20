@@ -26,6 +26,11 @@ import {
 
 export type DraftKind = 'article' | 'profile';
 
+export interface TranslationSource {
+	articleId: string;
+	revisionId: string;
+}
+
 export interface DraftMetadata {
 	id: string;
 	kind: DraftKind;
@@ -34,6 +39,7 @@ export interface DraftMetadata {
 	baseRevisionId: string | null;
 	slug: string | null;
 	language: string;
+	translationSource: TranslationSource | null;
 	title: string;
 	updatedAt: string;
 }
@@ -53,7 +59,12 @@ export interface LoadedDraft extends SavedDraft {
 }
 
 export type DraftTarget =
-	| { kind: 'new'; slug: string | null; language: string }
+	| {
+			kind: 'new';
+			slug: string | null;
+			language: string;
+			translationSource?: TranslationSource;
+	  }
 	| { kind: 'article'; articleId: string; baseRevisionId: string }
 	| { kind: 'profile'; baseRevisionId: string | null; language: string };
 
@@ -112,19 +123,41 @@ function readNullableString(value: unknown): string | null | undefined {
 	return value === null || typeof value === 'string' ? value : undefined;
 }
 
+function readTranslationSource(value: unknown): TranslationSource | null | undefined {
+	if (value === null || value === undefined) return null;
+	if (!isRecord(value)) return undefined;
+	const { article_id: articleId, revision_id: revisionId } = value;
+	return typeof articleId === 'string' && typeof revisionId === 'string'
+		? { articleId, revisionId }
+		: undefined;
+}
+
 function readMetadata(value: unknown): DraftMetadata | null {
 	if (!isRecord(value)) return null;
 	const { id, kind, version, language, title, updated_at: updatedAt } = value;
 	const articleId = readNullableString(value.article_id);
 	const baseRevisionId = readNullableString(value.base_revision_id);
 	const slug = readNullableString(value.slug);
+	const translationSource = readTranslationSource(value.translation_source);
 	if (typeof id !== 'string' || typeof version !== 'number' || typeof title !== 'string') {
 		return null;
 	}
 	if (typeof updatedAt !== 'string' || (kind !== 'article' && kind !== 'profile')) return null;
 	if (articleId === undefined || baseRevisionId === undefined) return null;
 	if (slug === undefined || typeof language !== 'string') return null;
-	return { id, kind, version, articleId, baseRevisionId, slug, language, title, updatedAt };
+	if (translationSource === undefined) return null;
+	return {
+		id,
+		kind,
+		version,
+		articleId,
+		baseRevisionId,
+		slug,
+		language,
+		translationSource,
+		title,
+		updatedAt
+	};
 }
 
 function readDiagnostic(value: unknown): DraftDiagnostic | null {
@@ -166,11 +199,12 @@ async function loadCredentials(): Promise<CredentialsLookup> {
 }
 
 export function readDraftTarget(draft: DraftMetadata): DraftTarget {
-	const { kind, articleId, baseRevisionId, slug, language } = draft;
+	const { kind, articleId, baseRevisionId, slug, language, translationSource } = draft;
 	if (kind === 'profile') return { kind, baseRevisionId, language };
-	return articleId !== null && baseRevisionId !== null
-		? { kind: 'article', articleId, baseRevisionId }
-		: { kind: 'new', slug, language };
+	if (articleId !== null && baseRevisionId !== null) {
+		return { kind: 'article', articleId, baseRevisionId };
+	}
+	return { kind: 'new', slug, language, ...(translationSource && { translationSource }) };
 }
 
 function describeFilter(filter: DraftFilter | undefined): string {
@@ -183,7 +217,11 @@ function describeFilter(filter: DraftFilter | undefined): string {
 function describeCreation(target: DraftTarget): Record<string, unknown> {
 	switch (target.kind) {
 		case 'new':
-			return { kind: 'article', ...describeBinding(target) };
+			return {
+				kind: 'article',
+				...describeBinding(target),
+				translation_source_revision_id: target.translationSource?.revisionId
+			};
 		case 'article':
 			return {
 				kind: 'article',

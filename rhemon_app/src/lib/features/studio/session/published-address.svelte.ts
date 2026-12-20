@@ -44,6 +44,7 @@ export type AddressChangeOutcome =
 	| { kind: 'language-conflict' }
 	| { kind: 'slug-conflict' }
 	| { kind: 'slug-taken' }
+	| { kind: 'translation-exists'; articleId: string }
 	| { kind: 'unconfirmed' }
 	| { kind: 'failed'; failure: ApiFailure };
 
@@ -139,6 +140,10 @@ export class PublishedAddress {
 			return { kind: 'slug-conflict' };
 		}
 		if (hasCode(failure, 'slug_taken')) return { kind: 'slug-taken' };
+		const articleId = readDetail(failure, 'article_id');
+		if (hasCode(failure, 'translation_exists') && articleId !== undefined) {
+			return { kind: 'translation-exists', articleId };
+		}
 		return hasUncertainOutcome(failure) ? { kind: 'unconfirmed' } : { kind: 'failed', failure };
 	}
 }

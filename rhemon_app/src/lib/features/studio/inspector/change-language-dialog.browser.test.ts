@@ -149,4 +149,25 @@ describe('changing the language of a published article', () => {
 			expectedLanguage: 'en'
 		});
 	});
+
+	it('links the existing version when the language already has one', async () => {
+		changeLanguage.mockResolvedValueOnce({
+			ok: false,
+			failure: failWith(409, 'translation_exists', { article_id: 'article-9' })
+		});
+		await language.selectOptions('de');
+		await submit.click();
+		const existing = page.getByRole('link', { name: 'a version in that language' });
+		await expect.element(existing).toHaveAttribute('href', '/articles/article-9');
+		await expect.element(existing).toHaveAttribute('target', '_blank');
+		await expect
+			.element(page.getByRole('alert'))
+			.toMatchTextContent(/^Nothing was changed, because this article already has/);
+		expect(onclose).not.toHaveBeenCalled();
+		expect(changeLanguage).toHaveBeenCalledTimes(1);
+		await expect.element(language).toHaveValue('de');
+		await expect.element(address).not.toBeInTheDocument();
+		await expect.element(submit).toBeEnabled();
+		await expect.element(page.getByText('From English to German.')).toBeVisible();
+	});
 });
