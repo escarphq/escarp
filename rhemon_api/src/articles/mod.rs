@@ -1,5 +1,6 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 
+mod addresses;
 mod errors;
 mod handlers;
 mod languages;
@@ -11,11 +12,17 @@ mod search;
 mod service;
 mod validation;
 
+pub use addresses::{
+    ADDRESS_CHANGES_PER_ACCOUNT, ADDRESS_CLAIMS_PER_ARTICLE, AddressChangeReason,
+    AddressChangeReasonError, AddressLimitExceeded, ArticleAddressChange, ArticleAddressChangeId,
+    ArticleAddressChangePage, ArticleSlugChange, ChangeArticleAddressError,
+    change_article_language, change_article_slug, list_article_address_changes,
+};
 pub(crate) use errors::{reject_document, reject_request_body};
 pub(crate) use handlers::{MAX_WRITE_REQUEST_BYTES, respond_published, routes};
 pub use languages::{
     ArticleLanguageChange, ArticleLanguageChangeId, ArticleLanguageChangePage,
-    ChangeArticleLanguageError, change_article_language, list_article_language_changes,
+    list_article_language_changes,
 };
 pub use limits::{
     ArticleState, Publication, PublishingAllowanceError, PublishingLimitExceeded, PublishingLimits,

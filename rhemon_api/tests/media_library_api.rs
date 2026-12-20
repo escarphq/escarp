@@ -274,6 +274,7 @@ impl TestApp {
         }
         let body = json!({
             "slug": slug,
+            "language": "en",
             "summary": "Create article",
             "document": document_with_figures(media)
         });

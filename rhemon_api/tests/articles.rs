@@ -87,8 +87,15 @@ fn summary(input: &str) -> RevisionSummary {
     RevisionSummary::parse(input).unwrap()
 }
 
+fn english() -> ContentLanguage {
+    ContentLanguage::parse("en").unwrap()
+}
+
 fn by_slug(input: &str) -> ArticleLookup {
-    ArticleLookup::Slug(slug(input))
+    ArticleLookup::Address {
+        language: english(),
+        slug: slug(input),
+    }
 }
 
 fn database_error_code(error: &sqlx::Error) -> Option<String> {
@@ -115,7 +122,7 @@ async fn create(pool: &PgPool, author: IdentityId, article_slug: &str) -> Publis
         pool,
         author,
         &slug(article_slug),
-        ContentLanguage::UNDETERMINED,
+        english(),
         &document("Rhemon", "First version."),
         &summary("Create article"),
         &default_limits(),
@@ -237,7 +244,7 @@ async fn rejects_taken_slugs(pool: PgPool) {
         &pool,
         author,
         &slug("rhemon"),
-        ContentLanguage::UNDETERMINED,
+        english(),
         &document("Another", "Text."),
         &summary(""),
         &default_limits(),
@@ -272,7 +279,6 @@ async fn slugs_must_not_resemble_identifiers(pool: PgPool) {
         "Rhemon".to_owned(),
         "a--b".to_owned(),
         "a".repeat(101),
-        "random".to_owned(),
     ] {
         let error = sqlx::query(
             "INSERT INTO articles (id, slug, title, head_revision_id) VALUES ($1, $2, 'Title', $3)",
@@ -299,7 +305,7 @@ async fn rejects_titles_that_are_too_long(pool: PgPool) {
         &pool,
         author,
         &slug("long"),
-        ContentLanguage::UNDETERMINED,
+        english(),
         &document(&"a".repeat(301), "Text."),
         &summary(""),
         &default_limits(),
@@ -439,7 +445,7 @@ async fn rejects_unknown_content_in_new_articles(pool: PgPool) {
         &pool,
         author,
         &slug("rhemon"),
-        ContentLanguage::UNDETERMINED,
+        english(),
         &document,
         &summary(""),
         &default_limits(),
@@ -875,7 +881,7 @@ async fn serves_articles_with_cache_headers(pool: PgPool) {
     let created = create(&pool, author, "rhemon").await;
     let router = router(pool);
 
-    let response = get(&router, "/api/v1/articles/rhemon", None).await;
+    let response = get(&router, "/api/v1/articles/en:rhemon", None).await;
 
     assert_eq!(response.status, StatusCode::OK);
     assert_eq!(response.headers[CONTENT_TYPE], "application/json");
@@ -892,7 +898,7 @@ async fn serves_articles_with_cache_headers(pool: PgPool) {
         json!({
             "id": created.article_id.as_uuid(),
             "slug": "rhemon",
-            "language": "und",
+            "language": "en",
             "title": "Rhemon",
             "revision": {
                 "id": created.revision_id.as_uuid(),
@@ -921,17 +927,17 @@ async fn answers_matching_entity_tags_with_not_modified(pool: PgPool) {
     let author = insert_author(&pool, "jane").await;
     let created = create(&pool, author, "rhemon").await;
     let router = router(pool.clone());
-    let first = get(&router, "/api/v1/articles/rhemon", None).await;
+    let first = get(&router, "/api/v1/articles/en:rhemon", None).await;
     let etag = first.headers[ETAG].to_str().unwrap().to_owned();
 
-    let cached = get(&router, "/api/v1/articles/rhemon", Some(&etag)).await;
+    let cached = get(&router, "/api/v1/articles/en:rhemon", Some(&etag)).await;
     assert_eq!(cached.status, StatusCode::NOT_MODIFIED);
     assert!(cached.body.is_empty());
     assert_eq!(cached.headers[ETAG], etag.as_str());
     assert_eq!(cached.headers[CACHE_CONTROL], "public, max-age=60");
 
     publish(&pool, &created, author, "Edited.").await.unwrap();
-    let changed = get(&router, "/api/v1/articles/rhemon", Some(&etag)).await;
+    let changed = get(&router, "/api/v1/articles/en:rhemon", Some(&etag)).await;
     assert_eq!(changed.status, StatusCode::OK);
     assert_ne!(changed.headers[ETAG], etag.as_str());
 }
@@ -946,7 +952,7 @@ async fn serves_individual_revisions(pool: PgPool) {
     let response = get(
         &router,
         &format!(
-            "/api/v1/articles/rhemon/revisions/{}",
+            "/api/v1/articles/en:rhemon/revisions/{}",
             created.revision_id.as_uuid()
         ),
         None,
@@ -966,13 +972,13 @@ async fn serves_individual_revisions(pool: PgPool) {
     let head = get(
         &router,
         &format!(
-            "/api/v1/articles/rhemon/revisions/{}",
+            "/api/v1/articles/en:rhemon/revisions/{}",
             edited.revision_id.as_uuid()
         ),
         None,
     )
     .await;
-    let article = get(&router, "/api/v1/articles/rhemon", None).await;
+    let article = get(&router, "/api/v1/articles/en:rhemon", None).await;
     assert_eq!(head.body, article.body);
 }
 
@@ -983,7 +989,12 @@ async fn serves_revision_lists(pool: PgPool) {
     let edited = publish(&pool, &created, author, "Edited.").await.unwrap();
     let router = router(pool);
 
-    let first = get(&router, "/api/v1/articles/rhemon/revisions?limit=1", None).await;
+    let first = get(
+        &router,
+        "/api/v1/articles/en:rhemon/revisions?limit=1",
+        None,
+    )
+    .await;
     assert_eq!(first.status, StatusCode::OK);
     assert_eq!(first.headers[CACHE_CONTROL], "public, max-age=60");
     assert!(first.headers.contains_key(ETAG));
@@ -1006,7 +1017,7 @@ async fn serves_revision_lists(pool: PgPool) {
     let second = get(
         &router,
         &format!(
-            "/api/v1/articles/rhemon/revisions?limit=1&cursor={}",
+            "/api/v1/articles/en:rhemon/revisions?limit=1&cursor={}",
             edited.revision_id.as_uuid()
         ),
         None,
@@ -1049,7 +1060,7 @@ async fn serves_article_lists(pool: PgPool) {
             "articles": [{
                 "id": newer.article_id.as_uuid(),
                 "slug": "newer",
-                "language": "und",
+                "language": "en",
                 "title": "Rhemon",
                 "created_at": created_at,
                 "updated_at": created_at,
@@ -1165,33 +1176,6 @@ async fn answers_random_requests_without_articles_with_not_found(pool: PgPool) {
 }
 
 #[sqlx::test(migrations = "../migrations")]
-async fn keeps_existing_articles_with_reserved_slugs_reachable(pool: PgPool) {
-    sqlx::query("ALTER TABLE articles DROP CONSTRAINT articles_slug_not_reserved_check")
-        .execute(&pool)
-        .await
-        .unwrap();
-    let author = insert_author(&pool, "jane").await;
-    let legacy = create(&pool, author, "random").await;
-    let router = router(pool);
-
-    let random = get(&router, "/api/v1/articles/random", None).await.json();
-    assert_eq!(random["article"]["slug"], "random");
-    let by_identifier = get(
-        &router,
-        &format!("/api/v1/articles/{}", legacy.article_id.as_uuid()),
-        None,
-    )
-    .await;
-    assert_eq!(by_identifier.status, StatusCode::OK);
-    let revisions = get(&router, "/api/v1/articles/random/revisions", None).await;
-    assert_eq!(revisions.status, StatusCode::OK);
-    assert_eq!(
-        revisions.json()["head_revision_id"],
-        json!(legacy.revision_id.as_uuid())
-    );
-}
-
-#[sqlx::test(migrations = "../migrations")]
 async fn rejects_invalid_revision_list_parameters(pool: PgPool) {
     let author = insert_author(&pool, "jane").await;
     create(&pool, author, "rhemon").await;
@@ -1206,7 +1190,7 @@ async fn rejects_invalid_revision_list_parameters(pool: PgPool) {
     ] {
         let response = get(
             &router,
-            &format!("/api/v1/articles/rhemon/revisions?{query}"),
+            &format!("/api/v1/articles/en:rhemon/revisions?{query}"),
             None,
         )
         .await;
@@ -1223,15 +1207,15 @@ async fn answers_missing_articles_and_revisions_with_not_found(pool: PgPool) {
     let router = router(pool);
 
     for path in [
-        "/api/v1/articles/missing".to_owned(),
+        "/api/v1/articles/en:missing".to_owned(),
         "/api/v1/articles/Not%20A%20Slug".to_owned(),
         format!("/api/v1/articles/{}", ArticleId::generate().as_uuid()),
-        "/api/v1/articles/missing/revisions".to_owned(),
+        "/api/v1/articles/en:missing/revisions".to_owned(),
         format!(
-            "/api/v1/articles/other/revisions/{}",
+            "/api/v1/articles/en:other/revisions/{}",
             rhemon.revision_id.as_uuid()
         ),
-        "/api/v1/articles/rhemon/revisions/not-a-revision".to_owned(),
+        "/api/v1/articles/en:rhemon/revisions/not-a-revision".to_owned(),
     ] {
         let response = get(&router, &path, None).await;
         assert_eq!(response.status, StatusCode::NOT_FOUND, "{path}");
@@ -1249,7 +1233,7 @@ async fn hides_unreadable_stored_documents_behind_internal_errors(pool: PgPool) 
     insert_revision_with_document(&pool, &created, author, &unsupported).await;
     let router = router(pool);
 
-    let response = get(&router, "/api/v1/articles/rhemon", None).await;
+    let response = get(&router, "/api/v1/articles/en:rhemon", None).await;
 
     assert_eq!(response.status, StatusCode::INTERNAL_SERVER_ERROR);
     assert_eq!(response.json()["error"]["code"], "internal_error");
@@ -1275,7 +1259,7 @@ async fn create_limited(
         pool,
         author,
         &slug(article_slug),
-        ContentLanguage::UNDETERMINED,
+        english(),
         &document("Rhemon", "First version."),
         &summary(""),
         limits,

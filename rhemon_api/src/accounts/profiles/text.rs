@@ -10,6 +10,6 @@ pub(crate) fn is_spoofing_character(character: char) -> bool {
         || matches!(character, '\u{2028}' | '\u{2029}')
 }
 
-pub(super) fn is_blank_character(character: char) -> bool {
+pub(crate) fn is_blank_character(character: char) -> bool {
     character.is_whitespace() || INVISIBLE_CHARACTERS.contains(&character)
 }

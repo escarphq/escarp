@@ -3,51 +3,39 @@
 use axum::{
     Router,
     extract::{
-        Path, Query, Request, State,
+        Path, Query, State,
         rejection::{PathRejection, QueryRejection},
     },
-    http::{HeaderMap, StatusCode},
+    http::HeaderMap,
     response::Response,
-    routing::{get, put},
+    routing::get,
 };
-use serde::{Deserialize, Serialize};
-use serde_json::json;
+use serde::Serialize;
 use uuid::Uuid;
 
 use super::{
     ArticleLanguageChange, ArticleLanguageChangeId, ArticleLanguageChangePage,
-    ChangeArticleLanguageError, change_article_language, list_article_language_changes,
+    list_article_language_changes,
 };
 use crate::{
-    accounts::CsrfProtectedSession,
     articles::{
+        ArticleId,
         handlers::{
-            PageQuery, parse_article_path, parse_page_query, parse_page_size, read_write_request,
+            PageQuery, parse_article_path, parse_page_query, parse_page_size,
+            respond_with_article_json,
         },
         responses::AuthorResponse,
     },
-    caching::respond_with_public_json,
-    content_language::{ContentLanguage, parse_requested_language},
-    error::{ApiError, ErrorDetails},
+    content_language::ContentLanguage,
+    error::ApiError,
     state::AppState,
 };
 
 pub(in crate::articles) fn routes() -> Router<AppState> {
-    Router::new()
-        .route(
-            "/api/v1/articles/{article}/language",
-            put(change_language_from_request),
-        )
-        .route(
-            "/api/v1/articles/{article}/language-changes",
-            get(list_language_changes),
-        )
-}
-
-#[derive(Deserialize)]
-struct ChangeLanguageRequest {
-    language: String,
-    expected_language: String,
+    Router::new().route(
+        "/api/v1/articles/{article}/language-changes",
+        get(list_language_changes),
+    )
 }
 
 #[derive(Serialize)]
@@ -76,6 +64,9 @@ impl<'a> From<&'a ArticleLanguageChange> for LanguageChangeResponse<'a> {
 
 #[derive(Serialize)]
 struct LanguageChangeListResponse<'a> {
+    id: ArticleId,
+    slug: &'a str,
+    language: ContentLanguage,
     changes: Vec<LanguageChangeResponse<'a>>,
     next_cursor: Option<ArticleLanguageChangeId>,
 }
@@ -83,6 +74,9 @@ struct LanguageChangeListResponse<'a> {
 impl<'a> From<&'a ArticleLanguageChangePage> for LanguageChangeListResponse<'a> {
     fn from(page: &'a ArticleLanguageChangePage) -> Self {
         Self {
+            id: page.article_id,
+            slug: &page.slug,
+            language: page.language,
             changes: page
                 .changes
                 .iter()
@@ -91,50 +85,6 @@ impl<'a> From<&'a ArticleLanguageChangePage> for LanguageChangeListResponse<'a> 
             next_cursor: page.next_cursor,
         }
     }
-}
-
-impl From<ChangeArticleLanguageError> for ApiError {
-    fn from(error: ChangeArticleLanguageError) -> Self {
-        match error {
-            ChangeArticleLanguageError::NotFound => Self::NotFound,
-            ChangeArticleLanguageError::Undetermined => {
-                Self::invalid_request("invalid_language", error)
-            }
-            ChangeArticleLanguageError::Conflict { current } => {
-                let mut details = ErrorDetails::new();
-                details.insert("current_language".to_owned(), json!(current));
-                Self::conflict_with_details("language_conflict", error.to_string(), details)
-            }
-            ChangeArticleLanguageError::Database(error) => Self::internal(error),
-        }
-    }
-}
-
-async fn change_language_from_request(
-    State(state): State<AppState>,
-    CsrfProtectedSession(session): CsrfProtectedSession,
-    path: Result<Path<String>, PathRejection>,
-    request: Request,
-) -> Result<StatusCode, ApiError> {
-    let article = parse_article_path(path)?;
-    state
-        .articles
-        .record_language_change(session.user_id)
-        .map_err(|limited| ApiError::RateLimited {
-            retry_after: limited.retry_after,
-        })?;
-    let request: ChangeLanguageRequest =
-        read_write_request(request, &state, "language and expected_language").await?;
-
-    change_article_language(
-        &state.db,
-        &article,
-        parse_requested_language(&request.expected_language)?,
-        parse_requested_language(&request.language)?,
-        session.user_id,
-    )
-    .await?;
-    Ok(StatusCode::NO_CONTENT)
 }
 
 async fn list_language_changes(
@@ -158,5 +108,11 @@ async fn list_language_changes(
     let page_size = parse_page_size(query.limit.as_deref())?;
 
     let page = list_article_language_changes(&state.db, &article, cursor, page_size).await?;
-    respond_with_public_json(&headers, &LanguageChangeListResponse::from(&page))
+    respond_with_article_json(
+        &headers,
+        &article,
+        page.language,
+        &page.slug,
+        &LanguageChangeListResponse::from(&page),
+    )
 }

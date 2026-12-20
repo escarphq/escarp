@@ -12,19 +12,9 @@ use super::{
 use crate::{
     accounts::IdentityId,
     content_language::{ContentLanguage, ContentLanguageFilter},
-    database::violated_unique_constraint,
 };
 
-const SLUG_UNIQUE_CONSTRAINT: &str = "articles_slug_key";
 const AUTHOR_PUBLICATIONS_LOCK_NAMESPACE: i32 = 0x6172_7469;
-
-#[derive(Debug, thiserror::Error)]
-pub(super) enum InsertArticleError {
-    #[error("slug is already taken")]
-    SlugTaken,
-    #[error(transparent)]
-    Database(sqlx::Error),
-}
 
 pub(super) struct NewRevision<'a> {
     pub(super) id: RevisionId,
@@ -74,6 +64,7 @@ impl From<RevisionRow> for RevisionMetadata {
 pub(super) struct ArticleHeadRow {
     pub(super) id: ArticleId,
     pub(super) head_revision_id: RevisionId,
+    pub(super) slug: String,
     pub(super) language: String,
     pub(super) title: String,
 }
@@ -122,7 +113,7 @@ pub(super) async fn insert_article(
     language: ContentLanguage,
     title: &ArticleTitle,
     head: RevisionId,
-) -> Result<(), InsertArticleError> {
+) -> Result<(), sqlx::Error> {
     sqlx::query(
         "INSERT INTO articles (id, slug, language, title, head_revision_id)
          VALUES ($1, $2, $3, $4, $5)",
@@ -133,11 +124,7 @@ pub(super) async fn insert_article(
     .bind(title.as_str())
     .bind(head)
     .execute(connection)
-    .await
-    .map_err(|error| match violated_unique_constraint(&error) {
-        Some(SLUG_UNIQUE_CONSTRAINT) => InsertArticleError::SlugTaken,
-        _ => InsertArticleError::Database(error),
-    })?;
+    .await?;
     Ok(())
 }
 
@@ -221,12 +208,19 @@ pub(super) async fn lock_article_head(
     connection: &mut PgConnection,
     lookup: &ArticleLookup,
 ) -> Result<Option<(ArticleId, RevisionId)>, sqlx::Error> {
-    let (id, slug) = lookup_keys(lookup);
+    let keys = LookupKeys::from(lookup);
     sqlx::query_as(
-        "SELECT id, head_revision_id FROM articles WHERE id = $1 OR slug = $2 FOR UPDATE",
+        "SELECT id, head_revision_id
+         FROM articles
+         WHERE id = COALESCE(
+             $1,
+             (SELECT article_id FROM article_addresses WHERE language = $2 AND slug = $3)
+         )
+         FOR UPDATE",
     )
-    .bind(id)
-    .bind(slug)
+    .bind(keys.id)
+    .bind(keys.language)
+    .bind(keys.slug)
     .fetch_optional(connection)
     .await
 }
@@ -258,10 +252,26 @@ pub(super) async fn update_article_head(
     Ok(())
 }
 
-pub(super) fn lookup_keys(lookup: &ArticleLookup) -> (Option<ArticleId>, Option<&str>) {
-    match lookup {
-        ArticleLookup::Id(id) => (Some(*id), None),
-        ArticleLookup::Slug(slug) => (None, Some(slug.as_str())),
+pub(super) struct LookupKeys<'a> {
+    pub(super) id: Option<ArticleId>,
+    pub(super) language: Option<&'static str>,
+    pub(super) slug: Option<&'a str>,
+}
+
+impl<'a> From<&'a ArticleLookup> for LookupKeys<'a> {
+    fn from(lookup: &'a ArticleLookup) -> Self {
+        match lookup {
+            ArticleLookup::Id(id) => Self {
+                id: Some(*id),
+                language: None,
+                slug: None,
+            },
+            ArticleLookup::Address { language, slug } => Self {
+                id: None,
+                language: Some(language.as_str()),
+                slug: Some(slug.as_str()),
+            },
+        }
     }
 }
 
@@ -269,12 +279,18 @@ pub(super) async fn find_article_head(
     connection: &mut PgConnection,
     lookup: &ArticleLookup,
 ) -> Result<Option<ArticleHeadRow>, sqlx::Error> {
-    let (id, slug) = lookup_keys(lookup);
+    let keys = LookupKeys::from(lookup);
     sqlx::query_as(
-        "SELECT id, head_revision_id, language, title FROM articles WHERE id = $1 OR slug = $2",
+        "SELECT id, head_revision_id, slug, language, title
+         FROM articles
+         WHERE id = COALESCE(
+             $1,
+             (SELECT article_id FROM article_addresses WHERE language = $2 AND slug = $3)
+         )",
     )
-    .bind(id)
-    .bind(slug)
+    .bind(keys.id)
+    .bind(keys.language)
+    .bind(keys.slug)
     .fetch_optional(connection)
     .await
 }
@@ -413,7 +429,7 @@ pub(super) async fn find_article_revision(
     lookup: &ArticleLookup,
     revision: Option<RevisionId>,
 ) -> Result<Option<ArticleRevisionRow>, sqlx::Error> {
-    let (id, slug) = lookup_keys(lookup);
+    let keys = LookupKeys::from(lookup);
     sqlx::query_as(
         "SELECT articles.id AS article_id,
                 articles.slug,
@@ -429,12 +445,16 @@ pub(super) async fn find_article_revision(
          FROM articles
          JOIN article_revisions
              ON article_revisions.article_id = articles.id
-            AND article_revisions.id = COALESCE($3, articles.head_revision_id)
+            AND article_revisions.id = COALESCE($4, articles.head_revision_id)
          JOIN identities ON identities.id = article_revisions.author_identity_id
-         WHERE articles.id = $1 OR articles.slug = $2",
+         WHERE articles.id = COALESCE(
+             $1,
+             (SELECT article_id FROM article_addresses WHERE language = $2 AND slug = $3)
+         )",
     )
-    .bind(id)
-    .bind(slug)
+    .bind(keys.id)
+    .bind(keys.language)
+    .bind(keys.slug)
     .bind(revision)
     .fetch_optional(pool)
     .await
