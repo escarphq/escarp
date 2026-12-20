@@ -20,8 +20,8 @@ import {
 	VIEWPORTS
 } from '#lib/testing/page-harness.ts';
 import ProfilePage from '../../../routes/@[username]/+page.svelte';
-import ArticlePage from '../../../routes/articles/[slug]/+page.svelte';
-import RevisionPage from '../../../routes/articles/[slug]/revisions/[revision]/+page.svelte';
+import ArticlePage from '../../../routes/articles/[[language=content_language]]/[slug]/+page.svelte';
+import RevisionPage from '../../../routes/articles/[[language=content_language]]/[slug]/revisions/[revision]/+page.svelte';
 
 const BLOCK_MARGIN = 16;
 const INLINE_MARGIN = 48;

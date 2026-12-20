@@ -1,25 +1,25 @@
 <!-- SPDX-License-Identifier: AGPL-3.0-only -->
 <script lang="ts">
 	import type { Snippet } from 'svelte';
-	import { resolve } from '$app/paths';
 	import { m } from '#lib/paraglide/messages.js';
+	import { resolveArticlePath, resolveHistoryPath, type ArticleAddress } from './address.ts';
 
 	type ArticleView = 'article' | 'history';
 
 	interface Props {
-		slug: string;
+		address: ArticleAddress;
 		active: ArticleView | null;
 		tools?: Snippet;
 	}
 
-	let { slug, active, tools }: Props = $props();
+	let { address, active, tools }: Props = $props();
 
 	const views = $derived([
-		{ id: 'article', label: m.article_tab_article(), href: resolve('/articles/[slug]', { slug }) },
+		{ id: 'article', label: m.article_tab_article(), href: resolveArticlePath(address) },
 		{
 			id: 'history',
 			label: m.article_tab_history(),
-			href: resolve('/articles/[slug]/history', { slug })
+			href: resolveHistoryPath(address)
 		}
 	] satisfies { id: ArticleView; label: string; href: string }[]);
 </script>

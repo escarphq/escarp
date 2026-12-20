@@ -21,7 +21,7 @@ function renderHistory(
 	nextCursor: string | null = null
 ) {
 	return render(LanguageHistory, {
-		props: { slug: 'granite', page: { changes, nextCursor }, isFirstPage }
+		props: { address: { slug: 'granite' }, page: { changes, nextCursor }, isFirstPage }
 	}).body;
 }
 
@@ -72,16 +72,17 @@ describe('ArticleLanguageLine', () => {
 		[
 			'en',
 			'2026-12-17T14:08:00Z',
-			'Language: English Last changed on December 17, 2026 Language history'
+			'Language: English Last changed on December 17, 2026 Language history',
+			'/articles/en/granite/history/language'
 		],
-		['en', null, 'Language: English Language history'],
-		['', null, 'Language: Not specified Language history']
-	])('describes %j, changed at %j', (language, changedAt, text) => {
+		['en', null, 'Language: English Language history', '/articles/en/granite/history/language'],
+		['', null, 'Language: Not specified Language history', '/articles/granite/history/language']
+	])('describes %j, changed at %j', (language, changedAt, text, historyPath) => {
 		const { body } = render(ArticleLanguageLine, {
-			props: { slug: 'granite', language, changedAt }
+			props: { article: { slug: 'granite', language, title: 'Granite' }, changedAt }
 		});
 
 		expect(readText(body)).toBe(text);
-		expect(body).toContain('href="/articles/granite/history/language"');
+		expect(body).toContain(`href="${historyPath}"`);
 	});
 });

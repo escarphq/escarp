@@ -1,24 +1,24 @@
 <!-- SPDX-License-Identifier: AGPL-3.0-only -->
 <script lang="ts">
-	import { resolve } from '$app/paths';
 	import { formatLanguageName } from '#lib/features/documents/language-name.ts';
 	import InlineMessage from '#lib/i18n/InlineMessage.svelte';
 	import { m } from '#lib/paraglide/messages.js';
+	import { resolveLanguageHistoryPath } from './address.ts';
+	import type { ArticleHeading } from './api.ts';
 	import { formatRevisionDate } from './format.ts';
 
 	interface Props {
-		slug: string;
-		language: string;
+		article: ArticleHeading;
 		changedAt: string | null;
 	}
 
-	let { slug, language, changedAt }: Props = $props();
+	let { article, changedAt }: Props = $props();
 </script>
 
 <p>
 	<span>
 		<InlineMessage message={(name: string) => m.language_current({ language: name })}>
-			<strong>{formatLanguageName(language)}</strong>
+			<strong>{formatLanguageName(article.language)}</strong>
 		</InlineMessage>
 	</span>
 	{#if changedAt}
@@ -28,7 +28,7 @@
 			</InlineMessage>
 		</span>
 	{/if}
-	<a href={resolve('/articles/[slug]/history/language', { slug })}>{m.language_history()}</a>
+	<a href={resolveLanguageHistoryPath(article)}>{m.language_history()}</a>
 </p>
 
 <style>

@@ -19,7 +19,7 @@ import {
 	signInTestAccount,
 	VIEWPORTS
 } from '#lib/testing/page-harness.ts';
-import ArticlePage from '../../../routes/articles/[slug]/+page.svelte';
+import ArticlePage from '../../../routes/articles/[[language=content_language]]/[slug]/+page.svelte';
 
 const CANVAS_SIZE = 1000;
 
