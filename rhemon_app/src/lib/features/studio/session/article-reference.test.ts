@@ -3,23 +3,60 @@
 import { describe, expect, it } from 'vitest';
 import { readArticleReference } from './article-reference.ts';
 
+const ID = '01a28861-2eb4-7eae-969b-b9d355036e99';
+
 describe('readArticleReference', () => {
-	it('accepts a slug or an article id', () => {
-		expect(readArticleReference('  granite ')).toBe('granite');
-		expect(readArticleReference('01a28861-2eb4-7eae-969b-b9d355036e99')).toBe(
-			'01a28861-2eb4-7eae-969b-b9d355036e99'
-		);
+	it.each([
+		['  granite ', 'granite'],
+		['de:berlin', 'de:berlin'],
+		[ID, ID]
+	])('accepts the plain reference %j', (input, reference) => {
+		expect(readArticleReference(input)).toBe(reference);
 	});
 
-	it('reads the article from reader and Studio addresses', () => {
-		expect(readArticleReference('https://rhemon.example/articles/lake-baikal')).toBe('lake-baikal');
-		expect(readArticleReference('/articles/granite/history')).toBe('granite');
-		expect(readArticleReference('http://localhost:5173/studio/granite?x=1')).toBe('granite');
+	it.each([
+		['https://rhemon.example/articles/lake-baikal', 'lake-baikal'],
+		['https://rhemon.example/articles/de/berlin', 'de:berlin'],
+		['https://rhemon.example/articles/de/berlin?x=1#history', 'de:berlin'],
+		['/articles/pt-BR/berlin/history', 'pt-BR:berlin'],
+		[`/articles/de/berlin/revisions/${ID}`, 'de:berlin'],
+		['/articles/und/de/history', 'de'],
+		['/articles/granite/history', 'granite'],
+		['/articles/granite/', 'granite'],
+		[`/articles/${ID}/history`, ID]
+	])('reads the article from the reader address %s', (input, reference) => {
+		expect(readArticleReference(input)).toBe(reference);
 	});
 
-	it('rejects input that names no article', () => {
-		expect(readArticleReference('')).toBeUndefined();
-		expect(readArticleReference('two words')).toBeUndefined();
-		expect(readArticleReference('https://rhemon.example/search?q=granite')).toBeUndefined();
+	it.each([
+		['/articles/de', 'de'],
+		['/articles/de/', 'de'],
+		['/articles/de/history', 'de:history'],
+		['/articles/de/history/language', 'de'],
+		[`/articles/de/revisions/${ID}`, 'de'],
+		['/articles/de/revisions', 'de:revisions']
+	])('tells an article named like a language from a language in %s', (input, reference) => {
+		expect(readArticleReference(input)).toBe(reference);
+	});
+
+	it.each([
+		[`http://localhost:5173/studio/${ID}?x=1`, ID],
+		['/studio/granite', 'granite'],
+		['/studio/de:berlin', 'de:berlin'],
+		['/studio/de%3Aberlin', 'de:berlin']
+	])('reads the article from the Studio address %s', (input, reference) => {
+		expect(readArticleReference(input)).toBe(reference);
+	});
+
+	it.each([
+		'',
+		'two words',
+		'/articles',
+		'/articles/',
+		'/studio',
+		'/articles/%E0%A4%A',
+		'https://rhemon.example/search?q=granite'
+	])('rejects %j, which names no article', (input) => {
+		expect(readArticleReference(input)).toBeUndefined();
 	});
 });

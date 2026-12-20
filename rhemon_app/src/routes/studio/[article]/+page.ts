@@ -7,9 +7,9 @@ import type { PageLoadEvent } from './$types';
 
 export async function load({ params, fetch, parent }: PageLoadEvent) {
 	await parent();
-	const article = requireLoaded(await loadCurrentArticle(fetch, params.slug));
-	if (article.slug !== params.slug) {
-		redirect(308, resolve('/studio/[slug]', { slug: article.slug }));
+	const article = requireLoaded(await loadCurrentArticle(fetch, params.article));
+	if (article.id !== params.article) {
+		redirect(308, resolve('/studio/[article]', { article: article.id }));
 	}
 	return { article };
 }

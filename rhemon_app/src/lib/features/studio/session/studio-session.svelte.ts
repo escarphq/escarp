@@ -174,7 +174,10 @@ export class StudioSession {
 					loadCredentials: () => services.api.loadCredentials(),
 					readAccount: () => this.sync.account,
 					changeLanguage: changeArticleLanguage,
-					refreshArticle: (slug) => loadCurrentArticle(fetch, slug)
+					refreshArticle: async (articleId) => {
+						const article = await loadCurrentArticle(fetch, articleId);
+						return article.ok ? article.value : undefined;
+					}
 				})
 			: null;
 		this.media = new StudioMedia({
@@ -202,8 +205,8 @@ export class StudioSession {
 		return target.kind === 'article' ? undefined : target.language;
 	}
 
-	get articleReference(): string | undefined {
-		if (this.article) return this.article.slug;
+	get articleId(): string | undefined {
+		if (this.article) return this.article.id;
 		return this.sync.target.kind === 'article' ? this.sync.target.articleId : undefined;
 	}
 
