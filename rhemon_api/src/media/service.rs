@@ -508,12 +508,19 @@ pub(crate) fn referenced_media(document: &Document) -> Vec<Uuid> {
         .collect()
 }
 
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub(crate) enum RetainedMedia {
+    None,
+    OwnProfileDocument,
+    ArticleRevision(Uuid),
+}
+
 pub(crate) async fn replace_draft_media(
     connection: &mut PgConnection,
     draft: Uuid,
     owner: IdentityId,
     media: &[Uuid],
-    keeps_profile_document_media: bool,
+    retained: RetainedMedia,
 ) -> Result<(), MediaReferenceError> {
     let mut wanted = media.to_vec();
     wanted.sort_unstable();
@@ -531,13 +538,8 @@ pub(crate) async fn replace_draft_media(
         .collect();
 
     if !added.is_empty() {
-        let referenceable = repository::find_referenceable_draft_media(
-            connection,
-            owner,
-            &added,
-            keeps_profile_document_media,
-        )
-        .await?;
+        let referenceable =
+            repository::find_referenceable_draft_media(connection, owner, &added, retained).await?;
         if let Some(missing) = added.iter().find(|id| !referenceable.contains(id)) {
             return Err(MediaReferenceError::Unavailable(MediaId::from(*missing)));
         }

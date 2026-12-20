@@ -17,6 +17,7 @@ pub(super) struct ArticleAddressRow {
     pub(super) id: ArticleId,
     pub(super) language: String,
     pub(super) slug: String,
+    pub(super) translation_group_id: Option<Uuid>,
 }
 
 #[derive(sqlx::FromRow)]
@@ -54,7 +55,7 @@ pub(super) async fn lock_article_address(
 ) -> Result<Option<ArticleAddressRow>, sqlx::Error> {
     let keys = LookupKeys::from(article);
     sqlx::query_as(
-        "SELECT id, language, slug
+        "SELECT id, language, slug, translation_group_id
          FROM articles
          WHERE id = COALESCE(
              $1,

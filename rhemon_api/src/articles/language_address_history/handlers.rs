@@ -15,16 +15,17 @@ use uuid::Uuid;
 
 use super::{
     LanguageAddressChange, LanguageAddressChangeId, LanguageAddressChangePage,
-    list_language_address_changes,
+    LanguageAddressEvent, list_language_address_changes,
 };
 use crate::{
     articles::{
-        ArticleId,
+        ArticleId, TranslationAction,
         handlers::{
             PageQuery, parse_article_path, parse_page_query, parse_page_size,
             respond_with_article_json,
         },
         responses::AuthorResponse,
+        translations::TranslatedArticleResponse,
     },
     content_language::ContentLanguage,
     error::ApiError,
@@ -39,13 +40,57 @@ pub(in crate::articles) fn routes() -> Router<AppState> {
 }
 
 #[derive(Serialize)]
+#[serde(untagged)]
+enum LanguageAddressEventResponse<'a> {
+    Address {
+        kind: &'static str,
+        previous_language: ContentLanguage,
+        previous_slug: Option<&'a str>,
+        language: ContentLanguage,
+        slug: Option<&'a str>,
+        reason: Option<&'a str>,
+    },
+    Translation {
+        kind: TranslationAction,
+        article: TranslatedArticleResponse<'a>,
+        linked_article: Option<TranslatedArticleResponse<'a>>,
+    },
+}
+
+impl<'a> From<&'a LanguageAddressEvent> for LanguageAddressEventResponse<'a> {
+    fn from(event: &'a LanguageAddressEvent) -> Self {
+        match event {
+            LanguageAddressEvent::Address {
+                previous_language,
+                language,
+                slugs,
+                reason,
+            } => Self::Address {
+                kind: "address",
+                previous_language: *previous_language,
+                previous_slug: slugs.as_ref().map(|slugs| slugs.previous.as_str()),
+                language: *language,
+                slug: slugs.as_ref().map(|slugs| slugs.current.as_str()),
+                reason: reason.as_deref(),
+            },
+            LanguageAddressEvent::Translation {
+                action,
+                article,
+                linked_article,
+            } => Self::Translation {
+                kind: *action,
+                article: TranslatedArticleResponse::from(article),
+                linked_article: linked_article.as_ref().map(TranslatedArticleResponse::from),
+            },
+        }
+    }
+}
+
+#[derive(Serialize)]
 struct LanguageAddressChangeResponse<'a> {
     id: LanguageAddressChangeId,
-    previous_language: ContentLanguage,
-    previous_slug: Option<&'a str>,
-    language: ContentLanguage,
-    slug: Option<&'a str>,
-    reason: Option<&'a str>,
+    #[serde(flatten)]
+    event: LanguageAddressEventResponse<'a>,
     changed_by: AuthorResponse<'a>,
     created_at: &'a str,
 }
@@ -54,11 +99,7 @@ impl<'a> From<&'a LanguageAddressChange> for LanguageAddressChangeResponse<'a> {
     fn from(change: &'a LanguageAddressChange) -> Self {
         Self {
             id: change.id,
-            previous_language: change.previous_language,
-            previous_slug: change.slugs.as_ref().map(|slugs| slugs.previous.as_str()),
-            language: change.language,
-            slug: change.slugs.as_ref().map(|slugs| slugs.current.as_str()),
-            reason: change.reason.as_deref(),
+            event: LanguageAddressEventResponse::from(&change.event),
             changed_by: AuthorResponse {
                 id: change.actor_id,
                 username: &change.actor_username,

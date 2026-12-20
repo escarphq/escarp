@@ -28,6 +28,7 @@ use crate::{
             respond_with_article_json,
         },
         responses::AuthorResponse,
+        translations::reject_taken_language,
     },
     content_language::{ContentLanguage, parse_requested_language},
     error::{ApiError, ErrorDetails},
@@ -143,6 +144,9 @@ impl From<ChangeArticleAddressError> for ApiError {
                 Self::conflict_with_details("slug_conflict", error.to_string(), details)
             }
             ChangeArticleAddressError::SlugTaken => Self::conflict("slug_taken", error),
+            ChangeArticleAddressError::TranslationExists { article } => {
+                reject_taken_language(&error, article)
+            }
             ChangeArticleAddressError::AccountLimitExceeded(exceeded) => Self::RateLimited {
                 retry_after: exceeded.retry_after,
             },

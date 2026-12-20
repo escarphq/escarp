@@ -8,10 +8,11 @@ use super::{
     ArticleCursor, ArticleId, ArticleLookup, ArticlePage, ArticleRevision, ArticleSlug,
     ArticleSummary, ArticleTitle, ArticleTitleError, PageSize, Publication, PublishedRevision,
     PublishingAllowanceError, PublishingLimitExceeded, PublishingLimits, RandomArticle, RevisionId,
-    RevisionMetadata, RevisionPage, RevisionSummary,
+    RevisionMetadata, RevisionPage, RevisionSummary, TranslationSource,
     addresses::claim_address,
     limits::reserve_publication,
-    repository::{self, NewRevision},
+    repository::{self, NewRevision, TranslationSourceRow},
+    translations::{join_source_group, lock_translation_source},
 };
 use crate::{
     accounts::IdentityId,
@@ -36,6 +37,10 @@ pub enum CreateArticleError {
     InvalidTitle(#[from] ArticleTitleError),
     #[error(transparent)]
     InvalidDocument(DocumentError),
+    #[error("an article in this language is already linked")]
+    TranslationExists { article: ArticleId },
+    #[error(transparent)]
+    StoredDocument(#[from] StoredDocumentError),
     #[error(transparent)]
     LimitExceeded(PublishingLimitExceeded),
     #[error("the document references media that does not exist or is not available")]
@@ -46,6 +51,32 @@ pub enum CreateArticleError {
     MediaNotReleased(MediaId),
     #[error(transparent)]
     Database(#[from] sqlx::Error),
+}
+
+enum BaseDocumentError {
+    Invalid(DocumentError),
+    Stored(StoredDocumentError),
+    Database(sqlx::Error),
+}
+
+impl From<BaseDocumentError> for CreateArticleError {
+    fn from(error: BaseDocumentError) -> Self {
+        match error {
+            BaseDocumentError::Invalid(error) => Self::InvalidDocument(error),
+            BaseDocumentError::Stored(error) => Self::StoredDocument(error),
+            BaseDocumentError::Database(error) => Self::Database(error),
+        }
+    }
+}
+
+impl From<BaseDocumentError> for PublishRevisionError {
+    fn from(error: BaseDocumentError) -> Self {
+        match error {
+            BaseDocumentError::Invalid(error) => Self::InvalidDocument(error),
+            BaseDocumentError::Stored(error) => Self::StoredDocument(error),
+            BaseDocumentError::Database(error) => Self::Database(error),
+        }
+    }
 }
 
 impl From<MediaReferenceError> for CreateArticleError {
@@ -122,6 +153,15 @@ pub enum FindArticleError {
     Database(#[from] sqlx::Error),
 }
 
+pub(crate) struct NewArticle<'a> {
+    pub(crate) author: IdentityId,
+    pub(crate) slug: &'a ArticleSlug,
+    pub(crate) language: ContentLanguage,
+    pub(crate) document: &'a Document,
+    pub(crate) summary: &'a RevisionSummary,
+    pub(crate) translation_source: Option<RevisionId>,
+}
+
 pub async fn create_article(
     db: &PgPool,
     author: IdentityId,
@@ -134,11 +174,14 @@ pub async fn create_article(
     let mut transaction = db.begin().await?;
     let published = create_article_in_transaction(
         &mut transaction,
-        author,
-        slug,
-        language,
-        document,
-        summary,
+        &NewArticle {
+            author,
+            slug,
+            language,
+            document,
+            summary,
+            translation_source: None,
+        },
         limits,
     )
     .await?;
@@ -148,20 +191,21 @@ pub async fn create_article(
 
 pub(crate) async fn create_article_in_transaction(
     transaction: &mut PgConnection,
-    author: IdentityId,
-    slug: &ArticleSlug,
-    language: ContentLanguage,
-    document: &Document,
-    summary: &RevisionSummary,
+    article: &NewArticle<'_>,
     limits: &PublishingLimits,
 ) -> Result<PublishedRevision, CreateArticleError> {
+    let &NewArticle {
+        author,
+        slug,
+        language,
+        document,
+        summary,
+        translation_source,
+    } = article;
     if language == ContentLanguage::UNDETERMINED {
         return Err(CreateArticleError::LanguageRequired);
     }
-    document
-        .check_unknown_content(None)
-        .and_then(|()| document.check_canvas_heights(None))
-        .map_err(CreateArticleError::InvalidDocument)?;
+    check_document_against_base(&mut *transaction, document, translation_source).await?;
     let title = ArticleTitle::from_document(document)?;
     let encoded = repository::encode_document(document)?;
     let article_id = ArticleId::generate();
@@ -175,6 +219,10 @@ pub(crate) async fn create_article_in_transaction(
         limits,
     )
     .await?;
+    let source_article = match translation_source {
+        Some(source) => Some(lock_translation_source(&mut *transaction, source).await?),
+        None => None,
+    };
     repository::insert_article(
         &mut *transaction,
         article_id,
@@ -196,6 +244,7 @@ pub(crate) async fn create_article_in_transaction(
             author,
             summary,
             document: &encoded,
+            translation_source,
         },
     )
     .await?;
@@ -207,6 +256,12 @@ pub(crate) async fn create_article_in_transaction(
         &referenced_media(document),
     )
     .await?;
+    if let Some(source) = &source_article
+        && let Some(existing) =
+            join_source_group(&mut *transaction, source, article_id, language, author).await?
+    {
+        return Err(CreateArticleError::TranslationExists { article: existing });
+    }
 
     Ok(PublishedRevision {
         article_id,
@@ -267,7 +322,7 @@ pub(crate) async fn publish_revision_in_transaction(
     if head != base {
         return Err(PublishRevisionError::Conflict { head });
     }
-    check_document_against_base(&mut *transaction, document, base).await?;
+    check_document_against_base(&mut *transaction, document, Some(base)).await?;
     repository::insert_revision(
         &mut *transaction,
         &NewRevision {
@@ -277,6 +332,7 @@ pub(crate) async fn publish_revision_in_transaction(
             author,
             summary,
             document: &encoded,
+            translation_source: None,
         },
     )
     .await?;
@@ -305,17 +361,26 @@ fn encoded_size(encoded: &str) -> u64 {
 async fn check_document_against_base(
     connection: &mut PgConnection,
     document: &Document,
-    base: RevisionId,
-) -> Result<(), PublishRevisionError> {
-    if document.check_unknown_content(None).is_ok() && document.check_canvas_heights(None).is_ok() {
-        return Ok(());
-    }
-    let stored = repository::load_revision_document(connection, base).await?;
-    let base_document = parse_stored_document(base, stored)?;
+    base: Option<RevisionId>,
+) -> Result<(), BaseDocumentError> {
+    let unsupported = match document
+        .check_unknown_content(None)
+        .and_then(|()| document.check_canvas_heights(None))
+    {
+        Ok(()) => return Ok(()),
+        Err(error) => error,
+    };
+    let Some(base) = base else {
+        return Err(BaseDocumentError::Invalid(unsupported));
+    };
+    let stored = repository::load_revision_document(connection, base)
+        .await
+        .map_err(BaseDocumentError::Database)?;
+    let base_document = parse_stored_document(base, stored).map_err(BaseDocumentError::Stored)?;
     document
         .check_unknown_content(Some(&base_document))
         .and_then(|()| document.check_canvas_heights(Some(&base_document)))
-        .map_err(PublishRevisionError::InvalidDocument)
+        .map_err(BaseDocumentError::Invalid)
 }
 
 pub async fn find_article(
@@ -343,15 +408,37 @@ async fn find_article_revision(
         .ok_or(FindArticleError::NotFound)?;
     let revision = RevisionMetadata::from(row.revision);
     let document = parse_stored_document(revision.id, row.document)?;
+    let translation_source = repository::find_translation_source(db, row.article_id)
+        .await?
+        .map(read_translation_source);
 
     Ok(ArticleRevision {
         article_id: row.article_id,
         slug: row.slug,
         language: ContentLanguage::from_stored(&row.language),
         title: document.title_text(),
+        translation_source,
         revision,
         document,
     })
+}
+
+fn read_translation_source(row: TranslationSourceRow) -> TranslationSource {
+    let title = match parse_stored_document(row.revision_id, row.document) {
+        Ok(document) => document.title_text(),
+        Err(error) => {
+            tracing::warn!(%error, "translation source is read with the current title");
+            row.current_title
+        }
+    };
+    TranslationSource {
+        article_id: row.article_id,
+        revision_id: row.revision_id,
+        language: ContentLanguage::from_stored(&row.language),
+        slug: row.slug,
+        title,
+        created_at: row.created_at,
+    }
 }
 
 pub async fn list_revisions(

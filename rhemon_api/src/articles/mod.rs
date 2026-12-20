@@ -11,6 +11,7 @@ mod repository;
 mod responses;
 mod search;
 mod service;
+mod translations;
 mod validation;
 
 pub use addresses::{
@@ -22,8 +23,8 @@ pub use addresses::{
 pub(crate) use errors::{reject_document, reject_request_body};
 pub(crate) use handlers::{MAX_WRITE_REQUEST_BYTES, respond_published, routes};
 pub use language_address_history::{
-    LanguageAddressChange, LanguageAddressChangeId, LanguageAddressChangePage, SlugTransition,
-    list_language_address_changes,
+    LanguageAddressChange, LanguageAddressChangeId, LanguageAddressChangePage,
+    LanguageAddressEvent, SlugTransition, list_language_address_changes,
 };
 pub use languages::{
     ArticleLanguageChange, ArticleLanguageChangeId, ArticleLanguageChangePage,
@@ -36,7 +37,7 @@ pub use limits::{
 pub use models::{
     ArticleCursor, ArticleCursorError, ArticleId, ArticleLookup, ArticlePage, ArticleRevision,
     ArticleSummary, PageSize, PageSizeError, PublishedRevision, RandomArticle, RevisionAuthor,
-    RevisionId, RevisionMetadata, RevisionPage,
+    RevisionId, RevisionMetadata, RevisionPage, TranslationSource,
 };
 pub use search::{
     ArticleSearch, ArticleSearchError, ArticleSearchPage, ArticleSearchResult, ExcerptSegment,
@@ -50,7 +51,15 @@ pub use service::{
     create_article, find_article, find_random_article, find_revision, list_articles,
     list_revisions, publish_revision,
 };
-pub(crate) use service::{create_article_in_transaction, publish_revision_in_transaction};
+pub(crate) use service::{
+    NewArticle, create_article_in_transaction, publish_revision_in_transaction,
+};
+pub(crate) use translations::reject_undetermined_article;
+pub use translations::{
+    ArticleTranslations, LinkTranslationError, TRANSLATION_LINK_CHANGES_PER_ACCOUNT,
+    TranslatedArticle, TranslationAction, TranslationLinkLimitExceeded, UnlinkTranslationError,
+    link_article_translation, list_article_translations, unlink_article_translation,
+};
 pub use validation::{
     ArticleSlug, ArticleSlugError, ArticleTitle, ArticleTitleError, RevisionSummary,
     RevisionSummaryError,

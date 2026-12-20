@@ -1054,7 +1054,9 @@ paths:
       summary: Create an article
       description: >
         Creates an article with its first revision, authored by the account of
-        the session. Any signed-in account may create articles.
+        the session. Any signed-in account may create articles. Translations
+        are published through drafts; `translation_source_revision_id` is
+        rejected here (`invalid_request_body`).
       tags: [articles]
       security:
         - sessionCookie: []
@@ -1481,8 +1483,11 @@ paths:
             (`language_conflict`, with the current language in
             `details.current_language`) or another slug than expected
             (`slug_conflict`, with the current slug in
-            `details.current_slug`), or the address is the current or an
-            earlier address of another article (`slug_taken`).
+            `details.current_slug`), the address is the current or an
+            earlier address of another article (`slug_taken`), or another
+            article of its translation group has the requested language
+            (`translation_exists`, with the identifier of that article in
+            `details.article_id`).
           content:
             application/json:
               schema:
@@ -1697,9 +1702,11 @@ paths:
         Returns every change of the language or slug of an article exactly once,
         newest first. A change of both is one entry. Combines the language
         history with the address history, including changes of the language from
-        before language-specific addresses. The address an article was created
-        with is not a change. Pass `next_cursor` as `cursor` to request the
-        following page.
+        before language-specific addresses, and the linking and unlinking of
+        language versions of every translation group the article belongs or
+        belonged to. The address an article was created with is not a change.
+        Every entry has a `kind`; clients must skip entries of unknown kinds.
+        Pass `next_cursor` as `cursor` to request the following page.
       tags: [articles]
       parameters:
         - $ref: "#/components/parameters/Article"
@@ -1756,6 +1763,160 @@ paths:
                 $ref: "#/components/schemas/Error"
         "404":
           $ref: "#/components/responses/NotFound"
+  /api/v1/articles/{article}/translations:
+    get:
+      operationId: listArticleTranslations
+      summary: List the language versions of an article
+      description: >
+        Returns the article and every article linked to it as another language
+        version, sorted by language tag. The requested article is always
+        included. The list is not paginated. `group_id` is null while the
+        article has no other language version. Exact language versions such as
+        `en`, `en-GB` and `en-US` are different languages and can be linked
+        side by side.
+      tags: [articles]
+      parameters:
+        - $ref: "#/components/parameters/Article"
+        - $ref: "#/components/parameters/IfNoneMatch"
+      responses:
+        "200":
+          description: The language versions of the article.
+          headers:
+            Cache-Control:
+              $ref: "#/components/headers/ArticleCacheControl"
+            ETag:
+              $ref: "#/components/headers/ETag"
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ArticleTranslations"
+        "304":
+          $ref: "#/components/responses/NotModified"
+        "404":
+          $ref: "#/components/responses/NotFound"
+  /api/v1/articles/{article}/translation-group:
+    put:
+      operationId: linkArticleTranslation
+      summary: Link an article as a language version
+      description: >
+        Links two independent articles as language versions of each other. The
+        relation is symmetric. Any signed-in account may link articles. If
+        neither article has another language version, a translation group is
+        created; if only one has, the other joins its group. Groups are never
+        merged. Both articles need a language other than `und`, and a group
+        holds each language once. Linking articles that are already linked
+        succeeds without a new entry in the history. The change creates no
+        revision and is recorded in the public language and address history.
+
+        An account can link and unlink translations 30 times within 24 hours,
+        counting successful changes only (`rate_limited`). As a protection
+        against abuse, an account can also send at most 120 requests to link
+        or unlink translations within 10 minutes, whatever their result
+        (`rate_limited`).
+      tags: [articles]
+      security:
+        - sessionCookie: []
+          csrfToken: []
+      parameters:
+        - $ref: "#/components/parameters/Article"
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [article_id]
+              properties:
+                article_id:
+                  type: string
+                  format: uuid
+                  description: The article to link as a language version.
+      responses:
+        "200":
+          description: The articles are linked.
+          headers:
+            Cache-Control:
+              $ref: "#/components/headers/NoStore"
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ArticleTranslations"
+        "400":
+          description: >
+            Invalid input. Codes: `invalid_request_body`, `same_article`,
+            `unknown_article` (the article in the body does not exist),
+            `language_required` (an article has the language `und`, with its
+            identifier in `details.article_id`).
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+        "401":
+          $ref: "#/components/responses/Unauthenticated"
+        "403":
+          $ref: "#/components/responses/CsrfTokenInvalid"
+        "404":
+          $ref: "#/components/responses/NotFound"
+        "409":
+          description: >
+            An article of the group already has the language of the other
+            article, also if both have the same language (`translation_exists`,
+            with the identifier of that article in `details.article_id`), or
+            both articles already have other language versions
+            (`translation_groups_differ`).
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+        "429":
+          $ref: "#/components/responses/TranslationLinkLimited"
+    delete:
+      operationId: unlinkArticleTranslation
+      summary: Unlink an article from its language versions
+      description: >
+        Removes the article from its translation group, if `group_id` is the
+        current group. The other articles stay linked. An article without other
+        language versions has no group and the request succeeds without effect.
+        The change is recorded in the public language and address history and
+        counts against the same limits as linking.
+      tags: [articles]
+      security:
+        - sessionCookie: []
+          csrfToken: []
+      parameters:
+        - $ref: "#/components/parameters/Article"
+        - name: group_id
+          in: query
+          required: true
+          description: The `group_id` the client has seen last.
+          schema:
+            type: string
+            format: uuid
+      responses:
+        "204":
+          description: The article has no other language versions.
+        "400":
+          description: "The query is missing or malformed. Code: `invalid_query`."
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+        "401":
+          $ref: "#/components/responses/Unauthenticated"
+        "403":
+          $ref: "#/components/responses/CsrfTokenInvalid"
+        "404":
+          $ref: "#/components/responses/NotFound"
+        "409":
+          description: >
+            The article belongs to another group than `group_id`
+            (`translation_group_conflict`).
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+        "429":
+          $ref: "#/components/responses/TranslationLinkLimited"
   /api/v1/search:
     get:
       operationId: searchArticles
@@ -1938,6 +2099,11 @@ paths:
         of a profile document may also keep media of the stored profile
         document that was removed since. Drafts never publish media or keep it
         public.
+
+        A draft of a new article can be a translation of a revision of another
+        article (`translation_source_revision_id`). Such a draft may reference
+        all media of that revision, even media removed since; publishing still
+        requires available media (`unavailable_media`).
       tags: [drafts]
       security:
         - sessionCookie: []
@@ -1982,6 +2148,15 @@ paths:
                     language of the article itself changes it. For profiles it
                     defaults to the language of the current profile document if
                     `base_revision_id` refers to it, otherwise to `und`.
+                translation_source_revision_id:
+                  type: string
+                  format: uuid
+                  description: >
+                    A revision of another article that the new article
+                    translates. Only for drafts of new articles; not allowed
+                    with `article_id` or for profiles (`invalid_draft_target`).
+                    The article of that revision needs a language other than
+                    `und` (`language_required`). It cannot be changed later.
                 document:
                   $ref: "#/components/schemas/Document"
       responses:
@@ -2002,7 +2177,10 @@ paths:
           description: >
             Invalid input. Codes: `invalid_request_body`, `invalid_draft_kind`,
             `invalid_draft_target`, `invalid_base_revision`, `invalid_slug`,
-            `invalid_language`, `unavailable_media` and the document validation codes.
+            `invalid_language`, `invalid_translation_source` (unknown revision),
+            `language_required` (the source article has the language `und`,
+            with its identifier in `details.article_id`), `unavailable_media`
+            and the document validation codes.
           content:
             application/json:
               schema:
@@ -2214,6 +2392,12 @@ paths:
         count against any limit and returns
         the document with its current `visibility`, as long as it is still the
         current document; otherwise it gets `draft_published`.
+
+        A draft of a translation creates the article, links it to the
+        translation group of its source article, creating the group if
+        needed, and records the source in `translation_source`. If the group
+        already has the language of the article, the draft stays unchanged
+        (`translation_exists`).
       tags: [drafts]
       security:
         - sessionCookie: []
@@ -2277,7 +2461,10 @@ paths:
             `details.head_revision_id`), the slug is the current or an earlier
             slug of another article in its language (`slug_taken`), or
             referenced media is not ready (`media_not_ready`) or not released
-            (`media_not_released`).
+            (`media_not_released`), or the translation group of the source
+            article already has the language of the new article
+            (`translation_exists`, with the identifier of that article in
+            `details.article_id`).
           content:
             application/json:
               schema:
@@ -3679,7 +3866,7 @@ components:
           description: Action-specific values recorded at the time of the action.
     Article:
       type: object
-      required: [id, slug, language, title, revision, document]
+      required: [id, slug, language, title, translation_source, revision, document]
       properties:
         id:
           type: string
@@ -3692,6 +3879,8 @@ components:
           $ref: "#/components/schemas/ContentLanguage"
         title:
           type: string
+        translation_source:
+          $ref: "#/components/schemas/TranslationSource"
         revision:
           $ref: "#/components/schemas/Revision"
         document:
@@ -3824,10 +4013,116 @@ components:
         created_at:
           type: string
           format: date-time
+    TranslationSource:
+      type:
+        - object
+        - "null"
+      description: >
+        The revision of another article this article was translated from, or
+        null. The same in every revision of the article and unaffected by
+        linking and unlinking translations.
+      required: [article_id, revision_id, language, slug, title, created_at]
+      properties:
+        article_id:
+          type: string
+          format: uuid
+        revision_id:
+          type: string
+          format: uuid
+        language:
+          $ref: "#/components/schemas/ContentLanguage"
+          description: The current language of the source article.
+        slug:
+          type: string
+          description: The current slug of the source article.
+        title:
+          type: string
+          description: The title of the source revision.
+        created_at:
+          type: string
+          format: date-time
+          description: When the source revision was published.
+    TranslatedArticle:
+      type: object
+      required: [article_id, language, slug, title]
+      properties:
+        article_id:
+          type: string
+          format: uuid
+        language:
+          $ref: "#/components/schemas/ContentLanguage"
+        slug:
+          type: string
+        title:
+          type: string
+    ArticleTranslations:
+      type: object
+      required: [group_id, translations]
+      properties:
+        group_id:
+          type: [string, "null"]
+          format: uuid
+          description: Null while the article has no other language version.
+        translations:
+          type: array
+          description: Sorted by language tag. Includes the requested article.
+          items:
+            $ref: "#/components/schemas/TranslatedArticle"
     ArticleLanguageAddressChange:
+      oneOf:
+        - $ref: "#/components/schemas/ArticleAddressLanguageChange"
+        - $ref: "#/components/schemas/ArticleTranslationChange"
+      discriminator:
+        propertyName: kind
+        mapping:
+          address: "#/components/schemas/ArticleAddressLanguageChange"
+          translated: "#/components/schemas/ArticleTranslationChange"
+          linked: "#/components/schemas/ArticleTranslationChange"
+          unlinked: "#/components/schemas/ArticleTranslationChange"
+      description: >
+        A change in the language and address history. `kind` can gain values;
+        clients must skip entries of unknown kinds.
+    ArticleTranslationChange:
+      type: object
+      required: [id, kind, article, linked_article, changed_by, created_at]
+      properties:
+        id:
+          type: string
+          format: uuid
+        kind:
+          type: string
+          enum: [translated, linked, unlinked]
+          description: >
+            `translated`: `article` was published as a translation of
+            `linked_article`. `linked`: `article` joined the group.
+            `unlinked`: `article` left the group.
+        article:
+          $ref: "#/components/schemas/TranslatedArticle"
+          description: The article that joined or left the group, as it is now.
+        linked_article:
+          description: >
+            The article `article` was linked through, as it is now; always the
+            source article for `translated`. Null for `unlinked`.
+          oneOf:
+            - $ref: "#/components/schemas/TranslatedArticle"
+            - type: "null"
+        changed_by:
+          type: object
+          required: [id, username]
+          properties:
+            id:
+              type: string
+              format: uuid
+            username:
+              type: string
+        created_at:
+          type: string
+          format: date-time
+    ArticleAddressLanguageChange:
       type: object
       required:
         - id
+        - kind
         - previous_language
         - previous_slug
         - language
@@ -3839,6 +4134,9 @@ components:
         id:
           type: string
           format: uuid
+        kind:
+          type: string
+          enum: [address]
         previous_language:
           $ref: "#/components/schemas/ContentLanguage"
         previous_slug:
@@ -4944,6 +5242,7 @@ components:
         - base_revision_id
         - slug
         - language
+        - translation_source
         - title
         - created_at
         - updated_at
@@ -4974,6 +5273,19 @@ components:
             The language a new article or a profile will be published with. For
             a draft of an existing article, the current language of that
             article, which publishing the draft does not change.
+        translation_source:
+          type: [object, "null"]
+          description: >
+            The revision a draft of a new article translates, or null. Fixed
+            when the draft is created.
+          required: [article_id, revision_id]
+          properties:
+            article_id:
+              type: string
+              format: uuid
+            revision_id:
+              type: string
+              format: uuid
         title:
           type: string
           description: Plain text of the title heading, at most 300 characters.
@@ -5205,6 +5517,17 @@ components:
         The account has changed or tried to change too many addresses
         (`rate_limited`), or the article has received too many new addresses
         (`article_address_limit`).
+      headers:
+        Retry-After:
+          $ref: "#/components/headers/RetryAfter"
+      content:
+        application/json:
+          schema:
+            $ref: "#/components/schemas/Error"
+    TranslationLinkLimited:
+      description: >
+        The account has linked or unlinked too many translations, or tried to
+        too often (`rate_limited`).
       headers:
         Retry-After:
           $ref: "#/components/headers/RetryAfter"

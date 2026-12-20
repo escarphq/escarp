@@ -116,8 +116,19 @@ pub struct ArticleRevision {
     pub slug: String,
     pub language: ContentLanguage,
     pub title: String,
+    pub translation_source: Option<TranslationSource>,
     pub revision: RevisionMetadata,
     pub document: Document,
+}
+
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct TranslationSource {
+    pub article_id: ArticleId,
+    pub revision_id: RevisionId,
+    pub language: ContentLanguage,
+    pub slug: String,
+    pub title: String,
+    pub created_at: String,
 }
 
 #[derive(Debug, Clone, PartialEq, Eq)]

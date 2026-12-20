@@ -907,6 +907,7 @@ async fn serves_articles_with_cache_headers(pool: PgPool) {
                 "summary": "Create article",
                 "created_at": created_at
             },
+            "translation_source": null,
             "document": canonical(&document("Rhemon", "First version."))
         })
     );

@@ -29,7 +29,7 @@ use super::{
     responses::{
         ArticleListResponse, ArticleResponse, RandomArticleResponse, RevisionListResponse,
     },
-    search,
+    search, translations,
 };
 use crate::{
     accounts::CsrfProtectedSession,
@@ -63,6 +63,7 @@ pub(crate) fn routes() -> Router<AppState> {
         .merge(language_address_history::routes())
         .merge(languages::routes())
         .merge(search::routes())
+        .merge(translations::routes())
 }
 
 #[derive(Deserialize)]
@@ -87,6 +88,8 @@ struct RandomArticleQuery {
 struct CreateArticleRequest {
     slug: String,
     language: Option<String>,
+    #[serde(default, deserialize_with = "deserialize_present")]
+    translation_source_revision_id: Option<Value>,
     #[serde(default)]
     summary: String,
     document: Value,
@@ -262,6 +265,12 @@ async fn create_article_from_request(
     let _document_write = state.articles.begin_document_write()?;
     let request: CreateArticleRequest =
         read_write_request(request, &state, "slug, language, summary and document").await?;
+    if request.translation_source_revision_id.is_some() {
+        return Err(ApiError::invalid_request(
+            "invalid_request_body",
+            "translations are published through drafts",
+        ));
+    }
     let slug = ArticleSlug::parse(&request.slug)
         .map_err(|error| ApiError::invalid_request("invalid_slug", error))?;
     let language = request

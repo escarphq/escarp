@@ -1,14 +1,16 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 
 use serde::Serialize;
-use sqlx::PgPool;
+use sqlx::{PgPool, types::Json};
 use uuid::Uuid;
 
-use super::repository::{self, LanguageAddressChangeRow};
+use super::repository::{
+    self, AddressEventRow, LanguageAddressChangeRow, TranslatedArticleRow, TranslationEventRow,
+};
 use crate::{
     accounts::IdentityId,
     articles::{
-        ArticleId, ArticleLookup, FindArticleError, PageSize,
+        ArticleId, ArticleLookup, FindArticleError, PageSize, TranslatedArticle, TranslationAction,
         repository::find_article_head,
         service::{fetch_limit, truncate_to_page},
     },
@@ -39,21 +41,51 @@ pub struct SlugTransition {
 }
 
 #[derive(Debug, Clone, PartialEq, Eq)]
+pub enum LanguageAddressEvent {
+    Address {
+        previous_language: ContentLanguage,
+        language: ContentLanguage,
+        slugs: Option<SlugTransition>,
+        reason: Option<String>,
+    },
+    Translation {
+        action: TranslationAction,
+        article: TranslatedArticle,
+        linked_article: Option<TranslatedArticle>,
+    },
+}
+
+#[derive(Debug, Clone, PartialEq, Eq)]
 pub struct LanguageAddressChange {
     pub id: LanguageAddressChangeId,
-    pub previous_language: ContentLanguage,
-    pub language: ContentLanguage,
-    pub slugs: Option<SlugTransition>,
-    pub reason: Option<String>,
+    pub event: LanguageAddressEvent,
     pub actor_id: IdentityId,
     pub actor_username: String,
     pub created_at: String,
 }
 
-impl From<LanguageAddressChangeRow> for LanguageAddressChange {
-    fn from(row: LanguageAddressChangeRow) -> Self {
-        Self {
+impl TryFrom<LanguageAddressChangeRow> for LanguageAddressChange {
+    type Error = sqlx::Error;
+
+    fn try_from(row: LanguageAddressChangeRow) -> Result<Self, Self::Error> {
+        let event = match (row.address, row.translation) {
+            (Some(Json(address)), _) => LanguageAddressEvent::from(address),
+            (None, Some(Json(translation))) => LanguageAddressEvent::try_from(translation)?,
+            (None, None) => return Err(sqlx::Error::RowNotFound),
+        };
+        Ok(Self {
             id: row.id,
+            event,
+            actor_id: row.actor_id,
+            actor_username: row.actor_username,
+            created_at: row.created_at,
+        })
+    }
+}
+
+impl From<AddressEventRow> for LanguageAddressEvent {
+    fn from(row: AddressEventRow) -> Self {
+        Self::Address {
             previous_language: ContentLanguage::from_stored(&row.previous_language),
             language: ContentLanguage::from_stored(&row.language),
             slugs: row
@@ -61,9 +93,31 @@ impl From<LanguageAddressChangeRow> for LanguageAddressChange {
                 .zip(row.slug)
                 .map(|(previous, current)| SlugTransition { previous, current }),
             reason: row.reason,
-            actor_id: row.actor_id,
-            actor_username: row.actor_username,
-            created_at: row.created_at,
+        }
+    }
+}
+
+impl TryFrom<TranslationEventRow> for LanguageAddressEvent {
+    type Error = sqlx::Error;
+
+    fn try_from(row: TranslationEventRow) -> Result<Self, Self::Error> {
+        let action = TranslationAction::parse(&row.action)
+            .ok_or_else(|| sqlx::Error::Decode("unknown translation action".into()))?;
+        Ok(Self::Translation {
+            action,
+            article: TranslatedArticle::from(row.article),
+            linked_article: row.linked_article.map(TranslatedArticle::from),
+        })
+    }
+}
+
+impl From<TranslatedArticleRow> for TranslatedArticle {
+    fn from(row: TranslatedArticleRow) -> Self {
+        Self {
+            article_id: row.article_id(),
+            language: ContentLanguage::from_stored(&row.language),
+            slug: row.slug,
+            title: row.title,
         }
     }
 }
@@ -98,8 +152,10 @@ pub async fn list_language_address_changes(
     .await?;
     snapshot.commit().await?;
 
-    let mut changes: Vec<LanguageAddressChange> =
-        rows.into_iter().map(LanguageAddressChange::from).collect();
+    let mut changes = rows
+        .into_iter()
+        .map(LanguageAddressChange::try_from)
+        .collect::<Result<Vec<_>, _>>()?;
     let next_cursor = truncate_to_page(&mut changes, page_size).map(|change| change.id);
     Ok(LanguageAddressChangePage {
         article_id: article.id,

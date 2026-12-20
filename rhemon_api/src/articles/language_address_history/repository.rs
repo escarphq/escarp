@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 
-use sqlx::PgConnection;
+use serde::Deserialize;
+use sqlx::{PgConnection, types::Json};
 use uuid::Uuid;
 
 use super::LanguageAddressChangeId;
@@ -9,14 +10,41 @@ use crate::{accounts::IdentityId, articles::ArticleId};
 #[derive(sqlx::FromRow)]
 pub(super) struct LanguageAddressChangeRow {
     pub(super) id: LanguageAddressChangeId,
+    pub(super) address: Option<Json<AddressEventRow>>,
+    pub(super) translation: Option<Json<TranslationEventRow>>,
+    pub(super) actor_id: IdentityId,
+    pub(super) actor_username: String,
+    pub(super) created_at: String,
+}
+
+#[derive(Deserialize)]
+pub(super) struct AddressEventRow {
     pub(super) previous_language: String,
     pub(super) previous_slug: Option<String>,
     pub(super) language: String,
     pub(super) slug: Option<String>,
     pub(super) reason: Option<String>,
-    pub(super) actor_id: IdentityId,
-    pub(super) actor_username: String,
-    pub(super) created_at: String,
+}
+
+#[derive(Deserialize)]
+pub(super) struct TranslationEventRow {
+    pub(super) action: String,
+    pub(super) article: TranslatedArticleRow,
+    pub(super) linked_article: Option<TranslatedArticleRow>,
+}
+
+#[derive(Deserialize)]
+pub(super) struct TranslatedArticleRow {
+    id: Uuid,
+    pub(super) language: String,
+    pub(super) slug: String,
+    pub(super) title: String,
+}
+
+impl TranslatedArticleRow {
+    pub(super) fn article_id(&self) -> ArticleId {
+        ArticleId::from(self.id)
+    }
 }
 
 pub(super) async fn list_language_address_changes(
@@ -36,25 +64,63 @@ pub(super) async fn list_language_address_changes(
                  WHERE article_id = $1 AND language <> previous_language
              )
          ),
+         translation_groups AS (
+             SELECT group_id FROM article_translation_changes WHERE article_id = $1
+             UNION
+             SELECT group_id FROM article_translation_changes WHERE linked_article_id = $1
+         ),
          changes AS (
-             SELECT id, previous_language, previous_slug, language, slug, reason, actor_id,
+             SELECT id, 'address' AS kind, previous_language, previous_slug, language, slug,
+                    reason, NULL::uuid AS article_id, NULL::uuid AS linked_article_id, actor_id,
                     created_at
              FROM article_address_changes
              WHERE article_id = $1
              UNION ALL
-             SELECT id, previous_language, NULL, language, NULL, NULL, actor_id, created_at
+             SELECT id, 'address', previous_language, NULL, language, NULL, NULL, NULL, NULL,
+                    actor_id, created_at
              FROM language_changes_without_address
+             UNION ALL
+             SELECT id, action, NULL, NULL, NULL, NULL, NULL, article_id, linked_article_id,
+                    actor_id, created_at
+             FROM article_translation_changes
+             WHERE group_id IN (SELECT group_id FROM translation_groups)
+         ),
+         page AS (
+             SELECT * FROM changes WHERE id < $2 ORDER BY id DESC LIMIT $3
          )
-         SELECT changes.id, changes.previous_language, changes.previous_slug, changes.language,
-                changes.slug, changes.reason, changes.actor_id,
+         SELECT page.id,
+                CASE WHEN page.kind = 'address' THEN jsonb_build_object(
+                    'previous_language', page.previous_language,
+                    'previous_slug', page.previous_slug,
+                    'language', page.language,
+                    'slug', page.slug,
+                    'reason', page.reason
+                ) END AS address,
+                CASE WHEN page.kind <> 'address' THEN jsonb_build_object(
+                    'action', page.kind,
+                    'article', jsonb_build_object(
+                        'id', articles.id,
+                        'language', articles.language,
+                        'slug', articles.slug,
+                        'title', articles.title
+                    ),
+                    'linked_article',
+                    CASE WHEN linked_articles.id IS NOT NULL THEN jsonb_build_object(
+                        'id', linked_articles.id,
+                        'language', linked_articles.language,
+                        'slug', linked_articles.slug,
+                        'title', linked_articles.title
+                    ) END
+                ) END AS translation,
+                page.actor_id,
                 identities.username AS actor_username,
-                to_char(changes.created_at AT TIME ZONE 'UTC', 'YYYY-MM-DD\"T\"HH24:MI:SS\"Z\"')
+                to_char(page.created_at AT TIME ZONE 'UTC', 'YYYY-MM-DD\"T\"HH24:MI:SS\"Z\"')
                     AS created_at
-         FROM changes
-         JOIN identities ON identities.id = changes.actor_id
-         WHERE changes.id < $2
-         ORDER BY changes.id DESC
-         LIMIT $3",
+         FROM page
+         JOIN identities ON identities.id = page.actor_id
+         LEFT JOIN articles ON articles.id = page.article_id
+         LEFT JOIN articles AS linked_articles ON linked_articles.id = page.linked_article_id
+         ORDER BY page.id DESC",
     )
     .bind(article)
     .bind(before.map_or(Uuid::max(), |change| change.as_uuid()))

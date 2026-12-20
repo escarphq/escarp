@@ -18,12 +18,12 @@ use crate::{
         publish_profile_document_in_transaction,
     },
     articles::{
-        ArticleLookup, ArticleSlug, ArticleSlugError, CreateArticleError, PublishRevisionError,
-        PublishingLimits, RevisionId, RevisionSummary, create_article_in_transaction,
-        publish_revision_in_transaction,
+        ArticleId, ArticleLookup, ArticleSlug, ArticleSlugError, CreateArticleError, NewArticle,
+        PublishRevisionError, PublishingLimits, RevisionId, RevisionSummary,
+        create_article_in_transaction, publish_revision_in_transaction,
     },
     content_language::ContentLanguage,
-    media::{MediaId, MediaReferenceError, referenced_media, replace_draft_media},
+    media::{MediaId, MediaReferenceError, RetainedMedia, referenced_media, replace_draft_media},
 };
 
 const MAX_TITLE_CHARACTERS: usize = 300;
@@ -36,6 +36,10 @@ pub enum CreateDraftError {
     DraftExists(DraftId),
     #[error("the base revision does not belong to the article")]
     UnknownBaseRevision,
+    #[error("the revision to translate does not exist")]
+    UnknownTranslationSource,
+    #[error("the article to translate needs a language first")]
+    UndeterminedTranslationSource { article: ArticleId },
     #[error("the draft quota of the account is exhausted")]
     QuotaExceeded(DraftUsage),
     #[error("the document references media that does not exist or is not available")]
@@ -210,12 +214,19 @@ pub async fn create_draft(
     )
     .await?;
     repository::insert_binding(&mut transaction, id, owner, &target).await?;
+    let retained_media = match target {
+        DraftTarget::Profile { .. } => RetainedMedia::OwnProfileDocument,
+        DraftTarget::Translation {
+            source_revision_id, ..
+        } => RetainedMedia::ArticleRevision(source_revision_id.as_uuid()),
+        DraftTarget::NewArticle { .. } | DraftTarget::Article { .. } => RetainedMedia::None,
+    };
     replace_draft_media(
         &mut transaction,
         id.as_uuid(),
         owner,
         &referenced_media(&validated.document),
-        target.kind() == DraftKind::Profile,
+        retained_media,
     )
     .await?;
     let metadata = read_metadata(&mut transaction, owner, id).await?;
@@ -231,6 +242,17 @@ async fn prepare_target(
 ) -> Result<(), CreateDraftError> {
     match target {
         DraftTarget::NewArticle { .. } => {}
+        DraftTarget::Translation {
+            source_revision_id, ..
+        } => {
+            let (article, language) =
+                repository::find_article_of_revision(connection, *source_revision_id)
+                    .await?
+                    .ok_or(CreateDraftError::UnknownTranslationSource)?;
+            if ContentLanguage::from_stored(&language) == ContentLanguage::UNDETERMINED {
+                return Err(CreateDraftError::UndeterminedTranslationSource { article });
+            }
+        }
         DraftTarget::Article {
             article_id,
             base_revision_id,
@@ -308,12 +330,17 @@ pub async fn save_draft(
         }
     }
     repository::update_document(&mut transaction, draft, &stored).await?;
+    let retained_media = match (locked.kind, locked.translation_source_revision_id) {
+        (DraftKind::Profile, _) => RetainedMedia::OwnProfileDocument,
+        (DraftKind::Article, Some(source)) => RetainedMedia::ArticleRevision(source.as_uuid()),
+        (DraftKind::Article, None) => RetainedMedia::None,
+    };
     replace_draft_media(
         &mut transaction,
         draft.as_uuid(),
         owner,
         &referenced_media(&validated.document),
-        locked.kind == DraftKind::Profile,
+        retained_media,
     )
     .await?;
     let metadata = read_metadata(&mut transaction, owner, draft).await?;
@@ -432,11 +459,14 @@ pub async fn publish_draft(
             let slug = ArticleSlug::parse(slug).map_err(PublishDraftError::InvalidSlug)?;
             create_article_in_transaction(
                 &mut transaction,
-                owner,
-                &slug,
-                draft_language(&locked),
-                &document,
-                summary,
+                &NewArticle {
+                    author: owner,
+                    slug: &slug,
+                    language: draft_language(&locked),
+                    document: &document,
+                    summary,
+                    translation_source: locked.translation_source_revision_id,
+                },
                 limits,
             )
             .await

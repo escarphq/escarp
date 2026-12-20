@@ -10,7 +10,7 @@ use super::{
     PublishDraftError, PublishedDraft, SaveDraftError, limits::DraftDocumentsBusy,
 };
 use crate::{
-    articles::reject_document,
+    articles::{reject_document, reject_undetermined_article},
     error::{ApiError, ErrorDetails},
     media::reject_unavailable_media,
 };
@@ -93,6 +93,12 @@ impl From<CreateDraftError> for ApiError {
             CreateDraftError::InvalidDocument(error) => reject_document(&error),
             CreateDraftError::DraftExists(draft) => reject_existing_draft(&error, draft),
             CreateDraftError::UnknownBaseRevision => reject_unknown_base_revision(&error),
+            CreateDraftError::UnknownTranslationSource => {
+                Self::invalid_request("invalid_translation_source", error)
+            }
+            CreateDraftError::UndeterminedTranslationSource { article } => {
+                reject_undetermined_article(&error, article)
+            }
             CreateDraftError::QuotaExceeded(usage) => reject_exhausted_quota(&error, usage),
             CreateDraftError::UnavailableMedia(media) => reject_unavailable_media(&error, media),
             CreateDraftError::Database(error) => Self::internal(error),

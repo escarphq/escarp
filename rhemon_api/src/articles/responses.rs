@@ -5,7 +5,7 @@ use serde::Serialize;
 
 use super::{
     ArticleCursor, ArticleId, ArticlePage, ArticleRevision, ArticleSummary, RandomArticle,
-    RevisionId, RevisionMetadata, RevisionPage,
+    RevisionId, RevisionMetadata, RevisionPage, TranslationSource,
 };
 use crate::{accounts::IdentityId, content_language::ContentLanguage};
 
@@ -40,11 +40,35 @@ impl<'a> From<&'a RevisionMetadata> for RevisionResponse<'a> {
 }
 
 #[derive(Serialize)]
+struct TranslationSourceResponse<'a> {
+    article_id: ArticleId,
+    revision_id: RevisionId,
+    language: ContentLanguage,
+    slug: &'a str,
+    title: &'a str,
+    created_at: &'a str,
+}
+
+impl<'a> From<&'a TranslationSource> for TranslationSourceResponse<'a> {
+    fn from(source: &'a TranslationSource) -> Self {
+        Self {
+            article_id: source.article_id,
+            revision_id: source.revision_id,
+            language: source.language,
+            slug: &source.slug,
+            title: &source.title,
+            created_at: &source.created_at,
+        }
+    }
+}
+
+#[derive(Serialize)]
 pub(super) struct ArticleResponse<'a> {
     id: ArticleId,
     slug: &'a str,
     language: ContentLanguage,
     title: &'a str,
+    translation_source: Option<TranslationSourceResponse<'a>>,
     revision: RevisionResponse<'a>,
     document: &'a Document,
 }
@@ -56,6 +80,10 @@ impl<'a> From<&'a ArticleRevision> for ArticleResponse<'a> {
             slug: &article.slug,
             language: article.language,
             title: &article.title,
+            translation_source: article
+                .translation_source
+                .as_ref()
+                .map(TranslationSourceResponse::from),
             revision: RevisionResponse::from(&article.revision),
             document: &article.document,
         }

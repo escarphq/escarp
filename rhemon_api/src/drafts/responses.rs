@@ -4,8 +4,28 @@ use rhemon_core::document::{Diagnostic, Document};
 use serde::Serialize;
 use uuid::Uuid;
 
-use super::{Draft, DraftId, DraftKind, DraftMetadata, DraftVersion, SavedDraft};
-use crate::{articles::ArticleId, content_language::ContentLanguage};
+use super::{
+    Draft, DraftId, DraftKind, DraftMetadata, DraftTranslationSource, DraftVersion, SavedDraft,
+};
+use crate::{
+    articles::{ArticleId, RevisionId},
+    content_language::ContentLanguage,
+};
+
+#[derive(Serialize)]
+struct DraftTranslationSourceResponse {
+    article_id: ArticleId,
+    revision_id: RevisionId,
+}
+
+impl From<DraftTranslationSource> for DraftTranslationSourceResponse {
+    fn from(source: DraftTranslationSource) -> Self {
+        Self {
+            article_id: source.article_id,
+            revision_id: source.revision_id,
+        }
+    }
+}
 
 #[derive(Serialize)]
 struct DraftMetadataResponse<'a> {
@@ -16,6 +36,7 @@ struct DraftMetadataResponse<'a> {
     base_revision_id: Option<Uuid>,
     slug: Option<&'a str>,
     language: ContentLanguage,
+    translation_source: Option<DraftTranslationSourceResponse>,
     title: &'a str,
     created_at: &'a str,
     updated_at: &'a str,
@@ -31,6 +52,9 @@ impl<'a> From<&'a DraftMetadata> for DraftMetadataResponse<'a> {
             base_revision_id: metadata.base_revision_id,
             slug: metadata.slug.as_deref(),
             language: metadata.language,
+            translation_source: metadata
+                .translation_source
+                .map(DraftTranslationSourceResponse::from),
             title: &metadata.title,
             created_at: &metadata.created_at,
             updated_at: &metadata.updated_at,

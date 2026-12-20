@@ -97,6 +97,11 @@ pub enum DraftTarget {
         slug: Option<ArticleSlug>,
         language: ContentLanguage,
     },
+    Translation {
+        source_revision_id: RevisionId,
+        slug: Option<ArticleSlug>,
+        language: ContentLanguage,
+    },
     Article {
         article_id: ArticleId,
         base_revision_id: RevisionId,
@@ -110,7 +115,9 @@ pub enum DraftTarget {
 impl DraftTarget {
     pub fn kind(&self) -> DraftKind {
         match self {
-            Self::NewArticle { .. } | Self::Article { .. } => DraftKind::Article,
+            Self::NewArticle { .. } | Self::Translation { .. } | Self::Article { .. } => {
+                DraftKind::Article
+            }
             Self::Profile { .. } => DraftKind::Profile,
         }
     }
@@ -123,6 +130,12 @@ pub struct DraftChanges {
     pub language: Option<ContentLanguage>,
 }
 
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub struct DraftTranslationSource {
+    pub article_id: ArticleId,
+    pub revision_id: RevisionId,
+}
+
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct DraftMetadata {
     pub id: DraftId,
@@ -132,6 +145,7 @@ pub struct DraftMetadata {
     pub base_revision_id: Option<Uuid>,
     pub slug: Option<String>,
     pub language: ContentLanguage,
+    pub translation_source: Option<DraftTranslationSource>,
     pub title: String,
     pub created_at: String,
     pub updated_at: String,

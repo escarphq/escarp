@@ -14,7 +14,7 @@ pub(crate) use handlers::routes;
 pub use limits::{DraftLimits, DraftState};
 pub use models::{
     Draft, DraftChanges, DraftFilter, DraftId, DraftKind, DraftMetadata, DraftPublication,
-    DraftTarget, DraftUsage, DraftVersion, PublishedDraft, SavedDraft,
+    DraftTarget, DraftTranslationSource, DraftUsage, DraftVersion, PublishedDraft, SavedDraft,
 };
 pub use service::{
     CreateDraftError, DeleteDraftError, FindDraftError, PublishDraftError, SaveDraftError,

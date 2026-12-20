@@ -1172,6 +1172,7 @@ async fn combines_language_and_address_changes_without_repeating_any(pool: PgPoo
         changes[5],
         json!({
             "id": changes[5]["id"],
+            "kind": "address",
             "previous_language": "und",
             "previous_slug": null,
             "language": "en",
@@ -1196,7 +1197,12 @@ async fn combines_language_and_address_changes_without_repeating_any(pool: PgPoo
     assert!(paged == changes);
 
     let address_changes = listed_changes(&router, &format!("{article_path}/address-changes")).await;
-    assert!(address_changes == changes[..4]);
+    let mut combined_address_changes = changes[..4].to_vec();
+    for change in &mut combined_address_changes {
+        assert_eq!(change["kind"], "address");
+        change.as_object_mut().unwrap().remove("kind");
+    }
+    assert!(address_changes == combined_address_changes);
     let language_changes =
         listed_changes(&router, &format!("{article_path}/language-changes")).await;
     assert_eq!(language_changes.len(), 5);

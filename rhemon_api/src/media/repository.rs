@@ -7,7 +7,8 @@ use uuid::Uuid;
 
 use super::{
     Attribution, AttributionUpdate, Checksum, ImageFormat, Media, MediaId, MediaLicense,
-    MediaStatus, MediaVariant, MediaVisibility, RemovalReason, VariantFormat, VariantName,
+    MediaStatus, MediaVariant, MediaVisibility, RemovalReason, RetainedMedia, VariantFormat,
+    VariantName,
     blobs::{BlobGeneration, BlobKey, lock_current_blobs, register_blobs},
     processing::ProcessedImage,
 };
@@ -750,8 +751,12 @@ pub(super) async fn find_referenceable_draft_media(
     connection: &mut PgConnection,
     owner: IdentityId,
     ids: &[Uuid],
-    keeps_profile_document_media: bool,
+    retained: RetainedMedia,
 ) -> Result<Vec<Uuid>, sqlx::Error> {
+    let retained_revision = match retained {
+        RetainedMedia::ArticleRevision(revision) => Some(revision),
+        RetainedMedia::None | RetainedMedia::OwnProfileDocument => None,
+    };
     sqlx::query_scalar(
         "SELECT id FROM media
          WHERE id = ANY($1)
@@ -771,13 +776,19 @@ pub(super) async fn find_referenceable_draft_media(
                          AND profile_document_media.identity_id = $2
                    )
                )
+               OR EXISTS (
+                   SELECT 1 FROM article_revision_media
+                   WHERE article_revision_media.media_id = media.id
+                     AND article_revision_media.revision_id = $4
+               )
            )
          ORDER BY id
          FOR KEY SHARE",
     )
     .bind(ids)
     .bind(owner)
-    .bind(keeps_profile_document_media)
+    .bind(retained == RetainedMedia::OwnProfileDocument)
+    .bind(retained_revision)
     .fetch_all(connection)
     .await
 }

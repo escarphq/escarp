@@ -82,6 +82,7 @@ struct CreateDraftRequest {
     base_revision_id: Option<Uuid>,
     slug: Option<String>,
     language: Option<String>,
+    translation_source_revision_id: Option<Uuid>,
     document: Value,
 }
 
@@ -144,10 +145,13 @@ fn parse_target(request: &CreateDraftRequest) -> Result<DraftTarget, ApiError> {
 }
 
 fn parse_profile_target(request: &CreateDraftRequest) -> Result<DraftTarget, ApiError> {
-    if request.article_id.is_some() || request.slug.is_some() {
+    if request.article_id.is_some()
+        || request.slug.is_some()
+        || request.translation_source_revision_id.is_some()
+    {
         return Err(ApiError::invalid_request(
             "invalid_draft_target",
-            "a draft of a profile has neither article_id nor slug",
+            "a draft of a profile has neither article_id, slug nor translation_source_revision_id",
         ));
     }
     Ok(DraftTarget::Profile {
@@ -163,12 +167,26 @@ fn parse_article_target(request: &CreateDraftRequest) -> Result<DraftTarget, Api
             "a draft of an existing article has no language of its own",
         ));
     }
+    if request.article_id.is_some() && request.translation_source_revision_id.is_some() {
+        return Err(ApiError::invalid_request(
+            "invalid_draft_target",
+            "only a draft of a new article can translate another article",
+        ));
+    }
     match (request.article_id, request.base_revision_id, &request.slug) {
-        (None, None, slug) => Ok(DraftTarget::NewArticle {
-            slug: slug.as_deref().map(parse_slug).transpose()?,
-            language: parse_language(request.language.as_deref())?
-                .unwrap_or(ContentLanguage::UNDETERMINED),
-        }),
+        (None, None, slug) => {
+            let slug = slug.as_deref().map(parse_slug).transpose()?;
+            let language = parse_language(request.language.as_deref())?
+                .unwrap_or(ContentLanguage::UNDETERMINED);
+            Ok(match request.translation_source_revision_id {
+                Some(source) => DraftTarget::Translation {
+                    source_revision_id: RevisionId::from(source),
+                    slug,
+                    language,
+                },
+                None => DraftTarget::NewArticle { slug, language },
+            })
+        }
         (Some(article_id), Some(base_revision_id), None) => Ok(DraftTarget::Article {
             article_id: ArticleId::from(article_id),
             base_revision_id: RevisionId::from(base_revision_id),
@@ -231,7 +249,8 @@ async fn create_draft_from_request(
     let request: CreateDraftRequest = read_json(
         request,
         &state,
-        "kind, article_id, base_revision_id, slug, language and document",
+        "kind, article_id, base_revision_id, slug, language, translation_source_revision_id \
+         and document",
     )
     .await?;
     let target = parse_target(&request)?;

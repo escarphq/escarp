@@ -8,7 +8,7 @@ use serde_json::json;
 
 use super::{
     CreateArticleError, FindArticleError, PublishRevisionError, PublishingAllowanceError,
-    PublishingLimitExceeded, limits::DocumentWritesBusy,
+    PublishingLimitExceeded, limits::DocumentWritesBusy, translations::reject_taken_language,
 };
 use crate::{
     error::{ApiError, ErrorDetails},
@@ -88,6 +88,10 @@ impl From<CreateArticleError> for ApiError {
             CreateArticleError::UnavailableMedia(id) => reject_unavailable_media(&error, id),
             CreateArticleError::MediaNotReady(id) => reject_unready_media(&error, id),
             CreateArticleError::MediaNotReleased(id) => reject_unreleased_media(&error, id),
+            CreateArticleError::TranslationExists { article } => {
+                reject_taken_language(&error, article)
+            }
+            CreateArticleError::StoredDocument(error) => Self::internal(error),
             CreateArticleError::Database(error) => Self::internal(error),
         }
     }

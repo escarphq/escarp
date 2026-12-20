@@ -23,6 +23,7 @@ pub(super) struct NewRevision<'a> {
     pub(super) author: IdentityId,
     pub(super) summary: &'a RevisionSummary,
     pub(super) document: &'a str,
+    pub(super) translation_source: Option<RevisionId>,
 }
 
 #[derive(sqlx::FromRow)]
@@ -106,6 +107,17 @@ pub(super) struct ArticleRevisionRow {
     pub(super) document: Value,
 }
 
+#[derive(sqlx::FromRow)]
+pub(super) struct TranslationSourceRow {
+    pub(super) article_id: ArticleId,
+    pub(super) revision_id: RevisionId,
+    pub(super) language: String,
+    pub(super) slug: String,
+    pub(super) current_title: String,
+    pub(super) created_at: String,
+    pub(super) document: Value,
+}
+
 pub(super) async fn insert_article(
     connection: &mut PgConnection,
     id: ArticleId,
@@ -141,8 +153,8 @@ pub(super) async fn insert_revision(
     sqlx::query(
         "INSERT INTO article_revisions
              (id, article_id, parent_revision_id, author_identity_id, summary, schema_version,
-              document)
-         VALUES ($1, $2, $3, $4, $5, $6, $7::jsonb)",
+              document, translation_source_revision_id)
+         VALUES ($1, $2, $3, $4, $5, $6, $7::jsonb, $8)",
     )
     .bind(revision.id)
     .bind(revision.article_id)
@@ -151,6 +163,7 @@ pub(super) async fn insert_revision(
     .bind(revision.summary.as_str())
     .bind(schema_version)
     .bind(revision.document)
+    .bind(revision.translation_source)
     .execute(connection)
     .await?;
     Ok(())
@@ -456,6 +469,30 @@ pub(super) async fn find_article_revision(
     .bind(keys.language)
     .bind(keys.slug)
     .bind(revision)
+    .fetch_optional(pool)
+    .await
+}
+
+pub(super) async fn find_translation_source(
+    pool: &PgPool,
+    article: ArticleId,
+) -> Result<Option<TranslationSourceRow>, sqlx::Error> {
+    sqlx::query_as(
+        "SELECT source_articles.id AS article_id,
+                sources.id AS revision_id,
+                source_articles.language,
+                source_articles.slug,
+                source_articles.title AS current_title,
+                to_char(sources.created_at AT TIME ZONE 'UTC',
+                        'YYYY-MM-DD\"T\"HH24:MI:SS\"Z\"') AS created_at,
+                sources.document
+         FROM article_revisions AS roots
+         JOIN article_revisions AS sources
+             ON sources.id = roots.translation_source_revision_id
+         JOIN articles AS source_articles ON source_articles.id = sources.article_id
+         WHERE roots.article_id = $1 AND roots.parent_revision_id IS NULL",
+    )
+    .bind(article)
     .fetch_optional(pool)
     .await
 }

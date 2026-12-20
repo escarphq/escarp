@@ -16,6 +16,7 @@ use crate::{
         languages::record_language_change,
         repository::{find_article_head, lock_author_publications},
         service::{fetch_limit, truncate_to_page},
+        translations::find_article_with_taken_language,
     },
     content_language::ContentLanguage,
 };
@@ -106,6 +107,8 @@ pub enum ChangeArticleAddressError {
     SlugConflict { current: String },
     #[error("slug is already taken")]
     SlugTaken,
+    #[error("an article in this language is already linked")]
+    TranslationExists { article: ArticleId },
     #[error("the account has changed too many addresses")]
     AccountLimitExceeded(AddressLimitExceeded),
     #[error("the article has received too many new addresses, try again later")]
@@ -213,6 +216,13 @@ async fn change_article_address(
         }
     }
 
+    if changes_language
+        && let Some(group) = article.translation_group_id
+        && let Some(existing) =
+            find_article_with_taken_language(&mut transaction, group, language).await?
+    {
+        return Err(ChangeArticleAddressError::TranslationExists { article: existing });
+    }
     repository::update_article_address(&mut transaction, article.id, language, slug).await?;
     if changes_language {
         record_language_change(
