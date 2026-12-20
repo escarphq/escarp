@@ -71,8 +71,12 @@
 		class={['account-links', layout, { pending: session.status === 'unknown' }]}
 		inert={session.status === 'unknown'}
 	>
-		<a class="sign-in" href={resolve('/login')}>{m.account_sign_in()}</a>
-		<a class="outlined" href={resolve('/register')}>{m.account_create()}</a>
+		<a class={['sign-in', { outlined: layout === 'list' }]} href={resolve('/login')}>
+			{m.account_sign_in()}
+		</a>
+		<a class={layout === 'list' ? 'filled' : 'outlined'} href={resolve('/register')}>
+			{m.account_create()}
+		</a>
 	</div>
 {/if}
 
@@ -80,7 +84,7 @@
 	.account-links {
 		display: flex;
 		align-items: center;
-		gap: var(--space-4);
+		gap: var(--space-1);
 	}
 
 	.pending {
@@ -98,7 +102,9 @@
 		display: inline-flex;
 		align-items: center;
 		justify-content: center;
-		block-size: var(--size-control-sm);
+		block-size: var(--size-control);
+		padding-inline: var(--space-4);
+		border-radius: var(--radius-md);
 		color: var(--color-text);
 		font-size: var(--font-size-sm);
 		font-weight: var(--font-weight-medium);
@@ -106,13 +112,27 @@
 		white-space: nowrap;
 	}
 
+	.sign-in {
+		transition: background-color var(--duration-fast) var(--easing-standard);
+	}
+
 	.sign-in:hover {
+		background-color: var(--color-surface-muted);
 		color: var(--color-text);
-		text-decoration: underline;
+	}
+
+	.filled {
+		background-color: var(--color-action);
+		color: var(--color-on-action);
+		transition: background-color var(--duration-fast) var(--easing-standard);
+	}
+
+	.filled:hover {
+		background-color: var(--color-action-hover);
+		color: var(--color-on-action);
 	}
 
 	.outlined {
-		padding-inline: var(--space-3);
 		border: var(--border-width-thin) solid var(--color-control-border);
 		border-radius: var(--radius-md);
 		background-color: transparent;
@@ -131,12 +151,12 @@
 
 	.list a,
 	.list button {
-		block-size: var(--size-control);
+		block-size: auto;
+		min-block-size: var(--size-control);
+		padding-block: var(--space-1);
 		font-size: var(--font-size-md);
-	}
-
-	.list .sign-in {
-		justify-content: flex-start;
+		text-align: center;
+		white-space: normal;
 	}
 
 	.identity {
@@ -171,15 +191,22 @@
 	.account-action {
 		justify-content: flex-start;
 		gap: var(--space-3);
-		padding: 0;
+		margin-inline: calc(-1 * var(--space-3));
+		padding-inline: var(--space-3);
 		border: 0;
 		background-color: transparent;
 		cursor: pointer;
+		transition: background-color var(--duration-fast) var(--easing-standard);
 	}
 
-	.account-action:hover {
+	.list .account-action {
+		text-align: start;
+	}
+
+	.account-action:hover,
+	.account-action[aria-current] {
+		background-color: var(--color-surface-muted);
 		color: var(--color-text);
-		text-decoration: underline;
 	}
 
 	.account-action :global(.account-icon) {
@@ -187,5 +214,9 @@
 		inline-size: var(--size-icon);
 		block-size: var(--size-icon);
 		color: var(--color-text-muted);
+	}
+
+	.account-action[aria-current] :global(.account-icon) {
+		color: var(--color-brand-text);
 	}
 </style>

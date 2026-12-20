@@ -1,9 +1,8 @@
 <!-- SPDX-License-Identifier: AGPL-3.0-only -->
 <script lang="ts">
 	import { ChevronDown, LogOut, Settings, User } from '@lucide/svelte';
-	import { tick } from 'svelte';
-	import { afterNavigate } from '$app/navigation';
 	import { resolve } from '$app/paths';
+	import { Menu } from '#lib/components/ui/menu.svelte.ts';
 	import type { Account } from '#lib/features/auth/api.ts';
 	import DefaultAvatar from '#lib/features/profiles/DefaultAvatar.svelte';
 	import { m } from '#lib/paraglide/messages.js';
@@ -14,133 +13,47 @@
 		onSignOut: () => void;
 	}
 
-	type FocusTarget = 'first' | 'last';
-
 	let { account, signingOut, onSignOut }: Props = $props();
 
 	const menuId = $props.id();
-
-	let open = $state(false);
-	let container = $state<HTMLDivElement>();
-	let trigger = $state<HTMLButtonElement>();
-	let menu = $state<HTMLDivElement>();
-
-	afterNavigate(() => {
-		open = false;
-	});
-
-	$effect(() => {
-		if (!open) return;
-		const closeOnOutsidePointer = (event: PointerEvent) => {
-			if (event.target instanceof Node && container?.contains(event.target)) return;
-			open = false;
-		};
-		document.addEventListener('pointerdown', closeOnOutsidePointer);
-		return () => document.removeEventListener('pointerdown', closeOnOutsidePointer);
-	});
-
-	function listItems(): HTMLElement[] {
-		return menu ? Array.from(menu.querySelectorAll<HTMLElement>('[role="menuitem"]')) : [];
-	}
-
-	async function openMenu(target: FocusTarget) {
-		open = true;
-		await tick();
-		const items = listItems();
-		(target === 'first' ? items[0] : items.at(-1))?.focus();
-	}
-
-	function closeMenu({ restoreFocus }: { restoreFocus: boolean }) {
-		open = false;
-		if (restoreFocus) trigger?.focus();
-	}
-
-	function toggleMenu() {
-		if (open) closeMenu({ restoreFocus: false });
-		else void openMenu('first');
-	}
-
-	function handleTriggerKeydown(event: KeyboardEvent) {
-		if (event.key === 'ArrowDown') {
-			event.preventDefault();
-			void openMenu('first');
-		} else if (event.key === 'ArrowUp') {
-			event.preventDefault();
-			void openMenu('last');
-		}
-	}
-
-	function moveFocus(event: KeyboardEvent, offset: number) {
-		event.preventDefault();
-		const items = listItems();
-		if (items.length === 0) return;
-		const index = items.findIndex((item) => item === document.activeElement);
-		items[(index + offset + items.length) % items.length]?.focus();
-	}
-
-	function handleMenuKeydown(event: KeyboardEvent) {
-		const items = listItems();
-		switch (event.key) {
-			case 'ArrowDown':
-				moveFocus(event, 1);
-				break;
-			case 'ArrowUp':
-				moveFocus(event, -1);
-				break;
-			case 'Home':
-				event.preventDefault();
-				items[0]?.focus();
-				break;
-			case 'End':
-				event.preventDefault();
-				items.at(-1)?.focus();
-				break;
-			case 'Escape':
-				event.preventDefault();
-				closeMenu({ restoreFocus: true });
-				break;
-			case 'Tab':
-				closeMenu({ restoreFocus: false });
-				break;
-		}
-	}
+	const menu = new Menu();
 
 	function signOut() {
-		closeMenu({ restoreFocus: true });
+		menu.close({ restoreFocus: true });
 		onSignOut();
 	}
 </script>
 
-<div class="account-menu" bind:this={container}>
+<div class="account-menu" bind:this={menu.container}>
 	<button
-		bind:this={trigger}
+		bind:this={menu.trigger}
 		type="button"
 		class="trigger"
 		aria-label={m.account_menu_trigger({ username: account.username })}
 		aria-haspopup="menu"
-		aria-expanded={open}
+		aria-expanded={menu.open}
 		aria-controls={menuId}
 		aria-busy={signingOut ? 'true' : undefined}
-		onclick={toggleMenu}
-		onkeydown={handleTriggerKeydown}
+		onclick={menu.toggle}
+		onkeydown={menu.handleTriggerKeydown}
 	>
 		<DefaultAvatar username={account.username} displayName={account.displayName} />
 		<span class="username">{account.username}</span>
 		<ChevronDown class="chevron" aria-hidden="true" />
 	</button>
-	<div class="panel" hidden={!open}>
+	<div class="panel" hidden={!menu.open}>
 		<p class="identity">
 			<span class="display-name">{account.displayName}</span>
 			<span class="handle">@{account.username}</span>
 		</p>
 		<div
-			bind:this={menu}
+			bind:this={menu.list}
 			id={menuId}
 			class="menu"
 			role="menu"
 			aria-label={m.account_menu()}
 			tabindex="-1"
-			onkeydown={handleMenuKeydown}
+			onkeydown={menu.handleListKeydown}
 		>
 			<a
 				role="menuitem"
