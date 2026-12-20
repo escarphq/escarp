@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 
-import { afterEach, describe, expect, it, vi } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { page, userEvent } from 'vitest/browser';
 import type { ArticleDocument } from '#lib/features/documents/types.ts';
 import {
@@ -29,6 +29,7 @@ const ACCOUNT_STATES = [
 	{ state: 'signed in', prepareAccount: signInTestAccount }
 ];
 const LONG_TRANSLATION_FACTOR = 2;
+const WORDMARK_WIDTH = 119;
 const LONG_USERNAME = 'a-remarkably-long-username';
 
 vi.mock('$app/state', () => import('#lib/testing/page-state.ts'));
@@ -165,6 +166,41 @@ describe.each(ACCOUNT_STATES)('header and footer, $state', ({ prepareAccount }) 
 			(control) => !control.matches('[type="radio"]:not(:checked), [tabindex="-1"]')
 		);
 		expect(expected.filter((control) => !reached.has(control))).toEqual([]);
+	});
+});
+
+describe.each([320, 390])('header at %i px with a doubled font size', (width) => {
+	beforeEach(async () => {
+		signOutTestAccount();
+		document.documentElement.style.fontSize = '200%';
+		await openArticle(width, 800);
+	});
+
+	afterEach(() => {
+		document.documentElement.style.fontSize = '';
+	});
+
+	it('keeps the wordmark clear of the controls', () => {
+		const brand = query('.site-header .brand').getBoundingClientRect();
+		const wordmark = query('.site-header .brand svg').getBoundingClientRect();
+		const search = query('.search-link').getBoundingClientRect();
+		const menu = query('.menu-button').getBoundingClientRect();
+
+		expect(wordmark.right).toBeLessThanOrEqual(brand.right);
+		expect(wordmark.right).toBeLessThanOrEqual(search.left);
+		expect(search.right).toBeLessThanOrEqual(menu.left);
+		expect(menu.right).toBeLessThanOrEqual(width);
+		expect(wordmark.width).toBeGreaterThanOrEqual(WORDMARK_WIDTH);
+	});
+
+	it('keeps the wordmark clear of the close button in the menu', async () => {
+		const drawer = await openDrawer();
+		const wordmark = query('dialog[open] .brand svg').getBoundingClientRect();
+		const close = query('dialog[open] .icon-button').getBoundingClientRect();
+
+		expect(wordmark.right).toBeLessThanOrEqual(close.left);
+		expect(close.right).toBeLessThanOrEqual(drawer.getBoundingClientRect().right);
+		expect(wordmark.width).toBeGreaterThanOrEqual(WORDMARK_WIDTH);
 	});
 });
 

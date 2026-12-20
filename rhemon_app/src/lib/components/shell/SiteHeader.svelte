@@ -109,18 +109,21 @@
 
 	.start {
 		gap: var(--space-4);
+		min-inline-size: 0;
 	}
 
 	.end {
-		flex: 1;
+		--control-inline-size: min(var(--size-control), 15vw);
+
+		flex: 1 0 auto;
 		justify-content: flex-end;
 		gap: var(--space-1);
-		margin-inline-end: calc((var(--size-icon) - var(--size-control)) / 2);
+		margin-inline-end: calc((var(--size-icon) - var(--control-inline-size)) / 2);
 	}
 
 	.brand {
 		display: flex;
-		flex: none;
+		min-inline-size: 0;
 		color: var(--color-text);
 		font-size: var(--font-size-3xl);
 	}
@@ -134,7 +137,8 @@
 	.search-link {
 		display: grid;
 		place-items: center;
-		inline-size: var(--size-control);
+		flex: none;
+		inline-size: var(--control-inline-size);
 		block-size: var(--size-control);
 		border: var(--border-width-thin) solid transparent;
 		border-radius: var(--radius-md);
@@ -156,6 +160,7 @@
 	}
 
 	.end :global(.menu-button) {
+		inline-size: var(--control-inline-size);
 		color: var(--color-text);
 	}
 
