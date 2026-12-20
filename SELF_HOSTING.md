@@ -160,6 +160,22 @@ volumes:
 The local port from `RHEMON_APP_PORT` stays bound as well, so the variable is
 still required.
 
+Caddy also loads every file matching `/etc/caddy/sites/*.caddy`, for additional
+site blocks such as a redirect from `www`. Mount a directory there in the
+override, for example `./caddy-sites:/etc/caddy/sites:ro`, with a file
+`caddy-sites/www.caddy`:
+
+```caddyfile
+www.rhemon.example.org {
+	import security_headers
+	redir https://rhemon.example.org{uri} permanent
+}
+```
+
+Caddy obtains a certificate for every address in these files, so their DNS
+records must point to the server as well. Without such files, Caddy logs a
+warning at startup that no file matches.
+
 ## Configuration
 
 The API is configured through environment variables. It also reads a `.env`
