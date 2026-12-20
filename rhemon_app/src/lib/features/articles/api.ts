@@ -39,10 +39,14 @@ export interface PublishedArticle {
 	document: ArticleDocument;
 }
 
-export interface RevisionPage {
-	headRevisionId: string;
+export interface ArticleHeading {
+	slug: string;
 	language: string;
 	title: string;
+}
+
+export interface RevisionPage extends ArticleHeading {
+	headRevisionId: string;
 	revisions: RevisionInfo[];
 	nextCursor: string | null;
 }
@@ -60,10 +64,8 @@ export interface LanguageChangePage {
 	nextCursor: string | null;
 }
 
-export interface ArticleHead {
+export interface ArticleHead extends ArticleHeading {
 	headRevisionId: string;
-	language: string;
-	title: string;
 }
 
 export interface ArticleListEntry {
@@ -89,6 +91,7 @@ export interface ArticleListRequest {
 export interface ArticleLink {
 	id: string;
 	slug: string;
+	language: string;
 }
 
 export type ArticleLoadFailure = 'not-found' | 'unavailable';
@@ -159,8 +162,8 @@ export async function loadArticleHead(
 		readRevisionPage
 	);
 	if (!page.ok) return page;
-	const { headRevisionId, language, title } = page.value;
-	return { ok: true, value: { headRevisionId, language, title } };
+	const { headRevisionId, slug, language, title } = page.value;
+	return { ok: true, value: { headRevisionId, slug, language, title } };
 }
 
 export function loadLanguageChangePage(
@@ -295,13 +298,14 @@ export function readEntries<T>(value: unknown, read: (entry: unknown) => T | nul
 function readRevisionPage(body: unknown): RevisionPage | null {
 	if (!isRecord(body)) return null;
 	const headRevisionId = readString(body.head_revision_id);
+	const slug = readSlug(body.slug);
 	const title = readString(body.title);
 	const revisions = readEntries(body.revisions, readRevision);
 	const nextCursor = readNextCursor(body.next_cursor);
-	if (headRevisionId === null || title === null || revisions === null) return null;
-	if (nextCursor === undefined) return null;
+	if (headRevisionId === null || slug === null || title === null) return null;
+	if (revisions === null || nextCursor === undefined) return null;
 	const language = readContentLanguage(body.language);
-	return { headRevisionId, language, title, revisions, nextCursor };
+	return { headRevisionId, slug, language, title, revisions, nextCursor };
 }
 
 function readLanguageChange(value: unknown): LanguageChange | null {
@@ -352,5 +356,6 @@ function readRandomArticle(body: unknown): ArticleLink | null {
 	if (!isRecord(body) || !isRecord(body.article)) return null;
 	const id = readString(body.article.id);
 	const slug = readSlug(body.article.slug);
-	return id === null || slug === null ? null : { id, slug };
+	const language = readContentLanguage(body.article.language);
+	return id === null || slug === null ? null : { id, slug, language };
 }

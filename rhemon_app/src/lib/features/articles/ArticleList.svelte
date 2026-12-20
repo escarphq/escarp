@@ -1,10 +1,10 @@
 <!-- SPDX-License-Identifier: AGPL-3.0-only -->
 <script lang="ts">
-	import { resolve } from '$app/paths';
 	import { getContentDirection } from '#lib/features/documents/content-language.ts';
 	import ProfileLink from '#lib/features/profiles/ProfileLink.svelte';
 	import InlineMessage from '#lib/i18n/InlineMessage.svelte';
 	import { m } from '#lib/paraglide/messages.js';
+	import { resolveArticlePath } from './address.ts';
 	import type { ArticleListEntry } from './api.ts';
 	import { formatRevisionDate, formatRevisionTimestamp } from './format.ts';
 
@@ -32,12 +32,7 @@
 	{#each articles as article (article.id)}
 		{@const direction = getContentDirection(article.language)}
 		<li>
-			<a
-				class="title"
-				href={resolve('/articles/[slug]', { slug: article.slug })}
-				lang={article.language}
-				dir={direction}
-			>
+			<a class="title" href={resolveArticlePath(article)} lang={article.language} dir={direction}>
 				{article.title}
 			</a>
 			<p class="meta">

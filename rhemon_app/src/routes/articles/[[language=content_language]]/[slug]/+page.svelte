@@ -1,7 +1,7 @@
 <!-- SPDX-License-Identifier: AGPL-3.0-only -->
 <script lang="ts">
-	import { resolve } from '$app/paths';
 	import PageLayout from '#lib/components/layout/PageLayout.svelte';
+	import { resolveArticlePath, resolveHistoryPath } from '#lib/features/articles/address.ts';
 	import ArticleHead from '#lib/features/articles/ArticleHead.svelte';
 	import ArticleReader from '#lib/features/articles/ArticleReader.svelte';
 	import { formatRevisionDate } from '#lib/features/articles/format.ts';
@@ -14,7 +14,6 @@
 	let { data }: PageProps = $props();
 
 	const article = $derived(data.article);
-	const articlePath = $derived(resolve('/articles/[slug]', { slug: article.slug }));
 
 	function describeLastEdit(date: string, author: string): string {
 		return article.revision.author
@@ -26,7 +25,7 @@
 <ArticleHead
 	title={article.title}
 	description={describeArticle(article.document)}
-	canonicalPath={articlePath}
+	canonicalPath={resolveArticlePath(article)}
 	indexable
 />
 
@@ -44,7 +43,7 @@
 						{/if}
 					{/snippet}
 				</InlineMessage>
-				<a href={resolve('/articles/[slug]/history', { slug: article.slug })}>
+				<a href={resolveHistoryPath(article)}>
 					{m.article_view_history()}
 				</a>
 			</p>

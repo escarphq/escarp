@@ -16,14 +16,13 @@ function renderHistory(language: string): string {
 	};
 	const page = {
 		headRevisionId: REVISION_ID,
+		slug: 'granite',
 		language,
 		title: 'Granite',
 		revisions: [revision],
 		nextCursor: null
 	};
-	return render(RevisionHistory, {
-		props: { slug: 'granite', currentRevisionId: REVISION_ID, page, isFirstPage: true }
-	}).body;
+	return render(RevisionHistory, { props: { page, isFirstPage: true } }).body;
 }
 
 describe('RevisionHistory', () => {

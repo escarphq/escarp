@@ -1,8 +1,8 @@
 <!-- SPDX-License-Identifier: AGPL-3.0-only -->
 <script lang="ts">
-	import { resolve } from '$app/paths';
 	import { getContentDirection } from '#lib/features/documents/content-language.ts';
 	import { m } from '#lib/paraglide/messages.js';
+	import { resolveArticlePath, resolveHistoryPath, resolveRevisionPath } from './address.ts';
 	import type { RevisionInfo, RevisionPage } from './api.ts';
 	import { formatRevisionTimestamp } from './format.ts';
 	import HistoryEntryLine from './HistoryEntryLine.svelte';
@@ -10,13 +10,11 @@
 	import HistoryPagination from './HistoryPagination.svelte';
 
 	interface Props {
-		slug: string;
-		currentRevisionId: string;
 		page: RevisionPage;
 		isFirstPage: boolean;
 	}
 
-	let { slug, currentRevisionId, page, isFirstPage }: Props = $props();
+	let { page, isFirstPage }: Props = $props();
 
 	const direction = $derived(getContentDirection(page.language));
 </script>
@@ -25,13 +23,13 @@
 	{#snippet entry(revision: RevisionInfo)}
 		<HistoryEntryLine author={revision.author}>
 			<a
-				href={revision.id === currentRevisionId
-					? resolve('/articles/[slug]', { slug })
-					: resolve('/articles/[slug]/revisions/[revision]', { slug, revision: revision.id })}
+				href={revision.id === page.headRevisionId
+					? resolveArticlePath(page)
+					: resolveRevisionPath(page, revision.id)}
 			>
 				<time datetime={revision.createdAt}>{formatRevisionTimestamp(revision.createdAt)}</time>
 			</a>
-			{#if revision.id === currentRevisionId}
+			{#if revision.id === page.headRevisionId}
 				<span class="current">{m.revision_current()}</span>
 			{/if}
 		</HistoryEntryLine>
@@ -46,16 +44,10 @@
 {#if !isFirstPage || page.nextCursor}
 	<HistoryPagination label={m.revision_history_pages()}>
 		{#if !isFirstPage}
-			<a href={resolve('/articles/[slug]/history', { slug })}>{m.revision_newest()}</a>
+			<a href={resolveHistoryPath(page)}>{m.revision_newest()}</a>
 		{/if}
 		{#if page.nextCursor}
-			<a
-				href={resolve(`/articles/[slug]/history?cursor=${encodeURIComponent(page.nextCursor)}`, {
-					slug
-				})}
-			>
-				{m.revision_older()}
-			</a>
+			<a href={resolveHistoryPath(page, page.nextCursor)}>{m.revision_older()}</a>
 		{/if}
 	</HistoryPagination>
 {/if}
