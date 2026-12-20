@@ -10,7 +10,6 @@ const CHANGE_ID = '01a28e00-0000-7000-8000-000000000002';
 
 function readText(body: string): string {
 	return body
-		.replaceAll(/<!--.*?-->/g, '')
 		.replaceAll(/<[^>]+>/g, ' ')
 		.replaceAll(/\s+/g, ' ')
 		.trim();
