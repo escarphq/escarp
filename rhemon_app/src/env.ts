@@ -4,12 +4,26 @@ import { defineEnvVars } from '@sveltejs/kit/env';
 
 const DEFAULT_API_URL = 'http://localhost:8080';
 
+function isWebUrl(url: URL): boolean {
+	return url.protocol === 'http:' || url.protocol === 'https:';
+}
+
 function parseApiOrigin(value: string | undefined): string {
 	const url = new URL(value ?? DEFAULT_API_URL);
-	if (url.protocol !== 'http:' && url.protocol !== 'https:') {
-		throw new Error('RHEMON_API_URL must be an http or https URL.');
-	}
+	if (!isWebUrl(url)) throw new Error('RHEMON_API_URL must be an http or https URL.');
 	return url.origin;
+}
+
+function createPageUrlParser(name: string): (value: string | undefined) => string | undefined {
+	return (value) => {
+		const address = value?.trim();
+		if (!address) return undefined;
+		const url = URL.parse(address);
+		if (!url || !isWebUrl(url) || url.username || url.password) {
+			throw new Error(`${name} must be a complete http or https URL without credentials.`);
+		}
+		return url.href;
+	};
 }
 
 function rejectRenamedVariable(value: string | undefined): void {
@@ -22,6 +36,21 @@ export const variables = defineEnvVars({
 	RHEMON_API_URL: {
 		schema: parseApiOrigin,
 		description: 'Address at which the server-side renderer reaches the Rhemon API.'
+	},
+	RHEMON_TERMS_URL: {
+		schema: createPageUrlParser('RHEMON_TERMS_URL'),
+		public: true,
+		description: 'Terms of service of this instance. Without it, the footer shows no such link.'
+	},
+	RHEMON_PRIVACY_URL: {
+		schema: createPageUrlParser('RHEMON_PRIVACY_URL'),
+		public: true,
+		description: 'Privacy policy of this instance. Without it, the footer shows no such link.'
+	},
+	RHEMON_LEGAL_NOTICE_URL: {
+		schema: createPageUrlParser('RHEMON_LEGAL_NOTICE_URL'),
+		public: true,
+		description: 'Legal notice of this instance. Without it, the footer shows no such link.'
 	},
 	ESCARP_API_URL: {
 		schema: rejectRenamedVariable,
