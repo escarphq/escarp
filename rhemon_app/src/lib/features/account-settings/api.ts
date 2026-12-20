@@ -12,6 +12,7 @@ import {
 import { CSRF_TOKEN_HEADER, loadCsrfToken } from '#lib/features/auth/api.ts';
 import { readBadgeSummary, type BadgeSummary } from '#lib/features/badges/types.ts';
 import type { AssetId } from '#lib/features/documents/types.ts';
+import { readDefaultAvatarColor } from '#lib/features/profiles/avatar.ts';
 import { readProfileAvatar, type ProfileAvatar } from '#lib/features/profiles/api.ts';
 
 export type Loaded<T> = { ok: true; value: T } | { ok: false; failure: ApiFailure };
@@ -28,6 +29,7 @@ export interface OwnProfile {
 	username: string;
 	displayName: string;
 	biography: string;
+	defaultAvatarColor: number;
 	avatar: ProfileAvatar | null;
 	version: number;
 }
@@ -173,7 +175,8 @@ function readOwnProfile(body: unknown): OwnProfile | null {
 	) {
 		return null;
 	}
-	return { username, displayName, biography, avatar, version };
+	const defaultAvatarColor = readDefaultAvatarColor(body.profile.default_avatar_color);
+	return { username, displayName, biography, defaultAvatarColor, avatar, version };
 }
 
 function readRevokedSessions(body: unknown): number | null {

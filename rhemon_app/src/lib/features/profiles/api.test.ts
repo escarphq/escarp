@@ -36,6 +36,7 @@ const user = {
 	username: 'ada',
 	display_name: 'Ada Lovelace',
 	biography: 'Mathematician',
+	default_avatar_color: 6,
 	avatar,
 	registered_at: '2026-12-01T10:00:00Z',
 	badges: [
@@ -66,6 +67,7 @@ describe('loadPublicProfile', () => {
 		);
 		const profile = requireProfile(outcome);
 		expect(profile.displayName).toBe('Ada Lovelace');
+		expect(profile.defaultAvatarColor).toBe(6);
 		expect(profile.avatar?.variants).toHaveLength(1);
 		expect(profile.avatar?.credit).toMatchObject({ author: 'Ada', license: 'CC BY 4.0' });
 		expect(profile.badges.map(({ id }) => id)).toEqual(['summit']);

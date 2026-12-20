@@ -52,7 +52,7 @@ pub(super) async fn find_own_profile(
     identity_id: IdentityId,
 ) -> Result<Option<OwnProfileRow>, sqlx::Error> {
     sqlx::query_as(
-        "SELECT identities.username, profiles.display_name, profiles.biography,
+        "SELECT identities.id, identities.username, profiles.display_name, profiles.biography,
                 profiles.avatar_media_id, profiles.version
          FROM profiles
          JOIN identities ON identities.id = profiles.identity_id
@@ -92,7 +92,7 @@ pub(super) async fn update_profile(
              updated_at = now()
          FROM identities
          WHERE profiles.identity_id = $1 AND identities.id = profiles.identity_id
-         RETURNING identities.username, profiles.display_name, profiles.biography,
+         RETURNING identities.id, identities.username, profiles.display_name, profiles.biography,
                    profiles.avatar_media_id, profiles.version",
     )
     .bind(identity_id)

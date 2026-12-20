@@ -1,52 +1,56 @@
 <!-- SPDX-License-Identifier: AGPL-3.0-only -->
 <script lang="ts">
-	import { avatarHue, avatarInitial, type AvatarSize } from './avatar.ts';
+	import type { AvatarSize } from './avatar.ts';
 
 	interface Props {
-		username: string;
-		displayName: string;
-		size?: AvatarSize;
+		color: number;
+		size?: AvatarSize | 'fill';
 	}
 
-	let { username, displayName, size = 'small' }: Props = $props();
-
-	const hue = $derived(avatarHue(username));
-	const initial = $derived(avatarInitial(displayName, username));
+	let { color, size = 'small' }: Props = $props();
 </script>
 
-<span class={['avatar', size]} style:--avatar-hue={hue} aria-hidden="true">{initial}</span>
+<span
+	class={['avatar', size]}
+	style:background-color={`var(--color-avatar-${color})`}
+	aria-hidden="true"
+></span>
 
 <style>
 	.avatar {
+		--mark-size: 57.63%;
+
 		flex: none;
-		display: inline-grid;
-		place-items: center;
+		display: inline-block;
 		border-radius: var(--radius-full);
-		background-color: light-dark(
-			oklch(91% 0.05 var(--avatar-hue)),
-			oklch(37% 0.07 var(--avatar-hue))
-		);
-		color: light-dark(oklch(36% 0.1 var(--avatar-hue)), oklch(94% 0.03 var(--avatar-hue)));
-		font-weight: var(--font-weight-semibold);
-		line-height: 1;
-		user-select: none;
+		forced-color-adjust: none;
+	}
+
+	.avatar::before {
+		content: '';
+		display: block;
+		block-size: 100%;
+		background-color: var(--color-on-avatar);
+		mask: url('../../assets/favicon.svg') center / var(--mark-size) no-repeat;
 	}
 
 	.small {
 		inline-size: var(--size-control-sm);
 		block-size: var(--size-control-sm);
-		font-size: var(--font-size-sm);
 	}
 
 	.large {
 		inline-size: var(--size-thumbnail);
 		block-size: var(--size-thumbnail);
-		font-size: var(--font-size-2xl);
 	}
 
 	.profile {
 		inline-size: var(--size-profile-avatar);
 		block-size: var(--size-profile-avatar);
-		font-size: var(--font-size-3xl);
+	}
+
+	.fill {
+		inline-size: 100%;
+		block-size: 100%;
 	}
 </style>

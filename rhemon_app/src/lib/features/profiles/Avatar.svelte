@@ -5,13 +5,12 @@
 	import DefaultAvatar from './DefaultAvatar.svelte';
 
 	interface Props {
-		username: string;
-		displayName: string;
+		defaultColor: number;
 		variants: readonly MediaVariant[];
 		size?: AvatarSize;
 	}
 
-	let { username, displayName, variants, size = 'small' }: Props = $props();
+	let { defaultColor, variants, size = 'small' }: Props = $props();
 
 	const IMAGE_SIZES: Record<AvatarSize, string> = { small: '2rem', large: '4rem', profile: '6rem' };
 
@@ -39,7 +38,7 @@
 		/>
 	{/key}
 {:else}
-	<DefaultAvatar {username} {displayName} {size} />
+	<DefaultAvatar color={defaultColor} {size} />
 {/if}
 
 <style>

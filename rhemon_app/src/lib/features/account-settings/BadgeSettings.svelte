@@ -109,10 +109,7 @@
 		<div class="preview" aria-label={m.settings_badges_preview_label()} role="group">
 			<p class="preview-label">{m.settings_badges_preview()}</p>
 			<div class="preview-name">
-				<DefaultAvatar
-					username={session.account?.username ?? ''}
-					displayName={session.account?.displayName ?? ''}
-				/>
+				<DefaultAvatar color={session.account?.defaultAvatarColor ?? 0} />
 				<NameWithBadges name={session.account?.displayName ?? ''} badges={preview} />
 			</div>
 		</div>

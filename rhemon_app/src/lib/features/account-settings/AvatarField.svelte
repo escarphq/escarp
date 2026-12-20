@@ -7,14 +7,13 @@
 	import type { DraftAvatar } from './profile-draft.ts';
 
 	interface Props {
-		username: string;
-		displayName: string;
+		defaultColor: number;
 		avatar: DraftAvatar | null;
 		error: string | null;
 		onchange: () => void;
 	}
 
-	let { username, displayName, avatar = $bindable(), error, onchange }: Props = $props();
+	let { defaultColor, avatar = $bindable(), error, onchange }: Props = $props();
 
 	const labelId = $props.id();
 	const errorId = `${labelId}-error`;
@@ -38,7 +37,7 @@
 </script>
 
 <div class="avatar-field" role="group" aria-labelledby={labelId}>
-	<Avatar {username} {displayName} variants={avatar?.variants ?? []} size="profile" />
+	<Avatar {defaultColor} variants={avatar?.variants ?? []} size="profile" />
 	<div class="content">
 		<p id={labelId} class="label">{m.profile_avatar_label()}</p>
 		<div class="actions">
@@ -61,7 +60,7 @@
 		{#if avatar?.publishedUnder}
 			<p class="note">{m.profile_avatar_publication({ license: avatar.publishedUnder })}</p>
 		{:else if !avatar}
-			<p class="note">{m.profile_avatar_generated()}</p>
+			<p class="note">{m.profile_avatar_default()}</p>
 		{/if}
 	</div>
 </div>

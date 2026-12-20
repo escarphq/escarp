@@ -8,6 +8,7 @@ import {
 	type ApiFailure,
 	type ApiResult
 } from '#lib/api/client.ts';
+import { readDefaultAvatarColor } from '#lib/features/profiles/avatar.ts';
 
 export interface RegistrationRequest {
 	username: string;
@@ -35,6 +36,7 @@ export interface Account {
 	id: string;
 	username: string;
 	displayName: string;
+	defaultAvatarColor: number;
 }
 
 export type SignInResult = { ok: true; account: Account } | { ok: false; failure: ApiFailure };
@@ -134,7 +136,8 @@ function readAccount(body: unknown): Account | null {
 	if (typeof id !== 'string' || typeof username !== 'string' || typeof displayName !== 'string') {
 		return null;
 	}
-	return { id, username, displayName };
+	const defaultAvatarColor = readDefaultAvatarColor(body.account.default_avatar_color);
+	return { id, username, displayName, defaultAvatarColor };
 }
 
 function readCsrfToken(body: unknown): string | null {

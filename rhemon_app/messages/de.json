@@ -270,7 +270,7 @@
 	"profile_avatar_change": "Bild ändern",
 	"profile_avatar_choose": "Bild auswählen",
 	"profile_avatar_credit": "Profilbild:",
-	"profile_avatar_generated": "Ohne Bild zeigt Rhemon einen Avatar, der aus deinem Namen erzeugt wird.",
+	"profile_avatar_default": "Ohne Bild zeigt Rhemon einen Standardavatar.",
 	"profile_avatar_label": "Profilbild",
 	"profile_avatar_not_ready": "Dieses Bild wird noch verarbeitet. Warte einen Moment oder wähle ein anderes.",
 	"profile_avatar_not_released": "Dieses Bild ist nicht freigegeben, oder die Angaben zur Lizenz sind unvollständig. Gib es in deiner Mediathek frei oder wähle ein anderes.",

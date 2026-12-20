@@ -1890,6 +1890,10 @@ async fn publishes_released_media_as_an_avatar(pool: PgPool) {
     });
     assert_eq!(set.json()["profile"]["avatar"], avatar);
     assert_eq!(public_avatar(&app, "jane").await, avatar);
+    let public = app.get("/api/v1/users/jane", None).await.json();
+    let color = &public["user"]["default_avatar_color"];
+    assert!(color.as_u64().is_some_and(|color| color < 8), "{color}");
+    assert_eq!(&set.json()["profile"]["default_avatar_color"], color);
     let url = avatar["variants"][0]["url"].as_str().unwrap();
     assert_eq!(app.get(url, None).await.status, StatusCode::OK);
     let deleted = delete_media(&app, &jane, &id).await;

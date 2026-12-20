@@ -103,6 +103,7 @@ pub(super) async fn find_public_user(
     };
     let badges = list_held_badges(&mut *connection, row.id, kind).await?;
     Ok(Some(PublicUser {
+        default_avatar_color: row.id.into(),
         avatar: find_avatar(&mut connection, row.avatar_media_id).await?,
         username: row.username,
         display_name: row.display_name,
@@ -117,6 +118,7 @@ async fn own_profile(
     row: OwnProfileRow,
 ) -> Result<OwnProfile, sqlx::Error> {
     Ok(OwnProfile {
+        default_avatar_color: row.id.into(),
         avatar: find_avatar(connection, row.avatar_media_id).await?,
         username: row.username,
         display_name: row.display_name,
