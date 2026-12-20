@@ -4,6 +4,7 @@ import { isUuid } from '#lib/features/articles/api.ts';
 
 const MAX_SLUG_LENGTH = 100;
 const SLUG_PATTERN = /^[a-z0-9]+(-[a-z0-9]+)*$/;
+const COMPACT_UUID_PATTERN = /^[0-9a-f]{32}$/;
 
 const TRANSLITERATIONS: Readonly<Record<string, string>> = {
 	ß: 'ss',
@@ -33,5 +34,7 @@ export function findSlugProblem(slug: string): string | undefined {
 	if (!SLUG_PATTERN.test(slug)) {
 		return 'Use lowercase letters, digits and single hyphens between them.';
 	}
-	return isUuid(slug) ? 'An address must not look like an article ID.' : undefined;
+	return isUuid(slug) || COMPACT_UUID_PATTERN.test(slug)
+		? 'An address must not look like an article ID.'
+		: undefined;
 }

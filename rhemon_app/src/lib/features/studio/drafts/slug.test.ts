@@ -32,5 +32,6 @@ describe('findSlugProblem', () => {
 
 	it('rejects article identifiers', () => {
 		expect(findSlugProblem('0193f1a0-0000-7000-8000-000000000001')).toBeDefined();
+		expect(findSlugProblem('0193f1a0000070008000000000000001')).toBeDefined();
 	});
 });

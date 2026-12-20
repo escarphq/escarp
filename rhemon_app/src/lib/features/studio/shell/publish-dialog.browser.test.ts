@@ -100,7 +100,9 @@ describe('publishing a new article', () => {
 		await publish.click();
 		await expect
 			.element(address)
-			.toHaveAccessibleDescription('Another article in this language already uses this address.');
+			.toHaveAccessibleDescription(
+				'Another article in this language uses this address or used it before.'
+			);
 		await expect.element(language).toHaveValue('de');
 		await address.fill('basalt-rock');
 		await publish.click();

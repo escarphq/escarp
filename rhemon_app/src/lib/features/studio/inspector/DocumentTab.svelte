@@ -16,14 +16,14 @@
 	import PropertyList from '../ui/PropertyList.svelte';
 	import SelectField from '../ui/SelectField.svelte';
 	import TextField from '../ui/TextField.svelte';
-	import ArticleLanguageField from './ArticleLanguageField.svelte';
 	import BreakpointList from './BreakpointList.svelte';
 	import type { BreakpointItem } from './breakpoints.ts';
 	import { LAYOUT_MODE_LABELS } from './layout-notes.ts';
 	import { INSPECTED_BREAKPOINTS, readLayoutMode } from './placements.ts';
+	import PublishedAddressFields from './PublishedAddressFields.svelte';
 
 	const session = getStudioSession();
-	const { editor, profile, publishedLanguage } = session;
+	const { editor, profile, publishedAddress } = session;
 
 	const MISSING_TITLE_REASON = 'This document has no title heading.';
 	const FORMATTED_TITLE_REASON = 'The title contains formatting. Edit it with the text editor.';
@@ -84,8 +84,8 @@
 			oncommit={(text: string) => session.renameTitle(text)}
 		/>
 	</FieldRow>
-	{#if publishedLanguage}
-		<ArticleLanguageField language={publishedLanguage} />
+	{#if publishedAddress}
+		<PublishedAddressFields address={publishedAddress} />
 	{:else if session.language !== undefined}
 		<FieldRow label="Language">
 			<SelectField

@@ -89,7 +89,7 @@ const FAILURES: Readonly<Record<string, string>> = {
 	unauthenticated: 'You are signed out. Sign in and try again.',
 	revision_conflict: 'The published page has changed in the meantime. Check it and try again.',
 	invalid_language: 'This language is not supported.',
-	slug_taken: 'Another article in this language already uses this address.',
+	slug_taken: 'Another article in this language uses this address or used it before.',
 	invalid_summary: 'Use at most 500 characters on a single line for the summary.',
 	invalid_base_revision: 'The revision this draft is based on does not belong to the article.',
 	account_changed: 'You are signed in with a different account now.'
@@ -129,14 +129,14 @@ export function describeFailure(failure: ApiFailure): string {
 	);
 }
 
-export function describeLanguageChangeFailure(failure: ApiFailure): string {
+export function describeAddressChangeFailure(failure: ApiFailure): string {
 	if (failure.kind === 'unreachable') return describeFailure(failure);
 	const delay = describeRetryDelay(failure.retryAfterSeconds);
 	switch (failure.code) {
 		case 'rate_limited':
 			return `You changed the language or address of articles too often. Try again ${delay}.`;
 		case 'article_address_limit':
-			return `This article was given too many new addresses recently. Try again ${delay}.`;
+			return `This article was given too many new addresses recently. Try again ${delay}, or return to one of its earlier addresses.`;
 		default:
 			return describeFailure(failure);
 	}
