@@ -155,7 +155,7 @@ export function createMenus(session: StudioSession, navigation: MenuNavigation):
 					kind: 'submenu',
 					id: 'theme',
 					label: 'Theme',
-					entries: [entry('theme-dark'), entry('theme-light')]
+					entries: [entry('theme-system'), entry('theme-dark'), entry('theme-light')]
 				},
 				entry('toggle-artboard-theme')
 			]

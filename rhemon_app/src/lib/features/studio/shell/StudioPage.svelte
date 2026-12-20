@@ -2,16 +2,18 @@
 <script lang="ts">
 	import '../studio.css';
 	import type { Snippet } from 'svelte';
-	import { readStoredTheme } from '../session/studio-theme.ts';
+	import { readStoredTheme, SystemColorScheme } from '../session/studio-theme.ts';
 
 	interface Props {
 		children: Snippet;
 	}
 
 	let { children }: Props = $props();
+
+	const colorScheme = new SystemColorScheme();
 </script>
 
-<div class="studio page" data-studio-theme={readStoredTheme()}>
+<div class="studio page" data-studio-theme={colorScheme.resolve(readStoredTheme())}>
 	<main class="content">
 		{@render children()}
 	</main>

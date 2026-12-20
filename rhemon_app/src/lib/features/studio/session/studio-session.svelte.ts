@@ -39,13 +39,19 @@ import { StudioMedia } from '../media/studio-media.svelte.ts';
 import type { TextEditor } from '../text/text-editor.svelte.ts';
 import { PublishedAddress } from './published-address.svelte.ts';
 import { createStudioCommands } from './studio-commands.ts';
-import { readStoredTheme, storeTheme, type StudioTheme } from './studio-theme.ts';
+import {
+	readStoredTheme,
+	storeTheme,
+	SystemColorScheme,
+	type StudioTheme,
+	type StudioThemePreference
+} from './studio-theme.ts';
 import { findTool, type ToolId } from './tools.ts';
 import { describePlainTitle, findTitleHeading, type PlainTitle } from './document-info.ts';
 
 export { BREAKPOINT_LABELS };
 
-export type { StudioTheme };
+export type { StudioTheme, StudioThemePreference };
 export type LeftPanelTab = 'layers' | 'insert' | 'assets';
 export type InspectorTab = 'design' | 'content' | 'document';
 export type ArtboardTheme = 'light' | 'dark';
@@ -122,7 +128,8 @@ export class StudioSession {
 	readonly apple = isApplePlatform();
 
 	tool = $state<ToolId>('select');
-	theme = $state<StudioTheme>('dark');
+	themePreference = $state<StudioThemePreference>('system');
+	readonly #colorScheme = new SystemColorScheme();
 	panels = $state<PanelLayout>({
 		leftOpen: true,
 		leftWidth: PANEL_WIDTH_LIMITS.left.initial,
@@ -254,13 +261,17 @@ export class StudioSession {
 		return setNodeField(request.id, result.field, result.value);
 	}
 
-	restoreTheme() {
-		this.theme = readStoredTheme();
+	get theme(): StudioTheme {
+		return this.#colorScheme.resolve(this.themePreference);
 	}
 
-	setTheme(theme: StudioTheme) {
-		this.theme = theme;
-		storeTheme(theme);
+	restoreTheme() {
+		this.themePreference = readStoredTheme();
+	}
+
+	setTheme(preference: StudioThemePreference) {
+		this.themePreference = preference;
+		storeTheme(preference);
 	}
 
 	toolUnavailableReason(id: ToolId): string | undefined {

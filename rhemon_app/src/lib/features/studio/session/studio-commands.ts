@@ -6,7 +6,11 @@ import type { Command } from '../core/commands.ts';
 import type { DraftSync } from '../drafts/draft-sync.svelte.ts';
 import { describePause } from '../drafts/messages.ts';
 import { downloadDocument } from './download.ts';
-import type { LeftPanelTab, StudioSession, StudioTheme } from './studio-session.svelte.ts';
+import type {
+	LeftPanelTab,
+	StudioSession,
+	StudioThemePreference
+} from './studio-session.svelte.ts';
 import { BREAKPOINT_LABELS } from './studio-session.svelte.ts';
 import { TOOLS } from './tools.ts';
 
@@ -16,7 +20,8 @@ const PANEL_TABS: readonly { tab: LeftPanelTab; label: string; key: string }[] =
 	{ tab: 'assets', label: 'Show assets', key: '3' }
 ];
 
-const THEMES: readonly { theme: StudioTheme; label: string }[] = [
+const THEMES: readonly { theme: StudioThemePreference; label: string }[] = [
+	{ theme: 'system', label: 'Match system' },
 	{ theme: 'dark', label: 'Dark' },
 	{ theme: 'light', label: 'Light' }
 ];
@@ -131,7 +136,7 @@ function createViewCommands(session: StudioSession): Command[] {
 			id: `theme-${theme}`,
 			label,
 			isAvailable: () => true,
-			isActive: () => session.theme === theme,
+			isActive: () => session.themePreference === theme,
 			run: () => session.setTheme(theme)
 		})),
 		{
