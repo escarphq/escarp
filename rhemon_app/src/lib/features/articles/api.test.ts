@@ -294,6 +294,19 @@ describe('language and address changes', () => {
 		});
 	});
 
+	it('skips kinds of changes it does not know', async () => {
+		const unknown = { id: ARTICLE_ID, kind: 'unknown', created_at: change.created_at };
+		const changes = [unknown, { ...change, kind: 'address' }];
+
+		expect(
+			await loadAddressChangePage(
+				respondWith(200, { changes, next_cursor: REVISION_ID }),
+				'granite',
+				null
+			)
+		).toEqual({ ok: true, value: { changes: [addressChange], nextCursor: REVISION_ID } });
+	});
+
 	it('requests only the last change for the revision history', async () => {
 		const fetch = respondWith(200, { changes: [change], next_cursor: null });
 

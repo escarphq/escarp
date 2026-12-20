@@ -14,6 +14,8 @@ import type { ArticleDocument } from '#lib/features/documents/types.ts';
 export const REVISION_PAGE_SIZE = 25;
 export const ARTICLE_LIST_PAGE_SIZE = 50;
 
+const ADDRESS_CHANGE_KIND = 'address';
+
 const UUID_PATTERN = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 const SLUG_PATTERN = /^[a-z0-9]+(-[a-z0-9]+)*$/;
 
@@ -213,7 +215,7 @@ export function loadRandomArticle(fetch: ApiFetch): Promise<ArticleLoad<ArticleL
 	return loadResource(fetch, '/api/v1/articles/random', readRandomArticle);
 }
 
-async function loadResource<T>(
+export async function loadResource<T>(
 	fetch: ApiFetch,
 	path: ApiPath,
 	read: (body: unknown) => T | null,
@@ -233,7 +235,7 @@ function interpretResult<T>(result: ApiResult, read: (body: unknown) => T | null
 	return value === null ? { ok: false, failure: 'unavailable' } : { ok: true, value };
 }
 
-function readString(value: unknown): string | null {
+export function readString(value: unknown): string | null {
 	return typeof value === 'string' ? value : null;
 }
 
@@ -328,9 +330,13 @@ function readAddressChange(value: unknown): AddressChange | null {
 	};
 }
 
+function isAddressChange(value: unknown): boolean {
+	return !isRecord(value) || (value.kind ?? ADDRESS_CHANGE_KIND) === ADDRESS_CHANGE_KIND;
+}
+
 function readAddressChangePage(body: unknown): AddressChangePage | null {
-	if (!isRecord(body)) return null;
-	const changes = readEntries(body.changes, readAddressChange);
+	if (!isRecord(body) || !Array.isArray(body.changes)) return null;
+	const changes = readEntries(body.changes.filter(isAddressChange), readAddressChange);
 	const nextCursor = readNextCursor(body.next_cursor);
 	if (changes === null || nextCursor === undefined) return null;
 	return { changes, nextCursor };
