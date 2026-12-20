@@ -1,5 +1,6 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 
+import { CONTENT_LANGUAGE_NAMES } from '#lib/features/documents/content-language-names.ts';
 import {
 	CONTENT_LANGUAGES,
 	UNDETERMINED_LANGUAGE
@@ -10,10 +11,8 @@ export interface LanguageOption {
 	label: string;
 }
 
-const languageNames = new Intl.DisplayNames('en', { type: 'language' });
-
 function describeLanguage(value: string): LanguageOption {
-	return { value, label: languageNames.of(value) ?? value };
+	return { value, label: CONTENT_LANGUAGE_NAMES[value] ?? value };
 }
 
 export function listLanguageOptions(current: string): LanguageOption[] {

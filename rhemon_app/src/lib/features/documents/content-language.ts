@@ -8,6 +8,7 @@ const RIGHT_TO_LEFT_SCRIPTS: ReadonlySet<string> = new Set([
 	'Avst',
 	'Hebr',
 	'Nkoo',
+	'Rohg',
 	'Syrc',
 	'Thaa'
 ]);

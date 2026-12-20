@@ -22,14 +22,29 @@ describe('readContentLanguage', () => {
 });
 
 describe('getContentDirection', () => {
-	it.each(['ar', 'dv', 'fa', 'he', 'ks', 'pa-Arab', 'ps', 'sd', 'ug', 'ur', 'yi'])(
-		'reads %s from right to left',
-		(language) => {
-			expect(getContentDirection(language)).toBe('rtl');
-		}
-	);
+	it.each([
+		'ar',
+		'az-Arab',
+		'ckb',
+		'dv',
+		'fa',
+		'he',
+		'ks',
+		'lad',
+		'nqo',
+		'pa-Arab',
+		'ps',
+		'rhg',
+		'sd',
+		'syr',
+		'ug',
+		'ur',
+		'yi'
+	])('reads %s from right to left', (language) => {
+		expect(getContentDirection(language)).toBe('rtl');
+	});
 
-	it.each(['de', 'en-GB', 'ja', 'ku', 'pa', 'sr-Cyrl', 'uz-Latn', 'zh-Hant'])(
+	it.each(['de', 'en-GB', 'ja', 'ku', 'lad-Latn', 'nds', 'pa', 'sr-Cyrl', 'uz-Latn', 'zh-Hant'])(
 		'reads %s from left to right',
 		(language) => {
 			expect(getContentDirection(language)).toBe('ltr');
