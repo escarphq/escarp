@@ -418,6 +418,11 @@ so they apply across all instances. Each instance reads at most
 answers further writes with `503 service_busy`; a large document can take
 around 110 MiB of memory while it is processed.
 
+`RHEMON_DOCUMENT_READ_MEMORY_BYTES` (default `536870912`, 512 MiB, at least
+16 MiB) bounds the memory that each instance uses for reading article, draft
+and profile documents. Reads that do not fit wait briefly and are then answered
+with `503 service_busy` and a `Retry-After` header.
+
 ### Drafts
 
 | Variable                                 | Default             |
