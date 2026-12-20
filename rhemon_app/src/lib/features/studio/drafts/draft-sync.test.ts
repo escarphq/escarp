@@ -106,6 +106,8 @@ async function close(opened: { sync: DraftSync }) {
 	await elapse(0);
 }
 
+const HANDOVER_WAIT_MS = 5000;
+
 async function elapse(milliseconds: number) {
 	await vi.advanceTimersByTimeAsync(milliseconds);
 }
@@ -588,7 +590,10 @@ describe('reopening', () => {
 		server.online = false;
 		first.rename('Newer');
 		await elapse(LOCAL_SAVE_DELAY_MS);
-		expect(local.find(ADA.id, newArticleKey('n1'))).toBeUndefined();
+		expect(local.find(ADA.id, newArticleKey('n1'))).toMatchObject({
+			pending: null,
+			movedTo: 'draft-1'
+		});
 		expect(readPendingHeading(ADA.id, draftKey('draft-1'))).toBe('Newer');
 		await close(first);
 		server.online = true;
@@ -681,6 +686,102 @@ describe('tabs', () => {
 		second.rename('From the second tab');
 		await elapse(SAVE_DELAY_MS);
 		expect(readHeading(server.only().document)).toBe('From the second tab');
+	});
+
+	it('leads a tab that takes over a new document during its creation to the draft', async () => {
+		const target: StudioTarget = { kind: 'new', id: 'n1' };
+		const first = await open(target);
+		first.rename('First');
+		const taken = await openWith(target, true);
+		expect(taken.result).toEqual({ kind: 'moved', draftId: 'draft-1' });
+		expect(first.sync.pause?.kind).toBe('elsewhere');
+		const second = await open({ kind: 'draft', draftId: 'draft-1' }, true);
+		expect(readHeading(second.store.committedDocument)).toBe('First');
+		expect(server.drafts.size).toBe(1);
+	});
+
+	it('edits a recovered new draft here after another tab opened it', async () => {
+		const target: StudioTarget = { kind: 'new', id: 'n1' };
+		const first = await open(target);
+		server.interrupt('create', 'lost-response');
+		first.rename('First');
+		await elapse(SAVE_DELAY_MS);
+		const second = await open({ kind: 'draft', draftId: 'draft-1' });
+		await elapse(RETRY_DELAYS_MS[0]);
+		expect(first.sync.pause?.kind).toBe('elsewhere');
+
+		const again = await openWith(target, true);
+		expect(again.result).toEqual({ kind: 'moved', draftId: 'draft-1' });
+		expect(local.find(ADA.id, newArticleKey('n1'))).toMatchObject({
+			pending: null,
+			movedTo: 'draft-1'
+		});
+		const here = await open({ kind: 'draft', draftId: 'draft-1' }, true);
+		expect(second.sync.pause?.kind).toBe('elsewhere');
+		here.rename('Here');
+		await elapse(SAVE_DELAY_MS);
+		expect(here.sync.status).toMatchObject({ kind: 'saved', draft: { id: 'draft-1' } });
+		expect(server.drafts.size).toBe(1);
+	});
+
+	it('does not save a kept version past the tab that holds the draft', async () => {
+		const target: StudioTarget = { kind: 'new', id: 'n1' };
+		const first = await open(target);
+		server.interrupt('create', 'lost-response');
+		first.rename('First');
+		await elapse(SAVE_DELAY_MS);
+		const second = await open({ kind: 'draft', draftId: 'draft-1' });
+		second.rename('Second');
+		await second.sync.flush();
+		await elapse(RETRY_DELAYS_MS[0]);
+		expect(first.sync.pause?.kind).toBe('conflict');
+
+		await first.sync.overwriteConflict();
+		expect(first.sync.pause?.kind).toBe('elsewhere');
+		expect(readHeading(server.only().document)).toBe('Second');
+
+		const here = await open(target, true);
+		await elapse(SAVE_DELAY_MS);
+		expect(second.sync.pause?.kind).toBe('elsewhere');
+		expect(here.sync.status).toMatchObject({ kind: 'saved', draft: { id: 'draft-1' } });
+		expect(readHeading(server.only().document)).toBe('First');
+		expect(local.find(ADA.id, newArticleKey('n1'))?.movedTo).toBe('draft-1');
+	});
+
+	it('does not hold a draft that was created after another tab took over', async () => {
+		const target: StudioTarget = { kind: 'new', id: 'n1' };
+		const first = await open(target);
+		let finishCreate = () => {};
+		server.interrupt('create', new Promise<void>((resolve) => (finishCreate = resolve)));
+		first.rename('First');
+		await elapse(SAVE_DELAY_MS);
+		const taking = openWith(target, true);
+		await elapse(HANDOVER_WAIT_MS);
+		await taking;
+		expect(first.sync.pause?.kind).toBe('elsewhere');
+		finishCreate();
+		await elapse(0);
+		expect(server.drafts.size).toBe(1);
+		expect(await openKind({ kind: 'draft', draftId: 'draft-1' })).toBe('ready');
+	});
+
+	it('takes over another tab only when opening, not when binding later', async () => {
+		const first = await open({ kind: 'new', id: 'n1' });
+		first.rename('First');
+		await elapse(SAVE_DELAY_MS);
+		await close(first);
+		const here = await open({ kind: 'draft', draftId: 'draft-1' }, true);
+		here.rename('Here');
+		await elapse(SAVE_DELAY_MS);
+		server.publishElsewhere('draft-1');
+		const article = { ...ARTICLE, id: 'draft-1-article' };
+		const elsewhere = await open({ kind: 'article', article });
+		here.rename('Later');
+		await elapse(SAVE_DELAY_MS);
+		expect(here.sync.pause?.kind).toBe('published');
+		await here.sync.saveAsNewDraft();
+		expect(here.sync.pause?.kind).toBe('elsewhere');
+		expect(elsewhere.sync.pause).toBeNull();
 	});
 
 	it('stops when another tab claimed the local copy', async () => {

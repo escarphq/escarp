@@ -14,6 +14,7 @@ export interface LeaseHandlers {
 export interface DocumentLease {
 	acquire: (name: string) => Promise<boolean>;
 	takeOver: (name: string) => Promise<void>;
+	move: (name: string, takeOver: boolean) => Promise<(() => void) | undefined>;
 	handle: (handlers: LeaseHandlers) => void;
 	release: () => void;
 }
@@ -77,6 +78,20 @@ export class TabLease implements DocumentLease {
 		const signal = AbortSignal.timeout(HANDOVER_TIMEOUT_MS);
 		if (await this.#lock(locks, name, { signal })) return;
 		await this.#lock(locks, name, { steal: true });
+	}
+
+	async move(name: string, takeOver: boolean): Promise<(() => void) | undefined> {
+		const previousName = this.#name;
+		const releasePrevious = this.#releaseLock;
+		this.#releaseLock = undefined;
+		const moved = takeOver ? (await this.takeOver(name), true) : await this.acquire(name);
+		if (moved && this.#name === name) return () => releasePrevious?.();
+		if (this.#name === previousName && this.#releaseLock === undefined) {
+			this.#releaseLock = releasePrevious;
+		} else {
+			releasePrevious?.();
+		}
+		return undefined;
 	}
 
 	release() {

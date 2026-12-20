@@ -27,6 +27,7 @@ export interface LocalDraft {
 	writer: string;
 	updatedAt: number;
 	pending: PendingChanges | null;
+	movedTo?: string;
 }
 
 export interface LocalDrafts {

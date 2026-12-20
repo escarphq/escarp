@@ -425,6 +425,22 @@ class FakeLease implements DocumentLease {
 		await this.acquire(name);
 	}
 
+	async move(name: string, takeOver: boolean): Promise<(() => void) | undefined> {
+		const previous = this.#name;
+		const holder = this.#holders.get(name);
+		if (holder && holder !== this) {
+			if (!takeOver) return undefined;
+			await holder.handOver();
+		}
+		this.#name = name;
+		this.#holders.set(name, this);
+		return () => {
+			if (previous !== undefined && this.#holders.get(previous) === this) {
+				this.#holders.delete(previous);
+			}
+		};
+	}
+
 	async handOver(): Promise<void> {
 		await this.#handlers?.prepareHandover();
 		this.release();

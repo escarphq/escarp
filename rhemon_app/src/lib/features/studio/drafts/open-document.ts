@@ -57,6 +57,7 @@ export type OpenResult =
 	| { kind: 'ready'; opening: StudioOpening }
 	| { kind: 'signed-out' }
 	| { kind: 'elsewhere' }
+	| { kind: 'moved'; draftId: string }
 	| { kind: 'unsupported'; pending: ArticleDocument | null }
 	| { kind: 'missing' }
 	| { kind: 'belongs-to-article'; articleId: string }
@@ -207,14 +208,33 @@ async function claimLocalDraft(
 	}
 }
 
+async function recordMove(
+	services: OpenServices,
+	account: Account,
+	key: string,
+	draftId: string
+): Promise<void> {
+	const { local, writer } = services;
+	const moved = { accountId: account.id, key, writer, updatedAt: Date.now(), pending: null };
+	try {
+		await local.write({ ...moved, movedTo: draftId });
+	} catch (error) {
+		console.warn('Changes cannot be stored in this browser.', error);
+	}
+}
+
 async function openForAccount(
 	target: StudioTarget,
 	services: OpenServices,
 	account: Account,
-	key: string
+	key: string,
+	takeOver: boolean
 ): Promise<OpenResult> {
 	const { api } = services;
 	const { record, stored } = await claimLocalDraft(services, account, key);
+	if (target.kind === 'new' && record?.movedTo !== undefined && record.pending === null) {
+		return { kind: 'moved', draftId: record.movedTo };
+	}
 	const pending = readPendingChanges(record);
 	const [loaded, published] = await Promise.all([
 		loadServerDraft(api, target, pending),
@@ -231,7 +251,7 @@ async function openForAccount(
 
 	const article = target.kind === 'article' ? target.article : null;
 	const profile = published.value;
-	const base = { account, key, stored, diagnostics: [], pause: null } as const;
+	const base = { account, key, stored, takeOver, diagnostics: [], pause: null } as const;
 	const openPending = (
 		changes: PendingChanges,
 		draft: DraftMetadata | null,
@@ -288,6 +308,10 @@ async function openForAccount(
 		return { kind: 'unsupported', pending: null };
 	}
 	const recovery = decideRecovery(pending, server);
+	if (target.kind === 'new' && server && recovery.kind === 'server') {
+		await recordMove(services, account, key, server.draft.id);
+		return { kind: 'moved', draftId: server.draft.id };
+	}
 	if (pending && recovery.kind === 'restore') {
 		return openPending(pending, recovery.draft, recovery.attempt, null);
 	}
@@ -353,5 +377,5 @@ export async function openDocument(
 	const leaseName = `${account.id}:${key}`;
 	if (takeOver) await services.lease.takeOver(leaseName);
 	else if (!(await services.lease.acquire(leaseName))) return { kind: 'elsewhere' };
-	return openForAccount(target, services, account, key);
+	return openForAccount(target, services, account, key, takeOver);
 }

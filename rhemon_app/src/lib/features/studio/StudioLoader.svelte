@@ -75,16 +75,26 @@
 			await goto(resolve('/studio/drafts/profile'), { replace: true });
 			return;
 		}
+		if (result.kind === 'moved') {
+			savedDraft = { kind: 'draft', draftId: result.draftId };
+			showDraftAddress(result.draftId);
+			await open(takeOver, savedDraft);
+			return;
+		}
 		opened = { result, services };
+	}
+
+	function showDraftAddress(draftId: string) {
+		void goto(resolve('/studio/drafts/[draft]', { draft: draftId }), {
+			replace: true,
+			shallow: true
+		});
 	}
 
 	function followDraft(draftTarget: DraftTarget, draft: DraftMetadata) {
 		if (draftTarget.kind === 'new') {
 			savedDraft = { kind: 'draft', draftId: draft.id };
-			void goto(resolve('/studio/drafts/[draft]', { draft: draft.id }), {
-				replace: true,
-				shallow: true
-			});
+			showDraftAddress(draft.id);
 		} else if (draftTarget.kind === 'article' && target.kind !== 'article') {
 			void goto(resolve('/studio/[article]', { article: draftTarget.articleId }), {
 				replace: true

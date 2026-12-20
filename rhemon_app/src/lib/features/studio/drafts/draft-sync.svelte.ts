@@ -86,6 +86,7 @@ export interface SyncStart {
 	attempt: SaveAttempt | null;
 	pause: SyncPause | null;
 	stored: boolean;
+	takeOver?: boolean;
 }
 
 export interface SyncOptions {
@@ -164,6 +165,7 @@ export class DraftSync {
 	#savedGeneration = $state(0);
 	#storedGeneration = $state(0);
 	#storageFailed = $state(false);
+	#takeOver: boolean;
 	#saving = $state(false);
 	#pause = $state.raw<SyncPause | null>(null);
 	#trouble = $state.raw<SyncTrouble | null>(null);
@@ -180,6 +182,7 @@ export class DraftSync {
 		this.#attempt = start.attempt;
 		this.#pause = start.pause;
 		this.#storageFailed = !start.stored;
+		this.#takeOver = start.takeOver ?? false;
 		if (start.unsaved) {
 			this.#generation = 1;
 			this.#storedGeneration = start.stored ? 1 : 0;
@@ -491,6 +494,7 @@ export class DraftSync {
 		try {
 			if (!(await this.#identify())) return;
 			if (this.#attempt && !(await this.#settleAttempt(this.#attempt))) return;
+			if (!(await this.#ensureBinding())) return;
 			await this.#send();
 		} catch (error) {
 			console.error('The draft could not be saved.', error);
@@ -550,32 +554,68 @@ export class DraftSync {
 	}
 
 	async #acceptSaved(saved: SavedDraft, generation: number): Promise<void> {
-		const created = this.#draft?.id !== saved.draft.id;
 		this.#draft = saved.draft;
 		this.#diagnostics = saved.diagnostics;
 		this.#savedGeneration = generation;
 		this.#attempt = null;
 		this.#unconfirmed = null;
 		this.#settleTrouble();
-		if (created) await this.#bindTo(saved.draft);
+		if (bindingKey(this.#target, saved.draft) !== this.#key) await this.#bindTo(saved.draft);
+		this.#takeOver = false;
 		await this.storeNow();
+	}
+
+	async #ensureBinding(): Promise<boolean> {
+		const draft = this.#draft;
+		if (draft && bindingKey(this.#target, draft) !== this.#key) await this.#bindTo(draft);
+		return this.#pause === null;
+	}
+
+	#isGone(): boolean {
+		return this.#disposed || this.#pause?.kind === 'elsewhere';
 	}
 
 	async #bindTo(draft: DraftMetadata): Promise<void> {
 		const previousKey = this.#key;
 		const key = bindingKey(this.#target, draft);
+		if (this.#isGone()) return;
+		const takeOver = this.#takeOver;
+		this.#takeOver = false;
 		if (key !== previousKey && this.#account) {
 			const { lease, local, writer } = this.#options;
 			const account = this.#account;
-			if (!(await lease.acquire(this.#leaseName(account, key)))) {
+			await this.storeNow();
+			const releasePrevious = await lease.move(this.#leaseName(account, key), takeOver);
+			if (!releasePrevious) {
 				this.#pauseWith({ kind: 'elsewhere' });
+				return;
+			}
+			if (this.#isGone()) {
+				releasePrevious();
+				lease.release();
 				return;
 			}
 			await this.#storing;
 			this.#key = key;
-			await this.#useStorage(() => local.claim(account.id, key, writer));
+			const claimed = await this.#useStorage(() => local.claim(account.id, key, writer));
+			if (claimed?.pending && claimed.writer !== writer) {
+				releasePrevious();
+				this.#pauseWith({ kind: 'local-copy' });
+				if (!this.#disposed) this.#options.onBound?.(this.#target, draft);
+				return;
+			}
 			await this.storeNow();
-			await this.#useStorage(() => local.remove(account.id, previousKey, writer));
+			await this.#useStorage(() =>
+				local.write({
+					accountId: account.id,
+					key: previousKey,
+					writer,
+					updatedAt: Date.now(),
+					pending: null,
+					movedTo: draft.id
+				})
+			);
+			releasePrevious();
 		}
 		if (!this.#disposed) this.#options.onBound?.(this.#target, draft);
 	}

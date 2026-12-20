@@ -61,8 +61,8 @@
 		<p>Download a copy first if you want to keep both.</p>
 	{:else if pause.kind === 'local-copy'}
 		<p>
-			You were signed out when you started these changes. This browser already holds older unsaved
-			changes of your account to the same document.
+			This browser already holds other unsaved changes of your account to the same document, for
+			example from a tab where you were signed out or from another tab.
 		</p>
 		<ul>
 			<li><strong>Keep this version</strong> replaces the older unsaved changes.</li>
