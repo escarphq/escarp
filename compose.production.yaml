@@ -1,0 +1,53 @@
+x-logging: &logging
+  driver: json-file
+  options:
+    max-size: 20m
+    max-file: "5"
+
+services:
+  postgres:
+    restart: unless-stopped
+    logging: *logging
+
+  opensearch:
+    restart: unless-stopped
+    logging: *logging
+
+  api:
+    image: rhemon-api:${RHEMON_IMAGE_TAG:?Set it to the tag of the images to run}
+    build: !reset null
+    pull_policy: never
+    restart: unless-stopped
+    logging: *logging
+    environment:
+      RHEMON_PUBLIC_APP_URL: https://${RHEMON_SITE_ADDRESS:?Set it to the domain of this installation}
+      RHEMON_LOG_FORMAT: json
+      RHEMON_MAIL_TRANSPORT: smtp
+      RHEMON_SMTP_URL: ${RHEMON_SMTP_URL:?Set it in .env}
+      RHEMON_MAIL_FROM: ${RHEMON_MAIL_FROM:?Set it in .env}
+      RHEMON_EMAIL_VERIFICATION_HASH_KEY: ${RHEMON_EMAIL_VERIFICATION_HASH_KEY:?Set it in .env}
+
+  app:
+    image: rhemon-app:${RHEMON_IMAGE_TAG:?Set it to the tag of the images to run}
+    build: !reset null
+    pull_policy: never
+    restart: unless-stopped
+    logging: *logging
+    environment:
+      ORIGIN: https://${RHEMON_SITE_ADDRESS:?Set it to the domain of this installation}
+
+  proxy:
+    restart: unless-stopped
+    logging: *logging
+    environment:
+      RHEMON_SITE_ADDRESS: https://${RHEMON_SITE_ADDRESS:?Set it to the domain of this installation}
+    ports:
+      - "80:80"
+      - "443:443"
+      - "443:443/udp"
+    volumes:
+      - ./caddy-sites:/etc/caddy/sites:ro
+      - caddy-data:/data
+
+volumes:
+  caddy-data:

@@ -6,14 +6,14 @@ guide describes how to run the current stack and how the API is configured.
 
 > [!WARNING]
 > Rhemon is in early development and not ready for production use. There are
-> no releases and no published container images, and the web application does
-> not show articles from the API yet. The included Docker Compose setup is a
-> development stack. Expect breaking changes until the first release.
+> no releases and no published container images. Expect breaking changes until
+> the first release.
 
 ## Development stack and production
 
-The repository ships one Docker Compose setup, meant for running Rhemon on
-your own machine:
+The repository ships a Docker Compose setup for running Rhemon on your own
+machine, and additions for a public installation in `compose.production.yaml`.
+By default:
 
 - PostgreSQL, OpenSearch, the API, the web application and Caddy run as
   containers.
@@ -24,8 +24,8 @@ your own machine:
 - Uploaded media is stored in a local Docker volume.
 - Email is disabled, so new accounts cannot be verified.
 
-There is no production configuration yet. A deployment that others can reach
-has to be adapted by hand and needs at least:
+A deployment that others can reach needs at least the following; see
+[Running in production](#running-in-production):
 
 - TLS at the reverse proxy and an `https` address in `RHEMON_PUBLIC_APP_URL`
   and in the web application's `ORIGIN`, see [HTTPS](#https).
@@ -39,7 +39,8 @@ has to be adapted by hand and needs at least:
 
 ## Requirements
 
-- Docker with Docker Compose.
+- Docker with Docker Compose; `compose.production.yaml` needs Compose 2.24 or
+  later.
 - An SMTP server, unless you only test locally.
 - Disk space for uploaded media, or a bucket in S3-compatible object storage.
 - Memory and disk space for OpenSearch and, on Linux, a kernel setting, see
@@ -66,9 +67,8 @@ applies database migrations at startup. PostgreSQL stores its data in the
 volume and OpenSearch keeps the search index in the `opensearch-data` volume;
 all of them persist when the containers are recreated.
 
-The containers run a production build of the web application, so the homepage
-shows no sample articles. They also send no email, so new accounts cannot be
-verified until a mail transport is configured, see
+The containers send no email, so new accounts cannot be verified until a mail
+transport is configured, see
 [Email and SMTP](#email-and-smtp). To try the full sign-up flow locally, use
 the native setup in [CONTRIBUTING.md](CONTRIBUTING.md#development-setup), which
 writes emails to a directory.
@@ -100,8 +100,94 @@ different name starts with empty volumes. PostgreSQL only reads the database
 values when it creates its volume.
 
 Other API settings can be added to the `api` service, for example in a
-`compose.override.yaml`, which Docker Compose merges automatically. Keep files
-that contain credentials out of version control.
+`compose.override.yaml`, which Docker Compose merges automatically unless
+`COMPOSE_FILE` is set. Keep files that contain credentials out of version
+control.
+
+## Running in production
+
+`compose.production.yaml` adds what a public installation needs. Use it
+together with the Compose file by adding these lines to `.env`:
+
+```sh
+COMPOSE_PATH_SEPARATOR=:
+COMPOSE_FILE=compose.yaml:compose.production.yaml
+```
+
+With both files, Docker Compose:
+
+- requires `RHEMON_SITE_ADDRESS` and derives the site address of Caddy,
+  `RHEMON_PUBLIC_APP_URL` and the web application's `ORIGIN` from it as
+  `https://` addresses, so the stack cannot start without HTTPS and Caddy
+  serves nothing over plain HTTP but redirects, see [HTTPS](#https);
+- publishes ports 80 and 443 and keeps Caddy's certificates in the
+  `caddy-data` volume;
+- sends email over SMTP;
+- writes the API log as JSON, rotates container logs and restarts containers
+  after a failure or a reboot;
+- runs the images `rhemon-api` and `rhemon-app` with the tag
+  `RHEMON_IMAGE_TAG` and never builds or pulls them.
+
+These variables are required in addition to the ones in
+[Running with Docker Compose](#running-with-docker-compose); without one of
+them, every Compose command stops before it creates or starts anything:
+
+| Variable                             | Purpose                                                  |
+| ------------------------------------ | -------------------------------------------------------- |
+| `RHEMON_SITE_ADDRESS`                | Domain of the installation, such as `rhemon.example.org` |
+| `RHEMON_IMAGE_TAG`                   | Tag of the images to run                                 |
+| `RHEMON_SMTP_URL`                    | SMTP server, see [Email and SMTP](#email-and-smtp)       |
+| `RHEMON_MAIL_FROM`                   | Sender of emails                                         |
+| `RHEMON_EMAIL_VERIFICATION_HASH_KEY` | Secret key, see [Email and SMTP](#email-and-smtp)        |
+
+- `RHEMON_SMTP_URL` must enforce TLS, with `smtps://` or with
+  `?tls=required`; a plain `smtp://` URL sends without encryption.
+  URL-encode special characters in the user name and password.
+- The sender's domain needs SPF, DKIM and DMARC records as required by your
+  SMTP provider, otherwise verification emails are likely to be marked as spam.
+- Set `RHEMON_EMAIL_VERIFICATION_HASH_KEY` once and keep it.
+- Use a long random `POSTGRES_PASSWORD` of letters and digits only. It is
+  inserted into the database URL without encoding.
+- `RHEMON_APP_PORT` stays required; Caddy also keeps listening on that port of
+  `127.0.0.1`.
+
+### Images
+
+There are no published images yet. Build both from the same commit and tag
+them with it:
+
+```sh
+tag=$(git rev-parse --short=12 HEAD)
+docker build -f rhemon_api/Dockerfile -t rhemon-api:$tag .
+docker build -f rhemon_app/Dockerfile -t rhemon-app:$tag .
+```
+
+To build on another machine, copy the images to the server:
+
+```sh
+docker save rhemon-api:$tag rhemon-app:$tag | gzip | ssh server 'gunzip | docker load'
+```
+
+Always run the API and the web application from the same commit. Check out
+that commit on the server too, so that `compose.yaml` and the `Caddyfile`
+match the images. Then set `RHEMON_IMAGE_TAG` and start the stack with
+`docker compose up --detach`. The API applies database migrations at startup;
+back up first, see [Backup and restore](#backup-and-restore), because an older
+API refuses to start on a database that a newer one has migrated.
+
+### Server
+
+- Open only the ports for SSH, 80 and 443, including UDP on 443 for HTTP/3.
+  Docker bypasses firewalls such as ufw for published ports; the Compose files
+  publish ports 80 and 443 and bind every other port to `127.0.0.1`.
+- Set `vm.max_map_count`, see [Resources for OpenSearch](#resources-for-opensearch).
+- Compose sets no memory limits, and API settings beyond the ones above, such
+  as S3 media storage, are not passed to the container. Add them in an
+  override file listed in `COMPOSE_FILE`, for example
+  `COMPOSE_FILE=compose.yaml:compose.production.yaml:compose.override.yaml`.
+- Create the `caddy-sites` directory before the first start, even if it stays
+  empty; otherwise Docker creates it owned by root.
+- Run a single API instance.
 
 ## Reverse proxy
 
@@ -132,38 +218,15 @@ be reachable from the internet, also for issuing certificates. An IP address
 or `localhost` gets a certificate from Caddy's own authority, which browsers do
 not trust.
 
-Store Caddy's data in a volume, otherwise it requests new certificates on every
-start. For example, in a `compose.override.yaml`:
-
-```yaml
-services:
-  proxy:
-    environment:
-      RHEMON_SITE_ADDRESS: rhemon.example.org
-    ports:
-      - "80:80"
-      - "443:443"
-      - "443:443/udp"
-    volumes:
-      - caddy-data:/data
-  api:
-    environment:
-      RHEMON_PUBLIC_APP_URL: https://rhemon.example.org
-  app:
-    environment:
-      ORIGIN: https://rhemon.example.org
-
-volumes:
-  caddy-data:
-```
-
-The local port from `RHEMON_APP_PORT` stays bound as well, so the variable is
-still required.
+Caddy keeps its certificates in `/data`; store it in a volume, otherwise it
+requests new certificates on every start. `compose.production.yaml` sets the
+site address, publishes the ports, stores the data in the `caddy-data` volume
+and derives `RHEMON_PUBLIC_APP_URL` and `ORIGIN`.
 
 Caddy also loads every file matching `/etc/caddy/sites/*.caddy`, for additional
-site blocks such as a redirect from `www`. Mount a directory there in the
-override, for example `./caddy-sites:/etc/caddy/sites:ro`, with a file
-`caddy-sites/www.caddy`:
+site blocks such as a redirect from `www`. `compose.production.yaml` mounts the
+directory `caddy-sites` next to the Compose files there, for example with a
+file `caddy-sites/www.caddy`:
 
 ```caddyfile
 www.rhemon.example.org {
@@ -219,7 +282,8 @@ responsible for their content and for deciding which of them the instance needs.
 | `RUST_LOG`                             | `info`           |
 
 The API container image binds to `0.0.0.0:8080` and logs JSON by default; the
-Compose stack switches the log format to `text`.
+Compose stack switches the log format to `text`, and `compose.production.yaml`
+switches it back to `json`.
 
 ### Database
 
@@ -757,6 +821,14 @@ when it starts. Upgrade in this order:
    ```sh
    docker compose up --detach
    ```
+
+**With `compose.production.yaml`,** step 1 means building or loading the
+images of the new version under a new tag, see [Images](#images), and checking
+out the new version. Change `RHEMON_IMAGE_TAG` only right before step 4;
+`docker compose up` then starts the new images. Keep the images of the old
+version until the new one runs correctly. To return to the old version below,
+check out the old version and set `RHEMON_IMAGE_TAG` back to its tag instead of
+running `docker compose build`.
 
 **If something fails before step 4,** the database has not been migrated.
 `docker compose start api` starts the existing container again, which still
