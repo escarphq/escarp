@@ -4,10 +4,14 @@ import type { ApiFailure } from '#lib/api/client.ts';
 import { m } from '#lib/paraglide/messages.js';
 
 const SECONDS_PER_MINUTE = 60;
+const SECONDS_PER_HOUR = 3600;
 
 export function describeRetryDelay(seconds: number | null): string {
 	if (seconds === null || seconds < 1) return m.error_retry_moment();
 	if (seconds < SECONDS_PER_MINUTE) return m.error_retry_seconds({ count: seconds });
+	if (seconds > SECONDS_PER_HOUR) {
+		return m.error_retry_hours({ count: Math.ceil(seconds / SECONDS_PER_HOUR) });
+	}
 	return m.error_retry_minutes({ count: Math.ceil(seconds / SECONDS_PER_MINUTE) });
 }
 
