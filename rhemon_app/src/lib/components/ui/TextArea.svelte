@@ -1,6 +1,7 @@
 <!-- SPDX-License-Identifier: AGPL-3.0-only -->
 <script lang="ts">
 	import type { HTMLTextareaAttributes } from 'svelte/elements';
+	import { m } from '#lib/paraglide/messages.js';
 
 	interface Props extends Omit<HTMLTextareaAttributes, 'value'> {
 		label: string;
@@ -46,7 +47,7 @@
 		<p id={hintId} class="hint">{hint}</p>
 	{/if}
 	{#if error}
-		<p id={errorId} class="error"><span class="error-cue">Error:</span> {error}</p>
+		<p id={errorId} class="error"><span class="error-cue">{m.field_error_cue()}</span> {error}</p>
 	{/if}
 </div>
 

@@ -180,6 +180,7 @@
 	"error_service_busy": "Rhemon verarbeitet gerade sehr viele Anfragen. Versuche es {delay} erneut.",
 	"error_unexpected": "Bei uns ist etwas schiefgelaufen. Versuche es gleich noch einmal.",
 	"error_unreachable": "Rhemon ist nicht erreichbar. Prüfe deine Verbindung und versuche es erneut.",
+	"field_error_cue": "Fehler:",
 	"footer_about": "Über Rhemon",
 	"footer_help": "Hilfebereich",
 	"footer_inclusion": "Was auf Rhemon gehört",
