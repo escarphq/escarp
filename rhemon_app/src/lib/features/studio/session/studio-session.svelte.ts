@@ -6,7 +6,8 @@ import {
 	setNodeField,
 	type Operation
 } from '#lib/features/documents/operations.ts';
-import type { PublishedArticle } from '#lib/features/articles/api.ts';
+import { loadCurrentArticle, type PublishedArticle } from '#lib/features/articles/api.ts';
+import { changeArticleLanguage } from '#lib/features/articles/change-language.ts';
 import type { Account } from '#lib/features/auth/api.ts';
 import type { DraftApi, DraftMetadata, DraftTarget } from '#lib/features/drafts/api.ts';
 import { generateUuidV7 } from '#lib/features/documents/ids.ts';
@@ -35,6 +36,7 @@ import { findFigureSpot, insertFigure, type InsertionSpot } from '../media/figur
 import { ProfilePage } from '../profile/profile-page.svelte.ts';
 import { StudioMedia } from '../media/studio-media.svelte.ts';
 import type { TextEditor } from '../text/text-editor.svelte.ts';
+import { PublishedLanguage } from './published-language.svelte.ts';
 import { createStudioCommands } from './studio-commands.ts';
 import { readStoredTheme, storeTheme, type StudioTheme } from './studio-theme.ts';
 import { findTool, type ToolId } from './tools.ts';
@@ -103,6 +105,7 @@ const TEXT_EDIT_LABELS = {
 export class StudioSession {
 	readonly article: PublishedArticle | null;
 	readonly profile: ProfilePage | null;
+	readonly publishedLanguage: PublishedLanguage | null;
 	readonly sync: DraftSync;
 	readonly reopen: (takeOver?: boolean) => void;
 	readonly editor: CanvasEditor;
@@ -165,6 +168,15 @@ export class StudioSession {
 			onBound: options.onBound,
 			onSignedIn: options.onSignedIn
 		});
+		this.publishedLanguage = opening.article
+			? new PublishedLanguage({
+					article: opening.article,
+					loadCredentials: () => services.api.loadCredentials(),
+					readAccount: () => this.sync.account,
+					changeLanguage: changeArticleLanguage,
+					refreshArticle: (slug) => loadCurrentArticle(fetch, slug)
+				})
+			: null;
 		this.media = new StudioMedia({
 			api: options.mediaApi ?? mediaApi,
 			loadCredentials: () => services.api.loadCredentials(),
@@ -185,6 +197,7 @@ export class StudioSession {
 	}
 
 	get language(): string | undefined {
+		if (this.publishedLanguage) return this.publishedLanguage.current;
 		const { target } = this.sync;
 		return target.kind === 'article' ? undefined : target.language;
 	}

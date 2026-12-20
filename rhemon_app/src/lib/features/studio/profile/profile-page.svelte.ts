@@ -10,7 +10,7 @@ import type {
 	ProfileDocumentChange,
 	ProfileDocumentVisibility
 } from '#lib/features/profiles/own-document.ts';
-import { ACCOUNT_CHANGED, hasCode, hasStatus } from '../drafts/failures.ts';
+import { ACCOUNT_CHANGED, hasCode, hasStatus, SIGNED_OUT } from '../drafts/failures.ts';
 
 export interface ProfilePageOptions {
 	account: Account;
@@ -18,13 +18,6 @@ export interface ProfilePageOptions {
 	api: OwnProfileDocumentApi;
 	loadCredentials: DraftApi['loadCredentials'];
 }
-
-const SIGNED_OUT: ApiFailure = {
-	kind: 'error',
-	status: 401,
-	code: 'unauthenticated',
-	retryAfterSeconds: null
-};
 
 export class ProfilePage {
 	readonly account: Account;

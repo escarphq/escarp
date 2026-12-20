@@ -16,9 +16,9 @@ const RIGHT_TO_LEFT_SCRIPTS: ReadonlySet<string> = new Set([
 export type TextDirection = 'ltr' | 'rtl';
 
 export function readContentLanguage(value: unknown): string {
-	const tag = typeof value === 'string' ? parseLocale(value)?.toString() : undefined;
-	if (!tag || tag.split('-')[0] === UNDETERMINED_LANGUAGE) return '';
-	return tag;
+	if (typeof value !== 'string') return '';
+	const tag = parseLocale(value)?.toString();
+	return !tag || tag.split('-')[0] === UNDETERMINED_LANGUAGE ? '' : value;
 }
 
 export function getContentDirection(language: string | undefined): TextDirection | undefined {

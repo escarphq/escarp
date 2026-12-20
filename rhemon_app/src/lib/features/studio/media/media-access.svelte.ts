@@ -3,7 +3,7 @@
 import type { ApiFailure, ApiOutcome } from '#lib/api/client.ts';
 import type { Account } from '#lib/features/auth/api.ts';
 import type { Credentials, CredentialsLookup } from '#lib/features/drafts/api.ts';
-import { hasCode, hasStatus } from '../drafts/failures.ts';
+import { hasCode, hasStatus, SIGNED_OUT } from '../drafts/failures.ts';
 
 export type AccessState = 'open' | 'signed-out' | 'other-account';
 
@@ -11,13 +11,6 @@ export interface MediaAccessOptions {
 	loadCredentials: () => Promise<CredentialsLookup>;
 	readOwner: () => Account | null;
 }
-
-export const SIGNED_OUT: ApiFailure = {
-	kind: 'error',
-	status: 401,
-	code: 'unauthenticated',
-	retryAfterSeconds: null
-};
 
 export const OTHER_ACCOUNT: ApiFailure = {
 	kind: 'error',
