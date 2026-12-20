@@ -7,9 +7,11 @@ use serde::Deserialize;
 use serde_json::{Value, json};
 use uuid::Uuid;
 
-use super::{OpenSearch, read_json};
+use super::{OpenSearch, read_json, structure::IndexStructure};
 use crate::articles::search::{
-    ArticleSearch, SearchCursor, SearchEngineError, engine::SearchHit, query::SearchTerm,
+    ArticleSearch, SearchCursor, SearchEngineError,
+    engine::{IndexHandle, SearchHit},
+    query::SearchTerm,
 };
 
 const REQUEST_TIMEOUT: Duration = Duration::from_secs(5);
@@ -54,10 +56,16 @@ struct HitSource {
 impl OpenSearch {
     pub(in crate::articles::search) async fn search_articles(
         &self,
+        index: &IndexHandle,
         search: &ArticleSearch,
         after: Option<SearchCursor>,
         limit: usize,
     ) -> Result<Vec<SearchHit>, SearchEngineError> {
+        let structure =
+            IndexStructure::find(&index.structure).ok_or(SearchEngineError::UnsupportedIndex)?;
+        if search.language.is_some() && !structure.has_languages {
+            return Err(SearchEngineError::UnsupportedSearch);
+        }
         let mut body = json!({
             "size": limit,
             "timeout": SEARCH_TIMEOUT,
@@ -71,7 +79,7 @@ impl OpenSearch {
         let response = self
             .request(
                 Method::Post,
-                &format!("{}/_search", self.alias),
+                &format!("{}/_search", index.name),
                 &[
                     ("allow_partial_search_results", "false"),
                     ("cancel_after_time_interval", CANCEL_AFTER),
