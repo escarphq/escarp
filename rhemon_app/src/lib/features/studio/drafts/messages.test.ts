@@ -3,7 +3,12 @@
 import { describe, expect, it } from 'vitest';
 import type { ArticleDocument } from '#lib/features/documents/types.ts';
 import { failWith } from './fake-services.ts';
-import { describeDiagnostics, describeFailure, describeRejection } from './messages.ts';
+import {
+	describeDiagnostics,
+	describeFailure,
+	describeLanguageChangeFailure,
+	describeRejection
+} from './messages.ts';
 
 const DOCUMENT: ArticleDocument = {
 	schema: 1,
@@ -56,5 +61,20 @@ describe('describeFailure', () => {
 
 	it('never claims success for unknown codes', () => {
 		expect(describeFailure(failWith(400, 'some_new_code'))).toContain('some new code');
+	});
+});
+
+describe('describeLanguageChangeFailure', () => {
+	it('tells the limits apart and says when to try again', () => {
+		const account = failWith(429, 'rate_limited', undefined, 7200);
+		const article = failWith(429, 'article_address_limit', undefined, 7200);
+		expect(describeLanguageChangeFailure(account)).toMatch(/too often.*2 hours/);
+		expect(describeLanguageChangeFailure(article)).toMatch(/This article.*2 hours/);
+	});
+
+	it('describes every other failure like the rest of Studio', () => {
+		const failure = failWith(401, 'unauthenticated');
+		expect(describeLanguageChangeFailure(failure)).toBe(describeFailure(failure));
+		expect(describeLanguageChangeFailure({ kind: 'unreachable' })).toContain('not be reached');
 	});
 });

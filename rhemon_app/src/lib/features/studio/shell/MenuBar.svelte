@@ -34,9 +34,9 @@
 				const path = resolve('/@[username]', { username: account.username });
 				return () => void window.open(path, '_blank', 'noopener');
 			}
-			const slug = session.articleReference;
-			if (slug === undefined) return undefined;
-			return () => void window.open(resolveArticlePath({ slug }), '_blank', 'noopener');
+			const id = session.articleId;
+			if (id === undefined) return undefined;
+			return () => void window.open(resolveArticlePath({ slug: id }), '_blank', 'noopener');
 		},
 		exitStudio: () => {
 			if (session.profile) {
@@ -44,8 +44,8 @@
 				void goto(resolve('/@[username]', { username }));
 				return;
 			}
-			const slug = session.articleReference;
-			void goto(slug === undefined ? resolve('/') : resolveArticlePath({ slug }));
+			const id = session.articleId;
+			void goto(id === undefined ? resolve('/') : resolveArticlePath({ slug: id }));
 		}
 	});
 

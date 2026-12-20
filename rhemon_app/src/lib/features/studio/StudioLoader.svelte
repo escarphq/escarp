@@ -67,7 +67,7 @@
 		if (unmounted || result.kind !== 'ready') services.lease.release();
 		if (unmounted) return;
 		if (result.kind === 'belongs-to-article') {
-			await goto(resolve('/studio/[slug]', { slug: result.articleId }), { replace: true });
+			await goto(resolve('/studio/[article]', { article: result.articleId }), { replace: true });
 			return;
 		}
 		if (result.kind === 'belongs-to-profile') {
@@ -84,7 +84,7 @@
 				shallow: true
 			});
 		} else if (draftTarget.kind === 'article' && target.kind !== 'article') {
-			void goto(resolve('/studio/[slug]', { slug: draftTarget.articleId }), {
+			void goto(resolve('/studio/[article]', { article: draftTarget.articleId }), {
 				replace: true
 			});
 		}
