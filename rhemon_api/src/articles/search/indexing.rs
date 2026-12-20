@@ -157,7 +157,10 @@ pub async fn index_changed_articles(
         match deliver(engine, &indexes, articles).await {
             Ok(delivery) => {
                 postpone(db, &delivery.postponed).await?;
-                repository::complete_changed_articles(db, &indexes, &delivery.written).await?;
+                if !repository::complete_changed_articles(db, &indexes, &delivery.written).await? {
+                    repository::release_changed_articles(db, &claimed).await?;
+                    return Ok(true);
+                }
             }
             Err(error) => {
                 repository::release_changed_articles(db, &claimed).await?;
@@ -217,7 +220,7 @@ async fn build_next_batch(
                 index = build.name,
                 "the unfinished search index is missing and is built again"
             );
-            repository::retire_index(db, &build.name).await?;
+            repository::restart_index_build(db, &build, &engine.generate_index_name()).await?;
             Ok(true)
         }
         Err(error) => {
