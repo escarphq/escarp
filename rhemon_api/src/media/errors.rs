@@ -2,7 +2,7 @@
 
 use serde_json::json;
 
-use super::MediaId;
+use super::{MediaId, MediaReferenceError};
 use crate::error::{ApiError, ErrorDetails};
 
 fn media_details(media: MediaId) -> ErrorDetails {
@@ -29,4 +29,13 @@ pub(crate) fn reject_unreleased_media(error: &impl ToString, media: MediaId) -> 
         error.to_string(),
         media_details(media),
     )
+}
+
+pub(crate) fn reject_media_reference(error: MediaReferenceError) -> ApiError {
+    match error {
+        MediaReferenceError::Unavailable(media) => reject_unavailable_media(&error, media),
+        MediaReferenceError::NotReady(media) => reject_unready_media(&error, media),
+        MediaReferenceError::NotReleased(media) => reject_unreleased_media(&error, media),
+        MediaReferenceError::Database(error) => ApiError::internal(error),
+    }
 }

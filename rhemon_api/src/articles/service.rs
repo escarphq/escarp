@@ -1,9 +1,8 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 
-use rhemon_core::document::{Document, DocumentError, ErrorCode, NodeKind};
+use rhemon_core::document::{Document, DocumentError, ErrorCode};
 use serde_json::Value;
 use sqlx::{PgConnection, PgPool};
-use uuid::Uuid;
 
 use super::{
     ArticleCursor, ArticleId, ArticleLookup, ArticlePage, ArticleRevision, ArticleSlug,
@@ -15,7 +14,7 @@ use super::{
 };
 use crate::{
     accounts::IdentityId,
-    media::{MediaId, MediaReferenceError, attach_revision_media},
+    media::{MediaId, MediaReferenceError, attach_revision_media, referenced_media},
 };
 
 #[derive(Debug, thiserror::Error)]
@@ -274,17 +273,6 @@ pub(crate) async fn publish_revision_in_transaction(
         parent_id: Some(base),
         title,
     })
-}
-
-pub(crate) fn referenced_media(document: &Document) -> Vec<Uuid> {
-    document
-        .nodes()
-        .values()
-        .filter_map(|node| match node.kind {
-            NodeKind::Figure { media, .. } => Some(media.as_uuid()),
-            _ => None,
-        })
-        .collect()
 }
 
 fn encoded_size(encoded: &str) -> u64 {

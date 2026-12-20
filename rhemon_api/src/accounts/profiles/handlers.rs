@@ -12,7 +12,7 @@ use serde_json::json;
 use uuid::Uuid;
 
 use super::{
-    Biography, DisplayName,
+    Biography, DisplayName, documents,
     models::{OwnProfile, PublicUser},
     service::{
         ProfileChanges, UpdateProfileError, find_own_profile, find_public_user, update_own_profile,
@@ -33,6 +33,7 @@ pub(crate) fn routes() -> Router<AppState> {
             get(show_own_profile).patch(edit_own_profile),
         )
         .route("/api/v1/users/{username}", get(show_public_user))
+        .merge(documents::routes())
 }
 
 #[derive(Serialize)]

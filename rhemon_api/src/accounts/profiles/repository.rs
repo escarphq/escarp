@@ -9,6 +9,16 @@ use super::{
 };
 use crate::accounts::{IdentityId, Username};
 
+macro_rules! identity_is_visible {
+    () => {
+        "(identities.kind = 'bot'
+              OR (identities.kind = 'user'
+                  AND users.id IS NOT NULL
+                  AND users.verification_deadline IS NULL))"
+    };
+}
+pub(super) use identity_is_visible;
+
 pub(crate) async fn insert_profile(
     connection: &mut PgConnection,
     identity_id: IdentityId,
@@ -98,7 +108,7 @@ pub(super) async fn find_public_user(
     connection: &mut PgConnection,
     username: &Username,
 ) -> Result<Option<PublicUserRow>, sqlx::Error> {
-    sqlx::query_as(
+    sqlx::query_as(concat!(
         "SELECT identities.id, identities.username, identities.kind,
                 COALESCE(profiles.display_name, identities.username) AS display_name,
                 COALESCE(profiles.biography, '') AS biography,
@@ -109,11 +119,9 @@ pub(super) async fn find_public_user(
          LEFT JOIN profiles ON profiles.identity_id = identities.id
          LEFT JOIN users ON users.id = identities.id
          WHERE identities.username = $1
-           AND (identities.kind = 'bot'
-                OR (identities.kind = 'user'
-                    AND users.id IS NOT NULL
-                    AND users.verification_deadline IS NULL))",
-    )
+           AND ",
+        identity_is_visible!()
+    ))
     .bind(username.as_str())
     .fetch_optional(connection)
     .await

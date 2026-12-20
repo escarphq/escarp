@@ -524,7 +524,7 @@ async fn binds_at_most_one_draft_per_account_to_an_article(pool: PgPool) {
     assert_eq!(invalid_filter.error_code(), "invalid_query");
 
     for (target, code) in [
-        (json!({ "kind": "profile" }), "invalid_draft_kind"),
+        (json!({ "kind": "page" }), "invalid_draft_kind"),
         (
             json!({ "kind": "article", "article_id": article }),
             "invalid_draft_target",

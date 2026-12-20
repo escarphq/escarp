@@ -657,6 +657,12 @@ pub(super) async fn unpublish_unused_media(
            )
            AND NOT EXISTS (
                SELECT 1 FROM profiles WHERE profiles.avatar_media_id = media.id
+           )
+           AND NOT EXISTS (
+               SELECT 1 FROM profile_document_media
+               JOIN profile_documents USING (identity_id)
+               WHERE profile_document_media.media_id = media.id
+                 AND profile_documents.visibility = 'public'
            )",
     )
     .bind(ids)
@@ -679,6 +685,55 @@ pub(super) async fn insert_revision_references(
     .execute(connection)
     .await?;
     Ok(())
+}
+
+pub(super) async fn find_profile_references(
+    connection: &mut PgConnection,
+    profile: IdentityId,
+) -> Result<Vec<MediaId>, sqlx::Error> {
+    sqlx::query_scalar("SELECT media_id FROM profile_document_media WHERE identity_id = $1")
+        .bind(profile)
+        .fetch_all(connection)
+        .await
+}
+
+pub(super) async fn delete_profile_references(
+    connection: &mut PgConnection,
+    profile: IdentityId,
+    ids: &[MediaId],
+) -> Result<(), sqlx::Error> {
+    sqlx::query("DELETE FROM profile_document_media WHERE identity_id = $1 AND media_id = ANY($2)")
+        .bind(profile)
+        .bind(ids)
+        .execute(connection)
+        .await?;
+    Ok(())
+}
+
+pub(super) async fn insert_profile_references(
+    connection: &mut PgConnection,
+    profile: IdentityId,
+    ids: &[MediaId],
+) -> Result<(), sqlx::Error> {
+    sqlx::query(
+        "INSERT INTO profile_document_media (identity_id, media_id)
+         SELECT $1, unnest($2::UUID[])",
+    )
+    .bind(profile)
+    .bind(ids)
+    .execute(connection)
+    .await?;
+    Ok(())
+}
+
+pub(super) async fn has_profile_document_references(
+    connection: &mut PgConnection,
+    id: MediaId,
+) -> Result<bool, sqlx::Error> {
+    sqlx::query_scalar("SELECT EXISTS (SELECT 1 FROM profile_document_media WHERE media_id = $1)")
+        .bind(id)
+        .fetch_one(connection)
+        .await
 }
 
 pub(super) async fn find_draft_references(

@@ -1470,6 +1470,11 @@ paths:
       security:
         - sessionCookie: []
       parameters:
+        - name: kind
+          in: query
+          description: Only return drafts of this kind.
+          schema:
+            $ref: "#/components/schemas/DraftKind"
         - name: article
           in: query
           description: Only return the draft of this article.
@@ -1493,7 +1498,7 @@ paths:
                     items:
                       $ref: "#/components/schemas/DraftMetadata"
         "400":
-          description: "The query is malformed. Code: `invalid_query`."
+          description: "The query is malformed. Codes: `invalid_query`, `invalid_draft_kind`."
           content:
             application/json:
               schema:
@@ -1504,9 +1509,10 @@ paths:
       operationId: createDraft
       summary: Create a draft
       description: >
-        Creates a private draft of a new article, or of an existing article
-        based on one of its revisions. An account has at most one draft per
-        existing article and any number of drafts for new articles, within its
+        Creates a private draft of a new article, of an existing article based
+        on one of its revisions, or of the own profile document. An account
+        has at most one draft per existing article, at most one draft of its
+        profile document and any number of drafts for new articles, within its
         draft limit and quota of stored bytes. Drafts are validated less
         strictly than publications: blank headings, missing alternative text,
         citations of unknown sources and facts without entries are reported as
@@ -1527,21 +1533,32 @@ paths:
               required: [kind, document]
               properties:
                 kind:
-                  type: string
-                  const: article
+                  $ref: "#/components/schemas/DraftKind"
                 article_id:
                   type: string
                   format: uuid
                   description: >
                     The article to edit. Requires `base_revision_id`; omit
-                    both for a new article.
+                    both for a new article. Not allowed for profiles.
                 base_revision_id:
                   type: string
                   format: uuid
-                  description: A revision of `article_id`.
+                  description: >
+                    A revision of `article_id`. For profiles, the
+                    `revision_id` of the current profile document, public or
+                    private; omit it if there is none. It is only checked when
+                    the draft is published.
                 slug:
                   type: string
-                  description: The planned slug of a new article.
+                  description: >
+                    The planned slug of a new article. Not allowed for
+                    profiles.
+                language:
+                  $ref: "#/components/schemas/ContentLanguage"
+                  description: >
+                    Only allowed for profiles, compared case-insensitively.
+                    Defaults to the language of the current profile document if
+                    `base_revision_id` refers to it, otherwise to `und`.
                 document:
                   $ref: "#/components/schemas/Document"
       responses:
@@ -1562,7 +1579,7 @@ paths:
           description: >
             Invalid input. Codes: `invalid_request_body`, `invalid_draft_kind`,
             `invalid_draft_target`, `invalid_base_revision`, `invalid_slug`,
-            `unavailable_media` and the document validation codes.
+            `invalid_language`, `unavailable_media` and the document validation codes.
           content:
             application/json:
               schema:
@@ -1573,7 +1590,7 @@ paths:
           $ref: "#/components/responses/CsrfTokenInvalid"
         "409":
           description: >
-            The account already has a draft of this article (`draft_exists`,
+            The account already has a draft of this article or profile (`draft_exists`,
             with `details.draft_id`), or the draft limit or quota is exhausted
             (`draft_quota_exceeded`, with `details.drafts`,
             `details.stored_bytes`, `details.draft_limit` and
@@ -1617,7 +1634,7 @@ paths:
         "409":
           description: >
             The draft was published (`draft_published`, with
-            `details.article_id` and `details.revision_id`), or it contains a
+            `details.revision_id` and, for articles, `details.article_id`), or it contains a
             newer schema version (`unsupported_schema_version`) or content
             that this server version cannot read (`unsupported_document`),
             for example after a rollback. Such drafts stay unchanged and can
@@ -1638,8 +1655,10 @@ paths:
         Replaces the document of a draft if `version` is its current version
         and returns the next version. A draft of an existing article may move
         to another revision of the same article with `base_revision_id`; a
-        draft of a new article may change its planned `slug`. The article of a
-        draft never changes. References to media that was removed after it
+        draft of a new article may change its planned `slug`. A draft of a
+        profile document may change its `base_revision_id` and `language`.
+        Omitted fields stay unchanged. The kind and the article of a draft
+        never change. References to media that was removed after it
         was first referenced stay allowed; new references follow the rules of
         creating a draft.
       tags: [drafts]
@@ -1664,6 +1683,8 @@ paths:
                   format: uuid
                 slug:
                   type: string
+                language:
+                  $ref: "#/components/schemas/ContentLanguage"
       responses:
         "200":
           description: The draft was saved.
@@ -1678,7 +1699,7 @@ paths:
           description: >
             Invalid input. Codes: `invalid_request_body`, `invalid_version`,
             `invalid_draft_target`, `invalid_base_revision`, `invalid_slug`,
-            `unavailable_media` and the document validation codes.
+            `invalid_language`, `unavailable_media` and the document validation codes.
           content:
             application/json:
               schema:
@@ -1760,6 +1781,14 @@ paths:
         with the same `version` and `summary` returns the original result
         without publishing again, for 7 days, even when the publishing limit
         is exhausted; a different request gets `draft_published`.
+
+        A draft of a profile document replaces the own profile document and
+        makes it public. It has no `summary`, and no earlier version is kept.
+        The draft must be based on the current document, public or private;
+        without a current document, any base is accepted. Repeating a
+        successful request with the same `version` changes nothing and returns
+        the document with its current `visibility`, as long as it is still the
+        current document; otherwise it gets `draft_published`.
       tags: [drafts]
       security:
         - sessionCookie: []
@@ -1776,8 +1805,22 @@ paths:
                   type: integer
                   minimum: 1
                 summary:
+                  description: Not allowed for profile documents.
                   $ref: "#/components/schemas/RevisionSummary"
       responses:
+        "200":
+          description: The profile document was published.
+          headers:
+            Cache-Control:
+              $ref: "#/components/headers/NoStore"
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [profile_document]
+                properties:
+                  profile_document:
+                    $ref: "#/components/schemas/OwnProfileDocument"
         "201":
           $ref: "#/components/responses/ArticlePublished"
         "400":
@@ -1812,7 +1855,17 @@ paths:
               schema:
                 $ref: "#/components/schemas/Error"
         "429":
-          $ref: "#/components/responses/ArticleWriteLimited"
+          description: >
+            The publishing limit of the account for articles, or its limit for
+            saving drafts in the case of a profile document, is exhausted.
+            Code: `rate_limited`.
+          headers:
+            Retry-After:
+              $ref: "#/components/headers/RetryAfter"
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
         "503":
           $ref: "#/components/responses/DocumentWritesBusy"
   /api/v1/account/profile:
@@ -1902,6 +1955,142 @@ paths:
             (`media_not_ready`) or not released for publication
             (`media_not_released`), with the media in `details.media_id`.
             Nothing was changed.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+        "429":
+          $ref: "#/components/responses/AccountRateLimited"
+  /api/v1/account/profile/document:
+    get:
+      operationId: getOwnProfileDocument
+      summary: Get the profile document of the authenticated account
+      description: >
+        Returns the current profile document, including a withdrawn one, or
+        null if none was published. Profile documents are published from drafts
+        of the kind `profile`. They are independent of the username, display
+        name, avatar, biography and badges, which `/api/v1/account/profile` and
+        `/api/v1/users/{username}` return.
+      tags: [account]
+      security:
+        - sessionCookie: []
+      responses:
+        "200":
+          description: The profile document.
+          headers:
+            Cache-Control:
+              $ref: "#/components/headers/NoStore"
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [profile_document]
+                properties:
+                  profile_document:
+                    oneOf:
+                      - $ref: "#/components/schemas/OwnProfileDocument"
+                      - type: "null"
+        "401":
+          $ref: "#/components/responses/Unauthenticated"
+    delete:
+      operationId: deleteOwnProfileDocument
+      summary: Delete the profile document of the authenticated account
+      description: >
+        Permanently deletes the profile document if `revision_id` is its
+        current revision. A draft stays and can be published again. Media that
+        no article and no avatar uses is unpublished in the same transaction.
+      tags: [account]
+      security:
+        - sessionCookie: []
+          csrfToken: []
+      parameters:
+        - name: revision_id
+          in: query
+          required: true
+          description: The current revision of the profile document.
+          schema:
+            type: string
+            format: uuid
+      responses:
+        "204":
+          description: The profile document was deleted.
+          headers:
+            Cache-Control:
+              $ref: "#/components/headers/NoStore"
+        "400":
+          description: >
+            The revision is missing or malformed. Code: `invalid_query`.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+        "401":
+          $ref: "#/components/responses/Unauthenticated"
+        "403":
+          $ref: "#/components/responses/CsrfTokenInvalid"
+        "404":
+          $ref: "#/components/responses/NotFound"
+        "409":
+          description: >
+            The profile document has a newer revision. Code:
+            `revision_conflict`, with `details.head_revision_id`.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+        "429":
+          $ref: "#/components/responses/AccountRateLimited"
+  /api/v1/account/profile/document/visibility:
+    put:
+      operationId: setOwnProfileDocumentVisibility
+      summary: Withdraw the own profile document or make it public again
+      description: >
+        Changes who can read the profile document without creating a new
+        revision, so the base of an open draft stays valid. Withdrawing it
+        unpublishes its media in the same transaction, except for media that an
+        article or the avatar uses. Making it public again checks its media
+        like a publication; if the check fails, the document stays private.
+        Public responses may be cached for up to 60 seconds.
+      tags: [account]
+      security:
+        - sessionCookie: []
+          csrfToken: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              additionalProperties: false
+              required: [visibility]
+              properties:
+                visibility:
+                  $ref: "#/components/schemas/ProfileDocumentVisibility"
+      responses:
+        "204":
+          description: The profile document has the requested visibility.
+          headers:
+            Cache-Control:
+              $ref: "#/components/headers/NoStore"
+        "400":
+          description: >
+            The body is invalid (`invalid_request_body`), or media of the
+            document is no longer available (`unavailable_media`, with
+            `details.media_id`).
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+        "401":
+          $ref: "#/components/responses/Unauthenticated"
+        "403":
+          $ref: "#/components/responses/CsrfTokenInvalid"
+        "404":
+          $ref: "#/components/responses/NotFound"
+        "409":
+          description: >
+            Media of the document is not ready (`media_not_ready`) or not
+            released (`media_not_released`), with `details.media_id`.
           content:
             application/json:
               schema:
@@ -2076,6 +2265,43 @@ paths:
             application/json:
               schema:
                 $ref: "#/components/schemas/Error"
+  /api/v1/users/{username}/document:
+    get:
+      operationId: getPublicProfileDocument
+      summary: Get the public profile document of a user or bot
+      description: >
+        The response never depends on the session. Unknown users, users
+        without a profile document and withdrawn documents all give the same
+        response.
+      tags: [users]
+      parameters:
+        - name: username
+          in: path
+          required: true
+          description: The username, compared case-insensitively.
+          schema:
+            type: string
+        - $ref: "#/components/parameters/IfNoneMatch"
+      responses:
+        "200":
+          description: The public profile document.
+          headers:
+            Cache-Control:
+              $ref: "#/components/headers/PublicCacheControl"
+            ETag:
+              $ref: "#/components/headers/ETag"
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [profile_document]
+                properties:
+                  profile_document:
+                    $ref: "#/components/schemas/ProfileDocument"
+        "304":
+          $ref: "#/components/responses/NotModified"
+        "404":
+          $ref: "#/components/responses/NotFound"
   /api/v1/media:
     get:
       operationId: listPublicMedia
@@ -2377,9 +2603,10 @@ paths:
         "409":
           description: >
             The media is published (`media_published`), still being uploaded
-            or processed (`media_processing`), or referenced by drafts
-            (`media_in_use`, with up to 20 draft identifiers in
-            `details.draft_ids`).
+            or processed (`media_processing`), or referenced by drafts or a
+            withdrawn profile document (`media_in_use`, with up to 20 draft
+            identifiers in `details.draft_ids` and
+            `details.profile_document`).
           headers:
             Cache-Control:
               $ref: "#/components/headers/NoStore"
@@ -3077,7 +3304,7 @@ components:
     Document:
       type: object
       description: >
-        An article document in the canonical format. Content of unknown types
+        An article or profile document in the canonical format. Content of unknown types
         must be preserved unchanged.
       required: [schema, root, nodes, sources]
       properties:
@@ -3090,8 +3317,8 @@ components:
         nodes:
           type: object
           description: >
-            Nodes by identifier. The root node has the type `article` and may
-            carry `layouts`. Nodes of the type `group` are presentational
+            Nodes by identifier. The root node has the type `article`, or
+            `profile` in profile documents, and may carry `layouts`. Nodes of the type `group` are presentational
             layout containers: they hold any node except headings and
             sections, may nest, keep the reading order of their children and
             carry their own `layouts`. A node needs a frame for a breakpoint
@@ -3429,6 +3656,241 @@ components:
               media:
                 $ref: "#/components/schemas/LibraryMedia"
                 description: Only present when the status is `available`.
+    ContentLanguage:
+      type: string
+      description: >
+        A BCP 47 tag of the language that content is written in, independent
+        of the interface language. `und` means that the language is not
+        determined. More languages may be added.
+      enum:
+        - "und"
+        - "aa"
+        - "ab"
+        - "ae"
+        - "af"
+        - "ak"
+        - "am"
+        - "an"
+        - "ar"
+        - "as"
+        - "av"
+        - "ay"
+        - "az"
+        - "ba"
+        - "be"
+        - "bg"
+        - "bi"
+        - "bm"
+        - "bn"
+        - "bo"
+        - "br"
+        - "bs"
+        - "ca"
+        - "ce"
+        - "ch"
+        - "co"
+        - "cr"
+        - "cs"
+        - "cu"
+        - "cv"
+        - "cy"
+        - "da"
+        - "de"
+        - "de-AT"
+        - "de-CH"
+        - "de-DE"
+        - "dv"
+        - "dz"
+        - "ee"
+        - "el"
+        - "en"
+        - "en-GB"
+        - "en-US"
+        - "eo"
+        - "es"
+        - "es-419"
+        - "es-ES"
+        - "et"
+        - "eu"
+        - "fa"
+        - "ff"
+        - "fi"
+        - "fil"
+        - "fj"
+        - "fo"
+        - "fr"
+        - "fr-CA"
+        - "fr-FR"
+        - "fy"
+        - "ga"
+        - "gd"
+        - "gl"
+        - "gn"
+        - "gu"
+        - "gv"
+        - "ha"
+        - "he"
+        - "hi"
+        - "ho"
+        - "hr"
+        - "ht"
+        - "hu"
+        - "hy"
+        - "hz"
+        - "ia"
+        - "id"
+        - "ie"
+        - "ig"
+        - "ii"
+        - "ik"
+        - "io"
+        - "is"
+        - "it"
+        - "iu"
+        - "ja"
+        - "jv"
+        - "ka"
+        - "kg"
+        - "ki"
+        - "kj"
+        - "kk"
+        - "kl"
+        - "km"
+        - "kn"
+        - "ko"
+        - "kr"
+        - "ks"
+        - "ku"
+        - "kv"
+        - "kw"
+        - "ky"
+        - "la"
+        - "lb"
+        - "lg"
+        - "li"
+        - "ln"
+        - "lo"
+        - "lt"
+        - "lu"
+        - "lv"
+        - "mg"
+        - "mh"
+        - "mi"
+        - "mk"
+        - "ml"
+        - "mn"
+        - "mr"
+        - "ms"
+        - "mt"
+        - "my"
+        - "na"
+        - "nb"
+        - "nd"
+        - "ne"
+        - "ng"
+        - "nl"
+        - "nn"
+        - "nr"
+        - "nv"
+        - "ny"
+        - "oc"
+        - "oj"
+        - "om"
+        - "or"
+        - "os"
+        - "pa"
+        - "pa-Arab"
+        - "pi"
+        - "pl"
+        - "ps"
+        - "pt"
+        - "pt-BR"
+        - "pt-PT"
+        - "qu"
+        - "rm"
+        - "rn"
+        - "ro"
+        - "ru"
+        - "rw"
+        - "sa"
+        - "sc"
+        - "sd"
+        - "se"
+        - "sg"
+        - "si"
+        - "sk"
+        - "sl"
+        - "sm"
+        - "sn"
+        - "so"
+        - "sq"
+        - "sr-Cyrl"
+        - "sr-Latn"
+        - "ss"
+        - "st"
+        - "su"
+        - "sv"
+        - "sw"
+        - "ta"
+        - "te"
+        - "tg"
+        - "th"
+        - "ti"
+        - "tk"
+        - "tn"
+        - "to"
+        - "tr"
+        - "ts"
+        - "tt"
+        - "tw"
+        - "ty"
+        - "ug"
+        - "uk"
+        - "ur"
+        - "uz"
+        - "uz-Cyrl"
+        - "uz-Latn"
+        - "ve"
+        - "vi"
+        - "vo"
+        - "wa"
+        - "wo"
+        - "xh"
+        - "yi"
+        - "yo"
+        - "za"
+        - "zh-Hans"
+        - "zh-Hant"
+        - "zu"
+    ProfileDocumentVisibility:
+      type: string
+      enum: [public, private]
+    ProfileDocument:
+      type: object
+      required: [revision_id, published_at, language, document]
+      properties:
+        revision_id:
+          type: string
+          format: uuid
+          description: Changes with every publication. Earlier versions are not kept.
+        published_at:
+          type: string
+          format: date-time
+        language:
+          $ref: "#/components/schemas/ContentLanguage"
+        document:
+          $ref: "#/components/schemas/Document"
+    OwnProfileDocument:
+      allOf:
+        - $ref: "#/components/schemas/ProfileDocument"
+        - type: object
+          required: [visibility]
+          properties:
+            visibility:
+              $ref: "#/components/schemas/ProfileDocumentVisibility"
+    DraftKind:
+      type: string
+      enum: [article, profile]
     DraftMetadata:
       type: object
       required:
@@ -3438,6 +3900,7 @@ components:
         - article_id
         - base_revision_id
         - slug
+        - language
         - title
         - created_at
         - updated_at
@@ -3446,8 +3909,7 @@ components:
           type: string
           format: uuid
         kind:
-          type: string
-          const: article
+          $ref: "#/components/schemas/DraftKind"
         version:
           type: integer
           minimum: 1
@@ -3455,7 +3917,7 @@ components:
         article_id:
           type: [string, "null"]
           format: uuid
-          description: The edited article, or null for a new article.
+          description: The edited article, or null for a new article or a profile.
         base_revision_id:
           type: [string, "null"]
           format: uuid
@@ -3463,6 +3925,11 @@ components:
         slug:
           type: [string, "null"]
           description: The planned slug of a new article.
+        language:
+          description: The content language of a profile, null for articles.
+          oneOf:
+            - $ref: "#/components/schemas/ContentLanguage"
+            - type: "null"
         title:
           type: string
           description: Plain text of the title heading, at most 300 characters.

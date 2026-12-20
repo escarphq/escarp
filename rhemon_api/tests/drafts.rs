@@ -12,10 +12,10 @@ use rhemon_api::{
     },
     config::{ArticleConfig, DraftConfig, MediaConfig},
     drafts::{
-        CreateDraftError, DeleteDraftError, DraftChanges, DraftId, DraftLimits, DraftTarget,
-        DraftVersion, FindDraftError, PublishDraftError, SaveDraftError, SavedDraft,
-        clean_up_publication_receipts, create_draft, delete_draft, find_draft, list_drafts,
-        publish_draft, save_draft,
+        CreateDraftError, DeleteDraftError, DraftChanges, DraftFilter, DraftId, DraftLimits,
+        DraftTarget, DraftVersion, FindDraftError, PublishDraftError, PublishedDraft,
+        SaveDraftError, SavedDraft, clean_up_publication_receipts, create_draft, delete_draft,
+        find_draft, list_drafts, publish_draft, save_draft,
     },
     media::{MediaCleanup, MediaState, MediaStorage, clean_up_media},
 };
@@ -353,8 +353,19 @@ async fn keeps_drafts_private_to_their_owner(pool: PgPool) {
         .await,
         Err(PublishDraftError::NotFound)
     ));
-    assert!(list_drafts(&pool, john, None).await.unwrap().is_empty());
-    assert_eq!(list_drafts(&pool, jane, None).await.unwrap().len(), 1);
+    assert!(
+        list_drafts(&pool, john, DraftFilter::default())
+            .await
+            .unwrap()
+            .is_empty()
+    );
+    assert_eq!(
+        list_drafts(&pool, jane, DraftFilter::default())
+            .await
+            .unwrap()
+            .len(),
+        1
+    );
     assert_eq!(
         find_draft(&pool, jane, id).await.unwrap().metadata.version,
         DraftVersion::FIRST
@@ -501,13 +512,26 @@ async fn allows_one_draft_per_account_and_article(pool: PgPool) {
     )
     .await;
     assert_eq!(
-        list_drafts(&pool, jane, Some(article.article_id))
+        list_drafts(
+            &pool,
+            jane,
+            DraftFilter {
+                article: Some(article.article_id),
+                ..DraftFilter::default()
+            }
+        )
+        .await
+        .unwrap()
+        .len(),
+        1
+    );
+    assert_eq!(
+        list_drafts(&pool, jane, DraftFilter::default())
             .await
             .unwrap()
             .len(),
-        1
+        3
     );
-    assert_eq!(list_drafts(&pool, jane, None).await.unwrap().len(), 3);
 }
 
 #[sqlx::test(migrations = "../migrations")]
@@ -556,16 +580,16 @@ async fn binds_drafts_to_revisions_of_their_article(pool: PgPool) {
     };
     assert!(matches!(
         save_with(DraftChanges {
-            base_revision_id: Some(other.revision_id),
-            slug: None,
+            base_revision_id: Some(other.revision_id.as_uuid()),
+            ..DraftChanges::default()
         })
         .await,
         Err(SaveDraftError::UnknownBaseRevision)
     ));
     assert!(matches!(
         save_with(DraftChanges {
-            base_revision_id: None,
             slug: Some(slug("renamed")),
+            ..DraftChanges::default()
         })
         .await,
         Err(SaveDraftError::SlugNotApplicable)
@@ -585,8 +609,8 @@ async fn binds_drafts_to_revisions_of_their_article(pool: PgPool) {
         DraftVersion::FIRST,
         document("Rhemon", "New."),
         DraftChanges {
-            base_revision_id: Some(rhemon.revision_id),
-            slug: None,
+            base_revision_id: Some(rhemon.revision_id.as_uuid()),
+            ..DraftChanges::default()
         },
         &limits(),
     )
@@ -603,8 +627,8 @@ async fn binds_drafts_to_revisions_of_their_article(pool: PgPool) {
         DraftVersion::FIRST,
         document("Rhemon", "New."),
         DraftChanges {
-            base_revision_id: None,
             slug: Some(slug("better-name")),
+            ..DraftChanges::default()
         },
         &limits(),
     )
@@ -764,8 +788,8 @@ async fn publishes_new_articles_from_drafts_with_strict_validation(pool: PgPool)
         version(2),
         document("Rhemon", "Body."),
         DraftChanges {
-            base_revision_id: None,
             slug: Some(slug("rhemon")),
+            ..DraftChanges::default()
         },
         &limits(),
     )
@@ -797,7 +821,7 @@ async fn publishes_new_articles_from_drafts_with_strict_validation(pool: PgPool)
     assert_eq!(draft_count(&pool).await, 0);
     assert!(matches!(
         find_draft(&pool, owner, id).await,
-        Err(FindDraftError::Published { article_id, revision_id })
+        Err(FindDraftError::Published(PublishedDraft::Article { article_id, revision_id }))
             if article_id == publication.article_id && revision_id == publication.revision_id
     ));
 }
@@ -853,14 +877,17 @@ async fn keeps_drafts_whose_base_revision_is_stale(pool: PgPool) {
         DraftVersion::FIRST,
         document("Rhemon", "Mine, merged with theirs."),
         DraftChanges {
-            base_revision_id: Some(head.revision_id),
-            slug: None,
+            base_revision_id: Some(head.revision_id.as_uuid()),
+            ..DraftChanges::default()
         },
         &limits(),
     )
     .await
     .unwrap();
-    assert_eq!(rebased.metadata.base_revision_id, Some(head.revision_id));
+    assert_eq!(
+        rebased.metadata.base_revision_id,
+        Some(head.revision_id.as_uuid())
+    );
     let publication = publish_draft(
         &pool,
         owner,
@@ -923,7 +950,7 @@ async fn replays_identical_publications_only(pool: PgPool) {
     ] {
         assert!(matches!(
             result,
-            Err(PublishDraftError::AlreadyPublished { article_id, revision_id })
+            Err(PublishDraftError::AlreadyPublished(PublishedDraft::Article { article_id, revision_id }))
                 if article_id == original.article_id && revision_id == original.revision_id
         ));
     }

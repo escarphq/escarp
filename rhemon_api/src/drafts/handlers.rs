@@ -17,17 +17,22 @@ use serde_json::Value;
 use uuid::Uuid;
 
 use super::{
-    DraftChanges, DraftId, DraftKind, DraftTarget, DraftVersion, create_draft, delete_draft,
-    find_draft, find_publication_replay, list_drafts, publish_draft,
+    DraftChanges, DraftFilter, DraftId, DraftKind, DraftTarget, DraftVersion, create_draft,
+    delete_draft, find_draft, find_draft_kind, find_publication_replay, list_drafts, publish_draft,
+    publish_profile_draft,
     responses::{DraftListResponse, DraftResponse, SavedDraftResponse},
     save_draft,
 };
 use crate::{
-    accounts::{CsrfProtectedSession, CurrentSession, IdentityId},
+    accounts::{
+        CsrfProtectedSession, CurrentSession, IdentityId, ProfileRevisionId,
+        respond_with_own_document,
+    },
     articles::{
         ArticleId, ArticleSlug, MAX_WRITE_REQUEST_BYTES, Publication, RevisionId, RevisionSummary,
         check_publishing_allowance, reject_request_body, respond_published,
     },
+    content_language::ContentLanguage,
     error::ApiError,
     state::AppState,
 };
@@ -61,6 +66,7 @@ async fn forbid_storing_responses(mut response: Response) -> Response {
 
 #[derive(Deserialize)]
 struct DraftListQuery {
+    kind: Option<String>,
     article: Option<Uuid>,
 }
 
@@ -75,6 +81,7 @@ struct CreateDraftRequest {
     article_id: Option<Uuid>,
     base_revision_id: Option<Uuid>,
     slug: Option<String>,
+    language: Option<String>,
     document: Value,
 }
 
@@ -84,13 +91,13 @@ struct SaveDraftRequest {
     document: Value,
     base_revision_id: Option<Uuid>,
     slug: Option<String>,
+    language: Option<String>,
 }
 
 #[derive(Deserialize)]
 struct PublishDraftRequest {
     version: i64,
-    #[serde(default)]
-    summary: String,
+    summary: Option<String>,
 }
 
 fn record_draft_write(state: &AppState, owner: IdentityId) -> Result<(), ApiError> {
@@ -120,11 +127,44 @@ fn parse_slug(slug: &str) -> Result<ArticleSlug, ApiError> {
         .map_err(|error| ApiError::invalid_request("invalid_slug", error))
 }
 
+fn parse_kind(kind: &str) -> Result<DraftKind, ApiError> {
+    DraftKind::parse(kind).ok_or_else(|| {
+        ApiError::invalid_request("invalid_draft_kind", "kind must be article or profile")
+    })
+}
+
+fn parse_language(language: Option<&str>) -> Result<Option<ContentLanguage>, ApiError> {
+    language
+        .map(ContentLanguage::parse)
+        .transpose()
+        .map_err(|error| ApiError::invalid_request("invalid_language", error))
+}
+
 fn parse_target(request: &CreateDraftRequest) -> Result<DraftTarget, ApiError> {
-    if DraftKind::parse(&request.kind) != Some(DraftKind::Article) {
+    match parse_kind(&request.kind)? {
+        DraftKind::Article => parse_article_target(request),
+        DraftKind::Profile => parse_profile_target(request),
+    }
+}
+
+fn parse_profile_target(request: &CreateDraftRequest) -> Result<DraftTarget, ApiError> {
+    if request.article_id.is_some() || request.slug.is_some() {
         return Err(ApiError::invalid_request(
-            "invalid_draft_kind",
-            "kind must be article",
+            "invalid_draft_target",
+            "a draft of a profile has neither article_id nor slug",
+        ));
+    }
+    Ok(DraftTarget::Profile {
+        base_revision_id: request.base_revision_id.map(ProfileRevisionId::from),
+        language: parse_language(request.language.as_deref())?,
+    })
+}
+
+fn parse_article_target(request: &CreateDraftRequest) -> Result<DraftTarget, ApiError> {
+    if request.language.is_some() {
+        return Err(ApiError::invalid_request(
+            "invalid_draft_target",
+            "only a draft of a profile has a language",
         ));
     }
     match (request.article_id, request.base_revision_id, &request.slug) {
@@ -162,13 +202,13 @@ async fn list_own_drafts(
     let Query(query) = query.map_err(|_| {
         ApiError::invalid_request("invalid_query", "the query parameters are malformed")
     })?;
-    let drafts = list_drafts(
-        &state.db,
-        session.user_id,
-        query.article.map(ArticleId::from),
-    )
-    .await
-    .map_err(ApiError::internal)?;
+    let filter = DraftFilter {
+        kind: query.kind.as_deref().map(parse_kind).transpose()?,
+        article: query.article.map(ArticleId::from),
+    };
+    let drafts = list_drafts(&state.db, session.user_id, filter)
+        .await
+        .map_err(ApiError::internal)?;
     Ok(Json(DraftListResponse::from(drafts.as_slice())).into_response())
 }
 
@@ -193,7 +233,7 @@ async fn create_draft_from_request(
     let request: CreateDraftRequest = read_json(
         request,
         &state,
-        "kind, article_id, base_revision_id, slug and document",
+        "kind, article_id, base_revision_id, slug, language and document",
     )
     .await?;
     let target = parse_target(&request)?;
@@ -230,13 +270,14 @@ async fn save_draft_from_request(
     let request: SaveDraftRequest = read_json(
         request,
         &state,
-        "version, document, base_revision_id and slug",
+        "version, document, base_revision_id, slug and language",
     )
     .await?;
     let version = parse_version(request.version)?;
     let changes = DraftChanges {
-        base_revision_id: request.base_revision_id.map(RevisionId::from),
+        base_revision_id: request.base_revision_id,
         slug: request.slug.as_deref().map(parse_slug).transpose()?,
+        language: parse_language(request.language.as_deref())?,
     };
 
     let saved = save_draft(
@@ -284,16 +325,59 @@ async fn publish_draft_from_request(
     let draft = parse_draft_path(path)?;
     let request: PublishDraftRequest = read_json(request, &state, "version and summary").await?;
     let version = parse_version(request.version)?;
-    let summary = RevisionSummary::parse(&request.summary)
+    let kind = find_draft_kind(&state.db, session.user_id, draft)
+        .await
+        .map_err(ApiError::internal)?
+        .ok_or(ApiError::NotFound)?;
+    match kind {
+        DraftKind::Article => {
+            let summary = request.summary.unwrap_or_default();
+            publish_article_draft(&state, session.user_id, draft, version, &summary).await
+        }
+        DraftKind::Profile if request.summary.is_some() => Err(ApiError::invalid_request(
+            "invalid_summary",
+            "a profile document is published without a summary",
+        )),
+        DraftKind::Profile => {
+            publish_own_profile_draft(&state, session.user_id, draft, version).await
+        }
+    }
+}
+
+async fn publish_own_profile_draft(
+    state: &AppState,
+    owner: IdentityId,
+    draft: DraftId,
+    version: DraftVersion,
+) -> Result<Response, ApiError> {
+    record_draft_write(state, owner)?;
+    let _document_write = state.articles.begin_document_write()?;
+    let published = publish_profile_draft(&state.db, owner, draft, version).await?;
+    tracing::info!(
+        draft_id = %draft.as_uuid(),
+        revision_id = %published.revision_id.as_uuid(),
+        "profile draft published"
+    );
+    Ok(respond_with_own_document(Some(&published)))
+}
+
+async fn publish_article_draft(
+    state: &AppState,
+    owner: IdentityId,
+    draft: DraftId,
+    version: DraftVersion,
+    summary: &str,
+) -> Result<Response, ApiError> {
+    let summary = RevisionSummary::parse(summary)
         .map_err(|error| ApiError::invalid_request("invalid_summary", error))?;
     if let Some(replayed) =
-        find_publication_replay(&state.db, session.user_id, draft, version, &summary).await?
+        find_publication_replay(&state.db, owner, draft, version, &summary).await?
     {
-        return respond_published(&state, replayed.article_id, replayed.revision_id).await;
+        return respond_published(state, replayed.article_id, replayed.revision_id).await;
     }
     check_publishing_allowance(
         &state.db,
-        session.user_id,
+        owner,
         Publication::Revision,
         &state.articles.limits,
     )
@@ -302,7 +386,7 @@ async fn publish_draft_from_request(
 
     let publication = publish_draft(
         &state.db,
-        session.user_id,
+        owner,
         draft,
         version,
         &summary,
@@ -316,5 +400,5 @@ async fn publish_draft_from_request(
         replayed = publication.replayed,
         "draft published"
     );
-    respond_published(&state, publication.article_id, publication.revision_id).await
+    respond_published(state, publication.article_id, publication.revision_id).await
 }
