@@ -1,7 +1,7 @@
 # Contributing to Rhemon
 
 Thank you for helping build Rhemon. This guide describes how to set up the
-project and what a change needs before it can be merged. The
+project and what a change needs before it reaches `main`. The
 [README](README.md) gives an overview of the project and its current state,
 and [SELF_HOSTING.md](SELF_HOSTING.md) describes the Docker Compose stack and
 every configuration setting.
@@ -107,8 +107,8 @@ change their checksums.
 
 ## Checks
 
-CI runs these checks, among others, so run them locally before opening a pull
-request:
+CI runs these checks, among others, so run them locally before you push to
+`main` or open a pull request:
 
 ```sh
 cargo fmt --all --check
@@ -130,7 +130,7 @@ bug. Do not weaken or disable a failing test to get a change through.
 
 ## Database migrations
 
-- Never edit a migration that has been merged. Change the schema with a new
+- Never edit a migration that is on `main`. Change the schema with a new
   migration named `YYYYMMDDHHMMSS_description.sql` using a UTC timestamp.
 - Preserve existing data and prefer backward-compatible changes. Discuss
   destructive changes in an issue first.
@@ -152,16 +152,23 @@ Add a body only when the reasoning is not obvious from the change.
 Each commit should be a coherent step that leaves the code working, with its
 tests included. Do not force-push branches that others are reviewing.
 
-## Pull requests
+## Integrating changes
 
-Keep a pull request focused on one objective and give it a Conventional Commit
-title. Describe what changed and why in a short paragraph or a few bullets, and
-mention migrations, breaking changes, security considerations or known
-limitations when they matter for review. Test lists, CI results and file
-inventories are already visible on GitHub and do not belong in the description.
+During the pre-alpha, maintainers push directly to `main`; pull requests are
+optional for them. This will be reconsidered before the private alpha.
 
-Pull requests are squash-merged, so each one becomes a single commit on `main`
-titled after the pull request.
+- Develop on a branch, run the relevant checks and review the final diff. Have
+  security-critical changes and migrations reviewed by someone else first.
+- Rebase your unpushed commits onto the current `main` and push them without
+  force. The history stays linear, without merge commits.
+- Watch CI and CodeQL on `main` after the push, including new code scanning
+  alerts, and fix or revert a failing change promptly.
+
+If you do not have write access, open a pull request. Keep it focused on one
+objective and give it a Conventional Commit title. Mention migrations, breaking
+changes, security considerations or known limitations when they matter for
+review; otherwise the description can stay empty. Pull requests are
+squash-merged into a single commit titled after the pull request.
 
 ## Sensitive information
 
