@@ -1065,20 +1065,21 @@ paths:
           application/json:
             schema:
               type: object
-              required: [slug, document]
+              required: [slug, language, document]
               properties:
                 slug:
                   type: string
                   pattern: "^[a-z0-9]+(-[a-z0-9]+)*$"
                   maxLength: 100
                   description: >
-                    Must not have the form of a UUID and must not be `random`
-                    or a content language such as `de`, `pt-br` or `und`.
+                    Unique within `language`. Must not have the form of a
+                    UUID.
                 language:
                   $ref: "#/components/schemas/ContentLanguage"
                   description: >
                     The language the article is written in, compared
-                    case-insensitively. Defaults to `und`.
+                    case-insensitively. Must not be missing or `und`
+                    (`language_required`).
                 summary:
                   $ref: "#/components/schemas/RevisionSummary"
                 document:
@@ -1089,9 +1090,9 @@ paths:
         "400":
           description: >
             Invalid input. Codes: `invalid_request_body`, `invalid_slug`,
-            `invalid_language`, `invalid_summary`, `invalid_title`,
-            `unknown_content`, `unavailable_media` and the document validation
-            codes such as
+            `invalid_language`, `language_required`, `invalid_summary`,
+            `invalid_title`, `unknown_content`, `unavailable_media` and the
+            document validation codes such as
             `invalid_document`, `missing_frame`, `invalid_text` or
             `canvas_too_tall`. Document
             errors carry the offending node or object in `details.location`
@@ -1108,8 +1109,9 @@ paths:
           $ref: "#/components/responses/CsrfTokenInvalid"
         "409":
           description: >
-            The slug is taken (`slug_taken`), or a figure references media of
-            the author that is still being processed (`media_not_ready`) or
+            The slug is the current or an earlier slug of another article in
+            this language (`slug_taken`), or a figure references media of the
+            author that is still being processed (`media_not_ready`) or
             not released for publication (`media_not_released`), with the
             media in `details.media_id`.
           content:
@@ -1193,7 +1195,7 @@ paths:
           description: The article at its current revision.
           headers:
             Cache-Control:
-              $ref: "#/components/headers/PublicCacheControl"
+              $ref: "#/components/headers/ArticleCacheControl"
             ETag:
               $ref: "#/components/headers/ETag"
           content:
@@ -1209,8 +1211,8 @@ paths:
       operationId: listArticleRevisions
       summary: List the revisions of an article
       description: >
-        Returns revision metadata, newest first, together with the current
-        revision, language and title of the article on every page. Pass
+        Returns revision metadata, newest first, together with the identifier,
+        address, current revision and title of the article on every page. Pass
         `next_cursor` as `cursor` to request the following page.
       tags: [articles]
       parameters:
@@ -1234,7 +1236,7 @@ paths:
           description: A page of revisions.
           headers:
             Cache-Control:
-              $ref: "#/components/headers/PublicCacheControl"
+              $ref: "#/components/headers/ArticleCacheControl"
             ETag:
               $ref: "#/components/headers/ETag"
           content:
@@ -1242,8 +1244,21 @@ paths:
               schema:
                 type: object
                 required:
-                  [head_revision_id, language, title, revisions, next_cursor]
+                  - id
+                  - slug
+                  - head_revision_id
+                  - language
+                  - title
+                  - revisions
+                  - next_cursor
                 properties:
+                  id:
+                    type: string
+                    format: uuid
+                    description: The identifier of the article.
+                  slug:
+                    type: string
+                    description: The current slug of the article.
                   head_revision_id:
                     type: string
                     format: uuid
@@ -1280,9 +1295,9 @@ paths:
         the current revision of the article. Unknown content is only accepted
         unchanged from the base revision. Unpublished media of the author that
         a figure references must be released for publication; it is published
-        with the revision. A revision never changes the language of its
-        article; a `language` in the request is rejected with
-        `invalid_request_body`.
+        with the revision. A revision never changes the language or the slug
+        of its article, not even with a new title; a `language` in the request
+        is rejected with `invalid_request_body`.
       tags: [articles]
       security:
         - sessionCookie: []
@@ -1368,7 +1383,7 @@ paths:
           description: The article at the requested revision.
           headers:
             Cache-Control:
-              $ref: "#/components/headers/PublicCacheControl"
+              $ref: "#/components/headers/ArticleCacheControl"
             ETag:
               $ref: "#/components/headers/ETag"
           content:
@@ -1388,9 +1403,28 @@ paths:
         `expected_language` is its current language. Any signed-in account may
         do so. The change applies to the article with all its revisions,
         creates no revision, leaves `updated_at` unchanged and is recorded in
-        the public language history. Setting the current language again
-        succeeds without a new entry. A language can be replaced by another
-        one but never be reset to `und`.
+        the public language history and the public address history. A language
+        can be replaced by another one but never be reset to `und`.
+
+        The language is part of the address of the article, so the article
+        moves to `language:slug`. Pass `slug`, `expected_slug` and `reason`
+        together to change the slug in the same step, for example because the
+        current slug is taken in the new language. Both changes succeed or
+        fail together. The earlier address remains valid.
+
+        If the article already has the requested language and slug, the request
+        succeeds without a new entry, whatever the expected values are.
+        Otherwise `language_conflict` takes precedence over `slug_conflict`.
+
+        An account can change the address of articles 30 times within 24 hours,
+        counting changes of the language, the slug or both at once as one
+        (`rate_limited`). An article can receive 5 new addresses within
+        24 hours across all accounts (`article_address_limit`), also through
+        changes of only the language. Returning to an earlier address of the
+        article only counts for the account. Requests that change nothing or
+        fail count for neither. As a protection against abuse, an account can
+        also send at most 120 requests to change addresses within 10 minutes,
+        whatever their result (`rate_limited`).
       tags: [articles]
       security:
         - sessionCookie: []
@@ -1413,12 +1447,24 @@ paths:
                 expected_language:
                   $ref: "#/components/schemas/ContentLanguage"
                   description: The language the client has seen last.
+                slug:
+                  type: string
+                  pattern: "^[a-z0-9]+(-[a-z0-9]+)*$"
+                  maxLength: 100
+                  description: >
+                    The new slug. Requires `expected_slug` and `reason`.
+                expected_slug:
+                  type: string
+                  description: The slug the client has seen last.
+                reason:
+                  $ref: "#/components/schemas/AddressChangeReason"
       responses:
         "204":
-          description: The article has the requested language.
+          description: The article has the requested language and slug.
         "400":
           description: >
-            Invalid input. Codes: `invalid_request_body`, `invalid_language`.
+            Invalid input. Codes: `invalid_request_body`, `invalid_language`,
+            `invalid_slug`, `invalid_reason`.
           content:
             application/json:
               schema:
@@ -1433,13 +1479,90 @@ paths:
           description: >
             The article has another language than expected
             (`language_conflict`, with the current language in
-            `details.current_language`).
+            `details.current_language`) or another slug than expected
+            (`slug_conflict`, with the current slug in
+            `details.current_slug`), or the address is the current or an
+            earlier address of another article (`slug_taken`).
           content:
             application/json:
               schema:
                 $ref: "#/components/schemas/Error"
         "429":
-          $ref: "#/components/responses/AccountRateLimited"
+          $ref: "#/components/responses/AddressChangeLimited"
+  /api/v1/articles/{article}/slug:
+    put:
+      operationId: changeArticleSlug
+      summary: Change the slug of an article
+      description: >
+        Changes the slug of an article within its language, if `expected_slug`
+        and `expected_language` are current. Any signed-in account may do so
+        with a public `reason`. The change creates no revision, leaves
+        `updated_at` unchanged and is recorded in the public address history.
+        The earlier address remains valid and is never given to another
+        article; the article itself can return to it.
+
+        The same limits, conflict rules and treatment of unchanged values apply
+        as when changing the language.
+      tags: [articles]
+      security:
+        - sessionCookie: []
+          csrfToken: []
+      parameters:
+        - $ref: "#/components/parameters/Article"
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [slug, expected_slug, expected_language, reason]
+              properties:
+                slug:
+                  type: string
+                  pattern: "^[a-z0-9]+(-[a-z0-9]+)*$"
+                  maxLength: 100
+                  description: The new slug.
+                expected_slug:
+                  type: string
+                  description: The slug the client has seen last.
+                expected_language:
+                  $ref: "#/components/schemas/ContentLanguage"
+                  description: The language the client has seen last.
+                reason:
+                  $ref: "#/components/schemas/AddressChangeReason"
+      responses:
+        "204":
+          description: The article has the requested slug.
+        "400":
+          description: >
+            Invalid input. Codes: `invalid_request_body`, `invalid_language`,
+            `invalid_slug`, `invalid_reason`. An article whose language is
+            `und` needs a language first (`language_required`); both can change
+            in one step when changing the language.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+        "401":
+          $ref: "#/components/responses/Unauthenticated"
+        "403":
+          $ref: "#/components/responses/CsrfTokenInvalid"
+        "404":
+          $ref: "#/components/responses/NotFound"
+        "409":
+          description: >
+            The article has another language than expected
+            (`language_conflict`, with the current language in
+            `details.current_language`) or another slug than expected
+            (`slug_conflict`, with the current slug in
+            `details.current_slug`), or the address is the current or an
+            earlier address of another article (`slug_taken`).
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+        "429":
+          $ref: "#/components/responses/AddressChangeLimited"
   /api/v1/articles/{article}/language-changes:
     get:
       operationId: listArticleLanguageChanges
@@ -1464,19 +1587,93 @@ paths:
           description: A page of language changes.
           headers:
             Cache-Control:
-              $ref: "#/components/headers/PublicCacheControl"
+              $ref: "#/components/headers/ArticleCacheControl"
             ETag:
               $ref: "#/components/headers/ETag"
           content:
             application/json:
               schema:
                 type: object
-                required: [changes, next_cursor]
+                required: [id, slug, language, changes, next_cursor]
                 properties:
+                  id:
+                    type: string
+                    format: uuid
+                    description: The identifier of the article.
+                  slug:
+                    type: string
+                    description: The current slug of the article.
+                  language:
+                    $ref: "#/components/schemas/ContentLanguage"
+                    description: The current language of the article.
                   changes:
                     type: array
                     items:
                       $ref: "#/components/schemas/ArticleLanguageChange"
+                  next_cursor:
+                    type: [string, "null"]
+                    format: uuid
+        "304":
+          $ref: "#/components/responses/NotModified"
+        "400":
+          description: >
+            Invalid query parameters. Codes: `invalid_query`, `invalid_cursor`,
+            `invalid_limit`.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+        "404":
+          $ref: "#/components/responses/NotFound"
+  /api/v1/articles/{article}/address-changes:
+    get:
+      operationId: listArticleAddressChanges
+      summary: List the address changes of an article
+      description: >
+        Returns the changes of the language or slug of an article, newest
+        first. The address an article was created with is not a change. Changes
+        of the language from before language-specific addresses are only part of
+        the language history. Pass `next_cursor` as `cursor` to request the
+        following page.
+      tags: [articles]
+      parameters:
+        - $ref: "#/components/parameters/Article"
+        - name: cursor
+          in: query
+          description: Returns changes older than this change.
+          schema:
+            type: string
+            format: uuid
+        - $ref: "#/components/parameters/PageLimit"
+        - $ref: "#/components/parameters/IfNoneMatch"
+      responses:
+        "200":
+          description: A page of address changes.
+          headers:
+            Cache-Control:
+              $ref: "#/components/headers/ArticleCacheControl"
+            ETag:
+              $ref: "#/components/headers/ETag"
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [id, slug, language, changes, next_cursor]
+                properties:
+                  id:
+                    type: string
+                    format: uuid
+                    description: The identifier of the article.
+                  slug:
+                    type: string
+                    description: The current slug of the article.
+                  language:
+                    $ref: "#/components/schemas/ContentLanguage"
+                    description: The current language of the article.
+                  changes:
+                    type: array
+                    items:
+                      $ref: "#/components/schemas/ArticleAddressChange"
                   next_cursor:
                     type: [string, "null"]
                     format: uuid
@@ -1705,14 +1902,15 @@ paths:
                 slug:
                   type: string
                   description: >
-                    The planned slug of a new article, with the same reserved
-                    values as when creating an article. Not allowed for
-                    profiles.
+                    The planned slug of a new article. Whether it is available
+                    is only checked when the draft is published. Not allowed
+                    for profiles.
                 language:
                   $ref: "#/components/schemas/ContentLanguage"
                   description: >
                     The language of a new article or a profile, compared
-                    case-insensitively. Not allowed with `article_id`
+                    case-insensitively. A new article may stay without a
+                    language until it is published. Not allowed with `article_id`
                     (`invalid_draft_target`), because only changing the
                     language of the article itself changes it. For profiles it
                     defaults to the language of the current profile document if
@@ -1987,9 +2185,11 @@ paths:
           description: >
             Invalid input or a document that cannot be published. Codes:
             `invalid_request_body`, `invalid_version`, `invalid_summary`,
-            `slug_required`, `invalid_slug`, `invalid_title`,
-            `unknown_content`, `unavailable_media` and the document validation
-            codes, including `canvas_too_tall`.
+            `slug_required`, `invalid_slug`, `language_required`,
+            `invalid_title`, `unknown_content`, `unavailable_media` and the
+            document validation codes, including `canvas_too_tall`. For a new
+            article, `slug_required` takes precedence over `invalid_slug`, and
+            both take precedence over `language_required`.
           content:
             application/json:
               schema:
@@ -2007,7 +2207,8 @@ paths:
             server version (`unsupported_schema_version`,
             `unsupported_document`), its base revision is no
             longer current (`revision_conflict`, with
-            `details.head_revision_id`), the slug is taken (`slug_taken`), or
+            `details.head_revision_id`), the slug is the current or an earlier
+            slug of another article in its language (`slug_taken`), or
             referenced media is not ready (`media_not_ready`) or not released
             (`media_not_released`).
           content:
@@ -3045,7 +3246,16 @@ components:
       name: article
       in: path
       required: true
-      description: The identifier or the slug of an article.
+      description: >
+        The identifier of an article, or its address in the form
+        `language:slug`, such as `de:berlin`. A slug without a language stands
+        for `und`, such as `berlin` for `und:berlin`. The language is compared
+        case-insensitively. Earlier addresses of an article remain valid and
+        never lead to another article. The API does not redirect: every
+        response carries the current `slug` and `language`, from which clients
+        derive the current address. Only on `/api/v1/articles/random` does the
+        random article endpoint take precedence; an article with that slug is
+        available as `und:random`.
       schema:
         type: string
     ContentLanguageFilter:
@@ -3489,6 +3699,52 @@ components:
           $ref: "#/components/schemas/ContentLanguage"
         language:
           $ref: "#/components/schemas/ContentLanguage"
+        changed_by:
+          type: object
+          required: [id, username]
+          properties:
+            id:
+              type: string
+              format: uuid
+            username:
+              type: string
+        created_at:
+          type: string
+          format: date-time
+    AddressChangeReason:
+      type: string
+      minLength: 1
+      maxLength: 200
+      description: >
+        A public reason for a new slug on a single line. Surrounding whitespace
+        is removed. Must contain a visible character and no characters that
+        change the direction of text.
+    ArticleAddressChange:
+      type: object
+      required:
+        - id
+        - previous_language
+        - previous_slug
+        - language
+        - slug
+        - reason
+        - changed_by
+        - created_at
+      properties:
+        id:
+          type: string
+          format: uuid
+        previous_language:
+          $ref: "#/components/schemas/ContentLanguage"
+        previous_slug:
+          type: string
+        language:
+          $ref: "#/components/schemas/ContentLanguage"
+        slug:
+          type: string
+        reason:
+          type: [string, "null"]
+          description: Null if only the language changed.
         changed_by:
           type: object
           required: [id, username]
@@ -4682,7 +4938,8 @@ components:
                 Machine-readable context for some codes, such as
                 `head_revision_id` for `revision_conflict`, `location` for
                 document errors, `media_id` for media references,
-                `current_language` for `language_conflict` or
+                `current_language` for `language_conflict`, `current_slug` for
+                `slug_conflict` or
                 `current_version` for `draft_conflict` and `profile_conflict`.
               properties:
                 head_revision_id:
@@ -4700,6 +4957,8 @@ components:
                   type: integer
                 current_language:
                   $ref: "#/components/schemas/ContentLanguage"
+                current_slug:
+                  type: string
                 draft_id:
                   type: string
                   format: uuid
@@ -4735,6 +4994,15 @@ components:
       schema:
         type: string
         const: public, max-age=60
+    ArticleCacheControl:
+      description: >
+        `public, max-age=60` if the article was requested by its current
+        address. `public, no-cache` if it was requested by its identifier or an
+        earlier address, so caches revalidate before every use and clients
+        never redirect to an outdated address.
+      schema:
+        type: string
+        enum: ["public, max-age=60", "public, no-cache"]
     ETag:
       description: Strong entity tag of the response body.
       schema:
@@ -4824,6 +5092,18 @@ components:
               featured_limit:
                 type: integer
                 description: The maximum number of badges that can be selected.
+    AddressChangeLimited:
+      description: >
+        The account has changed or tried to change too many addresses
+        (`rate_limited`), or the article has received too many new addresses
+        (`article_address_limit`).
+      headers:
+        Retry-After:
+          $ref: "#/components/headers/RetryAfter"
+      content:
+        application/json:
+          schema:
+            $ref: "#/components/schemas/Error"
     AccountRateLimited:
       description: "Too many changes for this account. Code: `rate_limited`."
       headers:

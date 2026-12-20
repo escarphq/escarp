@@ -4,17 +4,7 @@ use sqlx::PgConnection;
 use uuid::Uuid;
 
 use super::ArticleLanguageChangeId;
-use crate::{
-    accounts::IdentityId,
-    articles::{ArticleId, ArticleLookup, repository::lookup_keys},
-    content_language::ContentLanguage,
-};
-
-#[derive(sqlx::FromRow)]
-pub(super) struct ArticleLanguageRow {
-    pub(super) id: ArticleId,
-    pub(super) language: String,
-}
+use crate::{accounts::IdentityId, articles::ArticleId, content_language::ContentLanguage};
 
 #[derive(sqlx::FromRow)]
 pub(super) struct LanguageChangeRow {
@@ -28,34 +18,10 @@ pub(super) struct LanguageChangeRow {
 
 pub(super) struct NewLanguageChange<'a> {
     pub(super) id: ArticleLanguageChangeId,
-    pub(super) article: &'a ArticleLanguageRow,
+    pub(super) article: ArticleId,
+    pub(super) previous_language: &'a str,
     pub(super) language: ContentLanguage,
     pub(super) actor: IdentityId,
-}
-
-pub(super) async fn lock_article_language(
-    connection: &mut PgConnection,
-    article: &ArticleLookup,
-) -> Result<Option<ArticleLanguageRow>, sqlx::Error> {
-    let (id, slug) = lookup_keys(article);
-    sqlx::query_as("SELECT id, language FROM articles WHERE id = $1 OR slug = $2 FOR NO KEY UPDATE")
-        .bind(id)
-        .bind(slug)
-        .fetch_optional(connection)
-        .await
-}
-
-pub(super) async fn update_article_language(
-    connection: &mut PgConnection,
-    article: ArticleId,
-    language: ContentLanguage,
-) -> Result<(), sqlx::Error> {
-    sqlx::query("UPDATE articles SET language = $2 WHERE id = $1")
-        .bind(article)
-        .bind(language.as_str())
-        .execute(connection)
-        .await?;
-    Ok(())
 }
 
 pub(super) async fn insert_language_change(
@@ -68,8 +34,8 @@ pub(super) async fn insert_language_change(
          VALUES ($1, $2, $3, $4, $5)",
     )
     .bind(change.id)
-    .bind(change.article.id)
-    .bind(&change.article.language)
+    .bind(change.article)
+    .bind(change.previous_language)
     .bind(change.language.as_str())
     .bind(change.actor)
     .execute(connection)

@@ -4,6 +4,8 @@
 
 #[path = "common/migrations.rs"]
 mod migrations;
+#[path = "common/undetermined_articles.rs"]
+mod undetermined_articles;
 
 use std::{borrow::Cow, collections::BTreeSet, time::Duration};
 
@@ -21,10 +23,10 @@ use rhemon_api::{
     accounts::IdentityId,
     app::build_router,
     articles::{
-        ArticleId, ArticleLookup, ArticleRevision, ArticleSlug, ChangeArticleLanguageError,
-        PageSize, PublishedRevision, PublishingLimits, RevisionId, RevisionSummary,
-        change_article_language, create_article, find_article, find_random_article, list_articles,
-        publish_revision,
+        ArticleId, ArticleLookup, ArticleRevision, ArticleSlug, ArticleTitle,
+        ChangeArticleAddressError, PageSize, PublishedRevision, PublishingLimits, RevisionId,
+        RevisionSummary, change_article_language, create_article, find_article,
+        find_random_article, list_articles, publish_revision,
     },
     client_ip::TrustedProxies,
     config::{
@@ -41,6 +43,7 @@ use rhemon_core::document::Document;
 use serde_json::{Value, json};
 use sqlx::PgPool;
 use tower::ServiceExt;
+use undetermined_articles::insert_undetermined_article;
 use uuid::Uuid;
 
 const ARTICLE_LANGUAGES_MIGRATION: i64 = 20_261_220_110_000;
@@ -124,6 +127,24 @@ async fn create(
     article_slug: &str,
     tag: &str,
 ) -> PublishedRevision {
+    if tag == "und" {
+        let article_id = ArticleId::generate();
+        let revision_id = insert_undetermined_article(
+            pool,
+            article_id.as_uuid(),
+            author,
+            article_slug,
+            "Rhemon",
+            &canonical("First."),
+        )
+        .await;
+        return PublishedRevision {
+            article_id,
+            revision_id: RevisionId::from(revision_id),
+            parent_id: None,
+            title: ArticleTitle::from_document(&document("First.")).unwrap(),
+        };
+    }
     create_article(
         pool,
         author,
@@ -162,12 +183,13 @@ async fn change(
     expected: &str,
     tag: &str,
     actor: IdentityId,
-) -> Result<(), ChangeArticleLanguageError> {
+) -> Result<(), ChangeArticleAddressError> {
     change_article_language(
         pool,
         &ArticleLookup::Id(article),
         language(expected),
         language(tag),
+        None,
         actor,
     )
     .await
@@ -246,17 +268,17 @@ async fn rejects_outdated_and_undetermined_language_changes(pool: PgPool) {
     let outdated = change(&pool, article, "und", "en", jane).await;
     assert!(matches!(
         outdated,
-        Err(ChangeArticleLanguageError::Conflict { current }) if current == language("de")
+        Err(ChangeArticleAddressError::LanguageConflict { current }) if current == language("de")
     ));
     for expected in ["de", "und"] {
         assert!(matches!(
             change(&pool, article, expected, "und", jane).await,
-            Err(ChangeArticleLanguageError::Undetermined)
+            Err(ChangeArticleAddressError::Undetermined)
         ));
     }
     assert!(matches!(
         change(&pool, ArticleId::generate(), "und", "de", jane).await,
-        Err(ChangeArticleLanguageError::NotFound)
+        Err(ChangeArticleAddressError::NotFound)
     ));
 
     assert_eq!(read(&pool, article).await.language, language("de"));
@@ -276,8 +298,12 @@ async fn lets_only_one_of_two_concurrent_language_changes_win(pool: PgPool) {
             change(&pool, article, current, second, jane),
         );
         let (winner, reported) = match (one, two) {
-            (Ok(()), Err(ChangeArticleLanguageError::Conflict { current })) => (first, current),
-            (Err(ChangeArticleLanguageError::Conflict { current }), Ok(())) => (second, current),
+            (Ok(()), Err(ChangeArticleAddressError::LanguageConflict { current })) => {
+                (first, current)
+            }
+            (Err(ChangeArticleAddressError::LanguageConflict { current }), Ok(())) => {
+                (second, current)
+            }
             other => panic!("exactly one change must succeed: {other:?}"),
         };
         assert_eq!(reported, language(winner));
@@ -435,7 +461,10 @@ async fn keeps_articles_with_language_slugs_editable(pool: PgPool) {
     let jane = insert_author(&pool, "jane").await;
     for tag in ["it", "pt-br", "und"] {
         let article = create(&pool, jane, tag, "und").await;
-        let by_slug = ArticleLookup::Slug(slug(tag));
+        let by_slug = ArticleLookup::Address {
+            language: ContentLanguage::UNDETERMINED,
+            slug: slug(tag),
+        };
         assert_eq!(
             find_article(&pool, &by_slug).await.unwrap().article_id,
             article.article_id
@@ -474,7 +503,7 @@ async fn keeps_articles_with_language_slugs_editable(pool: PgPool) {
         )
         .await
         .unwrap();
-        change_article_language(&pool, &by_slug, language("und"), language("en"), jane)
+        change_article_language(&pool, &by_slug, language("und"), language("en"), None, jane)
             .await
             .unwrap();
 
@@ -685,11 +714,14 @@ async fn publishes_the_language_history_in_pages(pool: PgPool) {
     change(&pool, article, "de", "en", john).await.unwrap();
     change(&pool, article, "en", "de-AT", jane).await.unwrap();
     let router = router(pool);
-    let path = "/api/v1/articles/rhemon/language-changes";
+    let path = "/api/v1/articles/de-AT:rhemon/language-changes";
 
     let first = get(&router, &format!("{path}?limit=2"), None).await;
     assert_eq!(first.status, StatusCode::OK);
     assert_eq!(first.headers[CACHE_CONTROL], "public, max-age=60");
+    assert_eq!(first.body["id"], json!(article.as_uuid()));
+    assert_eq!(first.body["slug"], "rhemon");
+    assert_eq!(first.body["language"], "de-AT");
     let newest = &first.body["changes"][0];
     assert_eq!(
         newest,
@@ -903,7 +935,7 @@ async fn migrates_existing_articles_and_drafts_without_changing_them(pool: PgPoo
     )
     .await
     .unwrap();
-    let planned = find_article(&pool, &ArticleLookup::Slug(slug("planned")))
+    let planned = find_article(&pool, &ArticleLookup::parse("nl:planned").unwrap())
         .await
         .unwrap();
     assert_eq!(planned.language, language("nl"));

@@ -2,6 +2,9 @@
 
 #![allow(clippy::unwrap_used)]
 
+#[path = "common/undetermined_articles.rs"]
+mod undetermined_articles;
+
 use std::{net::SocketAddr, num::NonZeroUsize, time::Duration};
 
 use axum::{
@@ -20,6 +23,7 @@ use rhemon_api::{
         confirm_email_verification, issue_email_verification, register_user,
     },
     app::build_router,
+    articles::{ADDRESS_CHANGES_PER_ACCOUNT, ADDRESS_CLAIMS_PER_ARTICLE},
     client_ip::TrustedProxies,
     config::{ArticleConfig, EmailVerificationConfig, RegistrationConfig, SessionConfig},
     state::AppState,
@@ -27,6 +31,7 @@ use rhemon_api::{
 use serde_json::{Value, json};
 use sqlx::PgPool;
 use tower::ServiceExt;
+use undetermined_articles::insert_undetermined_article;
 use uuid::Uuid;
 
 const CLIENT: &str = "198.51.100.7";
@@ -35,7 +40,7 @@ const UNLIMITED_REQUESTS: u32 = 1_000;
 const CSRF_HEADER: &str = "x-csrf-token";
 const VALIDITY: Duration = Duration::from_secs(3600);
 const MAX_WRITE_REQUEST_BYTES: usize = 8 * 1024 * 1024;
-const LANGUAGE_CHANGE_LIMIT: u32 = 30;
+const ADDRESS_CHANGE_ATTEMPT_LIMIT: u32 = 120;
 
 const ROOT: &str = "00000000-0000-7000-8000-000000000001";
 const HEADING: &str = "00000000-0000-7000-8000-000000000002";
@@ -283,38 +288,10 @@ impl TestApp {
         .await
     }
 
-    async fn insert_article(&self, author: IdentityId, slug: &str, document: &Value) -> Uuid {
-        let article = Uuid::now_v7();
-        let revision = Uuid::now_v7();
-        let mut transaction = self.pool.begin().await.unwrap();
-        sqlx::query(
-            "INSERT INTO articles (id, slug, title, head_revision_id) VALUES ($1, $2, 'Rhemon', $3)",
-        )
-        .bind(article)
-        .bind(slug)
-        .bind(revision)
-        .execute(&mut *transaction)
-        .await
-        .unwrap();
-        sqlx::query(
-            "INSERT INTO article_revisions
-                 (id, article_id, author_identity_id, summary, schema_version, document)
-             VALUES ($1, $2, $3, '', 1, $4)",
-        )
-        .bind(revision)
-        .bind(article)
-        .bind(author)
-        .bind(document)
-        .execute(&mut *transaction)
-        .await
-        .unwrap();
-        transaction.commit().await.unwrap();
-        revision
-    }
-
     async fn create_article(&self, session: &Session, slug: &str) -> ApiResponse {
         let body = json!({
             "slug": slug,
+            "language": "en",
             "summary": "Create article",
             "document": document("Rhemon", "First version.")
         });
@@ -331,6 +308,7 @@ async fn creates_articles_authored_by_the_session_user(pool: PgPool) {
     let john = app.sign_in("john").await;
     let body = json!({
         "slug": "rhemon",
+        "language": "en",
         "summary": "Create article",
         "document": document("Rhemon", "First version."),
         "author": { "id": john.user_id.as_uuid(), "username": "john" },
@@ -372,7 +350,7 @@ async fn publishes_revisions_on_the_current_head(pool: PgPool) {
 
     let response = app
         .post(
-            "/api/v1/articles/rhemon/revisions",
+            "/api/v1/articles/en:rhemon/revisions",
             &jane,
             &json!({
                 "base_revision_id": base,
@@ -415,7 +393,7 @@ async fn rejects_stale_base_revisions_with_the_current_head(pool: PgPool) {
     };
     let first = app
         .post(
-            "/api/v1/articles/rhemon/revisions",
+            "/api/v1/articles/en:rhemon/revisions",
             &jane,
             &publish("First."),
         )
@@ -424,7 +402,7 @@ async fn rejects_stale_base_revisions_with_the_current_head(pool: PgPool) {
 
     let stale = app
         .post(
-            "/api/v1/articles/rhemon/revisions",
+            "/api/v1/articles/en:rhemon/revisions",
             &jane,
             &publish("Second."),
         )
@@ -448,7 +426,7 @@ async fn rejects_taken_slugs(pool: PgPool) {
         .post(
             "/api/v1/articles",
             &jane,
-            &json!({ "slug": "rhemon", "summary": "", "document": document("Other", "Text.") }),
+            &json!({ "slug": "rhemon", "language": "en", "summary": "", "document": document("Other", "Text.") }),
         )
         .await;
 
@@ -464,7 +442,7 @@ async fn requires_a_session_and_its_csrf_token(pool: PgPool) {
     let body = json!({ "slug": "other", "summary": "", "document": document("Other", "Text.") })
         .to_string();
 
-    for path in ["/api/v1/articles", "/api/v1/articles/rhemon/revisions"] {
+    for path in ["/api/v1/articles", "/api/v1/articles/en:rhemon/revisions"] {
         let anonymous = app
             .send_raw(Method::POST, path, None, None, Some(body.clone()))
             .await;
@@ -516,13 +494,13 @@ async fn rejects_invalid_requests_with_stable_codes(pool: PgPool) {
             None,
         ),
         (
-            json!({ "slug": "random", "summary": "", "document": valid }),
-            "invalid_slug",
+            json!({ "slug": "rhemon", "document": valid }),
+            "language_required",
             None,
         ),
         (
-            json!({ "slug": "pt-br", "summary": "", "document": valid }),
-            "invalid_slug",
+            json!({ "slug": "rhemon", "language": "und", "document": valid }),
+            "language_required",
             None,
         ),
         (
@@ -536,22 +514,22 @@ async fn rejects_invalid_requests_with_stable_codes(pool: PgPool) {
             None,
         ),
         (
-            json!({ "slug": "rhemon", "summary": "Line\nbreak", "document": valid }),
+            json!({ "slug": "rhemon", "language": "en", "summary": "Line\nbreak", "document": valid }),
             "invalid_summary",
             None,
         ),
         (
-            json!({ "slug": "rhemon", "document": { "schema": 1 } }),
+            json!({ "slug": "rhemon", "language": "en", "document": { "schema": 1 } }),
             "invalid_document",
             None,
         ),
         (
-            json!({ "slug": "rhemon", "document": blank_heading }),
+            json!({ "slug": "rhemon", "language": "en", "document": blank_heading }),
             "invalid_text",
             Some(HEADING),
         ),
         (
-            json!({ "slug": "rhemon", "document": widget }),
+            json!({ "slug": "rhemon", "language": "en", "document": widget }),
             "unknown_content",
             Some(WIDGET),
         ),
@@ -611,7 +589,7 @@ async fn rejects_revisions_of_missing_articles(pool: PgPool) {
     });
 
     let response = app
-        .post("/api/v1/articles/missing/revisions", &jane, &body)
+        .post("/api/v1/articles/en:missing/revisions", &jane, &body)
         .await;
 
     assert_eq!(response.status, StatusCode::NOT_FOUND);
@@ -655,11 +633,11 @@ async fn rate_limits_writes_before_reading_the_request_body(pool: PgPool) {
         "document": document("Rhemon", "Second version.")
     });
     let published = app
-        .post("/api/v1/articles/rhemon/revisions", &jane, &revision)
+        .post("/api/v1/articles/en:rhemon/revisions", &jane, &revision)
         .await;
     assert_eq!(published.status, StatusCode::CREATED, "{}", published.body);
     let limited = app
-        .post("/api/v1/articles/rhemon/revisions", &jane, &invalid)
+        .post("/api/v1/articles/en:rhemon/revisions", &jane, &invalid)
         .await;
     assert_eq!(limited.status, StatusCode::TOO_MANY_REQUESTS);
     assert_eq!(limited.error_code(), "rate_limited");
@@ -673,22 +651,26 @@ async fn creates_articles_in_their_language(pool: PgPool) {
     let app = TestApp::new(pool);
     let jane = app.sign_in("jane").await;
     for (slug, language, expected) in [
-        ("without", None, "und"),
-        ("german", Some("de"), "de"),
-        ("austrian", Some("DE-at"), "de-AT"),
-        ("undetermined", Some("und"), "und"),
+        ("german", "de", "de"),
+        ("austrian", "DE-at", "de-AT"),
+        ("random", "en", "en"),
+        ("pt-br", "pt-BR", "pt-BR"),
     ] {
-        let mut body = json!({ "slug": slug, "document": document("Rhemon", "Text.") });
-        if let Some(language) = language {
-            body["language"] = json!(language);
-        }
+        let body = json!({
+            "slug": slug,
+            "language": language,
+            "document": document("Rhemon", "Text.")
+        });
         let response = app.post("/api/v1/articles", &jane, &body).await;
         assert_eq!(response.status, StatusCode::CREATED, "{}", response.body);
         assert_eq!(response.body["language"], expected);
     }
 
-    let changes = app.get("/api/v1/articles/german/language-changes").await;
-    assert_eq!(changes.body, json!({ "changes": [], "next_cursor": null }));
+    let changes = app.get("/api/v1/articles/de:german/language-changes").await;
+    assert_eq!(changes.body["language"], "de");
+    assert_eq!(changes.body["slug"], "german");
+    assert_eq!(changes.body["changes"], json!([]));
+    assert_eq!(changes.body["next_cursor"], Value::Null);
 }
 
 #[sqlx::test(migrations = "../migrations")]
@@ -700,7 +682,7 @@ async fn rejects_languages_in_revisions(pool: PgPool) {
     for language in [json!("de"), json!("und"), Value::Null] {
         let response = app
             .post(
-                "/api/v1/articles/rhemon/revisions",
+                "/api/v1/articles/en:rhemon/revisions",
                 &jane,
                 &json!({
                     "base_revision_id": created.body["revision"]["id"],
@@ -712,7 +694,7 @@ async fn rejects_languages_in_revisions(pool: PgPool) {
         assert_eq!(response.status, StatusCode::BAD_REQUEST, "{language}");
         assert_eq!(response.error_code(), "invalid_request_body");
     }
-    let current = app.get("/api/v1/articles/rhemon").await;
+    let current = app.get("/api/v1/articles/en:rhemon").await;
     assert_eq!(current.body, created.body);
 }
 
@@ -722,8 +704,8 @@ async fn changes_the_language_of_articles_of_other_accounts(pool: PgPool) {
     let jane = app.sign_in("jane").await;
     let john = app.sign_in("john").await;
     let created = app.create_article(&jane, "rhemon").await;
-    let path = "/api/v1/articles/rhemon/language";
-    let german = json!({ "language": "DE", "expected_language": "und" });
+    let path = "/api/v1/articles/en:rhemon/language";
+    let german = json!({ "language": "DE", "expected_language": "en" });
 
     for (session, csrf_token, status, code) in [
         (None, None, StatusCode::UNAUTHORIZED, "unauthenticated"),
@@ -772,11 +754,11 @@ async fn rejects_invalid_language_changes_with_stable_codes(pool: PgPool) {
     let app = TestApp::new(pool);
     let jane = app.sign_in("jane").await;
     app.create_article(&jane, "rhemon").await;
-    let path = "/api/v1/articles/rhemon/language";
+    let path = "/api/v1/articles/en:rhemon/language";
     app.put(
         path,
         &jane,
-        &json!({ "language": "de", "expected_language": "und" }),
+        &json!({ "language": "de", "expected_language": "en" }),
     )
     .await;
 
@@ -786,7 +768,7 @@ async fn rejects_invalid_language_changes_with_stable_codes(pool: PgPool) {
             "invalid_language",
         ),
         (
-            json!({ "language": "en", "expected_language": "xx" }),
+            json!({ "language": "fr", "expected_language": "xx" }),
             "invalid_language",
         ),
         (
@@ -803,7 +785,7 @@ async fn rejects_invalid_language_changes_with_stable_codes(pool: PgPool) {
         assert_eq!(rejected.status, StatusCode::BAD_REQUEST, "{body}");
         assert_eq!(rejected.error_code(), code, "{body}");
     }
-    let outdated = json!({ "language": "en", "expected_language": "und" });
+    let outdated = json!({ "language": "fr", "expected_language": "en" });
     let conflict = app.put(path, &jane, &outdated).await;
     assert_eq!(conflict.status, StatusCode::CONFLICT);
     assert_eq!(conflict.error_code(), "language_conflict");
@@ -812,23 +794,23 @@ async fn rejects_invalid_language_changes_with_stable_codes(pool: PgPool) {
         json!({ "current_language": "de" })
     );
     let missing = app
-        .put("/api/v1/articles/missing/language", &jane, &outdated)
+        .put("/api/v1/articles/en:missing/language", &jane, &outdated)
         .await;
     assert_eq!(missing.status, StatusCode::NOT_FOUND);
-    let current = app.get("/api/v1/articles/rhemon").await;
+    let current = app.get("/api/v1/articles/en:rhemon").await;
     assert_eq!(current.body["language"], "de");
 }
 
 #[sqlx::test(migrations = "../migrations")]
-async fn limits_language_changes_per_account(pool: PgPool) {
+async fn limits_attempts_to_change_addresses_per_account(pool: PgPool) {
     let app = TestApp::new(pool);
     let jane = app.sign_in("jane").await;
     let john = app.sign_in("john").await;
     app.create_article(&jane, "rhemon").await;
-    let path = "/api/v1/articles/rhemon/language";
-    let german = json!({ "language": "de", "expected_language": "und" });
+    let path = "/api/v1/articles/en:rhemon/language";
+    let german = json!({ "language": "de", "expected_language": "en" });
 
-    for _ in 0..LANGUAGE_CHANGE_LIMIT {
+    for _ in 0..ADDRESS_CHANGE_ATTEMPT_LIMIT {
         let changed = app.put(path, &jane, &german).await;
         assert_eq!(changed.status, StatusCode::NO_CONTENT);
     }
@@ -846,10 +828,271 @@ async fn limits_language_changes_per_account(pool: PgPool) {
 }
 
 #[sqlx::test(migrations = "../migrations")]
+async fn changes_slugs_of_articles_of_other_accounts(pool: PgPool) {
+    let app = TestApp::new(pool);
+    let jane = app.sign_in("jane").await;
+    let john = app.sign_in("john").await;
+    let created = app.create_article(&jane, "rhemon").await;
+    let path = "/api/v1/articles/EN%3Arhemon/slug";
+    let renaming = json!({
+        "slug": "open-encyclopedia",
+        "expected_slug": "rhemon",
+        "expected_language": "EN",
+        "reason": "  Describe the subject "
+    });
+
+    for (session, csrf_token, status) in [
+        (None, None, StatusCode::UNAUTHORIZED),
+        (Some(&john), None, StatusCode::FORBIDDEN),
+        (
+            Some(&john),
+            Some(jane.csrf_token.as_str()),
+            StatusCode::FORBIDDEN,
+        ),
+    ] {
+        let body = Some(renaming.to_string());
+        let rejected = app
+            .send_raw(Method::PUT, path, session, csrf_token, body)
+            .await;
+        assert_eq!(rejected.status, status);
+    }
+
+    for _ in 0..2 {
+        let changed = app.put(path, &john, &renaming).await;
+        assert_eq!(changed.status, StatusCode::NO_CONTENT, "{}", changed.body);
+        assert_eq!(changed.body, Value::Null);
+    }
+    let current = app.get("/api/v1/articles/en:open-encyclopedia").await;
+    assert_eq!(current.body["id"], created.body["id"]);
+    assert_eq!(current.body["slug"], "open-encyclopedia");
+    assert_eq!(current.body["revision"], created.body["revision"]);
+    let changes = app
+        .get("/api/v1/articles/en:open-encyclopedia/address-changes")
+        .await;
+    assert_eq!(changes.body["changes"].as_array().unwrap().len(), 1);
+    let change = &changes.body["changes"][0];
+    assert_eq!(change["reason"], "Describe the subject");
+    assert_eq!(
+        change["changed_by"],
+        json!({ "id": john.user_id.as_uuid(), "username": "john" })
+    );
+}
+
+#[sqlx::test(migrations = "../migrations")]
+async fn rejects_invalid_address_changes_with_stable_codes(pool: PgPool) {
+    let app = TestApp::new(pool);
+    let jane = app.sign_in("jane").await;
+    app.create_article(&jane, "rhemon").await;
+    app.create_article(&jane, "taken").await;
+    insert_undetermined_article(
+        &app.pool,
+        Uuid::now_v7(),
+        jane.user_id,
+        "undetermined",
+        "Rhemon",
+        &document("Rhemon", "Text."),
+    )
+    .await;
+    let slug_path = "/api/v1/articles/en:rhemon/slug";
+    let language_path = "/api/v1/articles/en:rhemon/language";
+    let undetermined_path = "/api/v1/articles/undetermined/slug";
+    let renaming = |slug: &str, expected_slug: &str, expected_language: &str, reason: &str| {
+        json!({
+            "slug": slug,
+            "expected_slug": expected_slug,
+            "expected_language": expected_language,
+            "reason": reason
+        })
+    };
+    let too_long = "a".repeat(201);
+
+    for (path, body, code) in [
+        (
+            slug_path,
+            renaming("Not A Slug", "rhemon", "en", "Reason"),
+            "invalid_slug",
+        ),
+        (
+            slug_path,
+            renaming("other", "rhemon", "xx", "Reason"),
+            "invalid_language",
+        ),
+        (
+            slug_path,
+            renaming("other", "rhemon", "en", "  "),
+            "invalid_reason",
+        ),
+        (
+            slug_path,
+            renaming("other", "rhemon", "en", &too_long),
+            "invalid_reason",
+        ),
+        (
+            slug_path,
+            json!({ "slug": "other", "expected_slug": "rhemon", "expected_language": "en" }),
+            "invalid_request_body",
+        ),
+        (
+            undetermined_path,
+            renaming("other", "undetermined", "und", "Reason"),
+            "language_required",
+        ),
+        (
+            language_path,
+            json!({ "language": "de", "expected_language": "en", "slug": "other" }),
+            "invalid_request_body",
+        ),
+        (
+            language_path,
+            json!({ "language": "de", "expected_language": "en", "reason": "Reason" }),
+            "invalid_request_body",
+        ),
+    ] {
+        let rejected = app.put(path, &jane, &body).await;
+        assert_eq!(rejected.status, StatusCode::BAD_REQUEST, "{body}");
+        assert_eq!(rejected.error_code(), code, "{body}");
+    }
+    for (expected_slug, expected_language, code, details) in [
+        (
+            "outdated",
+            "de",
+            "language_conflict",
+            json!({ "current_language": "en" }),
+        ),
+        (
+            "outdated",
+            "en",
+            "slug_conflict",
+            json!({ "current_slug": "rhemon" }),
+        ),
+        ("rhemon", "en", "slug_taken", Value::Null),
+    ] {
+        let body = renaming("taken", expected_slug, expected_language, "Reason");
+        let rejected = app.put(slug_path, &jane, &body).await;
+        assert_eq!(rejected.status, StatusCode::CONFLICT, "{body}");
+        assert_eq!(rejected.error_code(), code, "{body}");
+        assert_eq!(rejected.body["error"]["details"], details, "{body}");
+    }
+    let missing = app
+        .put(
+            "/api/v1/articles/en:missing/slug",
+            &jane,
+            &renaming("other", "missing", "en", "Reason"),
+        )
+        .await;
+    assert_eq!(missing.status, StatusCode::NOT_FOUND);
+
+    let changes = app.get("/api/v1/articles/en:rhemon/address-changes").await;
+    assert_eq!(changes.body["changes"], json!([]));
+}
+
+#[sqlx::test(migrations = "../migrations")]
+async fn changes_language_and_slug_in_one_request(pool: PgPool) {
+    let app = TestApp::new(pool);
+    let jane = app.sign_in("jane").await;
+    app.create_article(&jane, "munich").await;
+
+    let changed = app
+        .put(
+            "/api/v1/articles/en:munich/language",
+            &jane,
+            &json!({
+                "language": "de",
+                "expected_language": "en",
+                "slug": "muenchen",
+                "expected_slug": "munich",
+                "reason": "German article"
+            }),
+        )
+        .await;
+
+    assert_eq!(changed.status, StatusCode::NO_CONTENT, "{}", changed.body);
+    let current = app.get("/api/v1/articles/en:munich").await;
+    assert_eq!(current.body["language"], "de");
+    assert_eq!(current.body["slug"], "muenchen");
+    let unclaimed = app.get("/api/v1/articles/de:munich").await;
+    assert_eq!(unclaimed.status, StatusCode::NOT_FOUND);
+}
+
+#[sqlx::test(migrations = "../migrations")]
+async fn reports_the_remaining_time_of_the_account_limit(pool: PgPool) {
+    let app = TestApp::new(pool);
+    let jane = app.sign_in("jane").await;
+    app.create_article(&jane, "rhemon").await;
+    let path = "/api/v1/articles/en:rhemon/slug";
+    let rename = |from: &str, to: &str| {
+        json!({
+            "slug": to,
+            "expected_slug": from,
+            "expected_language": "en",
+            "reason": "Reason"
+        })
+    };
+    let (mut current, mut next) = ("rhemon", "encyclopedia");
+    for _ in 0..ADDRESS_CHANGES_PER_ACCOUNT {
+        let changed = app.put(path, &jane, &rename(current, next)).await;
+        assert_eq!(changed.status, StatusCode::NO_CONTENT, "{}", changed.body);
+        (current, next) = (next, current);
+    }
+
+    let limited = app.put(path, &jane, &rename(current, next)).await;
+    assert_eq!(limited.status, StatusCode::TOO_MANY_REQUESTS);
+    assert_eq!(limited.error_code(), "rate_limited");
+    let retry_after: u64 = limited.headers[RETRY_AFTER]
+        .to_str()
+        .unwrap()
+        .parse()
+        .unwrap();
+    assert!((82_800..=86_400).contains(&retry_after));
+    let unchanged = app.put(path, &jane, &rename(current, current)).await;
+    assert_eq!(unchanged.status, StatusCode::NO_CONTENT);
+}
+
+#[sqlx::test(migrations = "../migrations")]
+async fn distinguishes_the_article_limit_from_the_account_limit(pool: PgPool) {
+    let app = TestApp::new(pool);
+    let jane = app.sign_in("jane").await;
+    app.create_article(&jane, "rhemon").await;
+    let path = "/api/v1/articles/en:rhemon/slug";
+    let rename = |from: String, to: String| {
+        json!({
+            "slug": to,
+            "expected_slug": from,
+            "expected_language": "en",
+            "reason": "Reason"
+        })
+    };
+    let mut current = "rhemon".to_owned();
+    for number in 0..ADDRESS_CLAIMS_PER_ARTICLE {
+        let next = format!("rhemon-{number}");
+        let changed = app.put(path, &jane, &rename(current, next.clone())).await;
+        assert_eq!(changed.status, StatusCode::NO_CONTENT, "{}", changed.body);
+        current = next;
+    }
+
+    let limited = app
+        .put(path, &jane, &rename(current.clone(), "another".to_owned()))
+        .await;
+    assert_eq!(limited.status, StatusCode::TOO_MANY_REQUESTS);
+    assert_eq!(limited.error_code(), "article_address_limit");
+    let retry_after: u64 = limited.headers[RETRY_AFTER]
+        .to_str()
+        .unwrap()
+        .parse()
+        .unwrap();
+    assert!((82_800..=86_400).contains(&retry_after));
+
+    let returned = app
+        .put(path, &jane, &rename(current, "rhemon".to_owned()))
+        .await;
+    assert_eq!(returned.status, StatusCode::NO_CONTENT, "{}", returned.body);
+}
+
+#[sqlx::test(migrations = "../migrations")]
 async fn limits_the_height_of_free_layouts_when_creating_articles(pool: PgPool) {
     let app = TestApp::new(pool);
     let jane = app.sign_in("jane").await;
-    let create = |slug: &'static str, document: Value| json!({ "slug": slug, "summary": "", "document": document });
+    let create = |slug: &'static str, document: Value| json!({ "slug": slug, "language": "en", "summary": "", "document": document });
 
     let at_limit = app
         .post(
@@ -895,9 +1138,15 @@ async fn limits_the_height_of_free_layouts_when_creating_articles(pool: PgPool) 
 async fn lets_taller_existing_articles_shrink_but_not_grow(pool: PgPool) {
     let app = TestApp::new(pool);
     let jane = app.sign_in("jane").await;
-    let existing = app
-        .insert_article(jane.user_id, "tall", &free_document(60_000, 70_000))
-        .await;
+    let existing = insert_undetermined_article(
+        &app.pool,
+        Uuid::now_v7(),
+        jane.user_id,
+        "tall",
+        "Rhemon",
+        &free_document(60_000, 70_000),
+    )
+    .await;
     let mut base = json!(existing);
 
     for (compact, wide) in [(60_000, 70_000), (55_000, 52_000)] {

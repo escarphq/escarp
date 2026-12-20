@@ -44,6 +44,12 @@ pub enum ApiError {
     RequestTimeout,
     #[error("too many requests, try again later")]
     RateLimited { retry_after: Duration },
+    #[error("{message}")]
+    LimitReached {
+        code: &'static str,
+        message: String,
+        retry_after: Duration,
+    },
     #[error("the service is busy, try again later")]
     ServiceBusy { retry_after: Duration },
     #[error("{message}")]
@@ -141,7 +147,7 @@ impl ApiError {
             Self::PayloadTooLarge => StatusCode::PAYLOAD_TOO_LARGE,
             Self::UnsupportedMediaType { .. } => StatusCode::UNSUPPORTED_MEDIA_TYPE,
             Self::RequestTimeout => StatusCode::REQUEST_TIMEOUT,
-            Self::RateLimited { .. } => StatusCode::TOO_MANY_REQUESTS,
+            Self::RateLimited { .. } | Self::LimitReached { .. } => StatusCode::TOO_MANY_REQUESTS,
             Self::ServiceBusy { .. } | Self::ServiceUnavailable { .. } => {
                 StatusCode::SERVICE_UNAVAILABLE
             }
@@ -159,6 +165,7 @@ impl ApiError {
             | Self::Conflict { code, .. }
             | Self::Gone { code, .. }
             | Self::UnsupportedMediaType { code, .. }
+            | Self::LimitReached { code, .. }
             | Self::ServiceUnavailable { code, .. } => code,
             Self::PayloadTooLarge => "request_body_too_large",
             Self::RequestTimeout => "request_timeout",
@@ -194,9 +201,9 @@ impl IntoResponse for ApiError {
         }
 
         let retry_after = match &self {
-            Self::RateLimited { retry_after } | Self::ServiceBusy { retry_after } => {
-                Some(retry_after_seconds(*retry_after))
-            }
+            Self::RateLimited { retry_after }
+            | Self::LimitReached { retry_after, .. }
+            | Self::ServiceBusy { retry_after } => Some(retry_after_seconds(*retry_after)),
             Self::ServiceUnavailable { retry_after, .. } => retry_after.map(retry_after_seconds),
             _ => None,
         };

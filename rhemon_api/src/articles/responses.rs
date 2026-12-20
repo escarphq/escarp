@@ -64,6 +64,8 @@ impl<'a> From<&'a ArticleRevision> for ArticleResponse<'a> {
 
 #[derive(Serialize)]
 pub(super) struct RevisionListResponse<'a> {
+    id: ArticleId,
+    slug: &'a str,
     head_revision_id: RevisionId,
     language: ContentLanguage,
     title: &'a str,
@@ -74,6 +76,8 @@ pub(super) struct RevisionListResponse<'a> {
 impl<'a> From<&'a RevisionPage> for RevisionListResponse<'a> {
     fn from(page: &'a RevisionPage) -> Self {
         Self {
+            id: page.article_id,
+            slug: &page.slug,
             head_revision_id: page.head_revision_id,
             language: page.language,
             title: &page.title,
