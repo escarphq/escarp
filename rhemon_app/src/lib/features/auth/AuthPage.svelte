@@ -68,6 +68,7 @@
 	h1 {
 		font-size: var(--font-size-3xl);
 		letter-spacing: var(--letter-spacing-tight);
+		overflow-wrap: anywhere;
 	}
 
 	h1:focus {
