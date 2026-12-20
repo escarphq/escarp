@@ -37,7 +37,7 @@
 		onclick={menu.toggle}
 		onkeydown={menu.handleTriggerKeydown}
 	>
-		<DefaultAvatar username={account.username} displayName={account.displayName} />
+		<DefaultAvatar color={account.defaultAvatarColor} />
 		<span class="username">{account.username}</span>
 		<ChevronDown class="chevron" aria-hidden="true" />
 	</button>

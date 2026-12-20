@@ -25,8 +25,7 @@
 
 <header class="profile-header">
 	<Avatar
-		username={profile.username}
-		displayName={profile.displayName}
+		defaultColor={profile.defaultAvatarColor}
 		variants={profile.avatar?.variants ?? []}
 		size="profile"
 	/>
