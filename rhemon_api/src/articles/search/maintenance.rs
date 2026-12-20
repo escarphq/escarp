@@ -21,8 +21,6 @@ const ARTICLES_PER_BATCH: i64 = 500;
 const LEASE: Duration = Duration::from_secs(60);
 const RETIRED_INDEX_GRACE_PERIOD: Duration = Duration::from_secs(600);
 const MAX_FAILED_BUILD_STEPS: i32 = 5;
-const FIRST_REPLACEMENT_DELAY: Duration = Duration::from_secs(60);
-const LONGEST_REPLACEMENT_DELAY: Duration = Duration::from_secs(6 * 3600);
 
 struct OtherHistory {
     highest_version: i64,
@@ -77,6 +75,16 @@ pub async fn maintain_search_index(
         index_repository::retire_active_index(db, &active.handle.name).await?;
         return Ok(true);
     }
+    if !engine.owns(&newest.handle)
+        && engine.supports(&newest.handle)
+        && newest.is_in_recent_use
+    {
+        tracing::warn!(
+            index = newest.handle.name,
+            "a server with another index prefix manages the search index"
+        );
+        return Ok(false);
+    }
     if !engine.is_current(&newest.handle) {
         return replace_index(db, engine, newest, active).await;
     }
@@ -102,13 +110,16 @@ async fn delete_retired_indexes(
 ) -> Result<(), SearchIndexingError> {
     let indexes = index_repository::list_deletable_indexes(db, RETIRED_INDEX_GRACE_PERIOD).await?;
     for index in indexes {
-        if engine.owns(&index)
-            && let Err(error) = engine.delete_index(&index.name).await
-        {
-            tracing::warn!(%error, index = index.name, "failed to delete a retired search index");
+        let name = &index.handle.name;
+        if engine.owns(&index.handle) {
+            if let Err(error) = engine.delete_index(name).await {
+                tracing::warn!(%error, index = name, "failed to delete a retired search index");
+                continue;
+            }
+        } else if !index.is_abandoned {
             continue;
         }
-        index_repository::forget_index(db, &index.name).await?;
+        index_repository::forget_index(db, name).await?;
     }
     Ok(())
 }
@@ -142,7 +153,7 @@ async fn find_other_history(
 ) -> Result<Option<OtherHistory>, SearchIndexingError> {
     let mut highest_versions = Vec::new();
     for (position, index) in indexes.iter().enumerate() {
-        if !engine.supports(&index.handle) || !engine.owns(&index.handle) {
+        if !engine.supports(&index.handle) {
             continue;
         }
         match engine.find_highest_version(&index.handle.name).await {
@@ -176,6 +187,7 @@ async fn leave_other_history(
     tracing::warn!("the search index contains changes that the database does not know");
     repository::skip_search_versions(db, history.highest_version).await?;
     if let Some(newest) = indexes.first()
+        && engine.owns(&newest.handle)
         && !engine.is_newer(&newest.handle)
         && (history.includes_newest || !newest.is_building)
     {
@@ -207,12 +219,7 @@ async fn start_or_postpone_index(
         Ok(()) => Ok(true),
         Err(SearchIndexingError::Engine(error)) if active.is_some() => {
             tracing::error!(%error, "a new search index is postponed; the current one stays active");
-            index_repository::postpone_replacement(
-                db,
-                FIRST_REPLACEMENT_DELAY,
-                LONGEST_REPLACEMENT_DELAY,
-            )
-            .await?;
+            index_repository::postpone_replacement(db).await?;
             Ok(false)
         }
         Err(error) => Err(error),
@@ -360,19 +367,13 @@ async fn finish_build(
                 articles = count,
                 "the new search index would hide articles; the current one stays active"
             );
-            index_repository::postpone_index_build(
-                db,
-                build,
-                FIRST_REPLACEMENT_DELAY,
-                LONGEST_REPLACEMENT_DELAY,
-            )
-            .await?;
+            index_repository::postpone_index_build(db, build).await?;
             return Ok(false);
         }
         Verification::Incomplete => {
             tracing::error!(index = name, "the new search index stays incomplete");
             if active.is_some() {
-                discard_build(db, build).await?;
+                index_repository::discard_index_build(db, build).await?;
                 return Ok(true);
             }
             Vec::new()
@@ -385,7 +386,7 @@ async fn finish_build(
             "the new search index does not find its articles"
         );
         if active.is_some() {
-            discard_build(db, build).await?;
+            index_repository::discard_index_build(db, build).await?;
             return Ok(true);
         }
     }
@@ -402,7 +403,7 @@ async fn restart_build(
     active: Option<&SearchIndexRow>,
 ) -> Result<bool, SearchIndexingError> {
     if let Err(error) = start_new_index(db, engine, Some(build), active).await {
-        discard_build(db, build).await?;
+        index_repository::discard_index_build(db, build).await?;
         return Err(error);
     }
     Ok(true)
@@ -437,16 +438,6 @@ async fn handle_failed_step(
         index = build.handle.name,
         "the new search index is given up; the current one stays active"
     );
-    discard_build(db, build).await?;
+    index_repository::discard_index_build(db, build).await?;
     Ok(true)
-}
-
-async fn discard_build(db: &PgPool, build: &SearchIndexRow) -> Result<(), sqlx::Error> {
-    index_repository::discard_index_build(
-        db,
-        build,
-        FIRST_REPLACEMENT_DELAY,
-        LONGEST_REPLACEMENT_DELAY,
-    )
-    .await
 }

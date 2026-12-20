@@ -3,7 +3,7 @@
 use std::{collections::HashSet, time::Duration};
 
 use futures_util::TryStreamExt;
-use sqlx::{AssertSqlSafe, PgPool};
+use sqlx::PgPool;
 use uuid::Uuid;
 
 use super::{engine::IndexHandle, index_repository};
@@ -241,6 +241,9 @@ pub(super) async fn find_last_search_version(db: &PgPool) -> Result<i64, sqlx::E
 
 pub(super) async fn skip_search_versions(db: &PgPool, version: i64) -> Result<(), sqlx::Error> {
     let mut transaction = db.begin().await?;
+    sqlx::query("SET LOCAL lock_timeout = '5s'")
+        .execute(&mut *transaction)
+        .await?;
     sqlx::query("LOCK TABLE articles, article_search_outbox IN EXCLUSIVE MODE")
         .execute(&mut *transaction)
         .await?;
@@ -250,12 +253,10 @@ pub(super) async fn skip_search_versions(db: &PgPool, version: i64) -> Result<()
     if last_version >= version {
         return Ok(());
     }
-    let next_version = version.saturating_add(1);
-    sqlx::query(AssertSqlSafe(format!(
-        "ALTER SEQUENCE article_search_version_seq RESTART WITH {next_version}"
-    )))
-    .execute(&mut *transaction)
-    .await?;
+    sqlx::query("SELECT setval('article_search_version_seq', $1)")
+        .bind(version)
+        .execute(&mut *transaction)
+        .await?;
     sqlx::query(
         "UPDATE articles
          SET search_version = 0
