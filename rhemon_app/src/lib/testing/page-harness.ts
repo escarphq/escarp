@@ -18,6 +18,7 @@ export const VIEWPORTS: { breakpoint: Breakpoint; width: number }[] = [
 	{ breakpoint: 'wide', width: 1280 }
 ];
 export const ACCOUNT_NAME = 'ada';
+export const TEST_AVATAR_COLOR = 5;
 
 const INITIAL_VIEWPORT_HEIGHT = 600;
 const CHANNELS_PER_PIXEL = 4;
@@ -42,7 +43,8 @@ export function signInAs(username: string): void {
 				account: {
 					id: '0198f2d0-0000-7000-8000-000000000030',
 					username,
-					display_name: 'Ada'
+					display_name: 'Ada',
+					default_avatar_color: TEST_AVATAR_COLOR
 				}
 			})
 		)

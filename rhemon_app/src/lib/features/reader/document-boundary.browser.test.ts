@@ -98,6 +98,7 @@ function createProfile(): PublicProfile {
 		username: ACCOUNT_NAME,
 		displayName: 'Ada',
 		biography: 'Collects shapes.',
+		defaultAvatarColor: 0,
 		avatar: null,
 		registeredAt: '2026-12-01T12:00:00Z',
 		badges: [

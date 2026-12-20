@@ -31,6 +31,7 @@ const PROFILE: PublicProfile = {
 	displayName: 'Ada',
 	biography: 'Collects shapes.',
 	avatar: null,
+	defaultAvatarColor: 0,
 	registeredAt: '2026-12-01T12:00:00Z',
 	badges: []
 };

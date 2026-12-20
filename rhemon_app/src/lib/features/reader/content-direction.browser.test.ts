@@ -85,6 +85,7 @@ async function openProfile(width: number, language: string): Promise<void> {
 				username: ACCOUNT_NAME,
 				displayName: 'Ada',
 				biography: '',
+				defaultAvatarColor: 0,
 				avatar: null,
 				registeredAt: '2026-12-01T12:00:00Z',
 				badges: []

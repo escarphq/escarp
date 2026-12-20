@@ -28,10 +28,7 @@
 {:else if session.status === 'signed-in' && session.account}
 	<div class="account-links list">
 		<p class="identity">
-			<DefaultAvatar
-				username={session.account.username}
-				displayName={session.account.displayName}
-			/>
+			<DefaultAvatar color={session.account.defaultAvatarColor} />
 			<span class="names">
 				<span class="display-name">{session.account.displayName}</span>
 				<span class="handle">@{session.account.username}</span>

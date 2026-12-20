@@ -15,6 +15,7 @@ import { readBadgeSummary, type BadgeSummary } from '#lib/features/badges/types.
 import { readContentLanguage } from '#lib/features/documents/content-language.ts';
 import type { ArticleDocument, AssetId } from '#lib/features/documents/types.ts';
 import { readCredit, readVariants, type MediaVariant } from '#lib/features/media/api.ts';
+import { readDefaultAvatarColor } from './avatar.ts';
 
 export interface ProfileAvatar {
 	mediaId: AssetId;
@@ -26,6 +27,7 @@ export interface PublicProfile {
 	username: string;
 	displayName: string;
 	biography: string;
+	defaultAvatarColor: number;
 	avatar: ProfileAvatar | null;
 	registeredAt: string;
 	badges: readonly BadgeSummary[];
@@ -107,6 +109,7 @@ function readPublicProfile(body: unknown): PublicProfile | null {
 		username,
 		displayName,
 		biography,
+		defaultAvatarColor: readDefaultAvatarColor(body.user.default_avatar_color),
 		avatar: readProfileAvatar(body.user.avatar) ?? null,
 		registeredAt,
 		badges: body.user.badges.map(readBadgeSummary).filter((badge) => badge !== null)

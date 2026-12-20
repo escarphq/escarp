@@ -21,8 +21,18 @@ import type {
 import type { DocumentLease, LeaseHandlers } from './document-lease.ts';
 import { ownsLocalDraft, type LocalDraft, type LocalDrafts } from './local-drafts.ts';
 
-export const ADA: Account = { id: 'account-ada', username: 'ada', displayName: 'Ada' };
-export const BEN: Account = { id: 'account-ben', username: 'ben', displayName: 'Ben' };
+export const ADA: Account = {
+	id: 'account-ada',
+	username: 'ada',
+	displayName: 'Ada',
+	defaultAvatarColor: 0
+};
+export const BEN: Account = {
+	id: 'account-ben',
+	username: 'ben',
+	displayName: 'Ben',
+	defaultAvatarColor: 1
+};
 
 interface StoredDraft {
 	owner: string;

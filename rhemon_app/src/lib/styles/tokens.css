@@ -26,6 +26,16 @@
 :root {
 	color-scheme: light dark;
 
+	--color-avatar-0: #c44e26;
+	--color-avatar-1: #9a6a00;
+	--color-avatar-2: #587e25;
+	--color-avatar-3: #008459;
+	--color-avatar-4: #02808a;
+	--color-avatar-5: #3076b9;
+	--color-avatar-6: #7967b9;
+	--color-avatar-7: #ad5682;
+	--color-on-avatar: #ffffff;
+
 	--font-family-sans:
 		'Radio Canada Big', system-ui, -apple-system, 'Segoe UI', Roboto, 'Helvetica Neue', Arial,
 		sans-serif;
