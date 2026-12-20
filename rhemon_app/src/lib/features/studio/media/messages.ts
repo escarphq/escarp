@@ -23,7 +23,7 @@ const MESSAGES: Readonly<Record<string, string>> = {
 	media_license_required: 'Choose a license first.',
 	media_attribution_required:
 		'The license requires more information about the origin of the image.',
-	media_in_use: 'The image is still used in drafts.',
+	media_in_use: 'The image is still used in your drafts or your private profile page.',
 	invalid_search: 'Use at most 100 characters.',
 	not_found: 'The image does not exist any longer.'
 };

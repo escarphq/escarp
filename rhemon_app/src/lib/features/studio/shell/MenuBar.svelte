@@ -25,12 +25,24 @@
 
 	const menus = createMenus(session, {
 		newArticle: () => void goto(resolve('/studio/drafts/new')),
+		editProfile: session.profile ? undefined : () => void goto(resolve('/studio/drafts/profile')),
 		get viewPublished() {
+			if (session.profile) {
+				const { published, account } = session.profile;
+				if (published?.visibility !== 'public') return undefined;
+				const path = resolve('/@[username]', { username: account.username });
+				return () => void window.open(path, '_blank', 'noopener');
+			}
 			const slug = session.articleReference;
 			if (slug === undefined) return undefined;
 			return () => void window.open(resolve('/articles/[slug]', { slug }), '_blank', 'noopener');
 		},
 		exitStudio: () => {
+			if (session.profile) {
+				const { username } = session.profile.account;
+				void goto(resolve('/@[username]', { username }));
+				return;
+			}
 			const slug = session.articleReference;
 			void goto(slug === undefined ? resolve('/') : resolve('/articles/[slug]', { slug }));
 		}
@@ -172,7 +184,7 @@
 			{@attach tooltip({
 				label: 'Reader preview',
 				shortcut: commands.shortcut('toggle-reader-preview'),
-				detail: 'Shows the article as readers see it, without editing chrome.'
+				detail: 'Shows the page as readers see it, without editing chrome.'
 			})}
 			onclick={() => commands.run('toggle-reader-preview')}
 		>

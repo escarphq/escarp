@@ -56,6 +56,7 @@ function historyLabel(prefix: string, label: string | undefined): string {
 
 export interface MenuNavigation {
 	newArticle: () => void;
+	editProfile: (() => void) | undefined;
 	viewPublished: (() => void) | undefined;
 	exitStudio: () => void;
 }
@@ -71,13 +72,25 @@ export function createMenus(session: StudioSession, navigation: MenuNavigation):
 			label: 'File',
 			entries: (): MenuEntry[] => [
 				{ kind: 'action', id: 'new-article', label: 'New article', run: navigation.newArticle },
+				...(navigation.editProfile
+					? [
+							{
+								kind: 'action' as const,
+								id: 'edit-profile',
+								label: 'Edit profile page',
+								run: navigation.editProfile
+							}
+						]
+					: []),
 				entry('open-article', 'Open…'),
 				{
 					kind: 'action',
 					id: 'view-published',
-					label: 'View published article',
+					label: session.profile ? 'View profile' : 'View published article',
 					disabled: navigation.viewPublished === undefined,
-					reason: navigation.viewPublished ? undefined : 'This article is not published yet.',
+					reason: navigation.viewPublished
+						? undefined
+						: `This ${session.profile ? 'page' : 'article'} is not public.`,
 					run: () => navigation.viewPublished?.()
 				},
 				separator('file-1'),

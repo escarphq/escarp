@@ -10,8 +10,14 @@ import type {
 	DraftMetadata,
 	DraftResult,
 	DraftTarget,
+	Publication,
 	SavedDraft
 } from '#lib/features/drafts/api.ts';
+import type {
+	OwnProfileDocument,
+	OwnProfileDocumentApi,
+	ProfileDocumentChange
+} from '#lib/features/profiles/own-document.ts';
 import type { DocumentLease, LeaseHandlers } from './document-lease.ts';
 import { ownsLocalDraft, type LocalDraft, type LocalDrafts } from './local-drafts.ts';
 
@@ -27,10 +33,11 @@ interface StoredDraft {
 interface Receipt {
 	version: number;
 	summary: string;
-	article: PublishedArticle;
+	publication: Publication;
 }
 
-type Operation = 'create' | 'save' | 'publish' | 'load' | 'list' | 'loadCredentials';
+type Operation =
+	'create' | 'save' | 'publish' | 'load' | 'list' | 'loadCredentials' | 'changeProfile';
 type Interruption = ApiFailure | 'lost-request' | 'lost-response' | Promise<void>;
 
 export function failWith(
@@ -46,6 +53,7 @@ export class FakeDraftServer implements DraftApi {
 	account: Account | null = ADA;
 	online = true;
 	headRevisionId = 'revision-1';
+	profile: OwnProfileDocument | null = null;
 	diagnostics: DraftDiagnostic[] = [];
 	readonly drafts = new Map<string, StoredDraft>();
 	readonly calls: Operation[] = [];
@@ -94,13 +102,18 @@ export class FakeDraftServer implements DraftApi {
 		return { kind: 'signed-in', credentials: { account, csrfToken: `csrf-${account.id}` } };
 	};
 
-	list: DraftApi['list'] = (articleId) =>
+	list: DraftApi['list'] = (filter) =>
 		this.#respond('list', () => ({
 			ok: true,
 			value: [...this.drafts.values()]
 				.filter(({ owner }) => owner === this.account?.id)
 				.map(({ draft }) => draft)
-				.filter((draft) => articleId === undefined || draft.articleId === articleId)
+				.filter((draft) => {
+					if (filter === undefined) return true;
+					return 'articleId' in filter
+						? draft.articleId === filter.articleId
+						: draft.kind === filter.kind;
+				})
 		}));
 
 	load: DraftApi['load'] = (id) =>
@@ -119,8 +132,9 @@ export class FakeDraftServer implements DraftApi {
 			const existing = [...this.drafts.values()].find(
 				(stored) =>
 					stored.owner === owner &&
-					target.kind === 'article' &&
-					stored.draft.articleId === target.articleId
+					(target.kind === 'article'
+						? stored.draft.articleId === target.articleId
+						: target.kind === 'profile' && stored.draft.kind === 'profile')
 			);
 			if (existing) {
 				const failure = failWith(409, 'draft_exists', { draft_id: existing.draft.id });
@@ -137,26 +151,76 @@ export class FakeDraftServer implements DraftApi {
 			return this.#store({ owner, draft: this.#describe(id, version + 1, target), document });
 		});
 
-	publish: DraftApi['publish'] = (csrfToken, { id, version }, summary) =>
+	publish: DraftApi['publish'] = (csrfToken, { id, version }, request) =>
 		this.#write('publish', csrfToken, () => {
+			const summary = request.kind === 'article' ? request.summary : '';
 			const receipt = this.#receipts.get(id);
 			if (receipt?.version === version && receipt.summary === summary) {
-				return { ok: true, value: receipt.article };
+				return { ok: true, value: receipt.publication };
 			}
 			const found = this.#requireVersion(id, version);
 			if ('kind' in found) return { ok: false, failure: found };
-			const { articleId, baseRevisionId } = found.draft;
-			if (articleId !== null && baseRevisionId !== this.headRevisionId) {
+			const { articleId, baseRevisionId, kind } = found.draft;
+			const currentRevisionId =
+				kind === 'profile' ? this.profile?.revisionId : articleId && this.headRevisionId;
+			if (currentRevisionId && baseRevisionId !== currentRevisionId) {
 				const failure = failWith(409, 'revision_conflict', {
-					head_revision_id: this.headRevisionId
+					head_revision_id: currentRevisionId
 				});
 				return { ok: false, failure };
 			}
 			return { ok: true, value: this.#publish(found, version, summary) };
 		});
 
-	#publish(stored: StoredDraft, version: number, summary: string): PublishedArticle {
+	readonly profileDocuments: OwnProfileDocumentApi = {
+		load: () => this.#respond('load', () => ({ ok: true, value: this.profile })),
+		setVisibility: (csrfToken, visibility) =>
+			this.#changeProfile(csrfToken, (profile) => ({ ...profile, visibility })),
+		delete: (csrfToken, revisionId) =>
+			this.#changeProfile(csrfToken, (profile) =>
+				profile.revisionId === revisionId
+					? null
+					: failWith(409, 'revision_conflict', { head_revision_id: profile.revisionId })
+			)
+	};
+
+	async #changeProfile(
+		csrfToken: string,
+		change: (profile: OwnProfileDocument) => OwnProfileDocument | ApiFailure | null
+	): Promise<ProfileDocumentChange> {
+		return this.#write('changeProfile', csrfToken, () => {
+			if (!this.profile) return { ok: false, failure: failWith(404, 'not_found') };
+			const changed = change(this.profile);
+			if (changed && 'kind' in changed) return { ok: false, failure: changed };
+			this.profile = changed;
+			return { ok: true, value: undefined };
+		});
+	}
+
+	#publish(stored: StoredDraft, version: number, summary: string): Publication {
 		const { draft, document } = stored;
+		const publication =
+			draft.kind === 'profile'
+				? this.#publishProfile(draft, document)
+				: this.#publishArticle(draft, document, summary);
+		this.published.push(document);
+		this.#receipts.set(draft.id, { version, summary, publication });
+		this.drafts.delete(draft.id);
+		return publication;
+	}
+
+	#publishProfile(draft: DraftMetadata, document: ArticleDocument): Publication {
+		this.profile = {
+			revisionId: `${draft.id}-revision`,
+			publishedAt: '2026-12-18T12:00:00Z',
+			language: draft.language ?? 'und',
+			visibility: 'public',
+			document
+		};
+		return { kind: 'profile', profile: this.profile };
+	}
+
+	#publishArticle(draft: DraftMetadata, document: ArticleDocument, summary: string): Publication {
 		this.headRevisionId = `${draft.id}-revision`;
 		const article: PublishedArticle = {
 			id: draft.articleId ?? `${draft.id}-article`,
@@ -171,20 +235,18 @@ export class FakeDraftServer implements DraftApi {
 			},
 			document
 		};
-		this.published.push(document);
-		this.#receipts.set(draft.id, { version, summary, article });
-		this.drafts.delete(draft.id);
-		return article;
+		return { kind: 'article', article };
 	}
 
 	#describe(id: string, version: number, target: DraftTarget): DraftMetadata {
-		const isArticle = target.kind === 'article';
 		return {
 			id,
+			kind: target.kind === 'profile' ? 'profile' : 'article',
 			version,
-			articleId: isArticle ? target.articleId : null,
-			baseRevisionId: isArticle ? target.baseRevisionId : null,
-			slug: isArticle ? null : target.slug,
+			articleId: target.kind === 'article' ? target.articleId : null,
+			baseRevisionId: target.kind === 'new' ? null : target.baseRevisionId,
+			slug: target.kind === 'new' ? target.slug : null,
+			language: target.kind === 'profile' ? target.language : null,
 			title: 'Granite',
 			updatedAt: '2026-12-18T11:00:00Z'
 		};
@@ -198,10 +260,14 @@ export class FakeDraftServer implements DraftApi {
 	#locate(id: string): StoredDraft | ApiFailure {
 		const receipt = this.#receipts.get(id);
 		if (receipt) {
-			return failWith(409, 'draft_published', {
-				article_id: receipt.article.id,
-				revision_id: receipt.article.revision.id
-			});
+			const { publication } = receipt;
+			return failWith(
+				409,
+				'draft_published',
+				publication.kind === 'article'
+					? { article_id: publication.article.id, revision_id: publication.article.revision.id }
+					: { revision_id: publication.profile.revisionId }
+			);
 		}
 		const stored = this.drafts.get(id);
 		return stored && stored.owner === this.account?.id ? stored : failWith(404, 'not_found');

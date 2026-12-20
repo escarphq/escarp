@@ -32,6 +32,7 @@ import type { OpenServices, StudioOpening } from '../drafts/open-document.ts';
 import { checkDocument, type Diagnostic } from '../checks/diagnostics.ts';
 import { CanvasUploads } from '../media/canvas-uploads.svelte.ts';
 import { findFigureSpot, insertFigure, type InsertionSpot } from '../media/figures.ts';
+import { ProfilePage } from '../profile/profile-page.svelte.ts';
 import { StudioMedia } from '../media/studio-media.svelte.ts';
 import type { TextEditor } from '../text/text-editor.svelte.ts';
 import { createStudioCommands } from './studio-commands.ts';
@@ -101,6 +102,7 @@ const TEXT_EDIT_LABELS = {
 
 export class StudioSession {
 	readonly article: PublishedArticle | null;
+	readonly profile: ProfilePage | null;
 	readonly sync: DraftSync;
 	readonly reopen: (takeOver?: boolean) => void;
 	readonly editor: CanvasEditor;
@@ -138,6 +140,15 @@ export class StudioSession {
 	constructor(options: StudioSessionOptions) {
 		const { opening, services } = options;
 		this.article = opening.article;
+		this.profile =
+			opening.start.target.kind === 'profile' && opening.start.account
+				? new ProfilePage({
+						account: opening.start.account,
+						published: opening.profile,
+						api: services.profileDocuments,
+						loadCredentials: () => services.api.loadCredentials()
+					})
+				: null;
 		this.reopen = options.reopen;
 		this.listDrafts = services.api.list;
 		this.editor = new CanvasEditor(opening.document);
@@ -173,6 +184,11 @@ export class StudioSession {
 		);
 	}
 
+	get language(): string | undefined {
+		const { target } = this.sync;
+		return target.kind === 'profile' ? target.language : undefined;
+	}
+
 	get articleReference(): string | undefined {
 		if (this.article) return this.article.slug;
 		return this.sync.target.kind === 'article' ? this.sync.target.articleId : undefined;
@@ -180,6 +196,7 @@ export class StudioSession {
 
 	get fileName(): string {
 		const { target } = this.sync;
+		if (target.kind === 'profile') return 'profile';
 		return this.article?.slug ?? (target.kind === 'new' ? target.slug : null) ?? 'article';
 	}
 

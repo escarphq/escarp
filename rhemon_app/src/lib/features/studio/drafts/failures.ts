@@ -2,6 +2,13 @@
 
 import type { ApiFailure } from '#lib/api/client.ts';
 
+export const ACCOUNT_CHANGED: ApiFailure = {
+	kind: 'error',
+	status: 409,
+	code: 'account_changed',
+	retryAfterSeconds: null
+};
+
 const UNSUPPORTED_CODES: ReadonlySet<string> = new Set([
 	'unsupported_schema_version',
 	'unsupported_document'

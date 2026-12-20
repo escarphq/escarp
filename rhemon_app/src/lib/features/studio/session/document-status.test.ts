@@ -14,7 +14,13 @@ const REVISION: RevisionInfo = {
 };
 
 function describeStatus(status: SyncStatus, overrides: { canBackUp?: boolean } = {}) {
-	return describeDocumentStatus({ status, revision: REVISION, canBackUp: true, ...overrides });
+	return describeDocumentStatus({
+		status,
+		revision: REVISION,
+		profile: null,
+		canBackUp: true,
+		...overrides
+	});
 }
 
 describe('describeDocumentStatus', () => {
@@ -28,6 +34,7 @@ describe('describeDocumentStatus', () => {
 		const status = describeDocumentStatus({
 			status: { kind: 'unchanged' },
 			revision: { ...REVISION, author: null },
+			profile: null,
 			canBackUp: true
 		});
 		expect(status.detail).toBe('Published revision of December 18, 2026, 10:30 UTC.');
@@ -37,9 +44,30 @@ describe('describeDocumentStatus', () => {
 		const status = describeDocumentStatus({
 			status: { kind: 'unchanged' },
 			revision: undefined,
+			profile: null,
 			canBackUp: true
 		});
 		expect(status.label).toBe('New article');
+	});
+
+	it.each([
+		{ visibility: 'public', label: 'Published' },
+		{ visibility: 'private', label: 'Private' }
+	] as const)('calls a $visibility profile page $label', ({ visibility, label }) => {
+		const published = {
+			revisionId: REVISION.id,
+			publishedAt: REVISION.createdAt,
+			language: 'en',
+			visibility,
+			document: { schema: 1, root: 'root', nodes: {}, sources: {} }
+		};
+		const status = describeDocumentStatus({
+			status: { kind: 'unchanged' },
+			revision: undefined,
+			profile: { published },
+			canBackUp: true
+		});
+		expect(status.label).toBe(label);
 	});
 
 	it('warns when unsaved changes cannot be kept in the browser', () => {

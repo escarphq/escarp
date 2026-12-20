@@ -5,6 +5,7 @@
 	import { resolve } from '$app/paths';
 	import type { ApiFailure } from '#lib/api/client.ts';
 	import { loadCurrentArticle, type PublishedArticle } from '#lib/features/articles/api.ts';
+	import type { Publication } from '#lib/features/drafts/api.ts';
 	import { hasCode } from '../drafts/failures.ts';
 	import {
 		describeDiagnostics,
@@ -26,13 +27,13 @@
 		| { kind: 'outdated'; headRevisionId: string }
 		| { kind: 'unconfirmed' }
 		| { kind: 'failed'; message: string }
-		| { kind: 'published'; article: PublishedArticle };
+		| { kind: 'published'; publication: Publication };
 
 	const SLUG_CODES = ['slug_taken', 'slug_required', 'invalid_slug'];
 	const MAX_SUMMARY_LENGTH = 500;
 
 	const session = getStudioSession();
-	const { editor, media, sync } = session;
+	const { editor, media, profile, sync } = session;
 	const formId = $props.id();
 
 	let dialog: HTMLDialogElement | undefined = $state();
@@ -125,7 +126,9 @@
 
 	function close() {
 		session.publishOpen = false;
-		if (view.kind === 'published') continueEditing(view.article);
+		if (view.kind !== 'published') return;
+		if (view.publication.kind === 'article') continueEditing(view.publication.article);
+		else session.reopen();
 	}
 
 	function continueEditing(article: PublishedArticle) {
@@ -146,10 +149,16 @@
 	onclose={close}
 >
 	{#if view.kind === 'published'}
-		<p>
-			“{view.article.title}” is published. Everyone can read it now, and the revision history shows
-			your changes.
-		</p>
+		{#if view.publication.kind === 'article'}
+			<p>
+				“{view.publication.article.title}” is published. Everyone can read it now, and the revision
+				history shows your changes.
+			</p>
+		{:else if view.publication.profile.visibility === 'public'}
+			<p>Your profile page is published. Everyone can see it now.</p>
+		{:else}
+			<p>Your profile page was published and has been made private since.</p>
+		{/if}
 	{:else}
 		{#if view.kind === 'problems'}
 			<div role="alert" class="notice">
@@ -168,28 +177,39 @@
 			</div>
 		{:else if view.kind === 'outdated'}
 			<div role="alert" class="notice">
-				<p>
-					The article was changed after you started this draft. Nothing was published and your draft
-					is unchanged.
-				</p>
-				<p>
-					<a
-						href={resolve('/articles/[slug]/revisions/[revision]', {
-							slug: session.articleReference ?? '',
-							revision: view.headRevisionId
-						})}
-						target="_blank"
-					>
-						Read the current revision
-					</a>
-					and add what is missing to your draft. If you replace it, your version becomes the article and
-					the other changes remain in the revision history only.
-				</p>
+				{#if profile}
+					<p>
+						Your profile page was published again after you started this draft. Nothing was
+						published now and your draft is unchanged.
+					</p>
+					<p>
+						If you replace it, the other version is lost, because earlier versions of a profile page
+						are not kept.
+					</p>
+				{:else}
+					<p>
+						The article was changed after you started this draft. Nothing was published and your
+						draft is unchanged.
+					</p>
+					<p>
+						<a
+							href={resolve('/articles/[slug]/revisions/[revision]', {
+								slug: session.articleReference ?? '',
+								revision: view.headRevisionId
+							})}
+							target="_blank"
+						>
+							Read the current revision
+						</a>
+						and add what is missing to your draft. If you replace it, your version becomes the article
+						and the other changes remain in the revision history only.
+					</p>
+				{/if}
 			</div>
 		{:else if view.kind === 'unconfirmed'}
 			<p role="alert" class="notice">
-				The connection was interrupted, so it is unclear whether the article was published. Try
-				again to find out. It is not published twice.
+				The connection was interrupted, so it is unclear whether the {profile ? 'page' : 'article'} was
+				published. Try again to find out. It is not published twice.
 			</p>
 		{:else if view.kind === 'failed'}
 			<p role="alert" class="notice">Nothing was published. {view.message}</p>
@@ -243,25 +263,42 @@
 					bind:value={slug}
 				/>
 			{/if}
-			<DialogField
-				label="Summary of your changes"
-				autofocus={!isNew}
-				placeholder={isNew ? 'Create the article' : 'What did you change?'}
-				hint="Optional. Shown in the public revision history."
-				maxlength={MAX_SUMMARY_LENGTH}
-				disabled={busy || view.kind === 'unconfirmed'}
-				bind:value={summary}
-			/>
+			{#if profile}
+				<p>
+					Everyone can see your profile page after you publish it.
+					{#if profile.published}It replaces the current version, which is not kept.{/if}
+				</p>
+			{:else}
+				<DialogField
+					label="Summary of your changes"
+					autofocus={!isNew}
+					placeholder={isNew ? 'Create the article' : 'What did you change?'}
+					hint="Optional. Shown in the public revision history."
+					maxlength={MAX_SUMMARY_LENGTH}
+					disabled={busy || view.kind === 'unconfirmed'}
+					bind:value={summary}
+				/>
+			{/if}
 		</form>
 	{/if}
 
 	{#snippet actions()}
 		{#if view.kind === 'published'}
-			{@const { article } = view}
+			{@const { publication } = view}
 			<ActionButton disabled={busy} onclick={() => dialog?.close()}>Continue editing</ActionButton>
-			<ActionButton primary disabled={busy} onclick={() => void viewArticle(article)}>
-				View article
-			</ActionButton>
+			{#if publication.kind === 'article'}
+				<ActionButton primary disabled={busy} onclick={() => void viewArticle(publication.article)}>
+					View article
+				</ActionButton>
+			{:else if profile}
+				<ActionButton
+					primary
+					disabled={busy}
+					onclick={() => void goto(resolve('/@[username]', { username: profile.account.username }))}
+				>
+					View profile
+				</ActionButton>
+			{/if}
 		{:else}
 			<ActionButton disabled={busy} onclick={() => dialog?.close()}>Cancel</ActionButton>
 			{#if view.kind === 'outdated'}

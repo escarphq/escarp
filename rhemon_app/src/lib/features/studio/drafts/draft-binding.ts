@@ -1,0 +1,14 @@
+// SPDX-License-Identifier: AGPL-3.0-only
+
+import type { DraftMetadata, DraftTarget } from '#lib/features/drafts/api.ts';
+
+export function isSameBinding(target: DraftTarget, draft: DraftMetadata): boolean {
+	switch (target.kind) {
+		case 'new':
+			return target.slug === draft.slug;
+		case 'article':
+			return target.baseRevisionId === draft.baseRevisionId;
+		case 'profile':
+			return target.baseRevisionId === draft.baseRevisionId && target.language === draft.language;
+	}
+}

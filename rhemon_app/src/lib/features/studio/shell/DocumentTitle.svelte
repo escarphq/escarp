@@ -1,6 +1,7 @@
 <!-- SPDX-License-Identifier: AGPL-3.0-only -->
 <script lang="ts">
 	import FileText from '@lucide/svelte/icons/file-text';
+	import UserRound from '@lucide/svelte/icons/user-round';
 	import { UNTITLED } from '../session/document-info.ts';
 	import { describeDocumentStatus } from '../session/document-status.ts';
 	import { getStudioSession } from '../session/studio-session.svelte.ts';
@@ -16,9 +17,13 @@
 		describeDocumentStatus({
 			status: session.sync.status,
 			revision: session.article?.revision,
+			profile: session.profile,
 			canBackUp: session.sync.canBackUp
 		})
 	);
+	const kind = session.profile
+		? { label: 'Profile page', icon: UserRound }
+		: { label: 'Article', icon: FileText };
 	const decisionNeeded = $derived(session.sync.status.kind === 'paused');
 	const announcement = $derived(
 		status.tone === 'attention' && session.sync.status.kind !== 'pending' ? status.label : ''
@@ -42,9 +47,9 @@
 </script>
 
 <div class="document-title">
-	<span class="kind" {@attach tooltip({ label: 'Document type', detail: 'Article' })}>
-		<FileText class="studio-icon" aria-hidden="true" />
-		<span class="visually-hidden">Article</span>
+	<span class="kind" {@attach tooltip({ label: 'Document type', detail: kind.label })}>
+		<kind.icon class="studio-icon" aria-hidden="true" />
+		<span class="visually-hidden">{kind.label}</span>
 	</span>
 	<input
 		class="title"

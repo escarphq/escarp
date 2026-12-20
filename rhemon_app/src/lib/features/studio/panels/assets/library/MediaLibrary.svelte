@@ -53,7 +53,7 @@
 	const emptyText = $derived.by(() => {
 		if (listing.narrowed) return 'No images match.';
 		return owned
-			? 'Upload images here or drop them onto the canvas. They stay private until you release them and publish an article that uses them.'
+			? 'Upload images here or drop them onto the canvas. They stay private until you release them and publish a page that uses them.'
 			: 'No images have been published yet.';
 	});
 

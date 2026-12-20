@@ -101,7 +101,7 @@ function checkContent({ document, tree }: CheckContext): Diagnostic[] {
 							id: `empty-title:${nodeId}`,
 							severity: 'error',
 							nodeId,
-							message: 'Article title is empty.'
+							message: 'The title is empty.'
 						}
 					]
 				: [

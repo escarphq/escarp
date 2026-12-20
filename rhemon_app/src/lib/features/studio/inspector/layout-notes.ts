@@ -22,7 +22,7 @@ export function describeLayoutMode(mode: LayoutMode, breakpoint: Breakpoint): st
 		case 'inherited':
 			return `${label} is scaled from the Desktop layout. Change positions on Desktop.`;
 		case 'flow':
-			return `${label} shows the article in reading order. Free positions do not apply.`;
+			return `${label} shows the page in reading order. Free positions do not apply.`;
 	}
 }
 

@@ -8,9 +8,12 @@
 	import type { LayoutMode } from '../canvas/canvas-editor.svelte.ts';
 	import { countDiagnostics, summarizeDiagnostics } from '../checks/diagnostics.ts';
 	import { BREAKPOINT_LABELS, getStudioSession } from '../session/studio-session.svelte.ts';
+	import { listLanguageOptions } from '../profile/languages.ts';
+	import ProfileSection from '../profile/ProfileSection.svelte';
 	import FieldRow from '../ui/FieldRow.svelte';
 	import PanelSection from '../ui/PanelSection.svelte';
 	import PropertyList from '../ui/PropertyList.svelte';
+	import SelectField from '../ui/SelectField.svelte';
 	import TextField from '../ui/TextField.svelte';
 	import BreakpointList from './BreakpointList.svelte';
 	import type { BreakpointItem } from './breakpoints.ts';
@@ -18,7 +21,7 @@
 	import { INSPECTED_BREAKPOINTS, readLayoutMode } from './placements.ts';
 
 	const session = getStudioSession();
-	const { editor } = session;
+	const { editor, profile } = session;
 
 	const MISSING_TITLE_REASON = 'This document has no title heading.';
 	const FORMATTED_TITLE_REASON = 'The title contains formatting. Edit it with the text editor.';
@@ -71,15 +74,28 @@
 			oncommit={(text: string) => session.renameTitle(text)}
 		/>
 	</FieldRow>
+	{#if session.language !== undefined}
+		<FieldRow label="Language">
+			<SelectField
+				label="Language"
+				hiddenLabel
+				options={listLanguageOptions(session.language)}
+				value={session.language}
+				onchange={(language: string) => session.sync.setLanguage(language)}
+			/>
+		</FieldRow>
+	{/if}
 	<PropertyList
 		properties={[
-			{ label: 'Kind', value: 'Article' },
-			...(revision
-				? [
-						{ label: 'Revision', value: formatRevisionDate(revision.createdAt) },
-						{ label: 'Author', value: revision.author?.username ?? 'Unknown' }
-					]
-				: [{ label: 'Revision', value: 'Not published' }]),
+			{ label: 'Kind', value: profile ? 'Profile page' : 'Article' },
+			...(profile
+				? []
+				: revision
+					? [
+							{ label: 'Revision', value: formatRevisionDate(revision.createdAt) },
+							{ label: 'Author', value: revision.author?.username ?? 'Unknown' }
+						]
+					: [{ label: 'Revision', value: 'Not published' }]),
 			{ label: 'Schema', value: `Version ${document.schema}` },
 			{ label: 'Elements', value: String(nodeCount) },
 			{ label: 'Sources', value: describeSources(sourceCount, citedCount) },
@@ -90,6 +106,10 @@
 		<p class="note">{titleReason}</p>
 	{/if}
 </PanelSection>
+
+{#if profile}
+	<ProfileSection page={profile} />
+{/if}
 
 <PanelSection
 	title="Canvas"

@@ -1,7 +1,6 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 
 import type { ApiFailure } from '#lib/api/client.ts';
-import type { PublishedArticle } from '#lib/features/articles/api.ts';
 import type { Account } from '#lib/features/auth/api.ts';
 import type { ArticleDocument } from '#lib/features/documents/types.ts';
 import type {
@@ -12,9 +11,11 @@ import type {
 	DraftResult,
 	DraftTarget,
 	LoadedDraft,
+	Publication,
 	SavedDraft
 } from '#lib/features/drafts/api.ts';
 import type { DocumentLease } from './document-lease.ts';
+import { isSameBinding } from './draft-binding.ts';
 import {
 	hasCode,
 	hasStatus,
@@ -26,6 +27,7 @@ import {
 import {
 	articleKey,
 	draftKey,
+	PROFILE_KEY,
 	type LocalDraft,
 	type LocalDrafts,
 	type PendingChanges,
@@ -65,7 +67,7 @@ export type SyncStatus =
 	| { kind: 'paused'; pause: SyncPause };
 
 export type PublishOutcome =
-	| { kind: 'published'; article: PublishedArticle }
+	| { kind: 'published'; publication: Publication }
 	| { kind: 'incomplete' }
 	| { kind: 'unsaved' }
 	| { kind: 'unconfirmed' }
@@ -112,7 +114,14 @@ function isUnreadableDraft(failure: ApiFailure): boolean {
 }
 
 function bindingKey(target: DraftTarget, draft: DraftMetadata): string {
-	return target.kind === 'article' ? articleKey(target.articleId) : draftKey(draft.id);
+	switch (target.kind) {
+		case 'new':
+			return draftKey(draft.id);
+		case 'article':
+			return articleKey(target.articleId);
+		case 'profile':
+			return PROFILE_KEY;
+	}
 }
 
 export class DraftSync {
@@ -245,8 +254,14 @@ export class DraftSync {
 		this.changed();
 	}
 
+	setLanguage(language: string) {
+		if (this.#target.kind !== 'profile' || this.#target.language === language) return;
+		this.#target = { ...this.#target, language };
+		this.changed();
+	}
+
 	moveToRevision(baseRevisionId: string) {
-		if (this.#target.kind !== 'article') return;
+		if (this.#target.kind === 'new') return;
 		this.#target = { ...this.#target, baseRevisionId };
 		this.changed();
 	}
@@ -340,13 +355,19 @@ export class DraftSync {
 		this.#publishing = true;
 		try {
 			const result = await this.#authorized((csrfToken) =>
-				this.#options.api.publish(csrfToken, draft, request.summary)
+				this.#options.api.publish(
+					csrfToken,
+					draft,
+					this.#target.kind === 'profile'
+						? { kind: 'profile' }
+						: { kind: 'article', summary: request.summary }
+				)
 			);
 			if (!result) return { kind: 'unsaved' };
 			if (!result.ok) return await this.#rejectPublication(request, result.failure);
 			this.#unconfirmed = null;
 			await this.discard();
-			return { kind: 'published', article: result.value };
+			return { kind: 'published', publication: result.value };
 		} finally {
 			this.#publishing = false;
 			this.#schedule();
@@ -381,7 +402,17 @@ export class DraftSync {
 
 	#isPristine(): boolean {
 		if (this.#detached || this.#draft !== null || this.#attempt !== null) return false;
+		if (this.#hasNewLanguage()) return false;
 		return this.#options.isUntouched();
+	}
+
+	#hasNewLanguage(): boolean {
+		const { target } = this.#options.start;
+		return (
+			target.kind === 'profile' &&
+			this.#target.kind === 'profile' &&
+			target.language !== this.#target.language
+		);
 	}
 
 	#markChange() {
@@ -533,7 +564,7 @@ export class DraftSync {
 			return;
 		}
 		const { draft, document, diagnostics } = loaded.value;
-		if (sent && isSameDocument(document, sent.document) && this.#isSameBinding(draft)) {
+		if (sent && isSameDocument(document, sent.document) && this.#matchesBinding(draft)) {
 			await this.#acceptSaved({ draft, diagnostics }, sent.generation);
 			return;
 		}
@@ -546,10 +577,9 @@ export class DraftSync {
 		this.#pauseWith({ kind: 'conflict', draft });
 	}
 
-	#isSameBinding(draft: DraftMetadata): boolean {
-		return this.#target.kind === 'article'
-			? this.#target.baseRevisionId === draft.baseRevisionId
-			: this.#target.slug === null || this.#target.slug === draft.slug;
+	#matchesBinding(draft: DraftMetadata): boolean {
+		const target = this.#target;
+		return (target.kind === 'new' && target.slug === null) || isSameBinding(target, draft);
 	}
 
 	#isOwnAttempt(attempt: SaveAttempt, draft: DraftMetadata, document: ArticleDocument): boolean {
@@ -562,9 +592,13 @@ export class DraftSync {
 		if (this.#draft) return this.#inspectDraft(attempt, this.#draft.id);
 		const { api } = this.#options;
 		const target = this.#target;
-		const listed = await api.list(target.kind === 'article' ? target.articleId : undefined);
+		const listed = await api.list(
+			target.kind === 'article'
+				? { articleId: target.articleId }
+				: { kind: target.kind === 'profile' ? 'profile' : 'article' }
+		);
 		if (!listed.ok) return this.#deferFor(listed.failure);
-		if (target.kind === 'article') {
+		if (target.kind !== 'new') {
 			const [existing] = listed.value;
 			return existing === undefined || this.#inspectDraft(attempt, existing.id);
 		}

@@ -12,6 +12,7 @@ const METADATA = {
 	article_id: 'article',
 	base_revision_id: 'revision',
 	slug: null,
+	language: null,
 	title: 'Granite',
 	created_at: '2026-12-18T10:00:00Z',
 	updated_at: '2026-12-18T11:00:00Z'
@@ -71,6 +72,58 @@ describe('draftApi', () => {
 		const request = readRequest(fetch);
 		expect(request).toMatchObject({ method: 'PUT', url: '/api/v1/drafts/draft' });
 		expect(JSON.parse(request.body)).toEqual({ version: 2, slug: 'granite', document: DOCUMENT });
+	});
+
+	it('always sends the language of a profile draft', async () => {
+		const draft = { ...METADATA, kind: 'profile', article_id: null, language: 'en' };
+		const saved = { status: 200, body: { draft, diagnostics: [] } };
+		const fetch = respondWith(saved, saved);
+		const target = { kind: 'profile', baseRevisionId: null, language: 'en' } as const;
+
+		const created = await draftApi.create('token', target, DOCUMENT);
+		await draftApi.save(
+			'token',
+			{ id: 'draft', version: 3 },
+			{ ...target, baseRevisionId: 'revision' },
+			DOCUMENT
+		);
+
+		expect(created).toMatchObject({ value: { draft: { kind: 'profile', language: 'en' } } });
+		expect(JSON.parse(readRequest(fetch).body)).toEqual({
+			kind: 'profile',
+			language: 'en',
+			document: DOCUMENT
+		});
+		expect(JSON.parse(readRequest(fetch, 1).body)).toEqual({
+			version: 3,
+			base_revision_id: 'revision',
+			language: 'en',
+			document: DOCUMENT
+		});
+	});
+
+	it('publishes a profile without a summary', async () => {
+		const fetch = respondWith({
+			status: 200,
+			body: {
+				profile_document: {
+					revision_id: 'revision',
+					published_at: '2026-12-18T12:00:00Z',
+					language: 'en',
+					visibility: 'public',
+					document: DOCUMENT
+				}
+			}
+		});
+		const result = await draftApi.publish(
+			'token',
+			{ id: 'draft', version: 3 },
+			{ kind: 'profile' }
+		);
+		expect(result).toMatchObject({
+			value: { kind: 'profile', profile: { revisionId: 'revision', language: 'en' } }
+		});
+		expect(JSON.parse(readRequest(fetch).body)).toEqual({ version: 3 });
 	});
 
 	it('passes on public error details', async () => {
