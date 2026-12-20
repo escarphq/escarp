@@ -146,9 +146,14 @@ fn unlimited() -> PublishingLimits {
 }
 
 async fn insert_author(pool: &PgPool) -> IdentityId {
+    insert_account(pool, "jane").await
+}
+
+async fn insert_account(pool: &PgPool, username: &str) -> IdentityId {
     let id = IdentityId::generate();
-    sqlx::query("INSERT INTO identities (id, kind, username) VALUES ($1, 'bot', 'jane')")
+    sqlx::query("INSERT INTO identities (id, kind, username) VALUES ($1, 'bot', $2)")
         .bind(id)
+        .bind(username)
         .execute(pool)
         .await
         .unwrap();
@@ -2337,6 +2342,7 @@ async fn concurrent_changes_survive_a_structure_change_of_two_servers(pool: PgPo
         if index_names(&pool, "active").await != [previous.as_str()] {
             rounds_after_switch += 1;
         }
+        let translator = insert_account(&pool, &format!("translator{round}")).await;
         for (number, article) in articles.iter_mut().enumerate() {
             if (number + round) % 3 == 0 {
                 let next = if languages[number] == "de" {
@@ -2344,7 +2350,7 @@ async fn concurrent_changes_survive_a_structure_change_of_two_servers(pool: PgPo
                 } else {
                     "de"
                 };
-                change_language(&pool, author, article, languages[number], next).await;
+                change_language(&pool, translator, article, languages[number], next).await;
                 languages[number] = next;
             }
             let changed = document(&format!("Changing {number}"), &format!("round{round:04}"));
