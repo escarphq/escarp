@@ -40,6 +40,9 @@ describe('article addresses', () => {
 		[{ language: 'und', slug: 'berlin' }, 'berlin', '/articles/berlin', '/articles/berlin'],
 		[{ language: '', slug: 'de' }, 'de', '/articles/de', '/articles/und/de'],
 		[{ language: 'und', slug: 'pt-br' }, 'pt-br', '/articles/pt-br', '/articles/und/pt-br'],
+		[{ slug: 'random' }, 'und:random', '/articles/random', '/articles/random'],
+		[{ language: 'und', slug: 'random' }, 'und:random', '/articles/random', '/articles/random'],
+		[{ language: 'de', slug: 'random' }, 'de:random', '/articles/de/random', '/articles/de/random'],
 		[{ language: 'en', slug: 'de' }, 'en:de', '/articles/en/de', '/articles/en/de'],
 		[
 			{ language: 'de', slug: 'history' },
