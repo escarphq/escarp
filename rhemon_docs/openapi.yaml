@@ -1593,7 +1593,9 @@ paths:
           description: >
             `service_busy` when too many searches are running at once or the
             search took too long. `search_unavailable` when the search engine
-            cannot be reached or the first index is still being built.
+            cannot be reached, the first index is still being built, or the
+            current index does not support the `language` filter yet after an
+            upgrade; searches without the filter keep working then.
             `search_not_configured` when this server offers no search; this
             response carries no `Retry-After`.
           headers:

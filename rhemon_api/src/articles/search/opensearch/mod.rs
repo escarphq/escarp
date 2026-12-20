@@ -2,6 +2,8 @@
 
 mod index;
 mod query;
+mod space;
+mod structure;
 
 use std::{fs, time::Duration};
 
@@ -21,18 +23,18 @@ use serde::{Deserialize, de::DeserializeOwned};
 use serde_json::Value;
 use uuid::Uuid;
 
+use self::structure::CURRENT_STRUCTURE;
 use super::{SearchEngineError, SearchEngineSetupError};
 use crate::config::OpenSearchConfig;
 
-const STRUCTURE_VERSION: u32 = 2;
-const STRUCTURE: &str = "opensearch-2";
 const REQUEST_TIMEOUT: Duration = Duration::from_secs(30);
+const BLOCKED_INDEX: &str = "cluster_block_exception";
 const MISSING_INDEX: &str = "index_not_found_exception";
 const CANCELED_SEARCH: &str = "task_cancelled_exception";
 
 pub(super) struct OpenSearch {
     client: Client,
-    alias: String,
+    index_prefix: String,
 }
 
 #[derive(Deserialize)]
@@ -63,16 +65,17 @@ impl OpenSearch {
             .map_err(|error| SearchEngineSetupError::Client(Box::new(error)))?;
         Ok(Self {
             client: Client::new(transport),
-            alias: format!("{}-articles-v{STRUCTURE_VERSION}", config.index_prefix),
+            index_prefix: format!("{}-articles-v", config.index_prefix),
         })
     }
 
-    pub(super) fn structure(&self) -> &'static str {
-        STRUCTURE
-    }
-
     pub(super) fn generate_index_name(&self) -> String {
-        format!("{}-{}", self.alias, Uuid::now_v7().simple())
+        format!(
+            "{}{}-{}",
+            self.index_prefix,
+            CURRENT_STRUCTURE.version,
+            Uuid::now_v7().simple()
+        )
     }
 
     async fn request(
@@ -126,6 +129,7 @@ fn error_type(error: &Value) -> String {
 fn response_error(status: StatusCode, reason: String) -> SearchEngineError {
     match (status, reason.as_str()) {
         (StatusCode::NOT_FOUND, MISSING_INDEX) => SearchEngineError::MissingIndex,
+        (_, BLOCKED_INDEX) => SearchEngineError::Blocked,
         (StatusCode::TOO_MANY_REQUESTS, _) | (_, CANCELED_SEARCH) => SearchEngineError::Busy,
         _ => SearchEngineError::Failed {
             status: status.as_u16(),

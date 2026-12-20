@@ -7,6 +7,12 @@ use uuid::Uuid;
 use super::entry::SearchEntry;
 use crate::articles::ArticleId;
 
+#[derive(Debug, Clone, PartialEq, Eq, sqlx::FromRow)]
+pub(super) struct IndexHandle {
+    pub(super) name: String,
+    pub(super) structure: String,
+}
+
 pub(super) struct IndexedArticle {
     pub(super) article_id: ArticleId,
     pub(super) search_version: i64,
@@ -36,6 +42,14 @@ pub enum SearchEngineError {
     Busy,
     #[error("the search index does not exist")]
     MissingIndex,
+    #[error("the search index has a structure this version does not know")]
+    UnsupportedIndex,
+    #[error("the search index does not support this search yet")]
+    UnsupportedSearch,
+    #[error("the search engine refuses changes to the index, for example because its disk is full")]
+    Blocked,
+    #[error("a new search index needs {required_bytes} bytes of free disk space")]
+    InsufficientSpace { required_bytes: u64 },
     #[error("the search engine answered with status {status}: {reason}")]
     Failed { status: u16, reason: String },
 }
