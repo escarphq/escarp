@@ -63,13 +63,15 @@
 	onloadcapture={measure}
 >
 	{#if editor.readerPreview && profile}
-		<ProfileView
-			{profile}
-			document={editor.document}
-			{language}
-			{resolveMedia}
-			{describeMediaProblem}
-		/>
+		<div class="profile-preview">
+			<ProfileView
+				{profile}
+				document={editor.document}
+				{language}
+				{resolveMedia}
+				{describeMediaProblem}
+			/>
+		</div>
 	{:else}
 		<ArticleDocument document={editor.document} {language} {resolveMedia} {describeMediaProblem} />
 	{/if}
@@ -88,6 +90,10 @@
 		line-height: var(--line-height-normal);
 		pointer-events: none;
 		user-select: none;
+	}
+
+	.profile-preview {
+		container: profile-preview / inline-size;
 	}
 
 	.interactive {
