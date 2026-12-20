@@ -241,6 +241,47 @@ describe('applyTransaction', () => {
 		expect(document).toEqual(snapshot);
 	});
 
+	it('leaves the input untouched when a later operation fails', () => {
+		const document = createDocument();
+		const snapshot = structuredClone(document);
+
+		expect(() =>
+			applyTransaction(document, {
+				label: 'Edit',
+				operations: [deleteNode('lead'), moveNode('history-text', 'article', 0), deleteNode('lead')]
+			})
+		).toThrow(OperationError);
+		expect(document).toEqual(snapshot);
+	});
+
+	it('treats a node moved into a detached container as detached', () => {
+		const document = createDocument();
+		document.nodes.loose = { type: 'group', children: [] };
+
+		expect(() =>
+			applyTransaction(document, {
+				label: 'Move',
+				operations: [moveNode('lead', 'loose', 0), deleteNode('lead')]
+			})
+		).toThrow('Node lead is not attached to the document');
+	});
+
+	it('undoes a transaction that moves and deletes in sequence', () => {
+		const document = createDocument();
+		const { document: next, inverse } = applyTransaction(document, {
+			label: 'Rearrange',
+			operations: [
+				moveNode('history-text', 'article', 0),
+				deleteNode('history'),
+				moveNode('title', 'article', 3),
+				deleteNode('timeline')
+			]
+		});
+
+		expect(next.nodes.article.children).toEqual(['history-text', 'lead', 'title', 'backdrop']);
+		expect(applyTransaction(next, inverse).document).toEqual(document);
+	});
+
 	it('labels the inverse like the transaction', () => {
 		const { inverse } = applyTransaction(createDocument(), {
 			label: 'Delete',

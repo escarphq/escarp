@@ -216,6 +216,30 @@ function readBlock(block: EditorNode, ids: IdRegistry): TextBlock {
 	);
 }
 
+function fingerprintBlock(block: EditorNode): string {
+	return `${block.type.name}\u0000${String(block.attrs.id)}\u0000${block.textContent}`;
+}
+
+function indexBlocksByFingerprint(original: EditorNode): Map<string, number[]> {
+	const indexes = new Map<string, number[]>();
+	original.forEach((block, _offset, index) => {
+		const fingerprint = fingerprintBlock(block);
+		const bucket = indexes.get(fingerprint);
+		if (bucket) bucket.push(index);
+		else indexes.set(fingerprint, [index]);
+	});
+	return indexes;
+}
+
+function findEqualBlockIndex(
+	indexes: ReadonlyMap<string, readonly number[]>,
+	original: EditorNode,
+	block: EditorNode
+): number {
+	const candidates = indexes.get(fingerprintBlock(block)) ?? [];
+	return candidates.find((index) => original.child(index).eq(block)) ?? -1;
+}
+
 export function readTextBlocks(
 	document: EditorNode,
 	original: EditorNode,
@@ -224,8 +248,9 @@ export function readTextBlocks(
 ): TextBlock[] {
 	const ids = new IdRegistry(createId);
 	const blocks: TextBlock[] = [];
+	const originalIndexes = indexBlocksByFingerprint(original);
 	document.forEach((block) => {
-		const index = original.content.content.findIndex((candidate) => candidate.eq(block));
+		const index = findEqualBlockIndex(originalIndexes, original, block);
 		if (index !== -1 && index < originalBlocks.length && ids.claimAll(listBlockIds(block))) {
 			blocks.push(originalBlocks[index]);
 			return;

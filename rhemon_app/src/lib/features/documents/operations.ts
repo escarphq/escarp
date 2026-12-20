@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 
-import { buildDocumentTree, type DocumentTree } from './tree.ts';
+import { buildDocumentTree } from './tree.ts';
 import type { ArticleDocument, Breakpoint, DocumentNode, Frame, NodeId } from './types.ts';
 
 export interface SetFrameOperation {
@@ -98,6 +98,20 @@ function isRecord(value: unknown): value is Record<string, unknown> {
 	return typeof value === 'object' && value !== null && !Array.isArray(value);
 }
 
+interface DocumentIndex {
+	children: Map<NodeId, readonly NodeId[]>;
+	parents: Map<NodeId, NodeId>;
+}
+
+interface WorkingDocument {
+	document: ArticleDocument;
+	index: DocumentIndex | undefined;
+}
+
+function startWorking(document: ArticleDocument): WorkingDocument {
+	return { document: { ...document, nodes: { ...document.nodes } }, index: undefined };
+}
+
 function requireNode(document: ArticleDocument, id: NodeId): DocumentNode {
 	if (!Object.hasOwn(document.nodes, id)) throw new OperationError(`Unknown node ${id}`);
 	return document.nodes[id];
@@ -109,24 +123,40 @@ function requireChildren(node: DocumentNode, id: NodeId): NodeId[] {
 	return children as NodeId[];
 }
 
-function findParent(tree: DocumentTree, id: NodeId): NodeId {
+function requireIndex(working: WorkingDocument): DocumentIndex {
+	if (working.index) return working.index;
+	const tree = buildDocumentTree(working.document);
+	const parents = new Map<NodeId, NodeId>();
 	for (const [parentId, childIds] of tree.children) {
-		if (childIds.includes(id)) return parentId;
+		for (const childId of childIds) parents.set(childId, parentId);
 	}
-	throw new OperationError(`Node ${id} is not attached to the document`);
+	working.index = { children: new Map(tree.children), parents };
+	return working.index;
 }
 
-function listSubtree(tree: DocumentTree, id: NodeId): NodeId[] {
+function findParent(index: DocumentIndex, id: NodeId): NodeId {
+	const parentId = index.parents.get(id);
+	if (parentId === undefined) {
+		throw new OperationError(`Node ${id} is not attached to the document`);
+	}
+	return parentId;
+}
+
+function listSubtree(index: DocumentIndex, id: NodeId): NodeId[] {
 	const ids = [id];
-	for (const childId of tree.children.get(id) ?? []) ids.push(...listSubtree(tree, childId));
+	for (let position = 0; position < ids.length; position += 1) {
+		ids.push(...(index.children.get(ids[position]) ?? []));
+	}
 	return ids;
 }
 
-function replaceNodes(
-	document: ArticleDocument,
-	replacements: Record<NodeId, DocumentNode>
-): ArticleDocument {
-	return { ...document, nodes: { ...document.nodes, ...replacements } };
+function storeNode(document: ArticleDocument, id: NodeId, node: DocumentNode) {
+	Object.defineProperty(document.nodes, id, {
+		value: node,
+		writable: true,
+		enumerable: true,
+		configurable: true
+	});
 }
 
 function withChildren(node: DocumentNode, children: NodeId[]): DocumentNode {
@@ -139,9 +169,9 @@ function omitField<Value extends Record<string, unknown>>(record: Value, field: 
 	return copy;
 }
 
-function applySetFrame(document: ArticleDocument, operation: SetFrameOperation): AppliedOperation {
+function applySetFrame(working: WorkingDocument, operation: SetFrameOperation): Operation {
 	const { nodeId, breakpoint, frame } = operation;
-	const node = requireNode(document, nodeId);
+	const node = requireNode(working.document, nodeId);
 	const frames: Record<string, unknown> = isRecord(node.frames) ? node.frames : {};
 	const previous = frames[breakpoint] as Frame | undefined;
 	const nextFrames =
@@ -150,31 +180,22 @@ function applySetFrame(document: ArticleDocument, operation: SetFrameOperation):
 		Object.keys(nextFrames).length === 0
 			? omitField(node, 'frames')
 			: { ...node, frames: nextFrames };
-	return {
-		document: replaceNodes(document, { [nodeId]: nextNode }),
-		inverse: setFrame(nodeId, breakpoint, previous)
-	};
+	storeNode(working.document, nodeId, nextNode);
+	return setFrame(nodeId, breakpoint, previous);
 }
 
-function applySetNodeField(
-	document: ArticleDocument,
-	operation: SetNodeFieldOperation
-): AppliedOperation {
+function applySetNodeField(working: WorkingDocument, operation: SetNodeFieldOperation): Operation {
 	const { nodeId, field, value } = operation;
 	if (STRUCTURAL_FIELDS.has(field)) throw new OperationError(`Field ${field} is structural`);
-	const node = requireNode(document, nodeId);
+	const node = requireNode(working.document, nodeId);
 	const previous = Object.hasOwn(node, field) ? node[field] : undefined;
 	const nextNode = value === undefined ? omitField(node, field) : { ...node, [field]: value };
-	return {
-		document: replaceNodes(document, { [nodeId]: nextNode }),
-		inverse: setNodeField(nodeId, field, previous)
-	};
+	storeNode(working.document, nodeId, nextNode);
+	return setNodeField(nodeId, field, previous);
 }
 
-function applyInsertNode(
-	document: ArticleDocument,
-	operation: InsertNodeOperation
-): AppliedOperation {
+function applyInsertNode(working: WorkingDocument, operation: InsertNodeOperation): Operation {
+	const { document } = working;
 	const { parentId, index, nodeId, nodes } = operation;
 	if (!Object.hasOwn(nodes, nodeId)) throw new OperationError(`Missing node ${nodeId}`);
 	for (const id of Object.keys(nodes)) {
@@ -185,98 +206,109 @@ function applyInsertNode(
 	if (!Number.isInteger(index) || index < 0 || index > children.length) {
 		throw new OperationError(`Index ${index} is outside the children of ${parentId}`);
 	}
-	return {
-		document: replaceNodes(document, {
-			...nodes,
-			[parentId]: withChildren(parent, children.toSpliced(index, 0, nodeId))
-		}),
-		inverse: deleteNode(nodeId)
-	};
+	for (const [id, node] of Object.entries(nodes)) storeNode(document, id, node);
+	storeNode(document, parentId, withChildren(parent, children.toSpliced(index, 0, nodeId)));
+	working.index = undefined;
+	return deleteNode(nodeId);
 }
 
-function applyDeleteNode(
-	document: ArticleDocument,
-	operation: DeleteNodeOperation
-): AppliedOperation {
+function applyDeleteNode(working: WorkingDocument, operation: DeleteNodeOperation): Operation {
+	const { document } = working;
 	const { nodeId } = operation;
 	if (nodeId === document.root) throw new OperationError('The root node cannot be deleted');
 	requireNode(document, nodeId);
-	const tree = buildDocumentTree(document);
-	const parentId = findParent(tree, nodeId);
+	const index = requireIndex(working);
+	const parentId = findParent(index, nodeId);
 	const parent = document.nodes[parentId];
 	const children = requireChildren(parent, parentId);
-	const index = children.indexOf(nodeId);
-	const removedIds = listSubtree(tree, nodeId);
+	const position = children.indexOf(nodeId);
 	const removedNodes: Record<NodeId, DocumentNode> = {};
-	const nodes = {
-		...document.nodes,
-		[parentId]: withChildren(parent, children.toSpliced(index, 1))
-	};
-	for (const id of removedIds) {
+	for (const id of listSubtree(index, nodeId)) {
 		removedNodes[id] = document.nodes[id];
-		delete nodes[id];
+		delete document.nodes[id];
+		index.children.delete(id);
+		index.parents.delete(id);
 	}
-	return {
-		document: { ...document, nodes },
-		inverse: { type: 'insertNode', parentId, index, nodeId, nodes: removedNodes }
-	};
+	storeNode(document, parentId, withChildren(parent, children.toSpliced(position, 1)));
+	index.children.set(
+		parentId,
+		(index.children.get(parentId) ?? []).filter((id) => id !== nodeId)
+	);
+	return { type: 'insertNode', parentId, index: position, nodeId, nodes: removedNodes };
 }
 
-function applyMoveNode(document: ArticleDocument, operation: MoveNodeOperation): AppliedOperation {
-	const { nodeId, parentId, index } = operation;
+function applyMoveNode(working: WorkingDocument, operation: MoveNodeOperation): Operation {
+	const { document } = working;
+	const { nodeId, parentId, index: targetIndex } = operation;
 	if (nodeId === document.root) throw new OperationError('The root node cannot be moved');
-	const tree = buildDocumentTree(document);
-	if (listSubtree(tree, nodeId).includes(parentId)) {
+	const index = requireIndex(working);
+	if (listSubtree(index, nodeId).includes(parentId)) {
 		throw new OperationError(`Node ${nodeId} cannot move into its own subtree`);
 	}
-	const previousParentId = findParent(tree, nodeId);
+	const previousParentId = findParent(index, nodeId);
 	const previousParent = document.nodes[previousParentId];
 	const previousChildren = requireChildren(previousParent, previousParentId);
 	const previousIndex = previousChildren.indexOf(nodeId);
-	const detached = replaceNodes(document, {
-		[previousParentId]: withChildren(previousParent, previousChildren.toSpliced(previousIndex, 1))
-	});
-	const parent = requireNode(detached, parentId);
+	storeNode(
+		document,
+		previousParentId,
+		withChildren(previousParent, previousChildren.toSpliced(previousIndex, 1))
+	);
+	const parent = requireNode(document, parentId);
 	const children = requireChildren(parent, parentId);
-	if (!Number.isInteger(index) || index < 0 || index > children.length) {
-		throw new OperationError(`Index ${index} is outside the children of ${parentId}`);
+	if (!Number.isInteger(targetIndex) || targetIndex < 0 || targetIndex > children.length) {
+		throw new OperationError(`Index ${targetIndex} is outside the children of ${parentId}`);
 	}
-	return {
-		document: replaceNodes(detached, {
-			[parentId]: withChildren(parent, children.toSpliced(index, 0, nodeId))
-		}),
-		inverse: moveNode(nodeId, previousParentId, previousIndex)
-	};
+	storeNode(document, parentId, withChildren(parent, children.toSpliced(targetIndex, 0, nodeId)));
+	const detachedChildren = (index.children.get(previousParentId) ?? []).filter(
+		(id) => id !== nodeId
+	);
+	index.children.set(previousParentId, detachedChildren);
+	const siblings = index.children.get(parentId) ?? [];
+	index.children.set(
+		parentId,
+		siblings.toSpliced(Math.min(targetIndex, siblings.length), 0, nodeId)
+	);
+	index.parents.set(nodeId, parentId);
+	if (parentId !== document.root && !index.parents.has(parentId)) working.index = undefined;
+	return moveNode(nodeId, previousParentId, previousIndex);
+}
+
+function applyToWorking(working: WorkingDocument, operation: Operation): Operation {
+	switch (operation.type) {
+		case 'setFrame':
+			return applySetFrame(working, operation);
+		case 'setNodeField':
+			return applySetNodeField(working, operation);
+		case 'insertNode':
+			return applyInsertNode(working, operation);
+		case 'deleteNode':
+			return applyDeleteNode(working, operation);
+		case 'moveNode':
+			return applyMoveNode(working, operation);
+	}
 }
 
 export function applyOperation(document: ArticleDocument, operation: Operation): AppliedOperation {
-	switch (operation.type) {
-		case 'setFrame':
-			return applySetFrame(document, operation);
-		case 'setNodeField':
-			return applySetNodeField(document, operation);
-		case 'insertNode':
-			return applyInsertNode(document, operation);
-		case 'deleteNode':
-			return applyDeleteNode(document, operation);
-		case 'moveNode':
-			return applyMoveNode(document, operation);
-	}
+	const working = startWorking(document);
+	const inverse = applyToWorking(working, operation);
+	return { document: working.document, inverse };
 }
 
 export function applyTransaction(
 	document: ArticleDocument,
 	transaction: Transaction
 ): AppliedTransaction {
-	let current = document;
+	if (transaction.operations.length === 0) {
+		return { document, inverse: { label: transaction.label, operations: [] } };
+	}
+	const working = startWorking(document);
 	const inverseOperations: Operation[] = [];
 	for (const operation of transaction.operations) {
-		const applied = applyOperation(current, operation);
-		current = applied.document;
-		inverseOperations.unshift(applied.inverse);
+		inverseOperations.push(applyToWorking(working, operation));
 	}
 	return {
-		document: current,
-		inverse: { label: transaction.label, operations: inverseOperations }
+		document: working.document,
+		inverse: { label: transaction.label, operations: inverseOperations.reverse() }
 	};
 }
