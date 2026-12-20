@@ -68,6 +68,9 @@ services:
     environment:
       ORIGIN: http://localhost:${RHEMON_APP_PORT}
       RHEMON_API_URL: http://api:8080
+      RHEMON_TERMS_URL: ${RHEMON_TERMS_URL:-}
+      RHEMON_PRIVACY_URL: ${RHEMON_PRIVACY_URL:-}
+      RHEMON_LEGAL_NOTICE_URL: ${RHEMON_LEGAL_NOTICE_URL:-}
 
   proxy:
     image: caddy:2-alpine
