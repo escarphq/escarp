@@ -121,10 +121,10 @@ pub(super) fn respond_with_article_json(
     slug: &str,
     value: &impl Serialize,
 ) -> Result<Response, ApiError> {
-    if requested.is_earlier_address(language, slug) {
-        return respond_with_revalidated_json(headers, value);
+    if requested.is_address(language, slug) {
+        return respond_with_public_json(headers, value);
     }
-    respond_with_public_json(headers, value)
+    respond_with_revalidated_json(headers, value)
 }
 
 async fn get_article(

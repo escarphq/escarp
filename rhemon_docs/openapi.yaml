@@ -4996,9 +4996,10 @@ components:
         const: public, max-age=60
     ArticleCacheControl:
       description: >
-        `public, max-age=60` if the article was requested by its identifier or
-        its current address. `public, no-cache` if it was requested by an
-        earlier address, so caches revalidate before every use.
+        `public, max-age=60` if the article was requested by its current
+        address. `public, no-cache` if it was requested by its identifier or an
+        earlier address, so caches revalidate before every use and clients
+        never redirect to an outdated address.
       schema:
         type: string
         enum: ["public, max-age=60", "public, no-cache"]
