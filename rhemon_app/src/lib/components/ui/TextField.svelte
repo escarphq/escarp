@@ -2,6 +2,7 @@
 <script lang="ts">
 	import type { Snippet } from 'svelte';
 	import type { HTMLInputAttributes } from 'svelte/elements';
+	import { m } from '#lib/paraglide/messages.js';
 
 	interface Props extends Omit<HTMLInputAttributes, 'type' | 'value'> {
 		label: string;
@@ -58,7 +59,7 @@
 		<p id={hintId} class="hint">{hint}</p>
 	{/if}
 	{#if error}
-		<p id={errorId} class="error"><span class="error-cue">Error:</span> {error}</p>
+		<p id={errorId} class="error"><span class="error-cue">{m.field_error_cue()}</span> {error}</p>
 	{/if}
 </div>
 
