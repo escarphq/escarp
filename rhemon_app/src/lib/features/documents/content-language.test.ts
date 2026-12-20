@@ -2,6 +2,7 @@
 
 import { describe, expect, it } from 'vitest';
 import { getContentDirection, readContentLanguage } from './content-language.ts';
+import { CONTENT_LANGUAGES } from './content-languages.ts';
 
 describe('readContentLanguage', () => {
 	it.each([
@@ -11,6 +12,10 @@ describe('readContentLanguage', () => {
 		['es-419', 'es-419']
 	])('keeps %s', (value, language) => {
 		expect(readContentLanguage(value)).toBe(language);
+	});
+
+	it('keeps every supported language as it is', () => {
+		expect(CONTENT_LANGUAGES.map(readContentLanguage)).toEqual(CONTENT_LANGUAGES);
 	});
 
 	it.each([undefined, null, 7, '', 'und', 'und-Arab', '"><script>'])(

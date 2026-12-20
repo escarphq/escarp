@@ -11,15 +11,24 @@ export interface LanguageOption {
 	label: string;
 }
 
-function describeLanguage(value: string): LanguageOption {
-	return { value, label: CONTENT_LANGUAGE_NAMES[value] ?? value };
+const NOT_SPECIFIED = 'Not specified';
+
+export function describeLanguage(language: string): string {
+	if (language === UNDETERMINED_LANGUAGE) return NOT_SPECIFIED;
+	return CONTENT_LANGUAGE_NAMES[language] ?? language;
+}
+
+export function listSpecificLanguages(current: string): LanguageOption[] {
+	const languages = new Set([...CONTENT_LANGUAGES, current]);
+	languages.delete(UNDETERMINED_LANGUAGE);
+	return Array.from(languages, (value) => ({ value, label: describeLanguage(value) })).sort(
+		(a, b) => a.label.localeCompare(b.label, 'en')
+	);
 }
 
 export function listLanguageOptions(current: string): LanguageOption[] {
-	const languages = new Set([...CONTENT_LANGUAGES, current]);
-	languages.delete(UNDETERMINED_LANGUAGE);
 	return [
-		{ value: UNDETERMINED_LANGUAGE, label: 'Not specified' },
-		...Array.from(languages, describeLanguage).sort((a, b) => a.label.localeCompare(b.label, 'en'))
+		{ value: UNDETERMINED_LANGUAGE, label: NOT_SPECIFIED },
+		...listSpecificLanguages(current)
 	];
 }

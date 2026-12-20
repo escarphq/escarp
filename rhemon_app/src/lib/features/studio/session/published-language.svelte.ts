@@ -1,0 +1,74 @@
+// SPDX-License-Identifier: AGPL-3.0-only
+
+import type { ApiFailure } from '#lib/api/client.ts';
+import type { PublishedArticle } from '#lib/features/articles/api.ts';
+import type { changeArticleLanguage } from '#lib/features/articles/change-language.ts';
+import type { Account } from '#lib/features/auth/api.ts';
+import { UNDETERMINED_LANGUAGE } from '#lib/features/documents/content-languages.ts';
+import type { DraftApi } from '#lib/features/drafts/api.ts';
+import {
+	ACCOUNT_CHANGED,
+	hasCode,
+	hasUncertainOutcome,
+	readDetail,
+	SIGNED_OUT
+} from '../drafts/failures.ts';
+
+export interface PublishedLanguageOptions {
+	article: Pick<PublishedArticle, 'id' | 'slug' | 'title' | 'language'>;
+	loadCredentials: DraftApi['loadCredentials'];
+	readAccount: () => Account | null;
+	changeLanguage: typeof changeArticleLanguage;
+	refreshArticle: (slug: string) => Promise<unknown>;
+}
+
+export type LanguageChangeOutcome =
+	| { kind: 'changed' }
+	| { kind: 'conflict' }
+	| { kind: 'unconfirmed' }
+	| { kind: 'failed'; failure: ApiFailure };
+
+export class PublishedLanguage {
+	readonly articleTitle: string;
+	readonly #options: PublishedLanguageOptions;
+	#current = $state('');
+
+	constructor(options: PublishedLanguageOptions) {
+		this.#options = options;
+		this.articleTitle = options.article.title;
+		this.#current = options.article.language || UNDETERMINED_LANGUAGE;
+	}
+
+	get current(): string {
+		return this.#current;
+	}
+
+	async change(language: string): Promise<LanguageChangeOutcome> {
+		const { article, changeLanguage, loadCredentials, readAccount, refreshArticle } = this.#options;
+		const lookup = await loadCredentials();
+		if (lookup.kind === 'failed') return { kind: 'failed', failure: lookup.failure };
+		if (lookup.kind === 'signed-out') return { kind: 'failed', failure: SIGNED_OUT };
+		const { account, csrfToken } = lookup.credentials;
+		const expectedAccount = readAccount();
+		if (expectedAccount && expectedAccount.id !== account.id) {
+			return { kind: 'failed', failure: ACCOUNT_CHANGED };
+		}
+		const result = await changeLanguage(csrfToken, article.id, {
+			language,
+			expectedLanguage: this.#current
+		});
+		if (!result.ok) return this.#interpretFailure(result.failure);
+		this.#current = language;
+		void refreshArticle(article.slug);
+		return { kind: 'changed' };
+	}
+
+	#interpretFailure(failure: ApiFailure): LanguageChangeOutcome {
+		const current = readDetail(failure, 'current_language');
+		if (hasCode(failure, 'language_conflict') && current !== undefined) {
+			this.#current = current;
+			return { kind: 'conflict' };
+		}
+		return hasUncertainOutcome(failure) ? { kind: 'unconfirmed' } : { kind: 'failed', failure };
+	}
+}
