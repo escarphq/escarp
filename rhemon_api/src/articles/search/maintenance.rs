@@ -75,10 +75,7 @@ pub async fn maintain_search_index(
         index_repository::retire_active_index(db, &active.handle.name).await?;
         return Ok(true);
     }
-    if !engine.owns(&newest.handle)
-        && engine.supports(&newest.handle)
-        && newest.is_in_recent_use
-    {
+    if !engine.owns(&newest.handle) && engine.supports(&newest.handle) && newest.is_in_recent_use {
         tracing::warn!(
             index = newest.handle.name,
             "a server with another index prefix manages the search index"
