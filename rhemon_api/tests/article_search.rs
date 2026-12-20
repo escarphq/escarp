@@ -1927,3 +1927,79 @@ async fn replaces_an_index_of_the_previous_structure(pool: PgPool) {
     assert!(index_names(&pool, "retired").await.is_empty());
     engine.clean_up().await;
 }
+
+#[sqlx::test(migrations = "../migrations")]
+async fn starts_a_lost_build_again_after_a_structure_change(pool: PgPool) {
+    let engine = Engine::new(&pool);
+    let author = insert_author(&pool).await;
+    create(&pool, author, "stone", &document("Stone", "Text.")).await;
+    sqlx::query(
+        "INSERT INTO article_search_indexes (name, structure, state)
+         VALUES ('previous', 'opensearch-1', 'active')",
+    )
+    .execute(&pool)
+    .await
+    .unwrap();
+    adopt_search_index(&pool, &engine.state).await.unwrap();
+    assert!(maintain_search_index(&pool, &engine.state).await.unwrap());
+    let lost = index_names(&pool, "building").await;
+    engine.send(Method::Delete, &lost[0], None).await;
+
+    engine.settle().await;
+    let active = index_names(&pool, "active").await;
+    assert_eq!(active.len(), 1);
+    assert_ne!(active, ["previous"]);
+    assert_ne!(active, lost);
+    assert_eq!(engine.search("stone").await, ["stone"]);
+    engine.clean_up().await;
+}
+
+fn document_filling_a_batch() -> Value {
+    let mut document = serde_json::to_value(document("Large", "Text.")).unwrap();
+    let text = document["nodes"]
+        .as_object_mut()
+        .unwrap()
+        .values_mut()
+        .find(|node| node["type"] == "text")
+        .unwrap();
+    let words = "lorem ipsum ".repeat(800);
+    text["blocks"] = (0..480)
+        .map(|_| paragraph(&words)["blocks"][0].clone())
+        .collect();
+    document
+}
+
+#[sqlx::test(migrations = "../migrations")]
+async fn keeps_changes_made_while_a_rebuild_starts(pool: PgPool) {
+    let engine = Engine::new(&pool);
+    let author = insert_author(&pool).await;
+    let large = document_filling_a_batch();
+    insert_article(&pool, Uuid::from_u128(1), author, "large", &large).await;
+    let article = create(&pool, author, "stone", &document("Stone", "oldword")).await;
+    engine.settle().await;
+    sqlx::query("UPDATE articles SET search_version = 0")
+        .execute(&pool)
+        .await
+        .unwrap();
+
+    let mut connection = UnreliableConnection::open().await;
+    connection.set(Connection::Held);
+    let delayed = tokio::spawn({
+        let pool = pool.clone();
+        let state = connect(&connection.url, &engine.index_prefix);
+        async move { index_changed_articles(&pool, &state).await }
+    });
+    connection.wait_until_held().await;
+    rebuild_search_index(&pool, &engine.state).await.unwrap();
+    engine.build_index().await;
+    publish(&pool, author, &article, &document("Stone", "newword"))
+        .await
+        .unwrap();
+    connection.set(Connection::Forwarding);
+    assert!(delayed.await.unwrap().unwrap());
+
+    engine.settle().await;
+    assert_eq!(outbox_size(&pool).await, 0);
+    assert_eq!(engine.search("newword").await, ["stone"]);
+    engine.clean_up().await;
+}
