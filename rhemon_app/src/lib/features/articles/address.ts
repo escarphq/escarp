@@ -4,6 +4,8 @@ import { resolve } from '$app/paths';
 import { UNDETERMINED_LANGUAGE } from '#lib/features/documents/content-languages.ts';
 import { isLanguageSegment } from './language-segment.ts';
 
+const RANDOM_ARTICLE_ENDPOINT = 'random';
+
 export interface ArticleAddress {
 	language?: string;
 	slug: string;
@@ -11,7 +13,8 @@ export interface ArticleAddress {
 
 export function createArticleReference(address: ArticleAddress): string {
 	const { language, slug } = findLanguage(address);
-	return language ? `${language}:${slug}` : slug;
+	if (language) return `${language}:${slug}`;
+	return slug === RANDOM_ARTICLE_ENDPOINT ? `${UNDETERMINED_LANGUAGE}:${slug}` : slug;
 }
 
 export function resolveArticlePath(address: ArticleAddress) {
