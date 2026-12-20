@@ -885,12 +885,15 @@ async fn lets_only_responses_to_the_current_address_be_reused(pool: PgPool) {
     let created = create(&pool, jane, "de", "berlin").await;
     let article = created.article_id.as_uuid();
     let router = router(pool.clone());
-    let suffixes = [
-        String::new(),
-        "/revisions".to_owned(),
-        format!("/revisions/{}", created.revision_id.as_uuid()),
-        "/language-changes".to_owned(),
-        "/address-changes".to_owned(),
+    let endpoints = [
+        ("article", String::new()),
+        ("revisions", "/revisions".to_owned()),
+        (
+            "revision",
+            format!("/revisions/{}", created.revision_id.as_uuid()),
+        ),
+        ("language changes", "/language-changes".to_owned()),
+        ("address changes", "/address-changes".to_owned()),
     ];
 
     let mut current = "de";
@@ -899,26 +902,43 @@ async fn lets_only_responses_to_the_current_address_be_reused(pool: PgPool) {
             .await
             .unwrap();
         let uppercase = current.to_uppercase();
-        for suffix in &suffixes {
-            for (address, cache_control) in [
-                (format!("{next}:berlin"), "public, max-age=60"),
-                (format!("{next}%3Aberlin"), "public, max-age=60"),
-                (article.to_string(), "public, no-cache"),
-                (format!("{current}:berlin"), "public, no-cache"),
-                (format!("{uppercase}%3aberlin"), "public, no-cache"),
+        for (endpoint, suffix) in &endpoints {
+            for (requested, address, cache_control) in [
+                (
+                    "current address",
+                    format!("{next}:berlin"),
+                    "public, max-age=60",
+                ),
+                (
+                    "encoded current address",
+                    format!("{next}%3Aberlin"),
+                    "public, max-age=60",
+                ),
+                ("identifier", article.to_string(), "public, no-cache"),
+                (
+                    "earlier address",
+                    format!("{current}:berlin"),
+                    "public, no-cache",
+                ),
+                (
+                    "encoded earlier address",
+                    format!("{uppercase}%3aberlin"),
+                    "public, no-cache",
+                ),
             ] {
                 let path = format!("/api/v1/articles/{address}{suffix}");
+                let context = format!("{endpoint} by {requested}");
                 let response = get(&router, &path, None).await;
-                assert_eq!(response.status, StatusCode::OK, "{path}");
-                assert_eq!(response.headers[CACHE_CONTROL], cache_control, "{path}");
-                assert_eq!(response.body["id"], json!(article), "{path}");
-                assert_eq!(response.body["language"], next, "{path}");
-                assert_eq!(response.body["slug"], "berlin", "{path}");
+                assert_eq!(response.status, StatusCode::OK, "{context}");
+                assert_eq!(response.headers[CACHE_CONTROL], cache_control, "{context}");
+                assert_eq!(response.body["id"], json!(article), "{context}");
+                assert_eq!(response.body["language"], next, "{context}");
+                assert_eq!(response.body["slug"], "berlin", "{context}");
 
                 let tag = response.headers[ETAG].to_str().unwrap();
                 let unchanged = get(&router, &path, Some(tag)).await;
-                assert_eq!(unchanged.status, StatusCode::NOT_MODIFIED, "{path}");
-                assert_eq!(unchanged.headers[CACHE_CONTROL], cache_control, "{path}");
+                assert_eq!(unchanged.status, StatusCode::NOT_MODIFIED, "{context}");
+                assert_eq!(unchanged.headers[CACHE_CONTROL], cache_control, "{context}");
             }
         }
         current = next;
