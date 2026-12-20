@@ -3,7 +3,7 @@
 use std::time::Duration;
 
 use futures_util::TryStreamExt;
-use sqlx::{PgConnection, PgPool};
+use sqlx::{PgConnection, PgExecutor, PgPool};
 use uuid::Uuid;
 
 use crate::articles::{ArticleId, RevisionId};
@@ -145,12 +145,19 @@ pub(super) async fn complete_changed_articles(
     db: &PgPool,
     indexes: &[String],
     articles: &[ArticleVersion],
-) -> Result<(), sqlx::Error> {
+) -> Result<bool, sqlx::Error> {
     let Some(highest) = articles.iter().map(|article| article.search_version).max() else {
-        return Ok(());
+        return Ok(true);
     };
     let (ids, versions) = split_versions(articles);
     let mut transaction = db.begin().await?;
+    sqlx::query("LOCK TABLE article_search_indexes IN ROW EXCLUSIVE MODE")
+        .execute(&mut *transaction)
+        .await?;
+    let newest = find_newest_index(&mut *transaction).await?;
+    if !newest.is_some_and(|newest| indexes.contains(&newest.name)) {
+        return Ok(false);
+    }
     sqlx::query(
         "DELETE FROM article_search_outbox
          WHERE article_id IN (
@@ -183,7 +190,8 @@ pub(super) async fn complete_changed_articles(
     .bind(highest)
     .execute(&mut *transaction)
     .await?;
-    transaction.commit().await
+    transaction.commit().await?;
+    Ok(true)
 }
 
 pub(super) async fn postpone_articles(
@@ -224,7 +232,9 @@ fn split_versions(articles: &[ArticleVersion]) -> (Vec<Uuid>, Vec<i64>) {
         .unzip()
 }
 
-pub(super) async fn find_newest_index(db: &PgPool) -> Result<Option<SearchIndexRow>, sqlx::Error> {
+pub(super) async fn find_newest_index(
+    db: impl PgExecutor<'_>,
+) -> Result<Option<SearchIndexRow>, sqlx::Error> {
     sqlx::query_as(
         "SELECT name, structure, state = 'building' AS is_building, last_article_id,
                 indexed_version
@@ -290,6 +300,27 @@ pub(super) async fn start_index(
     let mut transaction = db.begin().await?;
     lock_indexes(&mut transaction).await?;
     insert_new_index(&mut transaction, name, structure).await?;
+    transaction.commit().await
+}
+
+pub(super) async fn restart_index_build(
+    db: &PgPool,
+    lost: &SearchIndexRow,
+    name: &str,
+) -> Result<(), sqlx::Error> {
+    let mut transaction = db.begin().await?;
+    lock_indexes(&mut transaction).await?;
+    let is_building: bool = sqlx::query_scalar(
+        "SELECT EXISTS (
+             SELECT FROM article_search_indexes WHERE name = $1 AND state = 'building'
+         )",
+    )
+    .bind(&lost.name)
+    .fetch_one(&mut *transaction)
+    .await?;
+    if is_building {
+        insert_new_index(&mut transaction, name, &lost.structure).await?;
+    }
     transaction.commit().await
 }
 
