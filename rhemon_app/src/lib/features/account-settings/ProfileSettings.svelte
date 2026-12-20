@@ -187,8 +187,7 @@
 
 			<AvatarField
 				bind:this={avatarField}
-				username={saved.username}
-				displayName={draft.displayName.trim() || saved.displayName}
+				defaultColor={saved.defaultAvatarColor}
 				bind:avatar={draft.avatar}
 				error={serverErrors.avatar ?? null}
 				onchange={() => (serverErrors.avatar = undefined)}

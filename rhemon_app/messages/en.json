@@ -255,7 +255,7 @@
 	"profile_avatar_change": "Change picture",
 	"profile_avatar_choose": "Choose picture",
 	"profile_avatar_credit": "Profile picture:",
-	"profile_avatar_generated": "Without a picture, Rhemon shows an avatar generated from your name.",
+	"profile_avatar_default": "Without a picture, Rhemon shows a default avatar.",
 	"profile_avatar_label": "Profile picture",
 	"profile_avatar_not_ready": "This image is still being processed. Wait a moment, or choose another one.",
 	"profile_avatar_not_released": "This image is not released, or its license details are incomplete. Release it in your media library, or choose another one.",

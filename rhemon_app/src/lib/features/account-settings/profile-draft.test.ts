@@ -17,6 +17,7 @@ const profile: OwnProfile = {
 	username: 'ada',
 	displayName: 'Ada',
 	biography: 'Mathematician',
+	defaultAvatarColor: 0,
 	avatar: { mediaId: 'first', credit: { author: 'Ada', license: 'CC BY 4.0' }, variants: [] },
 	version: 3
 };
