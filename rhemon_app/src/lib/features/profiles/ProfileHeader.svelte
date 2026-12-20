@@ -118,4 +118,23 @@
 			grid-column: 1 / -1;
 		}
 	}
+
+	@container profile-preview (width < 48rem) {
+		.profile-header {
+			grid-template-columns: auto minmax(0, 1fr);
+			column-gap: var(--space-4);
+		}
+
+		.name {
+			font-size: var(--font-size-2xl);
+		}
+
+		.actions {
+			grid-column: 1 / -1;
+		}
+
+		.about {
+			grid-column: 1 / -1;
+		}
+	}
 </style>
