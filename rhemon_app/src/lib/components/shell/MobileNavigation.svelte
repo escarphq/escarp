@@ -115,16 +115,32 @@
 		display: flex;
 		flex-direction: column;
 		block-size: 100%;
+		overflow-y: auto;
+		overscroll-behavior: contain;
 	}
 
 	.header {
+		position: sticky;
+		inset-block-start: 0;
+		z-index: var(--layer-header);
 		display: flex;
 		align-items: center;
 		justify-content: space-between;
 		flex: none;
 		block-size: var(--size-header);
-		padding-inline: var(--space-4);
+		padding-inline: var(--space-4)
+			calc(var(--space-4) + (var(--size-icon) - var(--size-control)) / 2);
 		border-block-end: var(--border-width-thin) solid var(--color-border);
+		background-color: var(--color-background);
+	}
+
+	.header :global(.icon-button) {
+		color: var(--color-text);
+	}
+
+	.header :global(.icon-button svg) {
+		inline-size: var(--size-icon-lg);
+		block-size: var(--size-icon-lg);
 	}
 
 	.brand {
@@ -133,13 +149,12 @@
 	}
 
 	.navigation {
-		flex: 1;
-		min-block-size: 0;
-		padding: var(--space-4);
-		overflow-y: auto;
+		flex: 1 0 auto;
+		padding: var(--space-3) var(--space-1);
 	}
 
 	.footer {
+		flex: none;
 		padding: var(--space-4);
 		border-block-start: var(--border-width-thin) solid var(--color-border);
 	}

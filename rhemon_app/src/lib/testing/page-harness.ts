@@ -40,6 +40,14 @@ export function signInTestAccount(): void {
 	);
 }
 
+export function signOutTestAccount(): void {
+	vi.stubGlobal('fetch', () =>
+		Promise.resolve(
+			Response.json({ error: { code: 'unauthenticated', message: '' } }, { status: 401 })
+		)
+	);
+}
+
 export async function openPage<Props extends Record<string, unknown>>(
 	width: number,
 	Page: Component<Props>,
@@ -60,7 +68,7 @@ export async function openPage<Props extends Record<string, unknown>>(
 		target: document.body,
 		props: { params: {}, data: {}, children }
 	});
-	await vi.waitFor(() => query('.account-menu'));
+	await vi.waitFor(() => query('.account-menu, .account-links:not(.pending)'));
 	await document.fonts.ready;
 	await page.viewport(width, query('.shell').offsetHeight);
 }

@@ -25,6 +25,14 @@ const CANVAS_SIZE = 1000;
 
 const OVERHANGING: Frame = { x: 0, y: -1500, width: 1000, height: 1800, z: 5 };
 const ROTATED: Frame = { ...OVERHANGING, rotation: 20 };
+const REACHING_INTO_FOOTER: Frame = {
+	x: -1500,
+	y: 0,
+	width: 4000,
+	height: 1000,
+	z: 5,
+	rotation: 90
+};
 const LOWER: Frame = { x: 100, y: 500, width: 400, height: 300, z: 1 };
 const UPPER: Frame = { x: 300, y: 600, width: 400, height: 300, z: 2 };
 
@@ -123,6 +131,20 @@ describe('account menu', () => {
 
 		const menu = query('[role="menu"]');
 		expect(listVisibleControls(menu)).toHaveLength(3);
+		expect(listBlockedControls(menu)).toEqual([]);
+	});
+});
+
+describe.each(VIEWPORTS)('language menu below a $breakpoint article', ({ width }) => {
+	it('opens above a shape that reaches into the footer', async () => {
+		await openUnboundedArticle(width, REACHING_INTO_FOOTER);
+
+		await page.elementLocator(query('.language-menu .trigger')).click();
+
+		const menu = query('.language-menu [role="menu"]');
+		const shape = findNode(OVERHANGING_SHAPE).getBoundingClientRect();
+		expect(shape.bottom).toBeGreaterThan(menu.getBoundingClientRect().bottom);
+		expect(menu.querySelectorAll('[role="menuitemradio"]').length).toBeGreaterThan(1);
 		expect(listBlockedControls(menu)).toEqual([]);
 	});
 });
