@@ -134,6 +134,7 @@ describe('article language', () => {
 	const article = { id: ARTICLE_ID, slug: 'granite', title: 'Granite', revision, document };
 	const history = {
 		head_revision_id: REVISION_ID,
+		slug: 'granite',
 		title: 'Granite',
 		revisions: [revision],
 		next_cursor: null
@@ -161,11 +162,13 @@ describe('article language', () => {
 
 describe('loadRandomArticle', () => {
 	it('reads the chosen article', async () => {
-		const fetch = respondWith(200, { article: { id: ARTICLE_ID, slug: 'lake-baikal' } });
+		const fetch = respondWith(200, {
+			article: { id: ARTICLE_ID, slug: 'lake-baikal', language: 'de' }
+		});
 
 		expect(await loadRandomArticle(fetch)).toEqual({
 			ok: true,
-			value: { id: ARTICLE_ID, slug: 'lake-baikal' }
+			value: { id: ARTICLE_ID, slug: 'lake-baikal', language: 'de' }
 		});
 	});
 
@@ -207,6 +210,7 @@ describe('loadArticleHead', () => {
 	it('reads the current revision and title from the first revision page', async () => {
 		const fetch = respondWith(200, {
 			head_revision_id: REVISION_ID,
+			slug: 'granite',
 			language: 'de',
 			title: 'Granite',
 			revisions: [revision],
@@ -221,7 +225,7 @@ describe('loadArticleHead', () => {
 		);
 		expect(result).toEqual({
 			ok: true,
-			value: { headRevisionId: REVISION_ID, language: 'de', title: 'Granite' }
+			value: { headRevisionId: REVISION_ID, slug: 'granite', language: 'de', title: 'Granite' }
 		});
 	});
 

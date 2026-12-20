@@ -1,31 +1,28 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 
-import { error, redirect } from '@sveltejs/kit';
-import { resolve } from '$app/paths';
+import { error } from '@sveltejs/kit';
+import { createArticleReference, resolveRevisionPath } from '#lib/features/articles/address.ts';
 import {
 	isUuid,
 	loadArticleHead,
 	loadArticleRevision,
 	requireLoaded
 } from '#lib/features/articles/api.ts';
+import { redirectToCurrentPath } from '#lib/features/articles/redirect-to-current.ts';
 import { resolveDocumentMedia } from '#lib/features/media/document-media.ts';
 import type { PageLoadEvent } from './$types';
 
-export async function load({ params, url, fetch }: PageLoadEvent) {
+export async function load(event: PageLoadEvent) {
+	const { params, fetch } = event;
 	if (!isUuid(params.revision)) error(404, 'Revision not found');
 
+	const reference = createArticleReference(params);
 	const [revision, head] = await Promise.all([
-		loadArticleRevision(fetch, params.slug, params.revision),
-		loadArticleHead(fetch, params.slug)
+		loadArticleRevision(fetch, reference, params.revision),
+		loadArticleHead(fetch, reference)
 	]);
 	const article = requireLoaded(revision);
-	if (article.slug !== params.slug || article.revision.id !== params.revision) {
-		const canonical = resolve('/articles/[slug]/revisions/[revision]', {
-			slug: article.slug,
-			revision: article.revision.id
-		});
-		redirect(308, new URL(canonical, url).pathname);
-	}
+	redirectToCurrentPath(event, resolveRevisionPath(article, article.revision.id));
 	return {
 		article,
 		media: await resolveDocumentMedia(fetch, article.document),

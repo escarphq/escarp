@@ -16,7 +16,7 @@ import {
 	signOutTestAccount
 } from '#lib/testing/page-harness.ts';
 import { REPOSITORY_URL } from './footer-links.ts';
-import ArticlePage from '../../../routes/articles/[slug]/+page.svelte';
+import ArticlePage from '../../../routes/articles/[[language=content_language]]/[slug]/+page.svelte';
 
 const ROOT = '0198f2d0-0000-7000-8000-000000000001';
 const HEADING = '0198f2d0-0000-7000-8000-000000000002';

@@ -1,20 +1,20 @@
 <!-- SPDX-License-Identifier: AGPL-3.0-only -->
 <script lang="ts">
 	import { History } from '@lucide/svelte';
-	import { resolve } from '$app/paths';
 	import ProfileLink from '#lib/features/profiles/ProfileLink.svelte';
 	import InlineMessage from '#lib/i18n/InlineMessage.svelte';
 	import { m } from '#lib/paraglide/messages.js';
+	import { resolveArticlePath, resolveHistoryPath, type ArticleAddress } from './address.ts';
 	import type { RevisionInfo } from './api.ts';
 	import { formatRevisionTimestamp } from './format.ts';
 
 	interface Props {
-		slug: string;
+		address: ArticleAddress;
 		revision: RevisionInfo;
 		isCurrent: boolean;
 	}
 
-	let { slug, revision, isCurrent }: Props = $props();
+	let { address, revision, isCurrent }: Props = $props();
 
 	function describePublication(date: string, author: string): string {
 		return revision.author
@@ -46,10 +46,10 @@
 			<p class="summary">{m.revision_notice_summary({ summary: revision.summary })}</p>
 		{/if}
 		<p class="links">
-			<a href={resolve('/articles/[slug]', { slug })}>
+			<a href={resolveArticlePath(address)}>
 				{isCurrent ? m.revision_notice_read() : m.revision_notice_go_current()}
 			</a>
-			<a href={resolve('/articles/[slug]/history', { slug })}>{m.revision_history()}</a>
+			<a href={resolveHistoryPath(address)}>{m.revision_history()}</a>
 		</p>
 	</div>
 </section>

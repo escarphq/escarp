@@ -3,13 +3,12 @@
 	import type { Snippet } from 'svelte';
 	import PageLayout from '#lib/components/layout/PageLayout.svelte';
 	import { getContentDirection } from '#lib/features/documents/content-language.ts';
+	import type { ArticleHeading } from './api.ts';
 	import ArticleHead from './ArticleHead.svelte';
 	import ArticleTabs from './ArticleTabs.svelte';
 
 	interface Props {
-		slug: string;
-		articleTitle: string;
-		language: string;
+		article: ArticleHeading;
 		pageTitle: string;
 		canonicalPath: string;
 		heading: string;
@@ -17,25 +16,16 @@
 		children: Snippet;
 	}
 
-	let {
-		slug,
-		articleTitle,
-		language,
-		pageTitle,
-		canonicalPath,
-		heading,
-		explanation,
-		children
-	}: Props = $props();
+	let { article, pageTitle, canonicalPath, heading, explanation, children }: Props = $props();
 </script>
 
 <ArticleHead title={pageTitle} description="" {canonicalPath} indexable={false} />
 
 <PageLayout title={pageTitle}>
 	<div class="history-page">
-		<ArticleTabs {slug} active="history" />
+		<ArticleTabs address={article} active="history" />
 		<header>
-			<h1 lang={language} dir={getContentDirection(language)}>{articleTitle}</h1>
+			<h1 lang={article.language} dir={getContentDirection(article.language)}>{article.title}</h1>
 			<p>{heading}</p>
 		</header>
 		<p class="explanation">{explanation}</p>

@@ -4,11 +4,13 @@
 	import { page } from '$app/state';
 	import PageLayout from '#lib/components/layout/PageLayout.svelte';
 	import RetryButton from '#lib/components/ui/RetryButton.svelte';
+	import { resolveArticlePath } from '#lib/features/articles/address.ts';
 	import { m } from '#lib/paraglide/messages.js';
 
-	const REVISION_ROUTE = '/articles/[slug]/revisions/[revision]';
-	const HISTORY_ROUTE = '/articles/[slug]/history';
-	const LANGUAGE_HISTORY_ROUTE = '/articles/[slug]/history/language';
+	const ARTICLE_ROUTE = '/articles/[[language=content_language]]/[slug]';
+	const REVISION_ROUTE = `${ARTICLE_ROUTE}/revisions/[revision]`;
+	const HISTORY_ROUTE = `${ARTICLE_ROUTE}/history`;
+	const LANGUAGE_HISTORY_ROUTE = `${ARTICLE_ROUTE}/history/language`;
 
 	const unavailable = $derived(page.status === 503);
 	const notFound = $derived(page.status === 404);
@@ -48,8 +50,10 @@
 		{#if unavailable}
 			<RetryButton />
 		{/if}
-		{#if notFound && page.params.slug && page.route.id !== null && page.route.id !== '/articles/[slug]'}
-			<a href={resolve('/articles/[slug]', { slug: page.params.slug })}>{m.article_go_to()}</a>
+		{#if notFound && page.params.slug && page.route.id !== null && page.route.id !== ARTICLE_ROUTE}
+			<a href={resolveArticlePath({ ...page.params, slug: page.params.slug })}>
+				{m.article_go_to()}
+			</a>
 		{/if}
 		<a href={resolve('/search')}>{m.common_search_site()}</a>
 		<a href={resolve('/')}>{m.common_go_home()}</a>

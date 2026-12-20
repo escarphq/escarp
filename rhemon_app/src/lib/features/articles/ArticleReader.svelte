@@ -37,7 +37,7 @@
 {/snippet}
 
 <div class="article-reader">
-	<ArticleTabs slug={article.slug} {active} tools={designed ? readerTools : undefined} />
+	<ArticleTabs address={article} {active} tools={designed ? readerTools : undefined} />
 	{@render notice?.()}
 	<ArticleDocument
 		document={article.document}
