@@ -16,6 +16,14 @@ export function localizedListFormat(options?: Intl.ListFormatOptions): () => Int
 	return cachePerLocale((locale) => new Intl.ListFormat(locale, options));
 }
 
+export function localizedLanguageNames(
+	options: Omit<Intl.DisplayNamesOptions, 'type'>
+): () => Intl.DisplayNames {
+	return cachePerLocale(
+		(locale) => new Intl.DisplayNames(locale, { ...options, type: 'language' })
+	);
+}
+
 function cachePerLocale<Format>(createFormat: (locale: string) => Format): () => Format {
 	const formats = new Map<string, Format>();
 	return () => {
