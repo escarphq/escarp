@@ -1868,3 +1868,62 @@ async fn delivers_language_changes_after_an_outage(pool: PgPool) {
     assert!(engine.search_in("de", "stone").await.is_empty());
     engine.clean_up().await;
 }
+
+#[sqlx::test(migrations = "../migrations")]
+async fn replaces_an_index_of_the_previous_structure(pool: PgPool) {
+    let engine = Engine::new(&pool);
+    let author = insert_author(&pool).await;
+    let article = create(&pool, author, "stone", &document("Stone", "Text.")).await;
+    let previous = format!("{}-articles-v1-previous", engine.index_prefix);
+    let previous_alias = format!("{}-articles-v1", engine.index_prefix);
+    let (status, _) = engine
+        .send(
+            Method::Put,
+            &previous,
+            Some(json!({ "aliases": { previous_alias: {} } })),
+        )
+        .await;
+    assert_eq!(status.as_u16(), 200);
+    sqlx::query(
+        "INSERT INTO article_search_indexes (name, structure, state)
+         VALUES ($1, 'opensearch-1', 'active')",
+    )
+    .bind(&previous)
+    .execute(&pool)
+    .await
+    .unwrap();
+    sqlx::query("DELETE FROM article_search_outbox")
+        .execute(&pool)
+        .await
+        .unwrap();
+    change_language(&pool, author, &article, "und", "de").await;
+
+    adopt_search_index(&pool, &engine.state).await.unwrap();
+    let router = router(pool.clone(), Arc::clone(&engine.state));
+    let building = get(&router, "/api/v1/search?q=stone", None).await;
+    assert_eq!(building.status, StatusCode::SERVICE_UNAVAILABLE);
+    assert_eq!(building.body["error"]["code"], "search_unavailable");
+    assert_eq!(index_names(&pool, "active").await, [previous.as_str()]);
+
+    assert!(maintain_search_index(&pool, &engine.state).await.unwrap());
+    change_language(&pool, author, &article, "de", "de-AT").await;
+    engine.settle().await;
+    assert_eq!(outbox_size(&pool).await, 0);
+    assert_eq!(engine.search_in("de", "stone").await, ["stone"]);
+    assert!(engine.search_in("de-DE", "stone").await.is_empty());
+    assert_eq!(index_names(&pool, "retired").await, [previous.as_str()]);
+
+    sqlx::query(
+        "UPDATE article_search_indexes
+         SET retired_at = retired_at - interval '1 hour'
+         WHERE state = 'retired'",
+    )
+    .execute(&pool)
+    .await
+    .unwrap();
+    engine.build_index().await;
+    let (status, _) = engine.send(Method::Get, &previous, None).await;
+    assert_eq!(status.as_u16(), 404);
+    assert!(index_names(&pool, "retired").await.is_empty());
+    engine.clean_up().await;
+}
