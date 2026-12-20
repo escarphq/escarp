@@ -2061,6 +2061,80 @@ async fn sees_article_uses_committed_while_an_avatar_is_removed(pool: PgPool) {
     assert_eq!(media_visibility(&app.pool, &id).await.0, "public");
 }
 
+async fn read_while_the_avatar_is_replaced(
+    app: &Arc<TestApp>,
+    reader: Option<&Arc<Session>>,
+    path: &'static str,
+    replaced: &str,
+    next: &str,
+) -> Value {
+    let (replaced, next) = (
+        Uuid::parse_str(replaced).unwrap(),
+        Uuid::parse_str(next).unwrap(),
+    );
+    let mut replacement = app.pool.begin().await.unwrap();
+    sqlx::query("LOCK TABLE media IN ACCESS EXCLUSIVE MODE")
+        .execute(&mut *replacement)
+        .await
+        .unwrap();
+    let response = {
+        let (app, reader) = (Arc::clone(app), reader.map(Arc::clone));
+        tokio::spawn(async move { app.get(path, reader.as_deref()).await })
+    };
+    wait_until(|| async { lock_waiters(&app.pool).await > 0 }).await;
+    sqlx::query(
+        "UPDATE profiles SET avatar_media_id = $2, version = version + 1
+         WHERE avatar_media_id = $1",
+    )
+    .bind(replaced)
+    .bind(next)
+    .execute(&mut *replacement)
+    .await
+    .unwrap();
+    sqlx::query(
+        "UPDATE media
+         SET visibility = CASE WHEN id = $2 THEN 'public' ELSE 'unpublished' END,
+             published_at = CASE WHEN id = $2 THEN now() END
+         WHERE id IN ($1, $2)",
+    )
+    .bind(replaced)
+    .bind(next)
+    .execute(&mut *replacement)
+    .await
+    .unwrap();
+    replacement.commit().await.unwrap();
+
+    let response = response.await.unwrap();
+    assert_eq!(response.status, StatusCode::OK);
+    response.json()
+}
+
+#[sqlx::test(migrations = "../migrations")]
+async fn shows_a_complete_profile_while_its_avatar_is_replaced(pool: PgPool) {
+    let app = Arc::new(TestApp::new(pool, Backend::local()));
+    let jane = Arc::new(app.sign_in("jane").await);
+    let first = app.upload_released(&jane, &png(16, 16)).await;
+    let second = app.upload_released(&jane, &png(24, 24)).await;
+    set_avatar(&app, &jane, 1, Some(&first)).await;
+
+    let public =
+        read_while_the_avatar_is_replaced(&app, None, "/api/v1/users/jane", &first, &second).await;
+    assert!(public["user"]["avatar"]["media_id"] == first.as_str());
+    assert!(public_avatar(&app, "jane").await["media_id"] == second.as_str());
+
+    let own = read_while_the_avatar_is_replaced(
+        &app,
+        Some(&jane),
+        "/api/v1/account/profile",
+        &second,
+        &first,
+    )
+    .await;
+    assert!(own["profile"]["avatar"]["media_id"] == second.as_str());
+    assert_eq!(own["profile"]["version"], 3);
+    assert!(public_avatar(&app, "jane").await["media_id"] == first.as_str());
+}
+
 #[sqlx::test(migrations = "../migrations")]
 async fn reserves_media_shown_only_as_an_avatar_for_its_owner(pool: PgPool) {
     let app = TestApp::new(pool, Backend::local());
