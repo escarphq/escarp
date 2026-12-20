@@ -12,7 +12,6 @@
 	import ReaderViewToggle from '#lib/features/reader/ReaderViewToggle.svelte';
 	import type { PublishedArticle } from './api.ts';
 	import ArticleTabs from './ArticleTabs.svelte';
-	import { ARTICLE_LANGUAGE } from './language.ts';
 
 	interface Props {
 		article: PublishedArticle;
@@ -42,7 +41,7 @@
 	{@render notice?.()}
 	<ArticleDocument
 		document={article.document}
-		language={ARTICLE_LANGUAGE}
+		language={article.language}
 		{resolveMedia}
 		{describeMediaProblem}
 		{readerView}

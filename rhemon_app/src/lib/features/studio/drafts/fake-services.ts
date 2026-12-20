@@ -225,6 +225,7 @@ export class FakeDraftServer implements DraftApi {
 		const article: PublishedArticle = {
 			id: draft.articleId ?? `${draft.id}-article`,
 			slug: draft.slug ?? 'granite',
+			language: 'en',
 			title: draft.title,
 			revision: {
 				id: this.headRevisionId,

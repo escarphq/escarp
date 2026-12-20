@@ -8,6 +8,7 @@ import {
 	type ApiPath,
 	type ApiResult
 } from '#lib/api/client.ts';
+import { readContentLanguage } from '#lib/features/documents/content-language.ts';
 import type { ArticleDocument } from '#lib/features/documents/types.ts';
 
 export const REVISION_PAGE_SIZE = 25;
@@ -32,6 +33,7 @@ export interface RevisionInfo {
 export interface PublishedArticle {
 	id: string;
 	slug: string;
+	language: string;
 	title: string;
 	revision: RevisionInfo;
 	document: ArticleDocument;
@@ -39,6 +41,7 @@ export interface PublishedArticle {
 
 export interface RevisionPage {
 	headRevisionId: string;
+	language: string;
 	title: string;
 	revisions: RevisionInfo[];
 	nextCursor: string | null;
@@ -52,6 +55,7 @@ export interface ArticleHead {
 export interface ArticleListEntry {
 	id: string;
 	slug: string;
+	language: string;
 	title: string;
 	createdAt: string;
 	updatedAt: string;
@@ -228,7 +232,8 @@ export function readArticle(body: unknown): PublishedArticle | null {
 	if (id === null || slug === null || title === null || revision === null || document === null) {
 		return null;
 	}
-	return { id, slug, title, revision, document };
+	const language = readContentLanguage(body.language);
+	return { id, slug, language, title, revision, document };
 }
 
 export function readEntries<T>(value: unknown, read: (entry: unknown) => T | null): T[] | null {
@@ -250,7 +255,8 @@ function readRevisionPage(body: unknown): RevisionPage | null {
 	const nextCursor = readNextCursor(body.next_cursor);
 	if (headRevisionId === null || title === null || revisions === null) return null;
 	if (nextCursor === undefined) return null;
-	return { headRevisionId, title, revisions, nextCursor };
+	const language = readContentLanguage(body.language);
+	return { headRevisionId, language, title, revisions, nextCursor };
 }
 
 function readArticleListEntry(value: unknown): ArticleListEntry | null {
@@ -263,7 +269,8 @@ function readArticleListEntry(value: unknown): ArticleListEntry | null {
 	const revision = readRevision(value.revision);
 	if (id === null || slug === null || title === null || revision === null) return null;
 	if (createdAt === null || updatedAt === null) return null;
-	return { id, slug, title, createdAt, updatedAt, revision };
+	const language = readContentLanguage(value.language);
+	return { id, slug, language, title, createdAt, updatedAt, revision };
 }
 
 function readArticleListPage(body: unknown): ArticleListPage | null {
