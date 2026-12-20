@@ -2,6 +2,7 @@
 
 import { describe, expect, it } from 'vitest';
 import specification from '../../../../../rhemon_docs/openapi.yaml?raw';
+import { CONTENT_LANGUAGE_NAMES } from './content-language-names.ts';
 import { CONTENT_LANGUAGES, UNDETERMINED_LANGUAGE } from './content-languages.ts';
 
 function readPublishedLanguages(): string[] {
@@ -12,5 +13,11 @@ function readPublishedLanguages(): string[] {
 describe('content languages', () => {
 	it('match the languages of the public API', () => {
 		expect([UNDETERMINED_LANGUAGE, ...CONTENT_LANGUAGES]).toEqual(readPublishedLanguages());
+	});
+
+	it('have distinct English names', () => {
+		const names = Object.values(CONTENT_LANGUAGE_NAMES);
+		expect(Object.keys(CONTENT_LANGUAGE_NAMES)).toEqual(CONTENT_LANGUAGES);
+		expect(new Set(names).size).toBe(names.length);
 	});
 });
