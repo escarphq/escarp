@@ -2,7 +2,14 @@
 
 import { describe, expect, it, vi } from 'vitest';
 import type { ApiFetch } from '#lib/api/client.ts';
-import { loadArticleHead, loadArticleList, loadCurrentArticle, loadRandomArticle } from './api.ts';
+import {
+	loadArticleHead,
+	loadArticleList,
+	loadArticleRevision,
+	loadCurrentArticle,
+	loadRandomArticle,
+	loadRevisionPage
+} from './api.ts';
 
 const ARTICLE_ID = '0193f1a0-0000-7000-8000-000000000001';
 const REVISION_ID = '0193f1a0-0000-7000-8000-000000000002';
@@ -33,6 +40,7 @@ describe('loadArticleList', () => {
 				{
 					id: ARTICLE_ID,
 					slug: 'granite',
+					language: 'de',
 					title: 'Granite',
 					created_at: '2026-12-18T10:00:00Z',
 					updated_at: '2026-12-18T10:00:00Z',
@@ -55,6 +63,7 @@ describe('loadArticleList', () => {
 					{
 						id: ARTICLE_ID,
 						slug: 'granite',
+						language: 'de',
 						title: 'Granite',
 						createdAt: '2026-12-18T10:00:00Z',
 						updatedAt: '2026-12-18T10:00:00Z',
@@ -115,6 +124,36 @@ describe('loadArticleList', () => {
 			ok: false,
 			failure: 'unavailable'
 		});
+	});
+});
+
+describe('article language', () => {
+	const document = { schema: 1, root: ARTICLE_ID, nodes: {}, sources: {} };
+	const article = { id: ARTICLE_ID, slug: 'granite', title: 'Granite', revision, document };
+	const history = {
+		head_revision_id: REVISION_ID,
+		title: 'Granite',
+		revisions: [revision],
+		next_cursor: null
+	};
+
+	it.each([
+		['de-AT', 'de-AT'],
+		['und', ''],
+		[undefined, '']
+	])('reads %j as %j', async (language, expected) => {
+		const articleFetch = respondWith(200, { ...article, language });
+		const loads = await Promise.all([
+			loadCurrentArticle(articleFetch, 'granite'),
+			loadArticleRevision(articleFetch, 'granite', REVISION_ID),
+			loadRevisionPage(respondWith(200, { ...history, language }), 'granite', null)
+		]);
+
+		expect(loads.map((load) => load.ok && load.value.language)).toEqual([
+			expected,
+			expected,
+			expected
+		]);
 	});
 });
 

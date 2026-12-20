@@ -4,8 +4,8 @@
 	import PageLayout from '#lib/components/layout/PageLayout.svelte';
 	import ArticleHead from '#lib/features/articles/ArticleHead.svelte';
 	import ArticleTabs from '#lib/features/articles/ArticleTabs.svelte';
-	import { ARTICLE_LANGUAGE } from '#lib/features/articles/language.ts';
 	import RevisionHistory from '#lib/features/articles/RevisionHistory.svelte';
+	import { getContentDirection } from '#lib/features/documents/content-language.ts';
 	import { m } from '#lib/paraglide/messages.js';
 	import type { PageProps } from './$types';
 
@@ -25,7 +25,7 @@
 	<div class="history-page">
 		<ArticleTabs slug={data.slug} active="history" />
 		<header>
-			<h1 lang={ARTICLE_LANGUAGE}>{data.title}</h1>
+			<h1 lang={data.page.language} dir={getContentDirection(data.page.language)}>{data.title}</h1>
 			<p>{m.revision_history()}</p>
 		</header>
 		<p class="explanation">

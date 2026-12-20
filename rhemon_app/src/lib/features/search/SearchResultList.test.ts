@@ -8,6 +8,7 @@ import SearchResultList from './SearchResultList.svelte';
 const RESULT: ArticleSearchResult = {
 	id: '01a28e00-0000-7000-8000-000000000001',
 	slug: 'granite',
+	language: 'en',
 	title: '<i>Granite</i>',
 	updatedAt: '2026-12-18T10:00:00Z',
 	excerpt: [
@@ -36,5 +37,16 @@ describe('SearchResultList', () => {
 
 		expect(html).toContain('December 18, 2026');
 		expect(html).not.toContain('excerpt');
+	});
+
+	it.each([
+		['de', 'lang="de" dir="ltr"'],
+		['ar', 'lang="ar" dir="rtl"'],
+		['', 'lang=""']
+	])('marks title and excerpt with the language %j', (language, attributes) => {
+		const html = renderResults([{ ...RESULT, language }]);
+
+		expect(html).toMatch(new RegExp(`<h3 ${attributes}[^>]*>`));
+		expect(html).toMatch(new RegExp(`<p class="excerpt[^"]*" ${attributes}>`));
 	});
 });
