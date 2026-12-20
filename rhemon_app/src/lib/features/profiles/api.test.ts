@@ -103,18 +103,36 @@ describe('loadPublicProfileDocument', () => {
 
 	it('reads the published document without credentials', async () => {
 		const fetch = respondWith(200, {
-			profile_document: { revision_id: MEDIA_ID, published_at: '2026-12-19T10:00:00Z', document }
+			profile_document: {
+				revision_id: MEDIA_ID,
+				published_at: '2026-12-19T10:00:00Z',
+				language: 'pt-BR',
+				document
+			}
 		});
 
 		expect(await loadPublicProfileDocument(fetch, 'ada')).toEqual({
 			status: 'published',
-			document
+			document,
+			language: 'pt-BR'
 		});
 		expect(fetch).toHaveBeenCalledWith(
 			'/api/v1/users/ada/document',
 			expect.objectContaining({ credentials: 'omit' })
 		);
 	});
+
+	it.each([undefined, 'und', 'not a language'])(
+		'shows the document without a known language for %s',
+		async (language) => {
+			const load = await loadPublicProfileDocument(
+				respondWith(200, { profile_document: { language, document } }),
+				'ada'
+			);
+
+			expect(load).toEqual({ status: 'published', document, language: '' });
+		}
+	);
 
 	it.each([
 		[404, 'none'],

@@ -51,6 +51,7 @@
 	<ProfileView
 		{profile}
 		document={data.content.status === 'published' ? data.content.document : null}
+		language={data.content.status === 'published' ? data.content.language : undefined}
 		resolveMedia={createMediaResolver(data.media)}
 		describeMediaProblem={createMediaProblemResolver(data.media)}
 		actions={isOwnProfile ? editLink : undefined}

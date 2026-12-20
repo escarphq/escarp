@@ -1,6 +1,8 @@
 <!-- SPDX-License-Identifier: AGPL-3.0-only -->
 <script lang="ts">
+	import { getContentDirection } from '#lib/features/documents/content-language.ts';
 	import { m } from '#lib/paraglide/messages.js';
+
 	interface ContentsEntry {
 		id: string;
 		title: string;
@@ -40,6 +42,7 @@
 				<a
 					href="#{entry.id}"
 					lang={entry.language}
+					dir={getContentDirection(entry.language)}
 					class={{ active: entry.id === activeId }}
 					aria-current={entry.id === activeId ? 'location' : undefined}
 				>

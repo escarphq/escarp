@@ -124,7 +124,7 @@
 	.article-document .designed .placed-compact {
 		grid-area: 1 / 1;
 		align-self: start;
-		justify-self: start;
+		justify-self: left;
 		z-index: var(--compact-z);
 		width: calc(var(--compact-width) * var(--canvas-unit));
 		max-width: none;
@@ -213,7 +213,7 @@
 	.article-document .designed .placed-medium {
 		grid-area: 1 / 1;
 		align-self: start;
-		justify-self: start;
+		justify-self: left;
 		z-index: var(--medium-z);
 		width: calc(var(--medium-width) * var(--canvas-unit));
 		max-width: none;
@@ -306,7 +306,7 @@
 	.article-document .designed .placed-wide {
 		grid-area: 1 / 1;
 		align-self: start;
-		justify-self: start;
+		justify-self: left;
 		z-index: var(--wide-z);
 		width: calc(var(--wide-width) * var(--canvas-unit));
 		max-width: none;

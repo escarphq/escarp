@@ -12,6 +12,7 @@ import {
 import { readDocument } from '#lib/features/articles/api.ts';
 import type { ImageCredit } from '#lib/features/articles/types.ts';
 import { readBadgeSummary, type BadgeSummary } from '#lib/features/badges/types.ts';
+import { readContentLanguage } from '#lib/features/documents/content-language.ts';
 import type { ArticleDocument, AssetId } from '#lib/features/documents/types.ts';
 import { readCredit, readVariants, type MediaVariant } from '#lib/features/media/api.ts';
 
@@ -31,7 +32,8 @@ export interface PublicProfile {
 }
 
 export type ProfileDocumentLoad =
-	{ status: 'published'; document: ArticleDocument } | { status: 'none' | 'unavailable' };
+	| { status: 'published'; document: ArticleDocument; language: string }
+	| { status: 'none' | 'unavailable' };
 
 export async function loadPublicProfile(
 	fetch: ApiFetch,
@@ -53,7 +55,7 @@ export async function loadPublicProfileDocument(
 		await loadPublicApiJson(fetch, path, undefined, 'no-cache'),
 		readProfileDocument
 	);
-	if (outcome.ok) return { status: 'published', document: outcome.value };
+	if (outcome.ok) return { status: 'published', ...outcome.value };
 	const { failure } = outcome;
 	const missing = failure.kind === 'error' && failure.status === 404;
 	return { status: missing ? 'none' : 'unavailable' };
@@ -81,9 +83,12 @@ export function readProfileAvatar(value: unknown): ProfileAvatar | null | undefi
 	return { mediaId: value.media_id, credit, variants };
 }
 
-function readProfileDocument(body: unknown): ArticleDocument | null {
+function readProfileDocument(
+	body: unknown
+): { document: ArticleDocument; language: string } | null {
 	if (!isRecord(body) || !isRecord(body.profile_document)) return null;
-	return readDocument(body.profile_document.document);
+	const document = readDocument(body.profile_document.document);
+	return document && { document, language: readContentLanguage(body.profile_document.language) };
 }
 
 function readPublicProfile(body: unknown): PublicProfile | null {

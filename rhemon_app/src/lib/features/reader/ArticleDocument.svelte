@@ -1,6 +1,7 @@
 <!-- SPDX-License-Identifier: AGPL-3.0-only -->
 <script lang="ts">
 	import './article-layout.css';
+	import { getContentDirection } from '#lib/features/documents/content-language.ts';
 	import { listContents } from '#lib/features/documents/headings.ts';
 	import type { ArticleDocument } from '#lib/features/documents/types.ts';
 	import { m } from '#lib/paraglide/messages.js';
@@ -56,7 +57,7 @@
 			</div>
 		{/if}
 		<article class="article">
-			<div class="canvas" lang={language}>
+			<div class="canvas" lang={language} dir={getContentDirection(language)}>
 				{#if context.tree.root !== undefined}
 					<NodeRenderer id={context.tree.root} {context} />
 				{/if}

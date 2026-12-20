@@ -131,7 +131,11 @@ async function openRevision(width: number, document: ArticleDocument): Promise<v
 async function openProfile(width: number, document: ArticleDocument): Promise<void> {
 	await openPage(width, ProfilePage, {
 		params: { username: ACCOUNT_NAME },
-		data: { profile: createProfile(), content: { status: 'published', document }, media: {} }
+		data: {
+			profile: createProfile(),
+			content: { status: 'published', document, language: 'en' },
+			media: {}
+		}
 	});
 	await vi.waitFor(() => query('.profile-header .actions a'));
 }
