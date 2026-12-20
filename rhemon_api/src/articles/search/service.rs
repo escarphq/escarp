@@ -91,6 +91,7 @@ pub struct SearchState {
     engine: Option<OpenSearch>,
     searches: Arc<Semaphore>,
     is_index_verified: AtomicBool,
+    is_history_compared: AtomicBool,
 }
 
 impl Default for SearchState {
@@ -99,6 +100,7 @@ impl Default for SearchState {
             engine: None,
             searches: Arc::new(Semaphore::new(MAX_CONCURRENT_SEARCHES)),
             is_index_verified: AtomicBool::new(false),
+            is_history_compared: AtomicBool::new(false),
         }
     }
 }
@@ -131,6 +133,14 @@ impl SearchState {
         self.is_index_verified.store(true, Ordering::Release);
     }
 
+    pub(super) fn is_history_compared(&self) -> bool {
+        self.is_history_compared.load(Ordering::Acquire)
+    }
+
+    pub(super) fn mark_history_compared(&self) {
+        self.is_history_compared.store(true, Ordering::Release);
+    }
+
     pub(super) async fn begin_search(&self) -> Result<OwnedSemaphorePermit, SearchArticlesError> {
         timeout(MAX_WAIT, Arc::clone(&self.searches).acquire_owned())
             .await
@@ -151,9 +161,10 @@ pub async fn search_articles(
     if !state.is_index_verified() {
         return Err(SearchArticlesError::NotReady);
     }
-    let index = index_repository::find_active_index(db)
+    let index = index_repository::list_searchable_indexes(db)
         .await?
-        .filter(|index| engine.supports(&index.structure))
+        .into_iter()
+        .find(|index| engine.supports(index))
         .ok_or(SearchArticlesError::NotReady)?;
     timeout(
         MAX_SEARCH_DURATION,

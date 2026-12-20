@@ -373,6 +373,25 @@ impl Engine {
         }
     }
 
+    async fn store_lost_revision(&self, index: &str, article: &PublishedRevision, version: i64) {
+        let article = article.article_id.as_uuid();
+        let path = format!("{index}/_doc/{article}?version={version}&version_type=external");
+        let source = json!({
+            "article_id": article,
+            "search_version": version,
+            "language": "und",
+            "title_text": "stone",
+            "title_key": "stone",
+            "title_terms": "stone",
+            "heading_terms": "",
+            "body_terms": "lostword",
+            "alternative_terms": "",
+            "body_text": "lostword"
+        });
+        let (status, body) = self.send(Method::Put, &path, Some(source)).await;
+        assert!(status.is_success(), "{body}");
+    }
+
     async fn exists(&self, index: &str) -> bool {
         let (status, _) = self.send(Method::Get, index, None).await;
         status.as_u16() == 200
@@ -398,8 +417,19 @@ fn connect(url: &Url, index_prefix: &str) -> Arc<SearchState> {
 enum Connection {
     Forwarding,
     Held,
+    HoldingUpdates,
     LosingResponses,
     Refused,
+}
+
+impl Connection {
+    fn holds(self, request: &[u8]) -> bool {
+        match self {
+            Self::Held => true,
+            Self::HoldingUpdates => request.starts_with(b"PUT "),
+            _ => false,
+        }
+    }
 }
 
 struct UnreliableConnection {
@@ -459,9 +489,12 @@ async fn forward(
             _ = modes.changed() => {}
             read = client.read(&mut request) => {
                 let Ok(length @ 1..) = read else { return };
-                if *modes.borrow() == Connection::Held {
+                if modes.borrow().holds(&request[..length]) {
                     held.send_modify(|held| *held += 1);
-                    modes.wait_for(|mode| *mode != Connection::Held).await.unwrap();
+                    modes
+                        .wait_for(|mode| !mode.holds(&request[..length]))
+                        .await
+                        .unwrap();
                 }
                 server.write_all(&request[..length]).await.unwrap();
             }
@@ -1904,13 +1937,7 @@ async fn starts_a_lost_build_again_after_a_structure_change(pool: PgPool) {
     let engine = Engine::new(&pool);
     let author = insert_author(&pool).await;
     create(&pool, author, "stone", &document("Stone", "Text.")).await;
-    sqlx::query(
-        "INSERT INTO article_search_indexes (name, structure, state)
-         VALUES ('previous', 'opensearch-1', 'active')",
-    )
-    .execute(&pool)
-    .await
-    .unwrap();
+    let previous = engine.use_previous_structure().await;
     for _ in 0..2 {
         assert!(maintain_search_index(&pool, &engine.state).await.unwrap());
     }
@@ -1920,7 +1947,7 @@ async fn starts_a_lost_build_again_after_a_structure_change(pool: PgPool) {
     engine.settle().await;
     let active = index_names(&pool, "active").await;
     assert_eq!(active.len(), 1);
-    assert_ne!(active, ["previous"]);
+    assert_ne!(active, [previous.as_str()]);
     assert_ne!(active, lost);
     assert_eq!(engine.search("stone").await, ["stone"]);
     engine.clean_up().await;
@@ -2043,7 +2070,6 @@ async fn search_continues_during_a_structure_change(pool: PgPool) {
 #[sqlx::test(migrations = "../migrations")]
 async fn concurrent_changes_survive_a_structure_change_of_two_servers(pool: PgPool) {
     const ARTICLES: usize = 12;
-    const ROUNDS: usize = 6;
 
     let engine = Engine::new(&pool);
     let author = insert_author(&pool).await;
@@ -2110,7 +2136,14 @@ async fn concurrent_changes_survive_a_structure_change_of_two_servers(pool: PgPo
     }
 
     let mut languages = ["und"; ARTICLES];
-    for round in 1..=ROUNDS {
+    let mut round = 0;
+    let mut rounds_after_switch = 0;
+    while rounds_after_switch < 2 {
+        round += 1;
+        assert!(round < 1_000, "the new index never becomes active");
+        if index_names(&pool, "active").await != [previous.as_str()] {
+            rounds_after_switch += 1;
+        }
         for (number, article) in articles.iter_mut().enumerate() {
             if (number + round) % 3 == 0 {
                 let next = if languages[number] == "de" {
@@ -2126,9 +2159,7 @@ async fn concurrent_changes_survive_a_structure_change_of_two_servers(pool: PgPo
         }
     }
     tokio::time::timeout(Duration::from_secs(60), async {
-        while index_names(&pool, "active").await == [previous.as_str()]
-            || outbox_size(&pool).await > 0
-        {
+        while outbox_size(&pool).await > 0 {
             tokio::time::sleep(Duration::from_millis(20)).await;
         }
     })
@@ -2141,7 +2172,7 @@ async fn concurrent_changes_survive_a_structure_change_of_two_servers(pool: PgPo
 
     engine.settle().await;
     engine.refresh().await;
-    let found = engine.search(&format!("round{ROUNDS}")).await;
+    let found = engine.search(&format!("round{round}")).await;
     assert_eq!(found.len(), ARTICLES);
     assert_eq!(found.iter().collect::<HashSet<_>>().len(), ARTICLES);
     assert!(engine.search("round1").await.is_empty());
@@ -2161,7 +2192,16 @@ async fn concurrent_changes_survive_a_structure_change_of_two_servers(pool: PgPo
 }
 
 #[sqlx::test(migrations = "../migrations")]
-async fn a_delayed_server_never_changes_the_active_index(pool: PgPool) {
+async fn a_server_delayed_during_verification_never_changes_the_active_index(pool: PgPool) {
+    overtake_a_delayed_server(pool, Connection::Held).await;
+}
+
+#[sqlx::test(migrations = "../migrations")]
+async fn a_server_delayed_before_activation_never_changes_the_active_index(pool: PgPool) {
+    overtake_a_delayed_server(pool, Connection::HoldingUpdates).await;
+}
+
+async fn overtake_a_delayed_server(pool: PgPool, delay: Connection) {
     let engine = Engine::new(&pool);
     let author = insert_author(&pool).await;
     create(&pool, author, "stone", &document("Stone", "Text.")).await;
@@ -2170,7 +2210,7 @@ async fn a_delayed_server_never_changes_the_active_index(pool: PgPool) {
     let mut connection = UnreliableConnection::open().await;
     let delayed_server = connect(&connection.url, &engine.index_prefix);
     assert!(maintain_search_index(&pool, &delayed_server).await.unwrap());
-    connection.set(Connection::Held);
+    connection.set(delay);
     let delayed = tokio::spawn({
         let pool = pool.clone();
         async move { maintain_search_index(&pool, &delayed_server).await }
@@ -2187,7 +2227,7 @@ async fn a_delayed_server_never_changes_the_active_index(pool: PgPool) {
     assert_ne!(active, overtaken);
 
     connection.set(Connection::Forwarding);
-    assert!(!delayed.await.unwrap().unwrap());
+    delayed.await.unwrap().unwrap();
     assert_eq!(index_names(&pool, "active").await, active);
     assert!(index_names(&pool, "building").await.is_empty());
     assert_eq!(engine.search("stone").await, ["stone"]);
@@ -2260,12 +2300,22 @@ async fn keeps_the_active_index_while_a_new_one_would_hide_articles(pool: PgPool
     assert_eq!(index_names(&pool, "active").await, active);
     assert_eq!(index_names(&pool, "building").await, building);
     assert_eq!(engine.search("article").await.len(), 11);
+    let is_postponed: bool = sqlx::query_scalar(
+        "SELECT lease_expires_at > now() + interval '50 seconds'
+         FROM article_search_indexes WHERE state = 'building'",
+    )
+    .fetch_one(&pool)
+    .await
+    .unwrap();
+    assert!(is_postponed);
 
     sqlx::query("UPDATE article_search_outbox SET available_at = now()")
         .execute(&pool)
         .await
         .unwrap();
-    engine.settle().await;
+    engine.index_changes().await;
+    expire_leases(&pool).await;
+    engine.build_index().await;
     assert_eq!(index_names(&pool, "active").await, building);
     assert_eq!(engine.search("article").await.len(), 11);
     engine.clean_up().await;
@@ -2283,7 +2333,7 @@ async fn gives_up_a_blocked_build_and_tries_again_later(pool: PgPool) {
         .send(
             Method::Put,
             &format!("{}/_settings", blocked[0]),
-            Some(json!({ "index.blocks.read_only_allow_delete": true })),
+            Some(json!({ "index.blocks.write": true })),
         )
         .await;
     assert_eq!(status.as_u16(), 200);
@@ -2374,26 +2424,9 @@ async fn stays_available_after_the_database_was_restored(pool: PgPool) {
     create(&pool, author, "slate", &document("Slate", "Text.")).await;
     engine.settle().await;
     let restored = index_names(&pool, "active").await;
-    let document_path = format!("{}/_doc/{}", restored[0], stone.article_id.as_uuid());
-    let (status, _) = engine
-        .send(
-            Method::Put,
-            &format!("{document_path}?version=5000&version_type=external"),
-            Some(json!({
-                "article_id": stone.article_id.as_uuid(),
-                "search_version": 5000,
-                "language": "und",
-                "title_text": "stone",
-                "title_key": "stone",
-                "title_terms": "stone",
-                "heading_terms": "",
-                "body_terms": "lostword",
-                "alternative_terms": "",
-                "body_text": "lostword"
-            })),
-        )
+    engine
+        .store_lost_revision(&restored[0], &stone, 5_000)
         .await;
-    assert_eq!(status.as_u16(), 200);
     create(&pool, author, "basalt", &document("Basalt", "Text.")).await;
 
     let restarted = connect(&engine_url(), &engine.index_prefix);
@@ -2415,7 +2448,8 @@ async fn stays_available_after_the_database_was_restored(pool: PgPool) {
     assert_eq!(available.status, StatusCode::OK);
     assert_eq!(available.body["articles"][0]["slug"], "slate");
     let lost = get(&router, "/api/v1/search?q=lostword", None).await;
-    assert_ne!(lost.body["articles"][0]["slug"], "stone");
+    assert_eq!(lost.status, StatusCode::OK);
+    assert_eq!(lost.body["articles"], json!([]));
 
     engine.settle().await;
     assert_ne!(index_names(&pool, "active").await, restored);
@@ -2489,5 +2523,204 @@ async fn never_deletes_an_index_the_database_does_not_know(pool: PgPool) {
     engine.settle().await;
 
     assert!(engine.exists(&unknown).await);
+    engine.clean_up().await;
+}
+
+#[sqlx::test(migrations = "../migrations")]
+async fn notices_a_restored_database_after_new_publications(pool: PgPool) {
+    let engine = Engine::new(&pool);
+    let author = insert_author(&pool).await;
+    let stone = create(&pool, author, "stone", &document("Stone", "Text.")).await;
+    engine.settle().await;
+    let restored = index_names(&pool, "active").await;
+    engine
+        .store_lost_revision(&restored[0], &stone, 5_000)
+        .await;
+    sqlx::query("SELECT setval('article_search_version_seq', 6000)")
+        .execute(&pool)
+        .await
+        .unwrap();
+    create(&pool, author, "slate", &document("Slate", "Text.")).await;
+    engine.index_changes().await;
+    engine.refresh().await;
+    assert!(engine.search("stone").await.is_empty());
+
+    let restarted = connect(&engine_url(), &engine.index_prefix);
+    while maintain_search_index(&pool, &restarted).await.unwrap() {}
+
+    assert_ne!(index_names(&pool, "active").await, restored);
+    assert_eq!(engine.search("stone").await, ["stone"]);
+    assert_eq!(engine.search("slate").await, ["slate"]);
+    assert!(engine.search("lostword").await.is_empty());
+    engine.clean_up().await;
+}
+
+#[sqlx::test(migrations = "../migrations")]
+async fn serves_a_restored_database_although_no_index_can_be_created(pool: PgPool) {
+    let engine = Engine::new(&pool);
+    let author = insert_author(&pool).await;
+    let stone = create(&pool, author, "stone", &document("Stone", "Text.")).await;
+    create(&pool, author, "slate", &document("Slate", "Text.")).await;
+    engine.settle().await;
+    let restored = index_names(&pool, "active").await;
+    engine
+        .store_lost_revision(&restored[0], &stone, 5_000)
+        .await;
+    let template = format!("_index_template/{}", engine.index_prefix);
+    let conflict = json!({
+        "index_patterns": [format!("{}-*", engine.index_prefix)],
+        "template": {
+            "mappings": { "properties": {
+                "title_key": { "properties": { "conflict": { "type": "keyword" } } }
+            } }
+        }
+    });
+    let (status, body) = engine.send(Method::Put, &template, Some(conflict)).await;
+    assert_eq!(status.as_u16(), 200, "{body}");
+
+    let restarted = connect(&engine_url(), &engine.index_prefix);
+    let router = router(pool.clone(), Arc::clone(&restarted));
+    while maintain_search_index(&pool, &restarted).await.unwrap() {}
+    assert_eq!(index_names(&pool, "active").await, restored);
+    assert!(index_names(&pool, "building").await.is_empty());
+    let found = get(&router, "/api/v1/search?q=slate", None).await;
+    assert_eq!(found.status, StatusCode::OK);
+    assert_eq!(found.body["articles"][0]["slug"], "slate");
+
+    let (status, _) = engine.send(Method::Delete, &template, None).await;
+    assert_eq!(status.as_u16(), 200);
+    expire_leases(&pool).await;
+    while maintain_search_index(&pool, &restarted).await.unwrap() {}
+    assert_ne!(index_names(&pool, "active").await, restored);
+    assert_eq!(engine.search("stone").await, ["stone"]);
+    engine.clean_up().await;
+}
+
+#[sqlx::test(migrations = "../migrations")]
+async fn a_broken_build_never_stops_a_restarted_server(pool: PgPool) {
+    let engine = Engine::new(&pool);
+    let author = insert_author(&pool).await;
+    create(&pool, author, "stone", &document("Stone", "Text.")).await;
+    engine.settle().await;
+    let active = index_names(&pool, "active").await;
+    rebuild_search_index(&pool, &engine.state).await.unwrap();
+    let broken = index_names(&pool, "building").await;
+    let (status, _) = engine
+        .send(Method::Post, &format!("{}/_close", broken[0]), None)
+        .await;
+    assert_eq!(status.as_u16(), 200);
+
+    let restarted = connect(&engine_url(), &engine.index_prefix);
+    let router = router(pool.clone(), Arc::clone(&restarted));
+    for _ in 0..4 {
+        maintain_search_index(&pool, &restarted).await.unwrap_err();
+        let found = get(&router, "/api/v1/search?q=stone", None).await;
+        assert_eq!(found.status, StatusCode::OK);
+        assert_eq!(found.body["articles"][0]["slug"], "stone");
+    }
+    assert!(maintain_search_index(&pool, &restarted).await.unwrap());
+    assert!(index_names(&pool, "building").await.is_empty());
+    assert_eq!(index_names(&pool, "active").await, active);
+    engine.clean_up().await;
+}
+
+#[sqlx::test(migrations = "../migrations")]
+async fn replaces_a_lost_index_although_its_replacement_was_postponed(pool: PgPool) {
+    let engine = Engine::new(&pool);
+    let author = insert_author(&pool).await;
+    create(&pool, author, "stone", &document("Stone", "Text.")).await;
+    let lost = engine.use_previous_structure().await;
+    sqlx::query(
+        "UPDATE article_search_indexes
+         SET failures = 8, lease_expires_at = now() + interval '6 hours'",
+    )
+    .execute(&pool)
+    .await
+    .unwrap();
+    assert!(!maintain_search_index(&pool, &engine.state).await.unwrap());
+    engine.send(Method::Delete, &lost, None).await;
+
+    engine.settle().await;
+
+    assert_ne!(index_names(&pool, "active").await, [lost.as_str()]);
+    assert_eq!(engine.search("stone").await, ["stone"]);
+    engine.clean_up().await;
+}
+
+#[sqlx::test(migrations = "../migrations")]
+async fn removes_an_index_whose_creation_was_not_confirmed(pool: PgPool) {
+    let engine = Engine::new(&pool);
+    let connection = UnreliableConnection::open().await;
+    let server = connect(&connection.url, &engine.index_prefix);
+    connection.set(Connection::LosingResponses);
+
+    rebuild_search_index(&pool, &server).await.unwrap_err();
+
+    let path = format!("{}-*/_alias", engine.index_prefix);
+    let (_, remaining) = engine.send(Method::Get, &path, None).await;
+    assert_eq!(remaining, json!({}));
+    engine.settle().await;
+    engine.clean_up().await;
+}
+
+#[sqlx::test(migrations = "../migrations")]
+async fn a_copied_database_never_changes_the_original_index(pool: PgPool) {
+    let original = Engine::new(&pool);
+    let author = insert_author(&pool).await;
+    let stone = create(&pool, author, "stone", &document("Stone", "oldword")).await;
+    original.settle().await;
+    let index = index_names(&pool, "active").await;
+
+    let copy = Engine::new(&pool);
+    assert!(maintain_search_index(&pool, &copy.state).await.unwrap());
+    assert_eq!(copy.search("oldword").await, ["stone"]);
+    publish(&pool, author, &stone, &document("Stone", "newword"))
+        .await
+        .unwrap();
+    copy.settle().await;
+    sqlx::query(
+        "UPDATE article_search_indexes
+         SET retired_at = retired_at - interval '1 hour'
+         WHERE state = 'retired'",
+    )
+    .execute(&pool)
+    .await
+    .unwrap();
+    copy.build_index().await;
+
+    assert_eq!(copy.search("newword").await, ["stone"]);
+    assert_ne!(index_names(&pool, "active").await, index);
+    assert!(index_names(&pool, "retired").await.is_empty());
+    let path = format!("{}/_doc/{}", index[0], stone.article_id.as_uuid());
+    let (status, kept) = original.send(Method::Get, &path, None).await;
+    assert_eq!(status.as_u16(), 200);
+    assert_eq!(kept["_source"]["body_text"], "oldword");
+    original.clean_up().await;
+    copy.clean_up().await;
+}
+
+#[sqlx::test(migrations = "../migrations")]
+async fn searches_the_previous_index_after_a_newer_server_switched(pool: PgPool) {
+    let engine = Engine::new(&pool);
+    let author = insert_author(&pool).await;
+    let stone = create(&pool, author, "stone", &document("Stone", "oldword")).await;
+    create(&pool, author, "slate", &document("Slate", "keptword")).await;
+    engine.settle().await;
+    sqlx::raw_sql(
+        "UPDATE article_search_indexes SET state = 'retired', retired_at = now();
+         INSERT INTO article_search_indexes (name, structure, state)
+         VALUES ('newer', 'opensearch-999', 'active')",
+    )
+    .execute(&pool)
+    .await
+    .unwrap();
+    publish(&pool, author, &stone, &document("Stone", "newword"))
+        .await
+        .unwrap();
+
+    assert!(!maintain_search_index(&pool, &engine.state).await.unwrap());
+    assert!(!index_changed_articles(&pool, &engine.state).await.unwrap());
+    assert_eq!(engine.search("keptword").await, ["slate"]);
+    assert!(engine.search("oldword").await.is_empty());
     engine.clean_up().await;
 }

@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 
 use super::OpenSearch;
+use crate::articles::search::engine::IndexHandle;
 
 const NAME_PREFIX: &str = "opensearch-";
 
@@ -43,12 +44,20 @@ impl OpenSearch {
         CURRENT_STRUCTURE.name()
     }
 
-    pub(in crate::articles::search) fn supports(&self, structure: &str) -> bool {
-        IndexStructure::find(structure).is_some()
+    pub(in crate::articles::search) fn owns(&self, index: &IndexHandle) -> bool {
+        index.name.starts_with(&self.index_prefix)
     }
 
-    pub(in crate::articles::search) fn is_newer(&self, structure: &str) -> bool {
-        parse_version(structure).is_some_and(|version| version > CURRENT_STRUCTURE.version)
+    pub(in crate::articles::search) fn supports(&self, index: &IndexHandle) -> bool {
+        IndexStructure::find(&index.structure).is_some()
+    }
+
+    pub(in crate::articles::search) fn is_current(&self, index: &IndexHandle) -> bool {
+        self.owns(index) && index.structure == self.current_structure()
+    }
+
+    pub(in crate::articles::search) fn is_newer(&self, index: &IndexHandle) -> bool {
+        parse_version(&index.structure).is_some_and(|version| version > CURRENT_STRUCTURE.version)
     }
 }
 

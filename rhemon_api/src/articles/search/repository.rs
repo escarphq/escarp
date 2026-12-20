@@ -3,7 +3,7 @@
 use std::{collections::HashSet, time::Duration};
 
 use futures_util::TryStreamExt;
-use sqlx::PgPool;
+use sqlx::{AssertSqlSafe, PgPool};
 use uuid::Uuid;
 
 use super::{engine::IndexHandle, index_repository};
@@ -240,21 +240,30 @@ pub(super) async fn find_last_search_version(db: &PgPool) -> Result<i64, sqlx::E
 }
 
 pub(super) async fn skip_search_versions(db: &PgPool, version: i64) -> Result<(), sqlx::Error> {
-    sqlx::query(
-        "SELECT setval('article_search_version_seq', greatest(last_value, $1))
-         FROM article_search_version_seq",
-    )
-    .bind(version)
-    .execute(db)
+    let mut transaction = db.begin().await?;
+    sqlx::query("LOCK TABLE articles, article_search_outbox IN EXCLUSIVE MODE")
+        .execute(&mut *transaction)
+        .await?;
+    let last_version: i64 = sqlx::query_scalar("SELECT last_value FROM article_search_version_seq")
+        .fetch_one(&mut *transaction)
+        .await?;
+    if last_version >= version {
+        return Ok(());
+    }
+    let next_version = version.saturating_add(1);
+    sqlx::query(AssertSqlSafe(format!(
+        "ALTER SEQUENCE article_search_version_seq RESTART WITH {next_version}"
+    )))
+    .execute(&mut *transaction)
     .await?;
     sqlx::query(
         "UPDATE articles
          SET search_version = 0
          WHERE id IN (SELECT article_id FROM article_search_outbox)",
     )
-    .execute(db)
+    .execute(&mut *transaction)
     .await?;
-    Ok(())
+    transaction.commit().await
 }
 
 pub(super) async fn list_article_versions(
