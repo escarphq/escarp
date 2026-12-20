@@ -1689,6 +1689,73 @@ paths:
                 $ref: "#/components/schemas/Error"
         "404":
           $ref: "#/components/responses/NotFound"
+  /api/v1/articles/{article}/language-address-changes:
+    get:
+      operationId: listArticleLanguageAddressChanges
+      summary: List the language and address changes of an article
+      description: >
+        Returns every change of the language or slug of an article exactly once,
+        newest first. A change of both is one entry. Combines the language
+        history with the address history, including changes of the language from
+        before language-specific addresses. The address an article was created
+        with is not a change. Pass `next_cursor` as `cursor` to request the
+        following page.
+      tags: [articles]
+      parameters:
+        - $ref: "#/components/parameters/Article"
+        - name: cursor
+          in: query
+          description: >
+            Returns changes older than this change. Also accepts changes of the
+            language history and the address history.
+          schema:
+            type: string
+            format: uuid
+        - $ref: "#/components/parameters/PageLimit"
+        - $ref: "#/components/parameters/IfNoneMatch"
+      responses:
+        "200":
+          description: A page of language and address changes.
+          headers:
+            Cache-Control:
+              $ref: "#/components/headers/ArticleCacheControl"
+            ETag:
+              $ref: "#/components/headers/ETag"
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [id, slug, language, changes, next_cursor]
+                properties:
+                  id:
+                    type: string
+                    format: uuid
+                    description: The identifier of the article.
+                  slug:
+                    type: string
+                    description: The current slug of the article.
+                  language:
+                    $ref: "#/components/schemas/ContentLanguage"
+                    description: The current language of the article.
+                  changes:
+                    type: array
+                    items:
+                      $ref: "#/components/schemas/ArticleLanguageAddressChange"
+                  next_cursor:
+                    type: [string, "null"]
+                    format: uuid
+        "304":
+          $ref: "#/components/responses/NotModified"
+        "400":
+          description: >
+            Invalid query parameters. Codes: `invalid_query`, `invalid_cursor`,
+            `invalid_limit`.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+        "404":
+          $ref: "#/components/responses/NotFound"
   /api/v1/search:
     get:
       operationId: searchArticles
@@ -3742,6 +3809,47 @@ components:
           $ref: "#/components/schemas/ContentLanguage"
         slug:
           type: string
+        reason:
+          type: [string, "null"]
+          description: Null if only the language changed.
+        changed_by:
+          type: object
+          required: [id, username]
+          properties:
+            id:
+              type: string
+              format: uuid
+            username:
+              type: string
+        created_at:
+          type: string
+          format: date-time
+    ArticleLanguageAddressChange:
+      type: object
+      required:
+        - id
+        - previous_language
+        - previous_slug
+        - language
+        - slug
+        - reason
+        - changed_by
+        - created_at
+      properties:
+        id:
+          type: string
+          format: uuid
+        previous_language:
+          $ref: "#/components/schemas/ContentLanguage"
+        previous_slug:
+          type: [string, "null"]
+          description: >
+            Null together with `slug` for changes of the language from before
+            language-specific addresses.
+        language:
+          $ref: "#/components/schemas/ContentLanguage"
+        slug:
+          type: [string, "null"]
         reason:
           type: [string, "null"]
           description: Null if only the language changed.

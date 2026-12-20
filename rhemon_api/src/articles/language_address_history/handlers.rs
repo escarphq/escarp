@@ -1,0 +1,124 @@
+// SPDX-License-Identifier: AGPL-3.0-only
+
+use axum::{
+    Router,
+    extract::{
+        Path, Query, State,
+        rejection::{PathRejection, QueryRejection},
+    },
+    http::HeaderMap,
+    response::Response,
+    routing::get,
+};
+use serde::Serialize;
+use uuid::Uuid;
+
+use super::{
+    LanguageAddressChange, LanguageAddressChangeId, LanguageAddressChangePage,
+    list_language_address_changes,
+};
+use crate::{
+    articles::{
+        ArticleId,
+        handlers::{
+            PageQuery, parse_article_path, parse_page_query, parse_page_size,
+            respond_with_article_json,
+        },
+        responses::AuthorResponse,
+    },
+    content_language::ContentLanguage,
+    error::ApiError,
+    state::AppState,
+};
+
+pub(in crate::articles) fn routes() -> Router<AppState> {
+    Router::new().route(
+        "/api/v1/articles/{article}/language-address-changes",
+        get(show_language_address_changes),
+    )
+}
+
+#[derive(Serialize)]
+struct LanguageAddressChangeResponse<'a> {
+    id: LanguageAddressChangeId,
+    previous_language: ContentLanguage,
+    previous_slug: Option<&'a str>,
+    language: ContentLanguage,
+    slug: Option<&'a str>,
+    reason: Option<&'a str>,
+    changed_by: AuthorResponse<'a>,
+    created_at: &'a str,
+}
+
+impl<'a> From<&'a LanguageAddressChange> for LanguageAddressChangeResponse<'a> {
+    fn from(change: &'a LanguageAddressChange) -> Self {
+        Self {
+            id: change.id,
+            previous_language: change.previous_language,
+            previous_slug: change.slugs.as_ref().map(|slugs| slugs.previous.as_str()),
+            language: change.language,
+            slug: change.slugs.as_ref().map(|slugs| slugs.current.as_str()),
+            reason: change.reason.as_deref(),
+            changed_by: AuthorResponse {
+                id: change.actor_id,
+                username: &change.actor_username,
+            },
+            created_at: &change.created_at,
+        }
+    }
+}
+
+#[derive(Serialize)]
+struct LanguageAddressChangeListResponse<'a> {
+    id: ArticleId,
+    slug: &'a str,
+    language: ContentLanguage,
+    changes: Vec<LanguageAddressChangeResponse<'a>>,
+    next_cursor: Option<LanguageAddressChangeId>,
+}
+
+impl<'a> From<&'a LanguageAddressChangePage> for LanguageAddressChangeListResponse<'a> {
+    fn from(page: &'a LanguageAddressChangePage) -> Self {
+        Self {
+            id: page.article_id,
+            slug: &page.slug,
+            language: page.language,
+            changes: page
+                .changes
+                .iter()
+                .map(LanguageAddressChangeResponse::from)
+                .collect(),
+            next_cursor: page.next_cursor,
+        }
+    }
+}
+
+async fn show_language_address_changes(
+    State(state): State<AppState>,
+    path: Result<Path<String>, PathRejection>,
+    query: Result<Query<PageQuery>, QueryRejection>,
+    headers: HeaderMap,
+) -> Result<Response, ApiError> {
+    let article = parse_article_path(path)?;
+    let Query(query) = parse_page_query(query)?;
+    let cursor = query
+        .cursor
+        .map(|cursor| Uuid::try_parse(&cursor).map(LanguageAddressChangeId::from))
+        .transpose()
+        .map_err(|_| {
+            ApiError::invalid_request(
+                "invalid_cursor",
+                "cursor must be a value returned as next_cursor",
+            )
+        })?;
+    let page_size = parse_page_size(query.limit.as_deref())?;
+
+    let page = list_language_address_changes(&state.db, &article, cursor, page_size).await?;
+    respond_with_article_json(
+        &headers,
+        &article,
+        page.language,
+        &page.slug,
+        &LanguageAddressChangeListResponse::from(&page),
+    )
+}
