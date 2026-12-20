@@ -10,6 +10,7 @@ if (process.env.ESCARP_API_URL !== undefined) {
 }
 
 const apiProxy = { '/api': process.env.RHEMON_API_URL ?? 'http://localhost:8080' };
+const SVELTE_EVENT_REPLAY_HASH = 'sha256-7dQwUgLau1NFCCGjfn9FsYptB6ZtWxJin6VohGIu20I=';
 
 export default defineConfig({
 	plugins: [
@@ -19,7 +20,27 @@ export default defineConfig({
 				runes: ({ filename }) =>
 					filename.split(/[/\\]/).includes('node_modules') ? undefined : true
 			},
-			adapter: adapter()
+			adapter: adapter(),
+			csp: {
+				mode: 'auto',
+				directives: {
+					'default-src': ['self'],
+					'script-src': ['self'],
+					'script-src-attr': ['unsafe-hashes', SVELTE_EVENT_REPLAY_HASH],
+					'style-src': ['self'],
+					'style-src-attr': ['unsafe-inline'],
+					'img-src': ['self', 'data:', 'blob:'],
+					'font-src': ['self'],
+					'connect-src': ['self'],
+					'media-src': ['self'],
+					'object-src': ['none'],
+					'frame-src': ['none'],
+					'worker-src': ['none'],
+					'base-uri': ['none'],
+					'form-action': ['self'],
+					'frame-ancestors': ['none']
+				}
+			}
 		})
 	],
 	server: { proxy: apiProxy },
