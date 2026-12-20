@@ -25,7 +25,7 @@ const CANVAS_SIZE = 1000;
 
 const OVERHANGING: Frame = { x: 0, y: -1500, width: 1000, height: 1800, z: 5 };
 const ROTATED: Frame = { ...OVERHANGING, rotation: 20 };
-const REACHING_INTO_FOOTER: Frame = {
+const TURNED: Frame = {
 	x: -1500,
 	y: 0,
 	width: 4000,
@@ -73,6 +73,7 @@ async function openUnboundedArticle(width: number, overhanging: Frame): Promise<
 		params: { slug: article.slug },
 		data: { article, media: {} }
 	});
+	query('.article-document .document-layout').style.overflow = 'visible';
 	query('.article-document .canvas').style.clipPath = 'none';
 }
 
@@ -137,7 +138,8 @@ describe('account menu', () => {
 
 describe.each(VIEWPORTS)('language menu below a $breakpoint article', ({ width }) => {
 	it('opens above a shape that reaches into the footer', async () => {
-		await openUnboundedArticle(width, REACHING_INTO_FOOTER);
+		await openUnboundedArticle(width, TURNED);
+		findNode(OVERHANGING_SHAPE).style.translate = '0 100vh';
 
 		await page.elementLocator(query('.language-menu .trigger')).click();
 
