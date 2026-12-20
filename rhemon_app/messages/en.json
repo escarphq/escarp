@@ -274,6 +274,7 @@
 	"profile_display_name_label": "Display name",
 	"profile_display_name_missing": "Enter a display name.",
 	"profile_display_name_not_allowed": "This display name is not allowed. Remove special characters.",
+	"profile_document_label": "Page designed by {name}",
 	"profile_document_private_message": "Only you can see this note. Visitors see your name, picture and biography, but not the page you designed.",
 	"profile_document_private_title": "Your page is private",
 	"profile_document_unavailable_message": "Rhemon could not load the page content right now. Try again in a moment.",

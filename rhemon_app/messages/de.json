@@ -274,6 +274,7 @@
 	"profile_display_name_label": "Anzeigename",
 	"profile_display_name_missing": "Gib einen Anzeigenamen ein.",
 	"profile_display_name_not_allowed": "Dieser Anzeigename ist nicht erlaubt. Entferne Sonderzeichen.",
+	"profile_document_label": "Von {name} gestaltete Seite",
 	"profile_document_private_message": "Nur du siehst diesen Hinweis. Andere sehen deinen Namen, dein Bild und deine Kurzbiografie, aber nicht die Seite, die du gestaltet hast.",
 	"profile_document_private_title": "Deine Seite ist privat",
 	"profile_document_unavailable_message": "Rhemon konnte den Inhalt der Seite gerade nicht laden. Versuche es in einem Moment erneut.",

@@ -24,7 +24,7 @@ export default defineConfig({
 					browser: {
 						enabled: true,
 						headless: true,
-						provider: playwright(),
+						provider: playwright({ launchOptions: { args: ['--disable-lcd-text'] } }),
 						instances: [{ browser: 'chromium' }],
 						screenshotFailures: false
 					}
