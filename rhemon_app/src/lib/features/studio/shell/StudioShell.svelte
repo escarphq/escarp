@@ -10,6 +10,7 @@
 	import ReleaseDialog from '../media/view/ReleaseDialog.svelte';
 	import { getStudioSession } from '../session/studio-session.svelte.ts';
 	import IconButton from '../ui/IconButton.svelte';
+	import AlphaNotice from './AlphaNotice.svelte';
 	import ContextMenu from './ContextMenu.svelte';
 	import InspectorPanel from './InspectorPanel.svelte';
 	import LeftPanel from './LeftPanel.svelte';
@@ -25,6 +26,7 @@
 
 	const session = getStudioSession();
 	const { commands, drawing, interaction } = session;
+	const elementCount = $derived(Object.keys(session.editor.store.committedDocument.nodes).length);
 
 	onMount(() => session.restoreTheme());
 
@@ -88,6 +90,7 @@
 	style:--inspector-width="{session.panels.inspectorOpen ? session.panels.inspectorWidth : 0}px"
 >
 	<MenuBar />
+	<AlphaNotice {elementCount} />
 	<div class="workbench">
 		<ToolRail />
 		{#if session.panels.leftOpen}
@@ -158,7 +161,9 @@
 		position: fixed;
 		inset: 0;
 		display: grid;
-		grid-template-rows: var(--studio-menubar-height) minmax(0, 1fr) var(--studio-statusbar-height);
+		grid-template-rows:
+			var(--studio-menubar-height) auto minmax(0, 1fr)
+			var(--studio-statusbar-height);
 		overflow: hidden;
 		user-select: none;
 	}
