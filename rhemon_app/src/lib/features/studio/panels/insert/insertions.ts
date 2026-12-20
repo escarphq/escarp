@@ -4,10 +4,14 @@ import { generateUuidV7 } from '#lib/features/documents/ids.ts';
 import type { NodeId } from '#lib/features/documents/types.ts';
 import { insertShape } from '../../canvas/actions.ts';
 import type { CanvasEditor } from '../../canvas/canvas-editor.svelte.ts';
-import { placeInsertion, type Insertion } from '../../canvas/placement.ts';
+import type { Point } from '../../canvas/geometry.ts';
+import { placeInsertion, type Insertion, type InsertionTarget } from '../../canvas/placement.ts';
 import type { StudioSession } from '../../session/studio-session.svelte.ts';
+import { createTextInsertion } from './blueprints.ts';
 import type { LibraryItem } from './library.ts';
 
+const TEXT_TOOL_WIDTH = 320;
+const TEXT_TOOL_HEIGHT = 32;
 const MISSING_ARTICLE_REASON = 'This document has no article to insert into.';
 
 export function findUnavailableReason(
@@ -36,14 +40,29 @@ function revealFrame(editor: CanvasEditor, id: NodeId) {
 	viewport.panBy(0, viewport.height / 2 - (top + bottom) / 2);
 }
 
-function insertContent(editor: CanvasEditor, insertion: Insertion) {
-	const transaction = placeInsertion(editor.document, insertion);
-	if (transaction.operations.length === 0) return;
-	if (!editor.store.commit(transaction)) return;
+function insertContent(
+	editor: CanvasEditor,
+	insertion: Insertion,
+	target?: InsertionTarget
+): NodeId | undefined {
+	const transaction = placeInsertion(editor.document, insertion, target);
+	if (transaction.operations.length === 0) return undefined;
+	if (!editor.store.commit(transaction)) return undefined;
 	const [first] = insertion.placed;
-	if (!first) return;
+	if (!first) return undefined;
 	editor.selection.replace([first.id]);
 	revealFrame(editor, first.id);
+	return first.id;
+}
+
+export function insertTextAt(session: StudioSession, point: Point) {
+	const { editor } = session;
+	const root = editor.tree.root;
+	if (root === undefined) return;
+	const area = { x: point.x, y: point.y, width: TEXT_TOOL_WIDTH, height: TEXT_TOOL_HEIGHT };
+	const target = { containerId: root, position: { breakpoint: editor.breakpoint, area } };
+	const id = insertContent(editor, createTextInsertion(generateUuidV7), target);
+	if (id !== undefined) session.startTextEdit(id);
 }
 
 export function insertLibraryItem(session: StudioSession, item: LibraryItem) {
@@ -51,5 +70,8 @@ export function insertLibraryItem(session: StudioSession, item: LibraryItem) {
 	const { action } = item;
 	if (action.kind === 'media') session.openMediaLibrary();
 	else if (action.kind === 'shape') insertShape(session.editor, action.shape);
-	else if (action.kind === 'content') insertContent(session.editor, action.create(generateUuidV7));
+	else if (action.kind === 'content') {
+		const id = insertContent(session.editor, action.create(generateUuidV7));
+		if (id !== undefined && action.startsEditing) session.startTextEdit(id);
+	}
 }

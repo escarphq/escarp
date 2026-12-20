@@ -68,7 +68,7 @@ describe('library presentation', () => {
 			.filter((item) => !isPlanned(item))
 			.map((item) => item.id);
 
-		expect(available).toEqual(['heading', 'rectangle', 'ellipse', 'image']);
+		expect(available).toEqual(['heading', 'text', 'list', 'rectangle', 'ellipse', 'image']);
 	});
 });
 
@@ -76,10 +76,6 @@ describe('content blueprints', () => {
 	const contentItems = LIBRARY.flatMap((group) => group.items).filter(
 		(item) => item.action.kind === 'content'
 	);
-
-	it('offers only content that stays visible without a text editor', () => {
-		expect(contentItems.map((item) => item.id)).toEqual(['heading']);
-	});
 
 	it.each(contentItems.map((item) => [item.id, item] as const))(
 		'inserts %s as a framed, reachable node with unique ids',

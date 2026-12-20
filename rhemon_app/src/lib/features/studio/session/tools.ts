@@ -25,8 +25,6 @@ export interface ToolDefinition {
 	unavailableReason?: string;
 }
 
-export const TEXT_EDITING_REASON = 'Writing on the canvas arrives with the text editor.';
-
 export const TOOLS: readonly ToolDefinition[] = [
 	{ id: 'select', label: 'Select', icon: MousePointer2, shortcut: { key: 'v' } },
 	{ id: 'hand', label: 'Hand', icon: Hand, shortcut: { key: 'h' } },
@@ -34,8 +32,7 @@ export const TOOLS: readonly ToolDefinition[] = [
 		id: 'text',
 		label: 'Text',
 		icon: Type,
-		shortcut: { key: 't' },
-		unavailableReason: TEXT_EDITING_REASON
+		shortcut: { key: 't' }
 	},
 	{ id: 'image', label: 'Image', icon: ImageIcon, shortcut: { key: 'i' } },
 	{

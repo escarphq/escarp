@@ -24,11 +24,16 @@ import Video from '@lucide/svelte/icons/video';
 import type { ShapeKind } from '#lib/features/documents/types.ts';
 import type { Insertion } from '../../canvas/placement.ts';
 import type { StudioIcon } from '../../ui/icon.ts';
-import { createSectionInsertion, type CreateId } from './blueprints.ts';
+import {
+	createListInsertion,
+	createSectionInsertion,
+	createTextInsertion,
+	type CreateId
+} from './blueprints.ts';
 
 export type LibraryAction =
 	| { kind: 'shape'; shape: ShapeKind }
-	| { kind: 'content'; create: (createId: CreateId) => Insertion }
+	| { kind: 'content'; create: (createId: CreateId) => Insertion; startsEditing?: boolean }
 	| { kind: 'media' }
 	| { kind: 'unavailable'; reason: string };
 
@@ -55,7 +60,7 @@ const AUDIO_REASON = 'Rhemon cannot store audio yet.';
 const GROUP_REASON = 'Select elements on the canvas and group them.';
 const COLUMNS_REASON = 'Select elements on the canvas and add an auto layout.';
 const CONTAINER_REASON = `Backgrounds and padding for groups ${LATER_SCHEMA}`;
-const WRITING_REASON = 'Empty blocks would stay invisible until the text editor can fill them.';
+const FACTS_REASON = 'Key facts need their own editor, which is not available yet.';
 const COMPONENTS_REASON = 'Components arrive with the component library.';
 const WIDGETS_REASON = 'Widgets run in a sandbox that is not available yet.';
 
@@ -82,7 +87,7 @@ export const LIBRARY: readonly LibraryGroup[] = [
 				description: 'An empty paragraph block.',
 				icon: Pilcrow,
 				keywords: ['paragraph'],
-				action: unavailable(WRITING_REASON)
+				action: { kind: 'content', create: createTextInsertion, startsEditing: true }
 			},
 			{
 				id: 'list',
@@ -90,7 +95,7 @@ export const LIBRARY: readonly LibraryGroup[] = [
 				description: 'A bulleted list block.',
 				icon: List,
 				keywords: ['bullet'],
-				action: unavailable(WRITING_REASON)
+				action: { kind: 'content', create: createListInsertion, startsEditing: true }
 			}
 		]
 	},
@@ -163,7 +168,7 @@ export const LIBRARY: readonly LibraryGroup[] = [
 				description: 'Labelled key facts about the subject.',
 				icon: ClipboardList,
 				keywords: ['infobox', 'key facts'],
-				action: unavailable(WRITING_REASON)
+				action: unavailable(FACTS_REASON)
 			},
 			{
 				id: 'table',

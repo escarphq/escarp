@@ -26,6 +26,7 @@ import { CanvasEditor } from '../canvas/canvas-editor.svelte.ts';
 import { createCanvasCommands } from '../canvas/commands.ts';
 import { CanvasInteraction } from '../canvas/interaction.svelte.ts';
 import type { Point } from '../canvas/geometry.ts';
+import { insertTextAt } from '../panels/insert/insertions.ts';
 import { revealNodes } from '../canvas/view/framing.ts';
 import { Drawing } from '../drawing/drawing.svelte.ts';
 import { DraftSync } from '../drafts/draft-sync.svelte.ts';
@@ -265,7 +266,8 @@ export class StudioSession {
 	toolUnavailableReason(id: ToolId): string | undefined {
 		const tool = findTool(id);
 		if (tool.unavailableReason) return tool.unavailableReason;
-		if ((tool.shape || tool.drawing) && !this.editor.editable) return this.freeLayoutReason();
+		const placesFreely = tool.shape || tool.drawing || id === 'text';
+		if (placesFreely && !this.editor.editable) return this.freeLayoutReason();
 		return undefined;
 	}
 
@@ -289,13 +291,22 @@ export class StudioSession {
 		this.tool = id;
 		this.interaction.panTool = id === 'hand';
 		this.drawing.setTool(tool.drawing);
-		const shape = tool.shape;
-		this.interaction.placer = shape
-			? (point) => {
-					insertShape(this.editor, shape, point);
-					this.setTool('select');
-				}
-			: undefined;
+		this.interaction.placer = this.#findPlacer(id);
+	}
+
+	#findPlacer(id: ToolId): ((point: Point) => void) | undefined {
+		const shape = findTool(id).shape;
+		if (shape) {
+			return (point) => {
+				insertShape(this.editor, shape, point);
+				this.setTool('select');
+			};
+		}
+		if (id !== 'text') return undefined;
+		return (point) => {
+			this.setTool('select');
+			insertTextAt(this, point);
+		};
 	}
 
 	setBreakpoint(breakpoint: Breakpoint) {
