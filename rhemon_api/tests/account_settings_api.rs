@@ -299,11 +299,16 @@ impl TestApp {
     }
 }
 
-fn profile_body(display_name: &str, biography: &str, version: i64) -> Value {
+fn default_avatar_color(id: IdentityId) -> u8 {
+    id.as_uuid().as_bytes()[15] % 8
+}
+
+fn profile_body(id: IdentityId, display_name: &str, biography: &str, version: i64) -> Value {
     json!({ "profile": {
         "username": "jane",
         "display_name": display_name,
         "biography": biography,
+        "default_avatar_color": default_avatar_color(id),
         "avatar": null,
         "version": version,
     }})
@@ -325,7 +330,7 @@ fn badge_ids(response: &ApiResponse, list: &str) -> Vec<String> {
 #[sqlx::test(migrations = "../migrations")]
 async fn reads_and_updates_the_own_profile(pool: PgPool) {
     let app = TestApp::new(pool);
-    app.register_verified("jane", "jane@example.com").await;
+    let jane = app.register_verified("jane", "jane@example.com").await;
     let session = app.log_in("jane").await;
 
     let initial = app.get("/api/v1/account/profile", &session).await;
@@ -352,15 +357,18 @@ async fn reads_and_updates_the_own_profile(pool: PgPool) {
 
     assert_eq!(initial.status, StatusCode::OK);
     assert_eq!(initial.headers[CACHE_CONTROL], "no-store");
-    assert_eq!(initial.body, profile_body("jane", "", 1));
-    assert_eq!(updated.body, profile_body("Jane Doe", "Maps.\nRivers.", 2));
-    assert_eq!(biography_only.body, profile_body("Jane Doe", "", 3));
+    assert_eq!(initial.body, profile_body(jane, "jane", "", 1));
+    assert_eq!(
+        updated.body,
+        profile_body(jane, "Jane Doe", "Maps.\nRivers.", 2)
+    );
+    assert_eq!(biography_only.body, profile_body(jane, "Jane Doe", "", 3));
 }
 
 #[sqlx::test(migrations = "../migrations")]
 async fn rejects_invalid_profile_updates(pool: PgPool) {
     let app = TestApp::new(pool);
-    app.register_verified("jane", "jane@example.com").await;
+    let jane = app.register_verified("jane", "jane@example.com").await;
     let session = app.log_in("jane").await;
 
     let cases = [
@@ -421,13 +429,13 @@ async fn rejects_invalid_profile_updates(pool: PgPool) {
         assert_eq!(response.error_code(), code, "{body}");
     }
     let profile = app.get("/api/v1/account/profile", &session).await;
-    assert_eq!(profile.body, profile_body("jane", "", 1));
+    assert_eq!(profile.body, profile_body(jane, "jane", "", 1));
 }
 
 #[sqlx::test(migrations = "../migrations")]
 async fn rejects_profile_updates_from_a_stale_version(pool: PgPool) {
     let app = TestApp::new(pool);
-    app.register_verified("jane", "jane@example.com").await;
+    let jane = app.register_verified("jane", "jane@example.com").await;
     let session = app.log_in("jane").await;
     let update = |version: i64, name: &str| json!({ "version": version, "display_name": name });
 
@@ -457,7 +465,7 @@ async fn rejects_profile_updates_from_a_stale_version(pool: PgPool) {
         );
     }
     let profile = app.get("/api/v1/account/profile", &session).await;
-    assert_eq!(profile.body, profile_body("First", "", 2));
+    assert_eq!(profile.body, profile_body(jane, "First", "", 2));
 }
 
 #[sqlx::test(migrations = "../migrations")]
@@ -1098,6 +1106,7 @@ async fn exposes_only_public_profile_data(pool: PgPool) {
             "username": "jane",
             "display_name": "Jane Doe",
             "biography": "Cartographer.",
+            "default_avatar_color": default_avatar_color(jane),
             "avatar": null,
             "registered_at": registered_at,
             "badges": [
@@ -1191,8 +1200,9 @@ async fn hides_unavailable_accounts_without_distinction(pool: PgPool) {
 #[sqlx::test(migrations = "../migrations")]
 async fn derives_the_bot_badge_for_bot_identities(pool: PgPool) {
     let app = TestApp::new(pool);
+    let id = Uuid::now_v7();
     sqlx::query("INSERT INTO identities (id, kind, username) VALUES ($1, 'bot', 'helper_bot')")
-        .bind(Uuid::now_v7())
+        .bind(id)
         .execute(&app.pool)
         .await
         .unwrap();
@@ -1201,6 +1211,10 @@ async fn derives_the_bot_badge_for_bot_identities(pool: PgPool) {
 
     assert_eq!(response.status, StatusCode::OK);
     assert_eq!(response.body["user"]["display_name"], "helper_bot");
+    assert_eq!(
+        response.body["user"]["default_avatar_color"],
+        id.as_bytes()[15] % 8
+    );
     assert_eq!(badge_ids(&response, "public"), ["bot"]);
     assert_eq!(response.body["user"]["badges"][0]["shown_with_name"], true);
 }
@@ -1259,6 +1273,10 @@ async fn badges_grant_no_permissions_or_access_to_other_accounts(pool: PgPool) {
         app.get("/api/v1/account", &john_session).await.status,
         StatusCode::OK
     );
+    assert_eq!(
+        account.body["account"]["default_avatar_color"],
+        default_avatar_color(jane)
+    );
     let keys: Vec<&str> = account.body["account"]
         .as_object()
         .unwrap()
@@ -1268,6 +1286,7 @@ async fn badges_grant_no_permissions_or_access_to_other_accounts(pool: PgPool) {
     assert_eq!(
         keys,
         [
+            "default_avatar_color",
             "display_name",
             "email",
             "email_verified",

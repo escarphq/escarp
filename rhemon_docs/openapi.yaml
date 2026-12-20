@@ -3119,12 +3119,20 @@ components:
         status:
           type: string
           const: pending_verification
+    DefaultAvatarColor:
+      type: integer
+      minimum: 0
+      maximum: 7
+      description: >
+        Number of the background color of the default avatar. It never changes
+        for an account and is set even if the account has its own avatar.
     Account:
       type: object
       required:
         - id
         - username
         - display_name
+        - default_avatar_color
         - email
         - email_verified
         - registered_at
@@ -3136,6 +3144,8 @@ components:
           type: string
         display_name:
           type: string
+        default_avatar_color:
+          $ref: "#/components/schemas/DefaultAvatarColor"
         email:
           type: [string, "null"]
           format: email
@@ -3168,7 +3178,13 @@ components:
             $ref: "#/components/schemas/MediaVariant"
     OwnProfile:
       type: object
-      required: [username, display_name, biography, avatar, version]
+      required:
+        - username
+        - display_name
+        - biography
+        - default_avatar_color
+        - avatar
+        - version
       properties:
         username:
           $ref: "#/components/schemas/Username"
@@ -3177,6 +3193,8 @@ components:
         biography:
           type: string
           description: Plain text. It must never be interpreted as markup.
+        default_avatar_color:
+          $ref: "#/components/schemas/DefaultAvatarColor"
         avatar:
           $ref: "#/components/schemas/Avatar"
         version:
@@ -3239,7 +3257,13 @@ components:
     PublicUser:
       type: object
       required:
-        [username, display_name, biography, avatar, registered_at, badges]
+        - username
+        - display_name
+        - biography
+        - default_avatar_color
+        - avatar
+        - registered_at
+        - badges
       properties:
         username:
           $ref: "#/components/schemas/Username"
@@ -3248,6 +3272,8 @@ components:
         biography:
           type: string
           description: Plain text. It must never be interpreted as markup.
+        default_avatar_color:
+          $ref: "#/components/schemas/DefaultAvatarColor"
         avatar:
           $ref: "#/components/schemas/Avatar"
         registered_at:

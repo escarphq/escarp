@@ -585,6 +585,7 @@ async fn returns_the_authenticated_account(pool: PgPool) {
             "id": id.to_string(),
             "username": "jane",
             "display_name": "jane",
+            "default_avatar_color": id.as_bytes()[15] % 8,
             "email": "jane@example.com",
             "email_verified": true,
             "registered_at": registered_at,
