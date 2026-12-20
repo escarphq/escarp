@@ -14,6 +14,7 @@ use super::{
 };
 use crate::{
     accounts::IdentityId,
+    content_language::{ContentLanguage, ContentLanguageFilter},
     media::{MediaId, MediaReferenceError, attach_revision_media, referenced_media},
 };
 
@@ -122,14 +123,22 @@ pub async fn create_article(
     db: &PgPool,
     author: IdentityId,
     slug: &ArticleSlug,
+    language: ContentLanguage,
     document: &Document,
     summary: &RevisionSummary,
     limits: &PublishingLimits,
 ) -> Result<PublishedRevision, CreateArticleError> {
     let mut transaction = db.begin().await?;
-    let published =
-        create_article_in_transaction(&mut transaction, author, slug, document, summary, limits)
-            .await?;
+    let published = create_article_in_transaction(
+        &mut transaction,
+        author,
+        slug,
+        language,
+        document,
+        summary,
+        limits,
+    )
+    .await?;
     transaction.commit().await?;
     Ok(published)
 }
@@ -138,6 +147,7 @@ pub(crate) async fn create_article_in_transaction(
     transaction: &mut PgConnection,
     author: IdentityId,
     slug: &ArticleSlug,
+    language: ContentLanguage,
     document: &Document,
     summary: &RevisionSummary,
     limits: &PublishingLimits,
@@ -158,12 +168,19 @@ pub(crate) async fn create_article_in_transaction(
         limits,
     )
     .await?;
-    repository::insert_article(&mut *transaction, article_id, slug, &title, revision_id)
-        .await
-        .map_err(|error| match error {
-            InsertArticleError::SlugTaken => CreateArticleError::SlugTaken,
-            InsertArticleError::Database(error) => CreateArticleError::Database(error),
-        })?;
+    repository::insert_article(
+        &mut *transaction,
+        article_id,
+        slug,
+        language,
+        &title,
+        revision_id,
+    )
+    .await
+    .map_err(|error| match error {
+        InsertArticleError::SlugTaken => CreateArticleError::SlugTaken,
+        InsertArticleError::Database(error) => CreateArticleError::Database(error),
+    })?;
     repository::insert_revision(
         &mut *transaction,
         &NewRevision {
@@ -323,6 +340,7 @@ async fn find_article_revision(
     Ok(ArticleRevision {
         article_id: row.article_id,
         slug: row.slug,
+        language: ContentLanguage::from_stored(&row.language),
         title: document.title_text(),
         revision,
         document,
@@ -352,6 +370,7 @@ pub async fn list_revisions(
     let next_cursor = truncate_to_page(&mut revisions, page_size).map(|revision| revision.id);
     Ok(RevisionPage {
         head_revision_id: head.head_revision_id,
+        language: ContentLanguage::from_stored(&head.language),
         title: head.title,
         revisions,
         next_cursor,
@@ -360,10 +379,11 @@ pub async fn list_revisions(
 
 pub async fn list_articles(
     db: &PgPool,
+    language: Option<&ContentLanguageFilter>,
     after: Option<ArticleCursor>,
     page_size: PageSize,
 ) -> Result<ArticlePage, sqlx::Error> {
-    let mut rows = repository::list_articles(db, after, fetch_limit(page_size)).await?;
+    let mut rows = repository::list_articles(db, language, after, fetch_limit(page_size)).await?;
     let next_cursor = truncate_to_page(&mut rows, page_size).map(|row| ArticleCursor {
         updated_at_micros: row.updated_at_micros,
         article_id: row.article_id,
@@ -374,15 +394,18 @@ pub async fn list_articles(
     })
 }
 
-pub async fn find_random_article(db: &PgPool) -> Result<Option<RandomArticle>, sqlx::Error> {
-    repository::find_random_article(db).await
+pub async fn find_random_article(
+    db: &PgPool,
+    language: Option<&ContentLanguageFilter>,
+) -> Result<Option<RandomArticle>, sqlx::Error> {
+    repository::find_random_article(db, language).await
 }
 
-fn fetch_limit(page_size: PageSize) -> i64 {
+pub(super) fn fetch_limit(page_size: PageSize) -> i64 {
     i64::from(page_size.get()) + 1
 }
 
-fn truncate_to_page<T>(items: &mut Vec<T>, page_size: PageSize) -> Option<&T> {
+pub(super) fn truncate_to_page<T>(items: &mut Vec<T>, page_size: PageSize) -> Option<&T> {
     let page_size = usize::from(page_size.get());
     if items.len() <= page_size {
         return None;

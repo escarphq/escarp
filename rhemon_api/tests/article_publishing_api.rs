@@ -34,6 +34,7 @@ const UNLIMITED_REQUESTS: u32 = 1_000;
 const CSRF_HEADER: &str = "x-csrf-token";
 const VALIDITY: Duration = Duration::from_secs(3600);
 const MAX_WRITE_REQUEST_BYTES: usize = 8 * 1024 * 1024;
+const LANGUAGE_CHANGE_LIMIT: u32 = 30;
 
 const ROOT: &str = "00000000-0000-7000-8000-000000000001";
 const HEADING: &str = "00000000-0000-7000-8000-000000000002";
@@ -154,6 +155,17 @@ impl TestApp {
     async fn post(&self, path: &str, session: &Session, body: &Value) -> ApiResponse {
         self.send_raw(
             Method::POST,
+            path,
+            Some(session),
+            Some(&session.csrf_token),
+            Some(body.to_string()),
+        )
+        .await
+    }
+
+    async fn put(&self, path: &str, session: &Session, body: &Value) -> ApiResponse {
+        self.send_raw(
+            Method::PUT,
             path,
             Some(session),
             Some(&session.csrf_token),
@@ -425,6 +437,21 @@ async fn rejects_invalid_requests_with_stable_codes(pool: PgPool) {
             None,
         ),
         (
+            json!({ "slug": "pt-br", "summary": "", "document": valid }),
+            "invalid_slug",
+            None,
+        ),
+        (
+            json!({ "slug": "rhemon", "language": "xx", "document": valid }),
+            "invalid_language",
+            None,
+        ),
+        (
+            json!({ "slug": "rhemon", "language": 1, "document": valid }),
+            "invalid_request_body",
+            None,
+        ),
+        (
             json!({ "slug": "rhemon", "summary": "Line\nbreak", "document": valid }),
             "invalid_summary",
             None,
@@ -555,4 +582,181 @@ async fn rate_limits_writes_before_reading_the_request_body(pool: PgPool) {
 
     let other = app.create_article(&john, "other").await;
     assert_eq!(other.status, StatusCode::CREATED, "{}", other.body);
+}
+
+#[sqlx::test(migrations = "../migrations")]
+async fn creates_articles_in_their_language(pool: PgPool) {
+    let app = TestApp::new(pool);
+    let jane = app.sign_in("jane").await;
+    for (slug, language, expected) in [
+        ("without", None, "und"),
+        ("german", Some("de"), "de"),
+        ("austrian", Some("DE-at"), "de-AT"),
+        ("undetermined", Some("und"), "und"),
+    ] {
+        let mut body = json!({ "slug": slug, "document": document("Rhemon", "Text.") });
+        if let Some(language) = language {
+            body["language"] = json!(language);
+        }
+        let response = app.post("/api/v1/articles", &jane, &body).await;
+        assert_eq!(response.status, StatusCode::CREATED, "{}", response.body);
+        assert_eq!(response.body["language"], expected);
+    }
+
+    let changes = app.get("/api/v1/articles/german/language-changes").await;
+    assert_eq!(changes.body, json!({ "changes": [], "next_cursor": null }));
+}
+
+#[sqlx::test(migrations = "../migrations")]
+async fn rejects_languages_in_revisions(pool: PgPool) {
+    let app = TestApp::new(pool);
+    let jane = app.sign_in("jane").await;
+    let created = app.create_article(&jane, "rhemon").await;
+
+    for language in [json!("de"), json!("und"), Value::Null] {
+        let response = app
+            .post(
+                "/api/v1/articles/rhemon/revisions",
+                &jane,
+                &json!({
+                    "base_revision_id": created.body["revision"]["id"],
+                    "language": language,
+                    "document": document("Rhemon", "Second version.")
+                }),
+            )
+            .await;
+        assert_eq!(response.status, StatusCode::BAD_REQUEST, "{language}");
+        assert_eq!(response.error_code(), "invalid_request_body");
+    }
+    let current = app.get("/api/v1/articles/rhemon").await;
+    assert_eq!(current.body, created.body);
+}
+
+#[sqlx::test(migrations = "../migrations")]
+async fn changes_the_language_of_articles_of_other_accounts(pool: PgPool) {
+    let app = TestApp::new(pool);
+    let jane = app.sign_in("jane").await;
+    let john = app.sign_in("john").await;
+    let created = app.create_article(&jane, "rhemon").await;
+    let path = "/api/v1/articles/rhemon/language";
+    let german = json!({ "language": "DE", "expected_language": "und" });
+
+    for (session, csrf_token, status, code) in [
+        (None, None, StatusCode::UNAUTHORIZED, "unauthenticated"),
+        (
+            Some(&john),
+            None,
+            StatusCode::FORBIDDEN,
+            "csrf_token_invalid",
+        ),
+        (
+            Some(&john),
+            Some(jane.csrf_token.as_str()),
+            StatusCode::FORBIDDEN,
+            "csrf_token_invalid",
+        ),
+    ] {
+        let body = Some(german.to_string());
+        let rejected = app
+            .send_raw(Method::PUT, path, session, csrf_token, body)
+            .await;
+        assert_eq!(rejected.status, status);
+        assert_eq!(rejected.error_code(), code);
+    }
+
+    for _ in 0..2 {
+        let changed = app.put(path, &john, &german).await;
+        assert_eq!(changed.status, StatusCode::NO_CONTENT, "{}", changed.body);
+        assert_eq!(changed.body, Value::Null);
+    }
+    let article = created.body["id"].as_str().unwrap();
+    let current = app.get(&format!("/api/v1/articles/{article}")).await;
+    assert_eq!(current.body["language"], "de");
+    assert_eq!(current.body["revision"], created.body["revision"]);
+    let changes = app
+        .get(&format!("/api/v1/articles/{article}/language-changes"))
+        .await;
+    assert_eq!(changes.body["changes"].as_array().unwrap().len(), 1);
+    assert_eq!(
+        changes.body["changes"][0]["changed_by"],
+        json!({ "id": john.user_id.as_uuid(), "username": "john" })
+    );
+}
+
+#[sqlx::test(migrations = "../migrations")]
+async fn rejects_invalid_language_changes_with_stable_codes(pool: PgPool) {
+    let app = TestApp::new(pool);
+    let jane = app.sign_in("jane").await;
+    app.create_article(&jane, "rhemon").await;
+    let path = "/api/v1/articles/rhemon/language";
+    app.put(
+        path,
+        &jane,
+        &json!({ "language": "de", "expected_language": "und" }),
+    )
+    .await;
+
+    for (body, code) in [
+        (
+            json!({ "language": "xx", "expected_language": "de" }),
+            "invalid_language",
+        ),
+        (
+            json!({ "language": "en", "expected_language": "xx" }),
+            "invalid_language",
+        ),
+        (
+            json!({ "language": "und", "expected_language": "de" }),
+            "invalid_language",
+        ),
+        (json!({ "language": "en" }), "invalid_request_body"),
+        (
+            json!({ "language": null, "expected_language": "de" }),
+            "invalid_request_body",
+        ),
+    ] {
+        let rejected = app.put(path, &jane, &body).await;
+        assert_eq!(rejected.status, StatusCode::BAD_REQUEST, "{body}");
+        assert_eq!(rejected.error_code(), code, "{body}");
+    }
+    let outdated = json!({ "language": "en", "expected_language": "und" });
+    let conflict = app.put(path, &jane, &outdated).await;
+    assert_eq!(conflict.status, StatusCode::CONFLICT);
+    assert_eq!(conflict.error_code(), "language_conflict");
+    assert_eq!(
+        conflict.body["error"]["details"],
+        json!({ "current_language": "de" })
+    );
+    let missing = app
+        .put("/api/v1/articles/missing/language", &jane, &outdated)
+        .await;
+    assert_eq!(missing.status, StatusCode::NOT_FOUND);
+    let current = app.get("/api/v1/articles/rhemon").await;
+    assert_eq!(current.body["language"], "de");
+}
+
+#[sqlx::test(migrations = "../migrations")]
+async fn limits_language_changes_per_account(pool: PgPool) {
+    let app = TestApp::new(pool);
+    let jane = app.sign_in("jane").await;
+    let john = app.sign_in("john").await;
+    app.create_article(&jane, "rhemon").await;
+    let path = "/api/v1/articles/rhemon/language";
+    let german = json!({ "language": "de", "expected_language": "und" });
+
+    for _ in 0..LANGUAGE_CHANGE_LIMIT {
+        let changed = app.put(path, &jane, &german).await;
+        assert_eq!(changed.status, StatusCode::NO_CONTENT);
+    }
+    let limited = app.put(path, &jane, &german).await;
+    assert_eq!(limited.status, StatusCode::TOO_MANY_REQUESTS);
+    assert_eq!(limited.error_code(), "rate_limited");
+    let retry_after: u64 = limited.headers[RETRY_AFTER]
+        .to_str()
+        .unwrap()
+        .parse()
+        .unwrap();
+    assert!((1..=600).contains(&retry_after));
+    let other = app.put(path, &john, &german).await;
+    assert_eq!(other.status, StatusCode::NO_CONTENT);
 }

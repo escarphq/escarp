@@ -2,6 +2,8 @@
 
 use serde::Serialize;
 
+use crate::error::ApiError;
+
 const CONTENT_LANGUAGES: [&str; 198] = [
     "aa", "ab", "ae", "af", "ak", "am", "an", "ar", "as", "av", "ay", "az", "ba", "be", "bg", "bi",
     "bm", "bn", "bo", "br", "bs", "ca", "ce", "ch", "co", "cr", "cs", "cu", "cv", "cy", "da", "de",
@@ -48,9 +50,52 @@ impl ContentLanguage {
     }
 }
 
+pub(crate) fn parse_requested_language(input: &str) -> Result<ContentLanguage, ApiError> {
+    ContentLanguage::parse(input)
+        .map_err(|error| ApiError::invalid_request("invalid_language", error))
+}
+
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct ContentLanguageFilter(Vec<&'static str>);
+
+impl ContentLanguageFilter {
+    pub fn parse(input: &str) -> Result<Self, ContentLanguageError> {
+        let languages: Vec<&str> = CONTENT_LANGUAGES
+            .into_iter()
+            .chain([ContentLanguage::UNDETERMINED.0])
+            .filter(|language| {
+                language.eq_ignore_ascii_case(input)
+                    || primary_language(language).eq_ignore_ascii_case(input)
+            })
+            .collect();
+        if languages.is_empty() {
+            return Err(ContentLanguageError);
+        }
+        Ok(Self(languages))
+    }
+
+    pub(crate) fn languages(&self) -> &[&'static str] {
+        &self.0
+    }
+}
+
+fn primary_language(language: &str) -> &str {
+    language.split('-').next().unwrap_or(language)
+}
+
+pub(crate) fn parse_language_filter(
+    input: Option<&str>,
+) -> Result<Option<ContentLanguageFilter>, ApiError> {
+    input
+        .map(ContentLanguageFilter::parse)
+        .transpose()
+        .map_err(|error| ApiError::invalid_request("invalid_language", error))
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
+    use crate::articles::{ArticleSlug, ArticleSlugError};
 
     #[test]
     fn lists_languages_once_in_canonical_order() {
@@ -95,6 +140,48 @@ mod tests {
             "", "xx", "zh", "sr", "no", "en-XX", "pt-br-x", "iw", "english", " de",
         ] {
             assert_eq!(ContentLanguage::parse(input), Err(ContentLanguageError));
+        }
+    }
+
+    #[test]
+    fn filters_include_the_variants_of_a_main_language_only() {
+        for (input, expected) in [
+            ("de", vec!["de", "de-AT", "de-CH", "de-DE"]),
+            ("DE-at", vec!["de-AT"]),
+            ("fi", vec!["fi"]),
+            ("pa", vec!["pa", "pa-Arab"]),
+            ("zh", vec!["zh-Hans", "zh-Hant"]),
+            ("sr", vec!["sr-Cyrl", "sr-Latn"]),
+            ("und", vec!["und"]),
+        ] {
+            assert_eq!(
+                ContentLanguageFilter::parse(input).unwrap().languages(),
+                expected
+            );
+        }
+        for input in ["", "d", "xx", "de-", "de-XX", "-AT", "AT", "zh-Han"] {
+            assert_eq!(
+                ContentLanguageFilter::parse(input),
+                Err(ContentLanguageError),
+                "{input}"
+            );
+        }
+    }
+
+    #[test]
+    fn reserves_every_language_as_a_slug_of_new_articles() {
+        for language in CONTENT_LANGUAGES
+            .into_iter()
+            .chain([ContentLanguage::UNDETERMINED.as_str()])
+        {
+            assert_eq!(
+                ArticleSlug::parse_for_new_article(&language.to_ascii_lowercase()),
+                Err(ArticleSlugError::Reserved),
+                "{language}"
+            );
+        }
+        for input in ["german", "de-language", "xx"] {
+            assert!(ArticleSlug::parse_for_new_article(input).is_ok(), "{input}");
         }
     }
 

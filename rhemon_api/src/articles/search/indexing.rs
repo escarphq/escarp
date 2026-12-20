@@ -336,6 +336,7 @@ fn extract_articles(articles: Vec<PublishedArticleRow>) -> ExtractedArticles {
             Ok(document) => extracted.indexable.push(IndexedArticle {
                 article_id: article.article_id,
                 search_version: article.search_version,
+                language: article.language,
                 entry: SearchEntry::from_document(&document),
             }),
             Err(error) => {

@@ -2,6 +2,7 @@
 
 mod errors;
 mod handlers;
+mod languages;
 mod limits;
 mod models;
 mod repository;
@@ -12,6 +13,10 @@ mod validation;
 
 pub(crate) use errors::{reject_document, reject_request_body};
 pub(crate) use handlers::{MAX_WRITE_REQUEST_BYTES, respond_published, routes};
+pub use languages::{
+    ArticleLanguageChange, ArticleLanguageChangeId, ArticleLanguageChangePage,
+    ChangeArticleLanguageError, change_article_language, list_article_language_changes,
+};
 pub use limits::{
     ArticleState, Publication, PublishingAllowanceError, PublishingLimitExceeded, PublishingLimits,
     check_publishing_allowance,

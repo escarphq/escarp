@@ -887,7 +887,7 @@ async fn allows_one_profile_draft_next_to_article_drafts(pool: PgPool) {
         )
         .await
         .expect(StatusCode::CREATED);
-    assert_eq!(article.body["draft"]["language"], Value::Null);
+    assert_eq!(article.body["draft"]["language"], "und");
 
     for (query, expected) in [("", 2), ("?kind=profile", 1), ("?kind=article", 1)] {
         let listed = app
@@ -911,7 +911,13 @@ async fn rejects_fields_and_documents_of_the_other_kind(pool: PgPool) {
     for body in [
         json!({ "kind": "profile", "slug": "jane", "document": profile("Jane", &[]) }),
         json!({ "kind": "profile", "article_id": Uuid::now_v7(), "document": profile("Jane", &[]) }),
-        json!({ "kind": "article", "language": "de", "document": article }),
+        json!({
+            "kind": "article",
+            "article_id": Uuid::now_v7(),
+            "base_revision_id": Uuid::now_v7(),
+            "language": "de",
+            "document": article
+        }),
     ] {
         app.write(Method::POST, "/api/v1/drafts", &jane, &body)
             .await
@@ -954,24 +960,6 @@ async fn rejects_fields_and_documents_of_the_other_kind(pool: PgPool) {
         .await
         .expect_error(StatusCode::CONFLICT, "draft_conflict");
     app.read(&path, Some(&jane)).await.expect(StatusCode::OK);
-
-    let article_draft = app
-        .write(
-            Method::POST,
-            "/api/v1/drafts",
-            &jane,
-            &json!({ "kind": "article", "document": article }),
-        )
-        .await
-        .expect(StatusCode::CREATED);
-    app.write(
-        Method::PUT,
-        &format!("/api/v1/drafts/{}", draft_id(&article_draft)),
-        &jane,
-        &json!({ "version": 1, "language": "de", "document": article }),
-    )
-    .await
-    .expect_error(StatusCode::BAD_REQUEST, "invalid_draft_target");
 }
 
 #[sqlx::test(migrations = "../migrations")]

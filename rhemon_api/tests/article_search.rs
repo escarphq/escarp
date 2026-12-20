@@ -2,7 +2,10 @@
 
 #![allow(clippy::expect_used, clippy::unwrap_used)]
 
-use std::{collections::HashSet, path::Path, pin::Pin, sync::Arc, time::Duration};
+#[path = "common/migrations.rs"]
+mod migrations;
+
+use std::{collections::HashSet, sync::Arc, time::Duration};
 
 use axum::{
     Router,
@@ -13,6 +16,7 @@ use axum::{
     },
 };
 use http_body_util::BodyExt;
+use migrations::{apply_all_migrations, apply_migrations_before};
 use opensearch::{
     OpenSearch,
     http::{Method, StatusCode as EngineStatus, headers::HeaderMap as EngineHeaders},
@@ -23,25 +27,22 @@ use rhemon_api::{
     articles::{
         ArticleLookup, ArticleSearch, ArticleSearchPage, ArticleSlug, PublishRevisionError,
         PublishedRevision, PublishingLimits, RevisionId, RevisionSummary, SearchArticlesError,
-        SearchCursor, SearchPageSize, SearchState, adopt_search_index, create_article,
-        index_changed_articles, maintain_search_index, publish_revision, rebuild_search_index,
-        search_articles,
+        SearchCursor, SearchPageSize, SearchState, adopt_search_index, change_article_language,
+        create_article, index_changed_articles, maintain_search_index, publish_revision,
+        rebuild_search_index, search_articles,
     },
     client_ip::TrustedProxies,
     config::{
         ArticleConfig, DraftConfig, EmailVerificationConfig, OpenSearchConfig, RegistrationConfig,
         SearchConfig, SessionConfig,
     },
+    content_language::{ContentLanguage, ContentLanguageFilter},
     drafts::{DraftChanges, DraftLimits, DraftTarget, create_draft, publish_draft, save_draft},
     state::AppState,
 };
 use rhemon_core::document::Document;
 use serde_json::{Value, json};
-use sqlx::{
-    PgPool,
-    error::BoxDynError,
-    migrate::{Migration, MigrationSource, Migrator},
-};
+use sqlx::PgPool;
 use tokio::{
     io::{AsyncReadExt, AsyncWriteExt},
     net::{TcpListener, TcpStream},
@@ -156,6 +157,7 @@ async fn create(
         pool,
         author,
         &slug(article_slug),
+        ContentLanguage::UNDETERMINED,
         document,
         &summary(),
         &unlimited(),
@@ -180,6 +182,24 @@ async fn publish(
         &unlimited(),
     )
     .await
+}
+
+async fn change_language(
+    pool: &PgPool,
+    actor: IdentityId,
+    article: &PublishedRevision,
+    expected: &str,
+    language: &str,
+) {
+    change_article_language(
+        pool,
+        &ArticleLookup::Id(article.article_id),
+        ContentLanguage::parse(expected).unwrap(),
+        ContentLanguage::parse(language).unwrap(),
+        actor,
+    )
+    .await
+    .unwrap();
 }
 
 fn engine_url() -> Url {
@@ -251,6 +271,36 @@ impl Engine {
             .into_iter()
             .map(|article| article.slug)
             .collect()
+    }
+
+    async fn refresh(&self) {
+        let path = format!("{}-*/_refresh", self.index_prefix);
+        let (status, _) = self.send(Method::Post, &path, None).await;
+        assert_eq!(status.as_u16(), 200);
+    }
+
+    async fn search_in(&self, language: &str, query: &str) -> Vec<String> {
+        let language = ContentLanguageFilter::parse(language).unwrap();
+        let mut found = Vec::new();
+        let mut after = None;
+        loop {
+            let page = search_articles(
+                &self.pool,
+                &self.state,
+                &ArticleSearch::parse(query)
+                    .unwrap()
+                    .in_language(Some(language.clone())),
+                after,
+                SearchPageSize::parse(Some("2")).unwrap(),
+            )
+            .await
+            .unwrap();
+            found.extend(page.articles.into_iter().map(|article| article.slug));
+            after = page.next_cursor;
+            if after.is_none() {
+                return found;
+            }
+        }
     }
 
     async fn send(&self, method: Method, path: &str, body: Option<Value>) -> (EngineStatus, Value) {
@@ -612,6 +662,7 @@ async fn finds_drafts_only_after_publishing(pool: PgPool) {
         author,
         DraftTarget::NewArticle {
             slug: Some(slug("secret")),
+            language: ContentLanguage::UNDETERMINED,
         },
         serde_json::to_value(document("Secret", "secretword")).unwrap(),
         &limits,
@@ -713,25 +764,6 @@ async fn pages_are_complete_and_stable_while_articles_are_added(pool: PgPool) {
     engine.clean_up().await;
 }
 
-#[derive(Debug)]
-struct MigrationsBefore(i64);
-
-impl MigrationSource<'static> for MigrationsBefore {
-    fn resolve(
-        self,
-    ) -> Pin<Box<dyn Future<Output = Result<Vec<Migration>, BoxDynError>> + Send + 'static>> {
-        Box::pin(async move {
-            let path = Path::new(env!("CARGO_MANIFEST_DIR")).join("../migrations");
-            let migrator = Migrator::new(path).await?;
-            Ok(migrator
-                .iter()
-                .filter(|migration| migration.version < self.0)
-                .cloned()
-                .collect())
-        })
-    }
-}
-
 async fn insert_article(
     pool: &PgPool,
     article: Uuid,
@@ -766,12 +798,7 @@ async fn insert_article(
 #[sqlx::test(migrations = false)]
 async fn indexes_existing_articles_after_the_migration(pool: PgPool) {
     let engine = Engine::new(&pool);
-    Migrator::new(MigrationsBefore(SEARCH_MIGRATION))
-        .await
-        .unwrap()
-        .run(&pool)
-        .await
-        .unwrap();
+    apply_migrations_before(&pool, SEARCH_MIGRATION).await;
     let author = insert_author(&pool).await;
     let granite = document("Granite", "An igneous rock with a coarse texture.");
     insert_article(
@@ -799,12 +826,7 @@ async fn indexes_existing_articles_after_the_migration(pool: PgPool) {
     )
     .await;
 
-    Migrator::new(Path::new("../migrations"))
-        .await
-        .unwrap()
-        .run(&pool)
-        .await
-        .unwrap();
+    apply_all_migrations(&pool).await;
     let versions: Vec<i64> = sqlx::query_scalar("SELECT search_version FROM articles")
         .fetch_all(&pool)
         .await
@@ -923,6 +945,7 @@ async fn serves_results_anonymously_with_cache_headers(pool: PgPool) {
             "articles": [{
                 "id": granite.article_id.as_uuid(),
                 "slug": "granite",
+                "language": "und",
                 "title": "Granite",
                 "updated_at": updated_at,
                 "excerpt": [
@@ -993,6 +1016,12 @@ async fn rejects_invalid_parameters_with_stable_codes(pool: PgPool) {
         ("/api/v1/search?q=a&limit=0", "invalid_limit"),
         ("/api/v1/search?q=a&limit=51", "invalid_limit"),
         ("/api/v1/search?q=a&cursor=1", "invalid_cursor"),
+        ("/api/v1/search?q=a&language=xx", "invalid_language"),
+        ("/api/v1/search?q=a&language=", "invalid_language"),
+        (
+            "/api/v1/search?q=a&language=de&language=en",
+            "invalid_query",
+        ),
         (
             "/api/v1/search?q=a&cursor=3.3f800000.0193d2f07a0070008000000000000001",
             "invalid_cursor",
@@ -1494,7 +1523,7 @@ async fn rebuilds_an_index_that_lost_documents_or_its_alias(pool: PgPool) {
     assert_ne!(complete, incomplete);
     assert_eq!(engine.search("slate").await, ["slate"]);
 
-    let alias = format!("{}/_alias/{}-articles-v1", complete[0], engine.index_prefix);
+    let alias = format!("{}/_alias/{}-articles-v2", complete[0], engine.index_prefix);
     let (status, _) = engine.send(Method::Delete, &alias, None).await;
     assert_eq!(status.as_u16(), 200);
     engine.settle().await;
@@ -1663,5 +1692,238 @@ async fn matches_prefixes_of_any_length_and_plane(pool: PgPool) {
         assert_eq!(engine.search(query).await, [expected], "{query}");
     }
     assert!(engine.search("donaux").await.is_empty());
+    engine.clean_up().await;
+}
+
+#[sqlx::test(migrations = "../migrations")]
+async fn filters_results_by_language_on_every_page(pool: PgPool) {
+    let engine = Engine::new(&pool);
+    let author = insert_author(&pool).await;
+    for (article_slug, language) in [
+        ("german", "de"),
+        ("austrian", "de-AT"),
+        ("swiss", "de-CH"),
+        ("english", "en"),
+        ("simplified", "zh-Hans"),
+        ("traditional", "zh-Hant"),
+        ("undetermined", "und"),
+    ] {
+        let article = create(&pool, author, article_slug, &document("Granite", "Text.")).await;
+        if language != "und" {
+            change_language(&pool, author, &article, "und", language).await;
+        }
+    }
+    engine.settle().await;
+
+    for (language, expected) in [
+        ("de", vec!["german", "austrian", "swiss"]),
+        ("de-AT", vec!["austrian"]),
+        ("de-DE", vec![]),
+        ("zh", vec!["simplified", "traditional"]),
+        ("und", vec!["undetermined"]),
+    ] {
+        assert_eq!(
+            engine.search_in(language, "granite").await,
+            expected,
+            "{language}"
+        );
+    }
+    assert_eq!(engine.search("granite").await.len(), 7);
+
+    let router = router(pool.clone(), Arc::clone(&engine.state));
+    let response = get(&router, "/api/v1/search?q=granite&language=DE-at", None).await;
+    assert_eq!(response.status, StatusCode::OK);
+    assert_eq!(response.body["articles"].as_array().unwrap().len(), 1);
+    assert_eq!(response.body["articles"][0]["language"], "de-AT");
+    engine.clean_up().await;
+}
+
+#[sqlx::test(migrations = "../migrations")]
+async fn moves_articles_to_their_new_language_without_outdated_results(pool: PgPool) {
+    let engine = Engine::new(&pool);
+    let author = insert_author(&pool).await;
+    let article = create(&pool, author, "stone", &document("Stone", "Text.")).await;
+    engine.settle().await;
+    assert_eq!(engine.search_in("und", "stone").await, ["stone"]);
+
+    change_language(&pool, author, &article, "und", "de").await;
+    assert_eq!(outbox_size(&pool).await, 1);
+    for language in ["und", "de"] {
+        assert!(engine.search_in(language, "stone").await.is_empty());
+    }
+
+    engine.settle().await;
+    assert_eq!(outbox_size(&pool).await, 0);
+    assert_eq!(engine.search_in("de", "stone").await, ["stone"]);
+    assert!(engine.search_in("und", "stone").await.is_empty());
+    engine.clean_up().await;
+}
+
+#[sqlx::test(migrations = "../migrations")]
+async fn concurrent_language_changes_and_publishes_reach_the_index(pool: PgPool) {
+    let engine = Engine::new(&pool);
+    let author = insert_author(&pool).await;
+    let mut head = create(&pool, author, "stone", &document("Stone", "start")).await;
+    engine.settle().await;
+
+    let mut current = "und";
+    for (round, language) in ["de", "en", "fr", "de-AT", "es"].into_iter().enumerate() {
+        let word = format!("round{round}");
+        let edited = document("Stone", &word);
+        let (published, (), indexed, maintained) = tokio::join!(
+            publish(&pool, author, &head, &edited),
+            change_language(&pool, author, &head, current, language),
+            index_changed_articles(&pool, &engine.state),
+            maintain_search_index(&pool, &engine.state),
+        );
+        indexed.unwrap();
+        maintained.unwrap();
+        engine.settle().await;
+        assert_eq!(engine.search_in(language, &word).await, ["stone"]);
+        assert!(engine.search_in(current, &word).await.is_empty());
+        head = published.unwrap();
+        current = language;
+    }
+    assert_eq!(outbox_size(&pool).await, 0);
+    engine.clean_up().await;
+}
+
+#[sqlx::test(migrations = "../migrations")]
+async fn a_delayed_update_never_restores_an_earlier_language(pool: PgPool) {
+    let engine = Engine::new(&pool);
+    let author = insert_author(&pool).await;
+    let article = create(&pool, author, "stone", &document("Stone", "Text.")).await;
+    engine.settle().await;
+    change_language(&pool, author, &article, "und", "de").await;
+
+    let mut connection = UnreliableConnection::open().await;
+    connection.set(Connection::Held);
+    let delayed = tokio::spawn({
+        let pool = pool.clone();
+        let state = connect(&connection.url, &engine.index_prefix);
+        async move { index_changed_articles(&pool, &state).await }
+    });
+    connection.wait_until_held().await;
+    change_language(&pool, author, &article, "de", "en").await;
+    engine.settle().await;
+    connection.set(Connection::Forwarding);
+    assert!(delayed.await.unwrap().unwrap());
+    engine.settle().await;
+
+    assert_eq!(engine.search_in("en", "stone").await, ["stone"]);
+    assert!(engine.search_in("de", "stone").await.is_empty());
+    assert_eq!(outbox_size(&pool).await, 0);
+    engine.clean_up().await;
+}
+
+#[sqlx::test(migrations = "../migrations")]
+async fn keeps_language_changes_during_a_rebuild(pool: PgPool) {
+    let engine = Engine::new(&pool);
+    let author = insert_author(&pool).await;
+    let built_first = create(&pool, author, "first", &document("Stone", "Text.")).await;
+    insert_many_articles(&pool, author, 600).await;
+    let built_last = create(&pool, author, "last", &document("Stone", "Text.")).await;
+    engine.settle().await;
+
+    rebuild_search_index(&pool, &engine.state).await.unwrap();
+    assert!(maintain_search_index(&pool, &engine.state).await.unwrap());
+    change_language(&pool, author, &built_first, "und", "de").await;
+    change_language(&pool, author, &built_last, "und", "de-AT").await;
+    engine.index_changes().await;
+    engine.refresh().await;
+    assert_eq!(index_names(&pool, "building").await.len(), 1);
+    assert_eq!(engine.search_in("de", "stone").await, ["first", "last"]);
+
+    engine.build_index().await;
+    assert!(index_names(&pool, "building").await.is_empty());
+    assert_eq!(engine.search_in("de", "stone").await, ["first", "last"]);
+    assert!(engine.search_in("und", "stone").await.is_empty());
+    engine.clean_up().await;
+}
+
+#[sqlx::test(migrations = "../migrations")]
+async fn delivers_language_changes_after_an_outage(pool: PgPool) {
+    let engine = Engine::new(&pool);
+    let author = insert_author(&pool).await;
+    let article = create(&pool, author, "stone", &document("Stone", "Text.")).await;
+    engine.settle().await;
+
+    let connection = UnreliableConnection::open().await;
+    let state = connect(&connection.url, &engine.index_prefix);
+    for (mode, expected, language) in [
+        (Connection::Refused, "und", "de"),
+        (Connection::LosingResponses, "de", "en"),
+    ] {
+        connection.set(mode);
+        change_language(&pool, author, &article, expected, language).await;
+        index_changed_articles(&pool, &state).await.unwrap_err();
+        assert_eq!(outbox_size(&pool).await, 1);
+    }
+
+    connection.set(Connection::Forwarding);
+    while index_changed_articles(&pool, &state).await.unwrap() {}
+    engine.refresh().await;
+    assert_eq!(outbox_size(&pool).await, 0);
+    assert_eq!(engine.search_in("en", "stone").await, ["stone"]);
+    assert!(engine.search_in("de", "stone").await.is_empty());
+    engine.clean_up().await;
+}
+
+#[sqlx::test(migrations = "../migrations")]
+async fn replaces_an_index_of_the_previous_structure(pool: PgPool) {
+    let engine = Engine::new(&pool);
+    let author = insert_author(&pool).await;
+    let article = create(&pool, author, "stone", &document("Stone", "Text.")).await;
+    let previous = format!("{}-articles-v1-previous", engine.index_prefix);
+    let previous_alias = format!("{}-articles-v1", engine.index_prefix);
+    let (status, _) = engine
+        .send(
+            Method::Put,
+            &previous,
+            Some(json!({ "aliases": { previous_alias: {} } })),
+        )
+        .await;
+    assert_eq!(status.as_u16(), 200);
+    sqlx::query(
+        "INSERT INTO article_search_indexes (name, structure, state)
+         VALUES ($1, 'opensearch-1', 'active')",
+    )
+    .bind(&previous)
+    .execute(&pool)
+    .await
+    .unwrap();
+    sqlx::query("DELETE FROM article_search_outbox")
+        .execute(&pool)
+        .await
+        .unwrap();
+    change_language(&pool, author, &article, "und", "de").await;
+
+    adopt_search_index(&pool, &engine.state).await.unwrap();
+    let router = router(pool.clone(), Arc::clone(&engine.state));
+    let building = get(&router, "/api/v1/search?q=stone", None).await;
+    assert_eq!(building.status, StatusCode::SERVICE_UNAVAILABLE);
+    assert_eq!(building.body["error"]["code"], "search_unavailable");
+    assert_eq!(index_names(&pool, "active").await, [previous.as_str()]);
+
+    assert!(maintain_search_index(&pool, &engine.state).await.unwrap());
+    change_language(&pool, author, &article, "de", "de-AT").await;
+    engine.settle().await;
+    assert_eq!(outbox_size(&pool).await, 0);
+    assert_eq!(engine.search_in("de", "stone").await, ["stone"]);
+    assert!(engine.search_in("de-DE", "stone").await.is_empty());
+    assert_eq!(index_names(&pool, "retired").await, [previous.as_str()]);
+
+    sqlx::query(
+        "UPDATE article_search_indexes
+         SET retired_at = retired_at - interval '1 hour'
+         WHERE state = 'retired'",
+    )
+    .execute(&pool)
+    .await
+    .unwrap();
+    engine.build_index().await;
+    let (status, _) = engine.send(Method::Get, &previous, None).await;
+    assert_eq!(status.as_u16(), 404);
+    assert!(index_names(&pool, "retired").await.is_empty());
     engine.clean_up().await;
 }

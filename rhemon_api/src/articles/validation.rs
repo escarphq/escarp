@@ -3,6 +3,8 @@
 use rhemon_core::document::Document;
 use uuid::Uuid;
 
+use crate::content_language::ContentLanguage;
+
 const MAX_SLUG_LENGTH: usize = 100;
 const MAX_TITLE_LENGTH: usize = 300;
 const MAX_SUMMARY_LENGTH: usize = 500;
@@ -48,7 +50,9 @@ impl ArticleSlug {
 
     pub fn parse_for_new_article(input: &str) -> Result<Self, ArticleSlugError> {
         let slug = Self::parse(input)?;
-        if RESERVED_SLUGS.contains(&slug.as_str()) {
+        let is_reserved = RESERVED_SLUGS.contains(&slug.as_str())
+            || ContentLanguage::parse(slug.as_str()).is_ok();
+        if is_reserved {
             return Err(ArticleSlugError::Reserved);
         }
         Ok(slug)

@@ -1169,3 +1169,169 @@ async fn rejects_drafts_this_server_cannot_read_without_changing_them(pool: PgPo
     }
     assert_eq!(app.revision_count().await, 0);
 }
+
+#[sqlx::test(migrations = "../migrations")]
+async fn publishes_new_articles_in_the_language_of_their_draft(pool: PgPool) {
+    let app = TestApp::new(pool);
+    let jane = app.sign_in("jane").await;
+    let create = |language: Value| json!({ "kind": "article", "slug": "rhemon", "language": language, "document": document("Rhemon", "Draft.") });
+    for language in ["xx", "", "deutsch"] {
+        let invalid = app
+            .write(
+                Method::POST,
+                "/api/v1/drafts",
+                &jane,
+                &create(json!(language)),
+            )
+            .await;
+        assert_eq!(invalid.status, StatusCode::BAD_REQUEST, "{language}");
+        assert_eq!(invalid.error_code(), "invalid_language");
+    }
+
+    let without = app.create_new_article_draft(&jane, None).await;
+    let without = app
+        .read(&format!("/api/v1/drafts/{without}"), Some(&jane))
+        .await;
+    assert_eq!(without.body["draft"]["language"], "und");
+
+    let created = app
+        .write(
+            Method::POST,
+            "/api/v1/drafts",
+            &jane,
+            &create(json!("PT-br")),
+        )
+        .await;
+    assert_eq!(created.body["draft"]["language"], "pt-BR");
+    let path = format!(
+        "/api/v1/drafts/{}",
+        created.body["draft"]["id"].as_str().unwrap()
+    );
+    for (version, language, expected) in [
+        (1, None, "pt-BR"),
+        (2, Some("de"), "de"),
+        (3, Some("und"), "und"),
+        (4, Some("zh-hant"), "zh-Hant"),
+    ] {
+        let mut body = json!({ "version": version, "document": document("Rhemon", "Saved.") });
+        if let Some(language) = language {
+            body["language"] = json!(language);
+        }
+        let saved = app.write(Method::PUT, &path, &jane, &body).await;
+        assert_eq!(saved.status, StatusCode::OK, "{}", saved.body);
+        assert_eq!(saved.body["draft"]["language"], expected);
+    }
+    let listed = app.read("/api/v1/drafts?limit=1", Some(&jane)).await;
+    assert_eq!(listed.body["drafts"][0]["language"], "zh-Hant");
+
+    let published = app
+        .write(
+            Method::POST,
+            &format!("{path}/publish"),
+            &jane,
+            &json!({ "version": 5, "summary": "" }),
+        )
+        .await;
+    assert_eq!(published.status, StatusCode::CREATED, "{}", published.body);
+    assert_eq!(published.body["language"], "zh-Hant");
+}
+
+#[sqlx::test(migrations = "../migrations")]
+async fn rejects_languages_in_drafts_of_existing_articles(pool: PgPool) {
+    let app = TestApp::new(pool);
+    let jane = app.sign_in("jane").await;
+    let (article, revision) = app.publish_article(&jane, "rhemon").await;
+    let mut body = json!({
+        "kind": "article",
+        "article_id": article,
+        "base_revision_id": revision,
+        "language": "de",
+        "document": document("Rhemon", "Edit.")
+    });
+    let rejected = app
+        .write(Method::POST, "/api/v1/drafts", &jane, &body)
+        .await;
+    assert_eq!(rejected.status, StatusCode::BAD_REQUEST);
+    assert_eq!(rejected.error_code(), "invalid_draft_target");
+
+    body.as_object_mut().unwrap().remove("language");
+    let created = app
+        .write(Method::POST, "/api/v1/drafts", &jane, &body)
+        .await;
+    assert_eq!(created.status, StatusCode::CREATED, "{}", created.body);
+    assert_eq!(created.body["draft"]["language"], "und");
+    let path = format!(
+        "/api/v1/drafts/{}",
+        created.body["draft"]["id"].as_str().unwrap()
+    );
+    let saved = app
+        .write(
+            Method::PUT,
+            &path,
+            &jane,
+            &json!({ "version": 1, "language": "de", "document": document("Rhemon", "Edit.") }),
+        )
+        .await;
+    assert_eq!(saved.status, StatusCode::BAD_REQUEST);
+    assert_eq!(saved.error_code(), "invalid_draft_target");
+    let kept = app.read(&path, Some(&jane)).await;
+    assert_eq!(kept.body["draft"], created.body["draft"]);
+}
+
+#[sqlx::test(migrations = "../migrations")]
+async fn keeps_drafts_whose_slug_became_reserved(pool: PgPool) {
+    let app = TestApp::new(pool);
+    let jane = app.sign_in("jane").await;
+    let rejected = app
+        .write(
+            Method::POST,
+            "/api/v1/drafts",
+            &jane,
+            &json!({ "kind": "article", "slug": "de", "document": document("Rhemon", "Draft.") }),
+        )
+        .await;
+    assert_eq!(rejected.status, StatusCode::BAD_REQUEST);
+    assert_eq!(rejected.error_code(), "invalid_slug");
+
+    let draft = app.create_new_article_draft(&jane, Some("rhemon")).await;
+    sqlx::query("UPDATE article_drafts SET proposed_slug = 'de'")
+        .execute(&app.pool)
+        .await
+        .unwrap();
+    let path = format!("/api/v1/drafts/{draft}");
+    let publish = format!("{path}/publish");
+    let blocked = app
+        .write(
+            Method::POST,
+            &publish,
+            &jane,
+            &json!({ "version": 1, "summary": "" }),
+        )
+        .await;
+    assert_eq!(blocked.status, StatusCode::BAD_REQUEST, "{}", blocked.body);
+    assert_eq!(blocked.error_code(), "invalid_slug");
+    assert_eq!(
+        app.read(&path, Some(&jane)).await.body["draft"]["slug"],
+        "de"
+    );
+
+    let renamed = app
+        .write(
+            Method::PUT,
+            &path,
+            &jane,
+            &json!({ "version": 1, "slug": "german", "document": document("Rhemon", "Draft.") }),
+        )
+        .await;
+    assert_eq!(renamed.status, StatusCode::OK, "{}", renamed.body);
+    let published = app
+        .write(
+            Method::POST,
+            &publish,
+            &jane,
+            &json!({ "version": 2, "summary": "" }),
+        )
+        .await;
+    assert_eq!(published.status, StatusCode::CREATED, "{}", published.body);
+    assert_eq!(published.body["slug"], "german");
+}
