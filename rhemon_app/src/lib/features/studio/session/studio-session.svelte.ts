@@ -7,7 +7,7 @@ import {
 	type Operation
 } from '#lib/features/documents/operations.ts';
 import { loadCurrentArticle, type PublishedArticle } from '#lib/features/articles/api.ts';
-import { changeArticleLanguage } from '#lib/features/articles/change-language.ts';
+import { changeArticleLanguage, changeArticleSlug } from '#lib/features/articles/change-address.ts';
 import type { Account } from '#lib/features/auth/api.ts';
 import type { DraftApi, DraftMetadata, DraftTarget } from '#lib/features/drafts/api.ts';
 import { generateUuidV7 } from '#lib/features/documents/ids.ts';
@@ -36,7 +36,7 @@ import { findFigureSpot, insertFigure, type InsertionSpot } from '../media/figur
 import { ProfilePage } from '../profile/profile-page.svelte.ts';
 import { StudioMedia } from '../media/studio-media.svelte.ts';
 import type { TextEditor } from '../text/text-editor.svelte.ts';
-import { PublishedLanguage } from './published-language.svelte.ts';
+import { PublishedAddress } from './published-address.svelte.ts';
 import { createStudioCommands } from './studio-commands.ts';
 import { readStoredTheme, storeTheme, type StudioTheme } from './studio-theme.ts';
 import { findTool, type ToolId } from './tools.ts';
@@ -105,7 +105,7 @@ const TEXT_EDIT_LABELS = {
 export class StudioSession {
 	readonly article: PublishedArticle | null;
 	readonly profile: ProfilePage | null;
-	readonly publishedLanguage: PublishedLanguage | null;
+	readonly publishedAddress: PublishedAddress | null;
 	readonly sync: DraftSync;
 	readonly reopen: (takeOver?: boolean) => void;
 	readonly editor: CanvasEditor;
@@ -168,14 +168,15 @@ export class StudioSession {
 			onBound: options.onBound,
 			onSignedIn: options.onSignedIn
 		});
-		this.publishedLanguage = opening.article
-			? new PublishedLanguage({
+		this.publishedAddress = opening.article
+			? new PublishedAddress({
 					article: opening.article,
 					loadCredentials: () => services.api.loadCredentials(),
 					readAccount: () => this.sync.account,
 					changeLanguage: changeArticleLanguage,
-					refreshArticle: async (articleId) => {
-						const article = await loadCurrentArticle(fetch, articleId);
+					changeSlug: changeArticleSlug,
+					refreshArticle: async (reference) => {
+						const article = await loadCurrentArticle(fetch, reference);
 						return article.ok ? article.value : undefined;
 					}
 				})
@@ -200,7 +201,7 @@ export class StudioSession {
 	}
 
 	get language(): string | undefined {
-		if (this.publishedLanguage) return this.publishedLanguage.current;
+		if (this.publishedAddress) return this.publishedAddress.language;
 		const { target } = this.sync;
 		return target.kind === 'article' ? undefined : target.language;
 	}
@@ -213,7 +214,7 @@ export class StudioSession {
 	get fileName(): string {
 		const { target } = this.sync;
 		if (target.kind === 'profile') return 'profile';
-		return this.article?.slug ?? (target.kind === 'new' ? target.slug : null) ?? 'article';
+		return this.publishedAddress?.slug ?? (target.kind === 'new' ? target.slug : null) ?? 'article';
 	}
 
 	get document(): ArticleDocument {

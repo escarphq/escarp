@@ -5,15 +5,15 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { page } from 'vitest/browser';
 import { failWith, FakeDraftServer } from '../drafts/fake-services.ts';
 import {
-	PublishedLanguage,
-	type PublishedLanguageOptions
-} from '../session/published-language.svelte.ts';
+	PublishedAddress,
+	type PublishedAddressOptions
+} from '../session/published-address.svelte.ts';
 import ChangeLanguageDialog from './ChangeLanguageDialog.svelte';
 
 const ARTICLE = { id: 'article-1', slug: 'berlin', title: 'Berlin', language: 'en' };
 const TAKEN = { ok: false, failure: failWith(409, 'slug_taken') } as const;
 
-const changeLanguage = vi.fn<PublishedLanguageOptions['changeLanguage']>();
+const changeLanguage = vi.fn<PublishedAddressOptions['changeLanguage']>();
 const onclose = vi.fn();
 const address = page.getByLabelText('Address', { exact: true });
 const reason = page.getByLabelText('Reason for the new address');
@@ -39,11 +39,12 @@ beforeEach(() => {
 	mounted = mount(ChangeLanguageDialog, {
 		target: document.body,
 		props: {
-			language: new PublishedLanguage({
+			address: new PublishedAddress({
 				article: ARTICLE,
 				loadCredentials: new FakeDraftServer().loadCredentials,
 				readAccount: () => null,
 				changeLanguage,
+				changeSlug: vi.fn(),
 				refreshArticle: () => Promise.resolve(undefined)
 			}),
 			onclose
@@ -76,7 +77,7 @@ describe('changing the language of a published article', () => {
 		await expect.element(page.getByRole('alert')).toMatchTextContent(/^Nothing was changed/);
 		await expect.element(address).toHaveValue('berlin');
 		await expect.element(address).toHaveFocus();
-		await expect.element(address).toHaveAccessibleDescription('Already used in German.');
+		await expect.element(address).toHaveAccessibleDescription('Already taken in German.');
 		await expect.element(submit).toBeDisabled();
 
 		await address.fill('berlin-city');
@@ -118,7 +119,7 @@ describe('changing the language of a published article', () => {
 
 	it.each([
 		[{ kind: 'unreachable' } as const, /it is unclear whether the change was made/],
-		[failWith(409, 'slug_taken'), /already uses this address/],
+		[failWith(409, 'slug_taken'), /another article in German uses this address or used it before/],
 		[
 			failWith(429, 'article_address_limit', undefined, 7200),
 			/^Nothing was changed\. This article.*2 hours/
