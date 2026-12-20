@@ -555,6 +555,14 @@ An existing index keeps answering searches until the new one is complete, so
 the disk needs room for both. Without an existing index, search stays
 unavailable until then.
 
+Before such a rebuild, keep at least 1.5 times the size of the current index
+free on the OpenSearch disk, plus 10 % of the disk's total size. If the API
+finds less, it keeps the current index, logs `a new search index is postponed`
+and tries again later, after six hours at most. Plan for more if many articles
+change during the rebuild: in a test with many changes and simulated crashes,
+both indexes together briefly took more than three times the original size. The
+old index is deleted about 10 minutes after the switch.
+
 ## First administrator
 
 Permissions are defined by the server and granted through roles; an account or
@@ -733,6 +741,17 @@ search. When you upgrade from a version without it:
   restore the backup as described above. Its Compose file does not know
   OpenSearch, so add `--remove-orphans` to the `docker compose down` command and
   delete the index with `docker volume rm <project>_opensearch-data`.
+
+The migration `20261220120000_track_search_index_builds` lets search continue
+while a new index is built. Before you start a version with it for the first
+time, stop every older API instance, including processes outside Compose. An
+older instance that keeps running can trigger index rebuilds again and again.
+
+Later versions may change the structure of the index. An older API instance that
+does not know the new structure can search the old index for about 10 minutes
+after the switch, but does not find articles changed since then. After that, its
+searches answer with `503 search_unavailable` until you upgrade it. This window
+does not replace stopping every instance in step 2.
 
 ## Current limitations
 
