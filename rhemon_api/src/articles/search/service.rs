@@ -1,6 +1,13 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 
-use std::{collections::HashMap, sync::Arc, time::Duration};
+use std::{
+    collections::HashMap,
+    sync::{
+        Arc,
+        atomic::{AtomicBool, Ordering},
+    },
+    time::Duration,
+};
 
 use sqlx::PgPool;
 use tokio::{
@@ -11,14 +18,19 @@ use uuid::Uuid;
 
 use super::{
     ArticleSearch, ExcerptSegment, SearchCursor, SearchEngineError, SearchEngineSetupError,
-    SearchIndexingError, SearchPageSize, engine::SearchHit, excerpt::create_excerpt,
-    opensearch::OpenSearch, repository,
+    SearchIndexingError, SearchPageSize,
+    engine::{IndexHandle, SearchHit},
+    excerpt::create_excerpt,
+    index_repository,
+    opensearch::OpenSearch,
+    repository,
 };
 use crate::{articles::ArticleId, config::SearchConfig, content_language::ContentLanguage};
 
 const MAX_CONCURRENT_SEARCHES: usize = 8;
 const MAX_WAIT: Duration = Duration::from_secs(1);
 const MAX_SEARCH_ROUNDS: usize = 5;
+const MAX_SEARCH_DURATION: Duration = Duration::from_secs(30);
 
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct ArticleSearchResult {
@@ -42,6 +54,8 @@ pub enum SearchArticlesError {
     NotConfigured,
     #[error("too many searches are running or the search took too long")]
     Busy,
+    #[error("no usable search index exists yet")]
+    NotReady,
     #[error("the search index is outdated")]
     Outdated,
     #[error(transparent)]
@@ -76,6 +90,7 @@ impl From<NotConfigured> for SearchIndexingError {
 pub struct SearchState {
     engine: Option<OpenSearch>,
     searches: Arc<Semaphore>,
+    is_index_verified: AtomicBool,
 }
 
 impl Default for SearchState {
@@ -83,6 +98,7 @@ impl Default for SearchState {
         Self {
             engine: None,
             searches: Arc::new(Semaphore::new(MAX_CONCURRENT_SEARCHES)),
+            is_index_verified: AtomicBool::new(false),
         }
     }
 }
@@ -107,6 +123,14 @@ impl SearchState {
         self.engine.as_ref().ok_or(NotConfigured)
     }
 
+    pub(super) fn is_index_verified(&self) -> bool {
+        self.is_index_verified.load(Ordering::Acquire)
+    }
+
+    pub(super) fn mark_index_verified(&self) {
+        self.is_index_verified.store(true, Ordering::Release);
+    }
+
     pub(super) async fn begin_search(&self) -> Result<OwnedSemaphorePermit, SearchArticlesError> {
         timeout(MAX_WAIT, Arc::clone(&self.searches).acquire_owned())
             .await
@@ -124,13 +148,38 @@ pub async fn search_articles(
     page_size: SearchPageSize,
 ) -> Result<ArticleSearchPage, SearchArticlesError> {
     let engine = state.engine()?;
+    if !state.is_index_verified() {
+        return Err(SearchArticlesError::NotReady);
+    }
+    let index = index_repository::find_active_index(db)
+        .await?
+        .filter(|index| engine.supports(&index.structure))
+        .ok_or(SearchArticlesError::NotReady)?;
+    timeout(
+        MAX_SEARCH_DURATION,
+        search_index(db, engine, &index, search, after, page_size),
+    )
+    .await
+    .map_err(|_| SearchArticlesError::Busy)?
+}
+
+async fn search_index(
+    db: &PgPool,
+    engine: &OpenSearch,
+    index: &IndexHandle,
+    search: &ArticleSearch,
+    after: Option<SearchCursor>,
+    page_size: SearchPageSize,
+) -> Result<ArticleSearchPage, SearchArticlesError> {
     let page_size = usize::from(page_size.get());
     let wanted = page_size + 1;
     let mut found: Vec<(SearchCursor, ArticleSearchResult)> = Vec::new();
     let mut position = after;
 
     for _ in 0..MAX_SEARCH_ROUNDS {
-        let hits = engine.search_articles(search, position, wanted).await?;
+        let hits = engine
+            .search_articles(index, search, position, wanted)
+            .await?;
         let is_last_round = hits.len() < wanted;
         position = hits.last().map(cursor_of).or(position);
         found.extend(select_current_articles(db, search, hits).await?);
