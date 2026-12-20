@@ -17,7 +17,7 @@ your own machine:
 
 - PostgreSQL, OpenSearch, the API, the web application and Caddy run as
   containers.
-- All ports are bound to `127.0.0.1`, and Caddy serves plain HTTP.
+- All ports are bound to `127.0.0.1`, and Caddy serves plain HTTP by default.
 - OpenSearch runs without authentication or TLS. It publishes no port and is
   only reachable from the API over an internal network; keep it that way.
 - `.env.example` sets the database credentials to `rhemon`/`rhemon`.
@@ -28,7 +28,7 @@ There is no production configuration yet. A deployment that others can reach
 has to be adapted by hand and needs at least:
 
 - TLS at the reverse proxy and an `https` address in `RHEMON_PUBLIC_APP_URL`
-  and in the web application's `ORIGIN`.
+  and in the web application's `ORIGIN`, see [HTTPS](#https).
 - A strong database password and regular backups of the database and the
   media storage, see [Backup and restore](#backup-and-restore).
 - An SMTP server for verification emails and a secret
@@ -106,28 +106,59 @@ that contain credentials out of version control.
 ## Reverse proxy
 
 The web application and the API must share one origin. In the Compose stack,
-Caddy routes `/api/*` to the API and everything else to the web application:
+Caddy routes `/api/*` to the API and everything else to the web application,
+as configured in the [`Caddyfile`](Caddyfile). It also limits the time for
+reading request headers to 10 seconds and adds these headers to every response:
 
-```caddyfile
-:80 {
-	handle /api/* {
-		reverse_proxy api:8080
-	}
+- `Strict-Transport-Security`, which browsers only apply over HTTPS.
+- `X-Content-Type-Options`, `X-Frame-Options`, `Referrer-Policy`,
+  `Cross-Origin-Opener-Policy` and `Permissions-Policy`.
 
-	handle {
-		reverse_proxy app:3000
-	}
-}
-```
-
-Any reverse proxy works if it keeps this split and passes the `Origin` header
-through unchanged. Set `RHEMON_PUBLIC_APP_URL` on the API and `ORIGIN` on the
-web application to the public address of that origin.
+Any reverse proxy works if it keeps this split, sets the same headers and passes
+the `Origin` header through unchanged. Set `RHEMON_PUBLIC_APP_URL` on the API
+and `ORIGIN` on the web application to the public address of that origin.
 
 `RHEMON_TRUSTED_PROXIES` is a comma-separated list of IP addresses or networks
 of reverse proxies. `X-Forwarded-For` is only evaluated for requests from these
 addresses; the Compose stack trusts all private IPv4 ranges (`10.0.0.0/8`,
 `172.16.0.0/12` and `192.168.0.0/16`). Rate limits group IPv6 clients by their `/64` network.
+
+### HTTPS
+
+Caddy serves plain HTTP on port 80 unless `RHEMON_SITE_ADDRESS` names a
+domain. For a domain whose DNS points to the server, Caddy obtains and renews
+certificates automatically and redirects HTTP to HTTPS. Ports 80 and 443 must
+be reachable from the internet, also for issuing certificates. An IP address
+or `localhost` gets a certificate from Caddy's own authority, which browsers do
+not trust.
+
+Store Caddy's data in a volume, otherwise it requests new certificates on every
+start. For example, in a `compose.override.yaml`:
+
+```yaml
+services:
+  proxy:
+    environment:
+      RHEMON_SITE_ADDRESS: rhemon.example.org
+    ports:
+      - "80:80"
+      - "443:443"
+      - "443:443/udp"
+    volumes:
+      - caddy-data:/data
+  api:
+    environment:
+      RHEMON_PUBLIC_APP_URL: https://rhemon.example.org
+  app:
+    environment:
+      ORIGIN: https://rhemon.example.org
+
+volumes:
+  caddy-data:
+```
+
+The local port from `RHEMON_APP_PORT` stays bound as well, so the variable is
+still required.
 
 ## Configuration
 
