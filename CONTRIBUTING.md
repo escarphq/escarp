@@ -45,7 +45,7 @@ The development server runs on `http://localhost:5173` and forwards `/api`
 requests to `http://localhost:8080`; to use a different API address, set the
 environment variable `RHEMON_API_URL` when starting it. Browsers may only sign
 in from the origin of `RHEMON_PUBLIC_APP_URL`, and verification emails link to
-it. Development builds show sample articles on the homepage and in the reader.
+it.
 
 To try administrative features, grant your local account the administrator
 role as described in
