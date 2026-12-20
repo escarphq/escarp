@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 
-use std::collections::BTreeMap;
+use std::collections::{BTreeMap, HashMap};
 
 use opensearch::{
     BulkOperation, BulkParts,
@@ -9,22 +9,26 @@ use opensearch::{
 };
 use serde::Deserialize;
 use serde_json::{Value, json};
+use uuid::Uuid;
 
 use super::{
-    OpenSearch, REQUEST_TIMEOUT, accept_success, client_error, error_type, read_json,
-    response_error,
+    MISSING_INDEX, OpenSearch, REQUEST_TIMEOUT, accept_success, client_error, error_type,
+    read_json, response_error, structure::IndexStructure,
 };
 use crate::articles::search::{
     SearchEngineError,
-    engine::{IndexedArticle, RejectedArticle},
+    engine::{IndexHandle, IndexedArticle, RejectedArticle},
 };
 
 const TYPICAL_TITLE_TERMS: u32 = 4;
 const TYPICAL_HEADING_TERMS: u32 = 30;
 const TYPICAL_BODY_TERMS: u32 = 800;
 const MAX_INDEXED_PREFIX_CHARACTERS: u32 = 5;
+const BUILDING_REFRESH_INTERVAL: &str = "30s";
+const SEARCHED_REFRESH_INTERVAL: &str = "1s";
 const EXISTING_INDEX: &str = "resource_already_exists_exception";
 const VERSION_CONFLICT: &str = "version_conflict_engine_exception";
+const CLOSED_INDEX: &str = "index_closed_exception";
 
 #[derive(Deserialize)]
 struct BulkResponse {
@@ -58,6 +62,21 @@ struct HighestVersion {
     value: Option<f64>,
 }
 
+#[derive(Deserialize)]
+struct StoredVersionsResponse {
+    docs: Vec<StoredVersion>,
+}
+
+#[derive(Deserialize)]
+struct StoredVersion {
+    #[serde(rename = "_id")]
+    id: Uuid,
+    #[serde(rename = "_version")]
+    version: Option<i64>,
+    #[serde(default)]
+    error: Value,
+}
+
 impl OpenSearch {
     pub(in crate::articles::search) async fn create_index(
         &self,
@@ -87,61 +106,37 @@ impl OpenSearch {
         }
     }
 
-    pub(in crate::articles::search) async fn activate_index(
-        &self,
-        name: &str,
-    ) -> Result<Vec<String>, SearchEngineError> {
-        let replaced: Vec<String> = self
-            .list_active_indexes()
-            .await?
-            .into_iter()
-            .filter(|active| active != name)
-            .collect();
-        let mut actions: Vec<Value> = replaced
-            .iter()
-            .map(|active| json!({ "remove": { "index": active, "alias": self.alias } }))
-            .collect();
-        actions.push(json!({ "add": { "index": name, "alias": self.alias } }));
-        self.request(
-            Method::Post,
-            "_aliases",
-            &[],
-            Some(json!({ "actions": actions })),
-            REQUEST_TIMEOUT,
-        )
-        .await?;
-        Ok(replaced)
-    }
-
-    pub(in crate::articles::search) async fn is_active_index(
+    pub(in crate::articles::search) async fn has_index(
         &self,
         name: &str,
     ) -> Result<bool, SearchEngineError> {
-        let active = self.list_active_indexes().await?;
-        Ok(active.iter().any(|active| active == name))
-    }
-
-    async fn list_active_indexes(&self) -> Result<Vec<String>, SearchEngineError> {
-        let path = format!("_alias/{}", self.alias);
-        let aliases: BTreeMap<String, Value> = match self
+        let path = format!("{name}/_alias");
+        match self
             .request(Method::Get, &path, &[], None, REQUEST_TIMEOUT)
             .await
         {
-            Ok(response) => read_json(response).await?,
-            Err(SearchEngineError::Failed { status, .. })
-                if status == StatusCode::NOT_FOUND.as_u16() =>
-            {
-                BTreeMap::new()
-            }
-            Err(error) => return Err(error),
-        };
-        Ok(aliases.into_keys().collect())
+            Ok(_) => Ok(true),
+            Err(SearchEngineError::MissingIndex) => Ok(false),
+            Err(error) => Err(error),
+        }
     }
 
-    pub(in crate::articles::search) async fn find_highest_version(
+    pub(in crate::articles::search) async fn prepare_for_search(
         &self,
         name: &str,
-    ) -> Result<i64, SearchEngineError> {
+    ) -> Result<(), SearchEngineError> {
+        self.request(
+            Method::Put,
+            &format!("{name}/_settings"),
+            &[],
+            Some(json!({ "index": { "refresh_interval": SEARCHED_REFRESH_INTERVAL } })),
+            REQUEST_TIMEOUT,
+        )
+        .await?;
+        self.refresh_index(name).await
+    }
+
+    async fn refresh_index(&self, name: &str) -> Result<(), SearchEngineError> {
         self.request(
             Method::Post,
             &format!("{name}/_refresh"),
@@ -149,7 +144,62 @@ impl OpenSearch {
             None,
             REQUEST_TIMEOUT,
         )
-        .await?;
+        .await
+        .map(drop)
+    }
+
+    pub(in crate::articles::search) async fn list_index_names(
+        &self,
+    ) -> Result<Vec<String>, SearchEngineError> {
+        let path = format!("{}*/_alias", self.index_prefix);
+        let response = self
+            .request(Method::Get, &path, &[], None, REQUEST_TIMEOUT)
+            .await?;
+        let indexes: BTreeMap<String, Value> = read_json(response).await?;
+        Ok(indexes.into_keys().collect())
+    }
+
+    pub(in crate::articles::search) async fn find_versions(
+        &self,
+        name: &str,
+        articles: &[Uuid],
+    ) -> Result<HashMap<Uuid, i64>, SearchEngineError> {
+        if articles.is_empty() {
+            return Ok(HashMap::new());
+        }
+        let response = self
+            .request(
+                Method::Post,
+                &format!("{name}/_mget"),
+                &[("_source", "false")],
+                Some(json!({ "ids": articles })),
+                REQUEST_TIMEOUT,
+            )
+            .await?;
+        let response: StoredVersionsResponse = read_json(response).await?;
+        let mut versions = HashMap::with_capacity(articles.len());
+        for document in response.docs {
+            if !document.error.is_null() {
+                let reason = error_type(&document.error);
+                let status = if reason == MISSING_INDEX {
+                    StatusCode::NOT_FOUND
+                } else {
+                    StatusCode::INTERNAL_SERVER_ERROR
+                };
+                return Err(response_error(status, reason));
+            }
+            if let Some(version) = document.version {
+                versions.insert(document.id, version);
+            }
+        }
+        Ok(versions)
+    }
+
+    pub(in crate::articles::search) async fn find_highest_version(
+        &self,
+        name: &str,
+    ) -> Result<i64, SearchEngineError> {
+        self.refresh_index(name).await?;
         let response = self
             .request(
                 Method::Post,
@@ -169,17 +219,19 @@ impl OpenSearch {
 
     pub(in crate::articles::search) async fn write_articles(
         &self,
-        name: &str,
+        index: &IndexHandle,
         articles: &[IndexedArticle],
     ) -> Result<Vec<RejectedArticle>, SearchEngineError> {
         if articles.is_empty() {
             return Ok(Vec::new());
         }
-        let write_alias = write_alias(name);
+        let structure =
+            IndexStructure::find(&index.structure).ok_or(SearchEngineError::UnsupportedIndex)?;
+        let write_alias = write_alias(&index.name);
         let operations: Vec<BulkOperation<Value>> = articles
             .iter()
             .map(|article| {
-                BulkOperation::index(index_source(article))
+                BulkOperation::index(index_source(article, &structure))
                     .id(article.article_id.as_uuid().to_string())
                     .index(write_alias.as_str())
                     .version(article.search_version)
@@ -208,7 +260,7 @@ impl OpenSearch {
             if reason == VERSION_CONFLICT {
                 continue;
             }
-            if status != StatusCode::BAD_REQUEST {
+            if status != StatusCode::BAD_REQUEST || reason == CLOSED_INDEX {
                 return Err(response_error(status, reason));
             }
             rejected.push(RejectedArticle {
@@ -224,12 +276,11 @@ fn write_alias(name: &str) -> String {
     format!("{name}-write")
 }
 
-fn index_source(article: &IndexedArticle) -> Value {
+fn index_source(article: &IndexedArticle, structure: &IndexStructure) -> Value {
     let entry = &article.entry;
-    json!({
+    let mut source = json!({
         "article_id": article.article_id,
         "search_version": article.search_version,
-        "language": article.language,
         "title_text": entry.title_text,
         "title_key": entry.title_key,
         "title_terms": entry.title_terms,
@@ -237,7 +288,11 @@ fn index_source(article: &IndexedArticle) -> Value {
         "body_terms": entry.body_terms,
         "alternative_terms": entry.alternative_terms,
         "body_text": entry.body_text,
-    })
+    });
+    if structure.has_languages {
+        source["language"] = json!(article.language);
+    }
+    source
 }
 
 fn index_definition() -> Value {
@@ -246,7 +301,7 @@ fn index_definition() -> Value {
             "index": {
                 "number_of_shards": 1,
                 "auto_expand_replicas": "0-1",
-                "refresh_interval": "1s",
+                "refresh_interval": BUILDING_REFRESH_INTERVAL,
                 "similarity": {
                     "title": corpus_independent_similarity(TYPICAL_TITLE_TERMS),
                     "heading": corpus_independent_similarity(TYPICAL_HEADING_TERMS),
@@ -294,4 +349,82 @@ fn corpus_independent_similarity(typical_terms: u32) -> Value {
             )
         }
     })
+}
+
+#[cfg(test)]
+mod tests {
+    use rhemon_core::document::Document;
+    use sha2::{Digest, Sha256};
+
+    use super::*;
+    use crate::articles::{
+        ArticleId,
+        search::{entry::SearchEntry, opensearch::structure::CURRENT_STRUCTURE},
+    };
+
+    const FINGERPRINT_OF_STRUCTURE_2: &str =
+        "77a8e5a57bf7d5e37817b3221addab6ab6fb5b49f23434d3499d214a4dc096e0";
+
+    fn sample_article() -> IndexedArticle {
+        let document = json!({
+            "schema": 1,
+            "root": "00000000-0000-7000-8000-000000000001",
+            "nodes": {
+                "00000000-0000-7000-8000-000000000001": {
+                    "type": "article",
+                    "children": [
+                        "00000000-0000-7000-8000-000000000002",
+                        "00000000-0000-7000-8000-000000000003"
+                    ]
+                },
+                "00000000-0000-7000-8000-000000000002": {
+                    "type": "heading",
+                    "content": [{ "type": "text", "text": "Über Straßen & Ångström" }]
+                },
+                "00000000-0000-7000-8000-000000000003": {
+                    "type": "text",
+                    "blocks": [{
+                        "type": "paragraph",
+                        "id": "00000000-0000-7000-8000-000000000004",
+                        "content": [{
+                            "type": "text",
+                            "text": "l'été 東京都 서울특별시 Москва نص ไทย C++ 3,14 don't"
+                        }]
+                    }]
+                }
+            },
+            "sources": {}
+        });
+        let document = Document::from_slice(document.to_string().as_bytes()).unwrap();
+        IndexedArticle {
+            article_id: ArticleId::from(Uuid::from_u128(1)),
+            search_version: 1,
+            language: "de".to_owned(),
+            entry: SearchEntry::from_document(&document),
+        }
+    }
+
+    #[test]
+    fn a_changed_index_content_needs_a_new_structure_version() {
+        let content = json!([
+            index_definition(),
+            index_source(&sample_article(), &CURRENT_STRUCTURE)
+        ]);
+        let fingerprint: String = Sha256::digest(content.to_string())
+            .iter()
+            .map(|byte| format!("{byte:02x}"))
+            .collect();
+
+        assert_eq!(CURRENT_STRUCTURE.version, 2);
+        assert_eq!(fingerprint, FINGERPRINT_OF_STRUCTURE_2);
+    }
+
+    #[test]
+    fn writes_only_fields_the_structure_knows() {
+        let article = sample_article();
+        let previous = IndexStructure::find("opensearch-1").unwrap();
+
+        assert_eq!(index_source(&article, &CURRENT_STRUCTURE)["language"], "de");
+        assert!(index_source(&article, &previous).get("language").is_none());
+    }
 }

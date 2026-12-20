@@ -1,11 +1,12 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 
-use std::time::Duration;
+use std::{collections::HashSet, time::Duration};
 
 use futures_util::TryStreamExt;
-use sqlx::{PgConnection, PgExecutor, PgPool};
+use sqlx::PgPool;
 use uuid::Uuid;
 
+use super::{engine::IndexHandle, index_repository};
 use crate::articles::{ArticleId, RevisionId};
 
 #[derive(sqlx::FromRow)]
@@ -27,16 +28,7 @@ pub(super) struct PublishedArticleRow {
     pub(super) document: String,
 }
 
-#[derive(sqlx::FromRow)]
-pub(super) struct SearchIndexRow {
-    pub(super) name: String,
-    pub(super) structure: String,
-    pub(super) is_building: bool,
-    pub(super) last_article_id: Option<ArticleId>,
-    pub(super) indexed_version: i64,
-}
-
-#[derive(Debug, Clone, Copy)]
+#[derive(Debug, Clone, Copy, sqlx::FromRow)]
 pub(super) struct ArticleVersion {
     pub(super) article_id: ArticleId,
     pub(super) search_version: i64,
@@ -143,7 +135,7 @@ pub(super) async fn release_changed_articles(
 
 pub(super) async fn complete_changed_articles(
     db: &PgPool,
-    indexes: &[String],
+    indexes: &[IndexHandle],
     articles: &[ArticleVersion],
 ) -> Result<bool, sqlx::Error> {
     let Some(highest) = articles.iter().map(|article| article.search_version).max() else {
@@ -154,10 +146,14 @@ pub(super) async fn complete_changed_articles(
     sqlx::query("LOCK TABLE article_search_indexes IN ROW EXCLUSIVE MODE")
         .execute(&mut *transaction)
         .await?;
-    let newest = find_newest_index(&mut *transaction).await?;
-    if !newest.is_some_and(|newest| indexes.contains(&newest.name)) {
+    let known = index_repository::list_indexes(&mut *transaction).await?;
+    if !known
+        .first()
+        .is_some_and(|newest| indexes.contains(&newest.handle))
+    {
         return Ok(false);
     }
+    let names: Vec<&str> = indexes.iter().map(|index| index.name.as_str()).collect();
     sqlx::query(
         "DELETE FROM article_search_outbox
          WHERE article_id IN (
@@ -186,7 +182,7 @@ pub(super) async fn complete_changed_articles(
          FROM written
          WHERE indexes.name = written.name",
     )
-    .bind(indexes)
+    .bind(names)
     .bind(highest)
     .execute(&mut *transaction)
     .await?;
@@ -204,6 +200,11 @@ pub(super) async fn postpone_articles(
         return Ok(());
     }
     let (ids, versions) = split_versions(articles);
+    let mut transaction = db.begin().await?;
+    sqlx::query("SELECT FROM articles WHERE id = ANY($1) ORDER BY id FOR KEY SHARE")
+        .bind(&ids)
+        .execute(&mut *transaction)
+        .await?;
     sqlx::query(
         "INSERT INTO article_search_outbox AS outbox
              (article_id, search_version, attempts, available_at)
@@ -220,9 +221,9 @@ pub(super) async fn postpone_articles(
     .bind(&versions)
     .bind(first_delay.as_secs_f64())
     .bind(longest_delay.as_secs_f64())
-    .execute(db)
+    .execute(&mut *transaction)
     .await?;
-    Ok(())
+    transaction.commit().await
 }
 
 fn split_versions(articles: &[ArticleVersion]) -> (Vec<Uuid>, Vec<i64>) {
@@ -232,274 +233,77 @@ fn split_versions(articles: &[ArticleVersion]) -> (Vec<Uuid>, Vec<i64>) {
         .unzip()
 }
 
-pub(super) async fn find_newest_index(
-    db: impl PgExecutor<'_>,
-) -> Result<Option<SearchIndexRow>, sqlx::Error> {
-    sqlx::query_as(
-        "SELECT name, structure, state = 'building' AS is_building, last_article_id,
-                indexed_version
-         FROM article_search_indexes
-         WHERE state <> 'retired'
-         ORDER BY created_at DESC, name DESC
-         LIMIT 1",
-    )
-    .fetch_optional(db)
-    .await
-}
-
-pub(super) async fn list_writable_indexes(
-    db: &PgPool,
-    structure: &str,
-) -> Result<Vec<String>, sqlx::Error> {
-    sqlx::query_scalar(
-        "SELECT name
-         FROM article_search_indexes
-         WHERE state <> 'retired'
-             AND structure = $1
-             AND $1 = (
-                 SELECT structure
-                 FROM article_search_indexes
-                 WHERE state <> 'retired'
-                 ORDER BY created_at DESC, name DESC
-                 LIMIT 1
-             )
-         ORDER BY name",
-    )
-    .bind(structure)
-    .fetch_all(db)
-    .await
-}
-
-pub(super) async fn adopt_index_structure(
-    db: &PgPool,
-    name: &str,
-    structure: &str,
-) -> Result<(), sqlx::Error> {
-    let mut transaction = db.begin().await?;
-    lock_indexes(&mut transaction).await?;
-    let newest: Option<String> = sqlx::query_scalar(
-        "SELECT structure
-         FROM article_search_indexes
-         WHERE state <> 'retired'
-         ORDER BY created_at DESC, name DESC
-         LIMIT 1",
-    )
-    .fetch_optional(&mut *transaction)
-    .await?;
-    if newest.as_deref() != Some(structure) {
-        insert_new_index(&mut transaction, name, structure).await?;
-    }
-    transaction.commit().await
-}
-
-pub(super) async fn start_index(
-    db: &PgPool,
-    name: &str,
-    structure: &str,
-) -> Result<(), sqlx::Error> {
-    let mut transaction = db.begin().await?;
-    lock_indexes(&mut transaction).await?;
-    insert_new_index(&mut transaction, name, structure).await?;
-    transaction.commit().await
-}
-
-pub(super) async fn restart_index_build(
-    db: &PgPool,
-    lost: &SearchIndexRow,
-    name: &str,
-) -> Result<(), sqlx::Error> {
-    let mut transaction = db.begin().await?;
-    lock_indexes(&mut transaction).await?;
-    let is_building: bool = sqlx::query_scalar(
-        "SELECT EXISTS (
-             SELECT FROM article_search_indexes WHERE name = $1 AND state = 'building'
-         )",
-    )
-    .bind(&lost.name)
-    .fetch_one(&mut *transaction)
-    .await?;
-    if is_building {
-        insert_new_index(&mut transaction, name, &lost.structure).await?;
-    }
-    transaction.commit().await
-}
-
-async fn insert_new_index(
-    connection: &mut PgConnection,
-    name: &str,
-    structure: &str,
-) -> Result<(), sqlx::Error> {
-    sqlx::query(
-        "UPDATE article_search_indexes
-         SET state = 'retired', retired_at = now()
-         WHERE state = 'building'",
-    )
-    .execute(&mut *connection)
-    .await?;
-    sqlx::query("INSERT INTO article_search_indexes (name, structure) VALUES ($1, $2)")
-        .bind(name)
-        .bind(structure)
-        .execute(connection)
-        .await?;
-    Ok(())
-}
-
-pub(super) async fn replace_index(
-    db: &PgPool,
-    outdated: &SearchIndexRow,
-    name: &str,
-    structure: &str,
-) -> Result<(), sqlx::Error> {
-    let mut transaction = db.begin().await?;
-    lock_indexes(&mut transaction).await?;
-    sqlx::query(
-        "INSERT INTO article_search_indexes (name, structure)
-         SELECT $1, $2
-         WHERE EXISTS (
-                 SELECT FROM article_search_indexes WHERE name = $3 AND state = 'active'
-             )
-             AND NOT EXISTS (SELECT FROM article_search_indexes WHERE state = 'building')",
-    )
-    .bind(name)
-    .bind(structure)
-    .bind(&outdated.name)
-    .execute(&mut *transaction)
-    .await?;
-    transaction.commit().await
-}
-
-pub(super) async fn retire_index(db: &PgPool, name: &str) -> Result<(), sqlx::Error> {
-    sqlx::query(
-        "UPDATE article_search_indexes
-         SET state = 'retired', retired_at = now()
-         WHERE name = $1 AND state <> 'retired'",
-    )
-    .bind(name)
-    .execute(db)
-    .await?;
-    Ok(())
-}
-
-pub(super) async fn claim_index_build(
-    db: &PgPool,
-    name: &str,
-    lease: Duration,
-) -> Result<Option<SearchIndexRow>, sqlx::Error> {
-    sqlx::query_as(
-        "UPDATE article_search_indexes
-         SET lease_expires_at = now() + make_interval(secs => $2)
-         WHERE name = $1 AND state = 'building' AND lease_expires_at <= now()
-         RETURNING name, structure, true AS is_building, last_article_id, indexed_version",
-    )
-    .bind(name)
-    .bind(lease.as_secs_f64())
-    .fetch_optional(db)
-    .await
-}
-
-pub(super) async fn save_index_progress(
-    db: &PgPool,
-    index: &SearchIndexRow,
-    last_article: ArticleId,
-    indexed_version: i64,
-) -> Result<(), sqlx::Error> {
-    sqlx::query(
-        "UPDATE article_search_indexes
-         SET last_article_id = $3,
-             indexed_version = greatest(indexed_version, $4),
-             lease_expires_at = now()
-         WHERE name = $1
-             AND state = 'building'
-             AND last_article_id IS NOT DISTINCT FROM $2",
-    )
-    .bind(&index.name)
-    .bind(index.last_article_id)
-    .bind(last_article)
-    .bind(indexed_version)
-    .execute(db)
-    .await?;
-    Ok(())
-}
-
-pub(super) async fn release_index_build(db: &PgPool, name: &str) -> Result<(), sqlx::Error> {
-    sqlx::query("UPDATE article_search_indexes SET lease_expires_at = now() WHERE name = $1")
-        .bind(name)
-        .execute(db)
-        .await?;
-    Ok(())
-}
-
-pub(super) async fn activate_index(
-    db: &PgPool,
-    index: &SearchIndexRow,
-    replaced: &[String],
-) -> Result<(), sqlx::Error> {
-    let mut transaction = db.begin().await?;
-    lock_indexes(&mut transaction).await?;
-    sqlx::query(
-        "INSERT INTO article_search_indexes (name, structure, state, retired_at)
-         SELECT name, $2, 'retired', now()
-         FROM unnest($1::text[]) AS replaced (name)
-         ON CONFLICT (name) DO NOTHING",
-    )
-    .bind(replaced)
-    .bind(&index.structure)
-    .execute(&mut *transaction)
-    .await?;
-    sqlx::query(
-        "UPDATE article_search_indexes
-         SET state = 'retired', retired_at = now()
-         WHERE state = 'active'
-             AND EXISTS (
-                 SELECT FROM article_search_indexes WHERE name = $1 AND state = 'building'
-             )",
-    )
-    .bind(&index.name)
-    .execute(&mut *transaction)
-    .await?;
-    sqlx::query(
-        "UPDATE article_search_indexes
-         SET state = 'active'
-         WHERE name = $1 AND state = 'building'",
-    )
-    .bind(&index.name)
-    .execute(&mut *transaction)
-    .await?;
-    transaction.commit().await
-}
-
-async fn lock_indexes(connection: &mut PgConnection) -> Result<(), sqlx::Error> {
-    sqlx::query("LOCK TABLE article_search_indexes IN SHARE ROW EXCLUSIVE MODE")
-        .execute(connection)
-        .await?;
-    Ok(())
-}
-
-pub(super) async fn list_deletable_indexes(
-    db: &PgPool,
-    grace_period: Duration,
-) -> Result<Vec<String>, sqlx::Error> {
-    sqlx::query_scalar(
-        "SELECT name
-         FROM article_search_indexes
-         WHERE state = 'retired' AND retired_at <= now() - make_interval(secs => $1)
-         ORDER BY name",
-    )
-    .bind(grace_period.as_secs_f64())
-    .fetch_all(db)
-    .await
-}
-
-pub(super) async fn forget_index(db: &PgPool, name: &str) -> Result<(), sqlx::Error> {
-    sqlx::query("DELETE FROM article_search_indexes WHERE name = $1 AND state = 'retired'")
-        .bind(name)
-        .execute(db)
-        .await?;
-    Ok(())
-}
-
 pub(super) async fn find_last_search_version(db: &PgPool) -> Result<i64, sqlx::Error> {
     sqlx::query_scalar("SELECT last_value FROM article_search_version_seq")
         .fetch_one(db)
         .await
+}
+
+pub(super) async fn skip_search_versions(db: &PgPool, version: i64) -> Result<(), sqlx::Error> {
+    let mut transaction = db.begin().await?;
+    sqlx::query("SET LOCAL lock_timeout = '5s'")
+        .execute(&mut *transaction)
+        .await?;
+    sqlx::query("LOCK TABLE articles, article_search_outbox IN EXCLUSIVE MODE")
+        .execute(&mut *transaction)
+        .await?;
+    let last_version: i64 = sqlx::query_scalar("SELECT last_value FROM article_search_version_seq")
+        .fetch_one(&mut *transaction)
+        .await?;
+    if last_version >= version {
+        return Ok(());
+    }
+    sqlx::query("SELECT setval('article_search_version_seq', $1)")
+        .bind(version)
+        .execute(&mut *transaction)
+        .await?;
+    sqlx::query(
+        "UPDATE articles
+         SET search_version = 0
+         WHERE id IN (SELECT article_id FROM article_search_outbox)",
+    )
+    .execute(&mut *transaction)
+    .await?;
+    transaction.commit().await
+}
+
+pub(super) async fn list_article_versions(
+    db: &PgPool,
+    after: Option<ArticleId>,
+    limit: i64,
+) -> Result<Vec<ArticleVersion>, sqlx::Error> {
+    sqlx::query_as(
+        "SELECT id AS article_id, search_version
+         FROM articles
+         WHERE $1::uuid IS NULL OR id > $1
+         ORDER BY id
+         LIMIT $2",
+    )
+    .bind(after)
+    .bind(limit)
+    .fetch_all(db)
+    .await
+}
+
+pub(super) async fn find_article_versions(
+    db: &PgPool,
+    articles: &[Uuid],
+) -> Result<Vec<ArticleVersion>, sqlx::Error> {
+    sqlx::query_as("SELECT id AS article_id, search_version FROM articles WHERE id = ANY($1)")
+        .bind(articles)
+        .fetch_all(db)
+        .await
+}
+
+pub(super) async fn find_waiting_articles(
+    db: &PgPool,
+    articles: &[Uuid],
+) -> Result<HashSet<Uuid>, sqlx::Error> {
+    let waiting: Vec<Uuid> = sqlx::query_scalar(
+        "SELECT article_id FROM article_search_outbox WHERE article_id = ANY($1)",
+    )
+    .bind(articles)
+    .fetch_all(db)
+    .await?;
+    Ok(waiting.into_iter().collect())
 }

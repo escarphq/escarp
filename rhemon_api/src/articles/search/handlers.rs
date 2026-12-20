@@ -110,7 +110,9 @@ impl From<SearchArticlesError> for ApiError {
                 message: "search is not configured on this server".to_owned(),
                 retry_after: None,
             },
-            SearchArticlesError::Outdated | SearchArticlesError::Engine(_) => {
+            SearchArticlesError::NotReady
+            | SearchArticlesError::Outdated
+            | SearchArticlesError::Engine(_) => {
                 tracing::warn!(%error, "search is unavailable");
                 Self::ServiceUnavailable {
                     code: "search_unavailable",
