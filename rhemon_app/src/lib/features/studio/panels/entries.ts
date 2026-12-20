@@ -118,6 +118,11 @@ function collectMatches(
 	return visible;
 }
 
+interface RowPlace {
+	position: number;
+	siblings: number;
+}
+
 export function listLayerRows(
 	document: ArticleDocument,
 	tree: DocumentTree,
@@ -131,7 +136,7 @@ export function listLayerRows(
 
 	const isVisible = (id: NodeId) => !matches || matches.has(id);
 
-	function visit(id: NodeId, depth: number, parentId: NodeId | undefined, siblings: NodeId[]) {
+	function visit(id: NodeId, depth: number, parentId: NodeId | undefined, place: RowPlace) {
 		const childIds = (tree.children.get(id) ?? []).filter(isVisible);
 		const expanded = childIds.length > 0 && (matches !== undefined || !options.collapsed.has(id));
 		rows.push({
@@ -141,17 +146,32 @@ export function listLayerRows(
 			note: noteLayer(document, id),
 			depth,
 			parentId,
-			position: siblings.indexOf(id) + 1,
-			siblings: siblings.length,
+			...place,
 			hasChildren: childIds.length > 0,
 			expanded
 		});
 		if (!expanded) return;
-		for (const childId of childIds) visit(childId, depth + 1, id, childIds);
+		childIds.forEach((childId, index) =>
+			visit(childId, depth + 1, id, { position: index + 1, siblings: childIds.length })
+		);
 	}
 
-	if (tree.root !== undefined && isVisible(tree.root)) visit(tree.root, 0, undefined, [tree.root]);
+	if (tree.root !== undefined && isVisible(tree.root)) {
+		visit(tree.root, 0, undefined, { position: 1, siblings: 1 });
+	}
 	return rows;
+}
+
+function isSameRow(previous: LayerRow, next: LayerRow): boolean {
+	return (Object.keys(next) as (keyof LayerRow)[]).every((key) => previous[key] === next[key]);
+}
+
+export function reuseLayerRows(previous: readonly LayerRow[], next: LayerRow[]): LayerRow[] {
+	const previousById = new Map(previous.map((row) => [row.id, row]));
+	return next.map((row) => {
+		const kept = previousById.get(row.id);
+		return kept && isSameRow(kept, row) ? kept : row;
+	});
 }
 
 export function listSelectionDescendants(

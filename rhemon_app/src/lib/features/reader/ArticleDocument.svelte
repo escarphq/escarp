@@ -32,7 +32,9 @@
 	}: Props = $props();
 
 	const context = $derived(createRenderContext(document, resolveMedia, describeMediaProblem));
-	const freeLayoutClasses = $derived(readerView ? [] : listFreeLayoutClasses(context.layouts));
+	const freeLayoutClasses = $derived(
+		readerView ? '' : listFreeLayoutClasses(context.layouts).join(' ')
+	);
 	const canvasStyle = $derived(
 		formatCanvasStyle(context.layouts, context.canvasHeights.get(document.root))
 	);

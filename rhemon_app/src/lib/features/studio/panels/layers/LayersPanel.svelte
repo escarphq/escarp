@@ -3,7 +3,12 @@
 	import { tick, untrack } from 'svelte';
 	import type { NodeId } from '#lib/features/documents/types.ts';
 	import { getStudioSession } from '../../session/studio-session.svelte.ts';
-	import { listAncestors, listLayerRows, listSelectionDescendants } from '../entries.ts';
+	import {
+		listAncestors,
+		listLayerRows,
+		listSelectionDescendants,
+		reuseLayerRows
+	} from '../entries.ts';
 	import { moveFocusIndex } from '../roving-focus.ts';
 	import SearchField from '../SearchField.svelte';
 	import type { LayerRow, SelectionMode } from '../types.ts';
@@ -17,12 +22,15 @@
 	let tree: HTMLUListElement | undefined = $state();
 	let focusedId = $state<NodeId | undefined>();
 
-	const rows = $derived(
-		listLayerRows(editor.document, editor.tree, 'canvas', {
+	let previousRows: readonly LayerRow[] = [];
+	const rows = $derived.by(() => {
+		const next = listLayerRows(editor.document, editor.tree, 'canvas', {
 			collapsed: layerTree.collapsed,
 			query: layerTree.query
-		})
-	);
+		});
+		previousRows = reuseLayerRows(previousRows, next);
+		return previousRows;
+	});
 	const focusIndex = $derived(findFocusIndex(rows, focusedId));
 	const selectedIds = $derived(new Set(editor.selectedIds));
 	const primaryId = $derived(editor.selectedIds.at(-1));
