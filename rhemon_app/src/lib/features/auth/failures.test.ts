@@ -10,7 +10,10 @@ describe('describeRetryDelay', () => {
 		[1, 'in 1 second', 'in 1 Sekunde'],
 		[59, 'in 59 seconds', 'in 59 Sekunden'],
 		[60, 'in 1 minute', 'in 1 Minute'],
-		[61, 'in 2 minutes', 'in 2 Minuten']
+		[61, 'in 2 minutes', 'in 2 Minuten'],
+		[3600, 'in 60 minutes', 'in 60 Minuten'],
+		[3601, 'in 2 hours', 'in 2 Stunden'],
+		[86400, 'in 24 hours', 'in 24 Stunden']
 	])('describes %s seconds', (seconds, english, german) => {
 		overwriteGetLocale(() => 'en');
 		expect(describeRetryDelay(seconds)).toBe(english);
