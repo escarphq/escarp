@@ -136,11 +136,16 @@
 		place-items: center;
 		inline-size: var(--size-control);
 		block-size: var(--size-control);
+		border: var(--border-width-thin) solid transparent;
 		border-radius: var(--radius-md);
 		color: var(--color-text);
+		transition:
+			background-color var(--duration-fast) var(--easing-standard),
+			border-color var(--duration-fast) var(--easing-standard);
 	}
 
 	.search-link:hover {
+		border-color: var(--color-border);
 		background-color: var(--color-surface-muted);
 		color: var(--color-text);
 	}

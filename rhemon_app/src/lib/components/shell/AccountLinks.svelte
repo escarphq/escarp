@@ -113,15 +113,20 @@
 	}
 
 	.sign-in {
-		transition: background-color var(--duration-fast) var(--easing-standard);
+		border: var(--border-width-thin) solid transparent;
+		transition:
+			background-color var(--duration-fast) var(--easing-standard),
+			border-color var(--duration-fast) var(--easing-standard);
 	}
 
 	.sign-in:hover {
+		border-color: var(--color-border);
 		background-color: var(--color-surface-muted);
 		color: var(--color-text);
 	}
 
 	.filled {
+		border: var(--border-width-thin) solid transparent;
 		background-color: var(--color-action);
 		color: var(--color-on-action);
 		transition: background-color var(--duration-fast) var(--easing-standard);
@@ -192,11 +197,13 @@
 		justify-content: flex-start;
 		gap: var(--space-3);
 		margin-inline: calc(-1 * var(--space-3));
-		padding-inline: var(--space-3);
-		border: 0;
+		padding-inline: calc(var(--space-3) - var(--border-width-thin));
+		border: var(--border-width-thin) solid transparent;
 		background-color: transparent;
 		cursor: pointer;
-		transition: background-color var(--duration-fast) var(--easing-standard);
+		transition:
+			background-color var(--duration-fast) var(--easing-standard),
+			border-color var(--duration-fast) var(--easing-standard);
 	}
 
 	.list .account-action {
@@ -209,6 +216,10 @@
 		color: var(--color-text);
 	}
 
+	.account-action:hover {
+		border-color: var(--color-border);
+	}
+
 	.account-action :global(.account-icon) {
 		flex: none;
 		inline-size: var(--size-icon);
@@ -218,5 +229,11 @@
 
 	.account-action[aria-current] :global(.account-icon) {
 		color: var(--color-brand-text);
+	}
+
+	@media (forced-colors: active) {
+		.account-action[aria-current] {
+			border-color: Highlight;
+		}
 	}
 </style>

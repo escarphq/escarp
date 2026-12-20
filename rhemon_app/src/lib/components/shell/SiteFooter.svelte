@@ -60,6 +60,7 @@
 
 	.inner {
 		display: grid;
+		grid-template-columns: minmax(0, 1fr);
 		gap: var(--space-5);
 		max-inline-size: var(--width-content);
 		margin-inline: auto;
@@ -81,7 +82,7 @@
 
 	ul {
 		display: grid;
-		grid-template-columns: repeat(auto-fit, minmax(max(10rem, 40%), 1fr));
+		grid-template-columns: repeat(auto-fit, minmax(min(100%, max(10rem, 40%)), 1fr));
 		gap: var(--space-1) var(--space-4);
 		padding: 0;
 		list-style: none;
@@ -102,6 +103,7 @@
 
 	.preferences {
 		display: flex;
+		flex-wrap: wrap;
 		align-items: center;
 		justify-content: space-between;
 		gap: var(--space-3);

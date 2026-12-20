@@ -123,8 +123,9 @@
 		z-index: var(--layer-overlay);
 		display: grid;
 		grid-template-columns: minmax(0, 1fr);
+		inline-size: max-content;
 		min-inline-size: 100%;
-		max-inline-size: var(--size-language-menu);
+		max-inline-size: min(var(--size-language-menu), 100vw - 2 * var(--space-4));
 		max-block-size: min(var(--size-language-menu), 50dvh);
 		padding: var(--space-1);
 		overflow-y: auto;
@@ -143,6 +144,7 @@
 		justify-content: space-between;
 		block-size: auto;
 		min-block-size: var(--size-control);
+		overflow-wrap: anywhere;
 		text-align: start;
 		border-radius: var(--radius-sm);
 	}
@@ -154,5 +156,11 @@
 
 	.list button:focus-visible {
 		outline-offset: calc(-1 * var(--border-width-thick));
+	}
+
+	@media (width >= 48rem) {
+		.list {
+			inset-inline: auto 0;
+		}
 	}
 </style>

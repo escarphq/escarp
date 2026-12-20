@@ -33,7 +33,7 @@ export class Menu {
 	}
 
 	toggle = (): void => {
-		if (this.open) this.close({ restoreFocus: false });
+		if (this.open) this.close({ restoreFocus: true });
 		else void this.#openAndFocus('initial');
 	};
 

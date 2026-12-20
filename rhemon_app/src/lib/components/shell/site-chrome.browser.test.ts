@@ -10,6 +10,8 @@ import {
 	listVisibleControls,
 	openPage,
 	query,
+	receivesPointerAtCenter,
+	signInAs,
 	signInTestAccount,
 	signOutTestAccount
 } from '#lib/testing/page-harness.ts';
@@ -27,6 +29,7 @@ const ACCOUNT_STATES = [
 	{ state: 'signed in', prepareAccount: signInTestAccount }
 ];
 const LONG_TRANSLATION_FACTOR = 2;
+const LONG_USERNAME = 'a-remarkably-long-username';
 
 vi.mock('$app/state', () => import('#lib/testing/page-state.ts'));
 
@@ -94,7 +97,10 @@ describe('header search', () => {
 		const signedOut = await measureSearch(width, signOutTestAccount);
 		const signedIn = await measureSearch(width, signInTestAccount);
 
+		const longName = await measureSearch(width, () => signInAs(LONG_USERNAME));
+
 		expect(signedIn).toEqual(signedOut);
+		expect(longName).toEqual(signedOut);
 	});
 
 	it.each([1024, 1280])('is centered at %i px', async (width) => {
@@ -132,9 +138,7 @@ describe.each(ACCOUNT_STATES)('header and footer, $state', ({ prepareAccount }) 
 		expect(listControlsOutside(drawer, width)).toEqual([]);
 		for (const control of listVisibleControls(drawer)) {
 			control.scrollIntoView({ block: 'nearest' });
-			expect(listBlockedControls(control.parentElement ?? drawer)).not.toContain(
-				control.textContent.trim()
-			);
+			expect(receivesPointerAtCenter(control), control.outerHTML).toBe(true);
 		}
 	});
 
@@ -192,7 +196,41 @@ describe('mobile menu', () => {
 	});
 });
 
+describe('hover', () => {
+	it.each([
+		['.primary-navigation a', 1280],
+		['.account .sign-in', 1280],
+		['.account .outlined', 1280],
+		['.search-link', 390],
+		['.menu-button', 390],
+		['.language-menu .trigger', 390]
+	])('outlines %s', async (selector, width) => {
+		signOutTestAccount();
+		await openArticle(width, 800);
+		const control = query(selector);
+		const idle = getComputedStyle(control).borderColor;
+
+		await userEvent.hover(control);
+
+		await vi.waitFor(() => expect(getComputedStyle(control).borderColor).not.toBe(idle));
+	});
+});
+
 describe('footer', () => {
+	it('fits into 390 px with a doubled font size', async () => {
+		signOutTestAccount();
+		await openArticle(390, 800);
+		document.documentElement.style.fontSize = '200%';
+
+		const footer = query('.site-footer');
+		const overflow = footer.scrollWidth - footer.clientWidth;
+		const outside = listControlsOutside(footer, 390);
+		document.documentElement.style.fontSize = '';
+
+		expect(overflow).toBe(0);
+		expect(outside).toEqual([]);
+	});
+
 	it.each([390, 1280])('ends a short page at the window edge at %i px', async (width) => {
 		signOutTestAccount();
 		await openArticle(width, 1400);
