@@ -3645,7 +3645,10 @@ components:
         Publishing rejects a canvas taller than 50000 pixels in articles or
         20000 pixels in profile documents with `canvas_too_tall`, unless it is
         not taller than the same canvas in the base revision or current
-        document. Drafts may exceed the limit.
+        document. The height comes from the layouts and frames, not from the
+        rendered text. A group that no frame places is measured at the widest
+        size its canvas can reach in that breakpoint, so a narrow group
+        counts with its scaled height. Drafts may exceed the limit.
       required: [mode, width, height]
       properties:
         mode:
