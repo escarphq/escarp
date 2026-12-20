@@ -117,7 +117,7 @@
 	}
 
 	.compact input {
-		block-size: var(--size-control-sm);
+		block-size: var(--size-control);
 		background-color: var(--color-surface-muted);
 		font-size: var(--font-size-sm);
 	}

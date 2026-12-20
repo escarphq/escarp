@@ -34,25 +34,29 @@
 </script>
 
 <header class="site-header">
-	<div class="inner">
-		{#if !isHome}
-			<a class="brand" href={resolve('/')} aria-label={m.navigation_home()}>
-				<Wordmark aria-hidden="true" />
-			</a>
+	<div class={['inner', { searchable: showsSearch }]}>
+		<div class="start">
+			{#if !isHome}
+				<a class="brand" href={resolve('/')} aria-label={m.navigation_home()}>
+					<Wordmark aria-hidden="true" />
+				</a>
+			{/if}
+			<nav class="primary-navigation" aria-label={m.navigation_main()}>
+				<NavigationList condensed={showsSearch} />
+			</nav>
+		</div>
+		{#if showsSearch}
+			<div class="search">
+				<SearchForm
+					variant="compact"
+					action={searchAction}
+					label={searchLabel}
+					landmarkLabel={searchLabel ?? m.navigation_global_search()}
+				/>
+			</div>
 		{/if}
-		<nav class="primary-navigation" aria-label={m.navigation_main()}>
-			<NavigationList />
-		</nav>
-		<div class="tools">
+		<div class="end">
 			{#if showsSearch}
-				<div class="search">
-					<SearchForm
-						variant="compact"
-						action={searchAction}
-						label={searchLabel}
-						landmarkLabel={searchLabel ?? m.navigation_global_search()}
-					/>
-				</div>
 				<a
 					class="search-link"
 					href={searchAction}
@@ -89,11 +93,29 @@
 	.inner {
 		display: flex;
 		align-items: center;
-		gap: var(--space-6);
+		justify-content: space-between;
+		gap: var(--space-4);
 		max-inline-size: var(--width-content);
 		block-size: var(--size-header);
 		margin-inline: auto;
 		padding-inline: var(--space-4);
+	}
+
+	.start,
+	.end {
+		display: flex;
+		align-items: center;
+	}
+
+	.start {
+		gap: var(--space-4);
+	}
+
+	.end {
+		flex: 1;
+		justify-content: flex-end;
+		gap: var(--space-1);
+		margin-inline-end: calc((var(--size-icon) - var(--size-control)) / 2);
 	}
 
 	.brand {
@@ -109,41 +131,37 @@
 		display: none;
 	}
 
-	.tools {
-		display: flex;
-		align-items: center;
-		gap: var(--space-4);
-		flex: 1;
-		justify-content: flex-end;
-		min-inline-size: 0;
-	}
-
-	.search {
-		flex: 1;
-		max-inline-size: var(--size-header-search);
-	}
-
 	.search-link {
 		display: grid;
 		place-items: center;
 		inline-size: var(--size-control);
 		block-size: var(--size-control);
+		border: var(--border-width-thin) solid transparent;
 		border-radius: var(--radius-md);
 		color: var(--color-text);
+		transition:
+			background-color var(--duration-fast) var(--easing-standard),
+			border-color var(--duration-fast) var(--easing-standard);
 	}
 
 	.search-link:hover {
+		border-color: var(--color-border);
 		background-color: var(--color-surface-muted);
 		color: var(--color-text);
 	}
 
 	.search-link :global(svg) {
-		inline-size: var(--size-icon);
-		block-size: var(--size-icon);
+		inline-size: var(--size-icon-lg);
+		block-size: var(--size-icon-lg);
 	}
 
-	.tools :global(.menu-button) {
+	.end :global(.menu-button) {
 		color: var(--color-text);
+	}
+
+	.end :global(.menu-button svg) {
+		inline-size: var(--size-icon-lg);
+		block-size: var(--size-icon-lg);
 	}
 
 	@media (width >= 48rem) {
@@ -151,23 +169,44 @@
 			padding-inline: var(--space-5);
 		}
 
+		.start:not(:has(.brand)) {
+			margin-inline-start: calc(-1 * var(--space-3));
+		}
+
+		.end {
+			flex: none;
+			margin-inline-end: 0;
+		}
+
 		.primary-navigation,
-		.account {
+		.account,
+		.search {
 			display: block;
 		}
 
-		.tools :global(.menu-button) {
+		.searchable {
+			display: grid;
+			grid-template-columns: max-content minmax(0, 1fr) minmax(
+					var(--size-header-account),
+					max-content
+				);
+		}
+
+		.search-link,
+		.end :global(.menu-button) {
 			display: none;
 		}
 	}
 
 	@media (width >= 64rem) {
-		.search {
-			display: block;
-		}
-
-		.search-link {
-			display: none;
+		.searchable {
+			grid-template-columns:
+				minmax(max-content, 1fr)
+				minmax(
+					0,
+					min(var(--size-header-search), 100% - 2 * (var(--size-header-side) + var(--space-4)))
+				)
+				minmax(max-content, 1fr);
 		}
 	}
 </style>

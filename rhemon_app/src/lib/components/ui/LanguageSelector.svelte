@@ -1,21 +1,17 @@
 <!-- SPDX-License-Identifier: AGPL-3.0-only -->
 <script lang="ts">
+	import { INTERFACE_LANGUAGES } from '#lib/i18n/languages.ts';
 	import { chooseLocale } from '#lib/i18n/locale-navigation.ts';
 	import { m } from '#lib/paraglide/messages.js';
-	import { getLocale, getTextDirection, locales } from '#lib/paraglide/runtime.js';
-
-	const languages = locales.map((locale) => ({
-		locale,
-		name: new Intl.DisplayNames(locale, { type: 'language' }).of(locale) ?? locale
-	}));
+	import { getLocale } from '#lib/paraglide/runtime.js';
 </script>
 
 <div class="language-selector" role="group" aria-label={m.language_label()}>
-	{#each languages as { locale, name } (locale)}
+	{#each INTERFACE_LANGUAGES as { locale, name, direction } (locale)}
 		<button
 			type="button"
 			lang={locale}
-			dir={getTextDirection(locale)}
+			dir={direction}
 			aria-pressed={locale === getLocale()}
 			onclick={() => void chooseLocale(locale)}
 		>
