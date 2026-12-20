@@ -4,7 +4,7 @@
 </p>
 
 <p align="center">
-  <a href="https://github.com/rhemonhq/rhemon/actions/workflows/ci.yml"><img src="https://img.shields.io/github/actions/workflow/status/rhemonhq/rhemon/ci.yml?branch=main&label=CI" alt="CI status"></a>
+  <a href="https://github.com/rhemonproject/rhemon/actions/workflows/ci.yml"><img src="https://img.shields.io/github/actions/workflow/status/rhemonproject/rhemon/ci.yml?branch=main&label=CI" alt="CI status"></a>
   <a href="LICENSE"><img src="https://img.shields.io/badge/license-AGPL--3.0--only-555" alt="License: AGPL-3.0-only"></a>
   <img src="https://img.shields.io/badge/status-pre--alpha-c2410c" alt="Status: pre-alpha">
 </p>
@@ -40,7 +40,7 @@ their history and their images from it. Studio is being built and is not part of
 the application yet, so articles can currently only be created through the API.
 Search, moderation tools and the developer platform for bots and integrations
 are still to come. Work in progress happens in
-[open pull requests](https://github.com/rhemonhq/rhemon/pulls).
+[open pull requests](https://github.com/rhemonproject/rhemon/pulls).
 
 ## Running Rhemon
 
@@ -68,7 +68,7 @@ that both of them follow. The public API is described in
 
 Contributions are welcome. [CONTRIBUTING.md](CONTRIBUTING.md) covers the
 development setup, checks and review process, and questions and ideas belong in
-[Discussions](https://github.com/rhemonhq/rhemon/discussions). Please report
+[Discussions](https://github.com/rhemonproject/rhemon/discussions). Please report
 security vulnerabilities privately as described in [SECURITY.md](SECURITY.md),
 never in public issues.
 

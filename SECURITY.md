@@ -4,9 +4,9 @@ Please do not report security vulnerabilities through public issues,
 discussions or pull requests.
 
 Report them privately through GitHub instead: open the
-[Security tab](https://github.com/rhemonhq/rhemon/security) of the repository
+[Security tab](https://github.com/rhemonproject/rhemon/security) of the repository
 and select "Report a vulnerability", or use
-[this form](https://github.com/rhemonhq/rhemon/security/advisories/new)
+[this form](https://github.com/rhemonproject/rhemon/security/advisories/new)
 directly. The report is visible only to you and the maintainers.
 
 A helpful report describes the affected component and commit, the steps to
