@@ -9,6 +9,13 @@ export const ACCOUNT_CHANGED: ApiFailure = {
 	retryAfterSeconds: null
 };
 
+export const SIGNED_OUT: ApiFailure = {
+	kind: 'error',
+	status: 401,
+	code: 'unauthenticated',
+	retryAfterSeconds: null
+};
+
 const UNSUPPORTED_CODES: ReadonlySet<string> = new Set([
 	'unsupported_schema_version',
 	'unsupported_document'
