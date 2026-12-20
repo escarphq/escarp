@@ -11,12 +11,13 @@ use super::{
     RevisionMetadata, RevisionPage, RevisionSummary, TranslationSource,
     addresses::claim_address,
     limits::reserve_publication,
-    repository::{self, NewRevision, TranslationSourceRow},
+    repository::{self, ArticleRevisionRow, NewRevision, TranslationSourceRow},
     translations::{join_source_group, lock_translation_source},
 };
 use crate::{
     accounts::IdentityId,
     content_language::{ContentLanguage, ContentLanguageFilter},
+    document_reads::{DocumentReadPermit, DocumentReads, DocumentReadsBusy},
     media::{MediaId, MediaReferenceError, attach_revision_media, referenced_media},
 };
 
@@ -147,6 +148,8 @@ impl From<PublishingAllowanceError> for PublishRevisionError {
 pub enum FindArticleError {
     #[error("the article or revision does not exist")]
     NotFound,
+    #[error(transparent)]
+    Busy(#[from] DocumentReadsBusy),
     #[error(transparent)]
     StoredDocument(#[from] StoredDocumentError),
     #[error(transparent)]
@@ -383,35 +386,82 @@ async fn check_document_against_base(
         .map_err(BaseDocumentError::Invalid)
 }
 
-pub async fn find_article(
+pub async fn find_article<'a>(
     db: &PgPool,
+    reads: &'a DocumentReads,
     article: &ArticleLookup,
-) -> Result<ArticleRevision, FindArticleError> {
-    find_article_revision(db, article, None).await
+) -> Result<(ArticleRevision, DocumentReadPermit<'a>), FindArticleError> {
+    find_article_revision(db, reads, article, None).await
 }
 
-pub async fn find_revision(
+pub async fn find_revision<'a>(
     db: &PgPool,
+    reads: &'a DocumentReads,
     article: &ArticleLookup,
     revision: RevisionId,
-) -> Result<ArticleRevision, FindArticleError> {
-    find_article_revision(db, article, Some(revision)).await
+) -> Result<(ArticleRevision, DocumentReadPermit<'a>), FindArticleError> {
+    find_article_revision(db, reads, article, Some(revision)).await
 }
 
-async fn find_article_revision(
+async fn find_article_revision<'a>(
+    db: &PgPool,
+    reads: &'a DocumentReads,
+    article: &ArticleLookup,
+    revision: Option<RevisionId>,
+) -> Result<(ArticleRevision, DocumentReadPermit<'a>), FindArticleError> {
+    let stored = find_stored_revision(db, article, revision).await?;
+    let permit = reads.reserve(stored.size()).await?;
+    let article = read_stored_revision(db, stored).await?;
+    Ok((article, permit))
+}
+
+pub(super) async fn find_published_revision(
+    db: &PgPool,
+    article: ArticleId,
+    revision: RevisionId,
+) -> Result<ArticleRevision, FindArticleError> {
+    let stored = find_stored_revision(db, &ArticleLookup::Id(article), Some(revision)).await?;
+    read_stored_revision(db, stored).await
+}
+
+struct StoredRevision {
+    row: ArticleRevisionRow,
+    source: Option<TranslationSourceRow>,
+}
+
+impl StoredRevision {
+    fn size(&self) -> u64 {
+        stored_size(self.row.document_bytes).max(
+            self.source
+                .as_ref()
+                .map_or(0, |source| stored_size(source.document_bytes)),
+        )
+    }
+}
+
+async fn find_stored_revision(
     db: &PgPool,
     article: &ArticleLookup,
     revision: Option<RevisionId>,
-) -> Result<ArticleRevision, FindArticleError> {
+) -> Result<StoredRevision, FindArticleError> {
     let row = repository::find_article_revision(db, article, revision)
         .await?
         .ok_or(FindArticleError::NotFound)?;
-    let revision = RevisionMetadata::from(row.revision);
-    let document = parse_stored_document(revision.id, row.document)?;
-    let translation_source = repository::find_translation_source(db, row.article_id)
-        .await?
-        .map(read_translation_source);
+    let source = repository::find_translation_source(db, row.article_id).await?;
+    Ok(StoredRevision { row, source })
+}
 
+async fn read_stored_revision(
+    db: &PgPool,
+    StoredRevision { row, source }: StoredRevision,
+) -> Result<ArticleRevision, FindArticleError> {
+    let translation_source = match source {
+        Some(source) => Some(read_translation_source(db, source).await?),
+        None => None,
+    };
+    let revision = RevisionMetadata::from(row.revision);
+    let stored = repository::load_revision_document(db, revision.id).await?;
+    let document = parse_stored_document(revision.id, stored)?;
     Ok(ArticleRevision {
         article_id: row.article_id,
         slug: row.slug,
@@ -423,22 +473,30 @@ async fn find_article_revision(
     })
 }
 
-fn read_translation_source(row: TranslationSourceRow) -> TranslationSource {
-    let title = match parse_stored_document(row.revision_id, row.document) {
+fn stored_size(document_bytes: i32) -> u64 {
+    u64::try_from(document_bytes).unwrap_or(u64::MAX)
+}
+
+async fn read_translation_source(
+    db: &PgPool,
+    row: TranslationSourceRow,
+) -> Result<TranslationSource, sqlx::Error> {
+    let stored = repository::load_revision_document(db, row.revision_id).await?;
+    let title = match parse_stored_document(row.revision_id, stored) {
         Ok(document) => document.title_text(),
         Err(error) => {
             tracing::warn!(%error, "translation source is read with the current title");
             row.current_title
         }
     };
-    TranslationSource {
+    Ok(TranslationSource {
         article_id: row.article_id,
         revision_id: row.revision_id,
         language: ContentLanguage::from_stored(&row.language),
         slug: row.slug,
         title,
         created_at: row.created_at,
-    }
+    })
 }
 
 pub async fn list_revisions(

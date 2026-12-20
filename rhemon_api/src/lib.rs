@@ -9,6 +9,7 @@ pub mod client_ip;
 pub mod config;
 pub mod content_language;
 pub mod database;
+pub mod document_reads;
 pub mod drafts;
 mod error;
 mod health;

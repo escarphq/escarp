@@ -54,6 +54,19 @@ const HEADING: &str = "00000000-0000-7000-8000-000000000002";
 const INTRO: &str = "00000000-0000-7000-8000-000000000003";
 const PARAGRAPH: &str = "00000000-0000-7000-8000-000000000004";
 
+async fn read_article(
+    pool: &PgPool,
+    lookup: &ArticleLookup,
+) -> Result<rhemon_api::articles::ArticleRevision, rhemon_api::articles::FindArticleError> {
+    find_article(
+        pool,
+        &rhemon_api::document_reads::DocumentReads::default(),
+        lookup,
+    )
+    .await
+    .map(|(article, _)| article)
+}
+
 fn document(title: &str) -> Document {
     Document::from_value(json!({
         "schema": 1,
@@ -195,11 +208,11 @@ async fn relabel(
 }
 
 async fn find(pool: &PgPool, address: &str) -> ArticleRevision {
-    find_article(pool, &lookup(address)).await.unwrap()
+    read_article(pool, &lookup(address)).await.unwrap()
 }
 
 async fn current_address(pool: &PgPool, article: ArticleId) -> String {
-    let article = find_article(pool, &ArticleLookup::Id(article))
+    let article = read_article(pool, &ArticleLookup::Id(article))
         .await
         .unwrap();
     format!("{}:{}", article.language.as_str(), article.slug)
@@ -296,7 +309,7 @@ async fn keeps_addresses_unique_per_language(pool: PgPool) {
     }
     for missing in ["berlin", "und:berlin", "fr:berlin"] {
         assert!(matches!(
-            find_article(&pool, &lookup(missing)).await,
+            read_article(&pool, &lookup(missing)).await,
             Err(FindArticleError::NotFound)
         ));
     }
@@ -417,7 +430,7 @@ async fn changes_language_and_slug_together_or_not_at_all(pool: PgPool) {
     assert_eq!(changes[0].reason.as_deref(), Some("Clearer address"));
     assert_eq!(changes[0].actor_username, "jane");
     assert!(matches!(
-        find_article(&pool, &lookup("de:munich")).await,
+        read_article(&pool, &lookup("de:munich")).await,
         Err(FindArticleError::NotFound)
     ));
 }

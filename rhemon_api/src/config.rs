@@ -4,7 +4,7 @@ use std::{
     env,
     ffi::OsString,
     net::{IpAddr, Ipv4Addr, SocketAddr},
-    num::NonZeroUsize,
+    num::{NonZeroU64, NonZeroUsize},
     path::PathBuf,
     str::FromStr,
     thread,
@@ -45,6 +45,8 @@ const DEFAULT_ARTICLE_LIMIT_WINDOW_SECONDS: u64 = SECONDS_PER_HOUR;
 const DEFAULT_ARTICLE_SNAPSHOT_QUOTA_BYTES: u64 = 256 * 1024 * 1024;
 const DEFAULT_ARTICLE_SNAPSHOT_QUOTA_WINDOW_SECONDS: u64 = 24 * SECONDS_PER_HOUR;
 const DEFAULT_ARTICLE_DOCUMENT_WRITE_CONCURRENCY: usize = 2;
+const DEFAULT_DOCUMENT_READ_MEMORY_BYTES: u64 = 512 * 1024 * 1024;
+const MIN_DOCUMENT_READ_MEMORY_BYTES: u64 = 16 * 1024 * 1024;
 const DEFAULT_DRAFT_LIMIT: u32 = 100;
 const DEFAULT_DRAFT_QUOTA_BYTES: u64 = 50 * 1024 * 1024;
 const DEFAULT_DRAFT_SAVE_LIMIT: u32 = 60;
@@ -78,6 +80,7 @@ pub struct Config {
     pub email_verification: EmailVerificationConfig,
     pub sessions: SessionConfig,
     pub articles: ArticleConfig,
+    pub document_reads: DocumentReadConfig,
     pub drafts: DraftConfig,
     pub media: MediaConfig,
     pub media_storage: MediaStorageConfig,
@@ -185,6 +188,20 @@ impl Default for ArticleConfig {
                 DEFAULT_ARTICLE_DOCUMENT_WRITE_CONCURRENCY,
             )
             .unwrap_or(NonZeroUsize::MIN),
+        }
+    }
+}
+
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct DocumentReadConfig {
+    pub memory_bytes: NonZeroU64,
+}
+
+impl Default for DocumentReadConfig {
+    fn default() -> Self {
+        Self {
+            memory_bytes: NonZeroU64::new(DEFAULT_DOCUMENT_READ_MEMORY_BYTES)
+                .unwrap_or(NonZeroU64::MIN),
         }
     }
 }
@@ -360,6 +377,7 @@ impl Config {
             email_verification: EmailVerificationConfig::from_lookup(&lookup)?,
             sessions: SessionConfig::from_lookup(&lookup)?,
             articles: ArticleConfig::from_lookup(&lookup)?,
+            document_reads: DocumentReadConfig::from_lookup(&lookup)?,
             drafts: DraftConfig::from_lookup(&lookup)?,
             media: MediaConfig::from_lookup(&lookup)?,
             media_storage: MediaStorageConfig::from_lookup(&lookup)?,
@@ -755,6 +773,24 @@ impl ArticleConfig {
             snapshot_quota_window: Duration::from_secs(snapshot_quota_window_seconds),
             document_write_concurrency,
         })
+    }
+}
+
+impl DocumentReadConfig {
+    fn from_lookup(lookup: &impl Fn(&str) -> Option<String>) -> Result<Self, ConfigError> {
+        let defaults = Self::default();
+        let memory_bytes: NonZeroU64 = parse_or_default(
+            lookup,
+            "RHEMON_DOCUMENT_READ_MEMORY_BYTES",
+            defaults.memory_bytes,
+        )?;
+        if memory_bytes.get() < MIN_DOCUMENT_READ_MEMORY_BYTES {
+            return Err(ConfigError::InvalidValue {
+                name: "RHEMON_DOCUMENT_READ_MEMORY_BYTES",
+                reason: format!("must be at least {MIN_DOCUMENT_READ_MEMORY_BYTES}"),
+            });
+        }
+        Ok(Self { memory_bytes })
     }
 }
 
@@ -1453,6 +1489,30 @@ mod tests {
             let result = config_from(&[DATABASE_URL, (name, value)]);
 
             assert_eq!(invalid_variable_name(result), name, "{value}");
+        }
+    }
+
+    #[test]
+    fn reads_document_read_settings() {
+        let config = config_from(&[
+            DATABASE_URL,
+            ("RHEMON_DOCUMENT_READ_MEMORY_BYTES", "16777216"),
+        ])
+        .unwrap();
+
+        assert_eq!(config.document_reads.memory_bytes.get(), 16_777_216);
+    }
+
+    #[test]
+    fn rejects_invalid_document_read_settings() {
+        for value in ["0", "16777215", "much"] {
+            let result = config_from(&[DATABASE_URL, ("RHEMON_DOCUMENT_READ_MEMORY_BYTES", value)]);
+
+            assert_eq!(
+                invalid_variable_name(result),
+                "RHEMON_DOCUMENT_READ_MEMORY_BYTES",
+                "{value}"
+            );
         }
     }
 

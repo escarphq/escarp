@@ -2,7 +2,7 @@
 
 use rhemon_core::document::{CURRENT_SCHEMA_VERSION, Document};
 use serde_json::Value;
-use sqlx::{PgConnection, PgPool};
+use sqlx::{PgConnection, PgExecutor, PgPool};
 use uuid::Uuid;
 
 use super::{
@@ -104,7 +104,7 @@ pub(super) struct ArticleRevisionRow {
     pub(super) language: String,
     #[sqlx(flatten)]
     pub(super) revision: RevisionRow,
-    pub(super) document: Value,
+    pub(super) document_bytes: i32,
 }
 
 #[derive(sqlx::FromRow)]
@@ -115,7 +115,7 @@ pub(super) struct TranslationSourceRow {
     pub(super) slug: String,
     pub(super) current_title: String,
     pub(super) created_at: String,
-    pub(super) document: Value,
+    pub(super) document_bytes: i32,
 }
 
 pub(super) async fn insert_article(
@@ -239,12 +239,12 @@ pub(super) async fn lock_article_head(
 }
 
 pub(super) async fn load_revision_document(
-    connection: &mut PgConnection,
+    executor: impl PgExecutor<'_>,
     revision: RevisionId,
 ) -> Result<Value, sqlx::Error> {
     sqlx::query_scalar("SELECT document FROM article_revisions WHERE id = $1")
         .bind(revision)
-        .fetch_one(connection)
+        .fetch_one(executor)
         .await
 }
 
@@ -454,7 +454,7 @@ pub(super) async fn find_article_revision(
                 article_revisions.summary,
                 to_char(article_revisions.created_at AT TIME ZONE 'UTC',
                         'YYYY-MM-DD\"T\"HH24:MI:SS\"Z\"') AS created_at,
-                article_revisions.document
+                article_revisions.document_bytes
          FROM articles
          JOIN article_revisions
              ON article_revisions.article_id = articles.id
@@ -485,7 +485,7 @@ pub(super) async fn find_translation_source(
                 source_articles.title AS current_title,
                 to_char(sources.created_at AT TIME ZONE 'UTC',
                         'YYYY-MM-DD\"T\"HH24:MI:SS\"Z\"') AS created_at,
-                sources.document
+                sources.document_bytes
          FROM article_revisions AS roots
          JOIN article_revisions AS sources
              ON sources.id = roots.translation_source_revision_id

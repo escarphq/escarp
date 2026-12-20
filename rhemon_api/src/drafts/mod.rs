@@ -18,6 +18,6 @@ pub use models::{
 };
 pub use service::{
     CreateDraftError, DeleteDraftError, FindDraftError, PublishDraftError, SaveDraftError,
-    create_draft, delete_draft, find_draft, find_draft_kind, find_profile_publication_replay,
-    find_publication_replay, list_drafts, publish_draft, publish_profile_draft, save_draft,
+    create_draft, delete_draft, find_draft, find_draft_kind, find_publication_replay, list_drafts,
+    publish_draft, publish_profile_draft, read_profile_publication_replay, save_draft,
 };

@@ -55,6 +55,19 @@ const HEADING: &str = "00000000-0000-7000-8000-000000000002";
 const INTRO: &str = "00000000-0000-7000-8000-000000000003";
 const PARAGRAPH: &str = "00000000-0000-7000-8000-000000000004";
 
+async fn read_article(
+    pool: &PgPool,
+    lookup: &ArticleLookup,
+) -> Result<rhemon_api::articles::ArticleRevision, rhemon_api::articles::FindArticleError> {
+    find_article(
+        pool,
+        &rhemon_api::document_reads::DocumentReads::default(),
+        lookup,
+    )
+    .await
+    .map(|(article, _)| article)
+}
+
 fn document_value(body: &str) -> Value {
     json!({
         "schema": 1,
@@ -196,7 +209,7 @@ async fn change(
 }
 
 async fn read(pool: &PgPool, article: ArticleId) -> ArticleRevision {
-    find_article(pool, &ArticleLookup::Id(article))
+    read_article(pool, &ArticleLookup::Id(article))
         .await
         .unwrap()
 }
@@ -466,7 +479,7 @@ async fn keeps_articles_with_language_slugs_editable(pool: PgPool) {
             slug: slug(tag),
         };
         assert_eq!(
-            find_article(&pool, &by_slug).await.unwrap().article_id,
+            read_article(&pool, &by_slug).await.unwrap().article_id,
             article.article_id
         );
 
@@ -507,7 +520,7 @@ async fn keeps_articles_with_language_slugs_editable(pool: PgPool) {
             .await
             .unwrap();
 
-        let current = find_article(&pool, &by_slug).await.unwrap();
+        let current = read_article(&pool, &by_slug).await.unwrap();
         assert_eq!(current.slug, tag);
         assert_eq!(current.language, language("en"));
         assert_eq!(
@@ -935,7 +948,7 @@ async fn migrates_existing_articles_and_drafts_without_changing_them(pool: PgPoo
     )
     .await
     .unwrap();
-    let planned = find_article(&pool, &ArticleLookup::parse("nl:planned").unwrap())
+    let planned = read_article(&pool, &ArticleLookup::parse("nl:planned").unwrap())
         .await
         .unwrap();
     assert_eq!(planned.language, language("nl"));

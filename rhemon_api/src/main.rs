@@ -9,7 +9,9 @@ use rhemon_api::{
         run_search_indexing,
     },
     config::Config,
-    database, drafts,
+    database,
+    document_reads::DocumentReads,
+    drafts,
     mail::{Mailer, MailerSetupError},
     media::{self, MediaState, MediaStorage, StorageSetupError},
     permissions::{GrantAdministratorError, grant_administrator},
@@ -225,6 +227,9 @@ async fn run(config: Config) -> Result<(), StartupError> {
         config.trusted_proxies,
         mailer,
     )
+    .with_document_reads(Arc::new(DocumentReads::new(
+        config.document_reads.memory_bytes,
+    )))
     .with_drafts(&config.drafts)
     .with_media(media_state)
     .with_search(search);

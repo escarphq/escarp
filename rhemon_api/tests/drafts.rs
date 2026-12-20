@@ -38,6 +38,19 @@ const CHECK_VIOLATION: &str = "23514";
 const FOREIGN_KEY_VIOLATION: &str = "23503";
 const INTEGRITY_CONSTRAINT_VIOLATION: &str = "23000";
 
+async fn read_article(
+    pool: &PgPool,
+    lookup: &ArticleLookup,
+) -> Result<rhemon_api::articles::ArticleRevision, rhemon_api::articles::FindArticleError> {
+    find_article(
+        pool,
+        &rhemon_api::document_reads::DocumentReads::default(),
+        lookup,
+    )
+    .await
+    .map(|(article, _)| article)
+}
+
 fn document(title: &str, body: &str) -> Value {
     json!({
         "schema": 1,
@@ -823,7 +836,7 @@ async fn publishes_new_articles_from_drafts_with_strict_validation(pool: PgPool)
     .unwrap();
 
     assert!(!publication.replayed);
-    let article = find_article(&pool, &by_slug("rhemon")).await.unwrap();
+    let article = read_article(&pool, &by_slug("rhemon")).await.unwrap();
     assert_eq!(article.article_id, publication.article_id);
     assert_eq!(article.revision.id, publication.revision_id);
     assert_eq!(article.revision.author.id, owner);
@@ -954,7 +967,7 @@ async fn keeps_drafts_whose_base_revision_is_stale(pool: PgPool) {
     )
     .await
     .unwrap();
-    let current = find_article(&pool, &ArticleLookup::Id(article.article_id))
+    let current = read_article(&pool, &ArticleLookup::Id(article.article_id))
         .await
         .unwrap();
     assert_eq!(current.revision.id, publication.revision_id);
@@ -1578,7 +1591,7 @@ async fn removes_publication_receipts_after_their_retention(pool: PgPool) {
     .await
     .unwrap();
     assert_eq!(remaining, vec!["Recent".to_owned()]);
-    assert!(find_article(&pool, &by_slug("old")).await.is_ok());
+    assert!(read_article(&pool, &by_slug("old")).await.is_ok());
 }
 
 #[sqlx::test(migrations = "../migrations")]

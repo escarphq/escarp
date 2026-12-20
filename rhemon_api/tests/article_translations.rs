@@ -45,6 +45,34 @@ const HEADING: &str = "00000000-0000-7000-8000-000000000002";
 const INTRO: &str = "00000000-0000-7000-8000-000000000003";
 const PARAGRAPH: &str = "00000000-0000-7000-8000-000000000004";
 
+async fn read_article(
+    pool: &PgPool,
+    lookup: &ArticleLookup,
+) -> Result<rhemon_api::articles::ArticleRevision, rhemon_api::articles::FindArticleError> {
+    find_article(
+        pool,
+        &rhemon_api::document_reads::DocumentReads::default(),
+        lookup,
+    )
+    .await
+    .map(|(article, _)| article)
+}
+
+async fn read_revision(
+    pool: &PgPool,
+    lookup: &ArticleLookup,
+    revision: RevisionId,
+) -> Result<rhemon_api::articles::ArticleRevision, rhemon_api::articles::FindArticleError> {
+    rhemon_api::articles::find_revision(
+        pool,
+        &rhemon_api::document_reads::DocumentReads::default(),
+        lookup,
+        revision,
+    )
+    .await
+    .map(|(article, _)| article)
+}
+
 fn document_value(title: &str) -> Value {
     json!({
         "schema": 1,
@@ -123,7 +151,7 @@ async fn create(pool: &PgPool, author: IdentityId, tag: &str, article_slug: &str
 }
 
 async fn head_revision(pool: &PgPool, article: ArticleId) -> RevisionId {
-    find_article(pool, &ArticleLookup::Id(article))
+    read_article(pool, &ArticleLookup::Id(article))
         .await
         .unwrap()
         .revision
@@ -139,7 +167,7 @@ async fn stored_group(pool: &PgPool, article: ArticleId) -> Option<Uuid> {
 }
 
 async fn current_language(pool: &PgPool, article: ArticleId) -> ContentLanguage {
-    find_article(pool, &ArticleLookup::Id(article))
+    read_article(pool, &ArticleLookup::Id(article))
         .await
         .unwrap()
         .language
@@ -599,10 +627,9 @@ async fn never_changes_the_source_or_the_history(pool: PgPool) {
     .await
     .unwrap();
     for revision in [root, later] {
-        let found =
-            rhemon_api::articles::find_revision(&pool, &ArticleLookup::Id(translation), revision)
-                .await
-                .unwrap();
+        let found = read_revision(&pool, &ArticleLookup::Id(translation), revision)
+            .await
+            .unwrap();
         let translation_source = found.translation_source.unwrap();
         assert_eq!(translation_source.article_id, source);
         assert_eq!(translation_source.revision_id, source_revision);
@@ -643,7 +670,7 @@ async fn adds_translations_without_changing_existing_articles(pool: PgPool) {
     for (article, before) in &expected {
         assert_eq!(&stored_article(&pool, *article).await, before);
         assert_eq!(stored_group(&pool, ArticleId::from(*article)).await, None);
-        let found = find_article(&pool, &ArticleLookup::Id(ArticleId::from(*article)))
+        let found = read_article(&pool, &ArticleLookup::Id(ArticleId::from(*article)))
             .await
             .unwrap();
         assert_eq!(found.translation_source, None);

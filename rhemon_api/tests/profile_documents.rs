@@ -4,7 +4,7 @@
 
 use std::{
     net::SocketAddr,
-    num::NonZeroUsize,
+    num::{NonZeroU64, NonZeroUsize},
     sync::{Arc, LazyLock},
     time::Duration,
 };
@@ -15,7 +15,9 @@ use axum::{
     extract::ConnectInfo,
     http::{
         HeaderMap, Method, Request, StatusCode,
-        header::{CACHE_CONTROL, CONTENT_TYPE, COOKIE, ETAG, IF_NONE_MATCH, SET_COOKIE},
+        header::{
+            CACHE_CONTROL, CONTENT_TYPE, COOKIE, ETAG, IF_NONE_MATCH, RETRY_AFTER, SET_COOKIE,
+        },
     },
 };
 use http_body_util::BodyExt;
@@ -29,6 +31,7 @@ use rhemon_api::{
     config::{
         ArticleConfig, DraftConfig, EmailVerificationConfig, RegistrationConfig, SessionConfig,
     },
+    document_reads::DocumentReads,
     drafts::clean_up_publication_receipts,
     state::AppState,
 };
@@ -45,6 +48,7 @@ const VALIDITY: Duration = Duration::from_secs(3600);
 const UNLIMITED_REQUESTS: u32 = 1_000;
 const WAIT_ATTEMPTS: u32 = 400;
 const WAIT_STEP: Duration = Duration::from_millis(25);
+const SINGLE_READ_MEMORY_BYTES: u64 = 128 * 1024;
 
 const OWN_DOCUMENT: &str = "/api/v1/account/profile/document";
 const VISIBILITY: &str = "/api/v1/account/profile/document/visibility";
@@ -170,6 +174,14 @@ impl TestApp {
     }
 
     fn with_drafts(pool: PgPool, drafts: &DraftConfig) -> Self {
+        Self::with_document_reads(pool, drafts, Arc::default())
+    }
+
+    fn with_document_reads(
+        pool: PgPool,
+        drafts: &DraftConfig,
+        document_reads: Arc<DocumentReads>,
+    ) -> Self {
         let sessions = SessionConfig {
             login_rate_limit_requests: UNLIMITED_REQUESTS,
             login_identifier_limit: UNLIMITED_REQUESTS,
@@ -184,7 +196,8 @@ impl TestApp {
             TrustedProxies::default(),
             None,
         )
-        .with_drafts(drafts);
+        .with_drafts(drafts)
+        .with_document_reads(document_reads);
         Self {
             router: build_router(state),
             pool,
@@ -478,6 +491,45 @@ impl TestApp {
 
 fn draft_id(response: &ApiResponse) -> String {
     response.body["draft"]["id"].as_str().unwrap().to_owned()
+}
+
+#[sqlx::test(migrations = "../migrations")]
+async fn answers_busy_while_document_reads_are_exhausted(pool: PgPool) {
+    let reads = Arc::new(DocumentReads::new(
+        NonZeroU64::new(SINGLE_READ_MEMORY_BYTES).unwrap(),
+    ));
+    let app = TestApp::with_document_reads(pool, &DraftConfig::default(), Arc::clone(&reads));
+    let jane = app.sign_in("jane").await;
+    let created = app
+        .create_draft(&jane, None, &profile("Jane", &[]))
+        .await
+        .expect(StatusCode::CREATED);
+    let draft = draft_id(&created);
+    let published = app
+        .publish_draft(&jane, &draft, 1)
+        .await
+        .expect(StatusCode::OK);
+
+    let held = reads.reserve(u64::MAX).await.unwrap();
+    for busy in [
+        app.read(OWN_DOCUMENT, Some(&jane)).await,
+        app.read(JANE_DOCUMENT, None).await,
+        app.publish_draft(&jane, &draft, 1).await,
+    ] {
+        let busy = busy.expect_error(StatusCode::SERVICE_UNAVAILABLE, "service_busy");
+        assert_eq!(busy.headers[RETRY_AFTER], "5");
+    }
+    drop(held);
+
+    app.read(JANE_DOCUMENT, None).await.expect(StatusCode::OK);
+    let replayed = app
+        .publish_draft(&jane, &draft, 1)
+        .await
+        .expect(StatusCode::OK);
+    assert_eq!(replayed.body, published.body);
+    app.publish_draft(&jane, &draft, 2)
+        .await
+        .expect_error(StatusCode::CONFLICT, "draft_published");
 }
 
 #[sqlx::test(migrations = "../migrations")]

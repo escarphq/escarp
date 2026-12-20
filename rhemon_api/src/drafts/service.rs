@@ -9,13 +9,13 @@ use sqlx::{PgConnection, PgExecutor, PgPool};
 use super::{
     Draft, DraftChanges, DraftFilter, DraftId, DraftKind, DraftLimits, DraftMetadata,
     DraftPublication, DraftTarget, DraftUsage, DraftVersion, PublishedDraft, SavedDraft,
-    repository::{self, LockedDraft, NewDraft, StoredDraftDocument},
+    repository::{self, LockedDraft, NewDraft, ProfilePublicationRow, StoredDraftDocument},
 };
 use crate::{
     accounts::{
         FindProfileDocumentError, IdentityId, ProfileDocument, ProfileRevisionId,
         PublishProfileDocumentError, find_own_profile_document, find_profile_document_language,
-        publish_profile_document_in_transaction,
+        publish_profile_document_in_transaction, read_own_profile_document,
     },
     articles::{
         ArticleId, ArticleLookup, ArticleSlug, ArticleSlugError, CreateArticleError, NewArticle,
@@ -23,6 +23,7 @@ use crate::{
         create_article_in_transaction, publish_revision_in_transaction,
     },
     content_language::ContentLanguage,
+    document_reads::{DocumentReadPermit, DocumentReads},
     media::{MediaId, MediaReferenceError, RetainedMedia, referenced_media, replace_draft_media},
 };
 
@@ -552,7 +553,7 @@ fn draft_language(draft: &LockedDraft) -> ContentLanguage {
         .map_or(ContentLanguage::UNDETERMINED, ContentLanguage::from_stored)
 }
 
-pub async fn find_profile_publication_replay(
+async fn find_profile_publication_replay(
     connection: &mut PgConnection,
     owner: IdentityId,
     draft: DraftId,
@@ -563,19 +564,53 @@ pub async fn find_profile_publication_replay(
     else {
         return Ok(None);
     };
+    let publication = check_profile_replay_version(publication, expected)?;
     let current = find_own_profile_document(connection, owner)
         .await
         .map_err(PublishDraftError::FindProfile)?;
-    current
-        .filter(|current| {
-            publication.draft_version == expected && publication.revision_id == current.revision_id
-        })
-        .map(Some)
-        .ok_or(PublishDraftError::AlreadyPublished(
-            PublishedDraft::Profile {
-                revision_id: publication.revision_id,
-            },
-        ))
+    match current {
+        Some(current) if current.revision_id == publication.revision_id => Ok(Some(current)),
+        _ => Err(profile_already_published(&publication)),
+    }
+}
+
+pub async fn read_profile_publication_replay<'a>(
+    db: &PgPool,
+    reads: &'a DocumentReads,
+    owner: IdentityId,
+    draft: DraftId,
+    expected: DraftVersion,
+) -> Result<Option<(ProfileDocument, DocumentReadPermit<'a>)>, PublishDraftError> {
+    let Some(publication) = repository::find_profile_publication(db, owner, draft).await? else {
+        return Ok(None);
+    };
+    let publication = check_profile_replay_version(publication, expected)?;
+    let current = read_own_profile_document(db, reads, owner)
+        .await
+        .map_err(PublishDraftError::FindProfile)?;
+    match current {
+        Some((current, read)) if current.revision_id == publication.revision_id => {
+            Ok(Some((current, read)))
+        }
+        _ => Err(profile_already_published(&publication)),
+    }
+}
+
+fn check_profile_replay_version(
+    publication: ProfilePublicationRow,
+    expected: DraftVersion,
+) -> Result<ProfilePublicationRow, PublishDraftError> {
+    if publication.draft_version == expected {
+        Ok(publication)
+    } else {
+        Err(profile_already_published(&publication))
+    }
+}
+
+fn profile_already_published(publication: &ProfilePublicationRow) -> PublishDraftError {
+    PublishDraftError::AlreadyPublished(PublishedDraft::Profile {
+        revision_id: publication.revision_id,
+    })
 }
 
 pub async fn find_draft_kind(

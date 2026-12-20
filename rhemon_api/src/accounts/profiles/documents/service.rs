@@ -11,11 +11,14 @@ use super::{
 use crate::{
     accounts::{IdentityId, Username, profiles::repository::lock_profile},
     content_language::ContentLanguage,
+    document_reads::{DocumentReadPermit, DocumentReads, DocumentReadsBusy},
     media::{
         MediaId, MediaReferenceError, find_profile_document_media, lock_media,
         publish_profile_document_media, referenced_media, unpublish_unused_media,
     },
 };
+
+const PROFILE_DOCUMENT_READ_ATTEMPTS: usize = 3;
 
 #[derive(Debug, thiserror::Error)]
 #[error(
@@ -30,6 +33,8 @@ pub struct StoredProfileDocumentError {
 
 #[derive(Debug, thiserror::Error)]
 pub enum FindProfileDocumentError {
+    #[error(transparent)]
+    Busy(#[from] DocumentReadsBusy),
     #[error(transparent)]
     StoredDocument(#[from] StoredProfileDocumentError),
     #[error(transparent)]
@@ -82,7 +87,7 @@ impl From<MediaReferenceError> for ChangeProfileDocumentError {
     }
 }
 
-pub async fn find_own_profile_document(
+pub(crate) async fn find_own_profile_document(
     executor: impl PgExecutor<'_>,
     identity: IdentityId,
 ) -> Result<Option<ProfileDocument>, FindProfileDocumentError> {
@@ -90,12 +95,57 @@ pub async fn find_own_profile_document(
     Ok(row.map(parse_document).transpose()?)
 }
 
-pub async fn find_public_profile_document(
+pub async fn read_public_profile_document<'a>(
     db: &PgPool,
+    reads: &'a DocumentReads,
     username: &Username,
-) -> Result<Option<ProfileDocument>, FindProfileDocumentError> {
-    let row = repository::find_public_document(db, username).await?;
-    Ok(row.map(parse_document).transpose()?)
+) -> Result<Option<(ProfileDocument, DocumentReadPermit<'a>)>, FindProfileDocumentError> {
+    read_profile_document(db, reads, ProfileDocumentLookup::Public(username)).await
+}
+
+pub async fn read_own_profile_document<'a>(
+    db: &PgPool,
+    reads: &'a DocumentReads,
+    identity: IdentityId,
+) -> Result<Option<(ProfileDocument, DocumentReadPermit<'a>)>, FindProfileDocumentError> {
+    read_profile_document(db, reads, ProfileDocumentLookup::Own(identity)).await
+}
+
+#[derive(Clone, Copy)]
+enum ProfileDocumentLookup<'a> {
+    Public(&'a Username),
+    Own(IdentityId),
+}
+
+async fn read_profile_document<'a>(
+    db: &PgPool,
+    reads: &'a DocumentReads,
+    lookup: ProfileDocumentLookup<'_>,
+) -> Result<Option<(ProfileDocument, DocumentReadPermit<'a>)>, FindProfileDocumentError> {
+    for _ in 0..PROFILE_DOCUMENT_READ_ATTEMPTS {
+        let size = match lookup {
+            ProfileDocumentLookup::Public(username) => {
+                repository::find_public_document_size(db, username).await?
+            }
+            ProfileDocumentLookup::Own(identity) => {
+                repository::find_own_document_size(db, identity).await?
+            }
+        };
+        let Some(size) = size else {
+            return Ok(None);
+        };
+        let permit = reads
+            .reserve(u64::try_from(size.document_bytes).unwrap_or(u64::MAX))
+            .await?;
+        let public_only = matches!(lookup, ProfileDocumentLookup::Public(_));
+        let row =
+            repository::find_document_revision(db, size.identity_id, size.revision_id, public_only)
+                .await?;
+        if let Some(row) = row {
+            return Ok(Some((parse_document(row)?, permit)));
+        }
+    }
+    Err(FindProfileDocumentError::Busy(DocumentReadsBusy))
 }
 
 pub(crate) async fn find_profile_document_language(

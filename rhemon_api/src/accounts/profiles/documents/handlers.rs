@@ -17,7 +17,7 @@ use uuid::Uuid;
 
 use super::{
     ProfileDocument, ProfileDocumentVisibility, ProfileRevisionId, delete_profile_document,
-    find_own_profile_document, find_public_profile_document, set_profile_document_visibility,
+    read_own_profile_document, read_public_profile_document, set_profile_document_visibility,
 };
 use crate::{
     accounts::{CsrfProtectedSession, CurrentSession, Username, private_json},
@@ -110,9 +110,10 @@ async fn show_public_document(
     Path(username): Path<String>,
 ) -> Result<Response, ApiError> {
     let username = Username::parse(&username).map_err(|_| ApiError::NotFound)?;
-    let document = find_public_profile_document(&state.db, &username)
-        .await?
-        .ok_or(ApiError::NotFound)?;
+    let (document, _read) =
+        read_public_profile_document(&state.db, &state.document_reads, &username)
+            .await?
+            .ok_or(ApiError::NotFound)?;
     respond_with_public_json(
         &headers,
         &ProfileDocumentResponse {
@@ -125,8 +126,10 @@ async fn show_own_document(
     State(state): State<AppState>,
     CurrentSession(session): CurrentSession,
 ) -> Result<Response, ApiError> {
-    let document = find_own_profile_document(&state.db, session.user_id).await?;
-    Ok(respond_with_own_document(document.as_ref()))
+    let read = read_own_profile_document(&state.db, &state.document_reads, session.user_id).await?;
+    Ok(respond_with_own_document(
+        read.as_ref().map(|(document, _)| document),
+    ))
 }
 
 async fn change_own_document_visibility(

@@ -21,7 +21,9 @@ pub use addresses::{
     change_article_language, change_article_slug, list_article_address_changes,
 };
 pub(crate) use errors::{reject_document, reject_request_body};
-pub(crate) use handlers::{MAX_WRITE_REQUEST_BYTES, respond_published, routes};
+pub(crate) use handlers::{
+    MAX_WRITE_REQUEST_BYTES, respond_published, respond_replayed_publication, routes,
+};
 pub use language_address_history::{
     LanguageAddressChange, LanguageAddressChangeId, LanguageAddressChangePage,
     LanguageAddressEvent, SlugTransition, list_language_address_changes,

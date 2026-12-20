@@ -2,7 +2,12 @@
 
 #![allow(clippy::unwrap_used)]
 
-use std::{net::SocketAddr, num::NonZeroUsize, time::Duration};
+use std::{
+    net::SocketAddr,
+    num::{NonZeroU64, NonZeroUsize},
+    sync::Arc,
+    time::Duration,
+};
 
 use axum::{
     Router,
@@ -24,6 +29,7 @@ use rhemon_api::{
     config::{
         ArticleConfig, DraftConfig, EmailVerificationConfig, RegistrationConfig, SessionConfig,
     },
+    document_reads::DocumentReads,
     state::AppState,
 };
 use serde_json::{Value, json};
@@ -37,6 +43,7 @@ const UNLIMITED_REQUESTS: u32 = 1_000;
 const CSRF_HEADER: &str = "x-csrf-token";
 const VALIDITY: Duration = Duration::from_secs(3600);
 const SECRET: &str = "Confidential unfinished sentence";
+const SINGLE_READ_MEMORY_BYTES: u64 = 128 * 1024;
 
 const ROOT: &str = "00000000-0000-7000-8000-000000000001";
 const HEADING: &str = "00000000-0000-7000-8000-000000000002";
@@ -104,6 +111,15 @@ impl TestApp {
     }
 
     fn with_configs(pool: PgPool, drafts: &DraftConfig, articles: &ArticleConfig) -> Self {
+        Self::with_document_reads(pool, drafts, articles, Arc::default())
+    }
+
+    fn with_document_reads(
+        pool: PgPool,
+        drafts: &DraftConfig,
+        articles: &ArticleConfig,
+        document_reads: Arc<DocumentReads>,
+    ) -> Self {
         let sessions = SessionConfig {
             login_rate_limit_requests: UNLIMITED_REQUESTS,
             login_identifier_limit: UNLIMITED_REQUESTS,
@@ -118,7 +134,8 @@ impl TestApp {
             TrustedProxies::default(),
             None,
         )
-        .with_drafts(drafts);
+        .with_drafts(drafts)
+        .with_document_reads(document_reads);
         Self {
             router: build_router(state),
             pool,
@@ -1112,6 +1129,52 @@ async fn replays_publications_even_when_the_publishing_limit_is_exhausted(pool: 
 
     let foreign = app.write(Method::POST, &path, &john, &request).await;
     assert_eq!(foreign.status, StatusCode::NOT_FOUND);
+    assert_eq!(app.revision_count().await, 1);
+}
+
+#[sqlx::test(migrations = "../migrations")]
+async fn answers_busy_while_document_reads_are_exhausted(pool: PgPool) {
+    let reads = Arc::new(DocumentReads::new(
+        NonZeroU64::new(SINGLE_READ_MEMORY_BYTES).unwrap(),
+    ));
+    let app = TestApp::with_document_reads(
+        pool,
+        &DraftConfig::default(),
+        &ArticleConfig::default(),
+        Arc::clone(&reads),
+    );
+    let jane = app.sign_in("jane").await;
+    let draft = app.create_new_article_draft(&jane, Some("rhemon")).await;
+    let path = format!("/api/v1/drafts/{draft}/publish");
+    let request = json!({ "version": 1, "summary": "Publish" });
+    let published = app.write(Method::POST, &path, &jane, &request).await;
+    assert_eq!(published.status, StatusCode::CREATED, "{}", published.body);
+    let article = format!(
+        "/api/v1/articles/{}",
+        published.body["id"].as_str().unwrap()
+    );
+
+    let held = reads.reserve(u64::MAX).await.unwrap();
+    for busy in [
+        app.read(&article, None).await,
+        app.write(Method::POST, &path, &jane, &request).await,
+    ] {
+        assert_eq!(
+            busy.status,
+            StatusCode::SERVICE_UNAVAILABLE,
+            "{}",
+            busy.body
+        );
+        assert_eq!(busy.error_code(), "service_busy");
+        assert_eq!(busy.headers[RETRY_AFTER], "5");
+    }
+    drop(held);
+
+    let read = app.read(&article, None).await;
+    assert_eq!(read.status, StatusCode::OK, "{}", read.body);
+    let replayed = app.write(Method::POST, &path, &jane, &request).await;
+    assert_eq!(replayed.status, StatusCode::CREATED, "{}", replayed.body);
+    assert_eq!(replayed.body, published.body);
     assert_eq!(app.revision_count().await, 1);
 }
 

@@ -11,6 +11,7 @@ use crate::{
     config::{
         ArticleConfig, DraftConfig, EmailVerificationConfig, RegistrationConfig, SessionConfig,
     },
+    document_reads::DocumentReads,
     drafts::DraftState,
     mail::Mailer,
     media::MediaState,
@@ -22,6 +23,7 @@ pub struct AppState {
     pub(crate) auth: Arc<AuthState>,
     pub(crate) sessions: Arc<SessionSettings>,
     pub(crate) articles: Arc<ArticleState>,
+    pub(crate) document_reads: Arc<DocumentReads>,
     pub(crate) drafts: Arc<DraftState>,
     pub(crate) trusted_proxies: Arc<TrustedProxies>,
     pub(crate) media: Option<Arc<MediaState>>,
@@ -48,12 +50,18 @@ impl AppState {
             )),
             sessions: Arc::new(SessionSettings::new(sessions)),
             articles: Arc::new(ArticleState::new(articles)),
+            document_reads: Arc::new(DocumentReads::default()),
             drafts: Arc::new(DraftState::new(&DraftConfig::default())),
             db,
             trusted_proxies: Arc::new(trusted_proxies),
             media: None,
             search: Arc::new(SearchState::default()),
         }
+    }
+
+    pub fn with_document_reads(mut self, document_reads: Arc<DocumentReads>) -> Self {
+        self.document_reads = document_reads;
+        self
     }
 
     pub fn with_drafts(mut self, drafts: &DraftConfig) -> Self {

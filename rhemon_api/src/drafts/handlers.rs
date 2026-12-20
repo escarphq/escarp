@@ -18,8 +18,8 @@ use uuid::Uuid;
 
 use super::{
     DraftChanges, DraftFilter, DraftId, DraftKind, DraftTarget, DraftVersion, create_draft,
-    delete_draft, find_draft, find_draft_kind, find_profile_publication_replay,
-    find_publication_replay, list_drafts, publish_draft, publish_profile_draft,
+    delete_draft, find_draft, find_draft_kind, find_publication_replay, list_drafts, publish_draft,
+    publish_profile_draft, read_profile_publication_replay,
     responses::{DraftListResponse, DraftResponse, SavedDraftResponse},
     save_draft,
 };
@@ -31,6 +31,7 @@ use crate::{
     articles::{
         ArticleId, ArticleSlug, MAX_WRITE_REQUEST_BYTES, Publication, RevisionId, RevisionSummary,
         check_publishing_allowance, reject_request_body, respond_published,
+        respond_replayed_publication,
     },
     content_language::{ContentLanguage, parse_requested_language},
     error::ApiError,
@@ -367,10 +368,10 @@ async fn publish_own_profile_draft(
     draft: DraftId,
     version: DraftVersion,
 ) -> Result<Response, ApiError> {
-    let mut connection = state.db.acquire().await.map_err(ApiError::internal)?;
-    let replayed = find_profile_publication_replay(&mut connection, owner, draft, version).await?;
-    drop(connection);
-    if let Some(replayed) = replayed {
+    if let Some((replayed, _read)) =
+        read_profile_publication_replay(&state.db, &state.document_reads, owner, draft, version)
+            .await?
+    {
         return Ok(respond_with_own_document(Some(&replayed)));
     }
     record_draft_write(state, owner)?;
@@ -396,7 +397,8 @@ async fn publish_article_draft(
     if let Some(replayed) =
         find_publication_replay(&state.db, owner, draft, version, &summary).await?
     {
-        return respond_published(state, replayed.article_id, replayed.revision_id).await;
+        return respond_replayed_publication(state, replayed.article_id, replayed.revision_id)
+            .await;
     }
     check_publishing_allowance(
         &state.db,

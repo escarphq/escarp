@@ -29,7 +29,9 @@ use super::{
     responses::{
         ArticleListResponse, ArticleResponse, RandomArticleResponse, RevisionListResponse,
     },
-    search, translations,
+    search,
+    service::find_published_revision,
+    translations,
 };
 use crate::{
     accounts::CsrfProtectedSession,
@@ -137,7 +139,7 @@ async fn get_article(
     headers: HeaderMap,
 ) -> Result<Response, ApiError> {
     let lookup = parse_article_path(path)?;
-    let article = find_article(&state.db, &lookup).await?;
+    let (article, _read) = find_article(&state.db, &state.document_reads, &lookup).await?;
     respond_with_article_json(
         &headers,
         &lookup,
@@ -157,7 +159,8 @@ async fn get_article_revision(
     let revision = Uuid::try_parse(&revision)
         .map(RevisionId::from)
         .map_err(|_| ApiError::NotFound)?;
-    let article = find_revision(&state.db, &lookup, revision).await?;
+    let (article, _read) =
+        find_revision(&state.db, &state.document_reads, &lookup, revision).await?;
     respond_with_article_json(
         &headers,
         &lookup,
@@ -292,6 +295,7 @@ async fn create_article_from_request(
         &state.articles.limits,
     )
     .await?;
+    drop(document);
     tracing::info!(
         article_id = %published.article_id.as_uuid(),
         revision_id = %published.revision_id.as_uuid(),
@@ -337,6 +341,7 @@ async fn publish_article_revision(
         &state.articles.limits,
     )
     .await?;
+    drop(document);
     tracing::info!(
         article_id = %published.article_id.as_uuid(),
         revision_id = %published.revision_id.as_uuid(),
@@ -371,19 +376,34 @@ pub(crate) async fn respond_published(
     article_id: ArticleId,
     revision_id: RevisionId,
 ) -> Result<Response, ApiError> {
-    let article = find_revision(&state.db, &ArticleLookup::Id(article_id), revision_id).await?;
-    let location = match article.revision.parent_id {
-        None => format!("/api/v1/articles/{}", article_id.as_uuid()),
-        Some(_) => format!(
-            "/api/v1/articles/{}/revisions/{}",
-            article_id.as_uuid(),
-            revision_id.as_uuid()
-        ),
-    };
-    respond_created(location, &article)
+    let article = find_published_revision(&state.db, article_id, revision_id).await?;
+    respond_created(&article)
 }
 
-fn respond_created(location: String, article: &ArticleRevision) -> Result<Response, ApiError> {
+pub(crate) async fn respond_replayed_publication(
+    state: &AppState,
+    article_id: ArticleId,
+    revision_id: RevisionId,
+) -> Result<Response, ApiError> {
+    let (article, _read) = find_revision(
+        &state.db,
+        &state.document_reads,
+        &ArticleLookup::Id(article_id),
+        revision_id,
+    )
+    .await?;
+    respond_created(&article)
+}
+
+fn respond_created(article: &ArticleRevision) -> Result<Response, ApiError> {
+    let location = match article.revision.parent_id {
+        None => format!("/api/v1/articles/{}", article.article_id.as_uuid()),
+        Some(_) => format!(
+            "/api/v1/articles/{}/revisions/{}",
+            article.article_id.as_uuid(),
+            article.revision.id.as_uuid()
+        ),
+    };
     let location = HeaderValue::try_from(location).map_err(ApiError::internal)?;
     Ok((
         StatusCode::CREATED,

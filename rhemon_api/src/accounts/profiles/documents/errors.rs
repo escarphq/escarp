@@ -23,7 +23,10 @@ fn reject_stale_revision(error: &impl ToString, head: ProfileRevisionId) -> ApiE
 
 impl From<FindProfileDocumentError> for ApiError {
     fn from(error: FindProfileDocumentError) -> Self {
-        Self::internal(error)
+        match error {
+            FindProfileDocumentError::Busy(busy) => busy.into(),
+            error => Self::internal(error),
+        }
     }
 }
 

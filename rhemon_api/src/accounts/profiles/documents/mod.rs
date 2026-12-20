@@ -10,7 +10,10 @@ pub(crate) use handlers::{respond_with_own_document, routes};
 pub use models::{ProfileDocument, ProfileDocumentVisibility, ProfileRevisionId};
 pub use service::{
     ChangeProfileDocumentError, FindProfileDocumentError, PublishProfileDocumentError,
-    StoredProfileDocumentError, delete_profile_document, find_own_profile_document,
-    find_public_profile_document, set_profile_document_visibility,
+    StoredProfileDocumentError, delete_profile_document, read_own_profile_document,
+    read_public_profile_document, set_profile_document_visibility,
 };
-pub(crate) use service::{find_profile_document_language, publish_profile_document_in_transaction};
+pub(crate) use service::{
+    find_own_profile_document, find_profile_document_language,
+    publish_profile_document_in_transaction,
+};

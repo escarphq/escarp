@@ -20,6 +20,13 @@ pub(super) struct ProfileDocumentRow {
 }
 
 #[derive(sqlx::FromRow)]
+pub(super) struct StoredDocumentSize {
+    pub(super) identity_id: IdentityId,
+    pub(super) revision_id: ProfileRevisionId,
+    pub(super) document_bytes: i32,
+}
+
+#[derive(sqlx::FromRow)]
 pub(super) struct CurrentRevision {
     pub(super) revision_id: ProfileRevisionId,
     pub(super) visibility: ProfileDocumentVisibility,
@@ -41,15 +48,27 @@ pub(super) async fn find_document(
     .await
 }
 
-pub(super) async fn find_public_document(
+pub(super) async fn find_own_document_size(
+    executor: impl PgExecutor<'_>,
+    identity: IdentityId,
+) -> Result<Option<StoredDocumentSize>, sqlx::Error> {
+    sqlx::query_as(
+        "SELECT identity_id, revision_id, document_bytes
+         FROM profile_documents
+         WHERE identity_id = $1",
+    )
+    .bind(identity)
+    .fetch_optional(executor)
+    .await
+}
+
+pub(super) async fn find_public_document_size(
     executor: impl PgExecutor<'_>,
     username: &Username,
-) -> Result<Option<ProfileDocumentRow>, sqlx::Error> {
+) -> Result<Option<StoredDocumentSize>, sqlx::Error> {
     sqlx::query_as(concat!(
-        "SELECT profile_documents.revision_id, profile_documents.language,
-                profile_documents.visibility, profile_documents.document,
-                to_char(profile_documents.published_at AT TIME ZONE 'UTC',
-                        'YYYY-MM-DD\"T\"HH24:MI:SS\"Z\"') AS published_at
+        "SELECT profile_documents.identity_id, profile_documents.revision_id,
+                profile_documents.document_bytes
          FROM identities
          JOIN profile_documents ON profile_documents.identity_id = identities.id
          LEFT JOIN users ON users.id = identities.id
@@ -59,6 +78,28 @@ pub(super) async fn find_public_document(
         identity_is_visible!()
     ))
     .bind(username.as_str())
+    .fetch_optional(executor)
+    .await
+}
+
+pub(super) async fn find_document_revision(
+    executor: impl PgExecutor<'_>,
+    identity: IdentityId,
+    revision: ProfileRevisionId,
+    public_only: bool,
+) -> Result<Option<ProfileDocumentRow>, sqlx::Error> {
+    sqlx::query_as(
+        "SELECT revision_id, language, visibility, document,
+                to_char(published_at AT TIME ZONE 'UTC', 'YYYY-MM-DD\"T\"HH24:MI:SS\"Z\"')
+                    AS published_at
+         FROM profile_documents
+         WHERE identity_id = $1
+           AND revision_id = $2
+           AND (NOT $3 OR visibility = 'public')",
+    )
+    .bind(identity)
+    .bind(revision)
+    .bind(public_only)
     .fetch_optional(executor)
     .await
 }

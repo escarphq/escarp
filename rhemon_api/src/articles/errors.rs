@@ -68,6 +68,7 @@ impl From<FindArticleError> for ApiError {
     fn from(error: FindArticleError) -> Self {
         match error {
             FindArticleError::NotFound => Self::NotFound,
+            FindArticleError::Busy(busy) => busy.into(),
             error => Self::internal(error),
         }
     }

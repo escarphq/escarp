@@ -17,14 +17,16 @@ use rhemon_api::{
     accounts::IdentityId,
     app::build_router,
     articles::{
-        ArticleCursor, ArticleId, ArticleLookup, ArticleSlug, ArticleSlugError, ArticleTitleError,
-        CreateArticleError, FindArticleError, PageSize, PublishRevisionError, PublishedRevision,
-        PublishingLimits, RevisionId, RevisionSummary, create_article, find_article,
-        find_random_article, find_revision, list_articles, list_revisions, publish_revision,
+        ArticleCursor, ArticleId, ArticleLookup, ArticleRevision, ArticleSlug, ArticleSlugError,
+        ArticleTitleError, CreateArticleError, FindArticleError, PageSize, PublishRevisionError,
+        PublishedRevision, PublishingLimits, RevisionId, RevisionSummary, create_article,
+        find_article, find_random_article, find_revision, list_articles, list_revisions,
+        publish_revision,
     },
     client_ip::TrustedProxies,
     config::{ArticleConfig, EmailVerificationConfig, RegistrationConfig, SessionConfig},
     content_language::ContentLanguage,
+    document_reads::DocumentReads,
     state::AppState,
 };
 use rhemon_core::document::{Document, ErrorCode};
@@ -42,6 +44,25 @@ const HEADING: &str = "00000000-0000-7000-8000-000000000002";
 const INTRO: &str = "00000000-0000-7000-8000-000000000003";
 const PARAGRAPH: &str = "00000000-0000-7000-8000-000000000004";
 const WIDGET: &str = "00000000-0000-7000-8000-000000000005";
+
+async fn read_article(
+    pool: &PgPool,
+    lookup: &ArticleLookup,
+) -> Result<ArticleRevision, FindArticleError> {
+    find_article(pool, &DocumentReads::default(), lookup)
+        .await
+        .map(|(article, _)| article)
+}
+
+async fn read_revision(
+    pool: &PgPool,
+    lookup: &ArticleLookup,
+    revision: RevisionId,
+) -> Result<ArticleRevision, FindArticleError> {
+    find_revision(pool, &DocumentReads::default(), lookup, revision)
+        .await
+        .map(|(article, _)| article)
+}
 
 fn document_value(title: &str, body: &str) -> Value {
     json!({
@@ -188,10 +209,10 @@ async fn creates_articles_readable_by_slug_and_identifier(pool: PgPool) {
     assert_eq!(created.title.as_str(), "Rhemon");
     assert_eq!(created.article_id.as_uuid().get_version_num(), 7);
 
-    let by_identifier = find_article(&pool, &ArticleLookup::Id(created.article_id))
+    let by_identifier = read_article(&pool, &ArticleLookup::Id(created.article_id))
         .await
         .unwrap();
-    let by_slug = find_article(&pool, &by_slug("rhemon")).await.unwrap();
+    let by_slug = read_article(&pool, &by_slug("rhemon")).await.unwrap();
     assert_eq!(by_identifier, by_slug);
 
     assert_eq!(by_slug.article_id, created.article_id);
@@ -226,11 +247,11 @@ async fn creates_articles_readable_by_slug_and_identifier(pool: PgPool) {
 #[sqlx::test(migrations = "../migrations")]
 async fn reports_missing_articles(pool: PgPool) {
     assert!(matches!(
-        find_article(&pool, &by_slug("missing")).await,
+        read_article(&pool, &by_slug("missing")).await,
         Err(FindArticleError::NotFound)
     ));
     assert!(matches!(
-        find_article(&pool, &ArticleLookup::Id(ArticleId::generate())).await,
+        read_article(&pool, &ArticleLookup::Id(ArticleId::generate())).await,
         Err(FindArticleError::NotFound)
     ));
 }
@@ -341,7 +362,7 @@ async fn publishes_revisions_on_the_current_head(pool: PgPool) {
     assert_eq!(published.title.as_str(), "Rhemon encyclopedia");
     assert!(published.revision_id > created.revision_id);
 
-    let article = find_article(&pool, &by_slug("rhemon")).await.unwrap();
+    let article = read_article(&pool, &by_slug("rhemon")).await.unwrap();
     assert_eq!(article.title, "Rhemon encyclopedia");
     assert_eq!(article.revision.id, published.revision_id);
     assert_eq!(article.revision.parent_id, Some(created.revision_id));
@@ -359,7 +380,7 @@ async fn publishes_revisions_on_the_current_head(pool: PgPool) {
         .unwrap();
     assert_eq!(title, "Rhemon encyclopedia");
 
-    let root = find_revision(&pool, &by_slug("rhemon"), created.revision_id)
+    let root = read_revision(&pool, &by_slug("rhemon"), created.revision_id)
         .await
         .unwrap();
     assert_eq!(root.title, "Rhemon");
@@ -380,7 +401,7 @@ async fn rejects_publishing_on_a_stale_base(pool: PgPool) {
         result,
         Err(PublishRevisionError::Conflict { head }) if head == first.revision_id
     ));
-    let article = find_article(&pool, &by_slug("rhemon")).await.unwrap();
+    let article = read_article(&pool, &by_slug("rhemon")).await.unwrap();
     assert_eq!(article.revision.id, first.revision_id);
     assert_eq!(article.document, document("Rhemon", "First edit."));
 }
@@ -431,7 +452,7 @@ async fn concurrent_publishes_from_one_base_never_overwrite_each_other(pool: PgP
             .await
             .unwrap();
     assert_eq!(revisions, 2);
-    let article = find_article(&pool, &by_slug("rhemon")).await.unwrap();
+    let article = read_article(&pool, &by_slug("rhemon")).await.unwrap();
     assert_eq!(article.revision.id, winner);
 }
 
@@ -513,7 +534,7 @@ async fn accepts_unknown_content_only_when_unchanged_from_the_base(pool: PgPool)
         assert_eq!(error.code(), ErrorCode::UnknownContent);
     }
 
-    let article = find_article(&pool, &by_slug("rhemon")).await.unwrap();
+    let article = read_article(&pool, &by_slug("rhemon")).await.unwrap();
     assert_eq!(article.revision.id, accepted.revision_id);
     assert_eq!(article.document, unchanged);
 }
@@ -526,10 +547,10 @@ async fn reports_stored_documents_that_cannot_be_read(pool: PgPool) {
     unsupported["schema"] = json!(99);
     insert_revision_with_document(&pool, &created, author, &unsupported).await;
 
-    let result = find_article(&pool, &by_slug("rhemon")).await;
+    let result = read_article(&pool, &by_slug("rhemon")).await;
     assert!(matches!(result, Err(FindArticleError::StoredDocument(_))));
 
-    let root = find_revision(&pool, &by_slug("rhemon"), created.revision_id).await;
+    let root = read_revision(&pool, &by_slug("rhemon"), created.revision_id).await;
     assert!(root.is_ok());
 }
 
@@ -539,7 +560,7 @@ async fn finds_revisions_only_within_their_article(pool: PgPool) {
     let rhemon = create(&pool, author, "rhemon").await;
     create(&pool, author, "other").await;
 
-    let result = find_revision(&pool, &by_slug("other"), rhemon.revision_id).await;
+    let result = read_revision(&pool, &by_slug("other"), rhemon.revision_id).await;
 
     assert!(matches!(result, Err(FindArticleError::NotFound)));
 }
@@ -563,7 +584,7 @@ async fn revisions_are_immutable(pool: PgPool) {
         );
     }
 
-    let article = find_article(&pool, &ArticleLookup::Id(created.article_id))
+    let article = read_article(&pool, &ArticleLookup::Id(created.article_id))
         .await
         .unwrap();
     assert_eq!(article.revision.summary, "Create article");
@@ -1354,7 +1375,7 @@ async fn limits_published_revisions_per_account(pool: PgPool) {
         Err(CreateArticleError::LimitExceeded(_))
     ));
     assert_eq!(
-        find_article(&pool, &by_slug("rhemon"))
+        read_article(&pool, &by_slug("rhemon"))
             .await
             .unwrap()
             .revision

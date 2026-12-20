@@ -29,12 +29,12 @@ pub use profiles::{
     Biography, BiographyError, ChangeProfileDocumentError, DisplayName, DisplayNameError,
     FindProfileDocumentError, ProfileDocument, ProfileDocumentVisibility, ProfileRevisionId,
     PublicProfile, PublishProfileDocumentError, StoredProfileDocumentError,
-    delete_profile_document, find_own_profile_document, find_public_profile_by_username,
-    find_public_profile_document, set_profile_document_visibility,
+    delete_profile_document, find_public_profile_by_username, read_own_profile_document,
+    read_public_profile_document, set_profile_document_visibility,
 };
 pub(crate) use profiles::{
-    find_profile_document_language, is_blank_character, is_spoofing_character,
-    publish_profile_document_in_transaction, respond_with_own_document,
+    find_own_profile_document, find_profile_document_language, is_blank_character,
+    is_spoofing_character, publish_profile_document_in_transaction, respond_with_own_document,
 };
 pub(crate) use sessions::{CsrfProtectedSession, CurrentSession, SessionSettings, private_json};
 pub use sessions::{clean_up_expired_sessions, run_session_cleanup};
