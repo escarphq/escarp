@@ -9,7 +9,10 @@ const PAGE_VARIABLES = [
 	'RHEMON_LEGAL_NOTICE_URL'
 ] as const;
 
-function readVariable(name: (typeof PAGE_VARIABLES)[number], value: string | undefined) {
+function readVariable(
+	name: (typeof PAGE_VARIABLES)[number] | 'RHEMON_STUDIO_ENABLED',
+	value: string | undefined
+) {
 	return variables[name].schema['~standard'].validate(value);
 }
 
@@ -35,4 +38,23 @@ describe.each(PAGE_VARIABLES)('%s', (name) => {
 			issues: [{ message: `${name} must be a complete http or https URL without credentials.` }]
 		});
 	});
+});
+
+describe('RHEMON_STUDIO_ENABLED', () => {
+	it.each([undefined, '', 'false'])('keeps Studio off with %j', (value) => {
+		expect(readVariable('RHEMON_STUDIO_ENABLED', value)).toEqual({ value: false });
+	});
+
+	it('turns Studio on only with true', () => {
+		expect(readVariable('RHEMON_STUDIO_ENABLED', 'true')).toEqual({ value: true });
+	});
+
+	it.each(['TRUE', 'True', '1', 'yes', 'on', ' true', 'true ', ' ', 'False', '0'])(
+		'refuses to start with %j',
+		(value) => {
+			expect(readVariable('RHEMON_STUDIO_ENABLED', value)).toEqual({
+				issues: [{ message: 'RHEMON_STUDIO_ENABLED must be true or false.' }]
+			});
+		}
+	);
 });

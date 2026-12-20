@@ -1,5 +1,6 @@
 <!-- SPDX-License-Identifier: AGPL-3.0-only -->
 <script lang="ts">
+	import { RHEMON_STUDIO_ENABLED } from '$app/env/public';
 	import PageLayout from '#lib/components/layout/PageLayout.svelte';
 	import { resolveArticlePath, resolveHistoryPath } from '#lib/features/articles/address.ts';
 	import ArticleHead from '#lib/features/articles/ArticleHead.svelte';
@@ -15,7 +16,6 @@
 	import { describeArticle } from '#lib/features/articles/metadata.ts';
 	import MissingLanguageNotice from '#lib/features/articles/MissingLanguageNotice.svelte';
 	import ProfileLink from '#lib/features/profiles/ProfileLink.svelte';
-	import { isStudioAvailable } from '#lib/features/studio/availability.ts';
 	import InlineMessage from '#lib/i18n/InlineMessage.svelte';
 	import { m } from '#lib/paraglide/messages.js';
 	import { getLocale } from '#lib/paraglide/runtime.js';
@@ -36,7 +36,7 @@
 	const missesLocale = $derived(
 		data.versions !== null && findInterfaceVersion(versions, locale) === undefined
 	);
-	const translatable = isStudioAvailable();
+	const translatable = RHEMON_STUDIO_ENABLED;
 	const alternates = $derived(
 		(data.versions ?? []).map((version) => ({
 			language: version.language,

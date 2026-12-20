@@ -3,12 +3,16 @@
 import type { RequestEvent } from '@sveltejs/kit';
 import type { Handle, HandleFetch } from '@sveltejs/kit/hooks';
 import { RHEMON_API_URL } from '$app/env/private';
+import { RHEMON_STUDIO_ENABLED } from '$app/env/public';
+import { isStudioPath } from '#lib/features/studio/studio-route.ts';
 import { findPathLocale } from '#lib/i18n/path-locale.ts';
-import { cookieName, getTextDirection } from '#lib/paraglide/runtime.js';
+import { m } from '#lib/paraglide/messages.js';
+import { cookieName, getTextDirection, type Locale } from '#lib/paraglide/runtime.js';
 import { paraglideMiddleware } from '#lib/paraglide/server.js';
 
 const LANGUAGE_PLACEHOLDER = '%rhemon.lang%';
 const TEXT_DIRECTION_PLACEHOLDER = '%rhemon.dir%';
+const NOSCRIPT_PLACEHOLDER = '%rhemon.noscript%';
 const API_PATH_PREFIX = '/api/';
 const PUBLIC_API_METHODS: ReadonlySet<string> = new Set(['GET', 'HEAD']);
 const UPSTREAM_TIMEOUT = { status: 504, code: 'upstream_timeout' };
@@ -18,16 +22,32 @@ const MAX_UPSTREAM_RESPONSE_BYTES = 16 * 1024 * 1024;
 const retainedAbortChains = new Set<readonly Request[]>();
 const SERIALIZED_API_HEADERS: ReadonlySet<string> = new Set(['content-type', 'retry-after']);
 
-export const handle: Handle = ({ event, resolve }) =>
-	paraglideMiddleware(createLocaleRequest(event), ({ locale }) =>
+export const handle: Handle = async ({ event, resolve }) => {
+	const studio = isStudioPath(event.url.pathname);
+	const response = await paraglideMiddleware(createLocaleRequest(event), ({ locale }) =>
 		resolve(event, {
 			filterSerializedResponseHeaders: (name) => SERIALIZED_API_HEADERS.has(name),
 			transformPageChunk: ({ html }) =>
 				html
 					.replace(LANGUAGE_PLACEHOLDER, locale)
 					.replace(TEXT_DIRECTION_PLACEHOLDER, getTextDirection(locale))
+					.replace(NOSCRIPT_PLACEHOLDER, () =>
+						studio ? describeStudioScriptRequirement(locale) : ''
+					)
 		})
 	);
+	if (studio) response.headers.set('x-robots-tag', 'noindex');
+	return response;
+};
+
+function escapeHtml(text: string): string {
+	return text.replaceAll('&', '&amp;').replaceAll('<', '&lt;').replaceAll('>', '&gt;');
+}
+
+function describeStudioScriptRequirement(locale: Locale): string {
+	if (!RHEMON_STUDIO_ENABLED) return '';
+	return `<noscript><p>${escapeHtml(m.noscript_studio({}, { locale }))}</p></noscript>`;
+}
 
 function createLocaleRequest({ request, url }: RequestEvent): Request {
 	const pathLocale = findPathLocale(url.pathname);

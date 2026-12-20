@@ -26,6 +26,12 @@ function createPageUrlParser(name: string): (value: string | undefined) => strin
 	};
 }
 
+function parseStudioSwitch(value: string | undefined): boolean {
+	if (value === undefined || value === '' || value === 'false') return false;
+	if (value === 'true') return true;
+	throw new Error('RHEMON_STUDIO_ENABLED must be true or false.');
+}
+
 function rejectRenamedVariable(value: string | undefined): void {
 	if (value !== undefined) {
 		throw new Error('ESCARP_API_URL is now called RHEMON_API_URL. Rename the variable.');
@@ -51,6 +57,12 @@ export const variables = defineEnvVars({
 		schema: createPageUrlParser('RHEMON_LEGAL_NOTICE_URL'),
 		public: true,
 		description: 'Legal notice of this instance. Without it, the footer shows no such link.'
+	},
+	RHEMON_STUDIO_ENABLED: {
+		schema: parseStudioSwitch,
+		public: true,
+		description:
+			'Enables Studio, the article editor, only when set to true. Without a value it stays off.'
 	},
 	ESCARP_API_URL: {
 		schema: rejectRenamedVariable,
