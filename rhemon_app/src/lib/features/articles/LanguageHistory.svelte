@@ -1,9 +1,9 @@
 <!-- SPDX-License-Identifier: AGPL-3.0-only -->
 <script lang="ts">
-	import { resolve } from '$app/paths';
 	import { formatLanguageName } from '#lib/features/documents/language-name.ts';
 	import InlineMessage from '#lib/i18n/InlineMessage.svelte';
 	import { m } from '#lib/paraglide/messages.js';
+	import { resolveLanguageHistoryPath, type ArticleAddress } from './address.ts';
 	import type { LanguageChange, LanguageChangePage } from './api.ts';
 	import { formatRevisionTimestamp } from './format.ts';
 	import HistoryEntryLine from './HistoryEntryLine.svelte';
@@ -11,12 +11,12 @@
 	import HistoryPagination from './HistoryPagination.svelte';
 
 	interface Props {
-		slug: string;
+		address: ArticleAddress;
 		page: LanguageChangePage;
 		isFirstPage: boolean;
 	}
 
-	let { slug, page, isFirstPage }: Props = $props();
+	let { address, page, isFirstPage }: Props = $props();
 </script>
 
 <HistoryList
@@ -48,17 +48,10 @@
 {#if !isFirstPage || page.nextCursor}
 	<HistoryPagination label={m.language_history_pages()}>
 		{#if !isFirstPage}
-			<a href={resolve('/articles/[slug]/history/language', { slug })}>{m.language_newest()}</a>
+			<a href={resolveLanguageHistoryPath(address)}>{m.language_newest()}</a>
 		{/if}
 		{#if page.nextCursor}
-			<a
-				href={resolve(
-					`/articles/[slug]/history/language?cursor=${encodeURIComponent(page.nextCursor)}`,
-					{ slug }
-				)}
-			>
-				{m.language_older()}
-			</a>
+			<a href={resolveLanguageHistoryPath(address, page.nextCursor)}>{m.language_older()}</a>
 		{/if}
 	</HistoryPagination>
 {/if}

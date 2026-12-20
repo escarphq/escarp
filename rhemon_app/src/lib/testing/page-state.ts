@@ -5,7 +5,7 @@ export const page = {
 	error: null,
 	form: null,
 	params: {},
-	route: { id: '/articles/[slug]' },
+	route: { id: '/articles/[[language=content_language]]/[slug]' },
 	state: {},
 	status: 200,
 	url: new URL('https://rhemon.example/articles/overhanging-shapes')

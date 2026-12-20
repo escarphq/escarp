@@ -4,6 +4,11 @@
 	import { goto } from '$app/navigation';
 	import { resolve } from '$app/paths';
 	import type { ApiFailure } from '#lib/api/client.ts';
+	import {
+		createArticleReference,
+		resolveArticlePath,
+		resolveRevisionPath
+	} from '#lib/features/articles/address.ts';
 	import { loadCurrentArticle, type PublishedArticle } from '#lib/features/articles/api.ts';
 	import type { Publication } from '#lib/features/drafts/api.ts';
 	import { hasCode } from '../drafts/failures.ts';
@@ -136,10 +141,10 @@
 		void goto(resolve('/studio/[slug]', { slug: article.slug }), { refreshAll: true });
 	}
 
-	async function viewArticle({ slug }: PublishedArticle) {
+	async function viewArticle(article: PublishedArticle) {
 		busy = true;
-		await loadCurrentArticle(fetch, slug);
-		await goto(resolve('/articles/[slug]', { slug }));
+		await loadCurrentArticle(fetch, createArticleReference(article));
+		await goto(resolveArticlePath(article));
 	}
 </script>
 
@@ -194,10 +199,10 @@
 					</p>
 					<p>
 						<a
-							href={resolve('/articles/[slug]/revisions/[revision]', {
-								slug: session.articleReference ?? '',
-								revision: view.headRevisionId
-							})}
+							href={resolveRevisionPath(
+								{ slug: session.articleReference ?? '' },
+								view.headRevisionId
+							)}
 							target="_blank"
 						>
 							Read the current revision

@@ -37,6 +37,13 @@ describe('ArticleList', () => {
 		expect(html).not.toContain('/@');
 	});
 
+	it.each([
+		['en', '/articles/en/granite'],
+		['', '/articles/granite']
+	])('links to the address in the language %j', (language, path) => {
+		expect(renderEntry({ ...ENTRY, language })).toContain(`href="${path}"`);
+	});
+
 	it('marks titles and summaries with the language of their article', () => {
 		const revision = { ...ENTRY.revision, summary: 'Summary' };
 		const german = { ...ENTRY, id: 'german', language: 'de', title: 'Granit', revision };

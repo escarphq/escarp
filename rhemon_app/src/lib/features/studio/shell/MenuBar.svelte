@@ -9,6 +9,7 @@
 	import { goto } from '$app/navigation';
 	import { resolve } from '$app/paths';
 	import brandMark from '#lib/assets/favicon.svg';
+	import { resolveArticlePath } from '#lib/features/articles/address.ts';
 	import type { Breakpoint } from '#lib/features/documents/types.ts';
 	import { getStudioSession } from '../session/studio-session.svelte.ts';
 	import { tooltip } from '../ui/tooltip.ts';
@@ -35,7 +36,7 @@
 			}
 			const slug = session.articleReference;
 			if (slug === undefined) return undefined;
-			return () => void window.open(resolve('/articles/[slug]', { slug }), '_blank', 'noopener');
+			return () => void window.open(resolveArticlePath({ slug }), '_blank', 'noopener');
 		},
 		exitStudio: () => {
 			if (session.profile) {
@@ -44,7 +45,7 @@
 				return;
 			}
 			const slug = session.articleReference;
-			void goto(slug === undefined ? resolve('/') : resolve('/articles/[slug]', { slug }));
+			void goto(slug === undefined ? resolve('/') : resolveArticlePath({ slug }));
 		}
 	});
 

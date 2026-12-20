@@ -1,6 +1,6 @@
 <!-- SPDX-License-Identifier: AGPL-3.0-only -->
 <script lang="ts">
-	import { resolve } from '$app/paths';
+	import { resolveArticlePath } from '#lib/features/articles/address.ts';
 	import { formatRevisionDate, formatRevisionTimestamp } from '#lib/features/articles/format.ts';
 	import { getContentDirection } from '#lib/features/documents/content-language.ts';
 	import InlineMessage from '#lib/i18n/InlineMessage.svelte';
@@ -19,7 +19,7 @@
 		{@const direction = getContentDirection(language)}
 		<li>
 			<h3 lang={language} dir={direction}>
-				<a href={resolve('/articles/[slug]', { slug })}>{title}</a>
+				<a href={resolveArticlePath({ language, slug })}>{title}</a>
 			</h3>
 			{#if excerpt.length > 0}
 				<p class="excerpt" lang={language} dir={direction}>
