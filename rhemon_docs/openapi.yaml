@@ -1436,8 +1436,6 @@ paths:
             application/json:
               schema:
                 $ref: "#/components/schemas/Error"
-        "413":
-          $ref: "#/components/responses/PayloadTooLarge"
         "429":
           $ref: "#/components/responses/AccountRateLimited"
   /api/v1/articles/{article}/language-changes:
@@ -1529,8 +1527,9 @@ paths:
 
         The search index is updated shortly after an article is published.
         Until then the search omits that article, also when only a new
-        revision of it was published or its language changed, so results never
-        show outdated content.
+        revision of it was published or its language changed, so the search
+        never finds outdated content. Caches may keep a response for up to 60
+        seconds.
       tags: [articles]
       parameters:
         - name: q

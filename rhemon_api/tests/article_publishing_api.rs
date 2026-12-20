@@ -613,20 +613,21 @@ async fn rejects_languages_in_revisions(pool: PgPool) {
     let jane = app.sign_in("jane").await;
     let created = app.create_article(&jane, "rhemon").await;
 
-    let response = app
-        .post(
-            "/api/v1/articles/rhemon/revisions",
-            &jane,
-            &json!({
-                "base_revision_id": created.body["revision"]["id"],
-                "language": "de",
-                "document": document("Rhemon", "Second version.")
-            }),
-        )
-        .await;
-
-    assert_eq!(response.status, StatusCode::BAD_REQUEST);
-    assert_eq!(response.error_code(), "invalid_request_body");
+    for language in [json!("de"), json!("und"), Value::Null] {
+        let response = app
+            .post(
+                "/api/v1/articles/rhemon/revisions",
+                &jane,
+                &json!({
+                    "base_revision_id": created.body["revision"]["id"],
+                    "language": language,
+                    "document": document("Rhemon", "Second version.")
+                }),
+            )
+            .await;
+        assert_eq!(response.status, StatusCode::BAD_REQUEST, "{language}");
+        assert_eq!(response.error_code(), "invalid_request_body");
+    }
     let current = app.get("/api/v1/articles/rhemon").await;
     assert_eq!(current.body, created.body);
 }
