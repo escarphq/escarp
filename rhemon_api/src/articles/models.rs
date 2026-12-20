@@ -76,13 +76,13 @@ impl ArticleLookup {
         Some(Self::Address { language, slug })
     }
 
-    pub(super) fn is_earlier_address(&self, language: ContentLanguage, slug: &str) -> bool {
+    pub(super) fn is_address(&self, language: ContentLanguage, slug: &str) -> bool {
         match self {
             Self::Id(_) => false,
             Self::Address {
                 language: requested_language,
                 slug: requested_slug,
-            } => *requested_language != language || requested_slug.as_str() != slug,
+            } => *requested_language == language && requested_slug.as_str() == slug,
         }
     }
 }
@@ -243,20 +243,20 @@ mod tests {
     }
 
     #[test]
-    fn recognizes_earlier_addresses() {
+    fn recognizes_only_the_current_address() {
         let german = ContentLanguage::parse("de").unwrap();
-        for (input, earlier) in [
-            ("de:rhemon", false),
-            ("rhemon", true),
-            ("en:rhemon", true),
-            ("de:escarp", true),
+        for (input, current) in [
+            ("de:rhemon", true),
+            ("rhemon", false),
+            ("en:rhemon", false),
+            ("de:other", false),
             (&Uuid::now_v7().to_string(), false),
         ] {
             assert_eq!(
                 ArticleLookup::parse(input)
                     .unwrap()
-                    .is_earlier_address(german, "rhemon"),
-                earlier,
+                    .is_address(german, "rhemon"),
+                current,
                 "{input}"
             );
         }
