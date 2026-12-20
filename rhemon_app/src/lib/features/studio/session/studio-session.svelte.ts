@@ -39,6 +39,7 @@ import { StudioMedia } from '../media/studio-media.svelte.ts';
 import type { TextEditor } from '../text/text-editor.svelte.ts';
 import { PublishedAddress } from './published-address.svelte.ts';
 import { createStudioCommands } from './studio-commands.ts';
+import { readSingleKeyShortcuts, storeSingleKeyShortcuts } from './studio-preferences.ts';
 import {
 	readStoredTheme,
 	storeTheme,
@@ -130,6 +131,8 @@ export class StudioSession {
 	tool = $state<ToolId>('select');
 	themePreference = $state<StudioThemePreference>('system');
 	readonly #colorScheme = new SystemColorScheme();
+	singleKeyShortcuts = $state(true);
+	canvasElement: HTMLElement | undefined;
 	panels = $state<PanelLayout>({
 		leftOpen: true,
 		leftWidth: PANEL_WIDTH_LIMITS.left.initial,
@@ -212,7 +215,11 @@ export class StudioSession {
 		this.commands = new CommandRegistry(
 			[...createCanvasCommands(this.editor), ...createStudioCommands(this)],
 			this.apple,
-			() => this.interaction.gesturing
+			() => this.interaction.gesturing,
+			{
+				isCharacterShortcutEnabled: () => this.singleKeyShortcuts,
+				restoreFocus: () => void this.restoreLostFocus()
+			}
 		);
 	}
 
@@ -272,6 +279,25 @@ export class StudioSession {
 	setTheme(preference: StudioThemePreference) {
 		this.themePreference = preference;
 		storeTheme(preference);
+	}
+
+	restorePreferences() {
+		this.singleKeyShortcuts = readSingleKeyShortcuts();
+	}
+
+	setSingleKeyShortcuts(enabled: boolean) {
+		this.singleKeyShortcuts = enabled;
+		storeSingleKeyShortcuts(enabled);
+	}
+
+	focusCanvas() {
+		this.canvasElement?.focus({ preventScroll: true });
+	}
+
+	async restoreLostFocus() {
+		await tick();
+		const active = document.activeElement;
+		if (active === null || active === document.body) this.focusCanvas();
 	}
 
 	toolUnavailableReason(id: ToolId): string | undefined {
@@ -358,6 +384,7 @@ export class StudioSession {
 		const id = insertFigure(editor, media, this.#findInsertionSpot(screen), generateUuidV7);
 		if (id === undefined) return;
 		editor.selection.replace([id]);
+		void this.restoreLostFocus();
 		void tick().then(() => requestAnimationFrame(() => revealNodes(editor, [id])));
 	}
 

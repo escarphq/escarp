@@ -124,6 +124,11 @@
 	});
 
 	$effect(() => {
+		session.canvasElement = element;
+		return () => (session.canvasElement = undefined);
+	});
+
+	$effect(() => {
 		const target = element;
 		if (!target) return;
 		const onWheel = (event: WheelEvent) => interaction.wheel(event, target);
@@ -310,6 +315,7 @@
 			/>
 		{/each}
 	{/if}
+	<!-- svelte-ignore a11y_no_noninteractive_tabindex -->
 	<div
 		bind:this={element}
 		bind:clientWidth={editor.viewport.width}
@@ -327,6 +333,7 @@
 		style:--dot-x="{editor.viewport.x}px"
 		style:--dot-y="{editor.viewport.y}px"
 		role="application"
+		tabindex="0"
 		aria-label="Canvas"
 		aria-describedby={descriptionId}
 		onpointerdown={handlePointerDown}

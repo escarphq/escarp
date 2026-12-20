@@ -94,7 +94,7 @@
 
 <footer class="status-bar">
 	<span class="item selection">{selectionText}</span>
-	<span class={['item', 'hint', { informative: hint.informative }]}>{hint.text}</span>
+	<span class={['item', 'hint', { informative: hint.informative }]} role="status">{hint.text}</span>
 	<div class="trailing">
 		<ChecksButton />
 		<span class="item">{dimensions}</span>

@@ -103,6 +103,78 @@ describe('CommandRegistry', () => {
 		expect(runs).toEqual(['zoom', 'undo']);
 	});
 
+	it('switches off character shortcuts but keeps those with Ctrl, Cmd or Alt', () => {
+		let enabled = false;
+		const registry = new CommandRegistry(
+			[
+				{
+					id: 'tool-rectangle',
+					label: 'Rectangle',
+					shortcuts: [{ key: 'r' }],
+					isAvailable: () => true,
+					run: () => {}
+				},
+				{
+					id: 'panel-layers',
+					label: 'Layers',
+					shortcuts: [{ key: '1', alt: true }],
+					isAvailable: () => true,
+					run: () => {}
+				},
+				{
+					id: 'nudge-left',
+					label: 'Nudge left',
+					shortcuts: [{ key: 'arrowleft' }],
+					isAvailable: () => true,
+					run: () => {}
+				},
+				{
+					id: 'save',
+					label: 'Save',
+					shortcuts: [{ key: 's', mod: true }],
+					isAvailable: () => true,
+					run: () => {}
+				}
+			],
+			false,
+			() => false,
+			{ isCharacterShortcutEnabled: () => enabled }
+		);
+
+		expect(registry.findByKeystroke(stroke('r'))).toBeUndefined();
+		expect(registry.shortcut('tool-rectangle')).toBeUndefined();
+		expect(registry.findByKeystroke(stroke('1', { altKey: true }))?.id).toBe('panel-layers');
+		expect(registry.findByKeystroke(stroke('ArrowLeft'))?.id).toBe('nudge-left');
+		expect(registry.findByKeystroke(stroke('s', { ctrlKey: true }))?.id).toBe('save');
+
+		enabled = true;
+		expect(registry.findByKeystroke(stroke('r'))?.id).toBe('tool-rectangle');
+		expect(registry.shortcut('tool-rectangle')).toBe('R');
+	});
+
+	it('restores focus after commands that ask for it', () => {
+		let restored = 0;
+		const registry = new CommandRegistry(
+			[
+				{
+					id: 'delete',
+					label: 'Delete',
+					restoresFocus: true,
+					isAvailable: () => true,
+					run: () => {}
+				},
+				{ id: 'zoom', label: 'Zoom', isAvailable: () => true, run: () => {} }
+			],
+			false,
+			() => false,
+			{ restoreFocus: () => (restored += 1) }
+		);
+
+		registry.run('zoom');
+		registry.run('delete');
+		expect(restored).toBe(1);
+	});
+
 	it('formats shortcuts for both platforms', () => {
 		const redo = { key: 'z', mod: true, shift: true };
 

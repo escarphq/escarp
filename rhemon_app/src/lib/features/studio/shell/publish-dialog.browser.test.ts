@@ -112,6 +112,32 @@ describe('publishing a new article', () => {
 	});
 });
 
+describe('publish dialog accessibility', () => {
+	it('says next to the button that publishing is public immediately', async () => {
+		await expect
+			.element(publish)
+			.toHaveAccessibleDescription(
+				'Publishing makes this article public immediately. Everyone can read it.'
+			);
+	});
+
+	it('announces and focuses the result of publishing', async () => {
+		await address.fill('basalt');
+		await language.selectOptions('de');
+		await publish.click();
+		const published = page.getByRole('status').filter({ hasText: 'is published' });
+		await expect.element(published).toHaveFocus();
+	});
+
+	it('moves focus to the problem when the server rejects the document', async () => {
+		server.interrupt('publish', failWith(400, 'invalid_text'));
+		await address.fill('basalt');
+		await language.selectOptions('de');
+		await publish.click();
+		await expect.element(page.getByRole('alert')).toHaveFocus();
+	});
+});
+
 describe('publishing a translation', () => {
 	const EXISTING_GERMAN_ARTICLE = 'article-9';
 

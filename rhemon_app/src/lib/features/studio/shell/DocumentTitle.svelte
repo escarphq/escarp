@@ -26,8 +26,11 @@
 		: { label: 'Article', icon: FileText };
 	const decisionNeeded = $derived(session.sync.status.kind === 'paused');
 	const announcement = $derived(
-		status.tone === 'attention' && session.sync.status.kind !== 'pending' ? status.label : ''
+		status.tone === 'attention' && session.sync.status.kind !== 'pending'
+			? `${status.label}. ${status.detail}`
+			: ''
 	);
+	const detailId = $props.id();
 
 	function commit() {
 		if (draft === undefined) return;
@@ -74,14 +77,18 @@
 			{status.label}
 		</button>
 	{:else}
+		<!-- svelte-ignore a11y_no_noninteractive_tabindex -->
 		<span
 			class={['status', status.tone]}
+			tabindex={status.tone === 'attention' ? 0 : undefined}
+			aria-describedby={detailId}
 			{@attach tooltip({ label: status.label, detail: status.detail })}
 		>
 			<status.icon class="studio-icon" aria-hidden="true" />
 			{status.label}
 		</span>
 	{/if}
+	<span id={detailId} class="visually-hidden">{status.detail}</span>
 	<span class="visually-hidden" role="status">{announcement}</span>
 </div>
 

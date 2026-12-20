@@ -2,6 +2,7 @@
 
 import type { ApiFailure } from '#lib/api/client.ts';
 import { describeRetryDelay } from '#lib/features/auth/failures.ts';
+import { describeConnectionProblem, describeUnreachable } from '../connection-messages.ts';
 import { ATTRIBUTION_LIMITS, type AttributionField } from '#lib/features/media/library-api.ts';
 import type { AccessState } from './media-access.svelte.ts';
 import { describeFailedProcessing, formatByteSize } from './media-state.ts';
@@ -12,8 +13,8 @@ const MESSAGES: Readonly<Record<string, string>> = {
 	other_account: 'You are signed in with a different account than the one that owns this draft.',
 	unsupported_media_type: 'The file is not a JPEG, PNG or WebP image.',
 	request_body_too_large: 'The file is larger than this Rhemon instance accepts.',
-	upload_incomplete: 'The upload was interrupted.',
-	request_timeout: 'The upload took too long.',
+	upload_incomplete: 'The upload was interrupted. Try again.',
+	request_timeout: 'The upload took too long. Try again, or use a smaller image.',
 	media_released:
 		'The image is already released, so its details cannot change. Withdraw the release first.',
 	media_published: 'The image is already published, so this is no longer possible.',
@@ -62,13 +63,18 @@ function describeQuota(failure: ApiFailure): string {
 }
 
 export function describeMediaFailure(failure: ApiFailure): string {
-	if (failure.kind === 'unreachable') return 'Rhemon could not be reached.';
+	if (failure.kind === 'unreachable') return describeUnreachable();
+	const connectionProblem = describeConnectionProblem(failure);
 	const { code, retryAfterSeconds } = failure;
 	if (code === 'media_quota_exceeded') return describeQuota(failure);
 	if (code === 'rate_limited' || code === 'service_busy') {
 		return `Rhemon is busy right now. Try again ${describeRetryDelay(retryAfterSeconds)}.`;
 	}
-	return MESSAGES[code] ?? `Rhemon reported a problem (${code.replaceAll('_', ' ')}).`;
+	return (
+		MESSAGES[code] ??
+		connectionProblem ??
+		`Rhemon reported a problem (${code.replaceAll('_', ' ')}).`
+	);
 }
 
 export function describeUploadProblem(problem: UploadProblem): string {

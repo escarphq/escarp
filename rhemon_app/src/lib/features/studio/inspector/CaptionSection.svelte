@@ -29,6 +29,7 @@
 		<button
 			type="button"
 			class={['caption', { empty }]}
+			data-caption-trigger
 			aria-label={empty ? 'Add caption' : 'Edit caption'}
 			disabled={editor.readerPreview}
 			onclick={() => session.startTextEdit(id)}

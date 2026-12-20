@@ -46,7 +46,8 @@ function labelCitations(editor: CanvasEditor): CitationLabeler {
 export function openTextEditor(
 	session: StudioSession,
 	request: TextEditRequest,
-	mount: HTMLElement
+	mount: HTMLElement,
+	returnFocus: () => void
 ): TextEditor | undefined {
 	const { editor } = session;
 	const target = readTarget(editor.document.nodes[request.id]);
@@ -65,7 +66,10 @@ export function openTextEditor(
 			session.textNotice = describeDocumentLimitProblem(problem);
 		},
 		onChange: () => session.sync.changed(),
-		onFinish: () => session.finishTextEdit()
+		onFinish: () => {
+			session.finishTextEdit();
+			returnFocus();
+		}
 	});
 	session.attachTextEditor(textEditor);
 	textEditor.focusAt(target.kind === 'caption' ? undefined : request.point);

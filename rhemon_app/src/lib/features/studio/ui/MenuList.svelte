@@ -123,6 +123,7 @@
 			Enter: () => activate(activeIndex),
 			' ': () => activate(activeIndex),
 			Escape: () => onclose('escape'),
+			Tab: () => onclose('escape'),
 			ArrowRight: () => {
 				if (entries[activeIndex]?.kind === 'submenu') void openSubmenuAt(activeIndex, true);
 				else onnavigate?.(1);

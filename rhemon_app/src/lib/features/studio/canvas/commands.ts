@@ -93,6 +93,7 @@ export function createCanvasCommands(editor: CanvasEditor): Command[] {
 		{
 			id: 'delete',
 			changesDocument: true,
+			restoresFocus: true,
 			label: 'Delete',
 			shortcuts: [{ key: 'delete' }, { key: 'backspace' }],
 			isAvailable: () => editor.editable && listDeletableIds(editor).length > 0,
@@ -167,24 +168,21 @@ export function createCanvasCommands(editor: CanvasEditor): Command[] {
 		{
 			id: 'zoom-in',
 			label: 'Zoom in',
-			shortcuts: [
-				{ key: '=', mod: true },
-				{ key: '+', mod: true }
-			],
+			shortcuts: [{ key: '+' }, { key: '+', shift: true }, { key: '=' }],
 			isAvailable: () => true,
 			run: () => viewport.zoomBy(ZOOM_STEP)
 		},
 		{
 			id: 'zoom-out',
 			label: 'Zoom out',
-			shortcuts: [{ key: '-', mod: true }],
+			shortcuts: [{ key: '-' }],
 			isAvailable: () => true,
 			run: () => viewport.zoomBy(1 / ZOOM_STEP)
 		},
 		{
 			id: 'zoom-to-fit',
 			label: 'Zoom to fit',
-			shortcuts: [{ key: '0', mod: true }],
+			shortcuts: [{ key: '1', code: 'Digit1', shift: true }],
 			isAvailable: () => editor.measurement.height > 0,
 			run: () => viewport.fit(stageSize())
 		},

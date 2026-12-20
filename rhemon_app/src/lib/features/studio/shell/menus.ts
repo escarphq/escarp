@@ -157,7 +157,9 @@ export function createMenus(session: StudioSession, navigation: MenuNavigation):
 					label: 'Theme',
 					entries: [entry('theme-system'), entry('theme-dark'), entry('theme-light')]
 				},
-				entry('toggle-artboard-theme')
+				entry('toggle-artboard-theme'),
+				separator('view-5'),
+				entry('toggle-single-key-shortcuts')
 			]
 		},
 		{

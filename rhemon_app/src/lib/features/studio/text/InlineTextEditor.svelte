@@ -55,7 +55,7 @@
 		mount.className = `${original.className} ${TEXT_EDITOR_CLASS}`;
 		original.after(mount);
 		original.style.display = 'none';
-		const created = openTextEditor(session, request, mount);
+		const created = openTextEditor(session, request, mount, () => session.focusCanvas());
 		textEditor = created;
 		mount.addEventListener('focusout', handleFocusOut);
 		if (!created) session.finishTextEdit();

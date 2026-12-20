@@ -140,6 +140,13 @@ function createViewCommands(session: StudioSession): Command[] {
 			run: () => session.setTheme(theme)
 		})),
 		{
+			id: 'toggle-single-key-shortcuts',
+			label: 'Single-key shortcuts',
+			isAvailable: () => true,
+			isActive: () => session.singleKeyShortcuts,
+			run: () => session.setSingleKeyShortcuts(!session.singleKeyShortcuts)
+		},
+		{
 			id: 'toggle-artboard-theme',
 			label: 'Dark artboard',
 			isAvailable: () => true,

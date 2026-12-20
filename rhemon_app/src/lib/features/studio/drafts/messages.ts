@@ -4,6 +4,7 @@ import type { ApiFailure } from '#lib/api/client.ts';
 import { describeRetryDelay } from '#lib/features/auth/failures.ts';
 import type { ArticleDocument, NodeId } from '#lib/features/documents/types.ts';
 import type { DraftDiagnostic } from '#lib/features/drafts/api.ts';
+import { describeConnectionProblem, describeUnreachable } from '../connection-messages.ts';
 import type { SyncPause } from './draft-sync.svelte.ts';
 import { readDetail } from './failures.ts';
 
@@ -116,12 +117,16 @@ export function isDocumentProblem(failure: ApiFailure): boolean {
 }
 
 export function describeFailure(failure: ApiFailure): string {
-	if (failure.kind === 'unreachable') return 'Rhemon could not be reached.';
+	if (failure.kind === 'unreachable') return describeUnreachable();
+	const connectionProblem = describeConnectionProblem(failure);
 	const { code, status, retryAfterSeconds } = failure;
+	if (code === 'service_busy') {
+		return 'Rhemon is handling a lot of requests right now. Try again in a moment.';
+	}
+	if (connectionProblem) return connectionProblem;
 	if (code === 'rate_limited') {
 		return `You reached a limit for saving or publishing. Try again ${describeRetryDelay(retryAfterSeconds)}.`;
 	}
-	if (code === 'service_busy') return 'Rhemon is handling a lot of requests right now.';
 	if (code === 'draft_quota_exceeded') return describeQuota(failure);
 	if (status === PAYLOAD_TOO_LARGE) return 'The document is too large to be saved.';
 	return (

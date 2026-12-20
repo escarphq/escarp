@@ -28,7 +28,10 @@
 	const { commands, drawing, interaction } = session;
 	const elementCount = $derived(Object.keys(session.editor.store.committedDocument.nodes).length);
 
-	onMount(() => session.restoreTheme());
+	onMount(() => {
+		session.restoreTheme();
+		session.restorePreferences();
+	});
 
 	function handleKeydown(event: KeyboardEvent) {
 		if (event.defaultPrevented || document.querySelector('dialog[open]')) return;

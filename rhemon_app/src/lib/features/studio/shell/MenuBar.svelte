@@ -59,6 +59,7 @@
 	let anchor = $state({ x: 0, y: 0 });
 	let focusFirst = $state(false);
 	let menubar: HTMLElement | undefined = $state();
+	let tabStopId = $state(menus[0].id);
 
 	const openMenu = $derived(menus.find((menu) => menu.id === openMenuId));
 
@@ -92,17 +93,30 @@
 		close(false);
 	}
 
+	function focusTrigger(id: string) {
+		menubar?.querySelector<HTMLElement>(`[data-menu-id="${id}"]`)?.focus();
+	}
+
 	function handleTriggerKeydown(event: KeyboardEvent, id: string) {
-		if (event.key === 'ArrowDown' || event.key === 'Enter' || event.key === ' ') {
-			event.preventDefault();
-			open(id, true);
-		} else if (event.key === 'ArrowRight' || event.key === 'ArrowLeft') {
-			event.preventDefault();
-			const index = menus.findIndex((menu) => menu.id === id);
-			const step = event.key === 'ArrowRight' ? 1 : -1;
-			const next = menus[(index + step + menus.length) % menus.length];
-			menubar?.querySelector<HTMLElement>(`[data-menu-id="${next.id}"]`)?.focus();
-		}
+		const index = menus.findIndex((menu) => menu.id === id);
+		const moveTo = (target: number) => {
+			const next = menus[(target + menus.length) % menus.length];
+			if (openMenuId === undefined) focusTrigger(next.id);
+			else open(next.id, true);
+		};
+		const handlers: Record<string, () => void> = {
+			ArrowDown: () => open(id, true),
+			Enter: () => open(id, true),
+			' ': () => open(id, true),
+			ArrowRight: () => moveTo(index + 1),
+			ArrowLeft: () => moveTo(index - 1),
+			Home: () => moveTo(0),
+			End: () => moveTo(menus.length - 1)
+		};
+		const handler = handlers[event.key];
+		if (!handler) return;
+		event.preventDefault();
+		handler();
 	}
 </script>
 
@@ -124,7 +138,9 @@
 						role="menuitem"
 						aria-haspopup="menu"
 						aria-expanded={openMenuId === menu.id}
+						tabindex={tabStopId === menu.id ? 0 : -1}
 						data-menu-id={menu.id}
+						onfocus={() => (tabStopId = menu.id)}
 						onpointerdown={(event) => {
 							if (event.button !== 0) return;
 							event.preventDefault();

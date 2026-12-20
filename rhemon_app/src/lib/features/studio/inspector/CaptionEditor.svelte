@@ -1,6 +1,6 @@
 <!-- SPDX-License-Identifier: AGPL-3.0-only -->
 <script lang="ts">
-	import { onMount } from 'svelte';
+	import { onMount, tick } from 'svelte';
 	import type { TextEditRequest } from '../canvas/canvas-editor.svelte.ts';
 	import { getStudioSession } from '../session/studio-session.svelte.ts';
 	import FormatBar from '../text/FormatBar.svelte';
@@ -19,6 +19,11 @@
 	let mount: HTMLElement | undefined = $state();
 	let textEditor = $state.raw<TextEditor | undefined>();
 
+	async function focusCaptionTrigger() {
+		await tick();
+		document.querySelector<HTMLElement>('[data-caption-trigger]')?.focus();
+	}
+
 	const handleFocusOut = finishWhenFocusLeaves(
 		session,
 		(target) => host?.contains(target) ?? false
@@ -26,7 +31,7 @@
 
 	onMount(() => {
 		if (!mount) return;
-		const created = openTextEditor(session, request, mount);
+		const created = openTextEditor(session, request, mount, () => void focusCaptionTrigger());
 		textEditor = created;
 		if (!created) session.finishTextEdit();
 		return () => {

@@ -14,6 +14,7 @@ export interface Command {
 	shortcuts?: readonly Shortcut[];
 	whileTyping?: boolean;
 	changesDocument?: boolean;
+	restoresFocus?: boolean;
 	isAvailable: () => boolean;
 	unavailableReason?: () => string | undefined;
 	isActive?: () => boolean;
@@ -55,6 +56,10 @@ export function matchesShortcut(stroke: Keystroke, shortcut: Shortcut, apple: bo
 	);
 }
 
+export function isCharacterShortcut(shortcut: Shortcut): boolean {
+	return !shortcut.mod && !shortcut.alt && shortcut.key.length === 1;
+}
+
 export function formatShortcut(shortcut: Shortcut, apple: boolean): string {
 	const parts: string[] = [];
 	if (shortcut.mod) parts.push(apple ? '⌘' : 'Ctrl');
@@ -73,18 +78,51 @@ function pauseDuringGesture(command: Command, isGestureActive: () => boolean): C
 	};
 }
 
+function restoreFocusAfterRun(command: Command, restoreFocus: () => void): Command {
+	return {
+		...command,
+		run: () => {
+			command.run();
+			restoreFocus();
+		}
+	};
+}
+
+export interface CommandRegistryOptions {
+	isCharacterShortcutEnabled?: () => boolean;
+	restoreFocus?: () => void;
+}
+
 export class CommandRegistry {
 	readonly #commands = new Map<string, Command>();
 	readonly #apple: boolean;
+	readonly #isCharacterShortcutEnabled: () => boolean;
 
-	constructor(commands: readonly Command[], apple: boolean, isGestureActive: () => boolean) {
+	constructor(
+		commands: readonly Command[],
+		apple: boolean,
+		isGestureActive: () => boolean,
+		options: CommandRegistryOptions = {}
+	) {
+		const { restoreFocus, isCharacterShortcutEnabled = () => true } = options;
 		for (const command of commands) {
+			const paused = command.changesDocument
+				? pauseDuringGesture(command, isGestureActive)
+				: command;
 			this.#commands.set(
 				command.id,
-				command.changesDocument ? pauseDuringGesture(command, isGestureActive) : command
+				command.restoresFocus && restoreFocus ? restoreFocusAfterRun(paused, restoreFocus) : paused
 			);
 		}
 		this.#apple = apple;
+		this.#isCharacterShortcutEnabled = isCharacterShortcutEnabled;
+	}
+
+	#listActiveShortcuts(command: Command | undefined): readonly Shortcut[] {
+		const enabled = this.#isCharacterShortcutEnabled();
+		return (command?.shortcuts ?? []).filter(
+			(shortcut) => enabled || !isCharacterShortcut(shortcut)
+		);
 	}
 
 	get(id: string): Command | undefined {
@@ -97,20 +135,24 @@ export class CommandRegistry {
 	}
 
 	shortcut(id: string): string | undefined {
-		const shortcut = this.#commands.get(id)?.shortcuts?.[0];
+		const [shortcut] = this.#listActiveShortcuts(this.#commands.get(id));
 		return shortcut ? formatShortcut(shortcut, this.#apple) : undefined;
 	}
 
 	describe(id: string): string {
 		const command = this.#commands.get(id);
 		if (!command) return '';
-		const shortcut = command.shortcuts?.[0];
+		const [shortcut] = this.#listActiveShortcuts(command);
 		return shortcut ? `${command.label} (${formatShortcut(shortcut, this.#apple)})` : command.label;
 	}
 
 	findByKeystroke(stroke: Keystroke): Command | undefined {
 		for (const command of this.#commands.values()) {
-			if (command.shortcuts?.some((shortcut) => matchesShortcut(stroke, shortcut, this.#apple))) {
+			if (
+				this.#listActiveShortcuts(command).some((shortcut) =>
+					matchesShortcut(stroke, shortcut, this.#apple)
+				)
+			) {
 				return command;
 			}
 		}

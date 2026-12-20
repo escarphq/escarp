@@ -1,6 +1,6 @@
 <!-- SPDX-License-Identifier: AGPL-3.0-only -->
 <script lang="ts">
-	import { onMount } from 'svelte';
+	import { onMount, tick, untrack } from 'svelte';
 	import { goto } from '$app/navigation';
 	import { resolve } from '$app/paths';
 	import type { ApiFailure } from '#lib/api/client.ts';
@@ -72,7 +72,26 @@
 				: `The article appears at ${describeArticleUrl(session.language, slug.trim())}`
 	);
 
+	const initialView = untrack(() => view);
+
+	const publicationNoteId = `${formId}-publication-note`;
+	const publicationNote = $derived.by(() => {
+		if (!profile) {
+			return isNew
+				? 'Publishing makes this article public immediately. Everyone can read it.'
+				: 'Publishing makes your changes public immediately. Everyone can read them.';
+		}
+		return profile.published
+			? 'Publishing makes this page public immediately and replaces the current version, which is not kept.'
+			: 'Publishing makes your profile page public immediately. Everyone can see it.';
+	});
+
 	onMount(() => void media.refreshDocument());
+
+	$effect(() => {
+		if (view === initialView || view.kind === 'form') return;
+		void tick().then(() => dialog?.querySelector<HTMLElement>('[data-result]')?.focus());
+	});
 
 	function describeRejected(failure: ApiFailure): View {
 		const problem = describeRejection(session.readCurrentDocument(), failure);
@@ -192,18 +211,22 @@
 >
 	{#if view.kind === 'published'}
 		{#if view.publication.kind === 'article'}
-			<p>
+			<p role="status" tabindex="-1" data-result>
 				“{view.publication.article.title}” is published. Everyone can read it now, and the revision
 				history shows your changes.
 			</p>
 		{:else if view.publication.profile.visibility === 'public'}
-			<p>Your profile page is published. Everyone can see it now.</p>
+			<p role="status" tabindex="-1" data-result>
+				Your profile page is published. Everyone can see it now.
+			</p>
 		{:else}
-			<p>Your profile page was published and has been made private since.</p>
+			<p role="status" tabindex="-1" data-result>
+				Your profile page was published and has been made private since.
+			</p>
 		{/if}
 	{:else}
 		{#if view.kind === 'problems'}
-			<div role="alert" class="notice">
+			<div role="alert" class="notice" tabindex="-1" data-result>
 				<p>The draft is kept, but it cannot be published yet:</p>
 				<ul>
 					{#each view.problems as problem, index (index)}
@@ -218,7 +241,7 @@
 				</ul>
 			</div>
 		{:else if view.kind === 'outdated'}
-			<div role="alert" class="notice">
+			<div role="alert" class="notice" tabindex="-1" data-result>
 				{#if profile}
 					<p>
 						Your profile page was published again after you started this draft. Nothing was
@@ -246,7 +269,7 @@
 				{/if}
 			</div>
 		{:else if view.kind === 'translated'}
-			<div role="alert" class="notice">
+			<div role="alert" class="notice" tabindex="-1" data-result>
 				<p>
 					The article already exists in
 					<a href={resolveArticlePath({ slug: view.articleId })} target="_blank">
@@ -258,12 +281,14 @@
 				</p>
 			</div>
 		{:else if view.kind === 'unconfirmed'}
-			<p role="alert" class="notice">
+			<p role="alert" class="notice" tabindex="-1" data-result>
 				The connection was interrupted, so it is unclear whether the {profile ? 'page' : 'article'} was
 				published. Try again to find out. It is not published twice.
 			</p>
 		{:else if view.kind === 'failed'}
-			<p role="alert" class="notice">Nothing was published. {view.message}</p>
+			<p role="alert" class="notice" tabindex="-1" data-result>
+				Nothing was published. {view.message}
+			</p>
 		{/if}
 		{#if blockers.length > 0}
 			<div role="status" class="notice">
@@ -328,12 +353,7 @@
 					/>
 				{/if}
 			{/if}
-			{#if profile}
-				<p>
-					Everyone can see your profile page after you publish it.
-					{#if profile.published}It replaces the current version, which is not kept.{/if}
-				</p>
-			{:else}
+			{#if !profile}
 				<DialogField
 					label="Summary of your changes"
 					autofocus={!isNew}
@@ -344,6 +364,7 @@
 					bind:value={summary}
 				/>
 			{/if}
+			<p id={publicationNoteId} class="publication-note">{publicationNote}</p>
 		</form>
 	{/if}
 
@@ -372,7 +393,13 @@
 					Replace with my version
 				</ActionButton>
 			{:else}
-				<ActionButton type="submit" form={formId} primary disabled={busy}>
+				<ActionButton
+					type="submit"
+					form={formId}
+					primary
+					disabled={busy}
+					aria-describedby={publicationNoteId}
+				>
 					{busy ? 'Publishing…' : view.kind === 'form' ? 'Publish' : 'Try again'}
 				</ActionButton>
 			{/if}
@@ -392,6 +419,10 @@
 		padding: var(--studio-gap-4) var(--studio-gap-5);
 		border-inline-start: var(--studio-indicator-width) solid var(--studio-warning);
 		background-color: var(--studio-raised);
+	}
+
+	.publication-note {
+		color: var(--studio-text-muted);
 	}
 
 	.notice a {
