@@ -6,7 +6,14 @@ use sqlx::{PgConnection, PgPool};
 use tokio::sync::{Semaphore, SemaphorePermit};
 
 use super::repository::{self, PublishingUsage};
-use crate::{accounts::IdentityId, config::ArticleConfig};
+use crate::{
+    accounts::IdentityId,
+    config::ArticleConfig,
+    rate_limit::{RateLimited, RateLimiter},
+};
+
+const LANGUAGE_CHANGES_PER_ACCOUNT: u32 = 30;
+const LANGUAGE_CHANGE_WINDOW: Duration = Duration::from_secs(10 * 60);
 
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct PublishingLimits {
@@ -56,6 +63,7 @@ pub(crate) struct DocumentWritesBusy;
 pub struct ArticleState {
     pub(crate) limits: PublishingLimits,
     document_writes: Semaphore,
+    language_changes: RateLimiter<IdentityId>,
 }
 
 impl ArticleState {
@@ -63,7 +71,15 @@ impl ArticleState {
         Self {
             limits: PublishingLimits::from(config),
             document_writes: Semaphore::new(config.document_write_concurrency.get()),
+            language_changes: RateLimiter::new(
+                LANGUAGE_CHANGES_PER_ACCOUNT,
+                LANGUAGE_CHANGE_WINDOW,
+            ),
         }
+    }
+
+    pub(super) fn record_language_change(&self, account: IdentityId) -> Result<(), RateLimited> {
+        self.language_changes.record_key(account)
     }
 
     pub(crate) fn begin_document_write(&self) -> Result<SemaphorePermit<'_>, DocumentWritesBusy> {

@@ -104,7 +104,11 @@ fn search_query(search: &ArticleSearch) -> Value {
         let every_term: Vec<Value> = search.terms.iter().map(term_query).collect();
         alternatives.push(json!({ "bool": { "must": every_term } }));
     }
-    json!({ "bool": { "should": alternatives, "minimum_should_match": 1 } })
+    let mut query = json!({ "bool": { "should": alternatives, "minimum_should_match": 1 } });
+    if let Some(language) = &search.language {
+        query["bool"]["filter"] = json!({ "terms": { "language": language.languages() } });
+    }
+    query
 }
 
 fn title_queries(search: &ArticleSearch) -> Vec<Value> {

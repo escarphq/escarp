@@ -21,9 +21,9 @@ use uuid::Uuid;
 
 use super::{
     ArticleCursor, ArticleId, ArticleLookup, ArticleRevision, ArticleSlug, PageSize, Publication,
-    RevisionId, RevisionSummary, check_publishing_allowance, create_article,
+    RandomArticle, RevisionId, RevisionSummary, check_publishing_allowance, create_article,
     errors::{reject_document, reject_request_body},
-    find_article, find_random_article, find_revision, list_articles, list_revisions,
+    find_article, find_random_article, find_revision, languages, list_articles, list_revisions,
     publish_revision,
     responses::{
         ArticleListResponse, ArticleResponse, RandomArticleResponse, RevisionListResponse,
@@ -31,7 +31,10 @@ use super::{
     search,
 };
 use crate::{
-    accounts::CsrfProtectedSession, caching::respond_with_public_json, error::ApiError,
+    accounts::CsrfProtectedSession,
+    caching::respond_with_public_json,
+    content_language::{ContentLanguage, parse_language_filter, parse_requested_language},
+    error::ApiError,
     state::AppState,
 };
 
@@ -55,18 +58,32 @@ pub(crate) fn routes() -> Router<AppState> {
             "/api/v1/articles/{article}/revisions/{revision}",
             get(get_article_revision),
         )
+        .merge(languages::routes())
         .merge(search::routes())
 }
 
 #[derive(Deserialize)]
-struct PageQuery {
+pub(super) struct PageQuery {
+    pub(super) cursor: Option<String>,
+    pub(super) limit: Option<String>,
+}
+
+#[derive(Deserialize)]
+struct ArticleListQuery {
+    language: Option<String>,
     cursor: Option<String>,
     limit: Option<String>,
 }
 
 #[derive(Deserialize)]
+struct RandomArticleQuery {
+    language: Option<String>,
+}
+
+#[derive(Deserialize)]
 struct CreateArticleRequest {
     slug: String,
+    language: Option<String>,
     #[serde(default)]
     summary: String,
     document: Value,
@@ -75,12 +92,13 @@ struct CreateArticleRequest {
 #[derive(Deserialize)]
 struct PublishRevisionRequest {
     base_revision_id: Uuid,
+    language: Option<Value>,
     #[serde(default)]
     summary: String,
     document: Value,
 }
 
-fn parse_article_path(
+pub(super) fn parse_article_path(
     article: Result<Path<String>, PathRejection>,
 ) -> Result<ArticleLookup, ApiError> {
     let Path(article) = article.map_err(|_| ApiError::NotFound)?;
@@ -133,10 +151,11 @@ async fn list_article_revisions(
 
 async fn list_published_articles(
     State(state): State<AppState>,
-    query: Result<Query<PageQuery>, QueryRejection>,
+    query: Result<Query<ArticleListQuery>, QueryRejection>,
     headers: HeaderMap,
 ) -> Result<Response, ApiError> {
     let Query(query) = parse_page_query(query)?;
+    let language = parse_language_filter(query.language.as_deref())?;
     let cursor = query
         .cursor
         .as_deref()
@@ -145,32 +164,44 @@ async fn list_published_articles(
         .map_err(|error| ApiError::invalid_request("invalid_cursor", error))?;
     let page_size = parse_page_size(query.limit.as_deref())?;
 
-    let page = list_articles(&state.db, cursor, page_size)
+    let page = list_articles(&state.db, language.as_ref(), cursor, page_size)
         .await
         .map_err(ApiError::internal)?;
     respond_with_public_json(&headers, &ArticleListResponse::from(&page))
 }
 
-async fn get_random_article(State(state): State<AppState>) -> Result<Response, ApiError> {
-    let article = find_random_article(&state.db)
-        .await
-        .map_err(ApiError::internal)?;
-    let response = match article {
-        Some(article) => Json(RandomArticleResponse::from(&article)).into_response(),
-        None => ApiError::NotFound.into_response(),
+async fn get_random_article(
+    State(state): State<AppState>,
+    query: Result<Query<RandomArticleQuery>, QueryRejection>,
+) -> Response {
+    let response = match pick_random_article(&state, query).await {
+        Ok(article) => Json(RandomArticleResponse::from(&article)).into_response(),
+        Err(error) => error.into_response(),
     };
-    Ok(([(CACHE_CONTROL, NO_STORE)], response).into_response())
+    ([(CACHE_CONTROL, NO_STORE)], response).into_response()
 }
 
-fn parse_page_query(
-    query: Result<Query<PageQuery>, QueryRejection>,
-) -> Result<Query<PageQuery>, ApiError> {
+async fn pick_random_article(
+    state: &AppState,
+    query: Result<Query<RandomArticleQuery>, QueryRejection>,
+) -> Result<RandomArticle, ApiError> {
+    let Query(query) = parse_page_query(query)?;
+    let language = parse_language_filter(query.language.as_deref())?;
+    find_random_article(&state.db, language.as_ref())
+        .await
+        .map_err(ApiError::internal)?
+        .ok_or(ApiError::NotFound)
+}
+
+pub(super) fn parse_page_query<T>(
+    query: Result<Query<T>, QueryRejection>,
+) -> Result<Query<T>, ApiError> {
     query.map_err(|_| {
         ApiError::invalid_request("invalid_query", "the query parameters are malformed")
     })
 }
 
-fn parse_page_size(limit: Option<&str>) -> Result<PageSize, ApiError> {
+pub(super) fn parse_page_size(limit: Option<&str>) -> Result<PageSize, ApiError> {
     PageSize::parse(limit).map_err(|error| ApiError::invalid_request("invalid_limit", error))
 }
 
@@ -188,9 +219,15 @@ async fn create_article_from_request(
     .await?;
     let _document_write = state.articles.begin_document_write()?;
     let request: CreateArticleRequest =
-        read_write_request(request, &state, "slug, summary and document").await?;
+        read_write_request(request, &state, "slug, language, summary and document").await?;
     let slug = ArticleSlug::parse_for_new_article(&request.slug)
         .map_err(|error| ApiError::invalid_request("invalid_slug", error))?;
+    let language = request
+        .language
+        .as_deref()
+        .map(parse_requested_language)
+        .transpose()?
+        .unwrap_or(ContentLanguage::UNDETERMINED);
     let summary = parse_summary(&request.summary)?;
     let document = parse_document(request.document)?;
 
@@ -198,6 +235,7 @@ async fn create_article_from_request(
         &state.db,
         session.user_id,
         &slug,
+        language,
         &document,
         &summary,
         &state.articles.limits,
@@ -229,6 +267,12 @@ async fn publish_article_revision(
     let _document_write = state.articles.begin_document_write()?;
     let request: PublishRevisionRequest =
         read_write_request(request, &state, "base_revision_id, summary and document").await?;
+    if request.language.is_some() {
+        return Err(ApiError::invalid_request(
+            "invalid_request_body",
+            "a revision cannot change the language of its article",
+        ));
+    }
     let summary = parse_summary(&request.summary)?;
     let document = parse_document(request.document)?;
 
@@ -251,7 +295,7 @@ async fn publish_article_revision(
     respond_published(&state, published.article_id, published.revision_id).await
 }
 
-async fn read_write_request<T: DeserializeOwned>(
+pub(super) async fn read_write_request<T: DeserializeOwned>(
     request: Request,
     state: &AppState,
     expected: &str,

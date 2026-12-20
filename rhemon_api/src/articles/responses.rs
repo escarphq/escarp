@@ -7,12 +7,12 @@ use super::{
     ArticleCursor, ArticleId, ArticlePage, ArticleRevision, ArticleSummary, RandomArticle,
     RevisionId, RevisionMetadata, RevisionPage,
 };
-use crate::accounts::IdentityId;
+use crate::{accounts::IdentityId, content_language::ContentLanguage};
 
 #[derive(Serialize)]
-struct AuthorResponse<'a> {
-    id: IdentityId,
-    username: &'a str,
+pub(super) struct AuthorResponse<'a> {
+    pub(super) id: IdentityId,
+    pub(super) username: &'a str,
 }
 
 #[derive(Serialize)]
@@ -43,6 +43,7 @@ impl<'a> From<&'a RevisionMetadata> for RevisionResponse<'a> {
 pub(super) struct ArticleResponse<'a> {
     id: ArticleId,
     slug: &'a str,
+    language: ContentLanguage,
     title: &'a str,
     revision: RevisionResponse<'a>,
     document: &'a Document,
@@ -53,6 +54,7 @@ impl<'a> From<&'a ArticleRevision> for ArticleResponse<'a> {
         Self {
             id: article.article_id,
             slug: &article.slug,
+            language: article.language,
             title: &article.title,
             revision: RevisionResponse::from(&article.revision),
             document: &article.document,
@@ -63,6 +65,7 @@ impl<'a> From<&'a ArticleRevision> for ArticleResponse<'a> {
 #[derive(Serialize)]
 pub(super) struct RevisionListResponse<'a> {
     head_revision_id: RevisionId,
+    language: ContentLanguage,
     title: &'a str,
     revisions: Vec<RevisionResponse<'a>>,
     next_cursor: Option<RevisionId>,
@@ -72,6 +75,7 @@ impl<'a> From<&'a RevisionPage> for RevisionListResponse<'a> {
     fn from(page: &'a RevisionPage) -> Self {
         Self {
             head_revision_id: page.head_revision_id,
+            language: page.language,
             title: &page.title,
             revisions: page.revisions.iter().map(RevisionResponse::from).collect(),
             next_cursor: page.next_cursor,
@@ -83,6 +87,7 @@ impl<'a> From<&'a RevisionPage> for RevisionListResponse<'a> {
 struct ArticleSummaryResponse<'a> {
     id: ArticleId,
     slug: &'a str,
+    language: ContentLanguage,
     title: &'a str,
     created_at: &'a str,
     updated_at: &'a str,
@@ -94,6 +99,7 @@ impl<'a> From<&'a ArticleSummary> for ArticleSummaryResponse<'a> {
         Self {
             id: article.article_id,
             slug: &article.slug,
+            language: article.language,
             title: &article.title,
             created_at: &article.created_at,
             updated_at: &article.updated_at,
@@ -125,6 +131,7 @@ impl<'a> From<&'a ArticlePage> for ArticleListResponse<'a> {
 struct ArticleReferenceResponse<'a> {
     id: ArticleId,
     slug: &'a str,
+    language: ContentLanguage,
 }
 
 #[derive(Serialize)]
@@ -138,6 +145,7 @@ impl<'a> From<&'a RandomArticle> for RandomArticleResponse<'a> {
             article: ArticleReferenceResponse {
                 id: article.article_id,
                 slug: &article.slug,
+                language: article.language,
             },
         }
     }

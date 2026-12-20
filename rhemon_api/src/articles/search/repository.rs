@@ -12,6 +12,7 @@ use crate::articles::{ArticleId, RevisionId};
 pub(super) struct CurrentArticleRow {
     pub(super) article_id: ArticleId,
     pub(super) slug: String,
+    pub(super) language: String,
     pub(super) title: String,
     pub(super) updated_at: String,
     pub(super) search_version: i64,
@@ -22,6 +23,7 @@ pub(super) struct PublishedArticleRow {
     pub(super) article_id: ArticleId,
     pub(super) revision_id: RevisionId,
     pub(super) search_version: i64,
+    pub(super) language: String,
     pub(super) document: String,
 }
 
@@ -47,6 +49,7 @@ pub(super) async fn find_current_articles(
     sqlx::query_as(
         "SELECT id AS article_id,
                 slug,
+                language,
                 title,
                 to_char(updated_at AT TIME ZONE 'UTC',
                         'YYYY-MM-DD\"T\"HH24:MI:SS\"Z\"') AS updated_at,
@@ -70,6 +73,7 @@ pub(super) async fn load_published_articles(
         "SELECT articles.id AS article_id,
                 revisions.id AS revision_id,
                 articles.search_version,
+                articles.language,
                 revisions.document::text AS document
          FROM articles
          JOIN article_revisions AS revisions ON revisions.id = articles.head_revision_id
