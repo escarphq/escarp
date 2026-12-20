@@ -45,7 +45,7 @@ function isPathSize(value: unknown): value is number {
 	return typeof value === 'number' && value > 0 && value <= MAX_PATH_SIZE;
 }
 
-function resolveStroke(stroke: unknown): Stroke | undefined {
+export function resolveStroke(stroke: unknown): Stroke | undefined {
 	if (!isRecord(stroke)) return undefined;
 	const color = resolveColor(stroke.color);
 	const { width } = stroke;

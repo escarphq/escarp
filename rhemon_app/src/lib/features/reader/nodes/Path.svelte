@@ -13,7 +13,14 @@
 </script>
 
 {#if path}
-	<Frame {id} frames={node.frames} layouts={findFrameLayouts(context, id)} kind="path" {decorative}>
+	<Frame
+		{id}
+		frames={node.frames}
+		layouts={findFrameLayouts(context, id)}
+		trims={context.frameTrims.get(id)}
+		kind="path"
+		{decorative}
+	>
 		<svg
 			viewBox="0 0 {path.width} {path.height}"
 			preserveAspectRatio="none"

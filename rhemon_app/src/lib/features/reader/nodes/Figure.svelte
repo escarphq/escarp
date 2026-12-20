@@ -49,7 +49,7 @@
 	}
 </script>
 
-<Frame {id} frames={node.frames} {layouts} kind="aside">
+<Frame {id} frames={node.frames} {layouts} trims={context.frameTrims.get(id)} kind="aside">
 	<figure class="figure">
 		{#if media}
 			{@const source = media}

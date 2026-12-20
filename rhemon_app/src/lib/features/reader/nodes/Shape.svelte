@@ -13,7 +13,13 @@
 </script>
 
 {#if fill && shape}
-	<Frame {id} frames={node.frames} layouts={findFrameLayouts(context, id)} kind="decoration">
+	<Frame
+		{id}
+		frames={node.frames}
+		layouts={findFrameLayouts(context, id)}
+		trims={context.frameTrims.get(id)}
+		kind="decoration"
+	>
 		<div class={['shape', shape]} style:--shape-fill={fill}></div>
 	</Frame>
 {/if}

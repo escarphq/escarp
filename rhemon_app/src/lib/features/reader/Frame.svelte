@@ -3,20 +3,30 @@
 	import type { Snippet } from 'svelte';
 	import type { ResolvedLayouts } from '#lib/features/documents/layout.ts';
 	import type { Frames, NodeId } from '#lib/features/documents/types.ts';
+	import type { BreakpointLengths } from './context.ts';
 	import { formatFrameStyle, listPlacedClasses } from './layout-style.ts';
 
 	interface Props {
 		id: NodeId;
 		frames: Frames | undefined;
 		layouts: ResolvedLayouts;
+		trims: BreakpointLengths | undefined;
 		kind: 'heading' | 'text' | 'aside' | 'decoration' | 'path' | 'group';
 		decorative?: boolean;
 		children: Snippet;
 	}
 
-	let { id, frames, layouts, kind, decorative = kind === 'decoration', children }: Props = $props();
+	let {
+		id,
+		frames,
+		layouts,
+		trims,
+		kind,
+		decorative = kind === 'decoration',
+		children
+	}: Props = $props();
 
-	const style = $derived(formatFrameStyle(frames, layouts));
+	const style = $derived(formatFrameStyle(frames, layouts, trims));
 	const placedClasses = $derived(listPlacedClasses(frames, layouts));
 </script>
 

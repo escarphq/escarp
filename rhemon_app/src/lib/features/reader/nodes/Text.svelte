@@ -11,7 +11,13 @@
 	const blocks = $derived(listKnownBlocks(node.blocks));
 </script>
 
-<Frame {id} frames={node.frames} layouts={findFrameLayouts(context, id)} kind="text">
+<Frame
+	{id}
+	frames={node.frames}
+	layouts={findFrameLayouts(context, id)}
+	trims={context.frameTrims.get(id)}
+	kind="text"
+>
 	<div class="text">
 		{#each blocks as block, index (index)}
 			{#if block.type === 'paragraph'}

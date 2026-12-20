@@ -229,7 +229,7 @@ describe.each(VIEWPORTS)('document area at $width pixels', ({ width }) => {
 			const downward = findNode(DOWNWARD_SHAPE).getBoundingClientRect();
 
 			expect(upward.top).toBeLessThan(0);
-			expect(downward.bottom).toBeGreaterThan(query('.site-footer').getBoundingClientRect().top);
+			expect(downward.bottom).toBeLessThanOrEqual(area.bottom - BLOCK_MARGIN);
 			for (const selector of systemAreas) {
 				const { left, top, right, bottom } = query(selector).getBoundingClientRect();
 				expect(bottom <= area.top || top >= area.bottom, selector).toBe(true);

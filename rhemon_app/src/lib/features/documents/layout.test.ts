@@ -51,7 +51,8 @@ describe('resolveLayout', () => {
 		expect(resolveLayout(article({ wide: WIDE, medium: MEDIUM }), 'wide')).toEqual({
 			source: 'wide',
 			width: 1200,
-			height: 2400
+			height: 2400,
+			paddingBottom: 0
 		});
 	});
 
@@ -59,12 +60,14 @@ describe('resolveLayout', () => {
 		expect(resolveLayout(article({ wide: WIDE, medium: MEDIUM }), 'medium')).toEqual({
 			source: 'medium',
 			width: 800,
-			height: 2000
+			height: 2000,
+			paddingBottom: 0
 		});
 		expect(resolveLayout(article({ wide: WIDE }), 'medium')).toEqual({
 			source: 'wide',
 			width: 1200,
-			height: 2400
+			height: 2400,
+			paddingBottom: 0
 		});
 	});
 
@@ -73,7 +76,8 @@ describe('resolveLayout', () => {
 		expect(resolveLayout(article({ compact: COMPACT }), 'compact')).toEqual({
 			source: 'compact',
 			width: 360,
-			height: 1600
+			height: 1600,
+			paddingBottom: 0
 		});
 	});
 
@@ -99,8 +103,8 @@ describe('resolveLayout', () => {
 describe('resolveLayouts', () => {
 	it('resolves every breakpoint and reports whether any layout is free', () => {
 		expect(resolveLayouts(article({ wide: WIDE }))).toEqual({
-			medium: { source: 'wide', width: 1200, height: 2400 },
-			wide: { source: 'wide', width: 1200, height: 2400 }
+			medium: { source: 'wide', width: 1200, height: 2400, paddingBottom: 0 },
+			wide: { source: 'wide', width: 1200, height: 2400, paddingBottom: 0 }
 		});
 		expect(hasFreeLayout(article({ wide: WIDE }))).toBe(true);
 		expect(hasFreeLayout(article({ wide: STACK }))).toBe(false);
@@ -123,7 +127,8 @@ describe('resolveAutoLayout', () => {
 		expect(resolveLayout(group({ wide: AUTO, medium: WIDE }), 'medium')).toEqual({
 			source: 'medium',
 			width: 1200,
-			height: 2400
+			height: 2400,
+			paddingBottom: 0
 		});
 		expect(resolveAutoLayout(group({ wide: AUTO, medium: STACK }), 'medium')).toBeUndefined();
 	});
@@ -203,8 +208,12 @@ describe('resolveFrame', () => {
 	});
 
 	it('rejects frames with invalid numbers', () => {
-		expect(resolveFrame(frames, { source: 'compact', width: 360, height: 1600 })).toBeUndefined();
-		expect(resolveFrame(undefined, { source: 'wide', width: 1200, height: 2400 })).toBeUndefined();
+		expect(
+			resolveFrame(frames, { source: 'compact', width: 360, height: 1600, paddingBottom: 0 })
+		).toBeUndefined();
+		expect(
+			resolveFrame(undefined, { source: 'wide', width: 1200, height: 2400, paddingBottom: 0 })
+		).toBeUndefined();
 	});
 });
 

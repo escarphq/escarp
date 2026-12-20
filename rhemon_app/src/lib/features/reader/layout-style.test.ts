@@ -30,6 +30,27 @@ describe('layout styles', () => {
 		);
 	});
 
+	it('declares measured heights and the bottom padding of the canvas', () => {
+		const padded = resolveLayouts({
+			type: 'article',
+			children: [],
+			layouts: { compact: { mode: 'free', width: 360, height: 800, paddingBottom: 40 } }
+		});
+
+		expect(formatCanvasStyle(padded, { compact: 1200 })).toBe(
+			'--compact-canvas-width: 360; --compact-canvas-height: 1200; --compact-canvas-padding: 40'
+		);
+	});
+
+	it('declares how much of a frame does not count towards the canvas', () => {
+		const frames: Frames = { wide: { x: 0, y: 0, width: 10, height: 100, rotation: 90, z: 0 } };
+
+		expect(formatFrameStyle(frames, layouts, { wide: 45 })).toBe(
+			'--medium-x: 0; --medium-y: 0; --medium-width: 10; --medium-height: 100; --medium-rotation: 90; --medium-z: 0; ' +
+				'--wide-x: 0; --wide-y: 0; --wide-width: 10; --wide-height: 100; --wide-rotation: 90; --wide-z: 0; --wide-trim: 45'
+		);
+	});
+
 	it('declares inherited frames for medium and rounds the stacking order', () => {
 		const frames: Frames = { wide: { x: 10, y: -20, width: 300, height: 40.5, z: 2.4 } };
 
