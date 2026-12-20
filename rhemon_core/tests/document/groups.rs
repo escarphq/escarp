@@ -111,7 +111,8 @@ fn reads_group_layouts() {
         layouts[&Breakpoint::Compact].kind,
         LayoutKind::Free {
             width: 1,
-            height: 1
+            height: 1,
+            padding_bottom: 0
         }
     );
 }

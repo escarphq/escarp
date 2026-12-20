@@ -1092,7 +1092,8 @@ paths:
             `invalid_language`, `invalid_summary`, `invalid_title`,
             `unknown_content`, `unavailable_media` and the document validation
             codes such as
-            `invalid_document`, `missing_frame` or `invalid_text`. Document
+            `invalid_document`, `missing_frame`, `invalid_text` or
+            `canvas_too_tall`. Document
             errors carry the offending node or object in `details.location`
             when known. `unavailable_media` means a figure references media
             that does not exist, was removed, or belongs to another account
@@ -1310,8 +1311,9 @@ paths:
           description: >
             Invalid input. Codes: `invalid_request_body`, `invalid_summary`,
             `invalid_title`, `unknown_content`, `unavailable_media` and the
-            document validation codes. Document errors carry the offending
-            node or object in `details.location` when known.
+            document validation codes, including `canvas_too_tall`. Document
+            errors carry the offending node or object in `details.location`
+            when known.
             `unavailable_media` names the media in `details.media_id`; media
             that the base revision already references stays usable even if it
             was removed since.
@@ -1987,7 +1989,7 @@ paths:
             `invalid_request_body`, `invalid_version`, `invalid_summary`,
             `slug_required`, `invalid_slug`, `invalid_title`,
             `unknown_content`, `unavailable_media` and the document validation
-            codes.
+            codes, including `canvas_too_tall`.
           content:
             application/json:
               schema:
@@ -3638,7 +3640,15 @@ components:
       type: object
       description: >
         Children are placed by their frames. The width is at least 320 for
-        articles and at least 1 for groups.
+        articles and at least 1 for groups. The height is a minimum: the
+        canvas grows with its elements, including rotated and nested ones.
+        Publishing rejects a canvas taller than 50000 pixels in articles or
+        20000 pixels in profile documents with `canvas_too_tall`, unless it is
+        not taller than the same canvas in the base revision or current
+        document. The height comes from the layouts and frames, not from the
+        rendered text. A group that no frame places is measured at the widest
+        size its canvas can reach in that breakpoint, so a narrow group
+        counts with its scaled height. Drafts may exceed the limit.
       required: [mode, width, height]
       properties:
         mode:
@@ -3652,6 +3662,14 @@ components:
           type: integer
           minimum: 1
           maximum: 100000
+        paddingBottom:
+          type: integer
+          minimum: 0
+          maximum: 1000
+          description: >
+            Minimum space kept below the lowest element. Only allowed in the
+            free layouts of articles and profiles, not of groups. Omitted when
+            0.
     AutoLayout:
       type: object
       description: >

@@ -12,6 +12,7 @@ import type {
 	ShapeKind,
 	ShapeNode
 } from '#lib/features/documents/types.ts';
+import { transferTop } from './document-end.ts';
 import type { Point } from './geometry.ts';
 
 export const NEW_SHAPE_SIZE = 160;
@@ -56,13 +57,15 @@ export function createShape(
 ): ShapeNode {
 	const layouts = listOwnLayouts(document.nodes[containerId]);
 	const active = layouts.find((layout) => layout.source === activeBreakpoint);
+	const activeTop = center.y - NEW_SHAPE_SIZE / 2;
+	const topIn = transferTop(document, containerId, active, activeTop);
 	const frames: Frames = {};
 	for (const layout of layouts) {
 		const ratio = active ? layout.width / active.width : 1;
 		const size = Math.min(NEW_SHAPE_SIZE, layout.width);
 		frames[layout.source] = canonicalizeFrame({
 			x: Math.min(Math.max(center.x * ratio - size / 2, 0), layout.width - size),
-			y: Math.max(center.y * ratio - size / 2, 0),
+			y: topIn(layout, Math.max(center.y * ratio - size / 2, 0)),
 			width: size,
 			height: size,
 			z: findTopZ(document, layout.source) + 1

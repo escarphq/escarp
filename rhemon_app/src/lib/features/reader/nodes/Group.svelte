@@ -12,10 +12,16 @@
 	const freeLayouts = $derived(resolveLayouts(node));
 	const autoLayouts = $derived(resolveAutoLayouts(node));
 	const layoutClasses = $derived(listGroupLayoutClasses(freeLayouts, autoLayouts));
-	const style = $derived(formatGroupStyle(freeLayouts, autoLayouts));
+	const style = $derived(formatGroupStyle(freeLayouts, autoLayouts, context.canvasHeights.get(id)));
 </script>
 
-<Frame {id} frames={node.frames} layouts={findFrameLayouts(context, id)} kind="group">
+<Frame
+	{id}
+	frames={node.frames}
+	layouts={findFrameLayouts(context, id)}
+	trims={context.frameTrims.get(id)}
+	kind="group"
+>
 	<div class={['group', layoutClasses]} style={style || undefined}>
 		<div class="group-canvas">
 			<NodeChildren {id} {context} />

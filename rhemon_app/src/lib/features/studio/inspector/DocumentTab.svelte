@@ -6,6 +6,7 @@
 	import { listReadingOrder } from '#lib/features/documents/tree.ts';
 	import type { Breakpoint } from '#lib/features/documents/types.ts';
 	import type { LayoutMode } from '../canvas/canvas-editor.svelte.ts';
+	import { findCanvas } from '../core/document-height.ts';
 	import { countDiagnostics, summarizeDiagnostics } from '../checks/diagnostics.ts';
 	import { BREAKPOINT_LABELS, getStudioSession } from '../session/studio-session.svelte.ts';
 	import { listLanguageOptions } from '../drafts/languages.ts';
@@ -46,10 +47,14 @@
 		return `${total}, ${cited} cited`;
 	}
 
-	function describeCanvas(mode: LayoutMode, layout: ResolvedLayout | undefined): string {
+	function describeCanvas(
+		mode: LayoutMode,
+		layout: ResolvedLayout | undefined,
+		height: number | undefined
+	): string {
 		if (!layout) return LAYOUT_MODE_LABELS.flow;
 		if (mode === 'inherited') return `Scaled from ${BREAKPOINT_LABELS[layout.source]}`;
-		return `${layout.width} × ${layout.height}`;
+		return `${layout.width} × ${height ?? layout.height}`;
 	}
 
 	const canvasItems: BreakpointItem[] = $derived(
@@ -58,7 +63,11 @@
 			const layout = editor.articleLayouts[breakpoint];
 			return {
 				breakpoint,
-				detail: describeCanvas(mode, layout),
+				detail: describeCanvas(
+					mode,
+					layout,
+					findCanvas(document, document.root, breakpoint)?.height
+				),
 				muted: mode !== 'own'
 			};
 		})

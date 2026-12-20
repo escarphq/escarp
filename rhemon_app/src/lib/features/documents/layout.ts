@@ -41,6 +41,7 @@ export interface ResolvedLayout {
 	source: Breakpoint;
 	width: number;
 	height: number;
+	paddingBottom: number;
 }
 
 export type ResolvedLayouts = Partial<Record<Breakpoint, ResolvedLayout>>;
@@ -125,7 +126,13 @@ export function resolveLayout(
 ): ResolvedLayout | undefined {
 	const own = findOwnLayout(container, breakpoint);
 	if (!own || !isFreeLayout(own.layout)) return undefined;
-	return { source: own.source, width: own.layout.width, height: own.layout.height };
+	const { width, height, paddingBottom } = own.layout;
+	return {
+		source: own.source,
+		width,
+		height,
+		paddingBottom: container?.type !== 'group' && isSpacing(paddingBottom) ? paddingBottom : 0
+	};
 }
 
 export function resolveAutoLayout(

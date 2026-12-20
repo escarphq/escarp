@@ -33,7 +33,9 @@
 
 	const context = $derived(createRenderContext(document, resolveMedia, describeMediaProblem));
 	const freeLayoutClasses = $derived(readerView ? [] : listFreeLayoutClasses(context.layouts));
-	const canvasStyle = $derived(formatCanvasStyle(context.layouts));
+	const canvasStyle = $derived(
+		formatCanvasStyle(context.layouts, context.canvasHeights.get(document.root))
+	);
 	const contentsEntries = $derived([
 		...listContents(document, context.tree).map(({ headingId, title }) => ({
 			id: headingId,

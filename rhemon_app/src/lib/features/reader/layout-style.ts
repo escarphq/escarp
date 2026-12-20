@@ -7,6 +7,7 @@ import {
 	type ResolvedLayouts
 } from '#lib/features/documents/layout.ts';
 import type { AutoAlign, AutoDirection, Frames } from '#lib/features/documents/types.ts';
+import type { BreakpointLengths } from './context.ts';
 
 const FLEX_ALIGNMENTS: Readonly<Record<AutoAlign, string>> = {
 	start: 'flex-start',
@@ -25,6 +26,8 @@ const GROUP_ITEM_SIZE: Readonly<Record<AutoDirection, string>> = {
 	column: '100%'
 };
 
+const NO_LENGTHS: BreakpointLengths = {};
+
 function declare(properties: Record<string, number | string>): string {
 	return Object.entries(properties)
 		.map(([name, value]) => `${name}: ${value}`)
@@ -37,18 +40,28 @@ export function listFreeLayoutClasses(layouts: ResolvedLayouts): string[] {
 	);
 }
 
-export function formatCanvasStyle(layouts: ResolvedLayouts): string {
+export function formatCanvasStyle(
+	layouts: ResolvedLayouts,
+	heights: BreakpointLengths = NO_LENGTHS
+): string {
 	const properties: Record<string, number> = {};
 	for (const breakpoint of BREAKPOINTS) {
 		const layout = layouts[breakpoint];
 		if (!layout) continue;
 		properties[`--${breakpoint}-canvas-width`] = layout.width;
-		properties[`--${breakpoint}-canvas-height`] = layout.height;
+		properties[`--${breakpoint}-canvas-height`] = heights[breakpoint] ?? layout.height;
+		if (layout.paddingBottom > 0) {
+			properties[`--${breakpoint}-canvas-padding`] = layout.paddingBottom;
+		}
 	}
 	return declare(properties);
 }
 
-export function formatFrameStyle(frames: Frames | undefined, layouts: ResolvedLayouts): string {
+export function formatFrameStyle(
+	frames: Frames | undefined,
+	layouts: ResolvedLayouts,
+	trims: BreakpointLengths = NO_LENGTHS
+): string {
 	const properties: Record<string, number> = {};
 	for (const breakpoint of BREAKPOINTS) {
 		const layout = layouts[breakpoint];
@@ -60,6 +73,8 @@ export function formatFrameStyle(frames: Frames | undefined, layouts: ResolvedLa
 		properties[`--${breakpoint}-height`] = frame.height;
 		properties[`--${breakpoint}-rotation`] = frame.rotation ?? 0;
 		properties[`--${breakpoint}-z`] = Math.round(frame.z);
+		const trim = trims[breakpoint];
+		if (trim) properties[`--${breakpoint}-trim`] = trim;
 	}
 	return declare(properties);
 }
@@ -79,13 +94,17 @@ export function listGroupLayoutClasses(free: ResolvedLayouts, auto: ResolvedAuto
 	});
 }
 
-export function formatGroupStyle(free: ResolvedLayouts, auto: ResolvedAutoLayouts): string {
+export function formatGroupStyle(
+	free: ResolvedLayouts,
+	auto: ResolvedAutoLayouts,
+	heights: BreakpointLengths = NO_LENGTHS
+): string {
 	const properties: Record<string, number | string> = {};
 	for (const breakpoint of BREAKPOINTS) {
 		const freeLayout = free[breakpoint];
 		if (freeLayout) {
 			properties[`--${breakpoint}-group-width`] = freeLayout.width;
-			properties[`--${breakpoint}-group-height`] = freeLayout.height;
+			properties[`--${breakpoint}-group-height`] = heights[breakpoint] ?? freeLayout.height;
 		}
 		const autoLayout = auto[breakpoint];
 		if (autoLayout) {

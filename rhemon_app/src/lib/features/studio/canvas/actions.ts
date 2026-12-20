@@ -70,7 +70,7 @@ export function describeDuplicateSelectionBlocker(editor: CanvasEditor): string 
 export function duplicateSelection(editor: CanvasEditor) {
 	if (describeDuplicateSelectionBlocker(editor) !== undefined) return;
 	const operations = duplicateNodes(editor.document, editor.selectedIds, generateUuidV7);
-	editor.store.commit({ label: 'Duplicate', operations });
+	if (!editor.store.commit({ label: 'Duplicate', operations })) return;
 	editor.selection.replace(operations.map((operation) => operation.nodeId));
 }
 
@@ -112,11 +112,11 @@ export function insertShape(
 	const node = createShape(editor.document, root, shape, editor.breakpoint, center);
 	const children: unknown = editor.document.nodes[root].children;
 	const index = Array.isArray(children) ? children.length : 0;
-	editor.store.commit({
+	const accepted = editor.store.commit({
 		label: SHAPE_LABELS[shape],
 		operations: [insertNode(root, index, id, node)]
 	});
-	editor.selection.replace([id]);
+	if (accepted) editor.selection.replace([id]);
 }
 
 export function selectAll(editor: CanvasEditor) {
@@ -154,21 +154,21 @@ export function describeGroupSelectionBlocker(editor: CanvasEditor): string | un
 export function groupSelection(editor: CanvasEditor) {
 	if (describeGroupSelectionBlocker(editor) !== undefined) return;
 	const id = generateUuidV7();
-	editor.store.commit({
+	const accepted = editor.store.commit({
 		label: 'Group',
 		operations: groupNodes(editor.document, editor.selectedIds, id)
 	});
-	editor.selection.replace([id]);
+	if (accepted) editor.selection.replace([id]);
 }
 
 export function addAutoLayoutToSelection(editor: CanvasEditor) {
 	if (describeGroupSelectionBlocker(editor) !== undefined) return;
 	const id = generateUuidV7();
-	editor.store.commit({
+	const accepted = editor.store.commit({
 		label: 'Add auto layout',
 		operations: groupNodesWithAutoLayout(editor.document, editor.selectedIds, id, 'row')
 	});
-	editor.selection.replace([id]);
+	if (accepted) editor.selection.replace([id]);
 }
 
 export function describeUngroupSelectionBlocker(editor: CanvasEditor): string | undefined {
@@ -180,8 +180,8 @@ export function ungroupSelection(editor: CanvasEditor) {
 	if (describeUngroupSelectionBlocker(editor) !== undefined) return;
 	const groups = editor.selectedIds.filter((id) => editor.document.nodes[id]?.type === 'group');
 	const children = groups.flatMap((id) => editor.tree.children.get(id) ?? []);
-	editor.store.commit({ label: 'Ungroup', operations: ungroupNodes(editor.document, groups) });
-	editor.selection.replace(children);
+	const operations = ungroupNodes(editor.document, groups);
+	if (editor.store.commit({ label: 'Ungroup', operations })) editor.selection.replace(children);
 }
 
 function measureChildBoxes(editor: CanvasEditor, groupId: NodeId) {

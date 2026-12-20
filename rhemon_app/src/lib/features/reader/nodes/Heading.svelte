@@ -12,7 +12,13 @@
 	const level = $derived(context.headingLevels.get(id) ?? SECTION_HEADING_LEVEL);
 </script>
 
-<Frame {id} frames={node.frames} layouts={findFrameLayouts(context, id)} kind="heading">
+<Frame
+	{id}
+	frames={node.frames}
+	layouts={findFrameLayouts(context, id)}
+	trims={context.frameTrims.get(id)}
+	kind="heading"
+>
 	<svelte:element this={`h${level}`} {id} class={['heading', `level-${level}`]}>
 		<InlineContent content={node.content} {context} />
 	</svelte:element>

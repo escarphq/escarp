@@ -39,7 +39,7 @@ function revealFrame(editor: CanvasEditor, id: NodeId) {
 function insertContent(editor: CanvasEditor, insertion: Insertion) {
 	const transaction = placeInsertion(editor.document, insertion);
 	if (transaction.operations.length === 0) return;
-	editor.store.commit(transaction);
+	if (!editor.store.commit(transaction)) return;
 	const [first] = insertion.placed;
 	if (!first) return;
 	editor.selection.replace([first.id]);

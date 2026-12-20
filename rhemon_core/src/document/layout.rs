@@ -33,6 +33,7 @@ pub enum LayoutKind {
     Free {
         width: u32,
         height: u32,
+        padding_bottom: u32,
     },
     Auto {
         direction: AutoDirection,
@@ -64,16 +65,19 @@ pub enum AutoAlign {
 pub(super) struct LayoutRules {
     width: RangeInclusive<u32>,
     allows_auto: bool,
+    allows_padding_bottom: bool,
 }
 
 pub(super) const ROOT_LAYOUTS: LayoutRules = LayoutRules {
     width: CANVAS_WIDTH_RANGE,
     allows_auto: false,
+    allows_padding_bottom: true,
 };
 
 pub(super) const GROUP_LAYOUTS: LayoutRules = LayoutRules {
     width: GROUP_WIDTH_RANGE,
     allows_auto: true,
+    allows_padding_bottom: false,
 };
 
 #[derive(Debug, Clone, PartialEq, Serialize)]
@@ -116,9 +120,16 @@ impl Serialize for Layout {
         let mut map = serializer.serialize_map(None)?;
         map.serialize_entry("mode", self.kind.mode())?;
         match &self.kind {
-            LayoutKind::Free { width, height } => {
+            LayoutKind::Free {
+                width,
+                height,
+                padding_bottom,
+            } => {
                 map.serialize_entry("width", width)?;
                 map.serialize_entry("height", height)?;
+                if *padding_bottom != 0 {
+                    map.serialize_entry("paddingBottom", padding_bottom)?;
+                }
             }
             LayoutKind::Auto {
                 direction,
@@ -204,7 +215,7 @@ fn parse_layout(value: Value, node: Id, rules: &LayoutRules) -> Result<Layout, D
     let mut object = Object::from_value(value, ErrorCode::InvalidLayout, Some(node), "a layout")?;
     let mode = object.string("mode")?;
     let kind = match mode.as_str() {
-        "free" => parse_free_layout(&mut object, &rules.width)?,
+        "free" => parse_free_layout(&mut object, rules)?,
         "auto" if rules.allows_auto => parse_auto_layout(&mut object)?,
         "auto" => return Err(object.error("this node cannot use an auto layout")),
         _ => LayoutKind::Unknown { mode },
@@ -217,8 +228,9 @@ fn parse_layout(value: Value, node: Id, rules: &LayoutRules) -> Result<Layout, D
 
 fn parse_free_layout(
     object: &mut Object,
-    width_range: &RangeInclusive<u32>,
+    rules: &LayoutRules,
 ) -> Result<LayoutKind, DocumentError> {
+    let width_range = &rules.width;
     let width = object.integer("width")?;
     let width = u32::try_from(width)
         .ok()
@@ -241,7 +253,16 @@ fn parse_free_layout(
                 CANVAS_HEIGHT_RANGE.end()
             ))
         })?;
-    Ok(LayoutKind::Free { width, height })
+    let padding_bottom = if rules.allows_padding_bottom {
+        parse_optional_spacing(object, "paddingBottom")?
+    } else {
+        0
+    };
+    Ok(LayoutKind::Free {
+        width,
+        height,
+        padding_bottom,
+    })
 }
 
 fn parse_auto_layout(object: &mut Object) -> Result<LayoutKind, DocumentError> {
@@ -269,6 +290,14 @@ fn parse_auto_layout(object: &mut Object) -> Result<LayoutKind, DocumentError> {
     })
 }
 
+fn parse_optional_spacing(object: &mut Object, key: &str) -> Result<u32, DocumentError> {
+    if object.contains(key) {
+        parse_spacing(object, key)
+    } else {
+        Ok(0)
+    }
+}
+
 fn parse_spacing(object: &mut Object, key: &str) -> Result<u32, DocumentError> {
     let value = object.integer(key)?;
     u32::try_from(value)
@@ -276,7 +305,7 @@ fn parse_spacing(object: &mut Object, key: &str) -> Result<u32, DocumentError> {
         .filter(|value| AUTO_LAYOUT_SPACING_RANGE.contains(value))
         .ok_or_else(|| {
             object.error(format!(
-                "auto layout {key} must be between {} and {}",
+                "layout {key} must be between {} and {}",
                 AUTO_LAYOUT_SPACING_RANGE.start(),
                 AUTO_LAYOUT_SPACING_RANGE.end()
             ))

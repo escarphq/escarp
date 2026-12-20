@@ -14,8 +14,8 @@ describe('formatFigureSizes', () => {
 	it('scales framed figures by their share of the canvas', () => {
 		const frames = { wide: { x: 0, y: 0, width: 600, height: 400, z: 0 } };
 		const layouts = {
-			wide: { source: 'wide' as const, width: 1200, height: 2000 },
-			medium: { source: 'wide' as const, width: 1200, height: 2000 }
+			wide: { source: 'wide' as const, width: 1200, height: 2000, paddingBottom: 0 },
+			medium: { source: 'wide' as const, width: 1200, height: 2000, paddingBottom: 0 }
 		};
 
 		expect(formatFigureSizes(frames, layouts)).toBe(

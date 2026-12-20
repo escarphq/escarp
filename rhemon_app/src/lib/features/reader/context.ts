@@ -1,5 +1,6 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 
+import { measureCanvases } from '#lib/features/documents/canvas-height.ts';
 import { numberCitedSources } from '#lib/features/documents/citations.ts';
 import { deriveHeadingLevels, type HeadingLevel } from '#lib/features/documents/headings.ts';
 import {
@@ -14,11 +15,14 @@ import {
 } from '#lib/features/documents/tree.ts';
 import type {
 	ArticleDocument,
+	Breakpoint,
 	DocumentNode,
 	NodeId,
 	SourceId
 } from '#lib/features/documents/types.ts';
 import type { MediaProblemResolver, MediaResolver } from './media.ts';
+
+export type BreakpointLengths = Partial<Record<Breakpoint, number>>;
 
 export interface RenderContext {
 	document: ArticleDocument;
@@ -27,6 +31,8 @@ export interface RenderContext {
 	citationNumbers: ReadonlyMap<SourceId, number>;
 	layouts: ResolvedLayouts;
 	frameLayouts: ReadonlyMap<NodeId, ResolvedLayouts>;
+	canvasHeights: ReadonlyMap<NodeId, BreakpointLengths>;
+	frameTrims: ReadonlyMap<NodeId, BreakpointLengths>;
 	resolveMedia: MediaResolver;
 	describeMediaProblem: MediaProblemResolver;
 	priorityFigureId: NodeId | undefined;
@@ -57,6 +63,25 @@ function mapFrameLayouts(
 	return frameLayouts;
 }
 
+function measureLengths(
+	document: ArticleDocument,
+	tree: DocumentTree
+): Pick<RenderContext, 'canvasHeights' | 'frameTrims'> {
+	const canvasHeights = new Map<NodeId, BreakpointLengths>();
+	const frameTrims = new Map<NodeId, BreakpointLengths>();
+	for (const { container, breakpoint, layout, height, extents } of measureCanvases(
+		document,
+		tree
+	)) {
+		canvasHeights.set(container, { ...canvasHeights.get(container), [breakpoint]: height });
+		for (const { id, excess, spansCanvas } of extents) {
+			const trim = excess + (spansCanvas ? layout.paddingBottom : 0);
+			if (trim !== 0) frameTrims.set(id, { ...frameTrims.get(id), [breakpoint]: trim });
+		}
+	}
+	return { canvasHeights, frameTrims };
+}
+
 export function findFrameLayouts(context: RenderContext, id: NodeId): ResolvedLayouts {
 	return context.frameLayouts.get(id) ?? NO_LAYOUTS;
 }
@@ -75,6 +100,7 @@ export function createRenderContext(
 		citationNumbers: numberCitedSources(document, readingOrder),
 		layouts: resolveLayouts(document.nodes[document.root]),
 		frameLayouts: mapFrameLayouts(document, tree),
+		...measureLengths(document, tree),
 		resolveMedia,
 		describeMediaProblem,
 		priorityFigureId: readingOrder.find((id) => document.nodes[id].type === 'figure')

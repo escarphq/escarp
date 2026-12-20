@@ -154,6 +154,7 @@ pub(crate) async fn create_article_in_transaction(
 ) -> Result<PublishedRevision, CreateArticleError> {
     document
         .check_unknown_content(None)
+        .and_then(|()| document.check_canvas_heights(None))
         .map_err(CreateArticleError::InvalidDocument)?;
     let title = ArticleTitle::from_document(document)?;
     let encoded = repository::encode_document(document)?;
@@ -261,7 +262,7 @@ pub(crate) async fn publish_revision_in_transaction(
     if head != base {
         return Err(PublishRevisionError::Conflict { head });
     }
-    check_unknown_content_against_base(&mut *transaction, document, base).await?;
+    check_document_against_base(&mut *transaction, document, base).await?;
     repository::insert_revision(
         &mut *transaction,
         &NewRevision {
@@ -296,18 +297,19 @@ fn encoded_size(encoded: &str) -> u64 {
     u64::try_from(encoded.len()).unwrap_or(u64::MAX)
 }
 
-async fn check_unknown_content_against_base(
+async fn check_document_against_base(
     connection: &mut PgConnection,
     document: &Document,
     base: RevisionId,
 ) -> Result<(), PublishRevisionError> {
-    if document.check_unknown_content(None).is_ok() {
+    if document.check_unknown_content(None).is_ok() && document.check_canvas_heights(None).is_ok() {
         return Ok(());
     }
     let stored = repository::load_revision_document(connection, base).await?;
     let base_document = parse_stored_document(base, stored)?;
     document
         .check_unknown_content(Some(&base_document))
+        .and_then(|()| document.check_canvas_heights(Some(&base_document)))
         .map_err(PublishRevisionError::InvalidDocument)
 }
 

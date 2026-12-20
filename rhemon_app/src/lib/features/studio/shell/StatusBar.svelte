@@ -2,6 +2,7 @@
 <script lang="ts">
 	import Minus from '@lucide/svelte/icons/minus';
 	import Plus from '@lucide/svelte/icons/plus';
+	import { describeHeightProblem } from '../canvas/breakpoints.ts';
 	import type { DrawingToolId } from '../drawing/drawing.svelte.ts';
 	import { resolveElement } from '../elements/registry.ts';
 	import { BREAKPOINT_LABELS, getStudioSession } from '../session/studio-session.svelte.ts';
@@ -41,6 +42,8 @@
 			return { text: 'Editing text. Press Esc to finish.', informative: true };
 		}
 		if (session.textNotice) return { text: session.textNotice, informative: true };
+		const { heightProblem } = editor.store;
+		if (heightProblem) return { text: describeHeightProblem(heightProblem), informative: true };
 		if (drawing.notice) return { text: drawing.notice, informative: true };
 		if (drawing.editPath) return { text: EDIT_PATH_HINT, informative: true };
 		const tool = findTool(session.tool);
@@ -65,7 +68,7 @@
 	const dimensions = $derived.by(() => {
 		const label = BREAKPOINT_LABELS[editor.breakpoint];
 		const layout = editor.articleLayout;
-		if (layout) return `${label} · ${layout.width} × ${layout.height}`;
+		if (layout) return `${label} · ${layout.width} × ${editor.articleHeight ?? layout.height}`;
 		return `${label} · ${editor.stageWidth} px · Flow`;
 	});
 

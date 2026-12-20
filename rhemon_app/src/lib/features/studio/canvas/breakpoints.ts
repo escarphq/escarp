@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 
 import type { Breakpoint } from '#lib/features/documents/types.ts';
+import type { HeightLimitProblem } from '../core/document-height.ts';
 
 export interface WidthRange {
 	min: number;
@@ -62,4 +63,16 @@ export function describeCanvasWidthMismatch(mismatch: CanvasWidthMismatch): stri
 	const label = BREAKPOINT_LABELS[mismatch.breakpoint];
 	const range = describeBreakpointRange(mismatch.breakpoint);
 	return `${label} canvas is ${mismatch.width} px wide, ${mismatch.direction} the ${label} range (${range}). It renders as ${BREAKPOINT_LABELS[mismatch.renderedAs]}.`;
+}
+
+function formatPixels(pixels: number): string {
+	return `${pixels.toLocaleString('en')} px`;
+}
+
+export function describeTooTallCanvas(breakpoint: Breakpoint, limit: number): string {
+	return `${BREAKPOINT_LABELS[breakpoint]} canvas is taller than ${formatPixels(limit)}, the most Rhemon publishes.`;
+}
+
+export function describeHeightProblem({ breakpoint, limit }: HeightLimitProblem): string {
+	return `Not applied: the ${BREAKPOINT_LABELS[breakpoint]} canvas would be taller than ${formatPixels(limit)}.`;
 }

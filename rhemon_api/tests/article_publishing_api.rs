@@ -27,6 +27,7 @@ use rhemon_api::{
 use serde_json::{Value, json};
 use sqlx::PgPool;
 use tower::ServiceExt;
+use uuid::Uuid;
 
 const CLIENT: &str = "198.51.100.7";
 const PASSWORD: &str = "correct horse battery staple";
@@ -41,6 +42,8 @@ const HEADING: &str = "00000000-0000-7000-8000-000000000002";
 const INTRO: &str = "00000000-0000-7000-8000-000000000003";
 const PARAGRAPH: &str = "00000000-0000-7000-8000-000000000004";
 const WIDGET: &str = "00000000-0000-7000-8000-000000000005";
+const SHAPE: &str = "00000000-0000-7000-8000-000000000006";
+const MAX_CANVAS_HEIGHT: u32 = 50_000;
 
 fn document(title: &str, body: &str) -> Value {
     json!({
@@ -59,6 +62,39 @@ fn document(title: &str, body: &str) -> Value {
             }
         }
     })
+}
+
+fn free_document(compact_height: u32, wide_height: u32) -> Value {
+    let mut document = document("Rhemon", "First version.");
+    document["nodes"][ROOT]["children"]
+        .as_array_mut()
+        .unwrap()
+        .push(json!(SHAPE));
+    document["nodes"][SHAPE] = json!({ "type": "shape", "shape": "rectangle", "fill": "#336699" });
+    document["nodes"][ROOT]["layouts"] = json!({
+        "compact": { "mode": "free", "width": 320, "height": 400 },
+        "wide": { "mode": "free", "width": 1000, "height": 400 }
+    });
+    for (breakpoint, height) in [("compact", compact_height), ("wide", wide_height)] {
+        for (node, y, node_height) in [
+            (HEADING, 0, 40),
+            (INTRO, 50, 40),
+            (SHAPE, 100, height - 100),
+        ] {
+            document["nodes"][node]["frames"][breakpoint] =
+                json!({ "x": 0, "y": y, "width": 300, "height": node_height, "z": 0 });
+        }
+    }
+    document
+}
+
+fn rotated_free_document(shape_top: u32) -> Value {
+    let mut document = free_document(400, 400);
+    document["nodes"][ROOT]["layouts"]["wide"]["width"] = json!(4000);
+    document["nodes"][SHAPE]["frames"]["wide"] = json!({
+        "x": 0, "y": shape_top, "width": 3000, "height": 100, "rotation": 90, "z": 0
+    });
+    document
 }
 
 struct Session {
@@ -226,6 +262,54 @@ impl TestApp {
             cookie,
             csrf_token: response.body["csrf_token"].as_str().unwrap().to_owned(),
         }
+    }
+
+    async fn publish_free_revision(
+        &self,
+        session: &Session,
+        base: &Value,
+        compact_height: u32,
+        wide_height: u32,
+    ) -> ApiResponse {
+        self.post(
+            "/api/v1/articles/tall/revisions",
+            session,
+            &json!({
+                "base_revision_id": base,
+                "summary": "",
+                "document": free_document(compact_height, wide_height)
+            }),
+        )
+        .await
+    }
+
+    async fn insert_article(&self, author: IdentityId, slug: &str, document: &Value) -> Uuid {
+        let article = Uuid::now_v7();
+        let revision = Uuid::now_v7();
+        let mut transaction = self.pool.begin().await.unwrap();
+        sqlx::query(
+            "INSERT INTO articles (id, slug, title, head_revision_id) VALUES ($1, $2, 'Rhemon', $3)",
+        )
+        .bind(article)
+        .bind(slug)
+        .bind(revision)
+        .execute(&mut *transaction)
+        .await
+        .unwrap();
+        sqlx::query(
+            "INSERT INTO article_revisions
+                 (id, article_id, author_identity_id, summary, schema_version, document)
+             VALUES ($1, $2, $3, '', 1, $4)",
+        )
+        .bind(revision)
+        .bind(article)
+        .bind(author)
+        .bind(document)
+        .execute(&mut *transaction)
+        .await
+        .unwrap();
+        transaction.commit().await.unwrap();
+        revision
     }
 
     async fn create_article(&self, session: &Session, slug: &str) -> ApiResponse {
@@ -759,4 +843,85 @@ async fn limits_language_changes_per_account(pool: PgPool) {
     assert!((1..=600).contains(&retry_after));
     let other = app.put(path, &john, &german).await;
     assert_eq!(other.status, StatusCode::NO_CONTENT);
+}
+
+#[sqlx::test(migrations = "../migrations")]
+async fn limits_the_height_of_free_layouts_when_creating_articles(pool: PgPool) {
+    let app = TestApp::new(pool);
+    let jane = app.sign_in("jane").await;
+    let create = |slug: &'static str, document: Value| json!({ "slug": slug, "summary": "", "document": document });
+
+    let at_limit = app
+        .post(
+            "/api/v1/articles",
+            &jane,
+            &create("limit", free_document(MAX_CANVAS_HEIGHT, MAX_CANVAS_HEIGHT)),
+        )
+        .await;
+    assert_eq!(at_limit.status, StatusCode::CREATED, "{}", at_limit.body);
+
+    for (document, slug) in [
+        (free_document(400, MAX_CANVAS_HEIGHT + 1), "wide"),
+        (free_document(MAX_CANVAS_HEIGHT + 1, 400), "compact"),
+        (rotated_free_document(48_600), "rotated"),
+    ] {
+        let response = app
+            .post("/api/v1/articles", &jane, &create(slug, document))
+            .await;
+        assert_eq!(response.status, StatusCode::BAD_REQUEST, "{slug}");
+        assert_eq!(response.error_code(), "canvas_too_tall", "{slug}");
+        assert_eq!(
+            response.body["error"]["details"]["location"], ROOT,
+            "{slug}"
+        );
+    }
+
+    let rotated_within = app
+        .post(
+            "/api/v1/articles",
+            &jane,
+            &create("rotated", rotated_free_document(48_400)),
+        )
+        .await;
+    assert_eq!(
+        rotated_within.status,
+        StatusCode::CREATED,
+        "{}",
+        rotated_within.body
+    );
+}
+
+#[sqlx::test(migrations = "../migrations")]
+async fn lets_taller_existing_articles_shrink_but_not_grow(pool: PgPool) {
+    let app = TestApp::new(pool);
+    let jane = app.sign_in("jane").await;
+    let existing = app
+        .insert_article(jane.user_id, "tall", &free_document(60_000, 70_000))
+        .await;
+    let mut base = json!(existing);
+
+    for (compact, wide) in [(60_000, 70_000), (55_000, 52_000)] {
+        let response = app.publish_free_revision(&jane, &base, compact, wide).await;
+        assert_eq!(response.status, StatusCode::CREATED, "{}", response.body);
+        base = response.body["revision"]["id"].clone();
+    }
+
+    for (compact, wide) in [(55_000, 52_001), (55_001, 52_000)] {
+        let response = app.publish_free_revision(&jane, &base, compact, wide).await;
+        assert_eq!(response.status, StatusCode::BAD_REQUEST, "{compact} {wide}");
+        assert_eq!(response.error_code(), "canvas_too_tall");
+        assert_eq!(response.body["error"]["details"]["location"], ROOT);
+    }
+
+    let within = app
+        .publish_free_revision(&jane, &base, MAX_CANVAS_HEIGHT, MAX_CANVAS_HEIGHT)
+        .await;
+    assert_eq!(within.status, StatusCode::CREATED, "{}", within.body);
+    base = within.body["revision"]["id"].clone();
+
+    let grown = app
+        .publish_free_revision(&jane, &base, MAX_CANVAS_HEIGHT, MAX_CANVAS_HEIGHT + 1)
+        .await;
+    assert_eq!(grown.status, StatusCode::BAD_REQUEST, "{}", grown.body);
+    assert_eq!(grown.error_code(), "canvas_too_tall");
 }

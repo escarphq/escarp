@@ -99,10 +99,7 @@ export function canAlignSelection(editor: CanvasEditor): boolean {
 export function alignSelection(editor: CanvasEditor, alignment: Alignment) {
 	const frames = collectMovableFrames(editor);
 	const rects = measureLayoutRects(editor, frames);
-	const target =
-		rects.size === 1 && editor.layout
-			? { x: 0, y: 0, width: editor.layout.width, height: editor.layout.height }
-			: selectionBounds(rects);
+	const target = rects.size === 1 && editor.canvasArea ? editor.canvasArea : selectionBounds(rects);
 	if (!target) return;
 	commitOffsets(editor, frames, alignRects(rects, target, alignment), ALIGNMENT_LABELS[alignment]);
 }

@@ -3,7 +3,9 @@
 import { describe, expect, it } from 'vitest';
 import { applyTransaction } from '#lib/features/documents/operations.ts';
 import type { ArticleDocument, DocumentNode } from '#lib/features/documents/types.ts';
-import { PLACEMENT_GAP, placeInsertion, type Insertion } from './placement.ts';
+import { DocumentStore } from '../core/document-store.svelte.ts';
+import { PLACEMENT_GAP } from './document-end.ts';
+import { placeInsertion, type Insertion } from './placement.ts';
 
 function createDocument(article: Partial<DocumentNode> = {}): ArticleDocument {
 	return {
@@ -85,13 +87,15 @@ describe('placeInsertion', () => {
 		});
 	});
 
-	it('extends the canvas height while keeping the bottom margin', () => {
-		const document = createDocument();
-		const { document: next } = applyTransaction(document, placeInsertion(document, TEXT_INSERTION));
+	it('leaves the stored heights to the document and keeps the space below', () => {
+		const store = new DocumentStore(createDocument());
+		const transaction = placeInsertion(store.document, TEXT_INSERTION);
 
-		expect(next.nodes.article.layouts).toEqual({
-			wide: { mode: 'free', width: 1200, height: 874 + 96 + 50 },
-			compact: { mode: 'free', width: 360, height: 1344 + 96 + 80 }
+		expect(transaction.operations.map((operation) => operation.type)).toEqual(['insertNode']);
+		expect(store.commit(transaction)).toBe(true);
+		expect(store.document.nodes.article.layouts).toEqual({
+			wide: { mode: 'free', width: 1200, height: 900, paddingBottom: 50 },
+			compact: { mode: 'free', width: 360, height: 1400, paddingBottom: 80 }
 		});
 	});
 
@@ -133,27 +137,6 @@ describe('placeInsertion', () => {
 		const { document: next } = applyTransaction(flow, transaction);
 		expect(transaction.operations).toHaveLength(1);
 		expect(next.nodes['new-text']).toEqual(TEXT_INSERTION.nodes['new-text']);
-	});
-
-	it('keeps the canvas height when the new node already fits', () => {
-		const document = createDocument({
-			layouts: { wide: { mode: 'free', width: 1200, height: 4000 } }
-		});
-		const transaction = placeInsertion(document, TEXT_INSERTION);
-
-		expect(transaction.operations.map((operation) => operation.type)).toEqual(['insertNode']);
-	});
-
-	it('preserves unknown layout fields when it grows the canvas', () => {
-		const document = createDocument({
-			layouts: { wide: { mode: 'free', width: 1200, height: 900, future: true }, extra: 1 }
-		});
-		const { document: next } = applyTransaction(document, placeInsertion(document, TEXT_INSERTION));
-
-		expect(next.nodes.article.layouts).toEqual({
-			wide: { mode: 'free', width: 1200, height: 1020, future: true },
-			extra: 1
-		});
 	});
 
 	it('undoes the whole insertion as one transaction', () => {

@@ -6,8 +6,8 @@ import type { DocumentNode } from '#lib/features/documents/types.ts';
 import { listPlacements, readLayoutMode } from './placements.ts';
 
 const LAYOUTS: ResolvedLayouts = {
-	wide: { source: 'wide', width: 1200, height: 1000 },
-	medium: { source: 'wide', width: 1200, height: 1000 }
+	wide: { source: 'wide', width: 1200, height: 1000, paddingBottom: 0 },
+	medium: { source: 'wide', width: 1200, height: 1000, paddingBottom: 0 }
 };
 
 const FRAME = { x: 0, y: 0, width: 100, height: 100, z: 0 };

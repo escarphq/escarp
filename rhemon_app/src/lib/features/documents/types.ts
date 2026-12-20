@@ -25,6 +25,7 @@ export interface FreeLayout extends UnknownFields {
 	mode: 'free';
 	width: number;
 	height: number;
+	paddingBottom?: number;
 }
 
 export type AutoDirection = 'row' | 'column';

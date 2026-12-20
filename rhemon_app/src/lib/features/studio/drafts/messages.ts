@@ -68,6 +68,7 @@ const DOCUMENT_PROBLEMS: Readonly<Record<string, string>> = {
 	missing_frame: 'An element has no position on a canvas.',
 	frame_without_layout: 'An element has a position for a canvas that does not exist.',
 	invalid_layout: 'A canvas or group has an invalid layout.',
+	canvas_too_tall: 'A canvas is taller than Rhemon allows. Move or remove its lowest elements.',
 	invalid_link: 'A link address is not allowed.',
 	invalid_citation: 'A citation is not valid.',
 	invalid_source: 'A source is not valid.',

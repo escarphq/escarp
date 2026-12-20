@@ -251,14 +251,18 @@ export class Drawing implements PointerTool {
 				if (start) this.#start = withSymmetricHandles(start, this.#readHandle(start, sample));
 				return;
 			}
-			case 'append':
-				gesture.handle = this.#readHandle(gesture.position, sample);
-				this.#editor.store.preview(this.#appendTransaction(gesture));
+			case 'append': {
+				const handle = this.#readHandle(gesture.position, sample);
+				const transaction = this.#appendTransaction({ ...gesture, handle });
+				if (this.#editor.store.preview(transaction)) gesture.handle = handle;
 				return;
-			case 'close':
-				gesture.handle = this.#readHandle(gesture.path.points[0], sample);
-				this.#editor.store.preview(this.#closeTransaction(gesture));
+			}
+			case 'close': {
+				const handle = this.#readHandle(gesture.path.points[0], sample);
+				const transaction = this.#closeTransaction({ ...gesture, handle });
+				if (this.#editor.store.preview(transaction)) gesture.handle = handle;
 				return;
+			}
 			case 'point':
 				return this.#dragPoint(gesture, sample);
 			case 'handle':
@@ -472,8 +476,7 @@ export class Drawing implements PointerTool {
 		const last = points[points.length - 1];
 		if (path && this.#isNear(points[0], position, reach)) {
 			const gesture: CloseGesture = { kind: 'close', path, handle: undefined };
-			this.#gesture = gesture;
-			editor.store.preview(this.#closeTransaction(gesture));
+			if (editor.store.preview(this.#closeTransaction(gesture))) this.#gesture = gesture;
 			return;
 		}
 		if (this.#isNear(last, position, reach)) {
@@ -488,8 +491,8 @@ export class Drawing implements PointerTool {
 			position: sample.shiftKey ? constrainAngle(last, position) : position,
 			handle: undefined
 		};
+		if (!editor.store.preview(this.#appendTransaction(gesture))) return;
 		this.#gesture = gesture;
-		editor.store.preview(this.#appendTransaction(gesture));
 		this.#penId = gesture.id;
 	}
 
@@ -527,6 +530,7 @@ export class Drawing implements PointerTool {
 		if (this.#refusePoints(path)) return true;
 		const points = insertPathPoint(path.points, location);
 		const inserted = location.segment + 1;
+		if (!editor.store.preview(this.#pointsTransaction('Add point', path, points))) return true;
 		this.#gesture = {
 			kind: 'point',
 			label: 'Add point',
@@ -536,7 +540,6 @@ export class Drawing implements PointerTool {
 			origin,
 			changed: true
 		};
-		editor.store.preview(this.#pointsTransaction('Add point', path, points));
 		this.#selectPoint(inserted, points);
 		return true;
 	}
@@ -579,25 +582,28 @@ export class Drawing implements PointerTool {
 		const base = gesture.label === 'Add point' ? gesture.origin : anchor[gesture.index];
 		const offset = { x: pointer.x - gesture.origin.x, y: pointer.y - gesture.origin.y };
 		const constrained = sample.shiftKey ? constrainToAxis(offset) : offset;
-		gesture.changed = true;
-		gesture.points = movePathPoint(gesture.points, gesture.index, {
+		const points = movePathPoint(gesture.points, gesture.index, {
 			x: base.x + constrained.x,
 			y: base.y + constrained.y
 		});
-		editor.store.preview(this.#pointsTransaction(gesture.label, gesture.path, gesture.points));
+		const transaction = this.#pointsTransaction(gesture.label, gesture.path, points);
+		if (!editor.store.preview(transaction)) return;
+		gesture.changed = true;
+		gesture.points = points;
 	}
 
 	#dragHandle(gesture: HandleGesture, sample: PointerSample) {
 		const { path, index, side } = gesture;
 		const keepSmooth = isSmoothPoint(path.points[index]) && !sample.altKey;
-		gesture.result = movePathHandle(
+		const result = movePathHandle(
 			path.points,
 			index,
 			side,
 			this.#editor.toDesign(sample.screen),
 			keepSmooth
 		);
-		this.#editor.store.preview(this.#pointsTransaction('Adjust curve', path, gesture.result));
+		const transaction = this.#pointsTransaction('Adjust curve', path, result);
+		if (this.#editor.store.preview(transaction)) gesture.result = result;
 	}
 
 	#insertTransaction(label: string, id: NodeId, points: readonly PathPoint[]): Transaction {
