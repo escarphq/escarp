@@ -6,6 +6,7 @@ use serde::{Serialize, Serializer};
 use uuid::Uuid;
 
 use super::terms::{Token, TokenKind, title_key, title_text, tokenize};
+use crate::content_language::ContentLanguageFilter;
 
 const MAX_SEARCH_CHARACTERS: usize = 200;
 const MAX_SEARCH_TERMS: usize = 16;
@@ -19,6 +20,7 @@ pub struct ArticleSearch {
     pub(super) title_text: String,
     pub(super) title_key: String,
     pub(super) terms: Vec<SearchTerm>,
+    pub(super) language: Option<ContentLanguageFilter>,
 }
 
 #[derive(Debug, Clone, PartialEq, Eq)]
@@ -58,7 +60,12 @@ impl ArticleSearch {
             title_text,
             title_key: title_key(input),
             terms,
+            language: None,
         })
+    }
+
+    pub fn in_language(self, language: Option<ContentLanguageFilter>) -> Self {
+        Self { language, ..self }
     }
 }
 

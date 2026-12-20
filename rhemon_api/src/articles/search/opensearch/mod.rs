@@ -24,8 +24,8 @@ use uuid::Uuid;
 use super::{SearchEngineError, SearchEngineSetupError};
 use crate::config::OpenSearchConfig;
 
-const STRUCTURE_VERSION: u32 = 1;
-const STRUCTURE: &str = "opensearch-1";
+const STRUCTURE_VERSION: u32 = 2;
+const STRUCTURE: &str = "opensearch-2";
 const REQUEST_TIMEOUT: Duration = Duration::from_secs(30);
 const MISSING_INDEX: &str = "index_not_found_exception";
 const CANCELED_SEARCH: &str = "task_cancelled_exception";

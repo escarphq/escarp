@@ -11,6 +11,7 @@ use rhemon_api::{
         RevisionSummary, create_article, find_article, publish_revision,
     },
     config::{ArticleConfig, DraftConfig, MediaConfig},
+    content_language::ContentLanguage,
     drafts::{
         CreateDraftError, DeleteDraftError, DraftChanges, DraftFilter, DraftId, DraftLimits,
         DraftTarget, DraftVersion, FindDraftError, PublishDraftError, PublishedDraft,
@@ -108,6 +109,7 @@ fn version(value: i64) -> DraftVersion {
 fn new_article(article_slug: Option<&str>) -> DraftTarget {
     DraftTarget::NewArticle {
         slug: article_slug.map(slug),
+        language: ContentLanguage::UNDETERMINED,
     }
 }
 
@@ -142,6 +144,7 @@ async fn publish_article(
         pool,
         author,
         &slug(article_slug),
+        ContentLanguage::UNDETERMINED,
         &Document::from_value(document("Rhemon", "Published text.")).unwrap(),
         &summary("Create article"),
         &publishing_limits(),
@@ -211,6 +214,7 @@ async fn insert_published_media(pool: &PgPool, owner: IdentityId) -> Uuid {
         pool,
         owner,
         &slug("published"),
+        ContentLanguage::UNDETERMINED,
         &Document::from_value(with_figure(document("Published", "Text."), media)).unwrap(),
         &summary("Create article"),
         &publishing_limits(),

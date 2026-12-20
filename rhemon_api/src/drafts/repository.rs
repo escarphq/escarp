@@ -66,7 +66,7 @@ struct DraftMetadataRow {
     article_id: Option<ArticleId>,
     base_revision_id: Option<Uuid>,
     proposed_slug: Option<String>,
-    language: Option<String>,
+    language: String,
     title: String,
     created_at: String,
     updated_at: String,
@@ -81,7 +81,7 @@ impl From<DraftMetadataRow> for DraftMetadata {
             article_id: row.article_id,
             base_revision_id: row.base_revision_id,
             slug: row.proposed_slug,
-            language: row.language.as_deref().map(ContentLanguage::from_stored),
+            language: ContentLanguage::from_stored(&row.language),
             title: row.title,
             created_at: row.created_at,
             updated_at: row.updated_at,
@@ -218,17 +218,13 @@ pub(super) async fn insert_binding(
     target: &DraftTarget,
 ) -> Result<(), sqlx::Error> {
     match target {
-        DraftTarget::NewArticle { slug } => {
-            let slug = slug.as_ref().map(ArticleSlug::as_str);
-            insert_article_binding(connection, draft, owner, None, slug).await
+        DraftTarget::NewArticle { slug, language } => {
+            insert_new_article_binding(connection, draft, owner, slug.as_ref(), *language).await
         }
         DraftTarget::Article {
             article_id,
             base_revision_id,
-        } => {
-            let article = Some((*article_id, *base_revision_id));
-            insert_article_binding(connection, draft, owner, article, None).await
-        }
+        } => insert_article_binding(connection, draft, owner, *article_id, *base_revision_id).await,
         DraftTarget::Profile {
             base_revision_id,
             language,
@@ -260,25 +256,43 @@ async fn insert_profile_binding(
     Ok(())
 }
 
+async fn insert_new_article_binding(
+    connection: &mut PgConnection,
+    draft: DraftId,
+    owner: IdentityId,
+    slug: Option<&ArticleSlug>,
+    language: ContentLanguage,
+) -> Result<(), sqlx::Error> {
+    sqlx::query(
+        "INSERT INTO article_drafts (draft_id, kind, owner_id, proposed_slug, language)
+         VALUES ($1, $2, $3, $4, $5)",
+    )
+    .bind(draft)
+    .bind(DraftKind::Article.as_str())
+    .bind(owner)
+    .bind(slug.map(ArticleSlug::as_str))
+    .bind(language.as_str())
+    .execute(connection)
+    .await?;
+    Ok(())
+}
+
 async fn insert_article_binding(
     connection: &mut PgConnection,
     draft: DraftId,
     owner: IdentityId,
-    article: Option<(ArticleId, RevisionId)>,
-    slug: Option<&str>,
+    article: ArticleId,
+    base: RevisionId,
 ) -> Result<(), sqlx::Error> {
-    let (article, base) = article.unzip();
     sqlx::query(
-        "INSERT INTO article_drafts
-             (draft_id, kind, owner_id, article_id, base_revision_id, proposed_slug)
-         VALUES ($1, $2, $3, $4, $5, $6)",
+        "INSERT INTO article_drafts (draft_id, kind, owner_id, article_id, base_revision_id)
+         VALUES ($1, $2, $3, $4, $5)",
     )
     .bind(draft)
     .bind(DraftKind::Article.as_str())
     .bind(owner)
     .bind(article)
     .bind(base)
-    .bind(slug)
     .execute(connection)
     .await?;
     Ok(())
@@ -306,7 +320,7 @@ pub(super) async fn lock_draft(
                 COALESCE(article_drafts.base_revision_id, profile_drafts.base_revision_id)
                     AS base_revision_id,
                 article_drafts.proposed_slug,
-                profile_drafts.language
+                COALESCE(article_drafts.language, profile_drafts.language) AS language
          FROM document_drafts
          LEFT JOIN article_drafts ON article_drafts.draft_id = document_drafts.id
          LEFT JOIN profile_drafts ON profile_drafts.draft_id = document_drafts.id
@@ -398,6 +412,19 @@ pub(super) async fn update_proposed_slug(
     Ok(())
 }
 
+pub(super) async fn update_article_draft_language(
+    connection: &mut PgConnection,
+    draft: DraftId,
+    language: ContentLanguage,
+) -> Result<(), sqlx::Error> {
+    sqlx::query("UPDATE article_drafts SET language = $2 WHERE draft_id = $1")
+        .bind(draft)
+        .bind(language.as_str())
+        .execute(connection)
+        .await?;
+    Ok(())
+}
+
 pub(super) async fn delete_draft(
     connection: &mut PgConnection,
     draft: DraftId,
@@ -422,7 +449,9 @@ pub(super) async fn find_metadata(
                 COALESCE(article_drafts.base_revision_id, profile_drafts.base_revision_id)
                     AS base_revision_id,
                 article_drafts.proposed_slug,
-                profile_drafts.language,
+                COALESCE(
+                    article_drafts.language, articles.language, profile_drafts.language, 'und'
+                ) AS language,
                 document_drafts.title,
                 to_char(document_drafts.created_at AT TIME ZONE 'UTC',
                         'YYYY-MM-DD\"T\"HH24:MI:SS\"Z\"') AS created_at,
@@ -430,6 +459,7 @@ pub(super) async fn find_metadata(
                         'YYYY-MM-DD\"T\"HH24:MI:SS\"Z\"') AS updated_at
          FROM document_drafts
          LEFT JOIN article_drafts ON article_drafts.draft_id = document_drafts.id
+         LEFT JOIN articles ON articles.id = article_drafts.article_id
          LEFT JOIN profile_drafts ON profile_drafts.draft_id = document_drafts.id
          WHERE document_drafts.id = $1 AND document_drafts.owner_id = $2",
     )
@@ -453,7 +483,9 @@ pub(super) async fn find_draft(
                 COALESCE(article_drafts.base_revision_id, profile_drafts.base_revision_id)
                     AS base_revision_id,
                 article_drafts.proposed_slug,
-                profile_drafts.language,
+                COALESCE(
+                    article_drafts.language, articles.language, profile_drafts.language, 'und'
+                ) AS language,
                 document_drafts.title,
                 to_char(document_drafts.created_at AT TIME ZONE 'UTC',
                         'YYYY-MM-DD\"T\"HH24:MI:SS\"Z\"') AS created_at,
@@ -462,6 +494,7 @@ pub(super) async fn find_draft(
                 document_drafts.document
          FROM document_drafts
          LEFT JOIN article_drafts ON article_drafts.draft_id = document_drafts.id
+         LEFT JOIN articles ON articles.id = article_drafts.article_id
          LEFT JOIN profile_drafts ON profile_drafts.draft_id = document_drafts.id
          WHERE document_drafts.id = $1 AND document_drafts.owner_id = $2",
     )
@@ -484,7 +517,9 @@ pub(super) async fn list_drafts(
                 COALESCE(article_drafts.base_revision_id, profile_drafts.base_revision_id)
                     AS base_revision_id,
                 article_drafts.proposed_slug,
-                profile_drafts.language,
+                COALESCE(
+                    article_drafts.language, articles.language, profile_drafts.language, 'und'
+                ) AS language,
                 document_drafts.title,
                 to_char(document_drafts.created_at AT TIME ZONE 'UTC',
                         'YYYY-MM-DD\"T\"HH24:MI:SS\"Z\"') AS created_at,
@@ -492,6 +527,7 @@ pub(super) async fn list_drafts(
                         'YYYY-MM-DD\"T\"HH24:MI:SS\"Z\"') AS updated_at
          FROM document_drafts
          LEFT JOIN article_drafts ON article_drafts.draft_id = document_drafts.id
+         LEFT JOIN articles ON articles.id = article_drafts.article_id
          LEFT JOIN profile_drafts ON profile_drafts.draft_id = document_drafts.id
          WHERE document_drafts.owner_id = $1
            AND ($2::uuid IS NULL OR article_drafts.article_id = $2)

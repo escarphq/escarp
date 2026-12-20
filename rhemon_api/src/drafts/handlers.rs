@@ -32,7 +32,7 @@ use crate::{
         ArticleId, ArticleSlug, MAX_WRITE_REQUEST_BYTES, Publication, RevisionId, RevisionSummary,
         check_publishing_allowance, reject_request_body, respond_published,
     },
-    content_language::ContentLanguage,
+    content_language::{ContentLanguage, parse_requested_language},
     error::ApiError,
     state::AppState,
 };
@@ -134,10 +134,7 @@ fn parse_kind(kind: &str) -> Result<DraftKind, ApiError> {
 }
 
 fn parse_language(language: Option<&str>) -> Result<Option<ContentLanguage>, ApiError> {
-    language
-        .map(ContentLanguage::parse)
-        .transpose()
-        .map_err(|error| ApiError::invalid_request("invalid_language", error))
+    language.map(parse_requested_language).transpose()
 }
 
 fn parse_target(request: &CreateDraftRequest) -> Result<DraftTarget, ApiError> {
@@ -161,15 +158,17 @@ fn parse_profile_target(request: &CreateDraftRequest) -> Result<DraftTarget, Api
 }
 
 fn parse_article_target(request: &CreateDraftRequest) -> Result<DraftTarget, ApiError> {
-    if request.language.is_some() {
+    if request.article_id.is_some() && request.language.is_some() {
         return Err(ApiError::invalid_request(
             "invalid_draft_target",
-            "only a draft of a profile has a language",
+            "a draft of an existing article has no language of its own",
         ));
     }
     match (request.article_id, request.base_revision_id, &request.slug) {
         (None, None, slug) => Ok(DraftTarget::NewArticle {
             slug: slug.as_deref().map(parse_slug).transpose()?,
+            language: parse_language(request.language.as_deref())?
+                .unwrap_or(ContentLanguage::UNDETERMINED),
         }),
         (Some(article_id), Some(base_revision_id), None) => Ok(DraftTarget::Article {
             article_id: ArticleId::from(article_id),
@@ -178,7 +177,7 @@ fn parse_article_target(request: &CreateDraftRequest) -> Result<DraftTarget, Api
         _ => Err(ApiError::invalid_request(
             "invalid_draft_target",
             "a draft needs article_id and base_revision_id for an existing article, \
-             or neither for a new article, which may have a slug",
+             or neither for a new article, which may have a slug and a language",
         )),
     }
 }

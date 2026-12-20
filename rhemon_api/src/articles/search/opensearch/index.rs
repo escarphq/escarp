@@ -229,6 +229,7 @@ fn index_source(article: &IndexedArticle) -> Value {
     json!({
         "article_id": article.article_id,
         "search_version": article.search_version,
+        "language": article.language,
         "title_text": entry.title_text,
         "title_key": entry.title_key,
         "title_terms": entry.title_terms,
@@ -259,6 +260,7 @@ fn index_definition() -> Value {
             "properties": {
                 "article_id": { "type": "keyword" },
                 "search_version": { "type": "long" },
+                "language": { "type": "keyword" },
                 "title_text": { "type": "keyword" },
                 "title_key": { "type": "keyword" },
                 "title_terms": terms_field("title"),

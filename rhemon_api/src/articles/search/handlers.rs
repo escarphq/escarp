@@ -16,7 +16,11 @@ use super::{
     SearchCursor, SearchPageSize, search_articles,
 };
 use crate::{
-    articles::ArticleId, caching::respond_with_public_json, error::ApiError, state::AppState,
+    articles::ArticleId,
+    caching::respond_with_public_json,
+    content_language::{ContentLanguage, parse_language_filter},
+    error::ApiError,
+    state::AppState,
 };
 
 const BUSY_RETRY_AFTER: Duration = Duration::from_secs(1);
@@ -29,6 +33,7 @@ pub(in crate::articles) fn routes() -> Router<AppState> {
 #[derive(Deserialize)]
 struct SearchQuery {
     q: Option<String>,
+    language: Option<String>,
     cursor: Option<String>,
     limit: Option<String>,
 }
@@ -52,6 +57,7 @@ impl<'a> From<&'a ExcerptSegment> for ExcerptSegmentResponse<'a> {
 struct SearchResultResponse<'a> {
     id: ArticleId,
     slug: &'a str,
+    language: ContentLanguage,
     title: &'a str,
     updated_at: &'a str,
     excerpt: Vec<ExcerptSegmentResponse<'a>>,
@@ -62,6 +68,7 @@ impl<'a> From<&'a ArticleSearchResult> for SearchResultResponse<'a> {
         Self {
             id: article.article_id,
             slug: &article.slug,
+            language: article.language,
             title: &article.title,
             updated_at: &article.updated_at,
             excerpt: article
@@ -125,7 +132,8 @@ async fn search_published_articles(
         ApiError::invalid_request("invalid_query", "the query parameters are malformed")
     })?;
     let search = ArticleSearch::parse(query.q.as_deref().unwrap_or_default())
-        .map_err(|error| ApiError::invalid_request("invalid_search", error))?;
+        .map_err(|error| ApiError::invalid_request("invalid_search", error))?
+        .in_language(parse_language_filter(query.language.as_deref())?);
     let cursor = query
         .cursor
         .as_deref()

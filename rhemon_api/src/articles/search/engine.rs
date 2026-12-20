@@ -10,6 +10,7 @@ use crate::articles::ArticleId;
 pub(super) struct IndexedArticle {
     pub(super) article_id: ArticleId,
     pub(super) search_version: i64,
+    pub(super) language: String,
     pub(super) entry: SearchEntry,
 }
 
