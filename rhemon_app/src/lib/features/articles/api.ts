@@ -51,16 +51,19 @@ export interface RevisionPage extends ArticleHeading {
 	nextCursor: string | null;
 }
 
-export interface LanguageChange {
+export interface AddressChange {
 	id: string;
 	previousLanguage: string;
 	language: string;
+	previousSlug: string | null;
+	slug: string | null;
+	reason: string | null;
 	changedBy: RevisionAuthor | null;
 	createdAt: string;
 }
 
-export interface LanguageChangePage {
-	changes: LanguageChange[];
+export interface AddressChangePage {
+	changes: AddressChange[];
 	nextCursor: string | null;
 }
 
@@ -166,34 +169,34 @@ export async function loadArticleHead(
 	return { ok: true, value: { headRevisionId, slug, language, title } };
 }
 
-export function loadLanguageChangePage(
+export function loadAddressChangePage(
 	fetch: ApiFetch,
 	article: string,
 	cursor: string | null
-): Promise<ArticleLoad<LanguageChangePage>> {
-	return loadLanguageChanges(fetch, article, REVISION_PAGE_SIZE, cursor);
+): Promise<ArticleLoad<AddressChangePage>> {
+	return loadAddressChanges(fetch, article, REVISION_PAGE_SIZE, cursor);
 }
 
-export async function loadLastLanguageChange(
+export async function loadLastAddressChange(
 	fetch: ApiFetch,
 	article: string
-): Promise<LanguageChange | null> {
-	const page = await loadLanguageChanges(fetch, article, 1, null);
+): Promise<AddressChange | null> {
+	const page = await loadAddressChanges(fetch, article, 1, null);
 	return page.ok ? (page.value.changes.at(0) ?? null) : null;
 }
 
-function loadLanguageChanges(
+function loadAddressChanges(
 	fetch: ApiFetch,
 	article: string,
 	limit: number,
 	cursor: string | null
-): Promise<ArticleLoad<LanguageChangePage>> {
+): Promise<ArticleLoad<AddressChangePage>> {
 	const query = new URLSearchParams({ limit: String(limit) });
 	if (cursor !== null) query.set('cursor', cursor);
 	return loadResource(
 		fetch,
-		`/api/v1/articles/${encodeURIComponent(article)}/language-changes?${query.toString()}`,
-		readLanguageChangePage
+		`/api/v1/articles/${encodeURIComponent(article)}/language-address-changes?${query.toString()}`,
+		readAddressChangePage
 	);
 }
 
@@ -308,7 +311,7 @@ function readRevisionPage(body: unknown): RevisionPage | null {
 	return { headRevisionId, slug, language, title, revisions, nextCursor };
 }
 
-function readLanguageChange(value: unknown): LanguageChange | null {
+function readAddressChange(value: unknown): AddressChange | null {
 	if (!isRecord(value)) return null;
 	const id = readString(value.id);
 	const createdAt = readString(value.created_at);
@@ -317,14 +320,17 @@ function readLanguageChange(value: unknown): LanguageChange | null {
 		id,
 		previousLanguage: readContentLanguage(value.previous_language),
 		language: readContentLanguage(value.language),
+		previousSlug: readSlug(value.previous_slug),
+		slug: readSlug(value.slug),
+		reason: readString(value.reason),
 		changedBy: readAuthor(value.changed_by),
 		createdAt
 	};
 }
 
-function readLanguageChangePage(body: unknown): LanguageChangePage | null {
+function readAddressChangePage(body: unknown): AddressChangePage | null {
 	if (!isRecord(body)) return null;
-	const changes = readEntries(body.changes, readLanguageChange);
+	const changes = readEntries(body.changes, readAddressChange);
 	const nextCursor = readNextCursor(body.next_cursor);
 	if (changes === null || nextCursor === undefined) return null;
 	return { changes, nextCursor };

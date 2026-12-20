@@ -3,12 +3,12 @@
 import { describe, expect, it, vi } from 'vitest';
 import type { ApiFetch } from '#lib/api/client.ts';
 import {
+	loadAddressChangePage,
 	loadArticleHead,
 	loadArticleList,
 	loadArticleRevision,
 	loadCurrentArticle,
-	loadLanguageChangePage,
-	loadLastLanguageChange,
+	loadLastAddressChange,
 	loadRandomArticle,
 	loadRevisionPage
 } from './api.ts';
@@ -239,18 +239,24 @@ describe('loadArticleHead', () => {
 	});
 });
 
-describe('language changes', () => {
+describe('language and address changes', () => {
 	const change = {
 		id: REVISION_ID,
 		previous_language: 'und',
+		previous_slug: 'granite',
 		language: 'tw',
+		slug: 'granit',
+		reason: 'Use the local name',
 		changed_by: revision.author,
 		created_at: '2026-12-18T10:00:00Z'
 	};
-	const languageChange = {
+	const addressChange = {
 		id: REVISION_ID,
 		previousLanguage: '',
 		language: 'tw',
+		previousSlug: 'granite',
+		slug: 'granit',
+		reason: 'Use the local name',
 		changedBy: revision.author,
 		createdAt: '2026-12-18T10:00:00Z'
 	};
@@ -258,24 +264,42 @@ describe('language changes', () => {
 	it('reads a page of changes without credentials', async () => {
 		const fetch = respondWith(200, { changes: [change], next_cursor: REVISION_ID });
 
-		const result = await loadLanguageChangePage(fetch, 'granite', ARTICLE_ID);
+		const result = await loadAddressChangePage(fetch, 'granite', ARTICLE_ID);
 
 		expect(fetch).toHaveBeenCalledWith(
-			`/api/v1/articles/granite/language-changes?limit=25&cursor=${ARTICLE_ID}`,
+			`/api/v1/articles/granite/language-address-changes?limit=25&cursor=${ARTICLE_ID}`,
 			expect.objectContaining({ credentials: 'omit' })
 		);
 		expect(result).toEqual({
 			ok: true,
-			value: { changes: [languageChange], nextCursor: REVISION_ID }
+			value: { changes: [addressChange], nextCursor: REVISION_ID }
+		});
+	});
+
+	it('reads changes from before addresses had a language', async () => {
+		const earlier = { ...change, previous_slug: null, slug: null, reason: null };
+
+		expect(
+			await loadAddressChangePage(
+				respondWith(200, { changes: [earlier], next_cursor: null }),
+				'granite',
+				null
+			)
+		).toEqual({
+			ok: true,
+			value: {
+				changes: [{ ...addressChange, previousSlug: null, slug: null, reason: null }],
+				nextCursor: null
+			}
 		});
 	});
 
 	it('requests only the last change for the revision history', async () => {
 		const fetch = respondWith(200, { changes: [change], next_cursor: null });
 
-		expect(await loadLastLanguageChange(fetch, 'granite')).toEqual(languageChange);
+		expect(await loadLastAddressChange(fetch, 'granite')).toEqual(addressChange);
 		expect(fetch).toHaveBeenCalledWith(
-			'/api/v1/articles/granite/language-changes?limit=1',
+			'/api/v1/articles/granite/language-address-changes?limit=1',
 			expect.anything()
 		);
 	});
@@ -284,6 +308,6 @@ describe('language changes', () => {
 		[200, { changes: [], next_cursor: null }],
 		[503, { error: { code: 'service_busy', message: '' } }]
 	])('reports no last change for a response with status %i', async (status, body) => {
-		expect(await loadLastLanguageChange(respondWith(status, body), 'granite')).toBeNull();
+		expect(await loadLastAddressChange(respondWith(status, body), 'granite')).toBeNull();
 	});
 });

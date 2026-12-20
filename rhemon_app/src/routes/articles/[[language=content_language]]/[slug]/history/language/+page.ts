@@ -7,8 +7,8 @@ import {
 } from '#lib/features/articles/address.ts';
 import {
 	isUuid,
+	loadAddressChangePage,
 	loadArticleHead,
-	loadLanguageChangePage,
 	requireLoaded
 } from '#lib/features/articles/api.ts';
 import { redirectToCurrentPath } from '#lib/features/articles/redirect-to-current.ts';
@@ -17,12 +17,12 @@ import type { PageLoadEvent } from './$types';
 export async function load(event: PageLoadEvent) {
 	const { params, url, fetch } = event;
 	const cursor = url.searchParams.get('cursor');
-	if (cursor !== null && !isUuid(cursor)) error(404, 'Language history page not found');
+	if (cursor !== null && !isUuid(cursor)) error(404, 'Language and address history page not found');
 
 	const reference = createArticleReference(params);
 	const [head, page] = await Promise.all([
 		loadArticleHead(fetch, reference),
-		loadLanguageChangePage(fetch, reference, cursor)
+		loadAddressChangePage(fetch, reference, cursor)
 	]);
 	const article = requireLoaded(head);
 	redirectToCurrentPath(event, resolveLanguageHistoryPath(article), url.search);
