@@ -76,6 +76,9 @@ impl From<FindArticleError> for ApiError {
 impl From<CreateArticleError> for ApiError {
     fn from(error: CreateArticleError) -> Self {
         match error {
+            CreateArticleError::LanguageRequired => {
+                Self::invalid_request("language_required", error)
+            }
             CreateArticleError::SlugTaken => Self::conflict("slug_taken", error),
             CreateArticleError::InvalidTitle(error) => {
                 Self::invalid_request("invalid_title", error)
@@ -153,6 +156,11 @@ mod tests {
     #[tokio::test]
     async fn maps_creation_errors() {
         for (error, expected_status, expected_code) in [
+            (
+                CreateArticleError::LanguageRequired,
+                StatusCode::BAD_REQUEST,
+                "language_required",
+            ),
             (
                 CreateArticleError::SlugTaken,
                 StatusCode::CONFLICT,

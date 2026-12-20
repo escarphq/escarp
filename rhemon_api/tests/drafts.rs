@@ -7,8 +7,9 @@ use std::borrow::Cow;
 use rhemon_api::{
     accounts::IdentityId,
     articles::{
-        ArticleLookup, ArticleSlug, PublishedRevision, PublishingLimits, RevisionId,
-        RevisionSummary, create_article, find_article, publish_revision,
+        AddressChangeReason, ArticleLookup, ArticleSlug, ArticleSlugChange, CreateArticleError,
+        PublishedRevision, PublishingLimits, RevisionId, RevisionSummary, change_article_slug,
+        create_article, find_article, publish_revision,
     },
     config::{ArticleConfig, DraftConfig, MediaConfig},
     content_language::ContentLanguage,
@@ -106,10 +107,21 @@ fn version(value: i64) -> DraftVersion {
     DraftVersion::new(value).unwrap()
 }
 
+fn english() -> ContentLanguage {
+    ContentLanguage::parse("en").unwrap()
+}
+
+fn by_slug(input: &str) -> ArticleLookup {
+    ArticleLookup::Address {
+        language: english(),
+        slug: slug(input),
+    }
+}
+
 fn new_article(article_slug: Option<&str>) -> DraftTarget {
     DraftTarget::NewArticle {
         slug: article_slug.map(slug),
-        language: ContentLanguage::UNDETERMINED,
+        language: english(),
     }
 }
 
@@ -144,7 +156,7 @@ async fn publish_article(
         pool,
         author,
         &slug(article_slug),
-        ContentLanguage::UNDETERMINED,
+        english(),
         &Document::from_value(document("Rhemon", "Published text.")).unwrap(),
         &summary("Create article"),
         &publishing_limits(),
@@ -214,7 +226,7 @@ async fn insert_published_media(pool: &PgPool, owner: IdentityId) -> Uuid {
         pool,
         owner,
         &slug("published"),
-        ContentLanguage::UNDETERMINED,
+        english(),
         &Document::from_value(with_figure(document("Published", "Text."), media)).unwrap(),
         &summary("Create article"),
         &publishing_limits(),
@@ -811,9 +823,7 @@ async fn publishes_new_articles_from_drafts_with_strict_validation(pool: PgPool)
     .unwrap();
 
     assert!(!publication.replayed);
-    let article = find_article(&pool, &ArticleLookup::Slug(slug("rhemon")))
-        .await
-        .unwrap();
+    let article = find_article(&pool, &by_slug("rhemon")).await.unwrap();
     assert_eq!(article.article_id, publication.article_id);
     assert_eq!(article.revision.id, publication.revision_id);
     assert_eq!(article.revision.author.id, owner);
@@ -828,6 +838,48 @@ async fn publishes_new_articles_from_drafts_with_strict_validation(pool: PgPool)
         Err(FindDraftError::Published(PublishedDraft::Article { article_id, revision_id }))
             if article_id == publication.article_id && revision_id == publication.revision_id
     ));
+}
+
+#[sqlx::test(migrations = "../migrations")]
+async fn keeps_drafts_whose_address_belongs_to_another_article(pool: PgPool) {
+    let owner = insert_author(&pool, "jane").await;
+    publish_article(&pool, owner, "earlier").await;
+    change_article_slug(
+        &pool,
+        &by_slug("earlier"),
+        english(),
+        &ArticleSlugChange {
+            expected: slug("earlier"),
+            slug: slug("current"),
+            reason: AddressChangeReason::parse("Clearer address").unwrap(),
+        },
+        owner,
+    )
+    .await
+    .unwrap();
+
+    for taken in ["earlier", "current"] {
+        let target = new_article(Some(taken));
+        let saved = draft(&pool, owner, target, document("Rhemon", "Body.")).await;
+        let result = publish_draft(
+            &pool,
+            owner,
+            saved.metadata.id,
+            DraftVersion::FIRST,
+            &summary("Publish"),
+            &publishing_limits(),
+        )
+        .await;
+        assert!(
+            matches!(
+                result,
+                Err(PublishDraftError::Create(CreateArticleError::SlugTaken))
+            ),
+            "{taken}"
+        );
+        assert!(find_draft(&pool, owner, saved.metadata.id).await.is_ok());
+    }
+    assert_eq!(revision_count(&pool).await, 1);
 }
 
 #[sqlx::test(migrations = "../migrations")]
@@ -1451,7 +1503,6 @@ async fn database_keeps_draft_bindings_consistent(pool: PgPool) {
             Some(rhemon.revision_id),
             Some("slug"),
         ),
-        (None, None, Some("random")),
         (None, None, Some("Not A Slug")),
     ] {
         let candidate = DraftId::generate();
@@ -1527,11 +1578,7 @@ async fn removes_publication_receipts_after_their_retention(pool: PgPool) {
     .await
     .unwrap();
     assert_eq!(remaining, vec!["Recent".to_owned()]);
-    assert!(
-        find_article(&pool, &ArticleLookup::Slug(slug("old")))
-            .await
-            .is_ok()
-    );
+    assert!(find_article(&pool, &by_slug("old")).await.is_ok());
 }
 
 #[sqlx::test(migrations = "../migrations")]
