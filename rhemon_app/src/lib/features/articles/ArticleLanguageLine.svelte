@@ -1,0 +1,51 @@
+<!-- SPDX-License-Identifier: AGPL-3.0-only -->
+<script lang="ts">
+	import { resolve } from '$app/paths';
+	import { formatLanguageName } from '#lib/features/documents/language-name.ts';
+	import InlineMessage from '#lib/i18n/InlineMessage.svelte';
+	import { m } from '#lib/paraglide/messages.js';
+	import { formatRevisionDate } from './format.ts';
+
+	interface Props {
+		slug: string;
+		language: string;
+		changedAt: string | null;
+	}
+
+	let { slug, language, changedAt }: Props = $props();
+</script>
+
+<p>
+	<span>
+		<InlineMessage message={(name: string) => m.language_current({ language: name })}>
+			<strong>{formatLanguageName(language)}</strong>
+		</InlineMessage>
+	</span>
+	{#if changedAt}
+		<span class="changed">
+			<InlineMessage message={(date: string) => m.language_last_changed({ date })}>
+				<time datetime={changedAt}>{formatRevisionDate(changedAt)}</time>
+			</InlineMessage>
+		</span>
+	{/if}
+	<a href={resolve('/articles/[slug]/history/language', { slug })}>{m.language_history()}</a>
+</p>
+
+<style>
+	p {
+		display: flex;
+		flex-wrap: wrap;
+		align-items: baseline;
+		gap: var(--space-1) var(--space-3);
+		font-size: var(--font-size-sm);
+		line-height: var(--line-height-normal);
+	}
+
+	strong {
+		font-weight: var(--font-weight-semibold);
+	}
+
+	.changed {
+		color: var(--color-text-muted);
+	}
+</style>

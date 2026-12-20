@@ -5,6 +5,7 @@ import { resolve } from '$app/paths';
 import {
 	isUuid,
 	loadArticle,
+	loadLastLanguageChange,
 	loadRevisionPage,
 	requireLoaded
 } from '#lib/features/articles/api.ts';
@@ -20,12 +21,17 @@ export async function load({ params, url, fetch }: PageLoadEvent) {
 		redirect(308, `${canonical.pathname}${url.search}`);
 	}
 
-	const page = requireLoaded(await loadRevisionPage(fetch, params.slug, cursor));
+	const [revisions, lastLanguageChange] = await Promise.all([
+		loadRevisionPage(fetch, params.slug, cursor),
+		loadLastLanguageChange(fetch, params.slug)
+	]);
+	const page = requireLoaded(revisions);
 	return {
 		slug: params.slug,
 		title: page.title,
 		currentRevisionId: page.headRevisionId,
 		page,
+		languageChangedAt: lastLanguageChange?.createdAt ?? null,
 		isFirstPage: cursor === null
 	};
 }
