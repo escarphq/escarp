@@ -13,7 +13,7 @@
 		describeRejection,
 		type DocumentProblem
 	} from '../drafts/messages.ts';
-	import { findSlugProblem, suggestSlug } from '../drafts/slug.ts';
+	import { findReservedSlugProblem, findSlugProblem, suggestSlug } from '../drafts/slug.ts';
 	import { listPublishBlockers } from '../media/publish-blockers.ts';
 	import { getStudioSession } from '../session/studio-session.svelte.ts';
 	import ActionButton from '../ui/ActionButton.svelte';
@@ -40,9 +40,8 @@
 	let view = $state.raw<View>({
 		kind: sync.unconfirmedSummary === undefined ? 'form' : 'unconfirmed'
 	});
-	let slug = $state(
-		(sync.target.kind === 'new' ? sync.target.slug : null) ?? suggestSlug(session.title.text)
-	);
+	const suggestion = suggestSlug(session.title.text);
+	let slug = $state((sync.target.kind === 'new' ? sync.target.slug : null) ?? suggestion.slug);
 	let slugError = $state<string | undefined>();
 	let summary = $state(sync.unconfirmedSummary ?? '');
 	let busy = $state(false);
@@ -256,8 +255,10 @@
 				<DialogField
 					label="Address"
 					autofocus
-					hint="The article appears at /articles/{slug || '…'}"
-					error={slugError}
+					hint={slug === '' && suggestion.problem !== undefined
+						? suggestion.problem
+						: `The article appears at /articles/${slug || '…'}`}
+					error={slugError ?? findReservedSlugProblem(slug.trim())}
 					disabled={busy || view.kind === 'unconfirmed'}
 					oninput={() => (slugError = undefined)}
 					bind:value={slug}
