@@ -136,6 +136,26 @@ describe('checkDocument', () => {
 		]);
 	});
 
+	it('accepts elements below the stored height, because the canvas grows', () => {
+		const document = createDocument({
+			low: { type: 'shape', shape: 'rectangle', fill: '#000000', frames: frame(10, 5000) }
+		});
+		expect(checkDocument(document)).toEqual([]);
+	});
+
+	it('warns about a canvas taller than the limit', () => {
+		const document = createDocument({
+			low: { type: 'shape', shape: 'rectangle', fill: '#000000', frames: frame(10, 60_000) }
+		});
+		expect(checkDocument(document)).toMatchObject([
+			{
+				severity: 'warning',
+				message: 'Desktop canvas is taller than 50,000 px, the most Rhemon publishes.',
+				breakpoint: 'wide'
+			}
+		]);
+	});
+
 	it('uses the rotated bounds of a frame', () => {
 		const document = createDocument({
 			tilted: {

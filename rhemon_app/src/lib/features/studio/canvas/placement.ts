@@ -4,17 +4,11 @@ import {
 	BREAKPOINTS,
 	canonicalizeFrame,
 	mapLayoutContainers,
-	readLayouts,
 	resolveFrame,
 	resolveLayout,
 	type ResolvedLayout
 } from '#lib/features/documents/layout.ts';
-import {
-	setNodeField,
-	type InsertNodeOperation,
-	type Operation,
-	type Transaction
-} from '#lib/features/documents/operations.ts';
+import { type InsertNodeOperation, type Transaction } from '#lib/features/documents/operations.ts';
 import {
 	buildDocumentTree,
 	isDecorative,
@@ -29,10 +23,9 @@ import type {
 	NodeId
 } from '#lib/features/documents/types.ts';
 import { resolveElement } from '../elements/registry.ts';
-import { boundingRect, type Rect } from './geometry.ts';
+import { findDocumentEnd, PLACEMENT_GAP } from './document-end.ts';
+import type { Rect } from './geometry.ts';
 import type { Size } from './viewport.svelte.ts';
-
-export const PLACEMENT_GAP = 24;
 
 export interface PlacedNode {
 	id: NodeId;
@@ -62,15 +55,7 @@ interface Container {
 	members: readonly NodeId[];
 }
 
-interface OccupiedArea {
-	bottom: number;
-	topZ: number;
-}
-
-interface LayoutPlacement {
-	frames: Map<NodeId, Frame>;
-	height: number;
-}
+type LayoutFrames = Map<NodeId, Frame>;
 
 function listOwnLayouts(container: DocumentNode): ResolvedLayout[] {
 	return BREAKPOINTS.flatMap((breakpoint) => {
@@ -102,16 +87,13 @@ function listFrames(document: ArticleDocument, container: Container, layout: Res
 	});
 }
 
-function measureOccupiedArea(frames: readonly Frame[]): OccupiedArea | undefined {
-	if (frames.length === 0) return undefined;
-	let bottom = -Infinity;
-	let topZ = -Infinity;
-	for (const frame of frames) {
-		const bounds = boundingRect({ ...frame, rotation: frame.rotation ?? 0 });
-		bottom = Math.max(bottom, Math.round(bounds.y + bounds.height));
-		topZ = Math.max(topZ, frame.z);
-	}
-	return { bottom, topZ };
+function findNextZ(
+	document: ArticleDocument,
+	container: Container,
+	layout: ResolvedLayout
+): number {
+	const stacked = listFrames(document, container, layout).map(({ frame }) => frame.z);
+	return stacked.length === 0 ? 0 : Math.max(...stacked) + 1;
 }
 
 function resolveColumn(
@@ -135,24 +117,19 @@ function placeBelow(
 	container: Container,
 	layout: ResolvedLayout,
 	placed: readonly PlacedNode[]
-): LayoutPlacement {
+): LayoutFrames {
 	const column = resolveColumn(document, container, layout);
-	const occupied = measureOccupiedArea(
-		listFrames(document, container, layout).map(({ frame }) => frame)
-	);
-	const frames = new Map<NodeId, Frame>();
-	let y = occupied ? occupied.bottom + PLACEMENT_GAP : column.x;
-	let z = occupied ? occupied.topZ + 1 : 0;
+	const end = findDocumentEnd(document, container.id, layout);
+	const frames: LayoutFrames = new Map();
+	let y = end === undefined ? column.x : end + PLACEMENT_GAP;
+	let z = findNextZ(document, container, layout);
 	for (const { id, measure } of placed) {
 		const { width, height } = measure({ width: column.width, height: Infinity });
 		frames.set(id, canonicalizeFrame({ x: column.x, y, width, height, z }));
 		y += height + PLACEMENT_GAP;
 		z += 1;
 	}
-	const placedBottom = y - PLACEMENT_GAP;
-	if (placedBottom + PLACEMENT_GAP <= layout.height) return { frames, height: layout.height };
-	const margin = occupied ? Math.max(layout.height - occupied.bottom, PLACEMENT_GAP) : column.x;
-	return { frames, height: Math.ceil(placedBottom + margin) };
+	return frames;
 }
 
 function keepInside(start: number, size: number, limit: number): number {
@@ -165,13 +142,9 @@ function placeWithin(
 	layout: ResolvedLayout,
 	placed: readonly PlacedNode[],
 	area: Rect | undefined
-): LayoutPlacement {
-	const occupied = measureOccupiedArea(
-		listFrames(document, container, layout).map(({ frame }) => frame)
-	);
-	const frames = new Map<NodeId, Frame>();
-	let z = occupied ? occupied.topZ + 1 : 0;
-	let { height } = layout;
+): LayoutFrames {
+	const frames: LayoutFrames = new Map();
+	let z = findNextZ(document, container, layout);
 	for (const { id, measure } of placed) {
 		const size = area ?? measure(layout);
 		const x = keepInside(area?.x ?? (layout.width - size.width) / 2, size.width, layout.width);
@@ -186,43 +159,25 @@ function placeWithin(
 				z
 			})
 		);
-		height = Math.max(height, Math.ceil(y + size.height));
 		z += 1;
 	}
-	return { frames, height };
+	return frames;
 }
 
 function attachFrames(
 	insertion: Insertion,
-	placements: ReadonlyMap<ResolvedLayout, LayoutPlacement>
+	placements: ReadonlyMap<ResolvedLayout, LayoutFrames>
 ): Record<NodeId, DocumentNode> {
 	const nodes: Record<NodeId, DocumentNode> = { ...insertion.nodes };
 	for (const { id } of insertion.placed) {
 		const frames: Frames = {};
 		for (const [layout, placement] of placements) {
-			const frame = placement.frames.get(id);
+			const frame = placement.get(id);
 			if (frame) frames[layout.source] = frame;
 		}
 		if (Object.keys(frames).length > 0) nodes[id] = { ...nodes[id], frames };
 	}
 	return nodes;
-}
-
-function growLayouts(
-	container: DocumentNode,
-	containerId: NodeId,
-	placements: ReadonlyMap<ResolvedLayout, LayoutPlacement>
-): Operation[] {
-	const layouts = readLayouts(container);
-	if (!layouts) return [];
-	const grown: Record<string, unknown> = { ...layouts };
-	let changed = false;
-	for (const [layout, placement] of placements) {
-		if (placement.height <= layout.height) continue;
-		grown[layout.source] = { ...layouts[layout.source], height: placement.height };
-		changed = true;
-	}
-	return changed ? [setNodeField(containerId, 'layouts', grown)] : [];
 }
 
 export function placeInsertion(
@@ -253,8 +208,5 @@ export function placeInsertion(
 		nodeId: insertion.nodeId,
 		nodes: attachFrames(insertion, placements)
 	};
-	return {
-		label: insertion.label,
-		operations: [insert, ...growLayouts(container.node, container.id, placements)]
-	};
+	return { label: insertion.label, operations: [insert] };
 }

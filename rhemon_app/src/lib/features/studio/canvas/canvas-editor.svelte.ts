@@ -9,10 +9,11 @@ import {
 } from '#lib/features/documents/layout.ts';
 import { buildDocumentTree, listReadingOrder } from '#lib/features/documents/tree.ts';
 import type { ArticleDocument, Breakpoint, Frames, NodeId } from '#lib/features/documents/types.ts';
+import { findCanvas } from '../core/document-height.ts';
 import { DocumentStore } from '../core/document-store.svelte.ts';
 import { Selection } from '../core/selection.svelte.ts';
 import { canPerform, type CanvasAction } from '../elements/registry.ts';
-import { containsPoint, type Box, type Point } from './geometry.ts';
+import { containsPoint, type Box, type Point, type Rect } from './geometry.ts';
 import { listStackingOrder } from './layers.ts';
 import {
 	findCommonContainer,
@@ -77,6 +78,15 @@ export class CanvasEditor {
 	readonly members: ReadonlySet<NodeId> = $derived(listScopeMembers(this.containers, this.scope));
 	readonly layouts = $derived(resolveLayouts(this.container));
 	readonly layout = $derived(this.layouts[this.breakpoint]);
+	readonly articleHeight = $derived(
+		findCanvas(this.document, this.document.root, this.breakpoint)?.height
+	);
+	readonly canvasArea: Rect | undefined = $derived.by(() => {
+		if (!this.layout) return undefined;
+		const { width, height, paddingBottom } = this.layout;
+		const canvas = findCanvas(this.document, this.scope, this.breakpoint);
+		return { x: 0, y: 0, width, height: (canvas?.height ?? height) - paddingBottom };
+	});
 	readonly layoutMode: LayoutMode = $derived(describeLayoutMode(this.layout, this.breakpoint));
 	readonly editable = $derived(this.layoutMode === 'own');
 	readonly stageWidth = $derived(

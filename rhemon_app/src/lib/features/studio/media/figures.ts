@@ -77,6 +77,5 @@ export function insertFigure(
 				};
 	const transaction = placeInsertion(editor.store.committedDocument, insertion, destination);
 	if (transaction.operations.length === 0) return undefined;
-	editor.store.commit(transaction);
-	return insertion.nodeId;
+	return editor.store.commit(transaction) ? insertion.nodeId : undefined;
 }

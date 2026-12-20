@@ -1,5 +1,6 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 
+import { getMaxCanvasHeight, listTooTallCanvases } from '#lib/features/documents/canvas-height.ts';
 import { numberCitedSources, listUncitedSources } from '#lib/features/documents/citations.ts';
 import { listKnownBlocks, toPlainText } from '#lib/features/documents/content.ts';
 import {
@@ -24,7 +25,11 @@ import type {
 	KnownNodeType,
 	NodeId
 } from '#lib/features/documents/types.ts';
-import { describeCanvasWidthMismatch, findCanvasWidthMismatch } from '../canvas/breakpoints.ts';
+import {
+	describeCanvasWidthMismatch,
+	describeTooTallCanvas,
+	findCanvasWidthMismatch
+} from '../canvas/breakpoints.ts';
 import { boundingRect } from '../canvas/geometry.ts';
 import { describeFailedProcessing, isInProgress, type MediaEntry } from '../media/media-state.ts';
 
@@ -151,7 +156,7 @@ function checkFrame(
 	const bounds = boundingRect({ ...frame, rotation: frame.rotation ?? 0 });
 	const right = bounds.x + bounds.width;
 	const bottom = bounds.y + bounds.height;
-	if (right <= 0 || bounds.x >= layout.width || bottom <= 0 || bounds.y >= layout.height) {
+	if (right <= 0 || bounds.x >= layout.width || bottom <= 0) {
 		return {
 			id: `outside-canvas:${breakpoint}:${nodeId}`,
 			severity: 'warning',
@@ -159,7 +164,7 @@ function checkFrame(
 			...location
 		};
 	}
-	if (bounds.x < 0 || right > layout.width || bounds.y < 0 || bottom > layout.height) {
+	if (bounds.x < 0 || right > layout.width || bounds.y < 0) {
 		return {
 			id: `past-canvas:${breakpoint}:${nodeId}`,
 			severity: 'warning',
@@ -193,6 +198,19 @@ function checkCanvasWidths(context: CheckContext): Diagnostic[] {
 			}
 		];
 	});
+}
+
+function checkCanvasHeights({ document, tree }: CheckContext): Diagnostic[] {
+	const limit = getMaxCanvasHeight(document);
+	return listTooTallCanvases(document, tree)
+		.filter(({ breakpoint, layout }) => layout.source === breakpoint)
+		.map(({ container, breakpoint }) => ({
+			id: `canvas-height:${breakpoint}:${container}`,
+			severity: 'warning',
+			message: describeTooTallCanvas(breakpoint, limit),
+			nodeId: container === tree.root ? undefined : container,
+			breakpoint
+		}));
 }
 
 function checkFrames(context: CheckContext): Diagnostic[] {
@@ -277,6 +295,7 @@ export function checkDocument(
 		...checkContent(context),
 		...checkMedia(context, findMedia),
 		...checkCanvasWidths(context),
+		...checkCanvasHeights(context),
 		...checkFrames(context),
 		...checkSources(context)
 	];

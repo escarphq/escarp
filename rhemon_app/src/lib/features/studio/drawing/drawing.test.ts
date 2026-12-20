@@ -111,6 +111,23 @@ describe('pen', () => {
 		}
 	);
 
+	it('refuses points beyond the height limit and keeps the path usable', () => {
+		const { editor, press, lift, click, listPaths } = createStage('pen');
+		click(100, 49_900);
+		press(200, 50_100);
+		lift(200, 50_100);
+
+		expect(listPaths()).toHaveLength(0);
+		expect(editor.store.heightProblem).toEqual({ breakpoint: 'wide', limit: 50_000 });
+
+		click(200, 49_950);
+		click(300, 50_100);
+		expect(listPaths()[0][1].points).toHaveLength(2);
+		click(300, 49_900);
+		expect(listPaths()[0][1].points).toHaveLength(3);
+		expect(editor.store.heightProblem).toBeUndefined();
+	});
+
 	it('takes back the held point instead of an earlier change', () => {
 		const { editor, drawing, interaction, press, move, lift, click, listPaths } =
 			createStage('pen');

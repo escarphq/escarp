@@ -79,6 +79,8 @@
 
 <style>
 	.stage {
+		--document-pointer-events: none;
+
 		position: absolute;
 		inset-block-start: 0;
 		inset-inline-start: 0;
@@ -97,6 +99,8 @@
 	}
 
 	.interactive {
+		--document-pointer-events: auto;
+
 		pointer-events: auto;
 		user-select: auto;
 	}

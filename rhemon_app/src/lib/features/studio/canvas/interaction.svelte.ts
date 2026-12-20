@@ -209,6 +209,7 @@ export class CanvasInteraction {
 			return;
 		}
 		if (this.#gesture) return;
+		this.#editor.store.dismissHeightProblem();
 		const panRequested =
 			event.button === MIDDLE_BUTTON ||
 			(event.button === PRIMARY_BUTTON && (this.spacePressed || this.panTool));
@@ -363,13 +364,10 @@ export class CanvasInteraction {
 
 	#snapContext(moving: readonly NodeId[]): SnapContext {
 		const editor = this.#editor;
-		const canvas = editor.layout
-			? { x: 0, y: 0, width: editor.layout.width, height: editor.layout.height }
-			: undefined;
 		const targets = pickBoxes(editor.boxes, editor.members);
 		const rulerGuides = editor.scoped ? [] : this.#readRulerGuides();
 		return {
-			lines: collectSnapTargets(targets, moving, canvas, rulerGuides),
+			lines: collectSnapTargets(targets, moving, editor.canvasArea, rulerGuides),
 			threshold: SNAP_DISTANCE / editor.screenScale,
 			gridSize: editor.gridSnapping ? GRID_SIZE : undefined
 		};
@@ -467,11 +465,22 @@ export class CanvasInteraction {
 			x: sample.shiftKey && constrained.x === 0 ? 0 : snapped.offset.x,
 			y: sample.shiftKey && constrained.y === 0 ? 0 : snapped.offset.y
 		};
-		gesture.offset = offset;
+		const reached = this.#previewMove(gesture, offset);
+		if (!reached) return;
+		gesture.offset = reached;
 		this.guides = snapped.guides.filter(
-			(guide) => !sample.shiftKey || (guide.axis === 'x' ? offset.x : offset.y) !== 0
+			(guide) =>
+				reached[guide.axis] === offset[guide.axis] &&
+				(!sample.shiftKey || reached[guide.axis] !== 0)
 		);
-		editor.store.preview(this.#moveTransaction(gesture.frames, offset));
+	}
+
+	#previewMove(gesture: MoveGesture, offset: Point): Point | undefined {
+		const { store } = this.#editor;
+		if (store.preview(this.#moveTransaction(gesture.frames, offset))) return offset;
+		const reachable = { x: offset.x, y: Math.min(offset.y, gesture.offset?.y ?? 0) };
+		const moved = store.previewInstead(this.#moveTransaction(gesture.frames, reachable));
+		return moved ? reachable : undefined;
 	}
 
 	#applyResize(gesture: ResizeGesture, sample: PointerSample) {
@@ -489,17 +498,20 @@ export class CanvasInteraction {
 			sample.shiftKey || sample.altKey
 				? { box: resized, guides: [] }
 				: snapResizedBox(resized, gesture.handle, gesture.snap);
+		const result = resizeFrame(gesture.frame, gesture.box, snapped.box);
+		if (!editor.store.preview(this.#frameTransaction('Resize', gesture.id, result))) return;
 		this.guides = snapped.guides;
-		gesture.result = resizeFrame(gesture.frame, gesture.box, snapped.box);
-		editor.store.preview(this.#frameTransaction('Resize', gesture.id, gesture.result));
+		gesture.result = result;
 	}
 
 	#applyRotate(gesture: RotateGesture, sample: PointerSample) {
 		const editor = this.#editor;
 		const pointer = editor.toDesign(sample.screen);
 		const step = sample.shiftKey ? ROTATION_STEP : undefined;
-		gesture.result = rotateFrame(gesture.frame, gesture.center, gesture.origin, pointer, step);
-		editor.store.preview(this.#frameTransaction('Rotate', gesture.id, gesture.result));
+		const result = rotateFrame(gesture.frame, gesture.center, gesture.origin, pointer, step);
+		if (editor.store.preview(this.#frameTransaction('Rotate', gesture.id, result))) {
+			gesture.result = result;
+		}
 	}
 
 	#frameTransaction(label: string, id: NodeId, frame: Frame) {

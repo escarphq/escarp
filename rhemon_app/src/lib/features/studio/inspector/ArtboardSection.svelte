@@ -13,7 +13,8 @@
 	const session = getStudioSession();
 	const { editor } = session;
 
-	const SIZE_REASON = 'Canvas sizes change with layout editing, which arrives later.';
+	const WIDTH_REASON = 'Canvas widths change with layout editing, which arrives later.';
+	const HEIGHT_REASON = 'The canvas grows and shrinks with its elements.';
 
 	const options = INSPECTED_BREAKPOINTS.map((breakpoint) => ({
 		value: breakpoint,
@@ -22,7 +23,7 @@
 	}));
 
 	const width = $derived(editor.articleLayout?.width ?? editor.stageWidth);
-	const height = $derived(editor.articleLayout?.height);
+	const height = $derived(editor.articleHeight);
 </script>
 
 <PanelSection title="Canvas">
@@ -39,7 +40,7 @@
 			value={width}
 			unit="px"
 			disabled
-			reason={SIZE_REASON}
+			reason={WIDTH_REASON}
 		/>
 		<NumberField
 			label="Canvas height"
@@ -48,7 +49,7 @@
 			unit={height === undefined ? undefined : 'px'}
 			placeholder="Auto"
 			disabled
-			reason={SIZE_REASON}
+			reason={HEIGHT_REASON}
 		/>
 	</div>
 	<PropertyList

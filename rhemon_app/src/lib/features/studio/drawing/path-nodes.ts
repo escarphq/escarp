@@ -14,6 +14,7 @@ import type {
 	PathPoint,
 	Stroke
 } from '#lib/features/documents/types.ts';
+import { transferTop } from '../canvas/document-end.ts';
 import {
 	boxCenter,
 	containsPoint,
@@ -92,12 +93,13 @@ export function createPathNode(
 		return layout?.source === candidate ? [layout] : [];
 	});
 	const active = layouts.find((layout) => layout.source === breakpoint);
+	const topIn = transferTop(document, containerId, active, fitted.box.y);
 	const frames: Frames = {};
 	for (const layout of layouts) {
 		const ratio = active ? layout.width / active.width : 1;
 		frames[layout.source] = {
 			x: roundCoordinate(fitted.box.x * ratio),
-			y: roundCoordinate(fitted.box.y * ratio),
+			y: topIn(layout, roundCoordinate(fitted.box.y * ratio)),
 			width: roundCoordinate(fitted.box.width * ratio),
 			height: roundCoordinate(fitted.box.height * ratio),
 			z: findTopZ(document, layout.source) + 1
