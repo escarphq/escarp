@@ -15,6 +15,7 @@ export const REVISION_PAGE_SIZE = 25;
 export const ARTICLE_LIST_PAGE_SIZE = 50;
 
 const ADDRESS_CHANGE_KIND = 'address';
+const VERSION_CHANGE_KINDS: ReadonlySet<string> = new Set(['translated', 'linked', 'unlinked']);
 
 const UUID_PATTERN = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 const SLUG_PATTERN = /^[a-z0-9]+(-[a-z0-9]+)*$/;
@@ -32,6 +33,15 @@ export interface RevisionInfo {
 	createdAt: string;
 }
 
+export interface TranslationSource {
+	articleId: string;
+	revisionId: string;
+	language: string;
+	slug: string;
+	title: string;
+	createdAt: string;
+}
+
 export interface PublishedArticle {
 	id: string;
 	slug: string;
@@ -39,6 +49,7 @@ export interface PublishedArticle {
 	title: string;
 	revision: RevisionInfo;
 	document: ArticleDocument;
+	translationSource: TranslationSource | null;
 }
 
 export interface ArticleHeading {
@@ -55,6 +66,7 @@ export interface RevisionPage extends ArticleHeading {
 
 export interface AddressChange {
 	id: string;
+	kind: 'address';
 	previousLanguage: string;
 	language: string;
 	previousSlug: string | null;
@@ -64,8 +76,23 @@ export interface AddressChange {
 	createdAt: string;
 }
 
+export interface ArticleVersion extends ArticleHeading {
+	articleId: string;
+}
+
+export interface VersionChange {
+	id: string;
+	kind: 'translated' | 'linked' | 'unlinked';
+	article: ArticleVersion;
+	linkedArticle: ArticleVersion | null;
+	changedBy: RevisionAuthor | null;
+	createdAt: string;
+}
+
+export type LanguageHistoryEntry = AddressChange | VersionChange;
+
 export interface AddressChangePage {
-	changes: AddressChange[];
+	changes: LanguageHistoryEntry[];
 	nextCursor: string | null;
 }
 
@@ -182,7 +209,7 @@ export function loadAddressChangePage(
 export async function loadLastAddressChange(
 	fetch: ApiFetch,
 	article: string
-): Promise<AddressChange | null> {
+): Promise<LanguageHistoryEntry | null> {
 	const page = await loadAddressChanges(fetch, article, 1, null);
 	return page.ok ? (page.value.changes.at(0) ?? null) : null;
 }
@@ -285,8 +312,30 @@ export function readArticle(body: unknown): PublishedArticle | null {
 	if (id === null || slug === null || title === null || revision === null || document === null) {
 		return null;
 	}
+	const translationSource = readTranslationSource(body.translation_source);
+	if (translationSource === undefined) return null;
 	const language = readContentLanguage(body.language);
-	return { id, slug, language, title, revision, document };
+	return { id, slug, language, title, revision, document, translationSource };
+}
+
+function readTranslationSource(value: unknown): TranslationSource | null | undefined {
+	if (value === null || value === undefined) return null;
+	if (!isRecord(value)) return undefined;
+	const article = readArticleVersion(value);
+	const revisionId = readString(value.revision_id);
+	const createdAt = readString(value.created_at);
+	if (article === null || revisionId === null || createdAt === null) return undefined;
+	const { articleId, language, slug, title } = article;
+	return { articleId, revisionId, language, slug, title, createdAt };
+}
+
+export function readArticleVersion(value: unknown): ArticleVersion | null {
+	if (!isRecord(value)) return null;
+	const articleId = readString(value.article_id);
+	const slug = readSlug(value.slug);
+	const title = readString(value.title);
+	if (articleId === null || slug === null || title === null) return null;
+	return { articleId, language: readContentLanguage(value.language), slug, title };
 }
 
 export function readEntries<T>(value: unknown, read: (entry: unknown) => T | null): T[] | null {
@@ -320,6 +369,7 @@ function readAddressChange(value: unknown): AddressChange | null {
 	if (id === null || createdAt === null) return null;
 	return {
 		id,
+		kind: ADDRESS_CHANGE_KIND,
 		previousLanguage: readContentLanguage(value.previous_language),
 		language: readContentLanguage(value.language),
 		previousSlug: readSlug(value.previous_slug),
@@ -330,13 +380,41 @@ function readAddressChange(value: unknown): AddressChange | null {
 	};
 }
 
-function isAddressChange(value: unknown): boolean {
-	return !isRecord(value) || (value.kind ?? ADDRESS_CHANGE_KIND) === ADDRESS_CHANGE_KIND;
+function readVersionChange(value: unknown): VersionChange | null {
+	if (!isRecord(value) || typeof value.kind !== 'string') return null;
+	const id = readString(value.id);
+	const createdAt = readString(value.created_at);
+	const article = readArticleVersion(value.article);
+	const linkedArticle =
+		value.linked_article === null ? null : readArticleVersion(value.linked_article);
+	if (id === null || createdAt === null || article === null) return null;
+	if (linkedArticle === null && (value.kind !== 'unlinked' || value.linked_article !== null)) {
+		return null;
+	}
+	const kind = value.kind as VersionChange['kind'];
+	return { id, kind, article, linkedArticle, changedBy: readAuthor(value.changed_by), createdAt };
+}
+
+function readHistoryKind(value: unknown): string {
+	if (!isRecord(value) || value.kind === undefined || value.kind === null)
+		return ADDRESS_CHANGE_KIND;
+	return typeof value.kind === 'string' ? value.kind : '';
+}
+
+function isKnownHistoryEntry(value: unknown): boolean {
+	const kind = readHistoryKind(value);
+	return kind === ADDRESS_CHANGE_KIND || VERSION_CHANGE_KINDS.has(kind);
+}
+
+function readHistoryEntry(value: unknown): LanguageHistoryEntry | null {
+	return readHistoryKind(value) === ADDRESS_CHANGE_KIND
+		? readAddressChange(value)
+		: readVersionChange(value);
 }
 
 function readAddressChangePage(body: unknown): AddressChangePage | null {
 	if (!isRecord(body) || !Array.isArray(body.changes)) return null;
-	const changes = readEntries(body.changes.filter(isAddressChange), readAddressChange);
+	const changes = readEntries(body.changes.filter(isKnownHistoryEntry), readHistoryEntry);
 	const nextCursor = readNextCursor(body.next_cursor);
 	if (changes === null || nextCursor === undefined) return null;
 	return { changes, nextCursor };

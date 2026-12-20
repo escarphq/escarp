@@ -108,6 +108,8 @@
 	--size-profile-avatar: 6rem;
 	--size-media-choice: 7rem;
 	--size-dialog: 44rem;
+	--size-languages-dialog: 28rem;
+	--size-languages-dialog-height: 34rem;
 
 	--layer-header: 10;
 	--layer-overlay: 100;

@@ -4,12 +4,18 @@
 	import InlineMessage from '#lib/i18n/InlineMessage.svelte';
 	import { m } from '#lib/paraglide/messages.js';
 	import { resolveLanguageHistoryPath, type ArticleAddress } from './address.ts';
-	import type { AddressChange, AddressChangePage } from './api.ts';
+	import type {
+		AddressChange,
+		AddressChangePage,
+		LanguageHistoryEntry,
+		VersionChange
+	} from './api.ts';
 	import ArticleAddressText from './ArticleAddressText.svelte';
 	import { formatRevisionTimestamp } from './format.ts';
 	import HistoryEntryLine from './HistoryEntryLine.svelte';
 	import HistoryList from './HistoryList.svelte';
 	import HistoryPagination from './HistoryPagination.svelte';
+	import ArticleVersionLink from './ArticleVersionLink.svelte';
 
 	interface Props {
 		address: ArticleAddress;
@@ -20,49 +26,81 @@
 	let { address, page, isFirstPage }: Props = $props();
 </script>
 
+{#snippet addressEntry(change: AddressChange)}
+	<HistoryEntryLine author={change.changedBy}>
+		<time datetime={change.createdAt}>{formatRevisionTimestamp(change.createdAt)}</time>
+	</HistoryEntryLine>
+	{#if change.previousLanguage !== change.language}
+		<p>
+			{#if change.previousLanguage}
+				<InlineMessage
+					message={(previous: string, language: string) =>
+						m.language_changed({ previous, language })}
+				>
+					<strong>{formatLanguageName(change.previousLanguage)}</strong>
+					{#snippet second()}<strong>{formatLanguageName(change.language)}</strong>{/snippet}
+				</InlineMessage>
+			{:else}
+				<InlineMessage message={(language: string) => m.language_set({ language })}>
+					<strong>{formatLanguageName(change.language)}</strong>
+				</InlineMessage>
+			{/if}
+		</p>
+	{/if}
+	{#if change.previousSlug && change.slug}
+		{@const previous = { language: change.previousLanguage, slug: change.previousSlug }}
+		{@const current = { language: change.language, slug: change.slug }}
+		<p>
+			<InlineMessage
+				message={(previous: string, address: string) => m.address_changed({ previous, address })}
+			>
+				<ArticleAddressText address={previous} />
+				{#snippet second()}<ArticleAddressText address={current} />{/snippet}
+			</InlineMessage>
+		</p>
+	{/if}
+	{#if change.reason}
+		<p class="reason">
+			<InlineMessage message={(reason: string) => m.address_change_reason({ reason })}>
+				<bdi lang="">{change.reason}</bdi>
+			</InlineMessage>
+		</p>
+	{/if}
+{/snippet}
+
+{#snippet versionEntry(change: VersionChange)}
+	<HistoryEntryLine author={change.changedBy}>
+		<time datetime={change.createdAt}>{formatRevisionTimestamp(change.createdAt)}</time>
+	</HistoryEntryLine>
+	<p>
+		{#if change.kind === 'unlinked'}
+			<InlineMessage message={(article: string) => m.language_history_unlinked({ article })}>
+				<ArticleVersionLink version={change.article} />
+			</InlineMessage>
+		{:else if change.linkedArticle}
+			{@const linked = change.linkedArticle}
+			<InlineMessage
+				message={(article: string, other: string) =>
+					change.kind === 'translated'
+						? m.language_history_translated({ article, source: other })
+						: m.language_history_linked({ article, other })}
+			>
+				<ArticleVersionLink version={change.article} />
+				{#snippet second()}<ArticleVersionLink version={linked} />{/snippet}
+			</InlineMessage>
+		{/if}
+	</p>
+{/snippet}
+
 <HistoryList
 	entries={page.changes}
 	emptyText={isFirstPage ? m.language_history_empty() : m.language_history_page_empty()}
 >
-	{#snippet entry(change: AddressChange)}
-		<HistoryEntryLine author={change.changedBy}>
-			<time datetime={change.createdAt}>{formatRevisionTimestamp(change.createdAt)}</time>
-		</HistoryEntryLine>
-		{#if change.previousLanguage !== change.language}
-			<p>
-				{#if change.previousLanguage}
-					<InlineMessage
-						message={(previous: string, language: string) =>
-							m.language_changed({ previous, language })}
-					>
-						<strong>{formatLanguageName(change.previousLanguage)}</strong>
-						{#snippet second()}<strong>{formatLanguageName(change.language)}</strong>{/snippet}
-					</InlineMessage>
-				{:else}
-					<InlineMessage message={(language: string) => m.language_set({ language })}>
-						<strong>{formatLanguageName(change.language)}</strong>
-					</InlineMessage>
-				{/if}
-			</p>
-		{/if}
-		{#if change.previousSlug && change.slug}
-			{@const previous = { language: change.previousLanguage, slug: change.previousSlug }}
-			{@const current = { language: change.language, slug: change.slug }}
-			<p>
-				<InlineMessage
-					message={(previous: string, address: string) => m.address_changed({ previous, address })}
-				>
-					<ArticleAddressText address={previous} />
-					{#snippet second()}<ArticleAddressText address={current} />{/snippet}
-				</InlineMessage>
-			</p>
-		{/if}
-		{#if change.reason}
-			<p class="reason">
-				<InlineMessage message={(reason: string) => m.address_change_reason({ reason })}>
-					<bdi lang="">{change.reason}</bdi>
-				</InlineMessage>
-			</p>
+	{#snippet entry(change: LanguageHistoryEntry)}
+		{#if change.kind === 'address'}
+			{@render addressEntry(change)}
+		{:else}
+			{@render versionEntry(change)}
 		{/if}
 	{/snippet}
 </HistoryList>

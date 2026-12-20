@@ -22,7 +22,7 @@
 	import { describeLanguage, listLanguageOptions } from '../drafts/languages.ts';
 	import { findSlugProblem, suggestSlug } from '../drafts/slug.ts';
 	import { listPublishBlockers } from '../media/publish-blockers.ts';
-	import { describeArticleUrl } from '../session/article-reference.ts';
+	import { describeArticleUrl } from '#lib/features/articles/article-reference.ts';
 	import { getStudioSession } from '../session/studio-session.svelte.ts';
 	import ActionButton from '../ui/ActionButton.svelte';
 	import Dialog from '../ui/Dialog.svelte';

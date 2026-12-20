@@ -3,6 +3,7 @@
 	import PageLayout from '#lib/components/layout/PageLayout.svelte';
 	import { resolveArticlePath } from '#lib/features/articles/address.ts';
 	import ArticleHead from '#lib/features/articles/ArticleHead.svelte';
+	import ArticleOrigin from '#lib/features/articles/ArticleOrigin.svelte';
 	import ArticleReader from '#lib/features/articles/ArticleReader.svelte';
 	import { formatRevisionDate } from '#lib/features/articles/format.ts';
 	import RevisionNotice from '#lib/features/articles/RevisionNotice.svelte';
@@ -31,6 +32,11 @@
 	<ArticleReader {article} media={data.media} active={null}>
 		{#snippet notice()}
 			<RevisionNotice address={article} revision={article.revision} isCurrent={data.isCurrent} />
+		{/snippet}
+		{#snippet footer()}
+			{#if article.translationSource}
+				<ArticleOrigin source={article.translationSource} />
+			{/if}
 		{/snippet}
 	</ArticleReader>
 </PageLayout>

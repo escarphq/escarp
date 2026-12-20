@@ -39,7 +39,8 @@ const ARTICLE: PublishedArticle = {
 		summary: '',
 		createdAt: '2026-12-18T10:00:00Z'
 	},
-	document: GRANITE
+	document: GRANITE,
+	translationSource: null
 };
 const ARTICLE_TARGET: StudioTarget = { kind: 'article', article: ARTICLE };
 const KEY = articleKey(ARTICLE.id);

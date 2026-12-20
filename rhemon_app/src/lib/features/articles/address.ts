@@ -44,6 +44,19 @@ export function resolveLanguageHistoryPath(address: ArticleAddress, cursor?: str
 	);
 }
 
+export function resolveLanguageVersionsPath(address: ArticleAddress) {
+	return resolve(
+		'/articles/[[language=content_language]]/[slug]/languages',
+		findSubpageLanguage(address)
+	);
+}
+
+export function resolveTranslationPath(articleId: string, language?: string) {
+	const query =
+		language === undefined ? '' : (`?language=${encodeURIComponent(language)}` as const);
+	return resolve(`/studio/translate/[article]${query}`, { article: articleId });
+}
+
 function findLanguage({ language, slug }: ArticleAddress): ArticleAddress {
 	return language && language !== UNDETERMINED_LANGUAGE ? { language, slug } : { slug };
 }

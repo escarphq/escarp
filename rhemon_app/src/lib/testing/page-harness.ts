@@ -104,7 +104,8 @@ export function createArticle(document: ArticleDocument): PublishedArticle {
 			summary: '',
 			createdAt: '2026-12-01T12:00:00Z'
 		},
-		document
+		document,
+		translationSource: null
 	};
 }
 

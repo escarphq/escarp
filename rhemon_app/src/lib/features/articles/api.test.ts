@@ -15,6 +15,7 @@ import {
 
 const ARTICLE_ID = '0193f1a0-0000-7000-8000-000000000001';
 const REVISION_ID = '0193f1a0-0000-7000-8000-000000000002';
+const SOURCE_ID = '0193f1a0-0000-7000-8000-000000000004';
 
 const revision = {
 	id: REVISION_ID,
@@ -160,6 +161,53 @@ describe('article language', () => {
 	});
 });
 
+describe('translation source', () => {
+	const document = { schema: 1, root: ARTICLE_ID, nodes: {}, sources: {} };
+	const article = { id: ARTICLE_ID, slug: 'granit', title: 'Granit', revision, document };
+	const source = {
+		article_id: SOURCE_ID,
+		revision_id: REVISION_ID,
+		language: 'en-GB',
+		slug: 'granite',
+		title: 'Granite',
+		created_at: '2026-12-12T09:30:00Z'
+	};
+
+	it('reads the source revision of a translation', async () => {
+		const load = await loadCurrentArticle(
+			respondWith(200, { ...article, translation_source: source }),
+			'de:granit'
+		);
+
+		expect(load.ok && load.value.translationSource).toEqual({
+			articleId: SOURCE_ID,
+			revisionId: REVISION_ID,
+			language: 'en-GB',
+			slug: 'granite',
+			title: 'Granite',
+			createdAt: '2026-12-12T09:30:00Z'
+		});
+	});
+
+	it.each([null, undefined])('reads %j as an article without source', async (value) => {
+		const load = await loadCurrentArticle(
+			respondWith(200, { ...article, translation_source: value }),
+			'de:granit'
+		);
+
+		expect(load.ok && load.value.translationSource).toBeNull();
+	});
+
+	it('rejects a source without its revision', async () => {
+		const body = { ...article, translation_source: { ...source, revision_id: null } };
+
+		expect(await loadCurrentArticle(respondWith(200, body), 'de:granit')).toEqual({
+			ok: false,
+			failure: 'unavailable'
+		});
+	});
+});
+
 describe('loadRandomArticle', () => {
 	it('reads the chosen article', async () => {
 		const fetch = respondWith(200, {
@@ -252,6 +300,7 @@ describe('language and address changes', () => {
 	};
 	const addressChange = {
 		id: REVISION_ID,
+		kind: 'address',
 		previousLanguage: '',
 		language: 'tw',
 		previousSlug: 'granite',
@@ -305,6 +354,56 @@ describe('language and address changes', () => {
 				null
 			)
 		).toEqual({ ok: true, value: { changes: [addressChange], nextCursor: REVISION_ID } });
+	});
+
+	it('reads changes of the linked language versions', async () => {
+		const version = { article_id: SOURCE_ID, language: 'en', slug: 'granite', title: 'Granite' };
+		const other = { ...version, article_id: ARTICLE_ID, language: 'de', slug: 'granit' };
+		const entry = { changed_by: revision.author, created_at: change.created_at };
+		const changes = [
+			{ ...entry, id: '1', kind: 'translated', article: other, linked_article: version },
+			{ ...entry, id: '2', kind: 'linked', article: other, linked_article: version },
+			{ ...entry, id: '3', kind: 'unlinked', article: other, linked_article: null }
+		];
+
+		const load = await loadAddressChangePage(
+			respondWith(200, { changes, next_cursor: null }),
+			'granite',
+			null
+		);
+
+		const read = (value: typeof version) => ({
+			articleId: value.article_id,
+			language: value.language,
+			slug: value.slug,
+			title: value.title
+		});
+		expect(load.ok && load.value.changes).toEqual(
+			changes.map(({ id, kind }, index) => ({
+				id,
+				kind,
+				article: read(other),
+				linkedArticle: index === 2 ? null : read(version),
+				changedBy: revision.author,
+				createdAt: change.created_at
+			}))
+		);
+	});
+
+	it.each([
+		{ kind: 'linked', linked_article: null },
+		{ kind: 'unlinked', linked_article: { slug: 'granite' } }
+	])('rejects the incomplete change %j', async (fields) => {
+		const article = { article_id: ARTICLE_ID, language: 'de', slug: 'granit', title: 'Granit' };
+		const entry = { id: '1', article, created_at: change.created_at, ...fields };
+
+		expect(
+			await loadAddressChangePage(
+				respondWith(200, { changes: [entry], next_cursor: null }),
+				'granite',
+				null
+			)
+		).toEqual({ ok: false, failure: 'unavailable' });
 	});
 
 	it('requests only the last change for the revision history', async () => {

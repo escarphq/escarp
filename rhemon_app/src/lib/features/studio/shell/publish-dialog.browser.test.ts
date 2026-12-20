@@ -125,6 +125,7 @@ describe('publishing a translation', () => {
 			slug: 'granite',
 			language: 'en',
 			title: 'Granite',
+			translationSource: null,
 			revision: {
 				id: 'revision-1',
 				parentId: null,

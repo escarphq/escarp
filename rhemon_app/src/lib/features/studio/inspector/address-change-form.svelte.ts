@@ -3,7 +3,7 @@
 import { hasCode } from '../drafts/failures.ts';
 import { describeFailure } from '../drafts/messages.ts';
 import { findSlugProblem } from '../drafts/slug.ts';
-import { describeArticleUrl } from '../session/article-reference.ts';
+import { describeArticleUrl } from '#lib/features/articles/article-reference.ts';
 import type {
 	AddressChangeOutcome,
 	LanguageChangeRequest,

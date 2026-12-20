@@ -3,17 +3,46 @@
 	import PageLayout from '#lib/components/layout/PageLayout.svelte';
 	import { resolveArticlePath, resolveHistoryPath } from '#lib/features/articles/address.ts';
 	import ArticleHead from '#lib/features/articles/ArticleHead.svelte';
+	import ArticleOrigin from '#lib/features/articles/ArticleOrigin.svelte';
+	import ArticleLanguageMenu from '#lib/features/articles/ArticleLanguageMenu.svelte';
 	import ArticleReader from '#lib/features/articles/ArticleReader.svelte';
 	import { formatRevisionDate } from '#lib/features/articles/format.ts';
+	import {
+		findInterfaceVersion,
+		nameVersion,
+		orderVersions
+	} from '#lib/features/articles/language-versions.ts';
 	import { describeArticle } from '#lib/features/articles/metadata.ts';
+	import MissingLanguageNotice from '#lib/features/articles/MissingLanguageNotice.svelte';
 	import ProfileLink from '#lib/features/profiles/ProfileLink.svelte';
+	import { isStudioAvailable } from '#lib/features/studio/availability.ts';
 	import InlineMessage from '#lib/i18n/InlineMessage.svelte';
 	import { m } from '#lib/paraglide/messages.js';
+	import { getLocale } from '#lib/paraglide/runtime.js';
 	import type { PageProps } from './$types';
 
 	let { data }: PageProps = $props();
 
+	const locale = getLocale();
 	const article = $derived(data.article);
+	const versions = $derived(
+		orderVersions(
+			(data.versions ?? [{ articleId: article.id, ...article }]).map(nameVersion),
+			article.id,
+			locale
+		)
+	);
+	const current = $derived(versions.find(({ articleId }) => articleId === article.id));
+	const missesLocale = $derived(
+		data.versions !== null && findInterfaceVersion(versions, locale) === undefined
+	);
+	const translatable = isStudioAvailable();
+	const alternates = $derived(
+		(data.versions ?? []).map((version) => ({
+			language: version.language,
+			path: resolveArticlePath(version)
+		}))
+	);
 
 	function describeLastEdit(date: string, author: string): string {
 		return article.revision.author
@@ -27,10 +56,17 @@
 	description={describeArticle(article.document)}
 	canonicalPath={resolveArticlePath(article)}
 	indexable
+	{alternates}
 />
 
 <PageLayout title={article.title}>
-	<ArticleReader {article} media={data.media} active="article">
+	<ArticleReader
+		{article}
+		media={data.media}
+		active="article"
+		languages={article.language && current ? languages : undefined}
+		notice={article.language && missesLocale ? missingLanguage : undefined}
+	>
 		{#snippet footer()}
 			<p>
 				<InlineMessage message={describeLastEdit}>
@@ -47,6 +83,19 @@
 					{m.article_view_history()}
 				</a>
 			</p>
+			{#if article.translationSource}
+				<ArticleOrigin source={article.translationSource} />
+			{/if}
 		{/snippet}
 	</ArticleReader>
 </PageLayout>
+
+{#snippet languages()}
+	{#if current}
+		<ArticleLanguageMenu {current} {versions} {translatable} />
+	{/if}
+{/snippet}
+
+{#snippet missingLanguage()}
+	<MissingLanguageNotice {locale} articleId={article.id} {translatable} />
+{/snippet}

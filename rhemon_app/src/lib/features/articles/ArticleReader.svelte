@@ -17,11 +17,12 @@
 		article: PublishedArticle;
 		media: DocumentMedia;
 		active: 'article' | null;
+		languages?: Snippet;
 		notice?: Snippet;
 		footer?: Snippet;
 	}
 
-	let { article, media, active, notice, footer }: Props = $props();
+	let { article, media, active, languages, notice, footer }: Props = $props();
 
 	let readerView = $state(false);
 
@@ -33,11 +34,14 @@
 </script>
 
 {#snippet readerTools()}
-	<ReaderViewToggle bind:pressed={readerView} />
+	{#if designed}
+		<ReaderViewToggle bind:pressed={readerView} />
+	{/if}
+	{@render languages?.()}
 {/snippet}
 
 <div class="article-reader">
-	<ArticleTabs address={article} {active} tools={designed ? readerTools : undefined} />
+	<ArticleTabs address={article} {active} tools={designed || languages ? readerTools : undefined} />
 	{@render notice?.()}
 	<ArticleDocument
 		document={article.document}

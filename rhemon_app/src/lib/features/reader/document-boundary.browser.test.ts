@@ -117,7 +117,7 @@ async function openArticle(width: number, document: ArticleDocument): Promise<vo
 	const article = createArticle(document);
 	await openPage(width, ArticlePage, {
 		params: { slug: article.slug },
-		data: { article, media: {} }
+		data: { article, versions: null, media: {} }
 	});
 }
 

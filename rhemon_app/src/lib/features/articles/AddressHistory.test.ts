@@ -3,7 +3,7 @@
 import { render } from 'svelte/server';
 import { describe, expect, it, vi } from 'vitest';
 import AddressHistory from './AddressHistory.svelte';
-import type { AddressChange } from './api.ts';
+import type { AddressChange, ArticleVersion, LanguageHistoryEntry, VersionChange } from './api.ts';
 import ArticleLanguageLine from './ArticleLanguageLine.svelte';
 import CurrentAddressLine from './CurrentAddressLine.svelte';
 
@@ -19,7 +19,7 @@ function readText(body: string): string {
 }
 
 function renderHistory(
-	changes: AddressChange[],
+	changes: LanguageHistoryEntry[],
 	isFirstPage = true,
 	nextCursor: string | null = null
 ) {
@@ -31,11 +31,28 @@ function renderHistory(
 function createChange(change: Partial<AddressChange>): AddressChange {
 	return {
 		id: CHANGE_ID,
+		kind: 'address',
 		previousLanguage: 'en',
 		language: 'en',
 		previousSlug: 'granite',
 		slug: 'granite',
 		reason: null,
+		changedBy: { id: CHANGE_ID, username: 'ada' },
+		createdAt: '2026-12-17T14:08:00Z',
+		...change
+	};
+}
+
+function createVersion(version: Partial<ArticleVersion>): ArticleVersion {
+	return { articleId: CHANGE_ID, language: 'en', slug: 'granite', title: 'Granite', ...version };
+}
+
+function createVersionChange(change: Partial<VersionChange>): VersionChange {
+	return {
+		id: CHANGE_ID,
+		kind: 'linked',
+		article: createVersion({}),
+		linkedArticle: createVersion({ language: 'de', slug: 'granit', title: 'Granit' }),
 		changedBy: { id: CHANGE_ID, username: 'ada' },
 		createdAt: '2026-12-17T14:08:00Z',
 		...change
@@ -86,9 +103,62 @@ describe('AddressHistory', () => {
 		expect(body.match(/href="[^"]*"/g)).toEqual(['href="/@ada"']);
 	});
 
+	it.each<[string, Partial<VersionChange>, string, string[]]>([
+		[
+			'translated',
+			{ kind: 'translated' },
+			'Translation Granite (English) created from Granit (German)',
+			['/articles/en/granite', '/articles/de/granit']
+		],
+		[
+			'linked',
+			{ kind: 'linked' },
+			'Granite (English) linked with Granit (German)',
+			['/articles/en/granite', '/articles/de/granit']
+		],
+		[
+			'unlinked',
+			{ kind: 'unlinked', linkedArticle: null },
+			'Granite (English) removed from the language versions',
+			['/articles/en/granite']
+		]
+	])('describes a %s version as one entry', (_, change, description, paths) => {
+		const body = renderHistory([createVersionChange(change)]);
+
+		expect(body.match(/<li/g)).toHaveLength(1);
+		expect(readText(body)).toBe(`December 17, 2026, 14:08 UTC by ada ${description}`);
+		expect(body.match(/href="[^"]*"/g)).toEqual([
+			'href="/@ada"',
+			...paths.map((p) => `href="${p}"`)
+		]);
+	});
+
+	it('marks the language and direction of a version title', () => {
+		const body = renderHistory([
+			createVersionChange({
+				article: createVersion({ language: 'ar', slug: 'granite-ar', title: 'غرانيت' })
+			})
+		]);
+
+		expect(body).toContain('<bdi lang="ar" dir="rtl">غرانيت</bdi>');
+		expect(body).toContain('<bdi lang="de" dir="ltr">Granit</bdi>');
+	});
+
+	it('escapes HTML in version titles', () => {
+		const body = renderHistory([
+			createVersionChange({ article: createVersion({ title: '<img src=x>' }) })
+		]);
+
+		expect(body).not.toContain('<img');
+		expect(body).toContain('&lt;img src=x>');
+	});
+
 	it.each([
-		[true, 'The language and address have not changed since the article was created.'],
-		[false, 'There are no language or address changes on this page.']
+		[
+			true,
+			'The language, address and language versions have not changed since the article was created.'
+		],
+		[false, 'There are no changes on this page.']
 	])('explains an empty list, first page: %s', (isFirstPage, explanation) => {
 		expect(readText(renderHistory([], isFirstPage))).toContain(explanation);
 	});
@@ -106,7 +176,7 @@ describe('ArticleLanguageLine', () => {
 		[
 			'en',
 			'2026-12-17T14:08:00Z',
-			'Language: English Language or address last changed on December 17, 2026 Language and address history',
+			'Language: English Language, address or language versions last changed on December 17, 2026 Language and address history',
 			'/articles/en/granite/history/language'
 		],
 		[

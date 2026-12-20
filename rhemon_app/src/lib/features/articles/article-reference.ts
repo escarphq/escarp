@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 
-import { createArticleReference, resolveArticlePath } from '#lib/features/articles/address.ts';
-import { isLanguageSegment } from '#lib/features/articles/language-segment.ts';
+import { createArticleReference, resolveArticlePath } from './address.ts';
+import { isLanguageSegment } from './language-segment.ts';
 
 const PLAIN_REFERENCE = /^[^\s/?#]+$/;
 

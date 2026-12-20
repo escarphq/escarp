@@ -1,6 +1,6 @@
 <!-- SPDX-License-Identifier: AGPL-3.0-only -->
 <script lang="ts">
-	import { describeArticleUrl } from '../session/article-reference.ts';
+	import { describeArticleUrl } from '#lib/features/articles/article-reference.ts';
 	import type { PublishedAddress } from '../session/published-address.svelte.ts';
 	import AddressChangeDialog from './AddressChangeDialog.svelte';
 	import AddressChangeFields from './AddressChangeFields.svelte';

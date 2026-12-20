@@ -55,7 +55,7 @@ async function openArticle(width: number, height: number, text = 'Volcanic glass
 	const article = createArticle(createDocument(text));
 	await openPage(width, ArticlePage, {
 		params: { slug: article.slug },
-		data: { article, media: {} }
+		data: { article, versions: null, media: {} }
 	});
 	await page.viewport(width, height);
 }

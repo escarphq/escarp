@@ -255,7 +255,8 @@ export class FakeDraftServer implements DraftApi {
 				summary,
 				createdAt: '2026-12-18T12:00:00Z'
 			},
-			document
+			document,
+			translationSource: null
 		};
 		if (draft.translationSource) this.versions.set(article.language, article.id);
 		return { kind: 'article', article };

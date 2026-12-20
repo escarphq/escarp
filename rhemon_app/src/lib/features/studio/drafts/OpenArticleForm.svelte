@@ -2,7 +2,7 @@
 <script lang="ts">
 	import { goto } from '$app/navigation';
 	import { resolve } from '$app/paths';
-	import { readArticleReference } from '../session/article-reference.ts';
+	import { readArticleReference } from '#lib/features/articles/article-reference.ts';
 	import ActionButton from '../ui/ActionButton.svelte';
 	import DialogField from '../ui/DialogField.svelte';
 

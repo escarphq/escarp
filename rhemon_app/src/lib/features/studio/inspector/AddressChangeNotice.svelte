@@ -3,7 +3,7 @@
 	import { resolveArticlePath } from '#lib/features/articles/address.ts';
 	import { describeLanguage } from '../drafts/languages.ts';
 	import { describeAddressChangeFailure } from '../drafts/messages.ts';
-	import { describeArticleUrl } from '../session/article-reference.ts';
+	import { describeArticleUrl } from '#lib/features/articles/article-reference.ts';
 	import type { PublishedAddress } from '../session/published-address.svelte.ts';
 	import type { AddressChangeForm } from './address-change-form.svelte.ts';
 

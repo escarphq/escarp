@@ -13,17 +13,26 @@
 		canonicalPath: string;
 		heading: string;
 		explanation: string;
+		active?: 'history' | null;
 		children: Snippet;
 	}
 
-	let { article, pageTitle, canonicalPath, heading, explanation, children }: Props = $props();
+	let {
+		article,
+		pageTitle,
+		canonicalPath,
+		heading,
+		explanation,
+		active = 'history',
+		children
+	}: Props = $props();
 </script>
 
 <ArticleHead title={pageTitle} description="" {canonicalPath} indexable={false} />
 
 <PageLayout title={pageTitle}>
 	<div class="history-page">
-		<ArticleTabs address={article} active="history" />
+		<ArticleTabs address={article} {active} />
 		<header>
 			<h1 lang={article.language} dir={getContentDirection(article.language)}>{article.title}</h1>
 			<p>{heading}</p>
