@@ -60,7 +60,7 @@ pub enum SaveDraftError {
     BaseRevisionNotApplicable,
     #[error("only drafts of new articles have a slug")]
     SlugNotApplicable,
-    #[error("only drafts of profiles have a language")]
+    #[error("a draft of an existing article has no language of its own")]
     LanguageNotApplicable,
     #[error("the draft quota of the account is exhausted")]
     QuotaExceeded(DraftUsage),
@@ -435,6 +435,7 @@ pub async fn publish_draft(
                 &mut transaction,
                 owner,
                 &slug,
+                draft_language(&locked),
                 &document,
                 summary,
                 limits,
@@ -495,15 +496,11 @@ pub async fn publish_profile_draft(
             );
         }
     };
-    let language = locked
-        .language
-        .as_deref()
-        .map_or(ContentLanguage::UNDETERMINED, ContentLanguage::from_stored);
     let revision = publish_profile_document_in_transaction(
         &mut transaction,
         owner,
         locked.base_revision_id.map(ProfileRevisionId::from),
-        language,
+        draft_language(&locked),
         &document,
     )
     .await
@@ -517,6 +514,13 @@ pub async fn publish_profile_draft(
         .ok_or(sqlx::Error::RowNotFound)?;
     transaction.commit().await?;
     Ok(published)
+}
+
+fn draft_language(draft: &LockedDraft) -> ContentLanguage {
+    draft
+        .language
+        .as_deref()
+        .map_or(ContentLanguage::UNDETERMINED, ContentLanguage::from_stored)
 }
 
 pub async fn find_profile_publication_replay(
@@ -624,7 +628,7 @@ async fn change_article_binding(
     locked: &LockedDraft,
     changes: &DraftChanges,
 ) -> Result<(), SaveDraftError> {
-    if changes.language.is_some() {
+    if changes.language.is_some() && locked.article_id.is_some() {
         return Err(SaveDraftError::LanguageNotApplicable);
     }
     if changes.slug.is_some() && locked.article_id.is_some() {
@@ -641,6 +645,9 @@ async fn change_article_binding(
     }
     if let Some(slug) = &changes.slug {
         repository::update_proposed_slug(connection, draft, slug).await?;
+    }
+    if let Some(language) = changes.language {
+        repository::update_article_draft_language(connection, draft, language).await?;
     }
     Ok(())
 }

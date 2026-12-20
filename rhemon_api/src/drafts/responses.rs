@@ -15,7 +15,7 @@ struct DraftMetadataResponse<'a> {
     article_id: Option<ArticleId>,
     base_revision_id: Option<Uuid>,
     slug: Option<&'a str>,
-    language: Option<ContentLanguage>,
+    language: ContentLanguage,
     title: &'a str,
     created_at: &'a str,
     updated_at: &'a str,

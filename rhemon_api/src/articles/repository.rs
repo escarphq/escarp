@@ -9,7 +9,11 @@ use super::{
     ArticleCursor, ArticleId, ArticleLookup, ArticleSlug, ArticleSummary, ArticleTitle,
     PublishingLimits, RandomArticle, RevisionAuthor, RevisionId, RevisionMetadata, RevisionSummary,
 };
-use crate::{accounts::IdentityId, database::violated_unique_constraint};
+use crate::{
+    accounts::IdentityId,
+    content_language::{ContentLanguage, ContentLanguageFilter},
+    database::violated_unique_constraint,
+};
 
 const SLUG_UNIQUE_CONSTRAINT: &str = "articles_slug_key";
 const AUTHOR_PUBLICATIONS_LOCK_NAMESPACE: i32 = 0x6172_7469;
@@ -70,6 +74,7 @@ impl From<RevisionRow> for RevisionMetadata {
 pub(super) struct ArticleHeadRow {
     pub(super) id: ArticleId,
     pub(super) head_revision_id: RevisionId,
+    pub(super) language: String,
     pub(super) title: String,
 }
 
@@ -77,6 +82,7 @@ pub(super) struct ArticleHeadRow {
 pub(super) struct ArticleSummaryRow {
     pub(super) article_id: ArticleId,
     slug: String,
+    language: String,
     title: String,
     article_created_at: String,
     article_updated_at: String,
@@ -90,6 +96,7 @@ impl From<ArticleSummaryRow> for ArticleSummary {
         Self {
             article_id: row.article_id,
             slug: row.slug,
+            language: ContentLanguage::from_stored(&row.language),
             title: row.title,
             created_at: row.article_created_at,
             updated_at: row.article_updated_at,
@@ -102,6 +109,7 @@ impl From<ArticleSummaryRow> for ArticleSummary {
 pub(super) struct ArticleRevisionRow {
     pub(super) article_id: ArticleId,
     pub(super) slug: String,
+    pub(super) language: String,
     #[sqlx(flatten)]
     pub(super) revision: RevisionRow,
     pub(super) document: Value,
@@ -111,20 +119,25 @@ pub(super) async fn insert_article(
     connection: &mut PgConnection,
     id: ArticleId,
     slug: &ArticleSlug,
+    language: ContentLanguage,
     title: &ArticleTitle,
     head: RevisionId,
 ) -> Result<(), InsertArticleError> {
-    sqlx::query("INSERT INTO articles (id, slug, title, head_revision_id) VALUES ($1, $2, $3, $4)")
-        .bind(id)
-        .bind(slug.as_str())
-        .bind(title.as_str())
-        .bind(head)
-        .execute(connection)
-        .await
-        .map_err(|error| match violated_unique_constraint(&error) {
-            Some(SLUG_UNIQUE_CONSTRAINT) => InsertArticleError::SlugTaken,
-            _ => InsertArticleError::Database(error),
-        })?;
+    sqlx::query(
+        "INSERT INTO articles (id, slug, language, title, head_revision_id)
+         VALUES ($1, $2, $3, $4, $5)",
+    )
+    .bind(id)
+    .bind(slug.as_str())
+    .bind(language.as_str())
+    .bind(title.as_str())
+    .bind(head)
+    .execute(connection)
+    .await
+    .map_err(|error| match violated_unique_constraint(&error) {
+        Some(SLUG_UNIQUE_CONSTRAINT) => InsertArticleError::SlugTaken,
+        _ => InsertArticleError::Database(error),
+    })?;
     Ok(())
 }
 
@@ -245,7 +258,7 @@ pub(super) async fn update_article_head(
     Ok(())
 }
 
-fn lookup_keys(lookup: &ArticleLookup) -> (Option<ArticleId>, Option<&str>) {
+pub(super) fn lookup_keys(lookup: &ArticleLookup) -> (Option<ArticleId>, Option<&str>) {
     match lookup {
         ArticleLookup::Id(id) => (Some(*id), None),
         ArticleLookup::Slug(slug) => (None, Some(slug.as_str())),
@@ -257,76 +270,142 @@ pub(super) async fn find_article_head(
     lookup: &ArticleLookup,
 ) -> Result<Option<ArticleHeadRow>, sqlx::Error> {
     let (id, slug) = lookup_keys(lookup);
-    sqlx::query_as("SELECT id, head_revision_id, title FROM articles WHERE id = $1 OR slug = $2")
-        .bind(id)
-        .bind(slug)
-        .fetch_optional(connection)
-        .await
+    sqlx::query_as(
+        "SELECT id, head_revision_id, language, title FROM articles WHERE id = $1 OR slug = $2",
+    )
+    .bind(id)
+    .bind(slug)
+    .fetch_optional(connection)
+    .await
 }
+
+macro_rules! article_list_query {
+    ($articles:literal) => {
+        concat!(
+            "SELECT articles.id AS article_id,
+                    articles.slug,
+                    articles.language,
+                    articles.title,
+                    to_char(articles.created_at AT TIME ZONE 'UTC',
+                            'YYYY-MM-DD\"T\"HH24:MI:SS\"Z\"') AS article_created_at,
+                    to_char(articles.updated_at AT TIME ZONE 'UTC',
+                            'YYYY-MM-DD\"T\"HH24:MI:SS\"Z\"') AS article_updated_at,
+                    (extract(epoch FROM articles.updated_at) * 1000000)::int8
+                        AS updated_at_micros,
+                    article_revisions.id,
+                    article_revisions.parent_revision_id,
+                    article_revisions.author_identity_id,
+                    identities.username AS author_username,
+                    article_revisions.summary,
+                    to_char(article_revisions.created_at AT TIME ZONE 'UTC',
+                            'YYYY-MM-DD\"T\"HH24:MI:SS\"Z\"') AS created_at
+             FROM ",
+            $articles,
+            " JOIN article_revisions
+                 ON article_revisions.article_id = articles.id
+                AND article_revisions.id = articles.head_revision_id
+             JOIN identities ON identities.id = article_revisions.author_identity_id
+             WHERE (articles.updated_at, articles.id) < (
+                 COALESCE('epoch'::timestamptz + $1 * interval '1 microsecond', 'infinity'),
+                 $2
+             )
+             ORDER BY articles.updated_at DESC, articles.id DESC
+             LIMIT $3"
+        )
+    };
+}
+
+const ARTICLE_LIST: &str = article_list_query!("articles");
+
+const ARTICLE_LIST_BY_LANGUAGE: &str = article_list_query!(
+    "unnest($4::text[]) AS filter (language)
+     CROSS JOIN LATERAL (
+         SELECT *
+         FROM articles
+         WHERE articles.language = filter.language
+             AND (articles.updated_at, articles.id) < (
+                 COALESCE('epoch'::timestamptz + $1 * interval '1 microsecond', 'infinity'),
+                 $2
+             )
+         ORDER BY articles.updated_at DESC, articles.id DESC
+         LIMIT $3
+     ) AS articles"
+);
 
 pub(super) async fn list_articles(
     pool: &PgPool,
+    language: Option<&ContentLanguageFilter>,
     after: Option<ArticleCursor>,
     limit: i64,
 ) -> Result<Vec<ArticleSummaryRow>, sqlx::Error> {
-    sqlx::query_as(
-        "SELECT articles.id AS article_id,
-                articles.slug,
-                articles.title,
-                to_char(articles.created_at AT TIME ZONE 'UTC',
-                        'YYYY-MM-DD\"T\"HH24:MI:SS\"Z\"') AS article_created_at,
-                to_char(articles.updated_at AT TIME ZONE 'UTC',
-                        'YYYY-MM-DD\"T\"HH24:MI:SS\"Z\"') AS article_updated_at,
-                (extract(epoch FROM articles.updated_at) * 1000000)::int8 AS updated_at_micros,
-                article_revisions.id,
-                article_revisions.parent_revision_id,
-                article_revisions.author_identity_id,
-                identities.username AS author_username,
-                article_revisions.summary,
-                to_char(article_revisions.created_at AT TIME ZONE 'UTC',
-                        'YYYY-MM-DD\"T\"HH24:MI:SS\"Z\"') AS created_at
-         FROM articles
-         JOIN article_revisions
-             ON article_revisions.article_id = articles.id
-            AND article_revisions.id = articles.head_revision_id
-         JOIN identities ON identities.id = article_revisions.author_identity_id
-         WHERE (articles.updated_at, articles.id) < (
-             COALESCE('epoch'::timestamptz + $1 * interval '1 microsecond', 'infinity'),
-             $2
-         )
-         ORDER BY articles.updated_at DESC, articles.id DESC
-         LIMIT $3",
-    )
+    let query = sqlx::query_as(if language.is_some() {
+        ARTICLE_LIST_BY_LANGUAGE
+    } else {
+        ARTICLE_LIST
+    })
     .bind(after.map(|cursor| cursor.updated_at_micros))
     .bind(after.map_or(Uuid::max(), |cursor| cursor.article_id.as_uuid()))
-    .bind(limit)
+    .bind(limit);
+    match language {
+        Some(language) => query.bind(language.languages()),
+        None => query,
+    }
     .fetch_all(pool)
     .await
 }
 
+const RANDOM_ARTICLE: &str = "SELECT article_id, slug, language
+     FROM (
+         (SELECT id AS article_id, slug, language, 0 AS pass
+          FROM articles
+          WHERE random_key >= (SELECT random())
+          ORDER BY random_key
+          LIMIT 1)
+         UNION ALL
+         (SELECT id AS article_id, slug, language, 1 AS pass
+          FROM articles
+          ORDER BY random_key
+          LIMIT 1)
+     ) AS candidates
+     ORDER BY pass
+     LIMIT 1";
+
+const RANDOM_ARTICLE_BY_LANGUAGE: &str =
+    "WITH point AS MATERIALIZED (SELECT random() AS random_key)
+     SELECT candidates.article_id, candidates.slug, candidates.language
+     FROM point
+     CROSS JOIN unnest($1::text[]) AS filter (language)
+     CROSS JOIN LATERAL (
+         (SELECT id AS article_id, slug, language, random_key, 0 AS pass
+          FROM articles
+          WHERE articles.language = filter.language
+              AND articles.random_key >= point.random_key
+          ORDER BY random_key
+          LIMIT 1)
+         UNION ALL
+         (SELECT id AS article_id, slug, language, random_key, 1 AS pass
+          FROM articles
+          WHERE articles.language = filter.language
+          ORDER BY random_key
+          LIMIT 1)
+     ) AS candidates
+     ORDER BY candidates.pass, candidates.random_key
+     LIMIT 1";
+
 pub(super) async fn find_random_article(
     pool: &PgPool,
+    language: Option<&ContentLanguageFilter>,
 ) -> Result<Option<RandomArticle>, sqlx::Error> {
-    let article: Option<(ArticleId, String)> = sqlx::query_as(
-        "SELECT article_id, slug
-         FROM (
-             (SELECT id AS article_id, slug, 0 AS pass
-              FROM articles
-              WHERE random_key >= (SELECT random())
-              ORDER BY random_key
-              LIMIT 1)
-             UNION ALL
-             (SELECT id AS article_id, slug, 1 AS pass
-              FROM articles
-              ORDER BY random_key
-              LIMIT 1)
-         ) AS candidates
-         ORDER BY pass
-         LIMIT 1",
-    )
-    .fetch_optional(pool)
-    .await?;
-    Ok(article.map(|(article_id, slug)| RandomArticle { article_id, slug }))
+    let query = match language {
+        Some(language) => sqlx::query_as(RANDOM_ARTICLE_BY_LANGUAGE).bind(language.languages()),
+        None => sqlx::query_as(RANDOM_ARTICLE),
+    };
+    let article: Option<(ArticleId, String, String)> = query.fetch_optional(pool).await?;
+    Ok(article.map(|(article_id, slug, language)| RandomArticle {
+        article_id,
+        slug,
+        language: ContentLanguage::from_stored(&language),
+    }))
 }
 
 pub(super) async fn find_article_revision(
@@ -338,6 +417,7 @@ pub(super) async fn find_article_revision(
     sqlx::query_as(
         "SELECT articles.id AS article_id,
                 articles.slug,
+                articles.language,
                 article_revisions.id,
                 article_revisions.parent_revision_id,
                 article_revisions.author_identity_id,

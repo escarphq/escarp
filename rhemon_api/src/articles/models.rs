@@ -8,6 +8,7 @@ use uuid::Uuid;
 
 use super::{ArticleSlug, ArticleTitle};
 use crate::accounts::IdentityId;
+use crate::content_language::ContentLanguage;
 use crate::pagination::TimestampCursor;
 pub use crate::pagination::{PageSize, PageSizeError};
 
@@ -95,6 +96,7 @@ pub struct RevisionMetadata {
 pub struct ArticleRevision {
     pub article_id: ArticleId,
     pub slug: String,
+    pub language: ContentLanguage,
     pub title: String,
     pub revision: RevisionMetadata,
     pub document: Document,
@@ -103,6 +105,7 @@ pub struct ArticleRevision {
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct RevisionPage {
     pub head_revision_id: RevisionId,
+    pub language: ContentLanguage,
     pub title: String,
     pub revisions: Vec<RevisionMetadata>,
     pub next_cursor: Option<RevisionId>,
@@ -112,6 +115,7 @@ pub struct RevisionPage {
 pub struct ArticleSummary {
     pub article_id: ArticleId,
     pub slug: String,
+    pub language: ContentLanguage,
     pub title: String,
     pub created_at: String,
     pub updated_at: String,
@@ -128,6 +132,7 @@ pub struct ArticlePage {
 pub struct RandomArticle {
     pub article_id: ArticleId,
     pub slug: String,
+    pub language: ContentLanguage,
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]

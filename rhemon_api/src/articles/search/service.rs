@@ -14,7 +14,7 @@ use super::{
     SearchIndexingError, SearchPageSize, engine::SearchHit, excerpt::create_excerpt,
     opensearch::OpenSearch, repository,
 };
-use crate::{articles::ArticleId, config::SearchConfig};
+use crate::{articles::ArticleId, config::SearchConfig, content_language::ContentLanguage};
 
 const MAX_CONCURRENT_SEARCHES: usize = 8;
 const MAX_WAIT: Duration = Duration::from_secs(1);
@@ -24,6 +24,7 @@ const MAX_SEARCH_ROUNDS: usize = 5;
 pub struct ArticleSearchResult {
     pub article_id: ArticleId,
     pub slug: String,
+    pub language: ContentLanguage,
     pub title: String,
     pub updated_at: String,
     pub excerpt: Vec<ExcerptSegment>,
@@ -171,6 +172,7 @@ async fn select_current_articles(
             let result = ArticleSearchResult {
                 article_id: article.article_id,
                 slug: article.slug,
+                language: ContentLanguage::from_stored(&article.language),
                 title: article.title,
                 updated_at: article.updated_at,
                 excerpt: create_excerpt(&hit.body_text, search),

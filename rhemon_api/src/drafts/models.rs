@@ -95,6 +95,7 @@ impl TryFrom<String> for DraftKind {
 pub enum DraftTarget {
     NewArticle {
         slug: Option<ArticleSlug>,
+        language: ContentLanguage,
     },
     Article {
         article_id: ArticleId,
@@ -130,7 +131,7 @@ pub struct DraftMetadata {
     pub article_id: Option<ArticleId>,
     pub base_revision_id: Option<Uuid>,
     pub slug: Option<String>,
-    pub language: Option<ContentLanguage>,
+    pub language: ContentLanguage,
     pub title: String,
     pub created_at: String,
     pub updated_at: String,

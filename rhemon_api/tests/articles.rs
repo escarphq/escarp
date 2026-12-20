@@ -24,6 +24,7 @@ use rhemon_api::{
     },
     client_ip::TrustedProxies,
     config::{ArticleConfig, EmailVerificationConfig, RegistrationConfig, SessionConfig},
+    content_language::ContentLanguage,
     state::AppState,
 };
 use rhemon_core::document::{Document, ErrorCode};
@@ -114,6 +115,7 @@ async fn create(pool: &PgPool, author: IdentityId, article_slug: &str) -> Publis
         pool,
         author,
         &slug(article_slug),
+        ContentLanguage::UNDETERMINED,
         &document("Rhemon", "First version."),
         &summary("Create article"),
         &default_limits(),
@@ -235,6 +237,7 @@ async fn rejects_taken_slugs(pool: PgPool) {
         &pool,
         author,
         &slug("rhemon"),
+        ContentLanguage::UNDETERMINED,
         &document("Another", "Text."),
         &summary(""),
         &default_limits(),
@@ -296,6 +299,7 @@ async fn rejects_titles_that_are_too_long(pool: PgPool) {
         &pool,
         author,
         &slug("long"),
+        ContentLanguage::UNDETERMINED,
         &document(&"a".repeat(301), "Text."),
         &summary(""),
         &default_limits(),
@@ -435,6 +439,7 @@ async fn rejects_unknown_content_in_new_articles(pool: PgPool) {
         &pool,
         author,
         &slug("rhemon"),
+        ContentLanguage::UNDETERMINED,
         &document,
         &summary(""),
         &default_limits(),
@@ -724,7 +729,7 @@ async fn lists_articles_by_latest_update_with_cursor_pagination(pool: PgPool) {
     let mut cursor = None;
     let mut pages = 0;
     loop {
-        let page = list_articles(&pool, cursor, page_size).await.unwrap();
+        let page = list_articles(&pool, None, cursor, page_size).await.unwrap();
         pages += 1;
         listed.extend(page.articles.iter().map(|article| article.article_id));
         match page.next_cursor {
@@ -760,7 +765,7 @@ async fn lists_articles_with_their_current_head_revision(pool: PgPool) {
     let other = create(&pool, jane, "other").await;
     set_updated_at(&pool, other.article_id, "2000-01-01 00:00:00+00").await;
 
-    let page = list_articles(&pool, None, PageSize::default())
+    let page = list_articles(&pool, None, None, PageSize::default())
         .await
         .unwrap();
 
@@ -790,12 +795,12 @@ async fn lists_articles_with_their_current_head_revision(pool: PgPool) {
 
 #[sqlx::test(migrations = "../migrations")]
 async fn finds_no_articles_in_an_empty_encyclopedia(pool: PgPool) {
-    let page = list_articles(&pool, None, PageSize::default())
+    let page = list_articles(&pool, None, None, PageSize::default())
         .await
         .unwrap();
     assert!(page.articles.is_empty());
     assert_eq!(page.next_cursor, None);
-    assert_eq!(find_random_article(&pool).await.unwrap(), None);
+    assert_eq!(find_random_article(&pool, None).await.unwrap(), None);
 }
 
 #[sqlx::test(migrations = "../migrations")]
@@ -810,7 +815,7 @@ async fn picks_random_articles_on_both_sides_of_the_random_point(pool: PgPool) {
             .await
             .unwrap();
         for _ in 0..5 {
-            let article = find_random_article(&pool).await.unwrap().unwrap();
+            let article = find_random_article(&pool, None).await.unwrap().unwrap();
             assert_eq!(article.article_id, only.article_id);
             assert_eq!(article.slug, "rhemon");
         }
@@ -887,6 +892,7 @@ async fn serves_articles_with_cache_headers(pool: PgPool) {
         json!({
             "id": created.article_id.as_uuid(),
             "slug": "rhemon",
+            "language": "und",
             "title": "Rhemon",
             "revision": {
                 "id": created.revision_id.as_uuid(),
@@ -1043,6 +1049,7 @@ async fn serves_article_lists(pool: PgPool) {
             "articles": [{
                 "id": newer.article_id.as_uuid(),
                 "slug": "newer",
+                "language": "und",
                 "title": "Rhemon",
                 "created_at": created_at,
                 "updated_at": created_at,
@@ -1141,7 +1148,7 @@ async fn serves_random_articles_without_caching(pool: PgPool) {
         assert!(!response.headers.contains_key(ETAG));
         let body = response.json();
         let article = body["article"].as_object().unwrap();
-        assert_eq!(article.len(), 2);
+        assert_eq!(article.len(), 3);
         let id = ArticleId::from(uuid::Uuid::try_parse(article["id"].as_str().unwrap()).unwrap());
         let position = created.iter().position(|created| *created == id).unwrap();
         assert_eq!(article["slug"], ["alpha", "beta", "gamma"][position]);
@@ -1268,6 +1275,7 @@ async fn create_limited(
         pool,
         author,
         &slug(article_slug),
+        ContentLanguage::UNDETERMINED,
         &document("Rhemon", "First version."),
         &summary(""),
         limits,
