@@ -26,7 +26,9 @@ use rhemon_api::{
     },
     app::build_router,
     client_ip::TrustedProxies,
-    config::{ArticleConfig, EmailVerificationConfig, RegistrationConfig, SessionConfig},
+    config::{
+        ArticleConfig, DraftConfig, EmailVerificationConfig, RegistrationConfig, SessionConfig,
+    },
     drafts::clean_up_publication_receipts,
     state::AppState,
 };
@@ -142,6 +144,10 @@ struct TestApp {
 
 impl TestApp {
     fn new(pool: PgPool) -> Self {
+        Self::with_drafts(pool, &DraftConfig::default())
+    }
+
+    fn with_drafts(pool: PgPool, drafts: &DraftConfig) -> Self {
         let sessions = SessionConfig {
             login_rate_limit_requests: UNLIMITED_REQUESTS,
             login_identifier_limit: UNLIMITED_REQUESTS,
@@ -155,7 +161,8 @@ impl TestApp {
             &ArticleConfig::default(),
             TrustedProxies::default(),
             None,
-        );
+        )
+        .with_drafts(drafts);
         Self {
             router: build_router(state),
             pool,
@@ -1278,31 +1285,34 @@ async fn removed_media_does_not_block_editing_a_public_document(pool: PgPool) {
     let app = TestApp::new(pool);
     let jane = app.sign_in("jane").await;
     let image = app.insert_image(&jane).await;
+    let other = app.insert_image(&jane).await;
     let revision = app
         .publish(&jane, None, &profile("Jane", &[image]))
         .await
         .revision();
     app.remove_media(image).await;
-    let created = app
-        .create_draft(&jane, Some(&revision), &profile("Edited", &[]))
-        .await
-        .expect(StatusCode::CREATED);
-    sqlx::query(
-        "WITH draft AS (INSERT INTO document_draft_media (draft_id, media_id) VALUES ($1, $2))
-         UPDATE document_drafts SET document = $3 WHERE id = $1",
-    )
-    .bind(Uuid::parse_str(&draft_id(&created)).unwrap())
-    .bind(image)
-    .bind(profile("Edited", &[image]))
-    .execute(&app.pool)
-    .await
-    .unwrap();
+    app.remove_media(other).await;
 
+    app.create_draft(&jane, Some(&revision), &profile("Edited", &[image, other]))
+        .await
+        .expect_media_error(StatusCode::BAD_REQUEST, "unavailable_media", other);
+    let article =
+        json!({ "kind": "article", "document": document("article", "Article", &[image]) });
+    app.write(Method::POST, "/api/v1/drafts", &jane, &article)
+        .await
+        .expect_media_error(StatusCode::BAD_REQUEST, "unavailable_media", image);
     let edited = app
-        .publish_draft(&jane, &draft_id(&created), 1)
+        .publish(&jane, Some(&revision), &profile("Edited", &[image]))
         .await
         .expect(StatusCode::OK);
     assert_eq!(edited.title(), "Edited");
+
+    app.set_visibility(&jane, "private")
+        .await
+        .expect(StatusCode::NO_CONTENT);
+    app.publish(&jane, Some(&edited.revision()), &profile("Again", &[image]))
+        .await
+        .expect_media_error(StatusCode::BAD_REQUEST, "unavailable_media", image);
 }
 
 #[sqlx::test(migrations = "../migrations")]
@@ -1337,7 +1347,7 @@ async fn media_of_a_stored_document_cannot_be_deleted(pool: PgPool) {
 }
 
 #[sqlx::test(migrations = "../migrations")]
-async fn only_one_of_two_concurrent_publications_replaces_the_base(pool: PgPool) {
+async fn deletion_does_not_remove_a_concurrently_published_document(pool: PgPool) {
     let app = Arc::new(TestApp::new(pool));
     let jane = Arc::new(app.sign_in("jane").await);
     let base = app
@@ -1375,6 +1385,184 @@ async fn only_one_of_two_concurrent_publications_replaces_the_base(pool: PgPool)
         .expect_error(StatusCode::CONFLICT, "revision_conflict");
     let own = app.read(OWN_DOCUMENT, Some(&jane)).await;
     assert_eq!(own.title(), "Draft");
+}
+
+#[sqlx::test(migrations = "../migrations")]
+async fn repeats_publications_after_the_limit_is_exhausted(pool: PgPool) {
+    let drafts = DraftConfig {
+        save_limit: 2,
+        ..DraftConfig::default()
+    };
+    let app = TestApp::with_drafts(pool, &drafts);
+    let jane = app.sign_in("jane").await;
+    let created = app
+        .create_draft(&jane, None, &profile("Jane", &[]))
+        .await
+        .expect(StatusCode::CREATED);
+    let draft = draft_id(&created);
+    let published = app
+        .publish_draft(&jane, &draft, 1)
+        .await
+        .expect(StatusCode::OK);
+
+    app.create_draft(&jane, None, &profile("Next", &[]))
+        .await
+        .expect_error(StatusCode::TOO_MANY_REQUESTS, "rate_limited");
+    let repeated = app
+        .publish_draft(&jane, &draft, 1)
+        .await
+        .expect(StatusCode::OK);
+    assert_eq!(repeated.body, published.body);
+}
+
+async fn block_row(
+    pool: &PgPool,
+    query: &'static str,
+    id: Uuid,
+) -> sqlx::Transaction<'static, sqlx::Postgres> {
+    let mut blocker = pool.begin().await.unwrap();
+    sqlx::query(query)
+        .bind(id)
+        .execute(&mut *blocker)
+        .await
+        .unwrap();
+    blocker
+}
+
+#[sqlx::test(migrations = "../migrations")]
+async fn concurrent_publications_of_one_draft_publish_once(pool: PgPool) {
+    let app = Arc::new(TestApp::new(pool));
+    let jane = Arc::new(app.sign_in("jane").await);
+    let created = app
+        .create_draft(&jane, None, &profile("Jane", &[]))
+        .await
+        .expect(StatusCode::CREATED);
+    let draft = draft_id(&created);
+
+    let blocker = block_row(
+        &app.pool,
+        "SELECT 1 FROM document_drafts WHERE id = $1 FOR UPDATE",
+        Uuid::parse_str(&draft).unwrap(),
+    )
+    .await;
+    let publications: Vec<_> = (0..2)
+        .map(|_| {
+            let (app, jane, draft) = (Arc::clone(&app), Arc::clone(&jane), draft.clone());
+            tokio::spawn(async move { app.publish_draft(&jane, &draft, 1).await })
+        })
+        .collect();
+    app.wait_for_lock_waiters(2).await;
+    blocker.commit().await.unwrap();
+
+    let mut revisions = Vec::new();
+    for publication in publications {
+        let published = publication.await.unwrap().expect(StatusCode::OK);
+        revisions.push(published.revision());
+    }
+    assert_eq!(revisions[0], revisions[1]);
+    assert_eq!(app.count("profile_draft_publications").await, 1);
+}
+
+#[sqlx::test(migrations = "../migrations")]
+async fn publishes_the_language_saved_together_with_the_document(pool: PgPool) {
+    let app = Arc::new(TestApp::new(pool));
+    let jane = Arc::new(app.sign_in("jane").await);
+    let created = app
+        .create_draft(&jane, None, &profile("Jane", &[]))
+        .await
+        .expect(StatusCode::CREATED);
+    let draft = draft_id(&created);
+
+    let mut save = app.pool.begin().await.unwrap();
+    for statement in [
+        "UPDATE document_drafts SET version = 2 WHERE id = $1",
+        "UPDATE profile_drafts SET language = 'de' WHERE draft_id = $1",
+    ] {
+        sqlx::query(statement)
+            .bind(Uuid::parse_str(&draft).unwrap())
+            .execute(&mut *save)
+            .await
+            .unwrap();
+    }
+    let publication = {
+        let (app, jane) = (Arc::clone(&app), Arc::clone(&jane));
+        tokio::spawn(async move { app.publish_draft(&jane, &draft, 2).await })
+    };
+    app.wait_for_lock_waiters(1).await;
+    save.commit().await.unwrap();
+
+    let published = publication.await.unwrap().expect(StatusCode::OK);
+    assert_eq!(published.body["profile_document"]["language"], "de");
+}
+
+#[sqlx::test(migrations = "../migrations")]
+async fn media_deletion_waits_for_a_concurrent_publication(pool: PgPool) {
+    let app = Arc::new(TestApp::new(pool));
+    let jane = Arc::new(app.sign_in("jane").await);
+    let image = app.insert_image(&jane).await;
+    let created = app
+        .create_draft(&jane, None, &profile("Jane", &[image]))
+        .await
+        .expect(StatusCode::CREATED);
+
+    let blocker = block_row(
+        &app.pool,
+        "SELECT 1 FROM media WHERE id = $1 FOR UPDATE",
+        image,
+    )
+    .await;
+    let publication = {
+        let (app, jane) = (Arc::clone(&app), Arc::clone(&jane));
+        let draft = draft_id(&created);
+        tokio::spawn(async move { app.publish_draft(&jane, &draft, 1).await })
+    };
+    app.wait_for_lock_waiters(1).await;
+    let deletion = {
+        let (app, jane) = (Arc::clone(&app), Arc::clone(&jane));
+        let path = format!("/api/v1/media/{image}");
+        tokio::spawn(async move { app.write(Method::DELETE, &path, &jane, &Value::Null).await })
+    };
+    app.wait_for_lock_waiters(2).await;
+    blocker.commit().await.unwrap();
+
+    publication.await.unwrap().expect(StatusCode::OK);
+    deletion
+        .await
+        .unwrap()
+        .expect_error(StatusCode::CONFLICT, "media_published");
+    assert!(app.is_public(image).await);
+}
+
+#[sqlx::test(migrations = "../migrations")]
+async fn avatar_changes_and_withdrawals_agree_on_shared_media(pool: PgPool) {
+    let app = Arc::new(TestApp::new(pool));
+    let jane = Arc::new(app.sign_in("jane").await);
+    let image = app.insert_image(&jane).await;
+    app.publish(&jane, None, &profile("Jane", &[image]))
+        .await
+        .expect(StatusCode::OK);
+    app.set_avatar(&jane, 1, Some(image)).await;
+
+    let blocker = block_row(
+        &app.pool,
+        "SELECT 1 FROM profiles WHERE identity_id = $1 FOR UPDATE",
+        jane.user_id.as_uuid(),
+    )
+    .await;
+    let avatar = {
+        let (app, jane) = (Arc::clone(&app), Arc::clone(&jane));
+        tokio::spawn(async move { app.set_avatar(&jane, 2, None).await })
+    };
+    let withdrawal = {
+        let (app, jane) = (Arc::clone(&app), Arc::clone(&jane));
+        tokio::spawn(async move { app.set_visibility(&jane, "private").await })
+    };
+    app.wait_for_lock_waiters(2).await;
+    blocker.commit().await.unwrap();
+
+    avatar.await.unwrap();
+    withdrawal.await.unwrap().expect(StatusCode::NO_CONTENT);
+    assert!(!app.is_public(image).await);
 }
 
 #[sqlx::test(migrations = "../migrations")]

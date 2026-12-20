@@ -289,6 +289,15 @@ pub(super) async fn lock_draft(
     owner: IdentityId,
     draft: DraftId,
 ) -> Result<Option<LockedDraft>, sqlx::Error> {
+    let locked =
+        sqlx::query("SELECT 1 FROM document_drafts WHERE id = $1 AND owner_id = $2 FOR UPDATE")
+            .bind(draft)
+            .bind(owner)
+            .fetch_optional(&mut *connection)
+            .await?;
+    if locked.is_none() {
+        return Ok(None);
+    }
     sqlx::query_as(
         "SELECT document_drafts.version,
                 document_drafts.document_bytes,
@@ -301,11 +310,9 @@ pub(super) async fn lock_draft(
          FROM document_drafts
          LEFT JOIN article_drafts ON article_drafts.draft_id = document_drafts.id
          LEFT JOIN profile_drafts ON profile_drafts.draft_id = document_drafts.id
-         WHERE document_drafts.id = $1 AND document_drafts.owner_id = $2
-         FOR UPDATE OF document_drafts",
+         WHERE document_drafts.id = $1",
     )
     .bind(draft)
-    .bind(owner)
     .fetch_optional(connection)
     .await
 }

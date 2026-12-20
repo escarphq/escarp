@@ -1518,8 +1518,10 @@ paths:
         citations of unknown sources and facts without entries are reported as
         diagnostics instead of errors. Every other rule applies unchanged.
         A figure may only reference media of the account that is uploaded,
-        being processed or ready, or public media used by an article. Drafts
-        never publish media or keep it public.
+        being processed or ready, or public media used by an article. A draft
+        of a profile document may also keep media of the stored profile
+        document that was removed since. Drafts never publish media or keep it
+        public.
       tags: [drafts]
       security:
         - sessionCookie: []
@@ -1786,7 +1788,8 @@ paths:
         makes it public. It has no `summary`, and no earlier version is kept.
         The draft must be based on the current document, public or private;
         without a current document, any base is accepted. Repeating a
-        successful request with the same `version` changes nothing and returns
+        successful request with the same `version` changes nothing, does not
+        count against any limit and returns
         the document with its current `visibility`, as long as it is still the
         current document; otherwise it gets `draft_published`.
       tags: [drafts]
@@ -1889,7 +1892,8 @@ paths:
         version. Display names and biographies are trimmed; a blank biography
         removes it. Setting an avatar makes the media public. Once the avatar
         is replaced or removed, the previous media is unpublished again in the
-        same transaction, unless an article revision uses it; it stays
+        same transaction, unless an article revision or the public profile
+        document uses it; it stays
         released, and its owner can use it again, withdraw its release or
         delete it. Public responses may be cached for up to 60 seconds. The username cannot be changed.
       tags: [account]
@@ -2309,7 +2313,7 @@ paths:
       description: >
         Lists public media that is ready and used by an article, newest
         publication first, for reuse in articles. Media that is only shown as
-        an avatar is not listed and can only be used by its owner.
+        an avatar or in a profile document is not listed and can only be used by its owner.
         Unpublished, removed, failed and unprocessed media is never listed.
         `q` searches the description and creator: every word must match the
         beginning of a word in either field, case-insensitively.
@@ -2579,8 +2583,8 @@ paths:
         Deletes ready or failed media of the account that is not published
         and frees its quota at once. Media that is still being uploaded or
         processed, published media, media referenced by a published revision
-        and media referenced by drafts of the account cannot be deleted;
-        remove it from those drafts first. Stored files may be shared with
+        and media referenced by drafts or the withdrawn profile document of the
+        account cannot be deleted; remove it from them first. Stored files may be shared with
         other media and stay in storage; they are not delivered any longer.
       tags: [media]
       security:
@@ -2623,9 +2627,8 @@ paths:
       description: >
         Marks ready media of the account as approved for publication. The
         media stays private; it becomes public only when an article revision
-        that references it is published or the account uses it as its avatar.
-        Requires a supported license, a
-        creator for `CC-BY-4.0` and `CC-BY-SA-4.0`, and a source for
+        or profile document that references it is published or the account uses
+        it as its avatar. Requires a supported license, a creator for `CC-BY-4.0` and `CC-BY-SA-4.0`, and a source for
         `public-domain`. Releasing released media changes nothing.
       tags: [media]
       security:
@@ -3532,7 +3535,7 @@ components:
           format: date-time
           description: >
             When the media last became public, or when an article first used
-            it if it was already public as an avatar. Null while it is
+            it if it was already public as an avatar or in a profile document. Null while it is
             unpublished.
         variants:
           type: array

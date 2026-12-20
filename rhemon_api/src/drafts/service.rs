@@ -215,6 +215,7 @@ pub async fn create_draft(
         id.as_uuid(),
         owner,
         &referenced_media(&validated.document),
+        target.kind() == DraftKind::Profile,
     )
     .await?;
     let metadata = read_metadata(&mut transaction, owner, id).await?;
@@ -312,6 +313,7 @@ pub async fn save_draft(
         draft.as_uuid(),
         owner,
         &referenced_media(&validated.document),
+        locked.kind == DraftKind::Profile,
     )
     .await?;
     let metadata = read_metadata(&mut transaction, owner, draft).await?;
@@ -468,7 +470,9 @@ pub async fn publish_profile_draft(
 ) -> Result<ProfileDocument, PublishDraftError> {
     let mut transaction = db.begin().await?;
     let Some(locked) = repository::lock_draft(&mut transaction, owner, draft).await? else {
-        return find_profile_publication_replay(&mut transaction, owner, draft, expected).await;
+        return find_profile_publication_replay(&mut transaction, owner, draft, expected)
+            .await?
+            .ok_or(PublishDraftError::NotFound);
     };
     if locked.kind != DraftKind::Profile {
         return Err(PublishDraftError::NotFound);
@@ -515,15 +519,17 @@ pub async fn publish_profile_draft(
     Ok(published)
 }
 
-async fn find_profile_publication_replay(
+pub async fn find_profile_publication_replay(
     connection: &mut PgConnection,
     owner: IdentityId,
     draft: DraftId,
     expected: DraftVersion,
-) -> Result<ProfileDocument, PublishDraftError> {
-    let publication = repository::find_profile_publication(&mut *connection, owner, draft)
-        .await?
-        .ok_or(PublishDraftError::NotFound)?;
+) -> Result<Option<ProfileDocument>, PublishDraftError> {
+    let Some(publication) =
+        repository::find_profile_publication(&mut *connection, owner, draft).await?
+    else {
+        return Ok(None);
+    };
     let current = find_own_profile_document(connection, owner)
         .await
         .map_err(PublishDraftError::FindProfile)?;
@@ -531,6 +537,7 @@ async fn find_profile_publication_replay(
         .filter(|current| {
             publication.draft_version == expected && publication.revision_id == current.revision_id
         })
+        .map(Some)
         .ok_or(PublishDraftError::AlreadyPublished(
             PublishedDraft::Profile {
                 revision_id: publication.revision_id,
