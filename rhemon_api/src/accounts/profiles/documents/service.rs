@@ -125,7 +125,7 @@ pub(crate) async fn publish_profile_document_in_transaction(
             head: current.revision_id,
         });
     }
-    check_unknown_content_against_current(&mut *transaction, identity, document).await?;
+    check_document_against_current(&mut *transaction, identity, document).await?;
 
     let revision = ProfileRevisionId::generate();
     repository::replace_document(&mut *transaction, identity, revision, language, document).await?;
@@ -141,21 +141,25 @@ pub(crate) async fn publish_profile_document_in_transaction(
     Ok(revision)
 }
 
-async fn check_unknown_content_against_current(
+async fn check_document_against_current(
     connection: &mut PgConnection,
     identity: IdentityId,
     document: &Document,
 ) -> Result<(), PublishProfileDocumentError> {
-    let Err(unknown) = document.check_unknown_content(None) else {
+    let Err(violation) = document
+        .check_unknown_content(None)
+        .and_then(|()| document.check_canvas_heights(None))
+    else {
         return Ok(());
     };
     let current = repository::find_document(connection, identity)
         .await?
         .map(parse_document)
         .transpose()?
-        .ok_or(PublishProfileDocumentError::InvalidDocument(unknown))?;
+        .ok_or(PublishProfileDocumentError::InvalidDocument(violation))?;
     document
         .check_unknown_content(Some(&current.document))
+        .and_then(|()| document.check_canvas_heights(Some(&current.document)))
         .map_err(PublishProfileDocumentError::InvalidDocument)
 }
 

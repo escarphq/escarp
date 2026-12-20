@@ -53,6 +53,8 @@ const JANE_DOCUMENT: &str = "/api/v1/users/jane/document";
 const ROOT: &str = "00000000-0000-7000-8000-000000000001";
 const HEADING: &str = "00000000-0000-7000-8000-000000000002";
 const WIDGET: &str = "00000000-0000-7000-8000-000000000003";
+const SHAPE: &str = "00000000-0000-7000-8000-000000000004";
+const MAX_CANVAS_HEIGHT: u32 = 20_000;
 
 fn profile(title: &str, media: &[Uuid]) -> Value {
     document("profile", title, media)
@@ -70,6 +72,26 @@ fn document(root: &str, title: &str, media: &[Uuid]) -> Value {
     }
     nodes[ROOT] = json!({ "type": root, "children": children });
     json!({ "schema": 1, "root": ROOT, "nodes": nodes })
+}
+
+fn free_profile(compact_height: u32, wide_height: u32) -> Value {
+    let mut document = profile("Jane", &[]);
+    document["nodes"][ROOT]["children"]
+        .as_array_mut()
+        .unwrap()
+        .push(json!(SHAPE));
+    document["nodes"][SHAPE] = json!({ "type": "shape", "shape": "rectangle", "fill": "#336699" });
+    document["nodes"][ROOT]["layouts"] = json!({
+        "compact": { "mode": "free", "width": 320, "height": 400 },
+        "wide": { "mode": "free", "width": 1000, "height": 400 }
+    });
+    for (breakpoint, height) in [("compact", compact_height), ("wide", wide_height)] {
+        for (node, y, node_height) in [(HEADING, 0, 40), (SHAPE, 100, height - 100)] {
+            document["nodes"][node]["frames"][breakpoint] =
+                json!({ "x": 0, "y": y, "width": 300, "height": node_height, "z": 0 });
+        }
+    }
+    document
 }
 
 fn with_widget(mut document: Value, question: &str) -> Value {
@@ -295,6 +317,33 @@ impl TestApp {
             .expect(StatusCode::CREATED);
         let draft = draft_id(&created);
         self.publish_draft(session, &draft, 1).await
+    }
+
+    async fn reject_publication(
+        &self,
+        session: &Session,
+        base: Option<&str>,
+        document: &Value,
+        code: &str,
+    ) -> ApiResponse {
+        let created = self
+            .create_draft(session, base, document)
+            .await
+            .expect(StatusCode::CREATED);
+        let draft = draft_id(&created);
+        let rejected = self
+            .publish_draft(session, &draft, 1)
+            .await
+            .expect_error(StatusCode::BAD_REQUEST, code);
+        self.write(
+            Method::DELETE,
+            &format!("/api/v1/drafts/{draft}?version=1"),
+            session,
+            &Value::Null,
+        )
+        .await
+        .expect(StatusCode::NO_CONTENT);
+        rejected
     }
 
     async fn set_visibility(&self, session: &Session, visibility: &str) -> ApiResponse {
@@ -1635,4 +1684,70 @@ async fn every_draft_needs_a_binding_of_its_kind(pool: PgPool) {
     .execute(&app.pool)
     .await;
     assert!(article_binding.is_err());
+}
+
+#[sqlx::test(migrations = "../migrations")]
+async fn limits_the_height_of_free_layouts(pool: PgPool) {
+    let app = TestApp::new(pool);
+    let jane = app.sign_in("jane").await;
+
+    let revision = app
+        .publish(
+            &jane,
+            None,
+            &free_profile(MAX_CANVAS_HEIGHT, MAX_CANVAS_HEIGHT),
+        )
+        .await
+        .expect(StatusCode::OK)
+        .revision();
+
+    for document in [
+        free_profile(400, MAX_CANVAS_HEIGHT + 1),
+        free_profile(MAX_CANVAS_HEIGHT + 1, 400),
+    ] {
+        let response = app
+            .reject_publication(&jane, Some(&revision), &document, "canvas_too_tall")
+            .await;
+        assert_eq!(response.body["error"]["details"]["location"], ROOT);
+    }
+}
+
+#[sqlx::test(migrations = "../migrations")]
+async fn lets_a_taller_stored_document_shrink_but_not_grow(pool: PgPool) {
+    let app = TestApp::new(pool);
+    let jane = app.sign_in("jane").await;
+    let mut revision = app
+        .publish(&jane, None, &profile("Jane", &[]))
+        .await
+        .expect(StatusCode::OK)
+        .revision();
+    sqlx::query("UPDATE profile_documents SET document = $1")
+        .bind(free_profile(30_000, 25_000))
+        .execute(&app.pool)
+        .await
+        .unwrap();
+
+    app.set_visibility(&jane, "private")
+        .await
+        .expect(StatusCode::NO_CONTENT);
+    app.set_visibility(&jane, "public")
+        .await
+        .expect(StatusCode::NO_CONTENT);
+
+    for (compact, wide) in [(30_000, 25_000), (22_000, 21_000)] {
+        revision = app
+            .publish(&jane, Some(&revision), &free_profile(compact, wide))
+            .await
+            .expect(StatusCode::OK)
+            .revision();
+    }
+    for (compact, wide) in [(22_000, 21_001), (22_001, 21_000)] {
+        app.reject_publication(
+            &jane,
+            Some(&revision),
+            &free_profile(compact, wide),
+            "canvas_too_tall",
+        )
+        .await;
+    }
 }

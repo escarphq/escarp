@@ -698,6 +698,66 @@ async fn keeps_drafts_when_publishing_fails(pool: PgPool) {
     assert_eq!(app.revision_count().await, 2);
 }
 
+fn too_tall_document() -> Value {
+    let mut document = document("Rhemon", "Tall.");
+    document["nodes"][ROOT]["layouts"] =
+        json!({ "wide": { "mode": "free", "width": 1200, "height": 50_001 } });
+    for (node, y) in [(HEADING, 0), (INTRO, 100)] {
+        document["nodes"][node]["frames"] =
+            json!({ "wide": { "x": 0, "y": y, "width": 400, "height": 80, "z": 0 } });
+    }
+    document
+}
+
+#[sqlx::test(migrations = "../migrations")]
+async fn saves_drafts_taller_than_the_limit_but_refuses_to_publish_them(pool: PgPool) {
+    let app = TestApp::new(pool);
+    let jane = app.sign_in("jane").await;
+    let created = app
+        .write(
+            Method::POST,
+            "/api/v1/drafts",
+            &jane,
+            &json!({ "kind": "article", "slug": "tall", "document": too_tall_document() }),
+        )
+        .await;
+    assert_eq!(created.status, StatusCode::CREATED, "{}", created.body);
+    let draft = created.body["draft"]["id"].as_str().unwrap().to_owned();
+    let saved = app
+        .write(
+            Method::PUT,
+            &format!("/api/v1/drafts/{draft}"),
+            &jane,
+            &json!({ "version": 1, "document": too_tall_document() }),
+        )
+        .await;
+    assert_eq!(saved.status, StatusCode::OK, "{}", saved.body);
+
+    let published = app
+        .write(
+            Method::POST,
+            &format!("/api/v1/drafts/{draft}/publish"),
+            &jane,
+            &json!({ "version": 2, "summary": "" }),
+        )
+        .await;
+
+    assert_eq!(
+        published.status,
+        StatusCode::BAD_REQUEST,
+        "{}",
+        published.body
+    );
+    assert_eq!(published.error_code(), "canvas_too_tall");
+    assert_eq!(published.body["error"]["details"]["location"], ROOT);
+    let kept = app
+        .read(&format!("/api/v1/drafts/{draft}"), Some(&jane))
+        .await;
+    assert_eq!(kept.status, StatusCode::OK);
+    assert_eq!(kept.body["draft"]["version"], 2);
+    assert_eq!(app.revision_count().await, 0);
+}
+
 fn grouped_document(facts_entries: Value, child_frames: bool) -> Value {
     let group = "00000000-0000-7000-8000-000000000010";
     let row = "00000000-0000-7000-8000-000000000011";
