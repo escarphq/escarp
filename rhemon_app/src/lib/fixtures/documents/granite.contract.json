@@ -20,5 +20,11 @@
 		"01a28861-2ed2-7756-a3db-98fd5ea063d6",
 		"01a28861-2ed9-73c3-9534-a4694d1e678a"
 	],
-	"title": "Granite"
+	"title": "Granite",
+	"canvasHeights": {
+		"01a28861-2eb4-7eae-969b-b9d355036e99": {
+			"medium": 1480,
+			"wide": 1480
+		}
+	}
 }

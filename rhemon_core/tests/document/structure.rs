@@ -235,7 +235,8 @@ fn accepts_frames_for_every_placeable_node() {
         layouts.unwrap()[&Breakpoint::Wide].kind,
         LayoutKind::Free {
             width: 1200,
-            height: 2400
+            height: 2400,
+            padding_bottom: 0
         }
     );
 }

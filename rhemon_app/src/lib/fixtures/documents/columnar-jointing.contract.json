@@ -14,5 +14,15 @@
 		"01a28a86-7f91-7ec1-84b0-81ec9f8796d5",
 		"01a28a86-7f96-7347-af08-c6ba7fed2719"
 	],
-	"title": "Columnar jointing"
+	"title": "Columnar jointing",
+	"canvasHeights": {
+		"01a28a86-7f80-7dc7-b7a0-76a155a83aac": {
+			"medium": 1180,
+			"wide": 1180
+		},
+		"01a28a86-7f91-7ec1-84b0-81ec9f8796d5": {
+			"medium": 200,
+			"wide": 200
+		}
+	}
 }

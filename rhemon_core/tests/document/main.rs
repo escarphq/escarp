@@ -2,6 +2,7 @@
 
 #![allow(clippy::unwrap_used)]
 
+mod canvas_heights;
 mod drafts;
 mod fixtures;
 mod groups;

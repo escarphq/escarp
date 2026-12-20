@@ -1,0 +1,86 @@
+{
+	"schema": 1,
+	"root": "0198f2c0-0000-7000-8000-000000000001",
+	"nodes": {
+		"0198f2c0-0000-7000-8000-000000000001": {
+			"type": "article",
+			"children": [
+				"0198f2c0-0000-7000-8000-000000000002",
+				"0198f2c0-0000-7000-8000-000000000003",
+				"0198f2c0-0000-7000-8000-000000000004",
+				"0198f2c0-0000-7000-8000-000000000005",
+				"0198f2c0-0000-7000-8000-000000000006"
+			],
+			"layouts": {
+				"wide": { "mode": "free", "width": 1200, "height": 600, "paddingBottom": 40 }
+			}
+		},
+		"0198f2c0-0000-7000-8000-000000000002": {
+			"type": "heading",
+			"content": [{ "type": "text", "text": "Tilted strata" }],
+			"frames": { "wide": { "x": 80, "y": 60, "width": 640, "height": 72, "z": 5 } }
+		},
+		"0198f2c0-0000-7000-8000-000000000003": {
+			"type": "shape",
+			"shape": "rectangle",
+			"fill": "#a16207",
+			"frames": {
+				"wide": { "x": 40, "y": 600, "width": 600, "height": 80, "rotation": 30, "z": 1 }
+			}
+		},
+		"0198f2c0-0000-7000-8000-000000000004": {
+			"type": "shape",
+			"shape": "ellipse",
+			"fill": "#57534e",
+			"frames": {
+				"wide": { "x": 800, "y": 500, "width": 300, "height": 200, "rotation": -60, "z": 2 }
+			}
+		},
+		"0198f2c0-0000-7000-8000-000000000005": {
+			"type": "group",
+			"children": ["0198f2c0-0000-7000-8000-000000000007", "0198f2c0-0000-7000-8000-000000000008"],
+			"layouts": {
+				"compact": { "mode": "free", "width": 320, "height": 100 },
+				"wide": { "mode": "free", "width": 200, "height": 100 }
+			},
+			"frames": {
+				"wide": { "x": 500, "y": 500, "width": 400, "height": 200, "rotation": 45, "z": 3 }
+			}
+		},
+		"0198f2c0-0000-7000-8000-000000000006": {
+			"type": "shape",
+			"shape": "rectangle",
+			"fill": "#292524",
+			"frames": { "wide": { "x": 0, "y": 700, "width": 1200, "height": 60, "z": 0 } }
+		},
+		"0198f2c0-0000-7000-8000-000000000007": {
+			"type": "path",
+			"width": 120,
+			"height": 20,
+			"points": [
+				{ "x": 0, "y": 10 },
+				{ "x": 120, "y": 10 }
+			],
+			"stroke": { "color": "#1c1917", "width": 12 },
+			"frames": {
+				"compact": { "x": 100, "y": 60, "width": 120, "height": 20, "rotation": 90, "z": 0 },
+				"wide": { "x": 100, "y": 70, "width": 120, "height": 20, "rotation": -15, "z": 0 }
+			}
+		},
+		"0198f2c0-0000-7000-8000-000000000008": {
+			"type": "text",
+			"blocks": [
+				{
+					"id": "0198f2c0-0000-7000-8000-000000000009",
+					"type": "paragraph",
+					"content": [{ "type": "text", "text": "Layers dip towards the north." }]
+				}
+			],
+			"frames": {
+				"compact": { "x": 0, "y": 0, "width": 320, "height": 40, "z": 1 },
+				"wide": { "x": 0, "y": 60, "width": 200, "height": 60, "z": 1 }
+			}
+		}
+	},
+	"sources": {}
+}

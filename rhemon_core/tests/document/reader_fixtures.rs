@@ -6,7 +6,7 @@ use std::{
 };
 
 use rhemon_core::document::{Document, DocumentError, DocumentKind, ValidationLevel};
-use serde_json::Value;
+use serde_json::{Map, Value};
 
 const CONTRACT_SUFFIX: &str = ".contract.json";
 
@@ -54,6 +54,16 @@ fn id_strings(value: &Value) -> Vec<String> {
         .iter()
         .map(|id| id.as_str().unwrap().to_owned())
         .collect()
+}
+
+fn canvas_heights(document: &Document) -> Value {
+    let mut heights = Map::new();
+    for (key, height) in document.canvas_heights() {
+        heights
+            .entry(key.container.to_string())
+            .or_insert_with(|| Value::Object(Map::new()))[key.breakpoint.as_str()] = height.into();
+    }
+    Value::Object(heights)
 }
 
 #[test]
@@ -115,6 +125,12 @@ fn reader_fixtures_match_their_contracts() {
         assert_eq!(
             cited_sources,
             id_strings(&contract["citedSources"]),
+            "{}",
+            fixture.display()
+        );
+        assert_eq!(
+            canvas_heights(&document),
+            contract["canvasHeights"],
             "{}",
             fixture.display()
         );

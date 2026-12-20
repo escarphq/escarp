@@ -2,6 +2,7 @@
 
 mod block;
 mod canonical;
+mod canvas;
 mod color;
 mod context;
 mod diagnostics;
@@ -21,6 +22,7 @@ mod unknown;
 
 pub use block::{Block, BlockKind, ListItem};
 pub use canonical::{CURRENT_SCHEMA_VERSION, Document};
+pub use canvas::CanvasKey;
 pub use diagnostics::{Diagnostic, ValidatedDocument, ValidationLevel};
 pub use error::{DocumentError, ErrorCode};
 pub use id::Id;
