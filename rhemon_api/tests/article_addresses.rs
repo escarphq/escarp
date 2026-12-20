@@ -903,7 +903,7 @@ async fn lets_only_responses_to_the_current_address_be_reused(pool: PgPool) {
             for (address, cache_control) in [
                 (format!("{next}:berlin"), "public, max-age=60"),
                 (format!("{next}%3Aberlin"), "public, max-age=60"),
-                (article.to_string(), "public, max-age=60"),
+                (article.to_string(), "public, no-cache"),
                 (format!("{current}:berlin"), "public, no-cache"),
                 (format!("{uppercase}%3aberlin"), "public, no-cache"),
             ] {
