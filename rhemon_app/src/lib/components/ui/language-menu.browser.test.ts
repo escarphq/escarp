@@ -9,9 +9,12 @@ import { chooseLocale } from '#lib/i18n/locale-navigation.ts';
 import { query, receivesPointerAtCenter } from '#lib/testing/page-harness.ts';
 import LanguageMenu from './LanguageMenu.svelte';
 
-const { ADDITIONAL_LANGUAGES, LONG_NAME } = vi.hoisted(() => ({
+const CONTROL_HEIGHT = 40;
+const { ADDITIONAL_LANGUAGES, LONG_NAME, SINGLE_LINE_NAMES, UNBROKEN_NAME } = vi.hoisted(() => ({
 	ADDITIONAL_LANGUAGES: 40,
-	LONG_NAME: 'A language whose own name is far longer than any button in the footer'
+	SINGLE_LINE_NAMES: ['Português (Brasil)', 'Schwiizertüütsch', 'Bahasa Indonesia'],
+	LONG_NAME: 'A language whose own name is far longer than any button in the footer',
+	UNBROKEN_NAME: 'Donaudampfschifffahrtsgesellschaftssprache'
 }));
 
 vi.mock('$app/state', () => import('#lib/testing/page-state.ts'));
@@ -23,7 +26,7 @@ vi.mock('#lib/i18n/languages.ts', () => ({
 		{ locale: 'ar', name: 'العربية', direction: 'rtl' },
 		...Array.from({ length: ADDITIONAL_LANGUAGES }, (_, index) => ({
 			locale: `x-${index}`,
-			name: index === 0 ? LONG_NAME : `Language ${index}`,
+			name: [LONG_NAME, UNBROKEN_NAME, ...SINGLE_LINE_NAMES][index] ?? `Language ${index}`,
 			direction: 'ltr'
 		}))
 	]
@@ -59,6 +62,16 @@ afterEach(async () => {
 });
 
 describe('LanguageMenu', () => {
+	it.each([320, 768, 1280])('shows real language names on one line at %i px', async (width) => {
+		await page.viewport(width, 600);
+		await page.elementLocator(trigger()).click();
+
+		for (const name of SINGLE_LINE_NAMES) {
+			const option = page.getByRole('menuitemradio', { name }).element();
+			expect(option.getBoundingClientRect().height, name).toBe(CONTROL_HEIGHT);
+		}
+	});
+
 	it('names the current language and describes its state', async () => {
 		const button = page.getByRole('button', { name: 'Language: English' });
 		await expect.element(button).toHaveAttribute('aria-expanded', 'false');

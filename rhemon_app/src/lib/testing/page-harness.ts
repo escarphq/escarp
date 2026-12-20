@@ -24,15 +24,24 @@ const CHANNELS_PER_PIXEL = 4;
 const RASTER_TOLERANCE = 2;
 const MAX_LISTED_DIFFERENCES = 20;
 
+const SIGNED_IN_CONTROL = '.account-menu';
+const SIGNED_OUT_CONTROL = '.account-links:not(.pending) .sign-in';
+
 let mounted: Record<string, unknown> | undefined;
+let expectedAccountControl = SIGNED_IN_CONTROL;
 
 export function signInTestAccount(): void {
+	signInAs(ACCOUNT_NAME);
+}
+
+export function signInAs(username: string): void {
+	expectedAccountControl = SIGNED_IN_CONTROL;
 	vi.stubGlobal('fetch', () =>
 		Promise.resolve(
 			Response.json({
 				account: {
 					id: '0198f2d0-0000-7000-8000-000000000030',
-					username: ACCOUNT_NAME,
+					username,
 					display_name: 'Ada'
 				}
 			})
@@ -41,6 +50,7 @@ export function signInTestAccount(): void {
 }
 
 export function signOutTestAccount(): void {
+	expectedAccountControl = SIGNED_OUT_CONTROL;
 	vi.stubGlobal('fetch', () =>
 		Promise.resolve(
 			Response.json({ error: { code: 'unauthenticated', message: '' } }, { status: 401 })
@@ -68,7 +78,7 @@ export async function openPage<Props extends Record<string, unknown>>(
 		target: document.body,
 		props: { params: {}, data: {}, children }
 	});
-	await vi.waitFor(() => query('.account-menu, .account-links:not(.pending)'));
+	await vi.waitFor(() => query(expectedAccountControl));
 	await document.fonts.ready;
 	await page.viewport(width, query('.shell').offsetHeight);
 }
