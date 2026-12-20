@@ -36,6 +36,7 @@
 <style>
 	.text {
 		display: grid;
+		grid-template-columns: minmax(0, 1fr);
 		gap: var(--space-4);
 		font-family: var(--font-family-reading);
 		font-size: max(var(--font-size-sm), calc(var(--font-size-reading) * var(--canvas-scale, 1)));
@@ -45,6 +46,7 @@
 
 	.list {
 		display: grid;
+		grid-template-columns: minmax(0, 1fr);
 		gap: var(--space-1);
 		padding-inline-start: var(--space-5);
 	}
