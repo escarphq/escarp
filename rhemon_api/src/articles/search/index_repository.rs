@@ -34,10 +34,15 @@ pub(super) async fn list_indexes(
     .await
 }
 
-pub(super) async fn find_active_index(db: &PgPool) -> Result<Option<IndexHandle>, sqlx::Error> {
-    sqlx::query_as("SELECT name, structure FROM article_search_indexes WHERE state = 'active'")
-        .fetch_optional(db)
-        .await
+pub(super) async fn list_searchable_indexes(db: &PgPool) -> Result<Vec<IndexHandle>, sqlx::Error> {
+    sqlx::query_as(
+        "SELECT name, structure
+         FROM article_search_indexes
+         WHERE state = 'active' OR (state = 'retired' AND retired_at > created_at)
+         ORDER BY state = 'active' DESC, retired_at DESC",
+    )
+    .fetch_all(db)
+    .await
 }
 
 pub(super) async fn list_known_names(db: &PgPool) -> Result<Vec<String>, sqlx::Error> {
@@ -167,6 +172,29 @@ pub(super) async fn release_index_build(
     Ok(())
 }
 
+pub(super) async fn postpone_index_build(
+    db: &PgPool,
+    build: &SearchIndexRow,
+    first_delay: Duration,
+    longest_delay: Duration,
+) -> Result<(), sqlx::Error> {
+    sqlx::query(
+        "UPDATE article_search_indexes
+         SET failures = failures + 1,
+             lease_expires_at = now() + make_interval(
+                 secs => least($3 * power(2, least(failures, 20)), $4)
+             )
+         WHERE name = $1 AND state = 'building' AND build_attempt = $2",
+    )
+    .bind(&build.handle.name)
+    .bind(build.build_attempt)
+    .bind(first_delay.as_secs_f64())
+    .bind(longest_delay.as_secs_f64())
+    .execute(db)
+    .await?;
+    Ok(())
+}
+
 pub(super) async fn count_failed_build_step(
     db: &PgPool,
     build: &SearchIndexRow,
@@ -195,9 +223,10 @@ pub(super) async fn discard_index_build(
     let discarded = sqlx::query(
         "UPDATE article_search_indexes
          SET state = 'retired', retired_at = created_at
-         WHERE name = $1 AND state = 'building'",
+         WHERE name = $1 AND state = 'building' AND build_attempt = $2",
     )
     .bind(&build.handle.name)
+    .bind(build.build_attempt)
     .execute(&mut *transaction)
     .await?;
     if discarded.rows_affected() == 1 {
@@ -266,9 +295,9 @@ async fn lock_indexes(connection: &mut PgConnection) -> Result<(), sqlx::Error> 
 pub(super) async fn list_deletable_indexes(
     db: &PgPool,
     grace_period: Duration,
-) -> Result<Vec<String>, sqlx::Error> {
-    sqlx::query_scalar(
-        "SELECT name
+) -> Result<Vec<IndexHandle>, sqlx::Error> {
+    sqlx::query_as(
+        "SELECT name, structure
          FROM article_search_indexes
          WHERE state = 'retired'
              AND (

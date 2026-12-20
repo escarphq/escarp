@@ -9,6 +9,7 @@ mod index_repository;
 mod indexing;
 mod maintenance;
 mod opensearch;
+mod pace;
 mod query;
 mod repository;
 mod service;

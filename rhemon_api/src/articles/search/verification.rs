@@ -1,6 +1,9 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 
-use std::time::Duration;
+use std::{
+    collections::HashSet,
+    time::{Duration, Instant},
+};
 
 use sqlx::PgPool;
 use uuid::Uuid;
@@ -11,6 +14,7 @@ use super::{
     engine::IndexHandle,
     index_repository::{self, SearchIndexRow},
     opensearch::OpenSearch,
+    pace::pause_as_long_as_since,
     repository::{self, ArticleVersion},
 };
 
@@ -51,6 +55,7 @@ pub(super) async fn verify_index(
         if !index_repository::renew_index_build(db, build, lease).await? {
             return Ok(Verification::Superseded);
         }
+        let started = Instant::now();
         let page = repository::list_article_versions(db, after, ARTICLES_PER_PAGE).await?;
         let Some(last) = page.last() else { break };
         after = Some(last.article_id);
@@ -61,11 +66,18 @@ pub(super) async fn verify_index(
             return Ok(Verification::OtherHistory);
         }
         is_complete &= comparison.missing.is_empty();
+        let waiting: HashSet<Uuid> = article_ids(&comparison.waiting).into_iter().collect();
+        let free_samples = MAX_SAMPLES - samples.len();
+        samples.extend(
+            article_ids(&page)
+                .into_iter()
+                .filter(|article| !waiting.contains(article))
+                .take(free_samples),
+        );
         if let Some(active) = active {
             hidden += count_current_articles(engine, &active.handle, &comparison.waiting).await?;
+            pause_as_long_as_since(started).await;
         }
-        let free_samples = MAX_SAMPLES - samples.len();
-        samples.extend(article_ids(&page).into_iter().take(free_samples));
     }
     if !is_complete {
         return Ok(Verification::Incomplete);
@@ -75,6 +87,26 @@ pub(super) async fn verify_index(
         return Ok(Verification::HidesArticles { count: hidden });
     }
     Ok(Verification::Complete { samples })
+}
+
+pub(super) async fn follows_other_history(
+    db: &PgPool,
+    engine: &OpenSearch,
+    index: &IndexHandle,
+) -> Result<bool, SearchIndexingError> {
+    let mut after = None;
+    loop {
+        let started = Instant::now();
+        let page = repository::list_article_versions(db, after, ARTICLES_PER_PAGE).await?;
+        let Some(last) = page.last() else {
+            return Ok(false);
+        };
+        after = Some(last.article_id);
+        if compare_and_repair(db, engine, index, &page).await?.is_ahead {
+            return Ok(true);
+        }
+        pause_as_long_as_since(started).await;
+    }
 }
 
 async fn compare_and_repair(
@@ -91,7 +123,7 @@ async fn compare_and_repair(
         tracing::warn!(
             index = index.name,
             articles = comparison.missing.len(),
-            "the new search index lacks articles; they are indexed again"
+            "the search index lacks articles; they are indexed again"
         );
         deliver_current_articles(db, engine, index, &comparison.missing).await?;
         comparison = compare_articles(db, engine, index, page).await?;
@@ -182,24 +214,23 @@ async fn count_current_articles(
         .count())
 }
 
-pub(super) async fn finds_any_sample(
+pub(super) async fn finds_most_samples(
     db: &PgPool,
     engine: &OpenSearch,
     index: &IndexHandle,
     samples: &[Uuid],
 ) -> Result<bool, SearchIndexingError> {
-    let mut is_untested = true;
+    let mut searched = 0;
+    let mut found = 0;
     for article in repository::find_current_articles(db, samples).await? {
         let Ok(search) = ArticleSearch::parse(&article.title) else {
             continue;
         };
-        is_untested = false;
         let hits = engine.search_articles(index, &search, None, 1).await?;
-        if !hits.is_empty() {
-            return Ok(true);
-        }
+        searched += 1;
+        found += usize::from(!hits.is_empty());
     }
-    Ok(is_untested)
+    Ok(found * 2 >= searched)
 }
 
 fn article_ids(articles: &[ArticleVersion]) -> Vec<Uuid> {

@@ -10,7 +10,7 @@ use super::{
     SearchIndexingError, SearchState,
     engine::{IndexHandle, IndexedArticle},
     entry::SearchEntry,
-    index_repository,
+    index_repository::{self, SearchIndexRow},
     opensearch::OpenSearch,
     repository::{self, ArticleVersion, PublishedArticleRow},
 };
@@ -85,15 +85,14 @@ async fn list_writable_indexes(
     engine: &OpenSearch,
 ) -> Result<Vec<IndexHandle>, sqlx::Error> {
     let indexes = index_repository::list_indexes(db).await?;
-    let is_newest_supported = indexes
-        .first()
-        .is_some_and(|newest| engine.supports(&newest.handle.structure));
-    if !is_newest_supported {
+    let is_writable =
+        |index: &SearchIndexRow| engine.owns(&index.handle) && engine.supports(&index.handle);
+    if !indexes.first().is_some_and(is_writable) {
         return Ok(Vec::new());
     }
     let (building, active): (Vec<_>, Vec<_>) = indexes
         .into_iter()
-        .filter(|index| engine.supports(&index.handle.structure))
+        .filter(is_writable)
         .partition(|index| index.is_building);
     Ok(active
         .into_iter()

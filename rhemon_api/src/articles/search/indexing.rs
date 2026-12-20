@@ -1,15 +1,12 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 
-use std::{
-    sync::Arc,
-    time::{Duration, Instant},
-};
+use std::{sync::Arc, time::Duration};
 
 use sqlx::PgPool;
 use tokio::task::JoinError;
 
 use super::{
-    SearchEngineError, SearchState, changes::index_changed_articles, index_repository,
+    SearchEngineError, SearchState, changes::index_changed_articles,
     maintenance::maintain_search_index,
 };
 
@@ -65,15 +62,11 @@ async fn index_changes_continuously(db: &PgPool, search: &SearchState) {
 async fn maintain_index_continuously(db: &PgPool, search: &SearchState) {
     let mut backoff = FIRST_ERROR_BACKOFF;
     loop {
-        let started = Instant::now();
         match maintain_search_index(db, search).await {
             Ok(progressed) => {
-                let worked = started.elapsed();
                 backoff = FIRST_ERROR_BACKOFF;
                 if !progressed {
                     tokio::time::sleep(MAINTENANCE_INTERVAL).await;
-                } else if serves_searches(db, search).await {
-                    tokio::time::sleep(worked).await;
                 }
             }
             Err(error) => {
@@ -83,13 +76,4 @@ async fn maintain_index_continuously(db: &PgPool, search: &SearchState) {
             }
         }
     }
-}
-
-async fn serves_searches(db: &PgPool, search: &SearchState) -> bool {
-    let Ok(engine) = search.engine() else {
-        return false;
-    };
-    index_repository::find_active_index(db)
-        .await
-        .is_ok_and(|active| active.is_some_and(|index| engine.supports(&index.structure)))
 }

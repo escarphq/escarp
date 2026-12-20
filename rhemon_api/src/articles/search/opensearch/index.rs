@@ -28,6 +28,7 @@ const BUILDING_REFRESH_INTERVAL: &str = "30s";
 const SEARCHED_REFRESH_INTERVAL: &str = "1s";
 const EXISTING_INDEX: &str = "resource_already_exists_exception";
 const VERSION_CONFLICT: &str = "version_conflict_engine_exception";
+const CLOSED_INDEX: &str = "index_closed_exception";
 
 #[derive(Deserialize)]
 struct BulkResponse {
@@ -102,6 +103,21 @@ impl OpenSearch {
         {
             Err(SearchEngineError::MissingIndex) => Ok(()),
             other => other.map(drop),
+        }
+    }
+
+    pub(in crate::articles::search) async fn has_index(
+        &self,
+        name: &str,
+    ) -> Result<bool, SearchEngineError> {
+        let path = format!("{name}/_alias");
+        match self
+            .request(Method::Get, &path, &[], None, REQUEST_TIMEOUT)
+            .await
+        {
+            Ok(_) => Ok(true),
+            Err(SearchEngineError::MissingIndex) => Ok(false),
+            Err(error) => Err(error),
         }
     }
 
@@ -244,7 +260,7 @@ impl OpenSearch {
             if reason == VERSION_CONFLICT {
                 continue;
             }
-            if status != StatusCode::BAD_REQUEST {
+            if status != StatusCode::BAD_REQUEST || reason == CLOSED_INDEX {
                 return Err(response_error(status, reason));
             }
             rejected.push(RejectedArticle {
