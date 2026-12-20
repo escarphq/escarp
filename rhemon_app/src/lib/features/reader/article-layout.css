@@ -2,6 +2,8 @@
 
 .article-document {
 	--document-aside-size: 18rem;
+	--document-overhang-block: var(--space-4);
+	--document-overhang-inline: var(--space-7);
 
 	container: article-document / inline-size;
 }
@@ -14,6 +16,9 @@
 	position: relative;
 	isolation: isolate;
 	display: flow-root;
+	clip-path: inset(
+		calc(-1 * var(--document-overhang-block)) calc(-1 * var(--document-overhang-inline))
+	);
 }
 
 .article-document .frame {
