@@ -100,6 +100,12 @@ export interface SyncOptions {
 	onSignedIn?: (account: Account) => void;
 }
 
+interface SentChanges {
+	target: DraftTarget;
+	document: ArticleDocument;
+	generation: number;
+}
+
 interface PublishRequest {
 	version: number;
 	summary: string;
@@ -142,6 +148,7 @@ export class DraftSync {
 	#disposed = false;
 	#publishing = false;
 	#detached = false;
+	#slugRejection: ApiFailure | null = null;
 	#unconfirmed = $state.raw<PublishRequest | null>(null);
 
 	#target = $state.raw<DraftTarget>({ kind: 'new', slug: null });
@@ -249,6 +256,7 @@ export class DraftSync {
 	}
 
 	setSlug(slug: string) {
+		this.#slugRejection = null;
 		if (this.#target.kind !== 'new' || this.#target.slug === slug) return;
 		this.#target = { kind: 'new', slug };
 		this.changed();
@@ -348,7 +356,9 @@ export class DraftSync {
 
 	async publish(summary: string): Promise<PublishOutcome> {
 		const repeated = this.unsaved ? null : this.#unconfirmed;
-		if (!(await this.flush()) || !this.#draft) return { kind: 'unsaved' };
+		const saved = await this.flush();
+		if (this.#slugRejection) return { kind: 'failed', failure: this.#slugRejection };
+		if (!saved || !this.#draft) return { kind: 'unsaved' };
 		if (!repeated && this.#diagnostics.length > 0) return { kind: 'incomplete' };
 		const request = repeated ?? { version: this.#draft.version, summary };
 		const draft = { id: this.#draft.id, version: request.version };
@@ -501,7 +511,7 @@ export class DraftSync {
 			return;
 		}
 		if (!hasUncertainOutcome(result.failure)) this.#attempt = earlier;
-		await this.#rejectSave(result.failure, document, generation);
+		await this.#rejectSave(result.failure, { target, document, generation });
 	}
 
 	async #acceptSaved(saved: SavedDraft, generation: number): Promise<void> {
@@ -535,29 +545,36 @@ export class DraftSync {
 		if (!this.#disposed) this.#options.onBound?.(this.#target, draft);
 	}
 
-	async #rejectSave(
-		failure: ApiFailure,
-		document: ArticleDocument,
-		generation: number
-	): Promise<void> {
+	async #rejectSave(failure: ApiFailure, sent: SentChanges): Promise<void> {
 		if (hasUncertainOutcome(failure) || isTemporary(failure)) {
 			this.#retryLater(failure);
 		} else if (hasCode(failure, 'draft_conflict') && this.#draft) {
-			await this.#reconcile(this.#draft.id, { document, generation });
+			await this.#reconcile(this.#draft.id, sent);
 		} else if (hasCode(failure, 'draft_exists')) {
 			const draftId = readDetail(failure, 'draft_id');
-			if (draftId !== undefined) await this.#reconcile(draftId, { document, generation });
+			if (draftId !== undefined) await this.#reconcile(draftId, sent);
 			else this.#stopWith(failure);
+		} else if (
+			hasCode(failure, 'invalid_slug') &&
+			sent.target.kind === 'new' &&
+			sent.target.slug !== null
+		) {
+			this.#withdrawSlug(sent.target.slug, failure);
 		} else if (!this.#pauseForFailure(failure)) {
 			this.#stopWith(failure);
 		}
 		await this.storeNow();
 	}
 
-	async #reconcile(
-		draftId: string,
-		sent?: { document: ArticleDocument; generation: number }
-	): Promise<void> {
+	#withdrawSlug(rejected: string, failure: ApiFailure) {
+		this.#settleTrouble();
+		if (this.#target.kind !== 'new' || this.#target.slug !== rejected) return;
+		const saved = this.#draft?.slug ?? null;
+		this.#target = { kind: 'new', slug: saved === rejected ? null : saved };
+		this.#slugRejection = failure;
+	}
+
+	async #reconcile(draftId: string, sent?: SentChanges): Promise<void> {
 		const loaded = await this.#options.api.load(draftId);
 		if (!loaded.ok) {
 			this.#deferFor(loaded.failure);
