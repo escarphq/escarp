@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 
 mod biography;
+mod default_avatar;
 mod display_name;
 mod documents;
 mod handlers;
@@ -10,6 +11,7 @@ mod service;
 mod text;
 
 pub use biography::{Biography, BiographyError};
+pub(super) use default_avatar::DefaultAvatarColor;
 pub use display_name::{DisplayName, DisplayNameError};
 pub use documents::{
     ChangeProfileDocumentError, FindProfileDocumentError, ProfileDocument,

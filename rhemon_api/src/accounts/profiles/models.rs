@@ -3,6 +3,7 @@
 use serde::Serialize;
 use uuid::Uuid;
 
+use super::DefaultAvatarColor;
 use crate::{
     accounts::{IdentityId, badges::PublicBadge},
     media::{Attribution, MediaId, VariantView},
@@ -30,6 +31,7 @@ pub(super) struct LockedProfile {
 
 #[derive(sqlx::FromRow)]
 pub(super) struct OwnProfileRow {
+    pub(super) id: IdentityId,
     pub(super) username: String,
     pub(super) display_name: String,
     pub(super) biography: String,
@@ -42,6 +44,7 @@ pub(super) struct OwnProfile {
     pub(super) username: String,
     pub(super) display_name: String,
     pub(super) biography: String,
+    pub(super) default_avatar_color: DefaultAvatarColor,
     pub(super) avatar: Option<Avatar>,
     pub(super) version: i64,
 }
@@ -62,6 +65,7 @@ pub(super) struct PublicUser {
     pub(super) username: String,
     pub(super) display_name: String,
     pub(super) biography: String,
+    pub(super) default_avatar_color: DefaultAvatarColor,
     pub(super) avatar: Option<Avatar>,
     pub(super) registered_at: String,
     pub(super) badges: Vec<PublicBadge>,
