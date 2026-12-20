@@ -88,6 +88,7 @@ every Compose command stops before it creates or starts anything.
 | `RHEMON_OPENSEARCH_HEAP` | `512m`         | Java heap of OpenSearch                 |
 | `RUST_LOG`               | `info`         | Log filter of the API                   |
 
+The optional addresses of [legal pages](#legal-pages) are also read from `.env`.
 The other values in `.env.example`, starting with `DATABASE_URL`, only configure
 an API that runs without a container, as in
 [CONTRIBUTING.md](CONTRIBUTING.md#development-setup); the Compose stack ignores
@@ -143,6 +144,23 @@ The public address of the web application. Verification emails link to it,
 and browsers may only log in from its origin, so it must include the port if
 the address has one. The expected origin comes from this setting alone, never
 from `Host` or forwarded headers.
+
+### Legal pages
+
+| Variable                  | Default |
+| ------------------------- | ------- |
+| `RHEMON_TERMS_URL`        | none    |
+| `RHEMON_PRIVACY_URL`      | none    |
+| `RHEMON_LEGAL_NOTICE_URL` | none    |
+
+These optional variables of the web application add links to the terms of
+service, privacy policy and legal notice of the instance to the footer. Each
+must be a complete `http` or `https` address without credentials; the web
+application does not start with an invalid one. Without an address, the footer
+shows no link to that page.
+
+Rhemon does not provide these pages. The operator of each instance is
+responsible for their content and for deciding which of them the instance needs.
 
 ### Server and logging
 
