@@ -19,6 +19,8 @@ use crate::{
     },
 };
 
+const BEGIN_READ_SNAPSHOT: &str = "BEGIN ISOLATION LEVEL REPEATABLE READ, READ ONLY";
+
 pub(super) struct ProfileChanges {
     pub(super) display_name: Option<DisplayName>,
     pub(super) biography: Option<Biography>,
@@ -56,11 +58,13 @@ pub(super) async fn find_own_profile(
     db: &PgPool,
     identity: IdentityId,
 ) -> Result<Option<OwnProfile>, sqlx::Error> {
-    let mut connection = db.acquire().await?;
-    match repository::find_own_profile(&mut connection, identity).await? {
-        Some(row) => own_profile(&mut connection, row).await.map(Some),
-        None => Ok(None),
-    }
+    let mut snapshot = db.begin_with(BEGIN_READ_SNAPSHOT).await?;
+    let Some(row) = repository::find_own_profile(&mut snapshot, identity).await? else {
+        return Ok(None);
+    };
+    let profile = own_profile(&mut snapshot, row).await?;
+    snapshot.commit().await?;
+    Ok(Some(profile))
 }
 
 pub(super) async fn update_own_profile(
@@ -94,17 +98,19 @@ pub(super) async fn find_public_user(
     db: &PgPool,
     username: &Username,
 ) -> Result<Option<PublicUser>, sqlx::Error> {
-    let mut connection = db.acquire().await?;
-    let Some(row) = repository::find_public_user(&mut connection, username).await? else {
+    let mut snapshot = db.begin_with(BEGIN_READ_SNAPSHOT).await?;
+    let Some(row) = repository::find_public_user(&mut snapshot, username).await? else {
         return Ok(None);
     };
     let Some(kind) = IdentityKind::parse(&row.kind) else {
         return Ok(None);
     };
-    let badges = list_held_badges(&mut *connection, row.id, kind).await?;
+    let badges = list_held_badges(&mut *snapshot, row.id, kind).await?;
+    let avatar = find_avatar(&mut snapshot, row.avatar_media_id).await?;
+    snapshot.commit().await?;
     Ok(Some(PublicUser {
         default_avatar_color: row.id.into(),
-        avatar: find_avatar(&mut connection, row.avatar_media_id).await?,
+        avatar,
         username: row.username,
         display_name: row.display_name,
         biography: row.biography,
