@@ -2823,3 +2823,42 @@ async fn builds_a_postponed_index_again_after_it_was_lost(pool: PgPool) {
     assert_eq!(engine.search("slate").await, ["slate"]);
     engine.clean_up().await;
 }
+
+#[sqlx::test(migrations = "../migrations")]
+async fn finishes_a_postponed_build_once_the_active_index_is_lost(pool: PgPool) {
+    let engine = Engine::new(&pool);
+    let author = insert_author(&pool).await;
+    let postponed = postpone_build(&engine, author).await;
+    let lost = index_names(&pool, "active").await;
+    engine.send(Method::Delete, &lost[0], None).await;
+
+    engine.build_index().await;
+
+    assert_eq!(index_names(&pool, "active").await, [postponed]);
+    assert_eq!(engine.search("stone").await, ["stone"]);
+    engine.clean_up().await;
+}
+
+#[sqlx::test(migrations = "../migrations")]
+async fn replaces_a_foreign_index_that_it_may_not_read(pool: PgPool) {
+    let engine = Engine::new(&pool);
+    let author = insert_author(&pool).await;
+    let (status, _) = engine.send(Method::Get, "_foreign/_alias", None).await;
+    assert!(status.is_client_error());
+    assert_ne!(status.as_u16(), 404);
+    sqlx::query(
+        "INSERT INTO article_search_indexes (name, structure, state, lease_expires_at)
+         VALUES ('_foreign', 'opensearch-2', 'active', now() - interval '1 hour')",
+    )
+    .execute(&pool)
+    .await
+    .unwrap();
+    create(&pool, author, "stone", &document("Stone", "Text.")).await;
+
+    engine.settle().await;
+
+    assert_eq!(index_names(&pool, "retired").await, ["_foreign"]);
+    assert_eq!(engine.search("stone").await, ["stone"]);
+    assert_eq!(outbox_size(&pool).await, 0);
+    engine.clean_up().await;
+}
