@@ -35,6 +35,7 @@
 	}
 
 	async function discardChanges() {
+		session.finished = true;
 		await sync.discard();
 		session.reopen();
 	}

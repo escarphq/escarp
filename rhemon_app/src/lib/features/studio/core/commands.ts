@@ -13,6 +13,7 @@ export interface Command {
 	label: string;
 	shortcuts?: readonly Shortcut[];
 	whileTyping?: boolean;
+	changesDocument?: boolean;
 	isAvailable: () => boolean;
 	unavailableReason?: () => string | undefined;
 	isActive?: () => boolean;
@@ -63,12 +64,26 @@ export function formatShortcut(shortcut: Shortcut, apple: boolean): string {
 	return parts.join(apple ? '' : '+');
 }
 
+function pauseDuringGesture(command: Command, isGestureActive: () => boolean): Command {
+	return {
+		...command,
+		isAvailable: () => !isGestureActive() && command.isAvailable(),
+		unavailableReason: () =>
+			isGestureActive() ? 'Finish the current gesture first.' : command.unavailableReason?.()
+	};
+}
+
 export class CommandRegistry {
 	readonly #commands = new Map<string, Command>();
 	readonly #apple: boolean;
 
-	constructor(commands: readonly Command[], apple: boolean) {
-		for (const command of commands) this.#commands.set(command.id, command);
+	constructor(commands: readonly Command[], apple: boolean, isGestureActive: () => boolean) {
+		for (const command of commands) {
+			this.#commands.set(
+				command.id,
+				command.changesDocument ? pauseDuringGesture(command, isGestureActive) : command
+			);
+		}
 		this.#apple = apple;
 	}
 

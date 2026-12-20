@@ -47,6 +47,7 @@ function createNudgeCommands(editor: CanvasEditor): Command[] {
 			{ step: NUDGE_LARGE_STEP, shift: true, suffix: '-large' }
 		].map(({ step, shift, suffix }) => ({
 			id: `nudge-${name}${suffix}`,
+			changesDocument: true,
 			label: `Nudge ${name}`,
 			shortcuts: [{ key, shift }],
 			isAvailable: () => editor.editable && collectMovableFrames(editor).size > 0,
@@ -58,6 +59,7 @@ function createNudgeCommands(editor: CanvasEditor): Command[] {
 function createLayerCommands(editor: CanvasEditor): Command[] {
 	return (Object.keys(LAYER_SHIFT_LABELS) as LayerShift[]).map((shift) => ({
 		id: `layer-${shift}`,
+		changesDocument: true,
 		label: LAYER_SHIFT_LABELS[shift],
 		shortcuts: [LAYER_SHORTCUTS[shift]],
 		isAvailable: () => canShiftLayers(editor),
@@ -71,6 +73,7 @@ export function createCanvasCommands(editor: CanvasEditor): Command[] {
 	return [
 		{
 			id: 'undo',
+			changesDocument: true,
 			label: 'Undo',
 			shortcuts: [{ key: 'z', mod: true }],
 			isAvailable: () => store.undoLabel !== undefined,
@@ -78,6 +81,7 @@ export function createCanvasCommands(editor: CanvasEditor): Command[] {
 		},
 		{
 			id: 'redo',
+			changesDocument: true,
 			label: 'Redo',
 			shortcuts: [
 				{ key: 'z', mod: true, shift: true },
@@ -88,6 +92,7 @@ export function createCanvasCommands(editor: CanvasEditor): Command[] {
 		},
 		{
 			id: 'delete',
+			changesDocument: true,
 			label: 'Delete',
 			shortcuts: [{ key: 'delete' }, { key: 'backspace' }],
 			isAvailable: () => editor.editable && listDeletableIds(editor).length > 0,
@@ -95,6 +100,7 @@ export function createCanvasCommands(editor: CanvasEditor): Command[] {
 		},
 		{
 			id: 'duplicate',
+			changesDocument: true,
 			label: 'Duplicate',
 			shortcuts: [{ key: 'd', mod: true }],
 			isAvailable: () => describeDuplicateSelectionBlocker(editor) === undefined,
@@ -117,6 +123,7 @@ export function createCanvasCommands(editor: CanvasEditor): Command[] {
 		},
 		{
 			id: 'group',
+			changesDocument: true,
 			label: 'Group selection',
 			shortcuts: [{ key: 'g', mod: true }],
 			isAvailable: () => describeGroupSelectionBlocker(editor) === undefined,
@@ -125,6 +132,7 @@ export function createCanvasCommands(editor: CanvasEditor): Command[] {
 		},
 		{
 			id: 'add-auto-layout',
+			changesDocument: true,
 			label: 'Add auto layout',
 			shortcuts: [{ key: 'a', shift: true }],
 			isAvailable: () => describeGroupSelectionBlocker(editor) === undefined,
@@ -133,6 +141,7 @@ export function createCanvasCommands(editor: CanvasEditor): Command[] {
 		},
 		{
 			id: 'ungroup',
+			changesDocument: true,
 			label: 'Ungroup',
 			shortcuts: [{ key: 'g', mod: true, shift: true }],
 			isAvailable: () => describeUngroupSelectionBlocker(editor) === undefined,
@@ -143,12 +152,14 @@ export function createCanvasCommands(editor: CanvasEditor): Command[] {
 		...createLayerCommands(editor),
 		{
 			id: 'insert-rectangle',
+			changesDocument: true,
 			label: 'Insert rectangle',
 			isAvailable: () => editor.editable,
 			run: () => insertShape(editor, 'rectangle')
 		},
 		{
 			id: 'insert-ellipse',
+			changesDocument: true,
 			label: 'Insert ellipse',
 			isAvailable: () => editor.editable,
 			run: () => insertShape(editor, 'ellipse')

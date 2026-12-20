@@ -1,7 +1,13 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 
 import { describe, expect, it } from 'vitest';
-import { insertNode, setFrame, type Transaction } from '#lib/features/documents/operations.ts';
+import {
+	deleteNode,
+	insertNode,
+	setFrame,
+	setNodeField,
+	type Transaction
+} from '#lib/features/documents/operations.ts';
 import type {
 	ArticleDocument,
 	Breakpoint,
@@ -180,5 +186,123 @@ describe('height limit', () => {
 		expect(store.commit(moveBody(58_000))).toBe(true);
 		store.undo();
 		expect(measure(store)).toBe(60_200);
+	});
+});
+
+describe('document limits', () => {
+	function nestGroup(depth: number): Transaction {
+		const parent = depth === 1 ? 'root' : `group-${depth - 1}`;
+		return {
+			label: 'Group',
+			operations: [insertNode(parent, 0, `group-${depth}`, { type: 'group', children: [] })]
+		};
+	}
+
+	it('refuses nesting beyond the tree depth and reports it', () => {
+		const store = createStore();
+		for (let depth = 1; depth <= 31; depth += 1) expect(store.commit(nestGroup(depth))).toBe(true);
+		const { document } = store;
+
+		expect(store.commit(nestGroup(32))).toBe(false);
+		expect(store.document).toBe(document);
+		expect(store.limitProblem?.kind).toBe('depth');
+
+		store.undo();
+		expect(store.commit(nestGroup(31))).toBe(true);
+		expect(store.limitProblem).toBeUndefined();
+	});
+
+	it('refuses layer numbers outside the range of the core', () => {
+		const store = createStore();
+
+		expect(store.commit(moveBody(700, { ...BODY_FRAME, z: 10_000 }))).toBe(true);
+		expect(store.commit(moveBody(700, { ...BODY_FRAME, z: 10_001 }))).toBe(false);
+		expect(store.limitProblem?.kind).toBe('layers');
+	});
+
+	it('refuses more elements than a document may hold but still lets it shrink', () => {
+		const store = createStore();
+		const nodes = Object.fromEntries(
+			Array.from({ length: 9_996 }, (_, index) => [`filler-${index}`, shape({})])
+		);
+		const crowded = new DocumentStore({
+			...store.document,
+			nodes: { ...store.document.nodes, ...nodes }
+		});
+		const insert = (id: string) => ({
+			label: 'Insert',
+			operations: [insertNode('root', 0, id, shape({}))]
+		});
+
+		expect(crowded.commit(insert('last'))).toBe(true);
+		expect(crowded.commit(insert('one-too-many'))).toBe(false);
+		expect(crowded.limitProblem?.kind).toBe('nodes');
+		expect(crowded.commit({ label: 'Delete', operations: [deleteNode('last')] })).toBe(true);
+
+		const { nodes: crowdedNodes } = crowded.document;
+		const root = crowdedNodes.root;
+		const overfull = new DocumentStore({
+			...crowded.document,
+			nodes: {
+				...crowdedNodes,
+				root: { ...root, children: [...(root.children as string[]), 'extra', 'spare'] },
+				extra: shape({}),
+				spare: shape({})
+			}
+		});
+		const replaceTwoByOne = {
+			label: 'Replace',
+			operations: [
+				insertNode('root', 0, 'one', shape({})),
+				deleteNode('extra'),
+				deleteNode('spare')
+			]
+		};
+		expect(overfull.commit(replaceTwoByOne)).toBe(true);
+	});
+
+	it('refuses more drawing points than a document may hold', () => {
+		const store = createStore();
+		const points = (count: number) => Array.from({ length: count }, (_, x) => ({ x, y: 0 }));
+		const drawing = (id: string, count: number): Transaction => ({
+			label: 'Draw',
+			operations: [insertNode('root', 0, id, { type: 'path', points: points(count) })]
+		});
+		for (let index = 0; index < 25; index += 1) {
+			expect(store.commit(drawing(`path-${index}`, 2_000))).toBe(true);
+		}
+		expect(store.commit(drawing('one-too-many', 2))).toBe(false);
+		expect(store.limitProblem?.kind).toBe('pathPoints');
+	});
+
+	it('refuses text runs and paragraph counts beyond the limits', () => {
+		const store = createStore();
+		const longRun = [{ type: 'text', text: 'a'.repeat(100_001) }];
+
+		expect(
+			store.commit({ label: 'Edit', operations: [setNodeField('title', 'content', longRun)] })
+		).toBe(false);
+		expect(store.limitProblem?.kind).toBe('text');
+
+		const paragraphs = (count: number) =>
+			Array.from({ length: count }, (_, index) => ({
+				id: `block-${index}`,
+				type: 'paragraph',
+				content: []
+			}));
+		const setBlocks = (id: string, count: number): Transaction => ({
+			label: 'Edit',
+			operations: [setNodeField(id, 'blocks', paragraphs(count))]
+		});
+		const insertText = insertNode('root', 0, 'full', { type: 'text', blocks: paragraphs(50_000) });
+		expect(store.commit({ label: 'Insert', operations: [insertText] })).toBe(true);
+		expect(
+			store.commit({
+				label: 'Insert',
+				operations: [insertNode('root', 0, 'more', { type: 'text', blocks: paragraphs(1) })]
+			})
+		).toBe(false);
+		expect(store.limitProblem?.kind).toBe('items');
+		expect(store.commit(setBlocks('full', 10))).toBe(true);
 	});
 });

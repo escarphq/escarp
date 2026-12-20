@@ -209,7 +209,7 @@ export class CanvasInteraction {
 			return;
 		}
 		if (this.#gesture) return;
-		this.#editor.store.dismissHeightProblem();
+		this.#editor.store.dismissProblems();
 		const panRequested =
 			event.button === MIDDLE_BUTTON ||
 			(event.button === PRIMARY_BUTTON && (this.spacePressed || this.panTool));
@@ -283,9 +283,15 @@ export class CanvasInteraction {
 			}
 			return;
 		}
-		this.#apply(sampleOf(event, element));
-		this.#finish();
-		this.#reset();
+		try {
+			this.#apply(sampleOf(event, element));
+			this.#finish();
+		} catch (error) {
+			this.#editor.store.cancelPreview();
+			throw error;
+		} finally {
+			this.#reset();
+		}
 	}
 
 	pointerCancel(event: PointerEvent) {
@@ -395,7 +401,13 @@ export class CanvasInteraction {
 			this.#frameRequest = 0;
 			const pending = this.#pending;
 			this.#pending = undefined;
-			if (pending) this.#apply(pending);
+			if (!pending) return;
+			try {
+				this.#apply(pending);
+			} catch (error) {
+				this.cancel();
+				throw error;
+			}
 		});
 	}
 

@@ -6,6 +6,7 @@ import {
 	type Transaction
 } from '#lib/features/documents/operations.ts';
 import type { ArticleDocument } from '#lib/features/documents/types.ts';
+import { findDocumentLimitProblem, type DocumentLimitProblem } from './document-limits.ts';
 import {
 	findHeightLimitProblem,
 	holdHeights,
@@ -33,6 +34,7 @@ export class DocumentStore {
 	#preview = $state.raw<ArticleDocument | undefined>(undefined);
 	#history = $state.raw<History>(EMPTY_HISTORY);
 	#heightProblem = $state.raw<HeightLimitProblem | undefined>(undefined);
+	#limitProblem = $state.raw<DocumentLimitProblem | undefined>(undefined);
 	#previewRefused = false;
 	onChange: (() => void) | undefined;
 
@@ -64,12 +66,18 @@ export class DocumentStore {
 		return this.#heightProblem;
 	}
 
+	get limitProblem(): DocumentLimitProblem | undefined {
+		return this.#limitProblem;
+	}
+
 	commit(requested: Transaction, options: CommitOptions = {}): boolean {
 		const keepsProblem = this.#preview !== undefined && this.#previewRefused;
 		this.#preview = undefined;
 		this.#previewRefused = false;
 		if (requested.operations.length === 0) return true;
 		const { transaction, document, inverse } = this.#applyWithSpace(requested);
+		this.#limitProblem = findDocumentLimitProblem(this.#committed, document);
+		if (this.#limitProblem) return false;
 		const problem = findHeightLimitProblem(this.#committed, document);
 		if (problem || !keepsProblem) this.#heightProblem = problem;
 		if (problem) return false;
@@ -85,6 +93,7 @@ export class DocumentStore {
 
 	preview(requested: Transaction): boolean {
 		this.#heightProblem = undefined;
+		this.#limitProblem = undefined;
 		this.#previewRefused = false;
 		return this.previewInstead(requested);
 	}
@@ -105,14 +114,16 @@ export class DocumentStore {
 		return true;
 	}
 
-	dismissHeightProblem() {
+	dismissProblems() {
 		this.#heightProblem = undefined;
+		this.#limitProblem = undefined;
 	}
 
 	cancelPreview() {
 		this.#preview = undefined;
 		this.#previewRefused = false;
 		this.#heightProblem = undefined;
+		this.#limitProblem = undefined;
 	}
 
 	undo() {

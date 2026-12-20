@@ -3,6 +3,7 @@
 	import Minus from '@lucide/svelte/icons/minus';
 	import Plus from '@lucide/svelte/icons/plus';
 	import { describeHeightProblem } from '../canvas/breakpoints.ts';
+	import { describeDocumentLimitProblem } from '../core/document-limits.ts';
 	import type { DrawingToolId } from '../drawing/drawing.svelte.ts';
 	import { resolveElement } from '../elements/registry.ts';
 	import { BREAKPOINT_LABELS, getStudioSession } from '../session/studio-session.svelte.ts';
@@ -39,10 +40,17 @@
 		if (editor.readerPreview)
 			return { text: 'Reader preview. Editing is paused.', informative: true };
 		if (editor.textEdit) {
-			return { text: 'Editing text. Press Esc to finish.', informative: true };
+			return {
+				text: 'Editing text. Press Esc to finish.',
+				informative: true
+			};
 		}
 		if (session.textNotice) return { text: session.textNotice, informative: true };
-		const { heightProblem } = editor.store;
+		if (session.uploadNotice) return { text: session.uploadNotice, informative: true };
+		const { heightProblem, limitProblem } = editor.store;
+		if (limitProblem) {
+			return { text: describeDocumentLimitProblem(limitProblem), informative: true };
+		}
 		if (heightProblem) return { text: describeHeightProblem(heightProblem), informative: true };
 		if (drawing.notice) return { text: drawing.notice, informative: true };
 		if (drawing.editPath) return { text: EDIT_PATH_HINT, informative: true };

@@ -98,7 +98,11 @@
 			view = { kind: 'form' };
 			return;
 		}
-		const outcome = await sync.publish(summary.trim());
+		session.publishing = true;
+		const outcome = await sync.publish(summary.trim()).finally(() => {
+			session.publishing = false;
+		});
+		if (outcome.kind === 'published') session.finished = true;
 		if (outcome.kind === 'failed') await media.refreshDocument();
 		busy = false;
 		switch (outcome.kind) {

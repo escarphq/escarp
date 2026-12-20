@@ -102,6 +102,9 @@ const TEXT_EDIT_LABELS = {
 	caption: 'Edit caption'
 } as const;
 
+const UPLOAD_AFTER_PUBLISHING_NOTICE =
+	'An upload finished while publishing. The image was not placed and is in your media library.';
+
 export class StudioSession {
 	readonly article: PublishedArticle | null;
 	readonly profile: ProfilePage | null;
@@ -136,6 +139,9 @@ export class StudioSession {
 	translationOpen = $state(false);
 	draftDecisionOpen = $state(false);
 	textNotice = $state<string | undefined>();
+	uploadNotice = $state<string | undefined>();
+	publishing = $state(false);
+	finished = $state(false);
 	assetsView = $state<AssetsView>('document');
 	openMediaId = $state<AssetId | undefined>();
 	mediaDialog = $state.raw<MediaDialogRequest | undefined>();
@@ -197,7 +203,8 @@ export class StudioSession {
 		this.interaction.pointerTool = this.drawing;
 		this.commands = new CommandRegistry(
 			[...createCanvasCommands(this.editor), ...createStudioCommands(this)],
-			this.apple
+			this.apple,
+			() => this.interaction.gesturing
 		);
 	}
 
@@ -346,6 +353,9 @@ export class StudioSession {
 
 	#insertUploaded(media: LibraryMedia, spot: InsertionSpot) {
 		const { editor, interaction } = this;
+		const refused = this.finished || this.publishing;
+		this.uploadNotice = refused ? UPLOAD_AFTER_PUBLISHING_NOTICE : undefined;
+		if (refused) return;
 		const id = insertFigure(editor, media, spot, generateUuidV7);
 		const idle = editor.selection.ids.length === 0 && !editor.textEdit && !interaction.gesturing;
 		if (id !== undefined && idle) editor.selection.replace([id]);

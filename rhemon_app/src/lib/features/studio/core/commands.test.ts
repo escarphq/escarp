@@ -61,7 +61,8 @@ describe('CommandRegistry', () => {
 					run: () => (runs += 1)
 				}
 			],
-			false
+			false,
+			() => false
 		);
 
 		registry.run('delete');
@@ -72,6 +73,34 @@ describe('CommandRegistry', () => {
 		expect(registry.findByKeystroke(stroke('Backspace'))?.id).toBe('delete');
 		expect(registry.findByKeystroke(stroke('Backspace', { ctrlKey: true }))).toBeUndefined();
 		expect(registry.describe('delete')).toBe('Delete (Delete)');
+	});
+
+	it('pauses commands that change the document while a gesture is active', () => {
+		const runs: string[] = [];
+		let gesturing = true;
+		const registry = new CommandRegistry(
+			[
+				{
+					id: 'undo',
+					label: 'Undo',
+					changesDocument: true,
+					isAvailable: () => true,
+					run: () => runs.push('undo')
+				},
+				{ id: 'zoom', label: 'Zoom', isAvailable: () => true, run: () => runs.push('zoom') }
+			],
+			false,
+			() => gesturing
+		);
+
+		registry.run('undo');
+		registry.run('zoom');
+		expect(runs).toEqual(['zoom']);
+		expect(registry.get('undo')?.isAvailable()).toBe(false);
+
+		gesturing = false;
+		registry.run('undo');
+		expect(runs).toEqual(['zoom', 'undo']);
 	});
 
 	it('formats shortcuts for both platforms', () => {
