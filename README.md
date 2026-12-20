@@ -9,38 +9,19 @@
   <img src="https://img.shields.io/badge/status-pre--alpha-c2410c" alt="Status: pre-alpha">
 </p>
 
-Rhemon is an independent, open-source encyclopedia. It does not ask whether a
-subject is notable enough, only whether it can be documented: anything that can
-be described accurately and backed by sources has a place, whether or not it is
-popular, commercially successful or widely known. Quality, privacy and
-moderation rules still apply.
+Rhemon is an independent, open-source encyclopedia built around the creation,
+design and sharing of knowledge.
 
-What sets Rhemon apart is that an article is also a designed page. With Rhemon
-Studio, authors will be able to decide how their knowledge is presented,
-arranging text, images, facts and shapes freely and adapting the layout to each
-screen size, or simply write in reading order when design is not the point.
-Underneath every design is an open, versioned document that keeps content
-separate from presentation, so headings, reading order and citations survive any
-layout, and readers can always switch to a plain reader view.
-
-Edits are published immediately and kept in an immutable revision history, and
-administrative actions are recorded in an audit log. Reading requires no
-account, and there is no advertising and no mandatory telemetry. Rhemon's own
-web application uses the same public, documented API that is open to everyone
-else, and a small installation runs on a single server without depending on
-services operated by the project.
+- Open knowledge without notability barriers.
+- Flexible editing and creative article design.
+- Multilingual content and transparent revision history.
+- Open document format and public API.
+- Self-hostable, ad-free and privacy-conscious.
 
 ## Status
 
-Rhemon is pre-alpha. There are no releases and no public instance yet.
-
-The API already handles accounts, roles, articles with their revisions, private
-drafts and image uploads, and the web application reads published articles,
-their history and their images from it. Studio is being built and is not part of
-the application yet, so articles can currently only be created through the API.
-Search, moderation tools and the developer platform for bots and integrations
-are still to come. Work in progress happens in
-[open pull requests](https://github.com/rhemonproject/rhemon/pulls).
+Rhemon is currently in pre-alpha. No public instance or releases are available
+yet.
 
 ## Running Rhemon
 
