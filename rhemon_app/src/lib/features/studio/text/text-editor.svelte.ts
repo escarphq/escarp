@@ -4,7 +4,7 @@ import { baseKeymap, toggleMark } from 'prosemirror-commands';
 import { history, redo, undo } from 'prosemirror-history';
 import { keymap } from 'prosemirror-keymap';
 import type { Node as EditorNode, Schema } from 'prosemirror-model';
-import { EditorState, Selection, TextSelection, type Command } from 'prosemirror-state';
+import { EditorState, Plugin, Selection, TextSelection, type Command } from 'prosemirror-state';
 import { EditorView } from 'prosemirror-view';
 import type { Inline, TextBlock } from '#lib/features/documents/types.ts';
 import {
@@ -17,12 +17,21 @@ import {
 import {
 	createHeadingDocument,
 	createTextDocument,
+	IdRegistry,
 	readInlines,
 	readTextBlocks,
 	type CitationLabeler,
 	type IdGenerator
 } from './convert.ts';
+import {
+	listUnknownContent,
+	parseSingleLineText,
+	sanitizePastedSlice,
+	type UnknownContentKeys
+} from './paste.ts';
+import type { DocumentLimitProblem } from '../core/document-limits.ts';
 import { headingSchema, textSchema, type SimpleMarkName } from './schema.ts';
+import { findTextLimitProblem } from './text-limits.ts';
 
 export type TextEditTarget =
 	| { kind: 'heading'; content: unknown }
@@ -41,6 +50,8 @@ export interface TextEditorOptions {
 	target: TextEditTarget;
 	labelCitation: CitationLabeler;
 	createId: IdGenerator;
+	contentItemBudget: number;
+	onRefused: (problem: DocumentLimitProblem) => void;
 	onChange: () => void;
 	onFinish: () => void;
 }
@@ -70,6 +81,7 @@ export class TextEditor {
 	readonly #initial: EditorNode;
 	readonly #target: TextEditTarget;
 	readonly #createId: IdGenerator;
+	readonly #initialUnknown: UnknownContentKeys;
 
 	constructor(options: TextEditorOptions) {
 		const { mount, target, labelCitation } = options;
@@ -81,6 +93,7 @@ export class TextEditor {
 			target.kind === 'text'
 				? createTextDocument(this.schema, target.blocks, labelCitation)
 				: createHeadingDocument(this.schema, target.content, labelCitation);
+		this.#initialUnknown = listUnknownContent(this.#initial);
 		const finish: Command = () => {
 			options.onFinish();
 			return true;
@@ -102,6 +115,18 @@ export class TextEditor {
 		this.state = EditorState.create({
 			doc: this.#initial,
 			plugins: [
+				new Plugin({
+					filterTransaction: (transaction, state) => {
+						if (!transaction.docChanged) return true;
+						const kind = findTextLimitProblem(
+							state.doc,
+							transaction.doc,
+							options.contentItemBudget
+						);
+						if (kind) options.onRefused({ kind });
+						return kind === undefined;
+					}
+				}),
 				history(),
 				keymap({
 					'Mod-z': undo,
@@ -120,6 +145,15 @@ export class TextEditor {
 			{ mount },
 			{
 				state: this.state,
+				transformPasted: (slice, view) =>
+					sanitizePastedSlice(
+						slice,
+						options.createId,
+						this.#initialUnknown,
+						view.dragging?.move === true
+					),
+				clipboardTextParser:
+					target.kind === 'text' ? undefined : (text) => parseSingleLineText(this.schema, text),
 				dispatchTransaction: (transaction) => {
 					this.state = this.state.apply(transaction);
 					this.view.updateState(this.state);
@@ -166,12 +200,12 @@ export class TextEditor {
 		const doc = this.state.doc;
 		if (doc.eq(this.#initial)) return { kind: 'unchanged' };
 		if (this.#target.kind === 'caption') {
-			const content = readInlines(doc);
+			const content = readInlines(doc, new IdRegistry(this.#createId));
 			const empty = doc.textContent.trim() === '' && content.every(({ type }) => type === 'text');
 			return { kind: 'changed', field: 'caption', value: empty ? undefined : content };
 		}
 		if (this.#target.kind === 'heading') {
-			const content = readInlines(doc);
+			const content = readInlines(doc, new IdRegistry(this.#createId));
 			if (doc.textContent.trim() === '') {
 				return { kind: 'invalid', reason: EMPTY_HEADING_REASON };
 			}

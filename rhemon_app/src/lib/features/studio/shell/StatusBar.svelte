@@ -41,7 +41,7 @@
 			return { text: 'Reader preview. Editing is paused.', informative: true };
 		if (editor.textEdit) {
 			return {
-				text: 'Editing text. Press Esc to finish.',
+				text: session.textNotice ?? 'Editing text. Press Esc to finish.',
 				informative: true
 			};
 		}

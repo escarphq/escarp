@@ -8,6 +8,7 @@ import lakeBaikalDocument from '#lib/fixtures/documents/lake-baikal.json';
 import {
 	createHeadingDocument,
 	createTextDocument,
+	IdRegistry,
 	readInlines,
 	readTextBlocks
 } from './convert.ts';
@@ -16,6 +17,8 @@ import { headingSchema, textSchema } from './schema.ts';
 const FIXTURES: readonly ArticleDocument[] = [graniteDocument, lakeBaikalDocument];
 
 const labelCitation = () => '1';
+
+const PARAGRAPH_ID = '01a28861-0000-7000-8000-00000000b001';
 
 function createIds() {
 	let next = 0;
@@ -99,7 +102,7 @@ describe('text conversion', () => {
 		}
 		for (const content of FIXTURES.flatMap(listHeadingContents)) {
 			const document = createHeadingDocument(headingSchema, content, labelCitation);
-			expect(readInlines(document)).toEqual(content);
+			expect(readInlines(document, new IdRegistry(createIds()))).toEqual(content);
 		}
 	});
 
@@ -141,5 +144,77 @@ describe('text conversion', () => {
 		const document = createTextDocument(textSchema, [], labelCitation);
 		expect(document.childCount).toBe(1);
 		expect(document.firstChild?.type.name).toBe('paragraph');
+	});
+
+	it('replaces control characters in text runs with spaces', () => {
+		const blocks: TextBlock[] = [
+			{ id: PARAGRAPH_ID, type: 'paragraph', content: [{ type: 'text', text: 'a\tb\nc\u0085d' }] }
+		];
+		const document = createTextDocument(textSchema, blocks, labelCitation);
+		const read = readTextBlocks(
+			document,
+			document.type.create(null, textSchema.nodes.paragraph.create()),
+			[],
+			createIds()
+		);
+		expect(read).toEqual([
+			{ id: PARAGRAPH_ID, type: 'paragraph', content: [{ type: 'text', text: 'a b c d' }] }
+		]);
+	});
+
+	it('drops links the server would reject and keeps their text', () => {
+		const link = (href: string) => ({ type: 'link', href });
+		const blocks: TextBlock[] = [
+			{
+				id: PARAGRAPH_ID,
+				type: 'paragraph',
+				content: [
+					{ type: 'text', text: 'bad', marks: [link('javascript:alert(1)')] },
+					{ type: 'text', text: 'good', marks: [link('https://example.org/')] }
+				]
+			}
+		];
+		const document = createTextDocument(textSchema, blocks, labelCitation);
+		const empty = textSchema.nodes.doc.create(null, textSchema.nodes.paragraph.create());
+		expect(readTextBlocks(document, empty, [], createIds())).toEqual([
+			{
+				id: PARAGRAPH_ID,
+				type: 'paragraph',
+				content: [
+					{ type: 'text', text: 'bad' },
+					{ type: 'text', text: 'good', marks: [link('https://example.org/')] }
+				]
+			}
+		]);
+	});
+
+	it('keeps links the server accepts even if JavaScript treats a character as whitespace', () => {
+		const href = 'https://example.org/\uFEFFpath';
+		const blocks: TextBlock[] = [
+			{
+				id: PARAGRAPH_ID,
+				type: 'paragraph',
+				content: [{ type: 'text', text: 'kept', marks: [{ type: 'link', href }] }]
+			}
+		];
+		const document = createTextDocument(textSchema, blocks, labelCitation);
+		const empty = textSchema.nodes.doc.create(null, textSchema.nodes.paragraph.create());
+		expect(readTextBlocks(document, empty, [], createIds())).toEqual(blocks);
+	});
+
+	it('gives a duplicated citation a fresh id and keeps the first', () => {
+		const document = createTextDocument(textSchema, UNKNOWN_BLOCKS, labelCitation);
+		const duplicate = textSchema.nodes.doc.create(null, [document.child(0), document.child(0)]);
+		const read = readTextBlocks(duplicate, document, UNKNOWN_BLOCKS.slice(0, 1), createIds());
+		const citationIds = read.map(
+			(block) =>
+				(block.content as { type: string; id?: string }[]).find(({ type }) => type === 'citation')
+					?.id
+		);
+		expect(citationIds).toEqual([
+			'01a28861-0000-7000-8000-00000000a002',
+			'00000000-0000-7000-8000-000000000002'
+		]);
+		expect(read[0]).toBe(UNKNOWN_BLOCKS[0]);
 	});
 });

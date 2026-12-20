@@ -8,17 +8,23 @@ export type ListKind = 'bulleted' | 'numbered';
 const LINK_PROTOCOLS: ReadonlySet<string> = new Set(['http:', 'https:', 'mailto:']);
 const MAX_HREF_LENGTH = 2048;
 
-export function normalizeLinkHref(input: string): string | undefined {
-	const href = input.trim();
-	if (href === '' || href.length > MAX_HREF_LENGTH || /[\s\p{Cc}]/u.test(href)) return undefined;
+const FORBIDDEN_HREF_CHARACTERS = /[\p{Cc}\p{White_Space}]/u;
+
+export function isAcceptedLinkHref(href: string): boolean {
+	if (href.length > MAX_HREF_LENGTH * 2 || [...href].length > MAX_HREF_LENGTH) return false;
+	if (FORBIDDEN_HREF_CHARACTERS.test(href)) return false;
 	try {
 		const url = new URL(href);
-		if (!LINK_PROTOCOLS.has(url.protocol)) return undefined;
-		if (url.protocol === 'mailto:') return url.pathname === '' ? undefined : href;
-		return url.hostname === '' ? undefined : href;
+		if (!LINK_PROTOCOLS.has(url.protocol)) return false;
+		return url.protocol === 'mailto:' ? url.pathname !== '' : url.hostname !== '';
 	} catch {
-		return undefined;
+		return false;
 	}
+}
+
+export function normalizeLinkHref(input: string): string | undefined {
+	const href = input.trim();
+	return isAcceptedLinkHref(href) ? href : undefined;
 }
 
 export function isMarkActive(state: EditorState, type: MarkType): boolean {

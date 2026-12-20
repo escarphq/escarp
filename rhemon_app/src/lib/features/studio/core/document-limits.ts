@@ -149,6 +149,12 @@ function countAllContentItems(document: ArticleDocument): number {
 	return total;
 }
 
+export function measureContentItemBudget(document: ArticleDocument, nodeId: NodeId): number {
+	const node = Object.hasOwn(document.nodes, nodeId) ? document.nodes[nodeId] : undefined;
+	const own = node ? countContentItems(node) : 0;
+	return MAX_CONTENT_ITEMS - countAllContentItems(document) + own;
+}
+
 function countRemovedContentItems(before: ArticleDocument, after: ArticleDocument): number {
 	return Object.keys(before.nodes).reduce(
 		(count, id) =>

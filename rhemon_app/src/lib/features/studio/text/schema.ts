@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 
 import { Schema, type MarkSpec, type NodeSpec } from 'prosemirror-model';
+import { generateUuidV7 } from '#lib/features/documents/ids.ts';
 
 export const SIMPLE_MARKS = ['strong', 'emphasis', 'code', 'subscript', 'superscript'] as const;
 
@@ -15,6 +16,69 @@ const SIMPLE_MARK_TAGS: Readonly<Record<SimpleMarkName, readonly string[]>> = {
 };
 
 const OPAQUE_LABEL = 'Unknown content, kept unchanged';
+
+const CLIPBOARD_ORIGIN = generateUuidV7();
+const ORIGIN_ATTRIBUTE = 'data-studio-origin';
+const DATA_ATTRIBUTE = 'data-studio-data';
+const LABEL_ATTRIBUTE = 'data-studio-label';
+const KNOWN_MARK_TYPES: ReadonlySet<string> = new Set([...SIMPLE_MARKS, 'link']);
+
+function isRecord(value: unknown): value is Record<string, unknown> {
+	return typeof value === 'object' && value !== null && !Array.isArray(value);
+}
+
+function readClipboardData(
+	element: HTMLElement,
+	accepts: (data: Record<string, unknown>) => boolean
+): Record<string, unknown> | undefined {
+	if (element.getAttribute(ORIGIN_ATTRIBUTE) !== CLIPBOARD_ORIGIN) return undefined;
+	try {
+		const data: unknown = JSON.parse(element.getAttribute(DATA_ATTRIBUTE) ?? '');
+		return isRecord(data) && typeof data.type === 'string' && accepts(data) ? data : undefined;
+	} catch {
+		return undefined;
+	}
+}
+
+function isCitationData(data: Record<string, unknown>): boolean {
+	return (
+		data.type === 'citation' &&
+		typeof data.id === 'string' &&
+		Array.isArray(data.sources) &&
+		data.sources.every((source) => typeof source === 'string')
+	);
+}
+
+function isUnknownInlineData(data: Record<string, unknown>): boolean {
+	return data.type !== 'text' && data.type !== 'citation';
+}
+
+function isUnknownMarkData(data: Record<string, unknown>): boolean {
+	return !KNOWN_MARK_TYPES.has(data.type as string);
+}
+
+function clipboardAttributes(data: unknown): Record<string, string> {
+	return { [ORIGIN_ATTRIBUTE]: CLIPBOARD_ORIGIN, [DATA_ATTRIBUTE]: JSON.stringify(data) };
+}
+
+function clipboardRule(
+	tag: string,
+	accepts: (data: Record<string, unknown>) => boolean,
+	extraAttrs: (element: HTMLElement) => Record<string, unknown> = () => ({})
+) {
+	return {
+		tag,
+		priority: 60,
+		getAttrs: (element: HTMLElement) => {
+			const data = readClipboardData(element, accepts);
+			return data ? { data, ...extraAttrs(element) } : false;
+		}
+	} as const;
+}
+
+function ignoreRule(tag: string) {
+	return { tag, priority: 55, ignore: true } as const;
+}
 
 function simpleMark(name: SimpleMarkName): MarkSpec {
 	const [tag, ...aliases] = SIMPLE_MARK_TAGS[name];
@@ -46,7 +110,16 @@ const marks: Record<string, MarkSpec> = {
 		attrs: { data: {} },
 		excludes: '',
 		inclusive: false,
-		toDOM: () => ['span', { class: 'studio-opaque-mark' }, 0]
+		parseDOM: [clipboardRule('span[data-studio-opaque-mark]', isUnknownMarkData)],
+		toDOM: (mark) => [
+			'span',
+			{
+				class: 'studio-opaque-mark',
+				'data-studio-opaque-mark': '',
+				...clipboardAttributes(mark.attrs.data)
+			},
+			0
+		]
 	},
 	runFields: {
 		attrs: { fields: {} },
@@ -63,7 +136,22 @@ const inlineNodes: Record<string, NodeSpec> = {
 		atom: true,
 		selectable: true,
 		attrs: { data: {}, label: { default: '' } },
-		toDOM: (node) => ['sup', { class: 'studio-citation' }, `[${node.attrs.label || '?'}]`]
+		parseDOM: [
+			clipboardRule('sup[data-studio-citation]', isCitationData, (element) => ({
+				label: element.getAttribute(LABEL_ATTRIBUTE) ?? ''
+			})),
+			ignoreRule('[data-studio-citation]')
+		],
+		toDOM: (node) => [
+			'sup',
+			{
+				class: 'studio-citation',
+				'data-studio-citation': '',
+				[LABEL_ATTRIBUTE]: node.attrs.label as string,
+				...clipboardAttributes(node.attrs.data)
+			},
+			`[${node.attrs.label || '?'}]`
+		]
 	},
 	opaqueInline: {
 		group: 'inline',
@@ -71,7 +159,21 @@ const inlineNodes: Record<string, NodeSpec> = {
 		atom: true,
 		selectable: true,
 		attrs: { data: {} },
-		toDOM: () => ['span', { class: 'studio-opaque-inline', title: OPAQUE_LABEL }, '◆']
+		parseDOM: [
+			clipboardRule('span[data-studio-opaque-inline]', isUnknownInlineData),
+			ignoreRule('[data-studio-opaque-inline]'),
+			ignoreRule('[data-studio-opaque-block]')
+		],
+		toDOM: (node) => [
+			'span',
+			{
+				class: 'studio-opaque-inline',
+				title: OPAQUE_LABEL,
+				'data-studio-opaque-inline': '',
+				...clipboardAttributes(node.attrs.data)
+			},
+			'◆'
+		]
 	}
 };
 
@@ -115,7 +217,19 @@ export const textSchema = new Schema({
 			atom: true,
 			selectable: true,
 			attrs: { data: {} },
-			toDOM: () => ['div', { class: 'studio-opaque-block' }, OPAQUE_LABEL]
+			parseDOM: [
+				clipboardRule('div[data-studio-opaque-block]', () => true),
+				ignoreRule('[data-studio-opaque-block]')
+			],
+			toDOM: (node) => [
+				'div',
+				{
+					class: 'studio-opaque-block',
+					'data-studio-opaque-block': '',
+					...clipboardAttributes(node.attrs.data)
+				},
+				OPAQUE_LABEL
+			]
 		},
 		...inlineNodes
 	},

@@ -5,6 +5,7 @@ import { generateUuidV7 } from '#lib/features/documents/ids.ts';
 import { listReadingOrder } from '#lib/features/documents/tree.ts';
 import type { DocumentNode } from '#lib/features/documents/types.ts';
 import type { CanvasEditor, TextEditRequest } from '../canvas/canvas-editor.svelte.ts';
+import { describeDocumentLimitProblem, measureContentItemBudget } from '../core/document-limits.ts';
 import type { StudioSession } from '../session/studio-session.svelte.ts';
 import type { CitationLabeler } from './convert.ts';
 import { TextEditor, type TextEditTarget } from './text-editor.svelte.ts';
@@ -59,6 +60,10 @@ export function openTextEditor(
 		target,
 		labelCitation: labelCitations(editor),
 		createId: generateUuidV7,
+		contentItemBudget: measureContentItemBudget(editor.document, request.id),
+		onRefused: (problem) => {
+			session.textNotice = describeDocumentLimitProblem(problem);
+		},
 		onChange: () => session.sync.changed(),
 		onFinish: () => session.finishTextEdit()
 	});

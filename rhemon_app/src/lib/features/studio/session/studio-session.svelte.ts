@@ -399,7 +399,7 @@ export class StudioSession {
 		editor.textEdit = undefined;
 		this.#textEditor = undefined;
 		const result = textEditor?.read();
-		if (result?.kind === 'invalid') this.textNotice = result.reason;
+		this.textNotice = result?.kind === 'invalid' ? result.reason : undefined;
 		if (result?.kind !== 'changed' || !Object.hasOwn(this.document.nodes, request.id)) return;
 		editor.store.commit({
 			label: TEXT_EDIT_LABELS[result.field],

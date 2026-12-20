@@ -2,6 +2,8 @@
 
 import type { Mark as EditorMark, Node as EditorNode, Schema } from 'prosemirror-model';
 import type { Inline, Mark, TextBlock } from '#lib/features/documents/types.ts';
+import { collapseControlCharacters } from '#lib/features/documents/plain-text.ts';
+import { isAcceptedLinkHref } from './commands.ts';
 import { SIMPLE_MARKS, type SimpleMarkName } from './schema.ts';
 
 export type CitationLabeler = (citation: Record<string, unknown>) => string;
@@ -124,7 +126,10 @@ function fromEditorMarks(marks: readonly EditorMark[]): { marks: Mark[]; fields:
 		if (name === 'runFields') fields = mark.attrs.fields;
 		else if (name === 'opaqueMark') result.push(mark.attrs.data as Mark);
 		else if (name === 'link') {
-			result.push(withFields({ type: 'link', href: mark.attrs.href as string }, mark.attrs.fields));
+			const href = mark.attrs.href as string;
+			if (isAcceptedLinkHref(href)) {
+				result.push(withFields({ type: 'link', href }, mark.attrs.fields));
+			}
 		} else {
 			result.push(withFields({ type: name as SimpleMarkName }, mark.attrs.fields));
 		}
@@ -132,21 +137,25 @@ function fromEditorMarks(marks: readonly EditorMark[]): { marks: Mark[]; fields:
 	return { marks: result, fields };
 }
 
-export function readInlines(parent: EditorNode): Inline[] {
+function readInline(child: EditorNode, ids: IdRegistry): Inline {
+	if (child.isText) {
+		const { marks, fields } = fromEditorMarks(child.marks);
+		const text = collapseControlCharacters(child.text ?? '');
+		return withFields({ type: 'text', text, ...(marks.length > 0 ? { marks } : {}) }, fields);
+	}
+	const data = child.attrs.data as Inline;
+	if (child.type.name !== 'citation') return data;
+	const id = ids.claim(data.id);
+	return id === data.id ? data : { ...data, id };
+}
+
+export function readInlines(parent: EditorNode, ids: IdRegistry): Inline[] {
 	const inlines: Inline[] = [];
-	parent.forEach((child) => {
-		if (child.isText) {
-			const { marks, fields } = fromEditorMarks(child.marks);
-			const run = { type: 'text', text: child.text ?? '', ...(marks.length > 0 ? { marks } : {}) };
-			inlines.push(withFields(run, fields));
-		} else {
-			inlines.push(child.attrs.data as Inline);
-		}
-	});
+	parent.forEach((child) => inlines.push(readInline(child, ids)));
 	return inlines;
 }
 
-class IdRegistry {
+export class IdRegistry {
 	readonly #seen = new Set<string>();
 	readonly #createId: IdGenerator;
 
@@ -167,10 +176,19 @@ class IdRegistry {
 	}
 }
 
+function listCitationIds(parent: EditorNode): unknown[] {
+	const ids: unknown[] = [];
+	parent.forEach((child) => {
+		if (child.type.name === 'citation') ids.push((child.attrs.data as Inline).id);
+	});
+	return ids;
+}
+
 function listBlockIds(block: EditorNode): unknown[] {
 	if (block.type.name === 'opaqueBlock') return [];
+	if (block.type.name === 'paragraph') return [block.attrs.id, ...listCitationIds(block)];
 	const ids: unknown[] = [block.attrs.id];
-	if (block.type.name === 'list') block.forEach((item) => ids.push(item.attrs.id));
+	block.forEach((item) => ids.push(item.attrs.id, ...listCitationIds(item)));
 	return ids;
 }
 
@@ -178,12 +196,18 @@ function readBlock(block: EditorNode, ids: IdRegistry): TextBlock {
 	if (block.type.name === 'opaqueBlock') return block.attrs.data as TextBlock;
 	const id = ids.claim(block.attrs.id);
 	if (block.type.name === 'paragraph') {
-		return withFields({ id, type: 'paragraph', content: readInlines(block) }, block.attrs.fields);
+		return withFields(
+			{ id, type: 'paragraph', content: readInlines(block, ids) },
+			block.attrs.fields
+		);
 	}
 	const items: Record<string, unknown>[] = [];
 	block.forEach((item) => {
 		items.push(
-			withFields({ id: ids.claim(item.attrs.id), content: readInlines(item) }, item.attrs.fields)
+			withFields(
+				{ id: ids.claim(item.attrs.id), content: readInlines(item, ids) },
+				item.attrs.fields
+			)
 		);
 	});
 	return withFields(

@@ -1,5 +1,6 @@
 <!-- SPDX-License-Identifier: AGPL-3.0-only -->
 <script lang="ts">
+	import { collapseControlCharacters } from '#lib/features/documents/plain-text.ts';
 	import { tooltip } from './tooltip.ts';
 
 	interface Props {
@@ -28,7 +29,7 @@
 
 	function commit() {
 		if (draft === undefined) return;
-		const next = draft;
+		const next = collapseControlCharacters(draft);
 		draft = undefined;
 		if (next !== value) oncommit?.(next);
 	}
@@ -37,7 +38,7 @@
 		if (event.key === 'Escape') {
 			draft = undefined;
 			(event.currentTarget as HTMLElement).blur();
-		} else if (event.key === 'Enter' && (!multiline || event.ctrlKey || event.metaKey)) {
+		} else if (event.key === 'Enter') {
 			event.preventDefault();
 			commit();
 		}
