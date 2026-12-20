@@ -8,7 +8,7 @@ use serde::Deserialize;
 use super::{OpenSearch, REQUEST_TIMEOUT, read_json};
 use crate::articles::search::SearchEngineError;
 
-const RESERVED_SHARE_OF_DISK: u64 = 20;
+const RESERVED_SHARE_OF_DISK: u64 = 10;
 
 #[derive(Deserialize)]
 struct IndexStatistics {
@@ -40,18 +40,32 @@ struct NodeStatistics {
 struct Node {
     #[serde(default)]
     roles: Vec<String>,
+    #[serde(default)]
     fs: FileSystem,
 }
 
-#[derive(Deserialize)]
+#[derive(Default, Deserialize)]
 struct FileSystem {
+    #[serde(default)]
     total: Disk,
 }
 
-#[derive(Debug, Clone, Copy, Deserialize)]
+#[derive(Debug, Clone, Copy, Default, Deserialize)]
+#[serde(default)]
 struct Disk {
     total_in_bytes: u64,
     available_in_bytes: u64,
+}
+
+impl NodeStatistics {
+    fn into_data_disks(self) -> Vec<Disk> {
+        self.nodes
+            .into_values()
+            .filter(|node| node.roles.iter().any(|role| role == "data"))
+            .map(|node| node.fs.total)
+            .filter(|disk| disk.total_in_bytes > 0)
+            .collect()
+    }
 }
 
 impl Disk {
@@ -90,12 +104,7 @@ impl OpenSearch {
             .request(Method::Get, "_nodes/stats/fs", &[], None, REQUEST_TIMEOUT)
             .await?;
         let statistics: NodeStatistics = read_json(response).await?;
-        Ok(statistics
-            .nodes
-            .into_values()
-            .filter(|node| node.roles.iter().any(|role| role == "data"))
-            .map(|node| node.fs.total)
-            .collect())
+        Ok(statistics.into_data_disks())
     }
 
     async fn measure_index(&self, name: &str) -> Result<u64, SearchEngineError> {
@@ -110,6 +119,8 @@ impl OpenSearch {
 
 #[cfg(test)]
 mod tests {
+    use serde_json::json;
+
     use super::*;
 
     #[test]
@@ -119,8 +130,29 @@ mod tests {
             available_in_bytes: 250,
         };
 
-        assert!(disk.can_hold(200));
-        assert!(!disk.can_hold(201));
+        assert!(disk.can_hold(150));
+        assert!(!disk.can_hold(151));
         assert!(!disk.can_hold(u64::MAX));
+    }
+
+    #[test]
+    fn considers_only_nodes_that_store_data() {
+        let statistics: NodeStatistics = serde_json::from_value(json!({
+            "nodes": {
+                "coordinating": { "roles": [], "fs": { "total": {} } },
+                "manager": { "roles": ["cluster_manager"] },
+                "data": {
+                    "roles": ["data", "ingest"],
+                    "fs": { "total": { "total_in_bytes": 1_000, "available_in_bytes": 250 } }
+                },
+                "silent": { "roles": ["data"], "fs": { "total": {} } }
+            }
+        }))
+        .unwrap();
+
+        let disks = statistics.into_data_disks();
+
+        assert_eq!(disks.len(), 1);
+        assert_eq!(disks[0].available_in_bytes, 250);
     }
 }
