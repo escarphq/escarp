@@ -33,9 +33,7 @@ pub use service::{
     create_article, find_article, find_random_article, find_revision, list_articles,
     list_revisions, publish_revision,
 };
-pub(crate) use service::{
-    create_article_in_transaction, publish_revision_in_transaction, referenced_media,
-};
+pub(crate) use service::{create_article_in_transaction, publish_revision_in_transaction};
 pub use validation::{
     ArticleSlug, ArticleSlugError, ArticleTitle, ArticleTitleError, RevisionSummary,
     RevisionSummaryError,

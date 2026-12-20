@@ -14,14 +14,20 @@ const MAX_CLEANUP_BATCHES_PER_RUN: u32 = 20;
 pub async fn clean_up_publication_receipts(pool: &PgPool) -> Result<u64, sqlx::Error> {
     let mut deleted = 0;
     for _ in 0..MAX_CLEANUP_BATCHES_PER_RUN {
-        let batch = repository::delete_expired_publications(
+        let articles = repository::delete_expired_publications(
             pool,
             PUBLICATION_RECEIPT_RETENTION,
             CLEANUP_BATCH_SIZE,
         )
         .await?;
-        deleted += batch;
-        if batch < CLEANUP_BATCH_SIZE.unsigned_abs() {
+        let profiles = repository::delete_expired_profile_publications(
+            pool,
+            PUBLICATION_RECEIPT_RETENTION,
+            CLEANUP_BATCH_SIZE,
+        )
+        .await?;
+        deleted += articles + profiles;
+        if articles.max(profiles) < CLEANUP_BATCH_SIZE.unsigned_abs() {
             break;
         }
     }

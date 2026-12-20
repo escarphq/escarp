@@ -25,10 +25,16 @@ pub use badges::{
 };
 pub use identities::{IdentityId, IdentityKind, Username, UsernameError};
 pub(crate) use identities::{find_active_identity, find_identity, find_verified_user_by_username};
-pub(crate) use profiles::is_spoofing_character;
 pub use profiles::{
-    Biography, BiographyError, DisplayName, DisplayNameError, PublicProfile,
-    find_public_profile_by_username,
+    Biography, BiographyError, ChangeProfileDocumentError, DisplayName, DisplayNameError,
+    FindProfileDocumentError, ProfileDocument, ProfileDocumentVisibility, ProfileRevisionId,
+    PublicProfile, PublishProfileDocumentError, StoredProfileDocumentError,
+    delete_profile_document, find_own_profile_document, find_public_profile_by_username,
+    find_public_profile_document, set_profile_document_visibility,
+};
+pub(crate) use profiles::{
+    find_profile_document_language, is_spoofing_character, publish_profile_document_in_transaction,
+    respond_with_own_document,
 };
 pub(crate) use sessions::{CsrfProtectedSession, CurrentSession, SessionSettings, private_json};
 pub use sessions::{clean_up_expired_sessions, run_session_cleanup};

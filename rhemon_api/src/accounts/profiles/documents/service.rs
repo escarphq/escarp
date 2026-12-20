@@ -1,0 +1,240 @@
+// SPDX-License-Identifier: AGPL-3.0-only
+
+use rhemon_core::document::{Document, DocumentError, DocumentKind, ErrorCode, ValidationLevel};
+use serde_json::Value;
+use sqlx::{PgConnection, PgExecutor, PgPool};
+
+use super::{
+    ProfileDocument, ProfileDocumentVisibility, ProfileRevisionId,
+    repository::{self, CurrentRevision, ProfileDocumentRow},
+};
+use crate::{
+    accounts::{IdentityId, Username, profiles::repository::lock_profile},
+    content_language::ContentLanguage,
+    media::{
+        MediaId, MediaReferenceError, find_profile_document_media, lock_media,
+        publish_profile_document_media, referenced_media, unpublish_unused_media,
+    },
+};
+
+#[derive(Debug, thiserror::Error)]
+#[error(
+    "stored profile document {} is not a valid document: {}",
+    .revision.as_uuid(),
+    .code.as_str()
+)]
+pub struct StoredProfileDocumentError {
+    revision: ProfileRevisionId,
+    code: ErrorCode,
+}
+
+#[derive(Debug, thiserror::Error)]
+pub enum FindProfileDocumentError {
+    #[error(transparent)]
+    StoredDocument(#[from] StoredProfileDocumentError),
+    #[error(transparent)]
+    Database(#[from] sqlx::Error),
+}
+
+#[derive(Debug, thiserror::Error)]
+pub enum PublishProfileDocumentError {
+    #[error("the account has no profile")]
+    MissingProfile,
+    #[error("the profile document has changed since the base revision")]
+    Conflict { head: ProfileRevisionId },
+    #[error(transparent)]
+    InvalidDocument(DocumentError),
+    #[error(transparent)]
+    StoredDocument(#[from] StoredProfileDocumentError),
+    #[error(transparent)]
+    Media(MediaReferenceError),
+    #[error(transparent)]
+    Database(#[from] sqlx::Error),
+}
+
+#[derive(Debug, thiserror::Error)]
+pub enum ChangeProfileDocumentError {
+    #[error("the profile has no document")]
+    NotFound,
+    #[error("the profile document has changed since this revision")]
+    Conflict { head: ProfileRevisionId },
+    #[error(transparent)]
+    Media(MediaReferenceError),
+    #[error(transparent)]
+    Database(#[from] sqlx::Error),
+}
+
+impl From<MediaReferenceError> for PublishProfileDocumentError {
+    fn from(error: MediaReferenceError) -> Self {
+        match error {
+            MediaReferenceError::Database(error) => Self::Database(error),
+            error => Self::Media(error),
+        }
+    }
+}
+
+impl From<MediaReferenceError> for ChangeProfileDocumentError {
+    fn from(error: MediaReferenceError) -> Self {
+        match error {
+            MediaReferenceError::Database(error) => Self::Database(error),
+            error => Self::Media(error),
+        }
+    }
+}
+
+pub async fn find_own_profile_document(
+    executor: impl PgExecutor<'_>,
+    identity: IdentityId,
+) -> Result<Option<ProfileDocument>, FindProfileDocumentError> {
+    let row = repository::find_document(executor, identity).await?;
+    Ok(row.map(parse_document).transpose()?)
+}
+
+pub async fn find_public_profile_document(
+    db: &PgPool,
+    username: &Username,
+) -> Result<Option<ProfileDocument>, FindProfileDocumentError> {
+    let row = repository::find_public_document(db, username).await?;
+    Ok(row.map(parse_document).transpose()?)
+}
+
+pub(crate) async fn find_profile_document_language(
+    connection: &mut PgConnection,
+    identity: IdentityId,
+    revision: ProfileRevisionId,
+) -> Result<Option<ContentLanguage>, sqlx::Error> {
+    let language = repository::find_language(connection, identity, revision).await?;
+    Ok(language.as_deref().map(ContentLanguage::from_stored))
+}
+
+pub(crate) async fn publish_profile_document_in_transaction(
+    transaction: &mut PgConnection,
+    identity: IdentityId,
+    base: Option<ProfileRevisionId>,
+    language: ContentLanguage,
+    document: &Document,
+) -> Result<ProfileRevisionId, PublishProfileDocumentError> {
+    lock_profile(&mut *transaction, identity)
+        .await?
+        .ok_or(PublishProfileDocumentError::MissingProfile)?;
+    let current = repository::find_current_revision(&mut *transaction, identity).await?;
+    if let Some(current) = &current
+        && base != Some(current.revision_id)
+    {
+        return Err(PublishProfileDocumentError::Conflict {
+            head: current.revision_id,
+        });
+    }
+    check_unknown_content_against_current(&mut *transaction, identity, document).await?;
+
+    let revision = ProfileRevisionId::generate();
+    repository::replace_document(&mut *transaction, identity, revision, language, document).await?;
+    let was_public =
+        current.is_some_and(|current| current.visibility == ProfileDocumentVisibility::Public);
+    publish_profile_document_media(
+        &mut *transaction,
+        identity,
+        &referenced_media(document),
+        was_public,
+    )
+    .await?;
+    Ok(revision)
+}
+
+async fn check_unknown_content_against_current(
+    connection: &mut PgConnection,
+    identity: IdentityId,
+    document: &Document,
+) -> Result<(), PublishProfileDocumentError> {
+    let Err(unknown) = document.check_unknown_content(None) else {
+        return Ok(());
+    };
+    let current = repository::find_document(connection, identity)
+        .await?
+        .map(parse_document)
+        .transpose()?
+        .ok_or(PublishProfileDocumentError::InvalidDocument(unknown))?;
+    document
+        .check_unknown_content(Some(&current.document))
+        .map_err(PublishProfileDocumentError::InvalidDocument)
+}
+
+pub async fn set_profile_document_visibility(
+    db: &PgPool,
+    identity: IdentityId,
+    visibility: ProfileDocumentVisibility,
+) -> Result<(), ChangeProfileDocumentError> {
+    let mut transaction = db.begin().await?;
+    let current = lock_current_revision(&mut transaction, identity).await?;
+    if current.visibility == visibility {
+        return Ok(());
+    }
+    let media = find_profile_document_media(&mut transaction, identity).await?;
+    repository::update_visibility(&mut transaction, identity, visibility).await?;
+    match visibility {
+        ProfileDocumentVisibility::Public => {
+            let media: Vec<_> = media.into_iter().map(MediaId::as_uuid).collect();
+            publish_profile_document_media(&mut transaction, identity, &media, false).await?;
+        }
+        ProfileDocumentVisibility::Private => {
+            lock_media(&mut transaction, &media).await?;
+            unpublish_unused_media(&mut transaction, &media).await?;
+        }
+    }
+    transaction.commit().await?;
+    Ok(())
+}
+
+pub async fn delete_profile_document(
+    db: &PgPool,
+    identity: IdentityId,
+    expected: ProfileRevisionId,
+) -> Result<(), ChangeProfileDocumentError> {
+    let mut transaction = db.begin().await?;
+    let current = lock_current_revision(&mut transaction, identity).await?;
+    if current.revision_id != expected {
+        return Err(ChangeProfileDocumentError::Conflict {
+            head: current.revision_id,
+        });
+    }
+    let media = find_profile_document_media(&mut transaction, identity).await?;
+    lock_media(&mut transaction, &media).await?;
+    repository::delete_document(&mut transaction, identity).await?;
+    unpublish_unused_media(&mut transaction, &media).await?;
+    transaction.commit().await?;
+    Ok(())
+}
+
+async fn lock_current_revision(
+    connection: &mut PgConnection,
+    identity: IdentityId,
+) -> Result<CurrentRevision, ChangeProfileDocumentError> {
+    lock_profile(&mut *connection, identity)
+        .await?
+        .ok_or(ChangeProfileDocumentError::NotFound)?;
+    repository::find_current_revision(connection, identity)
+        .await?
+        .ok_or(ChangeProfileDocumentError::NotFound)
+}
+
+fn parse_document(row: ProfileDocumentRow) -> Result<ProfileDocument, StoredProfileDocumentError> {
+    Ok(ProfileDocument {
+        revision_id: row.revision_id,
+        published_at: row.published_at,
+        language: ContentLanguage::from_stored(&row.language),
+        visibility: row.visibility,
+        document: parse_stored_document(row.revision_id, row.document)?,
+    })
+}
+
+fn parse_stored_document(
+    revision: ProfileRevisionId,
+    stored: Value,
+) -> Result<Document, StoredProfileDocumentError> {
+    Document::from_value_with(stored, DocumentKind::Profile, ValidationLevel::Publication)
+        .map(|validated| validated.document)
+        .map_err(|error| StoredProfileDocumentError {
+            revision,
+            code: error.code(),
+        })
+}

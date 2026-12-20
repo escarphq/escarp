@@ -156,8 +156,11 @@ pub enum DeleteMediaError {
     Published,
     #[error("the media is still being uploaded or processed")]
     Processing,
-    #[error("the media is referenced by drafts; remove it from them first")]
-    InUse { drafts: Vec<Uuid> },
+    #[error("the media is referenced by drafts or a profile document; remove it from them first")]
+    InUse {
+        drafts: Vec<Uuid>,
+        profile_document: bool,
+    },
     #[error(transparent)]
     Database(#[from] sqlx::Error),
 }
@@ -290,8 +293,13 @@ pub async fn delete_media(
         return Err(DeleteMediaError::Published);
     }
     let drafts = repository::find_referencing_drafts(&mut transaction, id).await?;
-    if !drafts.is_empty() {
-        return Err(DeleteMediaError::InUse { drafts });
+    let profile_document =
+        repository::has_profile_document_references(&mut transaction, id).await?;
+    if profile_document || !drafts.is_empty() {
+        return Err(DeleteMediaError::InUse {
+            drafts,
+            profile_document,
+        });
     }
     repository::delete_media(&mut transaction, id).await?;
     transaction.commit().await?;
