@@ -80,6 +80,7 @@
 
 	input {
 		flex: 1;
+		inline-size: 0;
 		min-inline-size: 0;
 		min-block-size: var(--size-control);
 		padding-inline: var(--space-3);
