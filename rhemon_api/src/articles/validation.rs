@@ -3,12 +3,9 @@
 use rhemon_core::document::Document;
 use uuid::Uuid;
 
-use crate::content_language::ContentLanguage;
-
 const MAX_SLUG_LENGTH: usize = 100;
 const MAX_TITLE_LENGTH: usize = 300;
 const MAX_SUMMARY_LENGTH: usize = 500;
-const RESERVED_SLUGS: [&str; 1] = ["random"];
 
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct ArticleSlug(String);
@@ -21,8 +18,6 @@ pub enum ArticleSlugError {
     InvalidFormat,
     #[error("slug must not be an article identifier")]
     ResemblesIdentifier,
-    #[error("slug is reserved")]
-    Reserved,
 }
 
 impl ArticleSlug {
@@ -46,16 +41,6 @@ impl ArticleSlug {
             return Err(ArticleSlugError::ResemblesIdentifier);
         }
         Ok(Self(input.to_owned()))
-    }
-
-    pub fn parse_for_new_article(input: &str) -> Result<Self, ArticleSlugError> {
-        let slug = Self::parse(input)?;
-        let is_reserved = RESERVED_SLUGS.contains(&slug.as_str())
-            || ContentLanguage::parse(slug.as_str()).is_ok();
-        if is_reserved {
-            return Err(ArticleSlugError::Reserved);
-        }
-        Ok(slug)
     }
 
     pub fn as_str(&self) -> &str {
@@ -182,25 +167,6 @@ mod tests {
                 Err(ArticleSlugError::ResemblesIdentifier)
             );
         }
-    }
-
-    #[test]
-    fn reserves_slugs_of_static_routes_for_new_articles_only() {
-        assert_eq!(
-            ArticleSlug::parse_for_new_article("random"),
-            Err(ArticleSlugError::Reserved)
-        );
-        assert_eq!(ArticleSlug::parse("random").unwrap().as_str(), "random");
-        assert_eq!(
-            ArticleSlug::parse_for_new_article("random-access-memory")
-                .unwrap()
-                .as_str(),
-            "random-access-memory"
-        );
-        assert_eq!(
-            ArticleSlug::parse_for_new_article("Random"),
-            Err(ArticleSlugError::InvalidFormat)
-        );
     }
 
     fn document_titled(title: &str) -> Document {

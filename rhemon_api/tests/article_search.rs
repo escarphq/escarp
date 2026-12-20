@@ -4,6 +4,8 @@
 
 #[path = "common/migrations.rs"]
 mod migrations;
+#[path = "common/undetermined_articles.rs"]
+mod undetermined_articles;
 
 use std::{
     cell::{Cell, RefCell},
@@ -30,10 +32,10 @@ use rhemon_api::{
     accounts::IdentityId,
     app::build_router,
     articles::{
-        ArticleLookup, ArticleSearch, ArticleSearchPage, ArticleSlug, PublishRevisionError,
-        PublishedRevision, PublishingLimits, RevisionId, RevisionSummary, SearchArticlesError,
-        SearchCursor, SearchEngineError, SearchIndexingError, SearchPageSize, SearchState,
-        change_article_language, create_article, index_changed_articles, maintain_search_index,
+        ArticleId, ArticleLookup, ArticleSearch, ArticleSearchPage, ArticleSlug, ArticleTitle,
+        PublishRevisionError, PublishedRevision, PublishingLimits, RevisionId, RevisionSummary,
+        SearchArticlesError, SearchCursor, SearchEngineError, SearchIndexingError, SearchPageSize,
+        SearchState, change_article_language, index_changed_articles, maintain_search_index,
         publish_revision, rebuild_search_index, search_articles,
     },
     client_ip::TrustedProxies,
@@ -54,6 +56,7 @@ use tokio::{
     sync::watch,
 };
 use tower::ServiceExt;
+use undetermined_articles::insert_undetermined_article;
 use url::Url;
 use uuid::Uuid;
 
@@ -158,17 +161,23 @@ async fn create(
     article_slug: &str,
     document: &Document,
 ) -> PublishedRevision {
-    create_article(
+    let title = ArticleTitle::from_document(document).unwrap();
+    let article_id = ArticleId::generate();
+    let revision_id = insert_undetermined_article(
         pool,
+        article_id.as_uuid(),
         author,
-        &slug(article_slug),
-        ContentLanguage::UNDETERMINED,
-        document,
-        &summary(),
-        &unlimited(),
+        article_slug,
+        title.as_str(),
+        &serde_json::to_value(document).unwrap(),
     )
-    .await
-    .unwrap()
+    .await;
+    PublishedRevision {
+        article_id,
+        revision_id: RevisionId::from(revision_id),
+        parent_id: None,
+        title,
+    }
 }
 
 async fn publish(
@@ -201,6 +210,7 @@ async fn change_language(
         &ArticleLookup::Id(article.article_id),
         ContentLanguage::parse(expected).unwrap(),
         ContentLanguage::parse(language).unwrap(),
+        None,
         actor,
     )
     .await
@@ -921,7 +931,7 @@ async fn finds_drafts_only_after_publishing(pool: PgPool) {
         author,
         DraftTarget::NewArticle {
             slug: Some(slug("secret")),
-            language: ContentLanguage::UNDETERMINED,
+            language: ContentLanguage::parse("en").unwrap(),
         },
         serde_json::to_value(document("Secret", "secretword")).unwrap(),
         &limits,
@@ -1039,6 +1049,21 @@ async fn insert_article(
         .execute(&mut *transaction)
         .await
         .unwrap();
+    let has_addresses: bool =
+        sqlx::query_scalar("SELECT to_regclass('article_addresses') IS NOT NULL")
+            .fetch_one(&mut *transaction)
+            .await
+            .unwrap();
+    if has_addresses {
+        sqlx::query(
+            "INSERT INTO article_addresses (language, slug, article_id) VALUES ('und', $1, $2)",
+        )
+        .bind(article_slug)
+        .bind(article)
+        .execute(&mut *transaction)
+        .await
+        .unwrap();
+    }
     sqlx::query(
         "INSERT INTO article_revisions
              (id, article_id, author_identity_id, summary, schema_version, document)

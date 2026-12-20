@@ -15,13 +15,14 @@ use axum::{
     routing::get,
 };
 use rhemon_core::document::Document;
-use serde::{Deserialize, Deserializer, de::DeserializeOwned};
+use serde::{Deserialize, Deserializer, Serialize, de::DeserializeOwned};
 use serde_json::Value;
 use uuid::Uuid;
 
 use super::{
     ArticleCursor, ArticleId, ArticleLookup, ArticleRevision, ArticleSlug, PageSize, Publication,
-    RandomArticle, RevisionId, RevisionSummary, check_publishing_allowance, create_article,
+    RandomArticle, RevisionId, RevisionSummary, addresses, check_publishing_allowance,
+    create_article,
     errors::{reject_document, reject_request_body},
     find_article, find_random_article, find_revision, languages, list_articles, list_revisions,
     publish_revision,
@@ -32,7 +33,7 @@ use super::{
 };
 use crate::{
     accounts::CsrfProtectedSession,
-    caching::respond_with_public_json,
+    caching::{respond_with_public_json, respond_with_revalidated_json},
     content_language::{ContentLanguage, parse_language_filter, parse_requested_language},
     error::ApiError,
     state::AppState,
@@ -58,6 +59,7 @@ pub(crate) fn routes() -> Router<AppState> {
             "/api/v1/articles/{article}/revisions/{revision}",
             get(get_article_revision),
         )
+        .merge(addresses::routes())
         .merge(languages::routes())
         .merge(search::routes())
 }
@@ -112,13 +114,33 @@ pub(super) fn parse_article_path(
     ArticleLookup::parse(&article).ok_or(ApiError::NotFound)
 }
 
+pub(super) fn respond_with_article_json(
+    headers: &HeaderMap,
+    requested: &ArticleLookup,
+    language: ContentLanguage,
+    slug: &str,
+    value: &impl Serialize,
+) -> Result<Response, ApiError> {
+    if requested.is_earlier_address(language, slug) {
+        return respond_with_revalidated_json(headers, value);
+    }
+    respond_with_public_json(headers, value)
+}
+
 async fn get_article(
     State(state): State<AppState>,
     path: Result<Path<String>, PathRejection>,
     headers: HeaderMap,
 ) -> Result<Response, ApiError> {
-    let article = find_article(&state.db, &parse_article_path(path)?).await?;
-    respond_with_public_json(&headers, &ArticleResponse::from(&article))
+    let lookup = parse_article_path(path)?;
+    let article = find_article(&state.db, &lookup).await?;
+    respond_with_article_json(
+        &headers,
+        &lookup,
+        article.language,
+        &article.slug,
+        &ArticleResponse::from(&article),
+    )
 }
 
 async fn get_article_revision(
@@ -127,12 +149,18 @@ async fn get_article_revision(
     headers: HeaderMap,
 ) -> Result<Response, ApiError> {
     let Path((article, revision)) = path.map_err(|_| ApiError::NotFound)?;
-    let article = ArticleLookup::parse(&article).ok_or(ApiError::NotFound)?;
+    let lookup = ArticleLookup::parse(&article).ok_or(ApiError::NotFound)?;
     let revision = Uuid::try_parse(&revision)
         .map(RevisionId::from)
         .map_err(|_| ApiError::NotFound)?;
-    let article = find_revision(&state.db, &article, revision).await?;
-    respond_with_public_json(&headers, &ArticleResponse::from(&article))
+    let article = find_revision(&state.db, &lookup, revision).await?;
+    respond_with_article_json(
+        &headers,
+        &lookup,
+        article.language,
+        &article.slug,
+        &ArticleResponse::from(&article),
+    )
 }
 
 async fn list_article_revisions(
@@ -153,7 +181,13 @@ async fn list_article_revisions(
     let page_size = parse_page_size(query.limit.as_deref())?;
 
     let page = list_revisions(&state.db, &article, cursor, page_size).await?;
-    respond_with_public_json(&headers, &RevisionListResponse::from(&page))
+    respond_with_article_json(
+        &headers,
+        &article,
+        page.language,
+        &page.slug,
+        &RevisionListResponse::from(&page),
+    )
 }
 
 async fn list_published_articles(
@@ -227,7 +261,7 @@ async fn create_article_from_request(
     let _document_write = state.articles.begin_document_write()?;
     let request: CreateArticleRequest =
         read_write_request(request, &state, "slug, language, summary and document").await?;
-    let slug = ArticleSlug::parse_for_new_article(&request.slug)
+    let slug = ArticleSlug::parse(&request.slug)
         .map_err(|error| ApiError::invalid_request("invalid_slug", error))?;
     let language = request
         .language

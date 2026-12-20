@@ -57,7 +57,10 @@ impl From<Uuid> for RevisionId {
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub enum ArticleLookup {
     Id(ArticleId),
-    Slug(ArticleSlug),
+    Address {
+        language: ContentLanguage,
+        slug: ArticleSlug,
+    },
 }
 
 impl ArticleLookup {
@@ -65,7 +68,22 @@ impl ArticleLookup {
         if let Ok(uuid) = Uuid::try_parse(input) {
             return Some(Self::Id(ArticleId(uuid)));
         }
-        ArticleSlug::parse(input).ok().map(Self::Slug)
+        let (language, slug) = match input.split_once(':') {
+            Some((language, slug)) => (ContentLanguage::parse(language).ok()?, slug),
+            None => (ContentLanguage::UNDETERMINED, input),
+        };
+        let slug = ArticleSlug::parse(slug).ok()?;
+        Some(Self::Address { language, slug })
+    }
+
+    pub(super) fn is_earlier_address(&self, language: ContentLanguage, slug: &str) -> bool {
+        match self {
+            Self::Id(_) => false,
+            Self::Address {
+                language: requested_language,
+                slug: requested_slug,
+            } => *requested_language != language || requested_slug.as_str() != slug,
+        }
     }
 }
 
@@ -104,6 +122,8 @@ pub struct ArticleRevision {
 
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct RevisionPage {
+    pub article_id: ArticleId,
+    pub slug: String,
     pub head_revision_id: RevisionId,
     pub language: ContentLanguage,
     pub title: String,
@@ -187,18 +207,59 @@ mod tests {
     }
 
     #[test]
-    fn looks_up_articles_by_identifier_or_slug() {
+    fn looks_up_articles_by_identifier_or_address() {
         let id = Uuid::now_v7();
 
         assert_eq!(
             ArticleLookup::parse(&id.to_string()),
             Some(ArticleLookup::Id(ArticleId(id)))
         );
-        assert_eq!(
-            ArticleLookup::parse("rhemon"),
-            Some(ArticleLookup::Slug(ArticleSlug::parse("rhemon").unwrap()))
-        );
-        assert_eq!(ArticleLookup::parse("Not A Slug"), None);
+        for (input, language) in [
+            ("rhemon", "und"),
+            ("und:rhemon", "und"),
+            ("de:rhemon", "de"),
+            ("DE-at:rhemon", "de-AT"),
+        ] {
+            assert_eq!(
+                ArticleLookup::parse(input),
+                Some(ArticleLookup::Address {
+                    language: ContentLanguage::parse(language).unwrap(),
+                    slug: ArticleSlug::parse("rhemon").unwrap(),
+                }),
+                "{input}"
+            );
+        }
+        for input in [
+            "Not A Slug",
+            "xx:rhemon",
+            ":rhemon",
+            "de:",
+            "de:Rhemon",
+            "de:at:rhemon",
+            &format!("de:{id}"),
+        ] {
+            assert_eq!(ArticleLookup::parse(input), None, "{input}");
+        }
+    }
+
+    #[test]
+    fn recognizes_earlier_addresses() {
+        let german = ContentLanguage::parse("de").unwrap();
+        for (input, earlier) in [
+            ("de:rhemon", false),
+            ("rhemon", true),
+            ("en:rhemon", true),
+            ("de:escarp", true),
+            (&Uuid::now_v7().to_string(), false),
+        ] {
+            assert_eq!(
+                ArticleLookup::parse(input)
+                    .unwrap()
+                    .is_earlier_address(german, "rhemon"),
+                earlier,
+                "{input}"
+            );
+        }
     }
 
     #[test]

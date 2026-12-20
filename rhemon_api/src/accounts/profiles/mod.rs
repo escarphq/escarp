@@ -26,4 +26,4 @@ pub(crate) use documents::{
 pub(crate) use handlers::routes;
 pub use models::PublicProfile;
 pub use repository::find_public_profile_by_username;
-pub(crate) use text::is_spoofing_character;
+pub(crate) use text::{is_blank_character, is_spoofing_character};

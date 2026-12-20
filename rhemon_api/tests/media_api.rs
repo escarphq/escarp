@@ -336,6 +336,7 @@ impl TestApp {
     async fn create_article(&self, session: &Session, slug: &str, media: &[&str]) -> ApiResponse {
         let body = json!({
             "slug": slug,
+            "language": "en",
             "summary": "Create article",
             "document": document_with_figures(media)
         });
@@ -357,7 +358,7 @@ impl TestApp {
         });
         self.send_json(
             Method::POST,
-            &format!("/api/v1/articles/{slug}/revisions"),
+            &format!("/api/v1/articles/en:{slug}/revisions"),
             session,
             &body,
         )

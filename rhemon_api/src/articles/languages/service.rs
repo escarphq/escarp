@@ -1,14 +1,14 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 
 use serde::Serialize;
-use sqlx::PgPool;
+use sqlx::{PgConnection, PgPool};
 use uuid::Uuid;
 
 use super::repository::{self, LanguageChangeRow, NewLanguageChange};
 use crate::{
     accounts::IdentityId,
     articles::{
-        ArticleLookup, FindArticleError, PageSize,
+        ArticleId, ArticleLookup, FindArticleError, PageSize,
         repository::find_article_head,
         service::{fetch_limit, truncate_to_page},
     },
@@ -61,56 +61,31 @@ impl From<LanguageChangeRow> for ArticleLanguageChange {
 
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct ArticleLanguageChangePage {
+    pub article_id: ArticleId,
+    pub language: ContentLanguage,
+    pub slug: String,
     pub changes: Vec<ArticleLanguageChange>,
     pub next_cursor: Option<ArticleLanguageChangeId>,
 }
 
-#[derive(Debug, thiserror::Error)]
-pub enum ChangeArticleLanguageError {
-    #[error("the article does not exist")]
-    NotFound,
-    #[error("the language of an article cannot be changed to und")]
-    Undetermined,
-    #[error("the language of the article has changed")]
-    Conflict { current: ContentLanguage },
-    #[error(transparent)]
-    Database(#[from] sqlx::Error),
-}
-
-pub async fn change_article_language(
-    db: &PgPool,
-    article: &ArticleLookup,
-    expected: ContentLanguage,
+pub(in crate::articles) async fn record_language_change(
+    connection: &mut PgConnection,
+    article: ArticleId,
+    previous_language: &str,
     language: ContentLanguage,
     actor: IdentityId,
-) -> Result<(), ChangeArticleLanguageError> {
-    if language == ContentLanguage::UNDETERMINED {
-        return Err(ChangeArticleLanguageError::Undetermined);
-    }
-    let mut transaction = db.begin().await?;
-    let article = repository::lock_article_language(&mut transaction, article)
-        .await?
-        .ok_or(ChangeArticleLanguageError::NotFound)?;
-    let current = ContentLanguage::from_stored(&article.language);
-    if current == language {
-        return Ok(());
-    }
-    if current != expected {
-        return Err(ChangeArticleLanguageError::Conflict { current });
-    }
-    repository::update_article_language(&mut transaction, article.id, language).await?;
+) -> Result<(), sqlx::Error> {
     repository::insert_language_change(
-        &mut transaction,
+        connection,
         &NewLanguageChange {
             id: ArticleLanguageChangeId::generate(),
-            article: &article,
+            article,
+            previous_language,
             language,
             actor,
         },
     )
-    .await?;
-    transaction.commit().await?;
-    Ok(())
+    .await
 }
 
 pub async fn list_article_language_changes(
@@ -134,6 +109,9 @@ pub async fn list_article_language_changes(
         rows.into_iter().map(ArticleLanguageChange::from).collect();
     let next_cursor = truncate_to_page(&mut changes, page_size).map(|change| change.id);
     Ok(ArticleLanguageChangePage {
+        article_id: article.id,
+        language: ContentLanguage::from_stored(&article.language),
+        slug: article.slug,
         changes,
         next_cursor,
     })

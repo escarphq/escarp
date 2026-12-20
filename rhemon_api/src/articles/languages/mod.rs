@@ -5,7 +5,8 @@ mod repository;
 mod service;
 
 pub(super) use handlers::routes;
+pub(super) use service::record_language_change;
 pub use service::{
     ArticleLanguageChange, ArticleLanguageChangeId, ArticleLanguageChangePage,
-    ChangeArticleLanguageError, change_article_language, list_article_language_changes,
+    list_article_language_changes,
 };

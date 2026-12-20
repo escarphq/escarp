@@ -367,7 +367,7 @@ impl TestApp {
     }
 
     async fn publish_article(&self, session: &Session, slug: &str, media: &[Uuid]) {
-        let body = json!({ "slug": slug, "document": document("article", "Article", media) });
+        let body = json!({ "slug": slug, "language": "en", "document": document("article", "Article", media) });
         self.write(Method::POST, "/api/v1/articles", session, &body)
             .await
             .expect(StatusCode::CREATED);

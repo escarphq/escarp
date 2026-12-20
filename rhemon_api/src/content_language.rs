@@ -128,7 +128,6 @@ pub(crate) fn parse_language_filter(
 #[cfg(test)]
 mod tests {
     use super::*;
-    use crate::articles::{ArticleSlug, ArticleSlugError};
 
     #[test]
     fn lists_languages_once_in_canonical_order() {
@@ -201,23 +200,6 @@ mod tests {
                 Err(ContentLanguageError),
                 "{input}"
             );
-        }
-    }
-
-    #[test]
-    fn reserves_every_language_as_a_slug_of_new_articles() {
-        for language in CONTENT_LANGUAGES
-            .into_iter()
-            .chain([ContentLanguage::UNDETERMINED.as_str()])
-        {
-            assert_eq!(
-                ArticleSlug::parse_for_new_article(&language.to_ascii_lowercase()),
-                Err(ArticleSlugError::Reserved),
-                "{language}"
-            );
-        }
-        for input in ["german", "de-language", "xx"] {
-            assert!(ArticleSlug::parse_for_new_article(input).is_ok(), "{input}");
         }
     }
 

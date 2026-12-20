@@ -252,6 +252,7 @@ impl TestApp {
         let mut body = json!({ "kind": "article", "document": document("Rhemon", SECRET) });
         if let Some(slug) = slug {
             body["slug"] = json!(slug);
+            body["language"] = json!("en");
         }
         let response = self
             .write(Method::POST, "/api/v1/drafts", session, &body)
@@ -263,6 +264,7 @@ impl TestApp {
     async fn publish_article(&self, session: &Session, slug: &str) -> (String, String) {
         let body = json!({
             "slug": slug,
+            "language": "en",
             "summary": "Create article",
             "document": document("Rhemon", "Public text.")
         });
@@ -358,7 +360,7 @@ async fn manages_drafts_with_optimistic_versions(pool: PgPool) {
             Method::POST,
             "/api/v1/drafts",
             &jane,
-            &json!({ "kind": "article", "slug": "rhemon", "document": document("", "Draft.") }),
+            &json!({ "kind": "article", "slug": "rhemon", "language": "en", "document": document("", "Draft.") }),
         )
         .await;
     assert_eq!(created.status, StatusCode::CREATED, "{}", created.body);
@@ -538,7 +540,7 @@ async fn binds_at_most_one_draft_per_account_to_an_article(pool: PgPool) {
             "invalid_base_revision",
         ),
         (
-            json!({ "kind": "article", "slug": "random" }),
+            json!({ "kind": "article", "slug": "Not A Slug" }),
             "invalid_slug",
         ),
     ] {
@@ -718,7 +720,7 @@ async fn saves_drafts_taller_than_the_limit_but_refuses_to_publish_them(pool: Pg
             Method::POST,
             "/api/v1/drafts",
             &jane,
-            &json!({ "kind": "article", "slug": "tall", "document": too_tall_document() }),
+            &json!({ "kind": "article", "slug": "tall", "language": "en", "document": too_tall_document() }),
         )
         .await;
     assert_eq!(created.status, StatusCode::CREATED, "{}", created.body);
@@ -822,6 +824,7 @@ async fn validates_groups_in_drafts_and_publications(pool: PgPool) {
             &json!({
                 "kind": "article",
                 "slug": "basalt",
+                "language": "en",
                 "document": grouped_document(json!([]), false)
             }),
         )
@@ -927,7 +930,7 @@ async fn stores_and_publishes_paths_unchanged(pool: PgPool) {
             Method::POST,
             "/api/v1/drafts",
             &jane,
-            &json!({ "kind": "article", "slug": "leaf", "document": drawing }),
+            &json!({ "kind": "article", "slug": "leaf", "language": "en", "document": drawing }),
         )
         .await;
     assert_eq!(created.status, StatusCode::CREATED, "{}", created.body);
@@ -976,7 +979,7 @@ async fn never_exposes_drafts_in_public_responses(pool: PgPool) {
 
     for path in [
         "/api/v1/articles".to_owned(),
-        "/api/v1/articles/rhemon".to_owned(),
+        "/api/v1/articles/en:rhemon".to_owned(),
         format!("/api/v1/articles/{article}"),
         format!("/api/v1/articles/{article}/revisions"),
         format!("/api/v1/articles/{article}/revisions/{revision}"),
@@ -991,7 +994,9 @@ async fn never_exposes_drafts_in_public_responses(pool: PgPool) {
             assert!(!text.contains("secret-slug"), "{path}");
         }
     }
-    let unpublished = app.read("/api/v1/articles/secret-slug", Some(&jane)).await;
+    let unpublished = app
+        .read("/api/v1/articles/en:secret-slug", Some(&jane))
+        .await;
     assert_eq!(unpublished.status, StatusCode::NOT_FOUND);
 }
 
@@ -1127,8 +1132,8 @@ async fn insert_stored_draft(app: &TestApp, owner: &Session, document: &Value) -
     .await
     .unwrap();
     sqlx::query(
-        "INSERT INTO article_drafts (draft_id, kind, owner_id, proposed_slug)
-         VALUES ($1, 'article', $2, 'rhemon')",
+        "INSERT INTO article_drafts (draft_id, kind, owner_id, proposed_slug, language)
+         VALUES ($1, 'article', $2, 'rhemon', 'en')",
     )
     .bind(id)
     .bind(owner.user_id)
@@ -1319,7 +1324,7 @@ async fn rejects_languages_in_drafts_of_existing_articles(pool: PgPool) {
         .write(Method::POST, "/api/v1/drafts", &jane, &body)
         .await;
     assert_eq!(created.status, StatusCode::CREATED, "{}", created.body);
-    assert_eq!(created.body["draft"]["language"], "und");
+    assert_eq!(created.body["draft"]["language"], "en");
     let path = format!(
         "/api/v1/drafts/{}",
         created.body["draft"]["id"].as_str().unwrap()
@@ -1339,59 +1344,53 @@ async fn rejects_languages_in_drafts_of_existing_articles(pool: PgPool) {
 }
 
 #[sqlx::test(migrations = "../migrations")]
-async fn keeps_drafts_whose_slug_became_reserved(pool: PgPool) {
+async fn publishes_new_articles_only_with_a_slug_and_a_language(pool: PgPool) {
     let app = TestApp::new(pool);
     let jane = app.sign_in("jane").await;
-    let rejected = app
-        .write(
-            Method::POST,
-            "/api/v1/drafts",
-            &jane,
-            &json!({ "kind": "article", "slug": "de", "document": document("Rhemon", "Draft.") }),
-        )
-        .await;
-    assert_eq!(rejected.status, StatusCode::BAD_REQUEST);
-    assert_eq!(rejected.error_code(), "invalid_slug");
-
-    let draft = app.create_new_article_draft(&jane, Some("rhemon")).await;
-    sqlx::query("UPDATE article_drafts SET proposed_slug = 'de'")
-        .execute(&app.pool)
-        .await
-        .unwrap();
+    let draft = app.create_new_article_draft(&jane, None).await;
     let path = format!("/api/v1/drafts/{draft}");
-    let publish = format!("{path}/publish");
-    let blocked = app
-        .write(
-            Method::POST,
-            &publish,
-            &jane,
-            &json!({ "version": 1, "summary": "" }),
-        )
-        .await;
-    assert_eq!(blocked.status, StatusCode::BAD_REQUEST, "{}", blocked.body);
-    assert_eq!(blocked.error_code(), "invalid_slug");
-    assert_eq!(
-        app.read(&path, Some(&jane)).await.body["draft"]["slug"],
-        "de"
-    );
 
-    let renamed = app
-        .write(
-            Method::PUT,
-            &path,
-            &jane,
-            &json!({ "version": 1, "slug": "german", "document": document("Rhemon", "Draft.") }),
-        )
-        .await;
-    assert_eq!(renamed.status, StatusCode::OK, "{}", renamed.body);
+    for (version, change, code) in [
+        (1, json!({}), "slug_required"),
+        (2, json!({ "slug": "de" }), "language_required"),
+        (3, json!({ "language": "und" }), "language_required"),
+    ] {
+        let mut body = json!({ "version": version, "document": document("Rhemon", "Draft.") });
+        body.as_object_mut()
+            .unwrap()
+            .extend(change.as_object().unwrap().clone());
+        let saved = app.write(Method::PUT, &path, &jane, &body).await;
+        assert_eq!(saved.status, StatusCode::OK, "{}", saved.body);
+        let rejected = app
+            .write(
+                Method::POST,
+                &format!("{path}/publish"),
+                &jane,
+                &json!({ "version": version + 1, "summary": "" }),
+            )
+            .await;
+        assert_eq!(rejected.status, StatusCode::BAD_REQUEST, "{change}");
+        assert_eq!(rejected.error_code(), code, "{change}");
+        rejected.assert_not_stored();
+    }
+    assert_eq!(app.revision_count().await, 0);
+
+    let completed = json!({
+        "version": 4,
+        "language": "de",
+        "document": document("Rhemon", "Draft.")
+    });
+    let saved = app.write(Method::PUT, &path, &jane, &completed).await;
+    assert_eq!(saved.status, StatusCode::OK, "{}", saved.body);
     let published = app
         .write(
             Method::POST,
-            &publish,
+            &format!("{path}/publish"),
             &jane,
-            &json!({ "version": 2, "summary": "" }),
+            &json!({ "version": 5, "summary": "" }),
         )
         .await;
     assert_eq!(published.status, StatusCode::CREATED, "{}", published.body);
-    assert_eq!(published.body["slug"], "german");
+    assert_eq!(published.body["slug"], "de");
+    assert_eq!(published.body["language"], "de");
 }

@@ -13,6 +13,7 @@ use sha2::{Digest, Sha256};
 use crate::error::ApiError;
 
 const PUBLIC_CACHE_CONTROL: HeaderValue = HeaderValue::from_static("public, max-age=60");
+const REVALIDATED_CACHE_CONTROL: HeaderValue = HeaderValue::from_static("public, no-cache");
 const JSON_CONTENT_TYPE: HeaderValue = HeaderValue::from_static("application/json");
 const HEX_DIGITS: &[u8; 16] = b"0123456789abcdef";
 
@@ -20,11 +21,26 @@ pub(crate) fn respond_with_public_json(
     request_headers: &HeaderMap,
     value: &impl Serialize,
 ) -> Result<Response, ApiError> {
+    respond_with_json(request_headers, value, PUBLIC_CACHE_CONTROL)
+}
+
+pub(crate) fn respond_with_revalidated_json(
+    request_headers: &HeaderMap,
+    value: &impl Serialize,
+) -> Result<Response, ApiError> {
+    respond_with_json(request_headers, value, REVALIDATED_CACHE_CONTROL)
+}
+
+fn respond_with_json(
+    request_headers: &HeaderMap,
+    value: &impl Serialize,
+    cache_control: HeaderValue,
+) -> Result<Response, ApiError> {
     let body = serde_json::to_vec(value).map_err(ApiError::internal)?;
     let entity_tag = entity_tag(&body);
     let not_modified = matches_any_entity_tag(request_headers, &entity_tag);
     let entity_tag = HeaderValue::try_from(entity_tag).map_err(ApiError::internal)?;
-    let headers = [(CACHE_CONTROL, PUBLIC_CACHE_CONTROL), (ETAG, entity_tag)];
+    let headers = [(CACHE_CONTROL, cache_control), (ETAG, entity_tag)];
 
     if not_modified {
         return Ok((StatusCode::NOT_MODIFIED, headers).into_response());

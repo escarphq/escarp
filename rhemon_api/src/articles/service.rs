@@ -9,8 +9,9 @@ use super::{
     ArticleSummary, ArticleTitle, ArticleTitleError, PageSize, Publication, PublishedRevision,
     PublishingAllowanceError, PublishingLimitExceeded, PublishingLimits, RandomArticle, RevisionId,
     RevisionMetadata, RevisionPage, RevisionSummary,
+    addresses::claim_address,
     limits::reserve_publication,
-    repository::{self, InsertArticleError, NewRevision},
+    repository::{self, NewRevision},
 };
 use crate::{
     accounts::IdentityId,
@@ -27,6 +28,8 @@ pub struct StoredDocumentError {
 
 #[derive(Debug, thiserror::Error)]
 pub enum CreateArticleError {
+    #[error("a new article needs a language")]
+    LanguageRequired,
     #[error("slug is already taken")]
     SlugTaken,
     #[error(transparent)]
@@ -152,6 +155,9 @@ pub(crate) async fn create_article_in_transaction(
     summary: &RevisionSummary,
     limits: &PublishingLimits,
 ) -> Result<PublishedRevision, CreateArticleError> {
+    if language == ContentLanguage::UNDETERMINED {
+        return Err(CreateArticleError::LanguageRequired);
+    }
     document
         .check_unknown_content(None)
         .and_then(|()| document.check_canvas_heights(None))
@@ -177,11 +183,10 @@ pub(crate) async fn create_article_in_transaction(
         &title,
         revision_id,
     )
-    .await
-    .map_err(|error| match error {
-        InsertArticleError::SlugTaken => CreateArticleError::SlugTaken,
-        InsertArticleError::Database(error) => CreateArticleError::Database(error),
-    })?;
+    .await?;
+    if !claim_address(&mut *transaction, article_id, language, slug.as_str()).await? {
+        return Err(CreateArticleError::SlugTaken);
+    }
     repository::insert_revision(
         &mut *transaction,
         &NewRevision {
@@ -371,6 +376,8 @@ pub async fn list_revisions(
         rows.into_iter().map(RevisionMetadata::from).collect();
     let next_cursor = truncate_to_page(&mut revisions, page_size).map(|revision| revision.id);
     Ok(RevisionPage {
+        article_id: head.id,
+        slug: head.slug,
         head_revision_id: head.head_revision_id,
         language: ContentLanguage::from_stored(&head.language),
         title: head.title,
