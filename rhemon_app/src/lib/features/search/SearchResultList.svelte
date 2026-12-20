@@ -2,7 +2,7 @@
 <script lang="ts">
 	import { resolve } from '$app/paths';
 	import { formatRevisionDate, formatRevisionTimestamp } from '#lib/features/articles/format.ts';
-	import { ARTICLE_LANGUAGE } from '#lib/features/articles/language.ts';
+	import { getContentDirection } from '#lib/features/documents/content-language.ts';
 	import InlineMessage from '#lib/i18n/InlineMessage.svelte';
 	import { m } from '#lib/paraglide/messages.js';
 	import type { ArticleSearchResult } from './api.ts';
@@ -15,13 +15,14 @@
 </script>
 
 <ol>
-	{#each results as { id, slug, title, updatedAt, excerpt } (id)}
+	{#each results as { id, slug, language, title, updatedAt, excerpt } (id)}
+		{@const direction = getContentDirection(language)}
 		<li>
-			<h3>
-				<a href={resolve('/articles/[slug]', { slug })} lang={ARTICLE_LANGUAGE}>{title}</a>
+			<h3 lang={language} dir={direction}>
+				<a href={resolve('/articles/[slug]', { slug })}>{title}</a>
 			</h3>
 			{#if excerpt.length > 0}
-				<p class="excerpt" lang={ARTICLE_LANGUAGE}>
+				<p class="excerpt" lang={language} dir={direction}>
 					{#each excerpt as { text, match }, index (index)}
 						{#if match}<mark>{text}</mark>{:else}{text}{/if}
 					{/each}

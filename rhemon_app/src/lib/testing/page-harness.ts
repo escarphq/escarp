@@ -75,6 +75,7 @@ export function createArticle(document: ArticleDocument): PublishedArticle {
 	return {
 		id: '0198f2d0-0000-7000-8000-000000000010',
 		slug: 'overhanging-shapes',
+		language: 'en',
 		title: 'Overhanging shapes',
 		revision: {
 			id: '0198f2d0-0000-7000-8000-000000000020',

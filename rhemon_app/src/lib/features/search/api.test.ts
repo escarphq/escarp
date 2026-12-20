@@ -6,6 +6,7 @@ import { searchArticles } from './api.ts';
 const ARTICLE = {
 	id: '01a28e00-0000-7000-8000-000000000001',
 	slug: 'granite',
+	language: 'de',
 	title: 'Granite',
 	updated_at: '2026-12-18T10:00:00Z',
 	excerpt: [
@@ -44,6 +45,7 @@ describe('searchArticles', () => {
 					{
 						id: ARTICLE.id,
 						slug: 'granite',
+						language: 'de',
 						title: 'Granite',
 						updatedAt: '2026-12-18T10:00:00Z',
 						excerpt: ARTICLE.excerpt
@@ -62,6 +64,12 @@ describe('searchArticles', () => {
 		expect(
 			await search(respondWith(200, { articles: [{ ...ARTICLE, excerpt: [] }], next_cursor: null }))
 		).toMatchObject({ ok: true, page: { articles: [{ excerpt: [] }] } });
+	});
+
+	it.each(['und', undefined])('claims no language for %j', async (language) => {
+		const fetch = respondWith(200, { articles: [{ ...ARTICLE, language }], next_cursor: null });
+
+		expect(await search(fetch)).toMatchObject({ ok: true, page: { articles: [{ language: '' }] } });
 	});
 
 	it.each([

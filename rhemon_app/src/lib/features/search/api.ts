@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 
 import { isRecord, loadPublicApiJson, type ApiFailure, type ApiFetch } from '#lib/api/client.ts';
+import { readContentLanguage } from '#lib/features/documents/content-language.ts';
 import { readEntries, readNextCursor, readSlug } from '#lib/features/articles/api.ts';
 
 export const MAX_SEARCH_LENGTH = 200;
@@ -16,6 +17,7 @@ export interface ExcerptSegment {
 export interface ArticleSearchResult {
 	id: string;
 	slug: string;
+	language: string;
 	title: string;
 	updatedAt: string;
 	excerpt: ExcerptSegment[];
@@ -86,7 +88,7 @@ function readSearchResult(value: unknown): ArticleSearchResult | null {
 		return null;
 	}
 	if (slug === null || excerpt === null) return null;
-	return { id, slug, title, updatedAt, excerpt };
+	return { id, slug, language: readContentLanguage(value.language), title, updatedAt, excerpt };
 }
 
 function readExcerptSegment(value: unknown): ExcerptSegment | null {

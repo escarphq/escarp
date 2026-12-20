@@ -29,6 +29,7 @@ const GRANITE = granite as unknown as ArticleDocument;
 const ARTICLE: PublishedArticle = {
 	id: 'article-1',
 	slug: 'granite',
+	language: 'en',
 	title: 'Granite',
 	revision: {
 		id: 'revision-1',

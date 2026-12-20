@@ -1,12 +1,12 @@
 <!-- SPDX-License-Identifier: AGPL-3.0-only -->
 <script lang="ts">
 	import { resolve } from '$app/paths';
+	import { getContentDirection } from '#lib/features/documents/content-language.ts';
 	import ProfileLink from '#lib/features/profiles/ProfileLink.svelte';
 	import InlineMessage from '#lib/i18n/InlineMessage.svelte';
 	import { m } from '#lib/paraglide/messages.js';
 	import type { ArticleListEntry } from './api.ts';
 	import { formatRevisionDate, formatRevisionTimestamp } from './format.ts';
-	import { ARTICLE_LANGUAGE } from './language.ts';
 
 	interface Props {
 		articles: ArticleListEntry[];
@@ -30,11 +30,13 @@
 
 <ol class="article-list">
 	{#each articles as article (article.id)}
+		{@const direction = getContentDirection(article.language)}
 		<li>
 			<a
 				class="title"
 				href={resolve('/articles/[slug]', { slug: article.slug })}
-				lang={ARTICLE_LANGUAGE}
+				lang={article.language}
+				dir={direction}
 			>
 				{article.title}
 			</a>
@@ -53,7 +55,7 @@
 				</InlineMessage>
 			</p>
 			{#if article.revision.summary}
-				<p class="summary" lang={ARTICLE_LANGUAGE}>{article.revision.summary}</p>
+				<p class="summary" lang={article.language} dir={direction}>{article.revision.summary}</p>
 			{/if}
 		</li>
 	{/each}
@@ -74,7 +76,7 @@
 	}
 
 	.title {
-		justify-self: start;
+		justify-self: self-start;
 		color: var(--color-text);
 		font-weight: var(--font-weight-medium);
 		text-decoration: none;
