@@ -74,7 +74,11 @@
 
 	.topic {
 		display: grid;
+		grid-template-columns: minmax(0, 1fr);
 		gap: var(--space-2);
+		overflow-wrap: anywhere;
+		hyphens: auto;
+		hyphenate-limit-chars: 12 4 4;
 	}
 
 	h2 {
