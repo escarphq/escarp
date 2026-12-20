@@ -64,6 +64,7 @@
 <style>
 	.theme-selector {
 		display: inline-flex;
+		flex-wrap: wrap;
 		gap: var(--space-1);
 		min-inline-size: 0;
 		margin: 0;
