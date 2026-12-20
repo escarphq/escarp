@@ -1,12 +1,19 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 
 import type { DraftMetadata } from '#lib/features/drafts/api.ts';
-import { articleKey, draftKey, readNewArticleKey, type LocalDraft } from './local-drafts.ts';
+import {
+	articleKey,
+	draftKey,
+	PROFILE_KEY,
+	readNewArticleKey,
+	type LocalDraft
+} from './local-drafts.ts';
 
 export type DraftLocation =
 	| { kind: 'article'; articleId: string }
 	| { kind: 'draft'; draftId: string }
-	| { kind: 'new'; id: string };
+	| { kind: 'new'; id: string }
+	| { kind: 'profile' };
 
 export interface DraftEntry {
 	key: string;
@@ -17,8 +24,9 @@ export interface DraftEntry {
 }
 
 function describeServerDraft(draft: DraftMetadata): DraftEntry {
-	const { id, articleId, title, updatedAt } = draft;
+	const { id, kind, articleId, title, updatedAt } = draft;
 	const shared = { title, updatedAt, unsaved: false };
+	if (kind === 'profile') return { ...shared, key: PROFILE_KEY, location: { kind } };
 	return articleId === null
 		? { ...shared, key: draftKey(id), location: { kind: 'draft', draftId: id } }
 		: { ...shared, key: articleKey(articleId), location: { kind: 'article', articleId } };
@@ -33,6 +41,7 @@ function describeLocalDraft(local: LocalDraft): DraftEntry[] {
 	if (target.kind === 'article') {
 		return [{ ...shared, location: { kind: 'article', articleId: target.articleId } }];
 	}
+	if (target.kind === 'profile') return [{ ...shared, location: { kind: 'profile' } }];
 	if (newId !== undefined) return [{ ...shared, location: { kind: 'new', id: newId } }];
 	return draft ? [{ ...shared, location: { kind: 'draft', draftId: draft.id } }] : [];
 }

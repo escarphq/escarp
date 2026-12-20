@@ -96,13 +96,13 @@ function describeReadyCondition(media: LibraryMedia): MediaCondition {
 		return {
 			label: 'Released',
 			detail:
-				'Only you can see this image. It becomes public when you publish an article that uses it.',
+				'Only you can see this image. It becomes public when you publish a page that uses it.',
 			tone: 'ready'
 		};
 	}
 	return {
 		label: 'Private',
-		detail: 'Only you can see this image. Release it before you publish an article that uses it.',
+		detail: 'Only you can see this image. Release it before you publish a page that uses it.',
 		tone: 'neutral'
 	};
 }

@@ -6,7 +6,9 @@ import { DOCUMENT_SCHEMA_VERSION } from '#lib/features/documents/schema.ts';
 const CANVAS = { width: 1200, height: 800 } as const;
 const TITLE_FRAME = { x: 64, y: 64, width: 720, height: 72, z: 0 } as const;
 
-export function createNewDocument(createId: () => NodeId): ArticleDocument {
+export type DocumentType = 'article' | 'profile';
+
+export function createNewDocument(createId: () => NodeId, type: DocumentType): ArticleDocument {
 	const root = createId();
 	const heading = createId();
 	return {
@@ -14,7 +16,7 @@ export function createNewDocument(createId: () => NodeId): ArticleDocument {
 		root,
 		nodes: {
 			[root]: {
-				type: 'article',
+				type,
 				children: [heading],
 				layouts: { wide: { mode: 'free', ...CANVAS } }
 			},

@@ -8,6 +8,7 @@
 	import type { Account } from '#lib/features/auth/api.ts';
 	import { generateUuidV7 } from '#lib/features/documents/ids.ts';
 	import { draftApi, type DraftMetadata, type DraftTarget } from '#lib/features/drafts/api.ts';
+	import { ownProfileDocumentApi } from '#lib/features/profiles/own-document.ts';
 	import { TabLease } from './drafts/document-lease.ts';
 	import { localDrafts } from './drafts/local-drafts.ts';
 	import { describeFailure } from './drafts/messages.ts';
@@ -56,16 +57,21 @@
 		opened = undefined;
 		const services: OpenServices = {
 			api: draftApi,
+			profileDocuments: ownProfileDocumentApi,
 			local: localDrafts,
 			lease: new TabLease(),
 			writer: generateUuidV7(),
-			createDocument: () => createNewDocument(generateUuidV7)
+			createDocument: (type) => createNewDocument(generateUuidV7, type)
 		};
 		const result = await openDocument(documentTarget, services, takeOver);
 		if (unmounted || result.kind !== 'ready') services.lease.release();
 		if (unmounted) return;
 		if (result.kind === 'belongs-to-article') {
 			await goto(resolve('/studio/[slug]', { slug: result.articleId }), { replace: true });
+			return;
+		}
+		if (result.kind === 'belongs-to-profile') {
+			await goto(resolve('/studio/drafts/profile'), { replace: true });
 			return;
 		}
 		opened = { result, services };
@@ -77,7 +83,7 @@
 				replace: true,
 				shallow: true
 			});
-		} else if (target.kind !== 'article') {
+		} else if (draftTarget.kind === 'article' && target.kind !== 'article') {
 			void goto(resolve('/studio/[slug]', { slug: draftTarget.articleId }), {
 				replace: true
 			});

@@ -21,8 +21,8 @@ import {
 	FakeLeases,
 	FakeLocalDrafts
 } from './fake-services.ts';
-import { articleKey, draftKey, newArticleKey } from './local-drafts.ts';
-import { createNewDocument } from './new-document.ts';
+import { articleKey, draftKey, newArticleKey, PROFILE_KEY } from './local-drafts.ts';
+import { createNewDocument, type DocumentType } from './new-document.ts';
 import { openDocument, type StudioTarget } from './open-document.ts';
 
 const GRANITE = granite as unknown as ArticleDocument;
@@ -41,6 +41,7 @@ const ARTICLE: PublishedArticle = {
 };
 const ARTICLE_TARGET: StudioTarget = { kind: 'article', article: ARTICLE };
 const KEY = articleKey(ARTICLE.id);
+const PROFILE_TARGET: StudioTarget = { kind: 'profile' };
 
 let server: FakeDraftServer;
 let local: FakeLocalDrafts;
@@ -61,10 +62,11 @@ function readHeading(document: ArticleDocument): string {
 async function openWith(target: StudioTarget, takeOver: boolean) {
 	const services = {
 		api: server,
+		profileDocuments: server.profileDocuments,
 		local,
 		lease: leases.open(),
 		writer: `writer-${++writers}`,
-		createDocument: () => createNewDocument(() => `node-${++ids}`)
+		createDocument: (type: DocumentType) => createNewDocument(() => `node-${++ids}`, type)
 	};
 	const result = await openDocument(target, services, takeOver);
 	if (result.kind !== 'ready') services.lease.release();
@@ -655,7 +657,7 @@ describe('publishing', () => {
 		const outcome = await sync.publish('Rename');
 		expect(outcome).toMatchObject({
 			kind: 'published',
-			article: { revision: { summary: 'Rename' } }
+			publication: { article: { revision: { summary: 'Rename' } } }
 		});
 		expect(readHeading(server.published[0])).toBe('Final');
 		expect(sync.unsaved).toBe(false);
@@ -669,7 +671,7 @@ describe('publishing', () => {
 		sync.setSlug('basalt');
 		expect(await sync.publish('')).toMatchObject({
 			kind: 'published',
-			article: { slug: 'basalt' }
+			publication: { article: { slug: 'basalt' } }
 		});
 	});
 
@@ -724,5 +726,160 @@ describe('publishing', () => {
 		expect((await sync.publish('')).kind).toBe('unsaved');
 		expect(sync.pause?.kind).toBe('conflict');
 		expect(server.published).toHaveLength(0);
+	});
+});
+
+describe('profile pages', () => {
+	function publishProfile(revisionId: string, language = 'de') {
+		const document = createNewDocument(() => `node-${++ids}`, 'profile');
+		server.profile = {
+			revisionId,
+			publishedAt: '2026-12-18T09:00:00Z',
+			language,
+			visibility: 'private',
+			document
+		};
+		return document;
+	}
+
+	it('starts with an empty profile document without a language', async () => {
+		const { sync, store, rename } = await open(PROFILE_TARGET);
+		expect(store.committedDocument.nodes[store.committedDocument.root].type).toBe('profile');
+		rename('About me');
+		await elapse(SAVE_DELAY_MS);
+		expect(server.only().draft).toMatchObject({
+			kind: 'profile',
+			articleId: null,
+			baseRevisionId: null,
+			slug: null,
+			language: 'und'
+		});
+		expect(sync.status.kind).toBe('saved');
+	});
+
+	it('continues the published page, even while it is private', async () => {
+		const document = publishProfile('profile-1');
+		const { sync, store } = await open(PROFILE_TARGET);
+		expect(store.committedDocument).toEqual(document);
+		expect(sync.target).toEqual({ kind: 'profile', baseRevisionId: 'profile-1', language: 'de' });
+	});
+
+	it('saves a new language without any other change', async () => {
+		publishProfile('profile-1');
+		const { sync } = await open(PROFILE_TARGET);
+		sync.setLanguage('en');
+		await elapse(SAVE_DELAY_MS);
+		expect(server.only().draft).toMatchObject({ language: 'en', baseRevisionId: 'profile-1' });
+	});
+
+	it('creates no draft when the language was changed back', async () => {
+		publishProfile('profile-1');
+		const { sync } = await open(PROFILE_TARGET);
+		sync.setLanguage('en');
+		sync.setLanguage('de');
+		await elapse(60_000);
+		expect(server.count('create')).toBe(0);
+		expect(sync.status.kind).toBe('unchanged');
+	});
+
+	it('restores an unsaved language from the browser', async () => {
+		publishProfile('profile-1');
+		const first = await open(PROFILE_TARGET);
+		server.online = false;
+		first.sync.setLanguage('en');
+		await elapse(LOCAL_SAVE_DELAY_MS);
+		await close(first);
+		expect(local.find(ADA.id, PROFILE_KEY)?.pending?.target).toMatchObject({ language: 'en' });
+
+		server.online = true;
+		const { sync } = await open(PROFILE_TARGET);
+		expect(sync.target).toMatchObject({ language: 'en' });
+		await elapse(SAVE_DELAY_MS);
+		expect(server.only().draft.language).toBe('en');
+	});
+
+	it('reopens the same draft instead of creating a second one', async () => {
+		const first = await open(PROFILE_TARGET);
+		first.rename('One');
+		await elapse(SAVE_DELAY_MS);
+		await close(first);
+		const { store, rename } = await open(PROFILE_TARGET);
+		expect(readHeading(store.committedDocument)).toBe('One');
+		rename('Two');
+		await elapse(SAVE_DELAY_MS);
+		expect(readHeading(server.only().document)).toBe('Two');
+	});
+
+	it('recognizes its own profile draft when only the response was lost', async () => {
+		const { sync, rename } = await open(PROFILE_TARGET);
+		server.interrupt('create', 'lost-response');
+		rename('One');
+		await elapse(SAVE_DELAY_MS + RETRY_DELAYS_MS[0]);
+		expect(sync.status.kind).toBe('saved');
+		expect(server.drafts.size).toBe(1);
+	});
+
+	it('keeps new articles apart from the profile draft', async () => {
+		const profile = await open(PROFILE_TARGET);
+		profile.rename('About me');
+		await elapse(SAVE_DELAY_MS);
+		const { sync, rename } = await open({ kind: 'new', id: 'n1' });
+		server.interrupt('create', 'lost-request');
+		rename('Basalt');
+		await elapse(SAVE_DELAY_MS + RETRY_DELAYS_MS[0] + RETRY_DELAYS_MS[1]);
+		expect(sync.status.kind).toBe('saved');
+		expect(Array.from(server.drafts.values(), ({ draft }) => draft.kind)).toEqual([
+			'profile',
+			'article'
+		]);
+	});
+
+	it('publishes with the language and removes the local copy', async () => {
+		const { sync, rename } = await open(PROFILE_TARGET);
+		rename('About me');
+		sync.setLanguage('en');
+		expect(await sync.publish('')).toMatchObject({
+			kind: 'published',
+			publication: { kind: 'profile', profile: { language: 'en', visibility: 'public' } }
+		});
+		expect(local.records.size).toBe(0);
+	});
+
+	it('replaces a page published elsewhere only after a decision', async () => {
+		publishProfile('profile-1');
+		const { sync, rename } = await open(PROFILE_TARGET);
+		rename('Mine');
+		publishProfile('profile-2');
+		expect(await sync.publish('')).toEqual({ kind: 'outdated', headRevisionId: 'profile-2' });
+		sync.moveToRevision('profile-2');
+		expect((await sync.publish('')).kind).toBe('published');
+		expect(readHeading(server.published[0])).toBe('Mine');
+	});
+
+	it('keeps changes when the draft was published elsewhere', async () => {
+		const { sync, rename } = await open(PROFILE_TARGET);
+		rename('One');
+		await elapse(SAVE_DELAY_MS);
+		server.publishElsewhere('draft-1');
+		rename('Two');
+		await elapse(SAVE_DELAY_MS);
+		expect(sync.pause?.kind).toBe('published');
+		expect(await sync.saveAsNewDraft()).toBe(true);
+		expect(await sync.publish('')).toMatchObject({ kind: 'outdated' });
+	});
+
+	it('leads links to the draft to the profile page', async () => {
+		const opened = await open(PROFILE_TARGET);
+		opened.rename('One');
+		await elapse(SAVE_DELAY_MS);
+		const target: StudioTarget = { kind: 'draft', draftId: 'draft-1' };
+		expect(await openKind(target)).toBe('belongs-to-profile');
+		server.publishElsewhere('draft-1');
+		expect(await openKind(target)).toBe('belongs-to-profile');
+	});
+
+	it('asks for an account first', async () => {
+		server.account = null;
+		expect(await openKind(PROFILE_TARGET)).toBe('signed-out');
 	});
 });

@@ -81,9 +81,12 @@
 		if (wasAnonymous && unchanged && sync.account !== null && !sync.unsaved) session.reopen();
 	}
 
-	onMount(() => () => {
-		media.dispose();
-		sync.dispose();
+	onMount(() => {
+		void session.profile?.loadHeader();
+		return () => {
+			media.dispose();
+			sync.dispose();
+		};
 	});
 </script>
 

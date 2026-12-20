@@ -11,15 +11,25 @@
 <StudioPage>
 	<header>
 		<h1>Studio</h1>
-		<ActionButton primary onclick={() => void goto(resolve('/studio/drafts/new'))}>
-			New article
-		</ActionButton>
+		<div class="actions">
+			<ActionButton onclick={() => void goto(resolve('/studio/drafts/profile'))}>
+				Edit profile page
+			</ActionButton>
+			<ActionButton primary onclick={() => void goto(resolve('/studio/drafts/new'))}>
+				New article
+			</ActionButton>
+		</div>
 	</header>
 	<DraftList />
 	<OpenArticleForm />
 </StudioPage>
 
 <style>
+	.actions {
+		display: flex;
+		gap: var(--studio-gap-3);
+	}
+
 	header {
 		display: flex;
 		align-items: center;

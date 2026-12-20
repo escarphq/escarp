@@ -40,6 +40,8 @@ const DATABASE_NAME = 'escarp-studio';
 const DATABASE_VERSION = 1;
 const STORE_NAME = 'drafts';
 
+export const PROFILE_KEY = 'profile';
+
 const unloadCopies = new UnloadCopies(() => localStorage);
 
 export function articleKey(articleId: string): string {

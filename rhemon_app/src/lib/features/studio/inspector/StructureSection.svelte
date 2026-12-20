@@ -18,7 +18,7 @@
 	const structure = $derived(describeNodeStructure(editor.document, editor.tree, id));
 
 	function describeLevel(level: number): string {
-		return level === 1 ? 'H1 · Article title' : `H${level} · From section depth`;
+		return level === 1 ? 'H1 · Title' : `H${level} · From section depth`;
 	}
 
 	function listProperties(details: NodeStructure): Property[] {

@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 
-const UNDETERMINED_LANGUAGE = 'und';
+import { UNDETERMINED_LANGUAGE } from './content-languages.ts';
+
 const RIGHT_TO_LEFT_SCRIPTS: ReadonlySet<string> = new Set([
 	'Adlm',
 	'Arab',

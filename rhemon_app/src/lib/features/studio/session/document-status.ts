@@ -7,7 +7,9 @@ import CloudOff from '@lucide/svelte/icons/cloud-off';
 import CloudUpload from '@lucide/svelte/icons/cloud-upload';
 import FilePen from '@lucide/svelte/icons/file-pen';
 import Globe from '@lucide/svelte/icons/globe';
+import Lock from '@lucide/svelte/icons/lock';
 import type { RevisionInfo } from '#lib/features/articles/api.ts';
+import type { OwnProfileDocument } from '#lib/features/profiles/own-document.ts';
 import { formatRevisionTimestamp } from '#lib/features/articles/format.ts';
 import type { SyncStatus, SyncTrouble } from '../drafts/draft-sync.svelte.ts';
 import { describeFailure, describePause } from '../drafts/messages.ts';
@@ -25,6 +27,7 @@ export interface DocumentStatus {
 export interface DocumentStatusContext {
 	status: SyncStatus;
 	revision: RevisionInfo | undefined;
+	profile: { published: OwnProfileDocument | null } | null;
 	canBackUp: boolean;
 }
 
@@ -75,11 +78,31 @@ function describePublished(revision: RevisionInfo | undefined): DocumentStatus {
 	};
 }
 
+function describeProfile(published: OwnProfileDocument | null): DocumentStatus {
+	if (!published) {
+		return {
+			label: 'New profile page',
+			detail: 'Nothing is saved until you make a change.',
+			icon: FilePen,
+			tone: 'neutral'
+		};
+	}
+	const date = formatRevisionTimestamp(published.publishedAt);
+	return published.visibility === 'public'
+		? { label: 'Published', detail: `Published ${date}.`, icon: Globe, tone: 'neutral' }
+		: {
+				label: 'Private',
+				detail: `Published ${date} and made private since. Only you can see this page.`,
+				icon: Lock,
+				tone: 'neutral'
+			};
+}
+
 export function describeDocumentStatus(context: DocumentStatusContext): DocumentStatus {
-	const { status, revision, canBackUp } = context;
+	const { status, revision, profile, canBackUp } = context;
 	switch (status.kind) {
 		case 'unchanged':
-			return describePublished(revision);
+			return profile ? describeProfile(profile.published) : describePublished(revision);
 		case 'pending':
 			return {
 				label: 'Unsaved changes',

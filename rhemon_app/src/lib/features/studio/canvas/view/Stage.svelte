@@ -1,6 +1,8 @@
 <!-- SPDX-License-Identifier: AGPL-3.0-only -->
 <script lang="ts">
 	import ArticleDocument from '#lib/features/reader/ArticleDocument.svelte';
+	import type { PublicProfile } from '#lib/features/profiles/api.ts';
+	import ProfileView from '#lib/features/profiles/ProfileView.svelte';
 	import type { MediaProblemResolver, MediaResolver } from '#lib/features/reader/media.ts';
 	import type { ArtboardTheme } from '../../session/studio-session.svelte.ts';
 	import type { CanvasEditor } from '../canvas-editor.svelte.ts';
@@ -11,9 +13,11 @@
 		resolveMedia: MediaResolver;
 		describeMediaProblem: MediaProblemResolver;
 		theme: ArtboardTheme;
+		language: string | undefined;
+		profile: PublicProfile | undefined;
 	}
 
-	let { editor, resolveMedia, describeMediaProblem, theme }: Props = $props();
+	let { editor, resolveMedia, describeMediaProblem, theme, language, profile }: Props = $props();
 
 	let stage: HTMLDivElement | undefined = $state();
 
@@ -58,7 +62,17 @@
 	style:transform
 	onloadcapture={measure}
 >
-	<ArticleDocument document={editor.document} {resolveMedia} {describeMediaProblem} />
+	{#if editor.readerPreview && profile}
+		<ProfileView
+			{profile}
+			document={editor.document}
+			{language}
+			{resolveMedia}
+			{describeMediaProblem}
+		/>
+	{:else}
+		<ArticleDocument document={editor.document} {language} {resolveMedia} {describeMediaProblem} />
+	{/if}
 </div>
 
 <style>

@@ -20,6 +20,13 @@
 		| { kind: 'failed'; message: string }
 		| { kind: 'ready'; entries: readonly DraftEntry[] };
 
+	const KIND_LABELS: Readonly<Record<DraftLocation['kind'], string>> = {
+		article: 'Published article',
+		draft: 'New article',
+		new: 'New article',
+		profile: 'Profile page'
+	};
+
 	let { onopen }: Props = $props();
 
 	let listing = $state.raw<Listing>({ kind: 'loading' });
@@ -32,6 +39,8 @@
 				return resolve('/studio/drafts/[draft]', { draft: location.draftId });
 			case 'new':
 				return `${resolve('/studio/drafts/new')}?id=${location.id}`;
+			case 'profile':
+				return resolve('/studio/drafts/profile');
 		}
 	}
 
@@ -85,7 +94,7 @@
 					<a class="entry" href={resolveLocation(entry.location)} onclick={() => onopen?.()}>
 						<span class="title">{entry.title || UNTITLED}</span>
 						<span class="meta">
-							{entry.location.kind === 'article' ? 'Published article' : 'New article'} ·
+							{KIND_LABELS[entry.location.kind]} ·
 							{formatRevisionTimestamp(entry.updatedAt)}
 						</span>
 						{#if entry.unsaved}

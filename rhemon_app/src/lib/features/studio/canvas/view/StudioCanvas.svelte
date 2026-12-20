@@ -374,6 +374,8 @@
 			resolveMedia={session.media.store.resolve}
 			describeMediaProblem={session.media.store.describeProblem}
 			theme={session.view.artboardTheme}
+			language={session.language}
+			profile={session.profile?.header}
 		/>
 		{#if !editor.readerPreview}
 			<GuideLayer

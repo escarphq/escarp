@@ -3,10 +3,20 @@
 import { describe, expect, it } from 'vitest';
 import type { DraftMetadata, DraftTarget } from '#lib/features/drafts/api.ts';
 import { mergeDraftEntries } from './draft-entries.ts';
-import { articleKey, newArticleKey, type LocalDraft } from './local-drafts.ts';
+import { articleKey, newArticleKey, PROFILE_KEY, type LocalDraft } from './local-drafts.ts';
 
 function serverDraft(id: string, articleId: string | null, updatedAt: string): DraftMetadata {
-	return { id, version: 1, articleId, baseRevisionId: null, slug: null, title: id, updatedAt };
+	return {
+		id,
+		kind: 'article',
+		version: 1,
+		articleId,
+		baseRevisionId: null,
+		slug: null,
+		language: null,
+		title: id,
+		updatedAt
+	};
 }
 
 function localDraft(key: string, target: DraftTarget): LocalDraft {
@@ -45,6 +55,24 @@ describe('mergeDraftEntries', () => {
 			{ kind: 'new', id: 'n' },
 			{ kind: 'draft', draftId: 'one' }
 		]);
+	});
+
+	it('lists the profile page once and never as an article', () => {
+		const saved: DraftMetadata = {
+			...serverDraft('one', null, '2026-12-18T10:00:00Z'),
+			kind: 'profile',
+			language: 'en'
+		};
+		const unsaved = localDraft(PROFILE_KEY, {
+			kind: 'profile',
+			baseRevisionId: null,
+			language: 'en'
+		});
+		const unsavedEntry = { location: { kind: 'profile' }, unsaved: true };
+
+		expect(mergeDraftEntries([saved], [])).toMatchObject([{ location: { kind: 'profile' } }]);
+		expect(mergeDraftEntries([saved], [unsaved])).toMatchObject([unsavedEntry]);
+		expect(mergeDraftEntries([], [unsaved])).toMatchObject([unsavedEntry]);
 	});
 
 	it('leaves out local records without unsaved changes', () => {

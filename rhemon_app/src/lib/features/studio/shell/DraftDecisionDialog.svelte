@@ -74,7 +74,7 @@
 			part of that revision.
 		</p>
 		<p>
-			Save them as a new draft to continue. Check it against the published article before you
+			Save them as a new draft to continue. Check it against the published version before you
 			publish it.
 		</p>
 	{:else if pause.kind === 'elsewhere'}

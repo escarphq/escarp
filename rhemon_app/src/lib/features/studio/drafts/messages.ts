@@ -83,10 +83,13 @@ const DOCUMENT_PROBLEMS: Readonly<Record<string, string>> = {
 const FAILURES: Readonly<Record<string, string>> = {
 	invalid_slug: 'This address cannot be used.',
 	slug_required: 'Enter an address for the article.',
+	unauthenticated: 'You are signed out. Sign in and try again.',
+	revision_conflict: 'The published page has changed in the meantime. Check it and try again.',
+	invalid_language: 'This language is not supported.',
 	slug_taken: 'Another article already uses this address.',
 	invalid_summary: 'Use at most 500 characters on a single line for the summary.',
 	invalid_base_revision: 'The revision this draft is based on does not belong to the article.',
-	account_changed: 'You switched accounts while the document was opening.'
+	account_changed: 'You are signed in with a different account now.'
 };
 
 const PAYLOAD_TOO_LARGE = 413;

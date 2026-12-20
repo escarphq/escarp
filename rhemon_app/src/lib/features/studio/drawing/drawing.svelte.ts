@@ -105,7 +105,7 @@ const ANGLE_STEP = Math.PI / 4;
 const NUDGE_STEP = 1;
 const NUDGE_LARGE_STEP = 10;
 const PATH_LIMIT_NOTICE = `A drawing can have at most ${MAX_PATH_POINTS} points. Start a new one.`;
-const DOCUMENT_LIMIT_NOTICE = 'This article has reached the limit for drawing points.';
+const DOCUMENT_LIMIT_NOTICE = 'This document has reached the limit for drawing points.';
 
 const NUDGES: Readonly<Record<string, Point>> = {
 	ArrowLeft: { x: -1, y: 0 },

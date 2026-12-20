@@ -51,7 +51,7 @@ export function describeDuplicateBlocker(
 	}
 	const added = ids.reduce((count, id) => count + countCopiedPoints(document, tree, id), 0);
 	return added > 0 && countPathPoints(document) + added > MAX_DOCUMENT_PATH_POINTS
-		? 'This article has reached the limit for drawing points.'
+		? 'This document has reached the limit for drawing points.'
 		: undefined;
 }
 

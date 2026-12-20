@@ -5,34 +5,45 @@ import type { PublishedArticle } from '#lib/features/articles/api.ts';
 import type { Account } from '#lib/features/auth/api.ts';
 import { isSupportedSchema } from '#lib/features/documents/schema.ts';
 import type { ArticleDocument } from '#lib/features/documents/types.ts';
-import type {
-	DraftApi,
-	DraftMetadata,
-	DraftResult,
-	DraftTarget,
-	LoadedDraft
+import { UNDETERMINED_LANGUAGE } from '#lib/features/documents/content-languages.ts';
+import {
+	readDraftTarget,
+	type DraftApi,
+	type DraftMetadata,
+	type DraftResult,
+	type DraftTarget,
+	type LoadedDraft
 } from '#lib/features/drafts/api.ts';
+import type {
+	OwnProfileDocument,
+	OwnProfileDocumentApi
+} from '#lib/features/profiles/own-document.ts';
+import { isSameBinding } from './draft-binding.ts';
 import type { DocumentLease } from './document-lease.ts';
 import type { SyncPause, SyncStart } from './draft-sync.svelte.ts';
-import { hasCode, hasStatus, isUnsupported, readDetail } from './failures.ts';
+import { ACCOUNT_CHANGED, hasCode, hasStatus, isUnsupported, readDetail } from './failures.ts';
 import {
 	articleKey,
 	draftKey,
 	newArticleKey,
+	PROFILE_KEY,
 	type LocalDraft,
 	type LocalDrafts,
 	type PendingChanges,
 	type SaveAttempt
 } from './local-drafts.ts';
+import type { DocumentType } from './new-document.ts';
 import { isSameDocument } from './same-document.ts';
 
 export type StudioTarget =
 	| { kind: 'article'; article: PublishedArticle }
 	| { kind: 'draft'; draftId: string }
-	| { kind: 'new'; id: string };
+	| { kind: 'new'; id: string }
+	| { kind: 'profile' };
 
 export interface StudioOpening {
 	article: PublishedArticle | null;
+	profile: OwnProfileDocument | null;
 	document: ArticleDocument;
 	start: SyncStart;
 }
@@ -44,27 +55,22 @@ export type OpenResult =
 	| { kind: 'unsupported'; pending: ArticleDocument | null }
 	| { kind: 'missing' }
 	| { kind: 'belongs-to-article'; articleId: string }
+	| { kind: 'belongs-to-profile' }
 	| { kind: 'failed'; failure: ApiFailure };
 
 export interface OpenServices {
 	api: DraftApi;
+	profileDocuments: OwnProfileDocumentApi;
 	local: LocalDrafts;
 	lease: DocumentLease;
 	writer: string;
-	createDocument: () => ArticleDocument;
+	createDocument: (type: DocumentType) => ArticleDocument;
 }
 
 type Recovery =
 	| { kind: 'server' }
 	| { kind: 'restore'; draft: DraftMetadata | null; attempt: SaveAttempt | null }
 	| { kind: 'conflict'; draft: DraftMetadata };
-
-const ACCOUNT_CHANGED: ApiFailure = {
-	kind: 'error',
-	status: 409,
-	code: 'account_changed',
-	retryAfterSeconds: null
-};
 
 export function decideRecovery(
 	pending: PendingChanges | null,
@@ -73,7 +79,7 @@ export function decideRecovery(
 	if (!pending) return { kind: 'server' };
 	if (!server) return { kind: 'restore', draft: null, attempt: pending.attempt };
 	const { draft, document } = server;
-	if (isSameDocument(pending.document, document) && isSameTarget(pending.target, draft)) {
+	if (isSameDocument(pending.document, document) && isSameBinding(pending.target, draft)) {
 		return { kind: 'server' };
 	}
 	if (pending.draft?.id === draft.id && pending.draft.version === draft.version) {
@@ -89,12 +95,6 @@ export function decideRecovery(
 	return followsAttempt ? { kind: 'restore', draft, attempt: null } : { kind: 'conflict', draft };
 }
 
-function isSameTarget(target: DraftTarget, draft: DraftMetadata): boolean {
-	return target.kind === 'article'
-		? target.baseRevisionId === draft.baseRevisionId
-		: target.slug === draft.slug;
-}
-
 function documentKey(target: StudioTarget): string {
 	switch (target.kind) {
 		case 'article':
@@ -103,23 +103,35 @@ function documentKey(target: StudioTarget): string {
 			return draftKey(target.draftId);
 		case 'new':
 			return newArticleKey(target.id);
+		case 'profile':
+			return PROFILE_KEY;
 	}
 }
 
-function readDraftTarget(draft: DraftMetadata): DraftTarget {
-	return draft.articleId !== null && draft.baseRevisionId !== null
-		? { kind: 'article', articleId: draft.articleId, baseRevisionId: draft.baseRevisionId }
-		: { kind: 'new', slug: draft.slug };
-}
-
-function initialTarget(target: StudioTarget): DraftTarget {
-	return target.kind === 'article'
-		? {
+function initialTarget(target: StudioTarget, profile: OwnProfileDocument | null): DraftTarget {
+	switch (target.kind) {
+		case 'article':
+			return {
 				kind: 'article',
 				articleId: target.article.id,
 				baseRevisionId: target.article.revision.id
-			}
-		: { kind: 'new', slug: null };
+			};
+		case 'profile':
+			return {
+				kind: 'profile',
+				baseRevisionId: profile?.revisionId ?? null,
+				language: profile?.language ?? UNDETERMINED_LANGUAGE
+			};
+		default:
+			return { kind: 'new', slug: null };
+	}
+}
+
+async function loadProfileDocument(
+	services: OpenServices,
+	target: StudioTarget
+): Promise<DraftResult<OwnProfileDocument | null>> {
+	return target.kind === 'profile' ? services.profileDocuments.load() : { ok: true, value: null };
 }
 
 async function loadServerDraft(
@@ -128,8 +140,10 @@ async function loadServerDraft(
 	pending: PendingChanges | null
 ): Promise<DraftResult<LoadedDraft> | null> {
 	if (target.kind === 'draft') return api.load(target.draftId);
-	if (target.kind === 'article') {
-		const listed = await api.list(target.article.id);
+	if (target.kind === 'article' || target.kind === 'profile') {
+		const listed = await api.list(
+			target.kind === 'article' ? { articleId: target.article.id } : { kind: 'profile' }
+		);
 		if (!listed.ok) return listed;
 		const [existing] = listed.value;
 		if (existing) return api.load(existing.id);
@@ -169,7 +183,10 @@ async function openForAccount(
 	const { api } = services;
 	const { record, stored } = await claimLocalDraft(services, account, key);
 	const pending = record?.pending ?? null;
-	const loaded = await loadServerDraft(api, target, pending);
+	const [loaded, published] = await Promise.all([
+		loadServerDraft(api, target, pending),
+		loadProfileDocument(services, target)
+	]);
 
 	const confirmed = await api.loadCredentials();
 	if (confirmed.kind === 'failed') return { kind: 'failed', failure: confirmed.failure };
@@ -177,7 +194,10 @@ async function openForAccount(
 		return { kind: 'failed', failure: ACCOUNT_CHANGED };
 	}
 
+	if (!published.ok) return { kind: 'failed', failure: published.failure };
+
 	const article = target.kind === 'article' ? target.article : null;
+	const profile = published.value;
 	const base = { account, key, stored, diagnostics: [], pause: null } as const;
 	const openPending = (
 		changes: PendingChanges,
@@ -188,6 +208,7 @@ async function openForAccount(
 		kind: 'ready',
 		opening: {
 			article,
+			profile,
 			document: changes.document,
 			start: {
 				...base,
@@ -214,6 +235,9 @@ async function openForAccount(
 		if (lost.kind === 'published' && lost.articleId !== undefined) {
 			return { kind: 'belongs-to-article', articleId: lost.articleId };
 		}
+		if (lost.kind === 'published' && target.kind === 'draft') {
+			return { kind: 'belongs-to-profile' };
+		}
 		return { kind: 'missing' };
 	}
 
@@ -223,6 +247,12 @@ async function openForAccount(
 	}
 	if (server && target.kind === 'draft' && server.draft.articleId !== null) {
 		return { kind: 'belongs-to-article', articleId: server.draft.articleId };
+	}
+	if (target.kind === 'draft' && server?.draft.kind === 'profile') {
+		return { kind: 'belongs-to-profile' };
+	}
+	if (!server && !pending && profile && !isSupportedSchema(profile.document)) {
+		return { kind: 'unsupported', pending: null };
 	}
 	const recovery = decideRecovery(pending, server);
 	if (pending && recovery.kind === 'restore') {
@@ -235,10 +265,15 @@ async function openForAccount(
 		kind: 'ready',
 		opening: {
 			article,
-			document: server?.document ?? article?.document ?? services.createDocument(),
+			profile,
+			document:
+				server?.document ??
+				article?.document ??
+				profile?.document ??
+				services.createDocument(target.kind === 'profile' ? 'profile' : 'article'),
 			start: {
 				...base,
-				target: server ? readDraftTarget(server.draft) : initialTarget(target),
+				target: server ? readDraftTarget(server.draft) : initialTarget(target, profile),
 				draft: server?.draft ?? null,
 				diagnostics: server?.diagnostics ?? [],
 				unsaved: false,
@@ -260,17 +295,18 @@ export async function openDocument(
 	if (lookup.kind === 'failed') return { kind: 'failed', failure: lookup.failure };
 	const key = documentKey(target);
 	if (lookup.kind === 'signed-out') {
-		if (target.kind === 'draft') return { kind: 'signed-out' };
+		if (target.kind === 'draft' || target.kind === 'profile') return { kind: 'signed-out' };
 		const article = target.kind === 'article' ? target.article : null;
 		return {
 			kind: 'ready',
 			opening: {
 				article,
-				document: article?.document ?? services.createDocument(),
+				profile: null,
+				document: article?.document ?? services.createDocument('article'),
 				start: {
 					account: null,
 					key,
-					target: initialTarget(target),
+					target: initialTarget(target, null),
 					draft: null,
 					diagnostics: [],
 					unsaved: false,

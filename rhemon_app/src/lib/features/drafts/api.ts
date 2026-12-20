@@ -18,14 +18,23 @@ import {
 	isUnauthenticated,
 	type Account
 } from '#lib/features/auth/api.ts';
+import { UNDETERMINED_LANGUAGE } from '#lib/features/documents/content-languages.ts';
 import type { ArticleDocument } from '#lib/features/documents/types.ts';
+import {
+	readOwnProfileDocument,
+	type OwnProfileDocument
+} from '#lib/features/profiles/own-document.ts';
+
+export type DraftKind = 'article' | 'profile';
 
 export interface DraftMetadata {
 	id: string;
+	kind: DraftKind;
 	version: number;
 	articleId: string | null;
 	baseRevisionId: string | null;
 	slug: string | null;
+	language: string | null;
 	title: string;
 	updatedAt: string;
 }
@@ -46,7 +55,15 @@ export interface LoadedDraft extends SavedDraft {
 
 export type DraftTarget =
 	| { kind: 'new'; slug: string | null }
-	| { kind: 'article'; articleId: string; baseRevisionId: string };
+	| { kind: 'article'; articleId: string; baseRevisionId: string }
+	| { kind: 'profile'; baseRevisionId: string | null; language: string };
+
+export type DraftFilter = { articleId: string } | { kind: DraftKind };
+
+export type PublicationRequest = { kind: 'article'; summary: string } | { kind: 'profile' };
+
+export type Publication =
+	{ kind: 'article'; article: PublishedArticle } | { kind: 'profile'; profile: OwnProfileDocument };
 
 export interface Credentials {
 	account: Account;
@@ -62,7 +79,7 @@ export type DraftResult<T> = ApiOutcome<T>;
 
 export interface DraftApi {
 	loadCredentials: () => Promise<CredentialsLookup>;
-	list: (articleId?: string) => Promise<DraftResult<DraftMetadata[]>>;
+	list: (filter?: DraftFilter) => Promise<DraftResult<DraftMetadata[]>>;
 	load: (id: string) => Promise<DraftResult<LoadedDraft>>;
 	create: (
 		csrfToken: string,
@@ -78,8 +95,8 @@ export interface DraftApi {
 	publish: (
 		csrfToken: string,
 		draft: Pick<DraftMetadata, 'id' | 'version'>,
-		summary: string
-	) => Promise<DraftResult<PublishedArticle>>;
+		request: PublicationRequest
+	) => Promise<DraftResult<Publication>>;
 }
 
 const REQUEST_TIMEOUT_MS = 30_000;
@@ -98,16 +115,18 @@ function readNullableString(value: unknown): string | null | undefined {
 
 function readMetadata(value: unknown): DraftMetadata | null {
 	if (!isRecord(value)) return null;
-	const { id, version, title, updated_at: updatedAt } = value;
+	const { id, kind, version, title, updated_at: updatedAt } = value;
 	const articleId = readNullableString(value.article_id);
 	const baseRevisionId = readNullableString(value.base_revision_id);
 	const slug = readNullableString(value.slug);
+	const language = readNullableString(value.language);
 	if (typeof id !== 'string' || typeof version !== 'number' || typeof title !== 'string') {
 		return null;
 	}
-	if (typeof updatedAt !== 'string') return null;
-	if (articleId === undefined || baseRevisionId === undefined || slug === undefined) return null;
-	return { id, version, articleId, baseRevisionId, slug, title, updatedAt };
+	if (typeof updatedAt !== 'string' || (kind !== 'article' && kind !== 'profile')) return null;
+	if (articleId === undefined || baseRevisionId === undefined) return null;
+	if (slug === undefined || language === undefined) return null;
+	return { id, kind, version, articleId, baseRevisionId, slug, language, title, updatedAt };
 }
 
 function readDiagnostic(value: unknown): DraftDiagnostic | null {
@@ -148,13 +167,68 @@ async function loadCredentials(): Promise<CredentialsLookup> {
 	};
 }
 
+export function readDraftTarget(draft: DraftMetadata): DraftTarget {
+	const { kind, articleId, baseRevisionId, slug, language } = draft;
+	if (kind === 'profile') {
+		return { kind, baseRevisionId, language: language ?? UNDETERMINED_LANGUAGE };
+	}
+	return articleId !== null && baseRevisionId !== null
+		? { kind: 'article', articleId, baseRevisionId }
+		: { kind: 'new', slug };
+}
+
+function describeFilter(filter: DraftFilter | undefined): string {
+	if (filter === undefined) return '';
+	return 'articleId' in filter
+		? `?article=${encodeURIComponent(filter.articleId)}`
+		: `?kind=${filter.kind}`;
+}
+
+function describeCreation(target: DraftTarget): Record<string, unknown> {
+	switch (target.kind) {
+		case 'new':
+			return { kind: 'article', slug: target.slug ?? undefined };
+		case 'article':
+			return {
+				kind: 'article',
+				article_id: target.articleId,
+				base_revision_id: target.baseRevisionId
+			};
+		case 'profile':
+			return { kind: 'profile', ...describeBinding(target) };
+	}
+}
+
+function describeBinding(target: DraftTarget): Record<string, unknown> {
+	switch (target.kind) {
+		case 'new':
+			return { slug: target.slug ?? undefined };
+		case 'article':
+			return { base_revision_id: target.baseRevisionId };
+		case 'profile':
+			return {
+				base_revision_id: target.baseRevisionId ?? undefined,
+				language: target.language
+			};
+	}
+}
+
+function readPublishedArticle(body: unknown): Publication | null {
+	const article = readArticle(body);
+	return article && { kind: 'article', article };
+}
+
+function readPublishedProfile(body: unknown): Publication | null {
+	const profile = readOwnProfileDocument(body);
+	return profile && { kind: 'profile', profile };
+}
+
 export const draftApi: DraftApi = {
 	loadCredentials,
 
-	async list(articleId) {
-		const query = articleId === undefined ? '' : `?article=${encodeURIComponent(articleId)}`;
+	async list(filter) {
 		return interpretResult(
-			await getApiJson(`/api/v1/drafts${query}`, limitDuration()),
+			await getApiJson(`/api/v1/drafts${describeFilter(filter)}`, limitDuration()),
 			readDraftList
 		);
 	},
@@ -164,14 +238,10 @@ export const draftApi: DraftApi = {
 	},
 
 	async create(csrfToken, target, document) {
-		const binding =
-			target.kind === 'article'
-				? { article_id: target.articleId, base_revision_id: target.baseRevisionId }
-				: { slug: target.slug ?? undefined };
 		const result = await sendApiJson(
 			'POST',
 			'/api/v1/drafts',
-			{ kind: 'article', ...binding, document },
+			{ ...describeCreation(target), document },
 			{ [CSRF_TOKEN_HEADER]: csrfToken },
 			limitDuration()
 		);
@@ -179,21 +249,18 @@ export const draftApi: DraftApi = {
 	},
 
 	async save(csrfToken, draft, target, document) {
-		const binding =
-			target.kind === 'article'
-				? { base_revision_id: target.baseRevisionId }
-				: { slug: target.slug ?? undefined };
 		const result = await sendApiJson(
 			'PUT',
 			draftPath(draft.id),
-			{ version: draft.version, ...binding, document },
+			{ version: draft.version, ...describeBinding(target), document },
 			{ [CSRF_TOKEN_HEADER]: csrfToken },
 			limitDuration()
 		);
 		return interpretResult(result, readSavedDraft);
 	},
 
-	async publish(csrfToken, draft, summary) {
+	async publish(csrfToken, draft, request) {
+		const summary = request.kind === 'article' ? request.summary : undefined;
 		const result = await sendApiJson(
 			'POST',
 			`${draftPath(draft.id)}/publish`,
@@ -201,6 +268,9 @@ export const draftApi: DraftApi = {
 			{ [CSRF_TOKEN_HEADER]: csrfToken },
 			limitDuration()
 		);
-		return interpretResult(result, readArticle);
+		return interpretResult(
+			result,
+			request.kind === 'article' ? readPublishedArticle : readPublishedProfile
+		);
 	}
 };
