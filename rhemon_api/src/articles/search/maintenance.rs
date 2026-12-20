@@ -68,13 +68,19 @@ pub async fn maintain_search_index(
         );
         return Ok(false);
     }
-    if let Some(active) = active
-        && !engine.has_index(&active.handle.name).await?
-    {
-        tracing::warn!(index = active.handle.name, "the search index is missing");
-        index_repository::retire_active_index(db, &active.handle.name).await?;
-        return Ok(true);
-    }
+    let active = match active {
+        Some(active) => match engine.has_index(&active.handle.name).await {
+            Ok(true) => Some(active),
+            Ok(false) => {
+                tracing::warn!(index = active.handle.name, "the search index is missing");
+                index_repository::retire_active_index(db, &active.handle.name).await?;
+                return Ok(true);
+            }
+            Err(SearchEngineError::Failed { .. }) if !engine.owns(&active.handle) => None,
+            Err(error) => return Err(error.into()),
+        },
+        None => None,
+    };
     if !engine.owns(&newest.handle) && engine.supports(&newest.handle) && newest.is_in_recent_use {
         tracing::warn!(
             index = newest.handle.name,
@@ -156,11 +162,11 @@ async fn find_other_history(
         match engine.find_highest_version(&index.handle.name).await {
             Ok(version) => highest_versions.push((position, version)),
             Err(SearchEngineError::MissingIndex) => {}
-            Err(error) if index.is_building => {
+            Err(error) if index.is_building || !engine.owns(&index.handle) => {
                 tracing::warn!(
                     %error,
                     index = index.handle.name,
-                    "the unfinished search index cannot be read"
+                    "a search index cannot be read"
                 );
             }
             Err(error) => return Err(error.into()),
