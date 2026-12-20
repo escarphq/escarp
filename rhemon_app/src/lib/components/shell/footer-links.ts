@@ -1,0 +1,60 @@
+// SPDX-License-Identifier: AGPL-3.0-only
+
+import type { ResolvedPathname } from '$app/types';
+import { RHEMON_LEGAL_NOTICE_URL, RHEMON_PRIVACY_URL, RHEMON_TERMS_URL } from '$app/env/public';
+import { resolveHelpEntryPath, resolveHelpHomePath } from '#lib/features/help/links.ts';
+import { m } from '#lib/paraglide/messages.js';
+
+export type FooterLink = { label: () => string } & (
+	{ external: false; href: ResolvedPathname } | { external: true; href: string }
+);
+
+export interface FooterGroup {
+	title: () => string;
+	links: FooterLink[];
+}
+
+export const REPOSITORY_URL = 'https://github.com/rhemonproject/rhemon';
+
+export function listFooterGroups(): FooterGroup[] {
+	return [
+		{
+			title: m.footer_rhemon,
+			links: [helpLink(m.footer_about, { kind: 'article', slug: 'what-is-rhemon' })]
+		},
+		{
+			title: m.footer_resources,
+			links: [
+				{ label: m.footer_help, external: false, href: resolveHelpHomePath() },
+				helpLink(m.footer_self_hosting, { kind: 'article', slug: 'run-your-own-instance' }),
+				{ label: m.footer_source_code, external: true, href: REPOSITORY_URL }
+			]
+		},
+		{
+			title: m.footer_policies,
+			links: [
+				helpLink(m.footer_inclusion, { kind: 'policy', slug: 'what-belongs-on-rhemon' }),
+				helpLink(m.footer_licensing, { kind: 'policy', slug: 'content-licensing' })
+			]
+		}
+	];
+}
+
+export function listLegalLinks(): FooterLink[] {
+	return [
+		...listConfiguredLink(m.footer_terms, RHEMON_TERMS_URL),
+		...listConfiguredLink(m.footer_privacy, RHEMON_PRIVACY_URL),
+		...listConfiguredLink(m.footer_legal_notice, RHEMON_LEGAL_NOTICE_URL)
+	];
+}
+
+function helpLink(
+	label: () => string,
+	entry: Parameters<typeof resolveHelpEntryPath>[0]
+): FooterLink {
+	return { label, external: false, href: resolveHelpEntryPath(entry) };
+}
+
+function listConfiguredLink(label: () => string, href: string | undefined): FooterLink[] {
+	return href === undefined ? [] : [{ label, external: true, href }];
+}

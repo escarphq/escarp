@@ -26,9 +26,9 @@ const CANVAS_SIZE = 1000;
 const OVERHANGING: Frame = { x: 0, y: -1500, width: 1000, height: 1800, z: 5 };
 const ROTATED: Frame = { ...OVERHANGING, rotation: 20 };
 const REACHING_INTO_FOOTER: Frame = {
-	x: -1500,
+	x: -3000,
 	y: 0,
-	width: 4000,
+	width: 7000,
 	height: 1000,
 	z: 5,
 	rotation: 90

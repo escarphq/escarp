@@ -15,6 +15,7 @@ import {
 	signInTestAccount,
 	signOutTestAccount
 } from '#lib/testing/page-harness.ts';
+import { REPOSITORY_URL } from './footer-links.ts';
 import ArticlePage from '../../../routes/articles/[slug]/+page.svelte';
 
 const ROOT = '0198f2d0-0000-7000-8000-000000000001';
@@ -284,16 +285,36 @@ describe('footer', () => {
 		expect(getComputedStyle(query('.site-footer')).position).toBe('static');
 	});
 
-	it('links to exactly the four agreed pages', async () => {
+	it('links only to available pages', async () => {
 		signOutTestAccount();
 		await openArticle(1280, 800);
 
-		const links = page.getByRole('navigation', { name: 'Footer' }).getByRole('link').elements();
-		expect(links.map((link) => link.getAttribute('href'))).toEqual([
-			'/help/article/what-is-rhemon',
-			'/help/policies/what-belongs-on-rhemon',
-			'/help/policies/content-licensing',
-			'/help'
+		const navigation = page.getByRole('navigation', { name: 'Footer' });
+		const listLinks = (group: string) =>
+			navigation
+				.getByRole('list', { name: group })
+				.getByRole('link')
+				.elements()
+				.map((link) => link.getAttribute('href'));
+		expect(listLinks('Rhemon')).toEqual(['/help/article/what-is-rhemon']);
+		expect(listLinks('Resources')).toEqual([
+			'/help',
+			'/help/article/run-your-own-instance',
+			REPOSITORY_URL
 		]);
+		expect(listLinks('Policies')).toEqual([
+			'/help/policies/what-belongs-on-rhemon',
+			'/help/policies/content-licensing'
+		]);
+		expect(navigation.getByRole('list').elements()).toHaveLength(3);
+		const repository = page.getByRole('link', { name: 'Rhemon on GitHub' });
+		await expect.element(repository).toHaveAttribute('href', REPOSITORY_URL);
+	});
+
+	it('shows no legal links without a configuration', async () => {
+		signOutTestAccount();
+		await openArticle(1280, 800);
+
+		expect(document.querySelector('.site-footer .legal')).toBeNull();
 	});
 });
