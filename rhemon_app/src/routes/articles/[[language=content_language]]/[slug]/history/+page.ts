@@ -4,7 +4,7 @@ import { error } from '@sveltejs/kit';
 import { createArticleReference, resolveHistoryPath } from '#lib/features/articles/address.ts';
 import {
 	isUuid,
-	loadLastLanguageChange,
+	loadLastAddressChange,
 	loadRevisionPage,
 	requireLoaded
 } from '#lib/features/articles/api.ts';
@@ -17,15 +17,15 @@ export async function load(event: PageLoadEvent) {
 	if (cursor !== null && !isUuid(cursor)) error(404, 'Revision history page not found');
 
 	const reference = createArticleReference(params);
-	const [revisions, lastLanguageChange] = await Promise.all([
+	const [revisions, lastAddressChange] = await Promise.all([
 		loadRevisionPage(fetch, reference, cursor),
-		loadLastLanguageChange(fetch, reference)
+		loadLastAddressChange(fetch, reference)
 	]);
 	const page = requireLoaded(revisions);
 	redirectToCurrentPath(event, resolveHistoryPath(page), url.search);
 	return {
 		page,
-		languageChangedAt: lastLanguageChange?.createdAt ?? null,
+		addressChangedAt: lastAddressChange?.createdAt ?? null,
 		isFirstPage: cursor === null
 	};
 }

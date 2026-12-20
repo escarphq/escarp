@@ -17,6 +17,6 @@
 	heading={m.revision_history()}
 	explanation={m.revision_history_explanation()}
 >
-	<ArticleLanguageLine article={data.page} changedAt={data.languageChangedAt} />
+	<ArticleLanguageLine article={data.page} changedAt={data.addressChangedAt} />
 	<RevisionHistory page={data.page} isFirstPage={data.isFirstPage} />
 </HistoryPage>

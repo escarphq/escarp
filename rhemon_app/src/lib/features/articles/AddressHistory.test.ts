@@ -1,0 +1,146 @@
+// SPDX-License-Identifier: AGPL-3.0-only
+
+import { render } from 'svelte/server';
+import { describe, expect, it, vi } from 'vitest';
+import AddressHistory from './AddressHistory.svelte';
+import type { AddressChange } from './api.ts';
+import ArticleLanguageLine from './ArticleLanguageLine.svelte';
+import CurrentAddressLine from './CurrentAddressLine.svelte';
+
+const CHANGE_ID = '01a28e00-0000-7000-8000-000000000002';
+
+vi.mock('$app/state', () => import('#lib/testing/page-state.ts'));
+
+function readText(body: string): string {
+	return body
+		.replaceAll(/<[^>]+>/g, ' ')
+		.replaceAll(/\s+/g, ' ')
+		.trim();
+}
+
+function renderHistory(
+	changes: AddressChange[],
+	isFirstPage = true,
+	nextCursor: string | null = null
+) {
+	return render(AddressHistory, {
+		props: { address: { slug: 'granite' }, page: { changes, nextCursor }, isFirstPage }
+	}).body;
+}
+
+function createChange(change: Partial<AddressChange>): AddressChange {
+	return {
+		id: CHANGE_ID,
+		previousLanguage: 'en',
+		language: 'en',
+		previousSlug: 'granite',
+		slug: 'granite',
+		reason: null,
+		changedBy: { id: CHANGE_ID, username: 'ada' },
+		createdAt: '2026-12-17T14:08:00Z',
+		...change
+	};
+}
+
+describe('AddressHistory', () => {
+	it.each<[string, Partial<AddressChange>, string]>([
+		[
+			'language',
+			{ language: 'en-GB' },
+			'Language changed from English to British English ' +
+				'Address changed from /articles/en/granite to /articles/en-GB/granite'
+		],
+		[
+			'first language',
+			{ previousLanguage: '' },
+			'Language set to English ' + 'Address changed from /articles/granite to /articles/en/granite'
+		],
+		[
+			'slug',
+			{ slug: 'granite-rock', reason: 'Tell it from the town' },
+			'Address changed from /articles/en/granite to /articles/en/granite-rock ' +
+				'Reason: Tell it from the town'
+		],
+		[
+			'language and slug',
+			{ language: 'de', slug: 'granit', reason: 'German title' },
+			'Language changed from English to German ' +
+				'Address changed from /articles/en/granite to /articles/de/granit ' +
+				'Reason: German title'
+		],
+		[
+			'language before addresses had one',
+			{ language: 'de', previousSlug: null, slug: null },
+			'Language changed from English to German'
+		]
+	])('describes a change of the %s as one entry', (_, change, description) => {
+		const body = renderHistory([createChange(change)]);
+
+		expect(body.match(/<li/g)).toHaveLength(1);
+		expect(readText(body)).toBe(`December 17, 2026, 14:08 UTC by ada ${description}`);
+	});
+
+	it('only links to the account', () => {
+		const body = renderHistory([createChange({ language: 'de' })]);
+
+		expect(body.match(/href="[^"]*"/g)).toEqual(['href="/@ada"']);
+	});
+
+	it.each([
+		[true, 'The language and address have not changed since the article was created.'],
+		[false, 'There are no language or address changes on this page.']
+	])('explains an empty list, first page: %s', (isFirstPage, explanation) => {
+		expect(readText(renderHistory([], isFirstPage))).toContain(explanation);
+	});
+
+	it('links to newer and older changes', () => {
+		const body = renderHistory([createChange({ language: 'de' })], false, CHANGE_ID);
+
+		expect(body).toContain('href="/articles/granite/history/language"');
+		expect(body).toContain(`href="/articles/granite/history/language?cursor=${CHANGE_ID}"`);
+	});
+});
+
+describe('ArticleLanguageLine', () => {
+	it.each([
+		[
+			'en',
+			'2026-12-17T14:08:00Z',
+			'Language: English Language or address last changed on December 17, 2026 Language and address history',
+			'/articles/en/granite/history/language'
+		],
+		[
+			'en',
+			null,
+			'Language: English Language and address history',
+			'/articles/en/granite/history/language'
+		],
+		[
+			'',
+			null,
+			'Language: Not specified Language and address history',
+			'/articles/granite/history/language'
+		]
+	])('describes %j, changed at %j', (language, changedAt, text, historyPath) => {
+		const { body } = render(ArticleLanguageLine, {
+			props: { article: { slug: 'granite', language, title: 'Granite' }, changedAt }
+		});
+
+		expect(readText(body)).toBe(text);
+		expect(body).toContain(`href="${historyPath}"`);
+	});
+});
+
+describe('CurrentAddressLine', () => {
+	it.each([
+		['en', 'Language: English Address: /articles/en/granite', '/articles/en/granite'],
+		['', 'Language: Not specified Address: /articles/granite', '/articles/granite']
+	])('names the current language %j and address', (language, text, path) => {
+		const { body } = render(CurrentAddressLine, {
+			props: { article: { slug: 'granite', language, title: 'Granite' } }
+		});
+
+		expect(readText(body)).toBe(text);
+		expect(body).toContain(`href="${path}"`);
+	});
+});
