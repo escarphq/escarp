@@ -1,25 +1,29 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 
 use rhemon_core::document::{
-    CURRENT_SCHEMA_VERSION, Document, DocumentError, DocumentKind, ErrorCode, ValidatedDocument,
-    ValidationLevel,
+    CURRENT_SCHEMA_VERSION, Document, DocumentError, ErrorCode, ValidatedDocument, ValidationLevel,
 };
 use serde_json::Value;
 use sqlx::{PgConnection, PgExecutor, PgPool};
 
 use super::{
-    Draft, DraftChanges, DraftId, DraftLimits, DraftMetadata, DraftPublication, DraftTarget,
-    DraftUsage, DraftVersion, SavedDraft,
+    Draft, DraftChanges, DraftFilter, DraftId, DraftKind, DraftLimits, DraftMetadata,
+    DraftPublication, DraftTarget, DraftUsage, DraftVersion, PublishedDraft, SavedDraft,
     repository::{self, LockedDraft, NewDraft, StoredDraftDocument},
 };
 use crate::{
-    accounts::IdentityId,
-    articles::{
-        ArticleId, ArticleLookup, ArticleSlug, ArticleSlugError, CreateArticleError,
-        PublishRevisionError, PublishingLimits, RevisionId, RevisionSummary,
-        create_article_in_transaction, publish_revision_in_transaction, referenced_media,
+    accounts::{
+        FindProfileDocumentError, IdentityId, ProfileDocument, ProfileRevisionId,
+        PublishProfileDocumentError, find_own_profile_document, find_profile_document_language,
+        publish_profile_document_in_transaction,
     },
-    media::{MediaId, MediaReferenceError, replace_draft_media},
+    articles::{
+        ArticleLookup, ArticleSlug, ArticleSlugError, CreateArticleError, PublishRevisionError,
+        PublishingLimits, RevisionId, RevisionSummary, create_article_in_transaction,
+        publish_revision_in_transaction,
+    },
+    content_language::ContentLanguage,
+    media::{MediaId, MediaReferenceError, referenced_media, replace_draft_media},
 };
 
 const MAX_TITLE_CHARACTERS: usize = 300;
@@ -28,7 +32,7 @@ const MAX_TITLE_CHARACTERS: usize = 300;
 pub enum CreateDraftError {
     #[error(transparent)]
     InvalidDocument(DocumentError),
-    #[error("a draft of this article already exists")]
+    #[error("a draft of this article or profile already exists")]
     DraftExists(DraftId),
     #[error("the base revision does not belong to the article")]
     UnknownBaseRevision,
@@ -45,20 +49,19 @@ pub enum SaveDraftError {
     #[error("the draft does not exist")]
     NotFound,
     #[error("the draft has already been published")]
-    Published {
-        article_id: ArticleId,
-        revision_id: RevisionId,
-    },
+    Published(PublishedDraft),
     #[error("the draft has changed since this version")]
     Conflict { current: DraftVersion },
     #[error(transparent)]
     InvalidDocument(DocumentError),
     #[error("the base revision does not belong to the article")]
     UnknownBaseRevision,
-    #[error("only drafts of existing articles have a base revision")]
+    #[error("drafts of new articles have no base revision")]
     BaseRevisionNotApplicable,
     #[error("only drafts of new articles have a slug")]
     SlugNotApplicable,
+    #[error("only drafts of profiles have a language")]
+    LanguageNotApplicable,
     #[error("the draft quota of the account is exhausted")]
     QuotaExceeded(DraftUsage),
     #[error("the document references media that does not exist or is not available")]
@@ -72,10 +75,7 @@ pub enum DeleteDraftError {
     #[error("the draft does not exist")]
     NotFound,
     #[error("the draft has already been published")]
-    Published {
-        article_id: ArticleId,
-        revision_id: RevisionId,
-    },
+    Published(PublishedDraft),
     #[error("the draft has changed since this version")]
     Conflict { current: DraftVersion },
     #[error(transparent)]
@@ -87,10 +87,7 @@ pub enum FindDraftError {
     #[error("the draft does not exist")]
     NotFound,
     #[error("the draft has already been published")]
-    Published {
-        article_id: ArticleId,
-        revision_id: RevisionId,
-    },
+    Published(PublishedDraft),
     #[error("stored draft {} is not a valid document: {}", .draft.as_uuid(), .code.as_str())]
     StoredDocument { draft: DraftId, code: ErrorCode },
     #[error(transparent)]
@@ -102,10 +99,7 @@ pub enum PublishDraftError {
     #[error("the draft does not exist")]
     NotFound,
     #[error("the draft has already been published with a different request")]
-    AlreadyPublished {
-        article_id: ArticleId,
-        revision_id: RevisionId,
-    },
+    AlreadyPublished(PublishedDraft),
     #[error("the draft has changed since this version")]
     Conflict { current: DraftVersion },
     #[error("stored draft {} is not a valid document: {}", .draft.as_uuid(), .code.as_str())]
@@ -121,15 +115,16 @@ pub enum PublishDraftError {
     #[error(transparent)]
     Publish(PublishRevisionError),
     #[error(transparent)]
+    PublishProfile(PublishProfileDocumentError),
+    #[error(transparent)]
+    FindProfile(FindProfileDocumentError),
+    #[error(transparent)]
     Database(#[from] sqlx::Error),
 }
 
 enum MissingDraft {
     NotFound,
-    Published {
-        article_id: ArticleId,
-        revision_id: RevisionId,
-    },
+    Published(PublishedDraft),
 }
 
 impl From<MediaReferenceError> for CreateDraftError {
@@ -158,13 +153,7 @@ impl From<MissingDraft> for SaveDraftError {
     fn from(missing: MissingDraft) -> Self {
         match missing {
             MissingDraft::NotFound => Self::NotFound,
-            MissingDraft::Published {
-                article_id,
-                revision_id,
-            } => Self::Published {
-                article_id,
-                revision_id,
-            },
+            MissingDraft::Published(published) => Self::Published(published),
         }
     }
 }
@@ -173,13 +162,7 @@ impl From<MissingDraft> for DeleteDraftError {
     fn from(missing: MissingDraft) -> Self {
         match missing {
             MissingDraft::NotFound => Self::NotFound,
-            MissingDraft::Published {
-                article_id,
-                revision_id,
-            } => Self::Published {
-                article_id,
-                revision_id,
-            },
+            MissingDraft::Published(published) => Self::Published(published),
         }
     }
 }
@@ -188,13 +171,7 @@ impl From<MissingDraft> for FindDraftError {
     fn from(missing: MissingDraft) -> Self {
         match missing {
             MissingDraft::NotFound => Self::NotFound,
-            MissingDraft::Published {
-                article_id,
-                revision_id,
-            } => Self::Published {
-                article_id,
-                revision_id,
-            },
+            MissingDraft::Published(published) => Self::Published(published),
         }
     }
 }
@@ -202,13 +179,16 @@ impl From<MissingDraft> for FindDraftError {
 pub async fn create_draft(
     db: &PgPool,
     owner: IdentityId,
-    target: DraftTarget,
+    mut target: DraftTarget,
     document: Value,
     limits: &DraftLimits,
 ) -> Result<SavedDraft, CreateDraftError> {
-    let validated =
-        Document::from_value_with(document, DocumentKind::Article, ValidationLevel::Draft)
-            .map_err(CreateDraftError::InvalidDocument)?;
+    let validated = Document::from_value_with(
+        document,
+        target.kind().document_kind(),
+        ValidationLevel::Draft,
+    )
+    .map_err(CreateDraftError::InvalidDocument)?;
     let stored = store_document(&validated.document)?;
     let id = DraftId::generate();
 
@@ -218,26 +198,7 @@ pub async fn create_draft(
     if let Some(exceeded) = exceeded_usage(&usage, 1, stored.bytes, limits) {
         return Err(CreateDraftError::QuotaExceeded(exceeded));
     }
-    if let DraftTarget::Article {
-        article_id,
-        base_revision_id,
-    } = &target
-    {
-        if let Some(existing) =
-            repository::find_article_draft(&mut transaction, owner, *article_id).await?
-        {
-            return Err(CreateDraftError::DraftExists(existing));
-        }
-        if !repository::revision_belongs_to_article(
-            &mut transaction,
-            *article_id,
-            *base_revision_id,
-        )
-        .await?
-        {
-            return Err(CreateDraftError::UnknownBaseRevision);
-        }
-    }
+    prepare_target(&mut transaction, owner, &mut target).await?;
     repository::insert_draft(
         &mut transaction,
         &NewDraft {
@@ -248,18 +209,56 @@ pub async fn create_draft(
         },
     )
     .await?;
-    repository::insert_article_binding(&mut transaction, id, owner, &target).await?;
+    repository::insert_binding(&mut transaction, id, owner, &target).await?;
     replace_draft_media(
         &mut transaction,
         id.as_uuid(),
         owner,
         &referenced_media(&validated.document),
+        target.kind() == DraftKind::Profile,
     )
     .await?;
     let metadata = read_metadata(&mut transaction, owner, id).await?;
     transaction.commit().await?;
 
     Ok(saved(metadata, validated))
+}
+
+async fn prepare_target(
+    connection: &mut PgConnection,
+    owner: IdentityId,
+    target: &mut DraftTarget,
+) -> Result<(), CreateDraftError> {
+    match target {
+        DraftTarget::NewArticle { .. } => {}
+        DraftTarget::Article {
+            article_id,
+            base_revision_id,
+        } => {
+            if let Some(existing) =
+                repository::find_article_draft(connection, owner, *article_id).await?
+            {
+                return Err(CreateDraftError::DraftExists(existing));
+            }
+            if !repository::revision_belongs_to_article(connection, *article_id, *base_revision_id)
+                .await?
+            {
+                return Err(CreateDraftError::UnknownBaseRevision);
+            }
+        }
+        DraftTarget::Profile {
+            base_revision_id,
+            language,
+        } => {
+            if let Some(existing) = repository::find_profile_draft(connection, owner).await? {
+                return Err(CreateDraftError::DraftExists(existing));
+            }
+            if let (None, Some(base)) = (&language, *base_revision_id) {
+                *language = find_profile_document_language(connection, owner, base).await?;
+            }
+        }
+    }
+    Ok(())
 }
 
 pub async fn save_draft(
@@ -271,8 +270,14 @@ pub async fn save_draft(
     changes: DraftChanges,
     limits: &DraftLimits,
 ) -> Result<SavedDraft, SaveDraftError> {
+    let Some(kind) = repository::find_kind(db, owner, draft).await? else {
+        let mut connection = db.acquire().await?;
+        return Err(find_missing_draft(&mut connection, owner, draft)
+            .await?
+            .into());
+    };
     let validated =
-        Document::from_value_with(document, DocumentKind::Article, ValidationLevel::Draft)
+        Document::from_value_with(document, kind.document_kind(), ValidationLevel::Draft)
             .map_err(SaveDraftError::InvalidDocument)?;
     let stored = store_document(&validated.document)?;
 
@@ -288,25 +293,27 @@ pub async fn save_draft(
             current: locked.version,
         });
     }
-    check_changes(&mut transaction, &locked, &changes).await?;
     if stored.bytes > locked.document_bytes {
         let usage = repository::find_usage(&mut transaction, owner, Some(draft)).await?;
         if let Some(exceeded) = exceeded_usage(&usage, 0, stored.bytes, limits) {
             return Err(SaveDraftError::QuotaExceeded(exceeded));
         }
     }
+    match locked.kind {
+        DraftKind::Article => {
+            change_article_binding(&mut transaction, draft, &locked, &changes).await?;
+        }
+        DraftKind::Profile => {
+            change_profile_binding(&mut transaction, draft, &changes).await?;
+        }
+    }
     repository::update_document(&mut transaction, draft, &stored).await?;
-    if let Some(base) = changes.base_revision_id {
-        repository::update_base_revision(&mut transaction, draft, base).await?;
-    }
-    if let Some(slug) = &changes.slug {
-        repository::update_proposed_slug(&mut transaction, draft, slug).await?;
-    }
     replace_draft_media(
         &mut transaction,
         draft.as_uuid(),
         owner,
         &referenced_media(&validated.document),
+        locked.kind == DraftKind::Profile,
     )
     .await?;
     let metadata = read_metadata(&mut transaction, owner, draft).await?;
@@ -349,12 +356,15 @@ pub async fn find_draft(
             .into());
     };
     let (metadata, document) = row.into_parts();
-    let validated =
-        Document::from_value_with(document, DocumentKind::Article, ValidationLevel::Draft)
-            .map_err(|error| FindDraftError::StoredDocument {
-                draft,
-                code: error.code(),
-            })?;
+    let validated = Document::from_value_with(
+        document,
+        metadata.kind.document_kind(),
+        ValidationLevel::Draft,
+    )
+    .map_err(|error| FindDraftError::StoredDocument {
+        draft,
+        code: error.code(),
+    })?;
     Ok(Draft {
         metadata,
         document: validated.document,
@@ -366,9 +376,9 @@ pub async fn find_draft(
 pub async fn list_drafts(
     db: &PgPool,
     owner: IdentityId,
-    article: Option<ArticleId>,
+    filter: DraftFilter,
 ) -> Result<Vec<DraftMetadata>, sqlx::Error> {
-    repository::list_drafts(db, owner, article).await
+    repository::list_drafts(db, owner, filter).await
 }
 
 pub async fn publish_draft(
@@ -385,6 +395,9 @@ pub async fn publish_draft(
             .await?
             .ok_or(PublishDraftError::NotFound);
     };
+    if locked.kind != DraftKind::Article {
+        return Err(PublishDraftError::NotFound);
+    }
     if locked.version != expected {
         return Err(PublishDraftError::Conflict {
             current: locked.version,
@@ -393,13 +406,17 @@ pub async fn publish_draft(
     let stored = repository::load_document(&mut transaction, draft).await?;
     let document = match Document::from_value(stored) {
         Ok(document) => document,
-        Err(error) => return Err(classify_unpublishable(&mut transaction, draft, error).await),
+        Err(error) => {
+            return Err(
+                classify_unpublishable(&mut transaction, draft, DraftKind::Article, error).await,
+            );
+        }
     };
     let published = match (locked.article_id, locked.base_revision_id) {
         (Some(article_id), Some(base)) => publish_revision_in_transaction(
             &mut transaction,
             &ArticleLookup::Id(article_id),
-            base,
+            RevisionId::from(base),
             owner,
             &document,
             summary,
@@ -445,6 +462,105 @@ pub async fn publish_draft(
     })
 }
 
+pub async fn publish_profile_draft(
+    db: &PgPool,
+    owner: IdentityId,
+    draft: DraftId,
+    expected: DraftVersion,
+) -> Result<ProfileDocument, PublishDraftError> {
+    let mut transaction = db.begin().await?;
+    let Some(locked) = repository::lock_draft(&mut transaction, owner, draft).await? else {
+        return find_profile_publication_replay(&mut transaction, owner, draft, expected)
+            .await?
+            .ok_or(PublishDraftError::NotFound);
+    };
+    if locked.kind != DraftKind::Profile {
+        return Err(PublishDraftError::NotFound);
+    }
+    if locked.version != expected {
+        return Err(PublishDraftError::Conflict {
+            current: locked.version,
+        });
+    }
+    let stored = repository::load_document(&mut transaction, draft).await?;
+    let document = match Document::from_value_with(
+        stored,
+        DraftKind::Profile.document_kind(),
+        ValidationLevel::Publication,
+    ) {
+        Ok(validated) => validated.document,
+        Err(error) => {
+            return Err(
+                classify_unpublishable(&mut transaction, draft, DraftKind::Profile, error).await,
+            );
+        }
+    };
+    let language = locked
+        .language
+        .as_deref()
+        .map_or(ContentLanguage::UNDETERMINED, ContentLanguage::from_stored);
+    let revision = publish_profile_document_in_transaction(
+        &mut transaction,
+        owner,
+        locked.base_revision_id.map(ProfileRevisionId::from),
+        language,
+        &document,
+    )
+    .await
+    .map_err(PublishDraftError::PublishProfile)?;
+    repository::insert_profile_publication(&mut transaction, draft, owner, expected, revision)
+        .await?;
+    repository::delete_draft(&mut transaction, draft).await?;
+    let published = find_own_profile_document(&mut *transaction, owner)
+        .await
+        .map_err(PublishDraftError::FindProfile)?
+        .ok_or(sqlx::Error::RowNotFound)?;
+    transaction.commit().await?;
+    Ok(published)
+}
+
+pub async fn find_profile_publication_replay(
+    connection: &mut PgConnection,
+    owner: IdentityId,
+    draft: DraftId,
+    expected: DraftVersion,
+) -> Result<Option<ProfileDocument>, PublishDraftError> {
+    let Some(publication) =
+        repository::find_profile_publication(&mut *connection, owner, draft).await?
+    else {
+        return Ok(None);
+    };
+    let current = find_own_profile_document(connection, owner)
+        .await
+        .map_err(PublishDraftError::FindProfile)?;
+    current
+        .filter(|current| {
+            publication.draft_version == expected && publication.revision_id == current.revision_id
+        })
+        .map(Some)
+        .ok_or(PublishDraftError::AlreadyPublished(
+            PublishedDraft::Profile {
+                revision_id: publication.revision_id,
+            },
+        ))
+}
+
+pub async fn find_draft_kind(
+    db: &PgPool,
+    owner: IdentityId,
+    draft: DraftId,
+) -> Result<Option<DraftKind>, sqlx::Error> {
+    if let Some(kind) = repository::find_kind(db, owner, draft).await? {
+        return Ok(Some(kind));
+    }
+    let mut connection = db.acquire().await?;
+    let published = repository::find_published_draft(&mut connection, owner, draft).await?;
+    Ok(published.map(|published| match published {
+        PublishedDraft::Article { .. } => DraftKind::Article,
+        PublishedDraft::Profile { .. } => DraftKind::Profile,
+    }))
+}
+
 pub async fn find_publication_replay(
     executor: impl PgExecutor<'_>,
     owner: IdentityId,
@@ -456,10 +572,12 @@ pub async fn find_publication_replay(
         return Ok(None);
     };
     if publication.draft_version != expected || publication.summary != summary.as_str() {
-        return Err(PublishDraftError::AlreadyPublished {
-            article_id: publication.article_id,
-            revision_id: publication.revision_id,
-        });
+        return Err(PublishDraftError::AlreadyPublished(
+            PublishedDraft::Article {
+                article_id: publication.article_id,
+                revision_id: publication.revision_id,
+            },
+        ));
     }
     Ok(Some(DraftPublication {
         article_id: publication.article_id,
@@ -471,13 +589,14 @@ pub async fn find_publication_replay(
 async fn classify_unpublishable(
     connection: &mut PgConnection,
     draft: DraftId,
+    kind: DraftKind,
     error: DocumentError,
 ) -> PublishDraftError {
     let stored = match repository::load_document(connection, draft).await {
         Ok(stored) => stored,
         Err(error) => return PublishDraftError::Database(error),
     };
-    match Document::from_value_with(stored, DocumentKind::Article, ValidationLevel::Draft) {
+    match Document::from_value_with(stored, kind.document_kind(), ValidationLevel::Draft) {
         Ok(_) => PublishDraftError::InvalidDocument(error),
         Err(unreadable) => PublishDraftError::StoredDocument {
             draft,
@@ -492,32 +611,55 @@ async fn find_missing_draft(
     draft: DraftId,
 ) -> Result<MissingDraft, sqlx::Error> {
     Ok(
-        match repository::find_publication(connection, owner, draft).await? {
-            Some(publication) => MissingDraft::Published {
-                article_id: publication.article_id,
-                revision_id: publication.revision_id,
-            },
+        match repository::find_published_draft(connection, owner, draft).await? {
+            Some(published) => MissingDraft::Published(published),
             None => MissingDraft::NotFound,
         },
     )
 }
 
-async fn check_changes(
+async fn change_article_binding(
     connection: &mut PgConnection,
+    draft: DraftId,
     locked: &LockedDraft,
     changes: &DraftChanges,
 ) -> Result<(), SaveDraftError> {
-    if let Some(base) = changes.base_revision_id {
+    if changes.language.is_some() {
+        return Err(SaveDraftError::LanguageNotApplicable);
+    }
+    if changes.slug.is_some() && locked.article_id.is_some() {
+        return Err(SaveDraftError::SlugNotApplicable);
+    }
+    if let Some(base) = changes.base_revision_id.map(RevisionId::from) {
         let Some(article) = locked.article_id else {
             return Err(SaveDraftError::BaseRevisionNotApplicable);
         };
         if !repository::revision_belongs_to_article(connection, article, base).await? {
             return Err(SaveDraftError::UnknownBaseRevision);
         }
+        repository::update_base_revision(connection, draft, base).await?;
     }
-    if changes.slug.is_some() && locked.article_id.is_some() {
+    if let Some(slug) = &changes.slug {
+        repository::update_proposed_slug(connection, draft, slug).await?;
+    }
+    Ok(())
+}
+
+async fn change_profile_binding(
+    connection: &mut PgConnection,
+    draft: DraftId,
+    changes: &DraftChanges,
+) -> Result<(), SaveDraftError> {
+    if changes.slug.is_some() {
         return Err(SaveDraftError::SlugNotApplicable);
     }
+    repository::update_profile_binding(
+        connection,
+        draft,
+        changes.base_revision_id,
+        changes.language,
+    )
+    .await?;
     Ok(())
 }
 

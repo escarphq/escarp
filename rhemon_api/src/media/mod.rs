@@ -19,7 +19,9 @@ pub use blobs::{
     BlobDeletions, StuckBlobDeletions, delete_retired_blobs, retire_unreferenced_blobs,
 };
 pub use cleanup::{MediaCleanup, MediaCleanupError, clean_up_media, run_media_cleanup};
-pub(crate) use errors::{reject_unavailable_media, reject_unready_media, reject_unreleased_media};
+pub(crate) use errors::{
+    reject_media_reference, reject_unavailable_media, reject_unready_media, reject_unreleased_media,
+};
 pub(crate) use handlers::{VariantView, routes, variant_views};
 pub use library::{
     DeleteMediaError, MAX_RESOLVED_MEDIA, MediaIdList, MediaIdListError, MediaResolution,
@@ -38,7 +40,8 @@ pub use service::{
     release_media, remove_media, update_media_attribution, upload_media, withdraw_media_release,
 };
 pub(crate) use service::{
-    attach_revision_media, find_visible_media, publish_replacing_media, replace_draft_media,
+    attach_revision_media, find_profile_document_media, find_visible_media, lock_media,
+    publish_profile_document_media, publish_replacing_media, referenced_media, replace_draft_media,
     unpublish_unused_media,
 };
 pub use state::MediaState;

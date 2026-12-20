@@ -7,10 +7,10 @@ use serde_json::json;
 
 use super::{
     CreateDraftError, DeleteDraftError, DraftId, DraftUsage, DraftVersion, FindDraftError,
-    PublishDraftError, SaveDraftError, limits::DraftDocumentsBusy,
+    PublishDraftError, PublishedDraft, SaveDraftError, limits::DraftDocumentsBusy,
 };
 use crate::{
-    articles::{ArticleId, RevisionId, reject_document},
+    articles::reject_document,
     error::{ApiError, ErrorDetails},
     media::reject_unavailable_media,
 };
@@ -46,20 +46,22 @@ fn reject_stale_version(error: &impl ToString, current: DraftVersion) -> ApiErro
     ApiError::conflict_with_details("draft_conflict", error.to_string(), details)
 }
 
-fn reject_published_draft(
-    error: &impl ToString,
-    article_id: ArticleId,
-    revision_id: RevisionId,
-) -> ApiError {
+fn reject_published_draft(error: &impl ToString, published: PublishedDraft) -> ApiError {
     let mut details = ErrorDetails::new();
-    details.insert(
-        "article_id".to_owned(),
-        json!(article_id.as_uuid().to_string()),
-    );
-    details.insert(
-        "revision_id".to_owned(),
-        json!(revision_id.as_uuid().to_string()),
-    );
+    let revision = match published {
+        PublishedDraft::Article {
+            article_id,
+            revision_id,
+        } => {
+            details.insert(
+                "article_id".to_owned(),
+                json!(article_id.as_uuid().to_string()),
+            );
+            revision_id.as_uuid()
+        }
+        PublishedDraft::Profile { revision_id } => revision_id.as_uuid(),
+    };
+    details.insert("revision_id".to_owned(), json!(revision.to_string()));
     ApiError::conflict_with_details("draft_published", error.to_string(), details)
 }
 
@@ -102,14 +104,13 @@ impl From<SaveDraftError> for ApiError {
     fn from(error: SaveDraftError) -> Self {
         match error {
             SaveDraftError::NotFound => Self::NotFound,
-            SaveDraftError::Published {
-                article_id,
-                revision_id,
-            } => reject_published_draft(&error, article_id, revision_id),
+            SaveDraftError::Published(published) => reject_published_draft(&error, published),
             SaveDraftError::Conflict { current } => reject_stale_version(&error, current),
             SaveDraftError::InvalidDocument(error) => reject_document(&error),
             SaveDraftError::UnknownBaseRevision => reject_unknown_base_revision(&error),
-            SaveDraftError::BaseRevisionNotApplicable | SaveDraftError::SlugNotApplicable => {
+            SaveDraftError::BaseRevisionNotApplicable
+            | SaveDraftError::SlugNotApplicable
+            | SaveDraftError::LanguageNotApplicable => {
                 Self::invalid_request("invalid_draft_target", error)
             }
             SaveDraftError::QuotaExceeded(usage) => reject_exhausted_quota(&error, usage),
@@ -123,10 +124,7 @@ impl From<DeleteDraftError> for ApiError {
     fn from(error: DeleteDraftError) -> Self {
         match error {
             DeleteDraftError::NotFound => Self::NotFound,
-            DeleteDraftError::Published {
-                article_id,
-                revision_id,
-            } => reject_published_draft(&error, article_id, revision_id),
+            DeleteDraftError::Published(published) => reject_published_draft(&error, published),
             DeleteDraftError::Conflict { current } => reject_stale_version(&error, current),
             DeleteDraftError::Database(error) => Self::internal(error),
         }
@@ -137,10 +135,7 @@ impl From<FindDraftError> for ApiError {
     fn from(error: FindDraftError) -> Self {
         match error {
             FindDraftError::NotFound => Self::NotFound,
-            FindDraftError::Published {
-                article_id,
-                revision_id,
-            } => reject_published_draft(&error, article_id, revision_id),
+            FindDraftError::Published(published) => reject_published_draft(&error, published),
             FindDraftError::StoredDocument { draft, code } => reject_unreadable_draft(draft, code),
             FindDraftError::Database(error) => Self::internal(error),
         }
@@ -151,10 +146,9 @@ impl From<PublishDraftError> for ApiError {
     fn from(error: PublishDraftError) -> Self {
         match error {
             PublishDraftError::NotFound => Self::NotFound,
-            PublishDraftError::AlreadyPublished {
-                article_id,
-                revision_id,
-            } => reject_published_draft(&error, article_id, revision_id),
+            PublishDraftError::AlreadyPublished(published) => {
+                reject_published_draft(&error, published)
+            }
             PublishDraftError::Conflict { current } => reject_stale_version(&error, current),
             PublishDraftError::StoredDocument { draft, code } => {
                 reject_unreadable_draft(draft, code)
@@ -164,6 +158,8 @@ impl From<PublishDraftError> for ApiError {
             PublishDraftError::InvalidSlug(error) => Self::invalid_request("invalid_slug", error),
             PublishDraftError::Create(error) => error.into(),
             PublishDraftError::Publish(error) => error.into(),
+            PublishDraftError::PublishProfile(error) => error.into(),
+            PublishDraftError::FindProfile(error) => error.into(),
             PublishDraftError::Database(error) => Self::internal(error),
         }
     }

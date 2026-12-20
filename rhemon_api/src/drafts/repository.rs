@@ -4,11 +4,15 @@ use std::time::Duration;
 
 use serde_json::Value;
 use sqlx::{PgConnection, PgExecutor, PgPool};
+use uuid::Uuid;
 
-use super::{DraftId, DraftKind, DraftMetadata, DraftTarget, DraftVersion};
+use super::{
+    DraftFilter, DraftId, DraftKind, DraftMetadata, DraftTarget, DraftVersion, PublishedDraft,
+};
 use crate::{
-    accounts::IdentityId,
+    accounts::{IdentityId, ProfileRevisionId},
     articles::{ArticleId, ArticleSlug, RevisionId},
+    content_language::ContentLanguage,
 };
 
 const OWNER_DRAFTS_LOCK_NAMESPACE: i32 = 0x6472_6674;
@@ -37,9 +41,12 @@ pub(super) struct DraftUsageRow {
 pub(super) struct LockedDraft {
     pub(super) version: DraftVersion,
     pub(super) document_bytes: i32,
+    #[sqlx(try_from = "String")]
+    pub(super) kind: DraftKind,
     pub(super) article_id: Option<ArticleId>,
-    pub(super) base_revision_id: Option<RevisionId>,
+    pub(super) base_revision_id: Option<Uuid>,
     pub(super) proposed_slug: Option<String>,
+    pub(super) language: Option<String>,
 }
 
 #[derive(sqlx::FromRow)]
@@ -53,10 +60,13 @@ pub(super) struct PublicationRow {
 #[derive(sqlx::FromRow)]
 struct DraftMetadataRow {
     id: DraftId,
+    #[sqlx(try_from = "String")]
+    kind: DraftKind,
     version: DraftVersion,
     article_id: Option<ArticleId>,
-    base_revision_id: Option<RevisionId>,
+    base_revision_id: Option<Uuid>,
     proposed_slug: Option<String>,
+    language: Option<String>,
     title: String,
     created_at: String,
     updated_at: String,
@@ -66,11 +76,12 @@ impl From<DraftMetadataRow> for DraftMetadata {
     fn from(row: DraftMetadataRow) -> Self {
         Self {
             id: row.id,
-            kind: DraftKind::Article,
+            kind: row.kind,
             version: row.version,
             article_id: row.article_id,
             base_revision_id: row.base_revision_id,
             slug: row.proposed_slug,
+            language: row.language.as_deref().map(ContentLanguage::from_stored),
             title: row.title,
             created_at: row.created_at,
             updated_at: row.updated_at,
@@ -139,6 +150,32 @@ pub(super) async fn find_article_draft(
     .await
 }
 
+pub(super) async fn find_profile_draft(
+    connection: &mut PgConnection,
+    owner: IdentityId,
+) -> Result<Option<DraftId>, sqlx::Error> {
+    sqlx::query_scalar("SELECT draft_id FROM profile_drafts WHERE owner_id = $1")
+        .bind(owner)
+        .fetch_optional(connection)
+        .await
+}
+
+pub(super) async fn find_kind(
+    executor: impl PgExecutor<'_>,
+    owner: IdentityId,
+    draft: DraftId,
+) -> Result<Option<DraftKind>, sqlx::Error> {
+    let kind: Option<String> =
+        sqlx::query_scalar("SELECT kind FROM document_drafts WHERE id = $1 AND owner_id = $2")
+            .bind(draft)
+            .bind(owner)
+            .fetch_optional(executor)
+            .await?;
+    kind.map(DraftKind::try_from)
+        .transpose()
+        .map_err(|error| sqlx::Error::Decode(Box::new(error)))
+}
+
 pub(super) async fn revision_belongs_to_article(
     connection: &mut PgConnection,
     article: ArticleId,
@@ -174,19 +211,63 @@ pub(super) async fn insert_draft(
     Ok(())
 }
 
-pub(super) async fn insert_article_binding(
+pub(super) async fn insert_binding(
     connection: &mut PgConnection,
     draft: DraftId,
     owner: IdentityId,
     target: &DraftTarget,
 ) -> Result<(), sqlx::Error> {
-    let (article, base, slug) = match target {
-        DraftTarget::NewArticle { slug } => (None, None, slug.as_ref().map(ArticleSlug::as_str)),
+    match target {
+        DraftTarget::NewArticle { slug } => {
+            let slug = slug.as_ref().map(ArticleSlug::as_str);
+            insert_article_binding(connection, draft, owner, None, slug).await
+        }
         DraftTarget::Article {
             article_id,
             base_revision_id,
-        } => (Some(*article_id), Some(*base_revision_id), None),
-    };
+        } => {
+            let article = Some((*article_id, *base_revision_id));
+            insert_article_binding(connection, draft, owner, article, None).await
+        }
+        DraftTarget::Profile {
+            base_revision_id,
+            language,
+        } => {
+            let language = language.unwrap_or(ContentLanguage::UNDETERMINED);
+            insert_profile_binding(connection, draft, owner, *base_revision_id, language).await
+        }
+    }
+}
+
+async fn insert_profile_binding(
+    connection: &mut PgConnection,
+    draft: DraftId,
+    owner: IdentityId,
+    base: Option<ProfileRevisionId>,
+    language: ContentLanguage,
+) -> Result<(), sqlx::Error> {
+    sqlx::query(
+        "INSERT INTO profile_drafts (draft_id, kind, owner_id, base_revision_id, language)
+         VALUES ($1, $2, $3, $4, $5)",
+    )
+    .bind(draft)
+    .bind(DraftKind::Profile.as_str())
+    .bind(owner)
+    .bind(base)
+    .bind(language.as_str())
+    .execute(connection)
+    .await?;
+    Ok(())
+}
+
+async fn insert_article_binding(
+    connection: &mut PgConnection,
+    draft: DraftId,
+    owner: IdentityId,
+    article: Option<(ArticleId, RevisionId)>,
+    slug: Option<&str>,
+) -> Result<(), sqlx::Error> {
+    let (article, base) = article.unzip();
     sqlx::query(
         "INSERT INTO article_drafts
              (draft_id, kind, owner_id, article_id, base_revision_id, proposed_slug)
@@ -208,19 +289,30 @@ pub(super) async fn lock_draft(
     owner: IdentityId,
     draft: DraftId,
 ) -> Result<Option<LockedDraft>, sqlx::Error> {
+    let locked =
+        sqlx::query("SELECT 1 FROM document_drafts WHERE id = $1 AND owner_id = $2 FOR UPDATE")
+            .bind(draft)
+            .bind(owner)
+            .fetch_optional(&mut *connection)
+            .await?;
+    if locked.is_none() {
+        return Ok(None);
+    }
     sqlx::query_as(
         "SELECT document_drafts.version,
                 document_drafts.document_bytes,
+                document_drafts.kind,
                 article_drafts.article_id,
-                article_drafts.base_revision_id,
-                article_drafts.proposed_slug
+                COALESCE(article_drafts.base_revision_id, profile_drafts.base_revision_id)
+                    AS base_revision_id,
+                article_drafts.proposed_slug,
+                profile_drafts.language
          FROM document_drafts
-         JOIN article_drafts ON article_drafts.draft_id = document_drafts.id
-         WHERE document_drafts.id = $1 AND document_drafts.owner_id = $2
-         FOR UPDATE OF document_drafts",
+         LEFT JOIN article_drafts ON article_drafts.draft_id = document_drafts.id
+         LEFT JOIN profile_drafts ON profile_drafts.draft_id = document_drafts.id
+         WHERE document_drafts.id = $1",
     )
     .bind(draft)
-    .bind(owner)
     .fetch_optional(connection)
     .await
 }
@@ -255,6 +347,26 @@ pub(super) async fn update_document(
     .bind(&stored.encoded)
     .bind(stored.bytes)
     .bind(&stored.title)
+    .execute(connection)
+    .await?;
+    Ok(())
+}
+
+pub(super) async fn update_profile_binding(
+    connection: &mut PgConnection,
+    draft: DraftId,
+    base: Option<Uuid>,
+    language: Option<ContentLanguage>,
+) -> Result<(), sqlx::Error> {
+    sqlx::query(
+        "UPDATE profile_drafts
+         SET base_revision_id = COALESCE($2, base_revision_id),
+             language = COALESCE($3, language)
+         WHERE draft_id = $1",
+    )
+    .bind(draft)
+    .bind(base)
+    .bind(language.map(ContentLanguage::as_str))
     .execute(connection)
     .await?;
     Ok(())
@@ -304,17 +416,21 @@ pub(super) async fn find_metadata(
 ) -> Result<Option<DraftMetadata>, sqlx::Error> {
     let row: Option<DraftMetadataRow> = sqlx::query_as(
         "SELECT document_drafts.id,
+                document_drafts.kind,
                 document_drafts.version,
                 article_drafts.article_id,
-                article_drafts.base_revision_id,
+                COALESCE(article_drafts.base_revision_id, profile_drafts.base_revision_id)
+                    AS base_revision_id,
                 article_drafts.proposed_slug,
+                profile_drafts.language,
                 document_drafts.title,
                 to_char(document_drafts.created_at AT TIME ZONE 'UTC',
                         'YYYY-MM-DD\"T\"HH24:MI:SS\"Z\"') AS created_at,
                 to_char(document_drafts.updated_at AT TIME ZONE 'UTC',
                         'YYYY-MM-DD\"T\"HH24:MI:SS\"Z\"') AS updated_at
          FROM document_drafts
-         JOIN article_drafts ON article_drafts.draft_id = document_drafts.id
+         LEFT JOIN article_drafts ON article_drafts.draft_id = document_drafts.id
+         LEFT JOIN profile_drafts ON profile_drafts.draft_id = document_drafts.id
          WHERE document_drafts.id = $1 AND document_drafts.owner_id = $2",
     )
     .bind(draft)
@@ -331,10 +447,13 @@ pub(super) async fn find_draft(
 ) -> Result<Option<DraftDocumentRow>, sqlx::Error> {
     sqlx::query_as(
         "SELECT document_drafts.id,
+                document_drafts.kind,
                 document_drafts.version,
                 article_drafts.article_id,
-                article_drafts.base_revision_id,
+                COALESCE(article_drafts.base_revision_id, profile_drafts.base_revision_id)
+                    AS base_revision_id,
                 article_drafts.proposed_slug,
+                profile_drafts.language,
                 document_drafts.title,
                 to_char(document_drafts.created_at AT TIME ZONE 'UTC',
                         'YYYY-MM-DD\"T\"HH24:MI:SS\"Z\"') AS created_at,
@@ -342,7 +461,8 @@ pub(super) async fn find_draft(
                         'YYYY-MM-DD\"T\"HH24:MI:SS\"Z\"') AS updated_at,
                 document_drafts.document
          FROM document_drafts
-         JOIN article_drafts ON article_drafts.draft_id = document_drafts.id
+         LEFT JOIN article_drafts ON article_drafts.draft_id = document_drafts.id
+         LEFT JOIN profile_drafts ON profile_drafts.draft_id = document_drafts.id
          WHERE document_drafts.id = $1 AND document_drafts.owner_id = $2",
     )
     .bind(draft)
@@ -354,27 +474,33 @@ pub(super) async fn find_draft(
 pub(super) async fn list_drafts(
     pool: &PgPool,
     owner: IdentityId,
-    article: Option<ArticleId>,
+    filter: DraftFilter,
 ) -> Result<Vec<DraftMetadata>, sqlx::Error> {
     let rows: Vec<DraftMetadataRow> = sqlx::query_as(
         "SELECT document_drafts.id,
+                document_drafts.kind,
                 document_drafts.version,
                 article_drafts.article_id,
-                article_drafts.base_revision_id,
+                COALESCE(article_drafts.base_revision_id, profile_drafts.base_revision_id)
+                    AS base_revision_id,
                 article_drafts.proposed_slug,
+                profile_drafts.language,
                 document_drafts.title,
                 to_char(document_drafts.created_at AT TIME ZONE 'UTC',
                         'YYYY-MM-DD\"T\"HH24:MI:SS\"Z\"') AS created_at,
                 to_char(document_drafts.updated_at AT TIME ZONE 'UTC',
                         'YYYY-MM-DD\"T\"HH24:MI:SS\"Z\"') AS updated_at
          FROM document_drafts
-         JOIN article_drafts ON article_drafts.draft_id = document_drafts.id
+         LEFT JOIN article_drafts ON article_drafts.draft_id = document_drafts.id
+         LEFT JOIN profile_drafts ON profile_drafts.draft_id = document_drafts.id
          WHERE document_drafts.owner_id = $1
            AND ($2::uuid IS NULL OR article_drafts.article_id = $2)
+           AND ($3::text IS NULL OR document_drafts.kind = $3)
          ORDER BY document_drafts.updated_at DESC, document_drafts.id DESC",
     )
     .bind(owner)
-    .bind(article)
+    .bind(filter.article)
+    .bind(filter.kind.map(DraftKind::as_str))
     .fetch_all(pool)
     .await?;
     Ok(rows.into_iter().map(DraftMetadata::from).collect())
@@ -423,6 +549,86 @@ pub(super) async fn insert_publication(
     .execute(connection)
     .await?;
     Ok(())
+}
+
+#[derive(sqlx::FromRow)]
+pub(super) struct ProfilePublicationRow {
+    pub(super) revision_id: ProfileRevisionId,
+    pub(super) draft_version: DraftVersion,
+}
+
+pub(super) async fn find_profile_publication(
+    executor: impl PgExecutor<'_>,
+    owner: IdentityId,
+    draft: DraftId,
+) -> Result<Option<ProfilePublicationRow>, sqlx::Error> {
+    sqlx::query_as(
+        "SELECT revision_id, draft_version FROM profile_draft_publications
+         WHERE draft_id = $1 AND owner_id = $2",
+    )
+    .bind(draft)
+    .bind(owner)
+    .fetch_optional(executor)
+    .await
+}
+
+pub(super) async fn find_published_draft(
+    connection: &mut PgConnection,
+    owner: IdentityId,
+    draft: DraftId,
+) -> Result<Option<PublishedDraft>, sqlx::Error> {
+    if let Some(publication) = find_publication(&mut *connection, owner, draft).await? {
+        return Ok(Some(PublishedDraft::Article {
+            article_id: publication.article_id,
+            revision_id: publication.revision_id,
+        }));
+    }
+    let publication = find_profile_publication(connection, owner, draft).await?;
+    Ok(publication.map(|publication| PublishedDraft::Profile {
+        revision_id: publication.revision_id,
+    }))
+}
+
+pub(super) async fn insert_profile_publication(
+    connection: &mut PgConnection,
+    draft: DraftId,
+    owner: IdentityId,
+    version: DraftVersion,
+    revision: ProfileRevisionId,
+) -> Result<(), sqlx::Error> {
+    sqlx::query(
+        "INSERT INTO profile_draft_publications (draft_id, owner_id, draft_version, revision_id)
+         VALUES ($1, $2, $3, $4)",
+    )
+    .bind(draft)
+    .bind(owner)
+    .bind(version)
+    .bind(revision)
+    .execute(connection)
+    .await?;
+    Ok(())
+}
+
+pub(super) async fn delete_expired_profile_publications(
+    pool: &PgPool,
+    retention: Duration,
+    limit: i64,
+) -> Result<u64, sqlx::Error> {
+    let result = sqlx::query(
+        "DELETE FROM profile_draft_publications
+         WHERE draft_id IN (
+             SELECT draft_id FROM profile_draft_publications
+             WHERE published_at < now() - make_interval(secs => $1)
+             ORDER BY published_at
+             LIMIT $2
+             FOR UPDATE SKIP LOCKED
+         )",
+    )
+    .bind(retention.as_secs_f64())
+    .bind(limit)
+    .execute(pool)
+    .await?;
+    Ok(result.rows_affected())
 }
 
 pub(super) async fn delete_expired_publications(

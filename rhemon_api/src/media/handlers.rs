@@ -717,9 +717,13 @@ impl From<DeleteMediaError> for ApiError {
             DeleteMediaError::Removed => Self::gone("media_removed", error),
             DeleteMediaError::Published => Self::conflict("media_published", error),
             DeleteMediaError::Processing => Self::conflict("media_processing", error),
-            DeleteMediaError::InUse { ref drafts } => {
+            DeleteMediaError::InUse {
+                ref drafts,
+                profile_document,
+            } => {
                 let mut details = ErrorDetails::new();
                 details.insert("draft_ids".to_owned(), json!(drafts));
+                details.insert("profile_document".to_owned(), json!(profile_document));
                 Self::conflict_with_details("media_in_use", error, details)
             }
             DeleteMediaError::Database(error) => Self::internal(error),

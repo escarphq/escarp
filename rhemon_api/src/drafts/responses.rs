@@ -2,9 +2,10 @@
 
 use rhemon_core::document::{Diagnostic, Document};
 use serde::Serialize;
+use uuid::Uuid;
 
 use super::{Draft, DraftId, DraftKind, DraftMetadata, DraftVersion, SavedDraft};
-use crate::articles::{ArticleId, RevisionId};
+use crate::{articles::ArticleId, content_language::ContentLanguage};
 
 #[derive(Serialize)]
 struct DraftMetadataResponse<'a> {
@@ -12,8 +13,9 @@ struct DraftMetadataResponse<'a> {
     kind: DraftKind,
     version: DraftVersion,
     article_id: Option<ArticleId>,
-    base_revision_id: Option<RevisionId>,
+    base_revision_id: Option<Uuid>,
     slug: Option<&'a str>,
+    language: Option<ContentLanguage>,
     title: &'a str,
     created_at: &'a str,
     updated_at: &'a str,
@@ -28,6 +30,7 @@ impl<'a> From<&'a DraftMetadata> for DraftMetadataResponse<'a> {
             article_id: metadata.article_id,
             base_revision_id: metadata.base_revision_id,
             slug: metadata.slug.as_deref(),
+            language: metadata.language,
             title: &metadata.title,
             created_at: &metadata.created_at,
             updated_at: &metadata.updated_at,

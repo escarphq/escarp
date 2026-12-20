@@ -7,6 +7,7 @@ mod audit;
 mod caching;
 pub mod client_ip;
 pub mod config;
+pub mod content_language;
 pub mod database;
 pub mod drafts;
 mod error;

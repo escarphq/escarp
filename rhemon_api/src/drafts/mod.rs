@@ -13,11 +13,11 @@ pub use cleanup::{clean_up_publication_receipts, run_draft_cleanup};
 pub(crate) use handlers::routes;
 pub use limits::{DraftLimits, DraftState};
 pub use models::{
-    Draft, DraftChanges, DraftId, DraftKind, DraftMetadata, DraftPublication, DraftTarget,
-    DraftUsage, DraftVersion, SavedDraft,
+    Draft, DraftChanges, DraftFilter, DraftId, DraftKind, DraftMetadata, DraftPublication,
+    DraftTarget, DraftUsage, DraftVersion, PublishedDraft, SavedDraft,
 };
 pub use service::{
     CreateDraftError, DeleteDraftError, FindDraftError, PublishDraftError, SaveDraftError,
-    create_draft, delete_draft, find_draft, find_publication_replay, list_drafts, publish_draft,
-    save_draft,
+    create_draft, delete_draft, find_draft, find_draft_kind, find_profile_publication_replay,
+    find_publication_replay, list_drafts, publish_draft, publish_profile_draft, save_draft,
 };

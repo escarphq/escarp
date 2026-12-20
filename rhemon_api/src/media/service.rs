@@ -2,6 +2,7 @@
 
 use axum::body::{Body, Bytes};
 use http_body_util::BodyExt;
+use rhemon_core::document::{Document, NodeKind};
 use serde_json::json;
 use sha2::{Digest, Sha256};
 use sqlx::{PgConnection, PgPool};
@@ -496,11 +497,23 @@ pub async fn remove_media(
     Ok(())
 }
 
+pub(crate) fn referenced_media(document: &Document) -> Vec<Uuid> {
+    document
+        .nodes()
+        .values()
+        .filter_map(|node| match node.kind {
+            NodeKind::Figure { media, .. } => Some(media.as_uuid()),
+            _ => None,
+        })
+        .collect()
+}
+
 pub(crate) async fn replace_draft_media(
     connection: &mut PgConnection,
     draft: Uuid,
     owner: IdentityId,
     media: &[Uuid],
+    keeps_profile_document_media: bool,
 ) -> Result<(), MediaReferenceError> {
     let mut wanted = media.to_vec();
     wanted.sort_unstable();
@@ -518,8 +531,13 @@ pub(crate) async fn replace_draft_media(
         .collect();
 
     if !added.is_empty() {
-        let referenceable =
-            repository::find_referenceable_draft_media(connection, owner, &added).await?;
+        let referenceable = repository::find_referenceable_draft_media(
+            connection,
+            owner,
+            &added,
+            keeps_profile_document_media,
+        )
+        .await?;
         if let Some(missing) = added.iter().find(|id| !referenceable.contains(id)) {
             return Err(MediaReferenceError::Unavailable(MediaId::from(*missing)));
         }
@@ -613,6 +631,67 @@ pub(crate) async fn unpublish_unused_media(
     media: &[MediaId],
 ) -> Result<(), sqlx::Error> {
     repository::unpublish_unused_media(connection, media).await
+}
+
+pub(crate) async fn find_profile_document_media(
+    connection: &mut PgConnection,
+    profile: IdentityId,
+) -> Result<Vec<MediaId>, sqlx::Error> {
+    repository::find_profile_references(connection, profile).await
+}
+
+pub(crate) async fn lock_media(
+    connection: &mut PgConnection,
+    media: &[MediaId],
+) -> Result<(), sqlx::Error> {
+    let ids: Vec<Uuid> = media.iter().copied().map(MediaId::as_uuid).collect();
+    repository::lock_publication_candidates(connection, &ids).await?;
+    Ok(())
+}
+
+pub(crate) async fn publish_profile_document_media(
+    connection: &mut PgConnection,
+    profile: IdentityId,
+    media: &[Uuid],
+    keeps_published_media: bool,
+) -> Result<(), MediaReferenceError> {
+    let mut wanted: Vec<MediaId> = media.iter().copied().map(MediaId::from).collect();
+    wanted.sort_unstable();
+    wanted.dedup();
+    let existing = repository::find_profile_references(connection, profile).await?;
+    let (kept, dropped): (Vec<MediaId>, Vec<MediaId>) = existing
+        .into_iter()
+        .partition(|id| wanted.binary_search(id).is_ok());
+    let added: Vec<MediaId> = wanted
+        .iter()
+        .filter(|id| !kept.contains(id))
+        .copied()
+        .collect();
+
+    let ids: Vec<Uuid> = wanted
+        .iter()
+        .chain(&dropped)
+        .copied()
+        .map(MediaId::as_uuid)
+        .collect();
+    let candidates = repository::lock_publication_candidates(connection, &ids).await?;
+    let mut to_publish = Vec::new();
+    for id in &wanted {
+        let candidate = candidates.iter().find(|candidate| candidate.id == *id);
+        match classify_reference(candidate, profile) {
+            Reference::Usable => {}
+            Reference::Publishable => to_publish.push(id.as_uuid()),
+            Reference::NotReady => return Err(MediaReferenceError::NotReady(*id)),
+            Reference::NotReleased => return Err(MediaReferenceError::NotReleased(*id)),
+            Reference::Unavailable if keeps_published_media && kept.contains(id) => {}
+            Reference::Unavailable => return Err(MediaReferenceError::Unavailable(*id)),
+        }
+    }
+    repository::delete_profile_references(connection, profile, &dropped).await?;
+    repository::insert_profile_references(connection, profile, &added).await?;
+    repository::publish_media(connection, &to_publish).await?;
+    repository::unpublish_unused_media(connection, &dropped).await?;
+    Ok(())
 }
 
 enum Reference {
