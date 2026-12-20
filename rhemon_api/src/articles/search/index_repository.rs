@@ -99,6 +99,8 @@ pub(super) async fn start_index(
 }
 
 pub(super) async fn retire_active_index(db: &PgPool, name: &str) -> Result<(), sqlx::Error> {
+    let mut transaction = db.begin().await?;
+    lock_indexes(&mut transaction).await?;
     sqlx::query(
         "UPDATE article_search_indexes
          SET state = 'retired',
@@ -106,9 +108,10 @@ pub(super) async fn retire_active_index(db: &PgPool, name: &str) -> Result<(), s
          WHERE name = $1 AND state = 'active'",
     )
     .bind(name)
-    .execute(db)
+    .execute(&mut *transaction)
     .await?;
-    Ok(())
+    end_build_postponement(&mut *transaction).await?;
+    transaction.commit().await
 }
 
 pub(super) async fn claim_index_build(
@@ -209,18 +212,12 @@ pub(super) async fn postpone_index_build(
     Ok(())
 }
 
-pub(super) async fn end_build_postponement(
-    db: &PgPool,
-    build: &SearchIndexRow,
-) -> Result<(), sqlx::Error> {
+pub(super) async fn end_build_postponement(db: impl PgExecutor<'_>) -> Result<(), sqlx::Error> {
     sqlx::query(
         "UPDATE article_search_indexes
          SET lease_expires_at = now()
-         WHERE name = $1 AND state = 'building' AND build_attempt = $2
-             AND lease_expires_at > now() + make_interval(secs => $3)",
+         WHERE state = 'building' AND lease_expires_at > now() + make_interval(secs => $1)",
     )
-    .bind(&build.handle.name)
-    .bind(build.build_attempt)
     .bind(FIRST_REPLACEMENT_DELAY.as_secs_f64())
     .execute(db)
     .await?;

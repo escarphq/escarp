@@ -84,21 +84,21 @@ pub async fn index_changed_articles(
 }
 
 async fn reconsider_build(db: &PgPool, error: &SearchEngineError) -> Result<(), sqlx::Error> {
-    let indexes = index_repository::list_indexes(db).await?;
-    let [build, _active] = indexes.as_slice() else {
-        return Ok(());
-    };
     match error {
         SearchEngineError::Blocked => {
+            let indexes = index_repository::list_indexes(db).await?;
+            let [build, _active] = indexes.as_slice() else {
+                return index_repository::end_build_postponement(db).await;
+            };
             tracing::error!(
                 index = build.handle.name,
                 "the search engine refuses changes; the new search index is given up"
             );
             index_repository::discard_index_build(db, build).await
         }
-        SearchEngineError::MissingIndex | SearchEngineError::Failed { .. } => {
-            index_repository::end_build_postponement(db, build).await
-        }
+        SearchEngineError::MissingIndex
+        | SearchEngineError::Busy
+        | SearchEngineError::Failed { .. } => index_repository::end_build_postponement(db).await,
         _ => Ok(()),
     }
 }
