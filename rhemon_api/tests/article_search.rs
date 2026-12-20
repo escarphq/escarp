@@ -5,7 +5,12 @@
 #[path = "common/migrations.rs"]
 mod migrations;
 
-use std::{collections::HashSet, sync::Arc, time::Duration};
+use std::{
+    cell::{Cell, RefCell},
+    collections::HashSet,
+    sync::Arc,
+    time::{Duration, Instant},
+};
 
 use axum::{
     Router,
@@ -27,9 +32,9 @@ use rhemon_api::{
     articles::{
         ArticleLookup, ArticleSearch, ArticleSearchPage, ArticleSlug, PublishRevisionError,
         PublishedRevision, PublishingLimits, RevisionId, RevisionSummary, SearchArticlesError,
-        SearchCursor, SearchPageSize, SearchState, change_article_language, create_article,
-        index_changed_articles, maintain_search_index, publish_revision, rebuild_search_index,
-        search_articles,
+        SearchCursor, SearchEngineError, SearchIndexingError, SearchPageSize, SearchState,
+        change_article_language, create_article, index_changed_articles, maintain_search_index,
+        publish_revision, rebuild_search_index, search_articles,
     },
     client_ip::TrustedProxies,
     config::{
@@ -209,6 +214,61 @@ fn engine_url() -> Url {
         .unwrap()
 }
 
+const BUSY_RETRIES: BusyRetries = BusyRetries {
+    attempts: 4,
+    first_delay: Duration::from_millis(500),
+    time_limit: Duration::from_secs(60),
+};
+
+struct BusyRetries {
+    attempts: u32,
+    first_delay: Duration,
+    time_limit: Duration,
+}
+
+impl BusyRetries {
+    async fn run<T>(
+        &self,
+        step: &str,
+        operation: impl AsyncFn() -> Result<T, SearchIndexingError>,
+    ) -> T {
+        tokio::time::timeout(self.time_limit, self.repeat(step, operation))
+            .await
+            .unwrap_or_else(|_| {
+                panic!(
+                    "{step} did not finish within {:?}, including retries while OpenSearch was \
+                     overloaded or too slow",
+                    self.time_limit
+                )
+            })
+    }
+
+    async fn repeat<T>(
+        &self,
+        step: &str,
+        operation: impl AsyncFn() -> Result<T, SearchIndexingError>,
+    ) -> T {
+        let mut attempt = 1;
+        let mut delay = self.first_delay;
+        loop {
+            match operation().await {
+                Ok(value) => return value,
+                Err(SearchIndexingError::Engine(SearchEngineError::Busy)) => {
+                    assert!(
+                        attempt < self.attempts,
+                        "{step} failed: OpenSearch was still overloaded or too slow at attempt \
+                         {attempt}"
+                    );
+                }
+                Err(error) => panic!("{step} failed: {error:?}"),
+            }
+            tokio::time::sleep(delay).await;
+            attempt += 1;
+            delay *= 2;
+        }
+    }
+}
+
 struct Engine {
     pool: PgPool,
     state: Arc<SearchState>,
@@ -230,16 +290,20 @@ impl Engine {
     }
 
     async fn build_index(&self) {
-        while maintain_search_index(&self.pool, &self.state)
+        while BUSY_RETRIES
+            .run("maintaining the search index", async || {
+                maintain_search_index(&self.pool, &self.state).await
+            })
             .await
-            .unwrap()
         {}
     }
 
     async fn index_changes(&self) {
-        while index_changed_articles(&self.pool, &self.state)
+        while BUSY_RETRIES
+            .run("indexing changed articles", async || {
+                index_changed_articles(&self.pool, &self.state).await
+            })
             .await
-            .unwrap()
         {}
     }
 
@@ -413,12 +477,16 @@ fn connect(url: &Url, index_prefix: &str) -> Arc<SearchState> {
     Arc::new(SearchState::new(&config).unwrap())
 }
 
+const OVERLOADED_RESPONSE: &[u8] =
+    b"HTTP/1.1 429 Too Many Requests\r\ncontent-length: 0\r\nconnection: close\r\n\r\n";
+
 #[derive(Clone, Copy, PartialEq, Eq)]
 enum Connection {
     Forwarding,
     Held,
     HoldingUpdates,
     LosingResponses,
+    Overloaded,
     Refused,
 }
 
@@ -466,6 +534,11 @@ impl UnreliableConnection {
         .unwrap()
         .unwrap();
     }
+
+    async fn end_overload(&mut self) {
+        self.wait_until_held().await;
+        self.set(Connection::Forwarding);
+    }
 }
 
 async fn forward(
@@ -489,6 +562,11 @@ async fn forward(
             _ = modes.changed() => {}
             read = client.read(&mut request) => {
                 let Ok(length @ 1..) = read else { return };
+                if *modes.borrow() == Connection::Overloaded {
+                    client.write_all(OVERLOADED_RESPONSE).await.unwrap();
+                    held.send_modify(|held| *held += 1);
+                    return;
+                }
                 if modes.borrow().holds(&request[..length]) {
                     held.send_modify(|held| *held += 1);
                     modes
@@ -524,6 +602,96 @@ async fn index_names(pool: &PgPool, state: &str) -> Vec<String> {
         .fetch_all(pool)
         .await
         .unwrap()
+}
+
+fn fast_retries() -> BusyRetries {
+    BusyRetries {
+        first_delay: Duration::from_millis(10),
+        ..BUSY_RETRIES
+    }
+}
+
+fn busy<T>() -> Result<T, SearchIndexingError> {
+    Err(SearchEngineError::Busy.into())
+}
+
+#[tokio::test]
+async fn busy_retries_wait_longer_after_every_attempt() {
+    let starts = RefCell::new(Vec::new());
+    let value = fast_retries()
+        .run("a step", async || {
+            starts.borrow_mut().push(Instant::now());
+            if starts.borrow().len() < 4 {
+                busy()
+            } else {
+                Ok("done")
+            }
+        })
+        .await;
+
+    assert_eq!(value, "done");
+    let starts = starts.into_inner();
+    for (pair, delay) in starts.windows(2).zip([10, 20, 40]) {
+        assert!(pair[1] - pair[0] >= Duration::from_millis(delay));
+    }
+}
+
+#[tokio::test]
+#[should_panic(
+    expected = "a step failed: OpenSearch was still overloaded or too slow at attempt 4"
+)]
+async fn busy_retries_give_up_after_the_last_attempt() {
+    fast_retries().run("a step", async || busy::<()>()).await;
+}
+
+#[tokio::test]
+#[should_panic(expected = "a step failed: Engine(Blocked)")]
+async fn busy_retries_do_not_repeat_other_errors() {
+    let attempts = Cell::new(0);
+    fast_retries()
+        .run("a step", async || {
+            attempts.set(attempts.get() + 1);
+            if attempts.get() == 1 {
+                Err(SearchEngineError::Blocked.into())
+            } else {
+                Ok(())
+            }
+        })
+        .await;
+}
+
+#[tokio::test]
+#[should_panic(expected = "a step did not finish within 20ms, including retries")]
+async fn busy_retries_are_limited_in_time() {
+    let retries = BusyRetries {
+        first_delay: Duration::from_secs(60),
+        time_limit: Duration::from_millis(20),
+        ..BUSY_RETRIES
+    };
+    retries.run("a step", async || busy::<()>()).await;
+}
+
+#[sqlx::test(migrations = "../migrations")]
+async fn test_engines_continue_after_an_overload(pool: PgPool) {
+    let mut engine = Engine::new(&pool);
+    let author = insert_author(&pool).await;
+
+    let mut connection = UnreliableConnection::open().await;
+    connection.set(Connection::Overloaded);
+    engine.state = connect(&connection.url, &engine.index_prefix);
+    tokio::join!(engine.build_index(), connection.end_overload());
+    assert_eq!(index_names(&pool, "active").await.len(), 1);
+
+    create(&pool, author, "stone", &document("Stone", "Text.")).await;
+    let mut connection = UnreliableConnection::open().await;
+    connection.set(Connection::Overloaded);
+    engine.state = connect(&connection.url, &engine.index_prefix);
+    tokio::join!(engine.index_changes(), connection.end_overload());
+    assert_eq!(outbox_size(&pool).await, 0);
+
+    engine.settle().await;
+    assert_eq!(engine.search("stone").await, ["stone"]);
+    engine.clean_up().await;
 }
 
 #[sqlx::test(migrations = "../migrations")]
