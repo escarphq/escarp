@@ -7,6 +7,8 @@ import {
 	loadArticleList,
 	loadArticleRevision,
 	loadCurrentArticle,
+	loadLanguageChangePage,
+	loadLastLanguageChange,
 	loadRandomArticle,
 	loadRevisionPage
 } from './api.ts';
@@ -205,6 +207,7 @@ describe('loadArticleHead', () => {
 	it('reads the current revision and title from the first revision page', async () => {
 		const fetch = respondWith(200, {
 			head_revision_id: REVISION_ID,
+			language: 'de',
 			title: 'Granite',
 			revisions: [revision],
 			next_cursor: null
@@ -216,7 +219,10 @@ describe('loadArticleHead', () => {
 			'/api/v1/articles/granite/revisions?limit=1',
 			expect.anything()
 		);
-		expect(result).toEqual({ ok: true, value: { headRevisionId: REVISION_ID, title: 'Granite' } });
+		expect(result).toEqual({
+			ok: true,
+			value: { headRevisionId: REVISION_ID, language: 'de', title: 'Granite' }
+		});
 	});
 
 	it('rejects revision pages without the current revision', async () => {
@@ -226,5 +232,54 @@ describe('loadArticleHead', () => {
 			ok: false,
 			failure: 'unavailable'
 		});
+	});
+});
+
+describe('language changes', () => {
+	const change = {
+		id: REVISION_ID,
+		previous_language: 'und',
+		language: 'tw',
+		changed_by: revision.author,
+		created_at: '2026-12-18T10:00:00Z'
+	};
+	const languageChange = {
+		id: REVISION_ID,
+		previousLanguage: '',
+		language: 'tw',
+		changedBy: revision.author,
+		createdAt: '2026-12-18T10:00:00Z'
+	};
+
+	it('reads a page of changes without credentials', async () => {
+		const fetch = respondWith(200, { changes: [change], next_cursor: REVISION_ID });
+
+		const result = await loadLanguageChangePage(fetch, 'granite', ARTICLE_ID);
+
+		expect(fetch).toHaveBeenCalledWith(
+			`/api/v1/articles/granite/language-changes?limit=25&cursor=${ARTICLE_ID}`,
+			expect.objectContaining({ credentials: 'omit' })
+		);
+		expect(result).toEqual({
+			ok: true,
+			value: { changes: [languageChange], nextCursor: REVISION_ID }
+		});
+	});
+
+	it('requests only the last change for the revision history', async () => {
+		const fetch = respondWith(200, { changes: [change], next_cursor: null });
+
+		expect(await loadLastLanguageChange(fetch, 'granite')).toEqual(languageChange);
+		expect(fetch).toHaveBeenCalledWith(
+			'/api/v1/articles/granite/language-changes?limit=1',
+			expect.anything()
+		);
+	});
+
+	it.each([
+		[200, { changes: [], next_cursor: null }],
+		[503, { error: { code: 'service_busy', message: '' } }]
+	])('reports no last change for a response with status %i', async (status, body) => {
+		expect(await loadLastLanguageChange(respondWith(status, body), 'granite')).toBeNull();
 	});
 });

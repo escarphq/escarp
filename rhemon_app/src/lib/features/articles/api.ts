@@ -47,8 +47,22 @@ export interface RevisionPage {
 	nextCursor: string | null;
 }
 
+export interface LanguageChange {
+	id: string;
+	previousLanguage: string;
+	language: string;
+	changedBy: RevisionAuthor | null;
+	createdAt: string;
+}
+
+export interface LanguageChangePage {
+	changes: LanguageChange[];
+	nextCursor: string | null;
+}
+
 export interface ArticleHead {
 	headRevisionId: string;
+	language: string;
 	title: string;
 }
 
@@ -145,8 +159,39 @@ export async function loadArticleHead(
 		readRevisionPage
 	);
 	if (!page.ok) return page;
-	const { headRevisionId, title } = page.value;
-	return { ok: true, value: { headRevisionId, title } };
+	const { headRevisionId, language, title } = page.value;
+	return { ok: true, value: { headRevisionId, language, title } };
+}
+
+export function loadLanguageChangePage(
+	fetch: ApiFetch,
+	article: string,
+	cursor: string | null
+): Promise<ArticleLoad<LanguageChangePage>> {
+	return loadLanguageChanges(fetch, article, REVISION_PAGE_SIZE, cursor);
+}
+
+export async function loadLastLanguageChange(
+	fetch: ApiFetch,
+	article: string
+): Promise<LanguageChange | null> {
+	const page = await loadLanguageChanges(fetch, article, 1, null);
+	return page.ok ? (page.value.changes.at(0) ?? null) : null;
+}
+
+function loadLanguageChanges(
+	fetch: ApiFetch,
+	article: string,
+	limit: number,
+	cursor: string | null
+): Promise<ArticleLoad<LanguageChangePage>> {
+	const query = new URLSearchParams({ limit: String(limit) });
+	if (cursor !== null) query.set('cursor', cursor);
+	return loadResource(
+		fetch,
+		`/api/v1/articles/${encodeURIComponent(article)}/language-changes?${query.toString()}`,
+		readLanguageChangePage
+	);
 }
 
 export function loadArticleList(
@@ -257,6 +302,28 @@ function readRevisionPage(body: unknown): RevisionPage | null {
 	if (nextCursor === undefined) return null;
 	const language = readContentLanguage(body.language);
 	return { headRevisionId, language, title, revisions, nextCursor };
+}
+
+function readLanguageChange(value: unknown): LanguageChange | null {
+	if (!isRecord(value)) return null;
+	const id = readString(value.id);
+	const createdAt = readString(value.created_at);
+	if (id === null || createdAt === null) return null;
+	return {
+		id,
+		previousLanguage: readContentLanguage(value.previous_language),
+		language: readContentLanguage(value.language),
+		changedBy: readAuthor(value.changed_by),
+		createdAt
+	};
+}
+
+function readLanguageChangePage(body: unknown): LanguageChangePage | null {
+	if (!isRecord(body)) return null;
+	const changes = readEntries(body.changes, readLanguageChange);
+	const nextCursor = readNextCursor(body.next_cursor);
+	if (changes === null || nextCursor === undefined) return null;
+	return { changes, nextCursor };
 }
 
 function readArticleListEntry(value: unknown): ArticleListEntry | null {
