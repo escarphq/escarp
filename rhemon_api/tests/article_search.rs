@@ -10,6 +10,7 @@ mod undetermined_articles;
 use std::{
     cell::{Cell, RefCell},
     collections::HashSet,
+    fmt::Debug,
     sync::Arc,
     time::{Duration, Instant},
 };
@@ -235,6 +236,22 @@ const BUSY_RETRIES: BusyRetries = BusyRetries {
     time_limit: Duration::from_secs(60),
 };
 
+trait OverloadError: Debug {
+    fn is_overload(&self) -> bool;
+}
+
+impl OverloadError for SearchIndexingError {
+    fn is_overload(&self) -> bool {
+        matches!(self, Self::Engine(SearchEngineError::Busy))
+    }
+}
+
+impl OverloadError for SearchArticlesError {
+    fn is_overload(&self) -> bool {
+        matches!(self, Self::Busy)
+    }
+}
+
 struct BusyRetries {
     attempts: u32,
     first_delay: Duration,
@@ -242,10 +259,10 @@ struct BusyRetries {
 }
 
 impl BusyRetries {
-    async fn run<T>(
+    async fn run<T, E: OverloadError>(
         &self,
         step: &str,
-        operation: impl AsyncFn() -> Result<T, SearchIndexingError>,
+        operation: impl AsyncFn() -> Result<T, E>,
     ) -> T {
         tokio::time::timeout(self.time_limit, self.repeat(step, operation))
             .await
@@ -258,17 +275,17 @@ impl BusyRetries {
             })
     }
 
-    async fn repeat<T>(
+    async fn repeat<T, E: OverloadError>(
         &self,
         step: &str,
-        operation: impl AsyncFn() -> Result<T, SearchIndexingError>,
+        operation: impl AsyncFn() -> Result<T, E>,
     ) -> T {
         let mut attempt = 1;
         let mut delay = self.first_delay;
         loop {
             match operation().await {
                 Ok(value) => return value,
-                Err(SearchIndexingError::Engine(SearchEngineError::Busy)) => {
+                Err(error) if error.is_overload() => {
                     assert!(
                         attempt < self.attempts,
                         "{step} failed: OpenSearch was still overloaded or too slow at attempt \
@@ -345,7 +362,11 @@ impl Engine {
     }
 
     async fn search(&self, query: &str) -> Vec<String> {
-        let page = self.search_page(query, None, "50").await.unwrap();
+        let page = BUSY_RETRIES
+            .run(&format!("searching for {query:?}"), async || {
+                self.search_page(query, None, "50").await
+            })
+            .await;
         page.articles
             .into_iter()
             .map(|article| article.slug)
@@ -363,17 +384,20 @@ impl Engine {
         let mut found = Vec::new();
         let mut after = None;
         loop {
-            let page = search_articles(
-                &self.pool,
-                &self.state,
-                &ArticleSearch::parse(query)
-                    .unwrap()
-                    .in_language(Some(language.clone())),
-                after,
-                SearchPageSize::parse(Some("2")).unwrap(),
-            )
-            .await
-            .unwrap();
+            let page = BUSY_RETRIES
+                .run(&format!("searching for {query:?}"), async || {
+                    search_articles(
+                        &self.pool,
+                        &self.state,
+                        &ArticleSearch::parse(query)
+                            .unwrap()
+                            .in_language(Some(language.clone())),
+                        after,
+                        SearchPageSize::parse(Some("2")).unwrap(),
+                    )
+                    .await
+                })
+                .await;
             found.extend(page.articles.into_iter().map(|article| article.slug));
             after = page.next_cursor;
             if after.is_none() {
@@ -667,7 +691,33 @@ async fn busy_retries_do_not_repeat_other_errors() {
         .run("a step", async || {
             attempts.set(attempts.get() + 1);
             if attempts.get() == 1 {
-                Err(SearchEngineError::Blocked.into())
+                Err(SearchIndexingError::from(SearchEngineError::Blocked))
+            } else {
+                Ok(())
+            }
+        })
+        .await;
+}
+
+#[tokio::test]
+#[should_panic(
+    expected = "a search failed: OpenSearch was still overloaded or too slow at attempt 4"
+)]
+async fn busy_searches_give_up_after_the_last_attempt() {
+    fast_retries()
+        .run("a search", async || Err::<(), _>(SearchArticlesError::Busy))
+        .await;
+}
+
+#[tokio::test]
+#[should_panic(expected = "a search failed: Outdated")]
+async fn failed_searches_are_not_repeated() {
+    let attempts = Cell::new(0);
+    fast_retries()
+        .run("a search", async || {
+            attempts.set(attempts.get() + 1);
+            if attempts.get() == 1 {
+                Err(SearchArticlesError::Outdated)
             } else {
                 Ok(())
             }
@@ -704,8 +754,20 @@ async fn test_engines_continue_after_an_overload(pool: PgPool) {
     tokio::join!(engine.index_changes(), connection.end_overload());
     assert_eq!(outbox_size(&pool).await, 0);
 
-    engine.settle().await;
-    assert_eq!(engine.search("stone").await, ["stone"]);
+    for language in [None, Some("und")] {
+        let mut connection = UnreliableConnection::open().await;
+        engine.state = connect(&connection.url, &engine.index_prefix);
+        engine.settle().await;
+        connection.set(Connection::Overloaded);
+        let search = async {
+            match language {
+                Some(language) => engine.search_in(language, "stone").await,
+                None => engine.search("stone").await,
+            }
+        };
+        let (found, ()) = tokio::join!(search, connection.end_overload());
+        assert_eq!(found, ["stone"]);
+    }
     engine.clean_up().await;
 }
 
