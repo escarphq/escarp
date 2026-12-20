@@ -24,8 +24,8 @@ use super::{
     RandomArticle, RevisionId, RevisionSummary, addresses, check_publishing_allowance,
     create_article,
     errors::{reject_document, reject_request_body},
-    find_article, find_random_article, find_revision, languages, list_articles, list_revisions,
-    publish_revision,
+    find_article, find_random_article, find_revision, language_address_history, languages,
+    list_articles, list_revisions, publish_revision,
     responses::{
         ArticleListResponse, ArticleResponse, RandomArticleResponse, RevisionListResponse,
     },
@@ -60,6 +60,7 @@ pub(crate) fn routes() -> Router<AppState> {
             get(get_article_revision),
         )
         .merge(addresses::routes())
+        .merge(language_address_history::routes())
         .merge(languages::routes())
         .merge(search::routes())
 }
