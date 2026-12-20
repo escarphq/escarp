@@ -6,6 +6,7 @@
 	},
 	"include": [
 		"src",
+		"scripts",
 		"project.inlang/*.ts",
 		"vite.config.ts",
 		"vitest.config.ts",

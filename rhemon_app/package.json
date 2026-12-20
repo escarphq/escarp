@@ -16,7 +16,8 @@
 		"lint": "prettier --check . && eslint .",
 		"format": "prettier --write .",
 		"test": "vitest run --project unit",
-		"test:browser": "vitest run --project browser"
+		"test:browser": "vitest run --project browser",
+		"test:production": "node scripts/production-smoke.ts"
 	},
 	"devDependencies": {
 		"@eslint/js": "^10.0.1",
