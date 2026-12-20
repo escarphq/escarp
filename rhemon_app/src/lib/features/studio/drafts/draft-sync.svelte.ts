@@ -2,6 +2,7 @@
 
 import type { ApiFailure } from '#lib/api/client.ts';
 import type { Account } from '#lib/features/auth/api.ts';
+import { UNDETERMINED_LANGUAGE } from '#lib/features/documents/content-languages.ts';
 import type { ArticleDocument } from '#lib/features/documents/types.ts';
 import type {
 	Credentials,
@@ -151,7 +152,11 @@ export class DraftSync {
 	#slugRejection: ApiFailure | null = null;
 	#unconfirmed = $state.raw<PublishRequest | null>(null);
 
-	#target = $state.raw<DraftTarget>({ kind: 'new', slug: null });
+	#target = $state.raw<DraftTarget>({
+		kind: 'new',
+		slug: null,
+		language: UNDETERMINED_LANGUAGE
+	});
 	#draft = $state.raw<DraftMetadata | null>(null);
 	#diagnostics = $state.raw<readonly DraftDiagnostic[]>([]);
 	#generation = $state(0);
@@ -258,12 +263,12 @@ export class DraftSync {
 	setSlug(slug: string) {
 		this.#slugRejection = null;
 		if (this.#target.kind !== 'new' || this.#target.slug === slug) return;
-		this.#target = { kind: 'new', slug };
+		this.#target = { ...this.#target, slug };
 		this.changed();
 	}
 
 	setLanguage(language: string) {
-		if (this.#target.kind !== 'profile' || this.#target.language === language) return;
+		if (this.#target.kind === 'article' || this.#target.language === language) return;
 		this.#target = { ...this.#target, language };
 		this.changed();
 	}
@@ -419,8 +424,8 @@ export class DraftSync {
 	#hasNewLanguage(): boolean {
 		const { target } = this.#options.start;
 		return (
-			target.kind === 'profile' &&
-			this.#target.kind === 'profile' &&
+			target.kind !== 'article' &&
+			this.#target.kind !== 'article' &&
 			target.language !== this.#target.language
 		);
 	}
@@ -570,7 +575,7 @@ export class DraftSync {
 		this.#settleTrouble();
 		if (this.#target.kind !== 'new' || this.#target.slug !== rejected) return;
 		const saved = this.#draft?.slug ?? null;
-		this.#target = { kind: 'new', slug: saved === rejected ? null : saved };
+		this.#target = { ...this.#target, slug: saved === rejected ? null : saved };
 		this.#slugRejection = failure;
 	}
 
@@ -596,7 +601,9 @@ export class DraftSync {
 
 	#matchesBinding(draft: DraftMetadata): boolean {
 		const target = this.#target;
-		return (target.kind === 'new' && target.slug === null) || isSameBinding(target, draft);
+		const chosen =
+			target.kind === 'new' && target.slug === null ? { ...target, slug: draft.slug } : target;
+		return isSameBinding(chosen, draft);
 	}
 
 	#isOwnAttempt(attempt: SaveAttempt, draft: DraftMetadata, document: ArticleDocument): boolean {

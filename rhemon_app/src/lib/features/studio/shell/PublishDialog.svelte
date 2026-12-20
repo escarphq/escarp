@@ -13,12 +13,14 @@
 		describeRejection,
 		type DocumentProblem
 	} from '../drafts/messages.ts';
+	import { listLanguageOptions } from '../drafts/languages.ts';
 	import { findReservedSlugProblem, findSlugProblem, suggestSlug } from '../drafts/slug.ts';
 	import { listPublishBlockers } from '../media/publish-blockers.ts';
 	import { getStudioSession } from '../session/studio-session.svelte.ts';
 	import ActionButton from '../ui/ActionButton.svelte';
 	import Dialog from '../ui/Dialog.svelte';
 	import DialogField from '../ui/DialogField.svelte';
+	import SelectField from '../ui/SelectField.svelte';
 	import { showNode } from './show-node.ts';
 
 	type View =
@@ -263,6 +265,15 @@
 					oninput={() => (slugError = undefined)}
 					bind:value={slug}
 				/>
+				{#if session.language !== undefined}
+					<SelectField
+						label="Language"
+						options={listLanguageOptions(session.language)}
+						value={session.language}
+						disabled={busy || view.kind === 'unconfirmed'}
+						onchange={(language: string) => sync.setLanguage(language)}
+					/>
+				{/if}
 			{/if}
 			{#if profile}
 				<p>

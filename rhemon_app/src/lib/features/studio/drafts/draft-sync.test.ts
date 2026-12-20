@@ -5,6 +5,7 @@ import granite from '#lib/fixtures/documents/granite.json';
 import type { PublishedArticle } from '#lib/features/articles/api.ts';
 import { setNodeField } from '#lib/features/documents/operations.ts';
 import type { ArticleDocument, NodeId } from '#lib/features/documents/types.ts';
+import type { DraftTarget } from '#lib/features/drafts/api.ts';
 import { DocumentStore } from '../core/document-store.svelte.ts';
 import {
 	DraftSync,
@@ -621,6 +622,47 @@ describe('reopening', () => {
 	});
 });
 
+describe('languages of articles', () => {
+	it('opens a saved draft with its language', async () => {
+		const first = await open({ kind: 'new', id: 'n1' });
+		first.rename('Basalt');
+		first.sync.setLanguage('de');
+		await elapse(SAVE_DELAY_MS);
+		await close(first);
+
+		const { sync } = await open({ kind: 'draft', draftId: server.only().draft.id });
+		expect(sync.target).toEqual({ kind: 'new', slug: null, language: 'de' });
+	});
+
+	it('opens local changes that were stored before articles had a language', async () => {
+		const key = newArticleKey('n1');
+		local.records.set(`${ADA.id} ${key}`, {
+			accountId: ADA.id,
+			key,
+			writer: 'earlier',
+			updatedAt: 0,
+			pending: {
+				target: { kind: 'new', slug: 'basalt' } as DraftTarget,
+				draft: null,
+				title: 'Basalt',
+				document: createNewDocument(() => `node-${++ids}`, 'article'),
+				attempt: null
+			}
+		});
+		const { sync } = await open({ kind: 'new', id: 'n1' });
+		expect(sync.target).toEqual({ kind: 'new', slug: 'basalt', language: 'und' });
+		await elapse(SAVE_DELAY_MS);
+		expect(sync.status.kind).toBe('saved');
+	});
+
+	it('never changes the language of an existing article through a draft', async () => {
+		const { sync } = await open();
+		sync.setLanguage('de');
+		expect(sync.unsaved).toBe(false);
+		expect(sync.target).not.toHaveProperty('language');
+	});
+});
+
 describe('tabs', () => {
 	it('lets only one tab edit a draft', async () => {
 		await open();
@@ -674,6 +716,28 @@ describe('publishing', () => {
 			kind: 'published',
 			publication: { article: { slug: 'basalt' } }
 		});
+	});
+
+	it('publishes a new article with the chosen language', async () => {
+		const { sync, rename } = await open({ kind: 'new', id: 'n1' });
+		rename('Basalt');
+		await elapse(SAVE_DELAY_MS);
+		expect(server.only().draft.language).toBe('und');
+		sync.setLanguage('de');
+		sync.setSlug('basalt');
+		await elapse(SAVE_DELAY_MS);
+		expect(server.only().draft).toMatchObject({ slug: 'basalt', language: 'de' });
+		expect((await sync.publish('')).kind).toBe('published');
+	});
+
+	it('keeps the language when an address is rejected', async () => {
+		const { sync, rename } = await open({ kind: 'new', id: 'n1' });
+		rename('Basalt');
+		sync.setLanguage('de');
+		sync.setSlug('it');
+		server.interrupt('create', failWith(400, 'invalid_slug'));
+		expect((await sync.publish('')).kind).toBe('failed');
+		expect(server.only().draft).toMatchObject({ slug: null, language: 'de' });
 	});
 
 	it('reports a rejected address, saves the rest and accepts another address', async () => {

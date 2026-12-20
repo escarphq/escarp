@@ -8,7 +8,7 @@
 	import type { LayoutMode } from '../canvas/canvas-editor.svelte.ts';
 	import { countDiagnostics, summarizeDiagnostics } from '../checks/diagnostics.ts';
 	import { BREAKPOINT_LABELS, getStudioSession } from '../session/studio-session.svelte.ts';
-	import { listLanguageOptions } from '../profile/languages.ts';
+	import { listLanguageOptions } from '../drafts/languages.ts';
 	import ProfileSection from '../profile/ProfileSection.svelte';
 	import FieldRow from '../ui/FieldRow.svelte';
 	import PanelSection from '../ui/PanelSection.svelte';

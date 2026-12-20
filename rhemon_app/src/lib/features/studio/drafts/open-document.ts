@@ -95,6 +95,16 @@ export function decideRecovery(
 	return followsAttempt ? { kind: 'restore', draft, attempt: null } : { kind: 'conflict', draft };
 }
 
+function readPendingChanges(record: LocalDraft | null): PendingChanges | null {
+	const pending = record?.pending ?? null;
+	if (pending?.target.kind !== 'new') return pending;
+	const { target } = pending;
+	return {
+		...pending,
+		target: { ...target, language: target.language ?? UNDETERMINED_LANGUAGE }
+	};
+}
+
 function documentKey(target: StudioTarget): string {
 	switch (target.kind) {
 		case 'article':
@@ -123,7 +133,7 @@ function initialTarget(target: StudioTarget, profile: OwnProfileDocument | null)
 				language: profile?.language ?? UNDETERMINED_LANGUAGE
 			};
 		default:
-			return { kind: 'new', slug: null };
+			return { kind: 'new', slug: null, language: UNDETERMINED_LANGUAGE };
 	}
 }
 
@@ -182,7 +192,7 @@ async function openForAccount(
 ): Promise<OpenResult> {
 	const { api } = services;
 	const { record, stored } = await claimLocalDraft(services, account, key);
-	const pending = record?.pending ?? null;
+	const pending = readPendingChanges(record);
 	const [loaded, published] = await Promise.all([
 		loadServerDraft(api, target, pending),
 		loadProfileDocument(services, target)

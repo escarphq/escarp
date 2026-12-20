@@ -186,7 +186,7 @@ export class StudioSession {
 
 	get language(): string | undefined {
 		const { target } = this.sync;
-		return target.kind === 'profile' ? target.language : undefined;
+		return target.kind === 'article' ? undefined : target.language;
 	}
 
 	get articleReference(): string | undefined {
