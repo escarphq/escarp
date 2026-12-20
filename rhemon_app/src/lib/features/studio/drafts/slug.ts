@@ -8,9 +8,15 @@ import {
 
 const MAX_SLUG_LENGTH = 100;
 const SLUG_PATTERN = /^[a-z0-9]+(-[a-z0-9]+)*$/;
-const RESERVED_SLUGS: ReadonlySet<string> = new Set(
-	['random', UNDETERMINED_LANGUAGE, ...CONTENT_LANGUAGES].map((slug) => slug.toLowerCase())
+const RANDOM_ARTICLE_SLUG = 'random';
+const LANGUAGE_SLUGS: ReadonlySet<string> = new Set(
+	[UNDETERMINED_LANGUAGE, ...CONTENT_LANGUAGES].map((language) => language.toLowerCase())
 );
+
+export interface SlugSuggestion {
+	slug: string;
+	problem: string | undefined;
+}
 
 const TRANSLITERATIONS: Readonly<Record<string, string>> = {
 	ß: 'ss',
@@ -23,8 +29,8 @@ const TRANSLITERATIONS: Readonly<Record<string, string>> = {
 	þ: 'th'
 };
 
-export function suggestSlug(title: string): string {
-	const slug = title
+function convertToSlug(title: string): string {
+	return title
 		.toLowerCase()
 		.replace(/[ßæøœłđðþ]/g, (letter) => TRANSLITERATIONS[letter])
 		.normalize('NFKD')
@@ -32,12 +38,20 @@ export function suggestSlug(title: string): string {
 		.replace(/[^a-z0-9]+/g, '-')
 		.slice(0, MAX_SLUG_LENGTH)
 		.replace(/^-+|-+$/g, '');
-	return RESERVED_SLUGS.has(slug) ? '' : slug;
+}
+
+export function suggestSlug(title: string): SlugSuggestion {
+	const slug = convertToSlug(title);
+	const problem = findReservedSlugProblem(slug);
+	return { slug: problem === undefined ? slug : '', problem };
 }
 
 export function findReservedSlugProblem(slug: string): string | undefined {
-	return RESERVED_SLUGS.has(slug)
-		? 'This address is reserved. Use a more specific one.'
+	if (slug === RANDOM_ARTICLE_SLUG) {
+		return `“${slug}” is reserved for random articles. Use a more specific address.`;
+	}
+	return LANGUAGE_SLUGS.has(slug)
+		? `“${slug}” is reserved as a language code. Use a more specific address.`
 		: undefined;
 }
 
