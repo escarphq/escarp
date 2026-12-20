@@ -553,7 +553,9 @@ docker compose exec api rhemon_api rebuild-search-index
 
 An existing index keeps answering searches until the new one is complete, so
 the disk needs room for both. Without an existing index, search stays
-unavailable until then.
+unavailable until then. The same applies after an upgrade that changes the
+structure of the index: the old index no longer answers searches, and the API
+deletes it shortly after the new one is active.
 
 ## First administrator
 
@@ -679,7 +681,9 @@ when it starts. Upgrade in this order:
    in [Backup and restore](#backup-and-restore), but leave out the final
    `docker compose start api`. Continue only after every step of the backup has
    succeeded.
-4. Start the new version. Its first start migrates the database.
+4. Start the new version. Its first start migrates the database. If the upgrade
+   changes the structure of the search index, search pauses until the API has
+   [rebuilt the index](#outages-and-rebuilding-the-index).
 
    ```sh
    docker compose up --detach
