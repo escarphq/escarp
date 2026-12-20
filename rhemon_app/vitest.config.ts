@@ -21,6 +21,7 @@ export default defineConfig({
 				test: {
 					name: 'browser',
 					include: [BROWSER_TESTS],
+					setupFiles: ['src/lib/testing/public-environment.ts'],
 					browser: {
 						enabled: true,
 						headless: true,
