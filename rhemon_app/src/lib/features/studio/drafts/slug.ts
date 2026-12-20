@@ -1,9 +1,16 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 
 import { isUuid } from '#lib/features/articles/api.ts';
+import {
+	CONTENT_LANGUAGES,
+	UNDETERMINED_LANGUAGE
+} from '#lib/features/documents/content-languages.ts';
 
 const MAX_SLUG_LENGTH = 100;
 const SLUG_PATTERN = /^[a-z0-9]+(-[a-z0-9]+)*$/;
+const RESERVED_SLUGS: ReadonlySet<string> = new Set(
+	['random', UNDETERMINED_LANGUAGE, ...CONTENT_LANGUAGES].map((slug) => slug.toLowerCase())
+);
 
 const TRANSLITERATIONS: Readonly<Record<string, string>> = {
 	ß: 'ss',
@@ -17,7 +24,7 @@ const TRANSLITERATIONS: Readonly<Record<string, string>> = {
 };
 
 export function suggestSlug(title: string): string {
-	return title
+	const slug = title
 		.toLowerCase()
 		.replace(/[ßæøœłđðþ]/g, (letter) => TRANSLITERATIONS[letter])
 		.normalize('NFKD')
@@ -25,6 +32,13 @@ export function suggestSlug(title: string): string {
 		.replace(/[^a-z0-9]+/g, '-')
 		.slice(0, MAX_SLUG_LENGTH)
 		.replace(/^-+|-+$/g, '');
+	return RESERVED_SLUGS.has(slug) ? '' : slug;
+}
+
+export function findReservedSlugProblem(slug: string): string | undefined {
+	return RESERVED_SLUGS.has(slug)
+		? 'This address is reserved. Use a more specific one.'
+		: undefined;
 }
 
 export function findSlugProblem(slug: string): string | undefined {
@@ -33,5 +47,6 @@ export function findSlugProblem(slug: string): string | undefined {
 	if (!SLUG_PATTERN.test(slug)) {
 		return 'Use lowercase letters, digits and single hyphens between them.';
 	}
-	return isUuid(slug) ? 'An address must not look like an article ID.' : undefined;
+	if (isUuid(slug)) return 'An address must not look like an article ID.';
+	return findReservedSlugProblem(slug);
 }

@@ -13,7 +13,7 @@
 		describeRejection,
 		type DocumentProblem
 	} from '../drafts/messages.ts';
-	import { findSlugProblem, suggestSlug } from '../drafts/slug.ts';
+	import { findReservedSlugProblem, findSlugProblem, suggestSlug } from '../drafts/slug.ts';
 	import { listPublishBlockers } from '../media/publish-blockers.ts';
 	import { getStudioSession } from '../session/studio-session.svelte.ts';
 	import ActionButton from '../ui/ActionButton.svelte';
@@ -257,7 +257,7 @@
 					label="Address"
 					autofocus
 					hint="The article appears at /articles/{slug || '…'}"
-					error={slugError}
+					error={slugError ?? findReservedSlugProblem(slug.trim())}
 					disabled={busy || view.kind === 'unconfirmed'}
 					oninput={() => (slugError = undefined)}
 					bind:value={slug}

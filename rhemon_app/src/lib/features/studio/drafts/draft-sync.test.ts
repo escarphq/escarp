@@ -675,6 +675,49 @@ describe('publishing', () => {
 		});
 	});
 
+	it('reports a rejected address, saves the rest and accepts another address', async () => {
+		const { sync, rename } = await open({ kind: 'new', id: 'n1' });
+		rename('Basalt');
+		await elapse(SAVE_DELAY_MS);
+		server.interrupt('save', failWith(400, 'invalid_slug'));
+		rename('Basalt rock');
+		sync.setSlug('it');
+		expect(await sync.publish('')).toMatchObject({
+			kind: 'failed',
+			failure: { code: 'invalid_slug' }
+		});
+		expect(server.published).toHaveLength(0);
+		expect(sync.status.kind).toBe('saved');
+		expect(server.only().draft.slug).toBeNull();
+		expect(readHeading(server.only().document)).toBe('Basalt rock');
+
+		sync.setSlug('basalt');
+		expect(await sync.publish('')).toMatchObject({
+			kind: 'published',
+			publication: { article: { slug: 'basalt' } }
+		});
+	});
+
+	it('never publishes under an earlier address after an autosave was rejected', async () => {
+		const { sync, rename } = await open({ kind: 'new', id: 'n1' });
+		rename('Basalt');
+		sync.setSlug('basalt');
+		await elapse(SAVE_DELAY_MS);
+		server.interrupt('save', failWith(400, 'invalid_slug'));
+		sync.setSlug('it');
+		await elapse(SAVE_DELAY_MS);
+		rename('Basalt rock');
+		await elapse(SAVE_DELAY_MS);
+		expect(sync.status.kind).toBe('saved');
+		expect(server.only().draft.slug).toBe('basalt');
+		expect(readHeading(server.only().document)).toBe('Basalt rock');
+		expect(await sync.publish('')).toMatchObject({
+			kind: 'failed',
+			failure: { code: 'invalid_slug' }
+		});
+		expect(server.published).toHaveLength(0);
+	});
+
 	it('does not publish incomplete documents', async () => {
 		const { sync, rename } = await open();
 		server.diagnostics = [{ code: 'invalid_figure', location: 'figure' }];
