@@ -894,6 +894,10 @@ async fn lets_only_responses_to_the_current_address_be_reused(pool: PgPool) {
         ),
         ("language changes", "/language-changes".to_owned()),
         ("address changes", "/address-changes".to_owned()),
+        (
+            "language and address changes",
+            "/language-address-changes".to_owned(),
+        ),
     ];
 
     let mut current = "de";
@@ -1066,6 +1070,163 @@ async fn stored_articles(pool: &PgPool) -> Vec<String> {
     .unwrap()
 }
 
+async fn insert_language_changes_before_addresses(
+    pool: &PgPool,
+    article: ArticleId,
+    actor: IdentityId,
+) {
+    for (previous, language) in [("und", "en"), ("en", "de")] {
+        sqlx::query(
+            "INSERT INTO article_language_changes
+                 (id, article_id, previous_language, language, actor_id)
+             VALUES ($1, $2, $3, $4, $5)",
+        )
+        .bind(Uuid::now_v7())
+        .bind(article)
+        .bind(previous)
+        .bind(language)
+        .bind(actor)
+        .execute(pool)
+        .await
+        .unwrap();
+    }
+}
+
+async fn listed_changes(router: &Router, path: &str) -> Vec<Value> {
+    get(router, path, None).await.body["changes"]
+        .as_array()
+        .unwrap()
+        .clone()
+}
+
+fn transitions(changes: &[Value]) -> Vec<String> {
+    changes
+        .iter()
+        .map(|change| {
+            let address = |language: &str, slug: &str| {
+                let language = change[language].as_str().unwrap();
+                change[slug]
+                    .as_str()
+                    .map_or(language.to_owned(), |slug| format!("{language}:{slug}"))
+            };
+            format!(
+                "{} {}",
+                address("previous_language", "previous_slug"),
+                address("language", "slug")
+            )
+        })
+        .collect()
+}
+
+#[sqlx::test(migrations = false)]
+async fn combines_language_and_address_changes_without_repeating_any(pool: PgPool) {
+    apply_migrations_before(&pool, ARTICLE_ADDRESSES_MIGRATION).await;
+    let jane = insert_author(&pool, "jane").await;
+    let john = insert_author(&pool, "john").await;
+    let article = insert_article_before_addresses(&pool, jane, "de", "berlin").await;
+    let untouched = insert_article_before_addresses(&pool, jane, "de", "wien").await;
+    for article in [article, untouched] {
+        insert_language_changes_before_addresses(&pool, article, jane).await;
+    }
+    apply_all_migrations(&pool).await;
+
+    relabel(&pool, article, "de", "en", john).await.unwrap();
+    rename(&pool, article, "en", "berlin", "city", jane)
+        .await
+        .unwrap();
+    change_article_language(
+        &pool,
+        &ArticleLookup::Id(article),
+        language("en"),
+        language("de"),
+        Some(&slug_change("city", "stadt")),
+        jane,
+    )
+    .await
+    .unwrap();
+    relabel(&pool, article, "de", "en", jane).await.unwrap();
+
+    let router = router(pool);
+    let article_path = "/api/v1/articles/en:stadt";
+    let path = format!("{article_path}/language-address-changes");
+    let changes = listed_changes(&router, &path).await;
+    assert_eq!(
+        transitions(&changes),
+        [
+            "de:stadt en:stadt",
+            "en:city de:stadt",
+            "en:berlin en:city",
+            "de:berlin en:berlin",
+            "en de",
+            "und en",
+        ]
+    );
+    let reasons: Vec<Option<&str>> = changes
+        .iter()
+        .map(|change| change["reason"].as_str())
+        .collect();
+    let given = Some("Clearer address");
+    assert_eq!(reasons, [None, given, given, None, None, None]);
+    assert_eq!(changes[3]["changed_by"]["username"], "john");
+    assert_eq!(
+        changes[5],
+        json!({
+            "id": changes[5]["id"],
+            "previous_language": "und",
+            "previous_slug": null,
+            "language": "en",
+            "slug": null,
+            "reason": null,
+            "changed_by": { "id": jane.as_uuid(), "username": "jane" },
+            "created_at": changes[5]["created_at"]
+        })
+    );
+
+    let mut paged = Vec::new();
+    let mut query = "?limit=1".to_owned();
+    loop {
+        let page = get(&router, &format!("{path}{query}"), None).await;
+        assert_eq!(page.status, StatusCode::OK);
+        paged.extend(page.body["changes"].as_array().unwrap().clone());
+        let Some(cursor) = page.body["next_cursor"].as_str() else {
+            break;
+        };
+        query = format!("?limit=1&cursor={cursor}");
+    }
+    assert!(paged == changes);
+
+    let address_changes = listed_changes(&router, &format!("{article_path}/address-changes")).await;
+    assert!(address_changes == changes[..4]);
+    let language_changes =
+        listed_changes(&router, &format!("{article_path}/language-changes")).await;
+    assert_eq!(language_changes.len(), 5);
+    for (language_change, following) in language_changes.iter().zip([1, 2, 4, 5, 6]) {
+        let cursor = language_change["id"].as_str().unwrap();
+        let older = listed_changes(&router, &format!("{path}?cursor={cursor}")).await;
+        assert!(older == changes[following..], "{following}");
+    }
+
+    let unchanged =
+        listed_changes(&router, "/api/v1/articles/de:wien/language-address-changes").await;
+    assert_eq!(transitions(&unchanged), ["en de", "und en"]);
+    for (query, code) in [
+        ("?cursor=1", "invalid_cursor"),
+        ("?limit=0", "invalid_limit"),
+        ("?limit=1&limit=2", "invalid_query"),
+    ] {
+        let invalid = get(&router, &format!("{path}{query}"), None).await;
+        assert_eq!(invalid.status, StatusCode::BAD_REQUEST, "{query}");
+        assert_eq!(invalid.body["error"]["code"], code, "{query}");
+    }
+    let missing = get(
+        &router,
+        "/api/v1/articles/de:missing/language-address-changes",
+        None,
+    )
+    .await;
+    assert_eq!(missing.status, StatusCode::NOT_FOUND);
+}
+
 #[sqlx::test(migrations = false)]
 async fn migrates_existing_articles_to_addresses_without_changing_them(pool: PgPool) {
     apply_migrations_before(&pool, ARTICLE_ADDRESSES_MIGRATION).await;
@@ -1086,21 +1247,7 @@ async fn migrates_existing_articles_to_addresses_without_changing_them(pool: PgP
     let language_slug = insert_article_before_addresses(&pool, jane, "und", "de").await;
     let german = insert_article_before_addresses(&pool, jane, "de", "berlin").await;
     let austrian = insert_article_before_addresses(&pool, jane, "de-AT", "wien").await;
-    for (previous, language) in [("und", "en"), ("en", "de")] {
-        sqlx::query(
-            "INSERT INTO article_language_changes
-                 (id, article_id, previous_language, language, actor_id)
-             VALUES ($1, $2, $3, $4, $5)",
-        )
-        .bind(Uuid::now_v7())
-        .bind(german)
-        .bind(previous)
-        .bind(language)
-        .bind(jane)
-        .execute(&pool)
-        .await
-        .unwrap();
-    }
+    insert_language_changes_before_addresses(&pool, german, jane).await;
     sqlx::query(
         "WITH draft AS (
              INSERT INTO document_drafts

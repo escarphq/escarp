@@ -3,6 +3,7 @@
 mod addresses;
 mod errors;
 mod handlers;
+mod language_address_history;
 mod languages;
 mod limits;
 mod models;
@@ -20,6 +21,10 @@ pub use addresses::{
 };
 pub(crate) use errors::{reject_document, reject_request_body};
 pub(crate) use handlers::{MAX_WRITE_REQUEST_BYTES, respond_published, routes};
+pub use language_address_history::{
+    LanguageAddressChange, LanguageAddressChangeId, LanguageAddressChangePage, SlugTransition,
+    list_language_address_changes,
+};
 pub use languages::{
     ArticleLanguageChange, ArticleLanguageChangeId, ArticleLanguageChangePage,
     list_article_language_changes,
