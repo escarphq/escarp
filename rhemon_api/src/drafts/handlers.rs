@@ -18,8 +18,8 @@ use uuid::Uuid;
 
 use super::{
     DraftChanges, DraftFilter, DraftId, DraftKind, DraftTarget, DraftVersion, create_draft,
-    delete_draft, find_draft, find_draft_kind, find_publication_replay, list_drafts, publish_draft,
-    publish_profile_draft,
+    delete_draft, find_draft, find_draft_kind, find_profile_publication_replay,
+    find_publication_replay, list_drafts, publish_draft, publish_profile_draft,
     responses::{DraftListResponse, DraftResponse, SavedDraftResponse},
     save_draft,
 };
@@ -350,6 +350,12 @@ async fn publish_own_profile_draft(
     draft: DraftId,
     version: DraftVersion,
 ) -> Result<Response, ApiError> {
+    let mut connection = state.db.acquire().await.map_err(ApiError::internal)?;
+    let replayed = find_profile_publication_replay(&mut connection, owner, draft, version).await?;
+    drop(connection);
+    if let Some(replayed) = replayed {
+        return Ok(respond_with_own_document(Some(&replayed)));
+    }
     record_draft_write(state, owner)?;
     let _document_write = state.articles.begin_document_write()?;
     let published = publish_profile_draft(&state.db, owner, draft, version).await?;

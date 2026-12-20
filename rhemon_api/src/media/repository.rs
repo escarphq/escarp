@@ -750,6 +750,7 @@ pub(super) async fn find_referenceable_draft_media(
     connection: &mut PgConnection,
     owner: IdentityId,
     ids: &[Uuid],
+    keeps_profile_document_media: bool,
 ) -> Result<Vec<Uuid>, sqlx::Error> {
     sqlx::query_scalar(
         "SELECT id FROM media
@@ -763,12 +764,20 @@ pub(super) async fn find_referenceable_draft_media(
                        WHERE article_revision_media.media_id = media.id
                    )
                )
+               OR (
+                   $3 AND EXISTS (
+                       SELECT 1 FROM profile_document_media
+                       WHERE profile_document_media.media_id = media.id
+                         AND profile_document_media.identity_id = $2
+                   )
+               )
            )
          ORDER BY id
          FOR KEY SHARE",
     )
     .bind(ids)
     .bind(owner)
+    .bind(keeps_profile_document_media)
     .fetch_all(connection)
     .await
 }
