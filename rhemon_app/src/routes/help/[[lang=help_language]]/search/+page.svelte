@@ -45,6 +45,8 @@
 
 	h1 {
 		font-size: var(--font-size-2xl);
+		overflow-wrap: anywhere;
+		hyphens: auto;
 	}
 
 	h2 {
