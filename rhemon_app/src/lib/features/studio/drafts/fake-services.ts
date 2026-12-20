@@ -213,7 +213,7 @@ export class FakeDraftServer implements DraftApi {
 		this.profile = {
 			revisionId: `${draft.id}-revision`,
 			publishedAt: '2026-12-18T12:00:00Z',
-			language: draft.language ?? 'und',
+			language: draft.language,
 			visibility: 'public',
 			document
 		};
@@ -247,7 +247,7 @@ export class FakeDraftServer implements DraftApi {
 			articleId: target.kind === 'article' ? target.articleId : null,
 			baseRevisionId: target.kind === 'new' ? null : target.baseRevisionId,
 			slug: target.kind === 'new' ? target.slug : null,
-			language: target.kind === 'profile' ? target.language : null,
+			language: target.kind === 'article' ? 'und' : target.language,
 			title: 'Granite',
 			updatedAt: '2026-12-18T11:00:00Z'
 		};

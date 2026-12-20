@@ -10,11 +10,20 @@
 		options: readonly Option[];
 		value: Value;
 		hiddenLabel?: boolean;
+		disabled?: boolean;
 		error?: string;
 		onchange: (value: Value) => void;
 	}
 
-	let { label, options, value, hiddenLabel = false, error, onchange }: Props = $props();
+	let {
+		label,
+		options,
+		value,
+		hiddenLabel = false,
+		disabled = false,
+		error,
+		onchange
+	}: Props = $props();
 
 	const id = $props.id();
 
@@ -29,6 +38,7 @@
 	<select
 		{id}
 		{value}
+		{disabled}
 		aria-invalid={error !== undefined}
 		aria-describedby={error ? `${id}-error` : undefined}
 		onchange={(event) => change(event.currentTarget.value)}
@@ -66,7 +76,7 @@
 		outline: none;
 	}
 
-	select:hover {
+	select:hover:enabled {
 		background-color: var(--studio-field-hover);
 	}
 
@@ -76,6 +86,10 @@
 
 	select[aria-invalid='true'] {
 		box-shadow: inset 0 0 0 1px var(--studio-danger);
+	}
+
+	select:disabled {
+		color: var(--studio-text-subtle);
 	}
 
 	option {

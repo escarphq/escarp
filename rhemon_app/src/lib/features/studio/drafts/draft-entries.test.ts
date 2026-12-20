@@ -13,7 +13,7 @@ function serverDraft(id: string, articleId: string | null, updatedAt: string): D
 		articleId,
 		baseRevisionId: null,
 		slug: null,
-		language: null,
+		language: 'und',
 		title: id,
 		updatedAt
 	};
@@ -49,7 +49,7 @@ describe('mergeDraftEntries', () => {
 	it('lists new articles that only exist in this browser, newest first', () => {
 		const entries = mergeDraftEntries(
 			[serverDraft('one', null, '2026-12-18T10:00:00Z')],
-			[localDraft(newArticleKey('n'), { kind: 'new', slug: null })]
+			[localDraft(newArticleKey('n'), { kind: 'new', slug: null, language: 'und' })]
 		);
 		expect(entries.map(({ location }) => location)).toEqual([
 			{ kind: 'new', id: 'n' },
@@ -76,7 +76,10 @@ describe('mergeDraftEntries', () => {
 	});
 
 	it('leaves out local records without unsaved changes', () => {
-		const saved = { ...localDraft(newArticleKey('n'), { kind: 'new', slug: null }), pending: null };
+		const saved = {
+			...localDraft(newArticleKey('n'), { kind: 'new', slug: null, language: 'und' }),
+			pending: null
+		};
 		expect(mergeDraftEntries([], [saved])).toEqual([]);
 	});
 });

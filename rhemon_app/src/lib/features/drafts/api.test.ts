@@ -12,7 +12,7 @@ const METADATA = {
 	article_id: 'article',
 	base_revision_id: 'revision',
 	slug: null,
-	language: null,
+	language: 'und',
 	title: 'Granite',
 	created_at: '2026-12-18T10:00:00Z',
 	updated_at: '2026-12-18T11:00:00Z'
@@ -67,11 +67,27 @@ describe('draftApi', () => {
 
 	it('saves with the version it is based on', async () => {
 		const fetch = respondWith({ status: 200, body: { draft: METADATA, diagnostics: [] } });
-		const target = { kind: 'new', slug: 'granite' } as const;
+		const target = { kind: 'new', slug: 'granite', language: 'de' } as const;
 		await draftApi.save('token', { id: 'draft', version: 2 }, target, DOCUMENT);
 		const request = readRequest(fetch);
 		expect(request).toMatchObject({ method: 'PUT', url: '/api/v1/drafts/draft' });
-		expect(JSON.parse(request.body)).toEqual({ version: 2, slug: 'granite', document: DOCUMENT });
+		expect(JSON.parse(request.body)).toEqual({
+			version: 2,
+			slug: 'granite',
+			language: 'de',
+			document: DOCUMENT
+		});
+	});
+
+	it('creates a draft of a new article with its language', async () => {
+		const fetch = respondWith({ status: 201, body: { draft: METADATA, diagnostics: [] } });
+		const target = { kind: 'new', slug: null, language: 'de' } as const;
+		await draftApi.create('token', target, DOCUMENT);
+		expect(JSON.parse(readRequest(fetch).body)).toEqual({
+			kind: 'article',
+			language: 'de',
+			document: DOCUMENT
+		});
 	});
 
 	it('always sends the language of a profile draft', async () => {
@@ -138,7 +154,7 @@ describe('draftApi', () => {
 
 	it('does not treat an unreadable response as a saved draft', async () => {
 		respondWith({ status: 200, body: { draft: { id: 'draft' } } });
-		const target = { kind: 'new', slug: null } as const;
+		const target = { kind: 'new', slug: null, language: 'und' } as const;
 		const result = await draftApi.save('token', { id: 'draft', version: 2 }, target, DOCUMENT);
 		expect(result).toMatchObject({ ok: false, failure: { code: 'unexpected_response' } });
 	});

@@ -5,7 +5,7 @@ import type { DraftMetadata, DraftTarget } from '#lib/features/drafts/api.ts';
 export function isSameBinding(target: DraftTarget, draft: DraftMetadata): boolean {
 	switch (target.kind) {
 		case 'new':
-			return target.slug === draft.slug;
+			return target.slug === draft.slug && target.language === draft.language;
 		case 'article':
 			return target.baseRevisionId === draft.baseRevisionId;
 		case 'profile':
