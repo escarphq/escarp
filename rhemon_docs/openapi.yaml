@@ -1001,9 +1001,11 @@ paths:
         updated first; articles updated at the same time are ordered by
         identifier. Pass `next_cursor` as `cursor` to request the following
         page. An article that is updated while a client pages through the list
-        moves to the front, so it may be skipped or listed twice.
+        moves to the front, so it may be skipped or listed twice. Use a cursor
+        only with the `language` it was returned for.
       tags: [articles]
       parameters:
+        - $ref: "#/components/parameters/ContentLanguageFilter"
         - name: cursor
           in: query
           description: An opaque value returned as `next_cursor`.
@@ -1042,7 +1044,7 @@ paths:
         "400":
           description: >
             Invalid query parameters. Codes: `invalid_query`, `invalid_cursor`,
-            `invalid_limit`.
+            `invalid_limit`, `invalid_language`.
           content:
             application/json:
               schema:
@@ -1070,7 +1072,13 @@ paths:
                   pattern: "^[a-z0-9]+(-[a-z0-9]+)*$"
                   maxLength: 100
                   description: >
-                    Must not have the form of a UUID and must not be `random`.
+                    Must not have the form of a UUID and must not be `random`
+                    or a content language such as `de`, `pt-br` or `und`.
+                language:
+                  $ref: "#/components/schemas/ContentLanguage"
+                  description: >
+                    The language the article is written in, compared
+                    case-insensitively. Defaults to `und`.
                 summary:
                   $ref: "#/components/schemas/RevisionSummary"
                 document:
@@ -1081,8 +1089,9 @@ paths:
         "400":
           description: >
             Invalid input. Codes: `invalid_request_body`, `invalid_slug`,
-            `invalid_summary`, `invalid_title`, `unknown_content`,
-            `unavailable_media` and the document validation codes such as
+            `invalid_language`, `invalid_summary`, `invalid_title`,
+            `unknown_content`, `unavailable_media` and the document validation
+            codes such as
             `invalid_document`, `missing_frame` or `invalid_text`. Document
             errors carry the offending node or object in `details.location`
             when known. `unavailable_media` means a figure references media
@@ -1117,9 +1126,11 @@ paths:
       operationId: getRandomArticle
       summary: Pick a random article
       description: >
-        Returns the identifier and slug of a randomly chosen published
-        article. Every request picks again.
+        Returns the identifier, slug and language of a randomly chosen
+        published article. Every request picks again.
       tags: [articles]
+      parameters:
+        - $ref: "#/components/parameters/ContentLanguageFilter"
       responses:
         "200":
           description: A random article.
@@ -1134,7 +1145,7 @@ paths:
                 properties:
                   article:
                     type: object
-                    required: [id, slug]
+                    required: [id, slug, language]
                     properties:
                       id:
                         type: string
@@ -1143,8 +1154,21 @@ paths:
                         type: string
                         pattern: "^[a-z0-9]+(-[a-z0-9]+)*$"
                         maxLength: 100
+                      language:
+                        $ref: "#/components/schemas/ContentLanguage"
+        "400":
+          description: >
+            Invalid query parameters. Codes: `invalid_query`,
+            `invalid_language`.
+          headers:
+            Cache-Control:
+              $ref: "#/components/headers/NoStore"
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
         "404":
-          description: "No article has been published yet. Code: `not_found`."
+          description: "No published article matches. Code: `not_found`."
           headers:
             Cache-Control:
               $ref: "#/components/headers/NoStore"
@@ -1185,8 +1209,8 @@ paths:
       summary: List the revisions of an article
       description: >
         Returns revision metadata, newest first, together with the current
-        revision and title of the article on every page. Pass `next_cursor` as
-        `cursor` to request the following page.
+        revision, language and title of the article on every page. Pass
+        `next_cursor` as `cursor` to request the following page.
       tags: [articles]
       parameters:
         - $ref: "#/components/parameters/Article"
@@ -1216,12 +1240,15 @@ paths:
             application/json:
               schema:
                 type: object
-                required: [head_revision_id, title, revisions, next_cursor]
+                required:
+                  [head_revision_id, language, title, revisions, next_cursor]
                 properties:
                   head_revision_id:
                     type: string
                     format: uuid
                     description: The current revision of the article.
+                  language:
+                    $ref: "#/components/schemas/ContentLanguage"
                   title:
                     type: string
                     description: The title of the current revision.
@@ -1252,7 +1279,9 @@ paths:
         the current revision of the article. Unknown content is only accepted
         unchanged from the base revision. Unpublished media of the author that
         a figure references must be released for publication; it is published
-        with the revision.
+        with the revision. A revision never changes the language of its
+        article; a `language` in the request is rejected with
+        `invalid_request_body`.
       tags: [articles]
       security:
         - sessionCookie: []
@@ -1320,7 +1349,8 @@ paths:
       summary: Get a revision of an article
       description: >
         Returns an article at the given revision. The response has the same
-        shape as the current article.
+        shape as the current article. Revisions carry no language of their
+        own, so `language` is always the current language of the article.
       tags: [articles]
       parameters:
         - $ref: "#/components/parameters/Article"
@@ -1345,6 +1375,121 @@ paths:
                 $ref: "#/components/schemas/Article"
         "304":
           $ref: "#/components/responses/NotModified"
+        "404":
+          $ref: "#/components/responses/NotFound"
+  /api/v1/articles/{article}/language:
+    put:
+      operationId: changeArticleLanguage
+      summary: Change the language of an article
+      description: >
+        Sets or corrects the language an article is written in, if
+        `expected_language` is its current language. Any signed-in account may
+        do so. The change applies to the article with all its revisions,
+        creates no revision, leaves `updated_at` unchanged and is recorded in
+        the public language history. Setting the current language again
+        succeeds without a new entry. A language can be replaced by another
+        one but never be reset to `und`.
+      tags: [articles]
+      security:
+        - sessionCookie: []
+          csrfToken: []
+      parameters:
+        - $ref: "#/components/parameters/Article"
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [language, expected_language]
+              properties:
+                language:
+                  $ref: "#/components/schemas/ContentLanguage"
+                  description: >
+                    The new language, compared case-insensitively. Must not be
+                    `und`.
+                expected_language:
+                  $ref: "#/components/schemas/ContentLanguage"
+                  description: The language the client has seen last.
+      responses:
+        "204":
+          description: The article has the requested language.
+        "400":
+          description: >
+            Invalid input. Codes: `invalid_request_body`, `invalid_language`.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+        "401":
+          $ref: "#/components/responses/Unauthenticated"
+        "403":
+          $ref: "#/components/responses/CsrfTokenInvalid"
+        "404":
+          $ref: "#/components/responses/NotFound"
+        "409":
+          description: >
+            The article has another language than expected
+            (`language_conflict`, with the current language in
+            `details.current_language`).
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+        "413":
+          $ref: "#/components/responses/PayloadTooLarge"
+        "429":
+          $ref: "#/components/responses/AccountRateLimited"
+  /api/v1/articles/{article}/language-changes:
+    get:
+      operationId: listArticleLanguageChanges
+      summary: List the language changes of an article
+      description: >
+        Returns the language changes of an article, newest first. The language
+        an article was created with is not a change. Pass `next_cursor` as
+        `cursor` to request the following page.
+      tags: [articles]
+      parameters:
+        - $ref: "#/components/parameters/Article"
+        - name: cursor
+          in: query
+          description: Returns changes older than this change.
+          schema:
+            type: string
+            format: uuid
+        - $ref: "#/components/parameters/PageLimit"
+        - $ref: "#/components/parameters/IfNoneMatch"
+      responses:
+        "200":
+          description: A page of language changes.
+          headers:
+            Cache-Control:
+              $ref: "#/components/headers/PublicCacheControl"
+            ETag:
+              $ref: "#/components/headers/ETag"
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [changes, next_cursor]
+                properties:
+                  changes:
+                    type: array
+                    items:
+                      $ref: "#/components/schemas/ArticleLanguageChange"
+                  next_cursor:
+                    type: [string, "null"]
+                    format: uuid
+        "304":
+          $ref: "#/components/responses/NotModified"
+        "400":
+          description: >
+            Invalid query parameters. Codes: `invalid_query`, `invalid_cursor`,
+            `invalid_limit`.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
         "404":
           $ref: "#/components/responses/NotFound"
   /api/v1/search:
@@ -1375,7 +1520,7 @@ paths:
 
 
         There is no total count. Pass `next_cursor` as `cursor` with the same
-        `q` to request the following page. A page may contain fewer articles
+        `q` and `language` to request the following page. A page may contain fewer articles
         than `limit` although more follow; only `next_cursor: null` marks the
         end. A page with a `next_cursor` is never empty. An article that is
         updated while a client pages through the results may be skipped or
@@ -1384,7 +1529,8 @@ paths:
 
         The search index is updated shortly after an article is published.
         Until then the search omits that article, also when only a new
-        revision of it was published, so results never show outdated content.
+        revision of it was published or its language changed, so results never
+        show outdated content.
       tags: [articles]
       parameters:
         - name: q
@@ -1397,9 +1543,12 @@ paths:
             type: string
             minLength: 1
             maxLength: 200
+        - $ref: "#/components/parameters/ContentLanguageFilter"
         - name: cursor
           in: query
-          description: An opaque value returned as `next_cursor` for the same `q`.
+          description: >
+            An opaque value returned as `next_cursor` for the same `q` and
+            `language`.
           schema:
             type: string
         - name: limit
@@ -1436,7 +1585,7 @@ paths:
           description: >
             Invalid query parameters. Codes: `invalid_query`, `invalid_search`
             when `q` is missing, blank or too long, `invalid_cursor`,
-            `invalid_limit`.
+            `invalid_limit`, `invalid_language`.
           content:
             application/json:
               schema:
@@ -1553,13 +1702,17 @@ paths:
                 slug:
                   type: string
                   description: >
-                    The planned slug of a new article. Not allowed for
+                    The planned slug of a new article, with the same reserved
+                    values as when creating an article. Not allowed for
                     profiles.
                 language:
                   $ref: "#/components/schemas/ContentLanguage"
                   description: >
-                    Only allowed for profiles, compared case-insensitively.
-                    Defaults to the language of the current profile document if
+                    The language of a new article or a profile, compared
+                    case-insensitively. Not allowed with `article_id`
+                    (`invalid_draft_target`), because only changing the
+                    language of the article itself changes it. For profiles it
+                    defaults to the language of the current profile document if
                     `base_revision_id` refers to it, otherwise to `und`.
                 document:
                   $ref: "#/components/schemas/Document"
@@ -1657,8 +1810,9 @@ paths:
         Replaces the document of a draft if `version` is its current version
         and returns the next version. A draft of an existing article may move
         to another revision of the same article with `base_revision_id`; a
-        draft of a new article may change its planned `slug`. A draft of a
-        profile document may change its `base_revision_id` and `language`.
+        draft of a new article may change its planned `slug` and `language`. A
+        draft of a profile document may change its `base_revision_id` and
+        `language`.
         Omitted fields stay unchanged. The kind and the article of a draft
         never change. References to media that was removed after it
         was first referenced stay allowed; new references follow the rules of
@@ -2891,6 +3045,16 @@ components:
       description: The identifier or the slug of an article.
       schema:
         type: string
+    ContentLanguageFilter:
+      name: language
+      in: query
+      description: >
+        Only returns articles in this language. A main language such as `de`,
+        `zh` or `sr` includes its regional and script variants; a variant such
+        as `de-AT` only matches itself. `und` finds articles whose language is
+        not determined.
+      schema:
+        type: string
     MediaId:
       name: media_id
       in: path
@@ -3209,7 +3373,7 @@ components:
           description: Action-specific values recorded at the time of the action.
     Article:
       type: object
-      required: [id, slug, title, revision, document]
+      required: [id, slug, language, title, revision, document]
       properties:
         id:
           type: string
@@ -3218,6 +3382,8 @@ components:
           type: string
           pattern: "^[a-z0-9]+(-[a-z0-9]+)*$"
           maxLength: 100
+        language:
+          $ref: "#/components/schemas/ContentLanguage"
         title:
           type: string
         revision:
@@ -3226,7 +3392,7 @@ components:
           $ref: "#/components/schemas/Document"
     ArticleSummary:
       type: object
-      required: [id, slug, title, created_at, updated_at, revision]
+      required: [id, slug, language, title, created_at, updated_at, revision]
       properties:
         id:
           type: string
@@ -3235,6 +3401,8 @@ components:
           type: string
           pattern: "^[a-z0-9]+(-[a-z0-9]+)*$"
           maxLength: 100
+        language:
+          $ref: "#/components/schemas/ContentLanguage"
         title:
           type: string
           description: The title of the current revision.
@@ -3250,13 +3418,15 @@ components:
           $ref: "#/components/schemas/Revision"
     ArticleSearchResult:
       type: object
-      required: [id, slug, title, updated_at, excerpt]
+      required: [id, slug, language, title, updated_at, excerpt]
       properties:
         id:
           type: string
           format: uuid
         slug:
           type: string
+        language:
+          $ref: "#/components/schemas/ContentLanguage"
         title:
           type: string
         updated_at:
@@ -3279,6 +3449,29 @@ components:
               match:
                 type: boolean
                 description: Whether the segment matches a word of `q`.
+    ArticleLanguageChange:
+      type: object
+      required: [id, previous_language, language, changed_by, created_at]
+      properties:
+        id:
+          type: string
+          format: uuid
+        previous_language:
+          $ref: "#/components/schemas/ContentLanguage"
+        language:
+          $ref: "#/components/schemas/ContentLanguage"
+        changed_by:
+          type: object
+          required: [id, username]
+          properties:
+            id:
+              type: string
+              format: uuid
+            username:
+              type: string
+        created_at:
+          type: string
+          format: date-time
     Revision:
       type: object
       required: [id, parent_id, author, summary, created_at]
@@ -3664,7 +3857,8 @@ components:
       description: >
         A BCP 47 tag of the language that content is written in, independent
         of the interface language. `und` means that the language is not
-        determined. More languages may be added.
+        determined; clients must not treat it as English or any other
+        language. More languages may be added.
       enum:
         - "und"
         - "aa"
@@ -3929,10 +4123,11 @@ components:
           type: [string, "null"]
           description: The planned slug of a new article.
         language:
-          description: The content language of a profile, null for articles.
-          oneOf:
-            - $ref: "#/components/schemas/ContentLanguage"
-            - type: "null"
+          $ref: "#/components/schemas/ContentLanguage"
+          description: >
+            The language a new article or a profile will be published with. For
+            a draft of an existing article, the current language of that
+            article, which publishing the draft does not change.
         title:
           type: string
           description: Plain text of the title heading, at most 300 characters.
@@ -4004,7 +4199,8 @@ components:
               description: >
                 Machine-readable context for some codes, such as
                 `head_revision_id` for `revision_conflict`, `location` for
-                document errors, `media_id` for media references or
+                document errors, `media_id` for media references,
+                `current_language` for `language_conflict` or
                 `current_version` for `draft_conflict` and `profile_conflict`.
               properties:
                 head_revision_id:
@@ -4020,6 +4216,8 @@ components:
                   type: string
                 current_version:
                   type: integer
+                current_language:
+                  $ref: "#/components/schemas/ContentLanguage"
                 draft_id:
                   type: string
                   format: uuid
