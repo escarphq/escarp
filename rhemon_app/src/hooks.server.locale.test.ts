@@ -185,7 +185,8 @@ describe('handle', () => {
 				return {
 					content: content
 						.replaceAll(`[${locale}] `, '')
-						.replaceAll(`lang="${locale}"`, 'lang="en"'),
+						.replaceAll(`lang="${locale}"`, 'lang="en"')
+						.replaceAll('dir="rtl"', 'dir="ltr"'),
 					headers: forwarded.map(({ headers }) => [...headers])
 				};
 			})

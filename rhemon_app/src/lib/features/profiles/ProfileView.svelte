@@ -14,12 +14,20 @@
 	interface Props {
 		profile: PublicProfile;
 		document: ProfileDocument | null;
+		language?: string;
 		resolveMedia: MediaResolver;
 		describeMediaProblem?: MediaProblemResolver;
 		actions?: Snippet;
 	}
 
-	let { profile, document, resolveMedia, describeMediaProblem, actions }: Props = $props();
+	let {
+		profile,
+		document,
+		language = '',
+		resolveMedia,
+		describeMediaProblem,
+		actions
+	}: Props = $props();
 
 	let readerView = $state(false);
 
@@ -35,7 +43,7 @@
 			{#if designed}
 				<div class="tools"><ReaderViewToggle bind:pressed={readerView} /></div>
 			{/if}
-			<ArticleDocument {document} language="" {resolveMedia} {describeMediaProblem} {readerView} />
+			<ArticleDocument {document} {language} {resolveMedia} {describeMediaProblem} {readerView} />
 		</section>
 	{/if}
 </div>

@@ -22,7 +22,7 @@ describe('ArticleDocument', () => {
 			}
 		});
 
-		expect(body).toMatch(/<div class="canvas[^"]*" lang="en">/);
+		expect(body).toMatch(/<div class="canvas[^"]*" lang="en" dir="ltr">/);
 		expect(body).toMatch(/lang="de" aria-label="Einzelnachweis 1"/);
 		expect(body).toContain('>Einzelnachweise</h2>');
 		expect(body).toMatch(/<a href="#references"(?![^>]* lang=)/);
