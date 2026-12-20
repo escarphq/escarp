@@ -15,7 +15,7 @@ use axum::{
     routing::get,
 };
 use rhemon_core::document::Document;
-use serde::{Deserialize, de::DeserializeOwned};
+use serde::{Deserialize, Deserializer, de::DeserializeOwned};
 use serde_json::Value;
 use uuid::Uuid;
 
@@ -92,10 +92,17 @@ struct CreateArticleRequest {
 #[derive(Deserialize)]
 struct PublishRevisionRequest {
     base_revision_id: Uuid,
+    #[serde(default, deserialize_with = "deserialize_present")]
     language: Option<Value>,
     #[serde(default)]
     summary: String,
     document: Value,
+}
+
+fn deserialize_present<'de, D: Deserializer<'de>>(
+    deserializer: D,
+) -> Result<Option<Value>, D::Error> {
+    Value::deserialize(deserializer).map(Some)
 }
 
 pub(super) fn parse_article_path(
