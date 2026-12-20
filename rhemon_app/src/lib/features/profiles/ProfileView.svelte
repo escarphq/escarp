@@ -7,6 +7,7 @@
 	import ArticleDocument from '#lib/features/reader/ArticleDocument.svelte';
 	import type { MediaProblemResolver, MediaResolver } from '#lib/features/reader/media.ts';
 	import ReaderViewToggle from '#lib/features/reader/ReaderViewToggle.svelte';
+	import { m } from '#lib/paraglide/messages.js';
 	import type { PublicProfile } from './api.ts';
 	import ProfileHeader from './ProfileHeader.svelte';
 
@@ -30,12 +31,12 @@
 <div class="profile-view">
 	<ProfileHeader {profile} introducesDocument={document !== null} {actions} />
 	{#if document}
-		<div class="content">
+		<section class="content" aria-label={m.profile_document_label({ name: profile.displayName })}>
 			{#if designed}
 				<div class="tools"><ReaderViewToggle bind:pressed={readerView} /></div>
 			{/if}
 			<ArticleDocument {document} language="" {resolveMedia} {describeMediaProblem} {readerView} />
-		</div>
+		</section>
 	{/if}
 </div>
 
