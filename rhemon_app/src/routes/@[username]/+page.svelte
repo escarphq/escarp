@@ -1,5 +1,6 @@
 <!-- SPDX-License-Identifier: AGPL-3.0-only -->
 <script lang="ts">
+	import { RHEMON_STUDIO_ENABLED } from '$app/env/public';
 	import { resolve } from '$app/paths';
 	import { page } from '$app/state';
 	import PageLayout from '#lib/components/layout/PageLayout.svelte';
@@ -45,6 +46,9 @@
 
 {#snippet editLink()}
 	<a class="edit" href={resolve('/settings/profile')}>{m.profile_edit()}</a>
+	{#if RHEMON_STUDIO_ENABLED}
+		<a class="edit" href={resolve('/studio/drafts/profile')}>{m.profile_design_page()}</a>
+	{/if}
 {/snippet}
 
 <PageLayout {title}>

@@ -1,6 +1,7 @@
 <!-- SPDX-License-Identifier: AGPL-3.0-only -->
 <script lang="ts">
-	import { LogOut, Settings, User } from '@lucide/svelte';
+	import { FilePlus, LogOut, Settings, User } from '@lucide/svelte';
+	import { RHEMON_STUDIO_ENABLED } from '$app/env/public';
 	import { resolve } from '$app/paths';
 	import { page } from '$app/state';
 	import { getAccountSession } from '#lib/features/auth/account-session.svelte.ts';
@@ -45,6 +46,12 @@
 			<User class="account-icon" aria-hidden="true" />
 			{m.account_profile()}
 		</a>
+		{#if RHEMON_STUDIO_ENABLED}
+			<a class="account-action" href={resolve('/studio/drafts/new')}>
+				<FilePlus class="account-icon" aria-hidden="true" />
+				{m.account_create_article()}
+			</a>
+		{/if}
 		<a
 			class="account-action"
 			href={resolve('/settings/profile')}

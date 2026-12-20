@@ -1,6 +1,7 @@
 <!-- SPDX-License-Identifier: AGPL-3.0-only -->
 <script lang="ts">
 	import { onMount } from 'svelte';
+	import { RHEMON_STUDIO_ENABLED } from '$app/env/public';
 	import { resolve } from '$app/paths';
 	import Button from '#lib/components/ui/Button.svelte';
 	import TextArea from '#lib/components/ui/TextArea.svelte';
@@ -174,6 +175,9 @@
 		<p class="public-link">
 			<a href={resolve('/@[username]', { username: saved.username })}>{m.profile_view_public()}</a>
 			<span class="username">@{saved.username}</span>
+			{#if RHEMON_STUDIO_ENABLED}
+				<a href={resolve('/studio/drafts/profile')}>{m.profile_design_page()}</a>
+			{/if}
 		</p>
 
 		<form method="post" novalidate aria-busy={saving} bind:this={form} onsubmit={submit}>

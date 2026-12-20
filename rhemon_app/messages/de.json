@@ -1,5 +1,6 @@
 {
 	"account_create": "Konto erstellen",
+	"account_create_article": "Artikel erstellen",
 	"account_menu": "Konto",
 	"account_menu_trigger": "Kontomenü für {username}",
 	"account_profile": "Dein Profil",
@@ -19,6 +20,7 @@
 	"article_origin_contributors": "Mitwirkende",
 	"article_origin_source": "„{title}“ ({language}), Version vom {date}",
 	"article_tab_article": "Artikel",
+	"article_tab_edit": "Bearbeiten",
 	"article_tab_history": "Versionen",
 	"article_unavailable_text": "Rhemon konnte diesen Artikel gerade nicht laden. Versuche es gleich noch einmal.",
 	"article_unavailable_title": "Artikel vorübergehend nicht verfügbar",
@@ -352,6 +354,7 @@
 	"profile_conflict_reload_failed": "Die aktuelle Fassung konnte nicht geladen werden. Deine Änderungen stehen noch im Formular. Versuche in einem Moment erneut zu speichern.",
 	"profile_conflict_title": "Dein Profil wurde inzwischen geändert",
 	"profile_description": "{name} (@{username}) auf Rhemon.",
+	"profile_design_page": "Profilseite gestalten",
 	"profile_display_name_hint": "Wird neben deinen Beiträgen angezeigt. Höchstens 64 Zeichen.",
 	"profile_display_name_label": "Anzeigename",
 	"profile_display_name_missing": "Gib einen Anzeigenamen ein.",

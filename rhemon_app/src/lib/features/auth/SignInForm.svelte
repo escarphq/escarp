@@ -2,6 +2,7 @@
 <script lang="ts">
 	import { goto } from '$app/navigation';
 	import { resolve } from '$app/paths';
+	import { page } from '$app/state';
 	import type { ApiFailure } from '#lib/api/client.ts';
 	import Button from '#lib/components/ui/Button.svelte';
 	import Notice from '#lib/components/ui/Notice.svelte';
@@ -13,6 +14,7 @@
 	import { focusFirstInvalidField } from './focus.ts';
 	import FormAlert from './FormAlert.svelte';
 	import PasswordField from './PasswordField.svelte';
+	import { readReturnPath } from './return-path.ts';
 
 	type SignInFailure =
 		{ kind: 'credentials' } | { kind: 'unverified' } | { kind: 'general'; message: string };
@@ -44,6 +46,17 @@
 		return { kind: 'general', message: describeGeneralFailure(apiFailure) };
 	}
 
+	async function continueAfterSignIn() {
+		const returnPath = readReturnPath(page.url);
+		try {
+			// eslint-disable-next-line svelte/no-navigation-without-resolve
+			await goto(returnPath ?? resolve('/'));
+		} catch (error: unknown) {
+			console.error('Returning after signing in failed.', error);
+			await goto(resolve('/'));
+		}
+	}
+
 	async function submit(event: SubmitEvent) {
 		event.preventDefault();
 		if (submitting) return;
@@ -62,7 +75,7 @@
 		if (result.ok) {
 			password = '';
 			session.signedIn(result.account);
-			await goto(resolve('/'));
+			await continueAfterSignIn();
 			return;
 		}
 

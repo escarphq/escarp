@@ -1,5 +1,6 @@
 {
 	"account_create": "Create account",
+	"account_create_article": "Create article",
 	"account_menu": "Account",
 	"account_menu_trigger": "Account menu for {username}",
 	"account_profile": "Your profile",
@@ -19,6 +20,7 @@
 	"article_origin_contributors": "Contributors",
 	"article_origin_source": "“{title}” ({language}), version of {date}",
 	"article_tab_article": "Article",
+	"article_tab_edit": "Edit",
 	"article_tab_history": "History",
 	"article_unavailable_text": "Rhemon could not load this article right now. Try again in a moment.",
 	"article_unavailable_title": "Article temporarily unavailable",
@@ -352,6 +354,7 @@
 	"profile_conflict_reload_failed": "The current version could not be loaded. Your changes are still in the form. Try saving again in a moment.",
 	"profile_conflict_title": "Your profile was changed in the meantime",
 	"profile_description": "{name} (@{username}) on Rhemon.",
+	"profile_design_page": "Design profile page",
 	"profile_display_name_hint": "Shown next to your contributions. Up to 64 characters.",
 	"profile_display_name_label": "Display name",
 	"profile_display_name_missing": "Enter a display name.",

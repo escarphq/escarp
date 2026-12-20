@@ -1,8 +1,17 @@
 <!-- SPDX-License-Identifier: AGPL-3.0-only -->
 <script lang="ts">
 	import type { Snippet } from 'svelte';
+	import { RHEMON_STUDIO_ENABLED } from '$app/env/public';
+	import { resolve } from '$app/paths';
+	import { getAccountSession } from '#lib/features/auth/account-session.svelte.ts';
+	import { resolveSignInPath } from '#lib/features/auth/return-path.ts';
 	import { m } from '#lib/paraglide/messages.js';
-	import { resolveArticlePath, resolveHistoryPath, type ArticleAddress } from './address.ts';
+	import {
+		createArticleReference,
+		resolveArticlePath,
+		resolveHistoryPath,
+		type ArticleAddress
+	} from './address.ts';
 
 	type ArticleView = 'article' | 'history';
 
@@ -13,6 +22,14 @@
 	}
 
 	let { address, active, tools }: Props = $props();
+
+	const session = getAccountSession();
+	const editPath = $derived(
+		resolve('/studio/[article]', { article: createArticleReference(address) })
+	);
+	const editHref = $derived(
+		session.status === 'signed-out' ? resolveSignInPath(editPath) : editPath
+	);
 
 	const views = $derived([
 		{ id: 'article', label: m.article_tab_article(), href: resolveArticlePath(address) },
@@ -34,6 +51,12 @@
 					</a>
 				</li>
 			{/each}
+			{#if RHEMON_STUDIO_ENABLED}
+				<li>
+					<!-- eslint-disable-next-line svelte/no-navigation-without-resolve -->
+					<a href={editHref}>{m.article_tab_edit()}</a>
+				</li>
+			{/if}
 		</ul>
 	</nav>
 	{#if tools}

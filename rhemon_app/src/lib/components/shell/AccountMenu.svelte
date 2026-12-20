@@ -1,6 +1,7 @@
 <!-- SPDX-License-Identifier: AGPL-3.0-only -->
 <script lang="ts">
-	import { ChevronDown, LogOut, Settings, User } from '@lucide/svelte';
+	import { ChevronDown, FilePlus, LogOut, Settings, User } from '@lucide/svelte';
+	import { RHEMON_STUDIO_ENABLED } from '$app/env/public';
 	import { resolve } from '$app/paths';
 	import { Menu } from '#lib/components/ui/menu.svelte.ts';
 	import type { Account } from '#lib/features/auth/api.ts';
@@ -63,6 +64,12 @@
 				<User class="item-icon" aria-hidden="true" />
 				{m.account_profile()}
 			</a>
+			{#if RHEMON_STUDIO_ENABLED}
+				<a role="menuitem" tabindex="-1" href={resolve('/studio/drafts/new')}>
+					<FilePlus class="item-icon" aria-hidden="true" />
+					{m.account_create_article()}
+				</a>
+			{/if}
 			<a role="menuitem" tabindex="-1" href={resolve('/settings/profile')}>
 				<Settings class="item-icon" aria-hidden="true" />
 				{m.account_settings()}
