@@ -7,7 +7,7 @@ use sqlx::PgPool;
 use uuid::Uuid;
 
 use super::{
-    SearchIndexingError, SearchState,
+    SearchEngineError, SearchIndexingError, SearchState,
     engine::{IndexHandle, IndexedArticle},
     entry::SearchEntry,
     index_repository::{self, SearchIndexRow},
@@ -69,6 +69,9 @@ pub async fn index_changed_articles(
             Ok(None) => return Ok(true),
             Err(error) => {
                 repository::release_changed_articles(db, &claimed).await?;
+                if let SearchIndexingError::Engine(error) = &error {
+                    reconsider_build(db, error).await?;
+                }
                 return Err(error);
             }
         };
@@ -77,6 +80,26 @@ pub async fn index_changed_articles(
             repository::release_changed_articles(db, &claimed).await?;
             return Ok(true);
         }
+    }
+}
+
+async fn reconsider_build(db: &PgPool, error: &SearchEngineError) -> Result<(), sqlx::Error> {
+    let indexes = index_repository::list_indexes(db).await?;
+    let [build, _active] = indexes.as_slice() else {
+        return Ok(());
+    };
+    match error {
+        SearchEngineError::Blocked => {
+            tracing::error!(
+                index = build.handle.name,
+                "the search engine refuses changes; the new search index is given up"
+            );
+            index_repository::discard_index_build(db, build).await
+        }
+        SearchEngineError::MissingIndex | SearchEngineError::Failed { .. } => {
+            index_repository::end_build_postponement(db, build).await
+        }
+        _ => Ok(()),
     }
 }
 

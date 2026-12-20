@@ -7,16 +7,29 @@ use sqlx::{PgConnection, PgExecutor, PgPool};
 use super::engine::IndexHandle;
 use crate::articles::ArticleId;
 
+const FIRST_REPLACEMENT_DELAY: Duration = Duration::from_secs(60);
+const LONGEST_REPLACEMENT_DELAY: Duration = Duration::from_secs(6 * 3600);
+const RECENT_USE: Duration = Duration::from_secs(600);
+const FOREIGN_INDEX_RETENTION: Duration = Duration::from_secs(24 * 3600);
+
 #[derive(Debug, Clone, sqlx::FromRow)]
 pub(super) struct SearchIndexRow {
     #[sqlx(flatten)]
     pub(super) handle: IndexHandle,
     pub(super) is_building: bool,
     pub(super) is_due: bool,
+    pub(super) is_in_recent_use: bool,
     pub(super) last_article_id: Option<ArticleId>,
     pub(super) indexed_version: i64,
     pub(super) build_attempt: i64,
     pub(super) failures: i32,
+}
+
+#[derive(Debug, sqlx::FromRow)]
+pub(super) struct RetiredIndexRow {
+    #[sqlx(flatten)]
+    pub(super) handle: IndexHandle,
+    pub(super) is_abandoned: bool,
 }
 
 pub(super) async fn list_indexes(
@@ -24,12 +37,14 @@ pub(super) async fn list_indexes(
 ) -> Result<Vec<SearchIndexRow>, sqlx::Error> {
     sqlx::query_as(
         "SELECT name, structure, state = 'building' AS is_building,
-                lease_expires_at <= now() AS is_due, last_article_id, indexed_version,
-                build_attempt, failures
+                lease_expires_at <= now() AS is_due,
+                lease_expires_at > now() - make_interval(secs => $1) AS is_in_recent_use,
+                last_article_id, indexed_version, build_attempt, failures
          FROM article_search_indexes
          WHERE state <> 'retired'
          ORDER BY created_at DESC, name DESC",
     )
+    .bind(RECENT_USE.as_secs_f64())
     .fetch_all(db)
     .await
 }
@@ -106,8 +121,9 @@ pub(super) async fn claim_index_build(
          SET lease_expires_at = now() + make_interval(secs => $2),
              build_attempt = build_attempt + 1
          WHERE name = $1 AND state = 'building' AND lease_expires_at <= now()
-         RETURNING name, structure, true AS is_building, false AS is_due, last_article_id,
-                   indexed_version, build_attempt, failures",
+         RETURNING name, structure, true AS is_building, false AS is_due,
+                   true AS is_in_recent_use, last_article_id, indexed_version, build_attempt,
+                   failures",
     )
     .bind(name)
     .bind(lease.as_secs_f64())
@@ -175,8 +191,6 @@ pub(super) async fn release_index_build(
 pub(super) async fn postpone_index_build(
     db: &PgPool,
     build: &SearchIndexRow,
-    first_delay: Duration,
-    longest_delay: Duration,
 ) -> Result<(), sqlx::Error> {
     sqlx::query(
         "UPDATE article_search_indexes
@@ -188,8 +202,26 @@ pub(super) async fn postpone_index_build(
     )
     .bind(&build.handle.name)
     .bind(build.build_attempt)
-    .bind(first_delay.as_secs_f64())
-    .bind(longest_delay.as_secs_f64())
+    .bind(FIRST_REPLACEMENT_DELAY.as_secs_f64())
+    .bind(LONGEST_REPLACEMENT_DELAY.as_secs_f64())
+    .execute(db)
+    .await?;
+    Ok(())
+}
+
+pub(super) async fn end_build_postponement(
+    db: &PgPool,
+    build: &SearchIndexRow,
+) -> Result<(), sqlx::Error> {
+    sqlx::query(
+        "UPDATE article_search_indexes
+         SET lease_expires_at = now()
+         WHERE name = $1 AND state = 'building' AND build_attempt = $2
+             AND lease_expires_at > now() + make_interval(secs => $3)",
+    )
+    .bind(&build.handle.name)
+    .bind(build.build_attempt)
+    .bind(FIRST_REPLACEMENT_DELAY.as_secs_f64())
     .execute(db)
     .await?;
     Ok(())
@@ -215,8 +247,6 @@ pub(super) async fn count_failed_build_step(
 pub(super) async fn discard_index_build(
     db: &PgPool,
     build: &SearchIndexRow,
-    first_delay: Duration,
-    longest_delay: Duration,
 ) -> Result<(), sqlx::Error> {
     let mut transaction = db.begin().await?;
     lock_indexes(&mut transaction).await?;
@@ -230,16 +260,12 @@ pub(super) async fn discard_index_build(
     .execute(&mut *transaction)
     .await?;
     if discarded.rows_affected() == 1 {
-        postpone_replacement(&mut *transaction, first_delay, longest_delay).await?;
+        postpone_replacement(&mut *transaction).await?;
     }
     transaction.commit().await
 }
 
-pub(super) async fn postpone_replacement(
-    db: impl PgExecutor<'_>,
-    first_delay: Duration,
-    longest_delay: Duration,
-) -> Result<(), sqlx::Error> {
+pub(super) async fn postpone_replacement(db: impl PgExecutor<'_>) -> Result<(), sqlx::Error> {
     sqlx::query(
         "UPDATE article_search_indexes
          SET failures = failures + 1,
@@ -248,8 +274,8 @@ pub(super) async fn postpone_replacement(
              )
          WHERE state = 'active'",
     )
-    .bind(first_delay.as_secs_f64())
-    .bind(longest_delay.as_secs_f64())
+    .bind(FIRST_REPLACEMENT_DELAY.as_secs_f64())
+    .bind(LONGEST_REPLACEMENT_DELAY.as_secs_f64())
     .execute(db)
     .await?;
     Ok(())
@@ -295,9 +321,10 @@ async fn lock_indexes(connection: &mut PgConnection) -> Result<(), sqlx::Error> 
 pub(super) async fn list_deletable_indexes(
     db: &PgPool,
     grace_period: Duration,
-) -> Result<Vec<IndexHandle>, sqlx::Error> {
+) -> Result<Vec<RetiredIndexRow>, sqlx::Error> {
     sqlx::query_as(
-        "SELECT name, structure
+        "SELECT name, structure,
+                retired_at <= now() - make_interval(secs => $2) AS is_abandoned
          FROM article_search_indexes
          WHERE state = 'retired'
              AND (
@@ -307,6 +334,7 @@ pub(super) async fn list_deletable_indexes(
          ORDER BY name",
     )
     .bind(grace_period.as_secs_f64())
+    .bind(FOREIGN_INDEX_RETENTION.as_secs_f64())
     .fetch_all(db)
     .await
 }
