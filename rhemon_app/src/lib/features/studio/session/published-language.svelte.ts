@@ -14,17 +14,27 @@ import {
 	SIGNED_OUT
 } from '../drafts/failures.ts';
 
+type ArticleAddress = Pick<PublishedArticle, 'language' | 'slug'>;
+
 export interface PublishedLanguageOptions {
-	article: Pick<PublishedArticle, 'id' | 'slug' | 'title' | 'language'>;
+	article: ArticleAddress & Pick<PublishedArticle, 'id' | 'title'>;
 	loadCredentials: DraftApi['loadCredentials'];
 	readAccount: () => Account | null;
 	changeLanguage: typeof changeArticleLanguage;
-	refreshArticle: (slug: string) => Promise<unknown>;
+	refreshArticle: (articleId: string) => Promise<ArticleAddress | undefined>;
+}
+
+export interface LanguageChangeRequest {
+	language: string;
+	slug: string;
+	reason: string;
 }
 
 export type LanguageChangeOutcome =
 	| { kind: 'changed' }
-	| { kind: 'conflict' }
+	| { kind: 'language-conflict' }
+	| { kind: 'slug-conflict' }
+	| { kind: 'slug-taken' }
 	| { kind: 'unconfirmed' }
 	| { kind: 'failed'; failure: ApiFailure };
 
@@ -32,19 +42,25 @@ export class PublishedLanguage {
 	readonly articleTitle: string;
 	readonly #options: PublishedLanguageOptions;
 	#current = $state('');
+	#slug = $state('');
+	#changes = 0;
 
 	constructor(options: PublishedLanguageOptions) {
 		this.#options = options;
 		this.articleTitle = options.article.title;
-		this.#current = options.article.language || UNDETERMINED_LANGUAGE;
+		this.#adopt(options.article);
 	}
 
 	get current(): string {
 		return this.#current;
 	}
 
-	async change(language: string): Promise<LanguageChangeOutcome> {
-		const { article, changeLanguage, loadCredentials, readAccount, refreshArticle } = this.#options;
+	get slug(): string {
+		return this.#slug;
+	}
+
+	async change({ language, slug, reason }: LanguageChangeRequest): Promise<LanguageChangeOutcome> {
+		const { article, changeLanguage, loadCredentials, readAccount } = this.#options;
 		const lookup = await loadCredentials();
 		if (lookup.kind === 'failed') return { kind: 'failed', failure: lookup.failure };
 		if (lookup.kind === 'signed-out') return { kind: 'failed', failure: SIGNED_OUT };
@@ -55,20 +71,39 @@ export class PublishedLanguage {
 		}
 		const result = await changeLanguage(csrfToken, article.id, {
 			language,
-			expectedLanguage: this.#current
+			expectedLanguage: this.#current,
+			...(slug !== this.#slug && { address: { slug, expectedSlug: this.#slug, reason } })
 		});
 		if (!result.ok) return this.#interpretFailure(result.failure);
-		this.#current = language;
-		void refreshArticle(article.slug);
+		this.#adopt({ language, slug });
+		void this.#refresh();
 		return { kind: 'changed' };
 	}
 
+	#adopt({ language, slug }: ArticleAddress) {
+		this.#current = language || UNDETERMINED_LANGUAGE;
+		this.#slug = slug;
+	}
+
+	async #refresh() {
+		const change = ++this.#changes;
+		const { article, refreshArticle } = this.#options;
+		const address = await refreshArticle(article.id);
+		if (address && change === this.#changes) this.#adopt(address);
+	}
+
 	#interpretFailure(failure: ApiFailure): LanguageChangeOutcome {
-		const current = readDetail(failure, 'current_language');
-		if (hasCode(failure, 'language_conflict') && current !== undefined) {
-			this.#current = current;
-			return { kind: 'conflict' };
+		const language = readDetail(failure, 'current_language');
+		if (hasCode(failure, 'language_conflict') && language !== undefined) {
+			this.#current = language;
+			return { kind: 'language-conflict' };
 		}
+		const slug = readDetail(failure, 'current_slug');
+		if (hasCode(failure, 'slug_conflict') && slug !== undefined) {
+			this.#slug = slug;
+			return { kind: 'slug-conflict' };
+		}
+		if (hasCode(failure, 'slug_taken')) return { kind: 'slug-taken' };
 		return hasUncertainOutcome(failure) ? { kind: 'unconfirmed' } : { kind: 'failed', failure };
 	}
 }

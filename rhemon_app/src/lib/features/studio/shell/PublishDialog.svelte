@@ -11,6 +11,7 @@
 	} from '#lib/features/articles/address.ts';
 	import { loadCurrentArticle, type PublishedArticle } from '#lib/features/articles/api.ts';
 	import type { Publication } from '#lib/features/drafts/api.ts';
+	import { UNDETERMINED_LANGUAGE } from '#lib/features/documents/content-languages.ts';
 	import { hasCode } from '../drafts/failures.ts';
 	import {
 		describeDiagnostics,
@@ -19,8 +20,9 @@
 		type DocumentProblem
 	} from '../drafts/messages.ts';
 	import { listLanguageOptions } from '../drafts/languages.ts';
-	import { findReservedSlugProblem, findSlugProblem, suggestSlug } from '../drafts/slug.ts';
+	import { findSlugProblem, suggestSlug } from '../drafts/slug.ts';
 	import { listPublishBlockers } from '../media/publish-blockers.ts';
+	import { describeArticleUrl } from '../session/article-reference.ts';
 	import { getStudioSession } from '../session/studio-session.svelte.ts';
 	import ActionButton from '../ui/ActionButton.svelte';
 	import Dialog from '../ui/Dialog.svelte';
@@ -37,6 +39,7 @@
 		| { kind: 'published'; publication: Publication };
 
 	const SLUG_CODES = ['slug_taken', 'slug_required', 'invalid_slug'];
+	const LANGUAGE_REQUIRED = 'Choose the language the article is written in.';
 	const MAX_SUMMARY_LENGTH = 500;
 
 	const session = getStudioSession();
@@ -47,9 +50,11 @@
 	let view = $state.raw<View>({
 		kind: sync.unconfirmedSummary === undefined ? 'form' : 'unconfirmed'
 	});
-	const suggestion = suggestSlug(session.title.text);
-	let slug = $state((sync.target.kind === 'new' ? sync.target.slug : null) ?? suggestion.slug);
+	let slug = $state(
+		(sync.target.kind === 'new' ? sync.target.slug : null) ?? suggestSlug(session.title.text)
+	);
 	let slugError = $state<string | undefined>();
+	let languageError = $state<string | undefined>();
 	let summary = $state(sync.unconfirmedSummary ?? '');
 	let busy = $state(false);
 
@@ -57,6 +62,14 @@
 		listPublishBlockers(editor.document, editor.tree.order, (id) => media.store.find(id))
 	);
 	const isNew = $derived(sync.target.kind === 'new');
+
+	const addressHint = $derived(
+		session.language === undefined || session.language === UNDETERMINED_LANGUAGE
+			? 'The full address also contains the language.'
+			: slug.trim() === ''
+				? 'Use lowercase letters, digits and single hyphens.'
+				: `The article appears at ${describeArticleUrl(session.language, slug.trim())}`
+	);
 
 	onMount(() => void media.refreshDocument());
 
@@ -72,7 +85,9 @@
 		if (sync.target.kind === 'new') {
 			slug = slug.trim();
 			slugError = findSlugProblem(slug);
-			if (slugError !== undefined) return;
+			languageError =
+				sync.target.language === UNDETERMINED_LANGUAGE ? LANGUAGE_REQUIRED : undefined;
+			if (slugError !== undefined || languageError !== undefined) return;
 			sync.setSlug(slug);
 		}
 		busy = true;
@@ -98,6 +113,11 @@
 			case 'failed':
 				if (SLUG_CODES.some((code) => hasCode(outcome.failure, code))) {
 					slugError = describeFailure(outcome.failure);
+					view = { kind: 'form' };
+					return;
+				}
+				if (hasCode(outcome.failure, 'language_required')) {
+					languageError = LANGUAGE_REQUIRED;
 					view = { kind: 'form' };
 					return;
 				}
@@ -138,7 +158,7 @@
 	}
 
 	function continueEditing(article: PublishedArticle) {
-		void goto(resolve('/studio/[slug]', { slug: article.slug }), { refreshAll: true });
+		void goto(resolve('/studio/[article]', { article: article.id }), { refreshAll: true });
 	}
 
 	async function viewArticle(article: PublishedArticle) {
@@ -199,10 +219,7 @@
 					</p>
 					<p>
 						<a
-							href={resolveRevisionPath(
-								{ slug: session.articleReference ?? '' },
-								view.headRevisionId
-							)}
+							href={resolveRevisionPath({ slug: session.articleId ?? '' }, view.headRevisionId)}
 							target="_blank"
 						>
 							Read the current revision
@@ -262,10 +279,8 @@
 				<DialogField
 					label="Address"
 					autofocus
-					hint={slug === '' && suggestion.problem !== undefined
-						? suggestion.problem
-						: `The article appears at /articles/${slug || '…'}`}
-					error={slugError ?? findReservedSlugProblem(slug.trim())}
+					hint={addressHint}
+					error={slugError}
 					disabled={busy || view.kind === 'unconfirmed'}
 					oninput={() => (slugError = undefined)}
 					bind:value={slug}
@@ -276,7 +291,11 @@
 						options={listLanguageOptions(session.language)}
 						value={session.language}
 						disabled={busy || view.kind === 'unconfirmed'}
-						onchange={(language: string) => sync.setLanguage(language)}
+						error={languageError}
+						onchange={(language: string) => {
+							languageError = undefined;
+							sync.setLanguage(language);
+						}}
 					/>
 				{/if}
 			{/if}

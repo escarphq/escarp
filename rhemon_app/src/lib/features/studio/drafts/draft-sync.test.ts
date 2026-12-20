@@ -711,10 +711,11 @@ describe('publishing', () => {
 		const { sync, rename } = await open({ kind: 'new', id: 'n1' });
 		rename('Basalt');
 		await elapse(SAVE_DELAY_MS);
+		sync.setLanguage('de');
 		sync.setSlug('basalt');
 		expect(await sync.publish('')).toMatchObject({
 			kind: 'published',
-			publication: { article: { slug: 'basalt' } }
+			publication: { article: { slug: 'basalt', language: 'de' } }
 		});
 	});
 
@@ -727,6 +728,21 @@ describe('publishing', () => {
 		sync.setSlug('basalt');
 		await elapse(SAVE_DELAY_MS);
 		expect(server.only().draft).toMatchObject({ slug: 'basalt', language: 'de' });
+		expect((await sync.publish('')).kind).toBe('published');
+	});
+
+	it('keeps a new article as a draft until it has a language', async () => {
+		const { sync, rename } = await open({ kind: 'new', id: 'n1' });
+		rename('Basalt');
+		sync.setSlug('basalt');
+		expect(await sync.publish('')).toMatchObject({
+			kind: 'failed',
+			failure: { code: 'language_required' }
+		});
+		expect(server.published).toHaveLength(0);
+		expect(sync.status.kind).toBe('saved');
+		expect(server.only().draft).toMatchObject({ slug: 'basalt', language: 'und' });
+		sync.setLanguage('de');
 		expect((await sync.publish('')).kind).toBe('published');
 	});
 
@@ -756,6 +772,7 @@ describe('publishing', () => {
 		expect(server.only().draft.slug).toBeNull();
 		expect(readHeading(server.only().document)).toBe('Basalt rock');
 
+		sync.setLanguage('de');
 		sync.setSlug('basalt');
 		expect(await sync.publish('')).toMatchObject({
 			kind: 'published',

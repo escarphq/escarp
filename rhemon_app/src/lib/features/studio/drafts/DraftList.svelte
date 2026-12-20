@@ -34,7 +34,7 @@
 	function resolveLocation(location: DraftLocation): string {
 		switch (location.kind) {
 			case 'article':
-				return resolve('/studio/[slug]', { slug: location.articleId });
+				return resolve('/studio/[article]', { article: location.articleId });
 			case 'draft':
 				return resolve('/studio/drafts/[draft]', { draft: location.draftId });
 			case 'new':

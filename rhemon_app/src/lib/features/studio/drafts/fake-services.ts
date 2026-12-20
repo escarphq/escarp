@@ -3,6 +3,7 @@
 import type { ApiFailure } from '#lib/api/client.ts';
 import type { PublishedArticle } from '#lib/features/articles/api.ts';
 import type { Account } from '#lib/features/auth/api.ts';
+import { UNDETERMINED_LANGUAGE } from '#lib/features/documents/content-languages.ts';
 import type { ArticleDocument } from '#lib/features/documents/types.ts';
 import type {
 	DraftApi,
@@ -170,7 +171,10 @@ export class FakeDraftServer implements DraftApi {
 			}
 			const found = this.#requireVersion(id, version);
 			if ('kind' in found) return { ok: false, failure: found };
-			const { articleId, baseRevisionId, kind } = found.draft;
+			const { articleId, baseRevisionId, kind, language } = found.draft;
+			if (kind === 'article' && articleId === null && language === UNDETERMINED_LANGUAGE) {
+				return { ok: false, failure: failWith(400, 'language_required') };
+			}
 			const currentRevisionId =
 				kind === 'profile' ? this.profile?.revisionId : articleId && this.headRevisionId;
 			if (currentRevisionId && baseRevisionId !== currentRevisionId) {
@@ -235,7 +239,7 @@ export class FakeDraftServer implements DraftApi {
 		const article: PublishedArticle = {
 			id: draft.articleId ?? `${draft.id}-article`,
 			slug: draft.slug ?? 'granite',
-			language: 'en',
+			language: draft.language,
 			title: draft.title,
 			revision: {
 				id: this.headRevisionId,

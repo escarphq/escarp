@@ -17,20 +17,20 @@
 
 	function submit(event: SubmitEvent) {
 		event.preventDefault();
-		const slug = readArticleReference(value);
-		invalid = slug === undefined;
-		if (slug === undefined) return;
+		const article = readArticleReference(value);
+		invalid = article === undefined;
+		if (article === undefined) return;
 		onopen?.();
-		void goto(resolve('/studio/[slug]', { slug }));
+		void goto(resolve('/studio/[article]', { article }));
 	}
 </script>
 
 <form onsubmit={submit}>
 	<DialogField
-		label="Article address, slug or ID"
-		placeholder="https://…/articles/granite"
+		label="Article address or ID"
+		placeholder="https://…/articles/en/granite"
 		hint="Your draft of the article opens if you have one, otherwise the published revision."
-		error={invalid ? 'Enter the address of an article, its slug or its ID.' : undefined}
+		error={invalid ? 'Enter the address of an article or its ID.' : undefined}
 		oninput={() => (invalid = false)}
 		bind:value
 	/>

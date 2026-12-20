@@ -84,10 +84,12 @@ const DOCUMENT_PROBLEMS: Readonly<Record<string, string>> = {
 const FAILURES: Readonly<Record<string, string>> = {
 	invalid_slug: 'This address cannot be used.',
 	slug_required: 'Enter an address for the article.',
+	language_required: 'Choose the language the article is written in.',
+	invalid_reason: 'Use 1 to 200 visible characters on a single line for the reason.',
 	unauthenticated: 'You are signed out. Sign in and try again.',
 	revision_conflict: 'The published page has changed in the meantime. Check it and try again.',
 	invalid_language: 'This language is not supported.',
-	slug_taken: 'Another article already uses this address.',
+	slug_taken: 'Another article in this language already uses this address.',
 	invalid_summary: 'Use at most 500 characters on a single line for the summary.',
 	invalid_base_revision: 'The revision this draft is based on does not belong to the article.',
 	account_changed: 'You are signed in with a different account now.'
@@ -125,6 +127,19 @@ export function describeFailure(failure: ApiFailure): string {
 		DOCUMENT_PROBLEMS[code] ??
 		`Rhemon did not accept the document (${code.replaceAll('_', ' ')}).`
 	);
+}
+
+export function describeLanguageChangeFailure(failure: ApiFailure): string {
+	if (failure.kind === 'unreachable') return describeFailure(failure);
+	const delay = describeRetryDelay(failure.retryAfterSeconds);
+	switch (failure.code) {
+		case 'rate_limited':
+			return `You changed the language or address of articles too often. Try again ${delay}.`;
+		case 'article_address_limit':
+			return `This article was given too many new addresses recently. Try again ${delay}.`;
+		default:
+			return describeFailure(failure);
+	}
 }
 
 export function locateNode(document: ArticleDocument, location: string): NodeId | undefined {
