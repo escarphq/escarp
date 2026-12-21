@@ -6,17 +6,25 @@ import { CSRF_TOKEN_HEADER, loadCsrfToken } from '#lib/features/auth/api.ts';
 import { describeRetryDelay } from '#lib/features/auth/failures.ts';
 import { m } from '#lib/paraglide/messages.js';
 import { readArticle, type PublishedArticle } from './api.ts';
+import {
+	readRequiredConsent,
+	toLicencePayload,
+	type Licence,
+	type LicenceConsentState
+} from './licence.ts';
 
 export interface RestoreRequest {
 	article: string;
 	revisionId: string;
 	baseRevisionId: string;
 	summary: string;
+	licence?: Licence;
 }
 
 export type RestoreFailure =
 	| { kind: 'outdated'; message: string }
 	| { kind: 'current'; message: string }
+	| { kind: 'consent'; consent: LicenceConsentState; message: string }
 	| { kind: 'blocked'; message: string };
 
 export type RestoreResult =
@@ -33,7 +41,11 @@ export async function restoreRevision(request: RestoreRequest): Promise<RestoreR
 	const result = await sendApiJson(
 		'POST',
 		`/api/v1/articles/${encodeURIComponent(request.article)}/revisions/${encodeURIComponent(request.revisionId)}/restore`,
-		{ base_revision_id: request.baseRevisionId, ...(summary ? { summary } : {}) },
+		{
+			base_revision_id: request.baseRevisionId,
+			...(summary ? { summary } : {}),
+			...(request.licence ? { licence: toLicencePayload(request.licence) } : {})
+		},
 		{ [CSRF_TOKEN_HEADER]: token.token },
 		AbortSignal.timeout(REQUEST_TIMEOUT_MS)
 	);
@@ -43,6 +55,8 @@ export async function restoreRevision(request: RestoreRequest): Promise<RestoreR
 }
 
 export function describeRestoreFailure(failure: ApiFailure): RestoreFailure {
+	const consent = readRequiredConsent(failure);
+	if (consent) return { kind: 'consent', consent, message: m.licence_consent_error() };
 	if (failure.kind === 'error') {
 		switch (failure.code) {
 			case 'revision_conflict':

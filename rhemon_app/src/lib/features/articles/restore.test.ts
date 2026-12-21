@@ -129,6 +129,24 @@ describe('describeRestoreFailure', () => {
 		expect(rateLimited.message).not.toBe(limit.message);
 	});
 
+	it('asks for the licence consent when the server requires it', () => {
+		const failure = describeRestoreFailure(
+			createError(CONFLICT_STATUS, 'licence_consent_required', {
+				details: { licence: { key: 'CC-BY-SA-4.0', terms_version: '1' }, reason: 'terms_changed' }
+			})
+		);
+
+		expect(failure).toEqual({
+			kind: 'consent',
+			consent: {
+				required: true,
+				licence: { key: 'CC-BY-SA-4.0', termsVersion: '1' },
+				reason: 'terms_changed'
+			},
+			message: 'Confirm the license to publish.'
+		});
+	});
+
 	it('falls back to a generic message for other failures', () => {
 		const failure = describeRestoreFailure(createError(500, 'internal_error'));
 
@@ -156,6 +174,24 @@ describe('restoreRevision', () => {
 		expect(JSON.parse(init.body as string)).toEqual({
 			base_revision_id: HEAD_REVISION_ID,
 			summary: 'Undo vandalism'
+		});
+	});
+
+	it('sends a confirmed licence with the restore', async () => {
+		const fetch = stubRestoreEndpoint(Response.json(restoredArticle, { status: 201 }));
+
+		await restoreRevision({
+			article: 'en:granite',
+			revisionId: REVISION_ID,
+			baseRevisionId: HEAD_REVISION_ID,
+			summary: '',
+			licence: { key: 'CC-BY-SA-4.0', termsVersion: '1' }
+		});
+
+		const [, init] = fetch.mock.calls[1] as unknown as [string, RequestInit];
+		expect(JSON.parse(init.body as string)).toEqual({
+			base_revision_id: HEAD_REVISION_ID,
+			licence: { key: 'CC-BY-SA-4.0', terms_version: '1' }
 		});
 	});
 

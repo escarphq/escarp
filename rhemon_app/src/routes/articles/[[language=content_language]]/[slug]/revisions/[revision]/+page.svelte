@@ -3,6 +3,7 @@
 	import PageLayout from '#lib/components/layout/PageLayout.svelte';
 	import { resolveArticlePath } from '#lib/features/articles/address.ts';
 	import ArticleHead from '#lib/features/articles/ArticleHead.svelte';
+	import ArticleLicence from '#lib/features/articles/ArticleLicence.svelte';
 	import ArticleOrigin from '#lib/features/articles/ArticleOrigin.svelte';
 	import ArticleReader from '#lib/features/articles/ArticleReader.svelte';
 	import { formatRevisionDate } from '#lib/features/articles/format.ts';
@@ -38,6 +39,9 @@
 			/>
 		{/snippet}
 		{#snippet footer()}
+			{#if article.revision.licence}
+				<ArticleLicence licence={article.revision.licence} address={article} scope="revision" />
+			{/if}
 			{#if article.translationSource}
 				<ArticleOrigin source={article.translationSource} />
 			{/if}

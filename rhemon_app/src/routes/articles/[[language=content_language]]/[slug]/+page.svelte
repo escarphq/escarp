@@ -4,6 +4,7 @@
 	import PageLayout from '#lib/components/layout/PageLayout.svelte';
 	import { resolveArticlePath, resolveHistoryPath } from '#lib/features/articles/address.ts';
 	import ArticleHead from '#lib/features/articles/ArticleHead.svelte';
+	import ArticleLicence from '#lib/features/articles/ArticleLicence.svelte';
 	import ArticleOrigin from '#lib/features/articles/ArticleOrigin.svelte';
 	import ArticleLanguageMenu from '#lib/features/articles/ArticleLanguageMenu.svelte';
 	import ArticleReader from '#lib/features/articles/ArticleReader.svelte';
@@ -83,6 +84,9 @@
 					{m.article_view_history()}
 				</a>
 			</p>
+			{#if article.revision.licence}
+				<ArticleLicence licence={article.revision.licence} address={article} scope="article" />
+			{/if}
 			{#if article.translationSource}
 				<ArticleOrigin source={article.translationSource} />
 			{/if}

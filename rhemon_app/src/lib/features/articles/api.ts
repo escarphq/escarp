@@ -10,6 +10,7 @@ import {
 } from '#lib/api/client.ts';
 import { readContentLanguage } from '#lib/features/documents/content-language.ts';
 import type { ArticleDocument } from '#lib/features/documents/types.ts';
+import { readLicence, type Licence } from './licence.ts';
 import { readTextKind, type TextKind } from './text-kind.ts';
 
 export const REVISION_PAGE_SIZE = 25;
@@ -39,6 +40,7 @@ export interface RevisionInfo {
 	summary: string;
 	createdAt: string;
 	restoredFrom?: RestoredRevision;
+	licence?: Licence;
 }
 
 export interface TranslationSource {
@@ -333,7 +335,16 @@ function readRevision(value: unknown): RevisionInfo | null {
 	if (id === null || summary === null || createdAt === null) return null;
 	if (parentId === null && value.parent_id !== null) return null;
 	if (restoredFrom === undefined) return null;
-	return { id, parentId, author, summary, createdAt, restoredFrom: restoredFrom ?? undefined };
+	const licence = readLicence(value.licence) ?? undefined;
+	return {
+		id,
+		parentId,
+		author,
+		summary,
+		createdAt,
+		restoredFrom: restoredFrom ?? undefined,
+		licence
+	};
 }
 
 function readRestoredRevision(value: unknown): RestoredRevision | null | undefined {

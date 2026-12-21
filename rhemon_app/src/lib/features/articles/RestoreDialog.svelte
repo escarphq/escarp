@@ -1,6 +1,6 @@
 <!-- SPDX-License-Identifier: AGPL-3.0-only -->
 <script lang="ts">
-	import { onDestroy, onMount } from 'svelte';
+	import { onDestroy, onMount, tick } from 'svelte';
 	import { goto, invalidateAll } from '$app/navigation';
 	import Button from '#lib/components/ui/Button.svelte';
 	import Notice from '#lib/components/ui/Notice.svelte';
@@ -9,6 +9,8 @@
 	import { createArticleReference, resolveArticlePath, type ArticleAddress } from './address.ts';
 	import { refreshArticleResponses, type RevisionInfo } from './api.ts';
 	import { formatRevisionTimestamp } from './format.ts';
+	import LicenceConsentField from './LicenceConsentField.svelte';
+	import { loadLicenceConsent, type LicenceConsentState } from './licence.ts';
 	import { MAX_RESTORE_SUMMARY_LENGTH, restoreRevision, type RestoreFailure } from './restore.ts';
 
 	interface Props {
@@ -27,13 +29,39 @@
 	let summary = $state('');
 	let restoring = $state(false);
 	let failure = $state<RestoreFailure | null>(null);
+	let consent = $state<LicenceConsentState | null>(null);
+	let consentChecked = $state(false);
+	let consentError = $state<string>();
+	let consentInput = $state<HTMLInputElement>();
 	let mounted = true;
+
+	const CONSENT_TIMEOUT_MS = 10_000;
 
 	const date = $derived(formatRevisionTimestamp(revision.createdAt));
 
 	onMount(() => {
 		dialog?.showModal();
+		void loadConsent();
 	});
+
+	$effect(() => {
+		if (consentChecked) consentError = undefined;
+	});
+
+	async function loadConsent() {
+		const result = await loadLicenceConsent(
+			createArticleReference(address),
+			AbortSignal.timeout(CONSENT_TIMEOUT_MS)
+		);
+		if (result.ok && mounted && !restoring && consent === null) consent = result.value;
+	}
+
+	function requireConsent(state: LicenceConsentState, message: string) {
+		consent = state;
+		consentChecked = false;
+		consentError = message;
+		void tick().then(() => consentInput?.focus());
+	}
 
 	onDestroy(() => {
 		mounted = false;
@@ -54,6 +82,10 @@
 	async function submit(event: SubmitEvent) {
 		event.preventDefault();
 		if (restoring) return;
+		if (consent?.required && !consentChecked) {
+			requireConsent(consent, m.licence_consent_error());
+			return;
+		}
 		restoring = true;
 		failure = null;
 		const reference = createArticleReference(address);
@@ -61,11 +93,17 @@
 			article: reference,
 			revisionId: revision.id,
 			baseRevisionId: headRevisionId,
-			summary
+			summary,
+			licence: consent?.required && consentChecked ? consent.licence : undefined
 		});
 		if (result.ok) {
 			await refreshArticleResponses(fetch, createArticleReference(result.article));
 			if (mounted) await goto(resolveArticlePath(result.article), { invalidateAll: true });
+			return;
+		}
+		if (result.failure.kind === 'consent') {
+			restoring = false;
+			requireConsent(result.failure.consent, result.failure.message);
 			return;
 		}
 		if (result.failure.kind !== 'blocked') await refreshArticleResponses(fetch, reference);
@@ -112,6 +150,15 @@
 					{/if}
 				</Notice>
 			</div>
+		{/if}
+		{#if consent?.required}
+			<LicenceConsentField
+				state={consent}
+				variant="article"
+				bind:checked={consentChecked}
+				bind:input={consentInput}
+				error={consentError}
+			/>
 		{/if}
 		<TextField
 			label={m.revision_restore_summary_label()}
