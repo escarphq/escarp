@@ -944,6 +944,7 @@ async fn serves_articles_with_cache_headers(pool: PgPool) {
                 "summary": "Create article",
                 "created_at": created_at,
                 "restored_from": null,
+                "reverted_revision_id": null,
                 "licence": { "key": "CC-BY-SA-4.0", "terms_version": "1" },
                 "redacted_at": null,
                 "summary_redacted": false
@@ -1116,6 +1117,7 @@ async fn serves_article_lists(pool: PgPool) {
                     "summary": "Create article",
                     "created_at": created_at,
                     "restored_from": null,
+                    "reverted_revision_id": null,
                     "licence": { "key": "CC-BY-SA-4.0", "terms_version": "1" },
                     "redacted_at": null,
                     "summary_redacted": false

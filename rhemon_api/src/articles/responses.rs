@@ -16,13 +16,14 @@ pub(super) struct AuthorResponse<'a> {
 }
 
 #[derive(Serialize)]
-struct RevisionResponse<'a> {
+pub(super) struct RevisionResponse<'a> {
     id: RevisionId,
     parent_id: Option<RevisionId>,
     author: AuthorResponse<'a>,
     summary: &'a str,
     created_at: &'a str,
     restored_from: Option<RestoredFromResponse<'a>>,
+    reverted_revision_id: Option<RevisionId>,
     licence: Option<&'a LicenceReference>,
     redacted_at: Option<&'a str>,
     summary_redacted: bool,
@@ -58,6 +59,7 @@ impl<'a> From<&'a RevisionMetadata> for RevisionResponse<'a> {
                 .restored_from
                 .as_ref()
                 .map(RestoredFromResponse::from),
+            reverted_revision_id: revision.reverted_revision_id,
             licence: revision.licence.as_ref(),
             redacted_at: revision.redacted_at.as_deref(),
             summary_redacted: revision.summary_redacted,

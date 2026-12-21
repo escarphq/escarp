@@ -1687,6 +1687,241 @@ paths:
                 $ref: "#/components/schemas/Error"
         "503":
           $ref: "#/components/responses/DocumentWritesBusy"
+  /api/v1/articles/{article}/comparison:
+    get:
+      operationId: compareArticleRevisions
+      summary: Compare two revisions
+      description: >
+        Lists what changed between two revisions of the article, element by
+        element. Elements keep their identifiers across revisions, so every
+        change has an identifier that stays the same for this pair of
+        revisions. Changes follow the reading order of `to`; removed elements
+        appear at their old place. At most 2000 changes are listed, and
+        changes beyond 4 MiB appear without their contents. Content that a
+        redaction removed never appears.
+      tags: [articles]
+      parameters:
+        - $ref: "#/components/parameters/Article"
+        - name: to
+          in: query
+          required: true
+          description: The newer revision.
+          schema:
+            type: string
+            format: uuid
+        - name: from
+          in: query
+          required: false
+          description: >
+            The older revision. Defaults to the parent of `to`; the first
+            revision of an article is compared with nothing.
+          schema:
+            type: string
+            format: uuid
+        - $ref: "#/components/parameters/IfNoneMatch"
+      responses:
+        "200":
+          description: The changes between both revisions.
+          headers:
+            Cache-Control:
+              $ref: "#/components/headers/ArticleCacheControl"
+            ETag:
+              $ref: "#/components/headers/ETag"
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [article, from, to, changes, truncated]
+                properties:
+                  article:
+                    $ref: "#/components/schemas/ArticleReference"
+                  from:
+                    oneOf:
+                      - $ref: "#/components/schemas/Revision"
+                      - type: "null"
+                  to:
+                    $ref: "#/components/schemas/Revision"
+                  changes:
+                    type: array
+                    items:
+                      $ref: "#/components/schemas/RevisionChange"
+                  truncated:
+                    type: boolean
+                    description: Whether changes are missing.
+        "304":
+          $ref: "#/components/responses/NotModified"
+        "400":
+          description: "Invalid query. Code: `invalid_query`."
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+        "404":
+          $ref: "#/components/responses/NotFound"
+        "409":
+          description: >
+            This server version cannot read a stored revision. Codes:
+            `unsupported_schema_version`, `unsupported_document`.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+        "503":
+          $ref: "#/components/responses/DocumentReadsBusy"
+  /api/v1/articles/{article}/revisions/{revision}/revert:
+    get:
+      operationId: previewArticleRevert
+      summary: Preview the revert of a revision
+      description: >
+        Tells for every change this revision made to its parent whether it can
+        still be undone in the current revision. The identifiers equal those
+        of the comparison of the revision with its parent. The result is
+        checked again when the revert is published.
+      tags: [articles]
+      parameters:
+        - $ref: "#/components/parameters/Article"
+        - $ref: "#/components/parameters/RevertedRevision"
+        - $ref: "#/components/parameters/IfNoneMatch"
+      responses:
+        "200":
+          description: The state of every change.
+          headers:
+            ETag:
+              $ref: "#/components/headers/ETag"
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [article, base_revision_id, changes]
+                properties:
+                  article:
+                    $ref: "#/components/schemas/ArticleReference"
+                  base_revision_id:
+                    type: string
+                    format: uuid
+                    description: The current revision the preview was made for.
+                  changes:
+                    type: array
+                    items:
+                      type: object
+                      required: [id, status, reason]
+                      properties:
+                        id:
+                          $ref: "#/components/schemas/RevisionChangeId"
+                        status:
+                          type: string
+                          enum: [applicable, unchanged, conflict]
+                          description: >
+                            `unchanged` means that the current revision
+                            already contains the earlier state.
+                        reason:
+                          oneOf:
+                            - $ref: "#/components/schemas/RevertConflictReason"
+                            - type: "null"
+        "304":
+          $ref: "#/components/responses/NotModified"
+        "404":
+          $ref: "#/components/responses/NotFound"
+        "409":
+          description: >
+            The revision has no parent (`nothing_to_revert`), or this server
+            version cannot read a stored revision
+            (`unsupported_schema_version`, `unsupported_document`).
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+        "503":
+          $ref: "#/components/responses/DocumentReadsBusy"
+    post:
+      operationId: revertArticleRevision
+      summary: Undo the changes of a revision
+      description: >
+        Publishes a new revision that undoes changes this revision made to its
+        parent and keeps every other change since. This differs from restoring
+        a revision, which brings back a whole earlier document. The new
+        revision names the undone one in `reverted_revision_id`.
+
+        A change is only undone if the current revision still contains exactly
+        its result. If any of the requested changes was edited since or cannot
+        be undone on its own, nothing is published and `revert_conflict` lists
+        these changes. The normal publishing limits apply.
+      tags: [articles]
+      security:
+        - sessionCookie: []
+          csrfToken: []
+      parameters:
+        - $ref: "#/components/parameters/Article"
+        - $ref: "#/components/parameters/RevertedRevision"
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              additionalProperties: false
+              required: [base_revision_id]
+              properties:
+                base_revision_id:
+                  type: string
+                  format: uuid
+                  description: The current revision of the article.
+                changes:
+                  type: array
+                  minItems: 1
+                  maxItems: 10000
+                  description: >
+                    The changes to undo. Without this field, all changes of
+                    the revision are undone.
+                  items:
+                    $ref: "#/components/schemas/RevisionChangeId"
+                summary:
+                  $ref: "#/components/schemas/RevisionSummary"
+                licence:
+                  $ref: "#/components/schemas/LicenceReference"
+      responses:
+        "201":
+          $ref: "#/components/responses/ArticlePublished"
+        "400":
+          description: >
+            Invalid input. Codes: `invalid_request_body`, `invalid_summary`,
+            `invalid_changes`, `invalid_redaction_marker`.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+        "401":
+          $ref: "#/components/responses/Unauthenticated"
+        "403":
+          $ref: "#/components/responses/CsrfTokenInvalid"
+        "404":
+          $ref: "#/components/responses/NotFound"
+        "409":
+          description: >
+            The base revision is not the current revision
+            (`revision_conflict`, with the current revision in
+            `details.head_revision_id`), changes cannot be undone
+            (`revert_conflict`, with up to 100 of them as `id` and `reason` in
+            `details.changes`), the article does not contain the changes any
+            more (`nothing_to_revert`), the earlier state references removed
+            media (`media_removed`, with all of it in `details.media_ids`),
+            other media the account cannot publish (`unavailable_media`,
+            `media_not_ready`, `media_not_released`) or content that a
+            redaction removed (`redacted_content`, `redacted_title`), this server version cannot read a stored
+            revision (`unsupported_schema_version`, `unsupported_document`),
+            or the account has not confirmed the current licence for this
+            article (`licence_consent_required`, see
+            `LicenceConsentRequired`).
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+        "413":
+          $ref: "#/components/responses/PayloadTooLarge"
+        "429":
+          $ref: "#/components/responses/ArticleWriteLimited"
+        "503":
+          $ref: "#/components/responses/DocumentWritesBusy"
   /api/v1/articles/{article}/licence-consent:
     get:
       operationId: getArticleLicenceConsent
@@ -4238,6 +4473,14 @@ paths:
           $ref: "#/components/responses/Unauthenticated"
 components:
   parameters:
+    RevertedRevision:
+      name: revision
+      in: path
+      required: true
+      description: The revision whose changes are undone.
+      schema:
+        type: string
+        format: uuid
     CaseReference:
       name: case_reference
       in: path
@@ -5330,6 +5573,146 @@ components:
           $ref: "#/components/schemas/Revision"
         document:
           $ref: "#/components/schemas/Document"
+    ArticleReference:
+      type: object
+      description: The article a response belongs to, with its current address.
+      required: [id, language, slug, title, title_redacted, text_kind]
+      properties:
+        id:
+          type: string
+          format: uuid
+        language:
+          $ref: "#/components/schemas/ContentLanguage"
+        slug:
+          type: string
+        title:
+          type: string
+          description: Empty if `title_redacted` is true.
+        title_redacted:
+          type: boolean
+        text_kind:
+          $ref: "#/components/schemas/TextKind"
+    RevisionChangeId:
+      type: string
+      description: >
+        `node:<id>:<aspect>`, `source:<id>` or `document`. The same change has
+        the same identifier in every comparison of the same two revisions.
+      example: node:0197a3a0-0000-7000-8000-000000000002:content
+    RevisionChange:
+      type: object
+      required:
+        - id
+        - target
+        - target_id
+        - aspect
+        - action
+        - node_type
+        - section
+        - before
+        - after
+        - text
+        - truncated
+      properties:
+        id:
+          $ref: "#/components/schemas/RevisionChangeId"
+        target:
+          type: string
+          enum: [node, source, document]
+        target_id:
+          type: [string, "null"]
+          format: uuid
+          description: "`null` exactly if `target` is `document`."
+        aspect:
+          type: string
+          enum: [node, content, structure, presentation, source, unknown]
+          description: >
+            `node` stands for a whole element, `structure` for its place in
+            the article, and `unknown` for fields this server version does not
+            know.
+        action:
+          type: string
+          enum: [added, removed, changed, moved]
+        node_type:
+          type: [string, "null"]
+          description: "The type of the element, or `null` if it is not a node."
+        section:
+          description: >
+            The innermost section around the element, or `null` outside of
+            sections. For removed elements this is the section in `from`.
+          oneOf:
+            - type: object
+              required: [node_id, title]
+              properties:
+                node_id:
+                  type: string
+                  format: uuid
+                title:
+                  type: string
+            - type: "null"
+        before:
+          type: [object, "null"]
+          description: >
+            The fields of this aspect in `from` as they are stored, or `null`
+            if the element did not exist. For `structure`, `parent_id` and
+            `previous_sibling_id`.
+        after:
+          type: [object, "null"]
+          description: The same fields in `to`.
+        text:
+          description: >
+            The changed text as a sequence of segments, or `null` if the
+            change concerns no text. Very long texts may appear as one deletion
+            and one insertion. If only the formatting changed, every segment is
+            `equal`.
+          oneOf:
+            - type: array
+              items:
+                $ref: "#/components/schemas/ChangedTextSegment"
+            - type: "null"
+        truncated:
+          type: boolean
+          description: >
+            Whether `before`, `after` and `text` are `null` because the
+            response would become too large.
+    ChangedTextSegment:
+      type: object
+      required: [operation, kind]
+      properties:
+        operation:
+          type: string
+          enum: [equal, insert, delete]
+        kind:
+          type: string
+          enum: [text, citation, redaction]
+        text:
+          type: string
+          description: Present exactly if `kind` is `text`.
+        sources:
+          type: array
+          description: Present exactly if `kind` is `citation`.
+          items:
+            type: string
+            format: uuid
+        locator:
+          type: string
+          description: The cited place, if the citation names one.
+    RevertConflictReason:
+      type: string
+      enum:
+        - changed_since
+        - missing_element
+        - missing_parent
+        - dependent_change
+        - redacted
+        - invalid_result
+      description: >
+        Why a change cannot be undone: the element was edited since
+        (`changed_since`) or does not exist any more (`missing_element`), the
+        place it belongs to does not exist any more (`missing_parent`), later
+        content depends on it or another change that must be undone with it
+        cannot be undone (`dependent_change`), a redaction removed content
+        that would return (`redacted`), or the article would be invalid
+        afterwards (`invalid_result`).
     ArticleSummary:
       type: object
       required:
@@ -5699,6 +6082,7 @@ components:
         - summary
         - created_at
         - restored_from
+        - reverted_revision_id
         - licence
         - redacted_at
         - summary_redacted
@@ -5747,6 +6131,12 @@ components:
               type: string
               format: date-time
               description: The creation time of the restored revision.
+        reverted_revision_id:
+          type: [string, "null"]
+          format: uuid
+          description: >
+            The revision whose changes this revision undid, or `null` for any
+            other revision.
         licence:
           description: >
             The licence under which this revision was published, or `null` for
@@ -7100,6 +7490,17 @@ components:
       description: >
         The server is processing as many article documents as it allows at
         once, or is receiving as many request bodies as its memory allows.
+        Code: `service_busy`.
+      headers:
+        Retry-After:
+          $ref: "#/components/headers/RetryAfter"
+      content:
+        application/json:
+          schema:
+            $ref: "#/components/schemas/Error"
+    DocumentReadsBusy:
+      description: >
+        The server is reading as many article documents as its memory allows.
         Code: `service_busy`.
       headers:
         Retry-After:

@@ -119,7 +119,7 @@ impl From<PublishRevisionError> for ApiError {
     }
 }
 
-fn conflict_with_head(head: RevisionId) -> ApiError {
+pub(super) fn conflict_with_head(head: RevisionId) -> ApiError {
     let mut details = ErrorDetails::new();
     details.insert(
         "head_revision_id".to_owned(),
@@ -132,14 +132,14 @@ fn conflict_with_head(head: RevisionId) -> ApiError {
     )
 }
 
-fn reject_removed_media(error: &impl ToString, media: &[MediaId]) -> ApiError {
+pub(super) fn reject_removed_media(error: &impl ToString, media: &[MediaId]) -> ApiError {
     let mut details = ErrorDetails::new();
     let media_ids: Vec<String> = media.iter().map(ToString::to_string).collect();
     details.insert("media_ids".to_owned(), json!(media_ids));
     ApiError::conflict_with_details("media_removed", error.to_string(), details)
 }
 
-fn reject_unreadable_stored_revision(error: &StoredDocumentError) -> ApiError {
+pub(super) fn reject_unreadable_stored_revision(error: &StoredDocumentError) -> ApiError {
     tracing::warn!(%error, "stored revision cannot be read by this server version");
     if error.code == ErrorCode::UnsupportedSchemaVersion {
         return ApiError::conflict(
@@ -150,7 +150,7 @@ fn reject_unreadable_stored_revision(error: &StoredDocumentError) -> ApiError {
     unreadable_stored_document()
 }
 
-fn unreadable_stored_document() -> ApiError {
+pub(super) fn unreadable_stored_document() -> ApiError {
     ApiError::conflict(
         "unsupported_document",
         "the revision contains content that this server version cannot read",

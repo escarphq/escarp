@@ -11,6 +11,7 @@ const MEMORY_UNIT_BYTES: u64 = 64 * 1024;
 const SMALL_READS_SHARE: u32 = 4;
 const SMALL_READS_PER_POOL: u32 = 8;
 const PARALLEL_ANALYSES: usize = 1;
+const PARALLEL_COMPARISONS: usize = 4;
 const READ_WAIT_LIMIT: Duration = Duration::from_secs(10);
 const READS_RETRY_AFTER: Duration = Duration::from_secs(5);
 
@@ -18,16 +19,22 @@ pub struct DocumentReads {
     small: ReadPool,
     large: ReadPool,
     analysis: Arc<Semaphore>,
+    comparisons: Arc<Semaphore>,
 }
 
 struct ReadPool {
-    permits: Semaphore,
+    permits: Arc<Semaphore>,
     units: u32,
 }
 
 #[must_use]
 pub struct DocumentReadPermit<'a> {
     _permit: SemaphorePermit<'a>,
+}
+
+#[must_use]
+pub struct OwnedDocumentReadPermit {
+    _permit: OwnedSemaphorePermit,
 }
 
 #[derive(Debug, thiserror::Error)]
@@ -44,20 +51,44 @@ impl DocumentReads {
             small: ReadPool::new(small_units),
             large: ReadPool::new(units - small_units),
             analysis: Arc::new(Semaphore::new(PARALLEL_ANALYSES)),
+            comparisons: Arc::new(Semaphore::new(PARALLEL_COMPARISONS)),
         }
     }
 
     pub async fn begin_analysis(&self) -> Result<OwnedSemaphorePermit, DocumentReadsBusy> {
-        tokio::time::timeout(READ_WAIT_LIMIT, Arc::clone(&self.analysis).acquire_owned())
-            .await
-            .map_err(|_| DocumentReadsBusy)?
-            .map_err(|_| DocumentReadsBusy)
+        acquire_slot(&self.analysis).await
+    }
+
+    pub async fn begin_comparison(&self) -> Result<OwnedSemaphorePermit, DocumentReadsBusy> {
+        acquire_slot(&self.comparisons).await
     }
 
     pub async fn reserve(
         &self,
         stored_bytes: u64,
     ) -> Result<DocumentReadPermit<'_>, DocumentReadsBusy> {
+        let (pool, units) = self.select_pool(stored_bytes);
+        let permit = tokio::time::timeout(READ_WAIT_LIMIT, pool.permits.acquire_many(units))
+            .await
+            .map_err(|_| DocumentReadsBusy)?
+            .map_err(|_| DocumentReadsBusy)?;
+        Ok(DocumentReadPermit { _permit: permit })
+    }
+
+    pub async fn reserve_owned(
+        &self,
+        stored_bytes: u64,
+    ) -> Result<OwnedDocumentReadPermit, DocumentReadsBusy> {
+        let (pool, units) = self.select_pool(stored_bytes);
+        let permit = Arc::clone(&pool.permits).acquire_many_owned(units);
+        let permit = tokio::time::timeout(READ_WAIT_LIMIT, permit)
+            .await
+            .map_err(|_| DocumentReadsBusy)?
+            .map_err(|_| DocumentReadsBusy)?;
+        Ok(OwnedDocumentReadPermit { _permit: permit })
+    }
+
+    fn select_pool(&self, stored_bytes: u64) -> (&ReadPool, u32) {
         let cost = stored_bytes
             .saturating_mul(MEMORY_PER_STORED_BYTE)
             .div_ceil(MEMORY_UNIT_BYTES)
@@ -68,12 +99,15 @@ impl DocumentReads {
             &self.large
         };
         let units = u32::try_from(cost).unwrap_or(u32::MAX).min(pool.units);
-        let permit = tokio::time::timeout(READ_WAIT_LIMIT, pool.permits.acquire_many(units))
-            .await
-            .map_err(|_| DocumentReadsBusy)?
-            .map_err(|_| DocumentReadsBusy)?;
-        Ok(DocumentReadPermit { _permit: permit })
+        (pool, units)
     }
+}
+
+async fn acquire_slot(slots: &Arc<Semaphore>) -> Result<OwnedSemaphorePermit, DocumentReadsBusy> {
+    tokio::time::timeout(READ_WAIT_LIMIT, Arc::clone(slots).acquire_owned())
+        .await
+        .map_err(|_| DocumentReadsBusy)?
+        .map_err(|_| DocumentReadsBusy)
 }
 
 impl Default for DocumentReads {
@@ -85,7 +119,7 @@ impl Default for DocumentReads {
 impl ReadPool {
     fn new(units: u32) -> Self {
         Self {
-            permits: Semaphore::new(units as usize),
+            permits: Arc::new(Semaphore::new(units as usize)),
             units,
         }
     }

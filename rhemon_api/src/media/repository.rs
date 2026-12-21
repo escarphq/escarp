@@ -612,14 +612,14 @@ pub(super) async fn lock_publication_candidates(
 
 pub(super) async fn find_revision_references(
     connection: &mut PgConnection,
-    revision: Uuid,
+    revisions: &[Uuid],
     ids: &[Uuid],
 ) -> Result<Vec<Uuid>, sqlx::Error> {
     sqlx::query_scalar(
-        "SELECT media_id FROM article_revision_media
-         WHERE revision_id = $1 AND media_id = ANY($2)",
+        "SELECT DISTINCT media_id FROM article_revision_media
+         WHERE revision_id = ANY($1) AND media_id = ANY($2)",
     )
-    .bind(revision)
+    .bind(revisions)
     .bind(ids)
     .fetch_all(connection)
     .await

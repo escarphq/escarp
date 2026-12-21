@@ -222,6 +222,7 @@ pub async fn restore_revision(
             document: &encoded,
             translation_source: None,
             restored_from: Some(revision),
+            reverted: None,
         },
     )
     .await?;

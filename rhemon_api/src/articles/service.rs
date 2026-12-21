@@ -312,6 +312,7 @@ pub(crate) async fn create_article_in_transaction(
             document: &encoded,
             translation_source,
             restored_from: None,
+            reverted: None,
         },
     )
     .await?;
@@ -424,6 +425,7 @@ pub(crate) async fn publish_revision_in_transaction(
             document: &encoded,
             translation_source: None,
             restored_from: None,
+            reverted: None,
         },
     )
     .await?;
@@ -571,7 +573,7 @@ async fn read_stored_revision(
     })
 }
 
-fn stored_size(document_bytes: i32) -> u64 {
+pub(super) fn stored_size(document_bytes: i32) -> u64 {
     u64::try_from(document_bytes).unwrap_or(u64::MAX)
 }
 

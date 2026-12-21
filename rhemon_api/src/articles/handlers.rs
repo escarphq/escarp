@@ -21,7 +21,7 @@ use uuid::Uuid;
 use super::{
     ArticleCursor, ArticleId, ArticleLookup, ArticleRevision, ArticleSlug, PageSize, Publication,
     RandomArticle, RevisionId, RevisionSummary, addresses, check_publishing_allowance,
-    check_restore_allowance, check_restore_preconditions, create_article,
+    check_restore_allowance, check_restore_preconditions, comparisons, create_article,
     errors::{reject_document, reject_request_body},
     find_article, find_random_article, find_revision, language_address_history, languages,
     licence_consents, list_articles, list_revisions, publish_revision,
@@ -67,6 +67,7 @@ pub(crate) fn routes() -> Router<AppState> {
             post(restore_article_revision),
         )
         .merge(addresses::routes())
+        .merge(comparisons::routes())
         .merge(language_address_history::routes())
         .merge(languages::routes())
         .merge(licence_consents::routes())
@@ -452,7 +453,7 @@ pub(super) async fn read_write_request<T: DeserializeOwned>(
     Ok(body)
 }
 
-fn parse_summary(summary: &str) -> Result<RevisionSummary, ApiError> {
+pub(super) fn parse_summary(summary: &str) -> Result<RevisionSummary, ApiError> {
     RevisionSummary::parse(summary)
         .map_err(|error| ApiError::invalid_request("invalid_summary", error))
 }

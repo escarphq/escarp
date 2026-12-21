@@ -620,7 +620,7 @@ pub(crate) async fn attach_revision_media(
     attach_locked_media(
         connection,
         revision,
-        base_revision,
+        base_revision.as_slice(),
         author,
         &ids,
         &candidates,
@@ -665,7 +665,44 @@ pub(crate) async fn attach_restored_revision_media(
     attach_locked_media(
         connection,
         revision,
-        Some(restored_revision),
+        &[restored_revision],
+        author,
+        &ids,
+        &candidates,
+    )
+    .await?;
+    Ok(())
+}
+
+pub(crate) async fn attach_reverted_revision_media(
+    connection: &mut PgConnection,
+    revision: Uuid,
+    base_revision: Uuid,
+    source_revision: Uuid,
+    author: IdentityId,
+    base_media: &[Uuid],
+    media: &[Uuid],
+) -> Result<(), RestoredMediaError> {
+    let ids = sorted_unique(media);
+    if ids.is_empty() {
+        return Ok(());
+    }
+    let candidates = repository::lock_publication_candidates(connection, &ids).await?;
+    let removed: Vec<MediaId> = candidates
+        .iter()
+        .filter(|candidate| {
+            MediaStatus::parse(&candidate.status) == Some(MediaStatus::Removed)
+                && !base_media.contains(&candidate.id.as_uuid())
+        })
+        .map(|candidate| candidate.id)
+        .collect();
+    if !removed.is_empty() {
+        return Err(RestoredMediaError::Removed(removed));
+    }
+    attach_locked_media(
+        connection,
+        revision,
+        &[base_revision, source_revision],
         author,
         &ids,
         &candidates,
@@ -684,7 +721,7 @@ fn sorted_unique(media: &[Uuid]) -> Vec<Uuid> {
 async fn attach_locked_media(
     connection: &mut PgConnection,
     revision: Uuid,
-    base_revision: Option<Uuid>,
+    inherited_from: &[Uuid],
     author: IdentityId,
     ids: &[Uuid],
     candidates: &[PublicationCandidate],
@@ -706,12 +743,8 @@ async fn attach_locked_media(
         }
     }
     if !unresolved.is_empty() {
-        let inherited = match base_revision {
-            Some(base) => {
-                repository::find_revision_references(connection, base, &unresolved).await?
-            }
-            None => Vec::new(),
-        };
+        let inherited =
+            repository::find_revision_references(connection, inherited_from, &unresolved).await?;
         if let Some(missing) = unresolved.iter().find(|id| !inherited.contains(id)) {
             return Err(MediaReferenceError::Unavailable(MediaId::from(*missing)));
         }

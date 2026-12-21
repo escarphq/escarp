@@ -110,6 +110,7 @@ pub struct RevisionMetadata {
     pub summary: String,
     pub created_at: String,
     pub restored_from: Option<RestoredFrom>,
+    pub reverted_revision_id: Option<RevisionId>,
     pub licence: Option<LicenceReference>,
     pub redacted_at: Option<String>,
     pub summary_redacted: bool,

@@ -30,6 +30,7 @@ pub(super) struct NewRevision<'a> {
     pub(super) document: &'a str,
     pub(super) translation_source: Option<RevisionId>,
     pub(super) restored_from: Option<RevisionId>,
+    pub(super) reverted: Option<RevisionId>,
 }
 
 #[derive(sqlx::FromRow)]
@@ -58,6 +59,7 @@ pub(super) struct RevisionRow {
     created_at: String,
     restored_from_revision_id: Option<RevisionId>,
     restored_from_created_at: Option<String>,
+    reverted_revision_id: Option<RevisionId>,
     licence_key: Option<String>,
     licence_terms_version: Option<String>,
     redacted_at: Option<String>,
@@ -82,6 +84,7 @@ impl From<RevisionRow> for RevisionMetadata {
                     revision_id,
                     created_at,
                 }),
+            reverted_revision_id: row.reverted_revision_id,
             licence: LicenceReference::from_stored(row.licence_key, row.licence_terms_version),
             redacted_at: row.redacted_at,
             summary_redacted: row.summary_redacted,
@@ -192,8 +195,8 @@ pub(super) async fn insert_revision(
         "INSERT INTO article_revisions
              (id, article_id, parent_revision_id, author_identity_id, summary, schema_version,
               document, translation_source_revision_id, restored_from_revision_id,
-              licence_key, licence_terms_version)
-         VALUES ($1, $2, $3, $4, $5, $6, $7::jsonb, $8, $9, $10, $11)",
+              reverted_revision_id, licence_key, licence_terms_version)
+         VALUES ($1, $2, $3, $4, $5, $6, $7::jsonb, $8, $9, $10, $11, $12)",
     )
     .bind(revision.id)
     .bind(revision.article_id)
@@ -204,6 +207,7 @@ pub(super) async fn insert_revision(
     .bind(revision.document)
     .bind(revision.translation_source)
     .bind(revision.restored_from)
+    .bind(revision.reverted)
     .bind(CURRENT_LICENCE_KEY)
     .bind(CURRENT_TERMS_VERSION)
     .execute(connection)
@@ -473,6 +477,7 @@ macro_rules! article_list_query {
                     article_revisions.restored_from_revision_id,
                     to_char(restored.created_at AT TIME ZONE 'UTC',
                             'YYYY-MM-DD\"T\"HH24:MI:SS\"Z\"') AS restored_from_created_at,
+                    article_revisions.reverted_revision_id,
                     article_revisions.licence_key,
                     article_revisions.licence_terms_version,
                     to_char(article_revisions.redacted_at AT TIME ZONE 'UTC',
@@ -591,7 +596,7 @@ pub(super) async fn find_random_article(
 }
 
 pub(super) async fn find_article_revision(
-    pool: &PgPool,
+    executor: impl PgExecutor<'_>,
     lookup: &ArticleLookup,
     revision: Option<RevisionId>,
 ) -> Result<Option<ArticleRevisionRow>, sqlx::Error> {
@@ -612,6 +617,7 @@ pub(super) async fn find_article_revision(
                 article_revisions.restored_from_revision_id,
                 to_char(restored.created_at AT TIME ZONE 'UTC',
                         'YYYY-MM-DD\"T\"HH24:MI:SS\"Z\"') AS restored_from_created_at,
+                    article_revisions.reverted_revision_id,
                 article_revisions.licence_key,
                 article_revisions.licence_terms_version,
                     to_char(article_revisions.redacted_at AT TIME ZONE 'UTC',
@@ -636,7 +642,7 @@ pub(super) async fn find_article_revision(
     .bind(keys.language)
     .bind(keys.slug)
     .bind(revision)
-    .fetch_optional(pool)
+    .fetch_optional(executor)
     .await
 }
 
@@ -681,6 +687,7 @@ pub(super) async fn list_revisions(
                 article_revisions.restored_from_revision_id,
                 to_char(restored.created_at AT TIME ZONE 'UTC',
                         'YYYY-MM-DD\"T\"HH24:MI:SS\"Z\"') AS restored_from_created_at,
+                    article_revisions.reverted_revision_id,
                 article_revisions.licence_key,
                 article_revisions.licence_terms_version,
                     to_char(article_revisions.redacted_at AT TIME ZONE 'UTC',
