@@ -27,8 +27,6 @@ an API that runs without a container:
 DATABASE_URL=postgres://rhemon:rhemon@localhost:5432/rhemon
 RHEMON_PUBLIC_APP_URL=http://localhost:5173
 RHEMON_MAIL_TRANSPORT=file
-RHEMON_MAIL_FILE_DIRECTORY=mail-outbox
-RHEMON_MAIL_FROM="Rhemon <noreply@localhost>"
 RHEMON_EMAIL_VERIFICATION_HASH_KEY=<64 hexadecimal characters>
 ```
 

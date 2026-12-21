@@ -298,6 +298,11 @@ A public installation needs the variables in
 the defaults listed here, and an invalid value of a
 `RHEMON_` variable stops the start with an error that names it.
 
+For the API, an empty value counts as unset. An empty `RHEMON_MEDIA_STORAGE`,
+for example, means `local`, even if S3 settings are present. Only
+`RHEMON_PUBLIC_APP_URL`, `RHEMON_DATABASE_RUNTIME_ROLE` and, with OpenSearch,
+`RHEMON_OPENSEARCH_CA_CERTIFICATE_FILE` are rejected when they are empty.
+
 The Compose stack passes only the variables that its files name from `.env` to
 the containers; the sections below say where that matters. Add any other
 setting to the `api` service in an override file, see
@@ -400,17 +405,17 @@ switches it back to `json`.
 
 ### Email and SMTP
 
-| Variable                                           | Default                        |
-| -------------------------------------------------- | ------------------------------ |
-| `RHEMON_MAIL_TRANSPORT` (`none`, `file` or `smtp`) | `none`                         |
-| `RHEMON_MAIL_FROM`                                 | required for `file` and `smtp` |
-| `RHEMON_MAIL_FILE_DIRECTORY`                       | required for `file`            |
-| `RHEMON_SMTP_URL`                                  | required for `smtp`            |
-| `RHEMON_EMAIL_VERIFICATION_HASH_KEY`               | required for `file` and `smtp` |
-| `RHEMON_EMAIL_VERIFICATION_RECIPIENT_LIMIT`        | `5`                            |
-| `RHEMON_EMAIL_VERIFICATION_ACCOUNT_LIMIT`          | `3`                            |
-| `RHEMON_EMAIL_VERIFICATION_LIMIT_WINDOW_SECONDS`   | `3600`                         |
-| `RHEMON_EMAIL_VERIFICATION_RESEND_QUEUE_CAPACITY`  | `100`                          |
+| Variable                                           | Default                                                      |
+| -------------------------------------------------- | ------------------------------------------------------------ |
+| `RHEMON_MAIL_TRANSPORT` (`none`, `file` or `smtp`) | `none`                                                       |
+| `RHEMON_MAIL_FROM`                                 | `Rhemon <noreply@localhost>` for `file`, required for `smtp` |
+| `RHEMON_MAIL_FILE_DIRECTORY`                       | `mail-outbox`                                                |
+| `RHEMON_SMTP_URL`                                  | required for `smtp`                                          |
+| `RHEMON_EMAIL_VERIFICATION_HASH_KEY`               | required for `file` and `smtp`                               |
+| `RHEMON_EMAIL_VERIFICATION_RECIPIENT_LIMIT`        | `5`                                                          |
+| `RHEMON_EMAIL_VERIFICATION_ACCOUNT_LIMIT`          | `3`                                                          |
+| `RHEMON_EMAIL_VERIFICATION_LIMIT_WINDOW_SECONDS`   | `3600`                                                       |
+| `RHEMON_EMAIL_VERIFICATION_RESEND_QUEUE_CAPACITY`  | `100`                                                        |
 
 `RHEMON_SMTP_URL` takes the form `smtps://user:password@host:465` or
 `smtp://user:password@host:587?tls=required`. With `RHEMON_MAIL_TRANSPORT=file`,
@@ -649,8 +654,7 @@ no personal data.
 
 Unless `RHEMON_PUBLIC_APP_URL` is an `http` address on `localhost` or a
 loopback, private or link-local IP address, the API does not start without a
-contact and a key, and accepts only an `https` contact URL. Empty values count
-as unset.
+contact and a key, and accepts only an `https` contact URL.
 
 Set the key once and keep it. Every case file stored so far can only be read
 with it; if it is lost, they cannot be recovered. Keep a copy of the key outside
