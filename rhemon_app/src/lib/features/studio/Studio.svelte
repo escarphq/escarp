@@ -2,7 +2,7 @@
 <script lang="ts">
 	import { onMount, untrack } from 'svelte';
 	import { beforeNavigate, goto } from '$app/navigation';
-	import { listFigureMedia } from '#lib/features/media/document-media.ts';
+	import { listDocumentMedia } from '#lib/features/media/document-media.ts';
 	import { STUDIO_HOST, type EditorHost } from './editor-host.ts';
 	import {
 		setStudioSession,
@@ -29,7 +29,7 @@
 
 	let leaving = false;
 
-	const documentMedia = $derived(listFigureMedia(editor.document).join(','));
+	const documentMedia = $derived(listDocumentMedia(editor.document).join(','));
 
 	$effect(() => {
 		const ids = documentMedia === '' ? [] : documentMedia.split(',');

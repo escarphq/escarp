@@ -1,15 +1,44 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 
 import { m } from '#lib/paraglide/messages.js';
-import { setNodeField, type Transaction } from '#lib/features/documents/operations.ts';
+import { generateUuidV7 } from '#lib/features/documents/ids.ts';
+import { insertNode, setNodeField, type Transaction } from '#lib/features/documents/operations.ts';
 import { resolvePath } from '#lib/features/documents/paths.ts';
 import type { NodeId, PathNode, Stroke } from '#lib/features/documents/types.ts';
 import type { CanvasEditor } from '../canvas/canvas-editor.svelte.ts';
-import { replacePathPoints } from './path-nodes.ts';
+import { createPathNode, DEFAULT_STROKE, replacePathPoints } from './path-nodes.ts';
+
+const LINE_LENGTH = 320;
 
 export function findPathNode(editor: CanvasEditor, id: NodeId): PathNode | undefined {
 	const node = editor.document.nodes[id];
 	return node?.type === 'path' && resolvePath(node) ? (node as PathNode) : undefined;
+}
+
+export function insertLine(editor: CanvasEditor) {
+	if (!editor.editable) return;
+	const document = editor.store.committedDocument;
+	const { scope, viewport } = editor;
+	const center = editor.toDesign(viewport.center());
+	const children: unknown = document.nodes[scope].children;
+	const node = createPathNode(
+		document,
+		scope,
+		editor.breakpoint,
+		[
+			{ x: center.x - LINE_LENGTH / 2, y: center.y },
+			{ x: center.x + LINE_LENGTH / 2, y: center.y }
+		],
+		false,
+		{ stroke: DEFAULT_STROKE, fill: undefined }
+	);
+	const id = generateUuidV7();
+	const index = Array.isArray(children) ? children.length : 0;
+	const accepted = editor.store.commit({
+		label: m.studio_history_insert_line(),
+		operations: [insertNode(scope, index, id, node)]
+	});
+	if (accepted) editor.selection.replace([id]);
 }
 
 export function changePathFills(

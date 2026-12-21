@@ -2,10 +2,11 @@
 <script lang="ts">
 	import { m } from '#lib/paraglide/messages.js';
 	import Plus from '@lucide/svelte/icons/plus';
+	import { showNode } from '../../shell/show-node.ts';
 	import { getStudioSession } from '../../session/studio-session.svelte.ts';
 	import IconButton from '../../ui/IconButton.svelte';
 	import PanelSection from '../../ui/PanelSection.svelte';
-	import { listFigureAssets, listSourceEntries } from './assets.ts';
+	import { listBackgroundAssets, listFigureAssets, listSourceEntries } from './assets.ts';
 	import MediaRow from './MediaRow.svelte';
 	import SourceRow from './SourceRow.svelte';
 
@@ -15,13 +16,14 @@
 	const { editor } = session;
 
 	const figures = $derived(listFigureAssets(editor.document, editor.tree));
+	const backgrounds = $derived(listBackgroundAssets(editor.document, editor.tree));
 	const sources = $derived(listSourceEntries(editor.document, editor.tree));
 </script>
 
 <div class="document-assets">
 	<PanelSection title={m.studio_assets_media()}>
 		{#snippet actions()}
-			<span class="count">{figures.length}</span>
+			<span class="count">{figures.length + backgrounds.length}</span>
 			<IconButton
 				icon={Plus}
 				label={m.studio_assets_add_image()}
@@ -29,18 +31,35 @@
 				onclick={() => session.openMediaLibrary()}
 			/>
 		{/snippet}
-		{#if figures.length === 0}
+		{#if figures.length + backgrounds.length === 0}
 			<p class="empty">{m.studio_assets_no_media()}</p>
 		{:else}
 			<ul class="list">
 				{#each figures as figure (figure.id)}
 					<MediaRow
-						{figure}
+						label={figure.label}
+						caption={figure.caption}
+						muted={figure.decorative}
 						entry={figure.media === undefined ? undefined : session.media.store.find(figure.media)}
 						selected={editor.selectedIds.includes(figure.id)}
 						selectable={editor.can(figure.id, 'select')}
 						onselect={() => editor.selection.replace([figure.id])}
 						onhover={(hovered) => (editor.hoveredId = hovered ? figure.id : undefined)}
+					/>
+				{/each}
+				{#each backgrounds as background (background.id)}
+					{@const isPage = background.id === editor.tree.root}
+					<MediaRow
+						label={background.label}
+						muted
+						entry={session.media.store.find(background.media)}
+						selected={isPage
+							? editor.selectedIds.length === 0
+							: editor.selectedIds.includes(background.id)}
+						selectable={isPage || editor.can(background.id, 'select')}
+						onselect={() => void showNode(session, background.id)}
+						onhover={(hovered) =>
+							(editor.hoveredId = hovered && !isPage ? background.id : undefined)}
 					/>
 				{/each}
 			</ul>

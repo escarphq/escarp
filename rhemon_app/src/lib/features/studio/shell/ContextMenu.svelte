@@ -34,6 +34,8 @@
 		}
 		return [
 			...clipboard,
+			entry('copy-style'),
+			entry('paste-style'),
 			entry('crop-image'),
 			entry('duplicate'),
 			separator('element-1'),

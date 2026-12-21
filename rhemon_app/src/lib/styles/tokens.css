@@ -1,7 +1,8 @@
 /* SPDX-License-Identifier: AGPL-3.0-only */
 
 :root,
-[data-theme] {
+[data-theme],
+[data-tone] {
 	--color-background: light-dark(#fafcfe, #0e1114);
 	--color-surface: light-dark(#ffffff, #191c20);
 	--color-surface-muted: light-dark(#f0f4f8, #24292f);

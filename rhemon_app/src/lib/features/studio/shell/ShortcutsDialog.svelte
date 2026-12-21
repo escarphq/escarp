@@ -27,6 +27,8 @@
 			ids: [
 				'undo',
 				'redo',
+				'copy-style',
+				'paste-style',
 				'crop-image',
 				'duplicate',
 				'delete',

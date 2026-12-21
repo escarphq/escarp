@@ -6,6 +6,8 @@
 	import ConnectorDesign from '../connectors/ConnectorDesign.svelte';
 	import { getStudioSession } from '../session/studio-session.svelte.ts';
 	import ChartDesign from '../charts/ChartDesign.svelte';
+	import BackgroundSection from '../style/BackgroundSection.svelte';
+	import StyleSections from '../style/StyleSections.svelte';
 	import AlignmentBar from './AlignmentBar.svelte';
 	import ArtboardSection from './ArtboardSection.svelte';
 	import DrawingSettings from './DrawingSettings.svelte';
@@ -15,12 +17,11 @@
 	import GroupLayoutSection from './GroupLayoutSection.svelte';
 	import IssuesSection from './IssuesSection.svelte';
 	import LayerOrderButtons from './LayerOrderButtons.svelte';
-	import { listPlannedDesign } from './planned.ts';
 	import PathDesign from './PathDesign.svelte';
-	import PlannedSection from './PlannedSection.svelte';
 	import ResponsiveSection from './ResponsiveSection.svelte';
 	import { resolveSelectionKind } from './selection-kind.ts';
 	import SelectionHeader from './SelectionHeader.svelte';
+	import ShapeKindSection from './ShapeKindSection.svelte';
 	import TableDesign from './TableDesign.svelte';
 	import TransformSection from './TransformSection.svelte';
 
@@ -42,6 +43,14 @@
 		text={m.studio_design_none_text()}
 	/>
 	<ArtboardSection />
+	{#if editor.tree.root !== undefined}
+		<BackgroundSection
+			ids={[editor.tree.root]}
+			title={session.profile
+				? m.studio_style_page_background()
+				: m.studio_style_article_background()}
+		/>
+	{/if}
 {:else}
 	<SelectionHeader {nodes} document={editor.document}>
 		{#snippet actions()}
@@ -55,6 +64,7 @@
 		<TransformSection {ids} />
 	{/if}
 	{#if kind === 'shape'}
+		<ShapeKindSection {ids} />
 		<FillSection {ids} />
 	{:else if kind === 'path'}
 		<PathDesign {ids} />
@@ -69,9 +79,9 @@
 	{:else if kind === 'group' && ids.length === 1}
 		<GroupLayoutSection id={ids[0]} />
 	{/if}
+	<StyleSections {ids} />
 	{#if placed.length > 0}
 		<ResponsiveSection nodes={placed} />
 	{/if}
 	<IssuesSection {ids} />
-	<PlannedSection features={listPlannedDesign(kind)} />
 {/if}

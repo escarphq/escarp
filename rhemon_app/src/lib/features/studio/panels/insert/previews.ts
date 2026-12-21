@@ -1,5 +1,8 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 
+import { SHAPE_KINDS, SHAPE_POINTS } from '#lib/features/documents/shapes.ts';
+import type { ShapeKind } from '#lib/features/documents/types.ts';
+
 export type PreviewTone = 'shade' | 'ink' | 'ink-strong' | 'line' | 'line-strong';
 
 interface MarkStyle {
@@ -30,6 +33,7 @@ const CENTER_Y = PREVIEW_VIEW_BOX.y + PREVIEW_VIEW_BOX.height / 2;
 const FRAME_RADIUS = 2;
 const BAR_HEIGHT = 3;
 const LINE_GAP = 7;
+const SHAPE_SIZE = 32;
 
 function box(
 	x: number,
@@ -126,7 +130,32 @@ function textLines(left: number, top: number, widths: readonly number[]): Previe
 	);
 }
 
+function shape(kind: ShapeKind): PreviewMark {
+	const left = CENTER_X - SHAPE_SIZE / 2;
+	const top = CENTER_Y - SHAPE_SIZE / 2;
+	if (kind === 'rectangle') return box(left, top, SHAPE_SIZE, SHAPE_SIZE, 'ink', { radius: 0 });
+	if (kind === 'ellipse') return dot(CENTER_X, CENTER_Y, SHAPE_SIZE / 2, 'ink');
+	const corners = SHAPE_POINTS[kind].map(
+		([x, y]) => `${left + x * SHAPE_SIZE} ${top + y * SHAPE_SIZE}`
+	);
+	return path(`M${corners.join(' L')} Z`, 'ink');
+}
+
 const BLOCK_PREVIEWS: Readonly<Record<string, readonly PreviewMark[]>> = {
+	...Object.fromEntries(SHAPE_KINDS.map((kind) => [kind, [shape(kind)]])),
+	line: [line(FRAME.left, CENTER_Y, FRAME_RIGHT, CENTER_Y, 'line-strong')],
+	connector: [
+		box(FRAME.left, FRAME.top, 22, 16, 'shade', { radius: 2 }),
+		box(FRAME_RIGHT - 22, FRAME_BOTTOM - 16, 22, 16, 'shade', { radius: 2 }),
+		path(
+			`M${FRAME.left + 22} ${FRAME.top + 8} H${CENTER_X} V${FRAME_BOTTOM - 8} H${FRAME_RIGHT - 24}`,
+			'line-strong'
+		),
+		path(
+			`M${FRAME_RIGHT - 28} ${FRAME_BOTTOM - 11} L${FRAME_RIGHT - 24} ${FRAME_BOTTOM - 8} L${FRAME_RIGHT - 28} ${FRAME_BOTTOM - 5}`,
+			'line-strong'
+		)
+	],
 	image: [
 		frame('shade'),
 		dot(68, 18, 4, 'ink'),

@@ -4,10 +4,11 @@
 	import MediaStatus from '../../media/view/MediaStatus.svelte';
 	import MediaThumbnail from '../../media/view/MediaThumbnail.svelte';
 	import { truncationTitle } from '../truncation-title.ts';
-	import type { FigureAsset } from './assets.ts';
 
 	interface Props {
-		figure: FigureAsset;
+		label: string;
+		caption?: string;
+		muted?: boolean;
 		entry: MediaEntry | undefined;
 		selected: boolean;
 		selectable: boolean;
@@ -15,7 +16,16 @@
 		onhover: (hovered: boolean) => void;
 	}
 
-	let { figure, entry, selected, selectable, onselect, onhover }: Props = $props();
+	let {
+		label,
+		caption = '',
+		muted = false,
+		entry,
+		selected,
+		selectable,
+		onselect,
+		onhover
+	}: Props = $props();
 
 	const media = $derived(entry?.kind === 'available' ? entry.media : undefined);
 	const broken = $derived(
@@ -29,7 +39,7 @@
 <li>
 	<button
 		type="button"
-		class={['media-row', { selected, decorative: figure.decorative }]}
+		class={['media-row', { selected, muted }]}
 		aria-pressed={selected}
 		aria-disabled={selectable ? undefined : true}
 		onclick={() => {
@@ -42,9 +52,9 @@
 			<MediaThumbnail src={media && findThumbnail(media)} {broken} />
 		</span>
 		<span class="text">
-			<span class="label" {@attach truncationTitle(figure.label)}>{figure.label}</span>
-			{#if figure.caption !== ''}
-				<span class="caption">{figure.caption}</span>
+			<span class="label" {@attach truncationTitle(label)}>{label}</span>
+			{#if caption !== ''}
+				<span class="caption">{caption}</span>
 			{/if}
 			{#if condition}
 				<MediaStatus {condition} />
@@ -116,7 +126,7 @@
 		font-size: var(--studio-font-size);
 	}
 
-	.decorative .label {
+	.muted .label {
 		color: var(--studio-text-muted);
 	}
 

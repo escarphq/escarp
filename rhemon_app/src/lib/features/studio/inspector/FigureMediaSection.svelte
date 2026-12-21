@@ -2,7 +2,12 @@
 <script lang="ts">
 	import { m } from '#lib/paraglide/messages.js';
 	import type { DocumentNode } from '#lib/features/documents/types.ts';
-	import { describeCondition, readMedia } from '../media/media-state.ts';
+	import {
+		describeAbsentMedia,
+		describeCondition,
+		isReleasable,
+		readMedia
+	} from '../media/media-state.ts';
 	import AttributionSummary from '../media/view/AttributionSummary.svelte';
 	import MediaStatus from '../media/view/MediaStatus.svelte';
 	import { getStudioSession } from '../session/studio-session.svelte.ts';
@@ -21,14 +26,6 @@
 	const entry = $derived(mediaId === undefined ? undefined : session.media.store.find(mediaId));
 	const media = $derived(readMedia(entry));
 	const condition = $derived(media && describeCondition(media));
-	const releasable = $derived(
-		media?.status === 'ready' && media.visibility === 'unpublished' && media.releasedAt === null
-	);
-	const missingText = $derived.by(() => {
-		if (entry === undefined || entry.kind === 'loading') return m.studio_figure_loading();
-		if (entry.kind === 'removed') return m.studio_figure_removed();
-		return entry.kind === 'missing' ? m.studio_figure_missing() : m.studio_figure_load_failed();
-	});
 </script>
 
 <PanelSection title={m.studio_inspector_image()}>
@@ -42,14 +39,14 @@
 			<ActionButton onclick={() => session.openMedia(mediaId)}>
 				{m.studio_figure_show_details()}
 			</ActionButton>
-			{#if releasable}
+			{#if isReleasable(media)}
 				<ActionButton onclick={() => (session.mediaDialog = { kind: 'release', mediaId })}>
 					{m.studio_action_release()}
 				</ActionButton>
 			{/if}
 		</div>
 	{:else}
-		<p class="note">{missingText}</p>
+		<p class="note">{describeAbsentMedia(entry)}</p>
 		<div class="actions">
 			<ActionButton onclick={() => session.openMediaLibrary()}>
 				{m.studio_figure_choose_another()}

@@ -6,6 +6,7 @@ import { zoomToNodes } from '../canvas/view/framing.ts';
 import type { Command } from '../core/commands.ts';
 import type { DraftSync } from '../drafts/draft-sync.svelte.ts';
 import { describePause } from '../drafts/messages.ts';
+import { copyStyle, pasteStyle } from '../style/style-clipboard.ts';
 import { downloadDocument } from './download.ts';
 import type {
 	LeftPanelTab,
@@ -177,6 +178,43 @@ function describePublishBlocker(sync: DraftSync): string {
 		: m.studio_command_publish_reason_no_changes();
 }
 
+function describePasteStyleBlocker({ copiedStyle, editor }: StudioSession): string | undefined {
+	if (!copiedStyle) return m.studio_command_paste_style_reason();
+	return editor.selectedIds.length === 0 ? m.studio_command_zoom_to_selection_reason() : undefined;
+}
+
+function createStyleCommands(session: StudioSession): Command[] {
+	const { editor } = session;
+	const copySelected = () =>
+		editor.selectedIds.length === 1
+			? copyStyle(editor.document.nodes[editor.selectedIds[0]])
+			: undefined;
+	return [
+		{
+			id: 'copy-style',
+			label: m.studio_command_copy_style(),
+			shortcuts: [{ key: 'c', code: 'KeyC', mod: true, alt: true }],
+			isAvailable: () => copySelected() !== undefined,
+			unavailableReason: () => m.studio_command_copy_style_reason(),
+			run: () => (session.copiedStyle = copySelected())
+		},
+		{
+			id: 'paste-style',
+			changesDocument: true,
+			label: m.studio_command_paste_style(),
+			shortcuts: [{ key: 'v', code: 'KeyV', mod: true, alt: true }],
+			isAvailable: () => describePasteStyleBlocker(session) === undefined,
+			unavailableReason: () => describePasteStyleBlocker(session),
+			run: () => {
+				const { copiedStyle } = session;
+				if (!copiedStyle) return;
+				const { store, selectedIds } = editor;
+				store.commit(pasteStyle(store.committedDocument, selectedIds, copiedStyle));
+			}
+		}
+	];
+}
+
 function createDocumentCommands(session: StudioSession): Command[] {
 	return [
 		{
@@ -267,6 +305,7 @@ export function createStudioCommands(session: StudioSession): Command[] {
 		...createToolCommands(session),
 		...createPanelCommands(session),
 		...createViewCommands(session),
+		...createStyleCommands(session),
 		...createDocumentCommands(session)
 	];
 }

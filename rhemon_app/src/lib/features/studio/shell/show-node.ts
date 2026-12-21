@@ -11,6 +11,12 @@ export async function showNode(session: StudioSession, nodeId: NodeId) {
 		return;
 	}
 	const { editor } = session;
+	if (nodeId === editor.tree.root) {
+		editor.selection.clear();
+		session.panels.inspectorOpen = true;
+		session.panels.inspectorTab = 'design';
+		return;
+	}
 	editor.selection.replace([nodeId]);
 	await tick();
 	requestAnimationFrame(() => {

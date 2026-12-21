@@ -38,10 +38,17 @@
 	.text {
 		display: grid;
 		grid-template-columns: minmax(0, 1fr);
-		gap: var(--space-4);
-		font-family: var(--font-family-reading);
-		font-size: max(var(--font-size-sm), calc(var(--font-size-reading) * var(--canvas-scale, 1)));
-		line-height: var(--line-height-reading);
+		gap: var(--type-paragraph-gap, var(--space-4));
+		color: var(--type-color, inherit);
+		font-family: var(--type-font, var(--font-family-reading));
+		font-size: var(
+			--type-size,
+			max(var(--font-size-sm), calc(var(--font-size-reading) * var(--canvas-scale, 1)))
+		);
+		font-weight: var(--type-weight, inherit);
+		line-height: var(--type-line-height, var(--line-height-reading));
+		letter-spacing: var(--type-letter-spacing, normal);
+		text-align: var(--type-align, start);
 		overflow-wrap: break-word;
 	}
 

@@ -98,13 +98,19 @@
 				<p class="note">{condition.detail}</p>
 				{#if media.status === 'ready'}
 					<div class="actions">
-						<ActionButton primary onclick={() => session.insertMedia(media)}>
-							{m.studio_left_tab_insert()}
-						</ActionButton>
-						{#if replaceable !== undefined}
-							<ActionButton onclick={() => replaceFigureMedia(editor, replaceable, media.id)}>
-								{m.studio_media_replace_selected()}
+						{#if session.mediaChoice}
+							<ActionButton primary onclick={() => session.applyMediaChoice(media)}>
+								{m.studio_library_use_image()}
 							</ActionButton>
+						{:else}
+							<ActionButton primary onclick={() => session.insertMedia(media)}>
+								{m.studio_left_tab_insert()}
+							</ActionButton>
+							{#if replaceable !== undefined}
+								<ActionButton onclick={() => replaceFigureMedia(editor, replaceable, media.id)}>
+									{m.studio_media_replace_selected()}
+								</ActionButton>
+							{/if}
 						{/if}
 					</div>
 				{/if}

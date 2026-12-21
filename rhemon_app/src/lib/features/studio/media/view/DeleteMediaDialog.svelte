@@ -4,7 +4,7 @@
 	import { resolve } from '$app/paths';
 	import type { ApiFailure } from '#lib/api/client.ts';
 	import type { AssetId } from '#lib/features/documents/types.ts';
-	import { listFigureMedia } from '#lib/features/media/document-media.ts';
+	import { listDocumentMedia } from '#lib/features/media/document-media.ts';
 	import { hasCode } from '../../drafts/failures.ts';
 	import { getStudioSession } from '../../session/studio-session.svelte.ts';
 	import ActionButton from '../../ui/ActionButton.svelte';
@@ -34,7 +34,7 @@
 	let usedBy = $state.raw<readonly DraftLink[]>([]);
 
 	const media = $derived(readMedia(store.find(mediaId)));
-	const usedHere = $derived(listFigureMedia(editor.document).includes(mediaId));
+	const usedHere = $derived(listDocumentMedia(editor.document).includes(mediaId));
 
 	async function deleteMedia() {
 		busy = true;

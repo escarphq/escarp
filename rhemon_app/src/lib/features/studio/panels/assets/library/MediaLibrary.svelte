@@ -5,7 +5,11 @@
 	import { onMount, tick, untrack } from 'svelte';
 	import { resolve } from '$app/paths';
 	import type { AssetId } from '#lib/features/documents/types.ts';
-	import { MAX_SEARCH_LENGTH, UPLOAD_CONTENT_TYPES } from '#lib/features/media/library-api.ts';
+	import {
+		MAX_SEARCH_LENGTH,
+		UPLOAD_CONTENT_TYPES,
+		type LibraryMedia
+	} from '#lib/features/media/library-api.ts';
 	import { findTransferKind } from '../../../media/media-transfer.ts';
 	import { describeAccess, describeMediaFailure } from '../../../media/messages.ts';
 	import type { OwnMediaFilter } from '../../../media/studio-media.svelte.ts';
@@ -66,6 +70,16 @@
 
 	function addFiles(files: Iterable<File>) {
 		for (const file of files) uploads.add(file);
+	}
+
+	function useMedia(media: LibraryMedia) {
+		if (session.mediaChoice) {
+			session.applyMediaChoice(media);
+			announcement = m.studio_library_applied();
+			return;
+		}
+		session.insertMedia(media);
+		announcement = m.studio_library_inserted();
 	}
 
 	function listTiles(): HTMLElement[] {
@@ -177,10 +191,10 @@
 						focusable={media.id === focusId}
 						showStatus={owned}
 						onopen={() => (session.openMediaId = media.id)}
-						oninsert={() => {
-							session.insertMedia(media);
-							announcement = m.studio_library_inserted();
-						}}
+						insertLabel={session.mediaChoice
+							? m.studio_library_use_image()
+							: m.studio_command_insert_image()}
+						oninsert={() => useMedia(media)}
 						onkeydown={handleTileKeydown}
 						onfocus={() => (activeId = media.id)}
 					/>

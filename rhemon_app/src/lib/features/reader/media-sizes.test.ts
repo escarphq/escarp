@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 
 import { describe, expect, it } from 'vitest';
-import { formatFigureSizes } from './media-sizes.ts';
+import { formatBackgroundSizes, formatFigureSizes } from './media-sizes.ts';
 
 describe('formatFigureSizes', () => {
 	it('sizes flow figures as full width on compact screens and as asides elsewhere', () => {
@@ -48,6 +48,25 @@ describe('formatFigureSizes', () => {
 		};
 
 		expect(formatFigureSizes(frames, layouts, view).split(', ')[0]).toBe(
+			'(min-width: 72rem) calc(69rem * 0.5)'
+		);
+	});
+});
+
+describe('formatBackgroundSizes', () => {
+	const image = { media: 'a', x: 0.5, y: 0.5, scale: 1, opacity: 1 };
+	const media = { src: '/a', width: 1600, height: 400 };
+
+	it('asks for the part of an image that a covered frame cuts off', () => {
+		const frames = { wide: { x: 0, y: 0, width: 600, height: 600, z: 0 } };
+		const layouts = {
+			wide: { source: 'wide' as const, width: 1200, height: 2000, paddingBottom: 0 }
+		};
+
+		expect(formatBackgroundSizes(media, { ...image, fit: 'cover' }, frames, layouts)).toContain(
+			'(min-width: 72rem) calc(69rem * 2)'
+		);
+		expect(formatBackgroundSizes(media, { ...image, fit: 'contain' }, frames, layouts)).toContain(
 			'(min-width: 72rem) calc(69rem * 0.5)'
 		);
 	});

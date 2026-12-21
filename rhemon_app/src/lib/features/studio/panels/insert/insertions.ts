@@ -7,6 +7,7 @@ import { insertShape } from '../../canvas/actions.ts';
 import type { CanvasEditor } from '../../canvas/canvas-editor.svelte.ts';
 import type { Point } from '../../canvas/geometry.ts';
 import { placeInsertion, type Insertion, type InsertionTarget } from '../../canvas/placement.ts';
+import { insertLine } from '../../drawing/path-actions.ts';
 import type { StudioSession } from '../../session/studio-session.svelte.ts';
 import { createTextInsertion } from './blueprints.ts';
 import type { LibraryItem } from './library.ts';
@@ -24,6 +25,7 @@ export function findUnavailableReason(
 			return action.reason;
 		case 'shape':
 		case 'connector':
+		case 'line':
 			return session.editor.editable ? undefined : session.freeLayoutReason();
 		case 'media':
 		case 'content':
@@ -76,6 +78,7 @@ export function insertLibraryItem(session: StudioSession, item: LibraryItem) {
 		session.setTool('connector');
 		session.focusCanvas();
 	} else if (action.kind === 'shape') insertShape(session.editor, action.shape);
+	else if (action.kind === 'line') insertLine(session.editor);
 	else if (action.kind === 'content') {
 		const id = insertContent(session.editor, action.create(generateUuidV7));
 		if (id === undefined) return;

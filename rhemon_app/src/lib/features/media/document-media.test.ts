@@ -6,7 +6,7 @@ import type { ArticleDocument } from '#lib/features/documents/types.ts';
 import {
 	createMediaProblemResolver,
 	createMediaResolver,
-	listFigureMedia,
+	listDocumentMedia,
 	resolveDocumentMedia
 } from './document-media.ts';
 
@@ -48,9 +48,12 @@ function answerResolve(statusFor: (id: string) => string) {
 	);
 }
 
-describe('listFigureMedia', () => {
+describe('listDocumentMedia', () => {
 	it('lists every referenced medium once', () => {
-		expect(listFigureMedia(figureDocument(REMOVED, UNKNOWN, REMOVED))).toEqual([REMOVED, UNKNOWN]);
+		expect(listDocumentMedia(figureDocument(REMOVED, UNKNOWN, REMOVED))).toEqual([
+			REMOVED,
+			UNKNOWN
+		]);
 	});
 
 	it('includes figures inside nested groups', () => {
@@ -59,7 +62,16 @@ describe('listFigureMedia', () => {
 		document.nodes.outer = { type: 'group', children: ['inner'] };
 		document.nodes.inner = { type: 'group', children: ['figure-0'] };
 
-		expect(listFigureMedia(document)).toEqual([REMOVED]);
+		expect(listDocumentMedia(document)).toEqual([REMOVED]);
+	});
+
+	it('includes background images of the page and its elements', () => {
+		const document = figureDocument(REMOVED);
+		const background = { image: { media: UNKNOWN, fit: 'cover' } };
+		document.nodes.article = { ...document.nodes.article, style: { background } };
+		document.nodes.title = { ...document.nodes.title, style: { background } };
+
+		expect(listDocumentMedia(document)).toEqual([UNKNOWN, REMOVED]);
 	});
 });
 

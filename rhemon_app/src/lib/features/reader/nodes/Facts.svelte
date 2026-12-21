@@ -31,8 +31,16 @@
 		border: var(--border-width-thin) solid var(--color-border);
 		border-radius: var(--radius-md);
 		background-color: var(--color-surface);
-		font-size: max(var(--font-size-xs), calc(var(--font-size-sm) * var(--canvas-scale, 1)));
-		line-height: var(--line-height-snug);
+		color: var(--type-color, inherit);
+		font-family: var(--type-font, inherit);
+		font-size: var(
+			--type-size,
+			max(var(--font-size-xs), calc(var(--font-size-sm) * var(--canvas-scale, 1)))
+		);
+		font-weight: var(--type-weight, inherit);
+		line-height: var(--type-line-height, var(--line-height-snug));
+		letter-spacing: var(--type-letter-spacing, normal);
+		text-align: var(--type-align, start);
 	}
 
 	.fact {
@@ -47,8 +55,8 @@
 	}
 
 	dt {
-		color: var(--color-text-muted);
-		font-weight: var(--font-weight-medium);
+		color: var(--type-color, var(--color-text-muted));
+		font-weight: var(--type-weight, var(--font-weight-medium));
 	}
 
 	dd {

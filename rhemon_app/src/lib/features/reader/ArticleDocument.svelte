@@ -1,12 +1,16 @@
 <!-- SPDX-License-Identifier: AGPL-3.0-only -->
 <script lang="ts">
 	import './article-layout.css';
+	import './box-style.css';
 	import { getContentDirection } from '#lib/features/documents/content-language.ts';
 	import { listContents } from '#lib/features/documents/headings.ts';
 	import type { ArticleDocument } from '#lib/features/documents/types.ts';
 	import type { FormulaResolver } from '#lib/features/formulas/math-tree.ts';
 	import { m } from '#lib/paraglide/messages.js';
 	import { getLocale } from '#lib/paraglide/runtime.js';
+	import BackgroundCredits from './BackgroundCredits.svelte';
+	import { describeBox } from './box-style.ts';
+	import BoxPaint from './BoxPaint.svelte';
 	import { createRenderContext } from './context.ts';
 	import { formatCanvasStyle, listFreeLayoutClasses } from './layout-style.ts';
 	import type { MediaProblemResolver, MediaResolver } from './media.ts';
@@ -44,6 +48,7 @@
 	const canvasStyle = $derived(
 		formatCanvasStyle(context.layouts, context.canvasHeights.get(document.root))
 	);
+	const box = $derived(describeBox(document.nodes[document.root]));
 	const contentsEntries = $derived([
 		...listContents(document, context.tree).map(({ headingId, title, removed }) => ({
 			id: headingId,
@@ -67,12 +72,22 @@
 			</div>
 		{/if}
 		<article class="article">
-			<div class="canvas" lang={language} dir={getContentDirection(language)}>
+			<div
+				class={['canvas', box.classes]}
+				data-tone={box.tone}
+				style={box.style || undefined}
+				lang={language}
+				dir={getContentDirection(language)}
+			>
 				{#if context.tree.root !== undefined}
 					<NodeRenderer id={context.tree.root} {context} />
 				{/if}
+				{#if box.paint}
+					<BoxPaint paint={box.paint} {context} />
+				{/if}
 			</div>
 			<References {context} referencesId={REFERENCES_ID} furtherReadingId={FURTHER_READING_ID} />
+			<BackgroundCredits {context} />
 		</article>
 	</div>
 </div>

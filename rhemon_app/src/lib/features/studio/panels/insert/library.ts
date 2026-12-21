@@ -4,7 +4,6 @@ import AudioLines from '@lucide/svelte/icons/audio-lines';
 import Box from '@lucide/svelte/icons/box';
 import CalendarRange from '@lucide/svelte/icons/calendar-range';
 import ChartColumn from '@lucide/svelte/icons/chart-column';
-import Circle from '@lucide/svelte/icons/circle';
 import ClipboardList from '@lucide/svelte/icons/clipboard-list';
 import Code from '@lucide/svelte/icons/code';
 import Columns2 from '@lucide/svelte/icons/columns-2';
@@ -18,12 +17,13 @@ import Minus from '@lucide/svelte/icons/minus';
 import Pilcrow from '@lucide/svelte/icons/pilcrow';
 import Puzzle from '@lucide/svelte/icons/puzzle';
 import Sigma from '@lucide/svelte/icons/sigma';
-import Square from '@lucide/svelte/icons/square';
 import Table from '@lucide/svelte/icons/table';
 import Workflow from '@lucide/svelte/icons/workflow';
 import Video from '@lucide/svelte/icons/video';
+import { SHAPE_KINDS } from '#lib/features/documents/shapes.ts';
 import type { ShapeKind } from '#lib/features/documents/types.ts';
 import type { Insertion } from '../../canvas/placement.ts';
+import { describeShape, resolveShapeIcon } from '../../elements/shape-kinds.ts';
 import type { StudioIcon } from '../../ui/icon.ts';
 import { m } from '#lib/paraglide/messages.js';
 import {
@@ -38,6 +38,7 @@ import {
 
 export type LibraryAction =
 	| { kind: 'shape'; shape: ShapeKind }
+	| { kind: 'line' }
 	| {
 			kind: 'content';
 			create: (createId: CreateId) => Insertion;
@@ -71,6 +72,29 @@ function unavailable(describeReason: () => string): LibraryAction {
 		get reason() {
 			return describeReason();
 		}
+	};
+}
+
+const SHAPE_KEYWORDS: Readonly<Partial<Record<ShapeKind, readonly string[]>>> = {
+	rectangle: ['box', 'square'],
+	ellipse: ['circle'],
+	diamond: ['rhombus'],
+	cross: ['plus'],
+	'speech-bubble': ['callout']
+};
+
+function createShapeItem(shape: ShapeKind): LibraryItem {
+	return {
+		id: shape,
+		get label() {
+			return describeShape(shape);
+		},
+		get description() {
+			return m.studio_library_shape_description();
+		},
+		icon: resolveShapeIcon(shape),
+		keywords: ['shape', ...(SHAPE_KEYWORDS[shape] ?? [])],
+		action: { kind: 'shape', shape }
 	};
 }
 
@@ -123,32 +147,9 @@ export const LIBRARY: readonly LibraryGroup[] = [
 		get label() {
 			return m.studio_library_group_shapes();
 		},
-		display: 'compact',
+		display: 'preview',
 		items: [
-			{
-				id: 'rectangle',
-				get label() {
-					return m.studio_library_rectangle_label();
-				},
-				get description() {
-					return m.studio_library_rectangle_description();
-				},
-				icon: Square,
-				keywords: ['shape', 'box'],
-				action: { kind: 'shape', shape: 'rectangle' }
-			},
-			{
-				id: 'ellipse',
-				get label() {
-					return m.studio_library_ellipse_label();
-				},
-				get description() {
-					return m.studio_library_ellipse_description();
-				},
-				icon: Circle,
-				keywords: ['shape', 'circle'],
-				action: { kind: 'shape', shape: 'ellipse' }
-			},
+			...SHAPE_KINDS.map(createShapeItem),
 			{
 				id: 'connector',
 				get label() {
@@ -171,7 +172,7 @@ export const LIBRARY: readonly LibraryGroup[] = [
 				},
 				icon: Minus,
 				keywords: ['shape', 'divider'],
-				action: unavailable(m.studio_library_line_reason)
+				action: { kind: 'line' }
 			}
 		]
 	},

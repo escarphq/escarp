@@ -4,7 +4,7 @@ import { describe, expect, it } from 'vitest';
 import type { Diagnostic } from '../checks/diagnostics.ts';
 import { listSelectionIssues } from './issues.ts';
 import { formatAspectRatio } from './media-size.ts';
-import { listPlannedContent, listPlannedDesign } from './planned.ts';
+import { listPlannedContent } from './planned.ts';
 import { resolveSelectionKind } from './selection-kind.ts';
 import { formatBlockCount, formatWordCount, summarizeTextBlocks } from './text-summary.ts';
 
@@ -49,8 +49,6 @@ describe('resolveSelectionKind', () => {
 
 describe('planned features', () => {
 	it('only lists features relevant to the selection', () => {
-		expect(listPlannedDesign('shape').map((feature) => feature.title)).toContain('Stroke');
-		expect(listPlannedDesign('mixed')).toEqual([]);
 		expect(listPlannedContent('facts').map((feature) => feature.title)).toEqual(['Data bindings']);
 		expect(listPlannedContent('shape')).toEqual([]);
 	});

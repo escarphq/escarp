@@ -3,7 +3,7 @@
 import { describe, expect, it } from 'vitest';
 import { buildDocumentTree } from '#lib/features/documents/tree.ts';
 import type { ArticleDocument } from '#lib/features/documents/types.ts';
-import { listFigureAssets, listSourceEntries } from './assets.ts';
+import { listBackgroundAssets, listFigureAssets, listSourceEntries } from './assets.ts';
 
 const document: ArticleDocument = {
 	schema: 1,
@@ -67,6 +67,25 @@ describe('listFigureAssets', () => {
 				decorative: false
 			},
 			{ id: 'ornament', media: 'asset', label: 'Decorative figure', caption: '', decorative: true }
+		]);
+	});
+});
+
+describe('listBackgroundAssets', () => {
+	it('names the page and the elements that show a background image', () => {
+		const style = { background: { image: { media: 'asset', fit: 'cover' as const } } };
+		const styled: ArticleDocument = {
+			...document,
+			nodes: {
+				...document.nodes,
+				article: { ...document.nodes.article, style },
+				title: { ...document.nodes.title, style }
+			}
+		};
+
+		expect(listBackgroundAssets(styled, tree)).toEqual([
+			{ id: 'article', media: 'asset', label: 'Background: Article' },
+			{ id: 'title', media: 'asset', label: 'Background: Granite' }
 		]);
 	});
 });

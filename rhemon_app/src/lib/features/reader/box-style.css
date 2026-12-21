@@ -1,0 +1,196 @@
+/* SPDX-License-Identifier: AGPL-3.0-only */
+
+@property --paint-unit {
+	syntax: '<length>';
+	inherits: true;
+	initial-value: 1px;
+}
+
+.article-document {
+	--flow-text-unit: 0.0625rem;
+	--flow-text-limit: 12cqi;
+	--flow-padding-limit: 8cqi;
+	--flow-border-limit: 4cqi;
+}
+
+.article-document :is(.frame, .canvas) {
+	--node-color: transparent;
+	--node-border-color: transparent;
+	--node-border-width: 0;
+	--node-border-line: solid;
+	--node-radius: 0px;
+	--node-padding: 0;
+	--node-shadow: none;
+	--node-filter: none;
+}
+
+.article-document .designed .frame {
+	--type-font: var(--node-font);
+	--type-size: max(
+		min(var(--node-size) * var(--flow-text-unit), var(--font-size-xs)),
+		min(
+			var(--node-size) * var(--canvas-unit, var(--flow-text-unit)),
+			var(--flow-text-limit) * var(--flow-slack, 1)
+		)
+	);
+	--type-weight: var(--node-weight);
+	--type-line-height: var(--node-line-height);
+	--type-letter-spacing: calc(var(--node-letter-spacing) * 1em);
+	--type-align: var(--node-align);
+	--type-color: var(--node-text-color);
+	--type-paragraph-gap: calc(var(--node-paragraph-spacing) * var(--canvas-unit, 1px));
+	--box-border-width: min(
+		var(--node-border-width) * var(--canvas-unit, 1px),
+		var(--flow-border-limit) * var(--flow-slack, 1)
+	);
+	--box-border: var(--box-border-width) var(--node-border-line) var(--node-border-color);
+	--box-padding: min(
+		var(--node-padding) * var(--canvas-unit, 1px),
+		var(--flow-padding-limit) * var(--flow-slack, 1)
+	);
+}
+
+.article-document .designed [data-tone] {
+	color: var(--color-text);
+}
+
+.article-document .designed [data-tone='light'] {
+	color-scheme: light;
+}
+
+.article-document .designed [data-tone='dark'] {
+	color-scheme: dark;
+}
+
+.article-document .designed .box {
+	position: relative;
+	isolation: isolate;
+	border-radius: var(--node-radius);
+	background-color: var(--node-color);
+	box-shadow: var(--node-shadow);
+}
+
+.article-document .designed .box:not(.canvas, .frame-group) {
+	padding: calc(var(--box-padding) + var(--box-border-width));
+}
+
+.article-document .designed :is(.box.own-border, .outline)::after {
+	content: '';
+	position: absolute;
+	inset: 0;
+	z-index: -1;
+	border: var(--box-border);
+	border-radius: inherit;
+	pointer-events: none;
+}
+
+.article-document .designed .outlined {
+	filter: var(--node-filter);
+}
+
+.article-document .designed .frame-aside > .figure > :is(img, .image-box) {
+	border: var(--box-border);
+	border-radius: var(--node-radius);
+	box-shadow: var(--node-shadow);
+}
+
+.article-document .designed .own-background > .facts {
+	background-color: transparent;
+}
+
+.article-document .designed .own-border > .facts {
+	border: 0;
+}
+
+.article-document .designed .box > .facts {
+	border-radius: inherit;
+}
+
+.article-document .designed .own-padding > .facts {
+	padding: 0;
+}
+
+.article-document .designed :is(.own-background, .own-border) > .heading {
+	padding-block-end: 0;
+	border-block-end: 0;
+}
+
+.article-document .paint {
+	display: none;
+}
+
+.article-document .designed .paint {
+	--paint-unit: var(--canvas-unit, 1px);
+
+	position: absolute;
+	inset: 0;
+	z-index: -1;
+	display: block;
+	overflow: clip;
+	border-radius: inherit;
+	pointer-events: none;
+}
+
+.article-document .paint-gradient {
+	position: absolute;
+	inset: 0;
+	container-type: size;
+}
+
+.article-document .paint-gradient::before {
+	content: '';
+	position: absolute;
+	inset: 0;
+	background-image: var(--node-gradient);
+}
+
+.article-document .paint-tile {
+	position: absolute;
+	inset: 0;
+	background-image: var(--tile-image);
+	background-position: calc(var(--image-x) * 100%) calc(var(--image-y) * 100%);
+	background-size: calc(var(--tile-width) * var(--paint-unit)) auto;
+}
+
+.article-document .designed .canvas .paint > .paint-image {
+	position: absolute;
+	top: calc((1 - var(--image-scale)) * var(--image-y) * 100%);
+	left: calc((1 - var(--image-scale)) * var(--image-x) * 100%);
+	width: calc(var(--image-scale) * 100%);
+	max-width: none;
+	height: calc(var(--image-scale) * 100%);
+	object-position: calc(var(--image-x) * 100%) calc(var(--image-y) * 100%);
+}
+
+@container article-document (width < 40rem) {
+	.article-document .free-compact,
+	.article-document .designed .group-free-compact > .group-canvas {
+		--flow-slack: 1000;
+	}
+
+	.article-document .designed:not(.free-compact) .canvas.own-background {
+		padding: var(--space-4);
+	}
+}
+
+@container article-document (40rem <= width < 64rem) {
+	.article-document .free-medium,
+	.article-document .designed .group-free-medium > .group-canvas {
+		--flow-slack: 1000;
+	}
+
+	.article-document .designed:not(.free-medium) .canvas.own-background {
+		padding: var(--space-6);
+	}
+}
+
+@container article-document (width >= 64rem) {
+	.article-document .free-wide,
+	.article-document .designed .group-free-wide > .group-canvas {
+		--flow-slack: 1000;
+	}
+
+	.article-document .designed:not(.free-wide) .canvas.own-background {
+		padding: var(--space-6);
+	}
+}

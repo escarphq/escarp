@@ -2,6 +2,7 @@
 
 import { describe, expect, it } from 'vitest';
 import { applyTransaction } from '#lib/features/documents/operations.ts';
+import { SHAPE_KINDS } from '#lib/features/documents/shapes.ts';
 import { buildDocumentTree } from '#lib/features/documents/tree.ts';
 import type { ArticleDocument, TableNode } from '#lib/features/documents/types.ts';
 import { placeInsertion } from '../../canvas/placement.ts';
@@ -72,9 +73,9 @@ describe('library presentation', () => {
 			'heading',
 			'text',
 			'list',
-			'rectangle',
-			'ellipse',
+			...SHAPE_KINDS,
 			'connector',
+			'line',
 			'image',
 			'table',
 			'chart',

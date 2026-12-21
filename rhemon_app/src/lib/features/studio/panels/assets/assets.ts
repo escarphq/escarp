@@ -7,6 +7,7 @@ import {
 	numberCitedSources
 } from '#lib/features/documents/citations.ts';
 import { toPlainText } from '#lib/features/documents/content.ts';
+import { listBackgroundReferences } from '#lib/features/documents/media-references.ts';
 import { listReadingOrder, type DocumentTree } from '#lib/features/documents/tree.ts';
 import type {
 	ArticleDocument,
@@ -16,6 +17,7 @@ import type {
 	SourceId
 } from '#lib/features/documents/types.ts';
 import { formatCitation } from '#lib/features/reader/citation-style.ts';
+import { describeNode } from '../../elements/registry.ts';
 import { describeSourceByline, describeSourceTitle } from '../../sources/source-labels.ts';
 
 export interface FigureAsset {
@@ -24,6 +26,12 @@ export interface FigureAsset {
 	label: string;
 	caption: string;
 	decorative: boolean;
+}
+
+export interface BackgroundAsset {
+	id: NodeId;
+	media: AssetId;
+	label: string;
 }
 
 export interface SourceEntry {
@@ -58,6 +66,17 @@ export function listFigureAssets(document: ArticleDocument, tree: DocumentTree):
 			}
 		];
 	});
+}
+
+export function listBackgroundAssets(
+	document: ArticleDocument,
+	tree: DocumentTree
+): BackgroundAsset[] {
+	return listBackgroundReferences(document, tree.order).map(({ nodeId, media }) => ({
+		id: nodeId,
+		media,
+		label: m.studio_assets_background({ element: describeNode(document.nodes[nodeId]) })
+	}));
 }
 
 function describeSource(

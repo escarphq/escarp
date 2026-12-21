@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 
 import { m } from '#lib/paraglide/messages.js';
+import { findNodeMedia } from '#lib/features/documents/media-references.ts';
 import type { ArticleDocument, AssetId, NodeId } from '#lib/features/documents/types.ts';
 import { describeFailedProcessing, isInProgress, type MediaEntry } from './media-state.ts';
 
@@ -36,8 +37,8 @@ export function listPublishBlockers(
 ): PublishBlocker[] {
 	const listed = new Set<AssetId>();
 	return order.flatMap((nodeId) => {
-		const { type, media: mediaId } = document.nodes[nodeId];
-		if (type !== 'figure' || typeof mediaId !== 'string' || listed.has(mediaId)) return [];
+		const mediaId = findNodeMedia(document.nodes[nodeId]);
+		if (mediaId === undefined || listed.has(mediaId)) return [];
 		listed.add(mediaId);
 		const blocker = describeBlocker(findMedia(mediaId));
 		return blocker ? [{ nodeId, mediaId, ...blocker }] : [];

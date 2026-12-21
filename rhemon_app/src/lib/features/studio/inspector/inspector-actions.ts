@@ -2,11 +2,13 @@
 
 import { m } from '#lib/paraglide/messages.js';
 import { canonicalizeFrame } from '#lib/features/documents/layout.ts';
+import { acceptsStyleGroup } from '#lib/features/documents/node-style.ts';
 import { setFrame, setNodeField, type Operation } from '#lib/features/documents/operations.ts';
-import type { AssetId, Frame, NodeId } from '#lib/features/documents/types.ts';
+import type { AssetId, Frame, NodeId, ShapeKind } from '#lib/features/documents/types.ts';
 import { collectMovableFrames } from '../canvas/actions.ts';
 import type { CanvasEditor } from '../canvas/canvas-editor.svelte.ts';
 import { boundingRect, normalizeRotation, type Point, type Rect } from '../canvas/geometry.ts';
+import { readStyle, replaceStyleGroup } from '../style/style-edit.ts';
 import {
 	alignRects,
 	distributeRects,
@@ -145,6 +147,20 @@ export function commitShapeFills(
 ) {
 	if (!editor.editable) return;
 	editor.store.commit(fillTransaction(editor, fills));
+}
+
+export function changeShapeKinds(editor: CanvasEditor, ids: readonly NodeId[], shape: ShapeKind) {
+	const operations = ids.flatMap((id) => {
+		const node = editor.document.nodes[id];
+		if (node?.type !== 'shape' || node.shape === shape) return [];
+		const changed = setNodeField(id, 'shape', shape);
+		const style = readStyle(node);
+		if (style.radius === undefined || acceptsStyleGroup({ ...node, shape }, 'radius')) {
+			return [changed];
+		}
+		return [changed, setNodeField(id, 'style', replaceStyleGroup(style, 'radius', undefined))];
+	});
+	editor.store.commit({ label: m.studio_history_change_shape(), operations });
 }
 
 export function setFigureAlt(editor: CanvasEditor, id: NodeId, alt: string) {

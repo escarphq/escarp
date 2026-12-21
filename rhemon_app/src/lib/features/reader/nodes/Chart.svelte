@@ -10,7 +10,6 @@
 	import type { ChartNode } from '#lib/features/documents/types.ts';
 	import { m } from '#lib/paraglide/messages.js';
 	import { getLocale, getTextDirection } from '#lib/paraglide/runtime.js';
-	import { resolveChartBackground } from '../chart/background.ts';
 	import CartesianPlot from '../chart/CartesianPlot.svelte';
 	import ChartLegend, { type LegendEntry } from '../chart/ChartLegend.svelte';
 	import ChartTable from '../chart/ChartTable.svelte';
@@ -44,7 +43,6 @@
 				: chart.series.map(({ color }) => color)
 		)
 	);
-	const background = $derived(resolveChartBackground(node.style));
 	const hasCaption = $derived(hasInlineContent(node.caption));
 
 	function listLegendEntries({ series, categories }: ResolvedChart): LegendEntry[] {
@@ -67,9 +65,7 @@
 	<figure
 		class="chart"
 		aria-labelledby={chart.title ? `${scope}-title` : undefined}
-		data-theme={background?.theme}
 		style={paints || undefined}
-		style:--chart-surface={background?.color}
 	>
 		<div class="view">
 			{#if chart.title}
@@ -128,8 +124,8 @@
 		line-height: var(--line-height-snug);
 	}
 
-	.chart[data-theme][data-theme] {
-		background-color: transparent;
+	:global(.designed) .chart {
+		--chart-surface: var(--box-surface, var(--color-background));
 	}
 
 	.view {

@@ -260,13 +260,12 @@ describe('quotes', () => {
 	});
 
 	it('lose an attribution that was emptied', () => {
-		const { attribution: _, ...rest } = QUOTE;
 		const blocks = convert([QUOTE], (state) => {
 			const attribution = state.doc.child(0).child(1);
 			const start = 1 + state.doc.child(0).child(0).nodeSize + 1;
 			return state.apply(state.tr.delete(start, start + attribution.content.size));
 		});
-		expect(blocks).toEqual([rest]);
+		expect(blocks).toEqual([{ ...QUOTE, attribution: undefined }]);
 	});
 
 	it('come from paragraphs and turn back into paragraphs without losing text', () => {

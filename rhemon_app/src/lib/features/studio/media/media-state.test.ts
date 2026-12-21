@@ -106,4 +106,22 @@ describe('listPublishBlockers', () => {
 			['figure-7', false]
 		]);
 	});
+
+	it('treats background images like figures', () => {
+		const document: ArticleDocument = {
+			schema: 1,
+			root: 'article',
+			nodes: {
+				article: {
+					type: 'article',
+					children: [],
+					style: { background: { image: { media: mediaId(1), fit: 'cover' } } }
+				}
+			},
+			sources: {}
+		};
+		const blockers = listPublishBlockers(document, ['article'], (id) => entries[id]);
+
+		expect(blockers).toMatchObject([{ nodeId: 'article', mediaId: mediaId(1), releasable: true }]);
+	});
 });

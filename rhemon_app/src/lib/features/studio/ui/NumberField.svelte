@@ -9,6 +9,7 @@
 		prefix?: string;
 		icon?: StudioIcon;
 		value: number | undefined;
+		base?: number;
 		unit?: string;
 		step?: number;
 		largeStep?: number;
@@ -19,7 +20,16 @@
 		disabled?: boolean;
 		reason?: string;
 		mixed?: boolean;
+		onpreview?: (value: number) => void;
+		oncancel?: () => void;
 		oncommit?: (value: number) => void;
+	}
+
+	interface Scrub {
+		startX: number;
+		startValue: number;
+		pointerId: number;
+		previewed?: number;
 	}
 
 	const SCRUB_PIXELS_PER_STEP = 2;
@@ -29,6 +39,7 @@
 		prefix,
 		icon: Icon,
 		value,
+		base,
 		unit,
 		step = 1,
 		largeStep = 10,
@@ -39,12 +50,15 @@
 		disabled = false,
 		reason,
 		mixed = false,
+		onpreview,
+		oncancel,
 		oncommit
 	}: Props = $props();
 
 	let draft = $state<string | undefined>();
-	let scrub: { startX: number; startValue: number; pointerId: number } | undefined;
+	let scrub: Scrub | undefined;
 
+	const start = $derived(value ?? base);
 	const displayed = $derived(draft ?? (mixed || value === undefined ? '' : format(value)));
 
 	function format(number: number): string {
@@ -55,9 +69,13 @@
 		return Math.min(Math.max(number, min), max);
 	}
 
+	function roundToRange(number: number): number {
+		return clamp(Number(number.toFixed(precision)));
+	}
+
 	function commit(number: number) {
 		if (disabled || !Number.isFinite(number)) return;
-		const next = clamp(Number(number.toFixed(precision)));
+		const next = roundToRange(number);
 		if (next !== value) oncommit?.(next);
 	}
 
@@ -83,24 +101,42 @@
 		event.preventDefault();
 		const delta = (event.shiftKey ? largeStep : step) * (event.key === 'ArrowUp' ? 1 : -1);
 		draft = undefined;
-		commit((value ?? 0) + delta);
+		commit((start ?? 0) + delta);
 	}
 
 	function startScrub(event: PointerEvent) {
-		if (disabled || value === undefined || event.button !== 0) return;
+		if (disabled || start === undefined || event.button !== 0) return;
 		event.preventDefault();
 		(event.currentTarget as HTMLElement).setPointerCapture(event.pointerId);
-		scrub = { startX: event.clientX, startValue: value, pointerId: event.pointerId };
+		scrub = { startX: event.clientX, startValue: start, pointerId: event.pointerId };
 	}
 
 	function moveScrub(event: PointerEvent) {
 		if (!scrub || event.pointerId !== scrub.pointerId) return;
 		const steps = Math.round((event.clientX - scrub.startX) / SCRUB_PIXELS_PER_STEP);
-		commit(scrub.startValue + steps * (event.shiftKey ? largeStep : step));
+		const next = scrub.startValue + steps * (event.shiftKey ? largeStep : step);
+		if (!onpreview) {
+			commit(next);
+			return;
+		}
+		const previewed = roundToRange(next);
+		if (previewed === (scrub.previewed ?? value)) return;
+		scrub.previewed = previewed;
+		onpreview(previewed);
 	}
 
 	function endScrub(event: PointerEvent) {
-		if (scrub?.pointerId === event.pointerId) scrub = undefined;
+		if (scrub?.pointerId !== event.pointerId) return;
+		const { previewed } = scrub;
+		scrub = undefined;
+		if (previewed !== undefined) oncommit?.(previewed);
+	}
+
+	function cancelScrub(event: PointerEvent) {
+		if (scrub?.pointerId !== event.pointerId) return;
+		const { previewed } = scrub;
+		scrub = undefined;
+		if (previewed !== undefined) oncancel?.();
 	}
 </script>
 
@@ -109,12 +145,12 @@
 	{@attach tooltip(disabled && reason ? { label, detail: reason } : undefined)}
 >
 	<span
-		class={['affix', { scrubbable: !disabled && value !== undefined }]}
+		class={['affix', { scrubbable: !disabled && start !== undefined }]}
 		aria-hidden="true"
 		onpointerdown={startScrub}
 		onpointermove={moveScrub}
 		onpointerup={endScrub}
-		onpointercancel={endScrub}
+		onpointercancel={cancelScrub}
 	>
 		{#if Icon}
 			<Icon class="studio-icon" aria-hidden="true" />

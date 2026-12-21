@@ -20,7 +20,7 @@ import type {
 	Breakpoint,
 	NodeId
 } from '#lib/features/documents/types.ts';
-import { listFigureMedia } from '#lib/features/media/document-media.ts';
+import { listDocumentMedia } from '#lib/features/media/document-media.ts';
 import { mediaApi, type LibraryMedia, type MediaApi } from '#lib/features/media/library-api.ts';
 import { CommandRegistry, isApplePlatform } from '../core/commands.ts';
 import { insertShape } from '../canvas/actions.ts';
@@ -42,6 +42,7 @@ import { CanvasUploads } from '../media/canvas-uploads.svelte.ts';
 import { findFigureSpot, insertFigure, type InsertionSpot } from '../media/figures.ts';
 import { ProfilePage } from '../profile/profile-page.svelte.ts';
 import { StudioMedia } from '../media/studio-media.svelte.ts';
+import type { CopiedStyle } from '../style/style-clipboard.ts';
 import { createSessionTableEditor } from '../table/session-table-editor.ts';
 import { replaceCellContent } from '../table/table-cells.ts';
 import type { TableEditor } from '../table/table-editor.svelte.ts';
@@ -73,6 +74,11 @@ export type AssetsView = 'document' | 'own' | 'public';
 export interface MediaDialogRequest {
 	kind: 'release' | 'delete';
 	mediaId: AssetId;
+}
+
+export interface MediaChoice {
+	purpose: string;
+	apply: (media: LibraryMedia) => void;
 }
 
 export interface PanelLayout {
@@ -203,6 +209,8 @@ export class StudioSession {
 	assetsView = $state<AssetsView>('document');
 	openMediaId = $state<AssetId | undefined>();
 	chartDataId = $state<NodeId | undefined>();
+	mediaChoice = $state.raw<MediaChoice | undefined>();
+	copiedStyle = $state.raw<CopiedStyle | undefined>();
 	mediaDialog = $state.raw<MediaDialogRequest | undefined>();
 	tableEditor = $state.raw<TableEditor | undefined>();
 	#textEditor: TextEditor | undefined;
@@ -268,7 +276,7 @@ export class StudioSession {
 			api: options.mediaApi ?? mediaApi,
 			loadCredentials: () => services.api.loadCredentials(),
 			readOwner: () => this.sync.account,
-			listDocumentMedia: () => listFigureMedia(this.editor.store.committedDocument)
+			listDocumentMedia: () => listDocumentMedia(this.editor.store.committedDocument)
 		});
 		this.canvasUploads = new CanvasUploads(this.media.uploads, (media, spot) =>
 			this.#insertUploaded(media, spot)
@@ -437,9 +445,16 @@ export class StudioSession {
 		return checkDocument(document, (id) => this.media.store.find(id));
 	}
 
-	openMediaLibrary() {
+	openMediaLibrary(choice?: MediaChoice) {
+		this.mediaChoice = choice;
 		if (this.assetsView === 'document') this.assetsView = 'own';
 		this.#showAssets(undefined);
+	}
+
+	applyMediaChoice(media: LibraryMedia) {
+		const choice = this.mediaChoice;
+		this.mediaChoice = undefined;
+		choice?.apply(media);
 	}
 
 	openMedia(mediaId: AssetId) {

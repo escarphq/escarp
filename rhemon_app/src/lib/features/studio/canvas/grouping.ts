@@ -11,6 +11,7 @@ import {
 	resolveLayout,
 	type ResolvedLayout
 } from '#lib/features/documents/layout.ts';
+import { STYLE_GROUPS } from '#lib/features/documents/node-style.ts';
 import {
 	applyTransaction,
 	insertNode,
@@ -50,7 +51,14 @@ export interface AutoLayoutSettings {
 
 export const DEFAULT_AUTO_LAYOUT: AutoLayoutSettings = { gap: 16, padding: 0, align: 'start' };
 
-const GROUP_FIELDS: ReadonlySet<string> = new Set(['type', 'children', 'layouts', 'frames']);
+const GROUP_FIELDS: ReadonlySet<string> = new Set([
+	'type',
+	'children',
+	'layouts',
+	'frames',
+	'style'
+]);
+const GROUP_STYLES: ReadonlySet<string> = new Set(STYLE_GROUPS.group);
 const UNGROUPABLE_TYPES: ReadonlySet<string> = new Set([
 	'article',
 	'profile',
@@ -105,6 +113,10 @@ function clampSize(value: number, max: number): number {
 
 function hasOnlyGroupFields(node: GroupNode): boolean {
 	return Object.keys(node).every((field) => GROUP_FIELDS.has(field));
+}
+
+function hasUnknownStyles({ style }: GroupNode): boolean {
+	return Object.keys(style ?? {}).some((group) => !GROUP_STYLES.has(group));
 }
 
 function hasUnknownLayouts(node: GroupNode): boolean {
@@ -221,7 +233,7 @@ export function describeUngroupBlocker(
 	if (groups.length === 0) return m.studio_blocker_select_group_to_ungroup();
 	for (const id of groups) {
 		const group = document.nodes[id] as GroupNode;
-		if (!hasOnlyGroupFields(group) || hasUnknownLayouts(group)) {
+		if (!hasOnlyGroupFields(group) || hasUnknownStyles(group) || hasUnknownLayouts(group)) {
 			return m.studio_blocker_group_unpreservable();
 		}
 	}

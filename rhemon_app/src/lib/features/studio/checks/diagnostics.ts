@@ -30,6 +30,7 @@ import {
 	resolveLayouts,
 	type ResolvedLayout
 } from '#lib/features/documents/layout.ts';
+import { findNodeMedia } from '#lib/features/documents/media-references.ts';
 import { resolveTableGrid } from '#lib/features/documents/tables.ts';
 import {
 	buildDocumentTree,
@@ -58,6 +59,7 @@ import { describeFailedProcessing, isInProgress, type MediaEntry } from '../medi
 import { checkChart } from './chart-checks.ts';
 
 const MAX_CROP_UPSCALE = 1.5;
+import { checkStyles } from './style-diagnostics.ts';
 
 export type DiagnosticSeverity = 'error' | 'warning' | 'info';
 
@@ -413,9 +415,8 @@ function describeMediaIssue(
 
 function checkMedia({ document, tree }: CheckContext, findMedia: MediaEntryLookup): Diagnostic[] {
 	return tree.order.flatMap((nodeId) => {
-		const node = document.nodes[nodeId];
-		if (node.type !== 'figure' || typeof node.media !== 'string') return [];
-		const entry = findMedia(node.media);
+		const mediaId = findNodeMedia(document.nodes[nodeId]);
+		const entry = mediaId === undefined ? undefined : findMedia(mediaId);
 		const issue = entry && describeMediaIssue(entry);
 		return issue ? [{ id: `media:${nodeId}`, nodeId, ...issue }] : [];
 	});
@@ -478,6 +479,7 @@ export function checkDocument(
 		...checkCanvasHeights(context),
 		...checkFrames(context),
 		...checkConnectors(context),
+		...checkStyles(document, context.tree),
 		...checkSources(context)
 	];
 	return SEVERITY_ORDER.flatMap((severity) =>

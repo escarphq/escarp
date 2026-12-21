@@ -24,10 +24,16 @@
 		--heading-min-size: var(--font-size-md);
 
 		scroll-margin-block-start: var(--space-5);
-		font-family: var(--font-family-sans);
-		font-size: max(var(--heading-min-size), calc(var(--heading-size) * var(--canvas-scale, 1)));
-		font-weight: var(--font-weight-semibold);
-		line-height: var(--line-height-tight);
+		color: var(--type-color, inherit);
+		font-family: var(--type-font, var(--font-family-sans));
+		font-size: var(
+			--type-size,
+			max(var(--heading-min-size), calc(var(--heading-size) * var(--canvas-scale, 1)))
+		);
+		font-weight: var(--type-weight, var(--font-weight-semibold));
+		line-height: var(--type-line-height, var(--line-height-tight));
+		letter-spacing: var(--type-letter-spacing, var(--heading-letter-spacing, normal));
+		text-align: var(--type-align, start);
 		overflow-wrap: break-word;
 	}
 
@@ -35,7 +41,7 @@
 		--heading-size: var(--font-size-title);
 		--heading-min-size: var(--font-size-2xl);
 
-		letter-spacing: var(--letter-spacing-tight);
+		--heading-letter-spacing: var(--letter-spacing-tight);
 	}
 
 	.level-2 {

@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 
 import type { ApiFetch } from '#lib/api/client.ts';
+import { findNodeMedia } from '#lib/features/documents/media-references.ts';
 import type { ArticleDocument, AssetId } from '#lib/features/documents/types.ts';
 import type { MediaProblemResolver, MediaResolver } from '#lib/features/reader/media.ts';
 import { isUuid } from '#lib/features/articles/api.ts';
@@ -11,10 +12,11 @@ export type DocumentMedia = Readonly<Record<AssetId, MediaResolution>>;
 const MEDIA_RESOLVE_TIMEOUT_MS = 3000;
 const PARALLEL_RESOLVE_REQUESTS = 4;
 
-export function listFigureMedia(document: ArticleDocument): AssetId[] {
+export function listDocumentMedia(document: ArticleDocument): AssetId[] {
 	const assetIds = new Set<AssetId>();
 	for (const node of Object.values(document.nodes)) {
-		if (node.type === 'figure' && typeof node.media === 'string') assetIds.add(node.media);
+		const media = findNodeMedia(node);
+		if (media !== undefined) assetIds.add(media);
 	}
 	return [...assetIds];
 }
@@ -23,7 +25,7 @@ export async function resolveDocumentMedia(
 	fetch: ApiFetch,
 	document: ArticleDocument
 ): Promise<DocumentMedia> {
-	const assetIds = listFigureMedia(document);
+	const assetIds = listDocumentMedia(document);
 	const resolved: Record<AssetId, MediaResolution> = Object.fromEntries(
 		assetIds
 			.filter((assetId) => !isUuid(assetId))

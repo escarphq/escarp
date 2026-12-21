@@ -1,7 +1,15 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 
 import { resolveFrame, type ResolvedLayouts } from '#lib/features/documents/layout.ts';
-import type { Breakpoint, Frames, ImageCrop, ImageFit } from '#lib/features/documents/types.ts';
+import type { ResolvedBackgroundImage } from '#lib/features/documents/node-style.ts';
+import type {
+	Breakpoint,
+	Frame,
+	Frames,
+	ImageCrop,
+	ImageFit
+} from '#lib/features/documents/types.ts';
+import type { ResolvedMedia } from './media.ts';
 
 export interface FigureImageView {
 	crop: ImageCrop | undefined;
@@ -53,7 +61,16 @@ function frameShare(
 	const layout = layouts[breakpoint];
 	const frame = layout && resolveFrame(frames, layout);
 	if (!layout || !frame || frame.width <= 0) return undefined;
-	return Math.round((frame.width / layout.width) * 10000) / 10000;
+	return roundShare(frame.width / layout.width);
+}
+
+function roundShare(share: number): number {
+	return Math.round(share * 10000) / 10000;
+}
+
+function coverShare(media: ResolvedMedia, frame: Frame | undefined): number {
+	if (!frame || frame.width <= 0) return 1;
+	return Math.max((media.width / media.height) * (frame.height / frame.width), 1);
 }
 
 function frameRatio(
@@ -89,6 +106,22 @@ export function formatFigureSizes(
 		const boxRatio = share === undefined ? undefined : frameRatio(frames, layouts, breakpoint);
 		const scale = view ? roundScale(measureDrawnScale(view, boxRatio)) : 1;
 		const width = scale === 1 ? box : `calc(${box} * ${scale})`;
+		return condition ? `${condition} ${width}` : width;
+	}).join(', ');
+}
+
+export function formatBackgroundSizes(
+	media: ResolvedMedia,
+	image: ResolvedBackgroundImage,
+	frames: Frames | undefined,
+	layouts: ResolvedLayouts = {}
+): string {
+	return VIEWPORT_RANGES.map(({ breakpoint, condition, containerWidth }) => {
+		const layout = layouts[breakpoint];
+		const frame = layout && resolveFrame(frames, layout);
+		const cover = image.fit === 'cover' ? coverShare(media, frame) : 1;
+		const share = (frameShare(frames, layouts, breakpoint) ?? 1) * cover * image.scale;
+		const width = `calc(${containerWidth} * ${roundShare(share)})`;
 		return condition ? `${condition} ${width}` : width;
 	}).join(', ');
 }

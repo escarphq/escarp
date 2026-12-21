@@ -59,6 +59,18 @@ export function isEditable(media: LibraryMedia): boolean {
 	return media.visibility === 'unpublished' && media.status !== 'removed';
 }
 
+export function isReleasable(media: LibraryMedia): boolean {
+	return (
+		media.status === 'ready' && media.visibility === 'unpublished' && media.releasedAt === null
+	);
+}
+
+export function describeAbsentMedia(entry: MediaEntry | undefined): string {
+	if (entry === undefined || entry.kind === 'loading') return m.studio_figure_loading();
+	if (entry.kind === 'removed') return m.studio_figure_removed();
+	return entry.kind === 'missing' ? m.studio_figure_missing() : m.studio_figure_load_failed();
+}
+
 export function describeFailedProcessing(media: LibraryMedia): string {
 	return (PROCESSING_FAILURES[media.failure ?? ''] ?? PROCESSING_FAILURES.processing_failed)();
 }

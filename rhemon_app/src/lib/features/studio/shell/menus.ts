@@ -141,6 +141,8 @@ export function createMenus(session: StudioSession, navigation: MenuNavigation):
 				entry('crop-image'),
 				separator('edit-3'),
 				...listClipboardEntries(session),
+				entry('copy-style'),
+				entry('paste-style'),
 				entry('duplicate'),
 				entry('delete'),
 				separator('edit-2'),

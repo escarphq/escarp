@@ -221,6 +221,18 @@ describe('ungroupNodes', () => {
 		expect((released.nodes.intro.frames as Frames).wide).toMatchObject({ x: 100, y: 200 });
 	});
 
+	it('dissolves styled groups', () => {
+		const document = createDocument();
+		const { document: grouped } = apply(document, groupNodes(document, ['intro'], 'group'));
+		const style = { background: { color: '#ffffff' }, radius: 8 };
+		const styled = {
+			...grouped,
+			nodes: { ...grouped.nodes, group: { ...grouped.nodes.group, style } }
+		};
+
+		expect(describeUngroupBlocker(styled, ['group'])).toBeUndefined();
+	});
+
 	it('refuses groups with fields Studio does not know', () => {
 		const document = createDocument();
 		const { document: grouped } = apply(document, groupNodes(document, ['intro'], 'group'));
