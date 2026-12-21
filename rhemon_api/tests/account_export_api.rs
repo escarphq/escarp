@@ -929,13 +929,24 @@ async fn never_contains_redacted_content(pool: PgPool) {
 }
 
 async fn insert_redaction(app: &TestApp, subject_type: &str, subject: Uuid, affected: Value) {
+    insert_redaction_of(app, subject_type, subject, json!({}), affected).await;
+}
+
+async fn insert_redaction_of(
+    app: &TestApp,
+    subject_type: &str,
+    subject: Uuid,
+    targets: Value,
+    affected: Value,
+) {
     sqlx::query(
         "INSERT INTO redactions
              (id, actor_id, category, case_reference, subject_type, subject_id, targets, affected)
-         VALUES (gen_random_uuid(), gen_random_uuid(), 'privacy', 'T-2027-004', $1, $2, '{}', $3)",
+         VALUES (gen_random_uuid(), gen_random_uuid(), 'privacy', 'T-2027-004', $1, $2, $3, $4)",
     )
     .bind(subject_type)
     .bind(subject)
+    .bind(targets)
     .bind(affected)
     .execute(&app.pool)
     .await
@@ -1332,4 +1343,35 @@ async fn aborts_the_response_when_a_section_cannot_be_read(pool: PgPool) {
     wait_for_free_export(&app, &ada)
         .await
         .expect(StatusCode::OK);
+}
+
+#[sqlx::test(migrations = "../migrations")]
+async fn withholds_drafts_of_an_article_whose_elements_were_all_removed(pool: PgPool) {
+    let (app, _register) = new_app(pool);
+    let ada = app.sign_in("ada").await;
+    let (article, revision) =
+        publish_article(&app, &ada, "", article_document("Text.", PARAGRAPH)).await;
+    let draft = create_draft(
+        &app,
+        &ada,
+        json!({
+            "kind": "article",
+            "article_id": article,
+            "base_revision_id": revision,
+            "document": article_document(SECRET, FRESH_PARAGRAPH)
+        }),
+    )
+    .await;
+
+    let affected = json!({ "related_identifiers": [], "unresolved_revisions": 0 });
+    let targets = json!({ "elements": "all" });
+    insert_redaction_of(&app, "article", article, targets, affected).await;
+    let export = export_account(&app, &ada).await;
+    assert!(!export.to_string().contains(SECRET));
+    assert_withheld(&export, draft);
+
+    let bob = app.sign_in("bob").await;
+    let later = create_article_draft(&app, &bob, article, revision).await;
+    let export = export_account(&app, &bob).await;
+    assert!(entry_with_id(&export, "drafts", later)["document"].is_object());
 }

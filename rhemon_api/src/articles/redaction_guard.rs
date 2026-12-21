@@ -246,7 +246,7 @@ pub(crate) async fn may_draft_hold_redacted_content(
              WHERE id = $3
          ),
          later AS (
-             SELECT redactions.affected
+             SELECT redactions.targets, redactions.affected
              FROM redactions
              JOIN draft ON redactions.created_at >= draft.created_at
              WHERE redactions.subject_type = $1 AND redactions.subject_id = $2
@@ -268,7 +268,8 @@ pub(crate) async fn may_draft_hold_redacted_content(
              EXISTS (
                  SELECT 1
                  FROM later
-                 WHERE affected ->> 'unresolved_publication' IS NOT NULL
+                 WHERE targets -> 'elements' = '\"all\"'::jsonb
+                     OR affected ->> 'unresolved_publication' IS NOT NULL
                      OR COALESCE((affected ->> 'unresolved_revisions')::int8, 0) > 0
              ) OR EXISTS (
                  SELECT 1
