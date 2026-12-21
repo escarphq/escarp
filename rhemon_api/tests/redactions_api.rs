@@ -2,7 +2,7 @@
 
 #![allow(clippy::unwrap_used)]
 
-use std::{net::SocketAddr, num::NonZeroUsize, time::Duration};
+use std::{net::SocketAddr, num::NonZeroUsize, sync::Arc, time::Duration};
 
 use axum::{
     Router,
@@ -23,6 +23,7 @@ use rhemon_api::{
     client_ip::TrustedProxies,
     config::{ArticleConfig, EmailVerificationConfig, RegistrationConfig, SessionConfig},
     permissions::grant_administrator,
+    redactions::RedactionRegister,
     state::AppState,
 };
 use serde_json::{Value, json};
@@ -103,6 +104,7 @@ fn confirm_licence(path: &str, body: &Value) -> Value {
 struct TestApp {
     router: Router,
     pool: PgPool,
+    _register_directory: tempfile::TempDir,
 }
 
 struct Fixture {
@@ -120,16 +122,25 @@ impl TestApp {
             login_identifier_limit: UNLIMITED_REQUESTS,
             ..SessionConfig::default()
         };
-        let router = build_router(AppState::new(
-            pool.clone(),
-            &RegistrationConfig::default(),
-            &EmailVerificationConfig::default(),
-            &sessions,
-            &ArticleConfig::default(),
-            TrustedProxies::default(),
-            None,
-        ));
-        Self { router, pool }
+        let register_directory = tempfile::tempdir().unwrap();
+        let register = RedactionRegister::local(register_directory.path(), VALIDITY).unwrap();
+        let router = build_router(
+            AppState::new(
+                pool.clone(),
+                &RegistrationConfig::default(),
+                &EmailVerificationConfig::default(),
+                &sessions,
+                &ArticleConfig::default(),
+                TrustedProxies::default(),
+                None,
+            )
+            .with_redaction_register(Arc::new(register)),
+        );
+        Self {
+            router,
+            pool,
+            _register_directory: register_directory,
+        }
     }
 
     async fn send(
@@ -457,7 +468,7 @@ async fn redacts_selected_revisions_and_remaps_the_unselected_head(pool: PgPool)
     assert_eq!(response.status, StatusCode::CREATED, "{}", response.body);
     assert_eq!(response.body["affected"]["redacted_revisions"], 2);
     assert_eq!(response.body["affected"]["remapped_revisions"], 1);
-    assert_eq!(response.body["register"], "pending");
+    assert_eq!(response.body["register"], "written");
     for revision in [&fixture.first, &fixture.second] {
         let stored = app.stored_document(revision).await;
         let text = stored.to_string();
@@ -827,7 +838,7 @@ async fn records_content_free_audit_entries_and_lists_redactions(pool: PgPool) {
     assert_eq!(listing.headers[CACHE_CONTROL], "no-store");
     let entry = &listing.body["redactions"][0];
     assert_eq!(entry["id"], id.to_string());
-    assert_eq!(entry["register"], "pending");
+    assert_eq!(entry["register"], "written");
     assert_eq!(entry["affected"]["redacted_revisions"], 2);
 }
 

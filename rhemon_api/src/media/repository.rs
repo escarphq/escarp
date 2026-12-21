@@ -850,6 +850,27 @@ pub(super) async fn mark_removed(
     Ok(())
 }
 
+pub(super) async fn mark_removed_by_replay(
+    connection: &mut PgConnection,
+    id: MediaId,
+    reason: RemovalReason,
+    removed_at: &str,
+) -> Result<(), sqlx::Error> {
+    sqlx::query(
+        "UPDATE media
+         SET byte_size = CASE WHEN status = 'uploading' THEN 0 ELSE byte_size END,
+             status = 'removed', removal_reason = $2, removed_at = $3::timestamptz,
+             failure = NULL, updated_at = now()
+         WHERE id = $1",
+    )
+    .bind(id)
+    .bind(reason.as_str())
+    .bind(removed_at)
+    .execute(connection)
+    .await?;
+    Ok(())
+}
+
 pub(super) async fn insert_removal_register_entry(
     connection: &mut PgConnection,
     id: MediaId,
@@ -857,7 +878,7 @@ pub(super) async fn insert_removal_register_entry(
     sqlx::query(
         "INSERT INTO redaction_register_outbox (entry_id, kind)
          VALUES ($1, 'media_removal')
-         ON CONFLICT (entry_id) DO NOTHING",
+         ON CONFLICT (kind, entry_id) DO NOTHING",
     )
     .bind(id)
     .execute(connection)

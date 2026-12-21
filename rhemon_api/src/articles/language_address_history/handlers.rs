@@ -117,7 +117,7 @@ struct LanguageAddressChangeResponse<'a> {
     id: LanguageAddressChangeId,
     #[serde(flatten)]
     event: LanguageAddressEventResponse<'a>,
-    changed_by: AuthorResponse<'a>,
+    changed_by: Option<AuthorResponse<'a>>,
     created_at: &'a str,
 }
 
@@ -126,10 +126,10 @@ impl<'a> From<&'a LanguageAddressChange> for LanguageAddressChangeResponse<'a> {
         Self {
             id: change.id,
             event: LanguageAddressEventResponse::from(&change.event),
-            changed_by: AuthorResponse {
-                id: change.actor_id,
-                username: &change.actor_username,
-            },
+            changed_by: change
+                .actor_id
+                .zip(change.actor_username.as_deref())
+                .map(|(id, username)| AuthorResponse { id, username }),
             created_at: &change.created_at,
         }
     }

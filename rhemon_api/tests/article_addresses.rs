@@ -431,7 +431,7 @@ async fn changes_language_and_slug_together_or_not_at_all(pool: PgPool) {
     assert_eq!(changes[0].language, language("de"));
     assert_eq!(changes[0].slug.as_deref(), Some("muenchen"));
     assert_eq!(changes[0].reason.as_deref(), Some("Clearer address"));
-    assert_eq!(changes[0].actor_username, "jane");
+    assert_eq!(changes[0].actor_username.as_deref(), Some("jane"));
     assert!(matches!(
         read_article(&pool, &lookup("de:munich")).await,
         Err(FindArticleError::NotFound)

@@ -1144,7 +1144,15 @@ paths:
               schema:
                 $ref: "#/components/schemas/Error"
         "503":
-          $ref: "#/components/responses/DocumentWritesBusy"
+          description: >
+            Document writes are busy (`service_busy`), or no takedown
+            register is configured (`redaction_register_unavailable`), which
+            only happens in local development. Dry runs do not need a
+            register.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
   /api/v1/articles:
     get:
       operationId: listArticles
@@ -3791,7 +3799,8 @@ paths:
         complaint. Requires `media.remove`, checked again in the same
         transaction as the removal, and is recorded in the audit log.
         Revisions keep their reference, and repeating the request changes
-        nothing.
+        nothing. The removal is also written to the takedown register, so a
+        restore of the database cannot bring the media back.
       tags: [media]
       security:
         - sessionCookie: []
@@ -3825,6 +3834,15 @@ paths:
           $ref: "#/components/responses/ChangeForbidden"
         "404":
           $ref: "#/components/responses/NotFound"
+        "503":
+          description: >
+            No takedown register is configured
+            (`redaction_register_unavailable`), which only happens in local
+            development.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
   /api/v1/reports/contact:
     get:
       operationId: showReportContact
@@ -5179,8 +5197,11 @@ components:
           type: string
           format: uuid
         actor_id:
-          type: string
+          type: [string, "null"]
           format: uuid
+          description: >
+            Null only for rows written by a command-line replay without an
+            operator account.
         category:
           type: string
         case_reference:
@@ -5427,7 +5448,12 @@ components:
         reason_redacted:
           type: boolean
         changed_by:
-          type: object
+          type:
+            - object
+            - "null"
+          description: >
+            Null only for the neutral address that a command-line replay of a
+            takedown register entry sets without an operator account.
           required: [id, username]
           properties:
             id:
@@ -5627,7 +5653,12 @@ components:
         reason_redacted:
           type: boolean
         changed_by:
-          type: object
+          type:
+            - object
+            - "null"
+          description: >
+            Null only for the neutral address that a command-line replay of a
+            takedown register entry sets without an operator account.
           required: [id, username]
           properties:
             id:

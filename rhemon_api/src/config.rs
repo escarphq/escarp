@@ -69,11 +69,16 @@ const DEFAULT_MEDIA_ACCOUNT_UPLOAD_CONCURRENCY: u32 = 2;
 const DEFAULT_MEDIA_PROCESSING_CONCURRENCY: usize = 1;
 const DEFAULT_MEDIA_UPLOAD_TIMEOUT_SECONDS: u64 = 300;
 const DEFAULT_MEDIA_CLEANUP_INTERVAL_SECONDS: u64 = 600;
+const DEFAULT_REDACTION_REGISTER_S3_REGION: &str = "us-east-1";
+const DEFAULT_REDACTION_REGISTER_RETENTION_DAYS: u64 = 30;
+const MIN_REDACTION_REGISTER_RETENTION_DAYS: u64 = 30;
+const REDACTION_REGISTER_VARIABLE_PREFIX: &str = "RHEMON_REDACTION_REGISTER_";
 const VARIABLE_PREFIX: &str = "RHEMON_";
 const FORMER_VARIABLE_PREFIX: &str = "ESCARP_";
 const DEFAULT_OPENSEARCH_INDEX_PREFIX: &str = "rhemon";
 const MAX_OPENSEARCH_INDEX_PREFIX_LENGTH: usize = 50;
 const SECONDS_PER_HOUR: u64 = 3600;
+const SECONDS_PER_DAY: u64 = 24 * SECONDS_PER_HOUR;
 const MAX_DATABASE_ROLE_NAME_BYTES: usize = 63;
 
 pub struct Config {
@@ -89,6 +94,7 @@ pub struct Config {
     pub drafts: DraftConfig,
     pub media: MediaConfig,
     pub media_storage: MediaStorageConfig,
+    pub redaction_register: Option<RedactionRegisterConfig>,
     pub search: SearchConfig,
     pub mail: MailConfig,
     pub reports: ReportConfig,
@@ -294,6 +300,21 @@ pub struct S3StorageConfig {
     pub virtual_hosted_style: bool,
 }
 
+pub struct RedactionRegisterConfig {
+    pub location: RedactionRegisterLocation,
+    pub retention: Duration,
+}
+
+pub enum RedactionRegisterLocation {
+    Local { directory: PathBuf },
+    S3(RedactionRegisterS3Config),
+}
+
+pub struct RedactionRegisterS3Config {
+    pub storage: S3StorageConfig,
+    pub prefix: String,
+}
+
 pub enum SearchConfig {
     Disabled,
     OpenSearch(OpenSearchConfig),
@@ -414,6 +435,7 @@ impl Config {
             drafts: DraftConfig::from_lookup(&lookup)?,
             media: MediaConfig::from_lookup(&lookup)?,
             media_storage: MediaStorageConfig::from_lookup(&lookup)?,
+            redaction_register: RedactionRegisterConfig::from_lookup(&lookup)?,
             search: SearchConfig::from_lookup(&lookup)?,
             mail: MailConfig::from_lookup(&lookup)?,
             reports: ReportConfig::from_lookup(&lookup)?,
@@ -437,6 +459,17 @@ impl Config {
         config
             .reports
             .require_complete_for(&config.email_verification.public_app_url)?;
+        match &config.redaction_register {
+            Some(register) => register
+                .location
+                .require_distinct_from(&config.media_storage)?,
+            None if !local_development => {
+                return Err(ConfigError::RequiredOutsideLocalDevelopment(
+                    "RHEMON_REDACTION_REGISTER_STORAGE",
+                ));
+            }
+            None => {}
+        }
         Ok(config)
     }
 }
@@ -1045,16 +1078,7 @@ impl S3StorageConfig {
         let required = |name: &'static str| lookup(name).ok_or(ConfigError::MissingValue(name));
         let endpoint = lookup("RHEMON_MEDIA_S3_ENDPOINT");
         if let Some(endpoint) = &endpoint {
-            let scheme = endpoint
-                .parse::<Uri>()
-                .ok()
-                .and_then(|uri| uri.scheme_str().map(str::to_owned));
-            if !matches!(scheme.as_deref(), Some("http" | "https")) {
-                return Err(ConfigError::InvalidValue {
-                    name: "RHEMON_MEDIA_S3_ENDPOINT",
-                    reason: "must be an http or https URL".to_owned(),
-                });
-            }
+            require_http_endpoint("RHEMON_MEDIA_S3_ENDPOINT", endpoint)?;
         }
         Ok(Self {
             bucket: required("RHEMON_MEDIA_S3_BUCKET")?,
@@ -1070,6 +1094,174 @@ impl S3StorageConfig {
             )?,
         })
     }
+}
+
+fn require_http_endpoint(name: &'static str, endpoint: &str) -> Result<(), ConfigError> {
+    let scheme = endpoint
+        .parse::<Uri>()
+        .ok()
+        .and_then(|uri| uri.scheme_str().map(str::to_owned));
+    if matches!(scheme.as_deref(), Some("http" | "https")) {
+        return Ok(());
+    }
+    Err(ConfigError::InvalidValue {
+        name,
+        reason: "must be an http or https URL".to_owned(),
+    })
+}
+
+impl RedactionRegisterConfig {
+    fn from_lookup(lookup: &impl Fn(&str) -> Option<String>) -> Result<Option<Self>, ConfigError> {
+        let lookup = &|name: &str| lookup(name).filter(|value| !value.trim().is_empty());
+        let retention_days = parse_or_default(
+            lookup,
+            "RHEMON_REDACTION_REGISTER_RETENTION_DAYS",
+            DEFAULT_REDACTION_REGISTER_RETENTION_DAYS,
+        )?;
+        if retention_days < MIN_REDACTION_REGISTER_RETENTION_DAYS {
+            return Err(ConfigError::InvalidValue {
+                name: "RHEMON_REDACTION_REGISTER_RETENTION_DAYS",
+                reason: format!(
+                    "must be at least {MIN_REDACTION_REGISTER_RETENTION_DAYS}, the longest \
+                     backup retention planned for rhemon.org"
+                ),
+            });
+        }
+        let location = match lookup("RHEMON_REDACTION_REGISTER_STORAGE").as_deref() {
+            None => {
+                reject_unused_register_variables(lookup)?;
+                return Ok(None);
+            }
+            Some("local") => RedactionRegisterLocation::Local {
+                directory: lookup("RHEMON_REDACTION_REGISTER_LOCAL_DIRECTORY")
+                    .filter(|directory| !directory.is_empty())
+                    .ok_or(ConfigError::MissingValue(
+                        "RHEMON_REDACTION_REGISTER_LOCAL_DIRECTORY",
+                    ))?
+                    .into(),
+            },
+            Some("s3") => {
+                RedactionRegisterLocation::S3(RedactionRegisterS3Config::from_lookup(lookup)?)
+            }
+            Some(other) => {
+                return Err(ConfigError::InvalidValue {
+                    name: "RHEMON_REDACTION_REGISTER_STORAGE",
+                    reason: format!("expected `local` or `s3`, got `{other}`"),
+                });
+            }
+        };
+        let retention = retention_days
+            .checked_mul(SECONDS_PER_DAY)
+            .map(Duration::from_secs)
+            .ok_or_else(|| ConfigError::InvalidValue {
+                name: "RHEMON_REDACTION_REGISTER_RETENTION_DAYS",
+                reason: "is too large".to_owned(),
+            })?;
+        Ok(Some(Self {
+            location,
+            retention,
+        }))
+    }
+}
+
+fn reject_unused_register_variables(
+    lookup: &impl Fn(&str) -> Option<String>,
+) -> Result<(), ConfigError> {
+    const SETTINGS: [&str; 7] = [
+        "RHEMON_REDACTION_REGISTER_LOCAL_DIRECTORY",
+        "RHEMON_REDACTION_REGISTER_S3_BUCKET",
+        "RHEMON_REDACTION_REGISTER_S3_PREFIX",
+        "RHEMON_REDACTION_REGISTER_S3_REGION",
+        "RHEMON_REDACTION_REGISTER_S3_ENDPOINT",
+        "RHEMON_REDACTION_REGISTER_S3_ACCESS_KEY_ID",
+        "RHEMON_REDACTION_REGISTER_S3_SECRET_ACCESS_KEY",
+    ];
+    if SETTINGS.iter().any(|name| lookup(name).is_some()) {
+        return Err(ConfigError::InvalidValue {
+            name: "RHEMON_REDACTION_REGISTER_STORAGE",
+            reason: format!(
+                "must be `local` or `s3` because other {REDACTION_REGISTER_VARIABLE_PREFIX}* \
+                 variables are set"
+            ),
+        });
+    }
+    Ok(())
+}
+
+impl RedactionRegisterS3Config {
+    fn from_lookup(lookup: &impl Fn(&str) -> Option<String>) -> Result<Self, ConfigError> {
+        let required = |name: &'static str| lookup(name).ok_or(ConfigError::MissingValue(name));
+        let endpoint = lookup("RHEMON_REDACTION_REGISTER_S3_ENDPOINT");
+        if let Some(endpoint) = &endpoint {
+            require_http_endpoint("RHEMON_REDACTION_REGISTER_S3_ENDPOINT", endpoint)?;
+        }
+        let prefix = lookup("RHEMON_REDACTION_REGISTER_S3_PREFIX").unwrap_or_default();
+        let prefix = prefix.trim_matches('/').to_owned();
+        if prefix
+            .split('/')
+            .any(|segment| matches!(segment, "." | ".."))
+        {
+            return Err(ConfigError::InvalidValue {
+                name: "RHEMON_REDACTION_REGISTER_S3_PREFIX",
+                reason: "must not contain . or .. segments".to_owned(),
+            });
+        }
+        Ok(Self {
+            storage: S3StorageConfig {
+                bucket: required("RHEMON_REDACTION_REGISTER_S3_BUCKET")?,
+                region: lookup("RHEMON_REDACTION_REGISTER_S3_REGION")
+                    .unwrap_or_else(|| DEFAULT_REDACTION_REGISTER_S3_REGION.to_owned()),
+                endpoint,
+                access_key_id: required("RHEMON_REDACTION_REGISTER_S3_ACCESS_KEY_ID")?,
+                secret_access_key: required("RHEMON_REDACTION_REGISTER_S3_SECRET_ACCESS_KEY")?,
+                virtual_hosted_style: parse_or_default(
+                    lookup,
+                    "RHEMON_REDACTION_REGISTER_S3_VIRTUAL_HOSTED_STYLE",
+                    false,
+                )?,
+            },
+            prefix,
+        })
+    }
+}
+
+impl RedactionRegisterLocation {
+    fn require_distinct_from(&self, media: &MediaStorageConfig) -> Result<(), ConfigError> {
+        let overlaps = match (self, media) {
+            (Self::Local { directory }, MediaStorageConfig::Local { directory: media }) => {
+                directories_overlap(directory, media)
+            }
+            (Self::S3(register), MediaStorageConfig::S3(media)) => {
+                register.storage.bucket == media.bucket
+                    && same_endpoint(&register.storage.endpoint, &media.endpoint)
+            }
+            _ => false,
+        };
+        if overlaps {
+            return Err(ConfigError::InvalidValue {
+                name: "RHEMON_REDACTION_REGISTER_STORAGE",
+                reason: "the register must not share or contain the media storage location"
+                    .to_owned(),
+            });
+        }
+        Ok(())
+    }
+}
+
+fn directories_overlap(first: &std::path::Path, second: &std::path::Path) -> bool {
+    let absolute =
+        |path: &std::path::Path| std::path::absolute(path).unwrap_or_else(|_| path.to_path_buf());
+    let (first, second) = (absolute(first), absolute(second));
+    first.starts_with(&second) || second.starts_with(&first)
+}
+
+fn same_endpoint(first: &Option<String>, second: &Option<String>) -> bool {
+    let normalize = |endpoint: &Option<String>| {
+        endpoint
+            .as_deref()
+            .map(|endpoint| endpoint.trim_end_matches('/').to_ascii_lowercase())
+    };
+    normalize(first) == normalize(second)
 }
 
 impl SearchConfig {
@@ -1282,6 +1474,11 @@ mod tests {
         "RHEMON_REPORT_ENCRYPTION_KEY",
         "101112131415161718191a1b1c1d1e1f000102030405060708090a0b0c0d0e0f",
     );
+    const REGISTER_STORAGE: (&str, &str) = ("RHEMON_REDACTION_REGISTER_STORAGE", "local");
+    const REGISTER_DIRECTORY: (&str, &str) = (
+        "RHEMON_REDACTION_REGISTER_LOCAL_DIRECTORY",
+        "/var/lib/rhemon-redaction-register",
+    );
     const PRODUCTION_URL: (&str, &str) = ("RHEMON_PUBLIC_APP_URL", "https://rhemon.example");
 
     fn config_from(variables: &[(&str, &str)]) -> Result<Config, ConfigError> {
@@ -1381,6 +1578,8 @@ mod tests {
             PRODUCTION_URL,
             REPORT_EMAIL,
             REPORT_ENCRYPTION_KEY,
+            REGISTER_STORAGE,
+            REGISTER_DIRECTORY,
         ])
         .unwrap();
         assert!(!production.database.local_development);
@@ -1502,6 +1701,8 @@ mod tests {
             ("RHEMON_PUBLIC_APP_URL", "https://rhemon.example/wiki/"),
             REPORT_EMAIL,
             REPORT_ENCRYPTION_KEY,
+            REGISTER_STORAGE,
+            REGISTER_DIRECTORY,
             ("RHEMON_EMAIL_VERIFICATION_RECIPIENT_LIMIT", "2"),
             ("RHEMON_EMAIL_VERIFICATION_ACCOUNT_LIMIT", "1"),
             ("RHEMON_EMAIL_VERIFICATION_LIMIT_WINDOW_SECONDS", "600"),
@@ -1980,6 +2181,8 @@ mod tests {
                 " https://rhemon.example/report?lang=en ",
             ),
             REPORT_ENCRYPTION_KEY,
+            REGISTER_STORAGE,
+            REGISTER_DIRECTORY,
         ])
         .unwrap();
 
@@ -2026,6 +2229,8 @@ mod tests {
                 PRODUCTION_URL,
                 ("RHEMON_REPORT_URL", "https://rhemon.example/report"),
                 REPORT_ENCRYPTION_KEY,
+                REGISTER_STORAGE,
+                REGISTER_DIRECTORY,
             ])
             .is_ok()
         );
@@ -2098,6 +2303,178 @@ mod tests {
         assert_eq!(
             invalid_variable_name(variables("https://rhemon.example")),
             "RHEMON_REPORT_URL"
+        );
+    }
+
+    #[test]
+    fn reads_the_redaction_register_settings() {
+        let unset = config_from(&[DATABASE_URL]).unwrap();
+        assert!(unset.redaction_register.is_none());
+
+        let local = config_from(&[
+            DATABASE_URL,
+            REGISTER_STORAGE,
+            REGISTER_DIRECTORY,
+            ("RHEMON_REDACTION_REGISTER_RETENTION_DAYS", "45"),
+        ])
+        .unwrap()
+        .redaction_register
+        .unwrap();
+        assert_eq!(local.retention, Duration::from_secs(45 * SECONDS_PER_DAY));
+        assert!(matches!(
+            local.location,
+            RedactionRegisterLocation::Local { ref directory }
+                if directory == &PathBuf::from("/var/lib/rhemon-redaction-register")
+        ));
+
+        let s3 = config_from(&[
+            DATABASE_URL,
+            ("RHEMON_REDACTION_REGISTER_STORAGE", "s3"),
+            ("RHEMON_REDACTION_REGISTER_S3_BUCKET", "takedowns"),
+            ("RHEMON_REDACTION_REGISTER_S3_PREFIX", "/instance/"),
+            ("RHEMON_REDACTION_REGISTER_S3_ACCESS_KEY_ID", "access"),
+            ("RHEMON_REDACTION_REGISTER_S3_SECRET_ACCESS_KEY", "secret"),
+        ])
+        .unwrap()
+        .redaction_register
+        .unwrap();
+        assert_eq!(s3.retention, Duration::from_secs(30 * SECONDS_PER_DAY));
+        let RedactionRegisterLocation::S3(storage) = s3.location else {
+            panic!("expected S3 storage");
+        };
+        assert_eq!(storage.prefix, "instance");
+        assert_eq!(storage.storage.region, DEFAULT_REDACTION_REGISTER_S3_REGION);
+    }
+
+    #[test]
+    fn treats_empty_redaction_register_variables_as_unset() {
+        let empty_storage = config_from(&[
+            DATABASE_URL,
+            ("RHEMON_REDACTION_REGISTER_STORAGE", ""),
+            ("RHEMON_REDACTION_REGISTER_RETENTION_DAYS", " "),
+            ("RHEMON_REDACTION_REGISTER_LOCAL_DIRECTORY", ""),
+            ("RHEMON_REDACTION_REGISTER_S3_BUCKET", "  "),
+        ])
+        .unwrap();
+        assert!(empty_storage.redaction_register.is_none());
+
+        let local = config_from(&[
+            DATABASE_URL,
+            REGISTER_STORAGE,
+            REGISTER_DIRECTORY,
+            ("RHEMON_REDACTION_REGISTER_RETENTION_DAYS", ""),
+            ("RHEMON_REDACTION_REGISTER_S3_BUCKET", ""),
+            ("RHEMON_REDACTION_REGISTER_S3_REGION", ""),
+        ])
+        .unwrap()
+        .redaction_register
+        .unwrap();
+        assert_eq!(local.retention, Duration::from_secs(30 * SECONDS_PER_DAY));
+
+        let s3 = config_from(&[
+            DATABASE_URL,
+            ("RHEMON_REDACTION_REGISTER_STORAGE", "s3"),
+            ("RHEMON_REDACTION_REGISTER_S3_BUCKET", "takedowns"),
+            ("RHEMON_REDACTION_REGISTER_S3_PREFIX", ""),
+            ("RHEMON_REDACTION_REGISTER_S3_REGION", ""),
+            ("RHEMON_REDACTION_REGISTER_S3_ENDPOINT", ""),
+            ("RHEMON_REDACTION_REGISTER_S3_VIRTUAL_HOSTED_STYLE", ""),
+            ("RHEMON_REDACTION_REGISTER_S3_ACCESS_KEY_ID", "access"),
+            ("RHEMON_REDACTION_REGISTER_S3_SECRET_ACCESS_KEY", "secret"),
+        ])
+        .unwrap()
+        .redaction_register
+        .unwrap();
+        let RedactionRegisterLocation::S3(storage) = s3.location else {
+            panic!("expected S3 storage");
+        };
+        assert_eq!(storage.prefix, "");
+        assert_eq!(storage.storage.region, DEFAULT_REDACTION_REGISTER_S3_REGION);
+        assert!(storage.storage.endpoint.is_none());
+        assert!(!storage.storage.virtual_hosted_style);
+    }
+
+    #[test]
+    fn rejects_invalid_redaction_register_settings() {
+        for days in ["29", "0", "-1", "many"] {
+            let result = config_from(&[
+                DATABASE_URL,
+                REGISTER_STORAGE,
+                REGISTER_DIRECTORY,
+                ("RHEMON_REDACTION_REGISTER_RETENTION_DAYS", days),
+            ]);
+            assert_eq!(
+                invalid_variable_name(result),
+                "RHEMON_REDACTION_REGISTER_RETENTION_DAYS"
+            );
+        }
+        assert!(matches!(
+            config_from(&[DATABASE_URL, REGISTER_STORAGE]),
+            Err(ConfigError::MissingValue(
+                "RHEMON_REDACTION_REGISTER_LOCAL_DIRECTORY"
+            ))
+        ));
+        assert_eq!(
+            invalid_variable_name(config_from(&[DATABASE_URL, REGISTER_DIRECTORY])),
+            "RHEMON_REDACTION_REGISTER_STORAGE"
+        );
+    }
+
+    #[test]
+    fn requires_a_register_outside_local_development() {
+        let result = config_from(&[
+            DATABASE_URL,
+            PRODUCTION_URL,
+            REPORT_EMAIL,
+            REPORT_ENCRYPTION_KEY,
+        ]);
+
+        assert!(matches!(
+            result,
+            Err(ConfigError::RequiredOutsideLocalDevelopment(
+                "RHEMON_REDACTION_REGISTER_STORAGE"
+            ))
+        ));
+    }
+
+    #[test]
+    fn keeps_the_register_apart_from_the_media_storage() {
+        let nested = config_from(&[
+            DATABASE_URL,
+            ("RHEMON_MEDIA_LOCAL_DIRECTORY", "/srv/rhemon/media"),
+            REGISTER_STORAGE,
+            (
+                "RHEMON_REDACTION_REGISTER_LOCAL_DIRECTORY",
+                "/srv/rhemon/media/register",
+            ),
+        ]);
+        assert_eq!(
+            invalid_variable_name(nested),
+            "RHEMON_REDACTION_REGISTER_STORAGE"
+        );
+        let same_bucket = config_from(&[
+            DATABASE_URL,
+            ("RHEMON_MEDIA_STORAGE", "s3"),
+            ("RHEMON_MEDIA_S3_BUCKET", "shared"),
+            ("RHEMON_MEDIA_S3_ACCESS_KEY_ID", "access"),
+            ("RHEMON_MEDIA_S3_SECRET_ACCESS_KEY", "secret"),
+            ("RHEMON_REDACTION_REGISTER_STORAGE", "s3"),
+            ("RHEMON_REDACTION_REGISTER_S3_BUCKET", "shared"),
+            ("RHEMON_REDACTION_REGISTER_S3_ACCESS_KEY_ID", "access"),
+            ("RHEMON_REDACTION_REGISTER_S3_SECRET_ACCESS_KEY", "secret"),
+        ]);
+        assert_eq!(
+            invalid_variable_name(same_bucket),
+            "RHEMON_REDACTION_REGISTER_STORAGE"
+        );
+        assert!(
+            config_from(&[
+                DATABASE_URL,
+                ("RHEMON_MEDIA_LOCAL_DIRECTORY", "/srv/rhemon/media"),
+                REGISTER_STORAGE,
+                REGISTER_DIRECTORY,
+            ])
+            .is_ok()
         );
     }
 

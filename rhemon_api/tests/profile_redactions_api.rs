@@ -2,7 +2,7 @@
 
 #![allow(clippy::unwrap_used)]
 
-use std::{net::SocketAddr, num::NonZeroUsize, time::Duration};
+use std::{net::SocketAddr, num::NonZeroUsize, sync::Arc, time::Duration};
 
 use axum::{
     Router,
@@ -23,6 +23,7 @@ use rhemon_api::{
     client_ip::TrustedProxies,
     config::{ArticleConfig, EmailVerificationConfig, RegistrationConfig, SessionConfig},
     permissions::grant_administrator,
+    redactions::RedactionRegister,
     state::AppState,
 };
 use serde_json::{Value, json};
@@ -134,16 +135,27 @@ fn confirm_licence(path: &str, body: &Value) -> Value {
 struct TestApp {
     router: Router,
     pool: PgPool,
+    _register_directory: tempfile::TempDir,
 }
 
 impl TestApp {
     fn new(pool: PgPool) -> Self {
+        Self::build(pool, true)
+    }
+
+    fn without_register(pool: PgPool) -> Self {
+        Self::build(pool, false)
+    }
+
+    fn build(pool: PgPool, configured: bool) -> Self {
         let sessions = SessionConfig {
             login_rate_limit_requests: UNLIMITED_REQUESTS,
             login_identifier_limit: UNLIMITED_REQUESTS,
             ..SessionConfig::default()
         };
-        let router = build_router(AppState::new(
+        let register_directory = tempfile::tempdir().unwrap();
+        let register = RedactionRegister::local(register_directory.path(), VALIDITY).unwrap();
+        let state = AppState::new(
             pool.clone(),
             &RegistrationConfig::default(),
             &EmailVerificationConfig::default(),
@@ -151,8 +163,17 @@ impl TestApp {
             &ArticleConfig::default(),
             TrustedProxies::default(),
             None,
-        ));
-        Self { router, pool }
+        );
+        let state = if configured {
+            state.with_redaction_register(Arc::new(register))
+        } else {
+            state
+        };
+        Self {
+            router: build_router(state),
+            pool,
+            _register_directory: register_directory,
+        }
     }
 
     async fn send(
@@ -384,7 +405,7 @@ async fn redacts_elements_and_rotates_the_revision(pool: PgPool) {
     assert_eq!(response.status, StatusCode::CREATED, "{}", response.body);
     assert_eq!(response.body["affected"]["document_redacted"], true);
     assert_eq!(response.body["affected"]["document_withdrawn"], false);
-    assert_eq!(response.body["register"], "pending");
+    assert_eq!(response.body["register"], "written");
     let own = app.own_document(&owner).await;
     assert!(!own.body.to_string().contains("Secret"));
     assert_ne!(own.body["profile_document"]["revision_id"], revision);
@@ -827,7 +848,7 @@ async fn audits_without_content_and_lists_the_redaction(pool: PgPool) {
         .send(Method::GET, "/api/v1/redactions", Some(&admin), None)
         .await;
     assert_eq!(listed.body["redactions"][0]["subject"]["type"], "profile");
-    assert_eq!(listed.body["redactions"][0]["register"], "pending");
+    assert_eq!(listed.body["redactions"][0]["register"], "written");
 }
 
 #[sqlx::test(migrations = "../migrations")]
@@ -863,4 +884,27 @@ async fn keeps_article_redactions_working_next_to_profiles(pool: PgPool) {
         )
         .await;
     assert_eq!(unknown_type.error_code(), "invalid_redaction");
+}
+
+#[sqlx::test(migrations = "../migrations")]
+async fn refuses_a_profile_execution_without_a_register(pool: PgPool) {
+    let app = TestApp::without_register(pool);
+    let (admin, owner, _) = app.fixture("jane").await;
+    let targets = json!({ "elements": [PARAGRAPH], "biography": true });
+    let body = request(Uuid::now_v7(), "jane", &targets);
+    let digest = app.dry_run_digest(&admin, &body).await;
+    let mut execution = body.clone();
+    execution["dry_run"] = json!(false);
+    execution["confirm_irreversible"] = json!(true);
+    execution["dry_run_digest"] = json!(digest);
+    let version = app.profile_version(&owner).await;
+
+    let response = app.redact(&admin, &execution).await;
+
+    assert_eq!(response.status, StatusCode::SERVICE_UNAVAILABLE);
+    assert_eq!(response.error_code(), "redaction_register_unavailable");
+    assert_eq!(app.count("redactions").await, 0);
+    assert_eq!(app.profile_version(&owner).await, version);
+    let own = app.own_document(&owner).await;
+    assert!(own.body.to_string().contains("Secret"));
 }

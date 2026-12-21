@@ -16,6 +16,10 @@ impl IdentityId {
     pub fn as_uuid(&self) -> Uuid {
         self.0
     }
+
+    pub(crate) fn from_uuid(id: Uuid) -> Self {
+        Self(id)
+    }
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]

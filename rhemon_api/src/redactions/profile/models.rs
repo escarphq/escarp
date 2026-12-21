@@ -48,6 +48,19 @@ impl ProfileTargets {
     }
 }
 
+impl ProfileTargets {
+    pub(super) fn from_value(value: Value) -> Result<Self, RedactionError> {
+        let raw: RawProfileTargets =
+            serde_json::from_value(value).map_err(|_| invalid("the targets are malformed"))?;
+        Ok(Self {
+            biography: raw.biography,
+            display_name: raw.display_name,
+            elements: raw.elements.as_ref().map(parse_elements).transpose()?,
+            withdraw_document: raw.withdraw_document,
+        })
+    }
+}
+
 #[derive(Deserialize, Default)]
 #[serde(deny_unknown_fields)]
 struct RawProfileTargets {
@@ -72,6 +85,12 @@ pub(in crate::redactions) struct ProfileRedactionRequest {
     pub(super) targets: ProfileTargets,
 }
 
+impl ProfileRedactionRequest {
+    pub(in crate::redactions) fn is_dry_run(&self) -> bool {
+        self.dry_run
+    }
+}
+
 impl TryFrom<RawRequest> for ProfileRedactionRequest {
     type Error = RedactionError;
 
@@ -86,18 +105,7 @@ impl TryFrom<RawRequest> for ProfileRedactionRequest {
             .and_then(|name| {
                 Username::parse(name).map_err(|_| invalid("the username is malformed"))
             })?;
-        let raw_targets: RawProfileTargets = serde_json::from_value(raw.targets)
-            .map_err(|_| invalid("the targets are malformed"))?;
-        let targets = ProfileTargets {
-            biography: raw_targets.biography,
-            display_name: raw_targets.display_name,
-            elements: raw_targets
-                .elements
-                .as_ref()
-                .map(parse_elements)
-                .transpose()?,
-            withdraw_document: raw_targets.withdraw_document,
-        };
+        let targets = ProfileTargets::from_value(raw.targets)?;
         if !targets.biography
             && !targets.display_name
             && targets.elements.is_none()
@@ -134,10 +142,10 @@ pub(in crate::redactions) struct ProfileAffected {
 
 #[derive(Serialize)]
 pub(in crate::redactions) struct ProfileExecutionResponse {
-    pub(super) id: Uuid,
+    pub(in crate::redactions) id: Uuid,
     pub(super) affected: ProfileAffected,
     pub(super) media_ids: Vec<Uuid>,
-    pub(super) register: &'static str,
+    pub(in crate::redactions) register: &'static str,
     pub(super) open_copies: OpenCopies,
 }
 

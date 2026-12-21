@@ -15,6 +15,7 @@ use super::{
     errors::RedactionError,
     models::{RawRequest, RedactionRequest},
     profile::{ProfileOutcome, ProfileRedactionRequest, redact_profile},
+    register::deliver_entries,
     repository::{self, StoredRedaction},
     service::{Outcome, redact_article},
 };
@@ -67,15 +68,13 @@ async fn execute_request(
             )
         })?;
     if raw.subject.kind == "profile" {
-        let request = ProfileRedactionRequest::try_from(raw)?;
-        let outcome = redact_profile(&state.db, &state.document_reads, actor, request).await?;
-        return Ok(match outcome {
-            ProfileOutcome::DryRun(body) => (StatusCode::OK, Json(body)).into_response(),
-            ProfileOutcome::Created(body) => (StatusCode::CREATED, Json(body)).into_response(),
-            ProfileOutcome::Replayed(body) => (StatusCode::OK, Json(body)).into_response(),
-        });
+        return execute_profile_request(state, actor, raw).await;
     }
     let request = RedactionRequest::try_from(raw)?;
+    if !request.dry_run && state.redaction_register.is_none() {
+        return Err(register_unavailable());
+    }
+    let media_ids: Vec<Uuid> = request.targets.media.iter().copied().collect();
     if !request.targets.media.is_empty() {
         authorize(&state.db, actor, &[Permission::MediaRemove])
             .await
@@ -84,9 +83,78 @@ async fn execute_request(
     let outcome = redact_article(&state.db, &state.document_reads, actor, request).await?;
     Ok(match outcome {
         Outcome::DryRun(body) => (StatusCode::OK, Json(body)).into_response(),
-        Outcome::Created(body) => (StatusCode::CREATED, Json(body)).into_response(),
-        Outcome::Replayed(body) => (StatusCode::OK, Json(body)).into_response(),
+        Outcome::Created(mut body) => {
+            deliver_pending(state, body.id, &mut body.register, &media_ids).await;
+            (StatusCode::CREATED, Json(body)).into_response()
+        }
+        Outcome::Replayed(mut body) => {
+            deliver_pending(state, body.id, &mut body.register, &media_ids).await;
+            (StatusCode::OK, Json(body)).into_response()
+        }
     })
+}
+
+async fn execute_profile_request(
+    state: &AppState,
+    actor: crate::accounts::IdentityId,
+    raw: RawRequest,
+) -> Result<Response, ApiError> {
+    let request = ProfileRedactionRequest::try_from(raw)?;
+    if !request.is_dry_run() && state.redaction_register.is_none() {
+        return Err(register_unavailable());
+    }
+    let outcome = redact_profile(&state.db, &state.document_reads, actor, request).await?;
+    Ok(match outcome {
+        ProfileOutcome::DryRun(body) => (StatusCode::OK, Json(body)).into_response(),
+        ProfileOutcome::Created(mut body) => {
+            deliver_pending(state, body.id, &mut body.register, &[]).await;
+            (StatusCode::CREATED, Json(body)).into_response()
+        }
+        ProfileOutcome::Replayed(mut body) => {
+            deliver_pending(state, body.id, &mut body.register, &[]).await;
+            (StatusCode::OK, Json(body)).into_response()
+        }
+    })
+}
+
+pub(crate) fn register_unavailable() -> ApiError {
+    ApiError::ServiceUnavailable {
+        code: "redaction_register_unavailable",
+        message: "no takedown register is configured".to_owned(),
+        retry_after: None,
+    }
+}
+
+async fn deliver_pending(
+    state: &AppState,
+    redaction_id: Uuid,
+    register_status: &mut &'static str,
+    media_ids: &[Uuid],
+) {
+    let Some(register) = &state.redaction_register else {
+        return;
+    };
+    let mut entries = media_ids.to_vec();
+    if *register_status == "pending" {
+        entries.push(redaction_id);
+    }
+    if entries.is_empty() {
+        return;
+    }
+    if let Err(error) = deliver_entries(&state.db, register, &entries).await {
+        tracing::error!(%error, %redaction_id, "takedown register delivery failed");
+        return;
+    }
+    if *register_status != "pending" {
+        return;
+    }
+    match repository::find_register_status_of(&state.db, redaction_id).await {
+        Ok(true) => *register_status = "written",
+        Ok(false) => {}
+        Err(error) => {
+            tracing::error!(%error, %redaction_id, "reading the register status failed")
+        }
+    }
 }
 
 #[derive(Deserialize)]
@@ -114,7 +182,7 @@ struct AffectedResponse {
 #[derive(Serialize)]
 struct StoredRedactionResponse {
     id: Uuid,
-    actor_id: Uuid,
+    actor_id: Option<Uuid>,
     category: String,
     case_reference: String,
     subject: SubjectResponse,

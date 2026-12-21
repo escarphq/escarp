@@ -34,7 +34,7 @@ pub(super) struct AddressInfo {
 #[derive(sqlx::FromRow)]
 pub(super) struct StoredRedaction {
     pub(super) id: Uuid,
-    pub(super) actor_id: Uuid,
+    pub(super) actor_id: Option<Uuid>,
     pub(super) category: String,
     pub(super) case_reference: String,
     pub(super) subject_type: String,
@@ -102,7 +102,7 @@ pub(super) async fn find_existing(
                 (redactions.replay_of IS NOT NULL
                     OR COALESCE(
                         (SELECT written_at IS NOT NULL FROM redaction_register_outbox
-                         WHERE entry_id = redactions.id),
+                         WHERE kind = 'redaction' AND entry_id = redactions.id),
                         false)
                 ) AS written,
                 (SELECT count(*) FROM redaction_revisions
@@ -135,7 +135,7 @@ pub(super) async fn list_redactions(
                 (redactions.replay_of IS NOT NULL
                     OR COALESCE(
                         (SELECT written_at IS NOT NULL FROM redaction_register_outbox
-                         WHERE entry_id = redactions.id),
+                         WHERE kind = 'redaction' AND entry_id = redactions.id),
                         false)
                 ) AS written,
                 (SELECT count(*) FROM redaction_revisions
@@ -585,7 +585,8 @@ pub(super) async fn find_register_status(
     redaction: Uuid,
 ) -> Result<bool, sqlx::Error> {
     let written: Option<bool> = sqlx::query_scalar(
-        "SELECT written_at IS NOT NULL FROM redaction_register_outbox WHERE entry_id = $1",
+        "SELECT written_at IS NOT NULL FROM redaction_register_outbox
+         WHERE kind = 'redaction' AND entry_id = $1",
     )
     .bind(redaction)
     .fetch_optional(connection)
@@ -601,4 +602,60 @@ pub(super) async fn load_retired_elements(
         .bind(redaction)
         .fetch_all(connection)
         .await
+}
+
+pub(super) async fn find_register_status_of(
+    db: &sqlx::PgPool,
+    redaction: Uuid,
+) -> Result<bool, sqlx::Error> {
+    let mut connection = db.acquire().await?;
+    find_register_status(&mut connection, redaction).await
+}
+
+pub(super) struct NewReplay<'a> {
+    pub(super) id: Uuid,
+    pub(super) actor: Option<Uuid>,
+    pub(super) category: &'a str,
+    pub(super) case_reference: &'a str,
+    pub(super) subject_type: &'a str,
+    pub(super) subject_id: Uuid,
+    pub(super) targets: &'a Value,
+    pub(super) affected: &'a Value,
+    pub(super) replay_of: Uuid,
+}
+
+pub(super) async fn insert_replay(
+    connection: &mut PgConnection,
+    replay: &NewReplay<'_>,
+) -> Result<(), sqlx::Error> {
+    sqlx::query(
+        "INSERT INTO redactions
+             (id, actor_id, category, case_reference, subject_type, subject_id, targets,
+              affected, replay_of, created_at)
+         VALUES ($1, $2, $3, $4, $9, $5, $6, $7, $8,
+                 GREATEST(
+                     clock_timestamp(),
+                     COALESCE(
+                         (SELECT max(created_at) + interval '1 microsecond'
+                          FROM redactions
+                          WHERE subject_type = $9 AND subject_id = $5),
+                         '-infinity'::timestamptz)
+                 ))",
+    )
+    .bind(replay.id)
+    .bind(replay.actor)
+    .bind(replay.category)
+    .bind(replay.case_reference)
+    .bind(replay.subject_id)
+    .bind(replay.targets)
+    .bind(replay.affected)
+    .bind(replay.replay_of)
+    .bind(replay.subject_type)
+    .execute(&mut *connection)
+    .await?;
+    sqlx::query("SELECT set_config('rhemon.redaction_id', $1, true)")
+        .bind(replay.id.to_string())
+        .execute(connection)
+        .await?;
+    Ok(())
 }

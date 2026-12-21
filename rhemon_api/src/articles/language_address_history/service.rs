@@ -64,8 +64,8 @@ pub enum LanguageAddressEvent {
 pub struct LanguageAddressChange {
     pub id: LanguageAddressChangeId,
     pub event: LanguageAddressEvent,
-    pub actor_id: IdentityId,
-    pub actor_username: String,
+    pub actor_id: Option<IdentityId>,
+    pub actor_username: Option<String>,
     pub created_at: String,
 }
 

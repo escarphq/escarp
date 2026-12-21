@@ -46,6 +46,7 @@ use rhemon_api::{
         delete_retired_blobs, process_next_media, retire_unreferenced_blobs,
     },
     permissions::grant_administrator,
+    redactions::RedactionRegister,
     state::AppState,
 };
 use s3s::{auth::SimpleAuth, service::S3ServiceBuilder};
@@ -217,6 +218,7 @@ struct TestApp {
     pool: PgPool,
     media: Arc<MediaState>,
     backend: Backend,
+    _register_directory: tempfile::TempDir,
 }
 
 impl TestApp {
@@ -226,12 +228,19 @@ impl TestApp {
 
     fn with_config(pool: PgPool, backend: Backend, config: &MediaConfig) -> Self {
         let media = Arc::new(MediaState::new(backend.storage.clone(), config));
-        let router = build_router(app_state(pool.clone()).with_media(Arc::clone(&media)));
+        let register_directory = tempfile::tempdir().unwrap();
+        let register = RedactionRegister::local(register_directory.path(), VALIDITY).unwrap();
+        let router = build_router(
+            app_state(pool.clone())
+                .with_media(Arc::clone(&media))
+                .with_redaction_register(Arc::new(register)),
+        );
         Self {
             router,
             pool,
             media,
             backend,
+            _register_directory: register_directory,
         }
     }
 

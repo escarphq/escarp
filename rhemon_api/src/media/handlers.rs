@@ -444,7 +444,15 @@ async fn remove_media(
             "request body must be a JSON object with a reason: copyright, illegal, privacy or other",
         )
     })?;
+    let Some(register) = &state.redaction_register else {
+        return Err(crate::redactions::register_unavailable());
+    };
     service::remove_media(&state.db, session.user_id, id, request.reason).await?;
+    if let Err(error) =
+        crate::redactions::deliver_entries(&state.db, register, &[id.as_uuid()]).await
+    {
+        tracing::error!(%error, media_id = %id.as_uuid(), "takedown register delivery failed");
+    }
     Ok(StatusCode::NO_CONTENT)
 }
 

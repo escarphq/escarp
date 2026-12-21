@@ -43,8 +43,8 @@ pub(super) struct AddressChangeRow {
     pub(super) slug: Option<String>,
     pub(super) reason: Option<String>,
     pub(super) reason_redacted: bool,
-    pub(super) actor_id: IdentityId,
-    pub(super) actor_username: String,
+    pub(super) actor_id: Option<IdentityId>,
+    pub(super) actor_username: Option<String>,
     pub(super) created_at: String,
 }
 
@@ -213,7 +213,7 @@ pub(super) async fn list_address_changes(
                 to_char(article_address_changes.created_at AT TIME ZONE 'UTC',
                         'YYYY-MM-DD\"T\"HH24:MI:SS\"Z\"') AS created_at
          FROM article_address_changes
-         JOIN identities ON identities.id = article_address_changes.actor_id
+         LEFT JOIN identities ON identities.id = article_address_changes.actor_id
          JOIN article_addresses AS previous_address
              ON previous_address.article_id = article_address_changes.article_id
             AND previous_address.language = article_address_changes.previous_language

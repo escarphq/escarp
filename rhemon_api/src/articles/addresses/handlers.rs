@@ -79,7 +79,7 @@ struct AddressChangeResponse<'a> {
     slug: Option<&'a str>,
     reason: Option<&'a str>,
     reason_redacted: bool,
-    changed_by: AuthorResponse<'a>,
+    changed_by: Option<AuthorResponse<'a>>,
     created_at: &'a str,
 }
 
@@ -95,10 +95,10 @@ impl<'a> From<&'a ArticleAddressChange> for AddressChangeResponse<'a> {
             slug: change.slug.as_deref(),
             reason: change.reason.as_deref(),
             reason_redacted: change.reason_redacted,
-            changed_by: AuthorResponse {
-                id: change.actor_id,
-                username: &change.actor_username,
-            },
+            changed_by: change
+                .actor_id
+                .zip(change.actor_username.as_deref())
+                .map(|(id, username)| AuthorResponse { id, username }),
             created_at: &change.created_at,
         }
     }

@@ -32,6 +32,7 @@ use rhemon_api::{
     },
     media::{MediaState, MediaStorage, process_next_media},
     permissions::grant_administrator,
+    redactions::RedactionRegister,
     state::AppState,
 };
 use serde_json::{Value, json};
@@ -173,6 +174,7 @@ struct TestApp {
     pool: PgPool,
     media: Option<Arc<MediaState>>,
     _storage: Option<TempDir>,
+    _register_directory: Option<TempDir>,
 }
 
 impl TestApp {
@@ -200,6 +202,7 @@ impl TestApp {
             pool,
             media: None,
             _storage: None,
+            _register_directory: None,
         }
     }
 
@@ -209,12 +212,21 @@ impl TestApp {
             MediaStorage::local(storage.path()).unwrap(),
             &MediaConfig::default(),
         ));
-        let state = Self::state(&pool).with_media(Arc::clone(&media));
+        let register_directory = TempDir::new().unwrap();
+        let register = RedactionRegister::local(
+            register_directory.path(),
+            std::time::Duration::from_secs(3600),
+        )
+        .unwrap();
+        let state = Self::state(&pool)
+            .with_media(Arc::clone(&media))
+            .with_redaction_register(Arc::new(register));
         Self {
             router: build_router(state),
             pool,
             media: Some(media),
             _storage: Some(storage),
+            _register_directory: Some(register_directory),
         }
     }
 

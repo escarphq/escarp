@@ -135,7 +135,7 @@ fn uuids_of(value: &Value, key: &str) -> Vec<Uuid> {
         .collect()
 }
 
-async fn find_open_copies(
+pub(super) async fn find_open_copies(
     connection: &mut PgConnection,
     article: Uuid,
     retired: &Value,
@@ -526,7 +526,7 @@ fn mapping_value(mapping: &IdMapping) -> Value {
     )
 }
 
-async fn load_head(
+pub(super) async fn load_head(
     connection: &mut PgConnection,
     reads: &DocumentReads,
     plan: &Plan,
@@ -622,7 +622,7 @@ fn encode(document: &Document) -> Result<String, RedactionError> {
     serde_json::to_string(document).map_err(|error| RedactionError::Verification(error.to_string()))
 }
 
-async fn remap_head(
+pub(super) async fn remap_head(
     connection: &mut PgConnection,
     reads: &DocumentReads,
     info: &repository::RevisionInfo,

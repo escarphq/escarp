@@ -1,6 +1,6 @@
 CREATE TABLE redactions (
     id UUID PRIMARY KEY,
-    actor_id UUID NOT NULL,
+    actor_id UUID,
     category TEXT NOT NULL,
     case_reference TEXT NOT NULL,
     subject_type TEXT NOT NULL,
@@ -15,7 +15,8 @@ CREATE TABLE redactions (
         CHECK (case_reference ~ '^[A-Za-z0-9._-]{1,100}$'),
     CONSTRAINT redactions_subject_type_check
         CHECK (subject_type IN ('article', 'profile')),
-    CONSTRAINT redactions_replay_check CHECK (replay_of IS NULL OR replay_of <> id)
+    CONSTRAINT redactions_replay_check CHECK (replay_of IS NULL OR replay_of <> id),
+    CONSTRAINT redactions_actor_check CHECK (actor_id IS NOT NULL OR replay_of IS NOT NULL)
 );
 
 CREATE INDEX redactions_subject_idx ON redactions (subject_type, subject_id);
@@ -53,12 +54,13 @@ CREATE TABLE redaction_markers (
 CREATE INDEX redaction_markers_redaction_idx ON redaction_markers (redaction_id);
 
 CREATE TABLE redaction_register_outbox (
-    entry_id UUID PRIMARY KEY,
+    entry_id UUID NOT NULL,
     kind TEXT NOT NULL,
     attempts INTEGER NOT NULL DEFAULT 0,
     available_at TIMESTAMPTZ NOT NULL DEFAULT now(),
     written_at TIMESTAMPTZ,
     created_at TIMESTAMPTZ NOT NULL DEFAULT now(),
+    PRIMARY KEY (kind, entry_id),
     CONSTRAINT redaction_register_outbox_kind_check
         CHECK (kind IN ('redaction', 'media_removal'))
 );
@@ -315,6 +317,9 @@ ALTER TABLE article_addresses
     ADD CONSTRAINT article_addresses_id_key UNIQUE (id);
 
 ALTER TABLE article_address_changes
+    ALTER COLUMN actor_id DROP NOT NULL,
+    ADD CONSTRAINT article_address_changes_actor_check
+        CHECK (actor_id IS NOT NULL OR reason = 'Removed for legal reasons'),
     ADD COLUMN reason_redacted BOOLEAN NOT NULL DEFAULT false,
     DROP CONSTRAINT article_address_changes_reason_check,
     ADD CONSTRAINT article_address_changes_reason_check

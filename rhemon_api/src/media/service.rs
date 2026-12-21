@@ -515,6 +515,39 @@ pub(crate) async fn remove_media_in_transaction(
     Ok(true)
 }
 
+pub(crate) async fn replay_media_removal(
+    connection: &mut PgConnection,
+    actor: Option<IdentityId>,
+    id: MediaId,
+    reason: RemovalReason,
+    removed_at: &str,
+) -> Result<bool, sqlx::Error> {
+    let Some((owner, status)) = repository::lock_media_owner(connection, id).await? else {
+        return Ok(false);
+    };
+    if MediaStatus::parse(&status) == Some(MediaStatus::Removed) {
+        return Ok(false);
+    }
+    repository::mark_removed_by_replay(connection, id, reason, removed_at).await?;
+    record_audit_event(
+        connection,
+        AuditEvent {
+            actor,
+            action: "media.removed",
+            target_type: "media",
+            target_id: id.as_uuid(),
+            details: json!({
+                "reason": reason.as_str(),
+                "owner_id": owner,
+                "replay_of": id.as_uuid(),
+                "source": "command_line",
+            }),
+        },
+    )
+    .await?;
+    Ok(true)
+}
+
 pub(crate) fn referenced_media(document: &Document) -> Vec<Uuid> {
     document
         .nodes()

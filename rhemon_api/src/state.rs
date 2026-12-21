@@ -16,6 +16,7 @@ use crate::{
     drafts::DraftState,
     mail::Mailer,
     media::MediaState,
+    redactions::RedactionRegister,
     reports::ReportState,
     request_bodies::RequestBodies,
 };
@@ -33,6 +34,7 @@ pub struct AppState {
     pub(crate) media: Option<Arc<MediaState>>,
     pub(crate) search: Arc<SearchState>,
     pub(crate) reports: Arc<ReportState>,
+    pub(crate) redaction_register: Option<Arc<RedactionRegister>>,
 }
 
 impl AppState {
@@ -62,6 +64,7 @@ impl AppState {
             trusted_proxies: Arc::new(trusted_proxies),
             media: None,
             search: Arc::new(SearchState::default()),
+            redaction_register: None,
             reports: Arc::new(ReportState::new(
                 &ReportConfig::default(),
                 AllowedOrigin::of_url(&email_verification.public_app_url),
@@ -86,6 +89,11 @@ impl AppState {
 
     pub fn with_reports(mut self, reports: &ReportConfig) -> Self {
         self.reports = Arc::new(ReportState::new(reports, self.reports.origin()));
+        self
+    }
+
+    pub fn with_redaction_register(mut self, register: Arc<RedactionRegister>) -> Self {
+        self.redaction_register = Some(register);
         self
     }
 

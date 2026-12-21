@@ -16,6 +16,11 @@ use rhemon_api::{
     mail::{Mailer, MailerSetupError},
     media::{self, MediaState, MediaStorage, StorageSetupError},
     permissions::{GrantAdministratorError, grant_administrator},
+    redactions::{
+        CaseCheckError, InitRegisterError, RedactionRegister, RegisterCheckError,
+        RegisterSetupError, ReplayError, check_redaction_case, check_redaction_register,
+        init_redaction_register, reapply_redactions, run_redaction_register_delivery,
+    },
     server,
     state::AppState,
     telemetry,
@@ -23,14 +28,18 @@ use rhemon_api::{
 use sqlx::migrate::MigrateError;
 use tokio::net::TcpListener;
 
-const USAGE: &str =
-    "usage: rhemon_api [migrate | grant-administrator <username> | rebuild-search-index]";
+const USAGE: &str = "usage: rhemon_api [migrate | grant-administrator <username> | \
+    rebuild-search-index | init-redaction-register [--actor <username>] | \
+    reapply-redactions [--actor <username>] | check-redaction-case <case_reference>]";
 
 enum Command {
     Serve,
     Migrate,
     GrantAdministrator { username: String },
     RebuildSearchIndex,
+    InitRedactionRegister { actor: Option<String> },
+    ReapplyRedactions { actor: Option<String> },
+    CheckRedactionCase { case_reference: String },
 }
 
 impl Command {
@@ -44,6 +53,27 @@ impl Command {
             }
             [command] if command == "migrate" => Some(Self::Migrate),
             [command] if command == "rebuild-search-index" => Some(Self::RebuildSearchIndex),
+            [command] if command == "init-redaction-register" => {
+                Some(Self::InitRedactionRegister { actor: None })
+            }
+            [command, flag, actor] if command == "init-redaction-register" && flag == "--actor" => {
+                Some(Self::InitRedactionRegister {
+                    actor: Some(actor.clone()),
+                })
+            }
+            [command] if command == "reapply-redactions" => {
+                Some(Self::ReapplyRedactions { actor: None })
+            }
+            [command, flag, actor] if command == "reapply-redactions" && flag == "--actor" => {
+                Some(Self::ReapplyRedactions {
+                    actor: Some(actor.clone()),
+                })
+            }
+            [command, case_reference] if command == "check-redaction-case" => {
+                Some(Self::CheckRedactionCase {
+                    case_reference: case_reference.clone(),
+                })
+            }
             _ => None,
         }
     }
@@ -84,6 +114,15 @@ async fn main() -> ExitCode {
             run_grant_administrator(config, &username).await
         }
         Command::RebuildSearchIndex => run_rebuild_search_index(config).await,
+        Command::InitRedactionRegister { actor } => {
+            run_init_redaction_register(config, actor.as_deref()).await
+        }
+        Command::ReapplyRedactions { actor } => {
+            run_reapply_redactions(config, actor.as_deref()).await
+        }
+        Command::CheckRedactionCase { case_reference } => {
+            run_check_redaction_case(config, &case_reference).await
+        }
     };
     match result {
         Ok(()) => ExitCode::SUCCESS,
@@ -126,6 +165,18 @@ enum StartupError {
     Search(#[source] SearchEngineSetupError),
     #[error("failed to request a new search index: {0}")]
     RebuildSearchIndex(#[source] SearchIndexingError),
+    #[error("failed to set up the takedown register: {0}")]
+    RedactionRegister(#[source] RegisterSetupError),
+    #[error("{0}")]
+    RedactionRegisterCheck(#[source] RegisterCheckError),
+    #[error("failed to initialize the takedown register: {0}")]
+    InitRedactionRegister(#[source] InitRegisterError),
+    #[error("failed to reapply redactions: {0}")]
+    ReapplyRedactions(#[source] ReplayError),
+    #[error("failed to check the redaction case: {0}")]
+    CheckRedactionCase(#[source] CaseCheckError),
+    #[error("RHEMON_REDACTION_REGISTER_STORAGE must be set for this command")]
+    RedactionRegisterRequired,
     #[error("failed to bind listener: {0}")]
     Bind(#[source] io::Error),
     #[error("failed to grant the administrator role: {0}")]
@@ -254,10 +305,76 @@ async fn run_rebuild_search_index(config: Config) -> Result<(), StartupError> {
     Ok(())
 }
 
+fn build_register(config: &Config) -> Result<Option<Arc<RedactionRegister>>, StartupError> {
+    config
+        .redaction_register
+        .as_ref()
+        .map(|register| RedactionRegister::from_config(register).map(Arc::new))
+        .transpose()
+        .map_err(StartupError::RedactionRegister)
+}
+
+async fn run_init_redaction_register(
+    config: Config,
+    actor: Option<&str>,
+) -> Result<(), StartupError> {
+    let register = build_register(&config)?;
+    let db = connect(&config).await?;
+    let result = init_redaction_register(&db, register.as_deref(), actor).await;
+    db.close().await;
+    let register_id = result.map_err(StartupError::InitRedactionRegister)?;
+    println!("takedown register {register_id} initialized");
+    Ok(())
+}
+
+async fn run_reapply_redactions(config: Config, actor: Option<&str>) -> Result<(), StartupError> {
+    let register = build_register(&config)?.ok_or(StartupError::RedactionRegisterRequired)?;
+    let owner_url = config
+        .database
+        .migration_url()
+        .map_err(StartupError::Configuration)?;
+    let owner = database::connect_url(&config.database, owner_url)
+        .await
+        .map_err(StartupError::DatabaseConnection)?;
+    let migrated = migrate_and_grant(&owner, config.database.runtime_role.as_deref()).await;
+    owner.close().await;
+    migrated?;
+    let db = connect(&config).await?;
+    let reads = DocumentReads::new(config.document_reads.memory_bytes);
+    let result = reapply_redactions(&db, &register, &reads, actor).await;
+    db.close().await;
+    let report = result.map_err(StartupError::ReapplyRedactions)?;
+    print!("{report}");
+    Ok(())
+}
+
+async fn run_check_redaction_case(
+    config: Config,
+    case_reference: &str,
+) -> Result<(), StartupError> {
+    let db = connect(&config).await?;
+    let result = check_redaction_case(&db, case_reference).await;
+    db.close().await;
+    let report = result.map_err(StartupError::CheckRedactionCase)?;
+    print!("{report}");
+    Ok(())
+}
+
 async fn run(config: Config) -> Result<(), StartupError> {
     let media_storage =
         MediaStorage::from_config(&config.media_storage).map_err(StartupError::MediaStorage)?;
+    let redaction_register = build_register(&config)?;
     let db = connect(&config).await?;
+    if let Err(error) = check_redaction_register(
+        &db,
+        redaction_register.as_deref(),
+        config.database.local_development,
+    )
+    .await
+    {
+        db.close().await;
+        return Err(StartupError::RedactionRegisterCheck(error));
+    }
 
     let mailer = Mailer::from_config(&config.mail).map_err(StartupError::Mail)?;
     if mailer.is_none() {
@@ -295,6 +412,13 @@ async fn run(config: Config) -> Result<(), StartupError> {
 
     let draft_cleanup = tokio::spawn(drafts::run_draft_cleanup(db.clone()));
 
+    let register_delivery = redaction_register.as_ref().map(|register| {
+        tokio::spawn(run_redaction_register_delivery(
+            db.clone(),
+            Arc::clone(register),
+        ))
+    });
+
     if config.reports.encryption_key.is_none() {
         tracing::warn!("the report form is disabled; RHEMON_REPORT_ENCRYPTION_KEY is not set");
     }
@@ -326,6 +450,10 @@ async fn run(config: Config) -> Result<(), StartupError> {
     .with_media(media_state)
     .with_search(search)
     .with_reports(&config.reports);
+    let state = match redaction_register {
+        Some(register) => state.with_redaction_register(register),
+        None => state,
+    };
     let router = app::build_router(state);
     server::serve(listener, router, shutdown_signal()).await;
 
@@ -336,6 +464,9 @@ async fn run(config: Config) -> Result<(), StartupError> {
     media_cleanup.abort();
     draft_cleanup.abort();
     search_indexing.abort();
+    if let Some(delivery) = register_delivery {
+        delivery.abort();
+    }
     db.close().await;
     Ok(())
 }
@@ -396,5 +527,26 @@ mod tests {
         assert!(Command::parse(&arguments(&["grant-administrator"])).is_none());
         assert!(Command::parse(&arguments(&["grant-administrator", "alice", "bob"])).is_none());
         assert!(Command::parse(&arguments(&["serve"])).is_none());
+        assert!(matches!(
+            Command::parse(&arguments(&["init-redaction-register", "--actor", "ops"])),
+            Some(Command::InitRedactionRegister { actor: Some(actor) }) if actor == "ops"
+        ));
+        assert!(matches!(
+            Command::parse(&arguments(&["reapply-redactions", "--actor", "ops"])),
+            Some(Command::ReapplyRedactions { actor: Some(actor) }) if actor == "ops"
+        ));
+        assert!(matches!(
+            Command::parse(&arguments(&["init-redaction-register"])),
+            Some(Command::InitRedactionRegister { actor: None })
+        ));
+        assert!(matches!(
+            Command::parse(&arguments(&["reapply-redactions"])),
+            Some(Command::ReapplyRedactions { actor: None })
+        ));
+        assert!(matches!(
+            Command::parse(&arguments(&["check-redaction-case", "T-1"])),
+            Some(Command::CheckRedactionCase { case_reference }) if case_reference == "T-1"
+        ));
+        assert!(Command::parse(&arguments(&["reapply-redactions", "ops"])).is_none());
     }
 }

@@ -45,13 +45,12 @@ pub(in crate::redactions) enum ProfileOutcome {
     Replayed(Box<ProfileExecutionResponse>),
 }
 
-struct LoadedDocument<'a> {
-    document: Document,
+pub(super) struct LoadedDocument<'a> {
+    pub(super) document: Document,
     _permit: DocumentReadPermit<'a>,
 }
 
 struct ProfilePlan<'a> {
-    identity: IdentityId,
     stored: Option<StoredDocument>,
     loaded: Option<LoadedDocument<'a>>,
     targets: ProfileTargets,
@@ -64,9 +63,17 @@ struct ProfilePlan<'a> {
     digest: String,
 }
 
-struct AppliedProfile {
-    drafts: usize,
-    marker_owners: BTreeSet<Id>,
+pub(super) struct Application<'a> {
+    pub(super) identity: IdentityId,
+    pub(super) stored_revision: Option<Uuid>,
+    pub(super) targets: &'a ProfileTargets,
+    pub(super) retired: &'a BTreeSet<Id>,
+    pub(super) mapping: &'a IdMapping,
+}
+
+pub(super) struct AppliedProfile {
+    pub(super) drafts: usize,
+    pub(super) marker_owners: BTreeSet<Id>,
 }
 
 pub(in crate::redactions) async fn redact_profile(
@@ -147,11 +154,11 @@ async fn replay(
     Ok(ProfileOutcome::Replayed(Box::new(response)))
 }
 
-fn retired_value(ids: impl Iterator<Item = String>) -> Value {
+pub(super) fn retired_value(ids: impl Iterator<Item = String>) -> Value {
     Value::Object(ids.map(|id| (id, Value::Bool(true))).collect())
 }
 
-async fn find_open_copies(
+pub(super) async fn find_open_copies(
     connection: &mut PgConnection,
     identity: IdentityId,
     retired: &Value,
@@ -169,7 +176,7 @@ async fn find_open_copies(
     })
 }
 
-async fn load_document<'a>(
+pub(super) async fn load_document<'a>(
     connection: &mut PgConnection,
     reads: &'a DocumentReads,
     identity: IdentityId,
@@ -248,7 +255,6 @@ async fn compute_plan<'a>(
     let mapping = IdMapping::fresh_for(retired.iter().copied());
     let digest = plan_digest(identity, stored.as_ref(), targets, &retired);
     Ok(ProfilePlan {
-        identity,
         stored,
         loaded,
         targets: targets.clone(),
@@ -400,8 +406,23 @@ async fn execute(
         &retired_uuids,
     )
     .await?;
-    let applied =
-        apply_profile_redaction(&mut transaction, reads, request.id, &plan, &holding).await?;
+    let application = Application {
+        identity,
+        stored_revision: plan.stored.as_ref().map(|stored| stored.revision_id),
+        targets: &plan.targets,
+        retired: &plan.retired,
+        mapping: &plan.mapping,
+    };
+    let redacted = redact_loaded_document(&plan)?;
+    let applied = apply_profile_redaction(
+        &mut transaction,
+        reads,
+        request.id,
+        &application,
+        redacted,
+        &holding,
+    )
+    .await?;
     let markers: Vec<Uuid> = applied
         .marker_owners
         .iter()
@@ -466,42 +487,48 @@ async fn execute(
     )))
 }
 
-async fn apply_profile_redaction(
+fn redact_loaded_document(plan: &ProfilePlan<'_>) -> Result<Option<Document>, RedactionError> {
+    let Some(loaded) = &plan.loaded else {
+        return Ok(None);
+    };
+    let targets = if plan.everything {
+        RedactionTargets::Everything
+    } else {
+        RedactionTargets::Elements(
+            loaded
+                .document
+                .positional_ids()
+                .intersection(&plan.retired)
+                .copied()
+                .collect(),
+        )
+    };
+    redact(&loaded.document, &targets, &plan.mapping)
+        .map(Some)
+        .map_err(map_redact_error)
+}
+
+pub(super) async fn apply_profile_redaction(
     connection: &mut PgConnection,
     reads: &DocumentReads,
     redaction: Uuid,
-    plan: &ProfilePlan<'_>,
+    application: &Application<'_>,
+    redacted_document: Option<Document>,
     holding: &[DraftId],
 ) -> Result<AppliedProfile, RedactionError> {
-    let identity = plan.identity;
+    let identity = application.identity;
     let mut marker_owners = BTreeSet::new();
-    let mut redacted_document = None;
-    if let Some(stored) = &plan.stored {
+    if let Some(old_revision) = application.stored_revision {
         let media = find_profile_document_media(connection, identity).await?;
         lock_media(connection, &media).await?;
         let mut encoded = None;
-        if let Some(loaded) = &plan.loaded {
-            let targets = if plan.everything {
-                RedactionTargets::Everything
-            } else {
-                RedactionTargets::Elements(
-                    loaded
-                        .document
-                        .positional_ids()
-                        .intersection(&plan.retired)
-                        .copied()
-                        .collect(),
-                )
-            };
-            let redacted =
-                redact(&loaded.document, &targets, &plan.mapping).map_err(map_redact_error)?;
-            marker_owners.extend(plan.mapping.pairs().map(|(_, fresh)| fresh));
+        if let Some(redacted) = &redacted_document {
+            marker_owners.extend(application.mapping.pairs().map(|(_, fresh)| fresh));
             marker_owners.extend(redacted.marker_owners());
             encoded = Some(
-                serde_json::to_string(&redacted)
+                serde_json::to_string(redacted)
                     .map_err(|error| RedactionError::Verification(error.to_string()))?,
             );
-            redacted_document = Some(redacted);
         }
         let new_revision = Uuid::now_v7();
         repository::rotate_document(
@@ -509,7 +536,7 @@ async fn apply_profile_redaction(
             identity,
             new_revision,
             encoded.as_deref(),
-            plan.targets.withdraw_document,
+            application.targets.withdraw_document,
         )
         .await?;
         if let Some(redacted) = &redacted_document {
@@ -520,11 +547,11 @@ async fn apply_profile_redaction(
             )
             .await?;
         }
-        if plan.targets.withdraw_document {
+        if application.targets.withdraw_document {
             let remaining = find_profile_document_media(connection, identity).await?;
             unpublish_unused_media(connection, &remaining).await?;
         }
-        repository::move_draft_base(connection, identity, stored.revision_id, new_revision).await?;
+        repository::move_draft_base(connection, identity, old_revision, new_revision).await?;
     }
     let mut drafts = 0;
     if let Some(head) = &redacted_document
@@ -532,8 +559,8 @@ async fn apply_profile_redaction(
     {
         let context = DraftRewriteContext {
             head,
-            retired: &plan.retired,
-            mapping: &plan.mapping,
+            retired: application.retired,
+            mapping: application.mapping,
         };
         let report = rewrite_drafts_for_redaction(
             connection,
@@ -554,8 +581,8 @@ async fn apply_profile_redaction(
     repository::reset_profile(
         connection,
         identity,
-        plan.targets.biography,
-        plan.targets.display_name,
+        application.targets.biography,
+        application.targets.display_name,
     )
     .await?;
     Ok(AppliedProfile {

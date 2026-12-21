@@ -112,6 +112,12 @@ pub enum RemovalReason {
 }
 
 impl RemovalReason {
+    pub(crate) fn parse(value: &str) -> Option<Self> {
+        [Self::Copyright, Self::Illegal, Self::Privacy, Self::Other]
+            .into_iter()
+            .find(|reason| reason.as_str() == value)
+    }
+
     pub fn as_str(self) -> &'static str {
         match self {
             Self::Copyright => "copyright",
