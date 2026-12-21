@@ -1,0 +1,929 @@
+{
+	"slug": "visual-expression",
+	"status": "draft",
+	"updated_at": "2026-12-21T00:00:00Z",
+	"document": {
+		"nodes": {
+			"01a296ae-bbbf-773a-a977-4e16f3aa7f2c": {
+				"children": [
+					"01a296ae-bbbf-773a-a977-4e17894c1ea9",
+					"01a296ae-bbbf-773a-a977-4e18867aea98",
+					"01a296ae-bbbf-773a-a977-4e1d6fb0aa0b",
+					"01a296ae-bbbf-773a-a977-4e279bf1df54",
+					"01a296ae-bbbf-773a-a977-4e308fcc3aa7",
+					"01a296ae-bbbf-773a-a977-4e358e2083f5",
+					"01a296ae-bbbf-773a-a977-4e3bc9703d7f",
+					"01a296ae-bbbf-773a-a977-4e3f5db5ffe2",
+					"01a296ae-bbbf-773a-a977-4e486827fc37",
+					"01a296ae-bbbf-773a-a977-4e5627084ad0",
+					"01a296ae-bbbf-773a-a977-4e5c114c2ea8"
+				],
+				"type": "article"
+			},
+			"01a296ae-bbbf-773a-a977-4e17894c1ea9": {
+				"content": [
+					{
+						"text": "Visuelle Gestaltung und redaktionelle Freiheit",
+						"type": "text"
+					}
+				],
+				"type": "heading"
+			},
+			"01a296ae-bbbf-773a-a977-4e18867aea98": {
+				"blocks": [
+					{
+						"content": [
+							{
+								"text": "Artikel dürfen so eigenständig aussehen wie ihre Themen. Diese Richtlinien schützen Lesende und Themen, nicht ein einheitliches Aussehen.",
+								"type": "text"
+							}
+						],
+						"id": "01a296ae-bbbf-773a-a977-4e19ba00f4a2",
+						"type": "paragraph"
+					},
+					{
+						"content": [
+							{
+								"text": "Kreative Freiheit ist der Normalfall. Respekt vor dem Thema ist grundlegend. Rhemon bestimmt nicht, wie dein Artikel aussieht: Er kann ruhig oder laut sein, symmetrisch oder wild, schlicht oder eine kleine Ausstellung. Diese Richtlinien schützen Lesende und Themen, sie sollen Artikel nicht gleich aussehen lassen. Wir greifen nur bei konkreten Problemen ein: bei einer Darstellung, die irreführend, respektlos, unlesbar oder manipulativ ist oder gegen das Gesetz verstößt. Nie aus Geschmacksgründen.",
+								"type": "text"
+							}
+						],
+						"id": "01a296ae-bbbf-773a-a977-4e1ac9c7c63f",
+						"type": "paragraph"
+					},
+					{
+						"content": [
+							{
+								"text": "Experimentelle Gestaltung, ungewöhnliche Typografie, eigene Farben, asymmetrische Layouts und eigenwillige visuelle Konzepte sind ausdrücklich willkommen. Das gilt für jede Art von Text: Ein sachlicher Artikel, ein Essay, eine kuratierte Ausstellung oder ein Stück Fiktion kann jeweils seine eigene Form finden.",
+								"type": "text"
+							}
+						],
+						"id": "01a296ae-bbbf-773a-a977-4e1b09cab290",
+						"type": "paragraph"
+					},
+					{
+						"content": [
+							{
+								"text": "Die Kennzeichnungen ",
+								"type": "text"
+							},
+							{
+								"text": "Verbindlich",
+								"type": "text",
+								"marks": [
+									{
+										"type": "emphasis"
+									}
+								]
+							},
+							{
+								"text": ", ",
+								"type": "text"
+							},
+							{
+								"text": "Empfohlen",
+								"type": "text",
+								"marks": [
+									{
+										"type": "emphasis"
+									}
+								]
+							},
+							{
+								"text": " und ",
+								"type": "text"
+							},
+							{
+								"text": "Optional",
+								"type": "text",
+								"marks": [
+									{
+										"type": "emphasis"
+									}
+								]
+							},
+							{
+								"text": " werden auf der Seite Redaktionelle Philosophie unter Richtlinien erklärt.",
+								"type": "text"
+							}
+						],
+						"id": "01a296ae-bbbf-773a-a977-4e1c781289b7",
+						"type": "paragraph"
+					}
+				],
+				"type": "text"
+			},
+			"01a296ae-bbbf-773a-a977-4e1d6fb0aa0b": {
+				"children": [
+					"01a296ae-bbbf-773a-a977-4e1e2af3a00c",
+					"01a296ae-bbbf-773a-a977-4e1fef1c6507"
+				],
+				"type": "section"
+			},
+			"01a296ae-bbbf-773a-a977-4e1e2af3a00c": {
+				"content": [
+					{
+						"text": "Individuelle Gestaltung ist willkommen",
+						"type": "text"
+					}
+				],
+				"type": "heading"
+			},
+			"01a296ae-bbbf-773a-a977-4e1fef1c6507": {
+				"blocks": [
+					{
+						"content": [
+							{
+								"text": "Gib deinem Artikel sein eigenes Aussehen. Ein einheitliches Layout ist nicht verlangt und wird nicht erwartet. Willkommen sind unter anderem:",
+								"type": "text"
+							}
+						],
+						"id": "01a296ae-bbbf-773a-a977-4e202f8ece52",
+						"type": "paragraph"
+					},
+					{
+						"id": "01a296ae-bbbf-773a-a977-4e21a1f7bd0a",
+						"items": [
+							{
+								"content": [
+									{
+										"text": "experimentelle redaktionelle Layouts und magazinartige Seiten;",
+										"type": "text"
+									}
+								],
+								"id": "01a296ae-bbbf-773a-a977-4e22a0d29e0b"
+							},
+							{
+								"content": [
+									{
+										"text": "asymmetrische Anordnungen von Bildern und Text;",
+										"type": "text"
+									}
+								],
+								"id": "01a296ae-bbbf-773a-a977-4e23c7cabb70"
+							},
+							{
+								"content": [
+									{
+										"text": "große Bildkompositionen;",
+										"type": "text"
+									}
+								],
+								"id": "01a296ae-bbbf-773a-a977-4e2425420c90"
+							},
+							{
+								"content": [
+									{
+										"text": "digitale Ausstellungen und ungewöhnliche Wege, Informationen zu präsentieren;",
+										"type": "text"
+									}
+								],
+								"id": "01a296ae-bbbf-773a-a977-4e2554e62fdb"
+							},
+							{
+								"content": [
+									{
+										"text": "eine eigene visuelle Identität pro Artikel.",
+										"type": "text"
+									}
+								],
+								"id": "01a296ae-bbbf-773a-a977-4e26d876bf65"
+							}
+						],
+						"ordered": false,
+						"type": "list"
+					}
+				],
+				"type": "text"
+			},
+			"01a296ae-bbbf-773a-a977-4e279bf1df54": {
+				"children": [
+					"01a296ae-bbbf-773a-a977-4e2879c62420",
+					"01a296ae-bbbf-773a-a977-4e29cd847a9f"
+				],
+				"type": "section"
+			},
+			"01a296ae-bbbf-773a-a977-4e2879c62420": {
+				"content": [
+					{
+						"text": "Gestaltung passend zum Inhalt",
+						"type": "text"
+					}
+				],
+				"type": "heading"
+			},
+			"01a296ae-bbbf-773a-a977-4e29cd847a9f": {
+				"blocks": [
+					{
+						"content": [
+							{
+								"text": "Empfohlen.",
+								"type": "text",
+								"marks": [
+									{
+										"type": "emphasis"
+									}
+								]
+							},
+							{
+								"text": " Lass die Gestaltung zum Thema passen. Das sind Beispiele zur Anregung, keine Kategorien, an die du dich halten musst, und keine Checkliste.",
+								"type": "text"
+							}
+						],
+						"id": "01a296ae-bbbf-773a-a977-4e2a0cbb6875",
+						"type": "paragraph"
+					},
+					{
+						"id": "01a296ae-bbbf-773a-a977-4e2b0478c6a5",
+						"items": [
+							{
+								"content": [
+									{
+										"text": "Ein Maler, eine Band oder ein Indie-Spiel darf ausdrucksstark sein: kühne Bilder, ungewöhnliche Komposition, eine eigene Atmosphäre.",
+										"type": "text"
+									}
+								],
+								"id": "01a296ae-bbbf-773a-a977-4e2c2bcd4254"
+							},
+							{
+								"content": [
+									{
+										"text": "Ein ernstes historisches oder gesellschaftliches Thema wie ein Krieg, ein Völkermord, eine Katastrophe, Missbrauch, Krankheit oder ein Todesfall verlangt Würde: eine klare sachliche Hierarchie, keine verharmlosende Animation, keine unnötige Dramatisierung und Sorgfalt bei historischen Bildern.",
+										"type": "text"
+									}
+								],
+								"id": "01a296ae-bbbf-773a-a977-4e2d219dd78a"
+							},
+							{
+								"content": [
+									{
+										"text": "Wissenschaft und Technik profitieren oft von Diagrammen und strukturierten Informationen.",
+										"type": "text"
+									}
+								],
+								"id": "01a296ae-bbbf-773a-a977-4e2ec5cd6393"
+							}
+						],
+						"ordered": false,
+						"type": "list"
+					},
+					{
+						"content": [
+							{
+								"text": "Ein lokales Jazztrio und ein berühmter Physiker können beide eine eigenständige Seite haben. Wenn du unsicher bist, frag dich, ob sich die Gestaltung für die Menschen richtig anfühlen würde, um die es im Artikel geht.",
+								"type": "text"
+							}
+						],
+						"id": "01a296ae-bbbf-773a-a977-4e2f7cdfadf8",
+						"type": "paragraph"
+					}
+				],
+				"type": "text"
+			},
+			"01a296ae-bbbf-773a-a977-4e308fcc3aa7": {
+				"children": [
+					"01a296ae-bbbf-773a-a977-4e3121d4e137",
+					"01a296ae-bbbf-773a-a977-4e326aa5d03c"
+				],
+				"type": "section"
+			},
+			"01a296ae-bbbf-773a-a977-4e3121d4e137": {
+				"content": [
+					{
+						"text": "Typografie und Farbe",
+						"type": "text"
+					}
+				],
+				"type": "heading"
+			},
+			"01a296ae-bbbf-773a-a977-4e326aa5d03c": {
+				"blocks": [
+					{
+						"content": [
+							{
+								"text": "Empfohlen.",
+								"type": "text",
+								"marks": [
+									{
+										"type": "emphasis"
+									}
+								]
+							},
+							{
+								"text": " Wenn du Text oder Hintergründe gestaltest, halte den Text lesbar. Strebe mindestens WCAG-AA-Kontrast an: 4,5:1 für Fließtext, 3:1 für großen Text und für Grafiken, die Bedeutung tragen. Warum: Geringer Kontrast schließt viele Lesende aus, darunter Menschen mit eingeschränktem Sehvermögen und alle, die in der Sonne auf dem Handy lesen.",
+								"type": "text"
+							}
+						],
+						"id": "01a296ae-bbbf-773a-a977-4e335323ca60",
+						"type": "paragraph"
+					},
+					{
+						"content": [
+							{
+								"text": "Eine automatische Kontrastprüfung gibt es nicht, der Kontrast liegt also in deiner Verantwortung; ein kostenloses Kontrastprüfwerkzeug braucht nur Sekunden.",
+								"type": "text"
+							}
+						],
+						"id": "01a296ae-bbbf-773a-a977-4e34502ce29e",
+						"type": "paragraph"
+					}
+				],
+				"type": "text"
+			},
+			"01a296ae-bbbf-773a-a977-4e358e2083f5": {
+				"children": [
+					"01a296ae-bbbf-773a-a977-4e36b7ef4871",
+					"01a296ae-bbbf-773a-a977-4e37cd05bc43"
+				],
+				"type": "section"
+			},
+			"01a296ae-bbbf-773a-a977-4e36b7ef4871": {
+				"content": [
+					{
+						"text": "Bildkomposition",
+						"type": "text"
+					}
+				],
+				"type": "heading"
+			},
+			"01a296ae-bbbf-773a-a977-4e37cd05bc43": {
+				"blocks": [
+					{
+						"content": [
+							{
+								"text": "Empfohlen.",
+								"type": "text",
+								"marks": [
+									{
+										"type": "emphasis"
+									}
+								]
+							},
+							{
+								"text": " Große Bilder, Collagen und asymmetrische Platzierungen sind willkommen. Lass Bilder atmen und sich überlappen, wenn das die Idee ist.",
+								"type": "text"
+							}
+						],
+						"id": "01a296ae-bbbf-773a-a977-4e3877311cec",
+						"type": "paragraph"
+					},
+					{
+						"content": [
+							{
+								"text": "Empfohlen.",
+								"type": "text",
+								"marks": [
+									{
+										"type": "emphasis"
+									}
+								]
+							},
+							{
+								"text": " Verdecke Text nicht mit Formen oder Bildern. Text wird unten an seinem Rahmen nie abgeschnitten, aber eine Form oder ein Bild darüber kann ihn trotzdem verdecken, und alles, was seitlich über die Fläche hinausragt, wird abgeschnitten. Halte Rahmen innerhalb der Fläche und prüfe das Ergebnis bei mehreren Bildschirmgrößen.",
+								"type": "text"
+							}
+						],
+						"id": "01a296ae-bbbf-773a-a977-4e3947d28bee",
+						"type": "paragraph"
+					},
+					{
+						"content": [
+							{
+								"text": "Optional.",
+								"type": "text",
+								"marks": [
+									{
+										"type": "emphasis"
+									}
+								]
+							},
+							{
+								"text": " Dekoration wirkt am besten in Maßen: Ein paar starke Formen sagen meist mehr als viele kleine.",
+								"type": "text"
+							}
+						],
+						"id": "01a296ae-bbbf-773a-a977-4e3ab92eaa3e",
+						"type": "paragraph"
+					}
+				],
+				"type": "text"
+			},
+			"01a296ae-bbbf-773a-a977-4e3bc9703d7f": {
+				"children": [
+					"01a296ae-bbbf-773a-a977-4e3c9a8d912a",
+					"01a296ae-bbbf-773a-a977-4e3d22498d11"
+				],
+				"type": "section"
+			},
+			"01a296ae-bbbf-773a-a977-4e3c9a8d912a": {
+				"content": [
+					{
+						"text": "Respektvolle Gestaltung ernster Themen",
+						"type": "text"
+					}
+				],
+				"type": "heading"
+			},
+			"01a296ae-bbbf-773a-a977-4e3d22498d11": {
+				"blocks": [
+					{
+						"content": [
+							{
+								"text": "Empfohlen.",
+								"type": "text",
+								"marks": [
+									{
+										"type": "emphasis"
+									}
+								]
+							},
+							{
+								"text": " Lass bei Themen, die Leid oder Tod betreffen, das Thema führen. Sei zurückhaltend mit Dekoration, Bewegung und dramatischen Effekten und verwende Bilder von Opfern nicht als Schmuck. Historische Bilder brauchen Kontext; siehe die Seite Medien und Übersetzung unter Richtlinien.",
+								"type": "text"
+							}
+						],
+						"id": "01a296ae-bbbf-773a-a977-4e3e53321adc",
+						"type": "paragraph"
+					}
+				],
+				"type": "text"
+			},
+			"01a296ae-bbbf-773a-a977-4e3f5db5ffe2": {
+				"children": [
+					"01a296ae-bbbf-773a-a977-4e40919abad4",
+					"01a296ae-bbbf-773a-a977-4e41ae2a5225"
+				],
+				"type": "section"
+			},
+			"01a296ae-bbbf-773a-a977-4e40919abad4": {
+				"content": [
+					{
+						"text": "Lesbarkeit und Barrierefreiheit",
+						"type": "text"
+					}
+				],
+				"type": "heading"
+			},
+			"01a296ae-bbbf-773a-a977-4e41ae2a5225": {
+				"blocks": [
+					{
+						"content": [
+							{
+								"text": "Leseansicht und kleine Bildschirme machen kühne Gestaltung sicher, weil sie den Inhalt immer verfügbar halten. Eine Regel sorgt dafür, dass dieses Versprechen wahr bleibt.",
+								"type": "text"
+							}
+						],
+						"id": "01a296ae-bbbf-773a-a977-4e427cd3573e",
+						"type": "paragraph"
+					},
+					{
+						"content": [
+							{
+								"text": "Verbindlich.",
+								"type": "text",
+								"marks": [
+									{
+										"type": "emphasis"
+									}
+								]
+							},
+							{
+								"text": " Der Artikel muss ohne seine Gestaltung vollständig bleiben. Visuelle Anordnung, Farbe oder dekorative Formen dürfen keine Informationen tragen, die die Leseansicht oder ein kleiner Bildschirm verliert; lege Bedeutung in Text, Überschriften, Alternativtexte und Bildunterschriften. Warum: Jede Leserin kann die Gestaltung jederzeit ausschalten, und manche sehen sie nie.",
+								"type": "text"
+							}
+						],
+						"id": "01a296ae-bbbf-773a-a977-4e4389059264",
+						"type": "paragraph"
+					},
+					{
+						"content": [
+							{
+								"text": "Auf kleinen Bildschirmen fließt der Inhalt automatisch in Lesereihenfolge, es sei denn, du gestaltest ein kompaktes Layout (ein eigenes Layout für kleine Bildschirme). Wenn du das tust, muss es alles enthalten.",
+								"type": "text"
+							}
+						],
+						"id": "01a296ae-bbbf-773a-a977-4e44ff7ab70d",
+						"type": "paragraph"
+					},
+					{
+						"content": [
+							{
+								"text": "Die Leseansicht ist ein Schalter bei gestalteten Artikeln. Jede Leserin kann die Gestaltung jederzeit ausschalten und bekommt den Inhalt in Lesereihenfolge, ohne freie Positionen, Flächengrößen oder Formen (Rechtecke und Ellipsen). Zeichnungen bleiben in der Lesereihenfolge sichtbar, als Bild dargestellt, wenn sie einen Alternativtext haben. Sie ist ein Sicherheitsnetz, damit du mutig sein kannst.",
+								"type": "text"
+							}
+						],
+						"id": "01a296ae-bbbf-773a-a977-4e454f10483c",
+						"type": "paragraph"
+					},
+					{
+						"content": [
+							{
+								"text": "Empfohlen.",
+								"type": "text",
+								"marks": [
+									{
+										"type": "emphasis"
+									}
+								]
+							},
+							{
+								"text": " Plane die Lesereihenfolge bewusst. Die Lesereihenfolge ist die Reihenfolge des Inhalts im Artikel, unabhängig davon, wo etwas auf der Seite steht. Es ist auch die Reihenfolge, die Screenreader verwenden. Ordne den Inhalt zuerst logisch, dann platziere ihn.",
+								"type": "text"
+							}
+						],
+						"id": "01a296ae-bbbf-773a-a977-4e46f802fc39",
+						"type": "paragraph"
+					},
+					{
+						"content": [
+							{
+								"text": "Manches braucht keine Regel, weil es technisch erzwungen wird: Artikel können kein HTML, CSS oder Skripte enthalten, Text wird unten an seinem Rahmen nie abgeschnitten, und Überschriftenebenen folgen automatisch der Struktur.",
+								"type": "text"
+							}
+						],
+						"id": "01a296ae-bbbf-773a-a977-4e47a6a1e014",
+						"type": "paragraph"
+					}
+				],
+				"type": "text"
+			},
+			"01a296ae-bbbf-773a-a977-4e486827fc37": {
+				"children": [
+					"01a296ae-bbbf-773a-a977-4e49f66160b8",
+					"01a296ae-bbbf-773a-a977-4e4acd700230"
+				],
+				"type": "section"
+			},
+			"01a296ae-bbbf-773a-a977-4e49f66160b8": {
+				"content": [
+					{
+						"text": "Wann Rhemon eingreift",
+						"type": "text"
+					}
+				],
+				"type": "heading"
+			},
+			"01a296ae-bbbf-773a-a977-4e4acd700230": {
+				"blocks": [
+					{
+						"content": [
+							{
+								"text": "Verbindlich.",
+								"type": "text",
+								"marks": [
+									{
+										"type": "emphasis"
+									}
+								]
+							},
+							{
+								"text": " Mach die Gestaltung anderer nicht rückgängig und ersetze sie nicht nur aus Geschmacksgründen. Eine Gestaltung zu verbessern ist willkommen; sie rückgängig zu machen braucht ein konkretes Problem, das in der Zusammenfassung genannt wird. „Ich hätte es anders gestaltet“ ist nie ein Grund zurückzusetzen. Warum: Kreative Freiheit gibt es nur, wenn sie die nächste Bearbeiterin überlebt.",
+								"type": "text"
+							}
+						],
+						"id": "01a296ae-bbbf-773a-a977-4e4b403407c2",
+						"type": "paragraph"
+					},
+					{
+						"content": [
+							{
+								"text": "Es gibt fünf Arten konkreter Probleme.",
+								"type": "text"
+							}
+						],
+						"id": "01a296ae-bbbf-773a-a977-4e4cd5557584",
+						"type": "paragraph"
+					},
+					{
+						"id": "01a296ae-bbbf-773a-a977-4e4d2baff38a",
+						"items": [
+							{
+								"content": [
+									{
+										"text": "Irreführend.",
+										"type": "text",
+										"marks": [
+											{
+												"type": "emphasis"
+											}
+										]
+									},
+									{
+										"text": " Eine Komposition, die einen falschen Zusammenhang nahelegt, zum Beispiel das Foto einer unbeteiligten Person neben der Beschreibung eines Verbrechens oder ein Diagramm mit manipulierter Skala.",
+										"type": "text"
+									}
+								],
+								"id": "01a296ae-bbbf-773a-a977-4e4ea09df2b0"
+							},
+							{
+								"content": [
+									{
+										"text": "Respektlos.",
+										"type": "text",
+										"marks": [
+											{
+												"type": "emphasis"
+											}
+										]
+									},
+									{
+										"text": " Verspielte Animation oder Dekoration in einem Artikel über einen Völkermord oder Bilder von Opfern als Dekoration.",
+										"type": "text"
+									}
+								],
+								"id": "01a296ae-bbbf-773a-a977-4e4fd0744da7"
+							},
+							{
+								"content": [
+									{
+										"text": "Unlesbar.",
+										"type": "text",
+										"marks": [
+											{
+												"type": "emphasis"
+											}
+										]
+									},
+									{
+										"text": " Text auf unruhigem Hintergrund ohne Kontrast oder von Formen verdeckter Text.",
+										"type": "text"
+									}
+								],
+								"id": "01a296ae-bbbf-773a-a977-4e5084f0bab4"
+							},
+							{
+								"content": [
+									{
+										"text": "Manipulativ.",
+										"type": "text",
+										"marks": [
+											{
+												"type": "emphasis"
+											}
+										]
+									},
+									{
+										"text": " Gestaltung, die eine Schlussfolgerung erzwingt, die die Quellen nicht stützen, oder die offizielle Rhemon-Oberflächenelemente, Abzeichen oder Warnungen nachahmt.",
+										"type": "text"
+									}
+								],
+								"id": "01a296ae-bbbf-773a-a977-4e513d7d53f1"
+							},
+							{
+								"content": [
+									{
+										"text": "Rechtswidrig.",
+										"type": "text",
+										"marks": [
+											{
+												"type": "emphasis"
+											}
+										]
+									},
+									{
+										"text": " Gestaltung, die Bilder oder anderes Material ohne das Recht dazu verwendet oder die Rechte anderer verletzt. Siehe die Seiten Medien und Übersetzung sowie Inhaltliche Integrität unter Richtlinien.",
+										"type": "text"
+									}
+								],
+								"id": "01a296ae-bbbf-773a-a977-4e5231d18d4f"
+							}
+						],
+						"ordered": false,
+						"type": "list"
+					},
+					{
+						"content": [
+							{
+								"text": "Verbindlich.",
+								"type": "text",
+								"marks": [
+									{
+										"type": "emphasis"
+									}
+								]
+							},
+							{
+								"text": " Setze Bilder und Text nicht so zusammen, dass sie einen falschen Zusammenhang nahelegen, besonders zu einer realen Person. Warum: Es kann den gezeigten Menschen schaden.",
+								"type": "text"
+							}
+						],
+						"id": "01a296ae-bbbf-773a-a977-4e5386a95c01",
+						"type": "paragraph"
+					},
+					{
+						"content": [
+							{
+								"text": "Verbindlich.",
+								"type": "text",
+								"marks": [
+									{
+										"type": "emphasis"
+									}
+								]
+							},
+							{
+								"text": " Ahme keine offiziellen Rhemon-Oberflächenelemente, Abzeichen, Warnungen oder Hinweise nach. Warum: Lesende müssen dem vertrauen können, was von der Plattform kommt.",
+								"type": "text"
+							}
+						],
+						"id": "01a296ae-bbbf-773a-a977-4e5455bc6f31",
+						"type": "paragraph"
+					},
+					{
+						"content": [
+							{
+								"text": "Verbindlich.",
+								"type": "text",
+								"marks": [
+									{
+										"type": "emphasis"
+									}
+								]
+							},
+							{
+								"text": " Nutze die Gestaltung nicht, um den Hinweis zu verbergen oder zu verschleiern, der einen Essay, einen kuratorischen Text, eine Interpretation oder ein Stück Fiktion benennt. Warum: Der Hinweis wirkt nur, wenn Lesende ihn sehen (siehe die Seite Artikelrichtlinien unter Richtlinien, „Arten von Texten“).",
+								"type": "text"
+							}
+						],
+						"id": "01a296ae-bbbf-773a-a977-4e55fa3379bd",
+						"type": "paragraph"
+					}
+				],
+				"type": "text"
+			},
+			"01a296ae-bbbf-773a-a977-4e5627084ad0": {
+				"children": [
+					"01a296ae-bbbf-773a-a977-4e5735b69f3a",
+					"01a296ae-bbbf-773a-a977-4e583b9ba1bd"
+				],
+				"type": "section"
+			},
+			"01a296ae-bbbf-773a-a977-4e5735b69f3a": {
+				"content": [
+					{
+						"text": "Die Gestaltung anderer",
+						"type": "text"
+					}
+				],
+				"type": "heading"
+			},
+			"01a296ae-bbbf-773a-a977-4e583b9ba1bd": {
+				"blocks": [
+					{
+						"content": [
+							{
+								"text": "Alle können das Layout jedes Artikels ändern, wie seinen Inhalt. Guter Wille trägt das.",
+								"type": "text"
+							}
+						],
+						"id": "01a296ae-bbbf-773a-a977-4e59798215b8",
+						"type": "paragraph"
+					},
+					{
+						"content": [
+							{
+								"text": "Empfohlen.",
+								"type": "text",
+								"marks": [
+									{
+										"type": "emphasis"
+									}
+								]
+							},
+							{
+								"text": " Respektiere eine stimmige bestehende Gestaltung. Verbessere innerhalb davon. Gestalte einen Artikel nicht von Grund auf neu, wenn du keinen Grund hast, und nenne diesen Grund in der Zusammenfassung. Die Zusammenfassung ist der Ort, um miteinander zu sprechen.",
+								"type": "text"
+							}
+						],
+						"id": "01a296ae-bbbf-773a-a977-4e5a0b33e07c",
+						"type": "paragraph"
+					},
+					{
+						"content": [
+							{
+								"text": "Empfohlen.",
+								"type": "text",
+								"marks": [
+									{
+										"type": "emphasis"
+									}
+								]
+							},
+							{
+								"text": " Inhaltliche Korrekturen sollten die Gestaltung nicht zunichtemachen. Ein Datum zu korrigieren sollte die Seite nicht umbauen.",
+								"type": "text"
+							}
+						],
+						"id": "01a296ae-bbbf-773a-a977-4e5be6198d17",
+						"type": "paragraph"
+					}
+				],
+				"type": "text"
+			},
+			"01a296ae-bbbf-773a-a977-4e5c114c2ea8": {
+				"children": [
+					"01a296ae-bbbf-773a-a977-4e5de9efabbc",
+					"01a296ae-bbbf-773a-a977-4e5e182f9cd7"
+				],
+				"type": "section"
+			},
+			"01a296ae-bbbf-773a-a977-4e5de9efabbc": {
+				"content": [
+					{
+						"text": "Ideen für deine Gestaltung",
+						"type": "text"
+					}
+				],
+				"type": "heading"
+			},
+			"01a296ae-bbbf-773a-a977-4e5e182f9cd7": {
+				"blocks": [
+					{
+						"content": [
+							{
+								"text": "Optional.",
+								"type": "text",
+								"marks": [
+									{
+										"type": "emphasis"
+									}
+								]
+							},
+							{
+								"text": " Ein paar Gedanken, mehr nicht:",
+								"type": "text"
+							}
+						],
+						"id": "01a296ae-bbbf-773a-a977-4e5ff009e792",
+						"type": "paragraph"
+					},
+					{
+						"id": "01a296ae-bbbf-773a-a977-4e60b8a3fd64",
+						"items": [
+							{
+								"content": [
+									{
+										"text": "eine Zeitleiste als Komposition der ganzen Seite;",
+										"type": "text"
+									}
+								],
+								"id": "01a296ae-bbbf-773a-a977-4e61f986fb61"
+							},
+							{
+								"content": [
+									{
+										"text": "eine „Galeriewand“ für eine Künstlerin, mit Bildern unterschiedlicher Größe;",
+										"type": "text"
+									}
+								],
+								"id": "01a296ae-bbbf-773a-a977-4e625bac7276"
+							},
+							{
+								"content": [
+									{
+										"text": "eine ruhige einzelne Spalte für ein Denkmal;",
+										"type": "text"
+									}
+								],
+								"id": "01a296ae-bbbf-773a-a977-4e635958f672"
+							},
+							{
+								"content": [
+									{
+										"text": "ein titelähnliches Eröffnungsbild, das den Ton setzt;",
+										"type": "text"
+									}
+								],
+								"id": "01a296ae-bbbf-773a-a977-4e647abb8e5c"
+							},
+							{
+								"content": [
+									{
+										"text": "ein Faktenkasten neben einem großen Porträt;",
+										"type": "text"
+									}
+								],
+								"id": "01a296ae-bbbf-773a-a977-4e65809731eb"
+							},
+							{
+								"content": [
+									{
+										"text": "eine bewusst spärliche Seite für ein stilles Thema.",
+										"type": "text"
+									}
+								],
+								"id": "01a296ae-bbbf-773a-a977-4e6678ab19d2"
+							}
+						],
+						"ordered": false,
+						"type": "list"
+					}
+				],
+				"type": "text"
+			}
+		},
+		"root": "01a296ae-bbbf-773a-a977-4e16f3aa7f2c",
+		"schema": 1,
+		"sources": {}
+	}
+}

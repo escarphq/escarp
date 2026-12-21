@@ -1,0 +1,1183 @@
+{
+	"slug": "article-guidelines",
+	"status": "draft",
+	"updated_at": "2026-12-21T00:00:00Z",
+	"document": {
+		"nodes": {
+			"01a296ae-bba7-7555-8b98-bab659e187d5": {
+				"children": [
+					"01a296ae-bba7-7555-8b98-bab70d97d92c",
+					"01a296ae-bba7-7555-8b98-bab85817018e",
+					"01a296ae-bba7-7555-8b98-babc3e230e8a",
+					"01a296ae-bba7-7555-8b98-bac12a1bab78",
+					"01a296ae-bba7-7555-8b98-bacc5056a732",
+					"01a296ae-bba7-7555-8b98-badba3aadbd9",
+					"01a296ae-bba7-7555-8b98-baf00e681dfb",
+					"01a296ae-bba7-7555-8b98-bafd2dea69db",
+					"01a296ae-bba7-7555-8b98-bb0acc2c93b4",
+					"01a296ae-bba7-7555-8b98-bb1012816106"
+				],
+				"type": "article"
+			},
+			"01a296ae-bba7-7555-8b98-bab70d97d92c": {
+				"content": [
+					{
+						"text": "Article guidelines",
+						"type": "text"
+					}
+				],
+				"type": "heading"
+			},
+			"01a296ae-bba7-7555-8b98-bab85817018e": {
+				"blocks": [
+					{
+						"content": [
+							{
+								"text": "What belongs on Rhemon, how to structure an article and what \"good enough to publish\" means.",
+								"type": "text"
+							}
+						],
+						"id": "01a296ae-bba7-7555-8b98-bab98fc84342",
+						"type": "paragraph"
+					},
+					{
+						"content": [
+							{
+								"text": "A Rhemon article should be reliable like an encyclopedia entry and free like a page in an open publishing platform. These guidelines explain what belongs on Rhemon, how to structure an article and what \"good enough to publish\" means. They are short on purpose. Most of what follows is advice, and the few binding rules exist to protect readers, the people and things you write about, and the community.",
+								"type": "text"
+							}
+						],
+						"id": "01a296ae-bba7-7555-8b98-baba2e8a9d3e",
+						"type": "paragraph"
+					},
+					{
+						"content": [
+							{
+								"text": "The labels ",
+								"type": "text"
+							},
+							{
+								"text": "Binding",
+								"type": "text",
+								"marks": [
+									{
+										"type": "emphasis"
+									}
+								]
+							},
+							{
+								"text": ", ",
+								"type": "text"
+							},
+							{
+								"text": "Recommended",
+								"type": "text",
+								"marks": [
+									{
+										"type": "emphasis"
+									}
+								]
+							},
+							{
+								"text": " and ",
+								"type": "text"
+							},
+							{
+								"text": "Optional",
+								"type": "text",
+								"marks": [
+									{
+										"type": "emphasis"
+									}
+								]
+							},
+							{
+								"text": " are explained on the Editorial philosophy page in Policies.",
+								"type": "text"
+							}
+						],
+						"id": "01a296ae-bba7-7555-8b98-babb1b7633ba",
+						"type": "paragraph"
+					}
+				],
+				"type": "text"
+			},
+			"01a296ae-bba7-7555-8b98-babc3e230e8a": {
+				"children": [
+					"01a296ae-bba7-7555-8b98-babd9f8100ea",
+					"01a296ae-bba7-7555-8b98-babefd58269e"
+				],
+				"type": "section"
+			},
+			"01a296ae-bba7-7555-8b98-babd9f8100ea": {
+				"content": [
+					{
+						"text": "What an article is",
+						"type": "text"
+					}
+				],
+				"type": "heading"
+			},
+			"01a296ae-bba7-7555-8b98-babefd58269e": {
+				"blocks": [
+					{
+						"content": [
+							{
+								"text": "A factual article describes one subject: a person, a place, an event, a work, a project, an idea, a species, a technique. It tells readers what the subject is and why someone might care, based on things that can be checked. Rhemon also welcomes personal essays, curatorial texts, interpretations and fiction, when they are labelled as such (see \"Kinds of text\").",
+								"type": "text"
+							}
+						],
+						"id": "01a296ae-bba7-7555-8b98-babfd77cc7e2",
+						"type": "paragraph"
+					},
+					{
+						"content": [
+							{
+								"text": "An article is also a designed page. A world-famous physicist and an unknown local jazz trio both belong on Rhemon, and each may be presented in a way that suits it. Design is covered on the Visual expression and editorial freedom page in Policies; this page is about content and structure.",
+								"type": "text"
+							}
+						],
+						"id": "01a296ae-bba7-7555-8b98-bac00ee3e5da",
+						"type": "paragraph"
+					}
+				],
+				"type": "text"
+			},
+			"01a296ae-bba7-7555-8b98-bac12a1bab78": {
+				"children": [
+					"01a296ae-bba7-7555-8b98-bac2cd955220",
+					"01a296ae-bba7-7555-8b98-bac3be0b5b32"
+				],
+				"type": "section"
+			},
+			"01a296ae-bba7-7555-8b98-bac2cd955220": {
+				"content": [
+					{
+						"text": "What fits",
+						"type": "text"
+					}
+				],
+				"type": "heading"
+			},
+			"01a296ae-bba7-7555-8b98-bac3be0b5b32": {
+				"blocks": [
+					{
+						"content": [
+							{
+								"text": "Write about subjects that can be described accurately, from what is known and documented. This includes:",
+								"type": "text"
+							}
+						],
+						"id": "01a296ae-bba7-7555-8b98-bac4dd446230",
+						"type": "paragraph"
+					},
+					{
+						"id": "01a296ae-bba7-7555-8b98-bac598127bc6",
+						"items": [
+							{
+								"content": [
+									{
+										"text": "people, groups and organisations, famous or not;",
+										"type": "text"
+									}
+								],
+								"id": "01a296ae-bba7-7555-8b98-bac6b2607b21"
+							},
+							{
+								"content": [
+									{
+										"text": "places, buildings, regions and local history;",
+										"type": "text"
+									}
+								],
+								"id": "01a296ae-bba7-7555-8b98-bac7eff70d92"
+							},
+							{
+								"content": [
+									{
+										"text": "events, periods and movements;",
+										"type": "text"
+									}
+								],
+								"id": "01a296ae-bba7-7555-8b98-bac81639c2b1"
+							},
+							{
+								"content": [
+									{
+										"text": "books, albums, films, games, artworks and other works;",
+										"type": "text"
+									}
+								],
+								"id": "01a296ae-bba7-7555-8b98-bac9138d23b1"
+							},
+							{
+								"content": [
+									{
+										"text": "projects, tools, software and communities, including small ones;",
+										"type": "text"
+									}
+								],
+								"id": "01a296ae-bba7-7555-8b98-baca9dfcde45"
+							},
+							{
+								"content": [
+									{
+										"text": "ideas, techniques, traditions and unusual or niche subjects.",
+										"type": "text"
+									}
+								],
+								"id": "01a296ae-bba7-7555-8b98-bacb1012349a"
+							}
+						],
+						"ordered": false,
+						"type": "list"
+					}
+				],
+				"type": "text"
+			},
+			"01a296ae-bba7-7555-8b98-bacc5056a732": {
+				"children": [
+					"01a296ae-bba7-7555-8b98-bacd8272a551",
+					"01a296ae-bba7-7555-8b98-baceeffbef6f"
+				],
+				"type": "section"
+			},
+			"01a296ae-bba7-7555-8b98-bacd8272a551": {
+				"content": [
+					{
+						"text": "Open knowledge without notability barriers",
+						"type": "text"
+					}
+				],
+				"type": "heading"
+			},
+			"01a296ae-bba7-7555-8b98-baceeffbef6f": {
+				"blocks": [
+					{
+						"content": [
+							{
+								"text": "Rhemon has no notability requirement. There is no test of fame, popularity, sales, press coverage or importance, and no one will ask you to prove that your subject \"deserves\" an article.",
+								"type": "text"
+							}
+						],
+						"id": "01a296ae-bba7-7555-8b98-bacfccc0bc50",
+						"type": "paragraph"
+					},
+					{
+						"content": [
+							{
+								"text": "Binding.",
+								"type": "text",
+								"marks": [
+									{
+										"type": "emphasis"
+									}
+								]
+							},
+							{
+								"text": " An article is never removed, merged away or rejected because its subject is obscure, small, local, unpopular or commercially unsuccessful. Obscurity is never a reason for removal.",
+								"type": "text"
+							}
+						],
+						"id": "01a296ae-bba7-7555-8b98-bad0ff3d1913",
+						"type": "paragraph"
+					},
+					{
+						"content": [
+							{
+								"text": "The only question is whether the subject can be documented: can it be described accurately, so that a reader can understand it and, where it matters, check it? Some examples of subjects that fit:",
+								"type": "text"
+							}
+						],
+						"id": "01a296ae-bba7-7555-8b98-bad15eca143f",
+						"type": "paragraph"
+					},
+					{
+						"id": "01a296ae-bba7-7555-8b98-bad2ddca89b2",
+						"items": [
+							{
+								"content": [
+									{
+										"text": "a local jazz trio that has played the same three venues for ten years;",
+										"type": "text"
+									}
+								],
+								"id": "01a296ae-bba7-7555-8b98-bad314adf269"
+							},
+							{
+								"content": [
+									{
+										"text": "an independent illustrator with a small catalogue and a website;",
+										"type": "text"
+									}
+								],
+								"id": "01a296ae-bba7-7555-8b98-bad4e123778e"
+							},
+							{
+								"content": [
+									{
+										"text": "a village chapel and the story of who built it;",
+										"type": "text"
+									}
+								],
+								"id": "01a296ae-bba7-7555-8b98-bad584f8ac03"
+							},
+							{
+								"content": [
+									{
+										"text": "an indie game made by two people, or a small open-source project;",
+										"type": "text"
+									}
+								],
+								"id": "01a296ae-bba7-7555-8b98-bad669a81d0c"
+							},
+							{
+								"content": [
+									{
+										"text": "the history of a street, a school, a ferry line or a vanished factory;",
+										"type": "text"
+									}
+								],
+								"id": "01a296ae-bba7-7555-8b98-bad777680936"
+							},
+							{
+								"content": [
+									{
+										"text": "a regional dialect word, a local festival, a niche hobby.",
+										"type": "text"
+									}
+								],
+								"id": "01a296ae-bba7-7555-8b98-bad825da9603"
+							}
+						],
+						"ordered": false,
+						"type": "list"
+					},
+					{
+						"content": [
+							{
+								"text": "Small does not mean unregulated. These articles are held to the same standards of accuracy, privacy and fairness as any other (see \"What does not fit\" below). A short, accurate article about a small subject is exactly what Rhemon is for.",
+								"type": "text"
+							}
+						],
+						"id": "01a296ae-bba7-7555-8b98-bad9b8e1ca75",
+						"type": "paragraph"
+					},
+					{
+						"content": [
+							{
+								"text": "Recommended.",
+								"type": "text",
+								"marks": [
+									{
+										"type": "emphasis"
+									}
+								]
+							},
+							{
+								"text": " If you are unsure whether a subject fits, write the article anyway and say in your edit summary what you based it on. Do not delete other people's articles because you have never heard of the subject.",
+								"type": "text"
+							}
+						],
+						"id": "01a296ae-bba7-7555-8b98-badae4ae6402",
+						"type": "paragraph"
+					}
+				],
+				"type": "text"
+			},
+			"01a296ae-bba7-7555-8b98-badba3aadbd9": {
+				"children": [
+					"01a296ae-bba7-7555-8b98-badc0c93bb7d",
+					"01a296ae-bba7-7555-8b98-badd0d86ce33"
+				],
+				"type": "section"
+			},
+			"01a296ae-bba7-7555-8b98-badc0c93bb7d": {
+				"content": [
+					{
+						"text": "Kinds of text",
+						"type": "text"
+					}
+				],
+				"type": "heading"
+			},
+			"01a296ae-bba7-7555-8b98-badd0d86ce33": {
+				"blocks": [
+					{
+						"content": [
+							{
+								"text": "Rhemon is not only a place for classic factual articles. Every article has one of five kinds of text:",
+								"type": "text"
+							}
+						],
+						"id": "01a296ae-bba7-7555-8b98-bade59efcf8b",
+						"type": "paragraph"
+					},
+					{
+						"id": "01a296ae-bba7-7555-8b98-badf6452f519",
+						"items": [
+							{
+								"content": [
+									{
+										"text": "Article.",
+										"type": "text",
+										"marks": [
+											{
+												"type": "emphasis"
+											}
+										]
+									},
+									{
+										"text": " A factual article: it describes a subject neutrally, based on what can be checked. This is the default and the core of the encyclopedia.",
+										"type": "text"
+									}
+								],
+								"id": "01a296ae-bba7-7555-8b98-bae0e396cb8a"
+							},
+							{
+								"content": [
+									{
+										"text": "Essay.",
+										"type": "text",
+										"marks": [
+											{
+												"type": "emphasis"
+											}
+										]
+									},
+									{
+										"text": " A personal text in a recognisable voice: an experience, an argument, a reflection on a subject.",
+										"type": "text"
+									}
+								],
+								"id": "01a296ae-bba7-7555-8b98-bae1e2b92730"
+							},
+							{
+								"content": [
+									{
+										"text": "Curatorial text.",
+										"type": "text",
+										"marks": [
+											{
+												"type": "emphasis"
+											}
+										]
+									},
+									{
+										"text": " Selects, arranges and frames works, objects or sources, as in an exhibition or a collection. It shows a curator's view of a subject.",
+										"type": "text"
+									}
+								],
+								"id": "01a296ae-bba7-7555-8b98-bae294ef7116"
+							},
+							{
+								"content": [
+									{
+										"text": "Interpretation.",
+										"type": "text",
+										"marks": [
+											{
+												"type": "emphasis"
+											}
+										]
+									},
+									{
+										"text": " Reads and explains a subject, a work or an event from a stated point of view, with reasons.",
+										"type": "text"
+									}
+								],
+								"id": "01a296ae-bba7-7555-8b98-bae3a2b02866"
+							},
+							{
+								"content": [
+									{
+										"text": "Fiction.",
+										"type": "text",
+										"marks": [
+											{
+												"type": "emphasis"
+											}
+										]
+									},
+									{
+										"text": " Invented stories, worlds, characters or languages.",
+										"type": "text"
+									}
+								],
+								"id": "01a296ae-bba7-7555-8b98-bae458642bdb"
+							}
+						],
+						"ordered": false,
+						"type": "list"
+					},
+					{
+						"content": [
+							{
+								"text": "Personal texts do not have to be artificially neutral. Their perspective, however, must be recognisable. Fiction must never pass as documented fact.",
+								"type": "text"
+							}
+						],
+						"id": "01a296ae-bba7-7555-8b98-bae5f7eb2d42",
+						"type": "paragraph"
+					},
+					{
+						"content": [
+							{
+								"text": "Binding.",
+								"type": "text",
+								"marks": [
+									{
+										"type": "emphasis"
+									}
+								]
+							},
+							{
+								"text": " Choose the kind of text honestly. Name the kind at the start of every text that is not a factual article: in the title, in the opening line or in a clearly visible note, for example \"Fiction\", \"Essay by …\" or \"Curated by …\". Why: readers must always be able to tell documented fact from perspective and invention.",
+								"type": "text"
+							}
+						],
+						"id": "01a296ae-bba7-7555-8b98-bae69c47fa79",
+						"type": "paragraph"
+					},
+					{
+						"content": [
+							{
+								"text": "Binding.",
+								"type": "text",
+								"marks": [
+									{
+										"type": "emphasis"
+									}
+								]
+							},
+							{
+								"text": " If a factual article contains your own personal view or interpretation, set that part off in its own section and say whose view it is.",
+								"type": "text"
+							}
+						],
+						"id": "01a296ae-bba7-7555-8b98-bae7544d4db9",
+						"type": "paragraph"
+					},
+					{
+						"content": [
+							{
+								"text": "The standards for each kind:",
+								"type": "text"
+							}
+						],
+						"id": "01a296ae-bba7-7555-8b98-bae84809486b",
+						"type": "paragraph"
+					},
+					{
+						"id": "01a296ae-bba7-7555-8b98-bae98d1f35a6",
+						"items": [
+							{
+								"content": [
+									{
+										"text": "Article:",
+										"type": "text",
+										"marks": [
+											{
+												"type": "emphasis"
+											}
+										]
+									},
+									{
+										"text": " neutral voice. Sources where claims matter (see the Sources and references page in Policies).",
+										"type": "text"
+									}
+								],
+								"id": "01a296ae-bba7-7555-8b98-baea4f116ecd"
+							},
+							{
+								"content": [
+									{
+										"text": "Essay:",
+										"type": "text",
+										"marks": [
+											{
+												"type": "emphasis"
+											}
+										]
+									},
+									{
+										"text": " personal, recognisable as such. Factual claims inside it still need to be checkable where they matter.",
+										"type": "text"
+									}
+								],
+								"id": "01a296ae-bba7-7555-8b98-baeb4e8b763e"
+							},
+							{
+								"content": [
+									{
+										"text": "Curatorial text:",
+										"type": "text",
+										"marks": [
+											{
+												"type": "emphasis"
+											}
+										]
+									},
+									{
+										"text": " the curator's view, recognisable as such. Sources for the works and facts it presents.",
+										"type": "text"
+									}
+								],
+								"id": "01a296ae-bba7-7555-8b98-baec955e4ea4"
+							},
+							{
+								"content": [
+									{
+										"text": "Interpretation:",
+										"type": "text",
+										"marks": [
+											{
+												"type": "emphasis"
+											}
+										]
+									},
+									{
+										"text": " argued from a stated point of view. Sources for the facts it interprets.",
+										"type": "text"
+									}
+								],
+								"id": "01a296ae-bba7-7555-8b98-baed456d9511"
+							},
+							{
+								"content": [
+									{
+										"text": "Fiction:",
+										"type": "text",
+										"marks": [
+											{
+												"type": "emphasis"
+											}
+										]
+									},
+									{
+										"text": " free voice. No sources needed; it must not spread false or damaging claims about real people that readers could take as fact.",
+										"type": "text"
+									}
+								],
+								"id": "01a296ae-bba7-7555-8b98-baeec5e93ba7"
+							}
+						],
+						"ordered": false,
+						"type": "list"
+					},
+					{
+						"content": [
+							{
+								"text": "The rules on privacy, living people, copyright and respect apply to every kind of text (see the Content integrity page in Policies).",
+								"type": "text"
+							}
+						],
+						"id": "01a296ae-bba7-7555-8b98-baef7dd97e50",
+						"type": "paragraph"
+					}
+				],
+				"type": "text"
+			},
+			"01a296ae-bba7-7555-8b98-baf00e681dfb": {
+				"children": [
+					"01a296ae-bba7-7555-8b98-baf137cccd04",
+					"01a296ae-bba7-7555-8b98-baf23ecbbf0a"
+				],
+				"type": "section"
+			},
+			"01a296ae-bba7-7555-8b98-baf137cccd04": {
+				"content": [
+					{
+						"text": "What does not fit",
+						"type": "text"
+					}
+				],
+				"type": "heading"
+			},
+			"01a296ae-bba7-7555-8b98-baf23ecbbf0a": {
+				"blocks": [
+					{
+						"content": [
+							{
+								"text": "This list is about harm and documentability, not importance. Articles on small subjects are not in it.",
+								"type": "text"
+							}
+						],
+						"id": "01a296ae-bba7-7555-8b98-baf34743740b",
+						"type": "paragraph"
+					},
+					{
+						"content": [
+							{
+								"text": "Binding.",
+								"type": "text",
+								"marks": [
+									{
+										"type": "emphasis"
+									}
+								]
+							},
+							{
+								"text": " Do not publish:",
+								"type": "text"
+							}
+						],
+						"id": "01a296ae-bba7-7555-8b98-baf4b4baa9c8",
+						"type": "paragraph"
+					},
+					{
+						"id": "01a296ae-bba7-7555-8b98-baf5f33feaeb",
+						"items": [
+							{
+								"content": [
+									{
+										"text": "Content that cannot be documented.",
+										"type": "text",
+										"marks": [
+											{
+												"type": "emphasis"
+											}
+										]
+									},
+									{
+										"text": " If nothing can be described accurately or checked, there is nothing to write.",
+										"type": "text"
+									}
+								],
+								"id": "01a296ae-bba7-7555-8b98-baf6e829a189"
+							},
+							{
+								"content": [
+									{
+										"text": "Invented content presented as fact.",
+										"type": "text",
+										"marks": [
+											{
+												"type": "emphasis"
+											}
+										]
+									},
+									{
+										"text": " Fabricated facts, people, events or sources, and hoaxes. Labelled fiction is welcome; fiction posing as fact is not.",
+										"type": "text"
+									}
+								],
+								"id": "01a296ae-bba7-7555-8b98-baf757e899c9"
+							},
+							{
+								"content": [
+									{
+										"text": "Pure advertising.",
+										"type": "text",
+										"marks": [
+											{
+												"type": "emphasis"
+											}
+										]
+									},
+									{
+										"text": " Pages whose only purpose is to sell or promote, such as price lists, slogans or calls to buy. Describing a company or product neutrally is fine; see the Writing style page in Policies.",
+										"type": "text"
+									}
+								],
+								"id": "01a296ae-bba7-7555-8b98-baf8dc412f1f"
+							},
+							{
+								"content": [
+									{
+										"text": "Private information about people.",
+										"type": "text",
+										"marks": [
+											{
+												"type": "emphasis"
+											}
+										]
+									},
+									{
+										"text": " Home addresses, phone numbers, private photos, health or family details. People are public in the role they chose to make public, such as a musician's performances or a founder's company; their private life outside that role stays out unless they made it public themselves. See the Content integrity page in Policies.",
+										"type": "text"
+									}
+								],
+								"id": "01a296ae-bba7-7555-8b98-baf9d7887535"
+							},
+							{
+								"content": [
+									{
+										"text": "Attacks on people.",
+										"type": "text",
+										"marks": [
+											{
+												"type": "emphasis"
+											}
+										]
+									},
+									{
+										"text": " Harassment, insults, threats and content that targets a person or group.",
+										"type": "text"
+									}
+								],
+								"id": "01a296ae-bba7-7555-8b98-bafae8513158"
+							},
+							{
+								"content": [
+									{
+										"text": "Unlawful content.",
+										"type": "text",
+										"marks": [
+											{
+												"type": "emphasis"
+											}
+										]
+									},
+									{
+										"text": " Content that infringes copyright, personality rights or privacy, or is otherwise illegal. See the Content integrity page in Policies.",
+										"type": "text"
+									}
+								],
+								"id": "01a296ae-bba7-7555-8b98-bafbe19a0c17"
+							}
+						],
+						"ordered": false,
+						"type": "list"
+					},
+					{
+						"content": [
+							{
+								"text": "Copyright of text, privacy and claims about living people are covered on the Content integrity page, media copyright on the Media and translation page.",
+								"type": "text"
+							}
+						],
+						"id": "01a296ae-bba7-7555-8b98-bafc01f3027f",
+						"type": "paragraph"
+					}
+				],
+				"type": "text"
+			},
+			"01a296ae-bba7-7555-8b98-bafd2dea69db": {
+				"children": [
+					"01a296ae-bba7-7555-8b98-bafefc673ce9",
+					"01a296ae-bba7-7555-8b98-baff23bf839c"
+				],
+				"type": "section"
+			},
+			"01a296ae-bba7-7555-8b98-bafefc673ce9": {
+				"content": [
+					{
+						"text": "Structure and headings",
+						"type": "text"
+					}
+				],
+				"type": "heading"
+			},
+			"01a296ae-bba7-7555-8b98-baff23bf839c": {
+				"blocks": [
+					{
+						"content": [
+							{
+								"text": "Recommended.",
+								"type": "text",
+								"marks": [
+									{
+										"type": "emphasis"
+									}
+								]
+							},
+							{
+								"text": " Use headings as structure, not as styling. A heading marks the start of a section that has its own topic. Rhemon already enforces most of this: a heading can only open a section.",
+								"type": "text"
+							}
+						],
+						"id": "01a296ae-bba7-7555-8b98-bb00cd704581",
+						"type": "paragraph"
+					},
+					{
+						"content": [
+							{
+								"text": "Heading levels follow section depth automatically. You never choose \"h2\" or \"h3\": the article title is the top level, and each nested section goes one level deeper. Sections can be nested at most five levels. If you need more, the article probably wants to be split.",
+								"type": "text"
+							}
+						],
+						"id": "01a296ae-bba7-7555-8b98-bb0157544cb9",
+						"type": "paragraph"
+					},
+					{
+						"content": [
+							{
+								"text": "Recommended.",
+								"type": "text",
+								"marks": [
+									{
+										"type": "emphasis"
+									}
+								]
+							}
+						],
+						"id": "01a296ae-bba7-7555-8b98-bb022621fdee",
+						"type": "paragraph"
+					},
+					{
+						"id": "01a296ae-bba7-7555-8b98-bb03ef03adc3",
+						"items": [
+							{
+								"content": [
+									{
+										"text": "Start with a short opening that says what the subject is, in a sentence or two, before any sections.",
+										"type": "text"
+									}
+								],
+								"id": "01a296ae-bba7-7555-8b98-bb0422da5319"
+							},
+							{
+								"content": [
+									{
+										"text": "Give each section a clear, specific title. \"History\" is fine; \"Stuff\" is not.",
+										"type": "text"
+									}
+								],
+								"id": "01a296ae-bba7-7555-8b98-bb0565fd74bc"
+							},
+							{
+								"content": [
+									{
+										"text": "Keep paragraphs short. One idea per paragraph reads better, especially on small screens.",
+										"type": "text"
+									}
+								],
+								"id": "01a296ae-bba7-7555-8b98-bb06965ca321"
+							},
+							{
+								"content": [
+									{
+										"text": "Use lists for real lists and a fact box for key facts such as dates, places or names.",
+										"type": "text"
+									}
+								],
+								"id": "01a296ae-bba7-7555-8b98-bb07a1f32979"
+							},
+							{
+								"content": [
+									{
+										"text": "Put the content in reading order. Readers who use a screen reader, reader view or a small screen get your content in that order, whatever the page looks like.",
+										"type": "text"
+									}
+								],
+								"id": "01a296ae-bba7-7555-8b98-bb08e8585194"
+							}
+						],
+						"ordered": false,
+						"type": "list"
+					},
+					{
+						"content": [
+							{
+								"text": "Optional.",
+								"type": "text",
+								"marks": [
+									{
+										"type": "emphasis"
+									}
+								]
+							},
+							{
+								"text": " Give the article its own look. Structure comes first; design can then do almost anything on top of it.",
+								"type": "text"
+							}
+						],
+						"id": "01a296ae-bba7-7555-8b98-bb09e323d17d",
+						"type": "paragraph"
+					}
+				],
+				"type": "text"
+			},
+			"01a296ae-bba7-7555-8b98-bb0acc2c93b4": {
+				"children": [
+					"01a296ae-bba7-7555-8b98-bb0b23f9c315",
+					"01a296ae-bba7-7555-8b98-bb0cd76b844f"
+				],
+				"type": "section"
+			},
+			"01a296ae-bba7-7555-8b98-bb0b23f9c315": {
+				"content": [
+					{
+						"text": "Short and long articles",
+						"type": "text"
+					}
+				],
+				"type": "heading"
+			},
+			"01a296ae-bba7-7555-8b98-bb0cd76b844f": {
+				"blocks": [
+					{
+						"content": [
+							{
+								"text": "Recommended.",
+								"type": "text",
+								"marks": [
+									{
+										"type": "emphasis"
+									}
+								]
+							},
+							{
+								"text": " Length should match what there is to say. A short, accurate article is welcome. A page with three well-sourced paragraphs is better than ten paragraphs of padding.",
+								"type": "text"
+							}
+						],
+						"id": "01a296ae-bba7-7555-8b98-bb0d744607c7",
+						"type": "paragraph"
+					},
+					{
+						"content": [
+							{
+								"text": "A stub is a valid start. Publish what you know, accurately, and let others add more. Nobody needs to approve a stub, and nobody should delete one for being short.",
+								"type": "text"
+							}
+						],
+						"id": "01a296ae-bba7-7555-8b98-bb0eb1f0ec1b",
+						"type": "paragraph"
+					},
+					{
+						"content": [
+							{
+								"text": "Recommended.",
+								"type": "text",
+								"marks": [
+									{
+										"type": "emphasis"
+									}
+								]
+							},
+							{
+								"text": " Split an article when it grows into several subjects, and link the pieces together. Do not split only to make pages look neat.",
+								"type": "text"
+							}
+						],
+						"id": "01a296ae-bba7-7555-8b98-bb0fcae5670e",
+						"type": "paragraph"
+					}
+				],
+				"type": "text"
+			},
+			"01a296ae-bba7-7555-8b98-bb1012816106": {
+				"children": [
+					"01a296ae-bba7-7555-8b98-bb11a1fe3818",
+					"01a296ae-bba7-7555-8b98-bb120bc19056"
+				],
+				"type": "section"
+			},
+			"01a296ae-bba7-7555-8b98-bb11a1fe3818": {
+				"content": [
+					{
+						"text": "Quality and completeness",
+						"type": "text"
+					}
+				],
+				"type": "heading"
+			},
+			"01a296ae-bba7-7555-8b98-bb120bc19056": {
+				"blocks": [
+					{
+						"content": [
+							{
+								"text": "Recommended.",
+								"type": "text",
+								"marks": [
+									{
+										"type": "emphasis"
+									}
+								]
+							},
+							{
+								"text": " Accuracy matters more than length. Say what you know, leave out what you do not, and do not guess to fill a gap.",
+								"type": "text"
+							}
+						],
+						"id": "01a296ae-bba7-7555-8b98-bb13cdeb7e23",
+						"type": "paragraph"
+					},
+					{
+						"content": [
+							{
+								"text": "An article never has to be complete to be published. Publishing is immediate and every change stays in the public history, so a first version can be rough and improve over time.",
+								"type": "text"
+							}
+						],
+						"id": "01a296ae-bba7-7555-8b98-bb14c1ea3805",
+						"type": "paragraph"
+					},
+					{
+						"content": [
+							{
+								"text": "Claims that matter need to be checkable; see the Sources and references page in Policies for what must be cited. A simple, uncontroversial fact about a small subject, such as where a band is from, does not need a citation. A relevant, disputed or consequential claim does. Claims about living people need extra care (see the Content integrity page in Policies). Do not pile citations onto trivial statements to look thorough.",
+								"type": "text"
+							}
+						],
+						"id": "01a296ae-bba7-7555-8b98-bb1590208a46",
+						"type": "paragraph"
+					},
+					{
+						"content": [
+							{
+								"text": "Recommended.",
+								"type": "text",
+								"marks": [
+									{
+										"type": "emphasis"
+									}
+								]
+							},
+							{
+								"text": " Write an edit summary for every change, even a short one: \"Added founding year\", \"Fixed spelling of the venue\". It helps the next editor understand what changed and why. If you disagree with someone else's edit, explain it in the summary.",
+								"type": "text"
+							}
+						],
+						"id": "01a296ae-bba7-7555-8b98-bb163bec696b",
+						"type": "paragraph"
+					},
+					{
+						"content": [
+							{
+								"text": "Recommended.",
+								"type": "text",
+								"marks": [
+									{
+										"type": "emphasis"
+									}
+								]
+							},
+							{
+								"text": " Improve rather than delete. If an article is weak, fix what you can. If something is wrong, correct it or restore an earlier version, and say why.",
+								"type": "text"
+							}
+						],
+						"id": "01a296ae-bba7-7555-8b98-bb174555e7ed",
+						"type": "paragraph"
+					},
+					{
+						"content": [
+							{
+								"text": "Recommended.",
+								"type": "text",
+								"marks": [
+									{
+										"type": "emphasis"
+									}
+								]
+							},
+							{
+								"text": " Mark uncertainty honestly. \"Reportedly\", \"according to the band's website\" and \"the date is uncertain\" are better than false confidence.",
+								"type": "text"
+							}
+						],
+						"id": "01a296ae-bba7-7555-8b98-bb189d10ad22",
+						"type": "paragraph"
+					}
+				],
+				"type": "text"
+			}
+		},
+		"root": "01a296ae-bba7-7555-8b98-bab659e187d5",
+		"schema": 1,
+		"sources": {}
+	}
+}

@@ -1,0 +1,1160 @@
+{
+	"slug": "media-and-translation",
+	"status": "draft",
+	"updated_at": "2026-12-21T00:00:00Z",
+	"document": {
+		"nodes": {
+			"01a296ae-bbc7-70c8-a43d-1551a1b3191e": {
+				"children": [
+					"01a296ae-bbc7-70c8-a43d-1552de747b91",
+					"01a296ae-bbc7-70c8-a43d-1553c6cb1236",
+					"01a296ae-bbc7-70c8-a43d-155706543764",
+					"01a296ae-bbc7-70c8-a43d-159a0a61417d"
+				],
+				"type": "article"
+			},
+			"01a296ae-bbc7-70c8-a43d-1552de747b91": {
+				"content": [
+					{
+						"text": "Media and translation",
+						"type": "text"
+					}
+				],
+				"type": "heading"
+			},
+			"01a296ae-bbc7-70c8-a43d-1553c6cb1236": {
+				"blocks": [
+					{
+						"content": [
+							{
+								"text": "Which media you may use, how to credit it and how to write good translations.",
+								"type": "text"
+							}
+						],
+						"id": "01a296ae-bbc7-70c8-a43d-15541a6ebe0a",
+						"type": "paragraph"
+					},
+					{
+						"content": [
+							{
+								"text": "Images make an article, and translations let it reach more readers. Both involve other people's work, so they come with a few firm rules and otherwise as much freedom as the law allows. This page covers the media you upload and the translations you create.",
+								"type": "text"
+							}
+						],
+						"id": "01a296ae-bbc7-70c8-a43d-155508cb950c",
+						"type": "paragraph"
+					},
+					{
+						"content": [
+							{
+								"text": "The labels ",
+								"type": "text"
+							},
+							{
+								"text": "Binding",
+								"type": "text",
+								"marks": [
+									{
+										"type": "emphasis"
+									}
+								]
+							},
+							{
+								"text": ", ",
+								"type": "text"
+							},
+							{
+								"text": "Recommended",
+								"type": "text",
+								"marks": [
+									{
+										"type": "emphasis"
+									}
+								]
+							},
+							{
+								"text": " and ",
+								"type": "text"
+							},
+							{
+								"text": "Optional",
+								"type": "text",
+								"marks": [
+									{
+										"type": "emphasis"
+									}
+								]
+							},
+							{
+								"text": " are explained on the Editorial philosophy page in Policies.",
+								"type": "text"
+							}
+						],
+						"id": "01a296ae-bbc7-70c8-a43d-1556e89f88d7",
+						"type": "paragraph"
+					}
+				],
+				"type": "text"
+			},
+			"01a296ae-bbc7-70c8-a43d-155706543764": {
+				"children": [
+					"01a296ae-bbc7-70c8-a43d-155819670bf0",
+					"01a296ae-bbc7-70c8-a43d-155979dd74e9",
+					"01a296ae-bbc7-70c8-a43d-156852876584",
+					"01a296ae-bbc7-70c8-a43d-1571b8f509ab",
+					"01a296ae-bbc7-70c8-a43d-1577bc0a3849",
+					"01a296ae-bbc7-70c8-a43d-157c09e29fc5",
+					"01a296ae-bbc7-70c8-a43d-1584be4b7468",
+					"01a296ae-bbc7-70c8-a43d-158ff118bc0e",
+					"01a296ae-bbc7-70c8-a43d-1595131863ed"
+				],
+				"type": "section"
+			},
+			"01a296ae-bbc7-70c8-a43d-155819670bf0": {
+				"content": [
+					{
+						"text": "Media",
+						"type": "text"
+					}
+				],
+				"type": "heading"
+			},
+			"01a296ae-bbc7-70c8-a43d-155979dd74e9": {
+				"children": [
+					"01a296ae-bbc7-70c8-a43d-155acb06155b",
+					"01a296ae-bbc7-70c8-a43d-155baa78e4e7"
+				],
+				"type": "section"
+			},
+			"01a296ae-bbc7-70c8-a43d-155acb06155b": {
+				"content": [
+					{
+						"text": "What you may use",
+						"type": "text"
+					}
+				],
+				"type": "heading"
+			},
+			"01a296ae-bbc7-70c8-a43d-155baa78e4e7": {
+				"blocks": [
+					{
+						"content": [
+							{
+								"text": "Rhemon wants music, film, game and art articles to look like their subjects, without inventing rights that do not exist. Use only media whose rights are clear. That means:",
+								"type": "text"
+							}
+						],
+						"id": "01a296ae-bbc7-70c8-a43d-155c29eab8aa",
+						"type": "paragraph"
+					},
+					{
+						"id": "01a296ae-bbc7-70c8-a43d-155db2850772",
+						"items": [
+							{
+								"content": [
+									{
+										"text": "Your own media under a suitable free licence.",
+										"type": "text",
+										"marks": [
+											{
+												"type": "emphasis"
+											}
+										]
+									},
+									{
+										"text": " A photo you took or a drawing you made, released under CC0 1.0, CC BY 4.0 or CC BY-SA 4.0.",
+										"type": "text"
+									}
+								],
+								"id": "01a296ae-bbc7-70c8-a43d-155ec00e4958"
+							},
+							{
+								"content": [
+									{
+										"text": "Freely licensed media.",
+										"type": "text",
+										"marks": [
+											{
+												"type": "emphasis"
+											}
+										]
+									},
+									{
+										"text": " Media that its creator has released under one of these licences.",
+										"type": "text"
+									}
+								],
+								"id": "01a296ae-bbc7-70c8-a43d-155f72600602"
+							},
+							{
+								"content": [
+									{
+										"text": "Public-domain media.",
+										"type": "text",
+										"marks": [
+											{
+												"type": "emphasis"
+											}
+										]
+									},
+									{
+										"text": " Works whose protection has ended, and, where the applicable law grants no new protection, faithful reproductions of public-domain paintings and other two-dimensional works.",
+										"type": "text"
+									}
+								],
+								"id": "01a296ae-bbc7-70c8-a43d-1560f76d15fd"
+							}
+						],
+						"ordered": true,
+						"type": "list"
+					},
+					{
+						"content": [
+							{
+								"text": "Binding.",
+								"type": "text",
+								"marks": [
+									{
+										"type": "emphasis"
+									}
+								]
+							},
+							{
+								"text": " On Rhemon, use only media that falls into one of these kinds, and only if you actually hold the rights you claim, or the creator or rights holder really granted them. This is a rule of the platform; it says nothing about what the law may allow in other cases. Choose the licence honestly. Why: rights holders must be respected, and readers and reusers must be able to rely on what the credit says.",
+								"type": "text"
+							}
+						],
+						"id": "01a296ae-bbc7-70c8-a43d-156177177620",
+						"type": "paragraph"
+					},
+					{
+						"content": [
+							{
+								"text": "Every image keeps its own licence, and that licence stays visible with the image. The article's licence, CC BY-SA 4.0, never transfers to the media in it. Different images in one article can carry different licences.",
+								"type": "text"
+							}
+						],
+						"id": "01a296ae-bbc7-70c8-a43d-1562ba2bc10c",
+						"type": "paragraph"
+					},
+					{
+						"content": [
+							{
+								"text": "There is no blanket \"fair use\". Rhemon does not follow the US model, and an image is not allowed just because it would be convenient. Uploading is limited to the kinds above; there is no option to upload media on the strength of a statutory exception such as the right to quote. That is a limit of Rhemon's upload process, not a statement about the law: such exceptions exist and may apply, but Rhemon cannot record and handle them properly. Where it is unclear whether something is allowed, the question stays open; we do not invent an exception to solve it.",
+								"type": "text"
+							}
+						],
+						"id": "01a296ae-bbc7-70c8-a43d-1563cf253707",
+						"type": "paragraph"
+					},
+					{
+						"content": [
+							{
+								"text": "What exists today:",
+								"type": "text"
+							}
+						],
+						"id": "01a296ae-bbc7-70c8-a43d-15643a35ce30",
+						"type": "paragraph"
+					},
+					{
+						"id": "01a296ae-bbc7-70c8-a43d-1565350096f1",
+						"items": [
+							{
+								"content": [
+									{
+										"text": "Rhemon accepts CC0 1.0, CC BY 4.0, CC BY-SA 4.0 and public domain.",
+										"type": "text"
+									}
+								],
+								"id": "01a296ae-bbc7-70c8-a43d-1566857a2b7a"
+							},
+							{
+								"content": [
+									{
+										"text": "A creator is required for the CC BY licences, and a source is required for public domain.",
+										"type": "text"
+									}
+								],
+								"id": "01a296ae-bbc7-70c8-a43d-1567f842de4e"
+							}
+						],
+						"ordered": false,
+						"type": "list"
+					}
+				],
+				"type": "text"
+			},
+			"01a296ae-bbc7-70c8-a43d-156852876584": {
+				"children": [
+					"01a296ae-bbc7-70c8-a43d-156974059456",
+					"01a296ae-bbc7-70c8-a43d-156ad282240f"
+				],
+				"type": "section"
+			},
+			"01a296ae-bbc7-70c8-a43d-156974059456": {
+				"content": [
+					{
+						"text": "Statutory exceptions, briefly",
+						"type": "text"
+					}
+				],
+				"type": "heading"
+			},
+			"01a296ae-bbc7-70c8-a43d-156ad282240f": {
+				"blocks": [
+					{
+						"content": [
+							{
+								"text": "Rhemon's upload does not offer these exceptions (see above). These notes explain them as background; they follow German law. Other countries, including other EU states, differ. They are not legal advice.",
+								"type": "text"
+							}
+						],
+						"id": "01a296ae-bbc7-70c8-a43d-156bdc4c777c",
+						"type": "paragraph"
+					},
+					{
+						"id": "01a296ae-bbc7-70c8-a43d-156c9dd02034",
+						"items": [
+							{
+								"content": [
+									{
+										"text": "Quotation.",
+										"type": "text",
+										"marks": [
+											{
+												"type": "emphasis"
+											}
+										]
+									},
+									{
+										"text": " Under German law, an image may be quoted when the article actually discusses it, and the image supports that discussion. Decoration or illustration is not enough. An album cover may be quotable in a section that discusses the cover itself; as a mere header image for the band it is unlikely to be. The source and creator must be named.",
+										"type": "text"
+									}
+								],
+								"id": "01a296ae-bbc7-70c8-a43d-156d790ff3b5"
+							},
+							{
+								"content": [
+									{
+										"text": "Public places.",
+										"type": "text",
+										"marks": [
+											{
+												"type": "emphasis"
+											}
+										]
+									},
+									{
+										"text": " Buildings and artworks that stand permanently in public streets and squares may generally be photographed from public ground. This does not cover drone shots or interiors, and other countries are often stricter.",
+										"type": "text"
+									}
+								],
+								"id": "01a296ae-bbc7-70c8-a43d-156ed48fbc1f"
+							},
+							{
+								"content": [
+									{
+										"text": "Incidental appearance.",
+										"type": "text",
+										"marks": [
+											{
+												"type": "emphasis"
+											}
+										]
+									},
+									{
+										"text": " A protected work that appears only incidentally in a photo of something else, such as a poster in the background of a street scene, is a separate exception with narrow limits.",
+										"type": "text"
+									}
+								],
+								"id": "01a296ae-bbc7-70c8-a43d-156f88cf521e"
+							},
+							{
+								"content": [
+									{
+										"text": "Public domain is not always simple.",
+										"type": "text",
+										"marks": [
+											{
+												"type": "emphasis"
+											}
+										]
+									},
+									{
+										"text": " Ordinary photographs have their own, shorter protection. Under German law, faithful reproductions of public-domain paintings are not protected; elsewhere this may differ. Protection terms differ between countries.",
+										"type": "text"
+									}
+								],
+								"id": "01a296ae-bbc7-70c8-a43d-15706e72dfa0"
+							}
+						],
+						"ordered": false,
+						"type": "list"
+					}
+				],
+				"type": "text"
+			},
+			"01a296ae-bbc7-70c8-a43d-1571b8f509ab": {
+				"children": [
+					"01a296ae-bbc7-70c8-a43d-157220b6bbf1",
+					"01a296ae-bbc7-70c8-a43d-157301d9aa14"
+				],
+				"type": "section"
+			},
+			"01a296ae-bbc7-70c8-a43d-157220b6bbf1": {
+				"content": [
+					{
+						"text": "Practical paths for small subjects",
+						"type": "text"
+					}
+				],
+				"type": "heading"
+			},
+			"01a296ae-bbc7-70c8-a43d-157301d9aa14": {
+				"blocks": [
+					{
+						"content": [
+							{
+								"text": "Recommended.",
+								"type": "text",
+								"marks": [
+									{
+										"type": "emphasis"
+									}
+								]
+							},
+							{
+								"text": " Photograph it yourself. A chapel, a street or a venue sign is a fine subject, and your own photo is the simplest route.",
+								"type": "text"
+							}
+						],
+						"id": "01a296ae-bbc7-70c8-a43d-15744debfb4c",
+						"type": "paragraph"
+					},
+					{
+						"content": [
+							{
+								"text": "Recommended.",
+								"type": "text",
+								"marks": [
+									{
+										"type": "emphasis"
+									}
+								]
+							},
+							{
+								"text": " Ask the artist or photographer to release an image under CC BY or CC BY-SA. Keep their written permission, such as an email, in case questions about the licence come up.",
+								"type": "text"
+							}
+						],
+						"id": "01a296ae-bbc7-70c8-a43d-1575a72c3a68",
+						"type": "paragraph"
+					},
+					{
+						"content": [
+							{
+								"text": "Recommended.",
+								"type": "text",
+								"marks": [
+									{
+										"type": "emphasis"
+									}
+								]
+							},
+							{
+								"text": " Look in public-domain archives, such as old photographs and maps whose protection has ended. Record where you found the item.",
+								"type": "text"
+							}
+						],
+						"id": "01a296ae-bbc7-70c8-a43d-157607806d54",
+						"type": "paragraph"
+					}
+				],
+				"type": "text"
+			},
+			"01a296ae-bbc7-70c8-a43d-1577bc0a3849": {
+				"children": [
+					"01a296ae-bbc7-70c8-a43d-15786caf6455",
+					"01a296ae-bbc7-70c8-a43d-1579317018c5"
+				],
+				"type": "section"
+			},
+			"01a296ae-bbc7-70c8-a43d-15786caf6455": {
+				"content": [
+					{
+						"text": "Honest attribution",
+						"type": "text"
+					}
+				],
+				"type": "heading"
+			},
+			"01a296ae-bbc7-70c8-a43d-1579317018c5": {
+				"blocks": [
+					{
+						"content": [
+							{
+								"text": "Binding.",
+								"type": "text",
+								"marks": [
+									{
+										"type": "emphasis"
+									}
+								]
+							},
+							{
+								"text": " Give the real creator and the real source. Do not claim other people's work as your own and do not guess a licence.",
+								"type": "text"
+							}
+						],
+						"id": "01a296ae-bbc7-70c8-a43d-157a41e4fe9b",
+						"type": "paragraph"
+					},
+					{
+						"content": [
+							{
+								"text": "Recommended.",
+								"type": "text",
+								"marks": [
+									{
+										"type": "emphasis"
+									}
+								]
+							},
+							{
+								"text": " Check creator, source and licence before you make a file available for use. Once it is shown publicly, in an article, as an avatar or on a public profile page, these details can no longer change. Until then you can withdraw it and correct them. Image credits are generated from this data, so you cannot change them freely in the article.",
+								"type": "text"
+							}
+						],
+						"id": "01a296ae-bbc7-70c8-a43d-157bb6d78bb2",
+						"type": "paragraph"
+					}
+				],
+				"type": "text"
+			},
+			"01a296ae-bbc7-70c8-a43d-157c09e29fc5": {
+				"children": [
+					"01a296ae-bbc7-70c8-a43d-157dfc2fac5c",
+					"01a296ae-bbc7-70c8-a43d-157e11da20e2"
+				],
+				"type": "section"
+			},
+			"01a296ae-bbc7-70c8-a43d-157dfc2fac5c": {
+				"content": [
+					{
+						"text": "Your own work and other people's",
+						"type": "text"
+					}
+				],
+				"type": "heading"
+			},
+			"01a296ae-bbc7-70c8-a43d-157e11da20e2": {
+				"blocks": [
+					{
+						"content": [
+							{
+								"text": "\"Your own work\" means something you created yourself, such as a photo you took or a drawing you made. It does not include a photo someone took of you, a scan of a book page or a copy you found online.",
+								"type": "text"
+							}
+						],
+						"id": "01a296ae-bbc7-70c8-a43d-157f06b2ef3e",
+						"type": "paragraph"
+					},
+					{
+						"content": [
+							{
+								"text": "Recommended.",
+								"type": "text",
+								"marks": [
+									{
+										"type": "emphasis"
+									}
+								]
+							},
+							{
+								"text": " Choose the free licence you are happy with for your own work. CC BY-SA matches the articles; CC0 gives the most freedom. Your own media always needs one of these licences.",
+								"type": "text"
+							}
+						],
+						"id": "01a296ae-bbc7-70c8-a43d-15801acdde65",
+						"type": "paragraph"
+					},
+					{
+						"content": [
+							{
+								"text": "Binding.",
+								"type": "text",
+								"marks": [
+									{
+										"type": "emphasis"
+									}
+								]
+							},
+							{
+								"text": " Do not publish recognisable photos of private people without their consent, unless they appear only incidentally, for example in a crowd at a public event. People who are public in a role, such as a musician on stage, can generally be shown in that role, as long as the photo does not intrude on their legitimate interests. Why: a person's image is part of their privacy.",
+								"type": "text"
+							}
+						],
+						"id": "01a296ae-bbc7-70c8-a43d-1581f8ed190f",
+						"type": "paragraph"
+					},
+					{
+						"content": [
+							{
+								"text": "Recommended.",
+								"type": "text",
+								"marks": [
+									{
+										"type": "emphasis"
+									}
+								]
+							},
+							{
+								"text": " Think about what a photo shows beyond its subject: neighbours, children, number plates. Crop the photo in your own image editor before uploading (Rhemon has no crop tool), or choose another image if in doubt.",
+								"type": "text"
+							}
+						],
+						"id": "01a296ae-bbc7-70c8-a43d-1582335f1a49",
+						"type": "paragraph"
+					},
+					{
+						"content": [
+							{
+								"text": "Metadata is handled for you. Rhemon never serves your original file. It serves re-encoded copies that drop EXIF data, GPS location and colour profiles.",
+								"type": "text"
+							}
+						],
+						"id": "01a296ae-bbc7-70c8-a43d-15837b41e488",
+						"type": "paragraph"
+					}
+				],
+				"type": "text"
+			},
+			"01a296ae-bbc7-70c8-a43d-1584be4b7468": {
+				"children": [
+					"01a296ae-bbc7-70c8-a43d-15858167ac72",
+					"01a296ae-bbc7-70c8-a43d-1586787e2c82"
+				],
+				"type": "section"
+			},
+			"01a296ae-bbc7-70c8-a43d-15858167ac72": {
+				"content": [
+					{
+						"text": "Alt text and captions",
+						"type": "text"
+					}
+				],
+				"type": "heading"
+			},
+			"01a296ae-bbc7-70c8-a43d-1586787e2c82": {
+				"blocks": [
+					{
+						"content": [
+							{
+								"text": "Publishing requires every image to have alt text or to be marked as decorative.",
+								"type": "text"
+							}
+						],
+						"id": "01a296ae-bbc7-70c8-a43d-15870b7538c7",
+						"type": "paragraph"
+					},
+					{
+						"content": [
+							{
+								"text": "Binding.",
+								"type": "text",
+								"marks": [
+									{
+										"type": "emphasis"
+									}
+								]
+							},
+							{
+								"text": " Do not mark an informative image as decorative to skip alt text. Why: screen reader users and anyone who cannot load an image depend on it.",
+								"type": "text"
+							}
+						],
+						"id": "01a296ae-bbc7-70c8-a43d-1588eb783e37",
+						"type": "paragraph"
+					},
+					{
+						"content": [
+							{
+								"text": "Describe what the image shows and why it matters.",
+								"type": "text"
+							}
+						],
+						"id": "01a296ae-bbc7-70c8-a43d-158996fa4726",
+						"type": "paragraph"
+					},
+					{
+						"id": "01a296ae-bbc7-70c8-a43d-158aa7f45c89",
+						"items": [
+							{
+								"content": [
+									{
+										"text": "Good: \"Three musicians on a small stage; the double bassist is mid-solo.\"",
+										"type": "text"
+									}
+								],
+								"id": "01a296ae-bbc7-70c8-a43d-158b1da71398"
+							},
+							{
+								"content": [
+									{
+										"text": "Bad: \"image of band\" or \"photo1.jpg\".",
+										"type": "text"
+									}
+								],
+								"id": "01a296ae-bbc7-70c8-a43d-158c9da99898"
+							}
+						],
+						"ordered": false,
+						"type": "list"
+					},
+					{
+						"content": [
+							{
+								"text": "Recommended.",
+								"type": "text",
+								"marks": [
+									{
+										"type": "emphasis"
+									}
+								]
+							},
+							{
+								"text": " Use a caption for context that sighted readers need too: who, where, when. A caption is not a replacement for alt text.",
+								"type": "text"
+							}
+						],
+						"id": "01a296ae-bbc7-70c8-a43d-158d31e9408a",
+						"type": "paragraph"
+					},
+					{
+						"content": [
+							{
+								"text": "Recommended.",
+								"type": "text",
+								"marks": [
+									{
+										"type": "emphasis"
+									}
+								]
+							},
+							{
+								"text": " Do not put information only in an image. If a chart or poster carries facts, state them in the text as well.",
+								"type": "text"
+							}
+						],
+						"id": "01a296ae-bbc7-70c8-a43d-158ef92c410f",
+						"type": "paragraph"
+					}
+				],
+				"type": "text"
+			},
+			"01a296ae-bbc7-70c8-a43d-158ff118bc0e": {
+				"children": [
+					"01a296ae-bbc7-70c8-a43d-1590e88739d6",
+					"01a296ae-bbc7-70c8-a43d-15912db2ba79"
+				],
+				"type": "section"
+			},
+			"01a296ae-bbc7-70c8-a43d-1590e88739d6": {
+				"content": [
+					{
+						"text": "Historical and sensitive images",
+						"type": "text"
+					}
+				],
+				"type": "heading"
+			},
+			"01a296ae-bbc7-70c8-a43d-15912db2ba79": {
+				"blocks": [
+					{
+						"content": [
+							{
+								"text": "Recommended.",
+								"type": "text",
+								"marks": [
+									{
+										"type": "emphasis"
+									}
+								]
+							},
+							{
+								"text": " Images of war, genocide, disasters, abuse, illness and death need context and dignity. Say what the image shows, when and where, and why it is there. This follows from the principle that respect for the subject is fundamental.",
+								"type": "text"
+							}
+						],
+						"id": "01a296ae-bbc7-70c8-a43d-1592ba9d563b",
+						"type": "paragraph"
+					},
+					{
+						"content": [
+							{
+								"text": "Recommended.",
+								"type": "text",
+								"marks": [
+									{
+										"type": "emphasis"
+									}
+								]
+							},
+							{
+								"text": " Avoid sensationalism. Do not use an image of a victim for shock, and do not publish gratuitous images when words or a less graphic image serve the reader.",
+								"type": "text"
+							}
+						],
+						"id": "01a296ae-bbc7-70c8-a43d-1593d5898740",
+						"type": "paragraph"
+					},
+					{
+						"content": [
+							{
+								"text": "Images must not be placed so that they suggest a false connection; see the Visual expression and editorial freedom page in Policies.",
+								"type": "text"
+							}
+						],
+						"id": "01a296ae-bbc7-70c8-a43d-1594394ba97a",
+						"type": "paragraph"
+					}
+				],
+				"type": "text"
+			},
+			"01a296ae-bbc7-70c8-a43d-1595131863ed": {
+				"children": [
+					"01a296ae-bbc7-70c8-a43d-159633f022a5",
+					"01a296ae-bbc7-70c8-a43d-1597e35e7709"
+				],
+				"type": "section"
+			},
+			"01a296ae-bbc7-70c8-a43d-159633f022a5": {
+				"content": [
+					{
+						"text": "Formats and removal",
+						"type": "text"
+					}
+				],
+				"type": "heading"
+			},
+			"01a296ae-bbc7-70c8-a43d-1597e35e7709": {
+				"blocks": [
+					{
+						"content": [
+							{
+								"text": "Rhemon accepts JPEG, PNG and WebP. Animated images do not animate: only still copies are served.",
+								"type": "text"
+							}
+						],
+						"id": "01a296ae-bbc7-70c8-a43d-15984c68ccee",
+						"type": "paragraph"
+					},
+					{
+						"content": [
+							{
+								"text": "Authorised staff can remove media for copyright, illegal content, privacy or other reasons. The action is logged and leaves an \"Image removed\" placeholder in the article. Removing an image does not remove the article.",
+								"type": "text"
+							}
+						],
+						"id": "01a296ae-bbc7-70c8-a43d-15992d689743",
+						"type": "paragraph"
+					}
+				],
+				"type": "text"
+			},
+			"01a296ae-bbc7-70c8-a43d-159a0a61417d": {
+				"children": [
+					"01a296ae-bbc7-70c8-a43d-159bb8e45b6c",
+					"01a296ae-bbc7-70c8-a43d-159c1e67251b",
+					"01a296ae-bbc7-70c8-a43d-15a389c5463d",
+					"01a296ae-bbc7-70c8-a43d-15a9c45adb51",
+					"01a296ae-bbc7-70c8-a43d-15adfb8110e9",
+					"01a296ae-bbc7-70c8-a43d-15b2741e967b"
+				],
+				"type": "section"
+			},
+			"01a296ae-bbc7-70c8-a43d-159bb8e45b6c": {
+				"content": [
+					{
+						"text": "Translation",
+						"type": "text"
+					}
+				],
+				"type": "heading"
+			},
+			"01a296ae-bbc7-70c8-a43d-159c1e67251b": {
+				"children": [
+					"01a296ae-bbc7-70c8-a43d-159d146200c9",
+					"01a296ae-bbc7-70c8-a43d-159e473ef774"
+				],
+				"type": "section"
+			},
+			"01a296ae-bbc7-70c8-a43d-159d146200c9": {
+				"content": [
+					{
+						"text": "Writing a good translation",
+						"type": "text"
+					}
+				],
+				"type": "heading"
+			},
+			"01a296ae-bbc7-70c8-a43d-159e473ef774": {
+				"blocks": [
+					{
+						"content": [
+							{
+								"text": "Recommended.",
+								"type": "text",
+								"marks": [
+									{
+										"type": "emphasis"
+									}
+								]
+							},
+							{
+								"text": " Translate meaning, not words. A natural sentence in the target language is better than a literal copy of the original.",
+								"type": "text"
+							}
+						],
+						"id": "01a296ae-bbc7-70c8-a43d-159ff07659d3",
+						"type": "paragraph"
+					},
+					{
+						"content": [
+							{
+								"text": "Recommended.",
+								"type": "text",
+								"marks": [
+									{
+										"type": "emphasis"
+									}
+								]
+							},
+							{
+								"text": " Adapt for your readers: units, dates, explanations of local context. Keep the facts.",
+								"type": "text"
+							}
+						],
+						"id": "01a296ae-bbc7-70c8-a43d-15a087384899",
+						"type": "paragraph"
+					},
+					{
+						"content": [
+							{
+								"text": "Recommended.",
+								"type": "text",
+								"marks": [
+									{
+										"type": "emphasis"
+									}
+								]
+							},
+							{
+								"text": " Your first translated version should say what the source says. Note deliberate additions or omissions in its edit summary. After that, the translation is an article of its own and grows like any other.",
+								"type": "text"
+							}
+						],
+						"id": "01a296ae-bbc7-70c8-a43d-15a14fea7222",
+						"type": "paragraph"
+					},
+					{
+						"content": [
+							{
+								"text": "Recommended.",
+								"type": "text",
+								"marks": [
+									{
+										"type": "emphasis"
+									}
+								]
+							},
+							{
+								"text": " Translate the sources too, where you can: keep the original source and add a translated title if it helps.",
+								"type": "text"
+							}
+						],
+						"id": "01a296ae-bbc7-70c8-a43d-15a2027ad3d6",
+						"type": "paragraph"
+					}
+				],
+				"type": "text"
+			},
+			"01a296ae-bbc7-70c8-a43d-15a389c5463d": {
+				"children": [
+					"01a296ae-bbc7-70c8-a43d-15a402130ec6",
+					"01a296ae-bbc7-70c8-a43d-15a559095aee"
+				],
+				"type": "section"
+			},
+			"01a296ae-bbc7-70c8-a43d-15a402130ec6": {
+				"content": [
+					{
+						"text": "Languages and variants",
+						"type": "text"
+					}
+				],
+				"type": "heading"
+			},
+			"01a296ae-bbc7-70c8-a43d-15a559095aee": {
+				"blocks": [
+					{
+						"content": [
+							{
+								"text": "Every article has a content language. Regional variants, such as pt-BR, es-419 or zh-Hans, are each their own content language. Write in the variant you know best.",
+								"type": "text"
+							}
+						],
+						"id": "01a296ae-bbc7-70c8-a43d-15a62a0edd10",
+						"type": "paragraph"
+					},
+					{
+						"content": [
+							{
+								"text": "The interface language, currently English or German, is separate from content languages. Articles can be written in many languages.",
+								"type": "text"
+							}
+						],
+						"id": "01a296ae-bbc7-70c8-a43d-15a706477767",
+						"type": "paragraph"
+					},
+					{
+						"content": [
+							{
+								"text": "Each language version is an independent article that can grow on its own. A translation does not have to stay identical to its source, and it may cover local aspects the source lacks.",
+								"type": "text"
+							}
+						],
+						"id": "01a296ae-bbc7-70c8-a43d-15a8e9fa6f08",
+						"type": "paragraph"
+					}
+				],
+				"type": "text"
+			},
+			"01a296ae-bbc7-70c8-a43d-15a9c45adb51": {
+				"children": [
+					"01a296ae-bbc7-70c8-a43d-15aad36c9b36",
+					"01a296ae-bbc7-70c8-a43d-15ab0732f27f"
+				],
+				"type": "section"
+			},
+			"01a296ae-bbc7-70c8-a43d-15aad36c9b36": {
+				"content": [
+					{
+						"text": "Origin and attribution",
+						"type": "text"
+					}
+				],
+				"type": "heading"
+			},
+			"01a296ae-bbc7-70c8-a43d-15ab0732f27f": {
+				"blocks": [
+					{
+						"content": [
+							{
+								"text": "Binding.",
+								"type": "text",
+								"marks": [
+									{
+										"type": "emphasis"
+									}
+								]
+							},
+							{
+								"text": " The origin of a translation must stay traceable: the actual source version and its authors. When you write a translation as a new article, name the source article and the date of the version you translated in the edit summary of your first version. Why: a translation is generally treated as an adaptation of its source, and CC BY-SA 4.0 requires attribution of the original authors.",
+								"type": "text"
+							}
+						],
+						"id": "01a296ae-bbc7-70c8-a43d-15acc86ea286",
+						"type": "paragraph"
+					}
+				],
+				"type": "text"
+			},
+			"01a296ae-bbc7-70c8-a43d-15adfb8110e9": {
+				"children": [
+					"01a296ae-bbc7-70c8-a43d-15ae0164c46f",
+					"01a296ae-bbc7-70c8-a43d-15af40276134"
+				],
+				"type": "section"
+			},
+			"01a296ae-bbc7-70c8-a43d-15ae0164c46f": {
+				"content": [
+					{
+						"text": "Machine translation",
+						"type": "text"
+					}
+				],
+				"type": "heading"
+			},
+			"01a296ae-bbc7-70c8-a43d-15af40276134": {
+				"blocks": [
+					{
+						"content": [
+							{
+								"text": "Rhemon does not publish machine translations automatically.",
+								"type": "text"
+							}
+						],
+						"id": "01a296ae-bbc7-70c8-a43d-15b0d09200a9",
+						"type": "paragraph"
+					},
+					{
+						"content": [
+							{
+								"text": "Recommended.",
+								"type": "text",
+								"marks": [
+									{
+										"type": "emphasis"
+									}
+								]
+							},
+							{
+								"text": " If you use a translation tool, read and correct every sentence before you publish. You are responsible for the result. Why: unreviewed machine output introduces errors that nobody notices.",
+								"type": "text"
+							}
+						],
+						"id": "01a296ae-bbc7-70c8-a43d-15b1a54e1922",
+						"type": "paragraph"
+					}
+				],
+				"type": "text"
+			},
+			"01a296ae-bbc7-70c8-a43d-15b2741e967b": {
+				"children": [
+					"01a296ae-bbc7-70c8-a43d-15b39da5f5e6",
+					"01a296ae-bbc7-70c8-a43d-15b44db4cd7a"
+				],
+				"type": "section"
+			},
+			"01a296ae-bbc7-70c8-a43d-15b39da5f5e6": {
+				"content": [
+					{
+						"text": "Linking language versions",
+						"type": "text"
+					}
+				],
+				"type": "heading"
+			},
+			"01a296ae-bbc7-70c8-a43d-15b44db4cd7a": {
+				"blocks": [
+					{
+						"content": [
+							{
+								"text": "Translations are written as normal articles; see \"Origin and attribution\" for how to credit the source. You can link language versions to each other.",
+								"type": "text"
+							}
+						],
+						"id": "01a296ae-bbc7-70c8-a43d-15b5348d66d2",
+						"type": "paragraph"
+					}
+				],
+				"type": "text"
+			}
+		},
+		"root": "01a296ae-bbc7-70c8-a43d-1551a1b3191e",
+		"schema": 1,
+		"sources": {}
+	}
+}

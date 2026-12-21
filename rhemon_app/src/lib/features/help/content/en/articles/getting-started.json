@@ -1,0 +1,561 @@
+{
+	"slug": "getting-started",
+	"category": "getting-started",
+	"related": ["what-is-rhemon", "image-credits"],
+	"updated_at": "2026-12-21T00:00:00Z",
+	"document": {
+		"nodes": {
+			"01a296ae-bb99-74aa-908a-fc70ce84df9e": {
+				"children": [
+					"01a296ae-bb9a-7154-9065-e01147413e91",
+					"01a296ae-bb9a-7154-9065-e0123e60d31c",
+					"01a296ae-bb9a-7154-9065-e015dcecaa2f",
+					"01a296ae-bb9a-7154-9065-e01a85799972",
+					"01a296ae-bb9a-7154-9065-e01f937bbb4d",
+					"01a296ae-bb9a-7154-9065-e024f7790a3c",
+					"01a296ae-bb9a-7154-9065-e02ff9851f27",
+					"01a296ae-bb9a-7154-9065-e039694f3158",
+					"01a296ae-bb9a-7154-9065-e03d102cda8f"
+				],
+				"type": "article"
+			},
+			"01a296ae-bb9a-7154-9065-e01147413e91": {
+				"content": [
+					{
+						"text": "Getting started",
+						"type": "text"
+					}
+				],
+				"type": "heading"
+			},
+			"01a296ae-bb9a-7154-9065-e0123e60d31c": {
+				"blocks": [
+					{
+						"content": [
+							{
+								"text": "A short introduction to writing on Rhemon: what belongs here and the few things that really matter.",
+								"type": "text"
+							}
+						],
+						"id": "01a296ae-bb9a-7154-9065-e0136912a317",
+						"type": "paragraph"
+					},
+					{
+						"content": [
+							{
+								"text": "Welcome to Rhemon. This page takes about five minutes to read, and it is all you need before writing your first article. The full editorial guidelines in Policies are there when you want the details.",
+								"type": "text"
+							}
+						],
+						"id": "01a296ae-bb9a-7154-9065-e01443e68acc",
+						"type": "paragraph"
+					}
+				],
+				"type": "text"
+			},
+			"01a296ae-bb9a-7154-9065-e015dcecaa2f": {
+				"children": [
+					"01a296ae-bb9a-7154-9065-e0166552bc93",
+					"01a296ae-bb9a-7154-9065-e0175ee920f2"
+				],
+				"type": "section"
+			},
+			"01a296ae-bb9a-7154-9065-e0166552bc93": {
+				"content": [
+					{
+						"text": "Everything documentable is welcome",
+						"type": "text"
+					}
+				],
+				"type": "heading"
+			},
+			"01a296ae-bb9a-7154-9065-e0175ee920f2": {
+				"blocks": [
+					{
+						"content": [
+							{
+								"text": "Rhemon has no notability barriers. You do not have to prove that your subject is famous, popular or important. An unknown local musician belongs here as much as a world-famous scientist. A village chapel, a small open-source project, a regional dish, the history of one street: write about it.",
+								"type": "text"
+							}
+						],
+						"id": "01a296ae-bb9a-7154-9065-e0185d334572",
+						"type": "paragraph"
+					},
+					{
+						"content": [
+							{
+								"text": "No article is removed because its subject is little known.",
+								"type": "text"
+							}
+						],
+						"id": "01a296ae-bb9a-7154-9065-e019e8cd14f7",
+						"type": "paragraph"
+					}
+				],
+				"type": "text"
+			},
+			"01a296ae-bb9a-7154-9065-e01a85799972": {
+				"children": [
+					"01a296ae-bb9a-7154-9065-e01b642c1f6f",
+					"01a296ae-bb9a-7154-9065-e01c04abecef"
+				],
+				"type": "section"
+			},
+			"01a296ae-bb9a-7154-9065-e01b642c1f6f": {
+				"content": [
+					{
+						"text": "Make it yours",
+						"type": "text"
+					}
+				],
+				"type": "heading"
+			},
+			"01a296ae-bb9a-7154-9065-e01c04abecef": {
+				"blocks": [
+					{
+						"content": [
+							{
+								"text": "Rhemon does not decide how your article looks. Experiment: unusual layouts, large images, your own colours, an article that feels like a magazine page or a small exhibition. Let the design suit the subject. A band can be loud. A memorial calls for calm.",
+								"type": "text"
+							}
+						],
+						"id": "01a296ae-bb9a-7154-9065-e01dae7d650a",
+						"type": "paragraph"
+					},
+					{
+						"content": [
+							{
+								"text": "Writing and designing in the browser is not open to the public yet.",
+								"type": "text"
+							}
+						],
+						"id": "01a296ae-bb9a-7154-9065-e01e45e51a4f",
+						"type": "paragraph"
+					}
+				],
+				"type": "text"
+			},
+			"01a296ae-bb9a-7154-9065-e01f937bbb4d": {
+				"children": [
+					"01a296ae-bb9a-7154-9065-e020cc1402a2",
+					"01a296ae-bb9a-7154-9065-e021d7d3846c"
+				],
+				"type": "section"
+			},
+			"01a296ae-bb9a-7154-9065-e020cc1402a2": {
+				"content": [
+					{
+						"text": "Five kinds of text",
+						"type": "text"
+					}
+				],
+				"type": "heading"
+			},
+			"01a296ae-bb9a-7154-9065-e021d7d3846c": {
+				"blocks": [
+					{
+						"content": [
+							{
+								"text": "Most texts on Rhemon are an ",
+								"type": "text"
+							},
+							{
+								"text": "Article",
+								"type": "text",
+								"marks": [
+									{
+										"type": "emphasis"
+									}
+								]
+							},
+							{
+								"text": ": a factual article that describes a subject neutrally, based on what can be checked. You can also write an ",
+								"type": "text"
+							},
+							{
+								"text": "Essay",
+								"type": "text",
+								"marks": [
+									{
+										"type": "emphasis"
+									}
+								]
+							},
+							{
+								"text": ", a ",
+								"type": "text"
+							},
+							{
+								"text": "Curatorial text",
+								"type": "text",
+								"marks": [
+									{
+										"type": "emphasis"
+									}
+								]
+							},
+							{
+								"text": ", an ",
+								"type": "text"
+							},
+							{
+								"text": "Interpretation",
+								"type": "text",
+								"marks": [
+									{
+										"type": "emphasis"
+									}
+								]
+							},
+							{
+								"text": " or ",
+								"type": "text"
+							},
+							{
+								"text": "Fiction",
+								"type": "text",
+								"marks": [
+									{
+										"type": "emphasis"
+									}
+								]
+							},
+							{
+								"text": ".",
+								"type": "text"
+							}
+						],
+						"id": "01a296ae-bb9a-7154-9065-e022864b0406",
+						"type": "paragraph"
+					},
+					{
+						"content": [
+							{
+								"text": "Choose the kind honestly, and say so at the start of the text, for example \"Essay by …\" or \"Fiction\". Personal texts may have a voice of their own; readers just need to see whose it is. Fiction must never pass as fact.",
+								"type": "text"
+							}
+						],
+						"id": "01a296ae-bb9a-7154-9065-e0239a8ad052",
+						"type": "paragraph"
+					}
+				],
+				"type": "text"
+			},
+			"01a296ae-bb9a-7154-9065-e024f7790a3c": {
+				"children": [
+					"01a296ae-bb9a-7154-9065-e02547702d5d",
+					"01a296ae-bb9a-7154-9065-e026ee1ad720"
+				],
+				"type": "section"
+			},
+			"01a296ae-bb9a-7154-9065-e02547702d5d": {
+				"content": [
+					{
+						"text": "The few things that really matter",
+						"type": "text"
+					}
+				],
+				"type": "heading"
+			},
+			"01a296ae-bb9a-7154-9065-e026ee1ad720": {
+				"blocks": [
+					{
+						"id": "01a296ae-bb9a-7154-9065-e027b5d735cf",
+						"items": [
+							{
+								"content": [
+									{
+										"text": "Claims that matter need to be checkable.",
+										"type": "text",
+										"marks": [
+											{
+												"type": "emphasis"
+											}
+										]
+									},
+									{
+										"text": " Add a source for quotations, for disputed claims, for health, legal or financial advice, and for anything that could hurt a real person if it were wrong. Surprising claims usually deserve one too. Simple facts about a small subject do not need a citation. A local newspaper, a venue programme or the band's own website can be a perfectly good source.",
+										"type": "text"
+									}
+								],
+								"id": "01a296ae-bb9a-7154-9065-e02839dc5453"
+							},
+							{
+								"content": [
+									{
+										"text": "Don't invent facts.",
+										"type": "text",
+										"marks": [
+											{
+												"type": "emphasis"
+											}
+										]
+									},
+									{
+										"text": " Hoaxes and made-up sources have no place here. Labelled fiction does.",
+										"type": "text"
+									}
+								],
+								"id": "01a296ae-bb9a-7154-9065-e0295417b189"
+							},
+							{
+								"content": [
+									{
+										"text": "Be fair to people.",
+										"type": "text",
+										"marks": [
+											{
+												"type": "emphasis"
+											}
+										]
+									},
+									{
+										"text": " Keep private details out: addresses, phone numbers, health, family. Don't publish damaging claims about anyone without a source you can show.",
+										"type": "text"
+									}
+								],
+								"id": "01a296ae-bb9a-7154-9065-e02abf9f1879"
+							},
+							{
+								"content": [
+									{
+										"text": "Use only media whose rights are clear.",
+										"type": "text",
+										"marks": [
+											{
+												"type": "emphasis"
+											}
+										]
+									},
+									{
+										"text": " Release your own photos under a free licence, or use public-domain material or freely licensed images. Give the real creator, source and licence; each image keeps its own licence. Add a short alt text that describes the image for people who cannot see it.",
+										"type": "text"
+									}
+								],
+								"id": "01a296ae-bb9a-7154-9065-e02bc392d9a2"
+							},
+							{
+								"content": [
+									{
+										"text": "Say when you are involved.",
+										"type": "text",
+										"marks": [
+											{
+												"type": "emphasis"
+											}
+										]
+									},
+									{
+										"text": " If you are paid to write an article, or it is about you, your band, your company or someone close to you, or you have a business or personal tie to someone in it that could colour how you write, say so in your edit summary. A paid article also tells its readers. One honest sentence is enough.",
+										"type": "text"
+									}
+								],
+								"id": "01a296ae-bb9a-7154-9065-e02c8870f50f"
+							},
+							{
+								"content": [
+									{
+										"text": "Keep the meaning in the words.",
+										"type": "text",
+										"marks": [
+											{
+												"type": "emphasis"
+											}
+										]
+									},
+									{
+										"text": " Any reader can switch the design off, and small screens show your content in reading order. Make sure nothing important exists only as a position, a colour or a shape.",
+										"type": "text"
+									}
+								],
+								"id": "01a296ae-bb9a-7154-9065-e02d25b56a0b"
+							},
+							{
+								"content": [
+									{
+										"text": "Respect other people's work.",
+										"type": "text",
+										"marks": [
+											{
+												"type": "emphasis"
+											}
+										]
+									},
+									{
+										"text": " Improve articles; don't undo someone's design just because you would have done it differently. Explain your changes in the edit summary. Assume good faith, and be kind to newcomers.",
+										"type": "text"
+									}
+								],
+								"id": "01a296ae-bb9a-7154-9065-e02eab6cc941"
+							}
+						],
+						"ordered": true,
+						"type": "list"
+					}
+				],
+				"type": "text"
+			},
+			"01a296ae-bb9a-7154-9065-e02ff9851f27": {
+				"children": [
+					"01a296ae-bb9a-7154-9065-e030b826b3fb",
+					"01a296ae-bb9a-7154-9065-e0311d84135f"
+				],
+				"type": "section"
+			},
+			"01a296ae-bb9a-7154-9065-e030b826b3fb": {
+				"content": [
+					{
+						"text": "Your article is open",
+						"type": "text"
+					}
+				],
+				"type": "heading"
+			},
+			"01a296ae-bb9a-7154-9065-e0311d84135f": {
+				"blocks": [
+					{
+						"content": [
+							{
+								"text": "Articles on Rhemon are intended to be published under the Creative Commons licence CC BY-SA 4.0. That means:",
+								"type": "text"
+							}
+						],
+						"id": "01a296ae-bb9a-7154-9065-e03261f85a8f",
+						"type": "paragraph"
+					},
+					{
+						"id": "01a296ae-bb9a-7154-9065-e033827fa5a5",
+						"items": [
+							{
+								"content": [
+									{
+										"text": "your article is public;",
+										"type": "text"
+									}
+								],
+								"id": "01a296ae-bb9a-7154-9065-e034222061bb"
+							},
+							{
+								"content": [
+									{
+										"text": "anyone may reuse and adapt it, as long as they credit the authors and share their version under the same licence.",
+										"type": "text"
+									}
+								],
+								"id": "01a296ae-bb9a-7154-9065-e035bc8a9908"
+							}
+						],
+						"ordered": false,
+						"type": "list"
+					},
+					{
+						"content": [
+							{
+								"text": "The licence covers the text, not images or other media: each keeps its own.",
+								"type": "text"
+							}
+						],
+						"id": "01a296ae-bb9a-7154-9065-e036a2bc352c",
+						"type": "paragraph"
+					},
+					{
+						"content": [
+							{
+								"text": "Translating an article? Name the original and the version you translated.",
+								"type": "text"
+							}
+						],
+						"id": "01a296ae-bb9a-7154-9065-e03721d8565c",
+						"type": "paragraph"
+					},
+					{
+						"content": [
+							{
+								"text": "Every change you publish goes live right away and stays in the public history. Mistakes are no disaster: anyone with a verified account can correct them or restore an earlier version.",
+								"type": "text"
+							}
+						],
+						"id": "01a296ae-bb9a-7154-9065-e038cae9355d",
+						"type": "paragraph"
+					}
+				],
+				"type": "text"
+			},
+			"01a296ae-bb9a-7154-9065-e039694f3158": {
+				"children": [
+					"01a296ae-bb9a-7154-9065-e03a135ed285",
+					"01a296ae-bb9a-7154-9065-e03be14cd4c0"
+				],
+				"type": "section"
+			},
+			"01a296ae-bb9a-7154-9065-e03a135ed285": {
+				"content": [
+					{
+						"text": "If something is wrong",
+						"type": "text"
+					}
+				],
+				"type": "heading"
+			},
+			"01a296ae-bb9a-7154-9065-e03be14cd4c0": {
+				"blocks": [
+					{
+						"content": [
+							{
+								"text": "Fix it, and say what you fixed. If a version was better before, restore it.",
+								"type": "text"
+							}
+						],
+						"id": "01a296ae-bb9a-7154-9065-e03c0d9e5b26",
+						"type": "paragraph"
+					}
+				],
+				"type": "text"
+			},
+			"01a296ae-bb9a-7154-9065-e03d102cda8f": {
+				"children": [
+					"01a296ae-bb9a-7154-9065-e03e139d5c00",
+					"01a296ae-bb9a-7154-9065-e03fee8eabed"
+				],
+				"type": "section"
+			},
+			"01a296ae-bb9a-7154-9065-e03e139d5c00": {
+				"content": [
+					{
+						"text": "Want the details?",
+						"type": "text"
+					}
+				],
+				"type": "heading"
+			},
+			"01a296ae-bb9a-7154-9065-e03fee8eabed": {
+				"blocks": [
+					{
+						"content": [
+							{
+								"text": "The editorial guidelines explain everything in more depth: the Editorial philosophy, Article guidelines, Writing style, Sources and references, Visual expression and editorial freedom, Media and translation, and Content integrity pages in Policies.",
+								"type": "text"
+							}
+						],
+						"id": "01a296ae-bb9a-7154-9065-e040c072a1b8",
+						"type": "paragraph"
+					},
+					{
+						"content": [
+							{
+								"text": "You don't need to read them to start. Write something worth knowing.",
+								"type": "text"
+							}
+						],
+						"id": "01a296ae-bb9a-7154-9065-e041087e23d7",
+						"type": "paragraph"
+					}
+				],
+				"type": "text"
+			}
+		},
+		"root": "01a296ae-bb99-74aa-908a-fc70ce84df9e",
+		"schema": 1,
+		"sources": {}
+	}
+}

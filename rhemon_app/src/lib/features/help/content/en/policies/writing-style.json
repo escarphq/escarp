@@ -1,0 +1,884 @@
+{
+	"slug": "writing-style",
+	"status": "draft",
+	"updated_at": "2026-12-21T00:00:00Z",
+	"document": {
+		"nodes": {
+			"01a296ae-bbb1-717c-9127-aba9b661d9d4": {
+				"children": [
+					"01a296ae-bbb1-717c-9127-abaae36c6df2",
+					"01a296ae-bbb1-717c-9127-abab722f93d1",
+					"01a296ae-bbb1-717c-9127-abaf29bf73c6",
+					"01a296ae-bbb1-717c-9127-abb8eba7cff8",
+					"01a296ae-bbb1-717c-9127-abc3bd872adb",
+					"01a296ae-bbb1-717c-9127-abc7795a75bf",
+					"01a296ae-bbb1-717c-9127-abcc79af6478",
+					"01a296ae-bbb1-717c-9127-abd647c15c68",
+					"01a296ae-bbb1-717c-9127-abdf45c85279",
+					"01a296ae-bbb1-717c-9127-abe6dc013b55",
+					"01a296ae-bbb1-717c-9127-abeb889fe0ba",
+					"01a296ae-bbb1-717c-9127-abf26417e5ab"
+				],
+				"type": "article"
+			},
+			"01a296ae-bbb1-717c-9127-abaae36c6df2": {
+				"content": [
+					{
+						"text": "Writing style",
+						"type": "text"
+					}
+				],
+				"type": "heading"
+			},
+			"01a296ae-bbb1-717c-9127-abab722f93d1": {
+				"blocks": [
+					{
+						"content": [
+							{
+								"text": "How to write article text that is clear, fair and checkable, and still vivid.",
+								"type": "text"
+							}
+						],
+						"id": "01a296ae-bbb1-717c-9127-abacfedf560f",
+						"type": "paragraph"
+					},
+					{
+						"content": [
+							{
+								"text": "Good Rhemon writing is clear, fair and checkable, and it can still be vivid. These guidelines describe how to write the text of an article so that readers can trust it and enjoy it. They are about words, not layout. Most of them concern factual articles; personal essays, curatorial texts, interpretations and fiction have their own section below.",
+								"type": "text"
+							}
+						],
+						"id": "01a296ae-bbb1-717c-9127-abad326733af",
+						"type": "paragraph"
+					},
+					{
+						"content": [
+							{
+								"text": "The labels ",
+								"type": "text"
+							},
+							{
+								"text": "Binding",
+								"type": "text",
+								"marks": [
+									{
+										"type": "emphasis"
+									}
+								]
+							},
+							{
+								"text": ", ",
+								"type": "text"
+							},
+							{
+								"text": "Recommended",
+								"type": "text",
+								"marks": [
+									{
+										"type": "emphasis"
+									}
+								]
+							},
+							{
+								"text": " and ",
+								"type": "text"
+							},
+							{
+								"text": "Optional",
+								"type": "text",
+								"marks": [
+									{
+										"type": "emphasis"
+									}
+								]
+							},
+							{
+								"text": " are explained on the Editorial philosophy page in Policies.",
+								"type": "text"
+							}
+						],
+						"id": "01a296ae-bbb1-717c-9127-abaee62afd34",
+						"type": "paragraph"
+					}
+				],
+				"type": "text"
+			},
+			"01a296ae-bbb1-717c-9127-abaf29bf73c6": {
+				"children": [
+					"01a296ae-bbb1-717c-9127-abb0d4e7e7a7",
+					"01a296ae-bbb1-717c-9127-abb15a1d7d75"
+				],
+				"type": "section"
+			},
+			"01a296ae-bbb1-717c-9127-abb0d4e7e7a7": {
+				"content": [
+					{
+						"text": "Clarity",
+						"type": "text"
+					}
+				],
+				"type": "heading"
+			},
+			"01a296ae-bbb1-717c-9127-abb15a1d7d75": {
+				"blocks": [
+					{
+						"content": [
+							{
+								"text": "Recommended.",
+								"type": "text",
+								"marks": [
+									{
+										"type": "emphasis"
+									}
+								]
+							},
+							{
+								"text": " Write for a curious reader who does not know the subject. Say the main thing first, then the details.",
+								"type": "text"
+							}
+						],
+						"id": "01a296ae-bbb1-717c-9127-abb2cae93f6a",
+						"type": "paragraph"
+					},
+					{
+						"id": "01a296ae-bbb1-717c-9127-abb313b0e79f",
+						"items": [
+							{
+								"content": [
+									{
+										"text": "Prefer short sentences and short paragraphs. Break a long sentence in two.",
+										"type": "text"
+									}
+								],
+								"id": "01a296ae-bbb1-717c-9127-abb4dc792207"
+							},
+							{
+								"content": [
+									{
+										"text": "Use plain words. \"Used\" beats \"utilised\".",
+										"type": "text"
+									}
+								],
+								"id": "01a296ae-bbb1-717c-9127-abb5c9f2741e"
+							},
+							{
+								"content": [
+									{
+										"text": "Be specific. \"Played about forty concerts between 2014 and 2018\" beats \"was very active\".",
+										"type": "text"
+									}
+								],
+								"id": "01a296ae-bbb1-717c-9127-abb6732deb83"
+							},
+							{
+								"content": [
+									{
+										"text": "Make link texts meaningful: link the words that name the target, not \"click here\".",
+										"type": "text"
+									}
+								],
+								"id": "01a296ae-bbb1-717c-9127-abb7b4f7b40d"
+							}
+						],
+						"ordered": false,
+						"type": "list"
+					}
+				],
+				"type": "text"
+			},
+			"01a296ae-bbb1-717c-9127-abb8eba7cff8": {
+				"children": [
+					"01a296ae-bbb1-717c-9127-abb920281096",
+					"01a296ae-bbb1-717c-9127-abba9d0a9b98"
+				],
+				"type": "section"
+			},
+			"01a296ae-bbb1-717c-9127-abb920281096": {
+				"content": [
+					{
+						"text": "Neutral, not bland",
+						"type": "text"
+					}
+				],
+				"type": "heading"
+			},
+			"01a296ae-bbb1-717c-9127-abba9d0a9b98": {
+				"blocks": [
+					{
+						"content": [
+							{
+								"text": "Binding.",
+								"type": "text",
+								"marks": [
+									{
+										"type": "emphasis"
+									}
+								]
+							},
+							{
+								"text": " In a factual article, do not present opinions or contested claims as fact in the article's own voice, and do not promote or attack the subject.",
+								"type": "text"
+							}
+						],
+						"id": "01a296ae-bbb1-717c-9127-abbb752fffd9",
+						"type": "paragraph"
+					},
+					{
+						"content": [
+							{
+								"text": "Recommended.",
+								"type": "text",
+								"marks": [
+									{
+										"type": "emphasis"
+									}
+								]
+							},
+							{
+								"text": " Write in a neutral voice: describe what is known and what others have said.",
+								"type": "text"
+							}
+						],
+						"id": "01a296ae-bbb1-717c-9127-abbc0676ab38",
+						"type": "paragraph"
+					},
+					{
+						"content": [
+							{
+								"text": "Neutral is not the same as dull. Neutral text can be vivid, concrete and well told. A story about a flood, a concert or a discovery can be gripping without telling the reader what to feel. The design of an article can be bold and expressive while the text stays fair; the two do not conflict.",
+								"type": "text"
+							}
+						],
+						"id": "01a296ae-bbb1-717c-9127-abbd1ea2864e",
+						"type": "paragraph"
+					},
+					{
+						"content": [
+							{
+								"text": "Compare:",
+								"type": "text"
+							}
+						],
+						"id": "01a296ae-bbb1-717c-9127-abbea717153d",
+						"type": "paragraph"
+					},
+					{
+						"id": "01a296ae-bbb1-717c-9127-abbf997e1f58",
+						"items": [
+							{
+								"content": [
+									{
+										"text": "Promotional:",
+										"type": "text",
+										"marks": [
+											{
+												"type": "emphasis"
+											}
+										]
+									},
+									{
+										"text": " \"The legendary trio delivers breathtaking, unforgettable jazz.\"",
+										"type": "text"
+									}
+								],
+								"id": "01a296ae-bbb1-717c-9127-abc0a8e5b730"
+							},
+							{
+								"content": [
+									{
+										"text": "Neutral and vivid:",
+										"type": "text",
+										"marks": [
+											{
+												"type": "emphasis"
+											}
+										]
+									},
+									{
+										"text": " \"The trio plays standards in a cramped cellar bar, often without amplification. Local critics have called their live shows unusually intimate.\"",
+										"type": "text"
+									}
+								],
+								"id": "01a296ae-bbb1-717c-9127-abc14dcde2f7"
+							}
+						],
+						"ordered": false,
+						"type": "list"
+					},
+					{
+						"content": [
+							{
+								"text": "Recommended.",
+								"type": "text",
+								"marks": [
+									{
+										"type": "emphasis"
+									}
+								]
+							},
+							{
+								"text": " Avoid words that carry a verdict (\"infamous\", \"brilliant\", \"so-called\", \"claims\" for a statement you do not want to endorse). Use plain verbs such as \"said\", \"wrote\" or \"stated\".",
+								"type": "text"
+							}
+						],
+						"id": "01a296ae-bbb1-717c-9127-abc21d35d097",
+						"type": "paragraph"
+					}
+				],
+				"type": "text"
+			},
+			"01a296ae-bbb1-717c-9127-abc3bd872adb": {
+				"children": [
+					"01a296ae-bbb1-717c-9127-abc42e97c6a5",
+					"01a296ae-bbb1-717c-9127-abc5824a3412"
+				],
+				"type": "section"
+			},
+			"01a296ae-bbb1-717c-9127-abc42e97c6a5": {
+				"content": [
+					{
+						"text": "Technical terms",
+						"type": "text"
+					}
+				],
+				"type": "heading"
+			},
+			"01a296ae-bbb1-717c-9127-abc5824a3412": {
+				"blocks": [
+					{
+						"content": [
+							{
+								"text": "Recommended.",
+								"type": "text",
+								"marks": [
+									{
+										"type": "emphasis"
+									}
+								]
+							},
+							{
+								"text": " Explain a term the first time you use it, or link it to its own article. Do not assume readers know jargon, abbreviations or in-group names. Spell out an abbreviation once, then use it.",
+								"type": "text"
+							}
+						],
+						"id": "01a296ae-bbb1-717c-9127-abc6d1dfc151",
+						"type": "paragraph"
+					}
+				],
+				"type": "text"
+			},
+			"01a296ae-bbb1-717c-9127-abc7795a75bf": {
+				"children": [
+					"01a296ae-bbb1-717c-9127-abc84d65051f",
+					"01a296ae-bbb1-717c-9127-abc9fe6f2787"
+				],
+				"type": "section"
+			},
+			"01a296ae-bbb1-717c-9127-abc84d65051f": {
+				"content": [
+					{
+						"text": "Opinions",
+						"type": "text"
+					}
+				],
+				"type": "heading"
+			},
+			"01a296ae-bbb1-717c-9127-abc9fe6f2787": {
+				"blocks": [
+					{
+						"content": [
+							{
+								"text": "\"The film is boring\" does not belong in an article's own voice.",
+								"type": "text"
+							}
+						],
+						"id": "01a296ae-bbb1-717c-9127-abca63e97e22",
+						"type": "paragraph"
+					},
+					{
+						"content": [
+							{
+								"text": "Documented opinions of others are welcome when you attribute them: \"A reviewer in a national newspaper called the film slow and quiet.\" Say who holds the view, and where it was expressed, so readers can judge it.",
+								"type": "text"
+							}
+						],
+						"id": "01a296ae-bbb1-717c-9127-abcb7a368355",
+						"type": "paragraph"
+					}
+				],
+				"type": "text"
+			},
+			"01a296ae-bbb1-717c-9127-abcc79af6478": {
+				"children": [
+					"01a296ae-bbb1-717c-9127-abcd54faac2a",
+					"01a296ae-bbb1-717c-9127-abce8d59dba3"
+				],
+				"type": "section"
+			},
+			"01a296ae-bbb1-717c-9127-abcd54faac2a": {
+				"content": [
+					{
+						"text": "Controversial subjects",
+						"type": "text"
+					}
+				],
+				"type": "heading"
+			},
+			"01a296ae-bbb1-717c-9127-abce8d59dba3": {
+				"blocks": [
+					{
+						"content": [
+							{
+								"text": "Recommended.",
+								"type": "text",
+								"marks": [
+									{
+										"type": "emphasis"
+									}
+								]
+							},
+							{
+								"text": " On subjects where informed people disagree, describe the significant views fairly and in proportion to how well supported they are, and attribute them. Do not give a fringe view equal weight with a well-supported one, and do not hide a significant minority view.",
+								"type": "text"
+							}
+						],
+						"id": "01a296ae-bbb1-717c-9127-abcf53ee29f1",
+						"type": "paragraph"
+					},
+					{
+						"content": [
+							{
+								"text": "Recommended.",
+								"type": "text",
+								"marks": [
+									{
+										"type": "emphasis"
+									}
+								]
+							}
+						],
+						"id": "01a296ae-bbb1-717c-9127-abd01dbfc886",
+						"type": "paragraph"
+					},
+					{
+						"id": "01a296ae-bbb1-717c-9127-abd184c69a95",
+						"items": [
+							{
+								"content": [
+									{
+										"text": "Attribute contested claims: \"According to the council, ...\" and \"The museum disputes this.\"",
+										"type": "text"
+									}
+								],
+								"id": "01a296ae-bbb1-717c-9127-abd298c2c493"
+							},
+							{
+								"content": [
+									{
+										"text": "Describe the disagreement instead of settling it.",
+										"type": "text"
+									}
+								],
+								"id": "01a296ae-bbb1-717c-9127-abd3b8374e7d"
+							},
+							{
+								"content": [
+									{
+										"text": "Keep the same tone for views you like and views you dislike.",
+										"type": "text"
+									}
+								],
+								"id": "01a296ae-bbb1-717c-9127-abd44cf3d4ab"
+							},
+							{
+								"content": [
+									{
+										"text": "If one view is clearly supported by the evidence, say so plainly.",
+										"type": "text"
+									}
+								],
+								"id": "01a296ae-bbb1-717c-9127-abd5cae9eb96"
+							}
+						],
+						"ordered": false,
+						"type": "list"
+					}
+				],
+				"type": "text"
+			},
+			"01a296ae-bbb1-717c-9127-abd647c15c68": {
+				"children": [
+					"01a296ae-bbb1-717c-9127-abd730bb684e",
+					"01a296ae-bbb1-717c-9127-abd8ff7941f9"
+				],
+				"type": "section"
+			},
+			"01a296ae-bbb1-717c-9127-abd730bb684e": {
+				"content": [
+					{
+						"text": "Facts, interpretations and opinions",
+						"type": "text"
+					}
+				],
+				"type": "heading"
+			},
+			"01a296ae-bbb1-717c-9127-abd8ff7941f9": {
+				"blocks": [
+					{
+						"content": [
+							{
+								"text": "Recommended.",
+								"type": "text",
+								"marks": [
+									{
+										"type": "emphasis"
+									}
+								]
+							},
+							{
+								"text": " Keep these apart so readers can tell what is checkable and what is judgement.",
+								"type": "text"
+							}
+						],
+						"id": "01a296ae-bbb1-717c-9127-abd97f64f292",
+						"type": "paragraph"
+					},
+					{
+						"id": "01a296ae-bbb1-717c-9127-abda06777b4b",
+						"items": [
+							{
+								"content": [
+									{
+										"text": "Fact:",
+										"type": "text",
+										"marks": [
+											{
+												"type": "emphasis"
+											}
+										]
+									},
+									{
+										"text": " can be checked. Example: \"The chapel was consecrated in 1887.\"",
+										"type": "text"
+									}
+								],
+								"id": "01a296ae-bbb1-717c-9127-abdbe4f550e4"
+							},
+							{
+								"content": [
+									{
+										"text": "Interpretation:",
+										"type": "text",
+										"marks": [
+											{
+												"type": "emphasis"
+											}
+										]
+									},
+									{
+										"text": " an explanation or reading of the facts. Example: \"Historians link the date to the village's growth after the railway arrived.\"",
+										"type": "text"
+									}
+								],
+								"id": "01a296ae-bbb1-717c-9127-abdcda9d3c82"
+							},
+							{
+								"content": [
+									{
+										"text": "Opinion:",
+										"type": "text",
+										"marks": [
+											{
+												"type": "emphasis"
+											}
+										]
+									},
+									{
+										"text": " a personal judgement. Example: \"The chapel is the most beautiful building in the valley.\"",
+										"type": "text"
+									}
+								],
+								"id": "01a296ae-bbb1-717c-9127-abdd02084db9"
+							}
+						],
+						"ordered": false,
+						"type": "list"
+					},
+					{
+						"content": [
+							{
+								"text": "Facts can be stated directly. Interpretations should be attributed to whoever offers them. Opinions belong in the article only as someone else's documented view.",
+								"type": "text"
+							}
+						],
+						"id": "01a296ae-bbb1-717c-9127-abde8c72dbd5",
+						"type": "paragraph"
+					}
+				],
+				"type": "text"
+			},
+			"01a296ae-bbb1-717c-9127-abdf45c85279": {
+				"children": [
+					"01a296ae-bbb1-717c-9127-abe03a953575",
+					"01a296ae-bbb1-717c-9127-abe18cef25c4"
+				],
+				"type": "section"
+			},
+			"01a296ae-bbb1-717c-9127-abe03a953575": {
+				"content": [
+					{
+						"text": "Personal texts and fiction",
+						"type": "text"
+					}
+				],
+				"type": "heading"
+			},
+			"01a296ae-bbb1-717c-9127-abe18cef25c4": {
+				"blocks": [
+					{
+						"content": [
+							{
+								"text": "Personal essays, curatorial texts, interpretations and fiction are welcome (see the Article guidelines page in Policies, \"Kinds of text\"). They do not have to be artificially neutral.",
+								"type": "text"
+							}
+						],
+						"id": "01a296ae-bbb1-717c-9127-abe297eba3fd",
+						"type": "paragraph"
+					},
+					{
+						"content": [
+							{
+								"text": "Recommended.",
+								"type": "text",
+								"marks": [
+									{
+										"type": "emphasis"
+									}
+								]
+							},
+							{
+								"text": " Write in your own voice, and let readers see whose voice it is: \"I\", a byline, a stated point of view. A curatorial text can say why these works and not others. An interpretation can argue, but it shows its reasons.",
+								"type": "text"
+							}
+						],
+						"id": "01a296ae-bbb1-717c-9127-abe35d4aa171",
+						"type": "paragraph"
+					},
+					{
+						"content": [
+							{
+								"text": "Recommended.",
+								"type": "text",
+								"marks": [
+									{
+										"type": "emphasis"
+									}
+								]
+							},
+							{
+								"text": " Keep facts recognisable inside personal texts. When an essay states a date, a figure or an event, it should be as accurate as in a factual article.",
+								"type": "text"
+							}
+						],
+						"id": "01a296ae-bbb1-717c-9127-abe4d7e2b676",
+						"type": "paragraph"
+					},
+					{
+						"content": [
+							{
+								"text": "Recommended.",
+								"type": "text",
+								"marks": [
+									{
+										"type": "emphasis"
+									}
+								]
+							},
+							{
+								"text": " Fiction can do what fiction does. It should not borrow the look of a factual article so closely that readers might mistake it for one; saying clearly that it is fiction is what keeps it honest.",
+								"type": "text"
+							}
+						],
+						"id": "01a296ae-bbb1-717c-9127-abe5f3f8a2c4",
+						"type": "paragraph"
+					}
+				],
+				"type": "text"
+			},
+			"01a296ae-bbb1-717c-9127-abe6dc013b55": {
+				"children": [
+					"01a296ae-bbb1-717c-9127-abe7d5ae1f96",
+					"01a296ae-bbb1-717c-9127-abe812cc0feb"
+				],
+				"type": "section"
+			},
+			"01a296ae-bbb1-717c-9127-abe7d5ae1f96": {
+				"content": [
+					{
+						"text": "Serious subjects",
+						"type": "text"
+					}
+				],
+				"type": "heading"
+			},
+			"01a296ae-bbb1-717c-9127-abe812cc0feb": {
+				"blocks": [
+					{
+						"content": [
+							{
+								"text": "Creative freedom is the default. Respect for the subject is fundamental.",
+								"type": "text"
+							}
+						],
+						"id": "01a296ae-bbb1-717c-9127-abe9b6ebf43c",
+						"type": "paragraph"
+					},
+					{
+						"content": [
+							{
+								"text": "Recommended.",
+								"type": "text",
+								"marks": [
+									{
+										"type": "emphasis"
+									}
+								]
+							},
+							{
+								"text": " For subjects such as war, genocide, disasters, abuse, illness and death, write plainly and with care. Avoid sensationalism, jokes, dramatic phrasing and graphic detail that is not needed to understand the subject. Name people and groups as they name themselves where you can. Let the facts carry the weight. The same restraint applies to the design; see the Visual expression and editorial freedom page in Policies.",
+								"type": "text"
+							}
+						],
+						"id": "01a296ae-bbb1-717c-9127-abea833bdd0d",
+						"type": "paragraph"
+					}
+				],
+				"type": "text"
+			},
+			"01a296ae-bbb1-717c-9127-abeb889fe0ba": {
+				"children": [
+					"01a296ae-bbb1-717c-9127-abec0edcc1b6",
+					"01a296ae-bbb1-717c-9127-abeddb5b12da"
+				],
+				"type": "section"
+			},
+			"01a296ae-bbb1-717c-9127-abec0edcc1b6": {
+				"content": [
+					{
+						"text": "Living people and yourself",
+						"type": "text"
+					}
+				],
+				"type": "heading"
+			},
+			"01a296ae-bbb1-717c-9127-abeddb5b12da": {
+				"blocks": [
+					{
+						"content": [
+							{
+								"text": "Many articles touch people who are alive, or you.",
+								"type": "text"
+							}
+						],
+						"id": "01a296ae-bbb1-717c-9127-abee15155446",
+						"type": "paragraph"
+					},
+					{
+						"content": [
+							{
+								"text": "Write about living people with extra care. The Binding rules on damaging claims and private information are on the Content integrity page in Policies.",
+								"type": "text"
+							}
+						],
+						"id": "01a296ae-bbb1-717c-9127-abeffebe870c",
+						"type": "paragraph"
+					},
+					{
+						"content": [
+							{
+								"text": "If you have a conflict of interest, for example because you write about yourself, your family, your band, your company or your own work, disclose it; the Binding rule and what counts as a conflict are on the Content integrity page. In a factual article, also stay neutral. You may know the subject best, but readers should not have to wonder whether the text is promotion.",
+								"type": "text"
+							}
+						],
+						"id": "01a296ae-bbb1-717c-9127-abf0bce4296c",
+						"type": "paragraph"
+					},
+					{
+						"content": [
+							{
+								"text": "Recommended.",
+								"type": "text",
+								"marks": [
+									{
+										"type": "emphasis"
+									}
+								]
+							},
+							{
+								"text": " Where possible, let someone else add contested or flattering claims about your own subject.",
+								"type": "text"
+							}
+						],
+						"id": "01a296ae-bbb1-717c-9127-abf1d2102da0",
+						"type": "paragraph"
+					}
+				],
+				"type": "text"
+			},
+			"01a296ae-bbb1-717c-9127-abf26417e5ab": {
+				"children": [
+					"01a296ae-bbb1-717c-9127-abf363e43b1a",
+					"01a296ae-bbb1-717c-9127-abf4c78e00cb"
+				],
+				"type": "section"
+			},
+			"01a296ae-bbb1-717c-9127-abf363e43b1a": {
+				"content": [
+					{
+						"text": "Language of the article",
+						"type": "text"
+					}
+				],
+				"type": "heading"
+			},
+			"01a296ae-bbb1-717c-9127-abf4c78e00cb": {
+				"blocks": [
+					{
+						"content": [
+							{
+								"text": "Recommended.",
+								"type": "text",
+								"marks": [
+									{
+										"type": "emphasis"
+									}
+								]
+							},
+							{
+								"text": " Write in the article's content language, naturally, the way people actually write it. English is not required. A Czech article about a Czech village should be written in good Czech, not in careful English. The language of the interface does not matter for the article.",
+								"type": "text"
+							}
+						],
+						"id": "01a296ae-bbb1-717c-9127-abf56b976e71",
+						"type": "paragraph"
+					},
+					{
+						"content": [
+							{
+								"text": "If your article has a version in another language, link them as translations of each other rather than mixing languages in one article.",
+								"type": "text"
+							}
+						],
+						"id": "01a296ae-bbb1-717c-9127-abf6eef37653",
+						"type": "paragraph"
+					}
+				],
+				"type": "text"
+			}
+		},
+		"root": "01a296ae-bbb1-717c-9127-aba9b661d9d4",
+		"schema": 1,
+		"sources": {}
+	}
+}

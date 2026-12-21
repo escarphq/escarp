@@ -1,0 +1,929 @@
+{
+	"slug": "visual-expression",
+	"status": "draft",
+	"updated_at": "2026-12-21T00:00:00Z",
+	"document": {
+		"nodes": {
+			"01a296ae-bbbf-773a-a977-4e16f3aa7f2c": {
+				"children": [
+					"01a296ae-bbbf-773a-a977-4e17894c1ea9",
+					"01a296ae-bbbf-773a-a977-4e18867aea98",
+					"01a296ae-bbbf-773a-a977-4e1d6fb0aa0b",
+					"01a296ae-bbbf-773a-a977-4e279bf1df54",
+					"01a296ae-bbbf-773a-a977-4e308fcc3aa7",
+					"01a296ae-bbbf-773a-a977-4e358e2083f5",
+					"01a296ae-bbbf-773a-a977-4e3bc9703d7f",
+					"01a296ae-bbbf-773a-a977-4e3f5db5ffe2",
+					"01a296ae-bbbf-773a-a977-4e486827fc37",
+					"01a296ae-bbbf-773a-a977-4e5627084ad0",
+					"01a296ae-bbbf-773a-a977-4e5c114c2ea8"
+				],
+				"type": "article"
+			},
+			"01a296ae-bbbf-773a-a977-4e17894c1ea9": {
+				"content": [
+					{
+						"text": "Visual expression and editorial freedom",
+						"type": "text"
+					}
+				],
+				"type": "heading"
+			},
+			"01a296ae-bbbf-773a-a977-4e18867aea98": {
+				"blocks": [
+					{
+						"content": [
+							{
+								"text": "Articles may look as individual as their subjects. These guidelines protect readers and subjects, not a uniform look.",
+								"type": "text"
+							}
+						],
+						"id": "01a296ae-bbbf-773a-a977-4e19ba00f4a2",
+						"type": "paragraph"
+					},
+					{
+						"content": [
+							{
+								"text": "Creative freedom is the default. Respect for the subject is fundamental. Rhemon does not decide how your article looks: it can be calm or loud, symmetrical or wild, plain or a small exhibition. These guidelines exist to protect readers and subjects, not to make articles look alike. We intervene only for concrete problems: a presentation that is misleading, disrespectful, unreadable or manipulative, or that breaks the law. Never because of taste.",
+								"type": "text"
+							}
+						],
+						"id": "01a296ae-bbbf-773a-a977-4e1ac9c7c63f",
+						"type": "paragraph"
+					},
+					{
+						"content": [
+							{
+								"text": "Experimental design, unusual typography, individual colours, asymmetric layouts and idiosyncratic visual concepts are explicitly welcome. This applies to every kind of text: a factual article, an essay, a curated exhibition or a piece of fiction can each find its own form.",
+								"type": "text"
+							}
+						],
+						"id": "01a296ae-bbbf-773a-a977-4e1b09cab290",
+						"type": "paragraph"
+					},
+					{
+						"content": [
+							{
+								"text": "The labels ",
+								"type": "text"
+							},
+							{
+								"text": "Binding",
+								"type": "text",
+								"marks": [
+									{
+										"type": "emphasis"
+									}
+								]
+							},
+							{
+								"text": ", ",
+								"type": "text"
+							},
+							{
+								"text": "Recommended",
+								"type": "text",
+								"marks": [
+									{
+										"type": "emphasis"
+									}
+								]
+							},
+							{
+								"text": " and ",
+								"type": "text"
+							},
+							{
+								"text": "Optional",
+								"type": "text",
+								"marks": [
+									{
+										"type": "emphasis"
+									}
+								]
+							},
+							{
+								"text": " are explained on the Editorial philosophy page in Policies.",
+								"type": "text"
+							}
+						],
+						"id": "01a296ae-bbbf-773a-a977-4e1c781289b7",
+						"type": "paragraph"
+					}
+				],
+				"type": "text"
+			},
+			"01a296ae-bbbf-773a-a977-4e1d6fb0aa0b": {
+				"children": [
+					"01a296ae-bbbf-773a-a977-4e1e2af3a00c",
+					"01a296ae-bbbf-773a-a977-4e1fef1c6507"
+				],
+				"type": "section"
+			},
+			"01a296ae-bbbf-773a-a977-4e1e2af3a00c": {
+				"content": [
+					{
+						"text": "Individual design is welcome",
+						"type": "text"
+					}
+				],
+				"type": "heading"
+			},
+			"01a296ae-bbbf-773a-a977-4e1fef1c6507": {
+				"blocks": [
+					{
+						"content": [
+							{
+								"text": "Give your article its own look. No uniform layout is required, and none is expected. Welcome, among others:",
+								"type": "text"
+							}
+						],
+						"id": "01a296ae-bbbf-773a-a977-4e202f8ece52",
+						"type": "paragraph"
+					},
+					{
+						"id": "01a296ae-bbbf-773a-a977-4e21a1f7bd0a",
+						"items": [
+							{
+								"content": [
+									{
+										"text": "experimental editorial layouts and magazine-like pages;",
+										"type": "text"
+									}
+								],
+								"id": "01a296ae-bbbf-773a-a977-4e22a0d29e0b"
+							},
+							{
+								"content": [
+									{
+										"text": "asymmetric arrangements of images and text;",
+										"type": "text"
+									}
+								],
+								"id": "01a296ae-bbbf-773a-a977-4e23c7cabb70"
+							},
+							{
+								"content": [
+									{
+										"text": "large image compositions;",
+										"type": "text"
+									}
+								],
+								"id": "01a296ae-bbbf-773a-a977-4e2425420c90"
+							},
+							{
+								"content": [
+									{
+										"text": "digital exhibitions and unusual ways of presenting information;",
+										"type": "text"
+									}
+								],
+								"id": "01a296ae-bbbf-773a-a977-4e2554e62fdb"
+							},
+							{
+								"content": [
+									{
+										"text": "an individual visual identity per article.",
+										"type": "text"
+									}
+								],
+								"id": "01a296ae-bbbf-773a-a977-4e26d876bf65"
+							}
+						],
+						"ordered": false,
+						"type": "list"
+					}
+				],
+				"type": "text"
+			},
+			"01a296ae-bbbf-773a-a977-4e279bf1df54": {
+				"children": [
+					"01a296ae-bbbf-773a-a977-4e2879c62420",
+					"01a296ae-bbbf-773a-a977-4e29cd847a9f"
+				],
+				"type": "section"
+			},
+			"01a296ae-bbbf-773a-a977-4e2879c62420": {
+				"content": [
+					{
+						"text": "Design fits the content",
+						"type": "text"
+					}
+				],
+				"type": "heading"
+			},
+			"01a296ae-bbbf-773a-a977-4e29cd847a9f": {
+				"blocks": [
+					{
+						"content": [
+							{
+								"text": "Recommended.",
+								"type": "text",
+								"marks": [
+									{
+										"type": "emphasis"
+									}
+								]
+							},
+							{
+								"text": " Let the design suit the subject. These are examples to inspire you, not categories you must follow and not a checklist.",
+								"type": "text"
+							}
+						],
+						"id": "01a296ae-bbbf-773a-a977-4e2a0cbb6875",
+						"type": "paragraph"
+					},
+					{
+						"id": "01a296ae-bbbf-773a-a977-4e2b0478c6a5",
+						"items": [
+							{
+								"content": [
+									{
+										"text": "A painter, a band or an indie game can be expressive: bold images, unusual composition, an atmosphere of its own.",
+										"type": "text"
+									}
+								],
+								"id": "01a296ae-bbbf-773a-a977-4e2c2bcd4254"
+							},
+							{
+								"content": [
+									{
+										"text": "A serious historical or social subject such as a war, a genocide, a disaster, abuse, illness or a death calls for dignity: a clear factual hierarchy, no trivialising animation, no unnecessary dramatisation and care with historical images.",
+										"type": "text"
+									}
+								],
+								"id": "01a296ae-bbbf-773a-a977-4e2d219dd78a"
+							},
+							{
+								"content": [
+									{
+										"text": "Science and technology often benefit from diagrams and structured information.",
+										"type": "text"
+									}
+								],
+								"id": "01a296ae-bbbf-773a-a977-4e2ec5cd6393"
+							}
+						],
+						"ordered": false,
+						"type": "list"
+					},
+					{
+						"content": [
+							{
+								"text": "A local jazz trio and a famous physicist can both have a distinctive page. If you are unsure, ask yourself whether the design would feel right to the people the article is about.",
+								"type": "text"
+							}
+						],
+						"id": "01a296ae-bbbf-773a-a977-4e2f7cdfadf8",
+						"type": "paragraph"
+					}
+				],
+				"type": "text"
+			},
+			"01a296ae-bbbf-773a-a977-4e308fcc3aa7": {
+				"children": [
+					"01a296ae-bbbf-773a-a977-4e3121d4e137",
+					"01a296ae-bbbf-773a-a977-4e326aa5d03c"
+				],
+				"type": "section"
+			},
+			"01a296ae-bbbf-773a-a977-4e3121d4e137": {
+				"content": [
+					{
+						"text": "Typography and colour",
+						"type": "text"
+					}
+				],
+				"type": "heading"
+			},
+			"01a296ae-bbbf-773a-a977-4e326aa5d03c": {
+				"blocks": [
+					{
+						"content": [
+							{
+								"text": "Recommended.",
+								"type": "text",
+								"marks": [
+									{
+										"type": "emphasis"
+									}
+								]
+							},
+							{
+								"text": " When you style text or backgrounds, keep text readable. Aim for at least WCAG AA contrast: 4.5:1 for body text, 3:1 for large text and for graphics that carry meaning. Why: low contrast shuts out many readers, including people with low vision and anyone reading on a phone in sunlight.",
+								"type": "text"
+							}
+						],
+						"id": "01a296ae-bbbf-773a-a977-4e335323ca60",
+						"type": "paragraph"
+					},
+					{
+						"content": [
+							{
+								"text": "No automatic contrast check exists, so contrast is your responsibility; a free contrast checker takes seconds.",
+								"type": "text"
+							}
+						],
+						"id": "01a296ae-bbbf-773a-a977-4e34502ce29e",
+						"type": "paragraph"
+					}
+				],
+				"type": "text"
+			},
+			"01a296ae-bbbf-773a-a977-4e358e2083f5": {
+				"children": [
+					"01a296ae-bbbf-773a-a977-4e36b7ef4871",
+					"01a296ae-bbbf-773a-a977-4e37cd05bc43"
+				],
+				"type": "section"
+			},
+			"01a296ae-bbbf-773a-a977-4e36b7ef4871": {
+				"content": [
+					{
+						"text": "Image composition",
+						"type": "text"
+					}
+				],
+				"type": "heading"
+			},
+			"01a296ae-bbbf-773a-a977-4e37cd05bc43": {
+				"blocks": [
+					{
+						"content": [
+							{
+								"text": "Recommended.",
+								"type": "text",
+								"marks": [
+									{
+										"type": "emphasis"
+									}
+								]
+							},
+							{
+								"text": " Large images, collages and asymmetric placements are welcome. Let images breathe and overlap each other if that is the idea.",
+								"type": "text"
+							}
+						],
+						"id": "01a296ae-bbbf-773a-a977-4e3877311cec",
+						"type": "paragraph"
+					},
+					{
+						"content": [
+							{
+								"text": "Recommended.",
+								"type": "text",
+								"marks": [
+									{
+										"type": "emphasis"
+									}
+								]
+							},
+							{
+								"text": " Do not cover text with shapes or images. Text is never cut off at the bottom of its frame, but a shape or image placed on top of it can still hide it, and anything that sticks out sideways past the canvas is cut off. Keep frames inside the canvas and check the result at several screen sizes.",
+								"type": "text"
+							}
+						],
+						"id": "01a296ae-bbbf-773a-a977-4e3947d28bee",
+						"type": "paragraph"
+					},
+					{
+						"content": [
+							{
+								"text": "Optional.",
+								"type": "text",
+								"marks": [
+									{
+										"type": "emphasis"
+									}
+								]
+							},
+							{
+								"text": " Decoration works best in measure: a few strong shapes usually say more than many small ones.",
+								"type": "text"
+							}
+						],
+						"id": "01a296ae-bbbf-773a-a977-4e3ab92eaa3e",
+						"type": "paragraph"
+					}
+				],
+				"type": "text"
+			},
+			"01a296ae-bbbf-773a-a977-4e3bc9703d7f": {
+				"children": [
+					"01a296ae-bbbf-773a-a977-4e3c9a8d912a",
+					"01a296ae-bbbf-773a-a977-4e3d22498d11"
+				],
+				"type": "section"
+			},
+			"01a296ae-bbbf-773a-a977-4e3c9a8d912a": {
+				"content": [
+					{
+						"text": "Respectful design of serious subjects",
+						"type": "text"
+					}
+				],
+				"type": "heading"
+			},
+			"01a296ae-bbbf-773a-a977-4e3d22498d11": {
+				"blocks": [
+					{
+						"content": [
+							{
+								"text": "Recommended.",
+								"type": "text",
+								"marks": [
+									{
+										"type": "emphasis"
+									}
+								]
+							},
+							{
+								"text": " For subjects involving suffering or death, let the subject lead. Be restrained with decoration, motion and dramatic effects, and do not use victims' images as ornament. Historical images need context; see the Media and translation page in Policies.",
+								"type": "text"
+							}
+						],
+						"id": "01a296ae-bbbf-773a-a977-4e3e53321adc",
+						"type": "paragraph"
+					}
+				],
+				"type": "text"
+			},
+			"01a296ae-bbbf-773a-a977-4e3f5db5ffe2": {
+				"children": [
+					"01a296ae-bbbf-773a-a977-4e40919abad4",
+					"01a296ae-bbbf-773a-a977-4e41ae2a5225"
+				],
+				"type": "section"
+			},
+			"01a296ae-bbbf-773a-a977-4e40919abad4": {
+				"content": [
+					{
+						"text": "Readability and accessibility",
+						"type": "text"
+					}
+				],
+				"type": "heading"
+			},
+			"01a296ae-bbbf-773a-a977-4e41ae2a5225": {
+				"blocks": [
+					{
+						"content": [
+							{
+								"text": "Reader view and small screens make bold design safe, because they always keep the content available. One rule keeps that promise true.",
+								"type": "text"
+							}
+						],
+						"id": "01a296ae-bbbf-773a-a977-4e427cd3573e",
+						"type": "paragraph"
+					},
+					{
+						"content": [
+							{
+								"text": "Binding.",
+								"type": "text",
+								"marks": [
+									{
+										"type": "emphasis"
+									}
+								]
+							},
+							{
+								"text": " The article must stay complete without its design. Visual arrangement, colour or decorative shapes must not carry information that reader view or a small screen loses; put meaning in text, headings, alt text and captions. Why: any reader can switch the design off at any moment, and some readers never see it.",
+								"type": "text"
+							}
+						],
+						"id": "01a296ae-bbbf-773a-a977-4e4389059264",
+						"type": "paragraph"
+					},
+					{
+						"content": [
+							{
+								"text": "On small screens, the content flows in reading order automatically, unless you design a compact layout (a separate layout for small screens). If you do, it must contain everything.",
+								"type": "text"
+							}
+						],
+						"id": "01a296ae-bbbf-773a-a977-4e44ff7ab70d",
+						"type": "paragraph"
+					},
+					{
+						"content": [
+							{
+								"text": "Reader view is a switch on designed articles. Any reader can turn the design off at any time and get the content in reading order, without free positions, canvas sizes or shapes (rectangles and ellipses). Drawings stay visible in the reading order, shown as an image if they have alt text. It is a safety net, so you can be bold.",
+								"type": "text"
+							}
+						],
+						"id": "01a296ae-bbbf-773a-a977-4e454f10483c",
+						"type": "paragraph"
+					},
+					{
+						"content": [
+							{
+								"text": "Recommended.",
+								"type": "text",
+								"marks": [
+									{
+										"type": "emphasis"
+									}
+								]
+							},
+							{
+								"text": " Plan the reading order deliberately. Reading order is the order of the content in the article, independent of where things sit on the page. It is also the order screen readers use. Arrange the content in a logical sequence first, then place it.",
+								"type": "text"
+							}
+						],
+						"id": "01a296ae-bbbf-773a-a977-4e46f802fc39",
+						"type": "paragraph"
+					},
+					{
+						"content": [
+							{
+								"text": "Some things need no rule because they are enforced technically: articles cannot contain HTML, CSS or scripts, text is never cut off at the bottom of its frame, and heading levels follow the structure automatically.",
+								"type": "text"
+							}
+						],
+						"id": "01a296ae-bbbf-773a-a977-4e47a6a1e014",
+						"type": "paragraph"
+					}
+				],
+				"type": "text"
+			},
+			"01a296ae-bbbf-773a-a977-4e486827fc37": {
+				"children": [
+					"01a296ae-bbbf-773a-a977-4e49f66160b8",
+					"01a296ae-bbbf-773a-a977-4e4acd700230"
+				],
+				"type": "section"
+			},
+			"01a296ae-bbbf-773a-a977-4e49f66160b8": {
+				"content": [
+					{
+						"text": "When Rhemon steps in",
+						"type": "text"
+					}
+				],
+				"type": "heading"
+			},
+			"01a296ae-bbbf-773a-a977-4e4acd700230": {
+				"blocks": [
+					{
+						"content": [
+							{
+								"text": "Binding.",
+								"type": "text",
+								"marks": [
+									{
+										"type": "emphasis"
+									}
+								]
+							},
+							{
+								"text": " Do not revert or replace someone else's design only because of taste. Improving a design is welcome; undoing it needs a concrete problem, named in the edit summary. \"I would have designed it differently\" is never grounds to revert. Why: creative freedom only exists if it survives the next editor.",
+								"type": "text"
+							}
+						],
+						"id": "01a296ae-bbbf-773a-a977-4e4b403407c2",
+						"type": "paragraph"
+					},
+					{
+						"content": [
+							{
+								"text": "There are five kinds of concrete problem.",
+								"type": "text"
+							}
+						],
+						"id": "01a296ae-bbbf-773a-a977-4e4cd5557584",
+						"type": "paragraph"
+					},
+					{
+						"id": "01a296ae-bbbf-773a-a977-4e4d2baff38a",
+						"items": [
+							{
+								"content": [
+									{
+										"text": "Misleading.",
+										"type": "text",
+										"marks": [
+											{
+												"type": "emphasis"
+											}
+										]
+									},
+									{
+										"text": " A composition that suggests a false connection, for example a photo of an unrelated person placed next to the description of a crime, or a chart with a manipulated scale.",
+										"type": "text"
+									}
+								],
+								"id": "01a296ae-bbbf-773a-a977-4e4ea09df2b0"
+							},
+							{
+								"content": [
+									{
+										"text": "Disrespectful.",
+										"type": "text",
+										"marks": [
+											{
+												"type": "emphasis"
+											}
+										]
+									},
+									{
+										"text": " Playful animation or decoration on an article about a genocide, or victims' images used as decoration.",
+										"type": "text"
+									}
+								],
+								"id": "01a296ae-bbbf-773a-a977-4e4fd0744da7"
+							},
+							{
+								"content": [
+									{
+										"text": "Unreadable.",
+										"type": "text",
+										"marks": [
+											{
+												"type": "emphasis"
+											}
+										]
+									},
+									{
+										"text": " Text on a busy background without contrast, or text covered by shapes.",
+										"type": "text"
+									}
+								],
+								"id": "01a296ae-bbbf-773a-a977-4e5084f0bab4"
+							},
+							{
+								"content": [
+									{
+										"text": "Manipulative.",
+										"type": "text",
+										"marks": [
+											{
+												"type": "emphasis"
+											}
+										]
+									},
+									{
+										"text": " Design that pushes a conclusion the sources do not support, or that imitates official Rhemon interface elements, badges or warnings.",
+										"type": "text"
+									}
+								],
+								"id": "01a296ae-bbbf-773a-a977-4e513d7d53f1"
+							},
+							{
+								"content": [
+									{
+										"text": "Unlawful.",
+										"type": "text",
+										"marks": [
+											{
+												"type": "emphasis"
+											}
+										]
+									},
+									{
+										"text": " Design that uses images or other material without the right to do so, or that violates someone's rights. See the Media and translation and Content integrity pages in Policies.",
+										"type": "text"
+									}
+								],
+								"id": "01a296ae-bbbf-773a-a977-4e5231d18d4f"
+							}
+						],
+						"ordered": false,
+						"type": "list"
+					},
+					{
+						"content": [
+							{
+								"text": "Binding.",
+								"type": "text",
+								"marks": [
+									{
+										"type": "emphasis"
+									}
+								]
+							},
+							{
+								"text": " Do not compose images and text so that they suggest a false connection, especially to a real person. Why: it can harm the people shown.",
+								"type": "text"
+							}
+						],
+						"id": "01a296ae-bbbf-773a-a977-4e5386a95c01",
+						"type": "paragraph"
+					},
+					{
+						"content": [
+							{
+								"text": "Binding.",
+								"type": "text",
+								"marks": [
+									{
+										"type": "emphasis"
+									}
+								]
+							},
+							{
+								"text": " Do not imitate official Rhemon interface elements, badges, warnings or notices. Why: readers must be able to trust what comes from the platform.",
+								"type": "text"
+							}
+						],
+						"id": "01a296ae-bbbf-773a-a977-4e5455bc6f31",
+						"type": "paragraph"
+					},
+					{
+						"content": [
+							{
+								"text": "Binding.",
+								"type": "text",
+								"marks": [
+									{
+										"type": "emphasis"
+									}
+								]
+							},
+							{
+								"text": " Do not use design to hide or obscure the note that names an essay, a curatorial text, an interpretation or a piece of fiction. Why: the note only works if readers see it (see the Article guidelines page in Policies, \"Kinds of text\").",
+								"type": "text"
+							}
+						],
+						"id": "01a296ae-bbbf-773a-a977-4e55fa3379bd",
+						"type": "paragraph"
+					}
+				],
+				"type": "text"
+			},
+			"01a296ae-bbbf-773a-a977-4e5627084ad0": {
+				"children": [
+					"01a296ae-bbbf-773a-a977-4e5735b69f3a",
+					"01a296ae-bbbf-773a-a977-4e583b9ba1bd"
+				],
+				"type": "section"
+			},
+			"01a296ae-bbbf-773a-a977-4e5735b69f3a": {
+				"content": [
+					{
+						"text": "Other people's design",
+						"type": "text"
+					}
+				],
+				"type": "heading"
+			},
+			"01a296ae-bbbf-773a-a977-4e583b9ba1bd": {
+				"blocks": [
+					{
+						"content": [
+							{
+								"text": "Anyone can change the layout of any article, like its content. Goodwill carries this.",
+								"type": "text"
+							}
+						],
+						"id": "01a296ae-bbbf-773a-a977-4e59798215b8",
+						"type": "paragraph"
+					},
+					{
+						"content": [
+							{
+								"text": "Recommended.",
+								"type": "text",
+								"marks": [
+									{
+										"type": "emphasis"
+									}
+								]
+							},
+							{
+								"text": " Respect a coherent existing design. Improve within it. Do not redesign an article wholesale unless you have a reason, and give that reason in the edit summary. The edit summary is the place to talk.",
+								"type": "text"
+							}
+						],
+						"id": "01a296ae-bbbf-773a-a977-4e5a0b33e07c",
+						"type": "paragraph"
+					},
+					{
+						"content": [
+							{
+								"text": "Recommended.",
+								"type": "text",
+								"marks": [
+									{
+										"type": "emphasis"
+									}
+								]
+							},
+							{
+								"text": " Content fixes should not undo design. Correcting a date should not rearrange the page.",
+								"type": "text"
+							}
+						],
+						"id": "01a296ae-bbbf-773a-a977-4e5be6198d17",
+						"type": "paragraph"
+					}
+				],
+				"type": "text"
+			},
+			"01a296ae-bbbf-773a-a977-4e5c114c2ea8": {
+				"children": [
+					"01a296ae-bbbf-773a-a977-4e5de9efabbc",
+					"01a296ae-bbbf-773a-a977-4e5e182f9cd7"
+				],
+				"type": "section"
+			},
+			"01a296ae-bbbf-773a-a977-4e5de9efabbc": {
+				"content": [
+					{
+						"text": "Ideas for your design",
+						"type": "text"
+					}
+				],
+				"type": "heading"
+			},
+			"01a296ae-bbbf-773a-a977-4e5e182f9cd7": {
+				"blocks": [
+					{
+						"content": [
+							{
+								"text": "Optional.",
+								"type": "text",
+								"marks": [
+									{
+										"type": "emphasis"
+									}
+								]
+							},
+							{
+								"text": " A few thoughts, nothing more:",
+								"type": "text"
+							}
+						],
+						"id": "01a296ae-bbbf-773a-a977-4e5ff009e792",
+						"type": "paragraph"
+					},
+					{
+						"id": "01a296ae-bbbf-773a-a977-4e60b8a3fd64",
+						"items": [
+							{
+								"content": [
+									{
+										"text": "a timeline as the composition of the whole page;",
+										"type": "text"
+									}
+								],
+								"id": "01a296ae-bbbf-773a-a977-4e61f986fb61"
+							},
+							{
+								"content": [
+									{
+										"text": "a \"gallery wall\" for an artist, with images of different sizes;",
+										"type": "text"
+									}
+								],
+								"id": "01a296ae-bbbf-773a-a977-4e625bac7276"
+							},
+							{
+								"content": [
+									{
+										"text": "a calm single column for a memorial;",
+										"type": "text"
+									}
+								],
+								"id": "01a296ae-bbbf-773a-a977-4e635958f672"
+							},
+							{
+								"content": [
+									{
+										"text": "a cover-like opening image that sets the tone;",
+										"type": "text"
+									}
+								],
+								"id": "01a296ae-bbbf-773a-a977-4e647abb8e5c"
+							},
+							{
+								"content": [
+									{
+										"text": "a fact box placed beside a large portrait;",
+										"type": "text"
+									}
+								],
+								"id": "01a296ae-bbbf-773a-a977-4e65809731eb"
+							},
+							{
+								"content": [
+									{
+										"text": "a deliberately sparse page for a quiet subject.",
+										"type": "text"
+									}
+								],
+								"id": "01a296ae-bbbf-773a-a977-4e6678ab19d2"
+							}
+						],
+						"ordered": false,
+						"type": "list"
+					}
+				],
+				"type": "text"
+			}
+		},
+		"root": "01a296ae-bbbf-773a-a977-4e16f3aa7f2c",
+		"schema": 1,
+		"sources": {}
+	}
+}

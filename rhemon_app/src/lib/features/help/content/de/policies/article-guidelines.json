@@ -1,0 +1,1183 @@
+{
+	"slug": "article-guidelines",
+	"status": "draft",
+	"updated_at": "2026-12-21T00:00:00Z",
+	"document": {
+		"nodes": {
+			"01a296ae-bba7-7555-8b98-bab659e187d5": {
+				"children": [
+					"01a296ae-bba7-7555-8b98-bab70d97d92c",
+					"01a296ae-bba7-7555-8b98-bab85817018e",
+					"01a296ae-bba7-7555-8b98-babc3e230e8a",
+					"01a296ae-bba7-7555-8b98-bac12a1bab78",
+					"01a296ae-bba7-7555-8b98-bacc5056a732",
+					"01a296ae-bba7-7555-8b98-badba3aadbd9",
+					"01a296ae-bba7-7555-8b98-baf00e681dfb",
+					"01a296ae-bba7-7555-8b98-bafd2dea69db",
+					"01a296ae-bba7-7555-8b98-bb0acc2c93b4",
+					"01a296ae-bba7-7555-8b98-bb1012816106"
+				],
+				"type": "article"
+			},
+			"01a296ae-bba7-7555-8b98-bab70d97d92c": {
+				"content": [
+					{
+						"text": "Artikelrichtlinien",
+						"type": "text"
+					}
+				],
+				"type": "heading"
+			},
+			"01a296ae-bba7-7555-8b98-bab85817018e": {
+				"blocks": [
+					{
+						"content": [
+							{
+								"text": "Was auf Rhemon gehört, wie du einen Artikel gliederst und was „gut genug zum Veröffentlichen“ heißt.",
+								"type": "text"
+							}
+						],
+						"id": "01a296ae-bba7-7555-8b98-bab98fc84342",
+						"type": "paragraph"
+					},
+					{
+						"content": [
+							{
+								"text": "Ein Rhemon-Artikel soll verlässlich sein wie ein Eintrag in einer Enzyklopädie und frei wie eine Seite auf einer offenen Publikationsplattform. Diese Richtlinien erklären, was auf Rhemon gehört, wie du einen Artikel gliederst und was „gut genug zum Veröffentlichen“ heißt. Sie sind absichtlich kurz. Das meiste hier sind Ratschläge, und die wenigen verbindlichen Regeln schützen die Leserinnen und Leser, die Menschen und Dinge, über die du schreibst, und die Gemeinschaft.",
+								"type": "text"
+							}
+						],
+						"id": "01a296ae-bba7-7555-8b98-baba2e8a9d3e",
+						"type": "paragraph"
+					},
+					{
+						"content": [
+							{
+								"text": "Die Kennzeichnungen ",
+								"type": "text"
+							},
+							{
+								"text": "Verbindlich",
+								"type": "text",
+								"marks": [
+									{
+										"type": "emphasis"
+									}
+								]
+							},
+							{
+								"text": ", ",
+								"type": "text"
+							},
+							{
+								"text": "Empfohlen",
+								"type": "text",
+								"marks": [
+									{
+										"type": "emphasis"
+									}
+								]
+							},
+							{
+								"text": " und ",
+								"type": "text"
+							},
+							{
+								"text": "Optional",
+								"type": "text",
+								"marks": [
+									{
+										"type": "emphasis"
+									}
+								]
+							},
+							{
+								"text": " werden auf der Seite Redaktionelle Philosophie unter Richtlinien erklärt.",
+								"type": "text"
+							}
+						],
+						"id": "01a296ae-bba7-7555-8b98-babb1b7633ba",
+						"type": "paragraph"
+					}
+				],
+				"type": "text"
+			},
+			"01a296ae-bba7-7555-8b98-babc3e230e8a": {
+				"children": [
+					"01a296ae-bba7-7555-8b98-babd9f8100ea",
+					"01a296ae-bba7-7555-8b98-babefd58269e"
+				],
+				"type": "section"
+			},
+			"01a296ae-bba7-7555-8b98-babd9f8100ea": {
+				"content": [
+					{
+						"text": "Was ein Artikel ist",
+						"type": "text"
+					}
+				],
+				"type": "heading"
+			},
+			"01a296ae-bba7-7555-8b98-babefd58269e": {
+				"blocks": [
+					{
+						"content": [
+							{
+								"text": "Ein sachlicher Artikel beschreibt ein Thema: eine Person, einen Ort, ein Ereignis, ein Werk, ein Projekt, eine Idee, eine Art, eine Technik. Er sagt den Lesenden, was das Thema ist und warum es jemanden interessieren könnte, auf Grundlage dessen, was sich überprüfen lässt. Rhemon begrüßt auch persönliche Essays, kuratorische Texte, Interpretationen und Fiktion, wenn sie als solche gekennzeichnet sind (siehe „Arten von Texten“).",
+								"type": "text"
+							}
+						],
+						"id": "01a296ae-bba7-7555-8b98-babfd77cc7e2",
+						"type": "paragraph"
+					},
+					{
+						"content": [
+							{
+								"text": "Ein Artikel ist auch eine gestaltete Seite. Ein weltberühmter Physiker und ein unbekanntes lokales Jazztrio gehören beide auf Rhemon, und jedes darf so dargestellt werden, wie es passt. Die Gestaltung behandelt die Seite Visuelle Gestaltung und redaktionelle Freiheit unter Richtlinien; diese Seite handelt von Inhalt und Struktur.",
+								"type": "text"
+							}
+						],
+						"id": "01a296ae-bba7-7555-8b98-bac00ee3e5da",
+						"type": "paragraph"
+					}
+				],
+				"type": "text"
+			},
+			"01a296ae-bba7-7555-8b98-bac12a1bab78": {
+				"children": [
+					"01a296ae-bba7-7555-8b98-bac2cd955220",
+					"01a296ae-bba7-7555-8b98-bac3be0b5b32"
+				],
+				"type": "section"
+			},
+			"01a296ae-bba7-7555-8b98-bac2cd955220": {
+				"content": [
+					{
+						"text": "Was passt",
+						"type": "text"
+					}
+				],
+				"type": "heading"
+			},
+			"01a296ae-bba7-7555-8b98-bac3be0b5b32": {
+				"blocks": [
+					{
+						"content": [
+							{
+								"text": "Schreib über Themen, die sich zutreffend beschreiben lassen, auf Grundlage dessen, was bekannt und dokumentiert ist. Dazu gehören:",
+								"type": "text"
+							}
+						],
+						"id": "01a296ae-bba7-7555-8b98-bac4dd446230",
+						"type": "paragraph"
+					},
+					{
+						"id": "01a296ae-bba7-7555-8b98-bac598127bc6",
+						"items": [
+							{
+								"content": [
+									{
+										"text": "Personen, Gruppen und Organisationen, berühmt oder nicht;",
+										"type": "text"
+									}
+								],
+								"id": "01a296ae-bba7-7555-8b98-bac6b2607b21"
+							},
+							{
+								"content": [
+									{
+										"text": "Orte, Gebäude, Regionen und Ortsgeschichte;",
+										"type": "text"
+									}
+								],
+								"id": "01a296ae-bba7-7555-8b98-bac7eff70d92"
+							},
+							{
+								"content": [
+									{
+										"text": "Ereignisse, Epochen und Bewegungen;",
+										"type": "text"
+									}
+								],
+								"id": "01a296ae-bba7-7555-8b98-bac81639c2b1"
+							},
+							{
+								"content": [
+									{
+										"text": "Bücher, Alben, Filme, Spiele, Kunstwerke und andere Werke;",
+										"type": "text"
+									}
+								],
+								"id": "01a296ae-bba7-7555-8b98-bac9138d23b1"
+							},
+							{
+								"content": [
+									{
+										"text": "Projekte, Werkzeuge, Software und Gemeinschaften, auch kleine;",
+										"type": "text"
+									}
+								],
+								"id": "01a296ae-bba7-7555-8b98-baca9dfcde45"
+							},
+							{
+								"content": [
+									{
+										"text": "Ideen, Techniken, Traditionen und ungewöhnliche oder Nischenthemen.",
+										"type": "text"
+									}
+								],
+								"id": "01a296ae-bba7-7555-8b98-bacb1012349a"
+							}
+						],
+						"ordered": false,
+						"type": "list"
+					}
+				],
+				"type": "text"
+			},
+			"01a296ae-bba7-7555-8b98-bacc5056a732": {
+				"children": [
+					"01a296ae-bba7-7555-8b98-bacd8272a551",
+					"01a296ae-bba7-7555-8b98-baceeffbef6f"
+				],
+				"type": "section"
+			},
+			"01a296ae-bba7-7555-8b98-bacd8272a551": {
+				"content": [
+					{
+						"text": "Offenes Wissen ohne Relevanzhürden",
+						"type": "text"
+					}
+				],
+				"type": "heading"
+			},
+			"01a296ae-bba7-7555-8b98-baceeffbef6f": {
+				"blocks": [
+					{
+						"content": [
+							{
+								"text": "Rhemon verlangt keine Relevanz. Es gibt keinen Test auf Berühmtheit, Beliebtheit, Verkaufszahlen, Presseberichte oder Wichtigkeit, und niemand wird von dir verlangen zu beweisen, dass dein Thema einen Artikel „verdient“.",
+								"type": "text"
+							}
+						],
+						"id": "01a296ae-bba7-7555-8b98-bacfccc0bc50",
+						"type": "paragraph"
+					},
+					{
+						"content": [
+							{
+								"text": "Verbindlich.",
+								"type": "text",
+								"marks": [
+									{
+										"type": "emphasis"
+									}
+								]
+							},
+							{
+								"text": " Ein Artikel wird nie entfernt, zusammengelegt oder abgelehnt, weil sein Thema unbekannt, klein, lokal, unbeliebt oder wirtschaftlich erfolglos ist. Unbekanntheit ist nie ein Löschgrund.",
+								"type": "text"
+							}
+						],
+						"id": "01a296ae-bba7-7555-8b98-bad0ff3d1913",
+						"type": "paragraph"
+					},
+					{
+						"content": [
+							{
+								"text": "Die einzige Frage ist, ob sich das Thema dokumentieren lässt: Kann es zutreffend beschrieben werden, sodass Lesende es verstehen und, wo es darauf ankommt, überprüfen können? Einige Beispiele für Themen, die passen:",
+								"type": "text"
+							}
+						],
+						"id": "01a296ae-bba7-7555-8b98-bad15eca143f",
+						"type": "paragraph"
+					},
+					{
+						"id": "01a296ae-bba7-7555-8b98-bad2ddca89b2",
+						"items": [
+							{
+								"content": [
+									{
+										"text": "ein lokales Jazztrio, das seit zehn Jahren in denselben drei Lokalen spielt;",
+										"type": "text"
+									}
+								],
+								"id": "01a296ae-bba7-7555-8b98-bad314adf269"
+							},
+							{
+								"content": [
+									{
+										"text": "eine unabhängige Illustratorin mit kleinem Werk und einer Website;",
+										"type": "text"
+									}
+								],
+								"id": "01a296ae-bba7-7555-8b98-bad4e123778e"
+							},
+							{
+								"content": [
+									{
+										"text": "eine Dorfkapelle und die Geschichte, wer sie gebaut hat;",
+										"type": "text"
+									}
+								],
+								"id": "01a296ae-bba7-7555-8b98-bad584f8ac03"
+							},
+							{
+								"content": [
+									{
+										"text": "ein Indie-Spiel von zwei Personen oder ein kleines Open-Source-Projekt;",
+										"type": "text"
+									}
+								],
+								"id": "01a296ae-bba7-7555-8b98-bad669a81d0c"
+							},
+							{
+								"content": [
+									{
+										"text": "die Geschichte einer Straße, einer Schule, einer Fährlinie oder einer verschwundenen Fabrik;",
+										"type": "text"
+									}
+								],
+								"id": "01a296ae-bba7-7555-8b98-bad777680936"
+							},
+							{
+								"content": [
+									{
+										"text": "ein regionales Dialektwort, ein lokales Fest, ein Nischenhobby.",
+										"type": "text"
+									}
+								],
+								"id": "01a296ae-bba7-7555-8b98-bad825da9603"
+							}
+						],
+						"ordered": false,
+						"type": "list"
+					},
+					{
+						"content": [
+							{
+								"text": "Klein heißt nicht ungeregelt. Für diese Artikel gelten dieselben Maßstäbe für Genauigkeit, Privatsphäre und Fairness wie für jeden anderen (siehe „Was nicht passt“ unten). Ein kurzer, zutreffender Artikel über ein kleines Thema ist genau das, wofür Rhemon da ist.",
+								"type": "text"
+							}
+						],
+						"id": "01a296ae-bba7-7555-8b98-bad9b8e1ca75",
+						"type": "paragraph"
+					},
+					{
+						"content": [
+							{
+								"text": "Empfohlen.",
+								"type": "text",
+								"marks": [
+									{
+										"type": "emphasis"
+									}
+								]
+							},
+							{
+								"text": " Wenn du unsicher bist, ob ein Thema passt, schreib den Artikel trotzdem und sag in deiner Zusammenfassung, worauf du ihn gestützt hast. Lösche keine Artikel anderer, nur weil du das Thema nicht kennst.",
+								"type": "text"
+							}
+						],
+						"id": "01a296ae-bba7-7555-8b98-badae4ae6402",
+						"type": "paragraph"
+					}
+				],
+				"type": "text"
+			},
+			"01a296ae-bba7-7555-8b98-badba3aadbd9": {
+				"children": [
+					"01a296ae-bba7-7555-8b98-badc0c93bb7d",
+					"01a296ae-bba7-7555-8b98-badd0d86ce33"
+				],
+				"type": "section"
+			},
+			"01a296ae-bba7-7555-8b98-badc0c93bb7d": {
+				"content": [
+					{
+						"text": "Arten von Texten",
+						"type": "text"
+					}
+				],
+				"type": "heading"
+			},
+			"01a296ae-bba7-7555-8b98-badd0d86ce33": {
+				"blocks": [
+					{
+						"content": [
+							{
+								"text": "Rhemon ist nicht nur ein Ort für klassische sachliche Artikel. Jeder Artikel gehört zu einer von fünf Arten von Texten:",
+								"type": "text"
+							}
+						],
+						"id": "01a296ae-bba7-7555-8b98-bade59efcf8b",
+						"type": "paragraph"
+					},
+					{
+						"id": "01a296ae-bba7-7555-8b98-badf6452f519",
+						"items": [
+							{
+								"content": [
+									{
+										"text": "Artikel.",
+										"type": "text",
+										"marks": [
+											{
+												"type": "emphasis"
+											}
+										]
+									},
+									{
+										"text": " Ein sachlicher Artikel: Er beschreibt ein Thema neutral, auf Grundlage dessen, was sich überprüfen lässt. Das ist der Normalfall und der Kern der Enzyklopädie.",
+										"type": "text"
+									}
+								],
+								"id": "01a296ae-bba7-7555-8b98-bae0e396cb8a"
+							},
+							{
+								"content": [
+									{
+										"text": "Essay.",
+										"type": "text",
+										"marks": [
+											{
+												"type": "emphasis"
+											}
+										]
+									},
+									{
+										"text": " Ein persönlicher Text in erkennbarer Stimme: eine Erfahrung, ein Argument, eine Überlegung zu einem Thema.",
+										"type": "text"
+									}
+								],
+								"id": "01a296ae-bba7-7555-8b98-bae1e2b92730"
+							},
+							{
+								"content": [
+									{
+										"text": "Kuratorischer Text.",
+										"type": "text",
+										"marks": [
+											{
+												"type": "emphasis"
+											}
+										]
+									},
+									{
+										"text": " Wählt Werke, Objekte oder Quellen aus, ordnet und rahmt sie, wie in einer Ausstellung oder Sammlung. Er zeigt den Blick einer Kuratorin oder eines Kurators auf ein Thema.",
+										"type": "text"
+									}
+								],
+								"id": "01a296ae-bba7-7555-8b98-bae294ef7116"
+							},
+							{
+								"content": [
+									{
+										"text": "Interpretation.",
+										"type": "text",
+										"marks": [
+											{
+												"type": "emphasis"
+											}
+										]
+									},
+									{
+										"text": " Liest und erklärt ein Thema, ein Werk oder ein Ereignis aus einem benannten Blickwinkel, mit Begründungen.",
+										"type": "text"
+									}
+								],
+								"id": "01a296ae-bba7-7555-8b98-bae3a2b02866"
+							},
+							{
+								"content": [
+									{
+										"text": "Fiktion.",
+										"type": "text",
+										"marks": [
+											{
+												"type": "emphasis"
+											}
+										]
+									},
+									{
+										"text": " Erfundene Geschichten, Welten, Figuren oder Sprachen.",
+										"type": "text"
+									}
+								],
+								"id": "01a296ae-bba7-7555-8b98-bae458642bdb"
+							}
+						],
+						"ordered": false,
+						"type": "list"
+					},
+					{
+						"content": [
+							{
+								"text": "Persönliche Texte müssen nicht künstlich neutral sein. Ihre Perspektive muss jedoch erkennbar sein. Fiktion darf nie als dokumentierte Tatsache auftreten.",
+								"type": "text"
+							}
+						],
+						"id": "01a296ae-bba7-7555-8b98-bae5f7eb2d42",
+						"type": "paragraph"
+					},
+					{
+						"content": [
+							{
+								"text": "Verbindlich.",
+								"type": "text",
+								"marks": [
+									{
+										"type": "emphasis"
+									}
+								]
+							},
+							{
+								"text": " Wähle die Art des Textes ehrlich. Nenne die Art gleich am Anfang jedes Textes, der kein sachlicher Artikel ist: im Titel, im ersten Satz oder in einem deutlich sichtbaren Hinweis, zum Beispiel „Fiktion“, „Essay von …“ oder „Kuratiert von …“. Warum: Lesende müssen dokumentierte Tatsachen von Perspektive und Erfindung immer unterscheiden können.",
+								"type": "text"
+							}
+						],
+						"id": "01a296ae-bba7-7555-8b98-bae69c47fa79",
+						"type": "paragraph"
+					},
+					{
+						"content": [
+							{
+								"text": "Verbindlich.",
+								"type": "text",
+								"marks": [
+									{
+										"type": "emphasis"
+									}
+								]
+							},
+							{
+								"text": " Wenn ein sachlicher Artikel deine eigene Meinung oder Deutung enthält, setze diesen Teil in einen eigenen Abschnitt ab und sag, wessen Ansicht es ist.",
+								"type": "text"
+							}
+						],
+						"id": "01a296ae-bba7-7555-8b98-bae7544d4db9",
+						"type": "paragraph"
+					},
+					{
+						"content": [
+							{
+								"text": "Die Maßstäbe für jede Art:",
+								"type": "text"
+							}
+						],
+						"id": "01a296ae-bba7-7555-8b98-bae84809486b",
+						"type": "paragraph"
+					},
+					{
+						"id": "01a296ae-bba7-7555-8b98-bae98d1f35a6",
+						"items": [
+							{
+								"content": [
+									{
+										"text": "Artikel:",
+										"type": "text",
+										"marks": [
+											{
+												"type": "emphasis"
+											}
+										]
+									},
+									{
+										"text": " neutrale Stimme. Quellen, wo Aussagen zählen (siehe die Seite Quellen und Belege unter Richtlinien).",
+										"type": "text"
+									}
+								],
+								"id": "01a296ae-bba7-7555-8b98-baea4f116ecd"
+							},
+							{
+								"content": [
+									{
+										"text": "Essay:",
+										"type": "text",
+										"marks": [
+											{
+												"type": "emphasis"
+											}
+										]
+									},
+									{
+										"text": " persönlich, als solcher erkennbar. Tatsachenbehauptungen darin müssen dort überprüfbar sein, wo es darauf ankommt.",
+										"type": "text"
+									}
+								],
+								"id": "01a296ae-bba7-7555-8b98-baeb4e8b763e"
+							},
+							{
+								"content": [
+									{
+										"text": "Kuratorischer Text:",
+										"type": "text",
+										"marks": [
+											{
+												"type": "emphasis"
+											}
+										]
+									},
+									{
+										"text": " der Blick der Kuratorin oder des Kurators, als solcher erkennbar. Quellen für die Werke und Tatsachen, die er vorstellt.",
+										"type": "text"
+									}
+								],
+								"id": "01a296ae-bba7-7555-8b98-baec955e4ea4"
+							},
+							{
+								"content": [
+									{
+										"text": "Interpretation:",
+										"type": "text",
+										"marks": [
+											{
+												"type": "emphasis"
+											}
+										]
+									},
+									{
+										"text": " argumentiert aus einem benannten Blickwinkel. Quellen für die Tatsachen, die sie deutet.",
+										"type": "text"
+									}
+								],
+								"id": "01a296ae-bba7-7555-8b98-baed456d9511"
+							},
+							{
+								"content": [
+									{
+										"text": "Fiktion:",
+										"type": "text",
+										"marks": [
+											{
+												"type": "emphasis"
+											}
+										]
+									},
+									{
+										"text": " freie Stimme. Keine Quellen nötig; sie darf keine falschen oder schädigenden Behauptungen über reale Personen verbreiten, die Lesende als Tatsache auffassen könnten.",
+										"type": "text"
+									}
+								],
+								"id": "01a296ae-bba7-7555-8b98-baeec5e93ba7"
+							}
+						],
+						"ordered": false,
+						"type": "list"
+					},
+					{
+						"content": [
+							{
+								"text": "Die Regeln zu Privatsphäre, lebenden Personen, Urheberrecht und Respekt gelten für jede Art von Text (siehe die Seite Inhaltliche Integrität unter Richtlinien).",
+								"type": "text"
+							}
+						],
+						"id": "01a296ae-bba7-7555-8b98-baef7dd97e50",
+						"type": "paragraph"
+					}
+				],
+				"type": "text"
+			},
+			"01a296ae-bba7-7555-8b98-baf00e681dfb": {
+				"children": [
+					"01a296ae-bba7-7555-8b98-baf137cccd04",
+					"01a296ae-bba7-7555-8b98-baf23ecbbf0a"
+				],
+				"type": "section"
+			},
+			"01a296ae-bba7-7555-8b98-baf137cccd04": {
+				"content": [
+					{
+						"text": "Was nicht passt",
+						"type": "text"
+					}
+				],
+				"type": "heading"
+			},
+			"01a296ae-bba7-7555-8b98-baf23ecbbf0a": {
+				"blocks": [
+					{
+						"content": [
+							{
+								"text": "Diese Liste handelt von Schaden und Dokumentierbarkeit, nicht von Wichtigkeit. Artikel über kleine Themen stehen nicht darin.",
+								"type": "text"
+							}
+						],
+						"id": "01a296ae-bba7-7555-8b98-baf34743740b",
+						"type": "paragraph"
+					},
+					{
+						"content": [
+							{
+								"text": "Verbindlich.",
+								"type": "text",
+								"marks": [
+									{
+										"type": "emphasis"
+									}
+								]
+							},
+							{
+								"text": " Veröffentliche nicht:",
+								"type": "text"
+							}
+						],
+						"id": "01a296ae-bba7-7555-8b98-baf4b4baa9c8",
+						"type": "paragraph"
+					},
+					{
+						"id": "01a296ae-bba7-7555-8b98-baf5f33feaeb",
+						"items": [
+							{
+								"content": [
+									{
+										"text": "Inhalte, die sich nicht dokumentieren lassen.",
+										"type": "text",
+										"marks": [
+											{
+												"type": "emphasis"
+											}
+										]
+									},
+									{
+										"text": " Wenn sich nichts zutreffend beschreiben oder überprüfen lässt, gibt es nichts zu schreiben.",
+										"type": "text"
+									}
+								],
+								"id": "01a296ae-bba7-7555-8b98-baf6e829a189"
+							},
+							{
+								"content": [
+									{
+										"text": "Erfundene Inhalte, die als Tatsache dargestellt werden.",
+										"type": "text",
+										"marks": [
+											{
+												"type": "emphasis"
+											}
+										]
+									},
+									{
+										"text": " Erfundene Fakten, Personen, Ereignisse oder Quellen sowie Falschmeldungen. Gekennzeichnete Fiktion ist willkommen; Fiktion, die sich als Tatsache ausgibt, nicht.",
+										"type": "text"
+									}
+								],
+								"id": "01a296ae-bba7-7555-8b98-baf757e899c9"
+							},
+							{
+								"content": [
+									{
+										"text": "Reine Werbung.",
+										"type": "text",
+										"marks": [
+											{
+												"type": "emphasis"
+											}
+										]
+									},
+									{
+										"text": " Seiten, deren einziger Zweck es ist, zu verkaufen oder zu bewerben, etwa Preislisten, Slogans oder Kaufaufforderungen. Ein Unternehmen oder Produkt neutral zu beschreiben ist in Ordnung; siehe die Seite Schreibstil unter Richtlinien.",
+										"type": "text"
+									}
+								],
+								"id": "01a296ae-bba7-7555-8b98-baf8dc412f1f"
+							},
+							{
+								"content": [
+									{
+										"text": "Private Informationen über Personen.",
+										"type": "text",
+										"marks": [
+											{
+												"type": "emphasis"
+											}
+										]
+									},
+									{
+										"text": " Wohnadressen, Telefonnummern, private Fotos, Gesundheits- oder Familiendetails. Personen sind in der Rolle öffentlich, die sie öffentlich gemacht haben, etwa die Auftritte einer Musikerin oder die Firma eines Gründers; ihr Privatleben außerhalb dieser Rolle bleibt draußen, sofern sie es nicht selbst öffentlich gemacht haben. Siehe die Seite Inhaltliche Integrität unter Richtlinien.",
+										"type": "text"
+									}
+								],
+								"id": "01a296ae-bba7-7555-8b98-baf9d7887535"
+							},
+							{
+								"content": [
+									{
+										"text": "Angriffe auf Personen.",
+										"type": "text",
+										"marks": [
+											{
+												"type": "emphasis"
+											}
+										]
+									},
+									{
+										"text": " Belästigung, Beleidigungen, Drohungen und Inhalte, die sich gegen eine Person oder Gruppe richten.",
+										"type": "text"
+									}
+								],
+								"id": "01a296ae-bba7-7555-8b98-bafae8513158"
+							},
+							{
+								"content": [
+									{
+										"text": "Rechtswidrige Inhalte.",
+										"type": "text",
+										"marks": [
+											{
+												"type": "emphasis"
+											}
+										]
+									},
+									{
+										"text": " Inhalte, die Urheberrechte, Persönlichkeitsrechte oder die Privatsphäre verletzen oder anderweitig illegal sind. Siehe die Seite Inhaltliche Integrität unter Richtlinien.",
+										"type": "text"
+									}
+								],
+								"id": "01a296ae-bba7-7555-8b98-bafbe19a0c17"
+							}
+						],
+						"ordered": false,
+						"type": "list"
+					},
+					{
+						"content": [
+							{
+								"text": "Urheberrecht an Texten, Privatsphäre und Behauptungen über lebende Personen behandelt die Seite Inhaltliche Integrität, das Urheberrecht an Medien die Seite Medien und Übersetzung.",
+								"type": "text"
+							}
+						],
+						"id": "01a296ae-bba7-7555-8b98-bafc01f3027f",
+						"type": "paragraph"
+					}
+				],
+				"type": "text"
+			},
+			"01a296ae-bba7-7555-8b98-bafd2dea69db": {
+				"children": [
+					"01a296ae-bba7-7555-8b98-bafefc673ce9",
+					"01a296ae-bba7-7555-8b98-baff23bf839c"
+				],
+				"type": "section"
+			},
+			"01a296ae-bba7-7555-8b98-bafefc673ce9": {
+				"content": [
+					{
+						"text": "Struktur und Überschriften",
+						"type": "text"
+					}
+				],
+				"type": "heading"
+			},
+			"01a296ae-bba7-7555-8b98-baff23bf839c": {
+				"blocks": [
+					{
+						"content": [
+							{
+								"text": "Empfohlen.",
+								"type": "text",
+								"marks": [
+									{
+										"type": "emphasis"
+									}
+								]
+							},
+							{
+								"text": " Nutze Überschriften als Struktur, nicht als Gestaltung. Eine Überschrift markiert den Beginn eines Abschnitts mit eigenem Thema. Rhemon erzwingt das meiste davon bereits: Eine Überschrift kann nur einen Abschnitt eröffnen.",
+								"type": "text"
+							}
+						],
+						"id": "01a296ae-bba7-7555-8b98-bb00cd704581",
+						"type": "paragraph"
+					},
+					{
+						"content": [
+							{
+								"text": "Die Überschriftenebenen folgen automatisch der Tiefe der Abschnitte. Du wählst nie „h2“ oder „h3“: Der Artikeltitel ist die oberste Ebene, und jeder verschachtelte Abschnitt geht eine Ebene tiefer. Abschnitte lassen sich höchstens fünf Ebenen tief verschachteln. Wenn du mehr brauchst, sollte der Artikel wahrscheinlich geteilt werden.",
+								"type": "text"
+							}
+						],
+						"id": "01a296ae-bba7-7555-8b98-bb0157544cb9",
+						"type": "paragraph"
+					},
+					{
+						"content": [
+							{
+								"text": "Empfohlen.",
+								"type": "text",
+								"marks": [
+									{
+										"type": "emphasis"
+									}
+								]
+							}
+						],
+						"id": "01a296ae-bba7-7555-8b98-bb022621fdee",
+						"type": "paragraph"
+					},
+					{
+						"id": "01a296ae-bba7-7555-8b98-bb03ef03adc3",
+						"items": [
+							{
+								"content": [
+									{
+										"text": "Beginne mit einer kurzen Einleitung, die in ein, zwei Sätzen sagt, was das Thema ist, bevor Abschnitte folgen.",
+										"type": "text"
+									}
+								],
+								"id": "01a296ae-bba7-7555-8b98-bb0422da5319"
+							},
+							{
+								"content": [
+									{
+										"text": "Gib jedem Abschnitt einen klaren, konkreten Titel. „Geschichte“ ist in Ordnung; „Sonstiges“ nicht.",
+										"type": "text"
+									}
+								],
+								"id": "01a296ae-bba7-7555-8b98-bb0565fd74bc"
+							},
+							{
+								"content": [
+									{
+										"text": "Halte Absätze kurz. Ein Gedanke pro Absatz liest sich besser, besonders auf kleinen Bildschirmen.",
+										"type": "text"
+									}
+								],
+								"id": "01a296ae-bba7-7555-8b98-bb06965ca321"
+							},
+							{
+								"content": [
+									{
+										"text": "Nutze Listen für echte Listen und einen Faktenkasten für Kerndaten wie Daten, Orte oder Namen.",
+										"type": "text"
+									}
+								],
+								"id": "01a296ae-bba7-7555-8b98-bb07a1f32979"
+							},
+							{
+								"content": [
+									{
+										"text": "Bringe den Inhalt in Lesereihenfolge. Lesende mit Screenreader, Leseansicht oder kleinem Bildschirm bekommen deine Inhalte in dieser Reihenfolge, egal wie die Seite aussieht.",
+										"type": "text"
+									}
+								],
+								"id": "01a296ae-bba7-7555-8b98-bb08e8585194"
+							}
+						],
+						"ordered": false,
+						"type": "list"
+					},
+					{
+						"content": [
+							{
+								"text": "Optional.",
+								"type": "text",
+								"marks": [
+									{
+										"type": "emphasis"
+									}
+								]
+							},
+							{
+								"text": " Gib dem Artikel sein eigenes Aussehen. Die Struktur kommt zuerst; die Gestaltung kann darauf fast alles tun.",
+								"type": "text"
+							}
+						],
+						"id": "01a296ae-bba7-7555-8b98-bb09e323d17d",
+						"type": "paragraph"
+					}
+				],
+				"type": "text"
+			},
+			"01a296ae-bba7-7555-8b98-bb0acc2c93b4": {
+				"children": [
+					"01a296ae-bba7-7555-8b98-bb0b23f9c315",
+					"01a296ae-bba7-7555-8b98-bb0cd76b844f"
+				],
+				"type": "section"
+			},
+			"01a296ae-bba7-7555-8b98-bb0b23f9c315": {
+				"content": [
+					{
+						"text": "Kurze und lange Artikel",
+						"type": "text"
+					}
+				],
+				"type": "heading"
+			},
+			"01a296ae-bba7-7555-8b98-bb0cd76b844f": {
+				"blocks": [
+					{
+						"content": [
+							{
+								"text": "Empfohlen.",
+								"type": "text",
+								"marks": [
+									{
+										"type": "emphasis"
+									}
+								]
+							},
+							{
+								"text": " Die Länge soll zu dem passen, was es zu sagen gibt. Ein kurzer, zutreffender Artikel ist willkommen. Eine Seite mit drei gut belegten Absätzen ist besser als zehn Absätze Füllmaterial.",
+								"type": "text"
+							}
+						],
+						"id": "01a296ae-bba7-7555-8b98-bb0d744607c7",
+						"type": "paragraph"
+					},
+					{
+						"content": [
+							{
+								"text": "Ein Stub ist ein gültiger Anfang. Veröffentliche, was du weißt, zutreffend, und lass andere mehr ergänzen. Niemand muss einen Stub freigeben, und niemand sollte einen löschen, weil er kurz ist.",
+								"type": "text"
+							}
+						],
+						"id": "01a296ae-bba7-7555-8b98-bb0eb1f0ec1b",
+						"type": "paragraph"
+					},
+					{
+						"content": [
+							{
+								"text": "Empfohlen.",
+								"type": "text",
+								"marks": [
+									{
+										"type": "emphasis"
+									}
+								]
+							},
+							{
+								"text": " Teile einen Artikel, wenn er zu mehreren Themen anwächst, und verlinke die Teile miteinander. Teile nicht nur, damit Seiten ordentlicher aussehen.",
+								"type": "text"
+							}
+						],
+						"id": "01a296ae-bba7-7555-8b98-bb0fcae5670e",
+						"type": "paragraph"
+					}
+				],
+				"type": "text"
+			},
+			"01a296ae-bba7-7555-8b98-bb1012816106": {
+				"children": [
+					"01a296ae-bba7-7555-8b98-bb11a1fe3818",
+					"01a296ae-bba7-7555-8b98-bb120bc19056"
+				],
+				"type": "section"
+			},
+			"01a296ae-bba7-7555-8b98-bb11a1fe3818": {
+				"content": [
+					{
+						"text": "Qualität und Vollständigkeit",
+						"type": "text"
+					}
+				],
+				"type": "heading"
+			},
+			"01a296ae-bba7-7555-8b98-bb120bc19056": {
+				"blocks": [
+					{
+						"content": [
+							{
+								"text": "Empfohlen.",
+								"type": "text",
+								"marks": [
+									{
+										"type": "emphasis"
+									}
+								]
+							},
+							{
+								"text": " Genauigkeit zählt mehr als Länge. Sag, was du weißt, lass weg, was du nicht weißt, und rate nicht, um eine Lücke zu füllen.",
+								"type": "text"
+							}
+						],
+						"id": "01a296ae-bba7-7555-8b98-bb13cdeb7e23",
+						"type": "paragraph"
+					},
+					{
+						"content": [
+							{
+								"text": "Ein Artikel muss nie vollständig sein, um veröffentlicht zu werden. Die Veröffentlichung erfolgt sofort und jede Änderung bleibt in der öffentlichen Versionsgeschichte, sodass eine erste Version roh sein und sich mit der Zeit verbessern darf.",
+								"type": "text"
+							}
+						],
+						"id": "01a296ae-bba7-7555-8b98-bb14c1ea3805",
+						"type": "paragraph"
+					},
+					{
+						"content": [
+							{
+								"text": "Aussagen, auf die es ankommt, müssen überprüfbar sein; was belegt werden muss, steht auf der Seite Quellen und Belege unter Richtlinien. Eine einfache, unstrittige Tatsache über ein kleines Thema, etwa woher eine Band stammt, braucht keinen Beleg. Eine relevante, umstrittene oder folgenreiche Aussage braucht ihn. Aussagen über lebende Personen verlangen besondere Sorgfalt (siehe die Seite Inhaltliche Integrität unter Richtlinien). Häufe keine Belege auf triviale Aussagen, nur um gründlich zu wirken.",
+								"type": "text"
+							}
+						],
+						"id": "01a296ae-bba7-7555-8b98-bb1590208a46",
+						"type": "paragraph"
+					},
+					{
+						"content": [
+							{
+								"text": "Empfohlen.",
+								"type": "text",
+								"marks": [
+									{
+										"type": "emphasis"
+									}
+								]
+							},
+							{
+								"text": " Schreibe zu jeder Änderung eine Zusammenfassung, auch eine kurze: „Gründungsjahr ergänzt“, „Schreibweise des Lokals korrigiert“. Sie hilft der nächsten Bearbeiterin zu verstehen, was sich geändert hat und warum. Wenn du mit der Änderung eines anderen nicht einverstanden bist, erkläre das in der Zusammenfassung.",
+								"type": "text"
+							}
+						],
+						"id": "01a296ae-bba7-7555-8b98-bb163bec696b",
+						"type": "paragraph"
+					},
+					{
+						"content": [
+							{
+								"text": "Empfohlen.",
+								"type": "text",
+								"marks": [
+									{
+										"type": "emphasis"
+									}
+								]
+							},
+							{
+								"text": " Verbessere, statt zu löschen. Wenn ein Artikel schwach ist, korrigiere, was du kannst. Wenn etwas falsch ist, korrigiere es oder stelle eine frühere Version wieder her, und sag warum.",
+								"type": "text"
+							}
+						],
+						"id": "01a296ae-bba7-7555-8b98-bb174555e7ed",
+						"type": "paragraph"
+					},
+					{
+						"content": [
+							{
+								"text": "Empfohlen.",
+								"type": "text",
+								"marks": [
+									{
+										"type": "emphasis"
+									}
+								]
+							},
+							{
+								"text": " Kennzeichne Unsicherheit ehrlich. „Angeblich“, „laut Website der Band“ und „das Datum ist unsicher“ sind besser als falsche Sicherheit.",
+								"type": "text"
+							}
+						],
+						"id": "01a296ae-bba7-7555-8b98-bb189d10ad22",
+						"type": "paragraph"
+					}
+				],
+				"type": "text"
+			}
+		},
+		"root": "01a296ae-bba7-7555-8b98-bab659e187d5",
+		"schema": 1,
+		"sources": {}
+	}
+}

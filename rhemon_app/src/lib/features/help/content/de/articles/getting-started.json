@@ -1,0 +1,561 @@
+{
+	"slug": "getting-started",
+	"category": "getting-started",
+	"related": ["what-is-rhemon", "image-credits"],
+	"updated_at": "2026-12-21T00:00:00Z",
+	"document": {
+		"nodes": {
+			"01a296ae-bb99-74aa-908a-fc70ce84df9e": {
+				"children": [
+					"01a296ae-bb9a-7154-9065-e01147413e91",
+					"01a296ae-bb9a-7154-9065-e0123e60d31c",
+					"01a296ae-bb9a-7154-9065-e015dcecaa2f",
+					"01a296ae-bb9a-7154-9065-e01a85799972",
+					"01a296ae-bb9a-7154-9065-e01f937bbb4d",
+					"01a296ae-bb9a-7154-9065-e024f7790a3c",
+					"01a296ae-bb9a-7154-9065-e02ff9851f27",
+					"01a296ae-bb9a-7154-9065-e039694f3158",
+					"01a296ae-bb9a-7154-9065-e03d102cda8f"
+				],
+				"type": "article"
+			},
+			"01a296ae-bb9a-7154-9065-e01147413e91": {
+				"content": [
+					{
+						"text": "Erste Schritte",
+						"type": "text"
+					}
+				],
+				"type": "heading"
+			},
+			"01a296ae-bb9a-7154-9065-e0123e60d31c": {
+				"blocks": [
+					{
+						"content": [
+							{
+								"text": "Eine kurze Einführung ins Schreiben auf Rhemon: was hierher gehört und die wenigen Dinge, auf die es wirklich ankommt.",
+								"type": "text"
+							}
+						],
+						"id": "01a296ae-bb9a-7154-9065-e0136912a317",
+						"type": "paragraph"
+					},
+					{
+						"content": [
+							{
+								"text": "Willkommen bei Rhemon. Diese Seite liest du in etwa fünf Minuten, und mehr brauchst du nicht, bevor du deinen ersten Artikel schreibst. Die vollständigen redaktionellen Richtlinien findest du unter Richtlinien, wenn du die Details wissen möchtest.",
+								"type": "text"
+							}
+						],
+						"id": "01a296ae-bb9a-7154-9065-e01443e68acc",
+						"type": "paragraph"
+					}
+				],
+				"type": "text"
+			},
+			"01a296ae-bb9a-7154-9065-e015dcecaa2f": {
+				"children": [
+					"01a296ae-bb9a-7154-9065-e0166552bc93",
+					"01a296ae-bb9a-7154-9065-e0175ee920f2"
+				],
+				"type": "section"
+			},
+			"01a296ae-bb9a-7154-9065-e0166552bc93": {
+				"content": [
+					{
+						"text": "Alles Dokumentierbare ist willkommen",
+						"type": "text"
+					}
+				],
+				"type": "heading"
+			},
+			"01a296ae-bb9a-7154-9065-e0175ee920f2": {
+				"blocks": [
+					{
+						"content": [
+							{
+								"text": "Rhemon kennt keine Relevanzhürden. Du musst nicht belegen, dass dein Thema berühmt, beliebt oder wichtig ist. Eine unbekannte Musikerin aus deiner Stadt gehört genauso hierher wie ein weltberühmter Wissenschaftler. Eine Dorfkapelle, ein kleines Open-Source-Projekt, ein regionales Gericht, die Geschichte einer einzelnen Straße: Schreib darüber.",
+								"type": "text"
+							}
+						],
+						"id": "01a296ae-bb9a-7154-9065-e0185d334572",
+						"type": "paragraph"
+					},
+					{
+						"content": [
+							{
+								"text": "Kein Artikel wird entfernt, weil sein Thema wenig bekannt ist.",
+								"type": "text"
+							}
+						],
+						"id": "01a296ae-bb9a-7154-9065-e019e8cd14f7",
+						"type": "paragraph"
+					}
+				],
+				"type": "text"
+			},
+			"01a296ae-bb9a-7154-9065-e01a85799972": {
+				"children": [
+					"01a296ae-bb9a-7154-9065-e01b642c1f6f",
+					"01a296ae-bb9a-7154-9065-e01c04abecef"
+				],
+				"type": "section"
+			},
+			"01a296ae-bb9a-7154-9065-e01b642c1f6f": {
+				"content": [
+					{
+						"text": "Mach es zu deinem",
+						"type": "text"
+					}
+				],
+				"type": "heading"
+			},
+			"01a296ae-bb9a-7154-9065-e01c04abecef": {
+				"blocks": [
+					{
+						"content": [
+							{
+								"text": "Rhemon bestimmt nicht, wie dein Artikel aussieht. Probiere aus: ungewöhnliche Layouts, große Bilder, eigene Farben, ein Artikel, der sich wie eine Magazinseite oder eine kleine Ausstellung anfühlt. Lass die Gestaltung zum Thema passen. Eine Band darf laut sein. Ein Denkmal verlangt Ruhe.",
+								"type": "text"
+							}
+						],
+						"id": "01a296ae-bb9a-7154-9065-e01dae7d650a",
+						"type": "paragraph"
+					},
+					{
+						"content": [
+							{
+								"text": "Im Browser zu schreiben und zu gestalten ist für die Öffentlichkeit noch nicht geöffnet.",
+								"type": "text"
+							}
+						],
+						"id": "01a296ae-bb9a-7154-9065-e01e45e51a4f",
+						"type": "paragraph"
+					}
+				],
+				"type": "text"
+			},
+			"01a296ae-bb9a-7154-9065-e01f937bbb4d": {
+				"children": [
+					"01a296ae-bb9a-7154-9065-e020cc1402a2",
+					"01a296ae-bb9a-7154-9065-e021d7d3846c"
+				],
+				"type": "section"
+			},
+			"01a296ae-bb9a-7154-9065-e020cc1402a2": {
+				"content": [
+					{
+						"text": "Fünf Arten von Texten",
+						"type": "text"
+					}
+				],
+				"type": "heading"
+			},
+			"01a296ae-bb9a-7154-9065-e021d7d3846c": {
+				"blocks": [
+					{
+						"content": [
+							{
+								"text": "Die meisten Texte auf Rhemon sind ein ",
+								"type": "text"
+							},
+							{
+								"text": "Artikel",
+								"type": "text",
+								"marks": [
+									{
+										"type": "emphasis"
+									}
+								]
+							},
+							{
+								"text": ": ein sachlicher Artikel, der ein Thema neutral beschreibt, auf Grundlage dessen, was sich überprüfen lässt. Du kannst auch einen ",
+								"type": "text"
+							},
+							{
+								"text": "Essay",
+								"type": "text",
+								"marks": [
+									{
+										"type": "emphasis"
+									}
+								]
+							},
+							{
+								"text": ", einen ",
+								"type": "text"
+							},
+							{
+								"text": "kuratorischen Text",
+								"type": "text",
+								"marks": [
+									{
+										"type": "emphasis"
+									}
+								]
+							},
+							{
+								"text": ", eine ",
+								"type": "text"
+							},
+							{
+								"text": "Interpretation",
+								"type": "text",
+								"marks": [
+									{
+										"type": "emphasis"
+									}
+								]
+							},
+							{
+								"text": " oder ",
+								"type": "text"
+							},
+							{
+								"text": "Fiktion",
+								"type": "text",
+								"marks": [
+									{
+										"type": "emphasis"
+									}
+								]
+							},
+							{
+								"text": " schreiben.",
+								"type": "text"
+							}
+						],
+						"id": "01a296ae-bb9a-7154-9065-e022864b0406",
+						"type": "paragraph"
+					},
+					{
+						"content": [
+							{
+								"text": "Wähle die Art ehrlich und sag es gleich am Anfang des Textes, zum Beispiel „Essay von …“ oder „Fiktion“. Persönliche Texte dürfen eine eigene Stimme haben; Leserinnen und Leser müssen nur sehen, wessen Stimme es ist. Fiktion darf nie als Tatsache auftreten.",
+								"type": "text"
+							}
+						],
+						"id": "01a296ae-bb9a-7154-9065-e0239a8ad052",
+						"type": "paragraph"
+					}
+				],
+				"type": "text"
+			},
+			"01a296ae-bb9a-7154-9065-e024f7790a3c": {
+				"children": [
+					"01a296ae-bb9a-7154-9065-e02547702d5d",
+					"01a296ae-bb9a-7154-9065-e026ee1ad720"
+				],
+				"type": "section"
+			},
+			"01a296ae-bb9a-7154-9065-e02547702d5d": {
+				"content": [
+					{
+						"text": "Die wenigen Dinge, auf die es wirklich ankommt",
+						"type": "text"
+					}
+				],
+				"type": "heading"
+			},
+			"01a296ae-bb9a-7154-9065-e026ee1ad720": {
+				"blocks": [
+					{
+						"id": "01a296ae-bb9a-7154-9065-e027b5d735cf",
+						"items": [
+							{
+								"content": [
+									{
+										"text": "Aussagen, auf die es ankommt, müssen überprüfbar sein.",
+										"type": "text",
+										"marks": [
+											{
+												"type": "emphasis"
+											}
+										]
+									},
+									{
+										"text": " Gib eine Quelle an für Zitate, für umstrittene Aussagen, für Gesundheits-, Rechts- und Finanzratschläge und für alles, was einer realen Person schaden könnte, wenn es falsch wäre. Auch überraschende Aussagen verdienen meist eine Quelle. Einfache Tatsachen über ein kleines Thema brauchen keinen Beleg. Eine Lokalzeitung, ein Programmheft oder die Website der Band kann eine völlig gute Quelle sein.",
+										"type": "text"
+									}
+								],
+								"id": "01a296ae-bb9a-7154-9065-e02839dc5453"
+							},
+							{
+								"content": [
+									{
+										"text": "Erfinde keine Fakten.",
+										"type": "text",
+										"marks": [
+											{
+												"type": "emphasis"
+											}
+										]
+									},
+									{
+										"text": " Falschmeldungen und erfundene Quellen haben hier keinen Platz. Gekennzeichnete Fiktion schon.",
+										"type": "text"
+									}
+								],
+								"id": "01a296ae-bb9a-7154-9065-e0295417b189"
+							},
+							{
+								"content": [
+									{
+										"text": "Sei fair zu Menschen.",
+										"type": "text",
+										"marks": [
+											{
+												"type": "emphasis"
+											}
+										]
+									},
+									{
+										"text": " Lass Privates weg: Adressen, Telefonnummern, Gesundheit, Familie. Veröffentliche keine schädigenden Behauptungen über Personen ohne eine Quelle, die du vorzeigen kannst.",
+										"type": "text"
+									}
+								],
+								"id": "01a296ae-bb9a-7154-9065-e02abf9f1879"
+							},
+							{
+								"content": [
+									{
+										"text": "Verwende nur Medien mit geklärten Rechten.",
+										"type": "text",
+										"marks": [
+											{
+												"type": "emphasis"
+											}
+										]
+									},
+									{
+										"text": " Gib deine eigenen Fotos unter einer freien Lizenz frei oder nutze gemeinfreies Material und frei lizenzierte Bilder. Nenne die tatsächliche Urheberin oder den tatsächlichen Urheber, die Quelle und die Lizenz; jedes Bild behält seine eigene Lizenz. Ergänze einen kurzen Alternativtext, der das Bild für Menschen beschreibt, die es nicht sehen können.",
+										"type": "text"
+									}
+								],
+								"id": "01a296ae-bb9a-7154-9065-e02bc392d9a2"
+							},
+							{
+								"content": [
+									{
+										"text": "Sag, wenn du beteiligt bist.",
+										"type": "text",
+										"marks": [
+											{
+												"type": "emphasis"
+											}
+										]
+									},
+									{
+										"text": " Wenn du für einen Artikel bezahlt wirst oder er von dir, deiner Band, deiner Firma oder jemandem aus deinem Umfeld handelt oder du eine geschäftliche oder persönliche Verbindung zu jemandem darin hast, die deine Darstellung färben könnte, sag es in deiner Zusammenfassung. Ein bezahlter Artikel sagt es auch seinen Leserinnen und Lesern. Ein ehrlicher Satz genügt.",
+										"type": "text"
+									}
+								],
+								"id": "01a296ae-bb9a-7154-9065-e02c8870f50f"
+							},
+							{
+								"content": [
+									{
+										"text": "Lass die Bedeutung in den Worten.",
+										"type": "text",
+										"marks": [
+											{
+												"type": "emphasis"
+											}
+										]
+									},
+									{
+										"text": " Jede Leserin und jeder Leser kann die Gestaltung ausschalten, und kleine Bildschirme zeigen deine Inhalte in Lesereihenfolge. Achte darauf, dass nichts Wichtiges nur als Position, Farbe oder Form existiert.",
+										"type": "text"
+									}
+								],
+								"id": "01a296ae-bb9a-7154-9065-e02d25b56a0b"
+							},
+							{
+								"content": [
+									{
+										"text": "Respektiere die Arbeit anderer.",
+										"type": "text",
+										"marks": [
+											{
+												"type": "emphasis"
+											}
+										]
+									},
+									{
+										"text": " Verbessere Artikel; mach die Gestaltung anderer nicht rückgängig, nur weil du es anders gemacht hättest. Erkläre deine Änderungen in der Zusammenfassung. Geh von guten Absichten aus und sei freundlich zu Neulingen.",
+										"type": "text"
+									}
+								],
+								"id": "01a296ae-bb9a-7154-9065-e02eab6cc941"
+							}
+						],
+						"ordered": true,
+						"type": "list"
+					}
+				],
+				"type": "text"
+			},
+			"01a296ae-bb9a-7154-9065-e02ff9851f27": {
+				"children": [
+					"01a296ae-bb9a-7154-9065-e030b826b3fb",
+					"01a296ae-bb9a-7154-9065-e0311d84135f"
+				],
+				"type": "section"
+			},
+			"01a296ae-bb9a-7154-9065-e030b826b3fb": {
+				"content": [
+					{
+						"text": "Dein Artikel ist offen",
+						"type": "text"
+					}
+				],
+				"type": "heading"
+			},
+			"01a296ae-bb9a-7154-9065-e0311d84135f": {
+				"blocks": [
+					{
+						"content": [
+							{
+								"text": "Artikel auf Rhemon sollen unter der Creative-Commons-Lizenz CC BY-SA 4.0 veröffentlicht werden. Das bedeutet:",
+								"type": "text"
+							}
+						],
+						"id": "01a296ae-bb9a-7154-9065-e03261f85a8f",
+						"type": "paragraph"
+					},
+					{
+						"id": "01a296ae-bb9a-7154-9065-e033827fa5a5",
+						"items": [
+							{
+								"content": [
+									{
+										"text": "dein Artikel ist öffentlich;",
+										"type": "text"
+									}
+								],
+								"id": "01a296ae-bb9a-7154-9065-e034222061bb"
+							},
+							{
+								"content": [
+									{
+										"text": "alle dürfen ihn weiterverwenden und bearbeiten, solange sie die Autorinnen und Autoren nennen und ihre Fassung unter derselben Lizenz weitergeben.",
+										"type": "text"
+									}
+								],
+								"id": "01a296ae-bb9a-7154-9065-e035bc8a9908"
+							}
+						],
+						"ordered": false,
+						"type": "list"
+					},
+					{
+						"content": [
+							{
+								"text": "Die Lizenz gilt für den Text, nicht für Bilder oder andere Medien: Jedes behält seine eigene.",
+								"type": "text"
+							}
+						],
+						"id": "01a296ae-bb9a-7154-9065-e036a2bc352c",
+						"type": "paragraph"
+					},
+					{
+						"content": [
+							{
+								"text": "Du übersetzt einen Artikel? Nenne das Original und die Version, die du übersetzt hast.",
+								"type": "text"
+							}
+						],
+						"id": "01a296ae-bb9a-7154-9065-e03721d8565c",
+						"type": "paragraph"
+					},
+					{
+						"content": [
+							{
+								"text": "Jede Änderung, die du veröffentlichst, geht sofort live und bleibt in der öffentlichen Versionsgeschichte. Fehler sind kein Drama: Alle mit einem verifizierten Konto können sie korrigieren oder eine frühere Version wiederherstellen.",
+								"type": "text"
+							}
+						],
+						"id": "01a296ae-bb9a-7154-9065-e038cae9355d",
+						"type": "paragraph"
+					}
+				],
+				"type": "text"
+			},
+			"01a296ae-bb9a-7154-9065-e039694f3158": {
+				"children": [
+					"01a296ae-bb9a-7154-9065-e03a135ed285",
+					"01a296ae-bb9a-7154-9065-e03be14cd4c0"
+				],
+				"type": "section"
+			},
+			"01a296ae-bb9a-7154-9065-e03a135ed285": {
+				"content": [
+					{
+						"text": "Wenn etwas nicht stimmt",
+						"type": "text"
+					}
+				],
+				"type": "heading"
+			},
+			"01a296ae-bb9a-7154-9065-e03be14cd4c0": {
+				"blocks": [
+					{
+						"content": [
+							{
+								"text": "Korrigiere es und sag, was du korrigiert hast. Wenn eine Version vorher besser war, stelle sie wieder her.",
+								"type": "text"
+							}
+						],
+						"id": "01a296ae-bb9a-7154-9065-e03c0d9e5b26",
+						"type": "paragraph"
+					}
+				],
+				"type": "text"
+			},
+			"01a296ae-bb9a-7154-9065-e03d102cda8f": {
+				"children": [
+					"01a296ae-bb9a-7154-9065-e03e139d5c00",
+					"01a296ae-bb9a-7154-9065-e03fee8eabed"
+				],
+				"type": "section"
+			},
+			"01a296ae-bb9a-7154-9065-e03e139d5c00": {
+				"content": [
+					{
+						"text": "Details gewünscht?",
+						"type": "text"
+					}
+				],
+				"type": "heading"
+			},
+			"01a296ae-bb9a-7154-9065-e03fee8eabed": {
+				"blocks": [
+					{
+						"content": [
+							{
+								"text": "Die redaktionellen Richtlinien erklären alles ausführlicher: die Seiten Redaktionelle Philosophie, Artikelrichtlinien, Schreibstil, Quellen und Belege, Visuelle Gestaltung und redaktionelle Freiheit, Medien und Übersetzung sowie Inhaltliche Integrität unter Richtlinien.",
+								"type": "text"
+							}
+						],
+						"id": "01a296ae-bb9a-7154-9065-e040c072a1b8",
+						"type": "paragraph"
+					},
+					{
+						"content": [
+							{
+								"text": "Du musst sie nicht gelesen haben, um anzufangen. Schreib etwas, das es wert ist, gewusst zu werden.",
+								"type": "text"
+							}
+						],
+						"id": "01a296ae-bb9a-7154-9065-e041087e23d7",
+						"type": "paragraph"
+					}
+				],
+				"type": "text"
+			}
+		},
+		"root": "01a296ae-bb99-74aa-908a-fc70ce84df9e",
+		"schema": 1,
+		"sources": {}
+	}
+}

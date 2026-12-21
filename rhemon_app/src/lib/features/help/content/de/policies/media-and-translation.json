@@ -1,0 +1,1160 @@
+{
+	"slug": "media-and-translation",
+	"status": "draft",
+	"updated_at": "2026-12-21T00:00:00Z",
+	"document": {
+		"nodes": {
+			"01a296ae-bbc7-70c8-a43d-1551a1b3191e": {
+				"children": [
+					"01a296ae-bbc7-70c8-a43d-1552de747b91",
+					"01a296ae-bbc7-70c8-a43d-1553c6cb1236",
+					"01a296ae-bbc7-70c8-a43d-155706543764",
+					"01a296ae-bbc7-70c8-a43d-159a0a61417d"
+				],
+				"type": "article"
+			},
+			"01a296ae-bbc7-70c8-a43d-1552de747b91": {
+				"content": [
+					{
+						"text": "Medien und Übersetzung",
+						"type": "text"
+					}
+				],
+				"type": "heading"
+			},
+			"01a296ae-bbc7-70c8-a43d-1553c6cb1236": {
+				"blocks": [
+					{
+						"content": [
+							{
+								"text": "Welche Medien du verwenden darfst, wie du sie nennst und wie du gute Übersetzungen schreibst.",
+								"type": "text"
+							}
+						],
+						"id": "01a296ae-bbc7-70c8-a43d-15541a6ebe0a",
+						"type": "paragraph"
+					},
+					{
+						"content": [
+							{
+								"text": "Bilder machen einen Artikel aus, und Übersetzungen lassen ihn mehr Lesende erreichen. Beides betrifft die Arbeit anderer, deshalb gibt es ein paar feste Regeln und sonst so viel Freiheit, wie das Recht erlaubt. Diese Seite behandelt die Medien, die du hochlädst, und die Übersetzungen, die du erstellst.",
+								"type": "text"
+							}
+						],
+						"id": "01a296ae-bbc7-70c8-a43d-155508cb950c",
+						"type": "paragraph"
+					},
+					{
+						"content": [
+							{
+								"text": "Die Kennzeichnungen ",
+								"type": "text"
+							},
+							{
+								"text": "Verbindlich",
+								"type": "text",
+								"marks": [
+									{
+										"type": "emphasis"
+									}
+								]
+							},
+							{
+								"text": ", ",
+								"type": "text"
+							},
+							{
+								"text": "Empfohlen",
+								"type": "text",
+								"marks": [
+									{
+										"type": "emphasis"
+									}
+								]
+							},
+							{
+								"text": " und ",
+								"type": "text"
+							},
+							{
+								"text": "Optional",
+								"type": "text",
+								"marks": [
+									{
+										"type": "emphasis"
+									}
+								]
+							},
+							{
+								"text": " werden auf der Seite Redaktionelle Philosophie unter Richtlinien erklärt.",
+								"type": "text"
+							}
+						],
+						"id": "01a296ae-bbc7-70c8-a43d-1556e89f88d7",
+						"type": "paragraph"
+					}
+				],
+				"type": "text"
+			},
+			"01a296ae-bbc7-70c8-a43d-155706543764": {
+				"children": [
+					"01a296ae-bbc7-70c8-a43d-155819670bf0",
+					"01a296ae-bbc7-70c8-a43d-155979dd74e9",
+					"01a296ae-bbc7-70c8-a43d-156852876584",
+					"01a296ae-bbc7-70c8-a43d-1571b8f509ab",
+					"01a296ae-bbc7-70c8-a43d-1577bc0a3849",
+					"01a296ae-bbc7-70c8-a43d-157c09e29fc5",
+					"01a296ae-bbc7-70c8-a43d-1584be4b7468",
+					"01a296ae-bbc7-70c8-a43d-158ff118bc0e",
+					"01a296ae-bbc7-70c8-a43d-1595131863ed"
+				],
+				"type": "section"
+			},
+			"01a296ae-bbc7-70c8-a43d-155819670bf0": {
+				"content": [
+					{
+						"text": "Medien",
+						"type": "text"
+					}
+				],
+				"type": "heading"
+			},
+			"01a296ae-bbc7-70c8-a43d-155979dd74e9": {
+				"children": [
+					"01a296ae-bbc7-70c8-a43d-155acb06155b",
+					"01a296ae-bbc7-70c8-a43d-155baa78e4e7"
+				],
+				"type": "section"
+			},
+			"01a296ae-bbc7-70c8-a43d-155acb06155b": {
+				"content": [
+					{
+						"text": "Was du verwenden darfst",
+						"type": "text"
+					}
+				],
+				"type": "heading"
+			},
+			"01a296ae-bbc7-70c8-a43d-155baa78e4e7": {
+				"blocks": [
+					{
+						"content": [
+							{
+								"text": "Rhemon will, dass Artikel über Musik, Film, Spiele und Kunst wie ihre Themen aussehen, ohne Rechte zu erfinden, die es nicht gibt. Verwende nur Medien mit geklärten Rechten. Das heißt:",
+								"type": "text"
+							}
+						],
+						"id": "01a296ae-bbc7-70c8-a43d-155c29eab8aa",
+						"type": "paragraph"
+					},
+					{
+						"id": "01a296ae-bbc7-70c8-a43d-155db2850772",
+						"items": [
+							{
+								"content": [
+									{
+										"text": "Deine eigenen Medien unter einer geeigneten freien Lizenz.",
+										"type": "text",
+										"marks": [
+											{
+												"type": "emphasis"
+											}
+										]
+									},
+									{
+										"text": " Ein Foto, das du gemacht hast, oder eine Zeichnung, die du angefertigt hast, freigegeben unter CC0 1.0, CC BY 4.0 oder CC BY-SA 4.0.",
+										"type": "text"
+									}
+								],
+								"id": "01a296ae-bbc7-70c8-a43d-155ec00e4958"
+							},
+							{
+								"content": [
+									{
+										"text": "Frei lizenzierte Medien.",
+										"type": "text",
+										"marks": [
+											{
+												"type": "emphasis"
+											}
+										]
+									},
+									{
+										"text": " Medien, die ihre Urheberin unter einer dieser Lizenzen freigegeben hat.",
+										"type": "text"
+									}
+								],
+								"id": "01a296ae-bbc7-70c8-a43d-155f72600602"
+							},
+							{
+								"content": [
+									{
+										"text": "Gemeinfreie Medien.",
+										"type": "text",
+										"marks": [
+											{
+												"type": "emphasis"
+											}
+										]
+									},
+									{
+										"text": " Werke, deren Schutz abgelaufen ist, und, wo das geltende Recht keinen neuen Schutz gewährt, originalgetreue Reproduktionen gemeinfreier Gemälde und anderer zweidimensionaler Werke.",
+										"type": "text"
+									}
+								],
+								"id": "01a296ae-bbc7-70c8-a43d-1560f76d15fd"
+							}
+						],
+						"ordered": true,
+						"type": "list"
+					},
+					{
+						"content": [
+							{
+								"text": "Verbindlich.",
+								"type": "text",
+								"marks": [
+									{
+										"type": "emphasis"
+									}
+								]
+							},
+							{
+								"text": " Verwende auf Rhemon nur Medien, die in eine dieser Arten fallen, und nur, wenn du die Rechte, die du beanspruchst, tatsächlich besitzt oder die Urheberin oder der Rechteinhaber sie wirklich eingeräumt hat. Das ist eine Regel der Plattform; sie sagt nichts darüber, was das Recht in anderen Fällen erlauben mag. Wähle die Lizenz ehrlich. Warum: Rechteinhaber müssen respektiert werden, und Lesende und Nachnutzende müssen sich auf das verlassen können, was der Nachweis sagt.",
+								"type": "text"
+							}
+						],
+						"id": "01a296ae-bbc7-70c8-a43d-156177177620",
+						"type": "paragraph"
+					},
+					{
+						"content": [
+							{
+								"text": "Jedes Bild behält seine eigene Lizenz, und diese Lizenz bleibt beim Bild sichtbar. Die Lizenz des Artikels, CC BY-SA 4.0, geht nie auf die Medien darin über. Verschiedene Bilder in einem Artikel können verschiedene Lizenzen tragen.",
+								"type": "text"
+							}
+						],
+						"id": "01a296ae-bbc7-70c8-a43d-1562ba2bc10c",
+						"type": "paragraph"
+					},
+					{
+						"content": [
+							{
+								"text": "Ein pauschales „Fair Use“ gibt es nicht. Rhemon folgt nicht dem US-Modell, und ein Bild ist nicht erlaubt, nur weil es bequem wäre. Das Hochladen ist auf die obigen Arten beschränkt; es gibt keine Möglichkeit, Medien auf Grundlage einer gesetzlichen Ausnahme wie dem Zitatrecht hochzuladen. Das ist eine Grenze des Upload-Verfahrens von Rhemon, keine Aussage über das Recht: Solche Ausnahmen gibt es, und sie können gelten, aber Rhemon kann sie nicht angemessen erfassen und behandeln. Wo unklar ist, ob etwas erlaubt ist, bleibt die Frage offen; wir erfinden keine Ausnahme, um sie zu lösen.",
+								"type": "text"
+							}
+						],
+						"id": "01a296ae-bbc7-70c8-a43d-1563cf253707",
+						"type": "paragraph"
+					},
+					{
+						"content": [
+							{
+								"text": "Was es heute gibt:",
+								"type": "text"
+							}
+						],
+						"id": "01a296ae-bbc7-70c8-a43d-15643a35ce30",
+						"type": "paragraph"
+					},
+					{
+						"id": "01a296ae-bbc7-70c8-a43d-1565350096f1",
+						"items": [
+							{
+								"content": [
+									{
+										"text": "Rhemon akzeptiert CC0 1.0, CC BY 4.0, CC BY-SA 4.0 und Gemeinfreiheit.",
+										"type": "text"
+									}
+								],
+								"id": "01a296ae-bbc7-70c8-a43d-1566857a2b7a"
+							},
+							{
+								"content": [
+									{
+										"text": "Für die CC-BY-Lizenzen ist eine Urheberin oder ein Urheber erforderlich, für Gemeinfreiheit eine Quelle.",
+										"type": "text"
+									}
+								],
+								"id": "01a296ae-bbc7-70c8-a43d-1567f842de4e"
+							}
+						],
+						"ordered": false,
+						"type": "list"
+					}
+				],
+				"type": "text"
+			},
+			"01a296ae-bbc7-70c8-a43d-156852876584": {
+				"children": [
+					"01a296ae-bbc7-70c8-a43d-156974059456",
+					"01a296ae-bbc7-70c8-a43d-156ad282240f"
+				],
+				"type": "section"
+			},
+			"01a296ae-bbc7-70c8-a43d-156974059456": {
+				"content": [
+					{
+						"text": "Gesetzliche Ausnahmen, kurz",
+						"type": "text"
+					}
+				],
+				"type": "heading"
+			},
+			"01a296ae-bbc7-70c8-a43d-156ad282240f": {
+				"blocks": [
+					{
+						"content": [
+							{
+								"text": "Der Upload von Rhemon bietet diese Ausnahmen nicht an (siehe oben). Diese Hinweise erklären sie als Hintergrund; sie folgen deutschem Recht. Andere Länder, auch andere EU-Staaten, weichen ab. Sie sind keine Rechtsberatung.",
+								"type": "text"
+							}
+						],
+						"id": "01a296ae-bbc7-70c8-a43d-156bdc4c777c",
+						"type": "paragraph"
+					},
+					{
+						"id": "01a296ae-bbc7-70c8-a43d-156c9dd02034",
+						"items": [
+							{
+								"content": [
+									{
+										"text": "Zitat.",
+										"type": "text",
+										"marks": [
+											{
+												"type": "emphasis"
+											}
+										]
+									},
+									{
+										"text": " Nach deutschem Recht darf ein Bild zitiert werden, wenn der Artikel es tatsächlich bespricht und das Bild diese Besprechung stützt. Dekoration oder Illustration genügt nicht. Ein Albumcover kann in einem Abschnitt zitierbar sein, der das Cover selbst bespricht; als bloßes Kopfbild für die Band ist es das wahrscheinlich nicht. Quelle und Urheber müssen genannt werden.",
+										"type": "text"
+									}
+								],
+								"id": "01a296ae-bbc7-70c8-a43d-156d790ff3b5"
+							},
+							{
+								"content": [
+									{
+										"text": "Öffentliche Orte.",
+										"type": "text",
+										"marks": [
+											{
+												"type": "emphasis"
+											}
+										]
+									},
+									{
+										"text": " Gebäude und Kunstwerke, die dauerhaft auf öffentlichen Straßen und Plätzen stehen, dürfen in der Regel von öffentlichem Grund aus fotografiert werden. Das gilt nicht für Drohnenaufnahmen oder Innenräume, und andere Länder sind oft strenger.",
+										"type": "text"
+									}
+								],
+								"id": "01a296ae-bbc7-70c8-a43d-156ed48fbc1f"
+							},
+							{
+								"content": [
+									{
+										"text": "Unwesentliches Beiwerk.",
+										"type": "text",
+										"marks": [
+											{
+												"type": "emphasis"
+											}
+										]
+									},
+									{
+										"text": " Ein geschütztes Werk, das nur beiläufig auf einem Foto von etwas anderem erscheint, etwa ein Plakat im Hintergrund einer Straßenszene, ist eine eigene Ausnahme mit engen Grenzen.",
+										"type": "text"
+									}
+								],
+								"id": "01a296ae-bbc7-70c8-a43d-156f88cf521e"
+							},
+							{
+								"content": [
+									{
+										"text": "Gemeinfreiheit ist nicht immer einfach.",
+										"type": "text",
+										"marks": [
+											{
+												"type": "emphasis"
+											}
+										]
+									},
+									{
+										"text": " Gewöhnliche Fotografien haben einen eigenen, kürzeren Schutz. Nach deutschem Recht sind originalgetreue Reproduktionen gemeinfreier Gemälde nicht geschützt; anderswo kann das abweichen. Schutzfristen unterscheiden sich zwischen den Ländern.",
+										"type": "text"
+									}
+								],
+								"id": "01a296ae-bbc7-70c8-a43d-15706e72dfa0"
+							}
+						],
+						"ordered": false,
+						"type": "list"
+					}
+				],
+				"type": "text"
+			},
+			"01a296ae-bbc7-70c8-a43d-1571b8f509ab": {
+				"children": [
+					"01a296ae-bbc7-70c8-a43d-157220b6bbf1",
+					"01a296ae-bbc7-70c8-a43d-157301d9aa14"
+				],
+				"type": "section"
+			},
+			"01a296ae-bbc7-70c8-a43d-157220b6bbf1": {
+				"content": [
+					{
+						"text": "Praktische Wege für kleine Themen",
+						"type": "text"
+					}
+				],
+				"type": "heading"
+			},
+			"01a296ae-bbc7-70c8-a43d-157301d9aa14": {
+				"blocks": [
+					{
+						"content": [
+							{
+								"text": "Empfohlen.",
+								"type": "text",
+								"marks": [
+									{
+										"type": "emphasis"
+									}
+								]
+							},
+							{
+								"text": " Fotografiere es selbst. Eine Kapelle, eine Straße oder ein Lokalschild ist ein gutes Motiv, und dein eigenes Foto ist der einfachste Weg.",
+								"type": "text"
+							}
+						],
+						"id": "01a296ae-bbc7-70c8-a43d-15744debfb4c",
+						"type": "paragraph"
+					},
+					{
+						"content": [
+							{
+								"text": "Empfohlen.",
+								"type": "text",
+								"marks": [
+									{
+										"type": "emphasis"
+									}
+								]
+							},
+							{
+								"text": " Bitte die Künstlerin oder den Fotografen, ein Bild unter CC BY oder CC BY-SA freizugeben. Bewahre die schriftliche Erlaubnis, etwa eine E-Mail, auf, falls Fragen zur Lizenz aufkommen.",
+								"type": "text"
+							}
+						],
+						"id": "01a296ae-bbc7-70c8-a43d-1575a72c3a68",
+						"type": "paragraph"
+					},
+					{
+						"content": [
+							{
+								"text": "Empfohlen.",
+								"type": "text",
+								"marks": [
+									{
+										"type": "emphasis"
+									}
+								]
+							},
+							{
+								"text": " Suche in gemeinfreien Archiven, etwa nach alten Fotografien und Karten, deren Schutz abgelaufen ist. Halte fest, wo du das Stück gefunden hast.",
+								"type": "text"
+							}
+						],
+						"id": "01a296ae-bbc7-70c8-a43d-157607806d54",
+						"type": "paragraph"
+					}
+				],
+				"type": "text"
+			},
+			"01a296ae-bbc7-70c8-a43d-1577bc0a3849": {
+				"children": [
+					"01a296ae-bbc7-70c8-a43d-15786caf6455",
+					"01a296ae-bbc7-70c8-a43d-1579317018c5"
+				],
+				"type": "section"
+			},
+			"01a296ae-bbc7-70c8-a43d-15786caf6455": {
+				"content": [
+					{
+						"text": "Ehrliche Namensnennung",
+						"type": "text"
+					}
+				],
+				"type": "heading"
+			},
+			"01a296ae-bbc7-70c8-a43d-1579317018c5": {
+				"blocks": [
+					{
+						"content": [
+							{
+								"text": "Verbindlich.",
+								"type": "text",
+								"marks": [
+									{
+										"type": "emphasis"
+									}
+								]
+							},
+							{
+								"text": " Nenne die tatsächliche Urheberin und die tatsächliche Quelle. Gib die Arbeit anderer nicht als deine eigene aus und rate keine Lizenz.",
+								"type": "text"
+							}
+						],
+						"id": "01a296ae-bbc7-70c8-a43d-157a41e4fe9b",
+						"type": "paragraph"
+					},
+					{
+						"content": [
+							{
+								"text": "Empfohlen.",
+								"type": "text",
+								"marks": [
+									{
+										"type": "emphasis"
+									}
+								]
+							},
+							{
+								"text": " Prüfe Urheberin, Quelle und Lizenz, bevor du eine Datei zur Verwendung freigibst. Sobald sie öffentlich gezeigt wird, in einem Artikel, als Avatar oder auf einer öffentlichen Profilseite, lassen sich diese Angaben nicht mehr ändern. Bis dahin kannst du sie zurückziehen und die Angaben korrigieren. Bildnachweise werden aus diesen Daten erzeugt, daher kannst du sie im Artikel nicht frei ändern.",
+								"type": "text"
+							}
+						],
+						"id": "01a296ae-bbc7-70c8-a43d-157bb6d78bb2",
+						"type": "paragraph"
+					}
+				],
+				"type": "text"
+			},
+			"01a296ae-bbc7-70c8-a43d-157c09e29fc5": {
+				"children": [
+					"01a296ae-bbc7-70c8-a43d-157dfc2fac5c",
+					"01a296ae-bbc7-70c8-a43d-157e11da20e2"
+				],
+				"type": "section"
+			},
+			"01a296ae-bbc7-70c8-a43d-157dfc2fac5c": {
+				"content": [
+					{
+						"text": "Deine eigene Arbeit und die anderer",
+						"type": "text"
+					}
+				],
+				"type": "heading"
+			},
+			"01a296ae-bbc7-70c8-a43d-157e11da20e2": {
+				"blocks": [
+					{
+						"content": [
+							{
+								"text": "„Deine eigene Arbeit“ bedeutet etwas, das du selbst geschaffen hast, etwa ein Foto, das du gemacht hast, oder eine Zeichnung, die du angefertigt hast. Dazu gehört kein Foto, das jemand von dir gemacht hat, kein Scan einer Buchseite und keine Kopie, die du online gefunden hast.",
+								"type": "text"
+							}
+						],
+						"id": "01a296ae-bbc7-70c8-a43d-157f06b2ef3e",
+						"type": "paragraph"
+					},
+					{
+						"content": [
+							{
+								"text": "Empfohlen.",
+								"type": "text",
+								"marks": [
+									{
+										"type": "emphasis"
+									}
+								]
+							},
+							{
+								"text": " Wähle für deine eigene Arbeit die freie Lizenz, mit der du zufrieden bist. CC BY-SA passt zu den Artikeln; CC0 gibt die meiste Freiheit. Deine eigenen Medien brauchen immer eine dieser Lizenzen.",
+								"type": "text"
+							}
+						],
+						"id": "01a296ae-bbc7-70c8-a43d-15801acdde65",
+						"type": "paragraph"
+					},
+					{
+						"content": [
+							{
+								"text": "Verbindlich.",
+								"type": "text",
+								"marks": [
+									{
+										"type": "emphasis"
+									}
+								]
+							},
+							{
+								"text": " Veröffentliche keine erkennbaren Fotos von Privatpersonen ohne ihre Einwilligung, es sei denn, sie erscheinen nur beiläufig, etwa in einer Menschenmenge bei einer öffentlichen Veranstaltung. Personen, die in einer Rolle öffentlich sind, etwa ein Musiker auf der Bühne, dürfen in der Regel in dieser Rolle gezeigt werden, solange das Foto nicht in ihre berechtigten Interessen eingreift. Warum: Das Bild einer Person ist Teil ihrer Privatsphäre.",
+								"type": "text"
+							}
+						],
+						"id": "01a296ae-bbc7-70c8-a43d-1581f8ed190f",
+						"type": "paragraph"
+					},
+					{
+						"content": [
+							{
+								"text": "Empfohlen.",
+								"type": "text",
+								"marks": [
+									{
+										"type": "emphasis"
+									}
+								]
+							},
+							{
+								"text": " Denke darüber nach, was ein Foto über sein Motiv hinaus zeigt: Nachbarn, Kinder, Kennzeichen. Beschneide das Foto vor dem Hochladen in deinem eigenen Bildeditor (Rhemon hat kein Zuschneidewerkzeug) oder wähle im Zweifel ein anderes Bild.",
+								"type": "text"
+							}
+						],
+						"id": "01a296ae-bbc7-70c8-a43d-1582335f1a49",
+						"type": "paragraph"
+					},
+					{
+						"content": [
+							{
+								"text": "Metadaten werden für dich behandelt. Rhemon liefert nie deine Originaldatei aus. Es liefert neu kodierte Kopien aus, die EXIF-Daten, GPS-Standort und Farbprofile weglassen.",
+								"type": "text"
+							}
+						],
+						"id": "01a296ae-bbc7-70c8-a43d-15837b41e488",
+						"type": "paragraph"
+					}
+				],
+				"type": "text"
+			},
+			"01a296ae-bbc7-70c8-a43d-1584be4b7468": {
+				"children": [
+					"01a296ae-bbc7-70c8-a43d-15858167ac72",
+					"01a296ae-bbc7-70c8-a43d-1586787e2c82"
+				],
+				"type": "section"
+			},
+			"01a296ae-bbc7-70c8-a43d-15858167ac72": {
+				"content": [
+					{
+						"text": "Alternativtext und Bildunterschriften",
+						"type": "text"
+					}
+				],
+				"type": "heading"
+			},
+			"01a296ae-bbc7-70c8-a43d-1586787e2c82": {
+				"blocks": [
+					{
+						"content": [
+							{
+								"text": "Zum Veröffentlichen braucht jedes Bild einen Alternativtext oder muss als dekorativ markiert sein.",
+								"type": "text"
+							}
+						],
+						"id": "01a296ae-bbc7-70c8-a43d-15870b7538c7",
+						"type": "paragraph"
+					},
+					{
+						"content": [
+							{
+								"text": "Verbindlich.",
+								"type": "text",
+								"marks": [
+									{
+										"type": "emphasis"
+									}
+								]
+							},
+							{
+								"text": " Markiere ein informatives Bild nicht als dekorativ, um den Alternativtext zu sparen. Warum: Nutzende von Screenreadern und alle, die ein Bild nicht laden können, sind darauf angewiesen.",
+								"type": "text"
+							}
+						],
+						"id": "01a296ae-bbc7-70c8-a43d-1588eb783e37",
+						"type": "paragraph"
+					},
+					{
+						"content": [
+							{
+								"text": "Beschreibe, was das Bild zeigt und warum es wichtig ist.",
+								"type": "text"
+							}
+						],
+						"id": "01a296ae-bbc7-70c8-a43d-158996fa4726",
+						"type": "paragraph"
+					},
+					{
+						"id": "01a296ae-bbc7-70c8-a43d-158aa7f45c89",
+						"items": [
+							{
+								"content": [
+									{
+										"text": "Gut: „Drei Musiker auf einer kleinen Bühne; der Kontrabassist ist mitten im Solo.“",
+										"type": "text"
+									}
+								],
+								"id": "01a296ae-bbc7-70c8-a43d-158b1da71398"
+							},
+							{
+								"content": [
+									{
+										"text": "Schlecht: „Bild von Band“ oder „foto1.jpg“.",
+										"type": "text"
+									}
+								],
+								"id": "01a296ae-bbc7-70c8-a43d-158c9da99898"
+							}
+						],
+						"ordered": false,
+						"type": "list"
+					},
+					{
+						"content": [
+							{
+								"text": "Empfohlen.",
+								"type": "text",
+								"marks": [
+									{
+										"type": "emphasis"
+									}
+								]
+							},
+							{
+								"text": " Nutze eine Bildunterschrift für Kontext, den auch Sehende brauchen: wer, wo, wann. Eine Bildunterschrift ersetzt den Alternativtext nicht.",
+								"type": "text"
+							}
+						],
+						"id": "01a296ae-bbc7-70c8-a43d-158d31e9408a",
+						"type": "paragraph"
+					},
+					{
+						"content": [
+							{
+								"text": "Empfohlen.",
+								"type": "text",
+								"marks": [
+									{
+										"type": "emphasis"
+									}
+								]
+							},
+							{
+								"text": " Lege Informationen nicht nur in ein Bild. Wenn ein Diagramm oder Plakat Fakten trägt, nenne sie zusätzlich im Text.",
+								"type": "text"
+							}
+						],
+						"id": "01a296ae-bbc7-70c8-a43d-158ef92c410f",
+						"type": "paragraph"
+					}
+				],
+				"type": "text"
+			},
+			"01a296ae-bbc7-70c8-a43d-158ff118bc0e": {
+				"children": [
+					"01a296ae-bbc7-70c8-a43d-1590e88739d6",
+					"01a296ae-bbc7-70c8-a43d-15912db2ba79"
+				],
+				"type": "section"
+			},
+			"01a296ae-bbc7-70c8-a43d-1590e88739d6": {
+				"content": [
+					{
+						"text": "Historische und sensible Bilder",
+						"type": "text"
+					}
+				],
+				"type": "heading"
+			},
+			"01a296ae-bbc7-70c8-a43d-15912db2ba79": {
+				"blocks": [
+					{
+						"content": [
+							{
+								"text": "Empfohlen.",
+								"type": "text",
+								"marks": [
+									{
+										"type": "emphasis"
+									}
+								]
+							},
+							{
+								"text": " Bilder von Krieg, Völkermord, Katastrophen, Missbrauch, Krankheit und Tod brauchen Kontext und Würde. Sag, was das Bild zeigt, wann und wo, und warum es da ist. Das folgt aus dem Grundsatz, dass Respekt vor dem Thema grundlegend ist.",
+								"type": "text"
+							}
+						],
+						"id": "01a296ae-bbc7-70c8-a43d-1592ba9d563b",
+						"type": "paragraph"
+					},
+					{
+						"content": [
+							{
+								"text": "Empfohlen.",
+								"type": "text",
+								"marks": [
+									{
+										"type": "emphasis"
+									}
+								]
+							},
+							{
+								"text": " Vermeide Sensationslust. Verwende kein Bild eines Opfers, um zu schockieren, und veröffentliche keine anstößigen Bilder, wenn Worte oder ein weniger drastisches Bild den Lesenden besser dienen.",
+								"type": "text"
+							}
+						],
+						"id": "01a296ae-bbc7-70c8-a43d-1593d5898740",
+						"type": "paragraph"
+					},
+					{
+						"content": [
+							{
+								"text": "Bilder dürfen nicht so platziert werden, dass sie einen falschen Zusammenhang nahelegen; siehe die Seite Visuelle Gestaltung und redaktionelle Freiheit unter Richtlinien.",
+								"type": "text"
+							}
+						],
+						"id": "01a296ae-bbc7-70c8-a43d-1594394ba97a",
+						"type": "paragraph"
+					}
+				],
+				"type": "text"
+			},
+			"01a296ae-bbc7-70c8-a43d-1595131863ed": {
+				"children": [
+					"01a296ae-bbc7-70c8-a43d-159633f022a5",
+					"01a296ae-bbc7-70c8-a43d-1597e35e7709"
+				],
+				"type": "section"
+			},
+			"01a296ae-bbc7-70c8-a43d-159633f022a5": {
+				"content": [
+					{
+						"text": "Formate und Entfernung",
+						"type": "text"
+					}
+				],
+				"type": "heading"
+			},
+			"01a296ae-bbc7-70c8-a43d-1597e35e7709": {
+				"blocks": [
+					{
+						"content": [
+							{
+								"text": "Rhemon akzeptiert JPEG, PNG und WebP. Animierte Bilder werden nicht animiert: Es werden nur Standbilder ausgeliefert.",
+								"type": "text"
+							}
+						],
+						"id": "01a296ae-bbc7-70c8-a43d-15984c68ccee",
+						"type": "paragraph"
+					},
+					{
+						"content": [
+							{
+								"text": "Befugte Mitarbeitende können Medien aus Gründen des Urheberrechts, wegen illegaler Inhalte, des Datenschutzes oder aus anderen Gründen entfernen. Die Aktion wird protokolliert und hinterlässt im Artikel einen Platzhalter „Bild entfernt“. Das Entfernen eines Bildes entfernt nicht den Artikel.",
+								"type": "text"
+							}
+						],
+						"id": "01a296ae-bbc7-70c8-a43d-15992d689743",
+						"type": "paragraph"
+					}
+				],
+				"type": "text"
+			},
+			"01a296ae-bbc7-70c8-a43d-159a0a61417d": {
+				"children": [
+					"01a296ae-bbc7-70c8-a43d-159bb8e45b6c",
+					"01a296ae-bbc7-70c8-a43d-159c1e67251b",
+					"01a296ae-bbc7-70c8-a43d-15a389c5463d",
+					"01a296ae-bbc7-70c8-a43d-15a9c45adb51",
+					"01a296ae-bbc7-70c8-a43d-15adfb8110e9",
+					"01a296ae-bbc7-70c8-a43d-15b2741e967b"
+				],
+				"type": "section"
+			},
+			"01a296ae-bbc7-70c8-a43d-159bb8e45b6c": {
+				"content": [
+					{
+						"text": "Übersetzung",
+						"type": "text"
+					}
+				],
+				"type": "heading"
+			},
+			"01a296ae-bbc7-70c8-a43d-159c1e67251b": {
+				"children": [
+					"01a296ae-bbc7-70c8-a43d-159d146200c9",
+					"01a296ae-bbc7-70c8-a43d-159e473ef774"
+				],
+				"type": "section"
+			},
+			"01a296ae-bbc7-70c8-a43d-159d146200c9": {
+				"content": [
+					{
+						"text": "Eine gute Übersetzung schreiben",
+						"type": "text"
+					}
+				],
+				"type": "heading"
+			},
+			"01a296ae-bbc7-70c8-a43d-159e473ef774": {
+				"blocks": [
+					{
+						"content": [
+							{
+								"text": "Empfohlen.",
+								"type": "text",
+								"marks": [
+									{
+										"type": "emphasis"
+									}
+								]
+							},
+							{
+								"text": " Übersetze Bedeutung, nicht Wörter. Ein natürlicher Satz in der Zielsprache ist besser als eine wörtliche Kopie des Originals.",
+								"type": "text"
+							}
+						],
+						"id": "01a296ae-bbc7-70c8-a43d-159ff07659d3",
+						"type": "paragraph"
+					},
+					{
+						"content": [
+							{
+								"text": "Empfohlen.",
+								"type": "text",
+								"marks": [
+									{
+										"type": "emphasis"
+									}
+								]
+							},
+							{
+								"text": " Passe für deine Lesenden an: Einheiten, Daten, Erklärungen zum lokalen Zusammenhang. Behalte die Fakten.",
+								"type": "text"
+							}
+						],
+						"id": "01a296ae-bbc7-70c8-a43d-15a087384899",
+						"type": "paragraph"
+					},
+					{
+						"content": [
+							{
+								"text": "Empfohlen.",
+								"type": "text",
+								"marks": [
+									{
+										"type": "emphasis"
+									}
+								]
+							},
+							{
+								"text": " Deine erste übersetzte Version sollte sagen, was die Quelle sagt. Halte bewusste Ergänzungen oder Auslassungen in ihrer Zusammenfassung fest. Danach ist die Übersetzung ein eigener Artikel und wächst wie jeder andere.",
+								"type": "text"
+							}
+						],
+						"id": "01a296ae-bbc7-70c8-a43d-15a14fea7222",
+						"type": "paragraph"
+					},
+					{
+						"content": [
+							{
+								"text": "Empfohlen.",
+								"type": "text",
+								"marks": [
+									{
+										"type": "emphasis"
+									}
+								]
+							},
+							{
+								"text": " Übersetze auch die Quellen, wo du kannst: Behalte die Originalquelle und füge einen übersetzten Titel hinzu, wenn es hilft.",
+								"type": "text"
+							}
+						],
+						"id": "01a296ae-bbc7-70c8-a43d-15a2027ad3d6",
+						"type": "paragraph"
+					}
+				],
+				"type": "text"
+			},
+			"01a296ae-bbc7-70c8-a43d-15a389c5463d": {
+				"children": [
+					"01a296ae-bbc7-70c8-a43d-15a402130ec6",
+					"01a296ae-bbc7-70c8-a43d-15a559095aee"
+				],
+				"type": "section"
+			},
+			"01a296ae-bbc7-70c8-a43d-15a402130ec6": {
+				"content": [
+					{
+						"text": "Sprachen und Varianten",
+						"type": "text"
+					}
+				],
+				"type": "heading"
+			},
+			"01a296ae-bbc7-70c8-a43d-15a559095aee": {
+				"blocks": [
+					{
+						"content": [
+							{
+								"text": "Jeder Artikel hat eine Inhaltssprache. Regionale Varianten wie pt-BR, es-419 oder zh-Hans sind jeweils eine eigene Inhaltssprache. Schreib in der Variante, die du am besten kennst.",
+								"type": "text"
+							}
+						],
+						"id": "01a296ae-bbc7-70c8-a43d-15a62a0edd10",
+						"type": "paragraph"
+					},
+					{
+						"content": [
+							{
+								"text": "Die Sprache der Oberfläche, derzeit Englisch oder Deutsch, ist von den Inhaltssprachen getrennt. Artikel können in vielen Sprachen geschrieben sein.",
+								"type": "text"
+							}
+						],
+						"id": "01a296ae-bbc7-70c8-a43d-15a706477767",
+						"type": "paragraph"
+					},
+					{
+						"content": [
+							{
+								"text": "Jede Sprachfassung ist ein eigenständiger Artikel, der für sich wachsen kann. Eine Übersetzung muss nicht mit ihrer Quelle identisch bleiben und darf lokale Aspekte behandeln, die der Quelle fehlen.",
+								"type": "text"
+							}
+						],
+						"id": "01a296ae-bbc7-70c8-a43d-15a8e9fa6f08",
+						"type": "paragraph"
+					}
+				],
+				"type": "text"
+			},
+			"01a296ae-bbc7-70c8-a43d-15a9c45adb51": {
+				"children": [
+					"01a296ae-bbc7-70c8-a43d-15aad36c9b36",
+					"01a296ae-bbc7-70c8-a43d-15ab0732f27f"
+				],
+				"type": "section"
+			},
+			"01a296ae-bbc7-70c8-a43d-15aad36c9b36": {
+				"content": [
+					{
+						"text": "Herkunft und Namensnennung",
+						"type": "text"
+					}
+				],
+				"type": "heading"
+			},
+			"01a296ae-bbc7-70c8-a43d-15ab0732f27f": {
+				"blocks": [
+					{
+						"content": [
+							{
+								"text": "Verbindlich.",
+								"type": "text",
+								"marks": [
+									{
+										"type": "emphasis"
+									}
+								]
+							},
+							{
+								"text": " Die Herkunft einer Übersetzung muss nachvollziehbar bleiben: die tatsächliche Quellversion und ihre Autorinnen und Autoren. Wenn du eine Übersetzung als neuen Artikel schreibst, nenne den Quellartikel und das Datum der Version, die du übersetzt hast, in der Zusammenfassung deiner ersten Version. Warum: Eine Übersetzung gilt in der Regel als Bearbeitung ihrer Quelle, und CC BY-SA 4.0 verlangt die Nennung der ursprünglichen Autorinnen und Autoren.",
+								"type": "text"
+							}
+						],
+						"id": "01a296ae-bbc7-70c8-a43d-15acc86ea286",
+						"type": "paragraph"
+					}
+				],
+				"type": "text"
+			},
+			"01a296ae-bbc7-70c8-a43d-15adfb8110e9": {
+				"children": [
+					"01a296ae-bbc7-70c8-a43d-15ae0164c46f",
+					"01a296ae-bbc7-70c8-a43d-15af40276134"
+				],
+				"type": "section"
+			},
+			"01a296ae-bbc7-70c8-a43d-15ae0164c46f": {
+				"content": [
+					{
+						"text": "Maschinelle Übersetzung",
+						"type": "text"
+					}
+				],
+				"type": "heading"
+			},
+			"01a296ae-bbc7-70c8-a43d-15af40276134": {
+				"blocks": [
+					{
+						"content": [
+							{
+								"text": "Rhemon veröffentlicht maschinelle Übersetzungen nicht automatisch.",
+								"type": "text"
+							}
+						],
+						"id": "01a296ae-bbc7-70c8-a43d-15b0d09200a9",
+						"type": "paragraph"
+					},
+					{
+						"content": [
+							{
+								"text": "Empfohlen.",
+								"type": "text",
+								"marks": [
+									{
+										"type": "emphasis"
+									}
+								]
+							},
+							{
+								"text": " Wenn du ein Übersetzungswerkzeug nutzt, lies und korrigiere jeden Satz, bevor du veröffentlichst. Du bist für das Ergebnis verantwortlich. Warum: Ungeprüfte maschinelle Ausgabe bringt Fehler hinein, die niemand bemerkt.",
+								"type": "text"
+							}
+						],
+						"id": "01a296ae-bbc7-70c8-a43d-15b1a54e1922",
+						"type": "paragraph"
+					}
+				],
+				"type": "text"
+			},
+			"01a296ae-bbc7-70c8-a43d-15b2741e967b": {
+				"children": [
+					"01a296ae-bbc7-70c8-a43d-15b39da5f5e6",
+					"01a296ae-bbc7-70c8-a43d-15b44db4cd7a"
+				],
+				"type": "section"
+			},
+			"01a296ae-bbc7-70c8-a43d-15b39da5f5e6": {
+				"content": [
+					{
+						"text": "Sprachversionen verknüpfen",
+						"type": "text"
+					}
+				],
+				"type": "heading"
+			},
+			"01a296ae-bbc7-70c8-a43d-15b44db4cd7a": {
+				"blocks": [
+					{
+						"content": [
+							{
+								"text": "Übersetzungen werden als normale Artikel geschrieben; wie du die Quelle nennst, steht unter „Herkunft und Namensnennung“. Du kannst Sprachversionen miteinander verknüpfen.",
+								"type": "text"
+							}
+						],
+						"id": "01a296ae-bbc7-70c8-a43d-15b5348d66d2",
+						"type": "paragraph"
+					}
+				],
+				"type": "text"
+			}
+		},
+		"root": "01a296ae-bbc7-70c8-a43d-1551a1b3191e",
+		"schema": 1,
+		"sources": {}
+	}
+}

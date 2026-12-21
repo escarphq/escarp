@@ -1,0 +1,1090 @@
+{
+	"slug": "sources-and-references",
+	"status": "draft",
+	"updated_at": "2026-12-21T00:00:00Z",
+	"document": {
+		"nodes": {
+			"01a296ae-bbb8-71b7-bb72-6a017c2ee83e": {
+				"children": [
+					"01a296ae-bbb8-71b7-bb72-6a02586a0b49",
+					"01a296ae-bbb8-71b7-bb72-6a03192bf273",
+					"01a296ae-bbb8-71b7-bb72-6a07c45af722",
+					"01a296ae-bbb8-71b7-bb72-6a0c72cf7b0d",
+					"01a296ae-bbb8-71b7-bb72-6a1701ed1390",
+					"01a296ae-bbb8-71b7-bb72-6a25588bb674",
+					"01a296ae-bbb8-71b7-bb72-6a2d54301393",
+					"01a296ae-bbb8-71b7-bb72-6a45a06ba8f8",
+					"01a296ae-bbb8-71b7-bb72-6a4d763d94a2",
+					"01a296ae-bbb8-71b7-bb72-6a52b4525224",
+					"01a296ae-bbb8-71b7-bb72-6a5e564028f3"
+				],
+				"type": "article"
+			},
+			"01a296ae-bbb8-71b7-bb72-6a02586a0b49": {
+				"content": [
+					{
+						"text": "Sources and references",
+						"type": "text"
+					}
+				],
+				"type": "heading"
+			},
+			"01a296ae-bbb8-71b7-bb72-6a03192bf273": {
+				"blocks": [
+					{
+						"content": [
+							{
+								"text": "What counts as a good source, when you need to cite one and how citations work on Rhemon.",
+								"type": "text"
+							}
+						],
+						"id": "01a296ae-bbb8-71b7-bb72-6a04431032da",
+						"type": "paragraph"
+					},
+					{
+						"content": [
+							{
+								"text": "Sources let readers check what an article says. They are not an entrance exam. Rhemon welcomes articles about small and local subjects, and those subjects usually rest on modest sources. This page explains what counts as a good source, when you need to cite one and how citations work on Rhemon.",
+								"type": "text"
+							}
+						],
+						"id": "01a296ae-bbb8-71b7-bb72-6a056f3c7932",
+						"type": "paragraph"
+					},
+					{
+						"content": [
+							{
+								"text": "The labels ",
+								"type": "text"
+							},
+							{
+								"text": "Binding",
+								"type": "text",
+								"marks": [
+									{
+										"type": "emphasis"
+									}
+								]
+							},
+							{
+								"text": ", ",
+								"type": "text"
+							},
+							{
+								"text": "Recommended",
+								"type": "text",
+								"marks": [
+									{
+										"type": "emphasis"
+									}
+								]
+							},
+							{
+								"text": " and ",
+								"type": "text"
+							},
+							{
+								"text": "Optional",
+								"type": "text",
+								"marks": [
+									{
+										"type": "emphasis"
+									}
+								]
+							},
+							{
+								"text": " are explained on the Editorial philosophy page in Policies.",
+								"type": "text"
+							}
+						],
+						"id": "01a296ae-bbb8-71b7-bb72-6a066e245643",
+						"type": "paragraph"
+					}
+				],
+				"type": "text"
+			},
+			"01a296ae-bbb8-71b7-bb72-6a07c45af722": {
+				"children": [
+					"01a296ae-bbb8-71b7-bb72-6a088b800101",
+					"01a296ae-bbb8-71b7-bb72-6a09d7a8c771"
+				],
+				"type": "section"
+			},
+			"01a296ae-bbb8-71b7-bb72-6a088b800101": {
+				"content": [
+					{
+						"text": "Claims that matter need to be checkable",
+						"type": "text"
+					}
+				],
+				"type": "heading"
+			},
+			"01a296ae-bbb8-71b7-bb72-6a09d7a8c771": {
+				"blocks": [
+					{
+						"content": [
+							{
+								"text": "Rhemon does not ask for a source behind every simple fact about a small or unknown subject. Relevant, contested and consequential claims, however, must be traceable.",
+								"type": "text"
+							}
+						],
+						"id": "01a296ae-bbb8-71b7-bb72-6a0af9738f68",
+						"type": "paragraph"
+					},
+					{
+						"content": [
+							{
+								"text": "Recommended.",
+								"type": "text",
+								"marks": [
+									{
+										"type": "emphasis"
+									}
+								]
+							},
+							{
+								"text": " Ask yourself one question: could a reader check the things that matter in this article? If yes, you have done your job. You do not need to prove every sentence, and you do not need impressive sources. You need sources that let a curious reader follow your trail.",
+								"type": "text"
+							}
+						],
+						"id": "01a296ae-bbb8-71b7-bb72-6a0b8f3fcb1f",
+						"type": "paragraph"
+					}
+				],
+				"type": "text"
+			},
+			"01a296ae-bbb8-71b7-bb72-6a0c72cf7b0d": {
+				"children": [
+					"01a296ae-bbb8-71b7-bb72-6a0d9bbaa34b",
+					"01a296ae-bbb8-71b7-bb72-6a0e0feaf379"
+				],
+				"type": "section"
+			},
+			"01a296ae-bbb8-71b7-bb72-6a0d9bbaa34b": {
+				"content": [
+					{
+						"text": "What makes a source reliable",
+						"type": "text"
+					}
+				],
+				"type": "heading"
+			},
+			"01a296ae-bbb8-71b7-bb72-6a0e0feaf379": {
+				"blocks": [
+					{
+						"content": [
+							{
+								"text": "In practical terms, a source is reliable when someone accountable stands behind it and a reader can find it again.",
+								"type": "text"
+							}
+						],
+						"id": "01a296ae-bbb8-71b7-bb72-6a0fa033a7ee",
+						"type": "paragraph"
+					},
+					{
+						"content": [
+							{
+								"text": "Recommended.",
+								"type": "text",
+								"marks": [
+									{
+										"type": "emphasis"
+									}
+								]
+							},
+							{
+								"text": " Prefer sources that:",
+								"type": "text"
+							}
+						],
+						"id": "01a296ae-bbb8-71b7-bb72-6a1083e3c93f",
+						"type": "paragraph"
+					},
+					{
+						"id": "01a296ae-bbb8-71b7-bb72-6a11f360dd4a",
+						"items": [
+							{
+								"content": [
+									{
+										"text": "have an author, publisher or institution that can be named;",
+										"type": "text"
+									}
+								],
+								"id": "01a296ae-bbb8-71b7-bb72-6a12a4182d38"
+							},
+							{
+								"content": [
+									{
+										"text": "were made close to the events, by people who were there or checked the facts;",
+										"type": "text"
+									}
+								],
+								"id": "01a296ae-bbb8-71b7-bb72-6a133ba975d3"
+							},
+							{
+								"content": [
+									{
+										"text": "can be found by someone else: a URL, an archive reference, an ISBN, a catalogue number;",
+										"type": "text"
+									}
+								],
+								"id": "01a296ae-bbb8-71b7-bb72-6a1414b7e5e0"
+							},
+							{
+								"content": [
+									{
+										"text": "do not exist mainly to sell the subject to you.",
+										"type": "text"
+									}
+								],
+								"id": "01a296ae-bbb8-71b7-bb72-6a1513cdb8a0"
+							}
+						],
+						"ordered": false,
+						"type": "list"
+					},
+					{
+						"content": [
+							{
+								"text": "Recommended.",
+								"type": "text",
+								"marks": [
+									{
+										"type": "emphasis"
+									}
+								]
+							},
+							{
+								"text": " Be more careful with anonymous posts, undated pages, content you cannot trace and anything that only repeats an earlier source.",
+								"type": "text"
+							}
+						],
+						"id": "01a296ae-bbb8-71b7-bb72-6a163dd0eac0",
+						"type": "paragraph"
+					}
+				],
+				"type": "text"
+			},
+			"01a296ae-bbb8-71b7-bb72-6a1701ed1390": {
+				"children": [
+					"01a296ae-bbb8-71b7-bb72-6a18d3ebdeb0",
+					"01a296ae-bbb8-71b7-bb72-6a198fbd8202"
+				],
+				"type": "section"
+			},
+			"01a296ae-bbb8-71b7-bb72-6a18d3ebdeb0": {
+				"content": [
+					{
+						"text": "Small sources are welcome",
+						"type": "text"
+					}
+				],
+				"type": "heading"
+			},
+			"01a296ae-bbb8-71b7-bb72-6a198fbd8202": {
+				"blocks": [
+					{
+						"content": [
+							{
+								"text": "Small subjects rarely appear in big publications. That does not make their sources useless.",
+								"type": "text"
+							}
+						],
+						"id": "01a296ae-bbb8-71b7-bb72-6a1acd291b27",
+						"type": "paragraph"
+					},
+					{
+						"content": [
+							{
+								"text": "Recommended.",
+								"type": "text",
+								"marks": [
+									{
+										"type": "emphasis"
+									}
+								]
+							},
+							{
+								"text": " Use what exists. Good sources for small and local subjects include:",
+								"type": "text"
+							}
+						],
+						"id": "01a296ae-bbb8-71b7-bb72-6a1b841dcb90",
+						"type": "paragraph"
+					},
+					{
+						"id": "01a296ae-bbb8-71b7-bb72-6a1ca4a7f23d",
+						"items": [
+							{
+								"content": [
+									{
+										"text": "local newspapers and parish or club newsletters;",
+										"type": "text"
+									}
+								],
+								"id": "01a296ae-bbb8-71b7-bb72-6a1dcab31b4d"
+							},
+							{
+								"content": [
+									{
+										"text": "programmes and posters from venues and festivals;",
+										"type": "text"
+									}
+								],
+								"id": "01a296ae-bbb8-71b7-bb72-6a1e4ee7e1ce"
+							},
+							{
+								"content": [
+									{
+										"text": "a band's own release notes, liner notes and website;",
+										"type": "text"
+									}
+								],
+								"id": "01a296ae-bbb8-71b7-bb72-6a1f10001e56"
+							},
+							{
+								"content": [
+									{
+										"text": "interviews, recorded or transcribed;",
+										"type": "text"
+									}
+								],
+								"id": "01a296ae-bbb8-71b7-bb72-6a20c49e8e89"
+							},
+							{
+								"content": [
+									{
+										"text": "archives, museum labels, plaques and exhibition catalogues;",
+										"type": "text"
+									}
+								],
+								"id": "01a296ae-bbb8-71b7-bb72-6a21de1e604f"
+							},
+							{
+								"content": [
+									{
+										"text": "official registers, such as heritage lists, company registers and land records;",
+										"type": "text"
+									}
+								],
+								"id": "01a296ae-bbb8-71b7-bb72-6a221332e169"
+							},
+							{
+								"content": [
+									{
+										"text": "books and theses on regional history, however small the print run.",
+										"type": "text"
+									}
+								],
+								"id": "01a296ae-bbb8-71b7-bb72-6a231bce437a"
+							}
+						],
+						"ordered": false,
+						"type": "list"
+					},
+					{
+						"content": [
+							{
+								"text": "A village chapel may be documented by a parish history, a heritage register entry and a local paper. A local jazz trio may be documented by venue programmes, two reviews and their own album notes. That is enough for an honest article.",
+								"type": "text"
+							}
+						],
+						"id": "01a296ae-bbb8-71b7-bb72-6a24050be9fd",
+						"type": "paragraph"
+					}
+				],
+				"type": "text"
+			},
+			"01a296ae-bbb8-71b7-bb72-6a25588bb674": {
+				"children": [
+					"01a296ae-bbb8-71b7-bb72-6a26753d224c",
+					"01a296ae-bbb8-71b7-bb72-6a273d8a4aeb"
+				],
+				"type": "section"
+			},
+			"01a296ae-bbb8-71b7-bb72-6a26753d224c": {
+				"content": [
+					{
+						"text": "Primary and secondary sources",
+						"type": "text"
+					}
+				],
+				"type": "heading"
+			},
+			"01a296ae-bbb8-71b7-bb72-6a273d8a4aeb": {
+				"blocks": [
+					{
+						"content": [
+							{
+								"text": "A primary source comes from the subject or from the time itself: a letter, a register entry, a recording, the band's own site. A secondary source discusses it: a review, a history book, a news report.",
+								"type": "text"
+							}
+						],
+						"id": "01a296ae-bbb8-71b7-bb72-6a2866b78f46",
+						"type": "paragraph"
+					},
+					{
+						"content": [
+							{
+								"text": "Recommended.",
+								"type": "text",
+								"marks": [
+									{
+										"type": "emphasis"
+									}
+								]
+							},
+							{
+								"text": " Use secondary sources for interpretation, evaluation and claims about significance. Use primary sources for plain facts and for quotations from the source itself.",
+								"type": "text"
+							}
+						],
+						"id": "01a296ae-bbb8-71b7-bb72-6a29d7446ef8",
+						"type": "paragraph"
+					},
+					{
+						"content": [
+							{
+								"text": "Recommended.",
+								"type": "text",
+								"marks": [
+									{
+										"type": "emphasis"
+									}
+								]
+							},
+							{
+								"text": " A source published by the subject, such as a band's website or a company's own page, is fine for uncontroversial facts about that subject: founding year, members, release dates, opening hours, what a project does.",
+								"type": "text"
+							}
+						],
+						"id": "01a296ae-bbb8-71b7-bb72-6a2a9a1f6bf0",
+						"type": "paragraph"
+					},
+					{
+						"content": [
+							{
+								"text": "Recommended.",
+								"type": "text",
+								"marks": [
+									{
+										"type": "emphasis"
+									}
+								]
+							},
+							{
+								"text": " Do not rely on a subject's own words alone for praise, disputed claims or claims about other people. Say who said it instead.",
+								"type": "text"
+							}
+						],
+						"id": "01a296ae-bbb8-71b7-bb72-6a2b27939077",
+						"type": "paragraph"
+					},
+					{
+						"content": [
+							{
+								"text": "Recommended.",
+								"type": "text",
+								"marks": [
+									{
+										"type": "emphasis"
+									}
+								]
+							},
+							{
+								"text": " In a factual article, do not draw conclusions that no source draws. Describing what a primary source says is fine; your own reading belongs in a labelled interpretation or essay.",
+								"type": "text"
+							}
+						],
+						"id": "01a296ae-bbb8-71b7-bb72-6a2c30e04fa6",
+						"type": "paragraph"
+					}
+				],
+				"type": "text"
+			},
+			"01a296ae-bbb8-71b7-bb72-6a2d54301393": {
+				"children": [
+					"01a296ae-bbb8-71b7-bb72-6a2efb3800f1",
+					"01a296ae-bbb8-71b7-bb72-6a2f345d0c4d"
+				],
+				"type": "section"
+			},
+			"01a296ae-bbb8-71b7-bb72-6a2efb3800f1": {
+				"content": [
+					{
+						"text": "When you need a citation",
+						"type": "text"
+					}
+				],
+				"type": "heading"
+			},
+			"01a296ae-bbb8-71b7-bb72-6a2f345d0c4d": {
+				"blocks": [
+					{
+						"content": [
+							{
+								"text": "How much you cite depends on the claim and its context. There is no quota and no required number of sources per article. This rule of thumb has three steps.",
+								"type": "text"
+							}
+						],
+						"id": "01a296ae-bbb8-71b7-bb72-6a303c9f4158",
+						"type": "paragraph"
+					},
+					{
+						"content": [
+							{
+								"text": "Binding.",
+								"type": "text",
+								"marks": [
+									{
+										"type": "emphasis"
+									}
+								]
+							},
+							{
+								"text": " Always cite:",
+								"type": "text"
+							}
+						],
+						"id": "01a296ae-bbb8-71b7-bb72-6a3162f59d1b",
+						"type": "paragraph"
+					},
+					{
+						"id": "01a296ae-bbb8-71b7-bb72-6a3205b752a2",
+						"items": [
+							{
+								"content": [
+									{
+										"text": "quotations;",
+										"type": "text"
+									}
+								],
+								"id": "01a296ae-bbb8-71b7-bb72-6a33f79e7a90"
+							},
+							{
+								"content": [
+									{
+										"text": "claims that are actually disputed, by sources or by another author;",
+										"type": "text"
+									}
+								],
+								"id": "01a296ae-bbb8-71b7-bb72-6a34ed54c8fc"
+							},
+							{
+								"content": [
+									{
+										"text": "claims that could harm a living person if they were wrong;",
+										"type": "text"
+									}
+								],
+								"id": "01a296ae-bbb8-71b7-bb72-6a35caf5a8fe"
+							},
+							{
+								"content": [
+									{
+										"text": "health, legal or financial claims a reader might act on.",
+										"type": "text"
+									}
+								],
+								"id": "01a296ae-bbb8-71b7-bb72-6a3605524a3e"
+							}
+						],
+						"ordered": false,
+						"type": "list"
+					},
+					{
+						"content": [
+							{
+								"text": "Why binding: errors here mislead readers in ways that matter or hurt real people.",
+								"type": "text"
+							}
+						],
+						"id": "01a296ae-bbb8-71b7-bb72-6a37cd2199f7",
+						"type": "paragraph"
+					},
+					{
+						"content": [
+							{
+								"text": "Recommended.",
+								"type": "text",
+								"marks": [
+									{
+										"type": "emphasis"
+									}
+								]
+							},
+							{
+								"text": " Usually cite:",
+								"type": "text"
+							}
+						],
+						"id": "01a296ae-bbb8-71b7-bb72-6a38c95d0e87",
+						"type": "paragraph"
+					},
+					{
+						"id": "01a296ae-bbb8-71b7-bb72-6a39427beb9b",
+						"items": [
+							{
+								"content": [
+									{
+										"text": "surprising claims;",
+										"type": "text"
+									}
+								],
+								"id": "01a296ae-bbb8-71b7-bb72-6a3ae03a88c6"
+							},
+							{
+								"content": [
+									{
+										"text": "statistics and figures that are not trivial, such as attendance numbers, sales or survey results (a trio's four members or a chapel's 200 seats need no citation);",
+										"type": "text"
+									}
+								],
+								"id": "01a296ae-bbb8-71b7-bb72-6a3b7060b6bb"
+							},
+							{
+								"content": [
+									{
+										"text": "non-obvious facts, such as a founding date, a cause, an attribution or a claim of \"first\" or \"largest\".",
+										"type": "text"
+									}
+								],
+								"id": "01a296ae-bbb8-71b7-bb72-6a3c9b38f3fd"
+							}
+						],
+						"ordered": false,
+						"type": "list"
+					},
+					{
+						"content": [
+							{
+								"text": "If a reader would reasonably ask \"how do we know?\", add a source.",
+								"type": "text"
+							}
+						],
+						"id": "01a296ae-bbb8-71b7-bb72-6a3d320a8aef",
+						"type": "paragraph"
+					},
+					{
+						"content": [
+							{
+								"text": "Recommended.",
+								"type": "text",
+								"marks": [
+									{
+										"type": "emphasis"
+									}
+								]
+							},
+							{
+								"text": " You do not need to cite:",
+								"type": "text"
+							}
+						],
+						"id": "01a296ae-bbb8-71b7-bb72-6a3ec3a6f960",
+						"type": "paragraph"
+					},
+					{
+						"id": "01a296ae-bbb8-71b7-bb72-6a3fbc7247f7",
+						"items": [
+							{
+								"content": [
+									{
+										"text": "common knowledge, such as that Paris is the capital of France;",
+										"type": "text"
+									}
+								],
+								"id": "01a296ae-bbb8-71b7-bb72-6a40cb671060"
+							},
+							{
+								"content": [
+									{
+										"text": "plain descriptions, such as that a fountain has three basins and a stone lion;",
+										"type": "text"
+									}
+								],
+								"id": "01a296ae-bbb8-71b7-bb72-6a41b579df61"
+							},
+							{
+								"content": [
+									{
+										"text": "what is visible in an image of the subject shown in the article.",
+										"type": "text"
+									}
+								],
+								"id": "01a296ae-bbb8-71b7-bb72-6a421ab59153"
+							}
+						],
+						"ordered": false,
+						"type": "list"
+					},
+					{
+						"content": [
+							{
+								"text": "Recommended.",
+								"type": "text",
+								"marks": [
+									{
+										"type": "emphasis"
+									}
+								]
+							},
+							{
+								"text": " Do not add artificially exaggerated source requirements for simple subjects. An article about a village fountain does not need a citation per sentence. A few well-chosen sources for the facts that matter beat a citation on every line. Do not tag, shrink or delete an article because it has few sources, if what it says is plausible, modest and checkable.",
+								"type": "text"
+							}
+						],
+						"id": "01a296ae-bbb8-71b7-bb72-6a43628e496b",
+						"type": "paragraph"
+					},
+					{
+						"content": [
+							{
+								"text": "Recommended.",
+								"type": "text",
+								"marks": [
+									{
+										"type": "emphasis"
+									}
+								]
+							},
+							{
+								"text": " If you doubt a claim, first look for a source yourself or ask in the edit summary. Remove it only if it is likely false or harmful.",
+								"type": "text"
+							}
+						],
+						"id": "01a296ae-bbb8-71b7-bb72-6a448d29b05b",
+						"type": "paragraph"
+					}
+				],
+				"type": "text"
+			},
+			"01a296ae-bbb8-71b7-bb72-6a45a06ba8f8": {
+				"children": [
+					"01a296ae-bbb8-71b7-bb72-6a465bb02301",
+					"01a296ae-bbb8-71b7-bb72-6a47dce781aa"
+				],
+				"type": "section"
+			},
+			"01a296ae-bbb8-71b7-bb72-6a465bb02301": {
+				"content": [
+					{
+						"text": "Sources in essays, curatorial texts, interpretations and fiction",
+						"type": "text"
+					}
+				],
+				"type": "heading"
+			},
+			"01a296ae-bbb8-71b7-bb72-6a47dce781aa": {
+				"blocks": [
+					{
+						"content": [
+							{
+								"text": "These kinds of text (see the Article guidelines page in Policies, \"Kinds of text\") follow the same principle, applied to what they actually claim.",
+								"type": "text"
+							}
+						],
+						"id": "01a296ae-bbb8-71b7-bb72-6a4853419d7b",
+						"type": "paragraph"
+					},
+					{
+						"id": "01a296ae-bbb8-71b7-bb72-6a4972833d5c",
+						"items": [
+							{
+								"content": [
+									{
+										"text": "An essay or a curatorial text needs sources for the facts it states where they matter, not for its opinions. The opinions are the author's, and the text says so.",
+										"type": "text"
+									}
+								],
+								"id": "01a296ae-bbb8-71b7-bb72-6a4a542f63ef"
+							},
+							{
+								"content": [
+									{
+										"text": "An interpretation should cite what it interprets, so readers can compare the reading with its basis.",
+										"type": "text"
+									}
+								],
+								"id": "01a296ae-bbb8-71b7-bb72-6a4be5bd3ba7"
+							},
+							{
+								"content": [
+									{
+										"text": "Fiction needs no sources. It must not spread false or damaging claims about real people that readers could take as fact.",
+										"type": "text"
+									}
+								],
+								"id": "01a296ae-bbb8-71b7-bb72-6a4cf1b186dc"
+							}
+						],
+						"ordered": false,
+						"type": "list"
+					}
+				],
+				"type": "text"
+			},
+			"01a296ae-bbb8-71b7-bb72-6a4d763d94a2": {
+				"children": [
+					"01a296ae-bbb8-71b7-bb72-6a4e97a8c758",
+					"01a296ae-bbb8-71b7-bb72-6a4f646ebcd8"
+				],
+				"type": "section"
+			},
+			"01a296ae-bbb8-71b7-bb72-6a4e97a8c758": {
+				"content": [
+					{
+						"text": "Conflicting sources",
+						"type": "text"
+					}
+				],
+				"type": "heading"
+			},
+			"01a296ae-bbb8-71b7-bb72-6a4f646ebcd8": {
+				"blocks": [
+					{
+						"content": [
+							{
+								"text": "Recommended.",
+								"type": "text",
+								"marks": [
+									{
+										"type": "emphasis"
+									}
+								]
+							},
+							{
+								"text": " When sources disagree, say so. Present each view with its source and attribute it: \"The parish register gives 1742; the local history society dates it to 1751.\" Do not silently choose the one you prefer.",
+								"type": "text"
+							}
+						],
+						"id": "01a296ae-bbb8-71b7-bb72-6a506117bc62",
+						"type": "paragraph"
+					},
+					{
+						"content": [
+							{
+								"text": "Recommended.",
+								"type": "text",
+								"marks": [
+									{
+										"type": "emphasis"
+									}
+								]
+							},
+							{
+								"text": " Do not present an opinion as a fact. Attribute it: \"the reviewer called the album...\"",
+								"type": "text"
+							}
+						],
+						"id": "01a296ae-bbb8-71b7-bb72-6a519f9667c5",
+						"type": "paragraph"
+					}
+				],
+				"type": "text"
+			},
+			"01a296ae-bbb8-71b7-bb72-6a52b4525224": {
+				"children": [
+					"01a296ae-bbb8-71b7-bb72-6a5381ade217",
+					"01a296ae-bbb8-71b7-bb72-6a54b487944d"
+				],
+				"type": "section"
+			},
+			"01a296ae-bbb8-71b7-bb72-6a5381ade217": {
+				"content": [
+					{
+						"text": "Citations on Rhemon",
+						"type": "text"
+					}
+				],
+				"type": "heading"
+			},
+			"01a296ae-bbb8-71b7-bb72-6a54b487944d": {
+				"blocks": [
+					{
+						"id": "01a296ae-bbb8-71b7-bb72-6a55658f3b04",
+						"items": [
+							{
+								"content": [
+									{
+										"text": "Sources are stored as CSL-JSON items, an open standard for bibliographic data.",
+										"type": "text"
+									}
+								],
+								"id": "01a296ae-bbb8-71b7-bb72-6a56ebdb9ad0"
+							},
+							{
+								"content": [
+									{
+										"text": "Rhemon uses one citation style. You cannot choose a different one.",
+										"type": "text"
+									}
+								],
+								"id": "01a296ae-bbb8-71b7-bb72-6a57c0fd742f"
+							},
+							{
+								"content": [
+									{
+										"text": "References are numbered automatically by first citation in reading order, and a \"References\" list is generated at the end of the article.",
+										"type": "text"
+									}
+								],
+								"id": "01a296ae-bbb8-71b7-bb72-6a58a9317804"
+							},
+							{
+								"content": [
+									{
+										"text": "A citation can carry an optional locator, such as a page number.",
+										"type": "text"
+									}
+								],
+								"id": "01a296ae-bbb8-71b7-bb72-6a591fa1b1e3"
+							},
+							{
+								"content": [
+									{
+										"text": "Footnotes do not exist. Explanatory notes belong in the text itself.",
+										"type": "text"
+									}
+								],
+								"id": "01a296ae-bbb8-71b7-bb72-6a5a9a6dcd74"
+							}
+						],
+						"ordered": false,
+						"type": "list"
+					},
+					{
+						"content": [
+							{
+								"text": "Recommended.",
+								"type": "text",
+								"marks": [
+									{
+										"type": "emphasis"
+									}
+								]
+							},
+							{
+								"text": " Give each source enough detail to find it again: title, author or publisher, date and, for web pages, the date you accessed it. Rhemon does not archive linked pages or check for dead links, so an access date is the best help you can offer.",
+								"type": "text"
+							}
+						],
+						"id": "01a296ae-bbb8-71b7-bb72-6a5b5e9d356b",
+						"type": "paragraph"
+					},
+					{
+						"content": [
+							{
+								"text": "Recommended.",
+								"type": "text",
+								"marks": [
+									{
+										"type": "emphasis"
+									}
+								]
+							},
+							{
+								"text": " Use the locator for books and long documents, so readers go straight to the page.",
+								"type": "text"
+							}
+						],
+						"id": "01a296ae-bbb8-71b7-bb72-6a5ce982b76f",
+						"type": "paragraph"
+					},
+					{
+						"content": [
+							{
+								"text": "Sources are only minimally validated: Rhemon checks type and title, not quality. Source standards are therefore a community norm, not a technical check. Sources you list but never cite appear under \"Further reading\" at the end of the article.",
+								"type": "text"
+							}
+						],
+						"id": "01a296ae-bbb8-71b7-bb72-6a5d8a5e2423",
+						"type": "paragraph"
+					}
+				],
+				"type": "text"
+			},
+			"01a296ae-bbb8-71b7-bb72-6a5e564028f3": {
+				"children": [
+					"01a296ae-bbb8-71b7-bb72-6a5fd2290d03",
+					"01a296ae-bbb8-71b7-bb72-6a6003e34e5b"
+				],
+				"type": "section"
+			},
+			"01a296ae-bbb8-71b7-bb72-6a5fd2290d03": {
+				"content": [
+					{
+						"text": "Linking to external sites",
+						"type": "text"
+					}
+				],
+				"type": "heading"
+			},
+			"01a296ae-bbb8-71b7-bb72-6a6003e34e5b": {
+				"blocks": [
+					{
+						"content": [
+							{
+								"text": "Recommended.",
+								"type": "text",
+								"marks": [
+									{
+										"type": "emphasis"
+									}
+								]
+							},
+							{
+								"text": " Link to the page that supports your claim, not only to a site's front page. Links use only http, https and mailto; other protocols are not accepted.",
+								"type": "text"
+							}
+						],
+						"id": "01a296ae-bbb8-71b7-bb72-6a61e28279ac",
+						"type": "paragraph"
+					},
+					{
+						"content": [
+							{
+								"text": "Recommended.",
+								"type": "text",
+								"marks": [
+									{
+										"type": "emphasis"
+									}
+								]
+							},
+							{
+								"text": " Use link texts that describe the target, such as \"the 1998 festival programme\", not \"click here\".",
+								"type": "text"
+							}
+						],
+						"id": "01a296ae-bbb8-71b7-bb72-6a62d6308fdb",
+						"type": "paragraph"
+					},
+					{
+						"content": [
+							{
+								"text": "Binding.",
+								"type": "text",
+								"marks": [
+									{
+										"type": "emphasis"
+									}
+								]
+							},
+							{
+								"text": " Do not link to pages whose purpose is to expose private individuals, or that obviously host unlawful material.",
+								"type": "text"
+							}
+						],
+						"id": "01a296ae-bbb8-71b7-bb72-6a63a8ddd84c",
+						"type": "paragraph"
+					}
+				],
+				"type": "text"
+			}
+		},
+		"root": "01a296ae-bbb8-71b7-bb72-6a017c2ee83e",
+		"schema": 1,
+		"sources": {}
+	}
+}

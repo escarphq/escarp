@@ -1,0 +1,1090 @@
+{
+	"slug": "sources-and-references",
+	"status": "draft",
+	"updated_at": "2026-12-21T00:00:00Z",
+	"document": {
+		"nodes": {
+			"01a296ae-bbb8-71b7-bb72-6a017c2ee83e": {
+				"children": [
+					"01a296ae-bbb8-71b7-bb72-6a02586a0b49",
+					"01a296ae-bbb8-71b7-bb72-6a03192bf273",
+					"01a296ae-bbb8-71b7-bb72-6a07c45af722",
+					"01a296ae-bbb8-71b7-bb72-6a0c72cf7b0d",
+					"01a296ae-bbb8-71b7-bb72-6a1701ed1390",
+					"01a296ae-bbb8-71b7-bb72-6a25588bb674",
+					"01a296ae-bbb8-71b7-bb72-6a2d54301393",
+					"01a296ae-bbb8-71b7-bb72-6a45a06ba8f8",
+					"01a296ae-bbb8-71b7-bb72-6a4d763d94a2",
+					"01a296ae-bbb8-71b7-bb72-6a52b4525224",
+					"01a296ae-bbb8-71b7-bb72-6a5e564028f3"
+				],
+				"type": "article"
+			},
+			"01a296ae-bbb8-71b7-bb72-6a02586a0b49": {
+				"content": [
+					{
+						"text": "Quellen und Belege",
+						"type": "text"
+					}
+				],
+				"type": "heading"
+			},
+			"01a296ae-bbb8-71b7-bb72-6a03192bf273": {
+				"blocks": [
+					{
+						"content": [
+							{
+								"text": "Was eine gute Quelle ausmacht, wann du eine angeben musst und wie Belege auf Rhemon funktionieren.",
+								"type": "text"
+							}
+						],
+						"id": "01a296ae-bbb8-71b7-bb72-6a04431032da",
+						"type": "paragraph"
+					},
+					{
+						"content": [
+							{
+								"text": "Quellen erlauben es Lesenden zu prüfen, was ein Artikel sagt. Sie sind keine Aufnahmeprüfung. Rhemon begrüßt Artikel über kleine und lokale Themen, und diese Themen stützen sich meist auf bescheidene Quellen. Diese Seite erklärt, was eine gute Quelle ausmacht, wann du eine angeben musst und wie Belege auf Rhemon funktionieren.",
+								"type": "text"
+							}
+						],
+						"id": "01a296ae-bbb8-71b7-bb72-6a056f3c7932",
+						"type": "paragraph"
+					},
+					{
+						"content": [
+							{
+								"text": "Die Kennzeichnungen ",
+								"type": "text"
+							},
+							{
+								"text": "Verbindlich",
+								"type": "text",
+								"marks": [
+									{
+										"type": "emphasis"
+									}
+								]
+							},
+							{
+								"text": ", ",
+								"type": "text"
+							},
+							{
+								"text": "Empfohlen",
+								"type": "text",
+								"marks": [
+									{
+										"type": "emphasis"
+									}
+								]
+							},
+							{
+								"text": " und ",
+								"type": "text"
+							},
+							{
+								"text": "Optional",
+								"type": "text",
+								"marks": [
+									{
+										"type": "emphasis"
+									}
+								]
+							},
+							{
+								"text": " werden auf der Seite Redaktionelle Philosophie unter Richtlinien erklärt.",
+								"type": "text"
+							}
+						],
+						"id": "01a296ae-bbb8-71b7-bb72-6a066e245643",
+						"type": "paragraph"
+					}
+				],
+				"type": "text"
+			},
+			"01a296ae-bbb8-71b7-bb72-6a07c45af722": {
+				"children": [
+					"01a296ae-bbb8-71b7-bb72-6a088b800101",
+					"01a296ae-bbb8-71b7-bb72-6a09d7a8c771"
+				],
+				"type": "section"
+			},
+			"01a296ae-bbb8-71b7-bb72-6a088b800101": {
+				"content": [
+					{
+						"text": "Aussagen, auf die es ankommt, müssen überprüfbar sein",
+						"type": "text"
+					}
+				],
+				"type": "heading"
+			},
+			"01a296ae-bbb8-71b7-bb72-6a09d7a8c771": {
+				"blocks": [
+					{
+						"content": [
+							{
+								"text": "Rhemon verlangt keine Quelle hinter jeder einfachen Tatsache über ein kleines oder unbekanntes Thema. Relevante, umstrittene und folgenreiche Aussagen müssen jedoch nachvollziehbar sein.",
+								"type": "text"
+							}
+						],
+						"id": "01a296ae-bbb8-71b7-bb72-6a0af9738f68",
+						"type": "paragraph"
+					},
+					{
+						"content": [
+							{
+								"text": "Empfohlen.",
+								"type": "text",
+								"marks": [
+									{
+										"type": "emphasis"
+									}
+								]
+							},
+							{
+								"text": " Stell dir eine Frage: Könnte eine Leserin die Dinge überprüfen, auf die es in diesem Artikel ankommt? Wenn ja, hast du deine Aufgabe erfüllt. Du musst nicht jeden Satz beweisen und brauchst keine beeindruckenden Quellen. Du brauchst Quellen, mit denen eine neugierige Leserin deiner Spur folgen kann.",
+								"type": "text"
+							}
+						],
+						"id": "01a296ae-bbb8-71b7-bb72-6a0b8f3fcb1f",
+						"type": "paragraph"
+					}
+				],
+				"type": "text"
+			},
+			"01a296ae-bbb8-71b7-bb72-6a0c72cf7b0d": {
+				"children": [
+					"01a296ae-bbb8-71b7-bb72-6a0d9bbaa34b",
+					"01a296ae-bbb8-71b7-bb72-6a0e0feaf379"
+				],
+				"type": "section"
+			},
+			"01a296ae-bbb8-71b7-bb72-6a0d9bbaa34b": {
+				"content": [
+					{
+						"text": "Was eine Quelle verlässlich macht",
+						"type": "text"
+					}
+				],
+				"type": "heading"
+			},
+			"01a296ae-bbb8-71b7-bb72-6a0e0feaf379": {
+				"blocks": [
+					{
+						"content": [
+							{
+								"text": "Praktisch gesehen ist eine Quelle verlässlich, wenn jemand Verantwortliches dahintersteht und Lesende sie wiederfinden können.",
+								"type": "text"
+							}
+						],
+						"id": "01a296ae-bbb8-71b7-bb72-6a0fa033a7ee",
+						"type": "paragraph"
+					},
+					{
+						"content": [
+							{
+								"text": "Empfohlen.",
+								"type": "text",
+								"marks": [
+									{
+										"type": "emphasis"
+									}
+								]
+							},
+							{
+								"text": " Bevorzuge Quellen, die:",
+								"type": "text"
+							}
+						],
+						"id": "01a296ae-bbb8-71b7-bb72-6a1083e3c93f",
+						"type": "paragraph"
+					},
+					{
+						"id": "01a296ae-bbb8-71b7-bb72-6a11f360dd4a",
+						"items": [
+							{
+								"content": [
+									{
+										"text": "eine benennbare Autorin, einen Verlag oder eine Institution haben;",
+										"type": "text"
+									}
+								],
+								"id": "01a296ae-bbb8-71b7-bb72-6a12a4182d38"
+							},
+							{
+								"content": [
+									{
+										"text": "nah am Geschehen entstanden sind, von Menschen, die dabei waren oder die Fakten geprüft haben;",
+										"type": "text"
+									}
+								],
+								"id": "01a296ae-bbb8-71b7-bb72-6a133ba975d3"
+							},
+							{
+								"content": [
+									{
+										"text": "von anderen gefunden werden können: eine URL, ein Archivverweis, eine ISBN, eine Katalognummer;",
+										"type": "text"
+									}
+								],
+								"id": "01a296ae-bbb8-71b7-bb72-6a1414b7e5e0"
+							},
+							{
+								"content": [
+									{
+										"text": "nicht hauptsächlich dazu da sind, dir das Thema zu verkaufen.",
+										"type": "text"
+									}
+								],
+								"id": "01a296ae-bbb8-71b7-bb72-6a1513cdb8a0"
+							}
+						],
+						"ordered": false,
+						"type": "list"
+					},
+					{
+						"content": [
+							{
+								"text": "Empfohlen.",
+								"type": "text",
+								"marks": [
+									{
+										"type": "emphasis"
+									}
+								]
+							},
+							{
+								"text": " Sei vorsichtiger bei anonymen Beiträgen, undatierten Seiten, Inhalten, die du nicht zurückverfolgen kannst, und allem, was nur eine frühere Quelle wiederholt.",
+								"type": "text"
+							}
+						],
+						"id": "01a296ae-bbb8-71b7-bb72-6a163dd0eac0",
+						"type": "paragraph"
+					}
+				],
+				"type": "text"
+			},
+			"01a296ae-bbb8-71b7-bb72-6a1701ed1390": {
+				"children": [
+					"01a296ae-bbb8-71b7-bb72-6a18d3ebdeb0",
+					"01a296ae-bbb8-71b7-bb72-6a198fbd8202"
+				],
+				"type": "section"
+			},
+			"01a296ae-bbb8-71b7-bb72-6a18d3ebdeb0": {
+				"content": [
+					{
+						"text": "Kleine Quellen sind willkommen",
+						"type": "text"
+					}
+				],
+				"type": "heading"
+			},
+			"01a296ae-bbb8-71b7-bb72-6a198fbd8202": {
+				"blocks": [
+					{
+						"content": [
+							{
+								"text": "Kleine Themen tauchen selten in großen Publikationen auf. Das macht ihre Quellen nicht wertlos.",
+								"type": "text"
+							}
+						],
+						"id": "01a296ae-bbb8-71b7-bb72-6a1acd291b27",
+						"type": "paragraph"
+					},
+					{
+						"content": [
+							{
+								"text": "Empfohlen.",
+								"type": "text",
+								"marks": [
+									{
+										"type": "emphasis"
+									}
+								]
+							},
+							{
+								"text": " Nutze, was es gibt. Gute Quellen für kleine und lokale Themen sind zum Beispiel:",
+								"type": "text"
+							}
+						],
+						"id": "01a296ae-bbb8-71b7-bb72-6a1b841dcb90",
+						"type": "paragraph"
+					},
+					{
+						"id": "01a296ae-bbb8-71b7-bb72-6a1ca4a7f23d",
+						"items": [
+							{
+								"content": [
+									{
+										"text": "Lokalzeitungen sowie Gemeinde- und Vereinsblätter;",
+										"type": "text"
+									}
+								],
+								"id": "01a296ae-bbb8-71b7-bb72-6a1dcab31b4d"
+							},
+							{
+								"content": [
+									{
+										"text": "Programme und Plakate von Veranstaltungsorten und Festivals;",
+										"type": "text"
+									}
+								],
+								"id": "01a296ae-bbb8-71b7-bb72-6a1e4ee7e1ce"
+							},
+							{
+								"content": [
+									{
+										"text": "die eigenen Veröffentlichungstexte, Booklets und die Website einer Band;",
+										"type": "text"
+									}
+								],
+								"id": "01a296ae-bbb8-71b7-bb72-6a1f10001e56"
+							},
+							{
+								"content": [
+									{
+										"text": "Interviews, aufgezeichnet oder transkribiert;",
+										"type": "text"
+									}
+								],
+								"id": "01a296ae-bbb8-71b7-bb72-6a20c49e8e89"
+							},
+							{
+								"content": [
+									{
+										"text": "Archive, Museumsbeschriftungen, Gedenktafeln und Ausstellungskataloge;",
+										"type": "text"
+									}
+								],
+								"id": "01a296ae-bbb8-71b7-bb72-6a21de1e604f"
+							},
+							{
+								"content": [
+									{
+										"text": "amtliche Register, etwa Denkmallisten, Handelsregister und Grundbücher;",
+										"type": "text"
+									}
+								],
+								"id": "01a296ae-bbb8-71b7-bb72-6a221332e169"
+							},
+							{
+								"content": [
+									{
+										"text": "Bücher und Abschlussarbeiten zur Regionalgeschichte, so klein die Auflage auch ist.",
+										"type": "text"
+									}
+								],
+								"id": "01a296ae-bbb8-71b7-bb72-6a231bce437a"
+							}
+						],
+						"ordered": false,
+						"type": "list"
+					},
+					{
+						"content": [
+							{
+								"text": "Eine Dorfkapelle lässt sich vielleicht durch eine Gemeindechronik, einen Denkmallisteneintrag und eine Lokalzeitung belegen. Ein lokales Jazztrio durch Programmhefte, zwei Kritiken und die eigenen Albumtexte. Das genügt für einen ehrlichen Artikel.",
+								"type": "text"
+							}
+						],
+						"id": "01a296ae-bbb8-71b7-bb72-6a24050be9fd",
+						"type": "paragraph"
+					}
+				],
+				"type": "text"
+			},
+			"01a296ae-bbb8-71b7-bb72-6a25588bb674": {
+				"children": [
+					"01a296ae-bbb8-71b7-bb72-6a26753d224c",
+					"01a296ae-bbb8-71b7-bb72-6a273d8a4aeb"
+				],
+				"type": "section"
+			},
+			"01a296ae-bbb8-71b7-bb72-6a26753d224c": {
+				"content": [
+					{
+						"text": "Primär- und Sekundärquellen",
+						"type": "text"
+					}
+				],
+				"type": "heading"
+			},
+			"01a296ae-bbb8-71b7-bb72-6a273d8a4aeb": {
+				"blocks": [
+					{
+						"content": [
+							{
+								"text": "Eine Primärquelle stammt vom Thema selbst oder aus der Zeit selbst: ein Brief, ein Registereintrag, eine Aufnahme, die eigene Seite der Band. Eine Sekundärquelle behandelt sie: eine Kritik, ein Geschichtsbuch, ein Nachrichtenbericht.",
+								"type": "text"
+							}
+						],
+						"id": "01a296ae-bbb8-71b7-bb72-6a2866b78f46",
+						"type": "paragraph"
+					},
+					{
+						"content": [
+							{
+								"text": "Empfohlen.",
+								"type": "text",
+								"marks": [
+									{
+										"type": "emphasis"
+									}
+								]
+							},
+							{
+								"text": " Nutze Sekundärquellen für Deutung, Bewertung und Aussagen über Bedeutung. Nutze Primärquellen für schlichte Tatsachen und für Zitate aus der Quelle selbst.",
+								"type": "text"
+							}
+						],
+						"id": "01a296ae-bbb8-71b7-bb72-6a29d7446ef8",
+						"type": "paragraph"
+					},
+					{
+						"content": [
+							{
+								"text": "Empfohlen.",
+								"type": "text",
+								"marks": [
+									{
+										"type": "emphasis"
+									}
+								]
+							},
+							{
+								"text": " Eine Quelle, die das Thema selbst veröffentlicht hat, etwa die Website einer Band oder die eigene Seite einer Firma, ist für unstrittige Tatsachen über dieses Thema in Ordnung: Gründungsjahr, Mitglieder, Veröffentlichungsdaten, Öffnungszeiten, was ein Projekt tut.",
+								"type": "text"
+							}
+						],
+						"id": "01a296ae-bbb8-71b7-bb72-6a2a9a1f6bf0",
+						"type": "paragraph"
+					},
+					{
+						"content": [
+							{
+								"text": "Empfohlen.",
+								"type": "text",
+								"marks": [
+									{
+										"type": "emphasis"
+									}
+								]
+							},
+							{
+								"text": " Verlasse dich bei Lob, umstrittenen Aussagen oder Aussagen über andere Personen nicht allein auf die eigenen Worte eines Themas. Sag stattdessen, wer es gesagt hat.",
+								"type": "text"
+							}
+						],
+						"id": "01a296ae-bbb8-71b7-bb72-6a2b27939077",
+						"type": "paragraph"
+					},
+					{
+						"content": [
+							{
+								"text": "Empfohlen.",
+								"type": "text",
+								"marks": [
+									{
+										"type": "emphasis"
+									}
+								]
+							},
+							{
+								"text": " Ziehe in einem sachlichen Artikel keine Schlüsse, die keine Quelle zieht. Zu beschreiben, was eine Primärquelle sagt, ist in Ordnung; deine eigene Lesart gehört in eine gekennzeichnete Interpretation oder einen Essay.",
+								"type": "text"
+							}
+						],
+						"id": "01a296ae-bbb8-71b7-bb72-6a2c30e04fa6",
+						"type": "paragraph"
+					}
+				],
+				"type": "text"
+			},
+			"01a296ae-bbb8-71b7-bb72-6a2d54301393": {
+				"children": [
+					"01a296ae-bbb8-71b7-bb72-6a2efb3800f1",
+					"01a296ae-bbb8-71b7-bb72-6a2f345d0c4d"
+				],
+				"type": "section"
+			},
+			"01a296ae-bbb8-71b7-bb72-6a2efb3800f1": {
+				"content": [
+					{
+						"text": "Wann du einen Beleg brauchst",
+						"type": "text"
+					}
+				],
+				"type": "heading"
+			},
+			"01a296ae-bbb8-71b7-bb72-6a2f345d0c4d": {
+				"blocks": [
+					{
+						"content": [
+							{
+								"text": "Wie viel du belegst, hängt von der Aussage und ihrem Zusammenhang ab. Es gibt keine Quote und keine vorgeschriebene Anzahl an Quellen pro Artikel. Diese Faustregel hat drei Stufen.",
+								"type": "text"
+							}
+						],
+						"id": "01a296ae-bbb8-71b7-bb72-6a303c9f4158",
+						"type": "paragraph"
+					},
+					{
+						"content": [
+							{
+								"text": "Verbindlich.",
+								"type": "text",
+								"marks": [
+									{
+										"type": "emphasis"
+									}
+								]
+							},
+							{
+								"text": " Belege immer:",
+								"type": "text"
+							}
+						],
+						"id": "01a296ae-bbb8-71b7-bb72-6a3162f59d1b",
+						"type": "paragraph"
+					},
+					{
+						"id": "01a296ae-bbb8-71b7-bb72-6a3205b752a2",
+						"items": [
+							{
+								"content": [
+									{
+										"text": "Zitate;",
+										"type": "text"
+									}
+								],
+								"id": "01a296ae-bbb8-71b7-bb72-6a33f79e7a90"
+							},
+							{
+								"content": [
+									{
+										"text": "Aussagen, die tatsächlich umstritten sind, durch Quellen oder durch eine andere Autorin;",
+										"type": "text"
+									}
+								],
+								"id": "01a296ae-bbb8-71b7-bb72-6a34ed54c8fc"
+							},
+							{
+								"content": [
+									{
+										"text": "Aussagen, die einer lebenden Person schaden könnten, wenn sie falsch wären;",
+										"type": "text"
+									}
+								],
+								"id": "01a296ae-bbb8-71b7-bb72-6a35caf5a8fe"
+							},
+							{
+								"content": [
+									{
+										"text": "Aussagen zu Gesundheit, Recht oder Finanzen, nach denen Lesende handeln könnten.",
+										"type": "text"
+									}
+								],
+								"id": "01a296ae-bbb8-71b7-bb72-6a3605524a3e"
+							}
+						],
+						"ordered": false,
+						"type": "list"
+					},
+					{
+						"content": [
+							{
+								"text": "Warum verbindlich: Fehler hier führen Lesende auf bedeutsame Weise in die Irre oder verletzen reale Menschen.",
+								"type": "text"
+							}
+						],
+						"id": "01a296ae-bbb8-71b7-bb72-6a37cd2199f7",
+						"type": "paragraph"
+					},
+					{
+						"content": [
+							{
+								"text": "Empfohlen.",
+								"type": "text",
+								"marks": [
+									{
+										"type": "emphasis"
+									}
+								]
+							},
+							{
+								"text": " Belege in der Regel:",
+								"type": "text"
+							}
+						],
+						"id": "01a296ae-bbb8-71b7-bb72-6a38c95d0e87",
+						"type": "paragraph"
+					},
+					{
+						"id": "01a296ae-bbb8-71b7-bb72-6a39427beb9b",
+						"items": [
+							{
+								"content": [
+									{
+										"text": "überraschende Aussagen;",
+										"type": "text"
+									}
+								],
+								"id": "01a296ae-bbb8-71b7-bb72-6a3ae03a88c6"
+							},
+							{
+								"content": [
+									{
+										"text": "Statistiken und Zahlen, die nicht trivial sind, etwa Besucherzahlen, Verkäufe oder Umfrageergebnisse (die vier Mitglieder eines Trios oder die 200 Plätze einer Kapelle brauchen keinen Beleg);",
+										"type": "text"
+									}
+								],
+								"id": "01a296ae-bbb8-71b7-bb72-6a3b7060b6bb"
+							},
+							{
+								"content": [
+									{
+										"text": "nicht offensichtliche Tatsachen, etwa ein Gründungsdatum, eine Ursache, eine Zuschreibung oder die Behauptung „erste“ oder „größte“.",
+										"type": "text"
+									}
+								],
+								"id": "01a296ae-bbb8-71b7-bb72-6a3c9b38f3fd"
+							}
+						],
+						"ordered": false,
+						"type": "list"
+					},
+					{
+						"content": [
+							{
+								"text": "Wenn eine Leserin vernünftigerweise fragen würde „Woher wissen wir das?“, füge eine Quelle hinzu.",
+								"type": "text"
+							}
+						],
+						"id": "01a296ae-bbb8-71b7-bb72-6a3d320a8aef",
+						"type": "paragraph"
+					},
+					{
+						"content": [
+							{
+								"text": "Empfohlen.",
+								"type": "text",
+								"marks": [
+									{
+										"type": "emphasis"
+									}
+								]
+							},
+							{
+								"text": " Du musst nicht belegen:",
+								"type": "text"
+							}
+						],
+						"id": "01a296ae-bbb8-71b7-bb72-6a3ec3a6f960",
+						"type": "paragraph"
+					},
+					{
+						"id": "01a296ae-bbb8-71b7-bb72-6a3fbc7247f7",
+						"items": [
+							{
+								"content": [
+									{
+										"text": "Allgemeinwissen, etwa dass Paris die Hauptstadt von Frankreich ist;",
+										"type": "text"
+									}
+								],
+								"id": "01a296ae-bbb8-71b7-bb72-6a40cb671060"
+							},
+							{
+								"content": [
+									{
+										"text": "schlichte Beschreibungen, etwa dass ein Brunnen drei Becken und einen steinernen Löwen hat;",
+										"type": "text"
+									}
+								],
+								"id": "01a296ae-bbb8-71b7-bb72-6a41b579df61"
+							},
+							{
+								"content": [
+									{
+										"text": "was auf einem Bild des Themas im Artikel zu sehen ist.",
+										"type": "text"
+									}
+								],
+								"id": "01a296ae-bbb8-71b7-bb72-6a421ab59153"
+							}
+						],
+						"ordered": false,
+						"type": "list"
+					},
+					{
+						"content": [
+							{
+								"text": "Empfohlen.",
+								"type": "text",
+								"marks": [
+									{
+										"type": "emphasis"
+									}
+								]
+							},
+							{
+								"text": " Stelle bei einfachen Themen keine künstlich übersteigerten Anforderungen an Quellen. Ein Artikel über einen Dorfbrunnen braucht keinen Beleg pro Satz. Wenige gut gewählte Quellen für die Tatsachen, auf die es ankommt, sind besser als ein Beleg in jeder Zeile. Versieh einen Artikel nicht mit Hinweisen, kürze ihn nicht und lösche ihn nicht, nur weil er wenige Quellen hat, wenn das, was er sagt, plausibel, bescheiden und überprüfbar ist.",
+								"type": "text"
+							}
+						],
+						"id": "01a296ae-bbb8-71b7-bb72-6a43628e496b",
+						"type": "paragraph"
+					},
+					{
+						"content": [
+							{
+								"text": "Empfohlen.",
+								"type": "text",
+								"marks": [
+									{
+										"type": "emphasis"
+									}
+								]
+							},
+							{
+								"text": " Wenn du an einer Aussage zweifelst, suche zuerst selbst eine Quelle oder frage in der Zusammenfassung nach. Entferne sie nur, wenn sie wahrscheinlich falsch oder schädlich ist.",
+								"type": "text"
+							}
+						],
+						"id": "01a296ae-bbb8-71b7-bb72-6a448d29b05b",
+						"type": "paragraph"
+					}
+				],
+				"type": "text"
+			},
+			"01a296ae-bbb8-71b7-bb72-6a45a06ba8f8": {
+				"children": [
+					"01a296ae-bbb8-71b7-bb72-6a465bb02301",
+					"01a296ae-bbb8-71b7-bb72-6a47dce781aa"
+				],
+				"type": "section"
+			},
+			"01a296ae-bbb8-71b7-bb72-6a465bb02301": {
+				"content": [
+					{
+						"text": "Quellen in Essays, kuratorischen Texten, Interpretationen und Fiktion",
+						"type": "text"
+					}
+				],
+				"type": "heading"
+			},
+			"01a296ae-bbb8-71b7-bb72-6a47dce781aa": {
+				"blocks": [
+					{
+						"content": [
+							{
+								"text": "Diese Arten von Texten (siehe die Seite Artikelrichtlinien unter Richtlinien, „Arten von Texten“) folgen demselben Prinzip, angewandt auf das, was sie tatsächlich behaupten.",
+								"type": "text"
+							}
+						],
+						"id": "01a296ae-bbb8-71b7-bb72-6a4853419d7b",
+						"type": "paragraph"
+					},
+					{
+						"id": "01a296ae-bbb8-71b7-bb72-6a4972833d5c",
+						"items": [
+							{
+								"content": [
+									{
+										"text": "Ein Essay oder ein kuratorischer Text braucht Quellen für die Tatsachen, die er nennt, wo es darauf ankommt, nicht für seine Meinungen. Die Meinungen sind die der Autorin, und der Text sagt das.",
+										"type": "text"
+									}
+								],
+								"id": "01a296ae-bbb8-71b7-bb72-6a4a542f63ef"
+							},
+							{
+								"content": [
+									{
+										"text": "Eine Interpretation sollte belegen, was sie deutet, damit Lesende die Lesart mit ihrer Grundlage vergleichen können.",
+										"type": "text"
+									}
+								],
+								"id": "01a296ae-bbb8-71b7-bb72-6a4be5bd3ba7"
+							},
+							{
+								"content": [
+									{
+										"text": "Fiktion braucht keine Quellen. Sie darf keine falschen oder schädigenden Behauptungen über reale Personen verbreiten, die Lesende als Tatsache auffassen könnten.",
+										"type": "text"
+									}
+								],
+								"id": "01a296ae-bbb8-71b7-bb72-6a4cf1b186dc"
+							}
+						],
+						"ordered": false,
+						"type": "list"
+					}
+				],
+				"type": "text"
+			},
+			"01a296ae-bbb8-71b7-bb72-6a4d763d94a2": {
+				"children": [
+					"01a296ae-bbb8-71b7-bb72-6a4e97a8c758",
+					"01a296ae-bbb8-71b7-bb72-6a4f646ebcd8"
+				],
+				"type": "section"
+			},
+			"01a296ae-bbb8-71b7-bb72-6a4e97a8c758": {
+				"content": [
+					{
+						"text": "Widersprüchliche Quellen",
+						"type": "text"
+					}
+				],
+				"type": "heading"
+			},
+			"01a296ae-bbb8-71b7-bb72-6a4f646ebcd8": {
+				"blocks": [
+					{
+						"content": [
+							{
+								"text": "Empfohlen.",
+								"type": "text",
+								"marks": [
+									{
+										"type": "emphasis"
+									}
+								]
+							},
+							{
+								"text": " Wenn sich Quellen widersprechen, sag es. Stelle jede Ansicht mit ihrer Quelle dar und ordne sie zu: „Das Kirchenbuch nennt 1742; der Heimatverein datiert es auf 1751.“ Wähle nicht stillschweigend die, die dir lieber ist.",
+								"type": "text"
+							}
+						],
+						"id": "01a296ae-bbb8-71b7-bb72-6a506117bc62",
+						"type": "paragraph"
+					},
+					{
+						"content": [
+							{
+								"text": "Empfohlen.",
+								"type": "text",
+								"marks": [
+									{
+										"type": "emphasis"
+									}
+								]
+							},
+							{
+								"text": " Stelle keine Meinung als Tatsache dar. Ordne sie zu: „der Rezensent nannte das Album …“",
+								"type": "text"
+							}
+						],
+						"id": "01a296ae-bbb8-71b7-bb72-6a519f9667c5",
+						"type": "paragraph"
+					}
+				],
+				"type": "text"
+			},
+			"01a296ae-bbb8-71b7-bb72-6a52b4525224": {
+				"children": [
+					"01a296ae-bbb8-71b7-bb72-6a5381ade217",
+					"01a296ae-bbb8-71b7-bb72-6a54b487944d"
+				],
+				"type": "section"
+			},
+			"01a296ae-bbb8-71b7-bb72-6a5381ade217": {
+				"content": [
+					{
+						"text": "Belege auf Rhemon",
+						"type": "text"
+					}
+				],
+				"type": "heading"
+			},
+			"01a296ae-bbb8-71b7-bb72-6a54b487944d": {
+				"blocks": [
+					{
+						"id": "01a296ae-bbb8-71b7-bb72-6a55658f3b04",
+						"items": [
+							{
+								"content": [
+									{
+										"text": "Quellen werden als CSL-JSON-Einträge gespeichert, einem offenen Standard für bibliografische Daten.",
+										"type": "text"
+									}
+								],
+								"id": "01a296ae-bbb8-71b7-bb72-6a56ebdb9ad0"
+							},
+							{
+								"content": [
+									{
+										"text": "Rhemon verwendet einen einzigen Zitierstil. Du kannst keinen anderen wählen.",
+										"type": "text"
+									}
+								],
+								"id": "01a296ae-bbb8-71b7-bb72-6a57c0fd742f"
+							},
+							{
+								"content": [
+									{
+										"text": "Verweise werden automatisch nach erster Nennung in Lesereihenfolge nummeriert, und am Ende des Artikels wird eine Liste „Einzelnachweise“ erzeugt.",
+										"type": "text"
+									}
+								],
+								"id": "01a296ae-bbb8-71b7-bb72-6a58a9317804"
+							},
+							{
+								"content": [
+									{
+										"text": "Ein Beleg kann eine optionale Fundstelle tragen, etwa eine Seitenzahl.",
+										"type": "text"
+									}
+								],
+								"id": "01a296ae-bbb8-71b7-bb72-6a591fa1b1e3"
+							},
+							{
+								"content": [
+									{
+										"text": "Fußnoten gibt es nicht. Erläuternde Anmerkungen gehören in den Text selbst.",
+										"type": "text"
+									}
+								],
+								"id": "01a296ae-bbb8-71b7-bb72-6a5a9a6dcd74"
+							}
+						],
+						"ordered": false,
+						"type": "list"
+					},
+					{
+						"content": [
+							{
+								"text": "Empfohlen.",
+								"type": "text",
+								"marks": [
+									{
+										"type": "emphasis"
+									}
+								]
+							},
+							{
+								"text": " Gib jeder Quelle genug Angaben, um sie wiederzufinden: Titel, Autorin oder Verlag, Datum und bei Webseiten das Datum des Abrufs. Rhemon archiviert verlinkte Seiten nicht und prüft nicht auf tote Links, daher ist ein Abrufdatum die beste Hilfe, die du bieten kannst.",
+								"type": "text"
+							}
+						],
+						"id": "01a296ae-bbb8-71b7-bb72-6a5b5e9d356b",
+						"type": "paragraph"
+					},
+					{
+						"content": [
+							{
+								"text": "Empfohlen.",
+								"type": "text",
+								"marks": [
+									{
+										"type": "emphasis"
+									}
+								]
+							},
+							{
+								"text": " Nutze die Fundstelle bei Büchern und langen Dokumenten, damit Lesende direkt zur Seite kommen.",
+								"type": "text"
+							}
+						],
+						"id": "01a296ae-bbb8-71b7-bb72-6a5ce982b76f",
+						"type": "paragraph"
+					},
+					{
+						"content": [
+							{
+								"text": "Quellen werden nur minimal geprüft: Rhemon prüft Typ und Titel, nicht die Qualität. Quellenstandards sind daher eine Norm der Gemeinschaft, keine technische Prüfung. Quellen, die du aufführst, aber nie belegst, erscheinen am Ende des Artikels unter „Weitere Quellen“.",
+								"type": "text"
+							}
+						],
+						"id": "01a296ae-bbb8-71b7-bb72-6a5d8a5e2423",
+						"type": "paragraph"
+					}
+				],
+				"type": "text"
+			},
+			"01a296ae-bbb8-71b7-bb72-6a5e564028f3": {
+				"children": [
+					"01a296ae-bbb8-71b7-bb72-6a5fd2290d03",
+					"01a296ae-bbb8-71b7-bb72-6a6003e34e5b"
+				],
+				"type": "section"
+			},
+			"01a296ae-bbb8-71b7-bb72-6a5fd2290d03": {
+				"content": [
+					{
+						"text": "Auf externe Seiten verlinken",
+						"type": "text"
+					}
+				],
+				"type": "heading"
+			},
+			"01a296ae-bbb8-71b7-bb72-6a6003e34e5b": {
+				"blocks": [
+					{
+						"content": [
+							{
+								"text": "Empfohlen.",
+								"type": "text",
+								"marks": [
+									{
+										"type": "emphasis"
+									}
+								]
+							},
+							{
+								"text": " Verlinke auf die Seite, die deine Aussage stützt, nicht nur auf die Startseite einer Website. Links verwenden nur http, https und mailto; andere Protokolle werden nicht akzeptiert.",
+								"type": "text"
+							}
+						],
+						"id": "01a296ae-bbb8-71b7-bb72-6a61e28279ac",
+						"type": "paragraph"
+					},
+					{
+						"content": [
+							{
+								"text": "Empfohlen.",
+								"type": "text",
+								"marks": [
+									{
+										"type": "emphasis"
+									}
+								]
+							},
+							{
+								"text": " Nutze Linktexte, die das Ziel beschreiben, etwa „das Festivalprogramm von 1998“, nicht „hier klicken“.",
+								"type": "text"
+							}
+						],
+						"id": "01a296ae-bbb8-71b7-bb72-6a62d6308fdb",
+						"type": "paragraph"
+					},
+					{
+						"content": [
+							{
+								"text": "Verbindlich.",
+								"type": "text",
+								"marks": [
+									{
+										"type": "emphasis"
+									}
+								]
+							},
+							{
+								"text": " Verlinke nicht auf Seiten, deren Zweck es ist, Privatpersonen bloßzustellen, oder die offensichtlich rechtswidriges Material hosten.",
+								"type": "text"
+							}
+						],
+						"id": "01a296ae-bbb8-71b7-bb72-6a63a8ddd84c",
+						"type": "paragraph"
+					}
+				],
+				"type": "text"
+			}
+		},
+		"root": "01a296ae-bbb8-71b7-bb72-6a017c2ee83e",
+		"schema": 1,
+		"sources": {}
+	}
+}

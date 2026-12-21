@@ -1,0 +1,884 @@
+{
+	"slug": "writing-style",
+	"status": "draft",
+	"updated_at": "2026-12-21T00:00:00Z",
+	"document": {
+		"nodes": {
+			"01a296ae-bbb1-717c-9127-aba9b661d9d4": {
+				"children": [
+					"01a296ae-bbb1-717c-9127-abaae36c6df2",
+					"01a296ae-bbb1-717c-9127-abab722f93d1",
+					"01a296ae-bbb1-717c-9127-abaf29bf73c6",
+					"01a296ae-bbb1-717c-9127-abb8eba7cff8",
+					"01a296ae-bbb1-717c-9127-abc3bd872adb",
+					"01a296ae-bbb1-717c-9127-abc7795a75bf",
+					"01a296ae-bbb1-717c-9127-abcc79af6478",
+					"01a296ae-bbb1-717c-9127-abd647c15c68",
+					"01a296ae-bbb1-717c-9127-abdf45c85279",
+					"01a296ae-bbb1-717c-9127-abe6dc013b55",
+					"01a296ae-bbb1-717c-9127-abeb889fe0ba",
+					"01a296ae-bbb1-717c-9127-abf26417e5ab"
+				],
+				"type": "article"
+			},
+			"01a296ae-bbb1-717c-9127-abaae36c6df2": {
+				"content": [
+					{
+						"text": "Schreibstil",
+						"type": "text"
+					}
+				],
+				"type": "heading"
+			},
+			"01a296ae-bbb1-717c-9127-abab722f93d1": {
+				"blocks": [
+					{
+						"content": [
+							{
+								"text": "Wie du Artikeltexte schreibst, die klar, fair und überprüfbar sind und trotzdem lebendig bleiben.",
+								"type": "text"
+							}
+						],
+						"id": "01a296ae-bbb1-717c-9127-abacfedf560f",
+						"type": "paragraph"
+					},
+					{
+						"content": [
+							{
+								"text": "Gutes Schreiben auf Rhemon ist klar, fair und überprüfbar und kann trotzdem lebendig sein. Diese Richtlinien beschreiben, wie du den Text eines Artikels schreibst, damit Lesende ihm vertrauen und ihn gern lesen. Es geht um Worte, nicht um Layout. Die meisten betreffen sachliche Artikel; persönliche Essays, kuratorische Texte, Interpretationen und Fiktion haben unten einen eigenen Abschnitt.",
+								"type": "text"
+							}
+						],
+						"id": "01a296ae-bbb1-717c-9127-abad326733af",
+						"type": "paragraph"
+					},
+					{
+						"content": [
+							{
+								"text": "Die Kennzeichnungen ",
+								"type": "text"
+							},
+							{
+								"text": "Verbindlich",
+								"type": "text",
+								"marks": [
+									{
+										"type": "emphasis"
+									}
+								]
+							},
+							{
+								"text": ", ",
+								"type": "text"
+							},
+							{
+								"text": "Empfohlen",
+								"type": "text",
+								"marks": [
+									{
+										"type": "emphasis"
+									}
+								]
+							},
+							{
+								"text": " und ",
+								"type": "text"
+							},
+							{
+								"text": "Optional",
+								"type": "text",
+								"marks": [
+									{
+										"type": "emphasis"
+									}
+								]
+							},
+							{
+								"text": " werden auf der Seite Redaktionelle Philosophie unter Richtlinien erklärt.",
+								"type": "text"
+							}
+						],
+						"id": "01a296ae-bbb1-717c-9127-abaee62afd34",
+						"type": "paragraph"
+					}
+				],
+				"type": "text"
+			},
+			"01a296ae-bbb1-717c-9127-abaf29bf73c6": {
+				"children": [
+					"01a296ae-bbb1-717c-9127-abb0d4e7e7a7",
+					"01a296ae-bbb1-717c-9127-abb15a1d7d75"
+				],
+				"type": "section"
+			},
+			"01a296ae-bbb1-717c-9127-abb0d4e7e7a7": {
+				"content": [
+					{
+						"text": "Klarheit",
+						"type": "text"
+					}
+				],
+				"type": "heading"
+			},
+			"01a296ae-bbb1-717c-9127-abb15a1d7d75": {
+				"blocks": [
+					{
+						"content": [
+							{
+								"text": "Empfohlen.",
+								"type": "text",
+								"marks": [
+									{
+										"type": "emphasis"
+									}
+								]
+							},
+							{
+								"text": " Schreib für eine neugierige Leserin, die das Thema nicht kennt. Sag zuerst die Hauptsache, dann die Details.",
+								"type": "text"
+							}
+						],
+						"id": "01a296ae-bbb1-717c-9127-abb2cae93f6a",
+						"type": "paragraph"
+					},
+					{
+						"id": "01a296ae-bbb1-717c-9127-abb313b0e79f",
+						"items": [
+							{
+								"content": [
+									{
+										"text": "Bevorzuge kurze Sätze und kurze Absätze. Teile einen langen Satz in zwei.",
+										"type": "text"
+									}
+								],
+								"id": "01a296ae-bbb1-717c-9127-abb4dc792207"
+							},
+							{
+								"content": [
+									{
+										"text": "Nutze einfache Wörter. „Benutzt“ schlägt „verwendet“.",
+										"type": "text"
+									}
+								],
+								"id": "01a296ae-bbb1-717c-9127-abb5c9f2741e"
+							},
+							{
+								"content": [
+									{
+										"text": "Sei konkret. „Spielte zwischen 2014 und 2018 etwa vierzig Konzerte“ schlägt „war sehr aktiv“.",
+										"type": "text"
+									}
+								],
+								"id": "01a296ae-bbb1-717c-9127-abb6732deb83"
+							},
+							{
+								"content": [
+									{
+										"text": "Mach Linktexte aussagekräftig: Verlinke die Wörter, die das Ziel benennen, nicht „hier klicken“.",
+										"type": "text"
+									}
+								],
+								"id": "01a296ae-bbb1-717c-9127-abb7b4f7b40d"
+							}
+						],
+						"ordered": false,
+						"type": "list"
+					}
+				],
+				"type": "text"
+			},
+			"01a296ae-bbb1-717c-9127-abb8eba7cff8": {
+				"children": [
+					"01a296ae-bbb1-717c-9127-abb920281096",
+					"01a296ae-bbb1-717c-9127-abba9d0a9b98"
+				],
+				"type": "section"
+			},
+			"01a296ae-bbb1-717c-9127-abb920281096": {
+				"content": [
+					{
+						"text": "Neutral, nicht blass",
+						"type": "text"
+					}
+				],
+				"type": "heading"
+			},
+			"01a296ae-bbb1-717c-9127-abba9d0a9b98": {
+				"blocks": [
+					{
+						"content": [
+							{
+								"text": "Verbindlich.",
+								"type": "text",
+								"marks": [
+									{
+										"type": "emphasis"
+									}
+								]
+							},
+							{
+								"text": " Stelle in einem sachlichen Artikel Meinungen oder umstrittene Aussagen nicht als Tatsache in der eigenen Stimme des Artikels dar und bewirb oder greife das Thema nicht an.",
+								"type": "text"
+							}
+						],
+						"id": "01a296ae-bbb1-717c-9127-abbb752fffd9",
+						"type": "paragraph"
+					},
+					{
+						"content": [
+							{
+								"text": "Empfohlen.",
+								"type": "text",
+								"marks": [
+									{
+										"type": "emphasis"
+									}
+								]
+							},
+							{
+								"text": " Schreib in neutraler Stimme: Beschreibe, was bekannt ist und was andere gesagt haben.",
+								"type": "text"
+							}
+						],
+						"id": "01a296ae-bbb1-717c-9127-abbc0676ab38",
+						"type": "paragraph"
+					},
+					{
+						"content": [
+							{
+								"text": "Neutral heißt nicht langweilig. Neutraler Text kann lebendig, konkret und gut erzählt sein. Eine Geschichte über eine Flut, ein Konzert oder eine Entdeckung kann packend sein, ohne den Lesenden zu sagen, was sie fühlen sollen. Die Gestaltung eines Artikels kann kühn und ausdrucksstark sein, während der Text fair bleibt; beides widerspricht sich nicht.",
+								"type": "text"
+							}
+						],
+						"id": "01a296ae-bbb1-717c-9127-abbd1ea2864e",
+						"type": "paragraph"
+					},
+					{
+						"content": [
+							{
+								"text": "Zum Vergleich:",
+								"type": "text"
+							}
+						],
+						"id": "01a296ae-bbb1-717c-9127-abbea717153d",
+						"type": "paragraph"
+					},
+					{
+						"id": "01a296ae-bbb1-717c-9127-abbf997e1f58",
+						"items": [
+							{
+								"content": [
+									{
+										"text": "Werbend:",
+										"type": "text",
+										"marks": [
+											{
+												"type": "emphasis"
+											}
+										]
+									},
+									{
+										"text": " „Das legendäre Trio liefert atemberaubenden, unvergesslichen Jazz.“",
+										"type": "text"
+									}
+								],
+								"id": "01a296ae-bbb1-717c-9127-abc0a8e5b730"
+							},
+							{
+								"content": [
+									{
+										"text": "Neutral und lebendig:",
+										"type": "text",
+										"marks": [
+											{
+												"type": "emphasis"
+											}
+										]
+									},
+									{
+										"text": " „Das Trio spielt Standards in einer engen Kellerbar, oft ohne Verstärker. Lokale Kritiker nannten ihre Auftritte ungewöhnlich intim.“",
+										"type": "text"
+									}
+								],
+								"id": "01a296ae-bbb1-717c-9127-abc14dcde2f7"
+							}
+						],
+						"ordered": false,
+						"type": "list"
+					},
+					{
+						"content": [
+							{
+								"text": "Empfohlen.",
+								"type": "text",
+								"marks": [
+									{
+										"type": "emphasis"
+									}
+								]
+							},
+							{
+								"text": " Vermeide Wörter, die ein Urteil tragen („berüchtigt“, „brillant“, „sogenannt“, „behauptet“ für eine Aussage, die du nicht bestätigen willst). Nutze schlichte Verben wie „sagte“, „schrieb“ oder „erklärte“.",
+								"type": "text"
+							}
+						],
+						"id": "01a296ae-bbb1-717c-9127-abc21d35d097",
+						"type": "paragraph"
+					}
+				],
+				"type": "text"
+			},
+			"01a296ae-bbb1-717c-9127-abc3bd872adb": {
+				"children": [
+					"01a296ae-bbb1-717c-9127-abc42e97c6a5",
+					"01a296ae-bbb1-717c-9127-abc5824a3412"
+				],
+				"type": "section"
+			},
+			"01a296ae-bbb1-717c-9127-abc42e97c6a5": {
+				"content": [
+					{
+						"text": "Fachbegriffe",
+						"type": "text"
+					}
+				],
+				"type": "heading"
+			},
+			"01a296ae-bbb1-717c-9127-abc5824a3412": {
+				"blocks": [
+					{
+						"content": [
+							{
+								"text": "Empfohlen.",
+								"type": "text",
+								"marks": [
+									{
+										"type": "emphasis"
+									}
+								]
+							},
+							{
+								"text": " Erkläre einen Begriff beim ersten Gebrauch oder verlinke ihn auf einen eigenen Artikel. Setze nicht voraus, dass Lesende Fachsprache, Abkürzungen oder Szenenamen kennen. Schreibe eine Abkürzung einmal aus und nutze sie dann.",
+								"type": "text"
+							}
+						],
+						"id": "01a296ae-bbb1-717c-9127-abc6d1dfc151",
+						"type": "paragraph"
+					}
+				],
+				"type": "text"
+			},
+			"01a296ae-bbb1-717c-9127-abc7795a75bf": {
+				"children": [
+					"01a296ae-bbb1-717c-9127-abc84d65051f",
+					"01a296ae-bbb1-717c-9127-abc9fe6f2787"
+				],
+				"type": "section"
+			},
+			"01a296ae-bbb1-717c-9127-abc84d65051f": {
+				"content": [
+					{
+						"text": "Meinungen",
+						"type": "text"
+					}
+				],
+				"type": "heading"
+			},
+			"01a296ae-bbb1-717c-9127-abc9fe6f2787": {
+				"blocks": [
+					{
+						"content": [
+							{
+								"text": "„Der Film ist langweilig“ gehört nicht in die eigene Stimme eines Artikels.",
+								"type": "text"
+							}
+						],
+						"id": "01a296ae-bbb1-717c-9127-abca63e97e22",
+						"type": "paragraph"
+					},
+					{
+						"content": [
+							{
+								"text": "Dokumentierte Meinungen anderer sind willkommen, wenn du sie zuordnest: „Ein Rezensent einer überregionalen Zeitung nannte den Film langsam und still.“ Sag, wer die Ansicht vertritt und wo sie geäußert wurde, damit Lesende sie einordnen können.",
+								"type": "text"
+							}
+						],
+						"id": "01a296ae-bbb1-717c-9127-abcb7a368355",
+						"type": "paragraph"
+					}
+				],
+				"type": "text"
+			},
+			"01a296ae-bbb1-717c-9127-abcc79af6478": {
+				"children": [
+					"01a296ae-bbb1-717c-9127-abcd54faac2a",
+					"01a296ae-bbb1-717c-9127-abce8d59dba3"
+				],
+				"type": "section"
+			},
+			"01a296ae-bbb1-717c-9127-abcd54faac2a": {
+				"content": [
+					{
+						"text": "Umstrittene Themen",
+						"type": "text"
+					}
+				],
+				"type": "heading"
+			},
+			"01a296ae-bbb1-717c-9127-abce8d59dba3": {
+				"blocks": [
+					{
+						"content": [
+							{
+								"text": "Empfohlen.",
+								"type": "text",
+								"marks": [
+									{
+										"type": "emphasis"
+									}
+								]
+							},
+							{
+								"text": " Beschreibe bei Themen, bei denen sich informierte Menschen uneinig sind, die bedeutenden Ansichten fair und im Verhältnis dazu, wie gut sie belegt sind, und ordne sie zu. Gib einer Randmeinung nicht dasselbe Gewicht wie einer gut belegten und verschweige keine bedeutende Minderheitsmeinung.",
+								"type": "text"
+							}
+						],
+						"id": "01a296ae-bbb1-717c-9127-abcf53ee29f1",
+						"type": "paragraph"
+					},
+					{
+						"content": [
+							{
+								"text": "Empfohlen.",
+								"type": "text",
+								"marks": [
+									{
+										"type": "emphasis"
+									}
+								]
+							}
+						],
+						"id": "01a296ae-bbb1-717c-9127-abd01dbfc886",
+						"type": "paragraph"
+					},
+					{
+						"id": "01a296ae-bbb1-717c-9127-abd184c69a95",
+						"items": [
+							{
+								"content": [
+									{
+										"text": "Ordne umstrittene Aussagen zu: „Laut dem Gemeinderat …“ und „Das Museum bestreitet dies.“",
+										"type": "text"
+									}
+								],
+								"id": "01a296ae-bbb1-717c-9127-abd298c2c493"
+							},
+							{
+								"content": [
+									{
+										"text": "Beschreibe den Streit, statt ihn zu entscheiden.",
+										"type": "text"
+									}
+								],
+								"id": "01a296ae-bbb1-717c-9127-abd3b8374e7d"
+							},
+							{
+								"content": [
+									{
+										"text": "Bleib im selben Ton bei Ansichten, die du magst, und solchen, die du nicht magst.",
+										"type": "text"
+									}
+								],
+								"id": "01a296ae-bbb1-717c-9127-abd44cf3d4ab"
+							},
+							{
+								"content": [
+									{
+										"text": "Wenn eine Ansicht klar von der Beleglage gestützt wird, sag das offen.",
+										"type": "text"
+									}
+								],
+								"id": "01a296ae-bbb1-717c-9127-abd5cae9eb96"
+							}
+						],
+						"ordered": false,
+						"type": "list"
+					}
+				],
+				"type": "text"
+			},
+			"01a296ae-bbb1-717c-9127-abd647c15c68": {
+				"children": [
+					"01a296ae-bbb1-717c-9127-abd730bb684e",
+					"01a296ae-bbb1-717c-9127-abd8ff7941f9"
+				],
+				"type": "section"
+			},
+			"01a296ae-bbb1-717c-9127-abd730bb684e": {
+				"content": [
+					{
+						"text": "Tatsachen, Deutungen und Meinungen",
+						"type": "text"
+					}
+				],
+				"type": "heading"
+			},
+			"01a296ae-bbb1-717c-9127-abd8ff7941f9": {
+				"blocks": [
+					{
+						"content": [
+							{
+								"text": "Empfohlen.",
+								"type": "text",
+								"marks": [
+									{
+										"type": "emphasis"
+									}
+								]
+							},
+							{
+								"text": " Halte diese auseinander, damit Lesende erkennen, was überprüfbar ist und was Urteil.",
+								"type": "text"
+							}
+						],
+						"id": "01a296ae-bbb1-717c-9127-abd97f64f292",
+						"type": "paragraph"
+					},
+					{
+						"id": "01a296ae-bbb1-717c-9127-abda06777b4b",
+						"items": [
+							{
+								"content": [
+									{
+										"text": "Tatsache:",
+										"type": "text",
+										"marks": [
+											{
+												"type": "emphasis"
+											}
+										]
+									},
+									{
+										"text": " lässt sich überprüfen. Beispiel: „Die Kapelle wurde 1887 geweiht.“",
+										"type": "text"
+									}
+								],
+								"id": "01a296ae-bbb1-717c-9127-abdbe4f550e4"
+							},
+							{
+								"content": [
+									{
+										"text": "Deutung:",
+										"type": "text",
+										"marks": [
+											{
+												"type": "emphasis"
+											}
+										]
+									},
+									{
+										"text": " eine Erklärung oder Lesart der Tatsachen. Beispiel: „Historiker bringen das Datum mit dem Wachstum des Dorfes nach Ankunft der Eisenbahn in Verbindung.“",
+										"type": "text"
+									}
+								],
+								"id": "01a296ae-bbb1-717c-9127-abdcda9d3c82"
+							},
+							{
+								"content": [
+									{
+										"text": "Meinung:",
+										"type": "text",
+										"marks": [
+											{
+												"type": "emphasis"
+											}
+										]
+									},
+									{
+										"text": " ein persönliches Urteil. Beispiel: „Die Kapelle ist das schönste Gebäude im Tal.“",
+										"type": "text"
+									}
+								],
+								"id": "01a296ae-bbb1-717c-9127-abdd02084db9"
+							}
+						],
+						"ordered": false,
+						"type": "list"
+					},
+					{
+						"content": [
+							{
+								"text": "Tatsachen darfst du direkt aussprechen. Deutungen sollten denen zugeordnet werden, die sie vorbringen. Meinungen gehören nur als dokumentierte Ansicht anderer in den Artikel.",
+								"type": "text"
+							}
+						],
+						"id": "01a296ae-bbb1-717c-9127-abde8c72dbd5",
+						"type": "paragraph"
+					}
+				],
+				"type": "text"
+			},
+			"01a296ae-bbb1-717c-9127-abdf45c85279": {
+				"children": [
+					"01a296ae-bbb1-717c-9127-abe03a953575",
+					"01a296ae-bbb1-717c-9127-abe18cef25c4"
+				],
+				"type": "section"
+			},
+			"01a296ae-bbb1-717c-9127-abe03a953575": {
+				"content": [
+					{
+						"text": "Persönliche Texte und Fiktion",
+						"type": "text"
+					}
+				],
+				"type": "heading"
+			},
+			"01a296ae-bbb1-717c-9127-abe18cef25c4": {
+				"blocks": [
+					{
+						"content": [
+							{
+								"text": "Persönliche Essays, kuratorische Texte, Interpretationen und Fiktion sind willkommen (siehe die Seite Artikelrichtlinien unter Richtlinien, „Arten von Texten“). Sie müssen nicht künstlich neutral sein.",
+								"type": "text"
+							}
+						],
+						"id": "01a296ae-bbb1-717c-9127-abe297eba3fd",
+						"type": "paragraph"
+					},
+					{
+						"content": [
+							{
+								"text": "Empfohlen.",
+								"type": "text",
+								"marks": [
+									{
+										"type": "emphasis"
+									}
+								]
+							},
+							{
+								"text": " Schreib in deiner eigenen Stimme und lass die Lesenden sehen, wessen Stimme es ist: „ich“, eine Autorenzeile, ein benannter Blickwinkel. Ein kuratorischer Text kann sagen, warum diese Werke und nicht andere. Eine Interpretation darf argumentieren, aber sie zeigt ihre Gründe.",
+								"type": "text"
+							}
+						],
+						"id": "01a296ae-bbb1-717c-9127-abe35d4aa171",
+						"type": "paragraph"
+					},
+					{
+						"content": [
+							{
+								"text": "Empfohlen.",
+								"type": "text",
+								"marks": [
+									{
+										"type": "emphasis"
+									}
+								]
+							},
+							{
+								"text": " Halte Tatsachen in persönlichen Texten erkennbar. Wenn ein Essay ein Datum, eine Zahl oder ein Ereignis nennt, sollte es so genau sein wie in einem sachlichen Artikel.",
+								"type": "text"
+							}
+						],
+						"id": "01a296ae-bbb1-717c-9127-abe4d7e2b676",
+						"type": "paragraph"
+					},
+					{
+						"content": [
+							{
+								"text": "Empfohlen.",
+								"type": "text",
+								"marks": [
+									{
+										"type": "emphasis"
+									}
+								]
+							},
+							{
+								"text": " Fiktion darf tun, was Fiktion tut. Sie sollte das Aussehen eines sachlichen Artikels nicht so genau übernehmen, dass Lesende sie dafür halten könnten; der klare Hinweis, dass es Fiktion ist, hält sie ehrlich.",
+								"type": "text"
+							}
+						],
+						"id": "01a296ae-bbb1-717c-9127-abe5f3f8a2c4",
+						"type": "paragraph"
+					}
+				],
+				"type": "text"
+			},
+			"01a296ae-bbb1-717c-9127-abe6dc013b55": {
+				"children": [
+					"01a296ae-bbb1-717c-9127-abe7d5ae1f96",
+					"01a296ae-bbb1-717c-9127-abe812cc0feb"
+				],
+				"type": "section"
+			},
+			"01a296ae-bbb1-717c-9127-abe7d5ae1f96": {
+				"content": [
+					{
+						"text": "Ernste Themen",
+						"type": "text"
+					}
+				],
+				"type": "heading"
+			},
+			"01a296ae-bbb1-717c-9127-abe812cc0feb": {
+				"blocks": [
+					{
+						"content": [
+							{
+								"text": "Kreative Freiheit ist der Normalfall. Respekt vor dem Thema ist grundlegend.",
+								"type": "text"
+							}
+						],
+						"id": "01a296ae-bbb1-717c-9127-abe9b6ebf43c",
+						"type": "paragraph"
+					},
+					{
+						"content": [
+							{
+								"text": "Empfohlen.",
+								"type": "text",
+								"marks": [
+									{
+										"type": "emphasis"
+									}
+								]
+							},
+							{
+								"text": " Schreib bei Themen wie Krieg, Völkermord, Katastrophen, Missbrauch, Krankheit und Tod schlicht und mit Sorgfalt. Vermeide Sensationslust, Witze, dramatische Formulierungen und drastische Details, die für das Verständnis des Themas nicht nötig sind. Benenne Menschen und Gruppen, wie sie sich selbst nennen, wo du kannst. Lass die Fakten das Gewicht tragen. Dieselbe Zurückhaltung gilt für die Gestaltung; siehe die Seite Visuelle Gestaltung und redaktionelle Freiheit unter Richtlinien.",
+								"type": "text"
+							}
+						],
+						"id": "01a296ae-bbb1-717c-9127-abea833bdd0d",
+						"type": "paragraph"
+					}
+				],
+				"type": "text"
+			},
+			"01a296ae-bbb1-717c-9127-abeb889fe0ba": {
+				"children": [
+					"01a296ae-bbb1-717c-9127-abec0edcc1b6",
+					"01a296ae-bbb1-717c-9127-abeddb5b12da"
+				],
+				"type": "section"
+			},
+			"01a296ae-bbb1-717c-9127-abec0edcc1b6": {
+				"content": [
+					{
+						"text": "Lebende Personen und du selbst",
+						"type": "text"
+					}
+				],
+				"type": "heading"
+			},
+			"01a296ae-bbb1-717c-9127-abeddb5b12da": {
+				"blocks": [
+					{
+						"content": [
+							{
+								"text": "Viele Artikel berühren Menschen, die leben, oder dich.",
+								"type": "text"
+							}
+						],
+						"id": "01a296ae-bbb1-717c-9127-abee15155446",
+						"type": "paragraph"
+					},
+					{
+						"content": [
+							{
+								"text": "Schreib über lebende Personen mit besonderer Sorgfalt. Die verbindlichen Regeln zu schädigenden Behauptungen und privaten Informationen stehen auf der Seite Inhaltliche Integrität unter Richtlinien.",
+								"type": "text"
+							}
+						],
+						"id": "01a296ae-bbb1-717c-9127-abeffebe870c",
+						"type": "paragraph"
+					},
+					{
+						"content": [
+							{
+								"text": "Wenn du einen Interessenkonflikt hast, etwa weil du über dich, deine Familie, deine Band, deine Firma oder dein eigenes Werk schreibst, gib ihn an; die verbindliche Regel und was als Konflikt zählt, stehen auf der Seite Inhaltliche Integrität. Bleib in einem sachlichen Artikel außerdem neutral. Du kennst das Thema vielleicht am besten, aber Lesende sollen sich nicht fragen müssen, ob der Text Werbung ist.",
+								"type": "text"
+							}
+						],
+						"id": "01a296ae-bbb1-717c-9127-abf0bce4296c",
+						"type": "paragraph"
+					},
+					{
+						"content": [
+							{
+								"text": "Empfohlen.",
+								"type": "text",
+								"marks": [
+									{
+										"type": "emphasis"
+									}
+								]
+							},
+							{
+								"text": " Lass umstrittene oder schmeichelhafte Aussagen über dein eigenes Thema wenn möglich andere ergänzen.",
+								"type": "text"
+							}
+						],
+						"id": "01a296ae-bbb1-717c-9127-abf1d2102da0",
+						"type": "paragraph"
+					}
+				],
+				"type": "text"
+			},
+			"01a296ae-bbb1-717c-9127-abf26417e5ab": {
+				"children": [
+					"01a296ae-bbb1-717c-9127-abf363e43b1a",
+					"01a296ae-bbb1-717c-9127-abf4c78e00cb"
+				],
+				"type": "section"
+			},
+			"01a296ae-bbb1-717c-9127-abf363e43b1a": {
+				"content": [
+					{
+						"text": "Sprache des Artikels",
+						"type": "text"
+					}
+				],
+				"type": "heading"
+			},
+			"01a296ae-bbb1-717c-9127-abf4c78e00cb": {
+				"blocks": [
+					{
+						"content": [
+							{
+								"text": "Empfohlen.",
+								"type": "text",
+								"marks": [
+									{
+										"type": "emphasis"
+									}
+								]
+							},
+							{
+								"text": " Schreib in der Inhaltssprache des Artikels, natürlich, so wie Menschen sie tatsächlich schreiben. Englisch ist nicht verlangt. Ein tschechischer Artikel über ein tschechisches Dorf sollte in gutem Tschechisch geschrieben sein, nicht in sorgfältigem Englisch. Die Sprache der Oberfläche spielt für den Artikel keine Rolle.",
+								"type": "text"
+							}
+						],
+						"id": "01a296ae-bbb1-717c-9127-abf56b976e71",
+						"type": "paragraph"
+					},
+					{
+						"content": [
+							{
+								"text": "Wenn dein Artikel eine Fassung in einer anderen Sprache hat, verknüpfe sie als Übersetzungen voneinander, statt Sprachen in einem Artikel zu mischen.",
+								"type": "text"
+							}
+						],
+						"id": "01a296ae-bbb1-717c-9127-abf6eef37653",
+						"type": "paragraph"
+					}
+				],
+				"type": "text"
+			}
+		},
+		"root": "01a296ae-bbb1-717c-9127-aba9b661d9d4",
+		"schema": 1,
+		"sources": {}
+	}
+}

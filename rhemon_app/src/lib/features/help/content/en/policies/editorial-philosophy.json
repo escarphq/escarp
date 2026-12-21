@@ -1,0 +1,542 @@
+{
+	"slug": "editorial-philosophy",
+	"status": "draft",
+	"updated_at": "2026-12-21T00:00:00Z",
+	"document": {
+		"nodes": {
+			"01a296ae-bba0-712e-8066-0780ddade71d": {
+				"children": [
+					"01a296ae-bba0-712e-8066-07817db68601",
+					"01a296ae-bba0-712e-8066-0782fd803527",
+					"01a296ae-bba0-712e-8066-0786223a10b1",
+					"01a296ae-bba0-712e-8066-0791173e1ba0",
+					"01a296ae-bba0-712e-8066-0797877806e9",
+					"01a296ae-bba1-7325-b10e-807b2ddb83a0"
+				],
+				"type": "article"
+			},
+			"01a296ae-bba0-712e-8066-07817db68601": {
+				"content": [
+					{
+						"text": "Editorial philosophy",
+						"type": "text"
+					}
+				],
+				"type": "heading"
+			},
+			"01a296ae-bba0-712e-8066-0782fd803527": {
+				"blocks": [
+					{
+						"content": [
+							{
+								"text": "Rhemon combines the reliability of an encyclopedia with the creative freedom of an open publishing platform.",
+								"type": "text"
+							}
+						],
+						"id": "01a296ae-bba0-712e-8066-07831b80dc21",
+						"type": "paragraph"
+					},
+					{
+						"content": [
+							{
+								"text": "Rhemon is an open encyclopedia for a world of ideas. It combines two things that rarely meet: the reliability and verifiability of an encyclopedia, and the creative freedom of an open digital publishing platform. Rhemon is not a classic encyclopedia with a different logo. It is a place where knowledge is documented carefully and presented with imagination.",
+								"type": "text"
+							}
+						],
+						"id": "01a296ae-bba0-712e-8066-0784d9220f1c",
+						"type": "paragraph"
+					},
+					{
+						"content": [
+							{
+								"text": "Everything documentable is welcome. An unknown local musician deserves a place as much as a world-famous scientist, and both may be designed so that they do justice to their subject. Serious subjects deserve a respectful presentation. Artistic and unusual subjects may be designed experimentally. We want to encourage quality without building artificial hurdles.",
+								"type": "text"
+							}
+						],
+						"id": "01a296ae-bba0-712e-8066-078588c3c10d",
+						"type": "paragraph"
+					}
+				],
+				"type": "text"
+			},
+			"01a296ae-bba0-712e-8066-0786223a10b1": {
+				"children": [
+					"01a296ae-bba0-712e-8066-078756a8aee5",
+					"01a296ae-bba0-712e-8066-07889c71cfaa"
+				],
+				"type": "section"
+			},
+			"01a296ae-bba0-712e-8066-078756a8aee5": {
+				"content": [
+					{
+						"text": "What we believe",
+						"type": "text"
+					}
+				],
+				"type": "heading"
+			},
+			"01a296ae-bba0-712e-8066-07889c71cfaa": {
+				"blocks": [
+					{
+						"content": [
+							{
+								"text": "Open knowledge without notability barriers.",
+								"type": "text",
+								"marks": [
+									{
+										"type": "emphasis"
+									}
+								]
+							},
+							{
+								"text": " Every subject that can be documented is welcome. Fame, popularity, sales or press coverage are never the test, and no article is removed because its subject is little known. A local jazz trio, an independent illustrator, a village chapel, a two-person game studio, the history of one street: these are exactly what Rhemon is for. Small does not mean unimportant. It often means undocumented, and Rhemon exists to change that.",
+								"type": "text"
+							}
+						],
+						"id": "01a296ae-bba0-712e-8066-0789f10996bb",
+						"type": "paragraph"
+					},
+					{
+						"content": [
+							{
+								"text": "Claims that matter need to be checkable.",
+								"type": "text",
+								"marks": [
+									{
+										"type": "emphasis"
+									}
+								]
+							},
+							{
+								"text": " How much needs a source depends on the claim and its context. Relevant, contested and consequential claims must be traceable: a quotation, a health, legal or financial claim, a serious claim about a living person. A simple fact about a small subject, or a plain description of a village fountain, does not need a citation. Modest sources such as a local paper, a venue programme or a register entry are welcome when they are what exists.",
+								"type": "text"
+							}
+						],
+						"id": "01a296ae-bba0-712e-8066-078af1abf4f9",
+						"type": "paragraph"
+					},
+					{
+						"content": [
+							{
+								"text": "More than factual articles.",
+								"type": "text",
+								"marks": [
+									{
+										"type": "emphasis"
+									}
+								]
+							},
+							{
+								"text": " Rhemon is not only a platform for classic factual articles. Essays, curatorial texts, interpretations and fiction are welcome too, and every text that is not a factual article says what kind of text it is. Personal texts do not have to be artificially neutral, but their perspective must be recognisable. Fiction must be clearly labelled and never presented as documented fact.",
+								"type": "text"
+							}
+						],
+						"id": "01a296ae-bba0-712e-8066-078b1f246f6b",
+						"type": "paragraph"
+					},
+					{
+						"content": [
+							{
+								"text": "Creative freedom is the default. Respect for the subject is fundamental.",
+								"type": "text",
+								"marks": [
+									{
+										"type": "emphasis"
+									}
+								]
+							},
+							{
+								"text": " Rhemon does not decide how an article looks. Experimental design, unusual typography, individual colours, asymmetric layouts and idiosyncratic visual concepts are explicitly welcome. Design should suit its subject: an artist's page can be expressive, a page about a genocide calls for dignity and restraint, a technical subject benefits from clear structure. These are examples, not categories. We step in only for concrete problems: a presentation that is misleading, disrespectful, unreadable, manipulative or unlawful. Never because of taste, and nobody reverts someone else's design just because they would have done it differently.",
+								"type": "text"
+							}
+						],
+						"id": "01a296ae-bba0-712e-8066-078c0b259b37",
+						"type": "paragraph"
+					},
+					{
+						"content": [
+							{
+								"text": "Content and design are separate.",
+								"type": "text",
+								"marks": [
+									{
+										"type": "emphasis"
+									}
+								]
+							},
+							{
+								"text": " Everything an article means lives in its text, headings, sources, alt text and captions. Its design is free because it is a layer on top. Any reader can switch the design off and still get the whole article, in reading order, on any screen. That safety net is what lets authors be bold.",
+								"type": "text"
+							}
+						],
+						"id": "01a296ae-bba0-712e-8066-078d5012a130",
+						"type": "paragraph"
+					},
+					{
+						"content": [
+							{
+								"text": "Open editing, transparent history.",
+								"type": "text",
+								"marks": [
+									{
+										"type": "emphasis"
+									}
+								]
+							},
+							{
+								"text": " Edits are published immediately. There is no approval queue and no gatekeeper. Every version stays in the public history with its author and summary. Mistakes are fixed by correcting or restoring, openly. Nobody owns an article, and nobody buys influence over one. Paid editing and material conflicts of interest are disclosed, proportionately and without bureaucracy.",
+								"type": "text"
+							}
+						],
+						"id": "01a296ae-bba0-712e-8066-078e4a85da51",
+						"type": "paragraph"
+					},
+					{
+						"content": [
+							{
+								"text": "Fairness to people and to rights holders.",
+								"type": "text",
+								"marks": [
+									{
+										"type": "emphasis"
+									}
+								]
+							},
+							{
+								"text": " People we write about, especially living and private people, deserve accuracy and privacy. Creators deserve respect for their rights: we use their work only when its rights are clear. Fellow authors deserve good faith; a new account is not a bad author.",
+								"type": "text"
+							}
+						],
+						"id": "01a296ae-bba0-712e-8066-078f7a121af7",
+						"type": "paragraph"
+					},
+					{
+						"content": [
+							{
+								"text": "Open licence, honest attribution.",
+								"type": "text",
+								"marks": [
+									{
+										"type": "emphasis"
+									}
+								]
+							},
+							{
+								"text": " Articles are intended to be published under CC BY-SA 4.0, so anyone may reuse them if they credit the authors and share alike. Images keep their own licences; the article licence never transfers to them. Translations keep their origin traceable: the source version and its authors.",
+								"type": "text"
+							}
+						],
+						"id": "01a296ae-bba0-712e-8066-0790d2bff7bc",
+						"type": "paragraph"
+					}
+				],
+				"type": "text"
+			},
+			"01a296ae-bba0-712e-8066-0791173e1ba0": {
+				"children": [
+					"01a296ae-bba0-712e-8066-07923fab4c5b",
+					"01a296ae-bba0-712e-8066-0793a65ecb71"
+				],
+				"type": "section"
+			},
+			"01a296ae-bba0-712e-8066-07923fab4c5b": {
+				"content": [
+					{
+						"text": "Two levels of guidance",
+						"type": "text"
+					}
+				],
+				"type": "heading"
+			},
+			"01a296ae-bba0-712e-8066-0793a65ecb71": {
+				"blocks": [
+					{
+						"id": "01a296ae-bba0-712e-8066-07949305d74d",
+						"items": [
+							{
+								"content": [
+									{
+										"text": "Getting started",
+										"type": "text",
+										"marks": [
+											{
+												"type": "emphasis"
+											}
+										]
+									},
+									{
+										"text": " is a short, friendly introduction that takes a few minutes to read. Nobody has to read more before writing a first article.",
+										"type": "text"
+									}
+								],
+								"id": "01a296ae-bba0-712e-8066-0795934c2a74"
+							},
+							{
+								"content": [
+									{
+										"text": "The editorial guidelines",
+										"type": "text",
+										"marks": [
+											{
+												"type": "emphasis"
+											}
+										]
+									},
+									{
+										"text": " are the full set for authors, moderators and anyone who wants the details: this page and the six pages below.",
+										"type": "text"
+									}
+								],
+								"id": "01a296ae-bba0-712e-8066-07964e360ae3"
+							}
+						],
+						"ordered": false,
+						"type": "list"
+					}
+				],
+				"type": "text"
+			},
+			"01a296ae-bba0-712e-8066-0797877806e9": {
+				"children": [
+					"01a296ae-bba0-712e-8066-0798e0d710a4",
+					"01a296ae-bba0-712e-8066-0799f1632240"
+				],
+				"type": "section"
+			},
+			"01a296ae-bba0-712e-8066-0798e0d710a4": {
+				"content": [
+					{
+						"text": "How the guidelines work",
+						"type": "text"
+					}
+				],
+				"type": "heading"
+			},
+			"01a296ae-bba0-712e-8066-0799f1632240": {
+				"blocks": [
+					{
+						"content": [
+							{
+								"text": "The guidelines are short on purpose. Each rule carries one of three labels:",
+								"type": "text"
+							}
+						],
+						"id": "01a296ae-bba0-712e-8066-079aed5f0e59",
+						"type": "paragraph"
+					},
+					{
+						"id": "01a296ae-bba0-712e-8066-079bc9df8881",
+						"items": [
+							{
+								"content": [
+									{
+										"text": "Binding:",
+										"type": "text",
+										"marks": [
+											{
+												"type": "emphasis"
+											}
+										]
+									},
+									{
+										"text": " a rule. Breaking it can lead to a correction, a restored earlier version or moderation. We use it only where readers, subjects, rights holders or the community would otherwise be harmed.",
+										"type": "text"
+									}
+								],
+								"id": "01a296ae-bba0-712e-8066-079c44b79ace"
+							},
+							{
+								"content": [
+									{
+										"text": "Recommended:",
+										"type": "text",
+										"marks": [
+											{
+												"type": "emphasis"
+											}
+										]
+									},
+									{
+										"text": " good practice that most articles should follow. Deviate when you have a reason.",
+										"type": "text"
+									}
+								],
+								"id": "01a296ae-bba0-712e-8066-079d2e37beb7"
+							},
+							{
+								"content": [
+									{
+										"text": "Optional:",
+										"type": "text",
+										"marks": [
+											{
+												"type": "emphasis"
+											}
+										]
+									},
+									{
+										"text": " ideas and suggestions. Take them or leave them.",
+										"type": "text"
+									}
+								],
+								"id": "01a296ae-bba1-7325-b10e-8079e91ae428"
+							}
+						],
+						"ordered": false,
+						"type": "list"
+					},
+					{
+						"content": [
+							{
+								"text": "When the guidelines do not cover a case, go back to this page. Ask whether the text is documentable or clearly labelled, checkable where it matters, fair to the people in it, lawful, readable for everyone and respectful of its subject. If the answer is yes, it belongs on Rhemon, in whatever form suits it.",
+								"type": "text"
+							}
+						],
+						"id": "01a296ae-bba1-7325-b10e-807a0fc570da",
+						"type": "paragraph"
+					}
+				],
+				"type": "text"
+			},
+			"01a296ae-bba1-7325-b10e-807b2ddb83a0": {
+				"children": [
+					"01a296ae-bba1-7325-b10e-807c2209df63",
+					"01a296ae-bba1-7325-b10e-807de0588a49"
+				],
+				"type": "section"
+			},
+			"01a296ae-bba1-7325-b10e-807c2209df63": {
+				"content": [
+					{
+						"text": "The editorial guidelines",
+						"type": "text"
+					}
+				],
+				"type": "heading"
+			},
+			"01a296ae-bba1-7325-b10e-807de0588a49": {
+				"blocks": [
+					{
+						"id": "01a296ae-bba1-7325-b10e-807e3b1d14d1",
+						"items": [
+							{
+								"content": [
+									{
+										"text": "Article guidelines:",
+										"type": "text",
+										"marks": [
+											{
+												"type": "emphasis"
+											}
+										]
+									},
+									{
+										"text": " what an article is, what fits, no notability barriers, kinds of text, structure, short and long articles, quality.",
+										"type": "text"
+									}
+								],
+								"id": "01a296ae-bba1-7325-b10e-807ffa73fad9"
+							},
+							{
+								"content": [
+									{
+										"text": "Writing style:",
+										"type": "text",
+										"marks": [
+											{
+												"type": "emphasis"
+											}
+										]
+									},
+									{
+										"text": " clarity, neutral but not bland, technical terms, opinions, controversial subjects, facts and interpretations, personal texts and fiction.",
+										"type": "text"
+									}
+								],
+								"id": "01a296ae-bba1-7325-b10e-80800ca4545b"
+							},
+							{
+								"content": [
+									{
+										"text": "Sources and references:",
+										"type": "text",
+										"marks": [
+											{
+												"type": "emphasis"
+											}
+										]
+									},
+									{
+										"text": " claims that matter, small sources, primary and secondary sources, when to cite, sources in other kinds of text, conflicting sources.",
+										"type": "text"
+									}
+								],
+								"id": "01a296ae-bba1-7325-b10e-8081115c29f0"
+							},
+							{
+								"content": [
+									{
+										"text": "Visual expression and editorial freedom:",
+										"type": "text",
+										"marks": [
+											{
+												"type": "emphasis"
+											}
+										]
+									},
+									{
+										"text": " individual design, design that fits the content, readability, the limits of intervention, other people's design.",
+										"type": "text"
+									}
+								],
+								"id": "01a296ae-bba1-7325-b10e-8082b84734eb"
+							},
+							{
+								"content": [
+									{
+										"text": "Media and translation:",
+										"type": "text",
+										"marks": [
+											{
+												"type": "emphasis"
+											}
+										]
+									},
+									{
+										"text": " what you may use, statutory exceptions, attribution, people in photos, alt text, sensitive images, natural and faithful translations, origin of translations.",
+										"type": "text"
+									}
+								],
+								"id": "01a296ae-bba1-7325-b10e-8083813114a3"
+							},
+							{
+								"content": [
+									{
+										"text": "Content integrity:",
+										"type": "text",
+										"marks": [
+											{
+												"type": "emphasis"
+											}
+										]
+									},
+									{
+										"text": " vandalism, misleading content, conflicts of interest and paid editing, disputes, corrections, living people, copyright and licence of text, moderation.",
+										"type": "text"
+									}
+								],
+								"id": "01a296ae-bba1-7325-b10e-8084e8360b2b"
+							}
+						],
+						"ordered": true,
+						"type": "list"
+					}
+				],
+				"type": "text"
+			}
+		},
+		"root": "01a296ae-bba0-712e-8066-0780ddade71d",
+		"schema": 1,
+		"sources": {}
+	}
+}
