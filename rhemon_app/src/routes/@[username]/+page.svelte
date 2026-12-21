@@ -14,6 +14,7 @@
 	} from '#lib/features/media/document-media.ts';
 	import PrivateDocumentNotice from '#lib/features/profiles/PrivateDocumentNotice.svelte';
 	import ProfileLicence from '#lib/features/profiles/ProfileLicence.svelte';
+	import ProfileTabs from '#lib/features/profiles/ProfileTabs.svelte';
 	import ProfileView from '#lib/features/profiles/ProfileView.svelte';
 	import { m } from '#lib/paraglide/messages.js';
 	import type { PageProps } from './$types';
@@ -52,6 +53,10 @@
 	{/if}
 {/snippet}
 
+{#snippet sections()}
+	<ProfileTabs username={profile.username} active="profile" />
+{/snippet}
+
 <PageLayout {title}>
 	<ProfileView
 		{profile}
@@ -60,6 +65,7 @@
 		resolveMedia={createMediaResolver(data.media)}
 		describeMediaProblem={createMediaProblemResolver(data.media)}
 		actions={isOwnProfile ? editLink : undefined}
+		{sections}
 	/>
 	{#if data.content.status === 'published' && data.content.licence}
 		<footer class="document-state"><ProfileLicence licence={data.content.licence} /></footer>

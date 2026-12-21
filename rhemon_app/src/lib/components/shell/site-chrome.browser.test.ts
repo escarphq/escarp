@@ -25,6 +25,7 @@ const BLOCK = '0198f2d0-0000-7000-8000-000000000004';
 
 const WIDTHS = [320, 390, 640, 768, 1024, 1280];
 const DESKTOP_WIDTHS = [768, 1024, 1100, 1280];
+const NAVIGATION_WIDTHS = [768, 832, 960, 1008, 1024, 1088, 1152, 1280];
 const ACCOUNT_STATES = [
 	{ state: 'signed out', prepareAccount: signOutTestAccount },
 	{ state: 'signed in', prepareAccount: signInTestAccount }
@@ -109,6 +110,27 @@ describe('header search', () => {
 		const { left, right } = await measureSearch(width, signOutTestAccount);
 
 		expect((left + right) / 2).toBeCloseTo(width / 2, 0);
+	});
+});
+
+describe.each([
+	...ACCOUNT_STATES,
+	{ state: 'signed in with a long name', prepareAccount: () => signInAs(LONG_USERNAME) }
+])('header navigation, $state', ({ prepareAccount }) => {
+	it.each(NAVIGATION_WIDTHS)('stays clear of search and account at %i px', async (width) => {
+		prepareAccount();
+		await openArticle(width, 600);
+
+		const links = [...document.querySelectorAll('.primary-navigation a')];
+		const navigation = query('.primary-navigation').getBoundingClientRect();
+		const search = query('.site-header .search').getBoundingClientRect();
+		const account = query('.site-header .account').getBoundingClientRect();
+		expect(links.map((link) => link.getAttribute('href'))).toEqual(['/random']);
+		expect(navigation.right).toBeLessThanOrEqual(search.left);
+		expect(search.right).toBeLessThanOrEqual(account.left);
+		expect(account.right).toBeLessThanOrEqual(width);
+		expect(query('.primary-navigation').scrollWidth).toBeLessThanOrEqual(navigation.width);
+		expect(document.documentElement.scrollWidth).toBe(width);
 	});
 });
 
@@ -298,7 +320,8 @@ describe('footer', () => {
 				.map((link) => link.getAttribute('href'));
 		expect(listLinks('Rhemon')).toEqual([
 			'/help/article/what-is-rhemon',
-			'/help/article/our-mission'
+			'/help/article/our-mission',
+			'/changes'
 		]);
 		expect(listLinks('Resources')).toEqual([
 			'/help',

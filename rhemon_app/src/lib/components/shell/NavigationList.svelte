@@ -14,6 +14,9 @@
 
 	let { layout = 'bar', condensed = false }: Props = $props();
 
+	const items = $derived(
+		condensed ? NAVIGATION_ITEMS.filter(({ besideSearch }) => besideSearch) : NAVIGATION_ITEMS
+	);
 	const helpPath = $derived(resolveHelpHomePath());
 	const helpActive = $derived(
 		isNavigationItemActive(new URL(helpPath, page.url.href).pathname, page.url.pathname)
@@ -21,7 +24,7 @@
 </script>
 
 <ul class={['navigation-list', layout, { condensed }]}>
-	{#each NAVIGATION_ITEMS as item (item.href)}
+	{#each items as item (item.href)}
 		{@const href = resolve(item.href)}
 		{@const active = isNavigationItemActive(href, page.url.pathname)}
 		<li>

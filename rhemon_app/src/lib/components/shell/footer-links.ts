@@ -23,7 +23,8 @@ export function listFooterGroups(): FooterGroup[] {
 			title: m.footer_rhemon,
 			links: [
 				helpLink(m.footer_about, { kind: 'article', slug: 'what-is-rhemon' }),
-				helpLink(m.footer_mission, { kind: 'article', slug: 'our-mission' })
+				helpLink(m.footer_mission, { kind: 'article', slug: 'our-mission' }),
+				{ label: m.footer_recent_changes, external: false, href: resolve('/changes') }
 			]
 		},
 		{

@@ -1,6 +1,5 @@
 <!-- SPDX-License-Identifier: AGPL-3.0-only -->
 <script lang="ts">
-	import { formatLanguageName } from '#lib/features/documents/language-name.ts';
 	import InlineMessage from '#lib/i18n/InlineMessage.svelte';
 	import { m } from '#lib/paraglide/messages.js';
 	import { resolveLanguageHistoryPath, type ArticleAddress } from './address.ts';
@@ -11,7 +10,7 @@
 		TextKindChange,
 		VersionChange
 	} from './api.ts';
-	import ArticleAddressText from './ArticleAddressText.svelte';
+	import AddressChangeText from './AddressChangeText.svelte';
 	import { formatRevisionTimestamp } from './format.ts';
 	import HistoryEntryLine from './HistoryEntryLine.svelte';
 	import HistoryList from './HistoryList.svelte';
@@ -32,65 +31,7 @@
 	<HistoryEntryLine author={change.changedBy}>
 		<time datetime={change.createdAt}>{formatRevisionTimestamp(change.createdAt)}</time>
 	</HistoryEntryLine>
-	{#if change.previousLanguage !== change.language}
-		<p>
-			{#if change.previousLanguage}
-				<InlineMessage
-					message={(previous: string, language: string) =>
-						m.language_changed({ previous, language })}
-				>
-					<strong>{formatLanguageName(change.previousLanguage)}</strong>
-					{#snippet second()}<strong>{formatLanguageName(change.language)}</strong>{/snippet}
-				</InlineMessage>
-			{:else}
-				<InlineMessage message={(language: string) => m.language_set({ language })}>
-					<strong>{formatLanguageName(change.language)}</strong>
-				</InlineMessage>
-			{/if}
-		</p>
-	{/if}
-	{#if change.previousAddressRemoved || change.addressRemoved}
-		<p>
-			<InlineMessage
-				message={(previous: string, address: string) => m.address_changed({ previous, address })}
-			>
-				{#if change.previousAddressRemoved}
-					<em>{m.address_removed()}</em>
-				{:else if change.previousSlug}
-					<ArticleAddressText
-						address={{ language: change.previousLanguage, slug: change.previousSlug }}
-					/>
-				{/if}
-				{#snippet second()}
-					{#if change.addressRemoved}
-						<em>{m.address_removed()}</em>
-					{:else if change.slug}
-						<ArticleAddressText address={{ language: change.language, slug: change.slug }} />
-					{/if}
-				{/snippet}
-			</InlineMessage>
-		</p>
-	{:else if change.previousSlug && change.slug}
-		{@const previous = { language: change.previousLanguage, slug: change.previousSlug }}
-		{@const current = { language: change.language, slug: change.slug }}
-		<p>
-			<InlineMessage
-				message={(previous: string, address: string) => m.address_changed({ previous, address })}
-			>
-				<ArticleAddressText address={previous} />
-				{#snippet second()}<ArticleAddressText address={current} />{/snippet}
-			</InlineMessage>
-		</p>
-	{/if}
-	{#if change.reasonRedacted}
-		<p class="reason"><em>{m.address_change_reason_removed()}</em></p>
-	{:else if change.reason}
-		<p class="reason">
-			<InlineMessage message={(reason: string) => m.address_change_reason({ reason })}>
-				<bdi lang="">{change.reason}</bdi>
-			</InlineMessage>
-		</p>
-	{/if}
+	<AddressChangeText {change} />
 {/snippet}
 
 {#snippet versionEntry(change: VersionChange)}
@@ -170,9 +111,5 @@
 
 	strong {
 		font-weight: var(--font-weight-semibold);
-	}
-
-	.reason {
-		color: var(--color-text-muted);
 	}
 </style>

@@ -18,3 +18,7 @@ export function formatRevisionTimestamp(timestamp: string): string {
 	const date = new Date(timestamp);
 	return `${revisionDateFormat().format(date)}, ${revisionTimeFormat().format(date)} UTC`;
 }
+
+export function formatRevisionTime(timestamp: string): string {
+	return revisionTimeFormat().format(new Date(timestamp));
+}

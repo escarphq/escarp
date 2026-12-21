@@ -18,6 +18,7 @@
 		resolveMedia: MediaResolver;
 		describeMediaProblem?: MediaProblemResolver;
 		actions?: Snippet;
+		sections?: Snippet;
 	}
 
 	let {
@@ -26,7 +27,8 @@
 		language = '',
 		resolveMedia,
 		describeMediaProblem,
-		actions
+		actions,
+		sections
 	}: Props = $props();
 
 	let readerView = $state(false);
@@ -38,6 +40,9 @@
 
 <div class="profile-view">
 	<ProfileHeader {profile} introducesDocument={document !== null} {actions} />
+	{#if sections}
+		{@render sections()}
+	{/if}
 	{#if document}
 		<section class="content" aria-label={m.profile_document_label({ name: profile.displayName })}>
 			{#if designed}
