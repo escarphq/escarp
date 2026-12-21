@@ -12,8 +12,8 @@
 					"01a299d3-8de2-737d-b509-ad6d1b45c646",
 					"01a299d3-8de2-737d-b509-ad7af4a2c4b2",
 					"01a299d3-8de2-737d-b509-ad81583d655a",
-					"01a299d3-8de2-737d-b509-ad8996b68e52",
-					"01a299d3-8de3-75ce-8e1b-e7f1bf928e94"
+					"01a299d3-8de2-737d-b509-ad88653f1ff8",
+					"01a299d3-8de2-737d-b509-ad92e521f500"
 				],
 				"type": "article"
 			},
@@ -292,7 +292,7 @@
 										]
 									},
 									{
-										"text": " Diskussionen über Artikel. Die Programmierschnittstelle bietet sie schon an; die Seiten dafür entstehen gerade.",
+										"text": " Diskussionen über Artikel, eine Beobachtungsliste und Benachrichtigungen über neue Versionen und Kommentare bei beobachteten Artikeln und über Antworten an dich. Die Programmierschnittstelle bietet das schon an; die Seiten dafür entstehen gerade. E-Mails verschickt Rhemon dazu nicht.",
 										"type": "text"
 									}
 								],
@@ -347,7 +347,7 @@
 							{
 								"content": [
 									{
-										"text": "Eine Beobachtungsliste und Benachrichtigungen über Artikel, denen du folgst, und über Antworten an dich.",
+										"text": "Das eigene Konto selbst löschen.",
 										"type": "text"
 									}
 								],
@@ -356,20 +356,11 @@
 							{
 								"content": [
 									{
-										"text": "Das eigene Konto selbst löschen.",
-										"type": "text"
-									}
-								],
-								"id": "01a299d3-8de2-737d-b509-ad862599f0e3"
-							},
-							{
-								"content": [
-									{
 										"text": "Die eigenen Daten exportieren.",
 										"type": "text"
 									}
 								],
-								"id": "01a299d3-8de2-737d-b509-ad872adbbc1c"
+								"id": "01a299d3-8de2-737d-b509-ad862599f0e3"
 							}
 						],
 						"ordered": false,
@@ -382,20 +373,20 @@
 								"type": "text"
 							}
 						],
-						"id": "01a299d3-8de2-737d-b509-ad88653f1ff8",
+						"id": "01a299d3-8de2-737d-b509-ad872adbbc1c",
 						"type": "paragraph"
 					}
 				],
 				"type": "text"
 			},
-			"01a299d3-8de2-737d-b509-ad8996b68e52": {
+			"01a299d3-8de2-737d-b509-ad88653f1ff8": {
 				"children": [
-					"01a299d3-8de2-737d-b509-ad8a57ecaf6e",
-					"01a299d3-8de2-737d-b509-ad8b3f7b0cfd"
+					"01a299d3-8de2-737d-b509-ad8996b68e52",
+					"01a299d3-8de2-737d-b509-ad8a57ecaf6e"
 				],
 				"type": "section"
 			},
-			"01a299d3-8de2-737d-b509-ad8a57ecaf6e": {
+			"01a299d3-8de2-737d-b509-ad8996b68e52": {
 				"content": [
 					{
 						"text": "Grenzen einer frühen Version",
@@ -404,10 +395,10 @@
 				],
 				"type": "heading"
 			},
-			"01a299d3-8de2-737d-b509-ad8b3f7b0cfd": {
+			"01a299d3-8de2-737d-b509-ad8a57ecaf6e": {
 				"blocks": [
 					{
-						"id": "01a299d3-8de2-737d-b509-ad8c19ac7611",
+						"id": "01a299d3-8de2-737d-b509-ad8b3f7b0cfd",
 						"items": [
 							{
 								"content": [
@@ -416,7 +407,7 @@
 										"type": "text"
 									}
 								],
-								"id": "01a299d3-8de2-737d-b509-ad8d51eeaa13"
+								"id": "01a299d3-8de2-737d-b509-ad8c19ac7611"
 							},
 							{
 								"content": [
@@ -425,7 +416,7 @@
 										"type": "text"
 									}
 								],
-								"id": "01a299d3-8de2-737d-b509-ad8e7729b966"
+								"id": "01a299d3-8de2-737d-b509-ad8d51eeaa13"
 							},
 							{
 								"content": [
@@ -434,7 +425,7 @@
 										"type": "text"
 									}
 								],
-								"id": "01a299d3-8de2-737d-b509-ad8f649671db"
+								"id": "01a299d3-8de2-737d-b509-ad8e7729b966"
 							},
 							{
 								"content": [
@@ -443,7 +434,7 @@
 										"type": "text"
 									}
 								],
-								"id": "01a299d3-8de2-737d-b509-ad909e95c29f"
+								"id": "01a299d3-8de2-737d-b509-ad8f649671db"
 							},
 							{
 								"content": [
@@ -452,7 +443,7 @@
 										"type": "text"
 									}
 								],
-								"id": "01a299d3-8de2-737d-b509-ad91fd393505"
+								"id": "01a299d3-8de2-737d-b509-ad909e95c29f"
 							},
 							{
 								"content": [
@@ -461,7 +452,7 @@
 										"type": "text"
 									}
 								],
-								"id": "01a299d3-8de2-737d-b509-ad92e521f500"
+								"id": "01a299d3-8de2-737d-b509-ad91fd393505"
 							}
 						],
 						"ordered": false,
@@ -470,14 +461,14 @@
 				],
 				"type": "text"
 			},
-			"01a299d3-8de3-75ce-8e1b-e7f1bf928e94": {
+			"01a299d3-8de2-737d-b509-ad92e521f500": {
 				"children": [
-					"01a299d3-8de3-75ce-8e1b-e7f227f59458",
-					"01a299d3-8de3-75ce-8e1b-e7f3df0ff50d"
+					"01a299d3-8de3-75ce-8e1b-e7f1bf928e94",
+					"01a299d3-8de3-75ce-8e1b-e7f227f59458"
 				],
 				"type": "section"
 			},
-			"01a299d3-8de3-75ce-8e1b-e7f227f59458": {
+			"01a299d3-8de3-75ce-8e1b-e7f1bf928e94": {
 				"content": [
 					{
 						"text": "Die Entwicklung verfolgen",
@@ -486,7 +477,7 @@
 				],
 				"type": "heading"
 			},
-			"01a299d3-8de3-75ce-8e1b-e7f3df0ff50d": {
+			"01a299d3-8de3-75ce-8e1b-e7f227f59458": {
 				"blocks": [
 					{
 						"content": [
@@ -509,7 +500,7 @@
 								"type": "text"
 							}
 						],
-						"id": "01a299d3-8de3-75ce-8e1b-e7f492ca2be4",
+						"id": "01a299d3-8de3-75ce-8e1b-e7f3df0ff50d",
 						"type": "paragraph"
 					},
 					{
@@ -519,7 +510,7 @@
 								"type": "text"
 							}
 						],
-						"id": "01a299d3-8de3-75ce-8e1b-e7f5c22fe281",
+						"id": "01a299d3-8de3-75ce-8e1b-e7f492ca2be4",
 						"type": "paragraph"
 					}
 				],
