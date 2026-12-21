@@ -2,13 +2,14 @@
 
 use std::{io, process::ExitCode, sync::Arc};
 
+use rhemon_api::database::{MigrationStateError, RuntimeRoleError};
 use rhemon_api::{
     accounts, app,
     articles::{
         SearchEngineSetupError, SearchIndexingError, SearchState, rebuild_search_index,
         run_search_indexing,
     },
-    config::Config,
+    config::{Config, ConfigError},
     database,
     document_reads::DocumentReads,
     drafts,
@@ -22,10 +23,12 @@ use rhemon_api::{
 use sqlx::migrate::MigrateError;
 use tokio::net::TcpListener;
 
-const USAGE: &str = "usage: rhemon_api [grant-administrator <username> | rebuild-search-index]";
+const USAGE: &str =
+    "usage: rhemon_api [migrate | grant-administrator <username> | rebuild-search-index]";
 
 enum Command {
     Serve,
+    Migrate,
     GrantAdministrator { username: String },
     RebuildSearchIndex,
 }
@@ -39,6 +42,7 @@ impl Command {
                     username: username.clone(),
                 })
             }
+            [command] if command == "migrate" => Some(Self::Migrate),
             [command] if command == "rebuild-search-index" => Some(Self::RebuildSearchIndex),
             _ => None,
         }
@@ -75,6 +79,7 @@ async fn main() -> ExitCode {
 
     let result = match command {
         Command::Serve => run(config).await,
+        Command::Migrate => run_migrate(config).await,
         Command::GrantAdministrator { username } => {
             run_grant_administrator(config, &username).await
         }
@@ -95,6 +100,24 @@ enum StartupError {
     DatabaseConnection(#[source] sqlx::Error),
     #[error("failed to run database migrations: {0}")]
     Migration(#[source] MigrateError),
+    #[error("{0}")]
+    Configuration(#[source] ConfigError),
+    #[error(
+        "RHEMON_DATABASE_RUN_MIGRATIONS must be false outside local development; the runtime \
+         role cannot migrate, run `rhemon_api migrate` with the owner role instead"
+    )]
+    MigrationsRequestedOutsideLocalDevelopment,
+    #[error(
+        "the database role of DATABASE_URL has too many privileges ({0}); use a separate \
+         runtime role and run `rhemon_api migrate` with the owner role"
+    )]
+    UnrestrictedRuntimeRole(String),
+    #[error("failed to inspect the database role: {0}")]
+    RoleInspection(#[source] sqlx::Error),
+    #[error("{0}; run `rhemon_api migrate` with the owner role before starting")]
+    MigrationsNotApplied(#[source] MigrationStateError),
+    #[error("failed to set up the runtime role: {0}")]
+    RuntimeRole(#[source] RuntimeRoleError),
     #[error("failed to configure mail delivery: {0}")]
     Mail(#[source] MailerSetupError),
     #[error("failed to set up media storage: {0}")]
@@ -110,17 +133,83 @@ enum StartupError {
 }
 
 async fn connect(config: &Config) -> Result<sqlx::PgPool, StartupError> {
-    let db = database::connect_database(&config.database)
+    let settings = &config.database;
+    if settings.run_migrations && !settings.local_development {
+        return Err(StartupError::MigrationsRequestedOutsideLocalDevelopment);
+    }
+    let db = database::connect_database(settings)
         .await
         .map_err(StartupError::DatabaseConnection)?;
 
-    if config.database.run_migrations {
+    if settings.run_migrations {
         database::run_migrations(&db)
             .await
             .map_err(StartupError::Migration)?;
         tracing::info!("database migrations applied");
     }
+    if let Err(error) = verify_runtime_database(&db, settings.local_development).await {
+        db.close().await;
+        return Err(error);
+    }
     Ok(db)
+}
+
+async fn verify_runtime_database(
+    db: &sqlx::PgPool,
+    local_development: bool,
+) -> Result<(), StartupError> {
+    let assessment = database::assess_current_role(db)
+        .await
+        .map_err(StartupError::RoleInspection)?;
+    if !assessment.is_restricted() {
+        let concerns = assessment.describe();
+        if !local_development {
+            return Err(StartupError::UnrestrictedRuntimeRole(concerns));
+        }
+        tracing::warn!(%concerns, "the database role has more privileges than the API needs");
+    }
+    if let Err(error) = database::verify_migrations_applied(db).await {
+        if !local_development {
+            return Err(StartupError::MigrationsNotApplied(error));
+        }
+        tracing::warn!(%error, "database migrations are not fully applied");
+    }
+    Ok(())
+}
+
+async fn run_migrate(config: Config) -> Result<(), StartupError> {
+    let settings = &config.database;
+    let url = settings
+        .migration_url()
+        .map_err(StartupError::Configuration)?;
+    let db = database::connect_url(settings, url)
+        .await
+        .map_err(StartupError::DatabaseConnection)?;
+    let result = migrate_and_grant(&db, settings.runtime_role.as_deref()).await;
+    db.close().await;
+    result
+}
+
+async fn migrate_and_grant(
+    db: &sqlx::PgPool,
+    runtime_role: Option<&str>,
+) -> Result<(), StartupError> {
+    database::run_migrations(db)
+        .await
+        .map_err(StartupError::Migration)?;
+    tracing::info!("database migrations applied");
+    match runtime_role {
+        Some(role) => {
+            database::grant_runtime_privileges(db, role)
+                .await
+                .map_err(StartupError::RuntimeRole)?;
+            tracing::info!("runtime privileges granted");
+        }
+        None => tracing::warn!(
+            "RHEMON_DATABASE_RUNTIME_ROLE is not set; no runtime privileges were granted"
+        ),
+    }
+    Ok(())
 }
 
 async fn run_grant_administrator(config: Config, username: &str) -> Result<(), StartupError> {
@@ -294,6 +383,11 @@ mod tests {
             Command::parse(&arguments(&["grant-administrator", "alice"])),
             Some(Command::GrantAdministrator { username }) if username == "alice"
         ));
+        assert!(matches!(
+            Command::parse(&arguments(&["migrate"])),
+            Some(Command::Migrate)
+        ));
+        assert!(Command::parse(&arguments(&["migrate", "now"])).is_none());
         assert!(matches!(
             Command::parse(&arguments(&["rebuild-search-index"])),
             Some(Command::RebuildSearchIndex)

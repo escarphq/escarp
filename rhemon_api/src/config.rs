@@ -74,6 +74,7 @@ const FORMER_VARIABLE_PREFIX: &str = "ESCARP_";
 const DEFAULT_OPENSEARCH_INDEX_PREFIX: &str = "rhemon";
 const MAX_OPENSEARCH_INDEX_PREFIX_LENGTH: usize = 50;
 const SECONDS_PER_HOUR: u64 = 3600;
+const MAX_DATABASE_ROLE_NAME_BYTES: usize = 63;
 
 pub struct Config {
     pub bind_address: SocketAddr,
@@ -98,6 +99,19 @@ pub struct DatabaseConfig {
     pub max_connections: u32,
     pub acquire_timeout: Duration,
     pub run_migrations: bool,
+    pub migration_url: Option<String>,
+    pub runtime_role: Option<String>,
+    pub local_development: bool,
+}
+
+impl DatabaseConfig {
+    pub fn migration_url(&self) -> Result<&str, ConfigError> {
+        self.migration_url
+            .as_deref()
+            .ok_or(ConfigError::RequiredOutsideLocalDevelopment(
+                "RHEMON_MIGRATION_DATABASE_URL",
+            ))
+    }
 }
 
 #[derive(Debug, Clone, PartialEq, Eq)]
@@ -377,6 +391,8 @@ impl Config {
     }
 
     fn from_lookup(lookup: impl Fn(&str) -> Option<String>) -> Result<Self, ConfigError> {
+        let email_verification = EmailVerificationConfig::from_lookup(&lookup)?;
+        let local_development = is_local_development_url(&email_verification.public_app_url);
         let config = Self {
             bind_address: parse_or_default(
                 &lookup,
@@ -389,9 +405,9 @@ impl Config {
                 "RHEMON_TRUSTED_PROXIES",
                 TrustedProxies::default(),
             )?,
-            database: DatabaseConfig::from_lookup(&lookup)?,
+            database: DatabaseConfig::from_lookup(&lookup, local_development)?,
             registration: RegistrationConfig::from_lookup(&lookup)?,
-            email_verification: EmailVerificationConfig::from_lookup(&lookup)?,
+            email_verification,
             sessions: SessionConfig::from_lookup(&lookup)?,
             articles: ArticleConfig::from_lookup(&lookup)?,
             document_reads: DocumentReadConfig::from_lookup(&lookup)?,
@@ -1158,9 +1174,38 @@ fn is_valid_index_prefix(prefix: &str) -> bool {
             .all(|character| is_alphanumeric(character) || matches!(character, '-' | '_'))
 }
 
+fn parse_database_role_name(value: &str) -> Result<String, ConfigError> {
+    let invalid = |reason: &str| ConfigError::InvalidValue {
+        name: "RHEMON_DATABASE_RUNTIME_ROLE",
+        reason: reason.to_owned(),
+    };
+    let role = value.trim();
+    if role.is_empty() {
+        return Err(invalid("must not be empty"));
+    }
+    if role.len() > MAX_DATABASE_ROLE_NAME_BYTES {
+        return Err(invalid("must be at most 63 bytes"));
+    }
+    if role.chars().any(char::is_control) {
+        return Err(invalid("must not contain control characters"));
+    }
+    Ok(role.to_owned())
+}
+
 impl DatabaseConfig {
-    fn from_lookup(lookup: &impl Fn(&str) -> Option<String>) -> Result<Self, ConfigError> {
+    fn from_lookup(
+        lookup: &impl Fn(&str) -> Option<String>,
+        local_development: bool,
+    ) -> Result<Self, ConfigError> {
         let url = lookup("DATABASE_URL").ok_or(ConfigError::MissingValue("DATABASE_URL"))?;
+        let migration_url = match lookup("RHEMON_MIGRATION_DATABASE_URL") {
+            Some(migration_url) => Some(migration_url),
+            None if local_development => Some(url.clone()),
+            None => None,
+        };
+        let runtime_role = lookup("RHEMON_DATABASE_RUNTIME_ROLE")
+            .map(|role| parse_database_role_name(&role))
+            .transpose()?;
         let max_connections = parse_or_default(
             lookup,
             "RHEMON_DATABASE_MAX_CONNECTIONS",
@@ -1184,6 +1229,9 @@ impl DatabaseConfig {
             max_connections,
             acquire_timeout: Duration::from_secs(acquire_timeout_seconds),
             run_migrations,
+            migration_url,
+            runtime_role,
+            local_development,
         })
     }
 }
@@ -1308,6 +1356,59 @@ mod tests {
             config.registration.reservation_period,
             Duration::from_secs(24 * 3600)
         );
+    }
+
+    #[test]
+    fn migration_url_falls_back_to_database_url_only_in_local_development() {
+        let local = config_from(&[DATABASE_URL]).unwrap();
+        assert_eq!(local.database.migration_url().unwrap(), DATABASE_URL.1);
+
+        let explicit = config_from(&[
+            DATABASE_URL,
+            (
+                "RHEMON_MIGRATION_DATABASE_URL",
+                "postgres://owner@db/rhemon",
+            ),
+        ])
+        .unwrap();
+        assert_eq!(
+            explicit.database.migration_url().unwrap(),
+            "postgres://owner@db/rhemon"
+        );
+
+        let production = config_from(&[
+            DATABASE_URL,
+            PRODUCTION_URL,
+            REPORT_EMAIL,
+            REPORT_ENCRYPTION_KEY,
+        ])
+        .unwrap();
+        assert!(!production.database.local_development);
+        assert!(matches!(
+            production.database.migration_url(),
+            Err(ConfigError::RequiredOutsideLocalDevelopment(
+                "RHEMON_MIGRATION_DATABASE_URL"
+            ))
+        ));
+    }
+
+    #[test]
+    fn reads_and_validates_the_runtime_role() {
+        let unset = config_from(&[DATABASE_URL]).unwrap();
+        assert_eq!(unset.database.runtime_role, None);
+
+        let set =
+            config_from(&[DATABASE_URL, ("RHEMON_DATABASE_RUNTIME_ROLE", " api_rt ")]).unwrap();
+        assert_eq!(set.database.runtime_role.as_deref(), Some("api_rt"));
+
+        let too_long = "r".repeat(MAX_DATABASE_ROLE_NAME_BYTES + 1);
+        for value in ["", "  ", "bad\nrole", too_long.as_str()] {
+            let result = config_from(&[DATABASE_URL, ("RHEMON_DATABASE_RUNTIME_ROLE", value)]);
+            assert_eq!(
+                invalid_variable_name(result),
+                "RHEMON_DATABASE_RUNTIME_ROLE"
+            );
+        }
     }
 
     #[test]
