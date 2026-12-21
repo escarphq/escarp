@@ -9,9 +9,7 @@ describe('findPathLocale', () => {
 		['/help/article/create-an-account', 'en'],
 		['/help/de', 'de'],
 		['/help/de/article/create-an-account', 'de'],
-		['/help/xx', 'en'],
-		['/studio', 'en'],
-		['/studio/granite', 'en']
+		['/help/xx', 'en']
 	])('reads the language of %s from its address', (pathname, locale) => {
 		expect(findPathLocale(pathname)).toBe(locale);
 	});
@@ -21,6 +19,8 @@ describe('findPathLocale', () => {
 		'/articles/help',
 		'/articles/de',
 		'/edit/granite',
+		'/studio',
+		'/studio/granite',
 		'/helpful',
 		'/studios',
 		'/settings/preferences'

@@ -1,5 +1,6 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 
+import { getLocale } from '#lib/paraglide/runtime.js';
 import { m } from '#lib/paraglide/messages.js';
 import {
 	MAX_CONTENT_ITEMS,
@@ -37,19 +38,19 @@ export interface DocumentLimitProblem {
 }
 
 const DESCRIPTIONS: Readonly<Record<DocumentLimitKind, () => string>> = {
-	nodes: () => m.studio_limit_nodes({ limit: MAX_NODES.toLocaleString('en') }),
+	nodes: () => m.studio_limit_nodes({ limit: MAX_NODES.toLocaleString(getLocale()) }),
 	depth: () => m.studio_limit_depth({ limit: MAX_TREE_DEPTH }),
 	sectionDepth: () => m.studio_limit_section_depth({ limit: MAX_SECTION_DEPTH }),
-	items: () => m.studio_limit_items({ limit: MAX_CONTENT_ITEMS.toLocaleString('en') }),
-	inline: () => m.studio_limit_inline({ limit: MAX_INLINE_ELEMENTS.toLocaleString('en') }),
-	text: () => m.studio_limit_text({ limit: MAX_TEXT_RUN_LENGTH.toLocaleString('en') }),
-	formula: () => m.studio_limit_formula({ limit: MAX_FORMULA_LENGTH.toLocaleString('en') }),
+	items: () => m.studio_limit_items({ limit: MAX_CONTENT_ITEMS.toLocaleString(getLocale()) }),
+	inline: () => m.studio_limit_inline({ limit: MAX_INLINE_ELEMENTS.toLocaleString(getLocale()) }),
+	text: () => m.studio_limit_text({ limit: MAX_TEXT_RUN_LENGTH.toLocaleString(getLocale()) }),
+	formula: () => m.studio_limit_formula({ limit: MAX_FORMULA_LENGTH.toLocaleString(getLocale()) }),
 	inlineFormula: () =>
-		m.studio_limit_formula({ limit: MAX_INLINE_FORMULA_LENGTH.toLocaleString('en') }),
+		m.studio_limit_formula({ limit: MAX_INLINE_FORMULA_LENGTH.toLocaleString(getLocale()) }),
 	pathPoints: () =>
-		m.studio_limit_path_points({ limit: MAX_DOCUMENT_PATH_POINTS.toLocaleString('en') }),
+		m.studio_limit_path_points({ limit: MAX_DOCUMENT_PATH_POINTS.toLocaleString(getLocale()) }),
 	layers: m.studio_limit_layers,
-	sources: () => m.studio_limit_sources({ limit: MAX_SOURCES.toLocaleString('en') })
+	sources: () => m.studio_limit_sources({ limit: MAX_SOURCES.toLocaleString(getLocale()) })
 };
 
 const contentItemTotals = new WeakMap<ArticleDocument, number>();

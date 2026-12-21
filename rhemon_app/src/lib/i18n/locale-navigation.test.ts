@@ -76,7 +76,8 @@ describe('loadPageInOtherLocale', () => {
 		['en', '/help', '/help/search'],
 		['de', '/', '/articles/granite'],
 		['de', '/', '/help/de'],
-		['en', '/', '/studio']
+		['en', '/', '/studio'],
+		['de', '/', '/studio/granite']
 	] as const)('keeps client navigation within %s from %s to %s', (locale, from, to) => {
 		page.cookie = `rhemon-locale=${locale}`;
 		openDocument(locale, from);
@@ -86,7 +87,7 @@ describe('loadPageInOtherLocale', () => {
 	});
 
 	it.each([
-		['de', '/', '/studio'],
+		['de', '/', '/help'],
 		['de', '/help/de', '/help'],
 		['en', '/help', '/help/de']
 	] as const)('loads pages with another fixed language (%s, %s to %s)', (locale, from, to) => {
@@ -98,16 +99,16 @@ describe('loadPageInOtherLocale', () => {
 
 	it('returns to the chosen language after a page with a fixed language', () => {
 		page.cookie = 'rhemon-locale=de';
-		openDocument('en', '/studio/granite');
+		openDocument('en', '/help/article/create-an-account');
 
-		expect(navigate('/studio/granite', '/articles/granite')).toBeInstanceOf(Promise);
+		expect(navigate('/help/article/create-an-account', '/articles/granite')).toBeInstanceOf(Promise);
 	});
 
 	it('uses the browser language when nothing was chosen', () => {
 		page.languages = ['fr', 'de-AT'];
-		openDocument('en', '/studio');
+		openDocument('en', '/help');
 
-		expect(navigate('/studio', '/')).toBeInstanceOf(Promise);
+		expect(navigate('/help', '/')).toBeInstanceOf(Promise);
 	});
 
 	it.each([

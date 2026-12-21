@@ -1,5 +1,6 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 
+import { getLocale } from '#lib/paraglide/runtime.js';
 import { m } from '#lib/paraglide/messages.js';
 import type { Breakpoint } from '#lib/features/documents/types.ts';
 import type { HeightLimitProblem } from '../core/document-height.ts';
@@ -79,7 +80,7 @@ export function describeCanvasWidthMismatch(mismatch: CanvasWidthMismatch): stri
 }
 
 function formatPixels(pixels: number): string {
-	return `${pixels.toLocaleString('en')} px`;
+	return `${pixels.toLocaleString(getLocale())} px`;
 }
 
 export function describeTooTallCanvas(breakpoint: Breakpoint, limit: number): string {

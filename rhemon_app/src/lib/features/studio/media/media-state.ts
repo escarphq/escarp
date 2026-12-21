@@ -1,5 +1,6 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 
+import { localizedDateTimeFormat } from '#lib/i18n/formatting.ts';
 import { m } from '#lib/paraglide/messages.js';
 import type { ImageCredit } from '#lib/features/articles/types.ts';
 import type { AssetId } from '#lib/features/documents/types.ts';
@@ -36,7 +37,7 @@ const PROCESSING_FAILURES: Readonly<Record<string, () => string>> = {
 	processing_failed: m.studio_media_state_failure_processing_failed
 };
 
-const UPLOADED_FORMAT = new Intl.DateTimeFormat('en', { dateStyle: 'medium', timeStyle: 'short' });
+const uploadedFormat = localizedDateTimeFormat({ dateStyle: 'medium', timeStyle: 'short' });
 
 const BYTE_UNITS = ['KB', 'MB', 'GB'] as const;
 const BYTES_PER_UNIT = 1024;
@@ -146,7 +147,7 @@ export function findReleaseBlocker(attribution: MediaAttribution): ReleaseBlocke
 }
 
 function formatUploadTime(media: LibraryMedia): string {
-	return UPLOADED_FORMAT.format(new Date(media.createdAt));
+	return uploadedFormat().format(new Date(media.createdAt));
 }
 
 export function describeMedia(media: LibraryMedia): string {

@@ -1,5 +1,6 @@
 <!-- SPDX-License-Identifier: AGPL-3.0-only -->
 <script lang="ts">
+	import { getLocale } from '#lib/paraglide/runtime.js';
 	import { m } from '#lib/paraglide/messages.js';
 
 	const LARGE_DOCUMENT_ELEMENTS = 1_500;
@@ -15,8 +16,8 @@
 	{#if elementCount > LARGE_DOCUMENT_ELEMENTS}
 		<p class="large">
 			{m.studio_alpha_notice_large({
-				count: elementCount.toLocaleString('en'),
-				limit: LARGE_DOCUMENT_ELEMENTS.toLocaleString('en')
+				count: elementCount.toLocaleString(getLocale()),
+				limit: LARGE_DOCUMENT_ELEMENTS.toLocaleString(getLocale())
 			})}
 		</p>
 	{/if}

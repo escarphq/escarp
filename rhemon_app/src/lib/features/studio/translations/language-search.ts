@@ -1,5 +1,6 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 
+import { getLocale } from '#lib/paraglide/runtime.js';
 import { CONTENT_LANGUAGES } from '#lib/features/documents/content-languages.ts';
 import { describeLanguage } from '../drafts/languages.ts';
 
@@ -31,11 +32,11 @@ function compareEntries(a: LanguageEntry, b: LanguageEntry): number {
 	const mainA = readMainLanguage(a.code);
 	const mainB = readMainLanguage(b.code);
 	if (mainA !== mainB) {
-		return describeLanguage(mainA).localeCompare(describeLanguage(mainB), 'en');
+		return describeLanguage(mainA).localeCompare(describeLanguage(mainB), getLocale());
 	}
 	if (a.code === mainA) return -1;
 	if (b.code === mainB) return 1;
-	return a.name.localeCompare(b.name, 'en');
+	return a.name.localeCompare(b.name, getLocale());
 }
 
 export function listLanguageEntries(): readonly LanguageEntry[] {

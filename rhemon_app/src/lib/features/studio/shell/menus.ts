@@ -1,6 +1,9 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 
+import { INTERFACE_LANGUAGES } from '#lib/i18n/languages.ts';
+import { chooseLocale } from '#lib/i18n/locale-navigation.ts';
 import { m } from '#lib/paraglide/messages.js';
+import { getLocale } from '#lib/paraglide/runtime.js';
 import { toInlineLabel } from '../inline-label.ts';
 import type { StudioSession } from '../session/studio-session.svelte.ts';
 import { separator, type MenuAction, type MenuDefinition, type MenuEntry } from '../ui/menu.ts';
@@ -40,6 +43,16 @@ export function listGroupEntries(session: StudioSession): MenuAction[] {
 		commandEntry(session, 'add-auto-layout'),
 		commandEntry(session, 'ungroup')
 	];
+}
+
+function listLanguageEntries(): MenuAction[] {
+	return INTERFACE_LANGUAGES.map(({ locale, name }) => ({
+		kind: 'action',
+		id: `language-${locale}`,
+		label: name,
+		checked: locale === getLocale(),
+		run: () => void chooseLocale(locale)
+	}));
 }
 
 export function describeUndo(label: string | undefined): string {
@@ -177,6 +190,12 @@ export function createMenus(session: StudioSession, navigation: MenuNavigation):
 					id: 'theme',
 					label: m.studio_menu_theme(),
 					entries: [entry('theme-system'), entry('theme-dark'), entry('theme-light')]
+				},
+				{
+					kind: 'submenu',
+					id: 'language',
+					label: m.language_label(),
+					entries: listLanguageEntries()
 				},
 				entry('toggle-artboard-theme'),
 				separator('view-5'),

@@ -1,5 +1,7 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 
+import { localizedListFormat } from '#lib/i18n/formatting.ts';
+import { getLocale } from '#lib/paraglide/runtime.js';
 import { m } from '#lib/paraglide/messages.js';
 import type { ApiFetch } from '#lib/api/client.ts';
 import { loadCurrentArticle, type PublishedArticle } from '#lib/features/articles/api.ts';
@@ -61,9 +63,11 @@ export async function loadTranslationStart(
 	};
 }
 
+const listFormat = localizedListFormat();
+
 function joinNames(languages: readonly string[]): string {
-	const names = languages.map(describeLanguage).sort((a, b) => a.localeCompare(b, 'en'));
-	return new Intl.ListFormat('en').format(names);
+	const names = languages.map(describeLanguage).sort((a, b) => a.localeCompare(b, getLocale()));
+	return listFormat().format(names);
 }
 
 export function describeUnavailableLanguages(start: TranslationStart): ReadonlyMap<string, string> {
