@@ -146,6 +146,12 @@ pub async fn grant_runtime_privileges(pool: &PgPool, role: &str) -> Result<(), R
         format!("GRANT USAGE, SELECT, UPDATE ON ALL SEQUENCES IN SCHEMA public TO {quoted}"),
         format!("REVOKE INSERT, UPDATE, DELETE ON public._sqlx_migrations FROM {quoted}"),
         format!("REVOKE UPDATE, DELETE ON public.audit_log_entries FROM {quoted}"),
+        format!("REVOKE DELETE ON public.redaction_register_outbox FROM {quoted}"),
+        format!(
+            "REVOKE UPDATE, DELETE ON public.redactions, public.redaction_revisions, \
+             public.redacted_elements, public.redaction_markers, \
+             public.redaction_register_identity FROM {quoted}"
+        ),
     ];
 
     let mut transaction = pool.begin().await?;

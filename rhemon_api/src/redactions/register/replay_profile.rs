@@ -1,11 +1,12 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 
+use rhemon_core::document::IdMapping;
 use sqlx::PgConnection;
 use uuid::Uuid;
 
 use super::{
     entry::RedactionEntry,
-    replay::{Applied, ReplayError},
+    replay::{Applied, ReplayError, ReplayRun},
     replay_article::{adopt_identity, mapping_of},
 };
 use crate::{
@@ -20,6 +21,7 @@ pub(super) async fn replay_profile_entry(
     actor: Option<IdentityId>,
     entry: &RedactionEntry,
     adopt: Option<Uuid>,
+    run: ReplayRun,
 ) -> Result<Applied, ReplayError> {
     let replay_id = Uuid::now_v7();
     let identity_adopted = adopt_identity(connection, adopt).await?;
@@ -37,8 +39,12 @@ pub(super) async fn replay_profile_entry(
             recorded: &entry.affected,
             retired: &entry.retired,
             markers: &entry.markers,
-            mapping: mapping_of(entry)?,
+            mapping: match run {
+                ReplayRun::First => mapping_of(entry)?,
+                ReplayRun::Repeated => IdMapping::default(),
+            },
             identity_adopted,
+            is_repeated: run == ReplayRun::Repeated,
         },
     )
     .await?;
@@ -48,6 +54,8 @@ pub(super) async fn replay_profile_entry(
         redacted: usize::from(outcome.document_redacted),
         unchanged: usize::from(outcome.document_untouched),
         fallbacks: usize::from(outcome.fallback),
+        unresolved: usize::from(outcome.document_unresolved),
+        drafts: outcome.drafts,
         skipped: usize::from(!outcome.subject_present),
         open_copies: outcome.open_copies,
         ..Applied::default()

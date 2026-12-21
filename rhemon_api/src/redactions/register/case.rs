@@ -2,13 +2,19 @@
 
 use std::fmt;
 
+use rhemon_core::document::Id;
 use serde_json::{Map, Value};
 use sqlx::PgPool;
 use uuid::Uuid;
 
-use crate::{articles::UUID_PATTERN, redactions::repository};
+use crate::{
+    articles::UUID_PATTERN,
+    document_reads::DocumentReads,
+    redactions::{errors::RedactionError, plan::find_renamed_elements, repository},
+};
 
 const MAX_CASE_REFERENCE_LENGTH: usize = 100;
+const MAX_HIT_REVISIONS: i64 = 10_000;
 
 #[derive(Debug, thiserror::Error)]
 pub enum CaseCheckError {
@@ -16,6 +22,8 @@ pub enum CaseCheckError {
         "the case reference must have 1 to 100 characters of A-Z, a-z, 0-9, dot, underscore or hyphen"
     )]
     InvalidCaseReference,
+    #[error("the revisions of an article could not be checked: {0}")]
+    Revisions(#[source] RedactionError),
     #[error(transparent)]
     Database(#[from] sqlx::Error),
 }
@@ -23,7 +31,7 @@ pub enum CaseCheckError {
 pub struct ArticleHit {
     pub article: Uuid,
     pub revision: Uuid,
-    pub element: Uuid,
+    pub elements: Vec<Uuid>,
 }
 
 pub struct ProfileHit {
@@ -34,6 +42,12 @@ pub struct ProfileHit {
 pub struct TranslationToReview {
     pub article: Uuid,
     pub source_revision: Option<Uuid>,
+}
+
+pub struct RenamedHit {
+    pub article: Uuid,
+    pub revision: Uuid,
+    pub element: Uuid,
 }
 
 pub struct TreatedRevision {
@@ -51,7 +65,9 @@ pub struct RegisterStatus {
 #[derive(Default)]
 pub struct CaseReport {
     pub article_hits: Vec<ArticleHit>,
+    pub article_hits_truncated: bool,
     pub profile_hits: Vec<ProfileHit>,
+    pub renamed_hits: Vec<RenamedHit>,
     pub translations: Vec<TranslationToReview>,
     pub left_in_place: Vec<TreatedRevision>,
     pub register: Vec<RegisterStatus>,
@@ -60,10 +76,18 @@ pub struct CaseReport {
 impl fmt::Display for CaseReport {
     fn fmt(&self, formatter: &mut fmt::Formatter<'_>) -> fmt::Result {
         for hit in &self.article_hits {
+            for element in &hit.elements {
+                writeln!(
+                    formatter,
+                    "hit article {} revision {} element {element}",
+                    hit.article, hit.revision
+                )?;
+            }
+        }
+        if self.article_hits_truncated {
             writeln!(
                 formatter,
-                "hit article {} revision {} element {}",
-                hit.article, hit.revision, hit.element
+                "article hits truncated after {MAX_HIT_REVISIONS} revisions"
             )?;
         }
         for hit in &self.profile_hits {
@@ -71,6 +95,13 @@ impl fmt::Display for CaseReport {
                 formatter,
                 "hit profile {} element {}",
                 hit.profile, hit.element
+            )?;
+        }
+        for hit in &self.renamed_hits {
+            writeln!(
+                formatter,
+                "renamed article {} revision {} element {}",
+                hit.article, hit.revision, hit.element
             )?;
         }
         for translation in &self.translations {
@@ -136,25 +167,37 @@ pub async fn check_redaction_case(
     );
     let mut report = CaseReport::default();
     if !retired.is_empty() {
-        let hits: Vec<(Uuid, Uuid, String)> = sqlx::query_as(
-            "SELECT DISTINCT article_revisions.article_id, article_revisions.id, found.match[1]
-             FROM article_revisions,
-                  regexp_matches(article_revisions.document::text, $2, 'g') AS found (match)
-             WHERE $1::jsonb ? found.match[1]
-             ORDER BY 1, 2, 3",
+        let hits: Vec<(Uuid, Uuid, Vec<String>)> = sqlx::query_as(
+            "SELECT article_id, revision_id, elements FROM (
+                 SELECT article_revisions.article_id, article_revisions.id AS revision_id,
+                        array_agg(DISTINCT found.match[1])
+                            FILTER (WHERE $1::jsonb ? found.match[1]) AS elements
+                 FROM article_revisions,
+                      regexp_matches(article_revisions.document::text, $2, 'g')
+                          AS found (match)
+                 GROUP BY article_revisions.article_id, article_revisions.id
+             ) AS scanned
+             WHERE elements IS NOT NULL
+             ORDER BY article_id, revision_id
+             LIMIT $3",
         )
         .bind(&retired_json)
         .bind(UUID_PATTERN)
+        .bind(MAX_HIT_REVISIONS + 1)
         .fetch_all(&mut *connection)
         .await?;
+        report.article_hits_truncated =
+            i64::try_from(hits.len()).is_ok_and(|len| len > MAX_HIT_REVISIONS);
         report.article_hits = hits
             .into_iter()
-            .filter_map(|(article, revision, element)| {
-                Some(ArticleHit {
-                    article,
-                    revision,
-                    element: Uuid::try_parse(&element).ok()?,
-                })
+            .take(usize::try_from(MAX_HIT_REVISIONS).unwrap_or(usize::MAX))
+            .map(|(article, revision, elements)| ArticleHit {
+                article,
+                revision,
+                elements: elements
+                    .iter()
+                    .filter_map(|element| Uuid::try_parse(element).ok())
+                    .collect(),
             })
             .collect();
         let profile_hits: Vec<(Uuid, String)> = sqlx::query_as(
@@ -186,7 +229,33 @@ pub async fn check_redaction_case(
     .bind(case_reference)
     .fetch_all(&mut *connection)
     .await?;
+    let reads = DocumentReads::default();
     for subject in subjects {
+        let subject_retired: Vec<Uuid> = sqlx::query_scalar(
+            "SELECT DISTINCT redacted_elements.element_id
+             FROM redacted_elements
+             JOIN redactions ON redactions.id = redacted_elements.redaction_id
+             WHERE redactions.case_reference = $1 AND redacted_elements.subject_id = $2",
+        )
+        .bind(case_reference)
+        .bind(subject)
+        .fetch_all(&mut *connection)
+        .await?;
+        let renamed = find_renamed_elements(
+            &mut connection,
+            &reads,
+            subject,
+            &subject_retired.into_iter().map(Id::from).collect(),
+        )
+        .await
+        .map_err(CaseCheckError::Revisions)?;
+        report
+            .renamed_hits
+            .extend(renamed.into_iter().map(|found| RenamedHit {
+                article: subject,
+                revision: found.revision_id,
+                element: found.element_id,
+            }));
         let group: Option<Uuid> =
             sqlx::query_scalar("SELECT translation_group_id FROM articles WHERE id = $1")
                 .bind(subject)
@@ -243,13 +312,21 @@ pub async fn check_redaction_case(
             written,
         }));
     let removals: Vec<(Uuid, bool)> = sqlx::query_as(
-        "SELECT DISTINCT outbox.entry_id, outbox.written_at IS NOT NULL
-         FROM redactions
-         JOIN redaction_register_outbox AS outbox
-             ON outbox.kind = 'media_removal'
-            AND jsonb_typeof(redactions.affected -> 'media') = 'array'
-            AND (redactions.affected -> 'media') ? outbox.entry_id::text
-         WHERE redactions.case_reference = $1
+        "SELECT affected_media.id,
+                COALESCE(outbox.written_at IS NOT NULL, false) OR affected_media.is_replayed
+         FROM (
+             SELECT media_id::uuid AS id,
+                    bool_or(redactions.replay_of IS NOT NULL) AS is_replayed
+             FROM redactions,
+                  jsonb_array_elements_text(
+                      CASE WHEN jsonb_typeof(redactions.affected -> 'media') = 'array'
+                           THEN redactions.affected -> 'media' ELSE '[]'::jsonb END
+                  ) AS media_id
+             WHERE redactions.case_reference = $1
+             GROUP BY media_id
+         ) AS affected_media
+         LEFT JOIN redaction_register_outbox AS outbox
+             ON outbox.kind = 'media_removal' AND outbox.entry_id = affected_media.id
          ORDER BY 1",
     )
     .bind(case_reference)

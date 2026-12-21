@@ -49,6 +49,7 @@ impl From<ChangeProfileDocumentError> for ApiError {
         match error {
             ChangeProfileDocumentError::NotFound => Self::NotFound,
             ChangeProfileDocumentError::Conflict { head } => reject_stale_revision(&error, head),
+            ChangeProfileDocumentError::Redaction(error) => error.into(),
             ChangeProfileDocumentError::Media(error) => reject_media_reference(error),
             ChangeProfileDocumentError::Database(error) => Self::internal(error),
         }

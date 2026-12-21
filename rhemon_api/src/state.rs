@@ -16,7 +16,7 @@ use crate::{
     drafts::DraftState,
     mail::Mailer,
     media::MediaState,
-    redactions::RedactionRegister,
+    redactions::{RedactionRegister, RegisterMismatch},
     reports::ReportState,
     request_bodies::RequestBodies,
 };
@@ -35,6 +35,7 @@ pub struct AppState {
     pub(crate) search: Arc<SearchState>,
     pub(crate) reports: Arc<ReportState>,
     pub(crate) redaction_register: Option<Arc<RedactionRegister>>,
+    pub(crate) register_mismatch: RegisterMismatch,
 }
 
 impl AppState {
@@ -65,6 +66,7 @@ impl AppState {
             media: None,
             search: Arc::new(SearchState::default()),
             redaction_register: None,
+            register_mismatch: RegisterMismatch::default(),
             reports: Arc::new(ReportState::new(
                 &ReportConfig::default(),
                 AllowedOrigin::of_url(&email_verification.public_app_url),
@@ -94,6 +96,11 @@ impl AppState {
 
     pub fn with_redaction_register(mut self, register: Arc<RedactionRegister>) -> Self {
         self.redaction_register = Some(register);
+        self
+    }
+
+    pub fn with_register_mismatch(mut self, mismatch: RegisterMismatch) -> Self {
+        self.register_mismatch = mismatch;
         self
     }
 

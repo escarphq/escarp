@@ -179,6 +179,50 @@ async fn runtime_role_cannot_rewrite_audit_log_or_migration_history(owner: PgPoo
 }
 
 #[sqlx::test(migrations = "../migrations")]
+async fn runtime_role_cannot_rewrite_redaction_records(owner: PgPool) {
+    with_runtime_role(owner, |_, runtime, role| async move {
+        let immutable = [
+            "redactions",
+            "redaction_revisions",
+            "redacted_elements",
+            "redaction_markers",
+            "redaction_register_identity",
+        ];
+        for table in immutable {
+            let privileges: (bool, bool, bool, bool) = sqlx::query_as(
+                "SELECT has_table_privilege($1, $2, 'SELECT'),
+                        has_table_privilege($1, $2, 'INSERT'),
+                        has_table_privilege($1, $2, 'UPDATE'),
+                        has_table_privilege($1, $2, 'DELETE')",
+            )
+            .bind(&role)
+            .bind(table)
+            .fetch_one(&runtime)
+            .await
+            .unwrap();
+            assert_eq!(privileges, (true, true, false, false), "{table}");
+        }
+        let outbox: (bool, bool, bool, bool) = sqlx::query_as(
+            "SELECT has_table_privilege($1, 'redaction_register_outbox', 'SELECT'),
+                    has_table_privilege($1, 'redaction_register_outbox', 'INSERT'),
+                    has_table_privilege($1, 'redaction_register_outbox', 'UPDATE'),
+                    has_table_privilege($1, 'redaction_register_outbox', 'DELETE')",
+        )
+        .bind(&role)
+        .fetch_one(&runtime)
+        .await
+        .unwrap();
+        assert_eq!(outbox, (true, true, true, false));
+        assert!(is_privilege_error(
+            sqlx::query("DELETE FROM redaction_register_outbox")
+                .execute(&runtime)
+                .await
+        ));
+    })
+    .await;
+}
+
+#[sqlx::test(migrations = "../migrations")]
 async fn granting_is_repeatable_and_covers_tables_of_later_migrations(owner: PgPool) {
     with_runtime_role(owner, |owner, runtime, role| async move {
         sqlx::query("CREATE TABLE role_later (id integer PRIMARY KEY)")

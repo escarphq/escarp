@@ -11,7 +11,7 @@ use super::{
 };
 use crate::{
     accounts::{IdentityId, Username, profiles::repository::lock_profile},
-    articles::{RedactionGuardError, check_redactions},
+    articles::{RedactionGuardError, check_profile_document_resolved, check_redactions},
     content_language::ContentLanguage,
     document_reads::{DocumentReadPermit, DocumentReads, DocumentReadsBusy},
     licences::{LicenceConsentError, LicenceReference, require_profile_consent},
@@ -79,6 +79,8 @@ pub enum ChangeProfileDocumentError {
     NotFound,
     #[error("the profile document has changed since this revision")]
     Conflict { head: ProfileRevisionId },
+    #[error(transparent)]
+    Redaction(#[from] RedactionGuardError),
     #[error(transparent)]
     Media(MediaReferenceError),
     #[error(transparent)]
@@ -264,6 +266,9 @@ pub async fn set_profile_document_visibility(
     let current = lock_current_revision(&mut transaction, identity).await?;
     if current.visibility == visibility {
         return Ok(());
+    }
+    if visibility == ProfileDocumentVisibility::Public {
+        check_profile_document_resolved(&mut transaction, identity.as_uuid()).await?;
     }
     let media = find_profile_document_media(&mut transaction, identity).await?;
     repository::update_visibility(&mut transaction, identity, visibility).await?;

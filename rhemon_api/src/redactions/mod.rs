@@ -13,7 +13,12 @@ pub use errors::RedactionError;
 pub(crate) use handlers::{register_unavailable, routes};
 pub use register::{
     CaseCheckError, CaseReport, DeliveryError, EntryKind, EntryRef, EntryWrite, InitRegisterError,
-    RedactionRegister, RegisterActorError, RegisterCheckError, RegisterError, RegisterSetupError,
-    ReplayError, ReplayReport, check_redaction_case, check_redaction_register, deliver_due_entries,
-    deliver_entries, init_redaction_register, reapply_redactions, run_redaction_register_delivery,
+    InitRegisterReport, ListedEntry, OutstandingRemoval, OutstandingRemovals,
+    OutstandingRemovalsError, QueueRemovalsError, RedactionRegister, RegisterActorError,
+    RegisterCheckError, RegisterError, RegisterMismatch, RegisterSetupError, ReplayError,
+    ReplayReport, check_outstanding_removals, check_redaction_case, check_redaction_register,
+    compare_redaction_register, deliver_due_entries, deliver_entries, init_redaction_register,
+    reapply_redactions, register_unregistered_media_removals, run_redaction_register_delivery,
+    stop_after_grace, watch_redaction_register,
 };
+pub(crate) use register::{enqueue_media_removal_entry, enqueue_redaction_entry};

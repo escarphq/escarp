@@ -21,6 +21,13 @@ async fn report_liveness() -> Json<HealthStatus> {
 }
 
 async fn report_readiness(State(state): State<AppState>) -> Result<Json<HealthStatus>, ApiError> {
+    if state.register_mismatch.is_set() {
+        return Err(ApiError::ServiceUnavailable {
+            code: "redaction_register_mismatch",
+            message: "the takedown register no longer matches the database".to_owned(),
+            retry_after: None,
+        });
+    }
     database::verify_database_connection(&state.db)
         .await
         .map_err(ApiError::DatabaseUnavailable)?;

@@ -342,6 +342,12 @@ pub(super) struct RevisionPreview {
     pub(super) elements: Vec<ElementDigest>,
 }
 
+#[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord, Serialize)]
+pub(super) struct RenamedElement {
+    pub(super) revision_id: Uuid,
+    pub(super) element_id: Uuid,
+}
+
 #[derive(Serialize)]
 pub(super) struct TranslationToReview {
     pub(super) article_id: Uuid,
@@ -363,6 +369,7 @@ pub(super) struct DryRunResponse {
     pub(super) drafts: DraftPreview,
     pub(super) media_ids: Vec<Uuid>,
     pub(super) implied_sources: Vec<String>,
+    pub(super) renamed_elements: Vec<RenamedElement>,
     pub(super) open_copies: OpenCopies,
     pub(super) same_slug_addresses: Vec<Uuid>,
     pub(super) translations_to_review: Vec<TranslationToReview>,

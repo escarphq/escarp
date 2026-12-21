@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 
-use std::{io, process::ExitCode, sync::Arc};
+use std::{io, process::ExitCode, sync::Arc, time::Duration};
 
 use rhemon_api::database::{MigrationStateError, RuntimeRoleError};
 use rhemon_api::{
@@ -17,9 +17,11 @@ use rhemon_api::{
     media::{self, MediaState, MediaStorage, StorageSetupError},
     permissions::{GrantAdministratorError, grant_administrator},
     redactions::{
-        CaseCheckError, InitRegisterError, RedactionRegister, RegisterCheckError,
-        RegisterSetupError, ReplayError, check_redaction_case, check_redaction_register,
-        init_redaction_register, reapply_redactions, run_redaction_register_delivery,
+        CaseCheckError, InitRegisterError, OutstandingRemovalsError, QueueRemovalsError,
+        RedactionRegister, RegisterCheckError, RegisterMismatch, RegisterSetupError, ReplayError,
+        check_outstanding_removals, check_redaction_case, check_redaction_register,
+        init_redaction_register, reapply_redactions, register_unregistered_media_removals,
+        run_redaction_register_delivery, stop_after_grace, watch_redaction_register,
     },
     server,
     state::AppState,
@@ -28,18 +30,30 @@ use rhemon_api::{
 use sqlx::migrate::MigrateError;
 use tokio::net::TcpListener;
 
+const MISMATCH_SHUTDOWN_GRACE: Duration = Duration::from_secs(30);
+const MISMATCH_EXIT_CODE: i32 = 1;
+
 const USAGE: &str = "usage: rhemon_api [migrate | grant-administrator <username> | \
-    rebuild-search-index | init-redaction-register [--actor <username>] | \
-    reapply-redactions [--actor <username>] | check-redaction-case <case_reference>]";
+    rebuild-search-index | init-redaction-register [--actor <username>] [--no-previous-register] | \
+    reapply-redactions --actor <username> | check-redaction-case <case_reference>]";
 
 enum Command {
     Serve,
     Migrate,
-    GrantAdministrator { username: String },
+    GrantAdministrator {
+        username: String,
+    },
     RebuildSearchIndex,
-    InitRedactionRegister { actor: Option<String> },
-    ReapplyRedactions { actor: Option<String> },
-    CheckRedactionCase { case_reference: String },
+    InitRedactionRegister {
+        actor: Option<String>,
+        no_previous_register: bool,
+    },
+    ReapplyRedactions {
+        actor: Option<String>,
+    },
+    CheckRedactionCase {
+        case_reference: String,
+    },
 }
 
 impl Command {
@@ -53,13 +67,8 @@ impl Command {
             }
             [command] if command == "migrate" => Some(Self::Migrate),
             [command] if command == "rebuild-search-index" => Some(Self::RebuildSearchIndex),
-            [command] if command == "init-redaction-register" => {
-                Some(Self::InitRedactionRegister { actor: None })
-            }
-            [command, flag, actor] if command == "init-redaction-register" && flag == "--actor" => {
-                Some(Self::InitRedactionRegister {
-                    actor: Some(actor.clone()),
-                })
+            [command, options @ ..] if command == "init-redaction-register" => {
+                Self::parse_init_options(options)
             }
             [command] if command == "reapply-redactions" => {
                 Some(Self::ReapplyRedactions { actor: None })
@@ -76,6 +85,23 @@ impl Command {
             }
             _ => None,
         }
+    }
+
+    fn parse_init_options(options: &[String]) -> Option<Self> {
+        let mut actor = None;
+        let mut no_previous_register = false;
+        let mut remaining = options.iter();
+        while let Some(option) = remaining.next() {
+            match option.as_str() {
+                "--actor" if actor.is_none() => actor = Some(remaining.next()?.clone()),
+                "--no-previous-register" if !no_previous_register => no_previous_register = true,
+                _ => return None,
+            }
+        }
+        Some(Self::InitRedactionRegister {
+            actor,
+            no_previous_register,
+        })
     }
 }
 
@@ -114,9 +140,10 @@ async fn main() -> ExitCode {
             run_grant_administrator(config, &username).await
         }
         Command::RebuildSearchIndex => run_rebuild_search_index(config).await,
-        Command::InitRedactionRegister { actor } => {
-            run_init_redaction_register(config, actor.as_deref()).await
-        }
+        Command::InitRedactionRegister {
+            actor,
+            no_previous_register,
+        } => run_init_redaction_register(config, actor.as_deref(), no_previous_register).await,
         Command::ReapplyRedactions { actor } => {
             run_reapply_redactions(config, actor.as_deref()).await
         }
@@ -169,6 +196,15 @@ enum StartupError {
     RedactionRegister(#[source] RegisterSetupError),
     #[error("{0}")]
     RedactionRegisterCheck(#[source] RegisterCheckError),
+    #[error(
+        "the takedown register no longer matches the database; the server stopped to avoid \
+         serving removed content. After a restore, configure the original takedown register"
+    )]
+    RedactionRegisterMismatch,
+    #[error("{0}")]
+    OutstandingRemovals(#[source] OutstandingRemovalsError),
+    #[error("failed to queue removed media for the takedown register: {0}")]
+    QueueMediaRemovals(#[source] QueueRemovalsError),
     #[error("failed to initialize the takedown register: {0}")]
     InitRedactionRegister(#[source] InitRegisterError),
     #[error("failed to reapply redactions: {0}")]
@@ -317,13 +353,15 @@ fn build_register(config: &Config) -> Result<Option<Arc<RedactionRegister>>, Sta
 async fn run_init_redaction_register(
     config: Config,
     actor: Option<&str>,
+    no_previous_register: bool,
 ) -> Result<(), StartupError> {
     let register = build_register(&config)?;
     let db = connect(&config).await?;
-    let result = init_redaction_register(&db, register.as_deref(), actor).await;
+    let result =
+        init_redaction_register(&db, register.as_deref(), actor, no_previous_register).await;
     db.close().await;
-    let register_id = result.map_err(StartupError::InitRedactionRegister)?;
-    println!("takedown register {register_id} initialized");
+    let report = result.map_err(StartupError::InitRedactionRegister)?;
+    println!("{report}");
     Ok(())
 }
 
@@ -365,15 +403,23 @@ async fn run(config: Config) -> Result<(), StartupError> {
         MediaStorage::from_config(&config.media_storage).map_err(StartupError::MediaStorage)?;
     let redaction_register = build_register(&config)?;
     let db = connect(&config).await?;
-    if let Err(error) = check_redaction_register(
-        &db,
-        redaction_register.as_deref(),
-        config.database.local_development,
-    )
-    .await
-    {
+    if let Err(error) = check_redaction_register(&db, redaction_register.as_deref()).await {
         db.close().await;
         return Err(StartupError::RedactionRegisterCheck(error));
+    }
+    if let Err(error) = check_outstanding_removals(&db).await {
+        db.close().await;
+        return Err(StartupError::OutstandingRemovals(error));
+    }
+    if let Some(register) = redaction_register.as_deref() {
+        match register_unregistered_media_removals(&db, register).await {
+            Ok(0) => {}
+            Ok(queued) => tracing::info!(queued, "queued removed media for the takedown register"),
+            Err(error) => {
+                db.close().await;
+                return Err(StartupError::QueueMediaRemovals(error));
+            }
+        }
     }
 
     let mailer = Mailer::from_config(&config.mail).map_err(StartupError::Mail)?;
@@ -450,12 +496,37 @@ async fn run(config: Config) -> Result<(), StartupError> {
     .with_media(media_state)
     .with_search(search)
     .with_reports(&config.reports);
-    let state = match redaction_register {
-        Some(register) => state.with_redaction_register(register),
+    let register_mismatch = RegisterMismatch::default();
+    let state = state.with_register_mismatch(register_mismatch.clone());
+    let state = match &redaction_register {
+        Some(register) => state.with_redaction_register(Arc::clone(register)),
         None => state,
     };
+    let register_monitor = async {
+        match &redaction_register {
+            Some(register) => {
+                watch_redaction_register(
+                    db.clone(),
+                    Arc::clone(register),
+                    register_mismatch.clone(),
+                )
+                .await
+            }
+            None => std::future::pending().await,
+        }
+    };
     let router = app::build_router(state);
-    server::serve(listener, router, shutdown_signal()).await;
+    let shutdown = async {
+        tokio::select! {
+            () = shutdown_signal() => {}
+            () = register_monitor => {
+                tokio::spawn(stop_after_grace(MISMATCH_SHUTDOWN_GRACE, || {
+                    std::process::exit(MISMATCH_EXIT_CODE)
+                }));
+            }
+        }
+    };
+    server::serve(listener, router, shutdown).await;
 
     cleanup.abort();
     password_reset_cleanup.abort();
@@ -468,6 +539,9 @@ async fn run(config: Config) -> Result<(), StartupError> {
         delivery.abort();
     }
     db.close().await;
+    if register_mismatch.is_set() {
+        return Err(StartupError::RedactionRegisterMismatch);
+    }
     Ok(())
 }
 
@@ -529,7 +603,7 @@ mod tests {
         assert!(Command::parse(&arguments(&["serve"])).is_none());
         assert!(matches!(
             Command::parse(&arguments(&["init-redaction-register", "--actor", "ops"])),
-            Some(Command::InitRedactionRegister { actor: Some(actor) }) if actor == "ops"
+            Some(Command::InitRedactionRegister { actor: Some(actor), no_previous_register: false }) if actor == "ops"
         ));
         assert!(matches!(
             Command::parse(&arguments(&["reapply-redactions", "--actor", "ops"])),
@@ -537,8 +611,32 @@ mod tests {
         ));
         assert!(matches!(
             Command::parse(&arguments(&["init-redaction-register"])),
-            Some(Command::InitRedactionRegister { actor: None })
+            Some(Command::InitRedactionRegister {
+                actor: None,
+                no_previous_register: false
+            })
         ));
+        assert!(matches!(
+            Command::parse(&arguments(&[
+                "init-redaction-register",
+                "--no-previous-register",
+                "--actor",
+                "ops"
+            ])),
+            Some(Command::InitRedactionRegister {
+                actor: Some(_),
+                no_previous_register: true
+            })
+        ));
+        assert!(Command::parse(&arguments(&["init-redaction-register", "--actor"])).is_none());
+        assert!(
+            Command::parse(&arguments(&[
+                "init-redaction-register",
+                "--no-previous-register",
+                "--no-previous-register"
+            ]))
+            .is_none()
+        );
         assert!(matches!(
             Command::parse(&arguments(&["reapply-redactions"])),
             Some(Command::ReapplyRedactions { actor: None })

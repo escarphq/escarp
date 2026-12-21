@@ -3149,7 +3149,10 @@ paths:
         "409":
           description: >
             Media of the document is not ready (`media_not_ready`) or not
-            released (`media_not_released`), with `details.media_id`.
+            released (`media_not_released`), with `details.media_id`. Or the
+            document was withdrawn after a restore because it could not be
+            checked for removed content (`redacted_content`); it becomes public
+            again only by publishing it anew.
           content:
             application/json:
               schema:
@@ -5088,6 +5091,7 @@ components:
         - drafts
         - media_ids
         - implied_sources
+        - renamed_elements
         - open_copies
         - same_slug_addresses
         - translations_to_review
@@ -5154,6 +5158,23 @@ components:
           items:
             type: string
             format: uuid
+        renamed_elements:
+          type: array
+          description: >
+            Elements that carry a targeted element under another identifier,
+            because an earlier redaction of the article renamed it, and that
+            still hold content. This redaction does not remove them. Review each
+            one and target its own identifier if it holds the content.
+          items:
+            type: object
+            required: [revision_id, element_id]
+            properties:
+              revision_id:
+                type: string
+                format: uuid
+              element_id:
+                type: string
+                format: uuid
         open_copies:
           $ref: "#/components/schemas/OpenCopies"
         same_slug_addresses:

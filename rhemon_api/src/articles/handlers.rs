@@ -294,7 +294,7 @@ async fn create_article_from_request(
             "translations are published through drafts",
         ));
     }
-    let slug = ArticleSlug::parse(&request.slug)
+    let slug = ArticleSlug::parse_for_claim(&request.slug)
         .map_err(|error| ApiError::invalid_request("invalid_slug", error))?;
     let language = request
         .language

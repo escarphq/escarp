@@ -3,7 +3,8 @@
 use std::collections::BTreeSet;
 
 use rhemon_core::document::{
-    Document, DocumentKind, Id, IdMapping, RedactionTargets, redact, redaction_fallback_document,
+    Document, DocumentKind, Id, IdMapping, RedactionPlan, RedactionTargets, redact,
+    redaction_fallback_document,
 };
 use serde_json::{Value, json};
 use sqlx::PgConnection;
@@ -15,17 +16,23 @@ use super::{
     service::{
         Application, apply_profile_redaction, find_open_copies, load_document, retired_value,
     },
+    verify::{
+        BIOGRAPHY, DISPLAY_NAME, DOCUMENT_UNRESOLVED, ELEMENT, WITHDRAWAL,
+        find_outstanding_in_profile, is_document_redacted_for,
+    },
 };
 use crate::{
     accounts::IdentityId,
+    articles::load_stored_mappings,
     audit::{AuditEvent, record_audit_event},
     document_reads::DocumentReads,
     drafts::{find_drafts_holding, find_drafts_of_profile},
     redactions::{
         errors::RedactionError,
         models::{ElementSelection, OpenCopies},
-        plan::map_redact_error,
+        plan::{map_redact_error, recorded_family},
         repository::{self as redaction_repository, NewReplay},
+        service::mapping_value,
     },
 };
 
@@ -42,6 +49,7 @@ pub(in crate::redactions) struct ProfileReplay<'a> {
     pub(in crate::redactions) markers: &'a [Uuid],
     pub(in crate::redactions) mapping: IdMapping,
     pub(in crate::redactions) identity_adopted: bool,
+    pub(in crate::redactions) is_repeated: bool,
 }
 
 pub(in crate::redactions) struct ProfileReplayOutcome {
@@ -49,12 +57,22 @@ pub(in crate::redactions) struct ProfileReplayOutcome {
     pub(in crate::redactions) document_redacted: bool,
     pub(in crate::redactions) fallback: bool,
     pub(in crate::redactions) document_untouched: bool,
+    pub(in crate::redactions) document_unresolved: bool,
+    pub(in crate::redactions) drafts: usize,
     pub(in crate::redactions) open_copies: Option<OpenCopies>,
 }
 
+struct Scope {
+    family: BTreeSet<Id>,
+    retired: BTreeSet<Id>,
+    mapping: IdMapping,
+}
+
+#[derive(Default)]
 struct RestoredDocument {
     document: Option<Document>,
     fallback: bool,
+    unresolved: bool,
 }
 
 fn fallback_document() -> Result<RestoredDocument, RedactionError> {
@@ -62,6 +80,7 @@ fn fallback_document() -> Result<RestoredDocument, RedactionError> {
         .map(|document| RestoredDocument {
             document: Some(document),
             fallback: true,
+            unresolved: false,
         })
         .map_err(|error| RedactionError::Verification(error.to_string()))
 }
@@ -72,7 +91,7 @@ async fn redact_restored_document(
     replay: &ProfileReplay<'_>,
     stored: &StoredDocument,
     selection: &ElementSelection,
-    retired: &BTreeSet<Id>,
+    scope: &mut Scope,
 ) -> Result<RestoredDocument, RedactionError> {
     let loaded = match load_document(connection, reads, replay.identity, stored).await {
         Ok(loaded) => loaded,
@@ -85,22 +104,34 @@ async fn redact_restored_document(
             let held: BTreeSet<Id> = loaded
                 .document
                 .positional_ids()
-                .intersection(retired)
+                .intersection(&scope.family)
                 .copied()
                 .collect();
             if held.is_empty() {
+                let is_redacted =
+                    is_document_redacted_for(connection, replay.identity, &scope.family).await?;
                 return Ok(RestoredDocument {
-                    document: None,
-                    fallback: false,
+                    unresolved: !is_redacted && !scope.retired.is_empty(),
+                    ..RestoredDocument::default()
                 });
             }
             RedactionTargets::Elements(held)
         }
     };
-    match redact(&loaded.document, &targets, &replay.mapping) {
+    let redacted = RedactionPlan::new(&loaded.document, &targets).and_then(|plan| {
+        scope.mapping = scope.mapping.extended_for(plan.retired.iter().copied());
+        let mapping = &scope.mapping;
+        scope.retired.extend(
+            plan.retired
+                .into_iter()
+                .filter(|id| mapping.get(*id).is_some()),
+        );
+        redact(&loaded.document, &targets, mapping)
+    });
+    match redacted {
         Ok(document) => Ok(RestoredDocument {
             document: Some(document),
-            fallback: false,
+            ..RestoredDocument::default()
         }),
         Err(error) => {
             let error = map_redact_error(error);
@@ -115,43 +146,87 @@ async fn redact_restored_document(
     }
 }
 
+fn keep_outstanding_targets(targets: &mut ProfileTargets, outstanding: &BTreeSet<&'static str>) {
+    targets.biography &= outstanding.contains(BIOGRAPHY);
+    targets.display_name &= outstanding.contains(DISPLAY_NAME);
+    targets.withdraw_document &= outstanding.contains(WITHDRAWAL);
+    if !outstanding.contains(ELEMENT) && !outstanding.contains(DOCUMENT_UNRESOLVED) {
+        targets.elements = None;
+    }
+}
+
 pub(in crate::redactions) async fn replay_profile(
     connection: &mut PgConnection,
     reads: &DocumentReads,
     replay: ProfileReplay<'_>,
 ) -> Result<ProfileReplayOutcome, RedactionError> {
     let identity = replay.identity;
-    let targets = ProfileTargets::from_value(replay.targets.clone())?;
-    let retired: BTreeSet<Id> = replay.retired.iter().copied().map(Id::from).collect();
+    let mut targets = ProfileTargets::from_value(replay.targets.clone())?;
+    let mut recorded: BTreeSet<Id> = replay.retired.iter().copied().map(Id::from).collect();
     let drafts = find_drafts_of_profile(connection, identity, true).await?;
     let present = repository::lock_profile(connection, identity).await?;
-    let stored = if present {
+    if replay.is_repeated {
+        let outstanding = find_outstanding_in_profile(
+            connection,
+            reads,
+            replay.replay_of,
+            identity,
+            replay.targets,
+            replay.recorded,
+            &recorded,
+        )
+        .await?;
+        keep_outstanding_targets(&mut targets, &outstanding);
+        if targets.elements.is_none() {
+            recorded.clear();
+        }
+    }
+    let stored_mappings = load_stored_mappings(connection, "profile", identity.as_uuid()).await?;
+    let mut scope = Scope {
+        family: recorded_family(&recorded, replay.recorded, &stored_mappings),
+        mapping: replay.mapping.extended_for(recorded.iter().copied()),
+        retired: recorded,
+    };
+    let changes_document =
+        !replay.is_repeated || targets.elements.is_some() || targets.withdraw_document;
+    let stored = if present && changes_document {
         repository::find_document(connection, identity).await?
     } else {
         None
     };
+    let restored = match (&stored, &targets.elements) {
+        (Some(stored), Some(selection)) => {
+            redact_restored_document(connection, reads, &replay, stored, selection, &mut scope)
+                .await?
+        }
+        _ => RestoredDocument::default(),
+    };
+    targets.withdraw_document |= restored.unresolved;
+    let document_redacted = restored.document.is_some();
+    let retired: Vec<Uuid> = scope.retired.iter().map(|id| id.as_uuid()).collect();
     let holding = if present {
-        find_drafts_holding(connection, &drafts, replay.retired).await?
+        find_drafts_holding(connection, &drafts, &retired).await?
     } else {
         Vec::new()
     };
-    let restored = match (&stored, &targets.elements) {
-        (Some(stored), Some(selection)) => {
-            redact_restored_document(connection, reads, &replay, stored, selection, &retired)
-                .await?
-        }
-        _ => RestoredDocument {
-            document: None,
-            fallback: false,
-        },
-    };
-    let document_redacted = restored.document.is_some();
+    let related_identifiers: Vec<String> = scope
+        .family
+        .difference(&scope.retired)
+        .map(ToString::to_string)
+        .collect();
+    let unresolved_publication = stored
+        .as_ref()
+        .filter(|_| restored.unresolved)
+        .map(|stored| stored.publication.as_str());
     let affected = json!({
-        "mapping": replay.recorded.get("mapping").cloned().unwrap_or(Value::Null),
+        "mapping": mapping_value(&scope.mapping),
+        "related_identifiers": related_identifiers,
         "implied_sources": replay.recorded.get("implied_sources").cloned().unwrap_or(json!([])),
         "drafts": holding.len(),
         "media_ids": replay.recorded.get("media_ids").cloned().unwrap_or(json!([])),
         "document_redacted": document_redacted,
+        "document_unresolved": restored.unresolved,
+        "unresolved_publication": unresolved_publication,
         "document_withdrawn": targets.withdraw_document && stored.is_some(),
         "biography_reset": targets.biography && present,
         "display_name_reset": targets.display_name && present,
@@ -175,17 +250,18 @@ pub(in crate::redactions) async fn replay_profile(
         connection,
         replay.replay_id,
         identity.as_uuid(),
-        replay.retired,
+        &retired,
     )
     .await?;
     let mut marker_owners: BTreeSet<Uuid> = replay.markers.iter().copied().collect();
+    let mut rewritten_drafts = 0;
     if present {
         let application = Application {
             identity,
             stored_revision: stored.as_ref().map(|stored| stored.revision_id),
             targets: &targets,
-            retired: &retired,
-            mapping: &replay.mapping,
+            retired: &scope.retired,
+            mapping: &scope.mapping,
         };
         let applied = apply_profile_redaction(
             connection,
@@ -196,6 +272,7 @@ pub(in crate::redactions) async fn replay_profile(
             &holding,
         )
         .await?;
+        rewritten_drafts = applied.drafts;
         marker_owners.extend(applied.marker_owners.iter().map(|id| id.as_uuid()));
     }
     let markers: Vec<Uuid> = marker_owners.into_iter().collect();
@@ -207,7 +284,7 @@ pub(in crate::redactions) async fn replay_profile(
     )
     .await?;
     let open_copies = if present {
-        let retired_json = retired_value(replay.retired.iter().map(ToString::to_string));
+        let retired_json = retired_value(retired.iter().map(ToString::to_string));
         Some(find_open_copies(connection, identity, &retired_json).await?)
     } else {
         None
@@ -227,11 +304,12 @@ pub(in crate::redactions) async fn replay_profile(
                 "category": replay.category,
                 "case_reference": replay.case_reference,
                 "document_redacted": document_redacted,
+                "document_unresolved": restored.unresolved,
                 "fallback_documents": u8::from(restored.fallback),
                 "document_withdrawn": targets.withdraw_document && stored.is_some(),
                 "biography_reset": targets.biography && present,
                 "display_name_reset": targets.display_name && present,
-                "drafts": holding.len(),
+                "drafts": rewritten_drafts,
                 "identity_adopted": replay.identity_adopted,
             }),
         },
@@ -241,7 +319,9 @@ pub(in crate::redactions) async fn replay_profile(
         subject_present: present,
         document_redacted,
         fallback: restored.fallback,
-        document_untouched: stored.is_some() && !document_redacted,
+        document_untouched: stored.is_some() && !document_redacted && !restored.unresolved,
+        document_unresolved: restored.unresolved,
+        drafts: rewritten_drafts,
         open_copies,
     })
 }

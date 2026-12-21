@@ -1,10 +1,16 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 
+use std::fmt;
+
 use serde_json::json;
 use sqlx::PgPool;
 use uuid::Uuid;
 
-use super::store::{EntryWrite, RedactionRegister, RegisterError};
+use super::{
+    delivery::{DeliveryError, deliver_due_entries},
+    outbox::enqueue_media_removal_entry,
+    store::{EntryWrite, RedactionRegister, RegisterError},
+};
 use crate::{
     accounts::{IdentityId, Username, find_verified_user_by_username},
     audit::{AuditEvent, record_audit_event},
@@ -30,8 +36,18 @@ pub enum InitRegisterError {
     LocationNotEmpty,
     #[error("the database already holds a register identity, a redaction or an outbox row")]
     DatabaseNotEmpty,
+    #[error(
+        "the database already holds content (articles, media, profile documents or other \
+         accounts). If it was restored from a backup, configure the original takedown register \
+         instead of initializing a new one, which would forget every earlier removal. If no \
+         takedown register ever existed for this installation, repeat the command with \
+         --no-previous-register"
+    )]
+    PreviousRegisterPossible,
     #[error("the register identity object could not be created")]
     IdentityNotCreated,
+    #[error(transparent)]
+    Delivery(#[from] DeliveryError),
     #[error(transparent)]
     Register(#[from] RegisterError),
     #[error(transparent)]
@@ -57,19 +73,49 @@ pub(super) async fn resolve_actor(
         .ok_or(RegisterActorError::UnknownAccount)
 }
 
+#[derive(Debug, Clone, Copy)]
+pub struct InitRegisterReport {
+    pub register_id: Uuid,
+    pub identity_adopted: bool,
+    pub media_removals_queued: usize,
+    pub media_removals_written: usize,
+}
+
+impl fmt::Display for InitRegisterReport {
+    fn fmt(&self, formatter: &mut fmt::Formatter<'_>) -> fmt::Result {
+        write!(
+            formatter,
+            "takedown register {} initialized; {} removed media queued, {} written, {} pending \
+             for the running server",
+            self.register_id,
+            self.media_removals_queued,
+            self.media_removals_written,
+            self.media_removals_queued
+                .saturating_sub(self.media_removals_written)
+        )?;
+        if self.identity_adopted {
+            write!(
+                formatter,
+                "\nthe location already held this identity without any entry, as an interrupted \
+                 initialization leaves it; make sure that no other installation uses this location"
+            )?;
+        }
+        Ok(())
+    }
+}
+
 pub async fn init_redaction_register(
     db: &PgPool,
     register: Option<&RedactionRegister>,
     actor_username: Option<&str>,
-) -> Result<Uuid, InitRegisterError> {
+    no_previous_register: bool,
+) -> Result<InitRegisterReport, InitRegisterError> {
     let register = register.ok_or(InitRegisterError::NotConfigured)?;
     let actor = match actor_username {
         Some(username) => Some(resolve_actor(db, username).await?),
         None => None,
     };
-    if register.holds_objects().await? {
-        return Err(InitRegisterError::LocationNotEmpty);
-    }
+    let adopted_identity = identity_left_by_interrupted_init(register).await?;
     let mut transaction = db.begin().await?;
     sqlx::query("SELECT pg_advisory_xact_lock($1)")
         .bind(REGISTER_LOCK_KEY)
@@ -85,11 +131,21 @@ pub async fn init_redaction_register(
     if holds_rows {
         return Err(InitRegisterError::DatabaseNotEmpty);
     }
-    let register_id = Uuid::now_v7();
+    if !no_previous_register && holds_content(&mut transaction, actor).await? {
+        return Err(InitRegisterError::PreviousRegisterPossible);
+    }
+    let register_id = adopted_identity.unwrap_or_else(Uuid::now_v7);
     sqlx::query("INSERT INTO redaction_register_identity (register_id) VALUES ($1)")
         .bind(register_id)
         .execute(&mut *transaction)
         .await?;
+    let removed_media: Vec<Uuid> =
+        sqlx::query_scalar("SELECT id FROM media WHERE status = 'removed' ORDER BY id")
+            .fetch_all(&mut *transaction)
+            .await?;
+    for id in &removed_media {
+        enqueue_media_removal_entry(&mut transaction, *id).await?;
+    }
     record_audit_event(
         &mut transaction,
         AuditEvent {
@@ -97,13 +153,62 @@ pub async fn init_redaction_register(
             action: "redaction_register.initialized",
             target_type: "redaction_register",
             target_id: register_id,
-            details: json!({ "source": "command_line" }),
+            details: json!({
+                "source": "command_line",
+                "identity_adopted": adopted_identity.is_some(),
+                "media_removals_queued": removed_media.len(),
+            }),
         },
     )
     .await?;
-    if register.put_identity(register_id).await? != EntryWrite::Written {
+    if adopted_identity.is_none()
+        && register.put_identity(register_id).await? != EntryWrite::Written
+    {
         return Err(InitRegisterError::IdentityNotCreated);
     }
     transaction.commit().await?;
-    Ok(register_id)
+    let mut written = 0;
+    loop {
+        let delivered = deliver_due_entries(db, register).await?;
+        if delivered == 0 {
+            break;
+        }
+        written += delivered;
+    }
+    Ok(InitRegisterReport {
+        register_id,
+        identity_adopted: adopted_identity.is_some(),
+        media_removals_queued: removed_media.len(),
+        media_removals_written: written,
+    })
+}
+
+async fn identity_left_by_interrupted_init(
+    register: &RedactionRegister,
+) -> Result<Option<Uuid>, InitRegisterError> {
+    if !register.holds_objects().await? {
+        return Ok(None);
+    }
+    let identity = register.read_identity().await?;
+    if identity.is_none() || !register.list_entries().await?.is_empty() {
+        return Err(InitRegisterError::LocationNotEmpty);
+    }
+    Ok(identity)
+}
+
+async fn holds_content(
+    connection: &mut sqlx::PgConnection,
+    actor: Option<IdentityId>,
+) -> Result<bool, sqlx::Error> {
+    sqlx::query_scalar(
+        "SELECT EXISTS (SELECT 1 FROM articles)
+             OR EXISTS (SELECT 1 FROM media)
+             OR EXISTS (SELECT 1 FROM profile_documents)
+             OR (SELECT count(*) FROM users
+                 WHERE verification_deadline IS NULL AND ($1::uuid IS NULL OR id <> $1))
+                > CASE WHEN $1::uuid IS NULL THEN 1 ELSE 0 END",
+    )
+    .bind(actor)
+    .fetch_one(connection)
+    .await
 }

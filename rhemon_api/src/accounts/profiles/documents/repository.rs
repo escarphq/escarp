@@ -146,8 +146,9 @@ pub(super) async fn replace_document(
     sqlx::query(
         "INSERT INTO profile_documents
              (identity_id, revision_id, language, visibility, schema_version, document,
-              licence_key, licence_terms_version)
-         VALUES ($1, $2, $3, 'public', $4, $5::jsonb, $6, $7)
+              licence_key, licence_terms_version, published_at, visibility_changed_at)
+         SELECT $1, $2, $3, 'public', $4, $5::jsonb, $6, $7, published.at, published.at
+         FROM (SELECT clock_timestamp() AS at) AS published
          ON CONFLICT (identity_id) DO UPDATE
          SET revision_id = EXCLUDED.revision_id,
              language = EXCLUDED.language,
@@ -156,7 +157,8 @@ pub(super) async fn replace_document(
              document = EXCLUDED.document,
              licence_key = EXCLUDED.licence_key,
              licence_terms_version = EXCLUDED.licence_terms_version,
-             published_at = now()",
+             published_at = EXCLUDED.published_at,
+             visibility_changed_at = EXCLUDED.visibility_changed_at",
     )
     .bind(identity)
     .bind(revision)
@@ -175,11 +177,14 @@ pub(super) async fn update_visibility(
     identity: IdentityId,
     visibility: ProfileDocumentVisibility,
 ) -> Result<(), sqlx::Error> {
-    sqlx::query("UPDATE profile_documents SET visibility = $2 WHERE identity_id = $1")
-        .bind(identity)
-        .bind(visibility)
-        .execute(connection)
-        .await?;
+    sqlx::query(
+        "UPDATE profile_documents SET visibility = $2, visibility_changed_at = clock_timestamp()
+         WHERE identity_id = $1",
+    )
+    .bind(identity)
+    .bind(visibility)
+    .execute(connection)
+    .await?;
     Ok(())
 }
 

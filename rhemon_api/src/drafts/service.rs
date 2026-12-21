@@ -613,7 +613,8 @@ pub async fn publish_draft(
                 .proposed_slug
                 .as_deref()
                 .ok_or(PublishDraftError::SlugRequired)?;
-            let slug = ArticleSlug::parse(slug).map_err(PublishDraftError::InvalidSlug)?;
+            let slug =
+                ArticleSlug::parse_for_claim(slug).map_err(PublishDraftError::InvalidSlug)?;
             create_article_in_transaction(
                 &mut transaction,
                 &NewArticle {

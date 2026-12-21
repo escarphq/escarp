@@ -127,7 +127,8 @@ fn parse_version(version: i64) -> Result<DraftVersion, ApiError> {
 }
 
 fn parse_slug(slug: &str) -> Result<ArticleSlug, ApiError> {
-    ArticleSlug::parse(slug).map_err(|error| ApiError::invalid_request("invalid_slug", error))
+    ArticleSlug::parse_for_claim(slug)
+        .map_err(|error| ApiError::invalid_request("invalid_slug", error))
 }
 
 fn parse_kind(kind: &str) -> Result<DraftKind, ApiError> {

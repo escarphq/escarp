@@ -13,6 +13,11 @@ use crate::error::ApiError;
 pub enum RedactionGuardError {
     #[error("the document contains content that was removed by a redaction")]
     RedactedContent,
+    #[error(
+        "the document could not be checked for removed content after a restore and has to be \
+         published again"
+    )]
+    UnresolvedDocument,
     #[error("the heading of the document was removed by a redaction")]
     RedactedTitle,
     #[error("the document contains a redaction marker that no redaction of the article created")]
@@ -24,7 +29,9 @@ pub enum RedactionGuardError {
 impl From<RedactionGuardError> for ApiError {
     fn from(error: RedactionGuardError) -> Self {
         match error {
-            RedactionGuardError::RedactedContent => Self::conflict("redacted_content", error),
+            RedactionGuardError::RedactedContent | RedactionGuardError::UnresolvedDocument => {
+                Self::conflict("redacted_content", error)
+            }
             RedactionGuardError::RedactedTitle => Self::conflict("redacted_title", error),
             RedactionGuardError::UnlistedMarker => {
                 Self::invalid_request("invalid_redaction_marker", error)
@@ -82,6 +89,30 @@ pub(crate) async fn check_redactions(
     Ok(())
 }
 
+pub(crate) async fn check_profile_document_resolved(
+    connection: &mut PgConnection,
+    identity: Uuid,
+) -> Result<(), RedactionGuardError> {
+    let is_unresolved: bool = sqlx::query_scalar(
+        "SELECT EXISTS (
+             SELECT 1
+             FROM redactions
+             JOIN profile_documents ON profile_documents.identity_id = redactions.subject_id
+             WHERE redactions.subject_type = 'profile'
+               AND redactions.subject_id = $1
+               AND redactions.affected ->> 'unresolved_publication'
+                   = to_char(profile_documents.published_at AT TIME ZONE 'UTC',
+                             'YYYY-MM-DD\"T\"HH24:MI:SS.US\"Z\"'))",
+    )
+    .bind(identity)
+    .fetch_one(connection)
+    .await?;
+    if is_unresolved {
+        return Err(RedactionGuardError::UnresolvedDocument);
+    }
+    Ok(())
+}
+
 pub(crate) async fn copy_markers(
     connection: &mut PgConnection,
     from: Uuid,
@@ -118,29 +149,39 @@ pub(crate) async fn lock_subject_for_creation(
     Ok(())
 }
 
+pub(crate) async fn load_stored_mappings(
+    connection: &mut PgConnection,
+    subject_type: &str,
+    subject: Uuid,
+) -> Result<Vec<IdMapping>, sqlx::Error> {
+    let mappings: Vec<Value> = sqlx::query_scalar(
+        "SELECT affected -> 'mapping' FROM redactions
+         WHERE subject_type = $1 AND subject_id = $2
+           AND jsonb_typeof(affected -> 'mapping') <> 'null'
+         ORDER BY created_at, id",
+    )
+    .bind(subject_type)
+    .bind(subject)
+    .fetch_all(connection)
+    .await?;
+    mappings
+        .iter()
+        .map(|mapping| {
+            parse_mapping(mapping)
+                .ok_or_else(|| sqlx::Error::Decode("stored redaction mapping is invalid".into()))
+        })
+        .collect()
+}
+
 pub(crate) async fn apply_stored_mappings(
     connection: &mut PgConnection,
     article: Uuid,
     stored: Value,
 ) -> Result<Value, sqlx::Error> {
-    let mappings: Vec<Value> = sqlx::query_scalar(
-        "SELECT affected -> 'mapping' FROM redactions
-         WHERE subject_type = 'article' AND subject_id = $1
-         ORDER BY created_at, id",
-    )
-    .bind(article)
-    .fetch_all(connection)
-    .await?;
-    let mut document = stored;
-    for stored_mapping in &mappings {
-        let Some(mapping) = parse_mapping(stored_mapping) else {
-            return Err(sqlx::Error::Decode(
-                "stored redaction mapping is invalid".into(),
-            ));
-        };
-        document = remap_ids(&document, &mapping);
-    }
-    Ok(document)
+    let mappings = load_stored_mappings(connection, "article", article).await?;
+    Ok(mappings
+        .iter()
+        .fold(stored, |document, mapping| remap_ids(&document, mapping)))
 }
 
 pub(crate) fn parse_mapping(value: &Value) -> Option<IdMapping> {

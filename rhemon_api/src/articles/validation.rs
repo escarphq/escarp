@@ -6,6 +6,8 @@ use uuid::Uuid;
 const MAX_SLUG_LENGTH: usize = 100;
 const MAX_TITLE_LENGTH: usize = 300;
 const MAX_SUMMARY_LENGTH: usize = 500;
+const NEUTRAL_SLUG_PREFIX: &str = "removed-";
+const NEUTRAL_SLUG_DIGITS: [usize; 2] = [12, 24];
 
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct ArticleSlug(String);
@@ -18,6 +20,8 @@ pub enum ArticleSlugError {
     InvalidFormat,
     #[error("slug must not be an article identifier")]
     ResemblesIdentifier,
+    #[error("slug is reserved for removed addresses")]
+    Reserved,
 }
 
 impl ArticleSlug {
@@ -41,6 +45,20 @@ impl ArticleSlug {
             return Err(ArticleSlugError::ResemblesIdentifier);
         }
         Ok(Self(input.to_owned()))
+    }
+
+    pub fn parse_for_claim(input: &str) -> Result<Self, ArticleSlugError> {
+        let slug = Self::parse(input)?;
+        let is_reserved = input
+            .strip_prefix(NEUTRAL_SLUG_PREFIX)
+            .is_some_and(|digits| {
+                NEUTRAL_SLUG_DIGITS.contains(&digits.len())
+                    && digits.bytes().all(|byte| byte.is_ascii_hexdigit())
+            });
+        if is_reserved {
+            return Err(ArticleSlugError::Reserved);
+        }
+        Ok(slug)
     }
 
     pub fn as_str(&self) -> &str {
@@ -166,6 +184,20 @@ mod tests {
                 ArticleSlug::parse(input),
                 Err(ArticleSlugError::ResemblesIdentifier)
             );
+        }
+    }
+
+    #[test]
+    fn reserves_neutral_slugs_only_for_claims() {
+        for input in ["removed-491701234567", "removed-0123456789abcdef01234567"] {
+            assert_eq!(ArticleSlug::parse(input).unwrap().as_str(), input);
+            assert_eq!(
+                ArticleSlug::parse_for_claim(input),
+                Err(ArticleSlugError::Reserved)
+            );
+        }
+        for input in ["removed-scenes", "removed-12345", "removed-49170123456x"] {
+            assert!(ArticleSlug::parse_for_claim(input).is_ok(), "{input}");
         }
     }
 

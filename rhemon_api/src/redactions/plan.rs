@@ -14,11 +14,15 @@ use super::{
     errors::RedactionError,
     models::{
         ArticleTargets, ElementDigest, ElementSelection, MAX_INDEXED_IDS, MAX_MAPPING_PAIRS,
-        MAX_SELECTED_REVISIONS, RevisionSelection,
+        MAX_SELECTED_REVISIONS, RenamedElement, RevisionSelection,
     },
     repository::{self, ArticleRow, RevisionInfo},
+    service::uuids_of,
 };
-use crate::document_reads::{DocumentReadPermit, DocumentReads};
+use crate::{
+    articles::load_stored_mappings,
+    document_reads::{DocumentReadPermit, DocumentReads},
+};
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub(super) enum Treatment {
@@ -144,6 +148,114 @@ pub(super) fn map_redact_error(error: RedactError) -> RedactionError {
         )),
         other => RedactionError::Verification(other.to_string()),
     }
+}
+
+pub(super) fn ids_value<'a>(ids: impl IntoIterator<Item = &'a Id>) -> Value {
+    Value::Object(
+        ids.into_iter()
+            .map(|id| (id.to_string(), Value::Bool(true)))
+            .collect(),
+    )
+}
+
+pub(super) fn identifier_family(ids: &BTreeSet<Id>, mappings: &[IdMapping]) -> BTreeSet<Id> {
+    let mut related: BTreeMap<Id, Vec<Id>> = BTreeMap::new();
+    for (retired, fresh) in mappings.iter().flat_map(IdMapping::pairs) {
+        related.entry(retired).or_default().push(fresh);
+        related.entry(fresh).or_default().push(retired);
+    }
+    let mut family = ids.clone();
+    let mut pending: Vec<Id> = ids.iter().copied().collect();
+    while let Some(id) = pending.pop() {
+        for other in related.get(&id).into_iter().flatten() {
+            if family.insert(*other) {
+                pending.push(*other);
+            }
+        }
+    }
+    family
+}
+
+pub(super) async fn find_related_identifiers(
+    connection: &mut PgConnection,
+    subject_type: &str,
+    subject: Uuid,
+    retired: &BTreeSet<Id>,
+) -> Result<Vec<String>, sqlx::Error> {
+    let mappings = load_stored_mappings(connection, subject_type, subject).await?;
+    Ok(identifier_family(retired, &mappings)
+        .difference(retired)
+        .map(ToString::to_string)
+        .collect())
+}
+
+pub(super) fn recorded_family(
+    retired: &BTreeSet<Id>,
+    affected: &Value,
+    mappings: &[IdMapping],
+) -> BTreeSet<Id> {
+    if retired.is_empty() {
+        return BTreeSet::new();
+    }
+    let mut known = retired.clone();
+    known.extend(
+        uuids_of(affected, "related_identifiers")
+            .into_iter()
+            .map(Id::from),
+    );
+    identifier_family(&known, mappings)
+}
+
+pub(super) async fn find_renamed_elements(
+    connection: &mut PgConnection,
+    reads: &DocumentReads,
+    article: Uuid,
+    retired: &BTreeSet<Id>,
+) -> Result<Vec<RenamedElement>, RedactionError> {
+    let mappings = load_stored_mappings(connection, "article", article).await?;
+    let renamed: BTreeSet<Id> = identifier_family(retired, &mappings)
+        .difference(retired)
+        .copied()
+        .collect();
+    if renamed.is_empty() {
+        return Ok(Vec::new());
+    }
+    let holders: BTreeSet<Uuid> =
+        repository::scan_revisions_holding(connection, article, &[], &ids_value(&renamed))
+            .await?
+            .into_iter()
+            .collect();
+    let infos = repository::list_revisions(connection, article).await?;
+    let mut found = Vec::new();
+    for info in infos.iter().filter(|info| holders.contains(&info.id)) {
+        let held: BTreeSet<Id> = match read_revision(connection, reads, info).await {
+            Ok((document, _permit)) => {
+                let removed = document.removed_ids();
+                document
+                    .positional_ids()
+                    .intersection(&renamed)
+                    .filter(|id| !removed.contains(id))
+                    .copied()
+                    .collect()
+            }
+            Err(RedactionError::UnsupportedDocument) => {
+                let text = repository::load_document(connection, info.id)
+                    .await?
+                    .to_string();
+                renamed
+                    .iter()
+                    .filter(|id| text.contains(&id.to_string()))
+                    .copied()
+                    .collect()
+            }
+            Err(error) => return Err(error),
+        };
+        found.extend(held.into_iter().map(|element| RenamedElement {
+            revision_id: info.id,
+            element_id: element.as_uuid(),
+        }));
+    }
+    Ok(found)
 }
 
 fn heading_of(document: &Document) -> Option<Id> {

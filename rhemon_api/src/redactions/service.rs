@@ -16,9 +16,10 @@ use super::{
         OpenCopies, RedactionRequest, RevisionPreview, TranslationToReview,
     },
     plan::{
-        DocumentChange, Plan, Treatment, compute_plan, map_redact_error, read_revision,
-        selected_revisions,
+        DocumentChange, Plan, Treatment, compute_plan, find_related_identifiers,
+        find_renamed_elements, map_redact_error, read_revision, selected_revisions,
     },
+    register::enqueue_redaction_entry,
     repository::{self, ArticleRow, NewRedaction, StoredRedaction},
 };
 use crate::{
@@ -50,6 +51,7 @@ impl From<DraftRewriteError> for RedactionError {
 
 struct AddressPlan {
     addresses: Vec<Uuid>,
+    keys: Vec<Uuid>,
     reasons: Vec<Uuid>,
 }
 
@@ -125,7 +127,7 @@ fn length_of(value: &Value, key: &str) -> usize {
     value.get(key).and_then(Value::as_array).map_or(0, Vec::len)
 }
 
-fn uuids_of(value: &Value, key: &str) -> Vec<Uuid> {
+pub(super) fn uuids_of(value: &Value, key: &str) -> Vec<Uuid> {
     value
         .get(key)
         .and_then(Value::as_array)
@@ -170,11 +172,11 @@ async fn resolve_addresses(
     {
         return Err(RedactionError::RequiresEdit);
     }
-    let addresses: Vec<Uuid> = infos
+    let (addresses, keys): (Vec<Uuid>, Vec<Uuid>) = infos
         .iter()
         .filter(|info| !info.redacted)
-        .map(|info| info.id)
-        .collect();
+        .map(|info| (info.id, info.key))
+        .unzip();
     let requested_reasons: Vec<Uuid> = targets.address_change_reasons.iter().copied().collect();
     let known =
         repository::count_known_reason_rows(connection, article_id, &requested_reasons).await?;
@@ -184,7 +186,11 @@ async fn resolve_addresses(
     let reasons =
         repository::find_reason_rows(connection, article_id, &addresses, &requested_reasons, lock)
             .await?;
-    Ok(AddressPlan { addresses, reasons })
+    Ok(AddressPlan {
+        addresses,
+        keys,
+        reasons,
+    })
 }
 
 async fn preview(
@@ -235,6 +241,8 @@ async fn preview(
     )
     .await?;
     let selected = revision_selection(&mut transaction, &article, request).await?;
+    let renamed_elements =
+        find_renamed_elements(&mut transaction, reads, request.article, &plan.retired).await?;
     transaction.commit().await?;
 
     let head_remapped_only = plan
@@ -272,6 +280,7 @@ async fn preview(
             .iter()
             .map(ToString::to_string)
             .collect(),
+        renamed_elements,
         open_copies,
         same_slug_addresses,
         translations_to_review: translations
@@ -355,10 +364,17 @@ async fn execute(
     let retired_uuids: Vec<Uuid> = plan.retired.iter().map(|id| id.as_uuid()).collect();
     let holding = find_drafts_holding(&mut transaction, &drafts, &retired_uuids).await?;
 
+    let address_identity = repository::find_address_identity(&mut transaction).await?;
+    let related_identifiers =
+        find_related_identifiers(&mut transaction, "article", request.article, &plan.retired)
+            .await?;
     let affected = json!({
         "mapping": mapping_value(&plan.mapping),
+        "related_identifiers": related_identifiers,
         "implied_sources": plan.implied_sources.iter().map(ToString::to_string).collect::<Vec<_>>(),
         "addresses": addresses.addresses,
+        "address_keys": addresses.keys,
+        "address_identity": address_identity,
         "address_change_reasons": addresses.reasons,
         "drafts": holding.len(),
         "media_ids": plan.media,
@@ -454,7 +470,7 @@ async fn execute(
         )
         .await?;
     }
-    repository::insert_register_entry(&mut transaction, request.id).await?;
+    enqueue_redaction_entry(&mut transaction, request.id).await?;
     record_audit_event(
         &mut transaction,
         AuditEvent {
@@ -517,7 +533,7 @@ fn element_count(request: &RedactionRequest) -> usize {
     }
 }
 
-fn mapping_value(mapping: &IdMapping) -> Value {
+pub(super) fn mapping_value(mapping: &IdMapping) -> Value {
     Value::Object(
         mapping
             .pairs()

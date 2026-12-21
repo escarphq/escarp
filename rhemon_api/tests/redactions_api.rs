@@ -124,7 +124,12 @@ struct Fixture {
 
 impl TestApp {
     fn new(pool: PgPool) -> Self {
-        Self::with_document_reads(pool, Arc::default())
+        Self::with_document_reads(
+            pool,
+            Arc::new(DocumentReads::new(
+                NonZeroU64::new(SINGLE_READ_MEMORY_BYTES).unwrap(),
+            )),
+        )
     }
 
     fn with_document_reads(pool: PgPool, document_reads: Arc<DocumentReads>) -> Self {

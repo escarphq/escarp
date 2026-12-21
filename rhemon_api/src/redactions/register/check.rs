@@ -1,13 +1,21 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 
-use std::collections::BTreeSet;
+use std::{
+    collections::BTreeSet,
+    time::{SystemTime, UNIX_EPOCH},
+};
 
+use futures_util::{StreamExt, TryStreamExt, stream};
 use sqlx::{PgConnection, PgPool};
 use uuid::Uuid;
 
-use super::store::{EntryKind, EntryRef, RedactionRegister, RegisterError};
+use super::{
+    entry::Entry,
+    store::{EntryKind, EntryRef, ListedEntry, RedactionRegister, RegisterError},
+};
 
 const MAX_LISTED_IDS: usize = 20;
+const ENTRY_READ_CONCURRENCY: usize = 8;
 
 #[derive(Debug, thiserror::Error)]
 pub enum RegisterCheckError {
@@ -16,24 +24,37 @@ pub enum RegisterCheckError {
     #[error("redaction_register_unavailable: the takedown register cannot be read ({0})")]
     Unreachable(#[source] RegisterError),
     #[error(
-        "redaction_register_not_initialized: run `rhemon_api init-redaction-register \
-         [--actor <username>]` before the first start"
+        "redaction_register_not_initialized: neither the database nor the register holds an \
+         identity. On a new installation run `rhemon_api init-redaction-register \
+         [--actor <username>]`. After a restore from a backup do not run it: configure the \
+         original takedown register instead, because a new register forgets every earlier \
+         removal"
     )]
     NotInitialized,
     #[error(
         "redaction_register_not_adopted: the database predates the register identity; run \
-         `rhemon_api reapply-redactions [--actor <username>]`"
+         `rhemon_api reapply-redactions --actor <username>`"
     )]
     NotAdopted,
-    #[error("redaction_register_identity_missing: the register holds no identity object")]
+    #[error(
+        "redaction_register_identity_missing: the register holds no identity object; after a \
+         restore configure the original takedown register"
+    )]
     IdentityMissing,
-    #[error("redaction_register_identity_mismatch: the register belongs to another installation")]
+    #[error(
+        "redaction_register_identity_mismatch: the register belongs to another installation; \
+         after a restore configure the original takedown register"
+    )]
     IdentityMismatch,
     #[error(
         "redaction_register_unknown_entries: {count} register entries are unknown to the \
-         database, run `rhemon_api reapply-redactions [--actor <username>]` (ids: {ids})"
+         database, run `rhemon_api reapply-redactions --actor <username>` (ids: {ids})"
     )]
     UnknownEntries { count: usize, ids: String },
+    #[error("redaction_register_unrecognised_object: {0}")]
+    UnrecognisedObject(String),
+    #[error("redaction_register_corrupt: {0}")]
+    Corrupt(#[source] RegisterError),
     #[error(
         "redaction_register_incomplete: {count} written outbox rows have no register object \
          (ids: {ids})"
@@ -41,6 +62,25 @@ pub enum RegisterCheckError {
     Incomplete { count: usize, ids: String },
     #[error(transparent)]
     Database(#[from] sqlx::Error),
+}
+
+impl RegisterCheckError {
+    pub fn is_mismatch(&self) -> bool {
+        matches!(
+            self,
+            Self::NotAdopted
+                | Self::IdentityMissing
+                | Self::IdentityMismatch
+                | Self::UnknownEntries { .. }
+        )
+    }
+}
+
+fn list_register(error: RegisterError) -> RegisterCheckError {
+    match error {
+        RegisterError::UnrecognisedObject(path) => RegisterCheckError::UnrecognisedObject(path),
+        error => RegisterCheckError::Unreachable(error),
+    }
 }
 
 fn describe(ids: &[Uuid]) -> String {
@@ -66,13 +106,15 @@ pub(super) async fn read_database_identity(
 pub async fn check_redaction_register(
     db: &PgPool,
     register: Option<&RedactionRegister>,
-    local_development: bool,
 ) -> Result<(), RegisterCheckError> {
     let Some(register) = register else {
         return check_without_register(db).await;
     };
-    check_identity(db, register, local_development).await?;
-    let unknown = find_unknown_entries(db, register).await?;
+    check_identity(db, register).await?;
+    let written = read_written_rows(db, register).await?;
+    let listed = register.list_entry_details().await.map_err(list_register)?;
+    let entries: Vec<EntryRef> = listed.iter().map(|listed| listed.entry).collect();
+    let unknown = unknown_among(db, &entries).await?;
     if !unknown.is_empty() {
         let ids: Vec<Uuid> = unknown.iter().map(|entry| entry.id).collect();
         return Err(RegisterCheckError::UnknownEntries {
@@ -80,7 +122,32 @@ pub async fn check_redaction_register(
             ids: describe(&ids),
         });
     }
-    check_written_rows(db, register).await
+    check_written_rows(&written, &entries)?;
+    read_recent_entries(register, &listed).await
+}
+
+pub async fn compare_redaction_register(
+    db: &PgPool,
+    register: &RedactionRegister,
+) -> Result<(), RegisterCheckError> {
+    check_identity(db, register).await?;
+    let listing = register
+        .list_entry_listing()
+        .await
+        .map_err(RegisterCheckError::Unreachable)?;
+    let entries: Vec<EntryRef> = listing.entries.iter().map(|listed| listed.entry).collect();
+    let unknown = unknown_among(db, &entries).await?;
+    if !unknown.is_empty() {
+        let ids: Vec<Uuid> = unknown.iter().map(|entry| entry.id).collect();
+        return Err(RegisterCheckError::UnknownEntries {
+            count: unknown.len(),
+            ids: describe(&ids),
+        });
+    }
+    match listing.unrecognised.into_iter().next() {
+        Some(path) => Err(RegisterCheckError::UnrecognisedObject(path)),
+        None => Ok(()),
+    }
 }
 
 async fn check_without_register(db: &PgPool) -> Result<(), RegisterCheckError> {
@@ -100,7 +167,6 @@ async fn check_without_register(db: &PgPool) -> Result<(), RegisterCheckError> {
 async fn check_identity(
     db: &PgPool,
     register: &RedactionRegister,
-    local_development: bool,
 ) -> Result<(), RegisterCheckError> {
     let mut connection = db.acquire().await?;
     let stored = read_database_identity(&mut connection).await?;
@@ -113,19 +179,14 @@ async fn check_identity(
         (Some(_), Some(_)) => Err(RegisterCheckError::IdentityMismatch),
         (Some(_), None) => Err(RegisterCheckError::IdentityMissing),
         (None, Some(_)) => Err(RegisterCheckError::NotAdopted),
-        (None, None) if local_development => Ok(()),
         (None, None) => Err(RegisterCheckError::NotInitialized),
     }
 }
 
-pub(super) async fn find_unknown_entries(
+pub(super) async fn unknown_among(
     db: &PgPool,
-    register: &RedactionRegister,
+    entries: &[EntryRef],
 ) -> Result<Vec<EntryRef>, RegisterCheckError> {
-    let entries = register
-        .list_entries()
-        .await
-        .map_err(RegisterCheckError::Unreachable)?;
     let mut unknown = Vec::new();
     for kind in [EntryKind::Redaction, EntryKind::MediaRemoval] {
         let ids: Vec<Uuid> = entries
@@ -170,16 +231,10 @@ async fn unknown_media_removals(db: &PgPool, ids: &[Uuid]) -> Result<Vec<Uuid>, 
     .await
 }
 
-async fn check_written_rows(
+async fn read_written_rows(
     db: &PgPool,
     register: &RedactionRegister,
-) -> Result<(), RegisterCheckError> {
-    let present: BTreeSet<EntryRef> = register
-        .list_entries()
-        .await
-        .map_err(RegisterCheckError::Unreachable)?
-        .into_iter()
-        .collect();
+) -> Result<Vec<EntryRef>, RegisterCheckError> {
     let written: Vec<(String, Uuid)> = sqlx::query_as(
         "SELECT kind, entry_id FROM redaction_register_outbox
          WHERE written_at IS NOT NULL AND written_at > now() - make_interval(secs => $1)
@@ -188,7 +243,7 @@ async fn check_written_rows(
     .bind(register.retention().as_secs_f64())
     .fetch_all(db)
     .await?;
-    let missing: Vec<Uuid> = written
+    Ok(written
         .into_iter()
         .filter_map(|(kind, id)| {
             Some(EntryRef {
@@ -196,6 +251,16 @@ async fn check_written_rows(
                 id,
             })
         })
+        .collect())
+}
+
+fn check_written_rows(
+    written: &[EntryRef],
+    present: &[EntryRef],
+) -> Result<(), RegisterCheckError> {
+    let present: BTreeSet<&EntryRef> = present.iter().collect();
+    let missing: Vec<Uuid> = written
+        .iter()
         .filter(|entry| !present.contains(entry))
         .map(|entry| entry.id)
         .collect();
@@ -206,4 +271,34 @@ async fn check_written_rows(
         count: missing.len(),
         ids: describe(&missing),
     })
+}
+
+async fn read_recent_entries(
+    register: &RedactionRegister,
+    listed: &[ListedEntry],
+) -> Result<(), RegisterCheckError> {
+    let cutoff = SystemTime::now()
+        .checked_sub(register.retention())
+        .unwrap_or(UNIX_EPOCH);
+    let recent: Vec<EntryRef> = listed
+        .iter()
+        .filter(|listed| listed.modified >= cutoff)
+        .map(|listed| listed.entry)
+        .collect();
+    stream::iter(recent)
+        .map(|entry| async move {
+            let Some(bytes) = register
+                .read_entry(entry)
+                .await
+                .map_err(RegisterCheckError::Unreachable)?
+            else {
+                return Ok(());
+            };
+            Entry::parse(entry, &bytes)
+                .map(|_| ())
+                .map_err(RegisterCheckError::Corrupt)
+        })
+        .buffer_unordered(ENTRY_READ_CONCURRENCY)
+        .try_collect::<()>()
+        .await
 }

@@ -22,7 +22,7 @@ use super::{
 use crate::{
     accounts::{CsrfProtectedSession, IdentityId},
     articles::{
-        ArticleId, ArticleSlug,
+        ArticleId, ArticleSlug, ArticleSlugError,
         handlers::{
             PageQuery, parse_article_path, parse_page_query, parse_page_size, read_write_request,
             respond_with_article_json,
@@ -180,12 +180,10 @@ fn parse_slug_change(
     expected: &str,
     reason: &str,
 ) -> Result<ArticleSlugChange, ApiError> {
-    let parse_slug = |input| {
-        ArticleSlug::parse(input).map_err(|error| ApiError::invalid_request("invalid_slug", error))
-    };
+    let reject_slug = |error: ArticleSlugError| ApiError::invalid_request("invalid_slug", error);
     Ok(ArticleSlugChange {
-        expected: parse_slug(expected)?,
-        slug: parse_slug(slug)?,
+        expected: ArticleSlug::parse(expected).map_err(reject_slug)?,
+        slug: ArticleSlug::parse_for_claim(slug).map_err(reject_slug)?,
         reason: AddressChangeReason::parse(reason)
             .map_err(|error| ApiError::invalid_request("invalid_reason", error))?,
     })

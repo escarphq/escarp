@@ -871,21 +871,6 @@ pub(super) async fn mark_removed_by_replay(
     Ok(())
 }
 
-pub(super) async fn insert_removal_register_entry(
-    connection: &mut PgConnection,
-    id: MediaId,
-) -> Result<(), sqlx::Error> {
-    sqlx::query(
-        "INSERT INTO redaction_register_outbox (entry_id, kind)
-         VALUES ($1, 'media_removal')
-         ON CONFLICT (kind, entry_id) DO NOTHING",
-    )
-    .bind(id)
-    .execute(connection)
-    .await?;
-    Ok(())
-}
-
 pub(super) async fn lock_deletion_candidate(
     connection: &mut PgConnection,
     id: MediaId,

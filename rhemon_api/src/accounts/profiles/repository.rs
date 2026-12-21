@@ -89,7 +89,7 @@ pub(super) async fn update_profile(
              biography = COALESCE($3, profiles.biography),
              avatar_media_id = CASE WHEN $4 THEN $5 ELSE profiles.avatar_media_id END,
              version = profiles.version + 1,
-             updated_at = now()
+             updated_at = clock_timestamp()
          FROM identities
          WHERE profiles.identity_id = $1 AND identities.id = profiles.identity_id
          RETURNING identities.id, identities.username, profiles.display_name, profiles.biography,

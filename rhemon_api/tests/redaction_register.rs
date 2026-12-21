@@ -2,6 +2,17 @@
 
 #![allow(clippy::unwrap_used)]
 
+#[path = "redaction_register/addresses.rs"]
+mod addresses;
+#[path = "redaction_register/replay.rs"]
+mod replay;
+#[path = "redaction_register/support.rs"]
+mod support;
+#[path = "common/undetermined_articles.rs"]
+mod undetermined_articles;
+#[path = "redaction_register/verification.rs"]
+mod verification;
+
 use std::{net::SocketAddr, num::NonZeroUsize, sync::Arc, time::Duration};
 
 use axum::{
@@ -26,8 +37,8 @@ use rhemon_api::{
     permissions::grant_administrator,
     redactions::{
         EntryKind, EntryRef, EntryWrite, InitRegisterError, RedactionRegister, RegisterCheckError,
-        check_redaction_case, check_redaction_register, deliver_due_entries,
-        init_redaction_register, reapply_redactions,
+        ReplayError, ReplayReport, check_redaction_case, check_redaction_register,
+        deliver_due_entries, init_redaction_register, reapply_redactions,
     },
     state::AppState,
 };
@@ -435,6 +446,25 @@ fn fresh_intro(document: &Value) -> &Value {
 }
 
 const CASE: &str = "T-2027-004";
+const DEFAULT_SNAPSHOT: &str = "bak";
+const REPLACED_TABLES: [&str; 8] = [
+    "redaction_markers",
+    "redacted_elements",
+    "redaction_revisions",
+    "redactions",
+    "redaction_register_outbox",
+    "redaction_outstanding",
+    "article_address_changes",
+    "article_addresses",
+];
+const UPDATED_TABLES: [&str; 6] = [
+    "article_revisions",
+    "articles",
+    "document_drafts",
+    "media",
+    "profile_documents",
+    "profiles",
+];
 
 fn entry_of(id: Uuid) -> EntryRef {
     EntryRef {
@@ -452,19 +482,24 @@ fn removal_of(id: Uuid) -> EntryRef {
 
 impl TestApp {
     async fn initialize_register(&self, actor: &str) -> Uuid {
-        init_redaction_register(&self.pool, Some(&self.register), Some(actor))
+        init_redaction_register(&self.pool, Some(&self.register), Some(actor), true)
             .await
             .unwrap()
+            .register_id
     }
 
     async fn snapshot(&self) {
-        for (table, source) in [
-            ("bak_revisions", "article_revisions"),
-            ("bak_articles", "articles"),
-            ("bak_media", "media"),
-        ] {
+        self.snapshot_as(DEFAULT_SNAPSHOT).await;
+    }
+
+    async fn restore(&self, keep_identity: bool) {
+        self.restore_from(DEFAULT_SNAPSHOT, keep_identity).await;
+    }
+
+    async fn snapshot_as(&self, name: &str) {
+        for table in REPLACED_TABLES.iter().chain(&UPDATED_TABLES) {
             sqlx::query(sqlx::AssertSqlSafe(format!(
-                "CREATE TABLE {table} AS TABLE {source}"
+                "CREATE TABLE {name}_{table} AS TABLE {table}"
             )))
             .execute(&self.pool)
             .await
@@ -472,42 +507,50 @@ impl TestApp {
         }
     }
 
-    async fn restore(&self, keep_identity: bool) {
+    async fn restore_from(&self, name: &str, keep_identity: bool) {
         let mut connection = self.pool.acquire().await.unwrap();
-        let statements = [
-            "SET session_replication_role = replica",
-            "DELETE FROM redaction_markers",
-            "DELETE FROM redacted_elements",
-            "DELETE FROM redaction_revisions",
-            "DELETE FROM redactions",
-            "DELETE FROM redaction_register_outbox",
-            "UPDATE article_revisions AS r SET document = b.document, summary = b.summary,
-                 summary_redacted = b.summary_redacted, redacted_at = b.redacted_at
-             FROM bak_revisions AS b WHERE b.id = r.id",
-            "UPDATE articles AS a SET title = b.title, title_redacted = b.title_redacted,
-                 head_revision_id = b.head_revision_id
-             FROM bak_articles AS b WHERE b.id = a.id",
-            "UPDATE media AS m SET status = b.status, removal_reason = b.removal_reason,
-                 removed_at = b.removed_at, byte_size = b.byte_size
-             FROM bak_media AS b WHERE b.id = m.id",
-            "DELETE FROM media WHERE id NOT IN (SELECT id FROM bak_media)",
-        ];
-        for statement in statements {
-            sqlx::query(sqlx::AssertSqlSafe(statement.to_owned()))
-                .execute(&mut *connection)
-                .await
-                .unwrap();
+        let mut statements = vec!["SET session_replication_role = replica".to_owned()];
+        for table in REPLACED_TABLES {
+            statements.push(format!("DELETE FROM {table}"));
+            statements.push(format!("INSERT INTO {table} SELECT * FROM {name}_{table}"));
         }
+        statements.extend(
+            [
+                "UPDATE article_revisions AS r SET document = b.document, summary = b.summary,
+                     summary_redacted = b.summary_redacted, redacted_at = b.redacted_at
+                 FROM bak_article_revisions AS b WHERE b.id = r.id",
+                "DELETE FROM article_revisions WHERE id NOT IN (SELECT id FROM bak_article_revisions)",
+                "UPDATE articles AS a SET title = b.title, title_redacted = b.title_redacted,
+                     head_revision_id = b.head_revision_id, language = b.language, slug = b.slug
+                 FROM bak_articles AS b WHERE b.id = a.id",
+                "UPDATE document_drafts AS d SET document = b.document, title = b.title,
+                     document_bytes = b.document_bytes, version = b.version
+                 FROM bak_document_drafts AS b WHERE b.id = d.id",
+                "UPDATE media AS m SET status = b.status, removal_reason = b.removal_reason,
+                     removed_at = b.removed_at, byte_size = b.byte_size
+                 FROM bak_media AS b WHERE b.id = m.id",
+                "DELETE FROM media WHERE id NOT IN (SELECT id FROM bak_media)",
+                "UPDATE profile_documents AS d SET document = b.document,
+                     revision_id = b.revision_id, visibility = b.visibility,
+                     published_at = b.published_at,
+                     visibility_changed_at = b.visibility_changed_at
+                 FROM bak_profile_documents AS b WHERE b.identity_id = d.identity_id",
+                "UPDATE profiles AS p SET biography = b.biography, display_name = b.display_name,
+                     version = b.version, updated_at = b.updated_at
+                 FROM bak_profiles AS b WHERE b.identity_id = p.identity_id",
+            ]
+            .map(|statement| statement.replace("bak_", &format!("{name}_"))),
+        );
         if !keep_identity {
-            sqlx::query("DELETE FROM redaction_register_identity")
+            statements.push("DELETE FROM redaction_register_identity".to_owned());
+        }
+        statements.push("SET session_replication_role = DEFAULT".to_owned());
+        for statement in statements {
+            sqlx::query(sqlx::AssertSqlSafe(statement))
                 .execute(&mut *connection)
                 .await
                 .unwrap();
         }
-        sqlx::query("SET session_replication_role = DEFAULT")
-            .execute(&mut *connection)
-            .await
-            .unwrap();
     }
 
     async fn publish_profile(&self, owner: &Session, document: &Value) {
@@ -532,48 +575,6 @@ impl TestApp {
         assert_eq!(published.status, StatusCode::OK, "{}", published.body);
     }
 
-    async fn snapshot_profiles(&self) {
-        for (table, source) in [
-            ("bak_profiles", "profiles"),
-            ("bak_profile_documents", "profile_documents"),
-        ] {
-            sqlx::query(sqlx::AssertSqlSafe(format!(
-                "CREATE TABLE {table} AS TABLE {source}"
-            )))
-            .execute(&self.pool)
-            .await
-            .unwrap();
-        }
-    }
-
-    async fn restore_profiles(&self) {
-        let mut connection = self.pool.acquire().await.unwrap();
-        let statements = [
-            "SET session_replication_role = replica",
-            "DELETE FROM redaction_markers",
-            "DELETE FROM redacted_elements",
-            "DELETE FROM redaction_revisions",
-            "DELETE FROM redactions",
-            "DELETE FROM redaction_register_outbox",
-            "DELETE FROM redaction_register_identity",
-            "UPDATE profile_documents AS d SET document = b.document,
-                 revision_id = b.revision_id, visibility = b.visibility
-             FROM bak_profile_documents AS b WHERE b.identity_id = d.identity_id",
-            "UPDATE profiles AS p SET biography = b.biography, display_name = b.display_name
-             FROM bak_profiles AS b WHERE b.identity_id = p.identity_id",
-        ];
-        for statement in statements {
-            sqlx::query(sqlx::AssertSqlSafe(statement.to_owned()))
-                .execute(&mut *connection)
-                .await
-                .unwrap();
-        }
-        sqlx::query("SET session_replication_role = DEFAULT")
-            .execute(&mut *connection)
-            .await
-            .unwrap();
-    }
-
     async fn profile_state(&self, owner: &Session) -> (String, String, String, Value) {
         sqlx::query_as(
             "SELECT profiles.biography, profiles.display_name, profile_documents.visibility,
@@ -587,25 +588,16 @@ impl TestApp {
         .unwrap()
     }
 
-    async fn replay_without_actor(&self) -> rhemon_api::redactions::ReplayReport {
-        reapply_redactions(&self.pool, &self.register, &DocumentReads::default(), None)
-            .await
-            .unwrap()
+    async fn try_replay(&self, actor: Option<&str>) -> Result<ReplayReport, ReplayError> {
+        reapply_redactions(&self.pool, &self.register, &DocumentReads::default(), actor).await
     }
 
-    async fn replay(&self, actor: &str) -> rhemon_api::redactions::ReplayReport {
-        reapply_redactions(
-            &self.pool,
-            &self.register,
-            &DocumentReads::default(),
-            Some(actor),
-        )
-        .await
-        .unwrap()
+    async fn replay(&self, actor: &str) -> ReplayReport {
+        self.try_replay(Some(actor)).await.unwrap()
     }
 
     async fn check(&self) -> Result<(), RegisterCheckError> {
-        check_redaction_register(&self.pool, Some(&self.register), false).await
+        check_redaction_register(&self.pool, Some(&self.register)).await
     }
 
     async fn written(&self, kind: &str, id: Uuid) -> bool {
@@ -800,13 +792,12 @@ async fn initializes_the_register_once_and_checks_the_identity(pool: PgPool) {
         app.check().await,
         Err(RegisterCheckError::NotInitialized)
     ));
-    assert!(
-        check_redaction_register(&app.pool, Some(&app.register), true)
-            .await
-            .is_ok()
-    );
     assert!(matches!(
-        init_redaction_register(&app.pool, Some(&app.register), Some("ghost")).await,
+        check_redaction_register(&app.pool, Some(&app.register)).await,
+        Err(RegisterCheckError::NotInitialized)
+    ));
+    assert!(matches!(
+        init_redaction_register(&app.pool, Some(&app.register), Some("ghost"), true).await,
         Err(InitRegisterError::UnknownAccount)
     ));
     let register_id = app.initialize_register("operator").await;
@@ -819,23 +810,23 @@ async fn initializes_the_register_once_and_checks_the_identity(pool: PgPool) {
             .unwrap();
     assert_eq!(action, "redaction_register.initialized");
     assert!(matches!(
-        init_redaction_register(&app.pool, Some(&app.register), Some("operator")).await,
-        Err(InitRegisterError::LocationNotEmpty)
+        init_redaction_register(&app.pool, Some(&app.register), Some("operator"), true).await,
+        Err(InitRegisterError::DatabaseNotEmpty)
     ));
 
     let other_directory = tempfile::tempdir().unwrap();
     let other = RedactionRegister::local(other_directory.path(), VALIDITY).unwrap();
     assert!(matches!(
-        init_redaction_register(&app.pool, Some(&other), Some("operator")).await,
+        init_redaction_register(&app.pool, Some(&other), Some("operator"), true).await,
         Err(InitRegisterError::DatabaseNotEmpty)
     ));
     assert!(matches!(
-        check_redaction_register(&app.pool, Some(&other), false).await,
+        check_redaction_register(&app.pool, Some(&other)).await,
         Err(RegisterCheckError::IdentityMissing)
     ));
     other.put_identity(Uuid::now_v7()).await.unwrap();
     assert!(matches!(
-        check_redaction_register(&app.pool, Some(&other), false).await,
+        check_redaction_register(&app.pool, Some(&other)).await,
         Err(RegisterCheckError::IdentityMismatch)
     ));
     drop(admin);
@@ -858,13 +849,13 @@ async fn refuses_init_with_existing_redactions(pool: PgPool) {
     assert_eq!(response.status, StatusCode::CREATED);
 
     assert!(matches!(
-        init_redaction_register(&app.pool, Some(&app.register), Some("admin_rows")).await,
+        init_redaction_register(&app.pool, Some(&app.register), Some("admin_rows"), true).await,
         Err(InitRegisterError::LocationNotEmpty)
     ));
     let empty = tempfile::tempdir().unwrap();
     let register = RedactionRegister::local(empty.path(), VALIDITY).unwrap();
     assert!(matches!(
-        init_redaction_register(&app.pool, Some(&register), Some("admin_rows")).await,
+        init_redaction_register(&app.pool, Some(&register), Some("admin_rows"), true).await,
         Err(InitRegisterError::DatabaseNotEmpty)
     ));
 }
@@ -873,9 +864,7 @@ async fn refuses_init_with_existing_redactions(pool: PgPool) {
 async fn blocks_a_start_without_a_register_when_rows_exist(pool: PgPool) {
     let app = TestApp::new(pool);
     let fixture = app.fixture("norow").await;
-    check_redaction_register(&app.pool, None, true)
-        .await
-        .unwrap();
+    check_redaction_register(&app.pool, None).await.unwrap();
     let response = app
         .execute(
             &fixture.admin,
@@ -889,7 +878,7 @@ async fn blocks_a_start_without_a_register_when_rows_exist(pool: PgPool) {
     assert_eq!(response.status, StatusCode::CREATED);
 
     assert!(matches!(
-        check_redaction_register(&app.pool, None, true).await,
+        check_redaction_register(&app.pool, None).await,
         Err(RegisterCheckError::NotConfigured)
     ));
 }
@@ -1203,7 +1192,7 @@ async fn profile_fixture(app: &TestApp) -> (Session, Session) {
     .await
     .unwrap();
     app.initialize_register("admin_profile").await;
-    app.snapshot_profiles().await;
+    app.snapshot().await;
     (admin, owner)
 }
 
@@ -1232,7 +1221,7 @@ async fn replays_a_profile_redaction_after_a_restore(pool: PgPool) {
     assert_eq!(executed.status, StatusCode::CREATED, "{}", executed.body);
     assert_eq!(executed.body["register"], "written");
     assert!(app.register_file(&format!("{id}.json")).exists());
-    app.restore_profiles().await;
+    app.restore(false).await;
     let restored = app.profile_state(&owner).await;
     assert!(restored.0.contains("Secret"));
     assert_eq!(restored.2, "public");
@@ -1281,7 +1270,7 @@ async fn replays_a_profile_redaction_with_the_marker_document_when_unreadable(po
     let (admin, owner) = profile_fixture(&app).await;
     let executed = app.execute(&admin, &profile_request(Uuid::now_v7())).await;
     assert_eq!(executed.status, StatusCode::CREATED, "{}", executed.body);
-    app.restore_profiles().await;
+    app.restore(false).await;
     sqlx::query(
         "UPDATE profile_documents SET document = jsonb_set(document, '{schema}', '999')
          WHERE identity_id = $1",
@@ -1311,7 +1300,7 @@ async fn writes_only_the_replay_row_when_the_identity_is_missing(pool: PgPool) {
     let (admin, owner) = profile_fixture(&app).await;
     let id = Uuid::now_v7();
     app.execute(&admin, &profile_request(id)).await;
-    app.restore_profiles().await;
+    app.restore(false).await;
     sqlx::query("DELETE FROM profile_documents WHERE identity_id = $1")
         .bind(owner.user_id)
         .execute(&app.pool)
@@ -1332,11 +1321,12 @@ async fn writes_only_the_replay_row_when_the_identity_is_missing(pool: PgPool) {
 }
 
 #[sqlx::test(migrations = "../migrations")]
-async fn initializes_and_replays_without_an_actor(pool: PgPool) {
+async fn replays_without_an_actor_only_while_no_account_is_verified(pool: PgPool) {
     let app = TestApp::new(pool);
-    let register_id = init_redaction_register(&app.pool, Some(&app.register), None)
+    let register_id = init_redaction_register(&app.pool, Some(&app.register), None, true)
         .await
-        .unwrap();
+        .unwrap()
+        .register_id;
     let initialized: (Option<Uuid>, Value) = sqlx::query_as(
         "SELECT actor_id, details FROM audit_log_entries
          WHERE action = 'redaction_register.initialized' AND target_id = $1",
@@ -1358,7 +1348,21 @@ async fn initializes_and_replays_without_an_actor(pool: PgPool) {
     .await;
     app.restore(true).await;
 
-    let report = app.replay_without_actor().await;
+    let refused = app.try_replay(None).await.err().unwrap();
+    assert!(matches!(refused, ReplayError::ActorRequired), "{refused}");
+    assert!(
+        refused
+            .to_string()
+            .contains("--actor <username> is required")
+    );
+    assert_eq!(app.count("redactions").await, 0);
+    assert!(app.check().await.is_err());
+    sqlx::query("UPDATE users SET verification_deadline = now() + interval '1 day'")
+        .execute(&app.pool)
+        .await
+        .unwrap();
+
+    let report = app.try_replay(None).await.unwrap();
 
     assert_eq!(report.entries.len(), 1);
     let replay_row: (Option<Uuid>, Option<Uuid>) =
@@ -1400,4 +1404,204 @@ async fn rejects_a_redaction_row_without_an_actor_unless_it_is_a_replay(pool: Pg
         .map(|code| code.into_owned());
     assert_eq!(code.as_deref(), Some("23514"));
     insert(Some(Uuid::now_v7())).execute(&pool).await.unwrap();
+}
+
+impl TestApp {
+    async fn create_draft(&self, session: &Session, body: &Value) -> String {
+        let created = self
+            .send(Method::POST, "/api/v1/drafts", Some(session), Some(body))
+            .await;
+        assert_eq!(created.status, StatusCode::CREATED, "{}", created.body);
+        created.body["draft"]["id"].as_str().unwrap().to_owned()
+    }
+
+    async fn read_draft(&self, session: &Session, draft: &str) -> Value {
+        let response = self
+            .send(
+                Method::GET,
+                &format!("/api/v1/drafts/{draft}"),
+                Some(session),
+                None,
+            )
+            .await;
+        assert_eq!(response.status, StatusCode::OK, "{}", response.body);
+        response.body
+    }
+
+    async fn replay_audit_details(&self) -> Vec<Value> {
+        sqlx::query_scalar(
+            "SELECT details FROM audit_log_entries
+             WHERE action = 'content.redaction_replayed' ORDER BY id",
+        )
+        .fetch_all(&self.pool)
+        .await
+        .unwrap()
+    }
+}
+
+#[sqlx::test(migrations = "../migrations")]
+async fn rewrites_an_article_draft_during_the_replay(pool: PgPool) {
+    let app = TestApp::new(pool);
+    let fixture = app.fixture("replaydraft").await;
+    app.initialize_register("admin_replaydraft").await;
+    app.snapshot().await;
+    let id = Uuid::now_v7();
+    let executed = app
+        .execute(
+            &fixture.admin,
+            &request(id, &fixture.article, &paragraph_targets(&fixture)),
+        )
+        .await;
+    assert_eq!(executed.status, StatusCode::CREATED, "{}", executed.body);
+    app.restore(false).await;
+    let draft = app
+        .create_draft(
+            &fixture.admin,
+            &json!({
+                "kind": "article",
+                "article_id": fixture.article,
+                "base_revision_id": fixture.head,
+                "document": document("Rhemon", SECRET)
+            }),
+        )
+        .await;
+    assert!(
+        app.read_draft(&fixture.admin, &draft)
+            .await
+            .to_string()
+            .contains("Secret")
+    );
+
+    let report = app.replay("admin_replaydraft").await;
+
+    assert_eq!(report.entries.len(), 1);
+    let stored = app.read_draft(&fixture.admin, &draft).await;
+    assert!(!stored.to_string().contains("Secret"), "{stored}");
+    assert_eq!(stored["draft"]["version"], 2);
+    assert!(stored["draft"]["redacted_at"].is_string());
+    assert_ne!(paragraph_id(&stored["document"]), PARAGRAPH);
+    let details = app.replay_audit_details().await;
+    assert_eq!(details[0]["drafts"], 1);
+}
+
+#[sqlx::test(migrations = "../migrations")]
+async fn rewrites_a_profile_draft_during_the_replay(pool: PgPool) {
+    let app = TestApp::new(pool);
+    let (admin, owner) = profile_fixture(&app).await;
+    let executed = app.execute(&admin, &profile_request(Uuid::now_v7())).await;
+    assert_eq!(executed.status, StatusCode::CREATED, "{}", executed.body);
+    app.restore(false).await;
+    let head: Uuid =
+        sqlx::query_scalar("SELECT revision_id FROM profile_documents WHERE identity_id = $1")
+            .bind(owner.user_id)
+            .fetch_one(&app.pool)
+            .await
+            .unwrap();
+    let draft = app
+        .create_draft(
+            &owner,
+            &json!({
+                "kind": "profile",
+                "base_revision_id": head,
+                "document": profile_document("Jane", SECRET)
+            }),
+        )
+        .await;
+
+    let report = app.replay("admin_profile").await;
+
+    assert_eq!(report.entries.len(), 1);
+    let stored = app.read_draft(&owner, &draft).await;
+    assert!(!stored.to_string().contains("Secret"), "{stored}");
+    assert_eq!(stored["draft"]["version"], 2);
+    assert!(stored["draft"]["redacted_at"].is_string());
+    assert_ne!(paragraph_id(&stored["document"]), PARAGRAPH);
+}
+
+#[sqlx::test(migrations = "../migrations")]
+async fn applies_the_remaining_entries_when_a_replay_was_interrupted(pool: PgPool) {
+    let app = TestApp::new(pool);
+    let first = app.fixture("interruptone").await;
+    let second = app.fixture("interrupttwo").await;
+    app.initialize_register("admin_interruptone").await;
+    app.snapshot().await;
+    let first_id = Uuid::now_v7();
+    let second_id = Uuid::now_v7();
+    for (id, fixture) in [(first_id, &first), (second_id, &second)] {
+        let executed = app
+            .execute(
+                &fixture.admin,
+                &request(id, &fixture.article, &paragraph_targets(fixture)),
+            )
+            .await;
+        assert_eq!(executed.status, StatusCode::CREATED, "{}", executed.body);
+    }
+    app.restore(false).await;
+    for statement in [
+        "CREATE FUNCTION interrupt_replay() RETURNS trigger LANGUAGE plpgsql AS
+         $$ BEGIN RAISE EXCEPTION 'interrupted'; END $$"
+            .to_owned(),
+        format!(
+            "CREATE TRIGGER interrupt_replay BEFORE INSERT ON redactions
+             FOR EACH ROW WHEN (NEW.replay_of = '{second_id}')
+             EXECUTE FUNCTION interrupt_replay()"
+        ),
+    ] {
+        sqlx::query(sqlx::AssertSqlSafe(statement))
+            .execute(&app.pool)
+            .await
+            .unwrap();
+    }
+
+    let interrupted = reapply_redactions(
+        &app.pool,
+        &app.register,
+        &DocumentReads::default(),
+        Some("admin_interruptone"),
+    )
+    .await;
+
+    assert!(interrupted.is_err());
+    assert_eq!(app.count("redactions").await, 1);
+    let first_documents = [
+        app.stored_document(&first.first).await,
+        app.stored_document(&first.head).await,
+    ];
+    assert!(!first_documents[0].to_string().contains("Secret"));
+    assert!(
+        app.stored_document(&second.first)
+            .await
+            .to_string()
+            .contains("Secret")
+    );
+    sqlx::query("DROP TRIGGER interrupt_replay ON redactions")
+        .execute(&app.pool)
+        .await
+        .unwrap();
+
+    let resumed = app.replay("admin_interruptone").await;
+
+    assert_eq!(resumed.entries.len(), 1);
+    assert_eq!(resumed.entries[0].entry, entry_of(second_id));
+    assert_eq!(app.count("redactions").await, 2);
+    assert_eq!(
+        [
+            app.stored_document(&first.first).await,
+            app.stored_document(&first.head).await,
+        ],
+        first_documents
+    );
+    assert!(
+        !app.stored_document(&second.first)
+            .await
+            .to_string()
+            .contains("Secret")
+    );
+    let details = app.replay_audit_details().await;
+    assert_eq!(details.len(), 2);
+    assert_eq!(details[0]["replay_of"], first_id.to_string());
+    assert_eq!(details[1]["replay_of"], second_id.to_string());
+    assert!(app.replay("admin_interruptone").await.entries.is_empty());
+    assert_eq!(app.count("redactions").await, 2);
+    app.check().await.unwrap();
 }

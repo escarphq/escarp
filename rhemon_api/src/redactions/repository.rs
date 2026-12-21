@@ -7,6 +7,13 @@ use uuid::Uuid;
 use super::models::Category;
 use crate::articles::UUID_PATTERN;
 
+pub(super) const NEUTRAL_ADDRESS_REASON: &str = "Removed for legal reasons";
+const NEUTRAL_SLUG_PATTERN: &str = "^removed-([0-9a-f]{12}|[0-9a-f]{24})$";
+const ADDRESS_KEY: &str = "md5(article_id::text || ':' || language || ':' \
+    || (extract(epoch FROM created_at) * 1000000)::bigint::text)::uuid";
+const ADDRESSES_MIGRATION: i64 = 20_261_220_130_000;
+const ADDRESS_IDS_MIGRATION: i64 = 20_261_221_140_000;
+
 #[derive(sqlx::FromRow)]
 pub(super) struct ArticleRow {
     pub(super) head_revision_id: Uuid,
@@ -29,6 +36,7 @@ pub(super) struct AddressInfo {
     pub(super) language: String,
     pub(super) slug: String,
     pub(super) redacted: bool,
+    pub(super) key: Uuid,
 }
 
 #[derive(sqlx::FromRow)]
@@ -203,18 +211,84 @@ pub(super) async fn find_addresses(
     ids: &[Uuid],
     lock: bool,
 ) -> Result<Vec<AddressInfo>, sqlx::Error> {
-    let query = if lock {
-        "SELECT id, language, slug, redacted_at IS NOT NULL AS redacted
+    let suffix = if lock { " FOR NO KEY UPDATE" } else { "" };
+    let query = format!(
+        "SELECT id, language, slug, redacted_at IS NOT NULL AS redacted, {ADDRESS_KEY} AS key
          FROM article_addresses WHERE article_id = $1 AND id = ANY($2)
-         ORDER BY id FOR NO KEY UPDATE"
-    } else {
-        "SELECT id, language, slug, redacted_at IS NOT NULL AS redacted
-         FROM article_addresses WHERE article_id = $1 AND id = ANY($2)
-         ORDER BY id"
-    };
-    sqlx::query_as(query)
+         ORDER BY id{suffix}"
+    );
+    sqlx::query_as(sqlx::AssertSqlSafe(query))
         .bind(article)
         .bind(ids)
+        .fetch_all(connection)
+        .await
+}
+
+pub(super) async fn lock_recorded_addresses(
+    connection: &mut PgConnection,
+    article: Uuid,
+    ids: &[Uuid],
+    keys: &[Uuid],
+) -> Result<Vec<AddressInfo>, sqlx::Error> {
+    let query = format!(
+        "SELECT id, language, slug, redacted_at IS NOT NULL AS redacted, {ADDRESS_KEY} AS key
+         FROM article_addresses
+         WHERE article_id = $1 AND (id = ANY($2) OR {ADDRESS_KEY} = ANY($3))
+         ORDER BY id FOR NO KEY UPDATE"
+    );
+    sqlx::query_as(sqlx::AssertSqlSafe(query))
+        .bind(article)
+        .bind(ids)
+        .bind(keys)
+        .fetch_all(connection)
+        .await
+}
+
+pub(super) async fn find_address_identity(
+    connection: &mut PgConnection,
+) -> Result<Value, sqlx::Error> {
+    sqlx::query_scalar(
+        "SELECT COALESCE(
+             jsonb_object_agg(
+                 CASE version WHEN $1 THEN 'ids' ELSE 'keys' END,
+                 to_char(installed_on AT TIME ZONE 'UTC', 'YYYY-MM-DD\"T\"HH24:MI:SS.US\"Z\"')),
+             '{}'::jsonb)
+         FROM _sqlx_migrations WHERE version IN ($1, $2)",
+    )
+    .bind(ADDRESS_IDS_MIGRATION)
+    .bind(ADDRESSES_MIGRATION)
+    .fetch_one(connection)
+    .await
+}
+
+pub(super) async fn lock_possible_addresses(
+    connection: &mut PgConnection,
+    article: Uuid,
+    entry: Uuid,
+) -> Result<Vec<AddressInfo>, sqlx::Error> {
+    let query = format!(
+        "SELECT id, language, slug, redacted_at IS NOT NULL AS redacted, {ADDRESS_KEY} AS key
+         FROM article_addresses
+         WHERE article_id = $1
+           AND NOT (slug ~ $3 AND EXISTS (
+                    SELECT 1 FROM article_address_changes AS changes
+                    WHERE changes.article_id = $1
+                      AND changes.slug = article_addresses.slug
+                      AND changes.reason = $4))
+           AND (NOT EXISTS (
+                    SELECT 1 FROM redactions WHERE redactions.id = $2 OR redactions.replay_of = $2)
+                OR EXISTS (
+                    SELECT 1 FROM redactions
+                    WHERE (redactions.id = $2 OR redactions.replay_of = $2)
+                      AND jsonb_typeof(redactions.affected -> 'addresses') = 'array'
+                      AND (redactions.affected -> 'addresses') ? article_addresses.id::text))
+         ORDER BY id FOR NO KEY UPDATE"
+    );
+    sqlx::query_as(sqlx::AssertSqlSafe(query))
+        .bind(article)
+        .bind(entry)
+        .bind(NEUTRAL_SLUG_PATTERN)
+        .bind(NEUTRAL_ADDRESS_REASON)
         .fetch_all(connection)
         .await
 }
@@ -254,6 +328,7 @@ pub(super) async fn find_reason_rows(
          FROM article_address_changes
          WHERE article_address_changes.article_id = $1
            AND article_address_changes.reason IS NOT NULL
+           AND article_address_changes.reason <> $4
            AND NOT article_address_changes.reason_redacted
            AND (
                article_address_changes.id = ANY($3)
@@ -273,6 +348,7 @@ pub(super) async fn find_reason_rows(
         .bind(article)
         .bind(addresses)
         .bind(reasons)
+        .bind(NEUTRAL_ADDRESS_REASON)
         .fetch_all(connection)
         .await
 }
@@ -313,6 +389,45 @@ pub(super) async fn scan_revisions_holding(
     .bind(excluded)
     .bind(retired)
     .bind(UUID_PATTERN)
+    .fetch_all(connection)
+    .await
+}
+
+pub(super) async fn find_revisions_without(
+    connection: &mut PgConnection,
+    article: Uuid,
+    elements: &[Uuid],
+) -> Result<Vec<Uuid>, sqlx::Error> {
+    sqlx::query_scalar(
+        "SELECT DISTINCT redaction_revisions.revision_id
+         FROM redaction_revisions
+         JOIN redacted_elements
+             ON redacted_elements.redaction_id = redaction_revisions.redaction_id
+         WHERE redacted_elements.subject_id = $1
+           AND redacted_elements.element_id = ANY($2)
+           AND redaction_revisions.treatment = 'redacted'
+           AND redaction_revisions.head_mapping IS NULL",
+    )
+    .bind(article)
+    .bind(elements)
+    .fetch_all(connection)
+    .await
+}
+
+pub(super) async fn find_replayed_images(
+    connection: &mut PgConnection,
+    revision: Uuid,
+) -> Result<Vec<String>, sqlx::Error> {
+    sqlx::query_scalar(
+        "SELECT DISTINCT images.id
+         FROM redaction_revisions
+         JOIN redactions ON redactions.id = redaction_revisions.redaction_id
+         CROSS JOIN LATERAL jsonb_each_text(redaction_revisions.head_mapping)
+             AS images (retired, id)
+         WHERE redaction_revisions.revision_id = $1
+           AND redactions.replay_of IS NOT NULL",
+    )
+    .bind(revision)
     .fetch_all(connection)
     .await
 }
@@ -569,17 +684,6 @@ pub(super) async fn advance_search_version(
     Ok(())
 }
 
-pub(super) async fn insert_register_entry(
-    connection: &mut PgConnection,
-    redaction: Uuid,
-) -> Result<(), sqlx::Error> {
-    sqlx::query("INSERT INTO redaction_register_outbox (entry_id, kind) VALUES ($1, 'redaction')")
-        .bind(redaction)
-        .execute(connection)
-        .await?;
-    Ok(())
-}
-
 pub(super) async fn find_register_status(
     connection: &mut PgConnection,
     redaction: Uuid,
@@ -591,7 +695,7 @@ pub(super) async fn find_register_status(
     .bind(redaction)
     .fetch_optional(connection)
     .await?;
-    Ok(written.unwrap_or(true))
+    Ok(written.unwrap_or(false))
 }
 
 pub(super) async fn load_retired_elements(

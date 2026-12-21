@@ -1,12 +1,17 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 
-use std::{fmt, path::Path as FilePath, sync::Arc, time::Duration};
+use std::{
+    fmt,
+    path::{Path as FilePath, PathBuf},
+    sync::Arc,
+    time::{Duration, SystemTime},
+};
 
 use axum::body::Bytes;
 use futures_util::TryStreamExt;
 use object_store::{
-    ObjectStore, ObjectStoreExt, PutMode, PutOptions, PutPayload, aws::AmazonS3Builder,
-    local::LocalFileSystem, path::Path, prefix::PrefixStore,
+    BackoffConfig, ClientOptions, ObjectStore, ObjectStoreExt, PutMode, PutOptions, PutPayload,
+    RetryConfig, aws::AmazonS3Builder, local::LocalFileSystem, path::Path, prefix::PrefixStore,
 };
 use uuid::Uuid;
 
@@ -16,6 +21,10 @@ const ENTRY_DIRECTORY: &str = "redaction-register";
 const IDENTITY_FILE: &str = "identity.json";
 const ENTRY_EXTENSION: &str = ".json";
 const MEDIA_REMOVAL_PREFIX: &str = "media-removal-";
+const S3_REQUEST_TIMEOUT: Duration = Duration::from_secs(10);
+const S3_CONNECT_TIMEOUT: Duration = Duration::from_secs(5);
+const S3_MAX_RETRIES: usize = 2;
+const S3_RETRY_TIMEOUT: Duration = Duration::from_secs(15);
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord)]
 pub enum EntryKind {
@@ -53,8 +62,12 @@ pub struct EntryRef {
 
 #[derive(Debug, thiserror::Error)]
 pub enum RegisterSetupError {
-    #[error("failed to create the takedown register directory: {0}")]
-    Directory(#[source] std::io::Error),
+    #[error(
+        "the takedown register directory {} does not exist or is not a directory; create or \
+         mount it before starting",
+        .0.display()
+    )]
+    DirectoryMissing(PathBuf),
     #[error("failed to configure the takedown register: {0}")]
     Store(#[source] object_store::Error),
 }
@@ -65,8 +78,24 @@ pub enum RegisterError {
     Unreachable(#[source] object_store::Error),
     #[error("the takedown register object {0} cannot be read")]
     Malformed(Uuid),
+    #[error("the takedown register directory is not available")]
+    DirectoryUnavailable,
     #[error("the takedown register identity cannot be read")]
     MalformedIdentity,
+    #[error("the takedown register holds an unrecognised object: {0}")]
+    UnrecognisedObject(String),
+}
+
+#[derive(Debug, Clone, Copy)]
+pub struct ListedEntry {
+    pub entry: EntryRef,
+    pub modified: SystemTime,
+}
+
+#[derive(Debug, Clone, Default)]
+pub struct EntryListing {
+    pub entries: Vec<ListedEntry>,
+    pub unrecognised: Vec<String>,
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -79,6 +108,7 @@ pub enum EntryWrite {
 #[derive(Clone)]
 pub struct RedactionRegister {
     store: Arc<dyn ObjectStore>,
+    directory: Option<PathBuf>,
     retention: Duration,
 }
 
@@ -108,12 +138,27 @@ fn parse_entry_name(name: &str) -> Option<EntryRef> {
     })
 }
 
+fn parse_entry_path(location: &Path) -> Option<EntryRef> {
+    let mut parts = location.parts();
+    let directory = parts.next()?;
+    let name = parts.next()?;
+    if parts.next().is_some() || directory.as_ref() != ENTRY_DIRECTORY {
+        return None;
+    }
+    let entry = parse_entry_name(name.as_ref())?;
+    (entry_path(entry) == *location).then_some(entry)
+}
+
 fn identity_path() -> Path {
     Path::from(format!("{ENTRY_DIRECTORY}/{IDENTITY_FILE}"))
 }
 
 impl RedactionRegister {
     pub fn from_config(config: &RedactionRegisterConfig) -> Result<Self, RegisterSetupError> {
+        let directory = match &config.location {
+            RedactionRegisterLocation::Local { directory } => Some(directory.clone()),
+            RedactionRegisterLocation::S3(_) => None,
+        };
         let store: Arc<dyn ObjectStore> = match &config.location {
             RedactionRegisterLocation::Local { directory } => local_store(directory)?,
             RedactionRegisterLocation::S3(config) => {
@@ -123,7 +168,17 @@ impl RedactionRegister {
                     .with_region(&storage.region)
                     .with_access_key_id(&storage.access_key_id)
                     .with_secret_access_key(&storage.secret_access_key)
-                    .with_virtual_hosted_style_request(storage.virtual_hosted_style);
+                    .with_virtual_hosted_style_request(storage.virtual_hosted_style)
+                    .with_retry(RetryConfig {
+                        backoff: BackoffConfig::default(),
+                        max_retries: S3_MAX_RETRIES,
+                        retry_timeout: S3_RETRY_TIMEOUT,
+                    })
+                    .with_client_options(
+                        ClientOptions::new()
+                            .with_timeout(S3_REQUEST_TIMEOUT)
+                            .with_connect_timeout(S3_CONNECT_TIMEOUT),
+                    );
                 if let Some(endpoint) = &storage.endpoint {
                     builder = builder
                         .with_allow_http(endpoint.starts_with("http://"))
@@ -139,6 +194,7 @@ impl RedactionRegister {
         };
         Ok(Self {
             store,
+            directory,
             retention: config.retention,
         })
     }
@@ -146,6 +202,7 @@ impl RedactionRegister {
     pub fn local(directory: &FilePath, retention: Duration) -> Result<Self, RegisterSetupError> {
         Ok(Self {
             store: local_store(directory)?,
+            directory: Some(directory.to_path_buf()),
             retention,
         })
     }
@@ -194,7 +251,15 @@ impl RedactionRegister {
         }
     }
 
+    fn ensure_directory(&self) -> Result<(), RegisterError> {
+        match &self.directory {
+            Some(directory) if !directory.is_dir() => Err(RegisterError::DirectoryUnavailable),
+            _ => Ok(()),
+        }
+    }
+
     async fn read_path(&self, path: &Path) -> Result<Option<Bytes>, RegisterError> {
+        self.ensure_directory()?;
         match self.store.get(path).await {
             Ok(object) => object
                 .bytes()
@@ -224,23 +289,52 @@ impl RedactionRegister {
             .ok_or(RegisterError::MalformedIdentity)
     }
 
-    pub async fn list_entries(&self) -> Result<Vec<EntryRef>, RegisterError> {
-        let prefix = Path::from(ENTRY_DIRECTORY);
+    pub async fn list_entry_listing(&self) -> Result<EntryListing, RegisterError> {
+        self.ensure_directory()?;
         let objects: Vec<_> = self
             .store
-            .list(Some(&prefix))
+            .list(None)
             .try_collect()
             .await
             .map_err(RegisterError::Unreachable)?;
-        let mut entries: Vec<EntryRef> = objects
-            .iter()
-            .filter_map(|object| parse_entry_name(object.location.filename()?))
-            .collect();
-        entries.sort_unstable();
-        Ok(entries)
+        let identity = identity_path();
+        let mut listing = EntryListing::default();
+        for object in objects {
+            if object.location == identity {
+                continue;
+            }
+            match parse_entry_path(&object.location) {
+                Some(entry) => listing.entries.push(ListedEntry {
+                    entry,
+                    modified: object.last_modified.into(),
+                }),
+                None => listing.unrecognised.push(object.location.to_string()),
+            }
+        }
+        listing.entries.sort_unstable_by_key(|listed| listed.entry);
+        listing.unrecognised.sort_unstable();
+        Ok(listing)
+    }
+
+    pub async fn list_entry_details(&self) -> Result<Vec<ListedEntry>, RegisterError> {
+        let listing = self.list_entry_listing().await?;
+        match listing.unrecognised.into_iter().next() {
+            Some(path) => Err(RegisterError::UnrecognisedObject(path)),
+            None => Ok(listing.entries),
+        }
+    }
+
+    pub async fn list_entries(&self) -> Result<Vec<EntryRef>, RegisterError> {
+        Ok(self
+            .list_entry_details()
+            .await?
+            .into_iter()
+            .map(|listed| listed.entry)
+            .collect())
     }
 
     pub async fn holds_objects(&self) -> Result<bool, RegisterError> {
+        self.ensure_directory()?;
         let mut listing = self.store.list(None);
         let first = listing
             .try_next()
@@ -251,9 +345,14 @@ impl RedactionRegister {
 }
 
 fn local_store(directory: &FilePath) -> Result<Arc<dyn ObjectStore>, RegisterSetupError> {
-    std::fs::create_dir_all(directory).map_err(RegisterSetupError::Directory)?;
+    if !directory.is_dir() {
+        return Err(RegisterSetupError::DirectoryMissing(
+            directory.to_path_buf(),
+        ));
+    }
     let store = LocalFileSystem::new_with_prefix(directory)
         .map_err(RegisterSetupError::Store)?
-        .with_automatic_cleanup(true);
+        .with_automatic_cleanup(true)
+        .with_fsync(true);
     Ok(Arc::new(store))
 }

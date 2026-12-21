@@ -4,7 +4,7 @@ use std::collections::BTreeSet;
 
 use rhemon_core::document::{
     Document, DocumentKind, DraftRewriteContext, Id, IdMapping, RedactionPlan, RedactionTargets,
-    ValidationLevel, redact,
+    ValidationLevel, redact, redaction_fallback_document,
 };
 use serde_json::{Value, json};
 use sha2::{Digest, Sha256};
@@ -34,7 +34,7 @@ use crate::{
     redactions::{
         errors::RedactionError,
         models::{ElementSelection, MAX_MAPPING_PAIRS, OpenCopies},
-        plan::{element_digests, hex, map_redact_error},
+        plan::{element_digests, find_related_identifiers, hex, map_redact_error},
         repository as redaction_repository,
     },
 };
@@ -303,7 +303,8 @@ async fn preview(
         .begin_with("BEGIN ISOLATION LEVEL REPEATABLE READ, READ ONLY")
         .await?;
     let identity = find_identity(&mut transaction, request).await?;
-    let plan = compute_plan(&mut transaction, reads, identity, &request.targets, true).await?;
+    let mut plan = compute_plan(&mut transaction, reads, identity, &request.targets, true).await?;
+    let is_document_redacted = plan.loaded.take().is_some();
     let drafts = find_drafts_of_profile(&mut transaction, identity, false).await?;
     let retired: Vec<Uuid> = plan.retired.iter().map(|id| id.as_uuid()).collect();
     let holding = find_drafts_holding(&mut transaction, &drafts, &retired).await?;
@@ -323,7 +324,7 @@ async fn preview(
             } else {
                 "private"
             },
-            treatment: plan.loaded.as_ref().map(|_| "redacted"),
+            treatment: is_document_redacted.then_some("redacted"),
             elements: plan.element_digests,
         }),
         biography: request.targets.biography,
@@ -367,17 +368,25 @@ async fn execute(
     if let Some(stored) = redaction_repository::find_existing(&mut transaction, request.id).await? {
         return replay(&mut transaction, request, identity, stored).await;
     }
-    let plan = compute_plan(&mut transaction, reads, identity, &request.targets, false).await?;
+    let mut plan = compute_plan(&mut transaction, reads, identity, &request.targets, false).await?;
     if request.dry_run_digest.as_deref() != Some(plan.digest.as_str()) {
         return Err(RedactionError::Changed);
     }
     let retired_uuids: Vec<Uuid> = plan.retired.iter().map(|id| id.as_uuid()).collect();
     let holding = find_drafts_holding(&mut transaction, &drafts, &retired_uuids).await?;
     let document_redacted = plan.loaded.is_some();
+    let related_identifiers = find_related_identifiers(
+        &mut transaction,
+        "profile",
+        identity.as_uuid(),
+        &plan.retired,
+    )
+    .await?;
     let affected = json!({
         "mapping": plan.mapping.pairs()
             .map(|(retired, fresh)| (retired.to_string(), Value::String(fresh.to_string())))
             .collect::<serde_json::Map<_, _>>(),
+        "related_identifiers": related_identifiers,
         "implied_sources": plan.implied_sources.iter().map(ToString::to_string).collect::<Vec<_>>(),
         "drafts": holding.len(),
         "media_ids": plan.media,
@@ -406,6 +415,8 @@ async fn execute(
         &retired_uuids,
     )
     .await?;
+    let redacted = redact_loaded_document(&plan)?;
+    plan.loaded = None;
     let application = Application {
         identity,
         stored_revision: plan.stored.as_ref().map(|stored| stored.revision_id),
@@ -413,7 +424,6 @@ async fn execute(
         retired: &plan.retired,
         mapping: &plan.mapping,
     };
-    let redacted = redact_loaded_document(&plan)?;
     let applied = apply_profile_redaction(
         &mut transaction,
         reads,
@@ -435,7 +445,7 @@ async fn execute(
         &markers,
     )
     .await?;
-    redaction_repository::insert_register_entry(&mut transaction, request.id).await?;
+    crate::redactions::enqueue_redaction_entry(&mut transaction, request.id).await?;
     record_audit_event(
         &mut transaction,
         AuditEvent {
@@ -508,6 +518,22 @@ fn redact_loaded_document(plan: &ProfilePlan<'_>) -> Result<Option<Document>, Re
         .map_err(map_redact_error)
 }
 
+async fn load_current_or_marker(
+    connection: &mut PgConnection,
+    reads: &DocumentReads,
+    identity: IdentityId,
+) -> Result<Document, RedactionError> {
+    if let Some(stored) = repository::find_document(connection, identity).await? {
+        match load_document(connection, reads, identity, &stored).await {
+            Ok(loaded) => return Ok(loaded.document),
+            Err(RedactionError::UnsupportedDocument) => {}
+            Err(error) => return Err(error),
+        }
+    }
+    redaction_fallback_document(DocumentKind::Profile)
+        .map_err(|error| RedactionError::Verification(error.to_string()))
+}
+
 pub(super) async fn apply_profile_redaction(
     connection: &mut PgConnection,
     reads: &DocumentReads,
@@ -554,11 +580,13 @@ pub(super) async fn apply_profile_redaction(
         repository::move_draft_base(connection, identity, old_revision, new_revision).await?;
     }
     let mut drafts = 0;
-    if let Some(head) = &redacted_document
-        && !holding.is_empty()
-    {
+    if !holding.is_empty() {
+        let head = match redacted_document {
+            Some(document) => document,
+            None => load_current_or_marker(connection, reads, identity).await?,
+        };
         let context = DraftRewriteContext {
-            head,
+            head: &head,
             retired: application.retired,
             mapping: application.mapping,
         };

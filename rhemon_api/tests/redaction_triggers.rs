@@ -2,12 +2,18 @@
 
 #![allow(clippy::unwrap_used)]
 
+#[path = "common/migrations.rs"]
+mod migrations;
+
 use std::time::{Duration, Instant};
 
 use serde_json::{Value, json};
 use sqlx::{AssertSqlSafe, PgConnection, PgPool};
 use uuid::Uuid;
 
+use migrations::{apply_all_migrations, apply_migrations_before};
+
+const HARDENED_REPLAY_MIGRATION: i64 = 20_261_221_150_000;
 const RESTRICT_VIOLATION: &str = "23001";
 const CHECK_VIOLATION: &str = "23514";
 const REMAP_PAIRS: usize = 10_000;
@@ -1045,4 +1051,203 @@ async fn verifies_the_remap_of_a_head_whose_summary_is_redacted_too(pool: PgPool
         .await
         .unwrap();
     assert_eq!(result.rows_affected(), 1);
+}
+
+async fn bound_replay(
+    pool: &PgPool,
+    article: Uuid,
+    targets: &Value,
+    affected: &Value,
+) -> (sqlx::Transaction<'static, sqlx::Postgres>, Uuid) {
+    let mut transaction = pool.begin().await.unwrap();
+    let id = Uuid::now_v7();
+    sqlx::query(
+        "INSERT INTO redactions
+             (id, category, case_reference, subject_type, subject_id, targets, affected, replay_of)
+         VALUES ($1, 'privacy', 'T-1', 'article', $2, $3, $4, $5)",
+    )
+    .bind(id)
+    .bind(article)
+    .bind(targets)
+    .bind(affected)
+    .bind(Uuid::now_v7())
+    .execute(&mut *transaction)
+    .await
+    .unwrap();
+    bind(&mut transaction, id).await;
+    (transaction, id)
+}
+
+#[sqlx::test(migrations = "../migrations")]
+async fn keeps_every_summary_when_the_redaction_names_none(pool: PgPool) {
+    let fixture = fixture(&pool, "summary-none").await;
+    for targets in [
+        json!({}),
+        json!({ "elements": [fixture.old_id] }),
+        json!({ "summaries": null }),
+        json!({ "summaries": [] }),
+    ] {
+        let (mut transaction, redaction) =
+            bound_transaction_with_targets(&pool, fixture.article, &targets).await;
+        treat(&mut transaction, redaction, fixture.root, "redacted", None).await;
+        assert_eq!(
+            update_error(&mut transaction, &clear_summary(fixture.root, redaction)).await,
+            RESTRICT_VIOLATION,
+            "{targets}"
+        );
+    }
+}
+
+#[sqlx::test(migrations = "../migrations")]
+async fn accepts_recorded_summaries_only_from_a_replay(pool: PgPool) {
+    let fixture = fixture(&pool, "summary-replay").await;
+    let targets = json!({ "summaries": [fixture.head] });
+    let affected = json!({ "summaries": [fixture.root] });
+
+    let mut transaction = pool.begin().await.unwrap();
+    let redaction = Uuid::now_v7();
+    sqlx::query(
+        "INSERT INTO redactions
+             (id, actor_id, category, case_reference, subject_type, subject_id, targets, affected)
+         VALUES ($1, $2, 'privacy', 'T-1', 'article', $3, $4, $5)",
+    )
+    .bind(redaction)
+    .bind(Uuid::now_v7())
+    .bind(fixture.article)
+    .bind(&targets)
+    .bind(&affected)
+    .execute(&mut *transaction)
+    .await
+    .unwrap();
+    bind(&mut transaction, redaction).await;
+    treat(&mut transaction, redaction, fixture.root, "redacted", None).await;
+    assert_eq!(
+        update_error(&mut transaction, &clear_summary(fixture.root, redaction)).await,
+        RESTRICT_VIOLATION
+    );
+    drop(transaction);
+
+    let (mut transaction, redaction) =
+        bound_replay(&pool, fixture.article, &targets, &json!({})).await;
+    treat(&mut transaction, redaction, fixture.root, "redacted", None).await;
+    assert_eq!(
+        update_error(&mut transaction, &clear_summary(fixture.root, redaction)).await,
+        RESTRICT_VIOLATION
+    );
+    drop(transaction);
+
+    let (mut transaction, redaction) =
+        bound_replay(&pool, fixture.article, &targets, &affected).await;
+    treat(&mut transaction, redaction, fixture.root, "redacted", None).await;
+    let result = sqlx::query(AssertSqlSafe(clear_summary(fixture.root, redaction)))
+        .execute(&mut *transaction)
+        .await
+        .unwrap();
+    assert_eq!(result.rows_affected(), 1);
+}
+
+#[sqlx::test(migrations = "../migrations")]
+async fn requires_an_actor_for_address_changes_without_the_system_reason(pool: PgPool) {
+    let fixture = fixture(&pool, "address-actor").await;
+    sqlx::query(
+        "INSERT INTO article_addresses (language, slug, article_id)
+         VALUES ('de', 'address-actor', $1), ('und', 'address-actor', $1), ('en', 'other', $1)",
+    )
+    .bind(fixture.article)
+    .execute(&pool)
+    .await
+    .unwrap();
+    let insert = |language: &'static str,
+                  slug: &'static str,
+                  reason: Option<&'static str>,
+                  actor: Option<Uuid>| {
+        sqlx::query(
+            "INSERT INTO article_address_changes
+                 (id, article_id, previous_language, previous_slug, language, slug,
+                  claims_address, reason, actor_id)
+             VALUES ($1, $2, 'en', 'address-actor', $3, $4, true, $5, $6)",
+        )
+        .bind(Uuid::now_v7())
+        .bind(fixture.article)
+        .bind(language)
+        .bind(slug)
+        .bind(reason)
+        .bind(actor)
+        .execute(&pool)
+    };
+    let system = Some("Removed for legal reasons");
+
+    let without_reason = insert("de", "address-actor", None, None).await.unwrap_err();
+    assert_eq!(error_code(&without_reason), CHECK_VIOLATION);
+    let foreign_reason = insert("en", "other", Some("Better name"), None)
+        .await
+        .unwrap_err();
+    assert_eq!(error_code(&foreign_reason), CHECK_VIOLATION);
+    let undetermined = insert("und", "address-actor", None, Some(fixture.author))
+        .await
+        .unwrap_err();
+    assert_eq!(error_code(&undetermined), CHECK_VIOLATION);
+    insert("en", "other", system, None).await.unwrap();
+    insert("de", "address-actor", None, Some(fixture.author))
+        .await
+        .unwrap();
+}
+
+#[sqlx::test(migrations = false)]
+async fn hardens_databases_that_already_hold_redactions(pool: PgPool) {
+    apply_migrations_before(&pool, HARDENED_REPLAY_MIGRATION).await;
+    let fixture = fixture(&pool, "upgraded").await;
+    let (mut transaction, redaction) = bound_transaction(&pool, fixture.article, &json!({})).await;
+    treat(&mut transaction, redaction, fixture.root, "redacted", None).await;
+    sqlx::query(AssertSqlSafe(clear_summary(fixture.root, redaction)))
+        .execute(&mut *transaction)
+        .await
+        .unwrap();
+    transaction.commit().await.unwrap();
+    for (slug, reason, actor) in [
+        ("neutral", "Removed for legal reasons", None),
+        ("renamed", "Better name", Some(fixture.author)),
+    ] {
+        sqlx::query(
+            "INSERT INTO article_addresses (language, slug, article_id) VALUES ('en', $1, $2)",
+        )
+        .bind(slug)
+        .bind(fixture.article)
+        .execute(&pool)
+        .await
+        .unwrap();
+        sqlx::query(
+            "INSERT INTO article_address_changes
+                 (id, article_id, previous_language, previous_slug, language, slug,
+                  claims_address, reason, actor_id)
+             VALUES ($1, $2, 'en', 'upgraded', 'en', $3, true, $4, $5)",
+        )
+        .bind(Uuid::now_v7())
+        .bind(fixture.article)
+        .bind(slug)
+        .bind(reason)
+        .bind(actor)
+        .execute(&pool)
+        .await
+        .unwrap();
+    }
+
+    apply_all_migrations(&pool).await;
+
+    let kept: (i64, i64, i64) = sqlx::query_as(
+        "SELECT (SELECT count(*) FROM redactions),
+                (SELECT count(*) FROM article_address_changes),
+                (SELECT count(*) FROM article_revisions WHERE summary_redacted)",
+    )
+    .fetch_one(&pool)
+    .await
+    .unwrap();
+    assert_eq!(kept, (1, 2, 1));
+    let (mut transaction, redaction) =
+        bound_transaction_with_targets(&pool, fixture.article, &json!({})).await;
+    treat(&mut transaction, redaction, fixture.head, "redacted", None).await;
+    assert_eq!(
+        update_error(&mut transaction, &clear_summary(fixture.head, redaction)).await,
+        RESTRICT_VIOLATION
+    );
 }

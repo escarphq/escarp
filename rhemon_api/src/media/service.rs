@@ -494,10 +494,11 @@ pub(crate) async fn remove_media_in_transaction(
         .await?
         .ok_or(RemoveMediaError::NotFound)?;
     if MediaStatus::parse(&status) == Some(MediaStatus::Removed) {
+        crate::redactions::enqueue_media_removal_entry(connection, id.as_uuid()).await?;
         return Ok(false);
     }
     repository::mark_removed(connection, id, reason).await?;
-    repository::insert_removal_register_entry(connection, id).await?;
+    crate::redactions::enqueue_media_removal_entry(connection, id.as_uuid()).await?;
     record_audit_event(
         connection,
         AuditEvent {

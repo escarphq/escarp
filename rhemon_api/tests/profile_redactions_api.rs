@@ -2,7 +2,12 @@
 
 #![allow(clippy::unwrap_used)]
 
-use std::{net::SocketAddr, num::NonZeroUsize, sync::Arc, time::Duration};
+use std::{
+    net::SocketAddr,
+    num::{NonZeroU64, NonZeroUsize},
+    sync::Arc,
+    time::Duration,
+};
 
 use axum::{
     Router,
@@ -22,6 +27,7 @@ use rhemon_api::{
     app::build_router,
     client_ip::TrustedProxies,
     config::{ArticleConfig, EmailVerificationConfig, RegistrationConfig, SessionConfig},
+    document_reads::DocumentReads,
     permissions::grant_administrator,
     redactions::RedactionRegister,
     state::AppState,
@@ -35,6 +41,7 @@ const CLIENT: &str = "198.51.100.7";
 const PASSWORD: &str = "correct horse battery staple";
 const UNLIMITED_REQUESTS: u32 = 1_000;
 const CSRF_HEADER: &str = "x-csrf-token";
+const SINGLE_READ_MEMORY_BYTES: u64 = 128 * 1024;
 const VALIDITY: Duration = Duration::from_secs(3600);
 const SECRET: &str = "Secret sentence about a private person.";
 const OWN_DOCUMENT: &str = "/api/v1/account/profile/document";
@@ -163,7 +170,10 @@ impl TestApp {
             &ArticleConfig::default(),
             TrustedProxies::default(),
             None,
-        );
+        )
+        .with_document_reads(Arc::new(DocumentReads::new(
+            NonZeroU64::new(SINGLE_READ_MEMORY_BYTES).unwrap(),
+        )));
         let state = if configured {
             state.with_redaction_register(Arc::new(register))
         } else {

@@ -11,6 +11,7 @@ pub(super) struct StoredDocument {
     pub(super) revision_id: Uuid,
     pub(super) visibility: String,
     pub(super) document_bytes: i32,
+    pub(super) publication: String,
 }
 
 pub(super) struct NewProfileRedaction<'a> {
@@ -55,7 +56,9 @@ pub(super) async fn find_document(
     identity: IdentityId,
 ) -> Result<Option<StoredDocument>, sqlx::Error> {
     sqlx::query_as(
-        "SELECT revision_id, visibility, document_bytes
+        "SELECT revision_id, visibility, document_bytes,
+                to_char(published_at AT TIME ZONE 'UTC', 'YYYY-MM-DD\"T\"HH24:MI:SS.US\"Z\"')
+                    AS publication
          FROM profile_documents WHERE identity_id = $1",
     )
     .bind(identity)

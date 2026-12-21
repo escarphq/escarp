@@ -72,6 +72,7 @@ const DEFAULT_MEDIA_CLEANUP_INTERVAL_SECONDS: u64 = 600;
 const DEFAULT_REDACTION_REGISTER_S3_REGION: &str = "us-east-1";
 const DEFAULT_REDACTION_REGISTER_RETENTION_DAYS: u64 = 30;
 const MIN_REDACTION_REGISTER_RETENTION_DAYS: u64 = 30;
+const AWS_ENDPOINT: &str = "aws";
 const REDACTION_REGISTER_VARIABLE_PREFIX: &str = "RHEMON_REDACTION_REGISTER_";
 const DEFAULT_MAIL_FILE_DIRECTORY: &str = "mail-outbox";
 const DEFAULT_MAIL_FILE_SENDER: &str = "Rhemon <noreply@localhost>";
@@ -1262,8 +1263,7 @@ impl RedactionRegisterLocation {
                 directories_overlap(directory, media)
             }
             (Self::S3(register), MediaStorageConfig::S3(media)) => {
-                register.storage.bucket == media.bucket
-                    && same_endpoint(&register.storage.endpoint, &media.endpoint)
+                same_bucket_location(&register.storage, media)
             }
             _ => false,
         };
@@ -1279,19 +1279,81 @@ impl RedactionRegisterLocation {
 }
 
 fn directories_overlap(first: &std::path::Path, second: &std::path::Path) -> bool {
-    let absolute =
-        |path: &std::path::Path| std::path::absolute(path).unwrap_or_else(|_| path.to_path_buf());
-    let (first, second) = (absolute(first), absolute(second));
+    let (first, second) = (resolve_directory(first), resolve_directory(second));
     first.starts_with(&second) || second.starts_with(&first)
 }
 
-fn same_endpoint(first: &Option<String>, second: &Option<String>) -> bool {
-    let normalize = |endpoint: &Option<String>| {
-        endpoint
-            .as_deref()
-            .map(|endpoint| endpoint.trim_end_matches('/').to_ascii_lowercase())
+fn resolve_directory(path: &std::path::Path) -> PathBuf {
+    let absolute = std::path::absolute(path).unwrap_or_else(|_| path.to_path_buf());
+    let mut resolved = PathBuf::new();
+    for component in absolute.components() {
+        match component {
+            std::path::Component::ParentDir => {
+                resolved.pop();
+            }
+            std::path::Component::CurDir => {}
+            std::path::Component::Prefix(_) | std::path::Component::RootDir => {
+                resolved.push(component);
+            }
+            std::path::Component::Normal(name) => {
+                resolved.push(name);
+                if let Ok(canonical) = resolved.canonicalize() {
+                    resolved = canonical;
+                }
+            }
+        }
+    }
+    resolved
+}
+
+#[derive(PartialEq, Eq)]
+struct BucketLocation {
+    host: String,
+    port: Option<u16>,
+}
+
+fn same_bucket_location(first: &S3StorageConfig, second: &S3StorageConfig) -> bool {
+    bucket_location(first) == bucket_location(second)
+}
+
+fn bucket_location(storage: &S3StorageConfig) -> BucketLocation {
+    let Some(endpoint) = storage.endpoint.as_deref() else {
+        return aws_location(&storage.bucket);
     };
-    normalize(first) == normalize(second)
+    let bucket_host = |host: String| {
+        if storage.virtual_hosted_style {
+            host
+        } else {
+            format!("{}.{host}", storage.bucket)
+        }
+    };
+    let parsed = Url::parse(endpoint.trim())
+        .or_else(|_| Url::parse(&format!("https://{}", endpoint.trim())));
+    let Ok(url) = parsed else {
+        return BucketLocation {
+            host: bucket_host(endpoint.trim().to_ascii_lowercase()),
+            port: None,
+        };
+    };
+    let host = url.host_str().unwrap_or_default().to_ascii_lowercase();
+    if host.ends_with(".amazonaws.com") || host.ends_with(".amazonaws.com.cn") {
+        let embedded_bucket = host
+            .split_once(".s3")
+            .map(|(bucket, _)| bucket.to_owned())
+            .filter(|bucket| !bucket.is_empty());
+        return aws_location(embedded_bucket.as_deref().unwrap_or(&storage.bucket));
+    }
+    BucketLocation {
+        host: bucket_host(host),
+        port: url.port_or_known_default(),
+    }
+}
+
+fn aws_location(bucket: &str) -> BucketLocation {
+    BucketLocation {
+        host: format!("{bucket}.{AWS_ENDPOINT}"),
+        port: None,
+    }
 }
 
 impl SearchConfig {
@@ -2640,6 +2702,108 @@ mod tests {
             invalid_variable_name(config_from(&[DATABASE_URL, REGISTER_DIRECTORY])),
             "RHEMON_REDACTION_REGISTER_STORAGE"
         );
+    }
+
+    #[test]
+    fn detects_register_directories_that_reach_the_media_storage() {
+        let media = std::path::Path::new("/srv/rhemon/media");
+
+        assert!(directories_overlap(
+            std::path::Path::new("/srv/rhemon/other/../media/register"),
+            media
+        ));
+        assert!(directories_overlap(
+            std::path::Path::new("/srv/rhemon/./media"),
+            media
+        ));
+        assert!(!directories_overlap(
+            std::path::Path::new("/srv/rhemon/register"),
+            media
+        ));
+    }
+
+    #[cfg(unix)]
+    #[test]
+    fn detects_register_directories_behind_symbolic_links() {
+        let root = tempfile::tempdir().unwrap();
+        let media = root.path().join("media");
+        std::fs::create_dir(&media).unwrap();
+        let link = root.path().join("register");
+        std::os::unix::fs::symlink(&media, &link).unwrap();
+
+        assert!(directories_overlap(&link, &media));
+        assert!(directories_overlap(&link.join("nested"), &media));
+    }
+
+    fn storage(bucket: &str, endpoint: Option<&str>) -> S3StorageConfig {
+        S3StorageConfig {
+            bucket: bucket.to_owned(),
+            region: "eu-central-1".to_owned(),
+            endpoint: endpoint.map(str::to_owned),
+            access_key_id: "access".to_owned(),
+            secret_access_key: "secret".to_owned(),
+            virtual_hosted_style: false,
+        }
+    }
+
+    #[test]
+    fn treats_equivalent_s3_locations_as_the_same() {
+        let implicit = storage("media", None);
+
+        for endpoint in [
+            "https://s3.eu-central-1.amazonaws.com/",
+            "HTTPS://S3.us-east-1.amazonaws.com",
+            "https://media.s3.eu-central-1.amazonaws.com",
+        ] {
+            assert!(
+                same_bucket_location(&implicit, &storage("other", Some(endpoint)))
+                    == endpoint.contains("media."),
+                "{endpoint}"
+            );
+            assert!(same_bucket_location(
+                &implicit,
+                &storage("media", Some(endpoint))
+            ));
+        }
+        assert!(same_bucket_location(
+            &storage("media", Some("https://objects.example.org")),
+            &storage("media", Some("HTTPS://Objects.Example.org:443/"))
+        ));
+        assert!(same_bucket_location(
+            &storage("media", Some("http://objects.example.org")),
+            &storage("media", Some("http://objects.example.org:80"))
+        ));
+        assert!(!same_bucket_location(
+            &storage("media", Some("https://objects.example.org")),
+            &storage("media", Some("https://objects.example.org:9000"))
+        ));
+        assert!(!same_bucket_location(
+            &implicit,
+            &storage("media", Some("https://objects.example.org"))
+        ));
+        assert!(!same_bucket_location(&implicit, &storage("register", None)));
+    }
+
+    #[test]
+    fn recognizes_a_virtual_hosted_endpoint_as_the_bucket() {
+        let virtual_hosted = |bucket: &str, endpoint: &str| S3StorageConfig {
+            virtual_hosted_style: true,
+            ..storage(bucket, Some(endpoint))
+        };
+        let media = virtual_hosted("media", "https://media.objects.example.org");
+
+        for same in [
+            storage("media", Some("https://objects.example.org")),
+            virtual_hosted("register", "https://media.objects.example.org/"),
+        ] {
+            assert!(same_bucket_location(&media, &same));
+        }
+        for other in [
+            storage("register", Some("https://objects.example.org")),
+            virtual_hosted("register", "https://register.objects.example.org"),
+        ] {
+            assert!(!same_bucket_location(&media, &other));
+        }
     }
 
     #[test]
