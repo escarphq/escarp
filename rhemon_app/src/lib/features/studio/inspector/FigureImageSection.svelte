@@ -102,6 +102,7 @@
 			disabled={cropping}
 			onchange={changeFit}
 		/>
+		<p class="note">{m.studio_figure_crop_original()}</p>
 		{#if cropping}
 			<p class="note">{m.studio_figure_cropping()}</p>
 			<ActionButton primary onclick={() => cropEditor.finish(true)}>

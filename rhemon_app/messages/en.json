@@ -2504,6 +2504,7 @@
 	"studio_field_title": "Title",
 	"studio_figure_aspect_ratio": "Aspect ratio",
 	"studio_figure_choose_another": "Choose another image",
+	"studio_figure_crop_original": "Cropping only changes which part the article shows. The original image stays unchanged and publicly available, so cropping does not remove confidential parts of it.",
 	"studio_figure_crop_position_x": "Horizontal position of the crop",
 	"studio_figure_crop_position_y": "Vertical position of the crop",
 	"studio_figure_cropping": "Cropping. Press Enter or click outside the image to apply the crop.",

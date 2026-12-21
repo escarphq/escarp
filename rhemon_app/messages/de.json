@@ -2504,6 +2504,7 @@
 	"studio_field_title": "Titel",
 	"studio_figure_aspect_ratio": "Seitenverhältnis",
 	"studio_figure_choose_another": "Anderes Bild wählen",
+	"studio_figure_crop_original": "Der Zuschnitt ändert nur, welchen Teil der Artikel zeigt. Das Originalbild bleibt unverändert und öffentlich abrufbar. Vertrauliche Bildbereiche entfernt der Zuschnitt also nicht.",
 	"studio_figure_crop_position_x": "Horizontale Position des Ausschnitts",
 	"studio_figure_crop_position_y": "Vertikale Position des Ausschnitts",
 	"studio_figure_cropping": "Zuschnitt läuft. Drücke Enter oder klicke außerhalb des Bildes, um ihn zu übernehmen.",
