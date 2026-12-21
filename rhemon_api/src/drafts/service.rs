@@ -9,7 +9,7 @@ use sqlx::{PgConnection, PgExecutor, PgPool};
 use super::{
     Draft, DraftChanges, DraftFilter, DraftId, DraftKind, DraftLimits, DraftMetadata,
     DraftPublication, DraftTarget, DraftUsage, DraftVersion, PublishedDraft, SavedDraft,
-    redaction::heal_stale_draft,
+    redaction::{DraftRewriteError, heal_stale_draft},
     repository::{self, LockedDraft, NewDraft, ProfilePublicationRow, StoredDraftDocument},
 };
 use crate::{
@@ -25,7 +25,7 @@ use crate::{
         lock_subject_for_creation, publish_revision_in_transaction,
     },
     content_language::ContentLanguage,
-    document_reads::{DocumentReadPermit, DocumentReads},
+    document_reads::{DocumentReadPermit, DocumentReads, DocumentReadsBusy},
     licences::{ConsentStatus, LicenceReference, article_consent_status, profile_consent_status},
     media::{MediaId, MediaReferenceError, RetainedMedia, referenced_media, replace_draft_media},
 };
@@ -86,6 +86,8 @@ pub enum SaveDraftError {
     InvalidDocument(DocumentError),
     #[error(transparent)]
     Redaction(RedactionGuardError),
+    #[error(transparent)]
+    Busy(DocumentReadsBusy),
     #[error("the base revision does not belong to the article")]
     UnknownBaseRevision,
     #[error("drafts of new articles have no base revision")]
@@ -138,6 +140,8 @@ pub enum PublishDraftError {
     Conflict { current: DraftVersion },
     #[error("a redaction has rewritten the draft since this version")]
     RedactionConflict { current: DraftVersion },
+    #[error(transparent)]
+    Busy(DocumentReadsBusy),
     #[error("stored draft {} is not a valid document: {}", .draft.as_uuid(), .code.as_str())]
     StoredDocument { draft: DraftId, code: ErrorCode },
     #[error(transparent)]
@@ -181,6 +185,24 @@ impl From<MediaReferenceError> for SaveDraftError {
             MediaReferenceError::Unavailable(id)
             | MediaReferenceError::NotReady(id)
             | MediaReferenceError::NotReleased(id) => Self::UnavailableMedia(id),
+        }
+    }
+}
+
+impl From<DraftRewriteError> for SaveDraftError {
+    fn from(error: DraftRewriteError) -> Self {
+        match error {
+            DraftRewriteError::Busy(busy) => Self::Busy(busy),
+            DraftRewriteError::Database(error) => Self::Database(error),
+        }
+    }
+}
+
+impl From<DraftRewriteError> for PublishDraftError {
+    fn from(error: DraftRewriteError) -> Self {
+        match error {
+            DraftRewriteError::Busy(busy) => Self::Busy(busy),
+            DraftRewriteError::Database(error) => Self::Database(error),
         }
     }
 }
@@ -372,8 +394,10 @@ async fn prepare_target(
     Ok(())
 }
 
+#[allow(clippy::too_many_arguments)]
 pub async fn save_draft(
     db: &PgPool,
+    reads: &DocumentReads,
     owner: IdentityId,
     draft: DraftId,
     expected: DraftVersion,
@@ -412,7 +436,7 @@ pub async fn save_draft(
     }
     let subject = find_saving_subject(&mut transaction, owner, &locked).await?;
     if let Some(subject) = subject
-        && heal_stale_draft(&mut transaction, draft, subject, locked.kind).await?
+        && heal_stale_draft(&mut transaction, reads, draft, subject, locked.kind).await?
     {
         let current = read_draft_version(&mut transaction, draft).await?;
         transaction.commit().await?;
@@ -521,8 +545,10 @@ pub async fn list_drafts(
     repository::list_drafts(db, owner, filter).await
 }
 
+#[allow(clippy::too_many_arguments)]
 pub async fn publish_draft(
     db: &PgPool,
+    reads: &DocumentReads,
     owner: IdentityId,
     draft: DraftId,
     expected: DraftVersion,
@@ -553,7 +579,7 @@ pub async fn publish_draft(
     if locked.kind == DraftKind::Article {
         let subject = find_saving_subject(&mut transaction, owner, &locked).await?;
         if let Some(subject) = subject
-            && heal_stale_draft(&mut transaction, draft, subject, DraftKind::Article).await?
+            && heal_stale_draft(&mut transaction, reads, draft, subject, DraftKind::Article).await?
         {
             let current = read_draft_version(&mut transaction, draft).await?;
             transaction.commit().await?;
@@ -627,6 +653,7 @@ pub async fn publish_draft(
 
 pub async fn publish_profile_draft(
     db: &PgPool,
+    reads: &DocumentReads,
     owner: IdentityId,
     draft: DraftId,
     expected: DraftVersion,
@@ -652,7 +679,15 @@ pub async fn publish_profile_draft(
             }
         });
     }
-    if heal_stale_draft(&mut transaction, draft, owner.as_uuid(), DraftKind::Profile).await? {
+    if heal_stale_draft(
+        &mut transaction,
+        reads,
+        draft,
+        owner.as_uuid(),
+        DraftKind::Profile,
+    )
+    .await?
+    {
         let current = read_draft_version(&mut transaction, draft).await?;
         transaction.commit().await?;
         return Err(PublishDraftError::RedactionConflict { current });

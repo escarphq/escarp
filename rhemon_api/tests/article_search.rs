@@ -69,6 +69,12 @@ struct DocumentBuilder {
     children: Vec<Value>,
 }
 
+fn draft_reads() -> &'static rhemon_api::document_reads::DocumentReads {
+    static READS: std::sync::LazyLock<rhemon_api::document_reads::DocumentReads> =
+        std::sync::LazyLock::new(rhemon_api::document_reads::DocumentReads::default);
+    &READS
+}
+
 fn new_id() -> String {
     Uuid::now_v7().to_string()
 }
@@ -1022,6 +1028,7 @@ async fn finds_drafts_only_after_publishing(pool: PgPool) {
     .unwrap();
     let edit = save_draft(
         &pool,
+        draft_reads(),
         author,
         edit.metadata.id,
         edit.metadata.version,
@@ -1039,6 +1046,7 @@ async fn finds_drafts_only_after_publishing(pool: PgPool) {
     for draft in [&new_article.metadata, &edit.metadata] {
         publish_draft(
             &pool,
+            draft_reads(),
             author,
             draft.id,
             draft.version,

@@ -314,6 +314,7 @@ async fn save_draft_from_request(
 
     let saved = save_draft(
         &state.db,
+        &state.document_reads,
         session.user_id,
         draft,
         version,
@@ -406,7 +407,15 @@ async fn publish_own_profile_draft(
     }
     record_draft_write(state, owner)?;
     let _document_write = state.articles.begin_document_write()?;
-    let published = publish_profile_draft(&state.db, owner, draft, version, licence).await?;
+    let published = publish_profile_draft(
+        &state.db,
+        &state.document_reads,
+        owner,
+        draft,
+        version,
+        licence,
+    )
+    .await?;
     tracing::info!(
         draft_id = %draft.as_uuid(),
         revision_id = %published.revision_id.as_uuid(),
@@ -453,6 +462,7 @@ async fn publish_article_draft(
 
     let publication = publish_draft(
         &state.db,
+        &state.document_reads,
         owner,
         draft,
         version,

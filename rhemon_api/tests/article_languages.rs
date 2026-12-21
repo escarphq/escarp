@@ -56,6 +56,12 @@ const HEADING: &str = "00000000-0000-7000-8000-000000000002";
 const INTRO: &str = "00000000-0000-7000-8000-000000000003";
 const PARAGRAPH: &str = "00000000-0000-7000-8000-000000000004";
 
+fn draft_reads() -> &'static rhemon_api::document_reads::DocumentReads {
+    static READS: std::sync::LazyLock<rhemon_api::document_reads::DocumentReads> =
+        std::sync::LazyLock::new(rhemon_api::document_reads::DocumentReads::default);
+    &READS
+}
+
 async fn read_article(
     pool: &PgPool,
     lookup: &ArticleLookup,
@@ -419,6 +425,7 @@ async fn publishing_an_outdated_draft_keeps_a_corrected_language(pool: PgPool) {
     assert_eq!(stored.metadata.language, language("de"));
     publish_draft(
         &pool,
+        draft_reads(),
         jane,
         draft.metadata.id,
         draft.metadata.version,
@@ -514,6 +521,7 @@ async fn keeps_articles_with_language_slugs_editable(pool: PgPool) {
         .unwrap();
         publish_draft(
             &pool,
+            draft_reads(),
             jane,
             draft.metadata.id,
             draft.metadata.version,
@@ -915,6 +923,7 @@ async fn migrates_existing_articles_and_drafts_without_changing_them(pool: PgPoo
     for draft in [edit, reserved_edit] {
         publish_draft(
             &pool,
+            draft_reads(),
             jane,
             draft,
             DraftVersion::FIRST,
@@ -934,6 +943,7 @@ async fn migrates_existing_articles_and_drafts_without_changing_them(pool: PgPoo
 
     let saved = save_draft(
         &pool,
+        draft_reads(),
         jane,
         new_article,
         DraftVersion::FIRST,
@@ -948,6 +958,7 @@ async fn migrates_existing_articles_and_drafts_without_changing_them(pool: PgPoo
     .unwrap();
     publish_draft(
         &pool,
+        draft_reads(),
         jane,
         new_article,
         saved.metadata.version,

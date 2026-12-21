@@ -125,6 +125,7 @@ impl From<SaveDraftError> for ApiError {
             }
             SaveDraftError::InvalidDocument(error) => reject_document(&error),
             SaveDraftError::Redaction(error) => error.into(),
+            SaveDraftError::Busy(busy) => busy.into(),
             SaveDraftError::UnknownBaseRevision => reject_unknown_base_revision(&error),
             SaveDraftError::BaseRevisionNotApplicable
             | SaveDraftError::SlugNotApplicable
@@ -172,6 +173,7 @@ impl From<PublishDraftError> for ApiError {
             PublishDraftError::RedactionConflict { current } => {
                 reject_redacted_version(&error, current)
             }
+            PublishDraftError::Busy(busy) => busy.into(),
             PublishDraftError::StoredDocument { draft, code } => {
                 reject_unreadable_draft(draft, code)
             }

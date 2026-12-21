@@ -194,6 +194,16 @@ pub(super) async fn delete_document(
     Ok(())
 }
 
+pub(super) async fn find_document_bytes(
+    connection: &mut PgConnection,
+    identity: Uuid,
+) -> Result<Option<i32>, sqlx::Error> {
+    sqlx::query_scalar("SELECT document_bytes FROM profile_documents WHERE identity_id = $1")
+        .bind(identity)
+        .fetch_optional(connection)
+        .await
+}
+
 pub(super) async fn find_document_value(
     connection: &mut PgConnection,
     identity: Uuid,

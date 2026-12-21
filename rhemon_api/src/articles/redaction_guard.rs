@@ -232,6 +232,21 @@ pub(crate) async fn find_head_document(
     .await
 }
 
+pub(crate) async fn find_head_document_bytes(
+    connection: &mut PgConnection,
+    article: Uuid,
+) -> Result<Option<i32>, sqlx::Error> {
+    sqlx::query_scalar(
+        "SELECT article_revisions.document_bytes
+         FROM articles
+         JOIN article_revisions ON article_revisions.id = articles.head_revision_id
+         WHERE articles.id = $1",
+    )
+    .bind(article)
+    .fetch_optional(connection)
+    .await
+}
+
 pub async fn find_subject_of_revision(
     connection: &mut PgConnection,
     revision: Uuid,

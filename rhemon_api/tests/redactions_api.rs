@@ -2,7 +2,12 @@
 
 #![allow(clippy::unwrap_used)]
 
-use std::{net::SocketAddr, num::NonZeroUsize, sync::Arc, time::Duration};
+use std::{
+    net::SocketAddr,
+    num::{NonZeroU64, NonZeroUsize},
+    sync::Arc,
+    time::Duration,
+};
 
 use axum::{
     Router,
@@ -22,6 +27,7 @@ use rhemon_api::{
     app::build_router,
     client_ip::TrustedProxies,
     config::{ArticleConfig, EmailVerificationConfig, RegistrationConfig, SessionConfig},
+    document_reads::DocumentReads,
     permissions::grant_administrator,
     redactions::RedactionRegister,
     state::AppState,
@@ -36,6 +42,7 @@ const PASSWORD: &str = "correct horse battery staple";
 const UNLIMITED_REQUESTS: u32 = 1_000;
 const CSRF_HEADER: &str = "x-csrf-token";
 const VALIDITY: Duration = Duration::from_secs(3600);
+const SINGLE_READ_MEMORY_BYTES: u64 = 128 * 1024;
 const SECRET: &str = "Secret sentence about a private person.";
 
 const ROOT: &str = "00000000-0000-7000-8000-000000000001";
@@ -117,6 +124,10 @@ struct Fixture {
 
 impl TestApp {
     fn new(pool: PgPool) -> Self {
+        Self::with_document_reads(pool, Arc::default())
+    }
+
+    fn with_document_reads(pool: PgPool, document_reads: Arc<DocumentReads>) -> Self {
         let sessions = SessionConfig {
             login_rate_limit_requests: UNLIMITED_REQUESTS,
             login_identifier_limit: UNLIMITED_REQUESTS,
@@ -134,6 +145,7 @@ impl TestApp {
                 TrustedProxies::default(),
                 None,
             )
+            .with_document_reads(document_reads)
             .with_redaction_register(Arc::new(register)),
         );
         Self {
@@ -1142,7 +1154,10 @@ async fn rewrites_drafts_and_reports_the_redaction_to_stale_clients(pool: PgPool
 
 #[sqlx::test(migrations = "../migrations")]
 async fn heals_a_stored_draft_that_still_holds_retired_ids(pool: PgPool) {
-    let app = TestApp::new(pool);
+    let reads = Arc::new(DocumentReads::new(
+        NonZeroU64::new(SINGLE_READ_MEMORY_BYTES).unwrap(),
+    ));
+    let app = TestApp::with_document_reads(pool, Arc::clone(&reads));
     let fixture = app.fixture("healing").await;
     let response = app
         .execute(
@@ -1178,16 +1193,21 @@ async fn heals_a_stored_draft_that_still_holds_retired_ids(pool: PgPool) {
         .await
         .unwrap();
 
+    let path = format!("/api/v1/drafts/{draft}");
+    let update = json!({
+        "version": 1,
+        "document": document_with_block("Rhemon", "Again.", FRESH_BLOCK)
+    });
+    let held = reads.reserve(u64::MAX).await.unwrap();
+    let busy = app
+        .send(Method::PUT, &path, Some(&fixture.admin), Some(&update))
+        .await;
+    assert_eq!(busy.status, StatusCode::SERVICE_UNAVAILABLE);
+    assert_eq!(busy.error_code(), "service_busy");
+    drop(held);
+
     let saved = app
-        .send(
-            Method::PUT,
-            &format!("/api/v1/drafts/{draft}"),
-            Some(&fixture.admin),
-            Some(&json!({
-                "version": 1,
-                "document": document_with_block("Rhemon", "Again.", FRESH_BLOCK)
-            })),
-        )
+        .send(Method::PUT, &path, Some(&fixture.admin), Some(&update))
         .await;
 
     assert_eq!(saved.status, StatusCode::CONFLICT);

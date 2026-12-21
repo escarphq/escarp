@@ -46,6 +46,12 @@ const HEADING: &str = "00000000-0000-7000-8000-000000000002";
 const INTRO: &str = "00000000-0000-7000-8000-000000000003";
 const PARAGRAPH: &str = "00000000-0000-7000-8000-000000000004";
 
+fn draft_reads() -> &'static rhemon_api::document_reads::DocumentReads {
+    static READS: std::sync::LazyLock<rhemon_api::document_reads::DocumentReads> =
+        std::sync::LazyLock::new(rhemon_api::document_reads::DocumentReads::default);
+    &READS
+}
+
 async fn read_article(
     pool: &PgPool,
     lookup: &ArticleLookup,
@@ -199,6 +205,7 @@ async fn translate(
     .unwrap();
     publish_draft(
         pool,
+        draft_reads(),
         author,
         draft.metadata.id,
         draft.metadata.version,

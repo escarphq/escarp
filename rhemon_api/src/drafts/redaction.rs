@@ -13,11 +13,12 @@ use uuid::Uuid;
 use super::{DraftId, DraftKind};
 use crate::{
     accounts::IdentityId,
-    accounts::find_current_profile_document_value,
+    accounts::{find_current_profile_document_bytes, find_current_profile_document_value},
     articles::{
-        UUID_PATTERN, find_head_document, find_redactions_holding_draft, load_redaction_context,
+        UUID_PATTERN, find_head_document, find_head_document_bytes, find_redactions_holding_draft,
+        load_redaction_context,
     },
-    document_reads::{DocumentReads, DocumentReadsBusy},
+    document_reads::{DocumentReadPermit, DocumentReads, DocumentReadsBusy},
     media::{RetainedMedia, referenced_media, replace_draft_media},
 };
 
@@ -394,21 +395,29 @@ async fn insert_draft_markers(
 
 pub(crate) async fn heal_stale_draft(
     connection: &mut PgConnection,
+    reads: &DocumentReads,
     draft: DraftId,
     subject: Uuid,
     kind: DraftKind,
-) -> Result<bool, sqlx::Error> {
+) -> Result<bool, DraftRewriteError> {
     let redaction_count: i64 = sqlx::query_scalar(
         "SELECT count(DISTINCT redaction_id) FROM redacted_elements WHERE subject_id = $1",
     )
     .bind(subject)
     .fetch_one(&mut *connection)
     .await?;
+    let mut permit: Option<DocumentReadPermit> = None;
     let mut head: Option<(Document, DraftStep)> = None;
     let mut healed = false;
     for _ in 0..=redaction_count {
         let redactions =
             find_redactions_holding_draft(connection, subject, draft.as_uuid()).await?;
+        if redactions.is_empty() {
+            break;
+        }
+        if permit.is_none() {
+            permit = Some(reserve_draft_and_head(connection, reads, draft, subject, kind).await?);
+        }
         let Some((redaction, retired, mapping)) =
             first_redaction_holding_draft(connection, draft, kind, subject, &redactions).await?
         else {
@@ -435,6 +444,28 @@ pub(crate) async fn heal_stale_draft(
     Ok(healed)
 }
 
+async fn reserve_draft_and_head<'a>(
+    connection: &mut PgConnection,
+    reads: &'a DocumentReads,
+    draft: DraftId,
+    subject: Uuid,
+    kind: DraftKind,
+) -> Result<DocumentReadPermit<'a>, DraftRewriteError> {
+    let draft_bytes: i32 =
+        sqlx::query_scalar("SELECT document_bytes FROM document_drafts WHERE id = $1")
+            .bind(draft)
+            .fetch_one(&mut *connection)
+            .await?;
+    let head_bytes = match kind {
+        DraftKind::Article => find_head_document_bytes(connection, subject).await?,
+        DraftKind::Profile => find_current_profile_document_bytes(connection, subject).await?,
+    };
+    let stored_bytes = i64::from(draft_bytes) + i64::from(head_bytes.unwrap_or(0));
+    Ok(reads
+        .reserve(u64::try_from(stored_bytes).unwrap_or(u64::MAX))
+        .await?)
+}
+
 async fn first_redaction_holding_draft(
     connection: &mut PgConnection,
     draft: DraftId,
@@ -442,9 +473,6 @@ async fn first_redaction_holding_draft(
     subject: Uuid,
     redactions: &[Uuid],
 ) -> Result<Option<(Uuid, BTreeSet<Id>, IdMapping)>, sqlx::Error> {
-    if redactions.is_empty() {
-        return Ok(None);
-    }
     let positional = draft_positional_ids(connection, draft, kind).await?;
     for redaction in redactions {
         let Some((retired, mapping)) =

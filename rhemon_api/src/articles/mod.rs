@@ -47,8 +47,8 @@ pub use models::{
 };
 pub use redaction_guard::{RedactionGuardError, find_subject_of_revision};
 pub(crate) use redaction_guard::{
-    UUID_PATTERN, check_redactions, find_head_document, find_redactions_holding_draft,
-    load_redaction_context, lock_subject_for_creation,
+    UUID_PATTERN, check_redactions, find_head_document, find_head_document_bytes,
+    find_redactions_holding_draft, load_redaction_context, lock_subject_for_creation,
 };
 pub use restores::{
     RESTORES_PER_ACCOUNT, RestoreLimitExceeded, RestoreRevisionError, check_restore_allowance,

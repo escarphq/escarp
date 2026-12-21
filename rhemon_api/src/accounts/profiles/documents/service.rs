@@ -120,6 +120,13 @@ pub(crate) async fn find_own_profile_document(
     Ok(row.map(parse_document).transpose()?)
 }
 
+pub(crate) async fn find_current_profile_document_bytes(
+    connection: &mut PgConnection,
+    identity: Uuid,
+) -> Result<Option<i32>, sqlx::Error> {
+    repository::find_document_bytes(connection, identity).await
+}
+
 pub(crate) async fn find_current_profile_document_value(
     connection: &mut PgConnection,
     identity: Uuid,

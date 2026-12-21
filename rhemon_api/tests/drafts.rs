@@ -39,6 +39,12 @@ const CHECK_VIOLATION: &str = "23514";
 const FOREIGN_KEY_VIOLATION: &str = "23503";
 const INTEGRITY_CONSTRAINT_VIOLATION: &str = "23000";
 
+fn draft_reads() -> &'static rhemon_api::document_reads::DocumentReads {
+    static READS: std::sync::LazyLock<rhemon_api::document_reads::DocumentReads> =
+        std::sync::LazyLock::new(rhemon_api::document_reads::DocumentReads::default);
+    &READS
+}
+
 async fn read_article(
     pool: &PgPool,
     lookup: &ArticleLookup,
@@ -362,6 +368,7 @@ async fn keeps_drafts_private_to_their_owner(pool: PgPool) {
     assert!(matches!(
         save_draft(
             &pool,
+            draft_reads(),
             john,
             id,
             DraftVersion::FIRST,
@@ -379,6 +386,7 @@ async fn keeps_drafts_private_to_their_owner(pool: PgPool) {
     assert!(matches!(
         publish_draft(
             &pool,
+            draft_reads(),
             john,
             id,
             DraftVersion::FIRST,
@@ -416,6 +424,7 @@ async fn saves_only_on_the_current_version(pool: PgPool) {
 
     let second = save_draft(
         &pool,
+        draft_reads(),
         owner,
         id,
         DraftVersion::FIRST,
@@ -429,6 +438,7 @@ async fn saves_only_on_the_current_version(pool: PgPool) {
 
     let stale = save_draft(
         &pool,
+        draft_reads(),
         owner,
         id,
         DraftVersion::FIRST,
@@ -462,6 +472,7 @@ async fn concurrent_autosaves_from_one_version_never_overwrite_each_other(pool: 
     let (first, second) = tokio::join!(
         save_draft(
             &pool,
+            draft_reads(),
             owner,
             id,
             DraftVersion::FIRST,
@@ -471,6 +482,7 @@ async fn concurrent_autosaves_from_one_version_never_overwrite_each_other(pool: 
         ),
         save_draft(
             &pool,
+            draft_reads(),
             owner,
             id,
             DraftVersion::FIRST,
@@ -604,6 +616,7 @@ async fn binds_drafts_to_revisions_of_their_article(pool: PgPool) {
         async move {
             save_draft(
                 &pool,
+                draft_reads(),
                 owner,
                 saved.metadata.id,
                 DraftVersion::FIRST,
@@ -640,6 +653,7 @@ async fn binds_drafts_to_revisions_of_their_article(pool: PgPool) {
     .await;
     let result = save_draft(
         &pool,
+        draft_reads(),
         owner,
         new.metadata.id,
         DraftVersion::FIRST,
@@ -658,6 +672,7 @@ async fn binds_drafts_to_revisions_of_their_article(pool: PgPool) {
 
     let renamed = save_draft(
         &pool,
+        draft_reads(),
         owner,
         new.metadata.id,
         DraftVersion::FIRST,
@@ -741,6 +756,7 @@ async fn limits_the_stored_bytes_of_an_account(pool: PgPool) {
     assert!(matches!(
         save_draft(
             &pool,
+            draft_reads(),
             owner,
             first.metadata.id,
             DraftVersion::FIRST,
@@ -758,6 +774,7 @@ async fn limits_the_stored_bytes_of_an_account(pool: PgPool) {
     };
     let shrunk = save_draft(
         &pool,
+        draft_reads(),
         owner,
         first.metadata.id,
         DraftVersion::FIRST,
@@ -780,6 +797,7 @@ async fn publishes_new_articles_from_drafts_with_strict_validation(pool: PgPool)
         async move {
             publish_draft(
                 &pool,
+                draft_reads(),
                 owner,
                 id,
                 draft_version,
@@ -799,6 +817,7 @@ async fn publishes_new_articles_from_drafts_with_strict_validation(pool: PgPool)
     }
     save_draft(
         &pool,
+        draft_reads(),
         owner,
         id,
         DraftVersion::FIRST,
@@ -820,6 +839,7 @@ async fn publishes_new_articles_from_drafts_with_strict_validation(pool: PgPool)
 
     save_draft(
         &pool,
+        draft_reads(),
         owner,
         id,
         version(2),
@@ -834,6 +854,7 @@ async fn publishes_new_articles_from_drafts_with_strict_validation(pool: PgPool)
     .unwrap();
     let publication = publish_draft(
         &pool,
+        draft_reads(),
         owner,
         id,
         version(3),
@@ -885,6 +906,7 @@ async fn keeps_drafts_whose_address_belongs_to_another_article(pool: PgPool) {
         let saved = draft(&pool, owner, target, document("Rhemon", "Body.")).await;
         let result = publish_draft(
             &pool,
+            draft_reads(),
             owner,
             saved.metadata.id,
             DraftVersion::FIRST,
@@ -933,6 +955,7 @@ async fn keeps_drafts_whose_base_revision_is_stale(pool: PgPool) {
 
     let stale = publish_draft(
         &pool,
+        draft_reads(),
         owner,
         id,
         DraftVersion::FIRST,
@@ -953,6 +976,7 @@ async fn keeps_drafts_whose_base_revision_is_stale(pool: PgPool) {
 
     let rebased = save_draft(
         &pool,
+        draft_reads(),
         owner,
         id,
         DraftVersion::FIRST,
@@ -971,6 +995,7 @@ async fn keeps_drafts_whose_base_revision_is_stale(pool: PgPool) {
     );
     let publication = publish_draft(
         &pool,
+        draft_reads(),
         owner,
         id,
         rebased.metadata.version,
@@ -1004,6 +1029,7 @@ async fn replays_identical_publications_only(pool: PgPool) {
         async move {
             publish_draft(
                 &pool,
+                draft_reads(),
                 account,
                 id,
                 draft_version,
@@ -1062,6 +1088,7 @@ async fn concurrent_identical_publications_create_one_revision(pool: PgPool) {
     let (first, second) = tokio::join!(
         publish_draft(
             &pool,
+            draft_reads(),
             owner,
             id,
             DraftVersion::FIRST,
@@ -1071,6 +1098,7 @@ async fn concurrent_identical_publications_create_one_revision(pool: PgPool) {
         ),
         publish_draft(
             &pool,
+            draft_reads(),
             owner,
             id,
             DraftVersion::FIRST,
@@ -1106,6 +1134,7 @@ async fn serializes_saving_deleting_and_publishing_one_draft(pool: PgPool) {
     let (saving, deleting, publishing) = tokio::join!(
         save_draft(
             &pool,
+            draft_reads(),
             owner,
             id,
             DraftVersion::FIRST,
@@ -1116,6 +1145,7 @@ async fn serializes_saving_deleting_and_publishing_one_draft(pool: PgPool) {
         delete_draft(&pool, owner, id, DraftVersion::FIRST),
         publish_draft(
             &pool,
+            draft_reads(),
             owner,
             id,
             DraftVersion::FIRST,
@@ -1155,6 +1185,7 @@ async fn rolls_back_failed_publications(pool: PgPool) {
     for _ in 0..2 {
         let result = publish_draft(
             &pool,
+            draft_reads(),
             owner,
             id,
             DraftVersion::FIRST,
@@ -1195,6 +1226,7 @@ async fn preserves_unknown_content_without_weakening_publication(pool: PgPool) {
 
     let result = publish_draft(
         &pool,
+        draft_reads(),
         owner,
         saved.metadata.id,
         DraftVersion::FIRST,
@@ -1220,6 +1252,7 @@ async fn preserves_unknown_content_without_weakening_publication(pool: PgPool) {
     let existing = draft(&pool, owner, target, changed.clone()).await;
     let result = publish_draft(
         &pool,
+        draft_reads(),
         owner,
         existing.metadata.id,
         DraftVersion::FIRST,
@@ -1236,6 +1269,7 @@ async fn preserves_unknown_content_without_weakening_publication(pool: PgPool) {
 
     save_draft(
         &pool,
+        draft_reads(),
         owner,
         existing.metadata.id,
         DraftVersion::FIRST,
@@ -1247,6 +1281,7 @@ async fn preserves_unknown_content_without_weakening_publication(pool: PgPool) {
     .unwrap();
     publish_draft(
         &pool,
+        draft_reads(),
         owner,
         existing.metadata.id,
         version(2),
@@ -1351,6 +1386,7 @@ async fn keeps_references_to_media_removed_later(pool: PgPool) {
 
     let kept = save_draft(
         &pool,
+        draft_reads(),
         jane,
         id,
         DraftVersion::FIRST,
@@ -1364,6 +1400,7 @@ async fn keeps_references_to_media_removed_later(pool: PgPool) {
 
     let publication = publish_draft(
         &pool,
+        draft_reads(),
         jane,
         id,
         version(2),
@@ -1380,6 +1417,7 @@ async fn keeps_references_to_media_removed_later(pool: PgPool) {
 
     save_draft(
         &pool,
+        draft_reads(),
         jane,
         id,
         version(2),
@@ -1392,6 +1430,7 @@ async fn keeps_references_to_media_removed_later(pool: PgPool) {
     assert_eq!(draft_references(&pool, id).await, vec![replacement]);
     let readded = save_draft(
         &pool,
+        draft_reads(),
         jane,
         id,
         version(3),
@@ -1425,6 +1464,7 @@ async fn requires_released_media_when_publishing_drafts(pool: PgPool) {
 
     let result = publish_draft(
         &pool,
+        draft_reads(),
         owner,
         saved.metadata.id,
         DraftVersion::FIRST,
@@ -1604,6 +1644,7 @@ async fn removes_publication_receipts_after_their_retention(pool: PgPool) {
         .await;
         publish_draft(
             &pool,
+            draft_reads(),
             owner,
             saved.metadata.id,
             DraftVersion::FIRST,
