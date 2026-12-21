@@ -883,8 +883,8 @@ paths:
       operationId: searchIdentities
       summary: Search accounts and bots by username
       description: >
-        Requires `roles.assign` or `reports.manage`. Returns the accounts and
-        bots whose username starts with `query`, ordered by username. Every
+        Requires `accounts.restrict`, `reports.manage` or `roles.assign`.
+        Returns the accounts and bots whose username starts with `query`, ordered by username. Every
         character of `query` stands for itself. Unverified accounts are
         included and marked with `verified: false`. Email addresses are never
         returned. There are no further pages; a longer `query` narrows the
@@ -904,9 +904,9 @@ paths:
         - name: permission
           in: query
           description: >
-            Only returns verified accounts that hold this permission. With
-            `reports.manage` these are the accounts that report cases can be
-            assigned to.
+            Requires `reports.manage` or `roles.assign`. Only returns verified,
+            unrestricted accounts that hold this permission. With `reports.manage` these are the accounts that report
+            cases can be assigned to.
           schema:
             type: string
             enum: [reports.manage]
@@ -1323,6 +1323,11 @@ paths:
       security:
         - sessionCookie: []
       parameters:
+        - name: case_reference
+          in: query
+          description: Only redactions with exactly this case reference.
+          schema:
+            $ref: "#/components/schemas/RedactionCaseReference"
         - name: before
           in: query
           description: Return redactions older than this one, from `next_before`.
@@ -1356,7 +1361,9 @@ paths:
                     type: [string, "null"]
                     format: uuid
         "400":
-          description: "`before` or `limit` is invalid. Code: `invalid_query`."
+          description: >
+            `case_reference`, `before` or `limit` is invalid. Code:
+            `invalid_query`.
           content:
             application/json:
               schema:
@@ -1467,6 +1474,60 @@ paths:
             register is configured (`redaction_register_unavailable`), which
             only happens in local development. Dry runs do not need a
             register.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+  /api/v1/redactions/cases/{case_reference}/check:
+    get:
+      operationId: checkRedactionCase
+      summary: Check the state of the removals of a case
+      description: >
+        Requires `content.redact`. Runs the same check as the server command
+        `check-redaction-case`: it searches every stored revision and public
+        profile for the removed elements of the redactions with this case
+        reference and lists what has to be reviewed by hand before the case is
+        closed. `register_entries` also covers media that was removed directly
+        with this case reference. Nothing is changed. The check can take a while on large
+        installations, and each instance runs only one at a time together with
+        the analysis of new redactions.
+      tags: [redactions]
+      security:
+        - sessionCookie: []
+      parameters:
+        - name: case_reference
+          in: path
+          required: true
+          schema:
+            $ref: "#/components/schemas/RedactionCaseReference"
+      responses:
+        "200":
+          description: The result of the check.
+          headers:
+            Cache-Control:
+              $ref: "#/components/headers/NoStore"
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/RedactionCaseCheck"
+        "401":
+          $ref: "#/components/responses/Unauthenticated"
+        "403":
+          $ref: "#/components/responses/PermissionDenied"
+        "404":
+          description: >
+            No redaction or media removal has this case reference. Code: `not_found`.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+        "503":
+          description: >
+            Another check or redaction is being analyzed, or the memory for
+            document reads is in use. Code: `service_busy`.
+          headers:
+            Retry-After:
+              $ref: "#/components/headers/RetryAfter"
           content:
             application/json:
               schema:
@@ -5122,7 +5183,9 @@ paths:
         transaction as the removal, and is recorded in the audit log.
         Revisions keep their reference, and repeating the request changes
         nothing. The removal is also written to the takedown register, so a
-        restore of the database cannot bring the media back.
+        restore of the database cannot bring the media back. An optional
+        `case_reference` is recorded in the audit entry `media.removed`; it is
+        not recorded if the media was already removed.
       tags: [media]
       security:
         - sessionCookie: []
@@ -5141,11 +5204,17 @@ paths:
                 reason:
                   type: string
                   enum: [copyright, illegal, privacy, other]
+                case_reference:
+                  oneOf:
+                    - $ref: "#/components/schemas/RedactionCaseReference"
+                    - type: "null"
       responses:
         "204":
           description: The media is removed.
         "400":
-          description: "Invalid input. Code: `invalid_request_body`."
+          description: >
+            Malformed body (`invalid_request_body`) or an invalid case
+            reference (`invalid_case_reference`).
           content:
             application/json:
               schema:
@@ -6417,7 +6486,7 @@ components:
           format: uuid
     FoundIdentity:
       type: object
-      required: [id, username, display_name, kind, verified]
+      required: [id, username, display_name, kind, verified, restricted]
       properties:
         id:
           type: string
@@ -6433,6 +6502,11 @@ components:
         verified:
           type: boolean
           description: True for bots and for accounts with a verified email address.
+        restricted:
+          type: [boolean, "null"]
+          description: >
+            Whether an account restriction is active. `null` for callers without
+            `accounts.restrict`.
     PermissionKeys:
       type: array
       uniqueItems: true
@@ -6476,6 +6550,127 @@ components:
           format: uuid
         name:
           type: string
+    RedactionCaseReference:
+      type: string
+      pattern: "^[A-Za-z0-9._-]{1,100}$"
+      description: >
+        The reference under which a redaction was recorded, usually the
+        reference of a report case.
+    RedactionCaseCheck:
+      type: object
+      description: Identifiers and states only, never removed content.
+      required:
+        - case_reference
+        - article_hits
+        - article_hits_truncated
+        - profile_hits
+        - renamed_hits
+        - translations
+        - left_in_place
+        - register_entries
+      properties:
+        case_reference:
+          $ref: "#/components/schemas/RedactionCaseReference"
+        article_hits:
+          type: array
+          description: Revisions of any article that still contain a removed element identifier.
+          items:
+            type: object
+            required: [article_id, revision_id, element_ids]
+            properties:
+              article_id:
+                type: string
+                format: uuid
+              revision_id:
+                type: string
+                format: uuid
+              element_ids:
+                type: array
+                items:
+                  type: string
+                  format: uuid
+        article_hits_truncated:
+          type: boolean
+          description: True if more than 10,000 revisions were found.
+        profile_hits:
+          type: array
+          description: Public profile documents that still contain a removed element identifier.
+          items:
+            type: object
+            required: [profile_id, element_id]
+            properties:
+              profile_id:
+                type: string
+                format: uuid
+              element_id:
+                type: string
+                format: uuid
+        renamed_hits:
+          type: array
+          description: >
+            Revisions that hold an element under an identifier that an earlier
+            redaction gave it. They can contain the removed text again after a
+            restore of the database.
+          items:
+            type: object
+            required: [article_id, revision_id, element_id]
+            properties:
+              article_id:
+                type: string
+                format: uuid
+              revision_id:
+                type: string
+                format: uuid
+              element_id:
+                type: string
+                format: uuid
+        translations:
+          type: array
+          description: Translations of the redacted articles that have to be checked by hand.
+          items:
+            type: object
+            required: [article_id, source_revision_id]
+            properties:
+              article_id:
+                type: string
+                format: uuid
+              source_revision_id:
+                type: [string, "null"]
+                format: uuid
+        left_in_place:
+          type: array
+          description: Revisions whose content the redactions deliberately kept.
+          items:
+            type: object
+            required: [redaction_id, revision_id, treatment]
+            properties:
+              redaction_id:
+                type: string
+                format: uuid
+              revision_id:
+                type: string
+                format: uuid
+              treatment:
+                type: string
+                enum: [unchanged, remapped]
+        register_entries:
+          type: array
+          description: >
+            The redactions and media removals of the case and whether the
+            takedown register holds them.
+          items:
+            type: object
+            required: [kind, id, register]
+            properties:
+              kind:
+                type: string
+                enum: [redaction, media_removal]
+              id:
+                type: string
+                format: uuid
+              register:
+                type: string
+                enum: [pending, written]
     RedactionRequest:
       type: object
       additionalProperties: false

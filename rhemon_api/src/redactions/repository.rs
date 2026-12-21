@@ -129,6 +129,7 @@ pub(super) async fn find_existing(
 
 pub(super) async fn list_redactions(
     connection: &mut PgConnection,
+    case_reference: Option<&str>,
     before: Option<Uuid>,
     limit: i64,
 ) -> Result<Vec<StoredRedaction>, sqlx::Error> {
@@ -152,11 +153,13 @@ pub(super) async fn list_redactions(
                     AS remapped_revisions
          FROM redactions
          WHERE redactions.id < COALESCE($1, 'ffffffff-ffff-ffff-ffff-ffffffffffff'::uuid)
+           AND ($3::text IS NULL OR redactions.case_reference = $3)
          ORDER BY redactions.id DESC
          LIMIT $2",
     )
     .bind(before)
     .bind(limit)
+    .bind(case_reference)
     .fetch_all(connection)
     .await
 }

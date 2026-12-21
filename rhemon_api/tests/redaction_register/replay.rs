@@ -1,7 +1,10 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 
 use axum::http::{Method, StatusCode};
-use rhemon_api::redactions::{check_redaction_case, init_redaction_register};
+use rhemon_api::{
+    document_reads::DocumentReads,
+    redactions::{check_redaction_case, init_redaction_register},
+};
 use serde_json::{Value, json};
 use sqlx::PgPool;
 use uuid::Uuid;
@@ -371,7 +374,7 @@ async fn lists_renamed_elements_in_the_dry_run_and_the_case(pool: PgPool) {
         response.body["renamed_elements"],
         json!([{ "revision_id": fixture.head, "element_id": renamed }])
     );
-    let report = check_redaction_case(&app.pool, CASE)
+    let report = check_redaction_case(&app.pool, &DocumentReads::default(), CASE)
         .await
         .unwrap()
         .to_string();

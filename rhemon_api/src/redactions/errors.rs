@@ -48,6 +48,7 @@ impl From<RemoveMediaError> for RedactionError {
     fn from(error: RemoveMediaError) -> Self {
         match error {
             RemoveMediaError::PermissionDenied => Self::PermissionDenied,
+            RemoveMediaError::InvalidCaseReference => Self::Invalid(error.to_string()),
             RemoveMediaError::NotFound => Self::NotFound,
             RemoveMediaError::Database(error) => Self::Database(error),
         }

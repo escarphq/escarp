@@ -1176,8 +1176,15 @@ async fn removes_media_with_permission_and_audit(pool: PgPool) {
         )
         .await;
     assert_eq!(invalid.status, StatusCode::BAD_REQUEST);
-    for _ in 0..2 {
-        let removed = app.send_json(Method::POST, &removal, &alice, &reason).await;
+    for case_reference in ["", "a b", &"a".repeat(101)] {
+        let body = json!({ "reason": "privacy", "case_reference": case_reference });
+        let invalid = app.send_json(Method::POST, &removal, &alice, &body).await;
+        assert_eq!(invalid.status, StatusCode::BAD_REQUEST, "{case_reference}");
+        assert_eq!(invalid.error_code(), "invalid_case_reference");
+    }
+    let with_case = json!({ "reason": "privacy", "case_reference": "2026-000042" });
+    for body in [&with_case, &reason] {
+        let removed = app.send_json(Method::POST, &removal, &alice, body).await;
         assert_eq!(removed.status, StatusCode::NO_CONTENT);
     }
     let removed_unpublished = app
@@ -1221,8 +1228,22 @@ async fn removes_media_with_permission_and_audit(pool: PgPool) {
             Some(alice.user_id.as_uuid()),
             "media.removed".to_owned(),
             "media".to_owned(),
-            json!({ "reason": "privacy", "owner_id": jane.user_id.as_uuid() })
+            json!({
+                "reason": "privacy",
+                "owner_id": jane.user_id.as_uuid(),
+                "case_reference": "2026-000042"
+            })
         )]
+    );
+    let details: Value =
+        sqlx::query_scalar("SELECT details FROM audit_log_entries WHERE target_id = $1")
+            .bind(Uuid::parse_str(&unpublished).unwrap())
+            .fetch_one(&app.pool)
+            .await
+            .unwrap();
+    assert_eq!(
+        details,
+        json!({ "reason": "privacy", "owner_id": jane.user_id.as_uuid() })
     );
 }
 

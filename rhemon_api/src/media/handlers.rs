@@ -236,6 +236,7 @@ struct UpdateMediaRequest {
 #[serde(deny_unknown_fields)]
 struct RemoveMediaRequest {
     reason: RemovalReason,
+    case_reference: Option<String>,
 }
 
 fn media_state(state: &AppState) -> Result<&Arc<MediaState>, ApiError> {
@@ -443,13 +444,20 @@ async fn remove_media(
     let Json(request) = request.map_err(|_| {
         ApiError::invalid_request(
             "invalid_request_body",
-            "request body must be a JSON object with a reason: copyright, illegal, privacy or other",
+            "request body must be a JSON object with a reason (copyright, illegal, privacy or other) and an optional case_reference",
         )
     })?;
     let Some(register) = &state.redaction_register else {
         return Err(crate::redactions::register_unavailable());
     };
-    service::remove_media(&state.db, session.user_id, id, request.reason).await?;
+    service::remove_media(
+        &state.db,
+        session.user_id,
+        id,
+        request.reason,
+        request.case_reference.as_deref(),
+    )
+    .await?;
     if let Err(error) =
         crate::redactions::deliver_entries(&state.db, register, &[id.as_uuid()]).await
     {
@@ -714,6 +722,9 @@ impl From<RemoveMediaError> for ApiError {
     fn from(error: RemoveMediaError) -> Self {
         match error {
             RemoveMediaError::PermissionDenied => Self::forbidden("permission_denied", error),
+            RemoveMediaError::InvalidCaseReference => {
+                Self::invalid_request("invalid_case_reference", error)
+            }
             RemoveMediaError::NotFound => Self::NotFound,
             RemoveMediaError::Database(error) => Self::internal(error),
         }

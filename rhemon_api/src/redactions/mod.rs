@@ -11,6 +11,7 @@ mod service;
 
 pub use errors::RedactionError;
 pub(crate) use handlers::{register_unavailable, routes};
+pub(crate) use models::is_redaction_case_reference;
 pub use register::{
     CaseCheckError, CaseReport, DeliveryError, EntryKind, EntryRef, EntryWrite, InitRegisterError,
     InitRegisterReport, ListedEntry, OutstandingRemoval, OutstandingRemovals,

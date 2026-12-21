@@ -2075,3 +2075,171 @@ async fn warns_about_other_addresses_with_the_same_slug(pool: PgPool) {
     assert_eq!(response.status, StatusCode::OK, "{}", response.body);
     assert_eq!(response.body["same_slug_addresses"], json!([german]));
 }
+
+impl TestApp {
+    async fn get(&self, path: &str, session: Option<&Session>) -> ApiResponse {
+        self.send(Method::GET, path, session, None).await
+    }
+}
+
+#[sqlx::test(migrations = "../migrations")]
+async fn filters_redactions_by_case_reference(pool: PgPool) {
+    let app = TestApp::new(pool);
+    let admin = app.sign_in_administrator("redactor").await;
+    let mut ids = Vec::new();
+    for case_reference in ["CASE-1", "CASE-2", "CASE-1"] {
+        let id = Uuid::now_v7();
+        sqlx::query(
+            "INSERT INTO redactions
+                 (id, actor_id, category, case_reference, subject_type, subject_id, targets,
+                  affected)
+             VALUES ($1, $2, 'privacy', $3, 'article', $4, '{}', '{}')",
+        )
+        .bind(id)
+        .bind(admin.user_id.as_uuid())
+        .bind(case_reference)
+        .bind(Uuid::now_v7())
+        .execute(&app.pool)
+        .await
+        .unwrap();
+        ids.push(id.to_string());
+    }
+
+    let path = "/api/v1/redactions?case_reference=CASE-1&limit=1";
+    let first = app.get(path, Some(&admin)).await;
+    assert_eq!(first.status, StatusCode::OK, "{}", first.body);
+    assert_eq!(first.headers[CACHE_CONTROL], "no-store");
+    assert_eq!(first.body["redactions"][0]["id"], ids[2]);
+    let cursor = first.body["next_before"].as_str().unwrap();
+    let second = app
+        .get(&format!("{path}&before={cursor}"), Some(&admin))
+        .await;
+    assert_eq!(second.body["redactions"][0]["id"], ids[0]);
+    let unknown = app
+        .get("/api/v1/redactions?case_reference=CASE", Some(&admin))
+        .await;
+    assert_eq!(
+        unknown.body,
+        json!({ "redactions": [], "next_before": null })
+    );
+    for query in ["case_reference=", "case_reference=a%20b"] {
+        let invalid = app
+            .get(&format!("/api/v1/redactions?{query}"), Some(&admin))
+            .await;
+        assert_eq!(invalid.status, StatusCode::BAD_REQUEST);
+        assert_eq!(invalid.error_code(), "invalid_query");
+    }
+}
+
+#[sqlx::test(migrations = "../migrations")]
+async fn shows_the_completion_check_without_content(pool: PgPool) {
+    let app = TestApp::new(pool);
+    let fixture = app.fixture("completion").await;
+    let auditor = app.sign_in("auditor").await;
+    let role = Uuid::now_v7();
+    for statement in [
+        "INSERT INTO roles (id, name) SELECT $1, 'Auditors' WHERE $2::uuid IS NOT NULL",
+        "INSERT INTO role_permissions (role_id, permission)
+         SELECT $1, key FROM unnest(ARRAY['audit_log.read', 'reports.manage']) AS key
+         WHERE $2::uuid IS NOT NULL",
+        "INSERT INTO role_assignments (role_id, identity_id) VALUES ($1, $2)",
+    ] {
+        sqlx::query(statement)
+            .bind(role)
+            .bind(auditor.user_id.as_uuid())
+            .execute(&app.pool)
+            .await
+            .unwrap();
+    }
+    let id = Uuid::now_v7();
+    let targets = json!({ "revisions": [fixture.first], "elements": [PARAGRAPH] });
+    let created = app
+        .execute(&fixture.admin, &request(id, &fixture.article, &targets))
+        .await;
+    assert_eq!(created.status, StatusCode::CREATED, "{}", created.body);
+    let renamed = paragraph_id(&app.stored_document(&fixture.head).await);
+    let path = "/api/v1/redactions/cases/T-2027-004/check";
+
+    let anonymous = app.get(path, None).await;
+    assert_eq!(anonymous.status, StatusCode::UNAUTHORIZED);
+    let denied = app.get(path, Some(&auditor)).await;
+    assert_eq!(denied.status, StatusCode::FORBIDDEN);
+    assert_eq!(denied.error_code(), "permission_denied");
+
+    let checked = app.get(path, Some(&fixture.admin)).await;
+    assert_eq!(checked.status, StatusCode::OK, "{}", checked.body);
+    assert_eq!(checked.headers[CACHE_CONTROL], "no-store");
+    assert_eq!(
+        checked.body,
+        json!({
+            "case_reference": "T-2027-004",
+            "article_hits": [{
+                "article_id": fixture.article,
+                "revision_id": fixture.second,
+                "element_ids": [PARAGRAPH]
+            }],
+            "article_hits_truncated": false,
+            "profile_hits": [],
+            "renamed_hits": [{
+                "article_id": fixture.article,
+                "revision_id": fixture.head,
+                "element_id": renamed
+            }],
+            "translations": [],
+            "left_in_place": [
+                { "redaction_id": id, "revision_id": fixture.second, "treatment": "unchanged" },
+                { "redaction_id": id, "revision_id": fixture.head, "treatment": "remapped" }
+            ],
+            "register_entries": [{ "kind": "redaction", "id": id, "register": "written" }]
+        })
+    );
+
+    let removed_media = Uuid::now_v7();
+    sqlx::query(
+        "INSERT INTO audit_log_entries (id, action, target_type, target_id, details)
+         VALUES ($1, 'media.removed', 'media', $2, $3)",
+    )
+    .bind(Uuid::now_v7())
+    .bind(removed_media)
+    .bind(json!({ "reason": "privacy", "case_reference": "T-2027-006" }))
+    .execute(&app.pool)
+    .await
+    .unwrap();
+    let removal_only = app
+        .get(
+            "/api/v1/redactions/cases/T-2027-006/check",
+            Some(&fixture.admin),
+        )
+        .await;
+    assert_eq!(removal_only.status, StatusCode::OK);
+    assert_eq!(
+        removal_only.body["register_entries"],
+        json!([{ "kind": "media_removal", "id": removed_media, "register": "pending" }])
+    );
+
+    for unknown in ["T-2027-005", "a%20b"] {
+        let response = app
+            .get(
+                &format!("/api/v1/redactions/cases/{unknown}/check"),
+                Some(&fixture.admin),
+            )
+            .await;
+        assert_eq!(response.status, StatusCode::NOT_FOUND, "{unknown}");
+        assert_eq!(response.headers[CACHE_CONTROL], "no-store");
+    }
+}
+
+#[sqlx::test(migrations = "../migrations")]
+async fn runs_only_one_completion_check_at_a_time(pool: PgPool) {
+    let reads = Arc::new(DocumentReads::default());
+    let app = TestApp::with_document_reads(pool, Arc::clone(&reads));
+    let admin = app.sign_in_administrator("redactor").await;
+    let _running = reads.begin_analysis().await.unwrap();
+
+    let busy = app
+        .get("/api/v1/redactions/cases/T-1/check", Some(&admin))
+        .await;
+
+    assert_eq!(busy.status, StatusCode::SERVICE_UNAVAILABLE);
+    assert_eq!(busy.error_code(), "service_busy");
+}

@@ -169,13 +169,16 @@ pub(super) fn invalid(message: &str) -> RedactionError {
     RedactionError::Invalid(message.to_owned())
 }
 
-pub(super) fn parse_case_reference(input: &str) -> Result<String, RedactionError> {
-    let valid = !input.is_empty()
+pub(crate) fn is_redaction_case_reference(input: &str) -> bool {
+    !input.is_empty()
         && input.len() <= MAX_CASE_REFERENCE_LENGTH
         && input
             .bytes()
-            .all(|byte| byte.is_ascii_alphanumeric() || matches!(byte, b'.' | b'_' | b'-'));
-    if valid {
+            .all(|byte| byte.is_ascii_alphanumeric() || matches!(byte, b'.' | b'_' | b'-'))
+}
+
+pub(super) fn parse_case_reference(input: &str) -> Result<String, RedactionError> {
+    if is_redaction_case_reference(input) {
         Ok(input.to_owned())
     } else {
         Err(invalid(

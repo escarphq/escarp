@@ -391,7 +391,8 @@ async fn run_check_redaction_case(
     case_reference: &str,
 ) -> Result<(), StartupError> {
     let db = connect(&config).await?;
-    let result = check_redaction_case(&db, case_reference).await;
+    let reads = DocumentReads::new(config.document_reads.memory_bytes);
+    let result = check_redaction_case(&db, &reads, case_reference).await;
     db.close().await;
     let report = result.map_err(StartupError::CheckRedactionCase)?;
     print!("{report}");

@@ -10,10 +10,12 @@ use uuid::Uuid;
 use crate::{
     articles::UUID_PATTERN,
     document_reads::DocumentReads,
-    redactions::{errors::RedactionError, plan::find_renamed_elements, repository},
+    redactions::{
+        errors::RedactionError, models::is_redaction_case_reference, plan::find_renamed_elements,
+        repository,
+    },
 };
 
-const MAX_CASE_REFERENCE_LENGTH: usize = 100;
 const MAX_HIT_REVISIONS: i64 = 10_000;
 
 #[derive(Debug, thiserror::Error)]
@@ -134,19 +136,12 @@ impl fmt::Display for CaseReport {
     }
 }
 
-fn valid_case_reference(input: &str) -> bool {
-    !input.is_empty()
-        && input.len() <= MAX_CASE_REFERENCE_LENGTH
-        && input
-            .bytes()
-            .all(|byte| byte.is_ascii_alphanumeric() || matches!(byte, b'.' | b'_' | b'-'))
-}
-
 pub async fn check_redaction_case(
     db: &PgPool,
+    reads: &DocumentReads,
     case_reference: &str,
 ) -> Result<CaseReport, CaseCheckError> {
-    if !valid_case_reference(case_reference) {
+    if !is_redaction_case_reference(case_reference) {
         return Err(CaseCheckError::InvalidCaseReference);
     }
     let mut connection = db.acquire().await?;
@@ -229,7 +224,6 @@ pub async fn check_redaction_case(
     .bind(case_reference)
     .fetch_all(&mut *connection)
     .await?;
-    let reads = DocumentReads::default();
     for subject in subjects {
         let subject_retired: Vec<Uuid> = sqlx::query_scalar(
             "SELECT DISTINCT redacted_elements.element_id
@@ -243,7 +237,7 @@ pub async fn check_redaction_case(
         .await?;
         let renamed = find_renamed_elements(
             &mut connection,
-            &reads,
+            reads,
             subject,
             &subject_retired.into_iter().map(Id::from).collect(),
         )
@@ -315,15 +309,22 @@ pub async fn check_redaction_case(
         "SELECT affected_media.id,
                 COALESCE(outbox.written_at IS NOT NULL, false) OR affected_media.is_replayed
          FROM (
-             SELECT media_id::uuid AS id,
-                    bool_or(redactions.replay_of IS NOT NULL) AS is_replayed
-             FROM redactions,
-                  jsonb_array_elements_text(
-                      CASE WHEN jsonb_typeof(redactions.affected -> 'media') = 'array'
-                           THEN redactions.affected -> 'media' ELSE '[]'::jsonb END
-                  ) AS media_id
-             WHERE redactions.case_reference = $1
-             GROUP BY media_id
+             SELECT removals.id, bool_or(removals.is_replayed) AS is_replayed
+             FROM (
+                 SELECT media_id::uuid AS id, redactions.replay_of IS NOT NULL AS is_replayed
+                 FROM redactions,
+                      jsonb_array_elements_text(
+                          CASE WHEN jsonb_typeof(redactions.affected -> 'media') = 'array'
+                               THEN redactions.affected -> 'media' ELSE '[]'::jsonb END
+                      ) AS media_id
+                 WHERE redactions.case_reference = $1
+                 UNION ALL
+                 SELECT audit_log_entries.target_id, false
+                 FROM audit_log_entries
+                 WHERE audit_log_entries.action = 'media.removed'
+                   AND audit_log_entries.details ->> 'case_reference' = $1
+             ) AS removals
+             GROUP BY removals.id
          ) AS affected_media
          LEFT JOIN redaction_register_outbox AS outbox
              ON outbox.kind = 'media_removal' AND outbox.entry_id = affected_media.id

@@ -469,6 +469,7 @@ async fn execute(
             actor,
             *id,
             request.category.removal_reason(),
+            Some(&request.case_reference),
         )
         .await?;
     }

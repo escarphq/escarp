@@ -22,6 +22,7 @@ use crate::{
     accounts::IdentityId,
     audit::{AuditEvent, record_audit_event},
     permissions::{Permission, RoleError, authorize, authorize_in_transaction},
+    redactions::is_redaction_case_reference,
 };
 
 #[derive(Debug, thiserror::Error)]
@@ -100,6 +101,10 @@ pub enum ReleaseMediaError {
 pub enum RemoveMediaError {
     #[error("you do not have the permissions required for this action")]
     PermissionDenied,
+    #[error(
+        "the case reference must have 1 to 100 characters of A-Z, a-z, 0-9, dot, underscore or hyphen"
+    )]
+    InvalidCaseReference,
     #[error("the media does not exist")]
     NotFound,
     #[error(transparent)]
@@ -475,11 +480,15 @@ pub async fn remove_media(
     actor: IdentityId,
     id: MediaId,
     reason: RemovalReason,
+    case_reference: Option<&str>,
 ) -> Result<(), RemoveMediaError> {
     authorize(db, actor, &[Permission::MediaRemove]).await?;
+    if !case_reference.is_none_or(is_redaction_case_reference) {
+        return Err(RemoveMediaError::InvalidCaseReference);
+    }
     let mut transaction = db.begin().await?;
     authorize_in_transaction(&mut transaction, actor, &[Permission::MediaRemove]).await?;
-    remove_media_in_transaction(&mut transaction, actor, id, reason).await?;
+    remove_media_in_transaction(&mut transaction, actor, id, reason, case_reference).await?;
     transaction.commit().await?;
     Ok(())
 }
@@ -489,6 +498,7 @@ pub(crate) async fn remove_media_in_transaction(
     actor: IdentityId,
     id: MediaId,
     reason: RemovalReason,
+    case_reference: Option<&str>,
 ) -> Result<bool, RemoveMediaError> {
     let (owner, status) = repository::lock_media_owner(connection, id)
         .await?
@@ -499,6 +509,13 @@ pub(crate) async fn remove_media_in_transaction(
     }
     repository::mark_removed(connection, id, reason).await?;
     crate::redactions::enqueue_media_removal_entry(connection, id.as_uuid()).await?;
+    let mut details = json!({
+        "reason": reason.as_str(),
+        "owner_id": owner,
+    });
+    if let Some(case_reference) = case_reference {
+        details["case_reference"] = json!(case_reference);
+    }
     record_audit_event(
         connection,
         AuditEvent {
@@ -506,10 +523,7 @@ pub(crate) async fn remove_media_in_transaction(
             action: "media.removed",
             target_type: "media",
             target_id: id.as_uuid(),
-            details: json!({
-                "reason": reason.as_str(),
-                "owner_id": owner,
-            }),
+            details,
         },
     )
     .await?;

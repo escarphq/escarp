@@ -1151,7 +1151,7 @@ async fn lists_the_case_for_the_completion_check(pool: PgPool) {
         .await;
     assert_eq!(response.status, StatusCode::CREATED, "{}", response.body);
 
-    let report = check_redaction_case(&app.pool, CASE)
+    let report = check_redaction_case(&app.pool, &DocumentReads::default(), CASE)
         .await
         .unwrap()
         .to_string();
@@ -1173,13 +1173,13 @@ async fn lists_the_case_for_the_completion_check(pool: PgPool) {
         .execute(&app.pool)
         .await
         .unwrap();
-    let pending = check_redaction_case(&app.pool, CASE)
+    let pending = check_redaction_case(&app.pool, &DocumentReads::default(), CASE)
         .await
         .unwrap()
         .to_string();
     assert!(pending.contains(&format!("register redaction {id} pending")));
     assert!(
-        check_redaction_case(&app.pool, "bad reference")
+        check_redaction_case(&app.pool, &DocumentReads::default(), "bad reference")
             .await
             .is_err()
     );

@@ -1,8 +1,10 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 
+use std::sync::Arc;
+
 use axum::{
     Json, Router,
-    extract::{FromRequest, Query, Request, State, rejection::QueryRejection},
+    extract::{FromRequest, Path, Query, Request, State, rejection::QueryRejection},
     http::{HeaderValue, StatusCode, header::CACHE_CONTROL},
     response::{IntoResponse, Response},
     routing::get,
@@ -13,9 +15,9 @@ use uuid::Uuid;
 
 use super::{
     errors::RedactionError,
-    models::{RawRequest, RedactionRequest},
+    models::{RawRequest, RedactionRequest, is_redaction_case_reference},
     profile::{ProfileOutcome, ProfileRedactionRequest, redact_profile},
-    register::deliver_entries,
+    register::{CaseCheckError, CaseReport, check_redaction_case, deliver_entries},
     repository::{self, StoredRedaction},
     service::{Outcome, redact_article},
 };
@@ -32,10 +34,15 @@ const DEFAULT_PAGE_SIZE: u16 = 50;
 const MAX_PAGE_SIZE: u16 = 100;
 
 pub(crate) fn routes() -> Router<AppState> {
-    Router::new().route(
-        "/api/v1/redactions",
-        get(list_redactions).post(redact_content),
-    )
+    Router::new()
+        .route(
+            "/api/v1/redactions",
+            get(list_redactions).post(redact_content),
+        )
+        .route(
+            "/api/v1/redactions/cases/{case_reference}/check",
+            get(check_case),
+        )
 }
 
 fn no_store(response: Result<Response, ApiError>) -> Response {
@@ -161,6 +168,7 @@ async fn deliver_pending(
 struct ListQuery {
     before: Option<Uuid>,
     limit: Option<u16>,
+    case_reference: Option<String>,
 }
 
 #[derive(Serialize)]
@@ -260,7 +268,7 @@ async fn show_redactions(
     let invalid = || {
         ApiError::invalid_request(
             "invalid_query",
-            "before must be a redaction id and limit a number from 1 to 100",
+            "before must be a redaction id, limit a number from 1 to 100 and case_reference a case reference",
         )
     };
     let Query(query) = query.map_err(|_| invalid())?;
@@ -268,10 +276,19 @@ async fn show_redactions(
     if !(1..=MAX_PAGE_SIZE).contains(&limit) {
         return Err(invalid());
     }
+    let case_reference = query.case_reference.as_deref();
+    if !case_reference.is_none_or(is_redaction_case_reference) {
+        return Err(invalid());
+    }
     let mut connection = state.db.acquire().await.map_err(ApiError::internal)?;
-    let rows = repository::list_redactions(&mut connection, query.before, i64::from(limit))
-        .await
-        .map_err(ApiError::internal)?;
+    let rows = repository::list_redactions(
+        &mut connection,
+        case_reference,
+        query.before,
+        i64::from(limit),
+    )
+    .await
+    .map_err(ApiError::internal)?;
     let next_before = (rows.len() == usize::from(limit))
         .then(|| rows.last().map(|row| row.id))
         .flatten();
@@ -283,4 +300,157 @@ async fn show_redactions(
         next_before,
     })
     .into_response())
+}
+
+#[derive(Serialize)]
+struct ArticleHitResponse {
+    article_id: Uuid,
+    revision_id: Uuid,
+    element_ids: Vec<Uuid>,
+}
+
+#[derive(Serialize)]
+struct ProfileHitResponse {
+    profile_id: Uuid,
+    element_id: Uuid,
+}
+
+#[derive(Serialize)]
+struct RenamedHitResponse {
+    article_id: Uuid,
+    revision_id: Uuid,
+    element_id: Uuid,
+}
+
+#[derive(Serialize)]
+struct TranslationResponse {
+    article_id: Uuid,
+    source_revision_id: Option<Uuid>,
+}
+
+#[derive(Serialize)]
+struct TreatedRevisionResponse {
+    redaction_id: Uuid,
+    revision_id: Uuid,
+    treatment: String,
+}
+
+#[derive(Serialize)]
+struct RegisterEntryResponse {
+    kind: &'static str,
+    id: Uuid,
+    register: &'static str,
+}
+
+#[derive(Serialize)]
+struct CaseCheckResponse {
+    case_reference: String,
+    article_hits: Vec<ArticleHitResponse>,
+    article_hits_truncated: bool,
+    profile_hits: Vec<ProfileHitResponse>,
+    renamed_hits: Vec<RenamedHitResponse>,
+    translations: Vec<TranslationResponse>,
+    left_in_place: Vec<TreatedRevisionResponse>,
+    register_entries: Vec<RegisterEntryResponse>,
+}
+
+impl CaseCheckResponse {
+    fn new(case_reference: String, report: CaseReport) -> Self {
+        Self {
+            case_reference,
+            article_hits: report
+                .article_hits
+                .into_iter()
+                .map(|hit| ArticleHitResponse {
+                    article_id: hit.article,
+                    revision_id: hit.revision,
+                    element_ids: hit.elements,
+                })
+                .collect(),
+            article_hits_truncated: report.article_hits_truncated,
+            profile_hits: report
+                .profile_hits
+                .into_iter()
+                .map(|hit| ProfileHitResponse {
+                    profile_id: hit.profile,
+                    element_id: hit.element,
+                })
+                .collect(),
+            renamed_hits: report
+                .renamed_hits
+                .into_iter()
+                .map(|hit| RenamedHitResponse {
+                    article_id: hit.article,
+                    revision_id: hit.revision,
+                    element_id: hit.element,
+                })
+                .collect(),
+            translations: report
+                .translations
+                .into_iter()
+                .map(|translation| TranslationResponse {
+                    article_id: translation.article,
+                    source_revision_id: translation.source_revision,
+                })
+                .collect(),
+            left_in_place: report
+                .left_in_place
+                .into_iter()
+                .map(|revision| TreatedRevisionResponse {
+                    redaction_id: revision.redaction,
+                    revision_id: revision.revision,
+                    treatment: revision.treatment,
+                })
+                .collect(),
+            register_entries: report
+                .register
+                .into_iter()
+                .map(|entry| RegisterEntryResponse {
+                    kind: entry.kind,
+                    id: entry.id,
+                    register: if entry.written { "written" } else { "pending" },
+                })
+                .collect(),
+        }
+    }
+}
+
+async fn check_case(
+    State(state): State<AppState>,
+    CurrentSession(session): CurrentSession,
+    Path(case_reference): Path<String>,
+) -> Response {
+    no_store(show_case_check(&state, session.user_id, case_reference).await)
+}
+
+async fn show_case_check(
+    state: &AppState,
+    actor: crate::accounts::IdentityId,
+    case_reference: String,
+) -> Result<Response, ApiError> {
+    authorize(&state.db, actor, &[Permission::ContentRedact])
+        .await
+        .map_err(RedactionError::from)?;
+    if !is_redaction_case_reference(&case_reference) {
+        return Err(ApiError::NotFound);
+    }
+    let slot = state.document_reads.begin_analysis().await?;
+    let db = state.db.clone();
+    let reads = Arc::clone(&state.document_reads);
+    let checked_reference = case_reference.clone();
+    let report = tokio::spawn(async move {
+        let _slot = slot;
+        check_redaction_case(&db, &reads, &checked_reference).await
+    })
+    .await
+    .map_err(ApiError::internal)?
+    .map_err(|error| match error {
+        CaseCheckError::InvalidCaseReference => ApiError::NotFound,
+        CaseCheckError::Revisions(error) => error.into(),
+        CaseCheckError::Database(error) => ApiError::internal(error),
+    })?;
+    if report.register.is_empty() {
+        return Err(ApiError::NotFound);
+    }
+    Ok(Json(CaseCheckResponse::new(case_reference, report)).into_response())
 }

@@ -603,7 +603,7 @@ async fn the_case_check_counts_media_removed_from_the_register_as_written(pool: 
     insert_media_redaction(&pool, owner, replayed, Some(Uuid::now_v7())).await;
     insert_media_redaction(&pool, owner, never_registered, None).await;
 
-    let report = check_redaction_case(&pool, "CASE-1")
+    let report = check_redaction_case(&pool, &DocumentReads::default(), "CASE-1")
         .await
         .unwrap()
         .to_string();
