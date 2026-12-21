@@ -15,57 +15,52 @@ const LINE_BREAKS = /\r\n?|\n/;
 
 const UNKNOWN_NODE_TYPES: ReadonlySet<string> = new Set(['opaqueInline', 'opaqueBlock']);
 
-export type UnknownContentKeys = ReadonlySet<string>;
+const IDENTIFIED_NODE_TYPES: ReadonlySet<string> = new Set(['paragraph', 'list', 'listItem']);
 
-interface PasteContext {
+export type PasteMode = 'clipboard' | 'dragCopy' | 'move';
+
+export interface PasteContext {
 	createId: IdGenerator;
-	existingUnknown: UnknownContentKeys;
-	keepsCitationIds: boolean;
-}
-
-function unknownContentKey(data: unknown): string {
-	return JSON.stringify(data);
-}
-
-export function listUnknownContent(document: EditorNode): UnknownContentKeys {
-	const keys = new Set<string>();
-	document.descendants((node) => {
-		if (UNKNOWN_NODE_TYPES.has(node.type.name)) keys.add(unknownContentKey(node.attrs.data));
-		for (const mark of node.marks) {
-			if (mark.type.name === 'opaqueMark') keys.add(unknownContentKey(mark.attrs.data));
-		}
-	});
-	return keys;
+	identities: readonly string[];
+	mode: PasteMode;
 }
 
 function keepPastedMark(mark: Mark, context: PasteContext): boolean {
-	if (mark.type.name === 'opaqueMark') {
-		return context.existingUnknown.has(unknownContentKey(mark.attrs.data));
-	}
+	if (mark.type.name === 'opaqueMark') return context.mode === 'move';
 	return mark.type.name !== 'link' || isAcceptedLinkHref(mark.attrs.href as string);
 }
 
-function keepPastedNode(node: EditorNode, context: PasteContext): boolean {
-	return (
-		!UNKNOWN_NODE_TYPES.has(node.type.name) ||
-		context.existingUnknown.has(unknownContentKey(node.attrs.data))
-	);
+function comesFromSameDocument(node: EditorNode, context: PasteContext): boolean {
+	const copied = typeof node.attrs.identity === 'string' ? node.attrs.identity.split(' ') : [];
+	return copied.some((identity) => context.identities.includes(identity));
+}
+
+function acceptsCitation(node: EditorNode, context: PasteContext): boolean {
+	return context.mode !== 'clipboard' || comesFromSameDocument(node, context);
+}
+
+function sanitizeCitation(
+	node: EditorNode,
+	marks: readonly Mark[],
+	context: PasteContext
+): EditorNode | undefined {
+	if (!acceptsCitation(node, context)) return undefined;
+	const data = node.attrs.data as { id: string };
+	const kept = context.mode === 'move' ? data : { ...data, id: context.createId() };
+	return node.type.create({ ...node.attrs, data: kept, identity: null }, null, marks);
 }
 
 function sanitizeNode(node: EditorNode, context: PasteContext): EditorNode | undefined {
-	if (!keepPastedNode(node, context)) return undefined;
+	const typeName = node.type.name;
+	if (UNKNOWN_NODE_TYPES.has(typeName) && context.mode !== 'move') return undefined;
 	const marks = node.marks.filter((mark) => keepPastedMark(mark, context));
 	if (node.isText) {
 		return node.type.schema.text(collapseControlCharacters(node.text ?? ''), marks);
 	}
-	if (node.type.name === 'citation' && !context.keepsCitationIds) {
-		return node.type.create(
-			{ ...node.attrs, data: { ...(node.attrs.data as object), id: context.createId() } },
-			null,
-			marks
-		);
-	}
-	return node.type.create(node.attrs, sanitizeFragment(node.content, context), marks);
+	if (typeName === 'citation') return sanitizeCitation(node, marks, context);
+	const mintsId = IDENTIFIED_NODE_TYPES.has(typeName) && context.mode !== 'move';
+	const attrs = mintsId ? { ...node.attrs, id: context.createId() } : node.attrs;
+	return node.type.create(attrs, sanitizeFragment(node.content, context), marks);
 }
 
 function sanitizeFragment(fragment: Fragment, context: PasteContext): Fragment {
@@ -77,13 +72,7 @@ function sanitizeFragment(fragment: Fragment, context: PasteContext): Fragment {
 	return Fragment.fromArray(nodes);
 }
 
-export function sanitizePastedSlice(
-	slice: Slice,
-	createId: IdGenerator,
-	existingUnknown: UnknownContentKeys,
-	keepsCitationIds: boolean
-): Slice {
-	const context = { createId, existingUnknown, keepsCitationIds };
+export function sanitizePastedSlice(slice: Slice, context: PasteContext): Slice {
 	return new Slice(sanitizeFragment(slice.content, context), slice.openStart, slice.openEnd);
 }
 

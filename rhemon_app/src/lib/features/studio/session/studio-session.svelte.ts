@@ -50,6 +50,7 @@ import {
 } from './studio-theme.ts';
 import { findTool, type ToolId } from './tools.ts';
 import { describePlainTitle, findTitleHeading, type PlainTitle } from './document-info.ts';
+import { listDocumentIdentities } from './document-identity.ts';
 
 export { BREAKPOINT_LABELS };
 
@@ -161,6 +162,7 @@ export class StudioSession {
 	openMediaId = $state<AssetId | undefined>();
 	mediaDialog = $state.raw<MediaDialogRequest | undefined>();
 	#textEditor: TextEditor | undefined;
+	readonly #startKey: string;
 
 	constructor(options: StudioSessionOptions) {
 		const { opening, services } = options;
@@ -174,6 +176,7 @@ export class StudioSession {
 						loadCredentials: () => services.api.loadCredentials()
 					})
 				: null;
+		this.#startKey = opening.start.key;
 		this.reopen = options.reopen;
 		this.listDrafts = services.api.list;
 		this.editor = new CanvasEditor(opening.document);
@@ -254,6 +257,15 @@ export class StudioSession {
 
 	get title(): PlainTitle {
 		return describePlainTitle(this.document, this.titleHeadingId);
+	}
+
+	listDocumentIdentities(): string[] {
+		return listDocumentIdentities({
+			accountId: this.sync.account.id,
+			startKey: this.#startKey,
+			target: this.sync.target,
+			draft: this.sync.draft
+		});
 	}
 
 	readCurrentDocument(): ArticleDocument {

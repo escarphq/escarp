@@ -18,6 +18,7 @@ const SIMPLE_MARK_TAGS: Readonly<Record<SimpleMarkName, readonly string[]>> = {
 
 const CLIPBOARD_ORIGIN = generateUuidV7();
 const ORIGIN_ATTRIBUTE = 'data-studio-origin';
+export const IDENTITY_ATTRIBUTE = 'data-studio-document';
 const DATA_ATTRIBUTE = 'data-studio-data';
 const LABEL_ATTRIBUTE = 'data-studio-label';
 const KNOWN_MARK_TYPES: ReadonlySet<string> = new Set([...SIMPLE_MARKS, 'link']);
@@ -134,10 +135,11 @@ const inlineNodes: Record<string, NodeSpec> = {
 		inline: true,
 		atom: true,
 		selectable: true,
-		attrs: { data: {}, label: { default: '' } },
+		attrs: { data: {}, label: { default: '' }, identity: { default: null } },
 		parseDOM: [
 			clipboardRule('sup[data-studio-citation]', isCitationData, (element) => ({
-				label: element.getAttribute(LABEL_ATTRIBUTE) ?? ''
+				label: element.getAttribute(LABEL_ATTRIBUTE) ?? '',
+				identity: element.getAttribute(IDENTITY_ATTRIBUTE)
 			})),
 			ignoreRule('[data-studio-citation]')
 		],

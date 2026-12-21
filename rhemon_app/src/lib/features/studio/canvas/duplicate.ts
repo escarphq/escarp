@@ -3,6 +3,7 @@
 import { m } from '#lib/paraglide/messages.js';
 import { BREAKPOINTS } from '#lib/features/documents/layout.ts';
 import type { InsertNodeOperation } from '#lib/features/documents/operations.ts';
+import { remintElementIds } from '#lib/features/documents/element-ids.ts';
 import { countPathPoints, MAX_DOCUMENT_PATH_POINTS } from '#lib/features/documents/paths.ts';
 import { buildDocumentTree, type DocumentTree } from '#lib/features/documents/tree.ts';
 import type {
@@ -103,7 +104,7 @@ export function duplicateNodes(
 	function copySubtree(id: NodeId, copies: Record<NodeId, DocumentNode>): NodeId {
 		const copyId = createId();
 		const children = (tree.children.get(id) ?? []).map((child) => copySubtree(child, copies));
-		const node = structuredClone(document.nodes[id]);
+		const node = remintElementIds(structuredClone(document.nodes[id]), createId);
 		copies[copyId] = Array.isArray(node.children) ? { ...node, children } : node;
 		return copyId;
 	}

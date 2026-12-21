@@ -68,6 +68,7 @@ export function openTextEditor(
 		target,
 		labelCitation: labelCitations(editor),
 		createId: generateUuidV7,
+		documentIdentities: () => session.listDocumentIdentities(),
 		contentItemBudget: measureContentItemBudget(editor.document, request.id),
 		onRefused: (problem) => {
 			session.textNotice = describeDocumentLimitProblem(problem);

@@ -24,12 +24,8 @@ import {
 	type CitationLabeler,
 	type IdGenerator
 } from './convert.ts';
-import {
-	listUnknownContent,
-	parseSingleLineText,
-	sanitizePastedSlice,
-	type UnknownContentKeys
-} from './paste.ts';
+import { createClipboardSerializer } from './clipboard.ts';
+import { parseSingleLineText, sanitizePastedSlice, type PasteMode } from './paste.ts';
 import type { DocumentLimitProblem } from '../core/document-limits.ts';
 import { headingSchema, textSchema, type SimpleMarkName } from './schema.ts';
 import { findTextLimitProblem } from './text-limits.ts';
@@ -51,6 +47,7 @@ export interface TextEditorOptions {
 	target: TextEditTarget;
 	labelCitation: CitationLabeler;
 	createId: IdGenerator;
+	documentIdentities: () => readonly string[];
 	contentItemBudget: number;
 	onRefused: (problem: DocumentLimitProblem) => void;
 	onChange: () => void;
@@ -71,6 +68,11 @@ function createMarkKeymap(schema: Schema): Record<string, Command> {
 	);
 }
 
+function readPasteMode(dragging: { move: boolean } | null | undefined): PasteMode {
+	if (!dragging) return 'clipboard';
+	return dragging.move ? 'move' : 'dragCopy';
+}
+
 export class TextEditor {
 	readonly kind: TextEditTarget['kind'];
 	readonly schema: Schema;
@@ -80,7 +82,6 @@ export class TextEditor {
 	readonly #initial: EditorNode;
 	readonly #target: TextEditTarget;
 	readonly #createId: IdGenerator;
-	readonly #initialUnknown: UnknownContentKeys;
 
 	constructor(options: TextEditorOptions) {
 		const { mount, target, labelCitation } = options;
@@ -92,7 +93,6 @@ export class TextEditor {
 			target.kind === 'text'
 				? createTextDocument(this.schema, target.blocks, labelCitation)
 				: createHeadingDocument(this.schema, target.content, labelCitation);
-		this.#initialUnknown = listUnknownContent(this.#initial);
 		const finish: Command = () => {
 			options.onFinish();
 			return true;
@@ -144,13 +144,13 @@ export class TextEditor {
 			{ mount },
 			{
 				state: this.state,
+				clipboardSerializer: createClipboardSerializer(this.schema, options.documentIdentities),
 				transformPasted: (slice, view) =>
-					sanitizePastedSlice(
-						slice,
-						options.createId,
-						this.#initialUnknown,
-						view.dragging?.move === true
-					),
+					sanitizePastedSlice(slice, {
+						createId: options.createId,
+						identities: options.documentIdentities(),
+						mode: readPasteMode(view.dragging)
+					}),
 				clipboardTextParser:
 					target.kind === 'text' ? undefined : (text) => parseSingleLineText(this.schema, text),
 				dispatchTransaction: (transaction) => {

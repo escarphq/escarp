@@ -26,12 +26,15 @@ let nextId = 0;
 let refusals: string[] = [];
 const CONTENT_ITEM_BUDGET = 3;
 
-function openEditor(target: TextEditTarget): TextEditor {
+const DOCUMENT_IDENTITY = 'account/article:one';
+
+function openEditor(target: TextEditTarget, documentIdentity = DOCUMENT_IDENTITY): TextEditor {
 	mountPoint = document.body.appendChild(document.createElement('div'));
 	editor = new TextEditor({
 		mount: mountPoint,
 		target,
 		labelCitation: () => '1',
+		documentIdentities: () => [documentIdentity],
 		createId: () => `01a28861-0000-7000-8000-${String((nextId += 1)).padStart(12, '0')}`,
 		contentItemBudget: CONTENT_ITEM_BUDGET,
 		onRefused: (problem) => refusals.push(problem.kind),
@@ -77,41 +80,43 @@ describe('text editor clipboard', () => {
 		expect(opened.state.doc.textContent).toBe('one two three');
 	});
 
-	it('keeps citations and unknown inlines when text is copied inside the editor', () => {
+	it('mints new ids and drops unknown content when text is copied inside the editor', () => {
 		const opened = openEditor({ kind: 'text', blocks: BLOCKS });
 		const paragraphEnd = opened.state.doc.firstChild!.nodeSize - 1;
 		copyAndPasteAtEnd(opened, 1, paragraphEnd);
 		const [paragraph] = readBlocks(opened);
 		const content = paragraph.content as { type: string; id?: string; text?: string }[];
 		const citations = content.filter(({ type }) => type === 'citation');
-		expect(content.filter(({ type }) => type === 'math')).toHaveLength(2);
+		expect(content.filter(({ type }) => type === 'math')).toHaveLength(1);
 		expect(citations).toHaveLength(2);
 		expect(new Set(citations.map(({ id }) => id)).size).toBe(2);
 		expect(content.some(({ text }) => text?.includes('['))).toBe(false);
 	});
 
-	it('drops unknown content pasted into another element', () => {
-		const source = openEditor({ kind: 'text', blocks: BLOCKS });
-		const paragraphEnd = source.state.doc.firstChild!.nodeSize - 1;
-		const { dom } = source.view.serializeForClipboard(source.state.doc.slice(1, paragraphEnd));
+	it('gives pasted blocks new ids and drops citations of another document', () => {
+		const blocks: TextBlock[] = [
+			BLOCKS[0],
+			{
+				id: '01a28861-0000-7000-8000-00000000a004',
+				type: 'list',
+				ordered: false,
+				items: [{ id: '01a28861-0000-7000-8000-00000000a005', content: [] }]
+			}
+		];
+		const source = openEditor({ kind: 'text', blocks }, 'account/article:two');
+		const { dom } = source.view.serializeForClipboard(source.state.doc.slice(0));
 		source.destroy();
 		mountPoint?.remove();
-		const opened = openEditor({ kind: 'text', blocks: [] });
-		opened.view.pasteHTML(dom.innerHTML);
-		const types = (readBlocks(opened)[0].content as { type: string }[]).map(({ type }) => type);
-		expect(types).toEqual(['text', 'citation']);
-	});
-
-	it('keeps unknown content that the element already contains', () => {
-		const source = openEditor({ kind: 'text', blocks: BLOCKS });
-		const paragraphEnd = source.state.doc.firstChild!.nodeSize - 1;
-		const { dom } = source.view.serializeForClipboard(source.state.doc.slice(1, paragraphEnd));
-		source.destroy();
-		mountPoint?.remove();
-		const opened = openEditor({ kind: 'text', blocks: BLOCKS });
-		opened.view.pasteHTML(dom.innerHTML);
-		const content = readBlocks(opened)[0].content as { type: string }[];
-		expect(content.filter(({ type }) => type === 'math')).toHaveLength(2);
+		const target = openEditor({ kind: 'text', blocks: [] });
+		const foreign = dom.innerHTML;
+		target.view.pasteHTML(foreign);
+		const pasted = readBlocks(target);
+		const json = JSON.stringify(pasted);
+		expect(json).not.toContain('citation');
+		expect(json).not.toContain('a001');
+		expect(json).not.toContain('a004');
+		expect(json).not.toContain('a005');
+		expect(pasted.length).toBeGreaterThan(1);
 	});
 
 	it('drops studio markup copied before a reload instead of pasting its text', () => {
