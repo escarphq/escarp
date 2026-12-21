@@ -6,6 +6,7 @@
 	import PanelRightOpen from '@lucide/svelte/icons/panel-right-open';
 	import { onMount } from 'svelte';
 	import StudioCanvas from '../canvas/view/StudioCanvas.svelte';
+	import { listenForClipboardEvents } from '../clipboard/clipboard-events.ts';
 	import { refuseFileDrop } from '../media/media-transfer.ts';
 	import DeleteMediaDialog from '../media/view/DeleteMediaDialog.svelte';
 	import ReleaseDialog from '../media/view/ReleaseDialog.svelte';
@@ -33,6 +34,12 @@
 	onMount(() => {
 		session.restoreTheme();
 		session.restorePreferences();
+		const disconnect = session.clipboard.shared.connect();
+		const stopListening = listenForClipboardEvents(session);
+		return () => {
+			stopListening();
+			disconnect();
+		};
 	});
 
 	function handleKeydown(event: KeyboardEvent) {

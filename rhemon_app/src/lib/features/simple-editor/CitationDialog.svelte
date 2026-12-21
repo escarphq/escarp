@@ -3,6 +3,7 @@
 	import { untrack } from 'svelte';
 	import { SvelteSet } from 'svelte/reactivity';
 	import { findCitableSource } from '#lib/features/documents/citations.ts';
+	import { MAX_LOCATOR_LENGTH } from '#lib/features/documents/limits.ts';
 	import { collapseControlCharacters } from '#lib/features/documents/plain-text.ts';
 	import type { CslItem, SourceId } from '#lib/features/documents/types.ts';
 	import { listSourceEntries } from '#lib/features/studio/panels/assets/assets.ts';
@@ -10,7 +11,7 @@
 	import Dialog from '#lib/features/studio/ui/Dialog.svelte';
 	import DialogField from '#lib/features/studio/ui/DialogField.svelte';
 	import { m } from '#lib/paraglide/messages.js';
-	import { findSelectedCitation, MAX_LOCATOR_LENGTH } from './citation-marks.ts';
+	import { findSelectedCitation } from './citation-marks.ts';
 	import { getSimpleEditor } from './simple-editor.svelte.ts';
 	import { createSourceItem } from './source-form.ts';
 	import SourceFields from './SourceFields.svelte';

@@ -41,7 +41,7 @@ function isSameFields(left: Fields, right: Fields): boolean {
 	return true;
 }
 
-function isSameValue(left: unknown, right: unknown): boolean {
+export function isSameValue(left: unknown, right: unknown): boolean {
 	if (left === right) return true;
 	if (Array.isArray(left) && Array.isArray(right)) {
 		return left.length === right.length && left.every((value, i) => isSameValue(value, right[i]));

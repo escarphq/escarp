@@ -183,6 +183,40 @@ function describePasteStyleBlocker({ copiedStyle, editor }: StudioSession): stri
 	return editor.selectedIds.length === 0 ? m.studio_command_zoom_to_selection_reason() : undefined;
 }
 
+function createClipboardCommands({ clipboard }: StudioSession): Command[] {
+	return [
+		{
+			id: 'cut',
+			changesDocument: true,
+			restoresFocus: true,
+			label: m.studio_menu_cut(),
+			shortcuts: [{ key: 'x', mod: true, native: true }],
+			isAvailable: () => clipboard.describeCutBlocker() === undefined,
+			unavailableReason: () => clipboard.describeCutBlocker(),
+			run: () => clipboard.cut()
+		},
+		{
+			id: 'copy',
+			restoresFocus: true,
+			label: m.studio_menu_copy(),
+			shortcuts: [{ key: 'c', mod: true, native: true }],
+			isAvailable: () => clipboard.describeCopyBlocker() === undefined,
+			unavailableReason: () => clipboard.describeCopyBlocker(),
+			run: () => clipboard.copy()
+		},
+		{
+			id: 'paste',
+			changesDocument: true,
+			restoresFocus: true,
+			label: m.studio_menu_paste(),
+			shortcuts: [{ key: 'v', mod: true, native: true }],
+			isAvailable: () => clipboard.describeSharedPasteBlocker() === undefined,
+			unavailableReason: () => clipboard.describeSharedPasteBlocker(),
+			run: () => clipboard.pasteShared()
+		}
+	];
+}
+
 function createStyleCommands(session: StudioSession): Command[] {
 	const { editor } = session;
 	const copySelected = () =>
@@ -305,6 +339,7 @@ export function createStudioCommands(session: StudioSession): Command[] {
 		...createToolCommands(session),
 		...createPanelCommands(session),
 		...createViewCommands(session),
+		...createClipboardCommands(session),
 		...createStyleCommands(session),
 		...createDocumentCommands(session)
 	];

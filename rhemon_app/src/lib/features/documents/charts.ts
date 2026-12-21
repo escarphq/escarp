@@ -35,7 +35,7 @@ export type ChartProblem = ChartDataProblem | 'title' | 'seriesName';
 
 export const CHART_KINDS: readonly ChartKind[] = ['bar', 'line', 'area', 'pie'];
 
-const CHART_LEGENDS: readonly ChartLegend[] = ['top', 'bottom', 'none'];
+export const CHART_LEGENDS: readonly ChartLegend[] = ['top', 'bottom', 'none'];
 
 const AXIS_KINDS: ReadonlySet<ChartKind> = new Set<ChartKind>(['bar', 'line', 'area']);
 

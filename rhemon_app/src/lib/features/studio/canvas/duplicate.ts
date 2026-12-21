@@ -15,82 +15,18 @@ import type {
 	NodeId
 } from '#lib/features/documents/types.ts';
 import { isConnector, remapConnector } from '../connectors/connections.ts';
-import { isCopyableChart } from './copyable-chart.ts';
-import { isCopyableContent } from './copyable-content.ts';
-import { isCopyableTable } from './copyable-table.ts';
+import { isCopyableNode } from './copyable-node.ts';
 import { findTopZ } from './transforms.ts';
 
 const DUPLICATE_OFFSET = 16;
 
-const COPYABLE_FIELDS: ReadonlyMap<string, ReadonlySet<string>> = new Map([
-	[
-		'figure',
-		new Set(['type', 'media', 'alt', 'decorative', 'caption', 'crop', 'fit', 'style', 'frames'])
-	],
-	['shape', new Set(['type', 'shape', 'fill', 'style', 'frames'])],
-	[
-		'path',
-		new Set([
-			'type',
-			'width',
-			'height',
-			'points',
-			'closed',
-			'fill',
-			'stroke',
-			'alt',
-			'style',
-			'frames'
-		])
-	],
-	['formula', new Set(['type', 'tex', 'alt', 'caption', 'style', 'frames'])],
-	[
-		'chart',
-		new Set([
-			'type',
-			'chart',
-			'title',
-			'description',
-			'categories',
-			'series',
-			'unit',
-			'xAxis',
-			'yAxis',
-			'horizontal',
-			'stacked',
-			'values',
-			'legend',
-			'caption',
-			'style',
-			'frames'
-		])
-	],
-	[
-		'table',
-		new Set([
-			'type',
-			'caption',
-			'columns',
-			'rows',
-			'headerRows',
-			'headerColumns',
-			'lines',
-			'style',
-			'frames'
-		])
-	],
-	['group', new Set(['type', 'children', 'layouts', 'style', 'frames'])],
-	['connector', new Set(['type', 'from', 'to', 'route', 'stroke', 'start', 'end', 'z', 'alt'])]
-]);
-
 function isCopyable(document: ArticleDocument, tree: DocumentTree, id: NodeId): boolean {
 	const node = document.nodes[id];
-	const fields = node && COPYABLE_FIELDS.get(node.type);
-	if (!fields || !Object.keys(node).every((field) => fields.has(field))) return false;
-	if (!isCopyableContent(node.caption)) return false;
-	if (node.type === 'chart' && !isCopyableChart(node)) return false;
-	if (node.type === 'table' && !isCopyableTable(node)) return false;
-	return (tree.children.get(id) ?? []).every((child) => isCopyable(document, tree, child));
+	return (
+		node?.type !== 'heading' &&
+		isCopyableNode(node) &&
+		(tree.children.get(id) ?? []).every((child) => isCopyable(document, tree, child))
+	);
 }
 
 function countCopiedPoints(document: ArticleDocument, tree: DocumentTree, id: NodeId): number {

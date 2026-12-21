@@ -65,8 +65,8 @@ const UNGROUPABLE_TYPES: ReadonlySet<string> = new Set([
 	'section',
 	'heading'
 ]);
-const MAX_GROUP_WIDTH = 4000;
-const MAX_GROUP_HEIGHT = 100_000;
+export const MAX_GROUP_WIDTH = 4000;
+export const MAX_GROUP_HEIGHT = 100_000;
 const FALLBACK_GROUP_SIZE = { width: 400, height: 240 };
 
 interface Structure {

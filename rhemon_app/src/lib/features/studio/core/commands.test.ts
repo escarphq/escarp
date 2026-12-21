@@ -152,6 +152,20 @@ describe('CommandRegistry', () => {
 		expect(registry.shortcut('tool-rectangle')).toBe('R');
 	});
 
+	it('shows shortcuts the browser handles itself but never takes their keystroke', () => {
+		const copy = {
+			id: 'copy',
+			label: 'Copy',
+			shortcuts: [{ key: 'c', mod: true, native: true }],
+			isAvailable: () => true,
+			run: () => {}
+		};
+		const registry = new CommandRegistry([copy], false, () => false);
+
+		expect(registry.shortcut('copy')).toBe('Ctrl+C');
+		expect(registry.findByKeystroke(stroke('c', { ctrlKey: true }))).toBeUndefined();
+	});
+
 	it('restores focus after commands that ask for it', () => {
 		let restored = 0;
 		const registry = new CommandRegistry(

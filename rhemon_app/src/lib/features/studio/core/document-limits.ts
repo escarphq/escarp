@@ -9,6 +9,7 @@ import {
 	MAX_INLINE_FORMULA_LENGTH,
 	MAX_NODES,
 	MAX_SECTION_DEPTH,
+	MAX_SOURCES,
 	MAX_TEXT_RUN_LENGTH,
 	MAX_TREE_DEPTH,
 	MIN_FRAME_Z
@@ -28,6 +29,7 @@ export type DocumentLimitKind =
 	| 'formula'
 	| 'inlineFormula'
 	| 'layers'
+	| 'sources'
 	| 'pathPoints';
 
 export interface DocumentLimitProblem {
@@ -46,7 +48,8 @@ const DESCRIPTIONS: Readonly<Record<DocumentLimitKind, () => string>> = {
 		m.studio_limit_formula({ limit: MAX_INLINE_FORMULA_LENGTH.toLocaleString('en') }),
 	pathPoints: () =>
 		m.studio_limit_path_points({ limit: MAX_DOCUMENT_PATH_POINTS.toLocaleString('en') }),
-	layers: m.studio_limit_layers
+	layers: m.studio_limit_layers,
+	sources: () => m.studio_limit_sources({ limit: MAX_SOURCES.toLocaleString('en') })
 };
 
 const contentItemTotals = new WeakMap<ArticleDocument, number>();
@@ -200,10 +203,17 @@ function hasTooManyContentItems(
 	return change > 0 && total > MAX_CONTENT_ITEMS;
 }
 
+function hasTooManySources(before: ArticleDocument, after: ArticleDocument): boolean {
+	if (before.sources === after.sources) return false;
+	const count = Object.keys(after.sources).length;
+	return count > MAX_SOURCES && count > Object.keys(before.sources).length;
+}
+
 export function findDocumentLimitProblem(
 	before: ArticleDocument,
 	after: ArticleDocument
 ): DocumentLimitProblem | undefined {
+	if (hasTooManySources(before, after)) return { kind: 'sources' };
 	if (before.nodes === after.nodes) return undefined;
 	let added = false;
 	let restructured = false;

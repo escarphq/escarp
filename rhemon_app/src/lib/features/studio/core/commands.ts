@@ -8,6 +8,7 @@ export interface Shortcut {
 	mod?: boolean;
 	shift?: boolean;
 	alt?: boolean;
+	native?: boolean;
 }
 
 export interface Command {
@@ -157,8 +158,8 @@ export class CommandRegistry {
 	findByKeystroke(stroke: Keystroke): Command | undefined {
 		for (const command of this.#commands.values()) {
 			if (
-				this.#listActiveShortcuts(command).some((shortcut) =>
-					matchesShortcut(stroke, shortcut, this.#apple)
+				this.#listActiveShortcuts(command).some(
+					(shortcut) => !shortcut.native && matchesShortcut(stroke, shortcut, this.#apple)
 				)
 			) {
 				return command;

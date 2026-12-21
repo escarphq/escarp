@@ -3,6 +3,7 @@
 import { numberCitedSources } from '#lib/features/documents/citations.ts';
 import { listKnownInlines } from '#lib/features/documents/content.ts';
 import { listInlineContents } from '#lib/features/documents/element-contents.ts';
+import { MAX_SOURCES } from '#lib/features/documents/limits.ts';
 import {
 	applyTransaction,
 	setNodeField,
@@ -18,8 +19,6 @@ import type {
 } from '#lib/features/documents/types.ts';
 
 type Fields = Record<string, unknown>;
-
-const MAX_SOURCES = 5000;
 
 function isFields(value: unknown): value is Fields {
 	return typeof value === 'object' && value !== null && !Array.isArray(value);

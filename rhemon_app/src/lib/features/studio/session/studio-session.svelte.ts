@@ -32,6 +32,7 @@ import type { Point } from '../canvas/geometry.ts';
 import { insertTextAt } from '../panels/insert/insertions.ts';
 import { revealNodes } from '../canvas/view/framing.ts';
 import { ConnectorTool } from '../connectors/connector-tool.svelte.ts';
+import { ElementClipboard } from '../clipboard/element-clipboard.svelte.ts';
 import { ImageCropEditor } from '../crop/image-crop-editor.svelte.ts';
 import { Drawing } from '../drawing/drawing.svelte.ts';
 import { DraftSync } from '../drafts/draft-sync.svelte.ts';
@@ -173,6 +174,7 @@ export class StudioSession {
 	readonly drawing: Drawing;
 	readonly crop: ImageCropEditor;
 	readonly connecting: ConnectorTool;
+	readonly clipboard = new ElementClipboard(this);
 	readonly commands: CommandRegistry;
 	readonly media: StudioMedia;
 	readonly formulas = new StudioFormulas();

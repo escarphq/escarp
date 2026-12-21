@@ -6,8 +6,6 @@ import type { CitationLabeler } from '#lib/features/studio/text/convert.ts';
 import type { TextEditor } from '#lib/features/studio/text/text-editor.svelte.ts';
 import { numberSources } from './sources.ts';
 
-export const MAX_LOCATOR_LENGTH = 200;
-
 const NUMBER_SEPARATOR = ', ';
 
 export interface CitationChoice {

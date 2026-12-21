@@ -32,7 +32,7 @@ export interface ResolvedTableLines {
 	width: number | undefined;
 }
 
-const MIN_COLUMN_WEIGHT = 1;
+export const MIN_COLUMN_WEIGHT = 1;
 const FULL_SHARE = 100;
 
 const LINE_DISPLAYS: ReadonlySet<unknown> = new Set<TableLineDisplay>([

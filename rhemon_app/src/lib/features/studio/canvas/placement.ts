@@ -45,12 +45,12 @@ export interface Insertion {
 	placed: readonly PlacedNode[];
 }
 
-interface Column {
+export interface Column {
 	x: number;
 	width: number;
 }
 
-interface Container {
+export interface Container {
 	id: NodeId;
 	node: DocumentNode;
 	members: readonly NodeId[];
@@ -58,14 +58,14 @@ interface Container {
 
 type LayoutFrames = Map<NodeId, Frame>;
 
-function listOwnLayouts(container: DocumentNode): ResolvedLayout[] {
+export function listOwnLayouts(container: DocumentNode): ResolvedLayout[] {
 	return BREAKPOINTS.flatMap((breakpoint) => {
 		const layout = resolveLayout(container, breakpoint);
 		return layout?.source === breakpoint ? [layout] : [];
 	});
 }
 
-function findContainer(
+export function findContainer(
 	document: ArticleDocument,
 	tree: DocumentTree,
 	id: NodeId | undefined
@@ -79,7 +79,11 @@ function findContainer(
 	};
 }
 
-function listFrames(document: ArticleDocument, container: Container, layout: ResolvedLayout) {
+export function listFrames(
+	document: ArticleDocument,
+	container: Container,
+	layout: ResolvedLayout
+) {
 	return container.members.flatMap((id) => {
 		const node = document.nodes[id];
 		if (!resolveElement(node).placeable) return [];
@@ -88,7 +92,7 @@ function listFrames(document: ArticleDocument, container: Container, layout: Res
 	});
 }
 
-function findNextZ(
+export function findNextZ(
 	document: ArticleDocument,
 	container: Container,
 	layout: ResolvedLayout
@@ -97,7 +101,7 @@ function findNextZ(
 	return stacked.length === 0 ? 0 : Math.max(...stacked) + 1;
 }
 
-function resolveColumn(
+export function resolveColumn(
 	document: ArticleDocument,
 	container: Container,
 	layout: ResolvedLayout
@@ -133,7 +137,7 @@ function placeBelow(
 	return frames;
 }
 
-function keepInside(start: number, size: number, limit: number): number {
+export function keepInside(start: number, size: number, limit: number): number {
 	return Math.max(Math.min(start, limit - size), 0);
 }
 

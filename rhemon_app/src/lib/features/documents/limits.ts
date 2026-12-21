@@ -2,10 +2,17 @@
 
 export const MAX_NODES = 10_000;
 export const MAX_CONTENT_ITEMS = 50_000;
+export const MAX_SOURCES = 5_000;
+export const MAX_CSL_ITEM_BYTES = 64 * 1024;
 export const MAX_INLINE_ELEMENTS = 10_000;
 export const MAX_TEXT_RUN_LENGTH = 100_000;
+export const MAX_MARKS_PER_RUN = 16;
+export const MAX_LOCATOR_LENGTH = 200;
 export const MAX_SECTION_DEPTH = 5;
 export const MAX_TREE_DEPTH = 32;
+export const MAX_FRAME_POSITION = 100_000;
+export const MAX_FRAME_SIZE = 100_000;
+export const MAX_FRAME_ROTATION = 360;
 export const MIN_FRAME_Z = -10_000;
 export const MAX_FRAME_Z = 10_000;
 export const MAX_ALT_LENGTH = 2_000;
@@ -14,6 +21,7 @@ export const MAX_TABLE_ROWS = 2_000;
 export const MAX_CHART_CATEGORIES = 500;
 export const MAX_CHART_SERIES = 20;
 export const MAX_CHART_TITLE_LENGTH = 300;
+export const MAX_CHART_DESCRIPTION_LENGTH = 2_000;
 export const MAX_CHART_LABEL_LENGTH = 200;
 export const MAX_CHART_UNIT_LENGTH = 40;
 export const MAX_CHART_VALUE = 1_000_000_000_000_000;

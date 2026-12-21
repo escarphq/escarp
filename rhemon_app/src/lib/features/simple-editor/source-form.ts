@@ -1,5 +1,6 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 
+import { MAX_CSL_ITEM_BYTES } from '#lib/features/documents/limits.ts';
 import { collapseControlCharacters } from '#lib/features/documents/plain-text.ts';
 import type { CslDate, CslItem, CslName } from '#lib/features/documents/types.ts';
 
@@ -97,7 +98,6 @@ const EVERY_FIELD: readonly SourceField[] = [
 ];
 
 export const MAX_SOURCE_FIELD_LENGTH = 2000;
-const MAX_SOURCE_BYTES = 64 * 1024;
 const NAME_SEPARATOR = ',';
 const DATE_PATTERN = /^(\d{4})(?:-(\d{1,2})(?:-(\d{1,2}))?)?$/;
 const MONTHS_PER_YEAR = 12;
@@ -269,7 +269,7 @@ export function findSourceProblems(
 	const size = new TextEncoder().encode(
 		JSON.stringify(applySourceForm(item, type, values))
 	).byteLength;
-	if (size > MAX_SOURCE_BYTES) problems.title ??= 'too-large';
+	if (size > MAX_CSL_ITEM_BYTES) problems.title ??= 'too-large';
 	return problems;
 }
 

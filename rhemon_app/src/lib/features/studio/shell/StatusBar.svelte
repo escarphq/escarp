@@ -56,8 +56,10 @@
 	}
 
 	const hint = $derived.by(() => {
-		if (editor.readerPreview)
-			return { text: m.studio_status_hint_reader_preview(), informative: true };
+		const { notice } = session.clipboard;
+		if (editor.readerPreview) {
+			return { text: notice ?? m.studio_status_hint_reader_preview(), informative: true };
+		}
 		if (session.crop.active) {
 			return { text: m.studio_status_hint_cropping(), informative: true };
 		}
@@ -69,6 +71,7 @@
 				informative: true
 			};
 		}
+		if (notice) return { text: notice, informative: true };
 		if (session.textNotice) return { text: session.textNotice, informative: true };
 		if (session.uploadNotice) return { text: session.uploadNotice, informative: true };
 		const { heightProblem, limitProblem } = editor.store;

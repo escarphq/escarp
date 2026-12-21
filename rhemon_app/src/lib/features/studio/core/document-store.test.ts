@@ -6,6 +6,7 @@ import {
 	insertNode,
 	setFrame,
 	setNodeField,
+	setSource,
 	type Transaction
 } from '#lib/features/documents/operations.ts';
 import type {
@@ -218,6 +219,19 @@ describe('document limits', () => {
 		expect(store.commit(moveBody(700, { ...BODY_FRAME, z: 10_000 }))).toBe(true);
 		expect(store.commit(moveBody(700, { ...BODY_FRAME, z: 10_001 }))).toBe(false);
 		expect(store.limitProblem?.kind).toBe('layers');
+	});
+
+	it('refuses more sources than a document may hold', () => {
+		const csl = { type: 'book', title: 'Rocks' };
+		const sources = Object.fromEntries(
+			Array.from({ length: 4_999 }, (_, index) => [`source-${index}`, { csl }])
+		);
+		const store = new DocumentStore({ ...createStore().document, sources });
+		const add = (id: string) => ({ label: 'Cite', operations: [setSource(id, { csl })] });
+
+		expect(store.commit(add('last'))).toBe(true);
+		expect(store.commit(add('one-too-many'))).toBe(false);
+		expect(store.limitProblem?.kind).toBe('sources');
 	});
 
 	it('refuses more elements than a document may hold but still lets it shrink', () => {

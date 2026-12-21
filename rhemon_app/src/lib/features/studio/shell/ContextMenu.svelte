@@ -16,10 +16,9 @@
 
 	const entries = $derived.by((): MenuEntry[] => {
 		const entry = (id: string, label?: string) => commandEntry(session, id, { label });
-		const clipboard = listClipboardEntries(session);
 		if (request.targetId === undefined) {
 			return [
-				...clipboard.filter((action) => action.id === 'paste'),
+				entry('paste'),
 				separator('canvas-1'),
 				entry('select-all'),
 				separator('canvas-2'),
@@ -33,7 +32,7 @@
 			];
 		}
 		return [
-			...clipboard,
+			...listClipboardEntries(session),
 			entry('copy-style'),
 			entry('paste-style'),
 			entry('crop-image'),

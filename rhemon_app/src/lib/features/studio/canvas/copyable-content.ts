@@ -1,41 +1,98 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 
-type Fields = ReadonlySet<string>;
+import {
+	MAX_ALT_LENGTH,
+	MAX_LOCATOR_LENGTH,
+	MAX_MARKS_PER_RUN,
+	MAX_TEXT_RUN_LENGTH
+} from '#lib/features/documents/limits.ts';
+import { isMathInline } from '#lib/features/documents/formulas.ts';
+import { isAcceptedLinkHref } from '../text/commands.ts';
+import {
+	createLineRule,
+	createListRule,
+	createRecordRule,
+	createVariantRule,
+	isElementId,
+	isFlag,
+	isText,
+	type Rule
+} from './value-rules.ts';
 
-const INLINE_FIELDS: ReadonlyMap<unknown, Fields> = new Map([
-	['text', new Set(['type', 'text', 'marks'])],
-	['citation', new Set(['type', 'id', 'sources', 'locator'])],
-	['math', new Set(['type', 'tex', 'alt'])]
-]);
+const isLocator = createLineRule(MAX_LOCATOR_LENGTH);
+const isLine = createLineRule(MAX_TEXT_RUN_LENGTH);
+const isDescription = createLineRule(MAX_ALT_LENGTH);
 
-const MARK_FIELDS: ReadonlyMap<unknown, Fields> = new Map([
-	['strong', new Set(['type'])],
-	['emphasis', new Set(['type'])],
-	['code', new Set(['type'])],
-	['subscript', new Set(['type'])],
-	['superscript', new Set(['type'])],
-	['link', new Set(['type', 'href'])]
-]);
+const isPlainMark = createRecordRule({ type: isText });
 
-export function hasOnlyFields(value: unknown, fields: Fields | undefined): boolean {
-	return (
-		typeof value === 'object' &&
-		value !== null &&
-		fields !== undefined &&
-		Object.keys(value).every((field) => fields.has(field))
-	);
+const isMark = createVariantRule({
+	strong: isPlainMark,
+	emphasis: isPlainMark,
+	code: isPlainMark,
+	subscript: isPlainMark,
+	superscript: isPlainMark,
+	link: createRecordRule({
+		type: isText,
+		href: (href) => typeof href === 'string' && isAcceptedLinkHref(href)
+	})
+});
+
+const isMarkList = createListRule(isMark, 0, MAX_MARKS_PER_RUN);
+
+function hasDistinctMarks(marks: unknown): boolean {
+	const types = (marks as { type: string }[]).map(({ type }) => type);
+	return new Set(types).size === types.length;
 }
 
-function isKnownElement(value: unknown, kinds: ReadonlyMap<unknown, Fields>): boolean {
-	return hasOnlyFields(value, kinds.get((value as { type?: unknown } | null)?.type));
+const isSourceList = createListRule(isElementId, 1);
+
+const isInline = createVariantRule({
+	text: createRecordRule(
+		{ type: isText, text: (text) => text !== '' && isLine(text) },
+		{ marks: (marks) => isMarkList(marks) && hasDistinctMarks(marks) }
+	),
+	citation: createRecordRule(
+		{
+			type: isText,
+			id: isElementId,
+			sources: (sources) =>
+				isSourceList(sources) && new Set(sources as string[]).size === (sources as string[]).length
+		},
+		{ locator: (locator) => isLocator(locator) && !isBlank(locator) }
+	),
+	math: (inline) =>
+		createRecordRule({ type: isText, tex: isText }, { alt: isAlternativeText })(inline) &&
+		isMathInline(inline as object)
+});
+
+function isBlank(text: unknown): boolean {
+	return (text as string).trim() === '';
 }
 
-function isCopyableInline(inline: unknown): boolean {
-	if (!isKnownElement(inline, INLINE_FIELDS)) return false;
-	const { marks } = inline as { marks?: unknown };
-	return !Array.isArray(marks) || marks.every((mark) => isKnownElement(mark, MARK_FIELDS));
+export function isAlternativeText(alt: unknown): boolean {
+	return isDescription(alt) && (alt === '' || !isBlank(alt));
 }
 
-export function isCopyableContent(content: unknown): boolean {
-	return !Array.isArray(content) || content.every(isCopyableInline);
-}
+export const isCopyableContent: Rule = createListRule(isInline);
+
+const isListItem = createRecordRule({ id: isElementId, content: isCopyableContent });
+
+const isBlock = createVariantRule({
+	paragraph: createRecordRule({ type: isText, id: isElementId, content: isCopyableContent }),
+	quote: createRecordRule(
+		{ type: isText, id: isElementId, content: isCopyableContent },
+		{ attribution: isCopyableContent }
+	),
+	list: createRecordRule({
+		type: isText,
+		id: isElementId,
+		ordered: isFlag,
+		items: createListRule(isListItem, 1)
+	})
+});
+
+export const areCopyableBlocks: Rule = createListRule(isBlock, 1);
+
+export const areCopyableEntries: Rule = createListRule(
+	createRecordRule({ id: isElementId, label: isCopyableContent, value: isCopyableContent })
+);

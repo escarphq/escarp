@@ -26,20 +26,11 @@ export function commandEntry(
 	};
 }
 
-function unavailable(id: string, label: string, reason: string, shortcut?: string): MenuAction {
-	return { kind: 'action', id, label, shortcut, disabled: true, reason, run: () => {} };
-}
-
-function modShortcut(session: StudioSession, key: string): string {
-	return session.apple ? `⌘${key}` : `${m.studio_key_ctrl()}+${key}`;
-}
-
 export function listClipboardEntries(session: StudioSession): MenuAction[] {
-	const reason = m.studio_menu_clipboard_reason();
 	return [
-		unavailable('cut', m.studio_menu_cut(), reason, modShortcut(session, 'X')),
-		unavailable('copy', m.studio_menu_copy(), reason, modShortcut(session, 'C')),
-		unavailable('paste', m.studio_menu_paste(), reason, modShortcut(session, 'V'))
+		commandEntry(session, 'cut'),
+		commandEntry(session, 'copy'),
+		commandEntry(session, 'paste')
 	];
 }
 
