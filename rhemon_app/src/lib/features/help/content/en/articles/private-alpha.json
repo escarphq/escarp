@@ -552,7 +552,7 @@
 					{
 						"content": [
 							{
-								"text": "Rhemon has open registration and no way to restrict reading. Whether and how a test phase is limited to invited people is decided by the operator of the installation. This page makes no promise about dates, numbers of testers or applications.",
+								"text": "Rhemon can limit reading and registration to invited people, but the web application does not support this yet. Whether and how a test phase is limited to invited people is decided by the operator of the installation. This page makes no promise about dates, numbers of testers or applications.",
 								"type": "text"
 							}
 						],

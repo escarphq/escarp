@@ -403,7 +403,7 @@
 							{
 								"content": [
 									{
-										"text": "Wer eine Installation aufrufen kann, kann sie lesen und sich dort registrieren. Rhemon selbst hat keine Einstellung, um das einzuschränken.",
+										"text": "Betreiber können eine Installation privat schalten und die Registrierung nur mit Einladung erlauben. Die Webanwendung unterstützt das noch nicht, eine solche Installation lässt sich deshalb nur über die Programmierschnittstelle nutzen.",
 										"type": "text"
 									}
 								],

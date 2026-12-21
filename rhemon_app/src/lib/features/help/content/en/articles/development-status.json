@@ -403,7 +403,7 @@
 							{
 								"content": [
 									{
-										"text": "Anyone who can open an installation can read it and register there. Rhemon itself has no setting to restrict this.",
+										"text": "Operators can make an installation private and allow registration only by invitation. The web application does not support this yet, so such an installation can only be used through the programming interface.",
 										"type": "text"
 									}
 								],

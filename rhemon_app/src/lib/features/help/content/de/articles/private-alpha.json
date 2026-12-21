@@ -552,7 +552,7 @@
 					{
 						"content": [
 							{
-								"text": "Rhemon hat eine offene Registrierung und keine Möglichkeit, das Lesen einzuschränken. Ob und wie eine Testphase auf eingeladene Menschen beschränkt wird, entscheidet der Betreiber der Installation. Diese Seite sagt nichts zu Terminen, zur Zahl der Testenden oder zu Bewerbungen zu.",
+								"text": "Rhemon kann Lesen und Registrierung auf eingeladene Menschen beschränken, die Webanwendung unterstützt das aber noch nicht. Ob und wie eine Testphase auf eingeladene Menschen beschränkt wird, entscheidet der Betreiber der Installation. Diese Seite sagt nichts zu Terminen, zur Zahl der Testenden oder zu Bewerbungen zu.",
 								"type": "text"
 							}
 						],
