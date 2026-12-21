@@ -84,7 +84,7 @@
 							{
 								"content": [
 									{
-										"text": "Enter the address of the content.",
+										"text": "Enter the address of the content. To report a comment, select Report on the comment instead: the address is then filled in, and your report names exactly that comment as long as you do not change the address.",
 										"type": "text"
 									}
 								],

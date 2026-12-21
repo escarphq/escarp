@@ -84,7 +84,7 @@
 							{
 								"content": [
 									{
-										"text": "Gib die Adresse des Inhalts ein.",
+										"text": "Gib die Adresse des Inhalts ein. Um einen Kommentar zu melden, wähle stattdessen am Kommentar Melden: Die Adresse ist dann schon eingetragen, und deine Meldung nennt genau diesen Kommentar, solange du die Adresse nicht änderst.",
 										"type": "text"
 									}
 								],
