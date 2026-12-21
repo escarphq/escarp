@@ -131,7 +131,7 @@ export function readAll<T>(value: unknown, read: (entry: unknown) => T | null): 
 	return entries.includes(null) ? null : (entries as T[]);
 }
 
-async function readBody(response: Response): Promise<unknown> {
+export async function readBody(response: Response): Promise<unknown> {
 	if (!response.headers.get('Content-Type')?.includes('application/json')) return null;
 	try {
 		return (await response.json()) as unknown;

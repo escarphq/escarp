@@ -4,6 +4,7 @@
 	import { onMount } from 'svelte';
 	import { m } from '#lib/paraglide/messages.js';
 	import { loadAccountDetails, type AccountDetails } from './api.ts';
+	import DataExport from './DataExport.svelte';
 	import { describeSettingsFailure } from './failures.ts';
 	import { formatDate } from './format.ts';
 	import LoadFailure from './LoadFailure.svelte';
@@ -60,6 +61,7 @@
 				<dd><time datetime={account.registeredAt}>{formatDate(account.registeredAt)}</time></dd>
 			</div>
 		</dl>
+		<DataExport username={account.username} />
 	{/if}
 </SettingsPanel>
 
