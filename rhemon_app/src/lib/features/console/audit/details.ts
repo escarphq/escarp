@@ -1,0 +1,115 @@
+// SPDX-License-Identifier: AGPL-3.0-only
+
+import { isRecord } from '#lib/api/client.ts';
+import { m } from '#lib/paraglide/messages.js';
+import { describeRedactionCategory } from '../redactions/categories.ts';
+import { describeTargetType } from './actions.ts';
+
+export interface AuditDetail {
+	key: string;
+	label: string;
+	value: string;
+	known: boolean;
+}
+
+const COMMAND_LINE = 'command_line';
+
+const DETAIL_LABELS: ReadonlyMap<string, () => string> = new Map([
+	['added_permissions', m.console_audit_detail_added_permissions],
+	['address_change_reasons', m.console_audit_detail_address_change_reasons],
+	['address_replaced', m.console_audit_detail_address_replaced],
+	['addresses', m.console_audit_detail_addresses],
+	['addresses_unidentified', m.console_audit_detail_addresses_unidentified],
+	['biography_reset', m.console_audit_detail_biography_reset],
+	['case_reference', m.console_audit_detail_case_reference],
+	['category', m.console_audit_detail_category],
+	['confirm_irreversible', m.console_audit_detail_confirm_irreversible],
+	['display_name_reset', m.console_audit_detail_display_name_reset],
+	['document_redacted', m.console_audit_detail_document_redacted],
+	['document_unresolved', m.console_audit_detail_document_unresolved],
+	['document_withdrawn', m.console_audit_detail_document_withdrawn],
+	['drafts', m.console_audit_detail_drafts],
+	['elements', m.console_audit_detail_elements],
+	['event', m.console_audit_detail_event],
+	['fallback_documents', m.console_audit_detail_fallback_documents],
+	['fallback_revisions', m.console_audit_detail_fallback_revisions],
+	['head_title_redacted', m.console_audit_detail_head_title_redacted],
+	['holders', m.console_audit_detail_holders],
+	['identity_adopted', m.console_audit_detail_identity_adopted],
+	['implied_sources', m.console_audit_detail_implied_sources],
+	['media', m.console_audit_detail_media],
+	['media_removals_queued', m.console_audit_detail_media_removals_queued],
+	['missing_addresses', m.console_audit_detail_missing_addresses],
+	['name', m.console_audit_detail_name],
+	['newly_assigned', m.console_audit_detail_newly_assigned],
+	['owner_id', m.console_audit_detail_owner_id],
+	['permission', m.console_audit_detail_permission],
+	['permissions', m.console_audit_detail_permissions],
+	['previous_name', m.console_audit_detail_previous_name],
+	['re_resolved_revisions', m.console_audit_detail_re_resolved_revisions],
+	['reason', m.console_audit_detail_reason],
+	['redacted_revisions', m.console_audit_detail_redacted_revisions],
+	['remapped_revisions', m.console_audit_detail_remapped_revisions],
+	['replay_of', m.console_audit_detail_replay_of],
+	['role_created', m.console_audit_detail_role_created],
+	['role_id', m.console_audit_detail_role_id],
+	['role_name', m.console_audit_detail_role_name],
+	['skipped_revisions', m.console_audit_detail_skipped_revisions],
+	['source', m.console_audit_detail_source],
+	['status', m.console_audit_detail_status],
+	['subject', m.console_audit_detail_subject],
+	['subject_missing', m.console_audit_detail_subject_missing],
+	['summaries', m.console_audit_detail_summaries],
+	['unchanged_revisions', m.console_audit_detail_unchanged_revisions],
+	['unresolved_revisions', m.console_audit_detail_unresolved_revisions]
+]);
+
+function describeSubject(value: unknown): string | undefined {
+	if (!isRecord(value) || typeof value.type !== 'string' || typeof value.id !== 'string') {
+		return undefined;
+	}
+	return Object.keys(value).length === 2
+		? `${describeTargetType(value.type)} ${value.id}`
+		: undefined;
+}
+
+function describePlainValue(value: unknown): string {
+	if (typeof value === 'string') return value;
+	if (value === null) return m.console_audit_value_none();
+	if (typeof value === 'boolean') return value ? m.console_audit_yes() : m.console_audit_no();
+	if (Array.isArray(value) && value.every((item) => typeof item === 'string')) {
+		return value.length > 0 ? value.join(', ') : m.console_audit_value_none();
+	}
+	return JSON.stringify(value);
+}
+
+function describeKnownValue(key: string, value: unknown): string {
+	if (key === 'subject') return describeSubject(value) ?? describePlainValue(value);
+	if ((key === 'category' || key === 'reason') && typeof value === 'string') {
+		return describeRedactionCategory(value);
+	}
+	if (key === 'source' && value === COMMAND_LINE) return m.console_audit_source_command_line();
+	return describePlainValue(value);
+}
+
+export function listAuditDetails(details: Readonly<Record<string, unknown>>): AuditDetail[] {
+	return Object.entries(details).map(([key, value]) => {
+		const describeLabel = DETAIL_LABELS.get(key);
+		if (describeLabel === undefined) {
+			return { key, label: key, value: describeRawValue(value), known: false };
+		}
+		return { key, label: describeLabel(), value: describeKnownValue(key, value), known: true };
+	});
+}
+
+function describeRawValue(value: unknown): string {
+	return typeof value === 'string' ? value : JSON.stringify(value);
+}
+
+export function findAuditSubjectName(details: Readonly<Record<string, unknown>>): string | null {
+	for (const key of ['role_name', 'name', 'case_reference']) {
+		const value = details[key];
+		if (typeof value === 'string' && value !== '') return value;
+	}
+	return null;
+}

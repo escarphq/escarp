@@ -16,6 +16,18 @@ export const CONSOLE_SECTIONS: readonly ConsoleSection[] = [
 		description: m.console_reports_description,
 		route: '/console/reports',
 		permissions: ['reports.manage']
+	},
+	{
+		label: m.console_redactions_title,
+		description: m.console_redactions_description,
+		route: '/console/redactions',
+		permissions: ['content.redact', 'audit_log.read']
+	},
+	{
+		label: m.console_audit_title,
+		description: m.console_audit_description,
+		route: '/console/audit-log',
+		permissions: ['audit_log.read']
 	}
 ];
 

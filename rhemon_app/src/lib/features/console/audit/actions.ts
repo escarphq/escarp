@@ -1,0 +1,92 @@
+// SPDX-License-Identifier: AGPL-3.0-only
+
+import { m } from '#lib/paraglide/messages.js';
+
+type Describe = () => string;
+
+const ACTION_LABELS: ReadonlyMap<string, Describe> = new Map([
+	['administrator.granted', m.console_audit_action_administrator_granted],
+	['role.created', m.console_audit_action_role_created],
+	['role.renamed', m.console_audit_action_role_renamed],
+	['role.deleted', m.console_audit_action_role_deleted],
+	['role.permission_granted', m.console_audit_action_role_permission_granted],
+	['role.permission_revoked', m.console_audit_action_role_permission_revoked],
+	['role.assigned', m.console_audit_action_role_assigned],
+	['role.unassigned', m.console_audit_action_role_unassigned],
+	['media.removed', m.console_audit_action_media_removed],
+	['content.redacted', m.console_audit_action_content_redacted],
+	['content.redaction_replayed', m.console_audit_action_content_redaction_replayed],
+	['redaction_register.initialized', m.console_audit_action_register_initialized],
+	['redaction_register.adopted', m.console_audit_action_register_adopted],
+	['report.case_viewed', m.console_audit_action_report_case_viewed],
+	['report.updated', m.console_audit_action_report_updated],
+	['report.case_file_deleted', m.console_audit_action_report_case_file_deleted]
+]);
+
+const DOMAIN_LABELS: ReadonlyMap<string, Describe> = new Map([
+	['role.*', m.console_audit_domain_role],
+	['content.*', m.console_audit_domain_content],
+	['redaction_register.*', m.console_audit_domain_register],
+	['report.*', m.console_audit_domain_report]
+]);
+
+const TARGET_LABELS: ReadonlyMap<string, Describe> = new Map([
+	['identity', m.console_audit_target_identity],
+	['role', m.console_audit_target_role],
+	['media', m.console_audit_target_media],
+	['redaction', m.console_audit_target_redaction],
+	['redaction_register', m.console_audit_target_register],
+	['report_case', m.console_audit_target_report_case],
+	['article', m.console_audit_target_article],
+	['profile', m.console_audit_target_profile]
+]);
+
+const FILTERABLE_TARGETS = [
+	'identity',
+	'role',
+	'media',
+	'redaction',
+	'redaction_register',
+	'report_case'
+];
+
+export interface FilterOption {
+	value: string;
+	label: string;
+}
+
+export function describeAuditAction(action: string): string {
+	return ACTION_LABELS.get(action)?.() ?? action;
+}
+
+export function isKnownAuditAction(action: string): boolean {
+	return ACTION_LABELS.has(action);
+}
+
+export function describeTargetType(type: string): string {
+	return TARGET_LABELS.get(type)?.() ?? type;
+}
+
+function withCurrentValue(options: FilterOption[], current: string): FilterOption[] {
+	if (current === '' || options.some(({ value }) => value === current)) return options;
+	return [...options, { value: current, label: current }];
+}
+
+export function listActionOptions(current: string): FilterOption[] {
+	const options = [...DOMAIN_LABELS, ...ACTION_LABELS].map(([value, describe]) => ({
+		value,
+		label: describe()
+	}));
+	return withCurrentValue(
+		[{ value: '', label: m.console_audit_action_any() }, ...options],
+		current
+	);
+}
+
+export function listTargetOptions(current: string): FilterOption[] {
+	const options = FILTERABLE_TARGETS.map((value) => ({ value, label: describeTargetType(value) }));
+	return withCurrentValue(
+		[{ value: '', label: m.console_audit_target_any() }, ...options],
+		current
+	);
+}
