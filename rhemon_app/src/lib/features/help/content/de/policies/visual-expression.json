@@ -315,7 +315,7 @@
 					{
 						"content": [
 							{
-								"text": "Artikel können derzeit aus Text mit Überschriften und Listen, Bildern, Faktenkästen, Rechtecken, Ellipsen, Zeichnungen und Gruppen dieser Elemente bestehen. Rhemon Studio kann Faktenkästen bisher nur anzeigen; bearbeiten kannst du sie im einfachen Editor. Tabellen, Diagramme und Formeln gibt es noch nicht als eigene Elemente; sie sind in Entwicklung. Die folgenden Hinweise gelten unabhängig davon, wie ein Diagramm oder eine Tabelle entstanden ist, zum Beispiel als hochgeladenes Bild.",
+								"text": "Artikel können derzeit aus Text mit Überschriften und Listen, Bildern, Kurzfakten, Rechtecken, Ellipsen, Zeichnungen und Gruppen dieser Elemente bestehen. Rhemon Studio kann Kurzfakten bisher nur anzeigen; bearbeiten kannst du sie im einfachen Editor. Tabellen, Diagramme und Formeln gibt es noch nicht als eigene Elemente; sie sind in Entwicklung. Die folgenden Hinweise gelten unabhängig davon, wie ein Diagramm oder eine Tabelle entstanden ist, zum Beispiel als hochgeladenes Bild.",
 								"type": "text"
 							}
 						],
@@ -1235,7 +1235,7 @@
 							{
 								"content": [
 									{
-										"text": "ein Faktenkasten neben einem großen Porträt;",
+										"text": "Kurzfakten neben einem großen Porträt;",
 										"type": "text"
 									}
 								],

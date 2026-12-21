@@ -762,7 +762,7 @@
 							{
 								"content": [
 									{
-										"text": "Zahlen in einem Diagramm, einer Tabelle oder einem Faktenkasten, genau wie Zahlen im Text;",
+										"text": "Zahlen in einem Diagramm, einer Tabelle oder den Kurzfakten, genau wie Zahlen im Text;",
 										"type": "text"
 									}
 								],
@@ -1051,7 +1051,7 @@
 							{
 								"content": [
 									{
-										"text": "Belege können im Fließtext, in Bildunterschriften und in Faktenkästen stehen.",
+										"text": "Belege können im Fließtext, in Bildunterschriften und in Kurzfakten stehen.",
 										"type": "text"
 									}
 								],

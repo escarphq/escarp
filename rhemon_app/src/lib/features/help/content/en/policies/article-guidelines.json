@@ -965,7 +965,7 @@
 							{
 								"content": [
 									{
-										"text": "Use lists for real lists and a fact box for key facts such as dates, places or names. A fact box repeats or complements the text; it is no place for disputed claims.",
+										"text": "Use lists for real lists and key facts for core details such as dates, places or names. Key facts repeat or complement the text; they are no place for disputed claims.",
 										"type": "text"
 									}
 								],

@@ -965,7 +965,7 @@
 							{
 								"content": [
 									{
-										"text": "Nutze Listen für echte Listen und einen Faktenkasten für Kerndaten wie Daten, Orte oder Namen. Ein Faktenkasten wiederholt oder ergänzt den Text; für umstrittene Aussagen ist er nicht der richtige Ort.",
+										"text": "Nutze Listen für echte Listen und Kurzfakten für Kerndaten wie Daten, Orte oder Namen. Kurzfakten wiederholen oder ergänzen den Text; für umstrittene Aussagen sind sie nicht der richtige Ort.",
 										"type": "text"
 									}
 								],

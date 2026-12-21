@@ -136,7 +136,7 @@
 							{
 								"content": [
 									{
-										"text": "fill in key facts, the entries of a fact box,",
+										"text": "fill in key facts, for example dates, places or names,",
 										"type": "text"
 									}
 								],
@@ -466,7 +466,7 @@
 							{
 								"content": [
 									{
-										"text": "Edit sources and fact boxes:",
+										"text": "Edit sources and key facts:",
 										"type": "text",
 										"marks": [
 											{

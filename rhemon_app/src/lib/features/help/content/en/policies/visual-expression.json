@@ -315,7 +315,7 @@
 					{
 						"content": [
 							{
-								"text": "Articles can currently consist of text with headings and lists, images, fact boxes, rectangles, ellipses, drawings and groups of these elements. Rhemon Studio can only display fact boxes so far; you edit them in the simple editor. Tables, charts and formulas do not exist as elements of their own yet; they are in development. The advice below applies however a chart or table was made, for example as an uploaded image.",
+								"text": "Articles can currently consist of text with headings and lists, images, key facts, rectangles, ellipses, drawings and groups of these elements. Rhemon Studio can only display key facts so far; you edit them in the simple editor. Tables, charts and formulas do not exist as elements of their own yet; they are in development. The advice below applies however a chart or table was made, for example as an uploaded image.",
 								"type": "text"
 							}
 						],
@@ -1235,7 +1235,7 @@
 							{
 								"content": [
 									{
-										"text": "a fact box placed beside a large portrait;",
+										"text": "key facts placed beside a large portrait;",
 										"type": "text"
 									}
 								],

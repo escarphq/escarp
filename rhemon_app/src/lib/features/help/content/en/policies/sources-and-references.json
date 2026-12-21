@@ -762,7 +762,7 @@
 							{
 								"content": [
 									{
-										"text": "numbers shown in a chart, a table or a fact box, just like numbers in the text;",
+										"text": "numbers shown in a chart, a table or the key facts, just like numbers in the text;",
 										"type": "text"
 									}
 								],
@@ -1051,7 +1051,7 @@
 							{
 								"content": [
 									{
-										"text": "Citations can stand in running text, in captions and in fact boxes.",
+										"text": "Citations can stand in running text, in captions and in key facts.",
 										"type": "text"
 									}
 								],

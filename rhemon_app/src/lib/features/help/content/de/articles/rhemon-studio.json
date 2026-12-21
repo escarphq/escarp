@@ -136,7 +136,7 @@
 							{
 								"content": [
 									{
-										"text": "Kurzfakten ausfüllen, also die Einträge eines Faktenkastens,",
+										"text": "Kurzfakten ausfüllen, zum Beispiel Daten, Orte oder Namen,",
 										"type": "text"
 									}
 								],
@@ -466,7 +466,7 @@
 							{
 								"content": [
 									{
-										"text": "Quellen und Faktenkästen bearbeiten:",
+										"text": "Quellen und Kurzfakten bearbeiten:",
 										"type": "text",
 										"marks": [
 											{
