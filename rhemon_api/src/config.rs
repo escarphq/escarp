@@ -73,8 +73,16 @@ const DEFAULT_REDACTION_REGISTER_S3_REGION: &str = "us-east-1";
 const DEFAULT_REDACTION_REGISTER_RETENTION_DAYS: u64 = 30;
 const MIN_REDACTION_REGISTER_RETENTION_DAYS: u64 = 30;
 const REDACTION_REGISTER_VARIABLE_PREFIX: &str = "RHEMON_REDACTION_REGISTER_";
+const DEFAULT_MAIL_FILE_DIRECTORY: &str = "mail-outbox";
+const DEFAULT_MAIL_FILE_SENDER: &str = "Rhemon <noreply@localhost>";
 const VARIABLE_PREFIX: &str = "RHEMON_";
 const FORMER_VARIABLE_PREFIX: &str = "ESCARP_";
+const DATABASE_URL_VARIABLE: &str = "DATABASE_URL";
+const VARIABLES_REJECTED_WHEN_BLANK: [&str; 3] = [
+    "RHEMON_PUBLIC_APP_URL",
+    "RHEMON_DATABASE_RUNTIME_ROLE",
+    "RHEMON_OPENSEARCH_CA_CERTIFICATE_FILE",
+];
 const DEFAULT_OPENSEARCH_INDEX_PREFIX: &str = "rhemon";
 const MAX_OPENSEARCH_INDEX_PREFIX_LENGTH: usize = 50;
 const SECONDS_PER_HOUR: u64 = 3600;
@@ -398,6 +406,8 @@ pub enum ConfigError {
         .0.join(", ")
     )]
     RenamedVariables(Vec<String>),
+    #[error("the value of the environment variable {0} is not valid UTF-8")]
+    UndecodableValue(String),
     #[error(
         "{0} must be set unless RHEMON_PUBLIC_APP_URL is an http URL on localhost or a \
          loopback, private or link-local address"
@@ -408,10 +418,16 @@ pub enum ConfigError {
 impl Config {
     pub fn from_env() -> Result<Self, ConfigError> {
         reject_renamed_variables(env::vars_os().map(|(name, _)| name))?;
+        reject_undecodable_values(env::vars_os())?;
         Self::from_lookup(|name| env::var(name).ok())
     }
 
     fn from_lookup(lookup: impl Fn(&str) -> Option<String>) -> Result<Self, ConfigError> {
+        let lookup = |name: &str| {
+            lookup(name).filter(|value| {
+                !value.trim().is_empty() || VARIABLES_REJECTED_WHEN_BLANK.contains(&name)
+            })
+        };
         let email_verification = EmailVerificationConfig::from_lookup(&lookup)?;
         let local_development = is_local_development_url(&email_verification.public_app_url);
         let config = Self {
@@ -484,6 +500,19 @@ fn reject_renamed_variables(names: impl Iterator<Item = OsString>) -> Result<(),
     }
     renamed.sort_unstable();
     Err(ConfigError::RenamedVariables(renamed))
+}
+
+fn reject_undecodable_values(
+    variables: impl Iterator<Item = (OsString, OsString)>,
+) -> Result<(), ConfigError> {
+    for (name, value) in variables {
+        let name = name.to_string_lossy();
+        let is_setting = name.starts_with(VARIABLE_PREFIX) || name == DATABASE_URL_VARIABLE;
+        if is_setting && value.to_str().is_none() {
+            return Err(ConfigError::UndecodableValue(name.into_owned()));
+        }
+    }
+    Ok(())
 }
 
 fn is_local_development_url(url: &str) -> bool {
@@ -608,8 +637,7 @@ fn parse_public_app_url(value: &str) -> Result<String, ConfigError> {
 
 impl ReportConfig {
     fn from_lookup(lookup: &impl Fn(&str) -> Option<String>) -> Result<Self, ConfigError> {
-        let present = |name: &str| lookup(name).filter(|value| !value.trim().is_empty());
-        let email = present("RHEMON_REPORT_EMAIL")
+        let email = lookup("RHEMON_REPORT_EMAIL")
             .map(|value| {
                 EmailAddress::parse(&value).map_err(|error| ConfigError::InvalidValue {
                     name: "RHEMON_REPORT_EMAIL",
@@ -617,10 +645,10 @@ impl ReportConfig {
                 })
             })
             .transpose()?;
-        let url = present("RHEMON_REPORT_URL")
+        let url = lookup("RHEMON_REPORT_URL")
             .map(|value| parse_report_url(value.trim()))
             .transpose()?;
-        let encryption_key = present("RHEMON_REPORT_ENCRYPTION_KEY")
+        let encryption_key = lookup("RHEMON_REPORT_ENCRYPTION_KEY")
             .map(|value| {
                 ReportEncryptionKey::from_hex(value.trim()).map_err(|error| {
                     ConfigError::InvalidValue {
@@ -688,7 +716,7 @@ impl MailConfig {
             None | Some("none") => MailTransportConfig::Disabled,
             Some("file") => MailTransportConfig::File {
                 directory: lookup("RHEMON_MAIL_FILE_DIRECTORY")
-                    .ok_or(ConfigError::MissingValue("RHEMON_MAIL_FILE_DIRECTORY"))?
+                    .unwrap_or_else(|| DEFAULT_MAIL_FILE_DIRECTORY.to_owned())
                     .into(),
             },
             Some("smtp") => MailTransportConfig::Smtp {
@@ -702,10 +730,14 @@ impl MailConfig {
                 });
             }
         };
-        let sender = lookup("RHEMON_MAIL_FROM");
-        if sender.is_none() && !matches!(transport, MailTransportConfig::Disabled) {
-            return Err(ConfigError::MissingValue("RHEMON_MAIL_FROM"));
-        }
+        let sender = match (lookup("RHEMON_MAIL_FROM"), &transport) {
+            (Some(sender), _) => Some(sender),
+            (None, MailTransportConfig::Disabled) => None,
+            (None, MailTransportConfig::File { .. }) => Some(DEFAULT_MAIL_FILE_SENDER.to_owned()),
+            (None, MailTransportConfig::Smtp { .. }) => {
+                return Err(ConfigError::MissingValue("RHEMON_MAIL_FROM"));
+            }
+        };
         Ok(Self { transport, sender })
     }
 }
@@ -1112,7 +1144,6 @@ fn require_http_endpoint(name: &'static str, endpoint: &str) -> Result<(), Confi
 
 impl RedactionRegisterConfig {
     fn from_lookup(lookup: &impl Fn(&str) -> Option<String>) -> Result<Option<Self>, ConfigError> {
-        let lookup = &|name: &str| lookup(name).filter(|value| !value.trim().is_empty());
         let retention_days = parse_or_default(
             lookup,
             "RHEMON_REDACTION_REGISTER_RETENTION_DAYS",
@@ -1134,7 +1165,6 @@ impl RedactionRegisterConfig {
             }
             Some("local") => RedactionRegisterLocation::Local {
                 directory: lookup("RHEMON_REDACTION_REGISTER_LOCAL_DIRECTORY")
-                    .filter(|directory| !directory.is_empty())
                     .ok_or(ConfigError::MissingValue(
                         "RHEMON_REDACTION_REGISTER_LOCAL_DIRECTORY",
                     ))?
@@ -1313,10 +1343,20 @@ impl OpenSearchConfig {
                 ),
             });
         }
+        let ca_certificate = lookup("RHEMON_OPENSEARCH_CA_CERTIFICATE_FILE");
+        if ca_certificate
+            .as_ref()
+            .is_some_and(|path| path.trim().is_empty())
+        {
+            return Err(ConfigError::InvalidValue {
+                name: "RHEMON_OPENSEARCH_CA_CERTIFICATE_FILE",
+                reason: "must not be empty".to_owned(),
+            });
+        }
         Ok(Self {
             url,
             credentials,
-            ca_certificate: lookup("RHEMON_OPENSEARCH_CA_CERTIFICATE_FILE").map(PathBuf::from),
+            ca_certificate: ca_certificate.map(PathBuf::from),
             index_prefix,
         })
     }
@@ -1389,7 +1429,8 @@ impl DatabaseConfig {
         lookup: &impl Fn(&str) -> Option<String>,
         local_development: bool,
     ) -> Result<Self, ConfigError> {
-        let url = lookup("DATABASE_URL").ok_or(ConfigError::MissingValue("DATABASE_URL"))?;
+        let url = lookup(DATABASE_URL_VARIABLE)
+            .ok_or(ConfigError::MissingValue(DATABASE_URL_VARIABLE))?;
         let migration_url = match lookup("RHEMON_MIGRATION_DATABASE_URL") {
             Some(migration_url) => Some(migration_url),
             None if local_development => Some(url.clone()),
@@ -1461,7 +1502,8 @@ fn require_positive(name: &'static str, value: u64) -> Result<(), ConfigError> {
 
 #[cfg(test)]
 mod tests {
-    use std::collections::HashMap;
+    use std::cell::RefCell;
+    use std::collections::{BTreeSet, HashMap};
 
     use super::*;
 
@@ -1553,6 +1595,94 @@ mod tests {
             config.registration.reservation_period,
             Duration::from_secs(24 * 3600)
         );
+    }
+
+    #[test]
+    fn treats_blank_optional_variables_as_unset() {
+        let requested = RefCell::new(BTreeSet::new());
+        Config::from_lookup(|name| {
+            requested.borrow_mut().insert(name.to_owned());
+            (name == DATABASE_URL.0).then(|| DATABASE_URL.1.to_owned())
+        })
+        .unwrap();
+        let requested = requested.into_inner();
+        assert!(requested.contains("RHEMON_DATABASE_MAX_CONNECTIONS"));
+
+        for blank in ["", " ", "\t\n"] {
+            let config = Config::from_lookup(|name| {
+                if name == DATABASE_URL.0 {
+                    return Some(DATABASE_URL.1.to_owned());
+                }
+                (requested.contains(name) && !VARIABLES_REJECTED_WHEN_BLANK.contains(&name))
+                    .then(|| blank.to_owned())
+            })
+            .unwrap();
+            let unset = config_from(&[DATABASE_URL]).unwrap();
+
+            assert_eq!(config.bind_address, unset.bind_address);
+            assert_eq!(config.log_format, unset.log_format);
+            assert_eq!(config.trusted_proxies, unset.trusted_proxies);
+            assert_eq!(
+                config.database.max_connections,
+                unset.database.max_connections
+            );
+            assert_eq!(config.database.migration_url, unset.database.migration_url);
+            assert!(config.database.run_migrations);
+            assert_eq!(config.registration, unset.registration);
+            assert_eq!(config.email_verification, unset.email_verification);
+            assert_eq!(config.sessions, unset.sessions);
+            assert_eq!(config.articles, unset.articles);
+            assert_eq!(config.drafts, unset.drafts);
+            assert_eq!(config.media, unset.media);
+            assert!(matches!(
+                config.media_storage,
+                MediaStorageConfig::Local { ref directory }
+                    if directory == &PathBuf::from("data/media")
+            ));
+            assert!(matches!(config.search, SearchConfig::Disabled));
+            assert!(matches!(
+                config.mail.transport,
+                MailTransportConfig::Disabled
+            ));
+            assert!(config.redaction_register.is_none());
+        }
+    }
+
+    #[test]
+    fn rejects_blank_values_that_would_weaken_an_installation() {
+        for name in VARIABLES_REJECTED_WHEN_BLANK {
+            for blank in ["", "  "] {
+                let result = config_from(&[
+                    DATABASE_URL,
+                    ("RHEMON_SEARCH_PROVIDER", "opensearch"),
+                    ("RHEMON_OPENSEARCH_URL", "https://opensearch.example"),
+                    (name, blank),
+                ]);
+
+                assert_eq!(invalid_variable_name(result), name);
+            }
+        }
+    }
+
+    #[test]
+    fn rejects_values_that_are_not_valid_utf_8() {
+        let variables = |name: &str| [(OsString::from(name), undecodable_value())].into_iter();
+
+        for name in ["RHEMON_MEDIA_STORAGE", "DATABASE_URL"] {
+            let error = reject_undecodable_values(variables(name)).unwrap_err();
+            assert!(matches!(error, ConfigError::UndecodableValue(ref found) if found == name));
+        }
+        assert!(reject_undecodable_values(variables("UNRELATED")).is_ok());
+    }
+
+    #[cfg(unix)]
+    fn undecodable_value() -> OsString {
+        std::os::unix::ffi::OsStringExt::from_vec(vec![0xff])
+    }
+
+    #[cfg(windows)]
+    fn undecodable_value() -> OsString {
+        std::os::windows::ffi::OsStringExt::from_wide(&[0xd800])
     }
 
     #[test]
@@ -1654,12 +1784,12 @@ mod tests {
 
     #[test]
     fn requires_database_url() {
-        let result = config_from(&[]);
-
-        assert!(matches!(
-            result,
-            Err(ConfigError::MissingValue("DATABASE_URL"))
-        ));
+        for variables in [&[][..], &[("DATABASE_URL", "")], &[("DATABASE_URL", " ")]] {
+            assert!(matches!(
+                config_from(variables),
+                Err(ConfigError::MissingValue("DATABASE_URL"))
+            ));
+        }
     }
 
     #[test]
@@ -1742,23 +1872,27 @@ mod tests {
     #[test]
     fn requires_transport_settings_when_mail_is_enabled() {
         let cases = [
-            (
-                vec![("RHEMON_MAIL_TRANSPORT", "file")],
-                "RHEMON_MAIL_FILE_DIRECTORY",
-            ),
             (vec![("RHEMON_MAIL_TRANSPORT", "smtp")], "RHEMON_SMTP_URL"),
             (
+                vec![("RHEMON_MAIL_TRANSPORT", "smtp"), ("RHEMON_SMTP_URL", " ")],
+                "RHEMON_SMTP_URL",
+            ),
+            (
                 vec![
-                    ("RHEMON_MAIL_TRANSPORT", "file"),
-                    ("RHEMON_MAIL_FILE_DIRECTORY", "mail"),
+                    ("RHEMON_MAIL_TRANSPORT", "smtp"),
+                    ("RHEMON_SMTP_URL", "smtps://mail.example"),
+                    ("RHEMON_MAIL_FROM", ""),
                 ],
                 "RHEMON_MAIL_FROM",
             ),
             (
+                vec![("RHEMON_MAIL_TRANSPORT", "file")],
+                "RHEMON_EMAIL_VERIFICATION_HASH_KEY",
+            ),
+            (
                 vec![
                     ("RHEMON_MAIL_TRANSPORT", "file"),
-                    ("RHEMON_MAIL_FILE_DIRECTORY", "mail"),
-                    ("RHEMON_MAIL_FROM", "noreply@rhemon.example"),
+                    ("RHEMON_EMAIL_VERIFICATION_HASH_KEY", ""),
                 ],
                 "RHEMON_EMAIL_VERIFICATION_HASH_KEY",
             ),
@@ -1774,6 +1908,34 @@ mod tests {
                 "{missing}"
             );
         }
+    }
+
+    #[test]
+    fn defaults_the_directory_and_sender_of_the_file_transport() {
+        for blank in [None, Some(""), Some("  ")] {
+            let mut variables = vec![
+                DATABASE_URL,
+                ("RHEMON_MAIL_TRANSPORT", "file"),
+                ("RHEMON_EMAIL_VERIFICATION_HASH_KEY", RECIPIENT_HASH_KEY),
+            ];
+            if let Some(blank) = blank {
+                variables.push(("RHEMON_MAIL_FILE_DIRECTORY", blank));
+                variables.push(("RHEMON_MAIL_FROM", blank));
+            }
+            let mail = config_from(&variables).unwrap().mail;
+
+            assert!(matches!(
+                mail.transport,
+                MailTransportConfig::File { ref directory }
+                    if directory == &PathBuf::from("mail-outbox")
+            ));
+            assert_eq!(mail.sender.as_deref(), Some("Rhemon <noreply@localhost>"));
+        }
+        assert!(
+            DEFAULT_MAIL_FILE_SENDER
+                .parse::<lettre::message::Mailbox>()
+                .is_ok()
+        );
     }
 
     #[test]
@@ -2038,17 +2200,50 @@ mod tests {
     }
 
     #[test]
-    fn requires_credentials_for_s3_media_storage() {
-        let result = config_from(&[
+    fn requires_a_bucket_and_credentials_for_s3_media_storage() {
+        const REQUIRED: [(&str, &str); 3] = [
+            ("RHEMON_MEDIA_S3_BUCKET", "rhemon-media"),
+            ("RHEMON_MEDIA_S3_ACCESS_KEY_ID", "access"),
+            ("RHEMON_MEDIA_S3_SECRET_ACCESS_KEY", "secret"),
+        ];
+
+        for (missing, _) in REQUIRED {
+            for replacement in [None, Some(""), Some("  ")] {
+                let mut variables = vec![DATABASE_URL, ("RHEMON_MEDIA_STORAGE", "s3")];
+                variables.extend(REQUIRED.into_iter().filter(|(name, _)| *name != missing));
+                variables.extend(replacement.map(|value| (missing, value)));
+
+                assert!(
+                    matches!(
+                        config_from(&variables),
+                        Err(ConfigError::MissingValue(name)) if name == missing
+                    ),
+                    "{missing} {replacement:?}"
+                );
+            }
+        }
+    }
+
+    #[test]
+    fn defaults_blank_optional_s3_media_settings() {
+        let config = config_from(&[
             DATABASE_URL,
             ("RHEMON_MEDIA_STORAGE", "s3"),
             ("RHEMON_MEDIA_S3_BUCKET", "rhemon-media"),
-        ]);
+            ("RHEMON_MEDIA_S3_REGION", ""),
+            ("RHEMON_MEDIA_S3_ENDPOINT", " "),
+            ("RHEMON_MEDIA_S3_ACCESS_KEY_ID", "access"),
+            ("RHEMON_MEDIA_S3_SECRET_ACCESS_KEY", "secret"),
+            ("RHEMON_MEDIA_S3_VIRTUAL_HOSTED_STYLE", ""),
+        ])
+        .unwrap();
 
-        assert!(matches!(
-            result,
-            Err(ConfigError::MissingValue("RHEMON_MEDIA_S3_ACCESS_KEY_ID"))
-        ));
+        let MediaStorageConfig::S3(storage) = config.media_storage else {
+            panic!("expected S3 storage");
+        };
+        assert_eq!(storage.region, DEFAULT_MEDIA_S3_REGION);
+        assert!(storage.endpoint.is_none());
+        assert!(!storage.virtual_hosted_style);
     }
 
     #[test]
@@ -2106,6 +2301,34 @@ mod tests {
     }
 
     #[test]
+    fn treats_blank_opensearch_settings_as_unset() {
+        let blank_url = config_from(&[
+            DATABASE_URL,
+            ("RHEMON_SEARCH_PROVIDER", "opensearch"),
+            ("RHEMON_OPENSEARCH_URL", " "),
+        ]);
+        assert!(matches!(
+            blank_url,
+            Err(ConfigError::MissingValue("RHEMON_OPENSEARCH_URL"))
+        ));
+
+        let config = config_from(&[
+            DATABASE_URL,
+            ("RHEMON_SEARCH_PROVIDER", "opensearch"),
+            ("RHEMON_OPENSEARCH_URL", "http://opensearch:9200"),
+            ("RHEMON_OPENSEARCH_USERNAME", ""),
+            ("RHEMON_OPENSEARCH_PASSWORD", ""),
+            ("RHEMON_OPENSEARCH_INDEX_PREFIX", " "),
+        ])
+        .unwrap();
+        let SearchConfig::OpenSearch(search) = config.search else {
+            panic!("expected OpenSearch");
+        };
+        assert!(search.credentials.is_none());
+        assert_eq!(search.index_prefix, DEFAULT_OPENSEARCH_INDEX_PREFIX);
+    }
+
+    #[test]
     fn rejects_invalid_opensearch_settings() {
         let complete = [
             DATABASE_URL,
@@ -2121,7 +2344,6 @@ mod tests {
             ("RHEMON_OPENSEARCH_URL", "https://example.org/?pretty"),
             ("RHEMON_OPENSEARCH_USERNAME", "rhemon"),
             ("RHEMON_OPENSEARCH_PASSWORD", "secret"),
-            ("RHEMON_OPENSEARCH_INDEX_PREFIX", ""),
             ("RHEMON_OPENSEARCH_INDEX_PREFIX", "-rhemon"),
             ("RHEMON_OPENSEARCH_INDEX_PREFIX", "Rhemon"),
             ("RHEMON_OPENSEARCH_INDEX_PREFIX", "rhemon*"),
