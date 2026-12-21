@@ -618,7 +618,7 @@
 					{
 						"content": [
 							{
-								"text": "Die Versionsgeschichte bleibt vollständig und nachvollziehbar. Normale Autorinnen und Autoren können historische Inhalte nicht löschen. Befugte Mitarbeitende können Medien entfernen; der Artikel zeigt dann einen Platzhalter „Bild entfernt“.",
+								"text": "Die Versionsgeschichte bleibt vollständig und nachvollziehbar. Normale Autorinnen und Autoren können historische Inhalte nicht löschen. Nur befugte Mitarbeitende können Inhalte aus früheren Versionen entfernen, wie unten unter Moderation beschrieben.",
 								"type": "text"
 							}
 						],
@@ -891,7 +891,7 @@
 					{
 						"content": [
 							{
-								"text": "Moderatorinnen und Moderatoren handeln mit Berechtigungen, die über Rollen vergeben werden, und Abzeichen vergeben nie Berechtigungen. Jede privilegierte Aktion wird in einem Audit-Protokoll festgehalten. Dieses Protokoll ist nicht öffentlich: Nur wer eine eigene Berechtigung besitzt, kann es lesen. Öffentlich sehen Lesende die Versions-, Sprach-, Adress- und Übersetzungsgeschichte jedes Artikels und einen Platzhalter „Bild entfernt“, wo Medien entfernt wurden. Moderatorinnen und Moderatoren greifen bei konkreten Problemen ein: bei Inhalten, die irreführend, respektlos, unlesbar, manipulativ oder rechtswidrig sind. Geschmack ist nie ein Grund.",
+								"text": "Moderatorinnen und Moderatoren handeln mit Berechtigungen, die über Rollen vergeben werden, und Abzeichen vergeben nie Berechtigungen. Jede privilegierte Aktion wird in einem Audit-Protokoll festgehalten. Dieses Protokoll ist nicht öffentlich: Nur wer eine eigene Berechtigung besitzt, kann es lesen. Öffentlich sehen Lesende die Versions-, Sprach-, Adress- und Übersetzungsgeschichte jedes Artikels und einen Platzhalter wie „Inhalt entfernt“, wo Inhalte entfernt wurden. Moderatorinnen und Moderatoren greifen bei konkreten Problemen ein: bei Inhalten, die irreführend, respektlos, unlesbar, manipulativ oder rechtswidrig sind. Geschmack ist nie ein Grund.",
 								"type": "text"
 							}
 						],
@@ -959,7 +959,7 @@
 										]
 									},
 									{
-										"text": " Befugte Mitarbeitende können Medien entfernen, mit den Gründen Urheberrecht, illegal, Datenschutz oder sonstiges. Die Entfernung wird protokolliert und hinterlässt einen Platzhalter.",
+										"text": " Befugte Mitarbeitende können Medien entfernen, mit den Gründen Urheberrecht, illegal, Datenschutz oder sonstiges. In rechtlichen Fällen und zum Schutz von Personen, etwa bei offengelegten privaten Daten oder verletzten Urheberrechten, können sie außerdem Textpassagen, Überschriften, Quellen, Bearbeitungszusammenfassungen und Adressen aus der aktuellen und aus früheren Versionen entfernen. Jede Entfernung wird protokolliert und hinterlässt einen Platzhalter.",
 										"type": "text"
 									}
 								],
@@ -968,6 +968,16 @@
 						],
 						"ordered": true,
 						"type": "list"
+					},
+					{
+						"content": [
+							{
+								"text": "Eine Entfernung ist endgültig. Sie lässt sich nicht rückgängig machen, beim Wiederherstellen einer früheren Version bleiben die entfernten Teile entfernt, und aus Sicherungen kehren sie nicht zurück. Der Rest der Version bleibt, wie er war, mit Autorin oder Autor und Datum, und die Versionsgeschichte kennzeichnet sie mit „Teile dieser Version wurden entfernt.“ Lesende sehen nicht, warum Inhalte entfernt wurden.",
+								"type": "text"
+							}
+						],
+						"id": "01a296ae-bbd0-7635-8135-ccf1c83cad89",
+						"type": "paragraph"
 					}
 				],
 				"type": "text"

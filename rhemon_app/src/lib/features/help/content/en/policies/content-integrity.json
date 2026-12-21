@@ -618,7 +618,7 @@
 					{
 						"content": [
 							{
-								"text": "The version history stays complete and traceable. Normal authors cannot delete historical content. Authorised staff can remove media; the article then shows an \"Image removed\" placeholder.",
+								"text": "The version history stays complete and traceable. Normal authors cannot delete historical content. Only authorised staff can remove content from earlier versions, as described under Moderation below.",
 								"type": "text"
 							}
 						],
@@ -891,7 +891,7 @@
 					{
 						"content": [
 							{
-								"text": "Moderators act under permissions granted through roles, and badges never grant permissions. Every privileged action is recorded in an audit log. That log is not public: only holders of a dedicated permission can read it. What readers see publicly is the version, language, address and translation history of every article, and an \"Image removed\" placeholder where media was removed. Moderators step in for concrete problems: content that is misleading, disrespectful, unreadable, manipulative or unlawful. Taste is never a reason.",
+								"text": "Moderators act under permissions granted through roles, and badges never grant permissions. Every privileged action is recorded in an audit log. That log is not public: only holders of a dedicated permission can read it. What readers see publicly is the version, language, address and translation history of every article, and a placeholder such as \"Content removed\" wherever content was removed. Moderators step in for concrete problems: content that is misleading, disrespectful, unreadable, manipulative or unlawful. Taste is never a reason.",
 								"type": "text"
 							}
 						],
@@ -959,7 +959,7 @@
 										]
 									},
 									{
-										"text": " Authorised staff can remove media, with the reasons copyright, illegal, privacy or other. The removal is logged and leaves a placeholder.",
+										"text": " Authorised staff can remove media, with the reasons copyright, illegal, privacy or other. In legal and protection cases, such as exposed private data or infringed copyright, they can also remove passages of text, headings, sources, edit summaries and addresses from the current and earlier versions. Every removal is logged and leaves a placeholder.",
 										"type": "text"
 									}
 								],
@@ -968,6 +968,16 @@
 						],
 						"ordered": true,
 						"type": "list"
+					},
+					{
+						"content": [
+							{
+								"text": "A removal is permanent. It cannot be undone, restoring an earlier version keeps the removed parts removed, and they do not return from backups. The rest of the version stays as it was, with its author and date, and the history marks it with \"Parts of this version were removed.\" Readers do not see why content was removed.",
+								"type": "text"
+							}
+						],
+						"id": "01a296ae-bbd0-7635-8135-ccf1c83cad89",
+						"type": "paragraph"
 					}
 				],
 				"type": "text"

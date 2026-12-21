@@ -11,7 +11,8 @@
 					"01a29707-fca0-7451-b2e0-5394292598c7",
 					"01a29707-fca0-7451-b2e0-539793214517",
 					"01a29707-fca0-7451-b2e0-539f426cb7c3",
-					"01a29707-fca0-7451-b2e0-53a4508c357c"
+					"01a29707-fca0-7451-b2e0-53a4508c357c",
+					"01a29707-fca0-7451-b2e0-53a98c6c127d"
 				],
 				"type": "article"
 			},
@@ -164,7 +165,7 @@
 			"01a29707-fca0-7451-b2e0-53a56ab580c5": {
 				"content": [
 					{
-						"text": "When there is no form",
+						"text": "When content is removed",
 						"type": "text"
 					}
 				],
@@ -175,11 +176,52 @@
 					{
 						"content": [
 							{
-								"text": "Some installations do not accept reports themselves. The page then shows the operator's email address or a link to the operator's own report form.",
+								"text": "If the operator removes content, a placeholder such as \"Content removed\" takes its place, in the current article and in earlier versions. The removal is permanent.",
 								"type": "text"
 							}
 						],
 						"id": "01a29707-fca0-7451-b2e0-53a7319e46bc",
+						"type": "paragraph"
+					},
+					{
+						"content": [
+							{
+								"text": "If removed content appears again, for example in a translation, a copy or a newly entered profile text, report it again and mention your earlier report.",
+								"type": "text"
+							}
+						],
+						"id": "01a29707-fca0-7451-b2e0-53a81a423c2f",
+						"type": "paragraph"
+					}
+				],
+				"type": "text"
+			},
+			"01a29707-fca0-7451-b2e0-53a98c6c127d": {
+				"children": [
+					"01a29707-fca0-7451-b2e0-53aaac9bf1a0",
+					"01a29707-fca0-7451-b2e0-53ab39f8dd4b"
+				],
+				"type": "section"
+			},
+			"01a29707-fca0-7451-b2e0-53aaac9bf1a0": {
+				"content": [
+					{
+						"text": "When there is no form",
+						"type": "text"
+					}
+				],
+				"type": "heading"
+			},
+			"01a29707-fca0-7451-b2e0-53ab39f8dd4b": {
+				"blocks": [
+					{
+						"content": [
+							{
+								"text": "Some installations do not accept reports themselves. The page then shows the operator's email address or a link to the operator's own report form.",
+								"type": "text"
+							}
+						],
+						"id": "01a29707-fca0-7451-b2e0-53ac272ca1ca",
 						"type": "paragraph"
 					}
 				],
