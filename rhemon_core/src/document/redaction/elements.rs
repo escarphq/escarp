@@ -3,7 +3,8 @@
 use std::collections::BTreeSet;
 
 use crate::document::{
-    Block, BlockKind, Document, Id, Inline, InlineKind, Node, NodeKind, content::contents,
+    Block, BlockKind, Document, Id, Inline, InlineKind, Node, NodeKind,
+    content::{Content, contents},
 };
 
 pub(super) fn citations(inlines: &[Inline]) -> impl Iterator<Item = (Id, &[Id])> {
@@ -152,6 +153,13 @@ impl Document {
     }
 
     pub fn is_fully_removed(&self) -> bool {
+        self.holds_only_removed_elements()
+            && self
+                .node(self.root())
+                .is_none_or(|root| root.style.is_none())
+    }
+
+    pub fn holds_only_removed_elements(&self) -> bool {
         let mut remaining = self.positional_ids();
         remaining.remove(&self.root());
         remaining.is_subset(&self.removed_ids())
@@ -197,15 +205,27 @@ fn collect_removed_block(block: &Block, removed: &mut BTreeSet<Id>) -> bool {
     }
 }
 
-pub(super) fn is_removed(inlines: &[Inline]) -> bool {
-    !inlines.is_empty()
-        && inlines
+pub(super) fn loses_content(id: Id, node: &Node, is_retired: impl Fn(Id) -> bool) -> bool {
+    if is_retired(id) {
+        return true;
+    }
+    let contents = contents(id, node);
+    let is_retired =
+        |content: &Content| is_retired(content.owner) || content.list.is_some_and(&is_retired);
+    contents.iter().any(is_retired)
+        && contents
             .iter()
-            .all(|inline| matches!(inline.kind, InlineKind::Redaction))
+            .all(|content| is_retired(content) || content.inlines.iter().all(is_redaction))
+}
+
+pub(super) fn is_removed(inlines: &[Inline]) -> bool {
+    !inlines.is_empty() && inlines.iter().all(is_redaction)
 }
 
 pub(super) fn holds_redaction(inlines: &[Inline]) -> bool {
-    inlines
-        .iter()
-        .any(|inline| matches!(inline.kind, InlineKind::Redaction))
+    inlines.iter().any(is_redaction)
+}
+
+fn is_redaction(inline: &Inline) -> bool {
+    matches!(inline.kind, InlineKind::Redaction)
 }

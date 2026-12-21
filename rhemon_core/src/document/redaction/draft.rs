@@ -1,16 +1,13 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 
-use std::{
-    collections::{BTreeSet, HashMap, HashSet},
-    mem::discriminant,
-};
+use std::collections::{BTreeSet, HashMap, HashSet};
 
 use serde_json::Value;
 
 use super::{
     IdMapping, RedactError, RedactionTargets,
     apply::{
-        drop_descriptions_of_redacted_connections, drop_locators_of_redacted_sources,
+        clear_connection, drop_locators_of_redacted_sources, find_redacted_connections,
         layout_containers, mark_heading, marker_node, marker_paragraph, redact_cell,
         redaction_inline, remove_connectors, replace_with_marker,
     },
@@ -33,6 +30,7 @@ pub struct DraftRewriteContext<'a> {
     pub head: &'a Document,
     pub retired: &'a BTreeSet<Id>,
     pub mapping: &'a IdMapping,
+    pub retires_root_style: bool,
 }
 
 #[derive(Debug, Clone, PartialEq)]
@@ -56,7 +54,14 @@ pub fn rewrite_draft(
     };
     let (document, step) = rewritten.map_or_else(
         || (context.head.clone(), DraftStep::HeadReplacement),
-        |(document, step)| (adopt_removed_root_style(document, context.head), step),
+        |(document, step)| {
+            let document = if context.retires_root_style {
+                adopt_root_style(document, context.head)
+            } else {
+                document
+            };
+            (document, step)
+        },
     );
     DraftRewrite {
         marker_owners: document.marker_owners(),
@@ -65,14 +70,13 @@ pub fn rewrite_draft(
     }
 }
 
-fn adopt_removed_root_style(draft: Document, head: &Document) -> Document {
-    if !head.is_fully_removed() {
-        return draft;
-    }
-    let head_style = head.node(head.root()).and_then(|root| root.style.clone());
+fn adopt_root_style(draft: Document, head: &Document) -> Document {
     let mut parts = draft.into_parts();
-    if let Some(root) = parts.nodes.get_mut(&parts.root) {
-        root.style = head_style;
+    if let Some(root) = parts.nodes.get_mut(&parts.root)
+        && let Some(head_root) = head.node(head.root())
+    {
+        root.style.clone_from(&head_root.style);
+        root.extra.clone_from(&head_root.extra);
     }
     Document::from_parts(parts)
 }
@@ -196,8 +200,25 @@ fn rewrite_retired_elements(
         }
     }
     drop_locators_of_redacted_sources(parts);
-    drop_descriptions_of_redacted_connections(parts, |id| fresh.contains(&id));
+    rewrite_redacted_connections(parts, head, fresh);
     Ok(())
+}
+
+fn rewrite_redacted_connections(parts: &mut Parts, head: &Document, fresh: &HashSet<Id>) {
+    for id in find_redacted_connections(parts, |id| fresh.contains(&id)) {
+        let Some(node) = parts.nodes.get_mut(&id) else {
+            continue;
+        };
+        clear_connection(node);
+        if let Some(head_node) = head.node(id)
+            && let (NodeKind::Connector(connector), NodeKind::Connector(head_connector)) =
+                (&mut node.kind, &head_node.kind)
+            && connector.end_nodes() == head_connector.end_nodes()
+        {
+            connector.describe_like(head_connector);
+            node.extra.clone_from(&head_node.extra);
+        }
+    }
 }
 
 fn rewrite_retired_nodes(
@@ -220,15 +241,15 @@ fn rewrite_retired_nodes(
         };
         let head_node = head.node(id);
         if let Some(head_node) = head_node
-            && discriminant(&node.kind) == discriminant(&head_node.kind)
+            && node.kind.type_name() == head_node.kind.type_name()
         {
-            if is_content_node(&node.kind)
-                && let Some(node) = parts.nodes.get_mut(&id)
-            {
-                node.kind = head_node.kind.clone();
+            if let Some(node) = parts.nodes.get_mut(&id) {
+                if is_content_node(&node.kind) {
+                    node.kind = head_node.kind.clone();
+                    overwritten.insert(id);
+                }
                 node.style = head_node.style.clone();
                 node.extra = head_node.extra.clone();
-                overwritten.insert(id);
             }
             continue;
         }

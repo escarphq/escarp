@@ -15,6 +15,9 @@ use crate::{
 
 const CONNECTOR: &str = "00000000-0000-7000-8000-000000000f00";
 const OTHER_CONNECTOR: &str = "00000000-0000-7000-8000-000000000f01";
+const TABLE: &str = "00000000-0000-7000-8000-000000000f02";
+const CELL: &str = "00000000-0000-7000-8000-000000000f03";
+const EMPTY_CELL: &str = "00000000-0000-7000-8000-000000000f04";
 const SECRET: &str = "secret relation";
 
 fn connector(from: &str, to: &str) -> Value {
@@ -172,7 +175,12 @@ fn accepts_unknown_connector_fields_only_from_the_base() {
 
 #[test]
 fn connectors_stay_attached_to_markers_without_their_description() {
-    let source = changed(|connector| connector["label"] = json!(SECRET));
+    let source = changed(|connector| {
+        connector["label"] = json!(SECRET);
+        connector["from"]["label"] = json!(SECRET);
+        connector["to"]["label"] = json!(SECRET);
+        connector["stroke"]["label"] = json!(SECRET);
+    });
 
     for end in [FIGURE, FACTS] {
         let outcome = redacted(source.clone(), &[end]);
@@ -191,13 +199,40 @@ fn connectors_stay_attached_to_markers_without_their_description() {
 }
 
 #[test]
-fn connectors_keep_their_description_when_other_elements_are_redacted() {
+fn connectors_lose_their_description_when_an_end_loses_all_its_content() {
+    let table = json!({
+        "type": "table",
+        "columns": [{}, {}],
+        "rows": [{ "cells": [
+            { "id": CELL, "content": text_of("Cell") }, { "id": EMPTY_CELL, "content": [] }
+        ] }]
+    });
+    for (end, element) in [
+        (HISTORY_TEXT, HISTORY_PARAGRAPH),
+        (FACTS, FACT_ENTRY),
+        (TABLE, CELL),
+    ] {
+        let source = with_element(
+            with_element(article(), TABLE, table.clone()),
+            CONNECTOR,
+            connector(end, FIGURE),
+        );
+
+        let outcome = redacted(source, &[element]);
+
+        assert_ne!(outcome.node(end)["type"], "redacted", "{end}");
+        assert_secret_gone(&outcome, SECRET);
+    }
+}
+
+#[test]
+fn connectors_keep_their_description_while_their_ends_hold_content() {
     let outcome = redacted(
-        with_connector(connector(FIGURE, FACTS)),
-        &[SHAPE, FACT_ENTRY],
+        with_connector(connector(FIGURE, INTRO)),
+        &[SHAPE, PARAGRAPH],
     );
 
-    assert_eq!(outcome.node(CONNECTOR), &connector(FIGURE, FACTS));
+    assert_eq!(outcome.node(CONNECTOR), &connector(FIGURE, INTRO));
 }
 
 #[test]
@@ -289,4 +324,26 @@ fn drafts_lose_new_connectors_to_removed_nodes() {
     let json = serialized(&rewrite);
     assert!(!json.contains(CONNECTOR));
     assert!(json.contains(OTHER_CONNECTOR));
+}
+
+#[test]
+fn drafts_take_the_description_of_a_kept_head() {
+    let published = with_connector(connector(HISTORY_TEXT, FACTS));
+    let mut clean = published.clone();
+    clean["nodes"][CONNECTOR]["alt"] = json!("clean relation");
+    let mut unconnected = clean.clone();
+    unconnected["nodes"][CONNECTOR]["to"]["node"] = json!(FIGURE);
+    for target in [HISTORY_TEXT, HISTORY_PARAGRAPH] {
+        let setup = Setup::remapping(clean.clone(), &[target]);
+        let rewrite = setup.rewrite(&published, DraftStep::ElementWise);
+        assert_eq!(rewrite.step, DraftStep::ElementWise);
+        assert_eq!(rewrite.document, setup.head, "{target}");
+
+        let setup = Setup::remapping(unconnected.clone(), &[target]);
+        let rewrite = setup.rewrite(&published, DraftStep::ElementWise);
+        let json = serialized(&rewrite);
+        assert_eq!(rewrite.step, DraftStep::ElementWise);
+        assert!(json.contains(CONNECTOR));
+        assert!(!json.contains("relation"), "{target}");
+    }
 }

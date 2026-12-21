@@ -84,6 +84,10 @@ impl Plan {
             .find(|revision| revision.id == self.head)
     }
 
+    pub(super) fn retired_backgrounds(&self) -> Vec<Uuid> {
+        retired_backgrounds(self.everything, &self.media)
+    }
+
     pub(super) fn retired_json(&self) -> Value {
         Value::Object(
             self.retired
@@ -91,6 +95,17 @@ impl Plan {
                 .map(|id| (id.to_string(), Value::Bool(true)))
                 .collect(),
         )
+    }
+}
+
+pub(super) fn retired_backgrounds<'a>(
+    everything: bool,
+    media: impl IntoIterator<Item = &'a Uuid>,
+) -> Vec<Uuid> {
+    if everything {
+        media.into_iter().copied().collect()
+    } else {
+        Vec::new()
     }
 }
 

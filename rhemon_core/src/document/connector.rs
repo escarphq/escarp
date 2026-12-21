@@ -83,6 +83,20 @@ impl Connector {
         [self.from.node, self.to.node]
     }
 
+    pub(super) fn describe_like(&mut self, other: &Self) {
+        self.alt.clone_from(&other.alt);
+        self.from.extra.clone_from(&other.from.extra);
+        self.to.extra.clone_from(&other.to.extra);
+        self.stroke.extra.clone_from(&other.stroke.extra);
+    }
+
+    pub(super) fn clear_description(&mut self) {
+        self.alt.clear();
+        self.from.extra.clear();
+        self.to.extra.clear();
+        self.stroke.extra.clear();
+    }
+
     pub(super) fn serialize_into<M: SerializeMap>(&self, map: &mut M) -> Result<(), M::Error> {
         map.serialize_entry("from", &self.from)?;
         map.serialize_entry("to", &self.to)?;

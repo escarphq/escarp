@@ -142,7 +142,7 @@ pub(super) fn parse_table(
     let column_count = parse_count(object, "columns", columns.len(), MAX_TABLE_COLUMNS)?;
     let rows = object.array("rows")?;
     let row_count = parse_count(object, "rows", rows.len(), MAX_TABLE_ROWS)?;
-    context.count_content_items(rows.len(), node)?;
+    context.count_content_items(columns.len() + rows.len(), node)?;
     let header_rows = object.optional_integer_in("headerRows", &(0..=row_count))?;
     let header_columns = object.optional_integer_in("headerColumns", &(0..=column_count))?;
     let lines = object.nested("lines")?.map(parse_lines).transpose()?;

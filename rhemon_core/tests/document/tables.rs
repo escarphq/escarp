@@ -3,7 +3,9 @@
 use std::collections::BTreeSet;
 
 use rhemon_core::document::{
-    DraftStep, ErrorCode, PassageRole, RedactionTargets, limits::MAX_TABLE_ROWS, remap_ids,
+    DraftStep, ErrorCode, PassageRole, RedactionTargets,
+    limits::{MAX_CONTENT_ITEMS, MAX_TABLE_ROWS},
+    remap_ids,
 };
 use serde_json::{Value, json};
 
@@ -183,6 +185,26 @@ fn limits_the_size_of_tables() {
 
     let row: &[(u32, u32)] = &[(1, 1); 30];
     assert_rejected(grid(30, &[row; 2_000]), ErrorCode::LimitExceeded);
+}
+
+#[test]
+fn counts_table_columns_as_content_items() {
+    let tables = |count: u32| {
+        (0..count).fold(article(), |document, number| {
+            let table = json!({
+                "type": "table",
+                "columns": vec![json!({}); 100],
+                "rows": [{ "cells": [
+                    { "id": id(0x40_000 + number), "content": [], "colspan": 100 }
+                ] }]
+            });
+            with_element(document, &id(0x30_000 + number), table)
+        })
+    };
+    let largest_count = u32::try_from(MAX_CONTENT_ITEMS / 102).unwrap();
+
+    parse(tables(largest_count - 1));
+    assert_rejected(tables(largest_count + 1), ErrorCode::LimitExceeded);
 }
 
 #[test]

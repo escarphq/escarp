@@ -3,7 +3,7 @@
 use std::collections::BTreeSet;
 
 use rhemon_core::document::{
-    CURRENT_SCHEMA_VERSION, Document, DraftRewrite, DraftRewriteContext, DraftStep, Id, IdMapping,
+    CURRENT_SCHEMA_VERSION, Document, DraftRewrite, DraftRewriteContext, DraftStep, Id,
     ValidationLevel, redaction_fallback_document, rewrite_draft,
 };
 use serde_json::Value;
@@ -15,8 +15,8 @@ use crate::{
     accounts::IdentityId,
     accounts::{find_current_profile_document_bytes, find_current_profile_document_value},
     articles::{
-        UUID_PATTERN, find_head_document, find_head_document_bytes, find_redactions_holding_draft,
-        load_redaction_context,
+        RedactionContext, UUID_PATTERN, find_head_document, find_head_document_bytes,
+        find_redactions_holding_draft, load_redaction_context,
     },
     document_reads::{DocumentReadPermit, DocumentReads, DocumentReadsBusy},
     media::{RetainedMedia, referenced_media, replace_draft_media},
@@ -106,6 +106,7 @@ pub(crate) async fn find_drafts_holding(
     connection: &mut PgConnection,
     drafts: &[DraftId],
     retired: &[Uuid],
+    retired_backgrounds: &[Uuid],
 ) -> Result<Vec<DraftId>, sqlx::Error> {
     if drafts.is_empty() || retired.is_empty() {
         return Ok(Vec::new());
@@ -119,16 +120,21 @@ pub(crate) async fn find_drafts_holding(
         "SELECT document_drafts.id
          FROM document_drafts
          WHERE document_drafts.id = ANY($1)
-           AND EXISTS (
-               SELECT 1
-               FROM regexp_matches(document_drafts.document::text, $3, 'g') AS found (match)
-               WHERE $2::jsonb ? found.match[1]
+           AND (
+               EXISTS (
+                   SELECT 1
+                   FROM regexp_matches(document_drafts.document::text, $3, 'g') AS found (match)
+                   WHERE $2::jsonb ? found.match[1]
+               )
+               OR document_drafts.document -> 'nodes' -> (document_drafts.document ->> 'root')
+                   #>> '{style,background,image,media}' = ANY($4::uuid[]::text[])
            )
          ORDER BY document_drafts.id",
     )
     .bind(drafts)
     .bind(retired_keys)
     .bind(UUID_PATTERN)
+    .bind(retired_backgrounds)
     .fetch_all(connection)
     .await
 }
@@ -418,7 +424,7 @@ pub(crate) async fn heal_stale_draft(
         if permit.is_none() {
             permit = Some(reserve_draft_and_head(connection, reads, draft, subject, kind).await?);
         }
-        let Some((redaction, retired, mapping)) =
+        let Some((redaction, stored)) =
             first_redaction_holding_draft(connection, draft, kind, subject, &redactions).await?
         else {
             break;
@@ -431,8 +437,9 @@ pub(crate) async fn heal_stale_draft(
         };
         let context = DraftRewriteContext {
             head,
-            retired: &retired,
-            mapping: &mapping,
+            retired: &stored.retired,
+            mapping: &stored.mapping,
+            retires_root_style: stored.retires_root_style,
         };
         let rewritten =
             rewrite_draft_row(connection, redaction, subject, draft, &context, *first_step).await?;
@@ -472,19 +479,17 @@ async fn first_redaction_holding_draft(
     kind: DraftKind,
     subject: Uuid,
     redactions: &[Uuid],
-) -> Result<Option<(Uuid, BTreeSet<Id>, IdMapping)>, sqlx::Error> {
+) -> Result<Option<(Uuid, RedactionContext)>, sqlx::Error> {
     let positional = draft_positional_ids(connection, draft, kind).await?;
     for redaction in redactions {
-        let Some((retired, mapping)) =
-            load_redaction_context(connection, *redaction, subject).await?
-        else {
+        let Some(context) = load_redaction_context(connection, *redaction, subject).await? else {
             continue;
         };
         let holds = positional
             .as_ref()
-            .is_none_or(|positional| !positional.is_disjoint(&retired));
+            .is_none_or(|positional| !positional.is_disjoint(&context.retired));
         if holds {
-            return Ok(Some((*redaction, retired, mapping)));
+            return Ok(Some((*redaction, context)));
         }
     }
     Ok(None)

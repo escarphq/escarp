@@ -34,7 +34,9 @@ use crate::{
     redactions::{
         errors::RedactionError,
         models::{ElementSelection, MAX_MAPPING_PAIRS, OpenCopies},
-        plan::{element_digests, find_related_identifiers, hex, map_redact_error},
+        plan::{
+            element_digests, find_related_identifiers, hex, map_redact_error, retired_backgrounds,
+        },
         repository as redaction_repository,
     },
 };
@@ -307,7 +309,13 @@ async fn preview(
     let is_document_redacted = plan.loaded.take().is_some();
     let drafts = find_drafts_of_profile(&mut transaction, identity, false).await?;
     let retired: Vec<Uuid> = plan.retired.iter().map(|id| id.as_uuid()).collect();
-    let holding = find_drafts_holding(&mut transaction, &drafts, &retired).await?;
+    let holding = find_drafts_holding(
+        &mut transaction,
+        &drafts,
+        &retired,
+        &retired_backgrounds(plan.everything, &plan.media),
+    )
+    .await?;
     let unparseable = count_unparseable_drafts(&mut transaction, reads, &holding).await?;
     let open_copies = find_open_copies(&mut transaction, identity, &retired_json(&plan)).await?;
     transaction.commit().await?;
@@ -373,7 +381,13 @@ async fn execute(
         return Err(RedactionError::Changed);
     }
     let retired_uuids: Vec<Uuid> = plan.retired.iter().map(|id| id.as_uuid()).collect();
-    let holding = find_drafts_holding(&mut transaction, &drafts, &retired_uuids).await?;
+    let holding = find_drafts_holding(
+        &mut transaction,
+        &drafts,
+        &retired_uuids,
+        &retired_backgrounds(plan.everything, &plan.media),
+    )
+    .await?;
     let document_redacted = plan.loaded.is_some();
     let related_identifiers = find_related_identifiers(
         &mut transaction,
@@ -589,6 +603,7 @@ pub(super) async fn apply_profile_redaction(
             head: &head,
             retired: application.retired,
             mapping: application.mapping,
+            retires_root_style: application.targets.removes_everything(),
         };
         let report = rewrite_drafts_for_redaction(
             connection,

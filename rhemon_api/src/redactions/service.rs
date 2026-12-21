@@ -232,7 +232,13 @@ async fn preview(
     .await?;
     let drafts = find_drafts_of_article(&mut transaction, request.article, false).await?;
     let retired: Vec<Uuid> = plan.retired.iter().map(|id| id.as_uuid()).collect();
-    let holding = find_drafts_holding(&mut transaction, &drafts, &retired).await?;
+    let holding = find_drafts_holding(
+        &mut transaction,
+        &drafts,
+        &retired,
+        &plan.retired_backgrounds(),
+    )
+    .await?;
     let unparseable = count_unparseable_drafts(&mut transaction, reads, &holding).await?;
     let open_copies =
         find_open_copies(&mut transaction, request.article, &plan.retired_json()).await?;
@@ -364,7 +370,13 @@ async fn execute(
         return Err(RedactionError::Changed);
     }
     let retired_uuids: Vec<Uuid> = plan.retired.iter().map(|id| id.as_uuid()).collect();
-    let holding = find_drafts_holding(&mut transaction, &drafts, &retired_uuids).await?;
+    let holding = find_drafts_holding(
+        &mut transaction,
+        &drafts,
+        &retired_uuids,
+        &plan.retired_backgrounds(),
+    )
+    .await?;
 
     let address_identity = repository::find_address_identity(&mut transaction).await?;
     let related_identifiers =
@@ -442,6 +454,7 @@ async fn execute(
             head: &head,
             retired: &plan.retired,
             mapping: &plan.mapping,
+            retires_root_style: plan.everything,
         };
         let report = rewrite_drafts_for_redaction(
             &mut transaction,

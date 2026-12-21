@@ -20,7 +20,9 @@ use rhemon_api::{
         confirm_email_verification, issue_email_verification, register_user,
     },
     app::build_router,
-    articles::RESTORES_PER_ACCOUNT,
+    articles::{
+        ArticleLookup, RESTORES_PER_ACCOUNT, RestoreRevisionError, check_restore_preconditions,
+    },
     client_ip::TrustedProxies,
     config::{ArticleConfig, EmailVerificationConfig, RegistrationConfig, SessionConfig},
     state::AppState,
@@ -1078,6 +1080,52 @@ async fn names_only_the_removed_media(pool: PgPool) {
     assert_eq!(
         response.body["error"]["details"]["media_ids"],
         json!([media[1].to_string()])
+    );
+}
+
+#[sqlx::test(migrations = "../migrations")]
+async fn refuses_a_removed_background_before_reading_the_document(pool: PgPool) {
+    let app = TestApp::new(pool);
+    let jane = app.sign_in("jane").await;
+    let media = app.insert_media(jane.user_id).await;
+    let created = app.create_article(&jane, "rhemon").await;
+    let id = created.body["id"].as_str().unwrap();
+    let mut with_background = document("Rhemon", "Background.");
+    with_background["nodes"][ROOT]["style"] =
+        json!({ "background": { "image": { "media": media, "fit": "cover" } } });
+    let published = app
+        .publish(&jane, id, &created.body["revision"]["id"], with_background)
+        .await;
+    assert_eq!(published.status, StatusCode::CREATED, "{}", published.body);
+    let revision = &published.body["revision"]["id"];
+    let head = app
+        .publish(&jane, id, revision, document("Rhemon", "No background."))
+        .await
+        .body["revision"]["id"]
+        .clone();
+    app.remove_media(media).await;
+    let revision_id = |value: &Value| Uuid::parse_str(value.as_str().unwrap()).unwrap().into();
+
+    let refused = check_restore_preconditions(
+        &app.pool,
+        &ArticleLookup::parse(id).unwrap(),
+        revision_id(revision),
+        revision_id(&head),
+        jane.user_id,
+    )
+    .await;
+    assert!(matches!(
+        refused,
+        Err(RestoreRevisionError::MediaRemoved(removed)) if removed.len() == 1
+    ));
+
+    let response = app
+        .restore(&jane, id, revision, &restore_request(&head))
+        .await;
+    assert_eq!(response.error_code(), "media_removed");
+    assert_eq!(
+        response.body["error"]["details"]["media_ids"],
+        json!([media.to_string()])
     );
 }
 

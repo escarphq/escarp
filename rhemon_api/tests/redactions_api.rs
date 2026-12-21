@@ -527,6 +527,48 @@ async fn redacts_selected_revisions_and_remaps_the_unselected_head(pool: PgPool)
 }
 
 #[sqlx::test(migrations = "../migrations")]
+async fn remaps_a_head_with_very_small_and_very_large_numbers(pool: PgPool) {
+    let app = TestApp::new(pool);
+    let fixture = app.fixture("numbers").await;
+    let mut with_chart = document("Rhemon", "Corrected text.");
+    with_chart["nodes"][FIGURE] = json!({
+        "type": "chart",
+        "chart": "bar",
+        "title": "Measurements",
+        "categories": ["small", "large"],
+        "series": [{ "name": "", "values": [7.2662597461601064e-9, 123_456_789_012_345.67] }]
+    });
+    with_chart["nodes"][ROOT]["children"]
+        .as_array_mut()
+        .unwrap()
+        .push(json!(FIGURE));
+    let chart = with_chart["nodes"][FIGURE].clone();
+    let published = app
+        .publish(&fixture.admin, &fixture.article, &fixture.head, with_chart)
+        .await;
+    assert_eq!(published.status, StatusCode::CREATED, "{}", published.body);
+
+    let response = app
+        .execute(
+            &fixture.admin,
+            &request(
+                Uuid::now_v7(),
+                &fixture.article,
+                &paragraph_targets(&fixture),
+            ),
+        )
+        .await;
+
+    assert_eq!(response.status, StatusCode::CREATED, "{}", response.body);
+    assert_eq!(response.body["affected"]["remapped_revisions"], 1);
+    let head = app
+        .stored_document(published.body["revision"]["id"].as_str().unwrap())
+        .await;
+    assert_ne!(paragraph_id(&head), PARAGRAPH);
+    assert_eq!(head["nodes"][FIGURE], chart);
+}
+
+#[sqlx::test(migrations = "../migrations")]
 async fn keeps_older_unselected_revisions_byte_identical(pool: PgPool) {
     let app = TestApp::new(pool);
     let fixture = app.fixture("unselected").await;

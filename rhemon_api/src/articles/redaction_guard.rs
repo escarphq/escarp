@@ -286,19 +286,28 @@ pub(crate) async fn may_draft_hold_redacted_content(
     .await
 }
 
+pub(crate) struct RedactionContext {
+    pub(crate) retired: BTreeSet<Id>,
+    pub(crate) mapping: IdMapping,
+    pub(crate) retires_root_style: bool,
+}
+
 pub(crate) async fn load_redaction_context(
     connection: &mut PgConnection,
     redaction: Uuid,
     subject: Uuid,
-) -> Result<Option<(BTreeSet<Id>, IdMapping)>, sqlx::Error> {
-    let stored: Option<Value> = sqlx::query_scalar(
-        "SELECT affected -> 'mapping' FROM redactions WHERE id = $1 AND subject_id = $2",
+) -> Result<Option<RedactionContext>, sqlx::Error> {
+    let stored: Option<(Value, bool)> = sqlx::query_as(
+        "SELECT affected -> 'mapping', COALESCE(targets ->> 'elements' = 'all', false)
+         FROM redactions WHERE id = $1 AND subject_id = $2",
     )
     .bind(redaction)
     .bind(subject)
     .fetch_optional(&mut *connection)
     .await?;
-    let Some(mapping) = stored.as_ref().and_then(parse_mapping) else {
+    let Some((mapping, retires_root_style)) = stored.and_then(|(mapping, retires_root_style)| {
+        Some((parse_mapping(&mapping)?, retires_root_style))
+    }) else {
         return Ok(None);
     };
     let retired: Vec<Uuid> = sqlx::query_scalar(
@@ -308,7 +317,11 @@ pub(crate) async fn load_redaction_context(
     .bind(subject)
     .fetch_all(connection)
     .await?;
-    Ok(Some((retired.into_iter().map(Id::from).collect(), mapping)))
+    Ok(Some(RedactionContext {
+        retired: retired.into_iter().map(Id::from).collect(),
+        mapping,
+        retires_root_style,
+    }))
 }
 
 pub(crate) async fn find_head_document(

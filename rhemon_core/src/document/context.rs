@@ -86,7 +86,7 @@ impl<'a> Context<'a> {
                 ErrorCode::LimitExceeded,
                 Some(location),
                 format!(
-                    "a document must not contain more than {MAX_CONTENT_ITEMS} content items such as blocks, list items, fact entries, table cells and chart values"
+                    "a document must not contain more than {MAX_CONTENT_ITEMS} content items such as blocks, list items, fact entries, table columns, table cells and chart values"
                 ),
             ));
         }

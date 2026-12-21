@@ -68,12 +68,13 @@ pub use models::{
 };
 pub(crate) use notifications::find_exported_read_marker;
 pub use protections::{ArticleProtected, EditArticleError};
-pub use redaction_guard::{RedactionGuardError, find_subject_of_revision};
 pub(crate) use redaction_guard::{
-    UUID_PATTERN, check_profile_document_resolved, check_redactions, find_head_document,
-    find_head_document_bytes, find_redactions_holding_draft, load_redaction_context,
-    load_stored_mappings, lock_subject_for_creation, may_draft_hold_redacted_content,
+    RedactionContext, UUID_PATTERN, check_profile_document_resolved, check_redactions,
+    find_head_document, find_head_document_bytes, find_redactions_holding_draft,
+    load_redaction_context, load_stored_mappings, lock_subject_for_creation,
+    may_draft_hold_redacted_content,
 };
+pub use redaction_guard::{RedactionGuardError, find_subject_of_revision};
 pub use restores::{
     RESTORES_PER_ACCOUNT, RestoreLimitExceeded, RestoreRevisionError, check_restore_allowance,
     check_restore_preconditions, restore_revision,

@@ -328,15 +328,18 @@ pub(super) async fn find_removed_document_media(
 ) -> Result<Vec<MediaId>, sqlx::Error> {
     sqlx::query_scalar(
         "SELECT media.id
-         FROM media
-         WHERE media.status = 'removed'
-             AND media.id IN (
-                 SELECT (node.value ->> 'media')::uuid
-                 FROM article_revisions
-                 CROSS JOIN LATERAL jsonb_each(article_revisions.document -> 'nodes') AS node
-                 WHERE article_revisions.id = $1
-                     AND node.value ->> 'type' = 'figure'
-                     AND node.value ->> 'media' ~ '^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$'
+         FROM article_revision_media
+         JOIN media ON media.id = article_revision_media.media_id
+         JOIN article_revisions ON article_revisions.id = article_revision_media.revision_id
+         WHERE article_revision_media.revision_id = $1
+             AND media.status = 'removed'
+             AND EXISTS (
+                 SELECT 1
+                 FROM jsonb_each(article_revisions.document -> 'nodes') AS node
+                 WHERE media.id::text IN (
+                     node.value ->> 'media',
+                     node.value #>> '{style,background,image,media}'
+                 )
              )
          ORDER BY media.id",
     )

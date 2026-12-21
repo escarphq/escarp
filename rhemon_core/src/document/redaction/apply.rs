@@ -4,7 +4,7 @@ use std::collections::{BTreeMap, BTreeSet, HashMap, HashSet};
 
 use serde_json::Map;
 
-use super::{RedactError, elements::is_removed, plan::Edits};
+use super::{RedactError, elements::loses_content, plan::Edits};
 use crate::document::{
     Block, BlockKind, Breakpoint, CellLook, Chart, DocumentError, ErrorCode, Formula, Frame, Id,
     Inline, InlineKind, Node, NodeKind, TableCell, canonical::Parts, content::contents_mut,
@@ -27,6 +27,7 @@ pub(super) fn apply_edits(parts: &mut Parts, edits: &Edits) -> Result<(), Redact
         && let Some(root) = parts.nodes.get_mut(&parts.root)
     {
         root.style = None;
+        root.extra.clear();
     }
     for (&id, node) in &mut parts.nodes {
         if !edits.replaced_nodes.contains(&id) {
@@ -39,9 +40,16 @@ pub(super) fn apply_edits(parts: &mut Parts, edits: &Edits) -> Result<(), Redact
         }
     }
     drop_locators_of_redacted_sources(parts);
-    drop_descriptions_of_redacted_connections(parts, |id| {
-        edits.replaced_nodes.contains(&id) || edits.redacted_contents.contains(&id)
+    let redacted_connections = find_redacted_connections(parts, |id| {
+        edits.replaced_nodes.contains(&id)
+            || edits.redacted_contents.contains(&id)
+            || edits.replaced_lists.contains(&id)
     });
+    for id in redacted_connections {
+        if let Some(node) = parts.nodes.get_mut(&id) {
+            clear_connection(node);
+        }
+    }
     Ok(())
 }
 
@@ -321,35 +329,38 @@ pub(super) fn drop_locators_of_redacted_sources(parts: &mut Parts) {
     }
 }
 
-pub(super) fn drop_descriptions_of_redacted_connections(
-    parts: &mut Parts,
-    is_retired: impl Fn(Id) -> bool,
-) {
-    let removed: HashSet<Id> = parts
+pub(super) fn find_redacted_connections(parts: &Parts, is_retired: impl Fn(Id) -> bool) -> Vec<Id> {
+    let connections: Vec<(Id, [Id; 2])> = parts
         .nodes
         .iter()
-        .filter(|(id, node)| is_retired(**id) && is_marker(node))
-        .map(|(&id, _)| id)
+        .filter_map(|(&id, node)| match &node.kind {
+            NodeKind::Connector(connector) => Some((id, connector.end_nodes())),
+            _ => None,
+        })
         .collect();
-    for node in parts.nodes.values_mut() {
-        if let NodeKind::Connector(connector) = &mut node.kind
-            && connector
-                .end_nodes()
-                .iter()
-                .any(|end| removed.contains(end))
-        {
-            connector.alt.clear();
-            node.extra.clear();
-        }
-    }
+    let redacted_ends: HashSet<Id> = connections
+        .iter()
+        .flat_map(|(_, ends)| ends)
+        .filter(|end| {
+            parts
+                .nodes
+                .get(end)
+                .is_some_and(|node| loses_content(**end, node, &is_retired))
+        })
+        .copied()
+        .collect();
+    connections
+        .into_iter()
+        .filter(|(_, ends)| ends.iter().any(|end| redacted_ends.contains(end)))
+        .map(|(id, _)| id)
+        .collect()
 }
 
-fn is_marker(node: &Node) -> bool {
-    match &node.kind {
-        NodeKind::Redacted => true,
-        NodeKind::Heading { content } => is_removed(content),
-        _ => false,
+pub(super) fn clear_connection(node: &mut Node) {
+    if let NodeKind::Connector(connector) = &mut node.kind {
+        connector.clear_description();
     }
+    node.extra.clear();
 }
 
 fn missing_node(id: Id) -> RedactError {

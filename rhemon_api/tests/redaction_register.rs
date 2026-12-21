@@ -4,6 +4,8 @@
 
 #[path = "redaction_register/addresses.rs"]
 mod addresses;
+#[path = "redaction_register/backgrounds.rs"]
+mod backgrounds;
 #[path = "redaction_register/comments.rs"]
 mod comments;
 #[path = "redaction_register/replay.rs"]

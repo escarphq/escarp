@@ -19,6 +19,7 @@ pub struct Setup {
     pub retired: BTreeSet<Id>,
     pub mapping: IdMapping,
     pub head: Document,
+    pub retires_root_style: bool,
 }
 
 impl Setup {
@@ -32,6 +33,7 @@ impl Setup {
             retired: plan.retired,
             mapping,
             head,
+            retires_root_style: false,
         }
     }
 
@@ -45,6 +47,7 @@ impl Setup {
             retired: plan.retired,
             mapping,
             head,
+            retires_root_style: false,
         }
     }
 
@@ -53,6 +56,7 @@ impl Setup {
             head: &self.head,
             retired: &self.retired,
             mapping: &self.mapping,
+            retires_root_style: self.retires_root_style,
         };
         rewrite_draft(draft, &context, first_step)
     }
@@ -335,6 +339,7 @@ fn profile_drafts_are_rewritten_as_profiles() {
         head: &head,
         retired: &plan.retired,
         mapping: &mapping,
+        retires_root_style: false,
     };
     let mut draft = profile;
     draft["nodes"][HISTORY_TEXT]["blocks"][0]["content"] = text_of(SECRET);
@@ -358,6 +363,7 @@ fn whole_revision_redactions_rewrite_drafts_to_markers() {
         head: &head,
         retired: &plan.retired,
         mapping: &mapping,
+        retires_root_style: true,
     };
     let mut draft = article_with_wide_layout();
     draft["nodes"][INTRO]["blocks"][0]["content"] = text_of(SECRET);

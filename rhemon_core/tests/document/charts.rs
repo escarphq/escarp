@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 
-use rhemon_core::document::{ErrorCode, PassageRole};
+use rhemon_core::document::{Document, ErrorCode, PassageRole};
 use serde_json::{Value, json};
 
 use crate::{
@@ -52,6 +52,10 @@ fn changed(mut chart: Value, change: impl FnOnce(&mut Value)) -> Value {
     with_chart(chart)
 }
 
+fn to_canonical(document: &str) -> String {
+    serde_json::to_string(&Document::from_slice(document.as_bytes()).unwrap()).unwrap()
+}
+
 #[test]
 fn round_trips_charts_in_canonical_form() {
     for document in [with_chart(chart()), with_chart(pie())] {
@@ -73,6 +77,29 @@ fn round_trips_charts_in_canonical_form() {
     let mut expected = pie();
     expected["chart"] = json!("line");
     assert_eq!(defaults["nodes"][CHART], expected);
+}
+
+#[test]
+fn keeps_very_small_and_very_large_values_exactly() {
+    for value in [
+        "7.2662597461601064e-9",
+        "1.2345678901234567e-30",
+        "-3.1234567890123454e-7",
+        "123456789012345.67",
+        "-999999999999999.9",
+        "1000000000000000",
+    ] {
+        let source = changed(pie(), |chart| {
+            chart["chart"] = json!("bar");
+            chart["series"][0]["values"][0] = json!(0.125);
+        })
+        .to_string()
+        .replace("0.125", value);
+
+        let first = to_canonical(&source);
+        assert!(first.contains(&format!("[{value},3]")), "{first}");
+        assert_eq!(to_canonical(&first), first);
+    }
 }
 
 #[test]

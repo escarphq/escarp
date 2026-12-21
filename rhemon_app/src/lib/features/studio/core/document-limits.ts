@@ -53,7 +53,7 @@ function countContentItems(node: DocumentNode): number {
 	if (node.type === 'table') {
 		return listRecords(node.rows).reduce(
 			(count, row) => count + 1 + listRecords(row.cells).length,
-			0
+			listRecords(node.columns).length
 		);
 	}
 	if (node.type === 'chart') {

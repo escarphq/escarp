@@ -24,6 +24,10 @@ pub(in crate::redactions) struct ProfileTargets {
 }
 
 impl ProfileTargets {
+    pub(super) fn removes_everything(&self) -> bool {
+        self.elements == Some(ElementSelection::Everything)
+    }
+
     pub(super) fn to_value(&self) -> Value {
         let mut value = Map::new();
         if self.biography {

@@ -154,7 +154,9 @@ pub(in crate::redactions) async fn find_outstanding_in_profile(
     };
     let held = document.positional_ids();
     let removed = document.removed_ids();
-    if held.intersection(forbidden).any(|id| !removed.contains(id)) {
+    let is_partly_removed =
+        targets.removes_everything() && !state.is_published_since && !document.is_fully_removed();
+    if is_partly_removed || held.intersection(forbidden).any(|id| !removed.contains(id)) {
         codes.insert(ELEMENT);
     }
     if matches!(targets.elements, Some(ElementSelection::Listed(_)))

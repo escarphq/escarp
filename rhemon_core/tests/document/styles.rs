@@ -1,6 +1,8 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 
-use rhemon_core::document::{DraftStep, ErrorCode, RedactionTargets};
+use rhemon_core::document::{
+    DraftStep, ErrorCode, IdMapping, RedactionPlan, RedactionTargets, remap_ids,
+};
 use serde_json::{Value, json};
 
 use crate::{
@@ -318,6 +320,7 @@ fn whole_revisions_lose_the_background_of_the_root() {
         retired: outcome.plan.retired,
         mapping: outcome.mapping,
         head: outcome.document,
+        retires_root_style: true,
     };
     for step in [DraftStep::ElementWise, DraftStep::Redaction] {
         let rewrite = setup.rewrite(&source, step);
@@ -336,4 +339,71 @@ fn retired_nodes_in_drafts_take_the_style_of_the_head() {
 
     assert_eq!(rewrite.step, DraftStep::ElementWise);
     assert_eq!(rewrite.document, setup.head);
+}
+
+#[test]
+fn drafts_lose_the_root_style_of_a_revision_removed_beside_a_kept_head() {
+    let mut removed = styled(ARTICLE, json!({ "background": background() }));
+    removed["nodes"][ARTICLE]["note"] = json!("secret note");
+    let plan = RedactionPlan::new(&parse(removed.clone()), &RedactionTargets::Everything).unwrap();
+    let mapping = IdMapping::fresh_for(plan.retired.iter().copied());
+    let published = styled(ARTICLE, json!({ "background": { "color": "#123456" } }));
+    let setup = Setup {
+        head: parse(remap_ids(&published, &mapping)),
+        retired: plan.retired,
+        mapping,
+        retires_root_style: true,
+    };
+
+    for step in [DraftStep::ElementWise, DraftStep::Redaction] {
+        let rewrite = setup.rewrite(&removed, step);
+
+        assert_eq!(rewrite.step, step);
+        let root = rewrite.document.node(id_of(ARTICLE)).unwrap();
+        let head_root = setup.head.node(id_of(ARTICLE)).unwrap();
+        assert_eq!(root.style, head_root.style);
+        assert!(root.extra.is_empty());
+    }
+}
+
+#[test]
+fn retired_containers_in_drafts_keep_only_their_structure() {
+    let own_text = id(0xa70);
+    let with_group = |style: Value, note: &str| {
+        let mut group = node_of_type("group");
+        group["style"] = style;
+        group["note"] = json!(note);
+        let mut document = with_element(article(), TARGET, group);
+        document["nodes"][HISTORY]["note"] = json!(note);
+        document
+    };
+    let published = with_group(json!({ "radius": 4 }), "clean");
+    let mut draft = with_group(json!({ "background": background() }), "secret note");
+    draft["nodes"][TARGET]["children"] = json!([own_text]);
+    draft["nodes"][&own_text] = paragraph_node(&id(0xa71), text_of("own text"));
+    let setup = Setup::remapping(published.clone(), &[TARGET, HISTORY]);
+
+    let rewrite = setup.rewrite(&draft, DraftStep::ElementWise);
+
+    assert_eq!(rewrite.step, DraftStep::ElementWise);
+    let group = rewrite.document.node(setup.fresh(TARGET)).unwrap();
+    assert_eq!(group.children(), [id_of(&own_text)]);
+    for container in [TARGET, HISTORY] {
+        let node = rewrite.document.node(setup.fresh(container)).unwrap();
+        let head_node = setup.head.node(setup.fresh(container)).unwrap();
+        assert_eq!(node.style, head_node.style, "{container}");
+        assert_eq!(node.extra, head_node.extra, "{container}");
+    }
+}
+
+#[test]
+fn a_revision_with_a_root_style_is_not_fully_removed() {
+    let source = styled(ARTICLE, json!({ "background": background() }));
+    let mut elements = parse(source.clone()).positional_ids();
+    elements.remove(&id_of(ARTICLE));
+
+    let outcome = redaction_of(source, &RedactionTargets::Elements(elements)).unwrap();
+
+    assert!(outcome.document.holds_only_removed_elements());
+    assert!(!outcome.document.is_fully_removed());
 }

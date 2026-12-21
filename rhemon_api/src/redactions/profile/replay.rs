@@ -30,9 +30,9 @@ use crate::{
     redactions::{
         errors::RedactionError,
         models::{ElementSelection, OpenCopies},
-        plan::{map_redact_error, recorded_family},
+        plan::{map_redact_error, recorded_family, retired_backgrounds},
         repository::{self as redaction_repository, NewReplay},
-        service::mapping_value,
+        service::{mapping_value, uuids_of},
     },
 };
 
@@ -205,7 +205,11 @@ pub(in crate::redactions) async fn replay_profile(
     let document_redacted = restored.document.is_some();
     let retired: Vec<Uuid> = scope.retired.iter().map(|id| id.as_uuid()).collect();
     let holding = if present {
-        find_drafts_holding(connection, &drafts, &retired).await?
+        let backgrounds = retired_backgrounds(
+            targets.removes_everything(),
+            &uuids_of(replay.recorded, "media_ids"),
+        );
+        find_drafts_holding(connection, &drafts, &retired, &backgrounds).await?
     } else {
         Vec::new()
     };

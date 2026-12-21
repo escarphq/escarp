@@ -24,7 +24,7 @@ use crate::{
     redactions::{
         errors::RedactionError,
         models::Category,
-        plan::{ids_value, map_redact_error, read_revision, recorded_family},
+        plan::{ids_value, map_redact_error, read_revision, recorded_family, retired_backgrounds},
         repository::{self, AddressInfo, ArticleRow, RevisionInfo},
         service::{find_open_copies, mapping_value, remap_head, uuids_of},
     },
@@ -195,7 +195,8 @@ async fn prepare_removal(
             .copied()
             .collect();
         if held.is_empty() {
-            let is_removed = document.is_fully_removed() || scope.removed_before.contains(&info.id);
+            let is_removed =
+                document.holds_only_removed_elements() || scope.removed_before.contains(&info.id);
             return Ok(if is_removed {
                 Prepared::NothingToRemove
             } else {
@@ -557,7 +558,13 @@ pub(super) async fn replay_article(
         None => AddressReplay::default(),
     };
     let retired: Vec<Uuid> = scope.retired.iter().map(|id| id.as_uuid()).collect();
-    let holding = find_drafts_holding(connection, &drafts, &retired).await?;
+    let holding = find_drafts_holding(
+        connection,
+        &drafts,
+        &retired,
+        &retired_backgrounds(scope.everything, &uuids_of(&entry.affected, "media_ids")),
+    )
+    .await?;
     let cleared_summaries: Vec<Uuid> = decisions
         .iter()
         .filter(|decision| decision.clears_summary)
@@ -711,6 +718,7 @@ pub(super) async fn replay_article(
                 head: &head_document,
                 retired: &scope.retired,
                 mapping: &scope.mapping,
+                retires_root_style: scope.everything,
             },
         )
         .await?;
