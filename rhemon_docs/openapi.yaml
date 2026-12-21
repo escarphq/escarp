@@ -1693,7 +1693,7 @@ paths:
             `invalid_document`, `missing_frame`, `invalid_text` or
             `canvas_too_tall`. Document
             errors carry the offending node or object in `details.location`
-            when known. `unavailable_media` means a figure references media
+            when known. `unavailable_media` means a figure or background references media
             that does not exist, was removed, or belongs to another account
             and is not used by an article; `details.media_id` names it.
           content:
@@ -1709,7 +1709,7 @@ paths:
         "409":
           description: >
             The slug is the current or an earlier slug of another article in
-            this language (`slug_taken`), a figure references media of the
+            this language (`slug_taken`), a figure or background references media of the
             author that is still being processed (`media_not_ready`) or
             not released for publication (`media_not_released`), with the
             media in `details.media_id`, the account has not confirmed the
@@ -1905,7 +1905,7 @@ paths:
         Publishes a new revision on top of `base_revision_id`, which must be
         the current revision of the article. Unknown content is only accepted
         unchanged from the base revision. Unpublished media of the author that
-        a figure references must be released for publication; it is published
+        a figure or background references must be released for publication; it is published
         with the revision. A revision never changes the language or the slug
         of its article, not even with a new title; a `language` in the request
         is rejected with `invalid_request_body`.
@@ -1961,7 +1961,7 @@ paths:
           description: >
             The base revision is not the current revision
             (`revision_conflict`, with the current revision in
-            `details.head_revision_id`), a figure references media of the
+            `details.head_revision_id`), a figure or background references media of the
             author that is still being processed (`media_not_ready`) or not
             released for publication (`media_not_released`), with the media
             in `details.media_id`, the account has not confirmed the current
@@ -3872,10 +3872,11 @@ paths:
         profile document and any number of drafts for new articles, within its
         draft limit and quota of stored bytes. Drafts are validated less
         strictly than publications: blank headings, missing alternative text,
-        citations of unknown sources and facts without entries are reported as
-        diagnostics instead of errors. Every other rule applies unchanged.
-        A figure may only reference media of the account that is uploaded,
-        being processed or ready, or public media used by an article. A draft
+        citations of unknown sources, facts without entries, incomplete charts
+        and blank formulas are reported as diagnostics instead of errors.
+        Every other rule applies unchanged. A figure or background may only
+        reference media of the account that is uploaded, being processed or
+        ready, or public media used by an article. A draft
         of a profile document may also keep media of the stored profile
         document that was removed since. Drafts never publish media or keep it
         public.
@@ -8998,7 +8999,9 @@ components:
             sections, may nest, keep the reading order of their children and
             carry their own `layouts`. A node needs a frame for a breakpoint
             exactly when its nearest layout container has a free layout there.
-            Nodes of the type `path` are vector drawings described by `Path`.
+            Nodes of the types `path`, `table`, `chart`, `formula` and
+            `connector` are described by the schemas of the same name. A
+            connector never has frames or a style.
           additionalProperties:
             type: object
             required: [type]
@@ -9007,12 +9010,53 @@ components:
                 type: string
               layouts:
                 $ref: "#/components/schemas/Layouts"
-            if:
-              properties:
-                type:
-                  const: path
-            then:
-              $ref: "#/components/schemas/Path"
+              style:
+                $ref: "#/components/schemas/NodeStyle"
+            allOf:
+              - if:
+                  properties:
+                    type:
+                      const: path
+                then:
+                  $ref: "#/components/schemas/Path"
+              - if:
+                  properties:
+                    type:
+                      const: figure
+                then:
+                  $ref: "#/components/schemas/FigureImage"
+              - if:
+                  properties:
+                    type:
+                      const: shape
+                then:
+                  properties:
+                    shape:
+                      $ref: "#/components/schemas/ShapeKind"
+              - if:
+                  properties:
+                    type:
+                      const: table
+                then:
+                  $ref: "#/components/schemas/Table"
+              - if:
+                  properties:
+                    type:
+                      const: chart
+                then:
+                  $ref: "#/components/schemas/Chart"
+              - if:
+                  properties:
+                    type:
+                      const: formula
+                then:
+                  $ref: "#/components/schemas/Formula"
+              - if:
+                  properties:
+                    type:
+                      const: connector
+                then:
+                  $ref: "#/components/schemas/Connector"
         sources:
           type: object
     Path:
@@ -9090,6 +9134,529 @@ components:
           type: number
           minimum: -100000
           maximum: 100000
+    DocumentColor:
+      type: string
+      pattern: "^#(?:[0-9A-Fa-f]{6}|[0-9A-Fa-f]{8})$"
+      description: Color as `#rrggbb` or `#rrggbbaa`.
+    InlineContent:
+      type: array
+      description: >
+        Text runs with marks, citations and inline formulas of the type
+        `math`. Inline elements of unknown types must be preserved unchanged.
+      items:
+        type: object
+        required: [type]
+        properties:
+          type:
+            type: string
+        if:
+          properties:
+            type:
+              const: math
+        then:
+          $ref: "#/components/schemas/InlineMath"
+    InlineMath:
+      type: object
+      description: >
+        A formula within text, in LaTeX math notation without delimiters.
+        Titles, search and other plain text use `alt` if present, otherwise
+        the notation. The server does not check the notation.
+      required: [type, tex]
+      properties:
+        type:
+          type: string
+          const: math
+        tex:
+          type: string
+          minLength: 1
+          maxLength: 2000
+        alt:
+          type: string
+          maxLength: 2000
+          description: Spoken description of the formula.
+    NodeStyle:
+      type: object
+      description: >
+        Presentation of a node. Lengths are design pixels and scale with the
+        canvas. Defaults and empty groups are omitted. Which groups a node
+        accepts depends on its type: `article` and `profile` accept
+        `background`; `group` accepts all but `typography` and `padding`;
+        `heading`, `text`, `facts`, `table` and `formula` accept every group;
+        `chart` accepts all but `typography`; `figure` accepts `border`,
+        `radius` and `shadows`; `shape` accepts `background` without `color`,
+        `border`, `shadows` and, for rectangles, `radius`; `path` accepts
+        `shadows`. Other types accept no style. Invalid styles are rejected
+        with `invalid_style`. A background image follows the same media rules
+        as the image of a figure.
+      properties:
+        typography:
+          type: object
+          properties:
+            font:
+              type: string
+              enum: [sans, reading, serif, mono]
+            size:
+              type: number
+              minimum: 6
+              maximum: 400
+            weight:
+              type: integer
+              minimum: 100
+              maximum: 900
+              multipleOf: 100
+            lineHeight:
+              type: number
+              minimum: 0.8
+              maximum: 4
+              description: Factor of the font size.
+            letterSpacing:
+              type: number
+              minimum: -0.2
+              maximum: 2
+              description: In `em`.
+            align:
+              type: string
+              enum: [start, center, end, justify]
+            paragraphSpacing:
+              type: number
+              minimum: 0
+              maximum: 400
+            color:
+              $ref: "#/components/schemas/DocumentColor"
+        background:
+          type: object
+          description: Painted in the order color, gradient, image.
+          properties:
+            color:
+              $ref: "#/components/schemas/DocumentColor"
+            gradient:
+              $ref: "#/components/schemas/Gradient"
+            image:
+              type: object
+              required: [media, fit]
+              properties:
+                media:
+                  type: string
+                  format: uuid
+                fit:
+                  type: string
+                  enum: [cover, contain, tile]
+                x:
+                  type: number
+                  minimum: 0
+                  maximum: 1
+                  default: 0.5
+                  description: Horizontal focus point.
+                y:
+                  type: number
+                  minimum: 0
+                  maximum: 1
+                  default: 0.5
+                  description: Vertical focus point.
+                scale:
+                  type: number
+                  minimum: 0.05
+                  maximum: 20
+                  default: 1
+                opacity:
+                  type: number
+                  minimum: 0
+                  maximum: 1
+                  default: 1
+        border:
+          type: object
+          description: Drawn inside the frame.
+          required: [color, width]
+          properties:
+            color:
+              $ref: "#/components/schemas/DocumentColor"
+            width:
+              type: number
+              exclusiveMinimum: 0
+              maximum: 200
+            line:
+              type: string
+              enum: [dashed, dotted]
+              description: Solid when absent.
+        radius:
+          type: number
+          minimum: 0
+          maximum: 2000
+          default: 0
+        padding:
+          type: number
+          minimum: 0
+          maximum: 1000
+          default: 0
+        shadows:
+          type: array
+          maxItems: 8
+          items:
+            type: object
+            required: [x, y, blur, color]
+            properties:
+              x:
+                type: number
+                minimum: -500
+                maximum: 500
+              y:
+                type: number
+                minimum: -500
+                maximum: 500
+              blur:
+                type: number
+                minimum: 0
+                maximum: 500
+              spread:
+                type: number
+                minimum: -500
+                maximum: 500
+                default: 0
+              color:
+                $ref: "#/components/schemas/DocumentColor"
+    Gradient:
+      type: object
+      required: [type, stops]
+      properties:
+        type:
+          type: string
+          enum: [linear, radial]
+        stops:
+          type: array
+          minItems: 2
+          maxItems: 16
+          description: Positions must not decrease.
+          items:
+            type: object
+            required: [color, position]
+            properties:
+              color:
+                $ref: "#/components/schemas/DocumentColor"
+              position:
+                type: number
+                minimum: 0
+                maximum: 1
+      oneOf:
+        - required: [angle]
+          properties:
+            type:
+              const: linear
+            angle:
+              type: number
+              minimum: 0
+              maximum: 360
+              description: Degrees; 0 points to the top, 90 to the right.
+        - required: [x, y, radius]
+          properties:
+            type:
+              const: radial
+            x:
+              type: number
+              minimum: 0
+              maximum: 1
+            y:
+              type: number
+              minimum: 0
+              maximum: 1
+            radius:
+              type: number
+              exclusiveMinimum: 0
+              maximum: 4
+              description: Share of the larger side of the box.
+    FigureImage:
+      type: object
+      description: >
+        How a figure shows its image. The media file and its attribution are
+        never changed. Invalid values are rejected with `invalid_figure`.
+      properties:
+        crop:
+          type: object
+          description: >
+            Visible region in shares of the original image. `x + width` and
+            `y + height` must not exceed 1. Omitted for the whole image.
+          required: [x, y, width, height]
+          properties:
+            x:
+              type: number
+              minimum: 0
+              maximum: 1
+            y:
+              type: number
+              minimum: 0
+              maximum: 1
+            width:
+              type: number
+              minimum: 0.01
+              maximum: 1
+            height:
+              type: number
+              minimum: 0.01
+              maximum: 1
+        fit:
+          type: string
+          const: contain
+          description: >
+            Shows the whole region inside the frame. When absent, the region
+            fills the frame.
+    ShapeKind:
+      type: string
+      enum: [rectangle, ellipse, triangle, right-triangle, diamond,
+             parallelogram, trapezoid, pentagon, hexagon, octagon, star, arrow,
+             double-arrow, chevron, cross, speech-bubble]
+    Table:
+      type: object
+      description: >
+        A table that follows the cell logic of HTML: a position covered by a
+        span of an earlier cell is not listed, and each cell takes the next
+        free column. The cells must fill the grid exactly. Every cell has an
+        identifier of its own. Invalid tables are rejected with
+        `invalid_table`.
+      required: [type, columns, rows]
+      properties:
+        type:
+          type: string
+          const: table
+        caption:
+          $ref: "#/components/schemas/InlineContent"
+        columns:
+          type: array
+          minItems: 1
+          maxItems: 100
+          items:
+            type: object
+            properties:
+              width:
+                type: number
+                minimum: 1
+                maximum: 10000
+                description: Relative width. Columns without a width share the average.
+        rows:
+          type: array
+          minItems: 1
+          maxItems: 2000
+          items:
+            type: object
+            required: [cells]
+            properties:
+              cells:
+                type: array
+                items:
+                  type: object
+                  required: [id, content]
+                  properties:
+                    id:
+                      type: string
+                      format: uuid
+                    content:
+                      $ref: "#/components/schemas/InlineContent"
+                    colspan:
+                      type: integer
+                      minimum: 1
+                      default: 1
+                    rowspan:
+                      type: integer
+                      minimum: 1
+                      default: 1
+                    align:
+                      type: string
+                      enum: [start, center, end]
+                    valign:
+                      type: string
+                      enum: [top, middle, bottom]
+                    fill:
+                      $ref: "#/components/schemas/DocumentColor"
+        headerRows:
+          type: integer
+          minimum: 0
+          default: 0
+        headerColumns:
+          type: integer
+          minimum: 0
+          default: 0
+        lines:
+          type: object
+          required: [show]
+          properties:
+            show:
+              type: string
+              enum: [all, rows, outline, none]
+            color:
+              $ref: "#/components/schemas/DocumentColor"
+            width:
+              type: number
+              exclusiveMinimum: 0
+              maximum: 20
+    Chart:
+      type: object
+      description: >
+        A chart that stores its data. Every series has one value per category;
+        `null` marks a missing value. Publishing requires a title and at least
+        one number, and names for the series when there is more than one. A pie
+        chart needs exactly one series without negative values and with a
+        positive sum. Drafts report these four rules as diagnostics. Invalid
+        charts are rejected with `invalid_chart`.
+      required: [type, chart, title, categories, series]
+      properties:
+        type:
+          type: string
+          const: chart
+        chart:
+          type: string
+          enum: [bar, line, area, pie]
+        title:
+          type: string
+          maxLength: 300
+        description:
+          type: string
+          maxLength: 2000
+          description: Text alternative that summarizes the chart.
+        categories:
+          type: array
+          maxItems: 500
+          items:
+            type: string
+            maxLength: 200
+        series:
+          type: array
+          maxItems: 20
+          items:
+            type: object
+            required: [name, values]
+            properties:
+              name:
+                type: string
+                maxLength: 200
+              color:
+                $ref: "#/components/schemas/DocumentColor"
+              values:
+                type: array
+                maxItems: 500
+                items:
+                  type: [number, "null"]
+                  minimum: -1.0e+15
+                  maximum: 1.0e+15
+        unit:
+          type: string
+          maxLength: 40
+        xAxis:
+          type: object
+          description: Not allowed for pie charts.
+          properties:
+            title:
+              type: string
+              maxLength: 200
+        yAxis:
+          type: object
+          description: Not allowed for pie charts. `min` must be less than `max`.
+          properties:
+            title:
+              type: string
+              maxLength: 200
+            min:
+              type: number
+            max:
+              type: number
+        horizontal:
+          type: boolean
+          default: false
+          description: Only allowed for bar charts.
+        stacked:
+          type: boolean
+          default: false
+          description: Only allowed for bar and area charts.
+        values:
+          type: boolean
+          default: false
+          description: Prints the values in the chart.
+        legend:
+          type: string
+          enum: [top, bottom, none]
+          description: >
+            When absent, a legend is shown below charts with more than one
+            series and below pie charts.
+        caption:
+          $ref: "#/components/schemas/InlineContent"
+    Formula:
+      type: object
+      description: >
+        A formula in LaTeX math notation without delimiters. The server stores
+        the notation and does not check whether it can be displayed.
+        Publishing requires a notation that is not blank. Invalid formulas,
+        including those within text, are rejected with `invalid_formula`.
+      required: [type, tex]
+      properties:
+        type:
+          type: string
+          const: formula
+        tex:
+          type: string
+          maxLength: 5000
+        alt:
+          type: string
+          maxLength: 2000
+          description: Spoken description of the formula.
+        caption:
+          $ref: "#/components/schemas/InlineContent"
+    Connector:
+      type: object
+      description: >
+        A line between two elements. It stores no position: its course follows
+        from the frames of both elements in a free layout, and it is not shown
+        in the flow of text. A connector without `alt` is decorative and
+        outside the reading order. Both ends must be different elements that
+        can be placed. Invalid connectors are rejected with
+        `invalid_connector`.
+      required: [type, from, to, stroke]
+      properties:
+        type:
+          type: string
+          const: connector
+        from:
+          $ref: "#/components/schemas/ConnectorEnd"
+        to:
+          $ref: "#/components/schemas/ConnectorEnd"
+        route:
+          type: string
+          enum: [elbow, curve]
+          description: Straight when absent.
+        stroke:
+          type: object
+          required: [color, width]
+          properties:
+            color:
+              $ref: "#/components/schemas/DocumentColor"
+            width:
+              type: number
+              exclusiveMinimum: 0
+              maximum: 200
+            line:
+              type: string
+              enum: [dashed, dotted]
+              description: Solid when absent.
+        start:
+          $ref: "#/components/schemas/ConnectorMarker"
+        end:
+          $ref: "#/components/schemas/ConnectorMarker"
+        z:
+          type: integer
+          default: 0
+        alt:
+          type: string
+          maxLength: 2000
+    ConnectorEnd:
+      type: object
+      required: [node]
+      properties:
+        node:
+          type: string
+          format: uuid
+        side:
+          type: string
+          enum: [top, right, bottom, left]
+          description: Chosen automatically when absent.
+    ConnectorMarker:
+      type: string
+      enum: [arrow, triangle, circle, diamond, bar]
     Layouts:
       type: object
       description: >
@@ -10122,8 +10689,10 @@ components:
           type: string
           description: >
             `invalid_text` (blank heading), `invalid_figure` (missing
-            alternative text), `unknown_source` or `invalid_node` (facts
-            without entries).
+            alternative text), `unknown_source`, `invalid_node` (facts
+            without entries), `invalid_chart` (missing title, data or series
+            names, or data a pie chart cannot show) or `invalid_formula`
+            (blank notation).
         location:
           type: [string, "null"]
           format: uuid
