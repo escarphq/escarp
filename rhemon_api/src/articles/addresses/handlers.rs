@@ -72,10 +72,13 @@ struct ChangeSlugRequest {
 struct AddressChangeResponse<'a> {
     id: ArticleAddressChangeId,
     previous_language: ContentLanguage,
-    previous_slug: &'a str,
+    previous_address_id: Uuid,
+    previous_slug: Option<&'a str>,
     language: ContentLanguage,
-    slug: &'a str,
+    address_id: Uuid,
+    slug: Option<&'a str>,
     reason: Option<&'a str>,
+    reason_redacted: bool,
     changed_by: AuthorResponse<'a>,
     created_at: &'a str,
 }
@@ -85,10 +88,13 @@ impl<'a> From<&'a ArticleAddressChange> for AddressChangeResponse<'a> {
         Self {
             id: change.id,
             previous_language: change.previous_language,
-            previous_slug: &change.previous_slug,
+            previous_address_id: change.previous_address_id,
+            previous_slug: change.previous_slug.as_deref(),
             language: change.language,
-            slug: &change.slug,
+            address_id: change.address_id,
+            slug: change.slug.as_deref(),
             reason: change.reason.as_deref(),
+            reason_redacted: change.reason_redacted,
             changed_by: AuthorResponse {
                 id: change.actor_id,
                 username: &change.actor_username,

@@ -3,6 +3,7 @@
 use rhemon_core::document::{CURRENT_SCHEMA_VERSION, Document};
 use serde_json::Value;
 use sqlx::{PgConnection, PgExecutor};
+use uuid::Uuid;
 
 use super::{ProfileDocumentVisibility, ProfileRevisionId};
 use crate::{
@@ -191,4 +192,14 @@ pub(super) async fn delete_document(
         .execute(connection)
         .await?;
     Ok(())
+}
+
+pub(super) async fn find_document_value(
+    connection: &mut PgConnection,
+    identity: Uuid,
+) -> Result<Option<Value>, sqlx::Error> {
+    sqlx::query_scalar("SELECT document FROM profile_documents WHERE identity_id = $1")
+        .bind(identity)
+        .fetch_optional(connection)
+        .await
 }

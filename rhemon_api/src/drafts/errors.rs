@@ -46,6 +46,13 @@ fn reject_stale_version(error: &impl ToString, current: DraftVersion) -> ApiErro
     ApiError::conflict_with_details("draft_conflict", error.to_string(), details)
 }
 
+fn reject_redacted_version(error: &impl ToString, current: DraftVersion) -> ApiError {
+    let mut details = ErrorDetails::new();
+    details.insert("current_version".to_owned(), json!(current.get()));
+    details.insert("reason".to_owned(), json!("redaction"));
+    ApiError::conflict_with_details("draft_conflict", error.to_string(), details)
+}
+
 fn reject_published_draft(error: &impl ToString, published: PublishedDraft) -> ApiError {
     let mut details = ErrorDetails::new();
     let revision = match published {
@@ -101,6 +108,7 @@ impl From<CreateDraftError> for ApiError {
             }
             CreateDraftError::QuotaExceeded(usage) => reject_exhausted_quota(&error, usage),
             CreateDraftError::UnavailableMedia(media) => reject_unavailable_media(&error, media),
+            CreateDraftError::Redaction(error) => error.into(),
             CreateDraftError::Database(error) => Self::internal(error),
         }
     }
@@ -112,7 +120,11 @@ impl From<SaveDraftError> for ApiError {
             SaveDraftError::NotFound => Self::NotFound,
             SaveDraftError::Published(published) => reject_published_draft(&error, published),
             SaveDraftError::Conflict { current } => reject_stale_version(&error, current),
+            SaveDraftError::RedactionConflict { current } => {
+                reject_redacted_version(&error, current)
+            }
             SaveDraftError::InvalidDocument(error) => reject_document(&error),
+            SaveDraftError::Redaction(error) => error.into(),
             SaveDraftError::UnknownBaseRevision => reject_unknown_base_revision(&error),
             SaveDraftError::BaseRevisionNotApplicable
             | SaveDraftError::SlugNotApplicable
@@ -157,6 +169,9 @@ impl From<PublishDraftError> for ApiError {
                 reject_published_draft(&error, published)
             }
             PublishDraftError::Conflict { current } => reject_stale_version(&error, current),
+            PublishDraftError::RedactionConflict { current } => {
+                reject_redacted_version(&error, current)
+            }
             PublishDraftError::StoredDocument { draft, code } => {
                 reject_unreadable_draft(draft, code)
             }

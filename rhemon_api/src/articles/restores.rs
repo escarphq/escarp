@@ -9,6 +9,9 @@ use super::{
     PublishingAllowanceError, PublishingLimitExceeded, PublishingLimits, RevisionId,
     RevisionSummary,
     limits::reserve_publication,
+    redaction_guard::{
+        RedactionGuardError, apply_stored_mappings, check_redactions, reject_redacted_title,
+    },
     repository::{self, NewRevision},
     service::{StoredDocumentError, encoded_size, parse_stored_document},
 };
@@ -17,7 +20,7 @@ use crate::{
     licences::{LicenceConsentError, LicenceReference, require_article_consent},
     media::{
         MediaId, MediaReferenceError, RestoredMediaError, attach_restored_revision_media,
-        find_removed_revision_media, referenced_media,
+        referenced_media,
     },
 };
 
@@ -40,6 +43,8 @@ pub enum RestoreRevisionError {
     RevisionIsCurrent,
     #[error(transparent)]
     InvalidTitle(#[from] ArticleTitleError),
+    #[error(transparent)]
+    Redaction(RedactionGuardError),
     #[error(transparent)]
     StoredDocument(#[from] StoredDocumentError),
     #[error(transparent)]
@@ -65,6 +70,15 @@ impl From<LicenceConsentError> for RestoreRevisionError {
         match error {
             LicenceConsentError::Database(error) => Self::Database(error),
             error => Self::LicenceConsent(error),
+        }
+    }
+}
+
+impl From<RedactionGuardError> for RestoreRevisionError {
+    fn from(error: RedactionGuardError) -> Self {
+        match error {
+            RedactionGuardError::Database(error) => Self::Database(error),
+            error => Self::Redaction(error),
         }
     }
 }
@@ -132,7 +146,7 @@ pub async fn check_restore_preconditions(
         .await?
         .ok_or(RestoreRevisionError::NotFound)?;
     ensure_restorable_head(head, base, revision)?;
-    let removed = find_removed_revision_media(&mut connection, revision.as_uuid()).await?;
+    let removed = repository::find_removed_document_media(&mut connection, revision).await?;
     if !removed.is_empty() {
         return Err(RestoreRevisionError::MediaRemoved(removed));
     }
@@ -168,7 +182,6 @@ pub async fn restore_revision(
         .await?
         .ok_or(RestoreRevisionError::NotFound)?;
     let document = parse_stored_document(revision, stored)?;
-    let title = ArticleTitle::from_document(&document)?;
     let encoded = repository::encode_document(&document)?;
     let new_revision = RevisionId::generate();
 
@@ -187,6 +200,15 @@ pub async fn restore_revision(
         .await?
         .ok_or(RestoreRevisionError::NotFound)?;
     ensure_restorable_head(head, base, revision)?;
+    let stored = repository::find_restorable_document(&mut transaction, article, revision)
+        .await?
+        .ok_or(RestoreRevisionError::NotFound)?;
+    let stored = apply_stored_mappings(&mut transaction, article_id.as_uuid(), stored).await?;
+    let document = parse_stored_document(revision, stored)?;
+    reject_redacted_title(&document)?;
+    check_redactions(&mut transaction, article_id.as_uuid(), &document).await?;
+    let title = ArticleTitle::from_document(&document)?;
+    let encoded = repository::encode_document(&document)?;
     repository::insert_revision(
         &mut transaction,
         &NewRevision {

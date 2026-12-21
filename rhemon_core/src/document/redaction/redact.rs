@@ -1,9 +1,9 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 
 use super::{
-    IdMapping,
+    IdMapping, RetirementIndex,
     apply::apply_edits,
-    plan::{ImpliedSources, RedactionTargets, analyze},
+    plan::{ImpliedSources, RedactionTargets},
     remap_ids,
 };
 use crate::document::{Document, DocumentError, ErrorCode, Id, ValidationLevel};
@@ -59,7 +59,7 @@ fn redact_at(
     level: ValidationLevel,
     implied: ImpliedSources,
 ) -> Result<Document, RedactError> {
-    let analysis = analyze(document, &targets.resolve(document), implied)?;
+    let analysis = RetirementIndex::new(document).analyze(&targets.resolve(document), implied)?;
     let mut parts = document.clone().into_parts();
     apply_edits(&mut parts, &analysis.edits)?;
     let edited = Document::from_parts(parts);

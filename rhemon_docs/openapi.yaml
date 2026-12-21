@@ -992,6 +992,159 @@ paths:
           $ref: "#/components/responses/Unauthenticated"
         "403":
           $ref: "#/components/responses/PermissionDenied"
+  /api/v1/redactions:
+    get:
+      operationId: listRedactions
+      summary: List redactions
+      description: >
+        Requires `content.redact` or `audit_log.read`. Lists the stored
+        redactions, newest first, with identifiers and counts only. Draft
+        identifiers are never returned. `register` is `written` once the
+        takedown register holds the entry and `pending` until then.
+      tags: [redactions]
+      security:
+        - sessionCookie: []
+      parameters:
+        - name: before
+          in: query
+          description: Return redactions older than this one, from `next_before`.
+          schema:
+            type: string
+            format: uuid
+        - name: limit
+          in: query
+          schema:
+            type: integer
+            minimum: 1
+            maximum: 100
+            default: 50
+      responses:
+        "200":
+          description: A page of redactions.
+          headers:
+            Cache-Control:
+              $ref: "#/components/headers/NoStore"
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [redactions, next_before]
+                properties:
+                  redactions:
+                    type: array
+                    items:
+                      $ref: "#/components/schemas/StoredRedaction"
+                  next_before:
+                    type: [string, "null"]
+                    format: uuid
+        "400":
+          description: "`before` or `limit` is invalid. Code: `invalid_query`."
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+        "401":
+          $ref: "#/components/responses/Unauthenticated"
+        "403":
+          $ref: "#/components/responses/PermissionDenied"
+    post:
+      operationId: redactContent
+      summary: Redact published content irreversibly
+      description: >
+        Requires `content.redact`, and `media.remove` in addition if
+        `targets.media` is set. Rewrites the stored revisions of an article so
+        that the targeted elements, summaries, addresses and address change
+        reasons are no longer served, remaps the identifiers of the current
+        head if it holds a retired identifier, rewrites the affected drafts of
+        the article and optionally removes media. Retired identifiers can never
+        be written again. Every response is `no-store`.
+
+        With `dry_run: true` nothing changes and the response describes the
+        effect, including the `dry_run_digest` of the treatments and the
+        retired set. An execution (`dry_run: false`) needs
+        `confirm_irreversible: true` and that digest. The effect is recomputed
+        under the locks; if it differs the request answers `redaction_changed`.
+        A repeated request with the same `id` answers with the stored result.
+        There is no way to undo a redaction.
+
+        A profile subject (`subject: {type: profile, username}`) redacts the
+        current profile document (`elements`), resets the biography to empty
+        and the display name to the username, or withdraws the document
+        (`withdraw_document`). Every profile redaction rotates the revision
+        identifier of the profile document, moves the base of the owner's
+        profile draft along with it and increases the profile `version`.
+        Resets and withdrawal are not binding: the owner can enter new text or
+        publish again. Only retired element identifiers stay blocked.
+      tags: [redactions]
+      security:
+        - sessionCookie: []
+          csrfToken: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/RedactionRequest"
+      responses:
+        "200":
+          description: >
+            A dry run, or the stored result of a request with this `id` that
+            was executed before.
+          headers:
+            Cache-Control:
+              $ref: "#/components/headers/NoStore"
+          content:
+            application/json:
+              schema:
+                oneOf:
+                  - $ref: "#/components/schemas/RedactionDryRun"
+                  - $ref: "#/components/schemas/RedactionResult"
+                  - $ref: "#/components/schemas/ProfileRedactionDryRun"
+                  - $ref: "#/components/schemas/ProfileRedactionResult"
+        "201":
+          description: The redaction was executed.
+          headers:
+            Cache-Control:
+              $ref: "#/components/headers/NoStore"
+          content:
+            application/json:
+              schema:
+                oneOf:
+                  - $ref: "#/components/schemas/RedactionResult"
+                  - $ref: "#/components/schemas/ProfileRedactionResult"
+        "400":
+          description: >
+            Invalid request. Codes: `invalid_request_body`,
+            `invalid_redaction` (malformed targets, a case reference outside
+            `[A-Za-z0-9._-]{1,100}`, the root as a target, a profile subject),
+            `redaction_too_large` (more than 10,000 revisions or mapping pairs,
+            or more than 100 elements, addresses, address change reasons or
+            media), `confirmation_required`.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+        "401":
+          $ref: "#/components/responses/Unauthenticated"
+        "403":
+          $ref: "#/components/responses/PermissionDenied"
+        "404":
+          $ref: "#/components/responses/NotFound"
+        "409":
+          description: >
+            No selected revision contains a target
+            (`redaction_target_not_found`), the `id` was used for a different
+            request (`redaction_id_conflict`), the effect differs from the
+            dry run (`redaction_changed`), the head title or the current
+            address must be edited first (`redaction_requires_edit`), or a
+            selected revision cannot be read by this server version
+            (`unsupported_document`).
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+        "503":
+          $ref: "#/components/responses/DocumentWritesBusy"
   /api/v1/articles:
     get:
       operationId: listArticles
@@ -1123,9 +1276,13 @@ paths:
             this language (`slug_taken`), a figure references media of the
             author that is still being processed (`media_not_ready`) or
             not released for publication (`media_not_released`), with the
-            media in `details.media_id`, or the account has not confirmed the
+            media in `details.media_id`, the account has not confirmed the
             current licence for this article (`licence_consent_required`,
-            see `LicenceConsentRequired`).
+            see `LicenceConsentRequired`), or the document holds an identifier
+            that a redaction retired (`redacted_content`, without identifiers)
+            or an empty title caused by a redaction (`redacted_title`). A
+            redaction marker that no redaction created answers
+            `invalid_redaction_marker` with status 400.
           content:
             application/json:
               schema:
@@ -1262,6 +1419,7 @@ paths:
                   - language
                   - text_kind
                   - title
+                  - title_redacted
                   - revisions
                   - next_cursor
                 properties:
@@ -1283,6 +1441,8 @@ paths:
                   title:
                     type: string
                     description: The title of the current revision.
+                  title_redacted:
+                    type: boolean
                   revisions:
                     type: array
                     items:
@@ -1368,9 +1528,13 @@ paths:
             `details.head_revision_id`), a figure references media of the
             author that is still being processed (`media_not_ready`) or not
             released for publication (`media_not_released`), with the media
-            in `details.media_id`, or the account has not confirmed the
-            current licence for this article (`licence_consent_required`,
-            see `LicenceConsentRequired`).
+            in `details.media_id`, the account has not confirmed the current
+            licence for this article (`licence_consent_required`, see
+            `LicenceConsentRequired`), or the document holds an identifier
+            that a redaction retired (`redacted_content`, without identifiers)
+            or an empty title caused by a redaction (`redacted_title`). A
+            redaction marker that no redaction created answers
+            `invalid_redaction_marker` with status 400.
           content:
             application/json:
               schema:
@@ -1489,9 +1653,12 @@ paths:
             references removed media (`media_removed`, with all of it in
             `details.media_ids`), this server version cannot read or accept
             the stored revision (`unsupported_schema_version`,
-            `unsupported_document`), or the account has not confirmed the
+            `unsupported_document`), the account has not confirmed the
             current licence for this article (`licence_consent_required`,
-            see `LicenceConsentRequired`).
+            see `LicenceConsentRequired`), or the restored revision has a
+            title that a redaction removed (`redacted_title`). Retired
+            identifiers of older revisions are remapped along the stored
+            redactions instead of being rejected.
           content:
             application/json:
               schema:
@@ -2557,8 +2724,13 @@ paths:
         "409":
           description: >
             The draft has a newer version (`draft_conflict`, with
-            `details.current_version`), was published (`draft_published`), or
-            the quota is exhausted (`draft_quota_exceeded`).
+            `details.current_version`; `details.reason` is `redaction` if a
+            redaction rewrote the draft since the given version), was
+            published (`draft_published`), the quota is exhausted
+            (`draft_quota_exceeded`), or the document holds an identifier that
+            a redaction retired (`redacted_content`, without identifiers).
+            A redaction marker that no redaction created answers
+            `invalid_redaction_marker` with status 400.
           content:
             application/json:
               schema:
@@ -2706,7 +2878,11 @@ paths:
           $ref: "#/components/responses/NotFound"
         "409":
           description: >
-            The draft has a newer version (`draft_conflict`), was published by
+            The draft has a newer version (`draft_conflict`, with
+            `details.reason: redaction` after a redaction rewrote the draft),
+            the document holds an identifier that a redaction retired
+            (`redacted_content`) or an empty title caused by one
+            (`redacted_title`), was published by
             a different request (`draft_published`), cannot be read by this
             server version (`unsupported_schema_version`,
             `unsupported_document`), its base revision is no
@@ -2906,8 +3082,9 @@ paths:
           $ref: "#/components/responses/NotFound"
         "409":
           description: >
-            The profile document has a newer revision. Code:
-            `revision_conflict`, with `details.head_revision_id`.
+            The profile document has a newer revision (`revision_conflict`,
+            with `details.head_revision_id`), or it holds an identifier that a
+            redaction retired (`redacted_content`).
           content:
             application/json:
               schema:
@@ -4568,6 +4745,7 @@ components:
       type: string
       enum:
         - audit_log.read
+        - content.redact
         - media.remove
         - reports.manage
         - roles.assign
@@ -4615,6 +4793,422 @@ components:
           format: uuid
         name:
           type: string
+    RedactionRequest:
+      type: object
+      additionalProperties: false
+      required: [id, category, case_reference, dry_run, subject, targets]
+      properties:
+        id:
+          type: string
+          format: uuid
+          description: Chosen by the client; makes the request idempotent.
+        category:
+          type: string
+          enum: [copyright, privacy, personality_rights, illegal, other]
+        case_reference:
+          type: string
+          pattern: "^[A-Za-z0-9._-]{1,100}$"
+          description: The case identifier; it must not contain personal data.
+        dry_run:
+          type: boolean
+        confirm_irreversible:
+          type: boolean
+          description: Must be `true` when `dry_run` is `false`.
+        dry_run_digest:
+          type: string
+          pattern: "^[0-9a-f]{64}$"
+          description: The digest of a dry run of the same request.
+        subject:
+          type: object
+          required: [type]
+          description: An article needs `id`, a profile needs `username`.
+          properties:
+            type:
+              type: string
+              enum: [article, profile]
+            id:
+              type: string
+              format: uuid
+            username:
+              type: string
+        targets:
+          type: object
+          additionalProperties: false
+          properties:
+            biography:
+              type: boolean
+              description: Profile subjects only. Sets the biography to empty.
+            display_name:
+              type: boolean
+              description: Profile subjects only. Resets the display name to the username.
+            withdraw_document:
+              type: boolean
+              description: Profile subjects only. Makes the profile document private.
+            revisions:
+              description: >
+                `all` selects every revision except the current head, which is
+                then remapped. A list may name the head. Required with
+                `elements`.
+              oneOf:
+                - type: string
+                  enum: [all]
+                - type: array
+                  items:
+                    type: string
+                    format: uuid
+            elements:
+              description: >
+                Element identifiers, at most 100, or `all` for whole revisions.
+              oneOf:
+                - type: string
+                  enum: [all]
+                - type: array
+                  items:
+                    type: string
+                    format: uuid
+            summaries:
+              type: array
+              description: Revisions whose summary is cleared.
+              items:
+                type: string
+                format: uuid
+            addresses:
+              type: array
+              description: >
+                Identifiers of addresses from the address history. The current
+                address cannot be redacted.
+              items:
+                type: string
+                format: uuid
+            address_change_reasons:
+              type: array
+              description: Identifiers of address changes whose reason is cleared.
+              items:
+                type: string
+                format: uuid
+            media:
+              type: array
+              description: >
+                Media to remove in the same transaction. Requires
+                `media.remove` as well.
+              items:
+                type: string
+                format: uuid
+    RedactionCounts:
+      type: object
+      required:
+        - redacted_revisions
+        - remapped_revisions
+        - drafts
+        - addresses
+        - address_change_reasons
+      properties:
+        redacted_revisions:
+          type: integer
+        remapped_revisions:
+          type: integer
+        drafts:
+          type: integer
+        addresses:
+          type: integer
+        address_change_reasons:
+          type: integer
+    OpenCopies:
+      type: object
+      required: [articles, profiles]
+      description: >
+        Other articles whose current revision and public profile documents that
+        still hold a retired identifier.
+      properties:
+        articles:
+          type: array
+          items:
+            type: string
+            format: uuid
+        profiles:
+          type: array
+          items:
+            type: string
+            format: uuid
+    RedactionResult:
+      type: object
+      required: [id, affected, media_ids, removed_media_ids, register, open_copies]
+      properties:
+        id:
+          type: string
+          format: uuid
+        affected:
+          $ref: "#/components/schemas/RedactionCounts"
+        media_ids:
+          type: array
+          description: Media referenced inside the redacted subtrees.
+          items:
+            type: string
+            format: uuid
+        removed_media_ids:
+          type: array
+          items:
+            type: string
+            format: uuid
+        register:
+          type: string
+          enum: [pending, written]
+        open_copies:
+          $ref: "#/components/schemas/OpenCopies"
+    ProfileRedactionResult:
+      type: object
+      required: [id, affected, media_ids, register, open_copies]
+      properties:
+        id:
+          type: string
+          format: uuid
+        affected:
+          type: object
+          required:
+            - document_redacted
+            - document_withdrawn
+            - biography_reset
+            - display_name_reset
+            - drafts
+          properties:
+            document_redacted:
+              type: boolean
+            document_withdrawn:
+              type: boolean
+            biography_reset:
+              type: boolean
+            display_name_reset:
+              type: boolean
+            drafts:
+              type: integer
+        media_ids:
+          type: array
+          description: Media referenced inside the redacted elements.
+          items:
+            type: string
+            format: uuid
+        register:
+          type: string
+          enum: [pending, written]
+        open_copies:
+          $ref: "#/components/schemas/OpenCopies"
+    ProfileRedactionDryRun:
+      type: object
+      required:
+        - dry_run_digest
+        - document
+        - biography
+        - display_name
+        - withdraw_document
+        - drafts
+        - media_ids
+        - implied_sources
+        - open_copies
+      properties:
+        dry_run_digest:
+          type: string
+          pattern: "^[0-9a-f]{64}$"
+        document:
+          type: [object, "null"]
+          description: The current profile document, or null if there is none.
+          required: [revision_id, visibility, treatment, elements]
+          properties:
+            revision_id:
+              type: string
+              format: uuid
+            visibility:
+              type: string
+              enum: [public, private]
+            treatment:
+              type: [string, "null"]
+              enum: [redacted, null]
+            elements:
+              type: array
+              description: >
+                SHA-256 of the canonical JSON of each targeted element. Always
+                empty while the document is private.
+              items:
+                type: object
+                required: [id, digest]
+                properties:
+                  id:
+                    type: string
+                  digest:
+                    type: string
+        biography:
+          type: boolean
+        display_name:
+          type: boolean
+        withdraw_document:
+          type: boolean
+        drafts:
+          type: object
+          required: [drafts, unparseable_drafts]
+          properties:
+            drafts:
+              type: integer
+            unparseable_drafts:
+              type: integer
+        media_ids:
+          type: array
+          description: Always empty while the document is private.
+          items:
+            type: string
+            format: uuid
+        implied_sources:
+          type: array
+          items:
+            type: string
+        open_copies:
+          $ref: "#/components/schemas/OpenCopies"
+    RedactionDryRun:
+      type: object
+      required:
+        - dry_run_digest
+        - revisions
+        - head_not_selected_but_holds_target
+        - drafts
+        - media_ids
+        - implied_sources
+        - open_copies
+        - same_slug_addresses
+        - translations_to_review
+      properties:
+        dry_run_digest:
+          type: string
+          pattern: "^[0-9a-f]{64}$"
+        revisions:
+          type: array
+          description: Every revision of the article, oldest first.
+          items:
+            type: object
+            required: [id, created_at, treatment, has_summary, redacts_summary, elements]
+            properties:
+              id:
+                type: string
+                format: uuid
+              created_at:
+                type: string
+                format: date-time
+              treatment:
+                type: [string, "null"]
+                enum: [redacted, remapped, unchanged, null]
+                description: >
+                  A revision that is only named in `targets.summaries` keeps its
+                  document and is reported as `unchanged` with `redacts_summary`.
+              has_summary:
+                type: boolean
+              redacts_summary:
+                type: boolean
+              elements:
+                type: array
+                description: >
+                  SHA-256 of the canonical JSON of each element in the revision
+                  that is retired, including elements reached through widening.
+                  Returned only here and never stored.
+                items:
+                  type: object
+                  required: [id, digest]
+                  properties:
+                    id:
+                      type: string
+                      format: uuid
+                    digest:
+                      type: string
+        head_not_selected_but_holds_target:
+          type: boolean
+          description: The current head holds a retired identifier and is only remapped.
+        drafts:
+          type: object
+          required: [drafts, unparseable_drafts]
+          properties:
+            drafts:
+              type: integer
+            unparseable_drafts:
+              type: integer
+        media_ids:
+          type: array
+          items:
+            type: string
+            format: uuid
+        implied_sources:
+          type: array
+          items:
+            type: string
+            format: uuid
+        open_copies:
+          $ref: "#/components/schemas/OpenCopies"
+        same_slug_addresses:
+          type: array
+          description: >
+            Other unredacted addresses of the article that carry the same slug as
+            a requested address, for example under another language. Redacting
+            only the requested addresses leaves the slug public through these.
+          items:
+            type: string
+            format: uuid
+        translations_to_review:
+          type: array
+          items:
+            type: object
+            required: [article_id, source_revision_id, source_revision_selected]
+            properties:
+              article_id:
+                type: string
+                format: uuid
+              source_revision_id:
+                type: [string, "null"]
+                format: uuid
+              source_revision_selected:
+                type: boolean
+    StoredRedaction:
+      type: object
+      required:
+        - id
+        - actor_id
+        - category
+        - case_reference
+        - subject
+        - targets
+        - affected
+        - replay_of
+        - created_at
+        - register
+      properties:
+        id:
+          type: string
+          format: uuid
+        actor_id:
+          type: string
+          format: uuid
+        category:
+          type: string
+        case_reference:
+          type: string
+        subject:
+          type: object
+          required: [type, id]
+          properties:
+            type:
+              type: string
+              enum: [article, profile]
+            id:
+              type: string
+              format: uuid
+        targets:
+          type: object
+          description: Identifiers only, as requested.
+        affected:
+          $ref: "#/components/schemas/RedactionCounts"
+        replay_of:
+          type: [string, "null"]
+          format: uuid
+        created_at:
+          type: string
+          format: date-time
+        register:
+          type: string
+          enum: [pending, written]
     AuditLogEntry:
       type: object
       required: [id, occurred_at, action, actor, target, details]
@@ -4665,6 +5259,7 @@ components:
         - language
         - text_kind
         - title
+        - title_redacted
         - translation_source
         - revision
         - document
@@ -4682,6 +5277,11 @@ components:
           $ref: "#/components/schemas/TextKind"
         title:
           type: string
+          description: >
+            Empty together with `title_redacted: true` if a redaction removed
+            the title.
+        title_redacted:
+          type: boolean
         translation_source:
           $ref: "#/components/schemas/TranslationSource"
         revision:
@@ -4690,7 +5290,8 @@ components:
           $ref: "#/components/schemas/Document"
     ArticleSummary:
       type: object
-      required: [id, slug, language, text_kind, title, created_at, updated_at, revision]
+      required:
+        [id, slug, language, text_kind, title, title_redacted, created_at, updated_at, revision]
       properties:
         id:
           type: string
@@ -4706,6 +5307,8 @@ components:
         title:
           type: string
           description: The title of the current revision.
+        title_redacted:
+          type: boolean
         created_at:
           type: string
           format: date-time
@@ -4787,10 +5390,13 @@ components:
       required:
         - id
         - previous_language
+        - previous_address_id
         - previous_slug
         - language
+        - address_id
         - slug
         - reason
+        - reason_redacted
         - changed_by
         - created_at
       properties:
@@ -4799,15 +5405,27 @@ components:
           format: uuid
         previous_language:
           $ref: "#/components/schemas/ContentLanguage"
-        previous_slug:
+        previous_address_id:
           type: string
+          format: uuid
+          description: The identifier of the earlier address, usable as a redaction target.
+        previous_slug:
+          type: [string, "null"]
+          description: Null if a redaction removed that address.
         language:
           $ref: "#/components/schemas/ContentLanguage"
-        slug:
+        address_id:
           type: string
+          format: uuid
+        slug:
+          type: [string, "null"]
+          description: Null if a redaction removed that address.
         reason:
           type: [string, "null"]
-          description: Null if only the language changed.
+          description: >
+            Null if only the language changed or if `reason_redacted` is true.
+        reason_redacted:
+          type: boolean
         changed_by:
           type: object
           required: [id, username]
@@ -4985,18 +5603,29 @@ components:
           enum: [address]
         previous_language:
           $ref: "#/components/schemas/ContentLanguage"
+        previous_address_id:
+          type: [string, "null"]
+          format: uuid
+          description: Null for changes of the language without an address change.
         previous_slug:
           type: [string, "null"]
           description: >
-            Null together with `slug` for changes of the language from before
-            language-specific addresses.
+            Null for changes of the language from before language-specific
+            addresses and where a redaction removed the address.
         language:
           $ref: "#/components/schemas/ContentLanguage"
+        address_id:
+          type: [string, "null"]
+          format: uuid
         slug:
           type: [string, "null"]
+          description: Null for language-only changes and removed addresses.
         reason:
           type: [string, "null"]
-          description: Null if only the language changed.
+          description: >
+            Null if only the language changed or if `reason_redacted` is true.
+        reason_redacted:
+          type: boolean
         changed_by:
           type: object
           required: [id, username]
@@ -5011,7 +5640,16 @@ components:
           format: date-time
     Revision:
       type: object
-      required: [id, parent_id, author, summary, created_at, restored_from, licence]
+      required:
+        - id
+        - parent_id
+        - author
+        - summary
+        - created_at
+        - restored_from
+        - licence
+        - redacted_at
+        - summary_redacted
       properties:
         id:
           type: string
@@ -5031,6 +5669,15 @@ components:
         summary:
           type: string
           maxLength: 500
+          description: Empty if `summary_redacted` is true.
+        summary_redacted:
+          type: boolean
+        redacted_at:
+          type: [string, "null"]
+          format: date-time
+          description: >
+            When a redaction rewrote this revision, or null. A remapped head
+            shows no sign.
         created_at:
           type: string
           format: date-time
@@ -6170,10 +6817,18 @@ components:
         - title
         - created_at
         - updated_at
+        - redacted_at
       properties:
         id:
           type: string
           format: uuid
+        redacted_at:
+          type: [string, "null"]
+          format: date-time
+          description: >
+            When a redaction last rewrote the draft, or null. A client that
+            sees a newer value or a `draft_conflict` with `details.reason:
+            redaction` must discard its local copies and reload the draft.
         kind:
           $ref: "#/components/schemas/DraftKind"
         version:

@@ -5,6 +5,7 @@ mod errors;
 mod handlers;
 mod limits;
 mod models;
+mod redaction;
 mod repository;
 mod responses;
 mod service;
@@ -15,6 +16,11 @@ pub use limits::{DraftLimits, DraftState};
 pub use models::{
     Draft, DraftChanges, DraftFilter, DraftId, DraftKind, DraftMetadata, DraftPublication,
     DraftTarget, DraftTranslationSource, DraftUsage, DraftVersion, PublishedDraft, SavedDraft,
+};
+pub use redaction::{DraftRewriteError, RewrittenDrafts};
+pub(crate) use redaction::{
+    count_unparseable_drafts, find_drafts_holding, find_drafts_of_article, find_drafts_of_profile,
+    rewrite_drafts_for_redaction,
 };
 pub use service::{
     CreateDraftError, DeleteDraftError, FindDraftError, PublishDraftError, SaveDraftError,

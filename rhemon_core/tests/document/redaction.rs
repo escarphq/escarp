@@ -4,7 +4,7 @@ use std::collections::BTreeSet;
 
 use rhemon_core::document::{
     Document, DocumentKind, Id, IdMapping, RedactError, RedactionPlan, RedactionTargets,
-    ValidationLevel, redact, redact_draft, redaction_fallback_document,
+    RetirementIndex, ValidationLevel, redact, redact_draft, redaction_fallback_document,
 };
 use serde_json::{Value, json};
 
@@ -791,4 +791,30 @@ fn unknown_nodes_without_a_frame_in_a_free_layout_cannot_become_markers() {
     let result = redaction_of(source, &targets(&[&unknown]));
 
     assert!(matches!(result, Err(RedactError::UnplaceableTarget(id)) if id.to_string() == unknown));
+}
+
+#[test]
+fn a_reused_retirement_index_matches_fresh_plans() {
+    for source in [article(), free_article()] {
+        let document = parse(source);
+        let index = RetirementIndex::new(&document);
+        assert_eq!(index.positional_ids(), &document.positional_ids());
+        let ids: Vec<Id> = document
+            .positional_ids()
+            .into_iter()
+            .filter(|id| *id != document.root())
+            .collect();
+        let mut sets: Vec<BTreeSet<Id>> = ids.iter().map(|id| BTreeSet::from([*id])).collect();
+        sets.push(ids.iter().copied().collect());
+        sets.extend(ids.chunks(3).map(|chunk| chunk.iter().copied().collect()));
+        for set in sets {
+            let expected =
+                RedactionPlan::new(&document, &RedactionTargets::Elements(set.clone())).unwrap();
+            assert_eq!(index.retire(&set).unwrap(), expected, "targets {set:?}");
+        }
+        assert_eq!(
+            index.retire(&BTreeSet::from([document.root()])),
+            Err(RedactError::RootTargeted)
+        );
+    }
 }

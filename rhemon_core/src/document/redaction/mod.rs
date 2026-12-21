@@ -4,6 +4,7 @@ mod apply;
 mod draft;
 mod elements;
 mod fallback;
+mod index;
 mod mapping;
 mod plan;
 mod redact;
@@ -11,6 +12,7 @@ mod remap;
 
 pub use draft::{DraftRewrite, DraftRewriteContext, DraftStep, rewrite_draft};
 pub use fallback::redaction_fallback_document;
+pub use index::RetirementIndex;
 pub use mapping::{IdMapping, MappingError};
 pub use plan::{RedactionPlan, RedactionTargets};
 pub use redact::{RedactError, redact, redact_draft};

@@ -20,7 +20,7 @@ pub use documents::{
     read_public_profile_document, set_profile_document_visibility,
 };
 pub(crate) use documents::{
-    find_own_profile_document, find_profile_document_language,
+    find_current_profile_document_value, find_own_profile_document, find_profile_document_language,
     publish_profile_document_in_transaction, respond_with_own_document,
 };
 pub(crate) use handlers::routes;

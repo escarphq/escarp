@@ -33,8 +33,9 @@ use uuid::Uuid;
 const CLIENT: &str = "198.51.100.7";
 const PASSWORD: &str = "correct horse battery staple";
 const UNLIMITED_REQUESTS: u32 = 1_000;
-const ALL_PERMISSIONS: [&str; 5] = [
+const ALL_PERMISSIONS: [&str; 6] = [
     "audit_log.read",
+    "content.redact",
     "media.remove",
     "reports.manage",
     "roles.assign",
@@ -928,6 +929,7 @@ async fn guards_administrators_with_permissions_from_several_roles(pool: PgPool)
             "Auditing",
             &[
                 "audit_log.read",
+                "content.redact",
                 "media.remove",
                 "reports.manage",
                 "roles.assign",

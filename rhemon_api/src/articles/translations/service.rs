@@ -93,7 +93,7 @@ pub enum UnlinkTranslationError {
 }
 
 pub(in crate::articles) struct TranslationSourceArticle {
-    id: ArticleId,
+    pub(in crate::articles) id: ArticleId,
     language: ContentLanguage,
     group: Option<Uuid>,
     pub(in crate::articles) text_kind: TextKind,

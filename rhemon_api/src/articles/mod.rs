@@ -8,6 +8,7 @@ mod languages;
 mod licence_consents;
 mod limits;
 mod models;
+mod redaction_guard;
 mod repository;
 mod responses;
 mod restores;
@@ -29,7 +30,7 @@ pub(crate) use handlers::{
 };
 pub use language_address_history::{
     LanguageAddressChange, LanguageAddressChangeId, LanguageAddressChangePage,
-    LanguageAddressEvent, SlugTransition, list_language_address_changes,
+    LanguageAddressEvent, list_language_address_changes,
 };
 pub use languages::{
     ArticleLanguageChange, ArticleLanguageChangeId, ArticleLanguageChangePage,
@@ -43,6 +44,11 @@ pub use models::{
     ArticleCursor, ArticleCursorError, ArticleId, ArticleLookup, ArticlePage, ArticleRevision,
     ArticleSummary, PageSize, PageSizeError, PublishedRevision, RandomArticle, RestoredFrom,
     RevisionAuthor, RevisionId, RevisionMetadata, RevisionPage, TranslationSource,
+};
+pub use redaction_guard::{RedactionGuardError, find_subject_of_revision};
+pub(crate) use redaction_guard::{
+    UUID_PATTERN, check_redactions, find_head_document, find_redactions_holding_draft,
+    load_redaction_context, lock_subject_for_creation,
 };
 pub use restores::{
     RESTORES_PER_ACCOUNT, RestoreLimitExceeded, RestoreRevisionError, check_restore_allowance,

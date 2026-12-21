@@ -24,6 +24,8 @@ struct RevisionResponse<'a> {
     created_at: &'a str,
     restored_from: Option<RestoredFromResponse<'a>>,
     licence: Option<&'a LicenceReference>,
+    redacted_at: Option<&'a str>,
+    summary_redacted: bool,
 }
 
 #[derive(Serialize)]
@@ -57,6 +59,8 @@ impl<'a> From<&'a RevisionMetadata> for RevisionResponse<'a> {
                 .as_ref()
                 .map(RestoredFromResponse::from),
             licence: revision.licence.as_ref(),
+            redacted_at: revision.redacted_at.as_deref(),
+            summary_redacted: revision.summary_redacted,
         }
     }
 }
@@ -91,6 +95,7 @@ pub(super) struct ArticleResponse<'a> {
     language: ContentLanguage,
     text_kind: TextKind,
     title: &'a str,
+    title_redacted: bool,
     translation_source: Option<TranslationSourceResponse<'a>>,
     revision: RevisionResponse<'a>,
     document: &'a Document,
@@ -104,6 +109,7 @@ impl<'a> From<&'a ArticleRevision> for ArticleResponse<'a> {
             language: article.language,
             text_kind: article.text_kind,
             title: &article.title,
+            title_redacted: article.title_redacted,
             translation_source: article
                 .translation_source
                 .as_ref()
@@ -122,6 +128,7 @@ pub(super) struct RevisionListResponse<'a> {
     language: ContentLanguage,
     text_kind: TextKind,
     title: &'a str,
+    title_redacted: bool,
     revisions: Vec<RevisionResponse<'a>>,
     next_cursor: Option<RevisionId>,
 }
@@ -135,6 +142,7 @@ impl<'a> From<&'a RevisionPage> for RevisionListResponse<'a> {
             language: page.language,
             text_kind: page.text_kind,
             title: &page.title,
+            title_redacted: page.title_redacted,
             revisions: page.revisions.iter().map(RevisionResponse::from).collect(),
             next_cursor: page.next_cursor,
         }
@@ -148,6 +156,7 @@ struct ArticleSummaryResponse<'a> {
     language: ContentLanguage,
     text_kind: TextKind,
     title: &'a str,
+    title_redacted: bool,
     created_at: &'a str,
     updated_at: &'a str,
     revision: RevisionResponse<'a>,
@@ -161,6 +170,7 @@ impl<'a> From<&'a ArticleSummary> for ArticleSummaryResponse<'a> {
             language: article.language,
             text_kind: article.text_kind,
             title: &article.title,
+            title_redacted: article.title_redacted,
             created_at: &article.created_at,
             updated_at: &article.updated_at,
             revision: RevisionResponse::from(&article.revision),

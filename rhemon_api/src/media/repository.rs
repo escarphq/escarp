@@ -610,22 +610,6 @@ pub(super) async fn lock_publication_candidates(
     .await
 }
 
-pub(super) async fn find_removed_revision_media(
-    connection: &mut PgConnection,
-    revision: Uuid,
-) -> Result<Vec<MediaId>, sqlx::Error> {
-    sqlx::query_scalar(
-        "SELECT media.id
-         FROM article_revision_media
-         JOIN media ON media.id = article_revision_media.media_id
-         WHERE article_revision_media.revision_id = $1 AND media.status = 'removed'
-         ORDER BY media.id",
-    )
-    .bind(revision)
-    .fetch_all(connection)
-    .await
-}
-
 pub(super) async fn find_revision_references(
     connection: &mut PgConnection,
     revision: Uuid,
@@ -861,6 +845,21 @@ pub(super) async fn mark_removed(
     )
     .bind(id)
     .bind(reason.as_str())
+    .execute(connection)
+    .await?;
+    Ok(())
+}
+
+pub(super) async fn insert_removal_register_entry(
+    connection: &mut PgConnection,
+    id: MediaId,
+) -> Result<(), sqlx::Error> {
+    sqlx::query(
+        "INSERT INTO redaction_register_outbox (entry_id, kind)
+         VALUES ($1, 'media_removal')
+         ON CONFLICT (entry_id) DO NOTHING",
+    )
+    .bind(id)
     .execute(connection)
     .await?;
     Ok(())

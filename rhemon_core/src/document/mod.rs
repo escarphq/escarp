@@ -35,7 +35,7 @@ pub use path::{Path, PathHandle, PathPoint, Stroke};
 pub use reading::{PassageRole, ReadingOrder, TextPassage};
 pub use redaction::{
     DraftRewrite, DraftRewriteContext, DraftStep, IdMapping, MappingError, RedactError,
-    RedactionPlan, RedactionTargets, redact, redact_draft, redaction_fallback_document, remap_ids,
-    rewrite_draft,
+    RedactionPlan, RedactionTargets, RetirementIndex, redact, redact_draft,
+    redaction_fallback_document, remap_ids, rewrite_draft,
 };
 pub use source::Source;

@@ -21,6 +21,12 @@ pub(super) struct ArticleAddressRow {
 }
 
 #[derive(sqlx::FromRow)]
+pub(super) struct AddressOwner {
+    pub(super) article_id: ArticleId,
+    pub(super) redacted: bool,
+}
+
+#[derive(sqlx::FromRow)]
 pub(super) struct AddressUsage {
     pub(super) count: i64,
     pub(super) reset_seconds: Option<f64>,
@@ -30,10 +36,13 @@ pub(super) struct AddressUsage {
 pub(super) struct AddressChangeRow {
     pub(super) id: ArticleAddressChangeId,
     pub(super) previous_language: String,
-    pub(super) previous_slug: String,
+    pub(super) previous_address_id: Uuid,
+    pub(super) previous_slug: Option<String>,
     pub(super) language: String,
-    pub(super) slug: String,
+    pub(super) address_id: Uuid,
+    pub(super) slug: Option<String>,
     pub(super) reason: Option<String>,
+    pub(super) reason_redacted: bool,
     pub(super) actor_id: IdentityId,
     pub(super) actor_username: String,
     pub(super) created_at: String,
@@ -59,7 +68,8 @@ pub(super) async fn lock_article_address(
          FROM articles
          WHERE id = COALESCE(
              $1,
-             (SELECT article_id FROM article_addresses WHERE language = $2 AND slug = $3)
+             (SELECT article_id FROM article_addresses
+                 WHERE language = $2 AND slug = $3 AND redacted_at IS NULL)
          )
          FOR NO KEY UPDATE",
     )
@@ -74,12 +84,16 @@ pub(super) async fn find_address_owner(
     connection: &mut PgConnection,
     language: ContentLanguage,
     slug: &str,
-) -> Result<Option<ArticleId>, sqlx::Error> {
-    sqlx::query_scalar("SELECT article_id FROM article_addresses WHERE language = $1 AND slug = $2")
-        .bind(language.as_str())
-        .bind(slug)
-        .fetch_optional(connection)
-        .await
+) -> Result<Option<AddressOwner>, sqlx::Error> {
+    sqlx::query_as(
+        "SELECT article_id, redacted_at IS NOT NULL AS redacted
+         FROM article_addresses
+         WHERE language = $1 AND slug = $2",
+    )
+    .bind(language.as_str())
+    .bind(slug)
+    .fetch_optional(connection)
+    .await
 }
 
 pub(in crate::articles) async fn claim_address(
@@ -185,16 +199,29 @@ pub(super) async fn list_address_changes(
     sqlx::query_as(
         "SELECT article_address_changes.id,
                 article_address_changes.previous_language,
-                article_address_changes.previous_slug,
+                previous_address.id AS previous_address_id,
+                CASE WHEN previous_address.redacted_at IS NULL
+                    THEN article_address_changes.previous_slug END AS previous_slug,
                 article_address_changes.language,
-                article_address_changes.slug,
+                address.id AS address_id,
+                CASE WHEN address.redacted_at IS NULL
+                    THEN article_address_changes.slug END AS slug,
                 article_address_changes.reason,
+                article_address_changes.reason_redacted,
                 article_address_changes.actor_id,
                 identities.username AS actor_username,
                 to_char(article_address_changes.created_at AT TIME ZONE 'UTC',
                         'YYYY-MM-DD\"T\"HH24:MI:SS\"Z\"') AS created_at
          FROM article_address_changes
          JOIN identities ON identities.id = article_address_changes.actor_id
+         JOIN article_addresses AS previous_address
+             ON previous_address.article_id = article_address_changes.article_id
+            AND previous_address.language = article_address_changes.previous_language
+            AND previous_address.slug = article_address_changes.previous_slug
+         JOIN article_addresses AS address
+             ON address.article_id = article_address_changes.article_id
+            AND address.language = article_address_changes.language
+            AND address.slug = article_address_changes.slug
          WHERE article_address_changes.article_id = $1 AND article_address_changes.id < $2
          ORDER BY article_address_changes.id DESC
          LIMIT $3",

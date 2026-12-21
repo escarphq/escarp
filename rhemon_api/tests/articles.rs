@@ -944,8 +944,11 @@ async fn serves_articles_with_cache_headers(pool: PgPool) {
                 "summary": "Create article",
                 "created_at": created_at,
                 "restored_from": null,
-                "licence": { "key": "CC-BY-SA-4.0", "terms_version": "1" }
+                "licence": { "key": "CC-BY-SA-4.0", "terms_version": "1" },
+                "redacted_at": null,
+                "summary_redacted": false
             },
+            "title_redacted": false,
             "translation_source": null,
             "document": canonical(&document("Rhemon", "First version."))
         })
@@ -1103,6 +1106,7 @@ async fn serves_article_lists(pool: PgPool) {
                 "language": "en",
                 "text_kind": "article",
                 "title": "Rhemon",
+                "title_redacted": false,
                 "created_at": created_at,
                 "updated_at": created_at,
                 "revision": {
@@ -1112,7 +1116,9 @@ async fn serves_article_lists(pool: PgPool) {
                     "summary": "Create article",
                     "created_at": created_at,
                     "restored_from": null,
-                    "licence": { "key": "CC-BY-SA-4.0", "terms_version": "1" }
+                    "licence": { "key": "CC-BY-SA-4.0", "terms_version": "1" },
+                    "redacted_at": null,
+                    "summary_redacted": false
                 }
             }],
             "next_cursor": next_cursor

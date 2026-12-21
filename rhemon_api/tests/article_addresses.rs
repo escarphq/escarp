@@ -427,9 +427,9 @@ async fn changes_language_and_slug_together_or_not_at_all(pool: PgPool) {
     );
     let changes = address_changes(&pool, article).await;
     assert_eq!(changes[0].previous_language, ContentLanguage::UNDETERMINED);
-    assert_eq!(changes[0].previous_slug, "munich");
+    assert_eq!(changes[0].previous_slug.as_deref(), Some("munich"));
     assert_eq!(changes[0].language, language("de"));
-    assert_eq!(changes[0].slug, "muenchen");
+    assert_eq!(changes[0].slug.as_deref(), Some("muenchen"));
     assert_eq!(changes[0].reason.as_deref(), Some("Clearer address"));
     assert_eq!(changes[0].actor_username, "jane");
     assert!(matches!(
@@ -995,10 +995,13 @@ async fn publishes_the_address_history_in_pages(pool: PgPool) {
         &json!({
             "id": newest["id"],
             "previous_language": "en",
+            "previous_address_id": newest["previous_address_id"],
             "previous_slug": "stadt",
             "language": "en",
+            "address_id": newest["address_id"],
             "slug": "city",
             "reason": "Clearer address",
+            "reason_redacted": false,
             "changed_by": { "id": jane.as_uuid(), "username": "jane" },
             "created_at": newest["created_at"]
         })
@@ -1193,10 +1196,13 @@ async fn combines_language_and_address_changes_without_repeating_any(pool: PgPoo
             "id": changes[5]["id"],
             "kind": "address",
             "previous_language": "und",
+            "previous_address_id": null,
             "previous_slug": null,
             "language": "en",
+            "address_id": null,
             "slug": null,
             "reason": null,
+            "reason_redacted": false,
             "changed_by": { "id": jane.as_uuid(), "username": "jane" },
             "created_at": changes[5]["created_at"]
         })

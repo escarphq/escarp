@@ -41,9 +41,9 @@ pub use service::{
 };
 pub(crate) use service::{
     RestoredMediaError, RetainedMedia, attach_restored_revision_media, attach_revision_media,
-    find_profile_document_media, find_removed_revision_media, find_visible_media, lock_media,
-    publish_profile_document_media, publish_replacing_media, referenced_media, replace_draft_media,
-    unpublish_unused_media,
+    find_profile_document_media, find_visible_media, lock_media, publish_profile_document_media,
+    publish_replacing_media, referenced_media, release_dropped_profile_document_media,
+    remove_media_in_transaction, replace_draft_media, unpublish_unused_media,
 };
 pub use state::MediaState;
 pub use storage::{MediaStorage, StorageError, StorageSetupError};

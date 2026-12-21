@@ -9,6 +9,7 @@ use sqlx::{PgConnection, PgExecutor, PgPool};
 use super::{
     Draft, DraftChanges, DraftFilter, DraftId, DraftKind, DraftLimits, DraftMetadata,
     DraftPublication, DraftTarget, DraftUsage, DraftVersion, PublishedDraft, SavedDraft,
+    redaction::heal_stale_draft,
     repository::{self, LockedDraft, NewDraft, ProfilePublicationRow, StoredDraftDocument},
 };
 use crate::{
@@ -19,8 +20,9 @@ use crate::{
     },
     articles::{
         ArticleId, ArticleLookup, ArticleSlug, ArticleSlugError, CreateArticleError, NewArticle,
-        PublishRevisionError, PublishingLimits, RevisionId, RevisionSummary, TextKind,
-        create_article_in_transaction, publish_revision_in_transaction,
+        PublishRevisionError, PublishingLimits, RedactionGuardError, RevisionId, RevisionSummary,
+        TextKind, check_redactions, create_article_in_transaction, find_subject_of_revision,
+        lock_subject_for_creation, publish_revision_in_transaction,
     },
     content_language::ContentLanguage,
     document_reads::{DocumentReadPermit, DocumentReads},
@@ -47,7 +49,27 @@ pub enum CreateDraftError {
     #[error("the document references media that does not exist or is not available")]
     UnavailableMedia(MediaId),
     #[error(transparent)]
+    Redaction(RedactionGuardError),
+    #[error(transparent)]
     Database(#[from] sqlx::Error),
+}
+
+impl From<RedactionGuardError> for CreateDraftError {
+    fn from(error: RedactionGuardError) -> Self {
+        match error {
+            RedactionGuardError::Database(error) => Self::Database(error),
+            error => Self::Redaction(error),
+        }
+    }
+}
+
+impl From<RedactionGuardError> for SaveDraftError {
+    fn from(error: RedactionGuardError) -> Self {
+        match error {
+            RedactionGuardError::Database(error) => Self::Database(error),
+            error => Self::Redaction(error),
+        }
+    }
 }
 
 #[derive(Debug, thiserror::Error)]
@@ -58,8 +80,12 @@ pub enum SaveDraftError {
     Published(PublishedDraft),
     #[error("the draft has changed since this version")]
     Conflict { current: DraftVersion },
+    #[error("a redaction has rewritten the draft since this version")]
+    RedactionConflict { current: DraftVersion },
     #[error(transparent)]
     InvalidDocument(DocumentError),
+    #[error(transparent)]
+    Redaction(RedactionGuardError),
     #[error("the base revision does not belong to the article")]
     UnknownBaseRevision,
     #[error("drafts of new articles have no base revision")]
@@ -110,6 +136,8 @@ pub enum PublishDraftError {
     AlreadyPublished(PublishedDraft),
     #[error("the draft has changed since this version")]
     Conflict { current: DraftVersion },
+    #[error("a redaction has rewritten the draft since this version")]
+    RedactionConflict { current: DraftVersion },
     #[error("stored draft {} is not a valid document: {}", .draft.as_uuid(), .code.as_str())]
     StoredDocument { draft: DraftId, code: ErrorCode },
     #[error(transparent)]
@@ -207,6 +235,20 @@ pub async fn create_draft(
         return Err(CreateDraftError::QuotaExceeded(exceeded));
     }
     prepare_target(&mut transaction, owner, &mut target).await?;
+    let subject = find_creation_subject(&mut transaction, owner, &target).await?;
+    match (&target, subject) {
+        (DraftTarget::Profile { .. }, _) => {
+            repository::lock_profile_for_creation(&mut transaction, owner).await?;
+        }
+        (_, Some(article)) => lock_subject_for_creation(&mut transaction, article).await?,
+        (_, None) => {}
+    }
+    check_redactions(
+        &mut transaction,
+        subject.unwrap_or(id.as_uuid()),
+        &validated.document,
+    )
+    .await?;
     repository::insert_draft(
         &mut transaction,
         &NewDraft {
@@ -238,6 +280,48 @@ pub async fn create_draft(
     transaction.commit().await?;
 
     Ok(saved(metadata, licence_consent, validated))
+}
+
+async fn read_draft_version(
+    connection: &mut PgConnection,
+    draft: DraftId,
+) -> Result<DraftVersion, sqlx::Error> {
+    sqlx::query_scalar("SELECT version FROM document_drafts WHERE id = $1")
+        .bind(draft)
+        .fetch_one(connection)
+        .await
+}
+
+async fn find_creation_subject(
+    connection: &mut PgConnection,
+    owner: IdentityId,
+    target: &DraftTarget,
+) -> Result<Option<uuid::Uuid>, sqlx::Error> {
+    match target {
+        DraftTarget::NewArticle { .. } => Ok(None),
+        DraftTarget::Article { article_id, .. } => Ok(Some(article_id.as_uuid())),
+        DraftTarget::Translation {
+            source_revision_id, ..
+        } => find_subject_of_revision(connection, source_revision_id.as_uuid()).await,
+        DraftTarget::Profile { .. } => Ok(Some(owner.as_uuid())),
+    }
+}
+
+async fn find_saving_subject(
+    connection: &mut PgConnection,
+    owner: IdentityId,
+    locked: &LockedDraft,
+) -> Result<Option<uuid::Uuid>, sqlx::Error> {
+    if locked.kind == DraftKind::Profile {
+        return Ok(Some(owner.as_uuid()));
+    }
+    if let Some(article) = locked.article_id {
+        return Ok(Some(article.as_uuid()));
+    }
+    match locked.translation_source_revision_id {
+        Some(source) => find_subject_of_revision(connection, source.as_uuid()).await,
+        None => Ok(None),
+    }
 }
 
 async fn prepare_target(
@@ -316,10 +400,30 @@ pub async fn save_draft(
             .into());
     };
     if locked.version != expected {
-        return Err(SaveDraftError::Conflict {
-            current: locked.version,
+        return Err(if locked.is_redacted_after(expected) {
+            SaveDraftError::RedactionConflict {
+                current: locked.version,
+            }
+        } else {
+            SaveDraftError::Conflict {
+                current: locked.version,
+            }
         });
     }
+    let subject = find_saving_subject(&mut transaction, owner, &locked).await?;
+    if let Some(subject) = subject
+        && heal_stale_draft(&mut transaction, draft, subject, locked.kind).await?
+    {
+        let current = read_draft_version(&mut transaction, draft).await?;
+        transaction.commit().await?;
+        return Err(SaveDraftError::RedactionConflict { current });
+    }
+    check_redactions(
+        &mut transaction,
+        subject.unwrap_or(draft.as_uuid()),
+        &validated.document,
+    )
+    .await?;
     if stored.bytes > locked.document_bytes {
         let usage = repository::find_usage(&mut transaction, owner, Some(draft)).await?;
         if let Some(exceeded) = exceeded_usage(&usage, 0, stored.bytes, limits) {
@@ -436,9 +540,25 @@ pub async fn publish_draft(
         return Err(PublishDraftError::NotFound);
     }
     if locked.version != expected {
-        return Err(PublishDraftError::Conflict {
-            current: locked.version,
+        return Err(if locked.is_redacted_after(expected) {
+            PublishDraftError::RedactionConflict {
+                current: locked.version,
+            }
+        } else {
+            PublishDraftError::Conflict {
+                current: locked.version,
+            }
         });
+    }
+    if locked.kind == DraftKind::Article {
+        let subject = find_saving_subject(&mut transaction, owner, &locked).await?;
+        if let Some(subject) = subject
+            && heal_stale_draft(&mut transaction, draft, subject, DraftKind::Article).await?
+        {
+            let current = read_draft_version(&mut transaction, draft).await?;
+            transaction.commit().await?;
+            return Err(PublishDraftError::RedactionConflict { current });
+        }
     }
     let stored = repository::load_document(&mut transaction, draft).await?;
     let document = match Document::from_value(stored) {
@@ -522,9 +642,20 @@ pub async fn publish_profile_draft(
         return Err(PublishDraftError::NotFound);
     }
     if locked.version != expected {
-        return Err(PublishDraftError::Conflict {
-            current: locked.version,
+        return Err(if locked.is_redacted_after(expected) {
+            PublishDraftError::RedactionConflict {
+                current: locked.version,
+            }
+        } else {
+            PublishDraftError::Conflict {
+                current: locked.version,
+            }
         });
+    }
+    if heal_stale_draft(&mut transaction, draft, owner.as_uuid(), DraftKind::Profile).await? {
+        let current = read_draft_version(&mut transaction, draft).await?;
+        transaction.commit().await?;
+        return Err(PublishDraftError::RedactionConflict { current });
     }
     let stored = repository::load_document(&mut transaction, draft).await?;
     let document = match Document::from_value_with(

@@ -84,6 +84,7 @@ impl From<CreateArticleError> for ApiError {
                 Self::invalid_request("invalid_title", error)
             }
             CreateArticleError::InvalidDocument(error) => reject_document(&error),
+            CreateArticleError::Redaction(error) => error.into(),
             CreateArticleError::LimitExceeded(exceeded) => exceeded.into(),
             CreateArticleError::UnavailableMedia(id) => reject_unavailable_media(&error, id),
             CreateArticleError::MediaNotReady(id) => reject_unready_media(&error, id),
@@ -107,6 +108,7 @@ impl From<PublishRevisionError> for ApiError {
                 Self::invalid_request("invalid_title", error)
             }
             PublishRevisionError::InvalidDocument(error) => reject_document(&error),
+            PublishRevisionError::Redaction(error) => error.into(),
             PublishRevisionError::LimitExceeded(exceeded) => exceeded.into(),
             PublishRevisionError::UnavailableMedia(id) => reject_unavailable_media(&error, id),
             PublishRevisionError::MediaNotReady(id) => reject_unready_media(&error, id),
@@ -165,6 +167,7 @@ impl From<RestoreRevisionError> for ApiError {
                 tracing::warn!("stored revision title is not accepted by this server version");
                 unreadable_stored_document()
             }
+            RestoreRevisionError::Redaction(error) => error.into(),
             RestoreRevisionError::StoredDocument(ref stored) => {
                 reject_unreadable_stored_revision(stored)
             }

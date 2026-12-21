@@ -1,0 +1,247 @@
+// SPDX-License-Identifier: AGPL-3.0-only
+
+use std::collections::BTreeSet;
+
+use rhemon_core::document::{Document, Id, IdMapping, remap_ids};
+use serde_json::Value;
+use sqlx::PgConnection;
+use uuid::Uuid;
+
+use crate::error::ApiError;
+
+#[derive(Debug, thiserror::Error)]
+pub enum RedactionGuardError {
+    #[error("the document contains content that was removed by a redaction")]
+    RedactedContent,
+    #[error("the heading of the document was removed by a redaction")]
+    RedactedTitle,
+    #[error("the document contains a redaction marker that no redaction of the article created")]
+    UnlistedMarker,
+    #[error(transparent)]
+    Database(#[from] sqlx::Error),
+}
+
+impl From<RedactionGuardError> for ApiError {
+    fn from(error: RedactionGuardError) -> Self {
+        match error {
+            RedactionGuardError::RedactedContent => Self::conflict("redacted_content", error),
+            RedactionGuardError::RedactedTitle => Self::conflict("redacted_title", error),
+            RedactionGuardError::UnlistedMarker => {
+                Self::invalid_request("invalid_redaction_marker", error)
+            }
+            RedactionGuardError::Database(error) => Self::internal(error),
+        }
+    }
+}
+
+pub(crate) fn reject_redacted_title(document: &Document) -> Result<(), RedactionGuardError> {
+    let heading = document
+        .node(document.root())
+        .and_then(|root| root.children().first().copied());
+    let is_redacted = heading.is_some_and(|heading| document.marker_owners().contains(&heading));
+    if is_redacted && document.title_text().is_empty() {
+        return Err(RedactionGuardError::RedactedTitle);
+    }
+    Ok(())
+}
+
+pub(crate) async fn check_redactions(
+    connection: &mut PgConnection,
+    subject: Uuid,
+    document: &Document,
+) -> Result<(), RedactionGuardError> {
+    let positional = to_uuids(&document.positional_ids());
+    let retired: bool = sqlx::query_scalar(
+        "SELECT EXISTS (
+             SELECT 1 FROM redacted_elements
+             WHERE subject_id = $1 AND element_id = ANY($2)
+         )",
+    )
+    .bind(subject)
+    .bind(&positional)
+    .fetch_one(&mut *connection)
+    .await?;
+    if retired {
+        return Err(RedactionGuardError::RedactedContent);
+    }
+    let owners = to_uuids(&document.marker_owners());
+    if owners.is_empty() {
+        return Ok(());
+    }
+    let listed: i64 = sqlx::query_scalar(
+        "SELECT count(DISTINCT element_id) FROM redaction_markers
+         WHERE subject_id = $1 AND element_id = ANY($2)",
+    )
+    .bind(subject)
+    .bind(&owners)
+    .fetch_one(connection)
+    .await?;
+    if usize::try_from(listed).ok() != Some(owners.len()) {
+        return Err(RedactionGuardError::UnlistedMarker);
+    }
+    Ok(())
+}
+
+pub(crate) async fn copy_markers(
+    connection: &mut PgConnection,
+    from: Uuid,
+    to: Uuid,
+    document: &Document,
+) -> Result<(), sqlx::Error> {
+    let owners = to_uuids(&document.marker_owners());
+    if owners.is_empty() {
+        return Ok(());
+    }
+    sqlx::query(
+        "INSERT INTO redaction_markers (subject_id, element_id, redaction_id)
+         SELECT $2, element_id, redaction_id
+         FROM redaction_markers
+         WHERE subject_id = $1 AND element_id = ANY($3)
+         ON CONFLICT DO NOTHING",
+    )
+    .bind(from)
+    .bind(to)
+    .bind(&owners)
+    .execute(connection)
+    .await?;
+    Ok(())
+}
+
+pub(crate) async fn lock_subject_for_creation(
+    connection: &mut PgConnection,
+    article: Uuid,
+) -> Result<(), sqlx::Error> {
+    sqlx::query("SELECT 1 FROM articles WHERE id = $1 FOR KEY SHARE")
+        .bind(article)
+        .fetch_optional(connection)
+        .await?;
+    Ok(())
+}
+
+pub(crate) async fn apply_stored_mappings(
+    connection: &mut PgConnection,
+    article: Uuid,
+    stored: Value,
+) -> Result<Value, sqlx::Error> {
+    let mappings: Vec<Value> = sqlx::query_scalar(
+        "SELECT affected -> 'mapping' FROM redactions
+         WHERE subject_type = 'article' AND subject_id = $1
+         ORDER BY created_at, id",
+    )
+    .bind(article)
+    .fetch_all(connection)
+    .await?;
+    let mut document = stored;
+    for stored_mapping in &mappings {
+        let Some(mapping) = parse_mapping(stored_mapping) else {
+            return Err(sqlx::Error::Decode(
+                "stored redaction mapping is invalid".into(),
+            ));
+        };
+        document = remap_ids(&document, &mapping);
+    }
+    Ok(document)
+}
+
+pub(crate) fn parse_mapping(value: &Value) -> Option<IdMapping> {
+    let pairs = value
+        .as_object()?
+        .iter()
+        .map(|(retired, fresh)| {
+            let retired = retired.parse::<Id>().ok()?;
+            let fresh = fresh.as_str()?.parse::<Id>().ok()?;
+            Some((retired, fresh))
+        })
+        .collect::<Option<Vec<_>>>()?;
+    IdMapping::from_pairs(pairs).ok()
+}
+
+pub(crate) const UUID_PATTERN: &str =
+    "[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}";
+
+pub(crate) async fn find_redactions_holding_draft(
+    connection: &mut PgConnection,
+    subject: Uuid,
+    draft: Uuid,
+) -> Result<Vec<Uuid>, sqlx::Error> {
+    let redacted: bool =
+        sqlx::query_scalar("SELECT EXISTS (SELECT 1 FROM redacted_elements WHERE subject_id = $1)")
+            .bind(subject)
+            .fetch_one(&mut *connection)
+            .await?;
+    if !redacted {
+        return Ok(Vec::new());
+    }
+    sqlx::query_scalar(
+        "SELECT redacted_elements.redaction_id
+         FROM document_drafts
+         CROSS JOIN LATERAL regexp_matches(document_drafts.document::text, $3, 'g')
+             AS found (match)
+         JOIN redacted_elements
+             ON redacted_elements.subject_id = $2
+            AND redacted_elements.element_id = found.match[1]::uuid
+         JOIN redactions ON redactions.id = redacted_elements.redaction_id
+         WHERE document_drafts.id = $1
+         GROUP BY redacted_elements.redaction_id, redactions.created_at
+         ORDER BY redactions.created_at, redacted_elements.redaction_id",
+    )
+    .bind(draft)
+    .bind(subject)
+    .bind(UUID_PATTERN)
+    .fetch_all(connection)
+    .await
+}
+
+pub(crate) async fn load_redaction_context(
+    connection: &mut PgConnection,
+    redaction: Uuid,
+    subject: Uuid,
+) -> Result<Option<(BTreeSet<Id>, IdMapping)>, sqlx::Error> {
+    let stored: Option<Value> = sqlx::query_scalar(
+        "SELECT affected -> 'mapping' FROM redactions WHERE id = $1 AND subject_id = $2",
+    )
+    .bind(redaction)
+    .bind(subject)
+    .fetch_optional(&mut *connection)
+    .await?;
+    let Some(mapping) = stored.as_ref().and_then(parse_mapping) else {
+        return Ok(None);
+    };
+    let retired: Vec<Uuid> = sqlx::query_scalar(
+        "SELECT element_id FROM redacted_elements WHERE redaction_id = $1 AND subject_id = $2",
+    )
+    .bind(redaction)
+    .bind(subject)
+    .fetch_all(connection)
+    .await?;
+    Ok(Some((retired.into_iter().map(Id::from).collect(), mapping)))
+}
+
+pub(crate) async fn find_head_document(
+    connection: &mut PgConnection,
+    article: Uuid,
+) -> Result<Option<Value>, sqlx::Error> {
+    sqlx::query_scalar(
+        "SELECT article_revisions.document
+         FROM articles
+         JOIN article_revisions ON article_revisions.id = articles.head_revision_id
+         WHERE articles.id = $1",
+    )
+    .bind(article)
+    .fetch_optional(connection)
+    .await
+}
+
+pub async fn find_subject_of_revision(
+    connection: &mut PgConnection,
+    revision: Uuid,
+) -> Result<Option<Uuid>, sqlx::Error> {
+    sqlx::query_scalar("SELECT article_id FROM article_revisions WHERE id = $1")
+        .bind(revision)
+        .fetch_optional(connection)
+        .await
+}
+
+fn to_uuids(ids: &BTreeSet<Id>) -> Vec<Uuid> {
+    ids.iter().map(|id| id.as_uuid()).collect()
+}

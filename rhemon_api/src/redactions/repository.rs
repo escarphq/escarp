@@ -1,0 +1,604 @@
+// SPDX-License-Identifier: AGPL-3.0-only
+
+use serde_json::{Map, Value};
+use sqlx::PgConnection;
+use uuid::Uuid;
+
+use super::models::Category;
+use crate::articles::UUID_PATTERN;
+
+#[derive(sqlx::FromRow)]
+pub(super) struct ArticleRow {
+    pub(super) head_revision_id: Uuid,
+    pub(super) language: String,
+    pub(super) slug: String,
+    pub(super) translation_group_id: Option<Uuid>,
+}
+
+#[derive(sqlx::FromRow)]
+pub(super) struct RevisionInfo {
+    pub(super) id: Uuid,
+    pub(super) created_at: String,
+    pub(super) has_summary: bool,
+    pub(super) document_bytes: i32,
+}
+
+#[derive(sqlx::FromRow)]
+pub(super) struct AddressInfo {
+    pub(super) id: Uuid,
+    pub(super) language: String,
+    pub(super) slug: String,
+    pub(super) redacted: bool,
+}
+
+#[derive(sqlx::FromRow)]
+pub(super) struct StoredRedaction {
+    pub(super) id: Uuid,
+    pub(super) actor_id: Uuid,
+    pub(super) category: String,
+    pub(super) case_reference: String,
+    pub(super) subject_type: String,
+    pub(super) subject_id: Uuid,
+    pub(super) targets: Value,
+    pub(super) affected: Value,
+    pub(super) replay_of: Option<Uuid>,
+    pub(super) created_at: String,
+    pub(super) written: bool,
+    pub(super) redacted_revisions: i64,
+    pub(super) remapped_revisions: i64,
+}
+
+#[derive(sqlx::FromRow)]
+pub(super) struct TranslationRow {
+    pub(super) article_id: Uuid,
+    pub(super) source_revision_id: Option<Uuid>,
+}
+
+pub(super) struct NewRedaction<'a> {
+    pub(super) id: Uuid,
+    pub(super) actor: Uuid,
+    pub(super) category: Category,
+    pub(super) case_reference: &'a str,
+    pub(super) article: Uuid,
+    pub(super) targets: &'a Value,
+    pub(super) affected: &'a Value,
+}
+
+pub(super) async fn find_article(
+    connection: &mut PgConnection,
+    article: Uuid,
+) -> Result<Option<ArticleRow>, sqlx::Error> {
+    sqlx::query_as(
+        "SELECT head_revision_id, language, slug, translation_group_id FROM articles WHERE id = $1",
+    )
+    .bind(article)
+    .fetch_optional(connection)
+    .await
+}
+
+pub(super) async fn lock_article(
+    connection: &mut PgConnection,
+    article: Uuid,
+) -> Result<Option<ArticleRow>, sqlx::Error> {
+    sqlx::query_as(
+        "SELECT head_revision_id, language, slug, translation_group_id
+         FROM articles WHERE id = $1 FOR UPDATE",
+    )
+    .bind(article)
+    .fetch_optional(connection)
+    .await
+}
+
+pub(super) async fn find_existing(
+    connection: &mut PgConnection,
+    id: Uuid,
+) -> Result<Option<StoredRedaction>, sqlx::Error> {
+    sqlx::query_as(
+        "SELECT redactions.id, redactions.actor_id, redactions.category,
+                redactions.case_reference, redactions.subject_type, redactions.subject_id,
+                redactions.targets, redactions.affected, redactions.replay_of,
+                to_char(redactions.created_at AT TIME ZONE 'UTC',
+                        'YYYY-MM-DD\"T\"HH24:MI:SS\"Z\"') AS created_at,
+                (redactions.replay_of IS NOT NULL
+                    OR COALESCE(
+                        (SELECT written_at IS NOT NULL FROM redaction_register_outbox
+                         WHERE entry_id = redactions.id),
+                        false)
+                ) AS written,
+                (SELECT count(*) FROM redaction_revisions
+                 WHERE redaction_id = redactions.id AND treatment = 'redacted')
+                    AS redacted_revisions,
+                (SELECT count(*) FROM redaction_revisions
+                 WHERE redaction_id = redactions.id AND treatment = 'remapped')
+                    AS remapped_revisions
+         FROM redactions
+         WHERE redactions.id = $1 OR redactions.replay_of = $1
+         ORDER BY redactions.created_at
+         LIMIT 1",
+    )
+    .bind(id)
+    .fetch_optional(connection)
+    .await
+}
+
+pub(super) async fn list_redactions(
+    connection: &mut PgConnection,
+    before: Option<Uuid>,
+    limit: i64,
+) -> Result<Vec<StoredRedaction>, sqlx::Error> {
+    sqlx::query_as(
+        "SELECT redactions.id, redactions.actor_id, redactions.category,
+                redactions.case_reference, redactions.subject_type, redactions.subject_id,
+                redactions.targets, redactions.affected, redactions.replay_of,
+                to_char(redactions.created_at AT TIME ZONE 'UTC',
+                        'YYYY-MM-DD\"T\"HH24:MI:SS\"Z\"') AS created_at,
+                (redactions.replay_of IS NOT NULL
+                    OR COALESCE(
+                        (SELECT written_at IS NOT NULL FROM redaction_register_outbox
+                         WHERE entry_id = redactions.id),
+                        false)
+                ) AS written,
+                (SELECT count(*) FROM redaction_revisions
+                 WHERE redaction_id = redactions.id AND treatment = 'redacted')
+                    AS redacted_revisions,
+                (SELECT count(*) FROM redaction_revisions
+                 WHERE redaction_id = redactions.id AND treatment = 'remapped')
+                    AS remapped_revisions
+         FROM redactions
+         WHERE redactions.id < COALESCE($1, 'ffffffff-ffff-ffff-ffff-ffffffffffff'::uuid)
+         ORDER BY redactions.id DESC
+         LIMIT $2",
+    )
+    .bind(before)
+    .bind(limit)
+    .fetch_all(connection)
+    .await
+}
+
+pub(super) async fn list_revisions(
+    connection: &mut PgConnection,
+    article: Uuid,
+) -> Result<Vec<RevisionInfo>, sqlx::Error> {
+    sqlx::query_as(
+        "SELECT id,
+                to_char(created_at AT TIME ZONE 'UTC',
+                        'YYYY-MM-DD\"T\"HH24:MI:SS\"Z\"') AS created_at,
+                (summary <> '' AND NOT summary_redacted) AS has_summary,
+                document_bytes
+         FROM article_revisions
+         WHERE article_id = $1
+         ORDER BY id",
+    )
+    .bind(article)
+    .fetch_all(connection)
+    .await
+}
+
+pub(super) async fn lock_revisions(
+    connection: &mut PgConnection,
+    revisions: &[Uuid],
+) -> Result<(), sqlx::Error> {
+    sqlx::query(
+        "SELECT id FROM article_revisions WHERE id = ANY($1) ORDER BY id FOR NO KEY UPDATE",
+    )
+    .bind(revisions)
+    .fetch_all(connection)
+    .await?;
+    Ok(())
+}
+
+pub(super) async fn load_document(
+    connection: &mut PgConnection,
+    revision: Uuid,
+) -> Result<Value, sqlx::Error> {
+    sqlx::query_scalar("SELECT document FROM article_revisions WHERE id = $1")
+        .bind(revision)
+        .fetch_one(connection)
+        .await
+}
+
+pub(super) async fn find_addresses(
+    connection: &mut PgConnection,
+    article: Uuid,
+    ids: &[Uuid],
+    lock: bool,
+) -> Result<Vec<AddressInfo>, sqlx::Error> {
+    let query = if lock {
+        "SELECT id, language, slug, redacted_at IS NOT NULL AS redacted
+         FROM article_addresses WHERE article_id = $1 AND id = ANY($2)
+         ORDER BY id FOR NO KEY UPDATE"
+    } else {
+        "SELECT id, language, slug, redacted_at IS NOT NULL AS redacted
+         FROM article_addresses WHERE article_id = $1 AND id = ANY($2)
+         ORDER BY id"
+    };
+    sqlx::query_as(query)
+        .bind(article)
+        .bind(ids)
+        .fetch_all(connection)
+        .await
+}
+
+pub(super) async fn find_same_slug_addresses(
+    connection: &mut PgConnection,
+    article: Uuid,
+    requested: &[Uuid],
+) -> Result<Vec<Uuid>, sqlx::Error> {
+    sqlx::query_scalar(
+        "SELECT other.id
+         FROM article_addresses AS other
+         WHERE other.article_id = $1
+           AND other.redacted_at IS NULL
+           AND NOT (other.id = ANY($2))
+           AND other.slug IN (
+               SELECT slug FROM article_addresses WHERE article_id = $1 AND id = ANY($2)
+           )
+         ORDER BY other.id",
+    )
+    .bind(article)
+    .bind(requested)
+    .fetch_all(connection)
+    .await
+}
+
+pub(super) async fn find_reason_rows(
+    connection: &mut PgConnection,
+    article: Uuid,
+    addresses: &[Uuid],
+    reasons: &[Uuid],
+    lock: bool,
+) -> Result<Vec<Uuid>, sqlx::Error> {
+    let suffix = if lock { " FOR NO KEY UPDATE" } else { "" };
+    let query = format!(
+        "SELECT article_address_changes.id
+         FROM article_address_changes
+         WHERE article_address_changes.article_id = $1
+           AND article_address_changes.reason IS NOT NULL
+           AND NOT article_address_changes.reason_redacted
+           AND (
+               article_address_changes.id = ANY($3)
+               OR EXISTS (
+                   SELECT 1 FROM article_addresses
+                   WHERE article_addresses.id = ANY($2)
+                     AND article_addresses.article_id = $1
+                     AND ((article_addresses.language, article_addresses.slug) IN (
+                              (article_address_changes.language, article_address_changes.slug),
+                              (article_address_changes.previous_language,
+                               article_address_changes.previous_slug)))
+               )
+           )
+         ORDER BY article_address_changes.id{suffix}"
+    );
+    sqlx::query_scalar(sqlx::AssertSqlSafe(query))
+        .bind(article)
+        .bind(addresses)
+        .bind(reasons)
+        .fetch_all(connection)
+        .await
+}
+
+pub(super) async fn count_known_reason_rows(
+    connection: &mut PgConnection,
+    article: Uuid,
+    reasons: &[Uuid],
+) -> Result<i64, sqlx::Error> {
+    sqlx::query_scalar(
+        "SELECT count(*) FROM article_address_changes WHERE article_id = $1 AND id = ANY($2)",
+    )
+    .bind(article)
+    .bind(reasons)
+    .fetch_one(connection)
+    .await
+}
+
+pub(super) async fn scan_revisions_holding(
+    connection: &mut PgConnection,
+    article: Uuid,
+    excluded: &[Uuid],
+    retired: &Value,
+) -> Result<Vec<Uuid>, sqlx::Error> {
+    sqlx::query_scalar(
+        "SELECT article_revisions.id
+         FROM article_revisions
+         WHERE article_revisions.article_id = $1
+           AND NOT (article_revisions.id = ANY($2))
+           AND EXISTS (
+               SELECT 1
+               FROM regexp_matches(article_revisions.document::text, $4, 'g') AS found (match)
+               WHERE $3::jsonb ? found.match[1]
+           )
+         ORDER BY article_revisions.id",
+    )
+    .bind(article)
+    .bind(excluded)
+    .bind(retired)
+    .bind(UUID_PATTERN)
+    .fetch_all(connection)
+    .await
+}
+
+pub(super) async fn find_open_article_copies(
+    connection: &mut PgConnection,
+    article: Uuid,
+    retired: &Value,
+) -> Result<Vec<Uuid>, sqlx::Error> {
+    sqlx::query_scalar(
+        "SELECT articles.id
+         FROM articles
+         JOIN article_revisions ON article_revisions.id = articles.head_revision_id
+         WHERE articles.id <> $1
+           AND EXISTS (
+               SELECT 1
+               FROM regexp_matches(article_revisions.document::text, $3, 'g') AS found (match)
+               WHERE $2::jsonb ? found.match[1]
+           )
+         ORDER BY articles.id",
+    )
+    .bind(article)
+    .bind(retired)
+    .bind(UUID_PATTERN)
+    .fetch_all(connection)
+    .await
+}
+
+pub(super) async fn find_open_profile_copies(
+    connection: &mut PgConnection,
+    retired: &Value,
+) -> Result<Vec<Uuid>, sqlx::Error> {
+    sqlx::query_scalar(
+        "SELECT profile_documents.identity_id
+         FROM profile_documents
+         WHERE profile_documents.visibility = 'public'
+           AND EXISTS (
+               SELECT 1
+               FROM regexp_matches(profile_documents.document::text, $2, 'g') AS found (match)
+               WHERE $1::jsonb ? found.match[1]
+           )
+         ORDER BY profile_documents.identity_id",
+    )
+    .bind(retired)
+    .bind(UUID_PATTERN)
+    .fetch_all(connection)
+    .await
+}
+
+pub(super) async fn find_translations(
+    connection: &mut PgConnection,
+    article: Uuid,
+    group: Option<Uuid>,
+) -> Result<Vec<TranslationRow>, sqlx::Error> {
+    sqlx::query_as(
+        "SELECT article_id, source_revision_id FROM (
+             SELECT roots.article_id, roots.translation_source_revision_id AS source_revision_id
+             FROM article_revisions AS roots
+             JOIN article_revisions AS sources
+                 ON sources.id = roots.translation_source_revision_id
+             WHERE sources.article_id = $1 AND roots.parent_revision_id IS NULL
+             UNION
+             SELECT articles.id, NULL::uuid
+             FROM articles
+             WHERE $2::uuid IS NOT NULL
+               AND articles.translation_group_id = $2
+               AND articles.id <> $1
+               AND NOT EXISTS (
+                   SELECT 1 FROM article_revisions AS roots
+                   JOIN article_revisions AS sources
+                       ON sources.id = roots.translation_source_revision_id
+                   WHERE roots.article_id = articles.id
+                     AND roots.parent_revision_id IS NULL
+                     AND sources.article_id = $1
+               )
+         ) AS translations
+         ORDER BY article_id",
+    )
+    .bind(article)
+    .bind(group)
+    .fetch_all(connection)
+    .await
+}
+
+pub(super) async fn insert_redaction(
+    connection: &mut PgConnection,
+    redaction: &NewRedaction<'_>,
+) -> Result<(), sqlx::Error> {
+    sqlx::query(
+        "INSERT INTO redactions
+             (id, actor_id, category, case_reference, subject_type, subject_id, targets, affected,
+              created_at)
+         VALUES ($1, $2, $3, $4, 'article', $5, $6, $7,
+                 GREATEST(
+                     clock_timestamp(),
+                     COALESCE(
+                         (SELECT max(created_at) + interval '1 microsecond'
+                          FROM redactions
+                          WHERE subject_type = 'article' AND subject_id = $5),
+                         '-infinity'::timestamptz)
+                 ))",
+    )
+    .bind(redaction.id)
+    .bind(redaction.actor)
+    .bind(redaction.category.as_str())
+    .bind(redaction.case_reference)
+    .bind(redaction.article)
+    .bind(redaction.targets)
+    .bind(redaction.affected)
+    .execute(&mut *connection)
+    .await?;
+    sqlx::query("SELECT set_config('rhemon.redaction_id', $1, true)")
+        .bind(redaction.id.to_string())
+        .execute(connection)
+        .await?;
+    Ok(())
+}
+
+pub(super) async fn insert_treatment(
+    connection: &mut PgConnection,
+    redaction: Uuid,
+    revision: Uuid,
+    treatment: &str,
+    head_mapping: Option<&Map<String, Value>>,
+) -> Result<(), sqlx::Error> {
+    sqlx::query(
+        "INSERT INTO redaction_revisions (redaction_id, revision_id, treatment, head_mapping)
+         VALUES ($1, $2, $3, $4)",
+    )
+    .bind(redaction)
+    .bind(revision)
+    .bind(treatment)
+    .bind(head_mapping.map(|mapping| Value::Object(mapping.clone())))
+    .execute(connection)
+    .await?;
+    Ok(())
+}
+
+pub(super) async fn insert_retired_elements(
+    connection: &mut PgConnection,
+    redaction: Uuid,
+    subject: Uuid,
+    elements: &[Uuid],
+) -> Result<(), sqlx::Error> {
+    sqlx::query(
+        "INSERT INTO redacted_elements (subject_id, element_id, redaction_id)
+         SELECT $1, element, $2 FROM unnest($3::uuid[]) AS element",
+    )
+    .bind(subject)
+    .bind(redaction)
+    .bind(elements)
+    .execute(connection)
+    .await?;
+    Ok(())
+}
+
+pub(super) async fn insert_markers(
+    connection: &mut PgConnection,
+    redaction: Uuid,
+    subject: Uuid,
+    elements: &[Uuid],
+) -> Result<(), sqlx::Error> {
+    sqlx::query(
+        "INSERT INTO redaction_markers (subject_id, element_id, redaction_id)
+         SELECT $1, element, $2 FROM unnest($3::uuid[]) AS element
+         ON CONFLICT DO NOTHING",
+    )
+    .bind(subject)
+    .bind(redaction)
+    .bind(elements)
+    .execute(connection)
+    .await?;
+    Ok(())
+}
+
+pub(super) async fn redact_revision(
+    connection: &mut PgConnection,
+    redaction: Uuid,
+    revision: Uuid,
+    document: Option<&str>,
+    redacts_summary: bool,
+) -> Result<(), sqlx::Error> {
+    sqlx::query(
+        "UPDATE article_revisions
+         SET document = COALESCE($3::jsonb, document),
+             summary = CASE WHEN $4 THEN '' ELSE summary END,
+             summary_redacted = summary_redacted OR $4,
+             redacted_at = (SELECT created_at FROM redactions WHERE id = $2)
+         WHERE id = $1",
+    )
+    .bind(revision)
+    .bind(redaction)
+    .bind(document)
+    .bind(redacts_summary)
+    .execute(connection)
+    .await?;
+    Ok(())
+}
+
+pub(super) async fn remap_revision(
+    connection: &mut PgConnection,
+    revision: Uuid,
+    document: &str,
+) -> Result<(), sqlx::Error> {
+    sqlx::query("UPDATE article_revisions SET document = $2::jsonb WHERE id = $1")
+        .bind(revision)
+        .bind(document)
+        .execute(connection)
+        .await?;
+    Ok(())
+}
+
+pub(super) async fn redact_addresses(
+    connection: &mut PgConnection,
+    redaction: Uuid,
+    addresses: &[Uuid],
+) -> Result<(), sqlx::Error> {
+    sqlx::query(
+        "UPDATE article_addresses
+         SET redacted_at = (SELECT created_at FROM redactions WHERE id = $1)
+         WHERE id = ANY($2)",
+    )
+    .bind(redaction)
+    .bind(addresses)
+    .execute(connection)
+    .await?;
+    Ok(())
+}
+
+pub(super) async fn redact_address_reasons(
+    connection: &mut PgConnection,
+    reasons: &[Uuid],
+) -> Result<(), sqlx::Error> {
+    sqlx::query(
+        "UPDATE article_address_changes SET reason = NULL, reason_redacted = true
+         WHERE id = ANY($1)",
+    )
+    .bind(reasons)
+    .execute(connection)
+    .await?;
+    Ok(())
+}
+
+pub(super) async fn advance_search_version(
+    connection: &mut PgConnection,
+    article: Uuid,
+) -> Result<(), sqlx::Error> {
+    sqlx::query(
+        "UPDATE articles SET search_version = nextval('article_search_version_seq') WHERE id = $1",
+    )
+    .bind(article)
+    .execute(connection)
+    .await?;
+    Ok(())
+}
+
+pub(super) async fn insert_register_entry(
+    connection: &mut PgConnection,
+    redaction: Uuid,
+) -> Result<(), sqlx::Error> {
+    sqlx::query("INSERT INTO redaction_register_outbox (entry_id, kind) VALUES ($1, 'redaction')")
+        .bind(redaction)
+        .execute(connection)
+        .await?;
+    Ok(())
+}
+
+pub(super) async fn find_register_status(
+    connection: &mut PgConnection,
+    redaction: Uuid,
+) -> Result<bool, sqlx::Error> {
+    let written: Option<bool> = sqlx::query_scalar(
+        "SELECT written_at IS NOT NULL FROM redaction_register_outbox WHERE entry_id = $1",
+    )
+    .bind(redaction)
+    .fetch_optional(connection)
+    .await?;
+    Ok(written.unwrap_or(true))
+}
+
+pub(super) async fn load_retired_elements(
+    connection: &mut PgConnection,
+    redaction: Uuid,
+) -> Result<Vec<Uuid>, sqlx::Error> {
+    sqlx::query_scalar("SELECT element_id FROM redacted_elements WHERE redaction_id = $1")
+        .bind(redaction)
+        .fetch_all(connection)
+        .await
+}

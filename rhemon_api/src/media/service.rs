@@ -479,15 +479,27 @@ pub async fn remove_media(
     authorize(db, actor, &[Permission::MediaRemove]).await?;
     let mut transaction = db.begin().await?;
     authorize_in_transaction(&mut transaction, actor, &[Permission::MediaRemove]).await?;
-    let (owner, status) = repository::lock_media_owner(&mut transaction, id)
+    remove_media_in_transaction(&mut transaction, actor, id, reason).await?;
+    transaction.commit().await?;
+    Ok(())
+}
+
+pub(crate) async fn remove_media_in_transaction(
+    connection: &mut PgConnection,
+    actor: IdentityId,
+    id: MediaId,
+    reason: RemovalReason,
+) -> Result<bool, RemoveMediaError> {
+    let (owner, status) = repository::lock_media_owner(connection, id)
         .await?
         .ok_or(RemoveMediaError::NotFound)?;
     if MediaStatus::parse(&status) == Some(MediaStatus::Removed) {
-        return Ok(());
+        return Ok(false);
     }
-    repository::mark_removed(&mut transaction, id, reason).await?;
+    repository::mark_removed(connection, id, reason).await?;
+    repository::insert_removal_register_entry(connection, id).await?;
     record_audit_event(
-        &mut transaction,
+        connection,
         AuditEvent {
             actor: Some(actor),
             action: "media.removed",
@@ -500,8 +512,7 @@ pub async fn remove_media(
         },
     )
     .await?;
-    transaction.commit().await?;
-    Ok(())
+    Ok(true)
 }
 
 pub(crate) fn referenced_media(document: &Document) -> Vec<Uuid> {
@@ -627,13 +638,6 @@ pub(crate) async fn attach_restored_revision_media(
     )
     .await?;
     Ok(())
-}
-
-pub(crate) async fn find_removed_revision_media(
-    connection: &mut PgConnection,
-    revision: Uuid,
-) -> Result<Vec<MediaId>, sqlx::Error> {
-    repository::find_removed_revision_media(connection, revision).await
 }
 
 fn sorted_unique(media: &[Uuid]) -> Vec<Uuid> {
@@ -778,6 +782,25 @@ pub(crate) async fn publish_profile_document_media(
     repository::publish_media(connection, &to_publish).await?;
     repository::unpublish_unused_media(connection, &dropped).await?;
     Ok(())
+}
+
+pub(crate) async fn release_dropped_profile_document_media(
+    connection: &mut PgConnection,
+    profile: IdentityId,
+    remaining: &[Uuid],
+) -> Result<(), sqlx::Error> {
+    let dropped: Vec<MediaId> = repository::find_profile_references(connection, profile)
+        .await?
+        .into_iter()
+        .filter(|id| !remaining.contains(&id.as_uuid()))
+        .collect();
+    if dropped.is_empty() {
+        return Ok(());
+    }
+    let ids: Vec<Uuid> = dropped.iter().copied().map(MediaId::as_uuid).collect();
+    repository::lock_publication_candidates(connection, &ids).await?;
+    repository::delete_profile_references(connection, profile, &dropped).await?;
+    repository::unpublish_unused_media(connection, &dropped).await
 }
 
 enum Reference {

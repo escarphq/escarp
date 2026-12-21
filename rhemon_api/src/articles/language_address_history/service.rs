@@ -37,18 +37,16 @@ impl From<Uuid> for LanguageAddressChangeId {
 }
 
 #[derive(Debug, Clone, PartialEq, Eq)]
-pub struct SlugTransition {
-    pub previous: String,
-    pub current: String,
-}
-
-#[derive(Debug, Clone, PartialEq, Eq)]
 pub enum LanguageAddressEvent {
     Address {
         previous_language: ContentLanguage,
+        previous_address_id: Option<Uuid>,
         language: ContentLanguage,
-        slugs: Option<SlugTransition>,
+        address_id: Option<Uuid>,
+        previous_slug: Option<String>,
+        slug: Option<String>,
         reason: Option<String>,
+        reason_redacted: bool,
     },
     Translation {
         action: TranslationAction,
@@ -96,11 +94,12 @@ impl From<AddressEventRow> for LanguageAddressEvent {
         Self::Address {
             previous_language: ContentLanguage::from_stored(&row.previous_language),
             language: ContentLanguage::from_stored(&row.language),
-            slugs: row
-                .previous_slug
-                .zip(row.slug)
-                .map(|(previous, current)| SlugTransition { previous, current }),
+            previous_address_id: row.previous_address_id,
+            address_id: row.address_id,
+            previous_slug: row.previous_slug,
+            slug: row.slug,
             reason: row.reason,
+            reason_redacted: row.reason_redacted,
         }
     }
 }

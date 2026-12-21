@@ -111,6 +111,8 @@ pub struct RevisionMetadata {
     pub created_at: String,
     pub restored_from: Option<RestoredFrom>,
     pub licence: Option<LicenceReference>,
+    pub redacted_at: Option<String>,
+    pub summary_redacted: bool,
 }
 
 #[derive(Debug, Clone, PartialEq, Eq)]
@@ -126,6 +128,7 @@ pub struct ArticleRevision {
     pub language: ContentLanguage,
     pub text_kind: TextKind,
     pub title: String,
+    pub title_redacted: bool,
     pub translation_source: Option<TranslationSource>,
     pub revision: RevisionMetadata,
     pub document: Document,
@@ -149,6 +152,7 @@ pub struct RevisionPage {
     pub language: ContentLanguage,
     pub text_kind: TextKind,
     pub title: String,
+    pub title_redacted: bool,
     pub revisions: Vec<RevisionMetadata>,
     pub next_cursor: Option<RevisionId>,
 }
@@ -160,6 +164,7 @@ pub struct ArticleSummary {
     pub language: ContentLanguage,
     pub text_kind: TextKind,
     pub title: String,
+    pub title_redacted: bool,
     pub created_at: String,
     pub updated_at: String,
     pub revision: RevisionMetadata,

@@ -19,6 +19,7 @@ pub mod media;
 mod pagination;
 pub mod permissions;
 mod rate_limit;
+pub mod redactions;
 pub mod reports;
 mod request_bodies;
 pub mod server;

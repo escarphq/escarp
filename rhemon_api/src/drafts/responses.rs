@@ -42,6 +42,7 @@ struct DraftMetadataResponse<'a> {
     title: &'a str,
     created_at: &'a str,
     updated_at: &'a str,
+    redacted_at: Option<&'a str>,
 }
 
 impl<'a> From<&'a DraftMetadata> for DraftMetadataResponse<'a> {
@@ -61,6 +62,7 @@ impl<'a> From<&'a DraftMetadata> for DraftMetadataResponse<'a> {
             title: &metadata.title,
             created_at: &metadata.created_at,
             updated_at: &metadata.updated_at,
+            redacted_at: metadata.redacted_at.as_deref(),
         }
     }
 }

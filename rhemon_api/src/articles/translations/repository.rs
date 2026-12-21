@@ -56,7 +56,8 @@ pub(super) async fn list_translations(
              FROM articles
              WHERE id = COALESCE(
                  $1,
-                 (SELECT article_id FROM article_addresses WHERE language = $2 AND slug = $3)
+                 (SELECT article_id FROM article_addresses
+                 WHERE language = $2 AND slug = $3 AND redacted_at IS NULL)
              )
          )
          SELECT id AS article_id, language, slug, title, translation_group_id, true AS requested

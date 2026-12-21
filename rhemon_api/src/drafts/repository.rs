@@ -41,6 +41,7 @@ pub(super) struct DraftUsageRow {
 #[derive(sqlx::FromRow)]
 pub(super) struct LockedDraft {
     pub(super) version: DraftVersion,
+    pub(super) redacted_version: Option<i64>,
     pub(super) document_bytes: i32,
     #[sqlx(try_from = "String")]
     pub(super) kind: DraftKind,
@@ -50,6 +51,13 @@ pub(super) struct LockedDraft {
     pub(super) language: Option<String>,
     pub(super) text_kind: Option<String>,
     pub(super) translation_source_revision_id: Option<RevisionId>,
+}
+
+impl LockedDraft {
+    pub(super) fn is_redacted_after(&self, version: DraftVersion) -> bool {
+        self.redacted_version
+            .is_some_and(|redacted| version.get() < redacted)
+    }
 }
 
 #[derive(sqlx::FromRow)]
@@ -76,6 +84,7 @@ struct DraftMetadataRow {
     title: String,
     created_at: String,
     updated_at: String,
+    redacted_at: Option<String>,
 }
 
 impl From<DraftMetadataRow> for DraftMetadata {
@@ -99,6 +108,7 @@ impl From<DraftMetadataRow> for DraftMetadata {
             title: row.title,
             created_at: row.created_at,
             updated_at: row.updated_at,
+            redacted_at: row.redacted_at,
         }
     }
 }
@@ -114,6 +124,17 @@ impl DraftDocumentRow {
     pub(super) fn into_parts(self) -> (DraftMetadata, Value) {
         (DraftMetadata::from(self.metadata), self.document)
     }
+}
+
+pub(super) async fn lock_profile_for_creation(
+    connection: &mut PgConnection,
+    owner: IdentityId,
+) -> Result<(), sqlx::Error> {
+    sqlx::query("SELECT 1 FROM profiles WHERE identity_id = $1 FOR KEY SHARE")
+        .bind(owner)
+        .fetch_optional(connection)
+        .await?;
+    Ok(())
 }
 
 pub(super) async fn lock_owner_drafts(
@@ -387,6 +408,7 @@ pub(super) async fn lock_draft(
     }
     sqlx::query_as(
         "SELECT document_drafts.version,
+                document_drafts.redacted_version,
                 document_drafts.document_bytes,
                 document_drafts.kind,
                 article_drafts.article_id,
@@ -549,7 +571,9 @@ pub(super) async fn find_metadata(
                 to_char(document_drafts.created_at AT TIME ZONE 'UTC',
                         'YYYY-MM-DD\"T\"HH24:MI:SS\"Z\"') AS created_at,
                 to_char(document_drafts.updated_at AT TIME ZONE 'UTC',
-                        'YYYY-MM-DD\"T\"HH24:MI:SS\"Z\"') AS updated_at
+                        'YYYY-MM-DD\"T\"HH24:MI:SS\"Z\"') AS updated_at,
+                to_char(document_drafts.redacted_at AT TIME ZONE 'UTC',
+                        'YYYY-MM-DD\"T\"HH24:MI:SS\"Z\"') AS redacted_at
          FROM document_drafts
          LEFT JOIN article_drafts ON article_drafts.draft_id = document_drafts.id
          LEFT JOIN articles ON articles.id = article_drafts.article_id
@@ -592,6 +616,8 @@ pub(super) async fn find_draft(
                         'YYYY-MM-DD\"T\"HH24:MI:SS\"Z\"') AS created_at,
                 to_char(document_drafts.updated_at AT TIME ZONE 'UTC',
                         'YYYY-MM-DD\"T\"HH24:MI:SS\"Z\"') AS updated_at,
+                to_char(document_drafts.redacted_at AT TIME ZONE 'UTC',
+                        'YYYY-MM-DD\"T\"HH24:MI:SS\"Z\"') AS redacted_at,
                 document_drafts.document
          FROM document_drafts
          LEFT JOIN article_drafts ON article_drafts.draft_id = document_drafts.id
@@ -633,7 +659,9 @@ pub(super) async fn list_drafts(
                 to_char(document_drafts.created_at AT TIME ZONE 'UTC',
                         'YYYY-MM-DD\"T\"HH24:MI:SS\"Z\"') AS created_at,
                 to_char(document_drafts.updated_at AT TIME ZONE 'UTC',
-                        'YYYY-MM-DD\"T\"HH24:MI:SS\"Z\"') AS updated_at
+                        'YYYY-MM-DD\"T\"HH24:MI:SS\"Z\"') AS updated_at,
+                to_char(document_drafts.redacted_at AT TIME ZONE 'UTC',
+                        'YYYY-MM-DD\"T\"HH24:MI:SS\"Z\"') AS redacted_at
          FROM document_drafts
          LEFT JOIN article_drafts ON article_drafts.draft_id = document_drafts.id
          LEFT JOIN articles ON articles.id = article_drafts.article_id

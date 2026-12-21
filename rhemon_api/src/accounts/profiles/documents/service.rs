@@ -3,6 +3,7 @@
 use rhemon_core::document::{Document, DocumentError, DocumentKind, ErrorCode, ValidationLevel};
 use serde_json::Value;
 use sqlx::{PgConnection, PgExecutor, PgPool};
+use uuid::Uuid;
 
 use super::{
     ProfileDocument, ProfileDocumentVisibility, ProfileRevisionId,
@@ -10,6 +11,7 @@ use super::{
 };
 use crate::{
     accounts::{IdentityId, Username, profiles::repository::lock_profile},
+    articles::{RedactionGuardError, check_redactions},
     content_language::ContentLanguage,
     document_reads::{DocumentReadPermit, DocumentReads, DocumentReadsBusy},
     licences::{LicenceConsentError, LicenceReference, require_profile_consent},
@@ -51,6 +53,8 @@ pub enum PublishProfileDocumentError {
     #[error(transparent)]
     InvalidDocument(DocumentError),
     #[error(transparent)]
+    Redaction(RedactionGuardError),
+    #[error(transparent)]
     StoredDocument(#[from] StoredProfileDocumentError),
     #[error(transparent)]
     Media(MediaReferenceError),
@@ -58,6 +62,15 @@ pub enum PublishProfileDocumentError {
     LicenceConsent(LicenceConsentError),
     #[error(transparent)]
     Database(#[from] sqlx::Error),
+}
+
+impl From<RedactionGuardError> for PublishProfileDocumentError {
+    fn from(error: RedactionGuardError) -> Self {
+        match error {
+            RedactionGuardError::Database(error) => Self::Database(error),
+            error => Self::Redaction(error),
+        }
+    }
 }
 
 #[derive(Debug, thiserror::Error)]
@@ -105,6 +118,13 @@ pub(crate) async fn find_own_profile_document(
 ) -> Result<Option<ProfileDocument>, FindProfileDocumentError> {
     let row = repository::find_document(executor, identity).await?;
     Ok(row.map(parse_document).transpose()?)
+}
+
+pub(crate) async fn find_current_profile_document_value(
+    connection: &mut PgConnection,
+    identity: Uuid,
+) -> Result<Option<Value>, sqlx::Error> {
+    repository::find_document_value(connection, identity).await
 }
 
 pub async fn read_public_profile_document<'a>(
@@ -188,6 +208,7 @@ pub(crate) async fn publish_profile_document_in_transaction(
             head: current.revision_id,
         });
     }
+    check_redactions(&mut *transaction, identity.as_uuid(), document).await?;
     check_document_against_current(&mut *transaction, identity, document).await?;
     require_profile_consent(&mut *transaction, identity.as_uuid(), licence).await?;
 

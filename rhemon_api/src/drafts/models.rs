@@ -154,6 +154,7 @@ pub struct DraftMetadata {
     pub title: String,
     pub created_at: String,
     pub updated_at: String,
+    pub redacted_at: Option<String>,
 }
 
 #[derive(Debug, Clone, PartialEq)]

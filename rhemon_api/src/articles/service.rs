@@ -11,6 +11,7 @@ use super::{
     RevisionMetadata, RevisionPage, RevisionSummary, TextKind, TranslationSource,
     addresses::claim_address,
     limits::reserve_publication,
+    redaction_guard::{RedactionGuardError, check_redactions, copy_markers, reject_redacted_title},
     repository::{self, ArticleRevisionRow, NewRevision, TranslationSourceRow},
     translations::{join_source_group, lock_translation_source},
 };
@@ -39,6 +40,8 @@ pub enum CreateArticleError {
     InvalidTitle(#[from] ArticleTitleError),
     #[error(transparent)]
     InvalidDocument(DocumentError),
+    #[error(transparent)]
+    Redaction(RedactionGuardError),
     #[error("an article in this language is already linked")]
     TranslationExists { article: ArticleId },
     #[error(transparent)]
@@ -132,6 +135,8 @@ pub enum PublishRevisionError {
     #[error(transparent)]
     InvalidDocument(DocumentError),
     #[error(transparent)]
+    Redaction(RedactionGuardError),
+    #[error(transparent)]
     StoredDocument(#[from] StoredDocumentError),
     #[error(transparent)]
     LimitExceeded(PublishingLimitExceeded),
@@ -145,6 +150,24 @@ pub enum PublishRevisionError {
     LicenceConsent(LicenceConsentError),
     #[error(transparent)]
     Database(#[from] sqlx::Error),
+}
+
+impl From<RedactionGuardError> for CreateArticleError {
+    fn from(error: RedactionGuardError) -> Self {
+        match error {
+            RedactionGuardError::Database(error) => Self::Database(error),
+            error => Self::Redaction(error),
+        }
+    }
+}
+
+impl From<RedactionGuardError> for PublishRevisionError {
+    fn from(error: RedactionGuardError) -> Self {
+        match error {
+            RedactionGuardError::Database(error) => Self::Database(error),
+            error => Self::Redaction(error),
+        }
+    }
 }
 
 impl From<MediaReferenceError> for PublishRevisionError {
@@ -240,7 +263,7 @@ pub(crate) async fn create_article_in_transaction(
     if language == ContentLanguage::UNDETERMINED {
         return Err(CreateArticleError::LanguageRequired);
     }
-    check_document_against_base(&mut *transaction, document, translation_source).await?;
+    reject_redacted_title(document)?;
     let title = ArticleTitle::from_document(document)?;
     let encoded = repository::encode_document(document)?;
     let article_id = ArticleId::generate();
@@ -258,6 +281,11 @@ pub(crate) async fn create_article_in_transaction(
         Some(source) => Some(lock_translation_source(&mut *transaction, source).await?),
         None => None,
     };
+    let guarded_subject = source_article
+        .as_ref()
+        .map_or(article_id.as_uuid(), |source| source.id.as_uuid());
+    check_redactions(&mut *transaction, guarded_subject, document).await?;
+    check_document_against_base(&mut *transaction, document, translation_source).await?;
     repository::insert_article(
         &mut *transaction,
         article_id,
@@ -303,11 +331,19 @@ pub(crate) async fn create_article_in_transaction(
         &referenced_media(document),
     )
     .await?;
-    if let Some(source) = &source_article
-        && let Some(existing) =
+    if let Some(source) = &source_article {
+        if let Some(existing) =
             join_source_group(&mut *transaction, source, article_id, language, author).await?
-    {
-        return Err(CreateArticleError::TranslationExists { article: existing });
+        {
+            return Err(CreateArticleError::TranslationExists { article: existing });
+        }
+        copy_markers(
+            &mut *transaction,
+            source.id.as_uuid(),
+            article_id.as_uuid(),
+            document,
+        )
+        .await?;
     }
 
     Ok(PublishedRevision {
@@ -356,6 +392,7 @@ pub(crate) async fn publish_revision_in_transaction(
     limits: &PublishingLimits,
     licence: Option<&LicenceReference>,
 ) -> Result<PublishedRevision, PublishRevisionError> {
+    reject_redacted_title(document)?;
     let title = ArticleTitle::from_document(document)?;
     let encoded = repository::encode_document(document)?;
     let revision_id = RevisionId::generate();
@@ -374,6 +411,7 @@ pub(crate) async fn publish_revision_in_transaction(
     if head != base {
         return Err(PublishRevisionError::Conflict { head });
     }
+    check_redactions(&mut *transaction, article.as_uuid(), document).await?;
     check_document_against_base(&mut *transaction, document, Some(base)).await?;
     repository::insert_revision(
         &mut *transaction,
@@ -526,6 +564,7 @@ async fn read_stored_revision(
         language: ContentLanguage::from_stored(&row.language),
         text_kind: TextKind::from_stored(&row.text_kind),
         title: document.title_text(),
+        title_redacted: row.title_redacted,
         translation_source,
         revision,
         document,
@@ -586,6 +625,7 @@ pub async fn list_revisions(
         language: ContentLanguage::from_stored(&head.language),
         text_kind: TextKind::from_stored(&head.text_kind),
         title: head.title,
+        title_redacted: head.title_redacted,
         revisions,
         next_cursor,
     })

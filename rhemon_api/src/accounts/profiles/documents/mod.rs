@@ -14,6 +14,6 @@ pub use service::{
     read_public_profile_document, set_profile_document_visibility,
 };
 pub(crate) use service::{
-    find_own_profile_document, find_profile_document_language,
+    find_current_profile_document_value, find_own_profile_document, find_profile_document_language,
     publish_profile_document_in_transaction,
 };

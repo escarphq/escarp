@@ -46,10 +46,13 @@ impl From<Uuid> for ArticleAddressChangeId {
 pub struct ArticleAddressChange {
     pub id: ArticleAddressChangeId,
     pub previous_language: ContentLanguage,
-    pub previous_slug: String,
+    pub previous_address_id: Uuid,
+    pub previous_slug: Option<String>,
     pub language: ContentLanguage,
-    pub slug: String,
+    pub address_id: Uuid,
+    pub slug: Option<String>,
     pub reason: Option<String>,
+    pub reason_redacted: bool,
     pub actor_id: IdentityId,
     pub actor_username: String,
     pub created_at: String,
@@ -60,10 +63,13 @@ impl From<AddressChangeRow> for ArticleAddressChange {
         Self {
             id: row.id,
             previous_language: ContentLanguage::from_stored(&row.previous_language),
+            previous_address_id: row.previous_address_id,
             previous_slug: row.previous_slug,
             language: ContentLanguage::from_stored(&row.language),
+            address_id: row.address_id,
             slug: row.slug,
             reason: row.reason,
+            reason_redacted: row.reason_redacted,
             actor_id: row.actor_id,
             actor_username: row.actor_username,
             created_at: row.created_at,
@@ -203,7 +209,10 @@ async fn change_article_address(
         .map_err(ChangeArticleAddressError::AccountLimitExceeded)?;
 
     let owner = repository::find_address_owner(&mut transaction, language, slug).await?;
-    if owner.is_some_and(|owner| owner != article.id) {
+    if owner
+        .as_ref()
+        .is_some_and(|owner| owner.redacted || owner.article_id != article.id)
+    {
         return Err(ChangeArticleAddressError::SlugTaken);
     }
     let claims_address = owner.is_none();

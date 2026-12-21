@@ -7,5 +7,5 @@ mod service;
 pub(super) use handlers::routes;
 pub use service::{
     LanguageAddressChange, LanguageAddressChangeId, LanguageAddressChangePage,
-    LanguageAddressEvent, SlugTransition, list_language_address_changes,
+    LanguageAddressEvent, list_language_address_changes,
 };

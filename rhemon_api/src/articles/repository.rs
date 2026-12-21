@@ -16,6 +16,7 @@ use crate::{
     accounts::IdentityId,
     content_language::{ContentLanguage, ContentLanguageFilter},
     licences::{CURRENT_LICENCE_KEY, CURRENT_TERMS_VERSION, LicenceReference},
+    media::MediaId,
 };
 
 const AUTHOR_PUBLICATIONS_LOCK_NAMESPACE: i32 = 0x6172_7469;
@@ -59,6 +60,8 @@ pub(super) struct RevisionRow {
     restored_from_created_at: Option<String>,
     licence_key: Option<String>,
     licence_terms_version: Option<String>,
+    redacted_at: Option<String>,
+    summary_redacted: bool,
 }
 
 impl From<RevisionRow> for RevisionMetadata {
@@ -80,6 +83,8 @@ impl From<RevisionRow> for RevisionMetadata {
                     created_at,
                 }),
             licence: LicenceReference::from_stored(row.licence_key, row.licence_terms_version),
+            redacted_at: row.redacted_at,
+            summary_redacted: row.summary_redacted,
         }
     }
 }
@@ -92,6 +97,7 @@ pub(super) struct ArticleHeadRow {
     pub(super) language: String,
     pub(super) text_kind: String,
     pub(super) title: String,
+    pub(super) title_redacted: bool,
 }
 
 #[derive(sqlx::FromRow)]
@@ -101,6 +107,7 @@ pub(super) struct ArticleSummaryRow {
     language: String,
     text_kind: String,
     title: String,
+    title_redacted: bool,
     article_created_at: String,
     article_updated_at: String,
     pub(super) updated_at_micros: i64,
@@ -116,6 +123,7 @@ impl From<ArticleSummaryRow> for ArticleSummary {
             language: ContentLanguage::from_stored(&row.language),
             text_kind: TextKind::from_stored(&row.text_kind),
             title: row.title,
+            title_redacted: row.title_redacted,
             created_at: row.article_created_at,
             updated_at: row.article_updated_at,
             revision: RevisionMetadata::from(row.revision),
@@ -129,6 +137,7 @@ pub(super) struct ArticleRevisionRow {
     pub(super) slug: String,
     pub(super) language: String,
     pub(super) text_kind: String,
+    pub(super) title_redacted: bool,
     #[sqlx(flatten)]
     pub(super) revision: RevisionRow,
     pub(super) document_bytes: i32,
@@ -283,7 +292,8 @@ pub(super) async fn find_restorable_document(
             AND article_revisions.id = $4
          WHERE articles.id = COALESCE(
              $1,
-             (SELECT article_id FROM article_addresses WHERE language = $2 AND slug = $3)
+             (SELECT article_id FROM article_addresses
+                 WHERE language = $2 AND slug = $3 AND redacted_at IS NULL)
          )",
     )
     .bind(keys.id)
@@ -291,6 +301,29 @@ pub(super) async fn find_restorable_document(
     .bind(keys.slug)
     .bind(revision)
     .fetch_optional(connection)
+    .await
+}
+
+pub(super) async fn find_removed_document_media(
+    connection: &mut PgConnection,
+    revision: RevisionId,
+) -> Result<Vec<MediaId>, sqlx::Error> {
+    sqlx::query_scalar(
+        "SELECT media.id
+         FROM media
+         WHERE media.status = 'removed'
+             AND media.id IN (
+                 SELECT (node.value ->> 'media')::uuid
+                 FROM article_revisions
+                 CROSS JOIN LATERAL jsonb_each(article_revisions.document -> 'nodes') AS node
+                 WHERE article_revisions.id = $1
+                     AND node.value ->> 'type' = 'figure'
+                     AND node.value ->> 'media' ~ '^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$'
+             )
+         ORDER BY media.id",
+    )
+    .bind(revision)
+    .fetch_all(connection)
     .await
 }
 
@@ -308,7 +341,8 @@ pub(super) async fn find_restore_head(
             AND article_revisions.id = $4
          WHERE articles.id = COALESCE(
              $1,
-             (SELECT article_id FROM article_addresses WHERE language = $2 AND slug = $3)
+             (SELECT article_id FROM article_addresses
+                 WHERE language = $2 AND slug = $3 AND redacted_at IS NULL)
          )",
     )
     .bind(keys.id)
@@ -329,7 +363,8 @@ pub(super) async fn lock_article_head(
          FROM articles
          WHERE id = COALESCE(
              $1,
-             (SELECT article_id FROM article_addresses WHERE language = $2 AND slug = $3)
+             (SELECT article_id FROM article_addresses
+                 WHERE language = $2 AND slug = $3 AND redacted_at IS NULL)
          )
          FOR UPDATE",
     )
@@ -357,7 +392,9 @@ pub(super) async fn update_article_head(
     title: &ArticleTitle,
 ) -> Result<(), sqlx::Error> {
     sqlx::query(
-        "UPDATE articles SET head_revision_id = $2, title = $3, updated_at = now() WHERE id = $1",
+        "UPDATE articles
+         SET head_revision_id = $2, title = $3, title_redacted = false, updated_at = now()
+         WHERE id = $1",
     )
     .bind(article)
     .bind(head)
@@ -396,11 +433,12 @@ pub(super) async fn find_article_head(
 ) -> Result<Option<ArticleHeadRow>, sqlx::Error> {
     let keys = LookupKeys::from(lookup);
     sqlx::query_as(
-        "SELECT id, head_revision_id, slug, language, text_kind, title
+        "SELECT id, head_revision_id, slug, language, text_kind, title, title_redacted
          FROM articles
          WHERE id = COALESCE(
              $1,
-             (SELECT article_id FROM article_addresses WHERE language = $2 AND slug = $3)
+             (SELECT article_id FROM article_addresses
+                 WHERE language = $2 AND slug = $3 AND redacted_at IS NULL)
          )",
     )
     .bind(keys.id)
@@ -418,6 +456,7 @@ macro_rules! article_list_query {
                     articles.language,
                     articles.text_kind,
                     articles.title,
+                    articles.title_redacted,
                     to_char(articles.created_at AT TIME ZONE 'UTC',
                             'YYYY-MM-DD\"T\"HH24:MI:SS\"Z\"') AS article_created_at,
                     to_char(articles.updated_at AT TIME ZONE 'UTC',
@@ -435,7 +474,10 @@ macro_rules! article_list_query {
                     to_char(restored.created_at AT TIME ZONE 'UTC',
                             'YYYY-MM-DD\"T\"HH24:MI:SS\"Z\"') AS restored_from_created_at,
                     article_revisions.licence_key,
-                    article_revisions.licence_terms_version
+                    article_revisions.licence_terms_version,
+                    to_char(article_revisions.redacted_at AT TIME ZONE 'UTC',
+                            'YYYY-MM-DD\"T\"HH24:MI:SS\"Z\"') AS redacted_at,
+                    article_revisions.summary_redacted
              FROM ",
             $articles,
             " JOIN article_revisions
@@ -559,6 +601,7 @@ pub(super) async fn find_article_revision(
                 articles.slug,
                 articles.language,
                 articles.text_kind,
+                articles.title_redacted,
                 article_revisions.id,
                 article_revisions.parent_revision_id,
                 article_revisions.author_identity_id,
@@ -571,6 +614,9 @@ pub(super) async fn find_article_revision(
                         'YYYY-MM-DD\"T\"HH24:MI:SS\"Z\"') AS restored_from_created_at,
                 article_revisions.licence_key,
                 article_revisions.licence_terms_version,
+                    to_char(article_revisions.redacted_at AT TIME ZONE 'UTC',
+                            'YYYY-MM-DD\"T\"HH24:MI:SS\"Z\"') AS redacted_at,
+                    article_revisions.summary_redacted,
                 article_revisions.document_bytes
          FROM articles
          JOIN article_revisions
@@ -582,7 +628,8 @@ pub(super) async fn find_article_revision(
             AND restored.id = article_revisions.restored_from_revision_id
          WHERE articles.id = COALESCE(
              $1,
-             (SELECT article_id FROM article_addresses WHERE language = $2 AND slug = $3)
+             (SELECT article_id FROM article_addresses
+                 WHERE language = $2 AND slug = $3 AND redacted_at IS NULL)
          )",
     )
     .bind(keys.id)
@@ -635,7 +682,10 @@ pub(super) async fn list_revisions(
                 to_char(restored.created_at AT TIME ZONE 'UTC',
                         'YYYY-MM-DD\"T\"HH24:MI:SS\"Z\"') AS restored_from_created_at,
                 article_revisions.licence_key,
-                article_revisions.licence_terms_version
+                article_revisions.licence_terms_version,
+                    to_char(article_revisions.redacted_at AT TIME ZONE 'UTC',
+                            'YYYY-MM-DD\"T\"HH24:MI:SS\"Z\"') AS redacted_at,
+                    article_revisions.summary_redacted
          FROM article_revisions
          JOIN identities ON identities.id = article_revisions.author_identity_id
          LEFT JOIN article_revisions AS restored

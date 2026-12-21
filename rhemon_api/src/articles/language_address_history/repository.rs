@@ -21,10 +21,13 @@ pub(super) struct LanguageAddressChangeRow {
 #[derive(Deserialize)]
 pub(super) struct AddressEventRow {
     pub(super) previous_language: String,
+    pub(super) previous_address_id: Option<Uuid>,
     pub(super) previous_slug: Option<String>,
     pub(super) language: String,
+    pub(super) address_id: Option<Uuid>,
     pub(super) slug: Option<String>,
     pub(super) reason: Option<String>,
+    pub(super) reason_redacted: bool,
 }
 
 #[derive(Deserialize)]
@@ -78,24 +81,44 @@ pub(super) async fn list_language_address_changes(
              SELECT group_id FROM article_translation_changes WHERE linked_article_id = $1
          ),
          changes AS (
-             SELECT id, 'address' AS kind, previous_language, previous_slug, language, slug,
-                    reason, NULL::uuid AS article_id, NULL::uuid AS linked_article_id,
+             SELECT article_address_changes.id, 'address' AS kind,
+                    article_address_changes.previous_language,
+                    previous_address.id AS previous_address_id,
+                    CASE WHEN previous_address.redacted_at IS NULL
+                        THEN article_address_changes.previous_slug END AS previous_slug,
+                    article_address_changes.language,
+                    address.id AS address_id,
+                    CASE WHEN address.redacted_at IS NULL
+                        THEN article_address_changes.slug END AS slug,
+                    article_address_changes.reason,
+                    article_address_changes.reason_redacted,
+                    NULL::uuid AS article_id, NULL::uuid AS linked_article_id,
                     NULL::text AS previous_text_kind, NULL::text AS text_kind,
-                    NULL::uuid AS after_revision_id, actor_id, created_at
+                    NULL::uuid AS after_revision_id,
+                    article_address_changes.actor_id, article_address_changes.created_at
              FROM article_address_changes
-             WHERE article_id = $1
+             JOIN article_addresses AS previous_address
+                 ON previous_address.article_id = article_address_changes.article_id
+                AND previous_address.language = article_address_changes.previous_language
+                AND previous_address.slug = article_address_changes.previous_slug
+             JOIN article_addresses AS address
+                 ON address.article_id = article_address_changes.article_id
+                AND address.language = article_address_changes.language
+                AND address.slug = article_address_changes.slug
+             WHERE article_address_changes.article_id = $1
              UNION ALL
-             SELECT id, 'address', previous_language, NULL, language, NULL, NULL, NULL, NULL,
-                    NULL, NULL, NULL, actor_id, created_at
+             SELECT id, 'address', previous_language, NULL, NULL, language, NULL, NULL, NULL,
+                    false, NULL, NULL, NULL, NULL, NULL, actor_id, created_at
              FROM language_changes_without_address
              UNION ALL
-             SELECT id, action, NULL, NULL, NULL, NULL, NULL, article_id, linked_article_id,
-                    NULL, NULL, NULL, actor_id, created_at
+             SELECT id, action, NULL, NULL, NULL, NULL, NULL, NULL, NULL, false, article_id,
+                    linked_article_id, NULL, NULL, NULL, actor_id, created_at
              FROM article_translation_changes
              WHERE group_id IN (SELECT group_id FROM translation_groups)
              UNION ALL
-             SELECT id, 'text_kind', NULL, NULL, NULL, NULL, NULL, NULL, NULL,
-                    previous_text_kind, text_kind, after_revision_id, actor_id, created_at
+             SELECT id, 'text_kind', NULL, NULL, NULL, NULL, NULL, NULL, NULL, false, NULL,
+                    NULL, previous_text_kind, text_kind, after_revision_id, actor_id,
+                    created_at
              FROM article_text_kind_changes
              WHERE article_id = $1
          ),
@@ -105,10 +128,13 @@ pub(super) async fn list_language_address_changes(
          SELECT page.id,
                 CASE WHEN page.kind = 'address' THEN jsonb_build_object(
                     'previous_language', page.previous_language,
+                    'previous_address_id', page.previous_address_id,
                     'previous_slug', page.previous_slug,
                     'language', page.language,
+                    'address_id', page.address_id,
                     'slug', page.slug,
-                    'reason', page.reason
+                    'reason', page.reason,
+                    'reason_redacted', page.reason_redacted
                 ) END AS address,
                 CASE WHEN page.kind NOT IN ('address', 'text_kind') THEN jsonb_build_object(
                     'action', page.kind,

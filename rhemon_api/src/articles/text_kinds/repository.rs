@@ -43,7 +43,8 @@ pub(super) async fn lock_article(
          FROM articles
          WHERE id = COALESCE(
              $1,
-             (SELECT article_id FROM article_addresses WHERE language = $2 AND slug = $3)
+             (SELECT article_id FROM article_addresses
+                 WHERE language = $2 AND slug = $3 AND redacted_at IS NULL)
          )
          FOR NO KEY UPDATE",
     )

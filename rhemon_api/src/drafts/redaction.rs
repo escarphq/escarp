@@ -1,0 +1,499 @@
+// SPDX-License-Identifier: AGPL-3.0-only
+
+use std::collections::BTreeSet;
+
+use rhemon_core::document::{
+    CURRENT_SCHEMA_VERSION, Document, DraftRewrite, DraftRewriteContext, DraftStep, Id, IdMapping,
+    ValidationLevel, redaction_fallback_document, rewrite_draft,
+};
+use serde_json::Value;
+use sqlx::PgConnection;
+use uuid::Uuid;
+
+use super::{DraftId, DraftKind};
+use crate::{
+    accounts::IdentityId,
+    accounts::find_current_profile_document_value,
+    articles::{
+        UUID_PATTERN, find_head_document, find_redactions_holding_draft, load_redaction_context,
+    },
+    document_reads::{DocumentReads, DocumentReadsBusy},
+    media::{RetainedMedia, referenced_media, replace_draft_media},
+};
+
+const MAX_TITLE_CHARACTERS: usize = 300;
+
+#[derive(Debug, thiserror::Error)]
+pub enum DraftRewriteError {
+    #[error(transparent)]
+    Busy(#[from] DocumentReadsBusy),
+    #[error(transparent)]
+    Database(#[from] sqlx::Error),
+}
+
+#[derive(Debug, Default)]
+pub struct RewrittenDrafts {
+    pub rewritten: usize,
+    pub markers: BTreeSet<Id>,
+}
+
+#[derive(sqlx::FromRow)]
+struct DraftRow {
+    owner_id: IdentityId,
+    kind: String,
+    document: Value,
+    translation_source_revision_id: Option<Uuid>,
+}
+
+pub(crate) async fn find_drafts_of_article(
+    connection: &mut PgConnection,
+    article: Uuid,
+    lock: bool,
+) -> Result<Vec<DraftId>, sqlx::Error> {
+    let query = if lock {
+        "SELECT document_drafts.id
+         FROM document_drafts
+         JOIN article_drafts ON article_drafts.draft_id = document_drafts.id
+         WHERE article_drafts.article_id = $1
+            OR article_drafts.translation_source_revision_id IN (
+                SELECT id FROM article_revisions WHERE article_id = $1
+            )
+         ORDER BY document_drafts.id
+         FOR UPDATE OF document_drafts"
+    } else {
+        "SELECT document_drafts.id
+         FROM document_drafts
+         JOIN article_drafts ON article_drafts.draft_id = document_drafts.id
+         WHERE article_drafts.article_id = $1
+            OR article_drafts.translation_source_revision_id IN (
+                SELECT id FROM article_revisions WHERE article_id = $1
+            )
+         ORDER BY document_drafts.id"
+    };
+    sqlx::query_scalar(query)
+        .bind(article)
+        .fetch_all(connection)
+        .await
+}
+
+pub(crate) async fn find_drafts_of_profile(
+    connection: &mut PgConnection,
+    owner: IdentityId,
+    lock: bool,
+) -> Result<Vec<DraftId>, sqlx::Error> {
+    let query = if lock {
+        "SELECT document_drafts.id
+         FROM document_drafts
+         JOIN profile_drafts ON profile_drafts.draft_id = document_drafts.id
+         WHERE profile_drafts.owner_id = $1
+         ORDER BY document_drafts.id
+         FOR UPDATE OF document_drafts"
+    } else {
+        "SELECT document_drafts.id
+         FROM document_drafts
+         JOIN profile_drafts ON profile_drafts.draft_id = document_drafts.id
+         WHERE profile_drafts.owner_id = $1
+         ORDER BY document_drafts.id"
+    };
+    sqlx::query_scalar(query)
+        .bind(owner)
+        .fetch_all(connection)
+        .await
+}
+
+pub(crate) async fn find_drafts_holding(
+    connection: &mut PgConnection,
+    drafts: &[DraftId],
+    retired: &[Uuid],
+) -> Result<Vec<DraftId>, sqlx::Error> {
+    if drafts.is_empty() || retired.is_empty() {
+        return Ok(Vec::new());
+    }
+    let retired_keys: Value = retired
+        .iter()
+        .map(|id| (id.to_string(), Value::Bool(true)))
+        .collect::<serde_json::Map<_, _>>()
+        .into();
+    sqlx::query_scalar(
+        "SELECT document_drafts.id
+         FROM document_drafts
+         WHERE document_drafts.id = ANY($1)
+           AND EXISTS (
+               SELECT 1
+               FROM regexp_matches(document_drafts.document::text, $3, 'g') AS found (match)
+               WHERE $2::jsonb ? found.match[1]
+           )
+         ORDER BY document_drafts.id",
+    )
+    .bind(drafts)
+    .bind(retired_keys)
+    .bind(UUID_PATTERN)
+    .fetch_all(connection)
+    .await
+}
+
+pub(crate) async fn count_unparseable_drafts(
+    connection: &mut PgConnection,
+    reads: &DocumentReads,
+    drafts: &[DraftId],
+) -> Result<usize, DraftRewriteError> {
+    let mut unparseable = 0;
+    for draft in drafts {
+        let size: Option<(i32, String)> =
+            sqlx::query_as("SELECT document_bytes, kind FROM document_drafts WHERE id = $1")
+                .bind(draft)
+                .fetch_optional(&mut *connection)
+                .await?;
+        let Some((size, kind)) = size else { continue };
+        let _permit = reads
+            .reserve(u64::try_from(size).unwrap_or(u64::MAX))
+            .await?;
+        let stored: Value =
+            sqlx::query_scalar("SELECT document FROM document_drafts WHERE id = $1")
+                .bind(draft)
+                .fetch_one(&mut *connection)
+                .await?;
+        let kind = DraftKind::parse(&kind).unwrap_or(DraftKind::Article);
+        let parsed = Document::from_value_with(
+            stored,
+            kind.document_kind(),
+            rhemon_core::document::ValidationLevel::Draft,
+        );
+        if parsed.is_err() {
+            unparseable += 1;
+        }
+    }
+    Ok(unparseable)
+}
+
+pub(crate) async fn rewrite_drafts_for_redaction(
+    connection: &mut PgConnection,
+    reads: Option<&DocumentReads>,
+    redaction: Uuid,
+    subject: Uuid,
+    drafts: &[DraftId],
+    context: &DraftRewriteContext<'_>,
+) -> Result<RewrittenDrafts, DraftRewriteError> {
+    let mut report = RewrittenDrafts::default();
+    for draft in drafts {
+        let size: Option<i32> =
+            sqlx::query_scalar("SELECT document_bytes FROM document_drafts WHERE id = $1")
+                .bind(draft)
+                .fetch_optional(&mut *connection)
+                .await?;
+        let Some(size) = size else { continue };
+        let _permit = match reads {
+            Some(reads) => Some(
+                reads
+                    .reserve(u64::try_from(size).unwrap_or(u64::MAX))
+                    .await?,
+            ),
+            None => None,
+        };
+        if let Some(owners) = rewrite_draft_row(
+            connection,
+            redaction,
+            subject,
+            *draft,
+            context,
+            DraftStep::ElementWise,
+        )
+        .await?
+        {
+            report.rewritten += 1;
+            report.markers.extend(owners);
+        }
+    }
+    Ok(report)
+}
+
+async fn rewrite_draft_row(
+    connection: &mut PgConnection,
+    redaction: Uuid,
+    subject: Uuid,
+    draft: DraftId,
+    context: &DraftRewriteContext<'_>,
+    first_step: DraftStep,
+) -> Result<Option<BTreeSet<Id>>, sqlx::Error> {
+    let row: DraftRow = sqlx::query_as(
+        "SELECT document_drafts.owner_id,
+                document_drafts.kind,
+                document_drafts.document,
+                article_drafts.translation_source_revision_id
+         FROM document_drafts
+         LEFT JOIN article_drafts ON article_drafts.draft_id = document_drafts.id
+         WHERE document_drafts.id = $1",
+    )
+    .bind(draft)
+    .fetch_one(&mut *connection)
+    .await?;
+    let retained = match (
+        DraftKind::parse(&row.kind),
+        row.translation_source_revision_id,
+    ) {
+        (Some(DraftKind::Profile), _) => RetainedMedia::OwnProfileDocument,
+        (_, Some(source)) => RetainedMedia::ArticleRevision(source),
+        (_, None) => RetainedMedia::None,
+    };
+    let mut step = first_step;
+    let rewrite = loop {
+        let rewrite = rewrite_draft(&row.document, context, step);
+        if serde_json::to_value(&rewrite.document).ok().as_ref() == Some(&row.document) {
+            return Ok(None);
+        }
+        if matches!(rewrite.step, DraftStep::HeadReplacement) {
+            attach_head_media(connection, draft, row.owner_id, &rewrite, retained).await?;
+            break rewrite;
+        }
+        match attach_media(connection, draft, row.owner_id, &rewrite, retained).await {
+            Ok(()) => break rewrite,
+            Err(RewriteMediaError::Database(error)) => return Err(error),
+            Err(RewriteMediaError::Unreferenceable) => {
+                step = match rewrite.step {
+                    DraftStep::ElementWise => DraftStep::Redaction,
+                    _ => DraftStep::HeadReplacement,
+                };
+            }
+        }
+    };
+    let existing_owners = stored_marker_owners(row.document, context.head);
+    let introduced: BTreeSet<Id> = rewrite
+        .marker_owners
+        .difference(&existing_owners)
+        .copied()
+        .collect();
+    write_rewrite(connection, redaction, draft, &rewrite).await?;
+    insert_draft_markers(connection, redaction, subject, &introduced).await?;
+    Ok(Some(introduced))
+}
+
+fn stored_marker_owners(stored: Value, head: &Document) -> BTreeSet<Id> {
+    Document::from_value_with(stored, head.kind(), ValidationLevel::Draft)
+        .map(|validated| validated.document.marker_owners())
+        .unwrap_or_default()
+}
+
+async fn attach_head_media(
+    connection: &mut PgConnection,
+    draft: DraftId,
+    owner: IdentityId,
+    rewrite: &DraftRewrite,
+    retained: RetainedMedia,
+) -> Result<(), sqlx::Error> {
+    use crate::media::MediaReferenceError;
+    let mut media = referenced_media(&rewrite.document);
+    loop {
+        let unavailable =
+            match replace_draft_media(connection, draft.as_uuid(), owner, &media, retained).await {
+                Ok(()) => return Ok(()),
+                Err(MediaReferenceError::Database(error)) => return Err(error),
+                Err(
+                    MediaReferenceError::Unavailable(id)
+                    | MediaReferenceError::NotReady(id)
+                    | MediaReferenceError::NotReleased(id),
+                ) => id.as_uuid(),
+            };
+        let before = media.len();
+        media.retain(|id| *id != unavailable);
+        if media.len() == before {
+            return Ok(());
+        }
+    }
+}
+
+enum RewriteMediaError {
+    Unreferenceable,
+    Database(sqlx::Error),
+}
+
+async fn attach_media(
+    connection: &mut PgConnection,
+    draft: DraftId,
+    owner: IdentityId,
+    rewrite: &DraftRewrite,
+    retained: RetainedMedia,
+) -> Result<(), RewriteMediaError> {
+    use crate::media::MediaReferenceError;
+    replace_draft_media(
+        connection,
+        draft.as_uuid(),
+        owner,
+        &referenced_media(&rewrite.document),
+        retained,
+    )
+    .await
+    .map_err(|error| match error {
+        MediaReferenceError::Database(error) => RewriteMediaError::Database(error),
+        _ => RewriteMediaError::Unreferenceable,
+    })
+}
+
+async fn write_rewrite(
+    connection: &mut PgConnection,
+    redaction: Uuid,
+    draft: DraftId,
+    rewrite: &DraftRewrite,
+) -> Result<(), sqlx::Error> {
+    let encoded = serde_json::to_string(&rewrite.document)
+        .map_err(|error| sqlx::Error::Encode(Box::new(error)))?;
+    let bytes =
+        i32::try_from(encoded.len()).map_err(|error| sqlx::Error::Encode(Box::new(error)))?;
+    let schema_version = i32::try_from(CURRENT_SCHEMA_VERSION)
+        .map_err(|error| sqlx::Error::Encode(Box::new(error)))?;
+    let title: String = rewrite
+        .document
+        .title_text()
+        .chars()
+        .take(MAX_TITLE_CHARACTERS)
+        .collect();
+    sqlx::query(
+        "UPDATE document_drafts
+         SET document = $2::jsonb,
+             schema_version = $3,
+             document_bytes = $4,
+             title = $5,
+             version = version + 1,
+             redacted_version = version + 1,
+             redacted_at = (SELECT created_at FROM redactions WHERE id = $6),
+             updated_at = now()
+         WHERE id = $1",
+    )
+    .bind(draft)
+    .bind(&encoded)
+    .bind(schema_version)
+    .bind(bytes)
+    .bind(&title)
+    .bind(redaction)
+    .execute(connection)
+    .await?;
+    Ok(())
+}
+
+async fn insert_draft_markers(
+    connection: &mut PgConnection,
+    redaction: Uuid,
+    subject: Uuid,
+    owners: &BTreeSet<Id>,
+) -> Result<(), sqlx::Error> {
+    if owners.is_empty() {
+        return Ok(());
+    }
+    let owners: Vec<Uuid> = owners.iter().map(|id| id.as_uuid()).collect();
+    sqlx::query(
+        "INSERT INTO redaction_markers (subject_id, element_id, redaction_id)
+         SELECT $1, owner, $2 FROM unnest($3::uuid[]) AS owner
+         ON CONFLICT DO NOTHING",
+    )
+    .bind(subject)
+    .bind(redaction)
+    .bind(&owners)
+    .execute(connection)
+    .await?;
+    Ok(())
+}
+
+pub(crate) async fn heal_stale_draft(
+    connection: &mut PgConnection,
+    draft: DraftId,
+    subject: Uuid,
+    kind: DraftKind,
+) -> Result<bool, sqlx::Error> {
+    let redaction_count: i64 = sqlx::query_scalar(
+        "SELECT count(DISTINCT redaction_id) FROM redacted_elements WHERE subject_id = $1",
+    )
+    .bind(subject)
+    .fetch_one(&mut *connection)
+    .await?;
+    let mut head: Option<(Document, DraftStep)> = None;
+    let mut healed = false;
+    for _ in 0..=redaction_count {
+        let redactions =
+            find_redactions_holding_draft(connection, subject, draft.as_uuid()).await?;
+        let Some((redaction, retired, mapping)) =
+            first_redaction_holding_draft(connection, draft, kind, subject, &redactions).await?
+        else {
+            break;
+        };
+        if head.is_none() {
+            head = Some(load_heal_head(connection, subject, kind).await?);
+        }
+        let Some((head, first_step)) = &head else {
+            break;
+        };
+        let context = DraftRewriteContext {
+            head,
+            retired: &retired,
+            mapping: &mapping,
+        };
+        let rewritten =
+            rewrite_draft_row(connection, redaction, subject, draft, &context, *first_step).await?;
+        if rewritten.is_none() {
+            break;
+        }
+        healed = true;
+    }
+    Ok(healed)
+}
+
+async fn first_redaction_holding_draft(
+    connection: &mut PgConnection,
+    draft: DraftId,
+    kind: DraftKind,
+    subject: Uuid,
+    redactions: &[Uuid],
+) -> Result<Option<(Uuid, BTreeSet<Id>, IdMapping)>, sqlx::Error> {
+    if redactions.is_empty() {
+        return Ok(None);
+    }
+    let positional = draft_positional_ids(connection, draft, kind).await?;
+    for redaction in redactions {
+        let Some((retired, mapping)) =
+            load_redaction_context(connection, *redaction, subject).await?
+        else {
+            continue;
+        };
+        let holds = positional
+            .as_ref()
+            .is_none_or(|positional| !positional.is_disjoint(&retired));
+        if holds {
+            return Ok(Some((*redaction, retired, mapping)));
+        }
+    }
+    Ok(None)
+}
+
+async fn load_heal_head(
+    connection: &mut PgConnection,
+    subject: Uuid,
+    kind: DraftKind,
+) -> Result<(Document, DraftStep), sqlx::Error> {
+    let stored = match kind {
+        DraftKind::Article => find_head_document(connection, subject).await?,
+        DraftKind::Profile => find_current_profile_document_value(connection, subject).await?,
+    };
+    let parsed = stored.and_then(|stored| {
+        Document::from_value_with(stored, kind.document_kind(), ValidationLevel::Publication).ok()
+    });
+    match parsed {
+        Some(validated) => Ok((validated.document, DraftStep::ElementWise)),
+        None => redaction_fallback_document(kind.document_kind())
+            .map(|document| (document, DraftStep::Redaction))
+            .map_err(|error| sqlx::Error::Decode(Box::new(error))),
+    }
+}
+
+async fn draft_positional_ids(
+    connection: &mut PgConnection,
+    draft: DraftId,
+    kind: DraftKind,
+) -> Result<Option<BTreeSet<Id>>, sqlx::Error> {
+    let stored: Value = sqlx::query_scalar("SELECT document FROM document_drafts WHERE id = $1")
+        .bind(draft)
+        .fetch_one(connection)
+        .await?;
+    Ok(
+        Document::from_value_with(stored, kind.document_kind(), ValidationLevel::Draft)
+            .ok()
+            .map(|validated| validated.document.positional_ids()),
+    )
+}

@@ -33,8 +33,9 @@ pub use profiles::{
     read_public_profile_document, set_profile_document_visibility,
 };
 pub(crate) use profiles::{
-    find_own_profile_document, find_profile_document_language, is_blank_character,
-    is_spoofing_character, publish_profile_document_in_transaction, respond_with_own_document,
+    find_current_profile_document_value, find_own_profile_document, find_profile_document_language,
+    is_blank_character, is_spoofing_character, publish_profile_document_in_transaction,
+    respond_with_own_document,
 };
 pub(crate) use sessions::{CsrfProtectedSession, CurrentSession, SessionSettings, private_json};
 pub use sessions::{clean_up_expired_sessions, run_session_cleanup};
