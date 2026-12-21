@@ -8,7 +8,7 @@ use super::{
     ArticleCursor, ArticleId, ArticleLookup, ArticlePage, ArticleRevision, ArticleSlug,
     ArticleSummary, ArticleTitle, ArticleTitleError, PageSize, Publication, PublishedRevision,
     PublishingAllowanceError, PublishingLimitExceeded, PublishingLimits, RandomArticle, RevisionId,
-    RevisionMetadata, RevisionPage, RevisionSummary, TranslationSource,
+    RevisionMetadata, RevisionPage, RevisionSummary, TextKind, TranslationSource,
     addresses::claim_address,
     limits::reserve_publication,
     repository::{self, ArticleRevisionRow, NewRevision, TranslationSourceRow},
@@ -160,16 +160,19 @@ pub(crate) struct NewArticle<'a> {
     pub(crate) author: IdentityId,
     pub(crate) slug: &'a ArticleSlug,
     pub(crate) language: ContentLanguage,
+    pub(crate) text_kind: Option<TextKind>,
     pub(crate) document: &'a Document,
     pub(crate) summary: &'a RevisionSummary,
     pub(crate) translation_source: Option<RevisionId>,
 }
 
+#[allow(clippy::too_many_arguments)]
 pub async fn create_article(
     db: &PgPool,
     author: IdentityId,
     slug: &ArticleSlug,
     language: ContentLanguage,
+    text_kind: TextKind,
     document: &Document,
     summary: &RevisionSummary,
     limits: &PublishingLimits,
@@ -181,6 +184,7 @@ pub async fn create_article(
             author,
             slug,
             language,
+            text_kind: Some(text_kind),
             document,
             summary,
             translation_source: None,
@@ -201,6 +205,7 @@ pub(crate) async fn create_article_in_transaction(
         author,
         slug,
         language,
+        text_kind,
         document,
         summary,
         translation_source,
@@ -231,6 +236,9 @@ pub(crate) async fn create_article_in_transaction(
         article_id,
         slug,
         language,
+        text_kind
+            .or(source_article.as_ref().map(|source| source.text_kind))
+            .unwrap_or_default(),
         &title,
         revision_id,
     )
@@ -468,6 +476,7 @@ async fn read_stored_revision(
         article_id: row.article_id,
         slug: row.slug,
         language: ContentLanguage::from_stored(&row.language),
+        text_kind: TextKind::from_stored(&row.text_kind),
         title: document.title_text(),
         translation_source,
         revision,
@@ -527,6 +536,7 @@ pub async fn list_revisions(
         slug: head.slug,
         head_revision_id: head.head_revision_id,
         language: ContentLanguage::from_stored(&head.language),
+        text_kind: TextKind::from_stored(&head.text_kind),
         title: head.title,
         revisions,
         next_cursor,

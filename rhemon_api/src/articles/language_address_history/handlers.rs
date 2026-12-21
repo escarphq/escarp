@@ -19,7 +19,7 @@ use super::{
 };
 use crate::{
     articles::{
-        ArticleId, TranslationAction,
+        ArticleId, RevisionId, TextKind, TranslationAction,
         handlers::{
             PageQuery, parse_article_path, parse_page_query, parse_page_size,
             respond_with_article_json,
@@ -55,6 +55,12 @@ enum LanguageAddressEventResponse<'a> {
         article: TranslatedArticleResponse<'a>,
         linked_article: Option<TranslatedArticleResponse<'a>>,
     },
+    TextKind {
+        kind: &'static str,
+        previous_text_kind: TextKind,
+        text_kind: TextKind,
+        after_revision_id: RevisionId,
+    },
 }
 
 impl<'a> From<&'a LanguageAddressEvent> for LanguageAddressEventResponse<'a> {
@@ -81,6 +87,16 @@ impl<'a> From<&'a LanguageAddressEvent> for LanguageAddressEventResponse<'a> {
                 kind: *action,
                 article: TranslatedArticleResponse::from(article),
                 linked_article: linked_article.as_ref().map(TranslatedArticleResponse::from),
+            },
+            LanguageAddressEvent::TextKind {
+                previous_text_kind,
+                text_kind,
+                after_revision_id,
+            } => Self::TextKind {
+                kind: "text_kind",
+                previous_text_kind: *previous_text_kind,
+                text_kind: *text_kind,
+                after_revision_id: *after_revision_id,
             },
         }
     }

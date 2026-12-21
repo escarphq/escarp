@@ -8,7 +8,7 @@ use super::{
     Draft, DraftId, DraftKind, DraftMetadata, DraftTranslationSource, DraftVersion, SavedDraft,
 };
 use crate::{
-    articles::{ArticleId, RevisionId},
+    articles::{ArticleId, RevisionId, TextKind},
     content_language::ContentLanguage,
 };
 
@@ -36,6 +36,7 @@ struct DraftMetadataResponse<'a> {
     base_revision_id: Option<Uuid>,
     slug: Option<&'a str>,
     language: ContentLanguage,
+    text_kind: Option<TextKind>,
     translation_source: Option<DraftTranslationSourceResponse>,
     title: &'a str,
     created_at: &'a str,
@@ -52,6 +53,7 @@ impl<'a> From<&'a DraftMetadata> for DraftMetadataResponse<'a> {
             base_revision_id: metadata.base_revision_id,
             slug: metadata.slug.as_deref(),
             language: metadata.language,
+            text_kind: metadata.text_kind,
             translation_source: metadata
                 .translation_source
                 .map(DraftTranslationSourceResponse::from),

@@ -19,7 +19,7 @@ use crate::{
     },
     articles::{
         ArticleId, ArticleLookup, ArticleSlug, ArticleSlugError, CreateArticleError, NewArticle,
-        PublishRevisionError, PublishingLimits, RevisionId, RevisionSummary,
+        PublishRevisionError, PublishingLimits, RevisionId, RevisionSummary, TextKind,
         create_article_in_transaction, publish_revision_in_transaction,
     },
     content_language::ContentLanguage,
@@ -67,6 +67,8 @@ pub enum SaveDraftError {
     SlugNotApplicable,
     #[error("a draft of an existing article has no language of its own")]
     LanguageNotApplicable,
+    #[error("a draft of an existing article has no text kind of its own")]
+    TextKindNotApplicable,
     #[error("the draft quota of the account is exhausted")]
     QuotaExceeded(DraftUsage),
     #[error("the document references media that does not exist or is not available")]
@@ -464,6 +466,7 @@ pub async fn publish_draft(
                     author: owner,
                     slug: &slug,
                     language: draft_language(&locked),
+                    text_kind: locked.text_kind.as_deref().map(TextKind::from_stored),
                     document: &document,
                     summary,
                     translation_source: locked.translation_source_revision_id,
@@ -695,6 +698,9 @@ async fn change_article_binding(
     if changes.language.is_some() && locked.article_id.is_some() {
         return Err(SaveDraftError::LanguageNotApplicable);
     }
+    if changes.text_kind.is_some() && locked.article_id.is_some() {
+        return Err(SaveDraftError::TextKindNotApplicable);
+    }
     if changes.slug.is_some() && locked.article_id.is_some() {
         return Err(SaveDraftError::SlugNotApplicable);
     }
@@ -713,6 +719,9 @@ async fn change_article_binding(
     if let Some(language) = changes.language {
         repository::update_article_draft_language(connection, draft, language).await?;
     }
+    if let Some(text_kind) = changes.text_kind {
+        repository::update_article_draft_text_kind(connection, draft, text_kind).await?;
+    }
     Ok(())
 }
 
@@ -723,6 +732,9 @@ async fn change_profile_binding(
 ) -> Result<(), SaveDraftError> {
     if changes.slug.is_some() {
         return Err(SaveDraftError::SlugNotApplicable);
+    }
+    if changes.text_kind.is_some() {
+        return Err(SaveDraftError::TextKindNotApplicable);
     }
     repository::update_profile_binding(
         connection,

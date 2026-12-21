@@ -5,7 +5,7 @@ use serde::Serialize;
 
 use super::{
     ArticleCursor, ArticleId, ArticlePage, ArticleRevision, ArticleSummary, RandomArticle,
-    RestoredFrom, RevisionId, RevisionMetadata, RevisionPage, TranslationSource,
+    RestoredFrom, RevisionId, RevisionMetadata, RevisionPage, TextKind, TranslationSource,
 };
 use crate::{accounts::IdentityId, content_language::ContentLanguage};
 
@@ -87,6 +87,7 @@ pub(super) struct ArticleResponse<'a> {
     id: ArticleId,
     slug: &'a str,
     language: ContentLanguage,
+    text_kind: TextKind,
     title: &'a str,
     translation_source: Option<TranslationSourceResponse<'a>>,
     revision: RevisionResponse<'a>,
@@ -99,6 +100,7 @@ impl<'a> From<&'a ArticleRevision> for ArticleResponse<'a> {
             id: article.article_id,
             slug: &article.slug,
             language: article.language,
+            text_kind: article.text_kind,
             title: &article.title,
             translation_source: article
                 .translation_source
@@ -116,6 +118,7 @@ pub(super) struct RevisionListResponse<'a> {
     slug: &'a str,
     head_revision_id: RevisionId,
     language: ContentLanguage,
+    text_kind: TextKind,
     title: &'a str,
     revisions: Vec<RevisionResponse<'a>>,
     next_cursor: Option<RevisionId>,
@@ -128,6 +131,7 @@ impl<'a> From<&'a RevisionPage> for RevisionListResponse<'a> {
             slug: &page.slug,
             head_revision_id: page.head_revision_id,
             language: page.language,
+            text_kind: page.text_kind,
             title: &page.title,
             revisions: page.revisions.iter().map(RevisionResponse::from).collect(),
             next_cursor: page.next_cursor,
@@ -140,6 +144,7 @@ struct ArticleSummaryResponse<'a> {
     id: ArticleId,
     slug: &'a str,
     language: ContentLanguage,
+    text_kind: TextKind,
     title: &'a str,
     created_at: &'a str,
     updated_at: &'a str,
@@ -152,6 +157,7 @@ impl<'a> From<&'a ArticleSummary> for ArticleSummaryResponse<'a> {
             id: article.article_id,
             slug: &article.slug,
             language: article.language,
+            text_kind: article.text_kind,
             title: &article.title,
             created_at: &article.created_at,
             updated_at: &article.updated_at,

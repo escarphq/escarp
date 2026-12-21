@@ -116,7 +116,8 @@ impl From<SaveDraftError> for ApiError {
             SaveDraftError::UnknownBaseRevision => reject_unknown_base_revision(&error),
             SaveDraftError::BaseRevisionNotApplicable
             | SaveDraftError::SlugNotApplicable
-            | SaveDraftError::LanguageNotApplicable => {
+            | SaveDraftError::LanguageNotApplicable
+            | SaveDraftError::TextKindNotApplicable => {
                 Self::invalid_request("invalid_draft_target", error)
             }
             SaveDraftError::QuotaExceeded(usage) => reject_exhausted_quota(&error, usage),

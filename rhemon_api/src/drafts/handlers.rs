@@ -28,9 +28,9 @@ use crate::{
         respond_with_own_document,
     },
     articles::{
-        ArticleId, ArticleSlug, Publication, RevisionId, RevisionSummary,
-        check_publishing_allowance, receive_write_body, reject_request_body, respond_published,
-        respond_replayed_publication,
+        ArticleId, ArticleSlug, Publication, RevisionId, RevisionSummary, TextKind,
+        check_publishing_allowance, parse_requested_text_kind, receive_write_body,
+        reject_request_body, respond_published, respond_replayed_publication,
     },
     content_language::{ContentLanguage, parse_requested_language},
     error::ApiError,
@@ -81,6 +81,7 @@ struct CreateDraftRequest {
     base_revision_id: Option<Uuid>,
     slug: Option<String>,
     language: Option<String>,
+    text_kind: Option<String>,
     translation_source_revision_id: Option<Uuid>,
     document: Value,
 }
@@ -92,6 +93,7 @@ struct SaveDraftRequest {
     base_revision_id: Option<Uuid>,
     slug: Option<String>,
     language: Option<String>,
+    text_kind: Option<String>,
 }
 
 #[derive(Deserialize)]
@@ -136,6 +138,10 @@ fn parse_language(language: Option<&str>) -> Result<Option<ContentLanguage>, Api
     language.map(parse_requested_language).transpose()
 }
 
+fn parse_text_kind(text_kind: Option<&str>) -> Result<Option<TextKind>, ApiError> {
+    text_kind.map(parse_requested_text_kind).transpose()
+}
+
 fn parse_target(request: &CreateDraftRequest) -> Result<DraftTarget, ApiError> {
     match parse_kind(&request.kind)? {
         DraftKind::Article => parse_article_target(request),
@@ -147,10 +153,11 @@ fn parse_profile_target(request: &CreateDraftRequest) -> Result<DraftTarget, Api
     if request.article_id.is_some()
         || request.slug.is_some()
         || request.translation_source_revision_id.is_some()
+        || request.text_kind.is_some()
     {
         return Err(ApiError::invalid_request(
             "invalid_draft_target",
-            "a draft of a profile has neither article_id, slug nor translation_source_revision_id",
+            "a draft of a profile has neither article_id, slug, text_kind nor translation_source_revision_id",
         ));
     }
     Ok(DraftTarget::Profile {
@@ -166,6 +173,12 @@ fn parse_article_target(request: &CreateDraftRequest) -> Result<DraftTarget, Api
             "a draft of an existing article has no language of its own",
         ));
     }
+    if request.article_id.is_some() && request.text_kind.is_some() {
+        return Err(ApiError::invalid_request(
+            "invalid_draft_target",
+            "a draft of an existing article has no text kind of its own",
+        ));
+    }
     if request.article_id.is_some() && request.translation_source_revision_id.is_some() {
         return Err(ApiError::invalid_request(
             "invalid_draft_target",
@@ -177,13 +190,19 @@ fn parse_article_target(request: &CreateDraftRequest) -> Result<DraftTarget, Api
             let slug = slug.as_deref().map(parse_slug).transpose()?;
             let language = parse_language(request.language.as_deref())?
                 .unwrap_or(ContentLanguage::UNDETERMINED);
+            let text_kind = parse_text_kind(request.text_kind.as_deref())?;
             Ok(match request.translation_source_revision_id {
                 Some(source) => DraftTarget::Translation {
                     source_revision_id: RevisionId::from(source),
                     slug,
                     language,
+                    text_kind,
                 },
-                None => DraftTarget::NewArticle { slug, language },
+                None => DraftTarget::NewArticle {
+                    slug,
+                    language,
+                    text_kind: text_kind.unwrap_or_default(),
+                },
             })
         }
         (Some(article_id), Some(base_revision_id), None) => Ok(DraftTarget::Article {
@@ -193,7 +212,7 @@ fn parse_article_target(request: &CreateDraftRequest) -> Result<DraftTarget, Api
         _ => Err(ApiError::invalid_request(
             "invalid_draft_target",
             "a draft needs article_id and base_revision_id for an existing article, \
-             or neither for a new article, which may have a slug and a language",
+             or neither for a new article, which may have a slug, a language and a text kind",
         )),
     }
 }
@@ -244,7 +263,7 @@ async fn create_draft_from_request(
     request: Request,
 ) -> Result<Response, ApiError> {
     record_draft_write(&state, session.user_id)?;
-    let expected = "kind, article_id, base_revision_id, slug, language, \
+    let expected = "kind, article_id, base_revision_id, slug, language, text_kind, \
                     translation_source_revision_id and document";
     let body = receive_write_body(&state, request, session.user_id, expected).await?;
     let _document_work = state.drafts.begin_document_work()?;
@@ -279,7 +298,7 @@ async fn save_draft_from_request(
 ) -> Result<Response, ApiError> {
     let draft = parse_draft_path(path)?;
     record_draft_write(&state, session.user_id)?;
-    let expected = "version, document, base_revision_id, slug and language";
+    let expected = "version, document, base_revision_id, slug, language and text_kind";
     let body = receive_write_body(&state, request, session.user_id, expected).await?;
     let _document_work = state.drafts.begin_document_work()?;
     let request: SaveDraftRequest = body.parse_json(expected)?;
@@ -288,6 +307,7 @@ async fn save_draft_from_request(
         base_revision_id: request.base_revision_id,
         slug: request.slug.as_deref().map(parse_slug).transpose()?,
         language: parse_language(request.language.as_deref())?,
+        text_kind: parse_text_kind(request.text_kind.as_deref())?,
     };
 
     let saved = save_draft(

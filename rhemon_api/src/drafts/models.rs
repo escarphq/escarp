@@ -6,7 +6,7 @@ use uuid::Uuid;
 
 use crate::{
     accounts::ProfileRevisionId,
-    articles::{ArticleId, ArticleSlug, RevisionId},
+    articles::{ArticleId, ArticleSlug, RevisionId, TextKind},
     content_language::ContentLanguage,
 };
 
@@ -96,11 +96,13 @@ pub enum DraftTarget {
     NewArticle {
         slug: Option<ArticleSlug>,
         language: ContentLanguage,
+        text_kind: TextKind,
     },
     Translation {
         source_revision_id: RevisionId,
         slug: Option<ArticleSlug>,
         language: ContentLanguage,
+        text_kind: Option<TextKind>,
     },
     Article {
         article_id: ArticleId,
@@ -128,6 +130,7 @@ pub struct DraftChanges {
     pub base_revision_id: Option<Uuid>,
     pub slug: Option<ArticleSlug>,
     pub language: Option<ContentLanguage>,
+    pub text_kind: Option<TextKind>,
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -145,6 +148,7 @@ pub struct DraftMetadata {
     pub base_revision_id: Option<Uuid>,
     pub slug: Option<String>,
     pub language: ContentLanguage,
+    pub text_kind: Option<TextKind>,
     pub translation_source: Option<DraftTranslationSource>,
     pub title: String,
     pub created_at: String,

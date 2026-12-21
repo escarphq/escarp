@@ -28,6 +28,14 @@ pub(super) struct GroupedArticleRow {
 }
 
 #[derive(sqlx::FromRow)]
+pub(super) struct SourceArticleRow {
+    pub(super) id: ArticleId,
+    pub(super) language: String,
+    pub(super) translation_group_id: Option<Uuid>,
+    pub(super) text_kind: String,
+}
+
+#[derive(sqlx::FromRow)]
 pub(super) struct TranslationRow {
     pub(super) article_id: ArticleId,
     pub(super) language: String,
@@ -87,9 +95,9 @@ pub(super) async fn lock_articles(
 pub(super) async fn lock_article_of_revision(
     connection: &mut PgConnection,
     revision: RevisionId,
-) -> Result<GroupedArticleRow, sqlx::Error> {
+) -> Result<SourceArticleRow, sqlx::Error> {
     sqlx::query_as(
-        "SELECT id, language, translation_group_id
+        "SELECT id, language, translation_group_id, text_kind
          FROM articles
          WHERE id = (SELECT article_id FROM article_revisions WHERE id = $1)
          FOR NO KEY UPDATE",

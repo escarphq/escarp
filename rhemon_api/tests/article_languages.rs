@@ -25,7 +25,7 @@ use rhemon_api::{
     articles::{
         ArticleId, ArticleLookup, ArticleRevision, ArticleSlug, ArticleTitle,
         ChangeArticleAddressError, PageSize, PublishedRevision, PublishingLimits, RevisionId,
-        RevisionSummary, change_article_language, create_article, find_article,
+        RevisionSummary, TextKind, change_article_language, create_article, find_article,
         find_random_article, list_articles, publish_revision,
     },
     client_ip::TrustedProxies,
@@ -163,6 +163,7 @@ async fn create(
         author,
         &slug(article_slug),
         language(tag),
+        TextKind::Article,
         &document("First."),
         &summary(),
         &publishing_limits(),

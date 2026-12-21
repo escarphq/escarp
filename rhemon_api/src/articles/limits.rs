@@ -14,6 +14,8 @@ use crate::{
 
 const ADDRESS_CHANGE_ATTEMPTS_PER_ACCOUNT: u32 = 120;
 const ADDRESS_CHANGE_ATTEMPT_WINDOW: Duration = Duration::from_secs(10 * 60);
+const TEXT_KIND_CHANGE_ATTEMPTS_PER_ACCOUNT: u32 = 120;
+const TEXT_KIND_CHANGE_ATTEMPT_WINDOW: Duration = Duration::from_secs(10 * 60);
 const TRANSLATION_LINK_ATTEMPTS_PER_ACCOUNT: u32 = 120;
 const TRANSLATION_LINK_ATTEMPT_WINDOW: Duration = Duration::from_secs(10 * 60);
 
@@ -66,6 +68,7 @@ pub struct ArticleState {
     pub(crate) limits: PublishingLimits,
     document_writes: Semaphore,
     address_changes: RateLimiter<IdentityId>,
+    text_kind_changes: RateLimiter<IdentityId>,
     translation_links: RateLimiter<IdentityId>,
 }
 
@@ -78,6 +81,10 @@ impl ArticleState {
                 ADDRESS_CHANGE_ATTEMPTS_PER_ACCOUNT,
                 ADDRESS_CHANGE_ATTEMPT_WINDOW,
             ),
+            text_kind_changes: RateLimiter::new(
+                TEXT_KIND_CHANGE_ATTEMPTS_PER_ACCOUNT,
+                TEXT_KIND_CHANGE_ATTEMPT_WINDOW,
+            ),
             translation_links: RateLimiter::new(
                 TRANSLATION_LINK_ATTEMPTS_PER_ACCOUNT,
                 TRANSLATION_LINK_ATTEMPT_WINDOW,
@@ -87,6 +94,10 @@ impl ArticleState {
 
     pub(super) fn record_address_change(&self, account: IdentityId) -> Result<(), RateLimited> {
         self.address_changes.record_key(account)
+    }
+
+    pub(super) fn record_text_kind_change(&self, account: IdentityId) -> Result<(), RateLimited> {
+        self.text_kind_changes.record_key(account)
     }
 
     pub(super) fn record_translation_link(&self, account: IdentityId) -> Result<(), RateLimited> {

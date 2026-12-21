@@ -16,7 +16,7 @@ use super::{
     SearchCursor, SearchPageSize, search_articles,
 };
 use crate::{
-    articles::ArticleId,
+    articles::{ArticleId, TextKind},
     caching::respond_with_public_json,
     content_language::{ContentLanguage, parse_language_filter},
     error::ApiError,
@@ -58,6 +58,7 @@ struct SearchResultResponse<'a> {
     id: ArticleId,
     slug: &'a str,
     language: ContentLanguage,
+    text_kind: TextKind,
     title: &'a str,
     updated_at: &'a str,
     excerpt: Vec<ExcerptSegmentResponse<'a>>,
@@ -69,6 +70,7 @@ impl<'a> From<&'a ArticleSearchResult> for SearchResultResponse<'a> {
             id: article.article_id,
             slug: &article.slug,
             language: article.language,
+            text_kind: article.text_kind,
             title: &article.title,
             updated_at: &article.updated_at,
             excerpt: article

@@ -6,7 +6,7 @@ use rhemon_core::document::Document;
 use serde::{Serialize, Serializer};
 use uuid::Uuid;
 
-use super::{ArticleSlug, ArticleTitle};
+use super::{ArticleSlug, ArticleTitle, TextKind};
 use crate::accounts::IdentityId;
 use crate::content_language::ContentLanguage;
 use crate::pagination::TimestampCursor;
@@ -122,6 +122,7 @@ pub struct ArticleRevision {
     pub article_id: ArticleId,
     pub slug: String,
     pub language: ContentLanguage,
+    pub text_kind: TextKind,
     pub title: String,
     pub translation_source: Option<TranslationSource>,
     pub revision: RevisionMetadata,
@@ -144,6 +145,7 @@ pub struct RevisionPage {
     pub slug: String,
     pub head_revision_id: RevisionId,
     pub language: ContentLanguage,
+    pub text_kind: TextKind,
     pub title: String,
     pub revisions: Vec<RevisionMetadata>,
     pub next_cursor: Option<RevisionId>,
@@ -154,6 +156,7 @@ pub struct ArticleSummary {
     pub article_id: ArticleId,
     pub slug: String,
     pub language: ContentLanguage,
+    pub text_kind: TextKind,
     pub title: String,
     pub created_at: String,
     pub updated_at: String,

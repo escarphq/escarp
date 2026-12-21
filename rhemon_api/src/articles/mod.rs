@@ -12,6 +12,7 @@ mod responses;
 mod restores;
 mod search;
 mod service;
+mod text_kinds;
 mod translations;
 mod validation;
 
@@ -60,6 +61,11 @@ pub use service::{
 };
 pub(crate) use service::{
     NewArticle, create_article_in_transaction, publish_revision_in_transaction,
+};
+pub(crate) use text_kinds::parse_requested_text_kind;
+pub use text_kinds::{
+    ChangeTextKindError, TEXT_KIND_CHANGES_PER_ACCOUNT, TEXT_KIND_CHANGES_PER_ARTICLE, TextKind,
+    TextKindError, TextKindLimitExceeded, change_article_text_kind,
 };
 pub(crate) use translations::reject_undetermined_article;
 pub use translations::{

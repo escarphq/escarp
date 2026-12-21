@@ -36,8 +36,8 @@ use rhemon_api::{
         ArticleId, ArticleLookup, ArticleSearch, ArticleSearchPage, ArticleSlug, ArticleTitle,
         PublishRevisionError, PublishedRevision, PublishingLimits, RevisionId, RevisionSummary,
         SearchArticlesError, SearchCursor, SearchEngineError, SearchIndexingError, SearchPageSize,
-        SearchState, change_article_language, index_changed_articles, maintain_search_index,
-        publish_revision, rebuild_search_index, search_articles,
+        SearchState, TextKind, change_article_language, index_changed_articles,
+        maintain_search_index, publish_revision, rebuild_search_index, search_articles,
     },
     client_ip::TrustedProxies,
     config::{
@@ -999,6 +999,7 @@ async fn finds_drafts_only_after_publishing(pool: PgPool) {
         DraftTarget::NewArticle {
             slug: Some(slug("secret")),
             language: ContentLanguage::parse("en").unwrap(),
+            text_kind: TextKind::Article,
         },
         serde_json::to_value(document("Secret", "secretword")).unwrap(),
         &limits,
@@ -1297,6 +1298,7 @@ async fn serves_results_anonymously_with_cache_headers(pool: PgPool) {
                 "id": granite.article_id.as_uuid(),
                 "slug": "granite",
                 "language": "und",
+                "text_kind": "article",
                 "title": "Granite",
                 "updated_at": updated_at,
                 "excerpt": [

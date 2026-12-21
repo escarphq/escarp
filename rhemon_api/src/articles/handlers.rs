@@ -30,6 +30,7 @@ use super::{
     },
     restore_revision, search,
     service::find_published_revision,
+    text_kinds::{self, parse_requested_text_kind},
     translations,
 };
 use crate::{
@@ -68,6 +69,7 @@ pub(crate) fn routes() -> Router<AppState> {
         .merge(language_address_history::routes())
         .merge(languages::routes())
         .merge(search::routes())
+        .merge(text_kinds::routes())
         .merge(translations::routes())
 }
 
@@ -93,6 +95,7 @@ struct RandomArticleQuery {
 struct CreateArticleRequest {
     slug: String,
     language: Option<String>,
+    text_kind: Option<String>,
     #[serde(default, deserialize_with = "deserialize_present")]
     translation_source_revision_id: Option<Value>,
     #[serde(default)]
@@ -276,7 +279,7 @@ async fn create_article_from_request(
         &state.articles.limits,
     )
     .await?;
-    let expected = "slug, language, summary and document";
+    let expected = "slug, language, text_kind, summary and document";
     let body = receive_write_body(&state, request, session.user_id, expected).await?;
     let _document_write = state.articles.begin_document_write()?;
     let request: CreateArticleRequest = body.parse_json(expected)?;
@@ -294,6 +297,12 @@ async fn create_article_from_request(
         .map(parse_requested_language)
         .transpose()?
         .unwrap_or(ContentLanguage::UNDETERMINED);
+    let text_kind = request
+        .text_kind
+        .as_deref()
+        .map(parse_requested_text_kind)
+        .transpose()?
+        .unwrap_or_default();
     let summary = parse_summary(&request.summary)?;
     let document = parse_document(request.document)?;
 
@@ -302,6 +311,7 @@ async fn create_article_from_request(
         session.user_id,
         &slug,
         language,
+        text_kind,
         &document,
         &summary,
         &state.articles.limits,

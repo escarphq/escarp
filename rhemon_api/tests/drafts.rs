@@ -8,8 +8,8 @@ use rhemon_api::{
     accounts::IdentityId,
     articles::{
         AddressChangeReason, ArticleLookup, ArticleSlug, ArticleSlugChange, CreateArticleError,
-        PublishedRevision, PublishingLimits, RevisionId, RevisionSummary, change_article_slug,
-        create_article, find_article, publish_revision,
+        PublishedRevision, PublishingLimits, RevisionId, RevisionSummary, TextKind,
+        change_article_slug, create_article, find_article, publish_revision,
     },
     config::{ArticleConfig, DraftConfig, MediaConfig},
     content_language::ContentLanguage,
@@ -135,6 +135,7 @@ fn new_article(article_slug: Option<&str>) -> DraftTarget {
     DraftTarget::NewArticle {
         slug: article_slug.map(slug),
         language: english(),
+        text_kind: TextKind::Article,
     }
 }
 
@@ -170,6 +171,7 @@ async fn publish_article(
         author,
         &slug(article_slug),
         english(),
+        TextKind::Article,
         &Document::from_value(document("Rhemon", "Published text.")).unwrap(),
         &summary("Create article"),
         &publishing_limits(),
@@ -240,6 +242,7 @@ async fn insert_published_media(pool: &PgPool, owner: IdentityId) -> Uuid {
         owner,
         &slug("published"),
         english(),
+        TextKind::Article,
         &Document::from_value(with_figure(document("Published", "Text."), media)).unwrap(),
         &summary("Create article"),
         &publishing_limits(),

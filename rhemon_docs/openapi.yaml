@@ -1082,6 +1082,9 @@ paths:
                     The language the article is written in, compared
                     case-insensitively. Must not be missing or `und`
                     (`language_required`).
+                text_kind:
+                  $ref: "#/components/schemas/TextKind"
+                  description: Defaults to `article`.
                 summary:
                   $ref: "#/components/schemas/RevisionSummary"
                 document:
@@ -1092,8 +1095,9 @@ paths:
         "400":
           description: >
             Invalid input. Codes: `invalid_request_body`, `invalid_slug`,
-            `invalid_language`, `language_required`, `invalid_summary`,
-            `invalid_title`, `unknown_content`, `unavailable_media` and the
+            `invalid_language`, `language_required`, `invalid_text_kind`,
+            `invalid_summary`, `invalid_title`, `unknown_content`,
+            `unavailable_media` and the
             document validation codes such as
             `invalid_document`, `missing_frame`, `invalid_text` or
             `canvas_too_tall`. Document
@@ -1252,6 +1256,7 @@ paths:
                   - slug
                   - head_revision_id
                   - language
+                  - text_kind
                   - title
                   - revisions
                   - next_cursor
@@ -1269,6 +1274,8 @@ paths:
                     description: The current revision of the article.
                   language:
                     $ref: "#/components/schemas/ContentLanguage"
+                  text_kind:
+                    $ref: "#/components/schemas/TextKind"
                   title:
                     type: string
                     description: The title of the current revision.
@@ -1372,8 +1379,9 @@ paths:
       summary: Get a revision of an article
       description: >
         Returns an article at the given revision. The response has the same
-        shape as the current article. Revisions carry no language of their
-        own, so `language` is always the current language of the article.
+        shape as the current article. Revisions carry no language or text kind
+        of their own, so `language` and `text_kind` are always the current
+        values of the article.
       tags: [articles]
       parameters:
         - $ref: "#/components/parameters/Article"
@@ -1664,6 +1672,86 @@ paths:
                 $ref: "#/components/schemas/Error"
         "429":
           $ref: "#/components/responses/AddressChangeLimited"
+  /api/v1/articles/{article}/text-kind:
+    put:
+      operationId: changeArticleTextKind
+      summary: Change the text kind of an article
+      description: >
+        Sets the text kind of an article if `expected_kind` is its current
+        kind. Any signed-in account may do so. The change applies to the
+        article with all its revisions, creates no revision, leaves
+        `updated_at` unchanged and is recorded in the public language and
+        address history (`kind: text_kind`). If the article already has the
+        requested kind, the request succeeds without a new entry, whatever
+        `expected_kind` is.
+
+        An account can change text kinds 30 times within 24 hours and an
+        article can receive 5 changes within 24 hours across all accounts
+        (`rate_limited`). Requests that change nothing or fail count for
+        neither. As a protection against abuse, an account can also send at
+        most 120 requests to change text kinds within 10 minutes, whatever
+        their result (`rate_limited`).
+      tags: [articles]
+      security:
+        - sessionCookie: []
+          csrfToken: []
+      parameters:
+        - $ref: "#/components/parameters/Article"
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [text_kind, expected_kind]
+              properties:
+                text_kind:
+                  $ref: "#/components/schemas/TextKind"
+                  description: The new text kind.
+                expected_kind:
+                  $ref: "#/components/schemas/TextKind"
+                  description: The text kind the client has seen last.
+      responses:
+        "200":
+          description: The article has the requested text kind.
+          headers:
+            Cache-Control:
+              $ref: "#/components/headers/NoStore"
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [id, text_kind]
+                properties:
+                  id:
+                    type: string
+                    format: uuid
+                    description: The identifier of the article.
+                  text_kind:
+                    $ref: "#/components/schemas/TextKind"
+        "400":
+          description: >
+            Invalid input. Codes: `invalid_request_body`, `invalid_text_kind`.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+        "401":
+          $ref: "#/components/responses/Unauthenticated"
+        "403":
+          $ref: "#/components/responses/CsrfTokenInvalid"
+        "404":
+          $ref: "#/components/responses/NotFound"
+        "409":
+          description: >
+            The article has another text kind than expected
+            (`text_kind_conflict`, with the current kind in `details.current`).
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+        "429":
+          $ref: "#/components/responses/TextKindChangeLimited"
   /api/v1/articles/{article}/language-changes:
     get:
       operationId: listArticleLanguageChanges
@@ -1795,12 +1883,13 @@ paths:
       operationId: listArticleLanguageAddressChanges
       summary: List the language and address changes of an article
       description: >
-        Returns every change of the language or slug of an article exactly once,
-        newest first. A change of both is one entry. Combines the language
-        history with the address history, including changes of the language from
-        before language-specific addresses, and the linking and unlinking of
-        language versions of every translation group the article belongs or
-        belonged to. The address an article was created with is not a change.
+        Returns every change of the language, slug or text kind of an article
+        exactly once, newest first. A change of both language and slug is one
+        entry. Combines the language history with the address history,
+        including changes of the language from before language-specific
+        addresses, the linking and unlinking of language versions of every
+        translation group the article belongs or belonged to, and the changes
+        of its text kind (`text_kind`). The address an article was created with is not a change.
         Every entry has a `kind`; clients must skip entries of unknown kinds.
         Pass `next_cursor` as `cursor` to request the following page.
       tags: [articles]
@@ -2253,6 +2342,14 @@ paths:
                     with `article_id` or for profiles (`invalid_draft_target`).
                     The article of that revision needs a language other than
                     `und` (`language_required`). It cannot be changed later.
+                text_kind:
+                  $ref: "#/components/schemas/TextKind"
+                  description: >
+                    The text kind of a new article, `article` by default. A
+                    translation without `text_kind` takes the current text
+                    kind of its source article when it is published. Not
+                    allowed with `article_id` or for profiles
+                    (`invalid_draft_target`).
                 document:
                   $ref: "#/components/schemas/Document"
       responses:
@@ -2354,7 +2451,8 @@ paths:
         Replaces the document of a draft if `version` is its current version
         and returns the next version. A draft of an existing article may move
         to another revision of the same article with `base_revision_id`; a
-        draft of a new article may change its planned `slug` and `language`. A
+        draft of a new article may change its planned `slug`, `language` and
+        `text_kind`. A
         draft of a profile document may change its `base_revision_id` and
         `language`.
         Omitted fields stay unchanged. The kind and the article of a draft
@@ -2385,6 +2483,8 @@ paths:
                   type: string
                 language:
                   $ref: "#/components/schemas/ContentLanguage"
+                text_kind:
+                  $ref: "#/components/schemas/TextKind"
       responses:
         "200":
           description: The draft was saved.
@@ -3966,7 +4066,15 @@ components:
           description: Action-specific values recorded at the time of the action.
     Article:
       type: object
-      required: [id, slug, language, title, translation_source, revision, document]
+      required:
+        - id
+        - slug
+        - language
+        - text_kind
+        - title
+        - translation_source
+        - revision
+        - document
       properties:
         id:
           type: string
@@ -3977,6 +4085,8 @@ components:
           maxLength: 100
         language:
           $ref: "#/components/schemas/ContentLanguage"
+        text_kind:
+          $ref: "#/components/schemas/TextKind"
         title:
           type: string
         translation_source:
@@ -3987,7 +4097,7 @@ components:
           $ref: "#/components/schemas/Document"
     ArticleSummary:
       type: object
-      required: [id, slug, language, title, created_at, updated_at, revision]
+      required: [id, slug, language, text_kind, title, created_at, updated_at, revision]
       properties:
         id:
           type: string
@@ -3998,6 +4108,8 @@ components:
           maxLength: 100
         language:
           $ref: "#/components/schemas/ContentLanguage"
+        text_kind:
+          $ref: "#/components/schemas/TextKind"
         title:
           type: string
           description: The title of the current revision.
@@ -4013,7 +4125,7 @@ components:
           $ref: "#/components/schemas/Revision"
     ArticleSearchResult:
       type: object
-      required: [id, slug, language, title, updated_at, excerpt]
+      required: [id, slug, language, text_kind, title, updated_at, excerpt]
       properties:
         id:
           type: string
@@ -4022,6 +4134,8 @@ components:
           type: string
         language:
           $ref: "#/components/schemas/ContentLanguage"
+        text_kind:
+          $ref: "#/components/schemas/TextKind"
         title:
           type: string
         updated_at:
@@ -4172,6 +4286,7 @@ components:
       oneOf:
         - $ref: "#/components/schemas/ArticleAddressLanguageChange"
         - $ref: "#/components/schemas/ArticleTranslationChange"
+        - $ref: "#/components/schemas/ArticleTextKindChange"
       discriminator:
         propertyName: kind
         mapping:
@@ -4179,6 +4294,7 @@ components:
           translated: "#/components/schemas/ArticleTranslationChange"
           linked: "#/components/schemas/ArticleTranslationChange"
           unlinked: "#/components/schemas/ArticleTranslationChange"
+          text_kind: "#/components/schemas/ArticleTextKindChange"
       description: >
         A change in the language and address history. `kind` can gain values;
         clients must skip entries of unknown kinds.
@@ -4206,6 +4322,43 @@ components:
           oneOf:
             - $ref: "#/components/schemas/TranslatedArticle"
             - type: "null"
+        changed_by:
+          type: object
+          required: [id, username]
+          properties:
+            id:
+              type: string
+              format: uuid
+            username:
+              type: string
+        created_at:
+          type: string
+          format: date-time
+    ArticleTextKindChange:
+      type: object
+      required:
+        - id
+        - kind
+        - previous_text_kind
+        - text_kind
+        - after_revision_id
+        - changed_by
+        - created_at
+      properties:
+        id:
+          type: string
+          format: uuid
+        kind:
+          type: string
+          enum: [text_kind]
+        previous_text_kind:
+          $ref: "#/components/schemas/TextKind"
+        text_kind:
+          $ref: "#/components/schemas/TextKind"
+        after_revision_id:
+          type: string
+          format: uuid
+          description: The current revision of the article when the kind changed.
         changed_by:
           type: object
           required: [id, username]
@@ -4673,6 +4826,12 @@ components:
               media:
                 $ref: "#/components/schemas/LibraryMedia"
                 description: Only present when the status is `available`.
+    TextKind:
+      type: string
+      enum: [article, essay, curatorial, interpretation, fiction]
+      description: >
+        The kind of text an article is. Part of the article, not of a
+        revision; changing it creates no revision. More kinds may be added.
     ContentLanguage:
       type: string
       description: >
@@ -5387,6 +5546,15 @@ components:
             The language a new article or a profile will be published with. For
             a draft of an existing article, the current language of that
             article, which publishing the draft does not change.
+        text_kind:
+          oneOf:
+            - $ref: "#/components/schemas/TextKind"
+            - type: "null"
+          description: >
+            The text kind a new article will be published with. For a
+            translation without an explicit kind, the current text kind of
+            its source article. Null for drafts of existing articles and
+            profiles.
         translation_source:
           type: [object, "null"]
           description: >
@@ -5637,6 +5805,18 @@ components:
         The account has changed or tried to change too many addresses
         (`rate_limited`), or the article has received too many new addresses
         (`article_address_limit`).
+      headers:
+        Retry-After:
+          $ref: "#/components/headers/RetryAfter"
+      content:
+        application/json:
+          schema:
+            $ref: "#/components/schemas/Error"
+    TextKindChangeLimited:
+      description: >
+        The account has changed too many text kinds, the article has received
+        too many changes of its text kind within 24 hours, or the account tried
+        to change text kinds too often (`rate_limited`).
       headers:
         Retry-After:
           $ref: "#/components/headers/RetryAfter"

@@ -12,7 +12,7 @@ use super::{
 };
 use crate::{
     accounts::{IdentityId, ProfileRevisionId},
-    articles::{ArticleId, ArticleSlug, RevisionId},
+    articles::{ArticleId, ArticleSlug, RevisionId, TextKind},
     content_language::ContentLanguage,
 };
 
@@ -48,6 +48,7 @@ pub(super) struct LockedDraft {
     pub(super) base_revision_id: Option<Uuid>,
     pub(super) proposed_slug: Option<String>,
     pub(super) language: Option<String>,
+    pub(super) text_kind: Option<String>,
     pub(super) translation_source_revision_id: Option<RevisionId>,
 }
 
@@ -69,6 +70,7 @@ struct DraftMetadataRow {
     base_revision_id: Option<Uuid>,
     proposed_slug: Option<String>,
     language: String,
+    text_kind: Option<String>,
     translation_source_article_id: Option<ArticleId>,
     translation_source_revision_id: Option<RevisionId>,
     title: String,
@@ -86,6 +88,7 @@ impl From<DraftMetadataRow> for DraftMetadata {
             base_revision_id: row.base_revision_id,
             slug: row.proposed_slug,
             language: ContentLanguage::from_stored(&row.language),
+            text_kind: row.text_kind.as_deref().map(TextKind::from_stored),
             translation_source: row
                 .translation_source_article_id
                 .zip(row.translation_source_revision_id)
@@ -244,22 +247,40 @@ pub(super) async fn insert_binding(
     target: &DraftTarget,
 ) -> Result<(), sqlx::Error> {
     match target {
-        DraftTarget::NewArticle { slug, language } => {
-            insert_new_article_binding(connection, draft, owner, slug.as_ref(), *language, None)
-                .await
-        }
-        DraftTarget::Translation {
-            source_revision_id,
+        DraftTarget::NewArticle {
             slug,
             language,
+            text_kind,
         } => {
             insert_new_article_binding(
                 connection,
                 draft,
                 owner,
-                slug.as_ref(),
-                *language,
-                Some(*source_revision_id),
+                &NewArticleBinding {
+                    slug: slug.as_ref(),
+                    language: *language,
+                    text_kind: Some(*text_kind),
+                    translation_source: None,
+                },
+            )
+            .await
+        }
+        DraftTarget::Translation {
+            source_revision_id,
+            slug,
+            language,
+            text_kind,
+        } => {
+            insert_new_article_binding(
+                connection,
+                draft,
+                owner,
+                &NewArticleBinding {
+                    slug: slug.as_ref(),
+                    language: *language,
+                    text_kind: *text_kind,
+                    translation_source: Some(*source_revision_id),
+                },
             )
             .await
         }
@@ -298,25 +319,32 @@ async fn insert_profile_binding(
     Ok(())
 }
 
+struct NewArticleBinding<'a> {
+    slug: Option<&'a ArticleSlug>,
+    language: ContentLanguage,
+    text_kind: Option<TextKind>,
+    translation_source: Option<RevisionId>,
+}
+
 async fn insert_new_article_binding(
     connection: &mut PgConnection,
     draft: DraftId,
     owner: IdentityId,
-    slug: Option<&ArticleSlug>,
-    language: ContentLanguage,
-    translation_source: Option<RevisionId>,
+    binding: &NewArticleBinding<'_>,
 ) -> Result<(), sqlx::Error> {
     sqlx::query(
         "INSERT INTO article_drafts
-             (draft_id, kind, owner_id, proposed_slug, language, translation_source_revision_id)
-         VALUES ($1, $2, $3, $4, $5, $6)",
+             (draft_id, kind, owner_id, proposed_slug, language, text_kind,
+              translation_source_revision_id)
+         VALUES ($1, $2, $3, $4, $5, $6, $7)",
     )
     .bind(draft)
     .bind(DraftKind::Article.as_str())
     .bind(owner)
-    .bind(slug.map(ArticleSlug::as_str))
-    .bind(language.as_str())
-    .bind(translation_source)
+    .bind(binding.slug.map(ArticleSlug::as_str))
+    .bind(binding.language.as_str())
+    .bind(binding.text_kind.map(TextKind::as_str))
+    .bind(binding.translation_source)
     .execute(connection)
     .await?;
     Ok(())
@@ -366,6 +394,7 @@ pub(super) async fn lock_draft(
                     AS base_revision_id,
                 article_drafts.proposed_slug,
                 COALESCE(article_drafts.language, profile_drafts.language) AS language,
+                article_drafts.text_kind,
                 article_drafts.translation_source_revision_id
          FROM document_drafts
          LEFT JOIN article_drafts ON article_drafts.draft_id = document_drafts.id
@@ -471,6 +500,19 @@ pub(super) async fn update_article_draft_language(
     Ok(())
 }
 
+pub(super) async fn update_article_draft_text_kind(
+    connection: &mut PgConnection,
+    draft: DraftId,
+    text_kind: TextKind,
+) -> Result<(), sqlx::Error> {
+    sqlx::query("UPDATE article_drafts SET text_kind = $2 WHERE draft_id = $1")
+        .bind(draft)
+        .bind(text_kind.as_str())
+        .execute(connection)
+        .await?;
+    Ok(())
+}
+
 pub(super) async fn delete_draft(
     connection: &mut PgConnection,
     draft: DraftId,
@@ -498,6 +540,9 @@ pub(super) async fn find_metadata(
                 COALESCE(
                     article_drafts.language, articles.language, profile_drafts.language, 'und'
                 ) AS language,
+                CASE WHEN article_drafts.draft_id IS NOT NULL AND article_drafts.article_id IS NULL
+                    THEN COALESCE(article_drafts.text_kind, source_articles.text_kind, 'article')
+                END AS text_kind,
                 translation_sources.article_id AS translation_source_article_id,
                 article_drafts.translation_source_revision_id,
                 document_drafts.title,
@@ -510,6 +555,7 @@ pub(super) async fn find_metadata(
          LEFT JOIN articles ON articles.id = article_drafts.article_id
          LEFT JOIN article_revisions AS translation_sources
              ON translation_sources.id = article_drafts.translation_source_revision_id
+         LEFT JOIN articles AS source_articles ON source_articles.id = translation_sources.article_id
          LEFT JOIN profile_drafts ON profile_drafts.draft_id = document_drafts.id
          WHERE document_drafts.id = $1 AND document_drafts.owner_id = $2",
     )
@@ -536,6 +582,9 @@ pub(super) async fn find_draft(
                 COALESCE(
                     article_drafts.language, articles.language, profile_drafts.language, 'und'
                 ) AS language,
+                CASE WHEN article_drafts.draft_id IS NOT NULL AND article_drafts.article_id IS NULL
+                    THEN COALESCE(article_drafts.text_kind, source_articles.text_kind, 'article')
+                END AS text_kind,
                 translation_sources.article_id AS translation_source_article_id,
                 article_drafts.translation_source_revision_id,
                 document_drafts.title,
@@ -549,6 +598,7 @@ pub(super) async fn find_draft(
          LEFT JOIN articles ON articles.id = article_drafts.article_id
          LEFT JOIN article_revisions AS translation_sources
              ON translation_sources.id = article_drafts.translation_source_revision_id
+         LEFT JOIN articles AS source_articles ON source_articles.id = translation_sources.article_id
          LEFT JOIN profile_drafts ON profile_drafts.draft_id = document_drafts.id
          WHERE document_drafts.id = $1 AND document_drafts.owner_id = $2",
     )
@@ -574,6 +624,9 @@ pub(super) async fn list_drafts(
                 COALESCE(
                     article_drafts.language, articles.language, profile_drafts.language, 'und'
                 ) AS language,
+                CASE WHEN article_drafts.draft_id IS NOT NULL AND article_drafts.article_id IS NULL
+                    THEN COALESCE(article_drafts.text_kind, source_articles.text_kind, 'article')
+                END AS text_kind,
                 translation_sources.article_id AS translation_source_article_id,
                 article_drafts.translation_source_revision_id,
                 document_drafts.title,
@@ -586,6 +639,7 @@ pub(super) async fn list_drafts(
          LEFT JOIN articles ON articles.id = article_drafts.article_id
          LEFT JOIN article_revisions AS translation_sources
              ON translation_sources.id = article_drafts.translation_source_revision_id
+         LEFT JOIN articles AS source_articles ON source_articles.id = translation_sources.article_id
          LEFT JOIN profile_drafts ON profile_drafts.draft_id = document_drafts.id
          WHERE document_drafts.owner_id = $1
            AND ($2::uuid IS NULL OR article_drafts.article_id = $2)

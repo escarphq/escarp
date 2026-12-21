@@ -12,7 +12,7 @@ use super::{
 use crate::{
     accounts::IdentityId,
     articles::{
-        ArticleId, ArticleLookup, FindArticleError, RevisionId,
+        ArticleId, ArticleLookup, FindArticleError, RevisionId, TextKind,
         repository::{find_article_head, lock_author_publications},
     },
     content_language::ContentLanguage,
@@ -96,6 +96,7 @@ pub(in crate::articles) struct TranslationSourceArticle {
     id: ArticleId,
     language: ContentLanguage,
     group: Option<Uuid>,
+    pub(in crate::articles) text_kind: TextKind,
 }
 
 struct GroupedArticle {
@@ -327,6 +328,7 @@ pub(in crate::articles) async fn lock_translation_source(
         id: row.id,
         language: ContentLanguage::from_stored(&row.language),
         group: row.translation_group_id,
+        text_kind: TextKind::from_stored(&row.text_kind),
     })
 }
 

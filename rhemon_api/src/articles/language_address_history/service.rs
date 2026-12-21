@@ -5,12 +5,14 @@ use sqlx::{PgPool, types::Json};
 use uuid::Uuid;
 
 use super::repository::{
-    self, AddressEventRow, LanguageAddressChangeRow, TranslatedArticleRow, TranslationEventRow,
+    self, AddressEventRow, LanguageAddressChangeRow, TextKindEventRow, TranslatedArticleRow,
+    TranslationEventRow,
 };
 use crate::{
     accounts::IdentityId,
     articles::{
-        ArticleId, ArticleLookup, FindArticleError, PageSize, TranslatedArticle, TranslationAction,
+        ArticleId, ArticleLookup, FindArticleError, PageSize, RevisionId, TextKind,
+        TranslatedArticle, TranslationAction,
         repository::find_article_head,
         service::{fetch_limit, truncate_to_page},
     },
@@ -53,6 +55,11 @@ pub enum LanguageAddressEvent {
         article: TranslatedArticle,
         linked_article: Option<TranslatedArticle>,
     },
+    TextKind {
+        previous_text_kind: TextKind,
+        text_kind: TextKind,
+        after_revision_id: RevisionId,
+    },
 }
 
 #[derive(Debug, Clone, PartialEq, Eq)]
@@ -68,10 +75,11 @@ impl TryFrom<LanguageAddressChangeRow> for LanguageAddressChange {
     type Error = sqlx::Error;
 
     fn try_from(row: LanguageAddressChangeRow) -> Result<Self, Self::Error> {
-        let event = match (row.address, row.translation) {
-            (Some(Json(address)), _) => LanguageAddressEvent::from(address),
-            (None, Some(Json(translation))) => LanguageAddressEvent::try_from(translation)?,
-            (None, None) => return Err(sqlx::Error::RowNotFound),
+        let event = match (row.address, row.translation, row.text_kind) {
+            (Some(Json(address)), _, _) => LanguageAddressEvent::from(address),
+            (None, Some(Json(translation)), _) => LanguageAddressEvent::try_from(translation)?,
+            (None, None, Some(Json(text_kind))) => LanguageAddressEvent::from(text_kind),
+            (None, None, None) => return Err(sqlx::Error::RowNotFound),
         };
         Ok(Self {
             id: row.id,
@@ -93,6 +101,16 @@ impl From<AddressEventRow> for LanguageAddressEvent {
                 .zip(row.slug)
                 .map(|(previous, current)| SlugTransition { previous, current }),
             reason: row.reason,
+        }
+    }
+}
+
+impl From<TextKindEventRow> for LanguageAddressEvent {
+    fn from(row: TextKindEventRow) -> Self {
+        Self::TextKind {
+            previous_text_kind: TextKind::from_stored(&row.previous_text_kind),
+            text_kind: TextKind::from_stored(&row.text_kind),
+            after_revision_id: RevisionId::from(row.after_revision_id),
         }
     }
 }

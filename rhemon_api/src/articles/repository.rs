@@ -10,7 +10,7 @@ use uuid::Uuid;
 use super::{
     ArticleCursor, ArticleId, ArticleLookup, ArticleSlug, ArticleSummary, ArticleTitle,
     PublishingLimits, RandomArticle, RestoredFrom, RevisionAuthor, RevisionId, RevisionMetadata,
-    RevisionSummary,
+    RevisionSummary, TextKind,
 };
 use crate::{
     accounts::IdentityId,
@@ -86,6 +86,7 @@ pub(super) struct ArticleHeadRow {
     pub(super) head_revision_id: RevisionId,
     pub(super) slug: String,
     pub(super) language: String,
+    pub(super) text_kind: String,
     pub(super) title: String,
 }
 
@@ -94,6 +95,7 @@ pub(super) struct ArticleSummaryRow {
     pub(super) article_id: ArticleId,
     slug: String,
     language: String,
+    text_kind: String,
     title: String,
     article_created_at: String,
     article_updated_at: String,
@@ -108,6 +110,7 @@ impl From<ArticleSummaryRow> for ArticleSummary {
             article_id: row.article_id,
             slug: row.slug,
             language: ContentLanguage::from_stored(&row.language),
+            text_kind: TextKind::from_stored(&row.text_kind),
             title: row.title,
             created_at: row.article_created_at,
             updated_at: row.article_updated_at,
@@ -121,6 +124,7 @@ pub(super) struct ArticleRevisionRow {
     pub(super) article_id: ArticleId,
     pub(super) slug: String,
     pub(super) language: String,
+    pub(super) text_kind: String,
     #[sqlx(flatten)]
     pub(super) revision: RevisionRow,
     pub(super) document_bytes: i32,
@@ -142,16 +146,18 @@ pub(super) async fn insert_article(
     id: ArticleId,
     slug: &ArticleSlug,
     language: ContentLanguage,
+    text_kind: TextKind,
     title: &ArticleTitle,
     head: RevisionId,
 ) -> Result<(), sqlx::Error> {
     sqlx::query(
-        "INSERT INTO articles (id, slug, language, title, head_revision_id)
-         VALUES ($1, $2, $3, $4, $5)",
+        "INSERT INTO articles (id, slug, language, text_kind, title, head_revision_id)
+         VALUES ($1, $2, $3, $4, $5, $6)",
     )
     .bind(id)
     .bind(slug.as_str())
     .bind(language.as_str())
+    .bind(text_kind.as_str())
     .bind(title.as_str())
     .bind(head)
     .execute(connection)
@@ -383,7 +389,7 @@ pub(super) async fn find_article_head(
 ) -> Result<Option<ArticleHeadRow>, sqlx::Error> {
     let keys = LookupKeys::from(lookup);
     sqlx::query_as(
-        "SELECT id, head_revision_id, slug, language, title
+        "SELECT id, head_revision_id, slug, language, text_kind, title
          FROM articles
          WHERE id = COALESCE(
              $1,
@@ -403,6 +409,7 @@ macro_rules! article_list_query {
             "SELECT articles.id AS article_id,
                     articles.slug,
                     articles.language,
+                    articles.text_kind,
                     articles.title,
                     to_char(articles.created_at AT TIME ZONE 'UTC',
                             'YYYY-MM-DD\"T\"HH24:MI:SS\"Z\"') AS article_created_at,
@@ -542,6 +549,7 @@ pub(super) async fn find_article_revision(
         "SELECT articles.id AS article_id,
                 articles.slug,
                 articles.language,
+                articles.text_kind,
                 article_revisions.id,
                 article_revisions.parent_revision_id,
                 article_revisions.author_identity_id,

@@ -12,6 +12,7 @@ pub(super) struct LanguageAddressChangeRow {
     pub(super) id: LanguageAddressChangeId,
     pub(super) address: Option<Json<AddressEventRow>>,
     pub(super) translation: Option<Json<TranslationEventRow>>,
+    pub(super) text_kind: Option<Json<TextKindEventRow>>,
     pub(super) actor_id: IdentityId,
     pub(super) actor_username: String,
     pub(super) created_at: String,
@@ -24,6 +25,13 @@ pub(super) struct AddressEventRow {
     pub(super) language: String,
     pub(super) slug: Option<String>,
     pub(super) reason: Option<String>,
+}
+
+#[derive(Deserialize)]
+pub(super) struct TextKindEventRow {
+    pub(super) previous_text_kind: String,
+    pub(super) text_kind: String,
+    pub(super) after_revision_id: Uuid,
 }
 
 #[derive(Deserialize)]
@@ -71,19 +79,25 @@ pub(super) async fn list_language_address_changes(
          ),
          changes AS (
              SELECT id, 'address' AS kind, previous_language, previous_slug, language, slug,
-                    reason, NULL::uuid AS article_id, NULL::uuid AS linked_article_id, actor_id,
-                    created_at
+                    reason, NULL::uuid AS article_id, NULL::uuid AS linked_article_id,
+                    NULL::text AS previous_text_kind, NULL::text AS text_kind,
+                    NULL::uuid AS after_revision_id, actor_id, created_at
              FROM article_address_changes
              WHERE article_id = $1
              UNION ALL
              SELECT id, 'address', previous_language, NULL, language, NULL, NULL, NULL, NULL,
-                    actor_id, created_at
+                    NULL, NULL, NULL, actor_id, created_at
              FROM language_changes_without_address
              UNION ALL
              SELECT id, action, NULL, NULL, NULL, NULL, NULL, article_id, linked_article_id,
-                    actor_id, created_at
+                    NULL, NULL, NULL, actor_id, created_at
              FROM article_translation_changes
              WHERE group_id IN (SELECT group_id FROM translation_groups)
+             UNION ALL
+             SELECT id, 'text_kind', NULL, NULL, NULL, NULL, NULL, NULL, NULL,
+                    previous_text_kind, text_kind, after_revision_id, actor_id, created_at
+             FROM article_text_kind_changes
+             WHERE article_id = $1
          ),
          page AS (
              SELECT * FROM changes WHERE id < $2 ORDER BY id DESC LIMIT $3
@@ -96,7 +110,7 @@ pub(super) async fn list_language_address_changes(
                     'slug', page.slug,
                     'reason', page.reason
                 ) END AS address,
-                CASE WHEN page.kind <> 'address' THEN jsonb_build_object(
+                CASE WHEN page.kind NOT IN ('address', 'text_kind') THEN jsonb_build_object(
                     'action', page.kind,
                     'article', jsonb_build_object(
                         'id', articles.id,
@@ -112,6 +126,11 @@ pub(super) async fn list_language_address_changes(
                         'title', linked_articles.title
                     ) END
                 ) END AS translation,
+                CASE WHEN page.kind = 'text_kind' THEN jsonb_build_object(
+                    'previous_text_kind', page.previous_text_kind,
+                    'text_kind', page.text_kind,
+                    'after_revision_id', page.after_revision_id
+                ) END AS text_kind,
                 page.actor_id,
                 identities.username AS actor_username,
                 to_char(page.created_at AT TIME ZONE 'UTC', 'YYYY-MM-DD\"T\"HH24:MI:SS\"Z\"')
