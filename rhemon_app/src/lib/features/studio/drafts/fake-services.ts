@@ -220,7 +220,11 @@ export class FakeDraftServer implements DraftApi {
 		});
 
 	readonly profileDocuments: OwnProfileDocumentApi = {
-		load: () => this.#respond('load', () => ({ ok: true, value: this.profile })),
+		load: () =>
+			this.#respond('load', () => ({
+				ok: true,
+				value: { document: this.profile, licenceConsent: this.licenceConsent }
+			})),
 		setVisibility: (csrfToken, visibility) =>
 			this.#changeProfile(csrfToken, (profile) => ({ ...profile, visibility })),
 		delete: (csrfToken, revisionId) =>

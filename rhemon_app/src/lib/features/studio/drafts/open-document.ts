@@ -17,7 +17,8 @@ import {
 } from '#lib/features/drafts/api.ts';
 import type {
 	OwnProfileDocument,
-	OwnProfileDocumentApi
+	OwnProfileDocumentApi,
+	OwnProfileDocumentLoad
 } from '#lib/features/profiles/own-document.ts';
 import { isSameBinding } from './draft-binding.ts';
 import type { DocumentLease } from './document-lease.ts';
@@ -177,8 +178,10 @@ function initialTarget(target: StudioTarget, profile: OwnProfileDocument | null)
 async function loadProfileDocument(
 	services: OpenServices,
 	target: StudioTarget
-): Promise<DraftResult<OwnProfileDocument | null>> {
-	return target.kind === 'profile' ? services.profileDocuments.load() : { ok: true, value: null };
+): Promise<DraftResult<OwnProfileDocumentLoad>> {
+	return target.kind === 'profile'
+		? services.profileDocuments.load()
+		: { ok: true, value: { document: null, licenceConsent: null } };
 }
 
 async function loadServerDraft(
@@ -263,8 +266,16 @@ async function openForAccount(
 	if (!published.ok) return { kind: 'failed', failure: published.failure };
 
 	const article = target.kind === 'article' ? target.article : null;
-	const profile = published.value;
-	const base = { account, key, stored, takeOver, diagnostics: [], pause: null } as const;
+	const { document: profile, licenceConsent: profileConsent } = published.value;
+	const base = {
+		account,
+		key,
+		stored,
+		takeOver,
+		diagnostics: [],
+		licenceConsent: profileConsent,
+		pause: null
+	} as const;
 	const openPending = (
 		changes: PendingChanges,
 		draft: DraftMetadata | null,
@@ -346,7 +357,7 @@ async function openForAccount(
 				target: server ? readDraftTarget(server.draft) : initialTarget(target, profile),
 				draft: server?.draft ?? null,
 				diagnostics: server?.diagnostics ?? [],
-				licenceConsent: server?.licenceConsent ?? null,
+				licenceConsent: server?.licenceConsent ?? profileConsent,
 				unsaved: false,
 				attempt: null
 			}

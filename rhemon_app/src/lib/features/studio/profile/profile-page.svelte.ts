@@ -77,7 +77,7 @@ export class ProfilePage {
 
 	async #refresh(): Promise<void> {
 		const current = await this.#options.api.load();
-		if (current.ok) this.#published = current.value;
+		if (current.ok) this.#published = current.value.document;
 	}
 }
 

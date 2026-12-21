@@ -11,6 +11,10 @@ import {
 } from '#lib/api/client.ts';
 import { readDocument } from '#lib/features/articles/api.ts';
 import { CSRF_TOKEN_HEADER } from '#lib/features/auth/api.ts';
+import {
+	readLicenceConsentState,
+	type LicenceConsentState
+} from '#lib/features/articles/licence.ts';
 import type { ArticleDocument } from '#lib/features/documents/types.ts';
 
 export type ProfileDocumentVisibility = 'public' | 'private';
@@ -23,10 +27,15 @@ export interface OwnProfileDocument {
 	document: ArticleDocument;
 }
 
+export interface OwnProfileDocumentLoad {
+	document: OwnProfileDocument | null;
+	licenceConsent: LicenceConsentState | null;
+}
+
 export type ProfileDocumentChange = { ok: true } | { ok: false; failure: ApiFailure };
 
 export interface OwnProfileDocumentApi {
-	load: () => Promise<ApiOutcome<OwnProfileDocument | null>>;
+	load: () => Promise<ApiOutcome<OwnProfileDocumentLoad>>;
 	setVisibility: (
 		csrfToken: string,
 		visibility: ProfileDocumentVisibility
@@ -52,6 +61,14 @@ export function readOwnProfileDocument(body: unknown): OwnProfileDocument | null
 	return { revisionId, publishedAt, language, visibility, document };
 }
 
+function readOwnProfileDocumentLoad(body: unknown): OwnProfileDocumentLoad | null {
+	if (!isRecord(body)) return null;
+	const licenceConsent = readLicenceConsentState(body.licence_consent);
+	if (body.profile_document === null) return { document: null, licenceConsent };
+	const document = readOwnProfileDocument(body);
+	return document && { document, licenceConsent };
+}
+
 function confirmChange(result: ApiResult): ProfileDocumentChange {
 	return result.ok ? { ok: true } : result;
 }
@@ -59,10 +76,7 @@ function confirmChange(result: ApiResult): ProfileDocumentChange {
 export const ownProfileDocumentApi: OwnProfileDocumentApi = {
 	async load() {
 		const result = await getApiJson(DOCUMENT_PATH, limitDuration());
-		if (result.ok && isRecord(result.body) && result.body.profile_document === null) {
-			return { ok: true, value: null };
-		}
-		return interpretResult(result, readOwnProfileDocument);
+		return interpretResult(result, readOwnProfileDocumentLoad);
 	},
 
 	async setVisibility(csrfToken, visibility) {
