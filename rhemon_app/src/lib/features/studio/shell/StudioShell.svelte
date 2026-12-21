@@ -17,6 +17,7 @@
 	import LeftPanel from './LeftPanel.svelte';
 	import MenuBar from './MenuBar.svelte';
 	import DraftDecisionDialog from './DraftDecisionDialog.svelte';
+	import RedactionNoticeDialog from './RedactionNoticeDialog.svelte';
 	import OpenArticleDialog from './OpenArticleDialog.svelte';
 	import PublishDialog from './PublishDialog.svelte';
 	import CreateTranslationDialog from '../translations/CreateTranslationDialog.svelte';
@@ -155,6 +156,9 @@
 		{@const MediaDialog = request.kind === 'release' ? ReleaseDialog : DeleteMediaDialog}
 		<MediaDialog mediaId={request.mediaId} onclose={() => session.closeMediaDialog(request)} />
 	{/each}
+	{#if session.redactionNoticeOpen}
+		<RedactionNoticeDialog />
+	{/if}
 	{#if session.draftDecisionOpen && session.sync.pause}
 		<DraftDecisionDialog pause={session.sync.pause} />
 	{/if}

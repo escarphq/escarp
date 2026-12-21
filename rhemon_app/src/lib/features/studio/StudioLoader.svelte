@@ -1,11 +1,10 @@
 <!-- SPDX-License-Identifier: AGPL-3.0-only -->
 <script lang="ts">
 	import { m } from '#lib/paraglide/messages.js';
-	import { onMount } from 'svelte';
+	import { onMount, untrack } from 'svelte';
 	import { goto } from '$app/navigation';
 	import { resolve } from '$app/paths';
 	import { page } from '$app/state';
-	import { loadCurrentArticle } from '#lib/features/articles/api.ts';
 	import { getAccountSession } from '#lib/features/auth/account-session.svelte.ts';
 	import type { Account } from '#lib/features/auth/api.ts';
 	import { resolveSignInPath } from '#lib/features/auth/return-path.ts';
@@ -22,6 +21,7 @@
 		type OpenServices,
 		type StudioTarget
 	} from './drafts/open-document.ts';
+	import { refreshTarget } from './drafts/refresh-target.ts';
 	import { downloadDocument } from './session/download.ts';
 	import Studio from './Studio.svelte';
 	import StudioPage from './shell/StudioPage.svelte';
@@ -45,21 +45,11 @@
 	let opened = $state.raw<OpenedDocument | undefined>();
 	let unmounted = false;
 	let savedDraft: StudioTarget | undefined;
+	let currentTarget = untrack(() => target);
+	let redactionReloaded = $state(false);
 
-	async function reopen(takeOver?: boolean) {
-		opened = undefined;
-		let current = savedDraft ?? target;
-		if (current.kind === 'article') {
-			const article = await loadCurrentArticle(fetch, current.article.id);
-			if (unmounted) return;
-			if (article.ok) current = { kind: 'article', article: article.value };
-		}
-		await open(takeOver, current);
-	}
-
-	async function open(takeOver = false, documentTarget = savedDraft ?? target) {
-		opened = undefined;
-		const services: OpenServices = {
+	function createServices(): OpenServices {
+		return {
 			api: draftApi,
 			profileDocuments: ownProfileDocumentApi,
 			local: localDrafts,
@@ -67,7 +57,39 @@
 			writer: generateUuidV7(),
 			createDocument: (type) => createNewDocument(generateUuidV7, type)
 		};
-		const result = await openDocument(documentTarget, services, takeOver);
+	}
+
+	async function reopen(takeOver = false) {
+		opened = undefined;
+		const refreshed = await refreshTarget(fetch, savedDraft ?? currentTarget);
+		if (unmounted) return;
+		if (refreshed.ok) {
+			currentTarget = refreshed.value;
+		} else if (redactionReloaded) {
+			const result: OpenResult =
+				refreshed.failure === 'not-found'
+					? { kind: 'missing' }
+					: { kind: 'failed', failure: { kind: 'unreachable' } };
+			opened = { result, services: createServices() };
+			return;
+		}
+		await open(takeOver);
+	}
+
+	function reopenAfterDecision(takeOver?: boolean) {
+		redactionReloaded = false;
+		void reopen(takeOver);
+	}
+
+	function reloadAfterRedaction() {
+		redactionReloaded = true;
+		void reopen();
+	}
+
+	async function open(takeOver = false) {
+		opened = undefined;
+		const services = createServices();
+		const result = await openDocument(savedDraft ?? currentTarget, services, takeOver);
 		if (unmounted || result.kind !== 'ready') services.lease.release();
 		if (unmounted) return;
 		if (result.kind === 'belongs-to-article') {
@@ -81,7 +103,7 @@
 		if (result.kind === 'moved') {
 			savedDraft = { kind: 'draft', draftId: result.draftId };
 			showDraftAddress(result.draftId);
-			await open(takeOver, savedDraft);
+			await open(takeOver);
 			return;
 		}
 		if (result.kind === 'signed-out') void accountSession.refresh();
@@ -124,7 +146,9 @@
 		services={opened.services}
 		onBound={followDraft}
 		onSignedIn={(account: Account) => accountSession.signedIn(account)}
-		reopen={(takeOver?: boolean) => void reopen(takeOver)}
+		reopen={reopenAfterDecision}
+		{reloadAfterRedaction}
+		{redactionReloaded}
 	/>
 {:else}
 	{@const { result } = opened}
@@ -172,7 +196,7 @@
 			<h1>{m.studio_loader_failed_title()}</h1>
 			<p>{m.studio_loader_failed_text({ message: describeFailure(result.failure) })}</p>
 			<div class="actions">
-				<ActionButton primary onclick={() => void open()}>
+				<ActionButton primary onclick={() => void reopen()}>
 					{m.studio_action_try_again()}
 				</ActionButton>
 			</div>

@@ -213,12 +213,14 @@ export async function refreshArticleResponses(fetch: ApiFetch, article: string):
 export function loadArticleRevision(
 	fetch: ApiFetch,
 	article: string,
-	revisionId: string
+	revisionId: string,
+	cache?: RequestCache
 ): Promise<ArticleLoad<PublishedArticle>> {
 	return loadResource(
 		fetch,
 		`/api/v1/articles/${encodeURIComponent(article)}/revisions/${encodeURIComponent(revisionId)}`,
-		readArticle
+		readArticle,
+		cache
 	);
 }
 

@@ -2,6 +2,7 @@
 
 import type { ApiFailure } from '#lib/api/client.ts';
 import type { PublishedArticle } from '#lib/features/articles/api.ts';
+import { displayArticleTitle } from '#lib/features/articles/title.ts';
 import type { changeArticleTextKind } from '#lib/features/articles/change-text-kind.ts';
 import {
 	DEFAULT_TEXT_KIND,
@@ -29,7 +30,7 @@ export class PublishedTextKind {
 
 	constructor(options: PublishedTextKindOptions) {
 		this.#options = options;
-		this.articleTitle = options.article.title;
+		this.articleTitle = displayArticleTitle(options.article.title);
 		this.#textKind = options.article.textKind ?? DEFAULT_TEXT_KIND;
 	}
 

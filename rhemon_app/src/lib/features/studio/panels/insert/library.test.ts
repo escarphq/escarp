@@ -93,6 +93,14 @@ describe('content blueprints', () => {
 		}
 	);
 
+	it('never inserts removal markers', () => {
+		for (const item of contentItems) {
+			if (item.action.kind !== 'content') throw new Error('Expected a content item');
+			const { nodes } = item.action.create(createIds());
+			expect(JSON.stringify(nodes)).not.toMatch(/"type":"redact(ed|ion)"/);
+		}
+	});
+
 	it('starts a section with a heading that has visible text', () => {
 		const heading = LIBRARY[0].items[0];
 		if (heading.action.kind !== 'content') throw new Error('Expected a content item');

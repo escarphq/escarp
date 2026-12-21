@@ -106,6 +106,8 @@ export interface StudioSessionOptions {
 	onBound: (target: DraftTarget, draft: DraftMetadata) => void;
 	onSignedIn: (account: Account) => void;
 	reopen: (takeOver?: boolean) => void;
+	reloadAfterRedaction: () => void;
+	redactionReloaded?: boolean;
 }
 
 const TEXT_EDIT_LABELS = {
@@ -157,6 +159,7 @@ export class StudioSession {
 	publishOpen = $state(false);
 	translationOpen = $state(false);
 	draftDecisionOpen = $state(false);
+	redactionNoticeOpen = $state(false);
 	textNotice = $state<string | undefined>();
 	uploadNotice = $state<string | undefined>();
 	publishing = $state(false);
@@ -180,11 +183,12 @@ export class StudioSession {
 					})
 				: null;
 		this.#startKey = opening.start.key;
+		this.redactionNoticeOpen = options.redactionReloaded ?? false;
 		this.reopen = options.reopen;
 		this.listDrafts = services.api.list;
 		this.editor = new CanvasEditor(opening.document);
 		this.sync = new DraftSync({
-			start: opening.start,
+			start: { ...opening.start, redactionReloaded: options.redactionReloaded },
 			...services,
 			readDocument: () => this.readCurrentDocument(),
 			readTitle: () => this.title.text,
@@ -194,7 +198,11 @@ export class StudioSession {
 				this.#readTextOperation() === undefined,
 			prepareHandover: () => this.finishTextEdit(),
 			onBound: options.onBound,
-			onSignedIn: options.onSignedIn
+			onSignedIn: options.onSignedIn,
+			onRedacted: () => {
+				this.finished = true;
+				options.reloadAfterRedaction();
+			}
 		});
 		this.publishedAddress = opening.article
 			? new PublishedAddress({

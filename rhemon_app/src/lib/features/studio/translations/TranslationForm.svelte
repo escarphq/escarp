@@ -5,6 +5,7 @@
 	import { resolve } from '$app/paths';
 	import { page } from '$app/state';
 	import { formatRevisionTimestamp } from '#lib/features/articles/format.ts';
+	import { displayArticleTitle } from '#lib/features/articles/title.ts';
 	import { resolveSignInPath } from '#lib/features/auth/return-path.ts';
 	import { draftApi } from '#lib/features/drafts/api.ts';
 	import { resolveDraftPath, type DraftEntry } from '../drafts/draft-entries.ts';
@@ -108,7 +109,7 @@
 	</div>
 {:else if load.kind === 'language-required'}
 	<p>
-		{m.studio_translation_language_required({ title: load.title })}
+		{m.studio_translation_language_required({ title: displayArticleTitle(load.title) })}
 	</p>
 	<div class="actions">
 		{@render cancel()}
@@ -162,7 +163,7 @@
 	<form onsubmit={(event) => create(event, start)}>
 		<div class="original">
 			<span class="detail">{m.studio_translation_original_article()}</span>
-			<strong>{original.title}</strong>
+			<strong>{displayArticleTitle(original.title)}</strong>
 			<span class="detail">
 				{describeLanguage(original.language)} · {m.studio_translation_published_version({
 					date: formatRevisionTimestamp(original.revision.createdAt)
@@ -183,7 +184,9 @@
 			{m.studio_translation_copy_note()}
 		</p>
 		{#if hasUnsavedChanges || start.hasUnpublishedChanges}
-			<p class="warning">{m.studio_translation_unpublished_note({ title: original.title })}</p>
+			<p class="warning">
+				{m.studio_translation_unpublished_note({ title: displayArticleTitle(original.title) })}
+			</p>
 		{/if}
 		<div class="actions">
 			{@render cancel()}

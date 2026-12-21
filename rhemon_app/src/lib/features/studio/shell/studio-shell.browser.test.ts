@@ -23,7 +23,7 @@ const viewMenu = page.getByRole('menuitem', { name: 'View', exact: true });
 
 let session: StudioSession;
 
-async function openShell() {
+async function openShell(redactionReloaded = false) {
 	const server = new FakeDraftServer();
 	const services = {
 		api: server,
@@ -41,7 +41,9 @@ async function openShell() {
 			services,
 			onBound: () => undefined,
 			onSignedIn: () => undefined,
-			reopen: () => undefined
+			reopen: () => undefined,
+			reloadAfterRedaction: () => undefined,
+			redactionReloaded
 		});
 		setStudioSession(session);
 		return StudioShell(internals, {});
@@ -58,6 +60,18 @@ beforeEach(async () => {
 afterEach(async () => {
 	await closePage();
 	localStorage.clear();
+});
+
+describe('reload after a redaction', () => {
+	it('explains why unsaved changes are gone until it is dismissed', async () => {
+		await closePage();
+		signInTestAccount();
+		await openShell(true);
+		const notice = page.getByRole('dialog', { name: 'Content removed' });
+		await expect.element(notice.getByText(/Studio opened the current version/)).toBeVisible();
+		await notice.getByRole('button', { name: 'Close' }).click();
+		await expect.element(notice).not.toBeInTheDocument();
+	});
 });
 
 describe('menu bar', () => {

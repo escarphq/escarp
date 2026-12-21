@@ -54,6 +54,13 @@ describe('describeRejection', () => {
 });
 
 describe('describeFailure', () => {
+	it('explains redaction rejections', () => {
+		expect(describeFailure(failWith(409, 'redacted_title'))).toContain(
+			'Give the article a new title'
+		);
+		expect(describeFailure(failWith(400, 'invalid_redaction_marker'))).toContain('removal notice');
+	});
+
 	it('explains which draft limit is reached', () => {
 		const failure = failWith(409, 'draft_quota_exceeded', { drafts: 100, draft_limit: 100 });
 		expect(describeFailure(failure)).toContain('100 drafts');

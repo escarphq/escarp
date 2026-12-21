@@ -23,7 +23,9 @@
 	let busy = $state(false);
 
 	const description = $derived(describePause(pause));
-	const locked = $derived(pause.kind === 'elsewhere');
+	const locked = $derived(
+		pause.kind === 'elsewhere' || (pause.kind === 'redacted' && !pause.final)
+	);
 	const losesChanges = $derived(locked && sync.unsaved && !sync.storedLocally);
 
 	async function decide(action: () => Promise<unknown>) {
@@ -83,6 +85,8 @@
 		<p>
 			{m.studio_decision_published_continue()}
 		</p>
+	{:else if pause.kind === 'redacted'}
+		<p>{description.detail}</p>
 	{:else if pause.kind === 'elsewhere'}
 		<p>
 			{m.studio_decision_elsewhere()}

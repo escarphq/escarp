@@ -11,6 +11,7 @@
 		resolveRevisionPath
 	} from '#lib/features/articles/address.ts';
 	import { refreshArticleResponses, type PublishedArticle } from '#lib/features/articles/api.ts';
+	import { displayArticleTitle } from '#lib/features/articles/title.ts';
 	import LicenceConsentField from '#lib/features/articles/LicenceConsentField.svelte';
 	import {
 		loadLicenceConsent,
@@ -266,7 +267,9 @@
 	{#if view.kind === 'published'}
 		{#if view.publication.kind === 'article'}
 			<p role="status" tabindex="-1" data-result>
-				{m.studio_publish_article_published({ title: view.publication.article.title })}
+				{m.studio_publish_article_published({
+					title: displayArticleTitle(view.publication.article.title)
+				})}
 			</p>
 		{:else if view.publication.profile.visibility === 'public'}
 			<p role="status" tabindex="-1" data-result>

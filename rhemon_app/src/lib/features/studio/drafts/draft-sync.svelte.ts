@@ -27,6 +27,7 @@ import {
 	hasCode,
 	hasStatus,
 	hasUncertainOutcome,
+	isRedactionRejection,
 	isTemporary,
 	isUnsupported,
 	readDetail
@@ -59,7 +60,8 @@ export type SyncPause =
 	| { kind: 'local-copy' }
 	| { kind: 'published'; articleId: string | undefined; revisionId: string | undefined }
 	| { kind: 'missing' }
-	| { kind: 'unsupported' };
+	| { kind: 'unsupported' }
+	| { kind: 'redacted'; final: boolean };
 
 export interface SyncTrouble {
 	failure: ApiFailure;
@@ -95,6 +97,7 @@ export interface SyncStart {
 	pause: SyncPause | null;
 	stored: boolean;
 	takeOver?: boolean;
+	redactionReloaded?: boolean;
 }
 
 export interface SyncOptions {
@@ -109,6 +112,7 @@ export interface SyncOptions {
 	prepareHandover?: () => void;
 	onBound?: (target: DraftTarget, draft: DraftMetadata) => void;
 	onSignedIn?: (account: Account) => void;
+	onRedacted?: () => void;
 }
 
 interface SentChanges {
@@ -176,6 +180,7 @@ export class DraftSync {
 	#storedGeneration = $state(0);
 	#storageFailed = $state(false);
 	#takeOver: boolean;
+	#redactionReloaded: boolean;
 	#saving = $state(false);
 	#pause = $state.raw<SyncPause | null>(null);
 	#trouble = $state.raw<SyncTrouble | null>(null);
@@ -194,6 +199,7 @@ export class DraftSync {
 		this.#pause = start.pause;
 		this.#storageFailed = !start.stored;
 		this.#takeOver = start.takeOver ?? false;
+		this.#redactionReloaded = start.redactionReloaded ?? false;
 		if (start.unsaved) {
 			this.#generation = 1;
 			this.#storedGeneration = start.stored ? 1 : 0;
@@ -448,6 +454,10 @@ export class DraftSync {
 			const headRevisionId = readDetail(failure, 'head_revision_id');
 			if (headRevisionId !== undefined) return { kind: 'outdated', headRevisionId };
 		}
+		if (isRedactionRejection(failure)) {
+			await this.#handleRedaction();
+			return { kind: 'unsaved' };
+		}
 		if (hasCode(failure, 'draft_conflict') && this.#draft) {
 			await this.#reconcile(this.#draft.id);
 			return { kind: 'unsaved' };
@@ -592,6 +602,7 @@ export class DraftSync {
 		this.#savedGeneration = generation;
 		this.#attempt = null;
 		this.#unconfirmed = null;
+		this.#redactionReloaded = false;
 		this.#settleTrouble();
 		if (bindingKey(this.#target, saved.draft) !== this.#key) await this.#bindTo(saved.draft);
 		this.#takeOver = false;
@@ -656,6 +667,8 @@ export class DraftSync {
 	async #rejectSave(failure: ApiFailure, sent: SentChanges): Promise<void> {
 		if (hasUncertainOutcome(failure) || isTemporary(failure)) {
 			this.#retryLater(failure);
+		} else if (isRedactionRejection(failure)) {
+			await this.#handleRedaction();
 		} else if (hasCode(failure, 'draft_conflict') && this.#draft) {
 			await this.#reconcile(this.#draft.id, sent);
 		} else if (hasCode(failure, 'draft_exists')) {
@@ -672,6 +685,13 @@ export class DraftSync {
 			this.#stopWith(failure);
 		}
 		await this.storeNow();
+	}
+
+	async #handleRedaction(): Promise<void> {
+		const final = this.#redactionReloaded;
+		this.#pauseWith({ kind: 'redacted', final });
+		await this.discard();
+		if (!final) this.#options.onRedacted?.();
 	}
 
 	#withdrawSlug(rejected: string, failure: ApiFailure) {

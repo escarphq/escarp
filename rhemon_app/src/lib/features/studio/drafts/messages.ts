@@ -19,7 +19,7 @@ export interface DocumentProblem {
 	nodeId: NodeId | undefined;
 }
 
-const PAUSES: Readonly<Record<SyncPause['kind'], () => PauseDescription>> = {
+const PAUSES: Readonly<Record<Exclude<SyncPause['kind'], 'redacted'>, () => PauseDescription>> = {
 	'signed-out': () => ({
 		label: m.studio_sync_paused_signed_out_label(),
 		detail: m.studio_sync_paused_signed_out_detail()
@@ -81,6 +81,8 @@ const DOCUMENT_PROBLEMS: Readonly<Record<string, () => string>> = {
 };
 
 const FAILURES: Readonly<Record<string, () => string>> = {
+	invalid_redaction_marker: m.studio_failure_invalid_redaction_marker,
+	redacted_title: m.studio_failure_redacted_title,
 	invalid_slug: m.studio_failure_invalid_slug,
 	slug_required: m.studio_failure_slug_required,
 	language_required: m.studio_failure_language_required,
@@ -100,6 +102,17 @@ const FAILURES: Readonly<Record<string, () => string>> = {
 const PAYLOAD_TOO_LARGE = 413;
 
 export function describePause(pause: SyncPause): PauseDescription {
+	if (pause.kind === 'redacted') {
+		return pause.final
+			? {
+					label: m.studio_sync_paused_redacted_label(),
+					detail: m.studio_sync_paused_redacted_final_detail()
+				}
+			: {
+					label: m.studio_sync_paused_redacted_label(),
+					detail: m.studio_sync_paused_redacted_detail()
+				};
+	}
 	return PAUSES[pause.kind]();
 }
 

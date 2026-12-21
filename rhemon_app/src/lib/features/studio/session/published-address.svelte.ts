@@ -3,6 +3,7 @@
 import type { ApiFailure } from '#lib/api/client.ts';
 import { createArticleReference } from '#lib/features/articles/address.ts';
 import type { PublishedArticle } from '#lib/features/articles/api.ts';
+import { displayArticleTitle } from '#lib/features/articles/title.ts';
 import type {
 	ArticleAddressResult,
 	changeArticleLanguage,
@@ -48,7 +49,7 @@ export class PublishedAddress {
 
 	constructor(options: PublishedAddressOptions) {
 		this.#options = options;
-		this.articleTitle = options.article.title;
+		this.articleTitle = displayArticleTitle(options.article.title);
 		this.#adopt(options.article);
 	}
 

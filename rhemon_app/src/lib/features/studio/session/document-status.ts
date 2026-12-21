@@ -132,7 +132,9 @@ export function describeDocumentStatus(context: DocumentStatusContext): Document
 			return describeTrouble(status.trouble, canBackUp);
 		case 'paused': {
 			const { label, detail } = describePause(status.pause);
-			const backup = status.pause.kind === 'elsewhere' ? '' : ` ${describeBackup(canBackUp)}`;
+			const { pause } = status;
+			const silent = pause.kind === 'elsewhere' || pause.kind === 'redacted';
+			const backup = silent ? '' : ` ${describeBackup(canBackUp)}`;
 			return { label, detail: `${detail}${backup}`, icon: TriangleAlert, tone: 'attention' };
 		}
 	}

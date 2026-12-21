@@ -80,14 +80,20 @@ async function openKind(target: StudioTarget = ARTICLE_TARGET) {
 	return (await openWith(target, false)).result.kind;
 }
 
-async function open(target: StudioTarget = ARTICLE_TARGET, takeOver = false) {
+async function open(
+	target: StudioTarget = ARTICLE_TARGET,
+	takeOver = false,
+	redaction: { reloaded?: boolean; onRedacted?: () => void } = {}
+) {
 	const { services, result } = await openWith(target, takeOver);
 	if (result.kind !== 'ready') throw new Error(`Opened as ${result.kind}`);
-	const { start, document } = result.opening;
+	const { document } = result.opening;
+	const start = { ...result.opening.start, redactionReloaded: redaction.reloaded };
 	const store = new DocumentStore(document);
 	const sync = new DraftSync({
 		...services,
 		start,
+		onRedacted: redaction.onRedacted,
 		readDocument: () => store.committedDocument,
 		readTitle: () => readHeading(store.committedDocument),
 		isUntouched: () => !start.unsaved && !store.changed
@@ -409,6 +415,76 @@ describe('conflicts', () => {
 		expect(sync.pause?.kind).toBe('unsupported');
 		expect(server.count('save')).toBe(1);
 		expect(server.only().document.other).toBe(true);
+	});
+});
+
+describe('redactions', () => {
+	const REDACTION_CONFLICT = failWith(409, 'draft_conflict', {
+		current_version: 3,
+		reason: 'redaction'
+	});
+
+	async function saveRejected(redaction: { reloaded?: boolean; onRedacted?: () => void }) {
+		const opened = await open(ARTICLE_TARGET, false, redaction);
+		opened.rename('One');
+		await elapse(SAVE_DELAY_MS);
+		server.interrupt('save', REDACTION_CONFLICT);
+		opened.rename('Two');
+		await elapse(SAVE_DELAY_MS);
+		return opened;
+	}
+
+	it('discards local copies and reloads once without offering to keep local changes', async () => {
+		const onRedacted = vi.fn();
+		const { sync } = await saveRejected({ onRedacted });
+		expect(sync.pause).toEqual({ kind: 'redacted', final: false });
+		expect(onRedacted).toHaveBeenCalledOnce();
+		expect(local.find(ADA.id, KEY)).toBeUndefined();
+		expect(await sync.overwriteConflict()).toBe(false);
+		expect(readHeading(server.only().document)).toBe('One');
+	});
+
+	it('pauses on removed content when creating, saving and publishing', async () => {
+		const onRedacted = vi.fn();
+		const created = await open(ARTICLE_TARGET, false, { onRedacted });
+		server.interrupt('create', failWith(409, 'redacted_content'));
+		created.rename('One');
+		await elapse(SAVE_DELAY_MS);
+		expect(created.sync.pause?.kind).toBe('redacted');
+
+		const { sync, rename } = await open(PROFILE_TARGET, false, { onRedacted });
+		rename('One');
+		await elapse(SAVE_DELAY_MS);
+		server.interrupt('publish', failWith(409, 'redacted_content'));
+		expect((await sync.publish('')).kind).toBe('unsaved');
+		expect(sync.pause?.kind).toBe('redacted');
+		expect(onRedacted).toHaveBeenCalledTimes(2);
+	});
+
+	it('stops with a final pause when the reloaded draft is rejected again', async () => {
+		const onRedacted = vi.fn();
+		const { sync, rename } = await open(ARTICLE_TARGET, false, { reloaded: true, onRedacted });
+		server.interrupt('create', failWith(409, 'redacted_content'));
+		rename('One');
+		await elapse(SAVE_DELAY_MS);
+		expect(sync.pause).toEqual({ kind: 'redacted', final: true });
+		expect(onRedacted).not.toHaveBeenCalled();
+		expect(local.find(ADA.id, KEY)).toBeUndefined();
+		rename('Two');
+		await elapse(120_000);
+		expect(server.count('create')).toBe(1);
+	});
+
+	it('allows another automatic reload after a successful save', async () => {
+		const onRedacted = vi.fn();
+		const { sync, rename } = await open(ARTICLE_TARGET, false, { reloaded: true, onRedacted });
+		rename('One');
+		await elapse(SAVE_DELAY_MS);
+		server.interrupt('save', REDACTION_CONFLICT);
+		rename('Two');
+		await elapse(SAVE_DELAY_MS);
+		expect(sync.pause).toEqual({ kind: 'redacted', final: false });
+		expect(onRedacted).toHaveBeenCalledOnce();
 	});
 });
 

@@ -26,7 +26,8 @@ async function openSession(): Promise<StudioSession> {
 		mediaApi: new FakeMediaServer(),
 		onBound: () => undefined,
 		onSignedIn: () => undefined,
-		reopen: () => undefined
+		reopen: () => undefined,
+		reloadAfterRedaction: () => undefined
 	});
 }
 

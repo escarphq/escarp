@@ -62,7 +62,8 @@ async function mountDialogFor(target: StudioTarget) {
 			services,
 			onBound: () => undefined,
 			onSignedIn: () => undefined,
-			reopen: () => undefined
+			reopen: () => undefined,
+			reloadAfterRedaction: () => undefined
 		});
 		setStudioSession(studioSession);
 		return PublishDialog(internals, {});

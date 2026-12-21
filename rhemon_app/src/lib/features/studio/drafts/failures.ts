@@ -50,6 +50,13 @@ export function hasUncertainOutcome(failure: ApiFailure): boolean {
 	return failure.status < 400 || failure.status >= FIRST_SERVER_ERROR;
 }
 
+export function isRedactionRejection(failure: ApiFailure): boolean {
+	return (
+		hasCode(failure, 'redacted_content') ||
+		(hasCode(failure, 'draft_conflict') && readDetail(failure, 'reason') === 'redaction')
+	);
+}
+
 export function readDetail(failure: ApiFailure, name: string): string | undefined {
 	const value = failure.kind === 'error' ? failure.details?.[name] : undefined;
 	return typeof value === 'string' ? value : undefined;
