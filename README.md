@@ -29,8 +29,8 @@ already work. Both editors, Rhemon Studio for designing articles and a simple
 editor for their content, are part of the code but switched off by default, so
 writing in the browser is not available yet. Rhemon Console, the workspace for
 moderation and administration, covers reports, permanent removals and the audit
-log so far. Discussions are available through the API only. Other features are
-missing, for example notifications and account deletion.
+log so far. Discussions, watchlists and notifications are available through the
+API only. Other features are missing, for example account deletion.
 
 ## Components
 
