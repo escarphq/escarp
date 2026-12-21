@@ -171,6 +171,47 @@ describe('draftApi', () => {
 		expect(JSON.parse(readRequest(fetch).body)).toEqual({ version: 3 });
 	});
 
+	it('reads the licence consent of a draft and sends the confirmed licence on publication', async () => {
+		const licence = { key: 'CC-BY-SA-4.0', terms_version: '2026-12' };
+		const fetch = respondWith(
+			{
+				status: 200,
+				body: {
+					draft: METADATA,
+					diagnostics: [],
+					licence_consent: { required: true, licence, reason: 'terms_changed' }
+				}
+			},
+			{ status: 200, body: { draft: METADATA, diagnostics: [] } }
+		);
+		const saved = await draftApi.save(
+			'token',
+			{ id: 'draft', version: 2 },
+			{ kind: 'article', articleId: 'article', baseRevisionId: 'revision' },
+			DOCUMENT
+		);
+		expect(saved).toMatchObject({
+			ok: true,
+			value: {
+				licenceConsent: {
+					required: true,
+					licence: { key: 'CC-BY-SA-4.0', termsVersion: '2026-12' },
+					reason: 'terms_changed'
+				}
+			}
+		});
+		await draftApi.publish(
+			'token',
+			{ id: 'draft', version: 3 },
+			{ kind: 'article', summary: 'Fix', licence: { key: 'CC-BY-SA-4.0', termsVersion: '2026-12' } }
+		);
+		expect(JSON.parse(readRequest(fetch, 1).body)).toEqual({
+			version: 3,
+			summary: 'Fix',
+			licence
+		});
+	});
+
 	it('passes on public error details', async () => {
 		const error = { code: 'draft_conflict', message: '', details: { current_version: 4 } };
 		respondWith({ status: 409, body: { error } });

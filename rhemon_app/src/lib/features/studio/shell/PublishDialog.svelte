@@ -11,6 +11,11 @@
 		resolveRevisionPath
 	} from '#lib/features/articles/address.ts';
 	import { refreshArticleResponses, type PublishedArticle } from '#lib/features/articles/api.ts';
+	import LicenceConsentField from '#lib/features/articles/LicenceConsentField.svelte';
+	import {
+		loadLicenceConsent,
+		type LicenceConsentVariant
+	} from '#lib/features/articles/licence.ts';
 	import {
 		DEFAULT_TEXT_KIND,
 		listTextKindOptions,
@@ -47,6 +52,7 @@
 
 	const SLUG_CODES = ['slug_taken', 'slug_required', 'invalid_slug'];
 	const MAX_SUMMARY_LENGTH = 500;
+	const CONSENT_TIMEOUT_MS = 10_000;
 
 	const session = getStudioSession();
 	const { editor, media, profile, sync } = session;
@@ -63,11 +69,22 @@
 	let languageError = $state<string | undefined>();
 	let summary = $state(sync.unconfirmedSummary ?? '');
 	let busy = $state(false);
+	let consentChecked = $state(false);
+	let consentError = $state<string>();
+	let consentInput = $state<HTMLInputElement>();
 
 	const blockers = $derived(
 		listPublishBlockers(editor.document, editor.tree.order, (id) => media.store.find(id))
 	);
 	const isNew = $derived(sync.target.kind === 'new');
+	const consent = $derived(view.kind === 'unconfirmed' ? null : sync.licenceConsent);
+	const consentVariant = $derived<LicenceConsentVariant>(
+		sync.target.kind === 'profile'
+			? 'profile'
+			: sync.target.kind === 'new' && sync.target.translationSource
+				? 'translation'
+				: 'article'
+	);
 
 	const addressHint = $derived(
 		session.language === undefined || session.language === UNDETERMINED_LANGUAGE
@@ -91,7 +108,27 @@
 			: m.studio_publish_note_new_profile();
 	});
 
-	onMount(() => void media.refreshDocument());
+	onMount(() => {
+		void media.refreshDocument();
+		void loadArticleConsent();
+	});
+
+	$effect(() => {
+		if (consentChecked) consentError = undefined;
+	});
+
+	async function loadArticleConsent() {
+		const { articleId } = session;
+		if (articleId === undefined || sync.licenceConsent !== null) return;
+		const result = await loadLicenceConsent(articleId, AbortSignal.timeout(CONSENT_TIMEOUT_MS));
+		if (result.ok) sync.learnLicenceConsent(result.value);
+	}
+
+	function requireConsent() {
+		consentChecked = false;
+		consentError = m.licence_consent_error();
+		void tick().then(() => consentInput?.focus());
+	}
 
 	$effect(() => {
 		if (view === initialView || view.kind === 'form') return;
@@ -117,6 +154,10 @@
 			if (slugError !== undefined || languageError !== undefined) return;
 			sync.setSlug(slug);
 		}
+		if (consent?.required && !consentChecked) {
+			requireConsent();
+			return;
+		}
 		busy = true;
 		await media.refreshDocument();
 		if (blockers.length > 0) {
@@ -125,9 +166,11 @@
 			return;
 		}
 		session.publishing = true;
-		const outcome = await sync.publish(summary.trim()).finally(() => {
-			session.publishing = false;
-		});
+		const outcome = await sync
+			.publish(summary.trim(), consent?.required && consentChecked ? consent.licence : undefined)
+			.finally(() => {
+				session.publishing = false;
+			});
 		if (outcome.kind === 'published') session.finished = true;
 		if (outcome.kind === 'failed') await media.refreshDocument();
 		busy = false;
@@ -137,6 +180,10 @@
 					kind: 'problems',
 					problems: describeDiagnostics(session.document, sync.diagnostics)
 				};
+				return;
+			case 'licenceRequired':
+				view = { kind: 'form' };
+				requireConsent();
 				return;
 			case 'unsaved':
 				showSaveProblem();
@@ -374,6 +421,15 @@
 					maxlength={MAX_SUMMARY_LENGTH}
 					disabled={busy || view.kind === 'unconfirmed'}
 					bind:value={summary}
+				/>
+			{/if}
+			{#if consent?.required}
+				<LicenceConsentField
+					state={consent}
+					variant={consentVariant}
+					bind:checked={consentChecked}
+					bind:input={consentInput}
+					error={consentError}
 				/>
 			{/if}
 			<p id={publicationNoteId} class="publication-note">{publicationNote}</p>

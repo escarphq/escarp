@@ -346,6 +346,7 @@ async function openForAccount(
 				target: server ? readDraftTarget(server.draft) : initialTarget(target, profile),
 				draft: server?.draft ?? null,
 				diagnostics: server?.diagnostics ?? [],
+				licenceConsent: server?.licenceConsent ?? null,
 				unsaved: false,
 				attempt: null
 			}

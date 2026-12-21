@@ -5,6 +5,7 @@ import type { PublishedArticle } from '#lib/features/articles/api.ts';
 import type { Account } from '#lib/features/auth/api.ts';
 import { UNDETERMINED_LANGUAGE } from '#lib/features/documents/content-languages.ts';
 import type { ArticleDocument } from '#lib/features/documents/types.ts';
+import { toLicencePayload, type LicenceConsentState } from '#lib/features/articles/licence.ts';
 import type {
 	DraftApi,
 	DraftDiagnostic,
@@ -68,6 +69,8 @@ export class FakeDraftServer implements DraftApi {
 	profile: OwnProfileDocument | null = null;
 	readonly versions = new Map<string, string>();
 	diagnostics: DraftDiagnostic[] = [];
+	licenceConsent: LicenceConsentState | null = null;
+	readonly licences: unknown[] = [];
 	readonly drafts = new Map<string, StoredDraft>();
 	readonly calls: Operation[] = [];
 	readonly published: ArticleDocument[] = [];
@@ -136,7 +139,12 @@ export class FakeDraftServer implements DraftApi {
 			const document = structuredClone(found.document);
 			return {
 				ok: true,
-				value: { draft: found.draft, document, diagnostics: this.diagnostics }
+				value: {
+					draft: found.draft,
+					document,
+					diagnostics: this.diagnostics,
+					licenceConsent: this.licenceConsent
+				}
 			};
 		});
 
@@ -167,12 +175,22 @@ export class FakeDraftServer implements DraftApi {
 	publish: DraftApi['publish'] = (csrfToken, { id, version }, request) =>
 		this.#write('publish', csrfToken, () => {
 			const summary = request.kind === 'article' ? request.summary : '';
+			this.licences.push(request.licence);
 			const receipt = this.#receipts.get(id);
 			if (receipt?.version === version && receipt.summary === summary) {
 				return { ok: true, value: receipt.publication };
 			}
 			const found = this.#requireVersion(id, version);
 			if ('kind' in found) return { ok: false, failure: found };
+			const { licenceConsent } = this;
+			if (licenceConsent?.required && !request.licence) {
+				const { licence, reason } = licenceConsent;
+				const failure = failWith(409, 'licence_consent_required', {
+					licence: toLicencePayload(licence),
+					reason
+				});
+				return { ok: false, failure };
+			}
 			const { articleId, baseRevisionId, kind, language, translationSource } = found.draft;
 			if (kind === 'article' && articleId === null && language === UNDETERMINED_LANGUAGE) {
 				return { ok: false, failure: failWith(400, 'language_required') };
@@ -287,7 +305,14 @@ export class FakeDraftServer implements DraftApi {
 
 	#store(stored: StoredDraft): DraftResult<SavedDraft> {
 		this.drafts.set(stored.draft.id, { ...stored, document: structuredClone(stored.document) });
-		return { ok: true, value: { draft: stored.draft, diagnostics: this.diagnostics } };
+		return {
+			ok: true,
+			value: {
+				draft: stored.draft,
+				diagnostics: this.diagnostics,
+				licenceConsent: this.licenceConsent
+			}
+		};
 	}
 
 	#locate(id: string): StoredDraft | ApiFailure {

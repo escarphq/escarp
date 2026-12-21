@@ -926,6 +926,47 @@ describe('publishing', () => {
 		expect(server.published).toHaveLength(0);
 	});
 
+	describe('licence consent', () => {
+		const LICENCE = { key: 'CC-BY-SA-4.0', termsVersion: '2026-12' };
+
+		it('asks for consent before sending and publishes with the confirmed licence', async () => {
+			server.licenceConsent = { required: true, licence: LICENCE, reason: 'missing' };
+			const { sync, rename } = await open();
+			rename('Final');
+			expect(await sync.publish('')).toEqual({
+				kind: 'licenceRequired',
+				state: server.licenceConsent
+			});
+			expect(server.count('publish')).toBe(0);
+			expect(sync.licenceConsent).toEqual(server.licenceConsent);
+			expect((await sync.publish('', LICENCE)).kind).toBe('published');
+			expect(server.licences).toEqual([LICENCE]);
+		});
+
+		it('learns from a rejection that consent is required', async () => {
+			const { sync, rename } = await open();
+			rename('Final');
+			await sync.flush();
+			server.licenceConsent = { required: true, licence: LICENCE, reason: 'terms_changed' };
+			expect(await sync.publish('')).toMatchObject({
+				kind: 'licenceRequired',
+				state: { reason: 'terms_changed' }
+			});
+			expect(server.count('publish')).toBe(1);
+			expect(sync.licenceConsent?.required).toBe(true);
+		});
+
+		it('repeats an unconfirmed publication with the licence it was sent with', async () => {
+			server.licenceConsent = { required: true, licence: LICENCE, reason: 'missing' };
+			const { sync, rename } = await open();
+			rename('Final');
+			server.interrupt('publish', 'lost-response');
+			expect((await sync.publish('Rename', LICENCE)).kind).toBe('unconfirmed');
+			expect((await sync.publish('Rename')).kind).toBe('published');
+			expect(server.licences).toEqual([LICENCE, LICENCE]);
+		});
+	});
+
 	it('does not publish incomplete documents', async () => {
 		const { sync, rename } = await open();
 		server.diagnostics = [{ code: 'invalid_figure', location: 'figure' }];

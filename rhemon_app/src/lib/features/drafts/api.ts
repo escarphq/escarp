@@ -23,6 +23,12 @@ import {
 	isUnauthenticated,
 	type Account
 } from '#lib/features/auth/api.ts';
+import {
+	readLicenceConsentState,
+	toLicencePayload,
+	type Licence,
+	type LicenceConsentState
+} from '#lib/features/articles/licence.ts';
 import type { ArticleDocument } from '#lib/features/documents/types.ts';
 import {
 	readOwnProfileDocument,
@@ -58,6 +64,7 @@ export interface DraftDiagnostic {
 export interface SavedDraft {
 	draft: DraftMetadata;
 	diagnostics: readonly DraftDiagnostic[];
+	licenceConsent: LicenceConsentState | null;
 }
 
 export interface LoadedDraft extends SavedDraft {
@@ -77,7 +84,8 @@ export type DraftTarget =
 
 export type DraftFilter = { articleId: string } | { kind: DraftKind };
 
-export type PublicationRequest = { kind: 'article'; summary: string } | { kind: 'profile' };
+export type PublicationRequest =
+	{ kind: 'article'; summary: string; licence?: Licence } | { kind: 'profile'; licence?: Licence };
 
 export type Publication =
 	{ kind: 'article'; article: PublishedArticle } | { kind: 'profile'; profile: OwnProfileDocument };
@@ -183,7 +191,8 @@ function readSavedDraft(body: unknown): SavedDraft | null {
 	if (!isRecord(body)) return null;
 	const draft = readMetadata(body.draft);
 	const diagnostics = readAll(body.diagnostics, readDiagnostic);
-	return draft === null || diagnostics === null ? null : { draft, diagnostics };
+	if (draft === null || diagnostics === null) return null;
+	return { draft, diagnostics, licenceConsent: readLicenceConsentState(body.licence_consent) };
 }
 
 function readLoadedDraft(body: unknown): LoadedDraft | null {
@@ -317,7 +326,11 @@ export const draftApi: DraftApi = {
 		const result = await sendApiJson(
 			'POST',
 			`${draftPath(draft.id)}/publish`,
-			{ version: draft.version, summary },
+			{
+				version: draft.version,
+				summary,
+				licence: request.licence && toLicencePayload(request.licence)
+			},
 			{ [CSRF_TOKEN_HEADER]: csrfToken },
 			limitDuration()
 		);

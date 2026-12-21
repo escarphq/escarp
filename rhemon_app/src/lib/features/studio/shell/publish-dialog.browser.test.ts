@@ -129,6 +129,56 @@ describe('publishing a new article', () => {
 	});
 });
 
+describe('licence consent', () => {
+	const consentBox = page.getByRole('checkbox', { name: /I agree that my contribution/ });
+	const licence = { key: 'CC-BY-SA-4.0', termsVersion: '2026-12' };
+
+	async function fillNewArticle() {
+		await address.fill('basalt');
+		await language.selectOptions('de');
+	}
+
+	it('blocks publishing until the licence is confirmed and then sends it', async () => {
+		server.licenceConsent = { required: true, licence, reason: 'missing' };
+		await fillNewArticle();
+		await publish.click();
+		await expect.element(consentBox).toBeVisible();
+		await publish.click();
+		await expect.element(page.getByText(/Confirm the license to publish\./)).toBeVisible();
+		expect(server.published).toHaveLength(0);
+		await vi.waitFor(() => expect(document.activeElement).toBe(consentBox.element()));
+		await consentBox.click();
+		await publish.click();
+		await expect.element(page.getByRole('button', { name: 'View article' })).toBeVisible();
+		expect(server.licences).toEqual([licence]);
+	});
+
+	it('shows the field when the server rejects a publication for missing consent', async () => {
+		server.interrupt(
+			'publish',
+			failWith(409, 'licence_consent_required', {
+				licence: { key: licence.key, terms_version: licence.termsVersion },
+				reason: 'terms_changed'
+			})
+		);
+		await fillNewArticle();
+		await publish.click();
+		await expect.element(consentBox).toBeVisible();
+		await expect.element(page.getByText(/Confirm the license to publish\./)).toBeVisible();
+		await consentBox.click();
+		await publish.click();
+		await expect.element(page.getByRole('button', { name: 'View article' })).toBeVisible();
+		expect(server.published).toHaveLength(1);
+	});
+
+	it('shows no field when no consent is required', async () => {
+		await fillNewArticle();
+		await publish.click();
+		await expect.element(page.getByRole('button', { name: 'View article' })).toBeVisible();
+		expect(server.licences).toEqual([undefined]);
+	});
+});
+
 describe('publish dialog accessibility', () => {
 	it('says next to the button that publishing is public immediately', async () => {
 		await expect

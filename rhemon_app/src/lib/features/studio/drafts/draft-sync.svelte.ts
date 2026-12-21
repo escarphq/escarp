@@ -2,6 +2,11 @@
 
 import type { ApiFailure } from '#lib/api/client.ts';
 import type { Account } from '#lib/features/auth/api.ts';
+import {
+	readRequiredConsent,
+	type Licence,
+	type LicenceConsentState
+} from '#lib/features/articles/licence.ts';
 import { DEFAULT_TEXT_KIND, type TextKind } from '#lib/features/articles/text-kind.ts';
 import { UNDETERMINED_LANGUAGE } from '#lib/features/documents/content-languages.ts';
 import type { ArticleDocument } from '#lib/features/documents/types.ts';
@@ -74,6 +79,7 @@ export type PublishOutcome =
 	| { kind: 'incomplete' }
 	| { kind: 'unsaved' }
 	| { kind: 'unconfirmed' }
+	| { kind: 'licenceRequired'; state: LicenceConsentState }
 	| { kind: 'outdated'; headRevisionId: string }
 	| { kind: 'failed'; failure: ApiFailure };
 
@@ -83,6 +89,7 @@ export interface SyncStart {
 	target: DraftTarget;
 	draft: DraftMetadata | null;
 	diagnostics: readonly DraftDiagnostic[];
+	licenceConsent?: LicenceConsentState | null;
 	unsaved: boolean;
 	attempt: SaveAttempt | null;
 	pause: SyncPause | null;
@@ -113,6 +120,7 @@ interface SentChanges {
 interface PublishRequest {
 	version: number;
 	summary: string;
+	licence?: Licence;
 }
 
 function withinLimit(work: Promise<unknown>, milliseconds: number): Promise<unknown> {
@@ -162,6 +170,7 @@ export class DraftSync {
 	});
 	#draft = $state.raw<DraftMetadata | null>(null);
 	#diagnostics = $state.raw<readonly DraftDiagnostic[]>([]);
+	#licenceConsent = $state.raw<LicenceConsentState | null>(null);
 	#generation = $state(0);
 	#savedGeneration = $state(0);
 	#storedGeneration = $state(0);
@@ -180,6 +189,7 @@ export class DraftSync {
 		this.#target = start.target;
 		this.#draft = start.draft;
 		this.#diagnostics = start.diagnostics;
+		this.#licenceConsent = start.licenceConsent ?? null;
 		this.#attempt = start.attempt;
 		this.#pause = start.pause;
 		this.#storageFailed = !start.stored;
@@ -210,6 +220,10 @@ export class DraftSync {
 
 	get diagnostics(): readonly DraftDiagnostic[] {
 		return this.#diagnostics;
+	}
+
+	get licenceConsent(): LicenceConsentState | null {
+		return this.#licenceConsent;
 	}
 
 	get pause(): SyncPause | null {
@@ -369,7 +383,11 @@ export class DraftSync {
 		await this.#removeLocalCopy();
 	}
 
-	async publish(summary: string): Promise<PublishOutcome> {
+	learnLicenceConsent(state: LicenceConsentState) {
+		this.#licenceConsent ??= state;
+	}
+
+	async publish(summary: string, licence?: Licence): Promise<PublishOutcome> {
 		const repeated = this.unsaved ? null : this.#unconfirmed;
 		if (this.#isUnchangedTranslation()) {
 			this.#generation += 1;
@@ -379,7 +397,10 @@ export class DraftSync {
 		if (this.#slugRejection) return { kind: 'failed', failure: this.#slugRejection };
 		if (!saved || !this.#draft) return { kind: 'unsaved' };
 		if (!repeated && this.#diagnostics.length > 0) return { kind: 'incomplete' };
-		const request = repeated ?? { version: this.#draft.version, summary };
+		if (!repeated && !licence && this.#licenceConsent?.required) {
+			return { kind: 'licenceRequired', state: this.#licenceConsent };
+		}
+		const request = repeated ?? { version: this.#draft.version, summary, licence };
 		const draft = { id: this.#draft.id, version: request.version };
 		this.#publishing = true;
 		try {
@@ -388,8 +409,8 @@ export class DraftSync {
 					csrfToken,
 					draft,
 					this.#target.kind === 'profile'
-						? { kind: 'profile' }
-						: { kind: 'article', summary: request.summary }
+						? { kind: 'profile', licence: request.licence }
+						: { kind: 'article', summary: request.summary, licence: request.licence }
 				)
 			);
 			if (!result) return { kind: 'unsaved' };
@@ -418,6 +439,11 @@ export class DraftSync {
 		}
 		if (isTemporary(failure) && this.#unconfirmed) return { kind: 'failed', failure };
 		this.#unconfirmed = null;
+		const consent = readRequiredConsent(failure);
+		if (consent) {
+			this.#licenceConsent = consent;
+			return { kind: 'licenceRequired', state: consent };
+		}
 		if (hasCode(failure, 'revision_conflict')) {
 			const headRevisionId = readDetail(failure, 'head_revision_id');
 			if (headRevisionId !== undefined) return { kind: 'outdated', headRevisionId };
@@ -562,6 +588,7 @@ export class DraftSync {
 	async #acceptSaved(saved: SavedDraft, generation: number): Promise<void> {
 		this.#draft = saved.draft;
 		this.#diagnostics = saved.diagnostics;
+		this.#licenceConsent = saved.licenceConsent ?? this.#licenceConsent;
 		this.#savedGeneration = generation;
 		this.#attempt = null;
 		this.#unconfirmed = null;
@@ -661,13 +688,13 @@ export class DraftSync {
 			this.#deferFor(loaded.failure);
 			return;
 		}
-		const { draft, document, diagnostics } = loaded.value;
+		const { draft, document, diagnostics, licenceConsent } = loaded.value;
 		if (sent && isSameDocument(document, sent.document) && this.#matchesBinding(draft)) {
-			await this.#acceptSaved({ draft, diagnostics }, sent.generation);
+			await this.#acceptSaved({ draft, diagnostics, licenceConsent }, sent.generation);
 			return;
 		}
 		if (this.#attempt && this.#isOwnAttempt(this.#attempt, draft, document)) {
-			await this.#acceptSaved({ draft, diagnostics }, this.#savedGeneration);
+			await this.#acceptSaved({ draft, diagnostics, licenceConsent }, this.#savedGeneration);
 			this.#lastChangeAt = 0;
 			this.#firstChangeAt ??= 0;
 			return;
