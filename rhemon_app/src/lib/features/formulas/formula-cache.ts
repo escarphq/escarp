@@ -5,15 +5,22 @@ import type { FormulaResult } from './render-formula.ts';
 
 const MAX_CACHED_ELEMENTS = 100_000;
 const CHARACTERS_PER_ELEMENT = 4;
+const SECOND_MS = 1000;
+const FAILURE_LIFETIMES_MS = [5 * SECOND_MS, 60 * SECOND_MS, 600 * SECOND_MS];
 
 interface CacheEntry {
 	result: FormulaResult;
 	weight: number;
+	failures: number;
 	expiresAt: number;
 }
 
 export function createFormulaKey(tex: string, display: FormulaDisplay): string {
 	return `${display}:${tex}`;
+}
+
+function findFailureLifetime(failures: number): number {
+	return FAILURE_LIFETIMES_MS[Math.min(failures, FAILURE_LIFETIMES_MS.length) - 1];
 }
 
 export class FormulaCache {
@@ -23,33 +30,38 @@ export class FormulaCache {
 	find(tex: string, display: FormulaDisplay): FormulaResult | undefined {
 		const key = createFormulaKey(tex, display);
 		const entry = this.#entries.get(key);
-		if (!entry) return undefined;
-		this.#remove(key, entry);
-		if (entry.expiresAt <= performance.now()) return undefined;
-		this.#add(key, entry);
+		if (!entry || entry.expiresAt <= performance.now()) return undefined;
+		this.#entries.delete(key);
+		this.#entries.set(key, entry);
 		return entry.result;
 	}
 
-	store(tex: string, display: FormulaDisplay, result: FormulaResult, lifetime = Infinity) {
+	store(tex: string, display: FormulaDisplay, result: FormulaResult) {
+		this.#replace(tex, display, { result, failures: 0, expiresAt: Infinity });
+	}
+
+	storeFailure(tex: string, display: FormulaDisplay, result: FormulaResult) {
+		const failures = (this.#entries.get(createFormulaKey(tex, display))?.failures ?? 0) + 1;
+		const expiresAt = performance.now() + findFailureLifetime(failures);
+		this.#replace(tex, display, { result, failures, expiresAt });
+	}
+
+	#replace(tex: string, display: FormulaDisplay, entry: Omit<CacheEntry, 'weight'>) {
 		const key = createFormulaKey(tex, display);
-		const replaced = this.#entries.get(key);
-		if (replaced) this.#remove(key, replaced);
-		const elements = result.formula ? countMathElements(result.formula.children) : 0;
+		this.#remove(key);
+		const { formula } = entry.result;
+		const elements = formula ? countMathElements(formula.children) : 0;
 		const weight = 1 + elements + Math.ceil(tex.length / CHARACTERS_PER_ELEMENT);
-		this.#add(key, { result, weight, expiresAt: performance.now() + lifetime });
-		for (const [oldestKey, oldest] of this.#entries) {
+		this.#entries.set(key, { ...entry, weight });
+		this.#totalWeight += weight;
+		for (const oldestKey of this.#entries.keys()) {
 			if (this.#totalWeight <= MAX_CACHED_ELEMENTS) return;
-			this.#remove(oldestKey, oldest);
+			this.#remove(oldestKey);
 		}
 	}
 
-	#add(key: string, entry: CacheEntry) {
-		this.#entries.set(key, entry);
-		this.#totalWeight += entry.weight;
-	}
-
-	#remove(key: string, entry: CacheEntry) {
+	#remove(key: string) {
+		this.#totalWeight -= this.#entries.get(key)?.weight ?? 0;
 		this.#entries.delete(key);
-		this.#totalWeight -= entry.weight;
 	}
 }

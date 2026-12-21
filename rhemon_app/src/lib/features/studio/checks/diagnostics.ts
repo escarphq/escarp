@@ -22,7 +22,6 @@ import {
 	resolveImageCrop,
 	resolveImageFit
 } from '#lib/features/documents/image-crop.ts';
-import { renderCachedFormula } from '#lib/features/formulas/cached-rendering.ts';
 import type { FormulaDisplay } from '#lib/features/formulas/math-tree.ts';
 import type { FormulaResult } from '#lib/features/formulas/render-formula.ts';
 import {
@@ -197,8 +196,8 @@ function checkFormulaBlock(
 	findFormula: FormulaLookup
 ): Diagnostic[] {
 	if (node.type !== 'formula') return [];
-	const problem = findFormula(typeof node.tex === 'string' ? node.tex : '', 'block')?.problem;
-	if (problem?.code === 'empty') {
+	const tex = typeof node.tex === 'string' ? node.tex : '';
+	if (tex.trim() === '') {
 		return [
 			{
 				id: `empty-formula:${nodeId}`,
@@ -208,6 +207,7 @@ function checkFormulaBlock(
 			}
 		];
 	}
+	const problem = findFormula(tex, 'block')?.problem;
 	const diagnostics: Diagnostic[] = [];
 	if (problem) {
 		diagnostics.push({
@@ -482,7 +482,7 @@ function checkCrops(context: CheckContext, findMedia: MediaEntryLookup): Diagnos
 export function checkDocument(
 	document: ArticleDocument,
 	findMedia: MediaEntryLookup = () => undefined,
-	findFormula: FormulaLookup = renderCachedFormula
+	findFormula: FormulaLookup = () => undefined
 ): Diagnostic[] {
 	const context = { document, tree: buildDocumentTree(document) };
 	const diagnostics = [

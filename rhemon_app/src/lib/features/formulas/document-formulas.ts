@@ -4,6 +4,7 @@ import { listKnownInlines } from '#lib/features/documents/content.ts';
 import { listInlineContents } from '#lib/features/documents/element-contents.ts';
 import type { ArticleDocument, DocumentNode } from '#lib/features/documents/types.ts';
 import { createFormulaKey } from './formula-cache.ts';
+import type { FormulaRenderer } from './formula-renderer.ts';
 import {
 	countMathElements,
 	type FormulaDisplay,
@@ -16,7 +17,7 @@ export type DocumentFormulas = ReadonlyMap<string, RenderedFormula>;
 
 export type ExaminedFormulas = ReadonlyMap<string, FormulaResult | undefined>;
 
-interface Formula {
+export interface Formula {
 	tex: string;
 	display: FormulaDisplay;
 }
@@ -25,23 +26,15 @@ export interface FormulaUse extends Formula {
 	count: number;
 }
 
-type FormulaRenderer = (
-	tex: string,
-	display: FormulaDisplay,
-	deadline: number
-) => FormulaResult | undefined | Promise<FormulaResult | undefined>;
-
 export const NO_FORMULAS: ExaminedFormulas = new Map();
 
 const MAX_RENDERED_FORMULAS = 3000;
 const MAX_RENDERED_SOURCE_LENGTH = 60_000;
 const MAX_RENDERED_ELEMENTS = 50_000;
-const MAX_RENDER_MS = 3000;
-const MAX_TURN_MS = 20;
 
 const nodeFormulas = new WeakMap<DocumentNode, Formula[]>();
 
-function listNodeFormulas(node: DocumentNode): Formula[] {
+export function listNodeFormulas(node: DocumentNode): Formula[] {
 	const known = nodeFormulas.get(node);
 	if (known) return known;
 	const formulas = findNodeFormulas(node);
@@ -70,13 +63,15 @@ export function listFormulaUses(document: ArticleDocument): FormulaUse[] {
 	return [...uses.values()];
 }
 
-function yieldToOtherWork(): Promise<void> {
-	return new Promise((resolve) => setTimeout(resolve));
+async function loadRenderer(): Promise<FormulaRenderer> {
+	return import.meta.env.SSR
+		? (await import('./server-renderer.ts')).formulaRenderer
+		: (await import('./browser-renderer.ts')).formulaRenderer;
 }
 
-async function loadRenderer(): Promise<FormulaRenderer> {
-	if (import.meta.env.SSR) return (await import('./formula-thread.ts')).renderInThread;
-	return (await import('./cached-rendering.ts')).renderCachedFormula;
+async function prepareRenderer(): Promise<FormulaRenderer | undefined> {
+	const renderer = await loadRenderer().catch(() => undefined);
+	return (await renderer?.prepare()) ? renderer : undefined;
 }
 
 export async function examineDocumentFormulas(
@@ -85,24 +80,19 @@ export async function examineDocumentFormulas(
 ): Promise<ExaminedFormulas> {
 	const uses = listFormulaUses(document);
 	if (uses.length === 0) return NO_FORMULAS;
-	const render = await loadRenderer().catch(() => undefined);
-	if (!render) return NO_FORMULAS;
+	const renderer = await prepareRenderer();
+	if (!renderer) return NO_FORMULAS;
 	const examined = new Map<string, FormulaResult | undefined>(
 		uses.map(({ tex, display }) => [createFormulaKey(tex, display), undefined])
 	);
-	const deadline = performance.now() + MAX_RENDER_MS;
-	let turnEnd = performance.now() + MAX_TURN_MS;
+	const budget = renderer.createBudget(signal);
 	let remainingSource = MAX_RENDERED_SOURCE_LENGTH;
 	let remainingElements = MAX_RENDERED_ELEMENTS;
 	for (const { tex, display, count } of uses.slice(0, MAX_RENDERED_FORMULAS)) {
-		if (performance.now() >= turnEnd) {
-			await yieldToOtherWork();
-			turnEnd = performance.now() + MAX_TURN_MS;
-		}
-		if (signal?.aborted || performance.now() >= deadline || remainingElements <= 0) break;
+		if (signal?.aborted || remainingElements <= 0) break;
 		if (tex.length > remainingSource) continue;
 		remainingSource -= tex.length;
-		const result = await render(tex, display, deadline);
+		const result = await renderer.render(tex, display, budget);
 		if (!result) break;
 		const elements = result.formula ? countMathElements(result.formula.children) : tex.length;
 		const shownElements = result.formula ? elements * count : 0;
@@ -123,4 +113,12 @@ export async function renderDocumentFormulas(document: ArticleDocument): Promise
 
 export function createFormulaResolver(formulas: DocumentFormulas): FormulaResolver {
 	return (tex, display) => formulas.get(createFormulaKey(tex, display));
+}
+
+export async function renderSingleFormula(
+	{ tex, display }: Formula,
+	signal: AbortSignal
+): Promise<FormulaResult | undefined> {
+	const renderer = await prepareRenderer();
+	return renderer?.render(tex, display, renderer.createBudget(signal));
 }

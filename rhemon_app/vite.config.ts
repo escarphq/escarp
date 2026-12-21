@@ -37,7 +37,7 @@ export default defineConfig({
 					'media-src': ['self'],
 					'object-src': ['none'],
 					'frame-src': ['none'],
-					'worker-src': ['none'],
+					'worker-src': ['self'],
 					'base-uri': ['none'],
 					'form-action': ['self'],
 					'frame-ancestors': ['none']
@@ -45,6 +45,7 @@ export default defineConfig({
 			}
 		})
 	],
+	optimizeDeps: { include: ['temml'] },
 	server: { proxy: apiProxy },
 	preview: { proxy: apiProxy }
 });

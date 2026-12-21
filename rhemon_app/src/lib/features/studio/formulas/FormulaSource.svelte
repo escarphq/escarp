@@ -1,11 +1,11 @@
 <!-- SPDX-License-Identifier: AGPL-3.0-only -->
 <script lang="ts">
-	import { renderCachedFormula } from '#lib/features/formulas/cached-rendering.ts';
 	import FormulaBlock from '#lib/features/formulas/FormulaBlock.svelte';
 	import type { FormulaDisplay } from '#lib/features/formulas/math-tree.ts';
 	import { m } from '#lib/paraglide/messages.js';
 	import { describeFormulaProblem } from './describe-problem.ts';
 	import FormulaPalette from './FormulaPalette.svelte';
+	import { FormulaPreview } from './formula-preview.svelte.ts';
 	import { insertSnippet } from './snippets.ts';
 
 	interface Props {
@@ -26,8 +26,9 @@
 
 	let field: HTMLTextAreaElement | undefined = $state();
 
-	const result = $derived(renderCachedFormula(tex, display));
-	const broken = $derived(result.problem !== undefined && result.problem.code !== 'empty');
+	const preview = new FormulaPreview(() => ({ tex, display }));
+	const result = $derived(preview.result);
+	const broken = $derived(result?.problem !== undefined && result.problem.code !== 'empty');
 
 	function handleInput(event: Event & { currentTarget: HTMLTextAreaElement }) {
 		const { currentTarget } = event;
@@ -72,11 +73,11 @@
 		<FormulaPalette oninsert={insert} />
 	{/if}
 	<div class="preview">
-		{#if result.formula}
+		{#if result?.formula}
 			<FormulaBlock formula={result.formula} />
 		{/if}
 		<p id={problemId} class={['problem', { broken }]} role="status">
-			{result.problem ? describeFormulaProblem(result.problem) : ''}
+			{result?.problem ? describeFormulaProblem(result.problem) : ''}
 		</p>
 	</div>
 </div>

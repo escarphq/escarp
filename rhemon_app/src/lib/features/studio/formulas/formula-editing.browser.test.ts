@@ -15,6 +15,7 @@ import StudioShell from '../shell/StudioShell.svelte';
 vi.mock('$app/state', () => import('#lib/testing/page-state.ts'));
 
 const WINDOW_WIDTH = 1400;
+const RENDERING = { timeout: 10_000 };
 
 const canvas = page.getByRole('application', { name: 'Canvas' });
 const source = page.getByRole('textbox', { name: 'LaTeX source' });
@@ -80,7 +81,9 @@ describe('formula block', () => {
 		session.panels.leftTab = 'insert';
 		await page.getByRole('button', { name: 'Formula', exact: false }).first().click();
 		await expect.element(source).toHaveFocus();
-		await expect.element(page.getByRole('status').filter({ hasText: 'Type LaTeX' })).toBeVisible();
+		await expect
+			.element(page.getByRole('status').filter({ hasText: 'Type LaTeX' }), RENDERING)
+			.toBeVisible();
 
 		await userEvent.keyboard('y = ');
 		await page.getByRole('button', { name: 'Fraction', exact: true }).click();
@@ -92,11 +95,26 @@ describe('formula block', () => {
 
 		await source.fill('\\frac{a}{b');
 		await expect
-			.element(page.getByRole('status').filter({ hasText: 'The formula is not finished.' }))
+			.element(
+				page.getByRole('status').filter({ hasText: 'The formula is not finished.' }),
+				RENDERING
+			)
 			.toBeVisible();
 		await expect.element(source).toHaveAttribute('aria-invalid', 'true');
 		await source.fill('\\frac{a}{b}');
-		await expect.poll(findStageFormula).not.toBeNull();
+		await expect.poll(findStageFormula, RENDERING).not.toBeNull();
+
+		const sources: number[] = [];
+		const observer = new MutationObserver(() => {
+			sources.push(document.querySelectorAll('.stage .formula pre').length);
+		});
+		observer.observe(document.querySelector('.stage')!, { childList: true, subtree: true });
+		await source.fill('\\frac{a}{bc}');
+		await expect.poll(() => findStageFormula()?.textContent, RENDERING).toBe('abc');
+		await source.fill('\\frac{a}{b}');
+		await expect.poll(() => findStageFormula()?.textContent, RENDERING).toBe('ab');
+		observer.disconnect();
+		expect(Math.max(...sources)).toBe(0);
 
 		await page.getByRole('textbox', { name: 'Spoken description' }).fill('a over b');
 		await source.click();
@@ -132,14 +150,16 @@ describe('a document with too much mathematics', () => {
 			};
 		});
 
-		await expect.poll(() => document.querySelectorAll('.stage .formula math').length).toBe(2);
+		await expect
+			.poll(() => document.querySelectorAll('.stage .formula math').length, RENDERING)
+			.toBe(2);
 		expect(document.querySelectorAll('.stage .formula pre')).toHaveLength(58);
 
 		session.startEditing(formulas[0][0]);
 		await expect.element(source).toHaveFocus();
 		await source.fill('a+b');
 		await expect
-			.poll(() => document.querySelector('.stage .formula math')?.textContent)
+			.poll(() => document.querySelector('.stage .formula math')?.textContent, RENDERING)
 			.toBe('a+b');
 	});
 });
@@ -161,6 +181,7 @@ describe('inline formula', () => {
 		await expect.element(textbox).toHaveFocus();
 		await userEvent.keyboard(' is');
 
+		await expect.poll(() => document.querySelector('.studio-math math'), RENDERING).not.toBeNull();
 		await userEvent.click(document.querySelector('.studio-math math')!);
 		await expect.element(page.getByRole('dialog', { name: 'Edit formula' })).toBeVisible();
 		await expect.element(source).toHaveValue('x^2');

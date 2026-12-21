@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 
 import { describe, expect, it } from 'vitest';
+import { renderFormula } from '#lib/features/formulas/render-formula.ts';
 import type { ArticleDocument, DocumentNode } from '#lib/features/documents/types.ts';
 import { createMedia } from '../media/fake-media.ts';
 import { createMediaEntry, type MediaEntry } from '../media/media-state.ts';
@@ -161,7 +162,8 @@ describe('checkDocument', () => {
 			}
 		});
 
-		expect(checkDocument(document).map(({ id, severity }) => [id, severity])).toEqual([
+		const found = checkDocument(document, () => undefined, renderFormula);
+		expect(found.map(({ id, severity }) => [id, severity])).toEqual([
 			['empty-formula:empty', 'error'],
 			['broken-formula:broken', 'error'],
 			['broken-inline-formula:inline', 'error'],

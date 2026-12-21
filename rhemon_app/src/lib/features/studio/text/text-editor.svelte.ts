@@ -42,6 +42,7 @@ import {
 	readMathDraft,
 	type MathDraft
 } from '../formulas/math-draft.ts';
+import { FormulaAllowance } from '../formulas/formula-allowance.ts';
 import { MathNodeView } from '../formulas/math-node-view.ts';
 import { createClipboardSerializer } from './clipboard.ts';
 import { parseSingleLineText, sanitizePastedSlice, type PasteMode } from './paste.ts';
@@ -180,11 +181,12 @@ export class TextEditor {
 				keymap(baseKeymap)
 			]
 		});
+		const formulaAllowance = new FormulaAllowance();
 		this.view = new EditorView(
 			{ mount },
 			{
 				state: this.state,
-				nodeViews: { math: (node) => new MathNodeView(node) },
+				nodeViews: { math: (node) => new MathNodeView(node, formulaAllowance) },
 				handleClickOn: (view, _position, node, nodePosition, _event, direct) => {
 					if (!direct || node.type.name !== 'math') return false;
 					const selection = NodeSelection.create(view.state.doc, nodePosition);

@@ -28,15 +28,30 @@ describe('FormulaCache', () => {
 		expect(cache.find('c', 'inline')).toBeUndefined();
 	});
 
-	it('forgets results after their lifetime', () => {
+	it('allows another attempt after a failure, later each time', () => {
 		let now = 0;
 		vi.spyOn(performance, 'now').mockImplementation(() => now);
 		const cache = new FormulaCache();
-		cache.store('a', 'block', FAILURE, 1000);
 
-		now = 999;
-		expect(cache.find('a', 'block')).toBe(FAILURE);
-		now = 1000;
+		for (const lifetime of [5_000, 60_000, 600_000, 600_000]) {
+			cache.storeFailure('a', 'block', FAILURE);
+			now += lifetime - 1;
+			expect(cache.find('a', 'block')).toBe(FAILURE);
+			now += 1;
+			expect(cache.find('a', 'block')).toBeUndefined();
+		}
+	});
+
+	it('forgets failures after a success', () => {
+		let now = 0;
+		vi.spyOn(performance, 'now').mockImplementation(() => now);
+		const cache = new FormulaCache();
+		cache.storeFailure('a', 'block', FAILURE);
+		cache.storeFailure('a', 'block', FAILURE);
+		cache.store('a', 'block', createResult(1));
+		cache.storeFailure('a', 'block', FAILURE);
+
+		now = 5_000;
 		expect(cache.find('a', 'block')).toBeUndefined();
 	});
 });

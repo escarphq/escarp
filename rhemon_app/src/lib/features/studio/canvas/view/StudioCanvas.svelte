@@ -112,11 +112,10 @@
 			: undefined
 	);
 
-	$effect(() => {
+	$effect.pre(() => {
 		void session.formulas.examine(editor.document);
+		return () => session.formulas.stop();
 	});
-
-	$effect(() => () => session.formulas.stop());
 
 	$effect(() => {
 		const breakpoint = editor.breakpoint;

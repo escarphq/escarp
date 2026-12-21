@@ -6,7 +6,7 @@ import { build, type Plugin } from 'vite';
 const MODULE_ID = 'virtual:formula-worker';
 const RESOLVED_ID = `\0${MODULE_ID}`;
 const ENTRY = fileURLToPath(
-	new URL('../src/lib/features/formulas/formula-worker.ts', import.meta.url)
+	new URL('../src/lib/features/formulas/server-worker.ts', import.meta.url)
 );
 
 async function bundleWorker() {

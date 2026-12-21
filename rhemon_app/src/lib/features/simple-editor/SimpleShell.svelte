@@ -52,6 +52,11 @@
 		session.sync.target.kind === 'new' && session.sync.target.translationSource
 	);
 
+	$effect.pre(() => {
+		void session.formulas.examine(session.document);
+		return () => session.formulas.stop();
+	});
+
 	$effect(() => {
 		if (session.openMediaId === undefined) return;
 		untrack(() => {

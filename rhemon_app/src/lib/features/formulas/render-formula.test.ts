@@ -103,7 +103,16 @@ describe('renderFormula', () => {
 		'\\global\\let\\frac\\sqrt',
 		'\\verb\\a\\\\def\\b{pwned}\\b\\b',
 		'\\verb|x|',
-		'\\verb@x@'
+		'\\verb@x@',
+		'\\pdv{f}{x}',
+		'\\pdv*{f}{x}',
+		'\\pdv{\\d ef\\b{pwned}\\b\\b}{x}',
+		'\\pdv{x}{\\g def\\b{pwned}\\b}',
+		'\\pdv{\\b egin{alignedat}{99999999999}a\\e nd{alignedat}}{x}',
+		'\\pdv*{\\b egin{alignedat}{99999999999}a\\e nd{alignedat}}{x}',
+		'\\expandafter\\set\\expandafter{\\dotsb x}',
+		'\\noexpand\\frac',
+		'\\TextOrMath{\\pu}{\\pu}{a}'
 	])('refuses %s', (tex) => {
 		expect(renderFormula(tex, 'block').problem).toBeDefined();
 	});
@@ -142,6 +151,7 @@ describe('renderFormula', () => {
 		['harpoons', '\\equilibriumRight{', '}', 45],
 		['bordered matrices', '\\bordermatrix{a&b\\\\c&', '}', 45],
 		['units', '\\pu{a//b//{', '}}', 20],
+		['chemistry', '\\ce{\\{^2]', '}', 4],
 		['units with commands', '\\pu{a//b//{\\hearts{1em}{', '}}}', 15],
 		['reactions', '\\ce{A <=>>[', '] B}', 45]
 	])('gives up on deeply nested %s', (_, open, close, depth) => {
@@ -170,10 +180,24 @@ describe('renderFormula', () => {
 		expect(renderFormula(tex, 'block').problem).toBeUndefined();
 	});
 
-	it.each(['\\pu{a//b//c//d}', `\\pu{${'/'.repeat(30)}}`, `\\ce{\\pu{${'a//'.repeat(20)}b}}`])(
-		'refuses the slashes in %s',
+	it.each([
+		'\\pu{a//b//c//d}',
+		`\\pu{${'/'.repeat(30)}}`,
+		`\\ce{\\pu{${'a//'.repeat(20)}b}}`,
+		`\\pu{\\right{}${'/'.repeat(31)}}`,
+		`\\pu{\\end{}${'/'.repeat(31)}}`,
+		`\\pu{${'a\\//\u0301'.repeat(10)}}`,
+		`\\pu{${'/\u0301'.repeat(31)}}`,
+		`\\pu{\\}${'/'.repeat(31)}}`,
+		`\\pu{}\u0301${'/'.repeat(31)}}`
+	])('refuses the slashes in %j', (tex) => {
+		expect(renderFormula(tex, 'inline').problem).toEqual({ code: 'tooComplex' });
+	});
+
+	it.each(['\\odv*{\\pu}{x}{////////}', '\\pu a', '\\pu%\n{a}'])(
+		'refuses the unit without its own braces in %j',
 		(tex) => {
-			expect(renderFormula(tex, 'inline').problem).toEqual({ code: 'tooComplex' });
+			expect(renderFormula(tex, 'inline').problem?.code).toBe('syntax');
 		}
 	);
 
@@ -181,7 +205,8 @@ describe('renderFormula', () => {
 		'\\pu{123 kJ//mol}',
 		'\\pu{1.2e3 kg*m2/s2}',
 		`${'\\pu{5 m/s} + '.repeat(20)}\\pu{3 J//(kg*K)}`,
-		'\\pu{5 m} = a/b/c/d/e/f'
+		'\\pu{5 m} = a/b/c/d/e/f',
+		'\\ce{A ->[\\ce{H2O}][\\pu{5 kJ//mol}] B} + \\ce{C}'
 	])('renders the units in %s', (tex) => {
 		expect(renderFormula(tex, 'block').problem).toBeUndefined();
 	});
@@ -198,6 +223,17 @@ describe('renderFormula', () => {
 		expect(findSourceProblem(nest(20), 'block')).toBeUndefined();
 		expect(findSourceProblem(nest(51), 'block')).toEqual({ code: 'tooComplex' });
 	});
+
+	it.each(['{\\end\\end}', '{\\right\\right}', '\\left.\\end\\right.'])(
+		'does not let %s hide nested commands',
+		(hidden) => {
+			for (const open of ['{', '\\begin{matrix}', '\\left(']) {
+				expect(findSourceProblem(`${open}${hidden}`.repeat(51), 'block')).toEqual({
+					code: 'tooComplex'
+				});
+			}
+		}
+	);
 
 	it('keeps elements out of token elements', () => {
 		const elements = listElements(renderChildren('\\mathop{\\frac12}\\stackrel{\\frac12}{=}'));

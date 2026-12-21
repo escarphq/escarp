@@ -20,6 +20,7 @@
 		language={session.language}
 		resolveMedia={store.resolve}
 		describeMediaProblem={store.describeProblem}
+		resolveFormula={session.formulas.resolve}
 		{readerView}
 	/>
 </section>

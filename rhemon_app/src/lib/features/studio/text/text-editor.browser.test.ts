@@ -5,6 +5,7 @@ import { afterEach, describe, expect, it } from 'vitest';
 import type { TextBlock } from '#lib/features/documents/types.ts';
 import { TextEditor, type TextEditTarget } from './text-editor.svelte.ts';
 
+const RENDER_TIMEOUT_MS = 10_000;
 const CITATION_ID = '01a28861-0000-7000-8000-00000000a002';
 const SOURCE_ID = '01a28861-0000-7000-8000-00000000a003';
 
@@ -143,7 +144,7 @@ describe('text editor clipboard', () => {
 		expect(text).toBe('Factx^2');
 	});
 
-	it('inserts and edits a formula and keeps its unknown fields', () => {
+	it('inserts and edits a formula and keeps its unknown fields', async () => {
 		const existing = { type: 'math', tex: 'x', origin: 'imported' };
 		const opened = openEditor({
 			kind: 'heading',
@@ -169,7 +170,11 @@ describe('text editor clipboard', () => {
 			]
 		});
 		opened.closeMath();
-		expect(opened.view.dom.querySelectorAll('.studio-math math')).toHaveLength(2);
+		await expect
+			.poll(() => opened.view.dom.querySelectorAll('.studio-math math'), {
+				timeout: RENDER_TIMEOUT_MS
+			})
+			.toHaveLength(2);
 	});
 
 	it('refuses a formula beyond the limit', () => {

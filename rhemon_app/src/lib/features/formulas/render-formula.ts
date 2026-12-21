@@ -5,6 +5,7 @@ import { convertMathChildren } from './convert-math.ts';
 import { findSourceProblem } from './find-source-problem.ts';
 import { UnrenderableFormulaError, type FormulaProblem } from './formula-problem.ts';
 import type { FormulaDisplay, RenderedFormula } from './math-tree.ts';
+import { createParsingGuards } from './parsing-guards.ts';
 
 export type FormulaResult =
 	| { formula: RenderedFormula; problem?: undefined }
@@ -95,6 +96,7 @@ function convertFormula(tex: string, display: FormulaDisplay): RenderedFormula {
 		throwOnError: true,
 		trust: false,
 		wrap: display === 'inline' ? ('tex' as const) : ('none' as const),
+		macros: createParsingGuards(),
 		maxExpand: MAX_EXPANSIONS,
 		maxSize: [MAX_SIZE_EM, MAX_SIZE_PT] satisfies [number, number]
 	});
