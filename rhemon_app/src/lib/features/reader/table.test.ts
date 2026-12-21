@@ -2,6 +2,7 @@
 
 import { render } from 'svelte/server';
 import { describe, expect, it, vi } from 'vitest';
+import { readRenderedMarkup } from '#lib/testing/rendered-text.ts';
 import ArticleDocument from './ArticleDocument.svelte';
 
 vi.mock('@lucide/svelte', () => ({ ImageOff: () => undefined }));
@@ -22,7 +23,7 @@ function renderTable(fields: Record<string, unknown>): string {
 			resolveMedia: () => undefined
 		}
 	});
-	return body.replaceAll(/<!--.*?-->/g, '').replaceAll(/ class="[^"]*"/g, '');
+	return readRenderedMarkup(body).replaceAll(/ class="[^"]*"/g, '');
 }
 
 const TEXT = (text: string) => [{ type: 'text', text }];

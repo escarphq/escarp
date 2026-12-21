@@ -4,6 +4,7 @@ import { render } from 'svelte/server';
 import { describe, expect, it, vi } from 'vitest';
 import fieldNotes from '#lib/fixtures/documents/field-notes-profile.json';
 import granite from '#lib/fixtures/documents/granite.json';
+import { readRenderedMarkup } from '#lib/testing/rendered-text.ts';
 
 import type { ArticleDocument as Document } from '#lib/features/documents/types.ts';
 import {
@@ -63,9 +64,11 @@ describe('ArticleDocument', () => {
 		};
 		const resolveFormula = createFormulaResolver(await renderDocumentFormulas(document));
 		const renderBody = (resolver?: typeof resolveFormula) =>
-			render(ArticleDocument, {
-				props: { document, resolveMedia: () => undefined, resolveFormula: resolver }
-			}).body.replace(/<!--.*?-->/g, '');
+			readRenderedMarkup(
+				render(ArticleDocument, {
+					props: { document, resolveMedia: () => undefined, resolveFormula: resolver }
+				}).body
+			);
 
 		const body = renderBody(resolveFormula);
 
