@@ -19,7 +19,12 @@ const MOVE_ONLY_NODE_TYPES: ReadonlySet<string> = new Set([
 	'redaction'
 ]);
 
-const IDENTIFIED_NODE_TYPES: ReadonlySet<string> = new Set(['paragraph', 'list', 'listItem']);
+const IDENTIFIED_NODE_TYPES: ReadonlySet<string> = new Set([
+	'paragraph',
+	'quote',
+	'list',
+	'listItem'
+]);
 
 export type PasteMode = 'clipboard' | 'dragCopy' | 'move';
 

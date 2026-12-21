@@ -17,7 +17,7 @@ function readCoreConstant(name: string): number {
 
 function readCoreRange(name: string): [number, number] {
 	const match = new RegExp(
-		`pub const ${name}: RangeInclusive<[a-z0-9]+> = (-?[0-9_.]+)..=([0-9_.]+);`
+		`pub const ${name}: RangeInclusive<[a-z0-9]+> = (-?[0-9_.e]+)..=([0-9_.e]+);`
 	).exec(CORE_LIMITS);
 	if (!match) throw new Error(`${name} is missing from the core limits`);
 	return [Number(match[1].replaceAll('_', '')), Number(match[2].replaceAll('_', ''))];
@@ -31,6 +31,19 @@ describe('document limits', () => {
 		expect(limits.MAX_TEXT_RUN_LENGTH).toBe(readCoreConstant('MAX_TEXT_RUN_LENGTH'));
 		expect(limits.MAX_SECTION_DEPTH).toBe(readCoreConstant('MAX_SECTION_DEPTH'));
 		expect(limits.MAX_TREE_DEPTH).toBe(readCoreConstant('MAX_TREE_DEPTH'));
+		expect(limits.MAX_ALT_LENGTH).toBe(readCoreConstant('MAX_ALT_LENGTH'));
+		expect(limits.MAX_TABLE_COLUMNS).toBe(readCoreConstant('MAX_TABLE_COLUMNS'));
+		expect(limits.MAX_TABLE_ROWS).toBe(readCoreConstant('MAX_TABLE_ROWS'));
+		expect(limits.MAX_CHART_CATEGORIES).toBe(readCoreConstant('MAX_CHART_CATEGORIES'));
+		expect(limits.MAX_CHART_SERIES).toBe(readCoreConstant('MAX_CHART_SERIES'));
+		expect(limits.MAX_CHART_TITLE_LENGTH).toBe(readCoreConstant('MAX_CHART_TITLE_LENGTH'));
+		expect(limits.MAX_CHART_LABEL_LENGTH).toBe(readCoreConstant('MAX_CHART_LABEL_LENGTH'));
+		expect(limits.MAX_CHART_UNIT_LENGTH).toBe(readCoreConstant('MAX_CHART_UNIT_LENGTH'));
+		expect(limits.MAX_FORMULA_LENGTH).toBe(readCoreConstant('MAX_FORMULA_LENGTH'));
+		expect(limits.MAX_INLINE_FORMULA_LENGTH).toBe(readCoreConstant('MAX_INLINE_MATH_LENGTH'));
+		expect(limits.MAX_GRADIENT_STOPS).toBe(readCoreConstant('MAX_GRADIENT_STOPS'));
+		expect(limits.MAX_SHADOWS).toBe(readCoreConstant('MAX_SHADOWS'));
+		expect(limits.MAX_CHART_VALUE).toBe(readCoreRange('CHART_VALUE_RANGE')[1]);
 		expect([limits.MIN_FRAME_Z, limits.MAX_FRAME_Z]).toEqual(readCoreRange('FRAME_Z_RANGE'));
 	});
 });

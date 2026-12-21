@@ -208,6 +208,31 @@ export const textSchema = new Schema({
 			parseDOM: [{ tag: 'p' }],
 			toDOM: () => ['p', 0]
 		},
+		quote: {
+			group: 'block',
+			content: 'quoteText quoteAttribution',
+			defining: true,
+			attrs: { id: { default: null }, fields: { default: null } },
+			parseDOM: [{ tag: 'figure[data-studio-quote]' }],
+			toDOM: () => ['figure', { class: 'studio-quote', 'data-studio-quote': '' }, 0]
+		},
+		quoteText: {
+			content: 'inline*',
+			parseDOM: [{ tag: 'blockquote[data-studio-quote-text]' }],
+			toDOM: () => ['blockquote', { 'data-studio-quote-text': '' }, 0]
+		},
+		quoteAttribution: {
+			content: 'inline*',
+			parseDOM: [{ tag: 'figcaption[data-studio-quote-attribution]' }],
+			toDOM: () => [
+				'figcaption',
+				{
+					'data-studio-quote-attribution': '',
+					'data-placeholder': m.studio_text_quote_attribution()
+				},
+				0
+			]
+		},
 		list: {
 			group: 'block',
 			content: 'listItem+',

@@ -3,7 +3,15 @@
 import type { DocumentNode, KnownNodeType } from './types.ts';
 
 export type ContentRole =
-	'heading' | 'paragraph' | 'listItem' | 'factLabel' | 'factValue' | 'caption' | 'cell';
+	| 'heading'
+	| 'paragraph'
+	| 'quote'
+	| 'quoteAttribution'
+	| 'listItem'
+	| 'factLabel'
+	| 'factValue'
+	| 'caption'
+	| 'cell';
 
 export interface ElementContent {
 	role: ContentRole;
@@ -46,6 +54,12 @@ function describeContent(
 
 function listBlockContents(block: Record<string, unknown>): ElementContent[] {
 	if (block.type === 'paragraph') return [describeContent('paragraph', block, block.content)];
+	if (block.type === 'quote') {
+		const quote = describeContent('quote', block, block.content);
+		return block.attribution === undefined
+			? [quote]
+			: [quote, describeContent('quoteAttribution', block, block.attribution)];
+	}
 	if (block.type !== 'list') return [];
 	return listRecords(block.items).map((item) => describeContent('listItem', item, item.content));
 }

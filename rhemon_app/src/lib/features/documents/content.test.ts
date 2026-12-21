@@ -68,15 +68,17 @@ describe('resolveLinkHref', () => {
 });
 
 describe('listKnownBlocks', () => {
-	it('keeps paragraphs and lists and drops unknown blocks', () => {
+	it('keeps paragraphs, quotes and lists and drops unknown blocks', () => {
 		const blocks = listKnownBlocks([
 			{ id: 'paragraph', type: 'paragraph', content: [] },
-			{ id: 'quote', type: 'quote', content: [] },
+			{ id: 'verse', type: 'verse', content: [] },
+			{ id: 'quote', type: 'quote', content: ['y'], attribution: ['z'] },
 			{ id: 'list', type: 'list', ordered: true, items: [{ id: 'item', content: ['x'] }, 3] }
 		]);
 
 		expect(blocks).toEqual([
 			{ type: 'paragraph', content: [] },
+			{ type: 'quote', content: ['y'], attribution: ['z'] },
 			{ type: 'list', ordered: true, items: [['x']] }
 		]);
 	});

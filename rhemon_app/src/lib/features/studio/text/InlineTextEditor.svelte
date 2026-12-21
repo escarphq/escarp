@@ -102,6 +102,35 @@
 		padding-inline-start: var(--space-5);
 	}
 
+	:global(.studio-text-editor .studio-quote) {
+		display: grid;
+		gap: var(--space-2);
+		margin: 0;
+		padding-inline-start: var(--space-4);
+		border-inline-start: 3px solid var(--color-border);
+	}
+
+	:global(.studio-text-editor .studio-quote > blockquote) {
+		margin: 0;
+	}
+
+	:global(.studio-text-editor .studio-quote > figcaption) {
+		color: var(--color-text-muted);
+		font-size: 0.875em;
+	}
+
+	:global(
+		.studio-text-editor
+			.studio-quote
+			> figcaption:has(> br.ProseMirror-trailingBreak:only-child)::before
+	) {
+		content: attr(data-placeholder);
+		float: inline-start;
+		block-size: 0;
+		color: var(--color-text-muted);
+		pointer-events: none;
+	}
+
 	:global(.studio-text-editor .studio-citation) {
 		color: var(--color-text-muted);
 		cursor: default;

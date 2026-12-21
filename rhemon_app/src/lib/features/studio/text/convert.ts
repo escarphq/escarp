@@ -83,6 +83,21 @@ function toEditorBlock(
 			toEditorInlines(schema, block.content, labelCitation)
 		);
 	}
+	if (block.type === 'quote') {
+		return schema.nodes.quote.create(
+			{
+				id: block.id ?? null,
+				fields: splitFields(block, ['id', 'type', 'content', 'attribution'])
+			},
+			[
+				schema.nodes.quoteText.create(null, toEditorInlines(schema, block.content, labelCitation)),
+				schema.nodes.quoteAttribution.create(
+					null,
+					toEditorInlines(schema, block.attribution, labelCitation)
+				)
+			]
+		);
+	}
 	if (block.type === 'list' && listRecords(block.items).length > 0) {
 		const items = listRecords(block.items).map((item) =>
 			schema.nodes.listItem.create(
@@ -190,6 +205,9 @@ function listCitationIds(parent: EditorNode): unknown[] {
 function listBlockIds(block: EditorNode): unknown[] {
 	if (block.type.name === 'opaqueBlock') return [];
 	if (block.type.name === 'paragraph') return [block.attrs.id, ...listCitationIds(block)];
+	if (block.type.name === 'quote') {
+		return [block.attrs.id, ...block.children.flatMap(listCitationIds)];
+	}
 	const ids: unknown[] = [block.attrs.id];
 	block.forEach((item) => ids.push(item.attrs.id, ...listCitationIds(item)));
 	return ids;
@@ -201,6 +219,13 @@ function readBlock(block: EditorNode, ids: IdRegistry): TextBlock {
 	if (block.type.name === 'paragraph') {
 		return withFields(
 			{ id, type: 'paragraph', content: readInlines(block, ids) },
+			block.attrs.fields
+		);
+	}
+	if (block.type.name === 'quote') {
+		const [content, attribution] = block.children.map((part) => readInlines(part, ids));
+		return withFields(
+			{ id, type: 'quote', content, ...(attribution.length > 0 ? { attribution } : {}) },
 			block.attrs.fields
 		);
 	}

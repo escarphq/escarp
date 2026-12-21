@@ -7,7 +7,11 @@ import {
 	numberCitedSources,
 	listUncitedSources
 } from '#lib/features/documents/citations.ts';
-import { hasVisibleText, listKnownBlocks } from '#lib/features/documents/content.ts';
+import {
+	hasVisibleText,
+	listBlockContents,
+	listKnownBlocks
+} from '#lib/features/documents/content.ts';
 import {
 	BREAKPOINTS,
 	mapLayoutContainers,
@@ -68,11 +72,7 @@ function isEmptyText(node: DocumentNode): boolean {
 	if (!Array.isArray(blocks)) return true;
 	const known = listKnownBlocks(blocks);
 	if (known.length < blocks.filter(isRecord).length) return false;
-	return known.every((block) =>
-		block.type === 'paragraph'
-			? !hasVisibleText(block.content)
-			: block.items.every((item) => !hasVisibleText(item))
-	);
+	return known.flatMap(listBlockContents).every((content) => !hasVisibleText(content));
 }
 
 function isMissingAlt(node: DocumentNode): boolean {

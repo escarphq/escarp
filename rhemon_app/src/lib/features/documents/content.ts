@@ -9,7 +9,9 @@ export type RenderableInline =
 	| { type: 'math'; tex: string; alt: string | undefined };
 
 export type RenderableBlock =
-	{ type: 'paragraph'; content: unknown } | { type: 'list'; ordered: boolean; items: unknown[] };
+	| { type: 'paragraph'; content: unknown }
+	| { type: 'quote'; content: unknown; attribution: unknown }
+	| { type: 'list'; ordered: boolean; items: unknown[] };
 
 export interface RenderableFact {
 	label: unknown;
@@ -110,12 +112,20 @@ export function listKnownBlocks(blocks: unknown): RenderableBlock[] {
 	for (const block of listRecords(blocks)) {
 		if (block.type === 'paragraph') {
 			knownBlocks.push({ type: 'paragraph', content: block.content });
+		} else if (block.type === 'quote') {
+			const { content, attribution } = block;
+			knownBlocks.push({ type: 'quote', content, attribution });
 		} else if (block.type === 'list') {
 			const items = listRecords(block.items).map((item) => item.content);
 			knownBlocks.push({ type: 'list', ordered: block.ordered === true, items });
 		}
 	}
 	return knownBlocks;
+}
+
+export function listBlockContents(block: RenderableBlock): unknown[] {
+	if (block.type === 'list') return block.items;
+	return block.type === 'quote' ? [block.content, block.attribution] : [block.content];
 }
 
 export function listFactEntries(entries: unknown): RenderableFact[] {

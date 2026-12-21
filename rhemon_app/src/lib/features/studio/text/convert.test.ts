@@ -13,6 +13,7 @@ import {
 	readInlines,
 	readTextBlocks
 } from './convert.ts';
+import { toggleList, toggleQuote } from './commands.ts';
 import { headingSchema, textSchema } from './schema.ts';
 
 const FIXTURES: readonly ArticleDocument[] = [
@@ -56,7 +57,7 @@ const UNKNOWN_BLOCKS: TextBlock[] = [
 			}
 		]
 	},
-	{ id: '01a28861-0000-7000-8000-00000000a004', type: 'quote', text: 'Unknown block' },
+	{ id: '01a28861-0000-7000-8000-00000000a004', type: 'verse', text: 'Unknown block' },
 	{
 		id: '01a28861-0000-7000-8000-00000000a005',
 		type: 'list',
@@ -221,5 +222,74 @@ describe('text conversion', () => {
 			'00000000-0000-7000-8000-000000000002'
 		]);
 		expect(read[0]).toBe(UNKNOWN_BLOCKS[0]);
+	});
+});
+
+describe('quotes', () => {
+	const QUOTE: TextBlock = {
+		id: '01a28861-0000-7000-8000-00000000c001',
+		type: 'quote',
+		mood: 'solemn',
+		content: [
+			{ type: 'text', text: 'Know thyself' },
+			{
+				type: 'citation',
+				id: '01a28861-0000-7000-8000-00000000c002',
+				sources: ['01a28861-0000-7000-8000-00000000a003']
+			}
+		],
+		attribution: [{ type: 'text', text: 'Delphi', marks: [{ type: 'emphasis' }] }]
+	};
+
+	function convert(blocks: TextBlock[], change: (state: EditorState) => EditorState) {
+		const original = createTextDocument(textSchema, blocks, labelCitation);
+		const state = change(EditorState.create({ doc: original }));
+		return readTextBlocks(state.doc, original, blocks, createIds());
+	}
+
+	it('keep every field when their text changes', () => {
+		const blocks = convert([QUOTE], (state) => state.apply(state.tr.insertText('!', 14)));
+		expect(blocks).toEqual([
+			{
+				...QUOTE,
+				content: [{ type: 'text', text: 'Know thyself!' }, (QUOTE.content as unknown[])[1]]
+			}
+		]);
+	});
+
+	it('lose an attribution that was emptied', () => {
+		const { attribution: _, ...rest } = QUOTE;
+		const blocks = convert([QUOTE], (state) => {
+			const attribution = state.doc.child(0).child(1);
+			const start = 1 + state.doc.child(0).child(0).nodeSize + 1;
+			return state.apply(state.tr.delete(start, start + attribution.content.size));
+		});
+		expect(blocks).toEqual([rest]);
+	});
+
+	it('come from paragraphs and turn back into paragraphs without losing text', () => {
+		const paragraph: TextBlock = {
+			id: PARAGRAPH_ID,
+			type: 'paragraph',
+			content: [{ type: 'text', text: 'Know thyself' }]
+		};
+		const run = (state: EditorState) => {
+			let next = state;
+			toggleQuote(state, (transaction) => (next = state.apply(transaction)));
+			return next;
+		};
+		expect(convert([paragraph], run)).toEqual([{ ...paragraph, type: 'quote' }]);
+		expect(convert([paragraph], (state) => run(run(state)))).toEqual([paragraph]);
+		expect(convert([QUOTE], run)).toMatchObject([
+			{ id: QUOTE.id, type: 'paragraph', content: QUOTE.content },
+			{ type: 'paragraph', content: QUOTE.attribution }
+		]);
+	});
+
+	it('are left alone by list commands', () => {
+		const state = EditorState.create({
+			doc: createTextDocument(textSchema, [QUOTE], labelCitation)
+		});
+		expect(toggleList('bulleted')(state)).toBe(false);
 	});
 });

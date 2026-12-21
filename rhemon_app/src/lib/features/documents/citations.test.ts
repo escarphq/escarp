@@ -80,7 +80,7 @@ describe('numberCitedSources', () => {
 				text: {
 					type: 'text',
 					blocks: [
-						{ id: 'quote', type: 'quote', content: [cite('beta')] },
+						{ id: 'verse', type: 'verse', content: [cite('beta')] },
 						{ id: 'paragraph', type: 'paragraph', content: [cite('gamma')] }
 					]
 				}

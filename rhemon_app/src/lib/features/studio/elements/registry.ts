@@ -17,7 +17,11 @@ import Spline from '@lucide/svelte/icons/spline';
 import Table from '@lucide/svelte/icons/table';
 import Workflow from '@lucide/svelte/icons/workflow';
 import UserRound from '@lucide/svelte/icons/user-round';
-import { listKnownBlocks, toPlainText } from '#lib/features/documents/content.ts';
+import {
+	listBlockContents,
+	listKnownBlocks,
+	toPlainText
+} from '#lib/features/documents/content.ts';
 import { isShapeKind } from '#lib/features/documents/shapes.ts';
 import { isKnownNode } from '#lib/features/documents/tree.ts';
 import type { DocumentNode, KnownNode, KnownNodeType } from '#lib/features/documents/types.ts';
@@ -82,7 +86,7 @@ function excerpt(text: string): string {
 function describeTextBlocks(blocks: unknown): string {
 	const [first] = listKnownBlocks(blocks);
 	if (!first) return '';
-	return excerpt(toPlainText(first.type === 'paragraph' ? first.content : first.items[0]));
+	return excerpt(toPlainText(listBlockContents(first)[0]));
 }
 
 const ELEMENTS: ElementDefinitions = {

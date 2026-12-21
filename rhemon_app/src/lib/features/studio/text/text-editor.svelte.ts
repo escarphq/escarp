@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 
 import { m } from '#lib/paraglide/messages.js';
-import { baseKeymap, toggleMark } from 'prosemirror-commands';
+import { baseKeymap, chainCommands, toggleMark } from 'prosemirror-commands';
 import { history, redo, undo } from 'prosemirror-history';
 import { keymap } from 'prosemirror-keymap';
 import type { Node as EditorNode, Schema } from 'prosemirror-model';
@@ -9,10 +9,13 @@ import { EditorState, Plugin, Selection, TextSelection, type Command } from 'pro
 import { EditorView } from 'prosemirror-view';
 import type { FactEntry, Inline, TextBlock } from '#lib/features/documents/types.ts';
 import {
+	continueAfterQuotePart,
 	exitEmptyListItem,
 	findLinkHref,
+	leaveQuotePartAtStart,
 	liftListItemAtStart,
 	toggleList,
+	toggleQuote,
 	type ListKind
 } from './commands.ts';
 import {
@@ -105,11 +108,12 @@ export class TextEditor {
 		const structureKeys: Record<string, Command> =
 			target.kind === 'text'
 				? {
-						Enter: exitEmptyListItem,
-						Backspace: liftListItemAtStart,
+						Enter: chainCommands(exitEmptyListItem, continueAfterQuotePart),
+						Backspace: chainCommands(liftListItemAtStart, leaveQuotePartAtStart),
 						'Shift-Enter': () => true,
 						'Mod-Shift-7': toggleList('numbered'),
-						'Mod-Shift-8': toggleList('bulleted')
+						'Mod-Shift-8': toggleList('bulleted'),
+						'Mod-Shift-9': toggleQuote
 					}
 				: { Enter: finish, 'Shift-Enter': () => true };
 		this.state = EditorState.create({
@@ -175,6 +179,10 @@ export class TextEditor {
 
 	toggleList(kind: ListKind) {
 		this.run(toggleList(kind));
+	}
+
+	toggleQuote() {
+		this.run(toggleQuote);
 	}
 
 	requestLink() {

@@ -30,6 +30,8 @@
 			{#each blocks as block, index (index)}
 				{#if block.type === 'paragraph'}
 					<p>{toPlainText(block.content)}</p>
+				{:else if block.type === 'quote'}
+					<blockquote>{toPlainText(block.content)}</blockquote>
 				{:else}
 					<svelte:element this={block.ordered ? 'ol' : 'ul'} class="list">
 						{#each block.items as item, itemIndex (itemIndex)}
@@ -69,6 +71,12 @@
 	.heading {
 		color: var(--studio-text);
 		font-weight: var(--font-weight-semibold);
+	}
+
+	.preview > blockquote {
+		margin: 0;
+		padding-inline-start: var(--studio-gap-4);
+		border-inline-start: 2px solid var(--studio-border-strong);
 	}
 
 	.list {

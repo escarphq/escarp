@@ -20,7 +20,7 @@ describe('summarizeTextBlocks', () => {
 			},
 			{ id: 'd', type: 'table' }
 		]);
-		expect(summary).toEqual({ paragraphs: 1, lists: 1, words: 4 });
+		expect(summary).toEqual({ paragraphs: 1, quotes: 0, lists: 1, words: 4 });
 		expect(formatBlockCount(summary)).toBe('1 paragraph, 1 list');
 		expect(formatWordCount(summary.words)).toBe('4 words');
 	});

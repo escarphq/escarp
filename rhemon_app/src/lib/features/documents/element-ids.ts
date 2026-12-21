@@ -23,6 +23,17 @@ function remintBlock(block: ElementRecord, createId: () => string): ElementRecor
 	if (block.type === 'paragraph') {
 		return { ...block, id: createId(), content: remintInlines(block.content, createId) };
 	}
+	if (block.type === 'quote') {
+		const content = remintInlines(block.content, createId);
+		return block.attribution === undefined
+			? { ...block, id: createId(), content }
+			: {
+					...block,
+					id: createId(),
+					content,
+					attribution: remintInlines(block.attribution, createId)
+				};
+	}
 	if (block.type !== 'list') return block;
 	const items = mapRecords(block.items, (item) => ({
 		...item,

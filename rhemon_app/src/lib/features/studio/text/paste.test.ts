@@ -27,7 +27,7 @@ const BLOCKS: TextBlock[] = [
 		ordered: false,
 		items: [{ id: 'item-id', content: [{ type: 'citation', id: 'item-citation', sources: [] }] }]
 	},
-	{ id: 'quote-id', type: 'quote' }
+	{ id: 'verse-id', type: 'verse' }
 ];
 
 function createIds() {

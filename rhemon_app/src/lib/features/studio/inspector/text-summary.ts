@@ -1,10 +1,15 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 
 import { m } from '#lib/paraglide/messages.js';
-import { listKnownBlocks, toPlainText } from '#lib/features/documents/content.ts';
+import {
+	listBlockContents,
+	listKnownBlocks,
+	toPlainText
+} from '#lib/features/documents/content.ts';
 
 export interface TextSummary {
 	paragraphs: number;
+	quotes: number;
 	lists: number;
 	words: number;
 }
@@ -16,14 +21,13 @@ function countWords(text: string): number {
 }
 
 export function summarizeTextBlocks(blocks: unknown): TextSummary {
-	const summary = { paragraphs: 0, lists: 0, words: 0 };
+	const summary = { paragraphs: 0, quotes: 0, lists: 0, words: 0 };
 	for (const block of listKnownBlocks(blocks)) {
-		if (block.type === 'paragraph') {
-			summary.paragraphs += 1;
-			summary.words += countWords(toPlainText(block.content));
-		} else {
-			summary.lists += 1;
-			for (const item of block.items) summary.words += countWords(toPlainText(item));
+		if (block.type === 'paragraph') summary.paragraphs += 1;
+		else if (block.type === 'quote') summary.quotes += 1;
+		else summary.lists += 1;
+		for (const content of listBlockContents(block)) {
+			summary.words += countWords(toPlainText(content));
 		}
 	}
 	return summary;
@@ -32,6 +36,7 @@ export function summarizeTextBlocks(blocks: unknown): TextSummary {
 export function formatBlockCount(summary: TextSummary): string {
 	const parts = [
 		summary.paragraphs > 0 ? m.studio_text_paragraphs({ count: summary.paragraphs }) : '',
+		summary.quotes > 0 ? m.studio_text_quotes({ count: summary.quotes }) : '',
 		summary.lists > 0 ? m.studio_text_lists({ count: summary.lists }) : ''
 	].filter(Boolean);
 	return parts.length === 0 ? m.studio_text_no_blocks() : parts.join(', ');

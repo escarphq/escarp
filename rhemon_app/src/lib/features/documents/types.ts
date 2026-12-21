@@ -118,7 +118,14 @@ export interface ListBlock extends UnknownFields {
 	items: ListItem[];
 }
 
-export type KnownTextBlock = ParagraphBlock | ListBlock;
+export interface QuoteBlock extends UnknownFields {
+	id: string;
+	type: 'quote';
+	content: Inline[];
+	attribution?: Inline[];
+}
+
+export type KnownTextBlock = ParagraphBlock | QuoteBlock | ListBlock;
 
 export interface UnknownTextBlock extends UnknownFields {
 	id?: string;

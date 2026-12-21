@@ -120,7 +120,7 @@ describe('text editor clipboard', () => {
 	});
 
 	it('drops studio markup copied before a reload instead of pasting its text', () => {
-		const blocks = [...BLOCKS, { id: CITATION_ID.replace('a002', 'a009'), type: 'quote' }];
+		const blocks = [...BLOCKS, { id: CITATION_ID.replace('a002', 'a009'), type: 'verse' }];
 		const source = openEditor({ kind: 'text', blocks });
 		const { dom } = source.view.serializeForClipboard(source.state.doc.slice(0));
 		source.destroy();
@@ -175,5 +175,65 @@ describe('text editor clipboard', () => {
 		opened.view.pasteHTML('<b>a</b>b'.repeat(5_001));
 		expect(refusals).toEqual(['inline']);
 		expect(opened.state.doc.childCount).toBe(0);
+	});
+});
+
+describe('quotes in the text editor', () => {
+	const PARAGRAPH: TextBlock = {
+		id: '01a28861-0000-7000-8000-00000000a010',
+		type: 'paragraph',
+		content: [{ type: 'text', text: 'Know thyself' }]
+	};
+
+	function press(opened: TextEditor, key: string, options: KeyboardEventInit = {}) {
+		opened.view.dom.dispatchEvent(
+			new KeyboardEvent('keydown', { key, bubbles: true, cancelable: true, ...options })
+		);
+	}
+
+	it('are written with their attribution and left with Enter', () => {
+		const opened = openEditor({ kind: 'text', blocks: [PARAGRAPH] });
+		opened.focusAt(undefined);
+		opened.toggleQuote();
+		press(opened, 'Enter');
+		opened.view.dispatch(opened.state.tr.insertText('Delphi'));
+		press(opened, 'Enter');
+		opened.view.dispatch(opened.state.tr.insertText('After'));
+		expect(readBlocks(opened)).toMatchObject([
+			{
+				id: PARAGRAPH.id,
+				type: 'quote',
+				content: [{ text: 'Know thyself' }],
+				attribution: [{ text: 'Delphi' }]
+			},
+			{ type: 'paragraph', content: [{ text: 'After' }] }
+		]);
+	});
+
+	it('become paragraphs again with Backspace at their start', () => {
+		const opened = openEditor({ kind: 'text', blocks: [{ ...PARAGRAPH, type: 'quote' }] });
+		opened.view.dispatch(opened.state.tr.setSelection(TextSelection.create(opened.state.doc, 2)));
+		press(opened, 'Backspace');
+		expect(readBlocks(opened)).toEqual([PARAGRAPH]);
+	});
+
+	it('keep their attribution when they are copied', () => {
+		const quote: TextBlock = {
+			...PARAGRAPH,
+			type: 'quote',
+			attribution: [{ type: 'text', text: 'Delphi' }]
+		};
+		const opened = openEditor({ kind: 'text', blocks: [PARAGRAPH, quote] });
+		const { dom } = opened.view.serializeForClipboard(
+			opened.state.doc.slice(opened.state.doc.child(0).nodeSize, opened.state.doc.content.size)
+		);
+		opened.view.dispatch(
+			opened.state.tr.setSelection(TextSelection.create(opened.state.doc, 1, 13))
+		);
+		opened.view.pasteHTML(dom.innerHTML);
+		const [pasted, kept] = readBlocks(opened);
+		expect(pasted).toMatchObject({ type: 'quote', attribution: [{ text: 'Delphi' }] });
+		expect(pasted.id).not.toBe(quote.id);
+		expect(kept).toEqual(quote);
 	});
 });

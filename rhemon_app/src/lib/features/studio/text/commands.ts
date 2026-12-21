@@ -5,6 +5,7 @@ import { TextSelection, type Command, type EditorState, type Transaction } from 
 
 export type ListKind = 'bulleted' | 'numbered';
 
+const LISTABLE_BLOCKS: ReadonlySet<string> = new Set(['paragraph', 'list']);
 const LINK_PROTOCOLS: ReadonlySet<string> = new Set(['http:', 'https:', 'mailto:']);
 const MAX_HREF_LENGTH = 2048;
 
@@ -114,7 +115,7 @@ export function toggleList(kind: ListKind): Command {
 		const { schema, selection } = state;
 		if (selection.$from.depth < 1 || state.doc.type !== schema.topNodeType) return false;
 		const { blocks, start, end } = coveredBlocks(state);
-		if (blocks.some((block) => block.type.name === 'opaqueBlock')) return false;
+		if (blocks.some((block) => !LISTABLE_BLOCKS.has(block.type.name))) return false;
 		const ordered = kind === 'numbered';
 		const unwrap = blocks.every(
 			(block) => block.type.name === 'list' && block.attrs.ordered === ordered
@@ -166,6 +167,73 @@ export function toggleList(kind: ListKind): Command {
 		return true;
 	};
 }
+
+export function isQuoteSelected(state: EditorState): boolean {
+	if (state.selection.$from.depth < 1) return false;
+	return coveredBlocks(state).blocks.every((block) => block.type.name === 'quote');
+}
+
+function unwrapQuote(quote: EditorNode): EditorNode[] {
+	const { paragraph } = quote.type.schema.nodes;
+	const [content, attribution] = quote.children;
+	const paragraphs = [paragraph.create({ id: quote.attrs.id as unknown }, content.content)];
+	if (attribution.childCount > 0) paragraphs.push(paragraph.create(null, attribution.content));
+	return paragraphs;
+}
+
+function wrapInQuote(paragraph: EditorNode): EditorNode {
+	const { quote, quoteText, quoteAttribution } = paragraph.type.schema.nodes;
+	return quote.create({ id: paragraph.attrs.id as unknown }, [
+		quoteText.create(null, paragraph.content),
+		quoteAttribution.create()
+	]);
+}
+
+export const toggleQuote: Command = (state, dispatch) => {
+	if (state.selection.$from.depth < 1 || state.doc.type !== state.schema.topNodeType) return false;
+	const { blocks, start, end } = coveredBlocks(state);
+	const unwrap = isQuoteSelected(state);
+	if (!unwrap && blocks.some((block) => block.type.name !== 'paragraph')) return false;
+	if (!dispatch) return true;
+	const replacement = unwrap ? blocks.flatMap(unwrapQuote) : blocks.map(wrapInQuote);
+	const transaction = state.tr.replaceWith(start, end, replacement);
+	const position = state.selection.from + (unwrap ? -1 : 1);
+	const $position = transaction.doc.resolve(
+		Math.min(Math.max(position, 0), transaction.doc.content.size)
+	);
+	transaction.setSelection(TextSelection.near($position));
+	dispatch(transaction.scrollIntoView());
+	return true;
+};
+
+export const continueAfterQuotePart: Command = (state, dispatch) => {
+	const { $to } = state.selection;
+	const part = $to.parent.type.name;
+	if (part !== 'quoteText' && part !== 'quoteAttribution') return false;
+	if (!dispatch) return true;
+	const transaction = state.tr;
+	if (part === 'quoteText') {
+		transaction.setSelection(TextSelection.create(transaction.doc, $to.after() + 1));
+	} else {
+		const after = $to.after(1);
+		transaction.insert(after, state.schema.nodes.paragraph.create());
+		transaction.setSelection(TextSelection.create(transaction.doc, after + 1));
+	}
+	dispatch(transaction.scrollIntoView());
+	return true;
+};
+
+export const leaveQuotePartAtStart: Command = (state, dispatch) => {
+	const { $from, empty } = state.selection;
+	if (!empty || $from.parentOffset !== 0) return false;
+	if ($from.parent.type.name === 'quoteText') return toggleQuote(state, dispatch);
+	if ($from.parent.type.name !== 'quoteAttribution') return false;
+	if (dispatch) {
+		const selection = TextSelection.create(state.doc, $from.before() - 1);
+		dispatch(state.tr.setSelection(selection).scrollIntoView());
+	}
+	return true;
+};
 
 function liftListItem(
 	state: EditorState,

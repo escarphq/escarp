@@ -7,6 +7,7 @@
 	import Link from '@lucide/svelte/icons/link';
 	import List from '@lucide/svelte/icons/list';
 	import ListOrdered from '@lucide/svelte/icons/list-ordered';
+	import Quote from '@lucide/svelte/icons/quote';
 	import Subscript from '@lucide/svelte/icons/subscript';
 	import Superscript from '@lucide/svelte/icons/superscript';
 	import type { Attachment } from 'svelte/attachments';
@@ -16,8 +17,11 @@
 		findLinkHref,
 		findListKind,
 		isMarkActive,
+		isQuoteSelected,
 		normalizeLinkHref,
 		setLink,
+		toggleList,
+		toggleQuote,
 		type ListKind
 	} from './commands.ts';
 	import type { SimpleMarkName } from './schema.ts';
@@ -137,9 +141,23 @@
 					placement="top"
 					pressed={findListKind(editorState) === button.kind}
 					active={findListKind(editorState) === button.kind}
+					disabled={!toggleList(button.kind)(editorState)}
+					reason={m.studio_format_list_reason()}
 					onclick={() => textEditor.toggleList(button.kind)}
 				/>
 			{/each}
+			<IconButton
+				label={m.studio_format_quote()}
+				icon={Quote}
+				size="sm"
+				shortcut={modKey(`${m.studio_key_shift()}+9`)}
+				placement="top"
+				pressed={isQuoteSelected(editorState)}
+				active={isQuoteSelected(editorState)}
+				disabled={!toggleQuote(editorState)}
+				reason={m.studio_format_quote_reason()}
+				onclick={() => textEditor.toggleQuote()}
+			/>
 		{/if}
 	{:else}
 		<input
