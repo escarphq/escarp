@@ -25,15 +25,15 @@ import { replaceFigureMedia } from '#lib/features/studio/inspector/inspector-act
 import { createFigureInsertion } from '#lib/features/studio/media/figures.ts';
 import type { StudioSession } from '#lib/features/studio/session/studio-session.svelte.ts';
 import { openTextEditor } from '#lib/features/studio/text/session-editor.ts';
-import type { TextEditor } from '#lib/features/studio/text/text-editor.svelte.ts';
 import {
-	createCitationLabeler,
 	findSelectedCitation,
 	removeSelectedCitation,
 	renumberCitations,
 	writeCitation,
 	type CitationChoice
-} from './citation-marks.ts';
+} from '#lib/features/studio/text/citation-marks.ts';
+import type { TextEditor } from '#lib/features/studio/text/text-editor.svelte.ts';
+import { createCitationLabeler } from './citation-marks.ts';
 import {
 	FactFieldEditor,
 	readFactEntries,

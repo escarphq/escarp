@@ -6,6 +6,7 @@ import { zoomToNodes } from '../canvas/view/framing.ts';
 import type { Command } from '../core/commands.ts';
 import type { DraftSync } from '../drafts/draft-sync.svelte.ts';
 import { describePause } from '../drafts/messages.ts';
+import { canAddSource, describeSourceLimit } from '../sources/studio-sources.svelte.ts';
 import { copyStyle, pasteStyle } from '../style/style-clipboard.ts';
 import { downloadDocument } from './download.ts';
 import type {
@@ -267,6 +268,22 @@ function createDocumentCommands(session: StudioSession): Command[] {
 				const id = findEditableText(session);
 				if (id !== undefined) session.startEditing(id);
 			}
+		},
+		{
+			id: 'insert-citation',
+			label: m.studio_command_insert_citation(),
+			shortcuts: [{ key: 'c', code: 'KeyC', shift: true, alt: true }],
+			whileTyping: true,
+			isAvailable: () => session.activeTextEditor !== undefined,
+			unavailableReason: () => m.studio_command_insert_citation_reason(),
+			run: () => session.sources.openCitation()
+		},
+		{
+			id: 'add-source',
+			label: m.studio_command_add_source(),
+			isAvailable: () => canAddSource(session.editor.store.committedDocument),
+			unavailableReason: () => describeSourceLimit(),
+			run: () => session.sources.openSource()
 		},
 		{
 			id: 'crop-image',

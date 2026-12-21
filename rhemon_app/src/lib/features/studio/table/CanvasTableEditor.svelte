@@ -84,6 +84,7 @@
 	{container}
 	{revision}
 	isPanning={() => interaction.spacePressed || interaction.panTool}
+	isTextHeld={() => session.sources.holdsTextEdit}
 	onleave={leave}
 />
 {#if position}

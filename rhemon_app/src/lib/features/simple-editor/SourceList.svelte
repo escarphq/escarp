@@ -5,11 +5,12 @@
 	import Trash2 from '@lucide/svelte/icons/trash-2';
 	import { findCitableSource } from '#lib/features/documents/citations.ts';
 	import { listSourceEntries } from '#lib/features/studio/panels/assets/assets.ts';
+	import { canAddSource } from '#lib/features/studio/sources/studio-sources.svelte.ts';
 	import ActionButton from '#lib/features/studio/ui/ActionButton.svelte';
 	import IconButton from '#lib/features/studio/ui/IconButton.svelte';
 	import { m } from '#lib/paraglide/messages.js';
 	import { getSimpleEditor } from './simple-editor.svelte.ts';
-	import { canAddSource, countCitations } from './sources.ts';
+	import { countCitations } from './sources.ts';
 
 	const simple = getSimpleEditor();
 	const { editor } = simple.session;

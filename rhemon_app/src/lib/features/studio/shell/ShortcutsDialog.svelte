@@ -33,6 +33,7 @@
 				'copy-style',
 				'paste-style',
 				'crop-image',
+				'insert-citation',
 				'duplicate',
 				'delete',
 				'select-all',

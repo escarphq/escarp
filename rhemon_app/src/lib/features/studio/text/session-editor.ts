@@ -5,9 +5,9 @@ import { numberCitedSources } from '#lib/features/documents/citations.ts';
 import { hasCaptionField } from '#lib/features/documents/element-contents.ts';
 import { readFactEntries, type FactPart } from '#lib/features/documents/facts.ts';
 import { generateUuidV7 } from '#lib/features/documents/ids.ts';
-import { listReadingOrder } from '#lib/features/documents/tree.ts';
-import type { DocumentNode } from '#lib/features/documents/types.ts';
-import type { CanvasEditor, TextEditRequest } from '../canvas/canvas-editor.svelte.ts';
+import { listReadingOrder, type DocumentTree } from '#lib/features/documents/tree.ts';
+import type { ArticleDocument, DocumentNode } from '#lib/features/documents/types.ts';
+import type { TextEditRequest } from '../canvas/canvas-editor.svelte.ts';
 import { describeDocumentLimitProblem, measureContentItemBudget } from '../core/document-limits.ts';
 import type { StudioSession } from '../session/studio-session.svelte.ts';
 import { findTableCell, isTableNode } from '../table/table-model.ts';
@@ -64,9 +64,8 @@ function readTarget(
 	}
 }
 
-function labelCitations(editor: CanvasEditor): CitationLabeler {
-	const { document } = editor;
-	const numbers = numberCitedSources(document, listReadingOrder(document, editor.tree));
+export function labelCitations(document: ArticleDocument, tree: DocumentTree): CitationLabeler {
+	const numbers = numberCitedSources(document, listReadingOrder(document, tree));
 	return (citation) => {
 		const sources = Array.isArray(citation.sources) ? citation.sources : [];
 		return sources
@@ -81,7 +80,7 @@ export function openTextEditor(
 	request: TextEditRequest,
 	mount: HTMLElement,
 	returnFocus: () => void,
-	options: Pick<TextEditorOptions, 'keys' | 'onPaste'> = {}
+	options: Pick<TextEditorOptions, 'keys' | 'onPaste' | 'onEditCitation'> = {}
 ): TextEditor | undefined {
 	const { editor } = session;
 	const target = readTarget(editor.document.nodes[request.id], request);
@@ -97,7 +96,7 @@ export function openTextEditor(
 		...options,
 		mount,
 		target,
-		labelCitation: labelCitations(editor),
+		labelCitation: labelCitations(editor.document, editor.tree),
 		createId: generateUuidV7,
 		documentIdentities: () => session.listDocumentIdentities(),
 		contentItemBudget: measureContentItemBudget(editor.document, request.id),
@@ -129,6 +128,7 @@ export function finishWhenFocusLeaves(
 	return (event) => {
 		if (isInside(event.relatedTarget)) return;
 		queueMicrotask(() => {
+			if (session.sources.holdsTextEdit) return;
 			if (document.hasFocus() && !isInside(document.activeElement)) session.finishTextEdit();
 		});
 	};

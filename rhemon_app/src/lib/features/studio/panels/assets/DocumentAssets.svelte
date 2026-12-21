@@ -2,22 +2,24 @@
 <script lang="ts">
 	import { m } from '#lib/paraglide/messages.js';
 	import Plus from '@lucide/svelte/icons/plus';
+	import type { NodeId } from '#lib/features/documents/types.ts';
 	import { showNode } from '../../shell/show-node.ts';
 	import { getStudioSession } from '../../session/studio-session.svelte.ts';
+	import { listSourceOverviews } from '../../sources/source-usage.ts';
+	import { canAddSource, describeSourceLimit } from '../../sources/studio-sources.svelte.ts';
 	import IconButton from '../../ui/IconButton.svelte';
 	import PanelSection from '../../ui/PanelSection.svelte';
-	import { listBackgroundAssets, listFigureAssets, listSourceEntries } from './assets.ts';
+	import { listBackgroundAssets, listFigureAssets } from './assets.ts';
 	import MediaRow from './MediaRow.svelte';
 	import SourceRow from './SourceRow.svelte';
-
-	const SOURCE_EDITING_REASON = m.studio_assets_source_editing_reason();
 
 	const session = getStudioSession();
 	const { editor } = session;
 
 	const figures = $derived(listFigureAssets(editor.document, editor.tree));
 	const backgrounds = $derived(listBackgroundAssets(editor.document, editor.tree));
-	const sources = $derived(listSourceEntries(editor.document, editor.tree));
+	const sources = $derived(listSourceOverviews(editor.document, editor.tree));
+	const addable = $derived(canAddSource(editor.document));
 </script>
 
 <div class="document-assets">
@@ -72,8 +74,9 @@
 				icon={Plus}
 				label={m.studio_assets_add_source()}
 				size="sm"
-				disabled
-				reason={SOURCE_EDITING_REASON}
+				disabled={!addable}
+				reason={describeSourceLimit()}
+				onclick={() => session.sources.openSource()}
 			/>
 		{/snippet}
 		{#if sources.length === 0}
@@ -81,7 +84,12 @@
 		{:else}
 			<ul class="list">
 				{#each sources as source (source.id)}
-					<SourceRow {source} />
+					<SourceRow
+						{source}
+						onedit={() => session.sources.openSource(source.id)}
+						onremove={() => session.sources.openRemoval(source.id)}
+						onshow={(id: NodeId) => void showNode(session, id)}
+					/>
 				{/each}
 			</ul>
 		{/if}

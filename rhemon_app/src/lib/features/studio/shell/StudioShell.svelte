@@ -11,6 +11,7 @@
 	import DeleteMediaDialog from '../media/view/DeleteMediaDialog.svelte';
 	import ReleaseDialog from '../media/view/ReleaseDialog.svelte';
 	import { getStudioSession } from '../session/studio-session.svelte.ts';
+	import SourceDialogs from '../sources/SourceDialogs.svelte';
 	import IconButton from '../ui/IconButton.svelte';
 	import AlphaNotice from './AlphaNotice.svelte';
 	import ContextMenu from './ContextMenu.svelte';
@@ -162,6 +163,9 @@
 	{#each session.mediaDialog ? [session.mediaDialog] : [] as request (request)}
 		{@const MediaDialog = request.kind === 'release' ? ReleaseDialog : DeleteMediaDialog}
 		<MediaDialog mediaId={request.mediaId} onclose={() => session.closeMediaDialog(request)} />
+	{/each}
+	{#each session.sources.dialog ? [session.sources.dialog] : [] as request (request)}
+		<SourceDialogs {request} />
 	{/each}
 	{#if session.redactionNoticeOpen}
 		<RedactionNoticeDialog />

@@ -3,12 +3,12 @@
 	import { untrack } from 'svelte';
 	import { findCitableSource } from '#lib/features/documents/citations.ts';
 	import type { CslItem, SourceId } from '#lib/features/documents/types.ts';
+	import { createSourceItem } from '#lib/features/studio/sources/source-form.ts';
+	import SourceFields from '#lib/features/studio/sources/SourceFields.svelte';
 	import ActionButton from '#lib/features/studio/ui/ActionButton.svelte';
 	import Dialog from '#lib/features/studio/ui/Dialog.svelte';
 	import { m } from '#lib/paraglide/messages.js';
 	import { getSimpleEditor } from './simple-editor.svelte.ts';
-	import { createSourceItem } from './source-form.ts';
-	import SourceFields from './SourceFields.svelte';
 
 	interface Props {
 		sourceId: SourceId | undefined;

@@ -7,14 +7,14 @@
 	import { collapseControlCharacters } from '#lib/features/documents/plain-text.ts';
 	import type { CslItem, SourceId } from '#lib/features/documents/types.ts';
 	import { listSourceEntries } from '#lib/features/studio/panels/assets/assets.ts';
+	import { createSourceItem } from '#lib/features/studio/sources/source-form.ts';
+	import SourceFields from '#lib/features/studio/sources/SourceFields.svelte';
+	import { findSelectedCitation } from '#lib/features/studio/text/citation-marks.ts';
 	import ActionButton from '#lib/features/studio/ui/ActionButton.svelte';
 	import Dialog from '#lib/features/studio/ui/Dialog.svelte';
 	import DialogField from '#lib/features/studio/ui/DialogField.svelte';
 	import { m } from '#lib/paraglide/messages.js';
-	import { findSelectedCitation } from './citation-marks.ts';
 	import { getSimpleEditor } from './simple-editor.svelte.ts';
-	import { createSourceItem } from './source-form.ts';
-	import SourceFields from './SourceFields.svelte';
 
 	const FILTER_FROM = 8;
 

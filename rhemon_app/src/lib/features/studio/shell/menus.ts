@@ -209,6 +209,7 @@ export function createMenus(session: StudioSession, navigation: MenuNavigation):
 				entry('insert-image', m.studio_menu_image()),
 				entry('insert-rectangle', m.studio_menu_rectangle()),
 				entry('insert-ellipse', m.studio_menu_ellipse()),
+				entry('add-source'),
 				separator('insert-1'),
 				entry('panel-insert', m.studio_menu_all_building_blocks())
 			]

@@ -2,6 +2,7 @@
 <script lang="ts">
 	import { m } from '#lib/paraglide/messages.js';
 	import Bold from '@lucide/svelte/icons/bold';
+	import BookMarked from '@lucide/svelte/icons/book-marked';
 	import Code from '@lucide/svelte/icons/code';
 	import Italic from '@lucide/svelte/icons/italic';
 	import Link from '@lucide/svelte/icons/link';
@@ -14,8 +15,10 @@
 	import type { Attachment } from 'svelte/attachments';
 	import InlineFormulaEditor from '../formulas/InlineFormulaEditor.svelte';
 	import type { MathDraft } from '../formulas/math-draft.ts';
+	import { getStudioSession } from '../session/studio-session.svelte.ts';
 	import IconButton from '../ui/IconButton.svelte';
 	import type { StudioIcon } from '../ui/icon.ts';
+	import { findSelectedCitation } from './citation-marks.ts';
 	import {
 		findLinkHref,
 		findListKind,
@@ -60,9 +63,12 @@
 
 	let { textEditor, apple, element = $bindable(), onfocusout }: Props = $props();
 
+	const session = getStudioSession();
+
 	let linkInvalid = $state(false);
 
 	const editorState = $derived(textEditor.state);
+	const citing = $derived(findSelectedCitation(editorState) !== undefined);
 	const mathAnchor = $derived(
 		textEditor.mathDraft && textEditor.view.coordsAtPos(editorState.selection.from)
 	);
@@ -152,6 +158,16 @@
 			pressed={textEditor.mathDraft !== undefined}
 			active={textEditor.mathDraft !== undefined}
 			onclick={() => textEditor.requestMath()}
+		/>
+		<IconButton
+			label={citing ? m.simple_citation_edit_title() : m.studio_command_insert_citation()}
+			icon={BookMarked}
+			size="sm"
+			shortcut={session.commands.shortcut('insert-citation')}
+			placement="top"
+			pressed={citing}
+			active={citing}
+			onclick={() => session.sources.openCitation()}
 		/>
 		{#if textEditor.kind === 'text'}
 			<span class="divider" aria-hidden="true"></span>

@@ -29,6 +29,7 @@
 		container: HTMLElement;
 		revision?: unknown;
 		isPanning?: () => boolean;
+		isTextHeld?: () => boolean;
 		onleave: () => void;
 	}
 
@@ -42,7 +43,14 @@
 	const FOCUS_SCOPE = `[data-table-editor], [data-text-format-bar], ${CELL_EDITOR}`;
 	const PRIMARY_BUTTON = 0;
 
-	let { table, container, revision, isPanning = () => false, onleave }: Props = $props();
+	let {
+		table,
+		container,
+		revision,
+		isPanning = () => false,
+		isTextHeld = () => false,
+		onleave
+	}: Props = $props();
 
 	let surface: HTMLDivElement | undefined = $state();
 	let geometry = $state.raw<TableGeometry | undefined>();
@@ -249,6 +257,7 @@
 			target instanceof Element && target.closest(FOCUS_SCOPE) !== null;
 		if (isInside(event.relatedTarget)) return;
 		queueMicrotask(() => {
+			if (isTextHeld()) return;
 			if (document.hasFocus() && !isInside(document.activeElement)) table.text.finish();
 		});
 	}

@@ -48,6 +48,7 @@ import { CanvasUploads } from '../media/canvas-uploads.svelte.ts';
 import { findFigureSpot, insertFigure, type InsertionSpot } from '../media/figures.ts';
 import { ProfilePage } from '../profile/profile-page.svelte.ts';
 import { StudioMedia } from '../media/studio-media.svelte.ts';
+import { StudioSources } from '../sources/studio-sources.svelte.ts';
 import type { CopiedStyle } from '../style/style-clipboard.ts';
 import { createSessionTableEditor } from '../table/session-table-editor.ts';
 import { replaceCellContent } from '../table/table-cells.ts';
@@ -198,6 +199,7 @@ export class StudioSession {
 	readonly commands: CommandRegistry;
 	readonly media: StudioMedia;
 	readonly formulas = new StudioFormulas();
+	readonly sources = new StudioSources(this);
 	readonly canvasUploads: CanvasUploads;
 	readonly listDrafts: DraftApi['list'];
 	readonly apple = isApplePlatform();
@@ -646,6 +648,10 @@ export class StudioSession {
 		this.setTool('select');
 		editor.selection.replace([id]);
 		crop.start(id);
+	}
+
+	get activeTextEditor(): TextEditor | undefined {
+		return this.editor.textEdit ? this.#textEditor : undefined;
 	}
 
 	attachTextEditor(textEditor: TextEditor | undefined) {

@@ -17,6 +17,7 @@ import {
 import { EditorView } from 'prosemirror-view';
 import type { FactPart } from '#lib/features/documents/facts.ts';
 import type { FactEntry, Inline, TextBlock } from '#lib/features/documents/types.ts';
+import { findSelectedCitation } from './citation-marks.ts';
 import {
 	continueAfterQuotePart,
 	exitEmptyListItem,
@@ -81,6 +82,7 @@ export interface TextEditorOptions {
 	onFinish: () => void;
 	keys?: Readonly<Record<string, Command>>;
 	onPaste?: (data: DataTransfer) => boolean;
+	onEditCitation?: () => void;
 }
 
 const MARK_SHORTCUTS: Readonly<Record<string, SimpleMarkName>> = {
@@ -142,6 +144,12 @@ export class TextEditor {
 			this.requestMath();
 			return true;
 		};
+		const editSelectedCitation: Command = (state) => {
+			const { onEditCitation } = options;
+			if (!onEditCitation || !findSelectedCitation(state)) return false;
+			onEditCitation();
+			return true;
+		};
 		const structureKeys: Record<string, Command> =
 			target.kind === 'text'
 				? {
@@ -169,7 +177,10 @@ export class TextEditor {
 					}
 				}),
 				history(),
-				keymap({ Enter: editSelectedMath, 'Alt-=': requestMath }),
+				keymap({
+					Enter: chainCommands(editSelectedMath, editSelectedCitation),
+					'Alt-=': requestMath
+				}),
 				keymap({ ...options.keys }),
 				keymap({
 					'Mod-z': undo,

@@ -20,7 +20,10 @@ function createSessionCellText(session: StudioSession, id: NodeId): CellTextHost
 		},
 		finish: () => session.finishTextEdit(),
 		open: (request, mount, returnFocus, options) =>
-			openTextEditor(session, request, mount, returnFocus, options),
+			openTextEditor(session, request, mount, returnFocus, {
+				...options,
+				onEditCitation: () => session.sources.openCitation()
+			}),
 		listIdentities: () => session.listDocumentIdentities()
 	};
 }

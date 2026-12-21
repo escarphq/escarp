@@ -33,7 +33,9 @@
 
 	onMount(() => {
 		if (!mount) return;
-		const created = openTextEditor(session, request, mount, returnFocus);
+		const created = openTextEditor(session, request, mount, returnFocus, {
+			onEditCitation: () => session.sources.openCitation()
+		});
 		textEditor = created;
 		if (!created) session.finishTextEdit();
 		return () => {

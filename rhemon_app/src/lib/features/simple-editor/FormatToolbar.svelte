@@ -4,12 +4,12 @@
 	import Ellipsis from '@lucide/svelte/icons/ellipsis';
 	import Link from '@lucide/svelte/icons/link';
 	import Plus from '@lucide/svelte/icons/plus';
+	import { findSelectedCitation } from '#lib/features/studio/text/citation-marks.ts';
 	import { findLinkHref, findListKind, isMarkActive } from '#lib/features/studio/text/commands.ts';
 	import IconButton from '#lib/features/studio/ui/IconButton.svelte';
 	import { m } from '#lib/paraglide/messages.js';
 	import type { ActionMenuEntry } from './action-menu.ts';
 	import ActionMenu from './ActionMenu.svelte';
-	import { findSelectedCitation } from './citation-marks.ts';
 	import { INSERTABLE_BLOCKS } from './insertable.ts';
 	import { getSimpleEditor } from './simple-editor.svelte.ts';
 	import {
