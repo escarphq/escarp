@@ -2,13 +2,15 @@
 
 import { render } from 'svelte/server';
 import { describe, expect, it } from 'vitest';
+import { readRenderedMarkup } from '#lib/testing/rendered-text.ts';
 import { readCommentBody, type CommentBlock } from './body.ts';
 import CommentBody from './CommentBody.svelte';
 
 function renderBlocks(blocks: readonly CommentBlock[]): string {
-	return render(CommentBody, { props: { blocks } })
-		.body.replace(/<!--.*?-->/g, '')
-		.replace(/ class="svelte-[^"]*"/g, '');
+	return readRenderedMarkup(render(CommentBody, { props: { blocks } }).body).replace(
+		/ class="svelte-[^"]*"/g,
+		''
+	);
 }
 
 describe('CommentBody', () => {

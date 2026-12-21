@@ -3,6 +3,7 @@
 import { render } from 'svelte/server';
 import { describe, expect, it } from 'vitest';
 import DiscussionHost from '#lib/testing/DiscussionHost.svelte';
+import { readRenderedMarkup } from '#lib/testing/rendered-text.ts';
 import type { Comment, DiscussionPage, Thread } from './api.ts';
 
 const ADDRESS = { language: 'en', slug: 'granite' };
@@ -36,9 +37,10 @@ function thread(root: Comment, replies: Comment[] = [], overrides: Partial<Threa
 
 function renderPage(threads: Thread[], nextCursor: string | null = null, isFirstPage = true) {
 	const page: DiscussionPage = { articleId: null, threads, nextCursor };
-	return render(DiscussionHost, {
+	const { body } = render(DiscussionHost, {
 		props: { page, address: ADDRESS, reference: 'en:granite', origin: ORIGIN, isFirstPage }
-	}).body.replace(/<!--.*?-->/g, '');
+	});
+	return readRenderedMarkup(body);
 }
 
 describe('discussion rendering on the server', () => {
