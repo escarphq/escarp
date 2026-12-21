@@ -3,10 +3,9 @@
 use axum::{
     Json, Router,
     extract::{
-        DefaultBodyLimit, FromRequest, Path, Query, Request, State,
+        FromRequest, Path, Query, Request, State,
         rejection::{PathRejection, QueryRejection},
     },
-    handler::Handler,
     http::{
         HeaderMap, HeaderValue, StatusCode,
         header::{CACHE_CONTROL, LOCATION},
@@ -34,28 +33,28 @@ use super::{
     translations,
 };
 use crate::{
-    accounts::CsrfProtectedSession,
+    accounts::{CsrfProtectedSession, IdentityId},
     caching::{respond_with_public_json, respond_with_revalidated_json},
     content_language::{ContentLanguage, parse_language_filter, parse_requested_language},
     error::ApiError,
+    request_bodies::ReceivedBody,
     state::AppState,
 };
 
-pub(crate) const MAX_WRITE_REQUEST_BYTES: usize = 8 * 1024 * 1024;
+const MAX_WRITE_REQUEST_BYTES: usize = 8 * 1024 * 1024;
 const NO_STORE: HeaderValue = HeaderValue::from_static("no-store");
 
 pub(crate) fn routes() -> Router<AppState> {
-    let write_limit = DefaultBodyLimit::max(MAX_WRITE_REQUEST_BYTES);
     Router::new()
         .route(
             "/api/v1/articles",
-            get(list_published_articles).post(create_article_from_request.layer(write_limit)),
+            get(list_published_articles).post(create_article_from_request),
         )
         .route("/api/v1/articles/random", get(get_random_article))
         .route("/api/v1/articles/{article}", get(get_article))
         .route(
             "/api/v1/articles/{article}/revisions",
-            get(list_article_revisions).post(publish_article_revision.layer(write_limit)),
+            get(list_article_revisions).post(publish_article_revision),
         )
         .route(
             "/api/v1/articles/{article}/revisions/{revision}",
@@ -277,9 +276,10 @@ async fn create_article_from_request(
         &state.articles.limits,
     )
     .await?;
+    let expected = "slug, language, summary and document";
+    let body = receive_write_body(&state, request, session.user_id, expected).await?;
     let _document_write = state.articles.begin_document_write()?;
-    let request: CreateArticleRequest =
-        read_write_request(request, &state, "slug, language, summary and document").await?;
+    let request: CreateArticleRequest = body.parse_json(expected)?;
     if request.translation_source_revision_id.is_some() {
         return Err(ApiError::invalid_request(
             "invalid_request_body",
@@ -331,9 +331,10 @@ async fn publish_article_revision(
         &state.articles.limits,
     )
     .await?;
+    let expected = "base_revision_id, summary and document";
+    let body = receive_write_body(&state, request, session.user_id, expected).await?;
     let _document_write = state.articles.begin_document_write()?;
-    let request: PublishRevisionRequest =
-        read_write_request(request, &state, "base_revision_id, summary and document").await?;
+    let request: PublishRevisionRequest = body.parse_json(expected)?;
     if request.language.is_some() {
         return Err(ApiError::invalid_request(
             "invalid_request_body",
@@ -407,6 +408,19 @@ async fn restore_article_revision(
     );
 
     respond_published(&state, published.article_id, published.revision_id).await
+}
+
+pub(crate) async fn receive_write_body<'a>(
+    state: &'a AppState,
+    request: Request,
+    account: IdentityId,
+    expected: &str,
+) -> Result<ReceivedBody<'a>, ApiError> {
+    state
+        .request_bodies
+        .receive(request, account, MAX_WRITE_REQUEST_BYTES)
+        .await
+        .map_err(|error| error.reject(expected))
 }
 
 pub(super) async fn read_write_request<T: DeserializeOwned>(

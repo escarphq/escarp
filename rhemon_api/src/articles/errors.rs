@@ -14,16 +14,14 @@ use super::{
 use crate::{
     error::{ApiError, ErrorDetails},
     media::{MediaId, reject_unavailable_media, reject_unready_media, reject_unreleased_media},
+    request_bodies::reject_invalid_body,
 };
 
 pub(crate) fn reject_request_body(rejection: &JsonRejection, expected: &str) -> ApiError {
     if rejection.status() == StatusCode::PAYLOAD_TOO_LARGE {
         return ApiError::PayloadTooLarge;
     }
-    ApiError::invalid_request(
-        "invalid_request_body",
-        format!("request body must be a JSON object with {expected}"),
-    )
+    reject_invalid_body(expected)
 }
 
 pub(crate) fn reject_document(error: &DocumentError) -> ApiError {

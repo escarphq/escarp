@@ -23,7 +23,7 @@ pub use addresses::{
 };
 pub(crate) use errors::{reject_document, reject_request_body};
 pub(crate) use handlers::{
-    MAX_WRITE_REQUEST_BYTES, respond_published, respond_replayed_publication, routes,
+    receive_write_body, respond_published, respond_replayed_publication, routes,
 };
 pub use language_address_history::{
     LanguageAddressChange, LanguageAddressChangeId, LanguageAddressChangePage,

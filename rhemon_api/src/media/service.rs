@@ -6,6 +6,7 @@ use rhemon_core::document::{Document, NodeKind};
 use serde_json::json;
 use sha2::{Digest, Sha256};
 use sqlx::{PgConnection, PgPool};
+use tower_http::timeout::TimeoutError;
 use uuid::Uuid;
 
 use super::{
@@ -215,7 +216,13 @@ async fn receive_upload(
     let mut hasher = Sha256::new();
     let mut checked_signature = false;
     while let Some(frame) = body.frame().await {
-        let frame = frame.map_err(|_| UploadMediaError::InterruptedBody)?;
+        let frame = frame.map_err(|error| {
+            if error.into_inner().is::<TimeoutError>() {
+                UploadMediaError::TimedOut
+            } else {
+                UploadMediaError::InterruptedBody
+            }
+        })?;
         let Ok(chunk) = frame.into_data() else {
             continue;
         };

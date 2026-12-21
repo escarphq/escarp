@@ -3,10 +3,9 @@
 use axum::{
     Json, Router,
     extract::{
-        DefaultBodyLimit, FromRequest, Path, Query, Request, State,
+        FromRequest, Path, Query, Request, State,
         rejection::{PathRejection, QueryRejection},
     },
-    handler::Handler,
     http::{HeaderValue, StatusCode, header::CACHE_CONTROL, header::LOCATION},
     middleware,
     response::{IntoResponse, Response},
@@ -29,8 +28,8 @@ use crate::{
         respond_with_own_document,
     },
     articles::{
-        ArticleId, ArticleSlug, MAX_WRITE_REQUEST_BYTES, Publication, RevisionId, RevisionSummary,
-        check_publishing_allowance, reject_request_body, respond_published,
+        ArticleId, ArticleSlug, Publication, RevisionId, RevisionSummary,
+        check_publishing_allowance, receive_write_body, reject_request_body, respond_published,
         respond_replayed_publication,
     },
     content_language::{ContentLanguage, parse_requested_language},
@@ -41,16 +40,15 @@ use crate::{
 const NO_STORE: HeaderValue = HeaderValue::from_static("no-store");
 
 pub(crate) fn routes() -> Router<AppState> {
-    let write_limit = DefaultBodyLimit::max(MAX_WRITE_REQUEST_BYTES);
     Router::new()
         .route(
             "/api/v1/drafts",
-            get(list_own_drafts).post(create_draft_from_request.layer(write_limit)),
+            get(list_own_drafts).post(create_draft_from_request),
         )
         .route(
             "/api/v1/drafts/{draft}",
             get(get_draft)
-                .put(save_draft_from_request.layer(write_limit))
+                .put(save_draft_from_request)
                 .delete(delete_draft_from_request),
         )
         .route(
@@ -246,14 +244,11 @@ async fn create_draft_from_request(
     request: Request,
 ) -> Result<Response, ApiError> {
     record_draft_write(&state, session.user_id)?;
+    let expected = "kind, article_id, base_revision_id, slug, language, \
+                    translation_source_revision_id and document";
+    let body = receive_write_body(&state, request, session.user_id, expected).await?;
     let _document_work = state.drafts.begin_document_work()?;
-    let request: CreateDraftRequest = read_json(
-        request,
-        &state,
-        "kind, article_id, base_revision_id, slug, language, translation_source_revision_id \
-         and document",
-    )
-    .await?;
+    let request: CreateDraftRequest = body.parse_json(expected)?;
     let target = parse_target(&request)?;
 
     let saved = create_draft(
@@ -284,13 +279,10 @@ async fn save_draft_from_request(
 ) -> Result<Response, ApiError> {
     let draft = parse_draft_path(path)?;
     record_draft_write(&state, session.user_id)?;
+    let expected = "version, document, base_revision_id, slug and language";
+    let body = receive_write_body(&state, request, session.user_id, expected).await?;
     let _document_work = state.drafts.begin_document_work()?;
-    let request: SaveDraftRequest = read_json(
-        request,
-        &state,
-        "version, document, base_revision_id, slug and language",
-    )
-    .await?;
+    let request: SaveDraftRequest = body.parse_json(expected)?;
     let version = parse_version(request.version)?;
     let changes = DraftChanges {
         base_revision_id: request.base_revision_id,

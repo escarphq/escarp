@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 
-use std::{io, net::SocketAddr, process::ExitCode, sync::Arc};
+use std::{io, process::ExitCode, sync::Arc};
 
 use rhemon_api::{
     accounts, app,
@@ -15,6 +15,7 @@ use rhemon_api::{
     mail::{Mailer, MailerSetupError},
     media::{self, MediaState, MediaStorage, StorageSetupError},
     permissions::{GrantAdministratorError, grant_administrator},
+    server,
     state::AppState,
     telemetry,
 };
@@ -104,8 +105,6 @@ enum StartupError {
     RebuildSearchIndex(#[source] SearchIndexingError),
     #[error("failed to bind listener: {0}")]
     Bind(#[source] io::Error),
-    #[error("server error: {0}")]
-    Serve(#[source] io::Error),
     #[error("failed to grant the administrator role: {0}")]
     GrantAdministrator(#[source] GrantAdministratorError),
 }
@@ -234,13 +233,7 @@ async fn run(config: Config) -> Result<(), StartupError> {
     .with_media(media_state)
     .with_search(search);
     let router = app::build_router(state);
-    let served = axum::serve(
-        listener,
-        router.into_make_service_with_connect_info::<SocketAddr>(),
-    )
-    .with_graceful_shutdown(shutdown_signal())
-    .await
-    .map_err(StartupError::Serve);
+    server::serve(listener, router, shutdown_signal()).await;
 
     cleanup.abort();
     password_reset_cleanup.abort();
@@ -250,7 +243,7 @@ async fn run(config: Config) -> Result<(), StartupError> {
     draft_cleanup.abort();
     search_indexing.abort();
     db.close().await;
-    served
+    Ok(())
 }
 
 async fn shutdown_signal() {

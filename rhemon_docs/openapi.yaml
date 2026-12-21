@@ -1109,6 +1109,8 @@ paths:
           $ref: "#/components/responses/Unauthenticated"
         "403":
           $ref: "#/components/responses/CsrfTokenInvalid"
+        "408":
+          $ref: "#/components/responses/RequestBodyTimeout"
         "409":
           description: >
             The slug is the current or an earlier slug of another article in
@@ -1344,6 +1346,8 @@ paths:
           $ref: "#/components/responses/CsrfTokenInvalid"
         "404":
           $ref: "#/components/responses/NotFound"
+        "408":
+          $ref: "#/components/responses/RequestBodyTimeout"
         "409":
           description: >
             The base revision is not the current revision
@@ -2281,6 +2285,8 @@ paths:
           $ref: "#/components/responses/Unauthenticated"
         "403":
           $ref: "#/components/responses/CsrfTokenInvalid"
+        "408":
+          $ref: "#/components/responses/RequestBodyTimeout"
         "409":
           description: >
             The account already has a draft of this article or profile (`draft_exists`,
@@ -2404,6 +2410,8 @@ paths:
           $ref: "#/components/responses/CsrfTokenInvalid"
         "404":
           $ref: "#/components/responses/NotFound"
+        "408":
+          $ref: "#/components/responses/RequestBodyTimeout"
         "409":
           description: >
             The draft has a newer version (`draft_conflict`, with
@@ -5541,8 +5549,10 @@ components:
     ArticleWriteLimited:
       description: >
         The account has reached its limit of new articles or revisions, or its
-        quota of stored revision bytes, within the configured window. Code:
-        `rate_limited`.
+        quota of stored revision bytes, within the configured window
+        (`rate_limited`), or is already sending two request bodies to the
+        article and draft write endpoints at once
+        (`too_many_concurrent_requests`, retry after `Retry-After`).
       headers:
         Retry-After:
           $ref: "#/components/headers/RetryAfter"
@@ -5553,7 +5563,8 @@ components:
     DocumentWritesBusy:
       description: >
         The server is processing as many article documents as it allows at
-        once. Code: `service_busy`.
+        once, or is receiving as many request bodies as its memory allows.
+        Code: `service_busy`.
       headers:
         Retry-After:
           $ref: "#/components/headers/RetryAfter"
@@ -5564,7 +5575,9 @@ components:
     DraftWriteLimited:
       description: >
         The account has created, saved or deleted too many drafts within the
-        configured window. Code: `rate_limited`.
+        configured window (`rate_limited`), or is already sending two request
+        bodies to the article and draft write endpoints at once
+        (`too_many_concurrent_requests`, retry after `Retry-After`).
       headers:
         Retry-After:
           $ref: "#/components/headers/RetryAfter"
@@ -5576,8 +5589,9 @@ components:
             $ref: "#/components/schemas/Error"
     DraftDocumentsBusy:
       description: >
-        The server is processing as many draft documents as it allows at once.
-        Code: `service_busy`.
+        The server is processing as many draft documents as it allows at once,
+        or is receiving as many request bodies as its memory allows. Code:
+        `service_busy`.
       headers:
         Retry-After:
           $ref: "#/components/headers/RetryAfter"
@@ -5772,6 +5786,15 @@ components:
     PayloadTooLarge:
       description: >
         The request body exceeds 8 MiB. Code: `request_body_too_large`.
+      content:
+        application/json:
+          schema:
+            $ref: "#/components/schemas/Error"
+    RequestBodyTimeout:
+      description: >
+        The request body did not arrive in time: it paused for 10 seconds, or
+        after a grace period of 10 seconds it fell below an average of 64 KiB
+        per second. Code: `request_timeout`.
       content:
         application/json:
           schema:
