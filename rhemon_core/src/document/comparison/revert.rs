@@ -338,8 +338,16 @@ impl<'a> Reversal<'a> {
                 _ => None,
             })
             .collect();
+        let connected = self.find_connected_nodes(&removals);
         for id in self.comparison.to.order.iter().rev() {
             if !removals.contains(id) {
+                continue;
+            }
+            if connected.contains(id) {
+                self.reject(
+                    ChangeId::node(*id, Aspect::Node),
+                    ConflictReason::DependentChange,
+                );
                 continue;
             }
             let Some(child) = self.result.children_of(*id).first() else {
@@ -353,6 +361,15 @@ impl<'a> Reversal<'a> {
             };
             self.reject(ChangeId::node(*id, Aspect::Node), reason);
         }
+    }
+
+    fn find_connected_nodes(&self, removals: &HashSet<Id>) -> HashSet<Id> {
+        self.result
+            .nodes
+            .iter()
+            .filter(|(id, _)| !removals.contains(id))
+            .flat_map(|(_, fields)| connector_ends(fields))
+            .collect()
     }
 
     fn drop_children_of_leaves(&mut self, selected: &[Difference]) {
@@ -503,6 +520,16 @@ fn adds_redaction(from: &Fields, head: Option<&Fields>) -> bool {
     returning
         .iter()
         .any(|(placeholder, count)| present.get(placeholder).copied().unwrap_or(0) < *count)
+}
+
+fn connector_ends(fields: &Fields) -> Vec<Id> {
+    if node_type(fields) != "connector" {
+        return Vec::new();
+    }
+    ["from", "to"]
+        .into_iter()
+        .filter_map(|end| fields.get(end)?.get("node")?.as_str()?.parse().ok())
+        .collect()
 }
 
 fn is_redacted(fields: &Fields) -> bool {

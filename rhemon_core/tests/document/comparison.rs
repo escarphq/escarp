@@ -818,3 +818,26 @@ fn brings_back_removed_elements_with_their_design() {
     }
     assert_eq!(reverted(&to, &from, &to, None), canonical(&from));
 }
+
+#[test]
+fn keeps_an_element_that_a_later_connector_links() {
+    let from = article_with_wide_layout();
+    let mut to = from.clone();
+    let added = add_text(&mut to, ARTICLE, 1, 300);
+    to["nodes"][&added]["frames"] =
+        json!({ "wide": { "x": 40, "y": 900, "width": 600, "height": 80, "z": 9 } });
+    let connector = json!({
+        "type": "connector",
+        "from": { "node": added },
+        "to": { "node": FACTS },
+        "stroke": { "color": "#112233", "width": 2 }
+    });
+    let head = with_element(to.clone(), &id(400), connector);
+
+    let revert = revert(&head, &from, &to, Some(&[change(&added, "node")]));
+
+    assert_eq!(
+        conflicts(&revert),
+        [(change(&added, "node"), ConflictReason::DependentChange)]
+    );
+}
