@@ -239,7 +239,7 @@ describe('keeping connectors intact', () => {
 		expect(editor.document.nodes.group.children).toContain('link');
 		editor.store.commit({
 			label: 'Ungroup',
-			operations: ungroupNodes(editor.document, ['group'])
+			operations: ungroupNodes(editor.document, ['group'], () => 'backdrop')
 		});
 		expect(editor.connectors.get('link')?.points).toEqual(drawn.points);
 		expect(editor.stackingOrder).toEqual(['backdrop', 'link', 'a', 'b', 'c']);
@@ -265,7 +265,10 @@ describe('keeping connectors intact', () => {
 			}
 		};
 		const dissolved = new CanvasEditor(document);
-		dissolved.store.commit({ label: 'Ungroup', operations: ungroupNodes(document, ['group']) });
+		dissolved.store.commit({
+			label: 'Ungroup',
+			operations: ungroupNodes(document, ['group'], () => 'backdrop')
+		});
 		expect(dissolved.document.nodes).toHaveProperty('inner');
 		expect(dissolved.document.nodes).not.toHaveProperty('outer');
 		expect(dissolved.connectors.get('inner')).toBeDefined();

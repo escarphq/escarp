@@ -193,7 +193,7 @@ export function ungroupSelection(editor: CanvasEditor) {
 	if (describeUngroupSelectionBlocker(editor) !== undefined) return;
 	const groups = editor.selectedIds.filter((id) => editor.document.nodes[id]?.type === 'group');
 	const children = groups.flatMap((id) => editor.tree.children.get(id) ?? []);
-	const operations = ungroupNodes(editor.document, groups);
+	const operations = ungroupNodes(editor.document, groups, generateUuidV7);
 	if (editor.store.commit({ label: m.studio_command_ungroup(), operations }))
 		editor.selection.replace(children);
 }

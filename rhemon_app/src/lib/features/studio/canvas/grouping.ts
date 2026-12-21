@@ -68,6 +68,7 @@ const UNGROUPABLE_TYPES: ReadonlySet<string> = new Set([
 export const MAX_GROUP_WIDTH = 4000;
 export const MAX_GROUP_HEIGHT = 100_000;
 const FALLBACK_GROUP_SIZE = { width: 400, height: 240 };
+const TRANSPARENT_FILL = '#00000000';
 
 interface Structure {
 	document: ArticleDocument;
@@ -290,7 +291,24 @@ function releaseFrame(
 	};
 }
 
-function ungroupNode(document: ArticleDocument, groupId: NodeId): Operation[] {
+function createBackdrop({ style }: GroupNode): DocumentNode | undefined {
+	if (!style || Object.keys(style).length === 0) return undefined;
+	const { background, ...box } = style;
+	const { color, ...paint } = background ?? {};
+	const backdropStyle = Object.keys(paint).length > 0 ? { ...box, background: paint } : box;
+	return {
+		type: 'shape',
+		shape: 'rectangle',
+		fill: color ?? TRANSPARENT_FILL,
+		...(Object.keys(backdropStyle).length > 0 ? { style: backdropStyle } : {})
+	};
+}
+
+function ungroupNode(
+	document: ArticleDocument,
+	groupId: NodeId,
+	createId: () => NodeId
+): Operation[] {
 	const structure = readStructure(document);
 	const group = document.nodes[groupId] as GroupNode;
 	const parentId = structure.parents.get(groupId);
@@ -300,6 +318,9 @@ function ungroupNode(document: ArticleDocument, groupId: NodeId): Operation[] {
 	const elements = listGroupable(document, children);
 	const index = (structure.tree.children.get(parentId) ?? []).indexOf(groupId);
 	const layouts = listOwnFreeLayouts(structure, containerId);
+	const backdrop = layouts.length > 0 ? createBackdrop(group) : undefined;
+	const backdropId = backdrop ? createId() : undefined;
+	const backdropFrames: Frames = {};
 	const frameOperations: Operation[] = [];
 	const released = new Set(layouts.map((layout) => layout.source));
 	for (const child of children) {
@@ -319,9 +340,13 @@ function ungroupNode(document: ArticleDocument, groupId: NodeId): Operation[] {
 			: [];
 		const childOrder = [...inner, ...children.filter((child) => !inner.includes(child))];
 		const order = listStackingOrder(document, structure.tree, layout, members).flatMap((id) =>
-			id === groupId ? childOrder : [id]
+			id === groupId ? [...(backdropId ? [backdropId] : []), ...childOrder] : [id]
 		);
 		order.forEach((id, z) => {
+			if (id === backdropId) {
+				backdropFrames[layout.source] = canonicalizeFrame({ ...groupFrame, z });
+				return;
+			}
 			if (isConnector(document.nodes[id])) {
 				frameOperations.push(setConnectorLayer(id, z));
 				return;
@@ -341,20 +366,29 @@ function ungroupNode(document: ArticleDocument, groupId: NodeId): Operation[] {
 			frameOperations.push(setFrame(id, layout.source, canonicalizeFrame({ ...frame, z })));
 		});
 	}
-	const moves = children.map((child, offset) => moveNode(child, parentId, index + offset));
+	const inserted =
+		backdrop && backdropId
+			? [insertNode(parentId, index, backdropId, { ...backdrop, frames: backdropFrames })]
+			: [];
+	const start = index + inserted.length;
+	const moves = children.map((child, offset) => moveNode(child, parentId, start + offset));
 	const { document: emptied } = applyTransaction(document, {
 		label: m.studio_command_ungroup(),
-		operations: moves
+		operations: [...inserted, ...moves]
 	});
-	return [...moves, ...frameOperations, ...deleteNodes(emptied, [groupId])];
+	return [...inserted, ...moves, ...frameOperations, ...deleteNodes(emptied, [groupId])];
 }
 
-export function ungroupNodes(document: ArticleDocument, ids: readonly NodeId[]): Operation[] {
+export function ungroupNodes(
+	document: ArticleDocument,
+	ids: readonly NodeId[],
+	createId: () => NodeId
+): Operation[] {
 	const operations: Operation[] = [];
 	let current = document;
 	for (const id of ids) {
 		if (current.nodes[id]?.type !== 'group') continue;
-		const step = ungroupNode(current, id);
+		const step = ungroupNode(current, id, createId);
 		operations.push(...step);
 		current = applyTransaction(current, {
 			label: m.studio_command_ungroup(),

@@ -4,7 +4,13 @@ import { describe, expect, it } from 'vitest';
 import { BREAKPOINTS, mapLayoutContainers, readLayouts } from '#lib/features/documents/layout.ts';
 import { applyTransaction, type Operation } from '#lib/features/documents/operations.ts';
 import { buildDocumentTree } from '#lib/features/documents/tree.ts';
-import type { ArticleDocument, Frames, GroupNode } from '#lib/features/documents/types.ts';
+import type {
+	ArticleDocument,
+	Frame,
+	Frames,
+	GroupNode,
+	NodeId
+} from '#lib/features/documents/types.ts';
 import {
 	describeGroupBlocker,
 	describeLayoutModeBlocker,
@@ -170,7 +176,10 @@ describe('ungroupNodes', () => {
 			document,
 			groupNodes(document, ['intro', 'backdrop'], 'group')
 		);
-		const { document: released } = apply(grouped, ungroupNodes(grouped, ['group']));
+		const { document: released } = apply(
+			grouped,
+			ungroupNodes(grouped, ['group'], () => 'backdrop-copy')
+		);
 
 		expect(released.nodes.article.children).toEqual(document.nodes.article.children);
 		expect(released.nodes.group).toBeUndefined();
@@ -197,7 +206,10 @@ describe('ungroupNodes', () => {
 				}
 			}
 		};
-		const { document: released } = apply(scaled, ungroupNodes(scaled, ['group']));
+		const { document: released } = apply(
+			scaled,
+			ungroupNodes(scaled, ['group'], () => 'backdrop-copy')
+		);
 
 		expect((released.nodes.badge.frames as Frames).wide).toEqual({
 			x: 900,
@@ -215,7 +227,10 @@ describe('ungroupNodes', () => {
 			document,
 			groupNodesWithAutoLayout(document, ['intro', 'badge'], 'group', 'column')
 		);
-		const { document: released } = apply(grouped, ungroupNodes(grouped, ['group']));
+		const { document: released } = apply(
+			grouped,
+			ungroupNodes(grouped, ['group'], () => 'backdrop-copy')
+		);
 
 		expect(listFrameViolations(released)).toEqual([]);
 		expect((released.nodes.intro.frames as Frames).wide).toMatchObject({ x: 100, y: 200 });
@@ -231,6 +246,54 @@ describe('ungroupNodes', () => {
 		};
 
 		expect(describeUngroupBlocker(styled, ['group'])).toBeUndefined();
+	});
+
+	it('keeps the design of a group as a shape behind its elements', () => {
+		const document = createDocument();
+		const { document: grouped } = apply(document, groupNodes(document, ['intro'], 'group'));
+		const shadows = [{ x: 0, y: 4, blur: 8, spread: 0, color: '#00000040' }];
+		const style = {
+			background: { color: '#ffeedd', gradient: { type: 'linear', angle: 90, stops: [] } },
+			border: { width: 2, color: '#112233' },
+			radius: 8,
+			shadows
+		};
+		const group = { ...grouped.nodes.group, style } as GroupNode;
+		const styled = { ...grouped, nodes: { ...grouped.nodes, group } };
+		const { document: released } = apply(
+			styled,
+			ungroupNodes(styled, ['group'], () => 'kept')
+		);
+
+		const kept = released.nodes.kept;
+		const groupFrame = (group.frames as Frames).wide;
+		const introFrame = (released.nodes.intro.frames as Frames).wide as Frame;
+		expect(kept).toMatchObject({
+			type: 'shape',
+			shape: 'rectangle',
+			fill: '#ffeedd',
+			style: {
+				background: { gradient: style.background.gradient },
+				border: style.border,
+				radius: 8,
+				shadows
+			}
+		});
+		expect((kept.frames as Frames).wide).toMatchObject({ ...groupFrame, z: introFrame.z - 1 });
+		const order = released.nodes.article.children as NodeId[];
+		expect(order.indexOf('kept')).toBeLessThan(order.indexOf('intro'));
+		expect(listFrameViolations(released)).toEqual([]);
+	});
+
+	it('adds no shape for a group without design', () => {
+		const document = createDocument();
+		const { document: grouped } = apply(document, groupNodes(document, ['intro'], 'group'));
+		const { document: released } = apply(
+			grouped,
+			ungroupNodes(grouped, ['group'], () => 'kept')
+		);
+
+		expect(released.nodes.kept).toBeUndefined();
 	});
 
 	it('refuses groups with fields Studio does not know', () => {

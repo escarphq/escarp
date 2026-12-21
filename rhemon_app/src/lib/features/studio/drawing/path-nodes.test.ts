@@ -194,7 +194,7 @@ describe('path nodes', () => {
 		};
 		document.nodes.small = { ...line, width: 100, height: 40 };
 		document.nodes.large = { ...line, width: 600, height: 120 };
-		const operations = ungroupNodes(document, ['group']);
+		const operations = ungroupNodes(document, ['group'], () => 'backdrop');
 		const { nodes } = applyTransaction(document, { label: 'Ungroup', operations }).document;
 
 		expect((nodes.small as PathNode).frames).toMatchObject({
