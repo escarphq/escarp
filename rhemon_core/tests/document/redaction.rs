@@ -82,26 +82,26 @@ fn targets(ids: &[&str]) -> RedactionTargets {
     RedactionTargets::Elements(ids.iter().map(|id| id_of(id)).collect())
 }
 
-struct Outcome {
-    value: Value,
-    document: Document,
-    mapping: IdMapping,
-    plan: RedactionPlan,
+pub struct Outcome {
+    pub value: Value,
+    pub document: Document,
+    pub mapping: IdMapping,
+    pub plan: RedactionPlan,
 }
 
 impl Outcome {
-    fn fresh(&self, original: &str) -> String {
+    pub fn fresh(&self, original: &str) -> String {
         self.mapping
             .get(id_of(original))
             .map_or_else(|| original.to_owned(), |fresh| fresh.to_string())
     }
 
-    fn node(&self, retired: &str) -> &Value {
+    pub fn node(&self, retired: &str) -> &Value {
         &self.value["nodes"][self.fresh(retired)]
     }
 }
 
-fn redaction_of(source: Value, targets: &RedactionTargets) -> Result<Outcome, RedactError> {
+pub fn redaction_of(source: Value, targets: &RedactionTargets) -> Result<Outcome, RedactError> {
     let document = parse(source);
     let plan = RedactionPlan::new(&document, targets).unwrap();
     let mapping = IdMapping::fresh_for(plan.retired.iter().copied());
@@ -114,7 +114,7 @@ fn redaction_of(source: Value, targets: &RedactionTargets) -> Result<Outcome, Re
     })
 }
 
-fn redacted(source: Value, ids: &[&str]) -> Outcome {
+pub fn redacted(source: Value, ids: &[&str]) -> Outcome {
     redaction_of(source, &targets(ids)).unwrap()
 }
 
@@ -122,11 +122,11 @@ fn marker_node(frames: Value) -> Value {
     json!({ "type": "redacted", "frames": frames })
 }
 
-fn ids(values: &[&str]) -> BTreeSet<Id> {
+pub fn ids(values: &[&str]) -> BTreeSet<Id> {
     values.iter().map(|value| id_of(value)).collect()
 }
 
-fn assert_secret_gone(outcome: &Outcome, secret: &str) {
+pub fn assert_secret_gone(outcome: &Outcome, secret: &str) {
     assert!(!outcome.value.to_string().contains(secret));
 }
 

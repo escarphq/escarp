@@ -12,6 +12,7 @@ use super::{
         AUTO_LAYOUT_SPACING_RANGE, CANVAS_HEIGHT_RANGE, CANVAS_WIDTH_RANGE, FRAME_POSITION_RANGE,
         FRAME_ROTATION_RANGE, FRAME_Z_RANGE, GROUP_WIDTH_RANGE, MAX_FRAME_SIZE,
     },
+    number::{is_zero, serialize_number},
 };
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord, Hash, Serialize)]
@@ -370,19 +371,4 @@ fn invalid_layout(node: Id, message: &str) -> DocumentError {
 
 fn invalid_frame(node: Id, message: &str) -> DocumentError {
     DocumentError::new(ErrorCode::InvalidFrame, Some(node), message)
-}
-
-pub(super) fn serialize_number<S: Serializer>(
-    value: &f64,
-    serializer: S,
-) -> Result<S::Ok, S::Error> {
-    if value.fract() == 0.0 {
-        serializer.serialize_i64(*value as i64)
-    } else {
-        serializer.serialize_f64(*value)
-    }
-}
-
-fn is_zero(value: &f64) -> bool {
-    *value == 0.0
 }

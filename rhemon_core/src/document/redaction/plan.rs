@@ -21,11 +21,35 @@ pub struct RedactionPlan {
 
 impl RedactionPlan {
     pub fn new(document: &Document, targets: &RedactionTargets) -> Result<Self, RedactError> {
-        RetirementIndex::new(document).retire(&targets.resolve(document))
+        RetirementIndex::new(document)
+            .analyze(
+                &targets.resolve(document),
+                ImpliedSources::Include,
+                targets.root_style(),
+            )
+            .map(Self::from)
+    }
+}
+
+impl From<Analysis> for RedactionPlan {
+    fn from(analysis: Analysis) -> Self {
+        Self {
+            contains_target: analysis.contains_target,
+            retired: analysis.retired,
+            implied_sources: analysis.implied_sources,
+            media: analysis.media,
+        }
     }
 }
 
 impl RedactionTargets {
+    pub(super) fn root_style(&self) -> RootStyle {
+        match self {
+            Self::Elements(_) => RootStyle::Keep,
+            Self::Everything => RootStyle::Remove,
+        }
+    }
+
     pub(super) fn resolve(&self, document: &Document) -> BTreeSet<Id> {
         match self {
             Self::Elements(ids) => ids.clone(),
@@ -44,6 +68,12 @@ pub(super) enum ImpliedSources {
     Skip,
 }
 
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub(super) enum RootStyle {
+    Keep,
+    Remove,
+}
+
 #[derive(Debug, Default)]
 pub(super) struct Edits {
     pub(super) replaced_nodes: BTreeSet<Id>,
@@ -51,6 +81,8 @@ pub(super) struct Edits {
     pub(super) replaced_lists: BTreeSet<Id>,
     pub(super) replaced_citations: BTreeSet<Id>,
     pub(super) redacted_sources: BTreeSet<Id>,
+    pub(super) removed_connectors: BTreeSet<Id>,
+    pub(super) removes_root_style: bool,
 }
 
 pub(super) struct Analysis {

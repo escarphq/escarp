@@ -1,6 +1,8 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 
-use rhemon_core::document::{Document, ErrorCode};
+use rhemon_core::document::{
+    Document, DocumentError, DocumentKind, ErrorCode, ValidatedDocument, ValidationLevel,
+};
 use serde_json::{Value, json};
 
 pub const ARTICLE: &str = "00000000-0000-7000-8000-000000000001";
@@ -162,4 +164,44 @@ pub fn rejection(value: Value) -> ErrorCode {
 
 pub fn round_trip(value: Value) -> Value {
     serde_json::to_value(parse(value)).unwrap()
+}
+
+pub fn with_element(mut document: Value, id: &str, node: Value) -> Value {
+    document["nodes"][id] = node;
+    document["nodes"][ARTICLE]["children"]
+        .as_array_mut()
+        .unwrap()
+        .push(json!(id));
+    document
+}
+
+pub fn text_of(value: &str) -> Value {
+    json!([{ "type": "text", "text": value }])
+}
+
+fn parse_draft(value: Value) -> Result<ValidatedDocument, DocumentError> {
+    Document::from_value_with(value, DocumentKind::Article, ValidationLevel::Draft)
+}
+
+pub fn assert_rejected(document: Value, code: ErrorCode) {
+    assert_eq!(rejection(document.clone()), code);
+    assert_eq!(parse_draft(document).unwrap_err().code(), code);
+}
+
+pub fn assert_deferred(document: Value, code: ErrorCode, location: &str) {
+    assert_eq!(rejection(document.clone()), code);
+    let diagnostics = parse_draft(document).unwrap().diagnostics;
+    assert_eq!(diagnostics.len(), 1);
+    assert_eq!(diagnostics[0].code, code);
+    assert_eq!(diagnostics[0].location.unwrap().to_string(), location);
+}
+
+pub fn assert_unknown_content_needs_base(document: Value, base: Value) {
+    assert_eq!(round_trip(document.clone()), document);
+    let extended = parse(document);
+    let error = extended
+        .check_unknown_content(Some(&parse(base)))
+        .unwrap_err();
+    assert_eq!(error.code(), ErrorCode::UnknownContent);
+    extended.check_unknown_content(Some(&extended)).unwrap();
 }

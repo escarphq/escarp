@@ -15,14 +15,14 @@ const OWN_EDIT: &str = "an edit of the draft owner";
 const NEW_PARAGRAPH: &str = "00000000-0000-7000-8000-000000000a01";
 const NEW_BLOCK: &str = "00000000-0000-7000-8000-000000000a02";
 
-struct Setup {
-    retired: BTreeSet<Id>,
-    mapping: IdMapping,
-    head: Document,
+pub struct Setup {
+    pub retired: BTreeSet<Id>,
+    pub mapping: IdMapping,
+    pub head: Document,
 }
 
 impl Setup {
-    fn redacting(published: Value, ids: &[&str]) -> Self {
+    pub fn redacting(published: Value, ids: &[&str]) -> Self {
         let document = parse(published);
         let targets = RedactionTargets::Elements(ids.iter().map(|id| id_of(id)).collect());
         let plan = RedactionPlan::new(&document, &targets).unwrap();
@@ -35,7 +35,7 @@ impl Setup {
         }
     }
 
-    fn remapping(published: Value, ids: &[&str]) -> Self {
+    pub fn remapping(published: Value, ids: &[&str]) -> Self {
         let document = parse(published.clone());
         let targets = RedactionTargets::Elements(ids.iter().map(|id| id_of(id)).collect());
         let plan = RedactionPlan::new(&document, &targets).unwrap();
@@ -48,7 +48,7 @@ impl Setup {
         }
     }
 
-    fn rewrite(&self, draft: &Value, first_step: DraftStep) -> DraftRewrite {
+    pub fn rewrite(&self, draft: &Value, first_step: DraftStep) -> DraftRewrite {
         let context = DraftRewriteContext {
             head: &self.head,
             retired: &self.retired,
@@ -57,16 +57,12 @@ impl Setup {
         rewrite_draft(draft, &context, first_step)
     }
 
-    fn fresh(&self, original: &str) -> Id {
+    pub fn fresh(&self, original: &str) -> Id {
         self.mapping.get(id_of(original)).unwrap()
     }
 }
 
-fn text_of(value: &str) -> Value {
-    json!([{ "type": "text", "text": value }])
-}
-
-fn serialized(rewrite: &DraftRewrite) -> String {
+pub fn serialized(rewrite: &DraftRewrite) -> String {
     serde_json::to_string(&rewrite.document).unwrap()
 }
 

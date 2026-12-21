@@ -2,72 +2,9 @@
 
 use std::collections::BTreeSet;
 
-use crate::document::{Block, BlockKind, Document, Id, Inline, InlineKind, Node, NodeKind};
-
-pub(super) struct Content<'a> {
-    pub(super) owner: Id,
-    pub(super) inlines: &'a [Inline],
-}
-
-pub(super) fn contents(node_id: Id, node: &Node) -> Vec<Content<'_>> {
-    let content = |owner, inlines| Content { owner, inlines };
-    match &node.kind {
-        NodeKind::Heading { content: inlines } => vec![content(node_id, inlines)],
-        NodeKind::Text { blocks } => blocks.iter().flat_map(block_contents).collect(),
-        NodeKind::Figure { caption, .. } => caption
-            .iter()
-            .map(|caption| content(node_id, caption))
-            .collect(),
-        NodeKind::Facts { entries } => entries
-            .iter()
-            .flat_map(|entry| {
-                [
-                    content(entry.id, &entry.label),
-                    content(entry.id, &entry.value),
-                ]
-            })
-            .collect(),
-        _ => Vec::new(),
-    }
-}
-
-fn block_contents(block: &Block) -> Vec<Content<'_>> {
-    match &block.kind {
-        BlockKind::Paragraph { id, content } => vec![Content {
-            owner: *id,
-            inlines: content,
-        }],
-        BlockKind::List { items, .. } => items
-            .iter()
-            .map(|item| Content {
-                owner: item.id,
-                inlines: &item.content,
-            })
-            .collect(),
-        BlockKind::Unknown { .. } => Vec::new(),
-    }
-}
-
-pub(super) fn contents_mut(node: &mut Node) -> Vec<&mut Vec<Inline>> {
-    match &mut node.kind {
-        NodeKind::Heading { content } => vec![content],
-        NodeKind::Text { blocks } => blocks.iter_mut().flat_map(block_contents_mut).collect(),
-        NodeKind::Figure { caption, .. } => caption.iter_mut().collect(),
-        NodeKind::Facts { entries } => entries
-            .iter_mut()
-            .flat_map(|entry| [&mut entry.label, &mut entry.value])
-            .collect(),
-        _ => Vec::new(),
-    }
-}
-
-fn block_contents_mut(block: &mut Block) -> Vec<&mut Vec<Inline>> {
-    match &mut block.kind {
-        BlockKind::Paragraph { content, .. } => vec![content],
-        BlockKind::List { items, .. } => items.iter_mut().map(|item| &mut item.content).collect(),
-        BlockKind::Unknown { .. } => Vec::new(),
-    }
-}
+use crate::document::{
+    Block, BlockKind, Document, Id, Inline, InlineKind, Node, NodeKind, content::contents,
+};
 
 pub(super) fn citations(inlines: &[Inline]) -> impl Iterator<Item = (Id, &[Id])> {
     inlines.iter().filter_map(|inline| match &inline.kind {
@@ -76,7 +13,7 @@ pub(super) fn citations(inlines: &[Inline]) -> impl Iterator<Item = (Id, &[Id])>
     })
 }
 
-pub(super) fn block_ids(node: &Node) -> Vec<Id> {
+fn content_element_ids(node: &Node) -> Vec<Id> {
     match &node.kind {
         NodeKind::Text { blocks } => blocks
             .iter()
@@ -89,12 +26,25 @@ pub(super) fn block_ids(node: &Node) -> Vec<Id> {
             })
             .collect(),
         NodeKind::Facts { entries } => entries.iter().map(|entry| entry.id).collect(),
-        _ => Vec::new(),
+        NodeKind::Table(table) => table.cells().map(|cell| cell.id).collect(),
+        NodeKind::Article { .. }
+        | NodeKind::Profile { .. }
+        | NodeKind::Section { .. }
+        | NodeKind::Group { .. }
+        | NodeKind::Heading { .. }
+        | NodeKind::Figure { .. }
+        | NodeKind::Chart(_)
+        | NodeKind::Formula(_)
+        | NodeKind::Shape { .. }
+        | NodeKind::Path(_)
+        | NodeKind::Connector(_)
+        | NodeKind::Redacted
+        | NodeKind::Unknown { .. } => Vec::new(),
     }
 }
 
 pub(super) fn inner_element_ids(node_id: Id, node: &Node) -> Vec<Id> {
-    let mut ids = block_ids(node);
+    let mut ids = content_element_ids(node);
     ids.extend(
         contents(node_id, node)
             .iter()
@@ -171,7 +121,31 @@ impl Document {
                         removed.insert(id);
                     }
                 }
-                _ => {}
+                NodeKind::Table(table) => {
+                    let mut readable = !table.caption.as_deref().is_none_or(is_removed);
+                    for cell in table.cells() {
+                        if is_removed(&cell.content) {
+                            removed.insert(cell.id);
+                        } else {
+                            readable = true;
+                        }
+                    }
+                    if !readable {
+                        removed.insert(id);
+                    }
+                }
+                NodeKind::Heading { .. }
+                | NodeKind::Article { .. }
+                | NodeKind::Profile { .. }
+                | NodeKind::Section { .. }
+                | NodeKind::Group { .. }
+                | NodeKind::Figure { .. }
+                | NodeKind::Chart(_)
+                | NodeKind::Formula(_)
+                | NodeKind::Shape { .. }
+                | NodeKind::Path(_)
+                | NodeKind::Connector(_)
+                | NodeKind::Unknown { .. } => {}
             }
         }
         removed
@@ -211,7 +185,7 @@ fn collect_removed_block(block: &Block, removed: &mut BTreeSet<Id>) -> bool {
     }
 }
 
-fn is_removed(inlines: &[Inline]) -> bool {
+pub(super) fn is_removed(inlines: &[Inline]) -> bool {
     !inlines.is_empty()
         && inlines
             .iter()

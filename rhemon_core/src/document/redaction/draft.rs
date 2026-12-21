@@ -10,14 +10,15 @@ use serde_json::Value;
 use super::{
     IdMapping, RedactError, RedactionTargets,
     apply::{
-        drop_locators_of_redacted_sources, layout_containers, mark_heading, marker_node,
-        marker_paragraph, redaction_inline, replace_with_marker,
+        drop_descriptions_of_redacted_connections, drop_locators_of_redacted_sources,
+        layout_containers, mark_heading, marker_node, marker_paragraph, redact_cell,
+        redaction_inline, remove_connectors, replace_with_marker,
     },
     redact_draft, remap_ids,
 };
 use crate::document::{
-    Block, BlockKind, Document, FactEntry, Id, Inline, InlineKind, ListItem, Node, NodeKind,
-    Source, ValidationLevel, canonical::Parts,
+    Block, BlockKind, Chart, Document, FactEntry, Formula, Id, Inline, InlineKind, ListItem, Node,
+    NodeKind, Source, TableCell, ValidationLevel, canonical::Parts, content::contents,
 };
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord)]
@@ -53,13 +54,27 @@ pub fn rewrite_draft(
         DraftStep::Redaction => redact_retired_elements(stored, context),
         DraftStep::HeadReplacement => None,
     };
-    let (document, step) =
-        rewritten.unwrap_or_else(|| (context.head.clone(), DraftStep::HeadReplacement));
+    let (document, step) = rewritten.map_or_else(
+        || (context.head.clone(), DraftStep::HeadReplacement),
+        |(document, step)| (adopt_removed_root_style(document, context.head), step),
+    );
     DraftRewrite {
         marker_owners: document.marker_owners(),
         document,
         step,
     }
+}
+
+fn adopt_removed_root_style(draft: Document, head: &Document) -> Document {
+    if !head.is_fully_removed() {
+        return draft;
+    }
+    let head_style = head.node(head.root()).and_then(|root| root.style.clone());
+    let mut parts = draft.into_parts();
+    if let Some(root) = parts.nodes.get_mut(&parts.root) {
+        root.style = head_style;
+    }
+    Document::from_parts(parts)
 }
 
 fn redact_retired_elements(
@@ -106,6 +121,7 @@ struct HeadElements<'a> {
     blocks: HashMap<Id, &'a Block>,
     items: HashMap<Id, &'a ListItem>,
     entries: HashMap<Id, &'a FactEntry>,
+    cells: HashMap<Id, &'a TableCell>,
     citations: HashMap<Id, &'a Inline>,
 }
 
@@ -115,10 +131,11 @@ impl<'a> HeadElements<'a> {
             blocks: HashMap::new(),
             items: HashMap::new(),
             entries: HashMap::new(),
+            cells: HashMap::new(),
             citations: HashMap::new(),
         };
         for (&node_id, node) in head.nodes() {
-            for content in super::elements::contents(node_id, node) {
+            for content in contents(node_id, node) {
                 for inline in content.inlines {
                     if let InlineKind::Citation { id, .. } = &inline.kind {
                         elements.citations.insert(*id, inline);
@@ -135,6 +152,11 @@ impl<'a> HeadElements<'a> {
                     elements
                         .entries
                         .extend(entries.iter().map(|entry| (entry.id, entry)));
+                }
+                NodeKind::Table(table) => {
+                    elements
+                        .cells
+                        .extend(table.cells().map(|cell| (cell.id, cell)));
                 }
                 _ => {}
             }
@@ -174,6 +196,7 @@ fn rewrite_retired_elements(
         }
     }
     drop_locators_of_redacted_sources(parts);
+    drop_descriptions_of_redacted_connections(parts, |id| fresh.contains(&id));
     Ok(())
 }
 
@@ -190,6 +213,7 @@ fn rewrite_retired_nodes(
         .copied()
         .collect();
     let mut overwritten = HashSet::new();
+    let mut removed_connectors = BTreeSet::new();
     for id in retired_nodes {
         let Some(node) = parts.nodes.get(&id) else {
             continue;
@@ -202,9 +226,14 @@ fn rewrite_retired_nodes(
                 && let Some(node) = parts.nodes.get_mut(&id)
             {
                 node.kind = head_node.kind.clone();
+                node.style = head_node.style.clone();
                 node.extra = head_node.extra.clone();
                 overwritten.insert(id);
             }
+            continue;
+        }
+        if matches!(node.kind, NodeKind::Connector(_)) {
+            removed_connectors.insert(id);
             continue;
         }
         if matches!(node.kind, NodeKind::Heading { .. }) {
@@ -216,19 +245,45 @@ fn rewrite_retired_nodes(
         let marker = marker_node(parts, id, &containers)?;
         replace_with_marker(parts, id, marker);
     }
+    removed_connectors.extend(find_loose_connectors(parts));
+    remove_connectors(parts, &removed_connectors);
     Ok(overwritten)
 }
 
+fn find_loose_connectors(parts: &Parts) -> Vec<Id> {
+    parts
+        .nodes
+        .iter()
+        .filter(|(_, node)| match &node.kind {
+            NodeKind::Connector(connector) => connector
+                .end_nodes()
+                .iter()
+                .any(|end| !parts.nodes.contains_key(end)),
+            _ => false,
+        })
+        .map(|(&id, _)| id)
+        .collect()
+}
+
 fn is_content_node(kind: &NodeKind) -> bool {
-    matches!(
-        kind,
+    match kind {
         NodeKind::Heading { .. }
-            | NodeKind::Text { .. }
-            | NodeKind::Figure { .. }
-            | NodeKind::Facts { .. }
-            | NodeKind::Shape { .. }
-            | NodeKind::Path(_)
-    )
+        | NodeKind::Text { .. }
+        | NodeKind::Figure { .. }
+        | NodeKind::Facts { .. }
+        | NodeKind::Table(_)
+        | NodeKind::Chart(_)
+        | NodeKind::Formula(_)
+        | NodeKind::Shape { .. }
+        | NodeKind::Path(_)
+        | NodeKind::Connector(_) => true,
+        NodeKind::Article { .. }
+        | NodeKind::Profile { .. }
+        | NodeKind::Section { .. }
+        | NodeKind::Group { .. }
+        | NodeKind::Redacted
+        | NodeKind::Unknown { .. } => false,
+    }
 }
 
 fn rewrite_node_elements(node: &mut Node, head: &HeadElements<'_>, fresh: &HashSet<Id>) {
@@ -244,11 +299,24 @@ fn rewrite_node_elements(node: &mut Node, head: &HeadElements<'_>, fresh: &HashS
                 rewrite_entry(entry, head, fresh);
             }
         }
-        NodeKind::Figure {
-            caption: Some(caption),
-            ..
-        } => rewrite_citations(caption, head, fresh),
-        _ => {}
+        NodeKind::Table(table) => {
+            rewrite_caption(&mut table.caption, head, fresh);
+            for cell in table.cells_mut() {
+                rewrite_cell(cell, head, fresh);
+            }
+        }
+        NodeKind::Figure { caption, .. }
+        | NodeKind::Chart(Chart { caption, .. })
+        | NodeKind::Formula(Formula { caption, .. }) => rewrite_caption(caption, head, fresh),
+        NodeKind::Article { .. }
+        | NodeKind::Profile { .. }
+        | NodeKind::Section { .. }
+        | NodeKind::Group { .. }
+        | NodeKind::Shape { .. }
+        | NodeKind::Path(_)
+        | NodeKind::Connector(_)
+        | NodeKind::Redacted
+        | NodeKind::Unknown { .. } => {}
     }
 }
 
@@ -342,6 +410,30 @@ fn rewrite_entry(entry: &mut FactEntry, head: &HeadElements<'_>, fresh: &HashSet
             entry.value = vec![redaction_inline()];
             entry.extra.clear();
         }
+    }
+}
+
+fn rewrite_cell(cell: &mut TableCell, head: &HeadElements<'_>, fresh: &HashSet<Id>) {
+    if !fresh.contains(&cell.id) {
+        rewrite_citations(&mut cell.content, head, fresh);
+        return;
+    }
+    match head.cells.get(&cell.id) {
+        Some(head_cell) => {
+            cell.content = head_cell.content.clone();
+            cell.look = head_cell.look.clone();
+        }
+        None => redact_cell(cell),
+    }
+}
+
+fn rewrite_caption(
+    caption: &mut Option<Vec<Inline>>,
+    head: &HeadElements<'_>,
+    fresh: &HashSet<Id>,
+) {
+    if let Some(caption) = caption {
+        rewrite_citations(caption, head, fresh);
     }
 }
 

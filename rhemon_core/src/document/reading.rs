@@ -2,7 +2,7 @@
 
 use std::collections::HashSet;
 
-use super::{Block, BlockKind, Document, Id, Inline, InlineKind, Node, NodeKind, Path};
+use super::{Connector, Document, Id, Inline, InlineKind, Node, NodeKind, Path, content::contents};
 
 const MAX_SECTION_TITLE_CHARACTERS: usize = 300;
 
@@ -75,7 +75,7 @@ impl Document {
             } else {
                 PassageRole::Heading
             };
-            collect_passages(node, heading_role, &mut passages);
+            collect_passages(id, node, heading_role, &mut passages);
         }
         passages.retain(|passage| !passage.text.trim().is_empty());
         passages
@@ -96,8 +96,8 @@ impl Document {
     pub fn cited_sources(&self) -> Vec<Id> {
         let citations = self
             .reading_order()
-            .flat_map(|(_, node)| inline_contents(node))
-            .flatten()
+            .flat_map(|(id, node)| contents(id, node))
+            .flat_map(|content| content.inlines)
             .filter_map(|inline| match &inline.kind {
                 InlineKind::Citation { sources, .. } => Some(sources),
                 _ => None,
@@ -113,10 +113,18 @@ impl Document {
     }
 }
 
-fn collect_passages(node: &Node, heading_role: PassageRole, passages: &mut Vec<TextPassage>) {
+fn collect_passages(
+    id: Id,
+    node: &Node,
+    heading_role: PassageRole,
+    passages: &mut Vec<TextPassage>,
+) {
     let mut push = |role, text| passages.push(TextPassage { role, text });
     match &node.kind {
-        NodeKind::Heading { content } => push(heading_role, plain_text(content)),
+        NodeKind::Heading { content } => {
+            push(heading_role, plain_text(content));
+            return;
+        }
         NodeKind::Facts { entries } => {
             for entry in entries {
                 let label = plain_text(&entry.label);
@@ -126,16 +134,48 @@ fn collect_passages(node: &Node, heading_role: PassageRole, passages: &mut Vec<T
                     format!("{}: {}", label.trim(), value.trim()),
                 );
             }
+            return;
         }
-        kind => {
-            if let NodeKind::Figure { alt, .. } | NodeKind::Path(Path { alt, .. }) = kind {
-                push(PassageRole::AlternativeText, alt.clone());
-            }
-            for content in inline_contents(node) {
-                push(PassageRole::Body, plain_text(content));
-            }
+        NodeKind::Figure { alt, .. }
+        | NodeKind::Path(Path { alt, .. })
+        | NodeKind::Connector(Connector { alt, .. }) => {
+            push(PassageRole::AlternativeText, alt.clone());
         }
+        NodeKind::Chart(chart) => {
+            push(PassageRole::Body, chart.title.clone());
+            push(PassageRole::AlternativeText, chart.description.clone());
+            push(PassageRole::Body, join_labels(&chart.categories));
+            push(
+                PassageRole::Body,
+                join_labels(chart.series.iter().map(|series| &series.name)),
+            );
+        }
+        NodeKind::Formula(formula) if formula.alt.is_empty() => {
+            push(PassageRole::Body, formula.tex.clone());
+        }
+        NodeKind::Formula(formula) => push(PassageRole::AlternativeText, formula.alt.clone()),
+        NodeKind::Text { .. }
+        | NodeKind::Table(_)
+        | NodeKind::Article { .. }
+        | NodeKind::Profile { .. }
+        | NodeKind::Section { .. }
+        | NodeKind::Group { .. }
+        | NodeKind::Shape { .. }
+        | NodeKind::Redacted
+        | NodeKind::Unknown { .. } => {}
     }
+    for content in contents(id, node) {
+        push(PassageRole::Body, plain_text(content.inlines));
+    }
+}
+
+fn join_labels<'a>(labels: impl IntoIterator<Item = &'a String>) -> String {
+    labels
+        .into_iter()
+        .map(|label| label.trim())
+        .filter(|label| !label.is_empty())
+        .collect::<Vec<_>>()
+        .join(", ")
 }
 
 fn plain_text(content: &[Inline]) -> String {
@@ -145,27 +185,8 @@ fn plain_text(content: &[Inline]) -> String {
 fn text_runs(content: &[Inline]) -> impl Iterator<Item = &str> {
     content.iter().filter_map(|inline| match &inline.kind {
         InlineKind::Text { text, .. } => Some(text.as_str()),
-        _ => None,
+        InlineKind::Math { tex, alt } if alt.is_empty() => Some(tex.as_str()),
+        InlineKind::Math { alt, .. } => Some(alt.as_str()),
+        InlineKind::Citation { .. } | InlineKind::Redaction | InlineKind::Unknown { .. } => None,
     })
-}
-
-fn inline_contents(node: &Node) -> Vec<&[Inline]> {
-    match &node.kind {
-        NodeKind::Heading { content } => vec![content.as_slice()],
-        NodeKind::Text { blocks } => blocks.iter().flat_map(block_contents).collect(),
-        NodeKind::Figure { caption, .. } => caption.iter().map(Vec::as_slice).collect(),
-        NodeKind::Facts { entries } => entries
-            .iter()
-            .flat_map(|entry| [entry.label.as_slice(), entry.value.as_slice()])
-            .collect(),
-        _ => Vec::new(),
-    }
-}
-
-fn block_contents(block: &Block) -> Vec<&[Inline]> {
-    match &block.kind {
-        BlockKind::Paragraph { content, .. } => vec![content.as_slice()],
-        BlockKind::List { items, .. } => items.iter().map(|item| item.content.as_slice()).collect(),
-        BlockKind::Unknown { .. } => Vec::new(),
-    }
 }

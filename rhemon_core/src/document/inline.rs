@@ -9,10 +9,10 @@ use url::Url;
 use super::{
     DocumentError, ErrorCode, Id,
     context::Context,
-    fields::{Object, serialize_fields, validate_text},
+    fields::{Object, parse_optional_alt, serialize_fields, validate_text},
     limits::{
-        MAX_HREF_LENGTH, MAX_INLINE_ELEMENTS, MAX_LOCATOR_LENGTH, MAX_MARKS_PER_RUN,
-        MAX_TEXT_RUN_LENGTH,
+        MAX_HREF_LENGTH, MAX_INLINE_ELEMENTS, MAX_INLINE_MATH_LENGTH, MAX_LOCATOR_LENGTH,
+        MAX_MARKS_PER_RUN, MAX_TEXT_RUN_LENGTH,
     },
 };
 
@@ -32,6 +32,10 @@ pub enum InlineKind {
         id: Id,
         sources: Vec<Id>,
         locator: Option<String>,
+    },
+    Math {
+        tex: String,
+        alt: String,
     },
     Redaction,
     Unknown {
@@ -61,6 +65,7 @@ impl InlineKind {
         match self {
             Self::Text { .. } => "text",
             Self::Citation { .. } => "citation",
+            Self::Math { .. } => "math",
             Self::Redaction => "redaction",
             Self::Unknown { inline_type } => inline_type,
         }
@@ -103,6 +108,12 @@ impl Serialize for Inline {
                     map.serialize_entry("locator", locator)?;
                 }
             }
+            InlineKind::Math { tex, alt } => {
+                map.serialize_entry("tex", tex)?;
+                if !alt.is_empty() {
+                    map.serialize_entry("alt", alt)?;
+                }
+            }
             InlineKind::Redaction | InlineKind::Unknown { .. } => {}
         }
         serialize_fields(&mut map, &self.extra)?;
@@ -140,11 +151,23 @@ pub(super) fn parse_content(
         .collect()
 }
 
+pub(super) fn parse_caption(
+    object: &mut Object,
+    location: Id,
+    context: &mut Context,
+) -> Result<Option<Vec<Inline>>, DocumentError> {
+    object
+        .optional_array("caption")?
+        .filter(|caption| !caption.is_empty())
+        .map(|caption| parse_content(caption, location, context))
+        .transpose()
+}
+
 pub(super) fn has_visible_text(content: &[Inline]) -> bool {
     content.iter().any(|inline| match &inline.kind {
         InlineKind::Text { text, .. } => text.chars().any(|character| !character.is_whitespace()),
-        InlineKind::Redaction => true,
-        _ => false,
+        InlineKind::Math { .. } | InlineKind::Redaction => true,
+        InlineKind::Citation { .. } | InlineKind::Unknown { .. } => false,
     })
 }
 
@@ -163,6 +186,7 @@ fn parse_inline(
     let kind = match inline_type.as_str() {
         "text" => parse_text_run(&mut object)?,
         "citation" => parse_citation(&mut object, context)?,
+        "math" => parse_math(&mut object)?,
         "redaction" => parse_redaction(&object)?,
         _ => InlineKind::Unknown { inline_type },
     };
@@ -181,6 +205,17 @@ fn parse_text_run(object: &mut Object) -> Result<InlineKind, DocumentError> {
     let marks = object.optional_array("marks")?.unwrap_or_default();
     let marks = parse_marks(marks, object.location())?;
     Ok(InlineKind::Text { text, marks })
+}
+
+fn parse_math(object: &mut Object) -> Result<InlineKind, DocumentError> {
+    object.set_code(ErrorCode::InvalidFormula);
+    let tex = object.string("tex")?;
+    if tex.trim().is_empty() {
+        return Err(object.error("formulas in text must not be blank"));
+    }
+    validate_text(&tex, MAX_INLINE_MATH_LENGTH, object)?;
+    let alt = parse_optional_alt(object)?;
+    Ok(InlineKind::Math { tex, alt })
 }
 
 fn parse_redaction(object: &Object) -> Result<InlineKind, DocumentError> {

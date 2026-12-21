@@ -175,7 +175,7 @@ fn preserves_unknown_fields_on_known_nodes() {
     document["nodes"][TITLE]["anchor"] = json!("top");
     document["nodes"][INTRO]["columns"] = json!(2);
     document["nodes"][FIGURE]["focus"] = json!({ "x": 0.5, "y": 0.25 });
-    document["nodes"][FACTS]["style"] = json!("compact");
+    document["nodes"][FACTS]["density"] = json!("compact");
     document["nodes"][SHAPE]["stroke"] = json!("#000000");
     document["nodes"][SHAPE]["frames"]["wide"]["opacity"] = json!(0.5);
 

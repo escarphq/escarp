@@ -1,18 +1,18 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 
-use serde::{Serialize, Serializer, ser::SerializeMap};
+use serde::{Serialize, ser::SerializeMap};
 use serde_json::{Map, Value};
 
 use super::{
     DocumentError, ErrorCode, Id,
     color::is_color,
     context::Context,
-    fields::{Object, validate_text},
-    layout::{is_frame_size, serialize_number},
+    fields::{Object, parse_optional_alt},
+    layout::is_frame_size,
     limits::{
-        MAX_ALT_LENGTH, MAX_FRAME_SIZE, MAX_PATH_POINTS, MAX_STROKE_WIDTH, MIN_PATH_POINTS,
-        PATH_COORDINATE_RANGE,
+        MAX_FRAME_SIZE, MAX_PATH_POINTS, MAX_STROKE_WIDTH, MIN_PATH_POINTS, PATH_COORDINATE_RANGE,
     },
+    number::{Number, serialize_number},
 };
 
 #[derive(Debug, Clone, PartialEq)]
@@ -59,18 +59,10 @@ pub struct Stroke {
     pub extra: Map<String, Value>,
 }
 
-struct Size(f64);
-
-impl Serialize for Size {
-    fn serialize<S: Serializer>(&self, serializer: S) -> Result<S::Ok, S::Error> {
-        serialize_number(&self.0, serializer)
-    }
-}
-
 impl Path {
     pub(super) fn serialize_into<M: SerializeMap>(&self, map: &mut M) -> Result<(), M::Error> {
-        map.serialize_entry("width", &Size(self.width))?;
-        map.serialize_entry("height", &Size(self.height))?;
+        map.serialize_entry("width", &Number(self.width))?;
+        map.serialize_entry("height", &Number(self.height))?;
         map.serialize_entry("points", &self.points)?;
         if self.closed {
             map.serialize_entry("closed", &self.closed)?;
@@ -126,11 +118,7 @@ pub(super) fn parse_path(
         .take("stroke")
         .map(|stroke| parse_stroke(stroke, node))
         .transpose()?;
-    let alt = object.optional_string("alt")?.unwrap_or_default();
-    if !alt.is_empty() && alt.trim().is_empty() {
-        return Err(object.error("alternative text must not consist only of whitespace"));
-    }
-    validate_text(&alt, MAX_ALT_LENGTH, object)?;
+    let alt = parse_optional_alt(object)?;
     Ok(Path {
         width,
         height,

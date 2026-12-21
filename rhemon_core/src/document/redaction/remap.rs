@@ -111,7 +111,17 @@ fn remap_node(node: &Value, mapping: &IdMapping) -> Value {
     match fields.get("type").and_then(Value::as_str) {
         Some("heading") => remap_array_field(&mut remapped, "content", mapping, remap_inline),
         Some("text") => remap_array_field(&mut remapped, "blocks", mapping, remap_block),
-        Some("figure") => remap_array_field(&mut remapped, "caption", mapping, remap_inline),
+        Some("figure" | "chart" | "formula") => {
+            remap_array_field(&mut remapped, "caption", mapping, remap_inline);
+        }
+        Some("table") => {
+            remap_array_field(&mut remapped, "caption", mapping, remap_inline);
+            remap_array_field(&mut remapped, "rows", mapping, remap_row);
+        }
+        Some("connector") => {
+            remap_field(&mut remapped, "from", mapping, remap_connector_end);
+            remap_field(&mut remapped, "to", mapping, remap_connector_end);
+        }
         Some("facts") => remap_array_field(&mut remapped, "entries", mapping, remap_entry),
         _ => {}
     }
@@ -130,16 +140,34 @@ fn remap_block(block: &Value, mapping: &IdMapping) -> Value {
         }
         Some("list") => {
             remap_field(&mut remapped, "id", mapping, remap_id);
-            remap_array_field(&mut remapped, "items", mapping, remap_list_item);
+            remap_array_field(&mut remapped, "items", mapping, remap_content_owner);
         }
         _ => {}
     }
     Value::Object(remapped)
 }
 
-fn remap_list_item(item: &Value, mapping: &IdMapping) -> Value {
-    let Value::Object(fields) = item else {
-        return item.clone();
+fn remap_row(row: &Value, mapping: &IdMapping) -> Value {
+    let Value::Object(fields) = row else {
+        return row.clone();
+    };
+    let mut remapped = fields.clone();
+    remap_array_field(&mut remapped, "cells", mapping, remap_content_owner);
+    Value::Object(remapped)
+}
+
+fn remap_connector_end(end: &Value, mapping: &IdMapping) -> Value {
+    let Value::Object(fields) = end else {
+        return end.clone();
+    };
+    let mut remapped = fields.clone();
+    remap_field(&mut remapped, "node", mapping, remap_id);
+    Value::Object(remapped)
+}
+
+fn remap_content_owner(owner: &Value, mapping: &IdMapping) -> Value {
+    let Value::Object(fields) = owner else {
+        return owner.clone();
     };
     let mut remapped = fields.clone();
     remap_field(&mut remapped, "id", mapping, remap_id);

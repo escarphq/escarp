@@ -4,10 +4,10 @@ use std::collections::BTreeSet;
 
 use super::{
     RedactError, RedactionPlan,
-    elements::{citations, contents, inner_element_ids},
-    plan::{Analysis, Edits, ImpliedSources},
+    elements::{citations, inner_element_ids},
+    plan::{Analysis, Edits, ImpliedSources, RootStyle},
 };
-use crate::document::{BlockKind, Document, Id, Inline, Node, NodeKind};
+use crate::document::{Document, Id, Node, NodeKind, content::contents};
 
 struct IndexedContent {
     owner: Id,
@@ -20,10 +20,9 @@ struct IndexedNode {
     children: Vec<usize>,
     protected: bool,
     inner_ids: Vec<Id>,
-    media: Option<Id>,
-    cited: Vec<Id>,
-    lists: Vec<Id>,
+    media: Vec<Id>,
     contents: Vec<IndexedContent>,
+    connected: Option<[Id; 2]>,
 }
 
 pub struct RetirementIndex {
@@ -74,19 +73,15 @@ impl RetirementIndex {
     }
 
     pub fn retire(&self, targets: &BTreeSet<Id>) -> Result<RedactionPlan, RedactError> {
-        let analysis = self.analyze(targets, ImpliedSources::Include)?;
-        Ok(RedactionPlan {
-            contains_target: analysis.contains_target,
-            retired: analysis.retired,
-            implied_sources: analysis.implied_sources,
-            media: analysis.media,
-        })
+        self.analyze(targets, ImpliedSources::Include, RootStyle::Keep)
+            .map(RedactionPlan::from)
     }
 
     pub(super) fn analyze(
         &self,
         targets: &BTreeSet<Id>,
         implied: ImpliedSources,
+        root_style: RootStyle,
     ) -> Result<Analysis, RedactError> {
         if targets.contains(&self.root) {
             return Err(RedactError::RootTargeted);
@@ -99,11 +94,28 @@ impl RetirementIndex {
             cited_before: BTreeSet::new(),
             cited_after: BTreeSet::new(),
         };
+        if root_style == RootStyle::Remove
+            && let Some(root) = self.nodes.first()
+        {
+            scan.edits.removes_root_style = true;
+            scan.media.extend(&root.media);
+        }
+        let mut vanished = BTreeSet::new();
+        let mut connectors = Vec::new();
         let mut pending = vec![(0usize, false)];
         while let Some((position, ancestor_removed)) = pending.pop() {
             let Some(node) = self.nodes.get(position) else {
                 continue;
             };
+            if let Some(ends) = node.connected
+                && !ancestor_removed
+            {
+                connectors.push((node.id, ends));
+                continue;
+            }
+            if ancestor_removed {
+                vanished.insert(node.id);
+            }
             let replaced = !ancestor_removed && targets.contains(&node.id) && !node.protected;
             if replaced {
                 scan.edits.replaced_nodes.insert(node.id);
@@ -114,6 +126,12 @@ impl RetirementIndex {
                 scan.remove(node);
             } else {
                 scan.keep(node);
+            }
+        }
+        for (connector, ends) in connectors {
+            if targets.contains(&connector) || ends.iter().any(|end| vanished.contains(end)) {
+                scan.edits.removed_connectors.insert(connector);
+                scan.retired.insert(connector);
             }
         }
         let target_sources: BTreeSet<Id> = self
@@ -147,38 +165,6 @@ impl RetirementIndex {
 }
 
 fn index_node(id: Id, node: &Node) -> IndexedNode {
-    let mut lists = Vec::new();
-    let mut indexed_contents = Vec::new();
-    if let NodeKind::Text { blocks } = &node.kind {
-        for block in blocks {
-            match &block.kind {
-                BlockKind::Paragraph { id, content } => indexed_contents.push(IndexedContent {
-                    owner: *id,
-                    list: None,
-                    citations: collect_citations(content),
-                }),
-                BlockKind::List { id, items, .. } => {
-                    lists.push(*id);
-                    indexed_contents.extend(items.iter().map(|item| IndexedContent {
-                        owner: item.id,
-                        list: Some(*id),
-                        citations: collect_citations(&item.content),
-                    }));
-                }
-                BlockKind::Unknown { .. } => {}
-            }
-        }
-    } else {
-        indexed_contents.extend(
-            contents(id, node)
-                .into_iter()
-                .map(|content| IndexedContent {
-                    owner: content.owner,
-                    list: None,
-                    citations: collect_citations(content.inlines),
-                }),
-        );
-    }
     IndexedNode {
         id,
         children: Vec::new(),
@@ -187,24 +173,22 @@ fn index_node(id: Id, node: &Node) -> IndexedNode {
             NodeKind::Heading { .. } | NodeKind::Article { .. } | NodeKind::Profile { .. }
         ),
         inner_ids: inner_element_ids(id, node),
-        media: match &node.kind {
-            NodeKind::Figure { media, .. } => Some(*media),
+        media: node.media_references(),
+        contents: contents(id, node)
+            .into_iter()
+            .map(|content| IndexedContent {
+                owner: content.owner,
+                list: content.list,
+                citations: citations(content.inlines)
+                    .map(|(id, sources)| (id, sources.to_vec()))
+                    .collect(),
+            })
+            .collect(),
+        connected: match &node.kind {
+            NodeKind::Connector(connector) => Some(connector.end_nodes()),
             _ => None,
         },
-        cited: contents(id, node)
-            .iter()
-            .flat_map(|content| citations(content.inlines).flat_map(|(_, sources)| sources))
-            .copied()
-            .collect(),
-        lists,
-        contents: indexed_contents,
     }
-}
-
-fn collect_citations(inlines: &[Inline]) -> Vec<(Id, Vec<Id>)> {
-    citations(inlines)
-        .map(|(id, sources)| (id, sources.to_vec()))
-        .collect()
 }
 
 struct Retirement<'a> {
@@ -220,25 +204,27 @@ impl Retirement<'_> {
     fn remove(&mut self, node: &IndexedNode) {
         self.retired.insert(node.id);
         self.retired.extend(node.inner_ids.iter().copied());
-        self.media.extend(node.media);
-        self.cited_before.extend(node.cited.iter().copied());
+        self.media.extend(&node.media);
+        self.cited_before.extend(
+            node.contents
+                .iter()
+                .flat_map(|content| &content.citations)
+                .flat_map(|(_, sources)| sources),
+        );
     }
 
     fn keep(&mut self, node: &IndexedNode) {
-        for list in &node.lists {
-            if self.targets.contains(list) {
-                self.edits.replaced_lists.insert(*list);
-                self.retired.insert(*list);
-            }
-        }
         for content in &node.contents {
-            let removed = self.targets.contains(&content.owner)
-                || content
-                    .list
-                    .is_some_and(|list| self.targets.contains(&list));
+            let replaced_list = content.list.filter(|list| self.targets.contains(list));
+            self.edits.replaced_lists.extend(replaced_list);
+            self.retired.extend(replaced_list);
+            let removed = replaced_list.is_some() || self.targets.contains(&content.owner);
             if removed {
                 self.edits.redacted_contents.insert(content.owner);
                 self.retired.insert(content.owner);
+            }
+            if removed && content.owner == node.id {
+                self.media.extend(&node.media);
             }
             for (citation, sources) in &content.citations {
                 self.cited_before.extend(sources.iter().copied());

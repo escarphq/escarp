@@ -6,21 +6,29 @@ use serde::{Serialize, Serializer, ser::SerializeMap};
 use serde_json::{Map, Value};
 
 use super::{
-    Block, Breakpoint, DocumentError, ErrorCode, Frame, Id, Inline, Layout, Path,
+    Block, Breakpoint, Chart, Connector, Crop, DocumentError, ErrorCode, FigureFit, Formula, Frame,
+    Id, Inline, Layout, Path, Style, Table,
     block::parse_blocks,
+    chart::parse_chart,
     color::is_color,
+    connector::parse_connector,
     context::Context,
-    fields::{Object, serialize_fields, validate_text},
+    fields::{Object, serialize_fields},
+    figure::parse_figure,
+    formula::parse_formula,
     inline::{has_visible_text, parse_content},
     layout::{GROUP_LAYOUTS, LayoutRules, ROOT_LAYOUTS, parse_frames, parse_layouts},
-    limits::{MAX_ALT_LENGTH, MAX_NODES},
+    limits::MAX_NODES,
     path::parse_path,
+    style::parse_style,
+    table::parse_table,
 };
 
 #[derive(Debug, Clone, PartialEq)]
 pub struct Node {
     pub kind: NodeKind,
     pub frames: BTreeMap<Breakpoint, Frame>,
+    pub style: Option<Box<Style>>,
     pub extra: Map<String, Value>,
 }
 
@@ -51,16 +59,22 @@ pub enum NodeKind {
         media: Id,
         alt: String,
         decorative: bool,
+        crop: Option<Crop>,
+        fit: Option<FigureFit>,
         caption: Option<Vec<Inline>>,
     },
     Facts {
         entries: Vec<FactEntry>,
     },
+    Table(Table),
+    Chart(Chart),
+    Formula(Formula),
     Shape {
         shape: ShapeKind,
         fill: String,
     },
     Path(Path),
+    Connector(Connector),
     Redacted,
     Unknown {
         node_type: String,
@@ -69,10 +83,24 @@ pub enum NodeKind {
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize)]
-#[serde(rename_all = "lowercase")]
+#[serde(rename_all = "kebab-case")]
 pub enum ShapeKind {
     Rectangle,
     Ellipse,
+    Triangle,
+    RightTriangle,
+    Diamond,
+    Parallelogram,
+    Trapezoid,
+    Pentagon,
+    Hexagon,
+    Octagon,
+    Star,
+    Arrow,
+    DoubleArrow,
+    Chevron,
+    Cross,
+    SpeechBubble,
 }
 
 #[derive(Debug, Clone, PartialEq, Serialize)]
@@ -98,6 +126,31 @@ impl Node {
             _ => &[],
         }
     }
+
+    pub(super) fn children_mut(&mut self) -> Option<&mut Vec<Id>> {
+        match &mut self.kind {
+            NodeKind::Article { children, .. }
+            | NodeKind::Profile { children, .. }
+            | NodeKind::Section { children }
+            | NodeKind::Group { children, .. } => Some(children),
+            NodeKind::Unknown { children, .. } => children.as_mut(),
+            _ => None,
+        }
+    }
+
+    pub fn media_references(&self) -> Vec<Id> {
+        let figure = match self.kind {
+            NodeKind::Figure { media, .. } => Some(media),
+            _ => None,
+        };
+        let background = self
+            .style
+            .as_ref()
+            .and_then(|style| style.background.as_ref())
+            .and_then(|background| background.image.as_ref())
+            .map(|image| image.media);
+        figure.into_iter().chain(background).collect()
+    }
 }
 
 impl NodeKind {
@@ -111,8 +164,12 @@ impl NodeKind {
             Self::Text { .. } => "text",
             Self::Figure { .. } => "figure",
             Self::Facts { .. } => "facts",
+            Self::Table(_) => "table",
+            Self::Chart(_) => "chart",
+            Self::Formula(_) => "formula",
             Self::Shape { .. } => "shape",
             Self::Path(_) => "path",
+            Self::Connector(_) => "connector",
             Self::Redacted => "redacted",
             Self::Unknown { node_type, .. } => node_type,
         }
@@ -126,6 +183,9 @@ impl NodeKind {
                 | Self::Text { .. }
                 | Self::Figure { .. }
                 | Self::Facts { .. }
+                | Self::Table(_)
+                | Self::Chart(_)
+                | Self::Formula(_)
                 | Self::Shape { .. }
                 | Self::Path(_)
                 | Self::Redacted
@@ -159,6 +219,7 @@ impl NodeKind {
         match self {
             Self::Shape { .. } => true,
             Self::Path(path) => path.alt.is_empty(),
+            Self::Connector(connector) => connector.alt.is_empty(),
             _ => false,
         }
     }
@@ -192,6 +253,8 @@ impl Serialize for Node {
                 media,
                 alt,
                 decorative,
+                crop,
+                fit,
                 caption,
             } => {
                 map.serialize_entry("media", media)?;
@@ -199,16 +262,26 @@ impl Serialize for Node {
                 if *decorative {
                     map.serialize_entry("decorative", decorative)?;
                 }
+                if let Some(crop) = crop {
+                    map.serialize_entry("crop", crop)?;
+                }
+                if let Some(fit) = fit {
+                    map.serialize_entry("fit", fit)?;
+                }
                 if let Some(caption) = caption {
                     map.serialize_entry("caption", caption)?;
                 }
             }
             NodeKind::Facts { entries } => map.serialize_entry("entries", entries)?,
+            NodeKind::Table(table) => table.serialize_into(&mut map)?,
+            NodeKind::Chart(chart) => chart.serialize_into(&mut map)?,
+            NodeKind::Formula(formula) => formula.serialize_into(&mut map)?,
             NodeKind::Shape { shape, fill } => {
                 map.serialize_entry("shape", shape)?;
                 map.serialize_entry("fill", fill)?;
             }
             NodeKind::Path(path) => path.serialize_into(&mut map)?,
+            NodeKind::Connector(connector) => connector.serialize_into(&mut map)?,
             NodeKind::Redacted => {}
             NodeKind::Unknown { children, .. } => {
                 if let Some(children) = children {
@@ -218,6 +291,9 @@ impl Serialize for Node {
         }
         if !self.frames.is_empty() {
             map.serialize_entry("frames", &self.frames)?;
+        }
+        if let Some(style) = &self.style {
+            map.serialize_entry("style", style)?;
         }
         serialize_fields(&mut map, &self.extra)?;
         map.end()
@@ -253,8 +329,12 @@ pub(super) fn parse_node(
         },
         "figure" => parse_figure(&mut object, id, context)?,
         "facts" => parse_facts(&mut object, id, context)?,
+        "table" => NodeKind::Table(parse_table(&mut object, id, context)?),
+        "chart" => NodeKind::Chart(parse_chart(&mut object, id, context)?),
+        "formula" => NodeKind::Formula(parse_formula(&mut object, id, context)?),
         "shape" => parse_shape(&mut object)?,
         "path" => NodeKind::Path(parse_path(&mut object, id, context)?),
+        "connector" => NodeKind::Connector(parse_connector(&mut object)?),
         "redacted" => NodeKind::Redacted,
         _ => NodeKind::Unknown {
             children: parse_children(&mut object, id)?,
@@ -286,12 +366,22 @@ pub(super) fn parse_node(
         }
         None => BTreeMap::new(),
     };
+    let style = if kind.is_unknown() {
+        None
+    } else {
+        object
+            .take("style")
+            .map(|style| parse_style(style, id, &kind))
+            .transpose()?
+            .flatten()
+    };
     if matches!(kind, NodeKind::Redacted) {
         validate_redacted_marker(&object, &frames, id)?;
     }
     Ok(Node {
         kind,
         frames,
+        style,
         extra: object.into_fields(),
     })
 }
@@ -379,36 +469,6 @@ fn parse_heading(
     Ok(NodeKind::Heading { content })
 }
 
-fn parse_figure(
-    object: &mut Object,
-    id: Id,
-    context: &mut Context,
-) -> Result<NodeKind, DocumentError> {
-    object.set_code(ErrorCode::InvalidFigure);
-    let media = object.id("media")?;
-    let decorative = object.optional_bool("decorative")?.unwrap_or(false);
-    let alt = object.optional_string("alt")?.unwrap_or_default();
-    if decorative && !alt.is_empty() {
-        return Err(object.error("decorative figures must not have alternative text"));
-    }
-    if !decorative && alt.trim().is_empty() {
-        context.defer_in_draft(
-            object.error("figures need alternative text unless they are decorative"),
-        )?;
-    }
-    validate_text(&alt, MAX_ALT_LENGTH, object)?;
-    let caption = object
-        .optional_array("caption")?
-        .map(|caption| parse_content(caption, id, context))
-        .transpose()?;
-    Ok(NodeKind::Figure {
-        media,
-        alt,
-        decorative,
-        caption,
-    })
-}
-
 fn parse_facts(
     object: &mut Object,
     id: Id,
@@ -440,11 +500,27 @@ fn parse_facts(
 
 fn parse_shape(object: &mut Object) -> Result<NodeKind, DocumentError> {
     object.set_code(ErrorCode::InvalidShape);
-    let shape = match object.string("shape")?.as_str() {
-        "rectangle" => ShapeKind::Rectangle,
-        "ellipse" => ShapeKind::Ellipse,
-        _ => return Err(object.error("shapes must be a rectangle or an ellipse")),
-    };
+    let shape = object.choice(
+        "shape",
+        &[
+            ("rectangle", ShapeKind::Rectangle),
+            ("ellipse", ShapeKind::Ellipse),
+            ("triangle", ShapeKind::Triangle),
+            ("right-triangle", ShapeKind::RightTriangle),
+            ("diamond", ShapeKind::Diamond),
+            ("parallelogram", ShapeKind::Parallelogram),
+            ("trapezoid", ShapeKind::Trapezoid),
+            ("pentagon", ShapeKind::Pentagon),
+            ("hexagon", ShapeKind::Hexagon),
+            ("octagon", ShapeKind::Octagon),
+            ("star", ShapeKind::Star),
+            ("arrow", ShapeKind::Arrow),
+            ("double-arrow", ShapeKind::DoubleArrow),
+            ("chevron", ShapeKind::Chevron),
+            ("cross", ShapeKind::Cross),
+            ("speech-bubble", ShapeKind::SpeechBubble),
+        ],
+    )?;
     let fill = object.string("fill")?;
     if !is_color(&fill) {
         return Err(object.error("fill must be a color in the form #rrggbb or #rrggbbaa"));

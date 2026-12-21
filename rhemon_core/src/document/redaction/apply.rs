@@ -1,13 +1,13 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 
-use std::collections::{BTreeMap, HashMap, HashSet};
+use std::collections::{BTreeMap, BTreeSet, HashMap, HashSet};
 
 use serde_json::Map;
 
-use super::{RedactError, elements::contents_mut, plan::Edits};
+use super::{RedactError, elements::is_removed, plan::Edits};
 use crate::document::{
-    Block, BlockKind, Breakpoint, DocumentError, ErrorCode, Frame, Id, Inline, InlineKind, Node,
-    NodeKind, canonical::Parts,
+    Block, BlockKind, Breakpoint, CellLook, Chart, DocumentError, ErrorCode, Formula, Frame, Id,
+    Inline, InlineKind, Node, NodeKind, TableCell, canonical::Parts, content::contents_mut,
 };
 
 pub(super) type Containers = HashMap<Id, Id>;
@@ -22,6 +22,12 @@ pub(super) fn apply_edits(parts: &mut Parts, edits: &Edits) -> Result<(), Redact
     for (id, marker) in markers {
         replace_with_marker(parts, id, marker);
     }
+    remove_connectors(parts, &edits.removed_connectors);
+    if edits.removes_root_style
+        && let Some(root) = parts.nodes.get_mut(&parts.root)
+    {
+        root.style = None;
+    }
     for (&id, node) in &mut parts.nodes {
         if !edits.replaced_nodes.contains(&id) {
             apply_to_node(id, node, edits);
@@ -33,6 +39,9 @@ pub(super) fn apply_edits(parts: &mut Parts, edits: &Edits) -> Result<(), Redact
         }
     }
     drop_locators_of_redacted_sources(parts);
+    drop_descriptions_of_redacted_connections(parts, |id| {
+        edits.replaced_nodes.contains(&id) || edits.redacted_contents.contains(&id)
+    });
     Ok(())
 }
 
@@ -78,6 +87,7 @@ pub(super) fn marker_node(
     Ok(Node {
         kind: NodeKind::Redacted,
         frames,
+        style: None,
         extra: Map::new(),
     })
 }
@@ -133,6 +143,7 @@ pub(super) fn mark_heading(node: &mut Node) {
         content: vec![redaction_inline()],
     };
     node.frames = bare_frames(&node.frames);
+    node.style = None;
     node.extra.clear();
 }
 
@@ -148,6 +159,23 @@ pub(super) fn replace_with_marker(parts: &mut Parts, id: Id, marker: Node) {
         }
     }
     parts.nodes.insert(id, marker);
+}
+
+pub(super) fn remove_connectors(parts: &mut Parts, connectors: &BTreeSet<Id>) {
+    if connectors.is_empty() {
+        return;
+    }
+    parts.nodes.retain(|id, _| !connectors.contains(id));
+    for node in parts.nodes.values_mut() {
+        if let Some(children) = node.children_mut() {
+            children.retain(|child| !connectors.contains(child));
+        }
+    }
+}
+
+pub(super) fn redact_cell(cell: &mut TableCell) {
+    cell.content = vec![redaction_inline()];
+    cell.look = CellLook::default();
 }
 
 pub(super) fn redaction_inline() -> Inline {
@@ -189,11 +217,28 @@ fn apply_to_node(id: Id, node: &mut Node, edits: &Edits) {
                 }
             }
         }
-        NodeKind::Figure {
-            caption: Some(caption),
-            ..
-        } => replace_citations(caption, edits),
-        _ => {}
+        NodeKind::Table(table) => {
+            replace_caption_citations(&mut table.caption, edits);
+            for cell in table.cells_mut() {
+                if edits.redacted_contents.contains(&cell.id) {
+                    redact_cell(cell);
+                } else {
+                    replace_citations(&mut cell.content, edits);
+                }
+            }
+        }
+        NodeKind::Figure { caption, .. }
+        | NodeKind::Chart(Chart { caption, .. })
+        | NodeKind::Formula(Formula { caption, .. }) => replace_caption_citations(caption, edits),
+        NodeKind::Article { .. }
+        | NodeKind::Profile { .. }
+        | NodeKind::Section { .. }
+        | NodeKind::Group { .. }
+        | NodeKind::Shape { .. }
+        | NodeKind::Path(_)
+        | NodeKind::Connector(_)
+        | NodeKind::Redacted
+        | NodeKind::Unknown { .. } => {}
     }
 }
 
@@ -227,6 +272,12 @@ fn apply_to_block(block: &mut Block, edits: &Edits) {
     }
 }
 
+fn replace_caption_citations(caption: &mut Option<Vec<Inline>>, edits: &Edits) {
+    if let Some(caption) = caption {
+        replace_citations(caption, edits);
+    }
+}
+
 fn replace_citations(content: &mut [Inline], edits: &Edits) {
     for inline in content {
         if let InlineKind::Citation { id, .. } = &inline.kind
@@ -256,6 +307,37 @@ pub(super) fn drop_locators_of_redacted_sources(parts: &mut Parts) {
                 }
             }
         }
+    }
+}
+
+pub(super) fn drop_descriptions_of_redacted_connections(
+    parts: &mut Parts,
+    is_retired: impl Fn(Id) -> bool,
+) {
+    let removed: HashSet<Id> = parts
+        .nodes
+        .iter()
+        .filter(|(id, node)| is_retired(**id) && is_marker(node))
+        .map(|(&id, _)| id)
+        .collect();
+    for node in parts.nodes.values_mut() {
+        if let NodeKind::Connector(connector) = &mut node.kind
+            && connector
+                .end_nodes()
+                .iter()
+                .any(|end| removed.contains(end))
+        {
+            connector.alt.clear();
+            node.extra.clear();
+        }
+    }
+}
+
+fn is_marker(node: &Node) -> bool {
+    match &node.kind {
+        NodeKind::Redacted => true,
+        NodeKind::Heading { content } => is_removed(content),
+        _ => false,
     }
 }
 

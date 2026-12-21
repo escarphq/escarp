@@ -6,8 +6,8 @@ use serde::Serialize;
 use serde_json::{Map, Value};
 
 use super::{
-    Block, BlockKind, Breakpoint, Document, DocumentError, ErrorCode, Id, Inline, InlineKind,
-    Layout, LayoutKind, MarkKind, Node, NodeKind, Path, Source,
+    Block, BlockKind, Breakpoint, Chart, Connector, Document, DocumentError, ErrorCode, Id, Inline,
+    InlineKind, Layout, LayoutKind, MarkKind, Node, NodeKind, Path, Source, Style, Table,
 };
 
 #[derive(Serialize)]
@@ -54,6 +54,11 @@ enum FieldOwner {
     PathPoint,
     PathHandle,
     Stroke,
+    Crop,
+    Style(&'static str),
+    Table(&'static str),
+    Chart(&'static str),
+    Connector(&'static str),
     Inline,
     Mark,
 }
@@ -148,6 +153,9 @@ fn node_fragments(node: &Node) -> Vec<Fragment<'_>> {
     for (&breakpoint, frame) in &node.frames {
         push_fields(&mut fragments, FieldOwner::Frame(breakpoint), &frame.extra);
     }
+    if let Some(style) = &node.style {
+        push_style(&mut fragments, style);
+    }
     match &node.kind {
         NodeKind::Article { layouts, .. }
         | NodeKind::Profile { layouts, .. }
@@ -162,10 +170,12 @@ fn node_fragments(node: &Node) -> Vec<Fragment<'_>> {
                 push_block(&mut fragments, block);
             }
         }
-        NodeKind::Figure {
-            caption: Some(caption),
-            ..
-        } => push_content(&mut fragments, caption),
+        NodeKind::Figure { crop, caption, .. } => {
+            if let Some(crop) = crop {
+                push_fields(&mut fragments, FieldOwner::Crop, &crop.extra);
+            }
+            push_caption(&mut fragments, caption.as_deref());
+        }
         NodeKind::Facts { entries } => {
             for entry in entries {
                 push_fields(&mut fragments, FieldOwner::FactEntry, &entry.extra);
@@ -173,10 +183,83 @@ fn node_fragments(node: &Node) -> Vec<Fragment<'_>> {
                 push_content(&mut fragments, &entry.value);
             }
         }
+        NodeKind::Table(table) => push_table(&mut fragments, table),
+        NodeKind::Chart(chart) => push_chart(&mut fragments, chart),
+        NodeKind::Formula(formula) => push_caption(&mut fragments, formula.caption.as_deref()),
         NodeKind::Path(path) => push_path(&mut fragments, path),
-        _ => {}
+        NodeKind::Connector(connector) => push_connector(&mut fragments, connector),
+        NodeKind::Section { .. }
+        | NodeKind::Shape { .. }
+        | NodeKind::Redacted
+        | NodeKind::Unknown { .. } => {}
     }
     fragments
+}
+
+fn push_style<'a>(fragments: &mut Vec<Fragment<'a>>, style: &'a Style) {
+    let mut push = |path, fields| push_fields(fragments, FieldOwner::Style(path), fields);
+    push("style", &style.extra);
+    if let Some(typography) = &style.typography {
+        push("typography", &typography.extra);
+    }
+    if let Some(background) = &style.background {
+        push("background", &background.extra);
+        if let Some(gradient) = &background.gradient {
+            push("gradient", &gradient.extra);
+            for stop in &gradient.stops {
+                push("stop", &stop.extra);
+            }
+        }
+        if let Some(image) = &background.image {
+            push("image", &image.extra);
+        }
+    }
+    if let Some(border) = &style.border {
+        push("border", &border.extra);
+    }
+    for shadow in &style.shadows {
+        push("shadow", &shadow.extra);
+    }
+}
+
+fn push_table<'a>(fragments: &mut Vec<Fragment<'a>>, table: &'a Table) {
+    push_caption(fragments, table.caption.as_deref());
+    for column in &table.columns {
+        push_fields(fragments, FieldOwner::Table("column"), &column.extra);
+    }
+    if let Some(lines) = &table.lines {
+        push_fields(fragments, FieldOwner::Table("lines"), &lines.extra);
+    }
+    for row in &table.rows {
+        push_fields(fragments, FieldOwner::Table("row"), &row.extra);
+        for cell in &row.cells {
+            push_fields(fragments, FieldOwner::Table("cell"), &cell.look.extra);
+            push_content(fragments, &cell.content);
+        }
+    }
+}
+
+fn push_chart<'a>(fragments: &mut Vec<Fragment<'a>>, chart: &'a Chart) {
+    for series in &chart.series {
+        push_fields(fragments, FieldOwner::Chart("series"), &series.extra);
+    }
+    push_fields(fragments, FieldOwner::Chart("xAxis"), &chart.x_axis.extra);
+    push_fields(fragments, FieldOwner::Chart("yAxis"), &chart.y_axis.extra);
+    push_caption(fragments, chart.caption.as_deref());
+}
+
+fn push_connector<'a>(fragments: &mut Vec<Fragment<'a>>, connector: &'a Connector) {
+    for (path, fields) in [
+        ("from", &connector.from.extra),
+        ("to", &connector.to.extra),
+        ("stroke", &connector.stroke.extra),
+    ] {
+        push_fields(fragments, FieldOwner::Connector(path), fields);
+    }
+}
+
+fn push_caption<'a>(fragments: &mut Vec<Fragment<'a>>, caption: Option<&'a [Inline]>) {
+    push_content(fragments, caption.unwrap_or_default());
 }
 
 fn push_path<'a>(fragments: &mut Vec<Fragment<'a>>, path: &'a Path) {

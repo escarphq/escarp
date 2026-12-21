@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 
 use rhemon_core::document::{
-    Document, DocumentKind, ErrorCode, NodeKind, PassageRole, ValidationLevel,
+    ErrorCode, NodeKind, PassageRole,
     limits::{MAX_DOCUMENT_PATH_POINTS, MAX_PATH_POINTS},
 };
 use serde_json::{Value, json};
@@ -42,12 +42,6 @@ fn changed(change: impl FnOnce(&mut Value)) -> Value {
     let mut path = path();
     change(&mut path);
     with_path(path)
-}
-
-fn assert_rejected(document: Value, code: ErrorCode) {
-    assert_eq!(rejection(document.clone()), code);
-    let draft = Document::from_value_with(document, DocumentKind::Article, ValidationLevel::Draft);
-    assert_eq!(draft.unwrap_err().code(), code);
 }
 
 fn line(points: usize) -> Value {

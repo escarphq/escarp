@@ -311,7 +311,7 @@ fn validates_shapes() {
     assert!(Document::from_value(shape("ellipse", "#FF00FFAA")).is_ok());
     assert!(Document::from_value(shape("rectangle", "#a1b2c3")).is_ok());
     for (kind, fill) in [
-        ("triangle", "#000000"),
+        ("heptagon", "#000000"),
         ("rectangle", "#fff"),
         ("rectangle", "red"),
         ("rectangle", "#gggggg"),

@@ -57,12 +57,6 @@ fn free_group() -> Value {
     )
 }
 
-fn assert_rejected(document: Value, code: ErrorCode) {
-    assert_eq!(rejection(document.clone()), code);
-    let draft = Document::from_value_with(document, DocumentKind::Article, ValidationLevel::Draft);
-    assert_eq!(draft.unwrap_err().code(), code);
-}
-
 fn with_group_layout(layout: Value) -> Value {
     with_group(Some(json!({ "wide": layout })), None)
 }

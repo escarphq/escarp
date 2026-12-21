@@ -59,7 +59,11 @@ fn redact_at(
     level: ValidationLevel,
     implied: ImpliedSources,
 ) -> Result<Document, RedactError> {
-    let analysis = RetirementIndex::new(document).analyze(&targets.resolve(document), implied)?;
+    let analysis = RetirementIndex::new(document).analyze(
+        &targets.resolve(document),
+        implied,
+        targets.root_style(),
+    )?;
     let mut parts = document.clone().into_parts();
     apply_edits(&mut parts, &analysis.edits)?;
     let edited = Document::from_parts(parts);

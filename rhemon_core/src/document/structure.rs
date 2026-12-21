@@ -3,7 +3,8 @@
 use std::collections::{BTreeMap, HashMap, HashSet};
 
 use super::{
-    Breakpoint, Document, DocumentError, DocumentKind, ErrorCode, Id, Layout, Node, NodeKind,
+    Breakpoint, Connector, Document, DocumentError, DocumentKind, ErrorCode, Id, Layout, Node,
+    NodeKind,
     limits::{MAX_SECTION_DEPTH, MAX_TREE_DEPTH},
 };
 
@@ -17,6 +18,9 @@ pub(super) fn validate_structure(
     validate_tree_depth(document)?;
     for (&id, node) in document.nodes() {
         validate_children(document, id, node)?;
+        if let NodeKind::Connector(connector) = &node.kind {
+            validate_connector(document, id, connector)?;
+        }
     }
     validate_frames(document)?;
     validate_section_depth(document)
@@ -144,6 +148,38 @@ fn validate_children(document: &Document, id: Id, node: &Node) -> Result<(), Doc
     }
 }
 
+fn validate_connector(
+    document: &Document,
+    id: Id,
+    connector: &Connector,
+) -> Result<(), DocumentError> {
+    let [from, to] = connector.end_nodes();
+    if from == to {
+        return Err(invalid_connector(
+            id,
+            "connectors must connect two different nodes".to_owned(),
+        ));
+    }
+    for end in [from, to] {
+        let Some(kind) = kind_of(document, end) else {
+            return Err(invalid_connector(
+                id,
+                format!("the connected node {end} does not exist"),
+            ));
+        };
+        if !kind.is_placeable() && !kind.is_unknown() {
+            return Err(invalid_connector(
+                id,
+                format!(
+                    "connectors cannot be attached to {} nodes",
+                    kind.type_name()
+                ),
+            ));
+        }
+    }
+    Ok(())
+}
+
 fn validate_child(
     document: &Document,
     child: Id,
@@ -259,6 +295,10 @@ fn kind_of(document: &Document, id: Id) -> Option<&NodeKind> {
 
 fn frame_without_layout(id: Id, message: String) -> DocumentError {
     DocumentError::new(ErrorCode::FrameWithoutLayout, Some(id), message)
+}
+
+fn invalid_connector(id: Id, message: String) -> DocumentError {
+    DocumentError::new(ErrorCode::InvalidConnector, Some(id), message)
 }
 
 fn heading_required(id: Id) -> DocumentError {

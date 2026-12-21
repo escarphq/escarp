@@ -2,7 +2,7 @@
 
 use axum::body::{Body, Bytes};
 use http_body_util::BodyExt;
-use rhemon_core::document::{Document, NodeKind};
+use rhemon_core::document::{Document, Id, Node};
 use serde_json::json;
 use sha2::{Digest, Sha256};
 use sqlx::{PgConnection, PgPool};
@@ -567,10 +567,8 @@ pub(crate) fn referenced_media(document: &Document) -> Vec<Uuid> {
     document
         .nodes()
         .values()
-        .filter_map(|node| match node.kind {
-            NodeKind::Figure { media, .. } => Some(media.as_uuid()),
-            _ => None,
-        })
+        .flat_map(Node::media_references)
+        .map(Id::as_uuid)
         .collect()
 }
 

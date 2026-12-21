@@ -1,0 +1,292 @@
+// SPDX-License-Identifier: AGPL-3.0-only
+
+use rhemon_core::document::{
+    Breakpoint, CanvasKey, DraftStep, ErrorCode, PassageRole, RedactionTargets, redact_draft,
+    remap_ids,
+};
+use serde_json::{Value, json};
+
+use crate::{
+    fixtures::*,
+    redaction::{assert_secret_gone, ids, redacted, redaction_of},
+    redaction_drafts::{Setup, serialized},
+    remap::{fresh, id_of, mapping_of},
+};
+
+const CONNECTOR: &str = "00000000-0000-7000-8000-000000000f00";
+const OTHER_CONNECTOR: &str = "00000000-0000-7000-8000-000000000f01";
+const SECRET: &str = "secret relation";
+
+fn connector(from: &str, to: &str) -> Value {
+    json!({
+        "type": "connector",
+        "from": { "node": from, "side": "right" },
+        "to": { "node": to },
+        "route": "elbow",
+        "stroke": { "color": "#112233", "width": 2.5, "line": "dashed" },
+        "start": "circle",
+        "end": "arrow",
+        "z": -3,
+        "alt": SECRET
+    })
+}
+
+fn with_connector(connector: Value) -> Value {
+    with_element(article_with_wide_layout(), CONNECTOR, connector)
+}
+
+fn changed(change: impl FnOnce(&mut Value)) -> Value {
+    let mut connector = connector(FIGURE, FACTS);
+    change(&mut connector);
+    with_connector(connector)
+}
+
+fn holds(document: &Value, id: &str) -> bool {
+    document.to_string().contains(id)
+}
+
+#[test]
+fn round_trips_connectors_in_canonical_form() {
+    let document = with_connector(connector(FIGURE, FACTS));
+    assert_eq!(round_trip(document.clone()), document);
+
+    let minimal = json!({
+        "type": "connector",
+        "from": { "node": FIGURE },
+        "to": { "node": FACTS },
+        "stroke": { "color": "#112233", "width": 2 }
+    });
+    let mut defaults = minimal.clone();
+    defaults["z"] = json!(0);
+    defaults["alt"] = json!("");
+    assert_eq!(
+        round_trip(with_connector(defaults))["nodes"][CONNECTOR],
+        minimal
+    );
+}
+
+#[test]
+fn rejects_invalid_connectors() {
+    let changes: [fn(&mut Value); 13] = [
+        |connector| connector["from"] = json!(FIGURE),
+        |connector| connector["from"]["side"] = json!("center"),
+        |connector| connector["route"] = json!("straight"),
+        |connector| connector["stroke"] = json!(null),
+        |connector| connector["stroke"]["width"] = json!(201),
+        |connector| connector["stroke"]["line"] = json!("solid"),
+        |connector| connector["stroke"]["color"] = json!("red"),
+        |connector| connector["end"] = json!("none"),
+        |connector| connector["z"] = json!(10_001),
+        |connector| connector["alt"] = json!(" "),
+        |connector| connector["to"]["node"] = json!(FIGURE),
+        |connector| connector["to"]["node"] = json!(id(999)),
+        |connector| connector["to"]["node"] = json!(HISTORY),
+    ];
+    for change in changes {
+        assert_rejected(changed(change), ErrorCode::InvalidConnector);
+    }
+    assert_rejected(
+        changed(|connector| {
+            connector["frames"] =
+                json!({ "wide": { "x": 0, "y": 0, "width": 9, "height": 9, "z": 0 } });
+        }),
+        ErrorCode::InvalidFrame,
+    );
+    assert_rejected(
+        changed(|connector| connector["to"]["node"] = json!("facts")),
+        ErrorCode::InvalidId,
+    );
+}
+
+#[test]
+fn connects_every_placeable_and_unknown_node_but_no_connector() {
+    for end in [TITLE, HISTORY_HEADING, INTRO, FIGURE, SHAPE] {
+        parse(with_connector(connector(end, FACTS)));
+    }
+    let widget = with_element(
+        with_connector(connector(FIGURE, &id(100))),
+        &id(100),
+        json!({ "type": "widget" }),
+    );
+    parse(widget);
+    assert_rejected(
+        with_element(
+            with_connector(connector(FIGURE, FACTS)),
+            OTHER_CONNECTOR,
+            connector(CONNECTOR, FIGURE),
+        ),
+        ErrorCode::InvalidConnector,
+    );
+}
+
+#[test]
+fn connectors_never_change_canvas_heights() {
+    let key = CanvasKey {
+        container: ARTICLE.parse().unwrap(),
+        breakpoint: Breakpoint::Wide,
+    };
+    let document = parse(changed(|connector| {
+        connector["stroke"]["width"] = json!(200);
+    }));
+
+    assert_eq!(
+        document.canvas_heights().get(&key),
+        parse(article_with_wide_layout()).canvas_heights().get(&key)
+    );
+}
+
+#[test]
+fn reads_only_described_connectors() {
+    let described = parse(with_connector(connector(FIGURE, FACTS)));
+    let (id, _) = described.reading_order().last().unwrap();
+    assert_eq!(id.to_string(), CONNECTOR);
+    let passage = described.text_passages().pop().unwrap();
+    assert_eq!(passage.role, PassageRole::AlternativeText);
+    assert_eq!(passage.text, SECRET);
+
+    let decorative = parse(changed(|connector| connector["alt"] = json!("")));
+    assert!(
+        decorative
+            .reading_order()
+            .all(|(id, _)| id.to_string() != CONNECTOR)
+    );
+}
+
+#[test]
+fn accepts_unknown_connector_fields_only_from_the_base() {
+    let base = with_connector(connector(FIGURE, FACTS));
+    let changes: [fn(&mut Value); 4] = [
+        |connector| connector["label"] = json!("uses"),
+        |connector| connector["from"]["offset"] = json!(0.5),
+        |connector| connector["to"]["offset"] = json!(0.5),
+        |connector| connector["stroke"]["cap"] = json!("round"),
+    ];
+    for change in changes {
+        assert_unknown_content_needs_base(changed(change), base.clone());
+    }
+    assert_unknown_content_needs_base(
+        changed(|connector| connector["to"]["offset"] = json!(0.5)),
+        changed(|connector| connector["from"]["offset"] = json!(0.5)),
+    );
+}
+
+#[test]
+fn connectors_stay_attached_to_markers_without_their_description() {
+    let source = changed(|connector| connector["label"] = json!(SECRET));
+
+    for end in [FIGURE, FACTS] {
+        let outcome = redacted(source.clone(), &[end]);
+
+        let mut expected = connector(&outcome.fresh(FIGURE), &outcome.fresh(FACTS));
+        expected.as_object_mut().unwrap().remove("alt");
+        assert_eq!(outcome.node(CONNECTOR), &expected);
+        assert!(outcome.plan.retired.contains(&id_of(end)));
+        assert!(!outcome.plan.retired.contains(&id_of(CONNECTOR)));
+    }
+    let heading = redacted(
+        with_connector(connector(HISTORY_HEADING, FACTS)),
+        &[HISTORY_HEADING],
+    );
+    assert_secret_gone(&heading, SECRET);
+}
+
+#[test]
+fn connectors_keep_their_description_when_other_elements_are_redacted() {
+    let outcome = redacted(
+        with_connector(connector(FIGURE, FACTS)),
+        &[SHAPE, FACT_ENTRY],
+    );
+
+    assert_eq!(outcome.node(CONNECTOR), &connector(FIGURE, FACTS));
+}
+
+#[test]
+fn connectors_disappear_with_the_nodes_they_were_attached_to() {
+    let source = with_connector(connector(FIGURE, HISTORY_TEXT));
+
+    let outcome = redacted(source, &[HISTORY]);
+
+    assert!(outcome.plan.retired.contains(&id_of(CONNECTOR)));
+    assert!(!holds(&outcome.value, CONNECTOR));
+    assert!(!holds(&outcome.value, &outcome.fresh(CONNECTOR)));
+    assert_secret_gone(&outcome, SECRET);
+    assert_eq!(outcome.node(FIGURE)["type"], "figure");
+}
+
+#[test]
+fn targeted_connectors_are_removed_without_a_marker() {
+    let source = with_connector(connector(FIGURE, FACTS));
+
+    let single = redacted(source.clone(), &[CONNECTOR]);
+    assert_eq!(single.plan.retired, ids(&[CONNECTOR]));
+    assert_eq!(single.value, article_with_wide_layout());
+
+    let everything = redaction_of(source, &RedactionTargets::Everything).unwrap();
+    assert!(everything.document.is_fully_removed());
+    assert_secret_gone(&everything, SECRET);
+}
+
+#[test]
+fn draft_redactions_remove_loose_connectors() {
+    let document = parse(with_connector(connector(FIGURE, HISTORY_TEXT)));
+    let mapping = mapping_of(&document);
+
+    let result = redact_draft(
+        &document,
+        &RedactionTargets::Elements([id_of(HISTORY)].into()),
+        &mapping,
+    )
+    .unwrap();
+
+    assert_eq!(result.nodes().len(), 7);
+    assert!(result.node(id_of(&fresh(&mapping, CONNECTOR))).is_none());
+}
+
+#[test]
+fn remap_rewrites_both_ends() {
+    let original = with_connector(connector(FIGURE, FACTS));
+    let mapping = mapping_of(&parse(original.clone()));
+
+    let remapped = remap_ids(&original, &mapping);
+
+    assert_eq!(
+        remapped["nodes"][fresh(&mapping, CONNECTOR)],
+        connector(&fresh(&mapping, FIGURE), &fresh(&mapping, FACTS))
+    );
+    parse(remapped);
+}
+
+#[test]
+fn drafts_equal_to_the_published_state_end_up_equal_to_the_head() {
+    let source = with_element(
+        with_connector(connector(FIGURE, HISTORY_TEXT)),
+        OTHER_CONNECTOR,
+        connector(HISTORY_HEADING, FACTS),
+    );
+    for target in [HISTORY, HISTORY_TEXT, FIGURE, HISTORY_HEADING, CONNECTOR] {
+        let setup = Setup::redacting(source.clone(), &[target]);
+        for step in [DraftStep::ElementWise, DraftStep::Redaction] {
+            let rewrite = setup.rewrite(&source, step);
+
+            assert_eq!(rewrite.step, step, "{target}");
+            assert_eq!(rewrite.document, setup.head, "{target}");
+        }
+    }
+}
+
+#[test]
+fn drafts_lose_new_connectors_to_removed_nodes() {
+    let setup = Setup::redacting(article_with_wide_layout(), &[HISTORY]);
+    let draft = with_element(
+        with_connector(connector(FIGURE, HISTORY_TEXT)),
+        OTHER_CONNECTOR,
+        connector(FIGURE, FACTS),
+    );
+
+    let rewrite = setup.rewrite(&draft, DraftStep::ElementWise);
+
+    assert_eq!(rewrite.step, DraftStep::ElementWise);
+    let json = serialized(&rewrite);
+    assert!(!json.contains(CONNECTOR));
+    assert!(json.contains(OTHER_CONNECTOR));
+}

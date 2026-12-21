@@ -3,9 +3,13 @@
 #![allow(clippy::unwrap_used)]
 
 mod canvas_heights;
+mod charts;
 mod comparison;
+mod connectors;
 mod drafts;
+mod figures;
 mod fixtures;
+mod formulas;
 mod groups;
 mod markers;
 mod paths;
@@ -17,6 +21,8 @@ mod redaction_drafts;
 mod remap;
 mod serialization;
 mod structure;
+mod styles;
+mod tables;
 mod tree_depth;
 mod unknown_content;
 mod unknown_isolation;

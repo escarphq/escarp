@@ -1,9 +1,11 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 
+use std::{fmt::Display, ops::RangeInclusive};
+
 use serde::ser::SerializeMap;
 use serde_json::{Map, Value};
 
-use super::{DocumentError, ErrorCode, Id};
+use super::{DocumentError, ErrorCode, Id, limits::MAX_ALT_LENGTH};
 
 pub(super) struct Object {
     fields: Map<String, Value>,
@@ -46,6 +48,25 @@ impl Object {
 
     pub(super) fn error(&self, message: impl Into<String>) -> DocumentError {
         DocumentError::new(self.code, self.location, message)
+    }
+
+    pub(super) fn limit_error(&self, message: impl Into<String>) -> DocumentError {
+        DocumentError::new(ErrorCode::LimitExceeded, self.location, message)
+    }
+
+    pub(super) fn entry(&self, value: Value, description: &str) -> Result<Self, DocumentError> {
+        Self::from_value(value, self.code, self.location, description)
+    }
+
+    pub(super) fn nested(&mut self, key: &str) -> Result<Option<Self>, DocumentError> {
+        self.take(key)
+            .map(|value| self.entry(value, &format!("field `{key}`")))
+            .transpose()
+    }
+
+    pub(super) fn required_nested(&mut self, key: &str) -> Result<Self, DocumentError> {
+        let value = self.required(key)?;
+        self.entry(value, &format!("field `{key}`"))
     }
 
     pub(super) fn contains(&self, key: &str) -> bool {
@@ -103,6 +124,86 @@ impl Object {
         self.expect(key, value, "an integer", |value| value.as_i64())
     }
 
+    pub(super) fn number_in(
+        &mut self,
+        key: &str,
+        range: &RangeInclusive<f64>,
+    ) -> Result<f64, DocumentError> {
+        let number = self.number(key)?;
+        self.ensure_in_range(key, number, range)
+    }
+
+    pub(super) fn optional_number_in(
+        &mut self,
+        key: &str,
+        range: &RangeInclusive<f64>,
+    ) -> Result<Option<f64>, DocumentError> {
+        self.optional_number(key)?
+            .map(|number| self.ensure_in_range(key, number, range))
+            .transpose()
+    }
+
+    pub(super) fn positive_number(&mut self, key: &str, max: f64) -> Result<f64, DocumentError> {
+        let number = self.number(key)?;
+        self.ensure_positive(key, number, max)
+    }
+
+    pub(super) fn optional_positive_number(
+        &mut self,
+        key: &str,
+        max: f64,
+    ) -> Result<Option<f64>, DocumentError> {
+        self.optional_number(key)?
+            .map(|number| self.ensure_positive(key, number, max))
+            .transpose()
+    }
+
+    pub(super) fn optional_integer_in<T: TryFrom<i64> + PartialOrd + Display>(
+        &mut self,
+        key: &str,
+        range: &RangeInclusive<T>,
+    ) -> Result<Option<T>, DocumentError> {
+        if !self.contains(key) {
+            return Ok(None);
+        }
+        T::try_from(self.integer(key)?)
+            .ok()
+            .filter(|integer| range.contains(integer))
+            .map(Some)
+            .ok_or_else(|| self.range_error(key, range))
+    }
+
+    pub(super) fn choice<T: Copy>(
+        &mut self,
+        key: &str,
+        choices: &[(&str, T)],
+    ) -> Result<T, DocumentError> {
+        let name = self.string(key)?;
+        self.ensure_choice(key, &name, choices)
+    }
+
+    pub(super) fn optional_choice<T: Copy>(
+        &mut self,
+        key: &str,
+        choices: &[(&str, T)],
+    ) -> Result<Option<T>, DocumentError> {
+        self.optional_string(key)?
+            .map(|name| self.ensure_choice(key, &name, choices))
+            .transpose()
+    }
+
+    pub(super) fn ensure_max_entries(
+        &self,
+        key: &str,
+        count: usize,
+        max: usize,
+    ) -> Result<(), DocumentError> {
+        if count > max {
+            return Err(self.limit_error(format!("`{key}` must not have more than {max} entries")));
+        }
+        Ok(())
+    }
+
     pub(super) fn array(&mut self, key: &str) -> Result<Vec<Value>, DocumentError> {
         let value = self.required(key)?;
         self.expect(key, value, "an array", into_array)
@@ -140,6 +241,49 @@ impl Object {
         self.fields
     }
 
+    fn ensure_in_range(
+        &self,
+        key: &str,
+        number: f64,
+        range: &RangeInclusive<f64>,
+    ) -> Result<f64, DocumentError> {
+        if range.contains(&number) {
+            return Ok(number);
+        }
+        Err(self.range_error(key, range))
+    }
+
+    fn range_error(&self, key: &str, range: &RangeInclusive<impl Display>) -> DocumentError {
+        self.error(format!(
+            "`{key}` must be between {} and {}",
+            range.start(),
+            range.end()
+        ))
+    }
+
+    fn ensure_positive(&self, key: &str, number: f64, max: f64) -> Result<f64, DocumentError> {
+        if number > 0.0 && number <= max {
+            return Ok(number);
+        }
+        Err(self.error(format!("`{key}` must be greater than 0 and at most {max}")))
+    }
+
+    fn ensure_choice<T: Copy>(
+        &self,
+        key: &str,
+        name: &str,
+        choices: &[(&str, T)],
+    ) -> Result<T, DocumentError> {
+        choices
+            .iter()
+            .find(|(choice, _)| *choice == name)
+            .map(|(_, value)| *value)
+            .ok_or_else(|| {
+                let names: Vec<&str> = choices.iter().map(|(choice, _)| *choice).collect();
+                self.error(format!("`{key}` must be one of: {}", names.join(", ")))
+            })
+    }
+
     fn expect<T>(
         &self,
         key: &str,
@@ -168,14 +312,39 @@ pub(super) fn validate_text(
     if text.chars().any(char::is_control) {
         return Err(object.error("text must not contain control characters"));
     }
+    validate_length(text, max_length, object)
+}
+
+pub(super) fn validate_multiline_text(
+    text: &str,
+    max_length: usize,
+    object: &Object,
+) -> Result<(), DocumentError> {
+    if text
+        .chars()
+        .any(|character| character.is_control() && character != '\n')
+    {
+        return Err(object.error("text must not contain control characters except line breaks"));
+    }
+    validate_length(text, max_length, object)
+}
+
+fn validate_length(text: &str, max_length: usize, object: &Object) -> Result<(), DocumentError> {
     if text.chars().count() > max_length {
-        return Err(DocumentError::new(
-            ErrorCode::LimitExceeded,
-            object.location(),
-            format!("text must not be longer than {max_length} characters"),
-        ));
+        return Err(object.limit_error(format!(
+            "text must not be longer than {max_length} characters"
+        )));
     }
     Ok(())
+}
+
+pub(super) fn parse_optional_alt(object: &mut Object) -> Result<String, DocumentError> {
+    let alt = object.optional_string("alt")?.unwrap_or_default();
+    if !alt.is_empty() && alt.trim().is_empty() {
+        return Err(object.error("alternative text must not consist only of whitespace"));
+    }
+    validate_text(&alt, MAX_ALT_LENGTH, object)?;
+    Ok(alt)
 }
 
 fn into_string(value: Value) -> Option<String> {

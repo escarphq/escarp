@@ -34,6 +34,11 @@ pub enum ErrorCode {
     InvalidFigure,
     InvalidShape,
     InvalidPath,
+    InvalidStyle,
+    InvalidTable,
+    InvalidChart,
+    InvalidFormula,
+    InvalidConnector,
     LimitExceeded,
     UnknownContent,
 }
@@ -71,6 +76,11 @@ impl ErrorCode {
             Self::InvalidFigure => "invalid_figure",
             Self::InvalidShape => "invalid_shape",
             Self::InvalidPath => "invalid_path",
+            Self::InvalidStyle => "invalid_style",
+            Self::InvalidTable => "invalid_table",
+            Self::InvalidChart => "invalid_chart",
+            Self::InvalidFormula => "invalid_formula",
+            Self::InvalidConnector => "invalid_connector",
             Self::LimitExceeded => "limit_exceeded",
             Self::UnknownContent => "unknown_content",
         }
