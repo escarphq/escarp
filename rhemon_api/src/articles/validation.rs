@@ -8,6 +8,8 @@ const MAX_TITLE_LENGTH: usize = 300;
 const MAX_SUMMARY_LENGTH: usize = 500;
 const NEUTRAL_SLUG_PREFIX: &str = "removed-";
 const NEUTRAL_SLUG_DIGITS: [usize; 2] = [12, 24];
+pub(crate) const NEUTRAL_ADDRESS_REASON: &str = "Removed for legal reasons";
+pub(crate) const NEUTRAL_SLUG_PATTERN: &str = "^removed-([0-9a-f]{12}|[0-9a-f]{24})$";
 
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct ArticleSlug(String);

@@ -55,6 +55,16 @@ impl From<Uuid> for RevisionId {
     }
 }
 
+#[derive(Debug, Clone, PartialEq, Eq, Serialize)]
+pub struct ArticleReference {
+    pub id: ArticleId,
+    pub language: ContentLanguage,
+    pub slug: String,
+    pub title: String,
+    pub title_redacted: bool,
+    pub text_kind: TextKind,
+}
+
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub enum ArticleLookup {
     Id(ArticleId),

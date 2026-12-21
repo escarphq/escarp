@@ -24,7 +24,10 @@ pub use badges::{
     RevokeBadgeError, award_badge, list_held_badges, revoke_badge,
 };
 pub use identities::{IdentityId, IdentityKind, Username, UsernameError};
-pub(crate) use identities::{find_active_identity, find_identity, find_verified_user_by_username};
+pub(crate) use identities::{
+    find_active_identity, find_active_identity_by_username, find_identity,
+    find_verified_user_by_username,
+};
 pub use profiles::{
     Biography, BiographyError, ChangeProfileDocumentError, DisplayName, DisplayNameError,
     FindProfileDocumentError, ProfileDocument, ProfileDocumentVisibility, ProfileRevisionId,

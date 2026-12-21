@@ -22,12 +22,12 @@ use uuid::Uuid;
 
 use super::{
     RevertPreview, RevertRequest, RevisionComparison, compare_revisions, prepare_revert,
-    preview_revert, publish_revert, service::ComparedArticle,
+    preview_revert, publish_revert,
 };
 use crate::{
     accounts::CsrfProtectedSession,
     articles::{
-        ArticleId, ArticleLookup, Publication, RevisionId, TextKind, check_publishing_allowance,
+        ArticleLookup, ArticleReference, Publication, RevisionId, check_publishing_allowance,
         handlers::{
             parse_article_path, parse_page_query, parse_summary, read_write_request,
             respond_published, respond_with_article_json,
@@ -35,7 +35,6 @@ use crate::{
         responses::RevisionResponse,
     },
     caching::respond_with_revalidated_json,
-    content_language::ContentLanguage,
     error::ApiError,
     licences::LicenceReference,
     state::AppState,
@@ -53,29 +52,6 @@ pub(in crate::articles) fn routes() -> Router<AppState> {
             "/api/v1/articles/{article}/revisions/{revision}/revert",
             get(show_revert_preview).post(revert_article_revision),
         )
-}
-
-#[derive(Serialize)]
-struct ComparedArticleResponse<'a> {
-    id: ArticleId,
-    language: ContentLanguage,
-    slug: &'a str,
-    title: &'a str,
-    title_redacted: bool,
-    text_kind: TextKind,
-}
-
-impl<'a> From<&'a ComparedArticle> for ComparedArticleResponse<'a> {
-    fn from(article: &'a ComparedArticle) -> Self {
-        Self {
-            id: article.id,
-            language: article.language,
-            slug: &article.slug,
-            title: &article.title,
-            title_redacted: article.title_redacted,
-            text_kind: article.text_kind,
-        }
-    }
 }
 
 #[derive(Serialize)]
@@ -118,7 +94,7 @@ impl<'a> From<&'a Change> for ChangeResponse<'a> {
 
 #[derive(Serialize)]
 struct ComparisonResponse<'a> {
-    article: ComparedArticleResponse<'a>,
+    article: &'a ArticleReference,
     from: Option<RevisionResponse<'a>>,
     to: RevisionResponse<'a>,
     changes: Vec<ChangeResponse<'a>>,
@@ -128,7 +104,7 @@ struct ComparisonResponse<'a> {
 impl<'a> From<&'a RevisionComparison> for ComparisonResponse<'a> {
     fn from(comparison: &'a RevisionComparison) -> Self {
         Self {
-            article: ComparedArticleResponse::from(&comparison.article),
+            article: &comparison.article,
             from: comparison.from.as_ref().map(RevisionResponse::from),
             to: RevisionResponse::from(&comparison.to),
             changes: comparison
@@ -151,7 +127,7 @@ struct OutcomeResponse {
 
 #[derive(Serialize)]
 struct RevertPreviewResponse<'a> {
-    article: ComparedArticleResponse<'a>,
+    article: &'a ArticleReference,
     base_revision_id: RevisionId,
     changes: Vec<OutcomeResponse>,
 }
@@ -159,7 +135,7 @@ struct RevertPreviewResponse<'a> {
 impl<'a> From<&'a RevertPreview> for RevertPreviewResponse<'a> {
     fn from(preview: &'a RevertPreview) -> Self {
         Self {
-            article: ComparedArticleResponse::from(&preview.article),
+            article: &preview.article,
             base_revision_id: preview.head,
             changes: preview
                 .outcomes

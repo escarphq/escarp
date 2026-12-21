@@ -8,9 +8,9 @@ use sqlx::{PgConnection, PgExecutor, PgPool};
 use uuid::Uuid;
 
 use super::{
-    ArticleCursor, ArticleId, ArticleLookup, ArticleSlug, ArticleSummary, ArticleTitle,
-    PublishingLimits, RandomArticle, RestoredFrom, RevisionAuthor, RevisionId, RevisionMetadata,
-    RevisionSummary, TextKind,
+    ArticleCursor, ArticleId, ArticleLookup, ArticleReference, ArticleSlug, ArticleSummary,
+    ArticleTitle, PublishingLimits, RandomArticle, RestoredFrom, RevisionAuthor, RevisionId,
+    RevisionMetadata, RevisionSummary, TextKind,
 };
 use crate::{
     accounts::IdentityId,
@@ -101,6 +101,19 @@ pub(super) struct ArticleHeadRow {
     pub(super) text_kind: String,
     pub(super) title: String,
     pub(super) title_redacted: bool,
+}
+
+impl From<ArticleHeadRow> for ArticleReference {
+    fn from(row: ArticleHeadRow) -> Self {
+        Self {
+            id: row.id,
+            language: ContentLanguage::from_stored(&row.language),
+            slug: row.slug,
+            title: row.title,
+            title_redacted: row.title_redacted,
+            text_kind: TextKind::from_stored(&row.text_kind),
+        }
+    }
 }
 
 #[derive(sqlx::FromRow)]

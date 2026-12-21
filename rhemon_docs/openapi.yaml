@@ -2553,6 +2553,48 @@ paths:
                 $ref: "#/components/schemas/Error"
         "429":
           $ref: "#/components/responses/TranslationLinkLimited"
+  /api/v1/changes:
+    get:
+      operationId: listChanges
+      summary: List the recent changes of all articles
+      description: >
+        Returns published revisions and changes of the language, address, text
+        kind and translation links of articles, newest first. Every change is
+        listed exactly once; a change of both language and slug is one entry
+        of the kind `language_changed`. Drafts, moderation and redactions
+        never appear, including addresses that a redaction replaced. The
+        `language` filter compares the current language of the article. Pass
+        `next_cursor` as `cursor` to request the following page and use a
+        cursor only with the filters it was returned for.
+      tags: [articles]
+      parameters:
+        - $ref: "#/components/parameters/ChangeKinds"
+        - $ref: "#/components/parameters/ContentLanguageFilter"
+        - $ref: "#/components/parameters/ChangeCursor"
+        - $ref: "#/components/parameters/PageLimit"
+        - $ref: "#/components/parameters/IfNoneMatch"
+      responses:
+        "200":
+          description: A page of changes.
+          headers:
+            Cache-Control:
+              $ref: "#/components/headers/PublicCacheControl"
+            ETag:
+              $ref: "#/components/headers/ETag"
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ChangeList"
+        "304":
+          $ref: "#/components/responses/NotModified"
+        "400":
+          description: >
+            Invalid query parameters. Codes: `invalid_query` (also for unknown
+            kinds), `invalid_language`, `invalid_cursor`, `invalid_limit`.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
   /api/v1/search:
     get:
       operationId: searchArticles
@@ -3562,6 +3604,57 @@ paths:
             application/json:
               schema:
                 $ref: "#/components/schemas/Error"
+  /api/v1/users/{username}/contributions:
+    get:
+      operationId: listContributions
+      summary: List the contributions of a user or bot
+      description: >
+        Returns the changes the account made to articles, in the same format
+        and order and with the same filters as the recent changes. Private
+        content and moderation never appear. Unknown, malformed and reserved
+        usernames, accounts with an unverified email address and deleted
+        accounts all give the same response.
+      tags: [users]
+      parameters:
+        - name: username
+          in: path
+          required: true
+          description: The username, compared case-insensitively.
+          schema:
+            type: string
+        - $ref: "#/components/parameters/ChangeKinds"
+        - $ref: "#/components/parameters/ContentLanguageFilter"
+        - $ref: "#/components/parameters/ChangeCursor"
+        - $ref: "#/components/parameters/PageLimit"
+        - $ref: "#/components/parameters/IfNoneMatch"
+      responses:
+        "200":
+          description: A page of changes.
+          headers:
+            Cache-Control:
+              $ref: "#/components/headers/PublicCacheControl"
+            ETag:
+              $ref: "#/components/headers/ETag"
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ChangeList"
+        "304":
+          $ref: "#/components/responses/NotModified"
+        "400":
+          description: >
+            Invalid query parameters. Codes: `invalid_query` (also for unknown
+            kinds), `invalid_language`, `invalid_cursor`, `invalid_limit`.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+        "404":
+          description: "No visible user has this username. Code: `not_found`."
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
   /api/v1/users/{username}/document:
     get:
       operationId: getPublicProfileDocument
@@ -4528,6 +4621,26 @@ components:
         not determined.
       schema:
         type: string
+    ChangeKinds:
+      name: kind
+      in: query
+      description: >
+        Only returns changes of these kinds, separated by commas. Without this
+        parameter, all kinds are returned.
+      style: form
+      explode: false
+      schema:
+        type: array
+        minItems: 1
+        items:
+          $ref: "#/components/schemas/ChangeKind"
+    ChangeCursor:
+      name: cursor
+      in: query
+      description: Returns changes older than this change.
+      schema:
+        type: string
+        format: uuid
     MediaId:
       name: media_id
       in: path
@@ -5939,6 +6052,179 @@ components:
       description: >
         A change in the language and address history. `kind` can gain values;
         clients must skip entries of unknown kinds.
+    ChangeKind:
+      type: string
+      enum:
+        - created
+        - edited
+        - restored
+        - reverted
+        - translated
+        - language_changed
+        - address_changed
+        - text_kind_changed
+        - translation_linked
+        - translation_unlinked
+      description: >
+        `created`, `edited`, `restored`, `reverted` and `translated` are
+        published revisions; `translated` is the first revision of a translation. More
+        kinds may be added; clients must skip entries of unknown kinds.
+    ChangeList:
+      type: object
+      required: [changes, next_cursor]
+      properties:
+        changes:
+          type: array
+          items:
+            $ref: "#/components/schemas/Change"
+        next_cursor:
+          type: [string, "null"]
+          format: uuid
+    Change:
+      type: object
+      required: [id, kind, created_at, article, actor, revision, details]
+      properties:
+        id:
+          type: string
+          format: uuid
+          description: Equals the revision identifier for published revisions.
+        kind:
+          $ref: "#/components/schemas/ChangeKind"
+        created_at:
+          type: string
+          format: date-time
+        article:
+          $ref: "#/components/schemas/ArticleReference"
+          description: The changed article as it is now.
+        actor:
+          type:
+            - object
+            - "null"
+          description: Null for changes without an existing account.
+          required: [id, username]
+          properties:
+            id:
+              type: string
+              format: uuid
+            username:
+              type: string
+        revision:
+          description: The published revision, or null for all other kinds.
+          oneOf:
+            - $ref: "#/components/schemas/ChangedRevision"
+            - type: "null"
+        details:
+          description: >
+            Null for published revisions. `AddressChangeDetails` for
+            `language_changed` and `address_changed`, `TextKindChangeDetails`
+            for `text_kind_changed`, `TranslationLinkChangeDetails` for
+            `translation_linked` and `translation_unlinked`.
+          oneOf:
+            - $ref: "#/components/schemas/AddressChangeDetails"
+            - $ref: "#/components/schemas/TextKindChangeDetails"
+            - $ref: "#/components/schemas/TranslationLinkChangeDetails"
+            - type: "null"
+    ChangedRevision:
+      type: object
+      required:
+        - id
+        - parent_id
+        - summary
+        - summary_redacted
+        - redacted_at
+        - restored_from_revision_id
+        - reverted_revision_id
+        - translation_source
+      properties:
+        id:
+          type: string
+          format: uuid
+        parent_id:
+          type: [string, "null"]
+          format: uuid
+        summary:
+          type: string
+          maxLength: 500
+          description: Empty if `summary_redacted` is true.
+        summary_redacted:
+          type: boolean
+        redacted_at:
+          type: [string, "null"]
+          format: date-time
+          description: When a redaction rewrote this revision, or null.
+        restored_from_revision_id:
+          type: [string, "null"]
+          format: uuid
+        reverted_revision_id:
+          type: [string, "null"]
+          format: uuid
+          description: The revision whose changes were undone, set only for `reverted`.
+        translation_source:
+          type: [object, "null"]
+          description: The translated revision, set only for `translated`.
+          required: [article_id, revision_id]
+          properties:
+            article_id:
+              type: string
+              format: uuid
+            revision_id:
+              type: string
+              format: uuid
+    AddressChangeDetails:
+      type: object
+      required:
+        - previous_language
+        - language
+        - previous_slug
+        - previous_slug_redacted
+        - slug
+        - slug_redacted
+        - reason
+        - reason_redacted
+      properties:
+        previous_language:
+          $ref: "#/components/schemas/ContentLanguage"
+        language:
+          $ref: "#/components/schemas/ContentLanguage"
+        previous_slug:
+          type: [string, "null"]
+          description: >
+            Null if `previous_slug_redacted` is true and for changes of the
+            language from before language-specific addresses.
+        previous_slug_redacted:
+          type: boolean
+        slug:
+          type: [string, "null"]
+          description: >
+            Null if `slug_redacted` is true and for changes of the language
+            from before language-specific addresses.
+        slug_redacted:
+          type: boolean
+        reason:
+          type: [string, "null"]
+          description: >
+            Null if only the language changed or if `reason_redacted` is true.
+        reason_redacted:
+          type: boolean
+    TextKindChangeDetails:
+      type: object
+      required: [previous_text_kind, text_kind]
+      properties:
+        previous_text_kind:
+          $ref: "#/components/schemas/TextKind"
+        text_kind:
+          $ref: "#/components/schemas/TextKind"
+    TranslationLinkChangeDetails:
+      type: object
+      required: [linked_article]
+      properties:
+        linked_article:
+          description: >
+            The article the changed article was linked through, as it is now.
+            Null for `translation_unlinked`.
+          oneOf:
+            - $ref: "#/components/schemas/ArticleReference"
+            - type: "null"
     ArticleTranslationChange:
       type: object
       required: [id, kind, article, linked_article, changed_by, created_at]

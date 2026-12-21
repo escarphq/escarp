@@ -16,7 +16,7 @@ use super::{
 };
 use crate::{
     accounts::IdentityId,
-    articles::load_stored_mappings,
+    articles::{NEUTRAL_ADDRESS_REASON, load_stored_mappings},
     audit::{AuditEvent, record_audit_event},
     document_reads::DocumentReads,
     drafts::{find_drafts_holding, find_drafts_of_article, rewrite_drafts_for_redaction},
@@ -25,7 +25,7 @@ use crate::{
         errors::RedactionError,
         models::Category,
         plan::{ids_value, map_redact_error, read_revision, recorded_family},
-        repository::{self, AddressInfo, ArticleRow, NEUTRAL_ADDRESS_REASON, RevisionInfo},
+        repository::{self, AddressInfo, ArticleRow, RevisionInfo},
         service::{find_open_copies, mapping_value, remap_head, uuids_of},
     },
 };

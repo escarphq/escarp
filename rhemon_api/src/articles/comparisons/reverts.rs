@@ -8,13 +8,14 @@ use rhemon_core::document::{
 use sqlx::{PgConnection, PgPool};
 use uuid::Uuid;
 
-use super::service::{ComparedArticle, RevertPreview, load_documents};
+use super::service::{RevertPreview, load_documents};
 use crate::{
     accounts::IdentityId,
     articles::{
-        ArticleId, ArticleLookup, ArticleTitle, ArticleTitleError, FindArticleError, Publication,
-        PublishedRevision, PublishingAllowanceError, PublishingLimitExceeded, PublishingLimits,
-        RevisionId, RevisionSummary, StoredDocumentError,
+        ArticleId, ArticleLookup, ArticleReference, ArticleTitle, ArticleTitleError,
+        FindArticleError, Publication, PublishedRevision, PublishingAllowanceError,
+        PublishingLimitExceeded, PublishingLimits, RevisionId, RevisionSummary,
+        StoredDocumentError,
         limits::reserve_publication,
         redaction_guard::{RedactionGuardError, check_redactions, reject_redacted_title},
         repository::{self, NewRevision},
@@ -142,7 +143,7 @@ pub async fn preview_revert(
 }
 
 struct ComputedRevert {
-    article: ComparedArticle,
+    article: ArticleReference,
     head: RevisionId,
     parent: RevisionId,
     revert: Revert,
@@ -204,7 +205,7 @@ async fn compute_revert(
     .await
     .map_err(|error| sqlx::Error::Io(std::io::Error::other(error)))??;
     Ok(ComputedRevert {
-        article: ComparedArticle::from(article),
+        article: ArticleReference::from(article),
         head,
         parent,
         revert,

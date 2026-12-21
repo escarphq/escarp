@@ -5,10 +5,8 @@ use sqlx::PgConnection;
 use uuid::Uuid;
 
 use super::models::Category;
-use crate::articles::UUID_PATTERN;
+use crate::articles::{NEUTRAL_ADDRESS_REASON, NEUTRAL_SLUG_PATTERN, UUID_PATTERN};
 
-pub(super) const NEUTRAL_ADDRESS_REASON: &str = "Removed for legal reasons";
-const NEUTRAL_SLUG_PATTERN: &str = "^removed-([0-9a-f]{12}|[0-9a-f]{24})$";
 const ADDRESS_KEY: &str = "md5(article_id::text || ':' || language || ':' \
     || (extract(epoch FROM created_at) * 1000000)::bigint::text)::uuid";
 const ADDRESSES_MIGRATION: i64 = 20_261_220_130_000;

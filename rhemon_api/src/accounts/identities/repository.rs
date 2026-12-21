@@ -54,6 +54,25 @@ pub(crate) async fn find_active_identity(
     .await
 }
 
+pub(crate) async fn find_active_identity_by_username(
+    executor: impl PgExecutor<'_>,
+    username: &Username,
+) -> Result<Option<IdentityId>, sqlx::Error> {
+    sqlx::query_scalar(
+        "SELECT identities.id
+         FROM identities
+         LEFT JOIN users ON users.id = identities.id
+         WHERE identities.username = $1
+           AND (identities.kind = 'bot'
+                OR (identities.kind = 'user'
+                    AND users.id IS NOT NULL
+                    AND users.verification_deadline IS NULL))",
+    )
+    .bind(username.as_str())
+    .fetch_optional(executor)
+    .await
+}
+
 pub(crate) async fn find_identity(
     executor: impl PgExecutor<'_>,
     id: Uuid,

@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 
 mod addresses;
+mod changes;
 mod comparisons;
 mod errors;
 mod handlers;
@@ -25,6 +26,10 @@ pub use addresses::{
     ArticleAddressChangePage, ArticleSlugChange, ChangeArticleAddressError,
     change_article_language, change_article_slug, list_article_address_changes,
 };
+pub use changes::{
+    Change, ChangeDetails, ChangeFilter, ChangeId, ChangeKind, ChangeKindError, ChangeKindFilter,
+    ChangePage, ChangedRevision, RevisionReference, list_changes, list_contributions,
+};
 pub use comparisons::{
     PreparedRevert, RevertChangesError, RevertPreview, RevertRequest, RevisionComparison,
     compare_revisions, prepare_revert, preview_revert, publish_revert,
@@ -46,9 +51,9 @@ pub use limits::{
     check_publishing_allowance,
 };
 pub use models::{
-    ArticleCursor, ArticleCursorError, ArticleId, ArticleLookup, ArticlePage, ArticleRevision,
-    ArticleSummary, PageSize, PageSizeError, PublishedRevision, RandomArticle, RestoredFrom,
-    RevisionAuthor, RevisionId, RevisionMetadata, RevisionPage, TranslationSource,
+    ArticleCursor, ArticleCursorError, ArticleId, ArticleLookup, ArticlePage, ArticleReference,
+    ArticleRevision, ArticleSummary, PageSize, PageSizeError, PublishedRevision, RandomArticle,
+    RestoredFrom, RevisionAuthor, RevisionId, RevisionMetadata, RevisionPage, TranslationSource,
 };
 pub use redaction_guard::{RedactionGuardError, find_subject_of_revision};
 pub(crate) use redaction_guard::{
@@ -90,3 +95,4 @@ pub use validation::{
     ArticleSlug, ArticleSlugError, ArticleTitle, ArticleTitleError, RevisionSummary,
     RevisionSummaryError,
 };
+pub(crate) use validation::{NEUTRAL_ADDRESS_REASON, NEUTRAL_SLUG_PATTERN};

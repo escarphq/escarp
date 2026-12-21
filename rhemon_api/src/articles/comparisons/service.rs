@@ -8,13 +8,12 @@ use sqlx::{PgConnection, PgExecutor, PgPool};
 
 use crate::{
     articles::{
-        ArticleId, ArticleLookup, FindArticleError, RevisionId, RevisionMetadata,
-        StoredDocumentError, TextKind,
+        ArticleId, ArticleLookup, ArticleReference, FindArticleError, RevisionId, RevisionMetadata,
+        StoredDocumentError,
         redaction_guard::load_stored_mappings,
-        repository::{self, ArticleHeadRow, ArticleRevisionRow},
+        repository::{self, ArticleRevisionRow},
         service::{parse_stored_document, stored_size},
     },
-    content_language::ContentLanguage,
     document_reads::{DocumentReads, OwnedDocumentReadPermit},
 };
 
@@ -24,32 +23,9 @@ const COMPARISON_LIMITS: ComparisonLimits = ComparisonLimits {
 };
 const BEGIN_READ_SNAPSHOT: &str = "BEGIN ISOLATION LEVEL REPEATABLE READ, READ ONLY";
 
-#[derive(Debug, Clone, PartialEq, Eq)]
-pub struct ComparedArticle {
-    pub id: ArticleId,
-    pub language: ContentLanguage,
-    pub slug: String,
-    pub title: String,
-    pub title_redacted: bool,
-    pub text_kind: TextKind,
-}
-
-impl From<ArticleHeadRow> for ComparedArticle {
-    fn from(row: ArticleHeadRow) -> Self {
-        Self {
-            id: row.id,
-            language: ContentLanguage::from_stored(&row.language),
-            slug: row.slug,
-            title: row.title,
-            title_redacted: row.title_redacted,
-            text_kind: TextKind::from_stored(&row.text_kind),
-        }
-    }
-}
-
 #[derive(Debug, Clone, PartialEq)]
 pub struct RevisionComparison {
-    pub article: ComparedArticle,
+    pub article: ArticleReference,
     pub from: Option<RevisionMetadata>,
     pub to: RevisionMetadata,
     pub comparison: Comparison,
@@ -57,7 +33,7 @@ pub struct RevisionComparison {
 
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct RevertPreview {
-    pub article: ComparedArticle,
+    pub article: ArticleReference,
     pub head: RevisionId,
     pub outcomes: Vec<ChangeOutcome>,
 }
@@ -104,7 +80,7 @@ pub async fn compare_revisions(
     let comparison = comparison.ok_or(FindArticleError::NotFound)?;
     Ok((
         RevisionComparison {
-            article: ComparedArticle::from(article),
+            article: ArticleReference::from(article),
             from: from_metadata,
             to: to_metadata,
             comparison,
