@@ -37,6 +37,7 @@ use crate::{
     client_ip::TrustedProxies,
     config::{EmailVerificationConfig, RegistrationConfig, SessionConfig},
     error::ApiError,
+    instance::is_admitted,
     mail::Mailer,
     rate_limit::RateLimiter,
     state::AppState,
@@ -208,6 +209,7 @@ struct RegisterRequest {
     display_name: Option<String>,
     email: String,
     password: String,
+    invitation_code: Option<String>,
 }
 
 #[derive(Serialize)]
@@ -241,6 +243,10 @@ async fn register(
         request.password,
     )
     .map_err(reject_registration)?;
+    let registration = match &request.invitation_code {
+        Some(code) => registration.with_invitation_code(code),
+        None => registration,
+    };
 
     let id = register_user(
         &state.db,
@@ -253,6 +259,7 @@ async fn register(
         RegisterUserError::UsernameTaken => {
             ApiError::conflict("username_taken", "username is already taken")
         }
+        RegisterUserError::Rejected(rejection) => rejection.into(),
         RegisterUserError::PasswordHashing(PasswordHashingError::Busy) => ApiError::ServiceBusy {
             retry_after: state.auth.hashing_retry_after,
         },
@@ -385,6 +392,7 @@ struct LoginResponse {
     account: Account,
     session: SessionView,
     csrf_token: String,
+    admitted: bool,
 }
 
 async fn log_in(
@@ -463,6 +471,9 @@ async fn log_in(
         .ok_or_else(|| {
             ApiError::unauthenticated("invalid_credentials", LogInError::InvalidCredentials)
         })?;
+    let admitted = is_admitted(&state.db, user_id)
+        .await
+        .map_err(ApiError::internal)?;
     tracing::info!(identity_id = %user_id.as_uuid(), "session started");
 
     let cookie = state.sessions.cookie.issue(&token, state.sessions.lifetime);
@@ -473,6 +484,7 @@ async fn log_in(
             current: true,
         },
         csrf_token: token.csrf_token(),
+        admitted,
     };
     Ok(([(SET_COOKIE, cookie)], private_json(body)).into_response())
 }

@@ -4,7 +4,8 @@ use std::time::Duration;
 
 use sqlx::PgPool;
 
-use super::repository;
+use super::{repository, service::delete_expired_registrations};
+use crate::instance::erase_invitation_personal_data;
 
 const CLEANUP_BATCH_SIZE: u32 = 100;
 const MAX_CLEANUP_BATCHES_PER_RUN: u32 = 50;
@@ -14,6 +15,7 @@ pub struct RegistrationCleanup {
     pub registrations: u64,
     pub tokens: u64,
     pub deliveries: u64,
+    pub erased_invitations: u64,
 }
 
 pub async fn clean_up_registrations(
@@ -23,7 +25,7 @@ pub async fn clean_up_registrations(
     let batch_size = i64::from(CLEANUP_BATCH_SIZE);
     let mut cleanup = RegistrationCleanup::default();
     for _ in 0..MAX_CLEANUP_BATCHES_PER_RUN {
-        let registrations = repository::delete_expired_registrations(pool, batch_size).await?;
+        let registrations = delete_expired_registrations(pool, batch_size).await?;
         let tokens = repository::delete_expired_email_verification_tokens(pool, batch_size).await?;
         let deliveries = repository::delete_old_email_verification_deliveries(
             pool,
@@ -31,13 +33,18 @@ pub async fn clean_up_registrations(
             batch_size,
         )
         .await?;
+        let erased_invitations = erase_invitation_personal_data(pool, batch_size).await?;
 
         cleanup.registrations += registrations;
         cleanup.tokens += tokens;
         cleanup.deliveries += deliveries;
+        cleanup.erased_invitations += erased_invitations;
 
         let full_batch = u64::from(CLEANUP_BATCH_SIZE);
-        if registrations < full_batch && tokens < full_batch && deliveries < full_batch {
+        if [registrations, tokens, deliveries, erased_invitations]
+            .into_iter()
+            .all(|processed| processed < full_batch)
+        {
             break;
         }
     }
@@ -58,6 +65,7 @@ pub async fn run_registration_cleanup(
                 registrations = cleanup.registrations,
                 tokens = cleanup.tokens,
                 deliveries = cleanup.deliveries,
+                erased_invitations = cleanup.erased_invitations,
                 "cleaned up expired registrations"
             ),
             Ok(_) => {}

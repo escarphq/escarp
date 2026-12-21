@@ -20,7 +20,7 @@ const ROLE_TARGET: &str = "role";
 const IDENTITY_TARGET: &str = "identity";
 
 #[derive(Debug, thiserror::Error)]
-pub(crate) enum RoleError {
+pub enum RoleError {
     #[error("you do not have the permissions required for this action")]
     PermissionDenied,
     #[error("the role does not exist")]
@@ -35,7 +35,9 @@ pub(crate) enum RoleError {
     NameTaken,
     #[error("no more roles can be created")]
     RoleLimitReached,
-    #[error("the change would leave no unrestricted account holding every permission")]
+    #[error(
+        "the change would leave no unrestricted account with access that holds every permission"
+    )]
     LastAdministrator,
     #[error(transparent)]
     Database(#[from] sqlx::Error),
@@ -155,7 +157,7 @@ pub(crate) async fn list_identity_roles(
 
 pub(crate) struct AuthorityChange {
     transaction: Transaction<'static, Postgres>,
-    actor: IdentityId,
+    actor: Option<IdentityId>,
     permissions: PermissionSet,
 }
 
@@ -174,8 +176,18 @@ impl AuthorityChange {
         }
         Ok(Self {
             transaction,
-            actor,
+            actor: Some(actor),
             permissions,
+        })
+    }
+
+    pub(crate) async fn begin_from_command_line(pool: &PgPool) -> Result<Self, RoleError> {
+        let mut transaction = pool.begin().await?;
+        repository::lock_role_changes(&mut transaction).await?;
+        Ok(Self {
+            transaction,
+            actor: None,
+            permissions: Permission::ALL.into_iter().collect(),
         })
     }
 
@@ -217,12 +229,15 @@ impl AuthorityChange {
         &mut self,
         identity_id: IdentityId,
     ) -> Result<(), RoleError> {
+        if self.actor.is_none() {
+            return Ok(());
+        }
         let keys = self.permissions.keys();
         Self::deny_if(repository::identity_exceeds(self.connection(), identity_id, &keys).await?)
     }
 
     pub(crate) async fn count_administrators(&mut self) -> Result<i64, RoleError> {
-        Ok(repository::count_unrestricted_administrators(self.connection()).await?)
+        Ok(repository::count_effective_administrators(self.connection()).await?)
     }
 
     pub(crate) async fn ensure_administrator_remains(
@@ -240,10 +255,15 @@ impl AuthorityChange {
         action: &'static str,
         target_type: &'static str,
         target_id: Uuid,
-        details: serde_json::Value,
+        mut details: serde_json::Value,
     ) -> Result<(), RoleError> {
+        if self.actor.is_none()
+            && let Some(details) = details.as_object_mut()
+        {
+            details.insert("source".to_owned(), "command_line".into());
+        }
         let event = AuditEvent {
-            actor: Some(self.actor),
+            actor: self.actor,
             action,
             target_type,
             target_id,

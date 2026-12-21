@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 
-use axum::{Router, body::Body, http::Request};
+use axum::{Router, body::Body, http::Request, middleware};
 use tower_http::{
     request_id::{MakeRequestUuid, PropagateRequestIdLayer, RequestId, SetRequestIdLayer},
     trace::{DefaultOnResponse, TraceLayer},
@@ -8,8 +8,8 @@ use tower_http::{
 use tracing::{Level, Span};
 
 use crate::{
-    account_export, accounts, articles, drafts, error::ApiError, health, media, permissions,
-    redactions, reports, state::AppState,
+    account_export, accounts, articles, drafts, error::ApiError, health, instance, media,
+    permissions, redactions, reports, state::AppState,
 };
 
 pub fn build_router(state: AppState) -> Router {
@@ -19,11 +19,16 @@ pub fn build_router(state: AppState) -> Router {
         .merge(account_export::routes())
         .merge(articles::routes())
         .merge(drafts::routes())
+        .merge(instance::routes())
         .merge(permissions::routes())
         .merge(media::routes())
         .merge(redactions::routes())
         .merge(reports::routes())
         .fallback(respond_not_found)
+        .layer(middleware::from_fn_with_state(
+            state.clone(),
+            instance::guard_private_instance,
+        ))
         .layer(PropagateRequestIdLayer::x_request_id())
         .layer(
             TraceLayer::new_for_http()
@@ -113,6 +118,14 @@ mod tests {
 
         assert_eq!(status, StatusCode::SERVICE_UNAVAILABLE);
         assert_eq!(body["error"]["code"], "database_unavailable");
+    }
+
+    #[tokio::test]
+    async fn gated_routes_fail_closed_without_settings() {
+        let (status, _, body) = send_get(router_without_database(), "/api/v1/articles").await;
+
+        assert_eq!(status, StatusCode::INTERNAL_SERVER_ERROR);
+        assert_eq!(body["error"]["code"], "internal_error");
     }
 
     #[tokio::test]

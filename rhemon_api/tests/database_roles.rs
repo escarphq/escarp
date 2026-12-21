@@ -250,6 +250,47 @@ async fn runtime_role_cannot_delete_moderation_history(owner: PgPool) {
 }
 
 #[sqlx::test(migrations = "../migrations")]
+async fn runtime_role_keeps_invitations_and_the_settings_row(owner: PgPool) {
+    with_runtime_role(owner, |_, runtime, role| async move {
+        for (table, expected) in [
+            ("instance_invitations", (true, true, true, false, false)),
+            ("instance_settings", (true, false, true, false, false)),
+            ("instance_admissions", (true, true, true, true, false)),
+        ] {
+            let privileges: (bool, bool, bool, bool, bool) = sqlx::query_as(
+                "SELECT has_table_privilege($1, $2, 'SELECT'),
+                        has_table_privilege($1, $2, 'INSERT'),
+                        has_table_privilege($1, $2, 'UPDATE'),
+                        has_table_privilege($1, $2, 'DELETE'),
+                        has_table_privilege($1, $2, 'TRUNCATE')",
+            )
+            .bind(&role)
+            .bind(table)
+            .fetch_one(&runtime)
+            .await
+            .unwrap();
+            assert_eq!(privileges, expected, "{table}");
+        }
+        for statement in [
+            "DELETE FROM instance_invitations",
+            "DELETE FROM instance_settings",
+            "INSERT INTO instance_settings (singleton, access, registration)
+             VALUES (true, 'public', 'open')",
+        ] {
+            assert!(
+                is_privilege_error(sqlx::query(statement).execute(&runtime).await),
+                "{statement}"
+            );
+        }
+        sqlx::query("UPDATE instance_settings SET access = 'private'")
+            .execute(&runtime)
+            .await
+            .unwrap();
+    })
+    .await;
+}
+
+#[sqlx::test(migrations = "../migrations")]
 async fn granting_is_repeatable_and_covers_tables_of_later_migrations(owner: PgPool) {
     with_runtime_role(owner, |owner, runtime, role| async move {
         sqlx::query("CREATE TABLE role_later (id integer PRIMARY KEY)")

@@ -232,7 +232,15 @@ impl TestApp {
         confirm_email_verification(&self.pool, issued.token.as_str())
             .await
             .unwrap();
+        self.log_in(username).await
+    }
 
+    pub async fn log_in(&self, username: &str) -> Session {
+        let user_id = sqlx::query_scalar("SELECT id FROM identities WHERE username = $1")
+            .bind(username)
+            .fetch_one(&self.pool)
+            .await
+            .unwrap();
         let login = json!({ "identifier": username, "password": PASSWORD });
         let response = self
             .send(Method::POST, "/api/v1/auth/login", None, &login)

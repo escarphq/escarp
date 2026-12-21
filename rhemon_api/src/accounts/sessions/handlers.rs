@@ -23,6 +23,7 @@ use super::{
 use crate::{
     accounts::users::{Account, find_account},
     error::ApiError,
+    instance::is_admitted,
     state::AppState,
 };
 
@@ -67,6 +68,7 @@ struct AccountResponse {
 struct CurrentSessionResponse {
     session: SessionView,
     csrf_token: String,
+    admitted: bool,
 }
 
 async fn show_current_session(
@@ -79,12 +81,16 @@ async fn show_current_session(
         .ok_or_else(|| {
             ApiError::unauthenticated("unauthenticated", "a valid session is required")
         })?;
+    let admitted = is_admitted(&state.db, session.user_id)
+        .await
+        .map_err(ApiError::internal)?;
     Ok(private_json(CurrentSessionResponse {
         session: SessionView {
             summary,
             current: true,
         },
         csrf_token: session.token.csrf_token(),
+        admitted,
     }))
 }
 

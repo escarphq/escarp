@@ -17,6 +17,8 @@ pub struct PageSize(u8);
 pub struct PageSizeError;
 
 impl PageSize {
+    pub(crate) const LARGEST: Self = Self(MAX_PAGE_SIZE);
+
     pub fn new(size: u32) -> Result<Self, PageSizeError> {
         u8::try_from(size)
             .ok()

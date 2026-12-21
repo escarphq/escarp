@@ -2,6 +2,27 @@ openapi: 3.1.0
 info:
   title: Rhemon API
   version: v1
+  description: >
+    `GET /api/v1/instance` tells whether an instance is public or private. On a
+    private instance every operation needs a session of an admitted account.
+    Without a valid session it answers `401` with the code `unauthenticated`,
+    and without an admission `403` with the code `instance_access_required`,
+    before the request body is read. These answers are not repeated at the
+    individual operations.
+
+
+    Available without a session are `GET /api/v1/instance`,
+    `POST /api/v1/invitations/check`, registration, login, email verification,
+    password reset, `GET /api/v1/reports/contact` and `POST /api/v1/reports`.
+    A session without an admission is enough for `GET /api/v1/account`, its
+    password, export, permissions and restriction, the current session, logout
+    and the list and revocation of sessions.
+
+
+    On a private instance every response of an operation that needs an
+    admission carries `Cache-Control: private, no-store`, and media variants
+    carry `Cross-Origin-Resource-Policy: same-origin`, instead of the values
+    documented at the operations.
   license:
     name: AGPL-3.0-only
     identifier: AGPL-3.0-only
@@ -14,6 +35,11 @@ paths:
         Creates an unverified account that reserves its username until the
         registration expires, and sends a verification email. The response is
         the same whether or not the email address is already in use.
+        `invitation_code` is required when the instance registers accounts by
+        invitation only and optional when registration is open; a code that is
+        sent is never ignored. It is redeemed together with the creation of
+        the account, which is then admitted to the instance. If the address is
+        not verified in time, the invitation becomes usable again.
       tags: [auth]
       requestBody:
         required: true
@@ -36,6 +62,11 @@ paths:
                   type: string
                   minLength: 15
                   maxLength: 128
+                invitation_code:
+                  type: [string, "null"]
+                  description: >
+                    An invitation code. Case, spaces and dashes are ignored.
+                  examples: [RHMN-0123A-BCDEF-GHJKM-NPQRS]
       responses:
         "202":
           description: The account was created and awaits email verification.
@@ -47,13 +78,24 @@ paths:
           description: >
             Invalid input. Codes: `invalid_request_body`, `invalid_username`,
             `username_reserved`, `invalid_display_name`, `invalid_email`,
-            `invalid_password`.
+            `invalid_password`, `invitation_invalid`.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+        "403":
+          description: >
+            The instance does not accept this registration. Codes:
+            `registration_closed`, `invitation_required`.
           content:
             application/json:
               schema:
                 $ref: "#/components/schemas/Error"
         "409":
-          description: "The username is taken. Code: `username_taken`."
+          description: >
+            The username is taken or the invitation cannot be used. Codes:
+            `username_taken`, `invitation_expired`, `invitation_revoked`,
+            `invitation_redeemed`, `invitation_email_mismatch`.
           content:
             application/json:
               schema:
@@ -69,6 +111,67 @@ paths:
             application/json:
               schema:
                 $ref: "#/components/schemas/Error"
+  /api/v1/invitations/check:
+    post:
+      operationId: checkInvitation
+      summary: Check an invitation code
+      description: >
+        Public. Reports whether an invitation can be used, without redeeming
+        it and independently of the registration mode of the instance. The
+        bound email address of a personal invitation is not revealed; only a
+        registration with that address succeeds. Limited to 20 requests per
+        client address in 10 minutes (IPv6 clients are grouped by their /64
+        network).
+      tags: [auth]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [code]
+              properties:
+                code:
+                  type: string
+                  description: >
+                    An invitation code. Case, spaces and dashes are ignored.
+                  examples: [RHMN-0123A-BCDEF-GHJKM-NPQRS]
+      responses:
+        "200":
+          description: The invitation can be used.
+          headers:
+            Cache-Control:
+              $ref: "#/components/headers/NoStore"
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [kind, expires_at]
+                properties:
+                  kind:
+                    type: string
+                    enum: [personal, transferable]
+                  expires_at:
+                    type: [string, "null"]
+                    format: date-time
+        "400":
+          description: >
+            Malformed or unknown code. Codes: `invalid_request_body`,
+            `invitation_invalid`.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+        "409":
+          description: >
+            The invitation cannot be used. Codes: `invitation_expired`,
+            `invitation_revoked`, `invitation_redeemed`.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+        "429":
+          $ref: "#/components/responses/RateLimited"
   /api/v1/auth/email-verification/confirm:
     post:
       operationId: confirmEmailVerification
@@ -335,7 +438,7 @@ paths:
             application/json:
               schema:
                 type: object
-                required: [account, session, csrf_token]
+                required: [account, session, csrf_token, admitted]
                 properties:
                   account:
                     $ref: "#/components/schemas/Account"
@@ -343,6 +446,8 @@ paths:
                     $ref: "#/components/schemas/Session"
                   csrf_token:
                     $ref: "#/components/schemas/CsrfToken"
+                  admitted:
+                    $ref: "#/components/schemas/Admitted"
         "400":
           description: "The request body is malformed. Code: `invalid_request_body`."
           content:
@@ -415,12 +520,14 @@ paths:
             application/json:
               schema:
                 type: object
-                required: [session, csrf_token]
+                required: [session, csrf_token, admitted]
                 properties:
                   session:
                     $ref: "#/components/schemas/Session"
                   csrf_token:
                     $ref: "#/components/schemas/CsrfToken"
+                  admitted:
+                    $ref: "#/components/schemas/Admitted"
         "401":
           $ref: "#/components/responses/Unauthenticated"
   /api/v1/auth/sessions:
@@ -659,6 +766,287 @@ paths:
                       - $ref: "#/components/schemas/OwnRestriction"
         "401":
           $ref: "#/components/responses/Unauthenticated"
+  /api/v1/instance:
+    get:
+      operationId: getInstance
+      summary: Show who can read the instance and who can register
+      description: Public, also on a private instance.
+      tags: [instance]
+      responses:
+        "200":
+          description: The current access and registration modes.
+          headers:
+            Cache-Control:
+              $ref: "#/components/headers/NoStore"
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [access, registration]
+                properties:
+                  access:
+                    $ref: "#/components/schemas/InstanceAccess"
+                  registration:
+                    $ref: "#/components/schemas/RegistrationMode"
+  /api/v1/instance/settings:
+    get:
+      operationId: getInstanceSettings
+      summary: Get the instance settings
+      description: Requires `instance.configure`.
+      tags: [instance]
+      security:
+        - sessionCookie: []
+      responses:
+        "200":
+          description: The instance settings.
+          headers:
+            Cache-Control:
+              $ref: "#/components/headers/NoStore"
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [settings]
+                properties:
+                  settings:
+                    $ref: "#/components/schemas/InstanceSettings"
+        "401":
+          $ref: "#/components/responses/Unauthenticated"
+        "403":
+          $ref: "#/components/responses/PermissionDenied"
+    patch:
+      operationId: updateInstanceSettings
+      summary: Change who can read the instance and who can register
+      description: >
+        Requires `instance.configure`. Omitted fields stay unchanged. A change
+        applies to the next request of every client; public responses that
+        shared caches already hold expire within their documented lifetime.
+        Changed values are recorded in the audit log.
+      tags: [instance]
+      security:
+        - sessionCookie: []
+          csrfToken: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              minProperties: 1
+              additionalProperties: false
+              properties:
+                access:
+                  $ref: "#/components/schemas/InstanceAccess"
+                registration:
+                  $ref: "#/components/schemas/RegistrationMode"
+      responses:
+        "200":
+          description: The settings after the change.
+          headers:
+            Cache-Control:
+              $ref: "#/components/headers/NoStore"
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [settings]
+                properties:
+                  settings:
+                    $ref: "#/components/schemas/InstanceSettings"
+        "400":
+          description: >
+            The body is malformed or contains an unknown field or value
+            (`invalid_request_body`), or it changes nothing because both fields
+            are missing (`invalid_instance_settings`).
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+        "401":
+          $ref: "#/components/responses/Unauthenticated"
+        "403":
+          $ref: "#/components/responses/ChangeForbidden"
+        "409":
+          description: >
+            The instance cannot become private because the account that asks for
+            it is not admitted (`own_admission_missing`) or no admitted,
+            unrestricted account holds every permission (`last_administrator`).
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+  /api/v1/instance/invitations:
+    get:
+      operationId: listInvitations
+      summary: List invitations
+      description: >
+        Requires `invitations.manage`. Newest first. Codes are never returned
+        after creation.
+      tags: [instance]
+      security:
+        - sessionCookie: []
+      parameters:
+        - name: status
+          in: query
+          schema:
+            $ref: "#/components/schemas/InvitationStatus"
+        - name: kind
+          in: query
+          schema:
+            $ref: "#/components/schemas/InvitationKind"
+        - $ref: "#/components/parameters/PageCursor"
+        - $ref: "#/components/parameters/PageLimit"
+      responses:
+        "200":
+          description: One page of invitations.
+          headers:
+            Cache-Control:
+              $ref: "#/components/headers/NoStore"
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/InvitationPage"
+        "400":
+          $ref: "#/components/responses/InvalidPage"
+        "401":
+          $ref: "#/components/responses/Unauthenticated"
+        "403":
+          $ref: "#/components/responses/PermissionDenied"
+    post:
+      operationId: createInvitation
+      summary: Create an invitation
+      description: >
+        Requires `invitations.manage`. With `email`, the invitation is
+        personal and can only be redeemed by a registration with that address;
+        without it, anyone who has the code can redeem it once. The code and
+        the link are returned only in this response and cannot be shown again.
+        The link carries the code in its fragment.
+      tags: [instance]
+      security:
+        - sessionCookie: []
+          csrfToken: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              additionalProperties: false
+              properties:
+                email:
+                  type: [string, "null"]
+                  format: email
+                  maxLength: 254
+                expires_at:
+                  type: [string, "null"]
+                  format: date-time
+                  description: >
+                    A future time with an offset, such as
+                    `2030-01-31T12:00:00Z`. Without it, the invitation does
+                    not expire.
+                note:
+                  $ref: "#/components/schemas/InvitationNote"
+      responses:
+        "201":
+          description: The invitation was created.
+          headers:
+            Cache-Control:
+              $ref: "#/components/headers/NoStore"
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/CreatedInvitation"
+        "400":
+          description: >
+            Malformed body (`invalid_request_body`), an invalid address
+            (`invalid_email`) or an invalid field (`invalid_invitation`;
+            `details.field` is `expires_at` or `note`).
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+        "401":
+          $ref: "#/components/responses/Unauthenticated"
+        "403":
+          $ref: "#/components/responses/ChangeForbidden"
+        "429":
+          description: >
+            The account created 60 invitations within 10 minutes. Code:
+            `rate_limited`.
+          headers:
+            Retry-After:
+              $ref: "#/components/headers/RetryAfter"
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+  /api/v1/instance/invitations/{invitation_id}:
+    get:
+      operationId: getInvitation
+      summary: Get an invitation
+      description: Requires `invitations.manage`.
+      tags: [instance]
+      security:
+        - sessionCookie: []
+      parameters:
+        - $ref: "#/components/parameters/InvitationId"
+      responses:
+        "200":
+          description: The invitation.
+          headers:
+            Cache-Control:
+              $ref: "#/components/headers/NoStore"
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/InvitationResponse"
+        "401":
+          $ref: "#/components/responses/Unauthenticated"
+        "403":
+          $ref: "#/components/responses/PermissionDenied"
+        "404":
+          $ref: "#/components/responses/NotFound"
+  /api/v1/instance/invitations/{invitation_id}/revoke:
+    post:
+      operationId: revokeInvitation
+      summary: Revoke an invitation
+      description: >
+        Requires `invitations.manage`. Every invitation can be revoked until
+        the account that registered with it has verified its email address.
+        Revoking an invitation that an unverified registration used also
+        withdraws the admission that registration received from it; the
+        account itself stays.
+      tags: [instance]
+      security:
+        - sessionCookie: []
+          csrfToken: []
+      parameters:
+        - $ref: "#/components/parameters/InvitationId"
+      responses:
+        "200":
+          description: The invitation was revoked.
+          headers:
+            Cache-Control:
+              $ref: "#/components/headers/NoStore"
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/InvitationResponse"
+        "401":
+          $ref: "#/components/responses/Unauthenticated"
+        "403":
+          $ref: "#/components/responses/ChangeForbidden"
+        "404":
+          $ref: "#/components/responses/NotFound"
+        "409":
+          description: >
+            The invitation was redeemed by an account that verified its
+            email address (`invitation_redeemed`), or it was already revoked
+            (`invitation_revoked`).
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
   /api/v1/permissions:
     get:
       operationId: listPermissions
@@ -932,7 +1320,8 @@ paths:
       operationId: searchIdentities
       summary: Search accounts and bots by username
       description: >
-        Requires `accounts.restrict`, `reports.manage` or `roles.assign`.
+        Requires `accounts.admit`, `accounts.restrict`, `reports.manage` or
+        `roles.assign`.
         Returns the accounts and bots whose username starts with `query`, ordered by username. Every
         character of `query` stands for itself. Unverified accounts are
         included and marked with `verified: false`. Email addresses are never
@@ -1252,6 +1641,171 @@ paths:
           description: >
             The restriction has expired or was lifted. Code:
             `restriction_ended`.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+  /api/v1/instance/admissions:
+    get:
+      operationId: listAdmissions
+      summary: List admitted accounts
+      description: >
+        Requires `accounts.admit`. Lists the accounts that may use the
+        instance while it is private, latest admission first.
+      tags: [instance]
+      security:
+        - sessionCookie: []
+      parameters:
+        - name: username
+          in: query
+          description: >
+            Only returns accounts whose username starts with this text,
+            compared without regard to case.
+          schema:
+            type: string
+            minLength: 1
+            maxLength: 32
+            pattern: "^[A-Za-z0-9_.]+$"
+        - name: source
+          in: query
+          description: Only returns admissions with this source.
+          schema:
+            $ref: "#/components/schemas/AdmissionSource"
+        - $ref: "#/components/parameters/AccountCursor"
+        - $ref: "#/components/parameters/PageLimit"
+      responses:
+        "200":
+          description: One page of admissions.
+          headers:
+            Cache-Control:
+              $ref: "#/components/headers/NoStore"
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [admissions, next_cursor]
+                properties:
+                  admissions:
+                    type: array
+                    items:
+                      $ref: "#/components/schemas/Admission"
+                  next_cursor:
+                    type: [string, "null"]
+        "400":
+          $ref: "#/components/responses/InvalidPage"
+        "401":
+          $ref: "#/components/responses/Unauthenticated"
+        "403":
+          $ref: "#/components/responses/PermissionDenied"
+  /api/v1/instance/admissions/{identity_id}:
+    parameters:
+      - $ref: "#/components/parameters/IdentityId"
+    get:
+      operationId: getAdmission
+      summary: Get the admission of an account
+      description: Requires `accounts.admit`.
+      tags: [instance]
+      security:
+        - sessionCookie: []
+      responses:
+        "200":
+          description: The admission, or null if the account is not admitted.
+          headers:
+            Cache-Control:
+              $ref: "#/components/headers/NoStore"
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [admission]
+                properties:
+                  admission:
+                    oneOf:
+                      - $ref: "#/components/schemas/Admission"
+                      - type: "null"
+        "401":
+          $ref: "#/components/responses/Unauthenticated"
+        "403":
+          $ref: "#/components/responses/PermissionDenied"
+        "404":
+          $ref: "#/components/responses/NotFound"
+    put:
+      operationId: grantAdmission
+      summary: Admit an account
+      description: >
+        Requires `accounts.admit`. Only accounts with a verified email
+        address can be admitted. An admission grants no permissions and does
+        not lift a restriction; restricted accounts can be admitted. While
+        the instance is public, admissions have no effect but can be
+        prepared. Admitting an admitted account changes nothing.
+      tags: [instance]
+      security:
+        - sessionCookie: []
+          csrfToken: []
+      responses:
+        "200":
+          description: The account was already admitted.
+          headers:
+            Cache-Control:
+              $ref: "#/components/headers/NoStore"
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/AdmissionResponse"
+        "201":
+          description: The account is admitted.
+          headers:
+            Cache-Control:
+              $ref: "#/components/headers/NoStore"
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/AdmissionResponse"
+        "401":
+          $ref: "#/components/responses/Unauthenticated"
+        "403":
+          $ref: "#/components/responses/AdmissionChangeForbidden"
+        "404":
+          $ref: "#/components/responses/NotFound"
+        "409":
+          description: >
+            The account is not verified, or it is a bot. Code:
+            `account_not_eligible`.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+    delete:
+      operationId: withdrawAdmission
+      summary: Withdraw the admission of an account
+      description: >
+        Requires `accounts.admit` and every permission that the roles of the
+        account grant. Applies to the next request of every session of the
+        account. Sessions, roles and contributions are kept.
+      tags: [instance]
+      security:
+        - sessionCookie: []
+          csrfToken: []
+      responses:
+        "204":
+          description: The admission was withdrawn.
+        "401":
+          $ref: "#/components/responses/Unauthenticated"
+        "403":
+          $ref: "#/components/responses/AdmissionChangeForbidden"
+        "404":
+          description: >
+            The account does not exist or is not admitted. Code: `not_found`.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+        "409":
+          description: >
+            The caller would withdraw its own admission
+            (`cannot_withdraw_own_admission`), or the private instance would
+            have no admitted, unrestricted account holding every permission
+            (`last_administrator`).
           content:
             application/json:
               schema:
@@ -5974,6 +6528,13 @@ components:
       schema:
         type: string
         format: uuid
+    InvitationId:
+      name: invitation_id
+      in: path
+      required: true
+      schema:
+        type: string
+        format: uuid
     IdentityId:
       name: identity_id
       in: path
@@ -6598,16 +7159,47 @@ components:
     PermissionKey:
       type: string
       enum:
+        - accounts.admit
         - accounts.restrict
         - articles.edit_protected
         - articles.protect
         - audit_log.read
         - content.redact
         - discussions.moderate
+        - instance.configure
+        - invitations.manage
         - media.remove
         - reports.manage
         - roles.assign
         - roles.manage
+    InstanceAccess:
+      type: string
+      enum: [private, public]
+      description: On a private instance only admitted accounts can read content.
+    RegistrationMode:
+      type: string
+      enum: [closed, invitation_only, open]
+      description: >
+        Whether nobody, only the holder of an invitation, or everybody can
+        register.
+    InstanceSettings:
+      type: object
+      required: [access, registration, updated_at, updated_by]
+      properties:
+        access:
+          $ref: "#/components/schemas/InstanceAccess"
+        registration:
+          $ref: "#/components/schemas/RegistrationMode"
+        updated_at:
+          type: string
+          format: date-time
+        updated_by:
+          description: >
+            The account that made the last change. Null if it was made on the
+            command line, the account no longer exists or nothing was changed yet.
+          oneOf:
+            - type: "null"
+            - $ref: "#/components/schemas/ActorReference"
     ActorReference:
       type: object
       required: [id, username]
@@ -6617,6 +7209,46 @@ components:
           format: uuid
         username:
           type: string
+    Admitted:
+      type: boolean
+      description: >
+        Whether the account may use the instance while it is private.
+        Independent of the current access mode.
+    AdmissionSource:
+      type: string
+      description: >
+        `invitation` if the account redeemed an invitation, `administrator`
+        if another account admitted it, `command_line` if it was admitted on
+        the server.
+      enum: [invitation, administrator, command_line]
+    Admission:
+      type: object
+      required: [account, source, invitation_id, granted_by, granted_at]
+      properties:
+        account:
+          $ref: "#/components/schemas/ActorReference"
+        source:
+          $ref: "#/components/schemas/AdmissionSource"
+        invitation_id:
+          type: [string, "null"]
+          format: uuid
+          description: Only set for the source `invitation`.
+        granted_by:
+          description: >
+            Only set for the source `administrator`. Null once that account
+            no longer exists.
+          oneOf:
+            - type: "null"
+            - $ref: "#/components/schemas/ActorReference"
+        granted_at:
+          type: string
+          format: date-time
+    AdmissionResponse:
+      type: object
+      required: [admission]
+      properties:
+        admission:
+          $ref: "#/components/schemas/Admission"
     InternalNote:
       type: [string, "null"]
       minLength: 1
@@ -6723,6 +7355,8 @@ components:
         - sessions
         - licence_consents
         - restrictions
+        - admission
+        - invitation
         - media
         - revisions
         - article_changes
@@ -6932,6 +7566,35 @@ components:
                 format: date-time
                 description: >
                   When the restriction was lifted or expired.
+        admission:
+          type: [object, "null"]
+          description: >
+            The admission to the instance, or null if the account is not
+            admitted.
+          required:
+            - source
+            - granted_at
+          properties:
+            source:
+              $ref: "#/components/schemas/AdmissionSource"
+            granted_at:
+              type: string
+              format: date-time
+        invitation:
+          type: [object, "null"]
+          description: >
+            The invitation the account was registered with, or null if there
+            is none.
+          required:
+            - kind
+            - redeemed_at
+          properties:
+            kind:
+              type: string
+              enum: [personal, transferable]
+            redeemed_at:
+              type: string
+              format: date-time
         media:
           type: array
           items:
@@ -7277,6 +7940,127 @@ components:
           type: array
           items:
             $ref: "#/components/schemas/Restriction"
+        next_cursor:
+          type: [string, "null"]
+          format: uuid
+    InvitationKind:
+      type: string
+      enum: [personal, transferable]
+    InvitationStatus:
+      type: string
+      description: >
+        `revoked` once revoked; `redeemed` once redeemed by an account that is
+        verified or no longer exists; `pending_verification` while the
+        redeeming account awaits email verification; `expired` after
+        `expires_at`; otherwise `active`. An invitation whose registration
+        expired without verification is `active` or `expired` again, unless
+        the admission of that registration was withdrawn.
+      enum: [active, pending_verification, redeemed, expired, revoked]
+    InvitationNote:
+      type: [string, "null"]
+      description: Plain text, at most 20 lines.
+      minLength: 1
+      maxLength: 500
+    Invitation:
+      type: object
+      required:
+        - id
+        - kind
+        - status
+        - email
+        - note
+        - created_at
+        - created_by
+        - expires_at
+        - redeemed_at
+        - account
+        - revoked_at
+        - revoked_by
+        - personal_data_erased_at
+      properties:
+        id:
+          type: string
+          format: uuid
+        kind:
+          $ref: "#/components/schemas/InvitationKind"
+        status:
+          $ref: "#/components/schemas/InvitationStatus"
+        email:
+          type: [string, "null"]
+          description: >
+            The address of a personal invitation, as entered. Null for
+            transferable invitations and once personal data was erased.
+        note:
+          $ref: "#/components/schemas/InvitationNote"
+        created_at:
+          type: string
+          format: date-time
+        created_by:
+          description: >
+            Null if the invitation was created on the command line or the
+            account no longer exists.
+          oneOf:
+            - type: "null"
+            - $ref: "#/components/schemas/ActorReference"
+        expires_at:
+          type: [string, "null"]
+          format: date-time
+        redeemed_at:
+          type: [string, "null"]
+          format: date-time
+          description: Set while the status is `pending_verification` or `redeemed`.
+        account:
+          description: >
+            The account that redeemed the invitation, while the status is
+            `pending_verification` or `redeemed` and the account exists.
+          oneOf:
+            - type: "null"
+            - $ref: "#/components/schemas/ActorReference"
+        revoked_at:
+          type: [string, "null"]
+          format: date-time
+        revoked_by:
+          description: >
+            Null unless revoked, if it was revoked on the command line, or once
+            the account no longer exists.
+          oneOf:
+            - type: "null"
+            - $ref: "#/components/schemas/ActorReference"
+        personal_data_erased_at:
+          type: [string, "null"]
+          format: date-time
+          description: When the address and the note were erased.
+    InvitationResponse:
+      type: object
+      required: [invitation]
+      properties:
+        invitation:
+          $ref: "#/components/schemas/Invitation"
+    CreatedInvitation:
+      type: object
+      required: [invitation, code, link]
+      properties:
+        invitation:
+          $ref: "#/components/schemas/Invitation"
+        code:
+          type: string
+          description: Returned only once. Cannot be shown again.
+          pattern: "^RHMN(-[0-9A-HJKMNP-TV-Z]{5}){4}$"
+          examples: ["RHMN-0123A-BCDEF-GHJKM-NPQRS"]
+        link:
+          type: string
+          format: uri
+          description: >
+            The invitation page of the app with the code in the fragment,
+            such as `https://rhemon.example/invite#code=RHMN-0123A-BCDEF-GHJKM-NPQRS`.
+    InvitationPage:
+      type: object
+      required: [invitations, next_cursor]
+      properties:
+        invitations:
+          type: array
+          items:
+            $ref: "#/components/schemas/Invitation"
         next_cursor:
           type: [string, "null"]
           format: uuid
@@ -11053,6 +11837,18 @@ components:
         application/json:
           schema:
             $ref: "#/components/schemas/Error"
+    AdmissionChangeForbidden:
+      description: >
+        The `X-CSRF-Token` header is missing or invalid
+        (`csrf_token_invalid`), the account is restricted
+        (`account_restricted`; `details` contains `reason` and `expires_at`),
+        it lacks the required permissions (`permission_denied`), or the
+        instance is private and the account is not admitted
+        (`instance_access_required`).
+      content:
+        application/json:
+          schema:
+            $ref: "#/components/schemas/Error"
     InvalidPage:
       description: >
         Invalid query parameters. Codes: `invalid_query`, `invalid_cursor`,
@@ -11070,7 +11866,8 @@ components:
     LastAdministrator:
       description: >
         The change would leave no unrestricted account holding every
-        permission. Code: `last_administrator`.
+        permission. On a private instance only admitted accounts count. Code:
+        `last_administrator`.
       content:
         application/json:
           schema:

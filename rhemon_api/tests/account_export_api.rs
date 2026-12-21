@@ -51,7 +51,7 @@ const INTRO: &str = "00000000-0000-7000-8000-000000000003";
 const PARAGRAPH: &str = "00000000-0000-7000-8000-000000000004";
 const FRESH_PARAGRAPH: &str = "00000000-0000-7000-8000-0000000000cc";
 
-const SECTIONS: [&str; 18] = [
+const SECTIONS: [&str; 20] = [
     "format",
     "version",
     "exported_at",
@@ -63,6 +63,8 @@ const SECTIONS: [&str; 18] = [
     "sessions",
     "licence_consents",
     "restrictions",
+    "admission",
+    "invitation",
     "media",
     "revisions",
     "article_changes",
@@ -240,6 +242,33 @@ async fn restrict(app: &TestApp, account: &Session, moderator: &Session, ended: 
     .execute(&app.pool)
     .await
     .unwrap();
+}
+
+async fn redeem_invitation(app: &TestApp, account: &Session, creator: &Session) -> Uuid {
+    let invitation = Uuid::now_v7();
+    sqlx::query(
+        "INSERT INTO instance_invitations
+             (id, code_hash, kind, email_address, normalized_email_address, note, created_by,
+              redeemed_at, redeemed_by)
+         VALUES ($1, sha256('redeemed'), 'personal', 'Bound@example.net', 'bound@example.net',
+                 'Internal invitation note', $2, now(), $3)",
+    )
+    .bind(invitation)
+    .bind(creator.user_id)
+    .bind(account.user_id)
+    .execute(&app.pool)
+    .await
+    .unwrap();
+    sqlx::query(
+        "INSERT INTO instance_admissions (identity_id, source, invitation_id)
+         VALUES ($1, 'invitation', $2)",
+    )
+    .bind(account.user_id)
+    .bind(invitation)
+    .execute(&app.pool)
+    .await
+    .unwrap();
+    invitation
 }
 
 async fn insert_media(app: &TestApp, owner: &Session, removed: bool) -> Uuid {
@@ -466,6 +495,7 @@ async fn exports_the_account_and_its_profile(pool: PgPool) {
     let removed_media = insert_media(&app, &ada, true).await;
     complete_profile(&app, &ada, media).await;
     restrict(&app, &ada, &grace, true).await;
+    redeem_invitation(&app, &ada, &grace).await;
     sqlx::query("UPDATE sessions SET user_agent = 'Example Browser' WHERE user_id = $1")
         .bind(ada.user_id)
         .execute(&app.pool)
@@ -536,6 +566,15 @@ async fn exports_the_account_and_its_profile(pool: PgPool) {
     assert_eq!(restrictions[0].as_object().unwrap().len(), 4);
     assert_eq!(restrictions[0]["reason"], "Repeated vandalism");
     assert_is_timestamp(&restrictions[0]["ended_at"]);
+
+    for (section, name, value, time) in [
+        ("admission", "source", "invitation", "granted_at"),
+        ("invitation", "kind", "personal", "redeemed_at"),
+    ] {
+        assert_eq!(export[section].as_object().unwrap().len(), 2, "{section}");
+        assert_eq!(export[section][name], value);
+        assert_is_timestamp(&export[section][time]);
+    }
 
     assert_eq!(entries(&export, "media").len(), 2);
     let ready = entry_with_id(&export, "media", media);
@@ -762,6 +801,18 @@ async fn never_contains_secrets_or_data_of_others(pool: PgPool) {
     .await
     .unwrap();
 
+    let invitation = redeem_invitation(&app, &ada, &grace).await;
+    let own_invitation = Uuid::now_v7();
+    sqlx::query(
+        "INSERT INTO instance_invitations (id, code_hash, kind, note, created_by)
+         VALUES ($1, sha256('unused'), 'transferable', 'Internal own invitation', $2)",
+    )
+    .bind(own_invitation)
+    .bind(ada.user_id)
+    .execute(&app.pool)
+    .await
+    .unwrap();
+
     let mut secrets: Vec<String> = sqlx::query_scalar(
         "SELECT password_hash FROM password_credentials
          UNION ALL SELECT encode(token_hash, 'hex') FROM sessions
@@ -769,7 +820,8 @@ async fn never_contains_secrets_or_data_of_others(pool: PgPool) {
          UNION ALL SELECT encode(recipient_hash, 'hex') FROM email_verification_deliveries
          UNION ALL SELECT encode(sha256, 'hex') FROM media_blobs
          UNION ALL SELECT generation::text FROM media_blobs
-         UNION ALL SELECT id::text FROM audit_log_entries",
+         UNION ALL SELECT id::text FROM audit_log_entries
+         UNION ALL SELECT encode(code_hash, 'hex') FROM instance_invitations",
     )
     .fetch_all(&app.pool)
     .await
@@ -777,7 +829,15 @@ async fn never_contains_secrets_or_data_of_others(pool: PgPool) {
     assert!(secrets.len() > 10, "{}", secrets.len());
     secrets.push(ada.cookie.split_once('=').unwrap().1.to_owned());
     secrets.extend(
-        [grace.id(), foreign_article, foreign_media, foreign_draft].map(|id| id.to_string()),
+        [
+            grace.id(),
+            foreign_article,
+            foreign_media,
+            foreign_draft,
+            invitation,
+            own_invitation,
+        ]
+        .map(|id| id.to_string()),
     );
     secrets.extend(
         [
@@ -785,6 +845,9 @@ async fn never_contains_secrets_or_data_of_others(pool: PgPool) {
             "Removed",
             "removal_reason",
             "somebody else",
+            "bound@example.net",
+            "Bound@example.net",
+            "transferable",
             "Foreign draft",
             "grace",
         ]
@@ -1170,6 +1233,8 @@ async fn is_available_to_restricted_accounts_but_not_to_visitors(pool: PgPool) {
     assert_eq!(restrictions[0]["ended_at"], Value::Null);
     assert_eq!(export["profile_document"], Value::Null);
     assert_eq!(export["notifications_read_until"], Value::Null);
+    assert_eq!(export["admission"], Value::Null);
+    assert_eq!(export["invitation"], Value::Null);
     for section in ["media", "revisions", "drafts", "comments", "watchlist"] {
         assert_eq!(export[section], json!([]), "{section}");
     }

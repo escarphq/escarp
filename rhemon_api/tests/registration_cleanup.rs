@@ -145,6 +145,7 @@ async fn removes_expired_tokens_and_old_delivery_records(pool: PgPool) {
             registrations: 0,
             tokens: 1,
             deliveries: 1,
+            erased_invitations: 0,
         }
     );
     assert_eq!(count(&pool, "email_verification_tokens").await, 1);

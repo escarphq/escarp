@@ -1,7 +1,10 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 
+mod instance_commands;
+
 use std::{io, process::ExitCode, sync::Arc, time::Duration};
 
+use instance_commands::{InstanceCommand, InstanceCommandError};
 use rhemon_api::database::{MigrationStateError, RuntimeRoleError};
 use rhemon_api::{
     accounts, app,
@@ -13,6 +16,7 @@ use rhemon_api::{
     database,
     document_reads::DocumentReads,
     drafts,
+    instance::awaits_admission,
     mail::{Mailer, MailerSetupError},
     media::{self, MediaState, MediaStorage, StorageSetupError},
     permissions::{GrantAdministratorError, grant_administrator},
@@ -35,7 +39,12 @@ const MISMATCH_EXIT_CODE: i32 = 1;
 
 const USAGE: &str = "usage: rhemon_api [migrate | grant-administrator <username> | \
     rebuild-search-index | init-redaction-register [--actor <username>] [--no-previous-register] | \
-    reapply-redactions --actor <username> | check-redaction-case <case_reference>]";
+    reapply-redactions --actor <username> | check-redaction-case <case_reference> | \
+    show-instance-access | configure-instance-access [--access private|public] \
+    [--registration closed|invitation-only|open] | admit-account <username> | \
+    admit-verified-accounts | withdraw-admission <username> | \
+    create-invitation [--email <address>] [--expires-in-days <n>] [--note <text>] | \
+    list-invitations [--status <status>] | revoke-invitation <id>]";
 
 enum Command {
     Serve,
@@ -54,6 +63,7 @@ enum Command {
     CheckRedactionCase {
         case_reference: String,
     },
+    Instance(InstanceCommand),
 }
 
 impl Command {
@@ -108,7 +118,15 @@ impl Command {
 #[tokio::main]
 async fn main() -> ExitCode {
     let arguments: Vec<String> = std::env::args().skip(1).collect();
-    let Some(command) = Command::parse(&arguments) else {
+    let command = match InstanceCommand::parse(&arguments) {
+        Some(Ok(command)) => Some(Command::Instance(command)),
+        Some(Err(error)) => {
+            eprintln!("{error}");
+            return ExitCode::FAILURE;
+        }
+        None => Command::parse(&arguments),
+    };
+    let Some(command) = command else {
         eprintln!("{USAGE}");
         return ExitCode::FAILURE;
     };
@@ -150,6 +168,7 @@ async fn main() -> ExitCode {
         Command::CheckRedactionCase { case_reference } => {
             run_check_redaction_case(config, &case_reference).await
         }
+        Command::Instance(command) => run_instance_command(config, command).await,
     };
     match result {
         Ok(()) => ExitCode::SUCCESS,
@@ -217,6 +236,8 @@ enum StartupError {
     Bind(#[source] io::Error),
     #[error("failed to grant the administrator role: {0}")]
     GrantAdministrator(#[source] GrantAdministratorError),
+    #[error("{0}")]
+    Instance(#[source] InstanceCommandError),
 }
 
 async fn connect(config: &Config) -> Result<sqlx::PgPool, StartupError> {
@@ -302,6 +323,10 @@ async fn migrate_and_grant(
 async fn run_grant_administrator(config: Config, username: &str) -> Result<(), StartupError> {
     let db = connect(&config).await?;
     let granted = grant_administrator(&db, username).await;
+    let awaits_admission = match &granted {
+        Ok(_) => awaits_admission(&db, username).await,
+        Err(_) => Ok(false),
+    };
     db.close().await;
     let grant = granted.map_err(StartupError::GrantAdministrator)?;
 
@@ -328,7 +353,27 @@ async fn run_grant_administrator(config: Config, username: &str) -> Result<(), S
             added.join(", ")
         },
     );
+    match awaits_admission {
+        Ok(true) => println!(
+            "the instance is private and the account is not admitted; run \
+             `rhemon_api admit-account {username}` so that it can use the instance"
+        ),
+        Ok(false) => {}
+        Err(error) => tracing::warn!(%error, "failed to check whether the account is admitted"),
+    }
     Ok(())
+}
+
+async fn run_instance_command(
+    config: Config,
+    command: InstanceCommand,
+) -> Result<(), StartupError> {
+    let db = connect(&config).await?;
+    let result = command
+        .run(&db, &config.email_verification.public_app_url)
+        .await;
+    db.close().await;
+    result.map_err(StartupError::Instance)
 }
 
 async fn run_rebuild_search_index(config: Config) -> Result<(), StartupError> {

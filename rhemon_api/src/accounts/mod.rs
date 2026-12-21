@@ -61,7 +61,7 @@ pub use users::{
     request_verification_email, run_registration_cleanup, run_verification_email_delivery,
     send_verification_email,
 };
-pub(crate) use users::{ExportedAccount, find_exported_account};
+pub(crate) use users::{ExportedAccount, find_exported_account, registration_is_expired};
 
 pub(crate) fn routes() -> Router<crate::state::AppState> {
     auth::routes()

@@ -149,8 +149,9 @@ pub async fn grant_runtime_privileges(pool: &PgPool, role: &str) -> Result<(), R
         format!("REVOKE DELETE ON public.redaction_register_outbox FROM {quoted}"),
         format!(
             "REVOKE DELETE ON public.account_restrictions, public.article_protections, \
-             public.article_comments FROM {quoted}"
+             public.article_comments, public.instance_invitations FROM {quoted}"
         ),
+        format!("REVOKE INSERT, DELETE ON public.instance_settings FROM {quoted}"),
         format!(
             "REVOKE UPDATE, DELETE ON public.redactions, public.redaction_revisions, \
              public.redacted_elements, public.redaction_markers, \

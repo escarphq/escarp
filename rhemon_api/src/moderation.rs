@@ -36,9 +36,9 @@ macro_rules! utc_timestamp {
 pub(crate) use utc_timestamp;
 
 #[derive(Debug, Clone, PartialEq, Eq, Serialize)]
-pub(crate) struct ActorReference {
-    pub(crate) id: Uuid,
-    pub(crate) username: String,
+pub struct ActorReference {
+    pub id: Uuid,
+    pub username: String,
 }
 
 impl ActorReference {
@@ -113,20 +113,27 @@ impl ModerationNotice {
         &self,
         connection: &mut PgConnection,
     ) -> Result<bool, sqlx::Error> {
-        let Some(expires_at) = &self.expires_at else {
-            return Ok(true);
-        };
-        sqlx::query_scalar(
-            "SELECT CASE
-                 WHEN pg_input_is_valid($1::text, 'timestamptz')
-                 THEN $1::text::timestamptz > clock_timestamp() + interval '1 second'
-                 ELSE false
-             END",
-        )
-        .bind(expires_at)
-        .fetch_one(connection)
-        .await
+        match &self.expires_at {
+            Some(expires_at) => is_future_timestamp(connection, expires_at).await,
+            None => Ok(true),
+        }
     }
+}
+
+pub(crate) async fn is_future_timestamp(
+    connection: &mut PgConnection,
+    timestamp: &str,
+) -> Result<bool, sqlx::Error> {
+    sqlx::query_scalar(
+        "SELECT CASE
+             WHEN pg_input_is_valid($1::text, 'timestamptz')
+             THEN $1::text::timestamptz > clock_timestamp() + interval '1 second'
+             ELSE false
+         END",
+    )
+    .bind(timestamp)
+    .fetch_one(connection)
+    .await
 }
 
 pub(crate) fn parse_internal_note(note: Option<&str>) -> Result<Option<String>, NoticeField> {
@@ -136,7 +143,7 @@ pub(crate) fn parse_internal_note(note: Option<&str>) -> Result<Option<String>, 
     .transpose()
 }
 
-fn parse_text(input: &str, max_characters: usize, max_lines: usize) -> Option<String> {
+pub(crate) fn parse_text(input: &str, max_characters: usize, max_lines: usize) -> Option<String> {
     let normalized = input.replace("\r\n", "\n");
     let text = normalized.trim();
     let disallowed = |character: char| {
@@ -152,7 +159,7 @@ fn parse_text(input: &str, max_characters: usize, max_lines: usize) -> Option<St
     Some(text.to_owned())
 }
 
-fn is_complete_timestamp(input: &str) -> bool {
+pub(crate) fn is_complete_timestamp(input: &str) -> bool {
     let Some((date, time)) = input.split_once('T') else {
         return false;
     };
@@ -219,13 +226,20 @@ pub(crate) struct ListQuery {
 }
 
 #[derive(Debug, Clone, Copy)]
-pub(crate) struct PageRequest {
+pub struct PageRequest {
     pub(crate) before: Option<Uuid>,
     size: PageSize,
 }
 
 impl PageRequest {
-    fn parse(cursor: Option<&str>, limit: Option<&str>) -> Result<Self, ApiError> {
+    pub fn largest(before: Option<Uuid>) -> Self {
+        Self {
+            before,
+            size: PageSize::LARGEST,
+        }
+    }
+
+    pub(crate) fn parse(cursor: Option<&str>, limit: Option<&str>) -> Result<Self, ApiError> {
         let before = cursor.map(Uuid::try_parse).transpose().map_err(|_| {
             ApiError::invalid_request(
                 "invalid_cursor",
@@ -268,7 +282,7 @@ pub(crate) fn parse_list_query(
     Ok((state, page))
 }
 
-fn read_query<T>(query: Result<Query<T>, QueryRejection>) -> Result<T, ApiError> {
+pub(crate) fn read_query<T>(query: Result<Query<T>, QueryRejection>) -> Result<T, ApiError> {
     query.map(|Query(query)| query).map_err(|_| {
         ApiError::invalid_request("invalid_query", "the query parameters are malformed")
     })

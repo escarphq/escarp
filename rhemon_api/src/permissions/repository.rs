@@ -175,7 +175,7 @@ fn escape_like_wildcards(text: &str) -> String {
     escaped
 }
 
-pub(super) async fn count_unrestricted_administrators(
+pub(super) async fn count_effective_administrators(
     connection: &mut PgConnection,
 ) -> Result<i64, sqlx::Error> {
     sqlx::query_scalar(concat!(
@@ -193,6 +193,11 @@ pub(super) async fn count_unrestricted_administrators(
                    WHERE account_restrictions.identity_id = role_assignments.identity_id AND ",
         restriction_is_active!(),
         ")
+               AND (
+                   EXISTS (SELECT 1 FROM instance_settings WHERE access = 'public')
+                   OR EXISTS (
+                       SELECT 1 FROM instance_admissions
+                       WHERE instance_admissions.identity_id = role_assignments.identity_id))
              GROUP BY role_assignments.identity_id
              HAVING count(DISTINCT role_permissions.permission) = cardinality($1)
          ) AS administrators"

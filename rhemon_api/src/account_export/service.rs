@@ -17,6 +17,7 @@ use crate::{
         list_exported_revisions, list_exported_watches,
     },
     drafts::read_exported_draft,
+    instance::{find_exported_admission, find_exported_invitation},
     licences::{list_exported_article_consents, list_exported_profile_consents},
     media::list_exported_media,
     moderation::utc_timestamp,
@@ -134,6 +135,10 @@ async fn write_sections(
         list_exported_restrictions(pool, id, after)
     })
     .await?;
+    let admission = find_exported_admission(pool, id).await?;
+    write_member(writer, "admission", admission).await?;
+    let invitation = find_exported_invitation(pool, id).await?;
+    write_member(writer, "invitation", invitation).await?;
     write_list(writer, "media", |after| {
         list_exported_media(pool, id, after)
     })

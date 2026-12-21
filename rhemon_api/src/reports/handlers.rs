@@ -21,7 +21,7 @@ use super::{
         ReportTargetType, Urgency,
     },
     service::{self, EventRequest, ReportError},
-    validation::{ReportSubmission, is_case_reference},
+    validation::{ReportField, ReportSubmission, is_case_reference},
 };
 use crate::{
     accounts::{
@@ -29,6 +29,7 @@ use crate::{
         record_client_request,
     },
     error::{ApiError, ErrorDetails},
+    instance::may_read_content,
     pagination::PageSize,
     query_parameters::parse_optional_parameter,
     rate_limit::RateLimited,
@@ -142,6 +143,7 @@ fn limited(limited: RateLimited) -> ApiError {
 async fn submit_report(
     State(state): State<AppState>,
     ConnectInfo(peer): ConnectInfo<SocketAddr>,
+    visitor: Option<CurrentSession>,
     headers: HeaderMap,
     body: Result<Json<SubmitReportRequest>, JsonRejection>,
 ) -> Result<Response, ApiError> {
@@ -174,6 +176,14 @@ async fn submit_report(
             .map(|target| (target.target_type.as_str(), target.id.as_str())),
     )
     .map_err(ReportError::InvalidReport)?;
+    let visitor = visitor.map(|CurrentSession(session)| session.user_id);
+    if submission.target.is_some()
+        && !may_read_content(&state.db, visitor)
+            .await
+            .map_err(ApiError::internal)?
+    {
+        return Err(ReportError::InvalidReport(ReportField::Target).into());
+    }
 
     let case_reference =
         service::submit_report(&state.db, reports.key.as_ref(), submission).await?;

@@ -1527,3 +1527,50 @@ async fn keeps_cases_from_before_report_targets(pool: PgPool) {
         .await;
     assert!(half_target.is_err());
 }
+
+#[sqlx::test(migrations = "../migrations")]
+async fn a_private_instance_hides_its_content_from_report_targets(pool: PgPool) {
+    let app = TestApp::new(pool);
+    let alice = app.member("alice").await;
+    let bob = app.member("bob").await;
+    let article = app.publish_article(&alice, "maps").await;
+    sqlx::query("UPDATE instance_settings SET access = 'private'")
+        .execute(&app.pool)
+        .await
+        .unwrap();
+    let mut body = valid_report();
+    body["target"] = json!({ "type": "article", "id": article.id });
+    let report = |session| {
+        app.request(RequestOptions {
+            method: Method::POST,
+            path: "/api/v1/reports".to_owned(),
+            session,
+            csrf: false,
+            headers: Vec::new(),
+            content_type: Some("application/json"),
+            body: Some(body.to_string().into_bytes()),
+            client: None,
+        })
+    };
+    let unknown = app
+        .submit_target("article", &Uuid::now_v7().to_string())
+        .await;
+
+    for visitor in [None, Some(&bob)] {
+        let hidden = report(visitor).await;
+        assert_eq!(hidden.status, StatusCode::BAD_REQUEST, "{}", hidden.body);
+        assert_eq!(hidden.body, unknown.body);
+    }
+    let without_target = app.submit_valid().await;
+    assert!(!without_target.is_empty());
+
+    sqlx::query(
+        "INSERT INTO instance_admissions (identity_id, source)
+         SELECT id, 'command_line' FROM identities WHERE username = 'bob'",
+    )
+    .execute(&app.pool)
+    .await
+    .unwrap();
+    let admitted = report(Some(&bob)).await;
+    assert_eq!(admitted.status, StatusCode::CREATED, "{}", admitted.body);
+}

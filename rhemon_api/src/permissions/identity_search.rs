@@ -19,7 +19,8 @@ use crate::{
     state::AppState,
 };
 
-const SEARCH_PERMISSIONS: [Permission; 3] = [
+const SEARCH_PERMISSIONS: [Permission; 4] = [
+    Permission::AccountsAdmit,
     Permission::AccountsRestrict,
     Permission::ReportsManage,
     Permission::RolesAssign,

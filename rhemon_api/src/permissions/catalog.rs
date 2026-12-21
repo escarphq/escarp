@@ -6,12 +6,15 @@ use serde::{Serialize, Serializer};
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord, Hash)]
 pub enum Permission {
+    AccountsAdmit,
     AccountsRestrict,
     ArticlesEditProtected,
     ArticlesProtect,
     AuditLogRead,
     ContentRedact,
     DiscussionsModerate,
+    InstanceConfigure,
+    InvitationsManage,
     MediaRemove,
     ReportsManage,
     RolesAssign,
@@ -19,13 +22,16 @@ pub enum Permission {
 }
 
 impl Permission {
-    pub const ALL: [Self; 10] = [
+    pub const ALL: [Self; 13] = [
+        Self::AccountsAdmit,
         Self::AccountsRestrict,
         Self::ArticlesEditProtected,
         Self::ArticlesProtect,
         Self::AuditLogRead,
         Self::ContentRedact,
         Self::DiscussionsModerate,
+        Self::InstanceConfigure,
+        Self::InvitationsManage,
         Self::MediaRemove,
         Self::ReportsManage,
         Self::RolesAssign,
@@ -41,7 +47,10 @@ impl Permission {
             Self::ContentRedact => "content.redact",
             Self::DiscussionsModerate => "discussions.moderate",
             Self::ReportsManage => "reports.manage",
+            Self::AccountsAdmit => "accounts.admit",
             Self::AccountsRestrict => "accounts.restrict",
+            Self::InstanceConfigure => "instance.configure",
+            Self::InvitationsManage => "invitations.manage",
             Self::ArticlesEditProtected => "articles.edit_protected",
             Self::ArticlesProtect => "articles.protect",
         }
@@ -56,6 +65,9 @@ impl Permission {
             Self::ContentRedact => "Irreversibly redact published content from stored history.",
             Self::DiscussionsModerate => "Remove and restore comments in discussions.",
             Self::ReportsManage => "Read and process reports, including their case files.",
+            Self::AccountsAdmit => "Admit accounts to a private instance and withdraw admissions.",
+            Self::InstanceConfigure => "Change who can read the instance and who can register.",
+            Self::InvitationsManage => "Create, list and revoke invitations.",
             Self::AccountsRestrict => "Restrict accounts and bots and lift restrictions.",
             Self::ArticlesEditProtected => "Change protected articles.",
             Self::ArticlesProtect => "Protect articles from changes and lift protections.",

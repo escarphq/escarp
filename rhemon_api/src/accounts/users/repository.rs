@@ -3,6 +3,7 @@
 use std::time::Duration;
 
 use sqlx::{PgConnection, PgPool};
+use uuid::Uuid;
 
 use super::{
     EmailAddress,
@@ -14,6 +15,19 @@ use crate::{
 };
 
 const VERIFIED_EMAIL_UNIQUE_INDEX: &str = "user_emails_verified_normalized_address_key";
+
+macro_rules! registration_is_expired {
+    () => {
+        "(users.verification_deadline <= now()
+          AND NOT EXISTS (
+              SELECT 1 FROM user_emails
+              WHERE user_emails.user_id = users.id
+                AND user_emails.verified_at IS NOT NULL
+          ))"
+    };
+}
+
+pub(crate) use registration_is_expired;
 
 pub(super) async fn insert_user(
     connection: &mut PgConnection,
@@ -50,31 +64,55 @@ pub(super) async fn insert_primary_user_email(
     Ok(())
 }
 
-pub(crate) async fn reclaim_expired_registration(
+pub(super) async fn lock_expired_registrations(
     connection: &mut PgConnection,
     username: &Username,
-) -> Result<u64, sqlx::Error> {
-    let result = sqlx::query(
-        "WITH expired AS (
-             SELECT users.id
-             FROM users
-             JOIN identities ON identities.id = users.id
-             WHERE identities.username = $1
-               AND users.verification_deadline <= now()
-               AND NOT EXISTS (
-                   SELECT 1 FROM user_emails
-                   WHERE user_emails.user_id = users.id
-                     AND user_emails.verified_at IS NOT NULL
-               )
-             FOR UPDATE OF users
-         )
-         DELETE FROM identities
-         USING expired
-         WHERE identities.id = expired.id",
-    )
+    invitation_holder: Option<IdentityId>,
+) -> Result<Vec<Uuid>, sqlx::Error> {
+    sqlx::query_scalar(concat!(
+        "SELECT users.id
+         FROM users
+         JOIN identities ON identities.id = users.id
+         WHERE (identities.username = $1 OR identities.id = $2)
+           AND ",
+        registration_is_expired!(),
+        "
+         ORDER BY users.id
+         FOR UPDATE OF users",
+    ))
     .bind(username.as_str())
-    .execute(connection)
-    .await?;
+    .bind(invitation_holder)
+    .fetch_all(connection)
+    .await
+}
+
+pub(super) async fn lock_expired_registration_batch(
+    connection: &mut PgConnection,
+    batch_size: i64,
+) -> Result<Vec<Uuid>, sqlx::Error> {
+    sqlx::query_scalar(concat!(
+        "SELECT users.id
+         FROM users
+         WHERE ",
+        registration_is_expired!(),
+        "
+         ORDER BY users.verification_deadline
+         LIMIT $1
+         FOR UPDATE OF users SKIP LOCKED",
+    ))
+    .bind(batch_size)
+    .fetch_all(connection)
+    .await
+}
+
+pub(super) async fn delete_identities(
+    connection: &mut PgConnection,
+    ids: &[Uuid],
+) -> Result<u64, sqlx::Error> {
+    let result = sqlx::query("DELETE FROM identities WHERE id = ANY($1)")
+        .bind(ids)
+        .execute(connection)
+        .await?;
     Ok(result.rows_affected())
 }
 
@@ -368,34 +406,6 @@ pub(super) async fn retry_verification_email(
     .execute(pool)
     .await?;
     Ok(())
-}
-
-pub(super) async fn delete_expired_registrations(
-    pool: &PgPool,
-    batch_size: i64,
-) -> Result<u64, sqlx::Error> {
-    let result = sqlx::query(
-        "WITH expired AS (
-             SELECT users.id
-             FROM users
-             WHERE users.verification_deadline <= now()
-               AND NOT EXISTS (
-                   SELECT 1 FROM user_emails
-                   WHERE user_emails.user_id = users.id
-                     AND user_emails.verified_at IS NOT NULL
-               )
-             ORDER BY users.verification_deadline
-             LIMIT $1
-             FOR UPDATE OF users SKIP LOCKED
-         )
-         DELETE FROM identities
-         USING expired
-         WHERE identities.id = expired.id",
-    )
-    .bind(batch_size)
-    .execute(pool)
-    .await?;
-    Ok(result.rows_affected())
 }
 
 pub(super) async fn delete_expired_email_verification_tokens(
