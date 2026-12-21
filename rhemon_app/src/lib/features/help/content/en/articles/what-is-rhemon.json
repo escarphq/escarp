@@ -2,7 +2,7 @@
 	"slug": "what-is-rhemon",
 	"category": "getting-started",
 	"related": ["create-an-account", "read-and-navigate-articles"],
-	"updated_at": "2026-12-19T00:00:00Z",
+	"updated_at": "2026-12-21T00:00:00Z",
 	"document": {
 		"schema": 1,
 		"root": "01a28e00-0001-762a-80ec-9383d9661a51",
@@ -62,7 +62,7 @@
 					{
 						"content": [
 							{
-								"text": "Rhemon does not ask whether a subject is notable enough, only whether it can be described accurately and backed by sources. It does not matter if a subject is popular, commercially successful or widely known.",
+								"text": "Rhemon does not ask whether a subject is notable enough, only whether it can be described accurately and checked where it matters. It does not matter if a subject is popular, commercially successful or widely known.",
 								"type": "text"
 							}
 						],

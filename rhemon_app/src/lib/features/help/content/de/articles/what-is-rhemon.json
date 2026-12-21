@@ -2,7 +2,7 @@
 	"slug": "what-is-rhemon",
 	"category": "getting-started",
 	"related": ["create-an-account", "read-and-navigate-articles"],
-	"updated_at": "2026-12-19T00:00:00Z",
+	"updated_at": "2026-12-21T00:00:00Z",
 	"document": {
 		"schema": 1,
 		"root": "01a28e00-0001-762a-80ec-9383d9661a51",
@@ -62,7 +62,7 @@
 					{
 						"content": [
 							{
-								"text": "Rhemon fragt nicht, ob ein Thema relevant genug ist, sondern nur, ob es sich zutreffend beschreiben und mit Quellen belegen lässt. Es spielt keine Rolle, ob ein Thema beliebt, kommerziell erfolgreich oder weithin bekannt ist.",
+								"text": "Rhemon fragt nicht, ob ein Thema relevant genug ist, sondern nur, ob es sich zutreffend beschreiben und dort, wo es darauf ankommt, überprüfen lässt. Es spielt keine Rolle, ob ein Thema beliebt, kommerziell erfolgreich oder weithin bekannt ist.",
 								"type": "text"
 							}
 						],
