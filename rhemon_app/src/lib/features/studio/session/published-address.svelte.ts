@@ -8,23 +8,14 @@ import type {
 	changeArticleLanguage,
 	changeArticleSlug
 } from '#lib/features/articles/change-address.ts';
-import type { Account } from '#lib/features/auth/api.ts';
 import { UNDETERMINED_LANGUAGE } from '#lib/features/documents/content-languages.ts';
-import type { DraftApi } from '#lib/features/drafts/api.ts';
-import {
-	ACCOUNT_CHANGED,
-	hasCode,
-	hasUncertainOutcome,
-	readDetail,
-	SIGNED_OUT
-} from '../drafts/failures.ts';
+import { hasCode, hasUncertainOutcome, readDetail } from '../drafts/failures.ts';
+import { sendAsOpenedAccount, type AccountRequestOptions } from './account-request.ts';
 
 type LanguageAddress = Pick<PublishedArticle, 'language' | 'slug'>;
 
-export interface PublishedAddressOptions {
+export interface PublishedAddressOptions extends AccountRequestOptions {
 	article: LanguageAddress & Pick<PublishedArticle, 'id' | 'title'>;
-	loadCredentials: DraftApi['loadCredentials'];
-	readAccount: () => Account;
 	changeLanguage: typeof changeArticleLanguage;
 	changeSlug: typeof changeArticleSlug;
 	refreshArticle: (reference: string) => Promise<LanguageAddress | undefined>;
@@ -98,16 +89,9 @@ export class PublishedAddress {
 		requested: LanguageAddress,
 		send: (csrfToken: string) => Promise<ArticleAddressResult>
 	): Promise<AddressChangeOutcome> {
-		const { loadCredentials, readAccount } = this.#options;
-		const lookup = await loadCredentials();
-		if (lookup.kind === 'failed') return { kind: 'failed', failure: lookup.failure };
-		if (lookup.kind === 'signed-out') return { kind: 'failed', failure: SIGNED_OUT };
-		const { account, csrfToken } = lookup.credentials;
-		const expectedAccount = readAccount();
-		if (expectedAccount.id !== account.id) {
-			return { kind: 'failed', failure: ACCOUNT_CHANGED };
-		}
-		const result = await send(csrfToken);
+		const request = await sendAsOpenedAccount(this.#options, send);
+		if (!request.ok) return { kind: 'failed', failure: request.failure };
+		const result = request.value;
 		if (!result.ok) return this.#interpretFailure(result.failure);
 		const previous = { language: this.#language, slug: this.#slug };
 		this.#adopt(requested);

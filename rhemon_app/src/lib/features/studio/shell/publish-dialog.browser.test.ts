@@ -15,7 +15,8 @@ import PublishDialog from './PublishDialog.svelte';
 vi.mock('$app/navigation', () => ({ goto: vi.fn(() => Promise.resolve()) }));
 
 const address = page.getByLabelText('Address');
-const language = page.getByRole('combobox');
+const language = page.getByRole('combobox', { name: 'Language' });
+const textKind = page.getByRole('combobox', { name: 'Text type' });
 const publish = page.getByRole('button', { name: 'Publish' });
 const fetchMock = vi.fn<typeof fetch>();
 
@@ -97,6 +98,17 @@ describe('publishing a new article', () => {
 			'/api/v1/articles/de%3Abasalt',
 			expect.objectContaining({ cache: 'reload' })
 		);
+	});
+
+	it('publishes with the article text type unless another one is chosen', async () => {
+		await expect.element(textKind).toHaveValue('article');
+		await address.fill('basalt');
+		await language.selectOptions('de');
+		await textKind.selectOptions('essay');
+		await publish.click();
+		await expect.element(page.getByRole('button', { name: 'View article' })).toBeVisible();
+		expect(server.published).toHaveLength(1);
+		expect(studioSession?.sync.target).toMatchObject({ kind: 'new', textKind: 'essay' });
 	});
 
 	it('shows a taken address next to the field and accepts another one', async () => {

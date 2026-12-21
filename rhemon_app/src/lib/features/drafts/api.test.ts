@@ -90,6 +90,35 @@ describe('draftApi', () => {
 		});
 	});
 
+	it('sends the text type of a new article and reads it back', async () => {
+		const draft = { ...METADATA, article_id: null, base_revision_id: null, text_kind: 'essay' };
+		const fetch = respondWith(
+			{ status: 201, body: { draft, diagnostics: [] } },
+			{ status: 200, body: { draft, diagnostics: [] } }
+		);
+		const target = { kind: 'new', slug: null, language: 'de', textKind: 'essay' } as const;
+		const created = await draftApi.create('token', target, DOCUMENT);
+		await draftApi.save('token', { id: 'draft', version: 1 }, target, DOCUMENT);
+		expect(JSON.parse(readRequest(fetch).body)).toMatchObject({ text_kind: 'essay' });
+		expect(JSON.parse(readRequest(fetch, 1).body)).toMatchObject({ text_kind: 'essay' });
+		expect(created.ok && readDraftTarget(created.value.draft)).toMatchObject({
+			kind: 'new',
+			textKind: 'essay'
+		});
+	});
+
+	it('never sends a text type for drafts of existing articles or profiles', async () => {
+		const saved = { status: 200, body: { draft: METADATA, diagnostics: [] } };
+		const fetch = respondWith(saved, saved);
+		const article = { kind: 'article', articleId: 'article', baseRevisionId: 'revision' } as const;
+		const profile = { kind: 'profile', baseRevisionId: null, language: 'en' } as const;
+		await draftApi.create('token', article, DOCUMENT);
+		await draftApi.create('token', profile, DOCUMENT);
+		for (const index of [0, 1]) {
+			expect(JSON.parse(readRequest(fetch, index).body)).not.toHaveProperty('text_kind');
+		}
+	});
+
 	it('always sends the language of a profile draft', async () => {
 		const draft = { ...METADATA, kind: 'profile', article_id: null, language: 'en' };
 		const saved = { status: 200, body: { draft, diagnostics: [] } };
@@ -262,12 +291,14 @@ describe('draftApi', () => {
 				kind: 'new',
 				slug: 'granit',
 				language: 'de',
+				textKind: 'article',
 				translationSource
 			});
 			expect(readDraftTarget({ ...draft, translationSource: null })).toEqual({
 				kind: 'new',
 				slug: 'granit',
-				language: 'de'
+				language: 'de',
+				textKind: 'article'
 			});
 		});
 	});

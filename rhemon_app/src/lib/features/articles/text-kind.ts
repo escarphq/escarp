@@ -6,6 +6,8 @@ export const TEXT_KINDS = ['article', 'essay', 'curatorial', 'interpretation', '
 
 export type TextKind = (typeof TEXT_KINDS)[number];
 
+export const DEFAULT_TEXT_KIND: TextKind = 'article';
+
 export function readTextKind(value: unknown): TextKind | undefined {
 	return TEXT_KINDS.find((kind) => kind === value);
 }
@@ -20,4 +22,8 @@ const DESCRIPTIONS: Record<TextKind, () => string> = {
 
 export function describeTextKind(kind: TextKind): string {
 	return DESCRIPTIONS[kind]();
+}
+
+export function listTextKindOptions(): { value: TextKind; label: string }[] {
+	return TEXT_KINDS.map((value) => ({ value, label: describeTextKind(value) }));
 }

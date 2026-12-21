@@ -88,6 +88,7 @@ const FAILURES: Readonly<Record<string, () => string>> = {
 	unauthenticated: m.studio_failure_unauthenticated,
 	revision_conflict: m.studio_failure_revision_conflict,
 	invalid_language: m.studio_failure_invalid_language,
+	invalid_text_kind: m.studio_failure_invalid_text_kind,
 	slug_taken: m.studio_failure_slug_taken,
 	translation_exists: m.studio_failure_translation_exists,
 	invalid_translation_source: m.studio_failure_invalid_translation_source,
@@ -147,6 +148,15 @@ export function describeAddressChangeFailure(failure: ApiFailure): string {
 		default:
 			return describeFailure(failure);
 	}
+}
+
+export function describeTextKindChangeFailure(failure: ApiFailure): string {
+	if (failure.kind === 'error' && failure.code === 'rate_limited') {
+		return m.studio_failure_text_kind_rate_limited({
+			delay: describeRetryDelay(failure.retryAfterSeconds)
+		});
+	}
+	return describeFailure(failure);
 }
 
 export function locateNode(document: ArticleDocument, location: string): NodeId | undefined {

@@ -256,7 +256,8 @@ export class FakeDraftServer implements DraftApi {
 				createdAt: '2026-12-18T12:00:00Z'
 			},
 			document,
-			translationSource: null
+			translationSource: null,
+			textKind: draft.textKind ?? undefined
 		};
 		if (draft.translationSource) this.versions.set(article.language, article.id);
 		return { kind: 'article', article };
@@ -271,6 +272,7 @@ export class FakeDraftServer implements DraftApi {
 			baseRevisionId: target.kind === 'new' ? null : target.baseRevisionId,
 			slug: target.kind === 'new' ? target.slug : null,
 			language: target.kind === 'article' ? 'und' : target.language,
+			textKind: target.kind === 'new' ? target.textKind : null,
 			translationSource: this.#findTranslationSource(id, target),
 			title: 'Granite',
 			updatedAt: '2026-12-18T11:00:00Z'

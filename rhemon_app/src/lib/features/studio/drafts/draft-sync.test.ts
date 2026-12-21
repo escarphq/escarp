@@ -656,7 +656,7 @@ describe('languages of articles', () => {
 		await close(first);
 
 		const { sync } = await open({ kind: 'draft', draftId: server.only().draft.id });
-		expect(sync.target).toEqual({ kind: 'new', slug: null, language: 'de' });
+		expect(sync.target).toEqual({ kind: 'new', slug: null, language: 'de', textKind: 'article' });
 	});
 
 	it('opens local changes that were stored before articles had a language', async () => {
@@ -675,7 +675,12 @@ describe('languages of articles', () => {
 			}
 		});
 		const { sync } = await open({ kind: 'new', id: 'n1' });
-		expect(sync.target).toEqual({ kind: 'new', slug: 'basalt', language: 'und' });
+		expect(sync.target).toEqual({
+			kind: 'new',
+			slug: 'basalt',
+			language: 'und',
+			textKind: 'article'
+		});
 		await elapse(SAVE_DELAY_MS);
 		expect(sync.status.kind).toBe('saved');
 	});
@@ -1168,6 +1173,28 @@ describe('translations', () => {
 		expect(document.root).toBe(GRANITE.root);
 		expect(document.nodes[document.root].layouts).toEqual(GRANITE.nodes[GRANITE.root].layouts);
 		expect(readHeading(document)).toBe('Granit');
+	});
+
+	it('starts with the text type of the original and saves the chosen one', async () => {
+		const original = { ...ARTICLE, textKind: 'essay' } as const;
+		const { sync, rename } = await open({
+			kind: 'new',
+			id: 'n1',
+			translation: { original, language: 'de' }
+		});
+		expect(sync.target).toMatchObject({ kind: 'new', textKind: 'essay' });
+		sync.setTextKind('fiction');
+		rename('Granit');
+		await elapse(SAVE_DELAY_MS);
+		expect(server.only().draft).toMatchObject({ textKind: 'fiction' });
+	});
+
+	it('uses the article text type for a new article', async () => {
+		const { sync, rename } = await open({ kind: 'new', id: 'n2' });
+		expect(sync.target).toMatchObject({ kind: 'new', textKind: 'article' });
+		rename('Granite');
+		await elapse(SAVE_DELAY_MS);
+		expect(server.only().draft).toMatchObject({ textKind: 'article' });
 	});
 
 	it('never changes the original document', async () => {

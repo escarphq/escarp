@@ -3,6 +3,7 @@
 import type { ApiFailure } from '#lib/api/client.ts';
 import type { PublishedArticle } from '#lib/features/articles/api.ts';
 import type { Account } from '#lib/features/auth/api.ts';
+import { DEFAULT_TEXT_KIND } from '#lib/features/articles/text-kind.ts';
 import { isSupportedSchema } from '#lib/features/documents/schema.ts';
 import type { ArticleDocument } from '#lib/features/documents/types.ts';
 import { UNDETERMINED_LANGUAGE } from '#lib/features/documents/content-languages.ts';
@@ -107,7 +108,11 @@ function readPendingChanges(record: LocalDraft | null): PendingChanges | null {
 	const { target } = pending;
 	return {
 		...pending,
-		target: { ...target, language: target.language ?? UNDETERMINED_LANGUAGE }
+		target: {
+			...target,
+			language: target.language ?? UNDETERMINED_LANGUAGE,
+			textKind: target.textKind ?? DEFAULT_TEXT_KIND
+		}
 	};
 }
 
@@ -125,12 +130,20 @@ function documentKey(target: StudioTarget): string {
 }
 
 function describeNewArticle(translation?: NewTranslation): DraftTarget {
-	if (!translation) return { kind: 'new', slug: null, language: UNDETERMINED_LANGUAGE };
+	if (!translation) {
+		return {
+			kind: 'new',
+			slug: null,
+			language: UNDETERMINED_LANGUAGE,
+			textKind: DEFAULT_TEXT_KIND
+		};
+	}
 	const { original, language } = translation;
 	return {
 		kind: 'new',
 		slug: null,
 		language,
+		textKind: original.textKind ?? DEFAULT_TEXT_KIND,
 		translationSource: { articleId: original.id, revisionId: original.revision.id }
 	};
 }

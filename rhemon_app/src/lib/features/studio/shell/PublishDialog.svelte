@@ -11,6 +11,11 @@
 		resolveRevisionPath
 	} from '#lib/features/articles/address.ts';
 	import { refreshArticleResponses, type PublishedArticle } from '#lib/features/articles/api.ts';
+	import {
+		DEFAULT_TEXT_KIND,
+		listTextKindOptions,
+		type TextKind
+	} from '#lib/features/articles/text-kind.ts';
 	import type { Publication } from '#lib/features/drafts/api.ts';
 	import { UNDETERMINED_LANGUAGE } from '#lib/features/documents/content-languages.ts';
 	import { hasCode, readDetail } from '../drafts/failures.ts';
@@ -348,6 +353,15 @@
 						}}
 					/>
 				{/if}
+				<SelectField
+					label={m.studio_publish_field_text_kind()}
+					options={listTextKindOptions()}
+					value={sync.target.kind === 'new'
+						? (sync.target.textKind ?? DEFAULT_TEXT_KIND)
+						: DEFAULT_TEXT_KIND}
+					disabled={busy || view.kind === 'unconfirmed'}
+					onchange={(textKind: TextKind) => sync.setTextKind(textKind)}
+				/>
 			{/if}
 			{#if !profile}
 				<DialogField

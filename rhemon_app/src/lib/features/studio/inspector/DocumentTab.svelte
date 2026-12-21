@@ -23,9 +23,10 @@
 	import { LAYOUT_MODE_LABELS } from './layout-notes.ts';
 	import { INSPECTED_BREAKPOINTS, readLayoutMode } from './placements.ts';
 	import PublishedAddressFields from './PublishedAddressFields.svelte';
+	import PublishedTextKindField from './PublishedTextKindField.svelte';
 
 	const session = getStudioSession();
-	const { editor, profile, publishedAddress } = session;
+	const { editor, profile, publishedAddress, publishedTextKind } = session;
 
 	const MISSING_TITLE_REASON = m.studio_document_no_title_reason();
 	const FORMATTED_TITLE_REASON = m.studio_document_title_formatted_reason();
@@ -102,6 +103,9 @@
 				onchange={(language: string) => session.sync.setLanguage(language)}
 			/>
 		</FieldRow>
+	{/if}
+	{#if publishedTextKind}
+		<PublishedTextKindField published={publishedTextKind} />
 	{/if}
 	{#if translationSource}
 		<FieldRow label={m.studio_document_translated_from()}>

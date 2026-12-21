@@ -2,6 +2,7 @@
 
 import type { ApiFailure } from '#lib/api/client.ts';
 import type { Account } from '#lib/features/auth/api.ts';
+import { DEFAULT_TEXT_KIND, type TextKind } from '#lib/features/articles/text-kind.ts';
 import { UNDETERMINED_LANGUAGE } from '#lib/features/documents/content-languages.ts';
 import type { ArticleDocument } from '#lib/features/documents/types.ts';
 import type {
@@ -272,6 +273,13 @@ export class DraftSync {
 	setLanguage(language: string) {
 		if (this.#target.kind === 'article' || this.#target.language === language) return;
 		this.#target = { ...this.#target, language };
+		this.changed();
+	}
+
+	setTextKind(textKind: TextKind) {
+		if (this.#target.kind !== 'new' || (this.#target.textKind ?? DEFAULT_TEXT_KIND) === textKind)
+			return;
+		this.#target = { ...this.#target, textKind };
 		this.changed();
 	}
 

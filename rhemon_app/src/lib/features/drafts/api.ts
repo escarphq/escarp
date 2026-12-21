@@ -10,6 +10,11 @@ import {
 	type ApiOutcome,
 	type ApiPath
 } from '#lib/api/client.ts';
+import {
+	DEFAULT_TEXT_KIND,
+	readTextKind,
+	type TextKind
+} from '#lib/features/articles/text-kind.ts';
 import { readArticle, readDocument, type PublishedArticle } from '#lib/features/articles/api.ts';
 import {
 	CSRF_TOKEN_HEADER,
@@ -39,6 +44,7 @@ export interface DraftMetadata {
 	baseRevisionId: string | null;
 	slug: string | null;
 	language: string;
+	textKind?: TextKind | null;
 	translationSource: TranslationSource | null;
 	title: string;
 	updatedAt: string;
@@ -63,6 +69,7 @@ export type DraftTarget =
 			kind: 'new';
 			slug: string | null;
 			language: string;
+			textKind?: TextKind;
 			translationSource?: TranslationSource;
 	  }
 	| { kind: 'article'; articleId: string; baseRevisionId: string }
@@ -139,6 +146,7 @@ function readMetadata(value: unknown): DraftMetadata | null {
 	const baseRevisionId = readNullableString(value.base_revision_id);
 	const slug = readNullableString(value.slug);
 	const translationSource = readTranslationSource(value.translation_source);
+	const textKind = readTextKind(value.text_kind) ?? null;
 	if (typeof id !== 'string' || typeof version !== 'number' || typeof title !== 'string') {
 		return null;
 	}
@@ -154,6 +162,7 @@ function readMetadata(value: unknown): DraftMetadata | null {
 		baseRevisionId,
 		slug,
 		language,
+		textKind,
 		translationSource,
 		title,
 		updatedAt
@@ -199,12 +208,18 @@ async function loadCredentials(): Promise<CredentialsLookup> {
 }
 
 export function readDraftTarget(draft: DraftMetadata): DraftTarget {
-	const { kind, articleId, baseRevisionId, slug, language, translationSource } = draft;
+	const { kind, articleId, baseRevisionId, slug, language, textKind, translationSource } = draft;
 	if (kind === 'profile') return { kind, baseRevisionId, language };
 	if (articleId !== null && baseRevisionId !== null) {
 		return { kind: 'article', articleId, baseRevisionId };
 	}
-	return { kind: 'new', slug, language, ...(translationSource && { translationSource }) };
+	return {
+		kind: 'new',
+		slug,
+		language,
+		textKind: textKind ?? DEFAULT_TEXT_KIND,
+		...(translationSource && { translationSource })
+	};
 }
 
 function describeFilter(filter: DraftFilter | undefined): string {
@@ -236,7 +251,11 @@ function describeCreation(target: DraftTarget): Record<string, unknown> {
 function describeBinding(target: DraftTarget): Record<string, unknown> {
 	switch (target.kind) {
 		case 'new':
-			return { slug: target.slug ?? undefined, language: target.language };
+			return {
+				slug: target.slug ?? undefined,
+				language: target.language,
+				text_kind: target.textKind
+			};
 		case 'article':
 			return { base_revision_id: target.baseRevisionId };
 		case 'profile':

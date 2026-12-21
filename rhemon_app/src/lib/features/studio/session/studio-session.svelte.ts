@@ -9,6 +9,7 @@ import {
 } from '#lib/features/documents/operations.ts';
 import { loadCurrentArticle, type PublishedArticle } from '#lib/features/articles/api.ts';
 import { changeArticleLanguage, changeArticleSlug } from '#lib/features/articles/change-address.ts';
+import { changeArticleTextKind } from '#lib/features/articles/change-text-kind.ts';
 import type { Account } from '#lib/features/auth/api.ts';
 import type { DraftApi, DraftMetadata, DraftTarget } from '#lib/features/drafts/api.ts';
 import { generateUuidV7 } from '#lib/features/documents/ids.ts';
@@ -39,6 +40,7 @@ import { ProfilePage } from '../profile/profile-page.svelte.ts';
 import { StudioMedia } from '../media/studio-media.svelte.ts';
 import type { TextEditor } from '../text/text-editor.svelte.ts';
 import { PublishedAddress } from './published-address.svelte.ts';
+import { PublishedTextKind } from './published-text-kind.svelte.ts';
 import { createStudioCommands } from './studio-commands.ts';
 import { readSingleKeyShortcuts, storeSingleKeyShortcuts } from './studio-preferences.ts';
 import {
@@ -122,6 +124,7 @@ export class StudioSession {
 	readonly article: PublishedArticle | null;
 	readonly profile: ProfilePage | null;
 	readonly publishedAddress: PublishedAddress | null;
+	readonly publishedTextKind: PublishedTextKind | null;
 	readonly sync: DraftSync;
 	readonly reopen: (takeOver?: boolean) => void;
 	readonly editor: CanvasEditor;
@@ -204,6 +207,14 @@ export class StudioSession {
 						const article = await loadCurrentArticle(fetch, reference);
 						return article.ok ? article.value : undefined;
 					}
+				})
+			: null;
+		this.publishedTextKind = opening.article
+			? new PublishedTextKind({
+					article: opening.article,
+					loadCredentials: () => services.api.loadCredentials(),
+					readAccount: () => this.sync.account,
+					changeTextKind: changeArticleTextKind
 				})
 			: null;
 		this.media = new StudioMedia({
