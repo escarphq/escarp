@@ -31,9 +31,14 @@ RHEMON_EMAIL_VERIFICATION_HASH_KEY=<64 hexadecimal characters>
 ```
 
 Generate the key with `openssl rand -hex 32`. Emails are then written to the
-`mail-outbox/` directory instead of being sent. This `DATABASE_URL` connects as
-the database administrator. If the API migrates the database of the Compose
-stack this way, run the command in
+`mail-outbox/` directory instead of being sent.
+
+The Compose service publishes PostgreSQL on `127.0.0.1:5432` only, or on the
+port in `RHEMON_POSTGRES_PORT`. The user and password in this `DATABASE_URL`
+match the defaults of the Compose stack; adjust them if you changed
+`POSTGRES_USER` or `POSTGRES_PASSWORD`. This user is the database
+administrator, not the API's own role `rhemon_api`. If the API migrates the
+database of the Compose stack this way, run the command in
 [Database](SELF_HOSTING.md#database) before the API container starts again, so
 that the API's role owns the new tables.
 
@@ -60,6 +65,24 @@ role as described in
 
 Alternatively, `docker compose up --build` runs the whole stack in containers,
 as described in [SELF_HOSTING.md](SELF_HOSTING.md#running-with-docker-compose).
+
+## Helping without code
+
+You do not need to write code to help.
+
+- Report errors you find. Use the issue forms, name what you did and what you
+  expected, and leave out passwords and personal data.
+- Tell us what got in the way. The feedback form is meant for experiences
+  that are neither an error nor a feature request.
+- Improve the documentation: unclear or outdated wording is worth an issue,
+  and a fix to a file such as this one is welcome as a pull request.
+- Give design feedback, including accessibility problems, in an issue or in
+  [Discussions](https://github.com/rhemonproject/rhemon/discussions).
+- Translations are not open yet. Interface texts exist in English and German;
+  how the community translates them is still being decided.
+
+Everyone taking part in the project's GitHub spaces follows the
+[code of conduct](CODE_OF_CONDUCT.md).
 
 ## Repository layout
 
@@ -127,9 +150,20 @@ pnpm test
 pnpm build
 ```
 
-The Rust tests need a running PostgreSQL server and `DATABASE_URL`, for
-example through `docker compose up -d postgres` and the values from
-`.env.example`. Each database test runs in its own temporary database.
+The Rust tests need a running PostgreSQL server and `DATABASE_URL` set to a
+role that may create databases, such as the administrator from the setup
+above. Each database test runs in its own temporary database. The search tests
+also need an OpenSearch server and `RHEMON_OPENSEARCH_URL`. The Compose stack
+does not publish OpenSearch, so start one the way the `opensearch` service in
+`.github/workflows/ci.yml` does, and keep its port on your own machine.
+
+CI also runs the browser tests and a smoke test of the production build:
+
+```sh
+pnpm --filter @rhemon/app exec playwright install chromium
+pnpm --filter @rhemon/app test:browser
+pnpm --filter @rhemon/app test:production
+```
 
 Add tests for the behavior you change, especially permissions, authentication,
 validation and database constraints, and add a regression test when fixing a

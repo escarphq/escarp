@@ -20,8 +20,30 @@ design and sharing of knowledge.
 
 ## Status
 
-Rhemon is currently in pre-alpha. No public instance or releases are available
-yet.
+Rhemon is in pre-alpha. There is no public instance and there are no releases.
+The platform is not ready for production use, and breaking changes are
+expected.
+
+Reading, search, accounts and revision history already work.
+Rhemon Studio, the article editor, is part of the code but switched off by
+default, so writing in the browser is not available yet. Rhemon Console, the
+workspace for moderation and administration, is being built and is not part of
+the application yet. Other features are missing, for example discussions,
+comparing versions, notifications and account deletion.
+
+## Components
+
+- **Web application** (`rhemon_app`): the public site for reading, searching
+  and managing an account, built with SvelteKit.
+- **API** (`rhemon_api`): the HTTP API and the only way to reach the data,
+  built with Rust, Axum and PostgreSQL. The [API
+  description](rhemon_docs/openapi.yaml) follows OpenAPI.
+- **Document model** (`rhemon_core`): the open, versioned format in which
+  articles are stored. It separates content from design.
+- **Rhemon Studio**: the article editor, part of the web application. It is in
+  development and disabled unless an operator turns it on.
+- **Rhemon Console**: the workspace for moderation and administration, in
+  development.
 
 ## Running Rhemon
 
@@ -40,18 +62,19 @@ first administrator.
 If you already run an installation, keep your `.env` and follow
 [Upgrading](SELF_HOSTING.md#upgrading) instead.
 
-## Development
+## Development and community
 
-The API is written in Rust with Axum and PostgreSQL, and the web application in
-SvelteKit and TypeScript. `rhemon_core` defines the article document format
-that both of them follow. The public API is described in
-[OpenAPI](rhemon_docs/openapi.yaml).
+[CONTRIBUTING.md](CONTRIBUTING.md) covers the development setup, checks and
+review process. Questions and ideas belong in
+[Discussions](https://github.com/rhemonproject/rhemon/discussions). You can
+also help without writing code, for example by reporting errors or giving
+feedback.
 
-Contributions are welcome. [CONTRIBUTING.md](CONTRIBUTING.md) covers the
-development setup, checks and review process, and questions and ideas belong in
-[Discussions](https://github.com/rhemonproject/rhemon/discussions). Please report
-security vulnerabilities privately as described in [SECURITY.md](SECURITY.md),
-never in public issues.
+- [Code of conduct](CODE_OF_CONDUCT.md): how we treat each other in the
+  project's GitHub spaces.
+- [Security policy](SECURITY.md): please report vulnerabilities privately,
+  never in public issues.
+- [Self-hosting](SELF_HOSTING.md): running your own instance.
 
 ## License
 
