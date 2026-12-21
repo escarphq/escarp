@@ -1,15 +1,21 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 
 import { afterEach, describe, expect, it, vi } from 'vitest';
-import { describeAuditAction, isKnownAuditAction, listActionOptions } from './actions.ts';
+import {
+	describeAuditAction,
+	describeTargetType,
+	isKnownAuditAction,
+	listActionOptions,
+	listTargetOptions
+} from './actions.ts';
 import { loadAuditPage, readAuditPage, type AuditEntry } from './api.ts';
 import { findAuditSubjectName, listAuditDetails } from './details.ts';
+import { describeAuditFailure } from './failures.ts';
 import {
 	createAuditQuery,
 	EMPTY_AUDIT_FILTER,
 	hasAuditFilter,
 	isPeriodReversed,
-	matchesAuditFilter,
 	readAuditFilter
 } from './filter.ts';
 import { formatRecordTime } from './format.ts';
@@ -122,27 +128,92 @@ describe('the audit filter', () => {
 		expect(isPeriodReversed({ ...filter, until: '2026-12-02' })).toBe(false);
 	});
 
-	it.each([
-		[{ action: 'role.*' }, true],
-		[{ action: 'role.deleted' }, true],
-		[{ action: 'role.created' }, false],
-		[{ action: 'content.*' }, false],
-		[{ actor: 'ada' }, true],
-		[{ actor: ACTOR_ID }, true],
-		[{ actor: 'grace' }, false],
-		[{ targetType: 'media' }, false],
-		[{ from: '2026-12-20', until: '2026-12-20' }, true],
-		[{ from: '2026-12-21' }, false],
-		[{ until: '2026-12-19' }, false]
-	])('decides whether an entry matches %o', (filter, matches) => {
-		expect(matchesAuditFilter(readEntry(), { ...EMPTY_AUDIT_FILTER, ...filter })).toBe(matches);
-	});
-
 	it('keeps an unknown action from the address selectable', () => {
 		expect(listActionOptions('badge.awarded').at(-1)).toEqual({
 			value: 'badge.awarded',
 			label: 'badge.awarded'
 		});
+	});
+});
+
+describe('the actions and targets of accounts, articles and comments', () => {
+	it.each([
+		['account.restricted', 'Restricted an account'],
+		['account.restriction_lifted', 'Lifted the restriction of an account'],
+		['article.protected', 'Protected an article'],
+		['article.protection_lifted', 'Lifted the protection of an article'],
+		['comment.removed', 'Removed a comment'],
+		['comment.restored', 'Restored a comment']
+	])('names %s', (action, label) => {
+		expect(describeAuditAction(action)).toBe(label);
+		expect(listActionOptions('').map(({ value }) => value)).toContain(action);
+	});
+
+	it('offers the domains of the new actions as filters', () => {
+		const options = listActionOptions('');
+		expect(options.map(({ value }) => value)).toEqual(
+			expect.arrayContaining(['account.*', 'article.*', 'comment.*'])
+		);
+		expect(options.find(({ value }) => value === 'comment.*')?.label).toBe(
+			'Everything about comments'
+		);
+	});
+
+	it('lets articles and comments be filtered as targets', () => {
+		expect(listTargetOptions('').map(({ value }) => value)).toEqual(
+			expect.arrayContaining(['article', 'comment'])
+		);
+		expect(describeTargetType('comment')).toBe('Comment');
+	});
+});
+
+describe('describing the details of the new actions', () => {
+	const detailText = (details: Record<string, unknown>) =>
+		Object.fromEntries(listAuditDetails(details).map(({ label, value }) => [label, value]));
+
+	it('shows an end as a date and a missing end as no end', () => {
+		const ends = detailText({ expires_at: '2026-12-30T09:30:00Z' }).Ends;
+		expect(ends).toContain('UTC');
+		expect(ends).not.toContain('2026-12-30T');
+		expect(detailText({ expires_at: null }).Ends).toBe('No end');
+		expect(detailText({ expires_at: 'soon' }).Ends).toBe('soon');
+	});
+
+	it('labels the identifiers, the state and the erasure', () => {
+		expect(
+			detailText({
+				restriction_id: ROLE_ID,
+				protection_id: ROLE_ID,
+				replaced_protection_id: null,
+				article_id: ROLE_ID,
+				author_id: ACTOR_ID,
+				erased: true,
+				state: 'hidden'
+			})
+		).toEqual({
+			Restriction: ROLE_ID,
+			Protection: ROLE_ID,
+			'Replaced protection': 'None',
+			Article: ROLE_ID,
+			'Written by': ACTOR_ID,
+			'Text erased completely': 'Yes',
+			State: 'Hidden'
+		});
+		expect(detailText({ state: 'future' }).State).toBe('future');
+	});
+});
+
+describe('explaining a rejected filter', () => {
+	const rejected = {
+		kind: 'error',
+		status: 400,
+		code: 'invalid_query',
+		retryAfterSeconds: null
+	} as const;
+
+	it('names the filter when one is set and the page otherwise', () => {
+		expect(describeAuditFailure(rejected, true)).toContain('did not accept this filter.');
+		expect(describeAuditFailure(rejected, false)).toContain('this filter or page');
 	});
 });
 

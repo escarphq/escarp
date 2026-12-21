@@ -42,10 +42,9 @@ function casePath(reference: string): ApiPath {
 export async function loadReportCases(
 	filters: ReportFilters,
 	cursor: string | null,
-	extended: boolean,
 	signal?: AbortSignal
 ): Promise<ApiOutcome<ReportCasePage>> {
-	const path = `/api/v1/reports${buildApiSearch(filters, cursor, extended)}` as ApiPath;
+	const path = `/api/v1/reports${buildApiSearch(filters, cursor)}` as ApiPath;
 	return interpretResult(await getApiJson(path, signal), readReportCasePage);
 }
 

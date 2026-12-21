@@ -4,6 +4,7 @@ import { isRecord } from '#lib/api/client.ts';
 import { m } from '#lib/paraglide/messages.js';
 import { describeRedactionCategory } from '../redactions/categories.ts';
 import { describeTargetType } from './actions.ts';
+import { formatRecordTime } from './format.ts';
 
 export interface AuditDetail {
 	key: string;
@@ -20,6 +21,8 @@ const DETAIL_LABELS: ReadonlyMap<string, () => string> = new Map([
 	['address_replaced', m.console_audit_detail_address_replaced],
 	['addresses', m.console_audit_detail_addresses],
 	['addresses_unidentified', m.console_audit_detail_addresses_unidentified],
+	['article_id', m.console_audit_detail_article_id],
+	['author_id', m.console_audit_detail_author_id],
 	['biography_reset', m.console_audit_detail_biography_reset],
 	['case_reference', m.console_audit_detail_case_reference],
 	['category', m.console_audit_detail_category],
@@ -30,7 +33,9 @@ const DETAIL_LABELS: ReadonlyMap<string, () => string> = new Map([
 	['document_withdrawn', m.console_audit_detail_document_withdrawn],
 	['drafts', m.console_audit_detail_drafts],
 	['elements', m.console_audit_detail_elements],
+	['erased', m.console_audit_detail_erased],
 	['event', m.console_audit_detail_event],
+	['expires_at', m.console_audit_detail_expires_at],
 	['fallback_documents', m.console_audit_detail_fallback_documents],
 	['fallback_revisions', m.console_audit_detail_fallback_revisions],
 	['head_title_redacted', m.console_audit_detail_head_title_redacted],
@@ -46,16 +51,20 @@ const DETAIL_LABELS: ReadonlyMap<string, () => string> = new Map([
 	['permission', m.console_audit_detail_permission],
 	['permissions', m.console_audit_detail_permissions],
 	['previous_name', m.console_audit_detail_previous_name],
+	['protection_id', m.console_audit_detail_protection_id],
 	['re_resolved_revisions', m.console_audit_detail_re_resolved_revisions],
 	['reason', m.console_audit_detail_reason],
 	['redacted_revisions', m.console_audit_detail_redacted_revisions],
 	['remapped_revisions', m.console_audit_detail_remapped_revisions],
+	['replaced_protection_id', m.console_audit_detail_replaced_protection_id],
 	['replay_of', m.console_audit_detail_replay_of],
+	['restriction_id', m.console_audit_detail_restriction_id],
 	['role_created', m.console_audit_detail_role_created],
 	['role_id', m.console_audit_detail_role_id],
 	['role_name', m.console_audit_detail_role_name],
 	['skipped_revisions', m.console_audit_detail_skipped_revisions],
 	['source', m.console_audit_detail_source],
+	['state', m.console_audit_detail_state],
 	['status', m.console_audit_detail_status],
 	['subject', m.console_audit_detail_subject],
 	['subject_missing', m.console_audit_detail_subject_missing],
@@ -83,7 +92,24 @@ function describePlainValue(value: unknown): string {
 	return JSON.stringify(value);
 }
 
+const COMMENT_STATE_LABELS: ReadonlyMap<string, () => string> = new Map([
+	['hidden', m.console_audit_state_hidden],
+	['erased', m.console_audit_state_erased],
+	['visible', m.console_audit_state_visible]
+]);
+
+function describeEndTime(value: unknown): string {
+	if (value === null) return m.console_audit_value_no_end();
+	if (typeof value !== 'string' || Number.isNaN(Date.parse(value)))
+		return describePlainValue(value);
+	return formatRecordTime(value);
+}
+
 function describeKnownValue(key: string, value: unknown): string {
+	if (key === 'expires_at') return describeEndTime(value);
+	if (key === 'state' && typeof value === 'string') {
+		return COMMENT_STATE_LABELS.get(value)?.() ?? value;
+	}
 	if (key === 'subject') return describeSubject(value) ?? describePlainValue(value);
 	if ((key === 'category' || key === 'reason') && typeof value === 'string') {
 		return describeRedactionCategory(value);

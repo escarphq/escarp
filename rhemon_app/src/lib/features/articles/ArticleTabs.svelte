@@ -5,6 +5,8 @@
 	import { resolve } from '$app/paths';
 	import { getAccountSession } from '#lib/features/auth/account-session.svelte.ts';
 	import { resolveSignInPath } from '#lib/features/auth/return-path.ts';
+	import type { ProtectionState } from '#lib/features/protection/api.ts';
+	import ProtectArticleLink from '#lib/features/protection/ProtectArticleLink.svelte';
 	import ProtectionNotice from '#lib/features/protection/ProtectionNotice.svelte';
 	import { ArticleWatch } from '#lib/features/watchlist/article-watch.svelte.ts';
 	import WatchFailure from '#lib/features/watchlist/WatchFailure.svelte';
@@ -31,6 +33,7 @@
 	const session = getAccountSession();
 	const watchableArticle = $derived(active === null ? null : createArticleReference(address));
 	const watch = new ArticleWatch(session, () => watchableArticle);
+	let protectionState = $state<ProtectionState | null>(null);
 	const editPath = $derived(
 		resolve('/edit/[article]', { article: createArticleReference(address) })
 	);
@@ -69,6 +72,9 @@
 					<a href={editHref}>{m.article_tab_edit()}</a>
 				</li>
 			{/if}
+			{#if session.status === 'signed-in' && protectionState?.protection === null}
+				<ProtectArticleLink article={createArticleReference(address)} />
+			{/if}
 		</ul>
 	</nav>
 	{#if tools || watch.watching !== null}
@@ -83,7 +89,7 @@
 {#if watch.failure}
 	<WatchFailure failure={watch.failure} />
 {/if}
-<ProtectionNotice {address} />
+<ProtectionNotice {address} bind:loadedState={protectionState} />
 
 <style>
 	.article-tabs {

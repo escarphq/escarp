@@ -11,9 +11,10 @@
 
 	interface Props {
 		address: ArticleAddress;
+		loadedState?: ProtectionState | null;
 	}
 
-	let { address }: Props = $props();
+	let { address, loadedState = $bindable(null) }: Props = $props();
 
 	const session = getAccountSession();
 	const article = $derived(createArticleReference(address));
@@ -22,6 +23,10 @@
 
 	const shown = $derived(loaded?.article === article ? loaded.state : null);
 	const protection = $derived(shown?.protection);
+
+	$effect(() => {
+		loadedState = shown;
+	});
 
 	$effect(() => {
 		if (session.status === 'unknown') return;

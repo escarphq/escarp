@@ -18,16 +18,14 @@ export const REPORT_DECISIONS = [
 	'other'
 ] as const;
 export const REPORT_TARGET_TYPES = ['article', 'revision', 'account', 'comment', 'media'] as const;
-export const BASE_AFFECTED_KINDS = ['articles', 'revisions', 'media'] as const;
-export const EXTENDED_AFFECTED_KINDS = ['accounts', 'comments'] as const;
+export const AFFECTED_KINDS = ['articles', 'revisions', 'media', 'accounts', 'comments'] as const;
 
 export type ReportStatus = (typeof REPORT_STATUSES)[number];
 export type ReportCategory = (typeof REPORT_CATEGORIES)[number];
 export type ReportUrgency = (typeof REPORT_URGENCIES)[number];
 export type ReportDecision = (typeof REPORT_DECISIONS)[number];
 export type ReportTargetType = (typeof REPORT_TARGET_TYPES)[number];
-export type AffectedKind =
-	(typeof BASE_AFFECTED_KINDS)[number] | (typeof EXTENDED_AFFECTED_KINDS)[number];
+export type AffectedKind = (typeof AFFECTED_KINDS)[number];
 
 export type ReportAffected = Record<AffectedKind, readonly string[]>;
 

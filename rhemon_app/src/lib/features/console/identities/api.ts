@@ -17,10 +17,11 @@ export interface Identity extends IdentityReference {
 	displayName: string;
 	kind: string;
 	verified: boolean;
-	restricted: boolean;
+	restricted: boolean | null;
 }
 
 export const IDENTITY_SEARCH_LIMIT = 20;
+export const ASSIGNABLE_IDENTITY_LIMIT = 100;
 
 export function readIdentityReference(value: unknown): IdentityReference | null {
 	if (!isRecord(value)) return null;
@@ -37,7 +38,8 @@ function readIdentity(value: unknown): Identity | null {
 	if (reference === null || !isRecord(value)) return null;
 	const { display_name: displayName, kind, verified, restricted } = value;
 	if (typeof displayName !== 'string' || typeof kind !== 'string') return null;
-	if (typeof verified !== 'boolean' || typeof restricted !== 'boolean') return null;
+	if (typeof verified !== 'boolean') return null;
+	if (restricted !== null && typeof restricted !== 'boolean') return null;
 	return { ...reference, displayName, kind, verified, restricted };
 }
 
@@ -51,6 +53,17 @@ export function normalizeUsernameQuery(input: string): string {
 
 export async function searchIdentities(username: string): Promise<ApiOutcome<Identity[]>> {
 	const query = new URLSearchParams({ query: username, limit: String(IDENTITY_SEARCH_LIMIT) });
+	return interpretResult(
+		await getApiJson(`/api/v1/identities?${query.toString()}`),
+		readIdentities
+	);
+}
+
+export async function listReportHandlers(): Promise<ApiOutcome<Identity[]>> {
+	const query = new URLSearchParams({
+		permission: 'reports.manage',
+		limit: String(ASSIGNABLE_IDENTITY_LIMIT)
+	});
 	return interpretResult(
 		await getApiJson(`/api/v1/identities?${query.toString()}`),
 		readIdentities

@@ -2,8 +2,10 @@
 
 import { resolveArticlePath } from '#lib/features/articles/address.ts';
 import { readArticleReference } from '#lib/features/articles/article-reference.ts';
+import type { ReportCase } from './types.ts';
 
 const REFERENCE_PATTERN = /^[0-9]{4}-[0-9]{6,9}$/;
+const PROFILE_PATH_PATTERN = /^\/@([^/]+)$/;
 
 export function isCaseReference(value: string): boolean {
 	return REFERENCE_PATTERN.test(value);
@@ -34,4 +36,28 @@ export function findInstanceArticlePath(address: string, instanceOrigin: string)
 
 export function resolveArticleIdPath(articleId: string) {
 	return resolveArticlePath({ slug: articleId });
+}
+
+export function findCaseArticleId(reportCase: ReportCase): string | null {
+	const { target, affected } = reportCase;
+	if (target?.type === 'article') return target.id;
+	if (target?.type === 'revision' && affected.articles.length === 1) return affected.articles[0];
+	return null;
+}
+
+export function findInstanceProfileUsername(
+	address: string,
+	instanceOrigin: string
+): string | null {
+	const link = readExternalLink(address);
+	if (link === null) return null;
+	const url = new URL(link);
+	if (url.origin !== instanceOrigin) return null;
+	const username = PROFILE_PATH_PATTERN.exec(url.pathname)?.[1];
+	if (username === undefined) return null;
+	try {
+		return decodeURIComponent(username);
+	} catch {
+		return null;
+	}
 }

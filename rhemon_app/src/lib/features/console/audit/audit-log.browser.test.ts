@@ -110,24 +110,66 @@ describe('the audit log', () => {
 		);
 	});
 
-	it('restores the filter from the address and says when the server ignored it', async () => {
-		openAddress('?action=role.*&actor=ada');
+	it('restores the filter from the address and leaves the filtering to the server', async () => {
+		openAddress('?action=comment.*&actor=ada&target_type=comment');
 		const calls = serveEntries();
 		await openPage(WIDTH, AuditPage, {});
-		await expect.element(page.getByText('The filter covers only this page')).toBeVisible();
-		expect(readRequest(calls)).toEqual({ limit: '50', action: 'role.*', actor: 'ada' });
-		expect(query('table').textContent).toContain('Night watch');
-		expect(query('table').textContent).not.toContain('badge.awarded');
+		await expect.element(page.getByText('Night watch')).toBeVisible();
+		expect(readRequest(calls)).toEqual({
+			limit: '50',
+			action: 'comment.*',
+			actor: 'ada',
+			target_type: 'comment'
+		});
+		expect(query('table').textContent).toContain('badge.awarded');
+		expect(query('main').textContent).not.toContain('covers only this page');
 		await expect.element(page.getByLabelText('Username of the person')).toHaveValue('ada');
+		await expect.element(page.getByLabelText('Action')).toHaveValue('comment.*');
+		await expect.element(page.getByLabelText('Concerns')).toHaveValue('comment');
 		await expect.element(page.getByRole('link', { name: 'Clear filter' })).toBeVisible();
 	});
 
-	it('trusts a server that filters', async () => {
-		openAddress('?action=role.*');
-		serveEntries([entries[0]]);
+	it('names the new actions and formats the end of a restriction', async () => {
+		serveEntries([
+			{
+				id: '0198f2d0-0000-7000-8000-000000000053',
+				occurred_at: '2026-12-21T10:00:00Z',
+				action: 'account.restricted',
+				actor: { id: ACCOUNT_ID, username: 'ada' },
+				target: { type: 'identity', id: ACCOUNT_ID, username: 'mallory' },
+				details: { restriction_id: ROLE_ID, expires_at: null }
+			},
+			{
+				id: '0198f2d0-0000-7000-8000-000000000054',
+				occurred_at: '2026-12-21T11:00:00Z',
+				action: 'comment.removed',
+				actor: { id: ACCOUNT_ID, username: 'ada' },
+				target: { type: 'comment', id: ROLE_ID, username: null },
+				details: { article_id: OLDEST_ID, author_id: ACCOUNT_ID, erased: true }
+			}
+		]);
 		await openPage(WIDTH, AuditPage, {});
-		await expect.element(page.getByText('Night watch')).toBeVisible();
-		expect(query('main').textContent).not.toContain('The filter covers only this page');
+		await expect.element(page.getByRole('table')).toBeVisible();
+		expect(query('table').textContent).toContain('Restricted an account');
+		expect(query('table').textContent).toContain('Removed a comment');
+		expect(query('table').textContent).toContain('Comment');
+		await userEvent.click(page.getByRole('button', { name: /Details Restricted an account/ }));
+		await expect.element(page.getByText('No end')).toBeVisible();
+		await userEvent.click(page.getByRole('button', { name: /Details Removed a comment/ }));
+		await expect.element(page.getByText('Text erased completely')).toBeVisible();
+		expect(document.documentElement.scrollWidth).toBe(WIDTH);
+	});
+
+	it('explains a filter the server rejected', async () => {
+		openAddress('?action=nonsense');
+		serveConsoleApi(['audit_log.read'], {
+			'/api/v1/audit-log': () => refuse(400, 'invalid_query')
+		});
+		await openPage(WIDTH, AuditPage, {});
+		await expect
+			.element(page.getByText(/did not accept this filter\. Check the action/))
+			.toBeVisible();
+		await expect.element(page.getByRole('link', { name: 'Clear filter' })).toBeVisible();
 	});
 
 	it('explains an empty log and an invalid address', async () => {

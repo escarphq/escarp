@@ -2,7 +2,6 @@
 <script lang="ts">
 	import { resolve } from '$app/paths';
 	import { page } from '$app/state';
-	import Notice from '#lib/components/ui/Notice.svelte';
 	import LoadFailure from '#lib/features/account-settings/LoadFailure.svelte';
 	import HistoryPagination from '#lib/features/articles/HistoryPagination.svelte';
 	import { m } from '#lib/paraglide/messages.js';
@@ -10,13 +9,8 @@
 	import { loadAuditPage, type AuditPage } from './api.ts';
 	import AuditFilterForm from './AuditFilterForm.svelte';
 	import AuditTable from './AuditTable.svelte';
-	import { describeRecordFailure } from './failures.ts';
-	import {
-		createAuditQuery,
-		hasAuditFilter,
-		matchesAuditFilter,
-		readAuditFilter
-	} from './filter.ts';
+	import { describeAuditFailure } from './failures.ts';
+	import { createAuditQuery, hasAuditFilter, readAuditFilter } from './filter.ts';
 	import { RecordPage } from './record-page.svelte.ts';
 
 	const records = new RecordPage<AuditPage>();
@@ -25,9 +19,6 @@
 	const parameters = $derived(new URLSearchParams(search));
 	const filter = $derived(readAuditFilter(parameters));
 	const before = $derived(parameters.get('before'));
-	const loaded = $derived(records.page?.entries ?? []);
-	const entries = $derived(loaded.filter((entry) => matchesAuditFilter(entry, filter)));
-	const filterIgnored = $derived(entries.length < loaded.length);
 
 	$effect(() => {
 		load();
@@ -44,7 +35,6 @@
 	}
 
 	function describeEmptyPage(): string {
-		if (filterIgnored) return m.console_audit_no_match_on_page();
 		if (before !== null) return m.console_record_page_empty();
 		return hasAuditFilter(filter) ? m.console_audit_no_match() : m.console_audit_empty();
 	}
@@ -55,20 +45,15 @@
 	{#if records.failure}
 		<LoadFailure
 			title={m.console_audit_failed()}
-			message={describeRecordFailure(records.failure)}
+			message={describeAuditFailure(records.failure, hasAuditFilter(filter))}
 			onretry={load}
 		/>
 	{:else if records.page === null}
 		<p class="status" role="status">{m.console_audit_loading()}</p>
 	{:else}
 		<div class="records" aria-busy={records.loading}>
-			{#if filterIgnored}
-				<Notice title={m.console_audit_filter_ignored_title()}>
-					{m.console_audit_filter_ignored_text()}
-				</Notice>
-			{/if}
-			{#if entries.length > 0}
-				<AuditTable {entries} />
+			{#if records.page.entries.length > 0}
+				<AuditTable entries={records.page.entries} />
 			{:else}
 				<p class="status">{describeEmptyPage()}</p>
 			{/if}

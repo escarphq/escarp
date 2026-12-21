@@ -1,7 +1,15 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 
 import { describe, expect, it } from 'vitest';
-import { findInstanceArticlePath, isCaseReference, readExternalLink } from './links.ts';
+import {
+	findCaseArticleId,
+	findInstanceArticlePath,
+	findInstanceProfileUsername,
+	isCaseReference,
+	readExternalLink
+} from './links.ts';
+import { readReportCase } from './read.ts';
+import { ARTICLE_ID, createCaseBody } from './test-fixtures.ts';
 
 describe('readExternalLink', () => {
 	it.each(['https://example.org/a?b=1', 'http://example.org/'])('links %s', (address) => {
@@ -52,5 +60,56 @@ describe('isCaseReference', () => {
 		expect(isCaseReference('2026-000042')).toBe(true);
 		expect(isCaseReference('2026-42')).toBe(false);
 		expect(isCaseReference('../2026')).toBe(false);
+	});
+});
+
+function readCase(overrides: Record<string, unknown>) {
+	const reportCase = readReportCase(createCaseBody(overrides));
+	if (reportCase === null) throw new Error('fixture');
+	return reportCase;
+}
+
+describe('findCaseArticleId', () => {
+	it('uses the reported article', () => {
+		expect(findCaseArticleId(readCase({ target: { type: 'article', id: ARTICLE_ID } }))).toBe(
+			ARTICLE_ID
+		);
+	});
+
+	it('uses the only affected article of a reported revision', () => {
+		const revision = { type: 'revision', id: '0198f2d0-0000-7000-8000-000000000099' };
+		expect(
+			findCaseArticleId(readCase({ target: revision, affected: { articles: [ARTICLE_ID] } }))
+		).toBe(ARTICLE_ID);
+		expect(findCaseArticleId(readCase({ target: revision }))).toBeNull();
+		expect(
+			findCaseArticleId(
+				readCase({ target: revision, affected: { articles: [ARTICLE_ID, revision.id] } })
+			)
+		).toBeNull();
+	});
+
+	it('knows no article for other targets', () => {
+		expect(findCaseArticleId(readCase({ target: { type: 'media', id: ARTICLE_ID } }))).toBeNull();
+		expect(findCaseArticleId(readCase({}))).toBeNull();
+	});
+});
+
+describe('findInstanceProfileUsername', () => {
+	const origin = 'https://rhemon.example';
+
+	it('reads the username of a profile address on this instance', () => {
+		expect(findInstanceProfileUsername('https://rhemon.example/@ada', origin)).toBe('ada');
+		expect(findInstanceProfileUsername('https://rhemon.example/@ada?x=1#top', origin)).toBe('ada');
+	});
+
+	it.each([
+		'https://other.example/@ada',
+		'https://rhemon.example/@ada/contributions',
+		'https://rhemon.example/articles/en/ada',
+		'https://rhemon.example/@%E0%A4%A',
+		'javascript:alert(1)'
+	])('knows no username in %s', (address) => {
+		expect(findInstanceProfileUsername(address, origin)).toBeNull();
 	});
 });

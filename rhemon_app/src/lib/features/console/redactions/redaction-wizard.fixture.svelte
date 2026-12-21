@@ -5,11 +5,12 @@
 
 	interface Props {
 		articleId?: string;
+		initialCaseReference?: string;
 	}
 
-	let { articleId }: Props = $props();
+	let { articleId, initialCaseReference }: Props = $props();
 </script>
 
 <ConsoleShell>
-	<RedactionWizard {articleId} />
+	<RedactionWizard {articleId} {initialCaseReference} />
 </ConsoleShell>

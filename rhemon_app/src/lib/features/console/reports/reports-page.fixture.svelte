@@ -7,11 +7,10 @@
 	interface Props {
 		reference?: string;
 		search?: string;
-		extended?: boolean;
 		onsearch?: (search: string) => void;
 	}
 
-	let { reference, search = '', extended = false, onsearch }: Props = $props();
+	let { reference, search = '', onsearch }: Props = $props();
 
 	let chosenSearch = $state<string | null>(null);
 	const shownSearch = $derived(chosenSearch ?? search);
@@ -19,11 +18,10 @@
 
 <ConsoleShell>
 	{#if reference}
-		<ReportCasePage {reference} {extended} instanceOrigin="https://rhemon.example" />
+		<ReportCasePage {reference} instanceOrigin="https://rhemon.example" />
 	{:else}
 		<ReportCaseList
 			search={shownSearch}
-			{extended}
 			onsearch={(next: string) => {
 				chosenSearch = next === '' ? '' : `?${next}`;
 				onsearch?.(next);

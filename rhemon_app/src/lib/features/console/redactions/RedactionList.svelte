@@ -10,17 +10,34 @@
 	import { getConsoleAccess } from '../console-access.svelte.ts';
 	import ConsolePanel from '../ConsolePanel.svelte';
 	import { loadStoredRedactions, type StoredRedactionPage } from './api.ts';
+	import CaseCheck from './CaseCheck.svelte';
+	import { createListAddress, readCaseReferenceFilter } from './list-address.ts';
+	import RedactionCaseFilter from './RedactionCaseFilter.svelte';
 	import StoredRedactionEntry from './StoredRedactionEntry.svelte';
 
 	const access = getConsoleAccess();
 	const records = new RecordPage<StoredRedactionPage>();
 
 	const before = $derived(page.url.searchParams.get('before'));
+	const filter = $derived(readCaseReferenceFilter(page.url.searchParams));
+	const caseReference = $derived(filter?.valid ? filter.text : null);
 
 	$effect(() => {
-		const cursor = before;
-		void records.load(() => loadStoredRedactions(cursor));
+		load();
 	});
+
+	function load() {
+		const [cursor, wanted] = [before, caseReference];
+		if (filter !== null && wanted === null) return;
+		void records.load(() => loadStoredRedactions(cursor, wanted));
+	}
+
+	function describeEmptyPage(): string {
+		if (before !== null) return m.console_record_page_empty();
+		return caseReference === null
+			? m.console_redactions_empty()
+			: m.console_redaction_filter_empty();
+	}
 </script>
 
 <ConsolePanel title={m.console_redactions_title()} description={m.console_redactions_explanation()}>
@@ -29,20 +46,26 @@
 			<a class="new" href={resolve('/console/redactions/new')}>{m.console_redaction_new()}</a>
 		{/if}
 	{/snippet}
-	{#if records.failure}
+	<RedactionCaseFilter {filter} />
+	{#if caseReference !== null && access.can('content.redact')}
+		{#key caseReference}
+			<CaseCheck {caseReference} />
+		{/key}
+	{/if}
+	{#if filter !== null && !filter.valid}
+		<p class="status">{m.console_redaction_filter_invalid()}</p>
+	{:else if records.failure}
 		<LoadFailure
 			title={m.console_redactions_failed()}
 			message={describeRecordFailure(records.failure)}
-			onretry={() => void records.load(() => loadStoredRedactions(before))}
+			onretry={load}
 		/>
 	{:else if records.page === null}
 		<p class="status" role="status">{m.console_redactions_loading()}</p>
 	{:else}
 		<div class="records" aria-busy={records.loading}>
 			{#if records.page.redactions.length === 0}
-				<p class="status">
-					{before === null ? m.console_redactions_empty() : m.console_record_page_empty()}
-				</p>
+				<p class="status">{describeEmptyPage()}</p>
 			{:else}
 				<ol>
 					{#each records.page.redactions as redaction (redaction.id)}
@@ -53,14 +76,12 @@
 			{#if before !== null || records.page.nextBefore !== null}
 				<HistoryPagination label={m.console_redactions_pages()}>
 					{#if before !== null}
-						<a href={resolve('/console/redactions')}>{m.console_record_newest()}</a>
+						<a href={resolve(createListAddress(caseReference, null))}>
+							{m.console_record_newest()}
+						</a>
 					{/if}
 					{#if records.page.nextBefore !== null}
-						<a
-							href={resolve(
-								`/console/redactions?before=${encodeURIComponent(records.page.nextBefore)}`
-							)}
-						>
+						<a href={resolve(createListAddress(caseReference, records.page.nextBefore))}>
 							{m.console_record_older()}
 						</a>
 					{/if}

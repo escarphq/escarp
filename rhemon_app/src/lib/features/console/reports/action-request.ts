@@ -3,8 +3,7 @@
 import type { ReportActionDescriptor } from './actions.ts';
 import type { ReportEventRequest } from './api.ts';
 import {
-	BASE_AFFECTED_KINDS,
-	EXTENDED_AFFECTED_KINDS,
+	AFFECTED_KINDS,
 	REPORT_DECISIONS,
 	REPORT_URGENCIES,
 	isOneOf,
@@ -50,34 +49,19 @@ export interface ReportActionProblems {
 export type ReportActionOutcome =
 	{ ok: true; request: ReportEventRequest } | { ok: false; problems: ReportActionProblems };
 
-export function listAffectedKinds(extended: boolean): readonly AffectedKind[] {
-	return extended ? [...BASE_AFFECTED_KINDS, ...EXTENDED_AFFECTED_KINDS] : BASE_AFFECTED_KINDS;
-}
-
-export function formatAffected(
-	affected: ReportAffected,
-	extended: boolean
-): Record<AffectedKind, string> {
+export function formatAffected(affected: ReportAffected): Record<AffectedKind, string> {
 	const values = {} as Record<AffectedKind, string>;
-	for (const kind of [...BASE_AFFECTED_KINDS, ...EXTENDED_AFFECTED_KINDS]) {
-		values[kind] =
-			extended || BASE_AFFECTED_KINDS.some((base) => base === kind)
-				? affected[kind].join('\n')
-				: '';
-	}
+	for (const kind of AFFECTED_KINDS) values[kind] = affected[kind].join('\n');
 	return values;
 }
 
-export function createActionValues(
-	affected: ReportAffected,
-	extended: boolean
-): ReportActionValues {
+export function createActionValues(affected: ReportAffected): ReportActionValues {
 	return {
 		note: '',
 		urgency: '',
 		decision: '',
 		assignee: '',
-		affected: formatAffected(affected, extended)
+		affected: formatAffected(affected)
 	};
 }
 
@@ -97,10 +81,9 @@ function checkNote(note: string, required: boolean): ReportActionProblem | undef
 }
 
 function checkAffected(
-	values: ReportActionValues,
-	extended: boolean
+	values: ReportActionValues
 ): { kind: AffectedKind; problem: ReportActionProblem } | undefined {
-	for (const kind of listAffectedKinds(extended)) {
+	for (const kind of AFFECTED_KINDS) {
 		const identifiers = parseIdentifiers(values.affected[kind]);
 		if (identifiers.length > MAX_AFFECTED_PER_KIND) return { kind, problem: 'affected_too_many' };
 		if (!identifiers.every((identifier) => IDENTIFIER_PATTERN.test(identifier))) {
@@ -112,8 +95,7 @@ function checkAffected(
 
 export function buildActionRequest(
 	action: ReportActionDescriptor,
-	values: ReportActionValues,
-	extended: boolean
+	values: ReportActionValues
 ): ReportActionOutcome {
 	const note = values.note.replace(/\r\n/g, '\n').trim();
 	const assignee = values.assignee.trim();
@@ -134,7 +116,7 @@ export function buildActionRequest(
 		}
 	}
 	if (action.affected) {
-		const affectedProblem = checkAffected(values, extended);
+		const affectedProblem = checkAffected(values);
 		if (affectedProblem) problems.affected = affectedProblem;
 	}
 	if (Object.keys(problems).length > 0) return { ok: false, problems };
@@ -148,7 +130,7 @@ export function buildActionRequest(
 	if (action.assignee) request.assigned_to = assignee;
 	if (action.affected) {
 		request.affected = Object.fromEntries(
-			listAffectedKinds(extended).map((kind) => [kind, parseIdentifiers(values.affected[kind])])
+			AFFECTED_KINDS.map((kind) => [kind, parseIdentifiers(values.affected[kind])])
 		);
 	}
 	return { ok: true, request };

@@ -7,12 +7,12 @@
 	import ConsolePanel from '../ConsolePanel.svelte';
 	import { listAllowedActions } from './actions.ts';
 	import CaseFileDeletion from './CaseFileDeletion.svelte';
-	import { EXTENDED_REPORT_API } from './extended-api.ts';
 	import { describeLoadFailure } from './failures.ts';
 	import { isCaseReference } from './links.ts';
 	import ReportActionForm from './ReportActionForm.svelte';
 	import ReportCaseFileView from './ReportCaseFileView.svelte';
 	import ReportCaseHeaderActions from './ReportCaseHeaderActions.svelte';
+	import ReportCaseLinks from './ReportCaseLinks.svelte';
 	import ReportCaseSummary from './ReportCaseSummary.svelte';
 	import { ReportDetail } from './report-detail.svelte.ts';
 	import ReportEventHistory from './ReportEventHistory.svelte';
@@ -20,15 +20,10 @@
 
 	interface Props {
 		reference: string;
-		extended?: boolean;
 		instanceOrigin?: string;
 	}
 
-	let {
-		reference,
-		extended = EXTENDED_REPORT_API,
-		instanceOrigin = location.origin
-	}: Props = $props();
+	let { reference, instanceOrigin = location.origin }: Props = $props();
 
 	const detail = new ReportDetail();
 	const valid = $derived(isCaseReference(reference));
@@ -112,12 +107,13 @@
 		{/if}
 		<section aria-labelledby="summary-heading">
 			<h3 id="summary-heading">{m.console_reports_section_summary()}</h3>
-			<ReportCaseSummary {reportCase} {extended} />
+			<ReportCaseSummary {reportCase} />
 		</section>
 		<section aria-labelledby="file-heading">
 			<h3 id="file-heading">{m.console_reports_section_file()}</h3>
 			<ReportCaseFileView {caseFile} deletedAt={reportCase.caseFileDeletedAt} {instanceOrigin} />
 		</section>
+		<ReportCaseLinks {reportCase} {caseFile} {instanceOrigin} />
 		<section aria-labelledby="actions-heading">
 			<h3 id="actions-heading">{m.console_reports_section_actions()}</h3>
 			{#if allowedActions.length === 0}
@@ -128,7 +124,6 @@
 						<ReportActionForm
 							{action}
 							{reportCase}
-							{extended}
 							{send}
 							onrecorded={announce}
 							onoutdated={explainOutdated}

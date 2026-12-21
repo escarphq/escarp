@@ -5,7 +5,7 @@ import { page, userEvent } from 'vitest/browser';
 import { closePage, openPage, query } from '#lib/testing/page-harness.ts';
 import { createReportApiStub, REFERENCE } from './report-api-stub.ts';
 import ReportsFixture from './reports-page.fixture.svelte';
-import { createCaseBody } from './test-fixtures.ts';
+import { ARTICLE_ID, createCaseBody } from './test-fixtures.ts';
 
 vi.mock('$app/state', () => import('#lib/testing/page-state.ts'));
 
@@ -74,7 +74,7 @@ describe('the report list', () => {
 		await openPage(1280, ReportsFixture, { search: '?status=closed&category=privacy' });
 		await expect.element(page.getByRole('link', { name: REFERENCE })).toBeVisible();
 		const listRequest = api.requests.find((request) => request.path.startsWith('/api/v1/reports?'));
-		expect(listRequest?.path).toBe('/api/v1/reports?status=closed&limit=50');
+		expect(listRequest?.path).toBe('/api/v1/reports?status=closed&category=privacy&limit=50');
 		expect((document.querySelector('select') as HTMLSelectElement).value).toBe('closed');
 	});
 
@@ -94,17 +94,9 @@ describe('the report list', () => {
 		expect(onsearch).toHaveBeenLastCalledWith('');
 	});
 
-	it('offers the further filters only when the extended API is on', async () => {
-		createReportApiStub();
-		await openPage(1280, ReportsFixture, {});
-		await expect.element(page.getByRole('link', { name: REFERENCE })).toBeVisible();
-		expect(document.querySelectorAll('select')).toHaveLength(1);
-	});
-
-	it('sends the further filters when the extended API is on', async () => {
+	it('offers and sends the further filters', async () => {
 		const api = createReportApiStub();
 		await openPage(1280, ReportsFixture, {
-			extended: true,
 			search: '?urgency=urgent&assigned_to=me&target_type=article'
 		});
 		await expect.element(page.getByRole('link', { name: REFERENCE })).toBeVisible();
@@ -285,6 +277,65 @@ describe('a report case', () => {
 		await expect.element(page.getByText(/This account cannot handle reports/)).toBeVisible();
 	});
 
+	it('offers the accounts that can handle reports and sends the chosen username', async () => {
+		const api = createReportApiStub({
+			handlers: [
+				{
+					id: ADA_ID,
+					username: 'grace',
+					display_name: 'Grace',
+					kind: 'user',
+					verified: true,
+					restricted: null
+				}
+			]
+		});
+		await openPage(1280, ReportsFixture, { reference: REFERENCE });
+		await openStep('Assign');
+		await expect
+			.element(openForm().getByText(/Choose a suggestion or type a username/))
+			.toBeVisible();
+		expect(
+			api.requests.some(
+				(request) => request.path === '/api/v1/identities?permission=reports.manage&limit=100'
+			)
+		).toBe(true);
+		const options = [...document.querySelectorAll('datalist option')];
+		expect(options.map((option) => option.getAttribute('value'))).toEqual(['grace']);
+		expect(options[0].textContent).toBe('Grace');
+		await userEvent.fill(openForm().getByLabelText('Username of the handler'), 'grace');
+		await pressButton('Assign case');
+		await expect.element(page.getByText('Assignment recorded.')).toBeVisible();
+		expect(api.writes().at(-1)?.body).toMatchObject({ kind: 'assigned', assigned_to: 'grace' });
+	});
+
+	it('keeps free entry when the accounts cannot be loaded or there are none', async () => {
+		createReportApiStub({ handlers: 'failure' });
+		await openPage(1280, ReportsFixture, { reference: REFERENCE });
+		await openStep('Assign');
+		await expect.element(openForm().getByText(/The accounts could not be loaded/)).toBeVisible();
+		expect(document.querySelector('datalist')).toBeNull();
+		await userEvent.fill(openForm().getByLabelText('Username of the handler'), 'nobody');
+		await pressButton('Assign case');
+		await expect.element(page.getByText(/This account cannot handle reports/)).toBeVisible();
+		await closePage();
+
+		createReportApiStub({ handlers: [] });
+		await openPage(1280, ReportsFixture, { reference: REFERENCE });
+		await openStep('Assign');
+		await expect.element(openForm().getByText(/No account with the permission/)).toBeVisible();
+		expect(document.querySelector('datalist')).toBeNull();
+	});
+
+	it('does not ask for accounts before the assign step is opened', async () => {
+		const api = createReportApiStub({ handlers: [] });
+		await openPage(1280, ReportsFixture, { reference: REFERENCE });
+		await expect.element(page.getByText('Assign', { exact: true })).toBeVisible();
+		expect(api.requests.some((request) => request.path.startsWith('/api/v1/identities'))).toBe(
+			false
+		);
+	});
+
 	it('requires a note for a note', async () => {
 		const api = createReportApiStub();
 		await openPage(1280, ReportsFixture, { reference: REFERENCE });
@@ -324,6 +375,81 @@ describe('a report case', () => {
 		]);
 		expect(document.body.textContent).not.toContain('reporter@example.org');
 		expect(page.getByText('Add a note', { exact: true }).elements()).toHaveLength(0);
+	});
+
+	it('links an article case to the removal and the protection for those who may', async () => {
+		createReportApiStub({
+			permissions: ['reports.manage', 'content.redact', 'articles.protect', 'accounts.restrict'],
+			caseOverrides: { target: { type: 'article', id: ARTICLE_ID } }
+		});
+		await openPage(1280, ReportsFixture, { reference: REFERENCE });
+		await expect
+			.element(page.getByRole('link', { name: 'Remove content permanently' }))
+			.toHaveAttribute(
+				'href',
+				`/console/redactions/new?article=${ARTICLE_ID}&case_reference=${REFERENCE}`
+			);
+		await expect
+			.element(page.getByRole('link', { name: 'Manage article protection' }))
+			.toHaveAttribute('href', `/console/protection/${ARTICLE_ID}`);
+		expect(page.getByRole('link', { name: /Open the account/ }).elements()).toHaveLength(0);
+	});
+
+	it('shows only the links the permissions allow', async () => {
+		createReportApiStub({
+			permissions: ['reports.manage', 'articles.protect'],
+			caseOverrides: { target: { type: 'article', id: ARTICLE_ID } }
+		});
+		await openPage(1280, ReportsFixture, { reference: REFERENCE });
+		await expect
+			.element(page.getByRole('link', { name: 'Manage article protection' }))
+			.toBeVisible();
+		expect(page.getByRole('link', { name: 'Remove content permanently' }).elements()).toHaveLength(
+			0
+		);
+	});
+
+	it('links an account case when the profile address names the username', async () => {
+		createReportApiStub({
+			permissions: ['reports.manage', 'accounts.restrict', 'content.redact'],
+			caseOverrides: { target: { type: 'account', id: ADA_ID } },
+			caseFile: {
+				target_url: 'https://rhemon.example/@mallory',
+				description: 'x',
+				contact_email: 'reporter@example.org'
+			}
+		});
+		await openPage(1280, ReportsFixture, { reference: REFERENCE });
+		await expect
+			.element(page.getByRole('link', { name: 'Open the account of mallory' }))
+			.toHaveAttribute('href', '/console/accounts/mallory');
+		expect(page.getByRole('link', { name: 'Remove content permanently' }).elements()).toHaveLength(
+			0
+		);
+	});
+
+	it('offers no links without a matching target or a known username', async () => {
+		createReportApiStub({
+			permissions: ['reports.manage', 'accounts.restrict', 'content.redact', 'articles.protect'],
+			caseOverrides: { target: { type: 'account', id: ADA_ID } }
+		});
+		await openPage(1280, ReportsFixture, { reference: REFERENCE });
+		await expect.element(page.getByRole('heading', { name: 'Overview' })).toBeVisible();
+		expect(page.getByText('Related pages').elements()).toHaveLength(0);
+	});
+
+	it('shows the target and the affected accounts and comments of a case', async () => {
+		createReportApiStub({
+			caseOverrides: {
+				target: { type: 'comment', id: ADA_ID },
+				affected: { articles: [ARTICLE_ID], accounts: [ADA_ID], comments: [ADA_ID] }
+			}
+		});
+		await openPage(1280, ReportsFixture, { reference: REFERENCE });
+		const summary = query('dl').textContent;
+		expect(summary).toContain('Comment');
+		expect(summary).toContain('Affected: Accounts');
+		expect(summary).toContain('Affected: Comments');
 	});
 
 	it('fits a phone', async () => {

@@ -1,6 +1,6 @@
 <!-- SPDX-License-Identifier: AGPL-3.0-only -->
 <script lang="ts">
-	import { tick } from 'svelte';
+	import { tick, untrack } from 'svelte';
 	import type { ApiOutcome } from '#lib/api/client.ts';
 	import Button from '#lib/components/ui/Button.svelte';
 	import Notice from '#lib/components/ui/Notice.svelte';
@@ -33,9 +33,10 @@
 
 	interface Props {
 		articleId?: string | null;
+		initialCaseReference?: string;
 	}
 
-	let { articleId = null }: Props = $props();
+	let { articleId = null, initialCaseReference = '' }: Props = $props();
 
 	const REDACT_PERMISSION = 'content.redact';
 	const MEDIA_PERMISSION = 'media.remove';
@@ -47,7 +48,7 @@
 	let subject = $state.raw<RedactionSubject | null>(null);
 	let startedArticleId = $derived(articleId);
 	let category = $state<RedactionCategory | null>(null);
-	let caseReference = $state('');
+	let caseReference = $state(untrack(() => initialCaseReference));
 	let categoryError = $state<string>();
 	let caseReferenceError = $state<string>();
 	let selectionProblem = $state.raw<SelectionProblem | null>(null);

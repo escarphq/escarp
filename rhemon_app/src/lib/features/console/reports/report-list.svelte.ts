@@ -18,19 +18,17 @@ export class ReportList {
 	#generation = 0;
 	#controller: AbortController | null = null;
 	#filters: ReportFilters | null = null;
-	#extended = false;
 
-	async load(filters: ReportFilters, extended: boolean): Promise<void> {
+	async load(filters: ReportFilters): Promise<void> {
 		this.#controller?.abort();
 		const controller = new AbortController();
 		this.#controller = controller;
 		const generation = ++this.#generation;
 		this.#filters = filters;
-		this.#extended = extended;
 		this.status = 'loading';
 		this.loadingMore = false;
 		this.moreFailure = null;
-		const result = await loadReportCases(filters, null, this.#extended, controller.signal);
+		const result = await loadReportCases(filters, null, controller.signal);
 		if (generation !== this.#generation) return;
 		if (!result.ok) {
 			this.failure = result.failure;
@@ -49,7 +47,7 @@ export class ReportList {
 		const generation = this.#generation;
 		this.loadingMore = true;
 		this.moreFailure = null;
-		const result = await loadReportCases(this.#filters, cursor, this.#extended);
+		const result = await loadReportCases(this.#filters, cursor);
 		if (generation !== this.#generation) return;
 		this.loadingMore = false;
 		if (!result.ok) {

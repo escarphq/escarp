@@ -249,6 +249,19 @@ describe('the accounts area', () => {
 		expect(document.documentElement.scrollWidth).toBe(320);
 	});
 
+	it('finds accounts whose restriction is hidden from the caller', async () => {
+		serve(['roles.assign'], {
+			'GET /api/v1/identities': () =>
+				Response.json({ identities: [{ ...describeIdentity('mallory'), restricted: null }] })
+		});
+		await openConsolePage(1280, AccountsOverview, {});
+		await userEvent.fill(page.getByLabelText('Username'), 'mal');
+		await userEvent.click(page.getByRole('button', { name: 'Search accounts' }));
+		await expect.element(page.getByText('1 account found')).toBeVisible();
+		await expect.element(page.getByRole('link', { name: 'mallory' })).toBeVisible();
+		expect(page.getByText('Restricted', { exact: true }).elements()).toEqual([]);
+	});
+
 	it('can be retried when the search fails', async () => {
 		serve(['roles.assign'], { 'GET /api/v1/identities': () => answerError(500, 'internal_error') });
 		await openConsolePage(1280, AccountsOverview, {});

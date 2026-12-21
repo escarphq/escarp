@@ -2,7 +2,6 @@
 <script lang="ts">
 	import { formatDateTime } from '#lib/features/account-settings/format.ts';
 	import { m } from '#lib/paraglide/messages.js';
-	import { listAffectedKinds } from './action-request.ts';
 	import {
 		describeAffectedKind,
 		describeCategory,
@@ -12,17 +11,16 @@
 	} from './labels.ts';
 	import { resolveArticleIdPath } from './links.ts';
 	import ReportStatusBadge from './ReportStatusBadge.svelte';
-	import type { ReportCase } from './types.ts';
+	import { AFFECTED_KINDS, type ReportCase } from './types.ts';
 
 	interface Props {
 		reportCase: ReportCase;
-		extended: boolean;
 	}
 
-	let { reportCase, extended }: Props = $props();
+	let { reportCase }: Props = $props();
 
 	const affectedKinds = $derived(
-		listAffectedKinds(extended).filter((kind) => reportCase.affected[kind].length > 0)
+		AFFECTED_KINDS.filter((kind) => reportCase.affected[kind].length > 0)
 	);
 	const stamps = $derived(
 		[

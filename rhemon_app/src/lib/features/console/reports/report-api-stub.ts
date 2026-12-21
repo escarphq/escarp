@@ -24,6 +24,8 @@ interface StubOptions {
 	listFailure?: { status: number; code: string };
 	caseFile?: Record<string, unknown> | null;
 	status?: string;
+	caseOverrides?: Record<string, unknown>;
+	handlers?: Record<string, unknown>[] | 'failure';
 }
 
 export interface RecordedRequest {
@@ -41,7 +43,8 @@ export function createReportApiStub(options: StubOptions = {}) {
 	const events = [createEventBody()];
 	let caseBody = createCaseBody({
 		status: options.status ?? 'received',
-		affected: { articles: [ARTICLE_ID] }
+		affected: { articles: [ARTICLE_ID] },
+		...options.caseOverrides
 	});
 	let caseFile: Record<string, unknown> | null =
 		options.caseFile === undefined
@@ -77,6 +80,10 @@ export function createReportApiStub(options: StubOptions = {}) {
 			return Response.json({
 				account: { id: ARTICLE_ID, username: 'ada', display_name: 'Ada', default_avatar_color: 1 }
 			});
+		}
+		if (url.pathname === '/api/v1/identities') {
+			if (options.handlers === 'failure') return respondError(500, 'internal_error');
+			return Response.json({ identities: options.handlers ?? [] });
 		}
 		if (url.pathname === '/api/v1/reports') {
 			if (listFailure) return respondError(listFailure.status, listFailure.code);

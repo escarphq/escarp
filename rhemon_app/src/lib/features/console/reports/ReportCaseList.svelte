@@ -6,7 +6,6 @@
 	import LoadFailure from '#lib/features/account-settings/LoadFailure.svelte';
 	import { m } from '#lib/paraglide/messages.js';
 	import ConsolePanel from '../ConsolePanel.svelte';
-	import { EXTENDED_REPORT_API } from './extended-api.ts';
 	import { describeLoadFailure } from './failures.ts';
 	import {
 		buildPageSearch,
@@ -22,29 +21,28 @@
 	interface Props {
 		search: string;
 		onsearch: (search: string) => void;
-		extended?: boolean;
 	}
 
-	let { search, onsearch, extended = EXTENDED_REPORT_API }: Props = $props();
+	let { search, onsearch }: Props = $props();
 
 	const list = new ReportList();
-	const filters = $derived(readReportFilters(search, extended));
+	const filters = $derived(readReportFilters(search));
 	const failure = $derived(list.failure ? describeLoadFailure(list.failure) : null);
 	const moreFailure = $derived(list.moreFailure ? describeLoadFailure(list.moreFailure) : null);
 
 	$effect(() => {
-		void list.load(filters, extended);
+		void list.load(filters);
 	});
 
 	onDestroy(() => list.stop());
 
 	function applyFilters(next: ReportFilters) {
-		onsearch(buildPageSearch(next, extended));
+		onsearch(buildPageSearch(next));
 	}
 </script>
 
 <ConsolePanel title={m.console_reports_title()} description={m.console_reports_description()}>
-	<ReportFilterBar {filters} {extended} onchange={applyFilters} />
+	<ReportFilterBar {filters} onchange={applyFilters} />
 	<div class="results" aria-busy={list.status === 'loading'}>
 		{#if list.status === 'loading'}
 			<p class="state" role="status">{m.console_reports_loading()}</p>
@@ -54,7 +52,7 @@
 			<LoadFailure
 				title={m.console_reports_load_failed()}
 				message={failure.message}
-				onretry={() => void list.load(filters, extended)}
+				onretry={() => void list.load(filters)}
 			/>
 		{:else if list.cases.length === 0}
 			<div class="state" role="status">

@@ -8,10 +8,10 @@
 	import TextField from '#lib/components/ui/TextField.svelte';
 	import FormAlert from '#lib/features/auth/FormAlert.svelte';
 	import { m } from '#lib/paraglide/messages.js';
+	import { listReportHandlers, type Identity } from '../identities/api.ts';
 	import {
 		buildActionRequest,
 		createActionValues,
-		listAffectedKinds,
 		MAX_ASSIGNEE_CHARACTERS,
 		MAX_NOTE_CHARACTERS,
 		type ReportActionProblems
@@ -22,21 +22,20 @@
 	import { describeActionFailure, type ReportActionField } from './failures.ts';
 	import { describeAffectedKind, describeDecision, describeUrgency } from './labels.ts';
 	import type { ReportMutation } from './report-detail.svelte.ts';
-	import { REPORT_DECISIONS, REPORT_URGENCIES, type ReportCase } from './types.ts';
+	import { AFFECTED_KINDS, REPORT_DECISIONS, REPORT_URGENCIES, type ReportCase } from './types.ts';
 
 	interface Props {
 		action: ReportActionDescriptor;
 		reportCase: ReportCase;
-		extended: boolean;
 		send: (request: ReportEventRequest) => Promise<ReportMutation>;
 		onrecorded: (message: string) => void;
 		onoutdated: (message: string) => void;
 	}
 
-	let { action, reportCase, extended, send, onrecorded, onoutdated }: Props = $props();
+	let { action, reportCase, send, onrecorded, onoutdated }: Props = $props();
 
+	const datalistId = $props.id();
 	const text = $derived(REPORT_ACTION_TEXT[action.kind]);
-	const affectedKinds = $derived(listAffectedKinds(extended));
 	const urgencyOptions = $derived([
 		{
 			value: '',
@@ -59,9 +58,29 @@
 	let problems = $state<ReportActionProblems>({});
 	let failureMessage = $state<string | null>(null);
 	let failureField = $state<ReportActionField | null>(null);
+	let handlerStatus = $state<'idle' | 'loading' | 'ready' | 'failed'>('idle');
+	let handlers = $state.raw<readonly Identity[]>([]);
+
+	const assigneeHint = $derived.by(() => {
+		if (handlerStatus === 'failed') return m.console_reports_field_assignee_unlisted();
+		if (handlerStatus !== 'ready') return m.console_reports_field_assignee_hint();
+		if (handlers.length === 0) return m.console_reports_field_assignee_none();
+		return m.console_reports_field_assignee_suggested();
+	});
+
+	$effect(() => {
+		if (open && action.assignee && handlerStatus === 'idle') void loadHandlers();
+	});
+
+	async function loadHandlers() {
+		handlerStatus = 'loading';
+		const outcome = await listReportHandlers();
+		handlers = outcome.ok ? outcome.value : [];
+		handlerStatus = outcome.ok ? 'ready' : 'failed';
+	}
 
 	function createInitialValues() {
-		return createActionValues(reportCase.affected, extended);
+		return createActionValues(reportCase.affected);
 	}
 
 	function fieldError(field: ReportActionField, problem: string | undefined): string | undefined {
@@ -88,7 +107,7 @@
 		if (sending) return;
 		failureMessage = null;
 		failureField = null;
-		const outcome = buildActionRequest(action, values, extended);
+		const outcome = buildActionRequest(action, values);
 		if (!outcome.ok) {
 			problems = outcome.problems;
 			return;
@@ -156,19 +175,27 @@
 			<TextField
 				label={m.console_reports_field_assignee()}
 				bind:value={values.assignee}
-				hint={m.console_reports_field_assignee_hint()}
+				hint={assigneeHint}
 				error={assigneeError}
+				list={handlers.length > 0 ? `${datalistId}-handlers` : undefined}
 				maxlength={MAX_ASSIGNEE_CHARACTERS}
 				autocomplete="off"
 				autocapitalize="none"
 				spellcheck={false}
 			/>
 		{/if}
+		{#if action.assignee && handlers.length > 0}
+			<datalist id="{datalistId}-handlers">
+				{#each handlers as handler (handler.id)}
+					<option value={handler.username}>{handler.displayName}</option>
+				{/each}
+			</datalist>
+		{/if}
 		{#if action.affected}
 			<fieldset>
 				<legend>{m.console_reports_field_affected()}</legend>
 				<p class="hint">{m.console_reports_field_affected_hint()}</p>
-				{#each affectedKinds as kind (kind)}
+				{#each AFFECTED_KINDS as kind (kind)}
 					<TextArea
 						label={describeAffectedKind(kind)}
 						bind:value={values.affected[kind]}

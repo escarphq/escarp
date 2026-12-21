@@ -401,9 +401,11 @@ export function readStoredRedactionPage(body: unknown): StoredRedactionPage | nu
 }
 
 export async function loadStoredRedactions(
-	before: string | null
+	before: string | null,
+	caseReference: string | null
 ): Promise<ApiOutcome<StoredRedactionPage>> {
 	const query = new URLSearchParams({ limit: String(PAGE_SIZE) });
+	if (caseReference !== null) query.set('case_reference', caseReference);
 	if (before !== null) query.set('before', before);
 	return interpretResult(
 		await getApiJson(`${REDACTIONS_PATH}?${query.toString()}`),

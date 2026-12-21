@@ -48,12 +48,10 @@ function readAssignee(candidate: string | null): string | null {
 	return /\s/.test(candidate) ? null : candidate;
 }
 
-export function readReportFilters(search: string, extended: boolean): ReportFilters {
+export function readReportFilters(search: string): ReportFilters {
 	const parameters = new URLSearchParams(search);
-	const status = pick(REPORT_STATUSES, parameters.get('status'));
-	if (!extended) return { ...NO_FILTERS, status };
 	return {
-		status,
+		status: pick(REPORT_STATUSES, parameters.get('status')),
 		category: pick(REPORT_CATEGORIES, parameters.get('category')),
 		urgency: pick(REPORT_URGENCIES, parameters.get('urgency')),
 		assignedTo: readAssignee(parameters.get('assigned_to')),
@@ -61,28 +59,23 @@ export function readReportFilters(search: string, extended: boolean): ReportFilt
 	};
 }
 
-function writeFilters(parameters: URLSearchParams, filters: ReportFilters, extended: boolean) {
+function writeFilters(parameters: URLSearchParams, filters: ReportFilters) {
 	if (filters.status) parameters.set('status', filters.status);
-	if (!extended) return;
 	if (filters.category) parameters.set('category', filters.category);
 	if (filters.urgency) parameters.set('urgency', filters.urgency);
 	if (filters.assignedTo) parameters.set('assigned_to', filters.assignedTo);
 	if (filters.targetType) parameters.set('target_type', filters.targetType);
 }
 
-export function buildPageSearch(filters: ReportFilters, extended: boolean): string {
+export function buildPageSearch(filters: ReportFilters): string {
 	const parameters = new URLSearchParams();
-	writeFilters(parameters, filters, extended);
+	writeFilters(parameters, filters);
 	return parameters.toString();
 }
 
-export function buildApiSearch(
-	filters: ReportFilters,
-	cursor: string | null,
-	extended: boolean
-): string {
+export function buildApiSearch(filters: ReportFilters, cursor: string | null): string {
 	const parameters = new URLSearchParams();
-	writeFilters(parameters, filters, extended);
+	writeFilters(parameters, filters);
 	if (cursor !== null) parameters.set('cursor', cursor);
 	parameters.set('limit', String(DEFAULT_PAGE_SIZE));
 	return `?${parameters.toString()}`;

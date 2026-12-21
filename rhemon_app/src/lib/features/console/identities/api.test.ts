@@ -28,7 +28,14 @@ describe('readIdentities', () => {
 		]);
 	});
 
+	it('reads a restriction that is hidden from the caller as null', () => {
+		expect(readIdentities({ identities: [{ ...identity, restricted: null }] })).toMatchObject([
+			{ username: 'grace', restricted: null }
+		]);
+	});
+
 	it('rejects incomplete accounts', () => {
+		expect(readIdentities({ identities: [{ ...identity, restricted: 'yes' }] })).toBeNull();
 		expect(readIdentities({ identities: [{ ...identity, restricted: undefined }] })).toBeNull();
 		expect(readIdentities({})).toBeNull();
 	});

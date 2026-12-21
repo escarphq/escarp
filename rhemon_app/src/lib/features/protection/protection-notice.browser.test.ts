@@ -9,7 +9,7 @@ import {
 	installFakeApi,
 	type ApiAnswer
 } from '#lib/features/console/testing/fake-api.ts';
-import { closePage, openPage } from '#lib/testing/page-harness.ts';
+import { closePage, openPage, query } from '#lib/testing/page-harness.ts';
 
 const PATH = '/api/v1/articles/en%3Agranite/protection';
 const PROTECTION = {
@@ -60,6 +60,33 @@ describe('the protection notice of an article', () => {
 		await expect
 			.element(page.getByRole('link', { name: 'Manage protection' }))
 			.toHaveAttribute('href', '/console/protection/en:granite');
+	});
+
+	it('offers protecting an unprotected article once the permissions are known', async () => {
+		const calls = await openTabs(1280, {
+			[`GET ${PATH}`]: () => Response.json({ protection: null, can_edit: true }),
+			'GET /api/v1/account/permissions': answerPermissions(['articles.protect'])
+		});
+		await new Promise((resolve) => setTimeout(resolve, 100));
+		expect(page.getByRole('link', { name: 'Protect article' }).elements()).toEqual([]);
+		expect(calls.map(({ path }) => path)).not.toContain('/api/v1/account/permissions');
+
+		await page.elementLocator(query('.account-menu .trigger')).click();
+		await expect
+			.element(page.getByRole('link', { name: 'Protect article' }))
+			.toHaveAttribute('href', '/console/protection/en:granite');
+	});
+
+	it('offers no protection to accounts without the permission', async () => {
+		await openTabs(1280, {
+			[`GET ${PATH}`]: () => Response.json({ protection: null, can_edit: true }),
+			'GET /api/v1/account/permissions': answerPermissions(['reports.manage'])
+		});
+		await page.elementLocator(query('.account-menu .trigger')).click();
+		await vi.waitFor(() =>
+			expect(query('.account-menu [role="menu"]').checkVisibility()).toBe(true)
+		);
+		expect(page.getByRole('link', { name: 'Protect article' }).elements()).toEqual([]);
 	});
 
 	it.each([

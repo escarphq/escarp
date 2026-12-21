@@ -25,11 +25,10 @@
 
 	interface Props {
 		filters: ReportFilters;
-		extended: boolean;
 		onchange: (filters: ReportFilters) => void;
 	}
 
-	let { filters, extended, onchange }: Props = $props();
+	let { filters, onchange }: Props = $props();
 
 	const ALL = '';
 
@@ -75,32 +74,30 @@
 		value={filters.status ?? ALL}
 		onchange={readsFilter('status')}
 	/>
-	{#if extended}
-		<SelectField
-			label={m.console_reports_column_category()}
-			options={categoryOptions}
-			value={filters.category ?? ALL}
-			onchange={readsFilter('category')}
-		/>
-		<SelectField
-			label={m.console_reports_column_urgency()}
-			options={urgencyOptions}
-			value={filters.urgency ?? ALL}
-			onchange={readsFilter('urgency')}
-		/>
-		<SelectField
-			label={m.console_reports_column_assigned()}
-			options={assigneeOptions}
-			value={filters.assignedTo ?? ALL}
-			onchange={readsFilter('assignedTo')}
-		/>
-		<SelectField
-			label={m.console_reports_filter_target()}
-			options={targetOptions}
-			value={filters.targetType ?? ALL}
-			onchange={readsFilter('targetType')}
-		/>
-	{/if}
+	<SelectField
+		label={m.console_reports_column_category()}
+		options={categoryOptions}
+		value={filters.category ?? ALL}
+		onchange={readsFilter('category')}
+	/>
+	<SelectField
+		label={m.console_reports_column_urgency()}
+		options={urgencyOptions}
+		value={filters.urgency ?? ALL}
+		onchange={readsFilter('urgency')}
+	/>
+	<SelectField
+		label={m.console_reports_column_assigned()}
+		options={assigneeOptions}
+		value={filters.assignedTo ?? ALL}
+		onchange={readsFilter('assignedTo')}
+	/>
+	<SelectField
+		label={m.console_reports_filter_target()}
+		options={targetOptions}
+		value={filters.targetType ?? ALL}
+		onchange={readsFilter('targetType')}
+	/>
 	{#if hasActiveFilters(filters)}
 		<div class="reset">
 			<Button variant="quiet" onclick={() => onchange(NO_FILTERS)}>

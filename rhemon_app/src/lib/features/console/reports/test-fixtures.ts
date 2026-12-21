@@ -19,6 +19,7 @@ export function createCaseBody(overrides: Record<string, unknown> = {}): Record<
 		decided_at: null,
 		closed_at: null,
 		case_file_deleted_at: null,
+		target: null,
 		...overrides
 	};
 }

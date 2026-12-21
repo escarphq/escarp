@@ -5,6 +5,12 @@ import { m } from '#lib/paraglide/messages.js';
 type Describe = () => string;
 
 const ACTION_LABELS: ReadonlyMap<string, Describe> = new Map([
+	['account.restricted', m.console_audit_action_account_restricted],
+	['account.restriction_lifted', m.console_audit_action_account_restriction_lifted],
+	['article.protected', m.console_audit_action_article_protected],
+	['article.protection_lifted', m.console_audit_action_article_protection_lifted],
+	['comment.removed', m.console_audit_action_comment_removed],
+	['comment.restored', m.console_audit_action_comment_restored],
 	['administrator.granted', m.console_audit_action_administrator_granted],
 	['role.created', m.console_audit_action_role_created],
 	['role.renamed', m.console_audit_action_role_renamed],
@@ -24,6 +30,9 @@ const ACTION_LABELS: ReadonlyMap<string, Describe> = new Map([
 ]);
 
 const DOMAIN_LABELS: ReadonlyMap<string, Describe> = new Map([
+	['account.*', m.console_audit_domain_account],
+	['article.*', m.console_audit_domain_article],
+	['comment.*', m.console_audit_domain_comment],
 	['role.*', m.console_audit_domain_role],
 	['content.*', m.console_audit_domain_content],
 	['redaction_register.*', m.console_audit_domain_register],
@@ -38,10 +47,13 @@ const TARGET_LABELS: ReadonlyMap<string, Describe> = new Map([
 	['redaction_register', m.console_audit_target_register],
 	['report_case', m.console_audit_target_report_case],
 	['article', m.console_audit_target_article],
+	['comment', m.console_audit_target_comment],
 	['profile', m.console_audit_target_profile]
 ]);
 
 const FILTERABLE_TARGETS = [
+	'article',
+	'comment',
 	'identity',
 	'role',
 	'media',

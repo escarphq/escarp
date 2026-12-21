@@ -294,6 +294,17 @@ describe('removing article content', () => {
 		expect(listRedactionCalls(calls)).toHaveLength(0);
 	});
 
+	it('starts with the case reference of the link', async () => {
+		serveArticle(() => checkArticle());
+		await openPage(WIDTH, WizardPage, {
+			articleId: ARTICLE_ID,
+			initialCaseReference: '2026-000042'
+		});
+		await userEvent.click(page.getByRole('checkbox', { name: new RegExp(SUMMARY) }));
+		await userEvent.click(button('Next'));
+		await expect.element(page.getByLabelText('Case reference')).toHaveValue('2026-000042');
+	});
+
 	it('fits on a phone in every step', async () => {
 		serveArticle(() => checkArticle());
 		await openPage(320, WizardPage, {});

@@ -63,6 +63,22 @@ export function describeRedactionFailure(failure: ApiFailure): RedactionProblem 
 	}
 }
 
+export function describeCaseCheckFailure(failure: ApiFailure): string {
+	if (failure.kind === 'unreachable') return m.console_redaction_case_check_unreachable();
+	switch (failure.code) {
+		case 'not_found':
+			return m.console_redaction_case_check_not_found();
+		case 'service_busy':
+			return m.console_redaction_case_check_busy({
+				delay: describeRetryDelay(failure.retryAfterSeconds)
+			});
+		case 'permission_denied':
+			return m.console_redaction_case_check_permission();
+		default:
+			return describeSettingsFailure(failure);
+	}
+}
+
 export function needsFreshCheck(failure: ApiFailure): boolean {
 	return failure.kind === 'error' && STALE_CHECK_CODES.has(failure.code);
 }

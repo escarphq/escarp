@@ -2,8 +2,7 @@
 
 import { isRecord, readAll } from '#lib/api/client.ts';
 import {
-	BASE_AFFECTED_KINDS,
-	EXTENDED_AFFECTED_KINDS,
+	AFFECTED_KINDS,
 	REPORT_CATEGORIES,
 	REPORT_DECISIONS,
 	REPORT_STATUSES,
@@ -18,11 +17,6 @@ import {
 	type ReportCasePage,
 	type ReportTarget
 } from './types.ts';
-
-const AFFECTED_KINDS: readonly AffectedKind[] = [
-	...BASE_AFFECTED_KINDS,
-	...EXTENDED_AFFECTED_KINDS
-];
 
 function readNullableString(value: unknown): string | null | undefined {
 	if (value === null || value === undefined) return null;

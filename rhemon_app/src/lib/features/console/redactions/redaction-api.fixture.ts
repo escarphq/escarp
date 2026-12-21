@@ -87,3 +87,17 @@ export function createProfileResult(id: string, overrides: Record<string, unknow
 		...overrides
 	};
 }
+
+export function createCheckBody(overrides: Record<string, unknown> = {}): Record<string, unknown> {
+	return {
+		case_reference: 'CASE-7',
+		article_hits: [],
+		article_hits_truncated: false,
+		profile_hits: [],
+		renamed_hits: [],
+		translations: [],
+		left_in_place: [],
+		register_entries: [],
+		...overrides
+	};
+}
