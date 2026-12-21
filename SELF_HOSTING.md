@@ -210,8 +210,9 @@ docker save rhemon-api:$tag rhemon-app:$tag | gzip | ssh server 'gunzip | docker
 Always run the API and the web application from the same commit. Check out
 that commit on the server too, so that `compose.yaml` and the `Caddyfile`
 match the images. Then set `RHEMON_IMAGE_TAG`. On the very first start of an
-installation, apply the migrations and create the
-[redaction register](#redaction-register) before starting the stack:
+installation, prepare the storage of the
+[redaction register](#redaction-register), apply the migrations and create the
+register before starting the stack:
 
 ```sh
 docker compose run --rm migrate
@@ -679,28 +680,39 @@ yet.
 Unlawful or especially sensitive text and media can be removed from earlier
 versions of an article. Each removal is also recorded in the redaction
 register, a storage location outside the database. A database restored from a
-backup may predate a removal; the register is there to apply it again. This is
-not reliable yet, see [Current limitations](#current-limitations).
+backup may predate a removal; the register is there to apply it again. Entries
+hold identifiers only, never the removed text or address.
 
 Unless `RHEMON_PUBLIC_APP_URL` is an `http` address on `localhost` or a
-loopback, private or link-local IP address, the register is required, and the
-API refuses to start, without a way to override it, when:
+loopback, private or link-local IP address, the register is required. The API
+refuses to start, without a way to override it, when:
 
-- the register cannot be reached;
+- the register cannot be reached, or its local directory does not exist;
 - the register was not created with `init-redaction-register`, or belongs to
   another installation;
 - the register holds a removal the database does not know;
 - the database holds a recent removal that is missing from the register;
+- an entry cannot be read, or the register contains anything other than its own
+  files; while the API runs, this is only logged;
+- the last run of `reapply-redactions` did not complete;
 - no register is configured but the database holds removals.
 
-An unreachable register therefore stops the installation until it is back.
+If you configure a register for local development, the same rules apply to it.
+
+A running API compares the register with the database every 60 seconds. If they
+no longer match, `GET /health/ready` answers 503, and the API stops within 30
+seconds and does not start again until the cause is fixed. A register that only
+becomes unreachable while the API runs does not stop it: this is logged, and new
+removals take effect immediately while their entries wait in the database until
+the register is back.
 
 **Requirements.** The register must survive anything that happens to the
 server and its backups:
 
 - Keep it off the server and never restore or roll it back. It must not be the
-  media storage, inside it or on a volume that a restore replaces; with S3, use
-  a separate bucket.
+  media storage, overlap with it or be on a volume that a restore replaces; with
+  S3, use a separate bucket.
+- Do not store anything else in its directory, or below its prefix with S3.
 - The API only creates, reads and lists entries and never overwrites or deletes
   them. Give its credentials exactly these rights.
 - With S3, enable Object Lock in compliance mode with a retention of at least
@@ -709,9 +721,10 @@ server and its backups:
   oldest backup or restore point you can restore, and at least 30.
 
 **Local directory.** `local` is meant for installations without S3. The
-directory must be on a host directory that only allows appending, for example
-with `chattr +a`, writable by user ID `10001`. Mount it into the `api` and
-`migrate` services with a `compose.override.yaml`, never as a Docker volume:
+directory must exist before the API starts, be on a host directory that only
+allows appending, for example with `chattr +a`, and be writable by user ID
+`10001`. Mount it into the `api` and `migrate` services with a
+`compose.override.yaml`, never as a Docker volume:
 
 ```yaml
 services:
@@ -729,18 +742,27 @@ in `.env`.
 **Commands.** They run with the settings of the `migrate` service:
 
 - `docker compose run --rm migrate rhemon_api init-redaction-register` creates
-  the register once for an installation. It refuses if the storage location is
-  not empty or the database already has a register or removals; articles and
-  accounts do not matter, so an existing installation can run it on upgrade.
-- `docker compose run --rm migrate rhemon_api reapply-redactions` applies every
-  removal of the register to the database, for example after a restore; see
-  [Backup and restore](#backup-and-restore).
+  the register once for an installation and records media that was removed
+  before. If it is interrupted, run it again; it then keeps the identity it finds
+  and asks you to make sure that no other installation uses the location. It
+  refuses if the location already holds entries, or if the database already has a
+  register or removals. If the database already holds articles, media, profile
+  documents or verified accounts other than the administrator, it also requires
+  `--no-previous-register`. Use that option only for an installation that never
+  had a register, and never after a restore: a new register forgets every earlier
+  removal. With `--actor <username>`, the audit log records that verified
+  account.
+- `docker compose run --rm migrate rhemon_api reapply-redactions --actor <username>`
+  applies every removal of the register to the database after a restore; see
+  [Backup and restore](#backup-and-restore). The account must be verified in the
+  restored database. Leave `--actor` out only if that database holds no verified
+  account.
 - `docker compose exec api rhemon_api check-redaction-case <case_reference>`
-  shows the state of the removals of a report case.
-
-`init-redaction-register` and `reapply-redactions` accept `--actor <username>`,
-a verified account recorded in the audit log; without it, the entry records the
-command line as its source.
+  shows the state of the removals of a report case and lists versions,
+  translations and profiles to check by hand. If a register entry was lost, for
+  example because it was deleted after its retention period, versions and drafts
+  can hold that text again after a restore; versions listed as `renamed` hint at
+  this.
 
 ### Resources and limits
 
@@ -1063,12 +1085,32 @@ and before the stack starts, by running this instead of the final
 `docker compose up --detach`:
 
 ```sh
-docker compose run --rm migrate rhemon_api reapply-redactions
+docker compose run --rm migrate rhemon_api reapply-redactions --actor <username>
 docker compose up --detach
 ```
 
-Without it, the API refuses to start. The register itself is never part of a
-backup and is never restored.
+Without it, the API refuses to start. The command checks its own result: it ends
+with `verified N register entries`, or fails and lists the removals that are
+still outstanding. If it fails or is interrupted, run it again; until it
+succeeds, the API does not start. In its output:
+
+- `open copy of` names another article or profile that still contains the same
+  element, for example a translation. Check it by hand.
+- `missing addresses` counts removed addresses that did not exist yet when the
+  backup was made. The register does not store their text, so the restored
+  database cannot reserve them, and someone could choose them again.
+- `removed every earlier address` appears if the backup is older than the
+  redaction feature and the recorded address could not be told apart from the
+  other addresses of that article. The article then loses all of them except
+  neutral ones.
+- `unresolved 1` for a profile means that the restored profile document held none
+  of the recorded elements, so it could not be checked. The document is private
+  until its owner publishes it anew. The audit log names the profile.
+
+If a removed address is the current one in the backup, the article gets a neutral
+address such as `removed-25686a698a06`, which can be changed afterwards.
+
+The register itself is never part of a backup and is never restored.
 
 With S3 storage, copy the whole bucket with your provider's tools instead of the
 volume, also while every API instance is stopped, and restore it into the
@@ -1155,8 +1197,13 @@ the migrations and create the register:
 
 ```sh
 docker compose run --rm migrate
-docker compose run --rm migrate rhemon_api init-redaction-register
+docker compose run --rm migrate rhemon_api init-redaction-register --no-previous-register
 ```
+
+If this installation already has a register, run only the first command. After
+step 4, run `grant-administrator` once more so that the administrator receives
+`content.redact`, see
+[New permissions after an upgrade](#new-permissions-after-an-upgrade).
 
 ### Runtime role upgrade
 
@@ -1259,10 +1306,6 @@ does not replace stopping every instance in step 2.
 - Rate limits are held in memory per instance, so Rhemon is meant to run as a
   single API instance; several instances would also need shared media storage
   such as S3.
-- After a restore, `reapply-redactions` can report success although some
-  removed text, edit summaries, addresses or images are public again. Until
-  this is fixed, compare every removal made after the backup with the restored
-  content before you make the installation public.
 - There is no built-in backup schedule, export or import; use the commands in
   [Backup and restore](#backup-and-restore).
 - Without `compose.production.yaml`, the API's database role owns the tables,
@@ -1273,7 +1316,8 @@ does not replace stopping every instance in step 2.
 ## Health checks
 
 - `GET /health/live` reports whether the process is running.
-- `GET /health/ready` reports whether the database is reachable.
+- `GET /health/ready` reports whether the database is reachable and still
+  matches the [redaction register](#redaction-register).
 
 Both are served by the API outside `/api/`, so the Caddy configuration of the
 Compose stack does not forward them.
