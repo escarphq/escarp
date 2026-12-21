@@ -975,11 +975,15 @@ responsible for their content and for deciding which of them the instance needs.
 | ----------------------- | ------- |
 | `RHEMON_STUDIO_ENABLED` | `false` |
 
-Studio, the article editor, is available only when this variable of the web
-application is exactly `true`. Without a value, or with `false`, Studio stays
-off: its pages answer `404` and articles show no link to it. Any other value
-stops the web application from starting, so a mistyped value never turns Studio
-on.
+Studio, the visual article editor, and the simple editor are available only when
+this variable of the web application is exactly `true`. Without a value, or with
+`false`, both stay off: their pages answer `404`, articles show no link to them,
+and versions cannot be restored or changes undone in the browser. Any other
+value stops the web application from starting, so a mistyped value never turns
+the editors on.
+
+The switch only affects the web application. Verified accounts can publish
+through the API either way.
 
 ## First administrator
 
@@ -1336,7 +1340,7 @@ does not replace stopping every instance in step 2.
 
 - Registration cannot be closed, and reading cannot be restricted to certain
   accounts.
-- Images can be uploaded in Rhemon Studio, which is off by default, or through
+- Images can be uploaded in the editors, which are off by default, or through
   the API; the reader shows them once they are published.
 - Only JPEG, PNG and WebP images are supported; GIF, SVG, video and audio are
   not.
