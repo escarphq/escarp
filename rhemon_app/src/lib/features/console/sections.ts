@@ -18,6 +18,24 @@ export const CONSOLE_SECTIONS: readonly ConsoleSection[] = [
 		permissions: ['reports.manage']
 	},
 	{
+		label: m.console_accounts_title,
+		description: m.console_accounts_description,
+		route: '/console/accounts',
+		permissions: ['accounts.restrict', 'roles.assign']
+	},
+	{
+		label: m.console_protection_title,
+		description: m.console_protection_description,
+		route: '/console/protection',
+		permissions: ['articles.protect']
+	},
+	{
+		label: m.console_roles_title,
+		description: m.console_roles_description,
+		route: '/console/roles',
+		permissions: ['roles.assign', 'roles.manage']
+	},
+	{
 		label: m.console_redactions_title,
 		description: m.console_redactions_description,
 		route: '/console/redactions',

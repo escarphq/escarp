@@ -54,6 +54,11 @@ describe('describeRejection', () => {
 });
 
 describe('describeFailure', () => {
+	it('explains a protected article and a restricted account', () => {
+		expect(describeFailure(failWith(403, 'article_protected'))).toContain('article is protected');
+		expect(describeFailure(failWith(403, 'account_restricted'))).toContain('account is restricted');
+	});
+
 	it('explains redaction rejections', () => {
 		expect(describeFailure(failWith(409, 'redacted_title'))).toContain(
 			'Give the article a new title'

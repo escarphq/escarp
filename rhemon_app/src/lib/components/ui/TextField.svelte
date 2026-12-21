@@ -7,7 +7,7 @@
 	interface Props extends Omit<HTMLInputAttributes, 'type' | 'value'> {
 		label: string;
 		value?: string;
-		type?: 'text' | 'email' | 'password' | 'search' | 'url' | 'tel';
+		type?: 'text' | 'email' | 'password' | 'search' | 'url' | 'tel' | 'datetime-local';
 		hint?: string;
 		error?: string;
 		trailing?: Snippet;

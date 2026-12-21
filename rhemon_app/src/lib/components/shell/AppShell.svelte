@@ -1,6 +1,7 @@
 <!-- SPDX-License-Identifier: AGPL-3.0-only -->
 <script lang="ts">
 	import type { Snippet } from 'svelte';
+	import RestrictionNotice from '#lib/features/restrictions/RestrictionNotice.svelte';
 	import { m } from '#lib/paraglide/messages.js';
 	import SiteFooter from './SiteFooter.svelte';
 	import SiteHeader from './SiteHeader.svelte';
@@ -16,6 +17,7 @@
 
 <div class="shell">
 	<SiteHeader />
+	<RestrictionNotice />
 	<main id="main-content" tabindex="-1">
 		{@render children()}
 	</main>

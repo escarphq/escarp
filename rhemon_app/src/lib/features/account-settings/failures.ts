@@ -2,6 +2,8 @@
 
 import type { ApiFailure } from '#lib/api/client.ts';
 import { describeGeneralFailure, describeRetryDelay } from '#lib/features/auth/failures.ts';
+import { describeProtection } from '#lib/features/protection/failures.ts';
+import { describeRestriction } from '#lib/features/restrictions/failures.ts';
 import { m } from '#lib/paraglide/messages.js';
 
 export function describeSettingsFailure(failure: ApiFailure): string {
@@ -15,7 +17,9 @@ export function describeSettingsFailure(failure: ApiFailure): string {
 				return m.settings_rate_limited({ delay: describeRetryDelay(failure.retryAfterSeconds) });
 		}
 	}
-	return describeGeneralFailure(failure);
+	return (
+		describeRestriction(failure) ?? describeProtection(failure) ?? describeGeneralFailure(failure)
+	);
 }
 
 export function isFailureCode(failure: ApiFailure, code: string): boolean {

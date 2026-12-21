@@ -5,6 +5,7 @@
 	import { resolve } from '$app/paths';
 	import { getAccountSession } from '#lib/features/auth/account-session.svelte.ts';
 	import { resolveSignInPath } from '#lib/features/auth/return-path.ts';
+	import ProtectionNotice from '#lib/features/protection/ProtectionNotice.svelte';
 	import { m } from '#lib/paraglide/messages.js';
 	import {
 		createArticleReference,
@@ -63,6 +64,7 @@
 		<div class="tools">{@render tools()}</div>
 	{/if}
 </div>
+<ProtectionNotice {address} />
 
 <style>
 	.article-tabs {

@@ -5,6 +5,8 @@ import type { ApiFailure } from '#lib/api/client.ts';
 import { describeRetryDelay } from '#lib/features/auth/failures.ts';
 import type { ArticleDocument, NodeId } from '#lib/features/documents/types.ts';
 import type { DraftDiagnostic } from '#lib/features/drafts/api.ts';
+import { describeProtection } from '#lib/features/protection/failures.ts';
+import { describeRestriction } from '#lib/features/restrictions/failures.ts';
 import { describeConnectionProblem, describeUnreachable } from '../connection-messages.ts';
 import type { SyncPause } from './draft-sync.svelte.ts';
 import { readDetail } from './failures.ts';
@@ -132,6 +134,8 @@ export function describeFailure(failure: ApiFailure): string {
 	if (failure.kind === 'unreachable') return describeUnreachable();
 	const connectionProblem = describeConnectionProblem(failure);
 	const { code, status, retryAfterSeconds } = failure;
+	const denial = describeRestriction(failure) ?? describeProtection(failure);
+	if (denial) return denial;
 	if (code === 'service_busy') {
 		return m.studio_failure_service_busy();
 	}
