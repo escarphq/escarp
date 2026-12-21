@@ -24,7 +24,7 @@ use super::{
     check_restore_allowance, check_restore_preconditions, comparisons, create_article,
     errors::{reject_document, reject_request_body},
     find_article, find_random_article, find_revision, language_address_history, languages,
-    licence_consents, list_articles, list_revisions, publish_revision,
+    licence_consents, list_articles, list_revisions, protections, publish_revision,
     responses::{
         ArticleListResponse, ArticleResponse, RandomArticleResponse, RevisionListResponse,
     },
@@ -72,6 +72,7 @@ pub(crate) fn routes() -> Router<AppState> {
         .merge(language_address_history::routes())
         .merge(languages::routes())
         .merge(licence_consents::routes())
+        .merge(protections::routes())
         .merge(search::routes())
         .merge(text_kinds::routes())
         .merge(translations::routes())
@@ -406,7 +407,7 @@ async fn restore_article_revision(
         read_write_request(request, &state, "base_revision_id and summary").await?;
     let summary = parse_summary(&request.summary)?;
     let base = RevisionId::from(request.base_revision_id);
-    check_restore_preconditions(&state.db, &article, revision, base).await?;
+    check_restore_preconditions(&state.db, &article, revision, base, session.user_id).await?;
 
     let _document_write = state.articles.begin_document_write()?;
     let published = restore_revision(

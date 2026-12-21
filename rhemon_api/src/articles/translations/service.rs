@@ -12,7 +12,10 @@ use super::{
 use crate::{
     accounts::{AccountRestricted, ContributionError, IdentityId},
     articles::{
-        ArticleId, ArticleLookup, FindArticleError, RevisionId, TextKind, limits::lock_contributor,
+        ArticleId, ArticleLookup, ArticleProtected, EditArticleError, FindArticleError, RevisionId,
+        TextKind,
+        limits::lock_contributor,
+        protections::{require_editable, require_translations_editable},
         repository::find_article_head,
     },
     content_language::ContentLanguage,
@@ -79,7 +82,18 @@ pub enum LinkTranslationError {
     #[error(transparent)]
     AccountRestricted(#[from] AccountRestricted),
     #[error(transparent)]
+    ArticleProtected(#[from] ArticleProtected),
+    #[error(transparent)]
     Database(#[from] sqlx::Error),
+}
+
+impl From<EditArticleError> for LinkTranslationError {
+    fn from(error: EditArticleError) -> Self {
+        match error {
+            EditArticleError::Protected(protected) => protected.into(),
+            EditArticleError::Database(error) => Self::Database(error),
+        }
+    }
 }
 
 impl From<ContributionError> for LinkTranslationError {
@@ -102,7 +116,18 @@ pub enum UnlinkTranslationError {
     #[error(transparent)]
     AccountRestricted(#[from] AccountRestricted),
     #[error(transparent)]
+    ArticleProtected(#[from] ArticleProtected),
+    #[error(transparent)]
     Database(#[from] sqlx::Error),
+}
+
+impl From<EditArticleError> for UnlinkTranslationError {
+    fn from(error: EditArticleError) -> Self {
+        match error {
+            EditArticleError::Protected(protected) => protected.into(),
+            EditArticleError::Database(error) => Self::Database(error),
+        }
+    }
 }
 
 impl From<ContributionError> for UnlinkTranslationError {
@@ -182,6 +207,12 @@ pub async fn link_article_translation(
     let (article, other) = lock_linked_articles(&mut transaction, article, other).await?;
     if article.group.is_some() && article.group == other.group {
         return Ok(());
+    }
+    for linked in [&article, &other] {
+        require_editable(&mut transaction, linked.id, actor).await?;
+        if let Some(group) = linked.group {
+            require_translations_editable(&mut transaction, group, actor).await?;
+        }
     }
     if let Some(undetermined) = [&article, &other]
         .into_iter()
@@ -321,6 +352,8 @@ pub async fn unlink_article_translation(
     if repository::count_members(&mut transaction, group).await? <= 1 {
         return Ok(());
     }
+    require_editable(&mut transaction, article, actor).await?;
+    require_translations_editable(&mut transaction, group, actor).await?;
     if group != expected_group {
         return Err(UnlinkTranslationError::GroupConflict);
     }

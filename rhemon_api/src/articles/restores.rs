@@ -5,10 +5,11 @@ use std::time::Duration;
 use sqlx::{PgConnection, PgPool};
 
 use super::{
-    ArticleLookup, ArticleTitle, ArticleTitleError, Publication, PublishedRevision,
-    PublishingAllowanceError, PublishingLimitExceeded, PublishingLimits, RevisionId,
-    RevisionSummary,
+    ArticleLookup, ArticleProtected, ArticleTitle, ArticleTitleError, EditArticleError,
+    Publication, PublishedRevision, PublishingAllowanceError, PublishingLimitExceeded,
+    PublishingLimits, RevisionId, RevisionSummary,
     limits::reserve_publication,
+    protections::require_editable,
     redaction_guard::{
         RedactionGuardError, apply_stored_mappings, check_redactions, reject_redacted_title,
     },
@@ -64,6 +65,8 @@ pub enum RestoreRevisionError {
     #[error(transparent)]
     AccountRestricted(#[from] AccountRestricted),
     #[error(transparent)]
+    ArticleProtected(#[from] ArticleProtected),
+    #[error(transparent)]
     Database(#[from] sqlx::Error),
 }
 
@@ -81,6 +84,15 @@ impl From<RedactionGuardError> for RestoreRevisionError {
         match error {
             RedactionGuardError::Database(error) => Self::Database(error),
             error => Self::Redaction(error),
+        }
+    }
+}
+
+impl From<EditArticleError> for RestoreRevisionError {
+    fn from(error: EditArticleError) -> Self {
+        match error {
+            EditArticleError::Protected(protected) => protected.into(),
+            EditArticleError::Database(error) => Self::Database(error),
         }
     }
 }
@@ -143,11 +155,13 @@ pub async fn check_restore_preconditions(
     article: &ArticleLookup,
     revision: RevisionId,
     base: RevisionId,
+    actor: IdentityId,
 ) -> Result<(), RestoreRevisionError> {
     let mut connection = db.acquire().await?;
-    let head = repository::find_restore_head(&mut connection, article, revision)
+    let (article, head) = repository::find_restore_head(&mut connection, article, revision)
         .await?
         .ok_or(RestoreRevisionError::NotFound)?;
+    require_editable(&mut connection, article, actor).await?;
     ensure_restorable_head(head, base, revision)?;
     let removed = repository::find_removed_document_media(&mut connection, revision).await?;
     if !removed.is_empty() {
@@ -204,6 +218,7 @@ pub async fn restore_revision(
     let (article_id, head) = repository::lock_article_head(&mut transaction, article)
         .await?
         .ok_or(RestoreRevisionError::NotFound)?;
+    require_editable(&mut transaction, article_id, author).await?;
     ensure_restorable_head(head, base, revision)?;
     let stored = repository::find_restorable_document(&mut transaction, article, revision)
         .await?

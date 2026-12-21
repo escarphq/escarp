@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 
 use serde_json::json;
-use sqlx::{PgConnection, PgPool, Postgres, Transaction};
+use sqlx::{PgConnection, PgExecutor, PgPool, Postgres, Transaction};
 use uuid::Uuid;
 
 use super::{
@@ -82,6 +82,15 @@ pub(crate) async fn authorize_in_transaction(
     repository::share_role_changes_lock(connection).await?;
     let permissions = repository::find_effective_permissions(&mut *connection, identity_id).await?;
     require_any(&permissions, accepted)
+}
+
+pub(crate) async fn holds_permission(
+    executor: impl PgExecutor<'_>,
+    identity_id: IdentityId,
+    permission: Permission,
+) -> Result<bool, sqlx::Error> {
+    let permissions = repository::find_effective_permissions(executor, identity_id).await?;
+    Ok(permissions.contains(permission))
 }
 
 fn require_any(permissions: &PermissionSet, accepted: &[Permission]) -> Result<(), RoleError> {

@@ -12,11 +12,12 @@ use super::service::{RevertPreview, load_documents};
 use crate::{
     accounts::{AccountRestricted, IdentityId},
     articles::{
-        ArticleId, ArticleLookup, ArticleReference, ArticleTitle, ArticleTitleError,
-        FindArticleError, Publication, PublishedRevision, PublishingAllowanceError,
-        PublishingLimitExceeded, PublishingLimits, RevisionId, RevisionSummary,
-        StoredDocumentError,
+        ArticleId, ArticleLookup, ArticleProtected, ArticleReference, ArticleTitle,
+        ArticleTitleError, EditArticleError, FindArticleError, Publication, PublishedRevision,
+        PublishingAllowanceError, PublishingLimitExceeded, PublishingLimits, RevisionId,
+        RevisionSummary, StoredDocumentError,
         limits::reserve_publication,
+        protections::require_editable,
         redaction_guard::{RedactionGuardError, check_redactions, reject_redacted_title},
         repository::{self, NewRevision},
         service::{encoded_size, stored_size},
@@ -72,6 +73,8 @@ pub enum RevertChangesError {
     #[error(transparent)]
     AccountRestricted(#[from] AccountRestricted),
     #[error(transparent)]
+    ArticleProtected(#[from] ArticleProtected),
+    #[error(transparent)]
     Busy(#[from] DocumentReadsBusy),
     #[error(transparent)]
     Database(#[from] sqlx::Error),
@@ -112,6 +115,15 @@ impl From<PublishingAllowanceError> for RevertChangesError {
             PublishingAllowanceError::LimitExceeded(exceeded) => Self::LimitExceeded(exceeded),
             PublishingAllowanceError::AccountRestricted(restricted) => restricted.into(),
             PublishingAllowanceError::Database(error) => Self::Database(error),
+        }
+    }
+}
+
+impl From<EditArticleError> for RevertChangesError {
+    fn from(error: EditArticleError) -> Self {
+        match error {
+            EditArticleError::Protected(protected) => protected.into(),
+            EditArticleError::Database(error) => Self::Database(error),
         }
     }
 }
@@ -236,6 +248,19 @@ pub struct PreparedRevert {
     permit: OwnedDocumentReadPermit,
 }
 
+pub async fn check_article_revertible(
+    db: &PgPool,
+    article: &ArticleLookup,
+    actor: IdentityId,
+) -> Result<(), RevertChangesError> {
+    let mut connection = db.acquire().await?;
+    let article = repository::find_article_head(&mut connection, article)
+        .await?
+        .ok_or(RevertChangesError::NotFound)?;
+    require_editable(&mut connection, article.id, actor).await?;
+    Ok(())
+}
+
 pub async fn prepare_revert(
     db: &PgPool,
     reads: &DocumentReads,
@@ -306,6 +331,7 @@ pub async fn publish_revert(
     let (article_id, head) = repository::lock_article_head(&mut transaction, article)
         .await?
         .ok_or(RevertChangesError::NotFound)?;
+    require_editable(&mut transaction, article_id, author).await?;
     require_base(Some(base), head)?;
     if count_redactions(&mut transaction, article_id).await? != redactions {
         return Err(RevertChangesError::Busy(DocumentReadsBusy));

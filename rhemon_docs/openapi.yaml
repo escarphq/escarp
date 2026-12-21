@@ -1732,7 +1732,7 @@ paths:
         "401":
           $ref: "#/components/responses/Unauthenticated"
         "403":
-          $ref: "#/components/responses/ContributionForbidden"
+          $ref: "#/components/responses/ArticleChangeForbidden"
         "404":
           $ref: "#/components/responses/NotFound"
         "408":
@@ -1857,7 +1857,7 @@ paths:
         "401":
           $ref: "#/components/responses/Unauthenticated"
         "403":
-          $ref: "#/components/responses/ContributionForbidden"
+          $ref: "#/components/responses/ArticleChangeForbidden"
         "404":
           $ref: "#/components/responses/NotFound"
         "409":
@@ -2101,7 +2101,7 @@ paths:
         "401":
           $ref: "#/components/responses/Unauthenticated"
         "403":
-          $ref: "#/components/responses/ContributionForbidden"
+          $ref: "#/components/responses/ArticleChangeForbidden"
         "404":
           $ref: "#/components/responses/NotFound"
         "409":
@@ -2237,7 +2237,7 @@ paths:
         "401":
           $ref: "#/components/responses/Unauthenticated"
         "403":
-          $ref: "#/components/responses/ContributionForbidden"
+          $ref: "#/components/responses/ArticleChangeForbidden"
         "404":
           $ref: "#/components/responses/NotFound"
         "409":
@@ -2314,7 +2314,7 @@ paths:
         "401":
           $ref: "#/components/responses/Unauthenticated"
         "403":
-          $ref: "#/components/responses/ContributionForbidden"
+          $ref: "#/components/responses/ArticleChangeForbidden"
         "404":
           $ref: "#/components/responses/NotFound"
         "409":
@@ -2398,7 +2398,7 @@ paths:
         "401":
           $ref: "#/components/responses/Unauthenticated"
         "403":
-          $ref: "#/components/responses/ContributionForbidden"
+          $ref: "#/components/responses/ArticleChangeForbidden"
         "404":
           $ref: "#/components/responses/NotFound"
         "409":
@@ -2607,6 +2607,207 @@ paths:
                 $ref: "#/components/schemas/Error"
         "404":
           $ref: "#/components/responses/NotFound"
+  /api/v1/articles/{article}/protection:
+    parameters:
+      - $ref: "#/components/parameters/Article"
+    get:
+      operationId: getArticleProtection
+      summary: Get the active protection of an article
+      description: >
+        Public. With a session, `can_edit` tells whether the account may
+        change the article now, and the response is `private, no-store`.
+        Without a session it is null and shared caches may keep the response
+        briefly.
+      tags: [moderation]
+      parameters:
+        - $ref: "#/components/parameters/IfNoneMatch"
+      responses:
+        "200":
+          description: The active protection, or null.
+          headers:
+            Cache-Control:
+              schema:
+                type: string
+                enum: ["public, max-age=60", "public, no-cache", "private, no-store"]
+            Vary:
+              schema:
+                type: string
+                const: cookie
+            ETag:
+              $ref: "#/components/headers/ETag"
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [article, protection, can_edit]
+                properties:
+                  article:
+                    $ref: "#/components/schemas/ArticleReference"
+                  protection:
+                    oneOf:
+                      - type: "null"
+                      - $ref: "#/components/schemas/PublicArticleProtection"
+                  can_edit:
+                    type: [boolean, "null"]
+        "304":
+          $ref: "#/components/responses/NotModified"
+        "404":
+          $ref: "#/components/responses/NotFound"
+    put:
+      operationId: protectArticle
+      summary: Protect an article from changes
+      description: >
+        Requires `articles.protect`. Replaces an active protection. Until it
+        expires or is lifted, only accounts with `articles.edit_protected` can
+        publish or restore revisions, publish drafts of the article, or change
+        its language, address, text kind or translation links. Drafts and
+        translations into other languages stay possible.
+      tags: [moderation]
+      security:
+        - sessionCookie: []
+          csrfToken: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/ModerationNotice"
+      responses:
+        "200":
+          description: The article is protected.
+          headers:
+            Cache-Control:
+              $ref: "#/components/headers/NoStore"
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [article, protection]
+                properties:
+                  article:
+                    $ref: "#/components/schemas/ArticleReference"
+                  protection:
+                    $ref: "#/components/schemas/ArticleProtection"
+        "400":
+          description: >
+            Malformed body (`invalid_request_body`) or an invalid field
+            (`invalid_protection`; `details.field` is `reason`,
+            `internal_note` or `expires_at`).
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+        "401":
+          $ref: "#/components/responses/Unauthenticated"
+        "403":
+          $ref: "#/components/responses/ChangeForbidden"
+        "404":
+          $ref: "#/components/responses/NotFound"
+    delete:
+      operationId: liftArticleProtection
+      summary: Lift the active protection of an article
+      description: >
+        Requires `articles.protect`. Changes nothing if the article is not
+        protected.
+      tags: [moderation]
+      security:
+        - sessionCookie: []
+          csrfToken: []
+      responses:
+        "204":
+          description: The article is not protected.
+        "401":
+          $ref: "#/components/responses/Unauthenticated"
+        "403":
+          $ref: "#/components/responses/ChangeForbidden"
+        "404":
+          $ref: "#/components/responses/NotFound"
+  /api/v1/articles/{article}/protections:
+    parameters:
+      - $ref: "#/components/parameters/Article"
+    get:
+      operationId: listArticleProtections
+      summary: List the protections of an article
+      description: >
+        Requires `articles.protect`. Contains ended protections, newest first.
+      tags: [moderation]
+      security:
+        - sessionCookie: []
+      parameters:
+        - $ref: "#/components/parameters/PageCursor"
+        - $ref: "#/components/parameters/PageLimit"
+      responses:
+        "200":
+          description: One page of protections.
+          headers:
+            Cache-Control:
+              $ref: "#/components/headers/NoStore"
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [article, protections, next_cursor]
+                properties:
+                  article:
+                    $ref: "#/components/schemas/ArticleReference"
+                  protections:
+                    type: array
+                    items:
+                      $ref: "#/components/schemas/ArticleProtection"
+                  next_cursor:
+                    type: [string, "null"]
+                    format: uuid
+        "400":
+          $ref: "#/components/responses/InvalidPage"
+        "401":
+          $ref: "#/components/responses/Unauthenticated"
+        "403":
+          $ref: "#/components/responses/PermissionDenied"
+        "404":
+          $ref: "#/components/responses/NotFound"
+  /api/v1/protections:
+    get:
+      operationId: listProtections
+      summary: List article protections
+      description: Requires `articles.protect`. Newest first.
+      tags: [moderation]
+      security:
+        - sessionCookie: []
+      parameters:
+        - $ref: "#/components/parameters/ModerationState"
+        - $ref: "#/components/parameters/PageCursor"
+        - $ref: "#/components/parameters/PageLimit"
+      responses:
+        "200":
+          description: One page of protections with their articles.
+          headers:
+            Cache-Control:
+              $ref: "#/components/headers/NoStore"
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [protections, next_cursor]
+                properties:
+                  protections:
+                    type: array
+                    items:
+                      allOf:
+                        - type: object
+                          required: [article]
+                          properties:
+                            article:
+                              $ref: "#/components/schemas/ArticleReference"
+                        - $ref: "#/components/schemas/ArticleProtection"
+                  next_cursor:
+                    type: [string, "null"]
+                    format: uuid
+        "400":
+          $ref: "#/components/responses/InvalidPage"
+        "401":
+          $ref: "#/components/responses/Unauthenticated"
+        "403":
+          $ref: "#/components/responses/PermissionDenied"
   /api/v1/articles/{article}/translations:
     get:
       operationId: listArticleTranslations
@@ -2698,7 +2899,7 @@ paths:
         "401":
           $ref: "#/components/responses/Unauthenticated"
         "403":
-          $ref: "#/components/responses/ContributionForbidden"
+          $ref: "#/components/responses/ArticleChangeForbidden"
         "404":
           $ref: "#/components/responses/NotFound"
         "409":
@@ -2722,7 +2923,8 @@ paths:
         current group. The other articles stay linked. An article without other
         language versions has no group and the request succeeds without effect.
         The change is recorded in the public language and address history and
-        counts against the same limits as linking.
+        counts against the same limits as linking. The protection of an article
+        also covers its links to other language versions.
       tags: [articles]
       security:
         - sessionCookie: []
@@ -2748,7 +2950,7 @@ paths:
         "401":
           $ref: "#/components/responses/Unauthenticated"
         "403":
-          $ref: "#/components/responses/ContributionForbidden"
+          $ref: "#/components/responses/ArticleChangeForbidden"
         "404":
           $ref: "#/components/responses/NotFound"
         "409":
@@ -3366,7 +3568,7 @@ paths:
         "401":
           $ref: "#/components/responses/Unauthenticated"
         "403":
-          $ref: "#/components/responses/ContributionForbidden"
+          $ref: "#/components/responses/ArticleChangeForbidden"
         "404":
           $ref: "#/components/responses/NotFound"
         "409":
@@ -5344,6 +5546,8 @@ components:
       type: string
       enum:
         - accounts.restrict
+        - articles.edit_protected
+        - articles.protect
         - audit_log.read
         - content.redact
         - media.remove
@@ -5376,7 +5580,8 @@ components:
           minLength: 1
           maxLength: 1000
           description: >
-            Plain text with at most 20 lines, shown to the affected accounts.
+            Plain text with at most 20 lines. Shown to the restricted
+            account, or public for the protection of an article.
         internal_note:
           $ref: "#/components/schemas/InternalNote"
         expires_at:
@@ -5385,6 +5590,67 @@ components:
           description: >
             A future time with an offset, such as `2030-01-31T12:00:00Z`.
             Null or missing means that it does not expire.
+    PublicArticleProtection:
+      type: object
+      required: [id, reason, created_at, expires_at]
+      properties:
+        id:
+          type: string
+          format: uuid
+        reason:
+          type: string
+        created_at:
+          type: string
+          format: date-time
+        expires_at:
+          type: [string, "null"]
+          format: date-time
+    ArticleProtection:
+      type: object
+      required:
+        - id
+        - reason
+        - internal_note
+        - created_by
+        - created_at
+        - expires_at
+        - ended_at
+        - ended_by
+        - end_kind
+      properties:
+        id:
+          type: string
+          format: uuid
+        reason:
+          type: string
+        internal_note:
+          type: [string, "null"]
+        created_by:
+          description: Null once the account no longer exists.
+          oneOf:
+            - type: "null"
+            - $ref: "#/components/schemas/ActorReference"
+        created_at:
+          type: string
+          format: date-time
+        expires_at:
+          type: [string, "null"]
+          format: date-time
+        ended_at:
+          type: [string, "null"]
+          format: date-time
+          description: Equals `expires_at` if the protection expired.
+        ended_by:
+          description: >
+            Null while the protection is active, if it expired, or once the
+            account no longer exists.
+          oneOf:
+            - type: "null"
+            - $ref: "#/components/schemas/ActorReference"
+        end_kind:
+          type: [string, "null"]
+          enum: [lifted, replaced, null]
+          description: Null while the protection is active and if it expired.
     OwnRestriction:
       type: object
       required: [id, reason, created_at, expires_at]
@@ -8022,8 +8288,9 @@ components:
                 `current_language` for `language_conflict`, `current_slug` for
                 `slug_conflict` or
                 `current_version` for `draft_conflict` and `profile_conflict`, or
-                `licence` and `reason` for `licence_consent_required`, or
-                `reason` and `expires_at` for `account_restricted`.
+                `licence` and `reason` for `licence_consent_required`,
+                `reason` and `expires_at` for `account_restricted`, or
+                `expires_at` for `article_protected`.
               properties:
                 head_revision_id:
                   type: string
@@ -8285,6 +8552,18 @@ components:
         The `X-CSRF-Token` header is missing or invalid
         (`csrf_token_invalid`), or the account is restricted
         (`account_restricted`; `details` contains `reason` and `expires_at`).
+      content:
+        application/json:
+          schema:
+            $ref: "#/components/schemas/Error"
+    ArticleChangeForbidden:
+      description: >
+        The `X-CSRF-Token` header is missing or invalid
+        (`csrf_token_invalid`), the account is restricted
+        (`account_restricted`; `details` contains `reason` and `expires_at`),
+        or an article is protected and the account lacks
+        `articles.edit_protected` (`article_protected`; `details` contains
+        `expires_at`).
       content:
         application/json:
           schema:

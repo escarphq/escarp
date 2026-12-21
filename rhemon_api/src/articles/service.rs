@@ -5,12 +5,14 @@ use serde_json::Value;
 use sqlx::{PgConnection, PgPool};
 
 use super::{
-    ArticleCursor, ArticleId, ArticleLookup, ArticlePage, ArticleRevision, ArticleSlug,
-    ArticleSummary, ArticleTitle, ArticleTitleError, PageSize, Publication, PublishedRevision,
-    PublishingAllowanceError, PublishingLimitExceeded, PublishingLimits, RandomArticle, RevisionId,
-    RevisionMetadata, RevisionPage, RevisionSummary, TextKind, TranslationSource,
+    ArticleCursor, ArticleId, ArticleLookup, ArticlePage, ArticleProtected, ArticleRevision,
+    ArticleSlug, ArticleSummary, ArticleTitle, ArticleTitleError, EditArticleError, PageSize,
+    Publication, PublishedRevision, PublishingAllowanceError, PublishingLimitExceeded,
+    PublishingLimits, RandomArticle, RevisionId, RevisionMetadata, RevisionPage, RevisionSummary,
+    TextKind, TranslationSource,
     addresses::claim_address,
     limits::reserve_publication,
+    protections::require_editable,
     redaction_guard::{RedactionGuardError, check_redactions, copy_markers, reject_redacted_title},
     repository::{self, ArticleRevisionRow, NewRevision, TranslationSourceRow},
     translations::{join_source_group, lock_translation_source},
@@ -154,6 +156,8 @@ pub enum PublishRevisionError {
     #[error(transparent)]
     AccountRestricted(#[from] AccountRestricted),
     #[error(transparent)]
+    ArticleProtected(#[from] ArticleProtected),
+    #[error(transparent)]
     Database(#[from] sqlx::Error),
 }
 
@@ -182,6 +186,15 @@ impl From<MediaReferenceError> for PublishRevisionError {
             MediaReferenceError::NotReady(id) => Self::MediaNotReady(id),
             MediaReferenceError::NotReleased(id) => Self::MediaNotReleased(id),
             MediaReferenceError::Database(error) => Self::Database(error),
+        }
+    }
+}
+
+impl From<EditArticleError> for PublishRevisionError {
+    fn from(error: EditArticleError) -> Self {
+        match error {
+            EditArticleError::Protected(protected) => protected.into(),
+            EditArticleError::Database(error) => Self::Database(error),
         }
     }
 }
@@ -415,6 +428,7 @@ pub(crate) async fn publish_revision_in_transaction(
     let (article, head) = repository::lock_article_head(&mut *transaction, article)
         .await?
         .ok_or(PublishRevisionError::NotFound)?;
+    require_editable(&mut *transaction, article, author).await?;
     if head != base {
         return Err(PublishRevisionError::Conflict { head });
     }

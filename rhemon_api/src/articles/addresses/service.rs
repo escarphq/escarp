@@ -12,9 +12,11 @@ use super::{
 use crate::{
     accounts::{AccountRestricted, ContributionError, IdentityId},
     articles::{
-        ArticleId, ArticleLookup, ArticleSlug, FindArticleError, PageSize,
+        ArticleId, ArticleLookup, ArticleProtected, ArticleSlug, EditArticleError,
+        FindArticleError, PageSize,
         languages::record_language_change,
         limits::lock_contributor,
+        protections::require_editable,
         repository::find_article_head,
         service::{fetch_limit, truncate_to_page},
         translations::find_article_with_taken_language,
@@ -123,7 +125,18 @@ pub enum ChangeArticleAddressError {
     #[error(transparent)]
     AccountRestricted(#[from] AccountRestricted),
     #[error(transparent)]
+    ArticleProtected(#[from] ArticleProtected),
+    #[error(transparent)]
     Database(#[from] sqlx::Error),
+}
+
+impl From<EditArticleError> for ChangeArticleAddressError {
+    fn from(error: EditArticleError) -> Self {
+        match error {
+            EditArticleError::Protected(protected) => protected.into(),
+            EditArticleError::Database(error) => Self::Database(error),
+        }
+    }
 }
 
 impl From<ContributionError> for ChangeArticleAddressError {
@@ -201,6 +214,7 @@ async fn change_article_address(
     if !changes_language && !changes_slug {
         return Ok(());
     }
+    require_editable(&mut transaction, article.id, actor).await?;
     if current_language != requested.expected_language {
         return Err(ChangeArticleAddressError::LanguageConflict {
             current: current_language,

@@ -116,6 +116,7 @@ impl From<PublishRevisionError> for ApiError {
             PublishRevisionError::MediaNotReady(id) => reject_unready_media(&error, id),
             PublishRevisionError::MediaNotReleased(id) => reject_unreleased_media(&error, id),
             PublishRevisionError::AccountRestricted(restricted) => restricted.into(),
+            PublishRevisionError::ArticleProtected(protected) => protected.into(),
             PublishRevisionError::LicenceConsent(error) => error.into(),
             error => Self::internal(error),
         }
@@ -185,6 +186,7 @@ impl From<RestoreRevisionError> for ApiError {
             RestoreRevisionError::MediaNotReady(id) => reject_unready_media(&error, id),
             RestoreRevisionError::MediaNotReleased(id) => reject_unreleased_media(&error, id),
             RestoreRevisionError::AccountRestricted(restricted) => restricted.into(),
+            RestoreRevisionError::ArticleProtected(protected) => protected.into(),
             RestoreRevisionError::LicenceConsent(error) => error.into(),
             RestoreRevisionError::Database(error) => Self::internal(error),
         }

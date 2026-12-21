@@ -348,10 +348,10 @@ pub(super) async fn find_restore_head(
     connection: &mut PgConnection,
     lookup: &ArticleLookup,
     revision: RevisionId,
-) -> Result<Option<RevisionId>, sqlx::Error> {
+) -> Result<Option<(ArticleId, RevisionId)>, sqlx::Error> {
     let keys = LookupKeys::from(lookup);
-    sqlx::query_scalar(
-        "SELECT articles.head_revision_id
+    sqlx::query_as(
+        "SELECT articles.id, articles.head_revision_id
          FROM articles
          JOIN article_revisions
              ON article_revisions.article_id = articles.id

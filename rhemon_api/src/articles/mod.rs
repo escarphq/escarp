@@ -10,6 +10,7 @@ mod languages;
 mod licence_consents;
 mod limits;
 mod models;
+mod protections;
 mod redaction_guard;
 mod repository;
 mod responses;
@@ -55,6 +56,7 @@ pub use models::{
     ArticleRevision, ArticleSummary, PageSize, PageSizeError, PublishedRevision, RandomArticle,
     RestoredFrom, RevisionAuthor, RevisionId, RevisionMetadata, RevisionPage, TranslationSource,
 };
+pub use protections::{ArticleProtected, EditArticleError};
 pub use redaction_guard::{RedactionGuardError, find_subject_of_revision};
 pub(crate) use redaction_guard::{
     UUID_PATTERN, check_profile_document_resolved, check_redactions, find_head_document,

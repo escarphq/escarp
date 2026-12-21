@@ -10,7 +10,10 @@ use super::{
 };
 use crate::{
     accounts::{AccountRestricted, ContributionError, IdentityId},
-    articles::{ArticleId, ArticleLookup, limits::lock_contributor},
+    articles::{
+        ArticleId, ArticleLookup, ArticleProtected, EditArticleError, limits::lock_contributor,
+        protections::require_editable,
+    },
 };
 
 #[derive(Debug, thiserror::Error)]
@@ -26,7 +29,18 @@ pub enum ChangeTextKindError {
     #[error(transparent)]
     AccountRestricted(#[from] AccountRestricted),
     #[error(transparent)]
+    ArticleProtected(#[from] ArticleProtected),
+    #[error(transparent)]
     Database(#[from] sqlx::Error),
+}
+
+impl From<EditArticleError> for ChangeTextKindError {
+    fn from(error: EditArticleError) -> Self {
+        match error {
+            EditArticleError::Protected(protected) => protected.into(),
+            EditArticleError::Database(error) => Self::Database(error),
+        }
+    }
 }
 
 impl From<ContributionError> for ChangeTextKindError {
@@ -54,6 +68,7 @@ pub async fn change_article_text_kind(
     if current == text_kind {
         return Ok(article.id);
     }
+    require_editable(&mut transaction, article.id, actor).await?;
     if current != expected {
         return Err(ChangeTextKindError::Conflict { current });
     }

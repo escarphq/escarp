@@ -7,7 +7,7 @@ mod service;
 
 pub(super) use handlers::routes;
 pub use reverts::{
-    PreparedRevert, RevertChangesError, RevertRequest, prepare_revert, preview_revert,
-    publish_revert,
+    PreparedRevert, RevertChangesError, RevertRequest, check_article_revertible, prepare_revert,
+    preview_revert, publish_revert,
 };
 pub use service::{RevertPreview, RevisionComparison, compare_revisions};

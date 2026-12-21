@@ -42,6 +42,7 @@ impl From<RevertChangesError> for ApiError {
             RevertChangesError::MediaNotReleased(id) => reject_unreleased_media(&error, id),
             RevertChangesError::LicenceConsent(error) => error.into(),
             RevertChangesError::AccountRestricted(restricted) => restricted.into(),
+            RevertChangesError::ArticleProtected(protected) => protected.into(),
             RevertChangesError::Busy(busy) => busy.into(),
             RevertChangesError::Database(error) => Self::internal(error),
         }

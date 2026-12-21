@@ -21,8 +21,8 @@ use serde_json::Value;
 use uuid::Uuid;
 
 use super::{
-    RevertPreview, RevertRequest, RevisionComparison, compare_revisions, prepare_revert,
-    preview_revert, publish_revert,
+    RevertPreview, RevertRequest, RevisionComparison, check_article_revertible, compare_revisions,
+    prepare_revert, preview_revert, publish_revert,
 };
 use crate::{
     accounts::ContributorSession,
@@ -252,6 +252,7 @@ async fn revert_article_revision(
     let summary = parse_summary(&request.summary)?;
     let changes = request.changes.as_deref().map(parse_changes).transpose()?;
 
+    check_article_revertible(&state.db, &article, session.user_id).await?;
     let prepared = prepare_revert(
         &state.db,
         &state.document_reads,

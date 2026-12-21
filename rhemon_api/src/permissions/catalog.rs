@@ -7,6 +7,8 @@ use serde::{Serialize, Serializer};
 #[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord, Hash)]
 pub enum Permission {
     AccountsRestrict,
+    ArticlesEditProtected,
+    ArticlesProtect,
     AuditLogRead,
     ContentRedact,
     MediaRemove,
@@ -16,8 +18,10 @@ pub enum Permission {
 }
 
 impl Permission {
-    pub const ALL: [Self; 7] = [
+    pub const ALL: [Self; 9] = [
         Self::AccountsRestrict,
+        Self::ArticlesEditProtected,
+        Self::ArticlesProtect,
         Self::AuditLogRead,
         Self::ContentRedact,
         Self::MediaRemove,
@@ -35,6 +39,8 @@ impl Permission {
             Self::ContentRedact => "content.redact",
             Self::ReportsManage => "reports.manage",
             Self::AccountsRestrict => "accounts.restrict",
+            Self::ArticlesEditProtected => "articles.edit_protected",
+            Self::ArticlesProtect => "articles.protect",
         }
     }
 
@@ -47,6 +53,8 @@ impl Permission {
             Self::ContentRedact => "Irreversibly redact published content from stored history.",
             Self::ReportsManage => "Read and process reports, including their case files.",
             Self::AccountsRestrict => "Restrict accounts and bots and lift restrictions.",
+            Self::ArticlesEditProtected => "Change protected articles.",
+            Self::ArticlesProtect => "Protect articles from changes and lift protections.",
         }
     }
 

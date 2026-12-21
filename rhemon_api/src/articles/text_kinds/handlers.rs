@@ -56,6 +56,7 @@ impl From<ChangeTextKindError> for ApiError {
                 retry_after: exceeded.retry_after,
             },
             ChangeTextKindError::AccountRestricted(restricted) => restricted.into(),
+            ChangeTextKindError::ArticleProtected(protected) => protected.into(),
             ChangeTextKindError::Database(error) => Self::internal(error),
         }
     }
