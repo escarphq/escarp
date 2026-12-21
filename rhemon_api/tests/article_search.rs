@@ -29,6 +29,7 @@ use opensearch::{
     OpenSearch,
     http::{Method, StatusCode as EngineStatus, headers::HeaderMap as EngineHeaders},
 };
+use rhemon_api::licences::LicenceReference;
 use rhemon_api::{
     accounts::IdentityId,
     app::build_router,
@@ -200,6 +201,7 @@ async fn publish(
         document,
         &summary(),
         &unlimited(),
+        Some(&LicenceReference::current()),
     )
     .await
 }
@@ -1042,6 +1044,7 @@ async fn finds_drafts_only_after_publishing(pool: PgPool) {
             draft.version,
             &summary(),
             &unlimited(),
+            Some(&LicenceReference::current()),
         )
         .await
         .unwrap();

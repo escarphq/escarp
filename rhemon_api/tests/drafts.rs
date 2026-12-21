@@ -4,6 +4,7 @@
 
 use std::borrow::Cow;
 
+use rhemon_api::licences::LicenceReference;
 use rhemon_api::{
     accounts::IdentityId,
     articles::{
@@ -175,6 +176,7 @@ async fn publish_article(
         &Document::from_value(document("Rhemon", "Published text.")).unwrap(),
         &summary("Create article"),
         &publishing_limits(),
+        Some(&LicenceReference::current()),
     )
     .await
     .unwrap()
@@ -246,6 +248,7 @@ async fn insert_published_media(pool: &PgPool, owner: IdentityId) -> Uuid {
         &Document::from_value(with_figure(document("Published", "Text."), media)).unwrap(),
         &summary("Create article"),
         &publishing_limits(),
+        Some(&LicenceReference::current()),
     )
     .await
     .unwrap();
@@ -380,7 +383,8 @@ async fn keeps_drafts_private_to_their_owner(pool: PgPool) {
             id,
             DraftVersion::FIRST,
             &summary(""),
-            &publishing_limits()
+            &publishing_limits(),
+            Some(&LicenceReference::current())
         )
         .await,
         Err(PublishDraftError::NotFound)
@@ -781,6 +785,7 @@ async fn publishes_new_articles_from_drafts_with_strict_validation(pool: PgPool)
                 draft_version,
                 &summary("Publish"),
                 &publishing_limits(),
+                Some(&LicenceReference::current()),
             )
             .await
         }
@@ -834,6 +839,7 @@ async fn publishes_new_articles_from_drafts_with_strict_validation(pool: PgPool)
         version(3),
         &summary("Publish"),
         &publishing_limits(),
+        Some(&LicenceReference::current()),
     )
     .await
     .unwrap();
@@ -884,6 +890,7 @@ async fn keeps_drafts_whose_address_belongs_to_another_article(pool: PgPool) {
             DraftVersion::FIRST,
             &summary("Publish"),
             &publishing_limits(),
+            Some(&LicenceReference::current()),
         )
         .await;
         assert!(
@@ -919,6 +926,7 @@ async fn keeps_drafts_whose_base_revision_is_stale(pool: PgPool) {
         &Document::from_value(document("Rhemon", "Theirs.")).unwrap(),
         &summary("Concurrent edit"),
         &publishing_limits(),
+        Some(&LicenceReference::current()),
     )
     .await
     .unwrap();
@@ -930,6 +938,7 @@ async fn keeps_drafts_whose_base_revision_is_stale(pool: PgPool) {
         DraftVersion::FIRST,
         &summary("Mine"),
         &publishing_limits(),
+        Some(&LicenceReference::current()),
     )
     .await;
     assert!(matches!(
@@ -967,6 +976,7 @@ async fn keeps_drafts_whose_base_revision_is_stale(pool: PgPool) {
         rebased.metadata.version,
         &summary("Mine"),
         &publishing_limits(),
+        Some(&LicenceReference::current()),
     )
     .await
     .unwrap();
@@ -999,6 +1009,7 @@ async fn replays_identical_publications_only(pool: PgPool) {
                 draft_version,
                 &summary(text),
                 &publishing_limits(),
+                Some(&LicenceReference::current()),
             )
             .await
         }
@@ -1047,9 +1058,26 @@ async fn concurrent_identical_publications_create_one_revision(pool: PgPool) {
     let limits = publishing_limits();
     let text = summary("Publish");
 
+    let licence = LicenceReference::current();
     let (first, second) = tokio::join!(
-        publish_draft(&pool, owner, id, DraftVersion::FIRST, &text, &limits),
-        publish_draft(&pool, owner, id, DraftVersion::FIRST, &text, &limits),
+        publish_draft(
+            &pool,
+            owner,
+            id,
+            DraftVersion::FIRST,
+            &text,
+            &limits,
+            Some(&licence)
+        ),
+        publish_draft(
+            &pool,
+            owner,
+            id,
+            DraftVersion::FIRST,
+            &text,
+            &limits,
+            Some(&licence)
+        ),
     );
     let first = first.unwrap();
     let second = second.unwrap();
@@ -1074,6 +1102,7 @@ async fn serializes_saving_deleting_and_publishing_one_draft(pool: PgPool) {
     let article_limits = publishing_limits();
     let text = summary("Publish");
 
+    let licence = LicenceReference::current();
     let (saving, deleting, publishing) = tokio::join!(
         save_draft(
             &pool,
@@ -1091,7 +1120,8 @@ async fn serializes_saving_deleting_and_publishing_one_draft(pool: PgPool) {
             id,
             DraftVersion::FIRST,
             &text,
-            &article_limits
+            &article_limits,
+            Some(&licence)
         ),
     );
 
@@ -1130,6 +1160,7 @@ async fn rolls_back_failed_publications(pool: PgPool) {
             DraftVersion::FIRST,
             &summary("Publish"),
             &publishing_limits(),
+            Some(&LicenceReference::current()),
         )
         .await;
         assert!(
@@ -1169,6 +1200,7 @@ async fn preserves_unknown_content_without_weakening_publication(pool: PgPool) {
         DraftVersion::FIRST,
         &summary("Publish"),
         &publishing_limits(),
+        Some(&LicenceReference::current()),
     )
     .await;
     assert!(matches!(
@@ -1193,6 +1225,7 @@ async fn preserves_unknown_content_without_weakening_publication(pool: PgPool) {
         DraftVersion::FIRST,
         &summary("Edit"),
         &publishing_limits(),
+        Some(&LicenceReference::current()),
     )
     .await;
     assert!(matches!(
@@ -1219,6 +1252,7 @@ async fn preserves_unknown_content_without_weakening_publication(pool: PgPool) {
         version(2),
         &summary("Edit"),
         &publishing_limits(),
+        Some(&LicenceReference::current()),
     )
     .await
     .unwrap();
@@ -1335,6 +1369,7 @@ async fn keeps_references_to_media_removed_later(pool: PgPool) {
         version(2),
         &summary("Publish"),
         &publishing_limits(),
+        Some(&LicenceReference::current()),
     )
     .await;
     assert!(matches!(
@@ -1395,6 +1430,7 @@ async fn requires_released_media_when_publishing_drafts(pool: PgPool) {
         DraftVersion::FIRST,
         &summary("Publish"),
         &publishing_limits(),
+        Some(&LicenceReference::current()),
     )
     .await;
 
@@ -1573,6 +1609,7 @@ async fn removes_publication_receipts_after_their_retention(pool: PgPool) {
             DraftVersion::FIRST,
             &summary(text),
             &publishing_limits(),
+            Some(&LicenceReference::current()),
         )
         .await
         .unwrap();

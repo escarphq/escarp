@@ -8,6 +8,7 @@ use super::{ProfileDocumentVisibility, ProfileRevisionId};
 use crate::{
     accounts::{IdentityId, Username, profiles::repository::identity_is_visible},
     content_language::ContentLanguage,
+    licences::{CURRENT_LICENCE_KEY, CURRENT_TERMS_VERSION},
 };
 
 #[derive(sqlx::FromRow)]
@@ -17,6 +18,8 @@ pub(super) struct ProfileDocumentRow {
     pub(super) language: String,
     pub(super) visibility: ProfileDocumentVisibility,
     pub(super) document: Value,
+    pub(super) licence_key: Option<String>,
+    pub(super) licence_terms_version: Option<String>,
 }
 
 #[derive(sqlx::FromRow)]
@@ -37,7 +40,7 @@ pub(super) async fn find_document(
     identity: IdentityId,
 ) -> Result<Option<ProfileDocumentRow>, sqlx::Error> {
     sqlx::query_as(
-        "SELECT revision_id, language, visibility, document,
+        "SELECT revision_id, language, visibility, document, licence_key, licence_terms_version,
                 to_char(published_at AT TIME ZONE 'UTC', 'YYYY-MM-DD\"T\"HH24:MI:SS\"Z\"')
                     AS published_at
          FROM profile_documents
@@ -89,7 +92,7 @@ pub(super) async fn find_document_revision(
     public_only: bool,
 ) -> Result<Option<ProfileDocumentRow>, sqlx::Error> {
     sqlx::query_as(
-        "SELECT revision_id, language, visibility, document,
+        "SELECT revision_id, language, visibility, document, licence_key, licence_terms_version,
                 to_char(published_at AT TIME ZONE 'UTC', 'YYYY-MM-DD\"T\"HH24:MI:SS\"Z\"')
                     AS published_at
          FROM profile_documents
@@ -141,14 +144,17 @@ pub(super) async fn replace_document(
         .map_err(|error| sqlx::Error::Encode(Box::new(error)))?;
     sqlx::query(
         "INSERT INTO profile_documents
-             (identity_id, revision_id, language, visibility, schema_version, document)
-         VALUES ($1, $2, $3, 'public', $4, $5::jsonb)
+             (identity_id, revision_id, language, visibility, schema_version, document,
+              licence_key, licence_terms_version)
+         VALUES ($1, $2, $3, 'public', $4, $5::jsonb, $6, $7)
          ON CONFLICT (identity_id) DO UPDATE
          SET revision_id = EXCLUDED.revision_id,
              language = EXCLUDED.language,
              visibility = EXCLUDED.visibility,
              schema_version = EXCLUDED.schema_version,
              document = EXCLUDED.document,
+             licence_key = EXCLUDED.licence_key,
+             licence_terms_version = EXCLUDED.licence_terms_version,
              published_at = now()",
     )
     .bind(identity)
@@ -156,6 +162,8 @@ pub(super) async fn replace_document(
     .bind(language.as_str())
     .bind(schema_version)
     .bind(encoded)
+    .bind(CURRENT_LICENCE_KEY)
+    .bind(CURRENT_TERMS_VERSION)
     .execute(connection)
     .await?;
     Ok(())

@@ -19,6 +19,7 @@ use axum::{
 };
 use http_body_util::BodyExt;
 use migrations::{apply_all_migrations, apply_migrations_before};
+use rhemon_api::licences::LicenceReference;
 use rhemon_api::{
     accounts::IdentityId,
     app::build_router,
@@ -167,6 +168,7 @@ async fn create(
         &document("First."),
         &summary(),
         &publishing_limits(),
+        Some(&LicenceReference::current()),
     )
     .await
     .unwrap()
@@ -186,6 +188,7 @@ async fn publish(
         &document(body),
         &summary(),
         &publishing_limits(),
+        Some(&LicenceReference::current()),
     )
     .await
     .unwrap()
@@ -421,6 +424,7 @@ async fn publishing_an_outdated_draft_keeps_a_corrected_language(pool: PgPool) {
         draft.metadata.version,
         &summary(),
         &publishing_limits(),
+        Some(&LicenceReference::current()),
     )
     .await
     .unwrap();
@@ -492,6 +496,7 @@ async fn keeps_articles_with_language_slugs_editable(pool: PgPool) {
             &document("Edited."),
             &summary(),
             &publishing_limits(),
+            Some(&LicenceReference::current()),
         )
         .await
         .unwrap();
@@ -514,6 +519,7 @@ async fn keeps_articles_with_language_slugs_editable(pool: PgPool) {
             draft.metadata.version,
             &summary(),
             &publishing_limits(),
+            Some(&LicenceReference::current()),
         )
         .await
         .unwrap();
@@ -914,6 +920,7 @@ async fn migrates_existing_articles_and_drafts_without_changing_them(pool: PgPoo
             DraftVersion::FIRST,
             &summary(),
             &publishing_limits(),
+            Some(&LicenceReference::current()),
         )
         .await
         .unwrap();
@@ -946,6 +953,7 @@ async fn migrates_existing_articles_and_drafts_without_changing_them(pool: PgPoo
         saved.metadata.version,
         &summary(),
         &publishing_limits(),
+        Some(&LicenceReference::current()),
     )
     .await
     .unwrap();

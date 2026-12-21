@@ -10,6 +10,7 @@ use super::{
 use crate::{
     articles::{ArticleId, RevisionId, TextKind},
     content_language::ContentLanguage,
+    licences::ConsentStatus,
 };
 
 #[derive(Serialize)]
@@ -95,6 +96,7 @@ impl<'a> From<&'a [DraftMetadata]> for DraftListResponse<'a> {
 #[derive(Serialize)]
 pub(super) struct DraftResponse<'a> {
     draft: DraftMetadataResponse<'a>,
+    licence_consent: &'a ConsentStatus,
     document: &'a Document,
     diagnostics: Vec<DiagnosticResponse>,
     diagnostics_truncated: bool,
@@ -104,6 +106,7 @@ impl<'a> From<&'a Draft> for DraftResponse<'a> {
     fn from(draft: &'a Draft) -> Self {
         Self {
             draft: DraftMetadataResponse::from(&draft.metadata),
+            licence_consent: &draft.licence_consent,
             document: &draft.document,
             diagnostics: draft
                 .diagnostics
@@ -118,6 +121,7 @@ impl<'a> From<&'a Draft> for DraftResponse<'a> {
 #[derive(Serialize)]
 pub(super) struct SavedDraftResponse<'a> {
     draft: DraftMetadataResponse<'a>,
+    licence_consent: &'a ConsentStatus,
     diagnostics: Vec<DiagnosticResponse>,
     diagnostics_truncated: bool,
 }
@@ -126,6 +130,7 @@ impl<'a> From<&'a SavedDraft> for SavedDraftResponse<'a> {
     fn from(saved: &'a SavedDraft) -> Self {
         Self {
             draft: DraftMetadataResponse::from(&saved.metadata),
+            licence_consent: &saved.licence_consent,
             diagnostics: saved
                 .diagnostics
                 .iter()

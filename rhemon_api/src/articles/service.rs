@@ -18,6 +18,7 @@ use crate::{
     accounts::IdentityId,
     content_language::{ContentLanguage, ContentLanguageFilter},
     document_reads::{DocumentReadPermit, DocumentReads, DocumentReadsBusy},
+    licences::{LicenceConsentError, LicenceReference, require_article_consent},
     media::{MediaId, MediaReferenceError, attach_revision_media, referenced_media},
 };
 
@@ -50,6 +51,8 @@ pub enum CreateArticleError {
     MediaNotReady(MediaId),
     #[error("the document references media that is not released for publication")]
     MediaNotReleased(MediaId),
+    #[error(transparent)]
+    LicenceConsent(LicenceConsentError),
     #[error(transparent)]
     Database(#[from] sqlx::Error),
 }
@@ -91,6 +94,24 @@ impl From<MediaReferenceError> for CreateArticleError {
     }
 }
 
+impl From<LicenceConsentError> for CreateArticleError {
+    fn from(error: LicenceConsentError) -> Self {
+        match error {
+            LicenceConsentError::Database(error) => Self::Database(error),
+            error => Self::LicenceConsent(error),
+        }
+    }
+}
+
+impl From<LicenceConsentError> for PublishRevisionError {
+    fn from(error: LicenceConsentError) -> Self {
+        match error {
+            LicenceConsentError::Database(error) => Self::Database(error),
+            error => Self::LicenceConsent(error),
+        }
+    }
+}
+
 impl From<PublishingAllowanceError> for CreateArticleError {
     fn from(error: PublishingAllowanceError) -> Self {
         match error {
@@ -120,6 +141,8 @@ pub enum PublishRevisionError {
     MediaNotReady(MediaId),
     #[error("the document references media that is not released for publication")]
     MediaNotReleased(MediaId),
+    #[error(transparent)]
+    LicenceConsent(LicenceConsentError),
     #[error(transparent)]
     Database(#[from] sqlx::Error),
 }
@@ -164,6 +187,7 @@ pub(crate) struct NewArticle<'a> {
     pub(crate) document: &'a Document,
     pub(crate) summary: &'a RevisionSummary,
     pub(crate) translation_source: Option<RevisionId>,
+    pub(crate) licence: Option<&'a LicenceReference>,
 }
 
 #[allow(clippy::too_many_arguments)]
@@ -176,6 +200,7 @@ pub async fn create_article(
     document: &Document,
     summary: &RevisionSummary,
     limits: &PublishingLimits,
+    licence: Option<&LicenceReference>,
 ) -> Result<PublishedRevision, CreateArticleError> {
     let mut transaction = db.begin().await?;
     let published = create_article_in_transaction(
@@ -188,6 +213,7 @@ pub async fn create_article(
             document,
             summary,
             translation_source: None,
+            licence,
         },
         limits,
     )
@@ -209,6 +235,7 @@ pub(crate) async fn create_article_in_transaction(
         document,
         summary,
         translation_source,
+        licence,
     } = article;
     if language == ContentLanguage::UNDETERMINED {
         return Err(CreateArticleError::LanguageRequired);
@@ -260,6 +287,14 @@ pub(crate) async fn create_article_in_transaction(
         },
     )
     .await?;
+    require_article_consent(
+        &mut *transaction,
+        author.as_uuid(),
+        article_id.as_uuid(),
+        revision_id.as_uuid(),
+        licence,
+    )
+    .await?;
     attach_revision_media(
         &mut *transaction,
         revision_id.as_uuid(),
@@ -283,6 +318,7 @@ pub(crate) async fn create_article_in_transaction(
     })
 }
 
+#[allow(clippy::too_many_arguments)]
 pub async fn publish_revision(
     db: &PgPool,
     article: &ArticleLookup,
@@ -291,6 +327,7 @@ pub async fn publish_revision(
     document: &Document,
     summary: &RevisionSummary,
     limits: &PublishingLimits,
+    licence: Option<&LicenceReference>,
 ) -> Result<PublishedRevision, PublishRevisionError> {
     let mut transaction = db.begin().await?;
     let published = publish_revision_in_transaction(
@@ -301,12 +338,14 @@ pub async fn publish_revision(
         document,
         summary,
         limits,
+        licence,
     )
     .await?;
     transaction.commit().await?;
     Ok(published)
 }
 
+#[allow(clippy::too_many_arguments)]
 pub(crate) async fn publish_revision_in_transaction(
     transaction: &mut PgConnection,
     article: &ArticleLookup,
@@ -315,6 +354,7 @@ pub(crate) async fn publish_revision_in_transaction(
     document: &Document,
     summary: &RevisionSummary,
     limits: &PublishingLimits,
+    licence: Option<&LicenceReference>,
 ) -> Result<PublishedRevision, PublishRevisionError> {
     let title = ArticleTitle::from_document(document)?;
     let encoded = repository::encode_document(document)?;
@@ -347,6 +387,14 @@ pub(crate) async fn publish_revision_in_transaction(
             translation_source: None,
             restored_from: None,
         },
+    )
+    .await?;
+    require_article_consent(
+        &mut *transaction,
+        author.as_uuid(),
+        article.as_uuid(),
+        revision_id.as_uuid(),
+        licence,
     )
     .await?;
     attach_revision_media(

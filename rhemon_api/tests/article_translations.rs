@@ -10,6 +10,7 @@ mod undetermined_articles;
 use std::{borrow::Cow, collections::HashMap};
 
 use migrations::{apply_all_migrations, apply_migrations_before};
+use rhemon_api::licences::LicenceReference;
 use rhemon_api::{
     accounts::IdentityId,
     articles::{
@@ -145,6 +146,7 @@ async fn create(pool: &PgPool, author: IdentityId, tag: &str, article_slug: &str
         &document(article_slug),
         &summary(),
         &publishing_limits(),
+        Some(&LicenceReference::current()),
     )
     .await
     .unwrap()
@@ -202,6 +204,7 @@ async fn translate(
         draft.metadata.version,
         &summary(),
         &publishing_limits(),
+        Some(&LicenceReference::current()),
     )
     .await
     .map(|published| published.article_id)
@@ -285,6 +288,7 @@ async fn run_random_operation(
                 &document("Revised"),
                 &summary(),
                 &publishing_limits(),
+                Some(&LicenceReference::current()),
             )
             .await
             {
@@ -539,6 +543,7 @@ async fn never_changes_the_source_or_the_history(pool: PgPool) {
         &document("Berlin"),
         &summary(),
         &publishing_limits(),
+        Some(&LicenceReference::current()),
     )
     .await
     .unwrap();

@@ -24,7 +24,7 @@ use super::{
 };
 use crate::{
     accounts::{
-        CsrfProtectedSession, CurrentSession, IdentityId, ProfileRevisionId,
+        CsrfProtectedSession, CurrentSession, IdentityId, ProfileDocument, ProfileRevisionId,
         respond_with_own_document,
     },
     articles::{
@@ -34,6 +34,7 @@ use crate::{
     },
     content_language::{ContentLanguage, parse_requested_language},
     error::ApiError,
+    licences::{LicenceReference, profile_consent_status},
     state::AppState,
 };
 
@@ -100,6 +101,7 @@ struct SaveDraftRequest {
 struct PublishDraftRequest {
     version: i64,
     summary: Option<String>,
+    licence: Option<LicenceReference>,
 }
 
 fn record_draft_write(state: &AppState, owner: IdentityId) -> Result<(), ApiError> {
@@ -362,14 +364,29 @@ async fn publish_draft_from_request(
     match kind {
         DraftKind::Article => {
             let summary = request.summary.unwrap_or_default();
-            publish_article_draft(&state, session.user_id, draft, version, &summary).await
+            publish_article_draft(
+                &state,
+                session.user_id,
+                draft,
+                version,
+                &summary,
+                request.licence.as_ref(),
+            )
+            .await
         }
         DraftKind::Profile if request.summary.is_some() => Err(ApiError::invalid_request(
             "invalid_summary",
             "a profile document is published without a summary",
         )),
         DraftKind::Profile => {
-            publish_own_profile_draft(&state, session.user_id, draft, version).await
+            publish_own_profile_draft(
+                &state,
+                session.user_id,
+                draft,
+                version,
+                request.licence.as_ref(),
+            )
+            .await
         }
     }
 }
@@ -379,22 +396,34 @@ async fn publish_own_profile_draft(
     owner: IdentityId,
     draft: DraftId,
     version: DraftVersion,
+    licence: Option<&LicenceReference>,
 ) -> Result<Response, ApiError> {
     if let Some((replayed, _read)) =
         read_profile_publication_replay(&state.db, &state.document_reads, owner, draft, version)
             .await?
     {
-        return Ok(respond_with_own_document(Some(&replayed)));
+        return respond_with_profile_consent(state, owner, &replayed).await;
     }
     record_draft_write(state, owner)?;
     let _document_write = state.articles.begin_document_write()?;
-    let published = publish_profile_draft(&state.db, owner, draft, version).await?;
+    let published = publish_profile_draft(&state.db, owner, draft, version, licence).await?;
     tracing::info!(
         draft_id = %draft.as_uuid(),
         revision_id = %published.revision_id.as_uuid(),
         "profile draft published"
     );
-    Ok(respond_with_own_document(Some(&published)))
+    respond_with_profile_consent(state, owner, &published).await
+}
+
+async fn respond_with_profile_consent(
+    state: &AppState,
+    owner: IdentityId,
+    document: &ProfileDocument,
+) -> Result<Response, ApiError> {
+    let licence_consent = profile_consent_status(&state.db, owner.as_uuid())
+        .await
+        .map_err(ApiError::internal)?;
+    Ok(respond_with_own_document(Some(document), &licence_consent))
 }
 
 async fn publish_article_draft(
@@ -403,6 +432,7 @@ async fn publish_article_draft(
     draft: DraftId,
     version: DraftVersion,
     summary: &str,
+    licence: Option<&LicenceReference>,
 ) -> Result<Response, ApiError> {
     let summary = RevisionSummary::parse(summary)
         .map_err(|error| ApiError::invalid_request("invalid_summary", error))?;
@@ -428,6 +458,7 @@ async fn publish_article_draft(
         version,
         &summary,
         &state.articles.limits,
+        licence,
     )
     .await?;
     tracing::info!(

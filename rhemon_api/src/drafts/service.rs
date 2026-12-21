@@ -24,6 +24,7 @@ use crate::{
     },
     content_language::ContentLanguage,
     document_reads::{DocumentReadPermit, DocumentReads},
+    licences::{ConsentStatus, LicenceReference, article_consent_status, profile_consent_status},
     media::{MediaId, MediaReferenceError, RetainedMedia, referenced_media, replace_draft_media},
 };
 
@@ -233,9 +234,10 @@ pub async fn create_draft(
     )
     .await?;
     let metadata = read_metadata(&mut transaction, owner, id).await?;
+    let licence_consent = find_draft_consent_status(&mut transaction, owner, &metadata).await?;
     transaction.commit().await?;
 
-    Ok(saved(metadata, validated))
+    Ok(saved(metadata, licence_consent, validated))
 }
 
 async fn prepare_target(
@@ -347,9 +349,10 @@ pub async fn save_draft(
     )
     .await?;
     let metadata = read_metadata(&mut transaction, owner, draft).await?;
+    let licence_consent = find_draft_consent_status(&mut transaction, owner, &metadata).await?;
     transaction.commit().await?;
 
-    Ok(saved(metadata, validated))
+    Ok(saved(metadata, licence_consent, validated))
 }
 
 pub async fn delete_draft(
@@ -395,8 +398,11 @@ pub async fn find_draft(
         draft,
         code: error.code(),
     })?;
+    let licence_consent =
+        find_draft_consent_status(&mut *db.acquire().await?, owner, &metadata).await?;
     Ok(Draft {
         metadata,
+        licence_consent,
         document: validated.document,
         diagnostics: validated.diagnostics,
         diagnostics_truncated: validated.diagnostics_truncated,
@@ -418,6 +424,7 @@ pub async fn publish_draft(
     expected: DraftVersion,
     summary: &RevisionSummary,
     limits: &PublishingLimits,
+    licence: Option<&LicenceReference>,
 ) -> Result<DraftPublication, PublishDraftError> {
     let mut transaction = db.begin().await?;
     let Some(locked) = repository::lock_draft(&mut transaction, owner, draft).await? else {
@@ -451,6 +458,7 @@ pub async fn publish_draft(
             &document,
             summary,
             limits,
+            licence,
         )
         .await
         .map_err(PublishDraftError::Publish)?,
@@ -470,6 +478,7 @@ pub async fn publish_draft(
                     document: &document,
                     summary,
                     translation_source: locked.translation_source_revision_id,
+                    licence,
                 },
                 limits,
             )
@@ -501,6 +510,7 @@ pub async fn publish_profile_draft(
     owner: IdentityId,
     draft: DraftId,
     expected: DraftVersion,
+    licence: Option<&LicenceReference>,
 ) -> Result<ProfileDocument, PublishDraftError> {
     let mut transaction = db.begin().await?;
     let Some(locked) = repository::lock_draft(&mut transaction, owner, draft).await? else {
@@ -535,6 +545,7 @@ pub async fn publish_profile_draft(
         locked.base_revision_id.map(ProfileRevisionId::from),
         draft_language(&locked),
         &document,
+        licence,
     )
     .await
     .map_err(PublishDraftError::PublishProfile)?;
@@ -794,9 +805,28 @@ fn exceeded_usage(
     })
 }
 
-fn saved(metadata: DraftMetadata, validated: ValidatedDocument) -> SavedDraft {
+async fn find_draft_consent_status(
+    connection: &mut PgConnection,
+    owner: IdentityId,
+    metadata: &DraftMetadata,
+) -> Result<ConsentStatus, sqlx::Error> {
+    match (metadata.kind, metadata.article_id) {
+        (DraftKind::Profile, _) => profile_consent_status(connection, owner.as_uuid()).await,
+        (DraftKind::Article, Some(article)) => {
+            article_consent_status(connection, owner.as_uuid(), article.as_uuid()).await
+        }
+        (DraftKind::Article, None) => Ok(ConsentStatus::missing()),
+    }
+}
+
+fn saved(
+    metadata: DraftMetadata,
+    licence_consent: ConsentStatus,
+    validated: ValidatedDocument,
+) -> SavedDraft {
     SavedDraft {
         metadata,
+        licence_consent,
         diagnostics: validated.diagnostics,
         diagnostics_truncated: validated.diagnostics_truncated,
     }

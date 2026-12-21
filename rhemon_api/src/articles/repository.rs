@@ -15,6 +15,7 @@ use super::{
 use crate::{
     accounts::IdentityId,
     content_language::{ContentLanguage, ContentLanguageFilter},
+    licences::{CURRENT_LICENCE_KEY, CURRENT_TERMS_VERSION, LicenceReference},
 };
 
 const AUTHOR_PUBLICATIONS_LOCK_NAMESPACE: i32 = 0x6172_7469;
@@ -56,6 +57,8 @@ pub(super) struct RevisionRow {
     created_at: String,
     restored_from_revision_id: Option<RevisionId>,
     restored_from_created_at: Option<String>,
+    licence_key: Option<String>,
+    licence_terms_version: Option<String>,
 }
 
 impl From<RevisionRow> for RevisionMetadata {
@@ -76,6 +79,7 @@ impl From<RevisionRow> for RevisionMetadata {
                     revision_id,
                     created_at,
                 }),
+            licence: LicenceReference::from_stored(row.licence_key, row.licence_terms_version),
         }
     }
 }
@@ -178,8 +182,9 @@ pub(super) async fn insert_revision(
     sqlx::query(
         "INSERT INTO article_revisions
              (id, article_id, parent_revision_id, author_identity_id, summary, schema_version,
-              document, translation_source_revision_id, restored_from_revision_id)
-         VALUES ($1, $2, $3, $4, $5, $6, $7::jsonb, $8, $9)",
+              document, translation_source_revision_id, restored_from_revision_id,
+              licence_key, licence_terms_version)
+         VALUES ($1, $2, $3, $4, $5, $6, $7::jsonb, $8, $9, $10, $11)",
     )
     .bind(revision.id)
     .bind(revision.article_id)
@@ -190,6 +195,8 @@ pub(super) async fn insert_revision(
     .bind(revision.document)
     .bind(revision.translation_source)
     .bind(revision.restored_from)
+    .bind(CURRENT_LICENCE_KEY)
+    .bind(CURRENT_TERMS_VERSION)
     .execute(connection)
     .await?;
     Ok(())
@@ -426,7 +433,9 @@ macro_rules! article_list_query {
                             'YYYY-MM-DD\"T\"HH24:MI:SS\"Z\"') AS created_at,
                     article_revisions.restored_from_revision_id,
                     to_char(restored.created_at AT TIME ZONE 'UTC',
-                            'YYYY-MM-DD\"T\"HH24:MI:SS\"Z\"') AS restored_from_created_at
+                            'YYYY-MM-DD\"T\"HH24:MI:SS\"Z\"') AS restored_from_created_at,
+                    article_revisions.licence_key,
+                    article_revisions.licence_terms_version
              FROM ",
             $articles,
             " JOIN article_revisions
@@ -560,6 +569,8 @@ pub(super) async fn find_article_revision(
                 article_revisions.restored_from_revision_id,
                 to_char(restored.created_at AT TIME ZONE 'UTC',
                         'YYYY-MM-DD\"T\"HH24:MI:SS\"Z\"') AS restored_from_created_at,
+                article_revisions.licence_key,
+                article_revisions.licence_terms_version,
                 article_revisions.document_bytes
          FROM articles
          JOIN article_revisions
@@ -622,7 +633,9 @@ pub(super) async fn list_revisions(
                         'YYYY-MM-DD\"T\"HH24:MI:SS\"Z\"') AS created_at,
                 article_revisions.restored_from_revision_id,
                 to_char(restored.created_at AT TIME ZONE 'UTC',
-                        'YYYY-MM-DD\"T\"HH24:MI:SS\"Z\"') AS restored_from_created_at
+                        'YYYY-MM-DD\"T\"HH24:MI:SS\"Z\"') AS restored_from_created_at,
+                article_revisions.licence_key,
+                article_revisions.licence_terms_version
          FROM article_revisions
          JOIN identities ON identities.id = article_revisions.author_identity_id
          LEFT JOIN article_revisions AS restored

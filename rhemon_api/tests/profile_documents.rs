@@ -163,6 +163,21 @@ impl ApiResponse {
     }
 }
 
+fn confirm_licence(path: &str, body: &Value) -> Value {
+    let publishes = path == "/api/v1/articles"
+        || path.ends_with("/revisions")
+        || path.ends_with("/restore")
+        || path.ends_with("/publish");
+    let mut body = body.clone();
+    if publishes && body.is_object() && body.get("licence").is_none() {
+        body["licence"] = json!({
+            "key": rhemon_api::licences::CURRENT_LICENCE_KEY,
+            "terms_version": rhemon_api::licences::CURRENT_TERMS_VERSION
+        });
+    }
+    body
+}
+
 struct TestApp {
     router: Router,
     pool: PgPool,
@@ -245,7 +260,7 @@ impl TestApp {
             .header(COOKIE, &session.cookie)
             .header(CSRF_HEADER, &session.csrf_token)
             .header(CONTENT_TYPE, "application/json")
-            .body(Body::from(body.to_string()))
+            .body(Body::from(confirm_licence(path, body).to_string()))
             .unwrap();
         self.send(request).await
     }
@@ -541,7 +556,17 @@ async fn publishes_a_private_draft_as_the_public_profile_document(pool: PgPool) 
         .read(OWN_DOCUMENT, Some(&jane))
         .await
         .expect(StatusCode::OK);
-    assert_eq!(none.body, json!({ "profile_document": null }));
+    assert_eq!(
+        none.body,
+        json!({
+            "profile_document": null,
+            "licence_consent": {
+                "required": true,
+                "licence": { "key": "CC-BY-SA-4.0", "terms_version": "1" },
+                "reason": "missing"
+            }
+        })
+    );
     assert!(none.is_not_stored());
 
     let created = app
@@ -580,6 +605,7 @@ async fn publishes_a_private_draft_as_the_public_profile_document(pool: PgPool) 
         .as_object_mut()
         .unwrap()
         .remove("visibility");
+    expected.as_object_mut().unwrap().remove("licence_consent");
     assert_eq!(public.body, expected);
     assert_eq!(public.headers[CACHE_CONTROL], "public, max-age=60");
     assert!(

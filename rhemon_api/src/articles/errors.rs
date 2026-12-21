@@ -91,6 +91,7 @@ impl From<CreateArticleError> for ApiError {
             CreateArticleError::TranslationExists { article } => {
                 reject_taken_language(&error, article)
             }
+            CreateArticleError::LicenceConsent(error) => error.into(),
             CreateArticleError::StoredDocument(error) => Self::internal(error),
             CreateArticleError::Database(error) => Self::internal(error),
         }
@@ -110,6 +111,7 @@ impl From<PublishRevisionError> for ApiError {
             PublishRevisionError::UnavailableMedia(id) => reject_unavailable_media(&error, id),
             PublishRevisionError::MediaNotReady(id) => reject_unready_media(&error, id),
             PublishRevisionError::MediaNotReleased(id) => reject_unreleased_media(&error, id),
+            PublishRevisionError::LicenceConsent(error) => error.into(),
             error => Self::internal(error),
         }
     }
@@ -176,6 +178,7 @@ impl From<RestoreRevisionError> for ApiError {
             RestoreRevisionError::UnavailableMedia(id) => reject_unavailable_media(&error, id),
             RestoreRevisionError::MediaNotReady(id) => reject_unready_media(&error, id),
             RestoreRevisionError::MediaNotReleased(id) => reject_unreleased_media(&error, id),
+            RestoreRevisionError::LicenceConsent(error) => error.into(),
             RestoreRevisionError::Database(error) => Self::internal(error),
         }
     }

@@ -8,6 +8,7 @@ use crate::{
     accounts::ProfileRevisionId,
     articles::{ArticleId, ArticleSlug, RevisionId, TextKind},
     content_language::ContentLanguage,
+    licences::ConsentStatus,
 };
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, Serialize, sqlx::Type)]
@@ -158,6 +159,7 @@ pub struct DraftMetadata {
 #[derive(Debug, Clone, PartialEq)]
 pub struct Draft {
     pub metadata: DraftMetadata,
+    pub licence_consent: ConsentStatus,
     pub document: Document,
     pub diagnostics: Vec<Diagnostic>,
     pub diagnostics_truncated: bool,
@@ -166,6 +168,7 @@ pub struct Draft {
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct SavedDraft {
     pub metadata: DraftMetadata,
+    pub licence_consent: ConsentStatus,
     pub diagnostics: Vec<Diagnostic>,
     pub diagnostics_truncated: bool,
 }

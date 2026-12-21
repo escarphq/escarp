@@ -24,6 +24,7 @@ use crate::{
     caching::respond_with_public_json,
     content_language::ContentLanguage,
     error::ApiError,
+    licences::{ConsentStatus, LicenceReference, profile_consent_status},
     state::AppState,
 };
 
@@ -56,6 +57,8 @@ async fn forbid_storing_responses(mut response: Response) -> Response {
 #[derive(Serialize)]
 struct ProfileDocumentResponse<'a> {
     profile_document: Option<ProfileDocumentBody<'a>>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    licence_consent: Option<&'a ConsentStatus>,
 }
 
 #[derive(Serialize)]
@@ -65,6 +68,7 @@ struct ProfileDocumentBody<'a> {
     language: ContentLanguage,
     #[serde(skip_serializing_if = "Option::is_none")]
     visibility: Option<ProfileDocumentVisibility>,
+    licence: Option<&'a LicenceReference>,
     document: &'a Document,
 }
 
@@ -75,6 +79,7 @@ impl<'a> ProfileDocumentBody<'a> {
             published_at: &document.published_at,
             language: document.language,
             visibility: None,
+            licence: document.licence.as_ref(),
             document: &document.document,
         }
     }
@@ -98,9 +103,13 @@ struct VisibilityRequest {
     visibility: ProfileDocumentVisibility,
 }
 
-pub(crate) fn respond_with_own_document(document: Option<&ProfileDocument>) -> Response {
+pub(crate) fn respond_with_own_document(
+    document: Option<&ProfileDocument>,
+    licence_consent: &ConsentStatus,
+) -> Response {
     private_json(ProfileDocumentResponse {
         profile_document: document.map(ProfileDocumentBody::own),
+        licence_consent: Some(licence_consent),
     })
 }
 
@@ -118,6 +127,7 @@ async fn show_public_document(
         &headers,
         &ProfileDocumentResponse {
             profile_document: Some(ProfileDocumentBody::public(&document)),
+            licence_consent: None,
         },
     )
 }
@@ -127,8 +137,12 @@ async fn show_own_document(
     CurrentSession(session): CurrentSession,
 ) -> Result<Response, ApiError> {
     let read = read_own_profile_document(&state.db, &state.document_reads, session.user_id).await?;
+    let licence_consent = profile_consent_status(&state.db, session.user_id.as_uuid())
+        .await
+        .map_err(ApiError::internal)?;
     Ok(respond_with_own_document(
         read.as_ref().map(|(document, _)| document),
+        &licence_consent,
     ))
 }
 

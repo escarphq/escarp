@@ -7,7 +7,7 @@ use super::{
     ArticleCursor, ArticleId, ArticlePage, ArticleRevision, ArticleSummary, RandomArticle,
     RestoredFrom, RevisionId, RevisionMetadata, RevisionPage, TextKind, TranslationSource,
 };
-use crate::{accounts::IdentityId, content_language::ContentLanguage};
+use crate::{accounts::IdentityId, content_language::ContentLanguage, licences::LicenceReference};
 
 #[derive(Serialize)]
 pub(super) struct AuthorResponse<'a> {
@@ -23,6 +23,7 @@ struct RevisionResponse<'a> {
     summary: &'a str,
     created_at: &'a str,
     restored_from: Option<RestoredFromResponse<'a>>,
+    licence: Option<&'a LicenceReference>,
 }
 
 #[derive(Serialize)]
@@ -55,6 +56,7 @@ impl<'a> From<&'a RevisionMetadata> for RevisionResponse<'a> {
                 .restored_from
                 .as_ref()
                 .map(RestoredFromResponse::from),
+            licence: revision.licence.as_ref(),
         }
     }
 }

@@ -13,6 +13,7 @@ use axum::{
     },
 };
 use http_body_util::BodyExt;
+use rhemon_api::licences::LicenceReference;
 use rhemon_api::{
     accounts::IdentityId,
     app::build_router,
@@ -148,6 +149,7 @@ async fn create(pool: &PgPool, author: IdentityId, article_slug: &str) -> Publis
         &document("Rhemon", "First version."),
         &summary("Create article"),
         &default_limits(),
+        Some(&LicenceReference::current()),
     )
     .await
     .unwrap()
@@ -167,6 +169,7 @@ async fn publish(
         &document("Rhemon", body),
         &summary("Edit"),
         &default_limits(),
+        Some(&LicenceReference::current()),
     )
     .await
 }
@@ -271,6 +274,7 @@ async fn rejects_taken_slugs(pool: PgPool) {
         &document("Another", "Text."),
         &summary(""),
         &default_limits(),
+        Some(&LicenceReference::current()),
     )
     .await;
 
@@ -333,6 +337,7 @@ async fn rejects_titles_that_are_too_long(pool: PgPool) {
         &document(&"a".repeat(301), "Text."),
         &summary(""),
         &default_limits(),
+        Some(&LicenceReference::current()),
     )
     .await;
 
@@ -356,6 +361,7 @@ async fn publishes_revisions_on_the_current_head(pool: PgPool) {
         &document("Rhemon encyclopedia", "Second version."),
         &summary("Rename"),
         &default_limits(),
+        Some(&LicenceReference::current()),
     )
     .await
     .unwrap();
@@ -474,6 +480,7 @@ async fn rejects_unknown_content_in_new_articles(pool: PgPool) {
         &document,
         &summary(""),
         &default_limits(),
+        Some(&LicenceReference::current()),
     )
     .await;
 
@@ -508,6 +515,7 @@ async fn accepts_unknown_content_only_when_unchanged_from_the_base(pool: PgPool)
         &unchanged,
         &summary("Edit text"),
         &default_limits(),
+        Some(&LicenceReference::current()),
     )
     .await
     .unwrap();
@@ -530,6 +538,7 @@ async fn accepts_unknown_content_only_when_unchanged_from_the_base(pool: PgPool)
             &document,
             &summary(""),
             &default_limits(),
+            Some(&LicenceReference::current()),
         )
         .await;
         let Err(PublishRevisionError::InvalidDocument(error)) = result else {
@@ -708,6 +717,7 @@ async fn lists_revisions_with_the_current_head_on_every_page(pool: PgPool) {
         &document("Rhemon Encyclopedia", "Renamed."),
         &summary("Rename"),
         &default_limits(),
+        Some(&LicenceReference::current()),
     )
     .await
     .unwrap();
@@ -790,6 +800,7 @@ async fn lists_articles_with_their_current_head_revision(pool: PgPool) {
         &document("Rhemon Encyclopedia", "Edited."),
         &summary("Rename"),
         &default_limits(),
+        Some(&LicenceReference::current()),
     )
     .await
     .unwrap();
@@ -932,7 +943,8 @@ async fn serves_articles_with_cache_headers(pool: PgPool) {
                 "author": { "id": author.as_uuid(), "username": "jane" },
                 "summary": "Create article",
                 "created_at": created_at,
-                "restored_from": null
+                "restored_from": null,
+                "licence": { "key": "CC-BY-SA-4.0", "terms_version": "1" }
             },
             "translation_source": null,
             "document": canonical(&document("Rhemon", "First version."))
@@ -1099,7 +1111,8 @@ async fn serves_article_lists(pool: PgPool) {
                     "author": { "id": author.as_uuid(), "username": "jane" },
                     "summary": "Create article",
                     "created_at": created_at,
-                    "restored_from": null
+                    "restored_from": null,
+                    "licence": { "key": "CC-BY-SA-4.0", "terms_version": "1" }
                 }
             }],
             "next_cursor": next_cursor
@@ -1294,6 +1307,7 @@ async fn create_limited(
         &document("Rhemon", "First version."),
         &summary(""),
         limits,
+        Some(&LicenceReference::current()),
     )
     .await
 }
@@ -1318,6 +1332,7 @@ async fn publish_limited(
         document,
         &summary(""),
         limits,
+        Some(&LicenceReference::current()),
     )
     .await
 }

@@ -19,6 +19,7 @@ use axum::{
 };
 use http_body_util::BodyExt;
 use migrations::{apply_all_migrations, apply_migrations_before};
+use rhemon_api::licences::LicenceReference;
 use rhemon_api::{
     accounts::IdentityId,
     app::build_router,
@@ -137,6 +138,7 @@ async fn try_create(
         &document("Rhemon"),
         &summary(),
         &publishing_limits(),
+        Some(&LicenceReference::current()),
     )
     .await
 }
@@ -509,6 +511,7 @@ async fn slug_changes_and_revisions_do_not_affect_each_other(pool: PgPool) {
         &document("Another title"),
         &summary(),
         &publishing_limits(),
+        Some(&LicenceReference::current()),
     )
     .await
     .unwrap();
@@ -753,6 +756,7 @@ async fn concurrent_publications_and_address_changes_keep_both_results(pool: PgP
         ("hauptstadt", "berlin"),
     ] {
         let (edited, text, limits) = (document(to), summary(), publishing_limits());
+        let licence = LicenceReference::current();
         let (published, renamed) = tokio::join!(
             publish_revision(
                 &pool,
@@ -761,7 +765,8 @@ async fn concurrent_publications_and_address_changes_keep_both_results(pool: PgP
                 jane,
                 &edited,
                 &text,
-                &limits
+                &limits,
+                Some(&licence)
             ),
             rename(&pool, article, "de", from, to, john),
         );

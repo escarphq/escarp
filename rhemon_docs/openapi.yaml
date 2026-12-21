@@ -1089,6 +1089,8 @@ paths:
                   $ref: "#/components/schemas/RevisionSummary"
                 document:
                   $ref: "#/components/schemas/Document"
+                licence:
+                  $ref: "#/components/schemas/LicenceReference"
       responses:
         "201":
           $ref: "#/components/responses/ArticlePublished"
@@ -1118,10 +1120,12 @@ paths:
         "409":
           description: >
             The slug is the current or an earlier slug of another article in
-            this language (`slug_taken`), or a figure references media of the
+            this language (`slug_taken`), a figure references media of the
             author that is still being processed (`media_not_ready`) or
             not released for publication (`media_not_released`), with the
-            media in `details.media_id`.
+            media in `details.media_id`, or the account has not confirmed the
+            current licence for this article (`licence_consent_required`,
+            see `LicenceConsentRequired`).
           content:
             application/json:
               schema:
@@ -1330,6 +1334,8 @@ paths:
                   $ref: "#/components/schemas/RevisionSummary"
                 document:
                   $ref: "#/components/schemas/Document"
+                licence:
+                  $ref: "#/components/schemas/LicenceReference"
       responses:
         "201":
           $ref: "#/components/responses/ArticlePublished"
@@ -1359,10 +1365,12 @@ paths:
           description: >
             The base revision is not the current revision
             (`revision_conflict`, with the current revision in
-            `details.head_revision_id`), or a figure references media of the
+            `details.head_revision_id`), a figure references media of the
             author that is still being processed (`media_not_ready`) or not
             released for publication (`media_not_released`), with the media
-            in `details.media_id`.
+            in `details.media_id`, or the account has not confirmed the
+            current licence for this article (`licence_consent_required`,
+            see `LicenceConsentRequired`).
           content:
             application/json:
               schema:
@@ -1454,6 +1462,8 @@ paths:
                   format: uuid
                 summary:
                   $ref: "#/components/schemas/RevisionSummary"
+                licence:
+                  $ref: "#/components/schemas/LicenceReference"
       responses:
         "201":
           $ref: "#/components/responses/ArticlePublished"
@@ -1477,9 +1487,11 @@ paths:
             `details.head_revision_id`), the restored revision is already the
             current revision (`revision_is_current`), the restored revision
             references removed media (`media_removed`, with all of it in
-            `details.media_ids`), or this server version cannot read or accept
+            `details.media_ids`), this server version cannot read or accept
             the stored revision (`unsupported_schema_version`,
-            `unsupported_document`).
+            `unsupported_document`), or the account has not confirmed the
+            current licence for this article (`licence_consent_required`,
+            see `LicenceConsentRequired`).
           content:
             application/json:
               schema:
@@ -1500,6 +1512,35 @@ paths:
                 $ref: "#/components/schemas/Error"
         "503":
           $ref: "#/components/responses/DocumentWritesBusy"
+  /api/v1/articles/{article}/licence-consent:
+    get:
+      operationId: getArticleLicenceConsent
+      summary: Get the licence confirmation status for an article
+      description: >
+        Returns whether the signed-in account must confirm the current licence
+        before its next publication in this article, as creating a revision,
+        publishing a draft or restoring a revision. The status is personal
+        and never part of the public article responses. Translations are
+        articles of their own and have their own status.
+      tags: [articles]
+      security:
+        - sessionCookie: []
+      parameters:
+        - $ref: "#/components/parameters/Article"
+      responses:
+        "200":
+          description: The status of the account for this article.
+          headers:
+            Cache-Control:
+              $ref: "#/components/headers/NoStore"
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/LicenceConsentStatus"
+        "401":
+          $ref: "#/components/responses/Unauthenticated"
+        "404":
+          $ref: "#/components/responses/NotFound"
   /api/v1/articles/{article}/language:
     put:
       operationId: changeArticleLanguage
@@ -2224,7 +2265,8 @@ paths:
       description: >
         Returns the drafts of the account, most recently changed first,
         without their documents. The list is bounded by the draft limit of the
-        account and therefore not paginated. Drafts are private: no account,
+        account and therefore not paginated. The list carries no licence
+        confirmation status; draft, save and create responses do. Drafts are private: no account,
         including administrators, can read the drafts of another account. Every
         draft response, including errors, is sent with
         `Cache-Control: no-store`.
@@ -2598,6 +2640,13 @@ paths:
         needed, and records the source in `translation_source`. If the group
         already has the language of the article, the draft stays unchanged
         (`translation_exists`).
+
+        Publication follows the licence rules of publishing directly: a draft
+        of a new article or a translation needs the confirmation of the
+        account, a draft of an existing article needs it for that article, and
+        a draft of a profile document needs the separate confirmation for
+        profile documents. A failed publication keeps the draft unchanged.
+        Repeating a successful publication needs no `licence`.
       tags: [drafts]
       security:
         - sessionCookie: []
@@ -2616,6 +2665,8 @@ paths:
                 summary:
                   description: Not allowed for profile documents.
                   $ref: "#/components/schemas/RevisionSummary"
+                licence:
+                  $ref: "#/components/schemas/LicenceReference"
       responses:
         "200":
           description: The profile document was published.
@@ -2626,10 +2677,12 @@ paths:
             application/json:
               schema:
                 type: object
-                required: [profile_document]
+                required: [profile_document, licence_consent]
                 properties:
                   profile_document:
                     $ref: "#/components/schemas/OwnProfileDocument"
+                  licence_consent:
+                    $ref: "#/components/schemas/LicenceConsentStatus"
         "201":
           $ref: "#/components/responses/ArticlePublished"
         "400":
@@ -2664,7 +2717,10 @@ paths:
             (`media_not_released`), or the translation group of the source
             article already has the language of the new article
             (`translation_exists`, with the identifier of that article in
-            `details.article_id`).
+            `details.article_id`), or the account has not confirmed the
+            current licence for the article, a translation or its profile
+            document (`licence_consent_required`, see
+            `LicenceConsentRequired`).
           content:
             application/json:
               schema:
@@ -2800,12 +2856,14 @@ paths:
             application/json:
               schema:
                 type: object
-                required: [profile_document]
+                required: [profile_document, licence_consent]
                 properties:
                   profile_document:
                     oneOf:
                       - $ref: "#/components/schemas/OwnProfileDocument"
                       - type: "null"
+                  licence_consent:
+                    $ref: "#/components/schemas/LicenceConsentStatus"
         "401":
           $ref: "#/components/responses/Unauthenticated"
     delete:
@@ -4953,7 +5011,7 @@ components:
           format: date-time
     Revision:
       type: object
-      required: [id, parent_id, author, summary, created_at, restored_from]
+      required: [id, parent_id, author, summary, created_at, restored_from, licence]
       properties:
         id:
           type: string
@@ -4990,6 +5048,56 @@ components:
               type: string
               format: date-time
               description: The creation time of the restored revision.
+        licence:
+          description: >
+            The licence under which this revision was published, or `null` for
+            revisions that were published before licence confirmations existed.
+          oneOf:
+            - $ref: "#/components/schemas/LicenceReference"
+            - type: "null"
+    LicenceReference:
+      type: object
+      description: >
+        A licence and the version of its terms. The current values are
+        returned as `licence` in `LicenceConsentStatus`.
+      required: [key, terms_version]
+      properties:
+        key:
+          type: string
+          example: CC-BY-SA-4.0
+        terms_version:
+          type: string
+          example: "1"
+    LicenceConsentStatus:
+      type: object
+      description: >
+        Whether the signed-in account must confirm the current licence before
+        its next publication. `reason` is `null` exactly if `required` is
+        false. `terms_changed` means the account confirmed another licence or
+        another version of the terms before.
+      required: [required, licence, reason]
+      properties:
+        required:
+          type: boolean
+        licence:
+          $ref: "#/components/schemas/LicenceReference"
+        reason:
+          type: [string, "null"]
+          enum: [missing, terms_changed, null]
+    LicenceConsentRequired:
+      description: >
+        The error `licence_consent_required` (409). `details.licence` is the
+        current licence and `details.reason` is `missing` or `terms_changed`.
+        It is returned if the account has no confirmation of the current
+        licence for the article (or for its profile document) and the request
+        carries no `licence`, or if the request carries a `licence` other than
+        the current one. A request with the current `licence` records the
+        confirmation in the same transaction as the publication; nothing is
+        recorded if the publication fails. Confirmations are per account and
+        article, are never shared between co-authors and are not recorded for
+        drafts.
+      allOf:
+        - $ref: "#/components/schemas/Error"
     Document:
       type: object
       description: >
@@ -6016,12 +6124,20 @@ components:
       enum: [public, private]
     ProfileDocument:
       type: object
-      required: [revision_id, published_at, language, document]
+      required: [revision_id, published_at, language, licence, document]
       properties:
         revision_id:
           type: string
           format: uuid
           description: Changes with every publication. Earlier versions are not kept.
+        licence:
+          description: >
+            The licence of the profile document, or `null` for documents
+            published before licence confirmations existed. It covers only the
+            document, not the display name or the biography.
+          oneOf:
+            - $ref: "#/components/schemas/LicenceReference"
+            - type: "null"
         published_at:
           type: string
           format: date-time
@@ -6142,18 +6258,22 @@ components:
     SavedDraft:
       allOf:
         - type: object
-          required: [draft]
+          required: [draft, licence_consent]
           properties:
             draft:
               $ref: "#/components/schemas/DraftMetadata"
+            licence_consent:
+              $ref: "#/components/schemas/LicenceConsentStatus"
         - $ref: "#/components/schemas/Diagnostics"
     Draft:
       allOf:
         - type: object
-          required: [draft, document]
+          required: [draft, licence_consent, document]
           properties:
             draft:
               $ref: "#/components/schemas/DraftMetadata"
+            licence_consent:
+              $ref: "#/components/schemas/LicenceConsentStatus"
             document:
               $ref: "#/components/schemas/Document"
         - $ref: "#/components/schemas/Diagnostics"
@@ -6177,11 +6297,17 @@ components:
                 document errors, `media_id` for media references,
                 `current_language` for `language_conflict`, `current_slug` for
                 `slug_conflict` or
-                `current_version` for `draft_conflict` and `profile_conflict`.
+                `current_version` for `draft_conflict` and `profile_conflict`, or
+                `licence` and `reason` for `licence_consent_required`.
               properties:
                 head_revision_id:
                   type: string
                   format: uuid
+                licence:
+                  $ref: "#/components/schemas/LicenceReference"
+                reason:
+                  type: string
+                  enum: [missing, terms_changed]
                 location:
                   type: string
                   format: uuid

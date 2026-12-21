@@ -24,7 +24,7 @@ use super::{
     check_restore_allowance, check_restore_preconditions, create_article,
     errors::{reject_document, reject_request_body},
     find_article, find_random_article, find_revision, language_address_history, languages,
-    list_articles, list_revisions, publish_revision,
+    licence_consents, list_articles, list_revisions, publish_revision,
     responses::{
         ArticleListResponse, ArticleResponse, RandomArticleResponse, RevisionListResponse,
     },
@@ -38,6 +38,7 @@ use crate::{
     caching::{respond_with_public_json, respond_with_revalidated_json},
     content_language::{ContentLanguage, parse_language_filter, parse_requested_language},
     error::ApiError,
+    licences::LicenceReference,
     request_bodies::ReceivedBody,
     state::AppState,
 };
@@ -68,6 +69,7 @@ pub(crate) fn routes() -> Router<AppState> {
         .merge(addresses::routes())
         .merge(language_address_history::routes())
         .merge(languages::routes())
+        .merge(licence_consents::routes())
         .merge(search::routes())
         .merge(text_kinds::routes())
         .merge(translations::routes())
@@ -101,6 +103,7 @@ struct CreateArticleRequest {
     #[serde(default)]
     summary: String,
     document: Value,
+    licence: Option<LicenceReference>,
 }
 
 #[derive(Deserialize)]
@@ -111,6 +114,7 @@ struct PublishRevisionRequest {
     #[serde(default)]
     summary: String,
     document: Value,
+    licence: Option<LicenceReference>,
 }
 
 #[derive(Deserialize)]
@@ -119,6 +123,7 @@ struct RestoreRevisionRequest {
     base_revision_id: Uuid,
     #[serde(default)]
     summary: String,
+    licence: Option<LicenceReference>,
 }
 
 fn deserialize_present<'de, D: Deserializer<'de>>(
@@ -315,6 +320,7 @@ async fn create_article_from_request(
         &document,
         &summary,
         &state.articles.limits,
+        request.licence.as_ref(),
     )
     .await?;
     drop(document);
@@ -362,6 +368,7 @@ async fn publish_article_revision(
         &document,
         &summary,
         &state.articles.limits,
+        request.licence.as_ref(),
     )
     .await?;
     drop(document);
@@ -408,6 +415,7 @@ async fn restore_article_revision(
         session.user_id,
         &summary,
         &state.articles.limits,
+        request.licence.as_ref(),
     )
     .await?;
     tracing::info!(

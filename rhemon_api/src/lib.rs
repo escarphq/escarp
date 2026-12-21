@@ -13,6 +13,7 @@ pub mod document_reads;
 pub mod drafts;
 mod error;
 mod health;
+pub mod licences;
 pub mod mail;
 pub mod media;
 mod pagination;

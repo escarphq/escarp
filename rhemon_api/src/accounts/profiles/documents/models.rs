@@ -4,7 +4,7 @@ use rhemon_core::document::Document;
 use serde::{Deserialize, Serialize};
 use uuid::Uuid;
 
-use crate::content_language::ContentLanguage;
+use crate::{content_language::ContentLanguage, licences::LicenceReference};
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, sqlx::Type)]
 #[serde(transparent)]
@@ -41,5 +41,6 @@ pub struct ProfileDocument {
     pub published_at: String,
     pub language: ContentLanguage,
     pub visibility: ProfileDocumentVisibility,
+    pub licence: Option<LicenceReference>,
     pub document: Document,
 }

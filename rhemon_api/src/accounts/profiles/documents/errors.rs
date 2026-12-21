@@ -37,6 +37,7 @@ impl From<PublishProfileDocumentError> for ApiError {
             PublishProfileDocumentError::Conflict { head } => reject_stale_revision(&error, head),
             PublishProfileDocumentError::InvalidDocument(error) => reject_document(&error),
             PublishProfileDocumentError::Media(error) => reject_media_reference(error),
+            PublishProfileDocumentError::LicenceConsent(error) => error.into(),
             error => Self::internal(error),
         }
     }

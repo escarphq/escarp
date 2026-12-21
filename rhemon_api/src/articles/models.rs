@@ -9,6 +9,7 @@ use uuid::Uuid;
 use super::{ArticleSlug, ArticleTitle, TextKind};
 use crate::accounts::IdentityId;
 use crate::content_language::ContentLanguage;
+use crate::licences::LicenceReference;
 use crate::pagination::TimestampCursor;
 pub use crate::pagination::{PageSize, PageSizeError};
 
@@ -109,6 +110,7 @@ pub struct RevisionMetadata {
     pub summary: String,
     pub created_at: String,
     pub restored_from: Option<RestoredFrom>,
+    pub licence: Option<LicenceReference>,
 }
 
 #[derive(Debug, Clone, PartialEq, Eq)]

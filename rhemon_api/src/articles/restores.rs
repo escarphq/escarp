@@ -14,6 +14,7 @@ use super::{
 };
 use crate::{
     accounts::IdentityId,
+    licences::{LicenceConsentError, LicenceReference, require_article_consent},
     media::{
         MediaId, MediaReferenceError, RestoredMediaError, attach_restored_revision_media,
         find_removed_revision_media, referenced_media,
@@ -54,7 +55,18 @@ pub enum RestoreRevisionError {
     #[error("the revision references media that is not released for publication")]
     MediaNotReleased(MediaId),
     #[error(transparent)]
+    LicenceConsent(LicenceConsentError),
+    #[error(transparent)]
     Database(#[from] sqlx::Error),
+}
+
+impl From<LicenceConsentError> for RestoreRevisionError {
+    fn from(error: LicenceConsentError) -> Self {
+        match error {
+            LicenceConsentError::Database(error) => Self::Database(error),
+            error => Self::LicenceConsent(error),
+        }
+    }
 }
 
 impl From<PublishingAllowanceError> for RestoreRevisionError {
@@ -141,6 +153,7 @@ fn ensure_restorable_head(
     Ok(())
 }
 
+#[allow(clippy::too_many_arguments)]
 pub async fn restore_revision(
     db: &PgPool,
     article: &ArticleLookup,
@@ -149,6 +162,7 @@ pub async fn restore_revision(
     author: IdentityId,
     summary: &RevisionSummary,
     limits: &PublishingLimits,
+    licence: Option<&LicenceReference>,
 ) -> Result<PublishedRevision, RestoreRevisionError> {
     let stored = repository::find_restorable_document(&mut *db.acquire().await?, article, revision)
         .await?
@@ -185,6 +199,14 @@ pub async fn restore_revision(
             translation_source: None,
             restored_from: Some(revision),
         },
+    )
+    .await?;
+    require_article_consent(
+        &mut transaction,
+        author.as_uuid(),
+        article_id.as_uuid(),
+        new_revision.as_uuid(),
+        licence,
     )
     .await?;
     attach_restored_revision_media(

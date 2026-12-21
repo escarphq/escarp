@@ -12,6 +12,7 @@ use crate::{
     accounts::{IdentityId, Username, profiles::repository::lock_profile},
     content_language::ContentLanguage,
     document_reads::{DocumentReadPermit, DocumentReads, DocumentReadsBusy},
+    licences::{LicenceConsentError, LicenceReference, require_profile_consent},
     media::{
         MediaId, MediaReferenceError, find_profile_document_media, lock_media,
         publish_profile_document_media, referenced_media, unpublish_unused_media,
@@ -54,6 +55,8 @@ pub enum PublishProfileDocumentError {
     #[error(transparent)]
     Media(MediaReferenceError),
     #[error(transparent)]
+    LicenceConsent(LicenceConsentError),
+    #[error(transparent)]
     Database(#[from] sqlx::Error),
 }
 
@@ -74,6 +77,15 @@ impl From<MediaReferenceError> for PublishProfileDocumentError {
         match error {
             MediaReferenceError::Database(error) => Self::Database(error),
             error => Self::Media(error),
+        }
+    }
+}
+
+impl From<LicenceConsentError> for PublishProfileDocumentError {
+    fn from(error: LicenceConsentError) -> Self {
+        match error {
+            LicenceConsentError::Database(error) => Self::Database(error),
+            error => Self::LicenceConsent(error),
         }
     }
 }
@@ -163,6 +175,7 @@ pub(crate) async fn publish_profile_document_in_transaction(
     base: Option<ProfileRevisionId>,
     language: ContentLanguage,
     document: &Document,
+    licence: Option<&LicenceReference>,
 ) -> Result<ProfileRevisionId, PublishProfileDocumentError> {
     lock_profile(&mut *transaction, identity)
         .await?
@@ -176,6 +189,7 @@ pub(crate) async fn publish_profile_document_in_transaction(
         });
     }
     check_document_against_current(&mut *transaction, identity, document).await?;
+    require_profile_consent(&mut *transaction, identity.as_uuid(), licence).await?;
 
     let revision = ProfileRevisionId::generate();
     repository::replace_document(&mut *transaction, identity, revision, language, document).await?;
@@ -277,6 +291,7 @@ fn parse_document(row: ProfileDocumentRow) -> Result<ProfileDocument, StoredProf
         published_at: row.published_at,
         language: ContentLanguage::from_stored(&row.language),
         visibility: row.visibility,
+        licence: LicenceReference::from_stored(row.licence_key, row.licence_terms_version),
         document: parse_stored_document(row.revision_id, row.document)?,
     })
 }

@@ -96,6 +96,21 @@ impl ApiResponse {
     }
 }
 
+fn confirm_licence(path: &str, body: &Value) -> Value {
+    let publishes = path == "/api/v1/articles"
+        || path.ends_with("/revisions")
+        || path.ends_with("/restore")
+        || path.ends_with("/publish");
+    let mut body = body.clone();
+    if publishes && body.is_object() && body.get("licence").is_none() {
+        body["licence"] = json!({
+            "key": rhemon_api::licences::CURRENT_LICENCE_KEY,
+            "terms_version": rhemon_api::licences::CURRENT_TERMS_VERSION
+        });
+    }
+    body
+}
+
 struct TestApp {
     router: Router,
     pool: PgPool,
@@ -171,7 +186,7 @@ impl TestApp {
             path,
             Some(session),
             Some(&session.csrf_token),
-            Some(body.to_string()),
+            Some(confirm_licence(path, body).to_string()),
         )
         .await
     }

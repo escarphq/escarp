@@ -5,6 +5,7 @@ mod errors;
 mod handlers;
 mod language_address_history;
 mod languages;
+mod licence_consents;
 mod limits;
 mod models;
 mod repository;
