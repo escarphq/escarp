@@ -9,6 +9,7 @@ import {
 	PARENT_ID,
 	REVISION_ID
 } from '#lib/testing/changes.ts';
+import { readRenderedText } from '#lib/testing/rendered-text.ts';
 import type { Change } from './api.ts';
 import ChangeEntry from './ChangeEntry.svelte';
 import ChangeLog from './ChangeLog.svelte';
@@ -19,14 +20,6 @@ function renderEntry(change: Change, showsActor = true): string {
 	return render(ChangeEntry, { props: { change, showsActor } }).body;
 }
 
-function readText(body: string): string {
-	return body
-		.replaceAll(/<!--.*?-->/g, '')
-		.replaceAll(/<[^>]+>/g, ' ')
-		.replaceAll(/\s+/g, ' ')
-		.trim();
-}
-
 describe('ChangeEntry', () => {
 	it('shows time, title, change type, user and summary of an edit', () => {
 		const html = renderEntry(createChange());
@@ -34,9 +27,9 @@ describe('ChangeEntry', () => {
 		expect(html).toMatch(/<time [^>]*datetime="2026-12-18T14:32:00Z"[^>]*>\s*14:32\s*<\/time>/);
 		expect(html).toMatch(/<a [^>]*href="\/articles\/en\/granite"[^>]*>\s*Granite\s*<\/a>/);
 		expect(html).toMatch(/<a href="[^"]*\/@ada"[^>]*>ada<\/a>/);
-		expect(readText(html)).toContain('Edited');
-		expect(readText(html)).toContain('by ada');
-		expect(readText(html)).toContain('Add the melting point');
+		expect(readRenderedText(html, ' ')).toContain('Edited');
+		expect(readRenderedText(html, ' ')).toContain('by ada');
+		expect(readRenderedText(html, ' ')).toContain('Add the melting point');
 	});
 
 	it('links the revision and the comparison with its parent', () => {
@@ -44,8 +37,8 @@ describe('ChangeEntry', () => {
 
 		expect(html).toContain(`href="/articles/en/granite/revisions/${REVISION_ID}"`);
 		expect(html).toContain(`href="/articles/en/granite/compare?to=${REVISION_ID}"`);
-		expect(readText(html)).toContain('Revision of Granite');
-		expect(readText(html)).toContain('Compare of Granite');
+		expect(readRenderedText(html, ' ')).toContain('Revision of Granite');
+		expect(readRenderedText(html, ' ')).toContain('Compare of Granite');
 	});
 
 	it('offers no comparison for a revision without a parent', () => {
@@ -58,13 +51,13 @@ describe('ChangeEntry', () => {
 
 		expect(html).toContain('/revisions/');
 		expect(html).not.toContain('/compare');
-		expect(readText(html)).toContain('Created');
+		expect(readRenderedText(html, ' ')).toContain('Created');
 	});
 
 	it('shows neutral text without an actor', () => {
 		const html = renderEntry(createChange({ actor: null }));
 
-		expect(readText(html)).toContain('by an unknown account');
+		expect(readRenderedText(html, ' ')).toContain('by an unknown account');
 		expect(html).not.toContain('/@');
 	});
 
@@ -72,7 +65,7 @@ describe('ChangeEntry', () => {
 		const html = renderEntry(createChange(), false);
 
 		expect(html).not.toContain('/@ada');
-		expect(readText(html)).not.toContain('by ');
+		expect(readRenderedText(html, ' ')).not.toContain('by ');
 	});
 
 	it('shows a redacted title and summary with neutral text', () => {
@@ -83,8 +76,8 @@ describe('ChangeEntry', () => {
 			})
 		);
 
-		expect(readText(html)).toContain('Untitled article');
-		expect(readText(html)).toContain('Summary removed');
+		expect(readRenderedText(html, ' ')).toContain('Untitled article');
+		expect(readRenderedText(html, ' ')).toContain('Summary removed');
 		expect(html).not.toMatch(/<a [^>]*lang="en"[^>]*>\s*Untitled/);
 	});
 
@@ -123,11 +116,11 @@ describe('ChangeEntry', () => {
 		);
 
 		expect(restored).toContain(`href="/articles/en/granite/revisions/${PARENT_ID}"`);
-		expect(readText(restored)).toContain('Restored from an earlier revision');
+		expect(readRenderedText(restored)).toContain('Restored from an earlier revision');
 		expect(reverted).toContain(`href="/articles/en/granite/revisions/${PARENT_ID}"`);
-		expect(readText(reverted)).toContain('Undid an earlier revision');
+		expect(readRenderedText(reverted)).toContain('Undid an earlier revision');
 		expect(translated).toContain(`href="/articles/${ARTICLE_ID}/revisions/${PARENT_ID}"`);
-		expect(readText(translated)).toContain('Translated from another article');
+		expect(readRenderedText(translated)).toContain('Translated from another article');
 	});
 
 	it('shows previous and new language and address like the address history', () => {
@@ -147,11 +140,11 @@ describe('ChangeEntry', () => {
 			})
 		);
 
-		expect(readText(html)).toContain('Language changed from English to German');
-		expect(readText(html)).toContain(
+		expect(readRenderedText(html, ' ')).toContain('Language changed from English to German');
+		expect(readRenderedText(html, ' ')).toContain(
 			'Address changed from /articles/en/granite to /articles/de/granit'
 		);
-		expect(readText(html)).toContain('Reason: Wrong language');
+		expect(readRenderedText(html, ' ')).toContain('Reason: Wrong language');
 		expect(html).not.toContain('/revisions/');
 	});
 
@@ -172,8 +165,8 @@ describe('ChangeEntry', () => {
 			})
 		);
 
-		expect(readText(html)).toContain('a removed address');
-		expect(readText(html)).toContain('Reason removed');
+		expect(readRenderedText(html, ' ')).toContain('a removed address');
+		expect(readRenderedText(html, ' ')).toContain('Reason removed');
 	});
 
 	it('shows previous and new text kind', () => {
@@ -185,7 +178,7 @@ describe('ChangeEntry', () => {
 			})
 		);
 
-		expect(readText(html)).toContain('Text type changed from Article to Essay');
+		expect(readRenderedText(html, ' ')).toContain('Text type changed from Article to Essay');
 	});
 
 	it.each([
@@ -203,7 +196,7 @@ describe('ChangeEntry', () => {
 			})
 		);
 
-		expect(readText(html)).toContain(text);
+		expect(readRenderedText(html, ' ')).toContain(text);
 		expect(html).toContain('href="/articles/de/granit"');
 	});
 
@@ -216,15 +209,15 @@ describe('ChangeEntry', () => {
 			})
 		);
 
-		expect(readText(html)).toContain('Removed from the language versions');
+		expect(readRenderedText(html, ' ')).toContain('Removed from the language versions');
 	});
 
 	it('shows an unknown kind neutrally with article and user', () => {
 		const html = renderEntry(createChange({ kind: 'protected', revision: null, details: null }));
 
-		expect(readText(html)).toContain('Other change');
-		expect(readText(html)).toContain('Granite');
-		expect(readText(html)).toContain('by ada');
+		expect(readRenderedText(html, ' ')).toContain('Other change');
+		expect(readRenderedText(html, ' ')).toContain('Granite');
+		expect(readRenderedText(html, ' ')).toContain('by ada');
 		expect(html).not.toContain('/revisions/');
 	});
 });
@@ -241,7 +234,7 @@ describe('ChangeLog', () => {
 		});
 
 		const headings = [...body.matchAll(/<h2[^>]*>[\s\S]*?<\/h2>/g)].map(([heading]) =>
-			readText(heading)
+			readRenderedText(heading)
 		);
 		expect(headings).toEqual(['December 18, 2026', 'December 17, 2026']);
 		expect(body.match(/<li[ >]/g)).toHaveLength(2);

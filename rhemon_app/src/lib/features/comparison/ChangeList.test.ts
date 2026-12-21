@@ -9,6 +9,7 @@ import {
 	createSourceChangeBody,
 	createTextFragment
 } from '#lib/testing/comparison-fixtures.ts';
+import { readRenderedText } from '#lib/testing/rendered-text.ts';
 import { readComparison } from './api.ts';
 import ChangeList from './ChangeList.svelte';
 
@@ -20,20 +21,13 @@ function renderChanges(changes: unknown[], language = 'en'): string {
 	return render(ChangeList, { props: { changes: comparison.changes, language, media: {} } }).body;
 }
 
-function toText(html: string): string {
-	return html
-		.replaceAll(/<!--.*?-->/gs, '')
-		.replaceAll(/<[^>]+>/g, '')
-		.replaceAll(/\s+/g, ' ');
-}
-
 describe('ChangeList', () => {
 	it('marks added and removed words for sight and for screen readers', () => {
 		const html = renderChanges([createChangeBody()], 'ar');
 
 		expect(html).toMatch(/<del[^>]*>/);
 		expect(html).toMatch(/<ins[^>]*>/);
-		expect(toText(html)).toContain('Granite is [removed:soft][added:hard].');
+		expect(readRenderedText(html)).toContain('Granite is [removed:soft][added:hard].');
 		expect(html).toContain('lang="ar" dir="rtl"');
 	});
 
@@ -67,7 +61,7 @@ describe('ChangeList', () => {
 	});
 
 	it('shows redacted content only as a placeholder', () => {
-		const text = toText(
+		const text = readRenderedText(
 			renderChanges([
 				createChangeBody({ text: [{ operation: 'equal', kind: 'redaction' }] }),
 				createChangeBody({
@@ -102,7 +96,7 @@ describe('ChangeList', () => {
 	});
 
 	it('says so when a text was not compared and offers both versions', () => {
-		const text = toText(renderChanges([createChangeBody({ text: null })]));
+		const text = readRenderedText(renderChanges([createChangeBody({ text: null })]));
 
 		expect(text).toContain('could not be compared word by word');
 		expect(text).toContain('Granite is soft.');
@@ -111,7 +105,7 @@ describe('ChangeList', () => {
 
 	it('names a change whose content is too large for the response', () => {
 		const omitted = { before: null, after: null, text: null, truncated: true };
-		const text = toText(
+		const text = readRenderedText(
 			renderChanges([createChangeBody(omitted), createSourceChangeBody(omitted)])
 		);
 
@@ -121,7 +115,7 @@ describe('ChangeList', () => {
 
 	it('names a cited source that the comparison knows', () => {
 		const citation = { operation: 'insert', kind: 'citation', sources: ['atlas'], locator: 'p. 4' };
-		const text = toText(
+		const text = readRenderedText(
 			renderChanges([createChangeBody({ text: [citation] }), createSourceChangeBody()])
 		);
 
@@ -134,7 +128,7 @@ describe('ChangeList', () => {
 			createLayoutChangeBody('node:b:presentation')
 		]);
 
-		const text = toText(html);
+		const text = readRenderedText(html);
 		expect(text).toContain('The text, images and sources are the same in both versions.');
 		expect(text).toContain('They cannot be compared in detail here.');
 		expect(text).toContain('Show 2 changes');
