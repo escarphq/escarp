@@ -362,9 +362,8 @@
 				placing: interaction.placer !== undefined || drawing.tool !== undefined || connecting.active
 			}
 		]}
-		style:--dot-spacing="{dotSpacing}px"
-		style:--dot-x="{editor.viewport.x}px"
-		style:--dot-y="{editor.viewport.y}px"
+		style:background-position="{editor.viewport.x}px {editor.viewport.y}px"
+		style:background-size="{dotSpacing}px {dotSpacing}px"
 		role="application"
 		tabindex="0"
 		aria-label={m.studio_canvas_label()}
@@ -495,8 +494,6 @@
 			var(--studio-workspace-dot) 1px,
 			transparent 1.25px
 		);
-		background-position: var(--dot-x) var(--dot-y);
-		background-size: var(--dot-spacing) var(--dot-spacing);
 	}
 
 	.grab {
