@@ -20,8 +20,8 @@ By default:
 - All ports are bound to `127.0.0.1`, and Caddy serves plain HTTP by default.
 - OpenSearch runs without authentication or TLS. It publishes no port and is
   only reachable from the API over an internal network; keep it that way.
-- `.env.example` sets weak example passwords for the database administrator
-  `rhemon` and the API's database role `rhemon_api`.
+- `.env.example` sets weak example passwords for the database administrator and
+  the API's database role.
 - Uploaded media is stored in a local Docker volume.
 - Email is disabled, so new accounts cannot be verified.
 
@@ -78,32 +78,34 @@ transport is configured, see
 the native setup in [CONTRIBUTING.md](CONTRIBUTING.md#development-setup), which
 writes emails to a directory.
 
-The Compose file reads these variables from the environment or a `.env` file
-next to it. All of them except `RUST_LOG` are required: without one of them,
-every Compose command stops before it creates or starts anything.
+The Compose file reads its settings from the environment or a `.env` file next
+to it. `.env.example` contains the ones to look at first:
 
 | Variable                   | `.env.example` | Purpose                                 |
 | -------------------------- | -------------- | --------------------------------------- |
 | `COMPOSE_PROJECT_NAME`     | `rhemon`       | Prefix of containers and volumes        |
-| `POSTGRES_USER`            | `rhemon`       | Database administrator                  |
-| `POSTGRES_PASSWORD`        | `rhemon`       | Password of the administrator           |
-| `POSTGRES_DB`              | `rhemon`       | Database name                           |
-| `RHEMON_DATABASE_USER`     | `rhemon_api`   | Database role of the API                |
-| `RHEMON_DATABASE_PASSWORD` | `rhemon_api`   | Password of that role                   |
+| `POSTGRES_PASSWORD`        | `rhemon`       | Password of the database administrator  |
+| `RHEMON_DATABASE_PASSWORD` | `rhemon_api`   | Password of the API's database role     |
 | `RHEMON_APP_PORT`          | `3000`         | Port of the web application on the host |
-| `RHEMON_POSTGRES_PORT`     | `5432`         | Port of PostgreSQL on the host          |
-| `RHEMON_OPENSEARCH_HEAP`   | `512m`         | Java heap of OpenSearch                 |
-| `RUST_LOG`                 | `info`         | Log filter of the API                   |
+| `RHEMON_STUDIO_ENABLED`    | `false`        | See [Studio](#studio)                   |
+
+The first three are required: without one of them, every Compose command stops
+before it creates or starts anything. The passwords are examples for your own
+computer; replace them before others can reach the installation.
+
+These have defaults and only need a line in `.env` if you want another value:
+
+| Variable                 | Default      | Purpose                        |
+| ------------------------ | ------------ | ------------------------------ |
+| `POSTGRES_USER`          | `rhemon`     | Database administrator         |
+| `POSTGRES_DB`            | `rhemon`     | Database name                  |
+| `RHEMON_DATABASE_USER`   | `rhemon_api` | Database role of the API       |
+| `RHEMON_POSTGRES_PORT`   | `5432`       | Port of PostgreSQL on the host |
+| `RHEMON_OPENSEARCH_HEAP` | `512m`       | Java heap of OpenSearch        |
+| `RUST_LOG`               | `info`       | Log filter of the API          |
 
 The optional addresses of [legal pages](#legal-pages) and the settings for
-[reports](#reports) are also read from `.env`. The other values in
-`.env.example`, starting with `DATABASE_URL`, only configure
-an API that runs without a container, as in
-[CONTRIBUTING.md](CONTRIBUTING.md#development-setup); the Compose stack ignores
-them. That `DATABASE_URL` connects as `POSTGRES_USER`. If an API started with
-it migrates the database of the Compose stack, run the command in
-[Database](#database) before the API container starts again, so that the API's
-role owns the new tables.
+[reports](#reports) are also read from `.env`.
 
 Choose the project name and the database values before the first start. Docker
 Compose finds the volumes of an installation by its project name, so a
@@ -111,7 +113,7 @@ different name starts with empty volumes. PostgreSQL only reads the database
 values when it creates its volume, and then creates the API's database role,
 see [Database](#database).
 
-Other API settings can be added to the `api` service, for example in a
+Other API settings can be added to the `environment` of the `api` service in a
 `compose.override.yaml`, which Docker Compose merges automatically unless
 `COMPOSE_FILE` is set. Keep files that contain credentials out of version
 control.
@@ -119,12 +121,25 @@ control.
 ## Running in production
 
 `compose.production.yaml` adds what a public installation needs. Use it
-together with the Compose file by adding these lines to `.env`:
+together with the Compose file by adding this block to `.env`, filling in the
+empty values and replacing the two example passwords:
 
 ```sh
 COMPOSE_PATH_SEPARATOR=:
 COMPOSE_FILE=compose.yaml:compose.production.yaml
+RHEMON_SITE_ADDRESS=
+RHEMON_IMAGE_TAG=
+RHEMON_DATABASE_RUNTIME_PASSWORD=
+RHEMON_SMTP_URL=
+RHEMON_MAIL_FROM=
+RHEMON_EMAIL_VERIFICATION_HASH_KEY=
+RHEMON_REPORT_EMAIL=
+RHEMON_REPORT_ENCRYPTION_KEY=
+RHEMON_REDACTION_REGISTER_STORAGE=
 ```
+
+Add the settings of the storage you choose for the
+[redaction register](#redaction-register).
 
 With both files, Docker Compose:
 
@@ -156,8 +171,7 @@ them, every Compose command stops before it creates or starts anything:
 | `RHEMON_MAIL_FROM`                   | Sender of emails                                         |
 | `RHEMON_EMAIL_VERIFICATION_HASH_KEY` | Secret key, see [Email and SMTP](#email-and-smtp)        |
 | `RHEMON_REPORT_ENCRYPTION_KEY`       | Secret key, see [Reports](#reports)                      |
-| `RHEMON_DATABASE_RUNTIME_USER`       | Database role of the API, see [Database](#database)      |
-| `RHEMON_DATABASE_RUNTIME_PASSWORD`   | Password of that role                                    |
+| `RHEMON_DATABASE_RUNTIME_PASSWORD`   | Database password of the API, see [Database](#database)  |
 | `RHEMON_REDACTION_REGISTER_STORAGE`  | See [Redaction register](#redaction-register)            |
 
 - `RHEMON_SMTP_URL` must enforce TLS, with `smtps://` or with
@@ -172,10 +186,9 @@ them, every Compose command stops before it creates or starts anything:
 - Use long random values of letters and digits only for `POSTGRES_PASSWORD`,
   `RHEMON_DATABASE_PASSWORD` and `RHEMON_DATABASE_RUNTIME_PASSWORD`. The last
   two are inserted into database URLs without encoding.
-- `RHEMON_DATABASE_RUNTIME_USER` must differ from `POSTGRES_USER` and
-  `RHEMON_DATABASE_USER`.
-- `RHEMON_APP_PORT` stays required; Caddy also keeps listening on that port of
-  `127.0.0.1`.
+- `RHEMON_DATABASE_RUNTIME_USER` is `rhemon_runtime` by default. It must differ
+  from `POSTGRES_USER` and `RHEMON_DATABASE_USER`.
+- Caddy also keeps listening on port `RHEMON_APP_PORT` of `127.0.0.1`.
 
 ### Images
 
@@ -275,177 +288,20 @@ warning at startup that no file matches.
 
 ## Configuration
 
-The API is configured through environment variables. It also reads a `.env`
-file from its working directory or one of its parent directories.
+The API and the web application are configured through environment variables.
+An API without a container also reads a `.env` file from its working directory
+or one of its parent directories.
 
-### Public address
+Only `DATABASE_URL` is always required by the API; the Compose files set it.
+A public installation needs the variables in
+[Running in production](#running-in-production) as well. Everything else has
+the defaults listed here, and an invalid value of a
+`RHEMON_` variable stops the start with an error that names it.
 
-| Variable                | Default                 |
-| ----------------------- | ----------------------- |
-| `RHEMON_PUBLIC_APP_URL` | `http://localhost:3000` |
-
-The public address of the web application. Verification emails link to it,
-and browsers may only log in from its origin, so it must include the port if
-the address has one. The expected origin comes from this setting alone, never
-from `Host` or forwarded headers.
-
-### Legal pages
-
-| Variable                  | Default |
-| ------------------------- | ------- |
-| `RHEMON_TERMS_URL`        | none    |
-| `RHEMON_PRIVACY_URL`      | none    |
-| `RHEMON_LEGAL_NOTICE_URL` | none    |
-
-These optional variables of the web application add links to the terms of
-service, privacy policy and legal notice of the instance to the footer. Each
-must be a complete `http` or `https` address without credentials; the web
-application does not start with an invalid one. Without an address, the footer
-shows no link to that page.
-
-Rhemon does not provide these pages. The operator of each instance is
-responsible for their content and for deciding which of them the instance needs.
-
-### Reports
-
-| Variable                       | Default |
-| ------------------------------ | ------- |
-| `RHEMON_REPORT_EMAIL`          | none    |
-| `RHEMON_REPORT_URL`            | none    |
-| `RHEMON_REPORT_ENCRYPTION_KEY` | none    |
-
-Anyone can report content that infringes their rights, violates someone's
-privacy or is otherwise unlawful. `RHEMON_REPORT_EMAIL` and `RHEMON_REPORT_URL`
-are the contact that the instance shows for such reports: an email address, a
-page of the operator, or both. The URL must be an `https` address without
-credentials or fragment. `GET /api/v1/reports/contact` returns the contact.
-
-Reports sent through Rhemon itself (`POST /api/v1/reports`) are kept in a case
-register in the database. The reported address, the description, the contact
-address of the reporter and the notes made while handling a case form its case
-file, which is encrypted with AES-256-GCM under `RHEMON_REPORT_ENCRYPTION_KEY`:
-64 hexadecimal characters (32 bytes), for example from `openssl rand -hex 32`.
-Without the key, the API accepts no reports itself, `form` is `false` in the
-contact response, and it logs a warning. Holders of
-the permission `reports.manage` handle cases and can delete the case file of a
-case; its reference, category, status and processing steps remain and contain
-no personal data.
-
-Unless `RHEMON_PUBLIC_APP_URL` is an `http` address on `localhost` or a
-loopback, private or link-local IP address, the API does not start without a
-contact and a key, and accepts only an `https` contact URL. Empty values count
-as unset.
-
-Set the key once and keep it. Every case file stored so far can only be read
-with it; if it is lost, they cannot be recovered. Keep a copy of the key outside
-the server, apart from the database backups. Changing the key is not supported
-yet.
-
-### Redaction register
-
-| Variable                                            | Default              |
-| --------------------------------------------------- | -------------------- |
-| `RHEMON_REDACTION_REGISTER_STORAGE` (`local`, `s3`) | none                 |
-| `RHEMON_REDACTION_REGISTER_LOCAL_DIRECTORY`         | required for `local` |
-| `RHEMON_REDACTION_REGISTER_S3_BUCKET`               | required for `s3`    |
-| `RHEMON_REDACTION_REGISTER_S3_PREFIX`               | none                 |
-| `RHEMON_REDACTION_REGISTER_S3_REGION`               | `us-east-1`          |
-| `RHEMON_REDACTION_REGISTER_S3_ENDPOINT`             | none (Amazon S3)     |
-| `RHEMON_REDACTION_REGISTER_S3_ACCESS_KEY_ID`        | required for `s3`    |
-| `RHEMON_REDACTION_REGISTER_S3_SECRET_ACCESS_KEY`    | required for `s3`    |
-| `RHEMON_REDACTION_REGISTER_S3_VIRTUAL_HOSTED_STYLE` | `false`              |
-| `RHEMON_REDACTION_REGISTER_RETENTION_DAYS`          | `30`                 |
-
-Unlawful or especially sensitive text and media can be removed from earlier
-versions of an article. Each removal is also recorded in the redaction
-register, a storage location outside the database. A database restored from a
-backup may predate a removal; the register is there to apply it again. This is
-not reliable yet, see [Current limitations](#current-limitations).
-
-Unless `RHEMON_PUBLIC_APP_URL` is an `http` address on `localhost` or a
-loopback, private or link-local IP address, the register is required, and the
-API refuses to start, without a way to override it, when:
-
-- the register cannot be reached;
-- the register was not created with `init-redaction-register`, or belongs to
-  another installation;
-- the register holds a removal the database does not know;
-- the database holds a recent removal that is missing from the register;
-- no register is configured but the database holds removals.
-
-An unreachable register therefore stops the installation until it is back.
-
-**Requirements.** The register must survive anything that happens to the
-server and its backups:
-
-- Keep it off the server and never restore or roll it back. It must not be the
-  media storage, inside it or on a volume that a restore replaces; with S3, use
-  a separate bucket.
-- The API only creates, reads and lists entries and never overwrites or deletes
-  them. Give its credentials exactly these rights.
-- With S3, enable Object Lock in compliance mode with a retention of at least
-  `RHEMON_REDACTION_REGISTER_RETENTION_DAYS`.
-- `RHEMON_REDACTION_REGISTER_RETENTION_DAYS` must be at least the age of the
-  oldest backup or restore point you can restore, and at least 30.
-
-**Local directory.** `local` is meant for installations without S3. The
-directory must be on a host directory that only allows appending, for example
-with `chattr +a`, writable by user ID `10001`. Mount it into the `api` and
-`migrate` services with a `compose.override.yaml`, never as a Docker volume:
-
-```yaml
-services:
-  api:
-    volumes:
-      - /srv/rhemon/redaction-register:/var/lib/rhemon/redaction-register
-  migrate:
-    volumes:
-      - /srv/rhemon/redaction-register:/var/lib/rhemon/redaction-register
-```
-
-with `RHEMON_REDACTION_REGISTER_LOCAL_DIRECTORY=/var/lib/rhemon/redaction-register`
-in `.env`.
-
-**Commands.** They run with the settings of the `migrate` service:
-
-- `docker compose run --rm migrate rhemon_api init-redaction-register` creates
-  the register once for an installation. It refuses if the storage location is
-  not empty or the database already has a register or removals; articles and
-  accounts do not matter, so an existing installation can run it on upgrade.
-- `docker compose run --rm migrate rhemon_api reapply-redactions` applies every
-  removal of the register to the database, for example after a restore; see
-  [Backup and restore](#backup-and-restore).
-- `docker compose exec api rhemon_api check-redaction-case <case_reference>`
-  shows the state of the removals of a report case.
-
-`init-redaction-register` and `reapply-redactions` accept `--actor <username>`,
-a verified account recorded in the audit log; without it, the entry records the
-command line as its source.
-
-### Studio
-
-| Variable                | Default |
-| ----------------------- | ------- |
-| `RHEMON_STUDIO_ENABLED` | `false` |
-
-Studio, the article editor, is available only when this variable of the web
-application is exactly `true`. Without a value, or with `false`, Studio stays
-off: its pages answer `404` and articles show no link to it. Any other value
-stops the web application from starting, so a mistyped value never turns Studio
-on.
-
-### Server and logging
-
-| Variable                               | Default          |
-| -------------------------------------- | ---------------- |
-| `RHEMON_API_BIND_ADDRESS`              | `127.0.0.1:8080` |
-| `RHEMON_LOG_FORMAT` (`text` or `json`) | `text`           |
-| `RHEMON_TRUSTED_PROXIES`               | none             |
-| `RUST_LOG`                             | `info`           |
-
-The API container image binds to `0.0.0.0:8080` and logs JSON by default; the
-Compose stack switches the log format to `text`, and `compose.production.yaml`
-switches it back to `json`.
+The Compose stack passes only the variables that its files name from `.env` to
+the containers; the sections below say where that matters. Add any other
+setting to the `api` service in an override file, see
+[Running with Docker Compose](#running-with-docker-compose).
 
 ### Database
 
@@ -520,22 +376,27 @@ container, such as `grant-administrator`, use the runtime role. To change the
 runtime role's password, proceed as above with a new
 `RHEMON_DATABASE_RUNTIME_PASSWORD`.
 
-### Registration and password hashing
+### Network and HTTPS
 
-| Variable                                       | Default   |
-| ---------------------------------------------- | --------- |
-| `RHEMON_REGISTRATION_RESERVATION_HOURS`        | `24`      |
-| `RHEMON_REGISTRATION_CLEANUP_INTERVAL_SECONDS` | `300`     |
-| `RHEMON_PASSWORD_HASHING_CONCURRENCY`          | CPU cores |
-| `RHEMON_PASSWORD_HASHING_QUEUE_LIMIT`          | `32`      |
-| `RHEMON_PASSWORD_HASHING_MAX_WAIT_SECONDS`     | `5`       |
+| Variable                               | Default                 | Needed when                                |
+| -------------------------------------- | ----------------------- | ------------------------------------------ |
+| `RHEMON_PUBLIC_APP_URL`                | `http://localhost:3000` | the address differs; set by Compose        |
+| `RHEMON_SITE_ADDRESS`                  | `:80`                   | required by `compose.production.yaml`      |
+| `RHEMON_APP_PORT`                      | `3000`                  | the port is taken; Compose only            |
+| `RHEMON_API_BIND_ADDRESS`              | `127.0.0.1:8080`        | the API runs without a container           |
+| `RHEMON_TRUSTED_PROXIES`               | none                    | behind a reverse proxy; set by Compose     |
+| `RHEMON_LOG_FORMAT` (`text` or `json`) | `text`                  | you want another format than Compose sets  |
+| `RUST_LOG`                             | `info`                  | you need more or fewer log messages        |
 
-Unverified accounts reserve their username for
-`RHEMON_REGISTRATION_RESERVATION_HOURS`; afterwards a new registration may
-claim it. Expired registrations are deleted every
-`RHEMON_REGISTRATION_CLEANUP_INTERVAL_SECONDS`. An email address becomes unique
-once it is verified. Registrations and logins beyond the password hashing
-capacity and queue limit are rejected with `503 service_busy`.
+`RHEMON_PUBLIC_APP_URL` is the public address of the web application.
+Verification emails link to it, and browsers may only log in from its origin,
+so it must include the port if the address has one. The expected origin comes
+from this setting alone, never from `Host` or forwarded headers. The web
+application needs the same address in `ORIGIN`. See [Reverse proxy](#reverse-proxy) and [HTTPS](#https).
+
+The API container image binds to `0.0.0.0:8080` and logs JSON by default; the
+Compose stack switches the log format to `text`, and `compose.production.yaml`
+switches it back to `json`.
 
 ### Email and SMTP
 
@@ -572,164 +433,6 @@ example from `openssl rand -hex 32`). All instances must use the same key.
 Changing the key starts the per-recipient limits afresh; the per-account
 limits are unaffected. Keep the key outside the database and its
 backups.
-
-### Sessions and cookies
-
-| Variable                                  | Default             |
-| ----------------------------------------- | ------------------- |
-| `RHEMON_SESSION_IDLE_TIMEOUT_SECONDS`     | `604800` (7 days)   |
-| `RHEMON_SESSION_LIFETIME_SECONDS`         | `2592000` (30 days) |
-| `RHEMON_SESSION_MAX_PER_USER`             | `100`               |
-| `RHEMON_SESSION_COOKIE_SECURE`            | `true`              |
-| `RHEMON_SESSION_CLEANUP_INTERVAL_SECONDS` | `600`               |
-
-Logging in with a username or verified email address starts a server-side
-session. Only the SHA-256 hash of the session token is stored; the token itself
-is sent in the HttpOnly cookie `__Host-rhemon_session`. A session expires after
-`RHEMON_SESSION_IDLE_TIMEOUT_SECONDS` without activity and at the latest after
-`RHEMON_SESSION_LIFETIME_SECONDS`. Logging in beyond
-`RHEMON_SESSION_MAX_PER_USER` revokes the least recently used sessions.
-State-changing requests authenticated by the cookie must send the session's
-CSRF token in the `X-CSRF-Token` header.
-
-`RHEMON_SESSION_COOKIE_SECURE=false` is only accepted when
-`RHEMON_PUBLIC_APP_URL` is an `http` URL on `localhost`, `*.localhost` or a
-loopback, private or link-local address, for development where browsers reject
-secure cookies; the cookie is then named `rhemon_session`. Behind a
-TLS-terminating reverse proxy, keep the default: the `Secure` attribute does
-not depend on how the proxy reaches the API.
-
-### Rate limits
-
-| Variable                                        | Default |
-| ----------------------------------------------- | ------- |
-| `RHEMON_REGISTRATION_RATE_LIMIT_REQUESTS`       | `10`    |
-| `RHEMON_REGISTRATION_RATE_LIMIT_WINDOW_SECONDS` | `3600`  |
-| `RHEMON_EMAIL_VERIFICATION_RATE_LIMIT_REQUESTS` | `10`    |
-| `RHEMON_LOGIN_RATE_LIMIT_REQUESTS`              | `20`    |
-| `RHEMON_LOGIN_RATE_LIMIT_WINDOW_SECONDS`        | `300`   |
-| `RHEMON_LOGIN_IDENTIFIER_LIMIT`                 | `10`    |
-| `RHEMON_LOGIN_IDENTIFIER_LIMIT_WINDOW_SECONDS`  | `900`   |
-
-Registrations, email verification requests (confirmations and requests for a
-new link) and login attempts are limited per client address; email
-verification requests use `RHEMON_EMAIL_VERIFICATION_LIMIT_WINDOW_SECONDS` as
-their window. Login
-attempts are also limited per identifier. Password changes are limited to 5
-per account in 15 minutes, and profile and badge changes to 30 per account in
-10 minutes. All of these limits are held in memory per instance.
-
-### Articles
-
-| Variable                                       | Default               |
-| ---------------------------------------------- | --------------------- |
-| `RHEMON_ARTICLE_CREATION_LIMIT`                | `20`                  |
-| `RHEMON_ARTICLE_PUBLISH_LIMIT`                 | `120`                 |
-| `RHEMON_ARTICLE_LIMIT_WINDOW_SECONDS`          | `3600`                |
-| `RHEMON_ARTICLE_SNAPSHOT_QUOTA_BYTES`          | `268435456` (256 MiB) |
-| `RHEMON_ARTICLE_SNAPSHOT_QUOTA_WINDOW_SECONDS` | `86400` (24 hours)    |
-| `RHEMON_ARTICLE_DOCUMENT_WRITE_CONCURRENCY`    | `2`                   |
-
-Each account may create `RHEMON_ARTICLE_CREATION_LIMIT` articles and publish
-`RHEMON_ARTICLE_PUBLISH_LIMIT` revisions, including new articles, within
-`RHEMON_ARTICLE_LIMIT_WINDOW_SECONDS`. The stored size of its revisions within
-`RHEMON_ARTICLE_SNAPSHOT_QUOTA_WINDOW_SECONDS` may not exceed
-`RHEMON_ARTICLE_SNAPSHOT_QUOTA_BYTES`. These limits are counted in the database,
-so they apply across all instances. Each instance reads at most
-`RHEMON_ARTICLE_DOCUMENT_WRITE_CONCURRENCY` article documents at a time and
-answers further writes with `503 service_busy`; a large document can take
-around 110 MiB of memory while it is processed.
-
-`RHEMON_DOCUMENT_READ_MEMORY_BYTES` (default `536870912`, 512 MiB, at least
-16 MiB) bounds the memory that each instance uses for reading article, draft
-and profile documents. Reads that do not fit wait briefly and are then answered
-with `503 service_busy` and a `Retry-After` header.
-
-### Drafts
-
-| Variable                                 | Default             |
-| ---------------------------------------- | ------------------- |
-| `RHEMON_DRAFT_LIMIT`                     | `100`               |
-| `RHEMON_DRAFT_QUOTA_BYTES`               | `52428800` (50 MiB) |
-| `RHEMON_DRAFT_SAVE_LIMIT`                | `60`                |
-| `RHEMON_DRAFT_SAVE_LIMIT_WINDOW_SECONDS` | `60`                |
-| `RHEMON_DRAFT_DOCUMENT_CONCURRENCY`      | `2`                 |
-
-Drafts are private to their owner. Each account may keep up to
-`RHEMON_DRAFT_LIMIT` drafts, and the stored documents of all its drafts may not
-exceed `RHEMON_DRAFT_QUOTA_BYTES`, measured as canonical, uncompressed bytes.
-Both limits are counted in the database, so they apply across all instances and
-restarts. Drafts never expire on their own.
-
-Each account may create or save drafts `RHEMON_DRAFT_SAVE_LIMIT` times within
-`RHEMON_DRAFT_SAVE_LIMIT_WINDOW_SECONDS`; this limit is held in memory per
-instance. Each instance processes at most `RHEMON_DRAFT_DOCUMENT_CONCURRENCY`
-draft documents at a time and answers further requests with
-`503 service_busy`. In the worst case, an 8 MiB draft document can take around
-170 MiB of memory while it is processed, and draft and article document
-concurrency add up.
-
-Publishing a draft counts against the `RHEMON_ARTICLE_*` limits exactly like
-publishing directly.
-
-### Media
-
-| Variable                                  | Default                 |
-| ----------------------------------------- | ----------------------- |
-| `RHEMON_MEDIA_MAX_UPLOAD_BYTES`           | `20971520` (20 MiB)     |
-| `RHEMON_MEDIA_MAX_PIXELS`                 | `40000000`              |
-| `RHEMON_MEDIA_MAX_DIMENSION`              | `16384`                 |
-| `RHEMON_MEDIA_QUOTA_BYTES`                | `2147483648` (2 GiB)    |
-| `RHEMON_MEDIA_QUOTA_ITEMS`                | `5000`                  |
-| `RHEMON_MEDIA_UPLOAD_CONCURRENCY`         | `4`                     |
-| `RHEMON_MEDIA_ACCOUNT_UPLOAD_CONCURRENCY` | `2`                     |
-| `RHEMON_MEDIA_PROCESSING_CONCURRENCY`     | `1`                     |
-| `RHEMON_MEDIA_UPLOAD_TIMEOUT_SECONDS`     | `300`                   |
-| `RHEMON_MEDIA_CLEANUP_INTERVAL_SECONDS`   | `600`                   |
-
-Accounts upload JPEG, PNG and WebP images through the API. An upload may be at
-most `RHEMON_MEDIA_MAX_UPLOAD_BYTES`, which cannot be set above 256 MiB, and
-must arrive within `RHEMON_MEDIA_UPLOAD_TIMEOUT_SECONDS`. Images with more than
-`RHEMON_MEDIA_MAX_PIXELS` pixels or a side longer than
-`RHEMON_MEDIA_MAX_DIMENSION` pixels are rejected. The API processes uploads in
-the background into variants with a longest side of at most 320, 1280 and 2560
-pixels. Only these re-encoded variants are delivered, never the uploaded file,
-so embedded metadata such as EXIF and GPS data is not published. Processing is
-retried with increasing delays and given up after five attempts.
-
-Each account may store up to `RHEMON_MEDIA_QUOTA_ITEMS` images whose uploaded
-files add up to at most `RHEMON_MEDIA_QUOTA_BYTES`, and run
-`RHEMON_MEDIA_ACCOUNT_UPLOAD_CONCURRENCY` uploads at a time. Failed uploads do
-not count; removed images do. The quota is counted in the database, so it
-applies across all instances. Each instance accepts
-`RHEMON_MEDIA_UPLOAD_CONCURRENCY` uploads at a time, answers further uploads
-with `503 service_busy` and processes `RHEMON_MEDIA_PROCESSING_CONCURRENCY`
-images at a time.
-
-Uploads and processing need memory. An upload is held in memory until it is
-stored, which takes up to `RHEMON_MEDIA_UPLOAD_CONCURRENCY` times
-`RHEMON_MEDIA_MAX_UPLOAD_BYTES` (80 MiB by default), and decoding an image may
-allocate up to 8 bytes per allowed pixel (about 320 MB by default) for each
-image processed at the same time.
-
-Every `RHEMON_MEDIA_CLEANUP_INTERVAL_SECONDS`, the API deletes uploads that
-were abandoned for twice the upload timeout, uploads whose processing failed
-more than 24 hours ago, and leftover temporary files. The same clean-up deletes
-stored files that no image refers to anymore, for example after an account
-deleted an unpublished image, in two steps:
-
-1. A file is retired once no image refers to it and at least 24 hours have
-   passed since an upload or its processing last registered it. This period
-   does not start when the image is deleted, so the file of an older image can
-   be retired by the next clean-up.
-2. A retired file stays in the media storage for another 24 hours and is
-   deleted by the next clean-up after that. It is never used again; if the same
-   content is uploaded once more, it is stored as a new file.
-
-Both periods are fixed. Failed deletions are repeated at intervals that grow to
-one day until they succeed. From the eighth failed attempt on, the API logs the
-warning `retired media blobs cannot be deleted from the media storage`; check
-the write and delete permissions and any retention rules of the storage then.
 
 ### Media storage
 
@@ -919,6 +622,332 @@ change during the rebuild: in a test with many changes and simulated crashes,
 both indexes together briefly took more than three times the original size. The
 old index is deleted about 10 minutes after the switch.
 
+### Reports
+
+| Variable                       | Default |
+| ------------------------------ | ------- |
+| `RHEMON_REPORT_EMAIL`          | none    |
+| `RHEMON_REPORT_URL`            | none    |
+| `RHEMON_REPORT_ENCRYPTION_KEY` | none    |
+
+Anyone can report content that infringes their rights, violates someone's
+privacy or is otherwise unlawful. `RHEMON_REPORT_EMAIL` and `RHEMON_REPORT_URL`
+are the contact that the instance shows for such reports: an email address, a
+page of the operator, or both. The URL must be an `https` address without
+credentials or fragment. `GET /api/v1/reports/contact` returns the contact.
+
+Reports sent through Rhemon itself (`POST /api/v1/reports`) are kept in a case
+register in the database. The reported address, the description, the contact
+address of the reporter and the notes made while handling a case form its case
+file, which is encrypted with AES-256-GCM under `RHEMON_REPORT_ENCRYPTION_KEY`:
+64 hexadecimal characters (32 bytes), for example from `openssl rand -hex 32`.
+Without the key, the API accepts no reports itself, `form` is `false` in the
+contact response, and it logs a warning. Holders of
+the permission `reports.manage` handle cases and can delete the case file of a
+case; its reference, category, status and processing steps remain and contain
+no personal data.
+
+Unless `RHEMON_PUBLIC_APP_URL` is an `http` address on `localhost` or a
+loopback, private or link-local IP address, the API does not start without a
+contact and a key, and accepts only an `https` contact URL. Empty values count
+as unset.
+
+Set the key once and keep it. Every case file stored so far can only be read
+with it; if it is lost, they cannot be recovered. Keep a copy of the key outside
+the server, apart from the database backups. Changing the key is not supported
+yet.
+
+### Redaction register
+
+| Variable                                            | Default              |
+| --------------------------------------------------- | -------------------- |
+| `RHEMON_REDACTION_REGISTER_STORAGE` (`local`, `s3`) | none                 |
+| `RHEMON_REDACTION_REGISTER_LOCAL_DIRECTORY`         | required for `local` |
+| `RHEMON_REDACTION_REGISTER_S3_BUCKET`               | required for `s3`    |
+| `RHEMON_REDACTION_REGISTER_S3_PREFIX`               | none                 |
+| `RHEMON_REDACTION_REGISTER_S3_REGION`               | `us-east-1`          |
+| `RHEMON_REDACTION_REGISTER_S3_ENDPOINT`             | none (Amazon S3)     |
+| `RHEMON_REDACTION_REGISTER_S3_ACCESS_KEY_ID`        | required for `s3`    |
+| `RHEMON_REDACTION_REGISTER_S3_SECRET_ACCESS_KEY`    | required for `s3`    |
+| `RHEMON_REDACTION_REGISTER_S3_VIRTUAL_HOSTED_STYLE` | `false`              |
+| `RHEMON_REDACTION_REGISTER_RETENTION_DAYS`          | `30`                 |
+
+Unlawful or especially sensitive text and media can be removed from earlier
+versions of an article. Each removal is also recorded in the redaction
+register, a storage location outside the database. A database restored from a
+backup may predate a removal; the register is there to apply it again. This is
+not reliable yet, see [Current limitations](#current-limitations).
+
+Unless `RHEMON_PUBLIC_APP_URL` is an `http` address on `localhost` or a
+loopback, private or link-local IP address, the register is required, and the
+API refuses to start, without a way to override it, when:
+
+- the register cannot be reached;
+- the register was not created with `init-redaction-register`, or belongs to
+  another installation;
+- the register holds a removal the database does not know;
+- the database holds a recent removal that is missing from the register;
+- no register is configured but the database holds removals.
+
+An unreachable register therefore stops the installation until it is back.
+
+**Requirements.** The register must survive anything that happens to the
+server and its backups:
+
+- Keep it off the server and never restore or roll it back. It must not be the
+  media storage, inside it or on a volume that a restore replaces; with S3, use
+  a separate bucket.
+- The API only creates, reads and lists entries and never overwrites or deletes
+  them. Give its credentials exactly these rights.
+- With S3, enable Object Lock in compliance mode with a retention of at least
+  `RHEMON_REDACTION_REGISTER_RETENTION_DAYS`.
+- `RHEMON_REDACTION_REGISTER_RETENTION_DAYS` must be at least the age of the
+  oldest backup or restore point you can restore, and at least 30.
+
+**Local directory.** `local` is meant for installations without S3. The
+directory must be on a host directory that only allows appending, for example
+with `chattr +a`, writable by user ID `10001`. Mount it into the `api` and
+`migrate` services with a `compose.override.yaml`, never as a Docker volume:
+
+```yaml
+services:
+  api:
+    volumes:
+      - /srv/rhemon/redaction-register:/var/lib/rhemon/redaction-register
+  migrate:
+    volumes:
+      - /srv/rhemon/redaction-register:/var/lib/rhemon/redaction-register
+```
+
+with `RHEMON_REDACTION_REGISTER_LOCAL_DIRECTORY=/var/lib/rhemon/redaction-register`
+in `.env`.
+
+**Commands.** They run with the settings of the `migrate` service:
+
+- `docker compose run --rm migrate rhemon_api init-redaction-register` creates
+  the register once for an installation. It refuses if the storage location is
+  not empty or the database already has a register or removals; articles and
+  accounts do not matter, so an existing installation can run it on upgrade.
+- `docker compose run --rm migrate rhemon_api reapply-redactions` applies every
+  removal of the register to the database, for example after a restore; see
+  [Backup and restore](#backup-and-restore).
+- `docker compose exec api rhemon_api check-redaction-case <case_reference>`
+  shows the state of the removals of a report case.
+
+`init-redaction-register` and `reapply-redactions` accept `--actor <username>`,
+a verified account recorded in the audit log; without it, the entry records the
+command line as its source.
+
+### Resources and limits
+
+The defaults suit a small installation. Change them only when you hit a limit
+or need to save memory. All of them except
+`RHEMON_SESSION_COOKIE_SECURE` are whole numbers.
+
+#### Accounts
+
+| Variable                                       | Default   |
+| ---------------------------------------------- | --------- |
+| `RHEMON_REGISTRATION_RESERVATION_HOURS`        | `24`      |
+| `RHEMON_REGISTRATION_CLEANUP_INTERVAL_SECONDS` | `300`     |
+| `RHEMON_PASSWORD_HASHING_CONCURRENCY`          | CPU cores |
+| `RHEMON_PASSWORD_HASHING_QUEUE_LIMIT`          | `32`      |
+| `RHEMON_PASSWORD_HASHING_MAX_WAIT_SECONDS`     | `5`       |
+
+Unverified accounts reserve their username for
+`RHEMON_REGISTRATION_RESERVATION_HOURS`; afterwards a new registration may
+claim it. Expired registrations are deleted every
+`RHEMON_REGISTRATION_CLEANUP_INTERVAL_SECONDS`. An email address becomes unique
+once it is verified. Registrations and logins beyond the password hashing
+capacity and queue limit are rejected with `503 service_busy`.
+
+#### Sessions and cookies
+
+| Variable                                  | Default             |
+| ----------------------------------------- | ------------------- |
+| `RHEMON_SESSION_IDLE_TIMEOUT_SECONDS`     | `604800` (7 days)   |
+| `RHEMON_SESSION_LIFETIME_SECONDS`         | `2592000` (30 days) |
+| `RHEMON_SESSION_MAX_PER_USER`             | `100`               |
+| `RHEMON_SESSION_COOKIE_SECURE`            | `true`              |
+| `RHEMON_SESSION_CLEANUP_INTERVAL_SECONDS` | `600`               |
+
+Logging in with a username or verified email address starts a server-side
+session. Only the SHA-256 hash of the session token is stored; the token itself
+is sent in the HttpOnly cookie `__Host-rhemon_session`. A session expires after
+`RHEMON_SESSION_IDLE_TIMEOUT_SECONDS` without activity and at the latest after
+`RHEMON_SESSION_LIFETIME_SECONDS`. Logging in beyond
+`RHEMON_SESSION_MAX_PER_USER` revokes the least recently used sessions.
+State-changing requests authenticated by the cookie must send the session's
+CSRF token in the `X-CSRF-Token` header.
+
+`RHEMON_SESSION_COOKIE_SECURE=false` is only accepted when
+`RHEMON_PUBLIC_APP_URL` is an `http` URL on `localhost`, `*.localhost` or a
+loopback, private or link-local address, for development where browsers reject
+secure cookies; the cookie is then named `rhemon_session`. Behind a
+TLS-terminating reverse proxy, keep the default: the `Secure` attribute does
+not depend on how the proxy reaches the API.
+
+#### Rate limits
+
+| Variable                                        | Default |
+| ----------------------------------------------- | ------- |
+| `RHEMON_REGISTRATION_RATE_LIMIT_REQUESTS`       | `10`    |
+| `RHEMON_REGISTRATION_RATE_LIMIT_WINDOW_SECONDS` | `3600`  |
+| `RHEMON_EMAIL_VERIFICATION_RATE_LIMIT_REQUESTS` | `10`    |
+| `RHEMON_LOGIN_RATE_LIMIT_REQUESTS`              | `20`    |
+| `RHEMON_LOGIN_RATE_LIMIT_WINDOW_SECONDS`        | `300`   |
+| `RHEMON_LOGIN_IDENTIFIER_LIMIT`                 | `10`    |
+| `RHEMON_LOGIN_IDENTIFIER_LIMIT_WINDOW_SECONDS`  | `900`   |
+
+Registrations, email verification requests (confirmations and requests for a
+new link) and login attempts are limited per client address; email
+verification requests use `RHEMON_EMAIL_VERIFICATION_LIMIT_WINDOW_SECONDS` as
+their window. Login
+attempts are also limited per identifier. Password changes are limited to 5
+per account in 15 minutes, and profile and badge changes to 30 per account in
+10 minutes. All of these limits are held in memory per instance.
+
+#### Articles
+
+| Variable                                       | Default               |
+| ---------------------------------------------- | --------------------- |
+| `RHEMON_ARTICLE_CREATION_LIMIT`                | `20`                  |
+| `RHEMON_ARTICLE_PUBLISH_LIMIT`                 | `120`                 |
+| `RHEMON_ARTICLE_LIMIT_WINDOW_SECONDS`          | `3600`                |
+| `RHEMON_ARTICLE_SNAPSHOT_QUOTA_BYTES`          | `268435456` (256 MiB) |
+| `RHEMON_ARTICLE_SNAPSHOT_QUOTA_WINDOW_SECONDS` | `86400` (24 hours)    |
+| `RHEMON_ARTICLE_DOCUMENT_WRITE_CONCURRENCY`    | `2`                   |
+
+Each account may create `RHEMON_ARTICLE_CREATION_LIMIT` articles and publish
+`RHEMON_ARTICLE_PUBLISH_LIMIT` revisions, including new articles, within
+`RHEMON_ARTICLE_LIMIT_WINDOW_SECONDS`. The stored size of its revisions within
+`RHEMON_ARTICLE_SNAPSHOT_QUOTA_WINDOW_SECONDS` may not exceed
+`RHEMON_ARTICLE_SNAPSHOT_QUOTA_BYTES`. These limits are counted in the database,
+so they apply across all instances. Each instance reads at most
+`RHEMON_ARTICLE_DOCUMENT_WRITE_CONCURRENCY` article documents at a time and
+answers further writes with `503 service_busy`; a large document can take
+around 110 MiB of memory while it is processed.
+
+`RHEMON_DOCUMENT_READ_MEMORY_BYTES` (default `536870912`, 512 MiB, at least
+16 MiB) bounds the memory that each instance uses for reading article, draft
+and profile documents. Reads that do not fit wait briefly and are then answered
+with `503 service_busy` and a `Retry-After` header.
+
+#### Drafts
+
+| Variable                                 | Default             |
+| ---------------------------------------- | ------------------- |
+| `RHEMON_DRAFT_LIMIT`                     | `100`               |
+| `RHEMON_DRAFT_QUOTA_BYTES`               | `52428800` (50 MiB) |
+| `RHEMON_DRAFT_SAVE_LIMIT`                | `60`                |
+| `RHEMON_DRAFT_SAVE_LIMIT_WINDOW_SECONDS` | `60`                |
+| `RHEMON_DRAFT_DOCUMENT_CONCURRENCY`      | `2`                 |
+
+Drafts are private to their owner. Each account may keep up to
+`RHEMON_DRAFT_LIMIT` drafts, and the stored documents of all its drafts may not
+exceed `RHEMON_DRAFT_QUOTA_BYTES`, measured as canonical, uncompressed bytes.
+Both limits are counted in the database, so they apply across all instances and
+restarts. Drafts never expire on their own.
+
+Each account may create or save drafts `RHEMON_DRAFT_SAVE_LIMIT` times within
+`RHEMON_DRAFT_SAVE_LIMIT_WINDOW_SECONDS`; this limit is held in memory per
+instance. Each instance processes at most `RHEMON_DRAFT_DOCUMENT_CONCURRENCY`
+draft documents at a time and answers further requests with
+`503 service_busy`. In the worst case, an 8 MiB draft document can take around
+170 MiB of memory while it is processed, and draft and article document
+concurrency add up.
+
+Publishing a draft counts against the `RHEMON_ARTICLE_*` limits exactly like
+publishing directly.
+
+#### Image uploads
+
+| Variable                                  | Default                 |
+| ----------------------------------------- | ----------------------- |
+| `RHEMON_MEDIA_MAX_UPLOAD_BYTES`           | `20971520` (20 MiB)     |
+| `RHEMON_MEDIA_MAX_PIXELS`                 | `40000000`              |
+| `RHEMON_MEDIA_MAX_DIMENSION`              | `16384`                 |
+| `RHEMON_MEDIA_QUOTA_BYTES`                | `2147483648` (2 GiB)    |
+| `RHEMON_MEDIA_QUOTA_ITEMS`                | `5000`                  |
+| `RHEMON_MEDIA_UPLOAD_CONCURRENCY`         | `4`                     |
+| `RHEMON_MEDIA_ACCOUNT_UPLOAD_CONCURRENCY` | `2`                     |
+| `RHEMON_MEDIA_PROCESSING_CONCURRENCY`     | `1`                     |
+| `RHEMON_MEDIA_UPLOAD_TIMEOUT_SECONDS`     | `300`                   |
+| `RHEMON_MEDIA_CLEANUP_INTERVAL_SECONDS`   | `600`                   |
+
+Accounts upload JPEG, PNG and WebP images through the API. An upload may be at
+most `RHEMON_MEDIA_MAX_UPLOAD_BYTES`, which cannot be set above 256 MiB, and
+must arrive within `RHEMON_MEDIA_UPLOAD_TIMEOUT_SECONDS`. Images with more than
+`RHEMON_MEDIA_MAX_PIXELS` pixels or a side longer than
+`RHEMON_MEDIA_MAX_DIMENSION` pixels are rejected. The API processes uploads in
+the background into variants with a longest side of at most 320, 1280 and 2560
+pixels. Only these re-encoded variants are delivered, never the uploaded file,
+so embedded metadata such as EXIF and GPS data is not published. Processing is
+retried with increasing delays and given up after five attempts.
+
+Each account may store up to `RHEMON_MEDIA_QUOTA_ITEMS` images whose uploaded
+files add up to at most `RHEMON_MEDIA_QUOTA_BYTES`, and run
+`RHEMON_MEDIA_ACCOUNT_UPLOAD_CONCURRENCY` uploads at a time. Failed uploads do
+not count; removed images do. The quota is counted in the database, so it
+applies across all instances. Each instance accepts
+`RHEMON_MEDIA_UPLOAD_CONCURRENCY` uploads at a time, answers further uploads
+with `503 service_busy` and processes `RHEMON_MEDIA_PROCESSING_CONCURRENCY`
+images at a time.
+
+Uploads and processing need memory. An upload is held in memory until it is
+stored, which takes up to `RHEMON_MEDIA_UPLOAD_CONCURRENCY` times
+`RHEMON_MEDIA_MAX_UPLOAD_BYTES` (80 MiB by default), and decoding an image may
+allocate up to 8 bytes per allowed pixel (about 320 MB by default) for each
+image processed at the same time.
+
+Every `RHEMON_MEDIA_CLEANUP_INTERVAL_SECONDS`, the API deletes uploads that
+were abandoned for twice the upload timeout, uploads whose processing failed
+more than 24 hours ago, and leftover temporary files. The same clean-up deletes
+stored files that no image refers to anymore, for example after an account
+deleted an unpublished image, in two steps:
+
+1. A file is retired once no image refers to it and at least 24 hours have
+   passed since an upload or its processing last registered it. This period
+   does not start when the image is deleted, so the file of an older image can
+   be retired by the next clean-up.
+2. A retired file stays in the media storage for another 24 hours and is
+   deleted by the next clean-up after that. It is never used again; if the same
+   content is uploaded once more, it is stored as a new file.
+
+Both periods are fixed. Failed deletions are repeated at intervals that grow to
+one day until they succeed. From the eighth failed attempt on, the API logs the
+warning `retired media blobs cannot be deleted from the media storage`; check
+the write and delete permissions and any retention rules of the storage then.
+
+### Legal pages
+
+| Variable                  | Default |
+| ------------------------- | ------- |
+| `RHEMON_TERMS_URL`        | none    |
+| `RHEMON_PRIVACY_URL`      | none    |
+| `RHEMON_LEGAL_NOTICE_URL` | none    |
+
+These optional variables of the web application add links to the terms of
+service, privacy policy and legal notice of the instance to the footer. Each
+must be a complete `http` or `https` address without credentials; the web
+application does not start with an invalid one. Without an address, the footer
+shows no link to that page.
+
+Rhemon does not provide these pages. The operator of each instance is
+responsible for their content and for deciding which of them the instance needs.
+
+### Studio
+
+| Variable                | Default |
+| ----------------------- | ------- |
+| `RHEMON_STUDIO_ENABLED` | `false` |
+
+Studio, the article editor, is available only when this variable of the web
+application is exactly `true`. Without a value, or with `false`, Studio stays
+off: its pages answer `404` and articles show no link to it. Any other value
+stops the web application from starting, so a mistyped value never turns Studio
+on.
+
 ## First administrator
 
 Permissions are defined by the server and granted through roles; an account or
@@ -1044,9 +1073,15 @@ bucket the new installation uses.
 ## Upgrading
 
 Keep your existing `.env`, including the project name and the database values,
-and do not replace it with `.env.example`. The API applies database migrations
-when it starts, or with `compose.production.yaml` the `migrate` service before
-it. Upgrade in this order:
+and do not replace it with `.env.example`. Compose now has defaults for the
+database names, the ports and the OpenSearch heap, see
+[Running with Docker Compose](#running-with-docker-compose). Values in your
+`.env` still take precedence, so do not remove a line whose value differs from
+the default.
+
+The API applies database migrations when it starts, or with
+`compose.production.yaml` the `migrate` service before it. Upgrade in this
+order:
 
 1. Check out the new version and build it. The old version keeps running, which
    keeps the downtime short.
@@ -1128,8 +1163,8 @@ applies migrations. Compose stops every command until the runtime role is
 configured, and PostgreSQL only runs `create-api-role.sh` when it creates its
 volume, so an existing installation creates the role once by hand:
 
-1. Before step 1, add `RHEMON_DATABASE_RUNTIME_USER` and
-   `RHEMON_DATABASE_RUNTIME_PASSWORD` to `.env`.
+1. Before step 1, add `RHEMON_DATABASE_RUNTIME_PASSWORD` to `.env`. The role is
+   called `rhemon_runtime` unless you set `RHEMON_DATABASE_RUNTIME_USER`.
 2. After step 3 and before step 4, start PostgreSQL with the new settings and
    create the role:
 
@@ -1144,14 +1179,13 @@ volume, so an existing installation creates the role once by hand:
 ### Database role upgrade
 
 Earlier versions connected the API as `POSTGRES_USER`, a superuser. The Compose
-file now requires `RHEMON_DATABASE_USER` and `RHEMON_DATABASE_PASSWORD` and
-stops every command until both are set. PostgreSQL only creates the API's role
-when it creates its volume, so an existing installation creates it once by
-hand:
+file now requires `RHEMON_DATABASE_PASSWORD` and stops every command until it
+is set. PostgreSQL only creates the API's role when it creates its volume, so
+an existing installation creates it once by hand:
 
-1. Before step 1, add both variables to `.env`; without them, the Compose
-   commands of the upgrade stop. The user must differ from
-   `POSTGRES_USER`; use a long random password of letters and digits.
+1. Before step 1, add `RHEMON_DATABASE_PASSWORD` to `.env`, a long random
+   password of letters and digits. The role is called `rhemon_api` unless you
+   set `RHEMON_DATABASE_USER`; it must differ from `POSTGRES_USER`.
 2. After step 3 and before step 4, start PostgreSQL with the new settings and
    create the role:
 

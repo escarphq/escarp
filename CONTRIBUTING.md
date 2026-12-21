@@ -20,15 +20,24 @@ cp .env.example .env
 docker compose up -d postgres
 ```
 
-`.env.example` writes emails to the `mail-outbox/` directory instead of sending
-them, which needs a key for the delivery limits. In `.env`, replace the empty
-`RHEMON_EMAIL_VERIFICATION_HASH_KEY=` line with a key from
-`openssl rand -hex 32`, and add the address of the development server:
+`.env.example` only configures the Compose stack. Add these lines to `.env` for
+an API that runs without a container:
 
 ```sh
-RHEMON_EMAIL_VERIFICATION_HASH_KEY=<64 hexadecimal characters>
+DATABASE_URL=postgres://rhemon:rhemon@localhost:5432/rhemon
 RHEMON_PUBLIC_APP_URL=http://localhost:5173
+RHEMON_MAIL_TRANSPORT=file
+RHEMON_MAIL_FILE_DIRECTORY=mail-outbox
+RHEMON_MAIL_FROM="Rhemon <noreply@localhost>"
+RHEMON_EMAIL_VERIFICATION_HASH_KEY=<64 hexadecimal characters>
 ```
+
+Generate the key with `openssl rand -hex 32`. Emails are then written to the
+`mail-outbox/` directory instead of being sent. This `DATABASE_URL` connects as
+the database administrator. If the API migrates the database of the Compose
+stack this way, run the command in
+[Database](SELF_HOSTING.md#database) before the API container starts again, so
+that the API's role owns the new tables.
 
 Then start the API and, in a second terminal, the web application:
 
@@ -173,8 +182,8 @@ squash-merged into a single commit titled after the pull request.
 ## Sensitive information
 
 - Never commit credentials, tokens, `.env` files or other local configuration.
-  Document new settings in `.env.example` and [SELF_HOSTING.md](SELF_HOSTING.md)
-  instead.
+  Document new settings in [SELF_HOSTING.md](SELF_HOSTING.md); add them to
+  `.env.example` only if a new installation has to set them.
 - Do not log passwords, tokens or unnecessary personal data.
 - Keep personal notes and editor or tool-specific files out of the repository.
   Use `.git/info/exclude` for local ignore patterns rather than `.gitignore`.

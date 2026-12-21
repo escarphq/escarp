@@ -4,13 +4,13 @@ services:
   postgres:
     image: postgres:18-alpine
     environment:
-      POSTGRES_USER: ${POSTGRES_USER:?Set it in .env; for an existing installation, read Upgrading in SELF_HOSTING.md first}
+      POSTGRES_USER: ${POSTGRES_USER:-rhemon}
       POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?Set it in .env; for an existing installation, read Upgrading in SELF_HOSTING.md first}
-      POSTGRES_DB: ${POSTGRES_DB:?Set it in .env; for an existing installation, read Upgrading in SELF_HOSTING.md first}
-      RHEMON_DATABASE_USER: ${RHEMON_DATABASE_USER:?Set it in .env; for an existing installation, read Upgrading in SELF_HOSTING.md first}
+      POSTGRES_DB: ${POSTGRES_DB:-rhemon}
+      RHEMON_DATABASE_USER: ${RHEMON_DATABASE_USER:-rhemon_api}
       RHEMON_DATABASE_PASSWORD: ${RHEMON_DATABASE_PASSWORD:?Set it in .env; for an existing installation, read Upgrading in SELF_HOSTING.md first}
     ports:
-      - "127.0.0.1:${RHEMON_POSTGRES_PORT:?Set it in .env; for an existing installation, read Upgrading in SELF_HOSTING.md first}:5432"
+      - "127.0.0.1:${RHEMON_POSTGRES_PORT:-5432}:5432"
     volumes:
       - postgres-data:/var/lib/postgresql
       - ./tools/postgres/create-api-role.sh:/docker-entrypoint-initdb.d/20-create-api-role.sh:ro
@@ -27,7 +27,7 @@ services:
       DISABLE_INSTALL_DEMO_CONFIG: "true"
       DISABLE_PERFORMANCE_ANALYZER_AGENT_CLI: "true"
       DISABLE_SECURITY_PLUGIN: "true"
-      OPENSEARCH_JAVA_OPTS: -Xms${RHEMON_OPENSEARCH_HEAP:?Set it in .env; for an existing installation, read Upgrading in SELF_HOSTING.md first} -Xmx${RHEMON_OPENSEARCH_HEAP}
+      OPENSEARCH_JAVA_OPTS: -Xms${RHEMON_OPENSEARCH_HEAP:-512m} -Xmx${RHEMON_OPENSEARCH_HEAP:-512m}
       search.insights.top_queries.cpu.enabled: "false"
       search.insights.top_queries.exporter.type: none
       search.insights.top_queries.latency.enabled: "false"
@@ -48,10 +48,10 @@ services:
       context: .
       dockerfile: rhemon_api/Dockerfile
     environment:
-      DATABASE_URL: postgres://${RHEMON_DATABASE_USER}:${RHEMON_DATABASE_PASSWORD}@postgres:5432/${POSTGRES_DB}
+      DATABASE_URL: postgres://${RHEMON_DATABASE_USER:-rhemon_api}:${RHEMON_DATABASE_PASSWORD}@postgres:5432/${POSTGRES_DB:-rhemon}
       RHEMON_LOG_FORMAT: text
       RHEMON_OPENSEARCH_URL: http://opensearch:9200
-      RHEMON_PUBLIC_APP_URL: http://localhost:${RHEMON_APP_PORT}
+      RHEMON_PUBLIC_APP_URL: http://localhost:${RHEMON_APP_PORT:-3000}
       RHEMON_REPORT_EMAIL: ${RHEMON_REPORT_EMAIL:-}
       RHEMON_REPORT_URL: ${RHEMON_REPORT_URL:-}
       RHEMON_REPORT_ENCRYPTION_KEY: ${RHEMON_REPORT_ENCRYPTION_KEY:-}
@@ -72,7 +72,7 @@ services:
       context: .
       dockerfile: rhemon_app/Dockerfile
     environment:
-      ORIGIN: http://localhost:${RHEMON_APP_PORT}
+      ORIGIN: http://localhost:${RHEMON_APP_PORT:-3000}
       RHEMON_API_URL: http://api:8080
       RHEMON_TERMS_URL: ${RHEMON_TERMS_URL:-}
       RHEMON_PRIVACY_URL: ${RHEMON_PRIVACY_URL:-}
@@ -86,7 +86,7 @@ services:
     volumes:
       - ./Caddyfile:/etc/caddy/Caddyfile:ro
     ports:
-      - "127.0.0.1:${RHEMON_APP_PORT:?Set it in .env; for an existing installation, read Upgrading in SELF_HOSTING.md first}:80"
+      - "127.0.0.1:${RHEMON_APP_PORT:-3000}:80"
     depends_on:
       - api
       - app
