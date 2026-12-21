@@ -1089,6 +1089,42 @@
 									}
 								],
 								"id": "01a299d3-8e20-700a-b750-44293ba7cd5d"
+							},
+							{
+								"content": [
+									{
+										"text": "Einschränkung.",
+										"type": "text",
+										"marks": [
+											{
+												"type": "emphasis"
+											}
+										]
+									},
+									{
+										"text": " Befugte Moderatorinnen und Moderatoren schränken ein Konto ein, befristet oder bis auf Weiteres. Es kann weiter lesen, aber auf Rhemon bis auf wenige eigene Dinge nichts mehr ändern.",
+										"type": "text"
+									}
+								],
+								"id": "01a299d3-8e20-700a-b750-442a5adaf435"
+							},
+							{
+								"content": [
+									{
+										"text": "Schutz.",
+										"type": "text",
+										"marks": [
+											{
+												"type": "emphasis"
+											}
+										]
+									},
+									{
+										"text": " Befugte Moderatorinnen und Moderatoren schützen einen Artikel, sodass ihn nur Konten mit einer eigenen Berechtigung ändern können.",
+										"type": "text"
+									}
+								],
+								"id": "01a299d3-8e20-700a-b750-442b1b0c90f4"
 							}
 						],
 						"ordered": false,
@@ -1097,21 +1133,21 @@
 					{
 						"content": [
 							{
-								"text": "Rhemon kann noch kein Konto sperren und keinen Artikel schützen; beide Funktionen sind in Entwicklung. Was du änderst, bleibt unter deinem Kontonamen in der Versionsgeschichte sichtbar.",
+								"text": "Was du änderst, bleibt unter deinem Kontonamen in der Versionsgeschichte sichtbar.",
 								"type": "text"
 							}
 						],
-						"id": "01a299d3-8e20-700a-b750-442a5adaf435",
+						"id": "01a299d3-8e20-700a-b750-442c6b4fad01",
 						"type": "paragraph"
 					},
 					{
 						"content": [
 							{
-								"text": "Wer moderiert, was entfernt werden kann und wie das festgehalten wird, erklärt die Seite Moderation unter Richtlinien.",
+								"text": "Wer moderiert, was die Maßnahmen bewirken und wie sie festgehalten werden, erklärt die Seite Moderation unter Richtlinien.",
 								"type": "text"
 							}
 						],
-						"id": "01a299d3-8e20-700a-b750-442b1b0c90f4",
+						"id": "01a299d3-8e20-700a-b750-442d1fe846ad",
 						"type": "paragraph"
 					},
 					{
@@ -1121,7 +1157,7 @@
 								"type": "text"
 							}
 						],
-						"id": "01a299d3-8e20-700a-b750-442c6b4fad01",
+						"id": "01a299d3-8e20-700a-b750-442e7ee8f3d8",
 						"type": "paragraph"
 					}
 				],

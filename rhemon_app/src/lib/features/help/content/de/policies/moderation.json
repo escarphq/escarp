@@ -14,10 +14,11 @@
 					"01a299d3-8e2f-71b2-9f51-fa19da216234",
 					"01a299d3-8e2f-71b2-9f51-fa24b1067651",
 					"01a299d3-8e2f-71b2-9f51-fa2c3e1a7ca8",
-					"01a299d3-8e2f-71b2-9f51-fa334a429e50",
-					"01a299d3-8e2f-71b2-9f51-fa39d9beac2a",
-					"01a299d3-8e2f-71b2-9f51-fa3eea741076",
-					"01a299d3-8e2f-71b2-9f51-fa45ca1e2684"
+					"01a299d3-8e2f-71b2-9f51-fa35a6970d38",
+					"01a299d3-8e2f-71b2-9f51-fa3c188d1bc3",
+					"01a299d3-8e2f-71b2-9f51-fa423ff92d38",
+					"01a299d3-8e2f-71b2-9f51-fa4704afc16a",
+					"01a299d3-8e2f-71b2-9f51-fa4e8e38a83f"
 				],
 				"type": "article"
 			},
@@ -617,7 +618,7 @@
 			"01a299d3-8e2f-71b2-9f51-fa2db7bffe10": {
 				"content": [
 					{
-						"text": "Gewöhnliche Moderation und endgültige Entfernung",
+						"text": "Konten einschränken und Artikel schützen",
 						"type": "text"
 					}
 				],
@@ -628,11 +629,105 @@
 					{
 						"content": [
 							{
-								"text": "Es gibt zwei Arten einzugreifen, und sie unterscheiden sich darin, was übrig bleibt.",
+								"text": "Zwei Maßnahmen entfernen nichts, sondern begrenzen nur, was geändert werden kann. Beide können ein Enddatum haben und lassen sich jederzeit aufheben.",
 								"type": "text"
 							}
 						],
 						"id": "01a299d3-8e2f-71b2-9f51-fa2f998d2fc9",
+						"type": "paragraph"
+					},
+					{
+						"id": "01a299d3-8e2f-71b2-9f51-fa30746a6409",
+						"items": [
+							{
+								"content": [
+									{
+										"text": "Ein Konto einschränken.",
+										"type": "text",
+										"marks": [
+											{
+												"type": "emphasis"
+											}
+										]
+									},
+									{
+										"text": " Ein eingeschränktes Konto kann sich weiterhin anmelden und lesen. Es kann sein Passwort ändern, seine Entwürfe und unveröffentlichten Bilder löschen und seine Profilseite zurückziehen. Andere Änderungen sind nicht möglich, und seine Berechtigungen wirken nicht. Was es vorher veröffentlicht hat, bleibt unverändert.",
+										"type": "text"
+									}
+								],
+								"id": "01a299d3-8e2f-71b2-9f51-fa313dcfbc28"
+							},
+							{
+								"content": [
+									{
+										"text": "Einen Artikel schützen.",
+										"type": "text",
+										"marks": [
+											{
+												"type": "emphasis"
+											}
+										]
+									},
+									{
+										"text": " Solange ein Artikel geschützt ist, können nur Konten mit einer eigenen Berechtigung ihn, seine Adresse oder seine Sprache ändern. Alle können ihn weiterhin lesen, seine Versionsgeschichte öffnen und Entwürfe vorbereiten.",
+										"type": "text"
+									}
+								],
+								"id": "01a299d3-8e2f-71b2-9f51-fa32dbbc9ecf"
+							}
+						],
+						"ordered": false,
+						"type": "list"
+					},
+					{
+						"content": [
+							{
+								"text": "Beides braucht einen Grund. Der Grund für eine Einschränkung ist für das betroffene Konto bestimmt, der Grund für einen Schutz ist öffentlich. Keine der beiden Maßnahmen entscheidet, welche Seite in einem Streit recht hat.",
+								"type": "text"
+							}
+						],
+						"id": "01a299d3-8e2f-71b2-9f51-fa334a429e50",
+						"type": "paragraph"
+					},
+					{
+						"content": [
+							{
+								"text": "Wie die anderen Werkzeuge der Moderation lässt sich beides bisher nur über die Programmierschnittstelle nutzen. Die Webanwendung zeigt Einschränkungen, Schutz und deren Gründe noch nicht an.",
+								"type": "text"
+							}
+						],
+						"id": "01a299d3-8e2f-71b2-9f51-fa343b6b88bf",
+						"type": "paragraph"
+					}
+				],
+				"type": "text"
+			},
+			"01a299d3-8e2f-71b2-9f51-fa35a6970d38": {
+				"children": [
+					"01a299d3-8e2f-71b2-9f51-fa36c2486085",
+					"01a299d3-8e2f-71b2-9f51-fa37c66ad486"
+				],
+				"type": "section"
+			},
+			"01a299d3-8e2f-71b2-9f51-fa36c2486085": {
+				"content": [
+					{
+						"text": "Gewöhnliche Moderation und endgültige Entfernung",
+						"type": "text"
+					}
+				],
+				"type": "heading"
+			},
+			"01a299d3-8e2f-71b2-9f51-fa37c66ad486": {
+				"blocks": [
+					{
+						"content": [
+							{
+								"text": "Es gibt zwei Arten einzugreifen, und sie unterscheiden sich darin, was übrig bleibt.",
+								"type": "text"
+							}
+						],
+						"id": "01a299d3-8e2f-71b2-9f51-fa38e897e56e",
 						"type": "paragraph"
 					},
 					{
@@ -651,7 +746,7 @@
 								"type": "text"
 							}
 						],
-						"id": "01a299d3-8e2f-71b2-9f51-fa30746a6409",
+						"id": "01a299d3-8e2f-71b2-9f51-fa39d9beac2a",
 						"type": "paragraph"
 					},
 					{
@@ -670,7 +765,7 @@
 								"type": "text"
 							}
 						],
-						"id": "01a299d3-8e2f-71b2-9f51-fa313dcfbc28",
+						"id": "01a299d3-8e2f-71b2-9f51-fa3a78843e19",
 						"type": "paragraph"
 					},
 					{
@@ -689,20 +784,20 @@
 								"type": "text"
 							}
 						],
-						"id": "01a299d3-8e2f-71b2-9f51-fa32dbbc9ecf",
+						"id": "01a299d3-8e2f-71b2-9f51-fa3ba3ad293c",
 						"type": "paragraph"
 					}
 				],
 				"type": "text"
 			},
-			"01a299d3-8e2f-71b2-9f51-fa334a429e50": {
+			"01a299d3-8e2f-71b2-9f51-fa3c188d1bc3": {
 				"children": [
-					"01a299d3-8e2f-71b2-9f51-fa343b6b88bf",
-					"01a299d3-8e2f-71b2-9f51-fa35a6970d38"
+					"01a299d3-8e2f-71b2-9f51-fa3df7fc3175",
+					"01a299d3-8e2f-71b2-9f51-fa3eea741076"
 				],
 				"type": "section"
 			},
-			"01a299d3-8e2f-71b2-9f51-fa343b6b88bf": {
+			"01a299d3-8e2f-71b2-9f51-fa3df7fc3175": {
 				"content": [
 					{
 						"text": "Was du nach einer Entfernung siehst",
@@ -711,7 +806,7 @@
 				],
 				"type": "heading"
 			},
-			"01a299d3-8e2f-71b2-9f51-fa35a6970d38": {
+			"01a299d3-8e2f-71b2-9f51-fa3eea741076": {
 				"blocks": [
 					{
 						"content": [
@@ -720,7 +815,7 @@
 								"type": "text"
 							}
 						],
-						"id": "01a299d3-8e2f-71b2-9f51-fa36c2486085",
+						"id": "01a299d3-8e2f-71b2-9f51-fa3f09bb7205",
 						"type": "paragraph"
 					},
 					{
@@ -730,7 +825,7 @@
 								"type": "text"
 							}
 						],
-						"id": "01a299d3-8e2f-71b2-9f51-fa37c66ad486",
+						"id": "01a299d3-8e2f-71b2-9f51-fa40386a263a",
 						"type": "paragraph"
 					},
 					{
@@ -740,20 +835,20 @@
 								"type": "text"
 							}
 						],
-						"id": "01a299d3-8e2f-71b2-9f51-fa38e897e56e",
+						"id": "01a299d3-8e2f-71b2-9f51-fa419b98c780",
 						"type": "paragraph"
 					}
 				],
 				"type": "text"
 			},
-			"01a299d3-8e2f-71b2-9f51-fa39d9beac2a": {
+			"01a299d3-8e2f-71b2-9f51-fa423ff92d38": {
 				"children": [
-					"01a299d3-8e2f-71b2-9f51-fa3a78843e19",
-					"01a299d3-8e2f-71b2-9f51-fa3ba3ad293c"
+					"01a299d3-8e2f-71b2-9f51-fa43ccac4feb",
+					"01a299d3-8e2f-71b2-9f51-fa440d54bef7"
 				],
 				"type": "section"
 			},
-			"01a299d3-8e2f-71b2-9f51-fa3a78843e19": {
+			"01a299d3-8e2f-71b2-9f51-fa43ccac4feb": {
 				"content": [
 					{
 						"text": "Das Audit-Protokoll",
@@ -762,16 +857,16 @@
 				],
 				"type": "heading"
 			},
-			"01a299d3-8e2f-71b2-9f51-fa3ba3ad293c": {
+			"01a299d3-8e2f-71b2-9f51-fa440d54bef7": {
 				"blocks": [
 					{
 						"content": [
 							{
-								"text": "Jede Entfernung, jede Änderung an Rollen und jeder Schritt bei der Bearbeitung einer Meldung wird in einem Audit-Protokoll festgehalten, mit dem handelnden Konto und dem Zeitpunkt. Einträge lassen sich über Rhemon weder ändern noch löschen und enthalten nie den entfernten Inhalt.",
+								"text": "Jede Entfernung, jede Einschränkung und jeder Schutz, jede Änderung an Rollen und jeder Schritt bei der Bearbeitung einer Meldung wird in einem Audit-Protokoll festgehalten, mit dem handelnden Konto und dem Zeitpunkt. Einträge lassen sich über Rhemon weder ändern noch löschen und enthalten nie den entfernten Inhalt.",
 								"type": "text"
 							}
 						],
-						"id": "01a299d3-8e2f-71b2-9f51-fa3c188d1bc3",
+						"id": "01a299d3-8e2f-71b2-9f51-fa45ca1e2684",
 						"type": "paragraph"
 					},
 					{
@@ -781,20 +876,20 @@
 								"type": "text"
 							}
 						],
-						"id": "01a299d3-8e2f-71b2-9f51-fa3df7fc3175",
+						"id": "01a299d3-8e2f-71b2-9f51-fa4693c70cd0",
 						"type": "paragraph"
 					}
 				],
 				"type": "text"
 			},
-			"01a299d3-8e2f-71b2-9f51-fa3eea741076": {
+			"01a299d3-8e2f-71b2-9f51-fa4704afc16a": {
 				"children": [
-					"01a299d3-8e2f-71b2-9f51-fa3f09bb7205",
-					"01a299d3-8e2f-71b2-9f51-fa40386a263a"
+					"01a299d3-8e2f-71b2-9f51-fa48ad56d69d",
+					"01a299d3-8e2f-71b2-9f51-fa498687837b"
 				],
 				"type": "section"
 			},
-			"01a299d3-8e2f-71b2-9f51-fa3f09bb7205": {
+			"01a299d3-8e2f-71b2-9f51-fa48ad56d69d": {
 				"content": [
 					{
 						"text": "Widerspruch",
@@ -803,7 +898,7 @@
 				],
 				"type": "heading"
 			},
-			"01a299d3-8e2f-71b2-9f51-fa40386a263a": {
+			"01a299d3-8e2f-71b2-9f51-fa498687837b": {
 				"blocks": [
 					{
 						"content": [
@@ -812,7 +907,7 @@
 								"type": "text"
 							}
 						],
-						"id": "01a299d3-8e2f-71b2-9f51-fa419b98c780",
+						"id": "01a299d3-8e2f-71b2-9f51-fa4a0892122e",
 						"type": "paragraph"
 					},
 					{
@@ -822,7 +917,7 @@
 								"type": "text"
 							}
 						],
-						"id": "01a299d3-8e2f-71b2-9f51-fa423ff92d38",
+						"id": "01a299d3-8e2f-71b2-9f51-fa4b0bfb3cb4",
 						"type": "paragraph"
 					},
 					{
@@ -841,7 +936,7 @@
 								"type": "text"
 							}
 						],
-						"id": "01a299d3-8e2f-71b2-9f51-fa43ccac4feb",
+						"id": "01a299d3-8e2f-71b2-9f51-fa4cf3209809",
 						"type": "paragraph"
 					},
 					{
@@ -851,20 +946,20 @@
 								"type": "text"
 							}
 						],
-						"id": "01a299d3-8e2f-71b2-9f51-fa440d54bef7",
+						"id": "01a299d3-8e2f-71b2-9f51-fa4df36c6cec",
 						"type": "paragraph"
 					}
 				],
 				"type": "text"
 			},
-			"01a299d3-8e2f-71b2-9f51-fa45ca1e2684": {
+			"01a299d3-8e2f-71b2-9f51-fa4e8e38a83f": {
 				"children": [
-					"01a299d3-8e2f-71b2-9f51-fa4693c70cd0",
-					"01a299d3-8e2f-71b2-9f51-fa4704afc16a"
+					"01a299d3-8e2f-71b2-9f51-fa4fb07c3145",
+					"01a299d3-8e2f-71b2-9f51-fa509012745a"
 				],
 				"type": "section"
 			},
-			"01a299d3-8e2f-71b2-9f51-fa4693c70cd0": {
+			"01a299d3-8e2f-71b2-9f51-fa4fb07c3145": {
 				"content": [
 					{
 						"text": "Was noch nicht verfügbar ist",
@@ -873,29 +968,11 @@
 				],
 				"type": "heading"
 			},
-			"01a299d3-8e2f-71b2-9f51-fa4704afc16a": {
+			"01a299d3-8e2f-71b2-9f51-fa509012745a": {
 				"blocks": [
 					{
-						"id": "01a299d3-8e2f-71b2-9f51-fa48ad56d69d",
+						"id": "01a299d3-8e2f-71b2-9f51-fa51f13c94a3",
 						"items": [
-							{
-								"content": [
-									{
-										"text": "Konten sperren und Artikel vor Bearbeitung schützen.",
-										"type": "text",
-										"marks": [
-											{
-												"type": "emphasis"
-											}
-										]
-									},
-									{
-										"text": " Beides ist in Entwicklung.",
-										"type": "text"
-									}
-								],
-								"id": "01a299d3-8e2f-71b2-9f51-fa498687837b"
-							},
 							{
 								"content": [
 									{
@@ -912,7 +989,7 @@
 										"type": "text"
 									}
 								],
-								"id": "01a299d3-8e2f-71b2-9f51-fa4a0892122e"
+								"id": "01a299d3-8e2f-71b2-9f51-fa52eed144c7"
 							},
 							{
 								"content": [
@@ -930,7 +1007,7 @@
 										"type": "text"
 									}
 								],
-								"id": "01a299d3-8e2f-71b2-9f51-fa4b0bfb3cb4"
+								"id": "01a299d3-8e2f-71b2-9f51-fa53fdc8f1e0"
 							}
 						],
 						"ordered": false,

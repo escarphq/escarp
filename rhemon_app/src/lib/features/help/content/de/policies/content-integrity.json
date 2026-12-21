@@ -517,7 +517,7 @@
 					{
 						"content": [
 							{
-								"text": "Jede veröffentlichte Version behält Autorschaft, Datum und Zusammenfassung in der öffentlichen Versionsgeschichte, und alle können sie öffnen. Rhemon kann zwei Versionen noch nicht vergleichen, deshalb zeigt erst eine gute Zusammenfassung anderen, wo sie hinsehen sollen. Eine frühere Version wiederherzustellen löscht die späteren nicht; es kommt eine neue Version hinzu.",
+								"text": "Jede veröffentlichte Version behält Autorschaft, Datum und Zusammenfassung in der öffentlichen Versionsgeschichte, und alle können sie öffnen. Die Webanwendung kann zwei Versionen noch nicht vergleichen, deshalb zeigt erst eine gute Zusammenfassung anderen, wo sie hinsehen sollen. Eine frühere Version wiederherzustellen löscht die späteren nicht; es kommt eine neue Version hinzu.",
 								"type": "text"
 							}
 						],

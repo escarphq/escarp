@@ -517,7 +517,7 @@
 					{
 						"content": [
 							{
-								"text": "Every published version keeps its author, date and summary in the public history, and anyone can open it. Rhemon cannot compare two versions yet, so a good edit summary is what tells others where to look. Restoring an earlier version does not delete the later ones; it adds a new version.",
+								"text": "Every published version keeps its author, date and summary in the public history, and anyone can open it. The web application cannot compare two versions yet, so a good edit summary is what tells others where to look. Restoring an earlier version does not delete the later ones; it adds a new version.",
 								"type": "text"
 							}
 						],

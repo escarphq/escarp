@@ -1089,6 +1089,42 @@
 									}
 								],
 								"id": "01a299d3-8e20-700a-b750-44293ba7cd5d"
+							},
+							{
+								"content": [
+									{
+										"text": "Restriction.",
+										"type": "text",
+										"marks": [
+											{
+												"type": "emphasis"
+											}
+										]
+									},
+									{
+										"text": " Authorized moderators restrict an account, for a time or until further notice. It can still read, but no longer change anything on Rhemon apart from a few things of its own.",
+										"type": "text"
+									}
+								],
+								"id": "01a299d3-8e20-700a-b750-442a5adaf435"
+							},
+							{
+								"content": [
+									{
+										"text": "Protection.",
+										"type": "text",
+										"marks": [
+											{
+												"type": "emphasis"
+											}
+										]
+									},
+									{
+										"text": " Authorized moderators protect an article, so that only accounts with a dedicated permission can change it.",
+										"type": "text"
+									}
+								],
+								"id": "01a299d3-8e20-700a-b750-442b1b0c90f4"
 							}
 						],
 						"ordered": false,
@@ -1097,21 +1133,21 @@
 					{
 						"content": [
 							{
-								"text": "Rhemon cannot suspend an account or protect an article yet; both functions are in development. Changes you make remain visible in the history under your account name.",
+								"text": "Changes you make remain visible in the history under your account name.",
 								"type": "text"
 							}
 						],
-						"id": "01a299d3-8e20-700a-b750-442a5adaf435",
+						"id": "01a299d3-8e20-700a-b750-442c6b4fad01",
 						"type": "paragraph"
 					},
 					{
 						"content": [
 							{
-								"text": "Who moderates, what can be removed and how it is recorded is explained on the Moderation page in Policies.",
+								"text": "Who moderates, what the measures do and how they are recorded is explained on the Moderation page in Policies.",
 								"type": "text"
 							}
 						],
-						"id": "01a299d3-8e20-700a-b750-442b1b0c90f4",
+						"id": "01a299d3-8e20-700a-b750-442d1fe846ad",
 						"type": "paragraph"
 					},
 					{
@@ -1121,7 +1157,7 @@
 								"type": "text"
 							}
 						],
-						"id": "01a299d3-8e20-700a-b750-442c6b4fad01",
+						"id": "01a299d3-8e20-700a-b750-442e7ee8f3d8",
 						"type": "paragraph"
 					}
 				],
