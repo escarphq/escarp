@@ -3,9 +3,11 @@
 	import { onMount } from 'svelte';
 	import { goto } from '$app/navigation';
 	import { resolve } from '$app/paths';
+	import { page } from '$app/state';
 	import { loadCurrentArticle } from '#lib/features/articles/api.ts';
 	import { getAccountSession } from '#lib/features/auth/account-session.svelte.ts';
 	import type { Account } from '#lib/features/auth/api.ts';
+	import { resolveSignInPath } from '#lib/features/auth/return-path.ts';
 	import { generateUuidV7 } from '#lib/features/documents/ids.ts';
 	import { draftApi, type DraftMetadata, type DraftTarget } from '#lib/features/drafts/api.ts';
 	import { ownProfileDocumentApi } from '#lib/features/profiles/own-document.ts';
@@ -135,11 +137,14 @@
 				<ActionButton primary onclick={() => void open(true)}>Edit here</ActionButton>
 			</div>
 		{:else if result.kind === 'signed-out'}
-			<h1>Sign in to open this draft</h1>
-			<p>Drafts are private. Only the account that created a draft can open it.</p>
+			<h1>Sign in to use Studio</h1>
+			<p>
+				Studio saves your work as private drafts of your account. After you sign in, you return
+				here.
+			</p>
 			<div class="actions">
-				<a href={resolve('/login')} target="_blank">Sign in in a new tab</a>
-				<ActionButton primary onclick={() => void open()}>Open draft</ActionButton>
+				<!-- eslint-disable-next-line svelte/no-navigation-without-resolve -->
+				<a href={resolveSignInPath(`${page.url.pathname}${page.url.search}`)}>Sign in</a>
 			</div>
 		{:else if result.kind === 'unsupported'}
 			{@const { pending } = result}

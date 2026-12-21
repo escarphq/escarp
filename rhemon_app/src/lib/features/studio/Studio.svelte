@@ -33,10 +33,7 @@
 	});
 
 	$effect(() => {
-		const pause = sync.pause;
-		if (pause && (pause.kind !== 'signed-out' || untrack(() => sync.account) !== null)) {
-			session.draftDecisionOpen = true;
-		}
+		if (sync.pause) session.draftDecisionOpen = true;
 	});
 
 	beforeNavigate((navigation) => {
@@ -74,11 +71,8 @@
 	}
 
 	async function resume() {
-		const wasAnonymous = sync.account === null;
-		const unchanged = !sync.unsaved;
 		await sync.resume();
 		void media.revalidate();
-		if (wasAnonymous && unchanged && sync.account !== null && !sync.unsaved) session.reopen();
 	}
 
 	onMount(() => {

@@ -350,29 +350,7 @@ export async function openDocument(
 	const lookup = await services.api.loadCredentials();
 	if (lookup.kind === 'failed') return { kind: 'failed', failure: lookup.failure };
 	const key = documentKey(target);
-	if (lookup.kind === 'signed-out') {
-		if (target.kind === 'draft' || target.kind === 'profile') return { kind: 'signed-out' };
-		const article = target.kind === 'article' ? target.article : null;
-		return {
-			kind: 'ready',
-			opening: {
-				article,
-				profile: null,
-				document: published ?? services.createDocument('article'),
-				start: {
-					account: null,
-					key,
-					target: initialTarget(target, null),
-					draft: null,
-					diagnostics: [],
-					unsaved: false,
-					attempt: null,
-					pause: { kind: 'signed-out' },
-					stored: true
-				}
-			}
-		};
-	}
+	if (lookup.kind === 'signed-out') return { kind: 'signed-out' };
 	const { account } = lookup.credentials;
 	const leaseName = `${account.id}:${key}`;
 	if (takeOver) await services.lease.takeOver(leaseName);

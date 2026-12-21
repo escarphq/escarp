@@ -454,26 +454,6 @@ describe('accounts', () => {
 		await elapse(0);
 		expect(readHeading(server.only().document)).toBe('Two');
 	});
-
-	it('does not replace older unsaved changes found after signing in', async () => {
-		const earlier = await open();
-		server.online = false;
-		earlier.rename('Older');
-		await elapse(SAVE_DELAY_MS);
-		await close(earlier);
-		server.online = true;
-		server.account = null;
-		const { sync, rename } = await open();
-		rename('Newer');
-		await elapse(SAVE_DELAY_MS);
-		server.account = ADA;
-		await sync.resume();
-		expect(sync.pause?.kind).toBe('local-copy');
-		await elapse(60_000);
-		expect(readPendingHeading(ADA.id, KEY)).toBe('Older');
-		expect(await sync.replaceLocalCopy()).toBe(true);
-		expect(readHeading(server.only().document)).toBe('Newer');
-	});
 });
 
 describe('reopening', () => {
@@ -1108,6 +1088,8 @@ describe('profile pages', () => {
 	it('asks for an account first', async () => {
 		server.account = null;
 		expect(await openKind(PROFILE_TARGET)).toBe('signed-out');
+		expect(await openKind(ARTICLE_TARGET)).toBe('signed-out');
+		expect(await openKind({ kind: 'new', id: 'new-1' })).toBe('signed-out');
 	});
 });
 

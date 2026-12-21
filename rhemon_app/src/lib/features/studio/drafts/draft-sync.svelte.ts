@@ -77,7 +77,7 @@ export type PublishOutcome =
 	| { kind: 'failed'; failure: ApiFailure };
 
 export interface SyncStart {
-	account: Account | null;
+	account: Account;
 	key: string;
 	target: DraftTarget;
 	draft: DraftMetadata | null;
@@ -135,7 +135,7 @@ function bindingKey(target: DraftTarget, draft: DraftMetadata): string {
 
 export class DraftSync {
 	readonly #options: SyncOptions;
-	#account = $state.raw<Account | null>(null);
+	readonly #account: Account;
 	#credentials: Credentials | null = null;
 	#key: string;
 	#attempt: SaveAttempt | null;
@@ -195,7 +195,7 @@ export class DraftSync {
 		this.#schedule();
 	}
 
-	get account(): Account | null {
+	get account(): Account {
 		return this.#account;
 	}
 
@@ -220,13 +220,11 @@ export class DraftSync {
 	}
 
 	get storedLocally(): boolean {
-		return (
-			this.#account !== null && !this.#storageFailed && this.#storedGeneration === this.#generation
-		);
+		return !this.#storageFailed && this.#storedGeneration === this.#generation;
 	}
 
 	get canBackUp(): boolean {
-		return this.#account !== null && !this.#storageFailed;
+		return !this.#storageFailed;
 	}
 
 	get unconfirmedSummary(): string | undefined {
@@ -325,7 +323,7 @@ export class DraftSync {
 		if (lookup.kind !== 'signed-in' || this.#pause?.kind !== kind) return;
 		this.#pause = null;
 		this.#credentials = lookup.credentials;
-		if (!(await this.#acceptAccount(lookup.credentials.account))) return;
+		if (!this.#acceptAccount(lookup.credentials.account)) return;
 		this.#options.onSignedIn?.(lookup.credentials.account);
 		this.#schedule();
 	}
@@ -350,7 +348,7 @@ export class DraftSync {
 	}
 
 	async replaceLocalCopy(): Promise<boolean> {
-		if (this.#pause?.kind !== 'local-copy' || !this.#account) return false;
+		if (this.#pause?.kind !== 'local-copy') return false;
 		await this.#claim(this.#account);
 		return this.#saveAfterDecision();
 	}
@@ -581,7 +579,7 @@ export class DraftSync {
 		if (this.#isGone()) return;
 		const takeOver = this.#takeOver;
 		this.#takeOver = false;
-		if (key !== previousKey && this.#account) {
+		if (key !== previousKey) {
 			const { lease, local, writer } = this.#options;
 			const account = this.#account;
 			await this.storeNow();
@@ -776,28 +774,13 @@ export class DraftSync {
 			return null;
 		}
 		this.#credentials = lookup.credentials;
-		return (await this.#acceptAccount(lookup.credentials.account)) ? lookup.credentials : null;
+		return this.#acceptAccount(lookup.credentials.account) ? lookup.credentials : null;
 	}
 
-	async #acceptAccount(account: Account): Promise<boolean> {
-		if (this.#account) {
-			if (this.#account.id === account.id) return true;
-			this.#pauseWith({ kind: 'other-account' });
-			return false;
-		}
-		const { lease, local } = this.#options;
-		if (!(await lease.acquire(this.#leaseName(account, this.#key)))) {
-			this.#pauseWith({ kind: 'elsewhere' });
-			return false;
-		}
-		this.#account = account;
-		const stored = await this.#useStorage(() => local.read(account.id, this.#key));
-		if (stored?.pending) {
-			this.#pauseWith({ kind: 'local-copy' });
-			return false;
-		}
-		await this.#claim(account);
-		return true;
+	#acceptAccount(account: Account): boolean {
+		if (this.#account.id === account.id) return true;
+		this.#pauseWith({ kind: 'other-account' });
+		return false;
 	}
 
 	async #claim(account: Account): Promise<void> {
@@ -868,7 +851,7 @@ export class DraftSync {
 	}
 
 	#storeSoon() {
-		if (!this.#account || this.#storeTimer !== undefined) return;
+		if (this.#storeTimer !== undefined) return;
 		this.#storeTimer = setTimeout(() => void this.storeNow(), LOCAL_SAVE_DELAY_MS);
 	}
 
@@ -891,7 +874,7 @@ export class DraftSync {
 	#describeLocalDraft(): LocalDraft | undefined {
 		const account = this.#account;
 		const kind = this.#pause?.kind;
-		if (!account || this.#finished || kind === 'elsewhere' || kind === 'local-copy') {
+		if (this.#finished || kind === 'elsewhere' || kind === 'local-copy') {
 			return undefined;
 		}
 		return {
@@ -917,7 +900,7 @@ export class DraftSync {
 
 	async #removeLocalCopy(): Promise<void> {
 		const account = this.#account;
-		if (!account || this.#pause?.kind === 'local-copy') return;
+		if (this.#pause?.kind === 'local-copy') return;
 		const { local, writer } = this.#options;
 		await this.#useStorage(() => local.remove(account.id, this.#key, writer));
 	}

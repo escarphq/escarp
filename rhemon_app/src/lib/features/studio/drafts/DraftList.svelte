@@ -3,6 +3,7 @@
 	import { onMount } from 'svelte';
 	import { resolve } from '$app/paths';
 	import { formatRevisionTimestamp } from '#lib/features/articles/format.ts';
+	import { resolveSignInPath } from '#lib/features/auth/return-path.ts';
 	import { draftApi } from '#lib/features/drafts/api.ts';
 	import { UNTITLED } from '../session/document-info.ts';
 	import ActionButton from '../ui/ActionButton.svelte';
@@ -50,7 +51,10 @@
 	{#if !listing}
 		<p class="note">Loading drafts…</p>
 	{:else if listing.kind === 'signed-out'}
-		<p class="note"><a href={resolve('/login')}>Sign in</a> to save and find your drafts.</p>
+		<p class="note">
+			<!-- eslint-disable-next-line svelte/no-navigation-without-resolve -->
+			<a href={resolveSignInPath(resolve('/studio'))}>Sign in</a> to save and find your drafts.
+		</p>
 	{:else if listing.kind === 'failed'}
 		<div class="failed" role="alert">
 			<p>Your drafts could not be loaded. {describeFailure(listing.failure)}</p>
