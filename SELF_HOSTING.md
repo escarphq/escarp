@@ -248,6 +248,11 @@ reading request headers to 10 seconds and adds these headers to every response:
 - `X-Content-Type-Options`, `X-Frame-Options`, `Referrer-Policy`,
   `Cross-Origin-Opener-Policy` and `Permissions-Policy`.
 
+Caddy ends a response after 360 seconds, and since version 2.11.6 also when the
+client accepts no data for a minute. It compresses the export of account data
+(`GET /api/v1/account/export`), which makes it more likely to finish in time. An
+export that is cut off reaches the client as a failed download.
+
 Any reverse proxy works if it keeps this split, sets the same headers and passes
 the `Origin` header through unchanged. Set `RHEMON_PUBLIC_APP_URL` on the API
 and `ORIGIN` on the web application to the public address of that origin.
@@ -838,7 +843,9 @@ verification requests use `RHEMON_EMAIL_VERIFICATION_LIMIT_WINDOW_SECONDS` as
 their window. Login
 attempts are also limited per identifier. Password changes are limited to 5
 per account in 15 minutes, and profile and badge changes to 30 per account in
-10 minutes. All of these limits are held in memory per instance.
+10 minutes. An account can export its data 5 times per hour, one export at a
+time, and an instance runs at most 4 exports at once. All of these limits are
+held in memory per instance.
 
 #### Articles
 
@@ -1350,8 +1357,12 @@ does not replace stopping every instance in step 2.
 - Rate limits are held in memory per instance, so Rhemon is meant to run as a
   single API instance; several instances would also need shared media storage
   such as S3.
-- There is no built-in backup schedule, export or import; use the commands in
-  [Backup and restore](#backup-and-restore).
+- There is no built-in backup schedule and no export or import of a whole
+  installation; use the commands in [Backup and restore](#backup-and-restore).
+- The export of account data links to uploaded images, but does not contain the
+  image files.
+- Exporting a very large account over a slow connection can fail, because Caddy
+  limits the time for a response, see [Reverse proxy](#reverse-proxy).
 - Without `compose.production.yaml`, the API's database role owns the tables,
   so it could change or remove the triggers that keep the audit log and the
   revision history unchangeable. With it, the API runs with a separate runtime

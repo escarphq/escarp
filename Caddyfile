@@ -23,6 +23,7 @@
 	import security_headers
 
 	handle /api/* {
+		encode /api/v1/account/export zstd gzip
 		reverse_proxy api:8080 {
 			transport http {
 				keepalive 5s
