@@ -19,7 +19,9 @@
 	let { editor, interaction, editingId }: Props = $props();
 
 	const hoveredBox = $derived(
-		editor.hoveredId !== undefined && !editor.selectedIds.includes(editor.hoveredId)
+		editor.hoveredId !== undefined &&
+			!editor.selectedIds.includes(editor.hoveredId) &&
+			!editor.connectors.has(editor.hoveredId)
 			? editor.boxes.get(editor.hoveredId)
 			: undefined
 	);
@@ -33,11 +35,12 @@
 	const groupBox = $derived(
 		selectedBoxes.length > 1 && selectionBounds ? { ...selectionBounds, rotation: 0 } : undefined
 	);
+	const elementBoxes = $derived(selectedBoxes.filter(({ id }) => !editor.connectors.has(id)));
 	const single = $derived(
 		selectedBoxes.length === 1 && selectedBoxes[0].id !== editingId ? selectedBoxes[0] : undefined
 	);
 	const sizeBadge = $derived.by(() => {
-		if (!selectionBounds) return undefined;
+		if (!selectionBounds || elementBoxes.length === 0) return undefined;
 		const bottom = editor.toScreen({
 			x: selectionBounds.x + selectionBounds.width / 2,
 			y: selectionBounds.y + selectionBounds.height
@@ -58,7 +61,7 @@
 	{#if groupBox}
 		<ScreenBox {editor} box={groupBox} class="group-outline" />
 	{/if}
-	{#each selectedBoxes as { id, box } (id)}
+	{#each elementBoxes as { id, box } (id)}
 		<ScreenBox
 			{editor}
 			{box}

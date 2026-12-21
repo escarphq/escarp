@@ -20,6 +20,7 @@ import Puzzle from '@lucide/svelte/icons/puzzle';
 import Sigma from '@lucide/svelte/icons/sigma';
 import Square from '@lucide/svelte/icons/square';
 import Table from '@lucide/svelte/icons/table';
+import Workflow from '@lucide/svelte/icons/workflow';
 import Video from '@lucide/svelte/icons/video';
 import type { ShapeKind } from '#lib/features/documents/types.ts';
 import type { Insertion } from '../../canvas/placement.ts';
@@ -36,6 +37,7 @@ export type LibraryAction =
 	| { kind: 'shape'; shape: ShapeKind }
 	| { kind: 'content'; create: (createId: CreateId) => Insertion; startsEditing?: boolean }
 	| { kind: 'media' }
+	| { kind: 'connector' }
 	| { kind: 'unavailable'; reason: string };
 
 export interface LibraryItem {
@@ -138,6 +140,18 @@ export const LIBRARY: readonly LibraryGroup[] = [
 				icon: Circle,
 				keywords: ['shape', 'circle'],
 				action: { kind: 'shape', shape: 'ellipse' }
+			},
+			{
+				id: 'connector',
+				get label() {
+					return m.studio_library_connector_label();
+				},
+				get description() {
+					return m.studio_library_connector_description();
+				},
+				icon: Workflow,
+				keywords: ['shape', 'arrow', 'line', 'diagram'],
+				action: { kind: 'connector' }
 			},
 			{
 				id: 'line',

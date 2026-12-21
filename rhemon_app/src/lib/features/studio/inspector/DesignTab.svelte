@@ -2,6 +2,8 @@
 <script lang="ts">
 	import { m } from '#lib/paraglide/messages.js';
 	import MousePointer2 from '@lucide/svelte/icons/mouse-pointer-2';
+	import { isConnector } from '../connectors/connections.ts';
+	import ConnectorDesign from '../connectors/ConnectorDesign.svelte';
 	import { getStudioSession } from '../session/studio-session.svelte.ts';
 	import AlignmentBar from './AlignmentBar.svelte';
 	import ArtboardSection from './ArtboardSection.svelte';
@@ -25,6 +27,7 @@
 
 	const ids = $derived(editor.selectedIds);
 	const nodes = $derived(ids.map((id) => editor.document.nodes[id]));
+	const placed = $derived(nodes.filter((node) => !isConnector(node)));
 	const kind = $derived(resolveSelectionKind(nodes));
 </script>
 
@@ -38,13 +41,17 @@
 	/>
 	<ArtboardSection />
 {:else}
-	<SelectionHeader {nodes}>
+	<SelectionHeader {nodes} document={editor.document}>
 		{#snippet actions()}
 			<LayerOrderButtons />
 		{/snippet}
 	</SelectionHeader>
-	<AlignmentBar />
-	<TransformSection {ids} />
+	{#if kind === 'connector'}
+		<ConnectorDesign {ids} store={editor.store} />
+	{:else}
+		<AlignmentBar />
+		<TransformSection {ids} />
+	{/if}
 	{#if kind === 'shape'}
 		<FillSection {ids} />
 	{:else if kind === 'path'}
@@ -54,7 +61,9 @@
 	{:else if kind === 'group' && ids.length === 1}
 		<GroupLayoutSection id={ids[0]} />
 	{/if}
-	<ResponsiveSection {nodes} />
+	{#if placed.length > 0}
+		<ResponsiveSection nodes={placed} />
+	{/if}
 	<IssuesSection {ids} />
 	<PlannedSection features={listPlannedDesign(kind)} />
 {/if}

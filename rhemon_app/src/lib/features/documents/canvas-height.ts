@@ -36,20 +36,20 @@ export interface MeasuredCanvas {
 	extents: readonly ElementExtent[];
 }
 
-interface Member {
+export interface Member {
 	id: NodeId;
 	node: DocumentNode;
 	frame: Frame;
 }
 
-interface Placement {
+export interface Placement {
 	x: number;
 	y: number;
 	scale: number;
 	rotation: number;
 }
 
-interface Measurement {
+export interface Measurement {
 	document: ArticleDocument;
 	tree: DocumentTree;
 	breakpoint: Breakpoint;
@@ -64,7 +64,7 @@ interface Surroundings {
 
 const measuredDocuments = new WeakMap<ArticleDocument, readonly MeasuredCanvas[]>();
 
-const CANVAS_PLACEMENT: Placement = { x: 0, y: 0, scale: 1, rotation: 0 };
+export const CANVAS_PLACEMENT: Placement = { x: 0, y: 0, scale: 1, rotation: 0 };
 
 function locate(placement: Placement, x: number, y: number): { x: number; y: number } {
 	const cos = Math.cos(placement.rotation);
@@ -112,7 +112,36 @@ function listMembers(
 	return members;
 }
 
-function measureBoxHeight(measurement: Measurement, { id, node, frame }: Member): number {
+export function placeCenter(container: Placement, frame: Frame, height: number): Placement {
+	return {
+		...locate(container, frame.x + frame.width / 2, frame.y + height / 2),
+		scale: container.scale,
+		rotation: container.rotation + (frame.rotation ?? 0) / DEGREES_PER_RADIAN
+	};
+}
+
+export function placeContent(
+	center: Placement,
+	frame: Frame,
+	height: number,
+	layout: ResolvedLayout
+): Placement {
+	return {
+		...locate(center, -frame.width / 2, -height / 2),
+		scale: (center.scale * frame.width) / layout.width,
+		rotation: center.rotation
+	};
+}
+
+export function startMeasurement(
+	document: ArticleDocument,
+	tree: DocumentTree,
+	breakpoint: Breakpoint
+): Measurement {
+	return { document, tree, breakpoint, boxHeights: new Map() };
+}
+
+export function measureBoxHeight(measurement: Measurement, { id, node, frame }: Member): number {
 	const known = measurement.boxHeights.get(id);
 	if (known !== undefined) return known;
 	const layout = resolveLayout(node, measurement.breakpoint);
@@ -129,18 +158,12 @@ function measureBoxHeight(measurement: Measurement, { id, node, frame }: Member)
 function measureBottom(measurement: Measurement, member: Member, container: Placement): number {
 	const { id, node, frame } = member;
 	const height = measureBoxHeight(measurement, member);
-	const rotation = container.rotation + (frame.rotation ?? 0) / DEGREES_PER_RADIAN;
-	const center = locate(container, frame.x + frame.width / 2, frame.y + height / 2);
+	const center = placeCenter(container, frame, height);
 	const bottom =
-		center.y + container.scale * measureVerticalReach(node, frame.width, height, rotation);
+		center.y + container.scale * measureVerticalReach(node, frame.width, height, center.rotation);
 	const layout = resolveLayout(node, measurement.breakpoint);
 	if (!layout) return bottom;
-	const box: Placement = { ...center, scale: container.scale, rotation };
-	const content: Placement = {
-		...locate(box, -frame.width / 2, -height / 2),
-		scale: (container.scale * frame.width) / layout.width,
-		rotation
-	};
+	const content = placeContent(center, frame, height, layout);
 	return listMembers(measurement, id, layout).reduce(
 		(lowest, child) => Math.max(lowest, measureBottom(measurement, child, content)),
 		bottom
@@ -195,7 +218,7 @@ function measureBreakpoint(
 	tree: DocumentTree,
 	breakpoint: Breakpoint
 ): MeasuredCanvas[] {
-	const measurement = { document, tree, breakpoint, boxHeights: new Map<NodeId, number>() };
+	const measurement = startMeasurement(document, tree, breakpoint);
 	const canvases: MeasuredCanvas[] = [];
 	const visit = (id: NodeId, surroundings: Surroundings) => {
 		const node = document.nodes[id];

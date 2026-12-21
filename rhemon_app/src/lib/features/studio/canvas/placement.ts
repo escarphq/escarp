@@ -25,6 +25,7 @@ import type {
 import { resolveElement } from '../elements/registry.ts';
 import { findDocumentEnd, PLACEMENT_GAP } from './document-end.ts';
 import type { Rect } from './geometry.ts';
+import { readLayer } from './layers.ts';
 import type { Size } from './viewport.svelte.ts';
 
 export interface PlacedNode {
@@ -92,7 +93,7 @@ function findNextZ(
 	container: Container,
 	layout: ResolvedLayout
 ): number {
-	const stacked = listFrames(document, container, layout).map(({ frame }) => frame.z);
+	const stacked = container.members.flatMap((id) => readLayer(document.nodes[id], layout) ?? []);
 	return stacked.length === 0 ? 0 : Math.max(...stacked) + 1;
 }
 

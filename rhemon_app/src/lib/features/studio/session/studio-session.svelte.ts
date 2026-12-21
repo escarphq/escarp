@@ -31,6 +31,7 @@ import { CanvasInteraction } from '../canvas/interaction.svelte.ts';
 import type { Point } from '../canvas/geometry.ts';
 import { insertTextAt } from '../panels/insert/insertions.ts';
 import { revealNodes } from '../canvas/view/framing.ts';
+import { ConnectorTool } from '../connectors/connector-tool.svelte.ts';
 import { ImageCropEditor } from '../crop/image-crop-editor.svelte.ts';
 import { Drawing } from '../drawing/drawing.svelte.ts';
 import { DraftSync } from '../drafts/draft-sync.svelte.ts';
@@ -141,6 +142,7 @@ export class StudioSession {
 	readonly interaction: CanvasInteraction;
 	readonly drawing: Drawing;
 	readonly crop: ImageCropEditor;
+	readonly connecting: ConnectorTool;
 	readonly commands: CommandRegistry;
 	readonly media: StudioMedia;
 	readonly canvasUploads: CanvasUploads;
@@ -249,13 +251,14 @@ export class StudioSession {
 		this.editor.store.onChange = () => this.sync.changed();
 		this.interaction = new CanvasInteraction(this.editor, () => this.guides);
 		this.drawing = new Drawing(this.editor, () => this.setTool('select'));
-		this.interaction.pointerTool = this.drawing;
 		this.crop = new ImageCropEditor(
 			this.editor,
 			this.media.store.resolve,
 			() => this.canvasElement,
 			() => void this.restoreLostFocus()
 		);
+		this.connecting = new ConnectorTool(this.editor, () => this.setTool('select'));
+		this.interaction.pointerTools = [this.drawing, this.connecting];
 		this.commands = new CommandRegistry(
 			[...createCanvasCommands(this.editor), ...createStudioCommands(this)],
 			this.apple,
@@ -357,7 +360,7 @@ export class StudioSession {
 	toolUnavailableReason(id: ToolId): string | undefined {
 		const tool = findTool(id);
 		if (tool.unavailableReason) return tool.unavailableReason;
-		const placesFreely = tool.shape || tool.drawing || id === 'text';
+		const placesFreely = tool.shape || tool.drawing || id === 'text' || id === 'connector';
 		if (placesFreely && !this.editor.editable) return this.freeLayoutReason();
 		return undefined;
 	}
@@ -382,6 +385,7 @@ export class StudioSession {
 		this.tool = id;
 		this.interaction.panTool = id === 'hand';
 		this.drawing.setTool(tool.drawing);
+		this.connecting.setEnabled(id === 'connector');
 		this.interaction.placer = this.#findPlacer(id);
 	}
 

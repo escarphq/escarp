@@ -5,6 +5,7 @@
 	import FileQuestionMark from '@lucide/svelte/icons/file-question-mark';
 	import Shapes from '@lucide/svelte/icons/shapes';
 	import TextCursorInput from '@lucide/svelte/icons/text-cursor-input';
+	import ConnectorContent from '../connectors/ConnectorContent.svelte';
 	import { getStudioSession } from '../session/studio-session.svelte.ts';
 	import CitationsSection from './CitationsSection.svelte';
 	import EmptyHint from './EmptyHint.svelte';
@@ -43,7 +44,7 @@
 	/>
 	<IssuesSection {ids} />
 {:else}
-	<SelectionHeader nodes={[node]} />
+	<SelectionHeader nodes={[node]} document={editor.document} />
 	{#if kind === 'figure'}
 		<FigureContent {id} {node} />
 		<CitationsSection {node} hideWhenEmpty />
@@ -62,6 +63,9 @@
 		<StructureSection {id} />
 	{:else if kind === 'path'}
 		<PathContent {id} {node} />
+		<StructureSection {id} />
+	{:else if kind === 'connector'}
+		<ConnectorContent {id} {node} store={editor.store} />
 		<StructureSection {id} />
 	{:else if kind === 'shape'}
 		<InspectorNotice

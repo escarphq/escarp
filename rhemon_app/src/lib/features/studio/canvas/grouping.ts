@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 
 import { m } from '#lib/paraglide/messages.js';
+import { layoutConnectors } from '#lib/features/documents/connectors.ts';
 import {
 	BREAKPOINTS,
 	canonicalizeFrame,
@@ -12,7 +13,6 @@ import {
 } from '#lib/features/documents/layout.ts';
 import {
 	applyTransaction,
-	deleteNode,
 	insertNode,
 	moveNode,
 	setFrame,
@@ -36,8 +36,9 @@ import type {
 	NodeId
 } from '#lib/features/documents/types.ts';
 import { boundingRect, boxCenter, rotatePoint, unionRects, type Rect } from './geometry.ts';
+import { deleteNodes, isConnector, listInnerConnectors } from '../connectors/connections.ts';
 import { scalePathToFrame } from '../drawing/path-nodes.ts';
-import { listStackingOrder } from './layers.ts';
+import { listStackingOrder, setConnectorLayer } from './layers.ts';
 
 export type GroupLayoutMode = 'free' | AutoDirection | 'flow';
 
@@ -122,10 +123,15 @@ function sortByTreeOrder(structure: Structure, ids: readonly NodeId[]): NodeId[]
 	return [...ids].sort((a, b) => order.indexOf(a) - order.indexOf(b));
 }
 
+function listGroupable(document: ArticleDocument, ids: readonly NodeId[]): NodeId[] {
+	return ids.filter((id) => !isConnector(document.nodes[id]));
+}
+
 export function describeGroupBlocker(
 	document: ArticleDocument,
-	ids: readonly NodeId[]
+	selection: readonly NodeId[]
 ): string | undefined {
+	const ids = listGroupable(document, selection);
 	if (ids.length === 0) return m.studio_blocker_select_elements_to_group();
 	const structure = readStructure(document);
 	if (ids.some((id) => UNGROUPABLE_TYPES.has(document.nodes[id]?.type ?? 'article'))) {
@@ -157,7 +163,10 @@ export function groupNodes(
 	groupId: NodeId
 ): Operation[] {
 	const structure = readStructure(document);
-	const ordered = sortByTreeOrder(structure, ids);
+	const ordered = sortByTreeOrder(structure, listGroupable(document, ids));
+	const connectors = listInnerConnectors(document, structure.tree, ordered);
+	const geometries = layoutConnectors(document, structure.tree);
+	const members = new Set([...ordered, ...connectors]);
 	const parentId = structure.parents.get(ordered[0]);
 	const containerId = structure.containers.get(ordered[0]);
 	if (parentId === undefined || containerId === undefined) return [];
@@ -165,13 +174,14 @@ export function groupNodes(
 	const group: GroupNode = { type: 'group', children: [] };
 	const layouts: Layouts = {};
 	const frames: Frames = {};
-	const childFrames: Operation[] = [];
+	const childLayers: Operation[] = [];
 	for (const layout of listOwnFreeLayouts(structure, containerId)) {
 		const placed = ordered.flatMap((id) => {
 			const frame = resolveFrame(readFrames(structure, id), layout);
 			return frame ? [{ id, frame }] : [];
 		});
-		const bounds = unionRects(placed.map(({ frame }) => frameBounds(frame)));
+		const drawn = connectors.flatMap((id) => geometries.get(id)?.[layout.source]?.bounds ?? []);
+		const bounds = unionRects([...placed.map(({ frame }) => frameBounds(frame)), ...drawn]);
 		if (!bounds) continue;
 		const x = Math.floor(bounds.x);
 		const y = Math.floor(bounds.y);
@@ -180,14 +190,17 @@ export function groupNodes(
 		const z = Math.max(...placed.map(({ frame }) => Math.round(frame.z)));
 		frames[layout.source] = { x, y, width, height, z };
 		layouts[layout.source] = { mode: 'free', width, height };
-		const stacked = [...placed].sort((a, b) => a.frame.z - b.frame.z);
-		stacked.forEach(({ id, frame }, rank) => {
-			childFrames.push(
-				setFrame(
-					id,
-					layout.source,
-					canonicalizeFrame({ ...frame, x: frame.x - x, y: frame.y - y, z: rank })
-				)
+		const frameById = new Map(placed.map(({ id, frame }) => [id, frame]));
+		listStackingOrder(document, structure.tree, layout, members).forEach((id, rank) => {
+			const frame = frameById.get(id);
+			childLayers.push(
+				frame
+					? setFrame(
+							id,
+							layout.source,
+							canonicalizeFrame({ ...frame, x: frame.x - x, y: frame.y - y, z: rank })
+						)
+					: setConnectorLayer(id, rank)
 			);
 		});
 	}
@@ -195,8 +208,8 @@ export function groupNodes(
 	if (Object.keys(frames).length > 0) group.frames = frames;
 	return [
 		insertNode(parentId, siblings.indexOf(ordered[0]), groupId, group),
-		...ordered.map((id, index) => moveNode(id, groupId, index)),
-		...childFrames
+		...sortByTreeOrder(structure, [...members]).map((id, index) => moveNode(id, groupId, index)),
+		...childLayers
 	];
 }
 
@@ -272,6 +285,7 @@ function ungroupNode(document: ArticleDocument, groupId: NodeId): Operation[] {
 	const containerId = structure.containers.get(groupId);
 	if (parentId === undefined || containerId === undefined) return [];
 	const children = structure.tree.children.get(groupId) ?? [];
+	const elements = listGroupable(document, children);
 	const index = (structure.tree.children.get(parentId) ?? []).indexOf(groupId);
 	const layouts = listOwnFreeLayouts(structure, containerId);
 	const frameOperations: Operation[] = [];
@@ -296,6 +310,10 @@ function ungroupNode(document: ArticleDocument, groupId: NodeId): Operation[] {
 			id === groupId ? childOrder : [id]
 		);
 		order.forEach((id, z) => {
+			if (isConnector(document.nodes[id])) {
+				frameOperations.push(setConnectorLayer(id, z));
+				return;
+			}
 			const placed = childOrder.includes(id);
 			const frame = placed
 				? releaseFrame(
@@ -303,19 +321,20 @@ function ungroupNode(document: ArticleDocument, groupId: NodeId): Operation[] {
 						groupLayout && resolveFrame(readFrames(structure, id), groupLayout),
 						groupFrame,
 						groupLayout,
-						children.indexOf(id),
-						children.length
+						elements.indexOf(id),
+						elements.length
 					)
 				: resolveFrame(readFrames(structure, id), layout);
 			if (!frame || (!placed && frame.z === z)) return;
 			frameOperations.push(setFrame(id, layout.source, canonicalizeFrame({ ...frame, z })));
 		});
 	}
-	return [
-		...children.map((child, offset) => moveNode(child, parentId, index + offset)),
-		deleteNode(groupId),
-		...frameOperations
-	];
+	const moves = children.map((child, offset) => moveNode(child, parentId, index + offset));
+	const { document: emptied } = applyTransaction(document, {
+		label: m.studio_command_ungroup(),
+		operations: moves
+	});
+	return [...moves, ...frameOperations, ...deleteNodes(emptied, [groupId])];
 }
 
 export function ungroupNodes(document: ArticleDocument, ids: readonly NodeId[]): Operation[] {
@@ -397,7 +416,7 @@ export function setGroupLayoutMode(
 ): Operation[] {
 	const group = document.nodes[groupId] as GroupNode | undefined;
 	if (group?.type !== 'group') return [];
-	const children = buildDocumentTree(document).children.get(groupId) ?? [];
+	const children = listGroupable(document, buildDocumentTree(document).children.get(groupId) ?? []);
 	const current = readEffectiveLayout(group, breakpoint)?.layout;
 	if (mode === 'free') {
 		const size = placement.size ?? FALLBACK_GROUP_SIZE;

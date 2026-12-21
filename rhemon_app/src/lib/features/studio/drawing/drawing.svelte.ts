@@ -2,12 +2,7 @@
 
 import { m } from '#lib/paraglide/messages.js';
 import { generateUuidV7 } from '#lib/features/documents/ids.ts';
-import {
-	deleteNode,
-	insertNode,
-	setNodeField,
-	type Transaction
-} from '#lib/features/documents/operations.ts';
+import { insertNode, setNodeField, type Transaction } from '#lib/features/documents/operations.ts';
 import {
 	countPathPoints,
 	MAX_DOCUMENT_PATH_POINTS,
@@ -17,6 +12,7 @@ import {
 } from '#lib/features/documents/paths.ts';
 import type { NodeId, PathNode, PathPoint } from '#lib/features/documents/types.ts';
 import type { CanvasEditor } from '../canvas/canvas-editor.svelte.ts';
+import { deleteNodes } from '../connectors/connections.ts';
 import { constrainToAxis } from '../canvas/gestures.ts';
 import type { Point } from '../canvas/geometry.ts';
 import type { PointerSample, PointerTool } from '../canvas/interaction.svelte.ts';
@@ -373,7 +369,10 @@ export class Drawing implements PointerTool {
 		this.#selectedPoint = undefined;
 		if (path.points.length <= MIN_PATH_POINTS) {
 			this.finishEdit();
-			store.commit({ label: m.studio_command_delete(), operations: [deleteNode(path.id)] });
+			store.commit({
+				label: m.studio_command_delete(),
+				operations: deleteNodes(store.document, [path.id])
+			});
 			selection.clear();
 			return;
 		}

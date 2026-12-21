@@ -68,7 +68,7 @@ function labelLayer(
 	}
 	const container = node.type === 'article' || node.type === 'profile' || node.type === 'section';
 	return {
-		label: container ? describeContainer(document, tree, id) : describeNode(node),
+		label: container ? describeContainer(document, tree, id) : describeNode(node, document),
 		typeLabel: definition.label,
 		icon: resolveElementIcon(node)
 	};
@@ -98,7 +98,8 @@ function collectMatches(
 
 	function visit(id: NodeId): boolean {
 		const { label, typeLabel } = labelLayer(document, tree, levels, id);
-		const text = `${label} ${describeNode(document.nodes[id])} ${typeLabel}`.toLowerCase();
+		const text =
+			`${label} ${describeNode(document.nodes[id], document)} ${typeLabel}`.toLowerCase();
 		let matched = terms.every((term) => text.includes(term));
 		for (const childId of tree.children.get(id) ?? []) {
 			if (visit(childId)) matched = true;

@@ -18,7 +18,8 @@
 				'tool-rectangle',
 				'tool-ellipse',
 				'tool-pen',
-				'tool-pencil'
+				'tool-pencil',
+				'tool-connector'
 			]
 		},
 		{
@@ -37,7 +38,7 @@
 		},
 		{
 			title: m.studio_menu_arrange(),
-			ids: ['layer-front', 'layer-forward', 'layer-backward', 'layer-back']
+			ids: ['layer-front', 'layer-forward', 'layer-backward', 'layer-back', 'connect']
 		},
 		{
 			title: m.studio_menu_view(),

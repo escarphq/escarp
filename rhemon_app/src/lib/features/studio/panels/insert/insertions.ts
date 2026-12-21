@@ -23,6 +23,7 @@ export function findUnavailableReason(
 		case 'unavailable':
 			return action.reason;
 		case 'shape':
+		case 'connector':
 			return session.editor.editable ? undefined : session.freeLayoutReason();
 		case 'media':
 		case 'content':
@@ -71,7 +72,10 @@ export function insertLibraryItem(session: StudioSession, item: LibraryItem) {
 	if (findUnavailableReason(session, item)) return;
 	const { action } = item;
 	if (action.kind === 'media') session.openMediaLibrary();
-	else if (action.kind === 'shape') insertShape(session.editor, action.shape);
+	else if (action.kind === 'connector') {
+		session.setTool('connector');
+		session.focusCanvas();
+	} else if (action.kind === 'shape') insertShape(session.editor, action.shape);
 	else if (action.kind === 'content') {
 		const id = insertContent(session.editor, action.create(generateUuidV7));
 		if (id !== undefined && action.startsEditing) session.startTextEdit(id);

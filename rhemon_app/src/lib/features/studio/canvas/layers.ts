@@ -1,13 +1,30 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 
+import { resolveConnectorLayer } from '#lib/features/documents/connectors.ts';
 import { resolveFrame, type ResolvedLayout } from '#lib/features/documents/layout.ts';
-import { setFrame, type Operation } from '#lib/features/documents/operations.ts';
+import { setFrame, setNodeField, type Operation } from '#lib/features/documents/operations.ts';
 import type { DocumentTree } from '#lib/features/documents/tree.ts';
-import type { ArticleDocument, Frames, NodeId } from '#lib/features/documents/types.ts';
+import type {
+	ArticleDocument,
+	DocumentNode,
+	Frames,
+	NodeId
+} from '#lib/features/documents/types.ts';
 import { resolveElement } from '../elements/registry.ts';
 
 export type LayerShift = 'forward' | 'backward' | 'front' | 'back';
 export type LayerPlacement = 'above' | 'below';
+
+export function readLayer(node: DocumentNode, layout: ResolvedLayout): number | undefined {
+	if (node.type === 'connector') return resolveConnectorLayer(node);
+	if (!resolveElement(node).placeable) return undefined;
+	const frame = resolveFrame(node.frames as Frames | undefined, layout);
+	return frame && Math.round(frame.z);
+}
+
+export function setConnectorLayer(id: NodeId, z: number): Operation {
+	return setNodeField(id, 'z', z === 0 ? undefined : z);
+}
 
 export function listStackingOrder(
 	document: ArticleDocument,
@@ -17,10 +34,8 @@ export function listStackingOrder(
 ): NodeId[] {
 	const layers: { id: NodeId; z: number; index: number }[] = [];
 	tree.order.forEach((id, index) => {
-		const node = document.nodes[id];
-		if (!members.has(id) || !resolveElement(node).placeable) return;
-		const frame = resolveFrame(node.frames as Frames | undefined, layout);
-		if (frame) layers.push({ id, z: Math.round(frame.z), index });
+		const z = members.has(id) ? readLayer(document.nodes[id], layout) : undefined;
+		if (z !== undefined) layers.push({ id, z, index });
 	});
 	layers.sort((a, b) => a.z - b.z || a.index - b.index);
 	return layers.map((layer) => layer.id);
@@ -85,7 +100,11 @@ export function restackLayers(
 	layout: ResolvedLayout
 ): Operation[] {
 	return order.flatMap((id, z) => {
-		const frame = resolveFrame(document.nodes[id].frames as Frames | undefined, layout);
+		const node = document.nodes[id];
+		if (node.type === 'connector') {
+			return resolveConnectorLayer(node) === z ? [] : [setConnectorLayer(id, z)];
+		}
+		const frame = resolveFrame(node.frames as Frames | undefined, layout);
 		if (!frame || frame.z === z) return [];
 		return [setFrame(id, layout.source, { ...frame, z })];
 	});

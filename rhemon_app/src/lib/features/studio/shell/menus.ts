@@ -210,7 +210,9 @@ export function createMenus(session: StudioSession, navigation: MenuNavigation):
 				entry('layer-backward'),
 				entry('layer-back'),
 				separator('arrange-1'),
-				...listGroupEntries(session)
+				...listGroupEntries(session),
+				separator('arrange-2'),
+				entry('connect')
 			]
 		},
 		{

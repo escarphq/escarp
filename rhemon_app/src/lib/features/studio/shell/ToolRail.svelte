@@ -15,7 +15,7 @@
 		TOOLS.filter((tool) => tool.id === 'select' || tool.id === 'hand'),
 		TOOLS.filter((tool) => tool.id === 'text' || tool.id === 'image'),
 		TOOLS.filter((tool) => tool.shape !== undefined),
-		TOOLS.filter((tool) => tool.drawing !== undefined)
+		TOOLS.filter((tool) => tool.drawing !== undefined || tool.id === 'connector')
 	];
 
 	let moreAnchor = $state<{ x: number; y: number } | undefined>();

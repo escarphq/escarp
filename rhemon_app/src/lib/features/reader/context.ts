@@ -2,6 +2,7 @@
 
 import { measureCanvases } from '#lib/features/documents/canvas-height.ts';
 import { numberCitedSources } from '#lib/features/documents/citations.ts';
+import { layoutConnectors, type ConnectorLayouts } from '#lib/features/documents/connectors.ts';
 import { deriveHeadingLevels, type HeadingLevel } from '#lib/features/documents/headings.ts';
 import {
 	mapLayoutContainers,
@@ -33,6 +34,7 @@ export interface RenderContext {
 	frameLayouts: ReadonlyMap<NodeId, ResolvedLayouts>;
 	canvasHeights: ReadonlyMap<NodeId, BreakpointLengths>;
 	frameTrims: ReadonlyMap<NodeId, BreakpointLengths>;
+	connectors: ReadonlyMap<NodeId, ConnectorLayouts>;
 	resolveMedia: MediaResolver;
 	describeMediaProblem: MediaProblemResolver;
 	priorityFigureId: NodeId | undefined;
@@ -101,6 +103,7 @@ export function createRenderContext(
 		layouts: resolveLayouts(document.nodes[document.root]),
 		frameLayouts: mapFrameLayouts(document, tree),
 		...measureLengths(document, tree),
+		connectors: layoutConnectors(document, tree),
 		resolveMedia,
 		describeMediaProblem,
 		priorityFigureId: readingOrder.find((id) => document.nodes[id].type === 'figure')

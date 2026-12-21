@@ -60,7 +60,7 @@ function createStage(tool: DrawingToolId, document = createDocument()) {
 	const drawing: Drawing = new Drawing(editor, () => drawing.setTool(undefined));
 	const interaction = new CanvasInteraction(editor, () => []);
 	const element = createElement();
-	interaction.pointerTool = drawing;
+	interaction.pointerTools = [drawing];
 	drawing.setTool(tool);
 
 	const press = (x: number, y: number) =>
@@ -262,7 +262,7 @@ describe('CanvasInteraction', () => {
 			cancel: () => {},
 			hover: () => {}
 		};
-		interaction.pointerTool = tool;
+		interaction.pointerTools = [tool];
 		press(10, 10);
 
 		expect(() => lift(10, 10)).toThrow('release failed');

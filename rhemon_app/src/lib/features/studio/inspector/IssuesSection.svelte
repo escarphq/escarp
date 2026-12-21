@@ -24,7 +24,7 @@
 
 	function describeLocation(issue: Diagnostic): string {
 		const node = issue.nodeId === undefined ? undefined : editor.document.nodes[issue.nodeId];
-		const element = ids.length > 1 && node ? describeNode(node) : undefined;
+		const element = ids.length > 1 && node ? describeNode(node, editor.document) : undefined;
 		const breakpoint = issue.breakpoint ? BREAKPOINT_LABELS[issue.breakpoint] : undefined;
 		return [element, breakpoint].filter(Boolean).join(' · ');
 	}

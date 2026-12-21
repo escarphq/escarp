@@ -3,15 +3,16 @@
 	import { m } from '#lib/paraglide/messages.js';
 	import Boxes from '@lucide/svelte/icons/boxes';
 	import type { Snippet } from 'svelte';
-	import type { DocumentNode } from '#lib/features/documents/types.ts';
+	import type { ArticleDocument, DocumentNode } from '#lib/features/documents/types.ts';
 	import { resolveElement, resolveElementIcon } from '../elements/registry.ts';
 
 	interface Props {
 		nodes: readonly DocumentNode[];
+		document: ArticleDocument;
 		actions?: Snippet;
 	}
 
-	let { nodes, actions }: Props = $props();
+	let { nodes, document, actions }: Props = $props();
 
 	const definitions = $derived(nodes.map((node) => resolveElement(node)));
 	const shared = $derived(
@@ -28,7 +29,7 @@
 	);
 	const detail = $derived.by(() => {
 		if (nodes.length > 1) return shared?.label ?? m.studio_selection_mixed_types();
-		const description = shared?.describe(nodes[0]) ?? '';
+		const description = shared?.describe(nodes[0], document) ?? '';
 		return description === title ? '' : description;
 	});
 </script>

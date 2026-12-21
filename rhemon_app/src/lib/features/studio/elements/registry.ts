@@ -24,7 +24,14 @@ import {
 } from '#lib/features/documents/content.ts';
 import { isShapeKind } from '#lib/features/documents/shapes.ts';
 import { isKnownNode } from '#lib/features/documents/tree.ts';
-import type { DocumentNode, KnownNode, KnownNodeType } from '#lib/features/documents/types.ts';
+import type {
+	ArticleDocument,
+	ConnectorNode,
+	DocumentNode,
+	KnownNode,
+	KnownNodeType,
+	NodeId
+} from '#lib/features/documents/types.ts';
 import { describeShape, resolveShapeIcon } from './shape-kinds.ts';
 
 export type CanvasAction = 'select' | 'move' | 'resize' | 'rotate' | 'delete' | 'editText';
@@ -48,7 +55,7 @@ export interface ElementDefinition<Node extends DocumentNode = DocumentNode> {
 	icon: ElementIcon;
 	placeable: boolean;
 	capabilities: ElementCapabilities;
-	describe: (node: Node) => string;
+	describe: (node: Node, document?: ArticleDocument) => string;
 	iconFor?: (node: Node) => ElementIcon;
 }
 
@@ -57,6 +64,7 @@ type ElementDefinitions = {
 };
 
 const EXCERPT_LENGTH = 48;
+const CONNECTED_EXCERPT_LENGTH = 16;
 
 const FREELY_PLACED: ElementCapabilities['canvas'] = {
 	select: true,
@@ -76,17 +84,23 @@ const STRUCTURAL: ElementCapabilities['canvas'] = {
 	editText: false
 };
 
-function excerpt(text: string): string {
+function excerpt(text: string, length = EXCERPT_LENGTH): string {
 	const trimmed = text.trim();
-	return trimmed.length > EXCERPT_LENGTH
-		? `${trimmed.slice(0, EXCERPT_LENGTH).trimEnd()}…`
-		: trimmed;
+	return trimmed.length > length ? `${trimmed.slice(0, length).trimEnd()}…` : trimmed;
 }
 
 function describeTextBlocks(blocks: unknown): string {
 	const [first] = listKnownBlocks(blocks);
 	if (!first) return '';
 	return excerpt(toPlainText(listBlockContents(first)[0]));
+}
+
+function describeConnector(node: ConnectorNode, document: ArticleDocument): string {
+	const describeEnd = (id: NodeId | undefined) => {
+		const end = id !== undefined && Object.hasOwn(document.nodes, id) ? document.nodes[id] : null;
+		return end ? excerpt(describeNode(end), CONNECTED_EXCERPT_LENGTH) : UNKNOWN_ELEMENT.label;
+	};
+	return `${describeEnd(node.from?.node)} → ${describeEnd(node.to?.node)}`;
 }
 
 const ELEMENTS: ElementDefinitions = {
@@ -227,7 +241,7 @@ const ELEMENTS: ElementDefinitions = {
 			canvas: { ...STRUCTURAL, select: true, delete: true },
 			simple: { editContent: false, delete: false }
 		},
-		describe: (node) => (typeof node.alt === 'string' ? excerpt(node.alt) : '')
+		describe: (node, document) => (document ? describeConnector(node, document) : '')
 	},
 	redacted: {
 		get label() {
@@ -273,7 +287,7 @@ export function isLocked(node: DocumentNode, mode: EditorMode): boolean {
 	return !Object.values(resolveElement(node).capabilities[mode]).some(Boolean);
 }
 
-export function describeNode(node: DocumentNode): string {
+export function describeNode(node: DocumentNode, document?: ArticleDocument): string {
 	const definition = resolveElement(node);
-	return definition.describe(node) || definition.label;
+	return definition.describe(node, document) || definition.label;
 }

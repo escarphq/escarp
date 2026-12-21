@@ -7,6 +7,7 @@ import {
 	numberCitedSources,
 	listUncitedSources
 } from '#lib/features/documents/citations.ts';
+import { layoutConnectors } from '#lib/features/documents/connectors.ts';
 import {
 	hasVisibleText,
 	listBlockContents,
@@ -245,6 +246,30 @@ function checkFrames(context: CheckContext): Diagnostic[] {
 	);
 }
 
+function checkConnectors({ document, tree }: CheckContext): Diagnostic[] {
+	const connectors = tree.order.filter((nodeId) => document.nodes[nodeId].type === 'connector');
+	if (connectors.length === 0) return [];
+	const geometries = layoutConnectors(document, tree);
+	const containers = mapLayoutContainers(document, tree);
+	return connectors.flatMap((nodeId) => {
+		const container = document.nodes[containers.get(nodeId) ?? document.root];
+		const designed = new Set(
+			[document.nodes[document.root], container].flatMap((node) =>
+				resolveOwnLayouts(node).map(({ breakpoint }) => breakpoint)
+			)
+		);
+		return BREAKPOINTS.filter(
+			(breakpoint) => designed.has(breakpoint) && !geometries.get(nodeId)?.[breakpoint]
+		).map((breakpoint) => ({
+			id: `undrawn-connector:${breakpoint}:${nodeId}`,
+			severity: 'info' as const,
+			message: m.studio_diagnostic_undrawn_connector(),
+			nodeId,
+			breakpoint
+		}));
+	});
+}
+
 function describeSource(document: ArticleDocument, sourceId: string): string {
 	const title: unknown = findCitableSource(document, sourceId)?.csl?.title;
 	return typeof title === 'string' && title.trim() !== ''
@@ -354,6 +379,7 @@ export function checkDocument(
 		...checkCanvasWidths(context),
 		...checkCanvasHeights(context),
 		...checkFrames(context),
+		...checkConnectors(context),
 		...checkSources(context)
 	];
 	return SEVERITY_ORDER.flatMap((severity) =>

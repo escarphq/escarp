@@ -79,6 +79,17 @@
 	display: none;
 }
 
+.article-document .frame-connector {
+	display: none;
+	pointer-events: none;
+}
+
+.article-document .frame-connector > svg {
+	display: none;
+	inline-size: 100%;
+	block-size: 100%;
+}
+
 .article-document .frame-path {
 	grid-template-rows: minmax(0, 1fr);
 	inline-size: fit-content;
@@ -190,6 +201,19 @@
 		aspect-ratio: auto;
 	}
 
+	.article-document .designed .placed-compact.frame-connector {
+		display: block;
+		height: calc(var(--compact-height) * var(--canvas-unit));
+	}
+
+	.article-document .designed .placed-compact.frame-connector > .drawn-compact {
+		display: block;
+	}
+
+	.article-document .designed .placed-compact.frame-connector + .connector-description {
+		display: none;
+	}
+
 	.article-document .designed .group-free-compact {
 		container-type: inline-size;
 	}
@@ -285,6 +309,19 @@
 		inline-size: 100%;
 		block-size: 100%;
 		aspect-ratio: auto;
+	}
+
+	.article-document .designed .placed-medium.frame-connector {
+		display: block;
+		height: calc(var(--medium-height) * var(--canvas-unit));
+	}
+
+	.article-document .designed .placed-medium.frame-connector > .drawn-medium {
+		display: block;
+	}
+
+	.article-document .designed .placed-medium.frame-connector + .connector-description {
+		display: none;
 	}
 
 	.article-document .designed .group-free-medium {
@@ -386,6 +423,19 @@
 		inline-size: 100%;
 		block-size: 100%;
 		aspect-ratio: auto;
+	}
+
+	.article-document .designed .placed-wide.frame-connector {
+		display: block;
+		height: calc(var(--wide-height) * var(--canvas-unit));
+	}
+
+	.article-document .designed .placed-wide.frame-connector > .drawn-wide {
+		display: block;
+	}
+
+	.article-document .designed .placed-wide.frame-connector + .connector-description {
+		display: none;
 	}
 
 	.article-document .designed .group-free-wide {

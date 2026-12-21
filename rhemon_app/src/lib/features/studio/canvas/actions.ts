@@ -3,8 +3,9 @@
 import { m } from '#lib/paraglide/messages.js';
 import { generateUuidV7 } from '#lib/features/documents/ids.ts';
 import { canonicalizeFrame } from '#lib/features/documents/layout.ts';
-import { deleteNode, insertNode, setNodeField } from '#lib/features/documents/operations.ts';
+import { insertNode, setNodeField } from '#lib/features/documents/operations.ts';
 import type { Frame, NodeId, ShapeKind } from '#lib/features/documents/types.ts';
+import { deleteNodes } from '../connectors/connections.ts';
 import type { CanvasEditor } from './canvas-editor.svelte.ts';
 import { describeDuplicateBlocker, duplicateNodes } from './duplicate.ts';
 import { normalizeRotation, type Point } from './geometry.ts';
@@ -66,7 +67,7 @@ export function deleteSelection(editor: CanvasEditor) {
 	if (ids.length === 0) return;
 	editor.store.commit({
 		label: m.studio_command_delete(),
-		operations: ids.map((id) => deleteNode(id))
+		operations: deleteNodes(editor.document, ids)
 	});
 	editor.selection.clear();
 }

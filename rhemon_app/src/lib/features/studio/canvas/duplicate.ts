@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 
 import { m } from '#lib/paraglide/messages.js';
+import { resolveConnector, resolveConnectorLayer } from '#lib/features/documents/connectors.ts';
 import { BREAKPOINTS } from '#lib/features/documents/layout.ts';
 import type { InsertNodeOperation } from '#lib/features/documents/operations.ts';
 import { remintElementIds } from '#lib/features/documents/element-ids.ts';
@@ -13,6 +14,7 @@ import type {
 	Frames,
 	NodeId
 } from '#lib/features/documents/types.ts';
+import { isConnector, remapConnector } from '../connectors/connections.ts';
 import { findTopZ } from './transforms.ts';
 
 const DUPLICATE_OFFSET = 16;
@@ -38,7 +40,8 @@ const COPYABLE_FIELDS: ReadonlyMap<string, ReadonlySet<string>> = new Map([
 			'frames'
 		])
 	],
-	['group', new Set(['type', 'children', 'layouts', 'style', 'frames'])]
+	['group', new Set(['type', 'children', 'layouts', 'style', 'frames'])],
+	['connector', new Set(['type', 'from', 'to', 'route', 'stroke', 'start', 'end', 'z', 'alt'])]
 ]);
 
 function isCopyable(document: ArticleDocument, tree: DocumentTree, id: NodeId): boolean {
@@ -63,6 +66,8 @@ export function describeDuplicateBlocker(
 ): string | undefined {
 	if (ids.length === 0) return m.studio_command_zoom_to_selection_reason();
 	const tree = buildDocumentTree(document);
+	const elements = ids.filter((id) => !isConnector(document.nodes[id]));
+	if (elements.length === 0) return m.studio_blocker_duplicate_connector();
 	if (!ids.every((id) => isCopyable(document, tree, id))) {
 		return m.studio_blocker_duplicate_unsupported();
 	}
@@ -77,8 +82,11 @@ function rankByLayer(
 	ids: readonly NodeId[],
 	breakpoint: Breakpoint
 ): ReadonlyMap<NodeId, number> {
-	const readLayer = (id: NodeId) =>
-		(document.nodes[id].frames as Frames | undefined)?.[breakpoint]?.z ?? 0;
+	const readLayer = (id: NodeId) => {
+		const node = document.nodes[id];
+		if (isConnector(node)) return resolveConnectorLayer(node);
+		return (node.frames as Frames | undefined)?.[breakpoint]?.z ?? 0;
+	};
 	const sorted = [...ids].sort((a, b) => readLayer(a) - readLayer(b));
 	return new Map(sorted.map((id, rank) => [id, rank]));
 }
@@ -88,6 +96,12 @@ function moveCopy(
 	document: ArticleDocument,
 	readRank: (breakpoint: Breakpoint) => number
 ): DocumentNode {
+	if (isConnector(node)) {
+		const layers = BREAKPOINTS.map(
+			(breakpoint) => findTopZ(document, breakpoint) + 1 + readRank(breakpoint)
+		);
+		return { ...node, z: Math.max(...layers) };
+	}
 	const frames = node.frames as Frames | undefined;
 	if (!frames) return node;
 	const moved: Frames = { ...frames };
@@ -104,6 +118,29 @@ function moveCopy(
 	return { ...node, frames: moved };
 }
 
+function assignCopyIds(
+	document: ArticleDocument,
+	tree: DocumentTree,
+	ids: readonly NodeId[],
+	createId: () => NodeId
+): Map<NodeId, NodeId> {
+	const copies = new Map<NodeId, NodeId>();
+	const connectors: NodeId[] = [];
+	const collect = (id: NodeId) => {
+		if (isConnector(document.nodes[id])) connectors.push(id);
+		else copies.set(id, createId());
+		for (const child of tree.children.get(id) ?? []) collect(child);
+	};
+	ids.forEach(collect);
+	for (const id of connectors) {
+		const connector = resolveConnector(document.nodes[id]);
+		if (connector && copies.has(connector.from.node) && copies.has(connector.to.node)) {
+			copies.set(id, createId());
+		}
+	}
+	return copies;
+}
+
 export function duplicateNodes(
 	document: ArticleDocument,
 	ids: readonly NodeId[],
@@ -115,13 +152,16 @@ export function duplicateNodes(
 		BREAKPOINTS.map((breakpoint) => [breakpoint, rankByLayer(document, ordered, breakpoint)])
 	);
 	const inserted = new Map<NodeId, number>();
+	const copyIds = assignCopyIds(document, tree, ordered, createId);
 
-	function copySubtree(id: NodeId, copies: Record<NodeId, DocumentNode>): NodeId {
-		const copyId = createId();
-		const children = (tree.children.get(id) ?? []).map((child) => copySubtree(child, copies));
-		const node = remintElementIds(structuredClone(document.nodes[id]), createId);
+	function copySubtree(id: NodeId, copies: Record<NodeId, DocumentNode>): NodeId[] {
+		const copyId = copyIds.get(id);
+		if (copyId === undefined) return [];
+		const children = (tree.children.get(id) ?? []).flatMap((child) => copySubtree(child, copies));
+		const original = remintElementIds(structuredClone(document.nodes[id]), createId);
+		const node = isConnector(original) ? remapConnector(original, copyIds) : original;
 		copies[copyId] = Array.isArray(node.children) ? { ...node, children } : node;
-		return copyId;
+		return [copyId];
 	}
 
 	return ordered.flatMap((id) => {
@@ -129,7 +169,8 @@ export function duplicateNodes(
 		if (!parent) return [];
 		const [parentId, siblings] = parent;
 		const nodes: Record<NodeId, DocumentNode> = {};
-		const nodeId = copySubtree(id, nodes);
+		const [nodeId] = copySubtree(id, nodes);
+		if (nodeId === undefined) return [];
 		nodes[nodeId] = moveCopy(
 			nodes[nodeId],
 			document,

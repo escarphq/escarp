@@ -26,7 +26,7 @@
 		activeId = item.id;
 		if (findUnavailableReason(session, item)) return;
 		insertLibraryItem(session, item);
-		announcement = `${item.label} inserted`;
+		announcement = item.action.kind === 'connector' ? '' : `${item.label} inserted`;
 	}
 
 	function listItemElements(): HTMLElement[] {

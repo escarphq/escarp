@@ -1,5 +1,6 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 
+import type { ConnectorGeometry } from '#lib/features/documents/connector-geometry.ts';
 import {
 	mapLayoutContainers,
 	resolveFrame,
@@ -22,6 +23,7 @@ import {
 	type ScopeTransform
 } from './scope.ts';
 import { combineBoxes, EMPTY_MEASUREMENT, type StageMeasurement } from './measure.ts';
+import { isConnector, listDrawnConnectors, withConnectorBoxes } from '../connectors/connections.ts';
 import { Viewport } from './viewport.svelte.ts';
 
 export type LayoutMode = 'own' | 'inherited' | 'flow';
@@ -101,15 +103,24 @@ export class CanvasEditor {
 	readonly stackingOrder = $derived(
 		this.layout ? listStackingOrder(this.document, this.tree, this.layout, this.members) : []
 	);
+	readonly connectors: ReadonlyMap<NodeId, ConnectorGeometry> = $derived(
+		listDrawnConnectors(this.document, this.tree, this.breakpoint, this.members)
+	);
 	readonly boxes: ReadonlyMap<NodeId, Box> = $derived(
-		combineBoxes({ ...this.measurement, rects: this.#scopeRects() }, (id) =>
-			Object.hasOwn(this.document.nodes, id) ? (this.frameOf(id)?.rotation ?? 0) : undefined
+		withConnectorBoxes(
+			combineBoxes({ ...this.measurement, rects: this.#scopeRects() }, (id) =>
+				Object.hasOwn(this.document.nodes, id) ? (this.frameOf(id)?.rotation ?? 0) : undefined
+			),
+			this.connectors
 		)
 	);
 	readonly hitOrder: readonly NodeId[] = $derived.by(() => this.#listHitOrder());
 	readonly selectedIds: readonly NodeId[] = $derived(
 		this.selection.ids.filter(
-			(id) => this.members.has(id) && this.boxes.has(id) && this.can(id, 'select')
+			(id) =>
+				this.members.has(id) &&
+				(this.boxes.has(id) || isConnector(this.document.nodes[id])) &&
+				this.can(id, 'select')
 		)
 	);
 

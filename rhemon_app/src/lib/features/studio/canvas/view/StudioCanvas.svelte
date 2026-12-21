@@ -18,6 +18,7 @@
 		findCanvasWidthMismatch
 	} from '../breakpoints.ts';
 	import type { Point } from '../geometry.ts';
+	import ConnectorOverlay from '../../connectors/ConnectorOverlay.svelte';
 	import CropOverlay from '../../crop/CropOverlay.svelte';
 	import DrawingOverlay from '../../drawing/DrawingOverlay.svelte';
 	import DropHint from './DropHint.svelte';
@@ -40,7 +41,7 @@
 	import InlineTextEditor from '../../text/InlineTextEditor.svelte';
 
 	const session = getStudioSession();
-	const { editor, interaction, drawing, crop } = session;
+	const { editor, interaction, drawing, crop, connecting } = session;
 
 	const DOT_SPACING = 16;
 	const MIN_DOT_SPACING = 10;
@@ -68,7 +69,8 @@
 		!interaction.spacePressed &&
 			session.tool !== 'hand' &&
 			interaction.placer === undefined &&
-			!drawing.active
+			!drawing.active &&
+			!connecting.active
 	);
 
 	const dotSpacing = $derived.by(() => {
@@ -348,7 +350,7 @@
 				dots: session.view.dotGrid,
 				grab: interaction.spacePressed || session.tool === 'hand',
 				panning: interaction.panning,
-				placing: interaction.placer !== undefined || drawing.tool !== undefined
+				placing: interaction.placer !== undefined || drawing.tool !== undefined || connecting.active
 			}
 		]}
 		style:--dot-spacing="{dotSpacing}px"
@@ -417,6 +419,7 @@
 				{interaction}
 				editingId={editor.textEdit?.id ?? drawing.editPath?.id ?? crop.id}
 			/>
+			<ConnectorOverlay {editor} {connecting} />
 			<DrawingOverlay {editor} {drawing} />
 			<UploadLayer />
 			{#if crop.active && element}

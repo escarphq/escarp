@@ -2,6 +2,12 @@
 
 import { m } from '#lib/paraglide/messages.js';
 import { SvelteMap } from 'svelte/reactivity';
+import {
+	connectorCrossesArea,
+	measureConnectorDistance,
+	type ConnectorArea
+} from '#lib/features/documents/connector-geometry.ts';
+import { resolveConnector } from '#lib/features/documents/connectors.ts';
 import type { Frame, NodeId } from '#lib/features/documents/types.ts';
 import { collectMovableFrames } from './actions.ts';
 import type { CanvasEditor } from './canvas-editor.svelte.ts';
@@ -41,7 +47,7 @@ const SNAP_DISTANCE = 6;
 const GRID_SIZE = 8;
 const ROTATION_STEP = 15;
 const MIN_FRAME_SIZE = 8;
-const PATH_HIT_REACH = 6;
+const LINE_HIT_REACH = 6;
 
 export const HANDLE_ATTRIBUTE = 'data-handle';
 export const ROTATION_HANDLE = 'rotate';
@@ -64,6 +70,7 @@ export interface PointerTool {
 
 interface ToolGesture {
 	kind: 'tool';
+	tool: PointerTool;
 }
 
 interface PanGesture {
@@ -145,6 +152,10 @@ function readHandle(target: EventTarget | null): string | undefined {
 	return target.closest(`[${HANDLE_ATTRIBUTE}]`)?.getAttribute(HANDLE_ATTRIBUTE) ?? undefined;
 }
 
+function toArea({ x, y, width, height }: Rect): ConnectorArea {
+	return { left: x, top: y, right: x + width, bottom: y + height };
+}
+
 function distanceBetween(a: Point, b: Point): number {
 	return Math.hypot(a.x - b.x, a.y - b.y);
 }
@@ -174,7 +185,7 @@ export class CanvasInteraction {
 	panning = $state(false);
 	panTool = $state(false);
 	placer: ((design: Point) => void) | undefined = $state.raw();
-	pointerTool: PointerTool | undefined;
+	pointerTools: readonly PointerTool[] = [];
 	pressedTool = false;
 
 	constructor(editor: CanvasEditor, readRulerGuides: () => readonly RulerGuide[]) {
@@ -193,8 +204,14 @@ export class CanvasInteraction {
 			const box = editor.boxes.get(id);
 			if (!box || !editor.can(id, 'select')) return false;
 			const node = editor.document.nodes[id];
+			const connector = editor.connectors.get(id);
+			if (connector) {
+				const reach =
+					LINE_HIT_REACH / editor.screenScale + (resolveConnector(node)?.stroke.width ?? 0) / 2;
+				return measureConnectorDistance(connector, design) <= reach;
+			}
 			if (node.type === 'path' && !editor.selection.has(id)) {
-				return hitsPath(node, box, design, PATH_HIT_REACH / editor.screenScale);
+				return hitsPath(node, box, design, LINE_HIT_REACH / editor.screenScale);
 			}
 			return containsPoint(box, design);
 		});
@@ -224,9 +241,11 @@ export class CanvasInteraction {
 			this.placer(this.#editor.toDesign(point));
 			return;
 		}
-		if (this.pointerTool?.press(sampleOf(event, element))) {
+		const sample = sampleOf(event, element);
+		const tool = this.pointerTools.find((candidate) => candidate.press(sample));
+		if (tool) {
 			this.pressedTool = true;
-			this.#start(event, element, { kind: 'tool' });
+			this.#start(event, element, { kind: 'tool', tool });
 			return;
 		}
 		const handle = readHandle(event.target);
@@ -252,9 +271,10 @@ export class CanvasInteraction {
 			return;
 		}
 		if (!this.#gesture) {
-			if (this.pointerTool?.active) {
+			const activeTool = this.pointerTools.find((tool) => tool.active);
+			if (activeTool) {
 				this.#editor.hoveredId = undefined;
-				this.pointerTool.hover(sampleOf(event, element));
+				activeTool.hover(sampleOf(event, element));
 				return;
 			}
 			this.#editor.hoveredId = this.#editor.readerPreview ? undefined : this.hitTest(point);
@@ -262,7 +282,7 @@ export class CanvasInteraction {
 		}
 		if (event.pointerId !== this.#pointerId) return;
 		if (this.#gesture.kind === 'tool') {
-			this.pointerTool?.drag(listSamples(event, element));
+			this.#gesture.tool.drag(listSamples(event, element));
 			return;
 		}
 		this.#schedule(sampleOf(event, element));
@@ -276,9 +296,10 @@ export class CanvasInteraction {
 		}
 		if (event.pointerId !== this.#pointerId || !this.#gesture) return;
 		if (this.#gesture.kind === 'tool') {
+			const { tool } = this.#gesture;
 			try {
-				this.pointerTool?.drag([sampleOf(event, element)]);
-				this.pointerTool?.release();
+				tool.drag([sampleOf(event, element)]);
+				tool.release();
 			} finally {
 				this.#reset();
 			}
@@ -307,7 +328,7 @@ export class CanvasInteraction {
 	cancel(): boolean {
 		if (!this.#gesture) return false;
 		this.#editor.store.cancelPreview();
-		if (this.#gesture.kind === 'tool') this.pointerTool?.cancel();
+		if (this.#gesture.kind === 'tool') this.#gesture.tool.cancel();
 		if (this.#gesture.kind === 'marquee')
 			this.#editor.selection.replace(this.#gesture.baseSelection);
 		this.#reset();
@@ -372,9 +393,10 @@ export class CanvasInteraction {
 	#snapContext(moving: readonly NodeId[]): SnapContext {
 		const editor = this.#editor;
 		const targets = pickBoxes(editor.boxes, editor.members);
+		const ignored = [...moving, ...editor.connectors.keys()];
 		const rulerGuides = editor.scoped ? [] : this.#readRulerGuides();
 		return {
-			lines: collectSnapTargets(targets, moving, editor.canvasArea, rulerGuides),
+			lines: collectSnapTargets(targets, ignored, editor.canvasArea, rulerGuides),
 			threshold: SNAP_DISTANCE / editor.screenScale,
 			gridSize: editor.gridSnapping ? GRID_SIZE : undefined
 		};
@@ -454,9 +476,11 @@ export class CanvasInteraction {
 		const area = rectFromPoints([editor.toDesign(gesture.origin), editor.toDesign(sample.screen)]);
 		const enclosed = editor.hitOrder.filter((id) => {
 			const box = editor.boxes.get(id);
-			return (
-				box !== undefined && editor.can(id, 'select') && rectsIntersect(boundingRect(box), area)
-			);
+			if (!box || !editor.can(id, 'select') || !rectsIntersect(boundingRect(box), area)) {
+				return false;
+			}
+			const connector = editor.connectors.get(id);
+			return !connector || connectorCrossesArea(connector, toArea(area));
 		});
 		editor.selection.replace([...gesture.baseSelection, ...enclosed]);
 	}

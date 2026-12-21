@@ -1,5 +1,6 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 
+import { resolveConnectorLayer } from '#lib/features/documents/connectors.ts';
 import { BREAKPOINTS, canonicalizeFrame, resolveLayout } from '#lib/features/documents/layout.ts';
 import { setFrame, type Operation } from '#lib/features/documents/operations.ts';
 import type {
@@ -35,6 +36,7 @@ export function translateFrames(
 export function findTopZ(document: ArticleDocument, breakpoint: Breakpoint): number {
 	let top = -1;
 	for (const node of Object.values(document.nodes)) {
+		if (node.type === 'connector') top = Math.max(top, resolveConnectorLayer(node));
 		const frame = (node.frames as Frames | undefined)?.[breakpoint];
 		if (frame && Number.isFinite(frame.z)) top = Math.max(top, frame.z);
 	}

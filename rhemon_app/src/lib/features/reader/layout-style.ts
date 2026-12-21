@@ -6,8 +6,16 @@ import {
 	type ResolvedAutoLayouts,
 	type ResolvedLayouts
 } from '#lib/features/documents/layout.ts';
-import type { AutoAlign, AutoDirection, Frames } from '#lib/features/documents/types.ts';
+import type {
+	AutoAlign,
+	AutoDirection,
+	Breakpoint,
+	Frame,
+	Frames
+} from '#lib/features/documents/types.ts';
 import type { BreakpointLengths } from './context.ts';
+
+export type PlacedFrames = Partial<Record<Breakpoint, Frame>>;
 
 const FLEX_ALIGNMENTS: Readonly<Record<AutoAlign, string>> = {
 	start: 'flex-start',
@@ -57,15 +65,13 @@ export function formatCanvasStyle(
 	return declare(properties);
 }
 
-export function formatFrameStyle(
-	frames: Frames | undefined,
-	layouts: ResolvedLayouts,
+export function formatPlacedFrames(
+	frames: PlacedFrames,
 	trims: BreakpointLengths = NO_LENGTHS
 ): string {
 	const properties: Record<string, number> = {};
 	for (const breakpoint of BREAKPOINTS) {
-		const layout = layouts[breakpoint];
-		const frame = layout && resolveFrame(frames, layout);
+		const frame = frames[breakpoint];
 		if (!frame) continue;
 		properties[`--${breakpoint}-x`] = frame.x;
 		properties[`--${breakpoint}-y`] = frame.y;
@@ -77,6 +83,20 @@ export function formatFrameStyle(
 		if (trim) properties[`--${breakpoint}-trim`] = trim;
 	}
 	return declare(properties);
+}
+
+export function formatFrameStyle(
+	frames: Frames | undefined,
+	layouts: ResolvedLayouts,
+	trims?: BreakpointLengths
+): string {
+	const placed: PlacedFrames = {};
+	for (const breakpoint of BREAKPOINTS) {
+		const layout = layouts[breakpoint];
+		const frame = layout && resolveFrame(frames, layout);
+		if (frame) placed[breakpoint] = frame;
+	}
+	return formatPlacedFrames(placed, trims);
 }
 
 export function listPlacedClasses(frames: Frames | undefined, layouts: ResolvedLayouts): string[] {

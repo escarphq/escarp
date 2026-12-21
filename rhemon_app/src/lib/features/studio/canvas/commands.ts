@@ -20,6 +20,7 @@ import {
 	shiftSelectedLayers,
 	ungroupSelection
 } from './actions.ts';
+import { connectSelection, describeConnectBlocker } from '../connectors/connector-actions.ts';
 import type { CanvasEditor } from './canvas-editor.svelte.ts';
 import type { LayerShift } from './layers.ts';
 
@@ -149,6 +150,15 @@ export function createCanvasCommands(editor: CanvasEditor): Command[] {
 			isAvailable: () => describeUngroupSelectionBlocker(editor) === undefined,
 			unavailableReason: () => describeUngroupSelectionBlocker(editor),
 			run: () => ungroupSelection(editor)
+		},
+		{
+			id: 'connect',
+			changesDocument: true,
+			label: m.studio_command_connect(),
+			shortcuts: [{ key: 'l', shift: true }],
+			isAvailable: () => describeConnectBlocker(editor) === undefined,
+			unavailableReason: () => describeConnectBlocker(editor),
+			run: () => connectSelection(editor)
 		},
 		...createNudgeCommands(editor),
 		...createLayerCommands(editor),

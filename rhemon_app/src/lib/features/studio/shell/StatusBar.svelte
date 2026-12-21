@@ -7,7 +7,8 @@
 	import { describeHeightProblem } from '../canvas/breakpoints.ts';
 	import { describeDocumentLimitProblem } from '../core/document-limits.ts';
 	import type { DrawingToolId } from '../drawing/drawing.svelte.ts';
-	import { resolveElement } from '../elements/registry.ts';
+	import { isConnector } from '../connectors/connections.ts';
+	import { describeNode, resolveElement } from '../elements/registry.ts';
 	import { BREAKPOINT_LABELS, getStudioSession } from '../session/studio-session.svelte.ts';
 	import { findTool } from '../session/tools.ts';
 	import IconButton from '../ui/IconButton.svelte';
@@ -32,6 +33,7 @@
 		const node = editor.document.nodes[ids[0]];
 		const box = editor.boxes.get(ids[0]);
 		const label = node ? resolveElement(node).label : m.studio_status_element();
+		if (isConnector(node)) return `${label} · ${describeNode(node, editor.document)}`;
 		if (!box) return label;
 		return m.studio_status_selection_box({
 			label,
@@ -70,6 +72,9 @@
 				text: m.studio_status_hint_place_shape({ shape: toInlineLabel(tool.label) }),
 				informative: true
 			};
+		}
+		if (session.tool === 'connector') {
+			return { text: m.studio_status_hint_connector(), informative: true };
 		}
 		if (session.tool === 'hand') return { text: m.studio_status_hint_hand(), informative: true };
 		if (!editor.editable) return { text: session.freeLayoutReason(), informative: true };

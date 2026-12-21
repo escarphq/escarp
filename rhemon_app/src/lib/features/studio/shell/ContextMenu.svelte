@@ -43,6 +43,7 @@
 			entry('layer-back'),
 			separator('element-2'),
 			...listGroupEntries(session),
+			entry('connect'),
 			separator('element-3'),
 			entry('zoom-to-selection'),
 			{ ...entry('panel-layers', m.studio_context_show_in_layers()), checked: undefined },
