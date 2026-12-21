@@ -13,7 +13,11 @@ import type { IdGenerator } from './convert.ts';
 
 const LINE_BREAKS = /\r\n?|\n/;
 
-const UNKNOWN_NODE_TYPES: ReadonlySet<string> = new Set(['opaqueInline', 'opaqueBlock']);
+const MOVE_ONLY_NODE_TYPES: ReadonlySet<string> = new Set([
+	'opaqueInline',
+	'opaqueBlock',
+	'redaction'
+]);
 
 const IDENTIFIED_NODE_TYPES: ReadonlySet<string> = new Set(['paragraph', 'list', 'listItem']);
 
@@ -52,7 +56,7 @@ function sanitizeCitation(
 
 function sanitizeNode(node: EditorNode, context: PasteContext): EditorNode | undefined {
 	const typeName = node.type.name;
-	if (UNKNOWN_NODE_TYPES.has(typeName) && context.mode !== 'move') return undefined;
+	if (MOVE_ONLY_NODE_TYPES.has(typeName) && context.mode !== 'move') return undefined;
 	const marks = node.marks.filter((mark) => keepPastedMark(mark, context));
 	if (node.isText) {
 		return node.type.schema.text(collapseControlCharacters(node.text ?? ''), marks);

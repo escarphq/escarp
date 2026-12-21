@@ -27,7 +27,8 @@ const NODE_COMPONENTS: NodeComponents = {
 	figure: Figure,
 	facts: Facts,
 	shape: Shape,
-	path: Path
+	path: Path,
+	redacted: NodeChildren
 };
 
 export function resolveNodeComponent(node: KnownNode): Component<NodeProps<KnownNode>> {

@@ -63,6 +63,8 @@ function toEditorInlines(
 			nodes.push(schema.text(inline.text, marks));
 		} else if (inline.type === 'citation') {
 			nodes.push(schema.nodes.citation.create({ data: inline, label: labelCitation(inline) }));
+		} else if (inline.type === 'redaction') {
+			nodes.push(schema.nodes.redaction.create());
 		} else {
 			nodes.push(schema.nodes.opaqueInline.create({ data: inline }));
 		}
@@ -143,6 +145,7 @@ function readInline(child: EditorNode, ids: IdRegistry): Inline {
 		const text = collapseControlCharacters(child.text ?? '');
 		return withFields({ type: 'text', text, ...(marks.length > 0 ? { marks } : {}) }, fields);
 	}
+	if (child.type.name === 'redaction') return { type: 'redaction' };
 	const data = child.attrs.data as Inline;
 	if (child.type.name !== 'citation') return data;
 	const id = ids.claim(data.id);

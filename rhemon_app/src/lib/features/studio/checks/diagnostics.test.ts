@@ -225,6 +225,42 @@ describe('checkDocument', () => {
 	});
 });
 
+describe('redaction markers', () => {
+	it('reports no problems for markers, marker-only headings and removed sources', () => {
+		const document = createDocument(
+			{
+				removed: { type: 'redacted', frames: frame(0, 240) },
+				section: { type: 'section', children: ['sectionHeading'] },
+				sectionHeading: {
+					type: 'heading',
+					content: [{ type: 'redaction' }],
+					frames: frame(0, 360)
+				},
+				caption: {
+					type: 'figure',
+					media: 'asset',
+					alt: 'A slab',
+					caption: [{ type: 'redaction' }],
+					frames: frame(0, 480)
+				}
+			},
+			{
+				sources: {
+					cited: { csl: { title: 'Rocks' } },
+					removedCited: { redacted: true },
+					removedSpare: { redacted: true }
+				}
+			}
+		);
+		const body = document.nodes.body.blocks as { content: unknown[] }[];
+		body[0].content.push({ type: 'citation', id: 'd', sources: ['removedCited'] });
+		document.nodes.article.children = ['title', 'body', 'removed', 'section', 'caption'];
+		document.nodes.section.children = ['sectionHeading'];
+
+		expect(checkDocument(document)).toEqual([]);
+	});
+});
+
 describe('media diagnostics', () => {
 	it('explains images that are not ready for readers', () => {
 		const entries: Record<string, MediaEntry> = {

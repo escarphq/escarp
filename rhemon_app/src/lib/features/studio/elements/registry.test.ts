@@ -25,6 +25,19 @@ describe('element registry', () => {
 		expect(canPerform(shape, 'simple', 'editContent')).toBe(false);
 	});
 
+	it('lets markers be moved and deleted but never edited', () => {
+		const removed: DocumentNode = { type: 'redacted' };
+
+		expect(resolveElement(removed).label).toBe('Removed content');
+		expect(describeNode(removed)).toBe('Removed content');
+		for (const action of ['select', 'move', 'resize', 'rotate', 'delete'] as const) {
+			expect(canPerform(removed, 'canvas', action)).toBe(true);
+		}
+		expect(canPerform(removed, 'canvas', 'editText')).toBe(false);
+		expect(canPerform(removed, 'simple', 'editContent')).toBe(false);
+		expect(canPerform(removed, 'simple', 'delete')).toBe(true);
+	});
+
 	it('shows unknown node types as locked placeholders', () => {
 		const timeline: DocumentNode = { type: 'timeline', events: [] };
 

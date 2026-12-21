@@ -1,0 +1,365 @@
+{
+	"schema": 1,
+	"root": "0198f2c1-0000-7000-8000-000000000001",
+	"nodes": {
+		"0198f2c1-0000-7000-8000-000000000001": {
+			"type": "article",
+			"children": [
+				"0198f2c1-0000-7000-8000-000000000002",
+				"0198f2c1-0000-7000-8000-000000000003",
+				"0198f2c1-0000-7000-8000-000000000004",
+				"0198f2c1-0000-7000-8000-000000000005",
+				"0198f2c1-0000-7000-8000-000000000010",
+				"0198f2c1-0000-7000-8000-000000000013",
+				"0198f2c1-0000-7000-8000-000000000014"
+			],
+			"layouts": {
+				"wide": {
+					"mode": "free",
+					"width": 1200,
+					"height": 1500
+				}
+			}
+		},
+		"0198f2c1-0000-7000-8000-000000000002": {
+			"type": "heading",
+			"content": [
+				{
+					"type": "text",
+					"text": "Basalt"
+				}
+			],
+			"frames": {
+				"wide": {
+					"x": 64,
+					"y": 64,
+					"width": 600,
+					"height": 72,
+					"z": 1
+				}
+			}
+		},
+		"0198f2c1-0000-7000-8000-000000000003": {
+			"type": "text",
+			"blocks": [
+				{
+					"type": "paragraph",
+					"id": "0198f2c1-0000-7000-8000-000000000300",
+					"content": [
+						{
+							"type": "text",
+							"text": "Basalt is a fine-grained volcanic rock."
+						},
+						{
+							"type": "citation",
+							"id": "0198f2c1-0000-7000-8000-000000000301",
+							"sources": ["0198f2c1-0000-7000-8000-000000000900"]
+						},
+						{
+							"type": "text",
+							"text": " It is described in "
+						},
+						{
+							"type": "citation",
+							"id": "0198f2c1-0000-7000-8000-000000000302",
+							"sources": ["0198f2c1-0000-7000-8000-000000000901"]
+						},
+						{
+							"type": "text",
+							"text": "."
+						}
+					]
+				}
+			],
+			"frames": {
+				"wide": {
+					"x": 64,
+					"y": 152,
+					"width": 600,
+					"height": 120,
+					"z": 2
+				}
+			}
+		},
+		"0198f2c1-0000-7000-8000-000000000004": {
+			"type": "redacted",
+			"frames": {
+				"wide": {
+					"x": 64,
+					"y": 300,
+					"width": 600,
+					"height": 48,
+					"z": 2
+				}
+			}
+		},
+		"0198f2c1-0000-7000-8000-000000000005": {
+			"type": "section",
+			"children": [
+				"0198f2c1-0000-7000-8000-000000000006",
+				"0198f2c1-0000-7000-8000-000000000007",
+				"0198f2c1-0000-7000-8000-000000000008",
+				"0198f2c1-0000-7000-8000-000000000009"
+			]
+		},
+		"0198f2c1-0000-7000-8000-000000000006": {
+			"type": "heading",
+			"content": [
+				{
+					"type": "text",
+					"text": "Properties "
+				},
+				{
+					"type": "redaction"
+				}
+			],
+			"frames": {
+				"wide": {
+					"x": 64,
+					"y": 380,
+					"width": 600,
+					"height": 48,
+					"z": 2
+				}
+			}
+		},
+		"0198f2c1-0000-7000-8000-000000000007": {
+			"type": "text",
+			"blocks": [
+				{
+					"type": "list",
+					"id": "0198f2c1-0000-7000-8000-000000000310",
+					"ordered": false,
+					"items": [
+						{
+							"id": "0198f2c1-0000-7000-8000-000000000311",
+							"content": [
+								{
+									"type": "text",
+									"text": "Dense and dark"
+								},
+								{
+									"type": "redaction"
+								}
+							]
+						},
+						{
+							"id": "0198f2c1-0000-7000-8000-000000000312",
+							"content": [
+								{
+									"type": "text",
+									"text": "Rich in iron"
+								}
+							]
+						}
+					]
+				}
+			],
+			"frames": {
+				"wide": {
+					"x": 64,
+					"y": 440,
+					"width": 600,
+					"height": 140,
+					"z": 2
+				}
+			}
+		},
+		"0198f2c1-0000-7000-8000-000000000008": {
+			"type": "facts",
+			"entries": [
+				{
+					"id": "0198f2c1-0000-7000-8000-000000000320",
+					"label": [
+						{
+							"type": "text",
+							"text": "Silica"
+						},
+						{
+							"type": "redaction"
+						}
+					],
+					"value": [
+						{
+							"type": "redaction"
+						}
+					]
+				},
+				{
+					"id": "0198f2c1-0000-7000-8000-000000000321",
+					"label": [
+						{
+							"type": "text",
+							"text": "Density"
+						}
+					],
+					"value": [
+						{
+							"type": "text",
+							"text": "About 3 g/cm3"
+						}
+					]
+				}
+			],
+			"frames": {
+				"wide": {
+					"x": 720,
+					"y": 152,
+					"width": 420,
+					"height": 200,
+					"z": 2
+				}
+			}
+		},
+		"0198f2c1-0000-7000-8000-000000000009": {
+			"type": "figure",
+			"media": "0198f2c1-0000-7000-8000-000000000950",
+			"alt": "A dark basalt outcrop",
+			"caption": [
+				{
+					"type": "text",
+					"text": "An outcrop "
+				},
+				{
+					"type": "redaction"
+				}
+			],
+			"frames": {
+				"wide": {
+					"x": 720,
+					"y": 380,
+					"width": 420,
+					"height": 300,
+					"z": 3
+				}
+			}
+		},
+		"0198f2c1-0000-7000-8000-000000000010": {
+			"type": "section",
+			"children": ["0198f2c1-0000-7000-8000-000000000011", "0198f2c1-0000-7000-8000-000000000012"]
+		},
+		"0198f2c1-0000-7000-8000-000000000011": {
+			"type": "heading",
+			"content": [
+				{
+					"type": "redaction"
+				}
+			],
+			"frames": {
+				"wide": {
+					"x": 64,
+					"y": 620,
+					"width": 600,
+					"height": 48,
+					"z": 2
+				}
+			}
+		},
+		"0198f2c1-0000-7000-8000-000000000012": {
+			"type": "text",
+			"blocks": [
+				{
+					"type": "paragraph",
+					"id": "0198f2c1-0000-7000-8000-000000000330",
+					"content": [
+						{
+							"type": "text",
+							"text": "Most of this section was removed."
+						}
+					]
+				}
+			],
+			"frames": {
+				"wide": {
+					"x": 64,
+					"y": 680,
+					"width": 600,
+					"height": 100,
+					"z": 2
+				}
+			}
+		},
+		"0198f2c1-0000-7000-8000-000000000013": {
+			"type": "redacted",
+			"frames": {
+				"wide": {
+					"x": 720,
+					"y": 720,
+					"width": 420,
+					"height": 200,
+					"z": 3
+				}
+			}
+		},
+		"0198f2c1-0000-7000-8000-000000000014": {
+			"type": "group",
+			"children": ["0198f2c1-0000-7000-8000-000000000015", "0198f2c1-0000-7000-8000-000000000016"],
+			"layouts": {
+				"wide": {
+					"mode": "auto",
+					"direction": "column",
+					"gap": 16,
+					"padding": 16,
+					"align": "stretch"
+				}
+			},
+			"frames": {
+				"wide": {
+					"x": 64,
+					"y": 860,
+					"width": 600,
+					"height": 300,
+					"z": 2
+				}
+			}
+		},
+		"0198f2c1-0000-7000-8000-000000000015": {
+			"type": "text",
+			"blocks": [
+				{
+					"type": "paragraph",
+					"id": "0198f2c1-0000-7000-8000-000000000340",
+					"content": [
+						{
+							"type": "text",
+							"text": "Inside an auto group."
+						}
+					]
+				}
+			]
+		},
+		"0198f2c1-0000-7000-8000-000000000016": {
+			"type": "redacted"
+		}
+	},
+	"sources": {
+		"0198f2c1-0000-7000-8000-000000000900": {
+			"csl": {
+				"author": [
+					{
+						"family": "Le Maitre",
+						"given": "Roger"
+					}
+				],
+				"issued": {
+					"date-parts": [[2002]]
+				},
+				"title": "Igneous Rocks",
+				"type": "book"
+			}
+		},
+		"0198f2c1-0000-7000-8000-000000000901": {
+			"redacted": true
+		},
+		"0198f2c1-0000-7000-8000-000000000902": {
+			"csl": {
+				"URL": "https://example.org/basalt",
+				"title": "Volcanic rock notes",
+				"type": "webpage"
+			}
+		},
+		"0198f2c1-0000-7000-8000-000000000903": {
+			"redacted": true
+		}
+	}
+}

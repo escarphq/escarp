@@ -107,6 +107,7 @@
 		cursor: default;
 	}
 
+	:global(.studio-text-editor .studio-redaction),
 	:global(.studio-text-editor .studio-opaque-inline),
 	:global(.studio-text-editor .studio-opaque-block) {
 		border: 1px dashed var(--studio-border-strong);
@@ -115,6 +116,7 @@
 		cursor: default;
 	}
 
+	:global(.studio-text-editor .studio-redaction),
 	:global(.studio-text-editor .studio-opaque-inline) {
 		padding-inline: var(--space-1);
 	}

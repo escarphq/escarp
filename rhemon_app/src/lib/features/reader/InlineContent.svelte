@@ -38,4 +38,7 @@
 {#each inlines as inline, index (index)}{#if inline.type === 'text'}{@render markedText(
 			inline.text,
 			inline.marks
-		)}{:else}<Citation citation={inline} citationNumbers={context.citationNumbers} />{/if}{/each}
+		)}{:else if inline.type === 'citation'}<Citation
+			citation={inline}
+			citationNumbers={context.citationNumbers}
+		/>{/if}{/each}

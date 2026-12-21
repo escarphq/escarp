@@ -50,7 +50,7 @@ function isCitationData(data: Record<string, unknown>): boolean {
 }
 
 function isUnknownInlineData(data: Record<string, unknown>): boolean {
-	return data.type !== 'text' && data.type !== 'citation';
+	return data.type !== 'text' && data.type !== 'citation' && data.type !== 'redaction';
 }
 
 function isUnknownMarkData(data: Record<string, unknown>): boolean {
@@ -152,6 +152,18 @@ const inlineNodes: Record<string, NodeSpec> = {
 				...clipboardAttributes(node.attrs.data)
 			},
 			`[${node.attrs.label || '?'}]`
+		]
+	},
+	redaction: {
+		group: 'inline',
+		inline: true,
+		atom: true,
+		selectable: true,
+		parseDOM: [ignoreRule('[data-studio-redaction]')],
+		toDOM: () => [
+			'span',
+			{ class: 'studio-redaction', 'data-studio-redaction': '' },
+			m.studio_element_redacted()
 		]
 	},
 	opaqueInline: {

@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 
 import { m } from '#lib/paraglide/messages.js';
-import { numberCitedSources } from '#lib/features/documents/citations.ts';
+import { findCitableSource, numberCitedSources } from '#lib/features/documents/citations.ts';
 import { listInlineContents, listKnownInlines } from '#lib/features/documents/content.ts';
 import { listReadingOrder, type DocumentTree } from '#lib/features/documents/tree.ts';
 import type { ArticleDocument, DocumentNode, SourceId } from '#lib/features/documents/types.ts';
@@ -37,7 +37,10 @@ function describeCitation(
 	if (!Object.hasOwn(document.sources, sourceId)) {
 		return { sourceId, number, title: m.studio_citation_missing_source(), byline: '', occurrences };
 	}
-	const item = document.sources[sourceId].csl;
+	const item = findCitableSource(document, sourceId)?.csl;
+	if (item === undefined) {
+		return { sourceId, number, title: m.studio_source_removed(), byline: '', occurrences };
+	}
 	return {
 		sourceId,
 		number,

@@ -89,4 +89,15 @@ describe('listSourceEntries', () => {
 		);
 		expect(entries[0].citation).toContain('Two contrasting granite types');
 	});
+
+	it('lists removed sources under a neutral label', () => {
+		const removed: ArticleDocument = {
+			...document,
+			sources: { ...document.sources, gone: { redacted: true } }
+		};
+		const entry = listSourceEntries(removed, tree).find(({ id }) => id === 'gone');
+
+		expect(entry).toMatchObject({ number: undefined, title: 'Removed source', byline: '' });
+		expect(entry?.citation).toBe('Removed source');
+	});
 });

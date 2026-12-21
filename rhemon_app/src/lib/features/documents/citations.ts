@@ -1,7 +1,15 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 
 import { listInlineContents, listKnownInlines } from './content.ts';
-import type { ArticleDocument, NodeId, SourceId } from './types.ts';
+import type { ArticleDocument, CitableSource, NodeId, SourceId } from './types.ts';
+
+export function findCitableSource(
+	document: ArticleDocument,
+	sourceId: SourceId
+): CitableSource | undefined {
+	const source = Object.hasOwn(document.sources, sourceId) ? document.sources[sourceId] : undefined;
+	return source && 'csl' in source ? (source as CitableSource) : undefined;
+}
 
 export function numberCitedSources(
 	document: ArticleDocument,

@@ -4,7 +4,8 @@ import type { DocumentNode, KnownMark, SimpleMarkType, SourceId } from './types.
 
 export type RenderableInline =
 	| { type: 'text'; text: string; marks: KnownMark[] }
-	| { type: 'citation'; sources: SourceId[]; locator: string | undefined };
+	| { type: 'citation'; sources: SourceId[]; locator: string | undefined }
+	| { type: 'redaction' };
 
 export type RenderableBlock =
 	{ type: 'paragraph'; content: unknown } | { type: 'list'; ordered: boolean; items: unknown[] };
@@ -70,6 +71,8 @@ export function listKnownInlines(content: unknown): RenderableInline[] {
 				sources: inline.sources.filter((source): source is string => typeof source === 'string'),
 				locator: typeof inline.locator === 'string' ? inline.locator : undefined
 			});
+		} else if (inline.type === 'redaction') {
+			inlines.push({ type: 'redaction' });
 		}
 	}
 	return inlines;
@@ -77,6 +80,12 @@ export function listKnownInlines(content: unknown): RenderableInline[] {
 
 export function hasInlineContent(content: unknown): boolean {
 	return listKnownInlines(content).length > 0;
+}
+
+export function hasVisibleText(content: unknown): boolean {
+	return listKnownInlines(content).some((inline) =>
+		inline.type === 'redaction' ? true : inline.type === 'text' && inline.text.trim() !== ''
+	);
 }
 
 export function toPlainText(content: unknown): string {

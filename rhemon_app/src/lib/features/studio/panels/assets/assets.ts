@@ -1,7 +1,11 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 
 import { m } from '#lib/paraglide/messages.js';
-import { listUncitedSources, numberCitedSources } from '#lib/features/documents/citations.ts';
+import {
+	findCitableSource,
+	listUncitedSources,
+	numberCitedSources
+} from '#lib/features/documents/citations.ts';
 import { toPlainText } from '#lib/features/documents/content.ts';
 import { listReadingOrder, type DocumentTree } from '#lib/features/documents/tree.ts';
 import type {
@@ -56,7 +60,20 @@ export function listFigureAssets(document: ArticleDocument, tree: DocumentTree):
 	});
 }
 
-function describeSource(id: SourceId, item: CslItem, number: number | undefined): SourceEntry {
+function describeSource(
+	id: SourceId,
+	item: CslItem | undefined,
+	number: number | undefined
+): SourceEntry {
+	if (item === undefined) {
+		return {
+			id,
+			number,
+			title: m.studio_source_removed(),
+			byline: '',
+			citation: m.studio_source_removed()
+		};
+	}
 	return {
 		id,
 		number,
@@ -73,6 +90,6 @@ export function listSourceEntries(document: ArticleDocument, tree: DocumentTree)
 	const cited = [...numbers.keys()];
 	const uncited = listUncitedSources(document, numbers);
 	return [...cited, ...uncited].map((id) =>
-		describeSource(id, document.sources[id].csl, numbers.get(id))
+		describeSource(id, findCitableSource(document, id)?.csl, numbers.get(id))
 	);
 }

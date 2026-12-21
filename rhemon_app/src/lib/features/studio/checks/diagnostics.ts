@@ -2,8 +2,12 @@
 
 import { m } from '#lib/paraglide/messages.js';
 import { getMaxCanvasHeight, listTooTallCanvases } from '#lib/features/documents/canvas-height.ts';
-import { numberCitedSources, listUncitedSources } from '#lib/features/documents/citations.ts';
-import { listKnownBlocks, toPlainText } from '#lib/features/documents/content.ts';
+import {
+	findCitableSource,
+	numberCitedSources,
+	listUncitedSources
+} from '#lib/features/documents/citations.ts';
+import { hasVisibleText, listKnownBlocks } from '#lib/features/documents/content.ts';
 import {
 	BREAKPOINTS,
 	mapLayoutContainers,
@@ -55,7 +59,8 @@ const PLACEABLE_TYPES: ReadonlySet<string> = new Set<KnownNodeType>([
 	'facts',
 	'shape',
 	'path',
-	'group'
+	'group',
+	'redacted'
 ]);
 
 export type MediaEntryLookup = (id: AssetId) => MediaEntry | undefined;
@@ -76,8 +81,8 @@ function isEmptyText(node: DocumentNode): boolean {
 	if (known.length < blocks.filter(isRecord).length) return false;
 	return known.every((block) =>
 		block.type === 'paragraph'
-			? toPlainText(block.content) === ''
-			: block.items.every((item) => toPlainText(item) === '')
+			? !hasVisibleText(block.content)
+			: block.items.every((item) => !hasVisibleText(item))
 	);
 }
 
@@ -100,7 +105,7 @@ function checkContent({ document, tree }: CheckContext): Diagnostic[] {
 				}
 			];
 		}
-		if (node.type === 'heading' && toPlainText(node.content) === '') {
+		if (node.type === 'heading' && !hasVisibleText(node.content)) {
 			return nodeId === titleId
 				? [
 						{
@@ -243,7 +248,7 @@ function checkFrames(context: CheckContext): Diagnostic[] {
 }
 
 function describeSource(document: ArticleDocument, sourceId: string): string {
-	const title: unknown = document.sources[sourceId]?.csl?.title;
+	const title: unknown = findCitableSource(document, sourceId)?.csl?.title;
 	return typeof title === 'string' && title.trim() !== ''
 		? `“${title.trim()}”`
 		: m.studio_diagnostic_source_fallback();
@@ -251,11 +256,13 @@ function describeSource(document: ArticleDocument, sourceId: string): string {
 
 function checkSources({ document, tree }: CheckContext): Diagnostic[] {
 	const cited = numberCitedSources(document, listReadingOrder(document, tree));
-	return listUncitedSources(document, cited).map((sourceId) => ({
-		id: `uncited-source:${sourceId}`,
-		severity: 'info',
-		message: m.studio_diagnostic_uncited_source({ source: describeSource(document, sourceId) })
-	}));
+	return listUncitedSources(document, cited)
+		.filter((sourceId) => findCitableSource(document, sourceId) !== undefined)
+		.map((sourceId) => ({
+			id: `uncited-source:${sourceId}`,
+			severity: 'info',
+			message: m.studio_diagnostic_uncited_source({ source: describeSource(document, sourceId) })
+		}));
 }
 
 function describeMediaIssue(

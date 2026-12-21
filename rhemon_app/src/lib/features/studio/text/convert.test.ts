@@ -5,6 +5,7 @@ import { describe, expect, it } from 'vitest';
 import type { ArticleDocument, TextBlock } from '#lib/features/documents/types.ts';
 import graniteDocument from '#lib/fixtures/documents/granite.json';
 import lakeBaikalDocument from '#lib/fixtures/documents/lake-baikal.json';
+import redactionDocument from '#lib/fixtures/documents/redaction-markers.json';
 import {
 	createHeadingDocument,
 	createTextDocument,
@@ -14,7 +15,11 @@ import {
 } from './convert.ts';
 import { headingSchema, textSchema } from './schema.ts';
 
-const FIXTURES: readonly ArticleDocument[] = [graniteDocument, lakeBaikalDocument];
+const FIXTURES: readonly ArticleDocument[] = [
+	graniteDocument,
+	lakeBaikalDocument,
+	redactionDocument as ArticleDocument
+];
 
 const labelCitation = () => '1';
 

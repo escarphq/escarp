@@ -11,6 +11,7 @@ import Image from '@lucide/svelte/icons/image';
 import Pilcrow from '@lucide/svelte/icons/pilcrow';
 import Section from '@lucide/svelte/icons/section';
 import Shapes from '@lucide/svelte/icons/shapes';
+import ShieldOff from '@lucide/svelte/icons/shield-off';
 import Spline from '@lucide/svelte/icons/spline';
 import Square from '@lucide/svelte/icons/square';
 import UserRound from '@lucide/svelte/icons/user-round';
@@ -191,6 +192,15 @@ const ELEMENTS: ElementDefinitions = {
 		placeable: true,
 		capabilities: { canvas: FREELY_PLACED, simple: { editContent: false, delete: false } },
 		describe: (node) => (typeof node.alt === 'string' ? excerpt(node.alt) : '')
+	},
+	redacted: {
+		get label() {
+			return m.studio_element_redacted();
+		},
+		icon: ShieldOff,
+		placeable: true,
+		capabilities: { canvas: FREELY_PLACED, simple: { editContent: false, delete: true } },
+		describe: () => ''
 	}
 };
 

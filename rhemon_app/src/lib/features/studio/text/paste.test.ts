@@ -17,7 +17,8 @@ const BLOCKS: TextBlock[] = [
 		content: [
 			{ type: 'text', text: 'Fact' },
 			{ type: 'citation', id: 'paragraph-citation', sources: [SOURCE_ID] },
-			{ type: 'math', tex: 'x^2' }
+			{ type: 'math', tex: 'x^2' },
+			{ type: 'redaction' }
 		]
 	},
 	{
@@ -119,6 +120,13 @@ describe('pasted slices', () => {
 		const moved = paste(IDENTITY, 'move');
 		expect(listNodes(moved, 'opaqueInline')).toHaveLength(1);
 		expect(listNodes(moved, 'opaqueBlock')).toHaveLength(1);
+	});
+
+	it('drops removed-content markers when copied and keeps them when moved', () => {
+		for (const mode of ['clipboard', 'dragCopy'] as const) {
+			expect(listNodes(paste(IDENTITY, mode), 'redaction')).toHaveLength(0);
+		}
+		expect(listNodes(paste(IDENTITY, 'move'), 'redaction')).toHaveLength(1);
 	});
 
 	it('gives copied paragraphs, lists and items fresh ids and keeps them when moved', () => {

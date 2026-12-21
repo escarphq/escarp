@@ -12,7 +12,8 @@ const KNOWN_NODE_TYPES: ReadonlySet<string> = new Set<KnownNodeType>([
 	'figure',
 	'facts',
 	'shape',
-	'path'
+	'path',
+	'redacted'
 ]);
 
 export interface DocumentTree {

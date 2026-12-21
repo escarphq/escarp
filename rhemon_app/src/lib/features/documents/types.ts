@@ -82,7 +82,11 @@ export interface CitationInline extends UnknownFields {
 	locator?: string;
 }
 
-export type KnownInline = TextInline | CitationInline;
+export interface RedactionInline extends UnknownFields {
+	type: 'redaction';
+}
+
+export type KnownInline = TextInline | CitationInline | RedactionInline;
 
 export interface UnknownInline extends UnknownFields {
 	type: string;
@@ -212,6 +216,11 @@ export interface PathNode extends UnknownFields {
 	frames?: Frames;
 }
 
+export interface RedactedNode extends UnknownFields {
+	type: 'redacted';
+	frames?: Frames;
+}
+
 export type KnownNode =
 	| ArticleNode
 	| ProfileNode
@@ -222,7 +231,8 @@ export type KnownNode =
 	| FigureNode
 	| FactsNode
 	| ShapeNode
-	| PathNode;
+	| PathNode
+	| RedactedNode;
 
 export type KnownNodeType = KnownNode['type'];
 
@@ -265,9 +275,15 @@ export interface CslItem extends UnknownFields {
 	URL?: string;
 }
 
-export interface Source extends UnknownFields {
+export interface CitableSource extends UnknownFields {
 	csl: CslItem;
 }
+
+export interface RedactedSource extends UnknownFields {
+	redacted: true;
+}
+
+export type Source = CitableSource | RedactedSource;
 
 export interface ArticleDocument extends UnknownFields {
 	schema: number;
