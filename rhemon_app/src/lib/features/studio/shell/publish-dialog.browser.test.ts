@@ -24,8 +24,8 @@ let server: FakeDraftServer;
 let mounted: Record<string, unknown> | undefined;
 let studioSession: StudioSession | undefined;
 
-async function openNewArticle(translation?: NewTranslation) {
-	const services = {
+function createServices() {
+	return {
 		api: server,
 		profileDocuments: server.profileDocuments,
 		local: new FakeLocalDrafts(),
@@ -33,6 +33,10 @@ async function openNewArticle(translation?: NewTranslation) {
 		writer: 'writer',
 		createDocument: () => createNewDocument(generateUuidV7, 'article')
 	};
+}
+
+async function openNewArticle(translation?: NewTranslation) {
+	const services = createServices();
 	const result = await openDocument({ kind: 'new', id: 'new-1', translation }, services, false);
 	if (result.kind !== 'ready') throw new Error(`Opening ended with ${result.kind}`);
 	return { opening: result.opening, services };
@@ -176,6 +180,113 @@ describe('licence consent', () => {
 		await publish.click();
 		await expect.element(page.getByRole('button', { name: 'View article' })).toBeVisible();
 		expect(server.licences).toEqual([undefined]);
+	});
+
+	it('asks again with the new terms after the terms changed since the confirmation', async () => {
+		const changed = { key: licence.key, termsVersion: '2027-01' };
+		server.licenceConsent = { required: true, licence, reason: 'missing' };
+		await fillNewArticle();
+		await publish.click();
+		await expect.element(consentBox).not.toBeChecked();
+		await consentBox.click();
+		server.licenceConsent = { required: true, licence: changed, reason: 'terms_changed' };
+		await publish.click();
+		await expect.element(page.getByText(/The license terms have changed/)).toBeVisible();
+		await expect.element(consentBox).not.toBeChecked();
+		expect(server.published).toHaveLength(0);
+		await consentBox.click();
+		await publish.click();
+		await expect.element(page.getByRole('button', { name: 'View article' })).toBeVisible();
+		expect(server.licences).toEqual([licence, changed]);
+	});
+
+	it('sends one publication when the button is submitted twice in a row', async () => {
+		server.licenceConsent = { required: true, licence, reason: 'missing' };
+		await fillNewArticle();
+		await publish.click();
+		await consentBox.click();
+		const form = document.querySelector('form') as HTMLFormElement;
+		form.requestSubmit();
+		form.requestSubmit();
+		await expect.element(page.getByRole('button', { name: 'View article' })).toBeVisible();
+		expect(server.published).toHaveLength(1);
+		expect(server.licences).toEqual([licence]);
+	});
+
+	it('closes the dialog without publishing when the session has expired', async () => {
+		server.licenceConsent = { required: true, licence, reason: 'missing' };
+		await fillNewArticle();
+		await publish.click();
+		await consentBox.click();
+		server.account = null;
+		await publish.click();
+		await vi.waitFor(() => expect(studioSession?.draftDecisionOpen).toBe(true));
+		expect(server.published).toHaveLength(0);
+		expect(studioSession?.sync.licenceConsent?.required).toBe(true);
+	});
+});
+
+describe('licence consent of an existing article', () => {
+	const consentBox = page.getByRole('checkbox', { name: /I agree that my contribution/ });
+	const licence = { key: 'CC-BY-SA-4.0', termsVersion: '2026-12' };
+
+	async function openExistingArticle() {
+		if (mounted) await unmount(mounted);
+		mounted = undefined;
+		const article: PublishedArticle = {
+			id: 'article-1',
+			slug: 'granite',
+			language: 'en',
+			title: 'Granite',
+			translationSource: null,
+			revision: {
+				id: 'revision-1',
+				parentId: null,
+				author: null,
+				summary: '',
+				createdAt: '2026-12-18T12:00:00Z'
+			},
+			document: createNewDocument(generateUuidV7, 'article')
+		};
+		const services = createServices();
+		const result = await openDocument({ kind: 'article', article }, services, false);
+		if (result.kind !== 'ready') throw new Error(`Opening ended with ${result.kind}`);
+		mountDialog(result.opening, services);
+		studioSession?.renameTitle('Granite');
+	}
+
+	it('shows no field and sends no licence when the consent already exists', async () => {
+		fetchMock.mockResolvedValue(
+			Response.json({
+				required: false,
+				licence: { key: licence.key, terms_version: licence.termsVersion }
+			})
+		);
+		await openExistingArticle();
+		await vi.waitFor(() => expect(studioSession?.sync.licenceConsent?.required).toBe(false));
+		await expect.element(consentBox).not.toBeInTheDocument();
+		await publish.click();
+		await expect.element(page.getByRole('button', { name: 'View article' })).toBeVisible();
+		expect(server.licences).toEqual([undefined]);
+	});
+
+	it('works when the consent status cannot be loaded and learns it from the server', async () => {
+		fetchMock.mockResolvedValue(new Response(null, { status: 503 }));
+		await openExistingArticle();
+		server.interrupt(
+			'publish',
+			failWith(409, 'licence_consent_required', {
+				licence: { key: licence.key, terms_version: licence.termsVersion },
+				reason: 'missing'
+			})
+		);
+		await publish.click();
+		await expect.element(consentBox).toBeVisible();
+		await expect.element(consentBox).not.toBeChecked();
+		await consentBox.click();
+		await publish.click();
+		await expect.element(page.getByRole('button', { name: 'View article' })).toBeVisible();
+		expect(server.licences).toEqual([licence]);
 	});
 });
 

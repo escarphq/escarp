@@ -965,6 +965,46 @@ describe('publishing', () => {
 			expect((await sync.publish('Rename')).kind).toBe('published');
 			expect(server.licences).toEqual([LICENCE, LICENCE]);
 		});
+
+		it('publishes without a licence when consent already exists', async () => {
+			server.licenceConsent = { required: false, licence: LICENCE, reason: null };
+			const { sync, rename } = await open();
+			rename('Final');
+			expect((await sync.publish('')).kind).toBe('published');
+			expect(server.licences).toEqual([undefined]);
+		});
+
+		it('keeps the consent state when the session has expired and publishes after signing in', async () => {
+			server.licenceConsent = { required: true, licence: LICENCE, reason: 'missing' };
+			const { sync, rename } = await open();
+			rename('Final');
+			await sync.flush();
+			await sync.publish('');
+			server.account = null;
+			expect((await sync.publish('', LICENCE)).kind).toBe('unsaved');
+			expect(sync.status).toEqual({ kind: 'paused', pause: { kind: 'signed-out' } });
+			expect(server.published).toHaveLength(0);
+			expect(sync.licenceConsent?.required).toBe(true);
+			server.account = ADA;
+			await sync.resume();
+			expect((await sync.publish('', LICENCE)).kind).toBe('published');
+		});
+
+		it('reports a draft published elsewhere instead of asking for consent again', async () => {
+			server.licenceConsent = { required: true, licence: LICENCE, reason: 'missing' };
+			const { sync, rename } = await open();
+			rename('Final');
+			await sync.flush();
+			const draft = server.only().draft;
+			await server.publish('csrf-' + ADA.id, draft, {
+				kind: 'article',
+				summary: '',
+				licence: LICENCE
+			});
+			expect((await sync.publish('Other', LICENCE)).kind).toBe('unsaved');
+			expect(sync.status).toMatchObject({ kind: 'paused', pause: { kind: 'published' } });
+			expect(server.published).toHaveLength(1);
+		});
 	});
 
 	it('does not publish incomplete documents', async () => {

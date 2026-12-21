@@ -5,7 +5,11 @@ import type { PublishedArticle } from '#lib/features/articles/api.ts';
 import type { Account } from '#lib/features/auth/api.ts';
 import { UNDETERMINED_LANGUAGE } from '#lib/features/documents/content-languages.ts';
 import type { ArticleDocument } from '#lib/features/documents/types.ts';
-import { toLicencePayload, type LicenceConsentState } from '#lib/features/articles/licence.ts';
+import {
+	toLicencePayload,
+	type Licence,
+	type LicenceConsentState
+} from '#lib/features/articles/licence.ts';
 import type {
 	DraftApi,
 	DraftDiagnostic,
@@ -60,6 +64,10 @@ export function failWith(
 	retryAfterSeconds: number | null = null
 ): ApiFailure {
 	return { kind: 'error', status, code, retryAfterSeconds, details };
+}
+
+function isCurrentLicence(sent: Licence | undefined, current: Licence): boolean {
+	return sent?.key === current.key && sent.termsVersion === current.termsVersion;
 }
 
 export class FakeDraftServer implements DraftApi {
@@ -183,7 +191,7 @@ export class FakeDraftServer implements DraftApi {
 			const found = this.#requireVersion(id, version);
 			if ('kind' in found) return { ok: false, failure: found };
 			const { licenceConsent } = this;
-			if (licenceConsent?.required && !request.licence) {
+			if (licenceConsent?.required && !isCurrentLicence(request.licence, licenceConsent.licence)) {
 				const { licence, reason } = licenceConsent;
 				const failure = failWith(409, 'licence_consent_required', {
 					licence: toLicencePayload(licence),
