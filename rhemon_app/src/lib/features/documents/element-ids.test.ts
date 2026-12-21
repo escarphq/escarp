@@ -37,6 +37,12 @@ const NODES: DocumentNode[] = [
 		entries: [
 			{ id: 'entry', label: [{ ...CITATION, id: 'label' }], value: [{ ...CITATION, id: 'value' }] }
 		]
+	},
+	{
+		type: 'table',
+		caption: [{ ...CITATION, id: 'table-caption' }],
+		columns: [{}],
+		rows: [{ cells: [{ id: 'cell', content: [{ ...CITATION, id: 'cell-citation' }] }] }]
 	}
 ];
 

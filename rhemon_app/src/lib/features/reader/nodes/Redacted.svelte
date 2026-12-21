@@ -3,19 +3,13 @@
 	import type { RedactedNode } from '#lib/features/documents/types.ts';
 	import { m } from '#lib/paraglide/messages.js';
 	import { getLocale, getTextDirection } from '#lib/paraglide/runtime.js';
-	import { findFrameLayouts, type NodeProps } from '../context.ts';
+	import type { NodeProps } from '../context.ts';
 	import Frame from '../Frame.svelte';
 
 	let { id, node, context }: NodeProps<RedactedNode> = $props();
 </script>
 
-<Frame
-	{id}
-	frames={node.frames}
-	layouts={findFrameLayouts(context, id)}
-	trims={context.frameTrims.get(id)}
-	kind="text"
->
+<Frame {id} {node} {context} kind="text">
 	<p class="redacted" lang={getLocale()} dir={getTextDirection()}>{m.reader_content_removed()}</p>
 </Frame>
 

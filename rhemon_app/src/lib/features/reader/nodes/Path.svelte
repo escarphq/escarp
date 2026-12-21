@@ -3,7 +3,7 @@
 	import { formatPathData, resolvePath } from '#lib/features/documents/paths.ts';
 	import { isDecorative } from '#lib/features/documents/tree.ts';
 	import type { PathNode } from '#lib/features/documents/types.ts';
-	import { findFrameLayouts, type NodeProps } from '../context.ts';
+	import type { NodeProps } from '../context.ts';
 	import Frame from '../Frame.svelte';
 
 	let { id, node, context }: NodeProps<PathNode> = $props();
@@ -13,14 +13,7 @@
 </script>
 
 {#if path}
-	<Frame
-		{id}
-		frames={node.frames}
-		layouts={findFrameLayouts(context, id)}
-		trims={context.frameTrims.get(id)}
-		kind="path"
-		{decorative}
-	>
+	<Frame {id} {node} {context} kind="path" {decorative}>
 		<svg
 			viewBox="0 0 {path.width} {path.height}"
 			preserveAspectRatio="none"

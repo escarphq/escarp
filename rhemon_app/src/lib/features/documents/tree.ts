@@ -1,6 +1,13 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 
-import type { ArticleDocument, DocumentNode, KnownNode, KnownNodeType, NodeId } from './types.ts';
+import type {
+	ArticleDocument,
+	DocumentNode,
+	KnownNode,
+	KnownNodeType,
+	NodeId,
+	PlaceableNode
+} from './types.ts';
 
 const KNOWN_NODE_TYPES: ReadonlySet<string> = new Set<KnownNodeType>([
 	'article',
@@ -13,7 +20,18 @@ const KNOWN_NODE_TYPES: ReadonlySet<string> = new Set<KnownNodeType>([
 	'facts',
 	'shape',
 	'path',
+	'table',
+	'chart',
+	'formula',
+	'connector',
 	'redacted'
+]);
+
+const UNPLACED_NODE_TYPES: ReadonlySet<string> = new Set<KnownNodeType>([
+	'article',
+	'profile',
+	'section',
+	'connector'
 ]);
 
 export interface DocumentTree {
@@ -27,7 +45,12 @@ export function isKnownNode(node: DocumentNode): node is KnownNode {
 }
 
 export function isDecorative(node: DocumentNode): boolean {
-	return node.type === 'shape' || (node.type === 'path' && !node.alt);
+	if (node.type === 'shape') return true;
+	return (node.type === 'path' || node.type === 'connector') && !node.alt;
+}
+
+export function isPlaceable(node: DocumentNode): node is PlaceableNode {
+	return isKnownNode(node) && !UNPLACED_NODE_TYPES.has(node.type);
 }
 
 function hasNode(document: ArticleDocument, id: NodeId): boolean {

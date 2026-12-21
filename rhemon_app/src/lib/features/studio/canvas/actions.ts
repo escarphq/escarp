@@ -28,6 +28,8 @@ import {
 	type GroupLayoutMode
 } from './grouping.ts';
 import { createShape, translateFrames } from './transforms.ts';
+import { describeShape } from '../elements/shape-kinds.ts';
+import { toInlineLabel } from '../inline-label.ts';
 
 export const LAYER_SHIFT_LABELS: Readonly<Record<LayerShift, string>> = {
 	get forward() {
@@ -41,15 +43,6 @@ export const LAYER_SHIFT_LABELS: Readonly<Record<LayerShift, string>> = {
 	},
 	get back() {
 		return m.studio_layer_send_to_back();
-	}
-};
-
-const SHAPE_LABELS: Readonly<Record<ShapeKind, string>> = {
-	get rectangle() {
-		return m.studio_command_insert_rectangle();
-	},
-	get ellipse() {
-		return m.studio_command_insert_ellipse();
 	}
 };
 
@@ -132,7 +125,7 @@ export function insertShape(
 	const children: unknown = editor.document.nodes[root].children;
 	const index = Array.isArray(children) ? children.length : 0;
 	const accepted = editor.store.commit({
-		label: SHAPE_LABELS[shape],
+		label: m.studio_history_insert_shape({ shape: toInlineLabel(describeShape(shape)) }),
 		operations: [insertNode(root, index, id, node)]
 	});
 	if (accepted) editor.selection.replace([id]);

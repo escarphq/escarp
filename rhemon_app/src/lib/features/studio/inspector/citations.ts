@@ -2,7 +2,8 @@
 
 import { m } from '#lib/paraglide/messages.js';
 import { findCitableSource, numberCitedSources } from '#lib/features/documents/citations.ts';
-import { listInlineContents, listKnownInlines } from '#lib/features/documents/content.ts';
+import { listKnownInlines } from '#lib/features/documents/content.ts';
+import { listInlineContents } from '#lib/features/documents/element-contents.ts';
 import { listReadingOrder, type DocumentTree } from '#lib/features/documents/tree.ts';
 import type { ArticleDocument, DocumentNode, SourceId } from '#lib/features/documents/types.ts';
 import { describeSourceByline, describeSourceTitle } from '../sources/source-labels.ts';

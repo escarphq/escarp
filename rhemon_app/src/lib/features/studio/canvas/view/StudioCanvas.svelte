@@ -3,6 +3,7 @@
 	import { m } from '#lib/paraglide/messages.js';
 	import TriangleAlert from '@lucide/svelte/icons/triangle-alert';
 	import { untrack } from 'svelte';
+	import { hasCaptionField } from '#lib/features/documents/element-contents.ts';
 	import type { Breakpoint } from '#lib/features/documents/types.ts';
 	import {
 		findTransferKind,
@@ -85,11 +86,11 @@
 			: m.studio_canvas_detail_flow({ width: editor.stageWidth })
 	});
 
-	const inlineTextEdit = $derived(
-		editor.textEdit && editor.document.nodes[editor.textEdit.id]?.type !== 'figure'
-			? editor.textEdit
-			: undefined
-	);
+	const inlineTextEdit = $derived.by(() => {
+		const request = editor.textEdit;
+		const node = request && editor.document.nodes[request.id];
+		return node && !hasCaptionField(node) ? request : undefined;
+	});
 
 	const dropHint = $derived.by(() => {
 		if (transferKind === undefined) return undefined;

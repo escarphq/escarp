@@ -2,7 +2,7 @@
 
 import { m } from '#lib/paraglide/messages.js';
 import BookOpenText from '@lucide/svelte/icons/book-open-text';
-import Circle from '@lucide/svelte/icons/circle';
+import ChartColumn from '@lucide/svelte/icons/chart-column';
 import ClipboardList from '@lucide/svelte/icons/clipboard-list';
 import FileQuestionMark from '@lucide/svelte/icons/file-question-mark';
 import Group from '@lucide/svelte/icons/group';
@@ -10,15 +10,18 @@ import Heading1 from '@lucide/svelte/icons/heading-1';
 import Image from '@lucide/svelte/icons/image';
 import Pilcrow from '@lucide/svelte/icons/pilcrow';
 import Section from '@lucide/svelte/icons/section';
+import Sigma from '@lucide/svelte/icons/sigma';
 import Shapes from '@lucide/svelte/icons/shapes';
 import ShieldOff from '@lucide/svelte/icons/shield-off';
 import Spline from '@lucide/svelte/icons/spline';
-import Square from '@lucide/svelte/icons/square';
+import Table from '@lucide/svelte/icons/table';
+import Workflow from '@lucide/svelte/icons/workflow';
 import UserRound from '@lucide/svelte/icons/user-round';
 import { listKnownBlocks, toPlainText } from '#lib/features/documents/content.ts';
 import { isShapeKind } from '#lib/features/documents/shapes.ts';
 import { isKnownNode } from '#lib/features/documents/tree.ts';
 import type { DocumentNode, KnownNode, KnownNodeType } from '#lib/features/documents/types.ts';
+import { describeShape, resolveShapeIcon } from './shape-kinds.ts';
 
 export type CanvasAction = 'select' | 'move' | 'resize' | 'rotate' | 'delete' | 'editText';
 export type SimpleAction = 'editContent' | 'delete';
@@ -68,16 +71,6 @@ const STRUCTURAL: ElementCapabilities['canvas'] = {
 	delete: false,
 	editText: false
 };
-
-const SHAPE_LABELS = {
-	get rectangle() {
-		return m.studio_tool_rectangle();
-	},
-	get ellipse() {
-		return m.studio_tool_ellipse();
-	}
-} as const;
-const SHAPE_ICONS = { rectangle: Square, ellipse: Circle } as const;
 
 function excerpt(text: string): string {
 	const trimmed = text.trim();
@@ -181,8 +174,8 @@ const ELEMENTS: ElementDefinitions = {
 		icon: Shapes,
 		placeable: true,
 		capabilities: { canvas: FREELY_PLACED, simple: { editContent: false, delete: false } },
-		describe: (node) => (isShapeKind(node.shape) ? SHAPE_LABELS[node.shape] : ''),
-		iconFor: (node) => (isShapeKind(node.shape) ? SHAPE_ICONS[node.shape] : Shapes)
+		describe: (node) => (isShapeKind(node.shape) ? describeShape(node.shape) : ''),
+		iconFor: (node) => (isShapeKind(node.shape) ? resolveShapeIcon(node.shape) : Shapes)
 	},
 	path: {
 		get label() {
@@ -191,6 +184,45 @@ const ELEMENTS: ElementDefinitions = {
 		icon: Spline,
 		placeable: true,
 		capabilities: { canvas: FREELY_PLACED, simple: { editContent: false, delete: false } },
+		describe: (node) => (typeof node.alt === 'string' ? excerpt(node.alt) : '')
+	},
+	table: {
+		get label() {
+			return m.studio_element_table();
+		},
+		icon: Table,
+		placeable: true,
+		capabilities: { canvas: FREELY_PLACED, simple: { editContent: true, delete: true } },
+		describe: (node) => excerpt(toPlainText(node.caption))
+	},
+	chart: {
+		get label() {
+			return m.studio_element_chart();
+		},
+		icon: ChartColumn,
+		placeable: true,
+		capabilities: { canvas: FREELY_PLACED, simple: { editContent: true, delete: true } },
+		describe: (node) => (typeof node.title === 'string' ? excerpt(node.title) : '')
+	},
+	formula: {
+		get label() {
+			return m.studio_element_formula();
+		},
+		icon: Sigma,
+		placeable: true,
+		capabilities: { canvas: FREELY_PLACED, simple: { editContent: true, delete: true } },
+		describe: (node) => (typeof node.tex === 'string' ? excerpt(node.tex) : '')
+	},
+	connector: {
+		get label() {
+			return m.studio_element_connector();
+		},
+		icon: Workflow,
+		placeable: false,
+		capabilities: {
+			canvas: { ...STRUCTURAL, select: true, delete: true },
+			simple: { editContent: false, delete: false }
+		},
 		describe: (node) => (typeof node.alt === 'string' ? excerpt(node.alt) : '')
 	},
 	redacted: {

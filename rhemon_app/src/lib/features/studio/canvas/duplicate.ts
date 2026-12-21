@@ -18,12 +18,23 @@ import { findTopZ } from './transforms.ts';
 const DUPLICATE_OFFSET = 16;
 
 const COPYABLE_FIELDS: ReadonlyMap<string, ReadonlySet<string>> = new Map([
-	['shape', new Set(['type', 'shape', 'fill', 'frames'])],
+	['shape', new Set(['type', 'shape', 'fill', 'style', 'frames'])],
 	[
 		'path',
-		new Set(['type', 'width', 'height', 'points', 'closed', 'fill', 'stroke', 'alt', 'frames'])
+		new Set([
+			'type',
+			'width',
+			'height',
+			'points',
+			'closed',
+			'fill',
+			'stroke',
+			'alt',
+			'style',
+			'frames'
+		])
 	],
-	['group', new Set(['type', 'children', 'layouts', 'frames'])]
+	['group', new Set(['type', 'children', 'layouts', 'style', 'frames'])]
 ]);
 
 function isCopyable(document: ArticleDocument, tree: DocumentTree, id: NodeId): boolean {

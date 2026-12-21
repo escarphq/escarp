@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 
-import { listInlineContents, toPlainText } from '#lib/features/documents/content.ts';
+import { toPlainText } from '#lib/features/documents/content.ts';
+import { listInlineContents } from '#lib/features/documents/element-contents.ts';
 import type { KnownNodeType } from '#lib/features/documents/types.ts';
 import { m } from '#lib/paraglide/messages.js';
 import type { Change, ChangeAction, TextOperation } from './api.ts';
@@ -17,6 +18,10 @@ const ELEMENT_LABELS: Readonly<Record<KnownNodeType, () => string>> = {
 	facts: m.reader_key_facts,
 	shape: m.comparison_element_shape,
 	path: m.comparison_element_path,
+	table: m.comparison_element_table,
+	chart: m.comparison_element_chart,
+	formula: m.comparison_element_formula,
+	connector: m.comparison_element_connector,
 	redacted: m.comparison_element_redacted
 };
 

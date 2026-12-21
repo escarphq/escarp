@@ -3,7 +3,7 @@
 	import { listFactEntries } from '#lib/features/documents/content.ts';
 	import type { FactsNode } from '#lib/features/documents/types.ts';
 	import { m } from '#lib/paraglide/messages.js';
-	import { findFrameLayouts, type NodeProps } from '../context.ts';
+	import type { NodeProps } from '../context.ts';
 	import Frame from '../Frame.svelte';
 	import InlineContent from '../InlineContent.svelte';
 
@@ -12,13 +12,7 @@
 	const entries = $derived(listFactEntries(node.entries));
 </script>
 
-<Frame
-	{id}
-	frames={node.frames}
-	layouts={findFrameLayouts(context, id)}
-	trims={context.frameTrims.get(id)}
-	kind="aside"
->
+<Frame {id} {node} {context} kind="aside">
 	<aside class="facts" aria-label={m.reader_key_facts()}>
 		<dl>
 			{#each entries as entry, index (index)}

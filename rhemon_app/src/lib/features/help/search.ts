@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 
-import { listInlineContents, toPlainText } from '#lib/features/documents/content.ts';
+import { toPlainText } from '#lib/features/documents/content.ts';
+import { listInlineContents } from '#lib/features/documents/element-contents.ts';
 import { buildDocumentTree, listReadingOrder } from '#lib/features/documents/tree.ts';
 import type { ArticleDocument, DocumentNode } from '#lib/features/documents/types.ts';
 import type { Locale } from '#lib/paraglide/runtime.js';

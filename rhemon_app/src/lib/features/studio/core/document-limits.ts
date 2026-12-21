@@ -11,6 +11,7 @@ import {
 	MAX_TREE_DEPTH,
 	MIN_FRAME_Z
 } from '#lib/features/documents/limits.ts';
+import { listInlineContents } from '#lib/features/documents/element-contents.ts';
 import { countPathPoints, MAX_DOCUMENT_PATH_POINTS } from '#lib/features/documents/paths.ts';
 import type { ArticleDocument, DocumentNode, NodeId } from '#lib/features/documents/types.ts';
 
@@ -49,30 +50,24 @@ function listRecords(value: unknown): Record<string, unknown>[] {
 
 function countContentItems(node: DocumentNode): number {
 	if (node.type === 'facts') return listRecords(node.entries).length;
+	if (node.type === 'table') {
+		return listRecords(node.rows).reduce(
+			(count, row) => count + 1 + listRecords(row.cells).length,
+			0
+		);
+	}
+	if (node.type === 'chart') {
+		const countEntries = (entries: unknown) => (Array.isArray(entries) ? entries.length : 0);
+		return listRecords(node.series).reduce(
+			(count, series) => count + countEntries(series.values),
+			countEntries(node.categories)
+		);
+	}
 	if (node.type !== 'text' || !Array.isArray(node.blocks)) return 0;
 	return node.blocks.reduce((count: number, block: unknown) => {
 		const items = isRecord(block) && block.type === 'list' ? listRecords(block.items).length : 0;
 		return count + 1 + items;
 	}, 0);
-}
-
-function listInlineContents(node: DocumentNode): unknown[] {
-	switch (node.type) {
-		case 'heading':
-			return [node.content];
-		case 'figure':
-			return [node.caption];
-		case 'facts':
-			return listRecords(node.entries).flatMap((entry) => [entry.label, entry.value]);
-		case 'text':
-			return listRecords(node.blocks).flatMap((block) =>
-				block.type === 'list'
-					? listRecords(block.items).map((item) => item.content)
-					: [block.content]
-			);
-		default:
-			return [];
-	}
 }
 
 function isTextRunTooLong(inline: unknown): boolean {

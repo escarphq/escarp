@@ -12,6 +12,7 @@ import { changeArticleLanguage, changeArticleSlug } from '#lib/features/articles
 import { changeArticleTextKind } from '#lib/features/articles/change-text-kind.ts';
 import type { Account } from '#lib/features/auth/api.ts';
 import type { DraftApi, DraftMetadata, DraftTarget } from '#lib/features/drafts/api.ts';
+import { hasCaptionField } from '#lib/features/documents/element-contents.ts';
 import { generateUuidV7 } from '#lib/features/documents/ids.ts';
 import type {
 	ArticleDocument,
@@ -478,7 +479,7 @@ export class StudioSession {
 		this.setTool('select');
 		editor.selection.replace([id]);
 		this.textNotice = undefined;
-		if (editor.document.nodes[id].type === 'figure') {
+		if (hasCaptionField(editor.document.nodes[id])) {
 			this.panels.inspectorOpen = true;
 			this.panels.inspectorTab = 'content';
 		}

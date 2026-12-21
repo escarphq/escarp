@@ -43,7 +43,9 @@
 		)}{:else if inline.type === 'citation'}<Citation
 			citation={inline}
 			citationNumbers={context.citationNumbers}
-		/>{:else if inline.type === 'redaction'}<span
+		/>{:else if inline.type === 'math'}<code>
+			{inline.tex}
+		</code>{:else if inline.type === 'redaction'}<span
 			class="removed"
 			lang={getLocale()}
 			dir={getTextDirection()}

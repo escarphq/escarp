@@ -2,6 +2,7 @@
 
 import { m } from '#lib/paraglide/messages.js';
 import { numberCitedSources } from '#lib/features/documents/citations.ts';
+import { hasCaptionField } from '#lib/features/documents/element-contents.ts';
 import { generateUuidV7 } from '#lib/features/documents/ids.ts';
 import { listReadingOrder } from '#lib/features/documents/tree.ts';
 import type { DocumentNode } from '#lib/features/documents/types.ts';
@@ -31,10 +32,8 @@ function readTarget(node: DocumentNode | undefined): TextEditTarget | undefined 
 			return { kind: 'heading', content: node.content };
 		case 'text':
 			return { kind: 'text', blocks: node.blocks };
-		case 'figure':
-			return { kind: 'caption', content: node.caption };
 		default:
-			return undefined;
+			return node && hasCaptionField(node) ? { kind: 'caption', content: node.caption } : undefined;
 	}
 }
 

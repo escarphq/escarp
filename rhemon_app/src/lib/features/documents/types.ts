@@ -86,7 +86,13 @@ export interface RedactionInline extends UnknownFields {
 	type: 'redaction';
 }
 
-export type KnownInline = TextInline | CitationInline | RedactionInline;
+export interface MathInline extends UnknownFields {
+	type: 'math';
+	tex: string;
+	alt?: string;
+}
+
+export type KnownInline = TextInline | CitationInline | RedactionInline | MathInline;
 
 export interface UnknownInline extends UnknownFields {
 	type: string;
@@ -127,18 +133,114 @@ export interface FactEntry extends UnknownFields {
 	value: Inline[];
 }
 
-export type ShapeKind = 'rectangle' | 'ellipse';
+export type ShapeKind =
+	| 'rectangle'
+	| 'ellipse'
+	| 'triangle'
+	| 'right-triangle'
+	| 'diamond'
+	| 'parallelogram'
+	| 'trapezoid'
+	| 'pentagon'
+	| 'hexagon'
+	| 'octagon'
+	| 'star'
+	| 'arrow'
+	| 'double-arrow'
+	| 'chevron'
+	| 'cross'
+	| 'speech-bubble';
+
+export type FontFamily = 'sans' | 'reading' | 'serif' | 'mono';
+
+export type TextAlign = 'start' | 'center' | 'end' | 'justify';
+
+export type LineStyle = 'dashed' | 'dotted';
+
+export interface Typography extends UnknownFields {
+	font?: FontFamily;
+	size?: number;
+	weight?: number;
+	lineHeight?: number;
+	letterSpacing?: number;
+	align?: TextAlign;
+	paragraphSpacing?: number;
+	color?: string;
+}
+
+export interface GradientStop extends UnknownFields {
+	color: string;
+	position: number;
+}
+
+export interface LinearGradient extends UnknownFields {
+	type: 'linear';
+	angle: number;
+	stops: GradientStop[];
+}
+
+export interface RadialGradient extends UnknownFields {
+	type: 'radial';
+	x: number;
+	y: number;
+	radius: number;
+	stops: GradientStop[];
+}
+
+export type Gradient = LinearGradient | RadialGradient;
+
+export type BackgroundFit = 'cover' | 'contain' | 'tile';
+
+export interface BackgroundImage extends UnknownFields {
+	media: AssetId;
+	fit: BackgroundFit;
+	x?: number;
+	y?: number;
+	scale?: number;
+	opacity?: number;
+}
+
+export interface Background extends UnknownFields {
+	color?: string;
+	gradient?: Gradient;
+	image?: BackgroundImage;
+}
+
+export interface Border extends UnknownFields {
+	color: string;
+	width: number;
+	line?: LineStyle;
+}
+
+export interface Shadow extends UnknownFields {
+	x: number;
+	y: number;
+	blur: number;
+	spread?: number;
+	color: string;
+}
+
+export interface NodeStyle extends UnknownFields {
+	typography?: Typography;
+	background?: Background;
+	border?: Border;
+	radius?: number;
+	padding?: number;
+	shadows?: Shadow[];
+}
 
 export interface ArticleNode extends UnknownFields {
 	type: 'article';
 	children: NodeId[];
 	layouts?: Layouts;
+	style?: NodeStyle;
 }
 
 export interface ProfileNode extends UnknownFields {
 	type: 'profile';
 	children: NodeId[];
 	layouts?: Layouts;
+	style?: NodeStyle;
 }
 
 export interface SectionNode extends UnknownFields {
@@ -150,20 +252,32 @@ export interface GroupNode extends UnknownFields {
 	type: 'group';
 	children: NodeId[];
 	layouts?: Layouts;
+	style?: NodeStyle;
 	frames?: Frames;
 }
 
 export interface HeadingNode extends UnknownFields {
 	type: 'heading';
 	content: Inline[];
+	style?: NodeStyle;
 	frames?: Frames;
 }
 
 export interface TextNode extends UnknownFields {
 	type: 'text';
 	blocks: TextBlock[];
+	style?: NodeStyle;
 	frames?: Frames;
 }
+
+export interface ImageCrop extends UnknownFields {
+	x: number;
+	y: number;
+	width: number;
+	height: number;
+}
+
+export type ImageFit = 'cover' | 'contain';
 
 export interface FigureNode extends UnknownFields {
 	type: 'figure';
@@ -171,12 +285,16 @@ export interface FigureNode extends UnknownFields {
 	alt: string;
 	decorative?: boolean;
 	caption?: Inline[];
+	crop?: ImageCrop;
+	fit?: ImageFit;
+	style?: NodeStyle;
 	frames?: Frames;
 }
 
 export interface FactsNode extends UnknownFields {
 	type: 'facts';
 	entries: FactEntry[];
+	style?: NodeStyle;
 	frames?: Frames;
 }
 
@@ -184,6 +302,7 @@ export interface ShapeNode extends UnknownFields {
 	type: 'shape';
 	shape: ShapeKind;
 	fill: string;
+	style?: NodeStyle;
 	frames?: Frames;
 }
 
@@ -213,7 +332,127 @@ export interface PathNode extends UnknownFields {
 	fill?: string;
 	stroke?: Stroke;
 	alt?: string;
+	style?: NodeStyle;
 	frames?: Frames;
+}
+
+export type CellAlign = 'start' | 'center' | 'end';
+
+export type CellVerticalAlign = 'top' | 'middle' | 'bottom';
+
+export interface TableCell extends UnknownFields {
+	id: string;
+	content: Inline[];
+	colspan?: number;
+	rowspan?: number;
+	align?: CellAlign;
+	valign?: CellVerticalAlign;
+	fill?: string;
+}
+
+export interface TableRow extends UnknownFields {
+	cells: TableCell[];
+}
+
+export interface TableColumn extends UnknownFields {
+	width?: number;
+}
+
+export type TableLineDisplay = 'all' | 'rows' | 'outline' | 'none';
+
+export interface TableLines extends UnknownFields {
+	show: TableLineDisplay;
+	color?: string;
+	width?: number;
+}
+
+export interface TableNode extends UnknownFields {
+	type: 'table';
+	caption?: Inline[];
+	columns: TableColumn[];
+	rows: TableRow[];
+	headerRows?: number;
+	headerColumns?: number;
+	lines?: TableLines;
+	style?: NodeStyle;
+	frames?: Frames;
+}
+
+export type ChartKind = 'bar' | 'line' | 'area' | 'pie';
+
+export type ChartLegend = 'top' | 'bottom' | 'none';
+
+export interface ChartSeries extends UnknownFields {
+	name: string;
+	color?: string;
+	values: (number | null)[];
+}
+
+export interface ChartCategoryAxis extends UnknownFields {
+	title?: string;
+}
+
+export interface ChartValueAxis extends UnknownFields {
+	title?: string;
+	min?: number;
+	max?: number;
+}
+
+export interface ChartNode extends UnknownFields {
+	type: 'chart';
+	chart: ChartKind;
+	title: string;
+	description?: string;
+	categories: string[];
+	series: ChartSeries[];
+	unit?: string;
+	xAxis?: ChartCategoryAxis;
+	yAxis?: ChartValueAxis;
+	horizontal?: boolean;
+	stacked?: boolean;
+	values?: boolean;
+	legend?: ChartLegend;
+	caption?: Inline[];
+	style?: NodeStyle;
+	frames?: Frames;
+}
+
+export interface FormulaNode extends UnknownFields {
+	type: 'formula';
+	tex: string;
+	alt?: string;
+	caption?: Inline[];
+	style?: NodeStyle;
+	frames?: Frames;
+}
+
+export type ConnectorSide = 'top' | 'right' | 'bottom' | 'left';
+
+export interface ConnectorEnd extends UnknownFields {
+	node: NodeId;
+	side?: ConnectorSide;
+}
+
+export type ConnectorRoute = 'elbow' | 'curve';
+
+export type ConnectorMarker = 'arrow' | 'triangle' | 'circle' | 'diamond' | 'bar';
+
+export interface ConnectorStroke extends UnknownFields {
+	color: string;
+	width: number;
+	line?: LineStyle;
+}
+
+export interface ConnectorNode extends UnknownFields {
+	type: 'connector';
+	from: ConnectorEnd;
+	to: ConnectorEnd;
+	route?: ConnectorRoute;
+	stroke: ConnectorStroke;
+	start?: ConnectorMarker;
+	end?: ConnectorMarker;
+	z?: number;
+	alt?: string;
 }
 
 export interface RedactedNode extends UnknownFields {
@@ -232,11 +471,18 @@ export type KnownNode =
 	| FactsNode
 	| ShapeNode
 	| PathNode
+	| TableNode
+	| ChartNode
+	| FormulaNode
+	| ConnectorNode
 	| RedactedNode;
 
 export type KnownNodeType = KnownNode['type'];
 
-export type PlaceableNode = Exclude<KnownNode, ArticleNode | ProfileNode | SectionNode>;
+export type PlaceableNode = Exclude<
+	KnownNode,
+	ArticleNode | ProfileNode | SectionNode | ConnectorNode
+>;
 
 export interface UnknownNode extends UnknownFields {
 	type: string;

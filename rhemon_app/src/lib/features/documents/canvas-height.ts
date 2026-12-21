@@ -3,7 +3,7 @@
 import { BREAKPOINTS, isLayoutContainer, resolveFrame, resolveLayout } from './layout.ts';
 import type { ResolvedLayout } from './layout.ts';
 import { resolveStroke } from './paths.ts';
-import { buildDocumentTree, isKnownNode, type DocumentTree } from './tree.ts';
+import { buildDocumentTree, isPlaceable, type DocumentTree } from './tree.ts';
 import type { ArticleDocument, Breakpoint, DocumentNode, Frame, Frames, NodeId } from './types.ts';
 
 export const MAX_ARTICLE_CANVAS_HEIGHT = 50_000;
@@ -94,10 +94,6 @@ function measureVerticalReach(
 		: horizontal + vertical;
 }
 
-function isPlaceable(node: DocumentNode): boolean {
-	return isKnownNode(node) && !['article', 'profile', 'section'].includes(node.type);
-}
-
 function listMembers(
 	{ document, tree }: Measurement,
 	container: NodeId,
@@ -107,9 +103,7 @@ function listMembers(
 	const collect = (parent: NodeId) => {
 		for (const id of tree.children.get(parent) ?? []) {
 			const node = document.nodes[id];
-			const frame = isPlaceable(node)
-				? resolveFrame(node.frames as Frames | undefined, layout)
-				: undefined;
+			const frame = isPlaceable(node) ? resolveFrame(node.frames, layout) : undefined;
 			if (frame) members.push({ id, node, frame });
 			if (!isLayoutContainer(node)) collect(id);
 		}

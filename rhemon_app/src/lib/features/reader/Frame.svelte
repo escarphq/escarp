@@ -1,33 +1,24 @@
 <!-- SPDX-License-Identifier: AGPL-3.0-only -->
 <script lang="ts">
 	import type { Snippet } from 'svelte';
-	import type { ResolvedLayouts } from '#lib/features/documents/layout.ts';
-	import type { Frames, NodeId } from '#lib/features/documents/types.ts';
-	import type { BreakpointLengths } from './context.ts';
+	import type { NodeId, PlaceableNode } from '#lib/features/documents/types.ts';
+	import { findFrameLayouts, type RenderContext } from './context.ts';
 	import { formatFrameStyle, listPlacedClasses } from './layout-style.ts';
 
 	interface Props {
 		id: NodeId;
-		frames: Frames | undefined;
-		layouts: ResolvedLayouts;
-		trims: BreakpointLengths | undefined;
-		kind: 'heading' | 'text' | 'aside' | 'decoration' | 'path' | 'group';
+		node: PlaceableNode;
+		context: RenderContext;
+		kind: 'heading' | 'text' | 'aside' | 'block' | 'decoration' | 'path' | 'group';
 		decorative?: boolean;
 		children: Snippet;
 	}
 
-	let {
-		id,
-		frames,
-		layouts,
-		trims,
-		kind,
-		decorative = kind === 'decoration',
-		children
-	}: Props = $props();
+	let { id, node, context, kind, decorative = kind === 'decoration', children }: Props = $props();
 
-	const style = $derived(formatFrameStyle(frames, layouts, trims));
-	const placedClasses = $derived(listPlacedClasses(frames, layouts));
+	const layouts = $derived(findFrameLayouts(context, id));
+	const style = $derived(formatFrameStyle(node.frames, layouts, context.frameTrims.get(id)));
+	const placedClasses = $derived(listPlacedClasses(node.frames, layouts));
 </script>
 
 <div

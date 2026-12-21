@@ -18,6 +18,7 @@ import {
 import {
 	buildDocumentTree,
 	isKnownNode,
+	isPlaceable,
 	listReadingOrder,
 	type DocumentTree
 } from '#lib/features/documents/tree.ts';
@@ -27,7 +28,6 @@ import type {
 	Breakpoint,
 	DocumentNode,
 	Frames,
-	KnownNodeType,
 	NodeId
 } from '#lib/features/documents/types.ts';
 import {
@@ -51,17 +51,6 @@ export interface Diagnostic {
 export type DiagnosticCounts = Readonly<Record<DiagnosticSeverity, number>>;
 
 export const SEVERITY_ORDER: readonly DiagnosticSeverity[] = ['error', 'warning', 'info'];
-
-const PLACEABLE_TYPES: ReadonlySet<string> = new Set<KnownNodeType>([
-	'heading',
-	'text',
-	'figure',
-	'facts',
-	'shape',
-	'path',
-	'group',
-	'redacted'
-]);
 
 export type MediaEntryLookup = (id: AssetId) => MediaEntry | undefined;
 
@@ -227,7 +216,7 @@ function checkCanvasHeights({ document, tree }: CheckContext): Diagnostic[] {
 function checkFrames(context: CheckContext): Diagnostic[] {
 	const { document, tree } = context;
 	const containers = mapLayoutContainers(document, tree);
-	const placeable = tree.order.filter((nodeId) => PLACEABLE_TYPES.has(document.nodes[nodeId].type));
+	const placeable = tree.order.filter((nodeId) => isPlaceable(document.nodes[nodeId]));
 	const layoutsByContainer = new Map<NodeId, ReturnType<typeof resolveOwnLayouts>>();
 	return BREAKPOINTS.flatMap((breakpoint) =>
 		placeable.flatMap((nodeId) => {

@@ -1,7 +1,7 @@
 <!-- SPDX-License-Identifier: AGPL-3.0-only -->
 <script lang="ts">
 	import type { HeadingNode } from '#lib/features/documents/types.ts';
-	import { findFrameLayouts, type NodeProps } from '../context.ts';
+	import type { NodeProps } from '../context.ts';
 	import Frame from '../Frame.svelte';
 	import InlineContent from '../InlineContent.svelte';
 
@@ -12,13 +12,7 @@
 	const level = $derived(context.headingLevels.get(id) ?? SECTION_HEADING_LEVEL);
 </script>
 
-<Frame
-	{id}
-	frames={node.frames}
-	layouts={findFrameLayouts(context, id)}
-	trims={context.frameTrims.get(id)}
-	kind="heading"
->
+<Frame {id} {node} {context} kind="heading">
 	<svelte:element this={`h${level}`} {id} class={['heading', `level-${level}`]}>
 		<InlineContent content={node.content} {context} />
 	</svelte:element>

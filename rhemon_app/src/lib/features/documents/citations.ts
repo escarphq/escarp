@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 
-import { listInlineContents, listKnownInlines } from './content.ts';
+import { listKnownInlines } from './content.ts';
+import { listInlineContents } from './element-contents.ts';
 import type { ArticleDocument, CitableSource, NodeId, SourceId } from './types.ts';
 
 export function findCitableSource(

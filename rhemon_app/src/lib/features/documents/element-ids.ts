@@ -32,14 +32,32 @@ function remintBlock(block: ElementRecord, createId: () => string): ElementRecor
 	return { ...block, id: createId(), items };
 }
 
+function remintCaption(node: DocumentNode, createId: () => string): DocumentNode {
+	return node.caption === undefined
+		? node
+		: { ...node, caption: remintInlines(node.caption, createId) };
+}
+
 export function remintElementIds(node: DocumentNode, createId: () => string): DocumentNode {
 	switch (node.type) {
 		case 'heading':
 			return { ...node, content: remintInlines(node.content, createId) };
 		case 'figure':
-			return node.caption === undefined
-				? node
-				: { ...node, caption: remintInlines(node.caption, createId) };
+		case 'chart':
+		case 'formula':
+			return remintCaption(node, createId);
+		case 'table':
+			return {
+				...remintCaption(node, createId),
+				rows: mapRecords(node.rows, (row) => ({
+					...row,
+					cells: mapRecords(row.cells, (cell) => ({
+						...cell,
+						id: createId(),
+						content: remintInlines(cell.content, createId)
+					}))
+				}))
+			};
 		case 'text':
 			return { ...node, blocks: mapRecords(node.blocks, (block) => remintBlock(block, createId)) };
 		case 'facts':

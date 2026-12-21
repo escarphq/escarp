@@ -1,11 +1,12 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 
-import type { DocumentNode, KnownMark, SimpleMarkType, SourceId } from './types.ts';
+import type { KnownMark, SimpleMarkType, SourceId } from './types.ts';
 
 export type RenderableInline =
 	| { type: 'text'; text: string; marks: KnownMark[] }
 	| { type: 'citation'; sources: SourceId[]; locator: string | undefined }
-	| { type: 'redaction' };
+	| { type: 'redaction' }
+	| { type: 'math'; tex: string; alt: string | undefined };
 
 export type RenderableBlock =
 	{ type: 'paragraph'; content: unknown } | { type: 'list'; ordered: boolean; items: unknown[] };
@@ -60,6 +61,10 @@ export function listKnownMarks(marks: unknown): KnownMark[] {
 	return knownMarks;
 }
 
+function isFormulaSource(tex: unknown): tex is string {
+	return typeof tex === 'string' && tex.trim() !== '';
+}
+
 export function listKnownInlines(content: unknown): RenderableInline[] {
 	const inlines: RenderableInline[] = [];
 	for (const inline of listRecords(content)) {
@@ -73,6 +78,9 @@ export function listKnownInlines(content: unknown): RenderableInline[] {
 			});
 		} else if (inline.type === 'redaction') {
 			inlines.push({ type: 'redaction' });
+		} else if (inline.type === 'math' && isFormulaSource(inline.tex)) {
+			const alt = typeof inline.alt === 'string' && inline.alt !== '' ? inline.alt : undefined;
+			inlines.push({ type: 'math', tex: inline.tex, alt });
 		}
 	}
 	return inlines;
@@ -84,15 +92,17 @@ export function hasInlineContent(content: unknown): boolean {
 
 export function hasVisibleText(content: unknown): boolean {
 	return listKnownInlines(content).some((inline) =>
-		inline.type === 'redaction' ? true : inline.type === 'text' && inline.text.trim() !== ''
+		inline.type === 'text' ? inline.text.trim() !== '' : inline.type !== 'citation'
 	);
 }
 
+function readPlainText(inline: RenderableInline): string {
+	if (inline.type === 'text') return inline.text;
+	return inline.type === 'math' ? (inline.alt ?? inline.tex) : '';
+}
+
 export function toPlainText(content: unknown): string {
-	return listKnownInlines(content)
-		.map((inline) => (inline.type === 'text' ? inline.text : ''))
-		.join('')
-		.trim();
+	return listKnownInlines(content).map(readPlainText).join('').trim();
 }
 
 export function listKnownBlocks(blocks: unknown): RenderableBlock[] {
@@ -110,21 +120,4 @@ export function listKnownBlocks(blocks: unknown): RenderableBlock[] {
 
 export function listFactEntries(entries: unknown): RenderableFact[] {
 	return listRecords(entries).map(({ label, value }) => ({ label, value }));
-}
-
-export function listInlineContents(node: DocumentNode): unknown[] {
-	switch (node.type) {
-		case 'heading':
-			return [node.content];
-		case 'text':
-			return listKnownBlocks(node.blocks).flatMap((block) =>
-				block.type === 'paragraph' ? [block.content] : block.items
-			);
-		case 'figure':
-			return [node.caption];
-		case 'facts':
-			return listFactEntries(node.entries).flatMap(({ label, value }) => [label, value]);
-		default:
-			return [];
-	}
 }

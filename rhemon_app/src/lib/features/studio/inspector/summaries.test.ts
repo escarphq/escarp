@@ -42,7 +42,7 @@ describe('resolveSelectionKind', () => {
 	it('distinguishes single, unknown and mixed kinds', () => {
 		const shape = { type: 'shape', shape: 'ellipse', fill: '#000000' } as const;
 		expect(resolveSelectionKind([shape, shape])).toBe('shape');
-		expect(resolveSelectionKind([{ type: 'chart' }])).toBe('unknown');
+		expect(resolveSelectionKind([{ type: 'widget' }])).toBe('unknown');
 		expect(resolveSelectionKind([shape, { type: 'heading', content: [] }])).toBe('mixed');
 	});
 });

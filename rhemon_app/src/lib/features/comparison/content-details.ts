@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 
-import { listInlineContents, listKnownInlines } from '#lib/features/documents/content.ts';
+import { listKnownInlines } from '#lib/features/documents/content.ts';
+import { listInlineContents } from '#lib/features/documents/element-contents.ts';
 import type { DocumentNode } from '#lib/features/documents/types.ts';
 import type { Change } from './api.ts';
 import { readSource, toDocumentNode } from './fragments.ts';

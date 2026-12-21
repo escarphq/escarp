@@ -74,7 +74,7 @@ describe('element registry', () => {
 
 		expect(resolveElementIcon(shape('rectangle'))).toBe(Square);
 		expect(resolveElementIcon(shape('ellipse'))).toBe(Circle);
-		expect(resolveElementIcon(shape('star'))).toBe(Shapes);
+		expect(resolveElementIcon(shape('blob'))).toBe(Shapes);
 		expect(resolveElementIcon({ type: 'text', blocks: [] })).toBe(Pilcrow);
 	});
 });
