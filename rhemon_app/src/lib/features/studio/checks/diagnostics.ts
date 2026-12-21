@@ -53,6 +53,7 @@ import {
 import { boundingRect } from '../canvas/geometry.ts';
 import { describeFormulaProblem } from '../formulas/describe-problem.ts';
 import { describeFailedProcessing, isInProgress, type MediaEntry } from '../media/media-state.ts';
+import { checkChart } from './chart-checks.ts';
 
 const MAX_CROP_UPSCALE = 1.5;
 
@@ -147,7 +148,7 @@ function checkContent({ document, tree }: CheckContext): Diagnostic[] {
 				}
 			];
 		}
-		return [];
+		return node.type === 'chart' ? checkChart(nodeId, node) : [];
 	});
 }
 

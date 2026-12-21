@@ -52,6 +52,47 @@ function createDocument(
 	};
 }
 
+describe('chart checks', () => {
+	function checkChart(fields: Record<string, unknown>) {
+		const chart = {
+			type: 'chart',
+			chart: 'bar',
+			title: 'Rainfall',
+			description: 'Rising',
+			categories: ['2020'],
+			series: [{ name: '', values: [1] }],
+			caption: [{ type: 'citation', id: 'chart-citation', sources: ['cited'] }],
+			frames: frame(0, 300),
+			...fields
+		};
+		return checkDocument(createDocument({ chart })).map(({ id, severity }) => [id, severity]);
+	}
+
+	it('accepts a complete chart', () => {
+		expect(checkChart({})).toEqual([]);
+	});
+
+	it('reports an empty chart without asking for its source yet', () => {
+		expect(checkChart({ title: '', categories: [], series: [], caption: undefined })).toEqual([
+			['chart-title:chart', 'error'],
+			['chart-noData:chart', 'error']
+		]);
+	});
+
+	it('reports data a pie cannot show', () => {
+		expect(checkChart({ chart: 'pie', series: [{ name: '', values: [-1] }] })).toEqual([
+			['chart-pieNegative:chart', 'error']
+		]);
+	});
+
+	it('asks for the source and a description', () => {
+		expect(checkChart({ caption: text('Source: survey'), description: undefined })).toEqual([
+			['chart-source:chart', 'warning'],
+			['chart-description:chart', 'info']
+		]);
+	});
+});
+
 describe('checkDocument', () => {
 	it('reports nothing for a complete document', () => {
 		expect(checkDocument(createDocument())).toEqual([]);

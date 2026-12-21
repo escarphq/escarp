@@ -10,9 +10,10 @@
 	interface Props {
 		id: NodeId;
 		node: DocumentNode;
+		note?: string;
 	}
 
-	let { id, node }: Props = $props();
+	let { id, node, note }: Props = $props();
 
 	const session = getStudioSession();
 	const { editor } = session;
@@ -21,7 +22,7 @@
 	const empty = $derived(!hasInlineContent(node.caption));
 </script>
 
-<PanelSection title={m.studio_text_target_caption()}>
+<PanelSection title={m.studio_text_target_caption()} {note}>
 	{#if request}
 		{#key request}
 			<CaptionEditor {request} />

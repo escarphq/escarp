@@ -27,6 +27,7 @@ import type { Insertion } from '../../canvas/placement.ts';
 import type { StudioIcon } from '../../ui/icon.ts';
 import { m } from '#lib/paraglide/messages.js';
 import {
+	createChartInsertion,
 	createFormulaInsertion,
 	createListInsertion,
 	createSectionInsertion,
@@ -36,7 +37,12 @@ import {
 
 export type LibraryAction =
 	| { kind: 'shape'; shape: ShapeKind }
-	| { kind: 'content'; create: (createId: CreateId) => Insertion; startsEditing?: boolean }
+	| {
+			kind: 'content';
+			create: (createId: CreateId) => Insertion;
+			startsEditing?: boolean;
+			opensContent?: boolean;
+	  }
 	| { kind: 'media' }
 	| { kind: 'connector' }
 	| { kind: 'unavailable'; reason: string };
@@ -249,8 +255,8 @@ export const LIBRARY: readonly LibraryGroup[] = [
 					return m.studio_library_chart_description();
 				},
 				icon: ChartColumn,
-				keywords: ['graph'],
-				action: unavailable(m.studio_library_chart_reason)
+				keywords: ['graph', 'diagram', 'bar', 'line', 'area', 'pie'],
+				action: { kind: 'content', create: createChartInsertion, opensContent: true }
 			},
 			{
 				id: 'map',

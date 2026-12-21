@@ -76,6 +76,7 @@ describe('library presentation', () => {
 			'ellipse',
 			'connector',
 			'image',
+			'chart',
 			'formula'
 		]);
 	});

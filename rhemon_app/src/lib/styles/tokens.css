@@ -21,6 +21,14 @@
 	--color-action: #c2410c;
 	--color-action-hover: light-dark(#a5360a, #ad3a0b);
 	--color-on-action: #ffffff;
+	--color-chart-1: light-dark(#1f77b8, #3f97d6);
+	--color-chart-2: light-dark(#d9531e, #e0652f);
+	--color-chart-3: light-dark(#008e6a, #1cad84);
+	--color-chart-4: light-dark(#b07a00, #c08a12);
+	--color-chart-5: light-dark(#c2478a, #d85a9b);
+	--color-chart-6: light-dark(#3f7d20, #5a9a34);
+	--color-chart-7: light-dark(#7a5cc7, #9479e0);
+	--color-chart-8: light-dark(#c43c3c, #de5f5f);
 }
 
 :root {

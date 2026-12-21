@@ -7,6 +7,8 @@
 	import TextCursorInput from '@lucide/svelte/icons/text-cursor-input';
 	import ConnectorContent from '../connectors/ConnectorContent.svelte';
 	import { getStudioSession } from '../session/studio-session.svelte.ts';
+	import ChartContent from '../charts/ChartContent.svelte';
+	import CaptionSection from './CaptionSection.svelte';
 	import CitationsSection from './CitationsSection.svelte';
 	import EmptyHint from './EmptyHint.svelte';
 	import FactsPreview from './FactsPreview.svelte';
@@ -65,6 +67,18 @@
 	{:else if kind === 'formula'}
 		<FormulaContent {id} {node} />
 		<CitationsSection {node} hideWhenEmpty />
+		<StructureSection {id} />
+	{:else if kind === 'chart'}
+		<ChartContent
+			{id}
+			{node}
+			store={editor.store}
+			bind:dataOpen={
+				() => session.chartDataId === id, (open) => (session.chartDataId = open ? id : undefined)
+			}
+		/>
+		<CaptionSection {id} {node} note={m.studio_chart_source_hint()} />
+		<CitationsSection {node} />
 		<StructureSection {id} />
 	{:else if kind === 'path'}
 		<PathContent {id} {node} />

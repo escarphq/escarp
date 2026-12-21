@@ -179,6 +179,7 @@ export class StudioSession {
 	finished = $state(false);
 	assetsView = $state<AssetsView>('document');
 	openMediaId = $state<AssetId | undefined>();
+	chartDataId = $state<NodeId | undefined>();
 	mediaDialog = $state.raw<MediaDialogRequest | undefined>();
 	#textEditor: TextEditor | undefined;
 	readonly #startKey: string;
@@ -485,20 +486,32 @@ export class StudioSession {
 	}
 
 	startEditing(id: NodeId, point?: Point) {
-		if (this.document.nodes[id]?.type === 'formula') void this.#editFormula(id);
+		const type = this.document.nodes[id]?.type;
+		if (type === 'chart') this.openChartData(id);
+		else if (type === 'formula') void this.#editFormula(id);
 		else this.startTextEdit(id, point);
 	}
 
 	async #editFormula(id: NodeId) {
-		const { editor } = this;
-		if (editor.readerPreview || !editor.can(id, 'editText')) return;
-		this.finishTextEdit();
+		if (this.editor.readerPreview || !this.editor.can(id, 'editText')) return;
 		this.setTool('select');
-		editor.selection.replace([id]);
-		this.panels.inspectorOpen = true;
-		this.panels.inspectorTab = 'content';
+		this.showContent(id);
 		await tick();
 		document.querySelector<HTMLElement>('[data-formula-source]')?.focus();
+	}
+
+	showContent(id: NodeId) {
+		this.finishTextEdit();
+		this.editor.selection.replace([id]);
+		this.panels.inspectorOpen = true;
+		this.panels.inspectorTab = 'content';
+	}
+
+	openChartData(id: NodeId) {
+		if (this.editor.readerPreview) return;
+		this.setTool('select');
+		this.showContent(id);
+		this.chartDataId = id;
 	}
 
 	startTextEdit(id: NodeId, point?: Point) {

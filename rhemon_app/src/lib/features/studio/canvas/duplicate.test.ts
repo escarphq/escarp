@@ -104,3 +104,45 @@ describe('duplicateNodes', () => {
 		expect(describeDuplicateBlocker(source, ['figure'])).toBeUndefined();
 	});
 });
+
+describe('duplicating charts', () => {
+	const citation = { type: 'citation', id: 'citation', sources: ['source'] };
+
+	function withChart(fields: Record<string, unknown>): ArticleDocument {
+		const chart = {
+			type: 'chart',
+			chart: 'line',
+			title: 'Rainfall',
+			categories: ['2020'],
+			series: [{ name: '', values: [1] }],
+			yAxis: { title: 'mm', min: 0 },
+			caption: [{ type: 'text', text: 'Source' }, citation],
+			frames: { wide },
+			...fields
+		};
+		return { ...document, nodes: { ...document.nodes, shape: chart } };
+	}
+
+	it('copies the data and gives citations new identifiers', () => {
+		const source = withChart({});
+		expect(describeDuplicateBlocker(source, ['shape'])).toBeUndefined();
+
+		const [copy] = duplicateNodes(source, ['shape'], () => 'copy');
+		const node = copy.nodes[copy.nodeId];
+		expect(node.series).toEqual(source.nodes.shape.series);
+		expect(node.caption).toEqual([
+			{ type: 'text', text: 'Source' },
+			{ ...citation, id: 'copy' }
+		]);
+	});
+
+	it.each([
+		{ caption: [{ type: 'redaction' }] },
+		{ caption: [{ type: 'later' }] },
+		{ series: [{ name: '', values: [1], later: true }] },
+		{ yAxis: { later: true } },
+		{ later: true }
+	])('refuses content that must stay in place: %j', (fields) => {
+		expect(describeDuplicateBlocker(withChart(fields), ['shape'])).toBeDefined();
+	});
+});

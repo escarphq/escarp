@@ -9,7 +9,7 @@
 		id: NodeId;
 		node: PlaceableNode;
 		context: RenderContext;
-		kind: 'heading' | 'text' | 'aside' | 'block' | 'decoration' | 'path' | 'group';
+		kind: 'heading' | 'text' | 'aside' | 'block' | 'chart' | 'decoration' | 'path' | 'group';
 		decorative?: boolean;
 		children: Snippet;
 	}

@@ -5,6 +5,7 @@
 	import { isConnector } from '../connectors/connections.ts';
 	import ConnectorDesign from '../connectors/ConnectorDesign.svelte';
 	import { getStudioSession } from '../session/studio-session.svelte.ts';
+	import ChartDesign from '../charts/ChartDesign.svelte';
 	import AlignmentBar from './AlignmentBar.svelte';
 	import ArtboardSection from './ArtboardSection.svelte';
 	import DrawingSettings from './DrawingSettings.svelte';
@@ -58,6 +59,10 @@
 		<PathDesign {ids} />
 	{:else if kind === 'figure' && nodes.length === 1}
 		<FigureImageSection id={ids[0]} node={nodes[0]} />
+	{:else if kind === 'chart' && ids.length === 1}
+		{#key ids[0]}
+			<ChartDesign id={ids[0]} node={nodes[0]} store={editor.store} />
+		{/key}
 	{:else if kind === 'group' && ids.length === 1}
 		<GroupLayoutSection id={ids[0]} />
 	{/if}

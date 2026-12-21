@@ -75,6 +75,11 @@
 	margin-block-end: var(--space-5);
 }
 
+.article-document .frame-chart {
+	display: grid;
+	margin-block: var(--space-5);
+}
+
 .article-document .frame-decoration {
 	display: none;
 }
@@ -190,6 +195,12 @@
 		aspect-ratio: auto;
 	}
 
+	.article-document .designed .placed-compact.frame-chart {
+		--chart-plot-size: 6em;
+		--chart-table-position: absolute;
+		--chart-table-size: none;
+	}
+
 	.article-document .designed .placed-compact:is(.frame-decoration, .frame-path) {
 		display: grid;
 		height: calc(var(--compact-height) * var(--canvas-unit));
@@ -298,6 +309,12 @@
 		max-inline-size: 100%;
 		block-size: 100%;
 		aspect-ratio: auto;
+	}
+
+	.article-document .designed .placed-medium.frame-chart {
+		--chart-plot-size: 6em;
+		--chart-table-position: absolute;
+		--chart-table-size: none;
 	}
 
 	.article-document .designed .placed-medium:is(.frame-decoration, .frame-path) {
@@ -412,6 +429,12 @@
 		max-inline-size: 100%;
 		block-size: 100%;
 		aspect-ratio: auto;
+	}
+
+	.article-document .designed .placed-wide.frame-chart {
+		--chart-plot-size: 6em;
+		--chart-table-position: absolute;
+		--chart-table-size: none;
 	}
 
 	.article-document .designed .placed-wide:is(.frame-decoration, .frame-path) {

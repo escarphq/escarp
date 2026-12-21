@@ -8,6 +8,7 @@
 		label: string;
 		color: string | undefined;
 		fill: string | undefined;
+		placeholder?: string;
 		disabled?: boolean;
 		reason?: string;
 		onpreview: (color: string) => void;
@@ -21,6 +22,7 @@
 		label,
 		color,
 		fill,
+		placeholder = m.studio_color_mixed(),
 		disabled = false,
 		reason,
 		onpreview,
@@ -106,7 +108,7 @@
 			spellcheck="false"
 			maxlength={9}
 			value={displayed}
-			placeholder={color === undefined ? m.studio_color_mixed() : undefined}
+			placeholder={color === undefined ? placeholder : undefined}
 			{disabled}
 			oninput={(event) => {
 				draft = event.currentTarget.value;

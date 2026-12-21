@@ -78,6 +78,8 @@ export function insertLibraryItem(session: StudioSession, item: LibraryItem) {
 	} else if (action.kind === 'shape') insertShape(session.editor, action.shape);
 	else if (action.kind === 'content') {
 		const id = insertContent(session.editor, action.create(generateUuidV7));
-		if (id !== undefined && action.startsEditing) session.startEditing(id);
+		if (id === undefined) return;
+		if (action.startsEditing) session.startEditing(id);
+		else if (action.opensContent) session.showContent(id);
 	}
 }

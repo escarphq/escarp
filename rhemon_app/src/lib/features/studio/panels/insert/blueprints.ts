@@ -11,6 +11,8 @@ export const NEW_SECTION_TITLE = 'New section';
 const HEADING_HEIGHT = 48;
 const TEXT_HEIGHT = 32;
 const FORMULA_HEIGHT = 64;
+const CHART_HEIGHT = 360;
+const MAX_CHART_WIDTH = 640;
 
 export function createSectionInsertion(createId: CreateId): Insertion {
 	const sectionId = createId();
@@ -57,5 +59,20 @@ export function createFormulaInsertion(createId: CreateId): Insertion {
 		nodeId,
 		nodes: { [nodeId]: { type: 'formula', tex: '' } },
 		placed: [{ id: nodeId, measure: ({ width }) => ({ width, height: FORMULA_HEIGHT }) }]
+	};
+}
+
+export function createChartInsertion(createId: CreateId): Insertion {
+	const nodeId = createId();
+	return {
+		label: m.studio_history_insert_chart(),
+		nodeId,
+		nodes: { [nodeId]: { type: 'chart', chart: 'bar', title: '', categories: [], series: [] } },
+		placed: [
+			{
+				id: nodeId,
+				measure: ({ width }) => ({ width: Math.min(width, MAX_CHART_WIDTH), height: CHART_HEIGHT })
+			}
+		]
 	};
 }

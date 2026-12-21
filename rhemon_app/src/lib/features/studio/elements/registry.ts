@@ -219,7 +219,10 @@ const ELEMENTS: ElementDefinitions = {
 		},
 		icon: ChartColumn,
 		placeable: true,
-		capabilities: { canvas: FREELY_PLACED, simple: { editContent: true, delete: true } },
+		capabilities: {
+			canvas: { ...FREELY_PLACED, editText: true },
+			simple: { editContent: true, delete: true }
+		},
 		describe: (node) => (typeof node.title === 'string' ? excerpt(node.title) : '')
 	},
 	formula: {

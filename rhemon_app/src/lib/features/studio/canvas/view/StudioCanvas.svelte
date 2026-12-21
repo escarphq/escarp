@@ -18,6 +18,7 @@
 		findCanvasWidthMismatch
 	} from '../breakpoints.ts';
 	import type { Point } from '../geometry.ts';
+	import EmptyChartLayer from '../../charts/EmptyChartLayer.svelte';
 	import ConnectorOverlay from '../../connectors/ConnectorOverlay.svelte';
 	import CropOverlay from '../../crop/CropOverlay.svelte';
 	import DrawingOverlay from '../../drawing/DrawingOverlay.svelte';
@@ -422,6 +423,7 @@
 			<ConnectorOverlay {editor} {connecting} />
 			<DrawingOverlay {editor} {drawing} />
 			<UploadLayer />
+			<EmptyChartLayer />
 			{#if crop.active && element}
 				<CropOverlay {crop} host={element} />
 			{/if}
