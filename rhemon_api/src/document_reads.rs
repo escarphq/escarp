@@ -6,7 +6,7 @@ use tokio::sync::{OwnedSemaphorePermit, Semaphore, SemaphorePermit};
 
 use crate::{config::DocumentReadConfig, error::ApiError};
 
-const MEMORY_PER_STORED_BYTE: u64 = 50;
+const MEMORY_PER_STORED_BYTE: u64 = 84;
 const MEMORY_UNIT_BYTES: u64 = 64 * 1024;
 const SMALL_READS_SHARE: u32 = 4;
 const SMALL_READS_PER_POOL: u32 = 8;
@@ -141,7 +141,7 @@ mod tests {
 
     const MEMORY: NonZeroU64 = NonZeroU64::new(64 * MEMORY_UNIT_BYTES).unwrap();
     const LARGE_DOCUMENT: u64 = 8 * 1024 * 1024;
-    const SMALL_DOCUMENT: u64 = 1024;
+    const SMALL_DOCUMENT: u64 = MEMORY_UNIT_BYTES / MEMORY_PER_STORED_BYTE;
     const NO_WAIT: Duration = Duration::from_millis(50);
 
     async fn reserve_now(reads: &DocumentReads, bytes: u64) -> Option<DocumentReadPermit<'_>> {
