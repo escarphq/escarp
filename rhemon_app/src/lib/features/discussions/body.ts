@@ -146,6 +146,12 @@ function listRuns(blocks: readonly CommentBlock[]): CommentRun[][] {
 	);
 }
 
+export function readPlainText(blocks: readonly CommentBlock[]): string {
+	return listRuns(blocks)
+		.map((runs) => runs.map((run) => run.text).join(''))
+		.join(' ');
+}
+
 export function countCommentCharacters(blocks: readonly CommentBlock[]): number {
 	let total = 0;
 	for (const runs of listRuns(blocks)) {

@@ -1,11 +1,22 @@
 <!-- SPDX-License-Identifier: AGPL-3.0-only -->
 <script lang="ts">
-	import { ChevronDown, FilePlus, LogOut, Settings, ShieldCheck, User } from '@lucide/svelte';
+	import {
+		Bell,
+		ChevronDown,
+		Eye,
+		FilePlus,
+		LogOut,
+		Settings,
+		ShieldCheck,
+		User
+	} from '@lucide/svelte';
 	import { RHEMON_STUDIO_ENABLED } from '$app/env/public';
 	import { resolve } from '$app/paths';
 	import { Menu } from '#lib/components/ui/menu.svelte.ts';
 	import type { Account } from '#lib/features/auth/api.ts';
 	import { getConsoleAccess } from '#lib/features/console/console-access.svelte.ts';
+	import { getUnreadNotifications } from '#lib/features/notifications/unread-notifications.svelte.ts';
+	import UnreadCount from '#lib/features/notifications/UnreadCount.svelte';
 	import DefaultAvatar from '#lib/features/profiles/DefaultAvatar.svelte';
 	import { m } from '#lib/paraglide/messages.js';
 
@@ -20,6 +31,13 @@
 	const menuId = $props.id();
 	const menu = new Menu();
 	const access = getConsoleAccess();
+	const unread = getUnreadNotifications();
+
+	const triggerLabel = $derived(
+		unread.count === null
+			? m.account_menu_trigger({ username: account.username })
+			: m.account_menu_trigger_unread({ username: account.username, count: unread.count })
+	);
 
 	$effect(() => {
 		if (menu.open) void access.ensure(account.id);
@@ -36,7 +54,7 @@
 		bind:this={menu.trigger}
 		type="button"
 		class="trigger"
-		aria-label={m.account_menu_trigger({ username: account.username })}
+		aria-label={triggerLabel}
 		aria-haspopup="menu"
 		aria-expanded={menu.open}
 		aria-controls={menuId}
@@ -44,7 +62,12 @@
 		onclick={menu.toggle}
 		onkeydown={menu.handleTriggerKeydown}
 	>
-		<DefaultAvatar color={account.defaultAvatarColor} />
+		<span class="avatar-frame">
+			<DefaultAvatar color={account.defaultAvatarColor} />
+			{#if unread.count !== null}
+				<span class="unread-indicator"></span>
+			{/if}
+		</span>
 		<span class="username">{account.username}</span>
 		<ChevronDown class="chevron" aria-hidden="true" />
 	</button>
@@ -70,6 +93,19 @@
 				<User class="item-icon" aria-hidden="true" />
 				{m.account_profile()}
 			</a>
+			{#if unread.available}
+				<a role="menuitem" tabindex="-1" href={resolve('/notifications')}>
+					<Bell class="item-icon" aria-hidden="true" />
+					{m.account_notifications()}
+					{#if unread.count !== null}
+						<UnreadCount count={unread.count} />
+					{/if}
+				</a>
+				<a role="menuitem" tabindex="-1" href={resolve('/watchlist')}>
+					<Eye class="item-icon" aria-hidden="true" />
+					{m.account_watchlist()}
+				</a>
+			{/if}
 			{#if RHEMON_STUDIO_ENABLED}
 				<a role="menuitem" tabindex="-1" href={resolve('/edit/drafts/new')}>
 					<FilePlus class="item-icon" aria-hidden="true" />
@@ -130,6 +166,23 @@
 		background-color: var(--color-surface-muted);
 	}
 
+	.avatar-frame {
+		position: relative;
+		display: inline-flex;
+		flex: none;
+	}
+
+	.unread-indicator {
+		position: absolute;
+		inset-block-start: 0;
+		inset-inline-end: 0;
+		inline-size: var(--space-3);
+		block-size: var(--space-3);
+		border: var(--border-width-thick) solid var(--color-background);
+		border-radius: var(--radius-full);
+		background-color: var(--color-brand-text);
+	}
+
 	.username {
 		overflow: hidden;
 		text-overflow: ellipsis;
@@ -146,6 +199,13 @@
 
 	.trigger[aria-expanded='true'] :global(.chevron) {
 		rotate: 180deg;
+	}
+
+	@media (forced-colors: active) {
+		.unread-indicator {
+			background-color: Highlight;
+			forced-color-adjust: none;
+		}
 	}
 
 	.panel {

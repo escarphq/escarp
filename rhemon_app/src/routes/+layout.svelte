@@ -4,13 +4,17 @@
 	import '#lib/styles/tokens.css';
 	import '#lib/styles/base.css';
 	import { onMount } from 'svelte';
-	import { onNavigate } from '$app/navigation';
+	import { afterNavigate, onNavigate } from '$app/navigation';
 	import { page } from '$app/state';
 	import faviconPng from '#lib/assets/favicon-32.png';
 	import favicon from '#lib/assets/favicon.svg';
 	import AppShell from '#lib/components/shell/AppShell.svelte';
 	import { AccountSession, setAccountSession } from '#lib/features/auth/account-session.svelte.ts';
 	import { ConsoleAccess, setConsoleAccess } from '#lib/features/console/console-access.svelte.ts';
+	import {
+		setUnreadNotifications,
+		UnreadNotifications
+	} from '#lib/features/notifications/unread-notifications.svelte.ts';
 	import { loadPageInOtherLocale, reloadRestoredPage } from '#lib/i18n/locale-navigation.ts';
 	import { ThemePreferenceState, setThemePreference } from '#lib/styles/theme-preference.svelte.ts';
 	import type { LayoutProps } from './$types';
@@ -19,9 +23,13 @@
 
 	const accountSession = setAccountSession(new AccountSession());
 	setConsoleAccess(new ConsoleAccess());
+	const unreadNotifications = setUnreadNotifications(new UnreadNotifications());
 	const themePreference = setThemePreference(new ThemePreferenceState());
 
 	onNavigate(loadPageInOtherLocale);
+	afterNavigate(() => unreadNotifications.refreshAfterNavigation());
+
+	$effect(() => unreadNotifications.follow(accountSession.account?.id ?? null));
 
 	onMount(() => {
 		themePreference.load();

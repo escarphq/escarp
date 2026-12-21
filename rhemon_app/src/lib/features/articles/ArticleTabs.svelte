@@ -6,6 +6,9 @@
 	import { getAccountSession } from '#lib/features/auth/account-session.svelte.ts';
 	import { resolveSignInPath } from '#lib/features/auth/return-path.ts';
 	import ProtectionNotice from '#lib/features/protection/ProtectionNotice.svelte';
+	import { ArticleWatch } from '#lib/features/watchlist/article-watch.svelte.ts';
+	import WatchFailure from '#lib/features/watchlist/WatchFailure.svelte';
+	import WatchToggle from '#lib/features/watchlist/WatchToggle.svelte';
 	import { m } from '#lib/paraglide/messages.js';
 	import {
 		createArticleReference,
@@ -26,6 +29,8 @@
 	let { address, active, tools }: Props = $props();
 
 	const session = getAccountSession();
+	const watchableArticle = $derived(active === null ? null : createArticleReference(address));
+	const watch = new ArticleWatch(session, () => watchableArticle);
 	const editPath = $derived(
 		resolve('/edit/[article]', { article: createArticleReference(address) })
 	);
@@ -66,10 +71,18 @@
 			{/if}
 		</ul>
 	</nav>
-	{#if tools}
-		<div class="tools">{@render tools()}</div>
+	{#if tools || watch.watching !== null}
+		<div class="tools">
+			{#if watch.watching !== null}
+				<WatchToggle {watch} />
+			{/if}
+			{@render tools?.()}
+		</div>
 	{/if}
 </div>
+{#if watch.failure}
+	<WatchFailure failure={watch.failure} />
+{/if}
 <ProtectionNotice {address} />
 
 <style>
@@ -124,6 +137,7 @@
 
 	.tools {
 		display: flex;
+		flex-wrap: wrap;
 		align-items: center;
 		gap: var(--space-2);
 		padding-block-end: var(--space-2);

@@ -1,11 +1,13 @@
 <!-- SPDX-License-Identifier: AGPL-3.0-only -->
 <script lang="ts">
-	import { FilePlus, LogOut, Settings, ShieldCheck, User } from '@lucide/svelte';
+	import { Bell, Eye, FilePlus, LogOut, Settings, ShieldCheck, User } from '@lucide/svelte';
 	import { RHEMON_STUDIO_ENABLED } from '$app/env/public';
 	import { resolve } from '$app/paths';
 	import { page } from '$app/state';
 	import { getAccountSession } from '#lib/features/auth/account-session.svelte.ts';
 	import { getConsoleAccess } from '#lib/features/console/console-access.svelte.ts';
+	import { getUnreadNotifications } from '#lib/features/notifications/unread-notifications.svelte.ts';
+	import UnreadCount from '#lib/features/notifications/UnreadCount.svelte';
 	import DefaultAvatar from '#lib/features/profiles/DefaultAvatar.svelte';
 	import { m } from '#lib/paraglide/messages.js';
 	import AccountMenu from './AccountMenu.svelte';
@@ -18,6 +20,7 @@
 
 	const session = getAccountSession();
 	const access = getConsoleAccess();
+	const unread = getUnreadNotifications();
 
 	async function signOut() {
 		if (session.signingOut) return;
@@ -48,6 +51,27 @@
 			<User class="account-icon" aria-hidden="true" />
 			{m.account_profile()}
 		</a>
+		{#if unread.available}
+			<a
+				class="account-action"
+				href={resolve('/notifications')}
+				aria-current={page.route.id === '/notifications' ? 'page' : undefined}
+			>
+				<Bell class="account-icon" aria-hidden="true" />
+				{m.account_notifications()}
+				{#if unread.count !== null}
+					<UnreadCount count={unread.count} />
+				{/if}
+			</a>
+			<a
+				class="account-action"
+				href={resolve('/watchlist')}
+				aria-current={page.route.id === '/watchlist' ? 'page' : undefined}
+			>
+				<Eye class="account-icon" aria-hidden="true" />
+				{m.account_watchlist()}
+			</a>
+		{/if}
 		{#if RHEMON_STUDIO_ENABLED}
 			<a class="account-action" href={resolve('/edit/drafts/new')}>
 				<FilePlus class="account-icon" aria-hidden="true" />

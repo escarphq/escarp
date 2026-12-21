@@ -120,14 +120,14 @@ function readChange(value: unknown): Change | null {
 	};
 }
 
-function readActor(value: unknown): RevisionAuthor | null {
+export function readActor(value: unknown): RevisionAuthor | null {
 	if (!isRecord(value)) return null;
 	const id = readString(value.id);
 	const username = readString(value.username)?.trim();
 	return id === null || !username ? null : { id, username };
 }
 
-function readChangeArticle(value: unknown): ChangeArticle | null {
+export function readChangeArticle(value: unknown): ChangeArticle | null {
 	if (!isRecord(value)) return null;
 	const id = readString(value.id);
 	const title = readString(value.title);

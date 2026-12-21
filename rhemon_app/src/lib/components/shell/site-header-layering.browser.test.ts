@@ -131,7 +131,7 @@ describe('account menu', () => {
 		await page.elementLocator(query('.account-menu .trigger')).click();
 
 		const menu = query('[role="menu"]');
-		expect(listVisibleControls(menu)).toHaveLength(3);
+		await vi.waitFor(() => expect(listVisibleControls(menu)).toHaveLength(5));
 		expect(listBlockedControls(menu)).toEqual([]);
 	});
 });

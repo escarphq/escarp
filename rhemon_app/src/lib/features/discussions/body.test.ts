@@ -10,6 +10,7 @@ import {
 	findBodyProblem,
 	isWebLink,
 	readCommentBody,
+	readPlainText,
 	writeCommentBody,
 	type CommentBlock
 } from './body.ts';
@@ -196,5 +197,21 @@ describe('findBodyProblem', () => {
 		expect(findBodyProblem([{ type: 'list', ordered: false, items }])).toBe('too_many_items');
 		const runs = Array.from({ length: MAX_COMMENT_RUNS + 1 }, () => ({ text: 'a', marks: [] }));
 		expect(findBodyProblem([{ type: 'paragraph', content: runs }])).toBe('too_many_runs');
+	});
+});
+
+describe('readPlainText', () => {
+	it('joins runs of a line and separates lines without formatting', () => {
+		const content = [
+			{ text: 'See ', marks: [] },
+			{ text: 'page 12', marks: [{ type: 'strong' as const }] }
+		];
+
+		expect(
+			readPlainText([
+				{ type: 'paragraph', content },
+				{ type: 'list', ordered: true, items: [{ content }, { content: [] }] }
+			])
+		).toBe('See page 12 See page 12 ');
 	});
 });

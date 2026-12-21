@@ -17,7 +17,9 @@ describe('return paths', () => {
 		'/studio/drafts/new#text',
 		'/edit/en:granite',
 		'/console/reports?status=received',
-		'/articles/en/granite/discussion'
+		'/articles/en/granite/discussion',
+		'/watchlist',
+		'/notifications?unread=true'
 	])('lead back to %s', (path) => {
 		expect(readFrom(resolveSignInPath(path))).toBe(path);
 	});
@@ -37,6 +39,7 @@ describe('return paths', () => {
 		'/./\\attacker.example/studio',
 		'/studio/..//attacker.example',
 		'/consoles',
+		'/watchlists',
 		'/settings/account',
 		'/api/v1/auth/session',
 		'javascript:alert(1)',

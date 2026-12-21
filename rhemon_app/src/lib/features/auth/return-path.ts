@@ -3,7 +3,14 @@
 import { resolve } from '$app/paths';
 
 const RETURN_PARAMETER = 'return';
-const RETURN_SECTIONS: readonly string[] = ['studio', 'edit', 'console', 'articles'];
+const RETURN_SECTIONS: readonly string[] = [
+	'studio',
+	'edit',
+	'console',
+	'articles',
+	'watchlist',
+	'notifications'
+];
 
 interface PageAddress {
 	readonly origin: string;

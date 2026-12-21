@@ -78,7 +78,7 @@ export async function updateProfile(
 	version: number,
 	changes: ProfileChanges
 ): Promise<Loaded<OwnProfile>> {
-	const result = await mutate('PATCH', '/api/v1/account/profile', {
+	const result = await sendAccountChange('PATCH', '/api/v1/account/profile', {
 		version,
 		display_name: changes.displayName,
 		biography: changes.biography,
@@ -88,7 +88,7 @@ export async function updateProfile(
 }
 
 export async function changePassword(change: PasswordChange): Promise<Loaded<number>> {
-	const result = await mutate('POST', '/api/v1/account/password', {
+	const result = await sendAccountChange('POST', '/api/v1/account/password', {
 		current_password: change.currentPassword,
 		new_password: change.newPassword
 	});
@@ -102,12 +102,18 @@ export async function loadSessions(): Promise<Loaded<SessionDetails[]>> {
 }
 
 export async function revokeSession(id: string): Promise<Loaded<null>> {
-	const result = await mutate('DELETE', `/api/v1/auth/sessions/${encodeURIComponent(id)}`);
+	const result = await sendAccountChange(
+		'DELETE',
+		`/api/v1/auth/sessions/${encodeURIComponent(id)}`
+	);
 	return result.ok ? { ok: true, value: null } : result;
 }
 
 export async function revokeOtherSessions(): Promise<Loaded<number>> {
-	return parse(await mutate('DELETE', '/api/v1/auth/sessions/others'), readRevokedSessions);
+	return parse(
+		await sendAccountChange('DELETE', '/api/v1/auth/sessions/others'),
+		readRevokedSessions
+	);
 }
 
 export async function loadOwnBadges(): Promise<Loaded<OwnBadges>> {
@@ -115,11 +121,13 @@ export async function loadOwnBadges(): Promise<Loaded<OwnBadges>> {
 }
 
 export async function saveFeaturedBadges(badgeIds: readonly string[]): Promise<Loaded<OwnBadges>> {
-	const result = await mutate('PUT', '/api/v1/account/badges/featured', { badges: badgeIds });
+	const result = await sendAccountChange('PUT', '/api/v1/account/badges/featured', {
+		badges: badgeIds
+	});
 	return parse(result, readOwnBadges);
 }
 
-async function mutate(
+export async function sendAccountChange(
 	method: MutationMethod,
 	path: ApiPath,
 	payload?: unknown
