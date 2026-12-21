@@ -1029,6 +1029,9 @@ until the command runs again. Upgrades have added these permissions:
 | `articles.protect`        | protecting articles from changes, and lifting the protection  |
 | `articles.edit_protected` | changing articles while they are protected                    |
 | `discussions.moderate`    | removing comments and showing removed comments again          |
+| `instance.configure`      | changing access and registration                              |
+| `accounts.admit`          | admitting accounts to a private installation                  |
+| `invitations.manage`      | creating and revoking invitations                             |
 
 Installations set up before one of them need to run the command once more for
 an existing administrator:
@@ -1042,6 +1045,110 @@ change it and the role keeps its current permissions. Adding new permissions to
 a role held by several administrators needs a controlled migration step that is
 planned and reviewed separately for the installation; there is no general
 procedure for it yet.
+
+## Access and registration
+
+A new installation is public and has open registration. Two settings change
+this. They are stored in the database, not in `.env`, apply to the next request
+without a restart and are changed with the commands below.
+
+| Setting      | Values                              | Default  |
+| ------------ | ----------------------------------- | -------- |
+| Access       | `public`, `private`                 | `public` |
+| Registration | `open`, `invitation-only`, `closed` | `open`   |
+
+- **Public:** anyone can read the installation.
+- **Private:** the API only answers accounts that are signed in and admitted.
+  Without a session, it still answers the health checks, `GET /api/v1/instance`,
+  registration, sign-in, email confirmation, password reset and the
+  [report form](#reports). A signed-in account without an admission can still
+  reach its own account, password, sessions, permissions, restriction and data
+  export.
+- **Open:** anyone can register. On a private installation, a new account then
+  waits until it is admitted.
+- **Invitation only:** registration needs an invitation code, and the new
+  account is admitted.
+- **Closed:** nobody can register, not even with a code.
+
+The web application does not support a private installation yet. It loads
+articles, search and profiles without the session, so on a private
+installation they do not load in the browser, even for admitted accounts. It
+also has no field for an invitation code and no page for invitation links. Until
+it does, private access and invitations work only through the API.
+
+### Commands
+
+Run them with `docker compose exec api rhemon_api <command>`. If the API does
+not start, use `docker compose run --rm --no-deps api rhemon_api <command>`
+instead.
+
+- `show-instance-access` shows both settings.
+- `configure-instance-access [--access private|public] [--registration closed|invitation-only|open]`
+  changes one or both settings.
+- `admit-account <username>` admits an account, `admit-verified-accounts` every
+  account with a confirmed email address.
+- `withdraw-admission <username>` withdraws an admission.
+- `create-invitation [--email <address>] [--expires-in-days <n>] [--note <text>]`
+  creates an invitation.
+- `list-invitations [--status <status>]` lists invitations, and
+  `revoke-invitation <id>` revokes one.
+
+Changes made with these commands are recorded in the audit log without an
+acting account. Accounts with the permissions `instance.configure`,
+`accounts.admit` and `invitations.manage` can make the same changes through
+the API.
+
+### Making an installation private
+
+1. Run `grant-administrator` for your account, so that it holds the new
+   permissions, see
+   [New permissions after an upgrade](#new-permissions-after-an-upgrade).
+2. Admit that account with `admit-account <username>`, or every existing
+   account with a confirmed email address with `admit-verified-accounts`.
+3. Run
+   `configure-instance-access --access private --registration invitation-only`.
+
+The switch is refused while no unrestricted administrator is admitted, and the
+last admitted administrator cannot lose the admission while the installation
+is private. Combine `private` only with `invitation-only` or `closed`: with open
+registration, the registration form reveals which usernames already exist.
+
+After the switch, browsers and any shared cache in front of Caddy can still
+serve public responses they stored for up to 60 seconds, and the report contact
+for up to 5 minutes. The Compose stack has no shared cache.
+
+If nobody can get in any more, run `grant-administrator <username>`,
+`admit-account <username>`, or
+`configure-instance-access --access public`.
+
+### Invitations
+
+`create-invitation` prints the code and a link to
+`RHEMON_PUBLIC_APP_URL/invite#code=…` once; they cannot be shown again. If a
+code is lost, revoke the invitation and create a new one. Rhemon does not send
+invitations itself, so pass the code on through a private channel. Run the
+command with `docker compose exec`, whose output does not end up in the
+container logs.
+
+- With `--email`, only an account that registers with that address can use the
+  invitation. Without it, anyone who has the code can use it once.
+- `--expires-in-days` takes 1 to 3650 days. Without it, the invitation does not
+  expire.
+- The address and the note are deleted 30 days after the invitation was used by
+  a confirmed account, revoked or expired.
+- If the account that used an invitation does not confirm its email address in
+  time and is removed, the invitation can be used again.
+- `list-invitations --status` takes `active`, `pending-verification`,
+  `redeemed`, `expired` or `revoked`.
+
+### Admissions
+
+An admission only allows an account to use a private installation. It grants
+no permissions and does not lift a restriction.
+Only user accounts with a confirmed email address can be admitted. A withdrawn
+admission applies to the next request; the account's sessions remain but only
+reach its own account and data. While the installation is public, admissions
+have no effect, so you can prepare them before the switch.
 
 ## Backup and restore
 
@@ -1254,6 +1361,17 @@ After step 4, run `grant-administrator` once more so that the administrator
 receives `discussions.moderate`, see
 [New permissions after an upgrade](#new-permissions-after-an-upgrade).
 
+### Instance access upgrade
+
+From this version on, an installation can be made private and registration can
+require an invitation, see [Access and registration](#access-and-registration).
+After the upgrade, every installation stays public with open registration, so
+nothing changes until you run `configure-instance-access`.
+
+After step 4, run `grant-administrator` once more so that the administrator
+receives `instance.configure`, `accounts.admit` and `invitations.manage`, see
+[New permissions after an upgrade](#new-permissions-after-an-upgrade).
+
 ### Runtime role upgrade
 
 With `compose.production.yaml`, the API now connects with a separate runtime
@@ -1345,8 +1463,8 @@ does not replace stopping every instance in step 2.
 
 ## Current limitations
 
-- Registration cannot be closed, and reading cannot be restricted to certain
-  accounts.
+- Private installations and registration by invitation work only through the
+  API; the web application does not support them yet.
 - Images can be uploaded in the editors, which are off by default, or through
   the API; the reader shows them once they are published.
 - Only JPEG, PNG and WebP images are supported; GIF, SVG, video and audio are
