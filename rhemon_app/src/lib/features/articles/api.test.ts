@@ -6,6 +6,7 @@ import {
 	loadAddressChangePage,
 	loadArticleHead,
 	loadArticleList,
+	loadArticle,
 	loadArticleRevision,
 	loadCurrentArticle,
 	loadLastAddressChange,
@@ -287,6 +288,60 @@ describe('loadArticleHead', () => {
 	});
 });
 
+describe('text kind', () => {
+	const document = { schema: 1, root: ARTICLE_ID, nodes: {}, sources: {} };
+	const article = { id: ARTICLE_ID, slug: 'granite', title: 'Granite', revision, document };
+
+	it.each([
+		['essay', 'essay'],
+		['article', 'article'],
+		['poem', undefined],
+		[7, undefined],
+		[null, undefined],
+		[undefined, undefined]
+	])('reads %j of an article as %j', async (value, expected) => {
+		const load = await loadArticle(respondWith(200, { ...article, text_kind: value }), 'granite');
+
+		expect(load.ok && load.value.textKind).toBe(expected);
+	});
+
+	it('reads the text kind of a revision response', async () => {
+		const load = await loadArticleRevision(
+			respondWith(200, { ...article, text_kind: 'fiction' }),
+			'granite',
+			REVISION_ID
+		);
+
+		expect(load.ok && load.value.textKind).toBe('fiction');
+	});
+
+	it('reads the text kind of listed articles', async () => {
+		const entry = {
+			id: ARTICLE_ID,
+			slug: 'granite',
+			title: 'Granite',
+			revision,
+			created_at: '2026-12-18T10:00:00Z',
+			updated_at: '2026-12-18T10:00:00Z'
+		};
+		const load = await loadArticleList(
+			respondWith(200, {
+				articles: [
+					{ ...entry, text_kind: 'curatorial' },
+					{ ...entry, text_kind: 'unknown' }
+				],
+				next_cursor: null
+			}),
+			{ cursor: null, limit: 10 }
+		);
+
+		expect(load.ok && load.value.articles.map((listed) => listed.textKind)).toEqual([
+			'curatorial',
+			undefined
+		]);
+	});
+});
+
 describe('language and address changes', () => {
 	const change = {
 		id: REVISION_ID,
@@ -354,6 +409,36 @@ describe('language and address changes', () => {
 				null
 			)
 		).toEqual({ ok: true, value: { changes: [addressChange], nextCursor: REVISION_ID } });
+	});
+
+	it('reads changes of the text kind and skips unreadable ones', async () => {
+		const entry = {
+			id: '1',
+			kind: 'text_kind',
+			previous_text_kind: 'article',
+			text_kind: 'essay',
+			after_revision_id: REVISION_ID,
+			changed_by: revision.author,
+			created_at: change.created_at
+		};
+		const changes = [entry, { ...entry, id: '2', text_kind: 'poem' }];
+
+		const load = await loadAddressChangePage(
+			respondWith(200, { changes, next_cursor: null }),
+			'granite',
+			null
+		);
+
+		expect(load.ok && load.value.changes).toEqual([
+			{
+				id: '1',
+				kind: 'text_kind',
+				previousTextKind: 'article',
+				textKind: 'essay',
+				changedBy: revision.author,
+				createdAt: change.created_at
+			}
+		]);
 	});
 
 	it('reads changes of the linked language versions', async () => {

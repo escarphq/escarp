@@ -3,7 +3,13 @@
 import { render } from 'svelte/server';
 import { describe, expect, it, vi } from 'vitest';
 import AddressHistory from './AddressHistory.svelte';
-import type { AddressChange, ArticleVersion, LanguageHistoryEntry, VersionChange } from './api.ts';
+import type {
+	AddressChange,
+	ArticleVersion,
+	LanguageHistoryEntry,
+	TextKindChange,
+	VersionChange
+} from './api.ts';
 import ArticleLanguageLine from './ArticleLanguageLine.svelte';
 import CurrentAddressLine from './CurrentAddressLine.svelte';
 
@@ -168,6 +174,26 @@ describe('AddressHistory', () => {
 
 		expect(body).toContain('href="/articles/granite/history/language"');
 		expect(body).toContain(`href="/articles/granite/history/language?cursor=${CHANGE_ID}"`);
+	});
+});
+
+describe('AddressHistory text kind', () => {
+	it('describes a change of the text kind as one entry', () => {
+		const change: TextKindChange = {
+			id: CHANGE_ID,
+			kind: 'text_kind',
+			previousTextKind: 'article',
+			textKind: 'curatorial',
+			changedBy: { id: CHANGE_ID, username: 'ada' },
+			createdAt: '2026-12-17T14:08:00Z'
+		};
+
+		const body = renderHistory([change]);
+
+		expect(body.match(/<li/g)).toHaveLength(1);
+		expect(readText(body)).toBe(
+			'December 17, 2026, 14:08 UTC by ada Text type changed from Article to Curatorial text'
+		);
 	});
 });
 

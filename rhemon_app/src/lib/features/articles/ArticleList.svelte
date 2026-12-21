@@ -7,6 +7,7 @@
 	import { resolveArticlePath } from './address.ts';
 	import type { ArticleListEntry } from './api.ts';
 	import { formatRevisionDate, formatRevisionTimestamp } from './format.ts';
+	import TextKindLabel from './TextKindLabel.svelte';
 
 	interface Props {
 		articles: ArticleListEntry[];
@@ -35,6 +36,7 @@
 			<a class="title" href={resolveArticlePath(article)} lang={article.language} dir={direction}>
 				{article.title}
 			</a>
+			<TextKindLabel kind={article.textKind} />
 			<p class="meta">
 				<InlineMessage
 					message={(date: string, author: string) => describeLastChange(article, date, author)}

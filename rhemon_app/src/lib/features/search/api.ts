@@ -2,6 +2,7 @@
 
 import { isRecord, loadPublicApiJson, type ApiFailure, type ApiFetch } from '#lib/api/client.ts';
 import { readContentLanguage } from '#lib/features/documents/content-language.ts';
+import { readTextKind, type TextKind } from '#lib/features/articles/text-kind.ts';
 import { readEntries, readNextCursor, readSlug } from '#lib/features/articles/api.ts';
 
 export const MAX_SEARCH_LENGTH = 200;
@@ -21,6 +22,7 @@ export interface ArticleSearchResult {
 	title: string;
 	updatedAt: string;
 	excerpt: ExcerptSegment[];
+	textKind?: TextKind;
 }
 
 export interface ArticleSearchPage {
@@ -88,7 +90,15 @@ function readSearchResult(value: unknown): ArticleSearchResult | null {
 		return null;
 	}
 	if (slug === null || excerpt === null) return null;
-	return { id, slug, language: readContentLanguage(value.language), title, updatedAt, excerpt };
+	return {
+		id,
+		slug,
+		language: readContentLanguage(value.language),
+		title,
+		updatedAt,
+		excerpt,
+		textKind: readTextKind(value.text_kind)
+	};
 }
 
 function readExcerptSegment(value: unknown): ExcerptSegment | null {

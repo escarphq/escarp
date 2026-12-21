@@ -12,6 +12,7 @@
 	import ReaderViewToggle from '#lib/features/reader/ReaderViewToggle.svelte';
 	import type { PublishedArticle } from './api.ts';
 	import ArticleTabs from './ArticleTabs.svelte';
+	import TextKindLabel from './TextKindLabel.svelte';
 
 	interface Props {
 		article: PublishedArticle;
@@ -43,6 +44,7 @@
 <div class="article-reader">
 	<ArticleTabs address={article} {active} tools={designed || languages ? readerTools : undefined} />
 	{@render notice?.()}
+	<TextKindLabel kind={article.textKind} />
 	<ArticleDocument
 		document={article.document}
 		language={article.language}

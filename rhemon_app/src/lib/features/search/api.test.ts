@@ -23,6 +23,20 @@ function search(fetch: typeof globalThis.fetch, cursor: string | null = null) {
 	return searchArticles(fetch, { query: 'granite & “ice”', cursor });
 }
 
+describe('searchArticles text kind', () => {
+	it.each([
+		['fiction', 'fiction'],
+		['poem', undefined],
+		[undefined, undefined]
+	])('reads %j of a hit as %j', async (value, expected) => {
+		const result = await search(
+			respondWith(200, { articles: [{ ...ARTICLE, text_kind: value }], next_cursor: null })
+		);
+
+		expect(result.ok && result.page.articles[0].textKind).toBe(expected);
+	});
+});
+
 describe('searchArticles', () => {
 	it('requests a page without credentials and keeps excerpts as plain text', async () => {
 		const fetch = respondWith(200, { articles: [ARTICLE], next_cursor: 'next' });

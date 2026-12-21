@@ -8,6 +8,7 @@
 		AddressChange,
 		AddressChangePage,
 		LanguageHistoryEntry,
+		TextKindChange,
 		VersionChange
 	} from './api.ts';
 	import ArticleAddressText from './ArticleAddressText.svelte';
@@ -15,6 +16,7 @@
 	import HistoryEntryLine from './HistoryEntryLine.svelte';
 	import HistoryList from './HistoryList.svelte';
 	import HistoryPagination from './HistoryPagination.svelte';
+	import { describeTextKind } from './text-kind.ts';
 	import ArticleVersionLink from './ArticleVersionLink.svelte';
 
 	interface Props {
@@ -92,6 +94,20 @@
 	</p>
 {/snippet}
 
+{#snippet textKindEntry(change: TextKindChange)}
+	<HistoryEntryLine author={change.changedBy}>
+		<time datetime={change.createdAt}>{formatRevisionTimestamp(change.createdAt)}</time>
+	</HistoryEntryLine>
+	<p>
+		<InlineMessage
+			message={(previous: string, kind: string) => m.text_kind_changed({ previous, kind })}
+		>
+			<strong>{describeTextKind(change.previousTextKind)}</strong>
+			{#snippet second()}<strong>{describeTextKind(change.textKind)}</strong>{/snippet}
+		</InlineMessage>
+	</p>
+{/snippet}
+
 <HistoryList
 	entries={page.changes}
 	emptyText={isFirstPage ? m.language_history_empty() : m.language_history_page_empty()}
@@ -99,6 +115,8 @@
 	{#snippet entry(change: LanguageHistoryEntry)}
 		{#if change.kind === 'address'}
 			{@render addressEntry(change)}
+		{:else if change.kind === 'text_kind'}
+			{@render textKindEntry(change)}
 		{:else}
 			{@render versionEntry(change)}
 		{/if}

@@ -1,6 +1,7 @@
 <!-- SPDX-License-Identifier: AGPL-3.0-only -->
 <script lang="ts">
 	import { resolveArticlePath } from '#lib/features/articles/address.ts';
+	import TextKindLabel from '#lib/features/articles/TextKindLabel.svelte';
 	import { formatRevisionDate, formatRevisionTimestamp } from '#lib/features/articles/format.ts';
 	import { getContentDirection } from '#lib/features/documents/content-language.ts';
 	import InlineMessage from '#lib/i18n/InlineMessage.svelte';
@@ -15,12 +16,13 @@
 </script>
 
 <ol>
-	{#each results as { id, slug, language, title, updatedAt, excerpt } (id)}
+	{#each results as { id, slug, language, title, updatedAt, excerpt, textKind } (id)}
 		{@const direction = getContentDirection(language)}
 		<li>
 			<h3 lang={language} dir={direction}>
 				<a href={resolveArticlePath({ language, slug })}>{title}</a>
 			</h3>
+			<TextKindLabel kind={textKind} />
 			{#if excerpt.length > 0}
 				<p class="excerpt" lang={language} dir={direction}>
 					{#each excerpt as { text, match }, index (index)}

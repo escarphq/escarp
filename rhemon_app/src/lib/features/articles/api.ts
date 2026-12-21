@@ -10,11 +10,13 @@ import {
 } from '#lib/api/client.ts';
 import { readContentLanguage } from '#lib/features/documents/content-language.ts';
 import type { ArticleDocument } from '#lib/features/documents/types.ts';
+import { readTextKind, type TextKind } from './text-kind.ts';
 
 export const REVISION_PAGE_SIZE = 25;
 export const ARTICLE_LIST_PAGE_SIZE = 50;
 
 const ADDRESS_CHANGE_KIND = 'address';
+const TEXT_KIND_CHANGE_KIND = 'text_kind';
 const VERSION_CHANGE_KINDS: ReadonlySet<string> = new Set(['translated', 'linked', 'unlinked']);
 
 const UUID_PATTERN = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
@@ -56,6 +58,7 @@ export interface PublishedArticle {
 	revision: RevisionInfo;
 	document: ArticleDocument;
 	translationSource: TranslationSource | null;
+	textKind?: TextKind;
 }
 
 export interface ArticleHeading {
@@ -95,7 +98,16 @@ export interface VersionChange {
 	createdAt: string;
 }
 
-export type LanguageHistoryEntry = AddressChange | VersionChange;
+export interface TextKindChange {
+	id: string;
+	kind: 'text_kind';
+	previousTextKind: TextKind;
+	textKind: TextKind;
+	changedBy: RevisionAuthor | null;
+	createdAt: string;
+}
+
+export type LanguageHistoryEntry = AddressChange | VersionChange | TextKindChange;
 
 export interface AddressChangePage {
 	changes: LanguageHistoryEntry[];
@@ -114,6 +126,7 @@ export interface ArticleListEntry {
 	createdAt: string;
 	updatedAt: string;
 	revision: RevisionInfo;
+	textKind?: TextKind;
 }
 
 export interface ArticleListPage {
@@ -353,7 +366,16 @@ export function readArticle(body: unknown): PublishedArticle | null {
 	const translationSource = readTranslationSource(body.translation_source);
 	if (translationSource === undefined) return null;
 	const language = readContentLanguage(body.language);
-	return { id, slug, language, title, revision, document, translationSource };
+	return {
+		id,
+		slug,
+		language,
+		title,
+		revision,
+		document,
+		translationSource,
+		textKind: readTextKind(body.text_kind)
+	};
 }
 
 function readTranslationSource(value: unknown): TranslationSource | null | undefined {
@@ -441,13 +463,33 @@ function readHistoryKind(value: unknown): string {
 
 function isKnownHistoryEntry(value: unknown): boolean {
 	const kind = readHistoryKind(value);
+	if (kind === TEXT_KIND_CHANGE_KIND) return readTextKindChange(value) !== null;
 	return kind === ADDRESS_CHANGE_KIND || VERSION_CHANGE_KINDS.has(kind);
 }
 
+function readTextKindChange(value: unknown): TextKindChange | null {
+	if (!isRecord(value)) return null;
+	const id = readString(value.id);
+	const createdAt = readString(value.created_at);
+	const previousTextKind = readTextKind(value.previous_text_kind);
+	const textKind = readTextKind(value.text_kind);
+	if (id === null || createdAt === null) return null;
+	if (previousTextKind === undefined || textKind === undefined) return null;
+	return {
+		id,
+		kind: TEXT_KIND_CHANGE_KIND,
+		previousTextKind,
+		textKind,
+		changedBy: readAuthor(value.changed_by),
+		createdAt
+	};
+}
+
 function readHistoryEntry(value: unknown): LanguageHistoryEntry | null {
-	return readHistoryKind(value) === ADDRESS_CHANGE_KIND
-		? readAddressChange(value)
-		: readVersionChange(value);
+	const kind = readHistoryKind(value);
+	if (kind === ADDRESS_CHANGE_KIND) return readAddressChange(value);
+	if (kind === TEXT_KIND_CHANGE_KIND) return readTextKindChange(value);
+	return readVersionChange(value);
 }
 
 function readAddressChangePage(body: unknown): AddressChangePage | null {
@@ -469,7 +511,16 @@ function readArticleListEntry(value: unknown): ArticleListEntry | null {
 	if (id === null || slug === null || title === null || revision === null) return null;
 	if (createdAt === null || updatedAt === null) return null;
 	const language = readContentLanguage(value.language);
-	return { id, slug, language, title, createdAt, updatedAt, revision };
+	return {
+		id,
+		slug,
+		language,
+		title,
+		createdAt,
+		updatedAt,
+		revision,
+		textKind: readTextKind(value.text_kind)
+	};
 }
 
 function readArticleListPage(body: unknown): ArticleListPage | null {
