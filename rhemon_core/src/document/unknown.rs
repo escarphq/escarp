@@ -124,7 +124,9 @@ fn document_fragments(document: &Document) -> Vec<Fragment<'_>> {
 
 fn source_fragments(source: &Source) -> Vec<Fragment<'_>> {
     let mut fragments = Vec::new();
-    push_fields(&mut fragments, FieldOwner::Source, &source.extra);
+    if let Source::Item { extra, .. } = source {
+        push_fields(&mut fragments, FieldOwner::Source, extra);
+    }
     fragments
 }
 

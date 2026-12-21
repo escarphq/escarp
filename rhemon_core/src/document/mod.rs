@@ -16,6 +16,7 @@ pub mod limits;
 mod node;
 mod path;
 mod reading;
+mod redaction;
 mod source;
 mod structure;
 mod unknown;
@@ -32,4 +33,9 @@ pub use layout::{AutoAlign, AutoDirection, Breakpoint, Frame, Layout, LayoutKind
 pub use node::{FactEntry, Node, NodeKind, ShapeKind};
 pub use path::{Path, PathHandle, PathPoint, Stroke};
 pub use reading::{PassageRole, ReadingOrder, TextPassage};
+pub use redaction::{
+    DraftRewrite, DraftRewriteContext, DraftStep, IdMapping, MappingError, RedactError,
+    RedactionPlan, RedactionTargets, redact, redact_draft, redaction_fallback_document, remap_ids,
+    rewrite_draft,
+};
 pub use source::Source;

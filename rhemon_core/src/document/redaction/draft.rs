@@ -1,0 +1,359 @@
+// SPDX-License-Identifier: AGPL-3.0-only
+
+use std::{
+    collections::{BTreeSet, HashMap, HashSet},
+    mem::discriminant,
+};
+
+use serde_json::Value;
+
+use super::{
+    IdMapping, RedactError, RedactionTargets,
+    apply::{
+        drop_locators_of_redacted_sources, layout_containers, mark_heading, marker_node,
+        marker_paragraph, redaction_inline, replace_with_marker,
+    },
+    redact_draft, remap_ids,
+};
+use crate::document::{
+    Block, BlockKind, Document, FactEntry, Id, Inline, InlineKind, ListItem, Node, NodeKind,
+    Source, ValidationLevel, canonical::Parts,
+};
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord)]
+pub enum DraftStep {
+    ElementWise,
+    Redaction,
+    HeadReplacement,
+}
+
+#[derive(Debug, Clone, Copy)]
+pub struct DraftRewriteContext<'a> {
+    pub head: &'a Document,
+    pub retired: &'a BTreeSet<Id>,
+    pub mapping: &'a IdMapping,
+}
+
+#[derive(Debug, Clone, PartialEq)]
+pub struct DraftRewrite {
+    pub document: Document,
+    pub step: DraftStep,
+    pub marker_owners: BTreeSet<Id>,
+}
+
+pub fn rewrite_draft(
+    stored: &Value,
+    context: &DraftRewriteContext<'_>,
+    first_step: DraftStep,
+) -> DraftRewrite {
+    let rewritten = match first_step {
+        DraftStep::ElementWise => rewrite_element_wise(stored, context)
+            .map(|document| (document, DraftStep::ElementWise))
+            .or_else(|| redact_retired_elements(stored, context)),
+        DraftStep::Redaction => redact_retired_elements(stored, context),
+        DraftStep::HeadReplacement => None,
+    };
+    let (document, step) =
+        rewritten.unwrap_or_else(|| (context.head.clone(), DraftStep::HeadReplacement));
+    DraftRewrite {
+        marker_owners: document.marker_owners(),
+        document,
+        step,
+    }
+}
+
+fn redact_retired_elements(
+    stored: &Value,
+    context: &DraftRewriteContext<'_>,
+) -> Option<(Document, DraftStep)> {
+    let draft = parse_draft(stored.clone(), context.head)?;
+    let occurring = draft.positional_ids();
+    let targets = context.retired.intersection(&occurring).copied().collect();
+    redact_draft(
+        &draft,
+        &RedactionTargets::Elements(targets),
+        context.mapping,
+    )
+    .ok()
+    .map(|document| (document, DraftStep::Redaction))
+}
+
+fn rewrite_element_wise(stored: &Value, context: &DraftRewriteContext<'_>) -> Option<Document> {
+    let remapped = remap_ids(stored, context.mapping);
+    let draft = parse_draft(remapped, context.head)?;
+    let fresh: HashSet<Id> = context
+        .retired
+        .iter()
+        .filter_map(|&id| context.mapping.get(id))
+        .collect();
+    let mut parts = draft.into_parts();
+    rewrite_retired_elements(&mut parts, context.head, &fresh).ok()?;
+    let value = serde_json::to_value(Document::from_parts(parts)).ok()?;
+    let document = Document::from_value_with(value, context.head.kind(), ValidationLevel::Draft)
+        .ok()?
+        .document;
+    let remaining = document.positional_ids();
+    context.retired.is_disjoint(&remaining).then_some(document)
+}
+
+fn parse_draft(value: Value, head: &Document) -> Option<Document> {
+    Document::from_value_with(value, head.kind(), ValidationLevel::Draft)
+        .ok()
+        .map(|validated| validated.document)
+}
+
+struct HeadElements<'a> {
+    blocks: HashMap<Id, &'a Block>,
+    items: HashMap<Id, &'a ListItem>,
+    entries: HashMap<Id, &'a FactEntry>,
+    citations: HashMap<Id, &'a Inline>,
+}
+
+impl<'a> HeadElements<'a> {
+    fn index(head: &'a Document) -> Self {
+        let mut elements = Self {
+            blocks: HashMap::new(),
+            items: HashMap::new(),
+            entries: HashMap::new(),
+            citations: HashMap::new(),
+        };
+        for (&node_id, node) in head.nodes() {
+            for content in super::elements::contents(node_id, node) {
+                for inline in content.inlines {
+                    if let InlineKind::Citation { id, .. } = &inline.kind {
+                        elements.citations.insert(*id, inline);
+                    }
+                }
+            }
+            match &node.kind {
+                NodeKind::Text { blocks } => {
+                    for block in blocks {
+                        elements.index_block(block);
+                    }
+                }
+                NodeKind::Facts { entries } => {
+                    elements
+                        .entries
+                        .extend(entries.iter().map(|entry| (entry.id, entry)));
+                }
+                _ => {}
+            }
+        }
+        elements
+    }
+
+    fn index_block(&mut self, block: &'a Block) {
+        match &block.kind {
+            BlockKind::Paragraph { id, .. } => {
+                self.blocks.insert(*id, block);
+            }
+            BlockKind::List { id, items, .. } => {
+                self.blocks.insert(*id, block);
+                self.items.extend(items.iter().map(|item| (item.id, item)));
+            }
+            BlockKind::Unknown { .. } => {}
+        }
+    }
+}
+
+fn rewrite_retired_elements(
+    parts: &mut Parts,
+    head: &Document,
+    fresh: &HashSet<Id>,
+) -> Result<(), RedactError> {
+    let overwritten = rewrite_retired_nodes(parts, head, fresh)?;
+    let elements = HeadElements::index(head);
+    for (id, node) in &mut parts.nodes {
+        if !overwritten.contains(id) {
+            rewrite_node_elements(node, &elements, fresh);
+        }
+    }
+    for (id, source) in &mut parts.sources {
+        if fresh.contains(id) {
+            *source = head.sources().get(id).cloned().unwrap_or(Source::Redacted);
+        }
+    }
+    drop_locators_of_redacted_sources(parts);
+    Ok(())
+}
+
+fn rewrite_retired_nodes(
+    parts: &mut Parts,
+    head: &Document,
+    fresh: &HashSet<Id>,
+) -> Result<HashSet<Id>, RedactError> {
+    let containers = layout_containers(parts);
+    let retired_nodes: Vec<Id> = parts
+        .nodes
+        .keys()
+        .filter(|id| fresh.contains(id) && **id != parts.root)
+        .copied()
+        .collect();
+    let mut overwritten = HashSet::new();
+    for id in retired_nodes {
+        let Some(node) = parts.nodes.get(&id) else {
+            continue;
+        };
+        let head_node = head.node(id);
+        if let Some(head_node) = head_node
+            && discriminant(&node.kind) == discriminant(&head_node.kind)
+        {
+            if is_content_node(&node.kind)
+                && let Some(node) = parts.nodes.get_mut(&id)
+            {
+                node.kind = head_node.kind.clone();
+                node.extra = head_node.extra.clone();
+                overwritten.insert(id);
+            }
+            continue;
+        }
+        if matches!(node.kind, NodeKind::Heading { .. }) {
+            if let Some(node) = parts.nodes.get_mut(&id) {
+                mark_heading(node);
+            }
+            continue;
+        }
+        let marker = marker_node(parts, id, &containers)?;
+        replace_with_marker(parts, id, marker);
+    }
+    Ok(overwritten)
+}
+
+fn is_content_node(kind: &NodeKind) -> bool {
+    matches!(
+        kind,
+        NodeKind::Heading { .. }
+            | NodeKind::Text { .. }
+            | NodeKind::Figure { .. }
+            | NodeKind::Facts { .. }
+            | NodeKind::Shape { .. }
+            | NodeKind::Path(_)
+    )
+}
+
+fn rewrite_node_elements(node: &mut Node, head: &HeadElements<'_>, fresh: &HashSet<Id>) {
+    match &mut node.kind {
+        NodeKind::Heading { content } => rewrite_citations(content, head, fresh),
+        NodeKind::Text { blocks } => {
+            for block in blocks {
+                rewrite_block(block, head, fresh);
+            }
+        }
+        NodeKind::Facts { entries } => {
+            for entry in entries {
+                rewrite_entry(entry, head, fresh);
+            }
+        }
+        NodeKind::Figure {
+            caption: Some(caption),
+            ..
+        } => rewrite_citations(caption, head, fresh),
+        _ => {}
+    }
+}
+
+fn rewrite_block(block: &mut Block, head: &HeadElements<'_>, fresh: &HashSet<Id>) {
+    match &mut block.kind {
+        BlockKind::Paragraph { id, content } => {
+            if !fresh.contains(id) {
+                rewrite_citations(content, head, fresh);
+                return;
+            }
+            match head
+                .blocks
+                .get(id)
+                .map(|head_block| (&head_block.kind, head_block))
+            {
+                Some((
+                    BlockKind::Paragraph {
+                        content: head_content,
+                        ..
+                    },
+                    head_block,
+                )) => {
+                    *content = head_content.clone();
+                    block.extra = head_block.extra.clone();
+                }
+                _ => {
+                    *content = vec![redaction_inline()];
+                    block.extra.clear();
+                }
+            }
+        }
+        BlockKind::List { id, ordered, items } => {
+            let list = *id;
+            if fresh.contains(&list) {
+                match head.blocks.get(&list) {
+                    Some(head_block) if matches!(head_block.kind, BlockKind::List { .. }) => {
+                        if let BlockKind::List {
+                            ordered: head_ordered,
+                            ..
+                        } = &head_block.kind
+                        {
+                            *ordered = *head_ordered;
+                        }
+                        block.extra = head_block.extra.clone();
+                    }
+                    _ => {
+                        *block = marker_paragraph(list);
+                        return;
+                    }
+                }
+            }
+            for item in items {
+                rewrite_item(item, head, fresh);
+            }
+        }
+        BlockKind::Unknown { .. } => {}
+    }
+}
+
+fn rewrite_item(item: &mut ListItem, head: &HeadElements<'_>, fresh: &HashSet<Id>) {
+    if !fresh.contains(&item.id) {
+        rewrite_citations(&mut item.content, head, fresh);
+        return;
+    }
+    match head.items.get(&item.id) {
+        Some(head_item) => {
+            item.content = head_item.content.clone();
+            item.extra = head_item.extra.clone();
+        }
+        None => {
+            item.content = vec![redaction_inline()];
+            item.extra.clear();
+        }
+    }
+}
+
+fn rewrite_entry(entry: &mut FactEntry, head: &HeadElements<'_>, fresh: &HashSet<Id>) {
+    if !fresh.contains(&entry.id) {
+        rewrite_citations(&mut entry.label, head, fresh);
+        rewrite_citations(&mut entry.value, head, fresh);
+        return;
+    }
+    match head.entries.get(&entry.id) {
+        Some(head_entry) => {
+            entry.label = head_entry.label.clone();
+            entry.value = head_entry.value.clone();
+            entry.extra = head_entry.extra.clone();
+        }
+        None => {
+            entry.label = vec![redaction_inline()];
+            entry.value = vec![redaction_inline()];
+            entry.extra.clear();
+        }
+    }
+}
+
+fn rewrite_citations(content: &mut [Inline], head: &HeadElements<'_>, fresh: &HashSet<Id>) {
+    for inline in content {
+        if let InlineKind::Citation { id, .. } = &inline.kind
+            && fresh.contains(id)
+        {
+            *inline = head
+                .citations
+                .get(id)
+                .map_or_else(redaction_inline, |head_citation| (*head_citation).clone());
+        }
+    }
+}

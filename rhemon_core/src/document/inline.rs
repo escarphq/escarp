@@ -33,6 +33,7 @@ pub enum InlineKind {
         sources: Vec<Id>,
         locator: Option<String>,
     },
+    Redaction,
     Unknown {
         inline_type: String,
     },
@@ -60,6 +61,7 @@ impl InlineKind {
         match self {
             Self::Text { .. } => "text",
             Self::Citation { .. } => "citation",
+            Self::Redaction => "redaction",
             Self::Unknown { inline_type } => inline_type,
         }
     }
@@ -101,7 +103,7 @@ impl Serialize for Inline {
                     map.serialize_entry("locator", locator)?;
                 }
             }
-            InlineKind::Unknown { .. } => {}
+            InlineKind::Redaction | InlineKind::Unknown { .. } => {}
         }
         serialize_fields(&mut map, &self.extra)?;
         map.end()
@@ -141,6 +143,7 @@ pub(super) fn parse_content(
 pub(super) fn has_visible_text(content: &[Inline]) -> bool {
     content.iter().any(|inline| match &inline.kind {
         InlineKind::Text { text, .. } => text.chars().any(|character| !character.is_whitespace()),
+        InlineKind::Redaction => true,
         _ => false,
     })
 }
@@ -160,6 +163,7 @@ fn parse_inline(
     let kind = match inline_type.as_str() {
         "text" => parse_text_run(&mut object)?,
         "citation" => parse_citation(&mut object, context)?,
+        "redaction" => parse_redaction(&object)?,
         _ => InlineKind::Unknown { inline_type },
     };
     Ok(Inline {
@@ -177,6 +181,13 @@ fn parse_text_run(object: &mut Object) -> Result<InlineKind, DocumentError> {
     let marks = object.optional_array("marks")?.unwrap_or_default();
     let marks = parse_marks(marks, object.location())?;
     Ok(InlineKind::Text { text, marks })
+}
+
+fn parse_redaction(object: &Object) -> Result<InlineKind, DocumentError> {
+    if object.has_fields() {
+        return Err(object.error("redaction inlines must not have other fields"));
+    }
+    Ok(InlineKind::Redaction)
 }
 
 fn parse_citation(object: &mut Object, context: &mut Context) -> Result<InlineKind, DocumentError> {

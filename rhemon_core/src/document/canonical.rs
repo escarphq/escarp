@@ -6,7 +6,7 @@ use serde::{Serialize, Serializer, ser::SerializeMap};
 use serde_json::{Map, Value};
 
 use super::{
-    DocumentError, DocumentKind, ErrorCode, Id, Node, Source,
+    DocumentError, DocumentKind, ErrorCode, Id, Node, NodeKind, Source,
     context::Context,
     diagnostics::{DeferredDiagnostic, ValidatedDocument, ValidationLevel},
     fields::{Object, serialize_fields},
@@ -26,7 +26,39 @@ pub struct Document {
     extra: Map<String, Value>,
 }
 
+pub(super) struct Parts {
+    pub(super) root: Id,
+    pub(super) nodes: BTreeMap<Id, Node>,
+    pub(super) sources: BTreeMap<Id, Source>,
+    pub(super) extra: Map<String, Value>,
+}
+
 impl Document {
+    pub(super) fn into_parts(self) -> Parts {
+        Parts {
+            root: self.root,
+            nodes: self.nodes,
+            sources: self.sources,
+            extra: self.extra,
+        }
+    }
+
+    pub(super) fn from_parts(parts: Parts) -> Self {
+        Self {
+            root: parts.root,
+            nodes: parts.nodes,
+            sources: parts.sources,
+            extra: parts.extra,
+        }
+    }
+
+    pub fn kind(&self) -> DocumentKind {
+        match self.node(self.root).map(|node| &node.kind) {
+            Some(NodeKind::Profile { .. }) => DocumentKind::Profile,
+            _ => DocumentKind::Article,
+        }
+    }
+
     pub fn from_slice(json: &[u8]) -> Result<Self, DocumentError> {
         let value = serde_json::from_slice(json).map_err(|_| {
             DocumentError::new(

@@ -61,6 +61,7 @@ pub enum NodeKind {
         fill: String,
     },
     Path(Path),
+    Redacted,
     Unknown {
         node_type: String,
         children: Option<Vec<Id>>,
@@ -112,6 +113,7 @@ impl NodeKind {
             Self::Facts { .. } => "facts",
             Self::Shape { .. } => "shape",
             Self::Path(_) => "path",
+            Self::Redacted => "redacted",
             Self::Unknown { node_type, .. } => node_type,
         }
     }
@@ -126,6 +128,7 @@ impl NodeKind {
                 | Self::Facts { .. }
                 | Self::Shape { .. }
                 | Self::Path(_)
+                | Self::Redacted
         )
     }
 
@@ -206,6 +209,7 @@ impl Serialize for Node {
                 map.serialize_entry("fill", fill)?;
             }
             NodeKind::Path(path) => path.serialize_into(&mut map)?,
+            NodeKind::Redacted => {}
             NodeKind::Unknown { children, .. } => {
                 if let Some(children) = children {
                     map.serialize_entry("children", children)?;
@@ -251,6 +255,7 @@ pub(super) fn parse_node(
         "facts" => parse_facts(&mut object, id, context)?,
         "shape" => parse_shape(&mut object)?,
         "path" => NodeKind::Path(parse_path(&mut object, id, context)?),
+        "redacted" => NodeKind::Redacted,
         _ => NodeKind::Unknown {
             children: parse_children(&mut object, id)?,
             node_type,
@@ -281,11 +286,36 @@ pub(super) fn parse_node(
         }
         None => BTreeMap::new(),
     };
+    if matches!(kind, NodeKind::Redacted) {
+        validate_redacted_marker(&object, &frames, id)?;
+    }
     Ok(Node {
         kind,
         frames,
         extra: object.into_fields(),
     })
+}
+
+fn validate_redacted_marker(
+    object: &Object,
+    frames: &BTreeMap<Breakpoint, Frame>,
+    id: Id,
+) -> Result<(), DocumentError> {
+    if object.has_fields() {
+        return Err(DocumentError::new(
+            ErrorCode::InvalidNode,
+            Some(id),
+            "redacted nodes must only have an id and frames",
+        ));
+    }
+    if frames.values().any(|frame| !frame.extra.is_empty()) {
+        return Err(DocumentError::new(
+            ErrorCode::InvalidFrame,
+            Some(id),
+            "frames of redacted nodes must not have other fields",
+        ));
+    }
+    Ok(())
 }
 
 fn parse_own_layouts(

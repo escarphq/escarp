@@ -1,0 +1,88 @@
+// SPDX-License-Identifier: AGPL-3.0-only
+
+use super::{
+    IdMapping,
+    apply::apply_edits,
+    plan::{ImpliedSources, RedactionTargets, analyze},
+    remap_ids,
+};
+use crate::document::{Document, DocumentError, ErrorCode, Id, ValidationLevel};
+
+#[derive(Debug, Clone, PartialEq, Eq, thiserror::Error)]
+pub enum RedactError {
+    #[error("the root node cannot be redacted")]
+    RootTargeted,
+    #[error("identifier {0} has no replacement")]
+    MissingReplacement(Id),
+    #[error("the heading of section {0} has no frame for a free layout")]
+    SectionHeadingWithoutFrame(Id),
+    #[error("node {0} has no frame for a free layout and cannot become a marker")]
+    UnplaceableTarget(Id),
+    #[error("identifier {0} is still in use after the redaction")]
+    RetiredIdRemains(Id),
+    #[error("the redacted document is invalid: {0}")]
+    Invalid(#[from] DocumentError),
+}
+
+pub fn redact(
+    document: &Document,
+    targets: &RedactionTargets,
+    mapping: &IdMapping,
+) -> Result<Document, RedactError> {
+    redact_at(
+        document,
+        targets,
+        mapping,
+        ValidationLevel::Publication,
+        ImpliedSources::Include,
+    )
+}
+
+pub fn redact_draft(
+    document: &Document,
+    targets: &RedactionTargets,
+    mapping: &IdMapping,
+) -> Result<Document, RedactError> {
+    redact_at(
+        document,
+        targets,
+        mapping,
+        ValidationLevel::Draft,
+        ImpliedSources::Skip,
+    )
+}
+
+fn redact_at(
+    document: &Document,
+    targets: &RedactionTargets,
+    mapping: &IdMapping,
+    level: ValidationLevel,
+    implied: ImpliedSources,
+) -> Result<Document, RedactError> {
+    let analysis = analyze(document, &targets.resolve(document), implied)?;
+    let mut parts = document.clone().into_parts();
+    apply_edits(&mut parts, &analysis.edits)?;
+    let edited = Document::from_parts(parts);
+    let kept = edited.positional_ids();
+    if let Some(&missing) = analysis
+        .retired
+        .iter()
+        .find(|&&id| kept.contains(&id) && mapping.get(id).is_none())
+    {
+        return Err(RedactError::MissingReplacement(missing));
+    }
+    let value = serde_json::to_value(edited).map_err(|_| {
+        DocumentError::new(
+            ErrorCode::InvalidDocument,
+            None,
+            "the redacted document cannot be serialized",
+        )
+    })?;
+    let remapped = remap_ids(&value, mapping);
+    let redacted = Document::from_value_with(remapped, document.kind(), level)?.document;
+    let remaining = redacted.positional_ids();
+    match analysis.retired.iter().find(|id| remaining.contains(id)) {
+        Some(&id) => Err(RedactError::RetiredIdRemains(id)),
+        None => Ok(redacted),
+    }
+}

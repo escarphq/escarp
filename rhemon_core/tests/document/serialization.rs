@@ -237,7 +237,7 @@ fn stores_csl_items_as_given() {
     let book = document.sources().values().next().unwrap();
 
     assert_eq!(
-        Value::Object(book.csl.clone()),
+        Value::Object(book.csl().unwrap().clone()),
         article()["sources"][BOOK]["csl"]
     );
 }

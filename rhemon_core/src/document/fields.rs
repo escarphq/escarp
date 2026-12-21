@@ -52,6 +52,10 @@ impl Object {
         self.fields.contains_key(key)
     }
 
+    pub(super) fn has_fields(&self) -> bool {
+        !self.fields.is_empty()
+    }
+
     pub(super) fn take(&mut self, key: &str) -> Option<Value> {
         self.fields.remove(key)
     }
