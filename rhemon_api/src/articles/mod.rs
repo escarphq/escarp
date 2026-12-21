@@ -9,6 +9,7 @@ mod limits;
 mod models;
 mod repository;
 mod responses;
+mod restores;
 mod search;
 mod service;
 mod translations;
@@ -38,8 +39,12 @@ pub use limits::{
 };
 pub use models::{
     ArticleCursor, ArticleCursorError, ArticleId, ArticleLookup, ArticlePage, ArticleRevision,
-    ArticleSummary, PageSize, PageSizeError, PublishedRevision, RandomArticle, RevisionAuthor,
-    RevisionId, RevisionMetadata, RevisionPage, TranslationSource,
+    ArticleSummary, PageSize, PageSizeError, PublishedRevision, RandomArticle, RestoredFrom,
+    RevisionAuthor, RevisionId, RevisionMetadata, RevisionPage, TranslationSource,
+};
+pub use restores::{
+    RESTORES_PER_ACCOUNT, RestoreLimitExceeded, RestoreRevisionError, check_restore_allowance,
+    check_restore_preconditions, restore_revision,
 };
 pub use search::{
     ArticleSearch, ArticleSearchError, ArticleSearchPage, ArticleSearchResult, ExcerptSegment,

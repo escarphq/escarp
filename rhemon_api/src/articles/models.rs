@@ -108,6 +108,13 @@ pub struct RevisionMetadata {
     pub author: RevisionAuthor,
     pub summary: String,
     pub created_at: String,
+    pub restored_from: Option<RestoredFrom>,
+}
+
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct RestoredFrom {
+    pub revision_id: RevisionId,
+    pub created_at: String,
 }
 
 #[derive(Debug, Clone, PartialEq)]

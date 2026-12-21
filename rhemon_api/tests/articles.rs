@@ -926,7 +926,8 @@ async fn serves_articles_with_cache_headers(pool: PgPool) {
                 "parent_id": null,
                 "author": { "id": author.as_uuid(), "username": "jane" },
                 "summary": "Create article",
-                "created_at": created_at
+                "created_at": created_at,
+                "restored_from": null
             },
             "translation_source": null,
             "document": canonical(&document("Rhemon", "First version."))
@@ -1091,7 +1092,8 @@ async fn serves_article_lists(pool: PgPool) {
                     "parent_id": null,
                     "author": { "id": author.as_uuid(), "username": "jane" },
                     "summary": "Create article",
-                    "created_at": created_at
+                    "created_at": created_at,
+                    "restored_from": null
                 }
             }],
             "next_cursor": next_cursor

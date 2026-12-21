@@ -12,7 +12,7 @@ use axum::{
         header::{CACHE_CONTROL, LOCATION},
     },
     response::{IntoResponse, Response},
-    routing::get,
+    routing::{get, post},
 };
 use rhemon_core::document::Document;
 use serde::{Deserialize, Deserializer, Serialize, de::DeserializeOwned};
@@ -22,14 +22,14 @@ use uuid::Uuid;
 use super::{
     ArticleCursor, ArticleId, ArticleLookup, ArticleRevision, ArticleSlug, PageSize, Publication,
     RandomArticle, RevisionId, RevisionSummary, addresses, check_publishing_allowance,
-    create_article,
+    check_restore_allowance, check_restore_preconditions, create_article,
     errors::{reject_document, reject_request_body},
     find_article, find_random_article, find_revision, language_address_history, languages,
     list_articles, list_revisions, publish_revision,
     responses::{
         ArticleListResponse, ArticleResponse, RandomArticleResponse, RevisionListResponse,
     },
-    search,
+    restore_revision, search,
     service::find_published_revision,
     translations,
 };
@@ -60,6 +60,10 @@ pub(crate) fn routes() -> Router<AppState> {
         .route(
             "/api/v1/articles/{article}/revisions/{revision}",
             get(get_article_revision),
+        )
+        .route(
+            "/api/v1/articles/{article}/revisions/{revision}/restore",
+            post(restore_article_revision),
         )
         .merge(addresses::routes())
         .merge(language_address_history::routes())
@@ -105,6 +109,14 @@ struct PublishRevisionRequest {
     #[serde(default)]
     summary: String,
     document: Value,
+}
+
+#[derive(Deserialize)]
+#[serde(deny_unknown_fields)]
+struct RestoreRevisionRequest {
+    base_revision_id: Uuid,
+    #[serde(default)]
+    summary: String,
 }
 
 fn deserialize_present<'de, D: Deserializer<'de>>(
@@ -346,6 +358,52 @@ async fn publish_article_revision(
         article_id = %published.article_id.as_uuid(),
         revision_id = %published.revision_id.as_uuid(),
         "article revision published"
+    );
+
+    respond_published(&state, published.article_id, published.revision_id).await
+}
+
+async fn restore_article_revision(
+    State(state): State<AppState>,
+    CsrfProtectedSession(session): CsrfProtectedSession,
+    path: Result<Path<(String, String)>, PathRejection>,
+    request: Request,
+) -> Result<Response, ApiError> {
+    let Path((article, revision)) = path.map_err(|_| ApiError::NotFound)?;
+    let article = ArticleLookup::parse(&article).ok_or(ApiError::NotFound)?;
+    let revision = Uuid::try_parse(&revision)
+        .map(RevisionId::from)
+        .map_err(|_| ApiError::NotFound)?;
+    check_restore_allowance(&state.db, session.user_id).await?;
+    check_publishing_allowance(
+        &state.db,
+        session.user_id,
+        Publication::Revision,
+        &state.articles.limits,
+    )
+    .await?;
+    let request: RestoreRevisionRequest =
+        read_write_request(request, &state, "base_revision_id and summary").await?;
+    let summary = parse_summary(&request.summary)?;
+    let base = RevisionId::from(request.base_revision_id);
+    check_restore_preconditions(&state.db, &article, revision, base).await?;
+
+    let _document_write = state.articles.begin_document_write()?;
+    let published = restore_revision(
+        &state.db,
+        &article,
+        revision,
+        base,
+        session.user_id,
+        &summary,
+        &state.articles.limits,
+    )
+    .await?;
+    tracing::info!(
+        article_id = %published.article_id.as_uuid(),
+        revision_id = %published.revision_id.as_uuid(),
+        restored_revision_id = %revision.as_uuid(),
+        "article revision restored"
     );
 
     respond_published(&state, published.article_id, published.revision_id).await

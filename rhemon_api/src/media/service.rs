@@ -560,16 +560,93 @@ pub(crate) async fn attach_revision_media(
     author: IdentityId,
     media: &[Uuid],
 ) -> Result<(), MediaReferenceError> {
-    let mut ids = media.to_vec();
-    ids.sort_unstable();
-    ids.dedup();
+    let ids = sorted_unique(media);
     if ids.is_empty() {
         return Ok(());
     }
     let candidates = repository::lock_publication_candidates(connection, &ids).await?;
+    attach_locked_media(
+        connection,
+        revision,
+        base_revision,
+        author,
+        &ids,
+        &candidates,
+    )
+    .await
+}
+
+#[derive(Debug, thiserror::Error)]
+pub(crate) enum RestoredMediaError {
+    #[error("the restored revision references media that has been removed")]
+    Removed(Vec<MediaId>),
+    #[error(transparent)]
+    Reference(#[from] MediaReferenceError),
+}
+
+impl From<sqlx::Error> for RestoredMediaError {
+    fn from(error: sqlx::Error) -> Self {
+        Self::Reference(MediaReferenceError::Database(error))
+    }
+}
+
+pub(crate) async fn attach_restored_revision_media(
+    connection: &mut PgConnection,
+    revision: Uuid,
+    restored_revision: Uuid,
+    author: IdentityId,
+    media: &[Uuid],
+) -> Result<(), RestoredMediaError> {
+    let ids = sorted_unique(media);
+    if ids.is_empty() {
+        return Ok(());
+    }
+    let candidates = repository::lock_publication_candidates(connection, &ids).await?;
+    let removed: Vec<MediaId> = candidates
+        .iter()
+        .filter(|candidate| MediaStatus::parse(&candidate.status) == Some(MediaStatus::Removed))
+        .map(|candidate| candidate.id)
+        .collect();
+    if !removed.is_empty() {
+        return Err(RestoredMediaError::Removed(removed));
+    }
+    attach_locked_media(
+        connection,
+        revision,
+        Some(restored_revision),
+        author,
+        &ids,
+        &candidates,
+    )
+    .await?;
+    Ok(())
+}
+
+pub(crate) async fn find_removed_revision_media(
+    connection: &mut PgConnection,
+    revision: Uuid,
+) -> Result<Vec<MediaId>, sqlx::Error> {
+    repository::find_removed_revision_media(connection, revision).await
+}
+
+fn sorted_unique(media: &[Uuid]) -> Vec<Uuid> {
+    let mut ids = media.to_vec();
+    ids.sort_unstable();
+    ids.dedup();
+    ids
+}
+
+async fn attach_locked_media(
+    connection: &mut PgConnection,
+    revision: Uuid,
+    base_revision: Option<Uuid>,
+    author: IdentityId,
+    ids: &[Uuid],
+    candidates: &[PublicationCandidate],
+) -> Result<(), MediaReferenceError> {
     let mut to_publish = Vec::new();
     let mut unresolved = Vec::new();
-    for id in &ids {
+    for id in ids {
         let candidate = candidates
             .iter()
             .find(|candidate| candidate.id.as_uuid() == *id);
@@ -595,7 +672,7 @@ pub(crate) async fn attach_revision_media(
         }
     }
     repository::publish_media(connection, &to_publish).await?;
-    repository::insert_revision_references(connection, revision, &ids).await?;
+    repository::insert_revision_references(connection, revision, ids).await?;
     Ok(())
 }
 

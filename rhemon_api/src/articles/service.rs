@@ -25,7 +25,7 @@ use crate::{
 #[error("stored revision {} is not a valid document: {}", .revision.as_uuid(), .code.as_str())]
 pub struct StoredDocumentError {
     revision: RevisionId,
-    code: ErrorCode,
+    pub(super) code: ErrorCode,
 }
 
 #[derive(Debug, thiserror::Error)]
@@ -248,6 +248,7 @@ pub(crate) async fn create_article_in_transaction(
             summary,
             document: &encoded,
             translation_source,
+            restored_from: None,
         },
     )
     .await?;
@@ -336,6 +337,7 @@ pub(crate) async fn publish_revision_in_transaction(
             summary,
             document: &encoded,
             translation_source: None,
+            restored_from: None,
         },
     )
     .await?;
@@ -357,7 +359,7 @@ pub(crate) async fn publish_revision_in_transaction(
     })
 }
 
-fn encoded_size(encoded: &str) -> u64 {
+pub(super) fn encoded_size(encoded: &str) -> u64 {
     u64::try_from(encoded.len()).unwrap_or(u64::MAX)
 }
 
@@ -568,7 +570,7 @@ pub(super) fn truncate_to_page<T>(items: &mut Vec<T>, page_size: PageSize) -> Op
     items.last()
 }
 
-fn parse_stored_document(
+pub(super) fn parse_stored_document(
     revision: RevisionId,
     stored: Value,
 ) -> Result<Document, StoredDocumentError> {

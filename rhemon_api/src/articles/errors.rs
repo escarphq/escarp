@@ -3,16 +3,17 @@
 use std::time::Duration;
 
 use axum::{extract::rejection::JsonRejection, http::StatusCode};
-use rhemon_core::document::DocumentError;
+use rhemon_core::document::{DocumentError, ErrorCode};
 use serde_json::json;
 
 use super::{
     CreateArticleError, FindArticleError, PublishRevisionError, PublishingAllowanceError,
-    PublishingLimitExceeded, limits::DocumentWritesBusy, translations::reject_taken_language,
+    PublishingLimitExceeded, RestoreRevisionError, RevisionId, StoredDocumentError,
+    limits::DocumentWritesBusy, translations::reject_taken_language,
 };
 use crate::{
     error::{ApiError, ErrorDetails},
-    media::{reject_unavailable_media, reject_unready_media, reject_unreleased_media},
+    media::{MediaId, reject_unavailable_media, reject_unready_media, reject_unreleased_media},
 };
 
 pub(crate) fn reject_request_body(rejection: &JsonRejection, expected: &str) -> ApiError {
@@ -102,18 +103,7 @@ impl From<PublishRevisionError> for ApiError {
     fn from(error: PublishRevisionError) -> Self {
         match error {
             PublishRevisionError::NotFound => Self::NotFound,
-            PublishRevisionError::Conflict { head } => {
-                let mut details = ErrorDetails::new();
-                details.insert(
-                    "head_revision_id".to_owned(),
-                    json!(head.as_uuid().to_string()),
-                );
-                Self::conflict_with_details(
-                    "revision_conflict",
-                    "the article has changed since the base revision",
-                    details,
-                )
-            }
+            PublishRevisionError::Conflict { head } => conflict_with_head(head),
             PublishRevisionError::InvalidTitle(error) => {
                 Self::invalid_request("invalid_title", error)
             }
@@ -123,6 +113,72 @@ impl From<PublishRevisionError> for ApiError {
             PublishRevisionError::MediaNotReady(id) => reject_unready_media(&error, id),
             PublishRevisionError::MediaNotReleased(id) => reject_unreleased_media(&error, id),
             error => Self::internal(error),
+        }
+    }
+}
+
+fn conflict_with_head(head: RevisionId) -> ApiError {
+    let mut details = ErrorDetails::new();
+    details.insert(
+        "head_revision_id".to_owned(),
+        json!(head.as_uuid().to_string()),
+    );
+    ApiError::conflict_with_details(
+        "revision_conflict",
+        "the article has changed since the base revision",
+        details,
+    )
+}
+
+fn reject_removed_media(error: &impl ToString, media: &[MediaId]) -> ApiError {
+    let mut details = ErrorDetails::new();
+    let media_ids: Vec<String> = media.iter().map(ToString::to_string).collect();
+    details.insert("media_ids".to_owned(), json!(media_ids));
+    ApiError::conflict_with_details("media_removed", error.to_string(), details)
+}
+
+fn reject_unreadable_stored_revision(error: &StoredDocumentError) -> ApiError {
+    tracing::warn!(%error, "stored revision cannot be read by this server version");
+    if error.code == ErrorCode::UnsupportedSchemaVersion {
+        return ApiError::conflict(
+            "unsupported_schema_version",
+            "the revision was saved with a newer document schema",
+        );
+    }
+    unreadable_stored_document()
+}
+
+fn unreadable_stored_document() -> ApiError {
+    ApiError::conflict(
+        "unsupported_document",
+        "the revision contains content that this server version cannot read",
+    )
+}
+
+impl From<RestoreRevisionError> for ApiError {
+    fn from(error: RestoreRevisionError) -> Self {
+        match error {
+            RestoreRevisionError::NotFound => Self::NotFound,
+            RestoreRevisionError::Conflict { head } => conflict_with_head(head),
+            RestoreRevisionError::RevisionIsCurrent => Self::conflict("revision_is_current", error),
+            RestoreRevisionError::InvalidTitle(_) => {
+                tracing::warn!("stored revision title is not accepted by this server version");
+                unreadable_stored_document()
+            }
+            RestoreRevisionError::StoredDocument(ref stored) => {
+                reject_unreadable_stored_revision(stored)
+            }
+            RestoreRevisionError::RestoreLimitExceeded(exceeded) => Self::LimitReached {
+                code: "restore_limit_reached",
+                message: error.to_string(),
+                retry_after: exceeded.retry_after,
+            },
+            RestoreRevisionError::LimitExceeded(exceeded) => exceeded.into(),
+            RestoreRevisionError::MediaRemoved(ref media) => reject_removed_media(&error, media),
+            RestoreRevisionError::UnavailableMedia(id) => reject_unavailable_media(&error, id),
+            RestoreRevisionError::MediaNotReady(id) => reject_unready_media(&error, id),
+            RestoreRevisionError::MediaNotReleased(id) => reject_unreleased_media(&error, id),
+            RestoreRevisionError::Database(error) => Self::internal(error),
         }
     }
 }

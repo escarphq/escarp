@@ -1,5 +1,7 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 
+use std::time::Duration;
+
 use rhemon_core::document::{CURRENT_SCHEMA_VERSION, Document};
 use serde_json::Value;
 use sqlx::{PgConnection, PgExecutor, PgPool};
@@ -7,7 +9,8 @@ use uuid::Uuid;
 
 use super::{
     ArticleCursor, ArticleId, ArticleLookup, ArticleSlug, ArticleSummary, ArticleTitle,
-    PublishingLimits, RandomArticle, RevisionAuthor, RevisionId, RevisionMetadata, RevisionSummary,
+    PublishingLimits, RandomArticle, RestoredFrom, RevisionAuthor, RevisionId, RevisionMetadata,
+    RevisionSummary,
 };
 use crate::{
     accounts::IdentityId,
@@ -24,6 +27,7 @@ pub(super) struct NewRevision<'a> {
     pub(super) summary: &'a RevisionSummary,
     pub(super) document: &'a str,
     pub(super) translation_source: Option<RevisionId>,
+    pub(super) restored_from: Option<RevisionId>,
 }
 
 #[derive(sqlx::FromRow)]
@@ -37,6 +41,12 @@ pub(super) struct PublishingUsage {
 }
 
 #[derive(sqlx::FromRow)]
+pub(super) struct RestoreUsage {
+    pub(super) count: i64,
+    pub(super) reset_seconds: Option<f64>,
+}
+
+#[derive(sqlx::FromRow)]
 pub(super) struct RevisionRow {
     id: RevisionId,
     parent_revision_id: Option<RevisionId>,
@@ -44,6 +54,8 @@ pub(super) struct RevisionRow {
     author_username: String,
     summary: String,
     created_at: String,
+    restored_from_revision_id: Option<RevisionId>,
+    restored_from_created_at: Option<String>,
 }
 
 impl From<RevisionRow> for RevisionMetadata {
@@ -57,6 +69,13 @@ impl From<RevisionRow> for RevisionMetadata {
             },
             summary: row.summary,
             created_at: row.created_at,
+            restored_from: row
+                .restored_from_revision_id
+                .zip(row.restored_from_created_at)
+                .map(|(revision_id, created_at)| RestoredFrom {
+                    revision_id,
+                    created_at,
+                }),
         }
     }
 }
@@ -153,8 +172,8 @@ pub(super) async fn insert_revision(
     sqlx::query(
         "INSERT INTO article_revisions
              (id, article_id, parent_revision_id, author_identity_id, summary, schema_version,
-              document, translation_source_revision_id)
-         VALUES ($1, $2, $3, $4, $5, $6, $7::jsonb, $8)",
+              document, translation_source_revision_id, restored_from_revision_id)
+         VALUES ($1, $2, $3, $4, $5, $6, $7::jsonb, $8, $9)",
     )
     .bind(revision.id)
     .bind(revision.article_id)
@@ -164,6 +183,7 @@ pub(super) async fn insert_revision(
     .bind(schema_version)
     .bind(revision.document)
     .bind(revision.translation_source)
+    .bind(revision.restored_from)
     .execute(connection)
     .await?;
     Ok(())
@@ -214,6 +234,75 @@ pub(super) async fn find_publishing_usage(
     .bind(limits.window.as_secs_f64())
     .bind(limits.stored_bytes_window.as_secs_f64())
     .fetch_one(connection)
+    .await
+}
+
+pub(super) async fn find_restore_usage(
+    connection: &mut PgConnection,
+    author: IdentityId,
+    window: Duration,
+) -> Result<RestoreUsage, sqlx::Error> {
+    sqlx::query_as(
+        "SELECT count(*) AS count,
+                $2 - extract(epoch FROM now() - min(created_at))::float8 AS reset_seconds
+         FROM article_revisions
+         WHERE author_identity_id = $1
+             AND restored_from_revision_id IS NOT NULL
+             AND created_at > now() - make_interval(secs => $2)",
+    )
+    .bind(author)
+    .bind(window.as_secs_f64())
+    .fetch_one(connection)
+    .await
+}
+
+pub(super) async fn find_restorable_document(
+    connection: &mut PgConnection,
+    lookup: &ArticleLookup,
+    revision: RevisionId,
+) -> Result<Option<Value>, sqlx::Error> {
+    let keys = LookupKeys::from(lookup);
+    sqlx::query_scalar(
+        "SELECT article_revisions.document
+         FROM articles
+         JOIN article_revisions
+             ON article_revisions.article_id = articles.id
+            AND article_revisions.id = $4
+         WHERE articles.id = COALESCE(
+             $1,
+             (SELECT article_id FROM article_addresses WHERE language = $2 AND slug = $3)
+         )",
+    )
+    .bind(keys.id)
+    .bind(keys.language)
+    .bind(keys.slug)
+    .bind(revision)
+    .fetch_optional(connection)
+    .await
+}
+
+pub(super) async fn find_restore_head(
+    connection: &mut PgConnection,
+    lookup: &ArticleLookup,
+    revision: RevisionId,
+) -> Result<Option<RevisionId>, sqlx::Error> {
+    let keys = LookupKeys::from(lookup);
+    sqlx::query_scalar(
+        "SELECT articles.head_revision_id
+         FROM articles
+         JOIN article_revisions
+             ON article_revisions.article_id = articles.id
+            AND article_revisions.id = $4
+         WHERE articles.id = COALESCE(
+             $1,
+             (SELECT article_id FROM article_addresses WHERE language = $2 AND slug = $3)
+         )",
+    )
+    .bind(keys.id)
+    .bind(keys.language)
+    .bind(keys.slug)
+    .bind(revision)
+    .fetch_optional(connection)
     .await
 }
 
@@ -327,13 +416,19 @@ macro_rules! article_list_query {
                     identities.username AS author_username,
                     article_revisions.summary,
                     to_char(article_revisions.created_at AT TIME ZONE 'UTC',
-                            'YYYY-MM-DD\"T\"HH24:MI:SS\"Z\"') AS created_at
+                            'YYYY-MM-DD\"T\"HH24:MI:SS\"Z\"') AS created_at,
+                    article_revisions.restored_from_revision_id,
+                    to_char(restored.created_at AT TIME ZONE 'UTC',
+                            'YYYY-MM-DD\"T\"HH24:MI:SS\"Z\"') AS restored_from_created_at
              FROM ",
             $articles,
             " JOIN article_revisions
                  ON article_revisions.article_id = articles.id
                 AND article_revisions.id = articles.head_revision_id
              JOIN identities ON identities.id = article_revisions.author_identity_id
+             LEFT JOIN article_revisions AS restored
+                 ON restored.article_id = article_revisions.article_id
+                AND restored.id = article_revisions.restored_from_revision_id
              WHERE (articles.updated_at, articles.id) < (
                  COALESCE('epoch'::timestamptz + $1 * interval '1 microsecond', 'infinity'),
                  $2
@@ -454,12 +549,18 @@ pub(super) async fn find_article_revision(
                 article_revisions.summary,
                 to_char(article_revisions.created_at AT TIME ZONE 'UTC',
                         'YYYY-MM-DD\"T\"HH24:MI:SS\"Z\"') AS created_at,
+                article_revisions.restored_from_revision_id,
+                to_char(restored.created_at AT TIME ZONE 'UTC',
+                        'YYYY-MM-DD\"T\"HH24:MI:SS\"Z\"') AS restored_from_created_at,
                 article_revisions.document_bytes
          FROM articles
          JOIN article_revisions
              ON article_revisions.article_id = articles.id
             AND article_revisions.id = COALESCE($4, articles.head_revision_id)
          JOIN identities ON identities.id = article_revisions.author_identity_id
+         LEFT JOIN article_revisions AS restored
+             ON restored.article_id = article_revisions.article_id
+            AND restored.id = article_revisions.restored_from_revision_id
          WHERE articles.id = COALESCE(
              $1,
              (SELECT article_id FROM article_addresses WHERE language = $2 AND slug = $3)
@@ -510,9 +611,15 @@ pub(super) async fn list_revisions(
                 identities.username AS author_username,
                 article_revisions.summary,
                 to_char(article_revisions.created_at AT TIME ZONE 'UTC',
-                        'YYYY-MM-DD\"T\"HH24:MI:SS\"Z\"') AS created_at
+                        'YYYY-MM-DD\"T\"HH24:MI:SS\"Z\"') AS created_at,
+                article_revisions.restored_from_revision_id,
+                to_char(restored.created_at AT TIME ZONE 'UTC',
+                        'YYYY-MM-DD\"T\"HH24:MI:SS\"Z\"') AS restored_from_created_at
          FROM article_revisions
          JOIN identities ON identities.id = article_revisions.author_identity_id
+         LEFT JOIN article_revisions AS restored
+             ON restored.article_id = article_revisions.article_id
+            AND restored.id = article_revisions.restored_from_revision_id
          WHERE article_revisions.article_id = $1 AND article_revisions.id < $2
          ORDER BY article_revisions.id DESC
          LIMIT $3",

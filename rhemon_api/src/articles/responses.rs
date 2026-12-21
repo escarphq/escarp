@@ -5,7 +5,7 @@ use serde::Serialize;
 
 use super::{
     ArticleCursor, ArticleId, ArticlePage, ArticleRevision, ArticleSummary, RandomArticle,
-    RevisionId, RevisionMetadata, RevisionPage, TranslationSource,
+    RestoredFrom, RevisionId, RevisionMetadata, RevisionPage, TranslationSource,
 };
 use crate::{accounts::IdentityId, content_language::ContentLanguage};
 
@@ -22,6 +22,22 @@ struct RevisionResponse<'a> {
     author: AuthorResponse<'a>,
     summary: &'a str,
     created_at: &'a str,
+    restored_from: Option<RestoredFromResponse<'a>>,
+}
+
+#[derive(Serialize)]
+struct RestoredFromResponse<'a> {
+    revision_id: RevisionId,
+    created_at: &'a str,
+}
+
+impl<'a> From<&'a RestoredFrom> for RestoredFromResponse<'a> {
+    fn from(restored: &'a RestoredFrom) -> Self {
+        Self {
+            revision_id: restored.revision_id,
+            created_at: &restored.created_at,
+        }
+    }
 }
 
 impl<'a> From<&'a RevisionMetadata> for RevisionResponse<'a> {
@@ -35,6 +51,10 @@ impl<'a> From<&'a RevisionMetadata> for RevisionResponse<'a> {
             },
             summary: &revision.summary,
             created_at: &revision.created_at,
+            restored_from: revision
+                .restored_from
+                .as_ref()
+                .map(RestoredFromResponse::from),
         }
     }
 }

@@ -1396,6 +1396,98 @@ paths:
           $ref: "#/components/responses/NotModified"
         "404":
           $ref: "#/components/responses/NotFound"
+  /api/v1/articles/{article}/revisions/{revision}/restore:
+    post:
+      operationId: restoreArticleRevision
+      summary: Restore a revision
+      description: >
+        Publishes a new revision with the document of an earlier revision of
+        the same article, on top of `base_revision_id`, which must be the
+        current revision of the article. History is never rewritten: the new
+        revision records the restored revision in `restored_from`. If the
+        restored revision itself restores another one, `restored_from` points
+        to the revision named in the request. The language, address and
+        translations of the article stay unchanged. Any signed-in account may
+        restore; an account may restore at most 10 revisions within 24 hours,
+        and the normal publishing limits apply as well. The response has the
+        same shape as a published revision.
+
+        Media that the restored revision references and that was removed since
+        blocks the restoration with `media_removed`; nothing is published.
+        Other media of the restored revision stays usable.
+      tags: [articles]
+      security:
+        - sessionCookie: []
+          csrfToken: []
+      parameters:
+        - $ref: "#/components/parameters/Article"
+        - name: revision
+          in: path
+          required: true
+          description: The revision to restore.
+          schema:
+            type: string
+            format: uuid
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              additionalProperties: false
+              required: [base_revision_id]
+              properties:
+                base_revision_id:
+                  type: string
+                  format: uuid
+                summary:
+                  $ref: "#/components/schemas/RevisionSummary"
+      responses:
+        "201":
+          $ref: "#/components/responses/ArticlePublished"
+        "400":
+          description: >
+            Invalid input. Codes: `invalid_request_body`, `invalid_summary`.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+        "401":
+          $ref: "#/components/responses/Unauthenticated"
+        "403":
+          $ref: "#/components/responses/CsrfTokenInvalid"
+        "404":
+          $ref: "#/components/responses/NotFound"
+        "409":
+          description: >
+            The base revision is not the current revision
+            (`revision_conflict`, with the current revision in
+            `details.head_revision_id`), the restored revision is already the
+            current revision (`revision_is_current`), the restored revision
+            references removed media (`media_removed`, with all of it in
+            `details.media_ids`), or this server version cannot read or accept
+            the stored revision (`unsupported_schema_version`,
+            `unsupported_document`).
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+        "413":
+          $ref: "#/components/responses/PayloadTooLarge"
+        "429":
+          description: >
+            The account has restored 10 revisions within the last 24 hours
+            (`restore_limit_reached`), or has reached its limit of revisions or
+            its quota of stored revision bytes (`rate_limited`).
+          headers:
+            Retry-After:
+              $ref: "#/components/headers/RetryAfter"
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+        "503":
+          $ref: "#/components/responses/DocumentWritesBusy"
   /api/v1/articles/{article}/language:
     put:
       operationId: changeArticleLanguage
@@ -4165,7 +4257,7 @@ components:
           format: date-time
     Revision:
       type: object
-      required: [id, parent_id, author, summary, created_at]
+      required: [id, parent_id, author, summary, created_at, restored_from]
       properties:
         id:
           type: string
@@ -4188,6 +4280,20 @@ components:
         created_at:
           type: string
           format: date-time
+        restored_from:
+          type: [object, "null"]
+          description: >
+            The revision whose document this revision restored, or `null` for
+            an ordinary revision.
+          required: [revision_id, created_at]
+          properties:
+            revision_id:
+              type: string
+              format: uuid
+            created_at:
+              type: string
+              format: date-time
+              description: The creation time of the restored revision.
     Document:
       type: object
       description: >
