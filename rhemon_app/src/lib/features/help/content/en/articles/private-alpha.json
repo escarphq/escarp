@@ -14,8 +14,8 @@
 					"01a299d3-8df2-7548-b90c-1dc1a606367a",
 					"01a299d3-8df2-7548-b90c-1dc7fe29d0f7",
 					"01a299d3-8df2-7548-b90c-1dd36168e24d",
-					"01a299d3-8df2-7548-b90c-1de0b64f87f1",
-					"01a299d3-8df2-7548-b90c-1dea33823820"
+					"01a299d3-8df2-7548-b90c-1de39da782b6",
+					"01a299d3-8df2-7548-b90c-1decec7e93e2"
 				],
 				"type": "article"
 			},
@@ -417,11 +417,38 @@
 							{
 								"content": [
 									{
-										"text": "Reporting unlawful content on the Report content page.",
+										"text": "Discussing an article with comments and replies.",
 										"type": "text"
 									}
 								],
 								"id": "01a299d3-8df2-7548-b90c-1ddfd18ab599"
+							},
+							{
+								"content": [
+									{
+										"text": "Watching articles, and notifications about changes, comments and replies.",
+										"type": "text"
+									}
+								],
+								"id": "01a299d3-8df2-7548-b90c-1de0b64f87f1"
+							},
+							{
+								"content": [
+									{
+										"text": "Downloading the data stored with your account, in the settings under Account.",
+										"type": "text"
+									}
+								],
+								"id": "01a299d3-8df2-7548-b90c-1de14e201c1b"
+							},
+							{
+								"content": [
+									{
+										"text": "Reporting unlawful content on the Report content page.",
+										"type": "text"
+									}
+								],
+								"id": "01a299d3-8df2-7548-b90c-1de29d1b01f9"
 							}
 						],
 						"ordered": false,
@@ -430,14 +457,14 @@
 				],
 				"type": "text"
 			},
-			"01a299d3-8df2-7548-b90c-1de0b64f87f1": {
+			"01a299d3-8df2-7548-b90c-1de39da782b6": {
 				"children": [
-					"01a299d3-8df2-7548-b90c-1de14e201c1b",
-					"01a299d3-8df2-7548-b90c-1de29d1b01f9"
+					"01a299d3-8df2-7548-b90c-1de44ef828c9",
+					"01a299d3-8df2-7548-b90c-1de5147756c0"
 				],
 				"type": "section"
 			},
-			"01a299d3-8df2-7548-b90c-1de14e201c1b": {
+			"01a299d3-8df2-7548-b90c-1de44ef828c9": {
 				"content": [
 					{
 						"text": "What is not available yet",
@@ -446,10 +473,10 @@
 				],
 				"type": "heading"
 			},
-			"01a299d3-8df2-7548-b90c-1de29d1b01f9": {
+			"01a299d3-8df2-7548-b90c-1de5147756c0": {
 				"blocks": [
 					{
-						"id": "01a299d3-8df2-7548-b90c-1de39da782b6",
+						"id": "01a299d3-8df2-7548-b90c-1de6df093e2b",
 						"items": [
 							{
 								"content": [
@@ -458,34 +485,25 @@
 										"type": "text"
 									}
 								],
-								"id": "01a299d3-8df2-7548-b90c-1de44ef828c9"
-							},
-							{
-								"content": [
-									{
-										"text": "Discussions about articles.",
-										"type": "text"
-									}
-								],
-								"id": "01a299d3-8df2-7548-b90c-1de5147756c0"
-							},
-							{
-								"content": [
-									{
-										"text": "Deleting your account, exporting your data and changing your email address.",
-										"type": "text"
-									}
-								],
-								"id": "01a299d3-8df2-7548-b90c-1de6df093e2b"
-							},
-							{
-								"content": [
-									{
-										"text": "Notifications, a watchlist and direct messages.",
-										"type": "text"
-									}
-								],
 								"id": "01a299d3-8df2-7548-b90c-1de7348fa16d"
+							},
+							{
+								"content": [
+									{
+										"text": "Deleting your account and changing your email address.",
+										"type": "text"
+									}
+								],
+								"id": "01a299d3-8df2-7548-b90c-1de83701446f"
+							},
+							{
+								"content": [
+									{
+										"text": "Notifications by email and direct messages.",
+										"type": "text"
+									}
+								],
+								"id": "01a299d3-8df2-7548-b90c-1de919310856"
 							},
 							{
 								"content": [
@@ -494,7 +512,7 @@
 										"type": "text"
 									}
 								],
-								"id": "01a299d3-8df2-7548-b90c-1de83701446f"
+								"id": "01a299d3-8df2-7548-b90c-1dea33823820"
 							}
 						],
 						"ordered": false,
@@ -507,20 +525,20 @@
 								"type": "text"
 							}
 						],
-						"id": "01a299d3-8df2-7548-b90c-1de919310856",
+						"id": "01a299d3-8df2-7548-b90c-1deb5003fe6f",
 						"type": "paragraph"
 					}
 				],
 				"type": "text"
 			},
-			"01a299d3-8df2-7548-b90c-1dea33823820": {
+			"01a299d3-8df2-7548-b90c-1decec7e93e2": {
 				"children": [
-					"01a299d3-8df2-7548-b90c-1deb5003fe6f",
-					"01a299d3-8df2-7548-b90c-1decec7e93e2"
+					"01a299d3-8df2-7548-b90c-1ded41f1e2a5",
+					"01a299d3-8df2-7548-b90c-1dee0f77c64c"
 				],
 				"type": "section"
 			},
-			"01a299d3-8df2-7548-b90c-1deb5003fe6f": {
+			"01a299d3-8df2-7548-b90c-1ded41f1e2a5": {
 				"content": [
 					{
 						"text": "Access and dates",
@@ -529,7 +547,7 @@
 				],
 				"type": "heading"
 			},
-			"01a299d3-8df2-7548-b90c-1decec7e93e2": {
+			"01a299d3-8df2-7548-b90c-1dee0f77c64c": {
 				"blocks": [
 					{
 						"content": [
@@ -538,7 +556,7 @@
 								"type": "text"
 							}
 						],
-						"id": "01a299d3-8df2-7548-b90c-1ded41f1e2a5",
+						"id": "01a299d3-8df2-7548-b90c-1def0b5c6caa",
 						"type": "paragraph"
 					}
 				],

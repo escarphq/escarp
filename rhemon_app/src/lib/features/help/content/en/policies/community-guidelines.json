@@ -242,7 +242,7 @@
 					{
 						"content": [
 							{
-								"text": "Every article can have a discussion with comments and replies. So far this works only through the programming interface; the pages for it are being built. Until they exist, the edit summary is the only place in the web application to explain an edit to other authors. It is short, public and cannot be changed later, so write it calmly.",
+								"text": "Every article has a discussion with comments and replies. Everyone can read it, and signed-in accounts can write there. Use it for questions, for larger changes and when you disagree. The edit summary explains a single edit. It is short, public and cannot be changed later, so write it calmly.",
 								"type": "text"
 							}
 						],

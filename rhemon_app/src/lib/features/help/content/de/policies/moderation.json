@@ -136,7 +136,7 @@
 					{
 						"content": [
 							{
-								"text": "Meldungen, endgültige Entfernungen und das Audit-Protokoll werden in Rhemon Console bearbeitet, dem Moderationsbereich der Webanwendung. Er zeigt nur die Bereiche, für die ein Konto Berechtigungen hat. Alles andere geht bisher nur über die Programmierschnittstelle.",
+								"text": "Meldungen, Konten und Rollen, der Schutz von Artikeln, endgültige Entfernungen und das Audit-Protokoll werden in Rhemon Console bearbeitet, dem Moderationsbereich der Webanwendung. Er zeigt nur die Bereiche, für die ein Konto Berechtigungen hat. Kommentare werden in der Diskussion des Artikels entfernt.",
 								"type": "text"
 							}
 						],
@@ -720,7 +720,7 @@
 					{
 						"content": [
 							{
-								"text": "Beides lässt sich bisher nur über die Programmierschnittstelle nutzen. Die Webanwendung kennzeichnet eingeschränkte Konten und geschützte Artikel noch nicht. Sie nennt eine Einschränkung mit ihrem Grund oder einen Schutz nur dann, wenn du Änderungen rückgängig machen willst.",
+								"text": "Ist dein Konto eingeschränkt, zeigt dir die Webanwendung einen Hinweis mit dem Grund, dem Enddatum, falls es eines gibt, und dem, was du weiterhin tun kannst. Andere sehen diesen Hinweis nicht. Ein geschützter Artikel zeigt allen den Grund und das Enddatum.",
 								"type": "text"
 							}
 						],
@@ -849,7 +849,7 @@
 					{
 						"content": [
 							{
-								"text": "Ein gelöschter oder entfernter Kommentar zeigt weder seinen Text noch, wer ihn geschrieben hat. Sein Platz bleibt nur erhalten, solange er sichtbare Antworten hat. Deine eigenen Kommentare kannst du selbst löschen; das lässt sich nicht rückgängig machen. Die Webanwendung zeigt Diskussionen noch nicht an.",
+								"text": "Ein gelöschter oder entfernter Kommentar zeigt weder seinen Text noch, wer ihn geschrieben hat. Sein Platz bleibt nur erhalten, solange er sichtbare Antworten hat. Deine eigenen Kommentare kannst du selbst löschen; das lässt sich nicht rückgängig machen.",
 								"type": "text"
 							}
 						],
@@ -1041,7 +1041,7 @@
 										]
 									},
 									{
-										"text": " Rhemon benachrichtigt weder Autorinnen und Autoren noch Meldende von selbst über Moderation.",
+										"text": " Abgesehen vom Hinweis auf eine Einschränkung informiert Rhemon weder Autorinnen und Autoren noch Meldende von selbst über Moderation.",
 										"type": "text"
 									}
 								],

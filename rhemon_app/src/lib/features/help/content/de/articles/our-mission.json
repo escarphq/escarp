@@ -316,7 +316,7 @@
 										]
 									},
 									{
-										"text": " Du sollst deine Inhalte mitnehmen können. Artikel lassen sich heute über eine öffentliche Schnittstelle lesen, aber es gibt noch keinen bequemen Export deiner eigenen Daten oder einer ganzen Installation.",
+										"text": " Du sollst deine Inhalte mitnehmen können. Heute lassen sich Artikel über eine öffentliche Schnittstelle lesen, und die Daten deines eigenen Kontos kannst du in den Einstellungen herunterladen. Einen Export einer ganzen Installation gibt es noch nicht.",
 										"type": "text"
 									}
 								],
@@ -352,7 +352,7 @@
 										]
 									},
 									{
-										"text": " Alle können letzte Änderungen sehen und Versionen vergleichen. Seiten für Diskussionen über Artikel entstehen gerade.",
+										"text": " Alle können letzte Änderungen sehen, Versionen vergleichen und die Diskussion zu einem Artikel lesen. Gleichzeitig an einem Artikel zu schreiben ist noch nicht möglich.",
 										"type": "text"
 									}
 								],

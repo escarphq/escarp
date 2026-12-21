@@ -136,7 +136,7 @@
 					{
 						"content": [
 							{
-								"text": "Reports, permanent removals and the audit log are handled in Rhemon Console, the moderation area of the web application. It only shows the areas an account has permissions for. Everything else still works only through the programming interface.",
+								"text": "Reports, accounts and roles, article protection, permanent removals and the audit log are handled in Rhemon Console, the moderation area of the web application. It only shows the areas an account has permissions for. Comments are removed in the discussion of the article.",
 								"type": "text"
 							}
 						],
@@ -720,7 +720,7 @@
 					{
 						"content": [
 							{
-								"text": "So far, both can only be used through the programming interface. The web application does not mark restricted accounts or protected articles yet. It names a restriction with its reason, or a protection, only when you try to undo changes.",
+								"text": "If your account is restricted, the web application shows you a notice with the reason, the end date if there is one, and what you can still do. Other people do not see this notice. A protected article shows the reason and the end date to everyone.",
 								"type": "text"
 							}
 						],
@@ -849,7 +849,7 @@
 					{
 						"content": [
 							{
-								"text": "A deleted or removed comment shows neither its text nor its author. It only keeps its place while it has visible replies. You can delete your own comments yourself; that cannot be undone. Discussions are not shown in the web application yet.",
+								"text": "A deleted or removed comment shows neither its text nor its author. It only keeps its place while it has visible replies. You can delete your own comments yourself; that cannot be undone.",
 								"type": "text"
 							}
 						],
@@ -1041,7 +1041,7 @@
 										]
 									},
 									{
-										"text": " Rhemon does not notify authors or reporters about moderation by itself.",
+										"text": " Apart from the notice about a restriction, Rhemon does not tell authors or reporters about moderation by itself.",
 										"type": "text"
 									}
 								],

@@ -242,7 +242,7 @@
 					{
 						"content": [
 							{
-								"text": "Zu jedem Artikel kann es eine Diskussion mit Kommentaren und Antworten geben. Bisher geht das nur über die Programmierschnittstelle; die Seiten dafür entstehen gerade. Bis es sie gibt, ist die Zusammenfassung der einzige Ort in der Webanwendung, an dem du anderen eine Änderung erklären kannst. Sie ist kurz, öffentlich und später nicht mehr änderbar, also schreib sie mit Ruhe.",
+								"text": "Zu jedem Artikel gibt es eine Diskussion mit Kommentaren und Antworten. Alle können sie lesen, und angemeldete Konten können dort schreiben. Nutze sie für Fragen, für größere Änderungen und wenn ihr euch uneinig seid. Die Zusammenfassung erklärt eine einzelne Änderung. Sie ist kurz, öffentlich und später nicht mehr änderbar, also schreib sie mit Ruhe.",
 								"type": "text"
 							}
 						],

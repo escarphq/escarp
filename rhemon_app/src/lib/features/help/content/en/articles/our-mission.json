@@ -316,7 +316,7 @@
 										]
 									},
 									{
-										"text": " You should be able to take your content with you. Articles can be read through a public interface today, but there is no convenient export of your own data or of a whole installation.",
+										"text": " You should be able to take your content with you. Today, articles can be read through a public interface, and you can download the data of your own account in the settings. There is no export of a whole installation yet.",
 										"type": "text"
 									}
 								],
@@ -352,7 +352,7 @@
 										]
 									},
 									{
-										"text": " Everyone can see recent changes and compare versions. Pages for discussions about articles are being built.",
+										"text": " Everyone can see recent changes, compare versions and read the discussion of an article. Writing at the same time in one article is not possible yet.",
 										"type": "text"
 									}
 								],
