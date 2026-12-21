@@ -527,12 +527,24 @@ pub(super) async fn list_replies(
     .await
 }
 
+#[derive(sqlx::FromRow)]
+pub(super) struct StoredBodyRow {
+    pub(super) article_id: ArticleId,
+    pub(super) author_identity_id: IdentityId,
+    pub(super) body: Option<Json<CommentBody>>,
+    pub(super) is_deleted: bool,
+}
+
 pub(super) async fn find_stored_body(
     executor: impl PgExecutor<'_>,
     id: CommentId,
-) -> Result<Option<(ArticleId, Option<Json<CommentBody>>)>, sqlx::Error> {
-    sqlx::query_as("SELECT article_id, body FROM article_comments WHERE id = $1")
-        .bind(id)
-        .fetch_optional(executor)
-        .await
+) -> Result<Option<StoredBodyRow>, sqlx::Error> {
+    sqlx::query_as(
+        "SELECT article_id, author_identity_id, body, deletion IS NOT NULL AS is_deleted
+         FROM article_comments
+         WHERE id = $1",
+    )
+    .bind(id)
+    .fetch_optional(executor)
+    .await
 }

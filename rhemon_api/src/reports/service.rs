@@ -1,21 +1,23 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 
 use serde_json::json;
-use sqlx::PgPool;
+use sqlx::{PgConnection, PgPool};
 use uuid::Uuid;
 
 use super::{
     crypto::{ReportEncryptionKey, SealError},
     models::{
-        AffectedIds, CaseDetail, CaseFileView, CasePage, CaseStatus, CaseView, Decision, EventKind,
-        EventView, Urgency,
+        AffectedIds, CaseDetail, CaseFileView, CaseFilter, CasePage, CaseStatus, CaseView,
+        Decision, EventKind, EventView, ReportTarget, ReportTargetType, ReportedComment, Urgency,
     },
     repository::{self, CaseChange, LockedCase, NewEvent, SealedCaseFile, Stamp},
     validation::{MAX_NOTE_CHARACTERS, ReportField, ReportSubmission, parse_affected, parse_text},
 };
 use crate::{
-    accounts::{IdentityId, Username, find_verified_user_by_username},
+    accounts::{IdentityId, Username, find_active_identity, find_verified_user_by_username},
+    articles::{ArticleId, article_exists, find_comment_text, find_subject_of_revision},
     audit::{AuditEvent, record_audit_event},
+    media::{FindMediaError, MediaId, find_visible_media},
     pagination::PageSize,
     permissions::{Permission, RoleError, authorize, authorize_in_transaction},
 };
@@ -24,6 +26,7 @@ const AUDIT_TARGET: &str = "report_case";
 const FIELD_TARGET_URL: &str = "target_url";
 const FIELD_DESCRIPTION: &str = "description";
 const FIELD_CONTACT_EMAIL: &str = "contact_email";
+const FIELD_REPORTED_COMMENT: &str = "reported_comment";
 const REPORT_PERMISSION: [Permission; 1] = [Permission::ReportsManage];
 
 #[derive(Debug, thiserror::Error)]
@@ -46,6 +49,8 @@ pub(crate) enum ReportError {
     Permission(#[from] RoleError),
     #[error("failed to protect case data")]
     Seal(#[from] SealError),
+    #[error("the stored copy of the reported comment is malformed")]
+    MalformedComment(#[source] serde_json::Error),
     #[error(transparent)]
     Database(#[from] sqlx::Error),
 }
@@ -76,20 +81,27 @@ pub(crate) async fn submit_report(
 ) -> Result<String, ReportError> {
     let key = key.ok_or(ReportError::Unavailable)?;
     let case_id = Uuid::now_v7();
+    let mut transaction = db.begin().await?;
+    let reported_comment = match submission.target {
+        Some(target) => find_public_target(&mut transaction, target).await?,
+        None => None,
+    };
     let file = SealedCaseFile {
         target_url: key.seal(case_id, FIELD_TARGET_URL, &submission.target_url)?,
         description: key.seal(case_id, FIELD_DESCRIPTION, &submission.description)?,
         contact_email: key.seal(case_id, FIELD_CONTACT_EMAIL, &submission.contact_email)?,
+        reported_comment: reported_comment
+            .map(|comment| key.seal(case_id, FIELD_REPORTED_COMMENT, &json!(comment).to_string()))
+            .transpose()?,
     };
-
-    let mut transaction = db.begin().await?;
     let (year, number) = repository::next_case_number(&mut transaction).await?;
     let case_reference = format!("{year}-{number:06}");
     repository::insert_case(
         &mut transaction,
         case_id,
         &case_reference,
-        submission.category.as_str(),
+        submission.category,
+        submission.target,
     )
     .await?;
     repository::insert_case_file(&mut transaction, case_id, &file).await?;
@@ -112,17 +124,55 @@ pub(crate) async fn submit_report(
     Ok(case_reference)
 }
 
+async fn find_public_target(
+    connection: &mut PgConnection,
+    target: ReportTarget,
+) -> Result<Option<ReportedComment>, ReportError> {
+    let mut reported_comment = None;
+    let is_public = match target.target_type {
+        ReportTargetType::Article => article_exists(connection, ArticleId::from(target.id)).await?,
+        ReportTargetType::Revision => find_subject_of_revision(connection, target.id)
+            .await?
+            .is_some(),
+        ReportTargetType::Account => find_active_identity(connection, target.id).await?.is_some(),
+        ReportTargetType::Media => {
+            match find_visible_media(connection, MediaId::from(target.id), None).await {
+                Ok(_) => true,
+                Err(FindMediaError::NotFound | FindMediaError::Removed) => false,
+                Err(FindMediaError::Database(error)) => return Err(error.into()),
+            }
+        }
+        ReportTargetType::Comment => {
+            reported_comment = find_comment_text(connection, target.id)
+                .await?
+                .filter(|comment| !comment.is_deleted)
+                .and_then(|comment| {
+                    Some(ReportedComment {
+                        article_id: comment.article_id.as_uuid(),
+                        author_id: comment.author_id.as_uuid(),
+                        text: comment.text?,
+                    })
+                });
+            reported_comment.is_some()
+        }
+    };
+    if !is_public {
+        return Err(ReportError::InvalidReport(ReportField::Target));
+    }
+    Ok(reported_comment)
+}
+
 pub(crate) async fn list_cases(
     db: &PgPool,
     actor: IdentityId,
-    status: Option<&str>,
+    filter: &CaseFilter,
     before: Option<Uuid>,
     page_size: PageSize,
 ) -> Result<CasePage, ReportError> {
     authorize(db, actor, &REPORT_PERMISSION).await?;
     let limit = usize::from(page_size.get());
     let mut cases =
-        repository::list_cases(db, status, before, i64::from(page_size.get()) + 1).await?;
+        repository::list_cases(db, filter, before, i64::from(page_size.get()) + 1).await?;
     let has_more = cases.len() > limit;
     cases.truncate(limit);
     let next_cursor = cases.last().filter(|_| has_more).map(|case| case.id);
@@ -181,10 +231,19 @@ fn open_case_file(
     case_id: Uuid,
     file: &SealedCaseFile,
 ) -> Result<CaseFileView, ReportError> {
+    let reported_comment = file
+        .reported_comment
+        .as_deref()
+        .map(|sealed| {
+            let copy = key.open(case_id, FIELD_REPORTED_COMMENT, sealed)?;
+            serde_json::from_str(&copy).map_err(ReportError::MalformedComment)
+        })
+        .transpose()?;
     Ok(CaseFileView {
         target_url: key.open(case_id, FIELD_TARGET_URL, &file.target_url)?,
         description: key.open(case_id, FIELD_DESCRIPTION, &file.description)?,
         contact_email: key.open(case_id, FIELD_CONTACT_EMAIL, &file.contact_email)?,
+        reported_comment,
     })
 }
 
@@ -276,7 +335,7 @@ pub(crate) async fn add_event(
 }
 
 async fn find_assignee(
-    transaction: &mut sqlx::PgConnection,
+    transaction: &mut PgConnection,
     username: &Username,
 ) -> Result<Uuid, ReportError> {
     let assignee = find_verified_user_by_username(&mut *transaction, username)

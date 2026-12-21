@@ -37,8 +37,8 @@ pub use comparisons::{
     compare_revisions, prepare_revert, preview_revert, publish_revert,
 };
 pub(crate) use discussions::{
-    CommentRemovalEvent, find_comment_removal_event, is_comment_removal_outstanding,
-    replay_comment_removal,
+    CommentRemovalEvent, find_comment_removal_event, find_comment_text,
+    is_comment_removal_outstanding, replay_comment_removal,
 };
 pub(crate) use errors::{reject_document, reject_request_body};
 pub(crate) use handlers::{
@@ -85,7 +85,7 @@ pub use service::{
     list_revisions, publish_revision,
 };
 pub(crate) use service::{
-    NewArticle, create_article_in_transaction, publish_revision_in_transaction,
+    NewArticle, article_exists, create_article_in_transaction, publish_revision_in_transaction,
 };
 pub(crate) use text_kinds::parse_requested_text_kind;
 pub use text_kinds::{

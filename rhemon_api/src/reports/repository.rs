@@ -4,7 +4,10 @@ use serde_json::Value;
 use sqlx::{PgConnection, PgExecutor};
 use uuid::Uuid;
 
-use super::models::{CaseView, EventView};
+use super::models::{
+    AssigneeFilter, CaseFilter, CaseStatus, CaseView, EventView, ReportCategory, ReportTarget,
+    ReportTargetType, Urgency,
+};
 
 macro_rules! timestamp {
     ($column:literal) => {
@@ -20,7 +23,8 @@ macro_rules! case_columns {
     () => {
         concat!(
             "cases.id, cases.case_reference, cases.category, cases.status, cases.urgency, ",
-            "cases.decision, cases.affected, cases.assigned_to, ",
+            "cases.decision, cases.target_type, cases.target_id, cases.assigned_to, ",
+            "'{\"accounts\": [], \"comments\": []}'::jsonb || cases.affected AS affected, ",
             "assignees.username AS assigned_username, ",
             timestamp!("cases.received_at"),
             " AS received_at, ",
@@ -43,6 +47,8 @@ struct CaseRow {
     id: Uuid,
     case_reference: String,
     category: String,
+    target_type: Option<String>,
+    target_id: Option<Uuid>,
     status: String,
     urgency: Option<String>,
     decision: Option<String>,
@@ -63,6 +69,12 @@ impl From<CaseRow> for CaseView {
             id: row.id,
             case_reference: row.case_reference,
             category: row.category,
+            target: row
+                .target_type
+                .as_deref()
+                .and_then(ReportTargetType::parse)
+                .zip(row.target_id)
+                .map(|(target_type, id)| ReportTarget { target_type, id }),
             status: row.status,
             urgency: row.urgency,
             decision: row.decision,
@@ -79,10 +91,12 @@ impl From<CaseRow> for CaseView {
     }
 }
 
+#[derive(sqlx::FromRow)]
 pub(super) struct SealedCaseFile {
     pub(super) target_url: Vec<u8>,
     pub(super) description: Vec<u8>,
     pub(super) contact_email: Vec<u8>,
+    pub(super) reported_comment: Option<Vec<u8>>,
 }
 
 pub(super) struct NewEvent<'a> {
@@ -157,14 +171,20 @@ pub(super) async fn insert_case(
     connection: &mut PgConnection,
     id: Uuid,
     case_reference: &str,
-    category: &str,
+    category: ReportCategory,
+    target: Option<ReportTarget>,
 ) -> Result<(), sqlx::Error> {
-    sqlx::query("INSERT INTO report_cases (id, case_reference, category) VALUES ($1, $2, $3)")
-        .bind(id)
-        .bind(case_reference)
-        .bind(category)
-        .execute(connection)
-        .await?;
+    sqlx::query(
+        "INSERT INTO report_cases (id, case_reference, category, target_type, target_id)
+         VALUES ($1, $2, $3, $4, $5)",
+    )
+    .bind(id)
+    .bind(case_reference)
+    .bind(category.as_str())
+    .bind(target.map(|target| target.target_type.as_str()))
+    .bind(target.map(|target| target.id))
+    .execute(connection)
+    .await?;
     Ok(())
 }
 
@@ -174,13 +194,15 @@ pub(super) async fn insert_case_file(
     file: &SealedCaseFile,
 ) -> Result<(), sqlx::Error> {
     sqlx::query(
-        "INSERT INTO report_case_files (case_id, target_url, description, contact_email)
-         VALUES ($1, $2, $3, $4)",
+        "INSERT INTO report_case_files
+             (case_id, target_url, description, contact_email, reported_comment)
+         VALUES ($1, $2, $3, $4, $5)",
     )
     .bind(case_id)
     .bind(&file.target_url)
     .bind(&file.description)
     .bind(&file.contact_email)
+    .bind(&file.reported_comment)
     .execute(connection)
     .await?;
     Ok(())
@@ -226,21 +248,38 @@ pub(super) async fn insert_note(
 
 pub(super) async fn list_cases(
     executor: impl PgExecutor<'_>,
-    status: Option<&str>,
+    filter: &CaseFilter,
     before: Option<Uuid>,
     limit: i64,
 ) -> Result<Vec<CaseView>, sqlx::Error> {
+    let (assignee_id, assignee_username) = match &filter.assignee {
+        Some(AssigneeFilter::Identity(id)) => (Some(id.as_uuid()), None),
+        Some(AssigneeFilter::Username(username)) => (None, Some(username.as_str())),
+        Some(AssigneeFilter::Unassigned) | None => (None, None),
+    };
     let rows: Vec<CaseRow> = sqlx::query_as(concat!(
         "SELECT ",
         case_columns!(),
         " FROM report_cases AS cases
          LEFT JOIN identities AS assignees ON assignees.id = cases.assigned_to
          WHERE ($1::text IS NULL OR cases.status = $1)
-           AND ($2::uuid IS NULL OR cases.id < $2)
+           AND ($2::text IS NULL OR cases.category = $2)
+           AND ($3::text IS NULL OR cases.urgency = $3)
+           AND ($4::text IS NULL OR cases.target_type = $4)
+           AND ($5::uuid IS NULL OR cases.assigned_to = $5)
+           AND ($6::text IS NULL OR assignees.username = $6)
+           AND (NOT $7 OR cases.assigned_to IS NULL)
+           AND ($8::uuid IS NULL OR cases.id < $8)
          ORDER BY cases.id DESC
-         LIMIT $3"
+         LIMIT $9"
     ))
-    .bind(status)
+    .bind(filter.status.map(CaseStatus::as_str))
+    .bind(filter.category.map(ReportCategory::as_str))
+    .bind(filter.urgency.map(Urgency::as_str))
+    .bind(filter.target_type.map(ReportTargetType::as_str))
+    .bind(assignee_id)
+    .bind(assignee_username)
+    .bind(filter.assignee == Some(AssigneeFilter::Unassigned))
     .bind(before)
     .bind(limit)
     .fetch_all(executor)
@@ -285,19 +324,14 @@ pub(super) async fn find_case_file(
     connection: &mut PgConnection,
     case_id: Uuid,
 ) -> Result<Option<SealedCaseFile>, sqlx::Error> {
-    let row: Option<(Vec<u8>, Vec<u8>, Vec<u8>)> = sqlx::query_as(
-        "SELECT target_url, description, contact_email FROM report_case_files WHERE case_id = $1",
+    sqlx::query_as(
+        "SELECT target_url, description, contact_email, reported_comment
+         FROM report_case_files
+         WHERE case_id = $1",
     )
     .bind(case_id)
     .fetch_optional(connection)
-    .await?;
-    Ok(
-        row.map(|(target_url, description, contact_email)| SealedCaseFile {
-            target_url,
-            description,
-            contact_email,
-        }),
-    )
+    .await
 }
 
 pub(super) struct SealedEvent {

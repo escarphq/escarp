@@ -443,13 +443,25 @@ async fn record_moderation(
     .await
 }
 
-#[cfg_attr(not(test), expect(dead_code))]
+#[derive(Debug, PartialEq, Eq)]
+pub(crate) struct CommentText {
+    pub(crate) article_id: ArticleId,
+    pub(crate) author_id: IdentityId,
+    pub(crate) text: Option<String>,
+    pub(crate) is_deleted: bool,
+}
+
 pub(crate) async fn find_comment_text(
     executor: impl PgExecutor<'_>,
-    id: CommentId,
-) -> Result<Option<(ArticleId, Option<String>)>, sqlx::Error> {
-    let stored = repository::find_stored_body(executor, id).await?;
-    Ok(stored.map(|(article, body)| (article, body.map(|Json(body)| body.plain_text()))))
+    id: Uuid,
+) -> Result<Option<CommentText>, sqlx::Error> {
+    let stored = repository::find_stored_body(executor, CommentId::from(id)).await?;
+    Ok(stored.map(|stored| CommentText {
+        article_id: stored.article_id,
+        author_id: stored.author_identity_id,
+        text: stored.body.map(|Json(body)| body.plain_text()),
+        is_deleted: stored.is_deleted,
+    }))
 }
 
 #[cfg(test)]
@@ -495,18 +507,26 @@ mod tests {
             .await
             .unwrap();
 
+        let stored = |text: Option<&str>| CommentText {
+            article_id: ArticleId::from(article),
+            author_id: IdentityId::from_uuid(author),
+            text: text.map(str::to_owned),
+            is_deleted: true,
+        };
         assert_eq!(
-            find_comment_text(&pool, id).await.unwrap(),
-            Some((ArticleId::from(article), Some("Reported".to_owned())))
+            find_comment_text(&pool, id.as_uuid()).await.unwrap(),
+            Some(stored(Some("Reported")))
         );
 
         let erased = erase_own_comment(&pool, IdentityId::from_uuid(author), id).await;
         assert!(erased.unwrap().is_some());
         assert_eq!(
-            find_comment_text(&pool, id).await.unwrap(),
-            Some((ArticleId::from(article), None))
+            find_comment_text(&pool, id.as_uuid()).await.unwrap(),
+            Some(stored(None))
         );
-        let unknown = CommentId::from(Uuid::now_v7());
-        assert_eq!(find_comment_text(&pool, unknown).await.unwrap(), None);
+        assert_eq!(
+            find_comment_text(&pool, Uuid::now_v7()).await.unwrap(),
+            None
+        );
     }
 }

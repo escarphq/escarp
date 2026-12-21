@@ -2,6 +2,9 @@
 
 #![allow(clippy::unwrap_used)]
 
+#[path = "common/migrations.rs"]
+mod migrations;
+
 use std::{
     net::{IpAddr, Ipv4Addr, SocketAddr},
     sync::{
@@ -21,6 +24,7 @@ use axum::{
     },
 };
 use http_body_util::BodyExt;
+use migrations::{apply_all_migrations, apply_migrations_before};
 use rhemon_api::{
     accounts::{
         EmailAddress, EmailVerificationLimits, IdentityId, RecipientHashKey,
@@ -32,6 +36,7 @@ use rhemon_api::{
         ArticleConfig, EmailVerificationConfig, RegistrationConfig, ReportConfig, SessionConfig,
     },
     permissions::grant_administrator,
+    redactions::RedactionRegister,
     reports::ReportEncryptionKey,
     state::AppState,
 };
@@ -43,18 +48,24 @@ use uuid::Uuid;
 
 const PASSWORD: &str = "correct horse battery staple";
 const UNLIMITED_REQUESTS: u32 = 1_000;
+const REGISTER_RETENTION: Duration = Duration::from_secs(60);
 const KEY: &str = "000102030405060708090a0b0c0d0e0f101112131415161718191a1b1c1d1e1f";
 const OTHER_KEY: &str = "ffeeddccbbaa99887766554433221100ffeeddccbbaa99887766554433221100";
 const DESCRIPTION: &str =
     "The photograph on this page is my work and was published without my consent.";
 const TARGET_URL: &str = "https://rhemon.example/wiki/en:secret-topic";
 const CONTACT_EMAIL: &str = "reporter@example.org";
+const COMMENT_TEXT: &str = "Zanzibar is mentioned only in this comment";
+const REPORT_TARGETS_MIGRATION: i64 = 20_261_222_120_000;
+const ARTICLE_ROOT: &str = "00000000-0000-7000-8000-000000000001";
+const ARTICLE_HEADING: &str = "00000000-0000-7000-8000-000000000002";
 
 #[derive(Clone)]
 struct TestApp {
     router: Router,
     pool: PgPool,
     next_client: Arc<AtomicU8>,
+    _register_directory: Arc<tempfile::TempDir>,
 }
 
 #[derive(Debug)]
@@ -114,6 +125,9 @@ impl TestApp {
     }
 
     fn with_reports(pool: PgPool, reports: &ReportConfig) -> Self {
+        let register_directory = tempfile::tempdir().unwrap();
+        let register =
+            RedactionRegister::local(register_directory.path(), REGISTER_RETENTION).unwrap();
         let registration = RegistrationConfig {
             rate_limit_requests: UNLIMITED_REQUESTS,
             ..RegistrationConfig::default()
@@ -133,12 +147,14 @@ impl TestApp {
                 TrustedProxies::default(),
                 None,
             )
-            .with_reports(reports),
+            .with_reports(reports)
+            .with_redaction_register(Arc::new(register)),
         );
         Self {
             router,
             pool,
             next_client: Arc::new(AtomicU8::new(1)),
+            _register_directory: Arc::new(register_directory),
         }
     }
 
@@ -736,7 +752,17 @@ async fn lists_cases_without_case_file_data(pool: PgPool) {
 
     let filtered = app.get("/api/v1/reports?status=acknowledged", &admin).await;
     assert_eq!(filtered.body["cases"].as_array().unwrap().len(), 1);
-    for query in ["status=open", "limit=0", "limit=101", "cursor=nope"] {
+    for query in [
+        "status=open",
+        "category=trademark",
+        "urgency=extreme",
+        "target_type=draft",
+        "assigned_to=not%20a%20name",
+        "assigned_to=",
+        "limit=0",
+        "limit=101",
+        "cursor=nope",
+    ] {
         let invalid = app.get(&format!("/api/v1/reports?{query}"), &admin).await;
         assert_eq!(invalid.error_code(), "invalid_query", "{query}");
     }
@@ -775,14 +801,20 @@ async fn runs_a_case_through_its_states(pool: PgPool) {
     let assessed = step(json!({
         "kind": "assessment",
         "urgency": "urgent",
-        "affected": { "articles": [affected] },
+        "affected": { "articles": [affected], "accounts": [affected] },
     }))
     .await;
     assert_eq!(assessed.body["case"]["status"], "in_review");
     assert_eq!(assessed.body["case"]["urgency"], "urgent");
     assert_eq!(
-        assessed.body["case"]["affected"]["articles"][0],
-        affected.to_string()
+        assessed.body["case"]["affected"],
+        json!({
+            "articles": [affected],
+            "revisions": [],
+            "media": [],
+            "accounts": [affected],
+            "comments": []
+        })
     );
     assert!(assessed.body["case"]["assessed_at"].is_string());
     assert_invalid_transition(&step(json!({ "kind": "reporter_informed" })).await);
@@ -891,7 +923,7 @@ async fn validates_event_fields(pool: PgPool) {
         .event(
             &admin,
             &reference,
-            json!({ "kind": "assessment", "affected": { "media": too_many } }),
+            json!({ "kind": "assessment", "affected": { "comments": too_many } }),
         )
         .await;
     assert_eq!(response.body["error"]["details"]["field"], "affected");
@@ -1093,4 +1125,405 @@ async fn keeps_case_events_immutable(pool: PgPool) {
         count(&app.pool, "SELECT count(*) FROM report_case_events").await,
         1
     );
+}
+
+struct PublishedArticle {
+    id: String,
+    revision: String,
+}
+
+impl TestApp {
+    async fn publish_article(&self, author: &Session, slug: &str) -> PublishedArticle {
+        let body = json!({
+            "slug": slug,
+            "language": "en",
+            "summary": "",
+            "document": {
+                "schema": 1,
+                "root": ARTICLE_ROOT,
+                "nodes": {
+                    ARTICLE_ROOT: { "type": "article", "children": [ARTICLE_HEADING] },
+                    ARTICLE_HEADING: {
+                        "type": "heading",
+                        "content": [{ "type": "text", "text": slug }]
+                    }
+                }
+            },
+            "licence": {
+                "key": rhemon_api::licences::CURRENT_LICENCE_KEY,
+                "terms_version": rhemon_api::licences::CURRENT_TERMS_VERSION
+            }
+        });
+        let response = self
+            .change(Method::POST, "/api/v1/articles", author, Some(body))
+            .await;
+        assert_eq!(response.status, StatusCode::CREATED, "{}", response.body);
+        PublishedArticle {
+            id: response.body["id"].as_str().unwrap().to_owned(),
+            revision: response.body["revision"]["id"].as_str().unwrap().to_owned(),
+        }
+    }
+
+    async fn comment(&self, author: &Session, article: &str, text: &str) -> String {
+        let id = Uuid::now_v7().to_string();
+        let body = json!({
+            "id": id,
+            "body": [{ "type": "paragraph", "content": [{ "type": "text", "text": text }] }],
+            "parent_id": null
+        });
+        let path = format!("/api/v1/articles/{article}/discussion/comments");
+        let response = self.change(Method::POST, &path, author, Some(body)).await;
+        assert_eq!(response.status, StatusCode::CREATED, "{}", response.body);
+        id
+    }
+
+    async fn insert_media(&self, owner: Uuid) -> Uuid {
+        let media = Uuid::now_v7();
+        let sha256 = media.as_bytes().repeat(2);
+        sqlx::query(
+            "INSERT INTO media_blobs (sha256, byte_size, generation)
+             VALUES ($1, 100, gen_random_uuid())",
+        )
+        .bind(&sha256)
+        .execute(&self.pool)
+        .await
+        .unwrap();
+        sqlx::query(
+            "INSERT INTO media
+                 (id, owner_id, status, content_type, byte_size, sha256, width, height,
+                  license, released_at)
+             VALUES ($1, $2, 'ready', 'image/png', 100, $3, 10, 10, 'CC0-1.0', now())",
+        )
+        .bind(media)
+        .bind(owner)
+        .bind(&sha256)
+        .execute(&self.pool)
+        .await
+        .unwrap();
+        media
+    }
+
+    async fn insert_public_media(&self, owner: Uuid) -> Uuid {
+        let media = self.insert_media(owner).await;
+        sqlx::query("UPDATE media SET visibility = 'public', published_at = now() WHERE id = $1")
+            .bind(media)
+            .execute(&self.pool)
+            .await
+            .unwrap();
+        media
+    }
+
+    async fn identity_of(&self, username: &str) -> Uuid {
+        sqlx::query_scalar("SELECT id FROM identities WHERE username = $1")
+            .bind(username)
+            .fetch_one(&self.pool)
+            .await
+            .unwrap()
+    }
+
+    async fn submit_target(&self, target_type: &str, id: &str) -> ApiResponse {
+        let mut body = valid_report();
+        body["target"] = json!({ "type": target_type, "id": id });
+        self.submit(&body).await
+    }
+
+    async fn listed(&self, session: &Session, query: &str) -> Vec<String> {
+        let mut references = Vec::new();
+        let mut cursor = String::new();
+        loop {
+            let response = self
+                .get(&format!("/api/v1/reports?limit=1&{query}{cursor}"), session)
+                .await;
+            assert_eq!(response.status, StatusCode::OK, "{}", response.body);
+            for case in response.body["cases"].as_array().unwrap() {
+                references.push(case["case_reference"].as_str().unwrap().to_owned());
+            }
+            match response.body["next_cursor"].as_str() {
+                Some(next) => cursor = format!("&cursor={next}"),
+                None => return references,
+            }
+        }
+    }
+}
+
+#[sqlx::test(migrations = "../migrations")]
+async fn answers_every_target_that_is_not_public_alike(pool: PgPool) {
+    let app = TestApp::new(pool);
+    let alice = app.administrator("alice").await;
+    let bob = app.member("bob").await;
+    let bob_id = app.identity_of("bob").await;
+    let registration = json!({
+        "username": "ghost",
+        "email": "ghost@example.com",
+        "password": PASSWORD,
+    });
+    app.send(
+        Method::POST,
+        "/api/v1/auth/register",
+        None,
+        false,
+        Some(registration),
+    )
+    .await;
+    let bot = Uuid::now_v7();
+    sqlx::query("INSERT INTO identities (id, kind, username) VALUES ($1, 'bot', 'helper')")
+        .bind(bot)
+        .execute(&app.pool)
+        .await
+        .unwrap();
+    let article = app.publish_article(&bob, "maps").await;
+    let comment = app.comment(&bob, &article.id, "Visible").await;
+    let deleted_comment = app.comment(&bob, &article.id, "Deleted").await;
+    let removed_comment = app.comment(&bob, &article.id, "Removed").await;
+    let deletion = app
+        .change(
+            Method::DELETE,
+            &format!("/api/v1/comments/{deleted_comment}"),
+            &bob,
+            None,
+        )
+        .await;
+    assert_eq!(deletion.status, StatusCode::NO_CONTENT);
+    let removal = app
+        .change(
+            Method::POST,
+            &format!("/api/v1/comments/{removed_comment}/removal"),
+            &alice,
+            Some(json!({ "erase": false })),
+        )
+        .await;
+    assert_eq!(removal.status, StatusCode::OK, "{}", removal.body);
+    let public_media = app.insert_public_media(bob_id).await;
+    let private_media = app.insert_media(bob_id).await;
+    let removed_media = app.insert_public_media(bob_id).await;
+    sqlx::query(
+        "UPDATE media SET status = 'removed', removal_reason = 'other', removed_at = now()
+         WHERE id = $1",
+    )
+    .bind(removed_media)
+    .execute(&app.pool)
+    .await
+    .unwrap();
+
+    let year = current_year(&app.pool).await;
+    let accepted = [
+        ("article", article.id.clone()),
+        ("revision", article.revision.clone()),
+        ("account", bob_id.to_string()),
+        ("account", bot.to_string()),
+        ("comment", comment.clone()),
+        ("media", public_media.to_string()),
+    ];
+    let unknown = Uuid::now_v7().to_string();
+    let rejected = [
+        ("article", unknown.clone()),
+        ("article", article.revision.clone()),
+        ("revision", unknown.clone()),
+        ("account", unknown.clone()),
+        ("account", app.identity_of("ghost").await.to_string()),
+        ("comment", unknown.clone()),
+        ("comment", deleted_comment),
+        ("comment", removed_comment),
+        ("media", unknown.clone()),
+        ("media", private_media.to_string()),
+        ("media", removed_media.to_string()),
+        ("draft", unknown),
+        ("article", "maps".to_owned()),
+    ];
+
+    let mut answers = Vec::new();
+    for (target_type, id) in &rejected {
+        let response = app.submit_target(target_type, id).await;
+        assert_eq!(
+            response.status,
+            StatusCode::BAD_REQUEST,
+            "{target_type} {id}"
+        );
+        assert_eq!(response.error_code(), "invalid_report");
+        assert_eq!(
+            response.body["error"]["details"],
+            json!({ "field": "target" })
+        );
+        answers.push((response.cache_control, response.body));
+    }
+    assert!(answers.iter().all(|answer| *answer == answers[0]));
+    for (index, (target_type, id)) in accepted.iter().enumerate() {
+        let response = app.submit_target(target_type, id).await;
+        assert_eq!(response.status, StatusCode::CREATED, "{target_type}");
+        let reference = format!("{year}-{:06}", index + 1);
+        assert_eq!(response.body, json!({ "case_reference": reference }));
+        let shown = app.show(&alice, &reference).await;
+        assert_eq!(
+            shown.body["case"]["target"],
+            json!({ "type": target_type, "id": id })
+        );
+        assert_eq!(
+            shown.body["case_file"]["reported_comment"].is_object(),
+            *target_type == "comment"
+        );
+    }
+
+    let mut misshapen = valid_report();
+    misshapen["target"] = json!({ "type": "comment", "id": comment, "text": "mine" });
+    assert_eq!(
+        app.submit(&misshapen).await.error_code(),
+        "invalid_request_body"
+    );
+    let untargeted = app.submit_valid().await;
+    let shown = app.show(&alice, &untargeted).await;
+    assert!(shown.body["case"]["target"].is_null());
+    assert!(shown.body["case_file"]["reported_comment"].is_null());
+}
+
+#[sqlx::test(migrations = "../migrations")]
+async fn keeps_a_reported_comment_only_in_the_encrypted_case_file(pool: PgPool) {
+    let app = TestApp::new(pool);
+    let alice = app.administrator("alice").await;
+    let bob = app.member("bob").await;
+    let bob_id = app.identity_of("bob").await.to_string();
+    let article = app.publish_article(&bob, "maps").await;
+    let comment = app.comment(&bob, &article.id, COMMENT_TEXT).await;
+    let submitted = app.submit_target("comment", &comment).await;
+    let reference = submitted.body["case_reference"].as_str().unwrap();
+    let erased = app
+        .change(
+            Method::DELETE,
+            &format!("/api/v1/comments/{comment}"),
+            &bob,
+            None,
+        )
+        .await;
+    assert_eq!(erased.status, StatusCode::NO_CONTENT);
+
+    let shown = app.show(&alice, reference).await;
+    assert_eq!(
+        shown.body["case_file"]["reported_comment"],
+        json!({ "article_id": article.id, "author_id": bob_id, "text": COMMENT_TEXT })
+    );
+    let sealed: Vec<u8> = sqlx::query_scalar("SELECT reported_comment FROM report_case_files")
+        .fetch_one(&app.pool)
+        .await
+        .unwrap();
+    for plaintext in [COMMENT_TEXT, &bob_id] {
+        assert!(
+            !sealed
+                .windows(plaintext.len())
+                .any(|window| window == plaintext.as_bytes())
+        );
+    }
+    let listed = app.get("/api/v1/reports", &alice).await;
+    assert!(!listed.body.to_string().contains(COMMENT_TEXT));
+
+    let deleted = app
+        .change(
+            Method::DELETE,
+            &format!("/api/v1/reports/{reference}/case-file"),
+            &alice,
+            None,
+        )
+        .await;
+    assert_eq!(deleted.status, StatusCode::NO_CONTENT);
+    assert_eq!(
+        count(&app.pool, "SELECT count(*) FROM report_case_files").await,
+        0
+    );
+    let shown = app.show(&alice, reference).await;
+    assert!(shown.body["case_file"].is_null());
+    assert_eq!(shown.body["case"]["target"]["id"], comment);
+    let details: Vec<String> = sqlx::query_scalar("SELECT details::text FROM audit_log_entries")
+        .fetch_all(&app.pool)
+        .await
+        .unwrap();
+    assert!(details.iter().all(|entry| !entry.contains(COMMENT_TEXT)));
+}
+
+#[sqlx::test(migrations = "../migrations")]
+async fn combines_case_filters_with_paging(pool: PgPool) {
+    let app = TestApp::new(pool);
+    let alice = app.administrator("alice").await;
+    let bob = app.administrator("bob").await;
+    let alice_id = app.identity_of("alice").await;
+    let mut references = Vec::new();
+    for category in ["privacy", "copyright", "privacy", "privacy"] {
+        let mut body = valid_report();
+        body["category"] = json!(category);
+        if category == "privacy" {
+            body["target"] = json!({ "type": "account", "id": alice_id });
+        }
+        let response = app.submit(&body).await;
+        references.push(response.body["case_reference"].as_str().unwrap().to_owned());
+    }
+    for (index, event) in [
+        (0, json!({ "kind": "assigned", "assigned_to": "bob" })),
+        (1, json!({ "kind": "assigned", "assigned_to": "bob" })),
+        (2, json!({ "kind": "assigned", "assigned_to": "bob" })),
+        (0, json!({ "kind": "urgency_set", "urgency": "urgent" })),
+        (1, json!({ "kind": "urgency_set", "urgency": "urgent" })),
+        (2, json!({ "kind": "acknowledged" })),
+    ] {
+        let response = app.event(&alice, &references[index], event).await;
+        assert_eq!(response.status, StatusCode::CREATED, "{}", response.body);
+    }
+
+    let cases: [(&Session, &str, &[usize]); 13] = [
+        (&alice, "", &[3, 2, 1, 0]),
+        (&alice, "category=privacy", &[3, 2, 0]),
+        (&alice, "urgency=urgent", &[1, 0]),
+        (&alice, "target_type=account", &[3, 2, 0]),
+        (&alice, "target_type=comment", &[]),
+        (&alice, "assigned_to=bob", &[2, 1, 0]),
+        (&alice, "assigned_to=Bob&category=privacy", &[2, 0]),
+        (&alice, "assigned_to=me", &[]),
+        (&bob, "assigned_to=me", &[2, 1, 0]),
+        (&bob, "assigned_to=none", &[3]),
+        (&bob, "assigned_to=nobody", &[]),
+        (
+            &bob,
+            "assigned_to=me&category=privacy&target_type=account&urgency=urgent&status=received",
+            &[0],
+        ),
+        (&bob, "assigned_to=me&status=acknowledged", &[2]),
+    ];
+    for (session, query, expected) in cases {
+        let expected: Vec<String> = expected
+            .iter()
+            .map(|index| references[*index].clone())
+            .collect();
+        assert_eq!(app.listed(session, query).await, expected, "{query}");
+    }
+}
+
+#[sqlx::test(migrations = false)]
+async fn keeps_cases_from_before_report_targets(pool: PgPool) {
+    apply_migrations_before(&pool, REPORT_TARGETS_MIGRATION).await;
+    let case = Uuid::now_v7();
+    for statement in [
+        "INSERT INTO report_cases (id, case_reference, category)
+         VALUES ($1, '2026-000007', 'privacy')",
+        "INSERT INTO report_case_events (id, case_id, kind, status_after)
+         VALUES (gen_random_uuid(), $1, 'received', 'received')",
+    ] {
+        sqlx::query(statement)
+            .bind(case)
+            .execute(&pool)
+            .await
+            .unwrap();
+    }
+
+    apply_all_migrations(&pool).await;
+
+    let app = TestApp::new(pool);
+    let alice = app.administrator("alice").await;
+    let shown = app.show(&alice, "2026-000007").await;
+    assert_eq!(shown.status, StatusCode::OK, "{}", shown.body);
+    assert!(shown.body["case"]["target"].is_null());
+    assert_eq!(
+        shown.body["case"]["affected"],
+        json!({ "articles": [], "revisions": [], "media": [], "accounts": [], "comments": [] })
+    );
+    let half_target = sqlx::query("UPDATE report_cases SET target_type = 'media' WHERE id = $1")
+        .bind(case)
+        .execute(&app.pool)
+        .await;
+    assert!(half_target.is_err());
 }

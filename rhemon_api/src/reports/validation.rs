@@ -1,8 +1,9 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 
 use url::Url;
+use uuid::Uuid;
 
-use super::models::{AffectedIds, ReportCategory};
+use super::models::{AffectedIds, ReportCategory, ReportTarget, ReportTargetType};
 use crate::accounts::{EmailAddress, is_blank_character, is_spoofing_character};
 
 const MAX_TARGET_URL_CHARACTERS: usize = 2000;
@@ -17,6 +18,7 @@ pub(crate) enum ReportField {
     TargetUrl,
     Description,
     ContactEmail,
+    Target,
 }
 
 impl ReportField {
@@ -26,6 +28,7 @@ impl ReportField {
             Self::TargetUrl => "target_url",
             Self::Description => "description",
             Self::ContactEmail => "contact_email",
+            Self::Target => "target",
         }
     }
 }
@@ -35,6 +38,7 @@ pub(crate) struct ReportSubmission {
     pub(crate) target_url: String,
     pub(crate) description: String,
     pub(crate) contact_email: String,
+    pub(crate) target: Option<ReportTarget>,
 }
 
 impl ReportSubmission {
@@ -43,6 +47,7 @@ impl ReportSubmission {
         target_url: &str,
         description: &str,
         contact_email: &str,
+        target: Option<(&str, &str)>,
     ) -> Result<Self, ReportField> {
         Ok(Self {
             category: ReportCategory::parse(category).ok_or(ReportField::Category)?,
@@ -53,8 +58,18 @@ impl ReportSubmission {
                 .map_err(|_| ReportField::ContactEmail)?
                 .as_str()
                 .to_owned(),
+            target: target
+                .map(|(target_type, id)| parse_target(target_type, id).ok_or(ReportField::Target))
+                .transpose()?,
         })
     }
+}
+
+fn parse_target(target_type: &str, id: &str) -> Option<ReportTarget> {
+    Some(ReportTarget {
+        target_type: ReportTargetType::parse(target_type)?,
+        id: Uuid::try_parse(id).ok()?,
+    })
 }
 
 fn parse_target_url(input: &str) -> Option<String> {
@@ -91,9 +106,15 @@ pub(super) fn parse_text(input: &str, max_characters: usize) -> Option<String> {
 }
 
 pub(super) fn parse_affected(affected: &AffectedIds) -> bool {
-    [&affected.articles, &affected.revisions, &affected.media]
-        .into_iter()
-        .all(|ids| ids.len() <= MAX_AFFECTED_IDS_PER_KIND)
+    [
+        &affected.articles,
+        &affected.revisions,
+        &affected.media,
+        &affected.accounts,
+        &affected.comments,
+    ]
+    .into_iter()
+    .all(|ids| ids.len() <= MAX_AFFECTED_IDS_PER_KIND)
 }
 
 pub(super) fn is_case_reference(input: &str) -> bool {
@@ -119,7 +140,7 @@ mod tests {
         description: &str,
         email: &str,
     ) -> Result<ReportSubmission, ReportField> {
-        ReportSubmission::parse(category, url, description, email)
+        ReportSubmission::parse(category, url, description, email, None)
     }
 
     #[test]
@@ -184,6 +205,21 @@ mod tests {
                 "{url} {description}"
             );
         }
+    }
+
+    #[test]
+    fn parses_targets_of_known_types() {
+        let id = Uuid::now_v7();
+
+        assert_eq!(
+            parse_target("comment", &id.to_string()),
+            Some(ReportTarget {
+                target_type: ReportTargetType::Comment,
+                id
+            })
+        );
+        assert_eq!(parse_target("draft", &id.to_string()), None);
+        assert_eq!(parse_target("comment", "42"), None);
     }
 
     #[test]

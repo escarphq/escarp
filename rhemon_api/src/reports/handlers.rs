@@ -16,14 +16,21 @@ use serde::{Deserialize, Serialize};
 use uuid::Uuid;
 
 use super::{
-    models::{AffectedIds, CaseStatus, CaseView, EventView},
+    models::{
+        AffectedIds, AssigneeFilter, CaseFilter, CaseStatus, CaseView, EventView, ReportCategory,
+        ReportTargetType, Urgency,
+    },
     service::{self, EventRequest, ReportError},
     validation::{ReportSubmission, is_case_reference},
 };
 use crate::{
-    accounts::{ContributorSession, CurrentSession, private_json, record_client_request},
+    accounts::{
+        ContributorSession, CurrentSession, IdentityId, Username, private_json,
+        record_client_request,
+    },
     error::{ApiError, ErrorDetails},
     pagination::PageSize,
+    query_parameters::parse_optional_parameter,
     rate_limit::RateLimited,
     state::AppState,
 };
@@ -61,12 +68,13 @@ impl From<ReportError> for ApiError {
             ReportError::InvalidAssignee => ApiError::invalid_request("invalid_assignee", &error),
             ReportError::InvalidTransition => ApiError::conflict("invalid_case_transition", &error),
             ReportError::CaseFileDeleted => ApiError::conflict("case_file_deleted", &error),
-            ReportError::Permission(_) | ReportError::Seal(_) | ReportError::Database(_) => {
-                match error {
-                    ReportError::Permission(error) => error.into(),
-                    error => ApiError::internal(error),
-                }
-            }
+            ReportError::Permission(_)
+            | ReportError::Seal(_)
+            | ReportError::MalformedComment(_)
+            | ReportError::Database(_) => match error {
+                ReportError::Permission(error) => error.into(),
+                error => ApiError::internal(error),
+            },
         }
     }
 }
@@ -95,6 +103,15 @@ struct SubmitReportRequest {
     target_url: String,
     description: String,
     contact_email: String,
+    target: Option<ReportTargetRequest>,
+}
+
+#[derive(Deserialize)]
+#[serde(deny_unknown_fields)]
+struct ReportTargetRequest {
+    #[serde(rename = "type")]
+    target_type: String,
+    id: String,
 }
 
 #[derive(Serialize)]
@@ -151,6 +168,10 @@ async fn submit_report(
         &request.target_url,
         &request.description,
         &request.contact_email,
+        request
+            .target
+            .as_ref()
+            .map(|target| (target.target_type.as_str(), target.id.as_str())),
     )
     .map_err(ReportError::InvalidReport)?;
 
@@ -165,6 +186,10 @@ async fn submit_report(
 #[derive(Deserialize)]
 struct ListCasesQuery {
     status: Option<String>,
+    category: Option<String>,
+    urgency: Option<String>,
+    assigned_to: Option<String>,
+    target_type: Option<String>,
     cursor: Option<Uuid>,
     limit: Option<String>,
 }
@@ -181,29 +206,56 @@ fn parse_query<T>(query: Result<Query<T>, QueryRejection>) -> Result<T, ApiError
     })
 }
 
+fn parse_assignee(value: &str, actor: IdentityId) -> Option<AssigneeFilter> {
+    match value {
+        "me" => Some(AssigneeFilter::Identity(actor)),
+        "none" => Some(AssigneeFilter::Unassigned),
+        username => Username::parse(username).ok().map(AssigneeFilter::Username),
+    }
+}
+
+fn parse_case_filter(query: &ListCasesQuery, actor: IdentityId) -> Result<CaseFilter, ApiError> {
+    Ok(CaseFilter {
+        status: parse_optional_parameter(
+            query.status.as_deref(),
+            CaseStatus::parse,
+            "status must be received, acknowledged, in_review, decided or closed",
+        )?,
+        category: parse_optional_parameter(
+            query.category.as_deref(),
+            ReportCategory::parse,
+            "category must be copyright, privacy, personality_rights or other",
+        )?,
+        urgency: parse_optional_parameter(
+            query.urgency.as_deref(),
+            Urgency::parse,
+            "urgency must be normal or urgent",
+        )?,
+        target_type: parse_optional_parameter(
+            query.target_type.as_deref(),
+            ReportTargetType::parse,
+            "target_type must be article, revision, account, comment or media",
+        )?,
+        assignee: parse_optional_parameter(
+            query.assigned_to.as_deref(),
+            |value| parse_assignee(value, actor),
+            "assigned_to must be a username, me or none",
+        )?,
+    })
+}
+
 async fn list_cases(
     State(state): State<AppState>,
     CurrentSession(session): CurrentSession,
     query: Result<Query<ListCasesQuery>, QueryRejection>,
 ) -> Result<Response, ApiError> {
     let query = parse_query(query)?;
-    let invalid_status = || {
-        ApiError::invalid_request(
-            "invalid_query",
-            "status must be received, acknowledged, in_review, decided or closed",
-        )
-    };
-    let status = query
-        .status
-        .as_deref()
-        .map(|status| CaseStatus::parse(status).map(CaseStatus::as_str))
-        .map(|status| status.ok_or_else(invalid_status))
-        .transpose()?;
+    let filter = parse_case_filter(&query, session.user_id)?;
     let page_size = PageSize::parse(query.limit.as_deref())
         .map_err(|error| ApiError::invalid_request("invalid_query", error))?;
 
     let page =
-        service::list_cases(&state.db, session.user_id, status, query.cursor, page_size).await?;
+        service::list_cases(&state.db, session.user_id, &filter, query.cursor, page_size).await?;
     Ok(private_json(ListCasesResponse {
         cases: page.cases,
         next_cursor: page.next_cursor,

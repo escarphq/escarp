@@ -14,3 +14,4 @@ pub(crate) use removals::{
     CommentRemovalEvent, find_comment_removal_event, is_comment_removal_outstanding,
     replay_comment_removal,
 };
+pub(crate) use service::find_comment_text;

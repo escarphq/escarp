@@ -504,6 +504,14 @@ async fn check_document_against_base(
         .map_err(BaseDocumentError::Invalid)
 }
 
+pub(crate) async fn article_exists(
+    connection: &mut PgConnection,
+    id: ArticleId,
+) -> Result<bool, sqlx::Error> {
+    let article = repository::find_article_head(connection, &ArticleLookup::Id(id)).await?;
+    Ok(article.is_some())
+}
+
 pub async fn find_article<'a>(
     db: &PgPool,
     reads: &'a DocumentReads,

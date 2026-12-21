@@ -5085,7 +5085,14 @@ paths:
         header or one that matches the origin of the instance, and the content
         type must be `application/json`. The target address, description and
         contact address are stored encrypted in a case file. No email is sent;
-        the response contains the case reference. Limited to 5 reports per
+        the response contains the case reference. An optional `target` names
+        the reported content. Only content that is public at that moment is
+        accepted: articles, revisions, verified accounts and bots, comments
+        that are not deleted, and public media. An unknown type, a malformed
+        identifier and content that does not exist, is not public or was
+        removed all get the same answer, `invalid_report` with the field
+        `target`. The text, author and article of a reported comment are
+        copied into the encrypted case file. Limited to 5 reports per
         client address and hour (IPv6 clients are grouped by their /64
         network) and to 100 per hour per instance. Responses are sent with
         `Cache-Control: no-store`.
@@ -5114,7 +5121,7 @@ paths:
           description: >
             Malformed body (`invalid_request_body`) or an invalid field
             (`invalid_report`; `details.field` is `category`, `target_url`,
-            `description` or `contact_email`).
+            `description`, `contact_email` or `target`).
           content:
             application/json:
               schema:
@@ -5146,7 +5153,8 @@ paths:
       summary: List report cases
       description: >
         Requires `reports.manage`. Lists case metadata, newest first, without
-        any case file data. Responses are sent with `Cache-Control: no-store`.
+        any case file data. All filters can be combined with each other and
+        with `cursor`. Responses are sent with `Cache-Control: no-store`.
       tags: [reports]
       security:
         - sessionCookie: []
@@ -5155,6 +5163,29 @@ paths:
           in: query
           schema:
             $ref: "#/components/schemas/ReportCaseStatus"
+        - name: category
+          in: query
+          schema:
+            type: string
+            enum: [copyright, privacy, personality_rights, other]
+        - name: urgency
+          in: query
+          description: Cases without an urgency match neither value.
+          schema:
+            type: string
+            enum: [normal, urgent]
+        - name: assigned_to
+          in: query
+          description: >
+            A username, `me` for the own account or `none` for cases without
+            an assignee. `none` never stands for a username.
+          schema:
+            type: string
+        - name: target_type
+          in: query
+          description: Cases without a target match no value.
+          schema:
+            $ref: "#/components/schemas/ReportTargetType"
         - name: cursor
           in: query
           description: The `next_cursor` of the previous page.
@@ -5337,9 +5368,9 @@ paths:
       summary: Delete the case file of a report case
       description: >
         Requires `reports.manage`. Irreversibly deletes the encrypted target
-        address, description, contact address and all notes of the case; no
-        ciphertext remains. The metadata and the events stay. Records the
-        event `case_file_deleted` and the audit entry
+        address, description, contact address, the copy of a reported comment
+        and all notes of the case; no ciphertext remains. The metadata and the
+        events stay. Records the event `case_file_deleted` and the audit entry
         `report.case_file_deleted`. Repeating the request changes nothing.
       tags: [reports]
       security:
@@ -5808,6 +5839,19 @@ components:
     ReportCaseStatus:
       type: string
       enum: [received, acknowledged, in_review, decided, closed]
+    ReportTargetType:
+      type: string
+      enum: [article, revision, account, comment, media]
+    ReportTarget:
+      type: object
+      required: [type, id]
+      additionalProperties: false
+      properties:
+        type:
+          $ref: "#/components/schemas/ReportTargetType"
+        id:
+          type: string
+          format: uuid
     SubmitReportRequest:
       type: object
       required: [category, target_url, description, contact_email]
@@ -5831,6 +5875,10 @@ components:
         contact_email:
           type: string
           format: email
+        target:
+          oneOf:
+            - $ref: "#/components/schemas/ReportTarget"
+            - type: "null"
     ReportContact:
       type: object
       required: [email, url, form]
@@ -5863,12 +5911,23 @@ components:
           items:
             type: string
             format: uuid
+        accounts:
+          type: array
+          items:
+            type: string
+            format: uuid
+        comments:
+          type: array
+          items:
+            type: string
+            format: uuid
     ReportCase:
       type: object
       required:
         - id
         - case_reference
         - category
+        - target
         - status
         - urgency
         - decision
@@ -5890,6 +5949,13 @@ components:
         category:
           type: string
           enum: [copyright, privacy, personality_rights, other]
+        target:
+          description: >
+            The reported content, null if the report named none. It was public
+            when the report was submitted and can have been removed since.
+          oneOf:
+            - $ref: "#/components/schemas/ReportTarget"
+            - type: "null"
         status:
           $ref: "#/components/schemas/ReportCaseStatus"
         urgency:
@@ -5932,7 +5998,7 @@ components:
           format: date-time
     ReportCaseFile:
       type: object
-      required: [target_url, description, contact_email]
+      required: [target_url, description, contact_email, reported_comment]
       properties:
         target_url:
           type: string
@@ -5940,6 +6006,26 @@ components:
           type: string
         contact_email:
           type: string
+        reported_comment:
+          description: >
+            The comment as it was when the report was submitted, null if no
+            comment was reported.
+          oneOf:
+            - type: "null"
+            - type: object
+              required: [article_id, author_id, text]
+              properties:
+                article_id:
+                  type: string
+                  format: uuid
+                author_id:
+                  type: string
+                  format: uuid
+                text:
+                  type: string
+                  description: >
+                    Plain text; paragraphs and list items are separated by line
+                    breaks and link targets follow in angle brackets.
     ReportCaseEvent:
       type: object
       required: [id, kind, actor_id, status_after, has_note, note, created_at]
