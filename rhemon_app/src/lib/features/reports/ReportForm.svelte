@@ -7,7 +7,7 @@
 	import { focusFirstInvalidField } from '#lib/features/auth/focus.ts';
 	import FormAlert from '#lib/features/auth/FormAlert.svelte';
 	import { m } from '#lib/paraglide/messages.js';
-	import { submitReport, type ReportCategory } from './api.ts';
+	import { submitReport, type ReportCategory, type ReportTarget } from './api.ts';
 	import { describeReportFailure, type ReportField } from './failures.ts';
 	import {
 		MAX_ADDRESS_LENGTH,
@@ -19,10 +19,11 @@
 
 	interface Props {
 		address: string;
+		target: ReportTarget | null;
 		onunavailable: () => void;
 	}
 
-	let { address, onunavailable }: Props = $props();
+	let { address, target, onunavailable }: Props = $props();
 
 	const categoryErrorId = $props.id();
 	const CATEGORY_LABELS: Record<ReportCategory, () => string> = {
@@ -80,7 +81,8 @@
 			category,
 			targetUrl: targetUrl.trim(),
 			description: description.trim(),
-			contactEmail: contactEmail.trim()
+			contactEmail: contactEmail.trim(),
+			...(target ? { target } : {})
 		});
 		submitting = false;
 
@@ -112,6 +114,10 @@
 	<form method="post" novalidate aria-busy={submitting} bind:this={form} onsubmit={submit}>
 		{#if formError}
 			<FormAlert title={m.report_failed_title()} message={formError} />
+		{/if}
+
+		{#if target?.type === 'comment'}
+			<p class="target">{m.report_target_comment()}</p>
 		{/if}
 
 		<fieldset aria-describedby={errors.category ? categoryErrorId : undefined}>
@@ -244,6 +250,13 @@
 
 	.error-cue {
 		font-weight: var(--font-weight-semibold);
+	}
+
+	.target {
+		padding: var(--space-3);
+		border-inline-start: var(--border-width-thick) solid var(--color-accent);
+		background-color: var(--color-surface-muted);
+		font-size: var(--font-size-sm);
 	}
 
 	.privacy {

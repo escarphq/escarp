@@ -4,11 +4,13 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { page } from 'vitest/browser';
 import { closePage, openPage, query, signOutTestAccount } from '#lib/testing/page-harness.ts';
 import ReportRoute from '../../../routes/report/+page.svelte';
+import type { ReportTarget } from './api.ts';
 import type { ReportContactLoad } from './contact.ts';
 
 const DEADLINE_WORDING = /\b(48|72)\b|\bhours?\b|\bdays?\b|\bwithin\b|Stunden|Tage/i;
 const ADDRESS = 'https://rhemon.example/articles/granite';
 const CASE_REFERENCE = '2026-000042';
+const COMMENT_ID = '01a28e00-0000-7000-8000-0000000000c1';
 
 const WITH_EMAIL_AND_URL: ReportContactLoad = {
 	status: 'ready',
@@ -32,8 +34,12 @@ afterEach(async () => {
 	await closePage();
 });
 
-async function openReport(contact: ReportContactLoad, address = '') {
-	await openPage(1280, ReportRoute, { params: {}, data: { contact, address } });
+async function openReport(
+	contact: ReportContactLoad,
+	address = '',
+	target: ReportTarget | null = null
+) {
+	await openPage(1280, ReportRoute, { params: {}, data: { contact, address, target } });
 }
 
 function stubReportApi(status: number, body: unknown) {
@@ -129,6 +135,31 @@ describe('report form', () => {
 
 		expect(findControl<HTMLInputElement>('input[name="target_url"]').value).toBe(ADDRESS);
 		expect(query('main').querySelector('a[href^="mailto:"]')).not.toBeNull();
+	});
+
+	it('sends the preselected comment as the target and names it in the form', async () => {
+		const target: ReportTarget = { type: 'comment', id: COMMENT_ID };
+		await openReport(WITH_FORM, ADDRESS, target);
+		const send = stubReportApi(201, { case_reference: CASE_REFERENCE });
+
+		expect(query('main form').textContent).toContain('You are reporting a comment');
+		await fillForm();
+		await submitButton().click();
+
+		await vi.waitFor(() => expect(send).toHaveBeenCalled());
+		expect(JSON.parse(send.mock.calls[0][1]?.body as string)).toMatchObject({ target });
+	});
+
+	it('sends no target and no hint without a preselection', async () => {
+		await openReport(WITH_FORM);
+		const send = stubReportApi(201, { case_reference: CASE_REFERENCE });
+
+		expect(query('main form').textContent).not.toContain('You are reporting a comment');
+		await fillForm();
+		await submitButton().click();
+
+		await vi.waitFor(() => expect(send).toHaveBeenCalled());
+		expect(JSON.parse(send.mock.calls[0][1]?.body as string)).not.toHaveProperty('target');
 	});
 
 	it('shows client-side errors and focuses the first invalid field', async () => {

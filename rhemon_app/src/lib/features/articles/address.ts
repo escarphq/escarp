@@ -62,6 +62,14 @@ export function resolveComparisonFormPath(address: ArticleAddress) {
 	);
 }
 
+export function resolveDiscussionPath(address: ArticleAddress, cursor?: string) {
+	const query = cursor === undefined ? '' : (`?cursor=${encodeURIComponent(cursor)}` as const);
+	return resolve(
+		`/articles/[[language=content_language]]/[slug]/discussion${query}`,
+		findSubpageLanguage(address)
+	);
+}
+
 export function resolveLanguageHistoryPath(address: ArticleAddress, cursor?: string) {
 	const query = cursor === undefined ? '' : (`?cursor=${encodeURIComponent(cursor)}` as const);
 	return resolve(

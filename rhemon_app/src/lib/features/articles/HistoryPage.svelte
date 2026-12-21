@@ -14,7 +14,7 @@
 		canonicalPath: string;
 		heading: string;
 		explanation: string;
-		active?: 'history' | null;
+		active?: 'history' | 'discussion' | null;
 		children: Snippet;
 	}
 

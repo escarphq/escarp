@@ -1,13 +1,24 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 
+import { resolve } from '$app/paths';
 import { validateEmailAddress } from '#lib/features/auth/validation.ts';
 import { m } from '#lib/paraglide/messages.js';
-import type { ReportCategory } from './api.ts';
+import type { ReportCategory, ReportTarget, ReportTargetType } from './api.ts';
 import type { ReportField } from './failures.ts';
 
 export const MAX_ADDRESS_LENGTH = 2000;
 export const MAX_DESCRIPTION_LENGTH = 5000;
 export const MAX_DESCRIPTION_LINES = 100;
+
+const TARGET_PARAMETER = 'target';
+const TARGET_TYPES: readonly ReportTargetType[] = [
+	'article',
+	'revision',
+	'account',
+	'comment',
+	'media'
+];
+const UUID_PATTERN = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 
 export const REPORT_CATEGORIES: readonly ReportCategory[] = [
 	'copyright',
@@ -42,6 +53,21 @@ export function readPrefilledAddress(location: URL): string {
 	if (value === null || value.length > MAX_ADDRESS_LENGTH) return '';
 	const address = URL.parse(value);
 	return address?.origin === location.origin ? address.href : '';
+}
+
+export function readPrefilledTarget(location: URL): ReportTarget | null {
+	const [type, id, ...rest] = (location.searchParams.get(TARGET_PARAMETER) ?? '').split(':');
+	const isKnownType = TARGET_TYPES.some((known) => known === type);
+	if (!isKnownType || rest.length > 0 || !UUID_PATTERN.test(id ?? '')) return null;
+	return { type: type as ReportTargetType, id: id.toLowerCase() };
+}
+
+export function resolveReportPath(address: string, target: ReportTarget): string {
+	const query = new URLSearchParams({
+		address,
+		[TARGET_PARAMETER]: `${target.type}:${target.id}`
+	});
+	return `${resolve('/report')}?${query}`;
 }
 
 function validateAddress(value: string): string | null {

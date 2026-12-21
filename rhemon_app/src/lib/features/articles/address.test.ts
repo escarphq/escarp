@@ -6,6 +6,7 @@ import {
 	resolveArticlePath,
 	resolveComparisonFormPath,
 	resolveComparisonPath,
+	resolveDiscussionPath,
 	resolveHistoryPath,
 	resolveLanguageHistoryPath,
 	resolveRevisionPath,
@@ -58,6 +59,10 @@ describe('article addresses', () => {
 		expect(resolveArticlePath(address)).toBe(articlePath);
 		expect(resolveHistoryPath(address)).toBe(`${subpageBase}/history`);
 		expect(resolveHistoryPath(address, REVISION)).toBe(`${subpageBase}/history?cursor=${REVISION}`);
+		expect(resolveDiscussionPath(address)).toBe(`${subpageBase}/discussion`);
+		expect(resolveDiscussionPath(address, REVISION)).toBe(
+			`${subpageBase}/discussion?cursor=${REVISION}`
+		);
 		expect(resolveLanguageHistoryPath(address)).toBe(`${subpageBase}/history/language`);
 		expect(resolveLanguageHistoryPath(address, REVISION)).toBe(
 			`${subpageBase}/history/language?cursor=${REVISION}`

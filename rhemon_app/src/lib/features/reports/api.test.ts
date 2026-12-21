@@ -49,6 +49,18 @@ describe('loadReportContact', () => {
 });
 
 describe('submitReport', () => {
+	it('adds the target only when one is given', async () => {
+		const fetch = respondWith(201, { case_reference: '2026-000042' });
+		vi.stubGlobal('fetch', fetch);
+		const target = { type: 'comment', id: '01a28e00-0000-7000-8000-0000000000c1' } as const;
+
+		await submitReport({ ...REQUEST, target });
+		await submitReport(REQUEST);
+
+		expect(JSON.parse(fetch.mock.calls[0][1]?.body as string)).toMatchObject({ target });
+		expect(JSON.parse(fetch.mock.calls[1][1]?.body as string)).not.toHaveProperty('target');
+	});
+
 	it('sends the documented JSON body and returns the case reference', async () => {
 		const fetch = respondWith(201, { case_reference: '2026-000042' });
 		vi.stubGlobal('fetch', fetch);

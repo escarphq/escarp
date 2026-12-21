@@ -10,11 +10,12 @@
 	import {
 		createArticleReference,
 		resolveArticlePath,
+		resolveDiscussionPath,
 		resolveHistoryPath,
 		type ArticleAddress
 	} from './address.ts';
 
-	type ArticleView = 'article' | 'history';
+	type ArticleView = 'article' | 'history' | 'discussion';
 
 	interface Props {
 		address: ArticleAddress;
@@ -34,6 +35,11 @@
 
 	const views = $derived([
 		{ id: 'article', label: m.article_tab_article(), href: resolveArticlePath(address) },
+		{
+			id: 'discussion',
+			label: m.article_tab_discussion(),
+			href: resolveDiscussionPath(address)
+		},
 		{
 			id: 'history',
 			label: m.article_tab_history(),
@@ -78,7 +84,8 @@
 
 	ul {
 		display: flex;
-		gap: var(--space-5);
+		flex-wrap: wrap;
+		gap: 0 var(--space-5);
 		margin: 0;
 		padding: 0;
 		list-style: none;
@@ -107,6 +114,12 @@
 		color: var(--color-text);
 		font-weight: var(--font-weight-semibold);
 		box-shadow: inset 0 calc(-1 * var(--border-width-thick)) 0 var(--color-accent);
+	}
+
+	@media (width < 40rem) {
+		ul {
+			column-gap: var(--space-4);
+		}
 	}
 
 	.tools {

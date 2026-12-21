@@ -4,16 +4,18 @@
 	import Notice from '#lib/components/ui/Notice.svelte';
 	import InlineMessage from '#lib/i18n/InlineMessage.svelte';
 	import { m } from '#lib/paraglide/messages.js';
+	import type { ReportTarget } from './api.ts';
 	import { hasAlternativeContact, type ReportContactLoad } from './contact.ts';
 	import ReportForm from './ReportForm.svelte';
 
 	interface Props {
 		contact: ReportContactLoad;
 		address: string;
+		target: ReportTarget | null;
 		legalNoticeUrl?: string;
 	}
 
-	let { contact, address, legalNoticeUrl }: Props = $props();
+	let { contact, address, target, legalNoticeUrl }: Props = $props();
 
 	let formUnavailable = $state(false);
 
@@ -83,7 +85,7 @@
 				</Notice>
 			{:else}
 				{#if formAvailable}
-					<ReportForm {address} onunavailable={() => (formUnavailable = true)} />
+					<ReportForm {address} {target} onunavailable={() => (formUnavailable = true)} />
 				{:else if contact.contact.form}
 					<Notice title={m.report_form_unavailable()} />
 				{/if}

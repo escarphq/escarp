@@ -10,5 +10,6 @@
 <ReportPage
 	contact={data.contact}
 	address={data.address}
+	target={data.target}
 	legalNoticeUrl={RHEMON_LEGAL_NOTICE_URL}
 />

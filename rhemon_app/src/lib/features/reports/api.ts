@@ -12,11 +12,19 @@ import { readReportContact, type ReportContactLoad } from './contact.ts';
 
 export type ReportCategory = 'copyright' | 'privacy' | 'personality_rights' | 'other';
 
+export type ReportTargetType = 'article' | 'revision' | 'account' | 'comment' | 'media';
+
+export interface ReportTarget {
+	type: ReportTargetType;
+	id: string;
+}
+
 export interface ReportRequest {
 	category: ReportCategory;
 	targetUrl: string;
 	description: string;
 	contactEmail: string;
+	target?: ReportTarget;
 }
 
 const CONTACT_TIMEOUT_MS = 10_000;
@@ -38,7 +46,8 @@ export async function submitReport(request: ReportRequest): Promise<ApiOutcome<s
 		category: request.category,
 		target_url: request.targetUrl,
 		description: request.description,
-		contact_email: request.contactEmail
+		contact_email: request.contactEmail,
+		...(request.target ? { target: request.target } : {})
 	});
 	return interpretResult(result, readCaseReference);
 }
