@@ -1000,11 +1000,19 @@ is no HTTP endpoint for creating the first administrator.
 ### New permissions after an upgrade
 
 Existing administrators do not receive permissions that an upgrade introduces
-until the command runs again. Media support added the permission
-`media.remove`, which removes an image so that it is no longer delivered, and
-reports added `reports.manage`, which handles reports. Installations set up
-before one of them need to run the command once more for an existing
-administrator:
+until the command runs again. Upgrades have added these permissions:
+
+| Permission                | Allows                                                        |
+| ------------------------- | ------------------------------------------------------------- |
+| `media.remove`            | removing an image so that it is no longer delivered           |
+| `reports.manage`          | handling reports                                              |
+| `content.redact`          | permanently removing content, also from earlier versions      |
+| `accounts.restrict`       | restricting accounts and bots, and lifting restrictions       |
+| `articles.protect`        | protecting articles from changes, and lifting the protection  |
+| `articles.edit_protected` | changing articles while they are protected                    |
+
+Installations set up before one of them need to run the command once more for
+an existing administrator:
 
 ```sh
 docker compose exec api rhemon_api grant-administrator <username>
