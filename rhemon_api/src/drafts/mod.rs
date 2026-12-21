@@ -2,6 +2,7 @@
 
 mod cleanup;
 mod errors;
+mod export;
 mod handlers;
 mod limits;
 mod models;
@@ -11,6 +12,7 @@ mod responses;
 mod service;
 
 pub use cleanup::{clean_up_publication_receipts, run_draft_cleanup};
+pub(crate) use export::read_exported_draft;
 pub(crate) use handlers::routes;
 pub use limits::{DraftLimits, DraftState};
 pub use models::{

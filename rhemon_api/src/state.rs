@@ -5,6 +5,7 @@ use std::sync::Arc;
 use sqlx::PgPool;
 
 use crate::{
+    account_export::AccountExports,
     accounts::{AllowedOrigin, AuthState, SessionSettings},
     articles::{ArticleState, SearchState},
     client_ip::TrustedProxies,
@@ -25,6 +26,7 @@ use crate::{
 pub struct AppState {
     pub(crate) db: PgPool,
     pub(crate) auth: Arc<AuthState>,
+    pub(crate) account_exports: Arc<AccountExports>,
     pub(crate) sessions: Arc<SessionSettings>,
     pub(crate) articles: Arc<ArticleState>,
     pub(crate) document_reads: Arc<DocumentReads>,
@@ -56,6 +58,7 @@ impl AppState {
                 sessions,
                 mailer,
             )),
+            account_exports: Arc::new(AccountExports::default()),
             sessions: Arc::new(SessionSettings::new(sessions)),
             articles: Arc::new(ArticleState::new(articles)),
             document_reads: Arc::new(DocumentReads::default()),

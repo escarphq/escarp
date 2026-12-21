@@ -1,11 +1,13 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 
 mod errors;
+mod export;
 mod handlers;
 mod models;
 mod repository;
 mod service;
 
+pub(crate) use export::find_exported_profile_document;
 pub(crate) use handlers::{respond_with_own_document, routes};
 pub use models::{ProfileDocument, ProfileDocumentVisibility, ProfileRevisionId};
 pub use service::{

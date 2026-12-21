@@ -3,6 +3,7 @@
 mod administrator;
 mod audit_log;
 mod catalog;
+mod export;
 mod handlers;
 mod identity_search;
 mod models;
@@ -11,6 +12,7 @@ mod service;
 
 pub use administrator::{AdministratorGrant, GrantAdministratorError, grant_administrator};
 pub use catalog::{Permission, PermissionSet};
+pub(crate) use export::list_exported_roles;
 pub(crate) use handlers::routes;
 pub use models::{RoleId, RoleName};
 pub(crate) use service::{

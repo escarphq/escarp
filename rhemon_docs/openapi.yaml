@@ -551,6 +551,55 @@ paths:
                     $ref: "#/components/schemas/Account"
         "401":
           $ref: "#/components/responses/Unauthenticated"
+  /api/v1/account/export:
+    get:
+      operationId: exportAccount
+      summary: Export the data of the authenticated account
+      description: >
+        A JSON file with the account, its profile and its contributions,
+        intended as an ordinary download link. Restricted accounts may use it
+        too. It never contains credentials, internal notes, reports, audit
+        log entries or removed text. The response is streamed while it is
+        read from the database and is not a snapshot of a single moment. If
+        an error occurs meanwhile or the client reads too slowly, the
+        connection is closed before the response is complete, so an
+        interrupted file is never valid JSON. An account may request 5
+        exports per hour and run one at a time. Failed and aborted exports
+        count toward the 5 per hour; requests answered with `503` do not.
+      tags: [account]
+      security:
+        - sessionCookie: []
+      responses:
+        "200":
+          description: The export.
+          headers:
+            Cache-Control:
+              $ref: "#/components/headers/NoStore"
+            Content-Disposition:
+              description: >
+                `attachment` with the file name
+                `rhemon-export-<username>.json`.
+              schema:
+                type: string
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/AccountExport"
+        "401":
+          $ref: "#/components/responses/Unauthenticated"
+        "429":
+          $ref: "#/components/responses/RateLimited"
+        "503":
+          description: >
+            Too many exports are running, or one of this account still is.
+            Code: `service_busy`.
+          headers:
+            Retry-After:
+              $ref: "#/components/headers/RetryAfter"
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
   /api/v1/account/permissions:
     get:
       operationId: getAccountPermissions
@@ -6655,6 +6704,498 @@ components:
           type: [string, "null"]
           enum: [lifted, replaced, null]
           description: Null while the protection is active and if it expired.
+    AccountExport:
+      type: object
+      description: >
+        The data of one account. Lists contain every entry in a stable order,
+        dated content starting with the newest. Fields may be added within a
+        version.
+      required:
+        - format
+        - version
+        - exported_at
+        - account
+        - profile
+        - profile_document
+        - roles
+        - badges
+        - sessions
+        - licence_consents
+        - restrictions
+        - media
+        - revisions
+        - article_changes
+        - drafts
+        - comments
+        - watchlist
+        - notifications_read_until
+      properties:
+        format:
+          type: string
+          const: rhemon-account-export
+        version:
+          type: integer
+          const: 1
+        exported_at:
+          type: string
+          format: date-time
+        account:
+          type: object
+          required:
+            - id
+            - username
+            - created_at
+            - email_addresses
+          properties:
+            id:
+              type: string
+              format: uuid
+            username:
+              type: string
+            created_at:
+              type: string
+              format: date-time
+            email_addresses:
+              type: array
+              items:
+                type: object
+                required:
+                  - address
+                  - is_primary
+                  - verified_at
+                properties:
+                  address:
+                    type: string
+                    format: email
+                  is_primary:
+                    type: boolean
+                  verified_at:
+                    type: [string, "null"]
+                    format: date-time
+        profile:
+          type: [object, "null"]
+          required:
+            - display_name
+            - biography
+            - avatar_media_id
+            - featured_badges
+          properties:
+            display_name:
+              type: string
+            biography:
+              type: string
+            avatar_media_id:
+              type: [string, "null"]
+              format: uuid
+            featured_badges:
+              type: array
+              items:
+                $ref: "#/components/schemas/BadgeId"
+        profile_document:
+          type: [object, "null"]
+          description: >
+            The current profile document, or null if there is none.
+          required:
+            - language
+            - visibility
+            - updated_at
+            - document
+          properties:
+            language:
+              $ref: "#/components/schemas/ContentLanguage"
+            visibility:
+              $ref: "#/components/schemas/ProfileDocumentVisibility"
+            updated_at:
+              type: string
+              format: date-time
+              description: >
+                When the document was published or its visibility last changed.
+            document:
+              description: >
+                Null while the stored document may hold redacted content.
+              oneOf:
+                - $ref: "#/components/schemas/Document"
+                - type: "null"
+        roles:
+          type: array
+          items:
+            type: object
+            required:
+              - id
+              - name
+              - assigned_at
+            properties:
+              id:
+                type: string
+                format: uuid
+              name:
+                type: string
+              assigned_at:
+                type: string
+                format: date-time
+        badges:
+          type: array
+          description: >
+            Current and former awards.
+          items:
+            type: object
+            required:
+              - badge
+              - awarded_at
+              - expires_at
+              - ended_at
+            properties:
+              badge:
+                $ref: "#/components/schemas/BadgeId"
+              awarded_at:
+                type: string
+                format: date-time
+              expires_at:
+                type: [string, "null"]
+                format: date-time
+              ended_at:
+                type: [string, "null"]
+                format: date-time
+        sessions:
+          type: array
+          items:
+            type: object
+            required:
+              - user_agent
+              - created_at
+              - last_used_at
+              - expires_at
+            properties:
+              user_agent:
+                type: [string, "null"]
+                maxLength: 256
+              created_at:
+                type: string
+                format: date-time
+              last_used_at:
+                type: string
+                format: date-time
+              expires_at:
+                type: string
+                format: date-time
+        licence_consents:
+          type: array
+          items:
+            type: object
+            required:
+              - scope
+              - article_id
+              - revision_id
+              - licence
+              - confirmed_at
+            properties:
+              scope:
+                type: string
+                enum: [article, profile]
+              article_id:
+                type: [string, "null"]
+                format: uuid
+                description: >
+                  Null for the scope `profile`.
+              revision_id:
+                type: [string, "null"]
+                format: uuid
+                description: >
+                  The revision the licence was confirmed with. Null for the
+                  scope `profile`.
+              licence:
+                $ref: "#/components/schemas/LicenceReference"
+              confirmed_at:
+                type: string
+                format: date-time
+        restrictions:
+          type: array
+          items:
+            type: object
+            required:
+              - reason
+              - created_at
+              - expires_at
+              - ended_at
+            properties:
+              reason:
+                type: string
+              created_at:
+                type: string
+                format: date-time
+              expires_at:
+                type: [string, "null"]
+                format: date-time
+              ended_at:
+                type: [string, "null"]
+                format: date-time
+                description: >
+                  When the restriction was lifted or expired.
+        media:
+          type: array
+          items:
+            $ref: "#/components/schemas/ExportedMedia"
+        revisions:
+          type: array
+          description: >
+            Published revisions without their public documents.
+          items:
+            type: object
+            required:
+              - id
+              - kind
+              - article
+              - parent_id
+              - created_at
+              - summary
+              - summary_redacted
+              - licence
+              - path
+            properties:
+              id:
+                type: string
+                format: uuid
+              kind:
+                type: string
+                enum: [created, edited, restored, reverted, translated]
+                description: The same values as in `Change`.
+              article:
+                $ref: "#/components/schemas/ArticleReference"
+              parent_id:
+                type: [string, "null"]
+                format: uuid
+                description: The preceding revision, or null for the first one.
+              created_at:
+                type: string
+                format: date-time
+              summary:
+                type: string
+                description: >
+                  Empty if `summary_redacted` is true.
+              summary_redacted:
+                type: boolean
+              licence:
+                description: >
+                  Null for revisions from before licences were recorded.
+                oneOf:
+                  - $ref: "#/components/schemas/LicenceReference"
+                  - type: "null"
+              path:
+                type: string
+                description: >
+                  Path of the revision with its document on this server.
+        article_changes:
+          type: array
+          items:
+            type: object
+            required:
+              - id
+              - kind
+              - created_at
+              - article
+              - details
+            properties:
+              id:
+                type: string
+                format: uuid
+              kind:
+                type: string
+                enum:
+                  - language_changed
+                  - address_changed
+                  - text_kind_changed
+                  - translation_linked
+                  - translation_unlinked
+              created_at:
+                type: string
+                format: date-time
+              article:
+                $ref: "#/components/schemas/ArticleReference"
+              details:
+                description: The same details as in `Change`.
+                oneOf:
+                  - $ref: "#/components/schemas/AddressChangeDetails"
+                  - $ref: "#/components/schemas/TextKindChangeDetails"
+                  - $ref: "#/components/schemas/TranslationLinkChangeDetails"
+        drafts:
+          type: array
+          items:
+            type: object
+            required:
+              - id
+              - kind
+              - article_id
+              - base_revision_id
+              - slug
+              - title
+              - language
+              - text_kind
+              - created_at
+              - updated_at
+              - document
+            properties:
+              id:
+                type: string
+                format: uuid
+              kind:
+                $ref: "#/components/schemas/DraftKind"
+              article_id:
+                type: [string, "null"]
+                format: uuid
+                description: >
+                  Null for new articles and profile documents.
+              base_revision_id:
+                type: [string, "null"]
+                format: uuid
+                description: The revision the draft is based on.
+              slug:
+                type: [string, "null"]
+                description: >
+                  The planned slug of a new article. Null if `document` is null.
+              title:
+                type: [string, "null"]
+                description: >
+                  Plain text of the title heading. Null if `document` is null.
+              language:
+                $ref: "#/components/schemas/ContentLanguage"
+              text_kind:
+                description: >
+                  The text kind a new article will be published with. Null for
+                  drafts of existing articles and profiles.
+                oneOf:
+                  - $ref: "#/components/schemas/TextKind"
+                  - type: "null"
+              created_at:
+                type: string
+                format: date-time
+              updated_at:
+                type: string
+                format: date-time
+              document:
+                description: >
+                  The document as stored, which may use an older schema version.
+                  Null if the draft may still hold redacted content.
+                oneOf:
+                  - $ref: "#/components/schemas/Document"
+                  - type: "null"
+        comments:
+          type: array
+          items:
+            type: object
+            required:
+              - id
+              - article_id
+              - parent_id
+              - created_at
+              - edited_at
+              - deleted
+              - body
+            properties:
+              id:
+                type: string
+                format: uuid
+              article_id:
+                type: string
+                format: uuid
+              parent_id:
+                type: [string, "null"]
+                format: uuid
+              created_at:
+                type: string
+                format: date-time
+              edited_at:
+                type: [string, "null"]
+                format: date-time
+              deleted:
+                type: [string, "null"]
+                enum: [author, moderator, null]
+                description: Who deleted the comment, or null if it is visible.
+              body:
+                description: >
+                  Null if the comment was deleted.
+                oneOf:
+                  - $ref: "#/components/schemas/CommentBody"
+                  - type: "null"
+        watchlist:
+          type: array
+          items:
+            type: object
+            required:
+              - article_id
+              - watched_at
+            properties:
+              article_id:
+                type: string
+                format: uuid
+              watched_at:
+                type: string
+                format: date-time
+        notifications_read_until:
+          type: [string, "null"]
+          format: date-time
+          description: >
+            The time of the newest notification marked as read, or null.
+    ExportedMedia:
+      type: object
+      description: >
+        Media uploaded by the exported account.
+      required:
+        - id
+        - status
+        - visibility
+        - content_type
+        - byte_size
+        - width
+        - height
+        - attribution
+        - failure
+        - created_at
+        - released_at
+        - published_at
+        - variants
+      properties:
+        id:
+          type: string
+          format: uuid
+        status:
+          type: string
+          enum: [uploading, pending, processing, ready, failed, removed]
+        visibility:
+          type: string
+          enum: [unpublished, public]
+        content_type:
+          type: [string, "null"]
+          enum: [image/jpeg, image/png, image/webp, null]
+        byte_size:
+          type: integer
+        width:
+          type: [integer, "null"]
+        height:
+          type: [integer, "null"]
+        attribution:
+          description: >
+            Null for removed media, whose text is removed as well.
+          oneOf:
+            - $ref: "#/components/schemas/MediaAttribution"
+            - type: "null"
+        failure:
+          type: [string, "null"]
+          enum: [invalid_image, image_too_large, processing_failed, null]
+        created_at:
+          type: string
+          format: date-time
+        released_at:
+          type: [string, "null"]
+          format: date-time
+        published_at:
+          type: [string, "null"]
+          format: date-time
+        variants:
+          type: array
+          description: >
+            Links to the stored images. Empty unless the status is `ready`.
+          items:
+            $ref: "#/components/schemas/MediaVariant"
     OwnRestriction:
       type: object
       required: [id, reason, created_at, expires_at]

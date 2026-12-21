@@ -2,6 +2,7 @@
 
 mod cleanup;
 mod email;
+mod export;
 mod models;
 mod repository;
 mod service;
@@ -11,6 +12,7 @@ mod verification_mail;
 
 pub use cleanup::{RegistrationCleanup, clean_up_registrations, run_registration_cleanup};
 pub use email::{EmailAddress, EmailAddressError};
+pub(crate) use export::{ExportedAccount, find_exported_account};
 pub(crate) use models::Account;
 pub(crate) use repository::find_account;
 pub(super) use repository::{lock_recipient, reclaim_expired_registration};

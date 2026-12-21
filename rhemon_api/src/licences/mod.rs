@@ -1,10 +1,12 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 
 mod errors;
+mod export;
 mod models;
 mod repository;
 mod service;
 
+pub(crate) use export::{list_exported_article_consents, list_exported_profile_consents};
 pub use models::{
     CURRENT_LICENCE_KEY, CURRENT_TERMS_VERSION, ConsentReason, ConsentStatus, LicenceReference,
 };

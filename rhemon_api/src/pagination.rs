@@ -7,6 +7,7 @@ use uuid::Uuid;
 const DEFAULT_PAGE_SIZE: u8 = 50;
 const MAX_PAGE_SIZE: u8 = 100;
 pub(crate) const MAX_CURSOR_TIMESTAMP_MICROS: i64 = 253_402_300_800_000_000;
+pub(crate) const EXPORT_PAGE_SIZE: i64 = 100;
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub struct PageSize(u8);
@@ -66,6 +67,29 @@ impl fmt::Display for TimestampCursor {
     }
 }
 
+pub(crate) struct ExportPage<T, C> {
+    pub(crate) entries: Vec<T>,
+    pub(crate) next: Option<C>,
+}
+
+impl<T, C> ExportPage<T, C> {
+    pub(crate) fn from_rows(rows: Vec<T>, cursor_of: impl FnOnce(&T) -> C) -> Self {
+        let is_full = i64::try_from(rows.len()).is_ok_and(|count| count >= EXPORT_PAGE_SIZE);
+        let next = rows.last().filter(|_| is_full).map(cursor_of);
+        Self {
+            entries: rows,
+            next,
+        }
+    }
+
+    pub(crate) fn map<U>(self, convert: impl FnMut(T) -> U) -> ExportPage<U, C> {
+        ExportPage {
+            entries: self.entries.into_iter().map(convert).collect(),
+            next: self.next,
+        }
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -76,5 +100,18 @@ mod tests {
         assert_eq!(PageSize::new(100).unwrap().get(), 100);
         assert_eq!(PageSize::new(0), Err(PageSizeError));
         assert_eq!(PageSize::new(101), Err(PageSizeError));
+    }
+
+    #[test]
+    fn continues_only_after_full_export_pages() {
+        let full = ExportPage::from_rows((1..=EXPORT_PAGE_SIZE).collect(), |last| *last);
+        assert_eq!(full.next, Some(EXPORT_PAGE_SIZE));
+
+        let partial = ExportPage::from_rows((1..EXPORT_PAGE_SIZE).collect(), |last| *last);
+        assert_eq!(partial.next, None);
+        assert_eq!(
+            ExportPage::from_rows(Vec::<i64>::new(), |last| *last).next,
+            None
+        );
     }
 }

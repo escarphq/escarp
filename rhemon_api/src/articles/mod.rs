@@ -5,6 +5,7 @@ mod changes;
 mod comparisons;
 mod discussions;
 mod errors;
+mod export;
 mod handlers;
 mod language_address_history;
 mod languages;
@@ -30,6 +31,7 @@ pub use addresses::{
     ArticleAddressChangePage, ArticleSlugChange, ChangeArticleAddressError,
     change_article_language, change_article_slug, list_article_address_changes,
 };
+pub(crate) use changes::list_exported_article_changes;
 pub use changes::{
     Change, ChangeDetails, ChangeFilter, ChangeId, ChangeKind, ChangeKindError, ChangeKindFilter,
     ChangePage, ChangedRevision, RevisionReference, list_changes, list_contributions,
@@ -40,9 +42,10 @@ pub use comparisons::{
 };
 pub(crate) use discussions::{
     CommentRemovalEvent, find_comment_removal_event, find_comment_text,
-    is_comment_removal_outstanding, replay_comment_removal,
+    is_comment_removal_outstanding, list_exported_comments, replay_comment_removal,
 };
 pub(crate) use errors::{reject_document, reject_request_body};
+pub(crate) use export::list_exported_revisions;
 pub(crate) use handlers::{
     receive_write_body, respond_published, respond_replayed_publication, routes,
 };
@@ -63,12 +66,13 @@ pub use models::{
     ArticleRevision, ArticleSummary, PageSize, PageSizeError, PublishedRevision, RandomArticle,
     RestoredFrom, RevisionAuthor, RevisionId, RevisionMetadata, RevisionPage, TranslationSource,
 };
+pub(crate) use notifications::find_exported_read_marker;
 pub use protections::{ArticleProtected, EditArticleError};
 pub use redaction_guard::{RedactionGuardError, find_subject_of_revision};
 pub(crate) use redaction_guard::{
     UUID_PATTERN, check_profile_document_resolved, check_redactions, find_head_document,
     find_head_document_bytes, find_redactions_holding_draft, load_redaction_context,
-    load_stored_mappings, lock_subject_for_creation,
+    load_stored_mappings, lock_subject_for_creation, may_draft_hold_redacted_content,
 };
 pub use restores::{
     RESTORES_PER_ACCOUNT, RestoreLimitExceeded, RestoreRevisionError, check_restore_allowance,
@@ -105,3 +109,4 @@ pub use validation::{
     RevisionSummaryError,
 };
 pub(crate) use validation::{NEUTRAL_ADDRESS_REASON, NEUTRAL_SLUG_PATTERN};
+pub(crate) use watchlist::list_exported_watches;

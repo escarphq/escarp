@@ -8,14 +8,15 @@ use tower_http::{
 use tracing::{Level, Span};
 
 use crate::{
-    accounts, articles, drafts, error::ApiError, health, media, permissions, redactions, reports,
-    state::AppState,
+    account_export, accounts, articles, drafts, error::ApiError, health, media, permissions,
+    redactions, reports, state::AppState,
 };
 
 pub fn build_router(state: AppState) -> Router {
     Router::new()
         .merge(health::routes())
         .merge(accounts::routes())
+        .merge(account_export::routes())
         .merge(articles::routes())
         .merge(drafts::routes())
         .merge(permissions::routes())

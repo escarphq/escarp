@@ -2,6 +2,7 @@
 
 mod body;
 mod errors;
+mod export;
 mod handlers;
 mod limits;
 mod models;
@@ -9,6 +10,7 @@ mod removals;
 mod repository;
 mod service;
 
+pub(crate) use export::list_exported_comments;
 pub(super) use handlers::routes;
 pub(super) use models::{Comment, CommentId};
 pub(crate) use removals::{

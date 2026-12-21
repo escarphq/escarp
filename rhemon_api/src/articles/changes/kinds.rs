@@ -77,6 +77,16 @@ impl ChangeKindFilter {
         Ok(Self(kinds))
     }
 
+    pub(super) fn without_revisions() -> Self {
+        Self(vec![
+            ChangeKind::LanguageChanged,
+            ChangeKind::AddressChanged,
+            ChangeKind::TextKindChanged,
+            ChangeKind::TranslationLinked,
+            ChangeKind::TranslationUnlinked,
+        ])
+    }
+
     pub(super) fn kinds(&self) -> &[ChangeKind] {
         &self.0
     }

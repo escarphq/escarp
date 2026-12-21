@@ -12,7 +12,10 @@ use super::{
     blobs::{BlobGeneration, BlobKey, lock_current_blobs, register_blobs},
     processing::ProcessedImage,
 };
-use crate::accounts::IdentityId;
+use crate::{
+    accounts::IdentityId,
+    pagination::{EXPORT_PAGE_SIZE, ExportPage},
+};
 
 const MEDIA_UPLOADS_LOCK_NAMESPACE: i32 = 0x6d65_6469;
 const MAX_LISTED_DRAFT_REFERENCES: i64 = 20;
@@ -283,6 +286,30 @@ pub(super) async fn list_own_media(
     .fetch_all(db)
     .await?;
     Ok(rows.into_iter().filter_map(media_from_row).collect())
+}
+
+pub(super) async fn list_media_of_owner(
+    db: &PgPool,
+    owner: IdentityId,
+    before: Option<MediaId>,
+) -> Result<ExportPage<Media, MediaId>, sqlx::Error> {
+    let rows: Vec<MediaRow> = sqlx::query_as(select_media!(
+        "WHERE owner_id = $1 AND id < $2
+         ORDER BY id DESC
+         LIMIT $3"
+    ))
+    .bind(owner)
+    .bind(before.map_or(Uuid::max(), MediaId::as_uuid))
+    .bind(EXPORT_PAGE_SIZE)
+    .fetch_all(db)
+    .await?;
+    let media = rows
+        .into_iter()
+        .map(|row| {
+            media_from_row(row).ok_or_else(|| sqlx::Error::Decode("stored media is invalid".into()))
+        })
+        .collect::<Result<Vec<_>, _>>()?;
+    Ok(ExportPage::from_rows(media, |media| media.id))
 }
 
 pub(super) async fn list_public_media(

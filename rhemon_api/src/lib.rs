@@ -1,5 +1,6 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 
+mod account_export;
 pub mod accounts;
 pub mod app;
 pub mod articles;

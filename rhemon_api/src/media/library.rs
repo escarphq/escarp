@@ -306,7 +306,7 @@ pub async fn delete_media(
     Ok(())
 }
 
-async fn attach_variants(db: &PgPool, media: &mut [Media]) -> Result<(), sqlx::Error> {
+pub(super) async fn attach_variants(db: &PgPool, media: &mut [Media]) -> Result<(), sqlx::Error> {
     let ready: Vec<MediaId> = media
         .iter()
         .filter(|media| media.status == MediaStatus::Ready)

@@ -20,6 +20,7 @@ pub use auth::{
     RegistrationError, clean_up_password_resets, deliver_password_reset_emails, register_user,
     request_password_reset, run_password_reset_cleanup,
 };
+pub(crate) use badges::list_exported_badges;
 pub use badges::{
     AwardBadgeError, Badge, BadgeAward, BadgeCategory, BadgeOrigin, BadgeRevocation, HeldBadge,
     RevokeBadgeError, award_badge, list_held_badges, revoke_badge,
@@ -38,14 +39,18 @@ pub use profiles::{
 };
 pub(crate) use profiles::{
     find_current_profile_document_bytes, find_current_profile_document_value,
-    find_own_profile_document, find_profile_document_language, is_blank_character,
-    is_spoofing_character, publish_profile_document_in_transaction, respond_with_own_document,
+    find_exported_profile, find_exported_profile_document, find_own_profile_document,
+    find_profile_document_language, is_blank_character, is_spoofing_character,
+    publish_profile_document_in_transaction, respond_with_own_document,
 };
 pub use restrictions::{AccountRestricted, ContributionError};
 pub(crate) use restrictions::{
-    ContributorSession, is_restricted, require_unrestricted, restriction_is_active,
+    ContributorSession, is_restricted, list_exported_restrictions, require_unrestricted,
+    restriction_is_active,
 };
-pub(crate) use sessions::{CsrfProtectedSession, CurrentSession, SessionSettings, private_json};
+pub(crate) use sessions::{
+    CsrfProtectedSession, CurrentSession, SessionSettings, list_exported_sessions, private_json,
+};
 pub use sessions::{clean_up_expired_sessions, run_session_cleanup};
 pub use users::{
     ConfirmEmailVerificationError, EmailAddress, EmailAddressError, EmailVerificationLimits,
@@ -56,6 +61,7 @@ pub use users::{
     request_verification_email, run_registration_cleanup, run_verification_email_delivery,
     send_verification_email,
 };
+pub(crate) use users::{ExportedAccount, find_exported_account};
 
 pub(crate) fn routes() -> Router<crate::state::AppState> {
     auth::routes()

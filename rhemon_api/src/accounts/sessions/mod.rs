@@ -2,6 +2,7 @@
 
 mod cleanup;
 mod cookie;
+mod export;
 mod extract;
 mod handlers;
 mod models;
@@ -10,6 +11,7 @@ mod service;
 mod token;
 
 pub use cleanup::{clean_up_expired_sessions, run_session_cleanup};
+pub(crate) use export::list_exported_sessions;
 pub(crate) use extract::{CsrfProtectedSession, CurrentSession};
 pub(crate) use handlers::{private_json, routes};
 pub(crate) use models::{AuthenticatedSession, SessionView, StartedSession};

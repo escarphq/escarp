@@ -233,6 +233,59 @@ pub(crate) async fn find_redactions_holding_draft(
     .await
 }
 
+pub(crate) async fn may_draft_hold_redacted_content(
+    connection: &mut PgConnection,
+    subject_type: &str,
+    subject: Uuid,
+    draft: Uuid,
+) -> Result<bool, sqlx::Error> {
+    sqlx::query_scalar(
+        "WITH draft AS (
+             SELECT document::text AS document, created_at
+             FROM document_drafts
+             WHERE id = $3
+         ),
+         later AS (
+             SELECT redactions.affected
+             FROM redactions
+             JOIN draft ON redactions.created_at >= draft.created_at
+             WHERE redactions.subject_type = $1 AND redactions.subject_id = $2
+         ),
+         removed AS (
+             SELECT element_id::text AS identifier
+             FROM redacted_elements
+             WHERE subject_id = $2
+             UNION
+             SELECT related.identifier
+             FROM later
+             CROSS JOIN LATERAL jsonb_array_elements_text(
+                 COALESCE(later.affected -> 'related_identifiers', '[]')
+             ) AS related (identifier)
+         )
+         SELECT EXISTS (
+             SELECT 1 FROM redactions WHERE subject_type = $1 AND subject_id = $2
+         ) AND (
+             EXISTS (
+                 SELECT 1
+                 FROM later
+                 WHERE affected ->> 'unresolved_publication' IS NOT NULL
+                     OR COALESCE((affected ->> 'unresolved_revisions')::int8, 0) > 0
+             ) OR EXISTS (
+                 SELECT 1
+                 FROM draft
+                 CROSS JOIN LATERAL regexp_matches(draft.document, $4, 'g') AS found (match)
+                 JOIN removed ON removed.identifier = found.match[1]
+             )
+         )",
+    )
+    .bind(subject_type)
+    .bind(subject)
+    .bind(draft)
+    .bind(UUID_PATTERN)
+    .fetch_one(connection)
+    .await
+}
+
 pub(crate) async fn load_redaction_context(
     connection: &mut PgConnection,
     redaction: Uuid,

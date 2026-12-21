@@ -10,19 +10,23 @@ use crate::{
     articles::validation::{NEUTRAL_ADDRESS_REASON, NEUTRAL_SLUG_PATTERN},
 };
 
+macro_rules! revision_kind {
+    () => {
+        "CASE
+             WHEN restored_from_revision_id IS NOT NULL THEN 'restored'
+             WHEN reverted_revision_id IS NOT NULL THEN 'reverted'
+             WHEN parent_revision_id IS NOT NULL THEN 'edited'
+             WHEN translation_source_revision_id IS NOT NULL THEN 'translated'
+             ELSE 'created'
+         END"
+    };
+}
+
+pub(in crate::articles) use revision_kind;
+
 macro_rules! revision_kind_is {
     ($kind:literal) => {
-        concat!(
-            "CASE
-                 WHEN restored_from_revision_id IS NOT NULL THEN 'restored'
-                 WHEN reverted_revision_id IS NOT NULL THEN 'reverted'
-                 WHEN parent_revision_id IS NOT NULL THEN 'edited'
-                 WHEN translation_source_revision_id IS NOT NULL THEN 'translated'
-                 ELSE 'created'
-             END = '",
-            $kind,
-            "'"
-        )
+        concat!(revision_kind!(), " = '", $kind, "'")
     };
 }
 

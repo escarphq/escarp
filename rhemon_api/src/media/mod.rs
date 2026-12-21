@@ -3,6 +3,7 @@
 mod blobs;
 mod cleanup;
 mod errors;
+mod export;
 mod handlers;
 mod library;
 mod licenses;
@@ -22,6 +23,7 @@ pub use cleanup::{MediaCleanup, MediaCleanupError, clean_up_media, run_media_cle
 pub(crate) use errors::{
     reject_media_reference, reject_unavailable_media, reject_unready_media, reject_unreleased_media,
 };
+pub(crate) use export::list_exported_media;
 pub(crate) use handlers::{VariantView, routes, variant_views};
 pub use library::{
     DeleteMediaError, MAX_RESOLVED_MEDIA, MediaIdList, MediaIdListError, MediaResolution,
