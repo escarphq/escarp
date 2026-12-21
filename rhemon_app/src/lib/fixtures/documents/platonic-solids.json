@@ -1,0 +1,664 @@
+{
+	"schema": 1,
+	"root": "01a2a000-0000-7000-8000-000000000001",
+	"sources": {
+		"01a2a000-0000-7000-8000-000000000020": {
+			"csl": {
+				"type": "book",
+				"title": "Elements",
+				"author": [
+					{
+						"literal": "Euclid"
+					}
+				]
+			}
+		}
+	},
+	"nodes": {
+		"01a2a000-0000-7000-8000-000000000001": {
+			"type": "article",
+			"children": [
+				"01a2a000-0000-7000-8000-000000000002",
+				"01a2a000-0000-7000-8000-000000000003",
+				"01a2a000-0000-7000-8000-00000000000c",
+				"01a2a000-0000-7000-8000-000000000004",
+				"01a2a000-0000-7000-8000-000000000005",
+				"01a2a000-0000-7000-8000-000000000006",
+				"01a2a000-0000-7000-8000-000000000007",
+				"01a2a000-0000-7000-8000-000000000008",
+				"01a2a000-0000-7000-8000-000000000009",
+				"01a2a000-0000-7000-8000-00000000000a"
+			],
+			"layouts": {
+				"wide": {
+					"mode": "free",
+					"width": 1200,
+					"height": 1600
+				}
+			},
+			"style": {
+				"background": {
+					"color": "#f7f4ec",
+					"gradient": {
+						"type": "linear",
+						"angle": 180,
+						"stops": [
+							{
+								"color": "#f7f4ec",
+								"position": 0
+							},
+							{
+								"color": "#e8e2d2",
+								"position": 1
+							}
+						]
+					}
+				}
+			}
+		},
+		"01a2a000-0000-7000-8000-000000000002": {
+			"type": "heading",
+			"content": [
+				{
+					"type": "text",
+					"text": "Platonic solids"
+				}
+			],
+			"style": {
+				"typography": {
+					"font": "serif",
+					"size": 64,
+					"weight": 600,
+					"lineHeight": 1.1,
+					"letterSpacing": -0.01,
+					"color": "#1d2b3a"
+				}
+			},
+			"frames": {
+				"wide": {
+					"x": 60,
+					"y": 60,
+					"width": 1080,
+					"height": 90,
+					"z": 0
+				}
+			}
+		},
+		"01a2a000-0000-7000-8000-000000000003": {
+			"type": "text",
+			"blocks": [
+				{
+					"id": "01a2a000-0000-7000-8000-000000000040",
+					"type": "paragraph",
+					"content": [
+						{
+							"type": "text",
+							"text": "A Platonic solid is a convex regular polyhedron. Every one of them satisfies "
+						},
+						{
+							"type": "math",
+							"tex": "V - E + F = 2",
+							"alt": "V minus E plus F equals 2"
+						},
+						{
+							"type": "text",
+							"text": "."
+						},
+						{
+							"type": "citation",
+							"id": "01a2a000-0000-7000-8000-000000000030",
+							"sources": ["01a2a000-0000-7000-8000-000000000020"],
+							"locator": "XIII"
+						}
+					]
+				}
+			],
+			"style": {
+				"typography": {
+					"size": 20,
+					"align": "justify",
+					"paragraphSpacing": 12
+				}
+			},
+			"frames": {
+				"wide": {
+					"x": 60,
+					"y": 180,
+					"width": 520,
+					"height": 160,
+					"z": 0
+				}
+			}
+		},
+		"01a2a000-0000-7000-8000-00000000000c": {
+			"type": "text",
+			"blocks": [
+				{
+					"id": "01a2a000-0000-7000-8000-000000000041",
+					"type": "quote",
+					"content": [
+						{
+							"type": "text",
+							"text": "There is no royal road to geometry."
+						}
+					],
+					"attribution": [
+						{
+							"type": "text",
+							"text": "Euclid, according to Proclus"
+						}
+					]
+				}
+			],
+			"frames": {
+				"wide": {
+					"x": 620,
+					"y": 180,
+					"width": 520,
+					"height": 160,
+					"z": 0
+				}
+			}
+		},
+		"01a2a000-0000-7000-8000-000000000004": {
+			"type": "table",
+			"caption": [
+				{
+					"type": "text",
+					"text": "Faces, vertices and edges"
+				},
+				{
+					"type": "citation",
+					"id": "01a2a000-0000-7000-8000-000000000031",
+					"sources": ["01a2a000-0000-7000-8000-000000000020"]
+				}
+			],
+			"columns": [
+				{
+					"width": 2
+				},
+				{},
+				{},
+				{}
+			],
+			"rows": [
+				{
+					"cells": [
+						{
+							"id": "01a2a000-0000-7000-8000-000000000100",
+							"content": [
+								{
+									"type": "text",
+									"text": "Solid"
+								}
+							],
+							"rowspan": 2,
+							"valign": "middle"
+						},
+						{
+							"id": "01a2a000-0000-7000-8000-000000000101",
+							"content": [
+								{
+									"type": "text",
+									"text": "Number of"
+								}
+							],
+							"colspan": 3,
+							"align": "center"
+						}
+					]
+				},
+				{
+					"cells": [
+						{
+							"id": "01a2a000-0000-7000-8000-000000000102",
+							"content": [
+								{
+									"type": "text",
+									"text": "Faces"
+								}
+							],
+							"align": "end"
+						},
+						{
+							"id": "01a2a000-0000-7000-8000-000000000103",
+							"content": [
+								{
+									"type": "text",
+									"text": "Vertices"
+								}
+							],
+							"align": "end"
+						},
+						{
+							"id": "01a2a000-0000-7000-8000-000000000104",
+							"content": [
+								{
+									"type": "text",
+									"text": "Edges"
+								}
+							],
+							"align": "end"
+						}
+					]
+				},
+				{
+					"cells": [
+						{
+							"id": "01a2a000-0000-7000-8000-000000000105",
+							"content": [
+								{
+									"type": "text",
+									"text": "Tetrahedron"
+								}
+							],
+							"fill": "#e7f0ff"
+						},
+						{
+							"id": "01a2a000-0000-7000-8000-000000000106",
+							"content": [
+								{
+									"type": "text",
+									"text": "4"
+								}
+							],
+							"align": "end"
+						},
+						{
+							"id": "01a2a000-0000-7000-8000-000000000107",
+							"content": [
+								{
+									"type": "text",
+									"text": "4"
+								}
+							],
+							"align": "end"
+						},
+						{
+							"id": "01a2a000-0000-7000-8000-000000000108",
+							"content": [
+								{
+									"type": "text",
+									"text": "6"
+								}
+							],
+							"align": "end"
+						}
+					]
+				},
+				{
+					"cells": [
+						{
+							"id": "01a2a000-0000-7000-8000-000000000109",
+							"content": [
+								{
+									"type": "text",
+									"text": "Cube"
+								}
+							]
+						},
+						{
+							"id": "01a2a000-0000-7000-8000-00000000010a",
+							"content": [
+								{
+									"type": "text",
+									"text": "6"
+								}
+							],
+							"align": "end"
+						},
+						{
+							"id": "01a2a000-0000-7000-8000-00000000010b",
+							"content": [
+								{
+									"type": "text",
+									"text": "8"
+								}
+							],
+							"align": "end"
+						},
+						{
+							"id": "01a2a000-0000-7000-8000-00000000010c",
+							"content": [
+								{
+									"type": "text",
+									"text": "12"
+								}
+							],
+							"align": "end"
+						}
+					]
+				},
+				{
+					"cells": [
+						{
+							"id": "01a2a000-0000-7000-8000-00000000010d",
+							"content": [
+								{
+									"type": "text",
+									"text": "Octahedron"
+								}
+							]
+						},
+						{
+							"id": "01a2a000-0000-7000-8000-00000000010e",
+							"content": [
+								{
+									"type": "text",
+									"text": "8"
+								}
+							],
+							"align": "end"
+						},
+						{
+							"id": "01a2a000-0000-7000-8000-00000000010f",
+							"content": [
+								{
+									"type": "text",
+									"text": "6"
+								}
+							],
+							"align": "end"
+						},
+						{
+							"id": "01a2a000-0000-7000-8000-000000000110",
+							"content": [
+								{
+									"type": "text",
+									"text": "12"
+								}
+							],
+							"align": "end"
+						}
+					]
+				},
+				{
+					"cells": [
+						{
+							"id": "01a2a000-0000-7000-8000-000000000111",
+							"content": [
+								{
+									"type": "text",
+									"text": "Dodecahedron"
+								}
+							]
+						},
+						{
+							"id": "01a2a000-0000-7000-8000-000000000112",
+							"content": [
+								{
+									"type": "text",
+									"text": "12"
+								}
+							],
+							"align": "end"
+						},
+						{
+							"id": "01a2a000-0000-7000-8000-000000000113",
+							"content": [
+								{
+									"type": "text",
+									"text": "20"
+								}
+							],
+							"align": "end"
+						},
+						{
+							"id": "01a2a000-0000-7000-8000-000000000114",
+							"content": [
+								{
+									"type": "text",
+									"text": "30"
+								}
+							],
+							"align": "end"
+						}
+					]
+				},
+				{
+					"cells": [
+						{
+							"id": "01a2a000-0000-7000-8000-000000000115",
+							"content": [
+								{
+									"type": "text",
+									"text": "Icosahedron"
+								}
+							]
+						},
+						{
+							"id": "01a2a000-0000-7000-8000-000000000116",
+							"content": [
+								{
+									"type": "text",
+									"text": "20"
+								}
+							],
+							"align": "end"
+						},
+						{
+							"id": "01a2a000-0000-7000-8000-000000000117",
+							"content": [
+								{
+									"type": "text",
+									"text": "12"
+								}
+							],
+							"align": "end"
+						},
+						{
+							"id": "01a2a000-0000-7000-8000-000000000118",
+							"content": [
+								{
+									"type": "text",
+									"text": "30"
+								}
+							],
+							"align": "end"
+						}
+					]
+				}
+			],
+			"headerRows": 2,
+			"headerColumns": 1,
+			"lines": {
+				"show": "rows",
+				"color": "#c4b99a",
+				"width": 1
+			},
+			"frames": {
+				"wide": {
+					"x": 60,
+					"y": 380,
+					"width": 520,
+					"height": 420,
+					"z": 0
+				}
+			}
+		},
+		"01a2a000-0000-7000-8000-000000000005": {
+			"type": "chart",
+			"chart": "bar",
+			"title": "Faces, vertices and edges of the Platonic solids",
+			"description": "The dodecahedron and the icosahedron have 30 edges each, the most of all five.",
+			"categories": ["Tetrahedron", "Cube", "Octahedron", "Dodecahedron", "Icosahedron"],
+			"series": [
+				{
+					"name": "Faces",
+					"color": "#2f6fb0",
+					"values": [4, 6, 8, 12, 20]
+				},
+				{
+					"name": "Vertices",
+					"values": [4, 8, 6, 20, 12]
+				},
+				{
+					"name": "Edges",
+					"values": [6, 12, 12, 30, 30]
+				}
+			],
+			"yAxis": {
+				"title": "Number",
+				"min": 0
+			},
+			"legend": "top",
+			"caption": [
+				{
+					"type": "text",
+					"text": "Values as in the table"
+				}
+			],
+			"style": {
+				"background": {
+					"color": "#ffffff"
+				},
+				"border": {
+					"color": "#c4b99a",
+					"width": 1
+				},
+				"radius": 12,
+				"padding": 16
+			},
+			"frames": {
+				"wide": {
+					"x": 620,
+					"y": 380,
+					"width": 520,
+					"height": 420,
+					"z": 0
+				}
+			}
+		},
+		"01a2a000-0000-7000-8000-000000000006": {
+			"type": "formula",
+			"tex": "V - E + F = 2",
+			"alt": "V minus E plus F equals 2",
+			"caption": [
+				{
+					"type": "text",
+					"text": "Euler's polyhedron formula"
+				}
+			],
+			"style": {
+				"typography": {
+					"size": 32,
+					"align": "center"
+				}
+			},
+			"frames": {
+				"wide": {
+					"x": 60,
+					"y": 840,
+					"width": 520,
+					"height": 120,
+					"z": 0
+				}
+			}
+		},
+		"01a2a000-0000-7000-8000-000000000007": {
+			"type": "figure",
+			"media": "01a2a000-0000-7000-8000-000000000050",
+			"alt": "Five dice in the shape of the Platonic solids",
+			"crop": {
+				"x": 0.1,
+				"y": 0.2,
+				"width": 0.5,
+				"height": 0.6
+			},
+			"fit": "contain",
+			"style": {
+				"radius": 8,
+				"shadows": [
+					{
+						"x": 0,
+						"y": 8,
+						"blur": 24,
+						"spread": -4,
+						"color": "#00000040"
+					}
+				]
+			},
+			"frames": {
+				"wide": {
+					"x": 620,
+					"y": 840,
+					"width": 520,
+					"height": 300,
+					"z": 0
+				}
+			}
+		},
+		"01a2a000-0000-7000-8000-000000000008": {
+			"type": "shape",
+			"shape": "triangle",
+			"fill": "#2f6fb0",
+			"style": {
+				"border": {
+					"color": "#1d2b3a",
+					"width": 2
+				}
+			},
+			"frames": {
+				"wide": {
+					"x": 120,
+					"y": 1200,
+					"width": 160,
+					"height": 140,
+					"z": 1
+				}
+			}
+		},
+		"01a2a000-0000-7000-8000-000000000009": {
+			"type": "shape",
+			"shape": "hexagon",
+			"fill": "#c4b99a",
+			"style": {
+				"background": {
+					"gradient": {
+						"type": "radial",
+						"x": 0.5,
+						"y": 0.5,
+						"radius": 0.7,
+						"stops": [
+							{
+								"color": "#ffffff80",
+								"position": 0
+							},
+							{
+								"color": "#ffffff00",
+								"position": 1
+							}
+						]
+					}
+				}
+			},
+			"frames": {
+				"wide": {
+					"x": 820,
+					"y": 1200,
+					"width": 160,
+					"height": 140,
+					"z": 1
+				}
+			}
+		},
+		"01a2a000-0000-7000-8000-00000000000a": {
+			"type": "connector",
+			"from": {
+				"node": "01a2a000-0000-7000-8000-000000000008",
+				"side": "right"
+			},
+			"to": {
+				"node": "01a2a000-0000-7000-8000-000000000009"
+			},
+			"route": "curve",
+			"stroke": {
+				"color": "#1d2b3a",
+				"width": 3,
+				"line": "dashed"
+			},
+			"end": "arrow",
+			"alt": "A section through a cube can be a triangle or a hexagon"
+		}
+	}
+}
