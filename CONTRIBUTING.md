@@ -92,7 +92,8 @@ Everyone taking part in the project's GitHub spaces follows the
   used by the API.
 - `rhemon_app/` is the SvelteKit web application.
 - `rhemon_docs/` contains the OpenAPI description of the API.
-- `migrations/` contains the PostgreSQL migrations, applied at API startup.
+- `migrations/` contains the PostgreSQL migrations, applied at API startup in
+  development and by the separate `migrate` service in production.
 
 The API is organized by business domain, such as `accounts/`. A domain owns its
 validation, business logic and persistence, and its `mod.rs` re-exports the
