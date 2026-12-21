@@ -90,8 +90,13 @@ describe('publishing a new article', () => {
 		await expect.element(address).toHaveAccessibleDescription(`The article appears at ${url}`);
 		await publish.click();
 		await page.getByRole('button', { name: 'View article' }).click();
-		await vi.waitFor(() => expect(goto).toHaveBeenCalledExactlyOnceWith('/articles/de/basalt'));
-		expect(fetchMock).toHaveBeenCalledWith('/api/v1/articles/de%3Abasalt', expect.anything());
+		await vi.waitFor(() =>
+			expect(goto).toHaveBeenCalledExactlyOnceWith('/articles/de/basalt', { invalidateAll: true })
+		);
+		expect(fetchMock).toHaveBeenCalledWith(
+			'/api/v1/articles/de%3Abasalt',
+			expect.objectContaining({ cache: 'reload' })
+		);
 	});
 
 	it('shows a taken address next to the field and accepts another one', async () => {

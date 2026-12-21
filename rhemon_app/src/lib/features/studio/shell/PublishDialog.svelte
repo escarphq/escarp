@@ -10,7 +10,7 @@
 		resolveArticlePath,
 		resolveRevisionPath
 	} from '#lib/features/articles/address.ts';
-	import { loadCurrentArticle, type PublishedArticle } from '#lib/features/articles/api.ts';
+	import { refreshArticleResponses, type PublishedArticle } from '#lib/features/articles/api.ts';
 	import type { Publication } from '#lib/features/drafts/api.ts';
 	import { UNDETERMINED_LANGUAGE } from '#lib/features/documents/content-languages.ts';
 	import { hasCode, readDetail } from '../drafts/failures.ts';
@@ -200,8 +200,8 @@
 
 	async function viewArticle(article: PublishedArticle) {
 		busy = true;
-		await loadCurrentArticle(fetch, createArticleReference(article));
-		await goto(resolveArticlePath(article));
+		await refreshArticleResponses(fetch, createArticleReference(article));
+		await goto(resolveArticlePath(article), { invalidateAll: true });
 	}
 </script>
 
