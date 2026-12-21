@@ -304,7 +304,8 @@ describe('footer', () => {
 		]);
 		expect(listLinks('Policies')).toEqual([
 			'/help/policies/what-belongs-on-rhemon',
-			'/help/policies/content-licensing'
+			'/help/policies/content-licensing',
+			'/report'
 		]);
 		expect(navigation.getByRole('list').elements()).toHaveLength(3);
 		const repository = page.getByRole('link', { name: 'Rhemon on GitHub' });

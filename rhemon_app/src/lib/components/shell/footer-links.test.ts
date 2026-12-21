@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 
 import { beforeEach, describe, expect, it, vi } from 'vitest';
-import { listLegalLinks } from './footer-links.ts';
+import { listFooterGroups, listLegalLinks } from './footer-links.ts';
 
 const TERMS = 'https://wiki.example/terms';
 const PRIVACY = 'https://wiki.example/privacy';
@@ -53,5 +53,15 @@ describe('listLegalLinks', () => {
 		[{ RHEMON_LEGAL_NOTICE_URL: LEGAL_NOTICE }, [['Legal notice', LEGAL_NOTICE]]]
 	])('shows a single page on its own: %j', (pages, links) => {
 		expect(readLegalLinks(pages)).toEqual(links);
+	});
+});
+
+describe('listFooterGroups', () => {
+	it('links to the report page among the policies', () => {
+		const policies = listFooterGroups().find(({ title }) => title() === 'Policies');
+
+		const report = policies?.links.find(({ label }) => label() === 'Report content');
+
+		expect(report).toMatchObject({ external: false, href: '/report' });
 	});
 });

@@ -1,5 +1,6 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 
+import { resolve } from '$app/paths';
 import type { ResolvedPathname } from '$app/types';
 import { RHEMON_LEGAL_NOTICE_URL, RHEMON_PRIVACY_URL, RHEMON_TERMS_URL } from '$app/env/public';
 import { resolveHelpEntryPath, resolveHelpHomePath } from '#lib/features/help/links.ts';
@@ -34,7 +35,8 @@ export function listFooterGroups(): FooterGroup[] {
 			title: m.footer_policies,
 			links: [
 				helpLink(m.footer_inclusion, { kind: 'policy', slug: 'what-belongs-on-rhemon' }),
-				helpLink(m.footer_licensing, { kind: 'policy', slug: 'content-licensing' })
+				helpLink(m.footer_licensing, { kind: 'policy', slug: 'content-licensing' }),
+				{ label: m.footer_report, external: false, href: resolve('/report') }
 			]
 		}
 	];
