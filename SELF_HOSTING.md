@@ -36,6 +36,8 @@ A deployment that others can reach needs at least the following; see
   `RHEMON_EMAIL_VERIFICATION_HASH_KEY`.
 - A contact for reports about unlawful content and a secret
   `RHEMON_REPORT_ENCRYPTION_KEY`, see [Reports](#reports).
+- A redaction register outside the server, see
+  [Redaction register](#redaction-register).
 - `RHEMON_TRUSTED_PROXIES` limited to the actual reverse proxy.
 - A single API instance. Rate limits and the queue of verification email
   requests are held in memory per instance, so several instances weaken them.
@@ -156,6 +158,7 @@ them, every Compose command stops before it creates or starts anything:
 | `RHEMON_REPORT_ENCRYPTION_KEY`       | Secret key, see [Reports](#reports)                      |
 | `RHEMON_DATABASE_RUNTIME_USER`       | Database role of the API, see [Database](#database)      |
 | `RHEMON_DATABASE_RUNTIME_PASSWORD`   | Password of that role                                    |
+| `RHEMON_REDACTION_REGISTER_STORAGE`  | See [Redaction register](#redaction-register)            |
 
 - `RHEMON_SMTP_URL` must enforce TLS, with `smtps://` or with
   `?tls=required`; a plain `smtp://` URL sends without encryption.
@@ -193,8 +196,16 @@ docker save rhemon-api:$tag rhemon-app:$tag | gzip | ssh server 'gunzip | docker
 
 Always run the API and the web application from the same commit. Check out
 that commit on the server too, so that `compose.yaml` and the `Caddyfile`
-match the images. Then set `RHEMON_IMAGE_TAG` and start the stack with
-`docker compose up --detach`. The `migrate` service applies database
+match the images. Then set `RHEMON_IMAGE_TAG`. On the very first start of an
+installation, apply the migrations and create the
+[redaction register](#redaction-register) before starting the stack:
+
+```sh
+docker compose run --rm migrate
+docker compose run --rm migrate rhemon_api init-redaction-register
+```
+
+Then start the stack with `docker compose up --detach`. The `migrate` service applies database
 migrations before the API starts; back up first, see [Backup and restore](#backup-and-restore), because an older
 API refuses to start on a database that a newer one has migrated.
 
@@ -329,6 +340,87 @@ Set the key once and keep it. Every case file stored so far can only be read
 with it; if it is lost, they cannot be recovered. Keep a copy of the key outside
 the server, apart from the database backups. Changing the key is not supported
 yet.
+
+### Redaction register
+
+| Variable                                            | Default              |
+| --------------------------------------------------- | -------------------- |
+| `RHEMON_REDACTION_REGISTER_STORAGE` (`local`, `s3`) | none                 |
+| `RHEMON_REDACTION_REGISTER_LOCAL_DIRECTORY`         | required for `local` |
+| `RHEMON_REDACTION_REGISTER_S3_BUCKET`               | required for `s3`    |
+| `RHEMON_REDACTION_REGISTER_S3_PREFIX`               | none                 |
+| `RHEMON_REDACTION_REGISTER_S3_REGION`               | `us-east-1`          |
+| `RHEMON_REDACTION_REGISTER_S3_ENDPOINT`             | none (Amazon S3)     |
+| `RHEMON_REDACTION_REGISTER_S3_ACCESS_KEY_ID`        | required for `s3`    |
+| `RHEMON_REDACTION_REGISTER_S3_SECRET_ACCESS_KEY`    | required for `s3`    |
+| `RHEMON_REDACTION_REGISTER_S3_VIRTUAL_HOSTED_STYLE` | `false`              |
+| `RHEMON_REDACTION_REGISTER_RETENTION_DAYS`          | `30`                 |
+
+Unlawful or especially sensitive text and media can be removed from earlier
+versions of an article. Each removal is also recorded in the redaction
+register, a storage location outside the database. A database restored from a
+backup may predate a removal; the register is how Rhemon applies it again, so
+that removed content does not return.
+
+Unless `RHEMON_PUBLIC_APP_URL` is an `http` address on `localhost` or a
+loopback, private or link-local IP address, the register is required, and the
+API refuses to start, without a way to override it, when:
+
+- the register cannot be reached;
+- the register was not created with `init-redaction-register`, or belongs to
+  another installation;
+- the register holds a removal the database does not know;
+- the database holds a recent removal that is missing from the register;
+- no register is configured but the database holds removals.
+
+An unreachable register therefore stops the installation until it is back.
+
+**Requirements.** The register must survive anything that happens to the
+server and its backups:
+
+- Keep it off the server and never restore or roll it back. It must not be the
+  media storage, inside it or on a volume that a restore replaces; with S3, use
+  a separate bucket.
+- The API only creates, reads and lists entries and never overwrites or deletes
+  them. Give its credentials exactly these rights.
+- With S3, enable Object Lock in compliance mode with a retention of at least
+  `RHEMON_REDACTION_REGISTER_RETENTION_DAYS`.
+- `RHEMON_REDACTION_REGISTER_RETENTION_DAYS` must be at least the age of the
+  oldest backup or restore point you can restore, and at least 30.
+
+**Local directory.** `local` is meant for installations without S3. The
+directory must be on a host directory that only allows appending, for example
+with `chattr +a`, writable by user ID `10001`. Mount it into the `api` and
+`migrate` services with a `compose.override.yaml`, never as a Docker volume:
+
+```yaml
+services:
+  api:
+    volumes:
+      - /srv/rhemon/redaction-register:/var/lib/rhemon/redaction-register
+  migrate:
+    volumes:
+      - /srv/rhemon/redaction-register:/var/lib/rhemon/redaction-register
+```
+
+with `RHEMON_REDACTION_REGISTER_LOCAL_DIRECTORY=/var/lib/rhemon/redaction-register`
+in `.env`.
+
+**Commands.** They run with the settings of the `migrate` service:
+
+- `docker compose run --rm migrate rhemon_api init-redaction-register` creates
+  the register once for an installation. It refuses if the storage location is
+  not empty or the database already has a register or removals; articles and
+  accounts do not matter, so an existing installation can run it on upgrade.
+- `docker compose run --rm migrate rhemon_api reapply-redactions` applies every
+  removal of the register to the database, for example after a restore; see
+  [Backup and restore](#backup-and-restore).
+- `docker compose exec api rhemon_api check-redaction-case <case_reference>`
+  shows the state of the removals of a report case.
+
+`init-redaction-register` and `reapply-redactions` accept `--actor <username>`,
+a verified account recorded in the audit log; without it, the entry records the
+command line as its source.
 
 ### Studio
 
@@ -932,6 +1024,19 @@ role, see [Database](#database). With `compose.production.yaml`, the final
 `docker compose up` runs `migrate` first, which grants the runtime role its
 rights on the restored tables.
 
+A backup may predate removals of text or media. With a
+[redaction register](#redaction-register), apply them again after the restore
+and before the stack starts, by running this instead of the final
+`docker compose up --detach`:
+
+```sh
+docker compose run --rm migrate rhemon_api reapply-redactions
+docker compose up --detach
+```
+
+Without it, the API refuses to start. The register itself is never part of a
+backup and is never restored.
+
 With S3 storage, copy the whole bucket with your provider's tools instead of the
 volume, also while every API instance is stopped, and restore it into the
 bucket the new installation uses.
@@ -1000,6 +1105,19 @@ add `RHEMON_REPORT_EMAIL`, `RHEMON_REPORT_URL` or both and the key to `.env`,
 see [Reports](#reports). After step 4, run `grant-administrator` once more so
 that the administrator receives `reports.manage`, see
 [New permissions after an upgrade](#new-permissions-after-an-upgrade).
+
+### Redaction register upgrade
+
+With `compose.production.yaml`, the API now requires a
+[redaction register](#redaction-register), and Compose stops every command
+until `RHEMON_REDACTION_REGISTER_STORAGE` is set. Before step 1, prepare the
+storage and add its settings to `.env`. After step 3 and before step 4, apply
+the migrations and create the register:
+
+```sh
+docker compose run --rm migrate
+docker compose run --rm migrate rhemon_api init-redaction-register
+```
 
 ### Runtime role upgrade
 
@@ -1105,10 +1223,10 @@ does not replace stopping every instance in step 2.
   such as S3.
 - There is no built-in backup schedule, export or import; use the commands in
   [Backup and restore](#backup-and-restore).
-- The API's database role owns the tables, so it could change or remove the
-  triggers that keep the audit log and the revision history unchangeable.
-  Separate roles for migrations and for normal operation would prevent this;
-  they do not exist yet.
+- Without `compose.production.yaml`, the API's database role owns the tables,
+  so it could change or remove the triggers that keep the audit log and the
+  revision history unchangeable. With it, the API runs with a separate runtime
+  role, see [Separate runtime role](#separate-runtime-role).
 
 ## Health checks
 
@@ -1122,8 +1240,9 @@ Compose stack does not forward them.
 
 - Keep `.env` files, `RHEMON_SMTP_URL`, database credentials,
   `RHEMON_MEDIA_S3_SECRET_ACCESS_KEY`, `RHEMON_OPENSEARCH_PASSWORD`,
-  `RHEMON_EMAIL_VERIFICATION_HASH_KEY` and `RHEMON_REPORT_ENCRYPTION_KEY` out of
-  version control and logs.
+  `RHEMON_EMAIL_VERIFICATION_HASH_KEY`, `RHEMON_REPORT_ENCRYPTION_KEY` and
+  `RHEMON_REDACTION_REGISTER_S3_SECRET_ACCESS_KEY` out of version control and
+  logs.
 - Keep `RHEMON_SESSION_COOKIE_SECURE` at its default whenever Rhemon is served
   over HTTPS.
 - List only your own reverse proxies in `RHEMON_TRUSTED_PROXIES`; otherwise
