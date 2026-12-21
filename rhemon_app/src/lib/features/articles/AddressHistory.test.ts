@@ -116,7 +116,7 @@ describe('AddressHistory', () => {
 		]);
 
 		expect(readText(body)).toBe(
-			'December 17, 2026, 14:08 UTC by ada Address changed from Address removed to Address removed Reason removed'
+			'December 17, 2026, 14:08 UTC by ada Address changed from a removed address to a removed address Reason removed'
 		);
 		expect(body.match(/href="[^"]*"/g)).toEqual(['href="/@ada"']);
 	});

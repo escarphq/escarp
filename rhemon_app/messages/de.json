@@ -12,7 +12,7 @@
 	"address_change_reason_removed": "Begründung entfernt",
 	"address_changed": "Adresse von {previous} zu {address} geändert",
 	"address_current": "Adresse: {address}",
-	"address_removed": "Adresse entfernt",
+	"address_removed": "einer entfernten Adresse",
 	"article_go_to": "Zum Artikel",
 	"article_last_edited": "Zuletzt bearbeitet am {date}.",
 	"article_last_edited_by": "Zuletzt bearbeitet am {date} von {author}.",

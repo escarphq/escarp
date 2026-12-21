@@ -263,7 +263,7 @@ describe('address history', () => {
 		});
 
 		const text = readText(query('ol.history li, main li'));
-		expect(text).toContain('Address changed from Address removed to /articles/en/granite');
+		expect(text).toContain('Address changed from a removed address to /articles/en/granite');
 		expect(text).toContain('Reason removed');
 	});
 
@@ -276,7 +276,7 @@ describe('address history', () => {
 		});
 
 		const text = readText(query('ol.history li, main li'));
-		expect(text).toContain('Adresse entfernt');
+		expect(text).toContain('Adresse von einer entfernten Adresse zu');
 		expect(text).toContain('Begründung entfernt');
 	});
 });
