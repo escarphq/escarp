@@ -11,6 +11,11 @@ export interface ArticleAddress {
 	slug: string;
 }
 
+export interface VersionSelection {
+	from?: string;
+	to?: string;
+}
+
 export function createArticleReference(address: ArticleAddress): string {
 	const { language, slug } = findLanguage(address);
 	if (language) return `${language}:${slug}`;
@@ -28,10 +33,31 @@ export function resolveRevisionPath(address: ArticleAddress, revision: string) {
 	});
 }
 
-export function resolveHistoryPath(address: ArticleAddress, cursor?: string) {
-	const query = cursor === undefined ? '' : (`?cursor=${encodeURIComponent(cursor)}` as const);
+export function resolveHistoryPath(
+	address: ArticleAddress,
+	cursor?: string,
+	{ from, to }: VersionSelection = {}
+) {
+	const query = formatQuery({ cursor, from, to });
 	return resolve(
 		`/articles/[[language=content_language]]/[slug]/history${query}`,
+		findSubpageLanguage(address)
+	);
+}
+
+export function resolveComparisonPath(
+	address: ArticleAddress,
+	{ from, to }: { from?: string; to: string }
+) {
+	return resolve(
+		`/articles/[[language=content_language]]/[slug]/compare${formatQuery({ from, to })}`,
+		findSubpageLanguage(address)
+	);
+}
+
+export function resolveComparisonFormPath(address: ArticleAddress) {
+	return resolve(
+		'/articles/[[language=content_language]]/[slug]/compare',
 		findSubpageLanguage(address)
 	);
 }
@@ -55,6 +81,13 @@ export function resolveTranslationPath(articleId: string, language?: string) {
 	const query =
 		language === undefined ? '' : (`?language=${encodeURIComponent(language)}` as const);
 	return resolve(`/studio/translate/[article]${query}`, { article: articleId });
+}
+
+function formatQuery(parameters: Record<string, string | undefined>): '' | `?${string}` {
+	const query = Object.entries(parameters)
+		.flatMap(([name, value]) => (value === undefined ? [] : `${name}=${encodeURIComponent(value)}`))
+		.join('&');
+	return query === '' ? '' : `?${query}`;
 }
 
 function findLanguage({ language, slug }: ArticleAddress): ArticleAddress {

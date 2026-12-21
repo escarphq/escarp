@@ -1,0 +1,59 @@
+<!-- SPDX-License-Identifier: AGPL-3.0-only -->
+<script lang="ts">
+	import { getContentDirection } from '#lib/features/documents/content-language.ts';
+	import { hasInlineContent } from '#lib/features/documents/content.ts';
+	import type { DocumentNode } from '#lib/features/documents/types.ts';
+	import {
+		createMediaProblemResolver,
+		createMediaResolver,
+		type DocumentMedia
+	} from '#lib/features/media/document-media.ts';
+	import { createRenderContext } from '#lib/features/reader/context.ts';
+	import InlineContent from '#lib/features/reader/InlineContent.svelte';
+	import NodeChildren from '#lib/features/reader/NodeChildren.svelte';
+	import { m } from '#lib/paraglide/messages.js';
+	import { createFragmentDocument } from './fragments.ts';
+	import InterfaceText from './InterfaceText.svelte';
+
+	interface Props {
+		node: DocumentNode;
+		language: string;
+		media: DocumentMedia;
+	}
+
+	let { node, language, media }: Props = $props();
+
+	const document = $derived(createFragmentDocument([node]));
+	const context = $derived({
+		...createRenderContext(document, createMediaResolver(media), createMediaProblemResolver(media)),
+		priorityFigureId: undefined
+	});
+</script>
+
+<div class="preview" lang={language} dir={getContentDirection(language)}>
+	{#if node.type !== 'heading'}
+		<NodeChildren id={document.root} {context} />
+	{:else if hasInlineContent(node.content)}
+		<p class="heading"><InlineContent content={node.content} {context} /></p>
+	{:else}
+		<p><InterfaceText>{m.comparison_section_untitled()}</InterfaceText></p>
+	{/if}
+</div>
+
+<style>
+	.preview {
+		min-inline-size: 0;
+		overflow-wrap: anywhere;
+	}
+
+	.preview :global(img) {
+		max-block-size: var(--size-change-list);
+		inline-size: auto;
+	}
+
+	.heading {
+		font-size: var(--font-size-lg);
+		font-weight: var(--font-weight-semibold);
+		line-height: var(--line-height-snug);
+	}
+</style>

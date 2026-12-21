@@ -1,6 +1,6 @@
 <!-- SPDX-License-Identifier: AGPL-3.0-only -->
 <script lang="ts">
-	import { ImageOff } from '@lucide/svelte';
+	import ImageOff from '@lucide/svelte/icons/image-off';
 	import ImageCreditText from '#lib/features/articles/ImageCreditText.svelte';
 	import { hasInlineContent } from '#lib/features/documents/content.ts';
 	import type { FigureNode } from '#lib/features/documents/types.ts';

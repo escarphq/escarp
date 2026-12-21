@@ -40,6 +40,7 @@ export interface RevisionInfo {
 	summary: string;
 	createdAt: string;
 	restoredFrom?: RestoredRevision;
+	revertedRevisionId?: string;
 	licence?: Licence;
 	redactedAt?: string;
 	summaryRedacted?: boolean;
@@ -336,7 +337,7 @@ function readAuthor(value: unknown): RevisionAuthor | null {
 	return id === null || !username ? null : { id, username };
 }
 
-function readRevision(value: unknown): RevisionInfo | null {
+export function readRevision(value: unknown): RevisionInfo | null {
 	if (!isRecord(value)) return null;
 	const id = readString(value.id);
 	const author = readAuthor(value.author);
@@ -356,6 +357,7 @@ function readRevision(value: unknown): RevisionInfo | null {
 		summary,
 		createdAt,
 		restoredFrom: restoredFrom ?? undefined,
+		revertedRevisionId: readString(value.reverted_revision_id) ?? undefined,
 		licence,
 		redactedAt,
 		summaryRedacted: value.summary_redacted === true ? true : undefined

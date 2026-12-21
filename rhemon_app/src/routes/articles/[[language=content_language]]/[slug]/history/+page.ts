@@ -9,6 +9,7 @@ import {
 	requireLoaded
 } from '#lib/features/articles/api.ts';
 import { redirectToCurrentPath } from '#lib/features/articles/redirect-to-current.ts';
+import { loadSelectedVersions } from '#lib/features/comparison/selection.ts';
 import type { PageLoadEvent } from './$types';
 
 export async function load(event: PageLoadEvent) {
@@ -26,6 +27,7 @@ export async function load(event: PageLoadEvent) {
 	return {
 		page,
 		addressChangedAt: lastAddressChange?.createdAt ?? null,
-		isFirstPage: cursor === null
+		isFirstPage: cursor === null,
+		selected: await loadSelectedVersions(fetch, reference, url.searchParams, page)
 	};
 }

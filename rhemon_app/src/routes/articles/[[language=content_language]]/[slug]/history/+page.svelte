@@ -19,5 +19,5 @@
 	explanation={m.revision_history_explanation()}
 >
 	<ArticleLanguageLine article={data.page} changedAt={data.addressChangedAt} />
-	<RevisionHistory page={data.page} isFirstPage={data.isFirstPage} />
+	<RevisionHistory page={data.page} isFirstPage={data.isFirstPage} selected={data.selected} />
 </HistoryPage>

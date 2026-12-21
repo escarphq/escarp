@@ -1,6 +1,7 @@
 <!-- SPDX-License-Identifier: AGPL-3.0-only -->
 <script lang="ts">
 	import { History } from '@lucide/svelte';
+	import RevertedNote from '#lib/features/comparison/RevertedNote.svelte';
 	import ProfileLink from '#lib/features/profiles/ProfileLink.svelte';
 	import InlineMessage from '#lib/i18n/InlineMessage.svelte';
 	import { m } from '#lib/paraglide/messages.js';
@@ -66,6 +67,9 @@
 					})}
 				</a>
 			</p>
+		{/if}
+		{#if revision.revertedRevisionId}
+			<p><RevertedNote {address} revertedRevisionId={revision.revertedRevisionId} /></p>
 		{/if}
 		<p class="links">
 			<a href={resolveArticlePath(address)}>

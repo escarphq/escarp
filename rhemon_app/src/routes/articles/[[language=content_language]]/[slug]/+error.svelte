@@ -9,6 +9,7 @@
 
 	const ARTICLE_ROUTE = '/articles/[[language=content_language]]/[slug]';
 	const REVISION_ROUTE = `${ARTICLE_ROUTE}/revisions/[revision]`;
+	const COMPARISON_ROUTE = `${ARTICLE_ROUTE}/compare`;
 	const HISTORY_ROUTE = `${ARTICLE_ROUTE}/history`;
 	const LANGUAGE_HISTORY_ROUTE = `${ARTICLE_ROUTE}/history/language`;
 
@@ -18,6 +19,7 @@
 		if (unavailable) return m.article_unavailable_title();
 		if (!notFound) return m.error_page_generic_title();
 		if (page.route.id === REVISION_ROUTE) return m.revision_not_found_title();
+		if (page.route.id === COMPARISON_ROUTE) return m.comparison_not_found_title();
 		if (page.route.id === HISTORY_ROUTE || page.route.id === LANGUAGE_HISTORY_ROUTE) {
 			return m.error_page_not_found_title();
 		}
@@ -36,6 +38,8 @@
 			{m.article_unavailable_text()}
 		{:else if notFound && page.route.id === REVISION_ROUTE}
 			{m.revision_not_found_text()}
+		{:else if notFound && page.route.id === COMPARISON_ROUTE}
+			{m.comparison_not_found_text()}
 		{:else if notFound && page.route.id === HISTORY_ROUTE}
 			{m.revision_history_not_found()}
 		{:else if notFound && page.route.id === LANGUAGE_HISTORY_ROUTE}

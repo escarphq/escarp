@@ -4,6 +4,8 @@ import { describe, expect, it } from 'vitest';
 import {
 	createArticleReference,
 	resolveArticlePath,
+	resolveComparisonFormPath,
+	resolveComparisonPath,
 	resolveHistoryPath,
 	resolveLanguageHistoryPath,
 	resolveRevisionPath,
@@ -12,6 +14,7 @@ import {
 import { isLanguageSegment } from './language-segment.ts';
 
 const REVISION = '01a28e00-0000-7000-8000-000000000002';
+const PARENT_REVISION = '01a28e00-0000-7000-8000-000000000001';
 
 describe('isLanguageSegment', () => {
 	it.each(['de', 'DE', 'pt-BR', 'pt-br', 'zh-Hans', 'und'])('accepts %s', (segment) => {
@@ -60,5 +63,12 @@ describe('article addresses', () => {
 			`${subpageBase}/history/language?cursor=${REVISION}`
 		);
 		expect(resolveRevisionPath(address, REVISION)).toBe(`${subpageBase}/revisions/${REVISION}`);
+		expect(resolveComparisonFormPath(address)).toBe(`${subpageBase}/compare`);
+		expect(resolveComparisonPath(address, { to: REVISION })).toBe(
+			`${subpageBase}/compare?to=${REVISION}`
+		);
+		expect(resolveComparisonPath(address, { from: PARENT_REVISION, to: REVISION })).toBe(
+			`${subpageBase}/compare?from=${PARENT_REVISION}&to=${REVISION}`
+		);
 	});
 });
