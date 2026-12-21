@@ -474,6 +474,7 @@ impl TestApp {
     async fn count(&self, table: &'static str) -> i64 {
         let query = match table {
             "document_drafts" => "SELECT count(*) FROM document_drafts",
+            "document_draft_media" => "SELECT count(*) FROM document_draft_media",
             "article_revisions" => "SELECT count(*) FROM article_revisions",
             "profile_documents" => "SELECT count(*) FROM profile_documents",
             "profile_document_media" => "SELECT count(*) FROM profile_document_media",
@@ -1354,6 +1355,43 @@ async fn publishes_only_released_and_processed_media(pool: PgPool) {
     app.publish_draft(&jane, &draft_id(&created), 2)
         .await
         .expect_media_error(StatusCode::CONFLICT, "media_not_ready", pending);
+}
+
+#[sqlx::test(migrations = "../migrations")]
+async fn background_images_follow_the_rules_of_figures(pool: PgPool) {
+    let app = TestApp::new(pool);
+    let jane = app.sign_in("jane").await;
+    let john = app.sign_in("john").await;
+    let with_background = |media: Uuid| {
+        let mut document = profile("Jane", &[]);
+        document["nodes"][ROOT]["style"] =
+            json!({ "background": { "image": { "media": media, "fit": "tile" } } });
+        document
+    };
+
+    let unreleased = app.insert_media(&john, "ready", false).await;
+    let created = app
+        .create_draft(&john, None, &with_background(unreleased))
+        .await
+        .expect(StatusCode::CREATED);
+    assert_eq!(app.count("document_draft_media").await, 1);
+    app.publish_draft(&john, &draft_id(&created), 1)
+        .await
+        .expect_media_error(StatusCode::CONFLICT, "media_not_released", unreleased);
+
+    let image = app.insert_image(&jane).await;
+    app.publish(&jane, None, &with_background(image))
+        .await
+        .expect(StatusCode::OK);
+    assert!(app.is_public(image).await);
+    app.set_visibility(&jane, "private")
+        .await
+        .expect(StatusCode::NO_CONTENT);
+    assert!(!app.is_public(image).await);
+    app.remove_media(image).await;
+    app.set_visibility(&jane, "public")
+        .await
+        .expect_media_error(StatusCode::BAD_REQUEST, "unavailable_media", image);
 }
 
 #[sqlx::test(migrations = "../migrations")]

@@ -1086,6 +1086,60 @@ async fn checks_media_references_when_publishing(pool: PgPool) {
 }
 
 #[sqlx::test(migrations = "../migrations")]
+async fn background_images_follow_the_rules_of_figures(pool: PgPool) {
+    let app = TestApp::new(pool, Backend::local());
+    let jane = app.sign_in("jane").await;
+    let alice = app.sign_in("alice").await;
+    grant_administrator(&app.pool, "alice").await.unwrap();
+    let image = app.upload_ready(&jane, &png(16, 16)).await;
+    let mut document = document_with_figures(&[]);
+    for node in [ROOT, HEADING] {
+        document["nodes"][node]["style"] =
+            json!({ "background": { "image": { "media": image, "fit": "cover" } } });
+    }
+    let article = |slug: &str| {
+        json!({
+            "slug": slug, "language": "en", "summary": "Create article", "document": document
+        })
+    };
+
+    let unreleased = app
+        .send_json(Method::POST, "/api/v1/articles", &jane, &article("rhemon"))
+        .await;
+    assert_eq!(unreleased.status, StatusCode::CONFLICT);
+    assert_eq!(unreleased.error_code(), "media_not_released");
+    assert_eq!(unreleased.json()["error"]["details"]["media_id"], image);
+
+    app.release_for_publication(&jane, &image).await;
+    let created = app
+        .send_json(Method::POST, "/api/v1/articles", &jane, &article("rhemon"))
+        .await;
+    assert_eq!(created.status, StatusCode::CREATED, "{:?}", created.bytes);
+    let public = app.get(&format!("/api/v1/media/{image}"), None).await;
+    assert_eq!(public.status, StatusCode::OK);
+    let references: Vec<Uuid> = sqlx::query_scalar("SELECT media_id FROM article_revision_media")
+        .fetch_all(&app.pool)
+        .await
+        .unwrap();
+    assert_eq!(references, [Uuid::parse_str(&image).unwrap()]);
+
+    let removal = app
+        .send_json(
+            Method::POST,
+            &format!("/api/v1/media/{image}/removal"),
+            &alice,
+            &json!({ "reason": "copyright" }),
+        )
+        .await;
+    assert_eq!(removal.status, StatusCode::NO_CONTENT);
+    let elsewhere = app
+        .send_json(Method::POST, "/api/v1/articles", &jane, &article("other"))
+        .await;
+    assert_eq!(elsewhere.status, StatusCode::BAD_REQUEST);
+    assert_eq!(elsewhere.error_code(), "unavailable_media");
+}
+
+#[sqlx::test(migrations = "../migrations")]
 async fn keeps_media_of_earlier_revisions(pool: PgPool) {
     let app = TestApp::new(pool, Backend::local());
     let jane = app.sign_in("jane").await;

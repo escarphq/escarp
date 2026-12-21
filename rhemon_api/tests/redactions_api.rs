@@ -1423,6 +1423,72 @@ async fn names_the_media_of_a_redacted_figure_without_removing_it(pool: PgPool) 
 }
 
 #[sqlx::test(migrations = "../migrations")]
+async fn removes_a_table_cell_and_names_the_background_of_a_removed_element(pool: PgPool) {
+    const TABLE: &str = "00000000-0000-7000-8000-000000000701";
+    const SECRET_CELL: &str = "00000000-0000-7000-8000-000000000702";
+    const OPEN_CELL: &str = "00000000-0000-7000-8000-000000000703";
+    const FORMULA: &str = "00000000-0000-7000-8000-000000000704";
+    let app = TestApp::new(pool);
+    let fixture = app.fixture("elements").await;
+    let media = Uuid::now_v7();
+    let mut elements = document("Rhemon", "Text.");
+    elements["nodes"][TABLE] = json!({
+        "type": "table",
+        "columns": [{}, {}],
+        "rows": [{ "cells": [
+            { "id": SECRET_CELL, "content": [{ "type": "text", "text": "Classified" }] },
+            { "id": OPEN_CELL, "content": [{ "type": "text", "text": "Public" }] }
+        ] }]
+    });
+    elements["nodes"][FORMULA] = json!({
+        "type": "formula",
+        "tex": "x = 42",
+        "style": { "background": { "image": { "media": media, "fit": "cover" } } }
+    });
+    let children = elements["nodes"][ROOT]["children"].as_array_mut().unwrap();
+    children.extend([json!(TABLE), json!(FORMULA)]);
+    sqlx::query("ALTER TABLE article_revisions DISABLE TRIGGER article_revisions_immutable")
+        .execute(&app.pool)
+        .await
+        .unwrap();
+    sqlx::query("UPDATE article_revisions SET document = $2 WHERE id = $1")
+        .bind(Uuid::parse_str(&fixture.first).unwrap())
+        .bind(&elements)
+        .execute(&app.pool)
+        .await
+        .unwrap();
+    sqlx::query("ALTER TABLE article_revisions ENABLE TRIGGER article_revisions_immutable")
+        .execute(&app.pool)
+        .await
+        .unwrap();
+
+    let response = app
+        .execute(
+            &fixture.admin,
+            &request(
+                Uuid::now_v7(),
+                &fixture.article,
+                &json!({ "revisions": [fixture.first], "elements": [SECRET_CELL, FORMULA] }),
+            ),
+        )
+        .await;
+
+    assert_eq!(response.status, StatusCode::CREATED, "{}", response.body);
+    assert_eq!(response.body["media_ids"][0], media.to_string());
+    let stored = app.stored_document(&fixture.first).await.to_string();
+    for secret in [
+        "Classified",
+        "x = 42",
+        &media.to_string(),
+        SECRET_CELL,
+        FORMULA,
+    ] {
+        assert!(!stored.contains(secret), "{secret}");
+    }
+    assert!(stored.contains("Public") && stored.contains(OPEN_CELL));
+}
+
+#[sqlx::test(migrations = "../migrations")]
 async fn answers_redacted_title_when_restoring_a_wholly_redacted_revision(pool: PgPool) {
     let app = TestApp::new(pool);
     let fixture = app.fixture("whole").await;
