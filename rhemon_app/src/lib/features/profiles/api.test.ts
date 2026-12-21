@@ -109,6 +109,7 @@ describe('loadPublicProfileDocument', () => {
 				revision_id: MEDIA_ID,
 				published_at: '2026-12-19T10:00:00Z',
 				language: 'pt-BR',
+				licence: { key: 'CC-BY-SA-4.0', terms_version: '1' },
 				document
 			}
 		});
@@ -116,7 +117,8 @@ describe('loadPublicProfileDocument', () => {
 		expect(await loadPublicProfileDocument(fetch, 'ada')).toEqual({
 			status: 'published',
 			document,
-			language: 'pt-BR'
+			language: 'pt-BR',
+			licence: { key: 'CC-BY-SA-4.0', termsVersion: '1' }
 		});
 		expect(fetch).toHaveBeenCalledWith(
 			'/api/v1/users/ada/document',
@@ -132,7 +134,7 @@ describe('loadPublicProfileDocument', () => {
 				'ada'
 			);
 
-			expect(load).toEqual({ status: 'published', document, language: '' });
+			expect(load).toEqual({ status: 'published', document, language: '', licence: null });
 		}
 	);
 

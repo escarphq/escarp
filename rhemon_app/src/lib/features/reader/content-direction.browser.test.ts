@@ -90,7 +90,7 @@ async function openProfile(width: number, language: string): Promise<void> {
 				registeredAt: '2026-12-01T12:00:00Z',
 				badges: []
 			},
-			content: { status: 'published', document: createDocument(), language },
+			content: { status: 'published', document: createDocument(), language, licence: null },
 			media: {}
 		}
 	});

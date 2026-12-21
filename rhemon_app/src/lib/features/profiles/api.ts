@@ -10,6 +10,7 @@ import {
 	type ApiOutcome
 } from '#lib/api/client.ts';
 import { readDocument } from '#lib/features/articles/api.ts';
+import { readLicence, type Licence } from '#lib/features/articles/licence.ts';
 import type { ImageCredit } from '#lib/features/articles/types.ts';
 import { readBadgeSummary, type BadgeSummary } from '#lib/features/badges/types.ts';
 import { readContentLanguage } from '#lib/features/documents/content-language.ts';
@@ -34,7 +35,7 @@ export interface PublicProfile {
 }
 
 export type ProfileDocumentLoad =
-	| { status: 'published'; document: ArticleDocument; language: string }
+	| { status: 'published'; document: ArticleDocument; language: string; licence: Licence | null }
 	| { status: 'none' | 'unavailable' };
 
 export async function loadPublicProfile(
@@ -87,10 +88,13 @@ export function readProfileAvatar(value: unknown): ProfileAvatar | null | undefi
 
 function readProfileDocument(
 	body: unknown
-): { document: ArticleDocument; language: string } | null {
+): { document: ArticleDocument; language: string; licence: Licence | null } | null {
 	if (!isRecord(body) || !isRecord(body.profile_document)) return null;
-	const document = readDocument(body.profile_document.document);
-	return document && { document, language: readContentLanguage(body.profile_document.language) };
+	const { profile_document: published } = body;
+	const document = readDocument(published.document);
+	if (document === null) return null;
+	const language = readContentLanguage(published.language);
+	return { document, language, licence: readLicence(published.licence) };
 }
 
 function readPublicProfile(body: unknown): PublicProfile | null {

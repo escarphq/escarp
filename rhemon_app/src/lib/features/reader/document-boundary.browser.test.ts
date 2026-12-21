@@ -2,6 +2,7 @@
 
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { page } from 'vitest/browser';
+import type { Licence } from '#lib/features/articles/licence.ts';
 import type { ArticleDocument, DocumentNode } from '#lib/features/documents/types.ts';
 import type { PublicProfile } from '#lib/features/profiles/api.ts';
 import {
@@ -129,12 +130,16 @@ async function openRevision(width: number, document: ArticleDocument): Promise<v
 	});
 }
 
-async function openProfile(width: number, document: ArticleDocument): Promise<void> {
+async function openProfile(
+	width: number,
+	document: ArticleDocument,
+	licence: Licence | null = null
+): Promise<void> {
 	await openPage(width, ProfilePage, {
 		params: { username: ACCOUNT_NAME },
 		data: {
 			profile: createProfile(),
-			content: { status: 'published', document, language: 'en' },
+			content: { status: 'published', document, language: 'en', licence },
 			media: {}
 		}
 	});
@@ -312,5 +317,29 @@ describe('profile document', () => {
 
 		expect(region.contains(query('.article-document'))).toBe(true);
 		expect(region.contains(query('.profile-header'))).toBe(false);
+	});
+
+	it('names the licence of the document outside the design', async () => {
+		await openProfile(1280, createFreeDocument('profile'), {
+			key: 'CC-BY-SA-4.0',
+			termsVersion: '1'
+		});
+
+		const region = page.getByRole('region', { name: 'Page designed by Ada' }).element();
+		const licence = query('footer .licence');
+		const link = licence.querySelector('a');
+
+		expect(region.contains(licence)).toBe(false);
+		expect(licence.textContent).toContain(
+			'The content of this profile page is available under CC BY-SA 4.0. The display name and biography are not included.'
+		);
+		expect(link?.getAttribute('href')).toBe('https://creativecommons.org/licenses/by-sa/4.0/');
+		expect(link?.getAttribute('rel')).toContain('license');
+	});
+
+	it('shows no licence line for documents without a recorded licence', async () => {
+		await openProfile(1280, createFreeDocument('profile'));
+
+		expect(document.querySelector('.licence')).toBeNull();
 	});
 });

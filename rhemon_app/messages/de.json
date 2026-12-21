@@ -383,6 +383,7 @@
 	"profile_error_title": "Etwas ist schiefgelaufen",
 	"profile_go_home": "Zur Startseite",
 	"profile_joined": "Dabei seit {date}",
+	"profile_licence": "Der Inhalt dieser Profilseite ist verfügbar unter {licence}. Anzeigename und Biografie sind davon ausgenommen.",
 	"profile_not_found_message": "Unter dieser Adresse gibt es kein öffentliches Profil. Prüfe die Schreibweise des Benutzernamens.",
 	"profile_not_found_title": "Profil nicht gefunden",
 	"profile_picker_cancel": "Abbrechen",

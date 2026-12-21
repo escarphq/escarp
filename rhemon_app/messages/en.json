@@ -383,6 +383,7 @@
 	"profile_error_title": "Something went wrong",
 	"profile_go_home": "Go to the homepage",
 	"profile_joined": "Joined {date}",
+	"profile_licence": "The content of this profile page is available under {licence}. The display name and biography are not included.",
 	"profile_not_found_message": "There is no public profile at this address. Check the spelling of the username.",
 	"profile_not_found_title": "Profile not found",
 	"profile_picker_cancel": "Cancel",

@@ -13,6 +13,7 @@
 		createMediaResolver
 	} from '#lib/features/media/document-media.ts';
 	import PrivateDocumentNotice from '#lib/features/profiles/PrivateDocumentNotice.svelte';
+	import ProfileLicence from '#lib/features/profiles/ProfileLicence.svelte';
 	import ProfileView from '#lib/features/profiles/ProfileView.svelte';
 	import { m } from '#lib/paraglide/messages.js';
 	import type { PageProps } from './$types';
@@ -60,7 +61,9 @@
 		describeMediaProblem={createMediaProblemResolver(data.media)}
 		actions={isOwnProfile ? editLink : undefined}
 	/>
-	{#if data.content.status === 'unavailable'}
+	{#if data.content.status === 'published' && data.content.licence}
+		<footer class="document-state"><ProfileLicence licence={data.content.licence} /></footer>
+	{:else if data.content.status === 'unavailable'}
 		<div class="document-state">
 			<Notice title={m.profile_document_unavailable_title()}>
 				<p>{m.profile_document_unavailable_message()}</p>

@@ -65,7 +65,7 @@ async function openPublicProfile(width: number): Promise<void> {
 		params: { username: ACCOUNT_NAME },
 		data: {
 			profile: PROFILE,
-			content: { status: 'published', document: DOCUMENT, language: 'en' },
+			content: { status: 'published', document: DOCUMENT, language: 'en', licence: null },
 			media: {}
 		}
 	});
