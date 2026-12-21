@@ -34,6 +34,7 @@
 		}
 		return [
 			...clipboard,
+			entry('crop-image'),
 			entry('duplicate'),
 			separator('element-1'),
 			entry('layer-front'),

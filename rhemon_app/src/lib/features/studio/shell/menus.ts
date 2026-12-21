@@ -138,6 +138,7 @@ export function createMenus(session: StudioSession, navigation: MenuNavigation):
 				entry('redo', describeRedo(store.redoLabel)),
 				separator('edit-1'),
 				entry('edit-text'),
+				entry('crop-image'),
 				separator('edit-3'),
 				...listClipboardEntries(session),
 				entry('duplicate'),

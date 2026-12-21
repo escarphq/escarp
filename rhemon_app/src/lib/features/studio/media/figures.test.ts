@@ -145,4 +145,26 @@ describe('replaceFigureMedia', () => {
 		editor.store.undo();
 		expect(editor.document.nodes.photo).toMatchObject({ media: mediaId(2), alt: 'A quarry' });
 	});
+
+	it('removes the crop of the previous image and keeps the fit', () => {
+		const document = createDocument();
+		document.nodes.photo = {
+			type: 'figure',
+			media: mediaId(2),
+			alt: 'A quarry',
+			crop: { x: 0.1, y: 0.1, width: 0.5, height: 0.5 },
+			fit: 'contain'
+		};
+		document.nodes.article = {
+			...document.nodes.article,
+			children: ['title', 'free', 'row', 'photo']
+		};
+		const editor = new CanvasEditor(document);
+
+		replaceFigureMedia(editor, 'photo', mediaId(1));
+		expect(editor.document.nodes.photo).toMatchObject({ media: mediaId(1), fit: 'contain' });
+		expect(editor.document.nodes.photo.crop).toBeUndefined();
+		editor.store.undo();
+		expect(editor.document.nodes.photo.crop).toBeDefined();
+	});
 });

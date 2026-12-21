@@ -50,7 +50,7 @@
 	{:else if kind === 'path'}
 		<PathDesign {ids} />
 	{:else if kind === 'figure' && nodes.length === 1}
-		<FigureImageSection node={nodes[0]} />
+		<FigureImageSection id={ids[0]} node={nodes[0]} />
 	{:else if kind === 'group' && ids.length === 1}
 		<GroupLayoutSection id={ids[0]} />
 	{/if}

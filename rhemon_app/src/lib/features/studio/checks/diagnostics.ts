@@ -13,6 +13,12 @@ import {
 	listKnownBlocks
 } from '#lib/features/documents/content.ts';
 import {
+	measureCropPixels,
+	measureCropUpscale,
+	resolveImageCrop,
+	resolveImageFit
+} from '#lib/features/documents/image-crop.ts';
+import {
 	BREAKPOINTS,
 	mapLayoutContainers,
 	resolveFrame,
@@ -31,6 +37,7 @@ import type {
 	AssetId,
 	Breakpoint,
 	DocumentNode,
+	Frame,
 	Frames,
 	NodeId
 } from '#lib/features/documents/types.ts';
@@ -41,6 +48,8 @@ import {
 } from '../canvas/breakpoints.ts';
 import { boundingRect } from '../canvas/geometry.ts';
 import { describeFailedProcessing, isInProgress, type MediaEntry } from '../media/media-state.ts';
+
+const MAX_CROP_UPSCALE = 1.5;
 
 export type DiagnosticSeverity = 'error' | 'warning' | 'info';
 
@@ -290,6 +299,49 @@ function checkMedia({ document, tree }: CheckContext, findMedia: MediaEntryLooku
 	});
 }
 
+function findLargestFrame(context: CheckContext, nodeId: NodeId): Frame | undefined {
+	const { document, tree } = context;
+	const containerId = mapLayoutContainers(document, tree).get(nodeId);
+	if (containerId === undefined) return undefined;
+	const layouts = resolveLayouts(document.nodes[containerId]);
+	const frames = BREAKPOINTS.flatMap((breakpoint) => {
+		const layout = layouts[breakpoint];
+		const frame =
+			layout && resolveFrame(document.nodes[nodeId].frames as Frames | undefined, layout);
+		return frame ? [frame] : [];
+	});
+	return frames.sort((a, b) => b.width - a.width)[0];
+}
+
+function checkCrops(context: CheckContext, findMedia: MediaEntryLookup): Diagnostic[] {
+	const { document, tree } = context;
+	return tree.order.flatMap((nodeId): Diagnostic[] => {
+		const node = document.nodes[nodeId];
+		const crop = node.type === 'figure' ? resolveImageCrop(node.crop) : undefined;
+		const entry = crop && typeof node.media === 'string' ? findMedia(node.media) : undefined;
+		const frame = crop && findLargestFrame(context, nodeId);
+		if (!crop || entry?.kind !== 'available' || !frame) return [];
+		const { width, height } = entry.media;
+		if (!width || !height) return [];
+		const image = { width, height };
+		const upscale = measureCropUpscale(crop, image, frame, resolveImageFit(node.fit));
+		if (upscale <= MAX_CROP_UPSCALE) return [];
+		const pixels = measureCropPixels(crop, image);
+		return [
+			{
+				id: `low-resolution-crop:${nodeId}`,
+				severity: 'info',
+				nodeId,
+				message: m.studio_diagnostic_low_resolution_crop({
+					width: pixels.width,
+					height: pixels.height,
+					frame: Math.round(frame.width)
+				})
+			}
+		];
+	});
+}
+
 export function checkDocument(
 	document: ArticleDocument,
 	findMedia: MediaEntryLookup = () => undefined
@@ -298,6 +350,7 @@ export function checkDocument(
 	const diagnostics = [
 		...checkContent(context),
 		...checkMedia(context, findMedia),
+		...checkCrops(context, findMedia),
 		...checkCanvasWidths(context),
 		...checkCanvasHeights(context),
 		...checkFrames(context),

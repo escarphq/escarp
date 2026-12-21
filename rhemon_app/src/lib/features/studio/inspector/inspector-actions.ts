@@ -160,9 +160,10 @@ export function replaceFigureMedia(editor: CanvasEditor, id: NodeId, media: Asse
 	const node = editor.document.nodes[id];
 	if (node?.type !== 'figure' || node.media === media) return;
 	const description = node.decorative === true ? [] : [setNodeField(id, 'alt', '')];
+	const crop = node.crop === undefined ? [] : [setNodeField(id, 'crop', undefined)];
 	editor.store.commit({
 		label: m.studio_history_replace_image(),
-		operations: [setNodeField(id, 'media', media), ...description]
+		operations: [setNodeField(id, 'media', media), ...description, ...crop]
 	});
 }
 

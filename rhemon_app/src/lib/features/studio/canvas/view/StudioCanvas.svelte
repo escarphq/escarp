@@ -18,6 +18,7 @@
 		findCanvasWidthMismatch
 	} from '../breakpoints.ts';
 	import type { Point } from '../geometry.ts';
+	import CropOverlay from '../../crop/CropOverlay.svelte';
 	import DrawingOverlay from '../../drawing/DrawingOverlay.svelte';
 	import DropHint from './DropHint.svelte';
 	import { measureNodeBounds } from './framing.ts';
@@ -39,7 +40,7 @@
 	import InlineTextEditor from '../../text/InlineTextEditor.svelte';
 
 	const session = getStudioSession();
-	const { editor, interaction, drawing } = session;
+	const { editor, interaction, drawing, crop } = session;
 
 	const DOT_SPACING = 16;
 	const MIN_DOT_SPACING = 10;
@@ -138,7 +139,14 @@
 	$effect(() => {
 		const target = element;
 		if (!target) return;
-		const onWheel = (event: WheelEvent) => interaction.wheel(event, target);
+		const onWheel = (event: WheelEvent) => {
+			if (crop.active && !event.ctrlKey && !event.metaKey) {
+				event.preventDefault();
+				crop.handleWheel(event, readViewportPoint(event));
+				return;
+			}
+			interaction.wheel(event, target);
+		};
 		target.addEventListener('wheel', onWheel, { passive: false });
 		return () => target.removeEventListener('wheel', onWheel);
 	});
@@ -221,6 +229,7 @@
 	}
 
 	function handlePointerDown(event: PointerEvent) {
+		if (crop.active) crop.finish(true);
 		if (editor.textEdit) {
 			if (isWithinTextEditor(event.target)) return;
 			session.finishTextEdit();
@@ -257,6 +266,12 @@
 		if (targetId !== undefined && drawing.canEdit(targetId)) {
 			drawing.startEdit(targetId);
 			return;
+		}
+		if (targetId !== undefined && crop.canStart(targetId)) {
+			if (crop.hitsImage(targetId, editor.toDesign(point))) {
+				session.startCrop(targetId);
+				return;
+			}
 		}
 		if (targetId !== undefined && editor.can(targetId, 'editText')) {
 			session.startTextEdit(targetId, { x: event.clientX, y: event.clientY });
@@ -400,10 +415,13 @@
 			<SelectionOverlay
 				{editor}
 				{interaction}
-				editingId={editor.textEdit?.id ?? drawing.editPath?.id}
+				editingId={editor.textEdit?.id ?? drawing.editPath?.id ?? crop.id}
 			/>
 			<DrawingOverlay {editor} {drawing} />
 			<UploadLayer />
+			{#if crop.active && element}
+				<CropOverlay {crop} host={element} />
+			{/if}
 			{#if inlineTextEdit && element}
 				{#key inlineTextEdit.id}
 					<InlineTextEditor request={inlineTextEdit} host={element} />

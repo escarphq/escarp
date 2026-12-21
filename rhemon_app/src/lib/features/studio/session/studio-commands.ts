@@ -165,6 +165,12 @@ function findEditableText(session: StudioSession): NodeId | undefined {
 	return editor.can(id, 'editText') ? id : undefined;
 }
 
+function findCroppableImage(session: StudioSession): NodeId | undefined {
+	const { editor, crop } = session;
+	const [id] = editor.selectedIds;
+	return editor.selectedIds.length === 1 && crop.canStart(id) ? id : undefined;
+}
+
 function describePublishBlocker(sync: DraftSync): string {
 	return sync.pause
 		? describePause(sync.pause).detail
@@ -188,6 +194,17 @@ function createDocumentCommands(session: StudioSession): Command[] {
 			run: () => {
 				const id = findEditableText(session);
 				if (id !== undefined) session.startTextEdit(id);
+			}
+		},
+		{
+			id: 'crop-image',
+			label: m.studio_command_crop_image(),
+			shortcuts: [{ key: 'c' }],
+			isAvailable: () => !session.editor.readerPreview && findCroppableImage(session) !== undefined,
+			unavailableReason: () => m.studio_command_crop_image_reason(),
+			run: () => {
+				const id = findCroppableImage(session);
+				if (id !== undefined) session.startCrop(id);
 			}
 		},
 		{

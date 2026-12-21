@@ -18,6 +18,10 @@ import { findTopZ } from './transforms.ts';
 const DUPLICATE_OFFSET = 16;
 
 const COPYABLE_FIELDS: ReadonlyMap<string, ReadonlySet<string>> = new Map([
+	[
+		'figure',
+		new Set(['type', 'media', 'alt', 'decorative', 'caption', 'crop', 'fit', 'style', 'frames'])
+	],
 	['shape', new Set(['type', 'shape', 'fill', 'style', 'frames'])],
 	[
 		'path',

@@ -45,6 +45,9 @@
 	const hint = $derived.by(() => {
 		if (editor.readerPreview)
 			return { text: m.studio_status_hint_reader_preview(), informative: true };
+		if (session.crop.active) {
+			return { text: m.studio_status_hint_cropping(), informative: true };
+		}
 		if (editor.textEdit) {
 			return {
 				text: session.textNotice ?? m.studio_status_hint_editing_text(),

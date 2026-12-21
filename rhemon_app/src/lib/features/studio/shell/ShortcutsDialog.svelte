@@ -26,6 +26,7 @@
 			ids: [
 				'undo',
 				'redo',
+				'crop-image',
 				'duplicate',
 				'delete',
 				'select-all',

@@ -3,6 +3,12 @@
 	import ImageOff from '@lucide/svelte/icons/image-off';
 	import ImageCreditText from '#lib/features/articles/ImageCreditText.svelte';
 	import { hasInlineContent } from '#lib/features/documents/content.ts';
+	import {
+		FULL_CROP,
+		measureCropAspectRatio,
+		resolveImageCrop,
+		resolveImageFit
+	} from '#lib/features/documents/image-crop.ts';
 	import type { FigureNode } from '#lib/features/documents/types.ts';
 	import { m } from '#lib/paraglide/messages.js';
 	import { getLocale, getTextDirection } from '#lib/paraglide/runtime.js';
@@ -39,7 +45,21 @@
 	const srcset = $derived(
 		media?.sources?.map((source) => `${source.url} ${source.width}w`).join(', ') || undefined
 	);
-	const sizes = $derived(srcset ? formatFigureSizes(node.frames, layouts) : undefined);
+	const crop = $derived(resolveImageCrop(node.crop));
+	const fit = $derived(resolveImageFit(node.fit));
+	const mediaRatio = $derived(
+		media && media.width > 0 && media.height > 0 ? media.width / media.height : undefined
+	);
+	const framing = $derived(
+		mediaRatio !== undefined && (crop !== undefined || fit === 'contain')
+			? { crop: crop ?? FULL_CROP, ratio: mediaRatio }
+			: undefined
+	);
+	const sizes = $derived(
+		srcset
+			? formatFigureSizes(node.frames, layouts, { crop, fit, ratio: mediaRatio ?? 1 })
+			: undefined
+	);
 	const alt = $derived(node.decorative === true || typeof node.alt !== 'string' ? '' : node.alt);
 	const hasCaption = $derived(hasInlineContent(node.caption));
 	const priority = $derived(context.priorityFigureId === id);
@@ -49,23 +69,43 @@
 	}
 </script>
 
+{#snippet image(source: ResolvedMedia, className?: string)}
+	<img
+		class={className}
+		loading={priority ? 'eager' : 'lazy'}
+		fetchpriority={priority ? 'high' : 'auto'}
+		decoding="async"
+		{srcset}
+		{sizes}
+		src={source.src}
+		{alt}
+		width={source.width}
+		height={source.height}
+		style:--media-width={className ? undefined : `${source.width}px`}
+		onerror={() => markFailed(source)}
+	/>
+{/snippet}
+
 <Frame {id} {node} {context} kind="aside">
 	<figure class="figure">
 		{#if media}
 			{@const source = media}
-			<img
-				loading={priority ? 'eager' : 'lazy'}
-				fetchpriority={priority ? 'high' : 'auto'}
-				decoding="async"
-				{srcset}
-				{sizes}
-				src={media.src}
-				{alt}
-				width={media.width}
-				height={media.height}
-				style:--media-width="{media.width}px"
-				onerror={() => markFailed(source)}
-			/>
+			{#if framing}
+				<div
+					class={['image-box', { contain: fit === 'contain' }]}
+					style:--media-width="{media.width}px"
+					style:--media-ratio={mediaRatio}
+					style:--box-ratio={measureCropAspectRatio(framing.crop, framing.ratio)}
+					style:--crop-x={framing.crop.x}
+					style:--crop-y={framing.crop.y}
+					style:--crop-width={framing.crop.width}
+					style:--crop-height={framing.crop.height}
+				>
+					{@render image(source, 'cropped-image')}
+				</div>
+			{:else}
+				{@render image(source)}
+			{/if}
 		{:else}
 			<div class="unavailable" data-media-problem={problem}>
 				<ImageOff class="unavailable-icon" aria-hidden="true" />
@@ -97,13 +137,56 @@
 		gap: var(--space-2);
 	}
 
-	img {
+	.figure > img {
 		inline-size: 100%;
 		max-inline-size: var(--media-width);
 		block-size: 100%;
 		min-block-size: 0;
 		object-fit: cover;
 		background-color: var(--color-surface-muted);
+	}
+
+	.image-box {
+		--image-width: max(
+			100cqw / var(--crop-width),
+			100cqh * var(--media-ratio) / var(--crop-height)
+		);
+
+		position: relative;
+		container-type: size;
+		overflow: hidden;
+		inline-size: 100%;
+		max-inline-size: calc(var(--media-width) * var(--crop-width));
+		aspect-ratio: var(--box-ratio);
+		background-color: var(--color-surface-muted);
+	}
+
+	.image-box.contain {
+		--image-width: min(
+			100cqw / var(--crop-width),
+			100cqh * var(--media-ratio) / var(--crop-height)
+		);
+	}
+
+	.cropped-image {
+		position: absolute;
+		left: calc(
+			(100cqw - var(--crop-width) * var(--image-width)) / 2 - var(--crop-x) * var(--image-width)
+		);
+		top: calc(
+			(100cqh - var(--crop-height) * var(--image-width) / var(--media-ratio)) / 2 - var(--crop-y) *
+				var(--image-width) / var(--media-ratio)
+		);
+		inline-size: var(--image-width);
+		block-size: calc(var(--image-width) / var(--media-ratio));
+		max-inline-size: none;
+	}
+
+	.image-box.contain .cropped-image {
+		clip-path: inset(
+			calc(100% * var(--crop-y)) calc(100% * (1 - var(--crop-x) - var(--crop-width)))
+				calc(100% * (1 - var(--crop-y) - var(--crop-height))) calc(100% * var(--crop-x))
+		);
 	}
 
 	.unavailable {

@@ -289,6 +289,30 @@ describe('media diagnostics', () => {
 	});
 });
 
+describe('crop resolution', () => {
+	const entry = createMediaEntry(createMedia(1, { releasedAt: '2026-12-19T11:00:00Z' }));
+
+	function figure(crop: unknown, frames = frame(0, 300, 400, 225)) {
+		return createDocument({
+			photo: { type: 'figure', media: 'm', alt: 'Granite', crop, frames } as DocumentNode
+		});
+	}
+
+	it('tells when a crop leaves clearly too few pixels for its frame', () => {
+		const found = checkDocument(figure({ x: 0, y: 0, width: 0.1, height: 0.1 }), () => entry);
+
+		expect(found.map(({ id, severity, nodeId }) => ({ id, severity, nodeId }))).toEqual([
+			{ id: 'low-resolution-crop:photo', severity: 'info', nodeId: 'photo' }
+		]);
+		expect(found[0].message).toContain('160 × 90 pixels');
+	});
+
+	it('accepts crops with enough pixels and images without a crop', () => {
+		expect(checkDocument(figure({ x: 0, y: 0, width: 0.5, height: 0.5 }), () => entry)).toEqual([]);
+		expect(checkDocument(figure(undefined), () => entry)).toEqual([]);
+	});
+});
+
 describe('summarizeDiagnostics', () => {
 	it('counts by severity and names the highest one', () => {
 		const document = createDocument({

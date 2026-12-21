@@ -31,6 +31,7 @@ import { CanvasInteraction } from '../canvas/interaction.svelte.ts';
 import type { Point } from '../canvas/geometry.ts';
 import { insertTextAt } from '../panels/insert/insertions.ts';
 import { revealNodes } from '../canvas/view/framing.ts';
+import { ImageCropEditor } from '../crop/image-crop-editor.svelte.ts';
 import { Drawing } from '../drawing/drawing.svelte.ts';
 import { DraftSync } from '../drafts/draft-sync.svelte.ts';
 import type { OpenServices, StudioOpening } from '../drafts/open-document.ts';
@@ -139,6 +140,7 @@ export class StudioSession {
 	readonly editor: CanvasEditor;
 	readonly interaction: CanvasInteraction;
 	readonly drawing: Drawing;
+	readonly crop: ImageCropEditor;
 	readonly commands: CommandRegistry;
 	readonly media: StudioMedia;
 	readonly canvasUploads: CanvasUploads;
@@ -248,6 +250,12 @@ export class StudioSession {
 		this.interaction = new CanvasInteraction(this.editor, () => this.guides);
 		this.drawing = new Drawing(this.editor, () => this.setTool('select'));
 		this.interaction.pointerTool = this.drawing;
+		this.crop = new ImageCropEditor(
+			this.editor,
+			this.media.store.resolve,
+			() => this.canvasElement,
+			() => void this.restoreLostFocus()
+		);
 		this.commands = new CommandRegistry(
 			[...createCanvasCommands(this.editor), ...createStudioCommands(this)],
 			this.apple,
@@ -484,6 +492,15 @@ export class StudioSession {
 			this.panels.inspectorTab = 'content';
 		}
 		editor.textEdit = { id, point };
+	}
+
+	startCrop(id: NodeId) {
+		const { editor, crop } = this;
+		if (editor.readerPreview || !crop.canStart(id)) return;
+		this.finishTextEdit();
+		this.setTool('select');
+		editor.selection.replace([id]);
+		crop.start(id);
 	}
 
 	attachTextEditor(textEditor: TextEditor | undefined) {
