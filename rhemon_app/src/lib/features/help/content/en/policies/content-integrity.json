@@ -972,7 +972,7 @@
 					{
 						"content": [
 							{
-								"text": "A removal is permanent. It cannot be undone, restoring an earlier version keeps the removed parts removed, and they do not return from backups. The rest of the version stays as it was, with its author and date, and the history marks it with \"Parts of this version were removed.\" Readers do not see why content was removed.",
+								"text": "A removal is permanent. It cannot be undone, and restoring an earlier version keeps the removed parts removed. The rest of the version stays as it was, with its author and date, and the history marks it with \"Parts of this version were removed.\" Readers do not see why content was removed.",
 								"type": "text"
 							}
 						],

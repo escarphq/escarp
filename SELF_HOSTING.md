@@ -359,8 +359,8 @@ yet.
 Unlawful or especially sensitive text and media can be removed from earlier
 versions of an article. Each removal is also recorded in the redaction
 register, a storage location outside the database. A database restored from a
-backup may predate a removal; the register is how Rhemon applies it again, so
-that removed content does not return.
+backup may predate a removal; the register is there to apply it again. This is
+not reliable yet, see [Current limitations](#current-limitations).
 
 Unless `RHEMON_PUBLIC_APP_URL` is an `http` address on `localhost` or a
 loopback, private or link-local IP address, the register is required, and the
@@ -1221,6 +1221,10 @@ does not replace stopping every instance in step 2.
 - Rate limits are held in memory per instance, so Rhemon is meant to run as a
   single API instance; several instances would also need shared media storage
   such as S3.
+- After a restore, `reapply-redactions` can report success although some
+  removed text, edit summaries, addresses or images are public again. Until
+  this is fixed, compare every removal made after the backup with the restored
+  content before you make the installation public.
 - There is no built-in backup schedule, export or import; use the commands in
   [Backup and restore](#backup-and-restore).
 - Without `compose.production.yaml`, the API's database role owns the tables,
