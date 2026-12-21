@@ -298,7 +298,12 @@ pub(crate) async fn load_redaction_context(
     subject: Uuid,
 ) -> Result<Option<RedactionContext>, sqlx::Error> {
     let stored: Option<(Value, bool)> = sqlx::query_as(
-        "SELECT affected -> 'mapping', COALESCE(targets ->> 'elements' = 'all', false)
+        "SELECT affected -> 'mapping',
+                COALESCE(
+                    (affected ->> 'root_style_removed')::boolean,
+                    targets ->> 'elements' = 'all',
+                    false
+                )
          FROM redactions WHERE id = $1 AND subject_id = $2",
     )
     .bind(redaction)

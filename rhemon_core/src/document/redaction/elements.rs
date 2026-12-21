@@ -1,7 +1,8 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 
-use std::collections::BTreeSet;
+use std::collections::{BTreeMap, BTreeSet};
 
+use super::root::holds_root_style;
 use crate::document::{
     Block, BlockKind, Document, Id, Inline, InlineKind, Node, NodeKind,
     content::{Content, contents},
@@ -154,9 +155,11 @@ impl Document {
 
     pub fn is_fully_removed(&self) -> bool {
         self.holds_only_removed_elements()
+            && !holds_root_style(self)
             && self
-                .node(self.root())
-                .is_none_or(|root| root.style.is_none())
+                .nodes()
+                .values()
+                .all(|node| node.style.is_none() && node.extra.is_empty())
     }
 
     pub fn holds_only_removed_elements(&self) -> bool {
@@ -205,17 +208,66 @@ fn collect_removed_block(block: &Block, removed: &mut BTreeSet<Id>) -> bool {
     }
 }
 
-pub(super) fn loses_content(id: Id, node: &Node, is_retired: impl Fn(Id) -> bool) -> bool {
-    if is_retired(id) {
-        return true;
+pub(super) fn holds_retired_content(
+    nodes: &BTreeMap<Id, Node>,
+    root: Id,
+    is_retired: impl Fn(Id) -> bool + Copy,
+) -> bool {
+    subtree(nodes, root).into_iter().any(|(id, node)| {
+        is_retired(id)
+            || contents(id, node)
+                .iter()
+                .any(|content| is_retired_content(content, is_retired))
+    })
+}
+
+pub(super) fn loses_content(
+    nodes: &BTreeMap<Id, Node>,
+    root: Id,
+    is_retired: impl Fn(Id) -> bool + Copy,
+) -> bool {
+    is_retired(root)
+        || holds_retired_content(nodes, root, is_retired)
+            && !subtree(nodes, root)
+                .into_iter()
+                .any(|(id, node)| !is_retired(id) && keeps_content(id, node, is_retired))
+}
+
+fn keeps_content(id: Id, node: &Node, is_retired: impl Fn(Id) -> bool + Copy) -> bool {
+    match &node.kind {
+        NodeKind::Figure { .. } | NodeKind::Chart(_) | NodeKind::Formula(_) => true,
+        NodeKind::Path(path) => !path.alt.is_empty(),
+        NodeKind::Unknown { children, .. } => children.is_none(),
+        NodeKind::Heading { .. }
+        | NodeKind::Text { .. }
+        | NodeKind::Facts { .. }
+        | NodeKind::Table(_) => contents(id, node).iter().any(|content| {
+            !is_retired_content(content, is_retired) && !content.inlines.iter().all(is_redaction)
+        }),
+        NodeKind::Article { .. }
+        | NodeKind::Profile { .. }
+        | NodeKind::Section { .. }
+        | NodeKind::Group { .. }
+        | NodeKind::Shape { .. }
+        | NodeKind::Connector(_)
+        | NodeKind::Redacted => false,
     }
-    let contents = contents(id, node);
-    let is_retired =
-        |content: &Content| is_retired(content.owner) || content.list.is_some_and(&is_retired);
-    contents.iter().any(is_retired)
-        && contents
-            .iter()
-            .all(|content| is_retired(content) || content.inlines.iter().all(is_redaction))
+}
+
+fn is_retired_content(content: &Content, is_retired: impl Fn(Id) -> bool) -> bool {
+    is_retired(content.owner) || content.list.is_some_and(is_retired)
+}
+
+fn subtree(nodes: &BTreeMap<Id, Node>, root: Id) -> Vec<(Id, &Node)> {
+    let mut found = Vec::new();
+    let mut pending = vec![root];
+    while let Some(id) = pending.pop() {
+        if let Some(node) = nodes.get(&id) {
+            found.push((id, node));
+            pending.extend_from_slice(node.children());
+        }
+    }
+    found
 }
 
 pub(super) fn is_removed(inlines: &[Inline]) -> bool {

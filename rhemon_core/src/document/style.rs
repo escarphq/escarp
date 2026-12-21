@@ -312,6 +312,21 @@ pub(super) fn parse_line_style(object: &mut Object) -> Result<Option<LineStyle>,
     )
 }
 
+pub(super) fn remove_background_image(style: &mut Option<Box<Style>>, media: Id) -> bool {
+    let Some(mut changed) = style.take() else {
+        return false;
+    };
+    let is_removed = changed.background.as_mut().is_some_and(|background| {
+        background
+            .image
+            .take_if(|image| image.media == media)
+            .is_some()
+    });
+    changed.background = changed.background.take().and_then(omit_default);
+    *style = omit_default(*changed).map(Box::new);
+    is_removed
+}
+
 fn omit_default<T: Default + PartialEq>(value: T) -> Option<T> {
     (value != T::default()).then_some(value)
 }

@@ -52,6 +52,10 @@ impl Document {
         }
     }
 
+    pub(super) fn nodes_mut(&mut self) -> &mut BTreeMap<Id, Node> {
+        &mut self.nodes
+    }
+
     pub fn kind(&self) -> DocumentKind {
         match self.node(self.root).map(|node| &node.kind) {
             Some(NodeKind::Profile { .. }) => DocumentKind::Profile,

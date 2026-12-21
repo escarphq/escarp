@@ -1,14 +1,16 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 
-use axum::http::StatusCode;
+use axum::http::{Method, StatusCode};
 use serde_json::{Value, json};
 use sqlx::PgPool;
 use uuid::Uuid;
 
 use super::{
-    CASE, HEADING, INTRO, PARAGRAPH, ROOT, SECRET, TestApp, document, profile_document, request,
+    CASE, HEADING, INTRO, PARAGRAPH, ROOT, SECRET, Session, TestApp, document, profile_document,
+    request,
 };
 
+const FIGURE: &str = "00000000-0000-7000-8000-000000000005";
 const OWN_TEXT: &str = "Own text of the draft.";
 
 fn with_background(mut document: Value, media: Uuid) -> Value {
@@ -30,36 +32,53 @@ fn root_style(document: &Value) -> &Value {
     &document["nodes"][ROOT]["style"]
 }
 
+impl TestApp {
+    async fn publish_revisions(
+        &self,
+        author: &Session,
+        slug: &str,
+        documents: impl IntoIterator<Item = Value>,
+    ) -> (String, Vec<String>) {
+        let created = self.create_article(author, slug, SECRET).await;
+        let article = created.body["id"].as_str().unwrap().to_owned();
+        let mut base = created.body["revision"]["id"].as_str().unwrap().to_owned();
+        let mut revisions = Vec::new();
+        for document in documents {
+            let published = self.publish(author, &article, &base, document).await;
+            assert_eq!(published.status, StatusCode::CREATED, "{}", published.body);
+            base = published.body["revision"]["id"]
+                .as_str()
+                .unwrap()
+                .to_owned();
+            revisions.push(base.clone());
+        }
+        (article, revisions)
+    }
+}
+
 #[sqlx::test(migrations = "../migrations")]
 async fn removes_the_background_of_a_removed_revision_from_drafts(pool: PgPool) {
     let app = TestApp::new(pool);
     let admin = app.sign_in_administrator("admin_background").await;
     let removed = app.insert_media(&admin, "ready").await;
     let kept = app.insert_media(&admin, "ready").await;
-    let created = app.create_article(&admin, "background", SECRET).await;
-    let article = created.body["id"].as_str().unwrap();
-    let mut revisions = vec![created.body["revision"]["id"].as_str().unwrap().to_owned()];
-    for document in [
-        with_background(document("Rhemon", SECRET), removed),
-        with_background(with_own_ids(&document("Rhemon", "Corrected.")), kept),
-    ] {
-        let base = revisions.last().unwrap();
-        let published = app.publish(&admin, article, base, document).await;
-        assert_eq!(published.status, StatusCode::CREATED, "{}", published.body);
-        revisions.push(
-            published.body["revision"]["id"]
-                .as_str()
-                .unwrap()
-                .to_owned(),
-        );
-    }
+    let (article, revisions) = app
+        .publish_revisions(
+            &admin,
+            "background",
+            [
+                with_background(document("Rhemon", SECRET), removed),
+                with_background(with_own_ids(&document("Rhemon", "Corrected.")), kept),
+            ],
+        )
+        .await;
     let draft = app
         .create_draft(
             &admin,
             &json!({
                 "kind": "article",
                 "article_id": article,
-                "base_revision_id": revisions[2],
+                "base_revision_id": revisions[1],
                 "document": with_background(with_own_ids(&document("Rhemon", OWN_TEXT)), removed)
             }),
         )
@@ -67,14 +86,14 @@ async fn removes_the_background_of_a_removed_revision_from_drafts(pool: PgPool) 
     app.initialize_register("admin_background").await;
     app.snapshot().await;
 
-    let targets = json!({ "revisions": [revisions[1]], "elements": "all" });
+    let targets = json!({ "revisions": [revisions[0]], "elements": "all" });
     let executed = app
-        .execute(&admin, &request(Uuid::now_v7(), article, &targets))
+        .execute(&admin, &request(Uuid::now_v7(), &article, &targets))
         .await;
 
     assert_eq!(executed.status, StatusCode::CREATED, "{}", executed.body);
     assert_eq!(executed.body["affected"]["drafts"], 1);
-    let head = app.stored_document(&revisions[2]).await;
+    let head = app.stored_document(&revisions[1]).await;
     let rewritten = app.read_draft(&admin, &draft).await["document"].clone();
     assert_eq!(root_style(&rewritten), root_style(&head));
     assert!(rewritten.to_string().contains(OWN_TEXT));
@@ -152,27 +171,21 @@ async fn replays_the_removal_of_a_background_that_outlived_the_elements(pool: Pg
     let app = TestApp::new(pool);
     let admin = app.sign_in_administrator("admin_leftover").await;
     let media = app.insert_media(&admin, "ready").await;
-    let created = app.create_article(&admin, "leftover", SECRET).await;
-    let article = created.body["id"].as_str().unwrap();
-    let mut base = created.body["revision"]["id"].as_str().unwrap().to_owned();
-    let mut revisions = Vec::new();
-    for document in [
-        with_background(document("Rhemon", SECRET), media),
-        with_own_ids(&document("Rhemon", "Corrected.")),
-    ] {
-        let published = app.publish(&admin, article, &base, document).await;
-        assert_eq!(published.status, StatusCode::CREATED, "{}", published.body);
-        base = published.body["revision"]["id"]
-            .as_str()
-            .unwrap()
-            .to_owned();
-        revisions.push(base.clone());
-    }
+    let (article, revisions) = app
+        .publish_revisions(
+            &admin,
+            "leftover",
+            [
+                with_background(document("Rhemon", SECRET), media),
+                with_own_ids(&document("Rhemon", "Corrected.")),
+            ],
+        )
+        .await;
     app.initialize_register("admin_leftover").await;
     let redact = async |elements: Value| {
         let targets = json!({ "revisions": [revisions[0]], "elements": elements });
         let executed = app
-            .execute(&admin, &request(Uuid::now_v7(), article, &targets))
+            .execute(&admin, &request(Uuid::now_v7(), &article, &targets))
             .await;
         assert_eq!(executed.status, StatusCode::CREATED, "{}", executed.body);
     };
@@ -187,4 +200,119 @@ async fn replays_the_removal_of_a_background_that_outlived_the_elements(pool: Pg
     assert_eq!(report.entries.len(), 1, "{report}");
     assert_eq!(report.entries[0].redacted, 1, "{report}");
     assert!(root_style(&app.stored_document(&revisions[0]).await).is_null());
+}
+
+#[sqlx::test(migrations = "../migrations")]
+async fn drafts_lose_only_a_background_that_moderation_removed(pool: PgPool) {
+    let app = TestApp::new(pool);
+    let admin = app.sign_in_administrator("admin_moderated").await;
+    let removed = app.insert_media(&admin, "ready").await;
+    let moderated = app.insert_media(&admin, "ready").await;
+    let mut head = with_background(with_own_ids(&document("Rhemon", "Corrected.")), moderated);
+    head["nodes"][ROOT]["style"]["background"]["color"] = json!("#123456");
+    let (article, revisions) = app
+        .publish_revisions(
+            &admin,
+            "moderated",
+            [with_background(document("Rhemon", SECRET), removed), head],
+        )
+        .await;
+    let draft = app
+        .create_draft(
+            &admin,
+            &json!({
+                "kind": "article",
+                "article_id": article,
+                "base_revision_id": revisions[1],
+                "document": with_background(with_own_ids(&document("Rhemon", OWN_TEXT)), removed)
+            }),
+        )
+        .await;
+    app.initialize_register("admin_moderated").await;
+    let moderation = app.remove_media(&admin, moderated).await;
+    assert!(moderation.status.is_success(), "{}", moderation.body);
+    app.snapshot().await;
+
+    let targets = json!({ "revisions": [revisions[0]], "elements": "all" });
+    let executed = app
+        .execute(&admin, &request(Uuid::now_v7(), &article, &targets))
+        .await;
+
+    assert_eq!(executed.status, StatusCode::CREATED, "{}", executed.body);
+    let rewritten = app.read_draft(&admin, &draft).await["document"].clone();
+    assert_eq!(
+        root_style(&rewritten),
+        &json!({ "background": { "color": "#123456" } })
+    );
+    assert!(rewritten.to_string().contains(OWN_TEXT));
+
+    app.restore(true).await;
+    app.replay("admin_moderated").await;
+
+    let replayed = app.read_draft(&admin, &draft).await;
+    assert_eq!(replayed["document"], rewritten);
+}
+
+#[sqlx::test(migrations = "../migrations")]
+async fn drafts_keep_their_background_when_the_removed_revision_had_none(pool: PgPool) {
+    let app = TestApp::new(pool);
+    let admin = app.sign_in_administrator("admin_unstyled").await;
+    let media = app.insert_media(&admin, "ready").await;
+    let mut with_figure = document("Rhemon", SECRET);
+    with_figure["nodes"][FIGURE] = json!({ "type": "figure", "media": media, "alt": "An image" });
+    with_figure["nodes"][ROOT]["children"] = json!([HEADING, INTRO, FIGURE]);
+    let (article, revisions) = app
+        .publish_revisions(
+            &admin,
+            "unstyled",
+            [with_figure, with_own_ids(&document("Rhemon", "Corrected."))],
+        )
+        .await;
+    let stale = with_background(document("Rhemon", OWN_TEXT), media);
+    let draft = app
+        .create_draft(
+            &admin,
+            &json!({
+                "kind": "article",
+                "article_id": article,
+                "base_revision_id": revisions[1],
+                "document": stale
+            }),
+        )
+        .await;
+    app.initialize_register("admin_unstyled").await;
+    app.snapshot().await;
+
+    let targets = json!({ "revisions": [revisions[0]], "elements": "all" });
+    let executed = app
+        .execute(&admin, &request(Uuid::now_v7(), &article, &targets))
+        .await;
+
+    assert_eq!(executed.status, StatusCode::CREATED, "{}", executed.body);
+    assert_eq!(executed.body["affected"]["drafts"], 1);
+    let rewritten = app.read_draft(&admin, &draft).await["document"].clone();
+    assert_eq!(root_style(&rewritten), root_style(&stale));
+
+    let version: i64 =
+        sqlx::query_scalar("UPDATE document_drafts SET document = $1 RETURNING version::bigint")
+            .bind(&stale)
+            .fetch_one(&app.pool)
+            .await
+            .unwrap();
+    let saved = app
+        .send(
+            Method::PUT,
+            &format!("/api/v1/drafts/{draft}"),
+            Some(&admin),
+            Some(&json!({ "version": version, "document": rewritten })),
+        )
+        .await;
+    assert_eq!(saved.status, StatusCode::CONFLICT, "{}", saved.body);
+    let healed = app.read_draft(&admin, &draft).await;
+    assert_eq!(healed["document"], rewritten);
+
+    app.restore(true).await;
+    app.replay("admin_unstyled").await;
+    let replayed = app.read_draft(&admin, &draft).await;
+    assert_eq!(replayed["document"], rewritten);
 }

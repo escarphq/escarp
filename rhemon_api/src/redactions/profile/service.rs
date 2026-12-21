@@ -35,7 +35,7 @@ use crate::{
         errors::RedactionError,
         models::{ElementSelection, MAX_MAPPING_PAIRS, OpenCopies},
         plan::{
-            element_digests, find_related_identifiers, hex, map_redact_error, retired_backgrounds,
+            RootStyleRemoval, element_digests, find_related_identifiers, hex, map_redact_error,
         },
         repository as redaction_repository,
     },
@@ -59,6 +59,7 @@ struct ProfilePlan<'a> {
     retired: BTreeSet<Id>,
     implied_sources: BTreeSet<Id>,
     media: BTreeSet<Uuid>,
+    root_style: RootStyleRemoval,
     mapping: IdMapping,
     everything: bool,
     element_digests: Vec<crate::redactions::models::ElementDigest>,
@@ -71,6 +72,7 @@ pub(super) struct Application<'a> {
     pub(super) targets: &'a ProfileTargets,
     pub(super) retired: &'a BTreeSet<Id>,
     pub(super) mapping: &'a IdMapping,
+    pub(super) retires_root_style: bool,
 }
 
 pub(super) struct AppliedProfile {
@@ -221,6 +223,7 @@ async fn compute_plan<'a>(
     let mut implied = BTreeSet::new();
     let mut media = BTreeSet::new();
     let mut digests = Vec::new();
+    let mut root_style = RootStyleRemoval::default();
     let mut everything = false;
     if let (Some(elements), Some(stored)) = (&targets.elements, &stored) {
         let document = load_document(connection, reads, identity, stored).await?;
@@ -243,6 +246,7 @@ async fn compute_plan<'a>(
         if !plan.contains_target {
             return Err(RedactionError::TargetNotFound);
         }
+        root_style.absorb(&plan);
         retired = plan.retired;
         media = plan.media.iter().map(|id| id.as_uuid()).collect();
         let is_public = stored.visibility == "public";
@@ -263,6 +267,7 @@ async fn compute_plan<'a>(
         retired,
         implied_sources: implied,
         media,
+        root_style,
         mapping,
         everything,
         element_digests: digests,
@@ -313,7 +318,7 @@ async fn preview(
         &mut transaction,
         &drafts,
         &retired,
-        &retired_backgrounds(plan.everything, &plan.media),
+        &plan.root_style.backgrounds(),
     )
     .await?;
     let unparseable = count_unparseable_drafts(&mut transaction, reads, &holding).await?;
@@ -385,7 +390,7 @@ async fn execute(
         &mut transaction,
         &drafts,
         &retired_uuids,
-        &retired_backgrounds(plan.everything, &plan.media),
+        &plan.root_style.backgrounds(),
     )
     .await?;
     let document_redacted = plan.loaded.is_some();
@@ -404,6 +409,7 @@ async fn execute(
         "implied_sources": plan.implied_sources.iter().map(ToString::to_string).collect::<Vec<_>>(),
         "drafts": holding.len(),
         "media_ids": plan.media,
+        "root_style_removed": plan.root_style.is_removed,
         "document_redacted": document_redacted,
         "document_withdrawn": plan.targets.withdraw_document,
         "biography_reset": plan.targets.biography,
@@ -437,6 +443,7 @@ async fn execute(
         targets: &plan.targets,
         retired: &plan.retired,
         mapping: &plan.mapping,
+        retires_root_style: plan.root_style.is_removed,
     };
     let applied = apply_profile_redaction(
         &mut transaction,
@@ -603,7 +610,7 @@ pub(super) async fn apply_profile_redaction(
             head: &head,
             retired: application.retired,
             mapping: application.mapping,
-            retires_root_style: application.targets.removes_everything(),
+            retires_root_style: application.retires_root_style,
         };
         let report = rewrite_drafts_for_redaction(
             connection,

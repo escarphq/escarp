@@ -236,7 +236,7 @@ async fn preview(
         &mut transaction,
         &drafts,
         &retired,
-        &plan.retired_backgrounds(),
+        &plan.root_style.backgrounds(),
     )
     .await?;
     let unparseable = count_unparseable_drafts(&mut transaction, reads, &holding).await?;
@@ -374,7 +374,7 @@ async fn execute(
         &mut transaction,
         &drafts,
         &retired_uuids,
-        &plan.retired_backgrounds(),
+        &plan.root_style.backgrounds(),
     )
     .await?;
 
@@ -392,6 +392,7 @@ async fn execute(
         "address_change_reasons": addresses.reasons,
         "drafts": holding.len(),
         "media_ids": plan.media,
+        "root_style_removed": plan.root_style.is_removed,
         "media": request.targets.media,
     });
     repository::insert_redaction(
@@ -454,7 +455,7 @@ async fn execute(
             head: &head,
             retired: &plan.retired,
             mapping: &plan.mapping,
-            retires_root_style: plan.everything,
+            retires_root_style: plan.root_style.is_removed,
         };
         let report = rewrite_drafts_for_redaction(
             &mut transaction,

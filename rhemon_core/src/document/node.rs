@@ -215,6 +215,15 @@ impl NodeKind {
         }
     }
 
+    pub(super) fn layouts_mut(&mut self) -> Option<&mut BTreeMap<Breakpoint, Layout>> {
+        match self {
+            Self::Article { layouts, .. }
+            | Self::Profile { layouts, .. }
+            | Self::Group { layouts, .. } => Some(layouts),
+            _ => None,
+        }
+    }
+
     pub fn is_presentation(&self) -> bool {
         match self {
             Self::Shape { .. } => true,

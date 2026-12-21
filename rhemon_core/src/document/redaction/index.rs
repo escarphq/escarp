@@ -6,6 +6,7 @@ use super::{
     RedactError, RedactionPlan,
     elements::{citations, inner_element_ids},
     plan::{Analysis, Edits, ImpliedSources, RootStyle},
+    root::holds_root_style,
 };
 use crate::document::{Document, Id, Node, NodeKind, content::contents};
 
@@ -27,6 +28,7 @@ struct IndexedNode {
 
 pub struct RetirementIndex {
     root: Id,
+    holds_root_style: bool,
     heading: Option<Id>,
     positional: BTreeSet<Id>,
     sources: BTreeSet<Id>,
@@ -55,6 +57,7 @@ impl RetirementIndex {
         }
         Self {
             root: document.root(),
+            holds_root_style: holds_root_style(document),
             heading: document
                 .node(document.root())
                 .and_then(|root| root.children().first().copied()),
@@ -94,10 +97,12 @@ impl RetirementIndex {
             cited_before: BTreeSet::new(),
             cited_after: BTreeSet::new(),
         };
+        let mut root_media = BTreeSet::new();
         if root_style == RootStyle::Remove
             && let Some(root) = self.nodes.first()
         {
-            scan.edits.removes_root_style = true;
+            scan.edits.removes_root_style = self.holds_root_style;
+            root_media.extend(&root.media);
             scan.media.extend(&root.media);
         }
         let mut vanished = BTreeSet::new();
@@ -160,6 +165,7 @@ impl RetirementIndex {
             retired,
             implied_sources,
             media: scan.media,
+            root_media,
         })
     }
 }

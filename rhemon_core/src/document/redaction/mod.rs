@@ -9,6 +9,7 @@ mod mapping;
 mod plan;
 mod redact;
 mod remap;
+mod root;
 
 pub use draft::{DraftRewrite, DraftRewriteContext, DraftStep, rewrite_draft};
 pub use fallback::redaction_fallback_document;

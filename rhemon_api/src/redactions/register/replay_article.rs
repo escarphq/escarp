@@ -24,7 +24,7 @@ use crate::{
     redactions::{
         errors::RedactionError,
         models::Category,
-        plan::{ids_value, map_redact_error, read_revision, recorded_family, retired_backgrounds},
+        plan::{RootStyleRemoval, ids_value, map_redact_error, read_revision, recorded_family},
         repository::{self, AddressInfo, ArticleRow, RevisionInfo},
         service::{find_open_copies, mapping_value, remap_head, uuids_of},
     },
@@ -95,6 +95,7 @@ struct Scope<'a> {
     entry: &'a RedactionEntry,
     head: Uuid,
     everything: bool,
+    root_style: RootStyleRemoval,
     cleared_summaries: BTreeSet<Uuid>,
     recorded: BTreeSet<Id>,
     family: BTreeSet<Id>,
@@ -179,6 +180,7 @@ async fn prepare_removal(
     let (document, _permit) = match read_revision(connection, reads, info).await {
         Ok(read) => read,
         Err(RedactionError::UnsupportedDocument) => {
+            scope.root_style.is_removed |= scope.everything;
             return Ok(Prepared::Removal(Removal::MarkerDocument));
         }
         Err(error) => return Err(ReplayError::from(error)),
@@ -215,6 +217,7 @@ async fn prepare_removal(
             return Ok(Prepared::Removal(Removal::MarkerDocument));
         }
     };
+    scope.root_style.absorb(&plan);
     scope.retire(plan.retired);
     Ok(Prepared::Removal(Removal::Targets(targets)))
 }
@@ -507,6 +510,7 @@ async fn open_scope<'a>(
         entry,
         head,
         everything: entry.targets_everything(),
+        root_style: RootStyleRemoval::recorded(entry.targets_everything(), &entry.affected),
         cleared_summaries: entry.cleared_summaries(),
         family,
         removed_before: removed_before.into_iter().collect(),
@@ -562,7 +566,7 @@ pub(super) async fn replay_article(
         connection,
         &drafts,
         &retired,
-        &retired_backgrounds(scope.everything, &uuids_of(&entry.affected, "media_ids")),
+        &scope.root_style.backgrounds(),
     )
     .await?;
     let cleared_summaries: Vec<Uuid> = decisions
@@ -586,6 +590,7 @@ pub(super) async fn replay_article(
         "address_change_reasons": addresses.reasons,
         "drafts": holding.len(),
         "media_ids": entry.affected.get("media_ids").cloned().unwrap_or(json!([])),
+        "root_style_removed": scope.root_style.is_removed,
         "media": entry.affected.get("media").cloned().unwrap_or(json!([])),
         "re_resolved_revisions": applied.re_resolved,
         "unresolved_revisions": applied.unresolved,
@@ -718,7 +723,7 @@ pub(super) async fn replay_article(
                 head: &head_document,
                 retired: &scope.retired,
                 mapping: &scope.mapping,
-                retires_root_style: scope.everything,
+                retires_root_style: scope.root_style.is_removed,
             },
         )
         .await?;

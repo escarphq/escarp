@@ -18,6 +18,13 @@ const OTHER_CONNECTOR: &str = "00000000-0000-7000-8000-000000000f01";
 const TABLE: &str = "00000000-0000-7000-8000-000000000f02";
 const CELL: &str = "00000000-0000-7000-8000-000000000f03";
 const EMPTY_CELL: &str = "00000000-0000-7000-8000-000000000f04";
+const GROUP: &str = "00000000-0000-7000-8000-000000000f05";
+const INNER_GROUP: &str = "00000000-0000-7000-8000-000000000f06";
+const GROUP_SHAPE: &str = "00000000-0000-7000-8000-000000000f07";
+const GROUP_TEXT: &str = "00000000-0000-7000-8000-000000000f08";
+const GROUP_PARAGRAPH: &str = "00000000-0000-7000-8000-000000000f09";
+const GROUP_FACTS: &str = "00000000-0000-7000-8000-000000000f0a";
+const GROUP_ENTRY: &str = "00000000-0000-7000-8000-000000000f0b";
 const SECRET: &str = "secret relation";
 
 fn connector(from: &str, to: &str) -> Value {
@@ -236,6 +243,34 @@ fn connectors_keep_their_description_while_their_ends_hold_content() {
 }
 
 #[test]
+fn connectors_lose_their_description_when_a_group_loses_all_its_content() {
+    let mut source = with_element(
+        article(),
+        GROUP,
+        json!({ "type": "group", "children": [GROUP_SHAPE, INNER_GROUP] }),
+    );
+    source["nodes"][GROUP_SHAPE] = article()["nodes"][SHAPE].clone();
+    source["nodes"][INNER_GROUP] =
+        json!({ "type": "group", "children": [GROUP_TEXT, GROUP_FACTS] });
+    source["nodes"][GROUP_TEXT] = paragraph_node(GROUP_PARAGRAPH, text_of("text"));
+    source["nodes"][GROUP_FACTS] = json!({
+        "type": "facts",
+        "entries": [{ "id": GROUP_ENTRY, "label": text_of("Label"), "value": text_of("Value") }]
+    });
+    let source = with_element(source, CONNECTOR, connector(GROUP, FIGURE));
+
+    for partly in [GROUP_SHAPE, GROUP_PARAGRAPH, GROUP_FACTS] {
+        let outcome = redacted(source.clone(), &[partly]);
+        assert_eq!(outcome.node(CONNECTOR)["alt"], SECRET, "{partly}");
+    }
+    for facts in [GROUP_ENTRY, GROUP_FACTS] {
+        let outcome = redacted(source.clone(), &[GROUP_PARAGRAPH, facts]);
+        assert_eq!(outcome.node(GROUP)["type"], "group");
+        assert_secret_gone(&outcome, SECRET);
+    }
+}
+
+#[test]
 fn connectors_disappear_with_the_nodes_they_were_attached_to() {
     let source = with_connector(connector(FIGURE, HISTORY_TEXT));
 
@@ -345,5 +380,42 @@ fn drafts_take_the_description_of_a_kept_head() {
         assert_eq!(rewrite.step, DraftStep::ElementWise);
         assert!(json.contains(CONNECTOR));
         assert!(!json.contains("relation"), "{target}");
+    }
+}
+
+#[test]
+fn drafts_with_own_text_beside_removed_text_take_the_description_of_the_head() {
+    let published = with_connector(connector(HISTORY_TEXT, FACTS));
+    let mut clean = published.clone();
+    clean["nodes"][CONNECTOR]["alt"] = json!("clean relation");
+    let mut draft = published.clone();
+    draft["nodes"][HISTORY_TEXT]["blocks"]
+        .as_array_mut()
+        .unwrap()
+        .push(paragraph_node(CELL, text_of("own text"))["blocks"][0].clone());
+
+    for (setup, expected) in [
+        (Setup::redacting(published, &[HISTORY_PARAGRAPH]), None),
+        (
+            Setup::remapping(clean, &[HISTORY_PARAGRAPH]),
+            Some("clean relation"),
+        ),
+        (
+            Setup::remapping(article_with_wide_layout(), &[HISTORY_PARAGRAPH]),
+            None,
+        ),
+    ] {
+        for step in [DraftStep::ElementWise, DraftStep::Redaction] {
+            let rewrite = setup.rewrite(&draft, step);
+
+            assert_eq!(rewrite.step, step);
+            let value = serde_json::to_value(&rewrite.document).unwrap();
+            assert!(value.to_string().contains("own text"));
+            assert_eq!(value["nodes"][CONNECTOR]["type"], "connector");
+            assert_eq!(
+                value["nodes"][CONNECTOR].get("alt").and_then(Value::as_str),
+                expected
+            );
+        }
     }
 }

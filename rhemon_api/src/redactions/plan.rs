@@ -65,6 +65,7 @@ pub(super) struct Plan {
     pub(super) retired: BTreeSet<Id>,
     pub(super) implied_sources: BTreeSet<Id>,
     pub(super) media: BTreeSet<Uuid>,
+    pub(super) root_style: RootStyleRemoval,
     pub(super) mapping: IdMapping,
     pub(super) everything: bool,
     pub(super) digest: String,
@@ -84,10 +85,6 @@ impl Plan {
             .find(|revision| revision.id == self.head)
     }
 
-    pub(super) fn retired_backgrounds(&self) -> Vec<Uuid> {
-        retired_backgrounds(self.everything, &self.media)
-    }
-
     pub(super) fn retired_json(&self) -> Value {
         Value::Object(
             self.retired
@@ -98,14 +95,38 @@ impl Plan {
     }
 }
 
-pub(super) fn retired_backgrounds<'a>(
-    everything: bool,
-    media: impl IntoIterator<Item = &'a Uuid>,
-) -> Vec<Uuid> {
-    if everything {
-        media.into_iter().copied().collect()
-    } else {
-        Vec::new()
+#[derive(Debug, Clone, Default)]
+pub(super) struct RootStyleRemoval {
+    pub(super) is_removed: bool,
+    backgrounds: BTreeSet<Uuid>,
+}
+
+impl RootStyleRemoval {
+    pub(super) fn recorded(everything: bool, affected: &Value) -> Self {
+        let is_removed = everything
+            && affected
+                .get("root_style_removed")
+                .and_then(Value::as_bool)
+                .unwrap_or(true);
+        let backgrounds = if is_removed {
+            uuids_of(affected, "media_ids").into_iter().collect()
+        } else {
+            BTreeSet::new()
+        };
+        Self {
+            is_removed,
+            backgrounds,
+        }
+    }
+
+    pub(super) fn absorb(&mut self, plan: &RedactionPlan) {
+        self.is_removed |= plan.removes_root_style;
+        self.backgrounds
+            .extend(plan.root_media.iter().map(|id| id.as_uuid()));
+    }
+
+    pub(super) fn backgrounds(&self) -> Vec<Uuid> {
+        self.backgrounds.iter().copied().collect()
     }
 }
 
@@ -330,6 +351,7 @@ struct Closure {
     retired: BTreeSet<Id>,
     implied: BTreeSet<Id>,
     media: BTreeSet<Uuid>,
+    root_style: RootStyleRemoval,
     contained: BTreeSet<Uuid>,
     head_heading: Option<Id>,
     digests: BTreeMap<Uuid, Vec<ElementDigest>>,
@@ -338,6 +360,7 @@ struct Closure {
 impl Closure {
     fn absorb(&mut self, revision: Uuid, plan: RedactionPlan) -> Result<(), RedactionError> {
         self.contained.insert(revision);
+        self.root_style.absorb(&plan);
         self.implied.extend(plan.implied_sources);
         self.media.extend(plan.media.iter().map(|id| id.as_uuid()));
         self.retired.extend(plan.retired);
@@ -526,6 +549,7 @@ pub(super) async fn compute_plan(
         retired,
         implied,
         media,
+        root_style,
         contained,
         head_heading,
         mut digests,
@@ -633,6 +657,7 @@ pub(super) async fn compute_plan(
         retired,
         implied_sources: implied,
         media,
+        root_style,
         mapping,
         everything,
         digest,

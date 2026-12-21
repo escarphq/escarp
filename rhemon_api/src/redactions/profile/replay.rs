@@ -30,9 +30,9 @@ use crate::{
     redactions::{
         errors::RedactionError,
         models::{ElementSelection, OpenCopies},
-        plan::{map_redact_error, recorded_family, retired_backgrounds},
+        plan::{RootStyleRemoval, map_redact_error, recorded_family},
         repository::{self as redaction_repository, NewReplay},
-        service::{mapping_value, uuids_of},
+        service::mapping_value,
     },
 };
 
@@ -66,6 +66,7 @@ struct Scope {
     family: BTreeSet<Id>,
     retired: BTreeSet<Id>,
     mapping: IdMapping,
+    root_style: RootStyleRemoval,
 }
 
 #[derive(Default)]
@@ -95,7 +96,10 @@ async fn redact_restored_document(
 ) -> Result<RestoredDocument, RedactionError> {
     let loaded = match load_document(connection, reads, replay.identity, stored).await {
         Ok(loaded) => loaded,
-        Err(RedactionError::UnsupportedDocument) => return fallback_document(),
+        Err(RedactionError::UnsupportedDocument) => {
+            scope.root_style.is_removed |= matches!(selection, ElementSelection::Everything);
+            return fallback_document();
+        }
         Err(error) => return Err(error),
     };
     let targets = match selection {
@@ -119,6 +123,7 @@ async fn redact_restored_document(
         }
     };
     let redacted = RedactionPlan::new(&loaded.document, &targets).and_then(|plan| {
+        scope.root_style.absorb(&plan);
         scope.mapping = scope.mapping.extended_for(plan.retired.iter().copied());
         let mapping = &scope.mapping;
         scope.retired.extend(
@@ -186,6 +191,7 @@ pub(in crate::redactions) async fn replay_profile(
         family: recorded_family(&recorded, replay.recorded, &stored_mappings),
         mapping: replay.mapping.extended_for(recorded.iter().copied()),
         retired: recorded,
+        root_style: RootStyleRemoval::recorded(targets.removes_everything(), replay.recorded),
     };
     let changes_document =
         !replay.is_repeated || targets.elements.is_some() || targets.withdraw_document;
@@ -205,11 +211,13 @@ pub(in crate::redactions) async fn replay_profile(
     let document_redacted = restored.document.is_some();
     let retired: Vec<Uuid> = scope.retired.iter().map(|id| id.as_uuid()).collect();
     let holding = if present {
-        let backgrounds = retired_backgrounds(
-            targets.removes_everything(),
-            &uuids_of(replay.recorded, "media_ids"),
-        );
-        find_drafts_holding(connection, &drafts, &retired, &backgrounds).await?
+        find_drafts_holding(
+            connection,
+            &drafts,
+            &retired,
+            &scope.root_style.backgrounds(),
+        )
+        .await?
     } else {
         Vec::new()
     };
@@ -228,6 +236,7 @@ pub(in crate::redactions) async fn replay_profile(
         "implied_sources": replay.recorded.get("implied_sources").cloned().unwrap_or(json!([])),
         "drafts": holding.len(),
         "media_ids": replay.recorded.get("media_ids").cloned().unwrap_or(json!([])),
+        "root_style_removed": scope.root_style.is_removed,
         "document_redacted": document_redacted,
         "document_unresolved": restored.unresolved,
         "unresolved_publication": unresolved_publication,
@@ -266,6 +275,7 @@ pub(in crate::redactions) async fn replay_profile(
             targets: &targets,
             retired: &scope.retired,
             mapping: &scope.mapping,
+            retires_root_style: scope.root_style.is_removed,
         };
         let applied = apply_profile_redaction(
             connection,

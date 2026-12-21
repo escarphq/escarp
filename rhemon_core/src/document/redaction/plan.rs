@@ -17,6 +17,8 @@ pub struct RedactionPlan {
     pub retired: BTreeSet<Id>,
     pub implied_sources: BTreeSet<Id>,
     pub media: BTreeSet<Id>,
+    pub root_media: BTreeSet<Id>,
+    pub removes_root_style: bool,
 }
 
 impl RedactionPlan {
@@ -38,6 +40,8 @@ impl From<Analysis> for RedactionPlan {
             retired: analysis.retired,
             implied_sources: analysis.implied_sources,
             media: analysis.media,
+            root_media: analysis.root_media,
+            removes_root_style: analysis.edits.removes_root_style,
         }
     }
 }
@@ -91,4 +95,5 @@ pub(super) struct Analysis {
     pub(super) retired: BTreeSet<Id>,
     pub(super) implied_sources: BTreeSet<Id>,
     pub(super) media: BTreeSet<Id>,
+    pub(super) root_media: BTreeSet<Id>,
 }

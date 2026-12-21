@@ -7,15 +7,18 @@ use serde_json::Value;
 use super::{
     IdMapping, RedactError, RedactionTargets,
     apply::{
-        clear_connection, drop_locators_of_redacted_sources, find_redacted_connections,
-        layout_containers, mark_heading, marker_node, marker_paragraph, redact_cell,
-        redaction_inline, remove_connectors, replace_with_marker,
+        clear_connection, drop_locators_of_redacted_sources, find_connections, layout_containers,
+        mark_heading, marker_node, marker_paragraph, redact_cell, redaction_inline,
+        remove_connectors, replace_with_marker,
     },
+    elements::holds_retired_content,
     redact_draft, remap_ids,
+    root::adopt_root_style,
 };
 use crate::document::{
     Block, BlockKind, Chart, Document, FactEntry, Formula, Id, Inline, InlineKind, ListItem, Node,
     NodeKind, Source, TableCell, ValidationLevel, canonical::Parts, content::contents,
+    style::remove_background_image,
 };
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord)]
@@ -54,14 +57,7 @@ pub fn rewrite_draft(
     };
     let (document, step) = rewritten.map_or_else(
         || (context.head.clone(), DraftStep::HeadReplacement),
-        |(document, step)| {
-            let document = if context.retires_root_style {
-                adopt_root_style(document, context.head)
-            } else {
-                document
-            };
-            (document, step)
-        },
+        |(document, step)| (adopt_retired_presentation(document, context), step),
     );
     DraftRewrite {
         marker_owners: document.marker_owners(),
@@ -70,15 +66,38 @@ pub fn rewrite_draft(
     }
 }
 
-fn adopt_root_style(draft: Document, head: &Document) -> Document {
-    let mut parts = draft.into_parts();
-    if let Some(root) = parts.nodes.get_mut(&parts.root)
-        && let Some(head_root) = head.node(head.root())
-    {
-        root.style.clone_from(&head_root.style);
-        root.extra.clone_from(&head_root.extra);
+impl DraftRewrite {
+    pub fn remove_background(&mut self, media: Id) -> bool {
+        let nodes = self.document.nodes_mut();
+        let is_shown = nodes.values().any(
+            |node| matches!(node.kind, NodeKind::Figure { media: shown, .. } if shown == media),
+        );
+        if is_shown {
+            return false;
+        }
+        let mut is_removed = false;
+        for node in nodes.values_mut() {
+            is_removed |= remove_background_image(&mut node.style, media);
+        }
+        is_removed
     }
+}
+
+fn adopt_retired_presentation(draft: Document, context: &DraftRewriteContext<'_>) -> Document {
+    let mut parts = draft.into_parts();
+    if context.retires_root_style {
+        adopt_root_style(&mut parts, context.head);
+    }
+    rewrite_redacted_connections(&mut parts, context.head, &replacements(context));
     Document::from_parts(parts)
+}
+
+fn replacements(context: &DraftRewriteContext<'_>) -> HashSet<Id> {
+    context
+        .retired
+        .iter()
+        .filter_map(|&id| context.mapping.get(id))
+        .collect()
 }
 
 fn redact_retired_elements(
@@ -100,13 +119,8 @@ fn redact_retired_elements(
 fn rewrite_element_wise(stored: &Value, context: &DraftRewriteContext<'_>) -> Option<Document> {
     let remapped = remap_ids(stored, context.mapping);
     let draft = parse_draft(remapped, context.head)?;
-    let fresh: HashSet<Id> = context
-        .retired
-        .iter()
-        .filter_map(|&id| context.mapping.get(id))
-        .collect();
     let mut parts = draft.into_parts();
-    rewrite_retired_elements(&mut parts, context.head, &fresh).ok()?;
+    rewrite_retired_elements(&mut parts, context.head, &replacements(context)).ok()?;
     let value = serde_json::to_value(Document::from_parts(parts)).ok()?;
     let document = Document::from_value_with(value, context.head.kind(), ValidationLevel::Draft)
         .ok()?
@@ -200,12 +214,14 @@ fn rewrite_retired_elements(
         }
     }
     drop_locators_of_redacted_sources(parts);
-    rewrite_redacted_connections(parts, head, fresh);
     Ok(())
 }
 
 fn rewrite_redacted_connections(parts: &mut Parts, head: &Document, fresh: &HashSet<Id>) {
-    for id in find_redacted_connections(parts, |id| fresh.contains(&id)) {
+    let affected = find_connections(parts, |end| {
+        holds_retired_content(&parts.nodes, end, |id| fresh.contains(&id))
+    });
+    for id in affected {
         let Some(node) = parts.nodes.get_mut(&id) else {
             continue;
         };

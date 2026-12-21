@@ -15,6 +15,7 @@ use crate::{
 const BACKGROUND_MEDIA: &str = "00000000-0000-7000-8000-000000000031";
 const ELEMENT: &str = "00000000-0000-7000-8000-000000000a50";
 const TARGET: &str = "00000000-0000-7000-8000-000000000a51";
+const SECRET_NOTE: &str = "secret note";
 
 fn background() -> Value {
     json!({
@@ -397,13 +398,38 @@ fn retired_containers_in_drafts_keep_only_their_structure() {
 }
 
 #[test]
-fn a_revision_with_a_root_style_is_not_fully_removed() {
-    let source = styled(ARTICLE, json!({ "background": background() }));
-    let mut elements = parse(source.clone()).positional_ids();
-    elements.remove(&id_of(ARTICLE));
+fn whole_revisions_lose_every_field_beside_the_removed_elements() {
+    let source = article_with_wide_layout();
+    let changes: [fn(&mut Value); 5] = [
+        |document| document["nodes"][ARTICLE]["style"] = json!({ "background": background() }),
+        |document| document["nodes"][ARTICLE]["note"] = json!(SECRET_NOTE),
+        |document| document["nodes"][ARTICLE]["layouts"]["wide"]["note"] = json!(SECRET_NOTE),
+        |document| document["note"] = json!(SECRET_NOTE),
+        |document| document["nodes"][INTRO]["note"] = json!(SECRET_NOTE),
+    ];
+    for (position, change) in changes.into_iter().enumerate() {
+        let mut changed = source.clone();
+        change(&mut changed);
+        let elements = [
+            TITLE, PARAGRAPH, LIST, HISTORY, FIGURE, FACTS, SHAPE, BOOK, PAPER,
+        ];
+        let partly = redacted(changed.clone(), &elements).document;
+        assert!(partly.holds_only_removed_elements(), "{position}");
+        assert!(!partly.is_fully_removed(), "{position}");
 
-    let outcome = redaction_of(source, &RedactionTargets::Elements(elements)).unwrap();
+        let outcome = redaction_of(changed.clone(), &RedactionTargets::Everything).unwrap();
+        assert!(outcome.document.is_fully_removed(), "{position}");
+        assert_secret_gone(&outcome, SECRET_NOTE);
+        assert_eq!(outcome.plan.removes_root_style, position < 4, "{position}");
 
-    assert!(outcome.document.holds_only_removed_elements());
-    assert!(!outcome.document.is_fully_removed());
+        let setup = Setup {
+            retired: outcome.plan.retired,
+            mapping: outcome.mapping,
+            head: outcome.document,
+            retires_root_style: outcome.plan.removes_root_style,
+        };
+        for step in [DraftStep::ElementWise, DraftStep::Redaction] {
+            assert_eq!(setup.rewrite(&changed, step).document, setup.head);
+        }
+    }
 }

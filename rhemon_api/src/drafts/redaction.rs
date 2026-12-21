@@ -244,7 +244,7 @@ async fn rewrite_draft_row(
     };
     let mut step = first_step;
     let rewrite = loop {
-        let rewrite = rewrite_draft(&row.document, context, step);
+        let mut rewrite = rewrite_draft(&row.document, context, step);
         if serde_json::to_value(&rewrite.document).ok().as_ref() == Some(&row.document) {
             return Ok(None);
         }
@@ -252,7 +252,7 @@ async fn rewrite_draft_row(
             attach_head_media(connection, draft, row.owner_id, &rewrite, retained).await?;
             break rewrite;
         }
-        match attach_media(connection, draft, row.owner_id, &rewrite, retained).await {
+        match attach_media(connection, draft, row.owner_id, &mut rewrite, retained).await {
             Ok(()) => break rewrite,
             Err(RewriteMediaError::Database(error)) => return Err(error),
             Err(RewriteMediaError::Unreferenceable) => {
@@ -317,22 +317,28 @@ async fn attach_media(
     connection: &mut PgConnection,
     draft: DraftId,
     owner: IdentityId,
-    rewrite: &DraftRewrite,
+    rewrite: &mut DraftRewrite,
     retained: RetainedMedia,
 ) -> Result<(), RewriteMediaError> {
     use crate::media::MediaReferenceError;
-    replace_draft_media(
-        connection,
-        draft.as_uuid(),
-        owner,
-        &referenced_media(&rewrite.document),
-        retained,
-    )
-    .await
-    .map_err(|error| match error {
-        MediaReferenceError::Database(error) => RewriteMediaError::Database(error),
-        _ => RewriteMediaError::Unreferenceable,
-    })
+    loop {
+        let media = referenced_media(&rewrite.document);
+        let unavailable =
+            match replace_draft_media(connection, draft.as_uuid(), owner, &media, retained).await {
+                Ok(()) => return Ok(()),
+                Err(MediaReferenceError::Database(error)) => {
+                    return Err(RewriteMediaError::Database(error));
+                }
+                Err(
+                    MediaReferenceError::Unavailable(id)
+                    | MediaReferenceError::NotReady(id)
+                    | MediaReferenceError::NotReleased(id),
+                ) => id,
+            };
+        if !rewrite.remove_background(Id::from(unavailable.as_uuid())) {
+            return Err(RewriteMediaError::Unreferenceable);
+        }
+    }
 }
 
 async fn write_rewrite(
