@@ -24,12 +24,13 @@ Rhemon is in pre-alpha. There is no public instance and there are no releases.
 The platform is not ready for production use, and breaking changes are
 expected.
 
-Reading, search, accounts and revision history already work.
-Rhemon Studio, the article editor, is part of the code but switched off by
-default, so writing in the browser is not available yet. Rhemon Console, the
-workspace for moderation and administration, is being built and is not part of
-the application yet. Other features are missing, for example discussions,
-comparing versions, notifications and account deletion.
+Reading, search, accounts, revision history with comparisons and recent changes
+already work. Both editors, Rhemon Studio for designing articles and a simple
+editor for their content, are part of the code but switched off by default, so
+writing in the browser is not available yet. Rhemon Console, the workspace for
+moderation and administration, covers reports, permanent removals and the audit
+log so far. Discussions are available through the API only. Other features are
+missing, for example notifications and account deletion.
 
 ## Components
 
@@ -40,10 +41,11 @@ comparing versions, notifications and account deletion.
   description](rhemon_docs/openapi.yaml) follows OpenAPI.
 - **Document model** (`rhemon_core`): the open, versioned format in which
   articles are stored. It separates content from design.
-- **Rhemon Studio**: the article editor, part of the web application. It is in
-  development and disabled unless an operator turns it on.
-- **Rhemon Console**: the workspace for moderation and administration, in
-  development.
+- **Rhemon Studio**: the visual article editor, part of the web application
+  together with a simple editor for text, images and sources. Both are in
+  development and disabled unless an operator turns them on.
+- **Rhemon Console**: the workspace for moderation and administration, part of
+  the web application and still being extended.
 
 ## Running Rhemon
 
