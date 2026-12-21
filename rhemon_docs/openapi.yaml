@@ -9002,6 +9002,9 @@ components:
             Nodes of the types `path`, `table`, `chart`, `formula` and
             `connector` are described by the schemas of the same name. A
             connector never has frames or a style.
+            Nodes of the type `text` hold `blocks`: `paragraph` with
+            `content`, `quote` with `content` and an optional `attribution`,
+            and `list` with `items`.
           additionalProperties:
             type: object
             required: [type]
