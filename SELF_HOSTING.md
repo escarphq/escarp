@@ -20,7 +20,8 @@ By default:
 - All ports are bound to `127.0.0.1`, and Caddy serves plain HTTP by default.
 - OpenSearch runs without authentication or TLS. It publishes no port and is
   only reachable from the API over an internal network; keep it that way.
-- `.env.example` sets the database credentials to `rhemon`/`rhemon`.
+- `.env.example` sets weak example passwords for the database administrator
+  `rhemon` and the API's database role `rhemon_api`.
 - Uploaded media is stored in a local Docker volume.
 - Email is disabled, so new accounts cannot be verified.
 
@@ -29,7 +30,7 @@ A deployment that others can reach needs at least the following; see
 
 - TLS at the reverse proxy and an `https` address in `RHEMON_PUBLIC_APP_URL`
   and in the web application's `ORIGIN`, see [HTTPS](#https).
-- A strong database password and regular backups of the database and the
+- Strong database passwords and regular backups of the database and the
   media storage, see [Backup and restore](#backup-and-restore).
 - An SMTP server for verification emails and a secret
   `RHEMON_EMAIL_VERIFICATION_HASH_KEY`.
@@ -77,27 +78,33 @@ The Compose file reads these variables from the environment or a `.env` file
 next to it. All of them except `RUST_LOG` are required: without one of them,
 every Compose command stops before it creates or starts anything.
 
-| Variable                 | `.env.example` | Purpose                                 |
-| ------------------------ | -------------- | --------------------------------------- |
-| `COMPOSE_PROJECT_NAME`   | `rhemon`       | Prefix of containers and volumes        |
-| `POSTGRES_USER`          | `rhemon`       | Database user                           |
-| `POSTGRES_PASSWORD`      | `rhemon`       | Database password                       |
-| `POSTGRES_DB`            | `rhemon`       | Database name                           |
-| `RHEMON_APP_PORT`        | `3000`         | Port of the web application on the host |
-| `RHEMON_POSTGRES_PORT`   | `5432`         | Port of PostgreSQL on the host          |
-| `RHEMON_OPENSEARCH_HEAP` | `512m`         | Java heap of OpenSearch                 |
-| `RUST_LOG`               | `info`         | Log filter of the API                   |
+| Variable                   | `.env.example` | Purpose                                 |
+| -------------------------- | -------------- | --------------------------------------- |
+| `COMPOSE_PROJECT_NAME`     | `rhemon`       | Prefix of containers and volumes        |
+| `POSTGRES_USER`            | `rhemon`       | Database administrator                  |
+| `POSTGRES_PASSWORD`        | `rhemon`       | Password of the administrator           |
+| `POSTGRES_DB`              | `rhemon`       | Database name                           |
+| `RHEMON_DATABASE_USER`     | `rhemon_api`   | Database role of the API                |
+| `RHEMON_DATABASE_PASSWORD` | `rhemon_api`   | Password of that role                   |
+| `RHEMON_APP_PORT`          | `3000`         | Port of the web application on the host |
+| `RHEMON_POSTGRES_PORT`     | `5432`         | Port of PostgreSQL on the host          |
+| `RHEMON_OPENSEARCH_HEAP`   | `512m`         | Java heap of OpenSearch                 |
+| `RUST_LOG`                 | `info`         | Log filter of the API                   |
 
 The optional addresses of [legal pages](#legal-pages) are also read from `.env`.
 The other values in `.env.example`, starting with `DATABASE_URL`, only configure
 an API that runs without a container, as in
 [CONTRIBUTING.md](CONTRIBUTING.md#development-setup); the Compose stack ignores
-them.
+them. That `DATABASE_URL` connects as `POSTGRES_USER`. If an API started with
+it migrates the database of the Compose stack, run the command in
+[Database](#database) before the API container starts again, so that the API's
+role owns the new tables.
 
 Choose the project name and the database values before the first start. Docker
 Compose finds the volumes of an installation by its project name, so a
 different name starts with empty volumes. PostgreSQL only reads the database
-values when it creates its volume.
+values when it creates its volume, and then creates the API's database role,
+see [Database](#database).
 
 Other API settings can be added to the `api` service, for example in a
 `compose.override.yaml`, which Docker Compose merges automatically unless
@@ -146,8 +153,9 @@ them, every Compose command stops before it creates or starts anything:
 - The sender's domain needs SPF, DKIM and DMARC records as required by your
   SMTP provider, otherwise verification emails are likely to be marked as spam.
 - Set `RHEMON_EMAIL_VERIFICATION_HASH_KEY` once and keep it.
-- Use a long random `POSTGRES_PASSWORD` of letters and digits only. It is
-  inserted into the database URL without encoding.
+- Use long random values of letters and digits only for `POSTGRES_PASSWORD`
+  and `RHEMON_DATABASE_PASSWORD`. The latter is inserted into the database URL
+  without encoding.
 - `RHEMON_APP_PORT` stays required; Caddy also keeps listening on that port of
   `127.0.0.1`.
 
@@ -309,6 +317,33 @@ switches it back to `json`.
 `DATABASE_URL` takes the form `postgres://user:password@host:5432/database`.
 The Compose stack uses PostgreSQL 18 and stores its data in the
 `postgres-data` volume.
+
+The Compose stack connects the API with the role `RHEMON_DATABASE_USER`, not
+with the administrator `POSTGRES_USER`. When PostgreSQL creates its volume,
+`tools/postgres/create-api-role.sh` creates that role. The role owns the
+database, its schema and its tables, so the API can apply migrations, but it is
+not a superuser and cannot create roles or databases or read files on the
+server. Backups and maintenance keep using `POSTGRES_USER`, which must be a
+different role.
+
+The same script sets the password again and makes the role the owner of every
+table, view and function that another role created, for example after a
+restore. Running it again is safe.
+To change the password, set a new `RHEMON_DATABASE_PASSWORD` in `.env` and run:
+
+```sh
+docker compose up --detach --wait postgres
+docker compose exec -T postgres sh /docker-entrypoint-initdb.d/20-create-api-role.sh
+docker compose up --detach
+```
+
+Between the second and the last command, the API cannot open new database
+connections, so run them together. A restore brings back the password the role
+had when the backup was made; if it differs from `.env`, run the second command
+again.
+
+Keep PostgreSQL's `log_statement` setting at its default `none`; with `ddl` or
+`all`, the server log would record the password the script sets.
 
 ### Registration and password hashing
 
@@ -798,13 +833,16 @@ docker compose create
 docker compose up --detach --wait postgres
 docker compose exec -T postgres \
   sh -c 'pg_restore --username="$POSTGRES_USER" --dbname="$POSTGRES_DB" --no-owner' < rhemon.dump
+docker compose exec -T postgres sh /docker-entrypoint-initdb.d/20-create-api-role.sh
 docker compose run --rm --no-deps -T api \
   tar --extract --gzip --directory /var/lib/rhemon/media < rhemon-media.tar.gz
 docker compose up --detach
 ```
 
 `pg_restore` expects an empty database; the API must not start before the
-restore, because it would create the schema itself.
+restore, because it would create the schema itself. `pg_restore` creates the
+tables as `POSTGRES_USER`; the script that follows hands them to the API's
+role, see [Database](#database).
 
 With S3 storage, copy the whole bucket with your provider's tools instead of the
 volume, also while every API instance is stopped, and restore it into the
@@ -864,6 +902,31 @@ the new version did not start. To return to the old version:
    [Backup and restore](#backup-and-restore). With S3 storage, restore the
    bucket from the same backup.
 
+### Database role upgrade
+
+Earlier versions connected the API as `POSTGRES_USER`, a superuser. The Compose
+file now requires `RHEMON_DATABASE_USER` and `RHEMON_DATABASE_PASSWORD` and
+stops every command until both are set. PostgreSQL only creates the API's role
+when it creates its volume, so an existing installation creates it once by
+hand:
+
+1. Before step 1, add both variables to `.env`; without them, the Compose
+   commands of the upgrade stop. The user must differ from
+   `POSTGRES_USER`; use a long random password of letters and digits.
+2. After step 3 and before step 4, start PostgreSQL with the new settings and
+   create the role:
+
+   ```sh
+   docker compose up --detach --wait postgres
+   docker compose exec -T postgres sh /docker-entrypoint-initdb.d/20-create-api-role.sh
+   ```
+
+3. Continue with step 4. The API now connects with the new role and the
+   tables it owns.
+
+An older version still connects as `POSTGRES_USER`, so returning to it needs
+no change to the role.
+
 ### Media storage upgrade
 
 The migration `20261218270000_add_media_blob_generations` changes how media
@@ -921,6 +984,10 @@ does not replace stopping every instance in step 2.
   such as S3.
 - There is no built-in backup schedule, export or import; use the commands in
   [Backup and restore](#backup-and-restore).
+- The API's database role owns the tables, so it could change or remove the
+  triggers that keep the audit log and the revision history unchangeable.
+  Separate roles for migrations and for normal operation would prevent this;
+  they do not exist yet.
 
 ## Health checks
 
