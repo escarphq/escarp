@@ -133,6 +133,10 @@ With both files, Docker Compose:
 - publishes ports 80 and 443 and keeps Caddy's certificates in the
   `caddy-data` volume;
 - sends email over SMTP;
+- applies database migrations in a one-shot `migrate` service with the role
+  `RHEMON_DATABASE_USER` before the API starts, and connects the API with a
+  separate runtime role that cannot change the schema, see
+  [Database](#database);
 - writes the API log as JSON, rotates container logs and restarts containers
   after a failure or a reboot;
 - runs the images `rhemon-api` and `rhemon-app` with the tag
@@ -150,6 +154,8 @@ them, every Compose command stops before it creates or starts anything:
 | `RHEMON_MAIL_FROM`                   | Sender of emails                                         |
 | `RHEMON_EMAIL_VERIFICATION_HASH_KEY` | Secret key, see [Email and SMTP](#email-and-smtp)        |
 | `RHEMON_REPORT_ENCRYPTION_KEY`       | Secret key, see [Reports](#reports)                      |
+| `RHEMON_DATABASE_RUNTIME_USER`       | Database role of the API, see [Database](#database)      |
+| `RHEMON_DATABASE_RUNTIME_PASSWORD`   | Password of that role                                    |
 
 - `RHEMON_SMTP_URL` must enforce TLS, with `smtps://` or with
   `?tls=required`; a plain `smtp://` URL sends without encryption.
@@ -160,9 +166,11 @@ them, every Compose command stops before it creates or starts anything:
 - Set `RHEMON_REPORT_EMAIL`, `RHEMON_REPORT_URL` or both. Compose cannot
   require one of two variables, so the API refuses to start without either,
   see [Reports](#reports).
-- Use long random values of letters and digits only for `POSTGRES_PASSWORD`
-  and `RHEMON_DATABASE_PASSWORD`. The latter is inserted into the database URL
-  without encoding.
+- Use long random values of letters and digits only for `POSTGRES_PASSWORD`,
+  `RHEMON_DATABASE_PASSWORD` and `RHEMON_DATABASE_RUNTIME_PASSWORD`. The last
+  two are inserted into database URLs without encoding.
+- `RHEMON_DATABASE_RUNTIME_USER` must differ from `POSTGRES_USER` and
+  `RHEMON_DATABASE_USER`.
 - `RHEMON_APP_PORT` stays required; Caddy also keeps listening on that port of
   `127.0.0.1`.
 
@@ -186,8 +194,8 @@ docker save rhemon-api:$tag rhemon-app:$tag | gzip | ssh server 'gunzip | docker
 Always run the API and the web application from the same commit. Check out
 that commit on the server too, so that `compose.yaml` and the `Caddyfile`
 match the images. Then set `RHEMON_IMAGE_TAG` and start the stack with
-`docker compose up --detach`. The API applies database migrations at startup;
-back up first, see [Backup and restore](#backup-and-restore), because an older
+`docker compose up --detach`. The `migrate` service applies database
+migrations before the API starts; back up first, see [Backup and restore](#backup-and-restore), because an older
 API refuses to start on a database that a newer one has migrated.
 
 ### Server
@@ -355,6 +363,8 @@ switches it back to `json`.
 | `RHEMON_DATABASE_MAX_CONNECTIONS`         | `10`     |
 | `RHEMON_DATABASE_ACQUIRE_TIMEOUT_SECONDS` | `5`      |
 | `RHEMON_DATABASE_RUN_MIGRATIONS`          | `true`   |
+| `RHEMON_MIGRATION_DATABASE_URL`           | none     |
+| `RHEMON_DATABASE_RUNTIME_ROLE`            | none     |
 
 `DATABASE_URL` takes the form `postgres://user:password@host:5432/database`.
 The Compose stack uses PostgreSQL 18 and stores its data in the
@@ -386,6 +396,37 @@ again.
 
 Keep PostgreSQL's `log_statement` setting at its default `none`; with `ddl` or
 `all`, the server log would record the password the script sets.
+
+#### Separate runtime role
+
+A public installation separates the role that changes the schema from the role
+the API runs with. `rhemon_api migrate` connects with
+`RHEMON_MIGRATION_DATABASE_URL`, the role that owns the schema, applies all
+migrations and then grants the role named in `RHEMON_DATABASE_RUNTIME_ROLE`
+what the API needs: reading and writing the tables, but only reading the
+migration history and only adding to the audit log. It grants these again on
+every run, so running it again is safe. The API itself then connects with
+`DATABASE_URL` as that runtime role.
+
+Unless `RHEMON_PUBLIC_APP_URL` is an `http` address on `localhost` or a
+loopback, private or link-local IP address:
+
+- `migrate` needs `RHEMON_MIGRATION_DATABASE_URL`; only local development may
+  leave it out and migrate with `DATABASE_URL`;
+- the API, `grant-administrator` and `rebuild-search-index` refuse to start
+  when `RHEMON_DATABASE_RUN_MIGRATIONS` is not `false`, when the role of
+  `DATABASE_URL` is a superuser, owns the schema or its tables, or may create
+  objects in it, or when the database lacks a migration of the running version.
+
+With `compose.production.yaml`, `create-api-role.sh` also creates the runtime
+role `RHEMON_DATABASE_RUNTIME_USER` with `RHEMON_DATABASE_RUNTIME_PASSWORD`. It
+can log in and connect to the database, but holds no other rights until
+`migrate` grants them. The one-shot `migrate` service runs before every start
+of the API with the credentials of `RHEMON_DATABASE_USER`, which therefore never
+reach the API container. The commands in this guide that run in the `api`
+container, such as `grant-administrator`, use the runtime role. To change the
+runtime role's password, proceed as above with a new
+`RHEMON_DATABASE_RUNTIME_PASSWORD`.
 
 ### Registration and password hashing
 
@@ -887,7 +928,9 @@ docker compose up --detach
 `pg_restore` expects an empty database; the API must not start before the
 restore, because it would create the schema itself. `pg_restore` creates the
 tables as `POSTGRES_USER`; the script that follows hands them to the API's
-role, see [Database](#database).
+role, see [Database](#database). With `compose.production.yaml`, the final
+`docker compose up` runs `migrate` first, which grants the runtime role its
+rights on the restored tables.
 
 With S3 storage, copy the whole bucket with your provider's tools instead of the
 volume, also while every API instance is stopped, and restore it into the
@@ -897,7 +940,8 @@ bucket the new installation uses.
 
 Keep your existing `.env`, including the project name and the database values,
 and do not replace it with `.env.example`. The API applies database migrations
-when it starts. Upgrade in this order:
+when it starts, or with `compose.production.yaml` the `migrate` service before
+it. Upgrade in this order:
 
 1. Check out the new version and build it. The old version keeps running, which
    keeps the downtime short.
@@ -956,6 +1000,28 @@ add `RHEMON_REPORT_EMAIL`, `RHEMON_REPORT_URL` or both and the key to `.env`,
 see [Reports](#reports). After step 4, run `grant-administrator` once more so
 that the administrator receives `reports.manage`, see
 [New permissions after an upgrade](#new-permissions-after-an-upgrade).
+
+### Runtime role upgrade
+
+With `compose.production.yaml`, the API now connects with a separate runtime
+role, see [Separate runtime role](#separate-runtime-role). The previous API
+role `RHEMON_DATABASE_USER` keeps owning the schema and becomes the role that
+applies migrations. Compose stops every command until the runtime role is
+configured, and PostgreSQL only runs `create-api-role.sh` when it creates its
+volume, so an existing installation creates the role once by hand:
+
+1. Before step 1, add `RHEMON_DATABASE_RUNTIME_USER` and
+   `RHEMON_DATABASE_RUNTIME_PASSWORD` to `.env`.
+2. After step 3 and before step 4, start PostgreSQL with the new settings and
+   create the role:
+
+   ```sh
+   docker compose up --detach --wait postgres
+   docker compose exec -T postgres sh /docker-entrypoint-initdb.d/20-create-api-role.sh
+   ```
+
+3. Continue with step 4. `migrate` applies the migrations, grants the runtime
+   role its rights, and only then does the API start.
 
 ### Database role upgrade
 

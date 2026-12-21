@@ -79,3 +79,41 @@ COMMIT;
 SQL
 
 echo "Database role $RHEMON_DATABASE_USER owns database $POSTGRES_DB and schema public."
+
+if [ -z "${RHEMON_DATABASE_RUNTIME_USER:-}" ]; then
+	exit 0
+fi
+
+: "${RHEMON_DATABASE_RUNTIME_PASSWORD:?Set the database password of the runtime role}"
+
+if [ "$RHEMON_DATABASE_RUNTIME_USER" = "$POSTGRES_USER" ] || [ "$RHEMON_DATABASE_RUNTIME_USER" = "$RHEMON_DATABASE_USER" ]; then
+	echo "RHEMON_DATABASE_RUNTIME_USER must differ from POSTGRES_USER and RHEMON_DATABASE_USER" >&2
+	exit 1
+fi
+
+psql --no-psqlrc --quiet -v ON_ERROR_STOP=1 --username="$POSTGRES_USER" --dbname="$POSTGRES_DB" <<'SQL'
+\getenv runtime_role RHEMON_DATABASE_RUNTIME_USER
+\getenv runtime_password RHEMON_DATABASE_RUNTIME_PASSWORD
+
+BEGIN;
+
+SELECT format('CREATE ROLE %I', :'runtime_role')
+WHERE NOT EXISTS (SELECT 1 FROM pg_roles WHERE rolname = :'runtime_role') \gexec
+
+SELECT format(
+    'ALTER ROLE %I WITH LOGIN NOSUPERUSER NOCREATEDB NOCREATEROLE NOREPLICATION NOBYPASSRLS NOINHERIT PASSWORD %L',
+    :'runtime_role', :'runtime_password'
+) \gexec
+
+SELECT format('REVOKE %I FROM %I', granted.rolname, :'runtime_role')
+FROM pg_auth_members membership
+JOIN pg_roles member ON member.oid = membership.member
+JOIN pg_roles granted ON granted.oid = membership.roleid
+WHERE member.rolname = :'runtime_role' \gexec
+
+SELECT format('GRANT CONNECT ON DATABASE %I TO %I', current_database(), :'runtime_role') \gexec
+
+COMMIT;
+SQL
+
+echo "Database role $RHEMON_DATABASE_RUNTIME_USER can connect to $POSTGRES_DB; rhemon_api migrate grants its privileges."

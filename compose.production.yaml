@@ -4,10 +4,25 @@ x-logging: &logging
     max-size: 20m
     max-file: "5"
 
+x-api-environment: &api-environment
+  DATABASE_URL: postgres://${RHEMON_DATABASE_RUNTIME_USER:?Set it in .env}:${RHEMON_DATABASE_RUNTIME_PASSWORD:?Set it in .env}@postgres:5432/${POSTGRES_DB}
+  RHEMON_PUBLIC_APP_URL: https://${RHEMON_SITE_ADDRESS:?Set it to the domain of this installation}
+  RHEMON_LOG_FORMAT: json
+  RHEMON_MAIL_TRANSPORT: smtp
+  RHEMON_SMTP_URL: ${RHEMON_SMTP_URL:?Set it in .env}
+  RHEMON_MAIL_FROM: ${RHEMON_MAIL_FROM:?Set it in .env}
+  RHEMON_EMAIL_VERIFICATION_HASH_KEY: ${RHEMON_EMAIL_VERIFICATION_HASH_KEY:?Set it in .env}
+  RHEMON_REPORT_EMAIL: ${RHEMON_REPORT_EMAIL:-}
+  RHEMON_REPORT_URL: ${RHEMON_REPORT_URL:-}
+  RHEMON_REPORT_ENCRYPTION_KEY: ${RHEMON_REPORT_ENCRYPTION_KEY:?Set it in .env}
+
 services:
   postgres:
     restart: unless-stopped
     logging: *logging
+    environment:
+      RHEMON_DATABASE_RUNTIME_USER: ${RHEMON_DATABASE_RUNTIME_USER:?Set it in .env}
+      RHEMON_DATABASE_RUNTIME_PASSWORD: ${RHEMON_DATABASE_RUNTIME_PASSWORD:?Set it in .env}
 
   opensearch:
     restart: unless-stopped
@@ -20,15 +35,25 @@ services:
     restart: unless-stopped
     logging: *logging
     environment:
-      RHEMON_PUBLIC_APP_URL: https://${RHEMON_SITE_ADDRESS:?Set it to the domain of this installation}
-      RHEMON_LOG_FORMAT: json
-      RHEMON_MAIL_TRANSPORT: smtp
-      RHEMON_SMTP_URL: ${RHEMON_SMTP_URL:?Set it in .env}
-      RHEMON_MAIL_FROM: ${RHEMON_MAIL_FROM:?Set it in .env}
-      RHEMON_EMAIL_VERIFICATION_HASH_KEY: ${RHEMON_EMAIL_VERIFICATION_HASH_KEY:?Set it in .env}
-      RHEMON_REPORT_EMAIL: ${RHEMON_REPORT_EMAIL:-}
-      RHEMON_REPORT_URL: ${RHEMON_REPORT_URL:-}
-      RHEMON_REPORT_ENCRYPTION_KEY: ${RHEMON_REPORT_ENCRYPTION_KEY:?Set it in .env}
+      <<: *api-environment
+      RHEMON_DATABASE_RUN_MIGRATIONS: "false"
+    depends_on:
+      migrate:
+        condition: service_completed_successfully
+
+  migrate:
+    image: rhemon-api:${RHEMON_IMAGE_TAG:?Set it to the tag of the images to run}
+    pull_policy: never
+    command: ["rhemon_api", "migrate"]
+    restart: "no"
+    logging: *logging
+    environment:
+      <<: *api-environment
+      RHEMON_MIGRATION_DATABASE_URL: postgres://${RHEMON_DATABASE_USER}:${RHEMON_DATABASE_PASSWORD}@postgres:5432/${POSTGRES_DB}
+      RHEMON_DATABASE_RUNTIME_ROLE: ${RHEMON_DATABASE_RUNTIME_USER}
+    depends_on:
+      postgres:
+        condition: service_healthy
 
   app:
     image: rhemon-app:${RHEMON_IMAGE_TAG:?Set it to the tag of the images to run}
