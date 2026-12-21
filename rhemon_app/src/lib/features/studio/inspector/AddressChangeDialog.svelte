@@ -1,5 +1,6 @@
 <!-- SPDX-License-Identifier: AGPL-3.0-only -->
 <script lang="ts">
+	import { m } from '#lib/paraglide/messages.js';
 	import { tick, type Snippet } from 'svelte';
 	import type { PublishedAddress } from '../session/published-address.svelte.ts';
 	import ActionButton from '../ui/ActionButton.svelte';
@@ -41,14 +42,16 @@
 	{@render children()}
 
 	{#snippet actions()}
-		<ActionButton disabled={form.busy} onclick={() => dialog?.close()}>Cancel</ActionButton>
+		<ActionButton disabled={form.busy} onclick={() => dialog?.close()}>
+			{m.studio_action_cancel()}
+		</ActionButton>
 		<ActionButton
 			type="submit"
 			form={formId}
 			primary
 			disabled={form.busy || !changes || form.isTaken}
 		>
-			{form.busy ? 'Changing…' : action}
+			{form.busy ? m.studio_address_changing() : action}
 		</ActionButton>
 	{/snippet}
 </Dialog>

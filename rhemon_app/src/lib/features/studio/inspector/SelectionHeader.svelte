@@ -1,5 +1,6 @@
 <!-- SPDX-License-Identifier: AGPL-3.0-only -->
 <script lang="ts">
+	import { m } from '#lib/paraglide/messages.js';
 	import Boxes from '@lucide/svelte/icons/boxes';
 	import type { Snippet } from 'svelte';
 	import type { DocumentNode } from '#lib/features/documents/types.ts';
@@ -20,9 +21,13 @@
 	const Icon = $derived(
 		icons.length > 0 && icons.every((icon) => icon === icons[0]) ? icons[0] : Boxes
 	);
-	const title = $derived(nodes.length === 1 ? (shared?.label ?? '') : `${nodes.length} elements`);
+	const title = $derived(
+		nodes.length === 1
+			? (shared?.label ?? '')
+			: m.studio_selection_elements({ count: nodes.length })
+	);
 	const detail = $derived.by(() => {
-		if (nodes.length > 1) return shared?.label ?? 'Mixed types';
+		if (nodes.length > 1) return shared?.label ?? m.studio_selection_mixed_types();
 		const description = shared?.describe(nodes[0]) ?? '';
 		return description === title ? '' : description;
 	});

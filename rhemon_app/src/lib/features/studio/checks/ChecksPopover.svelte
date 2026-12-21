@@ -1,5 +1,6 @@
 <!-- SPDX-License-Identifier: AGPL-3.0-only -->
 <script lang="ts">
+	import { m } from '#lib/paraglide/messages.js';
 	import type { StudioIcon } from '../ui/icon.ts';
 	import type { Diagnostic } from './diagnostics.ts';
 	import { SEVERITY_ICONS, SEVERITY_LABELS } from './severity.ts';
@@ -69,7 +70,7 @@
 	{id}
 	class="popover"
 	role="dialog"
-	aria-label="Document checks"
+	aria-label={m.studio_checks_trigger()}
 	tabindex="-1"
 	data-checks-root
 	style:right="{right}px"
@@ -78,11 +79,11 @@
 	onfocusout={handleFocusOut}
 >
 	<header class="header">
-		<span class="title">Checks</span>
+		<span class="title">{m.studio_field_checks()}</span>
 		<span class="summary">{summary}</span>
 	</header>
 	{#if diagnostics.length === 0}
-		<p class="empty">This document has no accessibility, content or layout issues.</p>
+		<p class="empty">{m.studio_checks_none()}</p>
 	{:else}
 		<ul class="list">
 			{#each diagnostics as diagnostic (diagnostic.id)}

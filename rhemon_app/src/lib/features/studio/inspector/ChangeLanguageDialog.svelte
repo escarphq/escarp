@@ -1,5 +1,6 @@
 <!-- SPDX-License-Identifier: AGPL-3.0-only -->
 <script lang="ts">
+	import { m } from '#lib/paraglide/messages.js';
 	import { untrack } from 'svelte';
 	import { UNDETERMINED_LANGUAGE } from '#lib/features/documents/content-languages.ts';
 	import { describeLanguage, listSpecificLanguages } from '../drafts/languages.ts';
@@ -32,23 +33,25 @@
 	const changes = $derived(chosen !== address.language && chosen !== UNDETERMINED_LANGUAGE);
 	const options = $derived([
 		...(chosen === UNDETERMINED_LANGUAGE
-			? [{ value: UNDETERMINED_LANGUAGE, label: 'Choose a language' }]
+			? [{ value: UNDETERMINED_LANGUAGE, label: m.studio_language_choose() }]
 			: []),
 		...listSpecificLanguages(address.language)
 	]);
 </script>
 
 <AddressChangeDialog
-	title="Change language"
+	title={m.studio_language_change_title()}
 	{form}
 	{address}
 	{changes}
-	action={changes ? `Change to ${chosenName}` : 'Change language'}
+	action={changes
+		? m.studio_language_change_to({ language: chosenName })
+		: m.studio_language_change_title()}
 	{onclose}
 >
 	{#snippet fields()}
 		<SelectField
-			label="Language of “{address.articleTitle}”"
+			label={m.studio_language_field({ title: address.articleTitle })}
 			{options}
 			value={chosen}
 			disabled={form.busy}
@@ -58,21 +61,19 @@
 	{/snippet}
 	{#if changes}
 		<p>
-			<strong>From {currentName} to {chosenName}.</strong> This takes effect for everyone right away and
-			applies to all revisions of the article. Your draft is not published.
+			<strong>{m.studio_language_from_to({ current: currentName, chosen: chosenName })}</strong>
+			{m.studio_language_effect()}
 		</p>
 		{#if form.preview !== undefined}
 			<p>
-				New address: <strong class="address">{form.preview}</strong>. Earlier addresses keep leading
-				to the article.
+				{m.studio_address_new()} <strong class="address">{form.preview}</strong>. {m.studio_language_new_address_earlier()}
 			</p>
 		{/if}
 	{:else}
-		<p>Choose the language the article is written in.</p>
+		<p>{m.studio_language_choose_written()}</p>
 	{/if}
 	<p>
-		The change and your username are public. The language can be corrected later, but it cannot be
-		set back to “Not specified”.
+		{m.studio_language_public_note({ unspecified: m.studio_language_not_specified() })}
 	</p>
 </AddressChangeDialog>
 

@@ -1,5 +1,6 @@
 <!-- SPDX-License-Identifier: AGPL-3.0-only -->
 <script lang="ts">
+	import { m } from '#lib/paraglide/messages.js';
 	import ChecksPopover from '../checks/ChecksPopover.svelte';
 	import {
 		countDiagnostics,
@@ -31,7 +32,9 @@
 	function describe(diagnostic: Diagnostic): string {
 		const node =
 			diagnostic.nodeId === undefined ? undefined : editor.document.nodes[diagnostic.nodeId];
-		const subject = diagnostic.breakpoint ? 'Canvas' : 'Sources';
+		const subject = diagnostic.breakpoint
+			? m.studio_checks_subject_canvas()
+			: m.studio_checks_subject_sources();
 		const parts = [node ? resolveElement(node).label : subject];
 		if (diagnostic.breakpoint) parts.push(BREAKPOINT_LABELS[diagnostic.breakpoint]);
 		return parts.join(' · ');
@@ -73,7 +76,7 @@
 	aria-expanded={anchor !== undefined}
 	aria-controls={anchor ? popoverId : undefined}
 	data-checks-root
-	{@attach tooltip(anchor ? undefined : 'Document checks', 'top')}
+	{@attach tooltip(anchor ? undefined : m.studio_checks_trigger(), 'top')}
 	onclick={() => (anchor ? close(false) : open())}
 >
 	<Icon class="studio-icon" aria-hidden="true" />

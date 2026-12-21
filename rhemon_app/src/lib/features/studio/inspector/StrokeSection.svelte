@@ -1,5 +1,6 @@
 <!-- SPDX-License-Identifier: AGPL-3.0-only -->
 <script lang="ts" generics="Key">
+	import { m } from '#lib/paraglide/messages.js';
 	import { MAX_STROKE_WIDTH } from '#lib/features/documents/paths.ts';
 	import type { Stroke } from '#lib/features/documents/types.ts';
 	import { DEFAULT_STROKE } from '../drawing/path-nodes.ts';
@@ -56,7 +57,7 @@
 </script>
 
 <PaintSection
-	title="Stroke"
+	title={m.studio_planned_stroke_title()}
 	{paints}
 	{removable}
 	initial={DEFAULT_STROKE.color}
@@ -68,7 +69,7 @@
 >
 	<div class="width">
 		<NumberField
-			label="Stroke width"
+			label={m.studio_stroke_width()}
 			prefix="W"
 			value={width}
 			mixed={width === undefined}

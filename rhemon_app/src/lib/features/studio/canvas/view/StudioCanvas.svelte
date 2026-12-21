@@ -1,5 +1,6 @@
 <!-- SPDX-License-Identifier: AGPL-3.0-only -->
 <script lang="ts">
+	import { m } from '#lib/paraglide/messages.js';
 	import TriangleAlert from '@lucide/svelte/icons/triangle-alert';
 	import { untrack } from 'svelte';
 	import type { Breakpoint } from '#lib/features/documents/types.ts';
@@ -78,8 +79,10 @@
 		position: editor.viewport.toScreen({ x: 0, y: 0 }),
 		name: BREAKPOINT_LABELS[editor.breakpoint],
 		detail: editor.articleLayout
-			? `${editor.stageWidth} px${editor.articleLayoutMode === 'inherited' ? ' · scaled from Desktop' : ''}`
-			: `${editor.stageWidth} px · Reading flow`
+			? editor.articleLayoutMode === 'inherited'
+				? m.studio_canvas_detail_scaled({ width: editor.stageWidth })
+				: m.studio_canvas_detail_width({ width: editor.stageWidth })
+			: m.studio_canvas_detail_flow({ width: editor.stageWidth })
 	});
 
 	const inlineTextEdit = $derived(
@@ -90,8 +93,11 @@
 
 	const dropHint = $derived.by(() => {
 		if (transferKind === undefined) return undefined;
-		const action = transferKind === 'files' ? 'upload and insert' : 'insert';
-		return editor.editable ? `Drop to ${action} here` : `Drop to ${action} at the end`;
+		const files = transferKind === 'files';
+		if (editor.editable) {
+			return files ? m.studio_canvas_drop_upload_here() : m.studio_canvas_drop_insert_here();
+		}
+		return files ? m.studio_canvas_drop_upload_end() : m.studio_canvas_drop_insert_end();
 	});
 
 	const widthMismatch = $derived(
@@ -334,7 +340,7 @@
 		style:--dot-y="{editor.viewport.y}px"
 		role="application"
 		tabindex="0"
-		aria-label="Canvas"
+		aria-label={m.studio_canvas_label()}
 		aria-describedby={descriptionId}
 		onpointerdown={handlePointerDown}
 		ondblclick={handleDoubleClick}
@@ -348,8 +354,7 @@
 		ondrop={handleDrop}
 	>
 		<p id={descriptionId} class="visually-hidden">
-			Select elements with the pointer or in the layers panel. Arrow keys move the selection, and
-			the inspector sets exact positions.
+			{m.studio_canvas_description()}
 		</p>
 		<span
 			class="artboard-label"
@@ -365,14 +370,14 @@
 					onpointerdown={(event) => event.stopPropagation()}
 					{@attach tooltip(
 						{
-							label: 'Canvas width outside its breakpoint',
+							label: m.studio_canvas_width_warning(),
 							detail: describeCanvasWidthMismatch(widthMismatch)
 						},
 						'top'
 					)}
 				>
 					<TriangleAlert class="studio-icon" aria-hidden="true" />
-					Renders as {BREAKPOINT_LABELS[widthMismatch.renderedAs]}
+					{m.studio_canvas_renders_as({ label: BREAKPOINT_LABELS[widthMismatch.renderedAs] })}
 				</span>
 			{/if}
 		</span>

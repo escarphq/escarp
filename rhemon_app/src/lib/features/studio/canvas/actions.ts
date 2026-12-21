@@ -1,5 +1,6 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 
+import { m } from '#lib/paraglide/messages.js';
 import { generateUuidV7 } from '#lib/features/documents/ids.ts';
 import { canonicalizeFrame } from '#lib/features/documents/layout.ts';
 import { deleteNode, insertNode, setNodeField } from '#lib/features/documents/operations.ts';
@@ -29,15 +30,27 @@ import {
 import { createShape, translateFrames } from './transforms.ts';
 
 export const LAYER_SHIFT_LABELS: Readonly<Record<LayerShift, string>> = {
-	forward: 'Bring forward',
-	backward: 'Send backward',
-	front: 'Bring to front',
-	back: 'Send to back'
+	get forward() {
+		return m.studio_layer_bring_forward();
+	},
+	get backward() {
+		return m.studio_layer_send_backward();
+	},
+	get front() {
+		return m.studio_layer_bring_to_front();
+	},
+	get back() {
+		return m.studio_layer_send_to_back();
+	}
 };
 
 const SHAPE_LABELS: Readonly<Record<ShapeKind, string>> = {
-	rectangle: 'Insert rectangle',
-	ellipse: 'Insert ellipse'
+	get rectangle() {
+		return m.studio_command_insert_rectangle();
+	},
+	get ellipse() {
+		return m.studio_command_insert_ellipse();
+	}
 };
 
 const NUDGE_COALESCE_KEY = 'nudge';
@@ -58,19 +71,22 @@ export function collectMovableFrames(editor: CanvasEditor): Map<NodeId, Frame> {
 export function deleteSelection(editor: CanvasEditor) {
 	const ids = listDeletableIds(editor);
 	if (ids.length === 0) return;
-	editor.store.commit({ label: 'Delete', operations: ids.map((id) => deleteNode(id)) });
+	editor.store.commit({
+		label: m.studio_command_delete(),
+		operations: ids.map((id) => deleteNode(id))
+	});
 	editor.selection.clear();
 }
 
 export function describeDuplicateSelectionBlocker(editor: CanvasEditor): string | undefined {
-	if (editor.readerPreview) return 'Leave the reader preview to duplicate elements.';
+	if (editor.readerPreview) return m.studio_blocker_reader_preview_duplicate();
 	return describeDuplicateBlocker(editor.document, editor.selectedIds);
 }
 
 export function duplicateSelection(editor: CanvasEditor) {
 	if (describeDuplicateSelectionBlocker(editor) !== undefined) return;
 	const operations = duplicateNodes(editor.document, editor.selectedIds, generateUuidV7);
-	if (!editor.store.commit({ label: 'Duplicate', operations })) return;
+	if (!editor.store.commit({ label: m.studio_command_duplicate(), operations })) return;
 	editor.selection.replace(operations.map((operation) => operation.nodeId));
 }
 
@@ -78,7 +94,10 @@ export function nudgeSelection(editor: CanvasEditor, dx: number, dy: number) {
 	const frames = collectMovableFrames(editor);
 	if (frames.size === 0) return;
 	editor.store.commit(
-		{ label: 'Nudge', operations: translateFrames(frames, editor.breakpoint, { x: dx, y: dy }) },
+		{
+			label: m.studio_history_nudge(),
+			operations: translateFrames(frames, editor.breakpoint, { x: dx, y: dy })
+		},
 		{ coalesceKey: NUDGE_COALESCE_KEY }
 	);
 }
@@ -129,7 +148,7 @@ export function placeSelectedLayers(
 	placement: LayerPlacement
 ) {
 	const order = placeLayers(editor.stackingOrder, new Set(editor.selectedIds), anchorId, placement);
-	reorderLayers(editor, order, 'Reorder layers');
+	reorderLayers(editor, order, m.studio_history_reorder_layers());
 }
 
 export function updateFrame(editor: CanvasEditor, id: NodeId, frame: Frame, label: string) {
@@ -147,7 +166,7 @@ export function updateFrame(editor: CanvasEditor, id: NodeId, frame: Frame, labe
 }
 
 export function describeGroupSelectionBlocker(editor: CanvasEditor): string | undefined {
-	if (editor.readerPreview) return 'Leave the reader preview to group elements.';
+	if (editor.readerPreview) return m.studio_blocker_reader_preview_group();
 	return describeGroupBlocker(editor.document, editor.selectedIds);
 }
 
@@ -155,7 +174,7 @@ export function groupSelection(editor: CanvasEditor) {
 	if (describeGroupSelectionBlocker(editor) !== undefined) return;
 	const id = generateUuidV7();
 	const accepted = editor.store.commit({
-		label: 'Group',
+		label: m.studio_history_group(),
 		operations: groupNodes(editor.document, editor.selectedIds, id)
 	});
 	if (accepted) editor.selection.replace([id]);
@@ -165,14 +184,14 @@ export function addAutoLayoutToSelection(editor: CanvasEditor) {
 	if (describeGroupSelectionBlocker(editor) !== undefined) return;
 	const id = generateUuidV7();
 	const accepted = editor.store.commit({
-		label: 'Add auto layout',
+		label: m.studio_command_add_auto_layout(),
 		operations: groupNodesWithAutoLayout(editor.document, editor.selectedIds, id, 'row')
 	});
 	if (accepted) editor.selection.replace([id]);
 }
 
 export function describeUngroupSelectionBlocker(editor: CanvasEditor): string | undefined {
-	if (editor.readerPreview) return 'Leave the reader preview to ungroup elements.';
+	if (editor.readerPreview) return m.studio_blocker_reader_preview_ungroup();
 	return describeUngroupBlocker(editor.document, editor.selectedIds);
 }
 
@@ -181,7 +200,8 @@ export function ungroupSelection(editor: CanvasEditor) {
 	const groups = editor.selectedIds.filter((id) => editor.document.nodes[id]?.type === 'group');
 	const children = groups.flatMap((id) => editor.tree.children.get(id) ?? []);
 	const operations = ungroupNodes(editor.document, groups);
-	if (editor.store.commit({ label: 'Ungroup', operations })) editor.selection.replace(children);
+	if (editor.store.commit({ label: m.studio_command_ungroup(), operations }))
+		editor.selection.replace(children);
 }
 
 function measureChildBoxes(editor: CanvasEditor, groupId: NodeId) {
@@ -203,10 +223,18 @@ function measureChildBoxes(editor: CanvasEditor, groupId: NodeId) {
 }
 
 const LAYOUT_MODE_LABELS: Readonly<Record<GroupLayoutMode, string>> = {
-	free: 'Use free layout',
-	row: 'Use row layout',
-	column: 'Use column layout',
-	flow: 'Use reading flow'
+	get free() {
+		return m.studio_layout_use_free();
+	},
+	get row() {
+		return m.studio_layout_use_row();
+	},
+	get column() {
+		return m.studio_layout_use_column();
+	},
+	get flow() {
+		return m.studio_layout_use_flow();
+	}
 };
 
 export function changeGroupLayoutMode(editor: CanvasEditor, id: NodeId, mode: GroupLayoutMode) {
@@ -226,10 +254,14 @@ export function changeAutoLayout(
 	settings: Partial<AutoLayoutSettings>
 ) {
 	const operations = updateAutoLayout(editor.document, id, editor.breakpoint, settings);
-	if (operations.length > 0) editor.store.commit({ label: 'Change auto layout', operations });
+	if (operations.length > 0)
+		editor.store.commit({ label: m.studio_history_change_auto_layout(), operations });
 }
 
 export function updateShapeFill(editor: CanvasEditor, id: NodeId, fill: string) {
 	if (!editor.editable || editor.document.nodes[id]?.type !== 'shape') return;
-	editor.store.commit({ label: 'Change fill', operations: [setNodeField(id, 'fill', fill)] });
+	editor.store.commit({
+		label: m.studio_history_change_fill(),
+		operations: [setNodeField(id, 'fill', fill)]
+	});
 }

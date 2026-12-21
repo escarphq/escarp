@@ -1,5 +1,6 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 
+import { m } from '#lib/paraglide/messages.js';
 import { CONTENT_LANGUAGE_NAMES } from '#lib/features/documents/content-language-names.ts';
 import {
 	CONTENT_LANGUAGES,
@@ -11,10 +12,8 @@ export interface LanguageOption {
 	label: string;
 }
 
-const NOT_SPECIFIED = 'Not specified';
-
 export function describeLanguage(language: string): string {
-	if (language === UNDETERMINED_LANGUAGE) return NOT_SPECIFIED;
+	if (language === UNDETERMINED_LANGUAGE) return m.studio_language_not_specified();
 	return CONTENT_LANGUAGE_NAMES[language] ?? language;
 }
 
@@ -28,7 +27,7 @@ export function listSpecificLanguages(current: string): LanguageOption[] {
 
 export function listLanguageOptions(current: string): LanguageOption[] {
 	return [
-		{ value: UNDETERMINED_LANGUAGE, label: NOT_SPECIFIED },
+		{ value: UNDETERMINED_LANGUAGE, label: m.studio_language_not_specified() },
 		...listSpecificLanguages(current)
 	];
 }

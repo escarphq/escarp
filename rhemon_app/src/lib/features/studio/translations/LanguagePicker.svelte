@@ -1,5 +1,6 @@
 <!-- SPDX-License-Identifier: AGPL-3.0-only -->
 <script lang="ts">
+	import { m } from '#lib/paraglide/messages.js';
 	import { tick } from 'svelte';
 	import { describeLanguage } from '../drafts/languages.ts';
 	import { searchLanguages, type LanguageEntry } from './language-search.ts';
@@ -87,7 +88,7 @@
 		role="combobox"
 		autocomplete="off"
 		spellcheck="false"
-		placeholder="Search languages"
+		placeholder={m.studio_translation_search()}
 		aria-expanded={open}
 		aria-controls="{id}-list"
 		aria-autocomplete="list"
@@ -101,7 +102,9 @@
 	/>
 	{#if open}
 		{#if matches.length === 0}
-			<p class="hint" role="status">No language matches “{search}”.</p>
+			<p class="hint" role="status">
+				{m.studio_translation_no_language_match({ search: search ?? '' })}
+			</p>
 		{/if}
 		<ul
 			bind:this={list}

@@ -1,5 +1,6 @@
 <!-- SPDX-License-Identifier: AGPL-3.0-only -->
 <script lang="ts">
+	import { m } from '#lib/paraglide/messages.js';
 	import { goto } from '$app/navigation';
 	import { resolve } from '$app/paths';
 	import { readArticleReference } from '#lib/features/articles/article-reference.ts';
@@ -27,15 +28,15 @@
 
 <form onsubmit={submit}>
 	<DialogField
-		label="Article address or ID"
-		placeholder="https://…/articles/en/granite"
-		hint="Your draft of the article opens if you have one, otherwise the published revision."
-		error={invalid ? 'Enter the address of an article or its ID.' : undefined}
+		label={m.studio_open_form_label()}
+		placeholder={m.studio_open_form_placeholder()}
+		hint={m.studio_open_form_hint()}
+		error={invalid ? m.studio_open_form_error() : undefined}
 		oninput={() => (invalid = false)}
 		bind:value
 	/>
 	<div class="actions">
-		<ActionButton type="submit">Open article</ActionButton>
+		<ActionButton type="submit">{m.studio_command_open_article()}</ActionButton>
 	</div>
 </form>
 

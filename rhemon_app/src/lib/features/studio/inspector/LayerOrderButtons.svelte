@@ -1,5 +1,6 @@
 <!-- SPDX-License-Identifier: AGPL-3.0-only -->
 <script lang="ts">
+	import { m } from '#lib/paraglide/messages.js';
 	import ArrowDown from '@lucide/svelte/icons/arrow-down';
 	import ArrowDownToLine from '@lucide/svelte/icons/arrow-down-to-line';
 	import ArrowUp from '@lucide/svelte/icons/arrow-up';
@@ -20,7 +21,7 @@
 		{ shift: 'back', icon: ArrowDownToLine }
 	];
 
-	const UNSTACKED_REASON = 'Only elements placed on the canvas have a stacking order.';
+	const UNSTACKED_REASON = m.studio_layer_order_reason();
 
 	const reason = $derived(editor.editable ? UNSTACKED_REASON : session.freeLayoutReason());
 
@@ -29,7 +30,7 @@
 	}
 </script>
 
-<div class="layer-order" role="group" aria-label="Stacking order">
+<div class="layer-order" role="group" aria-label={m.studio_layer_order_label()}>
 	{#each SHIFTS as { shift, icon } (shift)}
 		<IconButton
 			{icon}

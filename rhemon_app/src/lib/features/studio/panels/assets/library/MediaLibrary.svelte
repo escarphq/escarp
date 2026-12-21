@@ -1,5 +1,6 @@
 <!-- SPDX-License-Identifier: AGPL-3.0-only -->
 <script lang="ts">
+	import { m } from '#lib/paraglide/messages.js';
 	import Upload from '@lucide/svelte/icons/upload';
 	import { onMount, tick, untrack } from 'svelte';
 	import { resolve } from '$app/paths';
@@ -24,11 +25,11 @@
 
 	const TILE_SELECTOR = '[data-media-tile]';
 	const FILTERS: readonly { value: OwnMediaFilter; label: string }[] = [
-		{ value: 'all', label: 'All images' },
-		{ value: 'private', label: 'Not published' },
-		{ value: 'published', label: 'Published' },
-		{ value: 'failed', label: 'Failed' },
-		{ value: 'removed', label: 'Removed' }
+		{ value: 'all', label: m.studio_library_filter_all() },
+		{ value: 'private', label: m.studio_library_filter_private() },
+		{ value: 'published', label: m.studio_status_published_label() },
+		{ value: 'failed', label: m.studio_media_state_failed_label() },
+		{ value: 'removed', label: m.studio_media_state_removed_label() }
 	];
 
 	let { owned, returnTo }: Props = $props();
@@ -49,12 +50,12 @@
 	);
 	const items = $derived(closed ? [] : listing.media.filter(({ id }) => !uploading.has(id)));
 	const focusId = $derived(items.some(({ id }) => id === activeId) ? activeId : items[0]?.id);
-	const searchLabel = $derived(owned ? 'Search your images' : 'Search public images');
+	const searchLabel = $derived(
+		owned ? m.studio_library_search_own() : m.studio_library_search_public()
+	);
 	const emptyText = $derived.by(() => {
-		if (listing.narrowed) return 'No images match.';
-		return owned
-			? 'Upload images here or drop them onto the canvas. They stay private until you release them and publish a page that uses them.'
-			: 'No images have been published yet.';
+		if (listing.narrowed) return m.studio_library_no_match();
+		return owned ? m.studio_library_empty_own() : m.studio_library_empty_public();
 	});
 
 	onMount(() => {
@@ -116,7 +117,7 @@
 <div
 	class={['media-library', { receiving }]}
 	role="group"
-	aria-label={owned ? 'Your media' : 'Public media'}
+	aria-label={owned ? m.studio_assets_own() : m.studio_library_public_media()}
 	ondragover={handleDragOver}
 	ondragleave={handleDragLeave}
 	ondrop={handleDrop}
@@ -130,14 +131,18 @@
 			onkeydown={handleSearchKeydown}
 		/>
 		{#if owned}
-			<IconButton icon={Upload} label="Upload images" onclick={() => fileInput?.click()} />
+			<IconButton
+				icon={Upload}
+				label={m.studio_library_upload()}
+				onclick={() => fileInput?.click()}
+			/>
 			<input
 				bind:this={fileInput}
 				type="file"
 				multiple
 				hidden
 				accept={UPLOAD_CONTENT_TYPES.join(',')}
-				aria-label="Image files"
+				aria-label={m.studio_library_image_files()}
 				onchange={(event) => {
 					addFiles(event.currentTarget.files ?? []);
 					event.currentTarget.value = '';
@@ -145,7 +150,7 @@
 			/>
 			<div class="filter">
 				<SelectField
-					label="Show"
+					label={m.studio_assets_show()}
 					hiddenLabel
 					options={FILTERS}
 					value={own.filter}
@@ -158,7 +163,7 @@
 		{#if closed}
 			<div class="notice" role="status">
 				<p>{describeAccess(closed)}</p>
-				<a href={resolve('/login')} target="_blank">Sign in in a new tab</a>
+				<a href={resolve('/login')} target="_blank">{m.studio_action_sign_in_new_tab()}</a>
 			</div>
 		{/if}
 		{#if owned && uploads.all.length > 0}
@@ -174,7 +179,7 @@
 						onopen={() => (session.openMediaId = media.id)}
 						oninsert={() => {
 							session.insertMedia(media);
-							announcement = 'Image inserted';
+							announcement = m.studio_library_inserted();
 						}}
 						onkeydown={handleTileKeydown}
 						onfocus={() => (activeId = media.id)}
@@ -186,10 +191,12 @@
 			{#if listing.phase === 'failed' && listing.failure}
 				<div class="notice" role="alert">
 					<p>{describeMediaFailure(listing.failure)}</p>
-					<ActionButton onclick={() => void listing.reload()}>Try again</ActionButton>
+					<ActionButton onclick={() => void listing.reload()}>
+						{m.studio_action_try_again()}
+					</ActionButton>
 				</div>
 			{:else if listing.phase === 'loading' && items.length === 0}
-				<p class="empty" role="status">Loading images…</p>
+				<p class="empty" role="status">{m.studio_library_loading()}</p>
 			{:else if listing.phase === 'ready' && items.length === 0 && uploading.size === 0}
 				<p class="empty">{emptyText}</p>
 			{/if}
@@ -199,7 +206,9 @@
 						disabled={listing.phase !== 'ready'}
 						onclick={() => void listing.loadMore()}
 					>
-						{listing.phase === 'loading-more' ? 'Loading…' : 'Load more'}
+						{listing.phase === 'loading-more'
+							? m.studio_library_loading_more()
+							: m.studio_library_load_more()}
 					</ActionButton>
 				</div>
 			{/if}

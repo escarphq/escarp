@@ -1,5 +1,6 @@
 <!-- SPDX-License-Identifier: AGPL-3.0-only -->
 <script lang="ts">
+	import { m } from '#lib/paraglide/messages.js';
 	import Plus from '@lucide/svelte/icons/plus';
 	import { getStudioSession } from '../../session/studio-session.svelte.ts';
 	import IconButton from '../../ui/IconButton.svelte';
@@ -8,7 +9,7 @@
 	import MediaRow from './MediaRow.svelte';
 	import SourceRow from './SourceRow.svelte';
 
-	const SOURCE_EDITING_REASON = 'Editing sources arrives with the source editor.';
+	const SOURCE_EDITING_REASON = m.studio_assets_source_editing_reason();
 
 	const session = getStudioSession();
 	const { editor } = session;
@@ -18,18 +19,18 @@
 </script>
 
 <div class="document-assets">
-	<PanelSection title="Media">
+	<PanelSection title={m.studio_assets_media()}>
 		{#snippet actions()}
 			<span class="count">{figures.length}</span>
 			<IconButton
 				icon={Plus}
-				label="Add image"
+				label={m.studio_assets_add_image()}
 				size="sm"
 				onclick={() => session.openMediaLibrary()}
 			/>
 		{/snippet}
 		{#if figures.length === 0}
-			<p class="empty">No media in this document.</p>
+			<p class="empty">{m.studio_assets_no_media()}</p>
 		{:else}
 			<ul class="list">
 				{#each figures as figure (figure.id)}
@@ -45,19 +46,19 @@
 			</ul>
 		{/if}
 	</PanelSection>
-	<PanelSection title="Sources">
+	<PanelSection title={m.studio_field_sources()}>
 		{#snippet actions()}
 			<span class="count">{sources.length}</span>
 			<IconButton
 				icon={Plus}
-				label="Add source"
+				label={m.studio_assets_add_source()}
 				size="sm"
 				disabled
 				reason={SOURCE_EDITING_REASON}
 			/>
 		{/snippet}
 		{#if sources.length === 0}
-			<p class="empty">No sources yet.</p>
+			<p class="empty">{m.studio_assets_no_sources()}</p>
 		{:else}
 			<ul class="list">
 				{#each sources as source (source.id)}

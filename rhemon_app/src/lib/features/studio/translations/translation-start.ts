@@ -1,5 +1,6 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 
+import { m } from '#lib/paraglide/messages.js';
 import type { ApiFetch } from '#lib/api/client.ts';
 import { loadCurrentArticle, type PublishedArticle } from '#lib/features/articles/api.ts';
 import { loadArticleTranslations } from '#lib/features/articles/translations.ts';
@@ -67,16 +68,18 @@ function joinNames(languages: readonly string[]): string {
 
 export function describeUnavailableLanguages(start: TranslationStart): ReadonlyMap<string, string> {
 	return new Map([
-		...start.translatedLanguages.map((language) => [language, 'Already available'] as const),
-		[start.original.language, 'Original']
+		...start.translatedLanguages.map(
+			(language) => [language, m.studio_translation_already_available()] as const
+		),
+		[start.original.language, m.studio_translation_original()]
 	]);
 }
 
 export function describeTranslatedLanguages(languages: readonly string[]): string | undefined {
 	if (languages.length === 0) return undefined;
 	return languages.length > MAX_NAMED_LANGUAGES
-		? `Already available in ${languages.length} languages.`
-		: `Already available in ${joinNames(languages)}.`;
+		? m.studio_translation_available_in_count({ count: languages.length })
+		: m.studio_translation_available_in_names({ names: joinNames(languages) });
 }
 
 export function describeRelatedLanguages(
@@ -88,7 +91,10 @@ export function describeRelatedLanguages(
 	);
 	return related.length === 0
 		? undefined
-		: `This article already exists in ${joinNames(related)}. ${describeLanguage(chosen)} becomes a separate version.`;
+		: m.studio_translation_related({
+				names: joinNames(related),
+				language: describeLanguage(chosen)
+			});
 }
 
 export function listDraftsInLanguage(

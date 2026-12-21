@@ -1,5 +1,6 @@
 <!-- SPDX-License-Identifier: AGPL-3.0-only -->
 <script lang="ts">
+	import { m } from '#lib/paraglide/messages.js';
 	import type { DocumentNode } from '#lib/features/documents/types.ts';
 	import { getStudioSession } from '../session/studio-session.svelte.ts';
 	import PanelSection from '../ui/PanelSection.svelte';
@@ -19,9 +20,12 @@
 </script>
 
 {#if citations.length > 0 || !hideWhenEmpty}
-	<PanelSection title="Citations" badge={citations.length > 0 ? citations.length : undefined}>
+	<PanelSection
+		title={m.studio_citations_title()}
+		badge={citations.length > 0 ? citations.length : undefined}
+	>
 		{#if citations.length === 0}
-			<p class="empty">No citations in this element.</p>
+			<p class="empty">{m.studio_citations_empty()}</p>
 		{:else}
 			<ol class="citations">
 				{#each citations as citation (citation.sourceId)}
@@ -36,13 +40,15 @@
 						{#if citation.occurrences > 1}
 							<span class="count">
 								<span class="count-value" aria-hidden="true">×{citation.occurrences}</span>
-								<span class="visually-hidden">cited {citation.occurrences} times</span>
+								<span class="visually-hidden">
+									{m.studio_citations_cited_times({ count: citation.occurrences })}
+								</span>
 							</span>
 						{/if}
 					</li>
 				{/each}
 			</ol>
-			<p class="note">Numbered by first citation in reading order.</p>
+			<p class="note">{m.studio_citations_note()}</p>
 		{/if}
 	</PanelSection>
 {/if}

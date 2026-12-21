@@ -1,5 +1,6 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 
+import { m } from '#lib/paraglide/messages.js';
 import type { Breakpoint } from '#lib/features/documents/types.ts';
 import type { HeightLimitProblem } from '../core/document-height.ts';
 
@@ -26,9 +27,15 @@ const WIDE_MIN_WIDTH = WIDE_MIN_REM * ROOT_FONT_SIZE;
 const WHOLE_PIXEL = 1;
 
 export const BREAKPOINT_LABELS: Readonly<Record<Breakpoint, string>> = {
-	wide: 'Desktop',
-	medium: 'Tablet',
-	compact: 'Mobile'
+	get wide() {
+		return m.studio_breakpoint_wide();
+	},
+	get medium() {
+		return m.studio_breakpoint_medium();
+	},
+	get compact() {
+		return m.studio_breakpoint_compact();
+	}
 };
 
 export const BREAKPOINT_RANGES: Readonly<Record<Breakpoint, WidthRange>> = {
@@ -44,9 +51,9 @@ export function findBreakpointForWidth(width: number): Breakpoint {
 
 export function describeBreakpointRange(breakpoint: Breakpoint): string {
 	const { min, end } = BREAKPOINT_RANGES[breakpoint];
-	if (end === undefined) return `from ${min} px`;
-	if (min === 0) return `below ${end} px`;
-	return `${min}–${end - WHOLE_PIXEL} px`;
+	if (end === undefined) return m.studio_breakpoint_range_from({ min });
+	if (min === 0) return m.studio_breakpoint_range_below({ end });
+	return m.studio_breakpoint_range_between({ min, last: end - WHOLE_PIXEL });
 }
 
 export function findCanvasWidthMismatch(
@@ -62,7 +69,13 @@ export function findCanvasWidthMismatch(
 export function describeCanvasWidthMismatch(mismatch: CanvasWidthMismatch): string {
 	const label = BREAKPOINT_LABELS[mismatch.breakpoint];
 	const range = describeBreakpointRange(mismatch.breakpoint);
-	return `${label} canvas is ${mismatch.width} px wide, ${mismatch.direction} the ${label} range (${range}). It renders as ${BREAKPOINT_LABELS[mismatch.renderedAs]}.`;
+	return m.studio_breakpoint_width_mismatch({
+		label,
+		width: mismatch.width,
+		direction: mismatch.direction,
+		range,
+		renderedAs: BREAKPOINT_LABELS[mismatch.renderedAs]
+	});
 }
 
 function formatPixels(pixels: number): string {
@@ -70,9 +83,15 @@ function formatPixels(pixels: number): string {
 }
 
 export function describeTooTallCanvas(breakpoint: Breakpoint, limit: number): string {
-	return `${BREAKPOINT_LABELS[breakpoint]} canvas is taller than ${formatPixels(limit)}, the most Rhemon publishes.`;
+	return m.studio_breakpoint_too_tall({
+		label: BREAKPOINT_LABELS[breakpoint],
+		limit: formatPixels(limit)
+	});
 }
 
 export function describeHeightProblem({ breakpoint, limit }: HeightLimitProblem): string {
-	return `Not applied: the ${BREAKPOINT_LABELS[breakpoint]} canvas would be taller than ${formatPixels(limit)}.`;
+	return m.studio_breakpoint_height_not_applied({
+		label: BREAKPOINT_LABELS[breakpoint],
+		limit: formatPixels(limit)
+	});
 }

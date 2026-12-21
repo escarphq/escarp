@@ -1,5 +1,6 @@
 <!-- SPDX-License-Identifier: AGPL-3.0-only -->
 <script lang="ts">
+	import { m } from '#lib/paraglide/messages.js';
 	import type { AssetId } from '#lib/features/documents/types.ts';
 	import { getStudioSession, type AssetsView } from '../../session/studio-session.svelte.ts';
 	import Segmented from '../../ui/Segmented.svelte';
@@ -8,9 +9,9 @@
 	import MediaLibrary from './library/MediaLibrary.svelte';
 
 	const VIEWS: readonly { value: AssetsView; label: string }[] = [
-		{ value: 'document', label: 'Document' },
-		{ value: 'own', label: 'Your media' },
-		{ value: 'public', label: 'Public' }
+		{ value: 'document', label: m.studio_inspector_tab_document() },
+		{ value: 'own', label: m.studio_assets_own() },
+		{ value: 'public', label: m.studio_assets_public() }
 	];
 
 	const session = getStudioSession();
@@ -37,7 +38,7 @@
 	<div class="assets-panel">
 		<div class="views">
 			<Segmented
-				label="Show"
+				label={m.studio_assets_show()}
 				options={VIEWS}
 				value={session.assetsView}
 				onchange={(view: AssetsView) => changeView(view)}

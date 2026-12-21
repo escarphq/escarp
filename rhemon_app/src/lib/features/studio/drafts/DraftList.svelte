@@ -1,11 +1,11 @@
 <!-- SPDX-License-Identifier: AGPL-3.0-only -->
 <script lang="ts">
+	import { m } from '#lib/paraglide/messages.js';
 	import { onMount } from 'svelte';
 	import { resolve } from '$app/paths';
 	import { formatRevisionTimestamp } from '#lib/features/articles/format.ts';
 	import { resolveSignInPath } from '#lib/features/auth/return-path.ts';
 	import { draftApi } from '#lib/features/drafts/api.ts';
-	import { UNTITLED } from '../session/document-info.ts';
 	import ActionButton from '../ui/ActionButton.svelte';
 	import {
 		loadOwnDrafts,
@@ -23,10 +23,10 @@
 	}
 
 	const KIND_LABELS: Readonly<Record<DraftLocation['kind'], string>> = {
-		article: 'Published article',
-		draft: 'New article',
-		new: 'New article',
-		profile: 'Profile page'
+		article: m.studio_drafts_kind_article(),
+		draft: m.studio_drafts_kind_new(),
+		new: m.studio_drafts_kind_new(),
+		profile: m.studio_document_kind_profile()
 	};
 
 	let { onopen }: Props = $props();
@@ -35,7 +35,7 @@
 
 	function describeKind({ location, translation }: DraftEntry): string {
 		if (!translation) return KIND_LABELS[location.kind];
-		return `Translation into ${describeLanguage(translation.language)}`;
+		return m.studio_drafts_translation({ language: describeLanguage(translation.language) });
 	}
 
 	async function load() {
@@ -46,35 +46,36 @@
 	onMount(() => void load());
 </script>
 
-<section class="drafts" aria-label="Your drafts" aria-busy={!listing}>
-	<h3>Your drafts</h3>
+<section class="drafts" aria-label={m.studio_drafts_title()} aria-busy={!listing}>
+	<h3>{m.studio_drafts_title()}</h3>
 	{#if !listing}
-		<p class="note">Loading drafts…</p>
+		<p class="note">{m.studio_drafts_loading()}</p>
 	{:else if listing.kind === 'signed-out'}
 		<p class="note">
 			<!-- eslint-disable-next-line svelte/no-navigation-without-resolve -->
-			<a href={resolveSignInPath(resolve('/studio'))}>Sign in</a> to save and find your drafts.
+			<a href={resolveSignInPath(resolve('/studio'))}>{m.studio_action_sign_in()}</a>
+			{m.studio_drafts_sign_in_rest()}
 		</p>
 	{:else if listing.kind === 'failed'}
 		<div class="failed" role="alert">
-			<p>Your drafts could not be loaded. {describeFailure(listing.failure)}</p>
-			<ActionButton onclick={() => void load()}>Try again</ActionButton>
+			<p>{m.studio_drafts_failed({ message: describeFailure(listing.failure) })}</p>
+			<ActionButton onclick={() => void load()}>{m.studio_action_try_again()}</ActionButton>
 		</div>
 	{:else if listing.entries.length === 0}
-		<p class="note">You have no drafts. Changes you make in Studio appear here.</p>
+		<p class="note">{m.studio_drafts_none()}</p>
 	{:else}
 		<ul>
 			{#each listing.entries as entry (entry.key)}
 				<li>
 					<!-- eslint-disable-next-line svelte/no-navigation-without-resolve -->
 					<a class="entry" href={resolveDraftPath(entry.location)} onclick={() => onopen?.()}>
-						<span class="title">{entry.title || UNTITLED}</span>
+						<span class="title">{entry.title || m.studio_untitled()}</span>
 						<span class="meta">
 							{describeKind(entry)} ·
 							{formatRevisionTimestamp(entry.updatedAt)}
 						</span>
 						{#if entry.unsaved}
-							<span class="unsaved">Unsaved changes in this browser</span>
+							<span class="unsaved">{m.studio_drafts_unsaved()}</span>
 						{/if}
 					</a>
 				</li>

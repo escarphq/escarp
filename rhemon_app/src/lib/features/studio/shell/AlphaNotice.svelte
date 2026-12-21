@@ -1,5 +1,7 @@
 <!-- SPDX-License-Identifier: AGPL-3.0-only -->
 <script lang="ts">
+	import { m } from '#lib/paraglide/messages.js';
+
 	const LARGE_DOCUMENT_ELEMENTS = 1_500;
 
 	let { elementCount }: { elementCount: number } = $props();
@@ -7,14 +9,15 @@
 
 <div class="notices">
 	<p>
-		<strong>Public alpha.</strong>
-		This Studio interface is temporary and will change. Save important work elsewhere too.
+		<strong>{m.studio_alpha_notice_title()}</strong>
+		{m.studio_alpha_notice_text()}
 	</p>
 	{#if elementCount > LARGE_DOCUMENT_ELEMENTS}
 		<p class="large">
-			This document has {elementCount.toLocaleString('en')} elements. Editing can become slow above {LARGE_DOCUMENT_ELEMENTS.toLocaleString(
-				'en'
-			)}.
+			{m.studio_alpha_notice_large({
+				count: elementCount.toLocaleString('en'),
+				limit: LARGE_DOCUMENT_ELEMENTS.toLocaleString('en')
+			})}
 		</p>
 	{/if}
 </div>

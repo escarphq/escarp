@@ -1,5 +1,6 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 
+import { m } from '#lib/paraglide/messages.js';
 import { SvelteMap } from 'svelte/reactivity';
 import type { Frame, NodeId } from '#lib/features/documents/types.ts';
 import { collectMovableFrames } from './actions.ts';
@@ -511,7 +512,10 @@ export class CanvasInteraction {
 				? { box: resized, guides: [] }
 				: snapResizedBox(resized, gesture.handle, gesture.snap);
 		const result = resizeFrame(gesture.frame, gesture.box, snapped.box);
-		if (!editor.store.preview(this.#frameTransaction('Resize', gesture.id, result))) return;
+		if (
+			!editor.store.preview(this.#frameTransaction(m.studio_history_resize(), gesture.id, result))
+		)
+			return;
 		this.guides = snapped.guides;
 		gesture.result = result;
 	}
@@ -521,7 +525,9 @@ export class CanvasInteraction {
 		const pointer = editor.toDesign(sample.screen);
 		const step = sample.shiftKey ? ROTATION_STEP : undefined;
 		const result = rotateFrame(gesture.frame, gesture.center, gesture.origin, pointer, step);
-		if (editor.store.preview(this.#frameTransaction('Rotate', gesture.id, result))) {
+		if (
+			editor.store.preview(this.#frameTransaction(m.studio_history_rotate(), gesture.id, result))
+		) {
 			gesture.result = result;
 		}
 	}
@@ -532,7 +538,10 @@ export class CanvasInteraction {
 	}
 
 	#moveTransaction(frames: ReadonlyMap<NodeId, Frame>, offset: Point) {
-		return { label: 'Move', operations: translateFrames(frames, this.#editor.breakpoint, offset) };
+		return {
+			label: m.studio_history_move(),
+			operations: translateFrames(frames, this.#editor.breakpoint, offset)
+		};
 	}
 
 	#finish() {
@@ -541,9 +550,9 @@ export class CanvasInteraction {
 		if (gesture?.kind === 'move' && gesture.offset) {
 			store.commit(this.#moveTransaction(gesture.frames, gesture.offset));
 		} else if (gesture?.kind === 'resize' && gesture.result) {
-			store.commit(this.#frameTransaction('Resize', gesture.id, gesture.result));
+			store.commit(this.#frameTransaction(m.studio_history_resize(), gesture.id, gesture.result));
 		} else if (gesture?.kind === 'rotate' && gesture.result) {
-			store.commit(this.#frameTransaction('Rotate', gesture.id, gesture.result));
+			store.commit(this.#frameTransaction(m.studio_history_rotate(), gesture.id, gesture.result));
 		}
 	}
 

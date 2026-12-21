@@ -9,8 +9,6 @@ export interface PlainTitle {
 	editable: boolean;
 }
 
-export const UNTITLED = 'Untitled';
-
 export function findTitleHeading(
 	document: ArticleDocument,
 	tree: DocumentTree

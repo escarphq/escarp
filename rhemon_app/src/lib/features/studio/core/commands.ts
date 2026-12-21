@@ -1,5 +1,7 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 
+import { m } from '#lib/paraglide/messages.js';
+
 export interface Shortcut {
 	key: string;
 	code?: string;
@@ -37,9 +39,15 @@ const KEY_NAMES: Readonly<Record<string, string>> = {
 	arrowright: '→',
 	arrowup: '↑',
 	arrowdown: '↓',
-	delete: 'Delete',
-	backspace: 'Backspace',
-	escape: 'Esc'
+	get delete() {
+		return m.studio_key_delete();
+	},
+	get backspace() {
+		return m.studio_key_backspace();
+	},
+	get escape() {
+		return m.studio_key_escape();
+	}
 };
 
 export function isApplePlatform(): boolean {
@@ -62,9 +70,9 @@ export function isCharacterShortcut(shortcut: Shortcut): boolean {
 
 export function formatShortcut(shortcut: Shortcut, apple: boolean): string {
 	const parts: string[] = [];
-	if (shortcut.mod) parts.push(apple ? '⌘' : 'Ctrl');
-	if (shortcut.shift) parts.push(apple ? '⇧' : 'Shift');
-	if (shortcut.alt) parts.push(apple ? '⌥' : 'Alt');
+	if (shortcut.mod) parts.push(apple ? '⌘' : m.studio_key_ctrl());
+	if (shortcut.shift) parts.push(apple ? '⇧' : m.studio_key_shift());
+	if (shortcut.alt) parts.push(apple ? '⌥' : m.studio_key_alt());
 	parts.push(KEY_NAMES[shortcut.key] ?? shortcut.key.toUpperCase());
 	return parts.join(apple ? '' : '+');
 }
@@ -74,7 +82,7 @@ function pauseDuringGesture(command: Command, isGestureActive: () => boolean): C
 		...command,
 		isAvailable: () => !isGestureActive() && command.isAvailable(),
 		unavailableReason: () =>
-			isGestureActive() ? 'Finish the current gesture first.' : command.unavailableReason?.()
+			isGestureActive() ? m.studio_command_gesture_active_reason() : command.unavailableReason?.()
 	};
 }
 

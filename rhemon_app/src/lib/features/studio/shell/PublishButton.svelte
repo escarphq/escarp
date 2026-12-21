@@ -1,5 +1,6 @@
 <!-- SPDX-License-Identifier: AGPL-3.0-only -->
 <script lang="ts">
+	import { m } from '#lib/paraglide/messages.js';
 	import { getStudioSession } from '../session/studio-session.svelte.ts';
 	import { tooltip } from '../ui/tooltip.ts';
 
@@ -15,10 +16,10 @@
 	class={['publish', { available }]}
 	aria-disabled={!available}
 	aria-haspopup="dialog"
-	{@attach tooltip(reason ? { label: 'Publish', detail: reason } : undefined)}
+	{@attach tooltip(reason ? { label: m.studio_command_publish(), detail: reason } : undefined)}
 	onclick={() => session.commands.run('publish')}
 >
-	Publish
+	{m.studio_command_publish()}
 </button>
 
 <style>

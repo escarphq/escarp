@@ -1,5 +1,6 @@
 <!-- SPDX-License-Identifier: AGPL-3.0-only -->
 <script lang="ts">
+	import { m } from '#lib/paraglide/messages.js';
 	import AlignCenterHorizontal from '@lucide/svelte/icons/align-center-horizontal';
 	import AlignCenterVertical from '@lucide/svelte/icons/align-center-vertical';
 	import AlignEndHorizontal from '@lucide/svelte/icons/align-end-horizontal';
@@ -38,7 +39,7 @@
 		{ axis: 'vertical', icon: AlignVerticalDistributeCenter }
 	];
 
-	const DISTRIBUTION_REASON = `Select at least ${MIN_DISTRIBUTED_COUNT} elements to distribute them.`;
+	const DISTRIBUTION_REASON = m.studio_align_distribute_reason({ count: MIN_DISTRIBUTED_COUNT });
 
 	const movableCount = $derived(collectMovableFrames(editor).size);
 	const lockReason = $derived(
@@ -47,11 +48,13 @@
 	const toCanvas = $derived(movableCount === 1);
 </script>
 
-<div class="alignment-bar" role="toolbar" aria-label="Alignment">
+<div class="alignment-bar" role="toolbar" aria-label={m.studio_align_toolbar()}>
 	{#each ALIGNMENTS as { alignment, icon } (alignment)}
 		<IconButton
 			{icon}
-			label={toCanvas ? `${ALIGNMENT_LABELS[alignment]} to canvas` : ALIGNMENT_LABELS[alignment]}
+			label={toCanvas
+				? m.studio_align_to_canvas({ label: ALIGNMENT_LABELS[alignment] })
+				: ALIGNMENT_LABELS[alignment]}
 			disabled={lockReason !== undefined}
 			reason={lockReason}
 			onclick={() => alignSelection(editor, alignment)}

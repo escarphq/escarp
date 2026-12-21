@@ -1,5 +1,6 @@
 <!-- SPDX-License-Identifier: AGPL-3.0-only -->
 <script lang="ts">
+	import { m } from '#lib/paraglide/messages.js';
 	import X from '@lucide/svelte/icons/x';
 	import type { Snippet } from 'svelte';
 	import IconButton from './IconButton.svelte';
@@ -47,7 +48,12 @@
 	<header class="header">
 		<h2 id={titleId}>{title}</h2>
 		{#if !locked}
-			<IconButton icon={X} label="Close" size="sm" onclick={() => element?.close()} />
+			<IconButton
+				icon={X}
+				label={m.studio_action_close()}
+				size="sm"
+				onclick={() => element?.close()}
+			/>
 		{/if}
 	</header>
 	<div class="body">

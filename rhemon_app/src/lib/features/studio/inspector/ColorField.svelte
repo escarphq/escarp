@@ -1,5 +1,6 @@
 <!-- SPDX-License-Identifier: AGPL-3.0-only -->
 <script lang="ts">
+	import { m } from '#lib/paraglide/messages.js';
 	import { tooltip } from '../ui/tooltip.ts';
 	import { formatHex, parseHexInput, type HexInput } from './fill.ts';
 
@@ -85,7 +86,7 @@
 		{@attach tooltip(disabled && reason ? { label, detail: reason } : undefined)}
 	>
 		<label class="swatch" style:--swatch-fill={fill ?? 'transparent'}>
-			<span class="visually-hidden">{label} picker</span>
+			<span class="visually-hidden">{m.studio_color_picker({ label })}</span>
 			<input
 				type="color"
 				value={color ?? FALLBACK_PICKER_COLOR}
@@ -98,14 +99,14 @@
 		<input
 			class="hex"
 			type="text"
-			aria-label="{label} hex value"
+			aria-label={m.studio_color_hex_value({ label })}
 			aria-invalid={invalid || undefined}
 			aria-describedby={invalid ? errorId : undefined}
 			autocomplete="off"
 			spellcheck="false"
 			maxlength={9}
 			value={displayed}
-			placeholder={color === undefined ? 'Mixed' : undefined}
+			placeholder={color === undefined ? m.studio_color_mixed() : undefined}
 			{disabled}
 			oninput={(event) => {
 				draft = event.currentTarget.value;
@@ -120,7 +121,7 @@
 		/>
 	</div>
 	{#if invalid}
-		<p id={errorId} class="error">Use a hex color such as C2410C or C2410C80.</p>
+		<p id={errorId} class="error">{m.studio_color_hex_error()}</p>
 	{/if}
 </div>
 

@@ -1,5 +1,6 @@
 <!-- SPDX-License-Identifier: AGPL-3.0-only -->
 <script lang="ts">
+	import { m } from '#lib/paraglide/messages.js';
 	import type { NodeId } from '#lib/features/documents/types.ts';
 	import type { Diagnostic } from '../checks/diagnostics.ts';
 	import { NO_ISSUES_ICON, SEVERITY_ICONS, SEVERITY_LABELS } from '../checks/severity.ts';
@@ -29,11 +30,11 @@
 	}
 </script>
 
-<PanelSection title="Issues" badge={issues.length > 0 ? issues.length : undefined}>
+<PanelSection title={m.studio_issues_title()} badge={issues.length > 0 ? issues.length : undefined}>
 	{#if issues.length === 0}
 		<p class="clear">
 			<NoIssuesIcon class="studio-icon" aria-hidden="true" />
-			No issues
+			{m.studio_diagnostic_no_issues()}
 		</p>
 	{:else}
 		<ul class="issues">

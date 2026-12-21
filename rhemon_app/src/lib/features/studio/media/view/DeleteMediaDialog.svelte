@@ -1,5 +1,6 @@
 <!-- SPDX-License-Identifier: AGPL-3.0-only -->
 <script lang="ts">
+	import { m } from '#lib/paraglide/messages.js';
 	import { resolve } from '$app/paths';
 	import type { ApiFailure } from '#lib/api/client.ts';
 	import type { AssetId } from '#lib/features/documents/types.ts';
@@ -61,22 +62,24 @@
 			.filter((id) => typeof id === 'string')
 			.map((id) => {
 				const draft = drafts.ok ? drafts.value.find((other) => other.id === id) : undefined;
-				return { id, title: draft?.title.trim() || 'Untitled draft' };
+				return { id, title: draft?.title.trim() || m.studio_media_delete_untitled_draft() };
 			});
 	}
 </script>
 
-<Dialog bind:element={dialog} title="Delete image" locked={busy} {onclose}>
+<Dialog bind:element={dialog} title={m.studio_media_delete_title()} locked={busy} {onclose}>
 	{#if usedHere}
 		<p class="notice" role="status">
-			This document uses the image. Remove it from the document before you delete it.
+			{m.studio_media_delete_used_here()}
 		</p>
 	{:else}
-		<p>Delete “{media ? describeMedia(media) : 'Image'}” permanently? It cannot be restored.</p>
 		<p>
-			Undo in Studio does not bring back a deleted image. If you undo a step and the image appears
-			in the document again, only an empty placeholder is left. Remove or replace it, because the
-			draft cannot be saved until then.
+			{m.studio_media_delete_confirm({
+				name: media ? describeMedia(media) : m.studio_inspector_image()
+			})}
+		</p>
+		<p>
+			{m.studio_media_delete_undo_note()}
 		</p>
 	{/if}
 	{#if problem}
@@ -89,7 +92,7 @@
 							<a href={resolve('/studio/drafts/[draft]', { draft: draft.id })} target="_blank">
 								{draft.title}
 							</a>
-							{#if draft.id === sync.draft?.id}(this draft){/if}
+							{#if draft.id === sync.draft?.id}{m.studio_media_delete_this_draft()}{/if}
 						</li>
 					{/each}
 				</ul>
@@ -99,11 +102,11 @@
 
 	{#snippet actions()}
 		<ActionButton disabled={busy} onclick={() => dialog?.close()}>
-			{usedHere ? 'Close' : 'Cancel'}
+			{usedHere ? m.studio_action_close() : m.studio_action_cancel()}
 		</ActionButton>
 		{#if !usedHere}
 			<ActionButton primary disabled={busy} onclick={() => void deleteMedia()}>
-				{busy ? 'Deleting…' : 'Delete image'}
+				{busy ? m.studio_media_deleting() : m.studio_media_delete_title()}
 			</ActionButton>
 		{/if}
 	{/snippet}

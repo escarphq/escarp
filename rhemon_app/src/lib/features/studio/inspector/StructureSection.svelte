@@ -1,5 +1,6 @@
 <!-- SPDX-License-Identifier: AGPL-3.0-only -->
 <script lang="ts">
+	import { m } from '#lib/paraglide/messages.js';
 	import type { NodeId } from '#lib/features/documents/types.ts';
 	import { getStudioSession } from '../session/studio-session.svelte.ts';
 	import PanelSection from '../ui/PanelSection.svelte';
@@ -18,32 +19,40 @@
 	const structure = $derived(describeNodeStructure(editor.document, editor.tree, id));
 
 	function describeLevel(level: number): string {
-		return level === 1 ? 'H1 · Title' : `H${level} · From section depth`;
+		return level === 1
+			? m.studio_structure_title_level()
+			: m.studio_structure_section_level({ level });
 	}
 
 	function listProperties(details: NodeStructure): Property[] {
 		const properties: Property[] = [];
 		if (details.headingLevel !== undefined) {
-			properties.push({ label: 'Level', value: describeLevel(details.headingLevel) });
+			properties.push({
+				label: m.studio_structure_level(),
+				value: describeLevel(details.headingLevel)
+			});
 		} else {
 			properties.push({
-				label: 'Section',
-				value: details.sectionTitle || 'Top level',
+				label: m.studio_structure_section(),
+				value: details.sectionTitle || m.studio_structure_top_level(),
 				muted: details.sectionTitle === undefined
 			});
 		}
-		properties.push({ label: 'Depth', value: String(details.sectionDepth) });
+		properties.push({ label: m.studio_structure_depth(), value: String(details.sectionDepth) });
 		properties.push({
-			label: 'Reading order',
+			label: m.studio_reading_order(),
 			value:
 				details.readingPosition === undefined
-					? 'Not read'
-					: `${details.readingPosition} of ${details.readingCount}`
+					? m.studio_structure_not_read()
+					: m.studio_structure_position({
+							position: details.readingPosition,
+							count: details.readingCount
+						})
 		});
 		return properties;
 	}
 </script>
 
-<PanelSection title="Structure">
+<PanelSection title={m.studio_structure_panel()}>
 	<PropertyList properties={listProperties(structure)} />
 </PanelSection>

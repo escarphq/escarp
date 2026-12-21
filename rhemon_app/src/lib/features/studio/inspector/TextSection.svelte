@@ -1,5 +1,6 @@
 <!-- SPDX-License-Identifier: AGPL-3.0-only -->
 <script lang="ts">
+	import { m } from '#lib/paraglide/messages.js';
 	import { listKnownBlocks, toPlainText } from '#lib/features/documents/content.ts';
 	import type { DocumentNode } from '#lib/features/documents/types.ts';
 	import PanelSection from '../ui/PanelSection.svelte';
@@ -12,16 +13,18 @@
 
 	let { node }: Props = $props();
 
-	const READ_ONLY_NOTE = 'Read-only preview. Text editing arrives with the text editor.';
+	const READ_ONLY_NOTE = m.studio_text_read_only_note();
 
 	const blocks = $derived(node.type === 'text' ? listKnownBlocks(node.blocks) : []);
 	const heading = $derived(node.type === 'heading' ? toPlainText(node.content) : '');
 	const summary = $derived(summarizeTextBlocks(node.type === 'text' ? node.blocks : []));
 </script>
 
-<PanelSection title="Text">
+<PanelSection title={m.studio_element_text()}>
 	{#if node.type === 'heading'}
-		<p class={['preview', 'heading', { empty: heading === '' }]}>{heading || 'Empty heading'}</p>
+		<p class={['preview', 'heading', { empty: heading === '' }]}>
+			{heading || m.studio_text_empty_heading()}
+		</p>
 	{:else}
 		<div class="preview">
 			{#each blocks as block, index (index)}
@@ -35,13 +38,13 @@
 					</svelte:element>
 				{/if}
 			{:else}
-				<p class="empty">No text</p>
+				<p class="empty">{m.studio_text_none()}</p>
 			{/each}
 		</div>
 		<PropertyList
 			properties={[
-				{ label: 'Blocks', value: formatBlockCount(summary) },
-				{ label: 'Length', value: formatWordCount(summary.words) }
+				{ label: m.studio_text_blocks(), value: formatBlockCount(summary) },
+				{ label: m.studio_text_length(), value: formatWordCount(summary.words) }
 			]}
 		/>
 	{/if}

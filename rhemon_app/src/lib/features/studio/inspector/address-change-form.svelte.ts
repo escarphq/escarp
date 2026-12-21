@@ -1,5 +1,6 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 
+import { m } from '#lib/paraglide/messages.js';
 import { hasCode } from '../drafts/failures.ts';
 import { describeFailure } from '../drafts/messages.ts';
 import { findSlugProblem } from '../drafts/slug.ts';
@@ -80,7 +81,7 @@ export class AddressChangeForm {
 		this.slugError = this.changesSlug ? findSlugProblem(this.slug) : undefined;
 		this.reasonError =
 			this.changesSlug && this.reason.trim() === ''
-				? 'Explain why the address changes.'
+				? m.studio_address_reason_required()
 				: undefined;
 		return this.slugError !== undefined || this.reasonError !== undefined;
 	}

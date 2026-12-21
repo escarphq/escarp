@@ -1,5 +1,6 @@
 <!-- SPDX-License-Identifier: AGPL-3.0-only -->
 <script lang="ts">
+	import { m } from '#lib/paraglide/messages.js';
 	import AlignCenterVertical from '@lucide/svelte/icons/align-center-vertical';
 	import AlignEndVertical from '@lucide/svelte/icons/align-end-vertical';
 	import AlignStartVertical from '@lucide/svelte/icons/align-start-vertical';
@@ -30,21 +31,21 @@
 	const session = getStudioSession();
 	const { editor } = session;
 
-	const UNKNOWN_REASON = 'This group uses a layout mode Studio cannot edit yet.';
-	const PREVIEW_REASON = 'Leave the reader preview to change layouts.';
+	const UNKNOWN_REASON = m.studio_group_unknown_reason();
+	const PREVIEW_REASON = m.studio_group_preview_reason();
 
 	const MODES = [
-		{ value: 'free', label: 'Free', icon: Move },
-		{ value: 'row', label: 'Row', icon: ArrowRight },
-		{ value: 'column', label: 'Column', icon: ArrowDown },
-		{ value: 'flow', label: 'Flow', icon: TextAlignStart }
+		{ value: 'free', label: m.studio_group_mode_free(), icon: Move },
+		{ value: 'row', label: m.studio_group_mode_row(), icon: ArrowRight },
+		{ value: 'column', label: m.studio_group_mode_column(), icon: ArrowDown },
+		{ value: 'flow', label: m.studio_group_mode_flow(), icon: TextAlignStart }
 	] as const;
 
 	const ALIGNMENTS = [
-		{ value: 'start', label: 'Align start', icon: AlignStartVertical },
-		{ value: 'center', label: 'Align center', icon: AlignCenterVertical },
-		{ value: 'end', label: 'Align end', icon: AlignEndVertical },
-		{ value: 'stretch', label: 'Stretch', icon: StretchVertical }
+		{ value: 'start', label: m.studio_group_align_start(), icon: AlignStartVertical },
+		{ value: 'center', label: m.studio_group_align_center(), icon: AlignCenterVertical },
+		{ value: 'end', label: m.studio_group_align_end(), icon: AlignEndVertical },
+		{ value: 'stretch', label: m.studio_group_align_stretch(), icon: StretchVertical }
 	] as const;
 
 	const group = $derived(editor.document.nodes[id] as GroupNode | undefined);
@@ -63,18 +64,21 @@
 	function describeNote(): string {
 		const label = BREAKPOINT_LABELS[editor.breakpoint];
 		if (state.inheritedFrom) {
-			return `${label} uses the ${BREAKPOINT_LABELS[state.inheritedFrom]} layout. Changes create a layout for ${label}.`;
+			return m.studio_group_note_inherited({
+				label,
+				source: BREAKPOINT_LABELS[state.inheritedFrom]
+			});
 		}
-		if (state.mode === 'flow') return `${label} shows the group's elements in reading order.`;
-		if (state.mode === 'free') return 'Elements keep their own position inside the group.';
+		if (state.mode === 'flow') return m.studio_group_note_flow({ label });
+		if (state.mode === 'free') return m.studio_group_note_free();
 		if (state.mode === 'unknown') return UNKNOWN_REASON;
-		return 'Elements follow each other in reading order.';
+		return m.studio_group_note_auto();
 	}
 </script>
 
-<PanelSection title="Layout">
+<PanelSection title={m.studio_artboard_layout()}>
 	<Segmented
-		label="Group layout"
+		label={m.studio_group_layout()}
 		options={modeOptions}
 		value={state.mode === 'unknown' ? undefined : state.mode}
 		disabled={reason !== undefined}
@@ -84,8 +88,8 @@
 	{#if state.auto}
 		<div class="pair">
 			<NumberField
-				label="Gap"
-				prefix="Gap"
+				label={m.studio_group_gap()}
+				prefix={m.studio_group_gap()}
 				value={state.auto.gap}
 				unit="px"
 				min={0}
@@ -95,8 +99,8 @@
 				oncommit={(gap: number) => changeAutoLayout(editor, id, { gap })}
 			/>
 			<NumberField
-				label="Padding"
-				prefix="Pad"
+				label={m.studio_group_padding()}
+				prefix={m.studio_group_pad_prefix()}
 				value={state.auto.padding}
 				unit="px"
 				min={0}
@@ -107,7 +111,7 @@
 			/>
 		</div>
 		<Segmented
-			label="Alignment"
+			label={m.studio_group_alignment()}
 			options={ALIGNMENTS}
 			value={state.auto.align}
 			iconOnly

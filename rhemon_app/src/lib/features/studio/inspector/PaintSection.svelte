@@ -1,5 +1,7 @@
 <!-- SPDX-License-Identifier: AGPL-3.0-only -->
 <script lang="ts" generics="Key">
+	import { m } from '#lib/paraglide/messages.js';
+	import { toInlineLabel } from '../inline-label.ts';
 	import Blend from '@lucide/svelte/icons/blend';
 	import Minus from '@lucide/svelte/icons/minus';
 	import Plus from '@lucide/svelte/icons/plus';
@@ -82,7 +84,9 @@
 {#snippet toggle()}
 	<IconButton
 		icon={empty ? Plus : Minus}
-		label={empty ? `Add ${title.toLowerCase()}` : `Remove ${title.toLowerCase()}`}
+		label={empty
+			? m.studio_paint_add({ title: toInlineLabel(title) })
+			: m.studio_paint_remove({ title: toInlineLabel(title) })}
 		size="sm"
 		{disabled}
 		{reason}

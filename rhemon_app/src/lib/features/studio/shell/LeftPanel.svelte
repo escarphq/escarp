@@ -1,5 +1,6 @@
 <!-- SPDX-License-Identifier: AGPL-3.0-only -->
 <script lang="ts">
+	import { m } from '#lib/paraglide/messages.js';
 	import PanelLeftClose from '@lucide/svelte/icons/panel-left-close';
 	import AssetsPanel from '../panels/assets/AssetsPanel.svelte';
 	import InsertPanel from '../panels/insert/InsertPanel.svelte';
@@ -16,17 +17,17 @@
 	const session = getStudioSession();
 
 	const TABS: readonly { id: LeftPanelTab; label: string }[] = [
-		{ id: 'layers', label: 'Layers' },
-		{ id: 'insert', label: 'Insert' },
-		{ id: 'assets', label: 'Assets' }
+		{ id: 'layers', label: m.studio_left_tab_layers() },
+		{ id: 'insert', label: m.studio_left_tab_insert() },
+		{ id: 'assets', label: m.studio_left_tab_assets() }
 	];
 	const ID_PREFIX = 'studio-left';
 </script>
 
-<aside class="left-panel" aria-label="Document panel">
+<aside class="left-panel" aria-label={m.studio_left_panel_label()}>
 	<header class="header">
 		<PanelTabs
-			label="Document panel"
+			label={m.studio_left_panel_label()}
 			tabs={TABS}
 			active={session.panels.leftTab}
 			idPrefix={ID_PREFIX}
@@ -34,7 +35,7 @@
 		/>
 		<IconButton
 			icon={PanelLeftClose}
-			label="Hide panel"
+			label={m.studio_left_panel_hide()}
 			size="sm"
 			shortcut={session.commands.shortcut('toggle-left-panel')}
 			onclick={() => (session.panels.leftOpen = false)}
@@ -55,7 +56,7 @@
 		{/if}
 	</div>
 	<Splitter
-		label="Resize document panel"
+		label={m.studio_left_panel_resize()}
 		value={session.panels.leftWidth}
 		min={PANEL_WIDTH_LIMITS.left.min}
 		max={PANEL_WIDTH_LIMITS.left.max}

@@ -1,5 +1,6 @@
 <!-- SPDX-License-Identifier: AGPL-3.0-only -->
 <script lang="ts">
+	import { m } from '#lib/paraglide/messages.js';
 	import { onMount, untrack } from 'svelte';
 	import { resolve } from '$app/paths';
 	import { formatRevisionTimestamp } from '#lib/features/articles/format.ts';
@@ -7,7 +8,6 @@
 	import { resolveDraftPath, type DraftEntry } from '../drafts/draft-entries.ts';
 	import { describeLanguage } from '../drafts/languages.ts';
 	import { localDrafts } from '../drafts/local-drafts.ts';
-	import { UNTITLED } from '../session/document-info.ts';
 	import ActionButton from '../ui/ActionButton.svelte';
 	import LanguagePicker from './LanguagePicker.svelte';
 	import { isTranslationLanguage, resolveNewTranslationPath } from './new-translation.ts';
@@ -76,33 +76,36 @@
 
 {#snippet cancel()}
 	{#if oncancel}
-		<ActionButton onclick={oncancel}>Cancel</ActionButton>
+		<ActionButton onclick={oncancel}>{m.studio_action_cancel()}</ActionButton>
 	{/if}
 {/snippet}
 
 {#if !load}
-	<p role="status">Loading the article…</p>
+	<p role="status">{m.studio_translation_loading()}</p>
 {:else if load.kind === 'signed-out'}
-	<p>Sign in to create a translation. Your draft is saved to your account.</p>
+	<p>{m.studio_translation_sign_in()}</p>
 	<div class="actions">
 		{@render cancel()}
-		<a href={resolve('/login')} target="_blank">Sign in in a new tab</a>
-		<ActionButton primary onclick={() => void refresh()}>Continue</ActionButton>
+		<a href={resolve('/login')} target="_blank">{m.studio_action_sign_in_new_tab()}</a>
+		<ActionButton primary onclick={() => void refresh()}>{m.studio_action_continue()}</ActionButton>
 	</div>
 {:else if load.kind === 'failed'}
-	<p role="alert">The article could not be loaded. Nothing was created.</p>
+	<p role="alert">{m.studio_translation_load_failed()}</p>
 	<div class="actions">
 		{@render cancel()}
-		<ActionButton primary onclick={() => void refresh()}>Try again</ActionButton>
+		<ActionButton primary onclick={() => void refresh()}>
+			{m.studio_action_try_again()}
+		</ActionButton>
 	</div>
 {:else if load.kind === 'language-required'}
 	<p>
-		The language of “{load.title}” is not specified. Set it first, then you can create a
-		translation.
+		{m.studio_translation_language_required({ title: load.title })}
 	</p>
 	<div class="actions">
 		{@render cancel()}
-		<ActionButton primary onclick={onsetlanguage}>Set language…</ActionButton>
+		<ActionButton primary onclick={onsetlanguage}>
+			{m.studio_translation_set_language()}
+		</ActionButton>
 	</div>
 {:else if existing.length > 0 && language !== undefined}
 	{@const { start } = load}
@@ -110,18 +113,23 @@
 	{@const [latest, ...others] = existing}
 	<p>
 		{#if others.length === 0}
-			You already have a draft of this article in {describeLanguage(chosen)}, last changed
-			{formatRevisionTimestamp(latest.updatedAt)}.
+			{m.studio_translation_existing_one({
+				language: describeLanguage(chosen),
+				date: formatRevisionTimestamp(latest.updatedAt)
+			})}
 		{:else}
-			You already have {existing.length} drafts of this article in {describeLanguage(chosen)}.
+			{m.studio_translation_existing_many({
+				count: existing.length,
+				language: describeLanguage(chosen)
+			})}
 		{/if}
 	</p>
 	{#if others.length > 0}
-		<ul aria-label="Your {describeLanguage(chosen)} drafts">
+		<ul aria-label={m.studio_translation_existing_label({ language: describeLanguage(chosen) })}>
 			{#each existing as entry (entry.key)}
 				<li>
 					<button type="button" onclick={() => onopen(resolveDraftPath(entry.location))}>
-						<span class="title">{entry.title || UNTITLED}</span>
+						<span class="title">{entry.title || m.studio_untitled()}</span>
 						<span class="detail">{formatRevisionTimestamp(entry.updatedAt)}</span>
 					</button>
 				</li>
@@ -129,10 +137,14 @@
 		</ul>
 	{/if}
 	<div class="actions">
-		<ActionButton onclick={() => (existing = [])}>Back</ActionButton>
-		<ActionButton onclick={() => startNew(start, chosen)}>Start a new one</ActionButton>
+		<ActionButton onclick={() => (existing = [])}>{m.studio_action_back()}</ActionButton>
+		<ActionButton onclick={() => startNew(start, chosen)}>
+			{m.studio_translation_start_new()}
+		</ActionButton>
 		<ActionButton primary onclick={() => onopen(resolveDraftPath(latest.location))}>
-			{others.length === 0 ? 'Continue draft' : 'Continue latest draft'}
+			{others.length === 0
+				? m.studio_translation_continue_draft()
+				: m.studio_translation_continue_latest()}
 		</ActionButton>
 	</div>
 {:else}
@@ -140,15 +152,16 @@
 	{@const { original } = start}
 	<form onsubmit={(event) => create(event, start)}>
 		<div class="original">
-			<span class="detail">Original article</span>
+			<span class="detail">{m.studio_translation_original_article()}</span>
 			<strong>{original.title}</strong>
 			<span class="detail">
-				{describeLanguage(original.language)} · Published version of
-				{formatRevisionTimestamp(original.revision.createdAt)}
+				{describeLanguage(original.language)} · {m.studio_translation_published_version({
+					date: formatRevisionTimestamp(original.revision.createdAt)
+				})}
 			</span>
 		</div>
 		<LanguagePicker
-			label="Translate into"
+			label={m.studio_translation_translate_into()}
 			value={language}
 			unavailable={describeUnavailableLanguages(start)}
 			hint={language === undefined
@@ -158,18 +171,17 @@
 			onchange={(chosen: string | undefined) => (language = chosen)}
 		/>
 		<p>
-			Studio opens a copy with the same content, design, images and sources as a new article. The
-			original stays unchanged.
+			{m.studio_translation_copy_note()}
 		</p>
 		{#if hasUnsavedChanges || start.hasUnpublishedChanges}
-			<p class="warning">Your unpublished changes to “{original.title}” are not included.</p>
+			<p class="warning">{m.studio_translation_unpublished_note({ title: original.title })}</p>
 		{/if}
 		<div class="actions">
 			{@render cancel()}
 			<ActionButton type="submit" primary disabled={language === undefined}>
 				{language === undefined
-					? 'Create translation'
-					: `Create ${describeLanguage(language)} translation`}
+					? m.studio_command_create_translation()
+					: m.studio_translation_create_language({ language: describeLanguage(language) })}
 			</ActionButton>
 		</div>
 	</form>

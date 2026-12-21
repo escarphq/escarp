@@ -1,5 +1,6 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 
+import { m } from '#lib/paraglide/messages.js';
 import { baseKeymap, toggleMark } from 'prosemirror-commands';
 import { history, redo, undo } from 'prosemirror-history';
 import { keymap } from 'prosemirror-keymap';
@@ -55,8 +56,6 @@ export interface TextEditorOptions {
 	onChange: () => void;
 	onFinish: () => void;
 }
-
-const EMPTY_HEADING_REASON = 'Headings need text. The previous text was kept.';
 
 const MARK_SHORTCUTS: Readonly<Record<string, SimpleMarkName>> = {
 	'Mod-b': 'strong',
@@ -207,7 +206,7 @@ export class TextEditor {
 		if (this.#target.kind === 'heading') {
 			const content = readInlines(doc, new IdRegistry(this.#createId));
 			if (doc.textContent.trim() === '') {
-				return { kind: 'invalid', reason: EMPTY_HEADING_REASON };
+				return { kind: 'invalid', reason: m.studio_text_empty_heading_reason() };
 			}
 			return { kind: 'changed', field: 'content', value: content };
 		}

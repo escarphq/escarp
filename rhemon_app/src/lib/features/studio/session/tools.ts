@@ -1,5 +1,6 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 
+import { m } from '#lib/paraglide/messages.js';
 import Circle from '@lucide/svelte/icons/circle';
 import Hand from '@lucide/svelte/icons/hand';
 import ImageIcon from '@lucide/svelte/icons/image';
@@ -26,27 +27,70 @@ export interface ToolDefinition {
 }
 
 export const TOOLS: readonly ToolDefinition[] = [
-	{ id: 'select', label: 'Select', icon: MousePointer2, shortcut: { key: 'v' } },
-	{ id: 'hand', label: 'Hand', icon: Hand, shortcut: { key: 'h' } },
+	{
+		id: 'select',
+		get label() {
+			return m.studio_tool_select();
+		},
+		icon: MousePointer2,
+		shortcut: { key: 'v' }
+	},
+	{
+		id: 'hand',
+		get label() {
+			return m.studio_tool_hand();
+		},
+		icon: Hand,
+		shortcut: { key: 'h' }
+	},
 	{
 		id: 'text',
-		label: 'Text',
+		get label() {
+			return m.studio_tool_text();
+		},
 		icon: Type,
 		shortcut: { key: 't' }
 	},
-	{ id: 'image', label: 'Image', icon: ImageIcon, shortcut: { key: 'i' } },
+	{
+		id: 'image',
+		get label() {
+			return m.studio_tool_image();
+		},
+		icon: ImageIcon,
+		shortcut: { key: 'i' }
+	},
 	{
 		id: 'rectangle',
-		label: 'Rectangle',
+		get label() {
+			return m.studio_tool_rectangle();
+		},
 		icon: Square,
 		shortcut: { key: 'r' },
 		shape: 'rectangle'
 	},
-	{ id: 'ellipse', label: 'Ellipse', icon: Circle, shortcut: { key: 'o' }, shape: 'ellipse' },
-	{ id: 'pen', label: 'Pen', icon: PenTool, shortcut: { key: 'p' }, drawing: 'pen' },
+	{
+		id: 'ellipse',
+		get label() {
+			return m.studio_tool_ellipse();
+		},
+		icon: Circle,
+		shortcut: { key: 'o' },
+		shape: 'ellipse'
+	},
+	{
+		id: 'pen',
+		get label() {
+			return m.studio_tool_pen();
+		},
+		icon: PenTool,
+		shortcut: { key: 'p' },
+		drawing: 'pen'
+	},
 	{
 		id: 'pencil',
-		label: 'Pencil',
+		get label() {
+			return m.studio_tool_pencil();
+		},
 		icon: Pencil,
 		shortcut: { key: 'p', shift: true },
 		drawing: 'pencil'

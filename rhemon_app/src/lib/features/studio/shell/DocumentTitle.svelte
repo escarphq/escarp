@@ -1,13 +1,11 @@
 <!-- SPDX-License-Identifier: AGPL-3.0-only -->
 <script lang="ts">
+	import { m } from '#lib/paraglide/messages.js';
 	import FileText from '@lucide/svelte/icons/file-text';
 	import UserRound from '@lucide/svelte/icons/user-round';
-	import { UNTITLED } from '../session/document-info.ts';
 	import { describeDocumentStatus } from '../session/document-status.ts';
 	import { getStudioSession } from '../session/studio-session.svelte.ts';
 	import { tooltip } from '../ui/tooltip.ts';
-
-	const TITLE_REASON = 'The title contains formatting. Edit it in the heading.';
 
 	const session = getStudioSession();
 
@@ -22,8 +20,8 @@
 		})
 	);
 	const kind = session.profile
-		? { label: 'Profile page', icon: UserRound }
-		: { label: 'Article', icon: FileText };
+		? { label: m.studio_document_kind_profile(), icon: UserRound }
+		: { label: m.studio_element_article(), icon: FileText };
 	const decisionNeeded = $derived(session.sync.status.kind === 'paused');
 	const announcement = $derived(
 		status.tone === 'attention' && session.sync.status.kind !== 'pending'
@@ -50,17 +48,21 @@
 </script>
 
 <div class="document-title">
-	<span class="kind" {@attach tooltip({ label: 'Document type', detail: kind.label })}>
+	<span class="kind" {@attach tooltip({ label: m.studio_document_type(), detail: kind.label })}>
 		<kind.icon class="studio-icon" aria-hidden="true" />
 		<span class="visually-hidden">{kind.label}</span>
 	</span>
 	<input
 		class="title"
-		aria-label="Document title"
-		value={draft ?? (session.title.text || UNTITLED)}
+		aria-label={m.studio_document_title()}
+		value={draft ?? (session.title.text || m.studio_untitled())}
 		readonly={!session.title.editable}
 		spellcheck="false"
-		{@attach tooltip(session.title.editable ? 'Rename' : { label: 'Title', detail: TITLE_REASON })}
+		{@attach tooltip(
+			session.title.editable
+				? m.studio_title_rename()
+				: { label: m.studio_layer_title(), detail: m.studio_title_reason_formatting() }
+		)}
 		oninput={(event) => (draft = event.currentTarget.value)}
 		onblur={commit}
 		onkeydown={handleKeydown}

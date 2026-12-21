@@ -1,5 +1,6 @@
 <!-- SPDX-License-Identifier: AGPL-3.0-only -->
 <script lang="ts">
+	import { m } from '#lib/paraglide/messages.js';
 	import PanelRightClose from '@lucide/svelte/icons/panel-right-close';
 	import Inspector from '../inspector/Inspector.svelte';
 	import {
@@ -14,17 +15,17 @@
 	const session = getStudioSession();
 
 	const TABS: readonly { id: InspectorTab; label: string }[] = [
-		{ id: 'design', label: 'Design' },
-		{ id: 'content', label: 'Content' },
-		{ id: 'document', label: 'Document' }
+		{ id: 'design', label: m.studio_inspector_tab_design() },
+		{ id: 'content', label: m.studio_inspector_tab_content() },
+		{ id: 'document', label: m.studio_inspector_tab_document() }
 	];
 	const ID_PREFIX = 'studio-inspector';
 </script>
 
-<aside class="inspector-panel" aria-label="Inspector">
+<aside class="inspector-panel" aria-label={m.studio_inspector_label()}>
 	<header class="header">
 		<PanelTabs
-			label="Inspector"
+			label={m.studio_inspector_label()}
 			tabs={TABS}
 			active={session.panels.inspectorTab}
 			idPrefix={ID_PREFIX}
@@ -32,7 +33,7 @@
 		/>
 		<IconButton
 			icon={PanelRightClose}
-			label="Hide inspector"
+			label={m.studio_inspector_hide()}
 			size="sm"
 			shortcut={session.commands.shortcut('toggle-inspector')}
 			onclick={() => (session.panels.inspectorOpen = false)}
@@ -47,7 +48,7 @@
 		<Inspector tab={session.panels.inspectorTab} />
 	</div>
 	<Splitter
-		label="Resize inspector"
+		label={m.studio_inspector_resize()}
 		value={session.panels.inspectorWidth}
 		min={PANEL_WIDTH_LIMITS.inspector.min}
 		max={PANEL_WIDTH_LIMITS.inspector.max}

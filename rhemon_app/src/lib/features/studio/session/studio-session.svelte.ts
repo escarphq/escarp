@@ -1,5 +1,6 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 
+import { m } from '#lib/paraglide/messages.js';
 import { createContext, tick } from 'svelte';
 import {
 	applyTransaction,
@@ -105,13 +106,16 @@ export interface StudioSessionOptions {
 }
 
 const TEXT_EDIT_LABELS = {
-	content: 'Edit heading',
-	blocks: 'Edit text',
-	caption: 'Edit caption'
+	get content() {
+		return m.studio_edit_heading();
+	},
+	get blocks() {
+		return m.studio_edit_text();
+	},
+	get caption() {
+		return m.studio_edit_caption();
+	}
 } as const;
-
-const UPLOAD_AFTER_PUBLISHING_NOTICE =
-	'An upload finished while publishing. The image was not placed and is in your media library.';
 
 export class StudioSession {
 	readonly article: PublishedArticle | null;
@@ -256,7 +260,8 @@ export class StudioSession {
 		const document = this.editor.store.committedDocument;
 		const operation = this.#readTextOperation();
 		if (!operation) return document;
-		return applyTransaction(document, { label: 'Edit text', operations: [operation] }).document;
+		return applyTransaction(document, { label: m.studio_edit_text(), operations: [operation] })
+			.document;
 	}
 
 	#readTextOperation(): Operation | undefined {
@@ -311,11 +316,11 @@ export class StudioSession {
 	freeLayoutReason(): string {
 		const label = BREAKPOINT_LABELS[this.editor.breakpoint];
 		if (this.editor.scoped && this.editor.layoutMode !== 'inherited') {
-			return `This group arranges its elements on ${label}. Switch it to a free layout to position them.`;
+			return m.studio_free_layout_group({ label });
 		}
 		return this.editor.layoutMode === 'inherited'
-			? `${label} inherits the Desktop layout. Edit positions on Desktop.`
-			: `${label} uses the reading flow. Free positioning needs a free layout.`;
+			? m.studio_free_layout_inherited({ label })
+			: m.studio_free_layout_flow({ label });
 	}
 
 	setTool(id: ToolId) {
@@ -403,7 +408,7 @@ export class StudioSession {
 	#insertUploaded(media: LibraryMedia, spot: InsertionSpot) {
 		const { editor, interaction } = this;
 		const refused = this.finished || this.publishing;
-		this.uploadNotice = refused ? UPLOAD_AFTER_PUBLISHING_NOTICE : undefined;
+		this.uploadNotice = refused ? m.studio_session_upload_after_publishing() : undefined;
 		if (refused) return;
 		const id = insertFigure(editor, media, spot, generateUuidV7);
 		const idle = editor.selection.ids.length === 0 && !editor.textEdit && !interaction.gesturing;
@@ -417,7 +422,7 @@ export class StudioSession {
 			return;
 		}
 		this.editor.store.commit({
-			label: 'Rename document',
+			label: m.studio_history_rename_document(),
 			operations: [setNodeField(id, 'content', [{ type: 'text', text: title }])]
 		});
 	}

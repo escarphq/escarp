@@ -1,5 +1,6 @@
 <!-- SPDX-License-Identifier: AGPL-3.0-only -->
 <script lang="ts">
+	import { m } from '#lib/paraglide/messages.js';
 	import RotateCw from '@lucide/svelte/icons/rotate-cw';
 	import X from '@lucide/svelte/icons/x';
 	import type { CanvasUpload } from '../../media/canvas-uploads.svelte.ts';
@@ -40,7 +41,7 @@
 	<div
 		class={['upload', { failed }]}
 		role="group"
-		aria-label="Upload of {upload.file.name}"
+		aria-label={m.studio_uploads_progress_label({ name: upload.file.name })}
 		style:left="{Math.round(area.x)}px"
 		style:top="{Math.round(area.y)}px"
 		style:width="{Math.round(area.width)}px"
@@ -63,14 +64,14 @@
 			{#if upload.retryable}
 				<IconButton
 					icon={RotateCw}
-					label="Try again"
+					label={m.studio_action_try_again()}
 					size="sm"
 					onclick={() => media.uploads.retry(upload)}
 				/>
 			{/if}
 			<IconButton
 				icon={X}
-				label={failed ? 'Dismiss' : 'Do not insert'}
+				label={failed ? m.studio_uploads_dismiss() : m.studio_uploads_do_not_insert()}
 				size="sm"
 				onclick={() => media.uploads.dismiss(upload)}
 			/>

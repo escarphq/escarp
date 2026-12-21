@@ -1,5 +1,6 @@
 <!-- SPDX-License-Identifier: AGPL-3.0-only -->
 <script lang="ts">
+	import { m } from '#lib/paraglide/messages.js';
 	import type { NodeId } from '#lib/features/documents/types.ts';
 	import { getStudioSession } from '../session/studio-session.svelte.ts';
 	import { commitShapeFills, previewShapeFills } from './inspector-actions.ts';
@@ -21,7 +22,7 @@
 </script>
 
 <PaintSection
-	title="Fill"
+	title={m.studio_inspector_fill()}
 	{paints}
 	disabled={reason !== undefined}
 	{reason}

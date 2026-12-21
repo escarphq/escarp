@@ -1,5 +1,6 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 
+import { m } from '#lib/paraglide/messages.js';
 import type { Breakpoint, NodeId } from '#lib/features/documents/types.ts';
 import type { LibraryMedia } from '#lib/features/media/library-api.ts';
 import type { CanvasEditor } from '../canvas/canvas-editor.svelte.ts';
@@ -44,7 +45,7 @@ export function createFigureInsertion(media: LibraryMedia, createId: CreateId): 
 	const nodeId = createId();
 	const image = readImageSize(media);
 	return {
-		label: 'Insert image',
+		label: m.studio_command_insert_image(),
 		nodeId,
 		nodes: { [nodeId]: { type: 'figure', media: media.id, alt: '' } },
 		placed: [{ id: nodeId, measure: (available) => fitFigure(image, available) }]

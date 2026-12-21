@@ -1,5 +1,6 @@
 <!-- SPDX-License-Identifier: AGPL-3.0-only -->
 <script lang="ts">
+	import { m } from '#lib/paraglide/messages.js';
 	import { getStudioSession } from '../../session/studio-session.svelte.ts';
 	import SearchField from '../SearchField.svelte';
 	import { findNextItem } from './grid-navigation.ts';
@@ -58,15 +59,15 @@
 <div class="insert-panel">
 	<div class="toolbar">
 		<SearchField
-			label="Search blocks"
-			placeholder="Search blocks"
+			label={m.studio_insert_search()}
+			placeholder={m.studio_insert_search()}
 			bind:value={query}
 			onkeydown={handleSearchKeydown}
 		/>
 	</div>
 	<div class="scroller" bind:this={library}>
 		{#if groups.length === 0}
-			<p class="empty">No blocks match “{query.trim()}”.</p>
+			<p class="empty">{m.studio_insert_no_match({ query: query.trim() })}</p>
 		{/if}
 		{#each groups as group (group.label)}
 			{@const titleId = `${idPrefix}-${group.label}`}
@@ -74,7 +75,7 @@
 				<header class="group-header">
 					<h3 class="group-title" id={titleId}>{group.label}</h3>
 					{#if group.items.every(isPlanned)}
-						<span class="group-status">Planned</span>
+						<span class="group-status">{m.studio_planned_title()}</span>
 					{/if}
 				</header>
 				<ul class={['items', group.display]}>

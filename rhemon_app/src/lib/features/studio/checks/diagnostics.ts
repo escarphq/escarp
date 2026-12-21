@@ -1,5 +1,6 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 
+import { m } from '#lib/paraglide/messages.js';
 import { getMaxCanvasHeight, listTooTallCanvases } from '#lib/features/documents/canvas-height.ts';
 import { numberCitedSources, listUncitedSources } from '#lib/features/documents/citations.ts';
 import { listKnownBlocks, toPlainText } from '#lib/features/documents/content.ts';
@@ -95,7 +96,7 @@ function checkContent({ document, tree }: CheckContext): Diagnostic[] {
 					id: `unknown-type:${nodeId}`,
 					severity: 'info',
 					nodeId,
-					message: `Unknown element “${node.type}” is preserved but not editable.`
+					message: m.studio_diagnostic_unknown_type({ type: node.type })
 				}
 			];
 		}
@@ -106,7 +107,7 @@ function checkContent({ document, tree }: CheckContext): Diagnostic[] {
 							id: `empty-title:${nodeId}`,
 							severity: 'error',
 							nodeId,
-							message: 'The title is empty.'
+							message: m.studio_diagnostic_empty_title()
 						}
 					]
 				: [
@@ -114,13 +115,18 @@ function checkContent({ document, tree }: CheckContext): Diagnostic[] {
 							id: `empty-heading:${nodeId}`,
 							severity: 'warning',
 							nodeId,
-							message: 'Empty heading.'
+							message: m.studio_diagnostic_empty_heading()
 						}
 					];
 		}
 		if (node.type === 'text' && isEmptyText(node)) {
 			return [
-				{ id: `empty-text:${nodeId}`, severity: 'warning', nodeId, message: 'Empty text block.' }
+				{
+					id: `empty-text:${nodeId}`,
+					severity: 'warning',
+					nodeId,
+					message: m.studio_diagnostic_empty_text()
+				}
 			];
 		}
 		if (node.type === 'figure' && isMissingAlt(node)) {
@@ -129,7 +135,7 @@ function checkContent({ document, tree }: CheckContext): Diagnostic[] {
 					id: `missing-alt:${nodeId}`,
 					severity: 'error',
 					nodeId,
-					message: 'Image has no alternative text.'
+					message: m.studio_diagnostic_missing_alt()
 				}
 			];
 		}
@@ -149,7 +155,7 @@ function checkFrame(
 		return {
 			id: `missing-frame:${breakpoint}:${nodeId}`,
 			severity: 'error',
-			message: 'No position for this breakpoint.',
+			message: m.studio_diagnostic_missing_frame(),
 			...location
 		};
 	}
@@ -160,7 +166,7 @@ function checkFrame(
 		return {
 			id: `outside-canvas:${breakpoint}:${nodeId}`,
 			severity: 'warning',
-			message: 'Outside the canvas.',
+			message: m.studio_diagnostic_outside_canvas(),
 			...location
 		};
 	}
@@ -168,7 +174,7 @@ function checkFrame(
 		return {
 			id: `past-canvas:${breakpoint}:${nodeId}`,
 			severity: 'warning',
-			message: 'Extends past the canvas edge.',
+			message: m.studio_diagnostic_past_canvas(),
 			...location
 		};
 	}
@@ -238,7 +244,9 @@ function checkFrames(context: CheckContext): Diagnostic[] {
 
 function describeSource(document: ArticleDocument, sourceId: string): string {
 	const title: unknown = document.sources[sourceId]?.csl?.title;
-	return typeof title === 'string' && title.trim() !== '' ? `“${title.trim()}”` : 'A source';
+	return typeof title === 'string' && title.trim() !== ''
+		? `“${title.trim()}”`
+		: m.studio_diagnostic_source_fallback();
 }
 
 function checkSources({ document, tree }: CheckContext): Diagnostic[] {
@@ -246,7 +254,7 @@ function checkSources({ document, tree }: CheckContext): Diagnostic[] {
 	return listUncitedSources(document, cited).map((sourceId) => ({
 		id: `uncited-source:${sourceId}`,
 		severity: 'info',
-		message: `${describeSource(document, sourceId)} is never cited.`
+		message: m.studio_diagnostic_uncited_source({ source: describeSource(document, sourceId) })
 	}));
 }
 
@@ -255,19 +263,19 @@ function describeMediaIssue(
 ): Pick<Diagnostic, 'severity' | 'message'> | undefined {
 	switch (entry.kind) {
 		case 'missing':
-			return { severity: 'error', message: 'Image does not exist or is not available to you.' };
+			return { severity: 'error', message: m.studio_diagnostic_media_missing() };
 		case 'removed':
-			return { severity: 'warning', message: 'Image was removed from Rhemon.' };
+			return { severity: 'warning', message: m.studio_diagnostic_media_removed() };
 		case 'available': {
 			const { media } = entry;
 			if (media.status === 'failed') {
 				return { severity: 'error', message: describeFailedProcessing(media) };
 			}
 			if (isInProgress(media)) {
-				return { severity: 'info', message: 'Image is still being processed.' };
+				return { severity: 'info', message: m.studio_diagnostic_media_processing() };
 			}
 			if (media.visibility === 'unpublished' && media.releasedAt === null) {
-				return { severity: 'warning', message: 'Image is private. Release it before publishing.' };
+				return { severity: 'warning', message: m.studio_diagnostic_media_private() };
 			}
 			return undefined;
 		}
@@ -310,18 +318,18 @@ export function countDiagnostics(diagnostics: readonly Diagnostic[]): Diagnostic
 	return counts;
 }
 
-const SEVERITY_NOUNS: Readonly<Record<DiagnosticSeverity, [string, string]>> = {
-	error: ['error', 'errors'],
-	warning: ['warning', 'warnings'],
-	info: ['note', 'notes']
-};
+const SEVERITY_COUNTS: Readonly<Record<DiagnosticSeverity, (inputs: { count: number }) => string>> =
+	{
+		error: m.studio_diagnostic_count_error,
+		warning: m.studio_diagnostic_count_warning,
+		info: m.studio_diagnostic_count_info
+	};
 
 export function summarizeDiagnostics(counts: DiagnosticCounts): string {
 	const parts = SEVERITY_ORDER.filter((severity) => counts[severity] > 0).map((severity) => {
-		const [singular, plural] = SEVERITY_NOUNS[severity];
-		return `${counts[severity]} ${counts[severity] === 1 ? singular : plural}`;
+		return SEVERITY_COUNTS[severity]({ count: counts[severity] });
 	});
-	return parts.length === 0 ? 'No issues' : parts.join(', ');
+	return parts.length === 0 ? m.studio_diagnostic_no_issues() : parts.join(', ');
 }
 
 export function highestSeverity(counts: DiagnosticCounts): DiagnosticSeverity | undefined {

@@ -1,5 +1,6 @@
 <!-- SPDX-License-Identifier: AGPL-3.0-only -->
 <script lang="ts">
+	import { m } from '#lib/paraglide/messages.js';
 	import { resolveArticlePath } from '#lib/features/articles/address.ts';
 	import { describeLanguage } from '../drafts/languages.ts';
 	import type { PublishedAddress } from '../session/published-address.svelte.ts';
@@ -21,26 +22,32 @@
 	}
 </script>
 
-<FieldRow label="Language">
+<FieldRow label={m.studio_publish_field_language()}>
 	<div class="value">
 		<span>{describeLanguage(address.language)}</span>
-		<ActionButton aria-label="Change language…" onclick={() => (changing = 'language')}>
-			Change…
+		<ActionButton
+			aria-label={m.studio_inspector_change_language()}
+			onclick={() => (changing = 'language')}
+		>
+			{m.studio_inspector_change()}
 		</ActionButton>
 	</div>
 </FieldRow>
-<FieldRow label="Address">
+<FieldRow label={m.studio_publish_field_address()}>
 	<div class="value">
 		<span>{resolveArticlePath(address)}</span>
 		{#if address.hasLanguage}
-			<ActionButton aria-label="Change address…" onclick={() => (changing = 'address')}>
-				Change…
+			<ActionButton
+				aria-label={m.studio_inspector_change_address()}
+				onclick={() => (changing = 'address')}
+			>
+				{m.studio_inspector_change()}
 			</ActionButton>
 		{/if}
 	</div>
 </FieldRow>
 {#if !address.hasLanguage}
-	<p class="note">Set the language of the article first to change its address.</p>
+	<p class="note">{m.studio_inspector_set_language_first()}</p>
 {/if}
 
 {#if changing === 'language'}

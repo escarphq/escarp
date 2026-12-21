@@ -1,5 +1,6 @@
 <!-- SPDX-License-Identifier: AGPL-3.0-only -->
 <script lang="ts">
+	import { m } from '#lib/paraglide/messages.js';
 	import { hasInlineContent, toPlainText } from '#lib/features/documents/content.ts';
 	import type { DocumentNode, NodeId } from '#lib/features/documents/types.ts';
 	import { getStudioSession } from '../session/studio-session.svelte.ts';
@@ -20,7 +21,7 @@
 	const empty = $derived(!hasInlineContent(node.caption));
 </script>
 
-<PanelSection title="Caption">
+<PanelSection title={m.studio_text_target_caption()}>
 	{#if request}
 		{#key request}
 			<CaptionEditor {request} />
@@ -30,11 +31,11 @@
 			type="button"
 			class={['caption', { empty }]}
 			data-caption-trigger
-			aria-label={empty ? 'Add caption' : 'Edit caption'}
+			aria-label={empty ? m.studio_caption_add_label() : m.studio_edit_caption()}
 			disabled={editor.readerPreview}
 			onclick={() => session.startTextEdit(id)}
 		>
-			{empty ? 'Add a caption' : toPlainText(node.caption)}
+			{empty ? m.studio_caption_add() : toPlainText(node.caption)}
 		</button>
 	{/if}
 </PanelSection>

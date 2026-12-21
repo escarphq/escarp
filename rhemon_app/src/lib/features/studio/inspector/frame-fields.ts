@@ -1,5 +1,6 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 
+import { m } from '#lib/paraglide/messages.js';
 import type { Frame } from '#lib/features/documents/types.ts';
 
 export type FrameField = 'x' | 'y' | 'width' | 'height' | 'rotation';
@@ -12,11 +13,21 @@ export interface SharedValue {
 export const MIN_FRAME_SIZE = 1;
 
 export const FRAME_FIELD_LABELS: Readonly<Record<FrameField, string>> = {
-	x: 'Move',
-	y: 'Move',
-	width: 'Resize',
-	height: 'Resize',
-	rotation: 'Rotate'
+	get x() {
+		return m.studio_history_move();
+	},
+	get y() {
+		return m.studio_history_move();
+	},
+	get width() {
+		return m.studio_history_resize();
+	},
+	get height() {
+		return m.studio_history_resize();
+	},
+	get rotation() {
+		return m.studio_history_rotate();
+	}
 };
 
 export function readFrameField(frame: Frame, field: FrameField): number {

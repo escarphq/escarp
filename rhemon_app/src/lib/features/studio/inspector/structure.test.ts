@@ -3,7 +3,7 @@
 import { describe, expect, it } from 'vitest';
 import { buildDocumentTree } from '#lib/features/documents/tree.ts';
 import type { ArticleDocument } from '#lib/features/documents/types.ts';
-import { listNodeCitations, MISSING_SOURCE } from './citations.ts';
+import { listNodeCitations } from './citations.ts';
 import { describeNodeStructure } from './structure.ts';
 
 function text(value: string) {
@@ -75,7 +75,7 @@ describe('listNodeCitations', () => {
 		expect(listNodeCitations(DOCUMENT, TREE, DOCUMENT.nodes['origin-text'])).toEqual([
 			{ sourceId: 'late', number: 1, title: 'Untitled source', byline: '', occurrences: 2 },
 			{ sourceId: 'early', number: 2, title: 'Plutons', byline: 'Pitcher, 1997', occurrences: 1 },
-			{ sourceId: 'gone', number: undefined, title: MISSING_SOURCE, byline: '', occurrences: 1 }
+			{ sourceId: 'gone', number: undefined, title: 'Missing source', byline: '', occurrences: 1 }
 		]);
 	});
 

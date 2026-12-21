@@ -1,5 +1,6 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 
+import { m } from '#lib/paraglide/messages.js';
 import type { NodeId, TextBlock } from '#lib/features/documents/types.ts';
 import type { Insertion } from '../../canvas/placement.ts';
 
@@ -14,7 +15,7 @@ export function createSectionInsertion(createId: CreateId): Insertion {
 	const sectionId = createId();
 	const headingId = createId();
 	return {
-		label: 'Insert section',
+		label: m.studio_history_insert_section(),
 		nodeId: sectionId,
 		nodes: {
 			[sectionId]: { type: 'section', children: [headingId] },
@@ -35,7 +36,7 @@ function createTextBlockInsertion(label: string, nodeId: NodeId, block: TextBloc
 
 export function createTextInsertion(createId: CreateId): Insertion {
 	const block: TextBlock = { id: createId(), type: 'paragraph', content: [] };
-	return createTextBlockInsertion('Insert text', createId(), block);
+	return createTextBlockInsertion(m.studio_history_insert_text(), createId(), block);
 }
 
 export function createListInsertion(createId: CreateId): Insertion {
@@ -45,5 +46,5 @@ export function createListInsertion(createId: CreateId): Insertion {
 		ordered: false,
 		items: [{ id: createId(), content: [] }]
 	};
-	return createTextBlockInsertion('Insert list', createId(), block);
+	return createTextBlockInsertion(m.studio_history_insert_list(), createId(), block);
 }

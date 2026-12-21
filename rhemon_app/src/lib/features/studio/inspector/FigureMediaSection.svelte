@@ -1,5 +1,6 @@
 <!-- SPDX-License-Identifier: AGPL-3.0-only -->
 <script lang="ts">
+	import { m } from '#lib/paraglide/messages.js';
 	import type { DocumentNode } from '#lib/features/documents/types.ts';
 	import { describeCondition, readMedia } from '../media/media-state.ts';
 	import AttributionSummary from '../media/view/AttributionSummary.svelte';
@@ -24,15 +25,13 @@
 		media?.status === 'ready' && media.visibility === 'unpublished' && media.releasedAt === null
 	);
 	const missingText = $derived.by(() => {
-		if (entry === undefined || entry.kind === 'loading') return 'Loading image…';
-		if (entry.kind === 'removed') return 'This image was removed from Rhemon.';
-		return entry.kind === 'missing'
-			? 'This image does not exist or is not available to you.'
-			: 'The image could not be loaded.';
+		if (entry === undefined || entry.kind === 'loading') return m.studio_figure_loading();
+		if (entry.kind === 'removed') return m.studio_figure_removed();
+		return entry.kind === 'missing' ? m.studio_figure_missing() : m.studio_figure_load_failed();
 	});
 </script>
 
-<PanelSection title="Image">
+<PanelSection title={m.studio_inspector_image()}>
 	{#if media && condition && mediaId !== undefined}
 		<div class="status">
 			<MediaStatus {condition} />
@@ -40,17 +39,21 @@
 		</div>
 		<AttributionSummary attribution={media.attribution} />
 		<div class="actions">
-			<ActionButton onclick={() => session.openMedia(mediaId)}>Show details</ActionButton>
+			<ActionButton onclick={() => session.openMedia(mediaId)}>
+				{m.studio_figure_show_details()}
+			</ActionButton>
 			{#if releasable}
 				<ActionButton onclick={() => (session.mediaDialog = { kind: 'release', mediaId })}>
-					Release…
+					{m.studio_action_release()}
 				</ActionButton>
 			{/if}
 		</div>
 	{:else}
 		<p class="note">{missingText}</p>
 		<div class="actions">
-			<ActionButton onclick={() => session.openMediaLibrary()}>Choose another image</ActionButton>
+			<ActionButton onclick={() => session.openMediaLibrary()}>
+				{m.studio_figure_choose_another()}
+			</ActionButton>
 		</div>
 	{/if}
 </PanelSection>

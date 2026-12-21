@@ -1,5 +1,6 @@
 <!-- SPDX-License-Identifier: AGPL-3.0-only -->
 <script lang="ts">
+	import { m } from '#lib/paraglide/messages.js';
 	import type { StudioIcon } from './icon.ts';
 	import { tooltip } from './tooltip.ts';
 
@@ -128,7 +129,7 @@
 		autocomplete="off"
 		spellcheck="false"
 		value={displayed}
-		placeholder={mixed ? 'Mixed' : placeholder}
+		placeholder={mixed ? m.studio_color_mixed() : placeholder}
 		{disabled}
 		oninput={(event) => (draft = event.currentTarget.value)}
 		onfocus={(event) => event.currentTarget.select()}

@@ -1,5 +1,6 @@
 <!-- SPDX-License-Identifier: AGPL-3.0-only -->
 <script lang="ts">
+	import { m } from '#lib/paraglide/messages.js';
 	import MousePointer2 from '@lucide/svelte/icons/mouse-pointer-2';
 	import { getStudioSession } from '../session/studio-session.svelte.ts';
 	import AlignmentBar from './AlignmentBar.svelte';
@@ -32,8 +33,8 @@
 {:else if ids.length === 0}
 	<EmptyHint
 		icon={MousePointer2}
-		title="No selection"
-		text="Select an element to edit its position, size and appearance."
+		title={m.studio_content_none_title()}
+		text={m.studio_design_none_text()}
 	/>
 	<ArtboardSection />
 {:else}

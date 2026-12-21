@@ -1,5 +1,6 @@
 <!-- SPDX-License-Identifier: AGPL-3.0-only -->
 <script lang="ts">
+	import { m } from '#lib/paraglide/messages.js';
 	import {
 		ATTRIBUTION_LIMITS,
 		findAttributionField,
@@ -18,7 +19,7 @@
 	}
 
 	const LICENSE_OPTIONS = [
-		{ value: '', label: 'No license chosen' },
+		{ value: '', label: m.studio_attribution_no_license() },
 		...MEDIA_LICENSES.map(({ key, label }) => ({ value: key, label }))
 	];
 
@@ -69,23 +70,27 @@
 </script>
 
 <DialogField
-	label="Description"
+	label={m.studio_attribution_description()}
 	multiline
 	maxlength={ATTRIBUTION_LIMITS.description}
-	hint="Makes the image easier to find. It does not replace the alternative text."
+	hint={m.studio_attribution_description_hint()}
 	error={errors.description}
 	bind:value={() => read('description'), (value) => change('description', value)}
 	onblur={() => void save('description')}
 />
 <DialogField
-	label={requirement === 'creator' ? 'Creator (required)' : 'Creator'}
+	label={requirement === 'creator'
+		? m.studio_attribution_creator_required()
+		: m.studio_attribution_creator()}
 	maxlength={ATTRIBUTION_LIMITS.creator}
 	error={errors.creator}
 	bind:value={() => read('creator'), (value) => change('creator', value)}
 	onblur={() => void save('creator')}
 />
 <DialogField
-	label={requirement === 'sourceUrl' ? 'Source (required)' : 'Source'}
+	label={requirement === 'sourceUrl'
+		? m.studio_attribution_source_required()
+		: m.studio_attribution_source()}
 	type="url"
 	placeholder="https://"
 	maxlength={ATTRIBUTION_LIMITS.sourceUrl}
@@ -94,7 +99,7 @@
 	onblur={() => void save('sourceUrl')}
 />
 <SelectField
-	label="License"
+	label={m.studio_attribution_license()}
 	options={LICENSE_OPTIONS}
 	value={read('license')}
 	error={errors.license}

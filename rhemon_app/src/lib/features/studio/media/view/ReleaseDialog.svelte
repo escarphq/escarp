@@ -1,5 +1,6 @@
 <!-- SPDX-License-Identifier: AGPL-3.0-only -->
 <script lang="ts">
+	import { m } from '#lib/paraglide/messages.js';
 	import type { AssetId } from '#lib/features/documents/types.ts';
 	import { getStudioSession } from '../../session/studio-session.svelte.ts';
 	import ActionButton from '../../ui/ActionButton.svelte';
@@ -42,7 +43,7 @@
 	}
 </script>
 
-<Dialog bind:element={dialog} title="Release image for publication" locked={busy} {onclose}>
+<Dialog bind:element={dialog} title={m.studio_media_release_title()} locked={busy} {onclose}>
 	{#if media}
 		<div class="image">
 			<span class="preview"><MediaThumbnail src={findThumbnail(media)} /></span>
@@ -50,29 +51,30 @@
 		</div>
 		<AttributionSummary attribution={{ ...media.attribution, description: '' }} />
 		<p>
-			The image becomes public when you publish an article that uses it. From then on everyone can
-			see it and reuse it under this license, and neither the license nor the origin can be changed.
+			{m.studio_media_release_explain()}
 		</p>
-		<p class="note">Until then only you can see it, and you can withdraw the release.</p>
+		<p class="note">{m.studio_media_release_note()}</p>
 		{#if blocker}
 			<p class="notice" role="status">{blocker.message}</p>
 		{/if}
 	{:else}
-		<p class="notice" role="status">This image is not available any longer.</p>
+		<p class="notice" role="status">{m.studio_media_release_unavailable()}</p>
 	{/if}
 	{#if problem}
 		<p class="notice" role="alert">{problem}</p>
 	{/if}
 
 	{#snippet actions()}
-		<ActionButton disabled={busy} onclick={() => dialog?.close()}>Cancel</ActionButton>
+		<ActionButton disabled={busy} onclick={() => dialog?.close()}>
+			{m.studio_action_cancel()}
+		</ActionButton>
 		{#if media}
 			<ActionButton disabled={busy} primary={blocker !== undefined} onclick={editDetails}>
-				Edit details
+				{m.studio_media_release_edit_details()}
 			</ActionButton>
 			{#if !blocker}
 				<ActionButton primary disabled={busy} onclick={() => void release()}>
-					{busy ? 'Releasing…' : 'Release image'}
+					{busy ? m.studio_media_releasing() : m.studio_media_release_action()}
 				</ActionButton>
 			{/if}
 		{/if}

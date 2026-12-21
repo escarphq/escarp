@@ -1,5 +1,6 @@
 <!-- SPDX-License-Identifier: AGPL-3.0-only -->
 <script lang="ts">
+	import { m } from '#lib/paraglide/messages.js';
 	import type { MediaAttribution } from '#lib/features/media/library-api.ts';
 	import { describeLicense } from '#lib/features/media/licenses.ts';
 
@@ -10,7 +11,9 @@
 	let { attribution }: Props = $props();
 
 	const license = $derived(
-		attribution.license === null ? 'Not chosen' : describeLicense(attribution.license)
+		attribution.license === null
+			? m.studio_attribution_not_chosen()
+			: describeLicense(attribution.license)
 	);
 </script>
 
@@ -21,12 +24,14 @@
 
 <dl>
 	{#if attribution.description !== ''}
-		<dt>Description</dt>
+		<dt>{m.studio_attribution_description()}</dt>
 		<dd class="description">{attribution.description}</dd>
 	{/if}
-	<dt>Creator</dt>
-	<dd class={{ muted: attribution.creator === '' }}>{attribution.creator || 'Not stated'}</dd>
-	<dt>License</dt>
+	<dt>{m.studio_attribution_creator()}</dt>
+	<dd class={{ muted: attribution.creator === '' }}>
+		{attribution.creator || m.studio_attribution_not_stated()}
+	</dd>
+	<dt>{m.studio_attribution_license()}</dt>
 	<dd class={{ muted: attribution.license === null }}>
 		{#if attribution.licenseUrl !== null}
 			{@render externalLink(attribution.licenseUrl, license)}
@@ -34,12 +39,12 @@
 			{license}
 		{/if}
 	</dd>
-	<dt>Source</dt>
+	<dt>{m.studio_attribution_source()}</dt>
 	<dd class={{ muted: attribution.sourceUrl === null }}>
 		{#if attribution.sourceUrl !== null}
 			{@render externalLink(attribution.sourceUrl, new URL(attribution.sourceUrl).hostname)}
 		{:else}
-			Not stated
+			{m.studio_attribution_not_stated()}
 		{/if}
 	</dd>
 </dl>

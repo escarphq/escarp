@@ -1,5 +1,6 @@
 <!-- SPDX-License-Identifier: AGPL-3.0-only -->
 <script lang="ts">
+	import { m } from '#lib/paraglide/messages.js';
 	import { listFactEntries, toPlainText } from '#lib/features/documents/content.ts';
 	import type { DocumentNode } from '#lib/features/documents/types.ts';
 	import PanelSection from '../ui/PanelSection.svelte';
@@ -13,7 +14,10 @@
 	const entries = $derived(listFactEntries(node.entries));
 </script>
 
-<PanelSection title="Entries" badge={entries.length > 0 ? entries.length : undefined}>
+<PanelSection
+	title={m.studio_facts_entries()}
+	badge={entries.length > 0 ? entries.length : undefined}
+>
 	{#if entries.length > 0}
 		<dl class="facts">
 			{#each entries as entry, index (index)}
@@ -24,9 +28,9 @@
 			{/each}
 		</dl>
 	{:else}
-		<p class="note">No entries</p>
+		<p class="note">{m.studio_facts_none()}</p>
 	{/if}
-	<p class="note">Read-only, in reading order. Entry editing arrives with the text editor.</p>
+	<p class="note">{m.studio_facts_read_only()}</p>
 </PanelSection>
 
 <style>

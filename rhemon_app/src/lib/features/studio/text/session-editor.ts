@@ -1,5 +1,6 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 
+import { m } from '#lib/paraglide/messages.js';
 import { numberCitedSources } from '#lib/features/documents/citations.ts';
 import { generateUuidV7 } from '#lib/features/documents/ids.ts';
 import { listReadingOrder } from '#lib/features/documents/tree.ts';
@@ -13,9 +14,15 @@ import { TextEditor, type TextEditTarget } from './text-editor.svelte.ts';
 export const TEXT_EDITOR_CLASS = 'studio-text-editor';
 
 const TARGET_LABELS: Readonly<Record<TextEditTarget['kind'], string>> = {
-	heading: 'Heading text',
-	text: 'Text',
-	caption: 'Caption'
+	get heading() {
+		return m.studio_text_target_heading();
+	},
+	get text() {
+		return m.studio_element_text();
+	},
+	get caption() {
+		return m.studio_text_target_caption();
+	}
 };
 
 function readTarget(node: DocumentNode | undefined): TextEditTarget | undefined {

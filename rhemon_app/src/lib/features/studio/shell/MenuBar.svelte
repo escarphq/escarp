@@ -1,5 +1,6 @@
 <!-- SPDX-License-Identifier: AGPL-3.0-only -->
 <script lang="ts">
+	import { m } from '#lib/paraglide/messages.js';
 	import Eye from '@lucide/svelte/icons/eye';
 	import Monitor from '@lucide/svelte/icons/monitor';
 	import Redo2 from '@lucide/svelte/icons/redo-2';
@@ -18,7 +19,7 @@
 	import Segmented from '../ui/Segmented.svelte';
 	import AccountButton from './AccountButton.svelte';
 	import DocumentTitle from './DocumentTitle.svelte';
-	import { createMenus } from './menus.ts';
+	import { createMenus, describeRedo, describeUndo } from './menus.ts';
 	import PublishButton from './PublishButton.svelte';
 
 	const session = getStudioSession();
@@ -50,9 +51,9 @@
 	});
 
 	const BREAKPOINT_OPTIONS = [
-		{ value: 'wide', label: 'Desktop', icon: Monitor },
-		{ value: 'medium', label: 'Tablet', icon: Tablet },
-		{ value: 'compact', label: 'Mobile', icon: Smartphone }
+		{ value: 'wide', label: m.studio_breakpoint_wide(), icon: Monitor },
+		{ value: 'medium', label: m.studio_breakpoint_medium(), icon: Tablet },
+		{ value: 'compact', label: m.studio_breakpoint_compact(), icon: Smartphone }
 	] as const satisfies readonly { value: Breakpoint; label: string; icon: typeof Monitor }[];
 
 	let openMenuId = $state<string | undefined>();
@@ -126,11 +127,11 @@
 	<div class="start">
 		<div class="brand">
 			<img class="mark" src={brandMark} alt="" />
-			<span class="product">Studio</span>
+			<span class="product">{m.studio_menubar_product()}</span>
 		</div>
 
-		<nav class="menus" bind:this={menubar} aria-label="Studio">
-			<div role="menubar" aria-label="Studio menu" class="menu-row">
+		<nav class="menus" bind:this={menubar} aria-label={m.studio_menubar_product()}>
+			<div role="menubar" aria-label={m.studio_menubar_label()} class="menu-row">
 				{#each menus as menu (menu.id)}
 					<button
 						type="button"
@@ -163,18 +164,18 @@
 		<div class="history">
 			<IconButton
 				icon={Undo2}
-				label={editor.store.undoLabel ? `Undo ${editor.store.undoLabel.toLowerCase()}` : 'Undo'}
+				label={describeUndo(editor.store.undoLabel)}
 				shortcut={commands.shortcut('undo')}
 				disabled={editor.store.undoLabel === undefined}
-				reason="Nothing to undo"
+				reason={m.studio_menubar_nothing_to_undo()}
 				onclick={() => commands.run('undo')}
 			/>
 			<IconButton
 				icon={Redo2}
-				label={editor.store.redoLabel ? `Redo ${editor.store.redoLabel.toLowerCase()}` : 'Redo'}
+				label={describeRedo(editor.store.redoLabel)}
 				shortcut={commands.shortcut('redo')}
 				disabled={editor.store.redoLabel === undefined}
-				reason="Nothing to redo"
+				reason={m.studio_menubar_nothing_to_redo()}
 				onclick={() => commands.run('redo')}
 			/>
 		</div>
@@ -187,7 +188,7 @@
 	<div class="end">
 		<div class="breakpoints">
 			<Segmented
-				label="Breakpoint"
+				label={m.studio_menu_breakpoint()}
 				options={BREAKPOINT_OPTIONS}
 				value={editor.breakpoint}
 				iconOnly
@@ -199,14 +200,14 @@
 			class="preview"
 			aria-pressed={editor.readerPreview}
 			{@attach tooltip({
-				label: 'Reader preview',
+				label: m.studio_command_reader_preview(),
 				shortcut: commands.shortcut('toggle-reader-preview'),
-				detail: 'Shows the page as readers see it, without editing chrome.'
+				detail: m.studio_menubar_preview_hint()
 			})}
 			onclick={() => commands.run('toggle-reader-preview')}
 		>
 			<Eye class="studio-icon" aria-hidden="true" />
-			Preview
+			{m.studio_menubar_preview()}
 		</button>
 		<span class="divider" aria-hidden="true"></span>
 		<PublishButton />

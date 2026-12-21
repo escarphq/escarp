@@ -1,5 +1,6 @@
 <!-- SPDX-License-Identifier: AGPL-3.0-only -->
 <script lang="ts">
+	import { m } from '#lib/paraglide/messages.js';
 	import { resolveRevisionPath } from '#lib/features/articles/address.ts';
 	import { formatRevisionDate } from '#lib/features/articles/format.ts';
 	import { numberCitedSources } from '#lib/features/documents/citations.ts';
@@ -26,8 +27,8 @@
 	const session = getStudioSession();
 	const { editor, profile, publishedAddress } = session;
 
-	const MISSING_TITLE_REASON = 'This document has no title heading.';
-	const FORMATTED_TITLE_REASON = 'The title contains formatting. Edit it with the text editor.';
+	const MISSING_TITLE_REASON = m.studio_document_no_title_reason();
+	const FORMATTED_TITLE_REASON = m.studio_document_title_formatted_reason();
 
 	const document = $derived(session.document);
 	const title = $derived(session.title);
@@ -47,8 +48,8 @@
 	const checkSummary = $derived(summarizeDiagnostics(countDiagnostics(session.check(document))));
 
 	function describeSources(total: number, cited: number): string {
-		if (total === 0) return 'None';
-		return `${total}, ${cited} cited`;
+		if (total === 0) return m.studio_document_none();
+		return m.studio_document_sources_count({ total, cited });
 	}
 
 	function describeCanvas(
@@ -57,7 +58,8 @@
 		height: number | undefined
 	): string {
 		if (!layout) return LAYOUT_MODE_LABELS.flow;
-		if (mode === 'inherited') return `Scaled from ${BREAKPOINT_LABELS[layout.source]}`;
+		if (mode === 'inherited')
+			return m.studio_document_scaled_from({ label: BREAKPOINT_LABELS[layout.source] });
 		return `${layout.width} × ${height ?? layout.height}`;
 	}
 
@@ -78,10 +80,10 @@
 	);
 </script>
 
-<PanelSection title="Document">
-	<FieldRow label="Title">
+<PanelSection title={m.studio_inspector_tab_document()}>
+	<FieldRow label={m.studio_field_title()}>
 		<TextField
-			label="Title"
+			label={m.studio_field_title()}
 			value={title.text}
 			disabled={titleReason !== undefined}
 			reason={titleReason}
@@ -91,9 +93,9 @@
 	{#if publishedAddress}
 		<PublishedAddressFields address={publishedAddress} />
 	{:else if session.language !== undefined}
-		<FieldRow label="Language">
+		<FieldRow label={m.studio_publish_field_language()}>
 			<SelectField
-				label="Language"
+				label={m.studio_publish_field_language()}
 				hiddenLabel
 				options={listLanguageOptions(session.language)}
 				value={session.language}
@@ -102,7 +104,7 @@
 		</FieldRow>
 	{/if}
 	{#if translationSource}
-		<FieldRow label="Translated from">
+		<FieldRow label={m.studio_document_translated_from()}>
 			<a
 				class="original"
 				href={resolveRevisionPath(
@@ -111,25 +113,34 @@
 				)}
 				target="_blank"
 			>
-				Original version
+				{m.studio_document_original_version()}
 			</a>
 		</FieldRow>
 	{/if}
 	<PropertyList
 		properties={[
-			{ label: 'Kind', value: profile ? 'Profile page' : 'Article' },
+			{
+				label: m.studio_field_kind(),
+				value: profile ? m.studio_document_kind_profile() : m.studio_element_article()
+			},
 			...(profile
 				? []
 				: revision
 					? [
-							{ label: 'Revision', value: formatRevisionDate(revision.createdAt) },
-							{ label: 'Author', value: revision.author?.username ?? 'Unknown' }
+							{ label: m.studio_field_revision(), value: formatRevisionDate(revision.createdAt) },
+							{
+								label: m.studio_field_author(),
+								value: revision.author?.username ?? m.studio_document_unknown()
+							}
 						]
-					: [{ label: 'Revision', value: 'Not published' }]),
-			{ label: 'Schema', value: `Version ${document.schema}` },
-			{ label: 'Elements', value: String(nodeCount) },
-			{ label: 'Sources', value: describeSources(sourceCount, citedCount) },
-			{ label: 'Checks', value: checkSummary }
+					: [{ label: m.studio_field_revision(), value: m.studio_document_not_published() }]),
+			{
+				label: m.studio_field_schema(),
+				value: m.studio_document_schema_version({ version: document.schema })
+			},
+			{ label: m.studio_field_elements(), value: String(nodeCount) },
+			{ label: m.studio_field_sources(), value: describeSources(sourceCount, citedCount) },
+			{ label: m.studio_field_checks(), value: checkSummary }
 		]}
 	/>
 	{#if titleReason}
@@ -141,22 +152,18 @@
 	<ProfileSection page={profile} />
 {/if}
 
-<PanelSection
-	title="Canvas"
-	note="Tablet scales the Desktop layout. Mobile uses reading flow unless it has its own layout."
->
+<PanelSection title={m.studio_inspector_canvas()} note={m.studio_document_canvas_note()}>
 	<BreakpointList
-		label="Canvas sizes"
+		label={m.studio_document_canvas_sizes()}
 		items={canvasItems}
 		active={editor.breakpoint}
 		onselect={(breakpoint: Breakpoint) => session.setBreakpoint(breakpoint)}
 	/>
 </PanelSection>
 
-<PanelSection title="Reading order">
+<PanelSection title={m.studio_reading_order()}>
 	<p class="note">
-		The layer tree is the reading order for screen readers, search engines and the reader mode.
-		Positions and stacking never change it. Heading levels follow the section depth.
+		{m.studio_document_reading_order_note()}
 	</p>
 </PanelSection>
 

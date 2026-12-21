@@ -1,5 +1,6 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 
+import { m } from '#lib/paraglide/messages.js';
 import { listUncitedSources, numberCitedSources } from '#lib/features/documents/citations.ts';
 import { toPlainText } from '#lib/features/documents/content.ts';
 import { listReadingOrder, type DocumentTree } from '#lib/features/documents/tree.ts';
@@ -29,9 +30,6 @@ export interface SourceEntry {
 	citation: string;
 }
 
-const MISSING_ALT = 'Figure without alternative text';
-const DECORATIVE_FIGURE = 'Decorative figure';
-
 function readText(value: unknown): string | undefined {
 	if (typeof value === 'number' && Number.isFinite(value)) return String(value);
 	if (typeof value !== 'string') return undefined;
@@ -49,7 +47,8 @@ export function listFigureAssets(document: ArticleDocument, tree: DocumentTree):
 			{
 				id,
 				media: typeof node.media === 'string' ? node.media : undefined,
-				label: alt ?? (decorative ? DECORATIVE_FIGURE : MISSING_ALT),
+				label:
+					alt ?? (decorative ? m.studio_assets_decorative_figure() : m.studio_assets_missing_alt()),
 				caption: toPlainText(node.caption).trim(),
 				decorative
 			}

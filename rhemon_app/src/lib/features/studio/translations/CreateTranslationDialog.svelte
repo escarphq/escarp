@@ -1,5 +1,6 @@
 <!-- SPDX-License-Identifier: AGPL-3.0-only -->
 <script lang="ts">
+	import { m } from '#lib/paraglide/messages.js';
 	import { goto } from '$app/navigation';
 	import ChangeLanguageDialog from '../inspector/ChangeLanguageDialog.svelte';
 	import { getStudioSession } from '../session/studio-session.svelte.ts';
@@ -34,7 +35,7 @@
 		onclose={() => (settingLanguage = false)}
 	/>
 {:else}
-	<Dialog bind:element={dialog} title="Create translation" onclose={close}>
+	<Dialog bind:element={dialog} title={m.studio_command_create_translation()} onclose={close}>
 		<TranslationForm
 			{articleId}
 			hasUnsavedChanges={session.sync.unsaved}

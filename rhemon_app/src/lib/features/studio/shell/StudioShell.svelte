@@ -1,5 +1,6 @@
 <!-- SPDX-License-Identifier: AGPL-3.0-only -->
 <script lang="ts">
+	import { m } from '#lib/paraglide/messages.js';
 	import '../studio.css';
 	import PanelLeftOpen from '@lucide/svelte/icons/panel-left-open';
 	import PanelRightOpen from '@lucide/svelte/icons/panel-right-open';
@@ -101,13 +102,13 @@
 		{:else}
 			<span></span>
 		{/if}
-		<main class="workspace" aria-label="Workspace">
+		<main class="workspace" aria-label={m.studio_shell_workspace()}>
 			<StudioCanvas />
 			{#if !session.panels.leftOpen}
 				<div class="reopen start">
 					<IconButton
 						icon={PanelLeftOpen}
-						label="Show panel"
+						label={m.studio_shell_show_panel()}
 						size="sm"
 						placement="right"
 						shortcut={commands.shortcut('toggle-left-panel')}
@@ -119,7 +120,7 @@
 				<div class="reopen end">
 					<IconButton
 						icon={PanelRightOpen}
-						label="Show inspector"
+						label={m.studio_shell_show_inspector()}
 						size="sm"
 						placement="left"
 						shortcut={commands.shortcut('toggle-inspector')}

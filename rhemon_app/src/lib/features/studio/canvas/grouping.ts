@@ -1,5 +1,6 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 
+import { m } from '#lib/paraglide/messages.js';
 import {
 	BREAKPOINTS,
 	canonicalizeFrame,
@@ -125,26 +126,26 @@ export function describeGroupBlocker(
 	document: ArticleDocument,
 	ids: readonly NodeId[]
 ): string | undefined {
-	if (ids.length === 0) return 'Select the elements to group.';
+	if (ids.length === 0) return m.studio_blocker_select_elements_to_group();
 	const structure = readStructure(document);
 	if (ids.some((id) => UNGROUPABLE_TYPES.has(document.nodes[id]?.type ?? 'article'))) {
-		return 'Headings and sections cannot be grouped.';
+		return m.studio_blocker_ungroupable_types();
 	}
 	const parent = structure.parents.get(ids[0]);
 	if (parent === undefined || ids.some((id) => structure.parents.get(id) !== parent)) {
-		return 'Select elements that share the same parent.';
+		return m.studio_blocker_same_parent();
 	}
 	const containerId = structure.containers.get(ids[0]);
-	if (containerId === undefined) return 'Select elements that share the same parent.';
+	if (containerId === undefined) return m.studio_blocker_same_parent();
 	const layouts = listOwnFreeLayouts(structure, containerId);
 	const freeBreakpoints = new Set<string>(layouts.map((layout) => layout.source));
 	for (const id of ids) {
 		const frames = readFrames(structure, id) ?? {};
 		if (Object.keys(frames).some((key) => !freeBreakpoints.has(key))) {
-			return 'Some elements are placed by a layout Studio cannot edit yet.';
+			return m.studio_blocker_unsupported_layout();
 		}
 		if (layouts.some((layout) => !resolveFrame(frames, layout))) {
-			return 'Some elements have no position on every canvas.';
+			return m.studio_blocker_missing_frames();
 		}
 	}
 	return undefined;
@@ -204,11 +205,11 @@ export function describeUngroupBlocker(
 	ids: readonly NodeId[]
 ): string | undefined {
 	const groups = ids.filter((id) => document.nodes[id]?.type === 'group');
-	if (groups.length === 0) return 'Select a group to ungroup.';
+	if (groups.length === 0) return m.studio_blocker_select_group_to_ungroup();
 	for (const id of groups) {
 		const group = document.nodes[id] as GroupNode;
 		if (!hasOnlyGroupFields(group) || hasUnknownLayouts(group)) {
-			return 'This group has settings Studio cannot preserve.';
+			return m.studio_blocker_group_unpreservable();
 		}
 	}
 	return undefined;
@@ -324,7 +325,10 @@ export function ungroupNodes(document: ArticleDocument, ids: readonly NodeId[]):
 		if (current.nodes[id]?.type !== 'group') continue;
 		const step = ungroupNode(current, id);
 		operations.push(...step);
-		current = applyTransaction(current, { label: 'Ungroup', operations: step }).document;
+		current = applyTransaction(current, {
+			label: m.studio_command_ungroup(),
+			operations: step
+		}).document;
 	}
 	return operations;
 }
@@ -367,7 +371,7 @@ export function describeLayoutModeBlocker(
 	mode: GroupLayoutMode
 ): string | undefined {
 	if (mode === 'flow' && breakpoint === 'medium' && readLayouts(group)?.wide) {
-		return 'Medium uses the wide layout unless it has its own.';
+		return m.studio_blocker_medium_uses_wide();
 	}
 	return undefined;
 }
@@ -485,7 +489,10 @@ export function groupNodesWithAutoLayout(
 	direction: AutoDirection
 ): Operation[] {
 	const grouping = groupNodes(document, ids, groupId);
-	const grouped = applyTransaction(document, { label: 'Group', operations: grouping }).document;
+	const grouped = applyTransaction(document, {
+		label: m.studio_history_group(),
+		operations: grouping
+	}).document;
 	const group = grouped.nodes[groupId] as GroupNode | undefined;
 	const breakpoints = Object.keys(readLayouts(group) ?? {}) as Breakpoint[];
 	let current = grouped;
@@ -494,7 +501,10 @@ export function groupNodesWithAutoLayout(
 			size: undefined,
 			childBoxes: new Map()
 		});
-		current = applyTransaction(current, { label: 'Auto layout', operations: step }).document;
+		current = applyTransaction(current, {
+			label: m.studio_more_tool_auto_layout(),
+			operations: step
+		}).document;
 		return step;
 	});
 	return [...grouping, ...layoutOperations];

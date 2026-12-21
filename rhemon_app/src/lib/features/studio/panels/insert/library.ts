@@ -24,6 +24,7 @@ import Video from '@lucide/svelte/icons/video';
 import type { ShapeKind } from '#lib/features/documents/types.ts';
 import type { Insertion } from '../../canvas/placement.ts';
 import type { StudioIcon } from '../../ui/icon.ts';
+import { m } from '#lib/paraglide/messages.js';
 import {
 	createListInsertion,
 	createSectionInsertion,
@@ -54,45 +55,54 @@ export interface LibraryGroup {
 	items: readonly LibraryItem[];
 }
 
-const LATER_SCHEMA = 'arrive with a later document schema.';
-const VIDEO_REASON = 'Rhemon cannot store video yet.';
-const AUDIO_REASON = 'Rhemon cannot store audio yet.';
-const GROUP_REASON = 'Select elements on the canvas and group them.';
-const COLUMNS_REASON = 'Select elements on the canvas and add an auto layout.';
-const CONTAINER_REASON = `Backgrounds and padding for groups ${LATER_SCHEMA}`;
-const FACTS_REASON = 'Key facts need their own editor, which is not available yet.';
-const COMPONENTS_REASON = 'Components arrive with the component library.';
-const WIDGETS_REASON = 'Widgets run in a sandbox that is not available yet.';
-
-function unavailable(reason: string): LibraryAction {
-	return { kind: 'unavailable', reason };
+function unavailable(describeReason: () => string): LibraryAction {
+	return {
+		kind: 'unavailable',
+		get reason() {
+			return describeReason();
+		}
+	};
 }
 
 export const LIBRARY: readonly LibraryGroup[] = [
 	{
-		label: 'Basic',
+		get label() {
+			return m.studio_library_group_basic();
+		},
 		display: 'compact',
 		items: [
 			{
 				id: 'heading',
-				label: 'Heading',
-				description: 'Starts a new section with its heading.',
+				get label() {
+					return m.studio_library_heading_label();
+				},
+				get description() {
+					return m.studio_library_heading_description();
+				},
 				icon: Heading1,
 				keywords: ['section', 'title'],
 				action: { kind: 'content', create: createSectionInsertion }
 			},
 			{
 				id: 'text',
-				label: 'Text',
-				description: 'An empty paragraph block.',
+				get label() {
+					return m.studio_library_text_label();
+				},
+				get description() {
+					return m.studio_library_text_description();
+				},
 				icon: Pilcrow,
 				keywords: ['paragraph'],
 				action: { kind: 'content', create: createTextInsertion, startsEditing: true }
 			},
 			{
 				id: 'list',
-				label: 'List',
-				description: 'A bulleted list block.',
+				get label() {
+					return m.studio_library_list_label();
+				},
+				get description() {
+					return m.studio_library_list_description();
+				},
 				icon: List,
 				keywords: ['bullet'],
 				action: { kind: 'content', create: createListInsertion, startsEditing: true }
@@ -100,170 +110,252 @@ export const LIBRARY: readonly LibraryGroup[] = [
 		]
 	},
 	{
-		label: 'Shapes',
+		get label() {
+			return m.studio_library_group_shapes();
+		},
 		display: 'compact',
 		items: [
 			{
 				id: 'rectangle',
-				label: 'Rectangle',
-				description: 'A decorative rectangle outside the reading order.',
+				get label() {
+					return m.studio_library_rectangle_label();
+				},
+				get description() {
+					return m.studio_library_rectangle_description();
+				},
 				icon: Square,
 				keywords: ['shape', 'box'],
 				action: { kind: 'shape', shape: 'rectangle' }
 			},
 			{
 				id: 'ellipse',
-				label: 'Ellipse',
-				description: 'A decorative ellipse outside the reading order.',
+				get label() {
+					return m.studio_library_ellipse_label();
+				},
+				get description() {
+					return m.studio_library_ellipse_description();
+				},
 				icon: Circle,
 				keywords: ['shape', 'circle'],
 				action: { kind: 'shape', shape: 'ellipse' }
 			},
 			{
 				id: 'line',
-				label: 'Line',
-				description: 'A decorative line.',
+				get label() {
+					return m.studio_library_line_label();
+				},
+				get description() {
+					return m.studio_library_line_description();
+				},
 				icon: Minus,
 				keywords: ['shape', 'divider'],
-				action: unavailable(`Lines ${LATER_SCHEMA}`)
+				action: unavailable(m.studio_library_line_reason)
 			}
 		]
 	},
 	{
-		label: 'Media',
+		get label() {
+			return m.studio_library_group_media();
+		},
 		display: 'preview',
 		items: [
 			{
 				id: 'image',
-				label: 'Image',
-				description: 'Choose an image from your media or upload one.',
+				get label() {
+					return m.studio_library_image_label();
+				},
+				get description() {
+					return m.studio_library_image_description();
+				},
 				icon: ImageIcon,
 				keywords: ['figure', 'photo', 'upload'],
 				action: { kind: 'media' }
 			},
 			{
 				id: 'video',
-				label: 'Video',
-				description: 'An embedded video.',
+				get label() {
+					return m.studio_library_video_label();
+				},
+				get description() {
+					return m.studio_library_video_description();
+				},
 				icon: Video,
-				action: unavailable(VIDEO_REASON)
+				action: unavailable(m.studio_library_video_reason)
 			},
 			{
 				id: 'audio',
-				label: 'Audio',
-				description: 'An embedded audio recording.',
+				get label() {
+					return m.studio_library_audio_label();
+				},
+				get description() {
+					return m.studio_library_audio_description();
+				},
 				icon: AudioLines,
 				keywords: ['sound'],
-				action: unavailable(AUDIO_REASON)
+				action: unavailable(m.studio_library_audio_reason)
 			}
 		]
 	},
 	{
-		label: 'Data',
+		get label() {
+			return m.studio_library_group_data();
+		},
 		display: 'preview',
 		items: [
 			{
 				id: 'facts',
-				label: 'Facts box',
-				description: 'Labelled key facts about the subject.',
+				get label() {
+					return m.studio_library_facts_label();
+				},
+				get description() {
+					return m.studio_library_facts_description();
+				},
 				icon: ClipboardList,
 				keywords: ['infobox', 'key facts'],
-				action: unavailable(FACTS_REASON)
+				action: unavailable(m.studio_library_facts_reason)
 			},
 			{
 				id: 'table',
-				label: 'Table',
-				description: 'Rows and columns of data.',
+				get label() {
+					return m.studio_library_table_label();
+				},
+				get description() {
+					return m.studio_library_table_description();
+				},
 				icon: Table,
-				action: unavailable(`Tables ${LATER_SCHEMA}`)
+				action: unavailable(m.studio_library_table_reason)
 			},
 			{
 				id: 'chart',
-				label: 'Chart',
-				description: 'A chart bound to a dataset.',
+				get label() {
+					return m.studio_library_chart_label();
+				},
+				get description() {
+					return m.studio_library_chart_description();
+				},
 				icon: ChartColumn,
 				keywords: ['graph'],
-				action: unavailable(`Charts ${LATER_SCHEMA}`)
+				action: unavailable(m.studio_library_chart_reason)
 			},
 			{
 				id: 'map',
-				label: 'Map',
-				description: 'A map with places and regions.',
+				get label() {
+					return m.studio_library_map_label();
+				},
+				get description() {
+					return m.studio_library_map_description();
+				},
 				icon: MapIcon,
-				action: unavailable(`Maps ${LATER_SCHEMA}`)
+				action: unavailable(m.studio_library_map_reason)
 			},
 			{
 				id: 'timeline',
-				label: 'Timeline',
-				description: 'Events in chronological order.',
+				get label() {
+					return m.studio_library_timeline_label();
+				},
+				get description() {
+					return m.studio_library_timeline_description();
+				},
 				icon: CalendarRange,
 				keywords: ['history', 'dates'],
-				action: unavailable(`Timelines ${LATER_SCHEMA}`)
+				action: unavailable(m.studio_library_timeline_reason)
 			},
 			{
 				id: 'formula',
-				label: 'Formula',
-				description: 'A mathematical formula.',
+				get label() {
+					return m.studio_library_formula_label();
+				},
+				get description() {
+					return m.studio_library_formula_description();
+				},
 				icon: Sigma,
 				keywords: ['math', 'equation'],
-				action: unavailable(`Formulas ${LATER_SCHEMA}`)
+				action: unavailable(m.studio_library_formula_reason)
 			},
 			{
 				id: 'code',
-				label: 'Code',
-				description: 'A code block with syntax highlighting.',
+				get label() {
+					return m.studio_library_code_label();
+				},
+				get description() {
+					return m.studio_library_code_description();
+				},
 				icon: Code,
-				action: unavailable(`Code blocks ${LATER_SCHEMA}`)
+				action: unavailable(m.studio_library_code_reason)
 			}
 		]
 	},
 	{
-		label: 'Layout',
+		get label() {
+			return m.studio_library_group_layout();
+		},
 		display: 'preview',
 		items: [
 			{
 				id: 'group',
-				label: 'Group',
-				description: 'Groups elements so they move together.',
+				get label() {
+					return m.studio_library_group_label();
+				},
+				get description() {
+					return m.studio_library_group_description();
+				},
 				icon: Group,
-				action: unavailable(GROUP_REASON)
+				action: unavailable(m.studio_library_group_reason)
 			},
 			{
 				id: 'columns',
-				label: 'Columns',
-				description: 'Arranges elements side by side.',
+				get label() {
+					return m.studio_library_columns_label();
+				},
+				get description() {
+					return m.studio_library_columns_description();
+				},
 				icon: Columns2,
 				keywords: ['auto layout', 'grid'],
-				action: unavailable(COLUMNS_REASON)
+				action: unavailable(m.studio_library_columns_reason)
 			},
 			{
 				id: 'container',
-				label: 'Container',
-				description: 'A box with its own background and padding.',
+				get label() {
+					return m.studio_library_container_label();
+				},
+				get description() {
+					return m.studio_library_container_description();
+				},
 				icon: Box,
 				keywords: ['frame'],
-				action: unavailable(CONTAINER_REASON)
+				action: unavailable(m.studio_library_container_reason)
 			}
 		]
 	},
 	{
-		label: 'Library',
+		get label() {
+			return m.studio_library_group_library();
+		},
 		display: 'preview',
 		items: [
 			{
 				id: 'components',
-				label: 'Components',
-				description: 'Reusable designs shared between articles.',
+				get label() {
+					return m.studio_library_components_label();
+				},
+				get description() {
+					return m.studio_library_components_description();
+				},
 				icon: Component,
-				action: unavailable(COMPONENTS_REASON)
+				action: unavailable(m.studio_library_components_reason)
 			},
 			{
 				id: 'widgets',
-				label: 'Widgets',
-				description: 'Interactive community widgets.',
+				get label() {
+					return m.studio_library_widgets_label();
+				},
+				get description() {
+					return m.studio_library_widgets_description();
+				},
 				icon: Puzzle,
 				keywords: ['interactive', 'embed'],
-				action: unavailable(WIDGETS_REASON)
+				action: unavailable(m.studio_library_widgets_reason)
 			}
 		]
 	}

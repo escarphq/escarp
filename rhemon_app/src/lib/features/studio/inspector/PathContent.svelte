@@ -1,5 +1,6 @@
 <!-- SPDX-License-Identifier: AGPL-3.0-only -->
 <script lang="ts">
+	import { m } from '#lib/paraglide/messages.js';
 	import type { DocumentNode, NodeId } from '#lib/features/documents/types.ts';
 	import { setPathAlt } from '../drawing/path-actions.ts';
 	import { getStudioSession } from '../session/studio-session.svelte.ts';
@@ -21,17 +22,15 @@
 </script>
 
 <PanelSection
-	title="Accessibility"
-	note={alt === ''
-		? 'Decorative. Screen readers and the reading flow skip this drawing until it has a description.'
-		: 'Described. The drawing is part of the reading order.'}
+	title={m.studio_inspector_accessibility()}
+	note={alt === '' ? m.studio_path_note_decorative() : m.studio_path_note_described()}
 >
 	<TextField
-		label="Alternative text"
+		label={m.studio_inspector_alt_text()}
 		value={alt}
 		multiline
 		maxlength={ALT_MAX_LENGTH}
-		placeholder="Describe what the drawing shows"
+		placeholder={m.studio_path_placeholder()}
 		oncommit={(value: string) => setPathAlt(editor, id, value.trim())}
 	/>
 </PanelSection>

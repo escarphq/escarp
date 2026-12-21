@@ -1,5 +1,6 @@
 <!-- SPDX-License-Identifier: AGPL-3.0-only -->
 <script lang="ts">
+	import { m } from '#lib/paraglide/messages.js';
 	import Search from '@lucide/svelte/icons/search';
 	import X from '@lucide/svelte/icons/x';
 
@@ -44,7 +45,7 @@
 		onkeydown={handleKeydown}
 	/>
 	{#if value !== ''}
-		<button type="button" class="clear" aria-label="Clear search" onclick={clear}>
+		<button type="button" class="clear" aria-label={m.studio_search_clear()} onclick={clear}>
 			<X class="studio-icon" aria-hidden="true" />
 		</button>
 	{/if}

@@ -1,5 +1,6 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 
+import { m } from '#lib/paraglide/messages.js';
 import type { ArticleDocument, AssetId, NodeId } from '#lib/features/documents/types.ts';
 import { describeFailedProcessing, isInProgress, type MediaEntry } from './media-state.ts';
 
@@ -14,7 +15,7 @@ function describeBlocker(
 	entry: MediaEntry | undefined
 ): Pick<PublishBlocker, 'message' | 'releasable'> | undefined {
 	if (entry?.kind === 'missing') {
-		return { message: 'An image does not exist or is not available to you.', releasable: false };
+		return { message: m.studio_publish_blocker_media_missing(), releasable: false };
 	}
 	if (entry?.kind !== 'available' || entry.media.visibility === 'public') return undefined;
 	const { media } = entry;
@@ -22,10 +23,10 @@ function describeBlocker(
 		return { message: describeFailedProcessing(media), releasable: false };
 	}
 	if (isInProgress(media)) {
-		return { message: 'An image is still being processed.', releasable: false };
+		return { message: m.studio_document_problem_media_not_ready(), releasable: false };
 	}
 	if (media.releasedAt !== null) return undefined;
-	return { message: 'An image is private and has not been released yet.', releasable: true };
+	return { message: m.studio_publish_blocker_media_private(), releasable: true };
 }
 
 export function listPublishBlockers(

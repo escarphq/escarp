@@ -1,5 +1,6 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 
+import { m } from '#lib/paraglide/messages.js';
 import type { Breakpoint, NodeId } from '#lib/features/documents/types.ts';
 import { zoomToNodes } from '../canvas/view/framing.ts';
 import type { Command } from '../core/commands.ts';
@@ -14,16 +15,16 @@ import type {
 import { BREAKPOINT_LABELS } from './studio-session.svelte.ts';
 import { TOOLS } from './tools.ts';
 
-const PANEL_TABS: readonly { tab: LeftPanelTab; label: string; key: string }[] = [
-	{ tab: 'layers', label: 'Show layers', key: '1' },
-	{ tab: 'insert', label: 'Show insert library', key: '2' },
-	{ tab: 'assets', label: 'Show assets', key: '3' }
+const PANEL_TABS: readonly { tab: LeftPanelTab; label: () => string; key: string }[] = [
+	{ tab: 'layers', label: m.studio_command_show_layers, key: '1' },
+	{ tab: 'insert', label: m.studio_command_show_insert_library, key: '2' },
+	{ tab: 'assets', label: m.studio_command_show_assets, key: '3' }
 ];
 
-const THEMES: readonly { theme: StudioThemePreference; label: string }[] = [
-	{ theme: 'system', label: 'Match system' },
-	{ theme: 'dark', label: 'Dark' },
-	{ theme: 'light', label: 'Light' }
+const THEMES: readonly { theme: StudioThemePreference; label: () => string }[] = [
+	{ theme: 'system', label: m.studio_theme_system },
+	{ theme: 'dark', label: m.studio_theme_dark },
+	{ theme: 'light', label: m.studio_theme_light }
 ];
 
 const BREAKPOINT_ORDER: readonly Breakpoint[] = ['wide', 'medium', 'compact'];
@@ -44,7 +45,7 @@ function createPanelCommands(session: StudioSession): Command[] {
 	return [
 		...PANEL_TABS.map(({ tab, label, key }) => ({
 			id: `panel-${tab}`,
-			label,
+			label: label(),
 			shortcuts: [{ key, alt: true }],
 			isAvailable: () => true,
 			isActive: () => session.panels.leftOpen && session.panels.leftTab === tab,
@@ -55,7 +56,7 @@ function createPanelCommands(session: StudioSession): Command[] {
 		})),
 		{
 			id: 'toggle-left-panel',
-			label: 'Left panel',
+			label: m.studio_command_left_panel(),
 			shortcuts: [{ key: '[', code: 'BracketLeft', alt: true }],
 			isAvailable: () => true,
 			isActive: () => session.panels.leftOpen,
@@ -63,7 +64,7 @@ function createPanelCommands(session: StudioSession): Command[] {
 		},
 		{
 			id: 'toggle-inspector',
-			label: 'Inspector',
+			label: m.studio_command_inspector(),
 			shortcuts: [{ key: ']', code: 'BracketRight', alt: true }],
 			isAvailable: () => true,
 			isActive: () => session.panels.inspectorOpen,
@@ -71,7 +72,7 @@ function createPanelCommands(session: StudioSession): Command[] {
 		},
 		{
 			id: 'toggle-panels',
-			label: 'Show panels',
+			label: m.studio_command_show_panels(),
 			shortcuts: [{ key: '\\', code: 'Backslash', mod: true }],
 			isAvailable: () => true,
 			isActive: () => session.panels.leftOpen || session.panels.inspectorOpen,
@@ -89,22 +90,22 @@ function createViewCommands(session: StudioSession): Command[] {
 	return [
 		{
 			id: 'zoom-actual-size',
-			label: 'Zoom to 100%',
+			label: m.studio_command_zoom_actual_size(),
 			shortcuts: [{ key: '0', code: 'Digit0', shift: true }],
 			isAvailable: () => true,
 			run: () => viewport.zoomAt(viewport.center(), 1)
 		},
 		{
 			id: 'zoom-to-selection',
-			label: 'Zoom to selection',
+			label: m.studio_command_zoom_to_selection(),
 			shortcuts: [{ key: '2', code: 'Digit2', shift: true }],
 			isAvailable: () => session.editor.selectedIds.length > 0,
-			unavailableReason: () => 'Select an element first.',
+			unavailableReason: () => m.studio_command_zoom_to_selection_reason(),
 			run: () => zoomToNodes(session.editor, session.editor.selectedIds)
 		},
 		{
 			id: 'toggle-rulers',
-			label: 'Rulers',
+			label: m.studio_command_rulers(),
 			shortcuts: [{ key: 'r', shift: true }],
 			isAvailable: () => true,
 			isActive: () => session.view.rulers,
@@ -112,7 +113,7 @@ function createViewCommands(session: StudioSession): Command[] {
 		},
 		{
 			id: 'toggle-dot-grid',
-			label: 'Dot grid',
+			label: m.studio_command_dot_grid(),
 			shortcuts: [{ key: "'", code: 'Quote', mod: true }],
 			isAvailable: () => true,
 			isActive: () => session.view.dotGrid,
@@ -120,9 +121,9 @@ function createViewCommands(session: StudioSession): Command[] {
 		},
 		{
 			id: 'clear-guides',
-			label: 'Clear guides',
+			label: m.studio_command_clear_guides(),
 			isAvailable: () => session.guides.length > 0,
-			unavailableReason: () => 'Drag from a ruler to add a guide.',
+			unavailableReason: () => m.studio_command_clear_guides_reason(),
 			run: () => (session.guides = [])
 		},
 		...BREAKPOINT_ORDER.map((breakpoint) => ({
@@ -134,21 +135,21 @@ function createViewCommands(session: StudioSession): Command[] {
 		})),
 		...THEMES.map(({ theme, label }) => ({
 			id: `theme-${theme}`,
-			label,
+			label: label(),
 			isAvailable: () => true,
 			isActive: () => session.themePreference === theme,
 			run: () => session.setTheme(theme)
 		})),
 		{
 			id: 'toggle-single-key-shortcuts',
-			label: 'Single-key shortcuts',
+			label: m.studio_command_single_key_shortcuts(),
 			isAvailable: () => true,
 			isActive: () => session.singleKeyShortcuts,
 			run: () => session.setSingleKeyShortcuts(!session.singleKeyShortcuts)
 		},
 		{
 			id: 'toggle-artboard-theme',
-			label: 'Dark artboard',
+			label: m.studio_command_dark_artboard(),
 			isAvailable: () => true,
 			isActive: () => session.view.artboardTheme === 'dark',
 			run: () =>
@@ -165,23 +166,25 @@ function findEditableText(session: StudioSession): NodeId | undefined {
 }
 
 function describePublishBlocker(sync: DraftSync): string {
-	return sync.pause ? describePause(sync.pause).detail : 'There are no changes to publish.';
+	return sync.pause
+		? describePause(sync.pause).detail
+		: m.studio_command_publish_reason_no_changes();
 }
 
 function createDocumentCommands(session: StudioSession): Command[] {
 	return [
 		{
 			id: 'insert-image',
-			label: 'Insert image',
+			label: m.studio_command_insert_image(),
 			isAvailable: () => true,
 			run: () => session.openMediaLibrary()
 		},
 		{
 			id: 'edit-text',
-			label: 'Edit text',
+			label: m.studio_command_edit_text(),
 			shortcuts: [{ key: 'enter' }],
 			isAvailable: () => findEditableText(session) !== undefined,
-			unavailableReason: () => 'Select one heading, text or image.',
+			unavailableReason: () => m.studio_command_edit_text_reason(),
 			run: () => {
 				const id = findEditableText(session);
 				if (id !== undefined) session.startTextEdit(id);
@@ -189,18 +192,18 @@ function createDocumentCommands(session: StudioSession): Command[] {
 		},
 		{
 			id: 'open-article',
-			label: 'Open article',
+			label: m.studio_command_open_article(),
 			shortcuts: [{ key: 'o', mod: true }],
 			isAvailable: () => true,
 			run: () => (session.openArticleOpen = true)
 		},
 		{
 			id: 'save',
-			label: 'Save draft',
+			label: m.studio_command_save_draft(),
 			shortcuts: [{ key: 's', mod: true }],
 			whileTyping: true,
 			isAvailable: () => session.sync.unsaved,
-			unavailableReason: () => 'There are no unsaved changes.',
+			unavailableReason: () => m.studio_command_save_draft_reason(),
 			run: () => {
 				if (session.sync.pause) session.draftDecisionOpen = true;
 				else void session.sync.flush();
@@ -208,7 +211,7 @@ function createDocumentCommands(session: StudioSession): Command[] {
 		},
 		{
 			id: 'publish',
-			label: 'Publish',
+			label: m.studio_command_publish(),
 			isAvailable: () => session.sync.publishable,
 			unavailableReason: () => describePublishBlocker(session.sync),
 			run: () => {
@@ -218,9 +221,9 @@ function createDocumentCommands(session: StudioSession): Command[] {
 		},
 		{
 			id: 'create-translation',
-			label: 'Create translation',
+			label: m.studio_command_create_translation(),
 			isAvailable: () => session.articleId !== undefined,
-			unavailableReason: () => 'Publish the article first.',
+			unavailableReason: () => m.studio_command_create_translation_reason(),
 			run: () => {
 				session.finishTextEdit();
 				session.translationOpen = true;
@@ -228,13 +231,13 @@ function createDocumentCommands(session: StudioSession): Command[] {
 		},
 		{
 			id: 'download-document',
-			label: 'Download document JSON',
+			label: m.studio_command_download_document(),
 			isAvailable: () => true,
 			run: () => downloadDocument(session.readCurrentDocument(), session.fileName)
 		},
 		{
 			id: 'show-shortcuts',
-			label: 'Keyboard shortcuts',
+			label: m.studio_command_keyboard_shortcuts(),
 			shortcuts: [{ key: '?', code: 'Slash', shift: true }],
 			isAvailable: () => true,
 			run: () => (session.shortcutsOpen = true)

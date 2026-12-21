@@ -1,5 +1,6 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 
+import { m } from '#lib/paraglide/messages.js';
 import { generateUuidV7 } from '#lib/features/documents/ids.ts';
 import {
 	deleteNode,
@@ -104,8 +105,6 @@ const FREEHAND_TOLERANCE = 1.5;
 const ANGLE_STEP = Math.PI / 4;
 const NUDGE_STEP = 1;
 const NUDGE_LARGE_STEP = 10;
-const PATH_LIMIT_NOTICE = `A drawing can have at most ${MAX_PATH_POINTS} points. Start a new one.`;
-const DOCUMENT_LIMIT_NOTICE = 'This document has reached the limit for drawing points.';
 
 const NUDGES: Readonly<Record<string, Point>> = {
 	ArrowLeft: { x: -1, y: 0 },
@@ -292,7 +291,9 @@ export class Drawing implements PointerTool {
 				return;
 			case 'handle':
 				if (gesture.result) {
-					store.commit(this.#pointsTransaction('Adjust curve', gesture.path, gesture.result));
+					store.commit(
+						this.#pointsTransaction(m.studio_history_adjust_curve(), gesture.path, gesture.result)
+					);
 				}
 		}
 	}
@@ -360,7 +361,7 @@ export class Drawing implements PointerTool {
 		const points = smooth
 			? smoothPathPoint(path.points, path.closed, index)
 			: sharpenPathPoint(path.points, index);
-		const label = smooth ? 'Smooth point' : 'Sharpen point';
+		const label = smooth ? m.studio_history_smooth_point() : m.studio_history_sharpen_point();
 		this.#editor.store.commit(this.#pointsTransaction(label, path, points));
 	}
 
@@ -372,11 +373,17 @@ export class Drawing implements PointerTool {
 		this.#selectedPoint = undefined;
 		if (path.points.length <= MIN_PATH_POINTS) {
 			this.finishEdit();
-			store.commit({ label: 'Delete', operations: [deleteNode(path.id)] });
+			store.commit({ label: m.studio_command_delete(), operations: [deleteNode(path.id)] });
 			selection.clear();
 			return;
 		}
-		store.commit(this.#pointsTransaction('Remove point', path, path.points.toSpliced(index, 1)));
+		store.commit(
+			this.#pointsTransaction(
+				m.studio_history_remove_point(),
+				path,
+				path.points.toSpliced(index, 1)
+			)
+		);
 	}
 
 	#readPath(id: NodeId | undefined): ActivePath | undefined {
@@ -432,8 +439,9 @@ export class Drawing implements PointerTool {
 	#refusePoints(path: ActivePath | undefined): boolean {
 		const added = path ? 1 : MIN_PATH_POINTS;
 		const total = countPathPoints(this.#editor.store.committedDocument) + added;
-		if (path && path.points.length >= MAX_PATH_POINTS) this.notice = PATH_LIMIT_NOTICE;
-		else if (total > MAX_DOCUMENT_PATH_POINTS) this.notice = DOCUMENT_LIMIT_NOTICE;
+		if (path && path.points.length >= MAX_PATH_POINTS)
+			this.notice = m.studio_drawing_path_limit({ limit: MAX_PATH_POINTS });
+		else if (total > MAX_DOCUMENT_PATH_POINTS) this.notice = m.studio_blocker_point_limit();
 		return this.notice !== undefined;
 	}
 
@@ -451,10 +459,10 @@ export class Drawing implements PointerTool {
 		this.stroke = [];
 		const total = countPathPoints(editor.store.committedDocument) + points.length;
 		if (total > MAX_DOCUMENT_PATH_POINTS) {
-			this.notice = DOCUMENT_LIMIT_NOTICE;
+			this.notice = m.studio_blocker_point_limit();
 			return;
 		}
-		editor.store.commit(this.#insertTransaction('Draw', generateUuidV7(), points));
+		editor.store.commit(this.#insertTransaction(m.studio_history_draw(), generateUuidV7(), points));
 	}
 
 	#pressPen(sample: PointerSample) {
@@ -512,7 +520,7 @@ export class Drawing implements PointerTool {
 			this.#selectPoint(index, path.points);
 			this.#gesture = {
 				kind: 'point',
-				label: 'Move point',
+				label: m.studio_history_move_point(),
 				path,
 				points: path.points,
 				index,
@@ -530,10 +538,11 @@ export class Drawing implements PointerTool {
 		if (this.#refusePoints(path)) return true;
 		const points = insertPathPoint(path.points, location);
 		const inserted = location.segment + 1;
-		if (!editor.store.preview(this.#pointsTransaction('Add point', path, points))) return true;
+		if (!editor.store.preview(this.#pointsTransaction(m.studio_history_add_point(), path, points)))
+			return true;
 		this.#gesture = {
 			kind: 'point',
-			label: 'Add point',
+			label: m.studio_history_add_point(),
 			path,
 			points,
 			index: inserted,
@@ -579,7 +588,8 @@ export class Drawing implements PointerTool {
 		const pointer = editor.toDesign(sample.screen);
 		const anchor = gesture.path.points;
 		if (!gesture.changed && this.#isNear(gesture.origin, pointer, DRAG_THRESHOLD)) return;
-		const base = gesture.label === 'Add point' ? gesture.origin : anchor[gesture.index];
+		const base =
+			gesture.label === m.studio_history_add_point() ? gesture.origin : anchor[gesture.index];
 		const offset = { x: pointer.x - gesture.origin.x, y: pointer.y - gesture.origin.y };
 		const constrained = sample.shiftKey ? constrainToAxis(offset) : offset;
 		const points = movePathPoint(gesture.points, gesture.index, {
@@ -602,7 +612,7 @@ export class Drawing implements PointerTool {
 			this.#editor.toDesign(sample.screen),
 			keepSmooth
 		);
-		const transaction = this.#pointsTransaction('Adjust curve', path, result);
+		const transaction = this.#pointsTransaction(m.studio_history_adjust_curve(), path, result);
 		if (this.#editor.store.preview(transaction)) gesture.result = result;
 	}
 
@@ -637,14 +647,20 @@ export class Drawing implements PointerTool {
 
 	#appendTransaction({ id, path, position, handle }: AppendGesture): Transaction {
 		const point = withSymmetricHandles(position, handle);
-		if (path) return this.#pointsTransaction('Add point', path, [...path.points, point]);
-		return this.#insertTransaction('Draw path', id, [this.#start!, point]);
+		if (path)
+			return this.#pointsTransaction(m.studio_history_add_point(), path, [...path.points, point]);
+		return this.#insertTransaction(m.studio_history_draw_path(), id, [this.#start!, point]);
 	}
 
 	#closeTransaction({ path, handle }: CloseGesture): Transaction {
 		const [first, ...rest] = path.points;
 		const start = handle ? { ...first, in: { x: -handle.x, y: -handle.y } } : first;
-		const transaction = this.#pointsTransaction('Close path', path, [start, ...rest], true);
+		const transaction = this.#pointsTransaction(
+			m.studio_history_close_path(),
+			path,
+			[start, ...rest],
+			true
+		);
 		const { fill } = this.style;
 		if (fill === undefined) return transaction;
 		return {
@@ -692,9 +708,12 @@ export class Drawing implements PointerTool {
 			x: point.x + direction.x * step,
 			y: point.y + direction.y * step
 		});
-		this.#editor.store.commit(this.#pointsTransaction('Move point', path, points), {
-			coalesceKey: `path-point-${path.id}-${index}`
-		});
+		this.#editor.store.commit(
+			this.#pointsTransaction(m.studio_history_move_point(), path, points),
+			{
+				coalesceKey: `path-point-${path.id}-${index}`
+			}
+		);
 		return true;
 	}
 }

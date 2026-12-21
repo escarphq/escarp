@@ -1,5 +1,6 @@
 <!-- SPDX-License-Identifier: AGPL-3.0-only -->
 <script lang="ts">
+	import { m } from '#lib/paraglide/messages.js';
 	import { formatRevisionTimestamp } from '#lib/features/articles/format.ts';
 	import type {
 		ProfileDocumentChange,
@@ -18,8 +19,8 @@
 	}
 
 	const VISIBILITY_LABELS: Readonly<Record<ProfileDocumentVisibility, string>> = {
-		public: 'Everyone',
-		private: 'Only you'
+		public: m.studio_profile_visible_everyone(),
+		private: m.studio_profile_visible_only_you()
 	};
 
 	let { page }: Props = $props();
@@ -45,12 +46,18 @@
 	}
 </script>
 
-<PanelSection title="Published page">
+<PanelSection title={m.studio_profile_published_page()}>
 	{#if published}
 		<PropertyList
 			properties={[
-				{ label: 'Published', value: formatRevisionTimestamp(published.publishedAt) },
-				{ label: 'Visible to', value: VISIBILITY_LABELS[published.visibility] }
+				{
+					label: m.studio_profile_field_published(),
+					value: formatRevisionTimestamp(published.publishedAt)
+				},
+				{
+					label: m.studio_profile_field_visible_to(),
+					value: VISIBILITY_LABELS[published.visibility]
+				}
 			]}
 		/>
 		<div class="actions">
@@ -59,25 +66,26 @@
 					disabled={busy}
 					onclick={() => void apply(() => page.setVisibility('private'))}
 				>
-					Make private
+					{m.studio_profile_make_private()}
 				</ActionButton>
 			{:else}
 				<ActionButton
 					disabled={busy}
 					onclick={() => void apply(() => page.setVisibility('public'))}
 				>
-					Make public
+					{m.studio_profile_make_public()}
 				</ActionButton>
 			{/if}
-			<ActionButton disabled={busy} onclick={() => (deleting = true)}>Delete…</ActionButton>
+			<ActionButton disabled={busy} onclick={() => (deleting = true)}>
+				{m.studio_profile_delete_ellipsis()}
+			</ActionButton>
 		</div>
 		<p class="note">
-			This affects the published page only, not your draft. Your name, picture and biography stay
-			visible on your profile.
+			{m.studio_profile_affects_page_only()}
 		</p>
 	{:else}
 		<p class="note">
-			Not published. Your profile shows your name, picture and biography without a page of your own.
+			{m.studio_profile_not_published()}
 		</p>
 	{/if}
 	{#if problem}

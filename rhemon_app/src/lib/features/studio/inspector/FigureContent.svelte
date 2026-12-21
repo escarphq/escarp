@@ -1,5 +1,6 @@
 <!-- SPDX-License-Identifier: AGPL-3.0-only -->
 <script lang="ts">
+	import { m } from '#lib/paraglide/messages.js';
 	import type { DocumentNode, NodeId } from '#lib/features/documents/types.ts';
 	import { getStudioSession } from '../session/studio-session.svelte.ts';
 	import PanelSection from '../ui/PanelSection.svelte';
@@ -19,33 +20,35 @@
 	const { editor } = getStudioSession();
 
 	const ALT_MAX_LENGTH = 1000;
-	const DECORATIVE_REASON = 'Decorative figures have no alternative text.';
+	const DECORATIVE_REASON = m.studio_figure_decorative_reason();
 
 	const alt = $derived(typeof node.alt === 'string' ? node.alt : '');
 	const decorative = $derived(node.decorative === true);
 	const status = $derived.by(() => {
-		if (decorative) return { label: 'Decorative, skipped by screen readers', tone: 'muted' };
-		if (alt.trim() === '') return { label: 'Missing alternative text', tone: 'missing' };
-		return { label: `Described, ${alt.trim().length} characters`, tone: 'ok' };
+		if (decorative) return { label: m.studio_figure_status_decorative(), tone: 'muted' };
+		if (alt.trim() === '') return { label: m.studio_figure_status_missing(), tone: 'missing' };
+		return { label: m.studio_figure_status_described({ count: alt.trim().length }), tone: 'ok' };
 	});
 </script>
 
-<PanelSection title="Accessibility">
+<PanelSection title={m.studio_inspector_accessibility()}>
 	<p class={['status', status.tone]}>{status.label}</p>
 	<div class="toggle-row">
-		<span class="toggle-label">Decorative</span>
+		<span class="toggle-label">{m.studio_inspector_decorative()}</span>
 		<Toggle
-			label="Decorative"
+			label={m.studio_inspector_decorative()}
 			checked={decorative}
 			onchange={(checked: boolean) => setFigureDecorative(editor, id, checked)}
 		/>
 	</div>
 	<TextField
-		label="Alternative text"
+		label={m.studio_inspector_alt_text()}
 		value={alt}
 		multiline
 		maxlength={ALT_MAX_LENGTH}
-		placeholder={decorative ? 'Not needed for decorative figures' : 'Describe what the image shows'}
+		placeholder={decorative
+			? m.studio_figure_placeholder_decorative()
+			: m.studio_figure_placeholder_describe()}
 		disabled={decorative}
 		reason={DECORATIVE_REASON}
 		oncommit={(value: string) => setFigureAlt(editor, id, value.trim())}

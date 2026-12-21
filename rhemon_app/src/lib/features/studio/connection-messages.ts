@@ -1,5 +1,6 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 
+import { m } from '#lib/paraglide/messages.js';
 import type { ApiFailure } from '#lib/api/client.ts';
 
 const REQUEST_TIMEOUT_STATUS = 408;
@@ -9,8 +10,8 @@ const UNREADABLE_RESPONSE_CODES: ReadonlySet<string> = new Set(['unexpected_resp
 
 export function describeUnreachable(): string {
 	return typeof navigator !== 'undefined' && navigator.onLine === false
-		? 'You are offline. Reconnect to the internet and try again.'
-		: 'Rhemon could not be reached. Check your connection and try again.';
+		? m.studio_connection_offline()
+		: m.studio_connection_unreachable();
 }
 
 export function describeConnectionProblem(
@@ -18,13 +19,13 @@ export function describeConnectionProblem(
 ): string | undefined {
 	const { status, code } = failure;
 	if (status === REQUEST_TIMEOUT_STATUS || status === GATEWAY_TIMEOUT_STATUS) {
-		return 'Rhemon took too long to answer. Try again in a moment.';
+		return m.studio_connection_timeout();
 	}
 	if (status >= FIRST_SERVER_ERROR) {
-		return 'Rhemon has a problem on its side and could not finish this. Try again later.';
+		return m.studio_connection_server_error();
 	}
 	if (UNREADABLE_RESPONSE_CODES.has(code)) {
-		return 'Rhemon sent an answer that Studio cannot read. Reload the page or try again later.';
+		return m.studio_connection_unreadable();
 	}
 	return undefined;
 }

@@ -1,5 +1,6 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 
+import { m } from '#lib/paraglide/messages.js';
 import { error } from '@sveltejs/kit';
 import { resolve } from '$app/paths';
 import type { ApiFetch } from '#lib/api/client.ts';
@@ -39,7 +40,8 @@ export async function loadNewTranslation(
 	if (article === null) return undefined;
 	const revision = query.get(REVISION_PARAMETER);
 	const language = query.get(LANGUAGE_PARAMETER);
-	if (!isUuid(article) || revision === null || !isUuid(revision)) error(404, 'Article not found');
-	if (!isTranslationLanguage(language)) error(404, 'Language not found');
+	if (!isUuid(article) || revision === null || !isUuid(revision))
+		error(404, m.studio_error_article_not_found());
+	if (!isTranslationLanguage(language)) error(404, m.studio_error_language_not_found());
 	return { original: requireLoaded(await loadArticleRevision(fetch, article, revision)), language };
 }

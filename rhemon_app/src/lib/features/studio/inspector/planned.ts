@@ -1,5 +1,6 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 
+import { m } from '#lib/paraglide/messages.js';
 import type { SelectionKind } from './selection-kind.ts';
 
 export interface PlannedFeature {
@@ -7,19 +8,53 @@ export interface PlannedFeature {
 	reason: string;
 }
 
-const NODE_STYLES = 'Arrives with typed node styles.';
-
 const TYPOGRAPHY: PlannedFeature = {
-	title: 'Typography',
-	reason: 'Uses the article typography until typed node styles arrive.'
+	get title() {
+		return m.studio_planned_typography_title();
+	},
+	get reason() {
+		return m.studio_planned_typography_reason();
+	}
 };
-const SPACING: PlannedFeature = { title: 'Spacing', reason: NODE_STYLES };
-const STROKE: PlannedFeature = { title: 'Stroke', reason: NODE_STYLES };
-const CORNER_RADIUS: PlannedFeature = { title: 'Corner radius', reason: NODE_STYLES };
-const EFFECTS: PlannedFeature = { title: 'Opacity and effects', reason: NODE_STYLES };
+const SPACING: PlannedFeature = {
+	get title() {
+		return m.studio_planned_spacing_title();
+	},
+	get reason() {
+		return m.studio_planned_node_styles();
+	}
+};
+const STROKE: PlannedFeature = {
+	get title() {
+		return m.studio_planned_stroke_title();
+	},
+	get reason() {
+		return m.studio_planned_node_styles();
+	}
+};
+const CORNER_RADIUS: PlannedFeature = {
+	get title() {
+		return m.studio_planned_corner_radius_title();
+	},
+	get reason() {
+		return m.studio_planned_node_styles();
+	}
+};
+const EFFECTS: PlannedFeature = {
+	get title() {
+		return m.studio_planned_effects_title();
+	},
+	get reason() {
+		return m.studio_planned_node_styles();
+	}
+};
 const DATA_BINDINGS: PlannedFeature = {
-	title: 'Data bindings',
-	reason: 'Arrives with structured datasets that carry source, date and unit.'
+	get title() {
+		return m.studio_planned_data_bindings_title();
+	},
+	get reason() {
+		return m.studio_planned_data_bindings_reason();
+	}
 };
 
 const DESIGN_FEATURES: Readonly<Partial<Record<SelectionKind, readonly PlannedFeature[]>>> = {

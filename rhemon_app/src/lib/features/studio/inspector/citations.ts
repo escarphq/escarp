@@ -1,5 +1,6 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 
+import { m } from '#lib/paraglide/messages.js';
 import { numberCitedSources } from '#lib/features/documents/citations.ts';
 import { listInlineContents, listKnownInlines } from '#lib/features/documents/content.ts';
 import { listReadingOrder, type DocumentTree } from '#lib/features/documents/tree.ts';
@@ -13,8 +14,6 @@ export interface NodeCitation {
 	byline: string;
 	occurrences: number;
 }
-
-export const MISSING_SOURCE = 'Missing source';
 
 function countCitedSources(node: DocumentNode): Map<SourceId, number> {
 	const counts = new Map<SourceId, number>();
@@ -36,7 +35,7 @@ function describeCitation(
 	occurrences: number
 ): NodeCitation {
 	if (!Object.hasOwn(document.sources, sourceId)) {
-		return { sourceId, number, title: MISSING_SOURCE, byline: '', occurrences };
+		return { sourceId, number, title: m.studio_citation_missing_source(), byline: '', occurrences };
 	}
 	const item = document.sources[sourceId].csl;
 	return {

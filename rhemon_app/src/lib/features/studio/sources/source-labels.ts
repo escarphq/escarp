@@ -1,8 +1,8 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 
+import { m } from '#lib/paraglide/messages.js';
 import type { CslItem, CslName } from '#lib/features/documents/types.ts';
 
-const UNTITLED_SOURCE = 'Untitled source';
 const MANY_NAMES = 3;
 
 function readText(value: unknown): string | undefined {
@@ -22,7 +22,7 @@ function readNames(names: unknown): string[] {
 
 function formatNameList(names: readonly string[]): string | undefined {
 	if (names.length === 0) return undefined;
-	if (names.length >= MANY_NAMES) return `${names[0]} et al.`;
+	if (names.length >= MANY_NAMES) return m.studio_source_et_al({ name: names[0] });
 	return names.join(' & ');
 }
 
@@ -41,5 +41,5 @@ export function describeSourceByline(item: CslItem): string {
 }
 
 export function describeSourceTitle(item: CslItem): string {
-	return readText(item.title) ?? UNTITLED_SOURCE;
+	return readText(item.title) ?? m.studio_source_untitled();
 }

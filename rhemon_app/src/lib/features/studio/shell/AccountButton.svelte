@@ -1,5 +1,6 @@
 <!-- SPDX-License-Identifier: AGPL-3.0-only -->
 <script lang="ts">
+	import { m } from '#lib/paraglide/messages.js';
 	import { resolve } from '$app/paths';
 	import { getAccountSession } from '#lib/features/auth/account-session.svelte.ts';
 	import DefaultAvatar from '#lib/features/profiles/DefaultAvatar.svelte';
@@ -11,11 +12,16 @@
 </script>
 
 {#if account.status === 'signed-in' && account.account}
-	<span class="avatar" role="img" aria-label="Signed in as {name}" {@attach tooltip(name)}>
+	<span
+		class="avatar"
+		role="img"
+		aria-label={m.studio_account_signed_in_as({ name })}
+		{@attach tooltip(name)}
+	>
 		<DefaultAvatar color={account.account.defaultAvatarColor} size="fill" />
 	</span>
 {:else if account.status === 'signed-out'}
-	<a class="sign-in" href={resolve('/login')} target="_blank">Sign in</a>
+	<a class="sign-in" href={resolve('/login')} target="_blank">{m.studio_action_sign_in()}</a>
 {:else}
 	<span class="avatar placeholder" aria-hidden="true"></span>
 {/if}

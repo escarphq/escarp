@@ -1,5 +1,6 @@
 <!-- SPDX-License-Identifier: AGPL-3.0-only -->
 <script lang="ts">
+	import { m } from '#lib/paraglide/messages.js';
 	import { getStudioSession, type ContextMenuRequest } from '../session/studio-session.svelte.ts';
 	import MenuList from '../ui/MenuList.svelte';
 	import { separator, type MenuEntry } from '../ui/menu.ts';
@@ -43,7 +44,7 @@
 			...listGroupEntries(session),
 			separator('element-3'),
 			entry('zoom-to-selection'),
-			{ ...entry('panel-layers', 'Show in layers'), checked: undefined },
+			{ ...entry('panel-layers', m.studio_context_show_in_layers()), checked: undefined },
 			separator('element-4'),
 			entry('delete')
 		];
@@ -60,7 +61,9 @@
 
 <MenuList
 	{entries}
-	label={request.targetId === undefined ? 'Canvas' : 'Selection'}
+	label={request.targetId === undefined
+		? m.studio_checks_subject_canvas()
+		: m.studio_context_selection()}
 	x={request.x}
 	y={request.y}
 	alignRight={request.x}

@@ -1,5 +1,6 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 
+import { m } from '#lib/paraglide/messages.js';
 import type { ImageCredit } from '#lib/features/articles/types.ts';
 import type { AssetId } from '#lib/features/documents/types.ts';
 import { createResolvedMedia } from '#lib/features/media/api.ts';
@@ -29,16 +30,10 @@ export interface ReleaseBlocker {
 	message: string;
 }
 
-const PROCESSING_FAILURES: Readonly<Record<string, string>> = {
-	invalid_image: 'The file is damaged or is not a valid image.',
-	image_too_large: 'The image has more pixels than Rhemon accepts.',
-	processing_failed: 'Rhemon could not process the image.'
-};
-
-const REMOVED: MediaCondition = {
-	label: 'Removed',
-	detail: 'This image was removed from Rhemon and is not delivered any longer.',
-	tone: 'danger'
+const PROCESSING_FAILURES: Readonly<Record<string, () => string>> = {
+	invalid_image: m.studio_media_state_failure_invalid_image,
+	image_too_large: m.studio_media_state_failure_image_too_large,
+	processing_failed: m.studio_media_state_failure_processing_failed
 };
 
 const UPLOADED_FORMAT = new Intl.DateTimeFormat('en', { dateStyle: 'medium', timeStyle: 'short' });
@@ -65,22 +60,34 @@ export function isEditable(media: LibraryMedia): boolean {
 }
 
 export function describeFailedProcessing(media: LibraryMedia): string {
-	return PROCESSING_FAILURES[media.failure ?? ''] ?? PROCESSING_FAILURES.processing_failed;
+	return (PROCESSING_FAILURES[media.failure ?? ''] ?? PROCESSING_FAILURES.processing_failed)();
 }
 
 export function describeCondition(media: LibraryMedia): MediaCondition {
 	switch (media.status) {
 		case 'removed':
-			return REMOVED;
+			return {
+				label: m.studio_media_state_removed_label(),
+				detail: m.studio_media_state_removed_detail(),
+				tone: 'danger'
+			};
 		case 'failed':
-			return { label: 'Failed', detail: describeFailedProcessing(media), tone: 'danger' };
+			return {
+				label: m.studio_media_state_failed_label(),
+				detail: describeFailedProcessing(media),
+				tone: 'danger'
+			};
 		case 'uploading':
-			return { label: 'Uploading', detail: 'The upload is not complete yet.', tone: 'progress' };
+			return {
+				label: m.studio_media_state_uploading_label(),
+				detail: m.studio_media_state_uploading_detail(),
+				tone: 'progress'
+			};
 		case 'pending':
 		case 'processing':
 			return {
-				label: 'Processing',
-				detail: 'Rhemon is preparing the image. This usually takes a few seconds.',
+				label: m.studio_media_state_processing_label(),
+				detail: m.studio_media_state_processing_detail(),
 				tone: 'progress'
 			};
 		case 'ready':
@@ -90,31 +97,38 @@ export function describeCondition(media: LibraryMedia): MediaCondition {
 
 function describeReadyCondition(media: LibraryMedia): MediaCondition {
 	if (media.visibility === 'public') {
-		return { label: 'Published', detail: 'Everyone can see and reuse this image.', tone: 'public' };
+		return {
+			label: m.studio_media_state_published_label(),
+			detail: m.studio_media_state_published_detail(),
+			tone: 'public'
+		};
 	}
 	if (media.releasedAt !== null) {
 		return {
-			label: 'Released',
-			detail:
-				'Only you can see this image. It becomes public when you publish a page that uses it.',
+			label: m.studio_media_state_released_label(),
+			detail: m.studio_media_state_released_detail(),
 			tone: 'ready'
 		};
 	}
 	return {
-		label: 'Private',
-		detail: 'Only you can see this image. Release it before you publish a page that uses it.',
+		label: m.studio_media_state_private_label(),
+		detail: m.studio_media_state_private_detail(),
 		tone: 'neutral'
 	};
 }
 
 export function findReleaseBlocker(attribution: MediaAttribution): ReleaseBlocker | undefined {
 	const license = findLicense(attribution.license);
-	if (!license) return { field: 'license', message: 'Choose a license first.' };
+	if (!license)
+		return { field: 'license', message: m.studio_media_failure_media_license_required() };
 	if (license.requires === 'creator' && attribution.creator === '') {
-		return { field: 'creator', message: `${license.label} requires the name of the creator.` };
+		return {
+			field: 'creator',
+			message: m.studio_media_blocker_creator({ license: license.label })
+		};
 	}
 	if (license.requires === 'sourceUrl' && attribution.sourceUrl === null) {
-		return { field: 'sourceUrl', message: 'Public domain images require a link to the source.' };
+		return { field: 'sourceUrl', message: m.studio_media_blocker_source_url() };
 	}
 	return undefined;
 }
@@ -125,20 +139,25 @@ function formatUploadTime(media: LibraryMedia): string {
 
 export function describeMedia(media: LibraryMedia): string {
 	const [description] = media.attribution.description.trim().split('\n', 1);
-	return description || `Image from ${formatUploadTime(media)}`;
+	return description || m.studio_media_describe_fallback({ time: formatUploadTime(media) });
 }
 
 export function listMediaFacts(media: LibraryMedia): { label: string; value: string }[] {
 	const { width, height, contentType } = media;
 	return [
 		...(width !== null && height !== null
-			? [{ label: 'Size', value: `${width} × ${height} px` }]
+			? [{ label: m.studio_media_fact_size(), value: `${width} × ${height} px` }]
 			: []),
 		...(contentType === null
 			? []
-			: [{ label: 'Original', value: contentType.replace('image/', '').toUpperCase() }]),
-		{ label: 'File size', value: formatByteSize(media.byteSize) },
-		{ label: 'Uploaded', value: formatUploadTime(media) }
+			: [
+					{
+						label: m.studio_media_fact_original(),
+						value: contentType.replace('image/', '').toUpperCase()
+					}
+				]),
+		{ label: m.studio_media_fact_file_size(), value: formatByteSize(media.byteSize) },
+		{ label: m.studio_media_fact_uploaded(), value: formatUploadTime(media) }
 	];
 }
 

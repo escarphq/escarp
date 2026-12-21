@@ -1,5 +1,6 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 
+import { m } from '#lib/paraglide/messages.js';
 import type { Command, Shortcut } from '../core/commands.ts';
 import {
 	canShiftLayers,
@@ -27,10 +28,10 @@ const NUDGE_LARGE_STEP = 10;
 const ZOOM_STEP = 1.25;
 
 const NUDGE_DIRECTIONS = [
-	{ key: 'arrowleft', name: 'left', dx: -1, dy: 0 },
-	{ key: 'arrowright', name: 'right', dx: 1, dy: 0 },
-	{ key: 'arrowup', name: 'up', dx: 0, dy: -1 },
-	{ key: 'arrowdown', name: 'down', dx: 0, dy: 1 }
+	{ key: 'arrowleft', name: 'left', label: m.studio_command_nudge_left, dx: -1, dy: 0 },
+	{ key: 'arrowright', name: 'right', label: m.studio_command_nudge_right, dx: 1, dy: 0 },
+	{ key: 'arrowup', name: 'up', label: m.studio_command_nudge_up, dx: 0, dy: -1 },
+	{ key: 'arrowdown', name: 'down', label: m.studio_command_nudge_down, dx: 0, dy: 1 }
 ] as const;
 
 const LAYER_SHORTCUTS: Readonly<Record<LayerShift, Shortcut>> = {
@@ -41,14 +42,14 @@ const LAYER_SHORTCUTS: Readonly<Record<LayerShift, Shortcut>> = {
 };
 
 function createNudgeCommands(editor: CanvasEditor): Command[] {
-	return NUDGE_DIRECTIONS.flatMap(({ key, name, dx, dy }) =>
+	return NUDGE_DIRECTIONS.flatMap(({ key, name, label, dx, dy }) =>
 		[
 			{ step: NUDGE_STEP, shift: false, suffix: '' },
 			{ step: NUDGE_LARGE_STEP, shift: true, suffix: '-large' }
 		].map(({ step, shift, suffix }) => ({
 			id: `nudge-${name}${suffix}`,
 			changesDocument: true,
-			label: `Nudge ${name}`,
+			label: label(),
 			shortcuts: [{ key, shift }],
 			isAvailable: () => editor.editable && collectMovableFrames(editor).size > 0,
 			run: () => nudgeSelection(editor, dx * step, dy * step)
@@ -74,7 +75,7 @@ export function createCanvasCommands(editor: CanvasEditor): Command[] {
 		{
 			id: 'undo',
 			changesDocument: true,
-			label: 'Undo',
+			label: m.studio_command_undo(),
 			shortcuts: [{ key: 'z', mod: true }],
 			isAvailable: () => store.undoLabel !== undefined,
 			run: () => store.undo()
@@ -82,7 +83,7 @@ export function createCanvasCommands(editor: CanvasEditor): Command[] {
 		{
 			id: 'redo',
 			changesDocument: true,
-			label: 'Redo',
+			label: m.studio_command_redo(),
 			shortcuts: [
 				{ key: 'z', mod: true, shift: true },
 				{ key: 'y', mod: true }
@@ -94,7 +95,7 @@ export function createCanvasCommands(editor: CanvasEditor): Command[] {
 			id: 'delete',
 			changesDocument: true,
 			restoresFocus: true,
-			label: 'Delete',
+			label: m.studio_command_delete(),
 			shortcuts: [{ key: 'delete' }, { key: 'backspace' }],
 			isAvailable: () => editor.editable && listDeletableIds(editor).length > 0,
 			run: () => deleteSelection(editor)
@@ -102,7 +103,7 @@ export function createCanvasCommands(editor: CanvasEditor): Command[] {
 		{
 			id: 'duplicate',
 			changesDocument: true,
-			label: 'Duplicate',
+			label: m.studio_command_duplicate(),
 			shortcuts: [{ key: 'd', mod: true }],
 			isAvailable: () => describeDuplicateSelectionBlocker(editor) === undefined,
 			unavailableReason: () => describeDuplicateSelectionBlocker(editor),
@@ -110,14 +111,14 @@ export function createCanvasCommands(editor: CanvasEditor): Command[] {
 		},
 		{
 			id: 'select-all',
-			label: 'Select all',
+			label: m.studio_command_select_all(),
 			shortcuts: [{ key: 'a', mod: true }],
 			isAvailable: () => editor.hitOrder.length > 0,
 			run: () => selectAll(editor)
 		},
 		{
 			id: 'clear-selection',
-			label: 'Clear selection',
+			label: m.studio_command_clear_selection(),
 			shortcuts: [{ key: 'escape' }],
 			isAvailable: () => selection.ids.length > 0 || editor.scoped,
 			run: () => (editor.scoped ? editor.selectScope() : selection.clear())
@@ -125,7 +126,7 @@ export function createCanvasCommands(editor: CanvasEditor): Command[] {
 		{
 			id: 'group',
 			changesDocument: true,
-			label: 'Group selection',
+			label: m.studio_command_group_selection(),
 			shortcuts: [{ key: 'g', mod: true }],
 			isAvailable: () => describeGroupSelectionBlocker(editor) === undefined,
 			unavailableReason: () => describeGroupSelectionBlocker(editor),
@@ -134,7 +135,7 @@ export function createCanvasCommands(editor: CanvasEditor): Command[] {
 		{
 			id: 'add-auto-layout',
 			changesDocument: true,
-			label: 'Add auto layout',
+			label: m.studio_command_add_auto_layout(),
 			shortcuts: [{ key: 'a', shift: true }],
 			isAvailable: () => describeGroupSelectionBlocker(editor) === undefined,
 			unavailableReason: () => describeGroupSelectionBlocker(editor),
@@ -143,7 +144,7 @@ export function createCanvasCommands(editor: CanvasEditor): Command[] {
 		{
 			id: 'ungroup',
 			changesDocument: true,
-			label: 'Ungroup',
+			label: m.studio_command_ungroup(),
 			shortcuts: [{ key: 'g', mod: true, shift: true }],
 			isAvailable: () => describeUngroupSelectionBlocker(editor) === undefined,
 			unavailableReason: () => describeUngroupSelectionBlocker(editor),
@@ -154,47 +155,47 @@ export function createCanvasCommands(editor: CanvasEditor): Command[] {
 		{
 			id: 'insert-rectangle',
 			changesDocument: true,
-			label: 'Insert rectangle',
+			label: m.studio_command_insert_rectangle(),
 			isAvailable: () => editor.editable,
 			run: () => insertShape(editor, 'rectangle')
 		},
 		{
 			id: 'insert-ellipse',
 			changesDocument: true,
-			label: 'Insert ellipse',
+			label: m.studio_command_insert_ellipse(),
 			isAvailable: () => editor.editable,
 			run: () => insertShape(editor, 'ellipse')
 		},
 		{
 			id: 'zoom-in',
-			label: 'Zoom in',
+			label: m.studio_command_zoom_in(),
 			shortcuts: [{ key: '+' }, { key: '+', shift: true }, { key: '=' }],
 			isAvailable: () => true,
 			run: () => viewport.zoomBy(ZOOM_STEP)
 		},
 		{
 			id: 'zoom-out',
-			label: 'Zoom out',
+			label: m.studio_command_zoom_out(),
 			shortcuts: [{ key: '-' }],
 			isAvailable: () => true,
 			run: () => viewport.zoomBy(1 / ZOOM_STEP)
 		},
 		{
 			id: 'zoom-to-fit',
-			label: 'Zoom to fit',
+			label: m.studio_command_zoom_to_fit(),
 			shortcuts: [{ key: '1', code: 'Digit1', shift: true }],
 			isAvailable: () => editor.measurement.height > 0,
 			run: () => viewport.fit(stageSize())
 		},
 		{
 			id: 'toggle-grid',
-			label: 'Snap to grid',
+			label: m.studio_command_snap_to_grid(),
 			isAvailable: () => true,
 			run: () => (editor.gridSnapping = !editor.gridSnapping)
 		},
 		{
 			id: 'toggle-reader-preview',
-			label: 'Reader preview',
+			label: m.studio_command_reader_preview(),
 			isAvailable: () => true,
 			run: () => (editor.readerPreview = !editor.readerPreview)
 		}

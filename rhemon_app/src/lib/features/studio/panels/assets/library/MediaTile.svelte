@@ -1,5 +1,6 @@
 <!-- SPDX-License-Identifier: AGPL-3.0-only -->
 <script lang="ts">
+	import { m } from '#lib/paraglide/messages.js';
 	import Plus from '@lucide/svelte/icons/plus';
 	import type { LibraryMedia } from '#lib/features/media/library-api.ts';
 	import { describeCondition, describeMedia, findThumbnail } from '../../../media/media-state.ts';
@@ -56,7 +57,7 @@
 		<IconButton
 			class="quick-insert"
 			icon={Plus}
-			label="Insert image"
+			label={m.studio_command_insert_image()}
 			size="sm"
 			tabindex={-1}
 			onclick={oninsert}

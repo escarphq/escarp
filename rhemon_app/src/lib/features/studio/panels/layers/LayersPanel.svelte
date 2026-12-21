@@ -1,5 +1,6 @@
 <!-- SPDX-License-Identifier: AGPL-3.0-only -->
 <script lang="ts">
+	import { m } from '#lib/paraglide/messages.js';
 	import { tick, untrack } from 'svelte';
 	import type { NodeId } from '#lib/features/documents/types.ts';
 	import { getStudioSession } from '../../session/studio-session.svelte.ts';
@@ -173,8 +174,8 @@
 <div class="layers-panel">
 	<div class="toolbar">
 		<SearchField
-			label="Filter layers"
-			placeholder="Filter layers"
+			label={m.studio_layers_filter()}
+			placeholder={m.studio_layers_filter()}
 			bind:value={layerTree.query}
 			onkeydown={handleSearchKeydown}
 		/>
@@ -182,10 +183,16 @@
 	<div class="scroller">
 		{#if rows.length === 0}
 			<p class="empty">
-				{layerTree.query.trim() === '' ? 'This document has no layers.' : 'No layers match.'}
+				{layerTree.query.trim() === '' ? m.studio_layers_none() : m.studio_layers_no_match()}
 			</p>
 		{:else}
-			<ul bind:this={tree} class="tree" role="tree" aria-label="Layers" aria-multiselectable="true">
+			<ul
+				bind:this={tree}
+				class="tree"
+				role="tree"
+				aria-label={m.studio_left_tab_layers()}
+				aria-multiselectable="true"
+			>
 				{#each rows as row, index (row.id)}
 					<LayerTreeRow
 						{row}

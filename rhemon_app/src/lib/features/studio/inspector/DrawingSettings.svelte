@@ -1,5 +1,6 @@
 <!-- SPDX-License-Identifier: AGPL-3.0-only -->
 <script lang="ts">
+	import { m } from '#lib/paraglide/messages.js';
 	import type { Stroke } from '#lib/features/documents/types.ts';
 	import type { DrawingToolId } from '../drawing/drawing.svelte.ts';
 	import { getStudioSession } from '../session/studio-session.svelte.ts';
@@ -34,7 +35,7 @@
 />
 {#if tool === 'pen'}
 	<PaintSection
-		title="Fill"
+		title={m.studio_inspector_fill()}
 		paints={new Map([[tool, drawing.style.fill]])}
 		removable
 		initial={INITIAL_FILL}

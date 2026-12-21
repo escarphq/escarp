@@ -1,5 +1,6 @@
 <!-- SPDX-License-Identifier: AGPL-3.0-only -->
 <script lang="ts">
+	import { m } from '#lib/paraglide/messages.js';
 	import PanelSection from '../ui/PanelSection.svelte';
 	import type { PlannedFeature } from './planned.ts';
 
@@ -11,7 +12,7 @@
 </script>
 
 {#if features.length > 0}
-	<PanelSection title="Planned" quiet open={false} badge={features.length}>
+	<PanelSection title={m.studio_planned_title()} quiet open={false} badge={features.length}>
 		<ul class="features">
 			{#each features as feature (feature.title)}
 				<li>

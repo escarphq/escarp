@@ -1,5 +1,6 @@
 <!-- SPDX-License-Identifier: AGPL-3.0-only -->
 <script lang="ts">
+	import { m } from '#lib/paraglide/messages.js';
 	import { resolveArticlePath } from '#lib/features/articles/address.ts';
 	import { describeLanguage } from '../drafts/languages.ts';
 	import { describeAddressChangeFailure } from '../drafts/messages.ts';
@@ -17,34 +18,34 @@
 
 {#if form.isTaken}
 	<p class="notice" role="alert">
-		Nothing was changed, because another article in {describeLanguage(form.language)} uses this address
-		or used it before. Enter a different address for this article.
+		{m.studio_address_notice_taken({ language: describeLanguage(form.language) })}
 	</p>
 {:else if form.outcome?.kind === 'language-conflict'}
 	<p class="notice" role="alert">
-		The language was changed to {describeLanguage(address.language)} in the meantime. Your change was
-		not made. Check whether it is still needed.
+		{m.studio_address_notice_language_conflict({ language: describeLanguage(address.language) })}
 	</p>
 {:else if form.outcome?.kind === 'slug-conflict'}
 	<p class="notice" role="alert">
-		The address was changed to {describeArticleUrl(address.language, address.slug)} in the meantime. Your
-		change was not made. Check whether it is still needed.
+		{m.studio_address_notice_slug_conflict({
+			address: describeArticleUrl(address.language, address.slug)
+		})}
 	</p>
 {:else if form.outcome?.kind === 'translation-exists'}
 	<p class="notice" role="alert">
-		Nothing was changed, because this article already has
+		{m.studio_address_notice_translation_exists()}
 		<a href={resolveArticlePath({ slug: form.outcome.articleId })} target="_blank">
-			a version in that language
+			{m.studio_address_notice_translation_link()}
 		</a>.
 	</p>
 {:else if form.outcome?.kind === 'unconfirmed'}
 	<p class="notice" role="alert">
-		The connection was interrupted, so it is unclear whether the change was made. Try again to find
-		out. It is not made twice.
+		{m.studio_address_notice_unconfirmed()}
 	</p>
 {:else if form.outcome?.kind === 'failed'}
 	<p class="notice" role="alert">
-		Nothing was changed. {describeAddressChangeFailure(form.outcome.failure)}
+		{m.studio_address_notice_failed({
+			message: describeAddressChangeFailure(form.outcome.failure)
+		})}
 	</p>
 {/if}
 

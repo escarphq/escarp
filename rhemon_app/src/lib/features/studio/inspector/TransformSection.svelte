@@ -1,5 +1,6 @@
 <!-- SPDX-License-Identifier: AGPL-3.0-only -->
 <script lang="ts">
+	import { m } from '#lib/paraglide/messages.js';
 	import Link from '@lucide/svelte/icons/link';
 	import RotateCw from '@lucide/svelte/icons/rotate-cw';
 	import type { Frame, NodeId } from '#lib/features/documents/types.ts';
@@ -44,10 +45,10 @@
 	}
 </script>
 
-<PanelSection title="Position and size">
+<PanelSection title={m.studio_transform_title()}>
 	<div class="grid">
 		<NumberField
-			label="X position"
+			label={m.studio_transform_x()}
 			prefix="X"
 			{...field('x')}
 			{disabled}
@@ -56,7 +57,7 @@
 			oncommit={commit('x')}
 		/>
 		<NumberField
-			label="Y position"
+			label={m.studio_transform_y()}
 			prefix="Y"
 			{...field('y')}
 			{disabled}
@@ -66,7 +67,7 @@
 		/>
 		<span aria-hidden="true"></span>
 		<NumberField
-			label="Width"
+			label={m.studio_transform_width()}
 			prefix="W"
 			{...field('width')}
 			min={MIN_FRAME_SIZE}
@@ -76,7 +77,7 @@
 			oncommit={commit('width')}
 		/>
 		<NumberField
-			label="Height"
+			label={m.studio_transform_height()}
 			prefix="H"
 			{...field('height')}
 			min={MIN_FRAME_SIZE}
@@ -87,7 +88,7 @@
 		/>
 		<IconButton
 			icon={Link}
-			label="Constrain proportions"
+			label={m.studio_transform_constrain()}
 			size="sm"
 			pressed={keepProportions}
 			{disabled}
@@ -95,7 +96,7 @@
 			onclick={() => (keepProportions = !keepProportions)}
 		/>
 		<NumberField
-			label="Rotation"
+			label={m.studio_transform_rotation()}
 			icon={RotateCw}
 			{...field('rotation')}
 			unit="°"

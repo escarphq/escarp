@@ -1,5 +1,6 @@
 <!-- SPDX-License-Identifier: AGPL-3.0-only -->
 <script lang="ts">
+	import { m } from '#lib/paraglide/messages.js';
 	import type { Breakpoint, DocumentNode } from '#lib/features/documents/types.ts';
 	import { BREAKPOINT_LABELS, getStudioSession } from '../session/studio-session.svelte.ts';
 	import PanelSection from '../ui/PanelSection.svelte';
@@ -20,16 +21,23 @@
 		switch (placement.status) {
 			case 'own':
 				return placement.frame
-					? `${placement.frame.width} × ${placement.frame.height} at ${placement.frame.x}, ${placement.frame.y}`
-					: 'Own frames';
+					? m.studio_responsive_frame({
+							width: placement.frame.width,
+							height: placement.frame.height,
+							x: placement.frame.x,
+							y: placement.frame.y
+						})
+					: m.studio_responsive_own_frames();
 			case 'inherited':
-				return `Scaled from ${BREAKPOINT_LABELS[placement.source ?? 'wide']}`;
+				return m.studio_document_scaled_from({
+					label: BREAKPOINT_LABELS[placement.source ?? 'wide']
+				});
 			case 'flow':
-				return 'Reading flow';
+				return m.studio_layout_mode_flow();
 			case 'missing':
-				return 'Not placed';
+				return m.studio_responsive_not_placed();
 			case 'mixed':
-				return 'Mixed';
+				return m.studio_color_mixed();
 		}
 	}
 
@@ -42,12 +50,9 @@
 	);
 </script>
 
-<PanelSection
-	title="Responsive"
-	note="Each breakpoint uses its own frame, scales the Desktop layout or falls back to reading flow."
->
+<PanelSection title={m.studio_responsive_title()} note={m.studio_responsive_note()}>
 	<BreakpointList
-		label="Breakpoints"
+		label={m.studio_responsive_breakpoints()}
 		{items}
 		active={editor.breakpoint}
 		onselect={(breakpoint: Breakpoint) => session.setBreakpoint(breakpoint)}

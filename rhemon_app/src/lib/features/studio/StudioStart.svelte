@@ -1,5 +1,6 @@
 <!-- SPDX-License-Identifier: AGPL-3.0-only -->
 <script lang="ts">
+	import { m } from '#lib/paraglide/messages.js';
 	import { goto } from '$app/navigation';
 	import { resolve } from '$app/paths';
 	import DraftList from './drafts/DraftList.svelte';
@@ -10,13 +11,13 @@
 
 <StudioPage>
 	<header>
-		<h1>Studio</h1>
+		<h1>{m.studio_menubar_product()}</h1>
 		<div class="actions">
 			<ActionButton onclick={() => void goto(resolve('/studio/drafts/profile'))}>
-				Edit profile page
+				{m.studio_menu_edit_profile()}
 			</ActionButton>
 			<ActionButton primary onclick={() => void goto(resolve('/studio/drafts/new'))}>
-				New article
+				{m.studio_menu_new_article()}
 			</ActionButton>
 		</div>
 	</header>

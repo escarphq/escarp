@@ -1,5 +1,6 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 
+import { m } from '#lib/paraglide/messages.js';
 import TriangleAlert from '@lucide/svelte/icons/triangle-alert';
 import CircleDot from '@lucide/svelte/icons/circle-dot';
 import Cloud from '@lucide/svelte/icons/cloud';
@@ -31,29 +32,23 @@ export interface DocumentStatusContext {
 	canBackUp: boolean;
 }
 
-const BACKED_UP = 'Your changes are kept in this browser.';
-const NOT_BACKED_UP =
-	'This browser cannot store your changes. They are lost if you close this tab.';
-
 function describeBackup(canBackUp: boolean): string {
-	return canBackUp ? BACKED_UP : NOT_BACKED_UP;
+	return canBackUp ? m.studio_status_backed_up() : m.studio_status_not_backed_up();
 }
 
 function describeTrouble(trouble: SyncTrouble, canBackUp: boolean): DocumentStatus {
 	const backup = describeBackup(canBackUp);
 	if (trouble.failure.kind === 'unreachable') {
 		return {
-			label: 'Offline',
-			detail: `Rhemon could not be reached. ${backup} Saving is tried again automatically.`,
+			label: m.studio_status_offline_label(),
+			detail: m.studio_status_offline_detail({ backup }),
 			icon: CloudOff,
 			tone: 'attention'
 		};
 	}
-	const next = trouble.retrying
-		? 'Saving is tried again automatically.'
-		: 'Saving is tried again after your next change.';
+	const next = trouble.retrying ? m.studio_status_retrying() : m.studio_status_retry_after_change();
 	return {
-		label: 'Not saved',
+		label: m.studio_status_not_saved_label(),
 		detail: `${describeFailure(trouble.failure)} ${backup} ${next}`,
 		icon: TriangleAlert,
 		tone: 'attention'
@@ -63,16 +58,18 @@ function describeTrouble(trouble: SyncTrouble, canBackUp: boolean): DocumentStat
 function describePublished(revision: RevisionInfo | undefined): DocumentStatus {
 	if (!revision) {
 		return {
-			label: 'New article',
-			detail: 'Nothing is saved until you make a change.',
+			label: m.studio_status_new_article_label(),
+			detail: m.studio_status_nothing_saved(),
 			icon: FilePen,
 			tone: 'neutral'
 		};
 	}
-	const author = revision.author ? ` by ${revision.author.username}` : '';
+	const date = formatRevisionTimestamp(revision.createdAt);
 	return {
-		label: 'Published',
-		detail: `Published revision of ${formatRevisionTimestamp(revision.createdAt)}${author}.`,
+		label: m.studio_status_published_label(),
+		detail: revision.author
+			? m.studio_status_published_detail_author({ date, author: revision.author.username })
+			: m.studio_status_published_detail({ date }),
 		icon: Globe,
 		tone: 'neutral'
 	};
@@ -81,18 +78,23 @@ function describePublished(revision: RevisionInfo | undefined): DocumentStatus {
 function describeProfile(published: OwnProfileDocument | null): DocumentStatus {
 	if (!published) {
 		return {
-			label: 'New profile page',
-			detail: 'Nothing is saved until you make a change.',
+			label: m.studio_status_new_profile_label(),
+			detail: m.studio_status_nothing_saved(),
 			icon: FilePen,
 			tone: 'neutral'
 		};
 	}
 	const date = formatRevisionTimestamp(published.publishedAt);
 	return published.visibility === 'public'
-		? { label: 'Published', detail: `Published ${date}.`, icon: Globe, tone: 'neutral' }
+		? {
+				label: m.studio_status_published_label(),
+				detail: m.studio_status_profile_published_detail({ date }),
+				icon: Globe,
+				tone: 'neutral'
+			}
 		: {
-				label: 'Private',
-				detail: `Published ${date} and made private since. Only you can see this page.`,
+				label: m.studio_status_private_label(),
+				detail: m.studio_status_private_detail({ date }),
 				icon: Lock,
 				tone: 'neutral'
 			};
@@ -105,22 +107,24 @@ export function describeDocumentStatus(context: DocumentStatusContext): Document
 			return profile ? describeProfile(profile.published) : describePublished(revision);
 		case 'pending':
 			return {
-				label: 'Unsaved changes',
-				detail: `Not saved to Rhemon yet. ${describeBackup(canBackUp)}`,
+				label: m.studio_status_unsaved_label(),
+				detail: m.studio_status_unsaved_detail({ backup: describeBackup(canBackUp) }),
 				icon: CircleDot,
 				tone: 'attention'
 			};
 		case 'saving':
 			return {
-				label: 'Saving…',
-				detail: 'Your changes are being sent to Rhemon.',
+				label: m.studio_status_saving_label(),
+				detail: m.studio_status_saving_detail(),
 				icon: CloudUpload,
 				tone: 'neutral'
 			};
 		case 'saved':
 			return {
-				label: 'Draft saved',
-				detail: `Saved ${formatRevisionTimestamp(status.draft.updatedAt)}. Only you can see this draft until you publish it.`,
+				label: m.studio_status_saved_label(),
+				detail: m.studio_status_saved_detail({
+					date: formatRevisionTimestamp(status.draft.updatedAt)
+				}),
 				icon: Cloud,
 				tone: 'neutral'
 			};

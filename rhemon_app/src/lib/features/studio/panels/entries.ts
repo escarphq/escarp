@@ -1,5 +1,6 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 
+import { m } from '#lib/paraglide/messages.js';
 import Heading1 from '@lucide/svelte/icons/heading-1';
 import Heading2 from '@lucide/svelte/icons/heading-2';
 import Heading3 from '@lucide/svelte/icons/heading-3';
@@ -43,18 +44,6 @@ const HEADING_ICONS: Readonly<Record<HeadingLevel, ElementIcon>> = {
 	6: Heading6
 };
 
-const DECORATIVE_NOTE: LayerNote = {
-	label: 'Decorative',
-	detail: 'Decorative, outside the reading order.'
-};
-
-const UNKNOWN_NOTE: LayerNote = {
-	label: 'Unknown',
-	detail: 'Studio does not know this element type and keeps it unchanged.'
-};
-
-const TITLE_LABEL = 'Title';
-
 function describeContainer(document: ArticleDocument, tree: DocumentTree, id: NodeId): string {
 	const headingId = findSectionHeading(document, tree, id);
 	if (headingId === undefined) return describeNode(document.nodes[id]);
@@ -72,8 +61,8 @@ function labelLayer(
 	const level = node.type === 'heading' ? levels.get(id) : undefined;
 	if (level !== undefined) {
 		return {
-			label: level === 1 ? TITLE_LABEL : definition.label,
-			typeLabel: `${definition.label} level ${level}`,
+			label: level === 1 ? m.studio_layer_title() : definition.label,
+			typeLabel: m.studio_layer_heading_level({ label: definition.label, level }),
 			icon: HEADING_ICONS[level]
 		};
 	}
@@ -87,8 +76,12 @@ function labelLayer(
 
 function noteLayer(document: ArticleDocument, id: NodeId): LayerNote | undefined {
 	const node = document.nodes[id];
-	if (!isKnownNode(node)) return UNKNOWN_NOTE;
-	return isDecorative(node) ? DECORATIVE_NOTE : undefined;
+	if (!isKnownNode(node)) {
+		return { label: m.studio_layer_unknown_label(), detail: m.studio_layer_unknown_detail() };
+	}
+	return isDecorative(node)
+		? { label: m.studio_layer_decorative_label(), detail: m.studio_layer_decorative_detail() }
+		: undefined;
 }
 
 function splitQuery(query: string): string[] {

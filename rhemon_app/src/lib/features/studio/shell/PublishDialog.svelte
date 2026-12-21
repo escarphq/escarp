@@ -1,5 +1,6 @@
 <!-- SPDX-License-Identifier: AGPL-3.0-only -->
 <script lang="ts">
+	import { m } from '#lib/paraglide/messages.js';
 	import { onMount, tick, untrack } from 'svelte';
 	import { goto } from '$app/navigation';
 	import { resolve } from '$app/paths';
@@ -40,7 +41,6 @@
 		| { kind: 'published'; publication: Publication };
 
 	const SLUG_CODES = ['slug_taken', 'slug_required', 'invalid_slug'];
-	const LANGUAGE_REQUIRED = 'Choose the language the article is written in.';
 	const MAX_SUMMARY_LENGTH = 500;
 
 	const session = getStudioSession();
@@ -66,10 +66,12 @@
 
 	const addressHint = $derived(
 		session.language === undefined || session.language === UNDETERMINED_LANGUAGE
-			? 'The full address also contains the language.'
+			? m.studio_publish_address_hint_language()
 			: slug.trim() === ''
-				? 'Use lowercase letters, digits and single hyphens.'
-				: `The article appears at ${describeArticleUrl(session.language, slug.trim())}`
+				? m.studio_publish_address_hint_slug()
+				: m.studio_publish_address_hint_url({
+						url: describeArticleUrl(session.language, slug.trim())
+					})
 	);
 
 	const initialView = untrack(() => view);
@@ -77,13 +79,11 @@
 	const publicationNoteId = `${formId}-publication-note`;
 	const publicationNote = $derived.by(() => {
 		if (!profile) {
-			return isNew
-				? 'Publishing makes this article public immediately. Everyone can read it.'
-				: 'Publishing makes your changes public immediately. Everyone can read them.';
+			return isNew ? m.studio_publish_note_new_article() : m.studio_publish_note_revision();
 		}
 		return profile.published
-			? 'Publishing makes this page public immediately and replaces the current version, which is not kept.'
-			: 'Publishing makes your profile page public immediately. Everyone can see it.';
+			? m.studio_publish_note_replace_profile()
+			: m.studio_publish_note_new_profile();
 	});
 
 	onMount(() => void media.refreshDocument());
@@ -106,7 +106,9 @@
 			slug = slug.trim();
 			slugError = findSlugProblem(slug);
 			languageError =
-				sync.target.language === UNDETERMINED_LANGUAGE ? LANGUAGE_REQUIRED : undefined;
+				sync.target.language === UNDETERMINED_LANGUAGE
+					? m.studio_failure_language_required()
+					: undefined;
 			if (slugError !== undefined || languageError !== undefined) return;
 			sync.setSlug(slug);
 		}
@@ -141,7 +143,7 @@
 					return;
 				}
 				if (hasCode(outcome.failure, 'language_required')) {
-					languageError = LANGUAGE_REQUIRED;
+					languageError = m.studio_failure_language_required();
 					view = { kind: 'form' };
 					return;
 				}
@@ -171,7 +173,7 @@
 		} else if (status.kind === 'troubled') {
 			view = describeRejected(status.trouble.failure);
 		} else {
-			view = { kind: 'failed', message: 'The draft could not be saved before publishing.' };
+			view = { kind: 'failed', message: m.studio_publish_save_failed() };
 		}
 	}
 
@@ -205,36 +207,35 @@
 
 <Dialog
 	bind:element={dialog}
-	title={view.kind === 'published' ? 'Published' : 'Publish'}
+	title={view.kind === 'published' ? m.studio_status_published_label() : m.studio_command_publish()}
 	locked={busy}
 	onclose={close}
 >
 	{#if view.kind === 'published'}
 		{#if view.publication.kind === 'article'}
 			<p role="status" tabindex="-1" data-result>
-				“{view.publication.article.title}” is published. Everyone can read it now, and the revision
-				history shows your changes.
+				{m.studio_publish_article_published({ title: view.publication.article.title })}
 			</p>
 		{:else if view.publication.profile.visibility === 'public'}
 			<p role="status" tabindex="-1" data-result>
-				Your profile page is published. Everyone can see it now.
+				{m.studio_publish_profile_published()}
 			</p>
 		{:else}
 			<p role="status" tabindex="-1" data-result>
-				Your profile page was published and has been made private since.
+				{m.studio_publish_profile_made_private()}
 			</p>
 		{/if}
 	{:else}
 		{#if view.kind === 'problems'}
 			<div role="alert" class="notice" tabindex="-1" data-result>
-				<p>The draft is kept, but it cannot be published yet:</p>
+				<p>{m.studio_publish_problems_intro()}</p>
 				<ul>
 					{#each view.problems as problem, index (index)}
 						{@const { nodeId } = problem}
 						<li>
 							<span>{problem.message}</span>
 							{#if nodeId !== undefined}
-								<ActionButton onclick={() => show(nodeId)}>Show</ActionButton>
+								<ActionButton onclick={() => show(nodeId)}>{m.studio_action_show()}</ActionButton>
 							{/if}
 						</li>
 					{/each}
@@ -244,62 +245,57 @@
 			<div role="alert" class="notice" tabindex="-1" data-result>
 				{#if profile}
 					<p>
-						Your profile page was published again after you started this draft. Nothing was
-						published now and your draft is unchanged.
+						{m.studio_publish_outdated_profile()}
 					</p>
 					<p>
-						If you replace it, the other version is lost, because earlier versions of a profile page
-						are not kept.
+						{m.studio_publish_outdated_profile_replace()}
 					</p>
 				{:else}
 					<p>
-						The article was changed after you started this draft. Nothing was published and your
-						draft is unchanged.
+						{m.studio_publish_outdated_article()}
 					</p>
 					<p>
 						<a
 							href={resolveRevisionPath({ slug: session.articleId ?? '' }, view.headRevisionId)}
 							target="_blank"
 						>
-							Read the current revision
+							{m.studio_publish_outdated_read_revision()}
 						</a>
-						and add what is missing to your draft. If you replace it, your version becomes the article
-						and the other changes remain in the revision history only.
+						{m.studio_publish_outdated_article_replace()}
 					</p>
 				{/if}
 			</div>
 		{:else if view.kind === 'translated'}
 			<div role="alert" class="notice" tabindex="-1" data-result>
 				<p>
-					The article already exists in
+					{m.studio_publish_translated_before()}
 					<a href={resolveArticlePath({ slug: view.articleId })} target="_blank">
 						{describeLanguage(view.language)}
-					</a>. Nothing was published and your draft is unchanged.
+					</a>{m.studio_publish_translated_after()}
 				</p>
 				<p>
-					Add what is missing to the existing version, or choose another language for your draft.
+					{m.studio_publish_translated_hint()}
 				</p>
 			</div>
 		{:else if view.kind === 'unconfirmed'}
 			<p role="alert" class="notice" tabindex="-1" data-result>
-				The connection was interrupted, so it is unclear whether the {profile ? 'page' : 'article'} was
-				published. Try again to find out. It is not published twice.
+				{profile ? m.studio_publish_unconfirmed_page() : m.studio_publish_unconfirmed_article()}
 			</p>
 		{:else if view.kind === 'failed'}
 			<p role="alert" class="notice" tabindex="-1" data-result>
-				Nothing was published. {view.message}
+				{m.studio_publish_failed({ message: view.message })}
 			</p>
 		{/if}
 		{#if blockers.length > 0}
 			<div role="status" class="notice">
-				<p>Some images cannot be published yet:</p>
+				<p>{m.studio_publish_images_blocked()}</p>
 				<ul>
 					{#each blockers as blocker (blocker.mediaId)}
 						<li>
 							<span>{blocker.message}</span>
 							<span class="item-actions">
 								<ActionButton disabled={busy} onclick={() => show(blocker.nodeId)}>
-									Show
+									{m.studio_action_show()}
 								</ActionButton>
 								{#if blocker.releasable}
 									<ActionButton
@@ -307,7 +303,7 @@
 										onclick={() =>
 											(session.mediaDialog = { kind: 'release', mediaId: blocker.mediaId })}
 									>
-										Release…
+										{m.studio_action_release()}
 									</ActionButton>
 								{/if}
 							</span>
@@ -318,7 +314,7 @@
 		{/if}
 		{#if session.canvasUploads.pending.length > 0}
 			<p role="status" class="notice">
-				Images that are still being uploaded are not part of the document yet.
+				{m.studio_publish_images_uploading()}
 			</p>
 		{/if}
 		<form
@@ -330,7 +326,7 @@
 		>
 			{#if isNew}
 				<DialogField
-					label="Address"
+					label={m.studio_publish_field_address()}
 					autofocus
 					hint={addressHint}
 					error={slugError}
@@ -340,7 +336,7 @@
 				/>
 				{#if session.language !== undefined}
 					<SelectField
-						label="Language"
+						label={m.studio_publish_field_language()}
 						options={listLanguageOptions(session.language)}
 						value={session.language}
 						disabled={busy || view.kind === 'unconfirmed'}
@@ -355,10 +351,12 @@
 			{/if}
 			{#if !profile}
 				<DialogField
-					label="Summary of your changes"
+					label={m.studio_publish_field_summary()}
 					autofocus={!isNew}
-					placeholder={isNew ? 'Create the article' : 'What did you change?'}
-					hint="Optional. Shown in the public revision history."
+					placeholder={isNew
+						? m.studio_publish_placeholder_new()
+						: m.studio_publish_placeholder_change()}
+					hint={m.studio_publish_summary_hint()}
 					maxlength={MAX_SUMMARY_LENGTH}
 					disabled={busy || view.kind === 'unconfirmed'}
 					bind:value={summary}
@@ -371,10 +369,12 @@
 	{#snippet actions()}
 		{#if view.kind === 'published'}
 			{@const { publication } = view}
-			<ActionButton disabled={busy} onclick={() => dialog?.close()}>Continue editing</ActionButton>
+			<ActionButton disabled={busy} onclick={() => dialog?.close()}>
+				{m.studio_publish_continue_editing()}
+			</ActionButton>
 			{#if publication.kind === 'article'}
 				<ActionButton primary disabled={busy} onclick={() => void viewArticle(publication.article)}>
-					View article
+					{m.studio_publish_view_article()}
 				</ActionButton>
 			{:else if profile}
 				<ActionButton
@@ -382,15 +382,17 @@
 					disabled={busy}
 					onclick={() => void goto(resolve('/@[username]', { username: profile.account.username }))}
 				>
-					View profile
+					{m.studio_publish_view_profile()}
 				</ActionButton>
 			{/if}
 		{:else}
-			<ActionButton disabled={busy} onclick={() => dialog?.close()}>Cancel</ActionButton>
+			<ActionButton disabled={busy} onclick={() => dialog?.close()}>
+				{m.studio_action_cancel()}
+			</ActionButton>
 			{#if view.kind === 'outdated'}
 				{@const { headRevisionId } = view}
 				<ActionButton primary disabled={busy} onclick={() => void replaceRevision(headRevisionId)}>
-					Replace with my version
+					{m.studio_publish_replace()}
 				</ActionButton>
 			{:else}
 				<ActionButton
@@ -400,7 +402,11 @@
 					disabled={busy}
 					aria-describedby={publicationNoteId}
 				>
-					{busy ? 'Publishing…' : view.kind === 'form' ? 'Publish' : 'Try again'}
+					{busy
+						? m.studio_publish_publishing()
+						: view.kind === 'form'
+							? m.studio_command_publish()
+							: m.studio_action_try_again()}
 				</ActionButton>
 			{/if}
 		{/if}

@@ -1,5 +1,6 @@
 <!-- SPDX-License-Identifier: AGPL-3.0-only -->
 <script lang="ts">
+	import { m } from '#lib/paraglide/messages.js';
 	import { describeArticleUrl } from '#lib/features/articles/article-reference.ts';
 	import type { PublishedAddress } from '../session/published-address.svelte.ts';
 	import AddressChangeDialog from './AddressChangeDialog.svelte';
@@ -24,29 +25,27 @@
 </script>
 
 <AddressChangeDialog
-	title="Change address"
+	title={m.studio_address_change_title()}
 	{form}
 	{address}
 	changes={form.changesSlug}
-	action="Change address"
+	action={m.studio_address_change_title()}
 	{onclose}
 >
 	{#snippet fields()}
 		<p>
-			Current address:
+			{m.studio_address_current()}
 			<strong class="address">{describeArticleUrl(address.language, address.slug)}</strong>
 		</p>
 		<AddressChangeFields {form} asksForReason autofocus />
 	{/snippet}
 	{#if form.changesSlug && form.preview !== undefined}
 		<p>
-			New address: <strong class="address">{form.preview}</strong>. This takes effect for everyone
-			right away.
+			{m.studio_address_new()} <strong class="address">{form.preview}</strong>. {m.studio_address_new_effect()}
 		</p>
 	{/if}
 	<p>
-		Earlier addresses keep leading to the article. To return to one of them, enter it again. Title,
-		language and content stay the same, and your draft is not published.
+		{m.studio_address_earlier()}
 	</p>
 </AddressChangeDialog>
 

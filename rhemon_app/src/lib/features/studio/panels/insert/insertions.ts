@@ -1,5 +1,6 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 
+import { m } from '#lib/paraglide/messages.js';
 import { generateUuidV7 } from '#lib/features/documents/ids.ts';
 import type { NodeId } from '#lib/features/documents/types.ts';
 import { insertShape } from '../../canvas/actions.ts';
@@ -12,7 +13,6 @@ import type { LibraryItem } from './library.ts';
 
 const TEXT_TOOL_WIDTH = 320;
 const TEXT_TOOL_HEIGHT = 32;
-const MISSING_ARTICLE_REASON = 'This document has no article to insert into.';
 
 export function findUnavailableReason(
 	session: StudioSession,
@@ -26,7 +26,9 @@ export function findUnavailableReason(
 			return session.editor.editable ? undefined : session.freeLayoutReason();
 		case 'media':
 		case 'content':
-			return session.editor.tree.root === undefined ? MISSING_ARTICLE_REASON : undefined;
+			return session.editor.tree.root === undefined
+				? m.studio_insert_missing_article_reason()
+				: undefined;
 	}
 }
 

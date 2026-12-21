@@ -1,5 +1,6 @@
 <!-- SPDX-License-Identifier: AGPL-3.0-only -->
 <script lang="ts">
+	import { m } from '#lib/paraglide/messages.js';
 	import Boxes from '@lucide/svelte/icons/boxes';
 	import FileQuestionMark from '@lucide/svelte/icons/file-question-mark';
 	import Shapes from '@lucide/svelte/icons/shapes';
@@ -31,14 +32,14 @@
 {#if ids.length === 0}
 	<EmptyHint
 		icon={TextCursorInput}
-		title="No selection"
-		text="Select an element to see its text, sources, accessibility and structure."
+		title={m.studio_content_none_title()}
+		text={m.studio_content_none_text()}
 	/>
 {:else if id === undefined || node === undefined}
 	<EmptyHint
 		icon={Boxes}
-		title="{ids.length} elements selected"
-		text="Select a single element to inspect its content."
+		title={m.studio_content_many_title({ count: ids.length })}
+		text={m.studio_content_many_text()}
 	/>
 	<IssuesSection {ids} />
 {:else}
@@ -65,14 +66,14 @@
 	{:else if kind === 'shape'}
 		<InspectorNotice
 			icon={Shapes}
-			title="Decorative"
-			text="Shapes have no content and stay outside the reading order, so screen readers and the reader mode skip them."
+			title={m.studio_content_decorative_title()}
+			text={m.studio_content_decorative_text()}
 		/>
 	{:else}
 		<InspectorNotice
 			icon={FileQuestionMark}
-			title="Preserved"
-			text="This element type is unknown to this version of Studio. Studio preserves it unchanged."
+			title={m.studio_content_preserved_title()}
+			text={m.studio_content_preserved_text()}
 		/>
 	{/if}
 	<IssuesSection ids={[id]} />

@@ -1,5 +1,6 @@
 <!-- SPDX-License-Identifier: AGPL-3.0-only -->
 <script lang="ts">
+	import { m } from '#lib/paraglide/messages.js';
 	import Bold from '@lucide/svelte/icons/bold';
 	import Code from '@lucide/svelte/icons/code';
 	import Italic from '@lucide/svelte/icons/italic';
@@ -29,7 +30,7 @@
 		onfocusout: (event: FocusEvent) => void;
 	}
 
-	const INVALID_LINK = 'Use an http, https or mailto address.';
+	const INVALID_LINK = m.studio_format_invalid_link();
 
 	const MARK_BUTTONS: readonly {
 		mark: SimpleMarkName;
@@ -37,17 +38,17 @@
 		icon: StudioIcon;
 		key: string;
 	}[] = [
-		{ mark: 'strong', label: 'Bold', icon: Bold, key: 'B' },
-		{ mark: 'emphasis', label: 'Italic', icon: Italic, key: 'I' },
-		{ mark: 'code', label: 'Code', icon: Code, key: 'E' },
-		{ mark: 'subscript', label: 'Subscript', icon: Subscript, key: ',' },
-		{ mark: 'superscript', label: 'Superscript', icon: Superscript, key: '.' }
+		{ mark: 'strong', label: m.studio_format_bold(), icon: Bold, key: 'B' },
+		{ mark: 'emphasis', label: m.studio_format_italic(), icon: Italic, key: 'I' },
+		{ mark: 'code', label: m.studio_format_code(), icon: Code, key: 'E' },
+		{ mark: 'subscript', label: m.studio_format_subscript(), icon: Subscript, key: ',' },
+		{ mark: 'superscript', label: m.studio_format_superscript(), icon: Superscript, key: '.' }
 	];
 
 	const LIST_BUTTONS: readonly { kind: ListKind; label: string; icon: StudioIcon; key: string }[] =
 		[
-			{ kind: 'bulleted', label: 'Bulleted list', icon: List, key: '8' },
-			{ kind: 'numbered', label: 'Numbered list', icon: ListOrdered, key: '7' }
+			{ kind: 'bulleted', label: m.studio_format_bulleted(), icon: List, key: '8' },
+			{ kind: 'numbered', label: m.studio_format_numbered(), icon: ListOrdered, key: '7' }
 		];
 
 	let { textEditor, apple, element = $bindable(), onfocusout }: Props = $props();
@@ -60,7 +61,7 @@
 	const selectText: Attachment<HTMLInputElement> = (field) => field.select();
 
 	function modKey(key: string): string {
-		return apple ? `⌘${key}` : `Ctrl+${key}`;
+		return apple ? `⌘${key}` : `${m.studio_key_ctrl()}+${key}`;
 	}
 
 	function applyLink() {
@@ -92,7 +93,7 @@
 	bind:this={element}
 	class="format-bar"
 	role="toolbar"
-	aria-label="Text formatting"
+	aria-label={m.studio_format_label()}
 	tabindex="-1"
 	data-text-format-bar
 	{onfocusout}
@@ -114,7 +115,7 @@
 			/>
 		{/each}
 		<IconButton
-			label="Link"
+			label={m.studio_format_link()}
 			icon={Link}
 			size="sm"
 			shortcut={modKey('K')}
@@ -122,7 +123,7 @@
 			pressed={findLinkHref(editorState) !== undefined}
 			active={findLinkHref(editorState) !== undefined}
 			disabled={editorState.selection.empty && findLinkHref(editorState) === undefined}
-			reason="Select text to link it."
+			reason={m.studio_format_link_reason()}
 			onclick={() => textEditor.requestLink()}
 		/>
 		{#if textEditor.kind === 'text'}
@@ -132,7 +133,7 @@
 					label={button.label}
 					icon={button.icon}
 					size="sm"
-					shortcut={modKey(`Shift+${button.key}`)}
+					shortcut={modKey(`${m.studio_key_shift()}+${button.key}`)}
 					placement="top"
 					pressed={findListKind(editorState) === button.kind}
 					active={findListKind(editorState) === button.kind}
@@ -147,7 +148,7 @@
 			bind:value={textEditor.linkDraft}
 			class={['link-field', { invalid: linkInvalid }]}
 			type="url"
-			aria-label="Link address"
+			aria-label={m.studio_format_link_address()}
 			aria-invalid={linkInvalid}
 			placeholder="https://"
 			title={linkInvalid ? INVALID_LINK : undefined}
@@ -156,7 +157,7 @@
 			onkeydown={handleLinkKeydown}
 		/>
 		<button type="button" class="link-action" onclick={applyLink}>
-			{textEditor.linkDraft.trim() === '' ? 'Remove' : 'Apply'}
+			{textEditor.linkDraft.trim() === '' ? m.studio_format_remove() : m.studio_format_apply()}
 		</button>
 	{/if}
 </div>

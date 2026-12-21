@@ -1,5 +1,6 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 
+import { m } from '#lib/paraglide/messages.js';
 import BookOpenText from '@lucide/svelte/icons/book-open-text';
 import Circle from '@lucide/svelte/icons/circle';
 import ClipboardList from '@lucide/svelte/icons/clipboard-list';
@@ -67,7 +68,14 @@ const STRUCTURAL: ElementCapabilities['canvas'] = {
 	editText: false
 };
 
-const SHAPE_LABELS = { rectangle: 'Rectangle', ellipse: 'Ellipse' } as const;
+const SHAPE_LABELS = {
+	get rectangle() {
+		return m.studio_tool_rectangle();
+	},
+	get ellipse() {
+		return m.studio_tool_ellipse();
+	}
+} as const;
 const SHAPE_ICONS = { rectangle: Square, ellipse: Circle } as const;
 
 function excerpt(text: string): string {
@@ -85,35 +93,45 @@ function describeTextBlocks(blocks: unknown): string {
 
 const ELEMENTS: ElementDefinitions = {
 	article: {
-		label: 'Article',
+		get label() {
+			return m.studio_element_article();
+		},
 		icon: BookOpenText,
 		placeable: false,
 		capabilities: { canvas: STRUCTURAL, simple: { editContent: false, delete: false } },
 		describe: () => ''
 	},
 	profile: {
-		label: 'Profile',
+		get label() {
+			return m.studio_element_profile();
+		},
 		icon: UserRound,
 		placeable: false,
 		capabilities: { canvas: STRUCTURAL, simple: { editContent: false, delete: false } },
 		describe: () => ''
 	},
 	section: {
-		label: 'Section',
+		get label() {
+			return m.studio_element_section();
+		},
 		icon: Section,
 		placeable: false,
 		capabilities: { canvas: STRUCTURAL, simple: { editContent: false, delete: true } },
 		describe: () => ''
 	},
 	group: {
-		label: 'Group',
+		get label() {
+			return m.studio_element_group();
+		},
 		icon: Group,
 		placeable: true,
 		capabilities: { canvas: FREELY_PLACED, simple: { editContent: false, delete: false } },
 		describe: () => ''
 	},
 	heading: {
-		label: 'Heading',
+		get label() {
+			return m.studio_element_heading();
+		},
 		icon: Heading1,
 		placeable: true,
 		capabilities: {
@@ -123,7 +141,9 @@ const ELEMENTS: ElementDefinitions = {
 		describe: (node) => excerpt(toPlainText(node.content))
 	},
 	text: {
-		label: 'Text',
+		get label() {
+			return m.studio_element_text();
+		},
 		icon: Pilcrow,
 		placeable: true,
 		capabilities: {
@@ -133,7 +153,9 @@ const ELEMENTS: ElementDefinitions = {
 		describe: (node) => describeTextBlocks(node.blocks)
 	},
 	figure: {
-		label: 'Figure',
+		get label() {
+			return m.studio_element_figure();
+		},
 		icon: Image,
 		placeable: true,
 		capabilities: {
@@ -143,14 +165,18 @@ const ELEMENTS: ElementDefinitions = {
 		describe: (node) => (typeof node.alt === 'string' ? excerpt(node.alt) : '')
 	},
 	facts: {
-		label: 'Key facts',
+		get label() {
+			return m.studio_element_facts();
+		},
 		icon: ClipboardList,
 		placeable: true,
 		capabilities: { canvas: FREELY_PLACED, simple: { editContent: true, delete: true } },
 		describe: () => ''
 	},
 	shape: {
-		label: 'Shape',
+		get label() {
+			return m.studio_element_shape();
+		},
 		icon: Shapes,
 		placeable: true,
 		capabilities: { canvas: FREELY_PLACED, simple: { editContent: false, delete: false } },
@@ -158,7 +184,9 @@ const ELEMENTS: ElementDefinitions = {
 		iconFor: (node) => (isShapeKind(node.shape) ? SHAPE_ICONS[node.shape] : Shapes)
 	},
 	path: {
-		label: 'Drawing',
+		get label() {
+			return m.studio_element_drawing();
+		},
 		icon: Spline,
 		placeable: true,
 		capabilities: { canvas: FREELY_PLACED, simple: { editContent: false, delete: false } },
@@ -167,7 +195,9 @@ const ELEMENTS: ElementDefinitions = {
 };
 
 const UNKNOWN_ELEMENT: ElementDefinition = {
-	label: 'Unknown element',
+	get label() {
+		return m.studio_element_unknown();
+	},
 	icon: FileQuestionMark,
 	placeable: true,
 	capabilities: { canvas: STRUCTURAL, simple: { editContent: false, delete: false } },

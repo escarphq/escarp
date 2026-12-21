@@ -1,5 +1,6 @@
 <!-- SPDX-License-Identifier: AGPL-3.0-only -->
 <script lang="ts">
+	import { m } from '#lib/paraglide/messages.js';
 	import Ellipsis from '@lucide/svelte/icons/ellipsis';
 	import Keyboard from '@lucide/svelte/icons/keyboard';
 	import { getStudioSession } from '../session/studio-session.svelte.ts';
@@ -20,7 +21,12 @@
 	let moreAnchor = $state<{ x: number; y: number } | undefined>();
 </script>
 
-<div class="tool-rail" role="toolbar" aria-label="Tools" aria-orientation="vertical">
+<div
+	class="tool-rail"
+	role="toolbar"
+	aria-label={m.studio_toolrail_label()}
+	aria-orientation="vertical"
+>
 	{#each GROUPS as group, index (index)}
 		{#if index > 0}
 			<span class="separator" aria-hidden="true"></span>
@@ -42,7 +48,7 @@
 	<span class="separator" aria-hidden="true"></span>
 	<IconButton
 		icon={Ellipsis}
-		label="More tools"
+		label={m.studio_toolrail_more_tools()}
 		placement="right"
 		aria-haspopup="menu"
 		aria-expanded={moreAnchor !== undefined}
@@ -54,7 +60,7 @@
 	<div class="spacer"></div>
 	<IconButton
 		icon={Keyboard}
-		label="Keyboard shortcuts"
+		label={m.studio_command_keyboard_shortcuts()}
 		shortcut={session.commands.shortcut('show-shortcuts')}
 		placement="right"
 		onclick={() => session.commands.run('show-shortcuts')}
@@ -64,7 +70,7 @@
 {#if moreAnchor}
 	<MenuList
 		entries={listMoreTools(session)}
-		label="More tools"
+		label={m.studio_toolrail_more_tools()}
 		x={moreAnchor.x}
 		y={moreAnchor.y}
 		focusFirst
@@ -73,7 +79,7 @@
 	<button
 		type="button"
 		class="dismiss"
-		aria-label="Close menu"
+		aria-label={m.studio_toolrail_close_menu()}
 		tabindex="-1"
 		onclick={() => (moreAnchor = undefined)}
 	></button>

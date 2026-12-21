@@ -1,5 +1,6 @@
 <!-- SPDX-License-Identifier: AGPL-3.0-only -->
 <script lang="ts">
+	import { m } from '#lib/paraglide/messages.js';
 	import Minus from '@lucide/svelte/icons/minus';
 	import Spline from '@lucide/svelte/icons/spline';
 	import type { NodeId, Stroke } from '#lib/features/documents/types.ts';
@@ -29,8 +30,8 @@
 
 	const INITIAL_FILL = '#c2410c';
 	const POINT_KINDS: readonly { value: PointKind; label: string }[] = [
-		{ value: 'corner', label: 'Corner' },
-		{ value: 'smooth', label: 'Smooth' }
+		{ value: 'corner', label: m.studio_path_point_corner() },
+		{ value: 'smooth', label: m.studio_path_point_smooth() }
 	];
 
 	const nodes = $derived(ids.map((id) => [id, findPathNode(editor, id)] as const));
@@ -39,7 +40,7 @@
 	const closed = $derived(nodes.every(([, node]) => node?.closed === true));
 	const editing = $derived(drawing.editPath !== undefined);
 	const editReason = $derived.by(() => {
-		if (ids.length !== 1) return 'Select a single drawing to edit its points.';
+		if (ids.length !== 1) return m.studio_path_select_single();
 		return drawing.canEdit(ids[0]) ? undefined : session.freeLayoutReason();
 	});
 
@@ -49,11 +50,11 @@
 	}
 </script>
 
-<PanelSection title="Path">
+<PanelSection title={m.studio_path_title()}>
 	<div class="row">
-		<span class="label">Edit points</span>
+		<span class="label">{m.studio_path_edit_points()}</span>
 		<Toggle
-			label="Edit points"
+			label={m.studio_path_edit_points()}
 			checked={editing}
 			disabled={editReason !== undefined}
 			reason={editReason}
@@ -63,19 +64,19 @@
 	{#if editing}
 		<div class="point">
 			<Segmented
-				label="Point type"
+				label={m.studio_path_point_type()}
 				options={POINT_KINDS}
 				value={drawing.pointKind}
 				disabled={drawing.pointIndex === undefined}
-				reason="Select a point on the canvas first."
+				reason={m.studio_path_select_point()}
 				onchange={(kind: PointKind) => drawing.setPointKind(kind)}
 			/>
 			<IconButton
 				icon={Minus}
-				label="Remove point"
+				label={m.studio_history_remove_point()}
 				size="sm"
 				disabled={drawing.pointIndex === undefined}
-				reason="Select a point on the canvas first."
+				reason={m.studio_path_select_point()}
 				onclick={() => drawing.removePoint()}
 			/>
 		</div>
@@ -83,10 +84,10 @@
 	<div class="row">
 		<span class="label">
 			<Spline class="studio-icon" aria-hidden="true" />
-			Closed path
+			{m.studio_path_closed()}
 		</span>
 		<Toggle
-			label="Closed path"
+			label={m.studio_path_closed()}
 			checked={closed}
 			onchange={(checked: boolean) => setPathsClosed(editor, ids, checked)}
 		/>
@@ -101,12 +102,12 @@
 	oncommit={commitStrokes}
 />
 <PaintSection
-	title="Fill"
+	title={m.studio_inspector_fill()}
 	paints={fills}
 	removable
 	initial={INITIAL_FILL}
 	disabled={!closed}
-	reason="Only closed paths can have a fill."
+	reason={m.studio_path_fill_reason()}
 	onpreview={(next: Map<NodeId, string>) => editor.store.preview(changePathFills(editor, next))}
 	oncancel={() => editor.store.cancelPreview()}
 	oncommit={(next: Map<NodeId, string | undefined>) =>

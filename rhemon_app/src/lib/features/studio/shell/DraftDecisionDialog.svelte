@@ -1,5 +1,6 @@
 <!-- SPDX-License-Identifier: AGPL-3.0-only -->
 <script lang="ts">
+	import { m } from '#lib/paraglide/messages.js';
 	import { goto } from '$app/navigation';
 	import { resolve } from '$app/paths';
 	import { formatRevisionTimestamp } from '#lib/features/articles/format.ts';
@@ -48,96 +49,106 @@
 <Dialog title={description.label} {locked} onclose={() => (session.draftDecisionOpen = false)}>
 	{#if pause.kind === 'conflict'}
 		<p>
-			This draft was changed in another tab or on another device. The version saved on Rhemon is
-			from {formatRevisionTimestamp(pause.draft.updatedAt)}. Nothing was overwritten.
+			{m.studio_decision_conflict({ date: formatRevisionTimestamp(pause.draft.updatedAt) })}
 		</p>
 		<ul>
 			<li>
-				<strong>Keep my version</strong> replaces the saved version with what you see in this tab.
+				<strong>{m.studio_decision_keep_mine()}</strong>
+				{m.studio_decision_keep_mine_effect()}
 			</li>
 			<li>
-				<strong>Use the saved version</strong> discards the changes in this tab.
+				<strong>{m.studio_decision_use_saved()}</strong>
+				{m.studio_decision_use_saved_effect()}
 			</li>
 		</ul>
-		<p>Download a copy first if you want to keep both.</p>
+		<p>{m.studio_decision_download_first()}</p>
 	{:else if pause.kind === 'local-copy'}
 		<p>
-			This browser already holds other unsaved changes of your account to the same document, for
-			example from a tab where you were signed out or from another tab.
+			{m.studio_decision_local_copy()}
 		</p>
 		<ul>
-			<li><strong>Keep this version</strong> replaces the older unsaved changes.</li>
-			<li><strong>Open the older changes</strong> discards what you see in this tab.</li>
+			<li>
+				<strong>{m.studio_decision_keep_this()}</strong>
+				{m.studio_decision_keep_this_effect()}
+			</li>
+			<li>
+				<strong>{m.studio_decision_open_older()}</strong>
+				{m.studio_decision_open_older_effect()}
+			</li>
 		</ul>
 	{:else if pause.kind === 'published'}
 		<p>
-			This draft was published in another tab or on another device. The changes in this tab are not
-			part of that revision.
+			{m.studio_decision_published_changes()}
 		</p>
 		<p>
-			Save them as a new draft to continue. Check it against the published version before you
-			publish it.
+			{m.studio_decision_published_continue()}
 		</p>
 	{:else if pause.kind === 'elsewhere'}
 		<p>
-			This draft is open in another tab. To keep both tabs from overwriting each other, only one can
-			edit it.
+			{m.studio_decision_elsewhere()}
 		</p>
 		{#if losesChanges}
 			<p class="warning">
-				The latest changes in this tab could not be handed over. Download a copy before you
-				continue.
+				{m.studio_decision_elsewhere_lost()}
 			</p>
 		{/if}
 	{:else}
 		<p>{description.detail}</p>
 		{#if sync.canBackUp}
-			<p>Your changes are kept in this browser.</p>
+			<p>{m.studio_status_backed_up()}</p>
 		{/if}
 	{/if}
 
 	{#snippet actions()}
 		{#if sync.unsaved}
-			<ActionButton disabled={busy} onclick={download}>Download a copy</ActionButton>
+			<ActionButton disabled={busy} onclick={download}>
+				{m.studio_decision_download_copy()}
+			</ActionButton>
 		{/if}
 		{#if pause.kind === 'conflict'}
 			<ActionButton disabled={busy} onclick={() => void decide(discardChanges)}>
-				Use the saved version
+				{m.studio_decision_use_saved()}
 			</ActionButton>
 			<ActionButton
 				primary
 				disabled={busy}
 				onclick={() => void decide(() => sync.overwriteConflict())}
 			>
-				Keep my version
+				{m.studio_decision_keep_mine()}
 			</ActionButton>
 		{:else if pause.kind === 'local-copy'}
 			<ActionButton disabled={busy} onclick={() => void decide(discardChanges)}>
-				Open the older changes
+				{m.studio_decision_open_older()}
 			</ActionButton>
 			<ActionButton
 				primary
 				disabled={busy}
 				onclick={() => void decide(() => sync.replaceLocalCopy())}
 			>
-				Keep this version
+				{m.studio_decision_keep_this()}
 			</ActionButton>
 		{:else if pause.kind === 'published' || pause.kind === 'missing'}
 			<ActionButton disabled={busy} onclick={() => void decide(discardChanges)}>
-				Discard my changes
+				{m.studio_decision_discard()}
 			</ActionButton>
 			<ActionButton
 				primary
 				disabled={busy}
 				onclick={() => void decide(() => sync.saveAsNewDraft())}
 			>
-				Save as a new draft
+				{m.studio_decision_save_as_new()}
 			</ActionButton>
 		{:else if pause.kind === 'elsewhere'}
-			<ActionButton onclick={() => void goto(resolve('/studio'))}>Close this draft</ActionButton>
-			<ActionButton primary onclick={() => session.reopen(true)}>Edit here</ActionButton>
+			<ActionButton onclick={() => void goto(resolve('/studio'))}>
+				{m.studio_decision_close_draft()}
+			</ActionButton>
+			<ActionButton primary onclick={() => session.reopen(true)}>
+				{m.studio_decision_edit_here()}
+			</ActionButton>
 		{:else if pause.kind === 'signed-out' || pause.kind === 'other-account'}
-			<a class="sign-in" href={resolve('/login')} target="_blank">Sign in in a new tab</a>
+			<a class="sign-in" href={resolve('/login')} target="_blank">
+				{m.studio_action_sign_in_new_tab()}
+			</a>
 		{/if}
 	{/snippet}
 </Dialog>

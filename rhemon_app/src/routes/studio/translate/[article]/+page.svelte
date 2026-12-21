@@ -1,5 +1,6 @@
 <!-- SPDX-License-Identifier: AGPL-3.0-only -->
 <script lang="ts">
+	import { m } from '#lib/paraglide/messages.js';
 	import { goto } from '$app/navigation';
 	import { resolve } from '$app/paths';
 	import StudioPage from '#lib/features/studio/shell/StudioPage.svelte';
@@ -10,11 +11,11 @@
 </script>
 
 <svelte:head>
-	<title>Create translation · Studio · Rhemon</title>
+	<title>{m.studio_page_title_translate()}</title>
 </svelte:head>
 
 <StudioPage>
-	<h1>Create translation</h1>
+	<h1>{m.studio_command_create_translation()}</h1>
 	{#key data}
 		<TranslationForm
 			articleId={data.articleId}

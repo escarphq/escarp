@@ -1,5 +1,6 @@
 <!-- SPDX-License-Identifier: AGPL-3.0-only -->
 <script lang="ts">
+	import { m } from '#lib/paraglide/messages.js';
 	import ChevronRight from '@lucide/svelte/icons/chevron-right';
 	import Eye from '@lucide/svelte/icons/eye';
 	import Lock from '@lucide/svelte/icons/lock';
@@ -39,8 +40,8 @@
 		onpointerleave
 	}: Props = $props();
 
-	const VISIBILITY_REASON = 'Hiding layers is planned as document data and not available yet.';
-	const LOCKING_REASON = 'Locking layers is planned as document data and not available yet.';
+	const VISIBILITY_REASON = m.studio_layers_hiding_reason();
+	const LOCKING_REASON = m.studio_layers_locking_reason();
 	const FIRST_GUIDED_LEVEL = 1;
 
 	const guideLevels = $derived(
@@ -50,11 +51,13 @@
 		)
 	);
 	const lockedLeaf = $derived(row.locked && !row.hasChildren);
-	const lockedDetail = $derived(
-		`${row.typeLabel} cannot be edited in the Canvas editor. Studio keeps it unchanged.`
-	);
+	const lockedDetail = $derived(m.studio_layers_locked_detail({ type: row.typeLabel }));
 	const spokenDetails = $derived(
-		[row.typeLabel, row.note?.detail, lockedLeaf ? 'not editable' : undefined]
+		[
+			row.typeLabel,
+			row.note?.detail,
+			lockedLeaf ? m.studio_layers_not_editable_spoken() : undefined
+		]
 			.filter(Boolean)
 			.join(', ')
 	);
@@ -112,7 +115,7 @@
 	<span class="actions" data-layer-action>
 		<IconButton
 			icon={Eye}
-			label="Hide layer"
+			label={m.studio_layers_hide()}
 			size="sm"
 			placement="right"
 			tabindex={-1}
@@ -123,7 +126,7 @@
 		{#if lockedLeaf}
 			<span
 				class="locked"
-				{@attach tooltip({ label: 'Not editable', detail: lockedDetail }, 'right')}
+				{@attach tooltip({ label: m.studio_layers_not_editable(), detail: lockedDetail }, 'right')}
 				aria-hidden="true"
 			>
 				<Lock class="studio-icon" />
@@ -131,7 +134,7 @@
 		{:else}
 			<IconButton
 				icon={LockOpen}
-				label="Lock layer"
+				label={m.studio_layers_lock()}
 				size="sm"
 				placement="right"
 				tabindex={-1}

@@ -1,5 +1,7 @@
 <!-- SPDX-License-Identifier: AGPL-3.0-only -->
 <script lang="ts">
+	import { m } from '#lib/paraglide/messages.js';
+	import { toInlineLabel } from '../inline-label.ts';
 	import Minus from '@lucide/svelte/icons/minus';
 	import Plus from '@lucide/svelte/icons/plus';
 	import { describeHeightProblem } from '../canvas/breakpoints.ts';
@@ -18,30 +20,34 @@
 	const { editor, drawing } = session;
 
 	const PERCENT = 100;
-	const DRAWING_HINTS: Readonly<Record<DrawingToolId, string>> = {
-		pencil: 'Drag to draw. Press Esc to stop drawing.',
-		pen: 'Click to add points, drag to curve. Click the first point to close, press Enter to finish.'
+	const DRAWING_HINTS: Readonly<Record<DrawingToolId, () => string>> = {
+		pencil: m.studio_status_hint_pencil,
+		pen: m.studio_status_hint_pen
 	};
-	const EDIT_PATH_HINT =
-		'Drag points and handles. Click the path to add a point. Press Esc to finish.';
 
 	const selectionText = $derived.by(() => {
 		const ids = editor.selectedIds;
-		if (ids.length === 0) return 'No selection';
-		if (ids.length > 1) return `${ids.length} elements selected`;
+		if (ids.length === 0) return m.studio_status_no_selection();
+		if (ids.length > 1) return m.studio_status_elements_selected({ count: ids.length });
 		const node = editor.document.nodes[ids[0]];
 		const box = editor.boxes.get(ids[0]);
-		const label = node ? resolveElement(node).label : 'Element';
+		const label = node ? resolveElement(node).label : m.studio_status_element();
 		if (!box) return label;
-		return `${label} · ${Math.round(box.width)} × ${Math.round(box.height)} at ${Math.round(box.x)}, ${Math.round(box.y)}`;
+		return m.studio_status_selection_box({
+			label,
+			width: Math.round(box.width),
+			height: Math.round(box.height),
+			x: Math.round(box.x),
+			y: Math.round(box.y)
+		});
 	});
 
 	const hint = $derived.by(() => {
 		if (editor.readerPreview)
-			return { text: 'Reader preview. Editing is paused.', informative: true };
+			return { text: m.studio_status_hint_reader_preview(), informative: true };
 		if (editor.textEdit) {
 			return {
-				text: session.textNotice ?? 'Editing text. Press Esc to finish.',
+				text: session.textNotice ?? m.studio_status_hint_editing_text(),
 				informative: true
 			};
 		}
@@ -53,22 +59,22 @@
 		}
 		if (heightProblem) return { text: describeHeightProblem(heightProblem), informative: true };
 		if (drawing.notice) return { text: drawing.notice, informative: true };
-		if (drawing.editPath) return { text: EDIT_PATH_HINT, informative: true };
+		if (drawing.editPath) return { text: m.studio_status_hint_edit_path(), informative: true };
 		const tool = findTool(session.tool);
-		if (tool.drawing) return { text: DRAWING_HINTS[tool.drawing], informative: true };
+		if (tool.drawing) return { text: DRAWING_HINTS[tool.drawing](), informative: true };
 		if (tool.shape) {
 			return {
-				text: `Click on the canvas to place a ${tool.label.toLowerCase()}.`,
+				text: m.studio_status_hint_place_shape({ shape: toInlineLabel(tool.label) }),
 				informative: true
 			};
 		}
-		if (session.tool === 'hand') return { text: 'Drag to move the canvas.', informative: true };
+		if (session.tool === 'hand') return { text: m.studio_status_hint_hand(), informative: true };
 		if (!editor.editable) return { text: session.freeLayoutReason(), informative: true };
 		if (editor.scoped) {
-			return { text: 'Editing inside a group. Press Esc to leave it.', informative: true };
+			return { text: m.studio_status_hint_in_group(), informative: true };
 		}
 		return {
-			text: 'Shift-click to add to the selection. Space and drag to pan.',
+			text: m.studio_status_hint_default(),
 			informative: false
 		};
 	});
@@ -77,7 +83,7 @@
 		const label = BREAKPOINT_LABELS[editor.breakpoint];
 		const layout = editor.articleLayout;
 		if (layout) return `${label} · ${layout.width} × ${editor.articleHeight ?? layout.height}`;
-		return `${label} · ${editor.stageWidth} px · Flow`;
+		return m.studio_status_dimensions_flow({ label, width: editor.stageWidth });
 	});
 
 	let zoomAnchor = $state<{ x: number; bottom: number; alignRight: number } | undefined>();
@@ -101,7 +107,7 @@
 		<div class="zoom">
 			<IconButton
 				icon={Minus}
-				label="Zoom out"
+				label={m.studio_command_zoom_out()}
 				size="sm"
 				placement="top"
 				shortcut={session.commands.shortcut('zoom-out')}
@@ -112,7 +118,7 @@
 				class="zoom-value"
 				aria-haspopup="menu"
 				aria-expanded={zoomAnchor !== undefined}
-				aria-label="Zoom options"
+				aria-label={m.studio_status_zoom_options()}
 				onclick={(event) => {
 					const rect = event.currentTarget.getBoundingClientRect();
 					zoomAnchor = zoomAnchor
@@ -124,7 +130,7 @@
 			</button>
 			<IconButton
 				icon={Plus}
-				label="Zoom in"
+				label={m.studio_command_zoom_in()}
 				size="sm"
 				placement="top"
 				shortcut={session.commands.shortcut('zoom-in')}
@@ -137,7 +143,7 @@
 {#if zoomAnchor}
 	<MenuList
 		entries={zoomEntries}
-		label="Zoom"
+		label={m.studio_status_zoom()}
 		x={zoomAnchor.x}
 		y={zoomAnchor.bottom}
 		alignBottom={zoomAnchor.bottom}

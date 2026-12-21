@@ -1,5 +1,6 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 
+import { m } from '#lib/paraglide/messages.js';
 import { canonicalizeFrame } from '#lib/features/documents/layout.ts';
 import { setFrame, setNodeField, type Operation } from '#lib/features/documents/operations.ts';
 import type { AssetId, Frame, NodeId } from '#lib/features/documents/types.ts';
@@ -16,17 +17,33 @@ import {
 import { FRAME_FIELD_LABELS, setFrameField, type FrameField } from './frame-fields.ts';
 
 export const ALIGNMENT_LABELS: Readonly<Record<Alignment, string>> = {
-	left: 'Align left',
-	center: 'Align horizontal centers',
-	right: 'Align right',
-	top: 'Align top',
-	middle: 'Align vertical centers',
-	bottom: 'Align bottom'
+	get left() {
+		return m.studio_align_left();
+	},
+	get center() {
+		return m.studio_align_horizontal_centers();
+	},
+	get right() {
+		return m.studio_align_right();
+	},
+	get top() {
+		return m.studio_align_top();
+	},
+	get middle() {
+		return m.studio_align_vertical_centers();
+	},
+	get bottom() {
+		return m.studio_align_bottom();
+	}
 };
 
 export const DISTRIBUTION_LABELS: Readonly<Record<DistributionAxis, string>> = {
-	horizontal: 'Distribute horizontally',
-	vertical: 'Distribute vertically'
+	get horizontal() {
+		return m.studio_distribute_horizontally();
+	},
+	get vertical() {
+		return m.studio_distribute_vertically();
+	}
 };
 
 function frameOperation(editor: CanvasEditor, id: NodeId, frame: Frame): Operation {
@@ -114,7 +131,7 @@ function fillTransaction(editor: CanvasEditor, fills: ReadonlyMap<NodeId, string
 	const operations = [...fills]
 		.filter(([id]) => editor.document.nodes[id]?.type === 'shape')
 		.map(([id, fill]) => setNodeField(id, 'fill', fill));
-	return { label: 'Change fill', operations };
+	return { label: m.studio_history_change_fill(), operations };
 }
 
 export function previewShapeFills(editor: CanvasEditor, fills: ReadonlyMap<NodeId, string>) {
@@ -134,7 +151,7 @@ export function setFigureAlt(editor: CanvasEditor, id: NodeId, alt: string) {
 	const node = editor.document.nodes[id];
 	if (node?.type !== 'figure' || node.decorative === true || node.alt === alt) return;
 	editor.store.commit({
-		label: 'Change alternative text',
+		label: m.studio_history_change_alt(),
 		operations: [setNodeField(id, 'alt', alt)]
 	});
 }
@@ -144,7 +161,7 @@ export function replaceFigureMedia(editor: CanvasEditor, id: NodeId, media: Asse
 	if (node?.type !== 'figure' || node.media === media) return;
 	const description = node.decorative === true ? [] : [setNodeField(id, 'alt', '')];
 	editor.store.commit({
-		label: 'Replace image',
+		label: m.studio_history_replace_image(),
 		operations: [setNodeField(id, 'media', media), ...description]
 	});
 }
@@ -156,7 +173,7 @@ export function setFigureDecorative(editor: CanvasEditor, id: NodeId, decorative
 		? [setNodeField(id, 'decorative', true), setNodeField(id, 'alt', '')]
 		: [setNodeField(id, 'decorative', undefined)];
 	editor.store.commit({
-		label: decorative ? 'Mark figure as decorative' : 'Mark figure as informative',
+		label: decorative ? m.studio_history_mark_decorative() : m.studio_history_mark_informative(),
 		operations
 	});
 }

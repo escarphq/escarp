@@ -1,5 +1,6 @@
 <!-- SPDX-License-Identifier: AGPL-3.0-only -->
 <script lang="ts">
+	import { m } from '#lib/paraglide/messages.js';
 	import type { DocumentNode } from '#lib/features/documents/types.ts';
 	import { getStudioSession } from '../session/studio-session.svelte.ts';
 	import ActionButton from '../ui/ActionButton.svelte';
@@ -21,18 +22,24 @@
 	const ratio = $derived(media ? formatAspectRatio(media.width, media.height) : undefined);
 </script>
 
-<PanelSection title="Image">
+<PanelSection title={m.studio_inspector_image()}>
 	{#if media}
 		<PropertyList
 			properties={[
-				{ label: 'Source size', value: `${media.width} × ${media.height} px` },
-				{ label: 'Aspect ratio', value: ratio ?? 'Unknown', muted: ratio === undefined }
+				{ label: m.studio_figure_source_size(), value: `${media.width} × ${media.height} px` },
+				{
+					label: m.studio_figure_aspect_ratio(),
+					value: ratio ?? m.studio_document_unknown(),
+					muted: ratio === undefined
+				}
 			]}
 		/>
 	{:else}
-		<p class="note">The image is not available. The Content tab explains why.</p>
+		<p class="note">{m.studio_figure_not_available()}</p>
 	{/if}
-	<ActionButton onclick={() => session.openMediaLibrary()}>Replace image…</ActionButton>
+	<ActionButton onclick={() => session.openMediaLibrary()}>
+		{m.studio_figure_replace()}
+	</ActionButton>
 </PanelSection>
 
 <style>

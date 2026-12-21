@@ -1,9 +1,9 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 
+import { m } from '#lib/paraglide/messages.js';
+import { toInlineLabel } from '../inline-label.ts';
 import type { StudioSession } from '../session/studio-session.svelte.ts';
 import { separator, type MenuAction, type MenuDefinition, type MenuEntry } from '../ui/menu.ts';
-
-export const CLIPBOARD_REASON = 'Copy and paste arrive with the clipboard format for documents.';
 
 export function commandEntry(
 	session: StudioSession,
@@ -31,14 +31,15 @@ function unavailable(id: string, label: string, reason: string, shortcut?: strin
 }
 
 function modShortcut(session: StudioSession, key: string): string {
-	return session.apple ? `⌘${key}` : `Ctrl+${key}`;
+	return session.apple ? `⌘${key}` : `${m.studio_key_ctrl()}+${key}`;
 }
 
 export function listClipboardEntries(session: StudioSession): MenuAction[] {
+	const reason = m.studio_menu_clipboard_reason();
 	return [
-		unavailable('cut', 'Cut', CLIPBOARD_REASON, modShortcut(session, 'X')),
-		unavailable('copy', 'Copy', CLIPBOARD_REASON, modShortcut(session, 'C')),
-		unavailable('paste', 'Paste', CLIPBOARD_REASON, modShortcut(session, 'V'))
+		unavailable('cut', m.studio_menu_cut(), reason, modShortcut(session, 'X')),
+		unavailable('copy', m.studio_menu_copy(), reason, modShortcut(session, 'C')),
+		unavailable('paste', m.studio_menu_paste(), reason, modShortcut(session, 'V'))
 	];
 }
 
@@ -50,8 +51,12 @@ export function listGroupEntries(session: StudioSession): MenuAction[] {
 	];
 }
 
-function historyLabel(prefix: string, label: string | undefined): string {
-	return label ? `${prefix} ${label.toLowerCase()}` : prefix;
+export function describeUndo(label: string | undefined): string {
+	return label ? m.studio_menu_undo_action({ action: toInlineLabel(label) }) : m.studio_menu_undo();
+}
+
+export function describeRedo(label: string | undefined): string {
+	return label ? m.studio_menu_redo_action({ action: toInlineLabel(label) }) : m.studio_menu_redo();
 }
 
 export interface MenuNavigation {
@@ -69,46 +74,57 @@ export function createMenus(session: StudioSession, navigation: MenuNavigation):
 	return [
 		{
 			id: 'file',
-			label: 'File',
+			label: m.studio_menu_file(),
 			entries: (): MenuEntry[] => [
-				{ kind: 'action', id: 'new-article', label: 'New article', run: navigation.newArticle },
+				{
+					kind: 'action',
+					id: 'new-article',
+					label: m.studio_menu_new_article(),
+					run: navigation.newArticle
+				},
 				...(navigation.editProfile
 					? [
 							{
 								kind: 'action' as const,
 								id: 'edit-profile',
-								label: 'Edit profile page',
+								label: m.studio_menu_edit_profile(),
 								run: navigation.editProfile
 							}
 						]
 					: []),
-				entry('open-article', 'Open…'),
+				entry('open-article', m.studio_menu_open()),
 				{
 					kind: 'action',
 					id: 'view-published',
-					label: session.profile ? 'View profile' : 'View published article',
+					label: session.profile
+						? m.studio_menu_view_profile()
+						: m.studio_menu_view_published_article(),
 					disabled: navigation.viewPublished === undefined,
 					reason: navigation.viewPublished
 						? undefined
-						: `This ${session.profile ? 'page' : 'article'} is not public.`,
+						: session.profile
+							? m.studio_menu_not_public_page()
+							: m.studio_menu_not_public_article(),
 					run: () => navigation.viewPublished?.()
 				},
-				...(session.profile ? [] : [entry('create-translation', 'Create translation…')]),
+				...(session.profile
+					? []
+					: [entry('create-translation', m.studio_menu_create_translation())]),
 				separator('file-1'),
 				entry('save'),
 				entry('download-document'),
 				separator('file-2'),
-				entry('publish', 'Publish…'),
+				entry('publish', m.studio_menu_publish()),
 				separator('file-3'),
-				{ kind: 'action', id: 'exit', label: 'Exit Studio', run: navigation.exitStudio }
+				{ kind: 'action', id: 'exit', label: m.studio_menu_exit(), run: navigation.exitStudio }
 			]
 		},
 		{
 			id: 'edit',
-			label: 'Edit',
+			label: m.studio_menu_edit(),
 			entries: (): MenuEntry[] => [
-				entry('undo', historyLabel('Undo', store.undoLabel)),
-				entry('redo', historyLabel('Redo', store.redoLabel)),
+				entry('undo', describeUndo(store.undoLabel)),
+				entry('redo', describeRedo(store.redoLabel)),
 				separator('edit-1'),
 				entry('edit-text'),
 				separator('edit-3'),
@@ -122,7 +138,7 @@ export function createMenus(session: StudioSession, navigation: MenuNavigation):
 		},
 		{
 			id: 'view',
-			label: 'View',
+			label: m.studio_menu_view(),
 			entries: (): MenuEntry[] => [
 				entry('zoom-in'),
 				entry('zoom-out'),
@@ -138,7 +154,7 @@ export function createMenus(session: StudioSession, navigation: MenuNavigation):
 				{
 					kind: 'submenu',
 					id: 'breakpoints',
-					label: 'Breakpoint',
+					label: m.studio_menu_breakpoint(),
 					entries: [
 						entry('breakpoint-wide'),
 						entry('breakpoint-medium'),
@@ -154,7 +170,7 @@ export function createMenus(session: StudioSession, navigation: MenuNavigation):
 				{
 					kind: 'submenu',
 					id: 'theme',
-					label: 'Theme',
+					label: m.studio_menu_theme(),
 					entries: [entry('theme-system'), entry('theme-dark'), entry('theme-light')]
 				},
 				entry('toggle-artboard-theme'),
@@ -164,18 +180,18 @@ export function createMenus(session: StudioSession, navigation: MenuNavigation):
 		},
 		{
 			id: 'insert',
-			label: 'Insert',
+			label: m.studio_menu_insert(),
 			entries: (): MenuEntry[] => [
-				entry('insert-image', 'Image…'),
-				entry('insert-rectangle', 'Rectangle'),
-				entry('insert-ellipse', 'Ellipse'),
+				entry('insert-image', m.studio_menu_image()),
+				entry('insert-rectangle', m.studio_menu_rectangle()),
+				entry('insert-ellipse', m.studio_menu_ellipse()),
 				separator('insert-1'),
-				entry('panel-insert', 'All building blocks…')
+				entry('panel-insert', m.studio_menu_all_building_blocks())
 			]
 		},
 		{
 			id: 'arrange',
-			label: 'Arrange',
+			label: m.studio_menu_arrange(),
 			entries: (): MenuEntry[] => [
 				entry('layer-front'),
 				entry('layer-forward'),
@@ -187,7 +203,7 @@ export function createMenus(session: StudioSession, navigation: MenuNavigation):
 		},
 		{
 			id: 'help',
-			label: 'Help',
+			label: m.studio_menu_help(),
 			entries: (): MenuEntry[] => [entry('show-shortcuts')]
 		}
 	];

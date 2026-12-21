@@ -1,5 +1,6 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 
+import { m } from '#lib/paraglide/messages.js';
 import { Schema, type MarkSpec, type NodeSpec } from 'prosemirror-model';
 import { generateUuidV7 } from '#lib/features/documents/ids.ts';
 
@@ -14,8 +15,6 @@ const SIMPLE_MARK_TAGS: Readonly<Record<SimpleMarkName, readonly string[]>> = {
 	subscript: ['sub'],
 	superscript: ['sup']
 };
-
-const OPAQUE_LABEL = 'Unknown content, kept unchanged';
 
 const CLIPBOARD_ORIGIN = generateUuidV7();
 const ORIGIN_ATTRIBUTE = 'data-studio-origin';
@@ -168,7 +167,7 @@ const inlineNodes: Record<string, NodeSpec> = {
 			'span',
 			{
 				class: 'studio-opaque-inline',
-				title: OPAQUE_LABEL,
+				title: m.studio_text_opaque_label(),
 				'data-studio-opaque-inline': '',
 				...clipboardAttributes(node.attrs.data)
 			},
@@ -228,7 +227,7 @@ export const textSchema = new Schema({
 					'data-studio-opaque-block': '',
 					...clipboardAttributes(node.attrs.data)
 				},
-				OPAQUE_LABEL
+				m.studio_text_opaque_label()
 			]
 		},
 		...inlineNodes

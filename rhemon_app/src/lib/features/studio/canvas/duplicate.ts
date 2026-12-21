@@ -1,5 +1,6 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 
+import { m } from '#lib/paraglide/messages.js';
 import { BREAKPOINTS } from '#lib/features/documents/layout.ts';
 import type { InsertNodeOperation } from '#lib/features/documents/operations.ts';
 import { countPathPoints, MAX_DOCUMENT_PATH_POINTS } from '#lib/features/documents/paths.ts';
@@ -44,14 +45,14 @@ export function describeDuplicateBlocker(
 	document: ArticleDocument,
 	ids: readonly NodeId[]
 ): string | undefined {
-	if (ids.length === 0) return 'Select an element first.';
+	if (ids.length === 0) return m.studio_command_zoom_to_selection_reason();
 	const tree = buildDocumentTree(document);
 	if (!ids.every((id) => isCopyable(document, tree, id))) {
-		return 'Only drawings, shapes and groups of them can be duplicated yet.';
+		return m.studio_blocker_duplicate_unsupported();
 	}
 	const added = ids.reduce((count, id) => count + countCopiedPoints(document, tree, id), 0);
 	return added > 0 && countPathPoints(document) + added > MAX_DOCUMENT_PATH_POINTS
-		? 'This document has reached the limit for drawing points.'
+		? m.studio_blocker_point_limit()
 		: undefined;
 }
 

@@ -1,5 +1,6 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 
+import { m } from '#lib/paraglide/messages.js';
 import { listKnownBlocks, toPlainText } from '#lib/features/documents/content.ts';
 
 export interface TextSummary {
@@ -12,10 +13,6 @@ const WORD_PATTERN = /\S+/g;
 
 function countWords(text: string): number {
 	return text.match(WORD_PATTERN)?.length ?? 0;
-}
-
-function pluralize(count: number, singular: string, plural: string): string {
-	return `${count} ${count === 1 ? singular : plural}`;
 }
 
 export function summarizeTextBlocks(blocks: unknown): TextSummary {
@@ -34,12 +31,12 @@ export function summarizeTextBlocks(blocks: unknown): TextSummary {
 
 export function formatBlockCount(summary: TextSummary): string {
 	const parts = [
-		summary.paragraphs > 0 ? pluralize(summary.paragraphs, 'paragraph', 'paragraphs') : '',
-		summary.lists > 0 ? pluralize(summary.lists, 'list', 'lists') : ''
+		summary.paragraphs > 0 ? m.studio_text_paragraphs({ count: summary.paragraphs }) : '',
+		summary.lists > 0 ? m.studio_text_lists({ count: summary.lists }) : ''
 	].filter(Boolean);
-	return parts.length === 0 ? 'No blocks' : parts.join(', ');
+	return parts.length === 0 ? m.studio_text_no_blocks() : parts.join(', ');
 }
 
 export function formatWordCount(words: number): string {
-	return pluralize(words, 'word', 'words');
+	return m.studio_text_words({ count: words });
 }

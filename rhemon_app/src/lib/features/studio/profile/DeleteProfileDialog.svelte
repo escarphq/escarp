@@ -1,5 +1,6 @@
 <!-- SPDX-License-Identifier: AGPL-3.0-only -->
 <script lang="ts">
+	import { m } from '#lib/paraglide/messages.js';
 	import { describeFailure } from '../drafts/messages.ts';
 	import { getStudioSession } from '../session/studio-session.svelte.ts';
 	import ActionButton from '../ui/ActionButton.svelte';
@@ -37,17 +38,16 @@
 
 <Dialog
 	bind:element={dialog}
-	title="Delete published page"
+	title={m.studio_profile_delete_title()}
 	locked={busy}
 	onclose={() => onclose(deleted)}
 >
-	<p>Delete the published page of your profile permanently? No earlier version is kept.</p>
+	<p>{m.studio_profile_delete_confirm()}</p>
 	<p>
 		{#if keepsDraft}
-			Your draft stays and can be published again.
+			{m.studio_profile_delete_keeps_draft()}
 		{:else}
-			You have no draft, so its content is lost. Download the document from the File menu first if
-			you want to keep it.
+			{m.studio_profile_delete_no_draft()}
 		{/if}
 	</p>
 	{#if problem}
@@ -55,9 +55,11 @@
 	{/if}
 
 	{#snippet actions()}
-		<ActionButton disabled={busy} onclick={() => dialog?.close()}>Cancel</ActionButton>
+		<ActionButton disabled={busy} onclick={() => dialog?.close()}>
+			{m.studio_action_cancel()}
+		</ActionButton>
 		<ActionButton primary disabled={busy} onclick={() => void deletePage()}>
-			{busy ? 'Deleting…' : 'Delete page'}
+			{busy ? m.studio_media_deleting() : m.studio_profile_delete_action()}
 		</ActionButton>
 	{/snippet}
 </Dialog>

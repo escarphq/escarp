@@ -1,5 +1,6 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 
+import { m } from '#lib/paraglide/messages.js';
 import type { ApiFailure } from '#lib/api/client.ts';
 import { describeRetryDelay } from '#lib/features/auth/failures.ts';
 import type { ArticleDocument, NodeId } from '#lib/features/documents/types.ts';
@@ -18,98 +19,95 @@ export interface DocumentProblem {
 	nodeId: NodeId | undefined;
 }
 
-const PAUSES: Readonly<Record<SyncPause['kind'], PauseDescription>> = {
-	'signed-out': {
-		label: 'Not signed in',
-		detail: 'Sign in to save your changes as a draft.'
-	},
-	'other-account': {
-		label: 'Other account',
-		detail:
-			'You are signed in with a different account. Sign in with the account that started these changes to save them.'
-	},
-	elsewhere: {
-		label: 'Open elsewhere',
-		detail: 'This draft is being edited in another tab. Nothing is saved from this tab.'
-	},
-	conflict: {
-		label: 'Conflict',
-		detail: 'The draft was changed elsewhere. Saving is paused until you choose a version.'
-	},
-	'local-copy': {
-		label: 'Older changes found',
-		detail: 'This browser holds older unsaved changes. Saving is paused until you choose a version.'
-	},
-	published: {
-		label: 'Already published',
-		detail: 'This draft was published elsewhere. Your later changes are not saved to Rhemon.'
-	},
-	missing: {
-		label: 'Draft deleted',
-		detail: 'The saved draft no longer exists. Your changes are not saved to Rhemon.'
-	},
-	unsupported: {
-		label: 'Unsupported format',
-		detail:
-			'This Rhemon server cannot read the format of the document. Nothing is saved or overwritten.'
-	}
+const PAUSES: Readonly<Record<SyncPause['kind'], () => PauseDescription>> = {
+	'signed-out': () => ({
+		label: m.studio_sync_paused_signed_out_label(),
+		detail: m.studio_sync_paused_signed_out_detail()
+	}),
+	'other-account': () => ({
+		label: m.studio_sync_paused_other_account_label(),
+		detail: m.studio_sync_paused_other_account_detail()
+	}),
+	elsewhere: () => ({
+		label: m.studio_sync_paused_elsewhere_label(),
+		detail: m.studio_sync_paused_elsewhere_detail()
+	}),
+	conflict: () => ({
+		label: m.studio_sync_paused_conflict_label(),
+		detail: m.studio_sync_paused_conflict_detail()
+	}),
+	'local-copy': () => ({
+		label: m.studio_sync_paused_local_copy_label(),
+		detail: m.studio_sync_paused_local_copy_detail()
+	}),
+	published: () => ({
+		label: m.studio_sync_paused_published_label(),
+		detail: m.studio_sync_paused_published_detail()
+	}),
+	missing: () => ({
+		label: m.studio_sync_paused_missing_label(),
+		detail: m.studio_sync_paused_missing_detail()
+	}),
+	unsupported: () => ({
+		label: m.studio_sync_paused_unsupported_label(),
+		detail: m.studio_sync_paused_unsupported_detail()
+	})
 };
 
-const DOCUMENT_PROBLEMS: Readonly<Record<string, string>> = {
-	invalid_text: 'A heading is empty or text is not valid.',
-	invalid_figure: 'An image has no alternative text.',
-	unknown_source: 'A citation refers to a source that does not exist.',
-	invalid_node: 'A list of facts has no entries or an element is incomplete.',
-	invalid_title: 'The title is empty or longer than 300 characters.',
-	heading_required: 'A section has no heading.',
-	misplaced_heading: 'A heading is not at the start of its section.',
-	section_too_deep: 'Sections are nested too deeply.',
-	tree_too_deep: 'Elements are nested too deeply.',
-	invalid_frame: 'An element has an invalid position or size.',
-	missing_frame: 'An element has no position on a canvas.',
-	frame_without_layout: 'An element has a position for a canvas that does not exist.',
-	invalid_layout: 'A canvas or group has an invalid layout.',
-	canvas_too_tall: 'A canvas is taller than Rhemon allows. Move or remove its lowest elements.',
-	invalid_link: 'A link address is not allowed.',
-	invalid_citation: 'A citation is not valid.',
-	invalid_source: 'A source is not valid.',
-	invalid_path: 'A drawing is not valid.',
-	limit_exceeded: 'The document is larger than Rhemon allows.',
-	unknown_content:
-		'The document contains an element that this server does not know. It was kept, but it cannot be published.',
-	unavailable_media: 'An image was removed, does not exist or is not available to you.',
-	media_not_ready: 'An image is still being processed.',
-	media_not_released: 'An image has not been released for publication yet.'
+const DOCUMENT_PROBLEMS: Readonly<Record<string, () => string>> = {
+	invalid_text: m.studio_document_problem_invalid_text,
+	invalid_figure: m.studio_document_problem_invalid_figure,
+	unknown_source: m.studio_document_problem_unknown_source,
+	invalid_node: m.studio_document_problem_invalid_node,
+	invalid_title: m.studio_document_problem_invalid_title,
+	heading_required: m.studio_document_problem_heading_required,
+	misplaced_heading: m.studio_document_problem_misplaced_heading,
+	section_too_deep: m.studio_document_problem_section_too_deep,
+	tree_too_deep: m.studio_document_problem_tree_too_deep,
+	invalid_frame: m.studio_document_problem_invalid_frame,
+	missing_frame: m.studio_document_problem_missing_frame,
+	frame_without_layout: m.studio_document_problem_frame_without_layout,
+	invalid_layout: m.studio_document_problem_invalid_layout,
+	canvas_too_tall: m.studio_document_problem_canvas_too_tall,
+	invalid_link: m.studio_document_problem_invalid_link,
+	invalid_citation: m.studio_document_problem_invalid_citation,
+	invalid_source: m.studio_document_problem_invalid_source,
+	invalid_path: m.studio_document_problem_invalid_path,
+	limit_exceeded: m.studio_document_problem_limit_exceeded,
+	unknown_content: m.studio_document_problem_unknown_content,
+	unavailable_media: m.studio_document_problem_unavailable_media,
+	media_not_ready: m.studio_document_problem_media_not_ready,
+	media_not_released: m.studio_document_problem_media_not_released
 };
 
-const FAILURES: Readonly<Record<string, string>> = {
-	invalid_slug: 'This address cannot be used.',
-	slug_required: 'Enter an address for the article.',
-	language_required: 'Choose the language the article is written in.',
-	invalid_reason: 'Use 1 to 200 visible characters on a single line for the reason.',
-	unauthenticated: 'You are signed out. Sign in and try again.',
-	revision_conflict: 'The published page has changed in the meantime. Check it and try again.',
-	invalid_language: 'This language is not supported.',
-	slug_taken: 'Another article in this language uses this address or used it before.',
-	translation_exists: 'The article already has a version in this language.',
-	invalid_translation_source: 'The original version of this translation could not be found.',
-	invalid_summary: 'Use at most 500 characters on a single line for the summary.',
-	invalid_base_revision: 'The revision this draft is based on does not belong to the article.',
-	account_changed: 'You are signed in with a different account now.'
+const FAILURES: Readonly<Record<string, () => string>> = {
+	invalid_slug: m.studio_failure_invalid_slug,
+	slug_required: m.studio_failure_slug_required,
+	language_required: m.studio_failure_language_required,
+	invalid_reason: m.studio_failure_invalid_reason,
+	unauthenticated: m.studio_failure_unauthenticated,
+	revision_conflict: m.studio_failure_revision_conflict,
+	invalid_language: m.studio_failure_invalid_language,
+	slug_taken: m.studio_failure_slug_taken,
+	translation_exists: m.studio_failure_translation_exists,
+	invalid_translation_source: m.studio_failure_invalid_translation_source,
+	invalid_summary: m.studio_failure_invalid_summary,
+	invalid_base_revision: m.studio_failure_invalid_base_revision,
+	account_changed: m.studio_failure_account_changed
 };
 
 const PAYLOAD_TOO_LARGE = 413;
 
 export function describePause(pause: SyncPause): PauseDescription {
-	return PAUSES[pause.kind];
+	return PAUSES[pause.kind]();
 }
 
 function describeQuota(failure: ApiFailure): string {
 	const details = failure.kind === 'error' ? failure.details : undefined;
 	const { drafts, draft_limit: limit } = details ?? {};
 	return typeof drafts === 'number' && typeof limit === 'number' && drafts >= limit
-		? `You have reached the limit of ${limit} drafts.`
-		: 'Your drafts use all of the space available to your account.';
+		? m.studio_failure_quota_drafts({ limit })
+		: m.studio_failure_quota_space();
 }
 
 export function isDocumentProblem(failure: ApiFailure): boolean {
@@ -121,18 +119,17 @@ export function describeFailure(failure: ApiFailure): string {
 	const connectionProblem = describeConnectionProblem(failure);
 	const { code, status, retryAfterSeconds } = failure;
 	if (code === 'service_busy') {
-		return 'Rhemon is handling a lot of requests right now. Try again in a moment.';
+		return m.studio_failure_service_busy();
 	}
 	if (connectionProblem) return connectionProblem;
 	if (code === 'rate_limited') {
-		return `You reached a limit for saving or publishing. Try again ${describeRetryDelay(retryAfterSeconds)}.`;
+		return m.studio_failure_rate_limited({ delay: describeRetryDelay(retryAfterSeconds) });
 	}
 	if (code === 'draft_quota_exceeded') return describeQuota(failure);
-	if (status === PAYLOAD_TOO_LARGE) return 'The document is too large to be saved.';
+	if (status === PAYLOAD_TOO_LARGE) return m.studio_failure_too_large();
 	return (
-		FAILURES[code] ??
-		DOCUMENT_PROBLEMS[code] ??
-		`Rhemon did not accept the document (${code.replaceAll('_', ' ')}).`
+		(FAILURES[code] ?? DOCUMENT_PROBLEMS[code])?.() ??
+		m.studio_failure_not_accepted({ code: code.replaceAll('_', ' ') })
 	);
 }
 
@@ -141,9 +138,9 @@ export function describeAddressChangeFailure(failure: ApiFailure): string {
 	const delay = describeRetryDelay(failure.retryAfterSeconds);
 	switch (failure.code) {
 		case 'rate_limited':
-			return `You changed the language or address of articles too often. Try again ${delay}.`;
+			return m.studio_failure_address_rate_limited({ delay });
 		case 'article_address_limit':
-			return `This article was given too many new addresses recently. Try again ${delay}, or return to one of its earlier addresses.`;
+			return m.studio_failure_address_limit({ delay });
 		default:
 			return describeFailure(failure);
 	}
@@ -164,7 +161,9 @@ export function describeDiagnostics(
 	diagnostics: readonly DraftDiagnostic[]
 ): DocumentProblem[] {
 	return diagnostics.map(({ code, location }) => ({
-		message: DOCUMENT_PROBLEMS[code] ?? `The document is not valid (${code.replaceAll('_', ' ')}).`,
+		message:
+			DOCUMENT_PROBLEMS[code]?.() ??
+			m.studio_document_problem_other({ code: code.replaceAll('_', ' ') }),
 		nodeId: location === null ? undefined : locateNode(document, location)
 	}));
 }

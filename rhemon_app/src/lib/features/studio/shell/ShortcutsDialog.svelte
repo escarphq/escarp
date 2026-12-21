@@ -1,5 +1,6 @@
 <!-- SPDX-License-Identifier: AGPL-3.0-only -->
 <script lang="ts">
+	import { m } from '#lib/paraglide/messages.js';
 	import X from '@lucide/svelte/icons/x';
 	import { getStudioSession } from '../session/studio-session.svelte.ts';
 	import IconButton from '../ui/IconButton.svelte';
@@ -8,7 +9,7 @@
 
 	const GROUPS: readonly { title: string; ids: readonly string[] }[] = [
 		{
-			title: 'Tools',
+			title: m.studio_shortcuts_group_tools(),
 			ids: [
 				'tool-select',
 				'tool-hand',
@@ -21,7 +22,7 @@
 			]
 		},
 		{
-			title: 'Edit',
+			title: m.studio_menu_edit(),
 			ids: [
 				'undo',
 				'redo',
@@ -34,11 +35,11 @@
 			]
 		},
 		{
-			title: 'Arrange',
+			title: m.studio_menu_arrange(),
 			ids: ['layer-front', 'layer-forward', 'layer-backward', 'layer-back']
 		},
 		{
-			title: 'View',
+			title: m.studio_menu_view(),
 			ids: [
 				'zoom-in',
 				'zoom-out',
@@ -74,8 +75,13 @@
 	}}
 >
 	<header class="header">
-		<h2 id="studio-shortcuts-title">Keyboard shortcuts</h2>
-		<IconButton icon={X} label="Close" size="sm" onclick={() => dialog?.close()} />
+		<h2 id="studio-shortcuts-title">{m.studio_shortcuts_title()}</h2>
+		<IconButton
+			icon={X}
+			label={m.studio_action_close()}
+			size="sm"
+			onclick={() => dialog?.close()}
+		/>
 	</header>
 	<div class="groups">
 		{#each GROUPS as group (group.title)}
@@ -92,14 +98,16 @@
 							</div>
 						{/if}
 					{/each}
-					{#if group.title === 'View'}
+					{#if group.title === m.studio_menu_view()}
 						<div class="row">
-							<dt>Pan</dt>
-							<dd><kbd>Space</kbd> + drag</dd>
+							<dt>{m.studio_shortcuts_pan()}</dt>
+							<dd><kbd>{m.studio_key_space()}</kbd> + {m.studio_shortcuts_drag()}</dd>
 						</div>
 						<div class="row">
-							<dt>Zoom at pointer</dt>
-							<dd><kbd>{session.apple ? '⌘' : 'Ctrl'}</kbd> + scroll</dd>
+							<dt>{m.studio_shortcuts_zoom_at_pointer()}</dt>
+							<dd>
+								<kbd>{session.apple ? '⌘' : m.studio_key_ctrl()}</kbd> + {m.studio_shortcuts_scroll()}
+							</dd>
 						</div>
 					{/if}
 				</dl>

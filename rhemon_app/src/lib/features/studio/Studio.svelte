@@ -1,5 +1,6 @@
 <!-- SPDX-License-Identifier: AGPL-3.0-only -->
 <script lang="ts">
+	import { m } from '#lib/paraglide/messages.js';
 	import { onMount, untrack } from 'svelte';
 	import { beforeNavigate, goto } from '$app/navigation';
 	import { listFigureMedia } from '#lib/features/media/document-media.ts';
@@ -10,10 +11,9 @@
 		type StudioSessionOptions
 	} from './session/studio-session.svelte.ts';
 
-	const DISCARD_PROMPT = 'Leave Studio? Your unsaved changes will be lost.';
-	const KEPT_PROMPT =
-		'Your changes could not be saved to Rhemon. They are kept in this browser, and Studio restores them when you open this draft again. Leave anyway?';
-	const UPLOADS_PROMPT = 'Leave Studio? Uploads in progress will be cancelled.';
+	const DISCARD_PROMPT = m.studio_leave_discard();
+	const KEPT_PROMPT = m.studio_leave_kept();
+	const UPLOADS_PROMPT = m.studio_leave_uploads();
 	const LEAVE_SAVE_LIMIT_MS = 8000;
 
 	type BeforeNavigate = Parameters<Parameters<typeof beforeNavigate>[0]>[0];

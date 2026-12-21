@@ -1,5 +1,6 @@
 <!-- SPDX-License-Identifier: AGPL-3.0-only -->
 <script lang="ts">
+	import { m } from '#lib/paraglide/messages.js';
 	import ArrowLeft from '@lucide/svelte/icons/arrow-left';
 	import { onMount } from 'svelte';
 	import type { AssetId } from '#lib/features/documents/types.ts';
@@ -28,10 +29,10 @@
 	}
 
 	const MISSING_TEXTS = {
-		loading: 'Loading image…',
-		unavailable: 'The image could not be loaded.',
-		missing: 'This image does not exist or is not available to you.',
-		removed: 'This image was removed from Rhemon.'
+		loading: m.studio_figure_loading(),
+		unavailable: m.studio_figure_load_failed(),
+		missing: m.studio_figure_missing(),
+		removed: m.studio_figure_removed()
 	} as const;
 
 	let { id, onback }: Props = $props();
@@ -78,10 +79,10 @@
 	}
 </script>
 
-<section class="details" aria-label="Image details">
+<section class="details" aria-label={m.studio_media_details_label()}>
 	<header class="header" bind:this={header}>
-		<IconButton icon={ArrowLeft} label="Back" size="sm" onclick={onback} />
-		<h3 class="title">{media ? describeMedia(media) : 'Image'}</h3>
+		<IconButton icon={ArrowLeft} label={m.studio_action_back()} size="sm" onclick={onback} />
+		<h3 class="title">{media ? describeMedia(media) : m.studio_inspector_image()}</h3>
 	</header>
 	<div class="scroller">
 		{#if media && condition}
@@ -97,16 +98,18 @@
 				<p class="note">{condition.detail}</p>
 				{#if media.status === 'ready'}
 					<div class="actions">
-						<ActionButton primary onclick={() => session.insertMedia(media)}>Insert</ActionButton>
+						<ActionButton primary onclick={() => session.insertMedia(media)}>
+							{m.studio_left_tab_insert()}
+						</ActionButton>
 						{#if replaceable !== undefined}
 							<ActionButton onclick={() => replaceFigureMedia(editor, replaceable, media.id)}>
-								Replace selected image
+								{m.studio_media_replace_selected()}
 							</ActionButton>
 						{/if}
 					</div>
 				{/if}
 			</div>
-			<PanelSection title="Origin and license">
+			<PanelSection title={m.studio_media_origin_license()}>
 				{#if isEditable(media) && !released}
 					<AttributionFields {media} />
 				{:else}
@@ -114,13 +117,13 @@
 				{/if}
 				{#if unpublished && media.status === 'ready'}
 					{#if released}
-						<p class="note">Withdraw the release to change these details.</p>
+						<p class="note">{m.studio_media_withdraw_note()}</p>
 						<ActionButton disabled={busy} onclick={() => void withdrawRelease()}>
-							Withdraw release
+							{m.studio_media_withdraw()}
 						</ActionButton>
 					{:else}
 						<ActionButton onclick={() => (session.mediaDialog = { kind: 'release', mediaId: id })}>
-							Release for publication…
+							{m.studio_media_release_for_publication()}
 						</ActionButton>
 					{/if}
 				{/if}
@@ -128,11 +131,11 @@
 					<p class="problem" role="alert">{problem}</p>
 				{/if}
 			</PanelSection>
-			<PanelSection title="File">
+			<PanelSection title={m.studio_media_file()}>
 				<PropertyList properties={listMediaFacts(media)} />
 				{#if deletable}
 					<ActionButton onclick={() => (session.mediaDialog = { kind: 'delete', mediaId: id })}>
-						Delete image…
+						{m.studio_media_delete_ellipsis()}
 					</ActionButton>
 				{/if}
 			</PanelSection>

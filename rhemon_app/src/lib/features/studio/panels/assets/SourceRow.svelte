@@ -1,5 +1,6 @@
 <!-- SPDX-License-Identifier: AGPL-3.0-only -->
 <script lang="ts">
+	import { m } from '#lib/paraglide/messages.js';
 	import ChevronRight from '@lucide/svelte/icons/chevron-right';
 	import { truncationTitle } from '../truncation-title.ts';
 	import type { SourceEntry } from './assets.ts';
@@ -26,7 +27,7 @@
 		<div class="details">
 			<p class="citation">{source.citation}</p>
 			{#if source.number === undefined}
-				<p class="note">Not cited in the text.</p>
+				<p class="note">{m.studio_assets_not_cited()}</p>
 			{/if}
 		</div>
 	</details>

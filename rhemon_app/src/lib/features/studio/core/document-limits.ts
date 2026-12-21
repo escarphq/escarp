@@ -1,5 +1,6 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 
+import { m } from '#lib/paraglide/messages.js';
 import {
 	MAX_CONTENT_ITEMS,
 	MAX_FRAME_Z,
@@ -20,22 +21,22 @@ export interface DocumentLimitProblem {
 	kind: DocumentLimitKind;
 }
 
-const DESCRIPTIONS: Readonly<Record<DocumentLimitKind, string>> = {
-	nodes: `The document would have more than ${MAX_NODES.toLocaleString('en')} elements.`,
-	depth: `Elements would be nested more than ${MAX_TREE_DEPTH} levels deep.`,
-	sectionDepth: `Sections would be nested more than ${MAX_SECTION_DEPTH} levels deep.`,
-	items: `The document would have more than ${MAX_CONTENT_ITEMS.toLocaleString('en')} paragraphs, list items and fact entries.`,
-	inline: `A text would have more than ${MAX_INLINE_ELEMENTS.toLocaleString('en')} formatted parts.`,
-	text: `A text run would be longer than ${MAX_TEXT_RUN_LENGTH.toLocaleString('en')} characters.`,
-	pathPoints: `The drawings would have more than ${MAX_DOCUMENT_PATH_POINTS.toLocaleString('en')} points in total.`,
-	layers:
-		'The layer order of a canvas is full. Bring an element to the front to renumber the layers.'
+const DESCRIPTIONS: Readonly<Record<DocumentLimitKind, () => string>> = {
+	nodes: () => m.studio_limit_nodes({ limit: MAX_NODES.toLocaleString('en') }),
+	depth: () => m.studio_limit_depth({ limit: MAX_TREE_DEPTH }),
+	sectionDepth: () => m.studio_limit_section_depth({ limit: MAX_SECTION_DEPTH }),
+	items: () => m.studio_limit_items({ limit: MAX_CONTENT_ITEMS.toLocaleString('en') }),
+	inline: () => m.studio_limit_inline({ limit: MAX_INLINE_ELEMENTS.toLocaleString('en') }),
+	text: () => m.studio_limit_text({ limit: MAX_TEXT_RUN_LENGTH.toLocaleString('en') }),
+	pathPoints: () =>
+		m.studio_limit_path_points({ limit: MAX_DOCUMENT_PATH_POINTS.toLocaleString('en') }),
+	layers: m.studio_limit_layers
 };
 
 const contentItemTotals = new WeakMap<ArticleDocument, number>();
 
 export function describeDocumentLimitProblem({ kind }: DocumentLimitProblem): string {
-	return `Not applied: ${DESCRIPTIONS[kind]}`;
+	return m.studio_limit_not_applied({ reason: DESCRIPTIONS[kind]() });
 }
 
 function isRecord(value: unknown): value is Record<string, unknown> {

@@ -1,5 +1,6 @@
 <!-- SPDX-License-Identifier: AGPL-3.0-only -->
 <script lang="ts">
+	import { m } from '#lib/paraglide/messages.js';
 	import RotateCw from '@lucide/svelte/icons/rotate-cw';
 	import X from '@lucide/svelte/icons/x';
 	import { describeUploadProgress } from '../../../media/messages.ts';
@@ -12,7 +13,7 @@
 	const { uploads, access } = getStudioSession().media;
 </script>
 
-<ul class="uploads" aria-label="Uploads">
+<ul class="uploads" aria-label={m.studio_uploads_label()}>
 	{#each uploads.all as upload (upload)}
 		{@const failed = upload.phase === 'failed'}
 		<li class="upload">
@@ -31,7 +32,7 @@
 			{#if upload.retryable}
 				<IconButton
 					icon={RotateCw}
-					label="Try again"
+					label={m.studio_action_try_again()}
 					size="sm"
 					onclick={() => uploads.retry(upload)}
 				/>
@@ -39,7 +40,7 @@
 			{#if upload.phase !== 'processing'}
 				<IconButton
 					icon={X}
-					label={failed ? 'Dismiss' : 'Cancel upload'}
+					label={failed ? m.studio_uploads_dismiss() : m.studio_uploads_cancel()}
 					size="sm"
 					onclick={() => uploads.dismiss(upload)}
 				/>

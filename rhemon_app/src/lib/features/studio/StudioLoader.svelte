@@ -1,5 +1,6 @@
 <!-- SPDX-License-Identifier: AGPL-3.0-only -->
 <script lang="ts">
+	import { m } from '#lib/paraglide/messages.js';
 	import { onMount } from 'svelte';
 	import { goto } from '$app/navigation';
 	import { resolve } from '$app/paths';
@@ -114,7 +115,7 @@
 
 {#if !opened}
 	<StudioPage>
-		<p role="status">Opening…</p>
+		<p role="status">{m.studio_loader_opening()}</p>
 	</StudioPage>
 {:else if opened.result.kind === 'ready'}
 	<Studio
@@ -128,50 +129,53 @@
 	{@const { result } = opened}
 	<StudioPage>
 		{#if result.kind === 'elsewhere'}
-			<h1>This draft is open in another tab</h1>
+			<h1>{m.studio_loader_elsewhere_title()}</h1>
 			<p>
-				Only one tab can edit a draft, so that tabs do not overwrite each other. If you continue
-				here, the other tab saves its changes and stops editing.
+				{m.studio_loader_elsewhere_text()}
 			</p>
 			<div class="actions">
-				<ActionButton primary onclick={() => void open(true)}>Edit here</ActionButton>
+				<ActionButton primary onclick={() => void open(true)}>
+					{m.studio_decision_edit_here()}
+				</ActionButton>
 			</div>
 		{:else if result.kind === 'signed-out'}
-			<h1>Sign in to use Studio</h1>
+			<h1>{m.studio_loader_sign_in_title()}</h1>
 			<p>
-				Studio saves your work as private drafts of your account. After you sign in, you return
-				here.
+				{m.studio_loader_sign_in_text()}
 			</p>
 			<div class="actions">
 				<!-- eslint-disable-next-line svelte/no-navigation-without-resolve -->
-				<a href={resolveSignInPath(`${page.url.pathname}${page.url.search}`)}>Sign in</a>
+				<a href={resolveSignInPath(`${page.url.pathname}${page.url.search}`)}>
+					{m.studio_action_sign_in()}
+				</a>
 			</div>
 		{:else if result.kind === 'unsupported'}
 			{@const { pending } = result}
-			<h1>This draft cannot be opened here</h1>
+			<h1>{m.studio_loader_unsupported_title()}</h1>
 			<p>
-				It uses a document format that this version of Rhemon does not support. The draft was not
-				changed, and Studio does not save over it.
+				{m.studio_loader_unsupported_text()}
 			</p>
 			{#if pending}
-				<p>This browser also holds unsaved changes to it.</p>
+				<p>{m.studio_loader_pending()}</p>
 				<div class="actions">
 					<ActionButton onclick={() => downloadDocument(pending, PENDING_FILE_NAME)}>
-						Download unsaved changes
+						{m.studio_loader_download_pending()}
 					</ActionButton>
 				</div>
 			{/if}
 		{:else if result.kind === 'missing'}
-			<h1>Draft not found</h1>
-			<p>The draft was deleted or belongs to a different account.</p>
+			<h1>{m.studio_loader_missing_title()}</h1>
+			<p>{m.studio_loader_missing_text()}</p>
 		{:else if result.kind === 'failed'}
-			<h1>The document could not be opened</h1>
-			<p>{describeFailure(result.failure)} Changes stored in this browser are not affected.</p>
+			<h1>{m.studio_loader_failed_title()}</h1>
+			<p>{m.studio_loader_failed_text({ message: describeFailure(result.failure) })}</p>
 			<div class="actions">
-				<ActionButton primary onclick={() => void open()}>Try again</ActionButton>
+				<ActionButton primary onclick={() => void open()}>
+					{m.studio_action_try_again()}
+				</ActionButton>
 			</div>
 		{/if}
-		<p><a href={resolve('/studio')}>Go to your drafts</a></p>
+		<p><a href={resolve('/studio')}>{m.studio_loader_go_to_drafts()}</a></p>
 	</StudioPage>
 {/if}
 
