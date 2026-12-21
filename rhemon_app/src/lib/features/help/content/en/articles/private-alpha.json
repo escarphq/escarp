@@ -354,7 +354,7 @@
 							{
 								"content": [
 									{
-										"text": "A profile with display name, biography and badges, and a light, dark or system theme.",
+										"text": "A profile with display name and biography, and a light, dark or system theme.",
 										"type": "text"
 									}
 								],
@@ -390,7 +390,7 @@
 							{
 								"content": [
 									{
-										"text": "Linked translations of articles.",
+										"text": "Linked translations of articles, and linking existing language versions when you are signed in.",
 										"type": "text"
 									}
 								],

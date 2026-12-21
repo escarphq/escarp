@@ -207,7 +207,7 @@
 										]
 									},
 									{
-										"text": " where Rhemon Studio is switched on, you can correct the article or restore an earlier version yourself. It is switched off by default, so otherwise describe the mistake to the operator of the installation.",
+										"text": " where Rhemon Studio is switched on, you can correct the article or restore an earlier version yourself. It is switched off by default, so otherwise you can only point the mistake out to the operator of the installation.",
 										"type": "text"
 									}
 								],
@@ -220,7 +220,7 @@
 					{
 						"content": [
 							{
-								"text": "If you do not have a GitHub account, send your feedback to the operator of the installation. The operator can pass it on.",
+								"text": "If you do not have a GitHub account, use the contact that the operator of the installation has published for feedback, if there is one.",
 								"type": "text"
 							}
 						],
@@ -425,7 +425,7 @@
 					{
 						"content": [
 							{
-								"text": "Never include your password, a session link or a confirmation link in a report. Do not include private data of other people. Reports on GitHub are public.",
+								"text": "Never include your password or a link from an email for confirming your address or resetting your password in a report. Do not include private data of other people. Reports on GitHub are public.",
 								"type": "text"
 							}
 						],

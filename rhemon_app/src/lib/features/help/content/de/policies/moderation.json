@@ -279,7 +279,7 @@
 										]
 									},
 									{
-										"text": " Meldungen dienen nur der Bearbeitung des Falls. Wer moderiert, spricht nicht öffentlich darüber und gibt nicht preis, von wem sie stammen.",
+										"text": " Meldungen dienen nur der Bearbeitung des Falls. Wer moderiert, spricht nicht öffentlich darüber und gibt nicht automatisch weiter, von wem sie stammen.",
 										"type": "text"
 									}
 								],
@@ -343,7 +343,7 @@
 										]
 									},
 									{
-										"text": " Behebe das Problem und erkläre es in der Bearbeitungszusammenfassung.",
+										"text": " Behebe das Problem und erkläre es in der Zusammenfassung.",
 										"type": "text"
 									}
 								],
@@ -566,7 +566,7 @@
 										]
 									},
 									{
-										"text": " Textpassagen, Überschriften, Quellen, Bearbeitungszusammenfassungen und frühere Adressen, in der aktuellen und in früheren Versionen.",
+										"text": " Textpassagen, Überschriften, Quellen, Zusammenfassungen und frühere Adressen, in der aktuellen und in früheren Versionen.",
 										"type": "text"
 									}
 								],
@@ -716,7 +716,7 @@
 					{
 						"content": [
 							{
-								"text": "Ein Platzhalter wie „Inhalt entfernt“, „Überschrift entfernt“, „Quelle entfernt“ oder „Bild entfernt“ tritt an die Stelle entfernter Teile eines Artikels. Wo Text entfernt wurde, kennzeichnet die Versionsgeschichte die Version mit „Teile dieser Version wurden entfernt.“ Der Rest der Version bleibt, wie er war, mit Autorin oder Autor und Datum. Eine entfernte Bearbeitungszusammenfassung wird als „Zusammenfassung entfernt“ angezeigt, und eine entfernte Adresse führt nicht mehr zum Artikel.",
+								"text": "Ein Platzhalter wie „Inhalt entfernt“, „Überschrift entfernt“, „Quelle entfernt“ oder „Bild entfernt“ tritt an die Stelle entfernter Teile eines Artikels. Wo Text entfernt wurde, kennzeichnet die Versionsgeschichte die Version mit „Teile dieser Version wurden entfernt.“ Der Rest der Version bleibt, wie er war, mit Autorin oder Autor und Datum. Eine entfernte Zusammenfassung wird als „Zusammenfassung entfernt“ angezeigt, und eine entfernte Adresse führt nicht mehr zum Artikel.",
 								"type": "text"
 							}
 						],

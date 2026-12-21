@@ -354,7 +354,7 @@
 							{
 								"content": [
 									{
-										"text": "Ein Profil mit Anzeigename, Biografie und Abzeichen sowie ein helles, dunkles oder systemgesteuertes Erscheinungsbild.",
+										"text": "Ein Profil mit Anzeigename und Biografie sowie ein helles, dunkles oder systemgesteuertes Erscheinungsbild.",
 										"type": "text"
 									}
 								],
@@ -390,7 +390,7 @@
 							{
 								"content": [
 									{
-										"text": "Verknüpfte Übersetzungen von Artikeln.",
+										"text": "Verknüpfte Übersetzungen von Artikeln, und bestehende Sprachversionen verknüpfen, wenn du angemeldet bist.",
 										"type": "text"
 									}
 								],
@@ -481,7 +481,7 @@
 							{
 								"content": [
 									{
-										"text": "Konten sperren, Artikel schützen und formale Widersprüche.",
+										"text": "Konten sperren, Artikel schützen und ein förmliches Einspruchsverfahren.",
 										"type": "text"
 									}
 								],

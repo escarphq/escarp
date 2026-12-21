@@ -207,7 +207,7 @@
 										]
 									},
 									{
-										"text": " Wo Rhemon Studio eingeschaltet ist, kannst du den Artikel selbst korrigieren oder eine frühere Version wiederherstellen. Standardmäßig ist es ausgeschaltet. Beschreibe den Fehler sonst dem Betreiber der Installation.",
+										"text": " Wo Rhemon Studio eingeschaltet ist, kannst du den Artikel selbst korrigieren oder eine frühere Version wiederherstellen. Standardmäßig ist es ausgeschaltet. Sonst kannst du nur den Betreiber der Installation auf den Fehler hinweisen.",
 										"type": "text"
 									}
 								],
@@ -220,7 +220,7 @@
 					{
 						"content": [
 							{
-								"text": "Wenn du kein GitHub-Konto hast, schicke dein Feedback an den Betreiber der Installation. Der Betreiber kann es weitergeben.",
+								"text": "Wenn du kein GitHub-Konto hast, nutze den Kontakt, den der Betreiber der Installation für Feedback veröffentlicht hat, falls es einen gibt.",
 								"type": "text"
 							}
 						],
@@ -425,7 +425,7 @@
 					{
 						"content": [
 							{
-								"text": "Nimm nie dein Passwort, einen Sitzungslink oder einen Bestätigungslink in eine Meldung auf. Nimm keine privaten Daten anderer Menschen auf. Meldungen auf GitHub sind öffentlich.",
+								"text": "Nimm nie dein Passwort oder einen Link aus einer E-Mail zum Bestätigen deiner Adresse oder zum Zurücksetzen deines Passworts in eine Meldung auf. Nimm keine privaten Daten anderer Menschen auf. Meldungen auf GitHub sind öffentlich.",
 								"type": "text"
 							}
 						],

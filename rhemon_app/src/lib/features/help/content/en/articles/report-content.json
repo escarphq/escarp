@@ -177,7 +177,7 @@
 					{
 						"content": [
 							{
-								"text": "If the operator removes content, a placeholder such as \"Content removed\" takes its place, in the current article and in earlier versions. The removal is permanent. The Moderation page in Policies explains what can be removed and what you see afterwards.",
+								"text": "If the operator removes parts of an article, a placeholder such as \"Content removed\" takes their place, in the current article and in earlier versions. The removal is permanent. The Moderation page in Policies explains what can be removed and what you see afterwards.",
 								"type": "text"
 							}
 						],

@@ -163,7 +163,7 @@
 					{
 						"content": [
 							{
-								"text": "Die Antwort ist einfach: Stelle eine frühere Version wieder her. Jedes angemeldete, verifizierte Konto kann wiederherstellen, bis zu 10 Wiederherstellungen pro Konto in 24 Stunden; Wiederherstellungen zählen außerdem zu den normalen Veröffentlichungslimits. Eine Wiederherstellung ist eine neue Version, in der öffentlichen Geschichte sichtbar mit dem Hinweis „Wiederhergestellt aus der Version vom“ und dem Datum. Nichts wird versteckt.",
+								"text": "Die Antwort ist einfach: Stelle eine frühere Version wieder her. Jedes angemeldete, bestätigte Konto kann wiederherstellen, bis zu 10 Wiederherstellungen pro Konto in 24 Stunden; Wiederherstellungen zählen außerdem zu den normalen Veröffentlichungslimits. Eine Wiederherstellung ist eine neue Version, in der öffentlichen Geschichte sichtbar mit dem Hinweis „Wiederhergestellt aus der Version vom“ und dem Datum. Nichts wird versteckt.",
 								"type": "text"
 							}
 						],

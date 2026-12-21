@@ -471,7 +471,7 @@
 					{
 						"content": [
 							{
-								"text": "Jede Änderung, die du veröffentlichst, geht sofort live und bleibt in der öffentlichen Versionsgeschichte. Fehler sind kein Drama: Alle mit einem verifizierten Konto können sie korrigieren oder eine frühere Version wiederherstellen.",
+								"text": "Jede Änderung, die du veröffentlichst, geht sofort live und bleibt in der öffentlichen Versionsgeschichte. Fehler sind kein Drama: Alle mit einem bestätigten Konto können sie korrigieren oder eine frühere Version wiederherstellen.",
 								"type": "text"
 							}
 						],
