@@ -257,6 +257,20 @@ describe('failures', () => {
 		expect(readHeading(server.only().document)).toBe('Two');
 	});
 
+	it.each([
+		[408, 'request_timeout'],
+		[429, 'too_many_concurrent_requests']
+	])('retries a save the server did not receive (%i %s)', async (status, code) => {
+		const { sync, rename } = await open();
+		server.interrupt('create', failWith(status, code, undefined, 1));
+		rename('One');
+		await elapse(SAVE_DELAY_MS);
+		expect(sync.status.kind).toBe('troubled');
+		await elapse(RETRY_DELAYS_MS[0]);
+		expect(sync.status.kind).toBe('saved');
+		expect(readHeading(server.only().document)).toBe('One');
+	});
+
 	it('stops after a rejected document until the next change', async () => {
 		const { sync, rename } = await open();
 		server.interrupt('create', failWith(400, 'invalid_frame'));

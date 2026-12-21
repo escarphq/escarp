@@ -121,6 +121,9 @@ export function describeFailure(failure: ApiFailure): string {
 	if (code === 'service_busy') {
 		return m.studio_failure_service_busy();
 	}
+	if (code === 'too_many_concurrent_requests') {
+		return m.studio_failure_too_many_concurrent_requests();
+	}
 	if (connectionProblem) return connectionProblem;
 	if (code === 'rate_limited') {
 		return m.studio_failure_rate_limited({ delay: describeRetryDelay(retryAfterSeconds) });

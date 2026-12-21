@@ -870,6 +870,7 @@
 	"studio_failure_service_busy": "Rhemon bearbeitet gerade sehr viele Anfragen. Versuche es gleich noch einmal.",
 	"studio_failure_slug_required": "Gib eine Adresse für den Artikel ein.",
 	"studio_failure_slug_taken": "Ein anderer Artikel in dieser Sprache verwendet diese Adresse oder hat sie schon einmal verwendet.",
+	"studio_failure_too_many_concurrent_requests": "Rhemon empfängt gerade noch andere Änderungen deines Kontos. Versuche es gleich noch einmal.",
 	"studio_failure_too_large": "Das Dokument ist zu groß zum Speichern.",
 	"studio_failure_translation_exists": "Zu diesem Artikel gibt es bereits eine Fassung in dieser Sprache.",
 	"studio_failure_unauthenticated": "Du bist abgemeldet. Melde dich an und versuche es erneut.",

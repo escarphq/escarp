@@ -20,7 +20,12 @@ const UNSUPPORTED_CODES: ReadonlySet<string> = new Set([
 	'unsupported_schema_version',
 	'unsupported_document'
 ]);
-const TEMPORARY_CODES: ReadonlySet<string> = new Set(['rate_limited', 'service_busy']);
+const TEMPORARY_CODES: ReadonlySet<string> = new Set([
+	'rate_limited',
+	'request_timeout',
+	'service_busy',
+	'too_many_concurrent_requests'
+]);
 const FIRST_SERVER_ERROR = 500;
 
 export function hasCode(failure: ApiFailure, code: string): boolean {
