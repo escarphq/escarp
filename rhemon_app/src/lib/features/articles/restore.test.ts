@@ -58,7 +58,7 @@ describe('describeRestoreFailure', () => {
 
 			expect(failure.kind).toBe('blocked');
 			expect(failure.message).toBe(
-				code === 'redacted_title' ? m.redaction_failed_title() : m.redaction_failed_content()
+				code === 'redacted_title' ? m.revision_restore_error_title() : m.redaction_failed_content()
 			);
 		}
 	);

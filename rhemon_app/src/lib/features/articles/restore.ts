@@ -72,7 +72,7 @@ export function describeRestoreFailure(failure: ApiFailure): RestoreFailure {
 			case 'invalid_redaction_marker':
 				return { kind: 'blocked', message: m.redaction_failed_content() };
 			case 'redacted_title':
-				return { kind: 'blocked', message: m.redaction_failed_title() };
+				return { kind: 'blocked', message: m.revision_restore_error_title() };
 			case 'invalid_summary':
 				return { kind: 'blocked', message: m.revision_restore_error_summary() };
 			case 'unsupported_document':

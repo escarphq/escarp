@@ -28,8 +28,6 @@ export function describeTranslationFailure(failure: ApiFailure): TranslationFail
 			case 'redacted_content':
 			case 'invalid_redaction_marker':
 				return { message: m.redaction_failed_content(), listIsStale: false };
-			case 'redacted_title':
-				return { message: m.redaction_failed_title(), listIsStale: false };
 			case 'rate_limited':
 				return {
 					message: m.language_versions_error_rate_limited({
