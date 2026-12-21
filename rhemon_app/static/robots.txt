@@ -1,2 +1,3 @@
 User-agent: *
 Disallow: /studio
+Disallow: /edit

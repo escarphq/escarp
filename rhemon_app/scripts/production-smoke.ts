@@ -16,7 +16,8 @@ const ARTICLE_ID = '0198f2d0-0000-7000-8000-000000000010';
 const ROOT_ID = '0198f2d0-0000-7000-8000-000000000900';
 const HEADING_ID = '0198f2d0-0000-7000-8000-000000000901';
 const ARTICLE_PATH = '/articles/en/granite';
-const TRANSLATE_PATH = `/studio/translate/${ARTICLE_ID}`;
+const TRANSLATE_PATH = `/edit/translate/${ARTICLE_ID}`;
+const EDITING_LINK = /href="[^"]*\/(?:studio|edit)[/"]/;
 const ARTICLE = {
 	id: ARTICLE_ID,
 	slug: 'granite',
@@ -45,14 +46,20 @@ const TRANSLATIONS = {
 	translations: [{ article_id: ARTICLE_ID, language: 'en', slug: 'granite', title: 'Granite' }]
 };
 
-const STUDIO_PATHS = [
+const EDITING_PATHS = [
 	'/studio',
 	'/studio/',
 	`/studio/${ARTICLE_ID}`,
 	'/studio/drafts/new',
 	'/studio/drafts/profile',
+	`/studio/translate/${ARTICLE_ID}?language=de`,
+	'/%73tudio/drafts/new',
+	'/edit',
+	'/edit/',
+	`/edit/${ARTICLE_ID}`,
+	'/edit/drafts/new',
 	`${TRANSLATE_PATH}?language=de`,
-	'/%73tudio/drafts/new'
+	'/%65dit/drafts/new'
 ];
 const DISABLED_VALUES: (string | undefined)[] = [undefined, '', 'false'];
 const INVALID_VALUES = ['TRUE', 'yes', '1', ' true'];
@@ -167,6 +174,7 @@ async function fetchPage(origin: string, path: string, redirect: RequestRedirect
 async function checkSharedPages(app: RunningApp, label: string): Promise<void> {
 	const robots = await (await fetch(`${app.origin}/robots.txt`)).text();
 	expectThat(`${label}: robots.txt excludes Studio`, /^Disallow: \/studio$/m.test(robots));
+	expectThat(`${label}: robots.txt excludes the editor`, /^Disallow: \/edit$/m.test(robots));
 	const { response } = await fetchPage(app.origin, '/');
 	const policy = response.headers.get('content-security-policy') ?? '';
 	expectThat(
@@ -180,18 +188,18 @@ async function checkDisabledStudio(apiPort: number, value: string | undefined): 
 	const app = await startApp(apiPort, value);
 	try {
 		expectThat(`${label}: the app starts`, await waitUntilReady(app));
-		for (const path of STUDIO_PATHS) {
+		for (const path of EDITING_PATHS) {
 			const { response, html } = await fetchPage(app.origin, path);
 			expectThat(`${label}: ${path} answers 404`, response.status === 404);
 			expectThat(
 				`${label}: ${path} is not indexed`,
 				response.headers.get('x-robots-tag') === 'noindex'
 			);
-			expectThat(`${label}: ${path} has no Studio notice`, !html.includes('<noscript>'));
+			expectThat(`${label}: ${path} has no JavaScript notice`, !html.includes('<noscript>'));
 		}
 		const { html } = await fetchPage(app.origin, ARTICLE_PATH);
 		expectThat(`${label}: the article renders`, html.includes('Granite'));
-		expectThat(`${label}: the article does not link to Studio`, !html.includes('/studio'));
+		expectThat(`${label}: the article offers no editing`, !EDITING_LINK.test(html));
 		await checkSharedPages(app, label);
 	} finally {
 		await stopApp(app);
@@ -203,7 +211,7 @@ async function checkEnabledStudio(apiPort: number): Promise<void> {
 	const app = await startApp(apiPort, 'true');
 	try {
 		expectThat(`${label}: the app starts`, await waitUntilReady(app));
-		for (const path of STUDIO_PATHS) {
+		for (const path of EDITING_PATHS) {
 			const { response, html } = await fetchPage(app.origin, path, 'follow');
 			expectThat(`${label}: ${path} answers 200`, response.status === 200);
 			expectThat(
@@ -214,7 +222,7 @@ async function checkEnabledStudio(apiPort: number): Promise<void> {
 		}
 		const { response, html } = await fetchPage(app.origin, ARTICLE_PATH);
 		expectThat(`${label}: the article is indexable`, response.headers.get('x-robots-tag') === null);
-		expectThat(`${label}: the article links to Studio`, html.includes(TRANSLATE_PATH));
+		expectThat(`${label}: the article offers a translation`, html.includes(TRANSLATE_PATH));
 		await checkSharedPages(app, label);
 	} finally {
 		await stopApp(app);
