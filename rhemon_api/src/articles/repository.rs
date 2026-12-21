@@ -208,8 +208,9 @@ pub(super) async fn insert_revision(
         "INSERT INTO article_revisions
              (id, article_id, parent_revision_id, author_identity_id, summary, schema_version,
               document, translation_source_revision_id, restored_from_revision_id,
-              reverted_revision_id, licence_key, licence_terms_version)
-         VALUES ($1, $2, $3, $4, $5, $6, $7::jsonb, $8, $9, $10, $11, $12)",
+              reverted_revision_id, licence_key, licence_terms_version, created_at)
+         VALUES ($1, $2, $3, $4, $5, $6, $7::jsonb, $8, $9, $10, $11, $12,
+                 CASE WHEN $3::uuid IS NULL THEN now() ELSE clock_timestamp() END)",
     )
     .bind(revision.id)
     .bind(revision.article_id)
@@ -410,7 +411,10 @@ pub(super) async fn update_article_head(
 ) -> Result<(), sqlx::Error> {
     sqlx::query(
         "UPDATE articles
-         SET head_revision_id = $2, title = $3, title_redacted = false, updated_at = now()
+         SET head_revision_id = $2,
+             title = $3,
+             title_redacted = false,
+             updated_at = (SELECT created_at FROM article_revisions WHERE id = $2)
          WHERE id = $1",
     )
     .bind(article)

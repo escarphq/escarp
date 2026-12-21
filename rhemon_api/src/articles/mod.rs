@@ -11,6 +11,7 @@ mod languages;
 mod licence_consents;
 mod limits;
 mod models;
+mod notifications;
 mod protections;
 mod redaction_guard;
 mod repository;
@@ -21,6 +22,7 @@ mod service;
 mod text_kinds;
 mod translations;
 mod validation;
+mod watchlist;
 
 pub use addresses::{
     ADDRESS_CHANGES_PER_ACCOUNT, ADDRESS_CLAIMS_PER_ARTICLE, AddressChangeReason,

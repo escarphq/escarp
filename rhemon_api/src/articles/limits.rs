@@ -22,6 +22,8 @@ const TEXT_KIND_CHANGE_ATTEMPTS_PER_ACCOUNT: u32 = 120;
 const TEXT_KIND_CHANGE_ATTEMPT_WINDOW: Duration = Duration::from_secs(10 * 60);
 const TRANSLATION_LINK_ATTEMPTS_PER_ACCOUNT: u32 = 120;
 const TRANSLATION_LINK_ATTEMPT_WINDOW: Duration = Duration::from_secs(10 * 60);
+const WATCHLIST_CHANGE_ATTEMPTS_PER_ACCOUNT: u32 = 120;
+const WATCHLIST_CHANGE_ATTEMPT_WINDOW: Duration = Duration::from_secs(10 * 60);
 
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct PublishingLimits {
@@ -87,6 +89,7 @@ pub struct ArticleState {
     comment_edits: RateLimiter<IdentityId>,
     text_kind_changes: RateLimiter<IdentityId>,
     translation_links: RateLimiter<IdentityId>,
+    watchlist_changes: RateLimiter<IdentityId>,
 }
 
 impl ArticleState {
@@ -111,6 +114,10 @@ impl ArticleState {
                 TRANSLATION_LINK_ATTEMPTS_PER_ACCOUNT,
                 TRANSLATION_LINK_ATTEMPT_WINDOW,
             ),
+            watchlist_changes: RateLimiter::new(
+                WATCHLIST_CHANGE_ATTEMPTS_PER_ACCOUNT,
+                WATCHLIST_CHANGE_ATTEMPT_WINDOW,
+            ),
         }
     }
 
@@ -132,6 +139,10 @@ impl ArticleState {
 
     pub(super) fn record_translation_link(&self, account: IdentityId) -> Result<(), RateLimited> {
         self.translation_links.record_key(account)
+    }
+
+    pub(super) fn record_watchlist_change(&self, account: IdentityId) -> Result<(), RateLimited> {
+        self.watchlist_changes.record_key(account)
     }
 
     pub(crate) fn begin_document_write(&self) -> Result<SemaphorePermit<'_>, DocumentWritesBusy> {

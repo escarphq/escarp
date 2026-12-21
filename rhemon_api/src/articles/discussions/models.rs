@@ -45,13 +45,13 @@ pub(crate) enum CommentDeletion {
 }
 
 #[derive(Debug, Serialize)]
-pub(super) struct CommentAuthor {
+pub(in crate::articles) struct CommentAuthor {
     pub(super) id: IdentityId,
     pub(super) username: String,
 }
 
 #[derive(Debug, Serialize)]
-pub(super) struct Comment {
+pub(in crate::articles) struct Comment {
     pub(super) id: CommentId,
     pub(super) article_id: ArticleId,
     pub(super) parent_id: Option<CommentId>,

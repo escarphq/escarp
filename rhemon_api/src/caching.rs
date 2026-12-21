@@ -14,8 +14,14 @@ use crate::error::ApiError;
 
 const PUBLIC_CACHE_CONTROL: HeaderValue = HeaderValue::from_static("public, max-age=60");
 const REVALIDATED_CACHE_CONTROL: HeaderValue = HeaderValue::from_static("public, no-cache");
+const NO_STORE: HeaderValue = HeaderValue::from_static("no-store");
 const JSON_CONTENT_TYPE: HeaderValue = HeaderValue::from_static("application/json");
 const HEX_DIGITS: &[u8; 16] = b"0123456789abcdef";
+
+pub(crate) async fn forbid_storing_responses(mut response: Response) -> Response {
+    response.headers_mut().insert(CACHE_CONTROL, NO_STORE);
+    response
+}
 
 pub(crate) fn respond_with_public_json(
     request_headers: &HeaderMap,

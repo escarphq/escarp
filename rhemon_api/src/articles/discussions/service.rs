@@ -209,6 +209,18 @@ pub(super) async fn find_comment(
     Ok(row.map(Comment::from))
 }
 
+pub(in crate::articles) async fn find_comments(
+    executor: impl PgExecutor<'_>,
+    ids: &[CommentId],
+) -> Result<HashMap<CommentId, Comment>, sqlx::Error> {
+    let rows = repository::find_comments(executor, ids).await?;
+    Ok(rows
+        .into_iter()
+        .map(Comment::from)
+        .map(|comment| (comment.id, comment))
+        .collect())
+}
+
 async fn load_comment(
     connection: &mut PgConnection,
     id: CommentId,

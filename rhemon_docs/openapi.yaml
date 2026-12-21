@@ -4557,6 +4557,252 @@ paths:
             application/json:
               schema:
                 $ref: "#/components/schemas/Error"
+  /api/v1/account/watchlist:
+    get:
+      operationId: listWatchedArticles
+      summary: List the articles the account watches
+      description: >
+        Returns the watched articles, most recently added first. Only the
+        account itself can see its watchlist.
+      tags: [account]
+      security:
+        - sessionCookie: []
+      parameters:
+        - $ref: "#/components/parameters/AccountCursor"
+        - $ref: "#/components/parameters/PageLimit"
+      responses:
+        "200":
+          description: A page of watched articles.
+          headers:
+            Cache-Control:
+              $ref: "#/components/headers/NoStore"
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [articles, next_cursor]
+                properties:
+                  articles:
+                    type: array
+                    items:
+                      type: object
+                      required: [article, watched_at, last_changed_at]
+                      properties:
+                        article:
+                          $ref: "#/components/schemas/ArticleReference"
+                        watched_at:
+                          type: string
+                          format: date-time
+                        last_changed_at:
+                          type: string
+                          format: date-time
+                          description: When the current revision was published.
+                  next_cursor:
+                    type: [string, "null"]
+                    description: Cursor for the next page, or null on the last page.
+        "400":
+          description: >
+            Invalid input. Codes: `invalid_query`, `invalid_cursor`,
+            `invalid_limit`.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+        "401":
+          $ref: "#/components/responses/Unauthenticated"
+  /api/v1/account/watchlist/{article}:
+    parameters:
+      - $ref: "#/components/parameters/Article"
+    get:
+      operationId: getWatchStatus
+      summary: Check whether the account watches an article
+      tags: [account]
+      security:
+        - sessionCookie: []
+      responses:
+        "200":
+          description: Whether the article is on the watchlist.
+          headers:
+            Cache-Control:
+              $ref: "#/components/headers/NoStore"
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [watching]
+                properties:
+                  watching:
+                    type: boolean
+        "401":
+          $ref: "#/components/responses/Unauthenticated"
+        "404":
+          $ref: "#/components/responses/NotFound"
+    put:
+      operationId: watchArticle
+      summary: Watch an article
+      description: >
+        Adds the article to the watchlist. Repeating the request changes
+        nothing. An account can watch at most 1000 articles.
+      tags: [account]
+      security:
+        - sessionCookie: []
+          csrfToken: []
+      responses:
+        "204":
+          description: The article is on the watchlist.
+        "401":
+          $ref: "#/components/responses/Unauthenticated"
+        "403":
+          $ref: "#/components/responses/CsrfTokenInvalid"
+        "404":
+          $ref: "#/components/responses/NotFound"
+        "409":
+          description: The watchlist is full. Code `watchlist_full`.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+        "429":
+          $ref: "#/components/responses/AccountRateLimited"
+    delete:
+      operationId: unwatchArticle
+      summary: Stop watching an article
+      description: >
+        Removes the article from the watchlist. Repeating the request changes
+        nothing.
+      tags: [account]
+      security:
+        - sessionCookie: []
+          csrfToken: []
+      responses:
+        "204":
+          description: The article is not on the watchlist.
+        "401":
+          $ref: "#/components/responses/Unauthenticated"
+        "403":
+          $ref: "#/components/responses/CsrfTokenInvalid"
+        "404":
+          $ref: "#/components/responses/NotFound"
+        "429":
+          $ref: "#/components/responses/AccountRateLimited"
+  /api/v1/account/notifications:
+    get:
+      operationId: listNotifications
+      summary: List the notifications of the account
+      description: >
+        Returns replies to the account's comments, and new revisions and
+        comments on watched articles since they were added to the watchlist,
+        newest first and at most 90 days old. The account's own activity is left out, and deleted
+        comments disappear from the list. A reply to the account on a watched
+        article is only listed as a reply.
+      tags: [account]
+      security:
+        - sessionCookie: []
+      parameters:
+        - name: unread
+          in: query
+          description: Only list notifications that were not marked as read.
+          schema:
+            type: boolean
+            default: false
+        - $ref: "#/components/parameters/AccountCursor"
+        - $ref: "#/components/parameters/PageLimit"
+      responses:
+        "200":
+          description: A page of notifications.
+          headers:
+            Cache-Control:
+              $ref: "#/components/headers/NoStore"
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [notifications, next_cursor]
+                properties:
+                  notifications:
+                    type: array
+                    items:
+                      $ref: "#/components/schemas/Notification"
+                  next_cursor:
+                    type: [string, "null"]
+                    description: Cursor for the next page, or null on the last page.
+        "400":
+          description: >
+            Invalid input. Codes: `invalid_query`, `invalid_cursor`,
+            `invalid_limit`.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+        "401":
+          $ref: "#/components/responses/Unauthenticated"
+  /api/v1/account/notifications/unread-count:
+    get:
+      operationId: countUnreadNotifications
+      summary: Count the unread notifications
+      tags: [account]
+      security:
+        - sessionCookie: []
+      responses:
+        "200":
+          description: The number of unread notifications of the last 90 days.
+          headers:
+            Cache-Control:
+              $ref: "#/components/headers/NoStore"
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [unread, capped]
+                properties:
+                  unread:
+                    type: integer
+                    minimum: 0
+                    maximum: 99
+                  capped:
+                    type: boolean
+                    description: True if there are more than 99.
+        "401":
+          $ref: "#/components/responses/Unauthenticated"
+  /api/v1/account/notifications/read:
+    post:
+      operationId: markNotificationsRead
+      summary: Mark notifications as read
+      description: >
+        Marks the given notification and all earlier ones as read. A later
+        mark is never moved back.
+      tags: [account]
+      security:
+        - sessionCookie: []
+          csrfToken: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [until]
+              additionalProperties: false
+              properties:
+                until:
+                  type: string
+                  format: uuid
+                  description: The identifier of the newest notification seen.
+      responses:
+        "204":
+          description: The notifications are marked as read.
+        "400":
+          description: Invalid input. Code `invalid_request_body`.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+        "401":
+          $ref: "#/components/responses/Unauthenticated"
+        "403":
+          $ref: "#/components/responses/CsrfTokenInvalid"
+        "404":
+          $ref: "#/components/responses/NotFound"
   /api/v1/account/badges:
     get:
       operationId: listOwnBadges
@@ -5795,6 +6041,14 @@ components:
       schema:
         type: string
         format: uuid
+    AccountCursor:
+      name: cursor
+      in: query
+      description: >
+        The `next_cursor` of a previous response. Its format is not part of
+        the contract.
+      schema:
+        type: string
     CommentCursor:
       name: cursor
       in: query
@@ -7259,6 +7513,54 @@ components:
           type: [string, "null"]
           enum: [author, moderator, null]
           description: Who deleted the comment, or null if it is visible.
+    Notification:
+      type: object
+      required: [id, kind, created_at, read, article, actor, revision, comment]
+      properties:
+        id:
+          type: string
+          format: uuid
+          description: The identifier of the revision or comment it is about.
+        kind:
+          type: string
+          enum: [comment_reply, article_commented, article_changed]
+          description: Clients must ignore kinds they do not know.
+        created_at:
+          type: string
+          format: date-time
+        read:
+          type: boolean
+        article:
+          $ref: "#/components/schemas/ArticleReference"
+        actor:
+          type: object
+          required: [id, username]
+          properties:
+            id:
+              type: string
+              format: uuid
+            username:
+              type: string
+        revision:
+          description: Null unless `kind` is `article_changed`.
+          oneOf:
+            - type: "null"
+            - type: object
+              required: [id, summary, summary_redacted]
+              properties:
+                id:
+                  type: string
+                  format: uuid
+                summary:
+                  type: string
+                  description: Empty if `summary_redacted` is true.
+                summary_redacted:
+                  type: boolean
+        comment:
+          description: Null if `kind` is `article_changed`.
+          oneOf:
+            - type: "null"
+            - $ref: "#/components/schemas/Comment"
     CommentThread:
       description: A top-level comment with its first replies.
       allOf:

@@ -228,9 +228,17 @@ pub(super) async fn insert_comment(
     comment: &NewComment<'_>,
 ) -> Result<bool, sqlx::Error> {
     let inserted = sqlx::query(
-        "INSERT INTO article_comments (id, article_id, parent_id, author_identity_id, body)
-         SELECT $1, $2, $3, $4, $5
+        "INSERT INTO article_comments
+             (id, article_id, parent_id, parent_author_id, author_identity_id, body, created_at)
+         SELECT $1,
+                $2,
+                $3,
+                (SELECT author_identity_id FROM article_comments WHERE id = $3),
+                $4,
+                $5,
+                clock_timestamp()
          WHERE NOT EXISTS (SELECT 1 FROM comment_removal_events WHERE comment_id = $1)
+             AND NOT EXISTS (SELECT 1 FROM article_revisions WHERE id = $1)
          ON CONFLICT (id) DO NOTHING",
     )
     .bind(comment.id)
@@ -265,7 +273,7 @@ pub(super) async fn update_changed_body(
 ) -> Result<(), sqlx::Error> {
     sqlx::query(
         "UPDATE article_comments
-         SET body = $2, version = version + 1, edited_at = now()
+         SET body = $2, version = version + 1, edited_at = clock_timestamp()
          WHERE id = $1 AND body <> $2",
     )
     .bind(id)
@@ -413,6 +421,22 @@ pub(super) async fn find_comment(
     ))
     .bind(id)
     .fetch_optional(executor)
+    .await
+}
+
+pub(super) async fn find_comments(
+    executor: impl PgExecutor<'_>,
+    ids: &[CommentId],
+) -> Result<Vec<CommentRow>, sqlx::Error> {
+    sqlx::query_as(concat!(
+        "SELECT ",
+        public_comment_columns!(),
+        " FROM article_comments AS comments
+         JOIN identities ON identities.id = comments.author_identity_id
+         WHERE comments.id = ANY($1)"
+    ))
+    .bind(ids)
+    .fetch_all(executor)
     .await
 }
 

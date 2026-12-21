@@ -359,8 +359,16 @@ impl TestApp {
         let id = Uuid::now_v7();
         sqlx::query(
             "INSERT INTO article_comments
-                 (id, article_id, parent_id, author_identity_id, body, created_at)
-             VALUES ($1, $2, $3, $4, $5, date_trunc('hour', now()) - $6::interval)",
+                 (id, article_id, parent_id, parent_author_id, author_identity_id, body, created_at)
+             VALUES (
+                 $1,
+                 $2,
+                 $3,
+                 (SELECT author_identity_id FROM article_comments WHERE id = $3),
+                 $4,
+                 $5,
+                 date_trunc('hour', now()) - $6::interval
+             )",
         )
         .bind(id)
         .bind(Uuid::parse_str(article).unwrap())

@@ -24,14 +24,14 @@ use super::{
     check_restore_allowance, check_restore_preconditions, comparisons, create_article, discussions,
     errors::{reject_document, reject_request_body},
     find_article, find_random_article, find_revision, language_address_history, languages,
-    licence_consents, list_articles, list_revisions, protections, publish_revision,
+    licence_consents, list_articles, list_revisions, notifications, protections, publish_revision,
     responses::{
         ArticleListResponse, ArticleResponse, RandomArticleResponse, RevisionListResponse,
     },
     restore_revision, search,
     service::find_published_revision,
     text_kinds::{self, parse_requested_text_kind},
-    translations,
+    translations, watchlist,
 };
 use crate::{
     accounts::{ContributorSession, IdentityId},
@@ -39,6 +39,7 @@ use crate::{
     content_language::{ContentLanguage, parse_language_filter, parse_requested_language},
     error::ApiError,
     licences::LicenceReference,
+    pagination::TimestampCursor,
     request_bodies::ReceivedBody,
     state::AppState,
 };
@@ -73,10 +74,12 @@ pub(crate) fn routes() -> Router<AppState> {
         .merge(language_address_history::routes())
         .merge(languages::routes())
         .merge(licence_consents::routes())
+        .merge(notifications::routes())
         .merge(protections::routes())
         .merge(search::routes())
         .merge(text_kinds::routes())
         .merge(translations::routes())
+        .merge(watchlist::routes())
 }
 
 #[derive(Deserialize)]
@@ -274,6 +277,21 @@ pub(super) fn parse_page_query<T>(
 
 pub(super) fn parse_page_size(limit: Option<&str>) -> Result<PageSize, ApiError> {
     PageSize::parse(limit).map_err(|error| ApiError::invalid_request("invalid_limit", error))
+}
+
+pub(super) fn parse_timestamp_cursor(
+    cursor: Option<&str>,
+) -> Result<Option<TimestampCursor>, ApiError> {
+    cursor
+        .map(|cursor| {
+            TimestampCursor::parse(cursor).ok_or_else(|| {
+                ApiError::invalid_request(
+                    "invalid_cursor",
+                    "cursor must be a value returned as next_cursor",
+                )
+            })
+        })
+        .transpose()
 }
 
 async fn create_article_from_request(
