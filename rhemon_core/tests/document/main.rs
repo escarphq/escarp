@@ -14,6 +14,7 @@ mod groups;
 mod markers;
 mod paths;
 mod profiles;
+mod quotes;
 mod reader_fixtures;
 mod reading;
 mod redaction;

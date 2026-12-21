@@ -166,7 +166,7 @@ impl<'a> HeadElements<'a> {
 
     fn index_block(&mut self, block: &'a Block) {
         match &block.kind {
-            BlockKind::Paragraph { id, .. } => {
+            BlockKind::Paragraph { id, .. } | BlockKind::Quote { id, .. } => {
                 self.blocks.insert(*id, block);
             }
             BlockKind::List { id, items, .. } => {
@@ -347,6 +347,21 @@ fn rewrite_block(block: &mut Block, head: &HeadElements<'_>, fresh: &HashSet<Id>
                     block.extra.clear();
                 }
             }
+        }
+        BlockKind::Quote {
+            id,
+            content,
+            attribution,
+        } => {
+            if fresh.contains(id) {
+                *block = head
+                    .blocks
+                    .get(id)
+                    .map_or_else(|| marker_paragraph(*id), |head_block| (*head_block).clone());
+                return;
+            }
+            rewrite_citations(content, head, fresh);
+            rewrite_caption(attribution, head, fresh);
         }
         BlockKind::List { id, ordered, items } => {
             let list = *id;

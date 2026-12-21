@@ -218,7 +218,7 @@ fn apply_to_node(id: Id, node: &mut Node, edits: &Edits) {
             }
         }
         NodeKind::Table(table) => {
-            replace_caption_citations(&mut table.caption, edits);
+            replace_optional_citations(&mut table.caption, edits);
             for cell in table.cells_mut() {
                 if edits.redacted_contents.contains(&cell.id) {
                     redact_cell(cell);
@@ -229,7 +229,7 @@ fn apply_to_node(id: Id, node: &mut Node, edits: &Edits) {
         }
         NodeKind::Figure { caption, .. }
         | NodeKind::Chart(Chart { caption, .. })
-        | NodeKind::Formula(Formula { caption, .. }) => replace_caption_citations(caption, edits),
+        | NodeKind::Formula(Formula { caption, .. }) => replace_optional_citations(caption, edits),
         NodeKind::Article { .. }
         | NodeKind::Profile { .. }
         | NodeKind::Section { .. }
@@ -243,10 +243,13 @@ fn apply_to_node(id: Id, node: &mut Node, edits: &Edits) {
 }
 
 fn apply_to_block(block: &mut Block, edits: &Edits) {
-    if let BlockKind::List { id, .. } = &block.kind
-        && edits.replaced_lists.contains(id)
-    {
-        *block = marker_paragraph(*id);
+    let replaced = match &block.kind {
+        BlockKind::List { id, .. } if edits.replaced_lists.contains(id) => Some(*id),
+        BlockKind::Quote { id, .. } if edits.redacted_contents.contains(id) => Some(*id),
+        _ => None,
+    };
+    if let Some(id) = replaced {
+        *block = marker_paragraph(id);
         return;
     }
     match &mut block.kind {
@@ -257,6 +260,14 @@ fn apply_to_block(block: &mut Block, edits: &Edits) {
             } else {
                 replace_citations(content, edits);
             }
+        }
+        BlockKind::Quote {
+            content,
+            attribution,
+            ..
+        } => {
+            replace_citations(content, edits);
+            replace_optional_citations(attribution, edits);
         }
         BlockKind::List { items, .. } => {
             for item in items {
@@ -272,7 +283,7 @@ fn apply_to_block(block: &mut Block, edits: &Edits) {
     }
 }
 
-fn replace_caption_citations(caption: &mut Option<Vec<Inline>>, edits: &Edits) {
+fn replace_optional_citations(caption: &mut Option<Vec<Inline>>, edits: &Edits) {
     if let Some(caption) = caption {
         replace_citations(caption, edits);
     }

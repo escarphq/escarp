@@ -293,6 +293,15 @@ fn push_block<'a>(fragments: &mut Vec<Fragment<'a>>, block: &'a Block) {
             push_fields(fragments, FieldOwner::Block, &block.extra);
             push_content(fragments, content);
         }
+        BlockKind::Quote {
+            content,
+            attribution,
+            ..
+        } => {
+            push_fields(fragments, FieldOwner::Block, &block.extra);
+            push_content(fragments, content);
+            push_content(fragments, attribution.as_deref().unwrap_or_default());
+        }
         BlockKind::List { items, .. } => {
             push_fields(fragments, FieldOwner::Block, &block.extra);
             for item in items {

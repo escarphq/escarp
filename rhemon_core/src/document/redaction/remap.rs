@@ -138,6 +138,11 @@ fn remap_block(block: &Value, mapping: &IdMapping) -> Value {
             remap_field(&mut remapped, "id", mapping, remap_id);
             remap_array_field(&mut remapped, "content", mapping, remap_inline);
         }
+        Some("quote") => {
+            remap_field(&mut remapped, "id", mapping, remap_id);
+            remap_array_field(&mut remapped, "content", mapping, remap_inline);
+            remap_array_field(&mut remapped, "attribution", mapping, remap_inline);
+        }
         Some("list") => {
             remap_field(&mut remapped, "id", mapping, remap_id);
             remap_array_field(&mut remapped, "items", mapping, remap_content_owner);

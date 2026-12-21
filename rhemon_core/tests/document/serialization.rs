@@ -192,7 +192,7 @@ fn preserves_unknown_blocks_and_block_fields() {
     blocks
         .as_array_mut()
         .unwrap()
-        .push(json!({ "type": "quote", "id": id(100), "text": "Knowledge" }));
+        .push(json!({ "type": "verse", "id": id(100), "text": "Knowledge" }));
     blocks
         .as_array_mut()
         .unwrap()

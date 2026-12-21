@@ -64,6 +64,14 @@ fn caption_contents(node_id: Id, caption: Option<&[Inline]>) -> impl Iterator<It
 fn block_contents(block: &Block) -> Vec<Content<'_>> {
     match &block.kind {
         BlockKind::Paragraph { id, content } => vec![Content::new(*id, content)],
+        BlockKind::Quote {
+            id,
+            content,
+            attribution,
+        } => std::iter::once(content)
+            .chain(attribution)
+            .map(|content| Content::new(*id, content))
+            .collect(),
         BlockKind::List { id, items, .. } => items
             .iter()
             .map(|item| Content {
@@ -112,6 +120,11 @@ pub(super) fn contents_mut(node: &mut Node) -> Vec<&mut Vec<Inline>> {
 fn block_contents_mut(block: &mut Block) -> Vec<&mut Vec<Inline>> {
     match &mut block.kind {
         BlockKind::Paragraph { content, .. } => vec![content],
+        BlockKind::Quote {
+            content,
+            attribution,
+            ..
+        } => std::iter::once(content).chain(attribution).collect(),
         BlockKind::List { items, .. } => items.iter_mut().map(|item| &mut item.content).collect(),
         BlockKind::Unknown { .. } => Vec::new(),
     }

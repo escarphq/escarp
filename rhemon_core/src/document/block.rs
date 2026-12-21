@@ -7,7 +7,7 @@ use super::{
     DocumentError, ErrorCode, Id,
     context::Context,
     fields::{Object, serialize_fields},
-    inline::{Inline, parse_content},
+    inline::{Inline, parse_content, parse_optional_content},
 };
 
 #[derive(Debug, Clone, PartialEq)]
@@ -21,6 +21,11 @@ pub enum BlockKind {
     Paragraph {
         id: Id,
         content: Vec<Inline>,
+    },
+    Quote {
+        id: Id,
+        content: Vec<Inline>,
+        attribution: Option<Vec<Inline>>,
     },
     List {
         id: Id,
@@ -44,6 +49,7 @@ impl BlockKind {
     pub fn type_name(&self) -> &str {
         match self {
             Self::Paragraph { .. } => "paragraph",
+            Self::Quote { .. } => "quote",
             Self::List { .. } => "list",
             Self::Unknown { block_type } => block_type,
         }
@@ -58,6 +64,17 @@ impl Serialize for Block {
             BlockKind::Paragraph { id, content } => {
                 map.serialize_entry("id", id)?;
                 map.serialize_entry("content", content)?;
+            }
+            BlockKind::Quote {
+                id,
+                content,
+                attribution,
+            } => {
+                map.serialize_entry("id", id)?;
+                map.serialize_entry("content", content)?;
+                if let Some(attribution) = attribution {
+                    map.serialize_entry("attribution", attribution)?;
+                }
             }
             BlockKind::List { id, ordered, items } => {
                 map.serialize_entry("id", id)?;
@@ -98,6 +115,14 @@ fn parse_block(value: Value, node: Id, context: &mut Context) -> Result<Block, D
             let id = context.take_element_id(&mut object)?;
             let content = parse_content(object.array("content")?, id, context)?;
             BlockKind::Paragraph { id, content }
+        }
+        "quote" => {
+            let id = context.take_element_id(&mut object)?;
+            BlockKind::Quote {
+                id,
+                content: parse_content(object.array("content")?, id, context)?,
+                attribution: parse_optional_content(&mut object, "attribution", id, context)?,
+            }
         }
         "list" => {
             let id = context.take_element_id(&mut object)?;

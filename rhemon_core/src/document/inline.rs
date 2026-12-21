@@ -156,10 +156,19 @@ pub(super) fn parse_caption(
     location: Id,
     context: &mut Context,
 ) -> Result<Option<Vec<Inline>>, DocumentError> {
+    parse_optional_content(object, "caption", location, context)
+}
+
+pub(super) fn parse_optional_content(
+    object: &mut Object,
+    key: &str,
+    location: Id,
+    context: &mut Context,
+) -> Result<Option<Vec<Inline>>, DocumentError> {
     object
-        .optional_array("caption")?
-        .filter(|caption| !caption.is_empty())
-        .map(|caption| parse_content(caption, location, context))
+        .optional_array(key)?
+        .filter(|content| !content.is_empty())
+        .map(|content| parse_content(content, location, context))
         .transpose()
 }
 

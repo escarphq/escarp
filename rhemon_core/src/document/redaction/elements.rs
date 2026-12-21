@@ -18,7 +18,7 @@ fn content_element_ids(node: &Node) -> Vec<Id> {
         NodeKind::Text { blocks } => blocks
             .iter()
             .flat_map(|block| match &block.kind {
-                BlockKind::Paragraph { id, .. } => vec![*id],
+                BlockKind::Paragraph { id, .. } | BlockKind::Quote { id, .. } => vec![*id],
                 BlockKind::List { id, items, .. } => std::iter::once(*id)
                     .chain(items.iter().map(|item| item.id))
                     .collect(),
@@ -162,6 +162,18 @@ fn collect_removed_block(block: &Block, removed: &mut BTreeSet<Id>) -> bool {
     match &block.kind {
         BlockKind::Paragraph { id, content } => {
             let is_block_removed = is_removed(content);
+            if is_block_removed {
+                removed.insert(*id);
+            }
+            is_block_removed
+        }
+        BlockKind::Quote {
+            id,
+            content,
+            attribution,
+        } => {
+            let is_block_removed =
+                is_removed(content) && attribution.as_deref().is_none_or(is_removed);
             if is_block_removed {
                 removed.insert(*id);
             }
