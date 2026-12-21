@@ -1467,7 +1467,7 @@ async fn names_the_media_of_a_redacted_figure_without_removing_it(pool: PgPool) 
 #[sqlx::test(migrations = "../migrations")]
 async fn removes_a_table_cell_and_names_the_background_of_a_removed_element(pool: PgPool) {
     const TABLE: &str = "00000000-0000-7000-8000-000000000701";
-    const SECRET_CELL: &str = "00000000-0000-7000-8000-000000000702";
+    const REDACTED_CELL: &str = "00000000-0000-7000-8000-000000000702";
     const OPEN_CELL: &str = "00000000-0000-7000-8000-000000000703";
     const FORMULA: &str = "00000000-0000-7000-8000-000000000704";
     let app = TestApp::new(pool);
@@ -1478,7 +1478,7 @@ async fn removes_a_table_cell_and_names_the_background_of_a_removed_element(pool
         "type": "table",
         "columns": [{}, {}],
         "rows": [{ "cells": [
-            { "id": SECRET_CELL, "content": [{ "type": "text", "text": "Classified" }] },
+            { "id": REDACTED_CELL, "content": [{ "type": "text", "text": "Classified" }] },
             { "id": OPEN_CELL, "content": [{ "type": "text", "text": "Public" }] }
         ] }]
     });
@@ -1510,7 +1510,7 @@ async fn removes_a_table_cell_and_names_the_background_of_a_removed_element(pool
             &request(
                 Uuid::now_v7(),
                 &fixture.article,
-                &json!({ "revisions": [fixture.first], "elements": [SECRET_CELL, FORMULA] }),
+                &json!({ "revisions": [fixture.first], "elements": [REDACTED_CELL, FORMULA] }),
             ),
         )
         .await;
@@ -1518,14 +1518,14 @@ async fn removes_a_table_cell_and_names_the_background_of_a_removed_element(pool
     assert_eq!(response.status, StatusCode::CREATED, "{}", response.body);
     assert_eq!(response.body["media_ids"][0], media.to_string());
     let stored = app.stored_document(&fixture.first).await.to_string();
-    for secret in [
+    for removed in [
         "Classified",
         "x = 42",
         &media.to_string(),
-        SECRET_CELL,
+        REDACTED_CELL,
         FORMULA,
     ] {
-        assert!(!stored.contains(secret), "{secret}");
+        assert!(!stored.contains(removed), "{removed}");
     }
     assert!(stored.contains("Public") && stored.contains(OPEN_CELL));
 }
