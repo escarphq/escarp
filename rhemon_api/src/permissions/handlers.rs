@@ -13,6 +13,7 @@ use uuid::Uuid;
 use super::{
     audit_log::show_audit_log,
     catalog::{Permission, PermissionSet},
+    identity_search::show_matching_identities,
     models::{Role, RoleId, RoleName, RoleReference},
     service::{
         RoleError, assign_role, create_role, delete_role, find_account_permissions,
@@ -39,6 +40,7 @@ pub(crate) fn routes() -> Router<AppState> {
             "/api/v1/roles/{role_id}/permissions/{permission}",
             put(add_role_permission).delete(remove_role_permission),
         )
+        .route("/api/v1/identities", get(show_matching_identities))
         .route(
             "/api/v1/identities/{identity_id}/roles",
             get(show_identity_roles),

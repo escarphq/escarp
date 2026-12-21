@@ -878,6 +878,67 @@ paths:
                 $ref: "#/components/schemas/Error"
         "409":
           $ref: "#/components/responses/LastAdministrator"
+  /api/v1/identities:
+    get:
+      operationId: searchIdentities
+      summary: Search accounts and bots by username
+      description: >
+        Requires `roles.assign` or `reports.manage`. Returns the accounts and
+        bots whose username starts with `query`, ordered by username. Every
+        character of `query` stands for itself. Unverified accounts are
+        included and marked with `verified: false`. Email addresses are never
+        returned. There are no further pages; a longer `query` narrows the
+        result.
+      tags: [permissions]
+      security:
+        - sessionCookie: []
+      parameters:
+        - name: query
+          in: query
+          description: >
+            The beginning of a username, compared without regard to case.
+            Required unless `permission` is given.
+          schema:
+            type: string
+            maxLength: 32
+        - name: permission
+          in: query
+          description: >
+            Only returns verified accounts that hold this permission. With
+            `reports.manage` these are the accounts that report cases can be
+            assigned to.
+          schema:
+            type: string
+            enum: [reports.manage]
+        - $ref: "#/components/parameters/PageLimit"
+      responses:
+        "200":
+          description: The matching accounts and bots.
+          headers:
+            Cache-Control:
+              $ref: "#/components/headers/NoStore"
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [identities]
+                properties:
+                  identities:
+                    type: array
+                    items:
+                      $ref: "#/components/schemas/FoundIdentity"
+        "400":
+          description: >
+            `query`, `permission` or `limit` is missing or invalid. Code:
+            `invalid_query`.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+        "401":
+          $ref: "#/components/responses/Unauthenticated"
+        "403":
+          $ref: "#/components/responses/PermissionDenied"
   /api/v1/identities/{identity_id}/roles:
     parameters:
       - $ref: "#/components/parameters/IdentityId"
@@ -1152,11 +1213,60 @@ paths:
       summary: List audit log entries
       description: >
         Requires `audit_log.read`. Entries are ordered from newest to oldest
-        and cannot be changed or deleted through the API.
+        and cannot be changed or deleted through the API. All filters can be
+        combined with each other and with `before`; an entry is returned only
+        if it matches every given filter.
       tags: [audit]
       security:
         - sessionCookie: []
       parameters:
+        - name: actor
+          in: query
+          description: >
+            The username or the identifier of the account that acted. An
+            unknown username matches no entry. Deleted accounts can only be
+            found by their identifier.
+          schema:
+            type: string
+        - name: action
+          in: query
+          description: >
+            An exact action such as `role.created`, or every action of a
+            domain such as `role.*`.
+          schema:
+            type: string
+            pattern: "^[a-z][a-z_]*(\\.\\*|(\\.[a-z][a-z_]*)+)$"
+          examples:
+            exact:
+              value: role.created
+            domain:
+              value: role.*
+        - name: target_type
+          in: query
+          description: The type of the target, such as `identity` or `report_case`.
+          schema:
+            type: string
+            pattern: "^[a-z][a-z_]*$"
+        - name: target_id
+          in: query
+          schema:
+            type: string
+            format: uuid
+        - name: from
+          in: query
+          description: >
+            Only entries that occurred at or after this time. UTC with the
+            suffix `Z` and at most six decimal places of a second.
+          schema:
+            type: string
+            format: date-time
+            examples: ["2026-12-21T09:30:00Z"]
+        - name: until
+          in: query
+          description: Only entries that occurred before this time, in the same format as `from`.
+          schema:
+            type: string
+            format: date-time
         - name: before
           in: query
           description: Return entries older than this entry, from `next_before`.
@@ -1191,7 +1301,7 @@ paths:
                     format: uuid
                     description: Cursor for the next page, or null on the last page.
         "400":
-          description: "`before` or `limit` is invalid. Code: `invalid_query`."
+          description: "A filter, `before` or `limit` is invalid. Code: `invalid_query`."
           content:
             application/json:
               schema:
@@ -6305,6 +6415,24 @@ components:
         next_cursor:
           type: [string, "null"]
           format: uuid
+    FoundIdentity:
+      type: object
+      required: [id, username, display_name, kind, verified]
+      properties:
+        id:
+          type: string
+          format: uuid
+        username:
+          type: string
+        display_name:
+          type: string
+          description: The username if the account or bot has no profile.
+        kind:
+          type: string
+          enum: [user, bot, organization, system]
+        verified:
+          type: boolean
+          description: True for bots and for accounts with a verified email address.
     PermissionKeys:
       type: array
       uniqueItems: true

@@ -4,7 +4,7 @@ use sqlx::{PgConnection, PgExecutor};
 
 use super::{
     catalog::{Permission, PermissionSet},
-    models::{Role, RoleId, RoleName, RoleReference},
+    models::{FoundIdentity, Role, RoleId, RoleName, RoleReference},
 };
 use crate::{
     accounts::{IdentityId, restriction_is_active},
@@ -116,6 +116,63 @@ pub(super) async fn find_identity_roles(
             .map(|(id, name)| RoleReference { id, name })
             .collect()
     })
+}
+
+pub(super) async fn find_identities_by_prefix(
+    executor: impl PgExecutor<'_>,
+    username_prefix: &str,
+    holder_of: Option<Permission>,
+    limit: i64,
+) -> Result<Vec<FoundIdentity>, sqlx::Error> {
+    sqlx::query_as(concat!(
+        "SELECT * FROM (
+             SELECT identities.id,
+                    identities.username,
+                    COALESCE(profiles.display_name, identities.username) AS display_name,
+                    identities.kind,
+                    (identities.kind = 'bot'
+                        OR (identities.kind = 'user'
+                            AND users.id IS NOT NULL
+                            AND users.verification_deadline IS NULL)) AS verified,
+                    EXISTS (
+                        SELECT 1 FROM account_restrictions
+                        WHERE account_restrictions.identity_id = identities.id AND ",
+        restriction_is_active!(),
+        "           ) AS restricted
+             FROM identities
+             LEFT JOIN profiles ON profiles.identity_id = identities.id
+             LEFT JOIN users ON users.id = identities.id
+             WHERE identities.username LIKE $1
+         ) AS found
+         WHERE $2::text IS NULL
+             OR (found.kind = 'user'
+                 AND found.verified
+                 AND NOT found.restricted
+                 AND EXISTS (
+                     SELECT 1 FROM role_assignments
+                     JOIN role_permissions
+                         ON role_permissions.role_id = role_assignments.role_id
+                     WHERE role_assignments.identity_id = found.id
+                       AND role_permissions.permission = $2))
+         ORDER BY found.username
+         LIMIT $3"
+    ))
+    .bind(format!("{}%", escape_like_wildcards(username_prefix)))
+    .bind(holder_of.map(Permission::key))
+    .bind(limit)
+    .fetch_all(executor)
+    .await
+}
+
+fn escape_like_wildcards(text: &str) -> String {
+    let mut escaped = String::with_capacity(text.len());
+    for character in text.chars() {
+        if matches!(character, '\\' | '%' | '_') {
+            escaped.push('\\');
+        }
+        escaped.push(character);
+    }
+    escaped
 }
 
 pub(super) async fn count_unrestricted_administrators(

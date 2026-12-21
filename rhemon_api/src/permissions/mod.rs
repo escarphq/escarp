@@ -4,6 +4,7 @@ mod administrator;
 mod audit_log;
 mod catalog;
 mod handlers;
+mod identity_search;
 mod models;
 mod repository;
 mod service;

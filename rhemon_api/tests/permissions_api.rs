@@ -10,7 +10,7 @@ use axum::{
     extract::ConnectInfo,
     http::{
         Method, Request, StatusCode,
-        header::{CONTENT_TYPE, COOKIE, SET_COOKIE},
+        header::{CACHE_CONTROL, CONTENT_TYPE, COOKIE, SET_COOKIE},
     },
 };
 use http_body_util::BodyExt;
@@ -55,6 +55,7 @@ struct TestApp {
 #[derive(Debug)]
 struct ApiResponse {
     status: StatusCode,
+    cache_control: Option<String>,
     body: Value,
 }
 
@@ -121,9 +122,17 @@ impl TestApp {
 
         let response = self.router.clone().oneshot(request).await.unwrap();
         let status = response.status();
+        let cache_control = response
+            .headers()
+            .get(CACHE_CONTROL)
+            .map(|value| value.to_str().unwrap().to_owned());
         let bytes = response.into_body().collect().await.unwrap().to_bytes();
         let body = serde_json::from_slice(&bytes).unwrap_or(Value::Null);
-        ApiResponse { status, body }
+        ApiResponse {
+            status,
+            cache_control,
+            body,
+        }
     }
 
     async fn get(&self, path: &str, session: &Session) -> ApiResponse {
@@ -401,6 +410,10 @@ async fn denies_accounts_without_permissions(pool: PgPool) {
         app.get("/api/v1/roles", &member).await,
         app.get(&format!("/api/v1/roles/{role_id}"), &member).await,
         app.get("/api/v1/audit-log", &member).await,
+        app.get("/api/v1/audit-log?actor=alice", &member).await,
+        app.get("/api/v1/identities?query=al", &member).await,
+        app.get("/api/v1/identities?permission=reports.manage", &member)
+            .await,
         app.get(
             &format!("/api/v1/identities/{}/roles", admin.identity_id),
             &member,
@@ -1230,10 +1243,227 @@ async fn pages_through_the_audit_log(pool: PgPool) {
     assert_eq!(unknown_cursor.status, StatusCode::OK);
     assert_eq!(unknown_cursor.body["entries"].as_array().unwrap().len(), 4);
 
-    for query in ["limit=0", "limit=101", "limit=x", "before=nope"] {
+    for query in [
+        "limit=0",
+        "limit=101",
+        "limit=x",
+        "before=nope",
+        "actor=not%20a%20name",
+        "action=role",
+        "action=role.%25",
+        "target_type=Role",
+        "target_id=nope",
+        "from=yesterday",
+        "until=2026-02-30T00:00:00Z",
+    ] {
         let response = app.get(&format!("/api/v1/audit-log?{query}"), &admin).await;
 
         assert_eq!(response.status, StatusCode::BAD_REQUEST, "{query}");
         assert_eq!(response.error_code(), "invalid_query");
+    }
+}
+
+#[sqlx::test(migrations = "../migrations")]
+async fn combines_audit_log_filters_with_paging(pool: PgPool) {
+    let app = TestApp::new(pool);
+    let alice = app.administrator("alice").await;
+    let [carol, role, media] = [Uuid::now_v7(), Uuid::now_v7(), Uuid::now_v7()];
+    sqlx::query("INSERT INTO identities (id, kind, username) VALUES ($1, 'bot', 'carol')")
+        .bind(carol)
+        .execute(&app.pool)
+        .await
+        .unwrap();
+    let mut entries = Vec::new();
+    for (actor, action, target_type, target, day) in [
+        (Some(carol), "role.created", "role", role, 1),
+        (Some(carol), "role.deleted", "role", role, 2),
+        (Some(carol), "roles_archive.created", "role", role, 3),
+        (Some(alice.identity_id), "role.created", "role", media, 4),
+        (Some(carol), "media.removed", "media", media, 5),
+        (None, "media.removed", "media", media, 6),
+    ] {
+        let id = Uuid::now_v7();
+        sqlx::query(
+            "INSERT INTO audit_log_entries
+                 (id, occurred_at, actor_id, action, target_type, target_id)
+             VALUES ($1, make_timestamptz(2026, 3, $2, 12, 0, 0, 'UTC'), $3, $4, $5, $6)",
+        )
+        .bind(id)
+        .bind(day)
+        .bind(actor)
+        .bind(action)
+        .bind(target_type)
+        .bind(target)
+        .execute(&app.pool)
+        .await
+        .unwrap();
+        entries.push(id.to_string());
+    }
+
+    let actor_id = format!("actor={carol}");
+    let target_id = format!("target_id={media}");
+    let everything = format!(
+        "actor=carol&action=role.*&target_type=role&target_id={role}\
+         &from=2026-03-01T00:00:00Z&until=2026-03-02T00:00:00Z"
+    );
+    let cases: [(&str, &[usize]); 10] = [
+        ("actor=carol", &[4, 2, 1, 0]),
+        (&actor_id, &[4, 2, 1, 0]),
+        ("actor=nobody", &[]),
+        ("action=role.created", &[3, 0]),
+        ("action=role.*", &[3, 1, 0]),
+        ("target_type=media", &[5, 4]),
+        (&target_id, &[5, 4, 3]),
+        (
+            "from=2026-03-01T12:00:00Z&until=2026-03-03T12:00:00Z",
+            &[1, 0],
+        ),
+        (
+            "from=2026-03-02T12:00:00.000001Z&until=2026-04-01T00:00:00Z",
+            &[5, 4, 3, 2],
+        ),
+        (&everything, &[0]),
+    ];
+    for (query, expected) in cases {
+        let mut found = Vec::new();
+        let mut cursor = String::new();
+        loop {
+            let path = format!("/api/v1/audit-log?limit=1&{query}{cursor}");
+            let page = app.get(&path, &alice).await;
+            assert_eq!(page.status, StatusCode::OK, "{query}: {}", page.body);
+            assert_eq!(page.cache_control.as_deref(), Some("no-store"));
+            for entry in page.body["entries"].as_array().unwrap() {
+                found.push(entry["id"].as_str().unwrap().to_owned());
+            }
+            match page.body["next_before"].as_str() {
+                Some(next) => cursor = format!("&before={next}"),
+                None => break,
+            }
+        }
+        let expected: Vec<String> = expected
+            .iter()
+            .map(|index| entries[*index].clone())
+            .collect();
+        assert_eq!(found, expected, "{query}");
+    }
+}
+
+fn usernames(response: &ApiResponse) -> Vec<&str> {
+    response.body["identities"]
+        .as_array()
+        .unwrap()
+        .iter()
+        .map(|identity| identity["username"].as_str().unwrap())
+        .collect()
+}
+
+#[sqlx::test(migrations = "../migrations")]
+async fn finds_identities_by_username_prefix(pool: PgPool) {
+    let app = TestApp::new(pool);
+    let admin = app.administrator("alice").await;
+    let handler = app.member("jane_a").await;
+    app.register("janeb").await;
+    sqlx::query(
+        "INSERT INTO identities (id, kind, username)
+         VALUES (gen_random_uuid(), 'bot', 'jane.bot')",
+    )
+    .execute(&app.pool)
+    .await
+    .unwrap();
+    let role = app
+        .create_role(&admin, "Handlers", &["reports.manage"])
+        .await;
+    app.assign(&admin, handler.identity_id, &role).await;
+
+    let found = app.get("/api/v1/identities?query=JANE", &handler).await;
+    assert_eq!(found.status, StatusCode::OK, "{}", found.body);
+    assert_eq!(found.cache_control.as_deref(), Some("no-store"));
+    let mut names = usernames(&found);
+    names.sort_unstable();
+    assert_eq!(names, ["jane.bot", "jane_a", "janeb"]);
+    assert!(!found.body.to_string().contains("example.com"));
+    assert_eq!(found.body["identities"][0]["restricted"], json!(null));
+
+    let underscore = app.get("/api/v1/identities?query=jane_", &admin).await;
+    assert_eq!(
+        underscore.body,
+        json!({ "identities": [{
+            "id": handler.identity_id,
+            "username": "jane_a",
+            "display_name": "jane_a",
+            "kind": "user",
+            "verified": true,
+            "restricted": false
+        }] })
+    );
+    let unverified = app.get("/api/v1/identities?query=janeb", &admin).await;
+    assert_eq!(unverified.body["identities"][0]["verified"], false);
+    let bot = app.get("/api/v1/identities?query=jane.", &admin).await;
+    assert_eq!(bot.body["identities"][0]["kind"], "bot");
+    assert_eq!(bot.body["identities"][0]["verified"], true);
+    assert_eq!(bot.body["identities"][0]["display_name"], "jane.bot");
+    for unmatched in ["%25", "%5C", "%25jane", "_", "ane"] {
+        let path = format!("/api/v1/identities?query={unmatched}");
+        let response = app.get(&path, &admin).await;
+        assert_eq!(response.status, StatusCode::OK, "{unmatched}");
+        assert!(usernames(&response).is_empty(), "{unmatched}");
+    }
+
+    let limited = app
+        .get("/api/v1/identities?query=jane&limit=2", &admin)
+        .await;
+    assert_eq!(usernames(&limited).len(), 2);
+    for (query, expected) in [
+        ("permission=reports.manage", vec!["alice", "jane_a"]),
+        ("query=&permission=reports.manage", vec!["alice", "jane_a"]),
+        ("query=ja&permission=reports.manage", vec!["jane_a"]),
+    ] {
+        let path = format!("/api/v1/identities?{query}");
+        let assignable = app.get(&path, &handler).await;
+        assert_eq!(usernames(&assignable), expected, "{query}");
+    }
+
+    let moderator = app.member("bob").await;
+    let moderators = app
+        .create_role(&admin, "Moderators", &["accounts.restrict"])
+        .await;
+    app.assign(&admin, moderator.identity_id, &moderators).await;
+    sqlx::query(
+        "INSERT INTO account_restrictions (id, identity_id, reason, created_by)
+         VALUES (gen_random_uuid(), $1, 'Repeated spam', $2)",
+    )
+    .bind(handler.identity_id)
+    .bind(moderator.identity_id)
+    .execute(&app.pool)
+    .await
+    .unwrap();
+    let restricted = app.get("/api/v1/identities?query=jane_", &moderator).await;
+    assert_eq!(restricted.status, StatusCode::OK, "{}", restricted.body);
+    assert_eq!(restricted.body["identities"][0]["restricted"], true);
+    let holders = app
+        .get("/api/v1/identities?permission=reports.manage", &moderator)
+        .await;
+    assert_eq!(holders.status, StatusCode::FORBIDDEN);
+    let assignable = app
+        .get("/api/v1/identities?permission=reports.manage", &admin)
+        .await;
+    assert_eq!(usernames(&assignable), ["alice"]);
+
+    let too_long = format!("query={}", "a".repeat(33));
+    for query in [
+        "",
+        "query=",
+        "query=%20",
+        "query=a%00",
+        &too_long,
+        "query=ja&limit=0",
+        "query=ja&permission=roles.manage",
+        "permission=nope",
+    ] {
+        let response = app
+            .get(&format!("/api/v1/identities?{query}"), &admin)
+            .await;
+        assert_eq!(response.status, StatusCode::BAD_REQUEST, "{query}");
+        assert_eq!(response.error_code(), "invalid_query", "{query}");
     }
 }

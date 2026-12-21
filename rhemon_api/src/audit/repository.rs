@@ -1,10 +1,13 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 
 use serde_json::Value;
-use sqlx::{PgConnection, PgPool};
+use sqlx::{PgConnection, PgPool, Postgres, QueryBuilder};
 use uuid::Uuid;
 
-use super::models::{AuditActor, AuditEntry, AuditEvent, AuditTarget};
+use super::{
+    filter::{ActionFilter, ActorFilter, AuditFilter},
+    models::{AuditActor, AuditEntry, AuditEvent, AuditTarget},
+};
 
 pub(crate) async fn record_audit_event(
     connection: &mut PgConnection,
@@ -40,10 +43,11 @@ struct AuditEntryRow {
 
 pub(crate) async fn list_audit_entries(
     pool: &PgPool,
+    filter: &AuditFilter,
     before: Option<Uuid>,
     limit: i64,
 ) -> Result<Vec<AuditEntry>, sqlx::Error> {
-    let rows: Vec<AuditEntryRow> = sqlx::query_as(
+    let mut query = QueryBuilder::new(
         "SELECT entries.id,
                 to_char(entries.occurred_at AT TIME ZONE 'UTC',
                         'YYYY-MM-DD\"T\"HH24:MI:SS.US\"Z\"') AS occurred_at,
@@ -58,15 +62,63 @@ pub(crate) async fn list_audit_entries(
          LEFT JOIN identities AS actors ON actors.id = entries.actor_id
          LEFT JOIN identities AS targets
              ON entries.target_type = 'identity' AND targets.id = entries.target_id
-         WHERE $1::uuid IS NULL OR entries.id < $1
-         ORDER BY entries.id DESC
-         LIMIT $2",
-    )
-    .bind(before)
-    .bind(limit)
-    .fetch_all(pool)
-    .await?;
+         WHERE true",
+    );
+    if let Some(before) = before {
+        query.push(" AND entries.id < ").push_bind(before);
+    }
+    push_filter(&mut query, filter);
+    query
+        .push(" ORDER BY entries.id DESC LIMIT ")
+        .push_bind(limit);
+    let rows: Vec<AuditEntryRow> = query.build_query_as().fetch_all(pool).await?;
     Ok(rows.into_iter().map(AuditEntry::from).collect())
+}
+
+fn push_filter(query: &mut QueryBuilder<Postgres>, filter: &AuditFilter) {
+    match &filter.actor {
+        Some(ActorFilter::Id(id)) => {
+            query.push(" AND entries.actor_id = ").push_bind(id);
+        }
+        Some(ActorFilter::Username(username)) => {
+            query
+                .push(" AND entries.actor_id = (SELECT id FROM identities WHERE username = ")
+                .push_bind(username.as_str())
+                .push(")");
+        }
+        None => {}
+    }
+    match &filter.action {
+        Some(ActionFilter::Exact(action)) => {
+            query.push(" AND entries.action = ").push_bind(action);
+        }
+        Some(ActionFilter::Domain(domain)) => {
+            query
+                .push(" AND split_part(entries.action, '.', 1) = ")
+                .push_bind(domain);
+        }
+        None => {}
+    }
+    if let Some(target_type) = &filter.target_type {
+        query
+            .push(" AND entries.target_type = ")
+            .push_bind(target_type.as_str());
+    }
+    if let Some(target_id) = filter.target_id {
+        query.push(" AND entries.target_id = ").push_bind(target_id);
+    }
+    if let Some(from) = &filter.from {
+        query
+            .push(" AND entries.occurred_at >= ")
+            .push_bind(from.as_str())
+            .push("::text::timestamptz");
+    }
+    if let Some(until) = &filter.until {
+        query
+            .push(" AND entries.occurred_at < ")
+            .push_bind(until.as_str())
+            .push("::text::timestamptz");
+    }
 }
 
 impl From<AuditEntryRow> for AuditEntry {

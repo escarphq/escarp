@@ -70,8 +70,9 @@ pub(crate) async fn authorize(
     identity_id: IdentityId,
     accepted: &[Permission],
 ) -> Result<(), RoleError> {
-    let permissions = repository::find_effective_permissions(pool, identity_id).await?;
-    require_any(&permissions, accepted)
+    authorized_permissions(pool, identity_id, accepted)
+        .await
+        .map(drop)
 }
 
 pub(crate) async fn authorize_in_transaction(
@@ -91,6 +92,16 @@ pub(crate) async fn holds_permission(
 ) -> Result<bool, sqlx::Error> {
     let permissions = repository::find_effective_permissions(executor, identity_id).await?;
     Ok(permissions.contains(permission))
+}
+
+pub(super) async fn authorized_permissions(
+    pool: &PgPool,
+    identity_id: IdentityId,
+    accepted: &[Permission],
+) -> Result<PermissionSet, RoleError> {
+    let permissions = repository::find_effective_permissions(pool, identity_id).await?;
+    require_any(&permissions, accepted)?;
+    Ok(permissions)
 }
 
 fn require_any(permissions: &PermissionSet, accepted: &[Permission]) -> Result<(), RoleError> {

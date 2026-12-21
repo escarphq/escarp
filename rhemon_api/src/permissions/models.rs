@@ -59,6 +59,16 @@ pub(crate) struct RoleReference {
     pub(crate) name: String,
 }
 
+#[derive(Debug, Serialize, sqlx::FromRow)]
+pub(crate) struct FoundIdentity {
+    pub(crate) id: Uuid,
+    pub(crate) username: String,
+    pub(crate) display_name: String,
+    pub(crate) kind: String,
+    pub(crate) verified: bool,
+    pub(crate) restricted: Option<bool>,
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
