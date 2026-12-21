@@ -4,7 +4,7 @@ import type { RequestEvent } from '@sveltejs/kit';
 import type { Handle, HandleFetch } from '@sveltejs/kit/hooks';
 import { RHEMON_API_URL } from '$app/env/private';
 import { RHEMON_STUDIO_ENABLED } from '$app/env/public';
-import { isStudioPath } from '#lib/features/studio/studio-route.ts';
+import { isEditorPath, isStudioPath } from '#lib/features/studio/studio-route.ts';
 import { findPathLocale } from '#lib/i18n/path-locale.ts';
 import { m } from '#lib/paraglide/messages.js';
 import { cookieName, getTextDirection, type Locale } from '#lib/paraglide/runtime.js';
@@ -23,7 +23,7 @@ const retainedAbortChains = new Set<readonly Request[]>();
 const SERIALIZED_API_HEADERS: ReadonlySet<string> = new Set(['content-type', 'retry-after']);
 
 export const handle: Handle = async ({ event, resolve }) => {
-	const studio = isStudioPath(event.url.pathname);
+	const editor = isEditorPath(event.url.pathname);
 	const response = await paraglideMiddleware(createLocaleRequest(event), ({ locale }) =>
 		resolve(event, {
 			filterSerializedResponseHeaders: (name) => SERIALIZED_API_HEADERS.has(name),
@@ -32,11 +32,11 @@ export const handle: Handle = async ({ event, resolve }) => {
 					.replace(LANGUAGE_PLACEHOLDER, locale)
 					.replace(TEXT_DIRECTION_PLACEHOLDER, getTextDirection(locale))
 					.replace(NOSCRIPT_PLACEHOLDER, () =>
-						studio ? describeStudioScriptRequirement(locale) : ''
+						editor ? describeScriptRequirement(event.url.pathname, locale) : ''
 					)
 		})
 	);
-	if (studio) response.headers.set('x-robots-tag', 'noindex');
+	if (editor) response.headers.set('x-robots-tag', 'noindex');
 	return response;
 };
 
@@ -44,9 +44,10 @@ function escapeHtml(text: string): string {
 	return text.replaceAll('&', '&amp;').replaceAll('<', '&lt;').replaceAll('>', '&gt;');
 }
 
-function describeStudioScriptRequirement(locale: Locale): string {
+function describeScriptRequirement(pathname: string, locale: Locale): string {
 	if (!RHEMON_STUDIO_ENABLED) return '';
-	return `<noscript><p>${escapeHtml(m.noscript_studio({}, { locale }))}</p></noscript>`;
+	const describe = isStudioPath(pathname) ? m.noscript_studio : m.noscript_editor;
+	return `<noscript><p>${escapeHtml(describe({}, { locale }))}</p></noscript>`;
 }
 
 function createLocaleRequest({ request, url }: RequestEvent): Request {

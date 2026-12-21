@@ -25,7 +25,7 @@
 
 	const session = getAccountSession();
 	const editPath = $derived(
-		resolve('/studio/[article]', { article: createArticleReference(address) })
+		resolve('/edit/[article]', { article: createArticleReference(address) })
 	);
 	const editHref = $derived(
 		session.status === 'signed-out' ? resolveSignInPath(editPath) : editPath

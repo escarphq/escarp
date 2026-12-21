@@ -12,6 +12,7 @@
 	import brandMark from '#lib/assets/favicon.svg';
 	import { resolveArticlePath } from '#lib/features/articles/address.ts';
 	import type { Breakpoint } from '#lib/features/documents/types.ts';
+	import { EDIT_ROUTES } from '../editor-routes.ts';
 	import { getStudioSession } from '../session/studio-session.svelte.ts';
 	import { tooltip } from '../ui/tooltip.ts';
 	import IconButton from '../ui/IconButton.svelte';
@@ -21,6 +22,7 @@
 	import DocumentTitle from './DocumentTitle.svelte';
 	import { createMenus, describeRedo, describeUndo } from './menus.ts';
 	import PublishButton from './PublishButton.svelte';
+	import { switchEditor } from './switch-editor.ts';
 
 	const session = getStudioSession();
 	const { editor, commands } = session;
@@ -39,6 +41,7 @@
 			if (id === undefined) return undefined;
 			return () => void window.open(resolveArticlePath({ slug: id }), '_blank', 'noopener');
 		},
+		openSimpleEditor: session.profile ? undefined : () => void switchEditor(session, EDIT_ROUTES),
 		exitStudio: () => {
 			if (session.profile) {
 				const { username } = session.profile.account;

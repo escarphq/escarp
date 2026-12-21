@@ -3,7 +3,6 @@
 	import { m } from '#lib/paraglide/messages.js';
 	import { onMount, untrack } from 'svelte';
 	import { goto } from '$app/navigation';
-	import { resolve } from '$app/paths';
 	import { page } from '$app/state';
 	import { getAccountSession } from '#lib/features/auth/account-session.svelte.ts';
 	import type { Account } from '#lib/features/auth/api.ts';
@@ -14,7 +13,6 @@
 	import { TabLease } from './drafts/document-lease.ts';
 	import { localDrafts } from './drafts/local-drafts.ts';
 	import { describeFailure } from './drafts/messages.ts';
-	import { createNewDocument } from './drafts/new-document.ts';
 	import {
 		openDocument,
 		type OpenResult,
@@ -22,13 +20,14 @@
 		type StudioTarget
 	} from './drafts/open-document.ts';
 	import { refreshTarget } from './drafts/refresh-target.ts';
+	import { STUDIO_HOST, type EditorHost } from './editor-host.ts';
 	import { downloadDocument } from './session/download.ts';
 	import Studio from './Studio.svelte';
-	import StudioPage from './shell/StudioPage.svelte';
 	import ActionButton from './ui/ActionButton.svelte';
 
 	interface Props {
 		target: StudioTarget;
+		host?: EditorHost;
 	}
 
 	interface OpenedDocument {
@@ -38,7 +37,9 @@
 
 	const PENDING_FILE_NAME = 'unsaved-changes';
 
-	let { target }: Props = $props();
+	let { target, host = STUDIO_HOST }: Props = $props();
+
+	const { Page, routes, texts } = untrack(() => host);
 
 	const accountSession = getAccountSession();
 
@@ -55,7 +56,7 @@
 			local: localDrafts,
 			lease: new TabLease(),
 			writer: generateUuidV7(),
-			createDocument: (type) => createNewDocument(generateUuidV7, type)
+			createDocument: host.createDocument
 		};
 	}
 
@@ -93,11 +94,13 @@
 		if (unmounted || result.kind !== 'ready') services.lease.release();
 		if (unmounted) return;
 		if (result.kind === 'belongs-to-article') {
-			await goto(resolve('/studio/[article]', { article: result.articleId }), { replace: true });
+			// eslint-disable-next-line svelte/no-navigation-without-resolve
+			await goto(routes.article(result.articleId), { replace: true });
 			return;
 		}
 		if (result.kind === 'belongs-to-profile') {
-			await goto(resolve('/studio/drafts/profile'), { replace: true });
+			// eslint-disable-next-line svelte/no-navigation-without-resolve
+			await goto(routes.profile(), { replace: true });
 			return;
 		}
 		if (result.kind === 'moved') {
@@ -111,10 +114,8 @@
 	}
 
 	function showDraftAddress(draftId: string) {
-		void goto(resolve('/studio/drafts/[draft]', { draft: draftId }), {
-			replace: true,
-			shallow: true
-		});
+		// eslint-disable-next-line svelte/no-navigation-without-resolve
+		void goto(routes.draft(draftId), { replace: true, shallow: true });
 	}
 
 	function followDraft(draftTarget: DraftTarget, draft: DraftMetadata) {
@@ -122,9 +123,8 @@
 			savedDraft = { kind: 'draft', draftId: draft.id };
 			showDraftAddress(draft.id);
 		} else if (draftTarget.kind === 'article' && target.kind !== 'article') {
-			void goto(resolve('/studio/[article]', { article: draftTarget.articleId }), {
-				replace: true
-			});
+			// eslint-disable-next-line svelte/no-navigation-without-resolve
+			void goto(routes.article(draftTarget.articleId), { replace: true });
 		}
 	}
 
@@ -137,11 +137,12 @@
 </script>
 
 {#if !opened}
-	<StudioPage>
+	<Page>
 		<p role="status">{m.studio_loader_opening()}</p>
-	</StudioPage>
+	</Page>
 {:else if opened.result.kind === 'ready'}
 	<Studio
+		{host}
 		opening={opened.result.opening}
 		services={opened.services}
 		onBound={followDraft}
@@ -152,7 +153,7 @@
 	/>
 {:else}
 	{@const { result } = opened}
-	<StudioPage>
+	<Page>
 		{#if result.kind === 'elsewhere'}
 			<h1>{m.studio_loader_elsewhere_title()}</h1>
 			<p>
@@ -164,9 +165,9 @@
 				</ActionButton>
 			</div>
 		{:else if result.kind === 'signed-out'}
-			<h1>{m.studio_loader_sign_in_title()}</h1>
+			<h1>{texts.signInTitle()}</h1>
 			<p>
-				{m.studio_loader_sign_in_text()}
+				{texts.signInText()}
 			</p>
 			<div class="actions">
 				<!-- eslint-disable-next-line svelte/no-navigation-without-resolve -->
@@ -179,7 +180,7 @@
 			{@const { pending } = result}
 			<h1>{m.studio_loader_unsupported_title()}</h1>
 			<p>
-				{m.studio_loader_unsupported_text()}
+				{texts.unsupportedText()}
 			</p>
 			{#if pending}
 				<p>{m.studio_loader_pending()}</p>
@@ -201,8 +202,9 @@
 				</ActionButton>
 			</div>
 		{/if}
-		<p><a href={resolve('/studio')}>{m.studio_loader_go_to_drafts()}</a></p>
-	</StudioPage>
+		<!-- eslint-disable-next-line svelte/no-navigation-without-resolve -->
+		<p><a href={routes.home()}>{m.studio_loader_go_to_drafts()}</a></p>
+	</Page>
 {/if}
 
 <style>

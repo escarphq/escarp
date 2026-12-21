@@ -16,12 +16,17 @@ describe('findPathLocale', () => {
 		expect(findPathLocale(pathname)).toBe(locale);
 	});
 
-	it.each(['/', '/articles/help', '/articles/de', '/helpful', '/studios', '/settings/preferences'])(
-		'leaves the language of %s to the reader',
-		(pathname) => {
-			expect(findPathLocale(pathname)).toBeUndefined();
-		}
-	);
+	it.each([
+		'/',
+		'/articles/help',
+		'/articles/de',
+		'/edit/granite',
+		'/helpful',
+		'/studios',
+		'/settings/preferences'
+	])('leaves the language of %s to the reader', (pathname) => {
+		expect(findPathLocale(pathname)).toBeUndefined();
+	});
 });
 
 describe('localizePathname', () => {

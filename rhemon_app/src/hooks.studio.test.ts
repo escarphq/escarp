@@ -23,9 +23,13 @@ const STUDIO_PATHS = [
 	'/studio/%2Fx',
 	'/studio/%E0%A4%A'
 ];
+const EDIT_PATHS = ['/edit', '/edit/', '/edit/drafts/new', '/edit/translate/x', '/%65dit/x'];
 const OTHER_PATHS = [
 	'/',
 	'/studios',
+	'/editor',
+	'/edited/x',
+	'/articles/edit',
 	'/studio-guide',
 	'/%73tudios',
 	'/studio%2Fdrafts',
@@ -54,23 +58,26 @@ beforeEach(() => {
 });
 
 describe('a disabled Studio', () => {
-	it.each(STUDIO_PATHS)('sends %s to a path without a route', (pathname) => {
+	it.each([...STUDIO_PATHS, ...EDIT_PATHS])('sends %s to a path without a route', (pathname) => {
 		const target = rerouteTo(pathname);
 
 		expect(target).toEqual(expect.any(String));
-		expect(target).not.toMatch(/^\/studio(\/|$)/);
+		expect(target).not.toMatch(/^\/(?:studio|edit)(?:\/|$)/);
 	});
 
 	it.each(OTHER_PATHS)('leaves %s alone', (pathname) => {
 		expect(rerouteTo(pathname)).toBeUndefined();
 	});
 
-	it('keeps Studio pages out of search engines without a script notice', async () => {
-		const response = await openPage('/studio/drafts/new');
+	it.each(['/studio/drafts/new', '/edit/drafts/new'])(
+		'keeps %s out of search engines without a script notice',
+		async (pathname) => {
+			const response = await openPage(pathname);
 
-		expect(response.headers.get('x-robots-tag')).toBe('noindex');
-		expect(await response.text()).not.toContain('<noscript>');
-	});
+			expect(response.headers.get('x-robots-tag')).toBe('noindex');
+			expect(await response.text()).not.toContain('<noscript>');
+		}
+	);
 });
 
 describe('an enabled Studio', () => {
@@ -78,7 +85,7 @@ describe('an enabled Studio', () => {
 		studio.RHEMON_STUDIO_ENABLED = true;
 	});
 
-	it.each([...STUDIO_PATHS, ...OTHER_PATHS])('routes %s normally', (pathname) => {
+	it.each([...STUDIO_PATHS, ...EDIT_PATHS, ...OTHER_PATHS])('routes %s normally', (pathname) => {
 		expect(rerouteTo(pathname)).toBeUndefined();
 	});
 
@@ -88,6 +95,15 @@ describe('an enabled Studio', () => {
 		expect(response.headers.get('x-robots-tag')).toBe('noindex');
 		expect(await response.text()).toContain(
 			'<noscript><p>Studio needs JavaScript. You can read every article without it.</p></noscript>'
+		);
+	});
+
+	it('explains that the editor needs JavaScript and is not indexed', async () => {
+		const response = await openPage('/edit/drafts/new');
+
+		expect(response.headers.get('x-robots-tag')).toBe('noindex');
+		expect(await response.text()).toContain(
+			'<noscript><p>The editor needs JavaScript. You can read every article without it.</p></noscript>'
 		);
 	});
 

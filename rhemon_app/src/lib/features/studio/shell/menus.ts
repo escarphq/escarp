@@ -63,6 +63,7 @@ export interface MenuNavigation {
 	newArticle: () => void;
 	editProfile: (() => void) | undefined;
 	viewPublished: (() => void) | undefined;
+	openSimpleEditor?: () => void;
 	exitStudio: () => void;
 }
 
@@ -107,6 +108,16 @@ export function createMenus(session: StudioSession, navigation: MenuNavigation):
 							: m.studio_menu_not_public_article(),
 					run: () => navigation.viewPublished?.()
 				},
+				...(navigation.openSimpleEditor
+					? [
+							{
+								kind: 'action' as const,
+								id: 'open-simple-editor',
+								label: m.studio_menu_open_simple_editor(),
+								run: navigation.openSimpleEditor
+							}
+						]
+					: []),
 				...(session.profile
 					? []
 					: [entry('create-translation', m.studio_menu_create_translation())]),

@@ -244,7 +244,7 @@ describe('ArticleLanguageMenu with few versions', () => {
 		);
 		const create = items().find((item) => item.textContent.includes('Create translation'));
 		expect(create?.getAttribute('href')).toMatch(
-			new RegExp(`/studio/translate/${versions[0].articleId}$`)
+			new RegExp(`/edit/translate/${versions[0].articleId}$`)
 		);
 	});
 });

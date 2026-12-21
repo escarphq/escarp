@@ -143,7 +143,8 @@
 				{m.studio_decision_save_as_new()}
 			</ActionButton>
 		{:else if pause.kind === 'elsewhere'}
-			<ActionButton onclick={() => void goto(resolve('/studio'))}>
+			<!-- eslint-disable-next-line svelte/no-navigation-without-resolve -->
+			<ActionButton onclick={() => void goto(session.routes.home())}>
 				{m.studio_decision_close_draft()}
 			</ActionButton>
 			<ActionButton primary onclick={() => session.reopen(true)}>

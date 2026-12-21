@@ -33,6 +33,7 @@ import { revealNodes } from '../canvas/view/framing.ts';
 import { Drawing } from '../drawing/drawing.svelte.ts';
 import { DraftSync } from '../drafts/draft-sync.svelte.ts';
 import type { OpenServices, StudioOpening } from '../drafts/open-document.ts';
+import { STUDIO_ROUTES, type EditorRoutes } from '../editor-routes.ts';
 import { checkDocument, type Diagnostic } from '../checks/diagnostics.ts';
 import { CanvasUploads } from '../media/canvas-uploads.svelte.ts';
 import { findFigureSpot, insertFigure, type InsertionSpot } from '../media/figures.ts';
@@ -102,6 +103,7 @@ export const PANEL_WIDTH_LIMITS = {
 export interface StudioSessionOptions {
 	opening: StudioOpening;
 	services: Omit<OpenServices, 'createDocument'>;
+	routes?: EditorRoutes;
 	mediaApi?: MediaApi;
 	onBound: (target: DraftTarget, draft: DraftMetadata) => void;
 	onSignedIn: (account: Account) => void;
@@ -119,6 +121,9 @@ const TEXT_EDIT_LABELS = {
 	},
 	get caption() {
 		return m.studio_edit_caption();
+	},
+	get entries() {
+		return m.studio_edit_facts();
 	}
 } as const;
 
@@ -127,6 +132,7 @@ export class StudioSession {
 	readonly profile: ProfilePage | null;
 	readonly publishedAddress: PublishedAddress | null;
 	readonly publishedTextKind: PublishedTextKind | null;
+	readonly routes: EditorRoutes;
 	readonly sync: DraftSync;
 	readonly reopen: (takeOver?: boolean) => void;
 	readonly editor: CanvasEditor;
@@ -143,6 +149,8 @@ export class StudioSession {
 	readonly #colorScheme = new SystemColorScheme();
 	singleKeyShortcuts = $state(true);
 	canvasElement: HTMLElement | undefined;
+	revealNode: ((id: NodeId) => void) | undefined;
+	placeMedia: ((media: LibraryMedia) => void) | undefined;
 	panels = $state<PanelLayout>({
 		leftOpen: true,
 		leftWidth: PANEL_WIDTH_LIMITS.left.initial,
@@ -173,6 +181,7 @@ export class StudioSession {
 	constructor(options: StudioSessionOptions) {
 		const { opening, services } = options;
 		this.article = opening.article;
+		this.routes = options.routes ?? STUDIO_ROUTES;
 		this.profile =
 			opening.start.target.kind === 'profile'
 				? new ProfilePage({
@@ -416,6 +425,10 @@ export class StudioSession {
 	}
 
 	insertMedia(media: LibraryMedia, screen: Point = this.editor.viewport.center()) {
+		if (this.placeMedia) {
+			this.placeMedia(media);
+			return;
+		}
 		const { editor } = this;
 		const id = insertFigure(editor, media, this.#findInsertionSpot(screen), generateUuidV7);
 		if (id === undefined) return;

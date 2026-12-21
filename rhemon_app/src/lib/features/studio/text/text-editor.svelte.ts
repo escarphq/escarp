@@ -7,7 +7,7 @@ import { keymap } from 'prosemirror-keymap';
 import type { Node as EditorNode, Schema } from 'prosemirror-model';
 import { EditorState, Plugin, Selection, TextSelection, type Command } from 'prosemirror-state';
 import { EditorView } from 'prosemirror-view';
-import type { Inline, TextBlock } from '#lib/features/documents/types.ts';
+import type { FactEntry, Inline, TextBlock } from '#lib/features/documents/types.ts';
 import {
 	exitEmptyListItem,
 	findLinkHref,
@@ -40,7 +40,8 @@ export type TextEditResult =
 	| { kind: 'invalid'; reason: string }
 	| { kind: 'changed'; field: 'content'; value: Inline[] }
 	| { kind: 'changed'; field: 'caption'; value: Inline[] | undefined }
-	| { kind: 'changed'; field: 'blocks'; value: TextBlock[] };
+	| { kind: 'changed'; field: 'blocks'; value: TextBlock[] }
+	| { kind: 'changed'; field: 'entries'; value: FactEntry[] };
 
 export interface TextEditorOptions {
 	mount: HTMLElement;

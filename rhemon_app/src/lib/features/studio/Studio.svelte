@@ -1,27 +1,31 @@
 <!-- SPDX-License-Identifier: AGPL-3.0-only -->
 <script lang="ts">
-	import { m } from '#lib/paraglide/messages.js';
 	import { onMount, untrack } from 'svelte';
 	import { beforeNavigate, goto } from '$app/navigation';
 	import { listFigureMedia } from '#lib/features/media/document-media.ts';
-	import StudioShell from './shell/StudioShell.svelte';
+	import { STUDIO_HOST, type EditorHost } from './editor-host.ts';
 	import {
 		setStudioSession,
 		StudioSession,
 		type StudioSessionOptions
 	} from './session/studio-session.svelte.ts';
 
-	const DISCARD_PROMPT = m.studio_leave_discard();
-	const KEPT_PROMPT = m.studio_leave_kept();
-	const UPLOADS_PROMPT = m.studio_leave_uploads();
 	const LEAVE_SAVE_LIMIT_MS = 8000;
 
 	type BeforeNavigate = Parameters<Parameters<typeof beforeNavigate>[0]>[0];
 
-	let options: StudioSessionOptions = $props();
+	interface Props extends StudioSessionOptions {
+		host?: EditorHost;
+	}
 
-	const session = setStudioSession(new StudioSession(untrack(() => options)));
+	let { host = STUDIO_HOST, ...options }: Props = $props();
+
+	const session = setStudioSession(
+		new StudioSession(untrack(() => ({ ...options, routes: host.routes })))
+	);
 	const { editor, media, sync } = session;
+
+	const { Shell, texts } = untrack(() => host);
 
 	let leaving = false;
 
@@ -46,13 +50,16 @@
 	});
 
 	async function saveAndLeave(navigation: BeforeNavigate) {
-		if (media.uploads.unfinished && !confirm(UPLOADS_PROMPT)) return;
+		if (media.uploads.unfinished && !confirm(texts.leaveUploading())) return;
 		await sync.storeNow();
 		await Promise.race([
 			sync.flush(),
 			new Promise((resolve) => setTimeout(resolve, LEAVE_SAVE_LIMIT_MS))
 		]);
-		if (sync.unsaved && !confirm(sync.storedLocally ? KEPT_PROMPT : DISCARD_PROMPT)) return;
+		if (sync.unsaved) {
+			const prompt = sync.storedLocally ? texts.leaveKeeping() : texts.leaveDiscarding();
+			if (!confirm(prompt)) return;
+		}
 		leaving = true;
 		if (navigation.type === 'popstate') history.go(navigation.delta);
 		else if (navigation.to) {
@@ -94,4 +101,4 @@
 />
 <svelte:document onvisibilitychange={handleVisibility} />
 
-<StudioShell />
+<Shell />

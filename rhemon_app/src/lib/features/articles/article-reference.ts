@@ -29,7 +29,7 @@ export function readArticleReference(input: string): string | undefined {
 	const trimmed = input.trim();
 	if (PLAIN_REFERENCE.test(trimmed)) return trimmed;
 	const [area, ...segments] = readSegments(trimmed) ?? [];
-	if (area === 'studio') return segments.at(0) || undefined;
+	if (area === 'studio' || area === 'edit') return segments.at(0) || undefined;
 	return area === 'articles' ? readArticleSegments(segments) : undefined;
 }
 

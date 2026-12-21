@@ -10,6 +10,7 @@ import {
 	OperationError,
 	setFrame,
 	setNodeField,
+	setSource,
 	type Transaction
 } from './operations.ts';
 import type { ArticleDocument } from './types.ts';
@@ -289,5 +290,59 @@ describe('applyTransaction', () => {
 		});
 
 		expect(inverse.label).toBe('Delete');
+	});
+
+	it('adds, replaces and removes a source and undoes each step', () => {
+		const document = createDocument();
+		const book = { csl: { type: 'book', title: 'Granite' } };
+		const added = applyOperation(document, setSource('book', book));
+		expect(added.document.sources.book).toBe(book);
+		expect(added.document.nodes).toEqual(document.nodes);
+		expect(applyOperation(added.document, added.inverse).document).toEqual(document);
+
+		const revised = { csl: { type: 'book', title: 'Granite revised' } };
+		const replaced = applyOperation(added.document, setSource('book', revised));
+		expect(replaced.document.sources.book).toBe(revised);
+		expect(applyOperation(replaced.document, replaced.inverse).document).toEqual(added.document);
+
+		const removed = applyOperation(added.document, setSource('book', undefined));
+		expect(Object.hasOwn(removed.document.sources, 'book')).toBe(false);
+		expect(applyOperation(removed.document, removed.inverse).document).toEqual(added.document);
+	});
+
+	it('leaves the input untouched when it changes a source', () => {
+		const document = createDocument();
+		const snapshot = structuredClone(document);
+
+		applyOperation(document, setSource('book', { csl: { type: 'book', title: 'Granite' } }));
+
+		expect(document).toEqual(snapshot);
+	});
+
+	it('removes a source that is still cited, so undo can always reverse an insertion', () => {
+		const document = createDocument();
+		document.sources = { book: { csl: { type: 'book', title: 'Granite' } } };
+		document.nodes.title.content = [{ type: 'citation', id: 'citation', sources: ['book'] }];
+
+		const { document: next } = applyOperation(document, setSource('book', undefined));
+
+		expect(next.sources).toEqual({});
+		expect(next.nodes.title).toBe(document.nodes.title);
+	});
+
+	it('refuses to change a redacted source', () => {
+		const document = createDocument();
+		document.sources = { gone: { redacted: true } };
+
+		expect(() => applyOperation(document, setSource('gone', undefined))).toThrow(OperationError);
+		expect(() =>
+			applyOperation(document, setSource('gone', { csl: { type: 'book', title: 'Granite' } }))
+		).toThrow(OperationError);
+	});
+
+	it('does not mistake inherited properties for sources', () => {
+		const { inverse } = applyOperation(createDocument(), setSource('constructor', undefined));
+
+		expect(inverse).toEqual(setSource('constructor', undefined));
 	});
 });

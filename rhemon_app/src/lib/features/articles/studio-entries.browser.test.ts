@@ -55,10 +55,10 @@ async function openAccountMenu(): Promise<void> {
 	await vi.waitFor(() => expect(query('.account-menu [role="menu"]').checkVisibility()).toBe(true));
 }
 
-const EDIT_PATH = resolve('/studio/[article]', { article: 'en:granite' });
+const EDIT_PATH = resolve('/edit/[article]', { article: 'en:granite' });
 
-describe('Studio entries', () => {
-	it('open the article in Studio for signed-in readers', async () => {
+describe('editor entries', () => {
+	it('open the article in the editor for signed-in readers', async () => {
 		signInTestAccount();
 		await openArticleTabs();
 
@@ -81,11 +81,11 @@ describe('Studio entries', () => {
 		await openAccountMenu();
 
 		const link = findLink('Create article');
-		expect(link?.getAttribute('href')).toBe(resolve('/studio/drafts/new'));
+		expect(link?.getAttribute('href')).toBe(resolve('/edit/drafts/new'));
 		expect(link?.getAttribute('role')).toBe('menuitem');
 	});
 
-	it('return to Studio after signing in', async () => {
+	it('return to the editor after signing in', async () => {
 		signOutTestAccount();
 		currentPage.url = new URL(
 			`/login?${new URLSearchParams({ return: EDIT_PATH })}`,

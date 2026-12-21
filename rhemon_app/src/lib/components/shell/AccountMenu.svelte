@@ -71,7 +71,7 @@
 				{m.account_profile()}
 			</a>
 			{#if RHEMON_STUDIO_ENABLED}
-				<a role="menuitem" tabindex="-1" href={resolve('/studio/drafts/new')}>
+				<a role="menuitem" tabindex="-1" href={resolve('/edit/drafts/new')}>
 					<FilePlus class="item-icon" aria-hidden="true" />
 					{m.account_create_article()}
 				</a>

@@ -6,6 +6,10 @@ import { revealNodes } from '../canvas/view/framing.ts';
 import type { StudioSession } from '../session/studio-session.svelte.ts';
 
 export async function showNode(session: StudioSession, nodeId: NodeId) {
+	if (session.revealNode) {
+		session.revealNode(nodeId);
+		return;
+	}
 	const { editor } = session;
 	editor.selection.replace([nodeId]);
 	await tick();

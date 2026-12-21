@@ -1,7 +1,16 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 
+import { isRedactedSource } from './citations.ts';
 import { buildDocumentTree } from './tree.ts';
-import type { ArticleDocument, Breakpoint, DocumentNode, Frame, NodeId } from './types.ts';
+import type {
+	ArticleDocument,
+	Breakpoint,
+	DocumentNode,
+	Frame,
+	NodeId,
+	Source,
+	SourceId
+} from './types.ts';
 
 export interface SetFrameOperation {
 	type: 'setFrame';
@@ -37,12 +46,20 @@ export interface MoveNodeOperation {
 	index: number;
 }
 
+export interface SetSourceOperation {
+	type: 'setSource';
+	nodeId?: undefined;
+	sourceId: SourceId;
+	source: Source | undefined;
+}
+
 export type Operation =
 	| SetFrameOperation
 	| SetNodeFieldOperation
 	| InsertNodeOperation
 	| DeleteNodeOperation
-	| MoveNodeOperation;
+	| MoveNodeOperation
+	| SetSourceOperation;
 
 export interface Transaction {
 	label: string;
@@ -92,6 +109,10 @@ export function deleteNode(nodeId: NodeId): DeleteNodeOperation {
 
 export function moveNode(nodeId: NodeId, parentId: NodeId, index: number): MoveNodeOperation {
 	return { type: 'moveNode', nodeId, parentId, index };
+}
+
+export function setSource(sourceId: SourceId, source: Source | undefined): SetSourceOperation {
+	return { type: 'setSource', sourceId, source };
 }
 
 function isRecord(value: unknown): value is Record<string, unknown> {
@@ -274,6 +295,28 @@ function applyMoveNode(working: WorkingDocument, operation: MoveNodeOperation): 
 	return moveNode(nodeId, previousParentId, previousIndex);
 }
 
+function applySetSource(working: WorkingDocument, operation: SetSourceOperation): Operation {
+	const { document } = working;
+	const { sourceId, source } = operation;
+	if (isRedactedSource(document, sourceId)) {
+		throw new OperationError(`Source ${sourceId} was removed and cannot be changed`);
+	}
+	const previous = Object.hasOwn(document.sources, sourceId)
+		? document.sources[sourceId]
+		: undefined;
+	const sources = omitField(document.sources, sourceId);
+	if (source !== undefined) {
+		Object.defineProperty(sources, sourceId, {
+			value: source,
+			writable: true,
+			enumerable: true,
+			configurable: true
+		});
+	}
+	document.sources = sources;
+	return setSource(sourceId, previous);
+}
+
 function applyToWorking(working: WorkingDocument, operation: Operation): Operation {
 	switch (operation.type) {
 		case 'setFrame':
@@ -286,6 +329,8 @@ function applyToWorking(working: WorkingDocument, operation: Operation): Operati
 			return applyDeleteNode(working, operation);
 		case 'moveNode':
 			return applyMoveNode(working, operation);
+		case 'setSource':
+			return applySetSource(working, operation);
 	}
 }
 

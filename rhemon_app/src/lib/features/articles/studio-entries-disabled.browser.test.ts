@@ -11,13 +11,13 @@ vi.mock('$app/state', () => import('#lib/testing/page-state.ts'));
 
 afterEach(closePage);
 
-function listStudioLinks(): string[] {
+function listEditorLinks(): string[] {
 	return Array.from(document.querySelectorAll('a'))
 		.map((link) => link.getAttribute('href') ?? '')
-		.filter((href) => href.includes('/studio'));
+		.filter((href) => /\/(?:studio|edit)(?:\/|$)/.test(href));
 }
 
-it('leaves articles and the account menu without Studio links while Studio is disabled', async () => {
+it('leaves articles and the account menu without editor links while Studio is disabled', async () => {
 	signInTestAccount();
 	await openPage(WIDTH, ArticleTabs, {
 		address: { language: 'en', slug: 'granite' },
@@ -26,12 +26,12 @@ it('leaves articles and the account menu without Studio links while Studio is di
 	query('.account-menu .trigger').click();
 	await vi.waitFor(() => expect(query('.account-menu [role="menu"]').checkVisibility()).toBe(true));
 
-	expect(listStudioLinks()).toEqual([]);
+	expect(listEditorLinks()).toEqual([]);
 });
 
-it('leaves the own profile without a Studio link while Studio is disabled', async () => {
+it('leaves the own profile without an editor link while Studio is disabled', async () => {
 	signInTestAccount();
 	await openOwnProfile(WIDTH);
 
-	expect(listStudioLinks()).toEqual([]);
+	expect(listEditorLinks()).toEqual([]);
 });

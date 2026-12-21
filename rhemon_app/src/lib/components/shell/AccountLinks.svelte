@@ -49,7 +49,7 @@
 			{m.account_profile()}
 		</a>
 		{#if RHEMON_STUDIO_ENABLED}
-			<a class="account-action" href={resolve('/studio/drafts/new')}>
+			<a class="account-action" href={resolve('/edit/drafts/new')}>
 				<FilePlus class="account-icon" aria-hidden="true" />
 				{m.account_create_article()}
 			</a>

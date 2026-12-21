@@ -2,10 +2,10 @@
 <script lang="ts">
 	import { m } from '#lib/paraglide/messages.js';
 	import { onMount } from 'svelte';
-	import { resolve } from '$app/paths';
 	import { formatRevisionTimestamp } from '#lib/features/articles/format.ts';
 	import { resolveSignInPath } from '#lib/features/auth/return-path.ts';
 	import { draftApi } from '#lib/features/drafts/api.ts';
+	import { STUDIO_ROUTES, type EditorRoutes } from '../editor-routes.ts';
 	import ActionButton from '../ui/ActionButton.svelte';
 	import {
 		loadOwnDrafts,
@@ -20,6 +20,8 @@
 
 	interface Props {
 		onopen?: () => void;
+		routes?: EditorRoutes;
+		emptyText?: string;
 	}
 
 	const KIND_LABELS: Readonly<Record<DraftLocation['kind'], string>> = {
@@ -29,7 +31,7 @@
 		profile: m.studio_document_kind_profile()
 	};
 
-	let { onopen }: Props = $props();
+	let { onopen, routes = STUDIO_ROUTES, emptyText = m.studio_drafts_none() }: Props = $props();
 
 	let listing = $state.raw<DraftListing | undefined>();
 
@@ -53,7 +55,7 @@
 	{:else if listing.kind === 'signed-out'}
 		<p class="note">
 			<!-- eslint-disable-next-line svelte/no-navigation-without-resolve -->
-			<a href={resolveSignInPath(resolve('/studio'))}>{m.studio_action_sign_in()}</a>
+			<a href={resolveSignInPath(routes.home())}>{m.studio_action_sign_in()}</a>
 			{m.studio_drafts_sign_in_rest()}
 		</p>
 	{:else if listing.kind === 'failed'}
@@ -62,13 +64,14 @@
 			<ActionButton onclick={() => void load()}>{m.studio_action_try_again()}</ActionButton>
 		</div>
 	{:else if listing.entries.length === 0}
-		<p class="note">{m.studio_drafts_none()}</p>
+		<p class="note">{emptyText}</p>
 	{:else}
 		<ul>
 			{#each listing.entries as entry (entry.key)}
+				{@const path = resolveDraftPath(entry.location, routes)}
 				<li>
 					<!-- eslint-disable-next-line svelte/no-navigation-without-resolve -->
-					<a class="entry" href={resolveDraftPath(entry.location)} onclick={() => onopen?.()}>
+					<a class="entry" href={path} onclick={() => onopen?.()}>
 						<span class="title">{entry.title || m.studio_untitled()}</span>
 						<span class="meta">
 							{describeKind(entry)} ·

@@ -1,8 +1,8 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 
-import { resolve } from '$app/paths';
 import type { ApiFailure } from '#lib/api/client.ts';
 import type { DraftApi, DraftMetadata, TranslationSource } from '#lib/features/drafts/api.ts';
+import { STUDIO_ROUTES, type EditorRoutes } from '../editor-routes.ts';
 import {
 	articleKey,
 	draftKey,
@@ -90,16 +90,19 @@ export function mergeDraftEntries(
 	return [...entries, ...onlyLocal].sort((a, b) => b.updatedAt.localeCompare(a.updatedAt));
 }
 
-export function resolveDraftPath(location: DraftLocation): string {
+export function resolveDraftPath(
+	location: DraftLocation,
+	routes: EditorRoutes = STUDIO_ROUTES
+): string {
 	switch (location.kind) {
 		case 'article':
-			return resolve('/studio/[article]', { article: location.articleId });
+			return routes.article(location.articleId);
 		case 'draft':
-			return resolve('/studio/drafts/[draft]', { draft: location.draftId });
+			return routes.draft(location.draftId);
 		case 'new':
-			return `${resolve('/studio/drafts/new')}?id=${location.id}`;
+			return routes.newDraft(location.id);
 		case 'profile':
-			return resolve('/studio/drafts/profile');
+			return routes.profile();
 	}
 }
 

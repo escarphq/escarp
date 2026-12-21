@@ -43,8 +43,10 @@ describe('readArticleReference', () => {
 		[`http://localhost:5173/studio/${ID}?x=1`, ID],
 		['/studio/granite', 'granite'],
 		['/studio/de:berlin', 'de:berlin'],
-		['/studio/de%3Aberlin', 'de:berlin']
-	])('reads the article from the Studio address %s', (input, reference) => {
+		['/studio/de%3Aberlin', 'de:berlin'],
+		[`/edit/${ID}`, ID],
+		['/edit/de:berlin', 'de:berlin']
+	])('reads the article from the editor address %s', (input, reference) => {
 		expect(readArticleReference(input)).toBe(reference);
 	});
 
@@ -54,6 +56,7 @@ describe('readArticleReference', () => {
 		'/articles',
 		'/articles/',
 		'/studio',
+		'/edit',
 		'/articles/%E0%A4%A',
 		'https://rhemon.example/search?q=granite'
 	])('rejects %j, which names no article', (input) => {

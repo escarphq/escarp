@@ -80,7 +80,7 @@ export function resolveLanguageVersionsPath(address: ArticleAddress) {
 export function resolveTranslationPath(articleId: string, language?: string) {
 	const query =
 		language === undefined ? '' : (`?language=${encodeURIComponent(language)}` as const);
-	return resolve(`/studio/translate/[article]${query}`, { article: articleId });
+	return resolve(`/edit/translate/[article]${query}`, { article: articleId });
 }
 
 function formatQuery(parameters: Record<string, string | undefined>): '' | `?${string}` {

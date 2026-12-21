@@ -248,7 +248,8 @@
 	}
 
 	function continueEditing(article: PublishedArticle) {
-		void goto(resolve('/studio/[article]', { article: article.id }), { refreshAll: true });
+		// eslint-disable-next-line svelte/no-navigation-without-resolve
+		void goto(session.routes.article(article.id), { refreshAll: true });
 	}
 
 	async function viewArticle(article: PublishedArticle) {
