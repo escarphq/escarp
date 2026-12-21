@@ -14,6 +14,10 @@ use crate::{
 
 const ADDRESS_CHANGE_ATTEMPTS_PER_ACCOUNT: u32 = 120;
 const ADDRESS_CHANGE_ATTEMPT_WINDOW: Duration = Duration::from_secs(10 * 60);
+const COMMENT_CREATION_ATTEMPTS_PER_ACCOUNT: u32 = 60;
+const COMMENT_CREATION_ATTEMPT_WINDOW: Duration = Duration::from_secs(10 * 60);
+const COMMENT_EDITS_PER_ACCOUNT: u32 = 30;
+const COMMENT_EDIT_WINDOW: Duration = Duration::from_secs(10 * 60);
 const TEXT_KIND_CHANGE_ATTEMPTS_PER_ACCOUNT: u32 = 120;
 const TEXT_KIND_CHANGE_ATTEMPT_WINDOW: Duration = Duration::from_secs(10 * 60);
 const TRANSLATION_LINK_ATTEMPTS_PER_ACCOUNT: u32 = 120;
@@ -79,6 +83,8 @@ pub struct ArticleState {
     pub(crate) limits: PublishingLimits,
     document_writes: Semaphore,
     address_changes: RateLimiter<IdentityId>,
+    comment_creations: RateLimiter<IdentityId>,
+    comment_edits: RateLimiter<IdentityId>,
     text_kind_changes: RateLimiter<IdentityId>,
     translation_links: RateLimiter<IdentityId>,
 }
@@ -92,6 +98,11 @@ impl ArticleState {
                 ADDRESS_CHANGE_ATTEMPTS_PER_ACCOUNT,
                 ADDRESS_CHANGE_ATTEMPT_WINDOW,
             ),
+            comment_creations: RateLimiter::new(
+                COMMENT_CREATION_ATTEMPTS_PER_ACCOUNT,
+                COMMENT_CREATION_ATTEMPT_WINDOW,
+            ),
+            comment_edits: RateLimiter::new(COMMENT_EDITS_PER_ACCOUNT, COMMENT_EDIT_WINDOW),
             text_kind_changes: RateLimiter::new(
                 TEXT_KIND_CHANGE_ATTEMPTS_PER_ACCOUNT,
                 TEXT_KIND_CHANGE_ATTEMPT_WINDOW,
@@ -105,6 +116,14 @@ impl ArticleState {
 
     pub(super) fn record_address_change(&self, account: IdentityId) -> Result<(), RateLimited> {
         self.address_changes.record_key(account)
+    }
+
+    pub(super) fn record_comment_creation(&self, account: IdentityId) -> Result<(), RateLimited> {
+        self.comment_creations.record_key(account)
+    }
+
+    pub(super) fn record_comment_edit(&self, account: IdentityId) -> Result<(), RateLimited> {
+        self.comment_edits.record_key(account)
     }
 
     pub(super) fn record_text_kind_change(&self, account: IdentityId) -> Result<(), RateLimited> {

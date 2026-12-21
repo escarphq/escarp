@@ -20,7 +20,7 @@ use rhemon_api::{
         CaseCheckError, InitRegisterError, OutstandingRemovalsError, QueueRemovalsError,
         RedactionRegister, RegisterCheckError, RegisterMismatch, RegisterSetupError, ReplayError,
         check_outstanding_removals, check_redaction_case, check_redaction_register,
-        init_redaction_register, reapply_redactions, register_unregistered_media_removals,
+        init_redaction_register, reapply_redactions, register_unregistered_removals,
         run_redaction_register_delivery, stop_after_grace, watch_redaction_register,
     },
     server,
@@ -203,8 +203,8 @@ enum StartupError {
     RedactionRegisterMismatch,
     #[error("{0}")]
     OutstandingRemovals(#[source] OutstandingRemovalsError),
-    #[error("failed to queue removed media for the takedown register: {0}")]
-    QueueMediaRemovals(#[source] QueueRemovalsError),
+    #[error("failed to queue removals for the takedown register: {0}")]
+    QueueRemovals(#[source] QueueRemovalsError),
     #[error("failed to initialize the takedown register: {0}")]
     InitRedactionRegister(#[source] InitRegisterError),
     #[error("failed to reapply redactions: {0}")]
@@ -412,12 +412,12 @@ async fn run(config: Config) -> Result<(), StartupError> {
         return Err(StartupError::OutstandingRemovals(error));
     }
     if let Some(register) = redaction_register.as_deref() {
-        match register_unregistered_media_removals(&db, register).await {
+        match register_unregistered_removals(&db, register).await {
             Ok(0) => {}
-            Ok(queued) => tracing::info!(queued, "queued removed media for the takedown register"),
+            Ok(queued) => tracing::info!(queued, "queued removals for the takedown register"),
             Err(error) => {
                 db.close().await;
-                return Err(StartupError::QueueMediaRemovals(error));
+                return Err(StartupError::QueueRemovals(error));
             }
         }
     }

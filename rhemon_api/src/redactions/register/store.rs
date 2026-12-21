@@ -21,6 +21,7 @@ const ENTRY_DIRECTORY: &str = "redaction-register";
 const IDENTITY_FILE: &str = "identity.json";
 const ENTRY_EXTENSION: &str = ".json";
 const MEDIA_REMOVAL_PREFIX: &str = "media-removal-";
+const COMMENT_REMOVAL_PREFIX: &str = "comment-removal-";
 const S3_REQUEST_TIMEOUT: Duration = Duration::from_secs(10);
 const S3_CONNECT_TIMEOUT: Duration = Duration::from_secs(5);
 const S3_MAX_RETRIES: usize = 2;
@@ -30,26 +31,29 @@ const S3_RETRY_TIMEOUT: Duration = Duration::from_secs(15);
 pub enum EntryKind {
     Redaction,
     MediaRemoval,
+    CommentRemoval,
 }
 
 impl EntryKind {
+    pub(super) const ALL: [Self; 3] = [Self::Redaction, Self::MediaRemoval, Self::CommentRemoval];
+
     pub fn as_str(self) -> &'static str {
         match self {
             Self::Redaction => "redaction",
             Self::MediaRemoval => "media_removal",
+            Self::CommentRemoval => "comment_removal",
         }
     }
 
     pub fn parse(value: &str) -> Option<Self> {
-        [Self::Redaction, Self::MediaRemoval]
-            .into_iter()
-            .find(|kind| kind.as_str() == value)
+        Self::ALL.into_iter().find(|kind| kind.as_str() == value)
     }
 
     fn file_prefix(self) -> &'static str {
         match self {
             Self::Redaction => "",
             Self::MediaRemoval => MEDIA_REMOVAL_PREFIX,
+            Self::CommentRemoval => COMMENT_REMOVAL_PREFIX,
         }
     }
 }
@@ -128,10 +132,10 @@ fn entry_path(entry: EntryRef) -> Path {
 
 fn parse_entry_name(name: &str) -> Option<EntryRef> {
     let stem = name.strip_suffix(ENTRY_EXTENSION)?;
-    let (kind, id) = match stem.strip_prefix(MEDIA_REMOVAL_PREFIX) {
-        Some(id) => (EntryKind::MediaRemoval, id),
-        None => (EntryKind::Redaction, stem),
-    };
+    let (kind, id) = [EntryKind::MediaRemoval, EntryKind::CommentRemoval]
+        .into_iter()
+        .find_map(|kind| Some((kind, stem.strip_prefix(kind.file_prefix())?)))
+        .unwrap_or((EntryKind::Redaction, stem));
     Some(EntryRef {
         kind,
         id: Uuid::try_parse(id).ok()?,

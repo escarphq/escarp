@@ -18,7 +18,9 @@ pub use register::{
     RegisterCheckError, RegisterError, RegisterMismatch, RegisterSetupError, ReplayError,
     ReplayReport, check_outstanding_removals, check_redaction_case, check_redaction_register,
     compare_redaction_register, deliver_due_entries, deliver_entries, init_redaction_register,
-    reapply_redactions, register_unregistered_media_removals, run_redaction_register_delivery,
+    reapply_redactions, register_unregistered_removals, run_redaction_register_delivery,
     stop_after_grace, watch_redaction_register,
 };
-pub(crate) use register::{enqueue_media_removal_entry, enqueue_redaction_entry};
+pub(crate) use register::{
+    enqueue_comment_removal_entry, enqueue_media_removal_entry, enqueue_redaction_entry,
+};

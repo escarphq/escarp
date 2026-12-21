@@ -15,7 +15,7 @@ use super::{
 };
 
 const MAX_LISTED_IDS: usize = 20;
-const ENTRY_READ_CONCURRENCY: usize = 8;
+pub(super) const ENTRY_READ_CONCURRENCY: usize = 8;
 
 #[derive(Debug, thiserror::Error)]
 pub enum RegisterCheckError {
@@ -188,7 +188,7 @@ pub(super) async fn unknown_among(
     entries: &[EntryRef],
 ) -> Result<Vec<EntryRef>, RegisterCheckError> {
     let mut unknown = Vec::new();
-    for kind in [EntryKind::Redaction, EntryKind::MediaRemoval] {
+    for kind in EntryKind::ALL {
         let ids: Vec<Uuid> = entries
             .iter()
             .filter(|entry| entry.kind == kind)
@@ -198,6 +198,7 @@ pub(super) async fn unknown_among(
             let found = match kind {
                 EntryKind::Redaction => unknown_redactions(db, batch).await?,
                 EntryKind::MediaRemoval => unknown_media_removals(db, batch).await?,
+                EntryKind::CommentRemoval => unknown_comment_removals(db, batch).await?,
             };
             unknown.extend(found.into_iter().map(|id| EntryRef { kind, id }));
         }
@@ -224,6 +225,18 @@ async fn unknown_media_removals(db: &PgPool, ids: &[Uuid]) -> Result<Vec<Uuid>, 
         "SELECT candidate FROM unnest($1::uuid[]) AS candidate
          WHERE EXISTS (
              SELECT 1 FROM media WHERE media.id = candidate AND media.status <> 'removed')
+         ORDER BY candidate",
+    )
+    .bind(ids)
+    .fetch_all(db)
+    .await
+}
+
+async fn unknown_comment_removals(db: &PgPool, ids: &[Uuid]) -> Result<Vec<Uuid>, sqlx::Error> {
+    sqlx::query_scalar(
+        "SELECT candidate FROM unnest($1::uuid[]) AS candidate
+         WHERE NOT EXISTS (
+             SELECT 1 FROM comment_removal_events WHERE comment_removal_events.id = candidate)
          ORDER BY candidate",
     )
     .bind(ids)

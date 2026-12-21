@@ -148,13 +148,14 @@ pub async fn grant_runtime_privileges(pool: &PgPool, role: &str) -> Result<(), R
         format!("REVOKE UPDATE, DELETE ON public.audit_log_entries FROM {quoted}"),
         format!("REVOKE DELETE ON public.redaction_register_outbox FROM {quoted}"),
         format!(
-            "REVOKE DELETE ON public.account_restrictions, public.article_protections \
-             FROM {quoted}"
+            "REVOKE DELETE ON public.account_restrictions, public.article_protections, \
+             public.article_comments FROM {quoted}"
         ),
         format!(
             "REVOKE UPDATE, DELETE ON public.redactions, public.redaction_revisions, \
              public.redacted_elements, public.redaction_markers, \
-             public.redaction_register_identity FROM {quoted}"
+             public.redaction_register_identity, public.comment_removal_events \
+             FROM {quoted}"
         ),
     ];
 

@@ -2,15 +2,16 @@
 
 use std::{collections::BTreeSet, fmt};
 
+use futures_util::{StreamExt, TryStreamExt, stream};
 use serde_json::json;
 use sqlx::{PgConnection, PgPool};
 use uuid::Uuid;
 
 use super::{
-    check::{RegisterCheckError, read_database_identity, unknown_among},
-    entry::{Entry, MediaRemovalEntry, RedactionEntry},
+    check::{ENTRY_READ_CONCURRENCY, RegisterCheckError, read_database_identity, unknown_among},
+    entry::{CommentRemovalEntry, Entry, MediaRemovalEntry, RedactionEntry},
     init::{RegisterActorError, resolve_actor},
-    outbox::register_unregistered_media_removals,
+    outbox::register_unregistered_removals,
     replay_article::replay_article,
     replay_profile::replay_profile_entry,
     store::{EntryKind, EntryRef, RedactionRegister, RegisterError},
@@ -20,6 +21,7 @@ use super::{
 };
 use crate::{
     accounts::IdentityId,
+    articles::replay_comment_removal,
     audit::{AuditEvent, record_audit_event},
     document_reads::{DocumentReads, DocumentReadsBusy},
     drafts::DraftRewriteError,
@@ -157,7 +159,9 @@ impl fmt::Display for ReplayReport {
             let kind = entry.entry.kind.as_str();
             let id = entry.entry.id;
             match entry.entry.kind {
-                EntryKind::MediaRemoval => writeln!(formatter, "replayed {kind} {id}")?,
+                EntryKind::MediaRemoval | EntryKind::CommentRemoval => {
+                    writeln!(formatter, "replayed {kind} {id}")?;
+                }
                 EntryKind::Redaction => writeln!(
                     formatter,
                     "replayed {kind} {id} as {}: redacted {}, remapped {}, unchanged {}, \
@@ -217,14 +221,17 @@ async fn load_entries(
     register: &RedactionRegister,
     references: &[EntryRef],
 ) -> Result<Vec<Entry>, ReplayError> {
-    let mut entries = Vec::with_capacity(references.len());
-    for reference in references {
-        let bytes = register
-            .read_entry(*reference)
-            .await?
-            .ok_or(RegisterError::Malformed(reference.id))?;
-        entries.push(Entry::parse(*reference, &bytes)?);
-    }
+    let mut entries: Vec<Entry> = stream::iter(references.iter().copied())
+        .map(|reference| async move {
+            let bytes = register
+                .read_entry(reference)
+                .await?
+                .ok_or(RegisterError::Malformed(reference.id))?;
+            Entry::parse(reference, &bytes)
+        })
+        .buffer_unordered(ENTRY_READ_CONCURRENCY)
+        .try_collect()
+        .await?;
     entries.sort_by(|first, second| {
         (first.occurred_at(), first.reference()).cmp(&(second.occurred_at(), second.reference()))
     });
@@ -284,7 +291,7 @@ pub async fn reapply_redactions(
         adopt_without_entries(db, actor, register_id).await?;
         report.identity_adopted = true;
     }
-    register_unregistered_media_removals(db, register).await?;
+    register_unregistered_removals(db, register).await?;
 
     for entry in &entries {
         if verify_entry(db, reads, entry).await?.is_none() {
@@ -335,6 +342,9 @@ async fn replay_entry(
         }
         Entry::MediaRemoval(removal) => {
             replay_removal(&mut transaction, actor, removal, run).await?
+        }
+        Entry::CommentRemoval(removal) => {
+            replay_comment_event(&mut transaction, actor, removal, run).await?
         }
     };
     if replayed.is_none() {
@@ -453,11 +463,27 @@ async fn replay_removal(
     if !removed {
         return Ok(None);
     }
-    Ok(Some(ReplayedEntry {
-        entry: EntryRef {
-            kind: EntryKind::MediaRemoval,
-            id: entry.id,
-        },
+    Ok(Some(replayed_removal(
+        EntryKind::MediaRemoval,
+        entry.id,
+        run,
+    )))
+}
+
+async fn replay_comment_event(
+    connection: &mut PgConnection,
+    actor: Option<IdentityId>,
+    entry: &CommentRemovalEntry,
+    run: ReplayRun,
+) -> Result<Option<ReplayedEntry>, ReplayError> {
+    let is_repeated = run == ReplayRun::Repeated;
+    let is_replayed = replay_comment_removal(connection, actor, &entry.event, is_repeated).await?;
+    Ok(is_replayed.then(|| replayed_removal(EntryKind::CommentRemoval, entry.event.id, run)))
+}
+
+fn replayed_removal(kind: EntryKind, id: Uuid, run: ReplayRun) -> ReplayedEntry {
+    ReplayedEntry {
+        entry: EntryRef { kind, id },
         is_repeated: run == ReplayRun::Repeated,
         replay_id: None,
         identity_adopted: false,
@@ -474,5 +500,5 @@ async fn replay_removal(
         addresses_unidentified: false,
         open_articles: Vec::new(),
         open_profiles: Vec::new(),
-    }))
+    }
 }

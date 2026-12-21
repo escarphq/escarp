@@ -3,6 +3,7 @@
 mod addresses;
 mod changes;
 mod comparisons;
+mod discussions;
 mod errors;
 mod handlers;
 mod language_address_history;
@@ -34,6 +35,10 @@ pub use changes::{
 pub use comparisons::{
     PreparedRevert, RevertChangesError, RevertPreview, RevertRequest, RevisionComparison,
     compare_revisions, prepare_revert, preview_revert, publish_revert,
+};
+pub(crate) use discussions::{
+    CommentRemovalEvent, find_comment_removal_event, is_comment_removal_outstanding,
+    replay_comment_removal,
 };
 pub(crate) use errors::{reject_document, reject_request_body};
 pub(crate) use handlers::{

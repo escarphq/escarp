@@ -8,8 +8,8 @@ use uuid::Uuid;
 
 use super::{
     delivery::{DeliveryError, deliver_due_entries},
-    outbox::enqueue_media_removal_entry,
-    store::{EntryWrite, RedactionRegister, RegisterError},
+    outbox::{enqueue_entry, find_unqueued_removals},
+    store::{EntryKind, EntryWrite, RedactionRegister, RegisterError},
 };
 use crate::{
     accounts::{IdentityId, Username, find_verified_user_by_username},
@@ -79,6 +79,8 @@ pub struct InitRegisterReport {
     pub identity_adopted: bool,
     pub media_removals_queued: usize,
     pub media_removals_written: usize,
+    pub comment_removals_queued: usize,
+    pub comment_removals_written: usize,
 }
 
 impl fmt::Display for InitRegisterReport {
@@ -86,12 +88,16 @@ impl fmt::Display for InitRegisterReport {
         write!(
             formatter,
             "takedown register {} initialized; {} removed media queued, {} written, {} pending \
-             for the running server",
+             for the running server; {} comment removals queued, {} written, {} pending",
             self.register_id,
             self.media_removals_queued,
             self.media_removals_written,
             self.media_removals_queued
-                .saturating_sub(self.media_removals_written)
+                .saturating_sub(self.media_removals_written),
+            self.comment_removals_queued,
+            self.comment_removals_written,
+            self.comment_removals_queued
+                .saturating_sub(self.comment_removals_written)
         )?;
         if self.identity_adopted {
             write!(
@@ -139,13 +145,13 @@ pub async fn init_redaction_register(
         .bind(register_id)
         .execute(&mut *transaction)
         .await?;
-    let removed_media: Vec<Uuid> =
-        sqlx::query_scalar("SELECT id FROM media WHERE status = 'removed' ORDER BY id")
-            .fetch_all(&mut *transaction)
-            .await?;
-    for id in &removed_media {
-        enqueue_media_removal_entry(&mut transaction, *id).await?;
+    let removals = find_unqueued_removals(&mut transaction).await?;
+    for entry in &removals {
+        enqueue_entry(&mut transaction, *entry).await?;
     }
+    let count_queued = |kind| removals.iter().filter(|entry| entry.kind == kind).count();
+    let media_removals_queued = count_queued(EntryKind::MediaRemoval);
+    let comment_removals_queued = count_queued(EntryKind::CommentRemoval);
     record_audit_event(
         &mut transaction,
         AuditEvent {
@@ -156,7 +162,8 @@ pub async fn init_redaction_register(
             details: json!({
                 "source": "command_line",
                 "identity_adopted": adopted_identity.is_some(),
-                "media_removals_queued": removed_media.len(),
+                "media_removals_queued": media_removals_queued,
+                "comment_removals_queued": comment_removals_queued,
             }),
         },
     )
@@ -167,20 +174,26 @@ pub async fn init_redaction_register(
         return Err(InitRegisterError::IdentityNotCreated);
     }
     transaction.commit().await?;
-    let mut written = 0;
-    loop {
-        let delivered = deliver_due_entries(db, register).await?;
-        if delivered == 0 {
-            break;
-        }
-        written += delivered;
-    }
+    while deliver_due_entries(db, register).await? > 0 {}
     Ok(InitRegisterReport {
         register_id,
         identity_adopted: adopted_identity.is_some(),
-        media_removals_queued: removed_media.len(),
-        media_removals_written: written,
+        media_removals_queued,
+        media_removals_written: count_written(db, EntryKind::MediaRemoval).await?,
+        comment_removals_queued,
+        comment_removals_written: count_written(db, EntryKind::CommentRemoval).await?,
     })
+}
+
+async fn count_written(db: &PgPool, kind: EntryKind) -> Result<usize, sqlx::Error> {
+    let written: i64 = sqlx::query_scalar(
+        "SELECT count(*) FROM redaction_register_outbox
+         WHERE kind = $1 AND written_at IS NOT NULL",
+    )
+    .bind(kind.as_str())
+    .fetch_one(db)
+    .await?;
+    Ok(usize::try_from(written).unwrap_or(usize::MAX))
 }
 
 async fn identity_left_by_interrupted_init(

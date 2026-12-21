@@ -7,6 +7,7 @@ use sqlx::PgConnection;
 use uuid::Uuid;
 
 use super::store::{EntryKind, EntryRef, RegisterError};
+use crate::articles::{CommentRemovalEvent, find_comment_removal_event};
 
 const ENTRY_VERSION: u32 = 1;
 const TIMESTAMP_FORMAT: &str = "YYYY-MM-DD\"T\"HH24:MI:SS.US\"Z\"";
@@ -16,6 +17,7 @@ const TIMESTAMP_FORMAT: &str = "YYYY-MM-DD\"T\"HH24:MI:SS.US\"Z\"";
 pub(super) enum Entry {
     Redaction(RedactionEntry),
     MediaRemoval(MediaRemovalEntry),
+    CommentRemoval(CommentRemovalEntry),
 }
 
 #[derive(Debug, Clone, Serialize, Deserialize)]
@@ -58,6 +60,13 @@ pub(super) struct MediaRemovalEntry {
     pub(super) case_reference: Option<String>,
 }
 
+#[derive(Debug, Clone, Serialize, Deserialize)]
+pub(super) struct CommentRemovalEntry {
+    pub(super) version: u32,
+    #[serde(flatten)]
+    pub(super) event: CommentRemovalEvent,
+}
+
 impl Entry {
     pub(super) fn reference(&self) -> EntryRef {
         match self {
@@ -69,6 +78,10 @@ impl Entry {
                 kind: EntryKind::MediaRemoval,
                 id: entry.id,
             },
+            Self::CommentRemoval(entry) => EntryRef {
+                kind: EntryKind::CommentRemoval,
+                id: entry.event.id,
+            },
         }
     }
 
@@ -76,17 +89,19 @@ impl Entry {
         match self {
             Self::Redaction(entry) => &entry.created_at,
             Self::MediaRemoval(entry) => &entry.removed_at,
+            Self::CommentRemoval(entry) => &entry.event.occurred_at,
         }
     }
 
     pub(super) fn parse(expected: EntryRef, bytes: &Bytes) -> Result<Self, RegisterError> {
         let malformed = || RegisterError::Malformed(expected.id);
         let entry: Self = serde_json::from_slice(bytes).map_err(|_| malformed())?;
-        let version = match &entry {
-            Self::Redaction(entry) => entry.version,
-            Self::MediaRemoval(entry) => entry.version,
+        let (version, is_consistent) = match &entry {
+            Self::Redaction(entry) => (entry.version, true),
+            Self::MediaRemoval(entry) => (entry.version, true),
+            Self::CommentRemoval(entry) => (entry.version, entry.event.is_consistent()),
         };
-        if entry.reference() != expected || version != ENTRY_VERSION {
+        if entry.reference() != expected || version != ENTRY_VERSION || !is_consistent {
             return Err(malformed());
         }
         Ok(entry)
@@ -211,4 +226,17 @@ pub(super) async fn build_media_removal_entry(
         reason: row.removal_reason,
         case_reference,
     })))
+}
+
+pub(super) async fn build_comment_removal_entry(
+    connection: &mut PgConnection,
+    id: Uuid,
+) -> Result<Option<Entry>, sqlx::Error> {
+    let event = find_comment_removal_event(connection, id).await?;
+    Ok(event.map(|event| {
+        Entry::CommentRemoval(CommentRemovalEntry {
+            version: ENTRY_VERSION,
+            event,
+        })
+    }))
 }

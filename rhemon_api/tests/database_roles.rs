@@ -187,6 +187,7 @@ async fn runtime_role_cannot_rewrite_redaction_records(owner: PgPool) {
             "redacted_elements",
             "redaction_markers",
             "redaction_register_identity",
+            "comment_removal_events",
         ];
         for table in immutable {
             let privileges: (bool, bool, bool, bool) = sqlx::query_as(
@@ -225,7 +226,11 @@ async fn runtime_role_cannot_rewrite_redaction_records(owner: PgPool) {
 #[sqlx::test(migrations = "../migrations")]
 async fn runtime_role_cannot_delete_moderation_history(owner: PgPool) {
     with_runtime_role(owner, |_, runtime, role| async move {
-        for table in ["account_restrictions", "article_protections"] {
+        for table in [
+            "account_restrictions",
+            "article_protections",
+            "article_comments",
+        ] {
             let privileges: (bool, bool, bool, bool, bool) = sqlx::query_as(
                 "SELECT has_table_privilege($1, $2, 'SELECT'),
                         has_table_privilege($1, $2, 'INSERT'),

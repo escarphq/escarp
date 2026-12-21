@@ -2,6 +2,9 @@
 
 #![allow(clippy::unwrap_used)]
 
+#[path = "common/migrations.rs"]
+mod migrations;
+
 use std::{
     fs::{self, File},
     path::Path,
@@ -9,6 +12,7 @@ use std::{
 };
 
 use axum::body::Bytes;
+use migrations::{apply_all_migrations, apply_migrations_before};
 use rhemon_api::{
     config::{
         RedactionRegisterConfig, RedactionRegisterLocation, RedactionRegisterS3Config,
@@ -17,15 +21,16 @@ use rhemon_api::{
     document_reads::DocumentReads,
     redactions::{
         EntryKind, EntryRef, InitRegisterError, RedactionRegister, RegisterCheckError,
-        RegisterError, RegisterSetupError, check_redaction_case, check_redaction_register,
-        compare_redaction_register, deliver_due_entries, deliver_entries, init_redaction_register,
-        reapply_redactions, register_unregistered_media_removals,
+        RegisterError, RegisterSetupError, ReplayError, check_redaction_case,
+        check_redaction_register, compare_redaction_register, deliver_due_entries, deliver_entries,
+        init_redaction_register, reapply_redactions, register_unregistered_removals,
     },
 };
 use serde_json::{Value, json};
 use sqlx::PgPool;
 use uuid::Uuid;
 
+const COMMENT_REMOVALS_MIGRATION: i64 = 20_261_222_110_100;
 const RETENTION: Duration = Duration::from_secs(30 * 24 * 60 * 60);
 
 fn register_in(directory: &Path) -> RedactionRegister {
@@ -70,7 +75,7 @@ async fn insert_removed_media(pool: &PgPool, owner: Uuid) -> Uuid {
     id
 }
 
-async fn insert_article(pool: &PgPool, author: Uuid) {
+async fn insert_article(pool: &PgPool, author: Uuid) -> Uuid {
     let article = Uuid::now_v7();
     let revision = Uuid::now_v7();
     let mut transaction = pool.begin().await.unwrap();
@@ -100,6 +105,126 @@ async fn insert_article(pool: &PgPool, author: Uuid) {
     .await
     .unwrap();
     transaction.commit().await.unwrap();
+    article
+}
+
+fn comment_removal(id: Uuid) -> EntryRef {
+    EntryRef {
+        kind: EntryKind::CommentRemoval,
+        id,
+    }
+}
+
+async fn insert_removed_comment(
+    pool: &PgPool,
+    article: Uuid,
+    author: Uuid,
+    body: Option<Value>,
+) -> Uuid {
+    let id = Uuid::now_v7();
+    sqlx::query(
+        "INSERT INTO article_comments
+             (id, article_id, author_identity_id, body, deletion, deleted_at)
+         VALUES ($1, $2, $3, $4, CASE WHEN $4 IS NULL THEN 'author' ELSE 'moderator' END, now())",
+    )
+    .bind(id)
+    .bind(article)
+    .bind(author)
+    .bind(body)
+    .execute(pool)
+    .await
+    .unwrap();
+    id
+}
+
+#[sqlx::test(migrations = false)]
+async fn registers_comments_removed_before_the_event_table_existed(pool: PgPool) {
+    apply_migrations_before(&pool, COMMENT_REMOVALS_MIGRATION).await;
+    let author = insert_identity(&pool).await;
+    let article = insert_article(&pool, author).await;
+    let erased = insert_removed_comment(&pool, article, author, None).await;
+    let hidden = insert_removed_comment(&pool, article, author, Some(json!([]))).await;
+    apply_all_migrations(&pool).await;
+    let directory = tempfile::tempdir().unwrap();
+    let register = register_in(directory.path());
+
+    let report = init_redaction_register(&pool, Some(&register), None, true)
+        .await
+        .unwrap();
+
+    assert_eq!(report.media_removals_queued, 0);
+    assert_eq!(report.comment_removals_queued, 2);
+    assert_eq!(report.comment_removals_written, 2);
+    assert!(
+        report
+            .to_string()
+            .contains("2 comment removals queued, 2 written, 0 pending")
+    );
+    for (comment, state, deletion) in [
+        (erased, "erased", "author"),
+        (hidden, "hidden", "moderator"),
+    ] {
+        let event: Uuid =
+            sqlx::query_scalar("SELECT id FROM comment_removal_events WHERE comment_id = $1")
+                .bind(comment)
+                .fetch_one(&pool)
+                .await
+                .unwrap();
+        let bytes = register.read_entry(comment_removal(event)).await.unwrap();
+        let entry: Value = serde_json::from_slice(&bytes.unwrap()).unwrap();
+        assert_eq!(entry["comment_id"], json!(comment));
+        assert_eq!(entry["sequence"], 1);
+        assert_eq!(entry["state"], state);
+        assert_eq!(entry["deletion"], deletion);
+    }
+    check_redaction_register(&pool, Some(&register))
+        .await
+        .unwrap();
+    assert_eq!(
+        register_unregistered_removals(&pool, &register)
+            .await
+            .unwrap(),
+        0
+    );
+}
+
+#[sqlx::test(migrations = "../migrations")]
+async fn a_malformed_comment_removal_stops_the_replay(pool: PgPool) {
+    let valid = json!({
+        "kind": "comment_removal",
+        "version": 1,
+        "comment_id": Uuid::now_v7(),
+        "sequence": 1,
+        "state": "hidden",
+        "deletion": "moderator",
+        "occurred_at": "2026-01-01T00:00:00.000000Z"
+    });
+    for (field, value) in [
+        ("state", json!("shown")),
+        ("sequence", json!(0)),
+        ("deletion", json!("author")),
+        ("version", json!(2)),
+        ("kind", json!("media_removal")),
+    ] {
+        let directory = tempfile::tempdir().unwrap();
+        let register = register_in(directory.path());
+        let id = Uuid::now_v7();
+        let mut entry = valid.clone();
+        entry["id"] = json!(id);
+        entry[field] = value;
+        register.put_identity(Uuid::now_v7()).await.unwrap();
+        register
+            .put_entry(comment_removal(id), Bytes::from(entry.to_string()))
+            .await
+            .unwrap();
+
+        let replayed = reapply_redactions(&pool, &register, &DocumentReads::default(), None).await;
+
+        assert!(
+            matches!(replayed, Err(ReplayError::Register(RegisterError::Malformed(found))) if found == id),
+            "{field}"
+        );
+    }
 }
 
 async fn adopt_identity(pool: &PgPool, register: &RedactionRegister) -> Uuid {
@@ -625,7 +750,7 @@ async fn reapplying_after_an_interrupted_initialization_registers_older_removals
             .is_some()
     );
     assert_eq!(
-        register_unregistered_media_removals(&pool, &register)
+        register_unregistered_removals(&pool, &register)
             .await
             .unwrap(),
         0
@@ -645,7 +770,7 @@ async fn registering_removals_repairs_installations_and_skips_known_objects(pool
         .await
         .unwrap();
 
-    let queued = register_unregistered_media_removals(&pool, &register)
+    let queued = register_unregistered_removals(&pool, &register)
         .await
         .unwrap();
 

@@ -217,6 +217,7 @@ async fn rejects_every_contribution_of_a_restricted_account(pool: PgPool) {
     let id = Uuid::now_v7();
     let article = format!("/api/v1/articles/{id}");
     let media = format!("/api/v1/media/{id}");
+    let comment = format!("/api/v1/comments/{id}");
     let role = format!("/api/v1/roles/{id}");
     let assignment = format!("/api/v1/identities/{id}/roles/{id}");
     let endpoints = [
@@ -234,6 +235,10 @@ async fn rejects_every_contribution_of_a_restricted_account(pool: PgPool) {
             Method::DELETE,
             format!("{article}/translation-group?group_id={id}"),
         ),
+        (Method::POST, format!("{article}/discussion/comments")),
+        (Method::PATCH, comment.clone()),
+        (Method::POST, format!("{comment}/removal")),
+        (Method::DELETE, format!("{comment}/removal")),
         (Method::POST, "/api/v1/drafts".to_owned()),
         (Method::PUT, format!("/api/v1/drafts/{id}")),
         (Method::POST, format!("/api/v1/drafts/{id}/publish")),

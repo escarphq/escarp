@@ -9,7 +9,7 @@ use tokio::time::{Instant, timeout_at};
 use uuid::Uuid;
 
 use super::{
-    entry::{Entry, build_media_removal_entry, build_redaction_entry},
+    entry::{Entry, build_comment_removal_entry, build_media_removal_entry, build_redaction_entry},
     store::{EntryKind, EntryRef, EntryWrite, RedactionRegister, RegisterError},
 };
 
@@ -219,6 +219,9 @@ async fn build_entry(db: &PgPool, claim: &Claim) -> Result<Option<Entry>, sqlx::
         Some(EntryKind::Redaction) => build_redaction_entry(&mut connection, claim.entry_id).await,
         Some(EntryKind::MediaRemoval) => {
             build_media_removal_entry(&mut connection, claim.entry_id).await
+        }
+        Some(EntryKind::CommentRemoval) => {
+            build_comment_removal_entry(&mut connection, claim.entry_id).await
         }
         None => Ok(None),
     }

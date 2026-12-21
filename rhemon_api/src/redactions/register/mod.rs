@@ -22,8 +22,10 @@ pub use init::{
     InitRegisterError, InitRegisterReport, RegisterActorError, init_redaction_register,
 };
 pub use monitor::{RegisterMismatch, stop_after_grace, watch_redaction_register};
-pub use outbox::{QueueRemovalsError, register_unregistered_media_removals};
-pub(crate) use outbox::{enqueue_media_removal_entry, enqueue_redaction_entry};
+pub use outbox::{QueueRemovalsError, register_unregistered_removals};
+pub(crate) use outbox::{
+    enqueue_comment_removal_entry, enqueue_media_removal_entry, enqueue_redaction_entry,
+};
 pub use replay::{ReplayError, ReplayReport, reapply_redactions};
 pub use store::{
     EntryKind, EntryRef, EntryWrite, ListedEntry, RedactionRegister, RegisterError,

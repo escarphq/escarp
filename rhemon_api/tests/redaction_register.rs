@@ -4,6 +4,8 @@
 
 #[path = "redaction_register/addresses.rs"]
 mod addresses;
+#[path = "redaction_register/comments.rs"]
+mod comments;
 #[path = "redaction_register/replay.rs"]
 mod replay;
 #[path = "redaction_register/support.rs"]
@@ -447,7 +449,7 @@ fn fresh_intro(document: &Value) -> &Value {
 
 const CASE: &str = "T-2027-004";
 const DEFAULT_SNAPSHOT: &str = "bak";
-const REPLACED_TABLES: [&str; 8] = [
+const REPLACED_TABLES: [&str; 9] = [
     "redaction_markers",
     "redacted_elements",
     "redaction_revisions",
@@ -456,8 +458,10 @@ const REPLACED_TABLES: [&str; 8] = [
     "redaction_outstanding",
     "article_address_changes",
     "article_addresses",
+    "comment_removal_events",
 ];
-const UPDATED_TABLES: [&str; 6] = [
+const UPDATED_TABLES: [&str; 7] = [
+    "article_comments",
     "article_revisions",
     "articles",
     "document_drafts",
@@ -530,6 +534,10 @@ impl TestApp {
                      removed_at = b.removed_at, byte_size = b.byte_size
                  FROM bak_media AS b WHERE b.id = m.id",
                 "DELETE FROM media WHERE id NOT IN (SELECT id FROM bak_media)",
+                "UPDATE article_comments AS c SET body = b.body, version = b.version,
+                     edited_at = b.edited_at, deletion = b.deletion, deleted_at = b.deleted_at
+                 FROM bak_article_comments AS b WHERE b.id = c.id",
+                "DELETE FROM article_comments WHERE id NOT IN (SELECT id FROM bak_article_comments)",
                 "UPDATE profile_documents AS d SET document = b.document,
                      revision_id = b.revision_id, visibility = b.visibility,
                      published_at = b.published_at,

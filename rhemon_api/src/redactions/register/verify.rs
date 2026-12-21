@@ -16,7 +16,7 @@ use super::{
 };
 use crate::{
     accounts::IdentityId,
-    articles::load_stored_mappings,
+    articles::{is_comment_removal_outstanding, load_stored_mappings},
     document_reads::DocumentReads,
     redactions::{
         errors::RedactionError,
@@ -126,6 +126,10 @@ pub(super) async fn find_outstanding(
 ) -> Result<Option<OutstandingRemoval>, ReplayError> {
     let codes = match entry {
         Entry::MediaRemoval(removal) => find_present_media(connection, &[removal.id]).await?,
+        Entry::CommentRemoval(removal) => {
+            let is_outstanding = is_comment_removal_outstanding(connection, &removal.event).await?;
+            is_outstanding.then_some("comment").into_iter().collect()
+        }
         Entry::Redaction(redaction) => {
             let mut codes =
                 find_present_media(connection, &uuids_of(&redaction.affected, "media")).await?;

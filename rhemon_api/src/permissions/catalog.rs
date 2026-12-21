@@ -11,6 +11,7 @@ pub enum Permission {
     ArticlesProtect,
     AuditLogRead,
     ContentRedact,
+    DiscussionsModerate,
     MediaRemove,
     ReportsManage,
     RolesAssign,
@@ -18,12 +19,13 @@ pub enum Permission {
 }
 
 impl Permission {
-    pub const ALL: [Self; 9] = [
+    pub const ALL: [Self; 10] = [
         Self::AccountsRestrict,
         Self::ArticlesEditProtected,
         Self::ArticlesProtect,
         Self::AuditLogRead,
         Self::ContentRedact,
+        Self::DiscussionsModerate,
         Self::MediaRemove,
         Self::ReportsManage,
         Self::RolesAssign,
@@ -37,6 +39,7 @@ impl Permission {
             Self::AuditLogRead => "audit_log.read",
             Self::MediaRemove => "media.remove",
             Self::ContentRedact => "content.redact",
+            Self::DiscussionsModerate => "discussions.moderate",
             Self::ReportsManage => "reports.manage",
             Self::AccountsRestrict => "accounts.restrict",
             Self::ArticlesEditProtected => "articles.edit_protected",
@@ -51,6 +54,7 @@ impl Permission {
             Self::AuditLogRead => "Read the audit log.",
             Self::MediaRemove => "Remove media so that it is no longer delivered.",
             Self::ContentRedact => "Irreversibly redact published content from stored history.",
+            Self::DiscussionsModerate => "Remove and restore comments in discussions.",
             Self::ReportsManage => "Read and process reports, including their case files.",
             Self::AccountsRestrict => "Restrict accounts and bots and lift restrictions.",
             Self::ArticlesEditProtected => "Change protected articles.",

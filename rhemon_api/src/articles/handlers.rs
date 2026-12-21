@@ -21,7 +21,7 @@ use uuid::Uuid;
 use super::{
     ArticleCursor, ArticleId, ArticleLookup, ArticleRevision, ArticleSlug, PageSize, Publication,
     RandomArticle, RevisionId, RevisionSummary, addresses, changes, check_publishing_allowance,
-    check_restore_allowance, check_restore_preconditions, comparisons, create_article,
+    check_restore_allowance, check_restore_preconditions, comparisons, create_article, discussions,
     errors::{reject_document, reject_request_body},
     find_article, find_random_article, find_revision, language_address_history, languages,
     licence_consents, list_articles, list_revisions, protections, publish_revision,
@@ -69,6 +69,7 @@ pub(crate) fn routes() -> Router<AppState> {
         .merge(addresses::routes())
         .merge(changes::routes())
         .merge(comparisons::routes())
+        .merge(discussions::routes())
         .merge(language_address_history::routes())
         .merge(languages::routes())
         .merge(licence_consents::routes())

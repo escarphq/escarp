@@ -240,7 +240,7 @@ pub(super) async fn lock_author_publications(
     Ok(())
 }
 
-fn author_lock_key(author: IdentityId) -> i32 {
+pub(super) fn author_lock_key(author: IdentityId) -> i32 {
     let (high, low) = author.as_uuid().as_u64_pair();
     let folded = high ^ low;
     (folded ^ (folded >> 32)) as i32
