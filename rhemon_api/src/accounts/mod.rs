@@ -12,7 +12,7 @@ mod users;
 
 use axum::Router;
 
-pub(crate) use auth::AuthState;
+pub(crate) use auth::{AllowedOrigin, AuthState, record_client_request};
 pub use auth::{
     Password, PasswordError, PasswordHasher, PasswordHashingError, PasswordResetCleanup,
     PasswordResetEmailDeliveries, PasswordResetEmailSettings, RegisterUserError, Registration,

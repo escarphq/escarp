@@ -14,7 +14,11 @@ use std::{
 use axum::http::Uri;
 use url::{Host, Url};
 
-use crate::{accounts::RecipientHashKey, client_ip::TrustedProxies};
+use crate::{
+    accounts::{EmailAddress, RecipientHashKey},
+    client_ip::TrustedProxies,
+    reports::ReportEncryptionKey,
+};
 
 const DEFAULT_BIND_ADDRESS: SocketAddr = SocketAddr::new(IpAddr::V4(Ipv4Addr::LOCALHOST), 8080);
 const DEFAULT_DATABASE_MAX_CONNECTIONS: u32 = 10;
@@ -86,6 +90,7 @@ pub struct Config {
     pub media_storage: MediaStorageConfig,
     pub search: SearchConfig,
     pub mail: MailConfig,
+    pub reports: ReportConfig,
 }
 
 pub struct DatabaseConfig {
@@ -292,6 +297,13 @@ pub struct OpenSearchCredentials {
     pub password: String,
 }
 
+#[derive(Debug, Clone, Default, PartialEq, Eq)]
+pub struct ReportConfig {
+    pub email: Option<EmailAddress>,
+    pub url: Option<Url>,
+    pub encryption_key: Option<ReportEncryptionKey>,
+}
+
 pub struct MailConfig {
     pub transport: MailTransportConfig,
     pub sender: Option<String>,
@@ -351,6 +363,11 @@ pub enum ConfigError {
         .0.join(", ")
     )]
     RenamedVariables(Vec<String>),
+    #[error(
+        "{0} must be set unless RHEMON_PUBLIC_APP_URL is an http URL on localhost or a \
+         loopback, private or link-local address"
+    )]
+    RequiredOutsideLocalDevelopment(&'static str),
 }
 
 impl Config {
@@ -383,6 +400,7 @@ impl Config {
             media_storage: MediaStorageConfig::from_lookup(&lookup)?,
             search: SearchConfig::from_lookup(&lookup)?,
             mail: MailConfig::from_lookup(&lookup)?,
+            reports: ReportConfig::from_lookup(&lookup)?,
         };
         let mail_enabled = !matches!(config.mail.transport, MailTransportConfig::Disabled);
         if mail_enabled && config.email_verification.recipient_hash_key.is_none() {
@@ -400,6 +418,9 @@ impl Config {
                     .to_owned(),
             });
         }
+        config
+            .reports
+            .require_complete_for(&config.email_verification.public_app_url)?;
         Ok(config)
     }
 }
@@ -534,6 +555,82 @@ fn parse_public_app_url(value: &str) -> Result<String, ConfigError> {
         return Err(invalid("must not contain a query or fragment"));
     }
     Ok(value.trim_end_matches('/').to_owned())
+}
+
+impl ReportConfig {
+    fn from_lookup(lookup: &impl Fn(&str) -> Option<String>) -> Result<Self, ConfigError> {
+        let present = |name: &str| lookup(name).filter(|value| !value.trim().is_empty());
+        let email = present("RHEMON_REPORT_EMAIL")
+            .map(|value| {
+                EmailAddress::parse(&value).map_err(|error| ConfigError::InvalidValue {
+                    name: "RHEMON_REPORT_EMAIL",
+                    reason: error.to_string(),
+                })
+            })
+            .transpose()?;
+        let url = present("RHEMON_REPORT_URL")
+            .map(|value| parse_report_url(value.trim()))
+            .transpose()?;
+        let encryption_key = present("RHEMON_REPORT_ENCRYPTION_KEY")
+            .map(|value| {
+                ReportEncryptionKey::from_hex(value.trim()).map_err(|error| {
+                    ConfigError::InvalidValue {
+                        name: "RHEMON_REPORT_ENCRYPTION_KEY",
+                        reason: error.to_string(),
+                    }
+                })
+            })
+            .transpose()?;
+        Ok(Self {
+            email,
+            url,
+            encryption_key,
+        })
+    }
+
+    fn require_complete_for(&self, public_app_url: &str) -> Result<(), ConfigError> {
+        let local_development = is_local_development_url(public_app_url);
+        if local_development {
+            return Ok(());
+        }
+        if self.url.as_ref().is_some_and(|url| url.scheme() == "http") {
+            return Err(ConfigError::InvalidValue {
+                name: "RHEMON_REPORT_URL",
+                reason: "must be an https URL unless RHEMON_PUBLIC_APP_URL is an http URL on \
+                         localhost or a loopback, private or link-local address"
+                    .to_owned(),
+            });
+        }
+        if self.email.is_none() && self.url.is_none() {
+            return Err(ConfigError::RequiredOutsideLocalDevelopment(
+                "RHEMON_REPORT_EMAIL or RHEMON_REPORT_URL",
+            ));
+        }
+        if self.encryption_key.is_none() {
+            return Err(ConfigError::RequiredOutsideLocalDevelopment(
+                "RHEMON_REPORT_ENCRYPTION_KEY",
+            ));
+        }
+        Ok(())
+    }
+}
+
+fn parse_report_url(value: &str) -> Result<Url, ConfigError> {
+    let invalid = |reason: &str| ConfigError::InvalidValue {
+        name: "RHEMON_REPORT_URL",
+        reason: reason.to_owned(),
+    };
+    let url = Url::parse(value).map_err(|_| invalid("must be an absolute https URL"))?;
+    if !matches!(url.scheme(), "http" | "https") || !url.has_host() {
+        return Err(invalid("must be an absolute https URL"));
+    }
+    if !url.username().is_empty() || url.password().is_some() {
+        return Err(invalid("must not contain credentials"));
+    }
+    if url.fragment().is_some() {
+        return Err(invalid("must not contain a fragment"));
+    }
+    Ok(url)
 }
 
 impl MailConfig {
@@ -1132,6 +1229,13 @@ mod tests {
     const RECIPIENT_HASH_KEY: &str =
         "000102030405060708090a0b0c0d0e0f101112131415161718191a1b1c1d1e1f";
 
+    const REPORT_EMAIL: (&str, &str) = ("RHEMON_REPORT_EMAIL", "Reports@Rhemon.example");
+    const REPORT_ENCRYPTION_KEY: (&str, &str) = (
+        "RHEMON_REPORT_ENCRYPTION_KEY",
+        "101112131415161718191a1b1c1d1e1f000102030405060708090a0b0c0d0e0f",
+    );
+    const PRODUCTION_URL: (&str, &str) = ("RHEMON_PUBLIC_APP_URL", "https://rhemon.example");
+
     fn config_from(variables: &[(&str, &str)]) -> Result<Config, ConfigError> {
         let variables: HashMap<String, String> = variables
             .iter()
@@ -1295,6 +1399,8 @@ mod tests {
         let config = config_from(&[
             DATABASE_URL,
             ("RHEMON_PUBLIC_APP_URL", "https://rhemon.example/wiki/"),
+            REPORT_EMAIL,
+            REPORT_ENCRYPTION_KEY,
             ("RHEMON_EMAIL_VERIFICATION_RECIPIENT_LIMIT", "2"),
             ("RHEMON_EMAIL_VERIFICATION_ACCOUNT_LIMIT", "1"),
             ("RHEMON_EMAIL_VERIFICATION_LIMIT_WINDOW_SECONDS", "600"),
@@ -1753,5 +1859,151 @@ mod tests {
             ("RHEMON_MEDIA_S3_SECRET_ACCESS_KEY", "secret"),
         ]);
         assert_eq!(invalid_variable_name(result), "RHEMON_MEDIA_S3_ENDPOINT");
+    }
+
+    #[test]
+    fn leaves_reports_unconfigured_in_local_development() {
+        let config = config_from(&[DATABASE_URL]).unwrap();
+
+        assert_eq!(config.reports, ReportConfig::default());
+    }
+
+    #[test]
+    fn reads_report_settings() {
+        let config = config_from(&[
+            DATABASE_URL,
+            PRODUCTION_URL,
+            REPORT_EMAIL,
+            (
+                "RHEMON_REPORT_URL",
+                " https://rhemon.example/report?lang=en ",
+            ),
+            REPORT_ENCRYPTION_KEY,
+        ])
+        .unwrap();
+
+        assert_eq!(
+            config.reports.email.unwrap().normalized(),
+            "reports@rhemon.example"
+        );
+        assert_eq!(
+            config.reports.url.unwrap().as_str(),
+            "https://rhemon.example/report?lang=en"
+        );
+        assert_eq!(
+            config.reports.encryption_key,
+            Some(ReportEncryptionKey::from_hex(REPORT_ENCRYPTION_KEY.1).unwrap())
+        );
+    }
+
+    #[test]
+    fn requires_a_contact_and_a_key_outside_local_development() {
+        let missing_contact = config_from(&[DATABASE_URL, PRODUCTION_URL, REPORT_ENCRYPTION_KEY]);
+        let Err(error) = missing_contact else {
+            panic!("configuration was accepted");
+        };
+        assert_eq!(
+            error.to_string(),
+            "RHEMON_REPORT_EMAIL or RHEMON_REPORT_URL must be set unless \
+             RHEMON_PUBLIC_APP_URL is an http URL on localhost or a loopback, private or \
+             link-local address"
+        );
+
+        let missing_key = config_from(&[DATABASE_URL, PRODUCTION_URL, REPORT_EMAIL]);
+        let Err(error) = missing_key else {
+            panic!("configuration was accepted");
+        };
+        assert!(
+            error
+                .to_string()
+                .starts_with("RHEMON_REPORT_ENCRYPTION_KEY must be set unless")
+        );
+
+        assert!(
+            config_from(&[
+                DATABASE_URL,
+                PRODUCTION_URL,
+                ("RHEMON_REPORT_URL", "https://rhemon.example/report"),
+                REPORT_ENCRYPTION_KEY,
+            ])
+            .is_ok()
+        );
+    }
+
+    #[test]
+    fn treats_empty_report_variables_as_unset() {
+        let result = config_from(&[
+            DATABASE_URL,
+            PRODUCTION_URL,
+            ("RHEMON_REPORT_EMAIL", ""),
+            ("RHEMON_REPORT_URL", "  "),
+            ("RHEMON_REPORT_ENCRYPTION_KEY", ""),
+        ]);
+
+        assert!(matches!(
+            result,
+            Err(ConfigError::RequiredOutsideLocalDevelopment(
+                "RHEMON_REPORT_EMAIL or RHEMON_REPORT_URL"
+            ))
+        ));
+        assert!(
+            config_from(&[
+                DATABASE_URL,
+                ("RHEMON_REPORT_EMAIL", ""),
+                ("RHEMON_REPORT_ENCRYPTION_KEY", ""),
+            ])
+            .unwrap()
+            .reports
+            .encryption_key
+            .is_none()
+        );
+    }
+
+    #[test]
+    fn rejects_invalid_report_settings() {
+        let cases = [
+            ("RHEMON_REPORT_EMAIL", "not an address"),
+            ("RHEMON_REPORT_URL", "ftp://rhemon.example/report"),
+            ("RHEMON_REPORT_URL", "rhemon.example/report"),
+            (
+                "RHEMON_REPORT_URL",
+                "https://user:secret@rhemon.example/report",
+            ),
+            ("RHEMON_REPORT_URL", "https://:secret@rhemon.example/report"),
+            ("RHEMON_REPORT_URL", "https://rhemon.example/report#form"),
+            ("RHEMON_REPORT_ENCRYPTION_KEY", "00ff"),
+            ("RHEMON_REPORT_ENCRYPTION_KEY", &"zz".repeat(32)),
+        ];
+
+        for (name, value) in cases {
+            let result = config_from(&[DATABASE_URL, (name, value)]);
+
+            assert_eq!(invalid_variable_name(result), name, "{value}");
+        }
+    }
+
+    #[test]
+    fn allows_an_http_report_url_only_for_local_development() {
+        let variables = |app_url: &'static str| {
+            config_from(&[
+                DATABASE_URL,
+                ("RHEMON_PUBLIC_APP_URL", app_url),
+                REPORT_ENCRYPTION_KEY,
+                ("RHEMON_REPORT_URL", "http://localhost:3000/report"),
+            ])
+        };
+
+        assert!(variables("http://localhost:3000").is_ok());
+        assert_eq!(
+            invalid_variable_name(variables("https://rhemon.example")),
+            "RHEMON_REPORT_URL"
+        );
+    }
+
+    #[test]
+    fn keeps_secrets_out_of_debug_output() {
+        let config = config_from(&[DATABASE_URL, REPORT_ENCRYPTION_KEY]).unwrap();
+
+        assert!(!format!("{:?}", config.reports).contains("1011121314"));
     }
 }

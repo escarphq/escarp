@@ -206,6 +206,10 @@ async fn run(config: Config) -> Result<(), StartupError> {
 
     let draft_cleanup = tokio::spawn(drafts::run_draft_cleanup(db.clone()));
 
+    if config.reports.encryption_key.is_none() {
+        tracing::warn!("the report form is disabled; RHEMON_REPORT_ENCRYPTION_KEY is not set");
+    }
+
     let search = Arc::new(SearchState::new(&config.search).map_err(StartupError::Search)?);
     if !search.is_configured() {
         tracing::warn!("search is disabled; no search provider is configured");
@@ -231,7 +235,8 @@ async fn run(config: Config) -> Result<(), StartupError> {
     )))
     .with_drafts(&config.drafts)
     .with_media(media_state)
-    .with_search(search);
+    .with_search(search)
+    .with_reports(&config.reports);
     let router = app::build_router(state);
     server::serve(listener, router, shutdown_signal()).await;
 

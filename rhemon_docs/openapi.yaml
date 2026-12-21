@@ -3590,6 +3590,307 @@ paths:
           $ref: "#/components/responses/ChangeForbidden"
         "404":
           $ref: "#/components/responses/NotFound"
+  /api/v1/reports/contact:
+    get:
+      operationId: showReportContact
+      summary: Show how to report content
+      description: >
+        Public. Returns the contact options of the instance. `form` is true
+        when the instance accepts reports through `POST /api/v1/reports`.
+        Cached for five minutes.
+      tags: [reports]
+      responses:
+        "200":
+          description: The contact options.
+          headers:
+            Cache-Control:
+              schema:
+                type: string
+                example: public, max-age=300
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ReportContact"
+  /api/v1/reports:
+    post:
+      operationId: submitReport
+      summary: Report content
+      description: >
+        Public; no session is needed. The request must carry no `Origin`
+        header or one that matches the origin of the instance, and the content
+        type must be `application/json`. The target address, description and
+        contact address are stored encrypted in a case file. No email is sent;
+        the response contains the case reference. Limited to 5 reports per
+        client address and hour (IPv6 clients are grouped by their /64
+        network) and to 100 per hour per instance. Responses are sent with
+        `Cache-Control: no-store`.
+      tags: [reports]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/SubmitReportRequest"
+      responses:
+        "201":
+          description: The report is recorded.
+          headers:
+            Cache-Control:
+              $ref: "#/components/headers/NoStore"
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [case_reference]
+                properties:
+                  case_reference:
+                    $ref: "#/components/schemas/CaseReference"
+        "400":
+          description: >
+            Malformed body (`invalid_request_body`) or an invalid field
+            (`invalid_report`; `details.field` is `category`, `target_url`,
+            `description` or `contact_email`).
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+        "403":
+          description: "The origin is not allowed. Code: `origin_not_allowed`."
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+        "415":
+          description: "The content type is not JSON. Code: `unsupported_media_type`."
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+        "429":
+          $ref: "#/components/responses/RateLimited"
+        "503":
+          description: >
+            The instance has no encryption key for case files
+            (`reports_unavailable`).
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+    get:
+      operationId: listReportCases
+      summary: List report cases
+      description: >
+        Requires `reports.manage`. Lists case metadata, newest first, without
+        any case file data. Responses are sent with `Cache-Control: no-store`.
+      tags: [reports]
+      security:
+        - sessionCookie: []
+      parameters:
+        - name: status
+          in: query
+          schema:
+            $ref: "#/components/schemas/ReportCaseStatus"
+        - name: cursor
+          in: query
+          description: The `next_cursor` of the previous page.
+          schema:
+            type: string
+            format: uuid
+        - name: limit
+          in: query
+          schema:
+            type: integer
+            minimum: 1
+            maximum: 100
+            default: 50
+      responses:
+        "200":
+          description: One page of cases.
+          headers:
+            Cache-Control:
+              $ref: "#/components/headers/NoStore"
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [cases, next_cursor]
+                properties:
+                  cases:
+                    type: array
+                    items:
+                      $ref: "#/components/schemas/ReportCase"
+                  next_cursor:
+                    type: [string, "null"]
+                    format: uuid
+        "400":
+          description: "Invalid query. Code: `invalid_query`."
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+        "401":
+          $ref: "#/components/responses/Unauthenticated"
+        "403":
+          $ref: "#/components/responses/ChangeForbidden"
+  /api/v1/reports/{case_reference}:
+    get:
+      operationId: showReportCase
+      summary: Show a report case
+      description: >
+        Requires `reports.manage`. Returns the metadata, the decrypted case
+        file (`null` once deleted) and all events with their decrypted notes.
+        Every view is recorded in the audit log as `report.case_viewed`.
+      tags: [reports]
+      security:
+        - sessionCookie: []
+      parameters:
+        - $ref: "#/components/parameters/CaseReference"
+      responses:
+        "200":
+          description: The case.
+          headers:
+            Cache-Control:
+              $ref: "#/components/headers/NoStore"
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [case, case_file, events]
+                properties:
+                  case:
+                    $ref: "#/components/schemas/ReportCase"
+                  case_file:
+                    oneOf:
+                      - $ref: "#/components/schemas/ReportCaseFile"
+                      - type: "null"
+                  events:
+                    type: array
+                    items:
+                      $ref: "#/components/schemas/ReportCaseEvent"
+        "401":
+          $ref: "#/components/responses/Unauthenticated"
+        "403":
+          $ref: "#/components/responses/ChangeForbidden"
+        "404":
+          $ref: "#/components/responses/NotFound"
+        "503":
+          description: >
+            The instance has no encryption key (`reports_unavailable`).
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+  /api/v1/reports/{case_reference}/events:
+    post:
+      operationId: addReportCaseEvent
+      summary: Add an event to a report case
+      description: >
+        Requires `reports.manage`. The case, its event and the audit entry
+        `report.updated` change in one transaction while the case is locked.
+        States: `received`, `acknowledged`, `in_review`, `decided`, `closed`.
+        `acknowledged` (from `received`), `assessment` (from `acknowledged` or
+        `in_review`, moves to `in_review`), `decided` (from `in_review`),
+        `closed` (from `decided`) and `reopened` (from `closed`, moves to
+        `in_review` and clears the decision) change the state;
+        `reporter_informed` and `authors_informed` are allowed in `decided`;
+        `urgency_set` and `assigned` in every state except `closed`; `note`
+        in every state, but not after the case file was deleted. Anything else
+        is `invalid_case_transition`. `urgency` is accepted with `urgency_set`
+        and `assessment`, `decision` is required with `decided`, `assigned_to`
+        (a username) is required with `assigned` and must belong to a verified
+        account that holds `reports.manage`, and `affected` (identifiers only,
+        replacing the previous set) is accepted with `assessment` and
+        `decided`.
+      tags: [reports]
+      security:
+        - sessionCookie: []
+          csrfToken: []
+      parameters:
+        - $ref: "#/components/parameters/CaseReference"
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/ReportCaseEventRequest"
+      responses:
+        "201":
+          description: The event is recorded.
+          headers:
+            Cache-Control:
+              $ref: "#/components/headers/NoStore"
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [case, event]
+                properties:
+                  case:
+                    $ref: "#/components/schemas/ReportCase"
+                  event:
+                    $ref: "#/components/schemas/ReportCaseEvent"
+        "400":
+          description: >
+            Malformed body (`invalid_request_body`), an invalid field
+            (`invalid_case_event`; `details.field` names it) or an invalid
+            assignee (`invalid_assignee`).
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+        "401":
+          $ref: "#/components/responses/Unauthenticated"
+        "403":
+          $ref: "#/components/responses/ChangeForbidden"
+        "404":
+          $ref: "#/components/responses/NotFound"
+        "409":
+          description: >
+            The event is not allowed in the current state
+            (`invalid_case_transition`) or the case file was deleted
+            (`case_file_deleted`).
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+        "415":
+          description: "The content type is not JSON. Code: `unsupported_media_type`."
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+        "503":
+          description: >
+            A note needs the encryption key (`reports_unavailable`).
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+  /api/v1/reports/{case_reference}/case-file:
+    delete:
+      operationId: deleteReportCaseFile
+      summary: Delete the case file of a report case
+      description: >
+        Requires `reports.manage`. Irreversibly deletes the encrypted target
+        address, description, contact address and all notes of the case; no
+        ciphertext remains. The metadata and the events stay. Records the
+        event `case_file_deleted` and the audit entry
+        `report.case_file_deleted`. Repeating the request changes nothing.
+      tags: [reports]
+      security:
+        - sessionCookie: []
+          csrfToken: []
+      parameters:
+        - $ref: "#/components/parameters/CaseReference"
+      responses:
+        "204":
+          description: The case file is deleted.
+        "401":
+          $ref: "#/components/responses/Unauthenticated"
+        "403":
+          $ref: "#/components/responses/ChangeForbidden"
+        "404":
+          $ref: "#/components/responses/NotFound"
 components:
   /api/v1/account/media:
     get:
@@ -3681,6 +3982,12 @@ components:
         "401":
           $ref: "#/components/responses/Unauthenticated"
   parameters:
+    CaseReference:
+      name: case_reference
+      in: path
+      required: true
+      schema:
+        $ref: "#/components/schemas/CaseReference"
     RoleId:
       name: role_id
       in: path
@@ -3973,12 +4280,240 @@ components:
             lifetime of the session.
         current:
           type: boolean
+    CaseReference:
+      type: string
+      pattern: "^[0-9]{4}-[0-9]{6,9}$"
+      example: "2026-000042"
+      description: Year of receipt and a running number per year.
+    ReportCaseStatus:
+      type: string
+      enum: [received, acknowledged, in_review, decided, closed]
+    SubmitReportRequest:
+      type: object
+      required: [category, target_url, description, contact_email]
+      additionalProperties: false
+      properties:
+        category:
+          type: string
+          enum: [copyright, privacy, personality_rights, other]
+        target_url:
+          type: string
+          format: uri
+          maxLength: 2000
+          description: An http or https address without credentials.
+        description:
+          type: string
+          minLength: 1
+          maxLength: 5000
+          description: >
+            Plain text with at most 100 lines; control and bidirectional
+            override characters are rejected.
+        contact_email:
+          type: string
+          format: email
+    ReportContact:
+      type: object
+      required: [email, url, form]
+      properties:
+        email:
+          type: [string, "null"]
+          format: email
+        url:
+          type: [string, "null"]
+          format: uri
+        form:
+          type: boolean
+    ReportAffected:
+      type: object
+      additionalProperties: false
+      description: Identifiers only, at most 100 per list.
+      properties:
+        articles:
+          type: array
+          items:
+            type: string
+            format: uuid
+        revisions:
+          type: array
+          items:
+            type: string
+            format: uuid
+        media:
+          type: array
+          items:
+            type: string
+            format: uuid
+    ReportCase:
+      type: object
+      required:
+        - id
+        - case_reference
+        - category
+        - status
+        - urgency
+        - decision
+        - affected
+        - assigned_to
+        - assigned_username
+        - received_at
+        - acknowledged_at
+        - assessed_at
+        - decided_at
+        - closed_at
+        - case_file_deleted_at
+      properties:
+        id:
+          type: string
+          format: uuid
+        case_reference:
+          $ref: "#/components/schemas/CaseReference"
+        category:
+          type: string
+          enum: [copyright, privacy, personality_rights, other]
+        status:
+          $ref: "#/components/schemas/ReportCaseStatus"
+        urgency:
+          type: [string, "null"]
+          enum: [normal, urgent, null]
+        decision:
+          type: [string, "null"]
+          enum:
+            - no_action
+            - edited
+            - media_removed
+            - text_redacted
+            - rejected_unfounded
+            - other
+            - null
+        affected:
+          $ref: "#/components/schemas/ReportAffected"
+        assigned_to:
+          type: [string, "null"]
+          format: uuid
+        assigned_username:
+          type: [string, "null"]
+        received_at:
+          type: string
+          format: date-time
+        acknowledged_at:
+          type: [string, "null"]
+          format: date-time
+        assessed_at:
+          type: [string, "null"]
+          format: date-time
+        decided_at:
+          type: [string, "null"]
+          format: date-time
+        closed_at:
+          type: [string, "null"]
+          format: date-time
+        case_file_deleted_at:
+          type: [string, "null"]
+          format: date-time
+    ReportCaseFile:
+      type: object
+      required: [target_url, description, contact_email]
+      properties:
+        target_url:
+          type: string
+        description:
+          type: string
+        contact_email:
+          type: string
+    ReportCaseEvent:
+      type: object
+      required: [id, kind, actor_id, status_after, has_note, note, created_at]
+      properties:
+        id:
+          type: string
+          format: uuid
+        kind:
+          type: string
+          enum:
+            - received
+            - acknowledged
+            - assessment
+            - urgency_set
+            - assigned
+            - decided
+            - reporter_informed
+            - authors_informed
+            - note
+            - closed
+            - reopened
+            - case_file_deleted
+        actor_id:
+          type: [string, "null"]
+          format: uuid
+        actor_username:
+          type: [string, "null"]
+        status_after:
+          $ref: "#/components/schemas/ReportCaseStatus"
+        urgency:
+          type: [string, "null"]
+        decision:
+          type: [string, "null"]
+        assigned_to:
+          type: [string, "null"]
+          format: uuid
+        has_note:
+          type: boolean
+        note:
+          type: [string, "null"]
+          description: Null when the event has no note or the case file was deleted.
+        created_at:
+          type: string
+          format: date-time
+    ReportCaseEventRequest:
+      type: object
+      required: [kind]
+      additionalProperties: false
+      properties:
+        kind:
+          type: string
+          enum:
+            - acknowledged
+            - assessment
+            - urgency_set
+            - assigned
+            - decided
+            - reporter_informed
+            - authors_informed
+            - note
+            - closed
+            - reopened
+        note:
+          type: string
+          minLength: 1
+          maxLength: 5000
+        urgency:
+          type: string
+          enum: [normal, urgent]
+        decision:
+          type: string
+          enum:
+            - no_action
+            - edited
+            - media_removed
+            - text_redacted
+            - rejected_unfounded
+            - other
+        assigned_to:
+          type: string
+          description: Username of the handler.
+        affected:
+          $ref: "#/components/schemas/ReportAffected"
     CsrfToken:
       type: string
       pattern: "^[0-9a-f]{64}$"
     PermissionKey:
       type: string
-      enum: [audit_log.read, media.remove, roles.assign, roles.manage]
+      enum:
+        - audit_log.read
+        - media.remove
+        - reports.manage
+        - roles.assign
+        - roles.manage
     PermissionKeys:
       type: array
       uniqueItems: true

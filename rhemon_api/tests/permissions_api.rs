@@ -33,9 +33,10 @@ use uuid::Uuid;
 const CLIENT: &str = "198.51.100.7";
 const PASSWORD: &str = "correct horse battery staple";
 const UNLIMITED_REQUESTS: u32 = 1_000;
-const ALL_PERMISSIONS: [&str; 4] = [
+const ALL_PERMISSIONS: [&str; 5] = [
     "audit_log.read",
     "media.remove",
+    "reports.manage",
     "roles.assign",
     "roles.manage",
 ];
@@ -925,7 +926,12 @@ async fn guards_administrators_with_permissions_from_several_roles(pool: PgPool)
         .create_role(
             &admin,
             "Auditing",
-            &["audit_log.read", "media.remove", "roles.assign"],
+            &[
+                "audit_log.read",
+                "media.remove",
+                "reports.manage",
+                "roles.assign",
+            ],
         )
         .await;
     let second = app.create_role(&admin, "Managing", &["roles.manage"]).await;

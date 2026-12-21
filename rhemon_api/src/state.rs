@@ -5,16 +5,18 @@ use std::sync::Arc;
 use sqlx::PgPool;
 
 use crate::{
-    accounts::{AuthState, SessionSettings},
+    accounts::{AllowedOrigin, AuthState, SessionSettings},
     articles::{ArticleState, SearchState},
     client_ip::TrustedProxies,
     config::{
-        ArticleConfig, DraftConfig, EmailVerificationConfig, RegistrationConfig, SessionConfig,
+        ArticleConfig, DraftConfig, EmailVerificationConfig, RegistrationConfig, ReportConfig,
+        SessionConfig,
     },
     document_reads::DocumentReads,
     drafts::DraftState,
     mail::Mailer,
     media::MediaState,
+    reports::ReportState,
     request_bodies::RequestBodies,
 };
 
@@ -30,6 +32,7 @@ pub struct AppState {
     pub(crate) trusted_proxies: Arc<TrustedProxies>,
     pub(crate) media: Option<Arc<MediaState>>,
     pub(crate) search: Arc<SearchState>,
+    pub(crate) reports: Arc<ReportState>,
 }
 
 impl AppState {
@@ -59,6 +62,10 @@ impl AppState {
             trusted_proxies: Arc::new(trusted_proxies),
             media: None,
             search: Arc::new(SearchState::default()),
+            reports: Arc::new(ReportState::new(
+                &ReportConfig::default(),
+                AllowedOrigin::of_url(&email_verification.public_app_url),
+            )),
         }
     }
 
@@ -74,6 +81,11 @@ impl AppState {
 
     pub fn with_media(mut self, media: Arc<MediaState>) -> Self {
         self.media = Some(media);
+        self
+    }
+
+    pub fn with_reports(mut self, reports: &ReportConfig) -> Self {
+        self.reports = Arc::new(ReportState::new(reports, self.reports.origin()));
         self
     }
 

@@ -10,7 +10,8 @@ mod password_reset;
 mod registration;
 mod repository;
 
-pub(crate) use handlers::{AuthState, routes};
+pub(crate) use handlers::{AuthState, record_client_request, routes};
+pub(crate) use origin::AllowedOrigin;
 pub use password::{Password, PasswordError, PasswordHasher, PasswordHashingError};
 pub use password_reset::{
     PasswordResetCleanup, PasswordResetEmailDeliveries, PasswordResetEmailSettings,

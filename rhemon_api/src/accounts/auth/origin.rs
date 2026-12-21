@@ -4,6 +4,7 @@ use axum::http::{HeaderMap, HeaderName, Uri, header::ORIGIN};
 
 const SEC_FETCH_SITE: HeaderName = HeaderName::from_static("sec-fetch-site");
 
+#[derive(Clone)]
 pub(crate) struct AllowedOrigin(Option<String>);
 
 impl AllowedOrigin {

@@ -188,7 +188,7 @@ fn record_identity_request(
         })
 }
 
-pub(super) fn record_client_request(
+pub(crate) fn record_client_request(
     limiter: &RateLimiter,
     trusted_proxies: &TrustedProxies,
     peer: SocketAddr,
