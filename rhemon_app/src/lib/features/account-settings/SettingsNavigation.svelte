@@ -64,7 +64,7 @@
 		}
 
 		a[aria-current='page'] {
-			box-shadow: inset var(--border-width-thick) 0 0 var(--color-brand);
+			box-shadow: inset var(--border-width-thick) 0 0 var(--color-brand-text);
 		}
 	}
 </style>

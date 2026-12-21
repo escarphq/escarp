@@ -90,7 +90,7 @@
 	}
 
 	a.active {
-		border-inline-start-color: var(--color-brand);
+		border-inline-start-color: var(--color-brand-text);
 		color: var(--color-text);
 		font-weight: var(--font-weight-medium);
 	}

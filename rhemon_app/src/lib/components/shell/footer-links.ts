@@ -21,7 +21,10 @@ export function listFooterGroups(): FooterGroup[] {
 	return [
 		{
 			title: m.footer_rhemon,
-			links: [helpLink(m.footer_about, { kind: 'article', slug: 'what-is-rhemon' })]
+			links: [
+				helpLink(m.footer_about, { kind: 'article', slug: 'what-is-rhemon' }),
+				helpLink(m.footer_mission, { kind: 'article', slug: 'our-mission' })
+			]
 		},
 		{
 			title: m.footer_resources,
@@ -34,8 +37,11 @@ export function listFooterGroups(): FooterGroup[] {
 		{
 			title: m.footer_policies,
 			links: [
+				helpLink(m.footer_community_guidelines, { kind: 'policy', slug: 'community-guidelines' }),
+				helpLink(m.footer_editorial_standards, { kind: 'policy', slug: 'editorial-philosophy' }),
 				helpLink(m.footer_inclusion, { kind: 'policy', slug: 'what-belongs-on-rhemon' }),
 				helpLink(m.footer_licensing, { kind: 'policy', slug: 'content-licensing' }),
+				helpLink(m.footer_moderation, { kind: 'policy', slug: 'moderation' }),
 				{ label: m.footer_report, external: false, href: resolve('/report') }
 			]
 		}

@@ -296,15 +296,21 @@ describe('footer', () => {
 				.getByRole('link')
 				.elements()
 				.map((link) => link.getAttribute('href'));
-		expect(listLinks('Rhemon')).toEqual(['/help/article/what-is-rhemon']);
+		expect(listLinks('Rhemon')).toEqual([
+			'/help/article/what-is-rhemon',
+			'/help/article/our-mission'
+		]);
 		expect(listLinks('Resources')).toEqual([
 			'/help',
 			'/help/article/run-your-own-instance',
 			REPOSITORY_URL
 		]);
 		expect(listLinks('Policies')).toEqual([
+			'/help/policies/community-guidelines',
+			'/help/policies/editorial-philosophy',
 			'/help/policies/what-belongs-on-rhemon',
 			'/help/policies/content-licensing',
+			'/help/policies/moderation',
 			'/report'
 		]);
 		expect(navigation.getByRole('list').elements()).toHaveLength(3);
