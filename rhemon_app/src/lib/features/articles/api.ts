@@ -41,6 +41,8 @@ export interface RevisionInfo {
 	createdAt: string;
 	restoredFrom?: RestoredRevision;
 	licence?: Licence;
+	redactedAt?: string;
+	summaryRedacted?: boolean;
 }
 
 export interface TranslationSource {
@@ -50,6 +52,7 @@ export interface TranslationSource {
 	slug: string;
 	title: string;
 	createdAt: string;
+	addressRemoved?: boolean;
 }
 
 export interface PublishedArticle {
@@ -61,6 +64,7 @@ export interface PublishedArticle {
 	document: ArticleDocument;
 	translationSource: TranslationSource | null;
 	textKind?: TextKind;
+	titleRedacted?: boolean;
 }
 
 export interface ArticleHeading {
@@ -73,6 +77,7 @@ export interface RevisionPage extends ArticleHeading {
 	headRevisionId: string;
 	revisions: RevisionInfo[];
 	nextCursor: string | null;
+	titleRedacted?: boolean;
 }
 
 export interface AddressChange {
@@ -83,12 +88,16 @@ export interface AddressChange {
 	previousSlug: string | null;
 	slug: string | null;
 	reason: string | null;
+	reasonRedacted?: boolean;
+	previousAddressRemoved?: boolean;
+	addressRemoved?: boolean;
 	changedBy: RevisionAuthor | null;
 	createdAt: string;
 }
 
 export interface ArticleVersion extends ArticleHeading {
 	articleId: string;
+	addressRemoved?: boolean;
 }
 
 export interface VersionChange {
@@ -129,6 +138,7 @@ export interface ArticleListEntry {
 	updatedAt: string;
 	revision: RevisionInfo;
 	textKind?: TextKind;
+	titleRedacted?: boolean;
 }
 
 export interface ArticleListPage {
@@ -336,6 +346,7 @@ function readRevision(value: unknown): RevisionInfo | null {
 	if (parentId === null && value.parent_id !== null) return null;
 	if (restoredFrom === undefined) return null;
 	const licence = readLicence(value.licence) ?? undefined;
+	const redactedAt = readString(value.redacted_at) ?? undefined;
 	return {
 		id,
 		parentId,
@@ -343,7 +354,9 @@ function readRevision(value: unknown): RevisionInfo | null {
 		summary,
 		createdAt,
 		restoredFrom: restoredFrom ?? undefined,
-		licence
+		licence,
+		redactedAt,
+		summaryRedacted: value.summary_redacted === true ? true : undefined
 	};
 }
 
@@ -385,19 +398,20 @@ export function readArticle(body: unknown): PublishedArticle | null {
 		revision,
 		document,
 		translationSource,
-		textKind: readTextKind(body.text_kind)
+		textKind: readTextKind(body.text_kind),
+		titleRedacted: body.title_redacted === true ? true : undefined
 	};
 }
 
 function readTranslationSource(value: unknown): TranslationSource | null | undefined {
 	if (value === null || value === undefined) return null;
 	if (!isRecord(value)) return undefined;
-	const article = readArticleVersion(value);
+	const article = readHistoryArticleVersion(value);
 	const revisionId = readString(value.revision_id);
 	const createdAt = readString(value.created_at);
 	if (article === null || revisionId === null || createdAt === null) return undefined;
-	const { articleId, language, slug, title } = article;
-	return { articleId, revisionId, language, slug, title, createdAt };
+	const { articleId, language, slug, title, addressRemoved } = article;
+	return { articleId, revisionId, language, slug, title, createdAt, addressRemoved };
 }
 
 export function readArticleVersion(value: unknown): ArticleVersion | null {
@@ -407,6 +421,21 @@ export function readArticleVersion(value: unknown): ArticleVersion | null {
 	const title = readString(value.title);
 	if (articleId === null || slug === null || title === null) return null;
 	return { articleId, language: readContentLanguage(value.language), slug, title };
+}
+
+function readHistoryArticleVersion(value: unknown): ArticleVersion | null {
+	if (!isRecord(value)) return null;
+	if (value.slug !== null) return readArticleVersion(value);
+	const articleId = readString(value.article_id);
+	const title = readString(value.title);
+	if (articleId === null || title === null) return null;
+	return {
+		articleId,
+		language: readContentLanguage(value.language),
+		slug: '',
+		title,
+		addressRemoved: true
+	};
 }
 
 export function readEntries<T>(value: unknown, read: (entry: unknown) => T | null): T[] | null {
@@ -430,7 +459,8 @@ function readRevisionPage(body: unknown): RevisionPage | null {
 	if (headRevisionId === null || slug === null || title === null) return null;
 	if (revisions === null || nextCursor === undefined) return null;
 	const language = readContentLanguage(body.language);
-	return { headRevisionId, slug, language, title, revisions, nextCursor };
+	const titleRedacted = body.title_redacted === true ? true : undefined;
+	return { headRevisionId, slug, language, title, revisions, nextCursor, titleRedacted };
 }
 
 function readAddressChange(value: unknown): AddressChange | null {
@@ -438,26 +468,35 @@ function readAddressChange(value: unknown): AddressChange | null {
 	const id = readString(value.id);
 	const createdAt = readString(value.created_at);
 	if (id === null || createdAt === null) return null;
+	const previousSlug = readSlug(value.previous_slug);
+	const slug = readSlug(value.slug);
 	return {
 		id,
 		kind: ADDRESS_CHANGE_KIND,
 		previousLanguage: readContentLanguage(value.previous_language),
 		language: readContentLanguage(value.language),
-		previousSlug: readSlug(value.previous_slug),
-		slug: readSlug(value.slug),
+		previousSlug,
+		slug,
+		previousAddressRemoved: isRemovedAddress(value.previous_slug, value.previous_address_id),
+		addressRemoved: isRemovedAddress(value.slug, value.address_id),
 		reason: readString(value.reason),
+		reasonRedacted: value.reason_redacted === true ? true : undefined,
 		changedBy: readAuthor(value.changed_by),
 		createdAt
 	};
+}
+
+function isRemovedAddress(slug: unknown, addressId: unknown): true | undefined {
+	return slug === null && typeof addressId === 'string' ? true : undefined;
 }
 
 function readVersionChange(value: unknown): VersionChange | null {
 	if (!isRecord(value) || typeof value.kind !== 'string') return null;
 	const id = readString(value.id);
 	const createdAt = readString(value.created_at);
-	const article = readArticleVersion(value.article);
+	const article = readHistoryArticleVersion(value.article);
 	const linkedArticle =
-		value.linked_article === null ? null : readArticleVersion(value.linked_article);
+		value.linked_article === null ? null : readHistoryArticleVersion(value.linked_article);
 	if (id === null || createdAt === null || article === null) return null;
 	if (linkedArticle === null && (value.kind !== 'unlinked' || value.linked_article !== null)) {
 		return null;
@@ -530,7 +569,8 @@ function readArticleListEntry(value: unknown): ArticleListEntry | null {
 		createdAt,
 		updatedAt,
 		revision,
-		textKind: readTextKind(value.text_kind)
+		textKind: readTextKind(value.text_kind),
+		titleRedacted: value.title_redacted === true ? true : undefined
 	};
 }
 

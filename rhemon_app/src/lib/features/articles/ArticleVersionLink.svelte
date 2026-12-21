@@ -6,6 +6,7 @@
 	import { m } from '#lib/paraglide/messages.js';
 	import { resolveArticlePath } from './address.ts';
 	import type { ArticleVersion } from './api.ts';
+	import { displayArticleTitle, isTitleMissing } from './title.ts';
 
 	interface Props {
 		version: ArticleVersion;
@@ -14,17 +15,29 @@
 	let { version }: Props = $props();
 </script>
 
-<a href={resolveArticlePath(version)}>
+{#snippet label()}
 	<InlineMessage
 		message={(title: string) =>
 			m.language_history_version({ title, language: formatLanguageName(version.language) })}
 	>
-		<bdi lang={version.language} dir={getContentDirection(version.language)}>{version.title}</bdi>
+		<bdi
+			lang={isTitleMissing(version.title) ? undefined : version.language}
+			dir={isTitleMissing(version.title) ? undefined : getContentDirection(version.language)}
+		>
+			{displayArticleTitle(version.title)}
+		</bdi>
 	</InlineMessage>
-</a>
+{/snippet}
+
+{#if version.addressRemoved}
+	<span>{@render label()}</span>
+{:else}
+	<a href={resolveArticlePath(version)}>{@render label()}</a>
+{/if}
 
 <style>
-	a {
+	a,
+	span {
 		overflow-wrap: anywhere;
 	}
 </style>

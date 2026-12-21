@@ -14,6 +14,7 @@
 	import LanguageVersionRow from './LanguageVersionRow.svelte';
 	import type { LinkCandidate } from './link-candidates.ts';
 	import LinkArticleForm from './LinkArticleForm.svelte';
+	import { displayArticleTitle } from './title.ts';
 	import { describeTranslationFailure } from './translation-failures.ts';
 	import { linkArticleVersion, unlinkArticleVersion } from './translation-group.ts';
 	import { loadArticleTranslations, type ArticleTranslations } from './translations.ts';
@@ -72,7 +73,7 @@
 
 	async function linkCandidate(candidate: LinkCandidate): Promise<boolean> {
 		const linked = await write(
-			m.language_versions_linked({ article: candidate.title }),
+			m.language_versions_linked({ article: displayArticleTitle(candidate.title) }),
 			async (csrfToken) => {
 				const result = await linkArticleVersion(csrfToken, articleKey, candidate.id);
 				if (result.ok) current = result.translations;
@@ -87,7 +88,7 @@
 		const { groupId } = current;
 		if (groupId === null) return false;
 		const removed = await write(
-			m.language_versions_unlinked({ article: version.title }),
+			m.language_versions_unlinked({ article: displayArticleTitle(version.title) }),
 			async (csrfToken) => {
 				const result = await unlinkArticleVersion(csrfToken, version.articleId, groupId);
 				if (!result.ok) return result;

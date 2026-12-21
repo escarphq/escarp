@@ -7,6 +7,7 @@
 	import AddressHistory from '#lib/features/articles/AddressHistory.svelte';
 	import CurrentAddressLine from '#lib/features/articles/CurrentAddressLine.svelte';
 	import HistoryPage from '#lib/features/articles/HistoryPage.svelte';
+	import { displayArticleTitle } from '#lib/features/articles/title.ts';
 	import { m } from '#lib/paraglide/messages.js';
 	import type { PageProps } from './$types';
 
@@ -15,7 +16,7 @@
 
 <HistoryPage
 	article={data.article}
-	pageTitle={m.language_history_title({ title: data.article.title })}
+	pageTitle={m.language_history_title({ title: displayArticleTitle(data.article.title) })}
 	canonicalPath={resolveLanguageHistoryPath(data.article)}
 	heading={m.language_history()}
 	explanation={m.language_history_explanation()}

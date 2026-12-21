@@ -2,6 +2,7 @@
 
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import type { ApiFailure } from '#lib/api/client.ts';
+import { m } from '#lib/paraglide/messages.js';
 import { describeRestoreFailure, restoreRevision } from './restore.ts';
 
 const ARTICLE_ID = '0193f1a0-0000-7000-8000-000000000001';
@@ -50,6 +51,18 @@ function stubRestoreEndpoint(restoreResponse: Response) {
 afterEach(() => vi.unstubAllGlobals());
 
 describe('describeRestoreFailure', () => {
+	it.each(['redacted_content', 'invalid_redaction_marker', 'redacted_title'])(
+		'blocks %s',
+		(code) => {
+			const failure = describeRestoreFailure(createError(CONFLICT_STATUS, code));
+
+			expect(failure.kind).toBe('blocked');
+			expect(failure.message).toBe(
+				code === 'redacted_title' ? m.redaction_failed_title() : m.redaction_failed_content()
+			);
+		}
+	);
+
 	it('marks a newer head revision as outdated', () => {
 		const failure = describeRestoreFailure(
 			createError(CONFLICT_STATUS, 'revision_conflict', {

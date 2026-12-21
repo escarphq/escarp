@@ -7,6 +7,7 @@
 	import { resolveHistoryPath, resolveRevisionPath } from './address.ts';
 	import type { TranslationSource } from './api.ts';
 	import { formatRevisionDate } from './format.ts';
+	import { displayArticleTitle, isTitleMissing } from './title.ts';
 
 	interface Props {
 		source: TranslationSource;
@@ -17,25 +18,38 @@
 
 <p>
 	<InlineMessage message={(link: string) => m.article_origin({ source: link })}>
-		<a href={resolveRevisionPath(source, source.revisionId)}>
-			<InlineMessage
-				message={(title: string, date: string) =>
-					m.article_origin_source({
-						title,
-						language: formatLanguageName(source.language),
-						date
-					})}
-			>
-				<bdi lang={source.language} dir={getContentDirection(source.language)}>{source.title}</bdi>
-				{#snippet second()}<time datetime={source.createdAt}>
-						{formatRevisionDate(source.createdAt)}
-					</time>{/snippet}
-			</InlineMessage>
-		</a>
+		{#if source.addressRemoved}
+			{@render sourceLabel()}
+		{:else}
+			<a href={resolveRevisionPath(source, source.revisionId)}>{@render sourceLabel()}</a>
+		{/if}
 	</InlineMessage>
-	<span aria-hidden="true">·</span>
-	<a href={resolveHistoryPath(source)}>{m.article_origin_contributors()}</a>
+	{#if !source.addressRemoved}
+		<span aria-hidden="true">·</span>
+		<a href={resolveHistoryPath(source)}>{m.article_origin_contributors()}</a>
+	{/if}
 </p>
+
+{#snippet sourceLabel()}
+	<InlineMessage
+		message={(title: string, date: string) =>
+			m.article_origin_source({
+				title,
+				language: formatLanguageName(source.language),
+				date
+			})}
+	>
+		<bdi
+			lang={isTitleMissing(source.title) ? undefined : source.language}
+			dir={isTitleMissing(source.title) ? undefined : getContentDirection(source.language)}
+		>
+			{displayArticleTitle(source.title)}
+		</bdi>
+		{#snippet second()}<time datetime={source.createdAt}>
+				{formatRevisionDate(source.createdAt)}
+			</time>{/snippet}
+	</InlineMessage>
+{/snippet}
 
 <style>
 	p {

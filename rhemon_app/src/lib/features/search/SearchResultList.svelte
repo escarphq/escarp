@@ -6,6 +6,7 @@
 	import { getContentDirection } from '#lib/features/documents/content-language.ts';
 	import InlineMessage from '#lib/i18n/InlineMessage.svelte';
 	import { m } from '#lib/paraglide/messages.js';
+	import { displayArticleTitle, isTitleMissing } from '#lib/features/articles/title.ts';
 	import type { ArticleSearchResult } from './api.ts';
 
 	interface Props {
@@ -19,8 +20,11 @@
 	{#each results as { id, slug, language, title, updatedAt, excerpt, textKind } (id)}
 		{@const direction = getContentDirection(language)}
 		<li>
-			<h3 lang={language} dir={direction}>
-				<a href={resolveArticlePath({ language, slug })}>{title}</a>
+			<h3
+				lang={isTitleMissing(title) ? undefined : language}
+				dir={isTitleMissing(title) ? undefined : direction}
+			>
+				<a href={resolveArticlePath({ language, slug })}>{displayArticleTitle(title)}</a>
 			</h3>
 			<TextKindLabel kind={textKind} />
 			{#if excerpt.length > 0}

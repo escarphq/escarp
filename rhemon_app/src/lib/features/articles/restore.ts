@@ -68,6 +68,11 @@ export function describeRestoreFailure(failure: ApiFailure): RestoreFailure {
 					kind: 'blocked',
 					message: m.revision_restore_error_media({ count: countMedia(failure.details) })
 				};
+			case 'redacted_content':
+			case 'invalid_redaction_marker':
+				return { kind: 'blocked', message: m.redaction_failed_content() };
+			case 'redacted_title':
+				return { kind: 'blocked', message: m.redaction_failed_title() };
 			case 'invalid_summary':
 				return { kind: 'blocked', message: m.revision_restore_error_summary() };
 			case 'unsupported_document':

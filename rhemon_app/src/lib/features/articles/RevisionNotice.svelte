@@ -50,8 +50,13 @@
 				{m.revision_notice_differs()}
 			{/if}
 		</p>
-		{#if revision.summary}
+		{#if revision.summaryRedacted}
+			<p class="summary">{m.revision_summary_removed()}</p>
+		{:else if revision.summary}
 			<p class="summary">{m.revision_notice_summary({ summary: revision.summary })}</p>
+		{/if}
+		{#if revision.redactedAt}
+			<p>{m.revision_redacted()}</p>
 		{/if}
 		{#if revision.restoredFrom}
 			<p>

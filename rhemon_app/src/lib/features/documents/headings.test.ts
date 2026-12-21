@@ -93,8 +93,32 @@ describe('listContents', () => {
 		const contents = listContents(document, buildDocumentTree(document));
 
 		expect(contents).toEqual([
-			{ headingId: 'wrapped-heading', title: 'Wrapped section' },
-			{ headingId: 'heading-1', title: 'Level 1' }
+			{ headingId: 'wrapped-heading', title: 'Wrapped section', removed: false },
+			{ headingId: 'heading-1', title: 'Level 1', removed: false }
+		]);
+	});
+
+	it('marks headings that consist only of a redaction as removed', () => {
+		const document = createDocument({
+			article: { type: 'article', children: ['title', 'only', 'partial', 'blank'] },
+			title: heading('Title'),
+			only: { type: 'section', children: ['only-heading'] },
+			'only-heading': { type: 'heading', content: [{ type: 'redaction' }] },
+			partial: { type: 'section', children: ['partial-heading'] },
+			'partial-heading': {
+				type: 'heading',
+				content: [{ type: 'text', text: 'Kept ' }, { type: 'redaction' }]
+			},
+			blank: { type: 'section', children: ['blank-heading'] },
+			'blank-heading': { type: 'heading', content: [{ type: 'text', text: ' ' }] }
+		});
+
+		const contents = listContents(document, buildDocumentTree(document));
+
+		expect(contents).toEqual([
+			{ headingId: 'only-heading', title: '', removed: true },
+			{ headingId: 'partial-heading', title: 'Kept', removed: false },
+			{ headingId: 'blank-heading', title: '', removed: false }
 		]);
 	});
 });

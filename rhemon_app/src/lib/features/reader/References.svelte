@@ -1,6 +1,10 @@
 <!-- SPDX-License-Identifier: AGPL-3.0-only -->
 <script lang="ts">
-	import { findCitableSource, listUncitedSources } from '#lib/features/documents/citations.ts';
+	import {
+		findCitableSource,
+		isRedactedSource,
+		listUncitedSources
+	} from '#lib/features/documents/citations.ts';
 	import { m } from '#lib/paraglide/messages.js';
 	import type { RenderContext } from './context.ts';
 	import CitationText from './CitationText.svelte';
@@ -17,13 +21,21 @@
 	const uncitedSourceIds = $derived(listUncitedSources(context.document, context.citationNumbers));
 </script>
 
+{#snippet sourceText(sourceId: string)}
+	{#if isRedactedSource(context.document, sourceId)}
+		<span class="removed">{m.reader_source_removed()}</span>
+	{:else}
+		<CitationText item={findCitableSource(context.document, sourceId)?.csl} />
+	{/if}
+{/snippet}
+
 {#if citedSourceIds.length > 0}
 	<section class="source-list" aria-labelledby={referencesId}>
 		<h2 id={referencesId}>{m.reader_references()}</h2>
 		<ol>
 			{#each citedSourceIds as sourceId (sourceId)}
 				<li id="reference-{sourceId}">
-					<CitationText item={findCitableSource(context.document, sourceId)?.csl} />
+					{@render sourceText(sourceId)}
 				</li>
 			{/each}
 		</ol>
@@ -35,13 +47,18 @@
 		<h2 id={furtherReadingId}>{m.reader_further_reading()}</h2>
 		<ul>
 			{#each uncitedSourceIds as sourceId (sourceId)}
-				<li><CitationText item={findCitableSource(context.document, sourceId)?.csl} /></li>
+				<li>{@render sourceText(sourceId)}</li>
 			{/each}
 		</ul>
 	</section>
 {/if}
 
 <style>
+	.removed {
+		color: var(--color-text-muted);
+		font-style: italic;
+	}
+
 	.source-list {
 		display: grid;
 		gap: var(--space-3);

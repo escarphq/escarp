@@ -138,9 +138,16 @@
 			{/if}
 			<div>
 				<dt>{m.revision_restore_selected_summary()}</dt>
-				<dd>{revision.summary || m.revision_no_summary()}</dd>
+				<dd>
+					{revision.summaryRedacted
+						? m.revision_summary_removed()
+						: revision.summary || m.revision_no_summary()}
+				</dd>
 			</div>
 		</dl>
+		{#if revision.redactedAt}
+			<p class="note">{m.revision_restore_redacted()}</p>
+		{/if}
 		{#if failure}
 			<div role="alert">
 				<Notice tone="danger" title={m.revision_restore_failed_title()}>
@@ -210,6 +217,11 @@
 	p {
 		line-height: var(--line-height-normal);
 		overflow-wrap: anywhere;
+	}
+
+	.note {
+		color: var(--color-text-muted);
+		font-size: var(--font-size-sm);
 	}
 
 	.selected {

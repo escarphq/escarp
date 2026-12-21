@@ -7,6 +7,7 @@
 	import { MAX_SEARCH_LENGTH } from '#lib/features/search/api.ts';
 	import { m } from '#lib/paraglide/messages.js';
 	import type { ArticleVersion } from './api.ts';
+	import { displayArticleTitle, isTitleMissing } from './title.ts';
 	import { findLinkCandidates, listLinkCandidates, type LinkCandidate } from './link-candidates.ts';
 
 	interface Props {
@@ -75,17 +76,21 @@
 				<li>
 					<span
 						class="title"
-						lang={candidate.language}
-						dir={getContentDirection(candidate.language)}
+						lang={isTitleMissing(candidate.title) ? undefined : candidate.language}
+						dir={isTitleMissing(candidate.title)
+							? undefined
+							: getContentDirection(candidate.language)}
 					>
-						{candidate.title}
+						{displayArticleTitle(candidate.title)}
 					</span>
 					<span class="language">{formatLanguageName(candidate.language)}</span>
 					<Button
 						class="link"
 						pending={linkingId === candidate.id}
 						aria-disabled={busy ? 'true' : undefined}
-						aria-label={m.language_versions_link_label({ article: candidate.title })}
+						aria-label={m.language_versions_link_label({
+							article: displayArticleTitle(candidate.title)
+						})}
 						onclick={() => void link(candidate)}
 					>
 						{m.language_versions_link()}

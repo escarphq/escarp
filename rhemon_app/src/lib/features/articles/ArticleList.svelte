@@ -8,6 +8,7 @@
 	import type { ArticleListEntry } from './api.ts';
 	import { formatRevisionDate, formatRevisionTimestamp } from './format.ts';
 	import TextKindLabel from './TextKindLabel.svelte';
+	import { displayArticleTitle, isTitleMissing } from './title.ts';
 
 	interface Props {
 		articles: ArticleListEntry[];
@@ -33,8 +34,13 @@
 	{#each articles as article (article.id)}
 		{@const direction = getContentDirection(article.language)}
 		<li>
-			<a class="title" href={resolveArticlePath(article)} lang={article.language} dir={direction}>
-				{article.title}
+			<a
+				class="title"
+				href={resolveArticlePath(article)}
+				lang={isTitleMissing(article.title) ? undefined : article.language}
+				dir={isTitleMissing(article.title) ? undefined : direction}
+			>
+				{displayArticleTitle(article.title)}
 			</a>
 			<TextKindLabel kind={article.textKind} />
 			<p class="meta">
@@ -51,7 +57,9 @@
 					{/snippet}
 				</InlineMessage>
 			</p>
-			{#if article.revision.summary}
+			{#if article.revision.summaryRedacted}
+				<p class="summary">{m.revision_summary_removed()}</p>
+			{:else if article.revision.summary}
 				<p class="summary" lang={article.language} dir={direction}>{article.revision.summary}</p>
 			{/if}
 		</li>

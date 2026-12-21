@@ -508,3 +508,157 @@ describe('language and address changes', () => {
 		expect(await loadLastAddressChange(respondWith(status, body), 'granite')).toBeNull();
 	});
 });
+
+describe('redacted metadata', () => {
+	const document = { schema: 1, root: ARTICLE_ID, nodes: {}, sources: {} };
+	const article = { id: ARTICLE_ID, slug: 'granite', title: 'Granite', revision, document };
+
+	it('reads the redaction markers of an article and its revision', async () => {
+		const redacted = {
+			...article,
+			title: '',
+			title_redacted: true,
+			revision: {
+				...revision,
+				summary: '',
+				summary_redacted: true,
+				redacted_at: '2026-12-19T08:00:00Z'
+			}
+		};
+
+		const load = await loadArticle(respondWith(200, redacted), 'granite');
+
+		expect(load.ok && load.value.titleRedacted).toBe(true);
+		expect(load.ok && load.value.revision).toMatchObject({
+			summary: '',
+			summaryRedacted: true,
+			redactedAt: '2026-12-19T08:00:00Z'
+		});
+	});
+
+	it('treats missing markers as not redacted', async () => {
+		const load = await loadArticle(respondWith(200, article), 'granite');
+
+		expect(load.ok && load.value.titleRedacted).toBeUndefined();
+		expect(load.ok && load.value.revision.summaryRedacted).toBeUndefined();
+		expect(load.ok && load.value.revision.redactedAt).toBeUndefined();
+	});
+
+	it('reads the redaction marker of listed articles and revision pages', async () => {
+		const listed = await loadArticleList(
+			respondWith(200, {
+				articles: [
+					{
+						id: ARTICLE_ID,
+						slug: 'granite',
+						title: '',
+						title_redacted: true,
+						created_at: '2026-12-18T10:00:00Z',
+						updated_at: '2026-12-18T10:00:00Z',
+						revision
+					}
+				],
+				next_cursor: null
+			}),
+			{ cursor: null, limit: 10 }
+		);
+		const page = await loadRevisionPage(
+			respondWith(200, {
+				head_revision_id: REVISION_ID,
+				slug: 'granite',
+				title: '',
+				title_redacted: true,
+				revisions: [{ ...revision, summary_redacted: true, summary: '' }],
+				next_cursor: null
+			}),
+			'granite',
+			null
+		);
+
+		expect(listed.ok && listed.value.articles[0].titleRedacted).toBe(true);
+		expect(page.ok && page.value.titleRedacted).toBe(true);
+		expect(page.ok && page.value.revisions[0].summaryRedacted).toBe(true);
+	});
+
+	it('marks removed addresses and reasons of address changes', async () => {
+		const change = {
+			id: REVISION_ID,
+			previous_language: 'en',
+			previous_slug: null,
+			previous_address_id: SOURCE_ID,
+			language: 'en',
+			slug: 'granit',
+			address_id: ARTICLE_ID,
+			reason: null,
+			reason_redacted: true,
+			changed_by: revision.author,
+			created_at: '2026-12-18T10:00:00Z'
+		};
+
+		const load = await loadAddressChangePage(
+			respondWith(200, { changes: [change], next_cursor: null }),
+			'granite',
+			null
+		);
+
+		expect(load.ok && load.value.changes[0]).toMatchObject({
+			previousSlug: null,
+			previousAddressRemoved: true,
+			slug: 'granit',
+			addressRemoved: undefined,
+			reason: null,
+			reasonRedacted: true
+		});
+	});
+
+	it('keeps a history page readable when a version has no address', async () => {
+		const version = { article_id: SOURCE_ID, language: 'en', slug: 'granite', title: 'Granite' };
+		const changes = [
+			{
+				id: REVISION_ID,
+				kind: 'linked',
+				article: { ...version, slug: null },
+				linked_article: version,
+				changed_by: revision.author,
+				created_at: '2026-12-18T10:00:00Z'
+			},
+			{
+				id: ARTICLE_ID,
+				kind: 'unlinked',
+				article: version,
+				linked_article: null,
+				changed_by: revision.author,
+				created_at: '2026-12-18T10:00:00Z'
+			}
+		];
+
+		const load = await loadAddressChangePage(
+			respondWith(200, { changes, next_cursor: null }),
+			'granite',
+			null
+		);
+
+		expect(load.ok && load.value.changes).toHaveLength(2);
+		expect(load.ok && load.value.changes[0]).toMatchObject({
+			article: { slug: '', addressRemoved: true }
+		});
+	});
+
+	it('keeps an article readable when its translation source has no address', async () => {
+		const source = {
+			article_id: SOURCE_ID,
+			revision_id: REVISION_ID,
+			language: 'de',
+			slug: null,
+			title: 'Granit',
+			created_at: '2026-12-18T10:00:00Z'
+		};
+
+		const load = await loadArticle(
+			respondWith(200, { ...article, translation_source: source }),
+			'granite'
+		);
+
+		expect(load.ok && load.value.translationSource).toMatchObject({ addressRemoved: true });
+	});
+});

@@ -1,6 +1,8 @@
 <!-- SPDX-License-Identifier: AGPL-3.0-only -->
 <script lang="ts">
 	import { listKnownInlines } from '#lib/features/documents/content.ts';
+	import { m } from '#lib/paraglide/messages.js';
+	import { getLocale, getTextDirection } from '#lib/paraglide/runtime.js';
 	import type { KnownMark, SimpleMarkType } from '#lib/features/documents/types.ts';
 	import Citation from './Citation.svelte';
 	import type { RenderContext } from './context.ts';
@@ -41,4 +43,17 @@
 		)}{:else if inline.type === 'citation'}<Citation
 			citation={inline}
 			citationNumbers={context.citationNumbers}
-		/>{/if}{/each}
+		/>{:else if inline.type === 'redaction'}<span
+			class="removed"
+			lang={getLocale()}
+			dir={getTextDirection()}
+		>
+			{m.reader_inline_removed()}
+		</span>{/if}{/each}
+
+<style>
+	.removed {
+		color: var(--color-text-muted);
+		font-style: italic;
+	}
+</style>

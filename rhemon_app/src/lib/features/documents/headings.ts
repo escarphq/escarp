@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 
-import { toPlainText } from './content.ts';
+import { listKnownInlines, toPlainText } from './content.ts';
 import type { DocumentTree } from './tree.ts';
 import type { ArticleDocument, NodeId } from './types.ts';
 
@@ -11,6 +11,7 @@ const LOWEST_HEADING_LEVEL = 6;
 export interface ContentsEntry {
 	headingId: NodeId;
 	title: string;
+	removed: boolean;
 }
 
 function sectionHeadingLevel(sectionDepth: number): HeadingLevel {
@@ -60,7 +61,11 @@ export function listContents(document: ArticleDocument, tree: DocumentTree): Con
 			}
 			const headingId = findSectionHeading(document, tree, childId);
 			if (headingId === undefined) continue;
-			entries.push({ headingId, title: toPlainText(document.nodes[headingId].content) });
+			const content = document.nodes[headingId].content;
+			const title = toPlainText(content);
+			const removed =
+				title === '' && listKnownInlines(content).some((inline) => inline.type === 'redaction');
+			entries.push({ headingId, title, removed });
 		}
 	}
 

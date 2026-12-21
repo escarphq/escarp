@@ -8,7 +8,12 @@ export function findCitableSource(
 	sourceId: SourceId
 ): CitableSource | undefined {
 	const source = Object.hasOwn(document.sources, sourceId) ? document.sources[sourceId] : undefined;
-	return source && 'csl' in source ? (source as CitableSource) : undefined;
+	if (!source || source.redacted === true) return undefined;
+	return 'csl' in source ? (source as CitableSource) : undefined;
+}
+
+export function isRedactedSource(document: ArticleDocument, sourceId: SourceId): boolean {
+	return Object.hasOwn(document.sources, sourceId) && document.sources[sourceId].redacted === true;
 }
 
 export function numberCitedSources(

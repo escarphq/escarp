@@ -7,6 +7,7 @@
 	import ArticleOrigin from '#lib/features/articles/ArticleOrigin.svelte';
 	import ArticleReader from '#lib/features/articles/ArticleReader.svelte';
 	import { formatRevisionDate } from '#lib/features/articles/format.ts';
+	import { displayArticleTitle } from '#lib/features/articles/title.ts';
 	import RevisionNotice from '#lib/features/articles/RevisionNotice.svelte';
 	import { m } from '#lib/paraglide/messages.js';
 	import type { PageProps } from './$types';
@@ -16,7 +17,7 @@
 	const article = $derived(data.article);
 	const pageTitle = $derived(
 		m.revision_page_title({
-			title: article.title,
+			title: displayArticleTitle(article.title),
 			date: formatRevisionDate(article.revision.createdAt)
 		})
 	);

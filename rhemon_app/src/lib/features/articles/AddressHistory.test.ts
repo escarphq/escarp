@@ -103,6 +103,35 @@ describe('AddressHistory', () => {
 		expect(readText(body)).toBe(`December 17, 2026, 14:08 UTC by ada ${description}`);
 	});
 
+	it('shows removed addresses and reasons without links', () => {
+		const body = renderHistory([
+			createChange({
+				previousSlug: null,
+				previousAddressRemoved: true,
+				addressRemoved: true,
+				slug: null,
+				reason: null,
+				reasonRedacted: true
+			})
+		]);
+
+		expect(readText(body)).toBe(
+			'December 17, 2026, 14:08 UTC by ada Address changed from Address removed to Address removed Reason removed'
+		);
+		expect(body.match(/href="[^"]*"/g)).toEqual(['href="/@ada"']);
+	});
+
+	it('shows a version without address as text', () => {
+		const body = renderHistory([
+			createVersionChange({
+				article: createVersion({ slug: '', addressRemoved: true, title: '' })
+			})
+		]);
+
+		expect(readText(body)).toContain('Untitled article (English)');
+		expect(body.match(/href="[^"]*"/g)).toEqual(['href="/@ada"', 'href="/articles/de/granit"']);
+	});
+
 	it('only links to the account', () => {
 		const body = renderHistory([createChange({ language: 'de' })]);
 

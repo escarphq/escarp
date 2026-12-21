@@ -6,6 +6,7 @@
 	import type { ArticleHeading } from './api.ts';
 	import ArticleHead from './ArticleHead.svelte';
 	import ArticleTabs from './ArticleTabs.svelte';
+	import { displayArticleTitle, isTitleMissing } from './title.ts';
 
 	interface Props {
 		article: ArticleHeading;
@@ -34,7 +35,12 @@
 	<div class="history-page">
 		<ArticleTabs address={article} {active} />
 		<header>
-			<h1 lang={article.language} dir={getContentDirection(article.language)}>{article.title}</h1>
+			<h1
+				lang={isTitleMissing(article.title) ? undefined : article.language}
+				dir={isTitleMissing(article.title) ? undefined : getContentDirection(article.language)}
+			>
+				{displayArticleTitle(article.title)}
+			</h1>
 			<p>{heading}</p>
 		</header>
 		<p class="explanation">{explanation}</p>

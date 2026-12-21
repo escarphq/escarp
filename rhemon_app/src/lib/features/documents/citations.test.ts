@@ -1,7 +1,12 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 
 import { describe, expect, it } from 'vitest';
-import { listUncitedSources, numberCitedSources } from './citations.ts';
+import {
+	findCitableSource,
+	isRedactedSource,
+	listUncitedSources,
+	numberCitedSources
+} from './citations.ts';
 import { buildDocumentTree, listReadingOrder } from './tree.ts';
 import type { ArticleDocument, Inline } from './types.ts';
 
@@ -83,5 +88,32 @@ describe('numberCitedSources', () => {
 		};
 
 		expect([...numberSources(document)]).toEqual([['gamma', 1]]);
+	});
+});
+
+describe('redacted sources', () => {
+	const document: ArticleDocument = {
+		schema: 1,
+		root: 'article',
+		nodes: { article: { type: 'article', children: [] } },
+		sources: {
+			plain: { csl: { title: 'Public' } },
+			removed: { redacted: true },
+			poisoned: { redacted: true, csl: { title: 'Secret' } }
+		}
+	};
+
+	it('never exposes the csl of a redacted source', () => {
+		expect(findCitableSource(document, 'plain')?.csl.title).toBe('Public');
+		expect(findCitableSource(document, 'removed')).toBeUndefined();
+		expect(findCitableSource(document, 'poisoned')).toBeUndefined();
+	});
+
+	it('recognizes redacted sources', () => {
+		expect(isRedactedSource(document, 'removed')).toBe(true);
+		expect(isRedactedSource(document, 'poisoned')).toBe(true);
+		expect(isRedactedSource(document, 'plain')).toBe(false);
+		expect(isRedactedSource(document, 'missing')).toBe(false);
+		expect(isRedactedSource(document, 'constructor')).toBe(false);
 	});
 });

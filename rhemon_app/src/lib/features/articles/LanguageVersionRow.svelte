@@ -7,6 +7,7 @@
 	import { m } from '#lib/paraglide/messages.js';
 	import { resolveArticlePath } from './address.ts';
 	import type { ArticleVersion } from './api.ts';
+	import { displayArticleTitle, isTitleMissing } from './title.ts';
 
 	interface Props {
 		version: ArticleVersion;
@@ -57,10 +58,10 @@
 	<a
 		class="title"
 		href={resolveArticlePath(version)}
-		lang={version.language}
-		dir={getContentDirection(version.language)}
+		lang={isTitleMissing(version.title) ? undefined : version.language}
+		dir={isTitleMissing(version.title) ? undefined : getContentDirection(version.language)}
 	>
-		{version.title}
+		{displayArticleTitle(version.title)}
 	</a>
 	<span class="language">{formatLanguageName(version.language)}</span>
 	{#if isCurrent}
@@ -70,7 +71,7 @@
 			variant="quiet"
 			class="remove"
 			data-control="remove"
-			aria-label={m.language_versions_unlink_label({ article: version.title })}
+			aria-label={m.language_versions_unlink_label({ article: displayArticleTitle(version.title) })}
 			aria-disabled={busy ? 'true' : undefined}
 			onclick={() => void startConfirmation()}
 		>

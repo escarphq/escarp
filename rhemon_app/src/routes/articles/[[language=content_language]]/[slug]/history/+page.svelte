@@ -4,6 +4,7 @@
 	import ArticleLanguageLine from '#lib/features/articles/ArticleLanguageLine.svelte';
 	import HistoryPage from '#lib/features/articles/HistoryPage.svelte';
 	import RevisionHistory from '#lib/features/articles/RevisionHistory.svelte';
+	import { displayArticleTitle } from '#lib/features/articles/title.ts';
 	import { m } from '#lib/paraglide/messages.js';
 	import type { PageProps } from './$types';
 
@@ -12,7 +13,7 @@
 
 <HistoryPage
 	article={data.page}
-	pageTitle={m.revision_history_title({ title: data.page.title })}
+	pageTitle={m.revision_history_title({ title: displayArticleTitle(data.page.title) })}
 	canonicalPath={resolveHistoryPath(data.page)}
 	heading={m.revision_history()}
 	explanation={m.revision_history_explanation()}

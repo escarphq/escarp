@@ -49,7 +49,28 @@
 			{/if}
 		</p>
 	{/if}
-	{#if change.previousSlug && change.slug}
+	{#if change.previousAddressRemoved || change.addressRemoved}
+		<p>
+			<InlineMessage
+				message={(previous: string, address: string) => m.address_changed({ previous, address })}
+			>
+				{#if change.previousAddressRemoved}
+					<em>{m.address_removed()}</em>
+				{:else if change.previousSlug}
+					<ArticleAddressText
+						address={{ language: change.previousLanguage, slug: change.previousSlug }}
+					/>
+				{/if}
+				{#snippet second()}
+					{#if change.addressRemoved}
+						<em>{m.address_removed()}</em>
+					{:else if change.slug}
+						<ArticleAddressText address={{ language: change.language, slug: change.slug }} />
+					{/if}
+				{/snippet}
+			</InlineMessage>
+		</p>
+	{:else if change.previousSlug && change.slug}
 		{@const previous = { language: change.previousLanguage, slug: change.previousSlug }}
 		{@const current = { language: change.language, slug: change.slug }}
 		<p>
@@ -61,7 +82,9 @@
 			</InlineMessage>
 		</p>
 	{/if}
-	{#if change.reason}
+	{#if change.reasonRedacted}
+		<p class="reason"><em>{m.address_change_reason_removed()}</em></p>
+	{:else if change.reason}
 		<p class="reason">
 			<InlineMessage message={(reason: string) => m.address_change_reason({ reason })}>
 				<bdi lang="">{change.reason}</bdi>

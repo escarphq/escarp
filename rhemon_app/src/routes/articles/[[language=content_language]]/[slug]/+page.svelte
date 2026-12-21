@@ -2,6 +2,7 @@
 <script lang="ts">
 	import { RHEMON_STUDIO_ENABLED } from '$app/env/public';
 	import PageLayout from '#lib/components/layout/PageLayout.svelte';
+	import Notice from '#lib/components/ui/Notice.svelte';
 	import { resolveArticlePath, resolveHistoryPath } from '#lib/features/articles/address.ts';
 	import ArticleHead from '#lib/features/articles/ArticleHead.svelte';
 	import ArticleLicence from '#lib/features/articles/ArticleLicence.svelte';
@@ -15,6 +16,7 @@
 		orderVersions
 	} from '#lib/features/articles/language-versions.ts';
 	import { describeArticle } from '#lib/features/articles/metadata.ts';
+	import { displayArticleTitle } from '#lib/features/articles/title.ts';
 	import MissingLanguageNotice from '#lib/features/articles/MissingLanguageNotice.svelte';
 	import ProfileLink from '#lib/features/profiles/ProfileLink.svelte';
 	import InlineMessage from '#lib/i18n/InlineMessage.svelte';
@@ -26,6 +28,7 @@
 
 	const locale = getLocale();
 	const article = $derived(data.article);
+	const title = $derived(displayArticleTitle(article.title));
 	const versions = $derived(
 		orderVersions(
 			(data.versions ?? [{ articleId: article.id, ...article }]).map(nameVersion),
@@ -53,20 +56,20 @@
 </script>
 
 <ArticleHead
-	title={article.title}
+	{title}
 	description={describeArticle(article.document)}
 	canonicalPath={resolveArticlePath(article)}
-	indexable
+	indexable={!article.titleRedacted}
 	{alternates}
 />
 
-<PageLayout title={article.title}>
+<PageLayout {title}>
 	<ArticleReader
 		{article}
 		media={data.media}
 		active="article"
 		languages={article.language && current ? languages : undefined}
-		notice={article.language && missesLocale ? missingLanguage : undefined}
+		notice={article.revision.redactedAt || (article.language && missesLocale) ? notices : undefined}
 	>
 		{#snippet footer()}
 			<p>
@@ -100,6 +103,11 @@
 	{/if}
 {/snippet}
 
-{#snippet missingLanguage()}
-	<MissingLanguageNotice {locale} articleId={article.id} {translatable} />
+{#snippet notices()}
+	{#if article.revision.redactedAt}
+		<Notice title={m.revision_redacted()} />
+	{/if}
+	{#if article.language && missesLocale}
+		<MissingLanguageNotice {locale} articleId={article.id} {translatable} />
+	{/if}
 {/snippet}

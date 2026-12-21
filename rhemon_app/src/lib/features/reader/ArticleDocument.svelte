@@ -5,6 +5,7 @@
 	import { listContents } from '#lib/features/documents/headings.ts';
 	import type { ArticleDocument } from '#lib/features/documents/types.ts';
 	import { m } from '#lib/paraglide/messages.js';
+	import { getLocale } from '#lib/paraglide/runtime.js';
 	import { createRenderContext } from './context.ts';
 	import { formatCanvasStyle, listFreeLayoutClasses } from './layout-style.ts';
 	import type { MediaProblemResolver, MediaResolver } from './media.ts';
@@ -39,10 +40,10 @@
 		formatCanvasStyle(context.layouts, context.canvasHeights.get(document.root))
 	);
 	const contentsEntries = $derived([
-		...listContents(document, context.tree).map(({ headingId, title }) => ({
+		...listContents(document, context.tree).map(({ headingId, title, removed }) => ({
 			id: headingId,
-			title,
-			language
+			title: removed ? m.reader_heading_removed() : title,
+			language: removed ? getLocale() : language
 		})),
 		...(context.citationNumbers.size > 0
 			? [{ id: REFERENCES_ID, title: m.reader_references() }]

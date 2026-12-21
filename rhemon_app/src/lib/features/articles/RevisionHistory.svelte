@@ -33,7 +33,9 @@
 				<span class="current">{m.revision_current()}</span>
 			{/if}
 		</HistoryEntryLine>
-		{#if revision.summary}
+		{#if revision.summaryRedacted}
+			<p class="summary missing">{m.revision_summary_removed()}</p>
+		{:else if revision.summary}
 			<p class="summary" lang={page.language} dir={direction}>{revision.summary}</p>
 		{:else if !revision.restoredFrom}
 			<p class="summary missing">{m.revision_no_summary()}</p>
