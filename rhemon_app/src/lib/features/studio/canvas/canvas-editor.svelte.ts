@@ -9,12 +9,19 @@ import {
 	type ResolvedLayout
 } from '#lib/features/documents/layout.ts';
 import { buildDocumentTree, listReadingOrder } from '#lib/features/documents/tree.ts';
-import type { ArticleDocument, Breakpoint, Frames, NodeId } from '#lib/features/documents/types.ts';
+import type {
+	ArticleDocument,
+	Breakpoint,
+	Frame,
+	Frames,
+	NodeId
+} from '#lib/features/documents/types.ts';
 import { findCanvas } from '../core/document-height.ts';
 import { DocumentStore } from '../core/document-store.svelte.ts';
 import { Selection } from '../core/selection.svelte.ts';
 import { canPerform, type CanvasAction } from '../elements/registry.ts';
 import { containsPoint, type Box, type Point, type Rect } from './geometry.ts';
+import { collectFrames, collectHeights, findGrowth, makeRoomBelow, type Growth } from './growth.ts';
 import { listStackingOrder } from './layers.ts';
 import {
 	findCommonContainer,
@@ -119,6 +126,9 @@ export class CanvasEditor {
 		)
 	);
 	readonly hitOrder: readonly NodeId[] = $derived.by(() => this.#listHitOrder());
+	readonly growth: readonly Growth[] = $derived.by(() =>
+		findGrowth(this.#listPlacedFrames(), this.#listHeights())
+	);
 	readonly selectedIds: readonly NodeId[] = $derived(
 		this.selection.ids.filter(
 			(id) =>
@@ -240,6 +250,23 @@ export class CanvasEditor {
 		const transform = this.scopeTransform;
 		if (transform === IDENTITY_SCOPE) return this.measurement.rects;
 		return toScopeBoxes(this.measurement.rects, transform);
+	}
+
+	makeRoomBelow(id: NodeId, label: string): boolean {
+		const growth = this.growth.find((entry) => entry.id === id);
+		if (!growth || !this.layout) return false;
+		const operations = makeRoomBelow(this.#listPlacedFrames(), this.layout.source, growth);
+		return this.store.commit({ label, operations });
+	}
+
+	#listPlacedFrames(): ReadonlyMap<NodeId, Frame> {
+		const members = this.layout ? [...this.members] : [];
+		const placed = members.filter((id) => !isConnector(this.document.nodes[id]));
+		return collectFrames(placed, (id) => this.frameOf(id));
+	}
+
+	#listHeights(): ReadonlyMap<NodeId, number> {
+		return collectHeights(this.boxes);
 	}
 
 	#listHitOrder(): NodeId[] {

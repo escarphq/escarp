@@ -6,6 +6,7 @@
 	import { NO_ISSUES_ICON, SEVERITY_ICONS, SEVERITY_LABELS } from '../checks/severity.ts';
 	import { describeNode } from '../elements/registry.ts';
 	import { BREAKPOINT_LABELS, getStudioSession } from '../session/studio-session.svelte.ts';
+	import ActionButton from '../ui/ActionButton.svelte';
 	import PanelSection from '../ui/PanelSection.svelte';
 	import { listSelectionIssues } from './issues.ts';
 
@@ -50,6 +51,9 @@
 							<span class="location">{location}</span>
 						{/if}
 					</p>
+					{#if issue.fix}
+						<ActionButton onclick={issue.fix.run}>{issue.fix.label}</ActionButton>
+					{/if}
 				</li>
 			{/each}
 		</ul>
@@ -66,6 +70,11 @@
 	}
 
 	.clear :global(.studio-icon),
+	.issue > :global(button) {
+		grid-column: 2;
+		justify-self: start;
+	}
+
 	.issue :global(.studio-icon) {
 		inline-size: var(--studio-icon-size-sm);
 		block-size: var(--studio-icon-size-sm);

@@ -39,6 +39,7 @@ import { DraftSync } from '../drafts/draft-sync.svelte.ts';
 import type { OpenServices, StudioOpening } from '../drafts/open-document.ts';
 import { STUDIO_ROUTES, type EditorRoutes } from '../editor-routes.ts';
 import { checkDocument, type Diagnostic } from '../checks/diagnostics.ts';
+import { resolveElement } from '../elements/registry.ts';
 import { StudioFormulas } from '../formulas/studio-formulas.svelte.ts';
 import { CanvasUploads } from '../media/canvas-uploads.svelte.ts';
 import { findFigureSpot, insertFigure, type InsertionSpot } from '../media/figures.ts';
@@ -446,7 +447,29 @@ export class StudioSession {
 	}
 
 	check(document: ArticleDocument): Diagnostic[] {
-		return checkDocument(document, (id) => this.media.store.find(id), this.formulas.find);
+		return [
+			...checkDocument(document, (id) => this.media.store.find(id), this.formulas.find),
+			...this.#checkGrowth(document)
+		];
+	}
+
+	#checkGrowth(document: ArticleDocument): Diagnostic[] {
+		const { editor } = this;
+		if (document !== editor.document && document !== editor.store.committedDocument) return [];
+		return editor.growth.map(({ id, covered }) => ({
+			id: `growth-${id}`,
+			severity: 'warning',
+			nodeId: id,
+			breakpoint: editor.breakpoint,
+			message: m.studio_diagnostic_covers_elements({
+				element: resolveElement(document.nodes[id]).label,
+				count: covered.length
+			}),
+			fix: {
+				label: m.studio_make_room_below(),
+				run: () => void editor.makeRoomBelow(id, m.studio_make_room_below())
+			}
+		}));
 	}
 
 	openMediaLibrary(choice?: MediaChoice) {

@@ -64,12 +64,18 @@ import { checkStyles } from './style-diagnostics.ts';
 
 export type DiagnosticSeverity = 'error' | 'warning' | 'info';
 
+export interface DiagnosticFix {
+	label: string;
+	run: () => void;
+}
+
 export interface Diagnostic {
 	id: string;
 	severity: DiagnosticSeverity;
 	message: string;
 	nodeId?: NodeId;
 	breakpoint?: Breakpoint;
+	fix?: DiagnosticFix;
 }
 
 export type DiagnosticCounts = Readonly<Record<DiagnosticSeverity, number>>;
