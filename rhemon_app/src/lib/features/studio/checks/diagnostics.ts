@@ -9,6 +9,7 @@ import {
 } from '#lib/features/documents/citations.ts';
 import { layoutConnectors } from '#lib/features/documents/connectors.ts';
 import {
+	hasInlineContent,
 	hasVisibleText,
 	listBlockContents,
 	listKnownBlocks,
@@ -29,6 +30,7 @@ import {
 	resolveLayouts,
 	type ResolvedLayout
 } from '#lib/features/documents/layout.ts';
+import { resolveTableGrid } from '#lib/features/documents/tables.ts';
 import {
 	buildDocumentTree,
 	isKnownNode,
@@ -95,6 +97,36 @@ function isMissingAlt(node: DocumentNode): boolean {
 	return node.decorative !== true && (typeof alt !== 'string' || alt.trim() === '');
 }
 
+function checkTable(nodeId: NodeId, node: DocumentNode): Diagnostic[] {
+	const { cells, headerRows, headerColumns } = resolveTableGrid(node);
+	const diagnostics: Diagnostic[] = [];
+	if (!cells.some(({ cell }) => hasVisibleText(cell.content))) {
+		diagnostics.push({
+			id: `empty-table:${nodeId}`,
+			severity: 'warning',
+			nodeId,
+			message: m.studio_diagnostic_empty_table()
+		});
+	}
+	if (headerRows === 0 && headerColumns === 0) {
+		diagnostics.push({
+			id: `table-header:${nodeId}`,
+			severity: 'info',
+			nodeId,
+			message: m.studio_diagnostic_table_header()
+		});
+	}
+	if (!hasInlineContent(node.caption)) {
+		diagnostics.push({
+			id: `table-caption:${nodeId}`,
+			severity: 'info',
+			nodeId,
+			message: m.studio_diagnostic_table_caption()
+		});
+	}
+	return diagnostics;
+}
+
 function checkContent({ document, tree }: CheckContext): Diagnostic[] {
 	const titleId = tree.root === undefined ? undefined : tree.children.get(tree.root)?.[0];
 	return tree.order.flatMap((nodeId): Diagnostic[] => {
@@ -148,6 +180,7 @@ function checkContent({ document, tree }: CheckContext): Diagnostic[] {
 				}
 			];
 		}
+		if (node.type === 'table') return checkTable(nodeId, node);
 		return node.type === 'chart' ? checkChart(nodeId, node) : [];
 	});
 }

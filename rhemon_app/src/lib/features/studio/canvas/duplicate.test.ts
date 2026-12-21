@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 
 import { describe, expect, it } from 'vitest';
-import type { ArticleDocument, Inline } from '#lib/features/documents/types.ts';
+import type { ArticleDocument, Inline, TableNode } from '#lib/features/documents/types.ts';
 import { describeDuplicateBlocker, duplicateNodes } from './duplicate.ts';
 
 const wide = { x: 0, y: 0, width: 100, height: 40, z: 0 };
@@ -144,5 +144,47 @@ describe('duplicating charts', () => {
 		{ later: true }
 	])('refuses content that must stay in place: %j', (fields) => {
 		expect(describeDuplicateBlocker(withChart(fields), ['shape'])).toBeDefined();
+	});
+});
+
+describe('duplicating tables', () => {
+	function withTable(content: Inline[]): ArticleDocument {
+		const table = {
+			type: 'table',
+			caption: [{ type: 'text', text: 'Rivers' }],
+			columns: [{ width: 2 }, {}],
+			rows: [{ cells: [{ id: 'cell', colspan: 2, fill: '#112233', content }] }],
+			headerRows: 1,
+			lines: { show: 'all' },
+			frames: { wide }
+		};
+		const article = { ...document.nodes.article, children: ['table'] };
+		return { ...document, nodes: { article, table } };
+	}
+
+	it('copies the whole table with fresh cell and citation ids', () => {
+		let next = 0;
+		const source = withTable([
+			{ type: 'text', text: 'Nile', marks: [{ type: 'link', href: 'https://example.org' }] },
+			{ type: 'citation', id: 'citation', sources: ['source'] }
+		]);
+		expect(describeDuplicateBlocker(source, ['table'])).toBeUndefined();
+		const [{ nodeId, nodes }] = duplicateNodes(source, ['table'], () => `copy-${(next += 1)}`);
+		const [cell] = (nodes[nodeId] as TableNode).rows[0].cells;
+		expect(cell).toMatchObject({ colspan: 2, fill: '#112233' });
+		expect(cell.id).toMatch(/^copy-/);
+		expect(cell.content[1].id).toMatch(/^copy-/);
+		expect(nodes[nodeId]).toMatchObject({ headerRows: 1, lines: { show: 'all' } });
+	});
+
+	it('refuses tables with removed or unknown content', () => {
+		for (const inline of [
+			{ type: 'redaction' },
+			{ type: 'emoji' },
+			{ type: 'text', text: 'a', marks: [{ type: 'highlight' }] },
+			{ type: 'text', text: 'a', note: 'unknown' }
+		]) {
+			expect(describeDuplicateBlocker(withTable([inline]), ['table'])).toBeDefined();
+		}
 	});
 });

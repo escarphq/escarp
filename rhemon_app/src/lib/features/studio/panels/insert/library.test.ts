@@ -3,7 +3,7 @@
 import { describe, expect, it } from 'vitest';
 import { applyTransaction } from '#lib/features/documents/operations.ts';
 import { buildDocumentTree } from '#lib/features/documents/tree.ts';
-import type { ArticleDocument } from '#lib/features/documents/types.ts';
+import type { ArticleDocument, TableNode } from '#lib/features/documents/types.ts';
 import { placeInsertion } from '../../canvas/placement.ts';
 import { filterLibrary, isPlanned, LIBRARY } from './library.ts';
 import { findBlockPreview } from './previews.ts';
@@ -76,6 +76,7 @@ describe('library presentation', () => {
 			'ellipse',
 			'connector',
 			'image',
+			'table',
 			'chart',
 			'formula'
 		]);
@@ -102,6 +103,18 @@ describe('content blueprints', () => {
 			}
 		}
 	);
+
+	it('starts a table with a header row and empty cells', () => {
+		const [table] = LIBRARY.flatMap(({ items }) => items).filter(({ id }) => id === 'table');
+		if (table.action.kind !== 'content') throw new Error('Expected a content item');
+		const { nodes, nodeId } = table.action.create(createIds());
+		const node = nodes[nodeId] as TableNode;
+		expect(node).toMatchObject({ type: 'table', columns: [{}, {}, {}], headerRows: 1 });
+		expect(node.rows.map(({ cells }) => cells.length)).toEqual([3, 3, 3]);
+		expect(node.rows.flatMap(({ cells }) => cells).every((cell) => cell.content.length === 0)).toBe(
+			true
+		);
+	});
 
 	it('never inserts removal markers', () => {
 		for (const item of contentItems) {

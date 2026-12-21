@@ -197,6 +197,12 @@ export class CanvasInteraction {
 		return this.#gesture !== undefined;
 	}
 
+	isPanRequest({ button }: PointerEvent): boolean {
+		return (
+			button === MIDDLE_BUTTON || (button === PRIMARY_BUTTON && (this.spacePressed || this.panTool))
+		);
+	}
+
 	hitTest(screen: Point): NodeId | undefined {
 		const editor = this.#editor;
 		const design = editor.toDesign(screen);
@@ -228,10 +234,7 @@ export class CanvasInteraction {
 		}
 		if (this.#gesture) return;
 		this.#editor.store.dismissProblems();
-		const panRequested =
-			event.button === MIDDLE_BUTTON ||
-			(event.button === PRIMARY_BUTTON && (this.spacePressed || this.panTool));
-		if (panRequested) {
+		if (this.isPanRequest(event)) {
 			this.#start(event, element, { kind: 'pan', last: point });
 			this.panning = true;
 			return;

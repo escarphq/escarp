@@ -31,6 +31,7 @@ import {
 	createFormulaInsertion,
 	createListInsertion,
 	createSectionInsertion,
+	createTableInsertion,
 	createTextInsertion,
 	type CreateId
 } from './blueprints.ts';
@@ -244,7 +245,8 @@ export const LIBRARY: readonly LibraryGroup[] = [
 					return m.studio_library_table_description();
 				},
 				icon: Table,
-				action: unavailable(m.studio_library_table_reason)
+				keywords: ['rows', 'columns', 'cells', 'spreadsheet'],
+				action: { kind: 'content', create: createTableInsertion, startsEditing: true }
 			},
 			{
 				id: 'chart',

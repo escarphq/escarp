@@ -6,6 +6,7 @@ import { history, redo, undo } from 'prosemirror-history';
 import { keymap } from 'prosemirror-keymap';
 import type { Node as EditorNode, Schema } from 'prosemirror-model';
 import {
+	AllSelection,
 	EditorState,
 	NodeSelection,
 	Plugin,
@@ -44,6 +45,7 @@ import {
 import { MathNodeView } from '../formulas/math-node-view.ts';
 import { createClipboardSerializer } from './clipboard.ts';
 import { parseSingleLineText, sanitizePastedSlice, type PasteMode } from './paste.ts';
+import type { TextCaret } from '../canvas/canvas-editor.svelte.ts';
 import type { DocumentLimitProblem } from '../core/document-limits.ts';
 import { headingSchema, textSchema, type SimpleMarkName } from './schema.ts';
 import { findTextLimitProblem } from './text-limits.ts';
@@ -51,6 +53,7 @@ import { findTextLimitProblem } from './text-limits.ts';
 export type TextEditTarget =
 	| { kind: 'heading'; content: unknown }
 	| { kind: 'caption'; content: unknown }
+	| { kind: 'cell'; content: unknown }
 	| { kind: 'text'; blocks: unknown };
 
 export type TextEditResult =
@@ -58,6 +61,7 @@ export type TextEditResult =
 	| { kind: 'invalid'; reason: string }
 	| { kind: 'changed'; field: 'content'; value: Inline[] }
 	| { kind: 'changed'; field: 'caption'; value: Inline[] | undefined }
+	| { kind: 'changed'; field: 'cell'; value: Inline[] }
 	| { kind: 'changed'; field: 'blocks'; value: TextBlock[] }
 	| { kind: 'changed'; field: 'entries'; value: FactEntry[] };
 
@@ -71,6 +75,8 @@ export interface TextEditorOptions {
 	onRefused: (problem: DocumentLimitProblem) => void;
 	onChange: () => void;
 	onFinish: () => void;
+	keys?: Readonly<Record<string, Command>>;
+	onPaste?: (data: DataTransfer) => boolean;
 }
 
 const MARK_SHORTCUTS: Readonly<Record<string, SimpleMarkName>> = {
@@ -160,6 +166,7 @@ export class TextEditor {
 				}),
 				history(),
 				keymap({ Enter: editSelectedMath, 'Alt-=': requestMath }),
+				keymap({ ...options.keys }),
 				keymap({
 					'Mod-z': undo,
 					'Mod-Shift-z': redo,
@@ -200,6 +207,8 @@ export class TextEditor {
 					}),
 				clipboardTextParser:
 					target.kind === 'text' ? undefined : (text) => parseSingleLineText(this.schema, text),
+				handlePaste: (_view, event) =>
+					event.clipboardData !== null && (options.onPaste?.(event.clipboardData) ?? false),
 				dispatchTransaction: (transaction) => {
 					this.state = this.state.apply(transaction);
 					this.view.updateState(this.state);
@@ -284,6 +293,18 @@ export class TextEditor {
 		this.view.focus();
 	}
 
+	placeCaret(caret: TextCaret) {
+		const { doc, tr } = this.state;
+		const place = () => {
+			if (caret === 'all') return new AllSelection(doc);
+			if (caret === 'end') return Selection.atEnd(doc);
+			const limit = (position: number) => Math.min(position, doc.content.size);
+			return TextSelection.create(doc, limit(caret.anchor), limit(caret.head));
+		};
+		this.view.dispatch(tr.setSelection(place()));
+		this.view.focus();
+	}
+
 	read(): TextEditResult {
 		const doc = this.#readDocument();
 		if (doc.eq(this.#initial)) return { kind: 'unchanged' };
@@ -291,6 +312,10 @@ export class TextEditor {
 			const content = readInlines(doc, new IdRegistry(this.#createId));
 			const empty = doc.textContent.trim() === '' && content.every(({ type }) => type === 'text');
 			return { kind: 'changed', field: 'caption', value: empty ? undefined : content };
+		}
+		if (this.#target.kind === 'cell') {
+			const content = readInlines(doc, new IdRegistry(this.#createId));
+			return { kind: 'changed', field: 'cell', value: content };
 		}
 		if (this.#target.kind === 'heading') {
 			const content = readInlines(doc, new IdRegistry(this.#createId));

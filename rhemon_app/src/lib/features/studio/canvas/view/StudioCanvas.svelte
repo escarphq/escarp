@@ -39,6 +39,7 @@
 	import SelectionOverlay from './SelectionOverlay.svelte';
 	import Stage from './Stage.svelte';
 	import UploadLayer from './UploadLayer.svelte';
+	import CanvasTableEditor from '../../table/CanvasTableEditor.svelte';
 	import InlineTextEditor from '../../text/InlineTextEditor.svelte';
 
 	const session = getStudioSession();
@@ -227,15 +228,16 @@
 	function isWithinTextEditor(target: EventTarget | null): boolean {
 		return (
 			target instanceof Element &&
-			target.closest('.studio-text-editor, [data-text-format-bar]') !== null
+			target.closest('.studio-text-editor, [data-text-format-bar], [data-table-editor]') !== null
 		);
 	}
 
 	function handlePointerDown(event: PointerEvent) {
+		if (event.defaultPrevented) return;
 		if (crop.active) crop.finish(true);
-		if (editor.textEdit) {
+		if ((session.tableEditor || editor.textEdit) && !interaction.isPanRequest(event)) {
 			if (isWithinTextEditor(event.target)) return;
-			session.finishTextEdit();
+			session.finishTableEdit();
 		}
 		const guide = findGuideAt(session.guides, event.target);
 		if (guide && event.button === 0) {
@@ -298,7 +300,7 @@
 		transferKind = undefined;
 		if (kind === undefined || !event.dataTransfer || editor.readerPreview) return;
 		event.preventDefault();
-		session.finishTextEdit();
+		session.finishTableEdit();
 		const point = readViewportPoint(event);
 		if (kind === 'media') session.dropMedia(readMediaTransfer(event.dataTransfer), point);
 		else session.dropFiles(event.dataTransfer.files, point);
@@ -418,7 +420,11 @@
 			<SelectionOverlay
 				{editor}
 				{interaction}
-				editingId={editor.textEdit?.id ?? drawing.editPath?.id ?? crop.id}
+				editingId={session.tableEditor?.id ??
+					editor.textEdit?.id ??
+					drawing.editPath?.id ??
+					crop.id}
+				quiet={session.tableEditor !== undefined}
 			/>
 			<ConnectorOverlay {editor} {connecting} />
 			<DrawingOverlay {editor} {drawing} />
@@ -430,6 +436,11 @@
 			{#if inlineTextEdit && element}
 				{#key inlineTextEdit.id}
 					<InlineTextEditor request={inlineTextEdit} host={element} />
+				{/key}
+			{/if}
+			{#if session.tableEditor && element}
+				{#key session.tableEditor}
+					<CanvasTableEditor table={session.tableEditor} container={element} />
 				{/key}
 			{/if}
 			{#if dropHint}

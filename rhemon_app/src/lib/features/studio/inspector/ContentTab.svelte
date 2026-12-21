@@ -22,6 +22,7 @@
 	import { resolveSelectionKind } from './selection-kind.ts';
 	import SelectionHeader from './SelectionHeader.svelte';
 	import StructureSection from './StructureSection.svelte';
+	import TableContent from './TableContent.svelte';
 	import TextSection from './TextSection.svelte';
 
 	const session = getStudioSession();
@@ -79,6 +80,10 @@
 		/>
 		<CaptionSection {id} {node} note={m.studio_chart_source_hint()} />
 		<CitationsSection {node} />
+		<StructureSection {id} />
+	{:else if kind === 'table'}
+		<TableContent {id} {node} />
+		<CitationsSection {node} hideWhenEmpty />
 		<StructureSection {id} />
 	{:else if kind === 'path'}
 		<PathContent {id} {node} />

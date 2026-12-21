@@ -80,6 +80,12 @@
 	margin-block: var(--space-5);
 }
 
+.article-document .frame-block {
+	position: relative;
+	display: flow-root;
+	margin-block-end: var(--space-5);
+}
+
 .article-document .frame-decoration {
 	display: none;
 }
@@ -201,6 +207,14 @@
 		--chart-table-size: none;
 	}
 
+	.article-document .designed .placed-compact:has(> .table-region) {
+		--table-visible-size: calc(var(--compact-width) * var(--canvas-unit));
+		--table-column-min: 3em;
+
+		display: grid;
+		grid-template-columns: minmax(0, 1fr);
+	}
+
 	.article-document .designed .placed-compact:is(.frame-decoration, .frame-path) {
 		display: grid;
 		height: calc(var(--compact-height) * var(--canvas-unit));
@@ -258,7 +272,11 @@
 		max-inline-size: max-content;
 	}
 
-	.article-document .designed .group-auto-compact > .group-canvas > .frame-group {
+	.article-document
+		.designed
+		.group-auto-compact
+		> .group-canvas
+		> :is(.frame-group, .frame-block) {
 		inline-size: var(--compact-group-item-size);
 	}
 }
@@ -315,6 +333,14 @@
 		--chart-plot-size: 6em;
 		--chart-table-position: absolute;
 		--chart-table-size: none;
+	}
+
+	.article-document .designed .placed-medium:has(> .table-region) {
+		--table-visible-size: calc(var(--medium-width) * var(--canvas-unit));
+		--table-column-min: 3em;
+
+		display: grid;
+		grid-template-columns: minmax(0, 1fr);
 	}
 
 	.article-document .designed .placed-medium:is(.frame-decoration, .frame-path) {
@@ -374,7 +400,7 @@
 		max-inline-size: max-content;
 	}
 
-	.article-document .designed .group-auto-medium > .group-canvas > .frame-group {
+	.article-document .designed .group-auto-medium > .group-canvas > :is(.frame-group, .frame-block) {
 		inline-size: var(--medium-group-item-size);
 	}
 }
@@ -437,6 +463,14 @@
 		--chart-table-size: none;
 	}
 
+	.article-document .designed .placed-wide:has(> .table-region) {
+		--table-visible-size: calc(var(--wide-width) * var(--canvas-unit));
+		--table-column-min: 3em;
+
+		display: grid;
+		grid-template-columns: minmax(0, 1fr);
+	}
+
 	.article-document .designed .placed-wide:is(.frame-decoration, .frame-path) {
 		display: grid;
 		height: calc(var(--wide-height) * var(--canvas-unit));
@@ -494,7 +528,7 @@
 		max-inline-size: max-content;
 	}
 
-	.article-document .designed .group-auto-wide > .group-canvas > .frame-group {
+	.article-document .designed .group-auto-wide > .group-canvas > :is(.frame-group, .frame-block) {
 		inline-size: var(--wide-group-item-size);
 	}
 }

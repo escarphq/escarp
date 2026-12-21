@@ -17,6 +17,7 @@ import type {
 import { isConnector, remapConnector } from '../connectors/connections.ts';
 import { isCopyableChart } from './copyable-chart.ts';
 import { isCopyableContent } from './copyable-content.ts';
+import { isCopyableTable } from './copyable-table.ts';
 import { findTopZ } from './transforms.ts';
 
 const DUPLICATE_OFFSET = 16;
@@ -64,6 +65,20 @@ const COPYABLE_FIELDS: ReadonlyMap<string, ReadonlySet<string>> = new Map([
 			'frames'
 		])
 	],
+	[
+		'table',
+		new Set([
+			'type',
+			'caption',
+			'columns',
+			'rows',
+			'headerRows',
+			'headerColumns',
+			'lines',
+			'style',
+			'frames'
+		])
+	],
 	['group', new Set(['type', 'children', 'layouts', 'style', 'frames'])],
 	['connector', new Set(['type', 'from', 'to', 'route', 'stroke', 'start', 'end', 'z', 'alt'])]
 ]);
@@ -74,6 +89,7 @@ function isCopyable(document: ArticleDocument, tree: DocumentTree, id: NodeId): 
 	if (!fields || !Object.keys(node).every((field) => fields.has(field))) return false;
 	if (!isCopyableContent(node.caption)) return false;
 	if (node.type === 'chart' && !isCopyableChart(node)) return false;
+	if (node.type === 'table' && !isCopyableTable(node)) return false;
 	return (tree.children.get(id) ?? []).every((child) => isCopyable(document, tree, child));
 }
 

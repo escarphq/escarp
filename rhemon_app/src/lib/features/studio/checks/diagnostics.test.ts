@@ -169,6 +169,27 @@ describe('checkDocument', () => {
 		]);
 	});
 
+	it('checks tables for text, headers and a caption', () => {
+		const table = (value: string, fields = {}) => ({
+			type: 'table',
+			columns: [{}],
+			rows: [{ cells: [{ id: value, content: text(value) }] }],
+			...fields
+		});
+		const document = createDocument({
+			empty: { ...table(' '), frames: frame(0, 300) },
+			rivers: {
+				...table('Nile', { headerColumns: 1, caption: text('Rivers') }),
+				frames: frame(0, 500)
+			}
+		});
+		expect(checkDocument(document).map(({ id, severity }) => [id, severity])).toEqual([
+			['empty-table:empty', 'warning'],
+			['table-header:empty', 'info'],
+			['table-caption:empty', 'info']
+		]);
+	});
+
 	it('treats text with unknown blocks as content', () => {
 		const document = createDocument({
 			chart: { type: 'text', blocks: [{ type: 'chart', data: [1] }], frames: frame(0, 300) }

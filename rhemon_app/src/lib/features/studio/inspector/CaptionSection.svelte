@@ -18,7 +18,10 @@
 	const session = getStudioSession();
 	const { editor } = session;
 
-	const request = $derived(editor.textEdit?.id === id ? editor.textEdit : undefined);
+	const request = $derived.by(() => {
+		const { textEdit } = editor;
+		return textEdit?.id === id && textEdit.elementId === undefined ? textEdit : undefined;
+	});
 	const empty = $derived(!hasInlineContent(node.caption));
 </script>
 

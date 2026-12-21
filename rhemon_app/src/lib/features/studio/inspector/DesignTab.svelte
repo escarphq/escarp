@@ -21,6 +21,7 @@
 	import ResponsiveSection from './ResponsiveSection.svelte';
 	import { resolveSelectionKind } from './selection-kind.ts';
 	import SelectionHeader from './SelectionHeader.svelte';
+	import TableDesign from './TableDesign.svelte';
 	import TransformSection from './TransformSection.svelte';
 
 	const session = getStudioSession();
@@ -63,6 +64,8 @@
 		{#key ids[0]}
 			<ChartDesign id={ids[0]} node={nodes[0]} store={editor.store} />
 		{/key}
+	{:else if kind === 'table' && ids.length === 1}
+		<TableDesign id={ids[0]} />
 	{:else if kind === 'group' && ids.length === 1}
 		<GroupLayoutSection id={ids[0]} />
 	{/if}

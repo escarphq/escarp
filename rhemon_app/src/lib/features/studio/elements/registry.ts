@@ -210,7 +210,10 @@ const ELEMENTS: ElementDefinitions = {
 		},
 		icon: Table,
 		placeable: true,
-		capabilities: { canvas: FREELY_PLACED, simple: { editContent: true, delete: true } },
+		capabilities: {
+			canvas: { ...FREELY_PLACED, editText: true },
+			simple: { editContent: true, delete: true }
+		},
 		describe: (node) => excerpt(toPlainText(node.caption))
 	},
 	chart: {

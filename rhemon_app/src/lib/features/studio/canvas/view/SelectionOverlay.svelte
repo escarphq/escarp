@@ -12,11 +12,12 @@
 		editor: CanvasEditor;
 		interaction: CanvasInteraction;
 		editingId: NodeId | undefined;
+		quiet?: boolean;
 	}
 
 	const SIZE_BADGE_OFFSET = 8;
 
-	let { editor, interaction, editingId }: Props = $props();
+	let { editor, interaction, editingId, quiet = false }: Props = $props();
 
 	const hoveredBox = $derived(
 		editor.hoveredId !== undefined &&
@@ -55,7 +56,7 @@
 </script>
 
 <svg class="overlay" aria-hidden="true">
-	{#if hoveredBox}
+	{#if hoveredBox && !quiet}
 		<ScreenBox {editor} box={hoveredBox} class="hover-outline" />
 	{/if}
 	{#if groupBox}
@@ -95,7 +96,7 @@
 	{/if}
 </svg>
 
-{#if sizeBadge}
+{#if sizeBadge && !quiet}
 	<span class="size-badge" style:left="{sizeBadge.x}px" style:top="{sizeBadge.y}px">
 		{sizeBadge.text}
 	</span>

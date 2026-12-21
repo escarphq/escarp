@@ -9,8 +9,9 @@ import type { DocumentNode } from '#lib/features/documents/types.ts';
 import type { CanvasEditor, TextEditRequest } from '../canvas/canvas-editor.svelte.ts';
 import { describeDocumentLimitProblem, measureContentItemBudget } from '../core/document-limits.ts';
 import type { StudioSession } from '../session/studio-session.svelte.ts';
+import { findTableCell, isTableNode } from '../table/table-model.ts';
 import type { CitationLabeler } from './convert.ts';
-import { TextEditor, type TextEditTarget } from './text-editor.svelte.ts';
+import { TextEditor, type TextEditorOptions, type TextEditTarget } from './text-editor.svelte.ts';
 
 export const TEXT_EDITOR_CLASS = 'studio-text-editor';
 
@@ -23,10 +24,20 @@ const TARGET_LABELS: Readonly<Record<TextEditTarget['kind'], string>> = {
 	},
 	get caption() {
 		return m.studio_text_target_caption();
+	},
+	get cell() {
+		return m.studio_text_target_cell();
 	}
 };
 
-function readTarget(node: DocumentNode | undefined): TextEditTarget | undefined {
+function readTarget(
+	node: DocumentNode | undefined,
+	elementId: string | undefined
+): TextEditTarget | undefined {
+	if (elementId !== undefined) {
+		const cell = isTableNode(node) ? findTableCell(node, elementId) : undefined;
+		return cell && { kind: 'cell', content: cell.content };
+	}
 	switch (node?.type) {
 		case 'heading':
 			return { kind: 'heading', content: node.content };
@@ -53,16 +64,18 @@ export function openTextEditor(
 	session: StudioSession,
 	request: TextEditRequest,
 	mount: HTMLElement,
-	returnFocus: () => void
+	returnFocus: () => void,
+	options: Pick<TextEditorOptions, 'keys' | 'onPaste'> = {}
 ): TextEditor | undefined {
 	const { editor } = session;
-	const target = readTarget(editor.document.nodes[request.id]);
+	const target = readTarget(editor.document.nodes[request.id], request.elementId);
 	if (!target) return undefined;
 	mount.spellcheck = true;
 	mount.setAttribute('role', 'textbox');
 	mount.setAttribute('aria-multiline', String(target.kind === 'text'));
 	mount.setAttribute('aria-label', TARGET_LABELS[target.kind]);
 	const textEditor = new TextEditor({
+		...options,
 		mount,
 		target,
 		labelCitation: labelCitations(editor),
@@ -79,7 +92,11 @@ export function openTextEditor(
 		}
 	});
 	session.attachTextEditor(textEditor);
-	textEditor.focusAt(target.kind === 'caption' ? undefined : request.point);
+	if (request.caret === undefined) {
+		textEditor.focusAt(target.kind === 'caption' ? undefined : request.point);
+	} else {
+		textEditor.placeCaret(request.caret);
+	}
 	return textEditor;
 }
 

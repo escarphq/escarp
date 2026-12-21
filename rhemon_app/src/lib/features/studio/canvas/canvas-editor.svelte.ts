@@ -28,9 +28,13 @@ import { Viewport } from './viewport.svelte.ts';
 
 export type LayoutMode = 'own' | 'inherited' | 'flow';
 
+export type TextCaret = 'end' | 'all' | { anchor: number; head: number };
+
 export interface TextEditRequest {
 	id: NodeId;
 	point: Point | undefined;
+	elementId?: string;
+	caret?: TextCaret;
 }
 
 const PREVIEW_WIDTHS: Readonly<Record<Breakpoint, number>> = {

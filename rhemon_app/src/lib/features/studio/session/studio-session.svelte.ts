@@ -25,7 +25,7 @@ import { mediaApi, type LibraryMedia, type MediaApi } from '#lib/features/media/
 import { CommandRegistry, isApplePlatform } from '../core/commands.ts';
 import { insertShape } from '../canvas/actions.ts';
 import { BREAKPOINT_LABELS } from '../canvas/breakpoints.ts';
-import { CanvasEditor } from '../canvas/canvas-editor.svelte.ts';
+import { CanvasEditor, type TextEditRequest } from '../canvas/canvas-editor.svelte.ts';
 import { createCanvasCommands } from '../canvas/commands.ts';
 import { CanvasInteraction } from '../canvas/interaction.svelte.ts';
 import type { Point } from '../canvas/geometry.ts';
@@ -42,7 +42,11 @@ import { CanvasUploads } from '../media/canvas-uploads.svelte.ts';
 import { findFigureSpot, insertFigure, type InsertionSpot } from '../media/figures.ts';
 import { ProfilePage } from '../profile/profile-page.svelte.ts';
 import { StudioMedia } from '../media/studio-media.svelte.ts';
-import type { TextEditor } from '../text/text-editor.svelte.ts';
+import { createSessionTableEditor } from '../table/session-table-editor.ts';
+import { replaceCellContent } from '../table/table-cells.ts';
+import type { TableEditor } from '../table/table-editor.svelte.ts';
+import { findTableCell, isTableNode } from '../table/table-model.ts';
+import type { TextEditor, TextEditResult } from '../text/text-editor.svelte.ts';
 import { PublishedAddress } from './published-address.svelte.ts';
 import { PublishedTextKind } from './published-text-kind.svelte.ts';
 import { createStudioCommands } from './studio-commands.ts';
@@ -125,10 +129,29 @@ const TEXT_EDIT_LABELS = {
 	get caption() {
 		return m.studio_edit_caption();
 	},
+	get cell() {
+		return m.studio_edit_cell();
+	},
 	get entries() {
 		return m.studio_edit_facts();
 	}
 } as const;
+
+type ChangedText = Extract<TextEditResult, { kind: 'changed' }>;
+
+function describeTextChange(
+	document: ArticleDocument,
+	{ id, elementId }: TextEditRequest,
+	result: ChangedText
+): Operation | undefined {
+	if (!Object.hasOwn(document.nodes, id)) return undefined;
+	if (result.field !== 'cell') return setNodeField(id, result.field, result.value);
+	const node = document.nodes[id];
+	if (elementId === undefined || !isTableNode(node) || !findTableCell(node, elementId)) {
+		return undefined;
+	}
+	return setNodeField(id, 'rows', replaceCellContent(node, elementId, result.value).rows);
+}
 
 export class StudioSession {
 	readonly article: PublishedArticle | null;
@@ -181,6 +204,7 @@ export class StudioSession {
 	openMediaId = $state<AssetId | undefined>();
 	chartDataId = $state<NodeId | undefined>();
 	mediaDialog = $state.raw<MediaDialogRequest | undefined>();
+	tableEditor = $state.raw<TableEditor | undefined>();
 	#textEditor: TextEditor | undefined;
 	readonly #startKey: string;
 
@@ -322,8 +346,7 @@ export class StudioSession {
 		if (!request) return undefined;
 		const result = this.#textEditor?.read();
 		if (result?.kind !== 'changed') return undefined;
-		if (!Object.hasOwn(this.editor.store.committedDocument.nodes, request.id)) return undefined;
-		return setNodeField(request.id, result.field, result.value);
+		return describeTextChange(this.editor.store.committedDocument, request, result);
 	}
 
 	get theme(): StudioTheme {
@@ -489,6 +512,7 @@ export class StudioSession {
 		const type = this.document.nodes[id]?.type;
 		if (type === 'chart') this.openChartData(id);
 		else if (type === 'formula') void this.#editFormula(id);
+		else if (type === 'table') this.startTableEdit(id, point);
 		else this.startTextEdit(id, point);
 	}
 
@@ -517,7 +541,7 @@ export class StudioSession {
 	startTextEdit(id: NodeId, point?: Point) {
 		const { editor } = this;
 		if (editor.readerPreview || !editor.can(id, 'editText')) return;
-		this.finishTextEdit();
+		this.finishTableEdit();
 		this.setTool('select');
 		editor.selection.replace([id]);
 		this.textNotice = undefined;
@@ -550,11 +574,24 @@ export class StudioSession {
 		this.#textEditor = undefined;
 		const result = textEditor?.read();
 		this.textNotice = result?.kind === 'invalid' ? result.reason : undefined;
-		if (result?.kind !== 'changed' || !Object.hasOwn(this.document.nodes, request.id)) return;
-		editor.store.commit({
-			label: TEXT_EDIT_LABELS[result.field],
-			operations: [setNodeField(request.id, result.field, result.value)]
-		});
+		if (result?.kind !== 'changed') return;
+		const operation = describeTextChange(editor.store.committedDocument, request, result);
+		if (!operation) return;
+		editor.store.commit({ label: TEXT_EDIT_LABELS[result.field], operations: [operation] });
+	}
+
+	startTableEdit(id: NodeId, point?: Point) {
+		const { editor } = this;
+		if (editor.readerPreview || !editor.can(id, 'editText')) return;
+		this.finishTableEdit();
+		this.setTool('select');
+		editor.selection.replace([id]);
+		this.tableEditor = createSessionTableEditor(this, id, point);
+	}
+
+	finishTableEdit() {
+		this.finishTextEdit();
+		this.tableEditor = undefined;
 	}
 
 	openContextMenu(request: ContextMenuRequest) {

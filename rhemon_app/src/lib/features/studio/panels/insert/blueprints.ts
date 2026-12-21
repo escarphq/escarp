@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 
 import { m } from '#lib/paraglide/messages.js';
-import type { NodeId, TextBlock } from '#lib/features/documents/types.ts';
+import type { NodeId, TableNode, TextBlock } from '#lib/features/documents/types.ts';
 import type { Insertion } from '../../canvas/placement.ts';
 
 export type CreateId = () => NodeId;
@@ -13,6 +13,8 @@ const TEXT_HEIGHT = 32;
 const FORMULA_HEIGHT = 64;
 const CHART_HEIGHT = 360;
 const MAX_CHART_WIDTH = 640;
+const TABLE_SIZE = 3;
+const TABLE_ROW_HEIGHT = 40;
 
 export function createSectionInsertion(createId: CreateId): Insertion {
 	const sectionId = createId();
@@ -74,5 +76,23 @@ export function createChartInsertion(createId: CreateId): Insertion {
 				measure: ({ width }) => ({ width: Math.min(width, MAX_CHART_WIDTH), height: CHART_HEIGHT })
 			}
 		]
+	};
+}
+
+export function createTableInsertion(createId: CreateId): Insertion {
+	const nodeId = createId();
+	const lines = Array.from({ length: TABLE_SIZE });
+	const node: TableNode = {
+		type: 'table',
+		columns: lines.map(() => ({})),
+		rows: lines.map(() => ({ cells: lines.map(() => ({ id: createId(), content: [] })) })),
+		headerRows: 1
+	};
+	const height = TABLE_SIZE * TABLE_ROW_HEIGHT;
+	return {
+		label: m.studio_history_insert_table(),
+		nodeId,
+		nodes: { [nodeId]: node },
+		placed: [{ id: nodeId, measure: ({ width }) => ({ width, height }) }]
 	};
 }

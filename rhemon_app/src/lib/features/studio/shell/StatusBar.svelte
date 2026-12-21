@@ -11,6 +11,7 @@
 	import { describeNode, resolveElement } from '../elements/registry.ts';
 	import { BREAKPOINT_LABELS, getStudioSession } from '../session/studio-session.svelte.ts';
 	import { findTool } from '../session/tools.ts';
+	import type { TableEditor } from '../table/table-editor.svelte.ts';
 	import IconButton from '../ui/IconButton.svelte';
 	import MenuList from '../ui/MenuList.svelte';
 	import { commandEntry } from './menus.ts';
@@ -44,12 +45,24 @@
 		});
 	});
 
+	function describeTableHint(table: TableEditor): string {
+		const { limitProblem } = editor.store;
+		return (
+			table.notice ??
+			session.textNotice ??
+			(limitProblem && describeDocumentLimitProblem(limitProblem)) ??
+			(editor.textEdit ? m.studio_status_hint_table_text() : m.studio_status_hint_table_cells())
+		);
+	}
+
 	const hint = $derived.by(() => {
 		if (editor.readerPreview)
 			return { text: m.studio_status_hint_reader_preview(), informative: true };
 		if (session.crop.active) {
 			return { text: m.studio_status_hint_cropping(), informative: true };
 		}
+		if (session.tableEditor)
+			return { text: describeTableHint(session.tableEditor), informative: true };
 		if (editor.textEdit) {
 			return {
 				text: session.textNotice ?? m.studio_status_hint_editing_text(),
