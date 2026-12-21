@@ -54,4 +54,20 @@ describe('FormulaCache', () => {
 		now = 5_000;
 		expect(cache.find('a', 'block')).toBeUndefined();
 	});
+
+	it('remembers failures even when results push them out of the cache', () => {
+		let now = 0;
+		vi.spyOn(performance, 'now').mockImplementation(() => now);
+		const cache = new FormulaCache();
+		cache.storeFailure('a', 'block', FAILURE);
+		now = 5_000;
+		cache.storeFailure('a', 'block', FAILURE);
+		cache.store('b', 'block', createResult(60_000));
+		cache.store('c', 'block', createResult(60_000));
+		expect(cache.find('a', 'block')).toBeUndefined();
+		cache.storeFailure('a', 'block', FAILURE);
+
+		now += 60_000;
+		expect(cache.find('a', 'block')).toBe(FAILURE);
+	});
 });
