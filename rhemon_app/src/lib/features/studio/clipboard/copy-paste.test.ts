@@ -234,6 +234,74 @@ describe('sources', () => {
 		expect(sources).toEqual({ [SOURCE]: { redacted: true } });
 	});
 
+	function pasteTwice(sources: ArticleDocument['sources']) {
+		const createId = createIds();
+		const target = { container: 'article', after: undefined };
+		let document = createDocument({}, undefined, sources);
+		const cited: string[][] = [];
+		for (let round = 0; round < 2; round += 1) {
+			const pasted = pasteElements(document, content, target, createId);
+			document = applyTransaction(document, pasted.transaction).document;
+			const [block] = document.nodes[pasted.selected[0]].blocks as {
+				content: { sources: string[] }[];
+			}[];
+			cited.push(block.content[1].sources);
+		}
+		return { sources: document.sources, cited };
+	}
+
+	it('reuses the added source when the same source is pasted twice', () => {
+		const { sources, cited } = pasteTwice({});
+		expect(cited[1]).toEqual(cited[0]);
+		expect(sources).toEqual({ [cited[0][0]]: { csl } });
+	});
+
+	it('reuses the added source when the copied id holds a different source', () => {
+		const changed = { csl: { ...csl, author: [{ family: 'Granit' }] } };
+		const { sources, cited } = pasteTwice({ [SOURCE]: changed });
+		expect(cited[0]).not.toEqual([SOURCE]);
+		expect(cited[1]).toEqual(cited[0]);
+		expect(sources).toEqual({ [SOURCE]: changed, [cited[0][0]]: { csl } });
+	});
+
+	it('never merges different sources with the same title', () => {
+		const sameTitle = { csl: { ...csl, publisher: 'Stone Press' } };
+		const other = '019b3333-3333-7333-8333-333333333333';
+		const { sources, cited } = pasteWithSources({ [other]: sameTitle });
+		expect(cited).not.toEqual([other]);
+		expect(sources).toEqual({ [other]: sameTitle, [cited![0]]: { csl } });
+	});
+
+	it('reuses the oldest of several identical sources', () => {
+		const older = '019b0001-0000-7000-8000-000000000001';
+		const newer = '019b0002-0000-7000-8000-000000000001';
+		const { cited } = pasteWithSources({ [newer]: { csl: { ...csl } }, [older]: { csl } });
+		expect(cited).toEqual([older]);
+	});
+
+	it('never reuses a removed source for a source with another id', () => {
+		const removed = '019b4444-4444-7444-8444-444444444444';
+		const { sources, cited } = pasteWithSources({ [removed]: { redacted: true } });
+		expect(cited).not.toEqual([removed]);
+		expect(sources).toEqual({ [removed]: { redacted: true }, [cited![0]]: { csl } });
+	});
+
+	it('cites a source only once when two copied sources become the same', () => {
+		const twin = '019b5555-5555-7555-8555-555555555555';
+		const both = createParagraph({ type: 'citation', id: 'citation', sources: [SOURCE, twin] });
+		const copied = copy(
+			createDocument({ both }, undefined, { [SOURCE]: { csl }, [twin]: { csl: { ...csl } } }),
+			['both']
+		);
+		const pasted = paste(createDocument({}), copied.content);
+		const [block] = pasted.document.nodes[pasted.selected[0]].blocks as {
+			content: { sources: string[] }[];
+		}[];
+		expect(block.content[0].sources).toHaveLength(1);
+		expect(Object.keys(pasted.document.sources)).toHaveLength(1);
+		expect(findProblems(pasted.document)).toEqual([]);
+	});
+
 	it('reports citations whose source did not travel', () => {
 		const removed = createDocument({ text }, undefined, { [SOURCE]: { redacted: true } });
 		const orphaned = copy(removed, ['text']);
