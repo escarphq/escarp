@@ -57,6 +57,16 @@ impl IdMapping {
         Ok(Self { pairs: mapping })
     }
 
+    pub fn extended_for(&self, retired: impl IntoIterator<Item = Id>) -> Self {
+        let replacements: BTreeSet<Id> = self.pairs.values().copied().collect();
+        let missing = retired
+            .into_iter()
+            .filter(|id| !self.pairs.contains_key(id) && !replacements.contains(id));
+        let mut pairs = Self::fresh_for(missing).pairs;
+        pairs.extend(self.pairs());
+        Self { pairs }
+    }
+
     pub fn get(&self, retired: Id) -> Option<Id> {
         self.pairs.get(&retired).copied()
     }

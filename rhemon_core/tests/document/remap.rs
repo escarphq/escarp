@@ -322,3 +322,20 @@ fn explicit_mappings_must_be_injective_and_not_chained() {
     );
     assert_eq!(IdMapping::from_pairs([(a, b)]).unwrap().get(a), Some(b));
 }
+
+#[test]
+fn extended_mappings_keep_their_pairs_and_add_only_missing_ones() {
+    let known = id_of(UNKNOWN_CONTAINER);
+    let replacement = id_of(UNKNOWN_CHILD);
+    let missing = id_of(UNKNOWN_CHILD_PARAGRAPH);
+    let mapping = IdMapping::from_pairs([(known, replacement)]).unwrap();
+
+    let extended = mapping.extended_for([known, replacement, missing]);
+
+    assert_eq!(extended.get(known), Some(replacement));
+    assert_eq!(extended.get(replacement), None);
+    let fresh = extended.get(missing).unwrap();
+    assert!(![known, replacement, missing].contains(&fresh));
+    assert_eq!(extended.pairs().count(), 2);
+    assert!(IdMapping::from_pairs(extended.pairs()).is_ok());
+}

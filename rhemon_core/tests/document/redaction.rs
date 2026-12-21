@@ -818,3 +818,52 @@ fn a_reused_retirement_index_matches_fresh_plans() {
         );
     }
 }
+
+#[test]
+fn removed_ids_are_the_replacements_of_every_removed_element() {
+    let source = article_with_wide_layout();
+    let before = parse(source.clone());
+    assert_eq!(before.removed_ids(), BTreeSet::new());
+    assert!(!before.is_fully_removed());
+
+    for target in [TITLE, INTRO, HISTORY, FIGURE, FACTS, SHAPE] {
+        let outcome = redacted(source.clone(), &[target]);
+        let fresh = id_of(&outcome.fresh(target));
+
+        assert!(outcome.document.removed_ids().contains(&fresh), "{target}");
+        assert!(!outcome.document.is_fully_removed(), "{target}");
+    }
+}
+
+#[test]
+fn text_stays_readable_until_all_its_parts_are_removed() {
+    let mut source = article_with_wide_layout();
+    let kept = source["nodes"][INTRO]["blocks"][0].clone();
+    let other = text_node(SUB_PARAGRAPH, SECRET_SUB)["blocks"][0].clone();
+    source["nodes"][INTRO]["blocks"] = json!([kept, other]);
+    let paragraph = kept["id"].as_str().unwrap();
+
+    let partly = redacted(source.clone(), &[paragraph]);
+    let removed = partly.document.removed_ids();
+    assert!(removed.contains(&id_of(&partly.fresh(paragraph))));
+    assert!(!removed.contains(&id_of(SUB_PARAGRAPH)));
+    assert!(!removed.contains(&id_of(INTRO)));
+
+    let wholly = redacted(source, &[paragraph, SUB_PARAGRAPH]);
+    assert!(wholly.document.removed_ids().contains(&id_of(INTRO)));
+}
+
+#[test]
+fn whole_removals_and_fallback_documents_are_fully_removed() {
+    for source in [article_with_wide_layout(), free_article()] {
+        let outcome = redaction_of(source, &RedactionTargets::Everything).unwrap();
+        assert!(outcome.document.is_fully_removed());
+    }
+    for kind in [DocumentKind::Article, DocumentKind::Profile] {
+        assert!(
+            redaction_fallback_document(kind)
+                .unwrap()
+                .is_fully_removed()
+        );
+    }
+}

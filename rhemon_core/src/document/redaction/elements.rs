@@ -133,6 +133,89 @@ impl Document {
         }
         owners
     }
+
+    pub fn removed_ids(&self) -> BTreeSet<Id> {
+        let mut removed: BTreeSet<Id> = self
+            .sources()
+            .iter()
+            .filter(|(_, source)| source.is_redacted())
+            .map(|(&id, _)| id)
+            .collect();
+        for (&id, node) in self.nodes() {
+            match &node.kind {
+                NodeKind::Redacted => {
+                    removed.insert(id);
+                }
+                NodeKind::Heading { content } if is_removed(content) => {
+                    removed.insert(id);
+                }
+                NodeKind::Text { blocks } => {
+                    let mut readable = false;
+                    for block in blocks {
+                        readable |= !collect_removed_block(block, &mut removed);
+                    }
+                    if !readable {
+                        removed.insert(id);
+                    }
+                }
+                NodeKind::Facts { entries } => {
+                    let mut readable = false;
+                    for entry in entries {
+                        if is_removed(&entry.label) && is_removed(&entry.value) {
+                            removed.insert(entry.id);
+                        } else {
+                            readable = true;
+                        }
+                    }
+                    if !readable {
+                        removed.insert(id);
+                    }
+                }
+                _ => {}
+            }
+        }
+        removed
+    }
+
+    pub fn is_fully_removed(&self) -> bool {
+        let mut remaining = self.positional_ids();
+        remaining.remove(&self.root());
+        remaining.is_subset(&self.removed_ids())
+    }
+}
+
+fn collect_removed_block(block: &Block, removed: &mut BTreeSet<Id>) -> bool {
+    match &block.kind {
+        BlockKind::Paragraph { id, content } => {
+            let is_block_removed = is_removed(content);
+            if is_block_removed {
+                removed.insert(*id);
+            }
+            is_block_removed
+        }
+        BlockKind::List { id, items, .. } => {
+            let mut readable = false;
+            for item in items {
+                if is_removed(&item.content) {
+                    removed.insert(item.id);
+                } else {
+                    readable = true;
+                }
+            }
+            if !readable {
+                removed.insert(*id);
+            }
+            !readable
+        }
+        BlockKind::Unknown { .. } => false,
+    }
+}
+
+fn is_removed(inlines: &[Inline]) -> bool {
+    !inlines.is_empty()
+        && inlines
+            .iter()
+            .all(|inline| matches!(inline.kind, InlineKind::Redaction))
 }
 
 pub(super) fn holds_redaction(inlines: &[Inline]) -> bool {
