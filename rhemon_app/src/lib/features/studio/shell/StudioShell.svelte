@@ -172,7 +172,7 @@
 		grid-template-rows:
 			var(--studio-menubar-height) auto minmax(0, 1fr)
 			var(--studio-statusbar-height);
-		overflow: hidden;
+		overflow: clip;
 		user-select: none;
 	}
 

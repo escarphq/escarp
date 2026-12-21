@@ -85,7 +85,8 @@
 	}
 
 	.body {
+		position: relative;
 		min-block-size: 0;
-		overflow: hidden;
+		overflow: clip;
 	}
 </style>

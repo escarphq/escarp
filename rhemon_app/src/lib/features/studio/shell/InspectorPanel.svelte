@@ -77,6 +77,7 @@
 	}
 
 	.body {
+		position: relative;
 		min-block-size: 0;
 		overflow-x: hidden;
 		overflow-y: auto;
