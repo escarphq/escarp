@@ -125,7 +125,7 @@ async function openRevision(width: number, document: ArticleDocument): Promise<v
 	const article = createArticle(document);
 	await openPage(width, RevisionPage, {
 		params: { slug: article.slug, revision: article.revision.id },
-		data: { article, media: {}, isCurrent: false }
+		data: { article, media: {}, headRevisionId: '0198f2d0-0000-7000-8000-000000000099' }
 	});
 }
 

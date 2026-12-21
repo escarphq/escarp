@@ -4,17 +4,25 @@
 	import ProfileLink from '#lib/features/profiles/ProfileLink.svelte';
 	import InlineMessage from '#lib/i18n/InlineMessage.svelte';
 	import { m } from '#lib/paraglide/messages.js';
-	import { resolveArticlePath, resolveHistoryPath, type ArticleAddress } from './address.ts';
+	import {
+		resolveArticlePath,
+		resolveHistoryPath,
+		resolveRevisionPath,
+		type ArticleAddress
+	} from './address.ts';
 	import type { RevisionInfo } from './api.ts';
 	import { formatRevisionTimestamp } from './format.ts';
+	import RevisionRestore from './RevisionRestore.svelte';
 
 	interface Props {
 		address: ArticleAddress;
 		revision: RevisionInfo;
-		isCurrent: boolean;
+		headRevisionId: string;
 	}
 
-	let { address, revision, isCurrent }: Props = $props();
+	let { address, revision, headRevisionId }: Props = $props();
+
+	const isCurrent = $derived(revision.id === headRevisionId);
 
 	function describePublication(date: string, author: string): string {
 		return revision.author
@@ -45,11 +53,23 @@
 		{#if revision.summary}
 			<p class="summary">{m.revision_notice_summary({ summary: revision.summary })}</p>
 		{/if}
+		{#if revision.restoredFrom}
+			<p>
+				<a href={resolveRevisionPath(address, revision.restoredFrom.revisionId)}>
+					{m.revision_restored_from({
+						date: formatRevisionTimestamp(revision.restoredFrom.createdAt)
+					})}
+				</a>
+			</p>
+		{/if}
 		<p class="links">
 			<a href={resolveArticlePath(address)}>
 				{isCurrent ? m.revision_notice_read() : m.revision_notice_go_current()}
 			</a>
 			<a href={resolveHistoryPath(address)}>{m.revision_history()}</a>
+			{#if !isCurrent}
+				<RevisionRestore {address} {revision} {headRevisionId} />
+			{/if}
 		</p>
 	</div>
 </section>
@@ -105,6 +125,7 @@
 	.links {
 		display: flex;
 		flex-wrap: wrap;
+		align-items: center;
 		gap: var(--space-1) var(--space-4);
 		margin-block-start: var(--space-1);
 	}

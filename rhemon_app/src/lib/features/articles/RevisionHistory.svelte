@@ -35,8 +35,17 @@
 		</HistoryEntryLine>
 		{#if revision.summary}
 			<p class="summary" lang={page.language} dir={direction}>{revision.summary}</p>
-		{:else}
+		{:else if !revision.restoredFrom}
 			<p class="summary missing">{m.revision_no_summary()}</p>
+		{/if}
+		{#if revision.restoredFrom}
+			<p class="summary">
+				<a href={resolveRevisionPath(page, revision.restoredFrom.revisionId)}>
+					{m.revision_restored_from({
+						date: formatRevisionTimestamp(revision.restoredFrom.createdAt)
+					})}
+				</a>
+			</p>
 		{/if}
 	{/snippet}
 </HistoryList>

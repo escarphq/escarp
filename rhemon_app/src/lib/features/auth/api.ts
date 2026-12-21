@@ -75,8 +75,8 @@ export async function loadAccount(): Promise<AccountLookup> {
 		: { kind: 'failed', failure: UNEXPECTED_RESPONSE };
 }
 
-export async function loadCsrfToken(): Promise<CsrfTokenLookup> {
-	const session = await getApiJson('/api/v1/auth/session');
+export async function loadCsrfToken(signal?: AbortSignal): Promise<CsrfTokenLookup> {
+	const session = await getApiJson('/api/v1/auth/session', signal);
 	if (!session.ok) return session;
 	const token = readCsrfToken(session.body);
 	return token === null ? { ok: false, failure: UNEXPECTED_RESPONSE } : { ok: true, token };

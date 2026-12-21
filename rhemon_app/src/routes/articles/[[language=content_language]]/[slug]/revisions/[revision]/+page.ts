@@ -26,6 +26,6 @@ export async function load(event: PageLoadEvent) {
 	return {
 		article,
 		media: await resolveDocumentMedia(fetch, article.document),
-		isCurrent: requireLoaded(head).headRevisionId === article.revision.id
+		headRevisionId: requireLoaded(head).headRevisionId
 	};
 }

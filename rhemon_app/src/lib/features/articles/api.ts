@@ -25,12 +25,18 @@ export interface RevisionAuthor {
 	username: string;
 }
 
+export interface RestoredRevision {
+	revisionId: string;
+	createdAt: string;
+}
+
 export interface RevisionInfo {
 	id: string;
 	parentId: string | null;
 	author: RevisionAuthor | null;
 	summary: string;
 	createdAt: string;
+	restoredFrom?: RestoredRevision;
 }
 
 export interface TranslationSource {
@@ -156,6 +162,27 @@ export function loadCurrentArticle(
 
 function articlePath(article: string): ApiPath {
 	return `/api/v1/articles/${encodeURIComponent(article)}`;
+}
+
+const REFRESH_TIMEOUT_MS = 10_000;
+
+export async function refreshArticleResponses(fetch: ApiFetch, article: string): Promise<void> {
+	const signal = AbortSignal.timeout(REFRESH_TIMEOUT_MS);
+	const paths = [
+		articlePath(article),
+		`/api/v1/articles/${encodeURIComponent(article)}/revisions?limit=1`,
+		`/api/v1/articles/${encodeURIComponent(article)}/revisions?limit=${REVISION_PAGE_SIZE}`
+	];
+	await Promise.allSettled(
+		paths.map((path) =>
+			fetch(path, {
+				credentials: 'omit',
+				cache: 'reload',
+				headers: { Accept: 'application/json' },
+				signal
+			})
+		)
+	);
 }
 
 export function loadArticleRevision(
@@ -289,9 +316,20 @@ function readRevision(value: unknown): RevisionInfo | null {
 	const summary = readString(value.summary);
 	const createdAt = readString(value.created_at);
 	const parentId = value.parent_id === null ? null : readString(value.parent_id);
+	const restoredFrom = readRestoredRevision(value.restored_from);
 	if (id === null || summary === null || createdAt === null) return null;
 	if (parentId === null && value.parent_id !== null) return null;
-	return { id, parentId, author, summary, createdAt };
+	if (restoredFrom === undefined) return null;
+	return { id, parentId, author, summary, createdAt, restoredFrom: restoredFrom ?? undefined };
+}
+
+function readRestoredRevision(value: unknown): RestoredRevision | null | undefined {
+	if (value === undefined || value === null) return null;
+	if (!isRecord(value)) return undefined;
+	const revisionId = readString(value.revision_id);
+	const createdAt = readString(value.created_at);
+	if (revisionId === null || createdAt === null) return undefined;
+	return { revisionId, createdAt };
 }
 
 export function readDocument(value: unknown): ArticleDocument | null {
