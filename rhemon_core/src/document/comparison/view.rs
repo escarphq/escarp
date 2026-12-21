@@ -192,7 +192,7 @@ fn visit_objects<'a>(
 }
 
 pub(super) fn aspect_of(node_type: &str, field: &str) -> Aspect {
-    if matches!(field, "frames" | "layouts") {
+    if matches!(field, "frames" | "layouts" | "style") {
         return Aspect::Presentation;
     }
     match (node_type, field) {
@@ -200,11 +200,21 @@ pub(super) fn aspect_of(node_type: &str, field: &str) -> Aspect {
         | ("text", "blocks")
         | ("figure", "media" | "alt" | "decorative" | "caption")
         | ("facts", "entries")
-        | ("path", "alt") => Aspect::Content,
+        | ("path", "alt")
+        | ("table", "columns" | "rows" | "headerRows" | "headerColumns" | "caption")
+        | (
+            "chart",
+            "chart" | "title" | "description" | "categories" | "series" | "unit" | "xAxis"
+            | "yAxis" | "horizontal" | "stacked" | "caption",
+        )
+        | ("formula", "tex" | "alt" | "caption")
+        | ("connector", "from" | "to" | "alt") => Aspect::Content,
         ("shape", "shape" | "fill")
-        | ("path", "width" | "height" | "points" | "closed" | "stroke" | "fill") => {
-            Aspect::Presentation
-        }
+        | ("path", "width" | "height" | "points" | "closed" | "stroke" | "fill")
+        | ("figure", "crop" | "fit")
+        | ("table", "lines")
+        | ("chart", "legend" | "values")
+        | ("connector", "route" | "stroke" | "start" | "end" | "z") => Aspect::Presentation,
         _ => Aspect::Unknown,
     }
 }
@@ -287,4 +297,25 @@ fn find_out_of_order(sequence: &[(Id, usize)]) -> Vec<Id> {
         .filter(|(_, in_order)| !in_order)
         .map(|((id, _), _)| *id)
         .collect()
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn knows_the_aspect_of_every_field() {
+        let document: Value = serde_json::from_str(include_str!(
+            "../../../../rhemon_app/src/lib/fixtures/documents/platonic-solids.json"
+        ))
+        .unwrap();
+        for node in document["nodes"].as_object().unwrap().values() {
+            let fields = node.as_object().unwrap();
+            for field in fields.keys() {
+                let is_known = matches!(field.as_str(), TYPE_FIELD | CHILDREN_FIELD)
+                    || aspect_of(node_type(fields), field) != Aspect::Unknown;
+                assert!(is_known, "{} {field}", node_type(fields));
+            }
+        }
+    }
 }

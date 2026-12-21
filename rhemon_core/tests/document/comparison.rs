@@ -689,3 +689,132 @@ fn independent_later_changes_survive_every_revert() {
     }
     assert!(reverts > 100, "{reverts}");
 }
+
+fn platonic_solids() -> Value {
+    serde_json::from_str(include_str!(
+        "../../../rhemon_app/src/lib/fixtures/documents/platonic-solids.json"
+    ))
+    .unwrap()
+}
+
+fn solid(number: u32) -> String {
+    format!("01a2a000-0000-7000-8000-{number:012x}")
+}
+
+fn segments(from: &Value, to: &Value) -> Value {
+    let comparison = compare(from, to);
+    assert_eq!(comparison.changes.len(), 1);
+    serde_json::to_value(&comparison.changes[0].text).unwrap()
+}
+
+fn changed_segments(from: &Value, to: &Value) -> Vec<Value> {
+    let segments = segments(from, to);
+    let segments = segments.as_array().unwrap().iter();
+    segments
+        .filter(|segment| segment["operation"] != "equal")
+        .cloned()
+        .collect()
+}
+
+#[test]
+fn separates_the_design_of_elements_from_their_content() {
+    let from = platonic_solids();
+    let mut to = from.clone();
+    let nodes = &mut to["nodes"];
+    nodes[&solid(4)]["lines"] = json!({ "show": "outline" });
+    nodes[&solid(4)]["headerRows"] = json!(1);
+    nodes[&solid(5)]["legend"] = json!("bottom");
+    nodes[&solid(5)]["title"] = json!("Platonic solids");
+    nodes[&solid(7)]["style"] = json!({ "radius": 4 });
+    nodes[&solid(10)]["route"] = json!("elbow");
+
+    assert_eq!(
+        change_ids(&from, &to),
+        [
+            change(&solid(4), "content"),
+            change(&solid(4), "presentation"),
+            change(&solid(5), "content"),
+            change(&solid(5), "presentation"),
+            change(&solid(7), "presentation"),
+            change(&solid(10), "presentation"),
+        ]
+    );
+    assert_eq!(reverted(&to, &from, &to, None), canonical(&from));
+}
+
+#[test]
+fn describes_changed_cells_series_and_formulas() {
+    let from = platonic_solids();
+
+    let mut to = from.clone();
+    to["nodes"][&solid(4)]["rows"][1]["cells"][0]["content"][0]["text"] = json!("Sides");
+    assert_eq!(
+        changed_segments(&from, &to),
+        [
+            json!({ "operation": "delete", "kind": "text", "text": "Faces" }),
+            json!({ "operation": "insert", "kind": "text", "text": "Sides" }),
+        ]
+    );
+
+    let mut to = from.clone();
+    to["nodes"][&solid(5)]["categories"][0] = json!("Pyramid");
+    assert_eq!(
+        changed_segments(&from, &to),
+        [
+            json!({ "operation": "delete", "kind": "text", "text": "Tetrahedron" }),
+            json!({ "operation": "insert", "kind": "text", "text": "Pyramid" }),
+        ]
+    );
+
+    let mut to = from.clone();
+    to["nodes"][&solid(6)]["tex"] = json!("x = 1");
+    assert!(!changed_segments(&from, &to).is_empty());
+}
+
+#[test]
+fn compares_formulas_in_text_as_a_whole() {
+    let text = |tex: &str| {
+        let mut document = article();
+        document["nodes"][HISTORY_TEXT]["blocks"][0]["content"] =
+            json!([{ "type": "math", "tex": tex, "alt": "energy" }]);
+        document
+    };
+
+    assert_eq!(
+        segments(&text("E = m"), &text("E = mc^2")),
+        json!([
+            { "operation": "delete", "kind": "math", "tex": "E = m", "alt": "energy" },
+            { "operation": "insert", "kind": "math", "tex": "E = mc^2", "alt": "energy" }
+        ])
+    );
+}
+
+#[test]
+fn compares_the_attribution_of_quotes() {
+    let quote = |attribution: &str| {
+        let mut document = article();
+        let block = &mut document["nodes"][HISTORY_TEXT]["blocks"][0];
+        block["type"] = json!("quote");
+        block["attribution"] = json!([{ "type": "text", "text": attribution }]);
+        document
+    };
+
+    assert_eq!(
+        changed_segments(&quote("Socrates"), &quote("Plato")),
+        [
+            json!({ "operation": "delete", "kind": "text", "text": "Socrates" }),
+            json!({ "operation": "insert", "kind": "text", "text": "Plato" }),
+        ]
+    );
+}
+
+#[test]
+fn brings_back_removed_elements_with_their_design() {
+    let from = platonic_solids();
+    let mut to = from.clone();
+    for number in [4, 5, 6, 7, 10] {
+        remove_child(&mut to, &solid(1), &solid(number));
+        to["nodes"].as_object_mut().unwrap().remove(&solid(number));
+    }
+    assert_eq!(reverted(&to, &from, &to, None), canonical(&from));
+}

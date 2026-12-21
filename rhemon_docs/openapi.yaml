@@ -8300,7 +8300,7 @@ components:
           enum: [equal, insert, delete]
         kind:
           type: string
-          enum: [text, citation, redaction]
+          enum: [text, citation, math, redaction]
         text:
           type: string
           description: Present exactly if `kind` is `text`.
@@ -8313,6 +8313,12 @@ components:
         locator:
           type: string
           description: The cited place, if the citation names one.
+        tex:
+          type: string
+          description: Present exactly if `kind` is `math`.
+        alt:
+          type: string
+          description: The description of a formula, if it has one.
     RevertConflictReason:
       type: string
       enum:

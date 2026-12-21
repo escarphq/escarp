@@ -52,9 +52,10 @@ describe('readComparison', () => {
 		});
 	});
 
-	it('reads citations and removed passages between words', () => {
+	it('reads citations, formulas and removed passages between words', () => {
 		const text = [
 			{ operation: 'insert', kind: 'citation', sources: ['atlas', 7], locator: 'p. 4' },
+			{ operation: 'delete', kind: 'math', tex: 'V - E + F', alt: 'V minus E plus F' },
 			{ operation: 'equal', kind: 'redaction' }
 		];
 
@@ -62,6 +63,7 @@ describe('readComparison', () => {
 			readComparison(createComparisonBody([createChangeBody({ text })]))?.changes[0].text
 		).toEqual([
 			{ operation: 'insert', kind: 'citation', sources: ['atlas'], locator: 'p. 4' },
+			{ operation: 'delete', kind: 'math', tex: 'V - E + F', alt: 'V minus E plus F' },
 			{ operation: 'equal', kind: 'redaction' }
 		]);
 	});

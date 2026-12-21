@@ -30,7 +30,11 @@
 			dir={getTextDirection()}
 		>
 			[{citation}]
-		</span>{:else}<span class="redaction" lang={getLocale()} dir={getTextDirection()}>
+		</span>{:else if segment.kind === 'math'}<code dir="ltr">{segment.tex}</code>{:else}<span
+			class="redaction"
+			lang={getLocale()}
+			dir={getTextDirection()}
+		>
 			{m.reader_inline_removed()}
 		</span>{/if}
 </TextRun>

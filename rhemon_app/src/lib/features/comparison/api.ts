@@ -23,6 +23,7 @@ export type TextOperation = 'equal' | 'insert' | 'delete';
 export type SegmentContent =
 	| { kind: 'text'; text: string }
 	| { kind: 'citation'; sources: string[]; locator?: string }
+	| { kind: 'math'; tex: string; alt?: string }
 	| { kind: 'redaction' };
 
 export type TextSegment = SegmentContent & { operation: TextOperation };
@@ -183,6 +184,9 @@ function readSegment(value: unknown): TextSegment | null {
 	if (value.kind === 'redaction') return { operation, kind: 'redaction' };
 	if (value.kind === 'text' && typeof value.text === 'string') {
 		return { operation, kind: 'text', text: value.text };
+	}
+	if (value.kind === 'math' && typeof value.tex === 'string') {
+		return { operation, kind: 'math', tex: value.tex, alt: readString(value.alt) ?? undefined };
 	}
 	if (value.kind !== 'citation' || !Array.isArray(value.sources)) return null;
 	return {

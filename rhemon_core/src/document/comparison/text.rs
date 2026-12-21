@@ -7,10 +7,41 @@ use unicode_segmentation::UnicodeSegmentation;
 use super::view::{Fields, node_type};
 
 const MAX_EDIT_DISTANCE: usize = 1_000;
-const TEXT_FIELDS: [&str; 8] = [
-    "alt", "caption", "label", "value", "content", "items", "entries", "blocks",
+const TEXT_FIELDS: [&str; 20] = [
+    "title",
+    "description",
+    "tex",
+    "alt",
+    "caption",
+    "label",
+    "value",
+    "unit",
+    "name",
+    "content",
+    "attribution",
+    "xAxis",
+    "yAxis",
+    "categories",
+    "series",
+    "items",
+    "entries",
+    "blocks",
+    "rows",
+    "cells",
 ];
-const TEXT_BREAKING_FIELDS: [&str; 5] = ["alt", "caption", "label", "value", "content"];
+const TEXT_BREAKING_FIELDS: [&str; 11] = [
+    "title",
+    "description",
+    "tex",
+    "alt",
+    "caption",
+    "label",
+    "value",
+    "unit",
+    "name",
+    "content",
+    "attribution",
+];
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize)]
 #[serde(rename_all = "snake_case")]
@@ -38,6 +69,11 @@ pub enum SegmentContent {
         #[serde(skip_serializing_if = "Option::is_none")]
         locator: Option<Value>,
     },
+    Math {
+        tex: String,
+        #[serde(skip_serializing_if = "String::is_empty")]
+        alt: String,
+    },
     Redaction,
 }
 
@@ -47,6 +83,10 @@ enum Token<'a> {
     Citation {
         sources: &'a Value,
         locator: Option<&'a Value>,
+    },
+    Math {
+        tex: &'a str,
+        alt: &'a str,
     },
     Redaction,
 }
@@ -60,6 +100,10 @@ impl Token<'_> {
             Self::Citation { sources, locator } => SegmentContent::Citation {
                 sources: sources.clone(),
                 locator: locator.cloned(),
+            },
+            Self::Math { tex, alt } => SegmentContent::Math {
+                tex: tex.to_owned(),
+                alt: alt.to_owned(),
             },
             Self::Redaction => SegmentContent::Redaction,
         }
@@ -202,7 +246,10 @@ fn trace_back<'t, 'a>(
 }
 
 fn has_text(node_type: &str) -> bool {
-    matches!(node_type, "heading" | "text" | "figure" | "facts")
+    matches!(
+        node_type,
+        "heading" | "text" | "figure" | "facts" | "table" | "chart" | "formula"
+    )
 }
 
 fn tokenize(fields: &Fields) -> Vec<Token<'_>> {
@@ -226,12 +273,22 @@ fn collect_fields<'a>(fields: &'a Fields, tokens: &mut Vec<Token<'a>>) {
     }
 }
 
+fn read_text<'a>(fields: &'a Fields, field: &str) -> &'a str {
+    fields
+        .get(field)
+        .and_then(Value::as_str)
+        .unwrap_or_default()
+}
+
 fn collect_value<'a>(value: &'a Value, tokens: &mut Vec<Token<'a>>) {
     match value {
         Value::String(text) => tokens.extend(text.split_word_bounds().map(Token::Text)),
         Value::Array(values) => {
             for value in values {
                 collect_value(value, tokens);
+                if value.is_string() {
+                    tokens.push(Token::Text("\n"));
+                }
             }
         }
         Value::Object(fields) => match node_type(fields) {
@@ -248,6 +305,10 @@ fn collect_value<'a>(value: &'a Value, tokens: &mut Vec<Token<'a>>) {
                     });
                 }
             }
+            "math" => tokens.push(Token::Math {
+                tex: read_text(fields, "tex"),
+                alt: read_text(fields, "alt"),
+            }),
             "redaction" => tokens.push(Token::Redaction),
             _ => collect_fields(fields, tokens),
         },
