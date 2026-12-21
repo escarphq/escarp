@@ -683,6 +683,13 @@ register, a storage location outside the database. A database restored from a
 backup may predate a removal; the register is there to apply it again. Entries
 hold identifiers only, never the removed text or address.
 
+The register also records every comment that its author deletes or a moderator
+removes, and every removed comment that is shown again. These requests answer
+503 if no register is configured; reading, writing and editing comments work
+without one. Every deletion, removal and restoration adds a small entry that is
+never deleted, so starting the API and the regular comparison take longer as the
+register grows.
+
 Unless `RHEMON_PUBLIC_APP_URL` is an `http` address on `localhost` or a
 loopback, private or link-local IP address, the register is required. The API
 refuses to start, without a way to override it, when:
@@ -1010,6 +1017,7 @@ until the command runs again. Upgrades have added these permissions:
 | `accounts.restrict`       | restricting accounts and bots, and lifting restrictions       |
 | `articles.protect`        | protecting articles from changes, and lifting the protection  |
 | `articles.edit_protected` | changing articles while they are protected                    |
+| `discussions.moderate`    | removing comments and showing removed comments again          |
 
 Installations set up before one of them need to run the command once more for
 an existing administrator:
@@ -1115,6 +1123,14 @@ succeeds, the API does not start. In its output:
   of the recorded elements, so it could not be checked. The document is private
   until its owner publishes it anew. The audit log names the profile.
 
+Comments that were deleted or removed after the backup are deleted or removed
+again. Text that an author only edited out of a comment is not recorded and can
+return with the backup; deleting the comment is the reliable way to remove it.
+
+If media was removed on its own with a case reference, and not as part of a
+redaction, a restore from an older backup keeps the media removed but loses the
+case reference.
+
 If a removed address is the current one in the backup, the article gets a neutral
 address such as `removed-25686a698a06`, which can be changed afterwards.
 
@@ -1211,6 +1227,20 @@ docker compose run --rm migrate rhemon_api init-redaction-register --no-previous
 If this installation already has a register, run only the first command. After
 step 4, run `grant-administrator` once more so that the administrator receives
 `content.redact`, see
+[New permissions after an upgrade](#new-permissions-after-an-upgrade).
+
+### Discussions upgrade
+
+From this version on, the [redaction register](#redaction-register) also holds
+entries for deleted and removed comments. Versions before it do not know these
+entries and refuse to start with a register that contains one. Once a comment
+has been deleted or removed, returning to such a version is no longer possible
+with that register, not even with a backup. Do not delete entries or replace the
+register to get around this; if the new version has a problem, upgrade to a
+version that fixes it. Check the new version before you open it to users again.
+
+After step 4, run `grant-administrator` once more so that the administrator
+receives `discussions.moderate`, see
 [New permissions after an upgrade](#new-permissions-after-an-upgrade).
 
 ### Runtime role upgrade
