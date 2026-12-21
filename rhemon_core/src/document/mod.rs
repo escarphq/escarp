@@ -4,6 +4,7 @@ mod block;
 mod canonical;
 mod canvas;
 mod color;
+mod comparison;
 mod context;
 mod diagnostics;
 mod error;
@@ -24,6 +25,11 @@ mod unknown;
 pub use block::{Block, BlockKind, ListItem};
 pub use canonical::{CURRENT_SCHEMA_VERSION, Document};
 pub use canvas::CanvasKey;
+pub use comparison::{
+    Aspect, Change, ChangeAction, ChangeId, ChangeIdError, ChangeOutcome, ChangeTarget, Comparison,
+    ComparisonLimits, ConflictReason, Revert, RevertStatus, SectionReference, SegmentContent,
+    TextOperation, TextSegment, UnknownChange, compare_documents, revert_changes,
+};
 pub use diagnostics::{Diagnostic, ValidatedDocument, ValidationLevel};
 pub use error::{DocumentError, ErrorCode};
 pub use id::Id;

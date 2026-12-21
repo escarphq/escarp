@@ -4,6 +4,8 @@ use std::collections::HashSet;
 
 use super::{Block, BlockKind, Document, Id, Inline, InlineKind, Node, NodeKind, Path};
 
+const MAX_SECTION_TITLE_CHARACTERS: usize = 300;
+
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum PassageRole {
     Title,
@@ -47,6 +49,21 @@ impl Document {
             Some(NodeKind::Heading { content }) => plain_text(content).trim().to_owned(),
             _ => String::new(),
         }
+    }
+
+    pub fn section_title(&self, section: Id) -> String {
+        let heading = self
+            .node(section)
+            .and_then(|node| node.children().first())
+            .and_then(|heading| self.node(*heading));
+        let Some(NodeKind::Heading { content }) = heading.map(|node| &node.kind) else {
+            return String::new();
+        };
+        let title: String = text_runs(content)
+            .flat_map(str::chars)
+            .take(MAX_SECTION_TITLE_CHARACTERS)
+            .collect();
+        title.trim().to_owned()
     }
 
     pub fn text_passages(&self) -> Vec<TextPassage> {
@@ -122,13 +139,14 @@ fn collect_passages(node: &Node, heading_role: PassageRole, passages: &mut Vec<T
 }
 
 fn plain_text(content: &[Inline]) -> String {
-    content
-        .iter()
-        .filter_map(|inline| match &inline.kind {
-            InlineKind::Text { text, .. } => Some(text.as_str()),
-            _ => None,
-        })
-        .collect()
+    text_runs(content).collect()
+}
+
+fn text_runs(content: &[Inline]) -> impl Iterator<Item = &str> {
+    content.iter().filter_map(|inline| match &inline.kind {
+        InlineKind::Text { text, .. } => Some(text.as_str()),
+        _ => None,
+    })
 }
 
 fn inline_contents(node: &Node) -> Vec<&[Inline]> {
