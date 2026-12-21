@@ -33,7 +33,9 @@ use super::{
     service::{self, VariantLocation},
 };
 use crate::{
-    accounts::{CsrfProtectedSession, CurrentSession, IdentityId, private_json},
+    accounts::{
+        ContributorSession, CsrfProtectedSession, CurrentSession, IdentityId, private_json,
+    },
     error::{ApiError, ErrorDetails},
     pagination::PageSize,
     state::AppState,
@@ -253,7 +255,7 @@ fn parse_media_id(value: &str) -> Result<MediaId, ApiError> {
 
 async fn upload_media(
     State(state): State<AppState>,
-    CsrfProtectedSession(session): CsrfProtectedSession,
+    ContributorSession(session): ContributorSession,
     headers: HeaderMap,
     body: Body,
 ) -> Result<Response, ApiError> {
@@ -318,7 +320,7 @@ async fn show_media(
 
 async fn update_media(
     State(state): State<AppState>,
-    CsrfProtectedSession(session): CsrfProtectedSession,
+    ContributorSession(session): ContributorSession,
     Path(media_id): Path<String>,
     request: Result<Json<UpdateMediaRequest>, JsonRejection>,
 ) -> Result<Response, ApiError> {
@@ -346,7 +348,7 @@ async fn update_media(
 
 async fn release_media(
     State(state): State<AppState>,
-    CsrfProtectedSession(session): CsrfProtectedSession,
+    ContributorSession(session): ContributorSession,
     Path(media_id): Path<String>,
 ) -> Result<Response, ApiError> {
     let id = parse_media_id(&media_id)?;
@@ -356,7 +358,7 @@ async fn release_media(
 
 async fn withdraw_media_release(
     State(state): State<AppState>,
-    CsrfProtectedSession(session): CsrfProtectedSession,
+    ContributorSession(session): ContributorSession,
     Path(media_id): Path<String>,
 ) -> Result<Response, ApiError> {
     let id = parse_media_id(&media_id)?;
@@ -433,7 +435,7 @@ fn matches_entity_tag(request_headers: &HeaderMap, entity_tag: &str) -> bool {
 
 async fn remove_media(
     State(state): State<AppState>,
-    CsrfProtectedSession(session): CsrfProtectedSession,
+    ContributorSession(session): ContributorSession,
     Path(media_id): Path<String>,
     request: Result<Json<RemoveMediaRequest>, JsonRejection>,
 ) -> Result<StatusCode, ApiError> {

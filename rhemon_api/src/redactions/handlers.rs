@@ -20,7 +20,7 @@ use super::{
     service::{Outcome, redact_article},
 };
 use crate::{
-    accounts::{CsrfProtectedSession, CurrentSession},
+    accounts::{ContributorSession, CurrentSession},
     articles::reject_request_body,
     error::ApiError,
     permissions::{Permission, authorize},
@@ -45,7 +45,7 @@ fn no_store(response: Result<Response, ApiError>) -> Response {
 
 async fn redact_content(
     State(state): State<AppState>,
-    CsrfProtectedSession(session): CsrfProtectedSession,
+    ContributorSession(session): ContributorSession,
     request: Request,
 ) -> Response {
     no_store(execute_request(&state, session.user_id, request).await)

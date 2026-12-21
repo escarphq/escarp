@@ -10,10 +10,10 @@ use super::{
     repository::{self, GroupedArticleRow, TranslationRow},
 };
 use crate::{
-    accounts::IdentityId,
+    accounts::{AccountRestricted, ContributionError, IdentityId},
     articles::{
-        ArticleId, ArticleLookup, FindArticleError, RevisionId, TextKind,
-        repository::{find_article_head, lock_author_publications},
+        ArticleId, ArticleLookup, FindArticleError, RevisionId, TextKind, limits::lock_contributor,
+        repository::find_article_head,
     },
     content_language::ContentLanguage,
 };
@@ -77,7 +77,18 @@ pub enum LinkTranslationError {
     #[error("the account has linked or unlinked too many articles")]
     LimitExceeded(TranslationLinkLimitExceeded),
     #[error(transparent)]
+    AccountRestricted(#[from] AccountRestricted),
+    #[error(transparent)]
     Database(#[from] sqlx::Error),
+}
+
+impl From<ContributionError> for LinkTranslationError {
+    fn from(error: ContributionError) -> Self {
+        match error {
+            ContributionError::Restricted(restricted) => restricted.into(),
+            ContributionError::Database(error) => Self::Database(error),
+        }
+    }
 }
 
 #[derive(Debug, thiserror::Error)]
@@ -89,7 +100,18 @@ pub enum UnlinkTranslationError {
     #[error("the account has linked or unlinked too many articles")]
     LimitExceeded(TranslationLinkLimitExceeded),
     #[error(transparent)]
+    AccountRestricted(#[from] AccountRestricted),
+    #[error(transparent)]
     Database(#[from] sqlx::Error),
+}
+
+impl From<ContributionError> for UnlinkTranslationError {
+    fn from(error: ContributionError) -> Self {
+        match error {
+            ContributionError::Restricted(restricted) => restricted.into(),
+            ContributionError::Database(error) => Self::Database(error),
+        }
+    }
 }
 
 pub(in crate::articles) struct TranslationSourceArticle {
@@ -149,7 +171,7 @@ pub async fn link_article_translation(
     actor: IdentityId,
 ) -> Result<(), LinkTranslationError> {
     let mut transaction = db.begin().await?;
-    lock_author_publications(&mut transaction, actor).await?;
+    lock_contributor(&mut transaction, actor).await?;
     let article = find_article_head(&mut transaction, article)
         .await?
         .ok_or(LinkTranslationError::NotFound)?
@@ -283,7 +305,7 @@ pub async fn unlink_article_translation(
     actor: IdentityId,
 ) -> Result<(), UnlinkTranslationError> {
     let mut transaction = db.begin().await?;
-    lock_author_publications(&mut transaction, actor).await?;
+    lock_contributor(&mut transaction, actor).await?;
     let article = find_article_head(&mut transaction, article)
         .await?
         .ok_or(UnlinkTranslationError::NotFound)?

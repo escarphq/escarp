@@ -6,6 +6,7 @@ mod email_layout;
 mod email_outbox;
 mod identities;
 mod profiles;
+mod restrictions;
 mod secret_token;
 mod sessions;
 mod users;
@@ -40,6 +41,10 @@ pub(crate) use profiles::{
     find_own_profile_document, find_profile_document_language, is_blank_character,
     is_spoofing_character, publish_profile_document_in_transaction, respond_with_own_document,
 };
+pub use restrictions::{AccountRestricted, ContributionError};
+pub(crate) use restrictions::{
+    ContributorSession, is_restricted, require_unrestricted, restriction_is_active,
+};
 pub(crate) use sessions::{CsrfProtectedSession, CurrentSession, SessionSettings, private_json};
 pub use sessions::{clean_up_expired_sessions, run_session_cleanup};
 pub use users::{
@@ -57,4 +62,5 @@ pub(crate) fn routes() -> Router<crate::state::AppState> {
         .merge(sessions::routes())
         .merge(profiles::routes())
         .merge(badges::routes())
+        .merge(restrictions::routes())
 }

@@ -16,7 +16,7 @@ use super::{
     service::{StoredDocumentError, encoded_size, parse_stored_document},
 };
 use crate::{
-    accounts::IdentityId,
+    accounts::{AccountRestricted, IdentityId},
     licences::{LicenceConsentError, LicenceReference, require_article_consent},
     media::{
         MediaId, MediaReferenceError, RestoredMediaError, attach_restored_revision_media,
@@ -62,6 +62,8 @@ pub enum RestoreRevisionError {
     #[error(transparent)]
     LicenceConsent(LicenceConsentError),
     #[error(transparent)]
+    AccountRestricted(#[from] AccountRestricted),
+    #[error(transparent)]
     Database(#[from] sqlx::Error),
 }
 
@@ -87,6 +89,7 @@ impl From<PublishingAllowanceError> for RestoreRevisionError {
     fn from(error: PublishingAllowanceError) -> Self {
         match error {
             PublishingAllowanceError::LimitExceeded(exceeded) => Self::LimitExceeded(exceeded),
+            PublishingAllowanceError::AccountRestricted(restricted) => restricted.into(),
             PublishingAllowanceError::Database(error) => Self::Database(error),
         }
     }

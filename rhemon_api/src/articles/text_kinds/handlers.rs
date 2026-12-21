@@ -12,7 +12,7 @@ use serde_json::json;
 
 use super::{ChangeTextKindError, TextKind, change_article_text_kind, parse_requested_text_kind};
 use crate::{
-    accounts::{CsrfProtectedSession, IdentityId},
+    accounts::{ContributorSession, IdentityId},
     articles::{
         ArticleId,
         handlers::{parse_article_path, read_write_request},
@@ -55,6 +55,7 @@ impl From<ChangeTextKindError> for ApiError {
             | ChangeTextKindError::ArticleLimitExceeded(exceeded) => Self::RateLimited {
                 retry_after: exceeded.retry_after,
             },
+            ChangeTextKindError::AccountRestricted(restricted) => restricted.into(),
             ChangeTextKindError::Database(error) => Self::internal(error),
         }
     }
@@ -71,7 +72,7 @@ fn record_change_attempt(state: &AppState, account: IdentityId) -> Result<(), Ap
 
 async fn change_text_kind_from_request(
     State(state): State<AppState>,
-    CsrfProtectedSession(session): CsrfProtectedSession,
+    ContributorSession(session): ContributorSession,
     path: Result<Path<String>, PathRejection>,
     request: Request,
 ) -> Result<Response, ApiError> {

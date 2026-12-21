@@ -21,7 +21,7 @@ use super::{
     validation::{ReportSubmission, is_case_reference},
 };
 use crate::{
-    accounts::{CsrfProtectedSession, CurrentSession, private_json, record_client_request},
+    accounts::{ContributorSession, CurrentSession, private_json, record_client_request},
     error::{ApiError, ErrorDetails},
     pagination::PageSize,
     rate_limit::RateLimited,
@@ -253,7 +253,7 @@ struct AddEventResponse {
 
 async fn add_event(
     State(state): State<AppState>,
-    CsrfProtectedSession(session): CsrfProtectedSession,
+    ContributorSession(session): ContributorSession,
     Path(case_reference): Path<String>,
     body: Result<Json<AddEventRequest>, JsonRejection>,
 ) -> Result<Response, ApiError> {
@@ -281,7 +281,7 @@ async fn add_event(
 
 async fn delete_case_file(
     State(state): State<AppState>,
-    CsrfProtectedSession(session): CsrfProtectedSession,
+    ContributorSession(session): ContributorSession,
     Path(case_reference): Path<String>,
 ) -> Result<Response, ApiError> {
     require_case_reference(&case_reference)?;

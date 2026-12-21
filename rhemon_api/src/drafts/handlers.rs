@@ -24,8 +24,8 @@ use super::{
 };
 use crate::{
     accounts::{
-        CsrfProtectedSession, CurrentSession, IdentityId, ProfileDocument, ProfileRevisionId,
-        respond_with_own_document,
+        ContributorSession, CsrfProtectedSession, CurrentSession, IdentityId, ProfileDocument,
+        ProfileRevisionId, respond_with_own_document,
     },
     articles::{
         ArticleId, ArticleSlug, Publication, RevisionId, RevisionSummary, TextKind,
@@ -262,7 +262,7 @@ async fn get_draft(
 
 async fn create_draft_from_request(
     State(state): State<AppState>,
-    CsrfProtectedSession(session): CsrfProtectedSession,
+    ContributorSession(session): ContributorSession,
     request: Request,
 ) -> Result<Response, ApiError> {
     record_draft_write(&state, session.user_id)?;
@@ -295,7 +295,7 @@ async fn create_draft_from_request(
 
 async fn save_draft_from_request(
     State(state): State<AppState>,
-    CsrfProtectedSession(session): CsrfProtectedSession,
+    ContributorSession(session): ContributorSession,
     path: Result<Path<String>, PathRejection>,
     request: Request,
 ) -> Result<Response, ApiError> {
@@ -352,7 +352,7 @@ async fn delete_draft_from_request(
 
 async fn publish_draft_from_request(
     State(state): State<AppState>,
-    CsrfProtectedSession(session): CsrfProtectedSession,
+    ContributorSession(session): ContributorSession,
     path: Result<Path<String>, PathRejection>,
     request: Request,
 ) -> Result<Response, ApiError> {

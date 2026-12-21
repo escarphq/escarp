@@ -560,7 +560,9 @@ paths:
         - sessionCookie: []
       responses:
         "200":
-          description: The roles of the account and the permissions they grant.
+          description: >
+            The roles of the account and the permissions they grant. A
+            restricted account keeps its roles but has no permissions.
           headers:
             Cache-Control:
               $ref: "#/components/headers/NoStore"
@@ -576,6 +578,36 @@ paths:
                       $ref: "#/components/schemas/RoleReference"
                   permissions:
                     $ref: "#/components/schemas/PermissionKeys"
+        "401":
+          $ref: "#/components/responses/Unauthenticated"
+  /api/v1/account/restriction:
+    get:
+      operationId: getOwnRestriction
+      summary: Get the active restriction of the authenticated account
+      description: >
+        A restricted account keeps its sessions and can still change its
+        password, log out, delete its drafts and its unpublished media, and
+        withdraw or delete its profile document. Every other change answers
+        `403` with the code `account_restricted`.
+      tags: [account]
+      security:
+        - sessionCookie: []
+      responses:
+        "200":
+          description: The active restriction, or null.
+          headers:
+            Cache-Control:
+              $ref: "#/components/headers/NoStore"
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [restriction]
+                properties:
+                  restriction:
+                    oneOf:
+                      - type: "null"
+                      - $ref: "#/components/schemas/OwnRestriction"
         "401":
           $ref: "#/components/responses/Unauthenticated"
   /api/v1/permissions:
@@ -938,6 +970,182 @@ paths:
                 $ref: "#/components/schemas/Error"
         "409":
           $ref: "#/components/responses/LastAdministrator"
+  /api/v1/identities/{identity_id}/restrictions:
+    parameters:
+      - $ref: "#/components/parameters/IdentityId"
+    get:
+      operationId: listIdentityRestrictions
+      summary: List the restrictions of an account or bot
+      description: >
+        Requires `accounts.restrict`. Contains ended restrictions, newest
+        first.
+      tags: [moderation]
+      security:
+        - sessionCookie: []
+      parameters:
+        - $ref: "#/components/parameters/PageCursor"
+        - $ref: "#/components/parameters/PageLimit"
+      responses:
+        "200":
+          description: One page of restrictions.
+          headers:
+            Cache-Control:
+              $ref: "#/components/headers/NoStore"
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/RestrictionPage"
+        "400":
+          $ref: "#/components/responses/InvalidPage"
+        "401":
+          $ref: "#/components/responses/Unauthenticated"
+        "403":
+          $ref: "#/components/responses/PermissionDenied"
+        "404":
+          $ref: "#/components/responses/NotFound"
+    post:
+      operationId: restrictIdentity
+      summary: Restrict an account or bot
+      description: >
+        Requires `accounts.restrict` and every permission that the roles of
+        the account or bot grant. The restriction applies to the next request
+        of every existing session, suspends all permissions and ends on its
+        own at `expires_at`. Changes that are already being applied are
+        completed before the restriction takes effect. Accounts that are not
+        verified cannot be restricted.
+      tags: [moderation]
+      security:
+        - sessionCookie: []
+          csrfToken: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/ModerationNotice"
+      responses:
+        "201":
+          description: The account or bot is restricted.
+          headers:
+            Cache-Control:
+              $ref: "#/components/headers/NoStore"
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/RestrictionResponse"
+        "400":
+          description: >
+            Malformed body (`invalid_request_body`) or an invalid field
+            (`invalid_restriction`; `details.field` is `reason`,
+            `internal_note` or `expires_at`).
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+        "401":
+          $ref: "#/components/responses/Unauthenticated"
+        "403":
+          $ref: "#/components/responses/ChangeForbidden"
+        "404":
+          $ref: "#/components/responses/NotFound"
+        "409":
+          description: >
+            The caller would restrict itself (`cannot_restrict_self`), an
+            active restriction exists (`already_restricted`), or no
+            unrestricted account holding every permission would remain
+            (`last_administrator`).
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+  /api/v1/restrictions:
+    get:
+      operationId: listRestrictions
+      summary: List restrictions
+      description: Requires `accounts.restrict`. Newest first.
+      tags: [moderation]
+      security:
+        - sessionCookie: []
+      parameters:
+        - $ref: "#/components/parameters/ModerationState"
+        - $ref: "#/components/parameters/PageCursor"
+        - $ref: "#/components/parameters/PageLimit"
+      responses:
+        "200":
+          description: One page of restrictions.
+          headers:
+            Cache-Control:
+              $ref: "#/components/headers/NoStore"
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/RestrictionPage"
+        "400":
+          $ref: "#/components/responses/InvalidPage"
+        "401":
+          $ref: "#/components/responses/Unauthenticated"
+        "403":
+          $ref: "#/components/responses/PermissionDenied"
+  /api/v1/restrictions/{restriction_id}/lift:
+    post:
+      operationId: liftRestriction
+      summary: Lift a restriction
+      description: >
+        Requires `accounts.restrict` and every permission that the roles of
+        the account or bot grant.
+      tags: [moderation]
+      security:
+        - sessionCookie: []
+          csrfToken: []
+      parameters:
+        - name: restriction_id
+          in: path
+          required: true
+          schema:
+            type: string
+            format: uuid
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              additionalProperties: false
+              properties:
+                internal_note:
+                  $ref: "#/components/schemas/InternalNote"
+      responses:
+        "200":
+          description: The restriction was lifted.
+          headers:
+            Cache-Control:
+              $ref: "#/components/headers/NoStore"
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/RestrictionResponse"
+        "400":
+          description: >
+            Malformed body (`invalid_request_body`) or an invalid note
+            (`invalid_restriction`; `details.field` is `internal_note`).
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+        "401":
+          $ref: "#/components/responses/Unauthenticated"
+        "403":
+          $ref: "#/components/responses/ChangeForbidden"
+        "404":
+          $ref: "#/components/responses/NotFound"
+        "409":
+          description: >
+            The restriction has expired or was lifted. Code:
+            `restriction_ended`.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
   /api/v1/audit-log:
     get:
       operationId: listAuditLogEntries
@@ -1127,7 +1335,7 @@ paths:
         "401":
           $ref: "#/components/responses/Unauthenticated"
         "403":
-          $ref: "#/components/responses/PermissionDenied"
+          $ref: "#/components/responses/ChangeForbidden"
         "404":
           $ref: "#/components/responses/NotFound"
         "409":
@@ -1275,7 +1483,7 @@ paths:
         "401":
           $ref: "#/components/responses/Unauthenticated"
         "403":
-          $ref: "#/components/responses/CsrfTokenInvalid"
+          $ref: "#/components/responses/ContributionForbidden"
         "408":
           $ref: "#/components/responses/RequestBodyTimeout"
         "409":
@@ -1524,7 +1732,7 @@ paths:
         "401":
           $ref: "#/components/responses/Unauthenticated"
         "403":
-          $ref: "#/components/responses/CsrfTokenInvalid"
+          $ref: "#/components/responses/ContributionForbidden"
         "404":
           $ref: "#/components/responses/NotFound"
         "408":
@@ -1649,7 +1857,7 @@ paths:
         "401":
           $ref: "#/components/responses/Unauthenticated"
         "403":
-          $ref: "#/components/responses/CsrfTokenInvalid"
+          $ref: "#/components/responses/ContributionForbidden"
         "404":
           $ref: "#/components/responses/NotFound"
         "409":
@@ -1893,7 +2101,7 @@ paths:
         "401":
           $ref: "#/components/responses/Unauthenticated"
         "403":
-          $ref: "#/components/responses/CsrfTokenInvalid"
+          $ref: "#/components/responses/ContributionForbidden"
         "404":
           $ref: "#/components/responses/NotFound"
         "409":
@@ -2029,7 +2237,7 @@ paths:
         "401":
           $ref: "#/components/responses/Unauthenticated"
         "403":
-          $ref: "#/components/responses/CsrfTokenInvalid"
+          $ref: "#/components/responses/ContributionForbidden"
         "404":
           $ref: "#/components/responses/NotFound"
         "409":
@@ -2106,7 +2314,7 @@ paths:
         "401":
           $ref: "#/components/responses/Unauthenticated"
         "403":
-          $ref: "#/components/responses/CsrfTokenInvalid"
+          $ref: "#/components/responses/ContributionForbidden"
         "404":
           $ref: "#/components/responses/NotFound"
         "409":
@@ -2190,7 +2398,7 @@ paths:
         "401":
           $ref: "#/components/responses/Unauthenticated"
         "403":
-          $ref: "#/components/responses/CsrfTokenInvalid"
+          $ref: "#/components/responses/ContributionForbidden"
         "404":
           $ref: "#/components/responses/NotFound"
         "409":
@@ -2490,7 +2698,7 @@ paths:
         "401":
           $ref: "#/components/responses/Unauthenticated"
         "403":
-          $ref: "#/components/responses/CsrfTokenInvalid"
+          $ref: "#/components/responses/ContributionForbidden"
         "404":
           $ref: "#/components/responses/NotFound"
         "409":
@@ -2540,7 +2748,7 @@ paths:
         "401":
           $ref: "#/components/responses/Unauthenticated"
         "403":
-          $ref: "#/components/responses/CsrfTokenInvalid"
+          $ref: "#/components/responses/ContributionForbidden"
         "404":
           $ref: "#/components/responses/NotFound"
         "409":
@@ -2875,7 +3083,7 @@ paths:
         "401":
           $ref: "#/components/responses/Unauthenticated"
         "403":
-          $ref: "#/components/responses/CsrfTokenInvalid"
+          $ref: "#/components/responses/ContributionForbidden"
         "408":
           $ref: "#/components/responses/RequestBodyTimeout"
         "409":
@@ -3001,7 +3209,7 @@ paths:
         "401":
           $ref: "#/components/responses/Unauthenticated"
         "403":
-          $ref: "#/components/responses/CsrfTokenInvalid"
+          $ref: "#/components/responses/ContributionForbidden"
         "404":
           $ref: "#/components/responses/NotFound"
         "408":
@@ -3158,7 +3366,7 @@ paths:
         "401":
           $ref: "#/components/responses/Unauthenticated"
         "403":
-          $ref: "#/components/responses/CsrfTokenInvalid"
+          $ref: "#/components/responses/ContributionForbidden"
         "404":
           $ref: "#/components/responses/NotFound"
         "409":
@@ -3280,7 +3488,7 @@ paths:
         "401":
           $ref: "#/components/responses/Unauthenticated"
         "403":
-          $ref: "#/components/responses/CsrfTokenInvalid"
+          $ref: "#/components/responses/ContributionForbidden"
         "409":
           description: >
             The profile has changed since `version` (`profile_conflict`, with
@@ -3420,7 +3628,7 @@ paths:
         "401":
           $ref: "#/components/responses/Unauthenticated"
         "403":
-          $ref: "#/components/responses/CsrfTokenInvalid"
+          $ref: "#/components/responses/ContributionForbidden"
         "404":
           $ref: "#/components/responses/NotFound"
         "409":
@@ -3560,7 +3768,7 @@ paths:
         "401":
           $ref: "#/components/responses/Unauthenticated"
         "403":
-          $ref: "#/components/responses/CsrfTokenInvalid"
+          $ref: "#/components/responses/ContributionForbidden"
         "429":
           $ref: "#/components/responses/AccountRateLimited"
   /api/v1/users/{username}:
@@ -3793,7 +4001,7 @@ paths:
         "401":
           $ref: "#/components/responses/Unauthenticated"
         "403":
-          $ref: "#/components/responses/CsrfTokenInvalid"
+          $ref: "#/components/responses/ContributionForbidden"
         "408":
           description: "The upload took too long. Code: `request_timeout`."
           content:
@@ -3949,7 +4157,7 @@ paths:
         "401":
           $ref: "#/components/responses/Unauthenticated"
         "403":
-          $ref: "#/components/responses/CsrfTokenInvalid"
+          $ref: "#/components/responses/ContributionForbidden"
         "404":
           $ref: "#/components/responses/NotFound"
         "409":
@@ -4028,7 +4236,7 @@ paths:
         "401":
           $ref: "#/components/responses/Unauthenticated"
         "403":
-          $ref: "#/components/responses/CsrfTokenInvalid"
+          $ref: "#/components/responses/ContributionForbidden"
         "404":
           $ref: "#/components/responses/NotFound"
         "409":
@@ -4061,7 +4269,7 @@ paths:
         "401":
           $ref: "#/components/responses/Unauthenticated"
         "403":
-          $ref: "#/components/responses/CsrfTokenInvalid"
+          $ref: "#/components/responses/ContributionForbidden"
         "404":
           $ref: "#/components/responses/NotFound"
         "409":
@@ -4670,6 +4878,20 @@ components:
         minimum: 1
         maximum: 100
         default: 50
+    PageCursor:
+      name: cursor
+      in: query
+      description: The `next_cursor` of the previous page.
+      schema:
+        type: string
+        format: uuid
+    ModerationState:
+      name: state
+      in: query
+      schema:
+        type: string
+        enum: [active, all]
+        default: active
     DraftId:
       name: draft_id
       in: path
@@ -5121,12 +5343,131 @@ components:
     PermissionKey:
       type: string
       enum:
+        - accounts.restrict
         - audit_log.read
         - content.redact
         - media.remove
         - reports.manage
         - roles.assign
         - roles.manage
+    ActorReference:
+      type: object
+      required: [id, username]
+      properties:
+        id:
+          type: string
+          format: uuid
+        username:
+          type: string
+    InternalNote:
+      type: [string, "null"]
+      minLength: 1
+      maxLength: 5000
+      description: >
+        Plain text with at most 100 lines, only visible to holders of the
+        permission.
+    ModerationNotice:
+      type: object
+      additionalProperties: false
+      required: [reason]
+      properties:
+        reason:
+          type: string
+          minLength: 1
+          maxLength: 1000
+          description: >
+            Plain text with at most 20 lines, shown to the affected accounts.
+        internal_note:
+          $ref: "#/components/schemas/InternalNote"
+        expires_at:
+          type: [string, "null"]
+          format: date-time
+          description: >
+            A future time with an offset, such as `2030-01-31T12:00:00Z`.
+            Null or missing means that it does not expire.
+    OwnRestriction:
+      type: object
+      required: [id, reason, created_at, expires_at]
+      properties:
+        id:
+          type: string
+          format: uuid
+        reason:
+          type: string
+        created_at:
+          type: string
+          format: date-time
+        expires_at:
+          type: [string, "null"]
+          format: date-time
+    Restriction:
+      type: object
+      required:
+        - id
+        - identity
+        - reason
+        - internal_note
+        - created_by
+        - created_at
+        - expires_at
+        - ended_at
+        - ended_by
+        - end_note
+        - state
+      properties:
+        id:
+          type: string
+          format: uuid
+        identity:
+          $ref: "#/components/schemas/ActorReference"
+        reason:
+          type: string
+        internal_note:
+          type: [string, "null"]
+        created_by:
+          description: Null once the account no longer exists.
+          oneOf:
+            - type: "null"
+            - $ref: "#/components/schemas/ActorReference"
+        created_at:
+          type: string
+          format: date-time
+        expires_at:
+          type: [string, "null"]
+          format: date-time
+        ended_at:
+          type: [string, "null"]
+          format: date-time
+          description: Equals `expires_at` if the restriction expired.
+        ended_by:
+          description: >
+            Null while the restriction is active, if it expired, or once the
+            account no longer exists.
+          oneOf:
+            - type: "null"
+            - $ref: "#/components/schemas/ActorReference"
+        end_note:
+          type: [string, "null"]
+        state:
+          type: string
+          enum: [active, expired, lifted]
+    RestrictionResponse:
+      type: object
+      required: [restriction]
+      properties:
+        restriction:
+          $ref: "#/components/schemas/Restriction"
+    RestrictionPage:
+      type: object
+      required: [restrictions, next_cursor]
+      properties:
+        restrictions:
+          type: array
+          items:
+            $ref: "#/components/schemas/Restriction"
+        next_cursor:
+          type: [string, "null"]
+          format: uuid
     PermissionKeys:
       type: array
       uniqueItems: true
@@ -7681,7 +8022,8 @@ components:
                 `current_language` for `language_conflict`, `current_slug` for
                 `slug_conflict` or
                 `current_version` for `draft_conflict` and `profile_conflict`, or
-                `licence` and `reason` for `licence_consent_required`.
+                `licence` and `reason` for `licence_consent_required`, or
+                `reason` and `expires_at` for `account_restricted`.
               properties:
                 head_revision_id:
                   type: string
@@ -7690,7 +8032,13 @@ components:
                   $ref: "#/components/schemas/LicenceReference"
                 reason:
                   type: string
-                  enum: [missing, terms_changed]
+                  description: >
+                    `missing` or `terms_changed` for
+                    `licence_consent_required`, and the text shown to the
+                    account for `account_restricted`.
+                expires_at:
+                  type: [string, "null"]
+                  format: date-time
                 location:
                   type: string
                   format: uuid
@@ -7932,11 +8280,29 @@ components:
         application/json:
           schema:
             $ref: "#/components/schemas/Error"
+    ContributionForbidden:
+      description: >
+        The `X-CSRF-Token` header is missing or invalid
+        (`csrf_token_invalid`), or the account is restricted
+        (`account_restricted`; `details` contains `reason` and `expires_at`).
+      content:
+        application/json:
+          schema:
+            $ref: "#/components/schemas/Error"
     ChangeForbidden:
       description: >
         The `X-CSRF-Token` header is missing or invalid
-        (`csrf_token_invalid`), or the account lacks the required permissions
-        (`permission_denied`).
+        (`csrf_token_invalid`), the account is restricted
+        (`account_restricted`; `details` contains `reason` and `expires_at`),
+        or it lacks the required permissions (`permission_denied`).
+      content:
+        application/json:
+          schema:
+            $ref: "#/components/schemas/Error"
+    InvalidPage:
+      description: >
+        Invalid query parameters. Codes: `invalid_query`, `invalid_cursor`,
+        `invalid_limit`.
       content:
         application/json:
           schema:
@@ -7949,8 +8315,8 @@ components:
             $ref: "#/components/schemas/Error"
     LastAdministrator:
       description: >
-        The change would leave no account holding every permission. Code:
-        `last_administrator`.
+        The change would leave no unrestricted account holding every
+        permission. Code: `last_administrator`.
       content:
         application/json:
           schema:

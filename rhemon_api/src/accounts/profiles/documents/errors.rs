@@ -38,6 +38,7 @@ impl From<PublishProfileDocumentError> for ApiError {
             PublishProfileDocumentError::InvalidDocument(error) => reject_document(&error),
             PublishProfileDocumentError::Redaction(error) => error.into(),
             PublishProfileDocumentError::Media(error) => reject_media_reference(error),
+            PublishProfileDocumentError::AccountRestricted(restricted) => restricted.into(),
             PublishProfileDocumentError::LicenceConsent(error) => error.into(),
             error => Self::internal(error),
         }
@@ -51,6 +52,7 @@ impl From<ChangeProfileDocumentError> for ApiError {
             ChangeProfileDocumentError::Conflict { head } => reject_stale_revision(&error, head),
             ChangeProfileDocumentError::Redaction(error) => error.into(),
             ChangeProfileDocumentError::Media(error) => reject_media_reference(error),
+            ChangeProfileDocumentError::AccountRestricted(restricted) => restricted.into(),
             ChangeProfileDocumentError::Database(error) => Self::internal(error),
         }
     }

@@ -13,7 +13,7 @@ use super::{
     service::{FeatureBadgesError, MAX_FEATURED_BADGES, feature_badges, list_held_badges},
 };
 use crate::{
-    accounts::{CsrfProtectedSession, CurrentSession, IdentityKind, private_json},
+    accounts::{ContributorSession, CurrentSession, IdentityKind, private_json},
     error::ApiError,
     state::AppState,
 };
@@ -57,7 +57,7 @@ struct FeaturedBadgesRequest {
 
 async fn update_featured_badges(
     State(state): State<AppState>,
-    CsrfProtectedSession(session): CsrfProtectedSession,
+    ContributorSession(session): ContributorSession,
     body: Result<Json<FeaturedBadgesRequest>, JsonRejection>,
 ) -> Result<Response, ApiError> {
     state.auth.record_account_update(session.user_id)?;
@@ -78,6 +78,7 @@ async fn update_featured_badges(
             FeatureBadgesError::UnknownIdentity => {
                 ApiError::unauthenticated("unauthenticated", "a valid session is required")
             }
+            FeatureBadgesError::AccountRestricted(restricted) => restricted.into(),
             FeatureBadgesError::Database(error) => ApiError::internal(error),
         })?;
     tracing::info!(identity_id = %session.user_id.as_uuid(), "featured badges updated");

@@ -223,6 +223,25 @@ async fn runtime_role_cannot_rewrite_redaction_records(owner: PgPool) {
 }
 
 #[sqlx::test(migrations = "../migrations")]
+async fn runtime_role_cannot_delete_account_restrictions(owner: PgPool) {
+    with_runtime_role(owner, |_, runtime, role| async move {
+        let privileges: (bool, bool, bool, bool, bool) = sqlx::query_as(
+            "SELECT has_table_privilege($1, 'account_restrictions', 'SELECT'),
+                    has_table_privilege($1, 'account_restrictions', 'INSERT'),
+                    has_table_privilege($1, 'account_restrictions', 'UPDATE'),
+                    has_table_privilege($1, 'account_restrictions', 'DELETE'),
+                    has_table_privilege($1, 'account_restrictions', 'TRUNCATE')",
+        )
+        .bind(&role)
+        .fetch_one(&runtime)
+        .await
+        .unwrap();
+        assert_eq!(privileges, (true, true, true, false, false));
+    })
+    .await;
+}
+
+#[sqlx::test(migrations = "../migrations")]
 async fn granting_is_repeatable_and_covers_tables_of_later_migrations(owner: PgPool) {
     with_runtime_role(owner, |owner, runtime, role| async move {
         sqlx::query("CREATE TABLE role_later (id integer PRIMARY KEY)")

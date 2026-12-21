@@ -9,8 +9,8 @@ use super::{
     repository::{self, NewTextKindChange},
 };
 use crate::{
-    accounts::IdentityId,
-    articles::{ArticleId, ArticleLookup, repository::lock_author_publications},
+    accounts::{AccountRestricted, ContributionError, IdentityId},
+    articles::{ArticleId, ArticleLookup, limits::lock_contributor},
 };
 
 #[derive(Debug, thiserror::Error)]
@@ -24,7 +24,18 @@ pub enum ChangeTextKindError {
     #[error("the text kind of the article has changed too often, try again later")]
     ArticleLimitExceeded(TextKindLimitExceeded),
     #[error(transparent)]
+    AccountRestricted(#[from] AccountRestricted),
+    #[error(transparent)]
     Database(#[from] sqlx::Error),
+}
+
+impl From<ContributionError> for ChangeTextKindError {
+    fn from(error: ContributionError) -> Self {
+        match error {
+            ContributionError::Restricted(restricted) => restricted.into(),
+            ContributionError::Database(error) => Self::Database(error),
+        }
+    }
 }
 
 pub async fn change_article_text_kind(
@@ -35,7 +46,7 @@ pub async fn change_article_text_kind(
     actor: IdentityId,
 ) -> Result<ArticleId, ChangeTextKindError> {
     let mut transaction = db.begin().await?;
-    lock_author_publications(&mut transaction, actor).await?;
+    lock_contributor(&mut transaction, actor).await?;
     let article = repository::lock_article(&mut transaction, article)
         .await?
         .ok_or(ChangeTextKindError::NotFound)?;

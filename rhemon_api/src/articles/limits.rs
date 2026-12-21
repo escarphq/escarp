@@ -7,7 +7,7 @@ use tokio::sync::{Semaphore, SemaphorePermit};
 
 use super::repository::{self, PublishingUsage};
 use crate::{
-    accounts::IdentityId,
+    accounts::{AccountRestricted, ContributionError, IdentityId, require_unrestricted},
     config::ArticleConfig,
     rate_limit::{RateLimited, RateLimiter},
 };
@@ -57,7 +57,18 @@ pub enum PublishingAllowanceError {
     #[error(transparent)]
     LimitExceeded(#[from] PublishingLimitExceeded),
     #[error(transparent)]
+    AccountRestricted(#[from] AccountRestricted),
+    #[error(transparent)]
     Database(#[from] sqlx::Error),
+}
+
+impl From<ContributionError> for PublishingAllowanceError {
+    fn from(error: ContributionError) -> Self {
+        match error {
+            ContributionError::Restricted(restricted) => restricted.into(),
+            ContributionError::Database(error) => Self::Database(error),
+        }
+    }
 }
 
 #[derive(Debug, thiserror::Error)]
@@ -123,6 +134,14 @@ pub async fn check_publishing_allowance(
     Ok(())
 }
 
+pub(super) async fn lock_contributor(
+    connection: &mut PgConnection,
+    author: IdentityId,
+) -> Result<(), ContributionError> {
+    repository::lock_author_publications(&mut *connection, author).await?;
+    require_unrestricted(connection, author).await
+}
+
 pub(super) async fn reserve_publication(
     connection: &mut PgConnection,
     author: IdentityId,
@@ -130,7 +149,7 @@ pub(super) async fn reserve_publication(
     document_bytes: u64,
     limits: &PublishingLimits,
 ) -> Result<(), PublishingAllowanceError> {
-    repository::lock_author_publications(&mut *connection, author).await?;
+    lock_contributor(&mut *connection, author).await?;
     let usage = repository::find_publishing_usage(connection, author, limits).await?;
     check_usage(&usage, publication, document_bytes, limits)?;
     Ok(())

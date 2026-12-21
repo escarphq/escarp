@@ -10,7 +10,9 @@ use super::{
     repository::{self, HeldBadgeRow, NewAwardRow},
 };
 use crate::{
-    accounts::{IdentityId, IdentityKind},
+    accounts::{
+        AccountRestricted, ContributionError, IdentityId, IdentityKind, require_unrestricted,
+    },
     database::violated_unique_constraint,
 };
 
@@ -59,7 +61,18 @@ pub enum FeatureBadgesError {
     #[error("the identity does not exist")]
     UnknownIdentity,
     #[error(transparent)]
+    AccountRestricted(#[from] AccountRestricted),
+    #[error(transparent)]
     Database(#[from] sqlx::Error),
+}
+
+impl From<ContributionError> for FeatureBadgesError {
+    fn from(error: ContributionError) -> Self {
+        match error {
+            ContributionError::Restricted(restricted) => restricted.into(),
+            ContributionError::Database(error) => Self::Database(error),
+        }
+    }
 }
 
 pub async fn award_badge(
@@ -161,6 +174,7 @@ pub(crate) async fn feature_badges(
     }
 
     let mut transaction = pool.begin().await?;
+    require_unrestricted(&mut transaction, identity).await?;
     let kind = repository::lock_identity(&mut transaction, identity)
         .await?
         .ok_or(FeatureBadgesError::UnknownIdentity)?;

@@ -27,7 +27,11 @@ pub enum ApiError {
     #[error("{message}")]
     Unauthenticated { code: &'static str, message: String },
     #[error("{message}")]
-    Forbidden { code: &'static str, message: String },
+    Forbidden {
+        code: &'static str,
+        message: String,
+        details: Option<ErrorDetails>,
+    },
     #[error("{message}")]
     Conflict {
         code: &'static str,
@@ -94,6 +98,19 @@ impl ApiError {
         Self::Forbidden {
             code,
             message: message.to_string(),
+            details: None,
+        }
+    }
+
+    pub fn forbidden_with_details(
+        code: &'static str,
+        message: impl ToString,
+        details: ErrorDetails,
+    ) -> Self {
+        Self::Forbidden {
+            code,
+            message: message.to_string(),
+            details: Some(details),
         }
     }
 
@@ -210,7 +227,9 @@ impl IntoResponse for ApiError {
         let code = self.code();
         let message = self.to_string();
         let details = match self {
-            Self::InvalidRequest { details, .. } | Self::Conflict { details, .. } => details,
+            Self::InvalidRequest { details, .. }
+            | Self::Forbidden { details, .. }
+            | Self::Conflict { details, .. } => details,
             _ => None,
         };
         let body = ErrorResponse {

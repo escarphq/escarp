@@ -19,7 +19,7 @@ use super::{
     },
 };
 use crate::{
-    accounts::{CsrfProtectedSession, CurrentSession, Username, private_json},
+    accounts::{ContributorSession, CurrentSession, Username, private_json},
     caching::respond_with_public_json,
     error::{ApiError, ErrorDetails},
     media::{MediaId, reject_unavailable_media, reject_unready_media, reject_unreleased_media},
@@ -84,6 +84,7 @@ impl From<UpdateProfileError> for ApiError {
             UpdateProfileError::UnavailableMedia(media) => reject_unavailable_media(&error, media),
             UpdateProfileError::MediaNotReady(media) => reject_unready_media(&error, media),
             UpdateProfileError::MediaNotReleased(media) => reject_unreleased_media(&error, media),
+            UpdateProfileError::AccountRestricted(restricted) => restricted.into(),
             UpdateProfileError::Database(error) => Self::internal(error),
         }
     }
@@ -113,7 +114,7 @@ fn parse_changes(request: &ProfileUpdateRequest) -> Result<ProfileChanges, ApiEr
 
 async fn edit_own_profile(
     State(state): State<AppState>,
-    CsrfProtectedSession(session): CsrfProtectedSession,
+    ContributorSession(session): ContributorSession,
     body: Result<Json<ProfileUpdateRequest>, JsonRejection>,
 ) -> Result<Response, ApiError> {
     state.auth.record_account_update(session.user_id)?;

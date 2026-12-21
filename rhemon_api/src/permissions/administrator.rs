@@ -9,7 +9,7 @@ use super::{
     repository::{self, WriteRoleError},
 };
 use crate::{
-    accounts::{Username, find_verified_user_by_username},
+    accounts::{Username, find_verified_user_by_username, is_restricted},
     audit::{AuditEvent, record_audit_event},
 };
 
@@ -25,6 +25,8 @@ pub struct AdministratorGrant {
 pub enum GrantAdministratorError {
     #[error("no verified account has this username")]
     UnknownAccount,
+    #[error("the account is restricted; lift the restriction before granting")]
+    AccountRestricted,
     #[error("the administrator role name is taken")]
     RoleNameTaken,
     #[error(
@@ -58,6 +60,9 @@ pub async fn grant_administrator(
     let user_id = find_verified_user_by_username(&mut *transaction, &username)
         .await?
         .ok_or(GrantAdministratorError::UnknownAccount)?;
+    if is_restricted(&mut *transaction, user_id).await? {
+        return Err(GrantAdministratorError::AccountRestricted);
+    }
 
     let existing = repository::find_role_by_name(&mut transaction, &role_name).await?;
     let role_created = existing.is_none();

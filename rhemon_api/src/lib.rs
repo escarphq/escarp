@@ -16,6 +16,7 @@ mod health;
 pub mod licences;
 pub mod mail;
 pub mod media;
+mod moderation;
 mod pagination;
 pub mod permissions;
 mod rate_limit;

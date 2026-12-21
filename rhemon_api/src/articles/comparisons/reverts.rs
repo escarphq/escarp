@@ -10,7 +10,7 @@ use uuid::Uuid;
 
 use super::service::{RevertPreview, load_documents};
 use crate::{
-    accounts::IdentityId,
+    accounts::{AccountRestricted, IdentityId},
     articles::{
         ArticleId, ArticleLookup, ArticleReference, ArticleTitle, ArticleTitleError,
         FindArticleError, Publication, PublishedRevision, PublishingAllowanceError,
@@ -70,6 +70,8 @@ pub enum RevertChangesError {
     #[error(transparent)]
     LicenceConsent(LicenceConsentError),
     #[error(transparent)]
+    AccountRestricted(#[from] AccountRestricted),
+    #[error(transparent)]
     Busy(#[from] DocumentReadsBusy),
     #[error(transparent)]
     Database(#[from] sqlx::Error),
@@ -108,6 +110,7 @@ impl From<PublishingAllowanceError> for RevertChangesError {
     fn from(error: PublishingAllowanceError) -> Self {
         match error {
             PublishingAllowanceError::LimitExceeded(exceeded) => Self::LimitExceeded(exceeded),
+            PublishingAllowanceError::AccountRestricted(restricted) => restricted.into(),
             PublishingAllowanceError::Database(error) => Self::Database(error),
         }
     }

@@ -6,7 +6,10 @@ use super::{
     catalog::{Permission, PermissionSet},
     models::{Role, RoleId, RoleName, RoleReference},
 };
-use crate::{accounts::IdentityId, database::violated_unique_constraint};
+use crate::{
+    accounts::{IdentityId, restriction_is_active},
+    database::violated_unique_constraint,
+};
 
 const ROLE_NAME_UNIQUE_CONSTRAINT: &str = "roles_name_key";
 const ROLE_CHANGES_LOCK_KEY: i64 = 0x6573_6361_7270_726f;
@@ -73,16 +76,21 @@ pub(super) async fn share_role_changes_lock(
     Ok(())
 }
 
-pub(super) async fn find_identity_permissions(
+pub(super) async fn find_effective_permissions(
     executor: impl PgExecutor<'_>,
     identity_id: IdentityId,
 ) -> Result<PermissionSet, sqlx::Error> {
-    let keys: Vec<String> = sqlx::query_scalar(
+    let keys: Vec<String> = sqlx::query_scalar(concat!(
         "SELECT DISTINCT role_permissions.permission
          FROM role_assignments
          JOIN role_permissions ON role_permissions.role_id = role_assignments.role_id
-         WHERE role_assignments.identity_id = $1",
-    )
+         WHERE role_assignments.identity_id = $1
+           AND NOT EXISTS (
+               SELECT 1 FROM account_restrictions
+               WHERE account_restrictions.identity_id = $1 AND ",
+        restriction_is_active!(),
+        ")"
+    ))
     .bind(identity_id)
     .fetch_all(executor)
     .await?;
@@ -110,10 +118,10 @@ pub(super) async fn find_identity_roles(
     })
 }
 
-pub(super) async fn count_administrators(
+pub(super) async fn count_unrestricted_administrators(
     connection: &mut PgConnection,
 ) -> Result<i64, sqlx::Error> {
-    sqlx::query_scalar(
+    sqlx::query_scalar(concat!(
         "SELECT count(*) FROM (
              SELECT role_assignments.identity_id
              FROM role_assignments
@@ -123,10 +131,15 @@ pub(super) async fn count_administrators(
              WHERE identities.kind = 'user'
                AND users.verification_deadline IS NULL
                AND role_permissions.permission = ANY($1)
+               AND NOT EXISTS (
+                   SELECT 1 FROM account_restrictions
+                   WHERE account_restrictions.identity_id = role_assignments.identity_id AND ",
+        restriction_is_active!(),
+        ")
              GROUP BY role_assignments.identity_id
              HAVING count(DISTINCT role_permissions.permission) = cardinality($1)
-         ) AS administrators",
-    )
+         ) AS administrators"
+    ))
     .bind(Permission::all_keys())
     .fetch_one(connection)
     .await

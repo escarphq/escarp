@@ -10,8 +10,9 @@ use super::{
 };
 use crate::{
     accounts::{
-        IdentityId, IdentityKind, Username,
+        AccountRestricted, ContributionError, IdentityId, IdentityKind, Username,
         badges::{PublicBadge, list_held_badges},
+        require_unrestricted,
     },
     media::{
         FindMediaError, MediaId, MediaReferenceError, find_visible_media, publish_replacing_media,
@@ -40,6 +41,8 @@ pub(super) enum UpdateProfileError {
     #[error("the avatar media is not released for publication")]
     MediaNotReleased(MediaId),
     #[error(transparent)]
+    AccountRestricted(#[from] AccountRestricted),
+    #[error(transparent)]
     Database(#[from] sqlx::Error),
 }
 
@@ -50,6 +53,15 @@ impl From<MediaReferenceError> for UpdateProfileError {
             MediaReferenceError::NotReady(id) => Self::MediaNotReady(id),
             MediaReferenceError::NotReleased(id) => Self::MediaNotReleased(id),
             MediaReferenceError::Database(error) => Self::Database(error),
+        }
+    }
+}
+
+impl From<ContributionError> for UpdateProfileError {
+    fn from(error: ContributionError) -> Self {
+        match error {
+            ContributionError::Restricted(restricted) => restricted.into(),
+            ContributionError::Database(error) => Self::Database(error),
         }
     }
 }
@@ -74,6 +86,7 @@ pub(super) async fn update_own_profile(
     changes: &ProfileChanges,
 ) -> Result<OwnProfile, UpdateProfileError> {
     let mut transaction = db.begin().await?;
+    require_unrestricted(&mut transaction, identity).await?;
     let current = repository::lock_profile(&mut transaction, identity)
         .await?
         .ok_or(UpdateProfileError::NotFound)?;

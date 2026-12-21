@@ -25,7 +25,7 @@ use super::{
     preview_revert, publish_revert,
 };
 use crate::{
-    accounts::CsrfProtectedSession,
+    accounts::ContributorSession,
     articles::{
         ArticleLookup, ArticleReference, Publication, RevisionId, check_publishing_allowance,
         handlers::{
@@ -235,7 +235,7 @@ fn parse_changes(changes: &[String]) -> Result<BTreeSet<ChangeId>, ApiError> {
 
 async fn revert_article_revision(
     State(state): State<AppState>,
-    CsrfProtectedSession(session): CsrfProtectedSession,
+    ContributorSession(session): ContributorSession,
     path: Result<Path<(String, String)>, PathRejection>,
     request: Request,
 ) -> Result<Response, ApiError> {

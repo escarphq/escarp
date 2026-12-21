@@ -10,11 +10,12 @@ use super::{
     repository::{self, AddressChangeRow, NewAddressChange},
 };
 use crate::{
-    accounts::IdentityId,
+    accounts::{AccountRestricted, ContributionError, IdentityId},
     articles::{
         ArticleId, ArticleLookup, ArticleSlug, FindArticleError, PageSize,
         languages::record_language_change,
-        repository::{find_article_head, lock_author_publications},
+        limits::lock_contributor,
+        repository::find_article_head,
         service::{fetch_limit, truncate_to_page},
         translations::find_article_with_taken_language,
     },
@@ -120,7 +121,18 @@ pub enum ChangeArticleAddressError {
     #[error("the article has received too many new addresses, try again later")]
     ArticleLimitExceeded(AddressLimitExceeded),
     #[error(transparent)]
+    AccountRestricted(#[from] AccountRestricted),
+    #[error(transparent)]
     Database(#[from] sqlx::Error),
+}
+
+impl From<ContributionError> for ChangeArticleAddressError {
+    fn from(error: ContributionError) -> Self {
+        match error {
+            ContributionError::Restricted(restricted) => restricted.into(),
+            ContributionError::Database(error) => Self::Database(error),
+        }
+    }
 }
 
 pub async fn change_article_language(
@@ -174,7 +186,7 @@ async fn change_article_address(
     actor: IdentityId,
 ) -> Result<(), ChangeArticleAddressError> {
     let mut transaction = db.begin().await?;
-    lock_author_publications(&mut transaction, actor).await?;
+    lock_contributor(&mut transaction, actor).await?;
     let article = repository::lock_article_address(&mut transaction, article)
         .await?
         .ok_or(ChangeArticleAddressError::NotFound)?;

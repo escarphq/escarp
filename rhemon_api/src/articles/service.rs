@@ -16,7 +16,7 @@ use super::{
     translations::{join_source_group, lock_translation_source},
 };
 use crate::{
-    accounts::IdentityId,
+    accounts::{AccountRestricted, IdentityId},
     content_language::{ContentLanguage, ContentLanguageFilter},
     document_reads::{DocumentReadPermit, DocumentReads, DocumentReadsBusy},
     licences::{LicenceConsentError, LicenceReference, require_article_consent},
@@ -56,6 +56,8 @@ pub enum CreateArticleError {
     MediaNotReleased(MediaId),
     #[error(transparent)]
     LicenceConsent(LicenceConsentError),
+    #[error(transparent)]
+    AccountRestricted(#[from] AccountRestricted),
     #[error(transparent)]
     Database(#[from] sqlx::Error),
 }
@@ -119,6 +121,7 @@ impl From<PublishingAllowanceError> for CreateArticleError {
     fn from(error: PublishingAllowanceError) -> Self {
         match error {
             PublishingAllowanceError::LimitExceeded(exceeded) => Self::LimitExceeded(exceeded),
+            PublishingAllowanceError::AccountRestricted(restricted) => restricted.into(),
             PublishingAllowanceError::Database(error) => Self::Database(error),
         }
     }
@@ -148,6 +151,8 @@ pub enum PublishRevisionError {
     MediaNotReleased(MediaId),
     #[error(transparent)]
     LicenceConsent(LicenceConsentError),
+    #[error(transparent)]
+    AccountRestricted(#[from] AccountRestricted),
     #[error(transparent)]
     Database(#[from] sqlx::Error),
 }
@@ -185,6 +190,7 @@ impl From<PublishingAllowanceError> for PublishRevisionError {
     fn from(error: PublishingAllowanceError) -> Self {
         match error {
             PublishingAllowanceError::LimitExceeded(exceeded) => Self::LimitExceeded(exceeded),
+            PublishingAllowanceError::AccountRestricted(restricted) => restricted.into(),
             PublishingAllowanceError::Database(error) => Self::Database(error),
         }
     }

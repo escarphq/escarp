@@ -21,7 +21,7 @@ use super::{
     },
 };
 use crate::{
-    accounts::{CsrfProtectedSession, CurrentSession, private_json},
+    accounts::{ContributorSession, CurrentSession, private_json},
     error::ApiError,
     state::AppState,
 };
@@ -144,7 +144,7 @@ struct CreateRoleRequest {
 
 async fn add_role(
     State(state): State<AppState>,
-    CsrfProtectedSession(session): CsrfProtectedSession,
+    ContributorSession(session): ContributorSession,
     body: Result<Json<CreateRoleRequest>, JsonRejection>,
 ) -> Result<Response, ApiError> {
     let Json(request) = body.map_err(|_| {
@@ -178,7 +178,7 @@ struct UpdateRoleRequest {
 
 async fn update_role(
     State(state): State<AppState>,
-    CsrfProtectedSession(session): CsrfProtectedSession,
+    ContributorSession(session): ContributorSession,
     Path(role_id): Path<String>,
     body: Result<Json<UpdateRoleRequest>, JsonRejection>,
 ) -> Result<Response, ApiError> {
@@ -197,7 +197,7 @@ async fn update_role(
 
 async fn remove_role(
     State(state): State<AppState>,
-    CsrfProtectedSession(session): CsrfProtectedSession,
+    ContributorSession(session): ContributorSession,
     Path(role_id): Path<String>,
 ) -> Result<StatusCode, ApiError> {
     let role_id = parse_role_id(&role_id)?;
@@ -207,7 +207,7 @@ async fn remove_role(
 
 async fn add_role_permission(
     State(state): State<AppState>,
-    CsrfProtectedSession(session): CsrfProtectedSession,
+    ContributorSession(session): ContributorSession,
     Path((role_id, permission)): Path<(String, String)>,
 ) -> Result<StatusCode, ApiError> {
     let role_id = parse_role_id(&role_id)?;
@@ -218,7 +218,7 @@ async fn add_role_permission(
 
 async fn remove_role_permission(
     State(state): State<AppState>,
-    CsrfProtectedSession(session): CsrfProtectedSession,
+    ContributorSession(session): ContributorSession,
     Path((role_id, permission)): Path<(String, String)>,
 ) -> Result<StatusCode, ApiError> {
     let role_id = parse_role_id(&role_id)?;
@@ -244,7 +244,7 @@ async fn show_identity_roles(
 
 async fn add_role_assignment(
     State(state): State<AppState>,
-    CsrfProtectedSession(session): CsrfProtectedSession,
+    ContributorSession(session): ContributorSession,
     Path((identity_id, role_id)): Path<(String, String)>,
 ) -> Result<StatusCode, ApiError> {
     let identity_id = parse_identity_id(&identity_id)?;
@@ -255,7 +255,7 @@ async fn add_role_assignment(
 
 async fn remove_role_assignment(
     State(state): State<AppState>,
-    CsrfProtectedSession(session): CsrfProtectedSession,
+    ContributorSession(session): ContributorSession,
     Path((identity_id, role_id)): Path<(String, String)>,
 ) -> Result<StatusCode, ApiError> {
     let identity_id = parse_identity_id(&identity_id)?;

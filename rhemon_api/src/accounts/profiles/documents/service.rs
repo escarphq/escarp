@@ -10,7 +10,10 @@ use super::{
     repository::{self, CurrentRevision, ProfileDocumentRow},
 };
 use crate::{
-    accounts::{IdentityId, Username, profiles::repository::lock_profile},
+    accounts::{
+        AccountRestricted, ContributionError, IdentityId, Username,
+        profiles::repository::lock_profile, require_unrestricted,
+    },
     articles::{RedactionGuardError, check_profile_document_resolved, check_redactions},
     content_language::ContentLanguage,
     document_reads::{DocumentReadPermit, DocumentReads, DocumentReadsBusy},
@@ -61,7 +64,18 @@ pub enum PublishProfileDocumentError {
     #[error(transparent)]
     LicenceConsent(LicenceConsentError),
     #[error(transparent)]
+    AccountRestricted(#[from] AccountRestricted),
+    #[error(transparent)]
     Database(#[from] sqlx::Error),
+}
+
+impl From<ContributionError> for PublishProfileDocumentError {
+    fn from(error: ContributionError) -> Self {
+        match error {
+            ContributionError::Restricted(restricted) => restricted.into(),
+            ContributionError::Database(error) => Self::Database(error),
+        }
+    }
 }
 
 impl From<RedactionGuardError> for PublishProfileDocumentError {
@@ -84,7 +98,18 @@ pub enum ChangeProfileDocumentError {
     #[error(transparent)]
     Media(MediaReferenceError),
     #[error(transparent)]
+    AccountRestricted(#[from] AccountRestricted),
+    #[error(transparent)]
     Database(#[from] sqlx::Error),
+}
+
+impl From<ContributionError> for ChangeProfileDocumentError {
+    fn from(error: ContributionError) -> Self {
+        match error {
+            ContributionError::Restricted(restricted) => restricted.into(),
+            ContributionError::Database(error) => Self::Database(error),
+        }
+    }
 }
 
 impl From<MediaReferenceError> for PublishProfileDocumentError {
@@ -206,6 +231,7 @@ pub(crate) async fn publish_profile_document_in_transaction(
     document: &Document,
     licence: Option<&LicenceReference>,
 ) -> Result<ProfileRevisionId, PublishProfileDocumentError> {
+    require_unrestricted(&mut *transaction, identity).await?;
     lock_profile(&mut *transaction, identity)
         .await?
         .ok_or(PublishProfileDocumentError::MissingProfile)?;
@@ -263,6 +289,9 @@ pub async fn set_profile_document_visibility(
     visibility: ProfileDocumentVisibility,
 ) -> Result<(), ChangeProfileDocumentError> {
     let mut transaction = db.begin().await?;
+    if visibility == ProfileDocumentVisibility::Public {
+        require_unrestricted(&mut transaction, identity).await?;
+    }
     let current = lock_current_revision(&mut transaction, identity).await?;
     if current.visibility == visibility {
         return Ok(());

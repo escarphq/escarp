@@ -35,7 +35,7 @@ pub(crate) enum RoleError {
     NameTaken,
     #[error("no more roles can be created")]
     RoleLimitReached,
-    #[error("the change would leave no account holding every permission")]
+    #[error("the change would leave no unrestricted account holding every permission")]
     LastAdministrator,
     #[error(transparent)]
     Database(#[from] sqlx::Error),
@@ -61,7 +61,7 @@ pub(crate) async fn find_account_permissions(
 ) -> Result<AccountPermissions, sqlx::Error> {
     Ok(AccountPermissions {
         roles: repository::find_identity_roles(pool, identity_id).await?,
-        permissions: repository::find_identity_permissions(pool, identity_id).await?,
+        permissions: repository::find_effective_permissions(pool, identity_id).await?,
     })
 }
 
@@ -70,7 +70,7 @@ pub(crate) async fn authorize(
     identity_id: IdentityId,
     accepted: &[Permission],
 ) -> Result<(), RoleError> {
-    let permissions = repository::find_identity_permissions(pool, identity_id).await?;
+    let permissions = repository::find_effective_permissions(pool, identity_id).await?;
     require_any(&permissions, accepted)
 }
 
@@ -80,7 +80,7 @@ pub(crate) async fn authorize_in_transaction(
     accepted: &[Permission],
 ) -> Result<(), RoleError> {
     repository::share_role_changes_lock(connection).await?;
-    let permissions = repository::find_identity_permissions(&mut *connection, identity_id).await?;
+    let permissions = repository::find_effective_permissions(&mut *connection, identity_id).await?;
     require_any(&permissions, accepted)
 }
 
@@ -133,14 +133,14 @@ pub(crate) async fn list_identity_roles(
     Ok(repository::find_identity_roles(pool, identity_id).await?)
 }
 
-struct RoleChange {
+pub(crate) struct AuthorityChange {
     transaction: Transaction<'static, Postgres>,
     actor: IdentityId,
     permissions: PermissionSet,
 }
 
-impl RoleChange {
-    async fn begin(
+impl AuthorityChange {
+    pub(crate) async fn begin(
         pool: &PgPool,
         actor: IdentityId,
         required: Permission,
@@ -148,7 +148,7 @@ impl RoleChange {
         authorize(pool, actor, &[required]).await?;
         let mut transaction = pool.begin().await?;
         repository::lock_role_changes(&mut transaction).await?;
-        let permissions = repository::find_identity_permissions(&mut *transaction, actor).await?;
+        let permissions = repository::find_effective_permissions(&mut *transaction, actor).await?;
         if !permissions.contains(required) {
             return Err(RoleError::PermissionDenied);
         }
@@ -159,7 +159,7 @@ impl RoleChange {
         })
     }
 
-    fn connection(&mut self) -> &mut PgConnection {
+    pub(crate) fn connection(&mut self) -> &mut PgConnection {
         &mut self.transaction
     }
 
@@ -193,7 +193,7 @@ impl RoleChange {
         Self::deny_if(repository::role_holders_exceed(self.connection(), role_id, &keys).await?)
     }
 
-    async fn require_manageable_identity(
+    pub(crate) async fn require_manageable_identity(
         &mut self,
         identity_id: IdentityId,
     ) -> Result<(), RoleError> {
@@ -201,18 +201,21 @@ impl RoleChange {
         Self::deny_if(repository::identity_exceeds(self.connection(), identity_id, &keys).await?)
     }
 
-    async fn count_administrators(&mut self) -> Result<i64, RoleError> {
-        Ok(repository::count_administrators(self.connection()).await?)
+    pub(crate) async fn count_administrators(&mut self) -> Result<i64, RoleError> {
+        Ok(repository::count_unrestricted_administrators(self.connection()).await?)
     }
 
-    async fn ensure_administrator_remains(&mut self, before: i64) -> Result<(), RoleError> {
+    pub(crate) async fn ensure_administrator_remains(
+        &mut self,
+        before: i64,
+    ) -> Result<(), RoleError> {
         if before > 0 && self.count_administrators().await? == 0 {
             return Err(RoleError::LastAdministrator);
         }
         Ok(())
     }
 
-    async fn record(
+    pub(crate) async fn record(
         &mut self,
         action: &'static str,
         target_type: &'static str,
@@ -230,7 +233,7 @@ impl RoleChange {
         Ok(())
     }
 
-    async fn commit(self) -> Result<(), RoleError> {
+    pub(crate) async fn commit(self) -> Result<(), RoleError> {
         self.transaction.commit().await?;
         Ok(())
     }
@@ -242,7 +245,7 @@ pub(crate) async fn create_role(
     name: RoleName,
     permissions: PermissionSet,
 ) -> Result<Role, RoleError> {
-    let mut change = RoleChange::begin(pool, actor, Permission::RolesManage).await?;
+    let mut change = AuthorityChange::begin(pool, actor, Permission::RolesManage).await?;
     change.require_all(&permissions)?;
     if repository::count_roles(change.connection()).await? >= MAX_ROLES {
         return Err(RoleError::RoleLimitReached);
@@ -274,7 +277,7 @@ pub(crate) async fn rename_role(
     id: RoleId,
     name: RoleName,
 ) -> Result<Role, RoleError> {
-    let mut change = RoleChange::begin(pool, actor, Permission::RolesManage).await?;
+    let mut change = AuthorityChange::begin(pool, actor, Permission::RolesManage).await?;
     let role = change.find_manageable_role(id).await?;
     if role.name == name.as_str() {
         return Ok(role);
@@ -301,7 +304,7 @@ pub(crate) async fn delete_role(
     actor: IdentityId,
     id: RoleId,
 ) -> Result<(), RoleError> {
-    let mut change = RoleChange::begin(pool, actor, Permission::RolesManage).await?;
+    let mut change = AuthorityChange::begin(pool, actor, Permission::RolesManage).await?;
     let role = change.find_manageable_role(id).await?;
     change.require_manageable_holders(id).await?;
     let holders = repository::find_role_holders(change.connection(), id).await?;
@@ -326,7 +329,7 @@ pub(crate) async fn grant_role_permission(
     id: RoleId,
     permission: Permission,
 ) -> Result<(), RoleError> {
-    let mut change = RoleChange::begin(pool, actor, Permission::RolesManage).await?;
+    let mut change = AuthorityChange::begin(pool, actor, Permission::RolesManage).await?;
     let role = change.find_manageable_role(id).await?;
     change.require_all(&[permission].into_iter().collect())?;
     change.require_manageable_holders(id).await?;
@@ -351,7 +354,7 @@ pub(crate) async fn revoke_role_permission(
     id: RoleId,
     permission: Permission,
 ) -> Result<(), RoleError> {
-    let mut change = RoleChange::begin(pool, actor, Permission::RolesManage).await?;
+    let mut change = AuthorityChange::begin(pool, actor, Permission::RolesManage).await?;
     let role = change.find_manageable_role(id).await?;
     change.require_manageable_holders(id).await?;
     let administrators = change.count_administrators().await?;
@@ -377,7 +380,7 @@ pub(crate) async fn assign_role(
     identity: Uuid,
     role_id: RoleId,
 ) -> Result<(), RoleError> {
-    let mut change = RoleChange::begin(pool, actor, Permission::RolesAssign).await?;
+    let mut change = AuthorityChange::begin(pool, actor, Permission::RolesAssign).await?;
     let role = change.find_manageable_role(role_id).await?;
     let identity_id = match find_active_identity(change.connection(), identity).await? {
         Some(identity_id) => identity_id,
@@ -413,7 +416,7 @@ pub(crate) async fn unassign_role(
     identity: Uuid,
     role_id: RoleId,
 ) -> Result<(), RoleError> {
-    let mut change = RoleChange::begin(pool, actor, Permission::RolesAssign).await?;
+    let mut change = AuthorityChange::begin(pool, actor, Permission::RolesAssign).await?;
     let role = change.find_manageable_role(role_id).await?;
     let identity_id = find_identity(change.connection(), identity)
         .await?

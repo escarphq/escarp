@@ -19,7 +19,7 @@ use super::{
     link_article_translation, list_article_translations, unlink_article_translation,
 };
 use crate::{
-    accounts::{CsrfProtectedSession, IdentityId},
+    accounts::{ContributorSession, IdentityId},
     articles::{
         ArticleId,
         handlers::{
@@ -139,6 +139,7 @@ impl From<LinkTranslationError> for ApiError {
             LinkTranslationError::LimitExceeded(exceeded) => Self::RateLimited {
                 retry_after: exceeded.retry_after,
             },
+            LinkTranslationError::AccountRestricted(restricted) => restricted.into(),
             LinkTranslationError::Database(error) => Self::internal(error),
         }
     }
@@ -154,6 +155,7 @@ impl From<UnlinkTranslationError> for ApiError {
             UnlinkTranslationError::LimitExceeded(exceeded) => Self::RateLimited {
                 retry_after: exceeded.retry_after,
             },
+            UnlinkTranslationError::AccountRestricted(restricted) => restricted.into(),
             UnlinkTranslationError::Database(error) => Self::internal(error),
         }
     }
@@ -186,7 +188,7 @@ async fn list_translations(
 
 async fn link_translation(
     State(state): State<AppState>,
-    CsrfProtectedSession(session): CsrfProtectedSession,
+    ContributorSession(session): ContributorSession,
     path: Result<Path<String>, PathRejection>,
     request: Request,
 ) -> Result<Response, ApiError> {
@@ -211,7 +213,7 @@ async fn link_translation(
 
 async fn unlink_translation(
     State(state): State<AppState>,
-    CsrfProtectedSession(session): CsrfProtectedSession,
+    ContributorSession(session): ContributorSession,
     path: Result<Path<String>, PathRejection>,
     query: Result<Query<UnlinkTranslationQuery>, QueryRejection>,
 ) -> Result<StatusCode, ApiError> {

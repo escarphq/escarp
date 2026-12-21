@@ -20,7 +20,7 @@ use super::{
     list_article_address_changes,
 };
 use crate::{
-    accounts::{CsrfProtectedSession, IdentityId},
+    accounts::{ContributorSession, IdentityId},
     articles::{
         ArticleId, ArticleSlug, ArticleSlugError,
         handlers::{
@@ -161,6 +161,7 @@ impl From<ChangeArticleAddressError> for ApiError {
                 message: error.to_string(),
                 retry_after: exceeded.retry_after,
             },
+            ChangeArticleAddressError::AccountRestricted(restricted) => restricted.into(),
             ChangeArticleAddressError::Database(error) => Self::internal(error),
         }
     }
@@ -191,7 +192,7 @@ fn parse_slug_change(
 
 async fn change_language_from_request(
     State(state): State<AppState>,
-    CsrfProtectedSession(session): CsrfProtectedSession,
+    ContributorSession(session): ContributorSession,
     path: Result<Path<String>, PathRejection>,
     request: Request,
 ) -> Result<StatusCode, ApiError> {
@@ -226,7 +227,7 @@ async fn change_language_from_request(
 
 async fn change_slug_from_request(
     State(state): State<AppState>,
-    CsrfProtectedSession(session): CsrfProtectedSession,
+    ContributorSession(session): ContributorSession,
     path: Result<Path<String>, PathRejection>,
     request: Request,
 ) -> Result<StatusCode, ApiError> {

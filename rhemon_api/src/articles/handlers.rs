@@ -34,7 +34,7 @@ use super::{
     translations,
 };
 use crate::{
-    accounts::{CsrfProtectedSession, IdentityId},
+    accounts::{ContributorSession, IdentityId},
     caching::{respond_with_public_json, respond_with_revalidated_json},
     content_language::{ContentLanguage, parse_language_filter, parse_requested_language},
     error::ApiError,
@@ -276,7 +276,7 @@ pub(super) fn parse_page_size(limit: Option<&str>) -> Result<PageSize, ApiError>
 
 async fn create_article_from_request(
     State(state): State<AppState>,
-    CsrfProtectedSession(session): CsrfProtectedSession,
+    ContributorSession(session): ContributorSession,
     request: Request,
 ) -> Result<Response, ApiError> {
     check_publishing_allowance(
@@ -337,7 +337,7 @@ async fn create_article_from_request(
 
 async fn publish_article_revision(
     State(state): State<AppState>,
-    CsrfProtectedSession(session): CsrfProtectedSession,
+    ContributorSession(session): ContributorSession,
     path: Result<Path<String>, PathRejection>,
     request: Request,
 ) -> Result<Response, ApiError> {
@@ -385,7 +385,7 @@ async fn publish_article_revision(
 
 async fn restore_article_revision(
     State(state): State<AppState>,
-    CsrfProtectedSession(session): CsrfProtectedSession,
+    ContributorSession(session): ContributorSession,
     path: Result<Path<(String, String)>, PathRejection>,
     request: Request,
 ) -> Result<Response, ApiError> {
