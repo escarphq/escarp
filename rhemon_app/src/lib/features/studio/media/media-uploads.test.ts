@@ -11,7 +11,7 @@ import { StudioMedia } from './studio-media.svelte.ts';
 
 const FIRST_UPLOAD = mediaId(100);
 
-function open(server: FakeMediaServer, owner: Account | null = ADA) {
+function open(server: FakeMediaServer, owner: Account = ADA) {
 	return new StudioMedia({
 		api: server,
 		loadCredentials: server.loadCredentials,

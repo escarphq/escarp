@@ -166,7 +166,7 @@ export class StudioSession {
 		const { opening, services } = options;
 		this.article = opening.article;
 		this.profile =
-			opening.start.target.kind === 'profile' && opening.start.account
+			opening.start.target.kind === 'profile'
 				? new ProfilePage({
 						account: opening.start.account,
 						published: opening.profile,

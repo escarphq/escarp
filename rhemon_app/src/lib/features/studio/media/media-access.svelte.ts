@@ -9,7 +9,7 @@ export type AccessState = 'open' | 'signed-out' | 'other-account';
 
 export interface MediaAccessOptions {
 	loadCredentials: () => Promise<CredentialsLookup>;
-	readOwner: () => Account | null;
+	readOwner: () => Account;
 }
 
 export const OTHER_ACCOUNT: ApiFailure = {
@@ -22,7 +22,6 @@ export const OTHER_ACCOUNT: ApiFailure = {
 export class MediaAccess {
 	readonly #options: MediaAccessOptions;
 	#credentials: Credentials | null = null;
-	#account: Account | null = null;
 	#state = $state<AccessState>('open');
 
 	constructor(options: MediaAccessOptions) {
@@ -33,8 +32,8 @@ export class MediaAccess {
 		return this.#state;
 	}
 
-	get owner(): Account | null {
-		return this.#options.readOwner() ?? this.#account;
+	get owner(): Account {
+		return this.#options.readOwner();
 	}
 
 	async identify(): Promise<ApiOutcome<Credentials>> {
@@ -43,10 +42,9 @@ export class MediaAccess {
 		if (lookup.kind === 'signed-out') return this.#close('signed-out', SIGNED_OUT);
 		const { credentials } = lookup;
 		const { owner } = this;
-		if (owner !== null && owner.id !== credentials.account.id) {
+		if (owner.id !== credentials.account.id) {
 			return this.#close('other-account', OTHER_ACCOUNT);
 		}
-		this.#account = credentials.account;
 		this.#credentials = credentials;
 		this.#state = 'open';
 		return { ok: true, value: credentials };
@@ -78,7 +76,7 @@ export class MediaAccess {
 
 	#usableCredentials(): Credentials | null {
 		const credentials = this.#credentials;
-		return credentials && credentials.account.id === this.owner?.id ? credentials : null;
+		return credentials && credentials.account.id === this.owner.id ? credentials : null;
 	}
 
 	#noticeSignOut<T>(outcome: ApiOutcome<T>): ApiOutcome<T> {

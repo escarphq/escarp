@@ -237,7 +237,7 @@ export class DraftSync {
 
 	get status(): SyncStatus {
 		const pause = this.#pause;
-		if (pause && (pause.kind !== 'signed-out' || this.unsaved)) return { kind: 'paused', pause };
+		if (pause) return { kind: 'paused', pause };
 		if (this.#saving) return { kind: 'saving' };
 		if (this.#trouble) return { kind: 'troubled', trouble: this.#trouble };
 		if (this.unsaved) return { kind: 'pending' };

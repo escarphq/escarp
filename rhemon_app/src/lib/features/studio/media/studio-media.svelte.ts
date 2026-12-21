@@ -14,7 +14,7 @@ export type OwnMediaFilter = 'all' | 'private' | 'published' | 'failed' | 'remov
 export interface StudioMediaOptions {
 	api: MediaApi;
 	loadCredentials: () => Promise<CredentialsLookup>;
-	readOwner: () => Account | null;
+	readOwner: () => Account;
 	listDocumentMedia: () => readonly AssetId[];
 	previews?: PreviewLoader;
 }

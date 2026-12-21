@@ -1,7 +1,6 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 
 import { beforeEach, describe, expect, it, vi } from 'vitest';
-import type { Account } from '#lib/features/auth/api.ts';
 import { ADA, BEN, failWith, FakeDraftServer } from '../drafts/fake-services.ts';
 import { PublishedAddress, type PublishedAddressOptions } from './published-address.svelte.ts';
 
@@ -14,11 +13,11 @@ const changeLanguage = vi.fn<PublishedAddressOptions['changeLanguage']>();
 const changeSlug = vi.fn<PublishedAddressOptions['changeSlug']>();
 const refreshArticle = vi.fn<PublishedAddressOptions['refreshArticle']>();
 
-function openAddress(language = ARTICLE.language, account: Account | null = ADA) {
+function openAddress(language = ARTICLE.language) {
 	return new PublishedAddress({
 		article: { ...ARTICLE, language },
 		loadCredentials: server.loadCredentials,
-		readAccount: () => account,
+		readAccount: () => ADA,
 		changeLanguage,
 		changeSlug,
 		refreshArticle
@@ -158,11 +157,6 @@ describe('language of a published article', () => {
 			failure: { code: 'account_changed' }
 		});
 		expect(changeLanguage).not.toHaveBeenCalled();
-	});
-
-	it('is changed by an account that signed in after opening the article', async () => {
-		server.account = BEN;
-		expect(await openAddress('de', null).changeLanguage(TO_ARABIC)).toEqual({ kind: 'changed' });
 	});
 });
 

@@ -24,7 +24,7 @@ type LanguageAddress = Pick<PublishedArticle, 'language' | 'slug'>;
 export interface PublishedAddressOptions {
 	article: LanguageAddress & Pick<PublishedArticle, 'id' | 'title'>;
 	loadCredentials: DraftApi['loadCredentials'];
-	readAccount: () => Account | null;
+	readAccount: () => Account;
 	changeLanguage: typeof changeArticleLanguage;
 	changeSlug: typeof changeArticleSlug;
 	refreshArticle: (reference: string) => Promise<LanguageAddress | undefined>;
@@ -104,7 +104,7 @@ export class PublishedAddress {
 		if (lookup.kind === 'signed-out') return { kind: 'failed', failure: SIGNED_OUT };
 		const { account, csrfToken } = lookup.credentials;
 		const expectedAccount = readAccount();
-		if (expectedAccount && expectedAccount.id !== account.id) {
+		if (expectedAccount.id !== account.id) {
 			return { kind: 'failed', failure: ACCOUNT_CHANGED };
 		}
 		const result = await send(csrfToken);

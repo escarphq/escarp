@@ -3,7 +3,7 @@
 import { mount, unmount } from 'svelte';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { page } from 'vitest/browser';
-import { failWith, FakeDraftServer } from '../drafts/fake-services.ts';
+import { ADA, failWith, FakeDraftServer } from '../drafts/fake-services.ts';
 import {
 	PublishedAddress,
 	type PublishedAddressOptions
@@ -42,7 +42,7 @@ beforeEach(() => {
 			address: new PublishedAddress({
 				article: ARTICLE,
 				loadCredentials: new FakeDraftServer().loadCredentials,
-				readAccount: () => null,
+				readAccount: () => ADA,
 				changeLanguage,
 				changeSlug: vi.fn(),
 				refreshArticle: () => Promise.resolve(undefined)

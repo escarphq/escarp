@@ -440,6 +440,31 @@ describe('accounts', () => {
 		expect(await local.listPending(BEN.id)).toEqual([]);
 	});
 
+	it('does not replace changes another tab stored for a draft it binds to', async () => {
+		const key = draftKey('draft-1');
+		const elsewhere = {
+			target: { kind: 'new', slug: null, language: 'und' } as DraftTarget,
+			draft: { id: 'draft-1', version: 1 },
+			title: 'Elsewhere',
+			document: createNewDocument(() => `node-${++ids}`, 'article'),
+			attempt: null
+		};
+		local.records.set(`${ADA.id} ${key}`, {
+			accountId: ADA.id,
+			key,
+			writer: 'other',
+			updatedAt: 0,
+			pending: elsewhere
+		});
+		const { sync, rename } = await open({ kind: 'new', id: 'n1' });
+		rename('Newer');
+		await elapse(SAVE_DELAY_MS);
+		expect(sync.pause?.kind).toBe('local-copy');
+		expect(local.find(ADA.id, key)?.pending?.title).toBe('Elsewhere');
+		expect(await sync.replaceLocalCopy()).toBe(true);
+		expect(readHeading(server.only().document)).toBe('Newer');
+	});
+
 	it('continues after the session expired', async () => {
 		const { sync, rename } = await open();
 		rename('One');

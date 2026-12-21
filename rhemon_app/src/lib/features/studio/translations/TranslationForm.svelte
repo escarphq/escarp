@@ -3,7 +3,9 @@
 	import { m } from '#lib/paraglide/messages.js';
 	import { onMount, untrack } from 'svelte';
 	import { resolve } from '$app/paths';
+	import { page } from '$app/state';
 	import { formatRevisionTimestamp } from '#lib/features/articles/format.ts';
+	import { resolveSignInPath } from '#lib/features/auth/return-path.ts';
 	import { draftApi } from '#lib/features/drafts/api.ts';
 	import { resolveDraftPath, type DraftEntry } from '../drafts/draft-entries.ts';
 	import { describeLanguage } from '../drafts/languages.ts';
@@ -86,7 +88,14 @@
 	<p>{m.studio_translation_sign_in()}</p>
 	<div class="actions">
 		{@render cancel()}
-		<a href={resolve('/login')} target="_blank">{m.studio_action_sign_in_new_tab()}</a>
+		{#if oncancel}
+			<a href={resolve('/login')} target="_blank">{m.studio_action_sign_in_new_tab()}</a>
+		{:else}
+			<!-- eslint-disable-next-line svelte/no-navigation-without-resolve -->
+			<a href={resolveSignInPath(`${page.url.pathname}${page.url.search}`)}>
+				{m.studio_action_sign_in()}
+			</a>
+		{/if}
 		<ActionButton primary onclick={() => void refresh()}>{m.studio_action_continue()}</ActionButton>
 	</div>
 {:else if load.kind === 'failed'}

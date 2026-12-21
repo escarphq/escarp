@@ -84,6 +84,7 @@
 			await open(takeOver, savedDraft);
 			return;
 		}
+		if (result.kind === 'signed-out') void accountSession.refresh();
 		opened = { result, services };
 	}
 
@@ -148,6 +149,7 @@
 				<a href={resolveSignInPath(`${page.url.pathname}${page.url.search}`)}>
 					{m.studio_action_sign_in()}
 				</a>
+				<ActionButton onclick={() => void open()}>{m.studio_action_try_again()}</ActionButton>
 			</div>
 		{:else if result.kind === 'unsupported'}
 			{@const { pending } = result}
