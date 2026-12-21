@@ -42,13 +42,15 @@ impl ReportEncryptionKey {
         if digits.len() != KEY_BYTES * 2 {
             return Err(ReportEncryptionKeyError::InvalidFormat);
         }
-        let mut bytes = [0_u8; KEY_BYTES];
-        for (byte, pair) in bytes.iter_mut().zip(digits.chunks_exact(2)) {
-            let [high, low] = pair else {
-                return Err(ReportEncryptionKeyError::InvalidFormat);
-            };
-            *byte = hex_value(*high)? << 4 | hex_value(*low)?;
-        }
+        let bytes = digits
+            .chunks_exact(2)
+            .map(|pair| match pair {
+                [high, low] => Ok(hex_value(*high)? << 4 | hex_value(*low)?),
+                _ => Err(ReportEncryptionKeyError::InvalidFormat),
+            })
+            .collect::<Result<Vec<u8>, _>>()?;
+        let bytes = <[u8; KEY_BYTES]>::try_from(bytes)
+            .map_err(|_| ReportEncryptionKeyError::InvalidFormat)?;
         Ok(Self::from_bytes(bytes))
     }
 
