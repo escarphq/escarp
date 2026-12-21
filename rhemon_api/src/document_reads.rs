@@ -1,8 +1,8 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 
-use std::{num::NonZeroU64, time::Duration};
+use std::{num::NonZeroU64, sync::Arc, time::Duration};
 
-use tokio::sync::{Semaphore, SemaphorePermit};
+use tokio::sync::{OwnedSemaphorePermit, Semaphore, SemaphorePermit};
 
 use crate::{config::DocumentReadConfig, error::ApiError};
 
@@ -10,12 +10,14 @@ const MEMORY_PER_STORED_BYTE: u64 = 50;
 const MEMORY_UNIT_BYTES: u64 = 64 * 1024;
 const SMALL_READS_SHARE: u32 = 4;
 const SMALL_READS_PER_POOL: u32 = 8;
+const PARALLEL_ANALYSES: usize = 1;
 const READ_WAIT_LIMIT: Duration = Duration::from_secs(10);
 const READS_RETRY_AFTER: Duration = Duration::from_secs(5);
 
 pub struct DocumentReads {
     small: ReadPool,
     large: ReadPool,
+    analysis: Arc<Semaphore>,
 }
 
 struct ReadPool {
@@ -41,7 +43,15 @@ impl DocumentReads {
         Self {
             small: ReadPool::new(small_units),
             large: ReadPool::new(units - small_units),
+            analysis: Arc::new(Semaphore::new(PARALLEL_ANALYSES)),
         }
+    }
+
+    pub async fn begin_analysis(&self) -> Result<OwnedSemaphorePermit, DocumentReadsBusy> {
+        tokio::time::timeout(READ_WAIT_LIMIT, Arc::clone(&self.analysis).acquire_owned())
+            .await
+            .map_err(|_| DocumentReadsBusy)?
+            .map_err(|_| DocumentReadsBusy)
     }
 
     pub async fn reserve(

@@ -14,6 +14,7 @@ pub(super) const MAX_SELECTED_REVISIONS: usize = 10_000;
 pub(super) const MAX_TARGETS: usize = 100;
 pub(super) const MAX_MAPPING_PAIRS: usize = 10_000;
 pub(super) const MAX_INDEXED_IDS: usize = 2_000_000;
+pub(super) const MAX_CLOSURE_VISITS: usize = 50_000_000;
 const MAX_CASE_REFERENCE_LENGTH: usize = 100;
 const DIGEST_LENGTH: usize = 64;
 

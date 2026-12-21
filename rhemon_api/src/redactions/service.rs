@@ -34,6 +34,8 @@ use crate::{
     permissions::{Permission, authorize_in_transaction},
 };
 
+const REMAP_COPIES: u64 = 6;
+
 pub(super) enum Outcome {
     DryRun(Box<DryRunResponse>),
     Created(Box<ExecutionResponse>),
@@ -655,7 +657,11 @@ pub(super) async fn remap_head(
     }))
     .map_err(|error| RedactionError::Verification(error.to_string()))?;
     let _permit = reads
-        .reserve(u64::try_from(info.document_bytes).unwrap_or(u64::MAX))
+        .reserve(
+            u64::try_from(info.document_bytes)
+                .unwrap_or(u64::MAX)
+                .saturating_mul(REMAP_COPIES),
+        )
         .await?;
     let stored = repository::load_document(connection, info.id).await?;
     let remapped = remap_ids(&stored, &mapping);

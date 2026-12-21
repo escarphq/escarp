@@ -181,8 +181,10 @@ pub async fn restore_revision(
     let stored = repository::find_restorable_document(&mut *db.acquire().await?, article, revision)
         .await?
         .ok_or(RestoreRevisionError::NotFound)?;
-    let document = parse_stored_document(revision, stored)?;
-    let encoded = repository::encode_document(&document)?;
+    let expected_size = {
+        let document = parse_stored_document(revision, stored)?;
+        encoded_size(&repository::encode_document(&document)?)
+    };
     let new_revision = RevisionId::generate();
 
     let mut transaction = db.begin().await?;
@@ -191,7 +193,7 @@ pub async fn restore_revision(
         &mut transaction,
         author,
         Publication::Revision,
-        encoded_size(&encoded),
+        expected_size,
         limits,
     )
     .await?;

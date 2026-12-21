@@ -13,8 +13,8 @@ use uuid::Uuid;
 use super::{
     errors::RedactionError,
     models::{
-        ArticleTargets, ElementDigest, ElementSelection, MAX_INDEXED_IDS, MAX_MAPPING_PAIRS,
-        MAX_SELECTED_REVISIONS, RenamedElement, RevisionSelection,
+        ArticleTargets, ElementDigest, ElementSelection, MAX_CLOSURE_VISITS, MAX_INDEXED_IDS,
+        MAX_MAPPING_PAIRS, MAX_SELECTED_REVISIONS, RenamedElement, RevisionSelection,
     },
     repository::{self, ArticleRow, RevisionInfo},
     service::uuids_of,
@@ -355,6 +355,70 @@ async fn close_everything(
     Ok(())
 }
 
+struct IndexedRevisions {
+    indexes: Vec<(Uuid, RetirementIndex)>,
+    holders: BTreeMap<Id, Vec<usize>>,
+    indexed_ids: usize,
+}
+
+impl IndexedRevisions {
+    fn with_capacity(revisions: usize) -> Self {
+        Self {
+            indexes: Vec::with_capacity(revisions),
+            holders: BTreeMap::new(),
+            indexed_ids: 0,
+        }
+    }
+
+    fn add(&mut self, revision: Uuid, index: RetirementIndex) -> Result<(), RedactionError> {
+        self.indexed_ids = self
+            .indexed_ids
+            .saturating_add(index.positional_ids().len());
+        if self.indexed_ids > MAX_INDEXED_IDS {
+            return Err(RedactionError::TooLarge);
+        }
+        for id in index.positional_ids() {
+            self.holders
+                .entry(*id)
+                .or_default()
+                .push(self.indexes.len());
+        }
+        self.indexes.push((revision, index));
+        Ok(())
+    }
+
+    fn close(&self, closure: &mut Closure, max_visits: usize) -> Result<(), RedactionError> {
+        let mut visits = 0usize;
+        let mut fresh = closure.targets.clone();
+        while !fresh.is_empty() {
+            let dirty: BTreeSet<usize> = fresh
+                .iter()
+                .filter_map(|id| self.holders.get(id))
+                .flatten()
+                .copied()
+                .collect();
+            fresh.clear();
+            for position in dirty {
+                let (revision, index) = &self.indexes[position];
+                visits = visits.saturating_add(index.positional_ids().len());
+                if visits > max_visits {
+                    return Err(RedactionError::TooLarge);
+                }
+                let plan = index.retire(&closure.targets).map_err(map_redact_error)?;
+                fresh.extend(
+                    plan.retired
+                        .iter()
+                        .filter(|id| !closure.targets.contains(id))
+                        .copied(),
+                );
+                closure.targets.extend(fresh.iter().copied());
+                closure.absorb(*revision, plan)?;
+            }
+        }
+        Ok(())
+    }
+}
+
 async fn close_listed(
     connection: &mut PgConnection,
     reads: &DocumentReads,
@@ -364,47 +428,26 @@ async fn close_listed(
     explicit: &BTreeSet<Id>,
     closure: &mut Closure,
 ) -> Result<(), RedactionError> {
-    let mut indexes: Vec<(Uuid, RetirementIndex)> = Vec::with_capacity(selected.len());
-    let mut holders: BTreeMap<Id, Vec<usize>> = BTreeMap::new();
-    let mut indexed_ids = 0usize;
+    let slot = reads.begin_analysis().await?;
+    let mut revisions = IndexedRevisions::with_capacity(selected.len());
     for revision in selected {
         let (document, _permit) = read_revision(connection, reads, by_id[revision]).await?;
         let index = RetirementIndex::new(&document);
         if *revision == head {
             closure.head_heading = index.heading();
         }
-        indexed_ids = indexed_ids.saturating_add(index.positional_ids().len());
-        if indexed_ids > MAX_INDEXED_IDS {
-            return Err(RedactionError::TooLarge);
-        }
-        for id in index.positional_ids() {
-            holders.entry(*id).or_default().push(indexes.len());
-        }
-        indexes.push((*revision, index));
+        revisions.add(*revision, index)?;
     }
-    closure.targets = explicit.clone();
-    let mut fresh: BTreeSet<Id> = explicit.clone();
-    while !fresh.is_empty() {
-        let dirty: BTreeSet<usize> = fresh
-            .iter()
-            .filter_map(|id| holders.get(id))
-            .flatten()
-            .copied()
-            .collect();
-        fresh.clear();
-        for position in dirty {
-            let (revision, index) = &indexes[position];
-            let plan = index.retire(&closure.targets).map_err(map_redact_error)?;
-            fresh.extend(
-                plan.retired
-                    .iter()
-                    .filter(|id| !closure.targets.contains(id))
-                    .copied(),
-            );
-            closure.targets.extend(fresh.iter().copied());
-            closure.absorb(*revision, plan)?;
-        }
-    }
+    let mut closed = std::mem::take(closure);
+    closed.targets = explicit.clone();
+    *closure = tokio::task::spawn_blocking(move || {
+        let _slot = slot;
+        revisions
+            .close(&mut closed, MAX_CLOSURE_VISITS)
+            .map(|()| closed)
+    })
+    .await
+    .map_err(|error| RedactionError::Verification(error.to_string()))??;
     Ok(())
 }
 
@@ -605,4 +648,85 @@ fn plan_digest(
         hasher.update(format!("retired:{id}\n"));
     }
     hex(&hasher.finalize())
+}
+
+#[cfg(test)]
+mod tests {
+    use serde_json::json;
+
+    use super::*;
+
+    const LINKS: u128 = 20;
+
+    fn id(number: u128) -> Id {
+        Id::from(Uuid::from_u128(
+            0x0000_0000_0000_7000_8000_0000_0000_0000 + number,
+        ))
+    }
+
+    fn document_with_group(group: Id, child: Id) -> Document {
+        let (root, heading) = (id(1), id(2));
+        Document::from_value(json!({
+            "schema": 1,
+            "root": root.to_string(),
+            "nodes": {
+                root.to_string(): {
+                    "type": "article",
+                    "children": [heading.to_string(), group.to_string()],
+                },
+                heading.to_string(): {
+                    "type": "heading",
+                    "content": [{ "type": "text", "text": "Title" }],
+                },
+                group.to_string(): { "type": "group", "children": [child.to_string()] },
+                child.to_string(): { "type": "group", "children": [] },
+            },
+        }))
+        .unwrap()
+    }
+
+    fn chained_revisions() -> IndexedRevisions {
+        let mut revisions = IndexedRevisions::with_capacity(0);
+        for link in (0..LINKS).rev() {
+            let document = document_with_group(id(100 + link), id(101 + link));
+            revisions
+                .add(
+                    Uuid::from_u128(1000 + link),
+                    RetirementIndex::new(&document),
+                )
+                .unwrap();
+        }
+        revisions
+    }
+
+    fn closure_of(target: Id) -> Closure {
+        Closure {
+            targets: BTreeSet::from([target]),
+            ..Closure::default()
+        }
+    }
+
+    #[test]
+    fn follows_an_element_through_every_revision_that_contains_it() {
+        let mut closure = closure_of(id(100));
+
+        chained_revisions()
+            .close(&mut closure, MAX_CLOSURE_VISITS)
+            .unwrap();
+
+        assert_eq!(closure.contained.len(), LINKS as usize);
+        assert_eq!(
+            closure.retired,
+            (0..=LINKS).map(|link| id(100 + link)).collect()
+        );
+    }
+
+    #[test]
+    fn stops_an_analysis_that_exceeds_its_work_limit() {
+        let mut closure = closure_of(id(100));
+
+        let result = chained_revisions().close(&mut closure, 40);
+
+        assert!(matches!(result, Err(RedactionError::TooLarge)));
+    }
 }
