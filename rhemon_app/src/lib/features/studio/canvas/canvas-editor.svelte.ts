@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 
 import type { ConnectorGeometry } from '#lib/features/documents/connector-geometry.ts';
+import type { FactPart } from '#lib/features/documents/facts.ts';
 import {
 	mapLayoutContainers,
 	resolveFrame,
@@ -41,6 +42,7 @@ export interface TextEditRequest {
 	id: NodeId;
 	point: Point | undefined;
 	elementId?: string;
+	part?: FactPart;
 	caret?: TextCaret;
 }
 

@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 
 import { m } from '#lib/paraglide/messages.js';
+import { createFactEntry } from '#lib/features/documents/facts.ts';
 import type { NodeId, TableNode, TextBlock } from '#lib/features/documents/types.ts';
 import type { Insertion } from '../../canvas/placement.ts';
 
@@ -15,6 +16,8 @@ const CHART_HEIGHT = 360;
 const MAX_CHART_WIDTH = 640;
 const TABLE_SIZE = 3;
 const TABLE_ROW_HEIGHT = 40;
+const FACTS_HEIGHT = 80;
+const MAX_FACTS_WIDTH = 400;
 
 export function createSectionInsertion(createId: CreateId): Insertion {
 	const sectionId = createId();
@@ -94,5 +97,20 @@ export function createTableInsertion(createId: CreateId): Insertion {
 		nodeId,
 		nodes: { [nodeId]: node },
 		placed: [{ id: nodeId, measure: ({ width }) => ({ width, height }) }]
+	};
+}
+
+export function createFactsInsertion(createId: CreateId): Insertion {
+	const nodeId = createId();
+	return {
+		label: m.studio_history_insert_facts(),
+		nodeId,
+		nodes: { [nodeId]: { type: 'facts', entries: [createFactEntry(createId())] } },
+		placed: [
+			{
+				id: nodeId,
+				measure: ({ width }) => ({ width: Math.min(width, MAX_FACTS_WIDTH), height: FACTS_HEIGHT })
+			}
+		]
 	};
 }

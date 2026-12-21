@@ -42,7 +42,7 @@ describe('filterLibrary', () => {
 			filterLibrary(LIBRARY, query).flatMap((group) => group.items.map((item) => item.label));
 
 		expect(labels('ELLIPSE')).toEqual(['Ellipse']);
-		expect(labels('infobox')).toEqual(['Facts box']);
+		expect(labels('infobox')).toEqual(['Key facts']);
 		expect(labels('media')).toEqual(['Image', 'Video', 'Audio']);
 		expect(labels('shape circle')).toEqual(['Ellipse']);
 		expect(labels('nothing like this')).toEqual([]);
@@ -77,6 +77,7 @@ describe('library presentation', () => {
 			'connector',
 			'line',
 			'image',
+			'facts',
 			'table',
 			'chart',
 			'formula'
@@ -115,6 +116,16 @@ describe('content blueprints', () => {
 		expect(node.rows.flatMap(({ cells }) => cells).every((cell) => cell.content.length === 0)).toBe(
 			true
 		);
+	});
+
+	it('starts a fact box with one empty entry', () => {
+		const [facts] = LIBRARY.flatMap(({ items }) => items).filter(({ id }) => id === 'facts');
+		if (facts.action.kind !== 'content') throw new Error('Expected a content item');
+		const { nodes, nodeId } = facts.action.create(createIds());
+		expect(nodes[nodeId]).toEqual({
+			type: 'facts',
+			entries: [{ id: '00000000-0000-7000-8000-000000000002', label: [], value: [] }]
+		});
 	});
 
 	it('never inserts removal markers', () => {

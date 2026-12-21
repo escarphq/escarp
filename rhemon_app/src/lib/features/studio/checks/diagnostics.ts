@@ -16,6 +16,7 @@ import {
 	listKnownInlines
 } from '#lib/features/documents/content.ts';
 import { listInlineContents } from '#lib/features/documents/element-contents.ts';
+import { readFactEntries } from '#lib/features/documents/facts.ts';
 import {
 	measureCropPixels,
 	measureCropUpscale,
@@ -45,6 +46,7 @@ import type {
 	AssetId,
 	Breakpoint,
 	DocumentNode,
+	FactEntry,
 	Frame,
 	Frames,
 	NodeId
@@ -138,6 +140,32 @@ function checkTable(nodeId: NodeId, node: DocumentNode): Diagnostic[] {
 	return diagnostics;
 }
 
+function checkFacts(nodeId: NodeId, node: DocumentNode): Diagnostic[] {
+	const entries = readFactEntries(node);
+	if (entries.length === 0) {
+		return [
+			{
+				id: `facts-without-entries:${nodeId}`,
+				severity: 'error',
+				nodeId,
+				message: m.studio_diagnostic_facts_without_entries()
+			}
+		];
+	}
+	const isEmpty = (entry: FactEntry) =>
+		!hasInlineContent(entry.label) && !hasInlineContent(entry.value);
+	return entries.some(isEmpty)
+		? [
+				{
+					id: `empty-fact:${nodeId}`,
+					severity: 'warning',
+					nodeId,
+					message: m.studio_diagnostic_empty_fact()
+				}
+			]
+		: [];
+}
+
 function checkContent({ document, tree }: CheckContext): Diagnostic[] {
 	const titleId = tree.root === undefined ? undefined : tree.children.get(tree.root)?.[0];
 	return tree.order.flatMap((nodeId): Diagnostic[] => {
@@ -192,6 +220,7 @@ function checkContent({ document, tree }: CheckContext): Diagnostic[] {
 			];
 		}
 		if (node.type === 'table') return checkTable(nodeId, node);
+		if (node.type === 'facts') return checkFacts(nodeId, node);
 		return node.type === 'chart' ? checkChart(nodeId, node) : [];
 	});
 }

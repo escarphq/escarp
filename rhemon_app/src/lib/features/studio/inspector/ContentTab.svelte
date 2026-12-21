@@ -8,10 +8,10 @@
 	import ConnectorContent from '../connectors/ConnectorContent.svelte';
 	import { getStudioSession } from '../session/studio-session.svelte.ts';
 	import ChartContent from '../charts/ChartContent.svelte';
+	import FactsContent from '../facts/FactsContent.svelte';
 	import CaptionSection from './CaptionSection.svelte';
 	import CitationsSection from './CitationsSection.svelte';
 	import EmptyHint from './EmptyHint.svelte';
-	import FactsPreview from './FactsPreview.svelte';
 	import FigureContent from './FigureContent.svelte';
 	import FormulaContent from './FormulaContent.svelte';
 	import InspectorNotice from './InspectorNotice.svelte';
@@ -62,7 +62,7 @@
 		<CitationsSection {node} />
 		<StructureSection {id} />
 	{:else if kind === 'facts'}
-		<FactsPreview {node} />
+		<FactsContent {id} {node} />
 		<CitationsSection {node} hideWhenEmpty />
 		<StructureSection {id} />
 	{:else if kind === 'formula'}

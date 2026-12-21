@@ -15,6 +15,7 @@ import {
 	type Command
 } from 'prosemirror-state';
 import { EditorView } from 'prosemirror-view';
+import type { FactPart } from '#lib/features/documents/facts.ts';
 import type { FactEntry, Inline, TextBlock } from '#lib/features/documents/types.ts';
 import {
 	continueAfterQuotePart,
@@ -55,6 +56,7 @@ export type TextEditTarget =
 	| { kind: 'heading'; content: unknown }
 	| { kind: 'caption'; content: unknown }
 	| { kind: 'cell'; content: unknown }
+	| { kind: 'fact'; part: FactPart; content: unknown }
 	| { kind: 'text'; blocks: unknown };
 
 export type TextEditResult =
@@ -63,6 +65,7 @@ export type TextEditResult =
 	| { kind: 'changed'; field: 'content'; value: Inline[] }
 	| { kind: 'changed'; field: 'caption'; value: Inline[] | undefined }
 	| { kind: 'changed'; field: 'cell'; value: Inline[] }
+	| { kind: 'changed'; field: 'fact'; value: Inline[] }
 	| { kind: 'changed'; field: 'blocks'; value: TextBlock[] }
 	| { kind: 'changed'; field: 'entries'; value: FactEntry[] };
 
@@ -315,9 +318,9 @@ export class TextEditor {
 			const empty = doc.textContent.trim() === '' && content.every(({ type }) => type === 'text');
 			return { kind: 'changed', field: 'caption', value: empty ? undefined : content };
 		}
-		if (this.#target.kind === 'cell') {
+		if (this.#target.kind === 'cell' || this.#target.kind === 'fact') {
 			const content = readInlines(doc, new IdRegistry(this.#createId));
-			return { kind: 'changed', field: 'cell', value: content };
+			return { kind: 'changed', field: this.#target.kind, value: content };
 		}
 		if (this.#target.kind === 'heading') {
 			const content = readInlines(doc, new IdRegistry(this.#createId));

@@ -1,5 +1,6 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 
+import { replaceFactPart, type FactPart } from '#lib/features/documents/facts.ts';
 import { generateUuidV7 } from '#lib/features/documents/ids.ts';
 import type { FactEntry, NodeId } from '#lib/features/documents/types.ts';
 import type { CitationLabeler } from '#lib/features/studio/text/convert.ts';
@@ -10,7 +11,7 @@ import {
 } from '#lib/features/studio/core/document-limits.ts';
 import type { StudioSession } from '#lib/features/studio/session/studio-session.svelte.ts';
 
-export type FactPart = 'label' | 'value';
+export type { FactPart };
 
 export interface FactField {
 	entryId: string;
@@ -63,9 +64,7 @@ export class FactFieldEditor extends TextEditor {
 		if (result.kind !== 'changed' || result.field !== 'caption') return result;
 		const { entryId, part } = this.#field;
 		const content = result.value ?? [];
-		const value = this.#readEntries().map((entry) =>
-			entry.id === entryId ? { ...entry, [part]: content } : entry
-		);
+		const value = replaceFactPart(this.#readEntries(), entryId, part, content);
 		return { kind: 'changed', field: 'entries', value };
 	}
 }

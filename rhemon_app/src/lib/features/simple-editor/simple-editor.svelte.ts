@@ -3,6 +3,12 @@
 import { redo, redoDepth, undo, undoDepth } from 'prosemirror-history';
 import { Selection, TextSelection } from 'prosemirror-state';
 import { createContext, flushSync, tick } from 'svelte';
+import {
+	createFactEntry,
+	insertFactEntry,
+	moveFactEntry,
+	removeFactEntry
+} from '#lib/features/documents/facts.ts';
 import { hasDesignedLayout } from '#lib/features/documents/layout.ts';
 import { generateUuidV7 } from '#lib/features/documents/ids.ts';
 import { MAX_SECTION_DEPTH } from '#lib/features/documents/limits.ts';
@@ -457,11 +463,10 @@ export class SimpleEditor {
 	}
 
 	async addFact(id: NodeId, afterId?: string) {
-		const entry: FactEntry = { id: generateUuidV7(), label: [], value: [] };
-		const added = this.#changeFacts(id, m.simple_history_add_fact(), (entries) => {
-			const index = entries.findIndex((candidate) => candidate.id === afterId);
-			return entries.toSpliced(index === -1 ? entries.length : index + 1, 0, entry);
-		});
+		const entry = createFactEntry(generateUuidV7());
+		const added = this.#changeFacts(id, m.simple_history_add_fact(), (entries) =>
+			insertFactEntry(entries, entry, afterId)
+		);
 		if (!added) return;
 		await tick();
 		this.activate({ id, fact: { entryId: entry.id, part: 'label' } });
@@ -469,21 +474,16 @@ export class SimpleEditor {
 
 	async removeFact(id: NodeId, entryId: string) {
 		this.#changeFacts(id, m.simple_history_remove_fact(), (entries) =>
-			entries.filter((entry) => entry.id !== entryId)
+			removeFactEntry(entries, entryId)
 		);
 		await tick();
 		this.#findRow(id)?.querySelector<HTMLElement>('[data-add-fact]')?.focus();
 	}
 
 	moveFact(id: NodeId, entryId: string, direction: Direction) {
-		this.#changeFacts(id, m.studio_history_move(), (entries) => {
-			const index = entries.findIndex((entry) => entry.id === entryId);
-			const entry = entries[index];
-			if (!entry) return [...entries];
-			return entries
-				.toSpliced(index, 1)
-				.toSpliced(direction === 'up' ? index - 1 : index + 1, 0, entry);
-		});
+		this.#changeFacts(id, m.studio_history_move(), (entries) =>
+			moveFactEntry(entries, entryId, direction)
+		);
 		this.announcement = m.simple_announce_moved();
 	}
 

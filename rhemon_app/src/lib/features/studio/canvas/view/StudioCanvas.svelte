@@ -94,7 +94,7 @@
 	const inlineTextEdit = $derived.by(() => {
 		const request = editor.textEdit;
 		const node = request && editor.document.nodes[request.id];
-		return node && !hasCaptionField(node) ? request : undefined;
+		return node && !hasCaptionField(node) && node.type !== 'facts' ? request : undefined;
 	});
 
 	const dropHint = $derived.by(() => {

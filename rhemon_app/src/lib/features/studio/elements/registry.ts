@@ -182,7 +182,10 @@ const ELEMENTS: ElementDefinitions = {
 		},
 		icon: ClipboardList,
 		placeable: true,
-		capabilities: { canvas: FREELY_PLACED, simple: { editContent: true, delete: true } },
+		capabilities: {
+			canvas: { ...FREELY_PLACED, editText: true },
+			simple: { editContent: true, delete: true }
+		},
 		describe: () => ''
 	},
 	shape: {

@@ -3,6 +3,7 @@
 import { m } from '#lib/paraglide/messages.js';
 import { numberCitedSources } from '#lib/features/documents/citations.ts';
 import { hasCaptionField } from '#lib/features/documents/element-contents.ts';
+import { readFactEntries, type FactPart } from '#lib/features/documents/facts.ts';
 import { generateUuidV7 } from '#lib/features/documents/ids.ts';
 import { listReadingOrder } from '#lib/features/documents/tree.ts';
 import type { DocumentNode } from '#lib/features/documents/types.ts';
@@ -15,7 +16,12 @@ import { TextEditor, type TextEditorOptions, type TextEditTarget } from './text-
 
 export const TEXT_EDITOR_CLASS = 'studio-text-editor';
 
-const TARGET_LABELS: Readonly<Record<TextEditTarget['kind'], string>> = {
+const FACT_LABELS: Readonly<Record<FactPart, () => string>> = {
+	label: m.studio_facts_label,
+	value: m.studio_facts_value
+};
+
+const TARGET_LABELS: Readonly<Record<Exclude<TextEditTarget['kind'], 'fact'>, string>> = {
 	get heading() {
 		return m.studio_text_target_heading();
 	},
@@ -30,11 +36,21 @@ const TARGET_LABELS: Readonly<Record<TextEditTarget['kind'], string>> = {
 	}
 };
 
+function readFactTarget(
+	node: DocumentNode | undefined,
+	elementId: string,
+	part: FactPart
+): TextEditTarget | undefined {
+	const entry = readFactEntries(node).find(({ id }) => id === elementId);
+	return entry && { kind: 'fact', part, content: entry[part] };
+}
+
 function readTarget(
 	node: DocumentNode | undefined,
-	elementId: string | undefined
+	{ elementId, part }: TextEditRequest
 ): TextEditTarget | undefined {
 	if (elementId !== undefined) {
+		if (part !== undefined) return readFactTarget(node, elementId, part);
 		const cell = isTableNode(node) ? findTableCell(node, elementId) : undefined;
 		return cell && { kind: 'cell', content: cell.content };
 	}
@@ -68,12 +84,15 @@ export function openTextEditor(
 	options: Pick<TextEditorOptions, 'keys' | 'onPaste'> = {}
 ): TextEditor | undefined {
 	const { editor } = session;
-	const target = readTarget(editor.document.nodes[request.id], request.elementId);
+	const target = readTarget(editor.document.nodes[request.id], request);
 	if (!target) return undefined;
 	mount.spellcheck = true;
 	mount.setAttribute('role', 'textbox');
 	mount.setAttribute('aria-multiline', String(target.kind === 'text'));
-	mount.setAttribute('aria-label', TARGET_LABELS[target.kind]);
+	mount.setAttribute(
+		'aria-label',
+		target.kind === 'fact' ? FACT_LABELS[target.part]() : TARGET_LABELS[target.kind]
+	);
 	const textEditor = new TextEditor({
 		...options,
 		mount,
@@ -93,7 +112,9 @@ export function openTextEditor(
 	});
 	session.attachTextEditor(textEditor);
 	if (request.caret === undefined) {
-		textEditor.focusAt(target.kind === 'caption' ? undefined : request.point);
+		textEditor.focusAt(
+			target.kind === 'caption' || target.kind === 'fact' ? undefined : request.point
+		);
 	} else {
 		textEditor.placeCaret(request.caret);
 	}

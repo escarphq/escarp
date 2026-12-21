@@ -9,9 +9,11 @@
 
 	interface Props {
 		request: TextEditRequest;
+		lines?: number;
+		returnFocus?: () => void;
 	}
 
-	let { request }: Props = $props();
+	let { request, lines = 2, returnFocus = () => void focusCaptionTrigger() }: Props = $props();
 
 	const session = getStudioSession();
 
@@ -31,7 +33,7 @@
 
 	onMount(() => {
 		if (!mount) return;
-		const created = openTextEditor(session, request, mount, () => void focusCaptionTrigger());
+		const created = openTextEditor(session, request, mount, returnFocus);
 		textEditor = created;
 		if (!created) session.finishTextEdit();
 		return () => {
@@ -45,7 +47,12 @@
 	{#if textEditor}
 		<FormatBar {textEditor} apple={session.apple} onfocusout={handleFocusOut} />
 	{/if}
-	<div bind:this={mount} class="caption" onfocusout={handleFocusOut}></div>
+	<div
+		bind:this={mount}
+		class="caption"
+		style:--caption-lines={lines}
+		onfocusout={handleFocusOut}
+	></div>
 </div>
 
 <style>
@@ -56,7 +63,7 @@
 	}
 
 	.caption {
-		min-block-size: calc(var(--studio-field-height) * 2);
+		min-block-size: calc(var(--studio-field-height) * var(--caption-lines));
 		padding: var(--studio-gap-3) var(--studio-gap-4);
 		border-radius: var(--studio-radius);
 		background-color: var(--studio-field);

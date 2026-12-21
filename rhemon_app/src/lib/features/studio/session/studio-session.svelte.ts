@@ -13,11 +13,14 @@ import { changeArticleTextKind } from '#lib/features/articles/change-text-kind.t
 import type { Account } from '#lib/features/auth/api.ts';
 import type { DraftApi, DraftMetadata, DraftTarget } from '#lib/features/drafts/api.ts';
 import { hasCaptionField } from '#lib/features/documents/element-contents.ts';
+import { readFactEntries, replaceFactPart, type FactPart } from '#lib/features/documents/facts.ts';
 import { generateUuidV7 } from '#lib/features/documents/ids.ts';
 import type {
 	ArticleDocument,
 	AssetId,
 	Breakpoint,
+	DocumentNode,
+	Inline,
 	NodeId
 } from '#lib/features/documents/types.ts';
 import { listDocumentMedia } from '#lib/features/media/document-media.ts';
@@ -143,19 +146,35 @@ const TEXT_EDIT_LABELS = {
 	},
 	get entries() {
 		return m.studio_edit_facts();
+	},
+	get fact() {
+		return m.studio_edit_facts();
 	}
 } as const;
 
 type ChangedText = Extract<TextEditResult, { kind: 'changed' }>;
 
+function describeFactChange(
+	{ id, elementId, part }: TextEditRequest,
+	node: DocumentNode,
+	content: Inline[]
+): Operation | undefined {
+	const entries = readFactEntries(node);
+	if (elementId === undefined || part === undefined) return undefined;
+	if (!entries.some((entry) => entry.id === elementId)) return undefined;
+	return setNodeField(id, 'entries', replaceFactPart(entries, elementId, part, content));
+}
+
 function describeTextChange(
 	document: ArticleDocument,
-	{ id, elementId }: TextEditRequest,
+	request: TextEditRequest,
 	result: ChangedText
 ): Operation | undefined {
+	const { id, elementId } = request;
 	if (!Object.hasOwn(document.nodes, id)) return undefined;
-	if (result.field !== 'cell') return setNodeField(id, result.field, result.value);
 	const node = document.nodes[id];
+	if (result.field === 'fact') return describeFactChange(request, node, result.value);
+	if (result.field !== 'cell') return setNodeField(id, result.field, result.value);
 	if (elementId === undefined || !isTableNode(node) || !findTableCell(node, elementId)) {
 		return undefined;
 	}
@@ -555,6 +574,7 @@ export class StudioSession {
 		if (type === 'chart') this.openChartData(id);
 		else if (type === 'formula') void this.#editFormula(id);
 		else if (type === 'table') this.startTableEdit(id, point);
+		else if (type === 'facts') void this.#editFacts(id);
 		else this.startTextEdit(id, point);
 	}
 
@@ -564,6 +584,31 @@ export class StudioSession {
 		this.showContent(id);
 		await tick();
 		document.querySelector<HTMLElement>('[data-formula-source]')?.focus();
+	}
+
+	async #editFacts(id: NodeId) {
+		if (this.editor.readerPreview || !this.editor.can(id, 'editText')) return;
+		const [first] = readFactEntries(this.document.nodes[id]);
+		if (first) {
+			this.startFactEdit(id, first.id, 'label');
+			return;
+		}
+		this.setTool('select');
+		this.showContent(id);
+		await tick();
+		document.querySelector<HTMLElement>('[data-add-fact-entry]')?.focus();
+	}
+
+	startFactEdit(id: NodeId, elementId: string, part: FactPart) {
+		const { editor } = this;
+		if (editor.readerPreview || !editor.can(id, 'editText')) return;
+		this.finishTableEdit();
+		this.setTool('select');
+		editor.selection.replace([id]);
+		this.textNotice = undefined;
+		this.panels.inspectorOpen = true;
+		this.panels.inspectorTab = 'content';
+		editor.textEdit = { id, point: undefined, elementId, part };
 	}
 
 	showContent(id: NodeId) {

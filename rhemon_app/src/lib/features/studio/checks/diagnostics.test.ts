@@ -192,6 +192,27 @@ describe('checkDocument', () => {
 		]);
 	});
 
+	it('requires entries in key facts and points out empty ones', () => {
+		const entry = (id: string, label: unknown[], value: unknown[]) => ({ id, label, value });
+		const document = createDocument({
+			none: { type: 'facts', entries: [], frames: frame(0, 300) },
+			blank: {
+				type: 'facts',
+				entries: [entry('born', text('Born'), []), entry('blank', [], [])],
+				frames: frame(0, 500)
+			},
+			cited: {
+				type: 'facts',
+				entries: [entry('cited', [], [{ type: 'citation', id: 'f', sources: ['cited'] }])],
+				frames: frame(0, 700)
+			}
+		});
+		expect(checkDocument(document).map(({ id, severity }) => [id, severity])).toEqual([
+			['facts-without-entries:none', 'error'],
+			['empty-fact:blank', 'warning']
+		]);
+	});
+
 	it('treats text with unknown blocks as content', () => {
 		const document = createDocument({
 			chart: { type: 'text', blocks: [{ type: 'chart', data: [1] }], frames: frame(0, 300) }

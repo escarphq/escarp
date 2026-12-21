@@ -28,6 +28,7 @@ import type { StudioIcon } from '../../ui/icon.ts';
 import { m } from '#lib/paraglide/messages.js';
 import {
 	createChartInsertion,
+	createFactsInsertion,
 	createFormulaInsertion,
 	createListInsertion,
 	createSectionInsertion,
@@ -235,7 +236,7 @@ export const LIBRARY: readonly LibraryGroup[] = [
 				},
 				icon: ClipboardList,
 				keywords: ['infobox', 'key facts'],
-				action: unavailable(m.studio_library_facts_reason)
+				action: { kind: 'content', create: createFactsInsertion, startsEditing: true }
 			},
 			{
 				id: 'table',
