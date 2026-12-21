@@ -14,8 +14,8 @@
 					"01a299d3-8df2-7548-b90c-1dc1a606367a",
 					"01a299d3-8df2-7548-b90c-1dc7fe29d0f7",
 					"01a299d3-8df2-7548-b90c-1dd36168e24d",
-					"01a299d3-8df2-7548-b90c-1ddfd18ab599",
-					"01a299d3-8df2-7548-b90c-1de919310856"
+					"01a299d3-8df2-7548-b90c-1de0b64f87f1",
+					"01a299d3-8df2-7548-b90c-1dea33823820"
 				],
 				"type": "article"
 			},
@@ -381,7 +381,7 @@
 							{
 								"content": [
 									{
-										"text": "Die Versionsgeschichte eines Artikels und frühere Versionen.",
+										"text": "Die Versionsgeschichte eines Artikels, frühere Versionen und ein Vergleich zweier Versionen.",
 										"type": "text"
 									}
 								],
@@ -390,7 +390,7 @@
 							{
 								"content": [
 									{
-										"text": "Verknüpfte Übersetzungen von Artikeln, und bestehende Sprachversionen verknüpfen, wenn du angemeldet bist.",
+										"text": "Letzte Änderungen an allen Artikeln und die Beiträge eines Kontos auf seinem Profil.",
 										"type": "text"
 									}
 								],
@@ -399,7 +399,7 @@
 							{
 								"content": [
 									{
-										"text": "Die Leseansicht.",
+										"text": "Verknüpfte Übersetzungen von Artikeln, und bestehende Sprachversionen verknüpfen, wenn du angemeldet bist.",
 										"type": "text"
 									}
 								],
@@ -408,11 +408,20 @@
 							{
 								"content": [
 									{
-										"text": "Rechtswidrige Inhalte auf der Seite Inhalte melden.",
+										"text": "Die Leseansicht.",
 										"type": "text"
 									}
 								],
 								"id": "01a299d3-8df2-7548-b90c-1dde92073010"
+							},
+							{
+								"content": [
+									{
+										"text": "Rechtswidrige Inhalte auf der Seite Inhalte melden.",
+										"type": "text"
+									}
+								],
+								"id": "01a299d3-8df2-7548-b90c-1ddfd18ab599"
 							}
 						],
 						"ordered": false,
@@ -421,14 +430,14 @@
 				],
 				"type": "text"
 			},
-			"01a299d3-8df2-7548-b90c-1ddfd18ab599": {
+			"01a299d3-8df2-7548-b90c-1de0b64f87f1": {
 				"children": [
-					"01a299d3-8df2-7548-b90c-1de0b64f87f1",
-					"01a299d3-8df2-7548-b90c-1de14e201c1b"
+					"01a299d3-8df2-7548-b90c-1de14e201c1b",
+					"01a299d3-8df2-7548-b90c-1de29d1b01f9"
 				],
 				"type": "section"
 			},
-			"01a299d3-8df2-7548-b90c-1de0b64f87f1": {
+			"01a299d3-8df2-7548-b90c-1de14e201c1b": {
 				"content": [
 					{
 						"text": "Was noch nicht verfügbar ist",
@@ -437,24 +446,15 @@
 				],
 				"type": "heading"
 			},
-			"01a299d3-8df2-7548-b90c-1de14e201c1b": {
+			"01a299d3-8df2-7548-b90c-1de29d1b01f9": {
 				"blocks": [
 					{
-						"id": "01a299d3-8df2-7548-b90c-1de29d1b01f9",
+						"id": "01a299d3-8df2-7548-b90c-1de39da782b6",
 						"items": [
 							{
 								"content": [
 									{
-										"text": "Artikel schreiben und gestalten, Bilder für Artikel oder dein Profilbild hochladen und frühere Versionen wiederherstellen. Diese Funktionen gehören zu Rhemon Studio, das es im Code gibt, das aber standardmäßig ausgeschaltet ist.",
-										"type": "text"
-									}
-								],
-								"id": "01a299d3-8df2-7548-b90c-1de39da782b6"
-							},
-							{
-								"content": [
-									{
-										"text": "Diskussionen, ein Vergleich von Versionen, eine Seite mit letzten Änderungen und eine Seite mit deinen Beiträgen.",
+										"text": "Artikel schreiben und gestalten, Bilder für Artikel oder dein Profilbild hochladen, frühere Versionen wiederherstellen und einzelne Änderungen rückgängig machen. Diese Funktionen gehören zu Rhemon Studio und dem einfachen Editor, die es im Code gibt, die aber standardmäßig ausgeschaltet sind.",
 										"type": "text"
 									}
 								],
@@ -463,7 +463,7 @@
 							{
 								"content": [
 									{
-										"text": "Dein Konto löschen, deine Daten exportieren und deine E-Mail-Adresse ändern.",
+										"text": "Diskussionen über Artikel.",
 										"type": "text"
 									}
 								],
@@ -472,7 +472,7 @@
 							{
 								"content": [
 									{
-										"text": "Benachrichtigungen, eine Beobachtungsliste und Direktnachrichten.",
+										"text": "Dein Konto löschen, deine Daten exportieren und deine E-Mail-Adresse ändern.",
 										"type": "text"
 									}
 								],
@@ -481,11 +481,20 @@
 							{
 								"content": [
 									{
-										"text": "Ein förmliches Einspruchsverfahren.",
+										"text": "Benachrichtigungen, eine Beobachtungsliste und Direktnachrichten.",
 										"type": "text"
 									}
 								],
 								"id": "01a299d3-8df2-7548-b90c-1de7348fa16d"
+							},
+							{
+								"content": [
+									{
+										"text": "Ein förmliches Einspruchsverfahren.",
+										"type": "text"
+									}
+								],
+								"id": "01a299d3-8df2-7548-b90c-1de83701446f"
 							}
 						],
 						"ordered": false,
@@ -498,20 +507,20 @@
 								"type": "text"
 							}
 						],
-						"id": "01a299d3-8df2-7548-b90c-1de83701446f",
+						"id": "01a299d3-8df2-7548-b90c-1de919310856",
 						"type": "paragraph"
 					}
 				],
 				"type": "text"
 			},
-			"01a299d3-8df2-7548-b90c-1de919310856": {
+			"01a299d3-8df2-7548-b90c-1dea33823820": {
 				"children": [
-					"01a299d3-8df2-7548-b90c-1dea33823820",
-					"01a299d3-8df2-7548-b90c-1deb5003fe6f"
+					"01a299d3-8df2-7548-b90c-1deb5003fe6f",
+					"01a299d3-8df2-7548-b90c-1decec7e93e2"
 				],
 				"type": "section"
 			},
-			"01a299d3-8df2-7548-b90c-1dea33823820": {
+			"01a299d3-8df2-7548-b90c-1deb5003fe6f": {
 				"content": [
 					{
 						"text": "Zugang und Termine",
@@ -520,7 +529,7 @@
 				],
 				"type": "heading"
 			},
-			"01a299d3-8df2-7548-b90c-1deb5003fe6f": {
+			"01a299d3-8df2-7548-b90c-1decec7e93e2": {
 				"blocks": [
 					{
 						"content": [
@@ -529,7 +538,7 @@
 								"type": "text"
 							}
 						],
-						"id": "01a299d3-8df2-7548-b90c-1decec7e93e2",
+						"id": "01a299d3-8df2-7548-b90c-1ded41f1e2a5",
 						"type": "paragraph"
 					}
 				],

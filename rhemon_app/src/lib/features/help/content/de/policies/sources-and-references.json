@@ -1082,7 +1082,7 @@
 					{
 						"content": [
 							{
-								"text": "Rhemon Studio kann Quellen noch nicht hinzufügen oder bearbeiten. Es zeigt die Quellen, die ein Artikel bereits hat, und behält sie bei.",
+								"text": "Im Browser fügst du Quellen im einfachen Editor hinzu, bearbeitest sie dort und belegst damit den Text. Rhemon Studio zeigt die Quellen, die ein Artikel bereits hat, nur an und behält sie bei. Beide Editoren sind standardmäßig ausgeschaltet.",
 								"type": "text"
 							}
 						],

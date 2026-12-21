@@ -9,16 +9,16 @@
 					"01a299d3-8e2f-71b2-9f51-f9fa8649cb5a",
 					"01a299d3-8e2f-71b2-9f51-f9fb79ea0a6e",
 					"01a299d3-8e2f-71b2-9f51-f9ff199eb066",
-					"01a299d3-8e2f-71b2-9f51-fa058372ab27",
-					"01a299d3-8e2f-71b2-9f51-fa106ccfcc99",
-					"01a299d3-8e2f-71b2-9f51-fa19da216234",
-					"01a299d3-8e2f-71b2-9f51-fa24b1067651",
-					"01a299d3-8e2f-71b2-9f51-fa2c3e1a7ca8",
-					"01a299d3-8e2f-71b2-9f51-fa35a6970d38",
-					"01a299d3-8e2f-71b2-9f51-fa3c188d1bc3",
-					"01a299d3-8e2f-71b2-9f51-fa423ff92d38",
-					"01a299d3-8e2f-71b2-9f51-fa4704afc16a",
-					"01a299d3-8e2f-71b2-9f51-fa4e8e38a83f"
+					"01a299d3-8e2f-71b2-9f51-fa06ca849522",
+					"01a299d3-8e2f-71b2-9f51-fa11389e27e5",
+					"01a299d3-8e2f-71b2-9f51-fa1a9a0484c5",
+					"01a299d3-8e2f-71b2-9f51-fa254789c09c",
+					"01a299d3-8e2f-71b2-9f51-fa2e6af4fe4c",
+					"01a299d3-8e2f-71b2-9f51-fa37c66ad486",
+					"01a299d3-8e2f-71b2-9f51-fa3eea741076",
+					"01a299d3-8e2f-71b2-9f51-fa45ca1e2684",
+					"01a299d3-8e2f-71b2-9f51-fa4a0892122e",
+					"01a299d3-8e2f-71b2-9f51-fa51f13c94a3"
 				],
 				"type": "article"
 			},
@@ -136,7 +136,7 @@
 					{
 						"content": [
 							{
-								"text": "Badges never grant permissions. A badge next to a name is a recognition; it does not show what someone may do.",
+								"text": "Reports, permanent removals and the audit log are handled in Rhemon Console, the moderation area of the web application. It only shows the areas an account has permissions for. Everything else still works only through the programming interface.",
 								"type": "text"
 							}
 						],
@@ -146,24 +146,34 @@
 					{
 						"content": [
 							{
-								"text": "Moderators have no editorial privileges. They edit and restore articles like everyone else, within the same limits, and their opinion on a subject counts no more than yours.",
+								"text": "Badges never grant permissions. A badge next to a name is a recognition; it does not show what someone may do.",
 								"type": "text"
 							}
 						],
 						"id": "01a299d3-8e2f-71b2-9f51-fa04d181fc49",
 						"type": "paragraph"
+					},
+					{
+						"content": [
+							{
+								"text": "Moderators have no editorial privileges. They edit and restore articles like everyone else, within the same limits, and their opinion on a subject counts no more than yours.",
+								"type": "text"
+							}
+						],
+						"id": "01a299d3-8e2f-71b2-9f51-fa058372ab27",
+						"type": "paragraph"
 					}
 				],
 				"type": "text"
 			},
-			"01a299d3-8e2f-71b2-9f51-fa058372ab27": {
+			"01a299d3-8e2f-71b2-9f51-fa06ca849522": {
 				"children": [
-					"01a299d3-8e2f-71b2-9f51-fa06ca849522",
-					"01a299d3-8e2f-71b2-9f51-fa07fa2e40f0"
+					"01a299d3-8e2f-71b2-9f51-fa07fa2e40f0",
+					"01a299d3-8e2f-71b2-9f51-fa0812b5efb2"
 				],
 				"type": "section"
 			},
-			"01a299d3-8e2f-71b2-9f51-fa06ca849522": {
+			"01a299d3-8e2f-71b2-9f51-fa07fa2e40f0": {
 				"content": [
 					{
 						"text": "Principles",
@@ -172,7 +182,7 @@
 				],
 				"type": "heading"
 			},
-			"01a299d3-8e2f-71b2-9f51-fa07fa2e40f0": {
+			"01a299d3-8e2f-71b2-9f51-fa0812b5efb2": {
 				"blocks": [
 					{
 						"content": [
@@ -190,11 +200,11 @@
 								"type": "text"
 							}
 						],
-						"id": "01a299d3-8e2f-71b2-9f51-fa0812b5efb2",
+						"id": "01a299d3-8e2f-71b2-9f51-fa09f1ffcc3a",
 						"type": "paragraph"
 					},
 					{
-						"id": "01a299d3-8e2f-71b2-9f51-fa09f1ffcc3a",
+						"id": "01a299d3-8e2f-71b2-9f51-fa0a64bd7d06",
 						"items": [
 							{
 								"content": [
@@ -212,7 +222,7 @@
 										"type": "text"
 									}
 								],
-								"id": "01a299d3-8e2f-71b2-9f51-fa0a64bd7d06"
+								"id": "01a299d3-8e2f-71b2-9f51-fa0b38aaf382"
 							},
 							{
 								"content": [
@@ -230,7 +240,7 @@
 										"type": "text"
 									}
 								],
-								"id": "01a299d3-8e2f-71b2-9f51-fa0b38aaf382"
+								"id": "01a299d3-8e2f-71b2-9f51-fa0c9f68b63b"
 							},
 							{
 								"content": [
@@ -248,7 +258,7 @@
 										"type": "text"
 									}
 								],
-								"id": "01a299d3-8e2f-71b2-9f51-fa0c9f68b63b"
+								"id": "01a299d3-8e2f-71b2-9f51-fa0d69111c53"
 							},
 							{
 								"content": [
@@ -266,7 +276,7 @@
 										"type": "text"
 									}
 								],
-								"id": "01a299d3-8e2f-71b2-9f51-fa0d69111c53"
+								"id": "01a299d3-8e2f-71b2-9f51-fa0ec8c6ebfc"
 							},
 							{
 								"content": [
@@ -284,7 +294,7 @@
 										"type": "text"
 									}
 								],
-								"id": "01a299d3-8e2f-71b2-9f51-fa0ec8c6ebfc"
+								"id": "01a299d3-8e2f-71b2-9f51-fa0f844f3eeb"
 							},
 							{
 								"content": [
@@ -302,7 +312,7 @@
 										"type": "text"
 									}
 								],
-								"id": "01a299d3-8e2f-71b2-9f51-fa0f844f3eeb"
+								"id": "01a299d3-8e2f-71b2-9f51-fa106ccfcc99"
 							}
 						],
 						"ordered": false,
@@ -311,14 +321,14 @@
 				],
 				"type": "text"
 			},
-			"01a299d3-8e2f-71b2-9f51-fa106ccfcc99": {
+			"01a299d3-8e2f-71b2-9f51-fa11389e27e5": {
 				"children": [
-					"01a299d3-8e2f-71b2-9f51-fa11389e27e5",
-					"01a299d3-8e2f-71b2-9f51-fa125765d035"
+					"01a299d3-8e2f-71b2-9f51-fa125765d035",
+					"01a299d3-8e2f-71b2-9f51-fa139baf7d93"
 				],
 				"type": "section"
 			},
-			"01a299d3-8e2f-71b2-9f51-fa11389e27e5": {
+			"01a299d3-8e2f-71b2-9f51-fa125765d035": {
 				"content": [
 					{
 						"text": "The order of steps",
@@ -327,10 +337,10 @@
 				],
 				"type": "heading"
 			},
-			"01a299d3-8e2f-71b2-9f51-fa125765d035": {
+			"01a299d3-8e2f-71b2-9f51-fa139baf7d93": {
 				"blocks": [
 					{
-						"id": "01a299d3-8e2f-71b2-9f51-fa139baf7d93",
+						"id": "01a299d3-8e2f-71b2-9f51-fa14f8d8e8c4",
 						"items": [
 							{
 								"content": [
@@ -348,7 +358,7 @@
 										"type": "text"
 									}
 								],
-								"id": "01a299d3-8e2f-71b2-9f51-fa14f8d8e8c4"
+								"id": "01a299d3-8e2f-71b2-9f51-fa15227b5e71"
 							},
 							{
 								"content": [
@@ -366,7 +376,7 @@
 										"type": "text"
 									}
 								],
-								"id": "01a299d3-8e2f-71b2-9f51-fa15227b5e71"
+								"id": "01a299d3-8e2f-71b2-9f51-fa162091aabe"
 							},
 							{
 								"content": [
@@ -384,7 +394,7 @@
 										"type": "text"
 									}
 								],
-								"id": "01a299d3-8e2f-71b2-9f51-fa162091aabe"
+								"id": "01a299d3-8e2f-71b2-9f51-fa17ad099dc3"
 							}
 						],
 						"ordered": true,
@@ -397,7 +407,7 @@
 								"type": "text"
 							}
 						],
-						"id": "01a299d3-8e2f-71b2-9f51-fa17ad099dc3",
+						"id": "01a299d3-8e2f-71b2-9f51-fa18959f5631",
 						"type": "paragraph"
 					},
 					{
@@ -416,20 +426,20 @@
 								"type": "text"
 							}
 						],
-						"id": "01a299d3-8e2f-71b2-9f51-fa18959f5631",
+						"id": "01a299d3-8e2f-71b2-9f51-fa19da216234",
 						"type": "paragraph"
 					}
 				],
 				"type": "text"
 			},
-			"01a299d3-8e2f-71b2-9f51-fa19da216234": {
+			"01a299d3-8e2f-71b2-9f51-fa1a9a0484c5": {
 				"children": [
-					"01a299d3-8e2f-71b2-9f51-fa1a9a0484c5",
-					"01a299d3-8e2f-71b2-9f51-fa1b0e36654a"
+					"01a299d3-8e2f-71b2-9f51-fa1b0e36654a",
+					"01a299d3-8e2f-71b2-9f51-fa1cce1a630d"
 				],
 				"type": "section"
 			},
-			"01a299d3-8e2f-71b2-9f51-fa1a9a0484c5": {
+			"01a299d3-8e2f-71b2-9f51-fa1b0e36654a": {
 				"content": [
 					{
 						"text": "Reports about unlawful content",
@@ -438,7 +448,7 @@
 				],
 				"type": "heading"
 			},
-			"01a299d3-8e2f-71b2-9f51-fa1b0e36654a": {
+			"01a299d3-8e2f-71b2-9f51-fa1cce1a630d": {
 				"blocks": [
 					{
 						"content": [
@@ -447,7 +457,7 @@
 								"type": "text"
 							}
 						],
-						"id": "01a299d3-8e2f-71b2-9f51-fa1cce1a630d",
+						"id": "01a299d3-8e2f-71b2-9f51-fa1d2fe1eff9",
 						"type": "paragraph"
 					},
 					{
@@ -457,11 +467,11 @@
 								"type": "text"
 							}
 						],
-						"id": "01a299d3-8e2f-71b2-9f51-fa1d2fe1eff9",
+						"id": "01a299d3-8e2f-71b2-9f51-fa1ed915ca57",
 						"type": "paragraph"
 					},
 					{
-						"id": "01a299d3-8e2f-71b2-9f51-fa1ed915ca57",
+						"id": "01a299d3-8e2f-71b2-9f51-fa1f8832aee9",
 						"items": [
 							{
 								"content": [
@@ -470,7 +480,7 @@
 										"type": "text"
 									}
 								],
-								"id": "01a299d3-8e2f-71b2-9f51-fa1f8832aee9"
+								"id": "01a299d3-8e2f-71b2-9f51-fa20ffaafe41"
 							},
 							{
 								"content": [
@@ -479,7 +489,7 @@
 										"type": "text"
 									}
 								],
-								"id": "01a299d3-8e2f-71b2-9f51-fa20ffaafe41"
+								"id": "01a299d3-8e2f-71b2-9f51-fa21e80c6a8a"
 							},
 							{
 								"content": [
@@ -488,7 +498,7 @@
 										"type": "text"
 									}
 								],
-								"id": "01a299d3-8e2f-71b2-9f51-fa21e80c6a8a"
+								"id": "01a299d3-8e2f-71b2-9f51-fa2224df6268"
 							},
 							{
 								"content": [
@@ -497,7 +507,7 @@
 										"type": "text"
 									}
 								],
-								"id": "01a299d3-8e2f-71b2-9f51-fa2224df6268"
+								"id": "01a299d3-8e2f-71b2-9f51-fa2374da939c"
 							}
 						],
 						"ordered": true,
@@ -510,20 +520,20 @@
 								"type": "text"
 							}
 						],
-						"id": "01a299d3-8e2f-71b2-9f51-fa2374da939c",
+						"id": "01a299d3-8e2f-71b2-9f51-fa24b1067651",
 						"type": "paragraph"
 					}
 				],
 				"type": "text"
 			},
-			"01a299d3-8e2f-71b2-9f51-fa24b1067651": {
+			"01a299d3-8e2f-71b2-9f51-fa254789c09c": {
 				"children": [
-					"01a299d3-8e2f-71b2-9f51-fa254789c09c",
-					"01a299d3-8e2f-71b2-9f51-fa264646877b"
+					"01a299d3-8e2f-71b2-9f51-fa264646877b",
+					"01a299d3-8e2f-71b2-9f51-fa277762be95"
 				],
 				"type": "section"
 			},
-			"01a299d3-8e2f-71b2-9f51-fa254789c09c": {
+			"01a299d3-8e2f-71b2-9f51-fa264646877b": {
 				"content": [
 					{
 						"text": "What moderators can remove",
@@ -532,10 +542,10 @@
 				],
 				"type": "heading"
 			},
-			"01a299d3-8e2f-71b2-9f51-fa264646877b": {
+			"01a299d3-8e2f-71b2-9f51-fa277762be95": {
 				"blocks": [
 					{
-						"id": "01a299d3-8e2f-71b2-9f51-fa277762be95",
+						"id": "01a299d3-8e2f-71b2-9f51-fa28727ad1a1",
 						"items": [
 							{
 								"content": [
@@ -553,7 +563,7 @@
 										"type": "text"
 									}
 								],
-								"id": "01a299d3-8e2f-71b2-9f51-fa28727ad1a1"
+								"id": "01a299d3-8e2f-71b2-9f51-fa2964ea0714"
 							},
 							{
 								"content": [
@@ -571,7 +581,7 @@
 										"type": "text"
 									}
 								],
-								"id": "01a299d3-8e2f-71b2-9f51-fa2964ea0714"
+								"id": "01a299d3-8e2f-71b2-9f51-fa2ad594a4a1"
 							},
 							{
 								"content": [
@@ -589,7 +599,25 @@
 										"type": "text"
 									}
 								],
-								"id": "01a299d3-8e2f-71b2-9f51-fa2ad594a4a1"
+								"id": "01a299d3-8e2f-71b2-9f51-fa2b12043ae0"
+							},
+							{
+								"content": [
+									{
+										"text": "Comments.",
+										"type": "text",
+										"marks": [
+											{
+												"type": "emphasis"
+											}
+										]
+									},
+									{
+										"text": " Single comments and replies in the discussion of an article. Moderators can show a removed comment again, unless its text was erased as well.",
+										"type": "text"
+									}
+								],
+								"id": "01a299d3-8e2f-71b2-9f51-fa2c3e1a7ca8"
 							}
 						],
 						"ordered": false,
@@ -602,20 +630,20 @@
 								"type": "text"
 							}
 						],
-						"id": "01a299d3-8e2f-71b2-9f51-fa2b12043ae0",
+						"id": "01a299d3-8e2f-71b2-9f51-fa2db7bffe10",
 						"type": "paragraph"
 					}
 				],
 				"type": "text"
 			},
-			"01a299d3-8e2f-71b2-9f51-fa2c3e1a7ca8": {
+			"01a299d3-8e2f-71b2-9f51-fa2e6af4fe4c": {
 				"children": [
-					"01a299d3-8e2f-71b2-9f51-fa2db7bffe10",
-					"01a299d3-8e2f-71b2-9f51-fa2e6af4fe4c"
+					"01a299d3-8e2f-71b2-9f51-fa2f998d2fc9",
+					"01a299d3-8e2f-71b2-9f51-fa30746a6409"
 				],
 				"type": "section"
 			},
-			"01a299d3-8e2f-71b2-9f51-fa2db7bffe10": {
+			"01a299d3-8e2f-71b2-9f51-fa2f998d2fc9": {
 				"content": [
 					{
 						"text": "Restricting accounts and protecting articles",
@@ -624,7 +652,7 @@
 				],
 				"type": "heading"
 			},
-			"01a299d3-8e2f-71b2-9f51-fa2e6af4fe4c": {
+			"01a299d3-8e2f-71b2-9f51-fa30746a6409": {
 				"blocks": [
 					{
 						"content": [
@@ -633,11 +661,11 @@
 								"type": "text"
 							}
 						],
-						"id": "01a299d3-8e2f-71b2-9f51-fa2f998d2fc9",
+						"id": "01a299d3-8e2f-71b2-9f51-fa313dcfbc28",
 						"type": "paragraph"
 					},
 					{
-						"id": "01a299d3-8e2f-71b2-9f51-fa30746a6409",
+						"id": "01a299d3-8e2f-71b2-9f51-fa32dbbc9ecf",
 						"items": [
 							{
 								"content": [
@@ -651,11 +679,11 @@
 										]
 									},
 									{
-										"text": " A restricted account can still sign in and read. It can change its password, delete its drafts and unpublished images, and withdraw its profile page. It cannot make any other change, and its permissions have no effect. What it published before stays as it is.",
+										"text": " A restricted account can still sign in and read. It can change its password, delete its drafts, comments and unpublished images, and withdraw its profile page. It cannot make any other change, and its permissions have no effect. What it published before stays as it is.",
 										"type": "text"
 									}
 								],
-								"id": "01a299d3-8e2f-71b2-9f51-fa313dcfbc28"
+								"id": "01a299d3-8e2f-71b2-9f51-fa334a429e50"
 							},
 							{
 								"content": [
@@ -673,7 +701,7 @@
 										"type": "text"
 									}
 								],
-								"id": "01a299d3-8e2f-71b2-9f51-fa32dbbc9ecf"
+								"id": "01a299d3-8e2f-71b2-9f51-fa343b6b88bf"
 							}
 						],
 						"ordered": false,
@@ -686,30 +714,30 @@
 								"type": "text"
 							}
 						],
-						"id": "01a299d3-8e2f-71b2-9f51-fa334a429e50",
+						"id": "01a299d3-8e2f-71b2-9f51-fa35a6970d38",
 						"type": "paragraph"
 					},
 					{
 						"content": [
 							{
-								"text": "Like the other moderation tools, both can only be used through the programming interface so far. The web application does not show restrictions, protection or their reasons yet.",
+								"text": "So far, both can only be used through the programming interface. The web application does not mark restricted accounts or protected articles yet. It names a restriction with its reason, or a protection, only when you try to undo changes.",
 								"type": "text"
 							}
 						],
-						"id": "01a299d3-8e2f-71b2-9f51-fa343b6b88bf",
+						"id": "01a299d3-8e2f-71b2-9f51-fa36c2486085",
 						"type": "paragraph"
 					}
 				],
 				"type": "text"
 			},
-			"01a299d3-8e2f-71b2-9f51-fa35a6970d38": {
+			"01a299d3-8e2f-71b2-9f51-fa37c66ad486": {
 				"children": [
-					"01a299d3-8e2f-71b2-9f51-fa36c2486085",
-					"01a299d3-8e2f-71b2-9f51-fa37c66ad486"
+					"01a299d3-8e2f-71b2-9f51-fa38e897e56e",
+					"01a299d3-8e2f-71b2-9f51-fa39d9beac2a"
 				],
 				"type": "section"
 			},
-			"01a299d3-8e2f-71b2-9f51-fa36c2486085": {
+			"01a299d3-8e2f-71b2-9f51-fa38e897e56e": {
 				"content": [
 					{
 						"text": "Ordinary moderation and permanent removal",
@@ -718,7 +746,7 @@
 				],
 				"type": "heading"
 			},
-			"01a299d3-8e2f-71b2-9f51-fa37c66ad486": {
+			"01a299d3-8e2f-71b2-9f51-fa39d9beac2a": {
 				"blocks": [
 					{
 						"content": [
@@ -727,7 +755,7 @@
 								"type": "text"
 							}
 						],
-						"id": "01a299d3-8e2f-71b2-9f51-fa38e897e56e",
+						"id": "01a299d3-8e2f-71b2-9f51-fa3a78843e19",
 						"type": "paragraph"
 					},
 					{
@@ -746,7 +774,7 @@
 								"type": "text"
 							}
 						],
-						"id": "01a299d3-8e2f-71b2-9f51-fa39d9beac2a",
+						"id": "01a299d3-8e2f-71b2-9f51-fa3ba3ad293c",
 						"type": "paragraph"
 					},
 					{
@@ -765,7 +793,7 @@
 								"type": "text"
 							}
 						],
-						"id": "01a299d3-8e2f-71b2-9f51-fa3a78843e19",
+						"id": "01a299d3-8e2f-71b2-9f51-fa3c188d1bc3",
 						"type": "paragraph"
 					},
 					{
@@ -784,20 +812,20 @@
 								"type": "text"
 							}
 						],
-						"id": "01a299d3-8e2f-71b2-9f51-fa3ba3ad293c",
+						"id": "01a299d3-8e2f-71b2-9f51-fa3df7fc3175",
 						"type": "paragraph"
 					}
 				],
 				"type": "text"
 			},
-			"01a299d3-8e2f-71b2-9f51-fa3c188d1bc3": {
+			"01a299d3-8e2f-71b2-9f51-fa3eea741076": {
 				"children": [
-					"01a299d3-8e2f-71b2-9f51-fa3df7fc3175",
-					"01a299d3-8e2f-71b2-9f51-fa3eea741076"
+					"01a299d3-8e2f-71b2-9f51-fa3f09bb7205",
+					"01a299d3-8e2f-71b2-9f51-fa40386a263a"
 				],
 				"type": "section"
 			},
-			"01a299d3-8e2f-71b2-9f51-fa3df7fc3175": {
+			"01a299d3-8e2f-71b2-9f51-fa3f09bb7205": {
 				"content": [
 					{
 						"text": "What you see after a removal",
@@ -806,7 +834,7 @@
 				],
 				"type": "heading"
 			},
-			"01a299d3-8e2f-71b2-9f51-fa3eea741076": {
+			"01a299d3-8e2f-71b2-9f51-fa40386a263a": {
 				"blocks": [
 					{
 						"content": [
@@ -815,7 +843,17 @@
 								"type": "text"
 							}
 						],
-						"id": "01a299d3-8e2f-71b2-9f51-fa3f09bb7205",
+						"id": "01a299d3-8e2f-71b2-9f51-fa419b98c780",
+						"type": "paragraph"
+					},
+					{
+						"content": [
+							{
+								"text": "A deleted or removed comment shows neither its text nor its author. It only keeps its place while it has visible replies. You can delete your own comments yourself; that cannot be undone. Discussions are not shown in the web application yet.",
+								"type": "text"
+							}
+						],
+						"id": "01a299d3-8e2f-71b2-9f51-fa423ff92d38",
 						"type": "paragraph"
 					},
 					{
@@ -825,7 +863,7 @@
 								"type": "text"
 							}
 						],
-						"id": "01a299d3-8e2f-71b2-9f51-fa40386a263a",
+						"id": "01a299d3-8e2f-71b2-9f51-fa43ccac4feb",
 						"type": "paragraph"
 					},
 					{
@@ -835,20 +873,20 @@
 								"type": "text"
 							}
 						],
-						"id": "01a299d3-8e2f-71b2-9f51-fa419b98c780",
+						"id": "01a299d3-8e2f-71b2-9f51-fa440d54bef7",
 						"type": "paragraph"
 					}
 				],
 				"type": "text"
 			},
-			"01a299d3-8e2f-71b2-9f51-fa423ff92d38": {
+			"01a299d3-8e2f-71b2-9f51-fa45ca1e2684": {
 				"children": [
-					"01a299d3-8e2f-71b2-9f51-fa43ccac4feb",
-					"01a299d3-8e2f-71b2-9f51-fa440d54bef7"
+					"01a299d3-8e2f-71b2-9f51-fa4693c70cd0",
+					"01a299d3-8e2f-71b2-9f51-fa4704afc16a"
 				],
 				"type": "section"
 			},
-			"01a299d3-8e2f-71b2-9f51-fa43ccac4feb": {
+			"01a299d3-8e2f-71b2-9f51-fa4693c70cd0": {
 				"content": [
 					{
 						"text": "The audit log",
@@ -857,16 +895,16 @@
 				],
 				"type": "heading"
 			},
-			"01a299d3-8e2f-71b2-9f51-fa440d54bef7": {
+			"01a299d3-8e2f-71b2-9f51-fa4704afc16a": {
 				"blocks": [
 					{
 						"content": [
 							{
-								"text": "Every removal, every restriction and protection, every change to roles and every step in handling a report is recorded in an audit log, with the account that acted and the time. Entries cannot be changed or deleted through Rhemon, and they never contain the removed content.",
+								"text": "Every removal by the operator or a moderator, every restriction and protection, every change to roles and every step in handling a report is recorded in an audit log, with the account that acted and the time. Entries cannot be changed or deleted through Rhemon, and they never contain the removed content.",
 								"type": "text"
 							}
 						],
-						"id": "01a299d3-8e2f-71b2-9f51-fa45ca1e2684",
+						"id": "01a299d3-8e2f-71b2-9f51-fa48ad56d69d",
 						"type": "paragraph"
 					},
 					{
@@ -876,20 +914,20 @@
 								"type": "text"
 							}
 						],
-						"id": "01a299d3-8e2f-71b2-9f51-fa4693c70cd0",
+						"id": "01a299d3-8e2f-71b2-9f51-fa498687837b",
 						"type": "paragraph"
 					}
 				],
 				"type": "text"
 			},
-			"01a299d3-8e2f-71b2-9f51-fa4704afc16a": {
+			"01a299d3-8e2f-71b2-9f51-fa4a0892122e": {
 				"children": [
-					"01a299d3-8e2f-71b2-9f51-fa48ad56d69d",
-					"01a299d3-8e2f-71b2-9f51-fa498687837b"
+					"01a299d3-8e2f-71b2-9f51-fa4b0bfb3cb4",
+					"01a299d3-8e2f-71b2-9f51-fa4cf3209809"
 				],
 				"type": "section"
 			},
-			"01a299d3-8e2f-71b2-9f51-fa48ad56d69d": {
+			"01a299d3-8e2f-71b2-9f51-fa4b0bfb3cb4": {
 				"content": [
 					{
 						"text": "Objections",
@@ -898,7 +936,7 @@
 				],
 				"type": "heading"
 			},
-			"01a299d3-8e2f-71b2-9f51-fa498687837b": {
+			"01a299d3-8e2f-71b2-9f51-fa4cf3209809": {
 				"blocks": [
 					{
 						"content": [
@@ -907,7 +945,7 @@
 								"type": "text"
 							}
 						],
-						"id": "01a299d3-8e2f-71b2-9f51-fa4a0892122e",
+						"id": "01a299d3-8e2f-71b2-9f51-fa4df36c6cec",
 						"type": "paragraph"
 					},
 					{
@@ -917,7 +955,7 @@
 								"type": "text"
 							}
 						],
-						"id": "01a299d3-8e2f-71b2-9f51-fa4b0bfb3cb4",
+						"id": "01a299d3-8e2f-71b2-9f51-fa4e8e38a83f",
 						"type": "paragraph"
 					},
 					{
@@ -936,7 +974,7 @@
 								"type": "text"
 							}
 						],
-						"id": "01a299d3-8e2f-71b2-9f51-fa4cf3209809",
+						"id": "01a299d3-8e2f-71b2-9f51-fa4fb07c3145",
 						"type": "paragraph"
 					},
 					{
@@ -946,20 +984,20 @@
 								"type": "text"
 							}
 						],
-						"id": "01a299d3-8e2f-71b2-9f51-fa4df36c6cec",
+						"id": "01a299d3-8e2f-71b2-9f51-fa509012745a",
 						"type": "paragraph"
 					}
 				],
 				"type": "text"
 			},
-			"01a299d3-8e2f-71b2-9f51-fa4e8e38a83f": {
+			"01a299d3-8e2f-71b2-9f51-fa51f13c94a3": {
 				"children": [
-					"01a299d3-8e2f-71b2-9f51-fa4fb07c3145",
-					"01a299d3-8e2f-71b2-9f51-fa509012745a"
+					"01a299d3-8e2f-71b2-9f51-fa52eed144c7",
+					"01a299d3-8e2f-71b2-9f51-fa53fdc8f1e0"
 				],
 				"type": "section"
 			},
-			"01a299d3-8e2f-71b2-9f51-fa4fb07c3145": {
+			"01a299d3-8e2f-71b2-9f51-fa52eed144c7": {
 				"content": [
 					{
 						"text": "What is not available yet",
@@ -968,10 +1006,10 @@
 				],
 				"type": "heading"
 			},
-			"01a299d3-8e2f-71b2-9f51-fa509012745a": {
+			"01a299d3-8e2f-71b2-9f51-fa53fdc8f1e0": {
 				"blocks": [
 					{
-						"id": "01a299d3-8e2f-71b2-9f51-fa51f13c94a3",
+						"id": "01a299d3-8e2f-71b2-9f51-fa5416b7e007",
 						"items": [
 							{
 								"content": [
@@ -989,7 +1027,7 @@
 										"type": "text"
 									}
 								],
-								"id": "01a299d3-8e2f-71b2-9f51-fa52eed144c7"
+								"id": "01a299d3-8e2f-71b2-9f51-fa5558f887aa"
 							},
 							{
 								"content": [
@@ -1007,7 +1045,7 @@
 										"type": "text"
 									}
 								],
-								"id": "01a299d3-8e2f-71b2-9f51-fa53fdc8f1e0"
+								"id": "01a299d3-8e2f-71b2-9f51-fa56d4203958"
 							}
 						],
 						"ordered": false,

@@ -14,8 +14,8 @@
 					"01a299d3-8df2-7548-b90c-1dc1a606367a",
 					"01a299d3-8df2-7548-b90c-1dc7fe29d0f7",
 					"01a299d3-8df2-7548-b90c-1dd36168e24d",
-					"01a299d3-8df2-7548-b90c-1ddfd18ab599",
-					"01a299d3-8df2-7548-b90c-1de919310856"
+					"01a299d3-8df2-7548-b90c-1de0b64f87f1",
+					"01a299d3-8df2-7548-b90c-1dea33823820"
 				],
 				"type": "article"
 			},
@@ -381,7 +381,7 @@
 							{
 								"content": [
 									{
-										"text": "The revision history of an article and earlier versions.",
+										"text": "The revision history of an article, earlier versions and a comparison of two versions.",
 										"type": "text"
 									}
 								],
@@ -390,7 +390,7 @@
 							{
 								"content": [
 									{
-										"text": "Linked translations of articles, and linking existing language versions when you are signed in.",
+										"text": "Recent changes to all articles, and the contributions of an account on its profile.",
 										"type": "text"
 									}
 								],
@@ -399,7 +399,7 @@
 							{
 								"content": [
 									{
-										"text": "Reader view.",
+										"text": "Linked translations of articles, and linking existing language versions when you are signed in.",
 										"type": "text"
 									}
 								],
@@ -408,11 +408,20 @@
 							{
 								"content": [
 									{
-										"text": "Reporting unlawful content on the Report content page.",
+										"text": "Reader view.",
 										"type": "text"
 									}
 								],
 								"id": "01a299d3-8df2-7548-b90c-1dde92073010"
+							},
+							{
+								"content": [
+									{
+										"text": "Reporting unlawful content on the Report content page.",
+										"type": "text"
+									}
+								],
+								"id": "01a299d3-8df2-7548-b90c-1ddfd18ab599"
 							}
 						],
 						"ordered": false,
@@ -421,14 +430,14 @@
 				],
 				"type": "text"
 			},
-			"01a299d3-8df2-7548-b90c-1ddfd18ab599": {
+			"01a299d3-8df2-7548-b90c-1de0b64f87f1": {
 				"children": [
-					"01a299d3-8df2-7548-b90c-1de0b64f87f1",
-					"01a299d3-8df2-7548-b90c-1de14e201c1b"
+					"01a299d3-8df2-7548-b90c-1de14e201c1b",
+					"01a299d3-8df2-7548-b90c-1de29d1b01f9"
 				],
 				"type": "section"
 			},
-			"01a299d3-8df2-7548-b90c-1de0b64f87f1": {
+			"01a299d3-8df2-7548-b90c-1de14e201c1b": {
 				"content": [
 					{
 						"text": "What is not available yet",
@@ -437,24 +446,15 @@
 				],
 				"type": "heading"
 			},
-			"01a299d3-8df2-7548-b90c-1de14e201c1b": {
+			"01a299d3-8df2-7548-b90c-1de29d1b01f9": {
 				"blocks": [
 					{
-						"id": "01a299d3-8df2-7548-b90c-1de29d1b01f9",
+						"id": "01a299d3-8df2-7548-b90c-1de39da782b6",
 						"items": [
 							{
 								"content": [
 									{
-										"text": "Writing and designing articles, uploading images for articles or your profile picture, and restoring earlier versions. These functions come with Rhemon Studio, which exists in the code but is switched off by default.",
-										"type": "text"
-									}
-								],
-								"id": "01a299d3-8df2-7548-b90c-1de39da782b6"
-							},
-							{
-								"content": [
-									{
-										"text": "Discussions, a comparison of versions, a page of recent changes and a page of your contributions.",
+										"text": "Writing and designing articles, uploading images for articles or your profile picture, restoring earlier versions and undoing single changes. These functions come with Rhemon Studio and the simple editor, which exist in the code but are switched off by default.",
 										"type": "text"
 									}
 								],
@@ -463,7 +463,7 @@
 							{
 								"content": [
 									{
-										"text": "Deleting your account, exporting your data and changing your email address.",
+										"text": "Discussions about articles.",
 										"type": "text"
 									}
 								],
@@ -472,7 +472,7 @@
 							{
 								"content": [
 									{
-										"text": "Notifications, a watchlist and direct messages.",
+										"text": "Deleting your account, exporting your data and changing your email address.",
 										"type": "text"
 									}
 								],
@@ -481,11 +481,20 @@
 							{
 								"content": [
 									{
-										"text": "A formal appeals procedure.",
+										"text": "Notifications, a watchlist and direct messages.",
 										"type": "text"
 									}
 								],
 								"id": "01a299d3-8df2-7548-b90c-1de7348fa16d"
+							},
+							{
+								"content": [
+									{
+										"text": "A formal appeals procedure.",
+										"type": "text"
+									}
+								],
+								"id": "01a299d3-8df2-7548-b90c-1de83701446f"
 							}
 						],
 						"ordered": false,
@@ -498,20 +507,20 @@
 								"type": "text"
 							}
 						],
-						"id": "01a299d3-8df2-7548-b90c-1de83701446f",
+						"id": "01a299d3-8df2-7548-b90c-1de919310856",
 						"type": "paragraph"
 					}
 				],
 				"type": "text"
 			},
-			"01a299d3-8df2-7548-b90c-1de919310856": {
+			"01a299d3-8df2-7548-b90c-1dea33823820": {
 				"children": [
-					"01a299d3-8df2-7548-b90c-1dea33823820",
-					"01a299d3-8df2-7548-b90c-1deb5003fe6f"
+					"01a299d3-8df2-7548-b90c-1deb5003fe6f",
+					"01a299d3-8df2-7548-b90c-1decec7e93e2"
 				],
 				"type": "section"
 			},
-			"01a299d3-8df2-7548-b90c-1dea33823820": {
+			"01a299d3-8df2-7548-b90c-1deb5003fe6f": {
 				"content": [
 					{
 						"text": "Access and dates",
@@ -520,7 +529,7 @@
 				],
 				"type": "heading"
 			},
-			"01a299d3-8df2-7548-b90c-1deb5003fe6f": {
+			"01a299d3-8df2-7548-b90c-1decec7e93e2": {
 				"blocks": [
 					{
 						"content": [
@@ -529,7 +538,7 @@
 								"type": "text"
 							}
 						],
-						"id": "01a299d3-8df2-7548-b90c-1decec7e93e2",
+						"id": "01a299d3-8df2-7548-b90c-1ded41f1e2a5",
 						"type": "paragraph"
 					}
 				],

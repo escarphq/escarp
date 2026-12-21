@@ -298,7 +298,7 @@
 										]
 									},
 									{
-										"text": " The editor is not open to the public yet, and it still needs a large screen. We also want simple corrections to be possible without a design tool.",
+										"text": " The editors are not open to the public yet, and Rhemon Studio still needs a large screen. A simple editor makes corrections possible without a design tool.",
 										"type": "text"
 									}
 								],
@@ -352,7 +352,7 @@
 										]
 									},
 									{
-										"text": " Discussions about articles and an overview of recent changes are being built.",
+										"text": " Everyone can see recent changes and compare versions. Pages for discussions about articles are being built.",
 										"type": "text"
 									}
 								],

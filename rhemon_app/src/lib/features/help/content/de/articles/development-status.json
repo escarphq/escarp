@@ -10,10 +10,10 @@
 					"01a299d3-8de2-737d-b509-ad696cfc86f3",
 					"01a299d3-8de2-737d-b509-ad6ac7d942b9",
 					"01a299d3-8de2-737d-b509-ad6d1b45c646",
-					"01a299d3-8de2-737d-b509-ad791b7ee606",
-					"01a299d3-8de2-737d-b509-ad80a3e68291",
-					"01a299d3-8de2-737d-b509-ad88653f1ff8",
-					"01a299d3-8de2-737d-b509-ad92e521f500"
+					"01a299d3-8de2-737d-b509-ad7af4a2c4b2",
+					"01a299d3-8de2-737d-b509-ad81583d655a",
+					"01a299d3-8de2-737d-b509-ad8996b68e52",
+					"01a299d3-8de3-75ce-8e1b-e7f1bf928e94"
 				],
 				"type": "article"
 			},
@@ -102,11 +102,29 @@
 										]
 									},
 									{
-										"text": " jede veröffentlichte Version mit Datum, Namen und Zusammenfassung sowie Änderungen an Sprache und Adresse.",
+										"text": " jede veröffentlichte Version mit Datum, Namen und Zusammenfassung, ein Vergleich zweier beliebiger Versionen sowie Änderungen an Sprache und Adresse.",
 										"type": "text"
 									}
 								],
 								"id": "01a299d3-8de2-737d-b509-ad721c083a6c"
+							},
+							{
+								"content": [
+									{
+										"text": "Letzte Änderungen:",
+										"type": "text",
+										"marks": [
+											{
+												"type": "emphasis"
+											}
+										]
+									},
+									{
+										"text": " eine Übersicht der neuesten Änderungen an allen Artikeln und die Beiträge jedes Kontos auf seinem Profil.",
+										"type": "text"
+									}
+								],
+								"id": "01a299d3-8de2-737d-b509-ad73a00d1e7b"
 							},
 							{
 								"content": [
@@ -124,7 +142,7 @@
 										"type": "text"
 									}
 								],
-								"id": "01a299d3-8de2-737d-b509-ad73a00d1e7b"
+								"id": "01a299d3-8de2-737d-b509-ad74918e7e69"
 							},
 							{
 								"content": [
@@ -142,7 +160,7 @@
 										"type": "text"
 									}
 								],
-								"id": "01a299d3-8de2-737d-b509-ad74918e7e69"
+								"id": "01a299d3-8de2-737d-b509-ad75642e9478"
 							},
 							{
 								"content": [
@@ -160,7 +178,7 @@
 										"type": "text"
 									}
 								],
-								"id": "01a299d3-8de2-737d-b509-ad75642e9478"
+								"id": "01a299d3-8de2-737d-b509-ad76dc343600"
 							},
 							{
 								"content": [
@@ -174,11 +192,11 @@
 										]
 									},
 									{
-										"text": " Betreiber können Konten über Rollen Berechtigungen geben, Meldungen bearbeiten, Bilder, Texte und andere Inhalte entfernen, Konten einschränken und Artikel schützen. Dafür gibt es noch keine Bedienoberfläche, nur eine Programmierschnittstelle.",
+										"text": " Betreiber können Konten über Rollen Berechtigungen geben, Meldungen bearbeiten, Bilder, Texte, Kommentare und andere Inhalte entfernen, Konten einschränken und Artikel schützen. Für Meldungen, endgültige Entfernungen und das Audit-Protokoll gibt es eine Oberfläche, Rhemon Console. Alles andere geht bisher nur über die Programmierschnittstelle.",
 										"type": "text"
 									}
 								],
-								"id": "01a299d3-8de2-737d-b509-ad76dc343600"
+								"id": "01a299d3-8de2-737d-b509-ad77c571de5e"
 							},
 							{
 								"content": [
@@ -196,7 +214,7 @@
 										"type": "text"
 									}
 								],
-								"id": "01a299d3-8de2-737d-b509-ad77c571de5e"
+								"id": "01a299d3-8de2-737d-b509-ad78fe1c2cf3"
 							},
 							{
 								"content": [
@@ -214,7 +232,7 @@
 										"type": "text"
 									}
 								],
-								"id": "01a299d3-8de2-737d-b509-ad78fe1c2cf3"
+								"id": "01a299d3-8de2-737d-b509-ad791b7ee606"
 							}
 						],
 						"ordered": false,
@@ -223,14 +241,14 @@
 				],
 				"type": "text"
 			},
-			"01a299d3-8de2-737d-b509-ad791b7ee606": {
+			"01a299d3-8de2-737d-b509-ad7af4a2c4b2": {
 				"children": [
-					"01a299d3-8de2-737d-b509-ad7af4a2c4b2",
-					"01a299d3-8de2-737d-b509-ad7bdc5da19d"
+					"01a299d3-8de2-737d-b509-ad7bdc5da19d",
+					"01a299d3-8de2-737d-b509-ad7c18882901"
 				],
 				"type": "section"
 			},
-			"01a299d3-8de2-737d-b509-ad7af4a2c4b2": {
+			"01a299d3-8de2-737d-b509-ad7bdc5da19d": {
 				"content": [
 					{
 						"text": "In Entwicklung",
@@ -239,10 +257,10 @@
 				],
 				"type": "heading"
 			},
-			"01a299d3-8de2-737d-b509-ad7bdc5da19d": {
+			"01a299d3-8de2-737d-b509-ad7c18882901": {
 				"blocks": [
 					{
-						"id": "01a299d3-8de2-737d-b509-ad7c18882901",
+						"id": "01a299d3-8de2-737d-b509-ad7d20587721",
 						"items": [
 							{
 								"content": [
@@ -256,11 +274,11 @@
 										]
 									},
 									{
-										"text": " Die Seite Rhemon Studio beschreibt, wie weit der Editor ist. Er ist standardmäßig ausgeschaltet. Das Wiederherstellen früherer Versionen im Browser wird zusammen mit ihm eingeschaltet. Auch ein einfacher Editor für Text entsteht gerade.",
+										"text": " Die Seite Rhemon Studio beschreibt, wie weit Studio und der einfache Editor sind. Beide sind standardmäßig ausgeschaltet. Das Wiederherstellen früherer Versionen und das Rückgängigmachen einzelner Änderungen im Browser werden zusammen mit ihnen eingeschaltet.",
 										"type": "text"
 									}
 								],
-								"id": "01a299d3-8de2-737d-b509-ad7d20587721"
+								"id": "01a299d3-8de2-737d-b509-ad7eb8a90ce0"
 							},
 							{
 								"content": [
@@ -274,11 +292,11 @@
 										]
 									},
 									{
-										"text": " Diskussionen über Artikel, eine Übersicht der letzten Änderungen, die Beiträge eines Kontos und der Vergleich zweier Versionen. Bis auf die Diskussionen bietet die Programmierschnittstelle das schon an; die Seiten dafür entstehen gerade.",
+										"text": " Diskussionen über Artikel. Die Programmierschnittstelle bietet sie schon an; die Seiten dafür entstehen gerade.",
 										"type": "text"
 									}
 								],
-								"id": "01a299d3-8de2-737d-b509-ad7eb8a90ce0"
+								"id": "01a299d3-8de2-737d-b509-ad7fd5e5d118"
 							},
 							{
 								"content": [
@@ -292,11 +310,11 @@
 										]
 									},
 									{
-										"text": " ein Arbeitsbereich für Moderation und Verwaltung, zuerst für Meldungen, Rollen, das Audit-Protokoll und das Entfernen von Inhalten.",
+										"text": " Als Nächstes kommen Diskussionen, Rollen, das Einschränken von Konten und der Schutz von Artikeln.",
 										"type": "text"
 									}
 								],
-								"id": "01a299d3-8de2-737d-b509-ad7fd5e5d118"
+								"id": "01a299d3-8de2-737d-b509-ad80a3e68291"
 							}
 						],
 						"ordered": false,
@@ -305,14 +323,14 @@
 				],
 				"type": "text"
 			},
-			"01a299d3-8de2-737d-b509-ad80a3e68291": {
+			"01a299d3-8de2-737d-b509-ad81583d655a": {
 				"children": [
-					"01a299d3-8de2-737d-b509-ad81583d655a",
-					"01a299d3-8de2-737d-b509-ad82f5c2ab3f"
+					"01a299d3-8de2-737d-b509-ad82f5c2ab3f",
+					"01a299d3-8de2-737d-b509-ad83ae108c40"
 				],
 				"type": "section"
 			},
-			"01a299d3-8de2-737d-b509-ad81583d655a": {
+			"01a299d3-8de2-737d-b509-ad82f5c2ab3f": {
 				"content": [
 					{
 						"text": "Geplant",
@@ -321,10 +339,10 @@
 				],
 				"type": "heading"
 			},
-			"01a299d3-8de2-737d-b509-ad82f5c2ab3f": {
+			"01a299d3-8de2-737d-b509-ad83ae108c40": {
 				"blocks": [
 					{
-						"id": "01a299d3-8de2-737d-b509-ad83ae108c40",
+						"id": "01a299d3-8de2-737d-b509-ad84cb750f37",
 						"items": [
 							{
 								"content": [
@@ -333,7 +351,7 @@
 										"type": "text"
 									}
 								],
-								"id": "01a299d3-8de2-737d-b509-ad84cb750f37"
+								"id": "01a299d3-8de2-737d-b509-ad85d21a97cb"
 							},
 							{
 								"content": [
@@ -342,7 +360,7 @@
 										"type": "text"
 									}
 								],
-								"id": "01a299d3-8de2-737d-b509-ad85d21a97cb"
+								"id": "01a299d3-8de2-737d-b509-ad862599f0e3"
 							},
 							{
 								"content": [
@@ -351,7 +369,7 @@
 										"type": "text"
 									}
 								],
-								"id": "01a299d3-8de2-737d-b509-ad862599f0e3"
+								"id": "01a299d3-8de2-737d-b509-ad872adbbc1c"
 							}
 						],
 						"ordered": false,
@@ -364,20 +382,20 @@
 								"type": "text"
 							}
 						],
-						"id": "01a299d3-8de2-737d-b509-ad872adbbc1c",
+						"id": "01a299d3-8de2-737d-b509-ad88653f1ff8",
 						"type": "paragraph"
 					}
 				],
 				"type": "text"
 			},
-			"01a299d3-8de2-737d-b509-ad88653f1ff8": {
+			"01a299d3-8de2-737d-b509-ad8996b68e52": {
 				"children": [
-					"01a299d3-8de2-737d-b509-ad8996b68e52",
-					"01a299d3-8de2-737d-b509-ad8a57ecaf6e"
+					"01a299d3-8de2-737d-b509-ad8a57ecaf6e",
+					"01a299d3-8de2-737d-b509-ad8b3f7b0cfd"
 				],
 				"type": "section"
 			},
-			"01a299d3-8de2-737d-b509-ad8996b68e52": {
+			"01a299d3-8de2-737d-b509-ad8a57ecaf6e": {
 				"content": [
 					{
 						"text": "Grenzen einer frühen Version",
@@ -386,10 +404,10 @@
 				],
 				"type": "heading"
 			},
-			"01a299d3-8de2-737d-b509-ad8a57ecaf6e": {
+			"01a299d3-8de2-737d-b509-ad8b3f7b0cfd": {
 				"blocks": [
 					{
-						"id": "01a299d3-8de2-737d-b509-ad8b3f7b0cfd",
+						"id": "01a299d3-8de2-737d-b509-ad8c19ac7611",
 						"items": [
 							{
 								"content": [
@@ -398,7 +416,7 @@
 										"type": "text"
 									}
 								],
-								"id": "01a299d3-8de2-737d-b509-ad8c19ac7611"
+								"id": "01a299d3-8de2-737d-b509-ad8d51eeaa13"
 							},
 							{
 								"content": [
@@ -407,7 +425,7 @@
 										"type": "text"
 									}
 								],
-								"id": "01a299d3-8de2-737d-b509-ad8d51eeaa13"
+								"id": "01a299d3-8de2-737d-b509-ad8e7729b966"
 							},
 							{
 								"content": [
@@ -416,7 +434,7 @@
 										"type": "text"
 									}
 								],
-								"id": "01a299d3-8de2-737d-b509-ad8e7729b966"
+								"id": "01a299d3-8de2-737d-b509-ad8f649671db"
 							},
 							{
 								"content": [
@@ -425,7 +443,7 @@
 										"type": "text"
 									}
 								],
-								"id": "01a299d3-8de2-737d-b509-ad8f649671db"
+								"id": "01a299d3-8de2-737d-b509-ad909e95c29f"
 							},
 							{
 								"content": [
@@ -434,7 +452,7 @@
 										"type": "text"
 									}
 								],
-								"id": "01a299d3-8de2-737d-b509-ad909e95c29f"
+								"id": "01a299d3-8de2-737d-b509-ad91fd393505"
 							},
 							{
 								"content": [
@@ -443,7 +461,7 @@
 										"type": "text"
 									}
 								],
-								"id": "01a299d3-8de2-737d-b509-ad91fd393505"
+								"id": "01a299d3-8de2-737d-b509-ad92e521f500"
 							}
 						],
 						"ordered": false,
@@ -452,14 +470,14 @@
 				],
 				"type": "text"
 			},
-			"01a299d3-8de2-737d-b509-ad92e521f500": {
+			"01a299d3-8de3-75ce-8e1b-e7f1bf928e94": {
 				"children": [
-					"01a299d3-8de3-75ce-8e1b-e7f1bf928e94",
-					"01a299d3-8de3-75ce-8e1b-e7f227f59458"
+					"01a299d3-8de3-75ce-8e1b-e7f227f59458",
+					"01a299d3-8de3-75ce-8e1b-e7f3df0ff50d"
 				],
 				"type": "section"
 			},
-			"01a299d3-8de3-75ce-8e1b-e7f1bf928e94": {
+			"01a299d3-8de3-75ce-8e1b-e7f227f59458": {
 				"content": [
 					{
 						"text": "Die Entwicklung verfolgen",
@@ -468,7 +486,7 @@
 				],
 				"type": "heading"
 			},
-			"01a299d3-8de3-75ce-8e1b-e7f227f59458": {
+			"01a299d3-8de3-75ce-8e1b-e7f3df0ff50d": {
 				"blocks": [
 					{
 						"content": [
@@ -491,7 +509,7 @@
 								"type": "text"
 							}
 						],
-						"id": "01a299d3-8de3-75ce-8e1b-e7f3df0ff50d",
+						"id": "01a299d3-8de3-75ce-8e1b-e7f492ca2be4",
 						"type": "paragraph"
 					},
 					{
@@ -501,7 +519,7 @@
 								"type": "text"
 							}
 						],
-						"id": "01a299d3-8de3-75ce-8e1b-e7f492ca2be4",
+						"id": "01a299d3-8de3-75ce-8e1b-e7f5c22fe281",
 						"type": "paragraph"
 					}
 				],

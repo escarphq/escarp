@@ -45,7 +45,7 @@
 					{
 						"content": [
 							{
-								"text": "Auf Rhemon arbeiten Menschen an denselben Artikeln, die sich nie begegnet sind. Änderungen gehen sofort live und bleiben mit dem Namen des Kontos, das sie gemacht hat, in der öffentlichen Versionsgeschichte. Das macht die Zusammenarbeit leicht, und es macht ein unbedachtes oder feindseliges Wort leicht zu veröffentlichen und schwer zurückzunehmen. Diese Richtlinien beschreiben, wie wir miteinander umgehen. Sie gelten überall, wo du auf Rhemon Text oder Bilder hinterlässt: in Artikeln, Zusammenfassungen, Begründungen für eine Adressänderung, Benutzernamen, Anzeigenamen, Biografien, Avataren und auf Profilseiten.",
+								"text": "Auf Rhemon arbeiten Menschen an denselben Artikeln, die sich nie begegnet sind. Änderungen gehen sofort live und bleiben mit dem Namen des Kontos, das sie gemacht hat, in der öffentlichen Versionsgeschichte. Das macht die Zusammenarbeit leicht, und es macht ein unbedachtes oder feindseliges Wort leicht zu veröffentlichen und schwer zurückzunehmen. Diese Richtlinien beschreiben, wie wir miteinander umgehen. Sie gelten überall, wo du auf Rhemon Text oder Bilder hinterlässt: in Artikeln, Kommentaren, Zusammenfassungen, Begründungen für eine Adressänderung, Benutzernamen, Anzeigenamen, Biografien, Avataren und auf Profilseiten.",
 								"type": "text"
 							}
 						],
@@ -242,7 +242,7 @@
 					{
 						"content": [
 							{
-								"text": "Rhemon hat noch keine Diskussionsseiten; sie sind in Entwicklung. Bis es sie gibt, ist die Zusammenfassung der einzige Ort auf Rhemon, an dem du anderen eine Änderung erklären kannst. Sie ist kurz, öffentlich und später nicht mehr änderbar, also schreib sie mit Ruhe.",
+								"text": "Zu jedem Artikel kann es eine Diskussion mit Kommentaren und Antworten geben. Bisher geht das nur über die Programmierschnittstelle; die Seiten dafür entstehen gerade. Bis es sie gibt, ist die Zusammenfassung der einzige Ort in der Webanwendung, an dem du anderen eine Änderung erklären kannst. Sie ist kurz, öffentlich und später nicht mehr änderbar, also schreib sie mit Ruhe.",
 								"type": "text"
 							}
 						],
@@ -995,7 +995,7 @@
 					{
 						"content": [
 							{
-								"text": "Im Browser werden das Bearbeiten von Artikeln und das Wiederherstellen von Versionen zusammen mit Rhemon Studio eingeschaltet, das standardmäßig ausgeschaltet ist. Wo Studio ausgeschaltet ist, kannst du im Browser die Versionsgeschichte lesen und rechtswidrige Inhalte melden, aber einen Artikel nicht selbst korrigieren.",
+								"text": "Im Browser werden das Bearbeiten von Artikeln und das Wiederherstellen von Versionen zusammen mit Rhemon Studio eingeschaltet, das standardmäßig ausgeschaltet ist. Wo Studio ausgeschaltet ist, kannst du im Browser die Versionsgeschichte lesen, Versionen vergleichen und rechtswidrige Inhalte melden, aber einen Artikel nicht selbst korrigieren.",
 								"type": "text"
 							}
 						],
@@ -1093,6 +1093,24 @@
 							{
 								"content": [
 									{
+										"text": "Entfernen von Kommentaren.",
+										"type": "text",
+										"marks": [
+											{
+												"type": "emphasis"
+											}
+										]
+									},
+									{
+										"text": " Befugte Moderatorinnen und Moderatoren entfernen Kommentare, die gegen die Regeln verstoßen.",
+										"type": "text"
+									}
+								],
+								"id": "01a299d3-8e20-700a-b750-442a5adaf435"
+							},
+							{
+								"content": [
+									{
 										"text": "Einschränkung.",
 										"type": "text",
 										"marks": [
@@ -1106,7 +1124,7 @@
 										"type": "text"
 									}
 								],
-								"id": "01a299d3-8e20-700a-b750-442a5adaf435"
+								"id": "01a299d3-8e20-700a-b750-442b1b0c90f4"
 							},
 							{
 								"content": [
@@ -1124,7 +1142,7 @@
 										"type": "text"
 									}
 								],
-								"id": "01a299d3-8e20-700a-b750-442b1b0c90f4"
+								"id": "01a299d3-8e20-700a-b750-442c6b4fad01"
 							}
 						],
 						"ordered": false,
@@ -1137,7 +1155,7 @@
 								"type": "text"
 							}
 						],
-						"id": "01a299d3-8e20-700a-b750-442c6b4fad01",
+						"id": "01a299d3-8e20-700a-b750-442d1fe846ad",
 						"type": "paragraph"
 					},
 					{
@@ -1147,7 +1165,7 @@
 								"type": "text"
 							}
 						],
-						"id": "01a299d3-8e20-700a-b750-442d1fe846ad",
+						"id": "01a299d3-8e20-700a-b750-442e7ee8f3d8",
 						"type": "paragraph"
 					},
 					{
@@ -1157,7 +1175,7 @@
 								"type": "text"
 							}
 						],
-						"id": "01a299d3-8e20-700a-b750-442e7ee8f3d8",
+						"id": "01a299d3-8e20-700a-b750-442fe01de839",
 						"type": "paragraph"
 					}
 				],

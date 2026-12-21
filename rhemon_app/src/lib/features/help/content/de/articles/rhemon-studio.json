@@ -11,10 +11,11 @@
 					"01a299d3-8e00-75dd-8ea1-8bc0dcc0abd1",
 					"01a299d3-8e00-75dd-8ea1-8bc232314e36",
 					"01a299d3-8e00-75dd-8ea1-8bc7d9840072",
-					"01a299d3-8e00-75dd-8ea1-8bd0965112ca",
-					"01a299d3-8e00-75dd-8ea1-8bddd7991d43",
-					"01a299d3-8e00-75dd-8ea1-8be6b08020f6",
-					"01a299d3-8e00-75dd-8ea1-8bee4da752fc"
+					"01a299d3-8e00-75dd-8ea1-8bd2b2a357d0",
+					"01a299d3-8e00-75dd-8ea1-8bdbbf4b1706",
+					"01a299d3-8e00-75dd-8ea1-8be866b82101",
+					"01a299d3-8e00-75dd-8ea1-8bf08922bb2b",
+					"01a299d3-8e00-75dd-8ea1-8bf7bfe7ce30"
 				],
 				"type": "article"
 			},
@@ -32,7 +33,7 @@
 					{
 						"content": [
 							{
-								"text": "Rhemon Studio ist der Editor zum Schreiben und Gestalten von Artikeln. Er ist noch in Arbeit und nicht öffentlich verfügbar.",
+								"text": "Mit Rhemon Studio und einem einfachen Editor schreibst und gestaltest du Artikel. Beide sind noch in Arbeit und nicht öffentlich verfügbar.",
 								"type": "text"
 							}
 						],
@@ -63,7 +64,7 @@
 					{
 						"content": [
 							{
-								"text": "Studio ist Teil der Rhemon-Software, aber standardmäßig ausgeschaltet. Solange es ausgeschaltet ist, zeigen Artikel keinen Link zum Bearbeiten, und die Seiten von Studio lassen sich nicht öffnen. Der Betreiber einer Installation kann es zum Ausprobieren einschalten.",
+								"text": "Studio und der einfache Editor sind Teil der Rhemon-Software, aber standardmäßig ausgeschaltet. Solange sie ausgeschaltet sind, zeigen Artikel keinen Link zum Bearbeiten, und die Seiten beider Editoren lassen sich nicht öffnen. Der Betreiber einer Installation kann sie zum Ausprobieren gemeinsam einschalten.",
 								"type": "text"
 							}
 						],
@@ -73,7 +74,7 @@
 					{
 						"content": [
 							{
-								"text": "Wenn du Studio ausprobierst, rechne mit Änderungen. Die Oberfläche ist vorläufig und nur auf Englisch verfügbar. Bewahre wichtige Arbeit zusätzlich an einem zweiten Ort auf.",
+								"text": "Wenn du Studio ausprobierst, rechne mit Änderungen. Die Oberfläche ist vorläufig und nur auf Englisch verfügbar. Den einfachen Editor gibt es auf Englisch und Deutsch. Bewahre wichtige Arbeit zusätzlich an einem zweiten Ort auf.",
 								"type": "text"
 							}
 						],
@@ -93,7 +94,7 @@
 			"01a299d3-8e00-75dd-8ea1-8bc83ef9a484": {
 				"content": [
 					{
-						"text": "Inhalt und Gestaltung sind getrennt",
+						"text": "Zwei Editoren für denselben Artikel",
 						"type": "text"
 					}
 				],
@@ -104,11 +105,104 @@
 					{
 						"content": [
 							{
-								"text": "Ein Artikel in Studio besteht aus zwei Schichten. Der Inhalt ist der Text mit seinen Überschriften, Listen und Quellen sowie die Bilder mit ihren Beschreibungen. Die Gestaltung bestimmt, wo all das erscheint und wie es aussieht.",
+								"text": "Der einfache Editor öffnet sich, wenn du bei einem Artikel Bearbeiten wählst. Er zeigt den Inhalt in Lesereihenfolge, ohne die Gestaltung. Damit kannst du:",
 								"type": "text"
 							}
 						],
 						"id": "01a299d3-8e00-75dd-8ea1-8bca47dd7eb4",
+						"type": "paragraph"
+					},
+					{
+						"id": "01a299d3-8e00-75dd-8ea1-8bcb761320a2",
+						"items": [
+							{
+								"content": [
+									{
+										"text": "Text, Überschriften, Abschnitte und Listen schreiben und formatieren sowie Links zu Websites oder anderen Artikeln setzen,",
+										"type": "text"
+									}
+								],
+								"id": "01a299d3-8e00-75dd-8ea1-8bccc8f19d69"
+							},
+							{
+								"content": [
+									{
+										"text": "Quellen hinzufügen, bearbeiten und im Text belegen,",
+										"type": "text"
+									}
+								],
+								"id": "01a299d3-8e00-75dd-8ea1-8bcd093c776d"
+							},
+							{
+								"content": [
+									{
+										"text": "Kurzfakten ausfüllen, also die Einträge eines Faktenkastens,",
+										"type": "text"
+									}
+								],
+								"id": "01a299d3-8e00-75dd-8ea1-8bceb3e16ecb"
+							},
+							{
+								"content": [
+									{
+										"text": "Bilder mit Beschreibung, Bildunterschrift und Lizenz hinzufügen,",
+										"type": "text"
+									}
+								],
+								"id": "01a299d3-8e00-75dd-8ea1-8bcf6898ddd9"
+							},
+							{
+								"content": [
+									{
+										"text": "diese Teile verschieben oder entfernen, eine Übersetzung beginnen und deine Änderung veröffentlichen.",
+										"type": "text"
+									}
+								],
+								"id": "01a299d3-8e00-75dd-8ea1-8bd0965112ca"
+							}
+						],
+						"ordered": false,
+						"type": "list"
+					},
+					{
+						"content": [
+							{
+								"text": "Studio ist für die Gestaltung da: freie Anordnung, Layouts, Formen und Zeichnungen. Beide Editoren arbeiten an demselben Artikel und denselben Entwürfen, und du kannst zwischen ihnen wechseln. Der einfache Editor lässt die vorhandene Gestaltung, wie sie ist; Elemente, die nur Studio ändern kann, zeigt er gesperrt an. Neue Elemente stehen unter den vorhandenen.",
+								"type": "text"
+							}
+						],
+						"id": "01a299d3-8e00-75dd-8ea1-8bd133926683",
+						"type": "paragraph"
+					}
+				],
+				"type": "text"
+			},
+			"01a299d3-8e00-75dd-8ea1-8bd2b2a357d0": {
+				"children": [
+					"01a299d3-8e00-75dd-8ea1-8bd3b6d69674",
+					"01a299d3-8e00-75dd-8ea1-8bd49af05d26"
+				],
+				"type": "section"
+			},
+			"01a299d3-8e00-75dd-8ea1-8bd3b6d69674": {
+				"content": [
+					{
+						"text": "Inhalt und Gestaltung sind getrennt",
+						"type": "text"
+					}
+				],
+				"type": "heading"
+			},
+			"01a299d3-8e00-75dd-8ea1-8bd49af05d26": {
+				"blocks": [
+					{
+						"content": [
+							{
+								"text": "Ein Artikel in Studio besteht aus zwei Schichten. Der Inhalt ist der Text mit seinen Überschriften, Listen und Quellen sowie die Bilder mit ihren Beschreibungen. Die Gestaltung bestimmt, wo all das erscheint und wie es aussieht.",
+								"type": "text"
+							}
+						],
+						"id": "01a299d3-8e00-75dd-8ea1-8bd5270e4d34",
 						"type": "paragraph"
 					},
 					{
@@ -118,11 +212,11 @@
 								"type": "text"
 							}
 						],
-						"id": "01a299d3-8e00-75dd-8ea1-8bcb761320a2",
+						"id": "01a299d3-8e00-75dd-8ea1-8bd6ff34828a",
 						"type": "paragraph"
 					},
 					{
-						"id": "01a299d3-8e00-75dd-8ea1-8bccc8f19d69",
+						"id": "01a299d3-8e00-75dd-8ea1-8bd789f3463f",
 						"items": [
 							{
 								"content": [
@@ -131,7 +225,7 @@
 										"type": "text"
 									}
 								],
-								"id": "01a299d3-8e00-75dd-8ea1-8bcd093c776d"
+								"id": "01a299d3-8e00-75dd-8ea1-8bd845712e67"
 							},
 							{
 								"content": [
@@ -140,7 +234,7 @@
 										"type": "text"
 									}
 								],
-								"id": "01a299d3-8e00-75dd-8ea1-8bceb3e16ecb"
+								"id": "01a299d3-8e00-75dd-8ea1-8bd98e7b9e4d"
 							},
 							{
 								"content": [
@@ -149,7 +243,7 @@
 										"type": "text"
 									}
 								],
-								"id": "01a299d3-8e00-75dd-8ea1-8bcf6898ddd9"
+								"id": "01a299d3-8e00-75dd-8ea1-8bdac9196ecb"
 							}
 						],
 						"ordered": false,
@@ -158,14 +252,14 @@
 				],
 				"type": "text"
 			},
-			"01a299d3-8e00-75dd-8ea1-8bd0965112ca": {
+			"01a299d3-8e00-75dd-8ea1-8bdbbf4b1706": {
 				"children": [
-					"01a299d3-8e00-75dd-8ea1-8bd133926683",
-					"01a299d3-8e00-75dd-8ea1-8bd2b2a357d0"
+					"01a299d3-8e00-75dd-8ea1-8bdc87ebbc4e",
+					"01a299d3-8e00-75dd-8ea1-8bddd7991d43"
 				],
 				"type": "section"
 			},
-			"01a299d3-8e00-75dd-8ea1-8bd133926683": {
+			"01a299d3-8e00-75dd-8ea1-8bdc87ebbc4e": {
 				"content": [
 					{
 						"text": "Was Studio schon kann",
@@ -174,10 +268,10 @@
 				],
 				"type": "heading"
 			},
-			"01a299d3-8e00-75dd-8ea1-8bd2b2a357d0": {
+			"01a299d3-8e00-75dd-8ea1-8bddd7991d43": {
 				"blocks": [
 					{
-						"id": "01a299d3-8e00-75dd-8ea1-8bd3b6d69674",
+						"id": "01a299d3-8e00-75dd-8ea1-8bdefabbd240",
 						"items": [
 							{
 								"content": [
@@ -195,7 +289,7 @@
 										"type": "text"
 									}
 								],
-								"id": "01a299d3-8e00-75dd-8ea1-8bd49af05d26"
+								"id": "01a299d3-8e00-75dd-8ea1-8bdf5b7d266b"
 							},
 							{
 								"content": [
@@ -213,7 +307,7 @@
 										"type": "text"
 									}
 								],
-								"id": "01a299d3-8e00-75dd-8ea1-8bd5270e4d34"
+								"id": "01a299d3-8e00-75dd-8ea1-8be00afe45c7"
 							},
 							{
 								"content": [
@@ -231,7 +325,7 @@
 										"type": "text"
 									}
 								],
-								"id": "01a299d3-8e00-75dd-8ea1-8bd6ff34828a"
+								"id": "01a299d3-8e00-75dd-8ea1-8be1d24e31b9"
 							},
 							{
 								"content": [
@@ -249,7 +343,7 @@
 										"type": "text"
 									}
 								],
-								"id": "01a299d3-8e00-75dd-8ea1-8bd789f3463f"
+								"id": "01a299d3-8e00-75dd-8ea1-8be274a48e1e"
 							},
 							{
 								"content": [
@@ -267,7 +361,7 @@
 										"type": "text"
 									}
 								],
-								"id": "01a299d3-8e00-75dd-8ea1-8bd845712e67"
+								"id": "01a299d3-8e00-75dd-8ea1-8be31b8660b9"
 							},
 							{
 								"content": [
@@ -285,7 +379,7 @@
 										"type": "text"
 									}
 								],
-								"id": "01a299d3-8e00-75dd-8ea1-8bd98e7b9e4d"
+								"id": "01a299d3-8e00-75dd-8ea1-8be4572a35d2"
 							},
 							{
 								"content": [
@@ -303,7 +397,7 @@
 										"type": "text"
 									}
 								],
-								"id": "01a299d3-8e00-75dd-8ea1-8bdac9196ecb"
+								"id": "01a299d3-8e00-75dd-8ea1-8be5adc213a6"
 							},
 							{
 								"content": [
@@ -321,7 +415,7 @@
 										"type": "text"
 									}
 								],
-								"id": "01a299d3-8e00-75dd-8ea1-8bdbbf4b1706"
+								"id": "01a299d3-8e00-75dd-8ea1-8be6b08020f6"
 							},
 							{
 								"content": [
@@ -339,7 +433,7 @@
 										"type": "text"
 									}
 								],
-								"id": "01a299d3-8e00-75dd-8ea1-8bdc87ebbc4e"
+								"id": "01a299d3-8e00-75dd-8ea1-8be75d4d7e14"
 							}
 						],
 						"ordered": false,
@@ -348,14 +442,14 @@
 				],
 				"type": "text"
 			},
-			"01a299d3-8e00-75dd-8ea1-8bddd7991d43": {
+			"01a299d3-8e00-75dd-8ea1-8be866b82101": {
 				"children": [
-					"01a299d3-8e00-75dd-8ea1-8bdefabbd240",
-					"01a299d3-8e00-75dd-8ea1-8bdf5b7d266b"
+					"01a299d3-8e00-75dd-8ea1-8be9d892aa2d",
+					"01a299d3-8e00-75dd-8ea1-8bea57c7b093"
 				],
 				"type": "section"
 			},
-			"01a299d3-8e00-75dd-8ea1-8bdefabbd240": {
+			"01a299d3-8e00-75dd-8ea1-8be9d892aa2d": {
 				"content": [
 					{
 						"text": "Was Studio noch nicht kann",
@@ -364,15 +458,15 @@
 				],
 				"type": "heading"
 			},
-			"01a299d3-8e00-75dd-8ea1-8bdf5b7d266b": {
+			"01a299d3-8e00-75dd-8ea1-8bea57c7b093": {
 				"blocks": [
 					{
-						"id": "01a299d3-8e00-75dd-8ea1-8be00afe45c7",
+						"id": "01a299d3-8e00-75dd-8ea1-8bebf2137431",
 						"items": [
 							{
 								"content": [
 									{
-										"text": "Quellen bearbeiten:",
+										"text": "Quellen und Faktenkästen bearbeiten:",
 										"type": "text",
 										"marks": [
 											{
@@ -381,29 +475,11 @@
 										]
 									},
 									{
-										"text": " Quellen, die ein Artikel schon enthält, werden angezeigt und bleiben erhalten, aber du kannst keine hinzufügen oder ändern.",
+										"text": " Studio zeigt sie an und behält sie bei. Ändern kannst du sie im einfachen Editor.",
 										"type": "text"
 									}
 								],
-								"id": "01a299d3-8e00-75dd-8ea1-8be1d24e31b9"
-							},
-							{
-								"content": [
-									{
-										"text": "Faktenkästen bearbeiten:",
-										"type": "text",
-										"marks": [
-											{
-												"type": "emphasis"
-											}
-										]
-									},
-									{
-										"text": " Sie werden nur angezeigt.",
-										"type": "text"
-									}
-								],
-								"id": "01a299d3-8e00-75dd-8ea1-8be274a48e1e"
+								"id": "01a299d3-8e00-75dd-8ea1-8becf65408a2"
 							},
 							{
 								"content": [
@@ -421,7 +497,7 @@
 										"type": "text"
 									}
 								],
-								"id": "01a299d3-8e00-75dd-8ea1-8be31b8660b9"
+								"id": "01a299d3-8e00-75dd-8ea1-8bed7ec528c1"
 							},
 							{
 								"content": [
@@ -439,7 +515,7 @@
 										"type": "text"
 									}
 								],
-								"id": "01a299d3-8e00-75dd-8ea1-8be4572a35d2"
+								"id": "01a299d3-8e00-75dd-8ea1-8bee4da752fc"
 							},
 							{
 								"content": [
@@ -457,7 +533,7 @@
 										"type": "text"
 									}
 								],
-								"id": "01a299d3-8e00-75dd-8ea1-8be5adc213a6"
+								"id": "01a299d3-8e00-75dd-8ea1-8bef19cc76fe"
 							}
 						],
 						"ordered": false,
@@ -466,14 +542,14 @@
 				],
 				"type": "text"
 			},
-			"01a299d3-8e00-75dd-8ea1-8be6b08020f6": {
+			"01a299d3-8e00-75dd-8ea1-8bf08922bb2b": {
 				"children": [
-					"01a299d3-8e00-75dd-8ea1-8be75d4d7e14",
-					"01a299d3-8e00-75dd-8ea1-8be866b82101"
+					"01a299d3-8e00-75dd-8ea1-8bf1f63576a5",
+					"01a299d3-8e00-75dd-8ea1-8bf201c95b0f"
 				],
 				"type": "section"
 			},
-			"01a299d3-8e00-75dd-8ea1-8be75d4d7e14": {
+			"01a299d3-8e00-75dd-8ea1-8bf1f63576a5": {
 				"content": [
 					{
 						"text": "Woran gearbeitet wird",
@@ -482,10 +558,10 @@
 				],
 				"type": "heading"
 			},
-			"01a299d3-8e00-75dd-8ea1-8be866b82101": {
+			"01a299d3-8e00-75dd-8ea1-8bf201c95b0f": {
 				"blocks": [
 					{
-						"id": "01a299d3-8e00-75dd-8ea1-8be9d892aa2d",
+						"id": "01a299d3-8e00-75dd-8ea1-8bf3003afbb4",
 						"items": [
 							{
 								"content": [
@@ -494,7 +570,7 @@
 										"type": "text"
 									}
 								],
-								"id": "01a299d3-8e00-75dd-8ea1-8bea57c7b093"
+								"id": "01a299d3-8e00-75dd-8ea1-8bf4358e354c"
 							},
 							{
 								"content": [
@@ -503,7 +579,7 @@
 										"type": "text"
 									}
 								],
-								"id": "01a299d3-8e00-75dd-8ea1-8bebf2137431"
+								"id": "01a299d3-8e00-75dd-8ea1-8bf5ef28323a"
 							},
 							{
 								"content": [
@@ -512,16 +588,7 @@
 										"type": "text"
 									}
 								],
-								"id": "01a299d3-8e00-75dd-8ea1-8becf65408a2"
-							},
-							{
-								"content": [
-									{
-										"text": "Ein einfacher Editor für alle, die nur Text korrigieren oder ergänzen möchten. Er arbeitet an denselben Artikeln in Lesereihenfolge und lässt die Gestaltung unberührt.",
-										"type": "text"
-									}
-								],
-								"id": "01a299d3-8e00-75dd-8ea1-8bed7ec528c1"
+								"id": "01a299d3-8e00-75dd-8ea1-8bf6a8614410"
 							}
 						],
 						"ordered": false,
@@ -530,14 +597,14 @@
 				],
 				"type": "text"
 			},
-			"01a299d3-8e00-75dd-8ea1-8bee4da752fc": {
+			"01a299d3-8e00-75dd-8ea1-8bf7bfe7ce30": {
 				"children": [
-					"01a299d3-8e00-75dd-8ea1-8bef19cc76fe",
-					"01a299d3-8e00-75dd-8ea1-8bf08922bb2b"
+					"01a299d3-8e00-75dd-8ea1-8bf8fd253ad3",
+					"01a299d3-8e00-75dd-8ea1-8bf924fde5b5"
 				],
 				"type": "section"
 			},
-			"01a299d3-8e00-75dd-8ea1-8bef19cc76fe": {
+			"01a299d3-8e00-75dd-8ea1-8bf8fd253ad3": {
 				"content": [
 					{
 						"text": "Was für später geplant ist",
@@ -546,7 +613,7 @@
 				],
 				"type": "heading"
 			},
-			"01a299d3-8e00-75dd-8ea1-8bf08922bb2b": {
+			"01a299d3-8e00-75dd-8ea1-8bf924fde5b5": {
 				"blocks": [
 					{
 						"content": [
@@ -555,7 +622,7 @@
 								"type": "text"
 							}
 						],
-						"id": "01a299d3-8e00-75dd-8ea1-8bf1f63576a5",
+						"id": "01a299d3-8e00-75dd-8ea1-8bfa183836f9",
 						"type": "paragraph"
 					},
 					{
@@ -565,7 +632,7 @@
 								"type": "text"
 							}
 						],
-						"id": "01a299d3-8e00-75dd-8ea1-8bf201c95b0f",
+						"id": "01a299d3-8e00-75dd-8ea1-8bfb9d386048",
 						"type": "paragraph"
 					}
 				],

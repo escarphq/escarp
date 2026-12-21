@@ -45,7 +45,7 @@
 					{
 						"content": [
 							{
-								"text": "On Rhemon, people who have never met work on the same articles. Edits go live immediately and stay in the public history with the name of the account that made them. That makes working together easy, and it makes a careless or hostile word easy to publish and hard to take back. These guidelines describe how we treat each other. They apply wherever you leave text or images on Rhemon: articles, edit summaries, reasons for an address change, usernames, display names, biographies, avatars and profile pages.",
+								"text": "On Rhemon, people who have never met work on the same articles. Edits go live immediately and stay in the public history with the name of the account that made them. That makes working together easy, and it makes a careless or hostile word easy to publish and hard to take back. These guidelines describe how we treat each other. They apply wherever you leave text or images on Rhemon: articles, comments, edit summaries, reasons for an address change, usernames, display names, biographies, avatars and profile pages.",
 								"type": "text"
 							}
 						],
@@ -242,7 +242,7 @@
 					{
 						"content": [
 							{
-								"text": "Rhemon has no discussion pages yet; they are in development. Until they exist, the edit summary is the only place on Rhemon to explain an edit to other authors. It is short, public and cannot be changed later, so write it calmly.",
+								"text": "Every article can have a discussion with comments and replies. So far this works only through the programming interface; the pages for it are being built. Until they exist, the edit summary is the only place in the web application to explain an edit to other authors. It is short, public and cannot be changed later, so write it calmly.",
 								"type": "text"
 							}
 						],
@@ -995,7 +995,7 @@
 					{
 						"content": [
 							{
-								"text": "In the browser, editing articles and restoring versions are switched on together with Rhemon Studio, which is off by default. Where Studio is off, you can read the history and report unlawful content in the browser, but not correct an article yourself.",
+								"text": "In the browser, editing articles and restoring versions are switched on together with Rhemon Studio, which is off by default. Where Studio is off, you can read the history, compare versions and report unlawful content in the browser, but not correct an article yourself.",
 								"type": "text"
 							}
 						],
@@ -1093,6 +1093,24 @@
 							{
 								"content": [
 									{
+										"text": "Removal of comments.",
+										"type": "text",
+										"marks": [
+											{
+												"type": "emphasis"
+											}
+										]
+									},
+									{
+										"text": " Authorized moderators remove comments that break the rules.",
+										"type": "text"
+									}
+								],
+								"id": "01a299d3-8e20-700a-b750-442a5adaf435"
+							},
+							{
+								"content": [
+									{
 										"text": "Restriction.",
 										"type": "text",
 										"marks": [
@@ -1106,7 +1124,7 @@
 										"type": "text"
 									}
 								],
-								"id": "01a299d3-8e20-700a-b750-442a5adaf435"
+								"id": "01a299d3-8e20-700a-b750-442b1b0c90f4"
 							},
 							{
 								"content": [
@@ -1124,7 +1142,7 @@
 										"type": "text"
 									}
 								],
-								"id": "01a299d3-8e20-700a-b750-442b1b0c90f4"
+								"id": "01a299d3-8e20-700a-b750-442c6b4fad01"
 							}
 						],
 						"ordered": false,
@@ -1137,7 +1155,7 @@
 								"type": "text"
 							}
 						],
-						"id": "01a299d3-8e20-700a-b750-442c6b4fad01",
+						"id": "01a299d3-8e20-700a-b750-442d1fe846ad",
 						"type": "paragraph"
 					},
 					{
@@ -1147,7 +1165,7 @@
 								"type": "text"
 							}
 						],
-						"id": "01a299d3-8e20-700a-b750-442d1fe846ad",
+						"id": "01a299d3-8e20-700a-b750-442e7ee8f3d8",
 						"type": "paragraph"
 					},
 					{
@@ -1157,7 +1175,7 @@
 								"type": "text"
 							}
 						],
-						"id": "01a299d3-8e20-700a-b750-442e7ee8f3d8",
+						"id": "01a299d3-8e20-700a-b750-442fe01de839",
 						"type": "paragraph"
 					}
 				],

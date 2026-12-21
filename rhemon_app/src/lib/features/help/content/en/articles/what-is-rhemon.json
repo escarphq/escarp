@@ -384,7 +384,7 @@
 							{
 								"content": [
 									{
-										"text": "read published articles, earlier versions and translations,",
+										"text": "read published articles, earlier versions and translations, and compare versions,",
 										"type": "text"
 									}
 								],
@@ -402,7 +402,7 @@
 							{
 								"content": [
 									{
-										"text": "open a random article or the most recently updated ones,",
+										"text": "open a random article, or see the latest changes to all articles,",
 										"type": "text"
 									}
 								],
