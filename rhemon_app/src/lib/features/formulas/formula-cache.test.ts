@@ -1,0 +1,42 @@
+// SPDX-License-Identifier: AGPL-3.0-only
+
+import { afterEach, describe, expect, it, vi } from 'vitest';
+import { FormulaCache } from './formula-cache.ts';
+import type { FormulaResult } from './render-formula.ts';
+
+const FAILURE: FormulaResult = { problem: { code: 'tooComplex' } };
+
+function createResult(elements: number): FormulaResult {
+	const element = { tag: 'mi', attributes: {}, children: [] };
+	return {
+		formula: { display: 'block', children: Array.from({ length: elements }, () => element) }
+	};
+}
+
+describe('FormulaCache', () => {
+	afterEach(() => void vi.restoreAllMocks());
+
+	it('evicts what was not used for the longest time', () => {
+		const cache = new FormulaCache();
+		cache.store('a', 'block', createResult(40_000));
+		cache.store('b', 'block', createResult(40_000));
+		cache.find('a', 'block');
+		cache.store('c', 'block', createResult(40_000));
+
+		expect(cache.find('a', 'block')).toBeDefined();
+		expect(cache.find('b', 'block')).toBeUndefined();
+		expect(cache.find('c', 'inline')).toBeUndefined();
+	});
+
+	it('forgets results after their lifetime', () => {
+		let now = 0;
+		vi.spyOn(performance, 'now').mockImplementation(() => now);
+		const cache = new FormulaCache();
+		cache.store('a', 'block', FAILURE, 1000);
+
+		now = 999;
+		expect(cache.find('a', 'block')).toBe(FAILURE);
+		now = 1000;
+		expect(cache.find('a', 'block')).toBeUndefined();
+	});
+});

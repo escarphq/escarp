@@ -18,6 +18,9 @@ const HEADING_ID = '0198f2d0-0000-7000-8000-000000000901';
 const ARTICLE_PATH = '/articles/en/granite';
 const TRANSLATE_PATH = `/edit/translate/${ARTICLE_ID}`;
 const EDITING_LINK = /href="[^"]*\/(?:studio|edit)[/"]/;
+const FORMULA_ID = '0198f2d0-0000-7000-8000-000000000902';
+const COSTLY_FORMULA_ID = '0198f2d0-0000-7000-8000-000000000903';
+const COSTLY_FORMULA = `${'\\equilibriumRight{'.repeat(40)}x${'}'.repeat(40)}`;
 const ARTICLE = {
 	id: ARTICLE_ID,
 	slug: 'granite',
@@ -35,8 +38,10 @@ const ARTICLE = {
 		schema: 1,
 		root: ROOT_ID,
 		nodes: {
-			[ROOT_ID]: { type: 'article', children: [HEADING_ID] },
-			[HEADING_ID]: { type: 'heading', content: [{ type: 'text', text: 'Granite' }] }
+			[ROOT_ID]: { type: 'article', children: [HEADING_ID, FORMULA_ID, COSTLY_FORMULA_ID] },
+			[HEADING_ID]: { type: 'heading', content: [{ type: 'text', text: 'Granite' }] },
+			[FORMULA_ID]: { type: 'formula', tex: '\\frac{a}{b}', alt: 'a over b' },
+			[COSTLY_FORMULA_ID]: { type: 'formula', tex: COSTLY_FORMULA }
 		},
 		sources: {}
 	}
@@ -200,6 +205,8 @@ async function checkDisabledStudio(apiPort: number, value: string | undefined): 
 		const { html } = await fetchPage(app.origin, ARTICLE_PATH);
 		expectThat(`${label}: the article renders`, html.includes('Granite'));
 		expectThat(`${label}: the article offers no editing`, !EDITING_LINK.test(html));
+		expectThat(`${label}: the formula renders`, html.split('<mfrac').length === 2);
+		expectThat(`${label}: the costly formula shows its source`, html.includes(COSTLY_FORMULA));
 		await checkSharedPages(app, label);
 	} finally {
 		await stopApp(app);

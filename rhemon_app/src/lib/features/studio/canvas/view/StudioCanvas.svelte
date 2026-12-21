@@ -113,6 +113,12 @@
 	);
 
 	$effect(() => {
+		void session.formulas.examine(editor.document);
+	});
+
+	$effect(() => () => session.formulas.stop());
+
+	$effect(() => {
 		const breakpoint = editor.breakpoint;
 		if (editor.viewport.width === 0 || breakpoint === fittedBreakpoint) return;
 		fittedBreakpoint = breakpoint;
@@ -406,6 +412,7 @@
 			{editor}
 			resolveMedia={session.media.store.resolve}
 			describeMediaProblem={session.media.store.describeProblem}
+			formulas={session.formulas}
 			theme={session.view.artboardTheme}
 			language={session.language}
 			profile={session.profile?.header}

@@ -4,6 +4,7 @@ import { paraglideVitePlugin } from '@inlang/paraglide-js';
 import adapter from '@sveltejs/adapter-node';
 import { sveltekit } from '@sveltejs/kit/vite';
 import { defineConfig } from 'vite';
+import { formulaWorker } from './scripts/formula-worker-plugin.ts';
 
 if (process.env.ESCARP_API_URL !== undefined) {
 	throw new Error('ESCARP_API_URL is now called RHEMON_API_URL. Rename the variable.');
@@ -15,6 +16,7 @@ const SVELTE_EVENT_REPLAY_HASH = 'sha256-7dQwUgLau1NFCCGjfn9FsYptB6ZtWxJin6VohGI
 export default defineConfig({
 	plugins: [
 		paraglideVitePlugin({ project: './project.inlang' }),
+		formulaWorker(),
 		sveltekit({
 			compilerOptions: {
 				runes: ({ filename }) =>

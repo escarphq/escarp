@@ -1,6 +1,6 @@
 <!-- SPDX-License-Identifier: AGPL-3.0-only -->
 <script lang="ts">
-	import { renderCachedFormula } from '#lib/features/formulas/formula-cache.ts';
+	import { renderCachedFormula } from '#lib/features/formulas/cached-rendering.ts';
 	import FormulaBlock from '#lib/features/formulas/FormulaBlock.svelte';
 	import type { FormulaDisplay } from '#lib/features/formulas/math-tree.ts';
 	import { m } from '#lib/paraglide/messages.js';

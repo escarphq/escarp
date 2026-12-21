@@ -38,6 +38,7 @@ import { DraftSync } from '../drafts/draft-sync.svelte.ts';
 import type { OpenServices, StudioOpening } from '../drafts/open-document.ts';
 import { STUDIO_ROUTES, type EditorRoutes } from '../editor-routes.ts';
 import { checkDocument, type Diagnostic } from '../checks/diagnostics.ts';
+import { StudioFormulas } from '../formulas/studio-formulas.svelte.ts';
 import { CanvasUploads } from '../media/canvas-uploads.svelte.ts';
 import { findFigureSpot, insertFigure, type InsertionSpot } from '../media/figures.ts';
 import { ProfilePage } from '../profile/profile-page.svelte.ts';
@@ -174,6 +175,7 @@ export class StudioSession {
 	readonly connecting: ConnectorTool;
 	readonly commands: CommandRegistry;
 	readonly media: StudioMedia;
+	readonly formulas = new StudioFormulas();
 	readonly canvasUploads: CanvasUploads;
 	readonly listDrafts: DraftApi['list'];
 	readonly apple = isApplePlatform();
@@ -442,7 +444,7 @@ export class StudioSession {
 	}
 
 	check(document: ArticleDocument): Diagnostic[] {
-		return checkDocument(document, (id) => this.media.store.find(id));
+		return checkDocument(document, (id) => this.media.store.find(id), this.formulas.find);
 	}
 
 	openMediaLibrary(choice?: MediaChoice) {

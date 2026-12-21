@@ -117,15 +117,19 @@ const STYLE_PROPERTIES: ReadonlyMap<string, readonly [property: string, check: V
 		['width', ['width', oneOf('100%', '50%', '7.5%')]]
 	]);
 
+function isPresent(value: unknown): boolean {
+	return value !== undefined && value !== null;
+}
+
 export function checkMathAttribute(name: string, value: unknown): string | undefined {
-	return ATTRIBUTES.get(name)?.(String(value));
+	return isPresent(value) ? ATTRIBUTES.get(name)?.(String(value)) : undefined;
 }
 
 export function formatMathStyle(style: Readonly<Record<string, unknown>>): string {
 	return Object.entries(style)
 		.flatMap(([name, value]) => {
 			const entry = STYLE_PROPERTIES.get(name);
-			const checked = entry?.[1](String(value));
+			const checked = isPresent(value) ? entry?.[1](String(value)) : undefined;
 			return entry && checked !== undefined ? [`${entry[0]}: ${checked}`] : [];
 		})
 		.join('; ');

@@ -12,6 +12,7 @@ import {
 } from '#lib/testing/page-harness.ts';
 import ProfilePage from '../../../../../routes/@[username]/+page.svelte';
 import type { ArtboardTheme } from '../../session/studio-session.svelte.ts';
+import { StudioFormulas } from '../../formulas/studio-formulas.svelte.ts';
 import { CanvasEditor } from '../canvas-editor.svelte.ts';
 import Stage from './Stage.svelte';
 
@@ -80,6 +81,7 @@ async function openStudioPreview(breakpoint: Breakpoint): Promise<void> {
 		editor,
 		resolveMedia: () => undefined,
 		describeMediaProblem: () => undefined,
+		formulas: new StudioFormulas(),
 		theme: THEME,
 		language: 'en',
 		profile: PROFILE

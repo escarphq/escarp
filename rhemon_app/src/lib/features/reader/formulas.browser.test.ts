@@ -18,12 +18,13 @@ const LINE_TOLERANCE = 1;
 
 vi.mock('$app/state', () => import('#lib/testing/page-state.ts'));
 
+const HUGE_BOX = `\\boxed{${'\\rule{40em}{1em}'.repeat(40)}}`;
 const LONG_SUM = Array.from({ length: 30 }, (_, index) => `x_{${index}}^2`).join(' + ');
 
 const nodes: Record<string, DocumentNode> = {
 	article: {
 		type: 'article',
-		children: ['title', 'text', 'plain', 'long', 'wide', 'broken', 'matrix']
+		children: ['title', 'text', 'plain', 'long', 'wide', 'broken', 'matrix', 'huge', 'list']
 	},
 	title: {
 		type: 'heading',
@@ -70,6 +71,19 @@ const nodes: Record<string, DocumentNode> = {
 		caption: [
 			{ type: 'text', text: 'A sum with ' },
 			{ type: 'math', tex: 'n = 30' }
+		]
+	},
+	huge: { type: 'heading', content: [{ type: 'math', tex: HUGE_BOX }] },
+	list: {
+		type: 'text',
+		blocks: [
+			{ id: 'huge-math', type: 'paragraph', content: [{ type: 'math', tex: HUGE_BOX }] },
+			{
+				id: 'huge-list',
+				type: 'list',
+				style: 'bulleted',
+				items: [{ id: 'huge-item', content: [{ type: 'math', tex: HUGE_BOX }] }]
+			}
 		]
 	},
 	broken: { type: 'formula', tex: '\\frac{a' },
@@ -128,5 +142,15 @@ describe('formulas in an article', () => {
 		expect(findNode('matrix').getBoundingClientRect().width).toBeLessThanOrEqual(320);
 		expect(measureHeight('[data-node-id="long"]')).toBeGreaterThan(80);
 		expect(globalThis.document.documentElement.scrollWidth).toBeLessThanOrEqual(320);
+	});
+
+	it.each([320, 1280])('never widens the page at %i pixels', async (width) => {
+		await openDocument(width);
+
+		expect(findNode('list').querySelectorAll('math')).toHaveLength(2);
+		expect(globalThis.document.documentElement.scrollWidth).toBeLessThanOrEqual(width);
+		for (const math of findNode('list').querySelectorAll('math')) {
+			expect(math.getBoundingClientRect().right).toBeLessThanOrEqual(width);
+		}
 	});
 });

@@ -4,6 +4,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import type { ArticleDocument } from '#lib/features/documents/types.ts';
 import { closePage, openPage, query, signInTestAccount } from '#lib/testing/page-harness.ts';
 import type { ArtboardTheme } from '../../session/studio-session.svelte.ts';
+import { StudioFormulas } from '../../formulas/studio-formulas.svelte.ts';
 import { CanvasEditor } from '../canvas-editor.svelte.ts';
 import Stage from './Stage.svelte';
 
@@ -40,6 +41,7 @@ async function openStage(readerPreview: boolean): Promise<void> {
 		editor,
 		resolveMedia: () => undefined,
 		describeMediaProblem: () => undefined,
+		formulas: new StudioFormulas(),
 		theme: THEME,
 		language: 'en',
 		profile: undefined

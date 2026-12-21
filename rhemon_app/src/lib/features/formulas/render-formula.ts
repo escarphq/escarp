@@ -1,9 +1,8 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 
 import temml from 'temml';
-import { MAX_FORMULA_LENGTH, MAX_INLINE_FORMULA_LENGTH } from '#lib/features/documents/limits.ts';
-import { isLongerThan } from '#lib/features/documents/plain-text.ts';
 import { convertMathChildren } from './convert-math.ts';
+import { findSourceProblem } from './find-source-problem.ts';
 import { UnrenderableFormulaError, type FormulaProblem } from './formula-problem.ts';
 import type { FormulaDisplay, RenderedFormula } from './math-tree.ts';
 
@@ -18,42 +17,10 @@ const MAX_SIZE_EM = 40;
 const MAX_SIZE_PT = 480;
 const ERROR_CONTEXT_LENGTH = 15;
 
-const COMMAND = /\\(?:[a-zA-Z@]+|[^])/g;
 const UNDERLINE = /\u0332/g;
-const DEFINITIONS: ReadonlySet<string> = new Set([
-	'\\def',
-	'\\gdef',
-	'\\edef',
-	'\\xdef',
-	'\\let',
-	'\\futurelet',
-	'\\global',
-	'\\long',
-	'\\newcommand',
-	'\\renewcommand',
-	'\\providecommand',
-	'\\definecolor'
-]);
-
-const MAX_LENGTHS: Readonly<Record<FormulaDisplay, number>> = {
-	block: MAX_FORMULA_LENGTH,
-	inline: MAX_INLINE_FORMULA_LENGTH
-};
 
 function isRecord(value: unknown): value is Record<string, unknown> {
 	return typeof value === 'object' && value !== null;
-}
-
-function findSourceProblem(tex: string, display: FormulaDisplay): FormulaProblem | undefined {
-	if (tex.trim() === '') return { code: 'empty' };
-	if (isLongerThan(tex, MAX_LENGTHS[display])) return { code: 'tooLong' };
-	for (const { 0: command, index } of tex.matchAll(COMMAND)) {
-		if (DEFINITIONS.has(command)) return { code: 'definition', command, position: index };
-		if (command.length > 2 && command.includes('@')) {
-			return { code: 'unknownCommand', command, position: index };
-		}
-	}
-	return undefined;
 }
 
 function isBuiltRepeatedly(node: Record<string, unknown>): boolean {
@@ -68,21 +35,27 @@ function countPaddedCells(node: Record<string, unknown>): number {
 	if (node.type !== 'array' || !Array.isArray(node.body)) return 0;
 	const longestRow = node.body.reduce(
 		(longest: number, row) => Math.max(longest, Array.isArray(row) ? row.length : 0),
-		0
+		1
 	);
 	return node.body.length * longestRow;
 }
 
-function measureBuildCost(node: unknown): number {
-	if (Array.isArray(node)) {
-		return node.reduce((cost: number, child) => cost + measureBuildCost(child), 0);
-	}
-	if (!isRecord(node)) return 0;
-	const children = Object.entries(node).reduce(
-		(cost, [key, value]) => (key === 'loc' ? cost : cost + measureBuildCost(value)),
-		1 + countPaddedCells(node)
-	);
-	return isBuiltRepeatedly(node) ? children * REPEATED_BUILD_COST : children;
+function assertAffordable(root: unknown) {
+	let cost = 0;
+	const visit = (node: unknown, weight: number) => {
+		if (Array.isArray(node)) {
+			for (const child of node) visit(child, weight);
+			return;
+		}
+		if (!isRecord(node)) return;
+		const nodeWeight = isBuiltRepeatedly(node) ? weight * REPEATED_BUILD_COST : weight;
+		cost += nodeWeight * (1 + countPaddedCells(node));
+		if (cost > MAX_BUILD_COST) throw new UnrenderableFormulaError({ code: 'tooComplex' });
+		for (const [key, value] of Object.entries(node)) {
+			if (key !== 'loc') visit(value, nodeWeight);
+		}
+	};
+	visit(root, 1);
 }
 
 function readPosition(error: Error, tex: string): number | undefined {
@@ -125,9 +98,7 @@ function convertFormula(tex: string, display: FormulaDisplay): RenderedFormula {
 		maxExpand: MAX_EXPANSIONS,
 		maxSize: [MAX_SIZE_EM, MAX_SIZE_PT] satisfies [number, number]
 	});
-	if (measureBuildCost(temml.__parse(tex, createOptions())) > MAX_BUILD_COST) {
-		throw new UnrenderableFormulaError({ code: 'tooComplex' });
-	}
+	assertAffordable(temml.__parse(tex, createOptions()));
 	const children = convertMathChildren(temml.__renderToMathMLTree(tex, createOptions()));
 	return { display, children };
 }

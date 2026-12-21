@@ -36,6 +36,17 @@ const TAGS: ReadonlySet<string> = new Set([
 	'none'
 ]);
 
+const TOKEN_TAGS: ReadonlySet<string> = new Set(['mi', 'mn', 'mo', 'ms', 'mtext']);
+const SHARED_ATTRIBUTES: ReadonlySet<string> = new Set([
+	'class',
+	'displaystyle',
+	'mathbackground',
+	'mathcolor',
+	'mathsize',
+	'scriptlevel',
+	'style'
+]);
+
 const NOTATIONS: ReadonlySet<string> = new Set([
 	'updiagonalstrike',
 	'downdiagonalstrike',
@@ -100,6 +111,24 @@ function readAttributes(tag: string, node: Record<string, unknown>): Record<stri
 	return attributes;
 }
 
+function createElement(
+	tag: string,
+	attributes: Record<string, string>,
+	children: MathTree[]
+): MathElement {
+	const holdsElements = children.some((child) => typeof child !== 'string');
+	if (!TOKEN_TAGS.has(tag) || !holdsElements) return { tag, attributes, children };
+	return {
+		tag: 'mrow',
+		attributes: Object.fromEntries(
+			Object.entries(attributes).filter(([name]) => SHARED_ATTRIBUTES.has(name))
+		),
+		children: children.map((child) =>
+			typeof child === 'string' ? { tag, attributes: {}, children: [child] } : child
+		)
+	};
+}
+
 class MathConverter {
 	#elements = 0;
 
@@ -128,7 +157,7 @@ class MathConverter {
 			throw new UnrenderableFormulaError({ code: 'tooComplex' });
 		}
 		const attributes = readAttributes(tag, node);
-		return [{ tag, attributes, children: this.convertAll(node.children, depth + 1) }];
+		return [createElement(tag, attributes, this.convertAll(node.children, depth + 1))];
 	}
 }
 

@@ -20,6 +20,7 @@
 	align-items: baseline;
 	row-gap: 0.4em;
 	max-inline-size: 100%;
+	overflow-x: clip;
 }
 
 .formula-math[display='block'] {

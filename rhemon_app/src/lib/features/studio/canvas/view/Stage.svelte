@@ -3,8 +3,8 @@
 	import ArticleDocument from '#lib/features/reader/ArticleDocument.svelte';
 	import type { PublicProfile } from '#lib/features/profiles/api.ts';
 	import ProfileView from '#lib/features/profiles/ProfileView.svelte';
-	import { resolveCachedFormula } from '#lib/features/formulas/formula-cache.ts';
 	import type { MediaProblemResolver, MediaResolver } from '#lib/features/reader/media.ts';
+	import type { StudioFormulas } from '../../formulas/studio-formulas.svelte.ts';
 	import type { ArtboardTheme } from '../../session/studio-session.svelte.ts';
 	import type { CanvasEditor } from '../canvas-editor.svelte.ts';
 	import { measureStage, NODE_ID_ATTRIBUTE } from '../measure.ts';
@@ -13,12 +13,14 @@
 		editor: CanvasEditor;
 		resolveMedia: MediaResolver;
 		describeMediaProblem: MediaProblemResolver;
+		formulas: StudioFormulas;
 		theme: ArtboardTheme;
 		language: string | undefined;
 		profile: PublicProfile | undefined;
 	}
 
-	let { editor, resolveMedia, describeMediaProblem, theme, language, profile }: Props = $props();
+	let { editor, resolveMedia, describeMediaProblem, formulas, theme, language, profile }: Props =
+		$props();
 
 	let stage: HTMLDivElement | undefined = $state();
 
@@ -31,7 +33,9 @@
 	}
 
 	$effect(() => {
-		if (editor.document && stage) editor.measurement = measureStage(stage, editor.designScale);
+		if (editor.document && formulas.examined && stage) {
+			editor.measurement = measureStage(stage, editor.designScale);
+		}
 	});
 
 	$effect(() => {
@@ -71,7 +75,7 @@
 				{language}
 				{resolveMedia}
 				{describeMediaProblem}
-				resolveFormula={resolveCachedFormula}
+				resolveFormula={formulas.resolve}
 			/>
 		</div>
 	{:else}
@@ -80,7 +84,7 @@
 			{language}
 			{resolveMedia}
 			{describeMediaProblem}
-			resolveFormula={resolveCachedFormula}
+			resolveFormula={formulas.resolve}
 		/>
 	{/if}
 </div>

@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 
 import { describe, expect, it } from 'vitest';
+import { findSourceProblem } from './find-source-problem.ts';
 import type { MathElement, MathTree } from './math-tree.ts';
 import { renderFormula } from './render-formula.ts';
 
@@ -99,7 +100,10 @@ describe('renderFormula', () => {
 		'\\textcolor{url(https://example.org)}{x}',
 		'\\def\\a{\\a}\\a',
 		'\\newcommand{\\a}{\\a\\a}\\a',
-		'\\global\\let\\frac\\sqrt'
+		'\\global\\let\\frac\\sqrt',
+		'\\verb\\a\\\\def\\b{pwned}\\b\\b',
+		'\\verb|x|',
+		'\\verb@x@'
 	])('refuses %s', (tex) => {
 		expect(renderFormula(tex, 'block').problem).toBeDefined();
 	});
@@ -132,6 +136,78 @@ describe('renderFormula', () => {
 
 		expect(renderFormula(tex, 'block').problem).toEqual({ code: 'tooComplex' });
 		expect(performance.now() - start).toBeLessThan(MAX_RENDER_MS);
+	});
+
+	it.each([
+		['harpoons', '\\equilibriumRight{', '}', 45],
+		['bordered matrices', '\\bordermatrix{a&b\\\\c&', '}', 45],
+		['units', '\\pu{a//b//{', '}}', 20],
+		['units with commands', '\\pu{a//b//{\\hearts{1em}{', '}}}', 15],
+		['reactions', '\\ce{A <=>>[', '] B}', 45]
+	])('gives up on deeply nested %s', (_, open, close, depth) => {
+		const tex = open.repeat(depth) + 'x' + close.repeat(depth);
+
+		expect(renderFormula(tex, 'block').problem).toEqual({ code: 'tooComplex' });
+	});
+
+	it.each([
+		'\\begin{alignat}{9999999999}a\\end{alignat}',
+		'\\begin{alignat*}{9999999999}a\\end{alignat*}',
+		'\\begin{alignedat}{9999999999}a\\end{alignedat}',
+		'\\begin { alignat } { 9999999999 }a\\end{alignat}',
+		'\\begin{alignat}{9e9}a\\end{alignat}',
+		'\\begin{alignat}9a\\end{alignat}',
+		'\\begin{alignat}{99999%\n99999}a\\end{alignat}',
+		'\\begin{ali%\ngnat}{9999999999}a\\end{alignat}',
+		'\\ce{\\begin{alignat}{9999999999}a\\end{alignat}}'
+	])('refuses the column count in %j', (tex) => {
+		expect(renderFormula(tex, 'block').problem?.code).toBe('syntax');
+	});
+
+	it('accepts small column counts', () => {
+		const tex = '\\begin{alignat}{2} a &= b & c &= d \\end{alignat}';
+
+		expect(renderFormula(tex, 'block').problem).toBeUndefined();
+	});
+
+	it.each(['\\pu{a//b//c//d}', `\\pu{${'/'.repeat(30)}}`, `\\ce{\\pu{${'a//'.repeat(20)}b}}`])(
+		'refuses the slashes in %s',
+		(tex) => {
+			expect(renderFormula(tex, 'inline').problem).toEqual({ code: 'tooComplex' });
+		}
+	);
+
+	it.each([
+		'\\pu{123 kJ//mol}',
+		'\\pu{1.2e3 kg*m2/s2}',
+		`${'\\pu{5 m/s} + '.repeat(20)}\\pu{3 J//(kg*K)}`,
+		'\\pu{5 m} = a/b/c/d/e/f'
+	])('renders the units in %s', (tex) => {
+		expect(renderFormula(tex, 'block').problem).toBeUndefined();
+	});
+
+	it.each([
+		['{', '}'],
+		['{}%}\n{', '}'],
+		['{}\u0301{', '}'],
+		['\\begin{matrix}', '\\end{matrix}'],
+		['\\left(', '\\right)']
+	])('limits how deep %j is nested', (open, close) => {
+		const nest = (depth: number) => open.repeat(depth) + 'x' + close.repeat(depth);
+
+		expect(findSourceProblem(nest(20), 'block')).toBeUndefined();
+		expect(findSourceProblem(nest(51), 'block')).toEqual({ code: 'tooComplex' });
+	});
+
+	it('keeps elements out of token elements', () => {
+		const elements = listElements(renderChildren('\\mathop{\\frac12}\\stackrel{\\frac12}{=}'));
+
+		expect(elements.some(({ tag }) => tag === 'mfrac')).toBe(true);
+		for (const { tag, children } of elements) {
+			if (['mi', 'mn', 'mo', 'ms', 'mtext'].includes(tag)) {
+				expect(children.every((child) => typeof child === 'string')).toBe(true);
+			}
+		}
 	});
 
 	it.each([

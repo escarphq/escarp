@@ -22,7 +22,9 @@ import {
 	resolveImageCrop,
 	resolveImageFit
 } from '#lib/features/documents/image-crop.ts';
-import { renderCachedFormula } from '#lib/features/formulas/formula-cache.ts';
+import { renderCachedFormula } from '#lib/features/formulas/cached-rendering.ts';
+import type { FormulaDisplay } from '#lib/features/formulas/math-tree.ts';
+import type { FormulaResult } from '#lib/features/formulas/render-formula.ts';
 import {
 	BREAKPOINTS,
 	mapLayoutContainers,
@@ -76,6 +78,8 @@ export type DiagnosticCounts = Readonly<Record<DiagnosticSeverity, number>>;
 export const SEVERITY_ORDER: readonly DiagnosticSeverity[] = ['error', 'warning', 'info'];
 
 export type MediaEntryLookup = (id: AssetId) => MediaEntry | undefined;
+
+export type FormulaLookup = (tex: string, display: FormulaDisplay) => FormulaResult | undefined;
 
 interface CheckContext {
 	document: ArticleDocument;
@@ -187,9 +191,13 @@ function checkContent({ document, tree }: CheckContext): Diagnostic[] {
 	});
 }
 
-function checkFormulaBlock(nodeId: NodeId, node: DocumentNode): Diagnostic[] {
+function checkFormulaBlock(
+	nodeId: NodeId,
+	node: DocumentNode,
+	findFormula: FormulaLookup
+): Diagnostic[] {
 	if (node.type !== 'formula') return [];
-	const { problem } = renderCachedFormula(typeof node.tex === 'string' ? node.tex : '', 'block');
+	const problem = findFormula(typeof node.tex === 'string' ? node.tex : '', 'block')?.problem;
 	if (problem?.code === 'empty') {
 		return [
 			{
@@ -220,10 +228,13 @@ function checkFormulaBlock(nodeId: NodeId, node: DocumentNode): Diagnostic[] {
 	return diagnostics;
 }
 
-function checkInlineFormulas(nodeId: NodeId, node: DocumentNode): Diagnostic[] {
+function checkInlineFormulas(
+	nodeId: NodeId,
+	node: DocumentNode,
+	findFormula: FormulaLookup
+): Diagnostic[] {
 	for (const inline of listInlineContents(node).flatMap(listKnownInlines)) {
-		const problem =
-			inline.type === 'math' ? renderCachedFormula(inline.tex, 'inline').problem : undefined;
+		const problem = inline.type === 'math' ? findFormula(inline.tex, 'inline')?.problem : undefined;
 		if (!problem) continue;
 		return [
 			{
@@ -239,10 +250,13 @@ function checkInlineFormulas(nodeId: NodeId, node: DocumentNode): Diagnostic[] {
 	return [];
 }
 
-function checkFormulas({ document, tree }: CheckContext): Diagnostic[] {
+function checkFormulas({ document, tree }: CheckContext, findFormula: FormulaLookup): Diagnostic[] {
 	return tree.order.flatMap((nodeId) => {
 		const node = document.nodes[nodeId];
-		return [...checkFormulaBlock(nodeId, node), ...checkInlineFormulas(nodeId, node)];
+		return [
+			...checkFormulaBlock(nodeId, node, findFormula),
+			...checkInlineFormulas(nodeId, node, findFormula)
+		];
 	});
 }
 
@@ -467,12 +481,13 @@ function checkCrops(context: CheckContext, findMedia: MediaEntryLookup): Diagnos
 
 export function checkDocument(
 	document: ArticleDocument,
-	findMedia: MediaEntryLookup = () => undefined
+	findMedia: MediaEntryLookup = () => undefined,
+	findFormula: FormulaLookup = renderCachedFormula
 ): Diagnostic[] {
 	const context = { document, tree: buildDocumentTree(document) };
 	const diagnostics = [
 		...checkContent(context),
-		...checkFormulas(context),
+		...checkFormulas(context, findFormula),
 		...checkMedia(context, findMedia),
 		...checkCrops(context, findMedia),
 		...checkCanvasWidths(context),
