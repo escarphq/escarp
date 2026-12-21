@@ -3891,7 +3891,6 @@ paths:
           $ref: "#/components/responses/ChangeForbidden"
         "404":
           $ref: "#/components/responses/NotFound"
-components:
   /api/v1/account/media:
     get:
       operationId: listOwnMedia
@@ -3981,6 +3980,7 @@ components:
           $ref: "#/components/responses/InvalidMediaIds"
         "401":
           $ref: "#/components/responses/Unauthenticated"
+components:
   parameters:
     CaseReference:
       name: case_reference
