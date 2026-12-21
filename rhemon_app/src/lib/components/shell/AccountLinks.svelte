@@ -1,10 +1,11 @@
 <!-- SPDX-License-Identifier: AGPL-3.0-only -->
 <script lang="ts">
-	import { FilePlus, LogOut, Settings, User } from '@lucide/svelte';
+	import { FilePlus, LogOut, Settings, ShieldCheck, User } from '@lucide/svelte';
 	import { RHEMON_STUDIO_ENABLED } from '$app/env/public';
 	import { resolve } from '$app/paths';
 	import { page } from '$app/state';
 	import { getAccountSession } from '#lib/features/auth/account-session.svelte.ts';
+	import { getConsoleAccess } from '#lib/features/console/console-access.svelte.ts';
 	import DefaultAvatar from '#lib/features/profiles/DefaultAvatar.svelte';
 	import { m } from '#lib/paraglide/messages.js';
 	import AccountMenu from './AccountMenu.svelte';
@@ -16,6 +17,7 @@
 	let { layout = 'bar' }: Props = $props();
 
 	const session = getAccountSession();
+	const access = getConsoleAccess();
 
 	async function signOut() {
 		if (session.signingOut) return;
@@ -60,6 +62,16 @@
 			<Settings class="account-icon" aria-hidden="true" />
 			{m.account_settings()}
 		</a>
+		{#if access.sections.length > 0}
+			<a
+				class="account-action"
+				href={resolve('/console')}
+				aria-current={page.route.id?.startsWith('/console') ? 'page' : undefined}
+			>
+				<ShieldCheck class="account-icon" aria-hidden="true" />
+				{m.account_console()}
+			</a>
+		{/if}
 		<button
 			type="button"
 			class="account-action"

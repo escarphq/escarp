@@ -4,6 +4,8 @@
 	import { afterNavigate } from '$app/navigation';
 	import { resolve } from '$app/paths';
 	import Wordmark from '#lib/components/ui/Wordmark.svelte';
+	import { getAccountSession } from '#lib/features/auth/account-session.svelte.ts';
+	import { getConsoleAccess } from '#lib/features/console/console-access.svelte.ts';
 	import { m } from '#lib/paraglide/messages.js';
 	import AccountLinks from './AccountLinks.svelte';
 	import IconButton from './IconButton.svelte';
@@ -18,7 +20,14 @@
 
 	let { id, open = $bindable(false) }: Props = $props();
 
+	const session = getAccountSession();
+	const access = getConsoleAccess();
+
 	let dialog = $state<HTMLDialogElement>();
+
+	$effect(() => {
+		if (open && session.account) void access.ensure(session.account.id);
+	});
 
 	$effect(() => {
 		if (!dialog) return;

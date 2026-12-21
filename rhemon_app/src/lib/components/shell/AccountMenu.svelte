@@ -1,10 +1,11 @@
 <!-- SPDX-License-Identifier: AGPL-3.0-only -->
 <script lang="ts">
-	import { ChevronDown, FilePlus, LogOut, Settings, User } from '@lucide/svelte';
+	import { ChevronDown, FilePlus, LogOut, Settings, ShieldCheck, User } from '@lucide/svelte';
 	import { RHEMON_STUDIO_ENABLED } from '$app/env/public';
 	import { resolve } from '$app/paths';
 	import { Menu } from '#lib/components/ui/menu.svelte.ts';
 	import type { Account } from '#lib/features/auth/api.ts';
+	import { getConsoleAccess } from '#lib/features/console/console-access.svelte.ts';
 	import DefaultAvatar from '#lib/features/profiles/DefaultAvatar.svelte';
 	import { m } from '#lib/paraglide/messages.js';
 
@@ -18,6 +19,11 @@
 
 	const menuId = $props.id();
 	const menu = new Menu();
+	const access = getConsoleAccess();
+
+	$effect(() => {
+		if (menu.open) void access.ensure(account.id);
+	});
 
 	function signOut() {
 		menu.close({ restoreFocus: true });
@@ -74,6 +80,12 @@
 				<Settings class="item-icon" aria-hidden="true" />
 				{m.account_settings()}
 			</a>
+			{#if access.sections.length > 0}
+				<a role="menuitem" tabindex="-1" href={resolve('/console')}>
+					<ShieldCheck class="item-icon" aria-hidden="true" />
+					{m.account_console()}
+				</a>
+			{/if}
 			<button
 				role="menuitem"
 				tabindex="-1"

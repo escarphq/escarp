@@ -14,8 +14,11 @@ describe('return paths', () => {
 		'/studio/drafts/new',
 		'/studio/en:granite',
 		'/studio/translate/0198f2d0-0000-7000-8000-000000000010?language=de',
-		'/studio/drafts/new#text'
-	])('lead back to Studio for %s', (path) => {
+		'/studio/drafts/new#text',
+		'/edit/en:granite',
+		'/console/reports?status=received',
+		'/articles/en/granite/discussion'
+	])('lead back to %s', (path) => {
 		expect(readFrom(resolveSignInPath(path))).toBe(path);
 	});
 
@@ -33,7 +36,7 @@ describe('return paths', () => {
 		'/a/..//attacker.example/studio',
 		'/./\\attacker.example/studio',
 		'/studio/..//attacker.example',
-		'/articles/en/granite',
+		'/consoles',
 		'/settings/account',
 		'/api/v1/auth/session',
 		'javascript:alert(1)',
