@@ -26,6 +26,9 @@ services:
       RHEMON_SMTP_URL: ${RHEMON_SMTP_URL:?Set it in .env}
       RHEMON_MAIL_FROM: ${RHEMON_MAIL_FROM:?Set it in .env}
       RHEMON_EMAIL_VERIFICATION_HASH_KEY: ${RHEMON_EMAIL_VERIFICATION_HASH_KEY:?Set it in .env}
+      RHEMON_REPORT_EMAIL: ${RHEMON_REPORT_EMAIL:-}
+      RHEMON_REPORT_URL: ${RHEMON_REPORT_URL:-}
+      RHEMON_REPORT_ENCRYPTION_KEY: ${RHEMON_REPORT_ENCRYPTION_KEY:?Set it in .env}
 
   app:
     image: rhemon-app:${RHEMON_IMAGE_TAG:?Set it to the tag of the images to run}

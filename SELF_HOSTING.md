@@ -34,6 +34,8 @@ A deployment that others can reach needs at least the following; see
   media storage, see [Backup and restore](#backup-and-restore).
 - An SMTP server for verification emails and a secret
   `RHEMON_EMAIL_VERIFICATION_HASH_KEY`.
+- A contact for reports about unlawful content and a secret
+  `RHEMON_REPORT_ENCRYPTION_KEY`, see [Reports](#reports).
 - `RHEMON_TRUSTED_PROXIES` limited to the actual reverse proxy.
 - A single API instance. Rate limits and the queue of verification email
   requests are held in memory per instance, so several instances weaken them.
@@ -91,8 +93,9 @@ every Compose command stops before it creates or starts anything.
 | `RHEMON_OPENSEARCH_HEAP`   | `512m`         | Java heap of OpenSearch                 |
 | `RUST_LOG`                 | `info`         | Log filter of the API                   |
 
-The optional addresses of [legal pages](#legal-pages) are also read from `.env`.
-The other values in `.env.example`, starting with `DATABASE_URL`, only configure
+The optional addresses of [legal pages](#legal-pages) and the settings for
+[reports](#reports) are also read from `.env`. The other values in
+`.env.example`, starting with `DATABASE_URL`, only configure
 an API that runs without a container, as in
 [CONTRIBUTING.md](CONTRIBUTING.md#development-setup); the Compose stack ignores
 them. That `DATABASE_URL` connects as `POSTGRES_USER`. If an API started with
@@ -146,6 +149,7 @@ them, every Compose command stops before it creates or starts anything:
 | `RHEMON_SMTP_URL`                    | SMTP server, see [Email and SMTP](#email-and-smtp)       |
 | `RHEMON_MAIL_FROM`                   | Sender of emails                                         |
 | `RHEMON_EMAIL_VERIFICATION_HASH_KEY` | Secret key, see [Email and SMTP](#email-and-smtp)        |
+| `RHEMON_REPORT_ENCRYPTION_KEY`       | Secret key, see [Reports](#reports)                      |
 
 - `RHEMON_SMTP_URL` must enforce TLS, with `smtps://` or with
   `?tls=required`; a plain `smtp://` URL sends without encryption.
@@ -153,6 +157,9 @@ them, every Compose command stops before it creates or starts anything:
 - The sender's domain needs SPF, DKIM and DMARC records as required by your
   SMTP provider, otherwise verification emails are likely to be marked as spam.
 - Set `RHEMON_EMAIL_VERIFICATION_HASH_KEY` once and keep it.
+- Set `RHEMON_REPORT_EMAIL`, `RHEMON_REPORT_URL` or both. Compose cannot
+  require one of two variables, so the API refuses to start without either,
+  see [Reports](#reports).
 - Use long random values of letters and digits only for `POSTGRES_PASSWORD`
   and `RHEMON_DATABASE_PASSWORD`. The latter is inserted into the database URL
   without encoding.
@@ -279,6 +286,41 @@ shows no link to that page.
 
 Rhemon does not provide these pages. The operator of each instance is
 responsible for their content and for deciding which of them the instance needs.
+
+### Reports
+
+| Variable                       | Default |
+| ------------------------------ | ------- |
+| `RHEMON_REPORT_EMAIL`          | none    |
+| `RHEMON_REPORT_URL`            | none    |
+| `RHEMON_REPORT_ENCRYPTION_KEY` | none    |
+
+Anyone can report content that infringes their rights, violates someone's
+privacy or is otherwise unlawful. `RHEMON_REPORT_EMAIL` and `RHEMON_REPORT_URL`
+are the contact that the instance shows for such reports: an email address, a
+page of the operator, or both. The URL must be an `https` address without
+credentials or fragment. `GET /api/v1/reports/contact` returns the contact.
+
+Reports sent through Rhemon itself (`POST /api/v1/reports`) are kept in a case
+register in the database. The reported address, the description, the contact
+address of the reporter and the notes made while handling a case form its case
+file, which is encrypted with AES-256-GCM under `RHEMON_REPORT_ENCRYPTION_KEY`:
+64 hexadecimal characters (32 bytes), for example from `openssl rand -hex 32`.
+Without the key, the API accepts no reports itself, `form` is `false` in the
+contact response, and it logs a warning. Holders of
+the permission `reports.manage` handle cases and can delete the case file of a
+case; its reference, category, status and processing steps remain and contain
+no personal data.
+
+Unless `RHEMON_PUBLIC_APP_URL` is an `http` address on `localhost` or a
+loopback, private or link-local IP address, the API does not start without a
+contact and a key, and accepts only an `https` contact URL. Empty values count
+as unset.
+
+Set the key once and keep it. Every case file stored so far can only be read
+with it; if it is lost, they cannot be recovered. Keep a copy of the key outside
+the server, apart from the database backups. Changing the key is not supported
+yet.
 
 ### Studio
 
@@ -771,9 +813,10 @@ is no HTTP endpoint for creating the first administrator.
 
 Existing administrators do not receive permissions that an upgrade introduces
 until the command runs again. Media support added the permission
-`media.remove`, which removes an image so that it is no longer delivered.
-Installations set up before it need to run the command once more for an
-existing administrator:
+`media.remove`, which removes an image so that it is no longer delivered, and
+reports added `reports.manage`, which handles reports. Installations set up
+before one of them need to run the command once more for an existing
+administrator:
 
 ```sh
 docker compose exec api rhemon_api grant-administrator <username>
@@ -806,8 +849,10 @@ from PostgreSQL, see
 
 Keep the dump and the media copy together and always restore both from the same
 backup. Back up your `.env` and override files separately; they contain
-credentials and `RHEMON_EMAIL_VERIFICATION_HASH_KEY`, which should not be
-stored with the database backup.
+credentials, `RHEMON_EMAIL_VERIFICATION_HASH_KEY` and
+`RHEMON_REPORT_ENCRYPTION_KEY`, which should not be stored with the database
+backup. Without the report key, the case files in a restored database cannot
+be read.
 
 With the Compose stack and local media storage, these commands write
 `rhemon.dump` and `rhemon-media.tar.gz` to the current directory. PostgreSQL
@@ -901,6 +946,16 @@ the new version did not start. To return to the old version:
 4. Restore the database and the media storage as described in
    [Backup and restore](#backup-and-restore). With S3 storage, restore the
    bucket from the same backup.
+
+### Reports upgrade
+
+From this version on, the API outside local development does not start without
+a report contact and `RHEMON_REPORT_ENCRYPTION_KEY`, and Compose with
+`compose.production.yaml` stops every command without the key. Before step 1,
+add `RHEMON_REPORT_EMAIL`, `RHEMON_REPORT_URL` or both and the key to `.env`,
+see [Reports](#reports). After step 4, run `grant-administrator` once more so
+that the administrator receives `reports.manage`, see
+[New permissions after an upgrade](#new-permissions-after-an-upgrade).
 
 ### Database role upgrade
 
@@ -1000,8 +1055,9 @@ Compose stack does not forward them.
 ## Security notes
 
 - Keep `.env` files, `RHEMON_SMTP_URL`, database credentials,
-  `RHEMON_MEDIA_S3_SECRET_ACCESS_KEY`, `RHEMON_OPENSEARCH_PASSWORD` and
-  `RHEMON_EMAIL_VERIFICATION_HASH_KEY` out of version control and logs.
+  `RHEMON_MEDIA_S3_SECRET_ACCESS_KEY`, `RHEMON_OPENSEARCH_PASSWORD`,
+  `RHEMON_EMAIL_VERIFICATION_HASH_KEY` and `RHEMON_REPORT_ENCRYPTION_KEY` out of
+  version control and logs.
 - Keep `RHEMON_SESSION_COOKIE_SECURE` at its default whenever Rhemon is served
   over HTTPS.
 - List only your own reverse proxies in `RHEMON_TRUSTED_PROXIES`; otherwise
