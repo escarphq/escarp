@@ -148,7 +148,8 @@ export function loadDiscussionPage(
 	return loadResource(
 		fetch,
 		`/api/v1/articles/${encodeURIComponent(article)}/discussion?${pageQuery(DISCUSSION_PAGE_SIZE, cursor)}`,
-		readDiscussionPage
+		readDiscussionPage,
+		'no-cache'
 	);
 }
 

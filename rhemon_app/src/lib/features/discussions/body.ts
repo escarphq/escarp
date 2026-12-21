@@ -9,7 +9,7 @@ export const MAX_COMMENT_RUNS = 500;
 export const COUNTER_THRESHOLD = 4500;
 
 const WEB_PROTOCOLS: ReadonlySet<string> = new Set(['http:', 'https:']);
-const MAX_HREF_LENGTH = 2048;
+const MAX_HREF_LENGTH = 2000;
 const FORBIDDEN_HREF_CHARACTERS = /[\p{Cc}\p{White_Space}]/u;
 
 export type CommentMark = { type: 'emphasis' | 'strong' | 'code' } | { type: 'link'; href: string };
@@ -38,7 +38,14 @@ export type BodyProblem =
 export function isWebLink(href: string): boolean {
 	if (href.length > MAX_HREF_LENGTH || FORBIDDEN_HREF_CHARACTERS.test(href)) return false;
 	const url = URL.parse(href);
-	return url !== null && WEB_PROTOCOLS.has(url.protocol) && url.hostname !== '';
+	return (
+		url !== null &&
+		WEB_PROTOCOLS.has(url.protocol) &&
+		url.hostname !== '' &&
+		url.username === '' &&
+		url.password === '' &&
+		url.href.length <= MAX_HREF_LENGTH
+	);
 }
 
 export function readCommentBody(value: unknown): ReadBody | null {

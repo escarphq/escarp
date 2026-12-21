@@ -459,6 +459,29 @@ describe('own comments', () => {
 		expect(writes(calls)[1].body).toMatchObject({ version: 3 });
 	});
 
+	it('keeps its own version when the current version cannot be loaded', async () => {
+		const { calls } = await open(WIDE, {
+			[`PATCH /api/v1/comments/${OWN_ID}`]: () =>
+				Response.json(
+					{ error: { code: 'comment_conflict', details: { current_version: 3 } } },
+					{ status: 409 }
+				),
+			[`GET /api/v1/comments/${OWN_ID}`]: () => new Response(null, { status: 503 })
+		});
+
+		await vi.waitFor(() => findButton('Edit'));
+		findButton('Edit').click();
+		await waitForEditor();
+		await userEvent.click(query('.ProseMirror'));
+		await userEvent.keyboard('{Control>}{End}{/Control} mine');
+		findButton('Save changes').click();
+		await vi.waitFor(() => expect(document.querySelector('[role="alert"]')).not.toBeNull());
+		findButton('Save changes').click();
+
+		await vi.waitFor(() => expect(writes(calls)).toHaveLength(2));
+		expect(writes(calls)[1].body).toMatchObject({ version: 1 });
+	});
+
 	it('deletes only after confirmation and leaves a neutral note', async () => {
 		const { calls } = await open(WIDE, {
 			[`DELETE /api/v1/comments/${OWN_ID}`]: () => new Response(null, { status: 204 })
@@ -527,6 +550,30 @@ describe('moderation', () => {
 		findButton('Restore').click();
 		await vi.waitFor(() => expect(document.body.textContent).toContain('Text a1'));
 		expect(writes(calls)[1].method).toBe('DELETE');
+	});
+
+	it('hides the removed text as soon as the moderator signs out', async () => {
+		const removed = comment(ROOT_ID, { deleted: 'moderator', body: null, author: null });
+		await open(
+			WIDE,
+			{
+				'POST /api/v1/auth/logout': () => new Response(null, { status: 204 }),
+				[`GET /api/v1/comments/${ROOT_ID}/moderation`]: () =>
+					Response.json({
+						body: [{ type: 'paragraph', content: [{ type: 'text', text: 'Secret' }] }]
+					})
+			},
+			{ permissions: ['discussions.moderate'], threads: [thread(removed)] }
+		);
+
+		await vi.waitFor(() => findButton('Show removed text'));
+		findButton('Show removed text').click();
+		await vi.waitFor(() => expect(document.body.textContent).toContain('Secret'));
+		await userEvent.click(query('.account-menu button'));
+		await vi.waitFor(() => findButton('Sign out'));
+		findButton('Sign out').click();
+
+		await vi.waitFor(() => expect(document.body.textContent).not.toContain('Secret'));
 	});
 
 	it('sends erase only after choosing it', async () => {

@@ -118,8 +118,6 @@
 				current = reloaded.value;
 				version = reloaded.value.version;
 				discussion.replace(reloaded.value);
-			} else if (problem.currentVersion !== null) {
-				version = problem.currentVersion;
 			}
 		} else if (problem.kind === 'parent-deleted' && parentId) {
 			const parent = await loadComment(parentId);

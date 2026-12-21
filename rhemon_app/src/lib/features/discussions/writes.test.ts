@@ -140,7 +140,7 @@ describe('editComment and deleteComment', () => {
 		expect(JSON.parse(init.body as string)).toEqual({ body: WIRE_BODY, version: 1 });
 	});
 
-	it('reports a version conflict with the current version', async () => {
+	it('reports a version conflict', async () => {
 		stubApi(() =>
 			Response.json(
 				{ error: { code: 'comment_conflict', details: { current_version: 3 } } },
@@ -150,7 +150,7 @@ describe('editComment and deleteComment', () => {
 
 		const result = await editComment({ id: COMMENT_ID, version: 1, body: BODY });
 
-		expect(result).toMatchObject({ ok: false, failure: { kind: 'conflict', currentVersion: 3 } });
+		expect(result).toMatchObject({ ok: false, failure: { kind: 'conflict' } });
 	});
 
 	it('deletes without a body', async () => {

@@ -19,14 +19,9 @@ export type CommentFailure =
 	| { kind: 'session-ended'; message: string }
 	| { kind: 'parent-deleted'; message: string }
 	| { kind: 'missing'; message: string }
-	| { kind: 'conflict'; message: string; currentVersion: number | null };
+	| { kind: 'conflict'; message: string };
 
 export type CommentOutcome<T> = { ok: true; value: T } | { ok: false; failure: CommentFailure };
-
-function readCurrentVersion(details: Readonly<Record<string, unknown>> | undefined): number | null {
-	const version = details?.current_version;
-	return typeof version === 'number' && Number.isInteger(version) && version >= 0 ? version : null;
-}
 
 function describeRestriction(details: Readonly<Record<string, unknown>> | undefined): string {
 	const reason = typeof details?.reason === 'string' ? details.reason.trim() : '';
@@ -47,11 +42,7 @@ export function describeCommentFailure(failure: ApiFailure): CommentFailure {
 			case 'unauthenticated':
 				return { kind: 'session-ended', message: m.settings_session_ended() };
 			case 'comment_conflict':
-				return {
-					kind: 'conflict',
-					message: m.discussion_error_conflict(),
-					currentVersion: readCurrentVersion(failure.details)
-				};
+				return { kind: 'conflict', message: m.discussion_error_conflict() };
 			case 'parent_deleted':
 				return { kind: 'parent-deleted', message: m.discussion_error_parent_deleted() };
 			case 'comment_deleted':

@@ -49,6 +49,7 @@
 	const canModerate = $derived(
 		signedIn && access.status === 'ready' && access.can(MODERATE_PERMISSION)
 	);
+	const shownRemovedBody = $derived(canModerate ? removedBody : null);
 	const isLive = $derived(comment.deleted === null);
 	const reportPath = $derived(
 		resolveReportPath(
@@ -56,6 +57,15 @@
 			{ type: 'comment', id: comment.id }
 		)
 	);
+
+	$effect(() => {
+		if (!canModerate) hideRemovedBody();
+	});
+
+	function hideRemovedBody() {
+		removedBody = null;
+		removedBodyFailure = null;
+	}
 
 	async function focusComment() {
 		await tick();
@@ -100,13 +110,13 @@
 
 	async function toggleRemovedBody() {
 		if (removedBody || removedBodyFailure) {
-			removedBody = null;
-			removedBodyFailure = null;
+			hideRemovedBody();
 			return;
 		}
 		loadingRemovedBody = true;
 		const result = await loadRemovedBody(comment.id);
 		loadingRemovedBody = false;
+		if (!canModerate) return;
 		if (!result.ok) removedBodyFailure = describeCommentFailure(result.failure).message;
 		else if (result.value.length === 0) removedBodyFailure = m.discussion_error_erased();
 		else removedBody = result.value;
@@ -161,10 +171,10 @@
 		<p class="placeholder">{m.discussion_removed()}</p>
 	{/if}
 
-	{#if removedBody}
+	{#if shownRemovedBody}
 		<section class="removed-text" aria-label={m.discussion_removed_text_label()}>
 			<p class="muted">{m.discussion_removed_text_note()}</p>
-			<CommentBody blocks={removedBody} />
+			<CommentBody blocks={shownRemovedBody} />
 		</section>
 	{/if}
 	{#if removedBodyFailure}

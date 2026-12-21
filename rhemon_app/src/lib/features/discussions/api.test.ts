@@ -188,7 +188,7 @@ describe('loaders', () => {
 		});
 		const [path, init] = fetch.mock.calls[0];
 		expect(path).toBe('/api/v1/articles/en%3Agranite/discussion?limit=25&cursor=abc');
-		expect(init).toMatchObject({ method: 'GET', credentials: 'omit' });
+		expect(init).toMatchObject({ method: 'GET', credentials: 'omit', cache: 'no-cache' });
 	});
 
 	it('maps a missing article to not found and other failures to unavailable', async () => {

@@ -123,7 +123,10 @@ describe('isWebLink', () => {
 		'https://exa mple.org',
 		'https://',
 		'ftp://example.org',
-		`https://example.org/${'a'.repeat(2100)}`
+		'https://user@example.org',
+		'https://user:secret@example.org',
+		`https://example.org/${'a'.repeat(1981)}`,
+		`https://example.org/${'ä'.repeat(400)}`
 	])('rejects %j', (href) => {
 		expect(isWebLink(href)).toBe(false);
 	});

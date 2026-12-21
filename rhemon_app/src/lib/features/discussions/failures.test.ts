@@ -25,13 +25,9 @@ describe('describeCommentFailure', () => {
 		});
 	});
 
-	it('carries the current version of an edit conflict', () => {
-		expect(
-			describeCommentFailure(failure(409, 'comment_conflict', { details: { current_version: 4 } }))
-		).toMatchObject({ kind: 'conflict', currentVersion: 4 });
+	it('recognizes an edit conflict', () => {
 		expect(describeCommentFailure(failure(409, 'comment_conflict'))).toMatchObject({
-			kind: 'conflict',
-			currentVersion: null
+			kind: 'conflict'
 		});
 	});
 
