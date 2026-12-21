@@ -50,6 +50,11 @@
 	let submitting = $state(false);
 	let caseReference = $state<string | null>(null);
 	let confirmationHeading = $state<HTMLElement>();
+	let targetRejected = $state(false);
+
+	const sentTarget = $derived(
+		targetRejected || targetUrl.trim() !== address.trim() ? null : target
+	);
 
 	onMount(() => {
 		interactive = true;
@@ -82,7 +87,7 @@
 			targetUrl: targetUrl.trim(),
 			description: description.trim(),
 			contactEmail: contactEmail.trim(),
-			...(target ? { target } : {})
+			...(sentTarget ? { target: sentTarget } : {})
 		});
 		submitting = false;
 
@@ -95,6 +100,9 @@
 		const failure = describeReportFailure(result.failure);
 		if (failure.kind === 'unavailable') {
 			onunavailable();
+		} else if (failure.kind === 'target') {
+			targetRejected = true;
+			formError = m.report_target_rejected();
 		} else if (failure.kind === 'field') {
 			errors = { [failure.field]: m.report_field_rejected() };
 			await focusFirstInvalid();
@@ -116,8 +124,10 @@
 			<FormAlert title={m.report_failed_title()} message={formError} />
 		{/if}
 
-		{#if target?.type === 'comment'}
-			<p class="target">{m.report_target_comment()}</p>
+		{#if sentTarget}
+			<p class="target">
+				{sentTarget.type === 'comment' ? m.report_target_comment() : m.report_target_linked()}
+			</p>
 		{/if}
 
 		<fieldset aria-describedby={errors.category ? categoryErrorId : undefined}>

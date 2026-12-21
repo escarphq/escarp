@@ -3,6 +3,7 @@
 	import { resolve } from '$app/paths';
 	import { m } from '#lib/paraglide/messages.js';
 	import { getConsoleAccess } from '../console-access.svelte.ts';
+	import { findIdentity } from '../identities/api.ts';
 	import { createWizardAddress } from '../redactions/list-address.ts';
 	import { findCaseArticleId, findInstanceProfileUsername } from './links.ts';
 	import type { ReportCase, ReportCaseFile } from './types.ts';
@@ -19,17 +20,33 @@
 	const headingId = $props.id();
 
 	const articleId = $derived(findCaseArticleId(reportCase));
-	const username = $derived(
-		reportCase.target?.type === 'account' && caseFile !== null
-			? findInstanceProfileUsername(caseFile.targetUrl, instanceOrigin)
+	const accountId = $derived(
+		reportCase.target?.type === 'account' && access.can('accounts.restrict')
+			? reportCase.target.id
 			: null
 	);
+	const reportedUsername = $derived(
+		caseFile === null ? null : findInstanceProfileUsername(caseFile.targetUrl, instanceOrigin)
+	);
+	let username = $state<string | null>(null);
 	const showRedaction = $derived(articleId !== null && access.can('content.redact'));
 	const showProtection = $derived(articleId !== null && access.can('articles.protect'));
-	const showAccount = $derived(username !== null && access.can('accounts.restrict'));
+
+	$effect(() => {
+		username = null;
+		if (accountId === null || reportedUsername === null) return;
+		const expectedId = accountId;
+		let current = true;
+		void findIdentity(reportedUsername).then((found) => {
+			if (current && found.ok && found.value?.id === expectedId) username = found.value.username;
+		});
+		return () => {
+			current = false;
+		};
+	});
 </script>
 
-{#if showRedaction || showProtection || showAccount}
+{#if showRedaction || showProtection || username !== null}
 	<section aria-labelledby={headingId}>
 		<h3 id={headingId}>{m.console_reports_section_links()}</h3>
 		<p class="hint">{m.console_reports_links_hint()}</p>
@@ -48,7 +65,7 @@
 					</a>
 				</li>
 			{/if}
-			{#if showAccount && username !== null}
+			{#if username !== null}
 				<li>
 					<a href={resolve('/console/accounts/[username]', { username })}>
 						{m.console_reports_link_account({ username })}

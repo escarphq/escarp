@@ -36,7 +36,7 @@
 		<Notice tone="danger" title={m.console_redaction_case_check_open_title()}>
 			{m.console_redaction_case_check_open_text()}
 		</Notice>
-	{:else}
+	{:else if pendingEntries === 0}
 		<Notice tone="success" title={m.console_redaction_case_check_clear_title()}>
 			{m.console_redaction_case_check_clear_text()}
 		</Notice>

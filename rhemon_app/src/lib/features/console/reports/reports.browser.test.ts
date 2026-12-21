@@ -12,6 +12,17 @@ vi.mock('$app/state', () => import('#lib/testing/page-state.ts'));
 const SECOND_REFERENCE = '2026-000043';
 const ADA_ID = '0198f2d0-0000-7000-8000-000000000030';
 
+function createIdentityBody(id: string, username: string) {
+	return {
+		id,
+		username,
+		display_name: username,
+		kind: 'user',
+		verified: true,
+		restricted: false
+	};
+}
+
 afterEach(closePage);
 
 function expectNoHorizontalOverflow(width: number) {
@@ -409,9 +420,10 @@ describe('a report case', () => {
 		);
 	});
 
-	it('links an account case when the profile address names the username', async () => {
+	it('links an account case when the profile address names the reported account', async () => {
 		createReportApiStub({
 			permissions: ['reports.manage', 'accounts.restrict', 'content.redact'],
+			handlers: [createIdentityBody(ADA_ID, 'mallory')],
 			caseOverrides: { target: { type: 'account', id: ADA_ID } },
 			caseFile: {
 				target_url: 'https://rhemon.example/@mallory',
@@ -426,6 +438,25 @@ describe('a report case', () => {
 		expect(page.getByRole('link', { name: 'Remove content permanently' }).elements()).toHaveLength(
 			0
 		);
+	});
+
+	it('offers no account link when the address names somebody else', async () => {
+		const api = createReportApiStub({
+			permissions: ['reports.manage', 'accounts.restrict'],
+			handlers: [createIdentityBody(ARTICLE_ID, 'victim')],
+			caseOverrides: { target: { type: 'account', id: ADA_ID } },
+			caseFile: {
+				target_url: 'https://rhemon.example/@victim',
+				description: 'x',
+				contact_email: 'reporter@example.org'
+			}
+		});
+		await openPage(1280, ReportsFixture, { reference: REFERENCE });
+		await vi.waitFor(() =>
+			expect(api.requests.some(({ path }) => path.includes('query=victim'))).toBe(true)
+		);
+		await expect.element(page.getByRole('heading', { name: 'Overview' })).toBeVisible();
+		expect(page.getByRole('link', { name: /Open the account/ }).elements()).toHaveLength(0);
 	});
 
 	it('offers no links without a matching target or a known username', async () => {

@@ -1630,6 +1630,8 @@
 	"report_sent_title": "Your report was sent.",
 	"report_submit": "Send report",
 	"report_target_comment": "You are reporting a comment from the address below.",
+	"report_target_linked": "This report also names the item it was opened from. Change the address below if you mean something else.",
+	"report_target_rejected": "The item you wanted to report can no longer be found. Check the address below. If you send the report again, it will only name that address.",
 	"report_title": "Report content",
 	"restriction_failure": "Your account is restricted and cannot make this change.",
 	"restriction_failure_until": "Your account is restricted until {date} and cannot make this change.",

@@ -1630,6 +1630,8 @@
 	"report_sent_title": "Deine Meldung wurde gesendet.",
 	"report_submit": "Meldung senden",
 	"report_target_comment": "Du meldest einen Kommentar von der Adresse unten.",
+	"report_target_linked": "Diese Meldung nennt auch den Inhalt, von dem aus sie geöffnet wurde. Ändere die Adresse unten, wenn du etwas anderes meinst.",
+	"report_target_rejected": "Der Inhalt, den du melden wolltest, wurde nicht mehr gefunden. Prüfe die Adresse unten. Wenn du die Meldung noch einmal sendest, nennt sie nur diese Adresse.",
 	"report_title": "Inhalte melden",
 	"restriction_failure": "Dein Konto ist eingeschränkt und kann das nicht ändern.",
 	"restriction_failure_until": "Dein Konto ist bis zum {date} eingeschränkt und kann das nicht ändern.",

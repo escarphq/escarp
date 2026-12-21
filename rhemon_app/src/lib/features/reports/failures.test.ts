@@ -19,6 +19,12 @@ describe('describeReportFailure', () => {
 		}
 	);
 
+	it('recognizes a rejected target', () => {
+		expect(describeReportFailure(fail(400, 'invalid_report', { field: 'target' }))).toEqual({
+			kind: 'target'
+		});
+	});
+
 	it('treats an unknown field as a general failure', () => {
 		expect(describeReportFailure(fail(400, 'invalid_report', { field: 'other' }))).toMatchObject({
 			kind: 'general'

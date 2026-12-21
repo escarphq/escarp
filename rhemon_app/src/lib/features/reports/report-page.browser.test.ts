@@ -150,6 +150,34 @@ describe('report form', () => {
 		expect(JSON.parse(send.mock.calls[0][1]?.body as string)).toMatchObject({ target });
 	});
 
+	it('drops the preselected target when the address changes', async () => {
+		await openReport(WITH_FORM, `${ADDRESS}-other`, { type: 'account', id: COMMENT_ID });
+		const send = stubReportApi(201, { case_reference: CASE_REFERENCE });
+
+		expect(query('main form').textContent).toContain('also names the item');
+		await fillForm();
+		expect(query('main form').textContent).not.toContain('also names the item');
+		await submitButton().click();
+
+		await vi.waitFor(() => expect(send).toHaveBeenCalled());
+		expect(JSON.parse(send.mock.calls[0][1]?.body as string)).not.toHaveProperty('target');
+	});
+
+	it('sends the report without a target the server rejected', async () => {
+		await openReport(WITH_FORM, ADDRESS, { type: 'comment', id: COMMENT_ID });
+		const send = stubReportApi(400, {
+			error: { code: 'invalid_report', details: { field: 'target' } }
+		});
+
+		await fillForm();
+		await submitButton().click();
+		await vi.waitFor(() => expect(query('main form').textContent).toContain('no longer be found'));
+		await submitButton().click();
+
+		await vi.waitFor(() => expect(send).toHaveBeenCalledTimes(2));
+		expect(JSON.parse(send.mock.calls[1][1]?.body as string)).not.toHaveProperty('target');
+	});
+
 	it('sends no target and no hint without a preselection', async () => {
 		await openReport(WITH_FORM);
 		const send = stubReportApi(201, { case_reference: CASE_REFERENCE });
