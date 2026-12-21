@@ -71,7 +71,7 @@ async function openUnboundedArticle(width: number, overhanging: Frame): Promise<
 	const article = createArticle(createDocument(overhanging));
 	await openPage(width, ArticlePage, {
 		params: { slug: article.slug },
-		data: { article, versions: null, media: {} }
+		data: { article, versions: null, media: {}, formulas: new Map() }
 	});
 	query('.article-document .document-layout').style.overflow = 'visible';
 	query('.article-document .canvas').style.clipPath = 'none';

@@ -45,6 +45,7 @@
 		"prosemirror-view": "^1.44.4",
 		"svelte": "^5.61.1",
 		"svelte-check": "^4.7.8",
+		"temml": "^0.14.1",
 		"typescript": "^6.0.3",
 		"typescript-eslint": "^8.72.2",
 		"vite": "^8.4.4",

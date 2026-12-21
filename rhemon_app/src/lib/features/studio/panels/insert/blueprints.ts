@@ -10,6 +10,7 @@ export const NEW_SECTION_TITLE = 'New section';
 
 const HEADING_HEIGHT = 48;
 const TEXT_HEIGHT = 32;
+const FORMULA_HEIGHT = 64;
 
 export function createSectionInsertion(createId: CreateId): Insertion {
 	const sectionId = createId();
@@ -47,4 +48,14 @@ export function createListInsertion(createId: CreateId): Insertion {
 		items: [{ id: createId(), content: [] }]
 	};
 	return createTextBlockInsertion(m.studio_history_insert_list(), createId(), block);
+}
+
+export function createFormulaInsertion(createId: CreateId): Insertion {
+	const nodeId = createId();
+	return {
+		label: m.studio_history_insert_formula(),
+		nodeId,
+		nodes: { [nodeId]: { type: 'formula', tex: '' } },
+		placed: [{ id: nodeId, measure: ({ width }) => ({ width, height: FORMULA_HEIGHT }) }]
+	};
 }

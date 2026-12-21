@@ -5,6 +5,11 @@ import { describe, expect, it, vi } from 'vitest';
 import fieldNotes from '#lib/fixtures/documents/field-notes-profile.json';
 import granite from '#lib/fixtures/documents/granite.json';
 
+import type { ArticleDocument as Document } from '#lib/features/documents/types.ts';
+import {
+	createFormulaResolver,
+	renderDocumentFormulas
+} from '#lib/features/formulas/document-formulas.ts';
 import { overwriteGetLocale } from '#lib/paraglide/runtime.js';
 import ArticleDocument from './ArticleDocument.svelte';
 
@@ -41,5 +46,32 @@ describe('ArticleDocument', () => {
 		expect(profileBody).toMatch(/<h1[^>]*>.*Field notes from the Alps/);
 		expect(/class="document-layout[^"]* free-wide designed/.test(profileBody)).toBe(!readerView);
 		expect(profileBody).toBe(articleBody);
+	});
+
+	it('delivers finished formulas without scripts and names headings in plain text', async () => {
+		const document: Document = {
+			schema: 1,
+			root: 'article',
+			nodes: {
+				article: { type: 'article', children: ['title', 'section', 'formula'] },
+				title: { type: 'heading', content: [{ type: 'text', text: 'Roots' }] },
+				section: { type: 'section', children: ['heading'] },
+				heading: { type: 'heading', content: [{ type: 'math', tex: 'x^2', alt: 'x squared' }] },
+				formula: { type: 'formula', tex: '\\sqrt{x}', alt: 'root "of" x' }
+			},
+			sources: {}
+		};
+		const resolveFormula = createFormulaResolver(await renderDocumentFormulas(document));
+		const renderBody = (resolver?: typeof resolveFormula) =>
+			render(ArticleDocument, {
+				props: { document, resolveMedia: () => undefined, resolveFormula: resolver }
+			}).body.replace(/<!--.*?-->/g, '');
+
+		const body = renderBody(resolveFormula);
+
+		expect(body).toMatch(/<math[^>]* display="block" aria-label="root &quot;of&quot; x"/);
+		expect(body).toMatch(/<msqrt><mrow><mi>x<\/mi>/);
+		expect(body).toMatch(/<a href="#heading"[^>]*>\s*x squared\s*<\/a>/);
+		expect(renderBody()).toContain('<code>\\sqrt{x}</code>');
 	});
 });

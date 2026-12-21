@@ -5,7 +5,14 @@ import { baseKeymap, chainCommands, toggleMark } from 'prosemirror-commands';
 import { history, redo, undo } from 'prosemirror-history';
 import { keymap } from 'prosemirror-keymap';
 import type { Node as EditorNode, Schema } from 'prosemirror-model';
-import { EditorState, Plugin, Selection, TextSelection, type Command } from 'prosemirror-state';
+import {
+	EditorState,
+	NodeSelection,
+	Plugin,
+	Selection,
+	TextSelection,
+	type Command
+} from 'prosemirror-state';
 import { EditorView } from 'prosemirror-view';
 import type { FactEntry, Inline, TextBlock } from '#lib/features/documents/types.ts';
 import {
@@ -27,6 +34,14 @@ import {
 	type CitationLabeler,
 	type IdGenerator
 } from './convert.ts';
+import {
+	applyMathDraft,
+	collapseSelection,
+	findSelectedMath,
+	readMathDraft,
+	type MathDraft
+} from '../formulas/math-draft.ts';
+import { MathNodeView } from '../formulas/math-node-view.ts';
 import { createClipboardSerializer } from './clipboard.ts';
 import { parseSingleLineText, sanitizePastedSlice, type PasteMode } from './paste.ts';
 import type { DocumentLimitProblem } from '../core/document-limits.ts';
@@ -83,15 +98,18 @@ export class TextEditor {
 	readonly view: EditorView;
 	state = $state.raw<EditorState>() as EditorState;
 	linkDraft = $state<string | undefined>();
+	mathDraft = $state.raw<MathDraft | undefined>();
 	readonly #initial: EditorNode;
 	readonly #target: TextEditTarget;
 	readonly #createId: IdGenerator;
+	readonly #onChange: () => void;
 
 	constructor(options: TextEditorOptions) {
 		const { mount, target, labelCitation } = options;
 		this.kind = target.kind;
 		this.#target = target;
 		this.#createId = options.createId;
+		this.#onChange = options.onChange;
 		this.schema = target.kind === 'text' ? textSchema : headingSchema;
 		this.#initial =
 			target.kind === 'text'
@@ -103,6 +121,15 @@ export class TextEditor {
 		};
 		const requestLink: Command = () => {
 			this.requestLink();
+			return true;
+		};
+		const requestMath: Command = () => {
+			this.requestMath();
+			return true;
+		};
+		const editSelectedMath: Command = (state) => {
+			if (!findSelectedMath(state)) return false;
+			this.requestMath();
 			return true;
 		};
 		const structureKeys: Record<string, Command> =
@@ -132,6 +159,7 @@ export class TextEditor {
 					}
 				}),
 				history(),
+				keymap({ Enter: editSelectedMath, 'Alt-=': requestMath }),
 				keymap({
 					'Mod-z': undo,
 					'Mod-Shift-z': redo,
@@ -149,6 +177,20 @@ export class TextEditor {
 			{ mount },
 			{
 				state: this.state,
+				nodeViews: { math: (node) => new MathNodeView(node) },
+				handleClickOn: (view, _position, node, nodePosition, _event, direct) => {
+					if (!direct || node.type.name !== 'math') return false;
+					const selection = NodeSelection.create(view.state.doc, nodePosition);
+					view.dispatch(view.state.tr.setSelection(selection));
+					this.requestMath();
+					return true;
+				},
+				handleDOMEvents: {
+					mousedown: () => {
+						if (this.mathDraft) this.applyMath();
+						return false;
+					}
+				},
 				clipboardSerializer: createClipboardSerializer(this.schema, options.documentIdentities),
 				transformPasted: (slice, view) =>
 					sanitizePastedSlice(slice, {
@@ -194,6 +236,44 @@ export class TextEditor {
 		this.view.focus();
 	}
 
+	get editsExistingMath(): boolean {
+		return findSelectedMath(this.state) !== undefined;
+	}
+
+	requestMath() {
+		this.linkDraft = undefined;
+		const draft = readMathDraft(this.state);
+		if (!draft) this.view.dispatch(collapseSelection(this.state));
+		this.mathDraft = draft ?? { tex: '', alt: '' };
+	}
+
+	changeMath(draft: MathDraft) {
+		this.mathDraft = draft;
+		this.#onChange();
+	}
+
+	applyMath() {
+		const transaction = this.mathDraft && applyMathDraft(this.state, this.mathDraft);
+		if (transaction) {
+			const { doc } = this.state;
+			this.view.dispatch(transaction);
+			if (this.state.doc === doc) return;
+		}
+		this.mathDraft = undefined;
+		this.view.focus();
+	}
+
+	closeMath() {
+		this.mathDraft = undefined;
+		this.#onChange();
+		this.view.focus();
+	}
+
+	#readDocument(): EditorNode {
+		const transaction = this.mathDraft && applyMathDraft(this.state, this.mathDraft);
+		return transaction ? this.state.apply(transaction).doc : this.state.doc;
+	}
+
 	focusAt(point: { x: number; y: number } | undefined) {
 		const position = point && this.view.posAtCoords({ left: point.x, top: point.y });
 		const doc = this.state.doc;
@@ -205,7 +285,7 @@ export class TextEditor {
 	}
 
 	read(): TextEditResult {
-		const doc = this.state.doc;
+		const doc = this.#readDocument();
 		if (doc.eq(this.#initial)) return { kind: 'unchanged' };
 		if (this.#target.kind === 'caption') {
 			const content = readInlines(doc, new IdRegistry(this.#createId));

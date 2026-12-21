@@ -27,6 +27,7 @@ import type { Insertion } from '../../canvas/placement.ts';
 import type { StudioIcon } from '../../ui/icon.ts';
 import { m } from '#lib/paraglide/messages.js';
 import {
+	createFormulaInsertion,
 	createListInsertion,
 	createSectionInsertion,
 	createTextInsertion,
@@ -284,7 +285,7 @@ export const LIBRARY: readonly LibraryGroup[] = [
 				},
 				icon: Sigma,
 				keywords: ['math', 'equation'],
-				action: unavailable(m.studio_library_formula_reason)
+				action: { kind: 'content', create: createFormulaInsertion, startsEditing: true }
 			},
 			{
 				id: 'code',

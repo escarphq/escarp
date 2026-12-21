@@ -66,7 +66,8 @@ async function openPublicProfile(width: number): Promise<void> {
 		data: {
 			profile: PROFILE,
 			content: { status: 'published', document: DOCUMENT, language: 'en', licence: null },
-			media: {}
+			media: {},
+			formulas: new Map()
 		}
 	});
 }

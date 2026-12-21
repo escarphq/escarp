@@ -1,6 +1,7 @@
 <!-- SPDX-License-Identifier: AGPL-3.0-only -->
 <script lang="ts">
 	import { listKnownInlines } from '#lib/features/documents/content.ts';
+	import FormulaMath from '#lib/features/formulas/FormulaMath.svelte';
 	import { m } from '#lib/paraglide/messages.js';
 	import { getLocale, getTextDirection } from '#lib/paraglide/runtime.js';
 	import type { KnownMark, SimpleMarkType } from '#lib/features/documents/types.ts';
@@ -43,9 +44,15 @@
 		)}{:else if inline.type === 'citation'}<Citation
 			citation={inline}
 			citationNumbers={context.citationNumbers}
-		/>{:else if inline.type === 'math'}<code>
-			{inline.tex}
-		</code>{:else if inline.type === 'redaction'}<span
+		/>{:else if inline.type === 'math'}{@const formula = context.resolveFormula(
+			inline.tex,
+			'inline'
+		)}{#if formula}<FormulaMath {formula} alt={inline.alt} />{:else}<code
+				dir="ltr"
+				title={m.reader_formula_unrendered()}
+			>
+				{inline.tex}
+			</code>{/if}{:else if inline.type === 'redaction'}<span
 			class="removed"
 			lang={getLocale()}
 			dir={getTextDirection()}

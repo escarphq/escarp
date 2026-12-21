@@ -11,6 +11,7 @@
 	import EmptyHint from './EmptyHint.svelte';
 	import FactsPreview from './FactsPreview.svelte';
 	import FigureContent from './FigureContent.svelte';
+	import FormulaContent from './FormulaContent.svelte';
 	import InspectorNotice from './InspectorNotice.svelte';
 	import IssuesSection from './IssuesSection.svelte';
 	import { listPlannedContent } from './planned.ts';
@@ -59,6 +60,10 @@
 		<StructureSection {id} />
 	{:else if kind === 'facts'}
 		<FactsPreview {node} />
+		<CitationsSection {node} hideWhenEmpty />
+		<StructureSection {id} />
+	{:else if kind === 'formula'}
+		<FormulaContent {id} {node} />
 		<CitationsSection {node} hideWhenEmpty />
 		<StructureSection {id} />
 	{:else if kind === 'path'}

@@ -31,7 +31,7 @@
 />
 
 <PageLayout title={pageTitle}>
-	<ArticleReader {article} media={data.media} active={null}>
+	<ArticleReader {article} media={data.media} formulas={data.formulas} active={null}>
 		{#snippet notice()}
 			<RevisionNotice
 				address={article}

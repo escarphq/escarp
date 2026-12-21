@@ -75,7 +75,8 @@ describe('library presentation', () => {
 			'rectangle',
 			'ellipse',
 			'connector',
-			'image'
+			'image',
+			'formula'
 		]);
 	});
 });

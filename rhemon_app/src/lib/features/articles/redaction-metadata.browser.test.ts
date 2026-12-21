@@ -226,7 +226,8 @@ describe('article page', () => {
 					revision: { ...article.revision, redactedAt }
 				},
 				versions: null,
-				media: {}
+				media: {},
+				formulas: new Map()
 			}
 		});
 	}

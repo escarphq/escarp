@@ -48,7 +48,9 @@ const UNKNOWN_BLOCKS: TextBlock[] = [
 				]
 			},
 			{ type: 'text', text: ' and annotated', lang: 'de' },
-			{ type: 'math', tex: 'x^2' },
+			{ type: 'math', tex: 'x^2', alt: 'x squared', origin: 'imported' },
+			{ type: 'math', tex: '' },
+			{ type: 'widget', size: 2 },
 			{
 				type: 'citation',
 				id: '01a28861-0000-7000-8000-00000000a002',

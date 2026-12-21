@@ -32,6 +32,7 @@ const HELP_DOCUMENT: HelpDocument = {
 	draft: false,
 	updatedAt: '2026-12-01',
 	related: [],
+	formulas: new Map(),
 	document: {
 		schema: 1,
 		root: ROOT,

@@ -11,14 +11,17 @@ import { layoutConnectors } from '#lib/features/documents/connectors.ts';
 import {
 	hasVisibleText,
 	listBlockContents,
-	listKnownBlocks
+	listKnownBlocks,
+	listKnownInlines
 } from '#lib/features/documents/content.ts';
+import { listInlineContents } from '#lib/features/documents/element-contents.ts';
 import {
 	measureCropPixels,
 	measureCropUpscale,
 	resolveImageCrop,
 	resolveImageFit
 } from '#lib/features/documents/image-crop.ts';
+import { renderCachedFormula } from '#lib/features/formulas/formula-cache.ts';
 import {
 	BREAKPOINTS,
 	mapLayoutContainers,
@@ -48,6 +51,7 @@ import {
 	findCanvasWidthMismatch
 } from '../canvas/breakpoints.ts';
 import { boundingRect } from '../canvas/geometry.ts';
+import { describeFormulaProblem } from '../formulas/describe-problem.ts';
 import { describeFailedProcessing, isInProgress, type MediaEntry } from '../media/media-state.ts';
 
 const MAX_CROP_UPSCALE = 1.5;
@@ -144,6 +148,65 @@ function checkContent({ document, tree }: CheckContext): Diagnostic[] {
 			];
 		}
 		return [];
+	});
+}
+
+function checkFormulaBlock(nodeId: NodeId, node: DocumentNode): Diagnostic[] {
+	if (node.type !== 'formula') return [];
+	const { problem } = renderCachedFormula(typeof node.tex === 'string' ? node.tex : '', 'block');
+	if (problem?.code === 'empty') {
+		return [
+			{
+				id: `empty-formula:${nodeId}`,
+				severity: 'error',
+				nodeId,
+				message: m.studio_diagnostic_empty_formula()
+			}
+		];
+	}
+	const diagnostics: Diagnostic[] = [];
+	if (problem) {
+		diagnostics.push({
+			id: `broken-formula:${nodeId}`,
+			severity: 'error',
+			nodeId,
+			message: m.studio_diagnostic_broken_formula({ reason: describeFormulaProblem(problem) })
+		});
+	}
+	if (typeof node.alt !== 'string' || node.alt.trim() === '') {
+		diagnostics.push({
+			id: `missing-formula-description:${nodeId}`,
+			severity: 'info',
+			nodeId,
+			message: m.studio_diagnostic_missing_formula_description()
+		});
+	}
+	return diagnostics;
+}
+
+function checkInlineFormulas(nodeId: NodeId, node: DocumentNode): Diagnostic[] {
+	for (const inline of listInlineContents(node).flatMap(listKnownInlines)) {
+		const problem =
+			inline.type === 'math' ? renderCachedFormula(inline.tex, 'inline').problem : undefined;
+		if (!problem) continue;
+		return [
+			{
+				id: `broken-inline-formula:${nodeId}`,
+				severity: 'error',
+				nodeId,
+				message: m.studio_diagnostic_broken_inline_formula({
+					reason: describeFormulaProblem(problem)
+				})
+			}
+		];
+	}
+	return [];
+}
+
+function checkFormulas({ document, tree }: CheckContext): Diagnostic[] {
+	return tree.order.flatMap((nodeId) => {
+		const node = document.nodes[nodeId];
+		return [...checkFormulaBlock(nodeId, node), ...checkInlineFormulas(nodeId, node)];
 	});
 }
 
@@ -374,6 +437,7 @@ export function checkDocument(
 	const context = { document, tree: buildDocumentTree(document) };
 	const diagnostics = [
 		...checkContent(context),
+		...checkFormulas(context),
 		...checkMedia(context, findMedia),
 		...checkCrops(context, findMedia),
 		...checkCanvasWidths(context),

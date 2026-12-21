@@ -3,6 +3,7 @@
 	import ArticleDocument from '#lib/features/reader/ArticleDocument.svelte';
 	import type { PublicProfile } from '#lib/features/profiles/api.ts';
 	import ProfileView from '#lib/features/profiles/ProfileView.svelte';
+	import { resolveCachedFormula } from '#lib/features/formulas/formula-cache.ts';
 	import type { MediaProblemResolver, MediaResolver } from '#lib/features/reader/media.ts';
 	import type { ArtboardTheme } from '../../session/studio-session.svelte.ts';
 	import type { CanvasEditor } from '../canvas-editor.svelte.ts';
@@ -70,10 +71,17 @@
 				{language}
 				{resolveMedia}
 				{describeMediaProblem}
+				resolveFormula={resolveCachedFormula}
 			/>
 		</div>
 	{:else}
-		<ArticleDocument document={editor.document} {language} {resolveMedia} {describeMediaProblem} />
+		<ArticleDocument
+			document={editor.document}
+			{language}
+			{resolveMedia}
+			{describeMediaProblem}
+			resolveFormula={resolveCachedFormula}
+		/>
 	{/if}
 </div>
 

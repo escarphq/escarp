@@ -52,7 +52,7 @@ async function openArticle(textKind: TextKind | undefined): Promise<void> {
 	const article = { ...createArticle(designedDocument), textKind };
 	await openPage(WIDTH, ArticlePage, {
 		params: { slug: article.slug },
-		data: { article, versions: null, media: {} }
+		data: { article, versions: null, media: {}, formulas: new Map() }
 	});
 }
 

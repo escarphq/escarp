@@ -2,7 +2,9 @@
 
 import { m } from '#lib/paraglide/messages.js';
 import { Schema, type MarkSpec, type NodeSpec } from 'prosemirror-model';
+import { isMathInline, withoutUnknownMathFields } from '#lib/features/documents/formulas.ts';
 import { generateUuidV7 } from '#lib/features/documents/ids.ts';
+import type { MathInline } from '#lib/features/documents/types.ts';
 
 export const SIMPLE_MARKS = ['strong', 'emphasis', 'code', 'subscript', 'superscript'] as const;
 
@@ -27,17 +29,32 @@ function isRecord(value: unknown): value is Record<string, unknown> {
 	return typeof value === 'object' && value !== null && !Array.isArray(value);
 }
 
+function parseDataAttribute(element: HTMLElement): Record<string, unknown> | undefined {
+	try {
+		const data: unknown = JSON.parse(element.getAttribute(DATA_ATTRIBUTE) ?? '');
+		return isRecord(data) ? data : undefined;
+	} catch {
+		return undefined;
+	}
+}
+
+function comesFromThisStudio(element: HTMLElement): boolean {
+	return element.getAttribute(ORIGIN_ATTRIBUTE) === CLIPBOARD_ORIGIN;
+}
+
 function readClipboardData(
 	element: HTMLElement,
 	accepts: (data: Record<string, unknown>) => boolean
 ): Record<string, unknown> | undefined {
-	if (element.getAttribute(ORIGIN_ATTRIBUTE) !== CLIPBOARD_ORIGIN) return undefined;
-	try {
-		const data: unknown = JSON.parse(element.getAttribute(DATA_ATTRIBUTE) ?? '');
-		return isRecord(data) && typeof data.type === 'string' && accepts(data) ? data : undefined;
-	} catch {
-		return undefined;
-	}
+	if (!comesFromThisStudio(element)) return undefined;
+	const data = parseDataAttribute(element);
+	return data && typeof data.type === 'string' && accepts(data) ? data : undefined;
+}
+
+function readMathData(element: HTMLElement): object | undefined {
+	const data = parseDataAttribute(element);
+	if (!data || !isMathInline(data)) return undefined;
+	return comesFromThisStudio(element) ? data : withoutUnknownMathFields(data);
 }
 
 function isCitationData(data: Record<string, unknown>): boolean {
@@ -152,6 +169,30 @@ const inlineNodes: Record<string, NodeSpec> = {
 				...clipboardAttributes(node.attrs.data)
 			},
 			`[${node.attrs.label || '?'}]`
+		]
+	},
+	math: {
+		group: 'inline',
+		inline: true,
+		atom: true,
+		selectable: true,
+		attrs: { data: {} },
+		leafText: (node) => (node.attrs.data as MathInline).tex,
+		parseDOM: [
+			{
+				tag: 'span[data-studio-math]',
+				priority: 60,
+				getAttrs: (element: HTMLElement) => {
+					const data = readMathData(element);
+					return data ? { data } : false;
+				}
+			},
+			ignoreRule('[data-studio-math]')
+		],
+		toDOM: (node) => [
+			'span',
+			{ 'data-studio-math': '', ...clipboardAttributes(node.attrs.data) },
+			(node.attrs.data as MathInline).tex
 		]
 	},
 	redaction: {

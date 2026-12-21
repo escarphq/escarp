@@ -4,6 +4,7 @@ import { describeArticle } from '#lib/features/articles/metadata.ts';
 import { findArticleTitle } from '#lib/features/documents/headings.ts';
 import { buildDocumentTree } from '#lib/features/documents/tree.ts';
 import type { ArticleDocument } from '#lib/features/documents/types.ts';
+import { renderDocumentFormulas } from '#lib/features/formulas/document-formulas.ts';
 import { getLocale, type Locale } from '#lib/paraglide/runtime.js';
 import {
 	HELP_CATEGORY_SLUGS,
@@ -64,6 +65,7 @@ export async function findHelpDocument(
 		...toEntry(found),
 		updatedAt: found.updatedAt,
 		document: found.document,
+		formulas: await renderDocumentFormulas(found.document),
 		related: related.map(toEntry)
 	};
 }

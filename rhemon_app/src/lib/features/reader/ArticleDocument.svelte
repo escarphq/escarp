@@ -4,6 +4,7 @@
 	import { getContentDirection } from '#lib/features/documents/content-language.ts';
 	import { listContents } from '#lib/features/documents/headings.ts';
 	import type { ArticleDocument } from '#lib/features/documents/types.ts';
+	import type { FormulaResolver } from '#lib/features/formulas/math-tree.ts';
 	import { m } from '#lib/paraglide/messages.js';
 	import { getLocale } from '#lib/paraglide/runtime.js';
 	import { createRenderContext } from './context.ts';
@@ -18,6 +19,7 @@
 		language?: string;
 		resolveMedia: MediaResolver;
 		describeMediaProblem?: MediaProblemResolver;
+		resolveFormula?: FormulaResolver;
 		readerView?: boolean;
 	}
 
@@ -29,10 +31,13 @@
 		language,
 		resolveMedia,
 		describeMediaProblem,
+		resolveFormula,
 		readerView = false
 	}: Props = $props();
 
-	const context = $derived(createRenderContext(document, resolveMedia, describeMediaProblem));
+	const context = $derived(
+		createRenderContext(document, resolveMedia, describeMediaProblem, resolveFormula)
+	);
 	const freeLayoutClasses = $derived(
 		readerView ? '' : listFreeLayoutClasses(context.layouts).join(' ')
 	);

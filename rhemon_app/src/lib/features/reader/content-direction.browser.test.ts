@@ -91,7 +91,8 @@ async function openProfile(width: number, language: string): Promise<void> {
 				badges: []
 			},
 			content: { status: 'published', document: createDocument(), language, licence: null },
-			media: {}
+			media: {},
+			formulas: new Map()
 		}
 	});
 }

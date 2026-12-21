@@ -97,6 +97,37 @@ describe('checkDocument', () => {
 		]);
 	});
 
+	it('checks formulas in blocks and in text', () => {
+		const document = createDocument({
+			empty: { type: 'formula', tex: ' ', alt: 'Nothing', frames: frame(0, 0) },
+			broken: { type: 'formula', tex: '\\frac{a', alt: 'A fraction', frames: frame(0, 0) },
+			plain: { type: 'formula', tex: 'x', frames: frame(0, 0) },
+			complete: { type: 'formula', tex: 'x', alt: 'x', frames: frame(0, 0) },
+			inline: {
+				type: 'text',
+				blocks: [
+					{
+						id: 'inline-paragraph',
+						type: 'paragraph',
+						content: [
+							{ type: 'math', tex: 'x' },
+							{ type: 'math', tex: '\\foo' },
+							{ type: 'math', tex: '\\bar' }
+						]
+					}
+				],
+				frames: frame(0, 0)
+			}
+		});
+
+		expect(checkDocument(document).map(({ id, severity }) => [id, severity])).toEqual([
+			['empty-formula:empty', 'error'],
+			['broken-formula:broken', 'error'],
+			['broken-inline-formula:inline', 'error'],
+			['missing-formula-description:plain', 'info']
+		]);
+	});
+
 	it('treats text with unknown blocks as content', () => {
 		const document = createDocument({
 			chart: { type: 'text', blocks: [{ type: 'chart', data: [1] }], frames: frame(0, 300) }

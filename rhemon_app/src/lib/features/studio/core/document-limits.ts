@@ -3,8 +3,10 @@
 import { m } from '#lib/paraglide/messages.js';
 import {
 	MAX_CONTENT_ITEMS,
+	MAX_FORMULA_LENGTH,
 	MAX_FRAME_Z,
 	MAX_INLINE_ELEMENTS,
+	MAX_INLINE_FORMULA_LENGTH,
 	MAX_NODES,
 	MAX_SECTION_DEPTH,
 	MAX_TEXT_RUN_LENGTH,
@@ -12,11 +14,21 @@ import {
 	MIN_FRAME_Z
 } from '#lib/features/documents/limits.ts';
 import { listInlineContents } from '#lib/features/documents/element-contents.ts';
+import { isLongerThan } from '#lib/features/documents/plain-text.ts';
 import { countPathPoints, MAX_DOCUMENT_PATH_POINTS } from '#lib/features/documents/paths.ts';
 import type { ArticleDocument, DocumentNode, NodeId } from '#lib/features/documents/types.ts';
 
 export type DocumentLimitKind =
-	'nodes' | 'depth' | 'sectionDepth' | 'items' | 'inline' | 'text' | 'layers' | 'pathPoints';
+	| 'nodes'
+	| 'depth'
+	| 'sectionDepth'
+	| 'items'
+	| 'inline'
+	| 'text'
+	| 'formula'
+	| 'inlineFormula'
+	| 'layers'
+	| 'pathPoints';
 
 export interface DocumentLimitProblem {
 	kind: DocumentLimitKind;
@@ -29,6 +41,9 @@ const DESCRIPTIONS: Readonly<Record<DocumentLimitKind, () => string>> = {
 	items: () => m.studio_limit_items({ limit: MAX_CONTENT_ITEMS.toLocaleString('en') }),
 	inline: () => m.studio_limit_inline({ limit: MAX_INLINE_ELEMENTS.toLocaleString('en') }),
 	text: () => m.studio_limit_text({ limit: MAX_TEXT_RUN_LENGTH.toLocaleString('en') }),
+	formula: () => m.studio_limit_formula({ limit: MAX_FORMULA_LENGTH.toLocaleString('en') }),
+	inlineFormula: () =>
+		m.studio_limit_formula({ limit: MAX_INLINE_FORMULA_LENGTH.toLocaleString('en') }),
 	pathPoints: () =>
 		m.studio_limit_path_points({ limit: MAX_DOCUMENT_PATH_POINTS.toLocaleString('en') }),
 	layers: m.studio_limit_layers
@@ -72,7 +87,20 @@ function countContentItems(node: DocumentNode): number {
 
 function isTextRunTooLong(inline: unknown): boolean {
 	if (!isRecord(inline) || typeof inline.text !== 'string') return false;
-	return inline.text.length > MAX_TEXT_RUN_LENGTH && [...inline.text].length > MAX_TEXT_RUN_LENGTH;
+	return isLongerThan(inline.text, MAX_TEXT_RUN_LENGTH);
+}
+
+function isInlineFormulaTooLong(inline: unknown): boolean {
+	if (!isRecord(inline) || inline.type !== 'math' || typeof inline.tex !== 'string') return false;
+	return isLongerThan(inline.tex, MAX_INLINE_FORMULA_LENGTH);
+}
+
+function isFormulaTooLong(node: DocumentNode): boolean {
+	return (
+		node.type === 'formula' &&
+		typeof node.tex === 'string' &&
+		isLongerThan(node.tex, MAX_FORMULA_LENGTH)
+	);
 }
 
 function countNodePathPoints(node: DocumentNode | undefined): number {
@@ -81,10 +109,12 @@ function countNodePathPoints(node: DocumentNode | undefined): number {
 
 function findContentViolation(node: DocumentNode | undefined): DocumentLimitKind | undefined {
 	if (!node) return undefined;
+	if (isFormulaTooLong(node)) return 'formula';
 	for (const content of listInlineContents(node)) {
 		if (!Array.isArray(content)) continue;
 		if (content.length > MAX_INLINE_ELEMENTS) return 'inline';
 		if (content.some(isTextRunTooLong)) return 'text';
+		if (content.some(isInlineFormulaTooLong)) return 'inlineFormula';
 	}
 	return undefined;
 }

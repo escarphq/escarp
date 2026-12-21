@@ -67,6 +67,7 @@
 	<ArticleReader
 		{article}
 		media={data.media}
+		formulas={data.formulas}
 		active="article"
 		languages={article.language && current ? languages : undefined}
 		notice={article.revision.redactedAt || (article.language && missesLocale) ? notices : undefined}

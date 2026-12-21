@@ -4,6 +4,7 @@
 	import { hasDesignedLayout } from '#lib/features/documents/layout.ts';
 	import { buildDocumentTree } from '#lib/features/documents/tree.ts';
 	import type { ArticleDocument as ProfileDocument } from '#lib/features/documents/types.ts';
+	import type { FormulaResolver } from '#lib/features/formulas/math-tree.ts';
 	import ArticleDocument from '#lib/features/reader/ArticleDocument.svelte';
 	import type { MediaProblemResolver, MediaResolver } from '#lib/features/reader/media.ts';
 	import ReaderViewToggle from '#lib/features/reader/ReaderViewToggle.svelte';
@@ -17,6 +18,7 @@
 		language?: string;
 		resolveMedia: MediaResolver;
 		describeMediaProblem?: MediaProblemResolver;
+		resolveFormula?: FormulaResolver;
 		actions?: Snippet;
 		sections?: Snippet;
 	}
@@ -27,6 +29,7 @@
 		language = '',
 		resolveMedia,
 		describeMediaProblem,
+		resolveFormula,
 		actions,
 		sections
 	}: Props = $props();
@@ -48,7 +51,14 @@
 			{#if designed}
 				<div class="tools"><ReaderViewToggle bind:pressed={readerView} /></div>
 			{/if}
-			<ArticleDocument {document} {language} {resolveMedia} {describeMediaProblem} {readerView} />
+			<ArticleDocument
+				{document}
+				{language}
+				{resolveMedia}
+				{describeMediaProblem}
+				{resolveFormula}
+				{readerView}
+			/>
 		</section>
 	{/if}
 </div>

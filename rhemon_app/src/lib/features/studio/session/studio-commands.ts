@@ -193,7 +193,7 @@ function createDocumentCommands(session: StudioSession): Command[] {
 			unavailableReason: () => m.studio_command_edit_text_reason(),
 			run: () => {
 				const id = findEditableText(session);
-				if (id !== undefined) session.startTextEdit(id);
+				if (id !== undefined) session.startEditing(id);
 			}
 		},
 		{

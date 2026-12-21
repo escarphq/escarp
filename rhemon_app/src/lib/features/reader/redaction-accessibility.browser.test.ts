@@ -104,7 +104,7 @@ async function openRedactedArticle(language: string, width = WIDTH): Promise<voi
 	const article = { ...createArticle(redactedDocument), language };
 	await openPage(width, ArticlePage, {
 		params: { slug: article.slug },
-		data: { article, versions: null, media: {} }
+		data: { article, versions: null, media: {}, formulas: new Map() }
 	});
 }
 

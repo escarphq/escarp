@@ -4,6 +4,7 @@
 	import { formatRevisionDate } from '#lib/features/articles/format.ts';
 	import InlineMessage from '#lib/i18n/InlineMessage.svelte';
 	import { getLocale } from '#lib/paraglide/runtime.js';
+	import { createFormulaResolver } from '#lib/features/formulas/document-formulas.ts';
 	import { listContents } from '#lib/features/documents/headings.ts';
 	import { buildDocumentTree } from '#lib/features/documents/tree.ts';
 	import ArticleDocument from '#lib/features/reader/ArticleDocument.svelte';
@@ -48,6 +49,7 @@
 				document={helpDocument.document}
 				language={getLocale()}
 				resolveMedia={() => undefined}
+				resolveFormula={createFormulaResolver(helpDocument.formulas)}
 			/>
 		{/key}
 		<footer class={{ 'beside-contents': contents.length > 0 }}>

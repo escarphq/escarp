@@ -9,6 +9,7 @@ import {
 	requireLoaded
 } from '#lib/features/articles/api.ts';
 import { redirectToCurrentPath } from '#lib/features/articles/redirect-to-current.ts';
+import { renderDocumentFormulas } from '#lib/features/formulas/document-formulas.ts';
 import { resolveDocumentMedia } from '#lib/features/media/document-media.ts';
 import type { PageLoadEvent } from './$types';
 
@@ -23,9 +24,14 @@ export async function load(event: PageLoadEvent) {
 	]);
 	const article = requireLoaded(revision);
 	redirectToCurrentPath(event, resolveRevisionPath(article, article.revision.id));
+	const [media, formulas] = await Promise.all([
+		resolveDocumentMedia(fetch, article.document),
+		renderDocumentFormulas(article.document)
+	]);
 	return {
 		article,
-		media: await resolveDocumentMedia(fetch, article.document),
+		media,
+		formulas,
 		headRevisionId: requireLoaded(head).headRevisionId
 	};
 }

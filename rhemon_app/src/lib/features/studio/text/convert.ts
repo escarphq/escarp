@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 
 import type { Mark as EditorMark, Node as EditorNode, Schema } from 'prosemirror-model';
+import { isMathInline } from '#lib/features/documents/formulas.ts';
 import type { Inline, Mark, TextBlock } from '#lib/features/documents/types.ts';
 import { collapseControlCharacters } from '#lib/features/documents/plain-text.ts';
 import { isAcceptedLinkHref } from './commands.ts';
@@ -63,6 +64,8 @@ function toEditorInlines(
 			nodes.push(schema.text(inline.text, marks));
 		} else if (inline.type === 'citation') {
 			nodes.push(schema.nodes.citation.create({ data: inline, label: labelCitation(inline) }));
+		} else if (isMathInline(inline)) {
+			nodes.push(schema.nodes.math.create({ data: inline }));
 		} else if (inline.type === 'redaction') {
 			nodes.push(schema.nodes.redaction.create());
 		} else {

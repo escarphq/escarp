@@ -1,0 +1,117 @@
+/* SPDX-License-Identifier: AGPL-3.0-only */
+
+.formula-math {
+	font-family: var(--font-family-math);
+	font-style: normal;
+	font-weight: normal;
+	font-size-adjust: none;
+	line-height: normal;
+	letter-spacing: normal;
+	text-indent: 0;
+	text-transform: none;
+	white-space: normal;
+	direction: ltr;
+	print-color-adjust: exact;
+}
+
+.formula-math[display='inline'] {
+	display: inline-flex;
+	flex-wrap: wrap;
+	align-items: baseline;
+	row-gap: 0.4em;
+	max-inline-size: 100%;
+}
+
+.formula-math[display='block'] {
+	display: inline math;
+}
+
+.formula-math[display='block']:has(> mtable.math-full) {
+	display: block math;
+	inline-size: 100%;
+}
+
+.formula-math .math-left {
+	text-align: left;
+	text-align: -webkit-left;
+}
+
+.formula-math .math-right {
+	text-align: right;
+	text-align: -webkit-right;
+}
+
+.formula-math .math-spacious > mtr > mtd {
+	padding-block: 0.7ex;
+}
+
+.formula-math .math-dense mtd {
+	padding-block: 0.35ex;
+}
+
+.formula-math :is(mfrac > :nth-child(2), msqrt, mover > :first-child) {
+	math-shift: compact;
+}
+
+.formula-math .math-prime {
+	font-family: var(--font-family-serif);
+}
+
+@supports (not (-webkit-backdrop-filter: blur(1px))) and (not (-moz-appearance: none)) {
+	.formula-math menclose {
+		padding: 0.5ex 0.1em;
+	}
+
+	.formula-math :is(.math-overline, .math-underline) > mo {
+		display: none;
+	}
+
+	.formula-math .math-overline {
+		padding-block-start: 0.1em;
+		border-block-start: 0.065em solid;
+	}
+
+	.formula-math .math-underline {
+		padding-block-end: 0.1em;
+		border-block-end: 0.065em solid;
+	}
+
+	.formula-math menclose[notation='box'] {
+		padding: 0.25em;
+		border: var(--border-width-thin) solid;
+	}
+
+	.formula-math menclose[notation='updiagonalstrike'] {
+		background-image: var(--math-strike-up);
+	}
+
+	.formula-math menclose[notation='downdiagonalstrike'] {
+		background-image: var(--math-strike-down);
+	}
+
+	.formula-math menclose[notation='updiagonalstrike downdiagonalstrike'] {
+		background-image: var(--math-strike-up), var(--math-strike-down);
+	}
+
+	.formula-math menclose[notation='horizontalstrike'] {
+		background-image: linear-gradient(currentcolor, currentcolor);
+		background-position: 0 55%;
+		background-repeat: no-repeat;
+		background-size: 100% 0.065em;
+	}
+
+	.formula-math {
+		--math-strike-up: linear-gradient(
+			to bottom right,
+			transparent calc(50% - 0.035em),
+			currentcolor calc(50% - 0.035em) calc(50% + 0.035em),
+			transparent calc(50% + 0.035em)
+		);
+		--math-strike-down: linear-gradient(
+			to bottom left,
+			transparent calc(50% - 0.035em),
+			currentcolor calc(50% - 0.035em) calc(50% + 0.035em),
+			transparent calc(50% + 0.035em)
+		);
+	}
+}

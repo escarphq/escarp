@@ -136,6 +136,10 @@
 		cursor: default;
 	}
 
+	:global(.studio-text-editor .studio-math) {
+		cursor: pointer;
+	}
+
 	:global(.studio-text-editor .studio-redaction),
 	:global(.studio-text-editor .studio-opaque-inline),
 	:global(.studio-text-editor .studio-opaque-block) {

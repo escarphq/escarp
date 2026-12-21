@@ -21,6 +21,7 @@ import type {
 	NodeId,
 	SourceId
 } from '#lib/features/documents/types.ts';
+import type { FormulaResolver } from '#lib/features/formulas/math-tree.ts';
 import type { MediaProblemResolver, MediaResolver } from './media.ts';
 
 export type BreakpointLengths = Partial<Record<Breakpoint, number>>;
@@ -37,6 +38,7 @@ export interface RenderContext {
 	connectors: ReadonlyMap<NodeId, ConnectorLayouts>;
 	resolveMedia: MediaResolver;
 	describeMediaProblem: MediaProblemResolver;
+	resolveFormula: FormulaResolver;
 	priorityFigureId: NodeId | undefined;
 }
 
@@ -91,7 +93,8 @@ export function findFrameLayouts(context: RenderContext, id: NodeId): ResolvedLa
 export function createRenderContext(
 	document: ArticleDocument,
 	resolveMedia: MediaResolver,
-	describeMediaProblem: MediaProblemResolver = () => undefined
+	describeMediaProblem: MediaProblemResolver = () => undefined,
+	resolveFormula: FormulaResolver = () => undefined
 ): RenderContext {
 	const tree = buildDocumentTree(document);
 	const readingOrder = listReadingOrder(document, tree);
@@ -106,6 +109,7 @@ export function createRenderContext(
 		connectors: layoutConnectors(document, tree),
 		resolveMedia,
 		describeMediaProblem,
+		resolveFormula,
 		priorityFigureId: readingOrder.find((id) => document.nodes[id].type === 'figure')
 	};
 }

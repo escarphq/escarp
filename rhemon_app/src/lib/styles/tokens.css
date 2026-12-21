@@ -45,6 +45,7 @@
 	--font-family-serif: 'Iowan Old Style', 'Palatino Linotype', Palatino, Charter, Georgia, serif;
 	--font-family-mono:
 		'JetBrains Mono', ui-monospace, 'Cascadia Code', 'SF Mono', Menlo, Consolas, monospace;
+	--font-family-math: 'Cambria Math', 'STIX Two Math', 'Noto Sans Math', math;
 
 	--font-size-xs: 0.75rem;
 	--font-size-sm: 0.875rem;

@@ -4,6 +4,10 @@
 	import { hasDesignedLayout } from '#lib/features/documents/layout.ts';
 	import { buildDocumentTree } from '#lib/features/documents/tree.ts';
 	import {
+		createFormulaResolver,
+		type DocumentFormulas
+	} from '#lib/features/formulas/document-formulas.ts';
+	import {
 		createMediaProblemResolver,
 		createMediaResolver,
 		type DocumentMedia
@@ -17,13 +21,14 @@
 	interface Props {
 		article: PublishedArticle;
 		media: DocumentMedia;
+		formulas?: DocumentFormulas;
 		active: 'article' | null;
 		languages?: Snippet;
 		notice?: Snippet;
 		footer?: Snippet;
 	}
 
-	let { article, media, active, languages, notice, footer }: Props = $props();
+	let { article, media, formulas, active, languages, notice, footer }: Props = $props();
 
 	let readerView = $state(false);
 
@@ -32,6 +37,7 @@
 	);
 	const resolveMedia = $derived(createMediaResolver(media));
 	const describeMediaProblem = $derived(createMediaProblemResolver(media));
+	const resolveFormula = $derived(formulas && createFormulaResolver(formulas));
 </script>
 
 {#snippet readerTools()}
@@ -50,6 +56,7 @@
 		language={article.language}
 		{resolveMedia}
 		{describeMediaProblem}
+		{resolveFormula}
 		{readerView}
 	/>
 	{#if footer}

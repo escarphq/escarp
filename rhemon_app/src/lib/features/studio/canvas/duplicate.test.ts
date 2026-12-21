@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 
 import { describe, expect, it } from 'vitest';
-import type { ArticleDocument } from '#lib/features/documents/types.ts';
+import type { ArticleDocument, Inline } from '#lib/features/documents/types.ts';
 import { describeDuplicateBlocker, duplicateNodes } from './duplicate.ts';
 
 const wide = { x: 0, y: 0, width: 100, height: 40, z: 0 };
@@ -21,11 +21,44 @@ const document: ArticleDocument = {
 	sources: {}
 };
 
+function createFormula(caption: Inline[]) {
+	return { type: 'formula', tex: 'x^2', alt: 'x squared', caption, frames: { wide } };
+}
+
 describe('describeDuplicateBlocker', () => {
 	it('refuses to duplicate removed content', () => {
 		expect(describeDuplicateBlocker(document, ['removed'])).toBeDefined();
 		expect(describeDuplicateBlocker(document, ['removed', 'shape'])).toBeDefined();
 		expect(describeDuplicateBlocker(document, ['shape'])).toBeUndefined();
+	});
+
+	it('copies formulas with fresh citation ids', () => {
+		const formula = createFormula([
+			{ type: 'text', text: 'Proof ', marks: [{ type: 'strong' }] },
+			{ type: 'math', tex: 'x' },
+			{ type: 'citation', id: 'citation', sources: ['source'] }
+		]);
+		const nodes = { ...document.nodes, shape: formula };
+
+		const [operation] = duplicateNodes({ ...document, nodes }, ['shape'], () => 'fresh');
+
+		expect(describeDuplicateBlocker({ ...document, nodes }, ['shape'])).toBeUndefined();
+		expect(operation.nodes.fresh).toMatchObject({
+			tex: 'x^2',
+			alt: 'x squared',
+			caption: [{ type: 'text' }, { type: 'math', tex: 'x' }, { id: 'fresh' }]
+		});
+	});
+
+	it.each<Inline>([
+		{ type: 'widget' },
+		{ type: 'redaction' },
+		{ type: 'math', tex: 'x', origin: 'imported' },
+		{ type: 'text', text: 'a', marks: [{ type: 'glow' }] }
+	])('refuses to copy a formula whose caption contains %j', (inline) => {
+		const nodes = { ...document.nodes, shape: createFormula([inline]) };
+
+		expect(describeDuplicateBlocker({ ...document, nodes }, ['shape'])).toBeDefined();
 	});
 });
 
@@ -38,7 +71,7 @@ describe('duplicateNodes', () => {
 			alt: 'A ridge',
 			caption: [
 				{ type: 'text', text: 'Ridge ' },
-				{ type: 'citation', id: 'citation-1', source: 'source-1' }
+				{ type: 'citation', id: 'citation-1', sources: ['source-1'] }
 			],
 			crop,
 			fit: 'contain',
@@ -66,7 +99,7 @@ describe('duplicateNodes', () => {
 		});
 		expect(copy.caption).toEqual([
 			{ type: 'text', text: 'Ridge ' },
-			{ type: 'citation', id: 'new-2', source: 'source-1' }
+			{ type: 'citation', id: 'new-2', sources: ['source-1'] }
 		]);
 		expect(describeDuplicateBlocker(source, ['figure'])).toBeUndefined();
 	});

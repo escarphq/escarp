@@ -276,7 +276,7 @@
 			}
 		}
 		if (targetId !== undefined && editor.can(targetId, 'editText')) {
-			session.startTextEdit(targetId, { x: event.clientX, y: event.clientY });
+			session.startEditing(targetId, { x: event.clientX, y: event.clientY });
 		}
 	}
 

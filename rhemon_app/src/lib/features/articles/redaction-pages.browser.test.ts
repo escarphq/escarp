@@ -180,7 +180,8 @@ async function openArticle(
 		data: {
 			article: { ...article, revision: { ...article.revision, ...revisionOverrides } },
 			versions: null,
-			media: {}
+			media: {},
+			formulas: new Map()
 		}
 	});
 }
@@ -196,6 +197,7 @@ async function openRevision(
 		data: {
 			article: { ...article, revision: { ...article.revision, ...revisionOverrides } },
 			media: {},
+			formulas: new Map(),
 			headRevisionId: HEAD_REVISION_ID
 		}
 	});
@@ -219,7 +221,8 @@ async function openProfile(width: number, document: ArticleDocument): Promise<vo
 		data: {
 			profile: createProfile(),
 			content: { status: 'published', document, language: 'en', licence: null },
-			media: {}
+			media: {},
+			formulas: new Map()
 		}
 	});
 }

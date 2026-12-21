@@ -7,7 +7,9 @@ import {
 	type Node as EditorNode,
 	type Schema
 } from 'prosemirror-model';
+import { withoutUnknownMathFields } from '#lib/features/documents/formulas.ts';
 import { collapseControlCharacters } from '#lib/features/documents/plain-text.ts';
+import type { MathInline } from '#lib/features/documents/types.ts';
 import { isAcceptedLinkHref } from './commands.ts';
 import type { IdGenerator } from './convert.ts';
 
@@ -67,6 +69,10 @@ function sanitizeNode(node: EditorNode, context: PasteContext): EditorNode | und
 		return node.type.schema.text(collapseControlCharacters(node.text ?? ''), marks);
 	}
 	if (typeName === 'citation') return sanitizeCitation(node, marks, context);
+	if (typeName === 'math' && context.mode !== 'move') {
+		const data = withoutUnknownMathFields(node.attrs.data as MathInline);
+		return node.type.create({ data }, null, marks);
+	}
 	const mintsId = IDENTIFIED_NODE_TYPES.has(typeName) && context.mode !== 'move';
 	const attrs = mintsId ? { ...node.attrs, id: context.createId() } : node.attrs;
 	return node.type.create(attrs, sanitizeFragment(node.content, context), marks);

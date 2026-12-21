@@ -17,7 +17,8 @@ const BLOCKS: TextBlock[] = [
 		content: [
 			{ type: 'text', text: 'Fact' },
 			{ type: 'citation', id: 'paragraph-citation', sources: [SOURCE_ID] },
-			{ type: 'math', tex: 'x^2' },
+			{ type: 'math', tex: 'x^2', alt: 'x squared', origin: 'imported' },
+			{ type: 'widget' },
 			{ type: 'redaction' }
 		]
 	},
@@ -120,6 +121,16 @@ describe('pasted slices', () => {
 		const moved = paste(IDENTITY, 'move');
 		expect(listNodes(moved, 'opaqueInline')).toHaveLength(1);
 		expect(listNodes(moved, 'opaqueBlock')).toHaveLength(1);
+	});
+
+	it('copies formulas without unknown fields and moves them unchanged', () => {
+		const formula = { type: 'math', tex: 'x^2', alt: 'x squared' };
+		const readFormulas = (mode: PasteMode) =>
+			listNodes(paste(null, mode), 'math').map((node): unknown => node.attrs.data);
+
+		expect(readFormulas('clipboard')).toEqual([formula]);
+		expect(readFormulas('dragCopy')).toEqual([formula]);
+		expect(readFormulas('move')).toEqual([{ ...formula, origin: 'imported' }]);
 	});
 
 	it('drops removed-content markers when copied and keeps them when moved', () => {

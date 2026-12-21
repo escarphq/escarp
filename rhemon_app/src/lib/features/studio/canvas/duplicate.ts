@@ -12,7 +12,9 @@ import type {
 	Breakpoint,
 	DocumentNode,
 	Frames,
-	NodeId
+	Inline,
+	NodeId,
+	TextInline
 } from '#lib/features/documents/types.ts';
 import { isConnector, remapConnector } from '../connectors/connections.ts';
 import { findTopZ } from './transforms.ts';
@@ -40,14 +42,50 @@ const COPYABLE_FIELDS: ReadonlyMap<string, ReadonlySet<string>> = new Map([
 			'frames'
 		])
 	],
+	['formula', new Set(['type', 'tex', 'alt', 'caption', 'style', 'frames'])],
 	['group', new Set(['type', 'children', 'layouts', 'style', 'frames'])],
 	['connector', new Set(['type', 'from', 'to', 'route', 'stroke', 'start', 'end', 'z', 'alt'])]
 ]);
+
+const COPYABLE_INLINE_FIELDS: ReadonlyMap<unknown, ReadonlySet<string>> = new Map([
+	['text', new Set(['type', 'text', 'marks'])],
+	['citation', new Set(['type', 'id', 'sources', 'locator'])],
+	['math', new Set(['type', 'tex', 'alt'])]
+]);
+
+const COPYABLE_MARK_FIELDS: ReadonlyMap<unknown, ReadonlySet<string>> = new Map([
+	['strong', new Set(['type'])],
+	['emphasis', new Set(['type'])],
+	['code', new Set(['type'])],
+	['subscript', new Set(['type'])],
+	['superscript', new Set(['type'])],
+	['link', new Set(['type', 'href'])]
+]);
+
+function hasOnlyKnownFields(
+	value: object,
+	fieldsByType: ReadonlyMap<unknown, ReadonlySet<string>>
+): boolean {
+	const fields = fieldsByType.get((value as Record<string, unknown>).type);
+	return fields !== undefined && Object.keys(value).every((field) => fields.has(field));
+}
+
+function isCopyableContent(content: readonly Inline[]): boolean {
+	return content.every(
+		(inline) =>
+			hasOnlyKnownFields(inline, COPYABLE_INLINE_FIELDS) &&
+			(inline.type !== 'text' ||
+				((inline as TextInline).marks ?? []).every((mark) =>
+					hasOnlyKnownFields(mark, COPYABLE_MARK_FIELDS)
+				))
+	);
+}
 
 function isCopyable(document: ArticleDocument, tree: DocumentTree, id: NodeId): boolean {
 	const node = document.nodes[id];
 	const fields = node && COPYABLE_FIELDS.get(node.type);
 	if (!fields || !Object.keys(node).every((field) => fields.has(field))) return false;
+	if (node.caption !== undefined && !isCopyableContent(node.caption as Inline[])) return false;
 	return (tree.children.get(id) ?? []).every((child) => isCopyable(document, tree, child));
 }
 

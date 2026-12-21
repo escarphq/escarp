@@ -8,6 +8,7 @@
 	import Notice from '#lib/components/ui/Notice.svelte';
 	import RetryButton from '#lib/components/ui/RetryButton.svelte';
 	import { getAccountSession } from '#lib/features/auth/account-session.svelte.ts';
+	import { createFormulaResolver } from '#lib/features/formulas/document-formulas.ts';
 	import {
 		createMediaProblemResolver,
 		createMediaResolver
@@ -64,6 +65,7 @@
 		language={data.content.status === 'published' ? data.content.language : undefined}
 		resolveMedia={createMediaResolver(data.media)}
 		describeMediaProblem={createMediaProblemResolver(data.media)}
+		resolveFormula={data.formulas && createFormulaResolver(data.formulas)}
 		actions={isOwnProfile ? editLink : undefined}
 		{sections}
 	/>

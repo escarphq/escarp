@@ -2,6 +2,7 @@
 
 import { redirect } from '@sveltejs/kit';
 import { resolve } from '$app/paths';
+import { renderDocumentFormulas } from '#lib/features/formulas/document-formulas.ts';
 import { resolveDocumentMedia } from '#lib/features/media/document-media.ts';
 import {
 	loadPublicProfile,
@@ -20,7 +21,10 @@ export async function load({ params, url, fetch }: PageLoadEvent) {
 		const path = resolve('/@[username]', { username: profile.username });
 		redirect(308, new URL(path, url).pathname);
 	}
-	const media =
-		content.status === 'published' ? await resolveDocumentMedia(fetch, content.document) : {};
-	return { profile, content, media };
+	if (content.status !== 'published') return { profile, content, media: {} };
+	const [media, formulas] = await Promise.all([
+		resolveDocumentMedia(fetch, content.document),
+		renderDocumentFormulas(content.document)
+	]);
+	return { profile, content, media, formulas };
 }

@@ -8,9 +8,12 @@
 	import List from '@lucide/svelte/icons/list';
 	import ListOrdered from '@lucide/svelte/icons/list-ordered';
 	import Quote from '@lucide/svelte/icons/quote';
+	import Sigma from '@lucide/svelte/icons/sigma';
 	import Subscript from '@lucide/svelte/icons/subscript';
 	import Superscript from '@lucide/svelte/icons/superscript';
 	import type { Attachment } from 'svelte/attachments';
+	import InlineFormulaEditor from '../formulas/InlineFormulaEditor.svelte';
+	import type { MathDraft } from '../formulas/math-draft.ts';
 	import IconButton from '../ui/IconButton.svelte';
 	import type { StudioIcon } from '../ui/icon.ts';
 	import {
@@ -57,15 +60,25 @@
 
 	let { textEditor, apple, element = $bindable(), onfocusout }: Props = $props();
 
-	let linkField: HTMLInputElement | undefined = $state();
 	let linkInvalid = $state(false);
 
 	const editorState = $derived(textEditor.state);
+	const mathAnchor = $derived(
+		textEditor.mathDraft && textEditor.view.coordsAtPos(editorState.selection.from)
+	);
 
 	const selectText: Attachment<HTMLInputElement> = (field) => field.select();
 
 	function modKey(key: string): string {
 		return apple ? `⌘${key}` : `${m.studio_key_ctrl()}+${key}`;
+	}
+
+	function altKey(key: string): string {
+		return apple ? `⌥${key}` : `${m.studio_key_alt()}+${key}`;
+	}
+
+	function isField(target: EventTarget | null): boolean {
+		return target instanceof HTMLInputElement || target instanceof HTMLTextAreaElement;
 	}
 
 	function applyLink() {
@@ -102,7 +115,7 @@
 	data-text-format-bar
 	{onfocusout}
 	onmousedown={(event) => {
-		if (event.target !== linkField) event.preventDefault();
+		if (!isField(event.target)) event.preventDefault();
 	}}
 >
 	{#if textEditor.linkDraft === undefined}
@@ -129,6 +142,16 @@
 			disabled={editorState.selection.empty && findLinkHref(editorState) === undefined}
 			reason={m.studio_format_link_reason()}
 			onclick={() => textEditor.requestLink()}
+		/>
+		<IconButton
+			label={m.studio_format_formula()}
+			icon={Sigma}
+			size="sm"
+			shortcut={altKey('=')}
+			placement="top"
+			pressed={textEditor.mathDraft !== undefined}
+			active={textEditor.mathDraft !== undefined}
+			onclick={() => textEditor.requestMath()}
 		/>
 		{#if textEditor.kind === 'text'}
 			<span class="divider" aria-hidden="true"></span>
@@ -161,7 +184,6 @@
 		{/if}
 	{:else}
 		<input
-			bind:this={linkField}
 			{@attach selectText}
 			bind:value={textEditor.linkDraft}
 			class={['link-field', { invalid: linkInvalid }]}
@@ -177,6 +199,16 @@
 		<button type="button" class="link-action" onclick={applyLink}>
 			{textEditor.linkDraft.trim() === '' ? m.studio_format_remove() : m.studio_format_apply()}
 		</button>
+	{/if}
+	{#if textEditor.mathDraft && mathAnchor}
+		<InlineFormulaEditor
+			draft={textEditor.mathDraft}
+			existing={textEditor.editsExistingMath}
+			anchor={mathAnchor}
+			onchange={(draft: MathDraft) => textEditor.changeMath(draft)}
+			onapply={() => textEditor.applyMath()}
+			oncancel={() => textEditor.closeMath()}
+		/>
 	{/if}
 </div>
 

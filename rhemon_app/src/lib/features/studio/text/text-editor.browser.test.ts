@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 
-import { TextSelection } from 'prosemirror-state';
+import { NodeSelection, TextSelection } from 'prosemirror-state';
 import { afterEach, describe, expect, it } from 'vitest';
 import type { TextBlock } from '#lib/features/documents/types.ts';
 import { TextEditor, type TextEditTarget } from './text-editor.svelte.ts';
@@ -15,7 +15,8 @@ const BLOCKS: TextBlock[] = [
 		content: [
 			{ type: 'text', text: 'Fact' },
 			{ type: 'citation', id: CITATION_ID, sources: [SOURCE_ID] },
-			{ type: 'math', tex: 'x^2' }
+			{ type: 'math', tex: 'x^2' },
+			{ type: 'widget' }
 		]
 	}
 ];
@@ -87,7 +88,8 @@ describe('text editor clipboard', () => {
 		const [paragraph] = readBlocks(opened);
 		const content = paragraph.content as { type: string; id?: string; text?: string }[];
 		const citations = content.filter(({ type }) => type === 'citation');
-		expect(content.filter(({ type }) => type === 'math')).toHaveLength(1);
+		expect(content.filter(({ type }) => type === 'math')).toHaveLength(2);
+		expect(content.filter(({ type }) => type === 'widget')).toHaveLength(1);
 		expect(citations).toHaveLength(2);
 		expect(new Set(citations.map(({ id }) => id)).size).toBe(2);
 		expect(content.some(({ text }) => text?.includes('['))).toBe(false);
@@ -119,7 +121,7 @@ describe('text editor clipboard', () => {
 		expect(pasted.length).toBeGreaterThan(1);
 	});
 
-	it('drops studio markup copied before a reload instead of pasting its text', () => {
+	it('keeps only formulas of studio markup copied before a reload', () => {
 		const blocks = [...BLOCKS, { id: CITATION_ID.replace('a002', 'a009'), type: 'verse' }];
 		const source = openEditor({ kind: 'text', blocks });
 		const { dom } = source.view.serializeForClipboard(source.state.doc.slice(0));
@@ -131,7 +133,54 @@ describe('text editor clipboard', () => {
 		);
 		const json = JSON.stringify(readBlocks(opened));
 		expect(json).toContain('Fact');
-		expect(json).not.toMatch(/citation|math|quote|\[1\]|Unknown content/);
+		expect(json).toContain('{"type":"math","tex":"x^2"}');
+		expect(json).not.toMatch(/citation|widget|quote|\[1\]|Unknown content/);
+	});
+
+	it('copies formulas as TeX in plain text', () => {
+		const opened = openEditor({ kind: 'text', blocks: BLOCKS });
+		const { text } = opened.view.serializeForClipboard(opened.state.doc.slice(0));
+		expect(text).toBe('Factx^2');
+	});
+
+	it('inserts and edits a formula and keeps its unknown fields', () => {
+		const existing = { type: 'math', tex: 'x', origin: 'imported' };
+		const opened = openEditor({
+			kind: 'heading',
+			content: [{ type: 'text', text: 'Root a+b ' }, existing]
+		});
+		const { doc } = opened.state;
+		opened.view.dispatch(opened.state.tr.setSelection(TextSelection.create(doc, 5, 8)));
+		opened.requestMath();
+		expect(opened.mathDraft).toEqual({ tex: 'a+b', alt: '' });
+		opened.changeMath({ tex: '\\sqrt{a+b}', alt: ' root ' });
+		opened.applyMath();
+		opened.view.dispatch(opened.state.tr.setSelection(NodeSelection.create(opened.state.doc, 7)));
+		opened.requestMath();
+		opened.changeMath({ tex: 'y', alt: '' });
+		expect(opened.read()).toEqual({
+			kind: 'changed',
+			field: 'content',
+			value: [
+				{ type: 'text', text: 'Root ' },
+				{ type: 'math', tex: '\\sqrt{a+b}', alt: 'root' },
+				{ type: 'text', text: ' ' },
+				{ ...existing, tex: 'y' }
+			]
+		});
+		opened.closeMath();
+		expect(opened.view.dom.querySelectorAll('.studio-math math')).toHaveLength(2);
+	});
+
+	it('refuses a formula beyond the limit', () => {
+		const opened = openEditor({ kind: 'heading', content: [{ type: 'text', text: 'Root' }] });
+		opened.requestMath();
+		opened.changeMath({ tex: 'x'.repeat(2001), alt: '' });
+		opened.applyMath();
+		expect(refusals).toEqual(['inlineFormula']);
+		expect(opened.mathDraft).toBeDefined();
+		opened.closeMath();
+		expect(opened.read()).toEqual({ kind: 'unchanged' });
 	});
 
 	it('keeps citation ids when content is moved by dragging', () => {
@@ -150,6 +199,7 @@ describe('text editor clipboard', () => {
 		const data = JSON.stringify({ type: 'citation', id: CITATION_ID, sources: [SOURCE_ID] });
 		opened.view.pasteHTML(
 			`<p>a<sup data-studio-citation data-studio-origin="guess" data-studio-data='${data}'>[1]</sup>` +
+				`<span data-studio-math data-studio-data='{"type":"math","tex":""}'>y</span>` +
 				`<span data-studio-opaque-inline data-studio-data='{"type":"math"}'>x</span></p>`
 		);
 		const [paragraph] = readBlocks(opened);

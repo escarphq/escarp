@@ -484,6 +484,23 @@ export class StudioSession {
 		});
 	}
 
+	startEditing(id: NodeId, point?: Point) {
+		if (this.document.nodes[id]?.type === 'formula') void this.#editFormula(id);
+		else this.startTextEdit(id, point);
+	}
+
+	async #editFormula(id: NodeId) {
+		const { editor } = this;
+		if (editor.readerPreview || !editor.can(id, 'editText')) return;
+		this.finishTextEdit();
+		this.setTool('select');
+		editor.selection.replace([id]);
+		this.panels.inspectorOpen = true;
+		this.panels.inspectorTab = 'content';
+		await tick();
+		document.querySelector<HTMLElement>('[data-formula-source]')?.focus();
+	}
+
 	startTextEdit(id: NodeId, point?: Point) {
 		const { editor } = this;
 		if (editor.readerPreview || !editor.can(id, 'editText')) return;
