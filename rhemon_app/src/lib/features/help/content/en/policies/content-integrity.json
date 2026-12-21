@@ -16,8 +16,9 @@
 					"01a296ae-bbd0-7635-8135-ccc361e47975",
 					"01a296ae-bbd0-7635-8135-ccc9f07f166e",
 					"01a296ae-bbd0-7635-8135-ccd0b0c79a97",
-					"01a296ae-bbd0-7635-8135-ccd5f10f0cfd",
-					"01a296ae-bbd0-7635-8135-ccda162e764d"
+					"01a296ae-bbd0-7635-8135-ccd7e65d3624",
+					"01a296ae-bbd0-7635-8135-ccdc6c77bed0",
+					"01a296ae-bbd0-7635-8135-cce8517e7b98"
 				],
 				"type": "article"
 			},
@@ -667,24 +668,53 @@
 					{
 						"content": [
 							{
-								"text": "Articles on Rhemon are intended to be published under CC BY-SA 4.0. The licence covers the text of the article, not images or other media; they keep their own licence.",
+								"text": "Articles on Rhemon are published under CC BY-SA 4.0. The licence covers the text of the article, not images or other media; they keep their own licence.",
 								"type": "text"
 							}
 						],
 						"id": "01a296ae-bbd0-7635-8135-ccd446c53cfd",
 						"type": "paragraph"
+					},
+					{
+						"content": [
+							{
+								"text": "Binding.",
+								"type": "text",
+								"marks": [
+									{
+										"type": "emphasis"
+									}
+								]
+							},
+							{
+								"text": " Each author confirms the licence for themselves, once for each article, before their first publication to it. This applies to creating, editing and restoring, and a translation is a new article with its own confirmation. Nobody confirms on behalf of someone else. Why: only the author can grant the licence for their own contribution.",
+								"type": "text"
+							}
+						],
+						"id": "01a296ae-bbd0-7635-8135-ccd5f10f0cfd",
+						"type": "paragraph"
+					},
+					{
+						"content": [
+							{
+								"text": "Rhemon records each confirmation with the licence and the version of its terms, without your IP address. If the terms change, you confirm again before your next publication. Versions published before the confirmation existed carry no recorded licence. A separate confirmation covers the content of your profile page, not your display name or biography.",
+								"type": "text"
+							}
+						],
+						"id": "01a296ae-bbd0-7635-8135-ccd61efc4330",
+						"type": "paragraph"
 					}
 				],
 				"type": "text"
 			},
-			"01a296ae-bbd0-7635-8135-ccd5f10f0cfd": {
+			"01a296ae-bbd0-7635-8135-ccd7e65d3624": {
 				"children": [
-					"01a296ae-bbd0-7635-8135-ccd61efc4330",
-					"01a296ae-bbd0-7635-8135-ccd7e65d3624"
+					"01a296ae-bbd0-7635-8135-ccd8e96e2197",
+					"01a296ae-bbd0-7635-8135-ccd9e0d59a70"
 				],
 				"type": "section"
 			},
-			"01a296ae-bbd0-7635-8135-ccd61efc4330": {
+			"01a296ae-bbd0-7635-8135-ccd8e96e2197": {
 				"content": [
 					{
 						"text": "Respectful conduct towards other authors",
@@ -693,7 +723,7 @@
 				],
 				"type": "heading"
 			},
-			"01a296ae-bbd0-7635-8135-ccd7e65d3624": {
+			"01a296ae-bbd0-7635-8135-ccd9e0d59a70": {
 				"blocks": [
 					{
 						"content": [
@@ -711,7 +741,7 @@
 								"type": "text"
 							}
 						],
-						"id": "01a296ae-bbd0-7635-8135-ccd8e96e2197",
+						"id": "01a296ae-bbd0-7635-8135-ccda162e764d",
 						"type": "paragraph"
 					},
 					{
@@ -730,20 +760,124 @@
 								"type": "text"
 							}
 						],
-						"id": "01a296ae-bbd0-7635-8135-ccd9e0d59a70",
+						"id": "01a296ae-bbd0-7635-8135-ccdb66fe55c0",
 						"type": "paragraph"
 					}
 				],
 				"type": "text"
 			},
-			"01a296ae-bbd0-7635-8135-ccda162e764d": {
+			"01a296ae-bbd0-7635-8135-ccdc6c77bed0": {
 				"children": [
-					"01a296ae-bbd0-7635-8135-ccdb66fe55c0",
-					"01a296ae-bbd0-7635-8135-ccdc6c77bed0"
+					"01a296ae-bbd0-7635-8135-ccddb88d78e4",
+					"01a296ae-bbd0-7635-8135-ccde08be7e0e"
 				],
 				"type": "section"
 			},
-			"01a296ae-bbd0-7635-8135-ccdb66fe55c0": {
+			"01a296ae-bbd0-7635-8135-ccddb88d78e4": {
+				"content": [
+					{
+						"text": "Reporting unlawful content",
+						"type": "text"
+					}
+				],
+				"type": "heading"
+			},
+			"01a296ae-bbd0-7635-8135-ccde08be7e0e": {
+				"blocks": [
+					{
+						"content": [
+							{
+								"text": "If something on Rhemon infringes your copyright, violates your privacy or personality rights, or is otherwise unlawful, report it on the Report content page, linked at the bottom of every page. You can report:",
+								"type": "text"
+							}
+						],
+						"id": "01a296ae-bbd0-7635-8135-ccdf34b78019",
+						"type": "paragraph"
+					},
+					{
+						"id": "01a296ae-bbd0-7635-8135-cce04c175c01",
+						"items": [
+							{
+								"content": [
+									{
+										"text": "copyright infringements;",
+										"type": "text"
+									}
+								],
+								"id": "01a296ae-bbd0-7635-8135-cce102fad719"
+							},
+							{
+								"content": [
+									{
+										"text": "privacy violations;",
+										"type": "text"
+									}
+								],
+								"id": "01a296ae-bbd0-7635-8135-cce24449f40b"
+							},
+							{
+								"content": [
+									{
+										"text": "violations of personality rights;",
+										"type": "text"
+									}
+								],
+								"id": "01a296ae-bbd0-7635-8135-cce36a490a88"
+							},
+							{
+								"content": [
+									{
+										"text": "other unlawful content.",
+										"type": "text"
+									}
+								],
+								"id": "01a296ae-bbd0-7635-8135-cce4d6a8dc32"
+							}
+						],
+						"ordered": false,
+						"type": "list"
+					},
+					{
+						"content": [
+							{
+								"text": "The operator of the installation handles reports. Your report, including your email address, is stored encrypted and used only to assess and answer it. You receive a case reference, but no confirmation email. Your identity is not passed on to the authors automatically; they learn what they need to respond. Urgent cases, such as exposed private data, are handled first. If removed content appears again, report it again.",
+								"type": "text"
+							}
+						],
+						"id": "01a296ae-bbd0-7635-8135-cce5f3d67989",
+						"type": "paragraph"
+					},
+					{
+						"content": [
+							{
+								"text": "Where an installation does not accept reports itself, the page shows how to contact its operator instead. Operators of self-hosted installations are responsible for their own contact and for handling reports.",
+								"type": "text"
+							}
+						],
+						"id": "01a296ae-bbd0-7635-8135-cce6f29fd261",
+						"type": "paragraph"
+					},
+					{
+						"content": [
+							{
+								"text": "For mistakes and disagreements, edit the article or restore an earlier version instead.",
+								"type": "text"
+							}
+						],
+						"id": "01a296ae-bbd0-7635-8135-cce70ba6caa4",
+						"type": "paragraph"
+					}
+				],
+				"type": "text"
+			},
+			"01a296ae-bbd0-7635-8135-cce8517e7b98": {
+				"children": [
+					"01a296ae-bbd0-7635-8135-cce9cb565e91",
+					"01a296ae-bbd0-7635-8135-ccea5ceaa72a"
+				],
+				"type": "section"
+			},
+			"01a296ae-bbd0-7635-8135-cce9cb565e91": {
 				"content": [
 					{
 						"text": "Moderation and what happens when rules are broken",
@@ -752,7 +886,7 @@
 				],
 				"type": "heading"
 			},
-			"01a296ae-bbd0-7635-8135-ccdc6c77bed0": {
+			"01a296ae-bbd0-7635-8135-ccea5ceaa72a": {
 				"blocks": [
 					{
 						"content": [
@@ -761,7 +895,7 @@
 								"type": "text"
 							}
 						],
-						"id": "01a296ae-bbd0-7635-8135-ccddb88d78e4",
+						"id": "01a296ae-bbd0-7635-8135-ccebb53e15e5",
 						"type": "paragraph"
 					},
 					{
@@ -771,11 +905,11 @@
 								"type": "text"
 							}
 						],
-						"id": "01a296ae-bbd0-7635-8135-ccde08be7e0e",
+						"id": "01a296ae-bbd0-7635-8135-ccec4754b884",
 						"type": "paragraph"
 					},
 					{
-						"id": "01a296ae-bbd0-7635-8135-ccdf34b78019",
+						"id": "01a296ae-bbd0-7635-8135-ccedd076d5a4",
 						"items": [
 							{
 								"content": [
@@ -793,7 +927,7 @@
 										"type": "text"
 									}
 								],
-								"id": "01a296ae-bbd0-7635-8135-cce04c175c01"
+								"id": "01a296ae-bbd0-7635-8135-cceea218d020"
 							},
 							{
 								"content": [
@@ -811,7 +945,7 @@
 										"type": "text"
 									}
 								],
-								"id": "01a296ae-bbd0-7635-8135-cce102fad719"
+								"id": "01a296ae-bbd0-7635-8135-ccefd76e3fbb"
 							},
 							{
 								"content": [
@@ -829,7 +963,7 @@
 										"type": "text"
 									}
 								],
-								"id": "01a296ae-bbd0-7635-8135-cce24449f40b"
+								"id": "01a296ae-bbd0-7635-8135-ccf00648252b"
 							}
 						],
 						"ordered": true,

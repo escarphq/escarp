@@ -1,0 +1,193 @@
+{
+	"slug": "report-content",
+	"category": "safety-moderation",
+	"related": ["getting-started"],
+	"updated_at": "2026-12-21T00:00:00Z",
+	"document": {
+		"nodes": {
+			"01a29707-fca0-7451-b2e0-53920f898d11": {
+				"children": [
+					"01a29707-fca0-7451-b2e0-5393e808250c",
+					"01a29707-fca0-7451-b2e0-5394292598c7",
+					"01a29707-fca0-7451-b2e0-539793214517",
+					"01a29707-fca0-7451-b2e0-539f426cb7c3",
+					"01a29707-fca0-7451-b2e0-53a4508c357c"
+				],
+				"type": "article"
+			},
+			"01a29707-fca0-7451-b2e0-5393e808250c": {
+				"content": [
+					{
+						"text": "Rechtswidrige Inhalte melden",
+						"type": "text"
+					}
+				],
+				"type": "heading"
+			},
+			"01a29707-fca0-7451-b2e0-5394292598c7": {
+				"blocks": [
+					{
+						"content": [
+							{
+								"text": "Wie du Inhalte meldest, die Rechte verletzen oder anderweitig rechtswidrig sind, und was danach passiert.",
+								"type": "text"
+							}
+						],
+						"id": "01a29707-fca0-7451-b2e0-5395ca575f06",
+						"type": "paragraph"
+					},
+					{
+						"content": [
+							{
+								"text": "Die Seite Inhalte melden ist unten auf jeder Seite verlinkt. Nutze sie für Inhalte, die Urheberrechte verletzen, gegen Datenschutz oder Persönlichkeitsrechte verstoßen oder anderweitig rechtswidrig sind. Bei Fehlern und Meinungsverschiedenheiten bearbeite stattdessen den Artikel oder stelle eine frühere Version wieder her.",
+								"type": "text"
+							}
+						],
+						"id": "01a29707-fca0-7451-b2e0-5396a7a985e0",
+						"type": "paragraph"
+					}
+				],
+				"type": "text"
+			},
+			"01a29707-fca0-7451-b2e0-539793214517": {
+				"children": [
+					"01a29707-fca0-7451-b2e0-539833b71e34",
+					"01a29707-fca0-7451-b2e0-5399903de7ba"
+				],
+				"type": "section"
+			},
+			"01a29707-fca0-7451-b2e0-539833b71e34": {
+				"content": [
+					{
+						"text": "Eine Meldung senden",
+						"type": "text"
+					}
+				],
+				"type": "heading"
+			},
+			"01a29707-fca0-7451-b2e0-5399903de7ba": {
+				"blocks": [
+					{
+						"id": "01a29707-fca0-7451-b2e0-539ad4003645",
+						"items": [
+							{
+								"content": [
+									{
+										"text": "Wähle die Art der Meldung: Urheberrecht, Datenschutz, Persönlichkeitsrecht oder sonstige rechtswidrige Inhalte.",
+										"type": "text"
+									}
+								],
+								"id": "01a29707-fca0-7451-b2e0-539b683fde4f"
+							},
+							{
+								"content": [
+									{
+										"text": "Gib die Adresse des Inhalts ein.",
+										"type": "text"
+									}
+								],
+								"id": "01a29707-fca0-7451-b2e0-539c6ad6f0d7"
+							},
+							{
+								"content": [
+									{
+										"text": "Beschreibe, was rechtswidrig ist, und warum.",
+										"type": "text"
+									}
+								],
+								"id": "01a29707-fca0-7451-b2e0-539da49dec20"
+							},
+							{
+								"content": [
+									{
+										"text": "Gib deine E-Mail-Adresse ein, damit der Betreiber dir antworten kann.",
+										"type": "text"
+									}
+								],
+								"id": "01a29707-fca0-7451-b2e0-539ebfd87d0f"
+							}
+						],
+						"ordered": true,
+						"type": "list"
+					}
+				],
+				"type": "text"
+			},
+			"01a29707-fca0-7451-b2e0-539f426cb7c3": {
+				"children": [
+					"01a29707-fca0-7451-b2e0-53a0c9bf3ece",
+					"01a29707-fca0-7451-b2e0-53a181ceb242"
+				],
+				"type": "section"
+			},
+			"01a29707-fca0-7451-b2e0-53a0c9bf3ece": {
+				"content": [
+					{
+						"text": "Was danach passiert",
+						"type": "text"
+					}
+				],
+				"type": "heading"
+			},
+			"01a29707-fca0-7451-b2e0-53a181ceb242": {
+				"blocks": [
+					{
+						"content": [
+							{
+								"text": "Du erhältst eine Fallnummer, aber keine Bestätigungs-E-Mail. Notiere dir die Fallnummer, falls du den Betreiber wegen deiner Meldung kontaktierst.",
+								"type": "text"
+							}
+						],
+						"id": "01a29707-fca0-7451-b2e0-53a2089c60f8",
+						"type": "paragraph"
+					},
+					{
+						"content": [
+							{
+								"text": "Meldungen bearbeitet der Betreiber der Installation. Deine Meldung samt E-Mail-Adresse wird verschlüsselt gespeichert und nur verwendet, um sie zu prüfen und zu beantworten. Deine Identität wird nicht automatisch an die Autorinnen und Autoren weitergegeben. Dringende Fälle, etwa offengelegte private Daten, werden zuerst bearbeitet.",
+								"type": "text"
+							}
+						],
+						"id": "01a29707-fca0-7451-b2e0-53a3a0ee0285",
+						"type": "paragraph"
+					}
+				],
+				"type": "text"
+			},
+			"01a29707-fca0-7451-b2e0-53a4508c357c": {
+				"children": [
+					"01a29707-fca0-7451-b2e0-53a56ab580c5",
+					"01a29707-fca0-7451-b2e0-53a637b99083"
+				],
+				"type": "section"
+			},
+			"01a29707-fca0-7451-b2e0-53a56ab580c5": {
+				"content": [
+					{
+						"text": "Wenn es kein Formular gibt",
+						"type": "text"
+					}
+				],
+				"type": "heading"
+			},
+			"01a29707-fca0-7451-b2e0-53a637b99083": {
+				"blocks": [
+					{
+						"content": [
+							{
+								"text": "Manche Installationen nehmen Meldungen nicht selbst an. Die Seite zeigt dann die E-Mail-Adresse des Betreibers oder einen Link zu seinem eigenen Meldeformular.",
+								"type": "text"
+							}
+						],
+						"id": "01a29707-fca0-7451-b2e0-53a7319e46bc",
+						"type": "paragraph"
+					}
+				],
+				"type": "text"
+			}
+		},
+		"root": "01a29707-fca0-7451-b2e0-53920f898d11",
+		"schema": 1,
+		"sources": {}
+	}
+}

@@ -15,7 +15,7 @@
 					"01a296ae-bb9a-7154-9065-e024f7790a3c",
 					"01a296ae-bb9a-7154-9065-e02ff9851f27",
 					"01a296ae-bb9a-7154-9065-e039694f3158",
-					"01a296ae-bb9a-7154-9065-e03d102cda8f"
+					"01a296ae-bb9a-7154-9065-e03e139d5c00"
 				],
 				"type": "article"
 			},
@@ -416,7 +416,7 @@
 					{
 						"content": [
 							{
-								"text": "Artikel auf Rhemon sollen unter der Creative-Commons-Lizenz CC BY-SA 4.0 veröffentlicht werden. Das bedeutet:",
+								"text": "Was du auf Rhemon veröffentlichst, steht unter der Creative-Commons-Lizenz CC BY-SA 4.0. Das bedeutet:",
 								"type": "text"
 							}
 						],
@@ -451,7 +451,7 @@
 					{
 						"content": [
 							{
-								"text": "Die Lizenz gilt für den Text, nicht für Bilder oder andere Medien: Jedes behält seine eigene.",
+								"text": "Bevor du zum ersten Mal etwas in einem Artikel veröffentlichst, ob du ihn anlegst, bearbeitest oder eine frühere Version wiederherstellst, bestätigst du das einmal für diesen Artikel. Eine Übersetzung ist ein neuer Artikel und bekommt eine eigene Bestätigung. Die Lizenz gilt für den Text, nicht für Bilder oder andere Medien: Jedes behält seine eigene.",
 								"type": "text"
 							}
 						],
@@ -508,18 +508,28 @@
 						],
 						"id": "01a296ae-bb9a-7154-9065-e03c0d9e5b26",
 						"type": "paragraph"
+					},
+					{
+						"content": [
+							{
+								"text": "Wenn Inhalte deine Rechte verletzen, gegen den Datenschutz verstoßen oder anderweitig rechtswidrig sind, melde sie auf der Seite Inhalte melden, die unten auf jeder Seite verlinkt ist.",
+								"type": "text"
+							}
+						],
+						"id": "01a296ae-bb9a-7154-9065-e03d102cda8f",
+						"type": "paragraph"
 					}
 				],
 				"type": "text"
 			},
-			"01a296ae-bb9a-7154-9065-e03d102cda8f": {
+			"01a296ae-bb9a-7154-9065-e03e139d5c00": {
 				"children": [
-					"01a296ae-bb9a-7154-9065-e03e139d5c00",
-					"01a296ae-bb9a-7154-9065-e03fee8eabed"
+					"01a296ae-bb9a-7154-9065-e03fee8eabed",
+					"01a296ae-bb9a-7154-9065-e040c072a1b8"
 				],
 				"type": "section"
 			},
-			"01a296ae-bb9a-7154-9065-e03e139d5c00": {
+			"01a296ae-bb9a-7154-9065-e03fee8eabed": {
 				"content": [
 					{
 						"text": "Details gewünscht?",
@@ -528,7 +538,7 @@
 				],
 				"type": "heading"
 			},
-			"01a296ae-bb9a-7154-9065-e03fee8eabed": {
+			"01a296ae-bb9a-7154-9065-e040c072a1b8": {
 				"blocks": [
 					{
 						"content": [
@@ -537,7 +547,7 @@
 								"type": "text"
 							}
 						],
-						"id": "01a296ae-bb9a-7154-9065-e040c072a1b8",
+						"id": "01a296ae-bb9a-7154-9065-e041087e23d7",
 						"type": "paragraph"
 					},
 					{
@@ -547,7 +557,7 @@
 								"type": "text"
 							}
 						],
-						"id": "01a296ae-bb9a-7154-9065-e041087e23d7",
+						"id": "01a296ae-bb9a-7154-9065-e04208521d4c",
 						"type": "paragraph"
 					}
 				],

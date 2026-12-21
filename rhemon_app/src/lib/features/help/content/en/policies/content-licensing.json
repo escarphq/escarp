@@ -1,7 +1,7 @@
 {
 	"slug": "content-licensing",
 	"status": "draft",
-	"updated_at": "2026-12-18T00:00:00Z",
+	"updated_at": "2026-12-21T00:00:00Z",
 	"document": {
 		"schema": 1,
 		"root": "01a28e00-00a8-7bc0-8730-fd341593e1ca",
@@ -30,7 +30,7 @@
 					{
 						"content": [
 							{
-								"text": "Encyclopedia content is intended to be published under a free license, so that anyone can reuse it.",
+								"text": "Encyclopedia content is published under a free license, so that anyone can reuse it.",
 								"type": "text"
 							}
 						],
@@ -61,7 +61,7 @@
 					{
 						"content": [
 							{
-								"text": "Contributions to the encyclopedia are intended to use the ",
+								"text": "Contributions to the encyclopedia are published under the ",
 								"type": "text"
 							},
 							{
@@ -75,7 +75,7 @@
 								"type": "text"
 							},
 							{
-								"text": " license.",
+								"text": " license. Every author confirms this once for each article, before their first publication to it.",
 								"type": "text"
 							}
 						],

@@ -1,7 +1,7 @@
 {
 	"slug": "content-licensing",
 	"status": "draft",
-	"updated_at": "2026-12-18T00:00:00Z",
+	"updated_at": "2026-12-21T00:00:00Z",
 	"document": {
 		"schema": 1,
 		"root": "01a28e00-00a8-7bc0-8730-fd341593e1ca",
@@ -30,7 +30,7 @@
 					{
 						"content": [
 							{
-								"text": "Die Inhalte der Enzyklopädie sollen unter einer freien Lizenz erscheinen, damit alle sie weiterverwenden können.",
+								"text": "Die Inhalte der Enzyklopädie erscheinen unter einer freien Lizenz, damit alle sie weiterverwenden können.",
 								"type": "text"
 							}
 						],
@@ -61,7 +61,7 @@
 					{
 						"content": [
 							{
-								"text": "Beiträge zur Enzyklopädie sollen unter der Lizenz ",
+								"text": "Beiträge zur Enzyklopädie stehen unter der Lizenz ",
 								"type": "text"
 							},
 							{
@@ -75,7 +75,7 @@
 								"type": "text"
 							},
 							{
-								"text": " stehen.",
+								"text": ". Alle Autorinnen und Autoren bestätigen das einmal für jeden Artikel, vor ihrer ersten Veröffentlichung darin.",
 								"type": "text"
 							}
 						],

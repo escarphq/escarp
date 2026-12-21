@@ -1,0 +1,193 @@
+{
+	"slug": "report-content",
+	"category": "safety-moderation",
+	"related": ["getting-started"],
+	"updated_at": "2026-12-21T00:00:00Z",
+	"document": {
+		"nodes": {
+			"01a29707-fca0-7451-b2e0-53920f898d11": {
+				"children": [
+					"01a29707-fca0-7451-b2e0-5393e808250c",
+					"01a29707-fca0-7451-b2e0-5394292598c7",
+					"01a29707-fca0-7451-b2e0-539793214517",
+					"01a29707-fca0-7451-b2e0-539f426cb7c3",
+					"01a29707-fca0-7451-b2e0-53a4508c357c"
+				],
+				"type": "article"
+			},
+			"01a29707-fca0-7451-b2e0-5393e808250c": {
+				"content": [
+					{
+						"text": "Report unlawful content",
+						"type": "text"
+					}
+				],
+				"type": "heading"
+			},
+			"01a29707-fca0-7451-b2e0-5394292598c7": {
+				"blocks": [
+					{
+						"content": [
+							{
+								"text": "How to report content that infringes rights or is otherwise unlawful, and what happens next.",
+								"type": "text"
+							}
+						],
+						"id": "01a29707-fca0-7451-b2e0-5395ca575f06",
+						"type": "paragraph"
+					},
+					{
+						"content": [
+							{
+								"text": "The Report content page is linked at the bottom of every page. Use it for content that infringes copyright, violates privacy or personality rights, or is otherwise unlawful. For mistakes and disagreements, edit the article or restore an earlier version instead.",
+								"type": "text"
+							}
+						],
+						"id": "01a29707-fca0-7451-b2e0-5396a7a985e0",
+						"type": "paragraph"
+					}
+				],
+				"type": "text"
+			},
+			"01a29707-fca0-7451-b2e0-539793214517": {
+				"children": [
+					"01a29707-fca0-7451-b2e0-539833b71e34",
+					"01a29707-fca0-7451-b2e0-5399903de7ba"
+				],
+				"type": "section"
+			},
+			"01a29707-fca0-7451-b2e0-539833b71e34": {
+				"content": [
+					{
+						"text": "Send a report",
+						"type": "text"
+					}
+				],
+				"type": "heading"
+			},
+			"01a29707-fca0-7451-b2e0-5399903de7ba": {
+				"blocks": [
+					{
+						"id": "01a29707-fca0-7451-b2e0-539ad4003645",
+						"items": [
+							{
+								"content": [
+									{
+										"text": "Choose the type of report: copyright, privacy, personality rights or other unlawful content.",
+										"type": "text"
+									}
+								],
+								"id": "01a29707-fca0-7451-b2e0-539b683fde4f"
+							},
+							{
+								"content": [
+									{
+										"text": "Enter the address of the content.",
+										"type": "text"
+									}
+								],
+								"id": "01a29707-fca0-7451-b2e0-539c6ad6f0d7"
+							},
+							{
+								"content": [
+									{
+										"text": "Describe what is unlawful, and why.",
+										"type": "text"
+									}
+								],
+								"id": "01a29707-fca0-7451-b2e0-539da49dec20"
+							},
+							{
+								"content": [
+									{
+										"text": "Enter your email address, so that the operator can answer you.",
+										"type": "text"
+									}
+								],
+								"id": "01a29707-fca0-7451-b2e0-539ebfd87d0f"
+							}
+						],
+						"ordered": true,
+						"type": "list"
+					}
+				],
+				"type": "text"
+			},
+			"01a29707-fca0-7451-b2e0-539f426cb7c3": {
+				"children": [
+					"01a29707-fca0-7451-b2e0-53a0c9bf3ece",
+					"01a29707-fca0-7451-b2e0-53a181ceb242"
+				],
+				"type": "section"
+			},
+			"01a29707-fca0-7451-b2e0-53a0c9bf3ece": {
+				"content": [
+					{
+						"text": "What happens next",
+						"type": "text"
+					}
+				],
+				"type": "heading"
+			},
+			"01a29707-fca0-7451-b2e0-53a181ceb242": {
+				"blocks": [
+					{
+						"content": [
+							{
+								"text": "You receive a case reference, but no confirmation email. Note the reference if you contact the operator about your report.",
+								"type": "text"
+							}
+						],
+						"id": "01a29707-fca0-7451-b2e0-53a2089c60f8",
+						"type": "paragraph"
+					},
+					{
+						"content": [
+							{
+								"text": "The operator of the installation handles reports. Your report, including your email address, is stored encrypted and used only to assess and answer it. Your identity is not passed on to the authors automatically. Urgent cases, such as exposed private data, are handled first.",
+								"type": "text"
+							}
+						],
+						"id": "01a29707-fca0-7451-b2e0-53a3a0ee0285",
+						"type": "paragraph"
+					}
+				],
+				"type": "text"
+			},
+			"01a29707-fca0-7451-b2e0-53a4508c357c": {
+				"children": [
+					"01a29707-fca0-7451-b2e0-53a56ab580c5",
+					"01a29707-fca0-7451-b2e0-53a637b99083"
+				],
+				"type": "section"
+			},
+			"01a29707-fca0-7451-b2e0-53a56ab580c5": {
+				"content": [
+					{
+						"text": "When there is no form",
+						"type": "text"
+					}
+				],
+				"type": "heading"
+			},
+			"01a29707-fca0-7451-b2e0-53a637b99083": {
+				"blocks": [
+					{
+						"content": [
+							{
+								"text": "Some installations do not accept reports themselves. The page then shows the operator's email address or a link to the operator's own report form.",
+								"type": "text"
+							}
+						],
+						"id": "01a29707-fca0-7451-b2e0-53a7319e46bc",
+						"type": "paragraph"
+					}
+				],
+				"type": "text"
+			}
+		},
+		"root": "01a29707-fca0-7451-b2e0-53920f898d11",
+		"schema": 1,
+		"sources": {}
+	}
+}

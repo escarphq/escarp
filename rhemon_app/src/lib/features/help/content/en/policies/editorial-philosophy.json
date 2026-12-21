@@ -203,7 +203,7 @@
 								]
 							},
 							{
-								"text": " People we write about, especially living and private people, deserve accuracy and privacy. Creators deserve respect for their rights: we use their work only when its rights are clear. Fellow authors deserve good faith; a new account is not a bad author.",
+								"text": " People we write about, especially living and private people, deserve accuracy and privacy. Creators deserve respect for their rights: we use their work only when its rights are clear. Anyone affected by unlawful content can report it to the operator of the installation. Fellow authors deserve good faith; a new account is not a bad author.",
 								"type": "text"
 							}
 						],
@@ -222,7 +222,7 @@
 								]
 							},
 							{
-								"text": " Articles are intended to be published under CC BY-SA 4.0, so anyone may reuse them if they credit the authors and share alike. Images keep their own licences; the article licence never transfers to them. Translations keep their origin traceable: the source version and its authors.",
+								"text": " Articles are published under CC BY-SA 4.0, so anyone may reuse them if they credit the authors and share alike. Every author confirms this once for each article they publish to; nobody confirms on behalf of someone else. Images keep their own licences; the article licence never transfers to them. Translations keep their origin traceable: the source version and its authors.",
 								"type": "text"
 							}
 						],
@@ -521,7 +521,7 @@
 										]
 									},
 									{
-										"text": " vandalism, misleading content, conflicts of interest and paid editing, disputes, corrections, living people, copyright and licence of text, moderation.",
+										"text": " vandalism, misleading content, conflicts of interest and paid editing, disputes, corrections, living people, copyright and licence of text, reporting unlawful content, moderation.",
 										"type": "text"
 									}
 								],

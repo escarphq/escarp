@@ -16,8 +16,9 @@
 					"01a296ae-bbd0-7635-8135-ccc361e47975",
 					"01a296ae-bbd0-7635-8135-ccc9f07f166e",
 					"01a296ae-bbd0-7635-8135-ccd0b0c79a97",
-					"01a296ae-bbd0-7635-8135-ccd5f10f0cfd",
-					"01a296ae-bbd0-7635-8135-ccda162e764d"
+					"01a296ae-bbd0-7635-8135-ccd7e65d3624",
+					"01a296ae-bbd0-7635-8135-ccdc6c77bed0",
+					"01a296ae-bbd0-7635-8135-cce8517e7b98"
 				],
 				"type": "article"
 			},
@@ -667,24 +668,53 @@
 					{
 						"content": [
 							{
-								"text": "Artikel auf Rhemon sollen unter CC BY-SA 4.0 veröffentlicht werden. Die Lizenz gilt für den Text des Artikels, nicht für Bilder oder andere Medien; sie behalten ihre eigene Lizenz.",
+								"text": "Artikel auf Rhemon stehen unter CC BY-SA 4.0. Die Lizenz gilt für den Text des Artikels, nicht für Bilder oder andere Medien; sie behalten ihre eigene Lizenz.",
 								"type": "text"
 							}
 						],
 						"id": "01a296ae-bbd0-7635-8135-ccd446c53cfd",
 						"type": "paragraph"
+					},
+					{
+						"content": [
+							{
+								"text": "Verbindlich.",
+								"type": "text",
+								"marks": [
+									{
+										"type": "emphasis"
+									}
+								]
+							},
+							{
+								"text": " Alle Autorinnen und Autoren bestätigen die Lizenz selbst, einmal für jeden Artikel, vor ihrer ersten Veröffentlichung darin. Das gilt für Anlegen, Bearbeiten und Wiederherstellen, und eine Übersetzung ist ein neuer Artikel mit eigener Bestätigung. Niemand bestätigt für jemand anderen. Warum: Nur die Autorin oder der Autor selbst kann die Lizenz für den eigenen Beitrag erteilen.",
+								"type": "text"
+							}
+						],
+						"id": "01a296ae-bbd0-7635-8135-ccd5f10f0cfd",
+						"type": "paragraph"
+					},
+					{
+						"content": [
+							{
+								"text": "Rhemon speichert jede Bestätigung mit der Lizenz und der Version ihrer Bedingungen, ohne deine IP-Adresse. Ändern sich die Bedingungen, bestätigst du sie vor deiner nächsten Veröffentlichung erneut. Versionen, die veröffentlicht wurden, bevor es die Bestätigung gab, haben keine erfasste Lizenz. Eine eigene Bestätigung gilt für den Inhalt deiner Profilseite, nicht für deinen Anzeigenamen oder deine Biografie.",
+								"type": "text"
+							}
+						],
+						"id": "01a296ae-bbd0-7635-8135-ccd61efc4330",
+						"type": "paragraph"
 					}
 				],
 				"type": "text"
 			},
-			"01a296ae-bbd0-7635-8135-ccd5f10f0cfd": {
+			"01a296ae-bbd0-7635-8135-ccd7e65d3624": {
 				"children": [
-					"01a296ae-bbd0-7635-8135-ccd61efc4330",
-					"01a296ae-bbd0-7635-8135-ccd7e65d3624"
+					"01a296ae-bbd0-7635-8135-ccd8e96e2197",
+					"01a296ae-bbd0-7635-8135-ccd9e0d59a70"
 				],
 				"type": "section"
 			},
-			"01a296ae-bbd0-7635-8135-ccd61efc4330": {
+			"01a296ae-bbd0-7635-8135-ccd8e96e2197": {
 				"content": [
 					{
 						"text": "Respektvoller Umgang mit anderen Autorinnen und Autoren",
@@ -693,7 +723,7 @@
 				],
 				"type": "heading"
 			},
-			"01a296ae-bbd0-7635-8135-ccd7e65d3624": {
+			"01a296ae-bbd0-7635-8135-ccd9e0d59a70": {
 				"blocks": [
 					{
 						"content": [
@@ -711,7 +741,7 @@
 								"type": "text"
 							}
 						],
-						"id": "01a296ae-bbd0-7635-8135-ccd8e96e2197",
+						"id": "01a296ae-bbd0-7635-8135-ccda162e764d",
 						"type": "paragraph"
 					},
 					{
@@ -730,20 +760,124 @@
 								"type": "text"
 							}
 						],
-						"id": "01a296ae-bbd0-7635-8135-ccd9e0d59a70",
+						"id": "01a296ae-bbd0-7635-8135-ccdb66fe55c0",
 						"type": "paragraph"
 					}
 				],
 				"type": "text"
 			},
-			"01a296ae-bbd0-7635-8135-ccda162e764d": {
+			"01a296ae-bbd0-7635-8135-ccdc6c77bed0": {
 				"children": [
-					"01a296ae-bbd0-7635-8135-ccdb66fe55c0",
-					"01a296ae-bbd0-7635-8135-ccdc6c77bed0"
+					"01a296ae-bbd0-7635-8135-ccddb88d78e4",
+					"01a296ae-bbd0-7635-8135-ccde08be7e0e"
 				],
 				"type": "section"
 			},
-			"01a296ae-bbd0-7635-8135-ccdb66fe55c0": {
+			"01a296ae-bbd0-7635-8135-ccddb88d78e4": {
+				"content": [
+					{
+						"text": "Rechtswidrige Inhalte melden",
+						"type": "text"
+					}
+				],
+				"type": "heading"
+			},
+			"01a296ae-bbd0-7635-8135-ccde08be7e0e": {
+				"blocks": [
+					{
+						"content": [
+							{
+								"text": "Wenn etwas auf Rhemon dein Urheberrecht verletzt, gegen deinen Datenschutz oder deine Persönlichkeitsrechte verstößt oder anderweitig rechtswidrig ist, melde es auf der Seite Inhalte melden, die unten auf jeder Seite verlinkt ist. Du kannst melden:",
+								"type": "text"
+							}
+						],
+						"id": "01a296ae-bbd0-7635-8135-ccdf34b78019",
+						"type": "paragraph"
+					},
+					{
+						"id": "01a296ae-bbd0-7635-8135-cce04c175c01",
+						"items": [
+							{
+								"content": [
+									{
+										"text": "Urheberrechtsverletzungen;",
+										"type": "text"
+									}
+								],
+								"id": "01a296ae-bbd0-7635-8135-cce102fad719"
+							},
+							{
+								"content": [
+									{
+										"text": "Datenschutzverstöße;",
+										"type": "text"
+									}
+								],
+								"id": "01a296ae-bbd0-7635-8135-cce24449f40b"
+							},
+							{
+								"content": [
+									{
+										"text": "Verletzungen von Persönlichkeitsrechten;",
+										"type": "text"
+									}
+								],
+								"id": "01a296ae-bbd0-7635-8135-cce36a490a88"
+							},
+							{
+								"content": [
+									{
+										"text": "sonstige rechtswidrige Inhalte.",
+										"type": "text"
+									}
+								],
+								"id": "01a296ae-bbd0-7635-8135-cce4d6a8dc32"
+							}
+						],
+						"ordered": false,
+						"type": "list"
+					},
+					{
+						"content": [
+							{
+								"text": "Meldungen bearbeitet der Betreiber der Installation. Deine Meldung samt E-Mail-Adresse wird verschlüsselt gespeichert und nur verwendet, um sie zu prüfen und zu beantworten. Du erhältst eine Fallnummer, aber keine Bestätigungs-E-Mail. Deine Identität wird nicht automatisch an die Autorinnen und Autoren weitergegeben; sie erfahren, was sie brauchen, um zu antworten. Dringende Fälle, etwa offengelegte private Daten, werden zuerst bearbeitet. Taucht entfernter Inhalt wieder auf, melde ihn erneut.",
+								"type": "text"
+							}
+						],
+						"id": "01a296ae-bbd0-7635-8135-cce5f3d67989",
+						"type": "paragraph"
+					},
+					{
+						"content": [
+							{
+								"text": "Nimmt eine Installation selbst keine Meldungen an, zeigt die Seite stattdessen, wie du ihren Betreiber erreichst. Betreiber selbst gehosteter Installationen sind für ihren eigenen Kontaktweg und die Bearbeitung von Meldungen verantwortlich.",
+								"type": "text"
+							}
+						],
+						"id": "01a296ae-bbd0-7635-8135-cce6f29fd261",
+						"type": "paragraph"
+					},
+					{
+						"content": [
+							{
+								"text": "Bei Fehlern und Meinungsverschiedenheiten bearbeite stattdessen den Artikel oder stelle eine frühere Version wieder her.",
+								"type": "text"
+							}
+						],
+						"id": "01a296ae-bbd0-7635-8135-cce70ba6caa4",
+						"type": "paragraph"
+					}
+				],
+				"type": "text"
+			},
+			"01a296ae-bbd0-7635-8135-cce8517e7b98": {
+				"children": [
+					"01a296ae-bbd0-7635-8135-cce9cb565e91",
+					"01a296ae-bbd0-7635-8135-ccea5ceaa72a"
+				],
+				"type": "section"
+			},
+			"01a296ae-bbd0-7635-8135-cce9cb565e91": {
 				"content": [
 					{
 						"text": "Moderation und was passiert, wenn Regeln gebrochen werden",
@@ -752,7 +886,7 @@
 				],
 				"type": "heading"
 			},
-			"01a296ae-bbd0-7635-8135-ccdc6c77bed0": {
+			"01a296ae-bbd0-7635-8135-ccea5ceaa72a": {
 				"blocks": [
 					{
 						"content": [
@@ -761,7 +895,7 @@
 								"type": "text"
 							}
 						],
-						"id": "01a296ae-bbd0-7635-8135-ccddb88d78e4",
+						"id": "01a296ae-bbd0-7635-8135-ccebb53e15e5",
 						"type": "paragraph"
 					},
 					{
@@ -771,11 +905,11 @@
 								"type": "text"
 							}
 						],
-						"id": "01a296ae-bbd0-7635-8135-ccde08be7e0e",
+						"id": "01a296ae-bbd0-7635-8135-ccec4754b884",
 						"type": "paragraph"
 					},
 					{
-						"id": "01a296ae-bbd0-7635-8135-ccdf34b78019",
+						"id": "01a296ae-bbd0-7635-8135-ccedd076d5a4",
 						"items": [
 							{
 								"content": [
@@ -793,7 +927,7 @@
 										"type": "text"
 									}
 								],
-								"id": "01a296ae-bbd0-7635-8135-cce04c175c01"
+								"id": "01a296ae-bbd0-7635-8135-cceea218d020"
 							},
 							{
 								"content": [
@@ -811,7 +945,7 @@
 										"type": "text"
 									}
 								],
-								"id": "01a296ae-bbd0-7635-8135-cce102fad719"
+								"id": "01a296ae-bbd0-7635-8135-ccefd76e3fbb"
 							},
 							{
 								"content": [
@@ -829,7 +963,7 @@
 										"type": "text"
 									}
 								],
-								"id": "01a296ae-bbd0-7635-8135-cce24449f40b"
+								"id": "01a296ae-bbd0-7635-8135-ccf00648252b"
 							}
 						],
 						"ordered": true,
