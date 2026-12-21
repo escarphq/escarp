@@ -3,7 +3,7 @@
 import { beforeEach, describe, expect, it } from 'vitest';
 import type { ArticleDocument } from '#lib/features/documents/types.ts';
 import { baseLocale, locales, overwriteGetLocale, type Locale } from '#lib/paraglide/runtime.js';
-import { HELP_CATEGORY_SLUGS, POLICIES_CATEGORY } from './categories.ts';
+import { HELP_CATEGORY_SLUGS, LEADING_ENTRIES, POLICIES_CATEGORY } from './categories.ts';
 import { findHelpDocument, listHelpTopics, searchHelp } from './documents.server.ts';
 import type { HelpEntry } from './types.ts';
 
@@ -62,6 +62,15 @@ describe.each(locales)('help documents in %s', (locale) => {
 		const topics = await listHelpTopics();
 
 		expect(topics.map(({ category }) => category)).toEqual(HELP_CATEGORY_SLUGS);
+	});
+
+	it('starts a category with its leading pages', async () => {
+		const topics = await listHelpTopics();
+
+		for (const { category, entries } of topics) {
+			const leadingSlugs = LEADING_ENTRIES[category] ?? [];
+			expect(entries.slice(0, leadingSlugs.length).map(({ slug }) => slug)).toEqual(leadingSlugs);
+		}
 	});
 
 	it('derives a title and a complete summary from every document', async () => {

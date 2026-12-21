@@ -9,9 +9,10 @@
 					"01a296ae-bba0-712e-8066-07817db68601",
 					"01a296ae-bba0-712e-8066-0782fd803527",
 					"01a296ae-bba0-712e-8066-0786223a10b1",
-					"01a296ae-bba0-712e-8066-0791173e1ba0",
-					"01a296ae-bba0-712e-8066-0797877806e9",
-					"01a296ae-bba1-7325-b10e-807b2ddb83a0"
+					"01a296ae-bba0-712e-8066-07923fab4c5b",
+					"01a296ae-bba0-712e-8066-0798e0d710a4",
+					"01a296ae-bba1-7325-b10e-807c2209df63",
+					"01a296ae-bba1-7325-b10e-80883ea0fa55"
 				],
 				"type": "article"
 			},
@@ -118,6 +119,25 @@
 					{
 						"content": [
 							{
+								"text": "Tatsachen, Deutungen und Meinungen bleiben getrennt.",
+								"type": "text",
+								"marks": [
+									{
+										"type": "emphasis"
+									}
+								]
+							},
+							{
+								"text": " Ein sachlicher Artikel ist neutral: Er beschreibt, was bekannt ist, sagt, wer welche Ansicht vertritt, und zeigt, wo Wissen unsicher oder umstritten ist. Das macht ihn nicht langweilig. Es lässt Lesende selbst urteilen.",
+								"type": "text"
+							}
+						],
+						"id": "01a296ae-bba0-712e-8066-078b1f246f6b",
+						"type": "paragraph"
+					},
+					{
+						"content": [
+							{
 								"text": "Mehr als sachliche Artikel.",
 								"type": "text",
 								"marks": [
@@ -131,7 +151,7 @@
 								"type": "text"
 							}
 						],
-						"id": "01a296ae-bba0-712e-8066-078b1f246f6b",
+						"id": "01a296ae-bba0-712e-8066-078c0b259b37",
 						"type": "paragraph"
 					},
 					{
@@ -150,7 +170,7 @@
 								"type": "text"
 							}
 						],
-						"id": "01a296ae-bba0-712e-8066-078c0b259b37",
+						"id": "01a296ae-bba0-712e-8066-078d5012a130",
 						"type": "paragraph"
 					},
 					{
@@ -165,11 +185,11 @@
 								]
 							},
 							{
-								"text": " Alles, was ein Artikel bedeutet, steckt in seinem Text, seinen Überschriften, Quellen, Alternativtexten und Bildunterschriften. Seine Gestaltung ist frei, weil sie eine Ebene darüber ist. Jede Leserin und jeder Leser kann die Gestaltung ausschalten und bekommt trotzdem den ganzen Artikel, in Lesereihenfolge, auf jedem Bildschirm. Dieses Sicherheitsnetz erlaubt es Autorinnen und Autoren, mutig zu sein.",
+								"text": " Alles, was ein Artikel bedeutet, steckt in seinem Text, seinen Überschriften, Quellen, Alternativtexten und Bildunterschriften. Seine Gestaltung ist frei, weil sie eine Ebene darüber ist. Ein Artikel darf mit Bildern, Fakten, Zeichnungen und Anordnung erklären, nicht nur mit Fließtext, aber nichts darf allein von der Gestaltung abhängen. Jede Leserin und jeder Leser kann die Gestaltung ausschalten und bekommt trotzdem den ganzen Artikel, in Lesereihenfolge, auf jedem Bildschirm. Dieses Sicherheitsnetz erlaubt es Autorinnen und Autoren, mutig zu sein.",
 								"type": "text"
 							}
 						],
-						"id": "01a296ae-bba0-712e-8066-078d5012a130",
+						"id": "01a296ae-bba0-712e-8066-078e4a85da51",
 						"type": "paragraph"
 					},
 					{
@@ -188,7 +208,7 @@
 								"type": "text"
 							}
 						],
-						"id": "01a296ae-bba0-712e-8066-078e4a85da51",
+						"id": "01a296ae-bba0-712e-8066-078f7a121af7",
 						"type": "paragraph"
 					},
 					{
@@ -203,11 +223,11 @@
 								]
 							},
 							{
-								"text": " Menschen, über die wir schreiben, besonders lebende und private Personen, verdienen Genauigkeit und Privatsphäre. Urheberinnen und Urheber verdienen Respekt für ihre Rechte: Wir verwenden ihre Werke nur, wenn die Rechte geklärt sind. Wer von rechtswidrigen Inhalten betroffen ist, kann sie dem Betreiber der Installation melden. Mitautorinnen und Mitautoren verdienen guten Glauben; ein neues Konto ist kein schlechter Autor.",
+								"text": " Menschen, über die wir schreiben, besonders lebende und private Personen, verdienen Genauigkeit und Privatsphäre. Urheberinnen und Urheber verdienen Respekt für ihre Rechte: Wir verwenden ihre Werke nur, wenn die Rechte geklärt sind. Wer von rechtswidrigen Inhalten betroffen ist, kann sie dem Betreiber der Installation melden. Mitautorinnen und Mitautoren verdienen guten Glauben und Respekt, auch wenn ihr euch uneinig seid.",
 								"type": "text"
 							}
 						],
-						"id": "01a296ae-bba0-712e-8066-078f7a121af7",
+						"id": "01a296ae-bba0-712e-8066-0790d2bff7bc",
 						"type": "paragraph"
 					},
 					{
@@ -226,20 +246,20 @@
 								"type": "text"
 							}
 						],
-						"id": "01a296ae-bba0-712e-8066-0790d2bff7bc",
+						"id": "01a296ae-bba0-712e-8066-0791173e1ba0",
 						"type": "paragraph"
 					}
 				],
 				"type": "text"
 			},
-			"01a296ae-bba0-712e-8066-0791173e1ba0": {
+			"01a296ae-bba0-712e-8066-07923fab4c5b": {
 				"children": [
-					"01a296ae-bba0-712e-8066-07923fab4c5b",
-					"01a296ae-bba0-712e-8066-0793a65ecb71"
+					"01a296ae-bba0-712e-8066-0793a65ecb71",
+					"01a296ae-bba0-712e-8066-07949305d74d"
 				],
 				"type": "section"
 			},
-			"01a296ae-bba0-712e-8066-07923fab4c5b": {
+			"01a296ae-bba0-712e-8066-0793a65ecb71": {
 				"content": [
 					{
 						"text": "Zwei Ebenen der Orientierung",
@@ -248,10 +268,10 @@
 				],
 				"type": "heading"
 			},
-			"01a296ae-bba0-712e-8066-0793a65ecb71": {
+			"01a296ae-bba0-712e-8066-07949305d74d": {
 				"blocks": [
 					{
-						"id": "01a296ae-bba0-712e-8066-07949305d74d",
+						"id": "01a296ae-bba0-712e-8066-0795934c2a74",
 						"items": [
 							{
 								"content": [
@@ -269,7 +289,7 @@
 										"type": "text"
 									}
 								],
-								"id": "01a296ae-bba0-712e-8066-0795934c2a74"
+								"id": "01a296ae-bba0-712e-8066-07964e360ae3"
 							},
 							{
 								"content": [
@@ -283,11 +303,11 @@
 										]
 									},
 									{
-										"text": " sind das vollständige Regelwerk für Autorinnen, Moderatoren und alle, die die Details wollen: diese Seite und die sechs Seiten darunter.",
+										"text": " sind das vollständige Regelwerk für Autorinnen, Moderatoren und alle, die die Details wollen: diese Seite und die sieben Seiten, die am Ende aufgeführt sind.",
 										"type": "text"
 									}
 								],
-								"id": "01a296ae-bba0-712e-8066-07964e360ae3"
+								"id": "01a296ae-bba0-712e-8066-0797877806e9"
 							}
 						],
 						"ordered": false,
@@ -296,14 +316,14 @@
 				],
 				"type": "text"
 			},
-			"01a296ae-bba0-712e-8066-0797877806e9": {
+			"01a296ae-bba0-712e-8066-0798e0d710a4": {
 				"children": [
-					"01a296ae-bba0-712e-8066-0798e0d710a4",
-					"01a296ae-bba0-712e-8066-0799f1632240"
+					"01a296ae-bba0-712e-8066-0799f1632240",
+					"01a296ae-bba0-712e-8066-079aed5f0e59"
 				],
 				"type": "section"
 			},
-			"01a296ae-bba0-712e-8066-0798e0d710a4": {
+			"01a296ae-bba0-712e-8066-0799f1632240": {
 				"content": [
 					{
 						"text": "So funktionieren die Richtlinien",
@@ -312,7 +332,7 @@
 				],
 				"type": "heading"
 			},
-			"01a296ae-bba0-712e-8066-0799f1632240": {
+			"01a296ae-bba0-712e-8066-079aed5f0e59": {
 				"blocks": [
 					{
 						"content": [
@@ -321,11 +341,11 @@
 								"type": "text"
 							}
 						],
-						"id": "01a296ae-bba0-712e-8066-079aed5f0e59",
+						"id": "01a296ae-bba0-712e-8066-079bc9df8881",
 						"type": "paragraph"
 					},
 					{
-						"id": "01a296ae-bba0-712e-8066-079bc9df8881",
+						"id": "01a296ae-bba0-712e-8066-079c44b79ace",
 						"items": [
 							{
 								"content": [
@@ -343,7 +363,7 @@
 										"type": "text"
 									}
 								],
-								"id": "01a296ae-bba0-712e-8066-079c44b79ace"
+								"id": "01a296ae-bba0-712e-8066-079d2e37beb7"
 							},
 							{
 								"content": [
@@ -361,7 +381,7 @@
 										"type": "text"
 									}
 								],
-								"id": "01a296ae-bba0-712e-8066-079d2e37beb7"
+								"id": "01a296ae-bba1-7325-b10e-8079e91ae428"
 							},
 							{
 								"content": [
@@ -379,7 +399,7 @@
 										"type": "text"
 									}
 								],
-								"id": "01a296ae-bba1-7325-b10e-8079e91ae428"
+								"id": "01a296ae-bba1-7325-b10e-807a0fc570da"
 							}
 						],
 						"ordered": false,
@@ -392,20 +412,20 @@
 								"type": "text"
 							}
 						],
-						"id": "01a296ae-bba1-7325-b10e-807a0fc570da",
+						"id": "01a296ae-bba1-7325-b10e-807b2ddb83a0",
 						"type": "paragraph"
 					}
 				],
 				"type": "text"
 			},
-			"01a296ae-bba1-7325-b10e-807b2ddb83a0": {
+			"01a296ae-bba1-7325-b10e-807c2209df63": {
 				"children": [
-					"01a296ae-bba1-7325-b10e-807c2209df63",
-					"01a296ae-bba1-7325-b10e-807de0588a49"
+					"01a296ae-bba1-7325-b10e-807de0588a49",
+					"01a296ae-bba1-7325-b10e-807e3b1d14d1"
 				],
 				"type": "section"
 			},
-			"01a296ae-bba1-7325-b10e-807c2209df63": {
+			"01a296ae-bba1-7325-b10e-807de0588a49": {
 				"content": [
 					{
 						"text": "Die redaktionellen Richtlinien",
@@ -414,11 +434,39 @@
 				],
 				"type": "heading"
 			},
-			"01a296ae-bba1-7325-b10e-807de0588a49": {
+			"01a296ae-bba1-7325-b10e-807e3b1d14d1": {
 				"blocks": [
 					{
-						"id": "01a296ae-bba1-7325-b10e-807e3b1d14d1",
+						"content": [
+							{
+								"text": "Alle diese Seiten findest du unter Richtlinien:",
+								"type": "text"
+							}
+						],
+						"id": "01a296ae-bba1-7325-b10e-807ffa73fad9",
+						"type": "paragraph"
+					},
+					{
+						"id": "01a296ae-bba1-7325-b10e-80800ca4545b",
 						"items": [
+							{
+								"content": [
+									{
+										"text": "Was auf Rhemon gehört:",
+										"type": "text",
+										"marks": [
+											{
+												"type": "emphasis"
+											}
+										]
+									},
+									{
+										"text": " die kurze Antwort auf die Frage, ob dein Thema passt.",
+										"type": "text"
+									}
+								],
+								"id": "01a296ae-bba1-7325-b10e-8081115c29f0"
+							},
 							{
 								"content": [
 									{
@@ -431,11 +479,11 @@
 										]
 									},
 									{
-										"text": " was ein Artikel ist, was passt, keine Relevanzhürden, Arten von Texten, Struktur, kurze und lange Artikel, Qualität.",
+										"text": " was ein Artikel ist, keine Relevanzhürden, Arten von Texten, Struktur, kurze und lange Artikel, Qualität.",
 										"type": "text"
 									}
 								],
-								"id": "01a296ae-bba1-7325-b10e-807ffa73fad9"
+								"id": "01a296ae-bba1-7325-b10e-8082b84734eb"
 							},
 							{
 								"content": [
@@ -449,11 +497,11 @@
 										]
 									},
 									{
-										"text": " Klarheit, neutral aber nicht blass, Fachbegriffe, Meinungen, umstrittene Themen, Tatsachen und Deutungen, persönliche Texte und Fiktion.",
+										"text": " Klarheit, neutral, aber nicht blass, Meinungen, umstrittene Themen, unsicheres Wissen, Tatsachen und Deutungen, persönliche Texte und Fiktion.",
 										"type": "text"
 									}
 								],
-								"id": "01a296ae-bba1-7325-b10e-80800ca4545b"
+								"id": "01a296ae-bba1-7325-b10e-8083813114a3"
 							},
 							{
 								"content": [
@@ -467,11 +515,11 @@
 										]
 									},
 									{
-										"text": " Aussagen, auf die es ankommt, kleine Quellen, Primär- und Sekundärquellen, wann zu belegen ist, Quellen in anderen Textarten, widersprüchliche Quellen.",
+										"text": " Aussagen, auf die es ankommt, was eine Quelle verlässlich macht, kleine Quellen, Primär- und Sekundärquellen, wann zu belegen ist, widersprüchliche Quellen.",
 										"type": "text"
 									}
 								],
-								"id": "01a296ae-bba1-7325-b10e-8081115c29f0"
+								"id": "01a296ae-bba1-7325-b10e-8084e8360b2b"
 							},
 							{
 								"content": [
@@ -485,11 +533,11 @@
 										]
 									},
 									{
-										"text": " individuelle Gestaltung, Gestaltung passend zum Inhalt, Lesbarkeit, die Grenzen des Eingreifens, die Gestaltung anderer.",
+										"text": " individuelle Gestaltung, Erklären durch Layout, Diagramme, Tabellen, Schaubilder und Karten, Lesbarkeit, die Grenzen des Eingreifens, die Gestaltung anderer.",
 										"type": "text"
 									}
 								],
-								"id": "01a296ae-bba1-7325-b10e-8082b84734eb"
+								"id": "01a296ae-bba1-7325-b10e-80850bcabeea"
 							},
 							{
 								"content": [
@@ -503,11 +551,11 @@
 										]
 									},
 									{
-										"text": " was du verwenden darfst, gesetzliche Ausnahmen, Namensnennung, Menschen auf Fotos, Alternativtext, sensible Bilder, natürliche und treue Übersetzungen, Herkunft von Übersetzungen.",
+										"text": " welche Bilder du verwenden darfst, Namensnennung, Menschen auf Fotos, Alternativtext, sensible Bilder, gute Übersetzungen und ihre Herkunft.",
 										"type": "text"
 									}
 								],
-								"id": "01a296ae-bba1-7325-b10e-8083813114a3"
+								"id": "01a296ae-bba1-7325-b10e-80865313564f"
 							},
 							{
 								"content": [
@@ -521,14 +569,106 @@
 										]
 									},
 									{
-										"text": " Vandalismus, irreführende Inhalte, Interessenkonflikte und bezahltes Bearbeiten, Streitfälle, Korrekturen, lebende Personen, Urheberrecht und Lizenz von Texten, rechtswidrige Inhalte melden, Moderation.",
+										"text": " Vandalismus, irreführende Inhalte, Interessenkonflikte und bezahltes Bearbeiten, Manipulation, Korrekturen, lebende Personen, Urheberrecht und Lizenz von Texten.",
 										"type": "text"
 									}
 								],
-								"id": "01a296ae-bba1-7325-b10e-8084e8360b2b"
+								"id": "01a296ae-bba1-7325-b10e-8087f3eb470d"
 							}
 						],
 						"ordered": true,
+						"type": "list"
+					}
+				],
+				"type": "text"
+			},
+			"01a296ae-bba1-7325-b10e-80883ea0fa55": {
+				"children": [
+					"01a296ae-bba1-7325-b10e-8089671f59d9",
+					"01a296ae-bba1-7325-b10e-808a49dae174"
+				],
+				"type": "section"
+			},
+			"01a296ae-bba1-7325-b10e-8089671f59d9": {
+				"content": [
+					{
+						"text": "Die übrigen Richtlinien",
+						"type": "text"
+					}
+				],
+				"type": "heading"
+			},
+			"01a296ae-bba1-7325-b10e-808a49dae174": {
+				"blocks": [
+					{
+						"content": [
+							{
+								"text": "Drei weitere Seiten unter Richtlinien handeln nicht vom Schreiben, gehören aber dazu:",
+								"type": "text"
+							}
+						],
+						"id": "01a296ae-bba1-7325-b10e-808b79ca6754",
+						"type": "paragraph"
+					},
+					{
+						"id": "01a296ae-bba1-7325-b10e-808c2f927872",
+						"items": [
+							{
+								"content": [
+									{
+										"text": "Community-Richtlinien:",
+										"type": "text",
+										"marks": [
+											{
+												"type": "emphasis"
+											}
+										]
+									},
+									{
+										"text": " wie Beitragende miteinander umgehen, Uneinigkeit, Belästigung, Diskriminierung, Spam und was du bei einem Problem tun kannst.",
+										"type": "text"
+									}
+								],
+								"id": "01a296ae-bba1-7325-b10e-808da24ce0a1"
+							},
+							{
+								"content": [
+									{
+										"text": "Moderation:",
+										"type": "text",
+										"marks": [
+											{
+												"type": "emphasis"
+											}
+										]
+									},
+									{
+										"text": " wer moderiert, was entfernt werden kann und was sichtbar bleibt.",
+										"type": "text"
+									}
+								],
+								"id": "01a296ae-bba1-7325-b10e-808e65932b10"
+							},
+							{
+								"content": [
+									{
+										"text": "Lizenzierung der Inhalte:",
+										"type": "text",
+										"marks": [
+											{
+												"type": "emphasis"
+											}
+										]
+									},
+									{
+										"text": " die Lizenzen von Artikeln, Medien und Software auf einen Blick.",
+										"type": "text"
+									}
+								],
+								"id": "01a296ae-bba1-7325-b10e-808fce60ace6"
+							}
+						],
+						"ordered": false,
 						"type": "list"
 					}
 				],

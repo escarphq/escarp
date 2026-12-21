@@ -1,0 +1,436 @@
+{
+	"slug": "our-mission",
+	"category": "getting-started",
+	"related": ["what-is-rhemon", "development-status", "give-feedback"],
+	"updated_at": "2026-12-21T00:00:00Z",
+	"document": {
+		"nodes": {
+			"01a299d3-8dda-7078-957b-e902400eda49": {
+				"children": [
+					"01a299d3-8dda-7078-957b-e9031b427dc5",
+					"01a299d3-8dda-7078-957b-e904e5793b34",
+					"01a299d3-8dda-7078-957b-e907fdcb8fcc",
+					"01a299d3-8dda-7078-957b-e90c45d2db38",
+					"01a299d3-8dda-7078-957b-e918209842be",
+					"01a299d3-8dda-7078-957b-e9223e708dbf"
+				],
+				"type": "article"
+			},
+			"01a299d3-8dda-7078-957b-e9031b427dc5": {
+				"content": [
+					{
+						"text": "Unsere Mission",
+						"type": "text"
+					}
+				],
+				"type": "heading"
+			},
+			"01a299d3-8dda-7078-957b-e904e5793b34": {
+				"blocks": [
+					{
+						"content": [
+							{
+								"text": "Rhemon gibt Wissen einen Ort, wenn es sich dokumentieren lässt, so klein das Thema auch sein mag.",
+								"type": "text"
+							}
+						],
+						"id": "01a299d3-8dda-7078-957b-e905720ffc53",
+						"type": "paragraph"
+					},
+					{
+						"content": [
+							{
+								"text": "Mit „wir“ ist auf dieser Seite das Projekt gemeint, das Rhemon entwickelt, nicht der Betreiber der Installation, die du gerade nutzt.",
+								"type": "text"
+							}
+						],
+						"id": "01a299d3-8dda-7078-957b-e9063d6274da",
+						"type": "paragraph"
+					}
+				],
+				"type": "text"
+			},
+			"01a299d3-8dda-7078-957b-e907fdcb8fcc": {
+				"children": [
+					"01a299d3-8dda-7078-957b-e908a97cea10",
+					"01a299d3-8dda-7078-957b-e909ebe945e0"
+				],
+				"type": "section"
+			},
+			"01a299d3-8dda-7078-957b-e908a97cea10": {
+				"content": [
+					{
+						"text": "Warum es Rhemon gibt",
+						"type": "text"
+					}
+				],
+				"type": "heading"
+			},
+			"01a299d3-8dda-7078-957b-e909ebe945e0": {
+				"blocks": [
+					{
+						"content": [
+							{
+								"text": "Vieles, was Menschen wissen, wird nie dort aufgeschrieben, wo andere es finden können: die Geschichte einer Straße, die Arbeit einer Instrumentenbauerin, ein Projekt, das zwei Menschen am Leben halten. Solches Wissen geht verloren, nicht weil es wertlos ist, sondern weil es niemand für wichtig genug gehalten hat.",
+								"type": "text"
+							}
+						],
+						"id": "01a299d3-8dda-7078-957b-e90a870c054c",
+						"type": "paragraph"
+					},
+					{
+						"content": [
+							{
+								"text": "Das wollen wir ändern. Wissenswert ist nicht nur, was viele schon wissen.",
+								"type": "text"
+							}
+						],
+						"id": "01a299d3-8dda-7078-957b-e90bba1e784f",
+						"type": "paragraph"
+					}
+				],
+				"type": "text"
+			},
+			"01a299d3-8dda-7078-957b-e90c45d2db38": {
+				"children": [
+					"01a299d3-8dda-7078-957b-e90dc0d3d3d8",
+					"01a299d3-8dda-7078-957b-e90ed333eaef"
+				],
+				"type": "section"
+			},
+			"01a299d3-8dda-7078-957b-e90dc0d3d3d8": {
+				"content": [
+					{
+						"text": "Was heute schon gilt",
+						"type": "text"
+					}
+				],
+				"type": "heading"
+			},
+			"01a299d3-8dda-7078-957b-e90ed333eaef": {
+				"blocks": [
+					{
+						"content": [
+							{
+								"text": "Nach diesen Grundsätzen arbeitet die Software bereits.",
+								"type": "text"
+							}
+						],
+						"id": "01a299d3-8dda-7078-957b-e90fab2ee8ff",
+						"type": "paragraph"
+					},
+					{
+						"id": "01a299d3-8dda-7078-957b-e91076dcd970",
+						"items": [
+							{
+								"content": [
+									{
+										"text": "Dokumentierbar statt relevant.",
+										"type": "text",
+										"marks": [
+											{
+												"type": "emphasis"
+											}
+										]
+									},
+									{
+										"text": " Es gibt keine Relevanzhürde. Entscheidend ist, ob sich ein Thema zutreffend beschreiben und dort, wo es darauf ankommt, überprüfen lässt.",
+										"type": "text"
+									}
+								],
+								"id": "01a299d3-8dda-7078-957b-e9118fe53ae2"
+							},
+							{
+								"content": [
+									{
+										"text": "Gestalterische Freiheit, die zugänglich bleibt.",
+										"type": "text",
+										"marks": [
+											{
+												"type": "emphasis"
+											}
+										]
+									},
+									{
+										"text": " Ein Artikel kann eigens gestaltet sein. Text, Lesereihenfolge, Quellen und Bildbeschreibungen werden getrennt von der Gestaltung gespeichert. Deshalb lässt sich jeder Artikel auch in einer schlichten Ansicht lesen.",
+										"type": "text"
+									}
+								],
+								"id": "01a299d3-8dda-7078-957b-e912f3d99039"
+							},
+							{
+								"content": [
+									{
+										"text": "Transparenz.",
+										"type": "text",
+										"marks": [
+											{
+												"type": "emphasis"
+											}
+										]
+									},
+									{
+										"text": " Jede veröffentlichte Version bleibt mit Namen und Datum erhalten. Auch Änderungen an Sprache und Adresse eines Artikels sind öffentlich. Wo Inhalte entfernt werden mussten, steht ein Hinweis. Handlungen, die besondere Berechtigungen erfordern, werden in einem Protokoll festgehalten, das nur dafür Berechtigte lesen können.",
+										"type": "text"
+									}
+								],
+								"id": "01a299d3-8dda-7078-957b-e91384ef402e"
+							},
+							{
+								"content": [
+									{
+										"text": "Datenschutz von Anfang an.",
+										"type": "text",
+										"marks": [
+											{
+												"type": "emphasis"
+											}
+										]
+									},
+									{
+										"text": " Zum Lesen brauchst du kein Konto. Deine E-Mail-Adresse wird nie öffentlich angezeigt. Die Software enthält keine Werbe-Tracker und keinen Analysedienst.",
+										"type": "text"
+									}
+								],
+								"id": "01a299d3-8dda-7078-957b-e91464c3bbc4"
+							},
+							{
+								"content": [
+									{
+										"text": "Keine Werbung.",
+										"type": "text",
+										"marks": [
+											{
+												"type": "emphasis"
+											}
+										]
+									},
+									{
+										"text": " Die Software sieht keinen Platz dafür vor.",
+										"type": "text"
+									}
+								],
+								"id": "01a299d3-8dda-7078-957b-e91510d02962"
+							},
+							{
+								"content": [
+									{
+										"text": "Keine bezahlten redaktionellen Vorrechte.",
+										"type": "text",
+										"marks": [
+											{
+												"type": "emphasis"
+											}
+										]
+									},
+									{
+										"text": " Geld verschafft weder Einfluss auf Artikel noch Ausnahmen von den Regeln.",
+										"type": "text"
+									}
+								],
+								"id": "01a299d3-8dda-7078-957b-e91614919fee"
+							},
+							{
+								"content": [
+									{
+										"text": "Quelloffen und selbst betreibbar.",
+										"type": "text",
+										"marks": [
+											{
+												"type": "emphasis"
+											}
+										]
+									},
+									{
+										"text": " Der Quellcode ist unter der Lizenz AGPL-3.0-only öffentlich. Alle können eine Installation betreiben, ohne sie mit Diensten des Rhemon-Projekts zu verbinden.",
+										"type": "text"
+									}
+								],
+								"id": "01a299d3-8dda-7078-957b-e9176eca5956"
+							}
+						],
+						"ordered": false,
+						"type": "list"
+					}
+				],
+				"type": "text"
+			},
+			"01a299d3-8dda-7078-957b-e918209842be": {
+				"children": [
+					"01a299d3-8dda-7078-957b-e9194c6d0cec",
+					"01a299d3-8dda-7078-957b-e91a3e3e44a8"
+				],
+				"type": "section"
+			},
+			"01a299d3-8dda-7078-957b-e9194c6d0cec": {
+				"content": [
+					{
+						"text": "Woran wir arbeiten",
+						"type": "text"
+					}
+				],
+				"type": "heading"
+			},
+			"01a299d3-8dda-7078-957b-e91a3e3e44a8": {
+				"blocks": [
+					{
+						"content": [
+							{
+								"text": "Das sind Ziele. Sie sind noch nicht oder erst teilweise erreicht.",
+								"type": "text"
+							}
+						],
+						"id": "01a299d3-8dda-7078-957b-e91b3e3f0dd1",
+						"type": "paragraph"
+					},
+					{
+						"id": "01a299d3-8dda-7078-957b-e91cc5ab1f49",
+						"items": [
+							{
+								"content": [
+									{
+										"text": "Schreiben für alle.",
+										"type": "text",
+										"marks": [
+											{
+												"type": "emphasis"
+											}
+										]
+									},
+									{
+										"text": " Der Editor ist für die Öffentlichkeit noch nicht geöffnet und braucht noch einen großen Bildschirm. Einfache Korrekturen sollen auch ohne Gestaltungswerkzeug möglich sein.",
+										"type": "text"
+									}
+								],
+								"id": "01a299d3-8dda-7078-957b-e91dcf093351"
+							},
+							{
+								"content": [
+									{
+										"text": "Übertragbare Daten.",
+										"type": "text",
+										"marks": [
+											{
+												"type": "emphasis"
+											}
+										]
+									},
+									{
+										"text": " Du sollst deine Inhalte mitnehmen können. Artikel lassen sich heute über eine öffentliche Schnittstelle lesen, aber es gibt noch keinen bequemen Export deiner eigenen Daten oder einer ganzen Installation.",
+										"type": "text"
+									}
+								],
+								"id": "01a299d3-8dda-7078-957b-e91edf6d62b2"
+							},
+							{
+								"content": [
+									{
+										"text": "Europäische Infrastruktur.",
+										"type": "text",
+										"marks": [
+											{
+												"type": "emphasis"
+											}
+										]
+									},
+									{
+										"text": " Wir wollen die projekteigene Installation in Europa betreiben. Sie ist noch nicht öffentlich zugänglich. Alle anderen, die Rhemon betreiben, wählen ihren Anbieter selbst.",
+										"type": "text"
+									}
+								],
+								"id": "01a299d3-8dda-7078-957b-e91f3f75abd2"
+							},
+							{
+								"content": [
+									{
+										"text": "Gemeinsam an Artikeln arbeiten.",
+										"type": "text",
+										"marks": [
+											{
+												"type": "emphasis"
+											}
+										]
+									},
+									{
+										"text": " Diskussionen über Artikel und eine Übersicht der letzten Änderungen werden gerade entwickelt.",
+										"type": "text"
+									}
+								],
+								"id": "01a299d3-8dda-7078-957b-e920be9744c0"
+							},
+							{
+								"content": [
+									{
+										"text": "Verlässlichkeit über viele Jahre.",
+										"type": "text",
+										"marks": [
+											{
+												"type": "emphasis"
+											}
+										]
+									},
+									{
+										"text": " Wissen braucht Software, die Bestand hat. Rhemon ist noch jung, hat noch keine veröffentlichte Version und muss sich dieses Vertrauen erst verdienen.",
+										"type": "text"
+									}
+								],
+								"id": "01a299d3-8dda-7078-957b-e9215f8ddd7c"
+							}
+						],
+						"ordered": false,
+						"type": "list"
+					}
+				],
+				"type": "text"
+			},
+			"01a299d3-8dda-7078-957b-e9223e708dbf": {
+				"children": [
+					"01a299d3-8dda-7078-957b-e9239e039906",
+					"01a299d3-8dda-7078-957b-e9244d5b65b5"
+				],
+				"type": "section"
+			},
+			"01a299d3-8dda-7078-957b-e9239e039906": {
+				"content": [
+					{
+						"text": "Nimm uns beim Wort",
+						"type": "text"
+					}
+				],
+				"type": "heading"
+			},
+			"01a299d3-8dda-7078-957b-e9244d5b65b5": {
+				"blocks": [
+					{
+						"content": [
+							{
+								"text": "Du musst uns nichts davon einfach glauben. Der Quellcode ist im ",
+								"type": "text"
+							},
+							{
+								"marks": [
+									{
+										"href": "https://github.com/rhemonproject/rhemon",
+										"type": "link"
+									}
+								],
+								"text": "Repository auf GitHub",
+								"type": "text"
+							},
+							{
+								"text": " öffentlich. Wenn etwas dieser Seite widerspricht, sag es uns. Die Seite Feedback geben erklärt, wie das geht.",
+								"type": "text"
+							}
+						],
+						"id": "01a299d3-8dda-7078-957b-e92501d85fad",
+						"type": "paragraph"
+					}
+				],
+				"type": "text"
+			}
+		},
+		"root": "01a299d3-8dda-7078-957b-e902400eda49",
+		"schema": 1,
+		"sources": {}
+	}
+}

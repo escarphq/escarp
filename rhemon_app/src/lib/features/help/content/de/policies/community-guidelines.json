@@ -1,0 +1,1135 @@
+{
+	"slug": "community-guidelines",
+	"status": "draft",
+	"updated_at": "2026-12-21T00:00:00Z",
+	"document": {
+		"nodes": {
+			"01a299d3-8e20-700a-b750-43c8b864388a": {
+				"children": [
+					"01a299d3-8e20-700a-b750-43c9d3845299",
+					"01a299d3-8e20-700a-b750-43cac138c1e3",
+					"01a299d3-8e20-700a-b750-43cf1ce2688f",
+					"01a299d3-8e20-700a-b750-43d7ea7bf0eb",
+					"01a299d3-8e20-700a-b750-43de176ac58e",
+					"01a299d3-8e20-700a-b750-43eaee528983",
+					"01a299d3-8e20-700a-b750-43f76557d33d",
+					"01a299d3-8e20-700a-b750-43fc42ee511d",
+					"01a299d3-8e20-700a-b750-4409005dcdfd",
+					"01a299d3-8e20-700a-b750-44127d85aaa9",
+					"01a299d3-8e20-700a-b750-441872950f62",
+					"01a299d3-8e20-700a-b750-4422833204fe"
+				],
+				"type": "article"
+			},
+			"01a299d3-8e20-700a-b750-43c9d3845299": {
+				"content": [
+					{
+						"text": "Community-Richtlinien",
+						"type": "text"
+					}
+				],
+				"type": "heading"
+			},
+			"01a299d3-8e20-700a-b750-43cac138c1e3": {
+				"blocks": [
+					{
+						"content": [
+							{
+								"text": "Wie wir gemeinsam an Artikeln arbeiten, was nicht in Ordnung ist und was du tun kannst, wenn etwas schiefläuft.",
+								"type": "text"
+							}
+						],
+						"id": "01a299d3-8e20-700a-b750-43cb5cf52a15",
+						"type": "paragraph"
+					},
+					{
+						"content": [
+							{
+								"text": "Auf Rhemon arbeiten Menschen an denselben Artikeln, die sich nie begegnet sind. Änderungen gehen sofort live und bleiben mit dem Namen des Kontos, das sie gemacht hat, in der öffentlichen Versionsgeschichte. Das macht die Zusammenarbeit leicht, und es macht ein unbedachtes oder feindseliges Wort leicht zu veröffentlichen und schwer zurückzunehmen. Diese Richtlinien beschreiben, wie wir miteinander umgehen. Sie gelten überall, wo du auf Rhemon Text oder Bilder hinterlässt: in Artikeln, Zusammenfassungen, Begründungen für eine Adressänderung, Benutzernamen, Anzeigenamen, Biografien, Avataren und auf Profilseiten.",
+								"type": "text"
+							}
+						],
+						"id": "01a299d3-8e20-700a-b750-43ccbb268024",
+						"type": "paragraph"
+					},
+					{
+						"content": [
+							{
+								"text": "Die Regeln dazu, was ein Artikel enthalten darf, stehen auf anderen Seiten. Die Seite Inhaltliche Integrität unter Richtlinien behandelt Vandalismus, erfundene Inhalte, Interessenkonflikte, Manipulation, Privatsphäre und Urheberrecht.",
+								"type": "text"
+							}
+						],
+						"id": "01a299d3-8e20-700a-b750-43cd0c9f26b1",
+						"type": "paragraph"
+					},
+					{
+						"content": [
+							{
+								"text": "Die Kennzeichnungen ",
+								"type": "text"
+							},
+							{
+								"text": "Verbindlich",
+								"type": "text",
+								"marks": [
+									{
+										"type": "emphasis"
+									}
+								]
+							},
+							{
+								"text": ", ",
+								"type": "text"
+							},
+							{
+								"text": "Empfohlen",
+								"type": "text",
+								"marks": [
+									{
+										"type": "emphasis"
+									}
+								]
+							},
+							{
+								"text": " und ",
+								"type": "text"
+							},
+							{
+								"text": "Optional",
+								"type": "text",
+								"marks": [
+									{
+										"type": "emphasis"
+									}
+								]
+							},
+							{
+								"text": " werden auf der Seite Redaktionelle Philosophie unter Richtlinien erklärt.",
+								"type": "text"
+							}
+						],
+						"id": "01a299d3-8e20-700a-b750-43cef9a1f0d2",
+						"type": "paragraph"
+					}
+				],
+				"type": "text"
+			},
+			"01a299d3-8e20-700a-b750-43cf1ce2688f": {
+				"children": [
+					"01a299d3-8e20-700a-b750-43d0c018acf9",
+					"01a299d3-8e20-700a-b750-43d1a5037171"
+				],
+				"type": "section"
+			},
+			"01a299d3-8e20-700a-b750-43d0c018acf9": {
+				"content": [
+					{
+						"text": "Zusammenarbeiten",
+						"type": "text"
+					}
+				],
+				"type": "heading"
+			},
+			"01a299d3-8e20-700a-b750-43d1a5037171": {
+				"blocks": [
+					{
+						"content": [
+							{
+								"text": "Niemandem gehört ein Artikel. Wer einen anlegt, lädt andere ein, ihn zu korrigieren, zu ergänzen und umzugestalten.",
+								"type": "text"
+							}
+						],
+						"id": "01a299d3-8e20-700a-b750-43d2efbb8316",
+						"type": "paragraph"
+					},
+					{
+						"content": [
+							{
+								"text": "Empfohlen.",
+								"type": "text",
+								"marks": [
+									{
+										"type": "emphasis"
+									}
+								]
+							},
+							{
+								"text": " Geh von guten Absichten aus. Die meisten Meinungsverschiedenheiten entstehen aus unterschiedlichem Wissen, nicht aus böser Absicht.",
+								"type": "text"
+							}
+						],
+						"id": "01a299d3-8e20-700a-b750-43d3801b8655",
+						"type": "paragraph"
+					},
+					{
+						"content": [
+							{
+								"text": "Empfohlen.",
+								"type": "text",
+								"marks": [
+									{
+										"type": "emphasis"
+									}
+								]
+							},
+							{
+								"text": " Heiße Neulinge willkommen. Hinter einem neuen Konto steckt nicht automatisch jemand, der schlecht schreibt, und eine erste Änderung darf ungeschickt sein. Erkläre freundlich, korrigiere, was du kannst, und zeige, wie die Dinge funktionieren.",
+								"type": "text"
+							}
+						],
+						"id": "01a299d3-8e20-700a-b750-43d4ae8c2fef",
+						"type": "paragraph"
+					},
+					{
+						"content": [
+							{
+								"text": "Empfohlen.",
+								"type": "text",
+								"marks": [
+									{
+										"type": "emphasis"
+									}
+								]
+							},
+							{
+								"text": " Hinterlasse eine Spur, der andere folgen können. Sag in der Zusammenfassung, was du geändert hast und warum, besonders wenn du etwas entfernst oder rückgängig machst. Wessen Text ohne ein Wort verschwindet, kann nur raten.",
+								"type": "text"
+							}
+						],
+						"id": "01a299d3-8e20-700a-b750-43d50904a2ce",
+						"type": "paragraph"
+					},
+					{
+						"content": [
+							{
+								"text": "Empfohlen.",
+								"type": "text",
+								"marks": [
+									{
+										"type": "emphasis"
+									}
+								]
+							},
+							{
+								"text": " Nimm Korrekturen an. Eine Änderung an deinem Text ist kein Urteil über dich.",
+								"type": "text"
+							}
+						],
+						"id": "01a299d3-8e20-700a-b750-43d6ff425712",
+						"type": "paragraph"
+					}
+				],
+				"type": "text"
+			},
+			"01a299d3-8e20-700a-b750-43d7ea7bf0eb": {
+				"children": [
+					"01a299d3-8e20-700a-b750-43d845563ecf",
+					"01a299d3-8e20-700a-b750-43d997f08b8f"
+				],
+				"type": "section"
+			},
+			"01a299d3-8e20-700a-b750-43d845563ecf": {
+				"content": [
+					{
+						"text": "Über Inhalte sprechen",
+						"type": "text"
+					}
+				],
+				"type": "heading"
+			},
+			"01a299d3-8e20-700a-b750-43d997f08b8f": {
+				"blocks": [
+					{
+						"content": [
+							{
+								"text": "Rhemon hat noch keine Diskussionsseiten; sie sind in Entwicklung. Bis es sie gibt, ist die Zusammenfassung der einzige Ort auf Rhemon, an dem du anderen eine Änderung erklären kannst. Sie ist kurz, öffentlich und später nicht mehr änderbar, also schreib sie mit Ruhe.",
+								"type": "text"
+							}
+						],
+						"id": "01a299d3-8e20-700a-b750-43dad0209469",
+						"type": "paragraph"
+					},
+					{
+						"content": [
+							{
+								"text": "Verbindlich.",
+								"type": "text",
+								"marks": [
+									{
+										"type": "emphasis"
+									}
+								]
+							},
+							{
+								"text": " Sprich über Inhalte, nicht über Personen. „Das Register nennt 1742, siehe Quelle“ hilft. „Du hast davon offensichtlich keine Ahnung“ hilft nicht. Warum: Eine Aussage ist richtig oder falsch, egal wer sie geschrieben hat, und wo Menschen herabgesetzt werden, tragen sie nichts mehr bei.",
+								"type": "text"
+							}
+						],
+						"id": "01a299d3-8e20-700a-b750-43db88724ea7",
+						"type": "paragraph"
+					},
+					{
+						"content": [
+							{
+								"text": "Empfohlen.",
+								"type": "text",
+								"marks": [
+									{
+										"type": "emphasis"
+									}
+								]
+							},
+							{
+								"text": " Argumentiere mit Quellen. In einem sachlichen Artikel zählt nicht, wer lauter, dienstälter oder bekannter ist, sondern was sich überprüfen lässt.",
+								"type": "text"
+							}
+						],
+						"id": "01a299d3-8e20-700a-b750-43dc464235e4",
+						"type": "paragraph"
+					},
+					{
+						"content": [
+							{
+								"text": "Empfohlen.",
+								"type": "text",
+								"marks": [
+									{
+										"type": "emphasis"
+									}
+								]
+							},
+							{
+								"text": " Nutze den Artikeltext nicht, um mit anderen Autorinnen und Autoren zu sprechen. Lesende kommen wegen des Themas, nicht wegen unserer Meinungsverschiedenheiten.",
+								"type": "text"
+							}
+						],
+						"id": "01a299d3-8e20-700a-b750-43dd00eb1908",
+						"type": "paragraph"
+					}
+				],
+				"type": "text"
+			},
+			"01a299d3-8e20-700a-b750-43de176ac58e": {
+				"children": [
+					"01a299d3-8e20-700a-b750-43df056a6bf8",
+					"01a299d3-8e20-700a-b750-43e0f870f4e9"
+				],
+				"type": "section"
+			},
+			"01a299d3-8e20-700a-b750-43df056a6bf8": {
+				"content": [
+					{
+						"text": "Wenn ihr euch uneinig seid",
+						"type": "text"
+					}
+				],
+				"type": "heading"
+			},
+			"01a299d3-8e20-700a-b750-43e0f870f4e9": {
+				"blocks": [
+					{
+						"content": [
+							{
+								"text": "Uneinigkeit ist normal und macht einen Artikel oft besser. Diese Schritte lösen die meisten Fälle:",
+								"type": "text"
+							}
+						],
+						"id": "01a299d3-8e20-700a-b750-43e148f99c12",
+						"type": "paragraph"
+					},
+					{
+						"id": "01a299d3-8e20-700a-b750-43e243226273",
+						"items": [
+							{
+								"content": [
+									{
+										"text": "Lies die Zusammenfassung und die Quelle, bevor du etwas zurückänderst.",
+										"type": "text"
+									}
+								],
+								"id": "01a299d3-8e20-700a-b750-43e3fdca0a6f"
+							},
+							{
+								"content": [
+									{
+										"text": "Suche eine Formulierung, die beide Seiten mittragen können. Wenn gute Quellen voneinander abweichen, darf der Artikel das sagen; siehe die Seite Quellen und Belege unter Richtlinien.",
+										"type": "text"
+									}
+								],
+								"id": "01a299d3-8e20-700a-b750-43e491bddc2b"
+							},
+							{
+								"content": [
+									{
+										"text": "Wird deine Änderung rückgängig gemacht, wiederhole sie nicht einfach. Erkläre sie, ergänze eine Quelle oder versuche einen anderen Weg.",
+										"type": "text"
+									}
+								],
+								"id": "01a299d3-8e20-700a-b750-43e50bc03598"
+							},
+							{
+								"content": [
+									{
+										"text": "Kommt ihr nicht weiter, lass den Artikel eine Weile ruhen. Es geht nichts verloren, denn jede Version bleibt in der Versionsgeschichte.",
+										"type": "text"
+									}
+								],
+								"id": "01a299d3-8e20-700a-b750-43e6323d2220"
+							}
+						],
+						"ordered": true,
+						"type": "list"
+					},
+					{
+						"content": [
+							{
+								"text": "Verbindlich.",
+								"type": "text",
+								"marks": [
+									{
+										"type": "emphasis"
+									}
+								]
+							},
+							{
+								"text": " Führe keinen Bearbeitungskrieg, das heißt, macht eure Änderungen nicht immer wieder gegenseitig rückgängig. Das gilt auch, wenn du recht hast. Warum: Lesende bekommen einen Artikel, der sich ständig ändert, und überzeugt wird dadurch niemand.",
+								"type": "text"
+							}
+						],
+						"id": "01a299d3-8e20-700a-b750-43e7827ebf41",
+						"type": "paragraph"
+					},
+					{
+						"content": [
+							{
+								"text": "Vandalismus rückgängig zu machen ist kein Bearbeitungskrieg. Geschmacksfragen bei der Gestaltung behandelt die Seite Visuelle Gestaltung und redaktionelle Freiheit unter Richtlinien.",
+								"type": "text"
+							}
+						],
+						"id": "01a299d3-8e20-700a-b750-43e866aeb9b5",
+						"type": "paragraph"
+					},
+					{
+						"content": [
+							{
+								"text": "Rhemon hat kein Verfahren, um Streit über Inhalte zu entscheiden, und die Moderation entscheidet nicht, welche Ansicht richtig ist.",
+								"type": "text"
+							}
+						],
+						"id": "01a299d3-8e20-700a-b750-43e94e78977f",
+						"type": "paragraph"
+					}
+				],
+				"type": "text"
+			},
+			"01a299d3-8e20-700a-b750-43eaee528983": {
+				"children": [
+					"01a299d3-8e20-700a-b750-43eb0173c6fd",
+					"01a299d3-8e20-700a-b750-43eca755b6a9"
+				],
+				"type": "section"
+			},
+			"01a299d3-8e20-700a-b750-43eb0173c6fd": {
+				"content": [
+					{
+						"text": "Belästigung und persönliche Angriffe",
+						"type": "text"
+					}
+				],
+				"type": "heading"
+			},
+			"01a299d3-8e20-700a-b750-43eca755b6a9": {
+				"blocks": [
+					{
+						"content": [
+							{
+								"text": "Verbindlich.",
+								"type": "text",
+								"marks": [
+									{
+										"type": "emphasis"
+									}
+								]
+							},
+							{
+								"text": " Belästige, bedrohe oder beleidige niemanden und stelle niemanden bloß. Dazu gehören:",
+								"type": "text"
+							}
+						],
+						"id": "01a299d3-8e20-700a-b750-43ede96dd86d",
+						"type": "paragraph"
+					},
+					{
+						"id": "01a299d3-8e20-700a-b750-43eedf486189",
+						"items": [
+							{
+								"content": [
+									{
+										"text": "Beleidigungen, Spott und Verachtung, die sich gegen eine Person richten;",
+										"type": "text"
+									}
+								],
+								"id": "01a299d3-8e20-700a-b750-43ef64cb2f92"
+							},
+							{
+								"content": [
+									{
+										"text": "Drohungen jeder Art;",
+										"type": "text"
+									}
+								],
+								"id": "01a299d3-8e20-700a-b750-43f049f99ea2"
+							},
+							{
+								"content": [
+									{
+										"text": "jemandem von Artikel zu Artikel zu folgen, um die Arbeit dieser Person rückgängig zu machen oder schlechtzumachen;",
+										"type": "text"
+									}
+								],
+								"id": "01a299d3-8e20-700a-b750-43f10705c317"
+							},
+							{
+								"content": [
+									{
+										"text": "private Informationen über andere Beitragende zu veröffentlichen, etwa den echten Namen, die Arbeitsstelle oder die Adresse, wenn sie diese nicht selbst auf Rhemon öffentlich gemacht haben;",
+										"type": "text"
+									}
+								],
+								"id": "01a299d3-8e20-700a-b750-43f288aee481"
+							},
+							{
+								"content": [
+									{
+										"text": "sexuelle Bemerkungen oder Annäherungen;",
+										"type": "text"
+									}
+								],
+								"id": "01a299d3-8e20-700a-b750-43f34c86a31b"
+							},
+							{
+								"content": [
+									{
+										"text": "andere zu etwas davon aufzurufen.",
+										"type": "text"
+									}
+								],
+								"id": "01a299d3-8e20-700a-b750-43f41a3fa36f"
+							}
+						],
+						"ordered": false,
+						"type": "list"
+					},
+					{
+						"content": [
+							{
+								"text": "Warum: Menschen tragen hier öffentlich und unter einem dauerhaften Namen bei. Niemand soll sich zwischen der eigenen Sicherheit und der Arbeit an einem Artikel entscheiden müssen.",
+								"type": "text"
+							}
+						],
+						"id": "01a299d3-8e20-700a-b750-43f5ce7ff789",
+						"type": "paragraph"
+					},
+					{
+						"content": [
+							{
+								"text": "Kritik an einer Änderung ist keine Belästigung, auch wenn sie deutlich ausfällt. Mehrere Fehler derselben Person zu korrigieren ist es auch nicht, solange es um die Fehler geht.",
+								"type": "text"
+							}
+						],
+						"id": "01a299d3-8e20-700a-b750-43f65de188c0",
+						"type": "paragraph"
+					}
+				],
+				"type": "text"
+			},
+			"01a299d3-8e20-700a-b750-43f76557d33d": {
+				"children": [
+					"01a299d3-8e20-700a-b750-43f8419d764f",
+					"01a299d3-8e20-700a-b750-43f9d31836cc"
+				],
+				"type": "section"
+			},
+			"01a299d3-8e20-700a-b750-43f8419d764f": {
+				"content": [
+					{
+						"text": "Diskriminierung",
+						"type": "text"
+					}
+				],
+				"type": "heading"
+			},
+			"01a299d3-8e20-700a-b750-43f9d31836cc": {
+				"blocks": [
+					{
+						"content": [
+							{
+								"text": "Verbindlich.",
+								"type": "text",
+								"marks": [
+									{
+										"type": "emphasis"
+									}
+								]
+							},
+							{
+								"text": " Setze niemanden herab und schließe niemanden aus, weil er oder sie ist, wer er oder sie ist, zum Beispiel wegen Herkunft, Hautfarbe, Religion, Behinderung, Alter, Geschlecht, Geschlechtsidentität oder sexueller Orientierung. Das gilt für andere Beitragende und für die Menschen, von denen ein Artikel handelt. Warum: Eine Enzyklopädie für alle kann nicht einen Teil ihrer Lesenden und Schreibenden als weniger wert behandeln.",
+								"type": "text"
+							}
+						],
+						"id": "01a299d3-8e20-700a-b750-43fa7cf05e8a",
+						"type": "paragraph"
+					},
+					{
+						"content": [
+							{
+								"text": "Artikel dürfen und sollen Diskriminierung dokumentieren. Etwas Hasserfülltes zu zitieren oder zu zeigen ist legitim, wenn der Artikel es erklärt, zuordnet und für das Thema braucht. Es zu wiederholen, um zu verletzen, ist es nicht.",
+								"type": "text"
+							}
+						],
+						"id": "01a299d3-8e20-700a-b750-43fbf3c64d7b",
+						"type": "paragraph"
+					}
+				],
+				"type": "text"
+			},
+			"01a299d3-8e20-700a-b750-43fc42ee511d": {
+				"children": [
+					"01a299d3-8e20-700a-b750-43fd8d7855dd",
+					"01a299d3-8e20-700a-b750-43fe741829a8"
+				],
+				"type": "section"
+			},
+			"01a299d3-8e20-700a-b750-43fd8d7855dd": {
+				"content": [
+					{
+						"text": "Spam und Missbrauch",
+						"type": "text"
+					}
+				],
+				"type": "heading"
+			},
+			"01a299d3-8e20-700a-b750-43fe741829a8": {
+				"blocks": [
+					{
+						"content": [
+							{
+								"text": "Verbindlich.",
+								"type": "text",
+								"marks": [
+									{
+										"type": "emphasis"
+									}
+								]
+							},
+							{
+								"text": " Nutze Rhemon nicht, um Werbung zu verbreiten oder die Zeit und den Raum anderer zu beanspruchen. Dazu gehören:",
+								"type": "text"
+							}
+						],
+						"id": "01a299d3-8e20-700a-b750-43ff40211c3c",
+						"type": "paragraph"
+					},
+					{
+						"id": "01a299d3-8e20-700a-b750-4400d3e030fd",
+						"items": [
+							{
+								"content": [
+									{
+										"text": "Links, die vor allem Besuche auf eine Website bringen sollen;",
+										"type": "text"
+									}
+								],
+								"id": "01a299d3-8e20-700a-b750-4401860d7b1a"
+							},
+							{
+								"content": [
+									{
+										"text": "derselbe Werbetext oder Link in vielen Artikeln;",
+										"type": "text"
+									}
+								],
+								"id": "01a299d3-8e20-700a-b750-44027845863d"
+							},
+							{
+								"content": [
+									{
+										"text": "Reihen von Artikeln oder Konten, die nur angelegt wurden, um etwas zu bewerben;",
+										"type": "text"
+									}
+								],
+								"id": "01a299d3-8e20-700a-b750-4403758a5090"
+							},
+							{
+								"content": [
+									{
+										"text": "Profile, die nur als Werbefläche dienen;",
+										"type": "text"
+									}
+								],
+								"id": "01a299d3-8e20-700a-b750-4404b1b17cf4"
+							},
+							{
+								"content": [
+									{
+										"text": "Testbearbeitungen in veröffentlichten Artikeln;",
+										"type": "text"
+									}
+								],
+								"id": "01a299d3-8e20-700a-b750-4405a7626754"
+							},
+							{
+								"content": [
+									{
+										"text": "Meldungen, die jemanden schikanieren sollen oder bewusst unwahr sind.",
+										"type": "text"
+									}
+								],
+								"id": "01a299d3-8e20-700a-b750-4406a99b5c38"
+							}
+						],
+						"ordered": false,
+						"type": "list"
+					},
+					{
+						"content": [
+							{
+								"text": "Warum: Jede solche Änderung muss jemand finden und aufräumen, der etwas Besseres vorhatte.",
+								"type": "text"
+							}
+						],
+						"id": "01a299d3-8e20-700a-b750-440736cd88e5",
+						"type": "paragraph"
+					},
+					{
+						"content": [
+							{
+								"text": "Ein Link zur Website einer Band in einem Artikel über diese Band ist kein Spam. Entscheidend ist, ob er den Lesenden hilft. Aus demselben Grund gibt es Grenzen dafür, wie oft ein Konto veröffentlichen, wiederherstellen oder Adressen ändern kann; wenn du eine erreichst, warte, bis sie abläuft.",
+								"type": "text"
+							}
+						],
+						"id": "01a299d3-8e20-700a-b750-44084350f949",
+						"type": "paragraph"
+					}
+				],
+				"type": "text"
+			},
+			"01a299d3-8e20-700a-b750-4409005dcdfd": {
+				"children": [
+					"01a299d3-8e20-700a-b750-440a28c0c5f0",
+					"01a299d3-8e20-700a-b750-440bf34a442d"
+				],
+				"type": "section"
+			},
+			"01a299d3-8e20-700a-b750-440a28c0c5f0": {
+				"content": [
+					{
+						"text": "Schaden an Artikeln",
+						"type": "text"
+					}
+				],
+				"type": "heading"
+			},
+			"01a299d3-8e20-700a-b750-440bf34a442d": {
+				"blocks": [
+					{
+						"content": [
+							{
+								"text": "Vier Dinge schaden eher Artikeln als Menschen. Die Regeln dafür stehen auf der Seite Inhaltliche Integrität unter Richtlinien; in Kürze:",
+								"type": "text"
+							}
+						],
+						"id": "01a299d3-8e20-700a-b750-440ceaeb71ff",
+						"type": "paragraph"
+					},
+					{
+						"id": "01a299d3-8e20-700a-b750-440d6323a211",
+						"items": [
+							{
+								"content": [
+									{
+										"text": "Vandalismus:",
+										"type": "text",
+										"marks": [
+											{
+												"type": "emphasis"
+											}
+										]
+									},
+									{
+										"text": " Beschädige Artikel nicht mit Absicht. Ein Fehler ist kein Vandalismus.",
+										"type": "text"
+									}
+								],
+								"id": "01a299d3-8e20-700a-b750-440ee3e04da6"
+							},
+							{
+								"content": [
+									{
+										"text": "Interessenkonflikte:",
+										"type": "text",
+										"marks": [
+											{
+												"type": "emphasis"
+											}
+										]
+									},
+									{
+										"text": " Du darfst über dich, deine Band oder deine Firma schreiben, aber du sagst es dazu.",
+										"type": "text"
+									}
+								],
+								"id": "01a299d3-8e20-700a-b750-440f87f672cc"
+							},
+							{
+								"content": [
+									{
+										"text": "Manipulation:",
+										"type": "text",
+										"marks": [
+											{
+												"type": "emphasis"
+											}
+										]
+									},
+									{
+										"text": " Sprich keine Änderungen ab, um eine Ansicht durchzusetzen, und nutze nicht mehrere Konten, um als mehrere Personen zu erscheinen.",
+										"type": "text"
+									}
+								],
+								"id": "01a299d3-8e20-700a-b750-4410ed67562e"
+							},
+							{
+								"content": [
+									{
+										"text": "Erfundene Inhalte:",
+										"type": "text",
+										"marks": [
+											{
+												"type": "emphasis"
+											}
+										]
+									},
+									{
+										"text": " Gib Fiktion nicht als Tatsache aus.",
+										"type": "text"
+									}
+								],
+								"id": "01a299d3-8e20-700a-b750-44115dbd0e3e"
+							}
+						],
+						"ordered": false,
+						"type": "list"
+					}
+				],
+				"type": "text"
+			},
+			"01a299d3-8e20-700a-b750-44127d85aaa9": {
+				"children": [
+					"01a299d3-8e20-700a-b750-4413981223e1",
+					"01a299d3-8e20-700a-b750-4414b9964c8e"
+				],
+				"type": "section"
+			},
+			"01a299d3-8e20-700a-b750-4413981223e1": {
+				"content": [
+					{
+						"text": "Sensible Inhalte",
+						"type": "text"
+					}
+				],
+				"type": "heading"
+			},
+			"01a299d3-8e20-700a-b750-4414b9964c8e": {
+				"blocks": [
+					{
+						"content": [
+							{
+								"text": "Eine Enzyklopädie behandelt auch Krieg, Missbrauch, Krankheit, Tod, Sexualität und Extremismus. Solche Themen sind willkommen. Wie du mit ihnen umgehst, beschreiben die Seiten Schreibstil, Visuelle Gestaltung und redaktionelle Freiheit sowie Medien und Übersetzung unter Richtlinien.",
+								"type": "text"
+							}
+						],
+						"id": "01a299d3-8e20-700a-b750-44158040f144",
+						"type": "paragraph"
+					},
+					{
+						"content": [
+							{
+								"text": "Verbindlich.",
+								"type": "text",
+								"marks": [
+									{
+										"type": "emphasis"
+									}
+								]
+							},
+							{
+								"text": " Platziere keine schockierenden, sexuellen oder gewalttätigen Inhalte, wo sie dem Thema nicht dienen, und nutze sie nicht, um zu provozieren. Warum: Lesende können sich nicht auf etwas einstellen, das mit dem geöffneten Artikel nichts zu tun hat.",
+								"type": "text"
+							}
+						],
+						"id": "01a299d3-8e20-700a-b750-4416dcfe113f",
+						"type": "paragraph"
+					},
+					{
+						"content": [
+							{
+								"text": "Empfohlen.",
+								"type": "text",
+								"marks": [
+									{
+										"type": "emphasis"
+									}
+								]
+							},
+							{
+								"text": " Denk daran, dass Menschen, die ein Thema betrifft, den Artikel lesen oder bearbeiten können. Ein sachlicher Ton schützt sie, und er schützt den Artikel.",
+								"type": "text"
+							}
+						],
+						"id": "01a299d3-8e20-700a-b750-4417c529a6c5",
+						"type": "paragraph"
+					}
+				],
+				"type": "text"
+			},
+			"01a299d3-8e20-700a-b750-441872950f62": {
+				"children": [
+					"01a299d3-8e20-700a-b750-4419fdeae626",
+					"01a299d3-8e20-700a-b750-441a1379aa8f"
+				],
+				"type": "section"
+			},
+			"01a299d3-8e20-700a-b750-4419fdeae626": {
+				"content": [
+					{
+						"text": "Wenn dir ein Problem auffällt",
+						"type": "text"
+					}
+				],
+				"type": "heading"
+			},
+			"01a299d3-8e20-700a-b750-441a1379aa8f": {
+				"blocks": [
+					{
+						"content": [
+							{
+								"text": "Entscheide zuerst, um welche Art von Problem es sich handelt. Die meisten Probleme brauchen keine Moderation.",
+								"type": "text"
+							}
+						],
+						"id": "01a299d3-8e20-700a-b750-441bc70a1517",
+						"type": "paragraph"
+					},
+					{
+						"id": "01a299d3-8e20-700a-b750-441cbad612e0",
+						"items": [
+							{
+								"content": [
+									{
+										"text": "Ein Fehler, eine schwache Stelle, eine schlechte Änderung oder Vandalismus.",
+										"type": "text",
+										"marks": [
+											{
+												"type": "emphasis"
+											}
+										]
+									},
+									{
+										"text": " Auf Rhemon lösen Autorinnen und Autoren das selbst: Sie korrigieren den Artikel oder stellen eine frühere Version wieder her. Das braucht keine Erlaubnis, nur ein verifiziertes Konto, und es bleibt für alle nachvollziehbar.",
+										"type": "text"
+									}
+								],
+								"id": "01a299d3-8e20-700a-b750-441d844c0cef"
+							},
+							{
+								"content": [
+									{
+										"text": "Inhalte, die rechtswidrig sein könnten.",
+										"type": "text",
+										"marks": [
+											{
+												"type": "emphasis"
+											}
+										]
+									},
+									{
+										"text": " Nutze die Seite Inhalte melden, die unten auf jeder Seite verlinkt ist, bei Verletzungen von Urheberrecht, Datenschutz oder Persönlichkeitsrechten und bei sonstigen rechtswidrigen Inhalten. Schwere Beleidigungen, Drohungen und offengelegte private Daten können darunter fallen. Streiche die Stelle nicht nur aus dem Text: In früheren Versionen bleibt sie lesbar, bis sie dort entfernt wird.",
+										"type": "text"
+									}
+								],
+								"id": "01a299d3-8e20-700a-b750-441e6adfad73"
+							},
+							{
+								"content": [
+									{
+										"text": "Belästigung oder anderes Verhalten, das gegen diese Richtlinien verstößt, aber nicht rechtswidrig ist.",
+										"type": "text",
+										"marks": [
+											{
+												"type": "emphasis"
+											}
+										]
+									},
+									{
+										"text": " Dafür gibt es auf Rhemon noch keinen Meldeweg.",
+										"type": "text"
+									}
+								],
+								"id": "01a299d3-8e20-700a-b750-441f4a1ff794"
+							}
+						],
+						"ordered": true,
+						"type": "list"
+					},
+					{
+						"content": [
+							{
+								"text": "Antworte im dritten Fall nicht auf dieselbe Weise. Korrigiere, was am Artikel angerichtet wurde, halte deine Zusammenfassung sachlich und notiere dir die Adressen der betroffenen Versionen, denn die Versionsgeschichte zeigt, wer was wann veröffentlicht hat. Wenn du nicht sicher bist, ob etwas rechtswidrig ist, darfst du es melden und das dazusagen. Hat der Betreiber der Installation einen Kontakt veröffentlicht, kannst du ihm dort schreiben. Wenn du dich in Gefahr fühlst, wende dich an die Polizei oder eine Beratungsstelle; Rhemon kann im Notfall nicht helfen.",
+								"type": "text"
+							}
+						],
+						"id": "01a299d3-8e20-700a-b750-4420ddbd7e36",
+						"type": "paragraph"
+					},
+					{
+						"content": [
+							{
+								"text": "Im Browser werden das Bearbeiten von Artikeln und das Wiederherstellen von Versionen zusammen mit Rhemon Studio eingeschaltet, das standardmäßig ausgeschaltet ist. Wo Studio ausgeschaltet ist, kannst du im Browser die Versionsgeschichte lesen und rechtswidrige Inhalte melden, aber einen Artikel nicht selbst korrigieren.",
+								"type": "text"
+							}
+						],
+						"id": "01a299d3-8e20-700a-b750-44214a73f4c3",
+						"type": "paragraph"
+					}
+				],
+				"type": "text"
+			},
+			"01a299d3-8e20-700a-b750-4422833204fe": {
+				"children": [
+					"01a299d3-8e20-700a-b750-442332d04fb1",
+					"01a299d3-8e20-700a-b750-4424d773e56b"
+				],
+				"type": "section"
+			},
+			"01a299d3-8e20-700a-b750-442332d04fb1": {
+				"content": [
+					{
+						"text": "Was passieren kann, wenn Regeln gebrochen werden",
+						"type": "text"
+					}
+				],
+				"type": "heading"
+			},
+			"01a299d3-8e20-700a-b750-4424d773e56b": {
+				"blocks": [
+					{
+						"content": [
+							{
+								"text": "Jede Reaktion soll zum Problem passen. Auf eine ungeschickte Änderung folgen eine Korrektur und eine freundliche Erklärung. Diese Maßnahmen sind möglich; für die ersten beiden gilt, was oben zu Rhemon Studio steht:",
+								"type": "text"
+							}
+						],
+						"id": "01a299d3-8e20-700a-b750-442503007a28",
+						"type": "paragraph"
+					},
+					{
+						"id": "01a299d3-8e20-700a-b750-4426fbd635e9",
+						"items": [
+							{
+								"content": [
+									{
+										"text": "Korrektur.",
+										"type": "text",
+										"marks": [
+											{
+												"type": "emphasis"
+											}
+										]
+									},
+									{
+										"text": " Jede Autorin und jeder Autor kann das Problem beheben und die Änderung erklären.",
+										"type": "text"
+									}
+								],
+								"id": "01a299d3-8e20-700a-b750-442789a5cc35"
+							},
+							{
+								"content": [
+									{
+										"text": "Wiederherstellung.",
+										"type": "text",
+										"marks": [
+											{
+												"type": "emphasis"
+											}
+										]
+									},
+									{
+										"text": " Jede Autorin und jeder Autor kann eine frühere Version wiederherstellen.",
+										"type": "text"
+									}
+								],
+								"id": "01a299d3-8e20-700a-b750-4428a8b29f65"
+							},
+							{
+								"content": [
+									{
+										"text": "Entfernung.",
+										"type": "text",
+										"marks": [
+											{
+												"type": "emphasis"
+											}
+										]
+									},
+									{
+										"text": " Der Betreiber oder befugte Moderatorinnen und Moderatoren entfernen Bilder und, in rechtlichen Fällen und zum Schutz von Personen, Texte aus der aktuellen und aus früheren Versionen endgültig.",
+										"type": "text"
+									}
+								],
+								"id": "01a299d3-8e20-700a-b750-44293ba7cd5d"
+							}
+						],
+						"ordered": false,
+						"type": "list"
+					},
+					{
+						"content": [
+							{
+								"text": "Rhemon kann noch kein Konto sperren und keinen Artikel schützen; beide Funktionen sind in Entwicklung. Was du änderst, bleibt unter deinem Kontonamen in der Versionsgeschichte sichtbar.",
+								"type": "text"
+							}
+						],
+						"id": "01a299d3-8e20-700a-b750-442a5adaf435",
+						"type": "paragraph"
+					},
+					{
+						"content": [
+							{
+								"text": "Wer moderiert, was entfernt werden kann und wie das festgehalten wird, erklärt die Seite Moderation unter Richtlinien.",
+								"type": "text"
+							}
+						],
+						"id": "01a299d3-8e20-700a-b750-442b1b0c90f4",
+						"type": "paragraph"
+					},
+					{
+						"content": [
+							{
+								"text": "Niemand wird moderiert, weil er oder sie über ein unbekanntes Thema schreibt, ungewöhnlich gestaltet, eine Minderheitsmeinung vertritt oder in gutem Glauben einen Fehler macht.",
+								"type": "text"
+							}
+						],
+						"id": "01a299d3-8e20-700a-b750-442c6b4fad01",
+						"type": "paragraph"
+					}
+				],
+				"type": "text"
+			}
+		},
+		"root": "01a299d3-8e20-700a-b750-43c8b864388a",
+		"schema": 1,
+		"sources": {}
+	}
+}

@@ -8,17 +8,15 @@
 				"children": [
 					"01a296ae-bbd0-7635-8135-cc9d35961b03",
 					"01a296ae-bbd0-7635-8135-cc9e18352272",
-					"01a296ae-bbd0-7635-8135-cca2c2c09bf9",
-					"01a296ae-bbd0-7635-8135-cca97fec33d0",
-					"01a296ae-bbd0-7635-8135-ccafd8ca22d4",
-					"01a296ae-bbd0-7635-8135-ccb9577e790b",
-					"01a296ae-bbd0-7635-8135-ccbef8a63759",
-					"01a296ae-bbd0-7635-8135-ccc361e47975",
+					"01a296ae-bbd0-7635-8135-cca39c462a7f",
+					"01a296ae-bbd0-7635-8135-ccaa2bfcc2dc",
+					"01a296ae-bbd0-7635-8135-ccb004f6ba8b",
+					"01a296ae-bbd0-7635-8135-ccba7d4512bd",
+					"01a296ae-bbd0-7635-8135-ccbfb249fd54",
 					"01a296ae-bbd0-7635-8135-ccc9f07f166e",
 					"01a296ae-bbd0-7635-8135-ccd0b0c79a97",
 					"01a296ae-bbd0-7635-8135-ccd7e65d3624",
-					"01a296ae-bbd0-7635-8135-ccdc6c77bed0",
-					"01a296ae-bbd0-7635-8135-cce8517e7b98"
+					"01a296ae-bbd0-7635-8135-ccdc6c77bed0"
 				],
 				"type": "article"
 			},
@@ -36,7 +34,7 @@
 					{
 						"content": [
 							{
-								"text": "What we expect of contributors, how problems are handled and which tools exist today.",
+								"text": "How Rhemon's content stays reliable, fair to people and lawful.",
 								"type": "text"
 							}
 						],
@@ -46,11 +44,21 @@
 					{
 						"content": [
 							{
-								"text": "Rhemon is open: anyone can write about any documentable subject, and normal edits go live immediately. That openness works only if readers can trust what they read, the people we write about are treated fairly and rights holders are respected. This page explains what we expect of contributors, how problems are handled and what tools exist today. Most of it is about good faith.",
+								"text": "Rhemon is open: anyone can write about any documentable subject, and normal edits go live immediately. That openness works only if readers can trust what they read, the people we write about are treated fairly and rights holders are respected. This page is about the content itself: what damages it, what authors disclose, how mistakes are corrected and which rights apply. How contributors treat each other is described on the Community guidelines page in Policies.",
 								"type": "text"
 							}
 						],
 						"id": "01a296ae-bbd0-7635-8135-cca0123ecfbe",
+						"type": "paragraph"
+					},
+					{
+						"content": [
+							{
+								"text": "In the browser, editing articles and restoring versions are switched on together with Rhemon Studio, which is off by default.",
+								"type": "text"
+							}
+						],
+						"id": "01a296ae-bbd0-7635-8135-cca182abaecb",
 						"type": "paragraph"
 					},
 					{
@@ -99,20 +107,20 @@
 								"type": "text"
 							}
 						],
-						"id": "01a296ae-bbd0-7635-8135-cca182abaecb",
+						"id": "01a296ae-bbd0-7635-8135-cca2c2c09bf9",
 						"type": "paragraph"
 					}
 				],
 				"type": "text"
 			},
-			"01a296ae-bbd0-7635-8135-cca2c2c09bf9": {
+			"01a296ae-bbd0-7635-8135-cca39c462a7f": {
 				"children": [
-					"01a296ae-bbd0-7635-8135-cca39c462a7f",
-					"01a296ae-bbd0-7635-8135-cca40c3f05f5"
+					"01a296ae-bbd0-7635-8135-cca40c3f05f5",
+					"01a296ae-bbd0-7635-8135-cca57ae58f66"
 				],
 				"type": "section"
 			},
-			"01a296ae-bbd0-7635-8135-cca39c462a7f": {
+			"01a296ae-bbd0-7635-8135-cca40c3f05f5": {
 				"content": [
 					{
 						"text": "Vandalism",
@@ -121,16 +129,16 @@
 				],
 				"type": "heading"
 			},
-			"01a296ae-bbd0-7635-8135-cca40c3f05f5": {
+			"01a296ae-bbd0-7635-8135-cca57ae58f66": {
 				"blocks": [
 					{
 						"content": [
 							{
-								"text": "Vandalism is an edit made to damage an article rather than improve it: blanking content, inserting nonsense or insults, or spam.",
+								"text": "Vandalism is an edit made to damage an article rather than improve it: blanking content, inserting nonsense or insults, or changing its address, language or kind of text to cause confusion.",
 								"type": "text"
 							}
 						],
-						"id": "01a296ae-bbd0-7635-8135-cca57ae58f66",
+						"id": "01a296ae-bbd0-7635-8135-cca6648f57fb",
 						"type": "paragraph"
 					},
 					{
@@ -145,11 +153,11 @@
 								]
 							},
 							{
-								"text": " Do not vandalise. Why: readers see edits at once.",
+								"text": " Do not vandalize. Why: readers see edits at once.",
 								"type": "text"
 							}
 						],
-						"id": "01a296ae-bbd0-7635-8135-cca6648f57fb",
+						"id": "01a296ae-bbd0-7635-8135-cca78513d5a9",
 						"type": "paragraph"
 					},
 					{
@@ -159,7 +167,7 @@
 								"type": "text"
 							}
 						],
-						"id": "01a296ae-bbd0-7635-8135-cca78513d5a9",
+						"id": "01a296ae-bbd0-7635-8135-cca88c622709",
 						"type": "paragraph"
 					},
 					{
@@ -178,20 +186,20 @@
 								"type": "text"
 							}
 						],
-						"id": "01a296ae-bbd0-7635-8135-cca88c622709",
+						"id": "01a296ae-bbd0-7635-8135-cca97fec33d0",
 						"type": "paragraph"
 					}
 				],
 				"type": "text"
 			},
-			"01a296ae-bbd0-7635-8135-cca97fec33d0": {
+			"01a296ae-bbd0-7635-8135-ccaa2bfcc2dc": {
 				"children": [
-					"01a296ae-bbd0-7635-8135-ccaa2bfcc2dc",
-					"01a296ae-bbd0-7635-8135-ccab6caacba0"
+					"01a296ae-bbd0-7635-8135-ccab6caacba0",
+					"01a296ae-bbd0-7635-8135-ccac02e8c1c3"
 				],
 				"type": "section"
 			},
-			"01a296ae-bbd0-7635-8135-ccaa2bfcc2dc": {
+			"01a296ae-bbd0-7635-8135-ccab6caacba0": {
 				"content": [
 					{
 						"text": "Misleading content",
@@ -200,7 +208,7 @@
 				],
 				"type": "heading"
 			},
-			"01a296ae-bbd0-7635-8135-ccab6caacba0": {
+			"01a296ae-bbd0-7635-8135-ccac02e8c1c3": {
 				"blocks": [
 					{
 						"content": [
@@ -218,17 +226,17 @@
 								"type": "text"
 							}
 						],
-						"id": "01a296ae-bbd0-7635-8135-ccac02e8c1c3",
+						"id": "01a296ae-bbd0-7635-8135-ccadaccf704a",
 						"type": "paragraph"
 					},
 					{
 						"content": [
 							{
-								"text": "Fiction is welcome on Rhemon when it is clearly labelled as fiction (see the Article guidelines page in Policies, \"Kinds of text\"). What is not allowed is fiction that poses as fact.",
+								"text": "Fiction is welcome on Rhemon when it is clearly labeled as fiction (see the Article guidelines page in Policies, \"Kinds of text\"). What is not allowed is fiction that poses as fact.",
 								"type": "text"
 							}
 						],
-						"id": "01a296ae-bbd0-7635-8135-ccadaccf704a",
+						"id": "01a296ae-bbd0-7635-8135-ccaef447de46",
 						"type": "paragraph"
 					},
 					{
@@ -243,24 +251,24 @@
 								]
 							},
 							{
-								"text": " If you are not sure whether something is true, mark the uncertainty (\"reportedly\", \"according to the band's website\") instead of stating it flatly. Rhemon validates only that a source has a type and a title, so care rests with authors.",
+								"text": " If you are not sure whether something is true, say so instead of stating it flatly; the Writing style page in Policies shows how. Rhemon does not check whether a claim is true, so care rests with authors.",
 								"type": "text"
 							}
 						],
-						"id": "01a296ae-bbd0-7635-8135-ccaef447de46",
+						"id": "01a296ae-bbd0-7635-8135-ccafd8ca22d4",
 						"type": "paragraph"
 					}
 				],
 				"type": "text"
 			},
-			"01a296ae-bbd0-7635-8135-ccafd8ca22d4": {
+			"01a296ae-bbd0-7635-8135-ccb004f6ba8b": {
 				"children": [
-					"01a296ae-bbd0-7635-8135-ccb004f6ba8b",
-					"01a296ae-bbd0-7635-8135-ccb1860c7bf0"
+					"01a296ae-bbd0-7635-8135-ccb1860c7bf0",
+					"01a296ae-bbd0-7635-8135-ccb2486f0135"
 				],
 				"type": "section"
 			},
-			"01a296ae-bbd0-7635-8135-ccb004f6ba8b": {
+			"01a296ae-bbd0-7635-8135-ccb1860c7bf0": {
 				"content": [
 					{
 						"text": "Conflicts of interest and paid editing",
@@ -269,31 +277,12 @@
 				],
 				"type": "heading"
 			},
-			"01a296ae-bbd0-7635-8135-ccb1860c7bf0": {
+			"01a296ae-bbd0-7635-8135-ccb2486f0135": {
 				"blocks": [
 					{
 						"content": [
 							{
 								"text": "You may write about yourself, your band, your company or your village. This fits Rhemon's principle of no notability barriers, and the people closest to a subject often know it best. Transparency is what makes it work.",
-								"type": "text"
-							}
-						],
-						"id": "01a296ae-bbd0-7635-8135-ccb2486f0135",
-						"type": "paragraph"
-					},
-					{
-						"content": [
-							{
-								"text": "Binding.",
-								"type": "text",
-								"marks": [
-									{
-										"type": "emphasis"
-									}
-								]
-							},
-							{
-								"text": " Disclose paid editing. If you are paid, or write on behalf of an employer or client, to create or substantially edit an article, say so in the edit summary and name who you work for. If the article as a whole was commissioned, it also carries a short visible note for readers, for example at the end: \"This article was written on behalf of Example Records.\" Why: readers must be able to tell commissioned writing from independent writing.",
 								"type": "text"
 							}
 						],
@@ -312,7 +301,7 @@
 								]
 							},
 							{
-								"text": " Disclose a material conflict of interest in the edit summary, for example \"Disclosure: I am a member of the band.\" A conflict of interest is material when you are the subject, or a close family member, an employee, an owner, a business partner or a direct competitor of the subject, a member of a band, club or small group that is the subject, or hold a role in a larger organisation that is the subject, or when you have a financial interest in how it is presented. It is also material when you have a business or personal connection to a person or company the article covers, and that connection could influence how you present them.",
+								"text": " Disclose paid editing. If you are paid, or write on behalf of an employer or client, to create or substantially edit an article, say so in the edit summary and name who you work for. If the article as a whole was commissioned, it also carries a short visible note for readers, for example at the end: \"This article was written on behalf of Example Records.\" Why: readers must be able to tell commissioned writing from independent writing.",
 								"type": "text"
 							}
 						],
@@ -322,11 +311,30 @@
 					{
 						"content": [
 							{
-								"text": "Keep it proportionate. You do not need to disclose that you are a fan, that you went to a concert, that you live in the same town, that you own the product or that you know someone in passing. One honest sentence is enough; nobody needs your life story.",
+								"text": "Binding.",
+								"type": "text",
+								"marks": [
+									{
+										"type": "emphasis"
+									}
+								]
+							},
+							{
+								"text": " Disclose a material conflict of interest in the edit summary, for example \"Disclosure: I am a member of the band.\" A conflict of interest is material when you are the subject, or a close family member, an employee, an owner, a business partner or a direct competitor of the subject, a member of a band, club or small group that is the subject, or hold a role in a larger organization that is the subject, or when you have a financial interest in how it is presented. It is also material when you have a business or personal connection to a person or company the article covers, and that connection could influence how you present them.",
 								"type": "text"
 							}
 						],
 						"id": "01a296ae-bbd0-7635-8135-ccb562672111",
+						"type": "paragraph"
+					},
+					{
+						"content": [
+							{
+								"text": "Keep it proportionate. You do not need to disclose that you are a fan, that you went to a concert, that you live in the same town, that you own the product or that you know someone in passing. One honest sentence is enough; nobody needs your life story.",
+								"type": "text"
+							}
+						],
+						"id": "01a296ae-bbd0-7635-8135-ccb62b0b7de7",
 						"type": "paragraph"
 					},
 					{
@@ -345,7 +353,7 @@
 								"type": "text"
 							}
 						],
-						"id": "01a296ae-bbd0-7635-8135-ccb62b0b7de7",
+						"id": "01a296ae-bbd0-7635-8135-ccb782671bf9",
 						"type": "paragraph"
 					},
 					{
@@ -355,7 +363,7 @@
 								"type": "text"
 							}
 						],
-						"id": "01a296ae-bbd0-7635-8135-ccb782671bf9",
+						"id": "01a296ae-bbd0-7635-8135-ccb8ebdcb4fa",
 						"type": "paragraph"
 					},
 					{
@@ -365,20 +373,20 @@
 								"type": "text"
 							}
 						],
-						"id": "01a296ae-bbd0-7635-8135-ccb8ebdcb4fa",
+						"id": "01a296ae-bbd0-7635-8135-ccb9577e790b",
 						"type": "paragraph"
 					}
 				],
 				"type": "text"
 			},
-			"01a296ae-bbd0-7635-8135-ccb9577e790b": {
+			"01a296ae-bbd0-7635-8135-ccba7d4512bd": {
 				"children": [
-					"01a296ae-bbd0-7635-8135-ccba7d4512bd",
-					"01a296ae-bbd0-7635-8135-ccbb3af55677"
+					"01a296ae-bbd0-7635-8135-ccbb3af55677",
+					"01a296ae-bbd0-7635-8135-ccbc69c1ea34"
 				],
 				"type": "section"
 			},
-			"01a296ae-bbd0-7635-8135-ccba7d4512bd": {
+			"01a296ae-bbd0-7635-8135-ccbb3af55677": {
 				"content": [
 					{
 						"text": "Manipulation",
@@ -387,7 +395,7 @@
 				],
 				"type": "heading"
 			},
-			"01a296ae-bbd0-7635-8135-ccbb3af55677": {
+			"01a296ae-bbd0-7635-8135-ccbc69c1ea34": {
 				"blocks": [
 					{
 						"content": [
@@ -401,93 +409,34 @@
 								]
 							},
 							{
-								"text": " Do not manipulate the editorial process. This includes coordinated editing to push a view, using several accounts to appear as several people, repeated reverting back and forth (an edit war) and getting around limits. Why: Rhemon works only if edits come from people acting independently and in good faith.",
-								"type": "text"
-							}
-						],
-						"id": "01a296ae-bbd0-7635-8135-ccbc69c1ea34",
-						"type": "paragraph"
-					},
-					{
-						"content": [
-							{
-								"text": "There is no automatic detection, so this relies on the community noticing and acting through the history.",
+								"text": " Do not manipulate the editorial process. This includes coordinated editing to push a view, using several accounts to appear as several people and getting around limits. Why: Rhemon works only if edits come from people acting independently and in good faith.",
 								"type": "text"
 							}
 						],
 						"id": "01a296ae-bbd0-7635-8135-ccbd3f6680c9",
 						"type": "paragraph"
-					}
-				],
-				"type": "text"
-			},
-			"01a296ae-bbd0-7635-8135-ccbef8a63759": {
-				"children": [
-					"01a296ae-bbd0-7635-8135-ccbfb249fd54",
-					"01a296ae-bbd0-7635-8135-ccc0eba3c9d8"
-				],
-				"type": "section"
-			},
-			"01a296ae-bbd0-7635-8135-ccbfb249fd54": {
-				"content": [
-					{
-						"text": "Disputes",
-						"type": "text"
-					}
-				],
-				"type": "heading"
-			},
-			"01a296ae-bbd0-7635-8135-ccc0eba3c9d8": {
-				"blocks": [
-					{
-						"content": [
-							{
-								"text": "Recommended.",
-								"type": "text",
-								"marks": [
-									{
-										"type": "emphasis"
-									}
-								]
-							},
-							{
-								"text": " Assume good faith. Most disagreements come from different knowledge, not bad intent.",
-								"type": "text"
-							}
-						],
-						"id": "01a296ae-bbd0-7635-8135-ccc1694dd634",
-						"type": "paragraph"
 					},
 					{
 						"content": [
 							{
-								"text": "Recommended.",
-								"type": "text",
-								"marks": [
-									{
-										"type": "emphasis"
-									}
-								]
-							},
-							{
-								"text": " Explain your change in the edit summary, especially when you remove or reverse something. Do not revert back and forth: if your change is reverted, explain and try a different approach.",
+								"text": "There is no automatic detection, so this relies on the community noticing and acting through the history. Working on an article together or inviting others to improve it is not manipulation. Undoing each other's changes again and again is covered on the Community guidelines page in Policies.",
 								"type": "text"
 							}
 						],
-						"id": "01a296ae-bbd0-7635-8135-ccc24fd89838",
+						"id": "01a296ae-bbd0-7635-8135-ccbef8a63759",
 						"type": "paragraph"
 					}
 				],
 				"type": "text"
 			},
-			"01a296ae-bbd0-7635-8135-ccc361e47975": {
+			"01a296ae-bbd0-7635-8135-ccbfb249fd54": {
 				"children": [
-					"01a296ae-bbd0-7635-8135-ccc4487d3444",
-					"01a296ae-bbd0-7635-8135-ccc52f1ef701"
+					"01a296ae-bbd0-7635-8135-ccc0eba3c9d8",
+					"01a296ae-bbd0-7635-8135-ccc1694dd634"
 				],
 				"type": "section"
 			},
-			"01a296ae-bbd0-7635-8135-ccc4487d3444": {
+			"01a296ae-bbd0-7635-8135-ccc0eba3c9d8": {
 				"content": [
 					{
 						"text": "Corrections and restorations",
@@ -496,8 +445,18 @@
 				],
 				"type": "heading"
 			},
-			"01a296ae-bbd0-7635-8135-ccc52f1ef701": {
+			"01a296ae-bbd0-7635-8135-ccc1694dd634": {
 				"blocks": [
+					{
+						"content": [
+							{
+								"text": "Articles change, and mistakes are part of that. What matters is that a correction can be followed.",
+								"type": "text"
+							}
+						],
+						"id": "01a296ae-bbd0-7635-8135-ccc24fd89838",
+						"type": "paragraph"
+					},
 					{
 						"content": [
 							{
@@ -511,6 +470,54 @@
 							},
 							{
 								"text": " Correct openly. If you find a mistake, fix it and say what you fixed. If an earlier version was better, restore it and say why.",
+								"type": "text"
+							}
+						],
+						"id": "01a296ae-bbd0-7635-8135-ccc361e47975",
+						"type": "paragraph"
+					},
+					{
+						"content": [
+							{
+								"text": "Recommended.",
+								"type": "text",
+								"marks": [
+									{
+										"type": "emphasis"
+									}
+								]
+							},
+							{
+								"text": " Correct the mistake itself, not only its wording. Check whether the same error also appears in a caption, a fact box, a chart or the opening, and whether the source really says what the article says. If the mistake is also in a linked translation, correct it there too or mention it in the edit summary.",
+								"type": "text"
+							}
+						],
+						"id": "01a296ae-bbd0-7635-8135-ccc4487d3444",
+						"type": "paragraph"
+					},
+					{
+						"content": [
+							{
+								"text": "Recommended.",
+								"type": "text",
+								"marks": [
+									{
+										"type": "emphasis"
+									}
+								]
+							},
+							{
+								"text": " Separate a correction from an update. If something was wrong, correct it. If something was right and has changed since, keep what remains important and add the date of the change.",
+								"type": "text"
+							}
+						],
+						"id": "01a296ae-bbd0-7635-8135-ccc52f1ef701",
+						"type": "paragraph"
+					},
+					{
+						"content": [
+							{
+								"text": "Every published version keeps its author, date and summary in the public history, and anyone can open it. Rhemon cannot compare two versions yet, so a good edit summary is what tells others where to look. Restoring an earlier version does not delete the later ones; it adds a new version.",
 								"type": "text"
 							}
 						],
@@ -618,7 +625,7 @@
 					{
 						"content": [
 							{
-								"text": "The version history stays complete and traceable. Normal authors cannot delete historical content. Only authorised staff can remove content from earlier versions, as described under Moderation below.",
+								"text": "Editing something out of an article does not take it out of the history. Authors cannot delete content from earlier versions; only authorized moderators can, as described on the Moderation page in Policies. If private data or a damaging claim was published, report it as well, even if the current version no longer contains it.",
 								"type": "text"
 							}
 						],
@@ -638,7 +645,7 @@
 			"01a296ae-bbd0-7635-8135-ccd12b6ed92d": {
 				"content": [
 					{
-						"text": "Copyright and licence of text",
+						"text": "Copyright and license of text",
 						"type": "text"
 					}
 				],
@@ -668,7 +675,7 @@
 					{
 						"content": [
 							{
-								"text": "Articles on Rhemon are published under CC BY-SA 4.0. The licence covers the text of the article, not images or other media; they keep their own licence.",
+								"text": "Articles on Rhemon are published under CC BY-SA 4.0. The license covers the text of the article, not images or other media; they keep their own license.",
 								"type": "text"
 							}
 						],
@@ -687,7 +694,7 @@
 								]
 							},
 							{
-								"text": " Each author confirms the licence for themselves, once for each article, before their first publication to it. This applies to creating, editing and restoring, and a translation is a new article with its own confirmation. Nobody confirms on behalf of someone else. Why: only the author can grant the licence for their own contribution.",
+								"text": " Each author confirms the license for themselves, once for each article, before their first publication to it. This applies to creating, editing and restoring, and a translation is a new article with its own confirmation. Nobody confirms on behalf of someone else. Why: only the author can grant the license for their own contribution.",
 								"type": "text"
 							}
 						],
@@ -697,7 +704,7 @@
 					{
 						"content": [
 							{
-								"text": "Rhemon records each confirmation with the licence and the version of its terms, without your IP address. If the terms change, you confirm again before your next publication. Versions published before the confirmation existed carry no recorded licence. A separate confirmation covers the content of your profile page, not your display name or biography.",
+								"text": "Rhemon records each confirmation with the license and the version of its terms, without your IP address. If the terms change, you confirm again before your next publication. Versions published before the confirmation existed carry no recorded license. A separate confirmation covers the content of your profile page, not your display name or biography.",
 								"type": "text"
 							}
 						],
@@ -717,7 +724,7 @@
 			"01a296ae-bbd0-7635-8135-ccd8e96e2197": {
 				"content": [
 					{
-						"text": "Respectful conduct towards other authors",
+						"text": "Reporting unlawful content",
 						"type": "text"
 					}
 				],
@@ -728,16 +735,7 @@
 					{
 						"content": [
 							{
-								"text": "Binding.",
-								"type": "text",
-								"marks": [
-									{
-										"type": "emphasis"
-									}
-								]
-							},
-							{
-								"text": " No harassment, threats or personal attacks. Comment on edits, not on people.",
+								"text": "If something on Rhemon infringes your copyright, violates your privacy or personality rights, or is otherwise unlawful, report it on the Report content page, linked at the bottom of every page. The help page \"Report unlawful content\" explains what to include and what happens next.",
 								"type": "text"
 							}
 						],
@@ -747,16 +745,7 @@
 					{
 						"content": [
 							{
-								"text": "Recommended.",
-								"type": "text",
-								"marks": [
-									{
-										"type": "emphasis"
-									}
-								]
-							},
-							{
-								"text": " Welcome newcomers. A new account is not automatically a bad author, and a first edit may be clumsy. Explain kindly, fix what you can and point out how things work.",
+								"text": "For mistakes and disagreements, edit the article or restore an earlier version instead.",
 								"type": "text"
 							}
 						],
@@ -776,7 +765,7 @@
 			"01a296ae-bbd0-7635-8135-ccddb88d78e4": {
 				"content": [
 					{
-						"text": "Reporting unlawful content",
+						"text": "When rules are broken",
 						"type": "text"
 					}
 				],
@@ -787,196 +776,11 @@
 					{
 						"content": [
 							{
-								"text": "If something on Rhemon infringes your copyright, violates your privacy or personality rights, or is otherwise unlawful, report it on the Report content page, linked at the bottom of every page. You can report:",
+								"text": "Most problems are solved by a correction or a restored version, by any author. Moderation comes last. Who moderates, what can be removed and what stays visible is described on the Moderation page in Policies.",
 								"type": "text"
 							}
 						],
 						"id": "01a296ae-bbd0-7635-8135-ccdf34b78019",
-						"type": "paragraph"
-					},
-					{
-						"id": "01a296ae-bbd0-7635-8135-cce04c175c01",
-						"items": [
-							{
-								"content": [
-									{
-										"text": "copyright infringements;",
-										"type": "text"
-									}
-								],
-								"id": "01a296ae-bbd0-7635-8135-cce102fad719"
-							},
-							{
-								"content": [
-									{
-										"text": "privacy violations;",
-										"type": "text"
-									}
-								],
-								"id": "01a296ae-bbd0-7635-8135-cce24449f40b"
-							},
-							{
-								"content": [
-									{
-										"text": "violations of personality rights;",
-										"type": "text"
-									}
-								],
-								"id": "01a296ae-bbd0-7635-8135-cce36a490a88"
-							},
-							{
-								"content": [
-									{
-										"text": "other unlawful content.",
-										"type": "text"
-									}
-								],
-								"id": "01a296ae-bbd0-7635-8135-cce4d6a8dc32"
-							}
-						],
-						"ordered": false,
-						"type": "list"
-					},
-					{
-						"content": [
-							{
-								"text": "The operator of the installation handles reports. Your report, including your email address, is stored encrypted and used only to assess and answer it. You receive a case reference, but no confirmation email. Your identity is not passed on to the authors automatically; they learn what they need to respond. Urgent cases, such as exposed private data, are handled first. If removed content appears again, report it again.",
-								"type": "text"
-							}
-						],
-						"id": "01a296ae-bbd0-7635-8135-cce5f3d67989",
-						"type": "paragraph"
-					},
-					{
-						"content": [
-							{
-								"text": "Where an installation does not accept reports itself, the page shows how to contact its operator instead. Operators of self-hosted installations are responsible for their own contact and for handling reports.",
-								"type": "text"
-							}
-						],
-						"id": "01a296ae-bbd0-7635-8135-cce6f29fd261",
-						"type": "paragraph"
-					},
-					{
-						"content": [
-							{
-								"text": "For mistakes and disagreements, edit the article or restore an earlier version instead.",
-								"type": "text"
-							}
-						],
-						"id": "01a296ae-bbd0-7635-8135-cce70ba6caa4",
-						"type": "paragraph"
-					}
-				],
-				"type": "text"
-			},
-			"01a296ae-bbd0-7635-8135-cce8517e7b98": {
-				"children": [
-					"01a296ae-bbd0-7635-8135-cce9cb565e91",
-					"01a296ae-bbd0-7635-8135-ccea5ceaa72a"
-				],
-				"type": "section"
-			},
-			"01a296ae-bbd0-7635-8135-cce9cb565e91": {
-				"content": [
-					{
-						"text": "Moderation and what happens when rules are broken",
-						"type": "text"
-					}
-				],
-				"type": "heading"
-			},
-			"01a296ae-bbd0-7635-8135-ccea5ceaa72a": {
-				"blocks": [
-					{
-						"content": [
-							{
-								"text": "Moderators act under permissions granted through roles, and badges never grant permissions. Every privileged action is recorded in an audit log. That log is not public: only holders of a dedicated permission can read it. What readers see publicly is the version, language, address and translation history of every article, and a placeholder such as \"Content removed\" wherever content was removed. Moderators step in for concrete problems: content that is misleading, disrespectful, unreadable, manipulative or unlawful. Taste is never a reason.",
-								"type": "text"
-							}
-						],
-						"id": "01a296ae-bbd0-7635-8135-ccebb53e15e5",
-						"type": "paragraph"
-					},
-					{
-						"content": [
-							{
-								"text": "In this order:",
-								"type": "text"
-							}
-						],
-						"id": "01a296ae-bbd0-7635-8135-ccec4754b884",
-						"type": "paragraph"
-					},
-					{
-						"id": "01a296ae-bbd0-7635-8135-ccedd076d5a4",
-						"items": [
-							{
-								"content": [
-									{
-										"text": "Correction by any author.",
-										"type": "text",
-										"marks": [
-											{
-												"type": "emphasis"
-											}
-										]
-									},
-									{
-										"text": " Fix the problem and explain it.",
-										"type": "text"
-									}
-								],
-								"id": "01a296ae-bbd0-7635-8135-cceea218d020"
-							},
-							{
-								"content": [
-									{
-										"text": "Restoration.",
-										"type": "text",
-										"marks": [
-											{
-												"type": "emphasis"
-											}
-										]
-									},
-									{
-										"text": " Restore an earlier version when the problem is bigger than a quick fix.",
-										"type": "text"
-									}
-								],
-								"id": "01a296ae-bbd0-7635-8135-ccefd76e3fbb"
-							},
-							{
-								"content": [
-									{
-										"text": "Moderation.",
-										"type": "text",
-										"marks": [
-											{
-												"type": "emphasis"
-											}
-										]
-									},
-									{
-										"text": " Authorised staff can remove media, with the reasons copyright, illegal, privacy or other. In legal and protection cases, such as exposed private data or infringed copyright, they can also remove passages of text, headings, sources, edit summaries and addresses from the current and earlier versions. Every removal is logged and leaves a placeholder.",
-										"type": "text"
-									}
-								],
-								"id": "01a296ae-bbd0-7635-8135-ccf00648252b"
-							}
-						],
-						"ordered": true,
-						"type": "list"
-					},
-					{
-						"content": [
-							{
-								"text": "A removal is permanent. It cannot be undone, and restoring an earlier version keeps the removed parts removed. A version whose title was removed cannot be restored. The rest of the version stays as it was, with its author and date, and the history marks it with \"Parts of this version were removed.\" Readers do not see why content was removed.",
-								"type": "text"
-							}
-						],
-						"id": "01a296ae-bbd0-7635-8135-ccf1c83cad89",
 						"type": "paragraph"
 					}
 				],

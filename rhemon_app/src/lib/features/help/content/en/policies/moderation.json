@@ -1,0 +1,947 @@
+{
+	"slug": "moderation",
+	"status": "draft",
+	"updated_at": "2026-12-21T00:00:00Z",
+	"document": {
+		"nodes": {
+			"01a299d3-8e2f-71b2-9f51-f9f9cb72a4b2": {
+				"children": [
+					"01a299d3-8e2f-71b2-9f51-f9fa8649cb5a",
+					"01a299d3-8e2f-71b2-9f51-f9fb79ea0a6e",
+					"01a299d3-8e2f-71b2-9f51-f9ff199eb066",
+					"01a299d3-8e2f-71b2-9f51-fa058372ab27",
+					"01a299d3-8e2f-71b2-9f51-fa106ccfcc99",
+					"01a299d3-8e2f-71b2-9f51-fa19da216234",
+					"01a299d3-8e2f-71b2-9f51-fa24b1067651",
+					"01a299d3-8e2f-71b2-9f51-fa2c3e1a7ca8",
+					"01a299d3-8e2f-71b2-9f51-fa334a429e50",
+					"01a299d3-8e2f-71b2-9f51-fa39d9beac2a",
+					"01a299d3-8e2f-71b2-9f51-fa3eea741076",
+					"01a299d3-8e2f-71b2-9f51-fa45ca1e2684"
+				],
+				"type": "article"
+			},
+			"01a299d3-8e2f-71b2-9f51-f9fa8649cb5a": {
+				"content": [
+					{
+						"text": "Moderation",
+						"type": "text"
+					}
+				],
+				"type": "heading"
+			},
+			"01a299d3-8e2f-71b2-9f51-f9fb79ea0a6e": {
+				"blocks": [
+					{
+						"content": [
+							{
+								"text": "Who moderates on Rhemon, which principles apply and what happens when content is removed.",
+								"type": "text"
+							}
+						],
+						"id": "01a299d3-8e2f-71b2-9f51-f9fc59865b8b",
+						"type": "paragraph"
+					},
+					{
+						"content": [
+							{
+								"text": "Most problems are solved without moderation: someone corrects a mistake or restores an earlier version. Moderation is for the cases where that is not enough. This page explains who may act, what they can do and what you will see.",
+								"type": "text"
+							}
+						],
+						"id": "01a299d3-8e2f-71b2-9f51-f9fd9be6ee03",
+						"type": "paragraph"
+					},
+					{
+						"content": [
+							{
+								"text": "The labels ",
+								"type": "text"
+							},
+							{
+								"text": "Binding",
+								"type": "text",
+								"marks": [
+									{
+										"type": "emphasis"
+									}
+								]
+							},
+							{
+								"text": ", ",
+								"type": "text"
+							},
+							{
+								"text": "Recommended",
+								"type": "text",
+								"marks": [
+									{
+										"type": "emphasis"
+									}
+								]
+							},
+							{
+								"text": " and ",
+								"type": "text"
+							},
+							{
+								"text": "Optional",
+								"type": "text",
+								"marks": [
+									{
+										"type": "emphasis"
+									}
+								]
+							},
+							{
+								"text": " are explained on the Editorial philosophy page in Policies.",
+								"type": "text"
+							}
+						],
+						"id": "01a299d3-8e2f-71b2-9f51-f9fe65bd181c",
+						"type": "paragraph"
+					}
+				],
+				"type": "text"
+			},
+			"01a299d3-8e2f-71b2-9f51-f9ff199eb066": {
+				"children": [
+					"01a299d3-8e2f-71b2-9f51-fa00782d508a",
+					"01a299d3-8e2f-71b2-9f51-fa013f4e97f2"
+				],
+				"type": "section"
+			},
+			"01a299d3-8e2f-71b2-9f51-fa00782d508a": {
+				"content": [
+					{
+						"text": "Who moderates",
+						"type": "text"
+					}
+				],
+				"type": "heading"
+			},
+			"01a299d3-8e2f-71b2-9f51-fa013f4e97f2": {
+				"blocks": [
+					{
+						"content": [
+							{
+								"text": "The operator of the installation is responsible for moderation. Moderators act under permissions that are granted through roles. Each permission covers one task, such as handling reports, removing images, removing text or reading the audit log.",
+								"type": "text"
+							}
+						],
+						"id": "01a299d3-8e2f-71b2-9f51-fa024c7b3d82",
+						"type": "paragraph"
+					},
+					{
+						"content": [
+							{
+								"text": "Badges never grant permissions. A badge next to a name is a recognition; it does not show what someone may do.",
+								"type": "text"
+							}
+						],
+						"id": "01a299d3-8e2f-71b2-9f51-fa0361d328c5",
+						"type": "paragraph"
+					},
+					{
+						"content": [
+							{
+								"text": "Moderators have no editorial privileges. They edit and restore articles like everyone else, within the same limits, and their opinion on a subject counts no more than yours.",
+								"type": "text"
+							}
+						],
+						"id": "01a299d3-8e2f-71b2-9f51-fa04d181fc49",
+						"type": "paragraph"
+					}
+				],
+				"type": "text"
+			},
+			"01a299d3-8e2f-71b2-9f51-fa058372ab27": {
+				"children": [
+					"01a299d3-8e2f-71b2-9f51-fa06ca849522",
+					"01a299d3-8e2f-71b2-9f51-fa07fa2e40f0"
+				],
+				"type": "section"
+			},
+			"01a299d3-8e2f-71b2-9f51-fa06ca849522": {
+				"content": [
+					{
+						"text": "Principles",
+						"type": "text"
+					}
+				],
+				"type": "heading"
+			},
+			"01a299d3-8e2f-71b2-9f51-fa07fa2e40f0": {
+				"blocks": [
+					{
+						"content": [
+							{
+								"text": "Binding.",
+								"type": "text",
+								"marks": [
+									{
+										"type": "emphasis"
+									}
+								]
+							},
+							{
+								"text": " These principles apply to everyone who moderates. Why: moderation is only accepted when it is predictable and fair.",
+								"type": "text"
+							}
+						],
+						"id": "01a299d3-8e2f-71b2-9f51-fa0812b5efb2",
+						"type": "paragraph"
+					},
+					{
+						"id": "01a299d3-8e2f-71b2-9f51-fa09f1ffcc3a",
+						"items": [
+							{
+								"content": [
+									{
+										"text": "Concrete problems, never taste.",
+										"type": "text",
+										"marks": [
+											{
+												"type": "emphasis"
+											}
+										]
+									},
+									{
+										"text": " Moderators step in for content that is misleading, disrespectful, unreadable, manipulative or unlawful. An unusual design, a personal style or a little-known subject is never a reason.",
+										"type": "text"
+									}
+								],
+								"id": "01a299d3-8e2f-71b2-9f51-fa0a64bd7d06"
+							},
+							{
+								"content": [
+									{
+										"text": "The least intrusive measure first.",
+										"type": "text",
+										"marks": [
+											{
+												"type": "emphasis"
+											}
+										]
+									},
+									{
+										"text": " If a correction solves the problem, nothing is removed.",
+										"type": "text"
+									}
+								],
+								"id": "01a299d3-8e2f-71b2-9f51-fa0b38aaf382"
+							},
+							{
+								"content": [
+									{
+										"text": "Proportionality.",
+										"type": "text",
+										"marks": [
+											{
+												"type": "emphasis"
+											}
+										]
+									},
+									{
+										"text": " A measure covers the part that causes the problem. A problem in one paragraph does not cost the rest of the article.",
+										"type": "text"
+									}
+								],
+								"id": "01a299d3-8e2f-71b2-9f51-fa0c9f68b63b"
+							},
+							{
+								"content": [
+									{
+										"text": "Consistency.",
+										"type": "text",
+										"marks": [
+											{
+												"type": "emphasis"
+											}
+										]
+									},
+									{
+										"text": " Similar cases are treated alike, no matter who wrote the text or who complains about it.",
+										"type": "text"
+									}
+								],
+								"id": "01a299d3-8e2f-71b2-9f51-fa0d69111c53"
+							},
+							{
+								"content": [
+									{
+										"text": "Confidentiality.",
+										"type": "text",
+										"marks": [
+											{
+												"type": "emphasis"
+											}
+										]
+									},
+									{
+										"text": " Reports are used only to handle the case. Moderators do not discuss them in public and do not reveal who sent them.",
+										"type": "text"
+									}
+								],
+								"id": "01a299d3-8e2f-71b2-9f51-fa0ec8c6ebfc"
+							},
+							{
+								"content": [
+									{
+										"text": "No decisions in their own interest.",
+										"type": "text",
+										"marks": [
+											{
+												"type": "emphasis"
+											}
+										]
+									},
+									{
+										"text": " Moderators do not decide cases about themselves, people close to them, their employer or clients, or a dispute they take part in. They hand such a case to someone else.",
+										"type": "text"
+									}
+								],
+								"id": "01a299d3-8e2f-71b2-9f51-fa0f844f3eeb"
+							}
+						],
+						"ordered": false,
+						"type": "list"
+					}
+				],
+				"type": "text"
+			},
+			"01a299d3-8e2f-71b2-9f51-fa106ccfcc99": {
+				"children": [
+					"01a299d3-8e2f-71b2-9f51-fa11389e27e5",
+					"01a299d3-8e2f-71b2-9f51-fa125765d035"
+				],
+				"type": "section"
+			},
+			"01a299d3-8e2f-71b2-9f51-fa11389e27e5": {
+				"content": [
+					{
+						"text": "The order of steps",
+						"type": "text"
+					}
+				],
+				"type": "heading"
+			},
+			"01a299d3-8e2f-71b2-9f51-fa125765d035": {
+				"blocks": [
+					{
+						"id": "01a299d3-8e2f-71b2-9f51-fa139baf7d93",
+						"items": [
+							{
+								"content": [
+									{
+										"text": "Correction by anyone.",
+										"type": "text",
+										"marks": [
+											{
+												"type": "emphasis"
+											}
+										]
+									},
+									{
+										"text": " Fix the problem and explain it in the edit summary.",
+										"type": "text"
+									}
+								],
+								"id": "01a299d3-8e2f-71b2-9f51-fa14f8d8e8c4"
+							},
+							{
+								"content": [
+									{
+										"text": "Restoration.",
+										"type": "text",
+										"marks": [
+											{
+												"type": "emphasis"
+											}
+										]
+									},
+									{
+										"text": " Restore an earlier version when the problem is bigger than a quick fix. Every verified account has this right, within a daily limit. Nothing is hidden: the version you replace stays in the history.",
+										"type": "text"
+									}
+								],
+								"id": "01a299d3-8e2f-71b2-9f51-fa15227b5e71"
+							},
+							{
+								"content": [
+									{
+										"text": "Moderation.",
+										"type": "text",
+										"marks": [
+											{
+												"type": "emphasis"
+											}
+										]
+									},
+									{
+										"text": " Moderators with the right permission step in when the first two steps are not enough, for example because the content must not stay visible in earlier versions either.",
+										"type": "text"
+									}
+								],
+								"id": "01a299d3-8e2f-71b2-9f51-fa162091aabe"
+							}
+						],
+						"ordered": true,
+						"type": "list"
+					},
+					{
+						"content": [
+							{
+								"text": "In the browser, editing articles and restoring versions are switched on together with Rhemon Studio, which is off by default. Where Studio is off, you cannot take the first two steps in the browser. The Give feedback page explains where to send mistakes then.",
+								"type": "text"
+							}
+						],
+						"id": "01a299d3-8e2f-71b2-9f51-fa17ad099dc3",
+						"type": "paragraph"
+					},
+					{
+						"content": [
+							{
+								"text": "Recommended.",
+								"type": "text",
+								"marks": [
+									{
+										"type": "emphasis"
+									}
+								]
+							},
+							{
+								"text": " Start with the first step that solves the problem and is open to you. Exposed private data and other unlawful content are the exception: report them right away, whether or not the article can be corrected.",
+								"type": "text"
+							}
+						],
+						"id": "01a299d3-8e2f-71b2-9f51-fa18959f5631",
+						"type": "paragraph"
+					}
+				],
+				"type": "text"
+			},
+			"01a299d3-8e2f-71b2-9f51-fa19da216234": {
+				"children": [
+					"01a299d3-8e2f-71b2-9f51-fa1a9a0484c5",
+					"01a299d3-8e2f-71b2-9f51-fa1b0e36654a"
+				],
+				"type": "section"
+			},
+			"01a299d3-8e2f-71b2-9f51-fa1a9a0484c5": {
+				"content": [
+					{
+						"text": "Reports about unlawful content",
+						"type": "text"
+					}
+				],
+				"type": "heading"
+			},
+			"01a299d3-8e2f-71b2-9f51-fa1b0e36654a": {
+				"blocks": [
+					{
+						"content": [
+							{
+								"text": "Report unlawful content on the Report content page, linked at the bottom of every page. The Report unlawful content page in Safety & Moderation explains how.",
+								"type": "text"
+							}
+						],
+						"id": "01a299d3-8e2f-71b2-9f51-fa1cce1a630d",
+						"type": "paragraph"
+					},
+					{
+						"content": [
+							{
+								"text": "The operator handles a report in these steps:",
+								"type": "text"
+							}
+						],
+						"id": "01a299d3-8e2f-71b2-9f51-fa1d2fe1eff9",
+						"type": "paragraph"
+					},
+					{
+						"id": "01a299d3-8e2f-71b2-9f51-fa1ed915ca57",
+						"items": [
+							{
+								"content": [
+									{
+										"text": "The report is recorded under a case reference.",
+										"type": "text"
+									}
+								],
+								"id": "01a299d3-8e2f-71b2-9f51-fa1f8832aee9"
+							},
+							{
+								"content": [
+									{
+										"text": "It is assessed. Urgent cases, such as exposed private data, come first.",
+										"type": "text"
+									}
+								],
+								"id": "01a299d3-8e2f-71b2-9f51-fa20ffaafe41"
+							},
+							{
+								"content": [
+									{
+										"text": "The operator decides on a measure, or that none is needed.",
+										"type": "text"
+									}
+								],
+								"id": "01a299d3-8e2f-71b2-9f51-fa21e80c6a8a"
+							},
+							{
+								"content": [
+									{
+										"text": "The case is closed once the measure has been carried out.",
+										"type": "text"
+									}
+								],
+								"id": "01a299d3-8e2f-71b2-9f51-fa2224df6268"
+							}
+						],
+						"ordered": true,
+						"type": "list"
+					},
+					{
+						"content": [
+							{
+								"text": "A report does not remove anything by itself, and the number of reports does not decide a case. What counts is whether the content is unlawful.",
+								"type": "text"
+							}
+						],
+						"id": "01a299d3-8e2f-71b2-9f51-fa2374da939c",
+						"type": "paragraph"
+					}
+				],
+				"type": "text"
+			},
+			"01a299d3-8e2f-71b2-9f51-fa24b1067651": {
+				"children": [
+					"01a299d3-8e2f-71b2-9f51-fa254789c09c",
+					"01a299d3-8e2f-71b2-9f51-fa264646877b"
+				],
+				"type": "section"
+			},
+			"01a299d3-8e2f-71b2-9f51-fa254789c09c": {
+				"content": [
+					{
+						"text": "What moderators can remove",
+						"type": "text"
+					}
+				],
+				"type": "heading"
+			},
+			"01a299d3-8e2f-71b2-9f51-fa264646877b": {
+				"blocks": [
+					{
+						"id": "01a299d3-8e2f-71b2-9f51-fa277762be95",
+						"items": [
+							{
+								"content": [
+									{
+										"text": "Images.",
+										"type": "text",
+										"marks": [
+											{
+												"type": "emphasis"
+											}
+										]
+									},
+									{
+										"text": " The possible reasons are copyright, illegal content, privacy and other.",
+										"type": "text"
+									}
+								],
+								"id": "01a299d3-8e2f-71b2-9f51-fa28727ad1a1"
+							},
+							{
+								"content": [
+									{
+										"text": "Parts of an article.",
+										"type": "text",
+										"marks": [
+											{
+												"type": "emphasis"
+											}
+										]
+									},
+									{
+										"text": " Passages of text, headings, sources, edit summaries and earlier addresses, in the current version and in earlier ones.",
+										"type": "text"
+									}
+								],
+								"id": "01a299d3-8e2f-71b2-9f51-fa2964ea0714"
+							},
+							{
+								"content": [
+									{
+										"text": "Profile content.",
+										"type": "text",
+										"marks": [
+											{
+												"type": "emphasis"
+											}
+										]
+									},
+									{
+										"text": " Elements of a profile page, the biography and the display name. A profile page can also be made private.",
+										"type": "text"
+									}
+								],
+								"id": "01a299d3-8e2f-71b2-9f51-fa2ad594a4a1"
+							}
+						],
+						"ordered": false,
+						"type": "list"
+					},
+					{
+						"content": [
+							{
+								"text": "There is no function that deletes or hides a whole article.",
+								"type": "text"
+							}
+						],
+						"id": "01a299d3-8e2f-71b2-9f51-fa2b12043ae0",
+						"type": "paragraph"
+					}
+				],
+				"type": "text"
+			},
+			"01a299d3-8e2f-71b2-9f51-fa2c3e1a7ca8": {
+				"children": [
+					"01a299d3-8e2f-71b2-9f51-fa2db7bffe10",
+					"01a299d3-8e2f-71b2-9f51-fa2e6af4fe4c"
+				],
+				"type": "section"
+			},
+			"01a299d3-8e2f-71b2-9f51-fa2db7bffe10": {
+				"content": [
+					{
+						"text": "Ordinary moderation and permanent removal",
+						"type": "text"
+					}
+				],
+				"type": "heading"
+			},
+			"01a299d3-8e2f-71b2-9f51-fa2e6af4fe4c": {
+				"blocks": [
+					{
+						"content": [
+							{
+								"text": "There are two kinds of intervention, and they differ in what remains.",
+								"type": "text"
+							}
+						],
+						"id": "01a299d3-8e2f-71b2-9f51-fa2f998d2fc9",
+						"type": "paragraph"
+					},
+					{
+						"content": [
+							{
+								"text": "Ordinary moderation",
+								"type": "text",
+								"marks": [
+									{
+										"type": "emphasis"
+									}
+								]
+							},
+							{
+								"text": " works like any other edit: a correction or a restored version. It is public, it carries the name of the account that made it, and it can be reversed like any other edit. The earlier text stays in the version history.",
+								"type": "text"
+							}
+						],
+						"id": "01a299d3-8e2f-71b2-9f51-fa30746a6409",
+						"type": "paragraph"
+					},
+					{
+						"content": [
+							{
+								"text": "Permanent removal",
+								"type": "text",
+								"marks": [
+									{
+										"type": "emphasis"
+									}
+								]
+							},
+							{
+								"text": " takes content out of the stored versions themselves. It cannot be undone, by anyone. Restoring an earlier version keeps the removed parts removed. A version whose title was removed cannot be restored, and neither can a version that still uses a removed image.",
+								"type": "text"
+							}
+						],
+						"id": "01a299d3-8e2f-71b2-9f51-fa313dcfbc28",
+						"type": "paragraph"
+					},
+					{
+						"content": [
+							{
+								"text": "Binding.",
+								"type": "text",
+								"marks": [
+									{
+										"type": "emphasis"
+									}
+								]
+							},
+							{
+								"text": " Removing text from the version history is reserved for legal and protection cases, such as exposed private data or infringed copyright. It is never used for mistakes, quality, vandalism that harms nobody, or disagreements. Why: the history is how readers can check what happened to an article, so it is only touched when keeping the content would harm someone or break the law.",
+								"type": "text"
+							}
+						],
+						"id": "01a299d3-8e2f-71b2-9f51-fa32dbbc9ecf",
+						"type": "paragraph"
+					}
+				],
+				"type": "text"
+			},
+			"01a299d3-8e2f-71b2-9f51-fa334a429e50": {
+				"children": [
+					"01a299d3-8e2f-71b2-9f51-fa343b6b88bf",
+					"01a299d3-8e2f-71b2-9f51-fa35a6970d38"
+				],
+				"type": "section"
+			},
+			"01a299d3-8e2f-71b2-9f51-fa343b6b88bf": {
+				"content": [
+					{
+						"text": "What you see after a removal",
+						"type": "text"
+					}
+				],
+				"type": "heading"
+			},
+			"01a299d3-8e2f-71b2-9f51-fa35a6970d38": {
+				"blocks": [
+					{
+						"content": [
+							{
+								"text": "A placeholder such as \"Content removed\", \"Heading removed\", \"Source removed\" or \"Image removed\" takes the place of removed parts of an article. Where text was removed, the version history marks the version with \"Parts of this version were removed.\" The rest of the version stays as it was, with its author and date. An edit summary that was removed is shown as \"Summary removed\", and a removed address no longer leads to the article.",
+								"type": "text"
+							}
+						],
+						"id": "01a299d3-8e2f-71b2-9f51-fa36c2486085",
+						"type": "paragraph"
+					},
+					{
+						"content": [
+							{
+								"text": "A biography or a display name that was removed leaves no placeholder. The display name then shows the username.",
+								"type": "text"
+							}
+						],
+						"id": "01a299d3-8e2f-71b2-9f51-fa37c66ad486",
+						"type": "paragraph"
+					},
+					{
+						"content": [
+							{
+								"text": "Readers do not see why content was removed. The reason could expose the very person the removal protects.",
+								"type": "text"
+							}
+						],
+						"id": "01a299d3-8e2f-71b2-9f51-fa38e897e56e",
+						"type": "paragraph"
+					}
+				],
+				"type": "text"
+			},
+			"01a299d3-8e2f-71b2-9f51-fa39d9beac2a": {
+				"children": [
+					"01a299d3-8e2f-71b2-9f51-fa3a78843e19",
+					"01a299d3-8e2f-71b2-9f51-fa3ba3ad293c"
+				],
+				"type": "section"
+			},
+			"01a299d3-8e2f-71b2-9f51-fa3a78843e19": {
+				"content": [
+					{
+						"text": "The audit log",
+						"type": "text"
+					}
+				],
+				"type": "heading"
+			},
+			"01a299d3-8e2f-71b2-9f51-fa3ba3ad293c": {
+				"blocks": [
+					{
+						"content": [
+							{
+								"text": "Every removal, every change to roles and every step in handling a report is recorded in an audit log, with the account that acted and the time. Entries cannot be changed or deleted through Rhemon, and they never contain the removed content.",
+								"type": "text"
+							}
+						],
+						"id": "01a299d3-8e2f-71b2-9f51-fa3c188d1bc3",
+						"type": "paragraph"
+					},
+					{
+						"content": [
+							{
+								"text": "The audit log is not public. Only holders of a dedicated permission can read it. What everyone can see is the version, language, address and translation history of every article.",
+								"type": "text"
+							}
+						],
+						"id": "01a299d3-8e2f-71b2-9f51-fa3df7fc3175",
+						"type": "paragraph"
+					}
+				],
+				"type": "text"
+			},
+			"01a299d3-8e2f-71b2-9f51-fa3eea741076": {
+				"children": [
+					"01a299d3-8e2f-71b2-9f51-fa3f09bb7205",
+					"01a299d3-8e2f-71b2-9f51-fa40386a263a"
+				],
+				"type": "section"
+			},
+			"01a299d3-8e2f-71b2-9f51-fa3f09bb7205": {
+				"content": [
+					{
+						"text": "Objections",
+						"type": "text"
+					}
+				],
+				"type": "heading"
+			},
+			"01a299d3-8e2f-71b2-9f51-fa40386a263a": {
+				"blocks": [
+					{
+						"content": [
+							{
+								"text": "If you disagree with a correction or a restoration, you do not need a moderator. The Community guidelines page in Policies, \"When you disagree\", describes how authors settle this among themselves.",
+								"type": "text"
+							}
+						],
+						"id": "01a299d3-8e2f-71b2-9f51-fa419b98c780",
+						"type": "paragraph"
+					},
+					{
+						"content": [
+							{
+								"text": "If you disagree with a decision about a report or a removal, contact the operator. The Report content page shows the contact. Quote the case reference if you have one; otherwise name the address of the article and the version. Say what you think is wrong with the decision.",
+								"type": "text"
+							}
+						],
+						"id": "01a299d3-8e2f-71b2-9f51-fa423ff92d38",
+						"type": "paragraph"
+					},
+					{
+						"content": [
+							{
+								"text": "Recommended.",
+								"type": "text",
+								"marks": [
+									{
+										"type": "emphasis"
+									}
+								]
+							},
+							{
+								"text": " Someone who did not make the decision should review the objection, wherever the operator has another person who can. Why: a second look finds mistakes that the first one missed.",
+								"type": "text"
+							}
+						],
+						"id": "01a299d3-8e2f-71b2-9f51-fa43ccac4feb",
+						"type": "paragraph"
+					},
+					{
+						"content": [
+							{
+								"text": "A permanent removal cannot be reversed, even if an objection succeeds. The content can then only be published again as a new version.",
+								"type": "text"
+							}
+						],
+						"id": "01a299d3-8e2f-71b2-9f51-fa440d54bef7",
+						"type": "paragraph"
+					}
+				],
+				"type": "text"
+			},
+			"01a299d3-8e2f-71b2-9f51-fa45ca1e2684": {
+				"children": [
+					"01a299d3-8e2f-71b2-9f51-fa4693c70cd0",
+					"01a299d3-8e2f-71b2-9f51-fa4704afc16a"
+				],
+				"type": "section"
+			},
+			"01a299d3-8e2f-71b2-9f51-fa4693c70cd0": {
+				"content": [
+					{
+						"text": "What is not available yet",
+						"type": "text"
+					}
+				],
+				"type": "heading"
+			},
+			"01a299d3-8e2f-71b2-9f51-fa4704afc16a": {
+				"blocks": [
+					{
+						"id": "01a299d3-8e2f-71b2-9f51-fa48ad56d69d",
+						"items": [
+							{
+								"content": [
+									{
+										"text": "Suspending accounts and protecting articles from editing.",
+										"type": "text",
+										"marks": [
+											{
+												"type": "emphasis"
+											}
+										]
+									},
+									{
+										"text": " Both are in development.",
+										"type": "text"
+									}
+								],
+								"id": "01a299d3-8e2f-71b2-9f51-fa498687837b"
+							},
+							{
+								"content": [
+									{
+										"text": "A formal appeals procedure.",
+										"type": "text",
+										"marks": [
+											{
+												"type": "emphasis"
+											}
+										]
+									},
+									{
+										"text": " Objections go through the operator's contact.",
+										"type": "text"
+									}
+								],
+								"id": "01a299d3-8e2f-71b2-9f51-fa4a0892122e"
+							},
+							{
+								"content": [
+									{
+										"text": "Automatic notifications.",
+										"type": "text",
+										"marks": [
+											{
+												"type": "emphasis"
+											}
+										]
+									},
+									{
+										"text": " Rhemon does not notify authors or reporters about moderation by itself.",
+										"type": "text"
+									}
+								],
+								"id": "01a299d3-8e2f-71b2-9f51-fa4b0bfb3cb4"
+							}
+						],
+						"ordered": false,
+						"type": "list"
+					}
+				],
+				"type": "text"
+			}
+		},
+		"root": "01a299d3-8e2f-71b2-9f51-f9f9cb72a4b2",
+		"schema": 1,
+		"sources": {}
+	}
+}

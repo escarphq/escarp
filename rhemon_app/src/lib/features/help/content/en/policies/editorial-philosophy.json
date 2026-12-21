@@ -9,9 +9,10 @@
 					"01a296ae-bba0-712e-8066-07817db68601",
 					"01a296ae-bba0-712e-8066-0782fd803527",
 					"01a296ae-bba0-712e-8066-0786223a10b1",
-					"01a296ae-bba0-712e-8066-0791173e1ba0",
-					"01a296ae-bba0-712e-8066-0797877806e9",
-					"01a296ae-bba1-7325-b10e-807b2ddb83a0"
+					"01a296ae-bba0-712e-8066-07923fab4c5b",
+					"01a296ae-bba0-712e-8066-0798e0d710a4",
+					"01a296ae-bba1-7325-b10e-807c2209df63",
+					"01a296ae-bba1-7325-b10e-80883ea0fa55"
 				],
 				"type": "article"
 			},
@@ -108,11 +109,30 @@
 								]
 							},
 							{
-								"text": " How much needs a source depends on the claim and its context. Relevant, contested and consequential claims must be traceable: a quotation, a health, legal or financial claim, a serious claim about a living person. A simple fact about a small subject, or a plain description of a village fountain, does not need a citation. Modest sources such as a local paper, a venue programme or a register entry are welcome when they are what exists.",
+								"text": " How much needs a source depends on the claim and its context. Relevant, contested and consequential claims must be traceable: a quotation, a health, legal or financial claim, a serious claim about a living person. A simple fact about a small subject, or a plain description of a village fountain, does not need a citation. Modest sources such as a local paper, a venue program or a register entry are welcome when they are what exists.",
 								"type": "text"
 							}
 						],
 						"id": "01a296ae-bba0-712e-8066-078af1abf4f9",
+						"type": "paragraph"
+					},
+					{
+						"content": [
+							{
+								"text": "Facts, interpretations and opinions stay apart.",
+								"type": "text",
+								"marks": [
+									{
+										"type": "emphasis"
+									}
+								]
+							},
+							{
+								"text": " A factual article is neutral: it describes what is known, says who holds which view and shows where knowledge is uncertain or contested. That does not make it dull. It lets readers judge for themselves.",
+								"type": "text"
+							}
+						],
+						"id": "01a296ae-bba0-712e-8066-078b1f246f6b",
 						"type": "paragraph"
 					},
 					{
@@ -127,11 +147,11 @@
 								]
 							},
 							{
-								"text": " Rhemon is not only a platform for classic factual articles. Essays, curatorial texts, interpretations and fiction are welcome too, and every text that is not a factual article says what kind of text it is. Personal texts do not have to be artificially neutral, but their perspective must be recognisable. Fiction must be clearly labelled and never presented as documented fact.",
+								"text": " Rhemon is not only a platform for classic factual articles. Essays, curatorial texts, interpretations and fiction are welcome too, and every text that is not a factual article says what kind of text it is. Personal texts do not have to be artificially neutral, but their perspective must be recognizable. Fiction must be clearly labeled and never presented as documented fact.",
 								"type": "text"
 							}
 						],
-						"id": "01a296ae-bba0-712e-8066-078b1f246f6b",
+						"id": "01a296ae-bba0-712e-8066-078c0b259b37",
 						"type": "paragraph"
 					},
 					{
@@ -146,11 +166,11 @@
 								]
 							},
 							{
-								"text": " Rhemon does not decide how an article looks. Experimental design, unusual typography, individual colours, asymmetric layouts and idiosyncratic visual concepts are explicitly welcome. Design should suit its subject: an artist's page can be expressive, a page about a genocide calls for dignity and restraint, a technical subject benefits from clear structure. These are examples, not categories. We step in only for concrete problems: a presentation that is misleading, disrespectful, unreadable, manipulative or unlawful. Never because of taste, and nobody reverts someone else's design just because they would have done it differently.",
+								"text": " Rhemon does not decide how an article looks. Experimental design, unusual typography, individual colors, asymmetric layouts and idiosyncratic visual concepts are explicitly welcome. Design should suit its subject: an artist's page can be expressive, a page about a genocide calls for dignity and restraint, a technical subject benefits from clear structure. These are examples, not categories. We step in only for concrete problems: a presentation that is misleading, disrespectful, unreadable, manipulative or unlawful. Never because of taste, and nobody reverts someone else's design just because they would have done it differently.",
 								"type": "text"
 							}
 						],
-						"id": "01a296ae-bba0-712e-8066-078c0b259b37",
+						"id": "01a296ae-bba0-712e-8066-078d5012a130",
 						"type": "paragraph"
 					},
 					{
@@ -165,11 +185,11 @@
 								]
 							},
 							{
-								"text": " Everything an article means lives in its text, headings, sources, alt text and captions. Its design is free because it is a layer on top. Any reader can switch the design off and still get the whole article, in reading order, on any screen. That safety net is what lets authors be bold.",
+								"text": " Everything an article means lives in its text, headings, sources, alt text and captions. Its design is free because it is a layer on top. An article may explain with images, facts, drawings and arrangement, not only with running text, but nothing may depend on the design alone. Any reader can switch the design off and still get the whole article, in reading order, on any screen. That safety net is what lets authors be bold.",
 								"type": "text"
 							}
 						],
-						"id": "01a296ae-bba0-712e-8066-078d5012a130",
+						"id": "01a296ae-bba0-712e-8066-078e4a85da51",
 						"type": "paragraph"
 					},
 					{
@@ -188,7 +208,7 @@
 								"type": "text"
 							}
 						],
-						"id": "01a296ae-bba0-712e-8066-078e4a85da51",
+						"id": "01a296ae-bba0-712e-8066-078f7a121af7",
 						"type": "paragraph"
 					},
 					{
@@ -203,17 +223,17 @@
 								]
 							},
 							{
-								"text": " People we write about, especially living and private people, deserve accuracy and privacy. Creators deserve respect for their rights: we use their work only when its rights are clear. Anyone affected by unlawful content can report it to the operator of the installation. Fellow authors deserve good faith; a new account is not a bad author.",
+								"text": " People we write about, especially living and private people, deserve accuracy and privacy. Creators deserve respect for their rights: we use their work only when its rights are clear. Anyone affected by unlawful content can report it to the operator of the installation. Fellow authors deserve good faith and respect, also in a disagreement.",
 								"type": "text"
 							}
 						],
-						"id": "01a296ae-bba0-712e-8066-078f7a121af7",
+						"id": "01a296ae-bba0-712e-8066-0790d2bff7bc",
 						"type": "paragraph"
 					},
 					{
 						"content": [
 							{
-								"text": "Open licence, honest attribution.",
+								"text": "Open license, honest attribution.",
 								"type": "text",
 								"marks": [
 									{
@@ -222,24 +242,24 @@
 								]
 							},
 							{
-								"text": " Articles are published under CC BY-SA 4.0, so anyone may reuse them if they credit the authors and share alike. Every author confirms this once for each article they publish to; nobody confirms on behalf of someone else. Images keep their own licences; the article licence never transfers to them. Translations keep their origin traceable: the source version and its authors.",
+								"text": " Articles are published under CC BY-SA 4.0, so anyone may reuse them if they credit the authors and share alike. Every author confirms this once for each article they publish to; nobody confirms on behalf of someone else. Images keep their own licenses; the article license never transfers to them. Translations keep their origin traceable: the source version and its authors.",
 								"type": "text"
 							}
 						],
-						"id": "01a296ae-bba0-712e-8066-0790d2bff7bc",
+						"id": "01a296ae-bba0-712e-8066-0791173e1ba0",
 						"type": "paragraph"
 					}
 				],
 				"type": "text"
 			},
-			"01a296ae-bba0-712e-8066-0791173e1ba0": {
+			"01a296ae-bba0-712e-8066-07923fab4c5b": {
 				"children": [
-					"01a296ae-bba0-712e-8066-07923fab4c5b",
-					"01a296ae-bba0-712e-8066-0793a65ecb71"
+					"01a296ae-bba0-712e-8066-0793a65ecb71",
+					"01a296ae-bba0-712e-8066-07949305d74d"
 				],
 				"type": "section"
 			},
-			"01a296ae-bba0-712e-8066-07923fab4c5b": {
+			"01a296ae-bba0-712e-8066-0793a65ecb71": {
 				"content": [
 					{
 						"text": "Two levels of guidance",
@@ -248,10 +268,10 @@
 				],
 				"type": "heading"
 			},
-			"01a296ae-bba0-712e-8066-0793a65ecb71": {
+			"01a296ae-bba0-712e-8066-07949305d74d": {
 				"blocks": [
 					{
-						"id": "01a296ae-bba0-712e-8066-07949305d74d",
+						"id": "01a296ae-bba0-712e-8066-0795934c2a74",
 						"items": [
 							{
 								"content": [
@@ -269,7 +289,7 @@
 										"type": "text"
 									}
 								],
-								"id": "01a296ae-bba0-712e-8066-0795934c2a74"
+								"id": "01a296ae-bba0-712e-8066-07964e360ae3"
 							},
 							{
 								"content": [
@@ -283,11 +303,11 @@
 										]
 									},
 									{
-										"text": " are the full set for authors, moderators and anyone who wants the details: this page and the six pages below.",
+										"text": " are the full set for authors, moderators and anyone who wants the details: this page and the seven pages listed at the end.",
 										"type": "text"
 									}
 								],
-								"id": "01a296ae-bba0-712e-8066-07964e360ae3"
+								"id": "01a296ae-bba0-712e-8066-0797877806e9"
 							}
 						],
 						"ordered": false,
@@ -296,14 +316,14 @@
 				],
 				"type": "text"
 			},
-			"01a296ae-bba0-712e-8066-0797877806e9": {
+			"01a296ae-bba0-712e-8066-0798e0d710a4": {
 				"children": [
-					"01a296ae-bba0-712e-8066-0798e0d710a4",
-					"01a296ae-bba0-712e-8066-0799f1632240"
+					"01a296ae-bba0-712e-8066-0799f1632240",
+					"01a296ae-bba0-712e-8066-079aed5f0e59"
 				],
 				"type": "section"
 			},
-			"01a296ae-bba0-712e-8066-0798e0d710a4": {
+			"01a296ae-bba0-712e-8066-0799f1632240": {
 				"content": [
 					{
 						"text": "How the guidelines work",
@@ -312,7 +332,7 @@
 				],
 				"type": "heading"
 			},
-			"01a296ae-bba0-712e-8066-0799f1632240": {
+			"01a296ae-bba0-712e-8066-079aed5f0e59": {
 				"blocks": [
 					{
 						"content": [
@@ -321,11 +341,11 @@
 								"type": "text"
 							}
 						],
-						"id": "01a296ae-bba0-712e-8066-079aed5f0e59",
+						"id": "01a296ae-bba0-712e-8066-079bc9df8881",
 						"type": "paragraph"
 					},
 					{
-						"id": "01a296ae-bba0-712e-8066-079bc9df8881",
+						"id": "01a296ae-bba0-712e-8066-079c44b79ace",
 						"items": [
 							{
 								"content": [
@@ -343,7 +363,7 @@
 										"type": "text"
 									}
 								],
-								"id": "01a296ae-bba0-712e-8066-079c44b79ace"
+								"id": "01a296ae-bba0-712e-8066-079d2e37beb7"
 							},
 							{
 								"content": [
@@ -361,7 +381,7 @@
 										"type": "text"
 									}
 								],
-								"id": "01a296ae-bba0-712e-8066-079d2e37beb7"
+								"id": "01a296ae-bba1-7325-b10e-8079e91ae428"
 							},
 							{
 								"content": [
@@ -379,7 +399,7 @@
 										"type": "text"
 									}
 								],
-								"id": "01a296ae-bba1-7325-b10e-8079e91ae428"
+								"id": "01a296ae-bba1-7325-b10e-807a0fc570da"
 							}
 						],
 						"ordered": false,
@@ -388,24 +408,24 @@
 					{
 						"content": [
 							{
-								"text": "When the guidelines do not cover a case, go back to this page. Ask whether the text is documentable or clearly labelled, checkable where it matters, fair to the people in it, lawful, readable for everyone and respectful of its subject. If the answer is yes, it belongs on Rhemon, in whatever form suits it.",
+								"text": "When the guidelines do not cover a case, go back to this page. Ask whether the text is documentable or clearly labeled, checkable where it matters, fair to the people in it, lawful, readable for everyone and respectful of its subject. If the answer is yes, it belongs on Rhemon, in whatever form suits it.",
 								"type": "text"
 							}
 						],
-						"id": "01a296ae-bba1-7325-b10e-807a0fc570da",
+						"id": "01a296ae-bba1-7325-b10e-807b2ddb83a0",
 						"type": "paragraph"
 					}
 				],
 				"type": "text"
 			},
-			"01a296ae-bba1-7325-b10e-807b2ddb83a0": {
+			"01a296ae-bba1-7325-b10e-807c2209df63": {
 				"children": [
-					"01a296ae-bba1-7325-b10e-807c2209df63",
-					"01a296ae-bba1-7325-b10e-807de0588a49"
+					"01a296ae-bba1-7325-b10e-807de0588a49",
+					"01a296ae-bba1-7325-b10e-807e3b1d14d1"
 				],
 				"type": "section"
 			},
-			"01a296ae-bba1-7325-b10e-807c2209df63": {
+			"01a296ae-bba1-7325-b10e-807de0588a49": {
 				"content": [
 					{
 						"text": "The editorial guidelines",
@@ -414,11 +434,39 @@
 				],
 				"type": "heading"
 			},
-			"01a296ae-bba1-7325-b10e-807de0588a49": {
+			"01a296ae-bba1-7325-b10e-807e3b1d14d1": {
 				"blocks": [
 					{
-						"id": "01a296ae-bba1-7325-b10e-807e3b1d14d1",
+						"content": [
+							{
+								"text": "All of these pages are in Policies:",
+								"type": "text"
+							}
+						],
+						"id": "01a296ae-bba1-7325-b10e-807ffa73fad9",
+						"type": "paragraph"
+					},
+					{
+						"id": "01a296ae-bba1-7325-b10e-80800ca4545b",
 						"items": [
+							{
+								"content": [
+									{
+										"text": "What belongs on Rhemon:",
+										"type": "text",
+										"marks": [
+											{
+												"type": "emphasis"
+											}
+										]
+									},
+									{
+										"text": " the short answer to whether your subject fits.",
+										"type": "text"
+									}
+								],
+								"id": "01a296ae-bba1-7325-b10e-8081115c29f0"
+							},
 							{
 								"content": [
 									{
@@ -431,11 +479,11 @@
 										]
 									},
 									{
-										"text": " what an article is, what fits, no notability barriers, kinds of text, structure, short and long articles, quality.",
+										"text": " what an article is, no notability barriers, kinds of text, structure, short and long articles, quality.",
 										"type": "text"
 									}
 								],
-								"id": "01a296ae-bba1-7325-b10e-807ffa73fad9"
+								"id": "01a296ae-bba1-7325-b10e-8082b84734eb"
 							},
 							{
 								"content": [
@@ -449,11 +497,11 @@
 										]
 									},
 									{
-										"text": " clarity, neutral but not bland, technical terms, opinions, controversial subjects, facts and interpretations, personal texts and fiction.",
+										"text": " clarity, neutral but not bland, opinions, controversial subjects, uncertain knowledge, facts and interpretations, personal texts and fiction.",
 										"type": "text"
 									}
 								],
-								"id": "01a296ae-bba1-7325-b10e-80800ca4545b"
+								"id": "01a296ae-bba1-7325-b10e-8083813114a3"
 							},
 							{
 								"content": [
@@ -467,11 +515,11 @@
 										]
 									},
 									{
-										"text": " claims that matter, small sources, primary and secondary sources, when to cite, sources in other kinds of text, conflicting sources.",
+										"text": " claims that matter, what makes a source reliable, small sources, primary and secondary sources, when to cite, conflicting sources.",
 										"type": "text"
 									}
 								],
-								"id": "01a296ae-bba1-7325-b10e-8081115c29f0"
+								"id": "01a296ae-bba1-7325-b10e-8084e8360b2b"
 							},
 							{
 								"content": [
@@ -485,11 +533,11 @@
 										]
 									},
 									{
-										"text": " individual design, design that fits the content, readability, the limits of intervention, other people's design.",
+										"text": " individual design, explaining with layout, charts, tables, diagrams and maps, readability, the limits of intervention, other people's design.",
 										"type": "text"
 									}
 								],
-								"id": "01a296ae-bba1-7325-b10e-8082b84734eb"
+								"id": "01a296ae-bba1-7325-b10e-80850bcabeea"
 							},
 							{
 								"content": [
@@ -503,11 +551,11 @@
 										]
 									},
 									{
-										"text": " what you may use, statutory exceptions, attribution, people in photos, alt text, sensitive images, natural and faithful translations, origin of translations.",
+										"text": " which images you may use, attribution, people in photos, alt text, sensitive images, good translations and their origin.",
 										"type": "text"
 									}
 								],
-								"id": "01a296ae-bba1-7325-b10e-8083813114a3"
+								"id": "01a296ae-bba1-7325-b10e-80865313564f"
 							},
 							{
 								"content": [
@@ -521,14 +569,106 @@
 										]
 									},
 									{
-										"text": " vandalism, misleading content, conflicts of interest and paid editing, disputes, corrections, living people, copyright and licence of text, reporting unlawful content, moderation.",
+										"text": " vandalism, misleading content, conflicts of interest and paid editing, manipulation, corrections, living people, copyright and license of text.",
 										"type": "text"
 									}
 								],
-								"id": "01a296ae-bba1-7325-b10e-8084e8360b2b"
+								"id": "01a296ae-bba1-7325-b10e-8087f3eb470d"
 							}
 						],
 						"ordered": true,
+						"type": "list"
+					}
+				],
+				"type": "text"
+			},
+			"01a296ae-bba1-7325-b10e-80883ea0fa55": {
+				"children": [
+					"01a296ae-bba1-7325-b10e-8089671f59d9",
+					"01a296ae-bba1-7325-b10e-808a49dae174"
+				],
+				"type": "section"
+			},
+			"01a296ae-bba1-7325-b10e-8089671f59d9": {
+				"content": [
+					{
+						"text": "The other policies",
+						"type": "text"
+					}
+				],
+				"type": "heading"
+			},
+			"01a296ae-bba1-7325-b10e-808a49dae174": {
+				"blocks": [
+					{
+						"content": [
+							{
+								"text": "Three more pages in Policies are not about writing, but belong with it:",
+								"type": "text"
+							}
+						],
+						"id": "01a296ae-bba1-7325-b10e-808b79ca6754",
+						"type": "paragraph"
+					},
+					{
+						"id": "01a296ae-bba1-7325-b10e-808c2f927872",
+						"items": [
+							{
+								"content": [
+									{
+										"text": "Community guidelines:",
+										"type": "text",
+										"marks": [
+											{
+												"type": "emphasis"
+											}
+										]
+									},
+									{
+										"text": " how contributors treat each other, disagreements, harassment, discrimination, spam and what to do about a problem.",
+										"type": "text"
+									}
+								],
+								"id": "01a296ae-bba1-7325-b10e-808da24ce0a1"
+							},
+							{
+								"content": [
+									{
+										"text": "Moderation:",
+										"type": "text",
+										"marks": [
+											{
+												"type": "emphasis"
+											}
+										]
+									},
+									{
+										"text": " who moderates, what can be removed and what remains visible.",
+										"type": "text"
+									}
+								],
+								"id": "01a296ae-bba1-7325-b10e-808e65932b10"
+							},
+							{
+								"content": [
+									{
+										"text": "Content licensing:",
+										"type": "text",
+										"marks": [
+											{
+												"type": "emphasis"
+											}
+										]
+									},
+									{
+										"text": " the licenses of articles, media and software at a glance.",
+										"type": "text"
+									}
+								],
+								"id": "01a296ae-bba1-7325-b10e-808fce60ace6"
+							}
+						],
+						"ordered": false,
 						"type": "list"
 					}
 				],

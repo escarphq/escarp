@@ -1,0 +1,947 @@
+{
+	"slug": "moderation",
+	"status": "draft",
+	"updated_at": "2026-12-21T00:00:00Z",
+	"document": {
+		"nodes": {
+			"01a299d3-8e2f-71b2-9f51-f9f9cb72a4b2": {
+				"children": [
+					"01a299d3-8e2f-71b2-9f51-f9fa8649cb5a",
+					"01a299d3-8e2f-71b2-9f51-f9fb79ea0a6e",
+					"01a299d3-8e2f-71b2-9f51-f9ff199eb066",
+					"01a299d3-8e2f-71b2-9f51-fa058372ab27",
+					"01a299d3-8e2f-71b2-9f51-fa106ccfcc99",
+					"01a299d3-8e2f-71b2-9f51-fa19da216234",
+					"01a299d3-8e2f-71b2-9f51-fa24b1067651",
+					"01a299d3-8e2f-71b2-9f51-fa2c3e1a7ca8",
+					"01a299d3-8e2f-71b2-9f51-fa334a429e50",
+					"01a299d3-8e2f-71b2-9f51-fa39d9beac2a",
+					"01a299d3-8e2f-71b2-9f51-fa3eea741076",
+					"01a299d3-8e2f-71b2-9f51-fa45ca1e2684"
+				],
+				"type": "article"
+			},
+			"01a299d3-8e2f-71b2-9f51-f9fa8649cb5a": {
+				"content": [
+					{
+						"text": "Moderation",
+						"type": "text"
+					}
+				],
+				"type": "heading"
+			},
+			"01a299d3-8e2f-71b2-9f51-f9fb79ea0a6e": {
+				"blocks": [
+					{
+						"content": [
+							{
+								"text": "Wer auf Rhemon moderiert, welche Grundsätze gelten und was passiert, wenn Inhalte entfernt werden.",
+								"type": "text"
+							}
+						],
+						"id": "01a299d3-8e2f-71b2-9f51-f9fc59865b8b",
+						"type": "paragraph"
+					},
+					{
+						"content": [
+							{
+								"text": "Die meisten Probleme lösen sich ohne Moderation: Jemand korrigiert einen Fehler oder stellt eine frühere Version wieder her. Moderation ist für die Fälle da, in denen das nicht reicht. Diese Seite erklärt, wer eingreifen darf, was möglich ist und was du davon siehst.",
+								"type": "text"
+							}
+						],
+						"id": "01a299d3-8e2f-71b2-9f51-f9fd9be6ee03",
+						"type": "paragraph"
+					},
+					{
+						"content": [
+							{
+								"text": "Die Kennzeichnungen ",
+								"type": "text"
+							},
+							{
+								"text": "Verbindlich",
+								"type": "text",
+								"marks": [
+									{
+										"type": "emphasis"
+									}
+								]
+							},
+							{
+								"text": ", ",
+								"type": "text"
+							},
+							{
+								"text": "Empfohlen",
+								"type": "text",
+								"marks": [
+									{
+										"type": "emphasis"
+									}
+								]
+							},
+							{
+								"text": " und ",
+								"type": "text"
+							},
+							{
+								"text": "Optional",
+								"type": "text",
+								"marks": [
+									{
+										"type": "emphasis"
+									}
+								]
+							},
+							{
+								"text": " sind auf der Seite Redaktionelle Philosophie unter Richtlinien erklärt.",
+								"type": "text"
+							}
+						],
+						"id": "01a299d3-8e2f-71b2-9f51-f9fe65bd181c",
+						"type": "paragraph"
+					}
+				],
+				"type": "text"
+			},
+			"01a299d3-8e2f-71b2-9f51-f9ff199eb066": {
+				"children": [
+					"01a299d3-8e2f-71b2-9f51-fa00782d508a",
+					"01a299d3-8e2f-71b2-9f51-fa013f4e97f2"
+				],
+				"type": "section"
+			},
+			"01a299d3-8e2f-71b2-9f51-fa00782d508a": {
+				"content": [
+					{
+						"text": "Wer moderiert",
+						"type": "text"
+					}
+				],
+				"type": "heading"
+			},
+			"01a299d3-8e2f-71b2-9f51-fa013f4e97f2": {
+				"blocks": [
+					{
+						"content": [
+							{
+								"text": "Für die Moderation ist der Betreiber der Installation verantwortlich. Moderatorinnen und Moderatoren handeln mit Berechtigungen, die über Rollen vergeben werden. Jede Berechtigung deckt eine Aufgabe ab, zum Beispiel Meldungen bearbeiten, Bilder entfernen, Text entfernen oder das Audit-Protokoll lesen.",
+								"type": "text"
+							}
+						],
+						"id": "01a299d3-8e2f-71b2-9f51-fa024c7b3d82",
+						"type": "paragraph"
+					},
+					{
+						"content": [
+							{
+								"text": "Abzeichen vergeben nie Berechtigungen. Ein Abzeichen neben einem Namen ist eine Anerkennung; es zeigt nicht, was jemand darf.",
+								"type": "text"
+							}
+						],
+						"id": "01a299d3-8e2f-71b2-9f51-fa0361d328c5",
+						"type": "paragraph"
+					},
+					{
+						"content": [
+							{
+								"text": "Moderatorinnen und Moderatoren haben keine redaktionellen Vorrechte. Sie bearbeiten Artikel und stellen Versionen wieder her wie alle anderen, mit denselben Grenzen, und ihre Meinung zu einem Thema zählt nicht mehr als deine.",
+								"type": "text"
+							}
+						],
+						"id": "01a299d3-8e2f-71b2-9f51-fa04d181fc49",
+						"type": "paragraph"
+					}
+				],
+				"type": "text"
+			},
+			"01a299d3-8e2f-71b2-9f51-fa058372ab27": {
+				"children": [
+					"01a299d3-8e2f-71b2-9f51-fa06ca849522",
+					"01a299d3-8e2f-71b2-9f51-fa07fa2e40f0"
+				],
+				"type": "section"
+			},
+			"01a299d3-8e2f-71b2-9f51-fa06ca849522": {
+				"content": [
+					{
+						"text": "Grundsätze",
+						"type": "text"
+					}
+				],
+				"type": "heading"
+			},
+			"01a299d3-8e2f-71b2-9f51-fa07fa2e40f0": {
+				"blocks": [
+					{
+						"content": [
+							{
+								"text": "Verbindlich.",
+								"type": "text",
+								"marks": [
+									{
+										"type": "emphasis"
+									}
+								]
+							},
+							{
+								"text": " Diese Grundsätze gelten für alle, die moderieren. Warum: Moderation wird nur akzeptiert, wenn sie vorhersehbar und fair ist.",
+								"type": "text"
+							}
+						],
+						"id": "01a299d3-8e2f-71b2-9f51-fa0812b5efb2",
+						"type": "paragraph"
+					},
+					{
+						"id": "01a299d3-8e2f-71b2-9f51-fa09f1ffcc3a",
+						"items": [
+							{
+								"content": [
+									{
+										"text": "Konkrete Probleme, nie Geschmack.",
+										"type": "text",
+										"marks": [
+											{
+												"type": "emphasis"
+											}
+										]
+									},
+									{
+										"text": " Moderiert wird bei Inhalten, die irreführend, respektlos, unlesbar, manipulativ oder rechtswidrig sind. Eine ungewöhnliche Gestaltung, ein persönlicher Stil oder ein wenig bekanntes Thema ist nie ein Grund.",
+										"type": "text"
+									}
+								],
+								"id": "01a299d3-8e2f-71b2-9f51-fa0a64bd7d06"
+							},
+							{
+								"content": [
+									{
+										"text": "Das mildeste Mittel zuerst.",
+										"type": "text",
+										"marks": [
+											{
+												"type": "emphasis"
+											}
+										]
+									},
+									{
+										"text": " Löst eine Korrektur das Problem, wird nichts entfernt.",
+										"type": "text"
+									}
+								],
+								"id": "01a299d3-8e2f-71b2-9f51-fa0b38aaf382"
+							},
+							{
+								"content": [
+									{
+										"text": "Verhältnismäßigkeit.",
+										"type": "text",
+										"marks": [
+											{
+												"type": "emphasis"
+											}
+										]
+									},
+									{
+										"text": " Eine Maßnahme betrifft den Teil, der das Problem verursacht. Ein Problem in einem Absatz kostet nicht den Rest des Artikels.",
+										"type": "text"
+									}
+								],
+								"id": "01a299d3-8e2f-71b2-9f51-fa0c9f68b63b"
+							},
+							{
+								"content": [
+									{
+										"text": "Gleichbehandlung.",
+										"type": "text",
+										"marks": [
+											{
+												"type": "emphasis"
+											}
+										]
+									},
+									{
+										"text": " Ähnliche Fälle werden gleich behandelt, egal wer den Text geschrieben hat oder wer sich beschwert.",
+										"type": "text"
+									}
+								],
+								"id": "01a299d3-8e2f-71b2-9f51-fa0d69111c53"
+							},
+							{
+								"content": [
+									{
+										"text": "Vertraulichkeit.",
+										"type": "text",
+										"marks": [
+											{
+												"type": "emphasis"
+											}
+										]
+									},
+									{
+										"text": " Meldungen dienen nur der Bearbeitung des Falls. Wer moderiert, spricht nicht öffentlich darüber und gibt nicht preis, von wem sie stammen.",
+										"type": "text"
+									}
+								],
+								"id": "01a299d3-8e2f-71b2-9f51-fa0ec8c6ebfc"
+							},
+							{
+								"content": [
+									{
+										"text": "Keine Entscheidungen in eigener Sache.",
+										"type": "text",
+										"marks": [
+											{
+												"type": "emphasis"
+											}
+										]
+									},
+									{
+										"text": " Wer moderiert, entscheidet nicht über Fälle, die ihn oder sie selbst, nahestehende Personen, Arbeit- oder Auftraggeber oder einen Streit betreffen, an dem er oder sie beteiligt ist. Solche Fälle gehen an jemand anderen.",
+										"type": "text"
+									}
+								],
+								"id": "01a299d3-8e2f-71b2-9f51-fa0f844f3eeb"
+							}
+						],
+						"ordered": false,
+						"type": "list"
+					}
+				],
+				"type": "text"
+			},
+			"01a299d3-8e2f-71b2-9f51-fa106ccfcc99": {
+				"children": [
+					"01a299d3-8e2f-71b2-9f51-fa11389e27e5",
+					"01a299d3-8e2f-71b2-9f51-fa125765d035"
+				],
+				"type": "section"
+			},
+			"01a299d3-8e2f-71b2-9f51-fa11389e27e5": {
+				"content": [
+					{
+						"text": "Die Reihenfolge der Schritte",
+						"type": "text"
+					}
+				],
+				"type": "heading"
+			},
+			"01a299d3-8e2f-71b2-9f51-fa125765d035": {
+				"blocks": [
+					{
+						"id": "01a299d3-8e2f-71b2-9f51-fa139baf7d93",
+						"items": [
+							{
+								"content": [
+									{
+										"text": "Korrektur durch alle.",
+										"type": "text",
+										"marks": [
+											{
+												"type": "emphasis"
+											}
+										]
+									},
+									{
+										"text": " Behebe das Problem und erkläre es in der Bearbeitungszusammenfassung.",
+										"type": "text"
+									}
+								],
+								"id": "01a299d3-8e2f-71b2-9f51-fa14f8d8e8c4"
+							},
+							{
+								"content": [
+									{
+										"text": "Wiederherstellung.",
+										"type": "text",
+										"marks": [
+											{
+												"type": "emphasis"
+											}
+										]
+									},
+									{
+										"text": " Stelle eine frühere Version wieder her, wenn das Problem größer ist als eine schnelle Korrektur. Dieses Recht hat jedes bestätigte Konto, mit einer täglichen Grenze. Nichts wird verborgen: Die ersetzte Version bleibt in der Versionsgeschichte.",
+										"type": "text"
+									}
+								],
+								"id": "01a299d3-8e2f-71b2-9f51-fa15227b5e71"
+							},
+							{
+								"content": [
+									{
+										"text": "Moderation.",
+										"type": "text",
+										"marks": [
+											{
+												"type": "emphasis"
+											}
+										]
+									},
+									{
+										"text": " Moderatorinnen und Moderatoren mit der passenden Berechtigung greifen ein, wenn die ersten beiden Schritte nicht reichen, zum Beispiel weil der Inhalt auch in früheren Versionen nicht sichtbar bleiben darf.",
+										"type": "text"
+									}
+								],
+								"id": "01a299d3-8e2f-71b2-9f51-fa162091aabe"
+							}
+						],
+						"ordered": true,
+						"type": "list"
+					},
+					{
+						"content": [
+							{
+								"text": "Im Browser werden das Bearbeiten von Artikeln und das Wiederherstellen von Versionen zusammen mit Rhemon Studio eingeschaltet, das standardmäßig ausgeschaltet ist. Wo Studio ausgeschaltet ist, kannst du die ersten beiden Schritte im Browser nicht gehen. Wohin du Fehler dann schickst, erklärt die Seite Feedback geben.",
+								"type": "text"
+							}
+						],
+						"id": "01a299d3-8e2f-71b2-9f51-fa17ad099dc3",
+						"type": "paragraph"
+					},
+					{
+						"content": [
+							{
+								"text": "Empfohlen.",
+								"type": "text",
+								"marks": [
+									{
+										"type": "emphasis"
+									}
+								]
+							},
+							{
+								"text": " Beginne mit dem ersten Schritt, der das Problem löst und dir offensteht. Offengelegte private Daten und andere rechtswidrige Inhalte sind die Ausnahme: Melde sie sofort, unabhängig davon, ob sich der Artikel korrigieren lässt.",
+								"type": "text"
+							}
+						],
+						"id": "01a299d3-8e2f-71b2-9f51-fa18959f5631",
+						"type": "paragraph"
+					}
+				],
+				"type": "text"
+			},
+			"01a299d3-8e2f-71b2-9f51-fa19da216234": {
+				"children": [
+					"01a299d3-8e2f-71b2-9f51-fa1a9a0484c5",
+					"01a299d3-8e2f-71b2-9f51-fa1b0e36654a"
+				],
+				"type": "section"
+			},
+			"01a299d3-8e2f-71b2-9f51-fa1a9a0484c5": {
+				"content": [
+					{
+						"text": "Meldungen über rechtswidrige Inhalte",
+						"type": "text"
+					}
+				],
+				"type": "heading"
+			},
+			"01a299d3-8e2f-71b2-9f51-fa1b0e36654a": {
+				"blocks": [
+					{
+						"content": [
+							{
+								"text": "Melde rechtswidrige Inhalte auf der Seite Inhalte melden, die unten auf jeder Seite verlinkt ist. Wie das geht, erklärt die Seite Rechtswidrige Inhalte melden unter Schutz und Moderation.",
+								"type": "text"
+							}
+						],
+						"id": "01a299d3-8e2f-71b2-9f51-fa1cce1a630d",
+						"type": "paragraph"
+					},
+					{
+						"content": [
+							{
+								"text": "Der Betreiber bearbeitet eine Meldung in diesen Schritten:",
+								"type": "text"
+							}
+						],
+						"id": "01a299d3-8e2f-71b2-9f51-fa1d2fe1eff9",
+						"type": "paragraph"
+					},
+					{
+						"id": "01a299d3-8e2f-71b2-9f51-fa1ed915ca57",
+						"items": [
+							{
+								"content": [
+									{
+										"text": "Die Meldung wird unter einer Vorgangsnummer erfasst.",
+										"type": "text"
+									}
+								],
+								"id": "01a299d3-8e2f-71b2-9f51-fa1f8832aee9"
+							},
+							{
+								"content": [
+									{
+										"text": "Sie wird geprüft. Dringende Fälle, etwa offengelegte private Daten, kommen zuerst.",
+										"type": "text"
+									}
+								],
+								"id": "01a299d3-8e2f-71b2-9f51-fa20ffaafe41"
+							},
+							{
+								"content": [
+									{
+										"text": "Der Betreiber entscheidet über eine Maßnahme oder darüber, dass keine nötig ist.",
+										"type": "text"
+									}
+								],
+								"id": "01a299d3-8e2f-71b2-9f51-fa21e80c6a8a"
+							},
+							{
+								"content": [
+									{
+										"text": "Der Fall wird abgeschlossen, sobald die Maßnahme umgesetzt ist.",
+										"type": "text"
+									}
+								],
+								"id": "01a299d3-8e2f-71b2-9f51-fa2224df6268"
+							}
+						],
+						"ordered": true,
+						"type": "list"
+					},
+					{
+						"content": [
+							{
+								"text": "Eine Meldung allein entfernt nichts, und die Zahl der Meldungen entscheidet keinen Fall. Es zählt, ob der Inhalt rechtswidrig ist.",
+								"type": "text"
+							}
+						],
+						"id": "01a299d3-8e2f-71b2-9f51-fa2374da939c",
+						"type": "paragraph"
+					}
+				],
+				"type": "text"
+			},
+			"01a299d3-8e2f-71b2-9f51-fa24b1067651": {
+				"children": [
+					"01a299d3-8e2f-71b2-9f51-fa254789c09c",
+					"01a299d3-8e2f-71b2-9f51-fa264646877b"
+				],
+				"type": "section"
+			},
+			"01a299d3-8e2f-71b2-9f51-fa254789c09c": {
+				"content": [
+					{
+						"text": "Was Moderatorinnen und Moderatoren entfernen können",
+						"type": "text"
+					}
+				],
+				"type": "heading"
+			},
+			"01a299d3-8e2f-71b2-9f51-fa264646877b": {
+				"blocks": [
+					{
+						"id": "01a299d3-8e2f-71b2-9f51-fa277762be95",
+						"items": [
+							{
+								"content": [
+									{
+										"text": "Bilder.",
+										"type": "text",
+										"marks": [
+											{
+												"type": "emphasis"
+											}
+										]
+									},
+									{
+										"text": " Mögliche Gründe sind Urheberrecht, illegale Inhalte, Datenschutz und sonstige.",
+										"type": "text"
+									}
+								],
+								"id": "01a299d3-8e2f-71b2-9f51-fa28727ad1a1"
+							},
+							{
+								"content": [
+									{
+										"text": "Teile eines Artikels.",
+										"type": "text",
+										"marks": [
+											{
+												"type": "emphasis"
+											}
+										]
+									},
+									{
+										"text": " Textpassagen, Überschriften, Quellen, Bearbeitungszusammenfassungen und frühere Adressen, in der aktuellen und in früheren Versionen.",
+										"type": "text"
+									}
+								],
+								"id": "01a299d3-8e2f-71b2-9f51-fa2964ea0714"
+							},
+							{
+								"content": [
+									{
+										"text": "Profilinhalte.",
+										"type": "text",
+										"marks": [
+											{
+												"type": "emphasis"
+											}
+										]
+									},
+									{
+										"text": " Elemente einer Profilseite, die Biografie und den Anzeigenamen. Eine Profilseite kann außerdem auf privat gesetzt werden.",
+										"type": "text"
+									}
+								],
+								"id": "01a299d3-8e2f-71b2-9f51-fa2ad594a4a1"
+							}
+						],
+						"ordered": false,
+						"type": "list"
+					},
+					{
+						"content": [
+							{
+								"text": "Eine Funktion, die ganze Artikel löscht oder verbirgt, gibt es nicht.",
+								"type": "text"
+							}
+						],
+						"id": "01a299d3-8e2f-71b2-9f51-fa2b12043ae0",
+						"type": "paragraph"
+					}
+				],
+				"type": "text"
+			},
+			"01a299d3-8e2f-71b2-9f51-fa2c3e1a7ca8": {
+				"children": [
+					"01a299d3-8e2f-71b2-9f51-fa2db7bffe10",
+					"01a299d3-8e2f-71b2-9f51-fa2e6af4fe4c"
+				],
+				"type": "section"
+			},
+			"01a299d3-8e2f-71b2-9f51-fa2db7bffe10": {
+				"content": [
+					{
+						"text": "Gewöhnliche Moderation und endgültige Entfernung",
+						"type": "text"
+					}
+				],
+				"type": "heading"
+			},
+			"01a299d3-8e2f-71b2-9f51-fa2e6af4fe4c": {
+				"blocks": [
+					{
+						"content": [
+							{
+								"text": "Es gibt zwei Arten einzugreifen, und sie unterscheiden sich darin, was übrig bleibt.",
+								"type": "text"
+							}
+						],
+						"id": "01a299d3-8e2f-71b2-9f51-fa2f998d2fc9",
+						"type": "paragraph"
+					},
+					{
+						"content": [
+							{
+								"text": "Gewöhnliche Moderation",
+								"type": "text",
+								"marks": [
+									{
+										"type": "emphasis"
+									}
+								]
+							},
+							{
+								"text": " funktioniert wie jede andere Bearbeitung: als Korrektur oder als wiederhergestellte Version. Sie ist öffentlich, trägt den Namen des Kontos, das sie vorgenommen hat, und sie lässt sich wie jede andere Bearbeitung rückgängig machen. Der frühere Text bleibt in der Versionsgeschichte.",
+								"type": "text"
+							}
+						],
+						"id": "01a299d3-8e2f-71b2-9f51-fa30746a6409",
+						"type": "paragraph"
+					},
+					{
+						"content": [
+							{
+								"text": "Endgültige Entfernung",
+								"type": "text",
+								"marks": [
+									{
+										"type": "emphasis"
+									}
+								]
+							},
+							{
+								"text": " nimmt Inhalte aus den gespeicherten Versionen selbst heraus. Niemand kann sie rückgängig machen. Beim Wiederherstellen einer früheren Version bleiben die entfernten Teile entfernt. Eine Version, deren Titel entfernt wurde, lässt sich nicht wiederherstellen, und ebenso wenig eine Version, die noch ein entferntes Bild verwendet.",
+								"type": "text"
+							}
+						],
+						"id": "01a299d3-8e2f-71b2-9f51-fa313dcfbc28",
+						"type": "paragraph"
+					},
+					{
+						"content": [
+							{
+								"text": "Verbindlich.",
+								"type": "text",
+								"marks": [
+									{
+										"type": "emphasis"
+									}
+								]
+							},
+							{
+								"text": " Text aus der Versionsgeschichte zu entfernen ist rechtlichen Fällen und dem Schutz von Personen vorbehalten, etwa bei offengelegten privaten Daten oder verletzten Urheberrechten. Es ist nie das Mittel bei Fehlern, mangelnder Qualität, Vandalismus, der niemandem schadet, oder Meinungsverschiedenheiten. Warum: An der Versionsgeschichte können Lesende prüfen, was mit einem Artikel geschehen ist. Sie wird deshalb nur angetastet, wenn der Inhalt sonst jemandem schaden oder gegen das Recht verstoßen würde.",
+								"type": "text"
+							}
+						],
+						"id": "01a299d3-8e2f-71b2-9f51-fa32dbbc9ecf",
+						"type": "paragraph"
+					}
+				],
+				"type": "text"
+			},
+			"01a299d3-8e2f-71b2-9f51-fa334a429e50": {
+				"children": [
+					"01a299d3-8e2f-71b2-9f51-fa343b6b88bf",
+					"01a299d3-8e2f-71b2-9f51-fa35a6970d38"
+				],
+				"type": "section"
+			},
+			"01a299d3-8e2f-71b2-9f51-fa343b6b88bf": {
+				"content": [
+					{
+						"text": "Was du nach einer Entfernung siehst",
+						"type": "text"
+					}
+				],
+				"type": "heading"
+			},
+			"01a299d3-8e2f-71b2-9f51-fa35a6970d38": {
+				"blocks": [
+					{
+						"content": [
+							{
+								"text": "Ein Platzhalter wie „Inhalt entfernt“, „Überschrift entfernt“, „Quelle entfernt“ oder „Bild entfernt“ tritt an die Stelle entfernter Teile eines Artikels. Wo Text entfernt wurde, kennzeichnet die Versionsgeschichte die Version mit „Teile dieser Version wurden entfernt.“ Der Rest der Version bleibt, wie er war, mit Autorin oder Autor und Datum. Eine entfernte Bearbeitungszusammenfassung wird als „Zusammenfassung entfernt“ angezeigt, und eine entfernte Adresse führt nicht mehr zum Artikel.",
+								"type": "text"
+							}
+						],
+						"id": "01a299d3-8e2f-71b2-9f51-fa36c2486085",
+						"type": "paragraph"
+					},
+					{
+						"content": [
+							{
+								"text": "Eine entfernte Biografie oder ein entfernter Anzeigename hinterlässt keinen Platzhalter. Als Anzeigename erscheint dann der Benutzername.",
+								"type": "text"
+							}
+						],
+						"id": "01a299d3-8e2f-71b2-9f51-fa37c66ad486",
+						"type": "paragraph"
+					},
+					{
+						"content": [
+							{
+								"text": "Lesende sehen nicht, warum Inhalte entfernt wurden. Der Grund könnte genau die Person bloßstellen, die die Entfernung schützt.",
+								"type": "text"
+							}
+						],
+						"id": "01a299d3-8e2f-71b2-9f51-fa38e897e56e",
+						"type": "paragraph"
+					}
+				],
+				"type": "text"
+			},
+			"01a299d3-8e2f-71b2-9f51-fa39d9beac2a": {
+				"children": [
+					"01a299d3-8e2f-71b2-9f51-fa3a78843e19",
+					"01a299d3-8e2f-71b2-9f51-fa3ba3ad293c"
+				],
+				"type": "section"
+			},
+			"01a299d3-8e2f-71b2-9f51-fa3a78843e19": {
+				"content": [
+					{
+						"text": "Das Audit-Protokoll",
+						"type": "text"
+					}
+				],
+				"type": "heading"
+			},
+			"01a299d3-8e2f-71b2-9f51-fa3ba3ad293c": {
+				"blocks": [
+					{
+						"content": [
+							{
+								"text": "Jede Entfernung, jede Änderung an Rollen und jeder Schritt bei der Bearbeitung einer Meldung wird in einem Audit-Protokoll festgehalten, mit dem handelnden Konto und dem Zeitpunkt. Einträge lassen sich über Rhemon weder ändern noch löschen und enthalten nie den entfernten Inhalt.",
+								"type": "text"
+							}
+						],
+						"id": "01a299d3-8e2f-71b2-9f51-fa3c188d1bc3",
+						"type": "paragraph"
+					},
+					{
+						"content": [
+							{
+								"text": "Das Audit-Protokoll ist nicht öffentlich. Nur wer eine eigene Berechtigung besitzt, kann es lesen. Für alle sichtbar ist die Versions-, Sprach-, Adress- und Übersetzungsgeschichte jedes Artikels.",
+								"type": "text"
+							}
+						],
+						"id": "01a299d3-8e2f-71b2-9f51-fa3df7fc3175",
+						"type": "paragraph"
+					}
+				],
+				"type": "text"
+			},
+			"01a299d3-8e2f-71b2-9f51-fa3eea741076": {
+				"children": [
+					"01a299d3-8e2f-71b2-9f51-fa3f09bb7205",
+					"01a299d3-8e2f-71b2-9f51-fa40386a263a"
+				],
+				"type": "section"
+			},
+			"01a299d3-8e2f-71b2-9f51-fa3f09bb7205": {
+				"content": [
+					{
+						"text": "Widerspruch",
+						"type": "text"
+					}
+				],
+				"type": "heading"
+			},
+			"01a299d3-8e2f-71b2-9f51-fa40386a263a": {
+				"blocks": [
+					{
+						"content": [
+							{
+								"text": "Wenn du mit einer Korrektur oder einer Wiederherstellung nicht einverstanden bist, brauchst du keine Moderation. Die Seite Community-Richtlinien unter Richtlinien, „Wenn ihr euch uneinig seid“, beschreibt, wie Autorinnen und Autoren das untereinander klären.",
+								"type": "text"
+							}
+						],
+						"id": "01a299d3-8e2f-71b2-9f51-fa419b98c780",
+						"type": "paragraph"
+					},
+					{
+						"content": [
+							{
+								"text": "Wenn du mit einer Entscheidung über eine Meldung oder eine Entfernung nicht einverstanden bist, wende dich an den Betreiber. Den Kontakt zeigt die Seite Inhalte melden. Nenne die Vorgangsnummer, falls du eine hast, sonst die Adresse des Artikels und die Version. Schreib, was du an der Entscheidung für falsch hältst.",
+								"type": "text"
+							}
+						],
+						"id": "01a299d3-8e2f-71b2-9f51-fa423ff92d38",
+						"type": "paragraph"
+					},
+					{
+						"content": [
+							{
+								"text": "Empfohlen.",
+								"type": "text",
+								"marks": [
+									{
+										"type": "emphasis"
+									}
+								]
+							},
+							{
+								"text": " Den Widerspruch sollte jemand prüfen, der die Entscheidung nicht getroffen hat, wo immer der Betreiber eine weitere Person dafür hat. Warum: Ein zweiter Blick findet Fehler, die dem ersten entgangen sind.",
+								"type": "text"
+							}
+						],
+						"id": "01a299d3-8e2f-71b2-9f51-fa43ccac4feb",
+						"type": "paragraph"
+					},
+					{
+						"content": [
+							{
+								"text": "Eine endgültige Entfernung lässt sich nicht rückgängig machen, auch wenn ein Widerspruch Erfolg hat. Der Inhalt kann dann nur als neue Version erneut veröffentlicht werden.",
+								"type": "text"
+							}
+						],
+						"id": "01a299d3-8e2f-71b2-9f51-fa440d54bef7",
+						"type": "paragraph"
+					}
+				],
+				"type": "text"
+			},
+			"01a299d3-8e2f-71b2-9f51-fa45ca1e2684": {
+				"children": [
+					"01a299d3-8e2f-71b2-9f51-fa4693c70cd0",
+					"01a299d3-8e2f-71b2-9f51-fa4704afc16a"
+				],
+				"type": "section"
+			},
+			"01a299d3-8e2f-71b2-9f51-fa4693c70cd0": {
+				"content": [
+					{
+						"text": "Was noch nicht verfügbar ist",
+						"type": "text"
+					}
+				],
+				"type": "heading"
+			},
+			"01a299d3-8e2f-71b2-9f51-fa4704afc16a": {
+				"blocks": [
+					{
+						"id": "01a299d3-8e2f-71b2-9f51-fa48ad56d69d",
+						"items": [
+							{
+								"content": [
+									{
+										"text": "Konten sperren und Artikel vor Bearbeitung schützen.",
+										"type": "text",
+										"marks": [
+											{
+												"type": "emphasis"
+											}
+										]
+									},
+									{
+										"text": " Beides ist in Entwicklung.",
+										"type": "text"
+									}
+								],
+								"id": "01a299d3-8e2f-71b2-9f51-fa498687837b"
+							},
+							{
+								"content": [
+									{
+										"text": "Ein förmliches Einspruchsverfahren.",
+										"type": "text",
+										"marks": [
+											{
+												"type": "emphasis"
+											}
+										]
+									},
+									{
+										"text": " Widersprüche laufen über den Kontakt des Betreibers.",
+										"type": "text"
+									}
+								],
+								"id": "01a299d3-8e2f-71b2-9f51-fa4a0892122e"
+							},
+							{
+								"content": [
+									{
+										"text": "Automatische Benachrichtigungen.",
+										"type": "text",
+										"marks": [
+											{
+												"type": "emphasis"
+											}
+										]
+									},
+									{
+										"text": " Rhemon benachrichtigt weder Autorinnen und Autoren noch Meldende von selbst über Moderation.",
+										"type": "text"
+									}
+								],
+								"id": "01a299d3-8e2f-71b2-9f51-fa4b0bfb3cb4"
+							}
+						],
+						"ordered": false,
+						"type": "list"
+					}
+				],
+				"type": "text"
+			}
+		},
+		"root": "01a299d3-8e2f-71b2-9f51-f9f9cb72a4b2",
+		"schema": 1,
+		"sources": {}
+	}
+}

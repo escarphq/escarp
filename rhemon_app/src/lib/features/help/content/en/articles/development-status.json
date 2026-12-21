@@ -1,0 +1,533 @@
+{
+	"slug": "development-status",
+	"category": "getting-started",
+	"related": ["rhemon-studio", "private-alpha", "give-feedback", "what-is-rhemon"],
+	"updated_at": "2026-12-21T00:00:00Z",
+	"document": {
+		"nodes": {
+			"01a299d3-8de2-737d-b509-ad681174d753": {
+				"children": [
+					"01a299d3-8de2-737d-b509-ad696cfc86f3",
+					"01a299d3-8de2-737d-b509-ad6ac7d942b9",
+					"01a299d3-8de2-737d-b509-ad6d1b45c646",
+					"01a299d3-8de2-737d-b509-ad791b7ee606",
+					"01a299d3-8de2-737d-b509-ad81583d655a",
+					"01a299d3-8de2-737d-b509-ad8996b68e52",
+					"01a299d3-8de3-75ce-8e1b-e7f1bf928e94"
+				],
+				"type": "article"
+			},
+			"01a299d3-8de2-737d-b509-ad696cfc86f3": {
+				"content": [
+					{
+						"text": "Development status",
+						"type": "text"
+					}
+				],
+				"type": "heading"
+			},
+			"01a299d3-8de2-737d-b509-ad6ac7d942b9": {
+				"blocks": [
+					{
+						"content": [
+							{
+								"text": "What works in Rhemon today, what is being built and what is planned.",
+								"type": "text"
+							}
+						],
+						"id": "01a299d3-8de2-737d-b509-ad6bfa03798a",
+						"type": "paragraph"
+					},
+					{
+						"content": [
+							{
+								"text": "Rhemon is in early development. This page describes the state of the software. The installation you are using may run an older version or have parts switched off.",
+								"type": "text"
+							}
+						],
+						"id": "01a299d3-8de2-737d-b509-ad6c3ddcbd50",
+						"type": "paragraph"
+					}
+				],
+				"type": "text"
+			},
+			"01a299d3-8de2-737d-b509-ad6d1b45c646": {
+				"children": [
+					"01a299d3-8de2-737d-b509-ad6eb3c59af7",
+					"01a299d3-8de2-737d-b509-ad6f38bc9203"
+				],
+				"type": "section"
+			},
+			"01a299d3-8de2-737d-b509-ad6eb3c59af7": {
+				"content": [
+					{
+						"text": "Available today",
+						"type": "text"
+					}
+				],
+				"type": "heading"
+			},
+			"01a299d3-8de2-737d-b509-ad6f38bc9203": {
+				"blocks": [
+					{
+						"id": "01a299d3-8de2-737d-b509-ad70d890a272",
+						"items": [
+							{
+								"content": [
+									{
+										"text": "Reading:",
+										"type": "text",
+										"marks": [
+											{
+												"type": "emphasis"
+											}
+										]
+									},
+									{
+										"text": " articles with their sources and image credits, a plain reader view, search, a random article and the most recently updated articles.",
+										"type": "text"
+									}
+								],
+								"id": "01a299d3-8de2-737d-b509-ad71891611b7"
+							},
+							{
+								"content": [
+									{
+										"text": "Article history:",
+										"type": "text",
+										"marks": [
+											{
+												"type": "emphasis"
+											}
+										]
+									},
+									{
+										"text": " every published version with its date, author and summary, and changes to language and address.",
+										"type": "text"
+									}
+								],
+								"id": "01a299d3-8de2-737d-b509-ad721c083a6c"
+							},
+							{
+								"content": [
+									{
+										"text": "Languages:",
+										"type": "text",
+										"marks": [
+											{
+												"type": "emphasis"
+											}
+										]
+									},
+									{
+										"text": " an interface in English and German, articles in many languages and links between translations.",
+										"type": "text"
+									}
+								],
+								"id": "01a299d3-8de2-737d-b509-ad73a00d1e7b"
+							},
+							{
+								"content": [
+									{
+										"text": "Accounts:",
+										"type": "text",
+										"marks": [
+											{
+												"type": "emphasis"
+											}
+										]
+									},
+									{
+										"text": " registration with a confirmed email address, sign-in, password reset, an overview of your sessions and a public profile.",
+										"type": "text"
+									}
+								],
+								"id": "01a299d3-8de2-737d-b509-ad74918e7e69"
+							},
+							{
+								"content": [
+									{
+										"text": "Reports:",
+										"type": "text",
+										"marks": [
+											{
+												"type": "emphasis"
+											}
+										]
+									},
+									{
+										"text": " a form for unlawful content, or the contact of the operator.",
+										"type": "text"
+									}
+								],
+								"id": "01a299d3-8de2-737d-b509-ad75642e9478"
+							},
+							{
+								"content": [
+									{
+										"text": "Moderation:",
+										"type": "text",
+										"marks": [
+											{
+												"type": "emphasis"
+											}
+										]
+									},
+									{
+										"text": " operators can give accounts permissions through roles, handle reports and remove images, text and other content. There is no user interface for this yet, only a programming interface.",
+										"type": "text"
+									}
+								],
+								"id": "01a299d3-8de2-737d-b509-ad76dc343600"
+							},
+							{
+								"content": [
+									{
+										"text": "Running Rhemon yourself:",
+										"type": "text",
+										"marks": [
+											{
+												"type": "emphasis"
+											}
+										]
+									},
+									{
+										"text": " a setup for your own computer and one for a public installation, with a guide.",
+										"type": "text"
+									}
+								],
+								"id": "01a299d3-8de2-737d-b509-ad77c571de5e"
+							},
+							{
+								"content": [
+									{
+										"text": "Programming interface:",
+										"type": "text",
+										"marks": [
+											{
+												"type": "emphasis"
+											}
+										]
+									},
+									{
+										"text": " a documented public interface for reading articles, among other things.",
+										"type": "text"
+									}
+								],
+								"id": "01a299d3-8de2-737d-b509-ad78fe1c2cf3"
+							}
+						],
+						"ordered": false,
+						"type": "list"
+					}
+				],
+				"type": "text"
+			},
+			"01a299d3-8de2-737d-b509-ad791b7ee606": {
+				"children": [
+					"01a299d3-8de2-737d-b509-ad7af4a2c4b2",
+					"01a299d3-8de2-737d-b509-ad7bdc5da19d"
+				],
+				"type": "section"
+			},
+			"01a299d3-8de2-737d-b509-ad7af4a2c4b2": {
+				"content": [
+					{
+						"text": "In development",
+						"type": "text"
+					}
+				],
+				"type": "heading"
+			},
+			"01a299d3-8de2-737d-b509-ad7bdc5da19d": {
+				"blocks": [
+					{
+						"id": "01a299d3-8de2-737d-b509-ad7c18882901",
+						"items": [
+							{
+								"content": [
+									{
+										"text": "Writing in the browser:",
+										"type": "text",
+										"marks": [
+											{
+												"type": "emphasis"
+											}
+										]
+									},
+									{
+										"text": " the Rhemon Studio page describes how far the editor is. It is switched off by default. Restoring earlier versions in the browser is switched on together with it. A simple editor for text is being built as well.",
+										"type": "text"
+									}
+								],
+								"id": "01a299d3-8de2-737d-b509-ad7d20587721"
+							},
+							{
+								"content": [
+									{
+										"text": "Working together:",
+										"type": "text",
+										"marks": [
+											{
+												"type": "emphasis"
+											}
+										]
+									},
+									{
+										"text": " discussions about articles, an overview of recent changes, the contributions of an account and a comparison of two versions.",
+										"type": "text"
+									}
+								],
+								"id": "01a299d3-8de2-737d-b509-ad7eb8a90ce0"
+							},
+							{
+								"content": [
+									{
+										"text": "Rhemon Console:",
+										"type": "text",
+										"marks": [
+											{
+												"type": "emphasis"
+											}
+										]
+									},
+									{
+										"text": " a workspace for moderation and administration, starting with reports, roles, the audit log and the removal of content.",
+										"type": "text"
+									}
+								],
+								"id": "01a299d3-8de2-737d-b509-ad7fd5e5d118"
+							},
+							{
+								"content": [
+									{
+										"text": "Protection against abuse:",
+										"type": "text",
+										"marks": [
+											{
+												"type": "emphasis"
+											}
+										]
+									},
+									{
+										"text": " suspending accounts and protecting articles.",
+										"type": "text"
+									}
+								],
+								"id": "01a299d3-8de2-737d-b509-ad80a3e68291"
+							}
+						],
+						"ordered": false,
+						"type": "list"
+					}
+				],
+				"type": "text"
+			},
+			"01a299d3-8de2-737d-b509-ad81583d655a": {
+				"children": [
+					"01a299d3-8de2-737d-b509-ad82f5c2ab3f",
+					"01a299d3-8de2-737d-b509-ad83ae108c40"
+				],
+				"type": "section"
+			},
+			"01a299d3-8de2-737d-b509-ad82f5c2ab3f": {
+				"content": [
+					{
+						"text": "Planned",
+						"type": "text"
+					}
+				],
+				"type": "heading"
+			},
+			"01a299d3-8de2-737d-b509-ad83ae108c40": {
+				"blocks": [
+					{
+						"id": "01a299d3-8de2-737d-b509-ad84cb750f37",
+						"items": [
+							{
+								"content": [
+									{
+										"text": "A watchlist, and notifications about articles you follow and replies to you.",
+										"type": "text"
+									}
+								],
+								"id": "01a299d3-8de2-737d-b509-ad85d21a97cb"
+							},
+							{
+								"content": [
+									{
+										"text": "Deleting your account yourself.",
+										"type": "text"
+									}
+								],
+								"id": "01a299d3-8de2-737d-b509-ad862599f0e3"
+							},
+							{
+								"content": [
+									{
+										"text": "Exporting your data.",
+										"type": "text"
+									}
+								],
+								"id": "01a299d3-8de2-737d-b509-ad872adbbc1c"
+							}
+						],
+						"ordered": false,
+						"type": "list"
+					},
+					{
+						"content": [
+							{
+								"text": "The order and the dates are open. Plans can change when something turns out to be more important.",
+								"type": "text"
+							}
+						],
+						"id": "01a299d3-8de2-737d-b509-ad88653f1ff8",
+						"type": "paragraph"
+					}
+				],
+				"type": "text"
+			},
+			"01a299d3-8de2-737d-b509-ad8996b68e52": {
+				"children": [
+					"01a299d3-8de2-737d-b509-ad8a57ecaf6e",
+					"01a299d3-8de2-737d-b509-ad8b3f7b0cfd"
+				],
+				"type": "section"
+			},
+			"01a299d3-8de2-737d-b509-ad8a57ecaf6e": {
+				"content": [
+					{
+						"text": "Limits of an early version",
+						"type": "text"
+					}
+				],
+				"type": "heading"
+			},
+			"01a299d3-8de2-737d-b509-ad8b3f7b0cfd": {
+				"blocks": [
+					{
+						"id": "01a299d3-8de2-737d-b509-ad8c19ac7611",
+						"items": [
+							{
+								"content": [
+									{
+										"text": "There are no releases yet. Updates can bring changes that require manual work from operators.",
+										"type": "text"
+									}
+								],
+								"id": "01a299d3-8de2-737d-b509-ad8d51eeaa13"
+							},
+							{
+								"content": [
+									{
+										"text": "The Rhemon project does not run an installation that is open to the public yet.",
+										"type": "text"
+									}
+								],
+								"id": "01a299d3-8de2-737d-b509-ad8e7729b966"
+							},
+							{
+								"content": [
+									{
+										"text": "You cannot change the email address of your account.",
+										"type": "text"
+									}
+								],
+								"id": "01a299d3-8de2-737d-b509-ad8f649671db"
+							},
+							{
+								"content": [
+									{
+										"text": "Anyone who can open an installation can read it and register there. Rhemon itself has no setting to restrict this.",
+										"type": "text"
+									}
+								],
+								"id": "01a299d3-8de2-737d-b509-ad909e95c29f"
+							},
+							{
+								"content": [
+									{
+										"text": "Automated tests of the interface run only in Chromium. Other browsers may show errors nobody has noticed yet.",
+										"type": "text"
+									}
+								],
+								"id": "01a299d3-8de2-737d-b509-ad91fd393505"
+							},
+							{
+								"content": [
+									{
+										"text": "The documents in Policies are drafts and not in force yet.",
+										"type": "text"
+									}
+								],
+								"id": "01a299d3-8de2-737d-b509-ad92e521f500"
+							}
+						],
+						"ordered": false,
+						"type": "list"
+					}
+				],
+				"type": "text"
+			},
+			"01a299d3-8de3-75ce-8e1b-e7f1bf928e94": {
+				"children": [
+					"01a299d3-8de3-75ce-8e1b-e7f227f59458",
+					"01a299d3-8de3-75ce-8e1b-e7f3df0ff50d"
+				],
+				"type": "section"
+			},
+			"01a299d3-8de3-75ce-8e1b-e7f227f59458": {
+				"content": [
+					{
+						"text": "Follow the development",
+						"type": "text"
+					}
+				],
+				"type": "heading"
+			},
+			"01a299d3-8de3-75ce-8e1b-e7f3df0ff50d": {
+				"blocks": [
+					{
+						"content": [
+							{
+								"text": "Rhemon is developed in the open. The ",
+								"type": "text"
+							},
+							{
+								"marks": [
+									{
+										"href": "https://github.com/rhemonproject/rhemon",
+										"type": "link"
+									}
+								],
+								"text": "repository on GitHub",
+								"type": "text"
+							},
+							{
+								"text": " shows changes to the source code, reported problems and discussions about ideas.",
+								"type": "text"
+							}
+						],
+						"id": "01a299d3-8de3-75ce-8e1b-e7f492ca2be4",
+						"type": "paragraph"
+					},
+					{
+						"content": [
+							{
+								"text": "The Private Alpha page explains the planned closed test phase. The Give feedback page explains where to report errors and suggest ideas.",
+								"type": "text"
+							}
+						],
+						"id": "01a299d3-8de3-75ce-8e1b-e7f5c22fe281",
+						"type": "paragraph"
+					}
+				],
+				"type": "text"
+			}
+		},
+		"root": "01a299d3-8de2-737d-b509-ad681174d753",
+		"schema": 1,
+		"sources": {}
+	}
+}

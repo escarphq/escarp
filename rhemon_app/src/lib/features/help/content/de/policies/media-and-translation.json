@@ -9,7 +9,7 @@
 					"01a296ae-bbc7-70c8-a43d-1552de747b91",
 					"01a296ae-bbc7-70c8-a43d-1553c6cb1236",
 					"01a296ae-bbc7-70c8-a43d-155706543764",
-					"01a296ae-bbc7-70c8-a43d-159a0a61417d"
+					"01a296ae-bbc7-70c8-a43d-159c1e67251b"
 				],
 				"type": "article"
 			},
@@ -104,9 +104,9 @@
 					"01a296ae-bbc7-70c8-a43d-1571b8f509ab",
 					"01a296ae-bbc7-70c8-a43d-1577bc0a3849",
 					"01a296ae-bbc7-70c8-a43d-157c09e29fc5",
-					"01a296ae-bbc7-70c8-a43d-1584be4b7468",
-					"01a296ae-bbc7-70c8-a43d-158ff118bc0e",
-					"01a296ae-bbc7-70c8-a43d-1595131863ed"
+					"01a296ae-bbc7-70c8-a43d-15858167ac72",
+					"01a296ae-bbc7-70c8-a43d-15912db2ba79",
+					"01a296ae-bbc7-70c8-a43d-1597e35e7709"
 				],
 				"type": "section"
 			},
@@ -620,24 +620,43 @@
 					{
 						"content": [
 							{
-								"text": "Metadaten werden für dich behandelt. Rhemon liefert nie deine Originaldatei aus. Es liefert neu kodierte Kopien aus, die EXIF-Daten, GPS-Standort und Farbprofile weglassen.",
+								"text": "Empfohlen.",
+								"type": "text",
+								"marks": [
+									{
+										"type": "emphasis"
+									}
+								]
+							},
+							{
+								"text": " Sag in der Bildunterschrift, wenn ein Bild nicht das ist, wonach es aussieht: über Zuschnitt und Helligkeit hinaus bearbeitet, rekonstruiert, von einem Werkzeug erzeugt oder ein Symbolbild, das nicht das Thema selbst zeigt. Ein manipuliertes Bild als echt auszugeben ist nicht erlaubt; siehe die Seite Inhaltliche Integrität unter Richtlinien.",
 								"type": "text"
 							}
 						],
 						"id": "01a296ae-bbc7-70c8-a43d-15837b41e488",
 						"type": "paragraph"
+					},
+					{
+						"content": [
+							{
+								"text": "Metadaten werden für dich behandelt. Rhemon liefert nie deine Originaldatei aus. Es liefert neu kodierte Kopien aus, die EXIF-Daten, GPS-Standort und Farbprofile weglassen.",
+								"type": "text"
+							}
+						],
+						"id": "01a296ae-bbc7-70c8-a43d-1584be4b7468",
+						"type": "paragraph"
 					}
 				],
 				"type": "text"
 			},
-			"01a296ae-bbc7-70c8-a43d-1584be4b7468": {
+			"01a296ae-bbc7-70c8-a43d-15858167ac72": {
 				"children": [
-					"01a296ae-bbc7-70c8-a43d-15858167ac72",
-					"01a296ae-bbc7-70c8-a43d-1586787e2c82"
+					"01a296ae-bbc7-70c8-a43d-1586787e2c82",
+					"01a296ae-bbc7-70c8-a43d-15870b7538c7"
 				],
 				"type": "section"
 			},
-			"01a296ae-bbc7-70c8-a43d-15858167ac72": {
+			"01a296ae-bbc7-70c8-a43d-1586787e2c82": {
 				"content": [
 					{
 						"text": "Alternativtext und Bildunterschriften",
@@ -646,7 +665,7 @@
 				],
 				"type": "heading"
 			},
-			"01a296ae-bbc7-70c8-a43d-1586787e2c82": {
+			"01a296ae-bbc7-70c8-a43d-15870b7538c7": {
 				"blocks": [
 					{
 						"content": [
@@ -655,7 +674,7 @@
 								"type": "text"
 							}
 						],
-						"id": "01a296ae-bbc7-70c8-a43d-15870b7538c7",
+						"id": "01a296ae-bbc7-70c8-a43d-1588eb783e37",
 						"type": "paragraph"
 					},
 					{
@@ -674,7 +693,7 @@
 								"type": "text"
 							}
 						],
-						"id": "01a296ae-bbc7-70c8-a43d-1588eb783e37",
+						"id": "01a296ae-bbc7-70c8-a43d-158996fa4726",
 						"type": "paragraph"
 					},
 					{
@@ -684,11 +703,11 @@
 								"type": "text"
 							}
 						],
-						"id": "01a296ae-bbc7-70c8-a43d-158996fa4726",
+						"id": "01a296ae-bbc7-70c8-a43d-158aa7f45c89",
 						"type": "paragraph"
 					},
 					{
-						"id": "01a296ae-bbc7-70c8-a43d-158aa7f45c89",
+						"id": "01a296ae-bbc7-70c8-a43d-158b1da71398",
 						"items": [
 							{
 								"content": [
@@ -697,7 +716,7 @@
 										"type": "text"
 									}
 								],
-								"id": "01a296ae-bbc7-70c8-a43d-158b1da71398"
+								"id": "01a296ae-bbc7-70c8-a43d-158c9da99898"
 							},
 							{
 								"content": [
@@ -706,7 +725,7 @@
 										"type": "text"
 									}
 								],
-								"id": "01a296ae-bbc7-70c8-a43d-158c9da99898"
+								"id": "01a296ae-bbc7-70c8-a43d-158d31e9408a"
 							}
 						],
 						"ordered": false,
@@ -724,11 +743,11 @@
 								]
 							},
 							{
-								"text": " Nutze eine Bildunterschrift für Kontext, den auch Sehende brauchen: wer, wo, wann. Eine Bildunterschrift ersetzt den Alternativtext nicht.",
+								"text": " Nenne bei einem Diagramm oder Schaubild die Art, was es vergleicht und das wichtigste Ergebnis, zum Beispiel „Balkendiagramm: Besuche pro Jahr von 2015 bis 2024; die Zahl verdoppelt sich nach 2019.“ Du musst nicht jeden Wert aufzählen.",
 								"type": "text"
 							}
 						],
-						"id": "01a296ae-bbc7-70c8-a43d-158d31e9408a",
+						"id": "01a296ae-bbc7-70c8-a43d-158ef92c410f",
 						"type": "paragraph"
 					},
 					{
@@ -743,24 +762,43 @@
 								]
 							},
 							{
-								"text": " Lege Informationen nicht nur in ein Bild. Wenn ein Diagramm oder Plakat Fakten trägt, nenne sie zusätzlich im Text.",
+								"text": " Nutze eine Bildunterschrift für Kontext, den auch Sehende brauchen: wer, wo, wann. Eine Bildunterschrift ersetzt den Alternativtext nicht.",
 								"type": "text"
 							}
 						],
-						"id": "01a296ae-bbc7-70c8-a43d-158ef92c410f",
+						"id": "01a296ae-bbc7-70c8-a43d-158ff118bc0e",
+						"type": "paragraph"
+					},
+					{
+						"content": [
+							{
+								"text": "Empfohlen.",
+								"type": "text",
+								"marks": [
+									{
+										"type": "emphasis"
+									}
+								]
+							},
+							{
+								"text": " Lege Informationen nicht nur in ein Bild. Wenn ein Diagramm oder Plakat Fakten trägt, nenne sie zusätzlich im Text. Wie Diagramme ehrlich und lesbar werden, beschreibt die Seite Visuelle Gestaltung und redaktionelle Freiheit unter Richtlinien.",
+								"type": "text"
+							}
+						],
+						"id": "01a296ae-bbc7-70c8-a43d-1590e88739d6",
 						"type": "paragraph"
 					}
 				],
 				"type": "text"
 			},
-			"01a296ae-bbc7-70c8-a43d-158ff118bc0e": {
+			"01a296ae-bbc7-70c8-a43d-15912db2ba79": {
 				"children": [
-					"01a296ae-bbc7-70c8-a43d-1590e88739d6",
-					"01a296ae-bbc7-70c8-a43d-15912db2ba79"
+					"01a296ae-bbc7-70c8-a43d-1592ba9d563b",
+					"01a296ae-bbc7-70c8-a43d-1593d5898740"
 				],
 				"type": "section"
 			},
-			"01a296ae-bbc7-70c8-a43d-1590e88739d6": {
+			"01a296ae-bbc7-70c8-a43d-1592ba9d563b": {
 				"content": [
 					{
 						"text": "Historische und sensible Bilder",
@@ -769,7 +807,7 @@
 				],
 				"type": "heading"
 			},
-			"01a296ae-bbc7-70c8-a43d-15912db2ba79": {
+			"01a296ae-bbc7-70c8-a43d-1593d5898740": {
 				"blocks": [
 					{
 						"content": [
@@ -787,7 +825,7 @@
 								"type": "text"
 							}
 						],
-						"id": "01a296ae-bbc7-70c8-a43d-1592ba9d563b",
+						"id": "01a296ae-bbc7-70c8-a43d-1594394ba97a",
 						"type": "paragraph"
 					},
 					{
@@ -806,7 +844,7 @@
 								"type": "text"
 							}
 						],
-						"id": "01a296ae-bbc7-70c8-a43d-1593d5898740",
+						"id": "01a296ae-bbc7-70c8-a43d-1595131863ed",
 						"type": "paragraph"
 					},
 					{
@@ -816,20 +854,20 @@
 								"type": "text"
 							}
 						],
-						"id": "01a296ae-bbc7-70c8-a43d-1594394ba97a",
+						"id": "01a296ae-bbc7-70c8-a43d-159633f022a5",
 						"type": "paragraph"
 					}
 				],
 				"type": "text"
 			},
-			"01a296ae-bbc7-70c8-a43d-1595131863ed": {
+			"01a296ae-bbc7-70c8-a43d-1597e35e7709": {
 				"children": [
-					"01a296ae-bbc7-70c8-a43d-159633f022a5",
-					"01a296ae-bbc7-70c8-a43d-1597e35e7709"
+					"01a296ae-bbc7-70c8-a43d-15984c68ccee",
+					"01a296ae-bbc7-70c8-a43d-15992d689743"
 				],
 				"type": "section"
 			},
-			"01a296ae-bbc7-70c8-a43d-159633f022a5": {
+			"01a296ae-bbc7-70c8-a43d-15984c68ccee": {
 				"content": [
 					{
 						"text": "Formate und Entfernung",
@@ -838,7 +876,7 @@
 				],
 				"type": "heading"
 			},
-			"01a296ae-bbc7-70c8-a43d-1597e35e7709": {
+			"01a296ae-bbc7-70c8-a43d-15992d689743": {
 				"blocks": [
 					{
 						"content": [
@@ -847,34 +885,34 @@
 								"type": "text"
 							}
 						],
-						"id": "01a296ae-bbc7-70c8-a43d-15984c68ccee",
+						"id": "01a296ae-bbc7-70c8-a43d-159a0a61417d",
 						"type": "paragraph"
 					},
 					{
 						"content": [
 							{
-								"text": "Befugte Mitarbeitende können Medien aus Gründen des Urheberrechts, wegen illegaler Inhalte, des Datenschutzes oder aus anderen Gründen entfernen. Die Aktion wird protokolliert und hinterlässt im Artikel einen Platzhalter „Bild entfernt“. Das Entfernen eines Bildes entfernt nicht den Artikel.",
+								"text": "Wird ein Bild entfernt, tritt der Platzhalter „Bild entfernt“ an seine Stelle, und der Artikel bleibt. Wer Bilder aus welchen Gründen entfernen darf, beschreibt die Seite Moderation unter Richtlinien.",
 								"type": "text"
 							}
 						],
-						"id": "01a296ae-bbc7-70c8-a43d-15992d689743",
+						"id": "01a296ae-bbc7-70c8-a43d-159bb8e45b6c",
 						"type": "paragraph"
 					}
 				],
 				"type": "text"
 			},
-			"01a296ae-bbc7-70c8-a43d-159a0a61417d": {
+			"01a296ae-bbc7-70c8-a43d-159c1e67251b": {
 				"children": [
-					"01a296ae-bbc7-70c8-a43d-159bb8e45b6c",
-					"01a296ae-bbc7-70c8-a43d-159c1e67251b",
-					"01a296ae-bbc7-70c8-a43d-15a389c5463d",
+					"01a296ae-bbc7-70c8-a43d-159d146200c9",
+					"01a296ae-bbc7-70c8-a43d-159e473ef774",
 					"01a296ae-bbc7-70c8-a43d-15a9c45adb51",
-					"01a296ae-bbc7-70c8-a43d-15adfb8110e9",
-					"01a296ae-bbc7-70c8-a43d-15b2741e967b"
+					"01a296ae-bbc7-70c8-a43d-15af40276134",
+					"01a296ae-bbc7-70c8-a43d-15b44db4cd7a",
+					"01a296ae-bbc7-70c8-a43d-15b91a1edfb5"
 				],
 				"type": "section"
 			},
-			"01a296ae-bbc7-70c8-a43d-159bb8e45b6c": {
+			"01a296ae-bbc7-70c8-a43d-159d146200c9": {
 				"content": [
 					{
 						"text": "Übersetzung",
@@ -883,14 +921,14 @@
 				],
 				"type": "heading"
 			},
-			"01a296ae-bbc7-70c8-a43d-159c1e67251b": {
+			"01a296ae-bbc7-70c8-a43d-159e473ef774": {
 				"children": [
-					"01a296ae-bbc7-70c8-a43d-159d146200c9",
-					"01a296ae-bbc7-70c8-a43d-159e473ef774"
+					"01a296ae-bbc7-70c8-a43d-159ff07659d3",
+					"01a296ae-bbc7-70c8-a43d-15a087384899"
 				],
 				"type": "section"
 			},
-			"01a296ae-bbc7-70c8-a43d-159d146200c9": {
+			"01a296ae-bbc7-70c8-a43d-159ff07659d3": {
 				"content": [
 					{
 						"text": "Eine gute Übersetzung schreiben",
@@ -899,7 +937,7 @@
 				],
 				"type": "heading"
 			},
-			"01a296ae-bbc7-70c8-a43d-159e473ef774": {
+			"01a296ae-bbc7-70c8-a43d-15a087384899": {
 				"blocks": [
 					{
 						"content": [
@@ -914,44 +952,6 @@
 							},
 							{
 								"text": " Übersetze Bedeutung, nicht Wörter. Ein natürlicher Satz in der Zielsprache ist besser als eine wörtliche Kopie des Originals.",
-								"type": "text"
-							}
-						],
-						"id": "01a296ae-bbc7-70c8-a43d-159ff07659d3",
-						"type": "paragraph"
-					},
-					{
-						"content": [
-							{
-								"text": "Empfohlen.",
-								"type": "text",
-								"marks": [
-									{
-										"type": "emphasis"
-									}
-								]
-							},
-							{
-								"text": " Passe für deine Lesenden an: Einheiten, Daten, Erklärungen zum lokalen Zusammenhang. Behalte die Fakten.",
-								"type": "text"
-							}
-						],
-						"id": "01a296ae-bbc7-70c8-a43d-15a087384899",
-						"type": "paragraph"
-					},
-					{
-						"content": [
-							{
-								"text": "Empfohlen.",
-								"type": "text",
-								"marks": [
-									{
-										"type": "emphasis"
-									}
-								]
-							},
-							{
-								"text": " Deine erste übersetzte Version sollte sagen, was die Quelle sagt. Halte bewusste Ergänzungen oder Auslassungen in ihrer Zusammenfassung fest. Danach ist die Übersetzung ein eigener Artikel und wächst wie jeder andere.",
 								"type": "text"
 							}
 						],
@@ -970,38 +970,83 @@
 								]
 							},
 							{
-								"text": " Übersetze auch die Quellen, wo du kannst: Behalte die Originalquelle und füge einen übersetzten Titel hinzu, wenn es hilft.",
+								"text": " Passe für deine Lesenden an: Einheiten, Daten, Erklärungen zum lokalen Zusammenhang. Behalte die Fakten.",
 								"type": "text"
 							}
 						],
 						"id": "01a296ae-bbc7-70c8-a43d-15a2027ad3d6",
 						"type": "paragraph"
-					}
-				],
-				"type": "text"
-			},
-			"01a296ae-bbc7-70c8-a43d-15a389c5463d": {
-				"children": [
-					"01a296ae-bbc7-70c8-a43d-15a402130ec6",
-					"01a296ae-bbc7-70c8-a43d-15a559095aee"
-				],
-				"type": "section"
-			},
-			"01a296ae-bbc7-70c8-a43d-15a402130ec6": {
-				"content": [
-					{
-						"text": "Sprachen und Varianten",
-						"type": "text"
-					}
-				],
-				"type": "heading"
-			},
-			"01a296ae-bbc7-70c8-a43d-15a559095aee": {
-				"blocks": [
+					},
 					{
 						"content": [
 							{
-								"text": "Jeder Artikel hat eine Inhaltssprache. Regionale Varianten wie pt-BR, es-419 oder zh-Hans sind jeweils eine eigene Inhaltssprache. Schreib in der Variante, die du am besten kennst.",
+								"text": "Empfohlen.",
+								"type": "text",
+								"marks": [
+									{
+										"type": "emphasis"
+									}
+								]
+							},
+							{
+								"text": " Mach eine Aussage nicht stärker oder schwächer, als sie in der Quelle ist. „Könnte“ bleibt „könnte“, eine zugeordnete Meinung bleibt zugeordnet, und aus einem neutralen Wort wird kein wertendes.",
+								"type": "text"
+							}
+						],
+						"id": "01a296ae-bbc7-70c8-a43d-15a389c5463d",
+						"type": "paragraph"
+					},
+					{
+						"content": [
+							{
+								"text": "Empfohlen.",
+								"type": "text",
+								"marks": [
+									{
+										"type": "emphasis"
+									}
+								]
+							},
+							{
+								"text": " Schlage Namen, Titel und Fachbegriffe nach, statt eine Übersetzung zu erfinden. Nutze die Form, die in der Zielsprache üblich ist, und ergänze den Originalbegriff, wenn Lesende ihn brauchen könnten.",
+								"type": "text"
+							}
+						],
+						"id": "01a296ae-bbc7-70c8-a43d-15a402130ec6",
+						"type": "paragraph"
+					},
+					{
+						"content": [
+							{
+								"text": "Empfohlen.",
+								"type": "text",
+								"marks": [
+									{
+										"type": "emphasis"
+									}
+								]
+							},
+							{
+								"text": " Zitiere sorgfältig. Nutze eine veröffentlichte Übersetzung eines Zitats, wenn es eine gibt, und nenne sie. Übersetze es sonst selbst und sag das dazu.",
+								"type": "text"
+							}
+						],
+						"id": "01a296ae-bbc7-70c8-a43d-15a559095aee",
+						"type": "paragraph"
+					},
+					{
+						"content": [
+							{
+								"text": "Empfohlen.",
+								"type": "text",
+								"marks": [
+									{
+										"type": "emphasis"
+									}
+								]
+							},
+							{
+								"text": " Wenn du beim Übersetzen einen Fehler findest, übernimm ihn nicht. Korrigiere ihn auch im Quellartikel oder erwähne ihn in der Zusammenfassung.",
 								"type": "text"
 							}
 						],
@@ -1011,7 +1056,16 @@
 					{
 						"content": [
 							{
-								"text": "Die Sprache der Oberfläche, derzeit Englisch oder Deutsch, ist von den Inhaltssprachen getrennt. Artikel können in vielen Sprachen geschrieben sein.",
+								"text": "Empfohlen.",
+								"type": "text",
+								"marks": [
+									{
+										"type": "emphasis"
+									}
+								]
+							},
+							{
+								"text": " Deine erste übersetzte Version sollte sagen, was die Quelle sagt. Halte bewusste Ergänzungen oder Auslassungen in ihrer Zusammenfassung fest. Danach ist die Übersetzung ein eigener Artikel und wächst wie jeder andere.",
 								"type": "text"
 							}
 						],
@@ -1021,7 +1075,16 @@
 					{
 						"content": [
 							{
-								"text": "Jede Sprachfassung ist ein eigenständiger Artikel, der für sich wachsen kann. Eine Übersetzung muss nicht mit ihrer Quelle identisch bleiben und darf lokale Aspekte behandeln, die der Quelle fehlen.",
+								"text": "Empfohlen.",
+								"type": "text",
+								"marks": [
+									{
+										"type": "emphasis"
+									}
+								]
+							},
+							{
+								"text": " Übersetze auch die Quellen, wo du kannst: Behalte die Originalquelle und füge einen übersetzten Titel hinzu, wenn es hilft. Eine Quelle in einer anderen Sprache ist in Ordnung; gib keine übersetzte Quelle an, die du nicht gesehen hast.",
 								"type": "text"
 							}
 						],
@@ -1041,13 +1104,64 @@
 			"01a296ae-bbc7-70c8-a43d-15aad36c9b36": {
 				"content": [
 					{
-						"text": "Herkunft und Namensnennung",
+						"text": "Sprachen und Varianten",
 						"type": "text"
 					}
 				],
 				"type": "heading"
 			},
 			"01a296ae-bbc7-70c8-a43d-15ab0732f27f": {
+				"blocks": [
+					{
+						"content": [
+							{
+								"text": "Jeder Artikel hat eine Inhaltssprache. Regionale Varianten wie pt-BR, es-419 oder zh-Hans sind jeweils eine eigene Inhaltssprache. Schreib in der Variante, die du am besten kennst.",
+								"type": "text"
+							}
+						],
+						"id": "01a296ae-bbc7-70c8-a43d-15acc86ea286",
+						"type": "paragraph"
+					},
+					{
+						"content": [
+							{
+								"text": "Die Sprache der Oberfläche, derzeit Englisch oder Deutsch, ist von den Inhaltssprachen getrennt. Artikel können in vielen Sprachen geschrieben sein.",
+								"type": "text"
+							}
+						],
+						"id": "01a296ae-bbc7-70c8-a43d-15adfb8110e9",
+						"type": "paragraph"
+					},
+					{
+						"content": [
+							{
+								"text": "Jede Sprachfassung ist ein eigenständiger Artikel, der für sich wachsen kann. Eine Übersetzung muss nicht mit ihrer Quelle identisch bleiben und darf lokale Aspekte behandeln, die der Quelle fehlen.",
+								"type": "text"
+							}
+						],
+						"id": "01a296ae-bbc7-70c8-a43d-15ae0164c46f",
+						"type": "paragraph"
+					}
+				],
+				"type": "text"
+			},
+			"01a296ae-bbc7-70c8-a43d-15af40276134": {
+				"children": [
+					"01a296ae-bbc7-70c8-a43d-15b0d09200a9",
+					"01a296ae-bbc7-70c8-a43d-15b1a54e1922"
+				],
+				"type": "section"
+			},
+			"01a296ae-bbc7-70c8-a43d-15b0d09200a9": {
+				"content": [
+					{
+						"text": "Herkunft und Namensnennung",
+						"type": "text"
+					}
+				],
+				"type": "heading"
+			},
+			"01a296ae-bbc7-70c8-a43d-15b1a54e1922": {
 				"blocks": [
 					{
 						"content": [
@@ -1065,20 +1179,30 @@
 								"type": "text"
 							}
 						],
-						"id": "01a296ae-bbc7-70c8-a43d-15acc86ea286",
+						"id": "01a296ae-bbc7-70c8-a43d-15b2741e967b",
+						"type": "paragraph"
+					},
+					{
+						"content": [
+							{
+								"text": "Wurde ein Artikel mit Rhemons eigener Übersetzungsfunktion angelegt, hält Rhemon die Quellversion fest und zeigt sie mit einem Link zu ihren Beitragenden an. Die Funktion gehört zu Rhemon Studio, wie das Bearbeiten von Artikeln und das Wiederherstellen von Versionen im Browser. Studio ist standardmäßig ausgeschaltet.",
+								"type": "text"
+							}
+						],
+						"id": "01a296ae-bbc7-70c8-a43d-15b39da5f5e6",
 						"type": "paragraph"
 					}
 				],
 				"type": "text"
 			},
-			"01a296ae-bbc7-70c8-a43d-15adfb8110e9": {
+			"01a296ae-bbc7-70c8-a43d-15b44db4cd7a": {
 				"children": [
-					"01a296ae-bbc7-70c8-a43d-15ae0164c46f",
-					"01a296ae-bbc7-70c8-a43d-15af40276134"
+					"01a296ae-bbc7-70c8-a43d-15b5348d66d2",
+					"01a296ae-bbc7-70c8-a43d-15b63ed10512"
 				],
 				"type": "section"
 			},
-			"01a296ae-bbc7-70c8-a43d-15ae0164c46f": {
+			"01a296ae-bbc7-70c8-a43d-15b5348d66d2": {
 				"content": [
 					{
 						"text": "Maschinelle Übersetzung",
@@ -1087,7 +1211,7 @@
 				],
 				"type": "heading"
 			},
-			"01a296ae-bbc7-70c8-a43d-15af40276134": {
+			"01a296ae-bbc7-70c8-a43d-15b63ed10512": {
 				"blocks": [
 					{
 						"content": [
@@ -1096,7 +1220,7 @@
 								"type": "text"
 							}
 						],
-						"id": "01a296ae-bbc7-70c8-a43d-15b0d09200a9",
+						"id": "01a296ae-bbc7-70c8-a43d-15b7ce0d93b3",
 						"type": "paragraph"
 					},
 					{
@@ -1115,20 +1239,20 @@
 								"type": "text"
 							}
 						],
-						"id": "01a296ae-bbc7-70c8-a43d-15b1a54e1922",
+						"id": "01a296ae-bbc7-70c8-a43d-15b8edcc774a",
 						"type": "paragraph"
 					}
 				],
 				"type": "text"
 			},
-			"01a296ae-bbc7-70c8-a43d-15b2741e967b": {
+			"01a296ae-bbc7-70c8-a43d-15b91a1edfb5": {
 				"children": [
-					"01a296ae-bbc7-70c8-a43d-15b39da5f5e6",
-					"01a296ae-bbc7-70c8-a43d-15b44db4cd7a"
+					"01a296ae-bbc7-70c8-a43d-15bad7e0fcbb",
+					"01a296ae-bbc7-70c8-a43d-15bb1f43ae82"
 				],
 				"type": "section"
 			},
-			"01a296ae-bbc7-70c8-a43d-15b39da5f5e6": {
+			"01a296ae-bbc7-70c8-a43d-15bad7e0fcbb": {
 				"content": [
 					{
 						"text": "Sprachversionen verknüpfen",
@@ -1137,16 +1261,16 @@
 				],
 				"type": "heading"
 			},
-			"01a296ae-bbc7-70c8-a43d-15b44db4cd7a": {
+			"01a296ae-bbc7-70c8-a43d-15bb1f43ae82": {
 				"blocks": [
 					{
 						"content": [
 							{
-								"text": "Übersetzungen werden als normale Artikel geschrieben; wie du die Quelle nennst, steht unter „Herkunft und Namensnennung“. Du kannst Sprachversionen miteinander verknüpfen.",
+								"text": "Sprachversionen lassen sich miteinander verknüpfen, damit Lesende zwischen ihnen wechseln können. Das Verknüpfen ändert nichts an den Artikeln selbst und erscheint in ihrer öffentlichen Geschichte. Wie du die Quelle nennst, steht unter „Herkunft und Namensnennung“.",
 								"type": "text"
 							}
 						],
-						"id": "01a296ae-bbc7-70c8-a43d-15b5348d66d2",
+						"id": "01a296ae-bbc7-70c8-a43d-15bcab046dc3",
 						"type": "paragraph"
 					}
 				],

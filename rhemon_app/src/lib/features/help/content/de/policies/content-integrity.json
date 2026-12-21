@@ -8,17 +8,15 @@
 				"children": [
 					"01a296ae-bbd0-7635-8135-cc9d35961b03",
 					"01a296ae-bbd0-7635-8135-cc9e18352272",
-					"01a296ae-bbd0-7635-8135-cca2c2c09bf9",
-					"01a296ae-bbd0-7635-8135-cca97fec33d0",
-					"01a296ae-bbd0-7635-8135-ccafd8ca22d4",
-					"01a296ae-bbd0-7635-8135-ccb9577e790b",
-					"01a296ae-bbd0-7635-8135-ccbef8a63759",
-					"01a296ae-bbd0-7635-8135-ccc361e47975",
+					"01a296ae-bbd0-7635-8135-cca39c462a7f",
+					"01a296ae-bbd0-7635-8135-ccaa2bfcc2dc",
+					"01a296ae-bbd0-7635-8135-ccb004f6ba8b",
+					"01a296ae-bbd0-7635-8135-ccba7d4512bd",
+					"01a296ae-bbd0-7635-8135-ccbfb249fd54",
 					"01a296ae-bbd0-7635-8135-ccc9f07f166e",
 					"01a296ae-bbd0-7635-8135-ccd0b0c79a97",
 					"01a296ae-bbd0-7635-8135-ccd7e65d3624",
-					"01a296ae-bbd0-7635-8135-ccdc6c77bed0",
-					"01a296ae-bbd0-7635-8135-cce8517e7b98"
+					"01a296ae-bbd0-7635-8135-ccdc6c77bed0"
 				],
 				"type": "article"
 			},
@@ -36,7 +34,7 @@
 					{
 						"content": [
 							{
-								"text": "Was wir von Beitragenden erwarten, wie Probleme behandelt werden und welche Werkzeuge es heute gibt.",
+								"text": "Wie die Inhalte von Rhemon verlässlich, fair gegenüber Menschen und rechtmäßig bleiben.",
 								"type": "text"
 							}
 						],
@@ -46,11 +44,21 @@
 					{
 						"content": [
 							{
-								"text": "Rhemon ist offen: Alle können über jedes dokumentierbare Thema schreiben, und normale Änderungen gehen sofort live. Diese Offenheit funktioniert nur, wenn Lesende dem vertrauen können, was sie lesen, die Menschen, über die wir schreiben, fair behandelt werden und Rechteinhaber respektiert werden. Diese Seite erklärt, was wir von Beitragenden erwarten, wie Probleme behandelt werden und welche Werkzeuge es heute gibt. Das meiste beruht auf gegenseitigem Vertrauen.",
+								"text": "Rhemon ist offen: Alle können über jedes dokumentierbare Thema schreiben, und normale Änderungen gehen sofort live. Diese Offenheit funktioniert nur, wenn Lesende dem vertrauen können, was sie lesen, die Menschen, über die wir schreiben, fair behandelt werden und Rechteinhaber respektiert werden. Diese Seite handelt von den Inhalten selbst: was ihnen schadet, was Autorinnen und Autoren offenlegen, wie Fehler korrigiert werden und welche Rechte gelten. Wie Beitragende miteinander umgehen, beschreibt die Seite Community-Richtlinien unter Richtlinien.",
 								"type": "text"
 							}
 						],
 						"id": "01a296ae-bbd0-7635-8135-cca0123ecfbe",
+						"type": "paragraph"
+					},
+					{
+						"content": [
+							{
+								"text": "Im Browser werden das Bearbeiten von Artikeln und das Wiederherstellen von Versionen zusammen mit Rhemon Studio eingeschaltet, das standardmäßig ausgeschaltet ist.",
+								"type": "text"
+							}
+						],
+						"id": "01a296ae-bbd0-7635-8135-cca182abaecb",
 						"type": "paragraph"
 					},
 					{
@@ -99,20 +107,20 @@
 								"type": "text"
 							}
 						],
-						"id": "01a296ae-bbd0-7635-8135-cca182abaecb",
+						"id": "01a296ae-bbd0-7635-8135-cca2c2c09bf9",
 						"type": "paragraph"
 					}
 				],
 				"type": "text"
 			},
-			"01a296ae-bbd0-7635-8135-cca2c2c09bf9": {
+			"01a296ae-bbd0-7635-8135-cca39c462a7f": {
 				"children": [
-					"01a296ae-bbd0-7635-8135-cca39c462a7f",
-					"01a296ae-bbd0-7635-8135-cca40c3f05f5"
+					"01a296ae-bbd0-7635-8135-cca40c3f05f5",
+					"01a296ae-bbd0-7635-8135-cca57ae58f66"
 				],
 				"type": "section"
 			},
-			"01a296ae-bbd0-7635-8135-cca39c462a7f": {
+			"01a296ae-bbd0-7635-8135-cca40c3f05f5": {
 				"content": [
 					{
 						"text": "Vandalismus",
@@ -121,16 +129,16 @@
 				],
 				"type": "heading"
 			},
-			"01a296ae-bbd0-7635-8135-cca40c3f05f5": {
+			"01a296ae-bbd0-7635-8135-cca57ae58f66": {
 				"blocks": [
 					{
 						"content": [
 							{
-								"text": "Vandalismus ist eine Änderung, die einen Artikel beschädigen statt verbessern soll: Inhalte leeren, Unsinn oder Beleidigungen einfügen oder Spam.",
+								"text": "Vandalismus ist eine Änderung, die einen Artikel beschädigen statt verbessern soll: Inhalte leeren, Unsinn oder Beleidigungen einfügen oder Adresse, Sprache oder Textart ändern, um Verwirrung zu stiften.",
 								"type": "text"
 							}
 						],
-						"id": "01a296ae-bbd0-7635-8135-cca57ae58f66",
+						"id": "01a296ae-bbd0-7635-8135-cca6648f57fb",
 						"type": "paragraph"
 					},
 					{
@@ -149,7 +157,7 @@
 								"type": "text"
 							}
 						],
-						"id": "01a296ae-bbd0-7635-8135-cca6648f57fb",
+						"id": "01a296ae-bbd0-7635-8135-cca78513d5a9",
 						"type": "paragraph"
 					},
 					{
@@ -159,7 +167,7 @@
 								"type": "text"
 							}
 						],
-						"id": "01a296ae-bbd0-7635-8135-cca78513d5a9",
+						"id": "01a296ae-bbd0-7635-8135-cca88c622709",
 						"type": "paragraph"
 					},
 					{
@@ -178,20 +186,20 @@
 								"type": "text"
 							}
 						],
-						"id": "01a296ae-bbd0-7635-8135-cca88c622709",
+						"id": "01a296ae-bbd0-7635-8135-cca97fec33d0",
 						"type": "paragraph"
 					}
 				],
 				"type": "text"
 			},
-			"01a296ae-bbd0-7635-8135-cca97fec33d0": {
+			"01a296ae-bbd0-7635-8135-ccaa2bfcc2dc": {
 				"children": [
-					"01a296ae-bbd0-7635-8135-ccaa2bfcc2dc",
-					"01a296ae-bbd0-7635-8135-ccab6caacba0"
+					"01a296ae-bbd0-7635-8135-ccab6caacba0",
+					"01a296ae-bbd0-7635-8135-ccac02e8c1c3"
 				],
 				"type": "section"
 			},
-			"01a296ae-bbd0-7635-8135-ccaa2bfcc2dc": {
+			"01a296ae-bbd0-7635-8135-ccab6caacba0": {
 				"content": [
 					{
 						"text": "Irreführende Inhalte",
@@ -200,7 +208,7 @@
 				],
 				"type": "heading"
 			},
-			"01a296ae-bbd0-7635-8135-ccab6caacba0": {
+			"01a296ae-bbd0-7635-8135-ccac02e8c1c3": {
 				"blocks": [
 					{
 						"content": [
@@ -218,7 +226,7 @@
 								"type": "text"
 							}
 						],
-						"id": "01a296ae-bbd0-7635-8135-ccac02e8c1c3",
+						"id": "01a296ae-bbd0-7635-8135-ccadaccf704a",
 						"type": "paragraph"
 					},
 					{
@@ -228,7 +236,7 @@
 								"type": "text"
 							}
 						],
-						"id": "01a296ae-bbd0-7635-8135-ccadaccf704a",
+						"id": "01a296ae-bbd0-7635-8135-ccaef447de46",
 						"type": "paragraph"
 					},
 					{
@@ -243,24 +251,24 @@
 								]
 							},
 							{
-								"text": " Wenn du nicht sicher bist, ob etwas stimmt, kennzeichne die Unsicherheit („angeblich“, „laut Website der Band“), statt es glatt zu behaupten. Rhemon prüft nur, dass eine Quelle einen Typ und einen Titel hat, die Sorgfalt liegt also bei den Autorinnen und Autoren.",
+								"text": " Wenn du nicht sicher bist, ob etwas stimmt, sag das, statt es glatt zu behaupten; wie das geht, zeigt die Seite Schreibstil unter Richtlinien. Rhemon prüft nicht, ob eine Aussage wahr ist, die Sorgfalt liegt also bei den Autorinnen und Autoren.",
 								"type": "text"
 							}
 						],
-						"id": "01a296ae-bbd0-7635-8135-ccaef447de46",
+						"id": "01a296ae-bbd0-7635-8135-ccafd8ca22d4",
 						"type": "paragraph"
 					}
 				],
 				"type": "text"
 			},
-			"01a296ae-bbd0-7635-8135-ccafd8ca22d4": {
+			"01a296ae-bbd0-7635-8135-ccb004f6ba8b": {
 				"children": [
-					"01a296ae-bbd0-7635-8135-ccb004f6ba8b",
-					"01a296ae-bbd0-7635-8135-ccb1860c7bf0"
+					"01a296ae-bbd0-7635-8135-ccb1860c7bf0",
+					"01a296ae-bbd0-7635-8135-ccb2486f0135"
 				],
 				"type": "section"
 			},
-			"01a296ae-bbd0-7635-8135-ccb004f6ba8b": {
+			"01a296ae-bbd0-7635-8135-ccb1860c7bf0": {
 				"content": [
 					{
 						"text": "Interessenkonflikte und bezahltes Bearbeiten",
@@ -269,31 +277,12 @@
 				],
 				"type": "heading"
 			},
-			"01a296ae-bbd0-7635-8135-ccb1860c7bf0": {
+			"01a296ae-bbd0-7635-8135-ccb2486f0135": {
 				"blocks": [
 					{
 						"content": [
 							{
 								"text": "Du darfst über dich, deine Band, deine Firma oder dein Dorf schreiben. Das passt zu Rhemons Grundsatz, keine Relevanzhürden zu haben, und die Menschen, die einem Thema am nächsten sind, kennen es oft am besten. Transparenz macht es möglich.",
-								"type": "text"
-							}
-						],
-						"id": "01a296ae-bbd0-7635-8135-ccb2486f0135",
-						"type": "paragraph"
-					},
-					{
-						"content": [
-							{
-								"text": "Verbindlich.",
-								"type": "text",
-								"marks": [
-									{
-										"type": "emphasis"
-									}
-								]
-							},
-							{
-								"text": " Gib bezahltes Bearbeiten an. Wenn du bezahlt wirst oder im Auftrag eines Arbeitgebers oder einer Kundin einen Artikel erstellst oder wesentlich bearbeitest, sag es in der Zusammenfassung und nenne, für wen du arbeitest. Wurde der Artikel insgesamt in Auftrag gegeben, trägt er außerdem einen kurzen sichtbaren Hinweis für Lesende, zum Beispiel am Ende: „Dieser Artikel wurde im Auftrag von Example Records geschrieben.“ Warum: Lesende müssen beauftragtes von unabhängigem Schreiben unterscheiden können.",
 								"type": "text"
 							}
 						],
@@ -312,7 +301,7 @@
 								]
 							},
 							{
-								"text": " Gib einen wesentlichen Interessenkonflikt in der Zusammenfassung an, zum Beispiel „Offenlegung: Ich bin Mitglied der Band.“ Ein Interessenkonflikt ist wesentlich, wenn du das Thema selbst bist oder eine enge Angehörige, ein Angestellter, eine Eigentümerin, ein Geschäftspartner oder eine direkte Konkurrentin des Themas, Mitglied einer Band, eines Vereins oder einer kleinen Gruppe, die das Thema ist, oder eine Rolle in einer größeren Organisation hast, die das Thema ist, oder wenn du ein finanzielles Interesse daran hast, wie es dargestellt wird. Wesentlich ist er auch, wenn du eine geschäftliche oder persönliche Verbindung zu einer Person oder Firma hast, die der Artikel behandelt, und diese Verbindung beeinflussen könnte, wie du sie darstellst.",
+								"text": " Gib bezahltes Bearbeiten an. Wenn du bezahlt wirst oder im Auftrag eines Arbeitgebers oder einer Kundin einen Artikel erstellst oder wesentlich bearbeitest, sag es in der Zusammenfassung und nenne, für wen du arbeitest. Wurde der Artikel insgesamt in Auftrag gegeben, trägt er außerdem einen kurzen sichtbaren Hinweis für Lesende, zum Beispiel am Ende: „Dieser Artikel wurde im Auftrag von Example Records geschrieben.“ Warum: Lesende müssen beauftragtes von unabhängigem Schreiben unterscheiden können.",
 								"type": "text"
 							}
 						],
@@ -322,11 +311,30 @@
 					{
 						"content": [
 							{
-								"text": "Bleib verhältnismäßig. Du musst nicht angeben, dass du Fan bist, ein Konzert besucht hast, in derselben Stadt wohnst, das Produkt besitzt oder jemanden flüchtig kennst. Ein ehrlicher Satz genügt; niemand braucht deine Lebensgeschichte.",
+								"text": "Verbindlich.",
+								"type": "text",
+								"marks": [
+									{
+										"type": "emphasis"
+									}
+								]
+							},
+							{
+								"text": " Gib einen wesentlichen Interessenkonflikt in der Zusammenfassung an, zum Beispiel „Offenlegung: Ich bin Mitglied der Band.“ Ein Interessenkonflikt ist wesentlich, wenn du das Thema selbst bist oder eine enge Angehörige, ein Angestellter, eine Eigentümerin, ein Geschäftspartner oder eine direkte Konkurrentin des Themas, Mitglied einer Band, eines Vereins oder einer kleinen Gruppe, die das Thema ist, oder eine Rolle in einer größeren Organisation hast, die das Thema ist, oder wenn du ein finanzielles Interesse daran hast, wie es dargestellt wird. Wesentlich ist er auch, wenn du eine geschäftliche oder persönliche Verbindung zu einer Person oder Firma hast, die der Artikel behandelt, und diese Verbindung beeinflussen könnte, wie du sie darstellst.",
 								"type": "text"
 							}
 						],
 						"id": "01a296ae-bbd0-7635-8135-ccb562672111",
+						"type": "paragraph"
+					},
+					{
+						"content": [
+							{
+								"text": "Bleib verhältnismäßig. Du musst nicht angeben, dass du Fan bist, ein Konzert besucht hast, in derselben Stadt wohnst, das Produkt besitzt oder jemanden flüchtig kennst. Ein ehrlicher Satz genügt; niemand braucht deine Lebensgeschichte.",
+								"type": "text"
+							}
+						],
+						"id": "01a296ae-bbd0-7635-8135-ccb62b0b7de7",
 						"type": "paragraph"
 					},
 					{
@@ -345,7 +353,7 @@
 								"type": "text"
 							}
 						],
-						"id": "01a296ae-bbd0-7635-8135-ccb62b0b7de7",
+						"id": "01a296ae-bbd0-7635-8135-ccb782671bf9",
 						"type": "paragraph"
 					},
 					{
@@ -355,7 +363,7 @@
 								"type": "text"
 							}
 						],
-						"id": "01a296ae-bbd0-7635-8135-ccb782671bf9",
+						"id": "01a296ae-bbd0-7635-8135-ccb8ebdcb4fa",
 						"type": "paragraph"
 					},
 					{
@@ -365,20 +373,20 @@
 								"type": "text"
 							}
 						],
-						"id": "01a296ae-bbd0-7635-8135-ccb8ebdcb4fa",
+						"id": "01a296ae-bbd0-7635-8135-ccb9577e790b",
 						"type": "paragraph"
 					}
 				],
 				"type": "text"
 			},
-			"01a296ae-bbd0-7635-8135-ccb9577e790b": {
+			"01a296ae-bbd0-7635-8135-ccba7d4512bd": {
 				"children": [
-					"01a296ae-bbd0-7635-8135-ccba7d4512bd",
-					"01a296ae-bbd0-7635-8135-ccbb3af55677"
+					"01a296ae-bbd0-7635-8135-ccbb3af55677",
+					"01a296ae-bbd0-7635-8135-ccbc69c1ea34"
 				],
 				"type": "section"
 			},
-			"01a296ae-bbd0-7635-8135-ccba7d4512bd": {
+			"01a296ae-bbd0-7635-8135-ccbb3af55677": {
 				"content": [
 					{
 						"text": "Manipulation",
@@ -387,7 +395,7 @@
 				],
 				"type": "heading"
 			},
-			"01a296ae-bbd0-7635-8135-ccbb3af55677": {
+			"01a296ae-bbd0-7635-8135-ccbc69c1ea34": {
 				"blocks": [
 					{
 						"content": [
@@ -401,93 +409,34 @@
 								]
 							},
 							{
-								"text": " Manipuliere den redaktionellen Prozess nicht. Dazu gehören koordiniertes Bearbeiten, um eine Ansicht durchzusetzen, mehrere Konten, um als mehrere Personen zu erscheinen, wiederholtes Hin-und-her-Zurücksetzen (ein Bearbeitungskrieg) und das Umgehen von Limits. Warum: Rhemon funktioniert nur, wenn Änderungen von Menschen kommen, die unabhängig und in gutem Glauben handeln.",
-								"type": "text"
-							}
-						],
-						"id": "01a296ae-bbd0-7635-8135-ccbc69c1ea34",
-						"type": "paragraph"
-					},
-					{
-						"content": [
-							{
-								"text": "Es gibt keine automatische Erkennung, daher verlässt sich das darauf, dass die Gemeinschaft es bemerkt und über die Geschichte handelt.",
+								"text": " Manipuliere den redaktionellen Prozess nicht. Dazu gehören koordiniertes Bearbeiten, um eine Ansicht durchzusetzen, mehrere Konten, um als mehrere Personen zu erscheinen, und das Umgehen von Limits. Warum: Rhemon funktioniert nur, wenn Änderungen von Menschen kommen, die unabhängig und in gutem Glauben handeln.",
 								"type": "text"
 							}
 						],
 						"id": "01a296ae-bbd0-7635-8135-ccbd3f6680c9",
 						"type": "paragraph"
-					}
-				],
-				"type": "text"
-			},
-			"01a296ae-bbd0-7635-8135-ccbef8a63759": {
-				"children": [
-					"01a296ae-bbd0-7635-8135-ccbfb249fd54",
-					"01a296ae-bbd0-7635-8135-ccc0eba3c9d8"
-				],
-				"type": "section"
-			},
-			"01a296ae-bbd0-7635-8135-ccbfb249fd54": {
-				"content": [
-					{
-						"text": "Streitfälle",
-						"type": "text"
-					}
-				],
-				"type": "heading"
-			},
-			"01a296ae-bbd0-7635-8135-ccc0eba3c9d8": {
-				"blocks": [
-					{
-						"content": [
-							{
-								"text": "Empfohlen.",
-								"type": "text",
-								"marks": [
-									{
-										"type": "emphasis"
-									}
-								]
-							},
-							{
-								"text": " Geh von guten Absichten aus. Die meisten Meinungsverschiedenheiten entstehen aus unterschiedlichem Wissen, nicht aus böser Absicht.",
-								"type": "text"
-							}
-						],
-						"id": "01a296ae-bbd0-7635-8135-ccc1694dd634",
-						"type": "paragraph"
 					},
 					{
 						"content": [
 							{
-								"text": "Empfohlen.",
-								"type": "text",
-								"marks": [
-									{
-										"type": "emphasis"
-									}
-								]
-							},
-							{
-								"text": " Erkläre deine Änderung in der Zusammenfassung, besonders wenn du etwas entfernst oder rückgängig machst. Setze nicht hin und her zurück: Wenn deine Änderung zurückgesetzt wird, erkläre und versuche einen anderen Weg.",
+								"text": "Es gibt keine automatische Erkennung, daher verlässt sich das darauf, dass die Gemeinschaft es bemerkt und über die Versionsgeschichte handelt. Gemeinsam an einem Artikel zu arbeiten oder andere einzuladen, ihn zu verbessern, ist keine Manipulation. Das wiederholte gegenseitige Rückgängigmachen von Änderungen behandelt die Seite Community-Richtlinien unter Richtlinien.",
 								"type": "text"
 							}
 						],
-						"id": "01a296ae-bbd0-7635-8135-ccc24fd89838",
+						"id": "01a296ae-bbd0-7635-8135-ccbef8a63759",
 						"type": "paragraph"
 					}
 				],
 				"type": "text"
 			},
-			"01a296ae-bbd0-7635-8135-ccc361e47975": {
+			"01a296ae-bbd0-7635-8135-ccbfb249fd54": {
 				"children": [
-					"01a296ae-bbd0-7635-8135-ccc4487d3444",
-					"01a296ae-bbd0-7635-8135-ccc52f1ef701"
+					"01a296ae-bbd0-7635-8135-ccc0eba3c9d8",
+					"01a296ae-bbd0-7635-8135-ccc1694dd634"
 				],
 				"type": "section"
 			},
-			"01a296ae-bbd0-7635-8135-ccc4487d3444": {
+			"01a296ae-bbd0-7635-8135-ccc0eba3c9d8": {
 				"content": [
 					{
 						"text": "Korrekturen und Wiederherstellungen",
@@ -496,8 +445,18 @@
 				],
 				"type": "heading"
 			},
-			"01a296ae-bbd0-7635-8135-ccc52f1ef701": {
+			"01a296ae-bbd0-7635-8135-ccc1694dd634": {
 				"blocks": [
+					{
+						"content": [
+							{
+								"text": "Artikel ändern sich, und Fehler gehören dazu. Wichtig ist, dass sich eine Korrektur nachvollziehen lässt.",
+								"type": "text"
+							}
+						],
+						"id": "01a296ae-bbd0-7635-8135-ccc24fd89838",
+						"type": "paragraph"
+					},
 					{
 						"content": [
 							{
@@ -511,6 +470,54 @@
 							},
 							{
 								"text": " Korrigiere offen. Wenn du einen Fehler findest, behebe ihn und sag, was du behoben hast. Wenn eine frühere Version besser war, stelle sie wieder her und sag warum.",
+								"type": "text"
+							}
+						],
+						"id": "01a296ae-bbd0-7635-8135-ccc361e47975",
+						"type": "paragraph"
+					},
+					{
+						"content": [
+							{
+								"text": "Empfohlen.",
+								"type": "text",
+								"marks": [
+									{
+										"type": "emphasis"
+									}
+								]
+							},
+							{
+								"text": " Korrigiere den Fehler selbst, nicht nur seine Formulierung. Prüfe, ob derselbe Fehler auch in einer Bildunterschrift, einem Faktenkasten, einem Diagramm oder der Einleitung steht und ob die Quelle wirklich sagt, was der Artikel sagt. Steckt der Fehler auch in einer verknüpften Übersetzung, korrigiere ihn dort ebenfalls oder erwähne ihn in der Zusammenfassung.",
+								"type": "text"
+							}
+						],
+						"id": "01a296ae-bbd0-7635-8135-ccc4487d3444",
+						"type": "paragraph"
+					},
+					{
+						"content": [
+							{
+								"text": "Empfohlen.",
+								"type": "text",
+								"marks": [
+									{
+										"type": "emphasis"
+									}
+								]
+							},
+							{
+								"text": " Trenne eine Korrektur von einer Aktualisierung. War etwas falsch, korrigiere es. War etwas richtig und hat sich seitdem geändert, behalte, was wichtig bleibt, und ergänze das Datum der Änderung.",
+								"type": "text"
+							}
+						],
+						"id": "01a296ae-bbd0-7635-8135-ccc52f1ef701",
+						"type": "paragraph"
+					},
+					{
+						"content": [
+							{
+								"text": "Jede veröffentlichte Version behält Autorschaft, Datum und Zusammenfassung in der öffentlichen Versionsgeschichte, und alle können sie öffnen. Rhemon kann zwei Versionen noch nicht vergleichen, deshalb zeigt erst eine gute Zusammenfassung anderen, wo sie hinsehen sollen. Eine frühere Version wiederherzustellen löscht die späteren nicht; es kommt eine neue Version hinzu.",
 								"type": "text"
 							}
 						],
@@ -618,7 +625,7 @@
 					{
 						"content": [
 							{
-								"text": "Die Versionsgeschichte bleibt vollständig und nachvollziehbar. Normale Autorinnen und Autoren können historische Inhalte nicht löschen. Nur befugte Mitarbeitende können Inhalte aus früheren Versionen entfernen, wie unten unter Moderation beschrieben.",
+								"text": "Was du aus einem Artikel herausbearbeitest, verschwindet nicht aus der Versionsgeschichte. Autorinnen und Autoren können Inhalte aus früheren Versionen nicht löschen; das können nur befugte Moderatorinnen und Moderatoren, wie auf der Seite Moderation unter Richtlinien beschrieben. Wurden private Daten oder eine schädigende Behauptung veröffentlicht, melde sie zusätzlich, auch wenn die aktuelle Version sie nicht mehr enthält.",
 								"type": "text"
 							}
 						],
@@ -717,7 +724,7 @@
 			"01a296ae-bbd0-7635-8135-ccd8e96e2197": {
 				"content": [
 					{
-						"text": "Respektvoller Umgang mit anderen Autorinnen und Autoren",
+						"text": "Rechtswidrige Inhalte melden",
 						"type": "text"
 					}
 				],
@@ -728,16 +735,7 @@
 					{
 						"content": [
 							{
-								"text": "Verbindlich.",
-								"type": "text",
-								"marks": [
-									{
-										"type": "emphasis"
-									}
-								]
-							},
-							{
-								"text": " Keine Belästigung, keine Drohungen und keine persönlichen Angriffe. Kommentiere Änderungen, nicht Menschen.",
+								"text": "Wenn etwas auf Rhemon dein Urheberrecht verletzt, gegen deinen Datenschutz oder deine Persönlichkeitsrechte verstößt oder anderweitig rechtswidrig ist, melde es auf der Seite Inhalte melden, die unten auf jeder Seite verlinkt ist. Die Hilfeseite „Rechtswidrige Inhalte melden“ erklärt, was in eine Meldung gehört und was danach passiert.",
 								"type": "text"
 							}
 						],
@@ -747,16 +745,7 @@
 					{
 						"content": [
 							{
-								"text": "Empfohlen.",
-								"type": "text",
-								"marks": [
-									{
-										"type": "emphasis"
-									}
-								]
-							},
-							{
-								"text": " Heiße Neulinge willkommen. Ein neues Konto ist nicht automatisch ein schlechter Autor, und eine erste Änderung darf ungeschickt sein. Erkläre freundlich, korrigiere, was du kannst, und zeige, wie die Dinge funktionieren.",
+								"text": "Bei Fehlern und Meinungsverschiedenheiten bearbeite stattdessen den Artikel oder stelle eine frühere Version wieder her.",
 								"type": "text"
 							}
 						],
@@ -776,7 +765,7 @@
 			"01a296ae-bbd0-7635-8135-ccddb88d78e4": {
 				"content": [
 					{
-						"text": "Rechtswidrige Inhalte melden",
+						"text": "Wenn Regeln gebrochen werden",
 						"type": "text"
 					}
 				],
@@ -787,196 +776,11 @@
 					{
 						"content": [
 							{
-								"text": "Wenn etwas auf Rhemon dein Urheberrecht verletzt, gegen deinen Datenschutz oder deine Persönlichkeitsrechte verstößt oder anderweitig rechtswidrig ist, melde es auf der Seite Inhalte melden, die unten auf jeder Seite verlinkt ist. Du kannst melden:",
+								"text": "Die meisten Probleme lösen Autorinnen und Autoren selbst, durch eine Korrektur oder eine wiederhergestellte Version. Moderation kommt zuletzt. Wer moderiert, was entfernt werden kann und was sichtbar bleibt, beschreibt die Seite Moderation unter Richtlinien.",
 								"type": "text"
 							}
 						],
 						"id": "01a296ae-bbd0-7635-8135-ccdf34b78019",
-						"type": "paragraph"
-					},
-					{
-						"id": "01a296ae-bbd0-7635-8135-cce04c175c01",
-						"items": [
-							{
-								"content": [
-									{
-										"text": "Urheberrechtsverletzungen;",
-										"type": "text"
-									}
-								],
-								"id": "01a296ae-bbd0-7635-8135-cce102fad719"
-							},
-							{
-								"content": [
-									{
-										"text": "Datenschutzverstöße;",
-										"type": "text"
-									}
-								],
-								"id": "01a296ae-bbd0-7635-8135-cce24449f40b"
-							},
-							{
-								"content": [
-									{
-										"text": "Verletzungen von Persönlichkeitsrechten;",
-										"type": "text"
-									}
-								],
-								"id": "01a296ae-bbd0-7635-8135-cce36a490a88"
-							},
-							{
-								"content": [
-									{
-										"text": "sonstige rechtswidrige Inhalte.",
-										"type": "text"
-									}
-								],
-								"id": "01a296ae-bbd0-7635-8135-cce4d6a8dc32"
-							}
-						],
-						"ordered": false,
-						"type": "list"
-					},
-					{
-						"content": [
-							{
-								"text": "Meldungen bearbeitet der Betreiber der Installation. Deine Meldung samt E-Mail-Adresse wird verschlüsselt gespeichert und nur verwendet, um sie zu prüfen und zu beantworten. Du erhältst eine Fallnummer, aber keine Bestätigungs-E-Mail. Deine Identität wird nicht automatisch an die Autorinnen und Autoren weitergegeben; sie erfahren, was sie brauchen, um zu antworten. Dringende Fälle, etwa offengelegte private Daten, werden zuerst bearbeitet. Taucht entfernter Inhalt wieder auf, melde ihn erneut.",
-								"type": "text"
-							}
-						],
-						"id": "01a296ae-bbd0-7635-8135-cce5f3d67989",
-						"type": "paragraph"
-					},
-					{
-						"content": [
-							{
-								"text": "Nimmt eine Installation selbst keine Meldungen an, zeigt die Seite stattdessen, wie du ihren Betreiber erreichst. Betreiber selbst gehosteter Installationen sind für ihren eigenen Kontaktweg und die Bearbeitung von Meldungen verantwortlich.",
-								"type": "text"
-							}
-						],
-						"id": "01a296ae-bbd0-7635-8135-cce6f29fd261",
-						"type": "paragraph"
-					},
-					{
-						"content": [
-							{
-								"text": "Bei Fehlern und Meinungsverschiedenheiten bearbeite stattdessen den Artikel oder stelle eine frühere Version wieder her.",
-								"type": "text"
-							}
-						],
-						"id": "01a296ae-bbd0-7635-8135-cce70ba6caa4",
-						"type": "paragraph"
-					}
-				],
-				"type": "text"
-			},
-			"01a296ae-bbd0-7635-8135-cce8517e7b98": {
-				"children": [
-					"01a296ae-bbd0-7635-8135-cce9cb565e91",
-					"01a296ae-bbd0-7635-8135-ccea5ceaa72a"
-				],
-				"type": "section"
-			},
-			"01a296ae-bbd0-7635-8135-cce9cb565e91": {
-				"content": [
-					{
-						"text": "Moderation und was passiert, wenn Regeln gebrochen werden",
-						"type": "text"
-					}
-				],
-				"type": "heading"
-			},
-			"01a296ae-bbd0-7635-8135-ccea5ceaa72a": {
-				"blocks": [
-					{
-						"content": [
-							{
-								"text": "Moderatorinnen und Moderatoren handeln mit Berechtigungen, die über Rollen vergeben werden, und Abzeichen vergeben nie Berechtigungen. Jede privilegierte Aktion wird in einem Audit-Protokoll festgehalten. Dieses Protokoll ist nicht öffentlich: Nur wer eine eigene Berechtigung besitzt, kann es lesen. Öffentlich sehen Lesende die Versions-, Sprach-, Adress- und Übersetzungsgeschichte jedes Artikels und einen Platzhalter wie „Inhalt entfernt“, wo Inhalte entfernt wurden. Moderatorinnen und Moderatoren greifen bei konkreten Problemen ein: bei Inhalten, die irreführend, respektlos, unlesbar, manipulativ oder rechtswidrig sind. Geschmack ist nie ein Grund.",
-								"type": "text"
-							}
-						],
-						"id": "01a296ae-bbd0-7635-8135-ccebb53e15e5",
-						"type": "paragraph"
-					},
-					{
-						"content": [
-							{
-								"text": "In dieser Reihenfolge:",
-								"type": "text"
-							}
-						],
-						"id": "01a296ae-bbd0-7635-8135-ccec4754b884",
-						"type": "paragraph"
-					},
-					{
-						"id": "01a296ae-bbd0-7635-8135-ccedd076d5a4",
-						"items": [
-							{
-								"content": [
-									{
-										"text": "Korrektur durch jede Autorin.",
-										"type": "text",
-										"marks": [
-											{
-												"type": "emphasis"
-											}
-										]
-									},
-									{
-										"text": " Behebe das Problem und erkläre es.",
-										"type": "text"
-									}
-								],
-								"id": "01a296ae-bbd0-7635-8135-cceea218d020"
-							},
-							{
-								"content": [
-									{
-										"text": "Wiederherstellung.",
-										"type": "text",
-										"marks": [
-											{
-												"type": "emphasis"
-											}
-										]
-									},
-									{
-										"text": " Stelle eine frühere Version wieder her, wenn das Problem größer ist als eine schnelle Korrektur.",
-										"type": "text"
-									}
-								],
-								"id": "01a296ae-bbd0-7635-8135-ccefd76e3fbb"
-							},
-							{
-								"content": [
-									{
-										"text": "Moderation.",
-										"type": "text",
-										"marks": [
-											{
-												"type": "emphasis"
-											}
-										]
-									},
-									{
-										"text": " Befugte Mitarbeitende können Medien entfernen, mit den Gründen Urheberrecht, illegal, Datenschutz oder sonstiges. In rechtlichen Fällen und zum Schutz von Personen, etwa bei offengelegten privaten Daten oder verletzten Urheberrechten, können sie außerdem Textpassagen, Überschriften, Quellen, Bearbeitungszusammenfassungen und Adressen aus der aktuellen und aus früheren Versionen entfernen. Jede Entfernung wird protokolliert und hinterlässt einen Platzhalter.",
-										"type": "text"
-									}
-								],
-								"id": "01a296ae-bbd0-7635-8135-ccf00648252b"
-							}
-						],
-						"ordered": true,
-						"type": "list"
-					},
-					{
-						"content": [
-							{
-								"text": "Eine Entfernung ist endgültig. Sie lässt sich nicht rückgängig machen, und beim Wiederherstellen einer früheren Version bleiben die entfernten Teile entfernt. Eine Version, deren Titel entfernt wurde, lässt sich nicht wiederherstellen. Der Rest der Version bleibt, wie er war, mit Autorin oder Autor und Datum, und die Versionsgeschichte kennzeichnet sie mit „Teile dieser Version wurden entfernt.“ Lesende sehen nicht, warum Inhalte entfernt wurden.",
-								"type": "text"
-							}
-						],
-						"id": "01a296ae-bbd0-7635-8135-ccf1c83cad89",
 						"type": "paragraph"
 					}
 				],

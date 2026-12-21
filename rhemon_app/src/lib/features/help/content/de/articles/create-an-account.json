@@ -2,7 +2,7 @@
 	"slug": "create-an-account",
 	"category": "getting-started",
 	"related": ["confirmation-email-missing", "password-and-sessions"],
-	"updated_at": "2026-12-18T00:00:00Z",
+	"updated_at": "2026-12-21T00:00:00Z",
 	"document": {
 		"schema": 1,
 		"root": "01a28e00-0017-7cf5-b00f-eab6b1785201",

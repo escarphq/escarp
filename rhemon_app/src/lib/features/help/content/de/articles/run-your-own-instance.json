@@ -2,7 +2,7 @@
 	"slug": "run-your-own-instance",
 	"category": "self-hosting",
 	"related": ["what-is-rhemon"],
-	"updated_at": "2026-12-18T00:00:00Z",
+	"updated_at": "2026-12-21T00:00:00Z",
 	"document": {
 		"schema": 1,
 		"root": "01a28e00-0083-78c6-82f6-4a3c260c04d3",
@@ -31,7 +31,7 @@
 					{
 						"content": [
 							{
-								"text": "Du kannst Rhemon selbst hosten. Die mitgelieferte Konfiguration ist zum Ausprobieren auf dem eigenen Computer gedacht, nicht für den Produktivbetrieb.",
+								"text": "Du kannst Rhemon selbst hosten. Diese Seite zeigt, wie du es auf deinem Computer ausprobierst und was eine öffentliche Instanz braucht.",
 								"type": "text"
 							}
 						],
@@ -201,7 +201,7 @@
 					{
 						"content": [
 							{
-								"text": "Eine öffentliche Instanz braucht mindestens TLS, ein starkes Datenbankpasswort, Backups und einen Mailserver. Die ",
+								"text": "Von Rhemon gibt es noch keine offiziell veröffentlichte Version, und es ist noch nicht für den Produktivbetrieb bereit. Für eine öffentliche Instanz enthält das Repository eine zusätzliche Konfiguration. Du brauchst mindestens eine Domain mit HTTPS, starke Passwörter, Backups, einen Mailserver, einen Kontakt für Meldungen über rechtswidrige Inhalte und einen getrennten Speicherort, der entfernte Inhalte verzeichnet. Die ",
 								"type": "text"
 							},
 							{

@@ -1,0 +1,533 @@
+{
+	"slug": "development-status",
+	"category": "getting-started",
+	"related": ["rhemon-studio", "private-alpha", "give-feedback", "what-is-rhemon"],
+	"updated_at": "2026-12-21T00:00:00Z",
+	"document": {
+		"nodes": {
+			"01a299d3-8de2-737d-b509-ad681174d753": {
+				"children": [
+					"01a299d3-8de2-737d-b509-ad696cfc86f3",
+					"01a299d3-8de2-737d-b509-ad6ac7d942b9",
+					"01a299d3-8de2-737d-b509-ad6d1b45c646",
+					"01a299d3-8de2-737d-b509-ad791b7ee606",
+					"01a299d3-8de2-737d-b509-ad81583d655a",
+					"01a299d3-8de2-737d-b509-ad8996b68e52",
+					"01a299d3-8de3-75ce-8e1b-e7f1bf928e94"
+				],
+				"type": "article"
+			},
+			"01a299d3-8de2-737d-b509-ad696cfc86f3": {
+				"content": [
+					{
+						"text": "Entwicklungsstand",
+						"type": "text"
+					}
+				],
+				"type": "heading"
+			},
+			"01a299d3-8de2-737d-b509-ad6ac7d942b9": {
+				"blocks": [
+					{
+						"content": [
+							{
+								"text": "Was in Rhemon heute funktioniert, woran gearbeitet wird und was geplant ist.",
+								"type": "text"
+							}
+						],
+						"id": "01a299d3-8de2-737d-b509-ad6bfa03798a",
+						"type": "paragraph"
+					},
+					{
+						"content": [
+							{
+								"text": "Rhemon ist in einer frühen Entwicklungsphase. Diese Seite beschreibt den Stand der Software. Die Installation, die du nutzt, kann eine ältere Version verwenden oder Teile ausgeschaltet haben.",
+								"type": "text"
+							}
+						],
+						"id": "01a299d3-8de2-737d-b509-ad6c3ddcbd50",
+						"type": "paragraph"
+					}
+				],
+				"type": "text"
+			},
+			"01a299d3-8de2-737d-b509-ad6d1b45c646": {
+				"children": [
+					"01a299d3-8de2-737d-b509-ad6eb3c59af7",
+					"01a299d3-8de2-737d-b509-ad6f38bc9203"
+				],
+				"type": "section"
+			},
+			"01a299d3-8de2-737d-b509-ad6eb3c59af7": {
+				"content": [
+					{
+						"text": "Heute verfügbar",
+						"type": "text"
+					}
+				],
+				"type": "heading"
+			},
+			"01a299d3-8de2-737d-b509-ad6f38bc9203": {
+				"blocks": [
+					{
+						"id": "01a299d3-8de2-737d-b509-ad70d890a272",
+						"items": [
+							{
+								"content": [
+									{
+										"text": "Lesen:",
+										"type": "text",
+										"marks": [
+											{
+												"type": "emphasis"
+											}
+										]
+									},
+									{
+										"text": " Artikel mit Quellen und Bildnachweisen, eine schlichte Leseansicht, die Suche, ein zufälliger Artikel und die zuletzt aktualisierten Artikel.",
+										"type": "text"
+									}
+								],
+								"id": "01a299d3-8de2-737d-b509-ad71891611b7"
+							},
+							{
+								"content": [
+									{
+										"text": "Versionsgeschichte:",
+										"type": "text",
+										"marks": [
+											{
+												"type": "emphasis"
+											}
+										]
+									},
+									{
+										"text": " jede veröffentlichte Version mit Datum, Namen und Zusammenfassung sowie Änderungen an Sprache und Adresse.",
+										"type": "text"
+									}
+								],
+								"id": "01a299d3-8de2-737d-b509-ad721c083a6c"
+							},
+							{
+								"content": [
+									{
+										"text": "Sprachen:",
+										"type": "text",
+										"marks": [
+											{
+												"type": "emphasis"
+											}
+										]
+									},
+									{
+										"text": " eine Oberfläche auf Deutsch und Englisch, Artikel in vielen Sprachen und Verbindungen zwischen Übersetzungen.",
+										"type": "text"
+									}
+								],
+								"id": "01a299d3-8de2-737d-b509-ad73a00d1e7b"
+							},
+							{
+								"content": [
+									{
+										"text": "Konten:",
+										"type": "text",
+										"marks": [
+											{
+												"type": "emphasis"
+											}
+										]
+									},
+									{
+										"text": " Registrierung mit bestätigter E-Mail-Adresse, Anmeldung, Zurücksetzen des Passworts, eine Übersicht deiner Sitzungen und ein öffentliches Profil.",
+										"type": "text"
+									}
+								],
+								"id": "01a299d3-8de2-737d-b509-ad74918e7e69"
+							},
+							{
+								"content": [
+									{
+										"text": "Meldungen:",
+										"type": "text",
+										"marks": [
+											{
+												"type": "emphasis"
+											}
+										]
+									},
+									{
+										"text": " ein Formular für rechtswidrige Inhalte oder der Kontakt des Betreibers.",
+										"type": "text"
+									}
+								],
+								"id": "01a299d3-8de2-737d-b509-ad75642e9478"
+							},
+							{
+								"content": [
+									{
+										"text": "Moderation:",
+										"type": "text",
+										"marks": [
+											{
+												"type": "emphasis"
+											}
+										]
+									},
+									{
+										"text": " Betreiber können Konten über Rollen Berechtigungen geben, Meldungen bearbeiten und Bilder, Texte und andere Inhalte entfernen. Dafür gibt es noch keine Bedienoberfläche, nur eine Programmierschnittstelle.",
+										"type": "text"
+									}
+								],
+								"id": "01a299d3-8de2-737d-b509-ad76dc343600"
+							},
+							{
+								"content": [
+									{
+										"text": "Rhemon selbst betreiben:",
+										"type": "text",
+										"marks": [
+											{
+												"type": "emphasis"
+											}
+										]
+									},
+									{
+										"text": " eine Konfiguration für den eigenen Computer und eine für eine öffentliche Installation, mit Anleitung.",
+										"type": "text"
+									}
+								],
+								"id": "01a299d3-8de2-737d-b509-ad77c571de5e"
+							},
+							{
+								"content": [
+									{
+										"text": "Programmierschnittstelle:",
+										"type": "text",
+										"marks": [
+											{
+												"type": "emphasis"
+											}
+										]
+									},
+									{
+										"text": " eine dokumentierte öffentliche Schnittstelle, unter anderem zum Lesen von Artikeln.",
+										"type": "text"
+									}
+								],
+								"id": "01a299d3-8de2-737d-b509-ad78fe1c2cf3"
+							}
+						],
+						"ordered": false,
+						"type": "list"
+					}
+				],
+				"type": "text"
+			},
+			"01a299d3-8de2-737d-b509-ad791b7ee606": {
+				"children": [
+					"01a299d3-8de2-737d-b509-ad7af4a2c4b2",
+					"01a299d3-8de2-737d-b509-ad7bdc5da19d"
+				],
+				"type": "section"
+			},
+			"01a299d3-8de2-737d-b509-ad7af4a2c4b2": {
+				"content": [
+					{
+						"text": "In Entwicklung",
+						"type": "text"
+					}
+				],
+				"type": "heading"
+			},
+			"01a299d3-8de2-737d-b509-ad7bdc5da19d": {
+				"blocks": [
+					{
+						"id": "01a299d3-8de2-737d-b509-ad7c18882901",
+						"items": [
+							{
+								"content": [
+									{
+										"text": "Schreiben im Browser:",
+										"type": "text",
+										"marks": [
+											{
+												"type": "emphasis"
+											}
+										]
+									},
+									{
+										"text": " Die Seite Rhemon Studio beschreibt, wie weit der Editor ist. Er ist standardmäßig ausgeschaltet. Das Wiederherstellen früherer Versionen im Browser wird zusammen mit ihm eingeschaltet. Auch ein einfacher Editor für Text entsteht gerade.",
+										"type": "text"
+									}
+								],
+								"id": "01a299d3-8de2-737d-b509-ad7d20587721"
+							},
+							{
+								"content": [
+									{
+										"text": "Zusammenarbeit:",
+										"type": "text",
+										"marks": [
+											{
+												"type": "emphasis"
+											}
+										]
+									},
+									{
+										"text": " Diskussionen über Artikel, eine Übersicht der letzten Änderungen, die Beiträge eines Kontos und der Vergleich zweier Versionen.",
+										"type": "text"
+									}
+								],
+								"id": "01a299d3-8de2-737d-b509-ad7eb8a90ce0"
+							},
+							{
+								"content": [
+									{
+										"text": "Rhemon Console:",
+										"type": "text",
+										"marks": [
+											{
+												"type": "emphasis"
+											}
+										]
+									},
+									{
+										"text": " ein Arbeitsbereich für Moderation und Verwaltung, zuerst für Meldungen, Rollen, das Audit-Protokoll und das Entfernen von Inhalten.",
+										"type": "text"
+									}
+								],
+								"id": "01a299d3-8de2-737d-b509-ad7fd5e5d118"
+							},
+							{
+								"content": [
+									{
+										"text": "Schutz vor Missbrauch:",
+										"type": "text",
+										"marks": [
+											{
+												"type": "emphasis"
+											}
+										]
+									},
+									{
+										"text": " das Sperren von Konten und der Schutz von Artikeln.",
+										"type": "text"
+									}
+								],
+								"id": "01a299d3-8de2-737d-b509-ad80a3e68291"
+							}
+						],
+						"ordered": false,
+						"type": "list"
+					}
+				],
+				"type": "text"
+			},
+			"01a299d3-8de2-737d-b509-ad81583d655a": {
+				"children": [
+					"01a299d3-8de2-737d-b509-ad82f5c2ab3f",
+					"01a299d3-8de2-737d-b509-ad83ae108c40"
+				],
+				"type": "section"
+			},
+			"01a299d3-8de2-737d-b509-ad82f5c2ab3f": {
+				"content": [
+					{
+						"text": "Geplant",
+						"type": "text"
+					}
+				],
+				"type": "heading"
+			},
+			"01a299d3-8de2-737d-b509-ad83ae108c40": {
+				"blocks": [
+					{
+						"id": "01a299d3-8de2-737d-b509-ad84cb750f37",
+						"items": [
+							{
+								"content": [
+									{
+										"text": "Eine Beobachtungsliste und Benachrichtigungen über Artikel, denen du folgst, und über Antworten an dich.",
+										"type": "text"
+									}
+								],
+								"id": "01a299d3-8de2-737d-b509-ad85d21a97cb"
+							},
+							{
+								"content": [
+									{
+										"text": "Das eigene Konto selbst löschen.",
+										"type": "text"
+									}
+								],
+								"id": "01a299d3-8de2-737d-b509-ad862599f0e3"
+							},
+							{
+								"content": [
+									{
+										"text": "Die eigenen Daten exportieren.",
+										"type": "text"
+									}
+								],
+								"id": "01a299d3-8de2-737d-b509-ad872adbbc1c"
+							}
+						],
+						"ordered": false,
+						"type": "list"
+					},
+					{
+						"content": [
+							{
+								"text": "Reihenfolge und Zeitpunkte sind offen. Pläne können sich ändern, wenn sich etwas anderes als wichtiger erweist.",
+								"type": "text"
+							}
+						],
+						"id": "01a299d3-8de2-737d-b509-ad88653f1ff8",
+						"type": "paragraph"
+					}
+				],
+				"type": "text"
+			},
+			"01a299d3-8de2-737d-b509-ad8996b68e52": {
+				"children": [
+					"01a299d3-8de2-737d-b509-ad8a57ecaf6e",
+					"01a299d3-8de2-737d-b509-ad8b3f7b0cfd"
+				],
+				"type": "section"
+			},
+			"01a299d3-8de2-737d-b509-ad8a57ecaf6e": {
+				"content": [
+					{
+						"text": "Grenzen einer frühen Version",
+						"type": "text"
+					}
+				],
+				"type": "heading"
+			},
+			"01a299d3-8de2-737d-b509-ad8b3f7b0cfd": {
+				"blocks": [
+					{
+						"id": "01a299d3-8de2-737d-b509-ad8c19ac7611",
+						"items": [
+							{
+								"content": [
+									{
+										"text": "Es gibt noch keine offiziell veröffentlichte Version. Aktualisierungen können Änderungen bringen, die beim Betrieb Handarbeit erfordern.",
+										"type": "text"
+									}
+								],
+								"id": "01a299d3-8de2-737d-b509-ad8d51eeaa13"
+							},
+							{
+								"content": [
+									{
+										"text": "Das Rhemon-Projekt betreibt noch keine öffentlich zugängliche Installation.",
+										"type": "text"
+									}
+								],
+								"id": "01a299d3-8de2-737d-b509-ad8e7729b966"
+							},
+							{
+								"content": [
+									{
+										"text": "Du kannst die E-Mail-Adresse deines Kontos nicht ändern.",
+										"type": "text"
+									}
+								],
+								"id": "01a299d3-8de2-737d-b509-ad8f649671db"
+							},
+							{
+								"content": [
+									{
+										"text": "Wer eine Installation aufrufen kann, kann sie lesen und sich dort registrieren. Rhemon selbst hat keine Einstellung, um das einzuschränken.",
+										"type": "text"
+									}
+								],
+								"id": "01a299d3-8de2-737d-b509-ad909e95c29f"
+							},
+							{
+								"content": [
+									{
+										"text": "Automatische Tests der Oberfläche laufen nur in Chromium. In anderen Browsern können Fehler auftreten, die noch niemand bemerkt hat.",
+										"type": "text"
+									}
+								],
+								"id": "01a299d3-8de2-737d-b509-ad91fd393505"
+							},
+							{
+								"content": [
+									{
+										"text": "Die Dokumente unter Richtlinien sind Entwürfe und noch nicht in Kraft.",
+										"type": "text"
+									}
+								],
+								"id": "01a299d3-8de2-737d-b509-ad92e521f500"
+							}
+						],
+						"ordered": false,
+						"type": "list"
+					}
+				],
+				"type": "text"
+			},
+			"01a299d3-8de3-75ce-8e1b-e7f1bf928e94": {
+				"children": [
+					"01a299d3-8de3-75ce-8e1b-e7f227f59458",
+					"01a299d3-8de3-75ce-8e1b-e7f3df0ff50d"
+				],
+				"type": "section"
+			},
+			"01a299d3-8de3-75ce-8e1b-e7f227f59458": {
+				"content": [
+					{
+						"text": "Die Entwicklung verfolgen",
+						"type": "text"
+					}
+				],
+				"type": "heading"
+			},
+			"01a299d3-8de3-75ce-8e1b-e7f3df0ff50d": {
+				"blocks": [
+					{
+						"content": [
+							{
+								"text": "Rhemon wird öffentlich entwickelt. Das ",
+								"type": "text"
+							},
+							{
+								"marks": [
+									{
+										"href": "https://github.com/rhemonproject/rhemon",
+										"type": "link"
+									}
+								],
+								"text": "Repository auf GitHub",
+								"type": "text"
+							},
+							{
+								"text": " zeigt Änderungen am Quellcode, gemeldete Probleme und Diskussionen über Ideen.",
+								"type": "text"
+							}
+						],
+						"id": "01a299d3-8de3-75ce-8e1b-e7f492ca2be4",
+						"type": "paragraph"
+					},
+					{
+						"content": [
+							{
+								"text": "Die Seite Private Alpha erklärt die geplante geschlossene Testphase. Die Seite Feedback geben erklärt, wo du Fehler melden und Ideen vorschlagen kannst.",
+								"type": "text"
+							}
+						],
+						"id": "01a299d3-8de3-75ce-8e1b-e7f5c22fe281",
+						"type": "paragraph"
+					}
+				],
+				"type": "text"
+			}
+		},
+		"root": "01a299d3-8de2-737d-b509-ad681174d753",
+		"schema": 1,
+		"sources": {}
+	}
+}

@@ -15,7 +15,7 @@
 					"01a296ae-bb9a-7154-9065-e024f7790a3c",
 					"01a296ae-bb9a-7154-9065-e02ff9851f27",
 					"01a296ae-bb9a-7154-9065-e039694f3158",
-					"01a296ae-bb9a-7154-9065-e03e139d5c00"
+					"01a296ae-bb9a-7154-9065-e03fee8eabed"
 				],
 				"type": "article"
 			},
@@ -364,7 +364,7 @@
 										]
 									},
 									{
-										"text": " Jede Leserin und jeder Leser kann die Gestaltung ausschalten, und kleine Bildschirme zeigen deine Inhalte in Lesereihenfolge. Achte darauf, dass nichts Wichtiges nur als Position, Farbe oder Form existiert.",
+										"text": " Jede Leserin und jeder Leser kann die Gestaltung ausschalten, und kleine Bildschirme zeigen deine Inhalte in Lesereihenfolge. Achte darauf, dass nichts Wichtiges nur als Position, Farbe oder Form existiert. Wenn du Zahlen in einem Diagramm zeigst, halte die Skala ehrlich und nenne die Quelle.",
 										"type": "text"
 									}
 								],
@@ -502,7 +502,7 @@
 					{
 						"content": [
 							{
-								"text": "Korrigiere es und sag, was du korrigiert hast. Wenn eine Version vorher besser war, stelle sie wieder her.",
+								"text": "Korrigiere es und sag, was du korrigiert hast. Wenn eine Version vorher besser war, stelle sie wieder her. Im Browser werden das Bearbeiten von Artikeln und das Wiederherstellen von Versionen zusammen mit Rhemon Studio eingeschaltet, das standardmäßig ausgeschaltet ist.",
 								"type": "text"
 							}
 						],
@@ -512,24 +512,34 @@
 					{
 						"content": [
 							{
-								"text": "Wenn Inhalte deine Rechte verletzen, gegen den Datenschutz verstoßen oder anderweitig rechtswidrig sind, melde sie auf der Seite Inhalte melden, die unten auf jeder Seite verlinkt ist.",
+								"text": "Wenn du dir mit jemandem uneinig bist, erkläre deine Sicht in der Zusammenfassung, statt dass ihr eure Änderungen gegenseitig rückgängig macht. Die Seite Community-Richtlinien unter Richtlinien beschreibt, wie wir miteinander umgehen und was du bei Belästigung oder Spam tun kannst.",
 								"type": "text"
 							}
 						],
 						"id": "01a296ae-bb9a-7154-9065-e03d102cda8f",
 						"type": "paragraph"
+					},
+					{
+						"content": [
+							{
+								"text": "Wenn Inhalte deine Rechte verletzen, gegen den Datenschutz verstoßen oder anderweitig rechtswidrig sind, melde sie auf der Seite Inhalte melden, die unten auf jeder Seite verlinkt ist.",
+								"type": "text"
+							}
+						],
+						"id": "01a296ae-bb9a-7154-9065-e03e139d5c00",
+						"type": "paragraph"
 					}
 				],
 				"type": "text"
 			},
-			"01a296ae-bb9a-7154-9065-e03e139d5c00": {
+			"01a296ae-bb9a-7154-9065-e03fee8eabed": {
 				"children": [
-					"01a296ae-bb9a-7154-9065-e03fee8eabed",
-					"01a296ae-bb9a-7154-9065-e040c072a1b8"
+					"01a296ae-bb9a-7154-9065-e040c072a1b8",
+					"01a296ae-bb9a-7154-9065-e041087e23d7"
 				],
 				"type": "section"
 			},
-			"01a296ae-bb9a-7154-9065-e03fee8eabed": {
+			"01a296ae-bb9a-7154-9065-e040c072a1b8": {
 				"content": [
 					{
 						"text": "Details gewünscht?",
@@ -538,16 +548,16 @@
 				],
 				"type": "heading"
 			},
-			"01a296ae-bb9a-7154-9065-e040c072a1b8": {
+			"01a296ae-bb9a-7154-9065-e041087e23d7": {
 				"blocks": [
 					{
 						"content": [
 							{
-								"text": "Die redaktionellen Richtlinien erklären alles ausführlicher: die Seiten Redaktionelle Philosophie, Artikelrichtlinien, Schreibstil, Quellen und Belege, Visuelle Gestaltung und redaktionelle Freiheit, Medien und Übersetzung sowie Inhaltliche Integrität unter Richtlinien.",
+								"text": "Die redaktionellen Richtlinien erklären alles ausführlicher: die Seiten Redaktionelle Philosophie, Was auf Rhemon gehört, Artikelrichtlinien, Schreibstil, Quellen und Belege, Visuelle Gestaltung und redaktionelle Freiheit, Medien und Übersetzung sowie Inhaltliche Integrität unter Richtlinien.",
 								"type": "text"
 							}
 						],
-						"id": "01a296ae-bb9a-7154-9065-e041087e23d7",
+						"id": "01a296ae-bb9a-7154-9065-e04208521d4c",
 						"type": "paragraph"
 					},
 					{
@@ -557,7 +567,7 @@
 								"type": "text"
 							}
 						],
-						"id": "01a296ae-bb9a-7154-9065-e04208521d4c",
+						"id": "01a296ae-bb9a-7154-9065-e0437dbae1b8",
 						"type": "paragraph"
 					}
 				],

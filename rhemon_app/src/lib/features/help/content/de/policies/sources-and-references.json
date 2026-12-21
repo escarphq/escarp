@@ -10,13 +10,13 @@
 					"01a296ae-bbb8-71b7-bb72-6a03192bf273",
 					"01a296ae-bbb8-71b7-bb72-6a07c45af722",
 					"01a296ae-bbb8-71b7-bb72-6a0c72cf7b0d",
-					"01a296ae-bbb8-71b7-bb72-6a1701ed1390",
-					"01a296ae-bbb8-71b7-bb72-6a25588bb674",
-					"01a296ae-bbb8-71b7-bb72-6a2d54301393",
-					"01a296ae-bbb8-71b7-bb72-6a45a06ba8f8",
+					"01a296ae-bbb8-71b7-bb72-6a1e4ee7e1ce",
+					"01a296ae-bbb8-71b7-bb72-6a2c30e04fa6",
+					"01a296ae-bbb8-71b7-bb72-6a34ed54c8fc",
 					"01a296ae-bbb8-71b7-bb72-6a4d763d94a2",
-					"01a296ae-bbb8-71b7-bb72-6a52b4525224",
-					"01a296ae-bbb8-71b7-bb72-6a5e564028f3"
+					"01a296ae-bbb8-71b7-bb72-6a55658f3b04",
+					"01a296ae-bbb8-71b7-bb72-6a5a9a6dcd74",
+					"01a296ae-bbb8-71b7-bb72-6a685f04b78d"
 				],
 				"type": "article"
 			},
@@ -261,18 +261,135 @@
 						],
 						"id": "01a296ae-bbb8-71b7-bb72-6a163dd0eac0",
 						"type": "paragraph"
+					},
+					{
+						"content": [
+							{
+								"text": "Empfohlen.",
+								"type": "text",
+								"marks": [
+									{
+										"type": "emphasis"
+									}
+								]
+							},
+							{
+								"text": " Wäge eine Quelle an der Aussage ab, die sie tragen soll:",
+								"type": "text"
+							}
+						],
+						"id": "01a296ae-bbb8-71b7-bb72-6a1701ed1390",
+						"type": "paragraph"
+					},
+					{
+						"id": "01a296ae-bbb8-71b7-bb72-6a18d3ebdeb0",
+						"items": [
+							{
+								"content": [
+									{
+										"text": "Sachkunde.",
+										"type": "text",
+										"marks": [
+											{
+												"type": "emphasis"
+											}
+										]
+									},
+									{
+										"text": " Eine Konzertkritik ist eine gute Quelle für ein Konzert, nicht für eine medizinische Frage.",
+										"type": "text"
+									}
+								],
+								"id": "01a296ae-bbb8-71b7-bb72-6a198fbd8202"
+							},
+							{
+								"content": [
+									{
+										"text": "Unabhängigkeit.",
+										"type": "text",
+										"marks": [
+											{
+												"type": "emphasis"
+											}
+										]
+									},
+									{
+										"text": " Drei Artikel, die dieselbe Pressemitteilung übernehmen, sind eine Quelle, nicht drei.",
+										"type": "text"
+									}
+								],
+								"id": "01a296ae-bbb8-71b7-bb72-6a1acd291b27"
+							},
+							{
+								"content": [
+									{
+										"text": "Alter.",
+										"type": "text",
+										"marks": [
+											{
+												"type": "emphasis"
+											}
+										]
+									},
+									{
+										"text": " Für Geschichte kann eine alte Quelle die beste sein. Suche bei Recht, Medizin, Technik und Statistik den aktuellen Stand.",
+										"type": "text"
+									}
+								],
+								"id": "01a296ae-bbb8-71b7-bb72-6a1b841dcb90"
+							},
+							{
+								"content": [
+									{
+										"text": "Belastbarkeit.",
+										"type": "text",
+										"marks": [
+											{
+												"type": "emphasis"
+											}
+										]
+									},
+									{
+										"text": " In der Forschung trägt ein Überblick über viele Studien mehr als eine einzelne Studie und eine veröffentlichte, begutachtete Studie mehr als eine vorläufige.",
+										"type": "text"
+									}
+								],
+								"id": "01a296ae-bbb8-71b7-bb72-6a1ca4a7f23d"
+							}
+						],
+						"ordered": false,
+						"type": "list"
+					},
+					{
+						"content": [
+							{
+								"text": "Empfohlen.",
+								"type": "text",
+								"marks": [
+									{
+										"type": "emphasis"
+									}
+								]
+							},
+							{
+								"text": " Gib nur an, was du selbst gesehen hast, und prüfe, ob es sagt, was du schreibst. Nutze weder einen anderen Enzyklopädieartikel noch die Ausgabe eines KI-Werkzeugs als Quelle; folge deren Verweisen und gib diese an. Warum: Fehler verbreiten sich, wenn sich alle darauf verlassen, dass jemand anderes geprüft hat.",
+								"type": "text"
+							}
+						],
+						"id": "01a296ae-bbb8-71b7-bb72-6a1dcab31b4d",
+						"type": "paragraph"
 					}
 				],
 				"type": "text"
 			},
-			"01a296ae-bbb8-71b7-bb72-6a1701ed1390": {
+			"01a296ae-bbb8-71b7-bb72-6a1e4ee7e1ce": {
 				"children": [
-					"01a296ae-bbb8-71b7-bb72-6a18d3ebdeb0",
-					"01a296ae-bbb8-71b7-bb72-6a198fbd8202"
+					"01a296ae-bbb8-71b7-bb72-6a1f10001e56",
+					"01a296ae-bbb8-71b7-bb72-6a20c49e8e89"
 				],
 				"type": "section"
 			},
-			"01a296ae-bbb8-71b7-bb72-6a18d3ebdeb0": {
+			"01a296ae-bbb8-71b7-bb72-6a1f10001e56": {
 				"content": [
 					{
 						"text": "Kleine Quellen sind willkommen",
@@ -281,7 +398,7 @@
 				],
 				"type": "heading"
 			},
-			"01a296ae-bbb8-71b7-bb72-6a198fbd8202": {
+			"01a296ae-bbb8-71b7-bb72-6a20c49e8e89": {
 				"blocks": [
 					{
 						"content": [
@@ -290,7 +407,7 @@
 								"type": "text"
 							}
 						],
-						"id": "01a296ae-bbb8-71b7-bb72-6a1acd291b27",
+						"id": "01a296ae-bbb8-71b7-bb72-6a21de1e604f",
 						"type": "paragraph"
 					},
 					{
@@ -309,11 +426,11 @@
 								"type": "text"
 							}
 						],
-						"id": "01a296ae-bbb8-71b7-bb72-6a1b841dcb90",
+						"id": "01a296ae-bbb8-71b7-bb72-6a221332e169",
 						"type": "paragraph"
 					},
 					{
-						"id": "01a296ae-bbb8-71b7-bb72-6a1ca4a7f23d",
+						"id": "01a296ae-bbb8-71b7-bb72-6a231bce437a",
 						"items": [
 							{
 								"content": [
@@ -322,7 +439,7 @@
 										"type": "text"
 									}
 								],
-								"id": "01a296ae-bbb8-71b7-bb72-6a1dcab31b4d"
+								"id": "01a296ae-bbb8-71b7-bb72-6a24050be9fd"
 							},
 							{
 								"content": [
@@ -331,7 +448,7 @@
 										"type": "text"
 									}
 								],
-								"id": "01a296ae-bbb8-71b7-bb72-6a1e4ee7e1ce"
+								"id": "01a296ae-bbb8-71b7-bb72-6a25588bb674"
 							},
 							{
 								"content": [
@@ -340,7 +457,7 @@
 										"type": "text"
 									}
 								],
-								"id": "01a296ae-bbb8-71b7-bb72-6a1f10001e56"
+								"id": "01a296ae-bbb8-71b7-bb72-6a26753d224c"
 							},
 							{
 								"content": [
@@ -349,7 +466,7 @@
 										"type": "text"
 									}
 								],
-								"id": "01a296ae-bbb8-71b7-bb72-6a20c49e8e89"
+								"id": "01a296ae-bbb8-71b7-bb72-6a273d8a4aeb"
 							},
 							{
 								"content": [
@@ -358,7 +475,7 @@
 										"type": "text"
 									}
 								],
-								"id": "01a296ae-bbb8-71b7-bb72-6a21de1e604f"
+								"id": "01a296ae-bbb8-71b7-bb72-6a2866b78f46"
 							},
 							{
 								"content": [
@@ -367,7 +484,7 @@
 										"type": "text"
 									}
 								],
-								"id": "01a296ae-bbb8-71b7-bb72-6a221332e169"
+								"id": "01a296ae-bbb8-71b7-bb72-6a29d7446ef8"
 							},
 							{
 								"content": [
@@ -376,7 +493,7 @@
 										"type": "text"
 									}
 								],
-								"id": "01a296ae-bbb8-71b7-bb72-6a231bce437a"
+								"id": "01a296ae-bbb8-71b7-bb72-6a2a9a1f6bf0"
 							}
 						],
 						"ordered": false,
@@ -389,20 +506,20 @@
 								"type": "text"
 							}
 						],
-						"id": "01a296ae-bbb8-71b7-bb72-6a24050be9fd",
+						"id": "01a296ae-bbb8-71b7-bb72-6a2b27939077",
 						"type": "paragraph"
 					}
 				],
 				"type": "text"
 			},
-			"01a296ae-bbb8-71b7-bb72-6a25588bb674": {
+			"01a296ae-bbb8-71b7-bb72-6a2c30e04fa6": {
 				"children": [
-					"01a296ae-bbb8-71b7-bb72-6a26753d224c",
-					"01a296ae-bbb8-71b7-bb72-6a273d8a4aeb"
+					"01a296ae-bbb8-71b7-bb72-6a2d54301393",
+					"01a296ae-bbb8-71b7-bb72-6a2efb3800f1"
 				],
 				"type": "section"
 			},
-			"01a296ae-bbb8-71b7-bb72-6a26753d224c": {
+			"01a296ae-bbb8-71b7-bb72-6a2d54301393": {
 				"content": [
 					{
 						"text": "Primär- und Sekundärquellen",
@@ -411,7 +528,7 @@
 				],
 				"type": "heading"
 			},
-			"01a296ae-bbb8-71b7-bb72-6a273d8a4aeb": {
+			"01a296ae-bbb8-71b7-bb72-6a2efb3800f1": {
 				"blocks": [
 					{
 						"content": [
@@ -420,7 +537,7 @@
 								"type": "text"
 							}
 						],
-						"id": "01a296ae-bbb8-71b7-bb72-6a2866b78f46",
+						"id": "01a296ae-bbb8-71b7-bb72-6a2f345d0c4d",
 						"type": "paragraph"
 					},
 					{
@@ -439,7 +556,7 @@
 								"type": "text"
 							}
 						],
-						"id": "01a296ae-bbb8-71b7-bb72-6a29d7446ef8",
+						"id": "01a296ae-bbb8-71b7-bb72-6a303c9f4158",
 						"type": "paragraph"
 					},
 					{
@@ -458,7 +575,7 @@
 								"type": "text"
 							}
 						],
-						"id": "01a296ae-bbb8-71b7-bb72-6a2a9a1f6bf0",
+						"id": "01a296ae-bbb8-71b7-bb72-6a3162f59d1b",
 						"type": "paragraph"
 					},
 					{
@@ -477,7 +594,7 @@
 								"type": "text"
 							}
 						],
-						"id": "01a296ae-bbb8-71b7-bb72-6a2b27939077",
+						"id": "01a296ae-bbb8-71b7-bb72-6a3205b752a2",
 						"type": "paragraph"
 					},
 					{
@@ -496,20 +613,20 @@
 								"type": "text"
 							}
 						],
-						"id": "01a296ae-bbb8-71b7-bb72-6a2c30e04fa6",
+						"id": "01a296ae-bbb8-71b7-bb72-6a33f79e7a90",
 						"type": "paragraph"
 					}
 				],
 				"type": "text"
 			},
-			"01a296ae-bbb8-71b7-bb72-6a2d54301393": {
+			"01a296ae-bbb8-71b7-bb72-6a34ed54c8fc": {
 				"children": [
-					"01a296ae-bbb8-71b7-bb72-6a2efb3800f1",
-					"01a296ae-bbb8-71b7-bb72-6a2f345d0c4d"
+					"01a296ae-bbb8-71b7-bb72-6a35caf5a8fe",
+					"01a296ae-bbb8-71b7-bb72-6a3605524a3e"
 				],
 				"type": "section"
 			},
-			"01a296ae-bbb8-71b7-bb72-6a2efb3800f1": {
+			"01a296ae-bbb8-71b7-bb72-6a35caf5a8fe": {
 				"content": [
 					{
 						"text": "Wann du einen Beleg brauchst",
@@ -518,7 +635,7 @@
 				],
 				"type": "heading"
 			},
-			"01a296ae-bbb8-71b7-bb72-6a2f345d0c4d": {
+			"01a296ae-bbb8-71b7-bb72-6a3605524a3e": {
 				"blocks": [
 					{
 						"content": [
@@ -527,7 +644,7 @@
 								"type": "text"
 							}
 						],
-						"id": "01a296ae-bbb8-71b7-bb72-6a303c9f4158",
+						"id": "01a296ae-bbb8-71b7-bb72-6a37cd2199f7",
 						"type": "paragraph"
 					},
 					{
@@ -546,11 +663,11 @@
 								"type": "text"
 							}
 						],
-						"id": "01a296ae-bbb8-71b7-bb72-6a3162f59d1b",
+						"id": "01a296ae-bbb8-71b7-bb72-6a38c95d0e87",
 						"type": "paragraph"
 					},
 					{
-						"id": "01a296ae-bbb8-71b7-bb72-6a3205b752a2",
+						"id": "01a296ae-bbb8-71b7-bb72-6a39427beb9b",
 						"items": [
 							{
 								"content": [
@@ -559,7 +676,7 @@
 										"type": "text"
 									}
 								],
-								"id": "01a296ae-bbb8-71b7-bb72-6a33f79e7a90"
+								"id": "01a296ae-bbb8-71b7-bb72-6a3ae03a88c6"
 							},
 							{
 								"content": [
@@ -568,7 +685,7 @@
 										"type": "text"
 									}
 								],
-								"id": "01a296ae-bbb8-71b7-bb72-6a34ed54c8fc"
+								"id": "01a296ae-bbb8-71b7-bb72-6a3b7060b6bb"
 							},
 							{
 								"content": [
@@ -577,7 +694,7 @@
 										"type": "text"
 									}
 								],
-								"id": "01a296ae-bbb8-71b7-bb72-6a35caf5a8fe"
+								"id": "01a296ae-bbb8-71b7-bb72-6a3c9b38f3fd"
 							},
 							{
 								"content": [
@@ -586,7 +703,7 @@
 										"type": "text"
 									}
 								],
-								"id": "01a296ae-bbb8-71b7-bb72-6a3605524a3e"
+								"id": "01a296ae-bbb8-71b7-bb72-6a3d320a8aef"
 							}
 						],
 						"ordered": false,
@@ -599,7 +716,7 @@
 								"type": "text"
 							}
 						],
-						"id": "01a296ae-bbb8-71b7-bb72-6a37cd2199f7",
+						"id": "01a296ae-bbb8-71b7-bb72-6a3ec3a6f960",
 						"type": "paragraph"
 					},
 					{
@@ -618,11 +735,11 @@
 								"type": "text"
 							}
 						],
-						"id": "01a296ae-bbb8-71b7-bb72-6a38c95d0e87",
+						"id": "01a296ae-bbb8-71b7-bb72-6a3fbc7247f7",
 						"type": "paragraph"
 					},
 					{
-						"id": "01a296ae-bbb8-71b7-bb72-6a39427beb9b",
+						"id": "01a296ae-bbb8-71b7-bb72-6a40cb671060",
 						"items": [
 							{
 								"content": [
@@ -631,7 +748,7 @@
 										"type": "text"
 									}
 								],
-								"id": "01a296ae-bbb8-71b7-bb72-6a3ae03a88c6"
+								"id": "01a296ae-bbb8-71b7-bb72-6a41b579df61"
 							},
 							{
 								"content": [
@@ -640,7 +757,16 @@
 										"type": "text"
 									}
 								],
-								"id": "01a296ae-bbb8-71b7-bb72-6a3b7060b6bb"
+								"id": "01a296ae-bbb8-71b7-bb72-6a421ab59153"
+							},
+							{
+								"content": [
+									{
+										"text": "Zahlen in einem Diagramm, einer Tabelle oder einem Faktenkasten, genau wie Zahlen im Text;",
+										"type": "text"
+									}
+								],
+								"id": "01a296ae-bbb8-71b7-bb72-6a43628e496b"
 							},
 							{
 								"content": [
@@ -649,7 +775,7 @@
 										"type": "text"
 									}
 								],
-								"id": "01a296ae-bbb8-71b7-bb72-6a3c9b38f3fd"
+								"id": "01a296ae-bbb8-71b7-bb72-6a448d29b05b"
 							}
 						],
 						"ordered": false,
@@ -662,7 +788,7 @@
 								"type": "text"
 							}
 						],
-						"id": "01a296ae-bbb8-71b7-bb72-6a3d320a8aef",
+						"id": "01a296ae-bbb8-71b7-bb72-6a45a06ba8f8",
 						"type": "paragraph"
 					},
 					{
@@ -681,11 +807,11 @@
 								"type": "text"
 							}
 						],
-						"id": "01a296ae-bbb8-71b7-bb72-6a3ec3a6f960",
+						"id": "01a296ae-bbb8-71b7-bb72-6a465bb02301",
 						"type": "paragraph"
 					},
 					{
-						"id": "01a296ae-bbb8-71b7-bb72-6a3fbc7247f7",
+						"id": "01a296ae-bbb8-71b7-bb72-6a47dce781aa",
 						"items": [
 							{
 								"content": [
@@ -694,7 +820,7 @@
 										"type": "text"
 									}
 								],
-								"id": "01a296ae-bbb8-71b7-bb72-6a40cb671060"
+								"id": "01a296ae-bbb8-71b7-bb72-6a4853419d7b"
 							},
 							{
 								"content": [
@@ -703,7 +829,7 @@
 										"type": "text"
 									}
 								],
-								"id": "01a296ae-bbb8-71b7-bb72-6a41b579df61"
+								"id": "01a296ae-bbb8-71b7-bb72-6a4972833d5c"
 							},
 							{
 								"content": [
@@ -712,7 +838,7 @@
 										"type": "text"
 									}
 								],
-								"id": "01a296ae-bbb8-71b7-bb72-6a421ab59153"
+								"id": "01a296ae-bbb8-71b7-bb72-6a4a542f63ef"
 							}
 						],
 						"ordered": false,
@@ -734,7 +860,7 @@
 								"type": "text"
 							}
 						],
-						"id": "01a296ae-bbb8-71b7-bb72-6a43628e496b",
+						"id": "01a296ae-bbb8-71b7-bb72-6a4be5bd3ba7",
 						"type": "paragraph"
 					},
 					{
@@ -753,73 +879,8 @@
 								"type": "text"
 							}
 						],
-						"id": "01a296ae-bbb8-71b7-bb72-6a448d29b05b",
+						"id": "01a296ae-bbb8-71b7-bb72-6a4cf1b186dc",
 						"type": "paragraph"
-					}
-				],
-				"type": "text"
-			},
-			"01a296ae-bbb8-71b7-bb72-6a45a06ba8f8": {
-				"children": [
-					"01a296ae-bbb8-71b7-bb72-6a465bb02301",
-					"01a296ae-bbb8-71b7-bb72-6a47dce781aa"
-				],
-				"type": "section"
-			},
-			"01a296ae-bbb8-71b7-bb72-6a465bb02301": {
-				"content": [
-					{
-						"text": "Quellen in Essays, kuratorischen Texten, Interpretationen und Fiktion",
-						"type": "text"
-					}
-				],
-				"type": "heading"
-			},
-			"01a296ae-bbb8-71b7-bb72-6a47dce781aa": {
-				"blocks": [
-					{
-						"content": [
-							{
-								"text": "Diese Arten von Texten (siehe die Seite Artikelrichtlinien unter Richtlinien, „Arten von Texten“) folgen demselben Prinzip, angewandt auf das, was sie tatsächlich behaupten.",
-								"type": "text"
-							}
-						],
-						"id": "01a296ae-bbb8-71b7-bb72-6a4853419d7b",
-						"type": "paragraph"
-					},
-					{
-						"id": "01a296ae-bbb8-71b7-bb72-6a4972833d5c",
-						"items": [
-							{
-								"content": [
-									{
-										"text": "Ein Essay oder ein kuratorischer Text braucht Quellen für die Tatsachen, die er nennt, wo es darauf ankommt, nicht für seine Meinungen. Die Meinungen sind die der Autorin, und der Text sagt das.",
-										"type": "text"
-									}
-								],
-								"id": "01a296ae-bbb8-71b7-bb72-6a4a542f63ef"
-							},
-							{
-								"content": [
-									{
-										"text": "Eine Interpretation sollte belegen, was sie deutet, damit Lesende die Lesart mit ihrer Grundlage vergleichen können.",
-										"type": "text"
-									}
-								],
-								"id": "01a296ae-bbb8-71b7-bb72-6a4be5bd3ba7"
-							},
-							{
-								"content": [
-									{
-										"text": "Fiktion braucht keine Quellen. Sie darf keine falschen oder schädigenden Behauptungen über reale Personen verbreiten, die Lesende als Tatsache auffassen könnten.",
-										"type": "text"
-									}
-								],
-								"id": "01a296ae-bbb8-71b7-bb72-6a4cf1b186dc"
-							}
-						],
-						"ordered": false,
-						"type": "list"
 					}
 				],
 				"type": "text"
@@ -834,13 +895,78 @@
 			"01a296ae-bbb8-71b7-bb72-6a4e97a8c758": {
 				"content": [
 					{
-						"text": "Widersprüchliche Quellen",
+						"text": "Quellen in Essays, kuratorischen Texten, Interpretationen und Fiktion",
 						"type": "text"
 					}
 				],
 				"type": "heading"
 			},
 			"01a296ae-bbb8-71b7-bb72-6a4f646ebcd8": {
+				"blocks": [
+					{
+						"content": [
+							{
+								"text": "Diese Arten von Texten (siehe die Seite Artikelrichtlinien unter Richtlinien, „Arten von Texten“) folgen demselben Prinzip, angewandt auf das, was sie tatsächlich behaupten.",
+								"type": "text"
+							}
+						],
+						"id": "01a296ae-bbb8-71b7-bb72-6a506117bc62",
+						"type": "paragraph"
+					},
+					{
+						"id": "01a296ae-bbb8-71b7-bb72-6a519f9667c5",
+						"items": [
+							{
+								"content": [
+									{
+										"text": "Ein Essay oder ein kuratorischer Text braucht Quellen für die Tatsachen, die er nennt, wo es darauf ankommt, nicht für seine Meinungen. Die Meinungen sind die der Autorin, und der Text sagt das.",
+										"type": "text"
+									}
+								],
+								"id": "01a296ae-bbb8-71b7-bb72-6a52b4525224"
+							},
+							{
+								"content": [
+									{
+										"text": "Eine Interpretation sollte belegen, was sie deutet, damit Lesende die Lesart mit ihrer Grundlage vergleichen können.",
+										"type": "text"
+									}
+								],
+								"id": "01a296ae-bbb8-71b7-bb72-6a5381ade217"
+							},
+							{
+								"content": [
+									{
+										"text": "Fiktion braucht keine Quellen. Die Regeln zu Behauptungen über reale Personen gelten trotzdem; siehe die Seite Inhaltliche Integrität unter Richtlinien.",
+										"type": "text"
+									}
+								],
+								"id": "01a296ae-bbb8-71b7-bb72-6a54b487944d"
+							}
+						],
+						"ordered": false,
+						"type": "list"
+					}
+				],
+				"type": "text"
+			},
+			"01a296ae-bbb8-71b7-bb72-6a55658f3b04": {
+				"children": [
+					"01a296ae-bbb8-71b7-bb72-6a56ebdb9ad0",
+					"01a296ae-bbb8-71b7-bb72-6a57c0fd742f"
+				],
+				"type": "section"
+			},
+			"01a296ae-bbb8-71b7-bb72-6a56ebdb9ad0": {
+				"content": [
+					{
+						"text": "Widersprüchliche Quellen",
+						"type": "text"
+					}
+				],
+				"type": "heading"
+			},
+			"01a296ae-bbb8-71b7-bb72-6a57c0fd742f": {
 				"blocks": [
 					{
 						"content": [
@@ -858,39 +984,30 @@
 								"type": "text"
 							}
 						],
-						"id": "01a296ae-bbb8-71b7-bb72-6a506117bc62",
+						"id": "01a296ae-bbb8-71b7-bb72-6a58a9317804",
 						"type": "paragraph"
 					},
 					{
 						"content": [
 							{
-								"text": "Empfohlen.",
-								"type": "text",
-								"marks": [
-									{
-										"type": "emphasis"
-									}
-								]
-							},
-							{
-								"text": " Stelle keine Meinung als Tatsache dar. Ordne sie zu: „der Rezensent nannte das Album …“",
+								"text": "Wenn sich Quellen widersprechen, weil das Wissen selbst unsicher ist, beschreibt die Seite Schreibstil unter Richtlinien, wie du das sagst („Unsicheres Wissen“).",
 								"type": "text"
 							}
 						],
-						"id": "01a296ae-bbb8-71b7-bb72-6a519f9667c5",
+						"id": "01a296ae-bbb8-71b7-bb72-6a591fa1b1e3",
 						"type": "paragraph"
 					}
 				],
 				"type": "text"
 			},
-			"01a296ae-bbb8-71b7-bb72-6a52b4525224": {
+			"01a296ae-bbb8-71b7-bb72-6a5a9a6dcd74": {
 				"children": [
-					"01a296ae-bbb8-71b7-bb72-6a5381ade217",
-					"01a296ae-bbb8-71b7-bb72-6a54b487944d"
+					"01a296ae-bbb8-71b7-bb72-6a5b5e9d356b",
+					"01a296ae-bbb8-71b7-bb72-6a5ce982b76f"
 				],
 				"type": "section"
 			},
-			"01a296ae-bbb8-71b7-bb72-6a5381ade217": {
+			"01a296ae-bbb8-71b7-bb72-6a5b5e9d356b": {
 				"content": [
 					{
 						"text": "Belege auf Rhemon",
@@ -899,10 +1016,10 @@
 				],
 				"type": "heading"
 			},
-			"01a296ae-bbb8-71b7-bb72-6a54b487944d": {
+			"01a296ae-bbb8-71b7-bb72-6a5ce982b76f": {
 				"blocks": [
 					{
-						"id": "01a296ae-bbb8-71b7-bb72-6a55658f3b04",
+						"id": "01a296ae-bbb8-71b7-bb72-6a5d8a5e2423",
 						"items": [
 							{
 								"content": [
@@ -911,7 +1028,7 @@
 										"type": "text"
 									}
 								],
-								"id": "01a296ae-bbb8-71b7-bb72-6a56ebdb9ad0"
+								"id": "01a296ae-bbb8-71b7-bb72-6a5e564028f3"
 							},
 							{
 								"content": [
@@ -920,7 +1037,7 @@
 										"type": "text"
 									}
 								],
-								"id": "01a296ae-bbb8-71b7-bb72-6a57c0fd742f"
+								"id": "01a296ae-bbb8-71b7-bb72-6a5fd2290d03"
 							},
 							{
 								"content": [
@@ -929,7 +1046,16 @@
 										"type": "text"
 									}
 								],
-								"id": "01a296ae-bbb8-71b7-bb72-6a58a9317804"
+								"id": "01a296ae-bbb8-71b7-bb72-6a6003e34e5b"
+							},
+							{
+								"content": [
+									{
+										"text": "Belege können im Fließtext, in Bildunterschriften und in Faktenkästen stehen.",
+										"type": "text"
+									}
+								],
+								"id": "01a296ae-bbb8-71b7-bb72-6a61e28279ac"
 							},
 							{
 								"content": [
@@ -938,7 +1064,7 @@
 										"type": "text"
 									}
 								],
-								"id": "01a296ae-bbb8-71b7-bb72-6a591fa1b1e3"
+								"id": "01a296ae-bbb8-71b7-bb72-6a62d6308fdb"
 							},
 							{
 								"content": [
@@ -947,11 +1073,21 @@
 										"type": "text"
 									}
 								],
-								"id": "01a296ae-bbb8-71b7-bb72-6a5a9a6dcd74"
+								"id": "01a296ae-bbb8-71b7-bb72-6a63a8ddd84c"
 							}
 						],
 						"ordered": false,
 						"type": "list"
+					},
+					{
+						"content": [
+							{
+								"text": "Rhemon Studio kann Quellen noch nicht hinzufügen oder bearbeiten. Es zeigt die Quellen, die ein Artikel bereits hat, und behält sie bei.",
+								"type": "text"
+							}
+						],
+						"id": "01a296ae-bbb8-71b7-bb72-6a64d78267a2",
+						"type": "paragraph"
 					},
 					{
 						"content": [
@@ -969,7 +1105,7 @@
 								"type": "text"
 							}
 						],
-						"id": "01a296ae-bbb8-71b7-bb72-6a5b5e9d356b",
+						"id": "01a296ae-bbb8-71b7-bb72-6a65fb28adad",
 						"type": "paragraph"
 					},
 					{
@@ -988,7 +1124,7 @@
 								"type": "text"
 							}
 						],
-						"id": "01a296ae-bbb8-71b7-bb72-6a5ce982b76f",
+						"id": "01a296ae-bbb8-71b7-bb72-6a669b06dcca",
 						"type": "paragraph"
 					},
 					{
@@ -998,20 +1134,20 @@
 								"type": "text"
 							}
 						],
-						"id": "01a296ae-bbb8-71b7-bb72-6a5d8a5e2423",
+						"id": "01a296ae-bbb8-71b7-bb72-6a67df0d1cb4",
 						"type": "paragraph"
 					}
 				],
 				"type": "text"
 			},
-			"01a296ae-bbb8-71b7-bb72-6a5e564028f3": {
+			"01a296ae-bbb8-71b7-bb72-6a685f04b78d": {
 				"children": [
-					"01a296ae-bbb8-71b7-bb72-6a5fd2290d03",
-					"01a296ae-bbb8-71b7-bb72-6a6003e34e5b"
+					"01a296ae-bbb8-71b7-bb72-6a69386088be",
+					"01a296ae-bbb8-71b7-bb72-6a6a87f85f46"
 				],
 				"type": "section"
 			},
-			"01a296ae-bbb8-71b7-bb72-6a5fd2290d03": {
+			"01a296ae-bbb8-71b7-bb72-6a69386088be": {
 				"content": [
 					{
 						"text": "Auf externe Seiten verlinken",
@@ -1020,7 +1156,7 @@
 				],
 				"type": "heading"
 			},
-			"01a296ae-bbb8-71b7-bb72-6a6003e34e5b": {
+			"01a296ae-bbb8-71b7-bb72-6a6a87f85f46": {
 				"blocks": [
 					{
 						"content": [
@@ -1038,7 +1174,7 @@
 								"type": "text"
 							}
 						],
-						"id": "01a296ae-bbb8-71b7-bb72-6a61e28279ac",
+						"id": "01a296ae-bbb8-71b7-bb72-6a6b1ae3b87e",
 						"type": "paragraph"
 					},
 					{
@@ -1057,7 +1193,7 @@
 								"type": "text"
 							}
 						],
-						"id": "01a296ae-bbb8-71b7-bb72-6a62d6308fdb",
+						"id": "01a296ae-bbb8-71b7-bb72-6a6cc2fcca23",
 						"type": "paragraph"
 					},
 					{
@@ -1076,7 +1212,7 @@
 								"type": "text"
 							}
 						],
-						"id": "01a296ae-bbb8-71b7-bb72-6a63a8ddd84c",
+						"id": "01a296ae-bbb8-71b7-bb72-6a6dc7ede9da",
 						"type": "paragraph"
 					}
 				],

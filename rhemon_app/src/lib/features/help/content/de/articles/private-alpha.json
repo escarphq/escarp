@@ -1,0 +1,543 @@
+{
+	"slug": "private-alpha",
+	"category": "getting-started",
+	"related": ["give-feedback", "development-status", "getting-started", "report-content"],
+	"updated_at": "2026-12-21T00:00:00Z",
+	"document": {
+		"nodes": {
+			"01a299d3-8df2-7548-b90c-1dae44feaf73": {
+				"children": [
+					"01a299d3-8df2-7548-b90c-1daf1e6bede9",
+					"01a299d3-8df2-7548-b90c-1db02c25a456",
+					"01a299d3-8df2-7548-b90c-1db343e90201",
+					"01a299d3-8df2-7548-b90c-1db81a2775fa",
+					"01a299d3-8df2-7548-b90c-1dc1a606367a",
+					"01a299d3-8df2-7548-b90c-1dc7fe29d0f7",
+					"01a299d3-8df2-7548-b90c-1dd36168e24d",
+					"01a299d3-8df2-7548-b90c-1ddfd18ab599",
+					"01a299d3-8df2-7548-b90c-1de919310856"
+				],
+				"type": "article"
+			},
+			"01a299d3-8df2-7548-b90c-1daf1e6bede9": {
+				"content": [
+					{
+						"text": "Private Alpha",
+						"type": "text"
+					}
+				],
+				"type": "heading"
+			},
+			"01a299d3-8df2-7548-b90c-1db02c25a456": {
+				"blocks": [
+					{
+						"content": [
+							{
+								"text": "Wofür die geschlossene Testphase von Rhemon da ist, was von Testenden erwartet wird und was du beachten solltest.",
+								"type": "text"
+							}
+						],
+						"id": "01a299d3-8df2-7548-b90c-1db1e058bac2",
+						"type": "paragraph"
+					},
+					{
+						"content": [
+							{
+								"text": "Die Private Alpha ist eine geschlossene Testphase mit einer kleinen Gruppe eingeladener Menschen. Sie hat noch nicht begonnen. Startdatum, Zahl der Testenden und der Weg zum Zugang sind noch nicht entschieden. Diese Seite erklärt, wofür die Phase gedacht ist, damit du weißt, was dich erwartet, wenn du teilnimmst.",
+								"type": "text"
+							}
+						],
+						"id": "01a299d3-8df2-7548-b90c-1db2f037dcec",
+						"type": "paragraph"
+					}
+				],
+				"type": "text"
+			},
+			"01a299d3-8df2-7548-b90c-1db343e90201": {
+				"children": [
+					"01a299d3-8df2-7548-b90c-1db4267fbe1c",
+					"01a299d3-8df2-7548-b90c-1db5d645fdb3"
+				],
+				"type": "section"
+			},
+			"01a299d3-8df2-7548-b90c-1db4267fbe1c": {
+				"content": [
+					{
+						"text": "Zweck",
+						"type": "text"
+					}
+				],
+				"type": "heading"
+			},
+			"01a299d3-8df2-7548-b90c-1db5d645fdb3": {
+				"blocks": [
+					{
+						"content": [
+							{
+								"text": "Rhemon befindet sich in früher Entwicklung. Die Private Alpha soll Fehler, unklare Formulierungen und fehlende Teile finden, bevor mehr Menschen Rhemon nutzen. Testende verwenden Rhemon so, wie sie eine Enzyklopädie verwenden würden, und melden, was ihnen im Weg steht.",
+								"type": "text"
+							}
+						],
+						"id": "01a299d3-8df2-7548-b90c-1db66829799b",
+						"type": "paragraph"
+					},
+					{
+						"content": [
+							{
+								"text": "Dein Feedback ist dort am wichtigsten, wo etwas verwirrend, langsam, nicht barrierefrei oder falsch ist. Eine Meldung wie „Das habe ich nicht verstanden“ hilft genauso wie „Das ist kaputt“.",
+								"type": "text"
+							}
+						],
+						"id": "01a299d3-8df2-7548-b90c-1db7b86a70e5",
+						"type": "paragraph"
+					}
+				],
+				"type": "text"
+			},
+			"01a299d3-8df2-7548-b90c-1db81a2775fa": {
+				"children": [
+					"01a299d3-8df2-7548-b90c-1db946b0d82f",
+					"01a299d3-8df2-7548-b90c-1dba1dd38b1e"
+				],
+				"type": "section"
+			},
+			"01a299d3-8df2-7548-b90c-1db946b0d82f": {
+				"content": [
+					{
+						"text": "Was von Testenden erwartet wird",
+						"type": "text"
+					}
+				],
+				"type": "heading"
+			},
+			"01a299d3-8df2-7548-b90c-1dba1dd38b1e": {
+				"blocks": [
+					{
+						"id": "01a299d3-8df2-7548-b90c-1dbb117b3e74",
+						"items": [
+							{
+								"content": [
+									{
+										"text": "Nutze Rhemon, wie du es sonst auch tun würdest: lesen, suchen, ein Konto anlegen, dein Profil einrichten.",
+										"type": "text"
+									}
+								],
+								"id": "01a299d3-8df2-7548-b90c-1dbc4520a119"
+							},
+							{
+								"content": [
+									{
+										"text": "Probiere die Aufgaben aus, um die du gebeten wirst, und auch das, worauf du neugierig bist.",
+										"type": "text"
+									}
+								],
+								"id": "01a299d3-8df2-7548-b90c-1dbd7e8a662a"
+							},
+							{
+								"content": [
+									{
+										"text": "Melde, was dir auffällt. Die Seite Feedback geben erklärt, wo und wie.",
+										"type": "text"
+									}
+								],
+								"id": "01a299d3-8df2-7548-b90c-1dbe4bfa3359"
+							},
+							{
+								"content": [
+									{
+										"text": "Halte dich an diese Seite und die Richtlinien, auch wenn es ein Test ist und die Richtlinien noch Entwürfe sind.",
+										"type": "text"
+									}
+								],
+								"id": "01a299d3-8df2-7548-b90c-1dbfa3a437d0"
+							}
+						],
+						"ordered": false,
+						"type": "list"
+					},
+					{
+						"content": [
+							{
+								"text": "Du brauchst keine technischen Kenntnisse. Du kannst jederzeit aufhören.",
+								"type": "text"
+							}
+						],
+						"id": "01a299d3-8df2-7548-b90c-1dc09353177a",
+						"type": "paragraph"
+					}
+				],
+				"type": "text"
+			},
+			"01a299d3-8df2-7548-b90c-1dc1a606367a": {
+				"children": [
+					"01a299d3-8df2-7548-b90c-1dc28104cd5d",
+					"01a299d3-8df2-7548-b90c-1dc371f938fb"
+				],
+				"type": "section"
+			},
+			"01a299d3-8df2-7548-b90c-1dc28104cd5d": {
+				"content": [
+					{
+						"text": "Was schiefgehen kann",
+						"type": "text"
+					}
+				],
+				"type": "heading"
+			},
+			"01a299d3-8df2-7548-b90c-1dc371f938fb": {
+				"blocks": [
+					{
+						"content": [
+							{
+								"text": "Rhemon ist unfertige Software. Rechne mit Fehlern, fehlenden Funktionen und Änderungen ohne Vorankündigung. Seiten können langsam oder nicht erreichbar sein, und der Betreiber der Installation kann sie jederzeit neu starten oder aktualisieren.",
+								"type": "text"
+							}
+						],
+						"id": "01a299d3-8df2-7548-b90c-1dc4344266a4",
+						"type": "paragraph"
+					},
+					{
+						"content": [
+							{
+								"text": "Daten und Konten können während oder nach der Testphase zurückgesetzt werden. Darüber ist noch nicht entschieden. Verlass dich also nicht darauf, dass Testinhalte oder Testkonten erhalten bleiben, und behalte eine eigene Kopie von allem, was du aufheben möchtest.",
+								"type": "text"
+							}
+						],
+						"id": "01a299d3-8df2-7548-b90c-1dc5d23f93f9",
+						"type": "paragraph"
+					},
+					{
+						"content": [
+							{
+								"text": "Automatische Tests laufen bisher nur in Chromium. Mit Screenreadern und Touchgeräten gab es noch keinen systematischen Test. Wenn dir dort etwas auffällt, ist das eine wertvolle Meldung.",
+								"type": "text"
+							}
+						],
+						"id": "01a299d3-8df2-7548-b90c-1dc67d3e2c33",
+						"type": "paragraph"
+					}
+				],
+				"type": "text"
+			},
+			"01a299d3-8df2-7548-b90c-1dc7fe29d0f7": {
+				"children": [
+					"01a299d3-8df2-7548-b90c-1dc811b5a3a1",
+					"01a299d3-8df2-7548-b90c-1dc9b452a63a"
+				],
+				"type": "section"
+			},
+			"01a299d3-8df2-7548-b90c-1dc811b5a3a1": {
+				"content": [
+					{
+						"text": "Umgang mit Testinhalten",
+						"type": "text"
+					}
+				],
+				"type": "heading"
+			},
+			"01a299d3-8df2-7548-b90c-1dc9b452a63a": {
+				"blocks": [
+					{
+						"content": [
+							{
+								"text": "Die Private Alpha ist ein Test, aber was du veröffentlichst, ist echter Inhalt.",
+								"type": "text"
+							}
+						],
+						"id": "01a299d3-8df2-7548-b90c-1dca20628665",
+						"type": "paragraph"
+					},
+					{
+						"id": "01a299d3-8df2-7548-b90c-1dcbe19e713a",
+						"items": [
+							{
+								"content": [
+									{
+										"text": "Veröffentliche nur Inhalte, die du veröffentlichen darfst: eigene Werke oder Material, dessen Lizenz es erlaubt.",
+										"type": "text"
+									}
+								],
+								"id": "01a299d3-8df2-7548-b90c-1dcc4efccb94"
+							},
+							{
+								"content": [
+									{
+										"text": "Gib keine privaten Daten anderer Menschen ein, etwa Adressen, Telefonnummern oder Gesundheitsangaben.",
+										"type": "text"
+									}
+								],
+								"id": "01a299d3-8df2-7548-b90c-1dcde397dec1"
+							},
+							{
+								"content": [
+									{
+										"text": "Alles, was du veröffentlichst, ist für alle sichtbar, die Zugang zur Installation haben.",
+										"type": "text"
+									}
+								],
+								"id": "01a299d3-8df2-7548-b90c-1dceff7e08c4"
+							},
+							{
+								"content": [
+									{
+										"text": "Die Bestätigung der Lizenz CC BY-SA 4.0 für einen Artikel gilt wie außerhalb des Tests. Andere dürfen weiterverwenden und bearbeiten, was du veröffentlichst.",
+										"type": "text"
+									}
+								],
+								"id": "01a299d3-8df2-7548-b90c-1dcf910484e0"
+							},
+							{
+								"content": [
+									{
+										"text": "Das Entfernen von Inhalten durch den Betreiber ist dauerhaft. Entfernte Inhalte verschwinden auch aus früheren Versionen.",
+										"type": "text"
+									}
+								],
+								"id": "01a299d3-8df2-7548-b90c-1dd0367d7352"
+							},
+							{
+								"content": [
+									{
+										"text": "Bilder behalten ihre eigene Lizenz. Nenne die tatsächliche Urheberin oder den tatsächlichen Urheber und die Quelle.",
+										"type": "text"
+									}
+								],
+								"id": "01a299d3-8df2-7548-b90c-1dd10615320d"
+							}
+						],
+						"ordered": false,
+						"type": "list"
+					},
+					{
+						"content": [
+							{
+								"text": "Die Seite Erste Schritte und die Seite Lizenzierung der Inhalte unter Richtlinien erklären die Lizenz ausführlich.",
+								"type": "text"
+							}
+						],
+						"id": "01a299d3-8df2-7548-b90c-1dd2831aa05d",
+						"type": "paragraph"
+					}
+				],
+				"type": "text"
+			},
+			"01a299d3-8df2-7548-b90c-1dd36168e24d": {
+				"children": [
+					"01a299d3-8df2-7548-b90c-1dd45659499f",
+					"01a299d3-8df2-7548-b90c-1dd565b6ed1e"
+				],
+				"type": "section"
+			},
+			"01a299d3-8df2-7548-b90c-1dd45659499f": {
+				"content": [
+					{
+						"text": "Was heute verfügbar ist",
+						"type": "text"
+					}
+				],
+				"type": "heading"
+			},
+			"01a299d3-8df2-7548-b90c-1dd565b6ed1e": {
+				"blocks": [
+					{
+						"id": "01a299d3-8df2-7548-b90c-1dd6fe8769de",
+						"items": [
+							{
+								"content": [
+									{
+										"text": "Ein Konto mit E-Mail-Bestätigung anlegen, anmelden, das Passwort zurücksetzen und ändern.",
+										"type": "text"
+									}
+								],
+								"id": "01a299d3-8df2-7548-b90c-1dd7a198adde"
+							},
+							{
+								"content": [
+									{
+										"text": "Ein Profil mit Anzeigename, Biografie und Abzeichen sowie ein helles, dunkles oder systemgesteuertes Erscheinungsbild.",
+										"type": "text"
+									}
+								],
+								"id": "01a299d3-8df2-7548-b90c-1dd8ddb947bf"
+							},
+							{
+								"content": [
+									{
+										"text": "Die Oberfläche auf Englisch und Deutsch.",
+										"type": "text"
+									}
+								],
+								"id": "01a299d3-8df2-7548-b90c-1dd9e7494fb4"
+							},
+							{
+								"content": [
+									{
+										"text": "Artikel lesen und durchsuchen, ein zufälliger Artikel und zuletzt aktualisierte Artikel.",
+										"type": "text"
+									}
+								],
+								"id": "01a299d3-8df2-7548-b90c-1ddaf734d443"
+							},
+							{
+								"content": [
+									{
+										"text": "Die Versionsgeschichte eines Artikels und frühere Versionen.",
+										"type": "text"
+									}
+								],
+								"id": "01a299d3-8df2-7548-b90c-1ddbd5e22bc4"
+							},
+							{
+								"content": [
+									{
+										"text": "Verknüpfte Übersetzungen von Artikeln.",
+										"type": "text"
+									}
+								],
+								"id": "01a299d3-8df2-7548-b90c-1ddc91ac75fc"
+							},
+							{
+								"content": [
+									{
+										"text": "Die Leseansicht.",
+										"type": "text"
+									}
+								],
+								"id": "01a299d3-8df2-7548-b90c-1ddd62a8b4d5"
+							},
+							{
+								"content": [
+									{
+										"text": "Rechtswidrige Inhalte auf der Seite Inhalte melden.",
+										"type": "text"
+									}
+								],
+								"id": "01a299d3-8df2-7548-b90c-1dde92073010"
+							}
+						],
+						"ordered": false,
+						"type": "list"
+					}
+				],
+				"type": "text"
+			},
+			"01a299d3-8df2-7548-b90c-1ddfd18ab599": {
+				"children": [
+					"01a299d3-8df2-7548-b90c-1de0b64f87f1",
+					"01a299d3-8df2-7548-b90c-1de14e201c1b"
+				],
+				"type": "section"
+			},
+			"01a299d3-8df2-7548-b90c-1de0b64f87f1": {
+				"content": [
+					{
+						"text": "Was noch nicht verfügbar ist",
+						"type": "text"
+					}
+				],
+				"type": "heading"
+			},
+			"01a299d3-8df2-7548-b90c-1de14e201c1b": {
+				"blocks": [
+					{
+						"id": "01a299d3-8df2-7548-b90c-1de29d1b01f9",
+						"items": [
+							{
+								"content": [
+									{
+										"text": "Artikel schreiben und gestalten, Bilder für Artikel oder dein Profilbild hochladen und frühere Versionen wiederherstellen. Diese Funktionen gehören zu Rhemon Studio, das es im Code gibt, das aber standardmäßig ausgeschaltet ist.",
+										"type": "text"
+									}
+								],
+								"id": "01a299d3-8df2-7548-b90c-1de39da782b6"
+							},
+							{
+								"content": [
+									{
+										"text": "Diskussionen, ein Vergleich von Versionen, eine Seite mit letzten Änderungen und eine Seite mit deinen Beiträgen.",
+										"type": "text"
+									}
+								],
+								"id": "01a299d3-8df2-7548-b90c-1de44ef828c9"
+							},
+							{
+								"content": [
+									{
+										"text": "Dein Konto löschen, deine Daten exportieren und deine E-Mail-Adresse ändern.",
+										"type": "text"
+									}
+								],
+								"id": "01a299d3-8df2-7548-b90c-1de5147756c0"
+							},
+							{
+								"content": [
+									{
+										"text": "Benachrichtigungen, eine Beobachtungsliste und Direktnachrichten.",
+										"type": "text"
+									}
+								],
+								"id": "01a299d3-8df2-7548-b90c-1de6df093e2b"
+							},
+							{
+								"content": [
+									{
+										"text": "Konten sperren, Artikel schützen und formale Widersprüche.",
+										"type": "text"
+									}
+								],
+								"id": "01a299d3-8df2-7548-b90c-1de7348fa16d"
+							}
+						],
+						"ordered": false,
+						"type": "list"
+					},
+					{
+						"content": [
+							{
+								"text": "Wenn eine Funktion, die du brauchst, auf dieser Liste steht, musst du sie nicht als Fehler melden.",
+								"type": "text"
+							}
+						],
+						"id": "01a299d3-8df2-7548-b90c-1de83701446f",
+						"type": "paragraph"
+					}
+				],
+				"type": "text"
+			},
+			"01a299d3-8df2-7548-b90c-1de919310856": {
+				"children": [
+					"01a299d3-8df2-7548-b90c-1dea33823820",
+					"01a299d3-8df2-7548-b90c-1deb5003fe6f"
+				],
+				"type": "section"
+			},
+			"01a299d3-8df2-7548-b90c-1dea33823820": {
+				"content": [
+					{
+						"text": "Zugang und Termine",
+						"type": "text"
+					}
+				],
+				"type": "heading"
+			},
+			"01a299d3-8df2-7548-b90c-1deb5003fe6f": {
+				"blocks": [
+					{
+						"content": [
+							{
+								"text": "Rhemon hat eine offene Registrierung und keine Möglichkeit, das Lesen einzuschränken. Ob und wie eine Testphase auf eingeladene Menschen beschränkt wird, entscheidet der Betreiber der Installation. Diese Seite sagt nichts zu Terminen, zur Zahl der Testenden oder zu Bewerbungen zu.",
+								"type": "text"
+							}
+						],
+						"id": "01a299d3-8df2-7548-b90c-1decec7e93e2",
+						"type": "paragraph"
+					}
+				],
+				"type": "text"
+			}
+		},
+		"root": "01a299d3-8df2-7548-b90c-1dae44feaf73",
+		"schema": 1,
+		"sources": {}
+	}
+}

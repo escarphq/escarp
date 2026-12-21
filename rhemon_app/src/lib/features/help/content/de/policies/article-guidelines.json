@@ -12,10 +12,10 @@
 					"01a296ae-bba7-7555-8b98-bac12a1bab78",
 					"01a296ae-bba7-7555-8b98-bacc5056a732",
 					"01a296ae-bba7-7555-8b98-badba3aadbd9",
-					"01a296ae-bba7-7555-8b98-baf00e681dfb",
-					"01a296ae-bba7-7555-8b98-bafd2dea69db",
-					"01a296ae-bba7-7555-8b98-bb0acc2c93b4",
-					"01a296ae-bba7-7555-8b98-bb1012816106"
+					"01a296ae-bba7-7555-8b98-baf137cccd04",
+					"01a296ae-bba7-7555-8b98-baff23bf839c",
+					"01a296ae-bba7-7555-8b98-bb0d744607c7",
+					"01a296ae-bba7-7555-8b98-bb13cdeb7e23"
 				],
 				"type": "article"
 			},
@@ -542,6 +542,16 @@
 					{
 						"content": [
 							{
+								"text": "Rhemon zeigt die gewählte Art außerdem über jedem Text an, der kein sachlicher Artikel ist. Der Hinweis im Text bleibt trotzdem nötig, weil er mitwandert, wenn jemand den Text kopiert oder weiterverwendet.",
+								"type": "text"
+							}
+						],
+						"id": "01a296ae-bba7-7555-8b98-bae7544d4db9",
+						"type": "paragraph"
+					},
+					{
+						"content": [
+							{
 								"text": "Verbindlich.",
 								"type": "text",
 								"marks": [
@@ -555,7 +565,7 @@
 								"type": "text"
 							}
 						],
-						"id": "01a296ae-bba7-7555-8b98-bae7544d4db9",
+						"id": "01a296ae-bba7-7555-8b98-bae84809486b",
 						"type": "paragraph"
 					},
 					{
@@ -565,11 +575,11 @@
 								"type": "text"
 							}
 						],
-						"id": "01a296ae-bba7-7555-8b98-bae84809486b",
+						"id": "01a296ae-bba7-7555-8b98-bae98d1f35a6",
 						"type": "paragraph"
 					},
 					{
-						"id": "01a296ae-bba7-7555-8b98-bae98d1f35a6",
+						"id": "01a296ae-bba7-7555-8b98-baea4f116ecd",
 						"items": [
 							{
 								"content": [
@@ -587,7 +597,7 @@
 										"type": "text"
 									}
 								],
-								"id": "01a296ae-bba7-7555-8b98-baea4f116ecd"
+								"id": "01a296ae-bba7-7555-8b98-baeb4e8b763e"
 							},
 							{
 								"content": [
@@ -605,7 +615,7 @@
 										"type": "text"
 									}
 								],
-								"id": "01a296ae-bba7-7555-8b98-baeb4e8b763e"
+								"id": "01a296ae-bba7-7555-8b98-baec955e4ea4"
 							},
 							{
 								"content": [
@@ -623,7 +633,7 @@
 										"type": "text"
 									}
 								],
-								"id": "01a296ae-bba7-7555-8b98-baec955e4ea4"
+								"id": "01a296ae-bba7-7555-8b98-baed456d9511"
 							},
 							{
 								"content": [
@@ -641,7 +651,7 @@
 										"type": "text"
 									}
 								],
-								"id": "01a296ae-bba7-7555-8b98-baed456d9511"
+								"id": "01a296ae-bba7-7555-8b98-baeec5e93ba7"
 							},
 							{
 								"content": [
@@ -659,7 +669,7 @@
 										"type": "text"
 									}
 								],
-								"id": "01a296ae-bba7-7555-8b98-baeec5e93ba7"
+								"id": "01a296ae-bba7-7555-8b98-baef7dd97e50"
 							}
 						],
 						"ordered": false,
@@ -672,20 +682,20 @@
 								"type": "text"
 							}
 						],
-						"id": "01a296ae-bba7-7555-8b98-baef7dd97e50",
+						"id": "01a296ae-bba7-7555-8b98-baf00e681dfb",
 						"type": "paragraph"
 					}
 				],
 				"type": "text"
 			},
-			"01a296ae-bba7-7555-8b98-baf00e681dfb": {
+			"01a296ae-bba7-7555-8b98-baf137cccd04": {
 				"children": [
-					"01a296ae-bba7-7555-8b98-baf137cccd04",
-					"01a296ae-bba7-7555-8b98-baf23ecbbf0a"
+					"01a296ae-bba7-7555-8b98-baf23ecbbf0a",
+					"01a296ae-bba7-7555-8b98-baf34743740b"
 				],
 				"type": "section"
 			},
-			"01a296ae-bba7-7555-8b98-baf137cccd04": {
+			"01a296ae-bba7-7555-8b98-baf23ecbbf0a": {
 				"content": [
 					{
 						"text": "Was nicht passt",
@@ -694,7 +704,7 @@
 				],
 				"type": "heading"
 			},
-			"01a296ae-bba7-7555-8b98-baf23ecbbf0a": {
+			"01a296ae-bba7-7555-8b98-baf34743740b": {
 				"blocks": [
 					{
 						"content": [
@@ -703,7 +713,7 @@
 								"type": "text"
 							}
 						],
-						"id": "01a296ae-bba7-7555-8b98-baf34743740b",
+						"id": "01a296ae-bba7-7555-8b98-baf4b4baa9c8",
 						"type": "paragraph"
 					},
 					{
@@ -722,11 +732,11 @@
 								"type": "text"
 							}
 						],
-						"id": "01a296ae-bba7-7555-8b98-baf4b4baa9c8",
+						"id": "01a296ae-bba7-7555-8b98-baf5f33feaeb",
 						"type": "paragraph"
 					},
 					{
-						"id": "01a296ae-bba7-7555-8b98-baf5f33feaeb",
+						"id": "01a296ae-bba7-7555-8b98-baf6e829a189",
 						"items": [
 							{
 								"content": [
@@ -741,24 +751,6 @@
 									},
 									{
 										"text": " Wenn sich nichts zutreffend beschreiben oder überprüfen lässt, gibt es nichts zu schreiben.",
-										"type": "text"
-									}
-								],
-								"id": "01a296ae-bba7-7555-8b98-baf6e829a189"
-							},
-							{
-								"content": [
-									{
-										"text": "Erfundene Inhalte, die als Tatsache dargestellt werden.",
-										"type": "text",
-										"marks": [
-											{
-												"type": "emphasis"
-											}
-										]
-									},
-									{
-										"text": " Erfundene Fakten, Personen, Ereignisse oder Quellen sowie Falschmeldungen. Gekennzeichnete Fiktion ist willkommen; Fiktion, die sich als Tatsache ausgibt, nicht.",
 										"type": "text"
 									}
 								],
@@ -785,42 +777,6 @@
 							{
 								"content": [
 									{
-										"text": "Private Informationen über Personen.",
-										"type": "text",
-										"marks": [
-											{
-												"type": "emphasis"
-											}
-										]
-									},
-									{
-										"text": " Wohnadressen, Telefonnummern, private Fotos, Gesundheits- oder Familiendetails. Personen sind in der Rolle öffentlich, die sie öffentlich gemacht haben, etwa die Auftritte einer Musikerin oder die Firma eines Gründers; ihr Privatleben außerhalb dieser Rolle bleibt draußen, sofern sie es nicht selbst öffentlich gemacht haben. Siehe die Seite Inhaltliche Integrität unter Richtlinien.",
-										"type": "text"
-									}
-								],
-								"id": "01a296ae-bba7-7555-8b98-baf9d7887535"
-							},
-							{
-								"content": [
-									{
-										"text": "Angriffe auf Personen.",
-										"type": "text",
-										"marks": [
-											{
-												"type": "emphasis"
-											}
-										]
-									},
-									{
-										"text": " Belästigung, Beleidigungen, Drohungen und Inhalte, die sich gegen eine Person oder Gruppe richten.",
-										"type": "text"
-									}
-								],
-								"id": "01a296ae-bba7-7555-8b98-bafae8513158"
-							},
-							{
-								"content": [
-									{
 										"text": "Rechtswidrige Inhalte.",
 										"type": "text",
 										"marks": [
@@ -830,11 +786,11 @@
 										]
 									},
 									{
-										"text": " Inhalte, die Urheberrechte, Persönlichkeitsrechte oder die Privatsphäre verletzen oder anderweitig illegal sind. Siehe die Seite Inhaltliche Integrität unter Richtlinien.",
+										"text": " Inhalte, die Urheberrechte, Persönlichkeitsrechte oder die Privatsphäre verletzen oder anderweitig illegal sind.",
 										"type": "text"
 									}
 								],
-								"id": "01a296ae-bba7-7555-8b98-bafbe19a0c17"
+								"id": "01a296ae-bba7-7555-8b98-baf9d7887535"
 							}
 						],
 						"ordered": false,
@@ -843,24 +799,85 @@
 					{
 						"content": [
 							{
-								"text": "Urheberrecht an Texten, Privatsphäre und Behauptungen über lebende Personen behandelt die Seite Inhaltliche Integrität, das Urheberrecht an Medien die Seite Medien und Übersetzung.",
+								"text": "Auch andere verbindliche Regeln bestimmen, was ein Artikel enthalten darf. Sie haben eigene Seiten unter Richtlinien:",
 								"type": "text"
 							}
 						],
-						"id": "01a296ae-bba7-7555-8b98-bafc01f3027f",
+						"id": "01a296ae-bba7-7555-8b98-bafae8513158",
 						"type": "paragraph"
+					},
+					{
+						"id": "01a296ae-bba7-7555-8b98-bafbe19a0c17",
+						"items": [
+							{
+								"content": [
+									{
+										"text": "Inhaltliche Integrität:",
+										"type": "text",
+										"marks": [
+											{
+												"type": "emphasis"
+											}
+										]
+									},
+									{
+										"text": " erfundene Inhalte, die als Tatsache dargestellt werden, private Informationen, schädigende Behauptungen über lebende Personen, Urheberrecht an Texten.",
+										"type": "text"
+									}
+								],
+								"id": "01a296ae-bba7-7555-8b98-bafc01f3027f"
+							},
+							{
+								"content": [
+									{
+										"text": "Community-Richtlinien:",
+										"type": "text",
+										"marks": [
+											{
+												"type": "emphasis"
+											}
+										]
+									},
+									{
+										"text": " Angriffe auf Personen, Diskriminierung, Spam, schockierende Inhalte ohne Zweck.",
+										"type": "text"
+									}
+								],
+								"id": "01a296ae-bba7-7555-8b98-bafd2dea69db"
+							},
+							{
+								"content": [
+									{
+										"text": "Medien und Übersetzung:",
+										"type": "text",
+										"marks": [
+											{
+												"type": "emphasis"
+											}
+										]
+									},
+									{
+										"text": " welche Bilder du verwenden darfst.",
+										"type": "text"
+									}
+								],
+								"id": "01a296ae-bba7-7555-8b98-bafefc673ce9"
+							}
+						],
+						"ordered": false,
+						"type": "list"
 					}
 				],
 				"type": "text"
 			},
-			"01a296ae-bba7-7555-8b98-bafd2dea69db": {
+			"01a296ae-bba7-7555-8b98-baff23bf839c": {
 				"children": [
-					"01a296ae-bba7-7555-8b98-bafefc673ce9",
-					"01a296ae-bba7-7555-8b98-baff23bf839c"
+					"01a296ae-bba7-7555-8b98-bb00cd704581",
+					"01a296ae-bba7-7555-8b98-bb0157544cb9"
 				],
 				"type": "section"
 			},
-			"01a296ae-bba7-7555-8b98-bafefc673ce9": {
+			"01a296ae-bba7-7555-8b98-bb00cd704581": {
 				"content": [
 					{
 						"text": "Struktur und Überschriften",
@@ -869,7 +886,7 @@
 				],
 				"type": "heading"
 			},
-			"01a296ae-bba7-7555-8b98-baff23bf839c": {
+			"01a296ae-bba7-7555-8b98-bb0157544cb9": {
 				"blocks": [
 					{
 						"content": [
@@ -887,7 +904,7 @@
 								"type": "text"
 							}
 						],
-						"id": "01a296ae-bba7-7555-8b98-bb00cd704581",
+						"id": "01a296ae-bba7-7555-8b98-bb022621fdee",
 						"type": "paragraph"
 					},
 					{
@@ -897,7 +914,7 @@
 								"type": "text"
 							}
 						],
-						"id": "01a296ae-bba7-7555-8b98-bb0157544cb9",
+						"id": "01a296ae-bba7-7555-8b98-bb03ef03adc3",
 						"type": "paragraph"
 					},
 					{
@@ -912,11 +929,11 @@
 								]
 							}
 						],
-						"id": "01a296ae-bba7-7555-8b98-bb022621fdee",
+						"id": "01a296ae-bba7-7555-8b98-bb0422da5319",
 						"type": "paragraph"
 					},
 					{
-						"id": "01a296ae-bba7-7555-8b98-bb03ef03adc3",
+						"id": "01a296ae-bba7-7555-8b98-bb0565fd74bc",
 						"items": [
 							{
 								"content": [
@@ -925,7 +942,7 @@
 										"type": "text"
 									}
 								],
-								"id": "01a296ae-bba7-7555-8b98-bb0422da5319"
+								"id": "01a296ae-bba7-7555-8b98-bb06965ca321"
 							},
 							{
 								"content": [
@@ -934,7 +951,7 @@
 										"type": "text"
 									}
 								],
-								"id": "01a296ae-bba7-7555-8b98-bb0565fd74bc"
+								"id": "01a296ae-bba7-7555-8b98-bb07a1f32979"
 							},
 							{
 								"content": [
@@ -943,16 +960,16 @@
 										"type": "text"
 									}
 								],
-								"id": "01a296ae-bba7-7555-8b98-bb06965ca321"
+								"id": "01a296ae-bba7-7555-8b98-bb08e8585194"
 							},
 							{
 								"content": [
 									{
-										"text": "Nutze Listen für echte Listen und einen Faktenkasten für Kerndaten wie Daten, Orte oder Namen.",
+										"text": "Nutze Listen für echte Listen und einen Faktenkasten für Kerndaten wie Daten, Orte oder Namen. Ein Faktenkasten wiederholt oder ergänzt den Text; für umstrittene Aussagen ist er nicht der richtige Ort.",
 										"type": "text"
 									}
 								],
-								"id": "01a296ae-bba7-7555-8b98-bb07a1f32979"
+								"id": "01a296ae-bba7-7555-8b98-bb09e323d17d"
 							},
 							{
 								"content": [
@@ -961,11 +978,30 @@
 										"type": "text"
 									}
 								],
-								"id": "01a296ae-bba7-7555-8b98-bb08e8585194"
+								"id": "01a296ae-bba7-7555-8b98-bb0acc2c93b4"
 							}
 						],
 						"ordered": false,
 						"type": "list"
+					},
+					{
+						"content": [
+							{
+								"text": "Empfohlen.",
+								"type": "text",
+								"marks": [
+									{
+										"type": "emphasis"
+									}
+								]
+							},
+							{
+								"text": " Nicht alles muss Fließtext sein. Eine Abbildung, eine Zeichnung oder eine Anordnung kann einen Aufbau oder einen Ablauf besser erklären als ein Absatz. Wie das verantwortungsvoll gelingt, beschreibt die Seite Visuelle Gestaltung und redaktionelle Freiheit unter Richtlinien.",
+								"type": "text"
+							}
+						],
+						"id": "01a296ae-bba7-7555-8b98-bb0b23f9c315",
+						"type": "paragraph"
 					},
 					{
 						"content": [
@@ -983,20 +1019,20 @@
 								"type": "text"
 							}
 						],
-						"id": "01a296ae-bba7-7555-8b98-bb09e323d17d",
+						"id": "01a296ae-bba7-7555-8b98-bb0cd76b844f",
 						"type": "paragraph"
 					}
 				],
 				"type": "text"
 			},
-			"01a296ae-bba7-7555-8b98-bb0acc2c93b4": {
+			"01a296ae-bba7-7555-8b98-bb0d744607c7": {
 				"children": [
-					"01a296ae-bba7-7555-8b98-bb0b23f9c315",
-					"01a296ae-bba7-7555-8b98-bb0cd76b844f"
+					"01a296ae-bba7-7555-8b98-bb0eb1f0ec1b",
+					"01a296ae-bba7-7555-8b98-bb0fcae5670e"
 				],
 				"type": "section"
 			},
-			"01a296ae-bba7-7555-8b98-bb0b23f9c315": {
+			"01a296ae-bba7-7555-8b98-bb0eb1f0ec1b": {
 				"content": [
 					{
 						"text": "Kurze und lange Artikel",
@@ -1005,7 +1041,7 @@
 				],
 				"type": "heading"
 			},
-			"01a296ae-bba7-7555-8b98-bb0cd76b844f": {
+			"01a296ae-bba7-7555-8b98-bb0fcae5670e": {
 				"blocks": [
 					{
 						"content": [
@@ -1023,7 +1059,7 @@
 								"type": "text"
 							}
 						],
-						"id": "01a296ae-bba7-7555-8b98-bb0d744607c7",
+						"id": "01a296ae-bba7-7555-8b98-bb1012816106",
 						"type": "paragraph"
 					},
 					{
@@ -1033,7 +1069,7 @@
 								"type": "text"
 							}
 						],
-						"id": "01a296ae-bba7-7555-8b98-bb0eb1f0ec1b",
+						"id": "01a296ae-bba7-7555-8b98-bb11a1fe3818",
 						"type": "paragraph"
 					},
 					{
@@ -1052,20 +1088,20 @@
 								"type": "text"
 							}
 						],
-						"id": "01a296ae-bba7-7555-8b98-bb0fcae5670e",
+						"id": "01a296ae-bba7-7555-8b98-bb120bc19056",
 						"type": "paragraph"
 					}
 				],
 				"type": "text"
 			},
-			"01a296ae-bba7-7555-8b98-bb1012816106": {
+			"01a296ae-bba7-7555-8b98-bb13cdeb7e23": {
 				"children": [
-					"01a296ae-bba7-7555-8b98-bb11a1fe3818",
-					"01a296ae-bba7-7555-8b98-bb120bc19056"
+					"01a296ae-bba7-7555-8b98-bb14c1ea3805",
+					"01a296ae-bba7-7555-8b98-bb1590208a46"
 				],
 				"type": "section"
 			},
-			"01a296ae-bba7-7555-8b98-bb11a1fe3818": {
+			"01a296ae-bba7-7555-8b98-bb14c1ea3805": {
 				"content": [
 					{
 						"text": "Qualität und Vollständigkeit",
@@ -1074,7 +1110,7 @@
 				],
 				"type": "heading"
 			},
-			"01a296ae-bba7-7555-8b98-bb120bc19056": {
+			"01a296ae-bba7-7555-8b98-bb1590208a46": {
 				"blocks": [
 					{
 						"content": [
@@ -1092,7 +1128,7 @@
 								"type": "text"
 							}
 						],
-						"id": "01a296ae-bba7-7555-8b98-bb13cdeb7e23",
+						"id": "01a296ae-bba7-7555-8b98-bb163bec696b",
 						"type": "paragraph"
 					},
 					{
@@ -1102,7 +1138,7 @@
 								"type": "text"
 							}
 						],
-						"id": "01a296ae-bba7-7555-8b98-bb14c1ea3805",
+						"id": "01a296ae-bba7-7555-8b98-bb174555e7ed",
 						"type": "paragraph"
 					},
 					{
@@ -1112,7 +1148,7 @@
 								"type": "text"
 							}
 						],
-						"id": "01a296ae-bba7-7555-8b98-bb1590208a46",
+						"id": "01a296ae-bba7-7555-8b98-bb189d10ad22",
 						"type": "paragraph"
 					},
 					{
@@ -1127,11 +1163,11 @@
 								]
 							},
 							{
-								"text": " Schreibe zu jeder Änderung eine Zusammenfassung, auch eine kurze: „Gründungsjahr ergänzt“, „Schreibweise des Lokals korrigiert“. Sie hilft der nächsten Bearbeiterin zu verstehen, was sich geändert hat und warum. Wenn du mit der Änderung eines anderen nicht einverstanden bist, erkläre das in der Zusammenfassung.",
+								"text": " Schreibe zu jeder Änderung eine Zusammenfassung, auch eine kurze: „Gründungsjahr ergänzt“, „Schreibweise des Lokals korrigiert“. Sie hilft der nächsten Bearbeiterin zu verstehen, was sich geändert hat und warum. Was du tun kannst, wenn du mit einer Änderung nicht einverstanden bist, beschreibt die Seite Community-Richtlinien unter Richtlinien.",
 								"type": "text"
 							}
 						],
-						"id": "01a296ae-bba7-7555-8b98-bb163bec696b",
+						"id": "01a296ae-bba7-7555-8b98-bb1917853927",
 						"type": "paragraph"
 					},
 					{
@@ -1146,11 +1182,11 @@
 								]
 							},
 							{
-								"text": " Verbessere, statt zu löschen. Wenn ein Artikel schwach ist, korrigiere, was du kannst. Wenn etwas falsch ist, korrigiere es oder stelle eine frühere Version wieder her, und sag warum.",
+								"text": " Verbessere, statt zu löschen. Wenn ein Artikel schwach ist, korrigiere, was du kannst. Wenn etwas falsch ist, korrigiere es oder stelle eine frühere Version wieder her, und sag warum. Im Browser werden das Bearbeiten von Artikeln und das Wiederherstellen von Versionen zusammen mit Rhemon Studio eingeschaltet, das standardmäßig ausgeschaltet ist.",
 								"type": "text"
 							}
 						],
-						"id": "01a296ae-bba7-7555-8b98-bb174555e7ed",
+						"id": "01a296ae-bba7-7555-8b98-bb1a6f954743",
 						"type": "paragraph"
 					},
 					{
@@ -1169,7 +1205,7 @@
 								"type": "text"
 							}
 						],
-						"id": "01a296ae-bba7-7555-8b98-bb189d10ad22",
+						"id": "01a296ae-bba7-7555-8b98-bb1bb978d3fd",
 						"type": "paragraph"
 					}
 				],

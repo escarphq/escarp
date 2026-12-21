@@ -1,7 +1,7 @@
 {
 	"slug": "report-content",
 	"category": "safety-moderation",
-	"related": ["getting-started"],
+	"related": ["give-feedback", "getting-started"],
 	"updated_at": "2026-12-21T00:00:00Z",
 	"document": {
 		"nodes": {
@@ -12,7 +12,8 @@
 					"01a29707-fca0-7451-b2e0-539793214517",
 					"01a29707-fca0-7451-b2e0-539f426cb7c3",
 					"01a29707-fca0-7451-b2e0-53a4508c357c",
-					"01a29707-fca0-7451-b2e0-53a98c6c127d"
+					"01a29707-fca0-7451-b2e0-53a98c6c127d",
+					"01a29707-fca0-7451-b2e0-53adae3c227b"
 				],
 				"type": "article"
 			},
@@ -40,7 +41,7 @@
 					{
 						"content": [
 							{
-								"text": "The Report content page is linked at the bottom of every page. Use it for content that infringes copyright, violates privacy or personality rights, or is otherwise unlawful. For mistakes and disagreements, edit the article or restore an earlier version instead.",
+								"text": "The Report content page is linked at the bottom of every page. Use it for content that infringes copyright, violates privacy or personality rights, or is otherwise unlawful. Mistakes and disagreements are no reason for a report: where Rhemon Studio is switched on, you can correct the article or restore an earlier version yourself. It is switched off by default; the Give feedback page explains what to do then.",
 								"type": "text"
 							}
 						],
@@ -176,7 +177,7 @@
 					{
 						"content": [
 							{
-								"text": "If the operator removes content, a placeholder such as \"Content removed\" takes its place, in the current article and in earlier versions. The removal is permanent.",
+								"text": "If the operator removes content, a placeholder such as \"Content removed\" takes its place, in the current article and in earlier versions. The removal is permanent. The Moderation page in Policies explains what can be removed and what you see afterwards.",
 								"type": "text"
 							}
 						],
@@ -206,7 +207,7 @@
 			"01a29707-fca0-7451-b2e0-53aaac9bf1a0": {
 				"content": [
 					{
-						"text": "When there is no form",
+						"text": "When you disagree",
 						"type": "text"
 					}
 				],
@@ -217,11 +218,42 @@
 					{
 						"content": [
 							{
-								"text": "Some installations do not accept reports themselves. The page then shows the operator's email address or a link to the operator's own report form.",
+								"text": "If you disagree with a decision, contact the operator through the contact on the Report content page and quote your case reference. The Moderation page in Policies explains more under \"Objections\".",
 								"type": "text"
 							}
 						],
 						"id": "01a29707-fca0-7451-b2e0-53ac272ca1ca",
+						"type": "paragraph"
+					}
+				],
+				"type": "text"
+			},
+			"01a29707-fca0-7451-b2e0-53adae3c227b": {
+				"children": [
+					"01a29707-fca0-7451-b2e0-53ae1759521b",
+					"01a29707-fca0-7451-b2e0-53af69f6c86e"
+				],
+				"type": "section"
+			},
+			"01a29707-fca0-7451-b2e0-53ae1759521b": {
+				"content": [
+					{
+						"text": "When there is no form",
+						"type": "text"
+					}
+				],
+				"type": "heading"
+			},
+			"01a29707-fca0-7451-b2e0-53af69f6c86e": {
+				"blocks": [
+					{
+						"content": [
+							{
+								"text": "Some installations do not accept reports themselves. The page then shows the operator's email address or a link to the operator's own report form.",
+								"type": "text"
+							}
+						],
+						"id": "01a29707-fca0-7451-b2e0-53b031cb30dc",
 						"type": "paragraph"
 					}
 				],

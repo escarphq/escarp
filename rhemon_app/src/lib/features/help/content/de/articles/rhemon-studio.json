@@ -1,0 +1,579 @@
+{
+	"slug": "rhemon-studio",
+	"category": "studio",
+	"related": ["development-status", "getting-started"],
+	"updated_at": "2026-12-21T00:00:00Z",
+	"document": {
+		"nodes": {
+			"01a299d3-8e00-75dd-8ea1-8bbe065a8ff4": {
+				"children": [
+					"01a299d3-8e00-75dd-8ea1-8bbf5a343af5",
+					"01a299d3-8e00-75dd-8ea1-8bc0dcc0abd1",
+					"01a299d3-8e00-75dd-8ea1-8bc232314e36",
+					"01a299d3-8e00-75dd-8ea1-8bc7d9840072",
+					"01a299d3-8e00-75dd-8ea1-8bd0965112ca",
+					"01a299d3-8e00-75dd-8ea1-8bddd7991d43",
+					"01a299d3-8e00-75dd-8ea1-8be6b08020f6",
+					"01a299d3-8e00-75dd-8ea1-8bee4da752fc"
+				],
+				"type": "article"
+			},
+			"01a299d3-8e00-75dd-8ea1-8bbf5a343af5": {
+				"content": [
+					{
+						"text": "Rhemon Studio",
+						"type": "text"
+					}
+				],
+				"type": "heading"
+			},
+			"01a299d3-8e00-75dd-8ea1-8bc0dcc0abd1": {
+				"blocks": [
+					{
+						"content": [
+							{
+								"text": "Rhemon Studio ist der Editor zum Schreiben und Gestalten von Artikeln. Er ist noch in Arbeit und nicht öffentlich verfügbar.",
+								"type": "text"
+							}
+						],
+						"id": "01a299d3-8e00-75dd-8ea1-8bc1ddc6c69d",
+						"type": "paragraph"
+					}
+				],
+				"type": "text"
+			},
+			"01a299d3-8e00-75dd-8ea1-8bc232314e36": {
+				"children": [
+					"01a299d3-8e00-75dd-8ea1-8bc328bc6a77",
+					"01a299d3-8e00-75dd-8ea1-8bc4f81333e4"
+				],
+				"type": "section"
+			},
+			"01a299d3-8e00-75dd-8ea1-8bc328bc6a77": {
+				"content": [
+					{
+						"text": "Wo Studio steht",
+						"type": "text"
+					}
+				],
+				"type": "heading"
+			},
+			"01a299d3-8e00-75dd-8ea1-8bc4f81333e4": {
+				"blocks": [
+					{
+						"content": [
+							{
+								"text": "Studio ist Teil der Rhemon-Software, aber standardmäßig ausgeschaltet. Solange es ausgeschaltet ist, zeigen Artikel keinen Link zum Bearbeiten, und die Seiten von Studio lassen sich nicht öffnen. Der Betreiber einer Installation kann es zum Ausprobieren einschalten.",
+								"type": "text"
+							}
+						],
+						"id": "01a299d3-8e00-75dd-8ea1-8bc55068b38b",
+						"type": "paragraph"
+					},
+					{
+						"content": [
+							{
+								"text": "Wenn du Studio ausprobierst, rechne mit Änderungen. Die Oberfläche ist vorläufig und nur auf Englisch verfügbar. Bewahre wichtige Arbeit zusätzlich an einem zweiten Ort auf.",
+								"type": "text"
+							}
+						],
+						"id": "01a299d3-8e00-75dd-8ea1-8bc62424ff5b",
+						"type": "paragraph"
+					}
+				],
+				"type": "text"
+			},
+			"01a299d3-8e00-75dd-8ea1-8bc7d9840072": {
+				"children": [
+					"01a299d3-8e00-75dd-8ea1-8bc83ef9a484",
+					"01a299d3-8e00-75dd-8ea1-8bc9284aa931"
+				],
+				"type": "section"
+			},
+			"01a299d3-8e00-75dd-8ea1-8bc83ef9a484": {
+				"content": [
+					{
+						"text": "Inhalt und Gestaltung sind getrennt",
+						"type": "text"
+					}
+				],
+				"type": "heading"
+			},
+			"01a299d3-8e00-75dd-8ea1-8bc9284aa931": {
+				"blocks": [
+					{
+						"content": [
+							{
+								"text": "Ein Artikel in Studio besteht aus zwei Schichten. Der Inhalt ist der Text mit seinen Überschriften, Listen und Quellen sowie die Bilder mit ihren Beschreibungen. Die Gestaltung bestimmt, wo all das erscheint und wie es aussieht.",
+								"type": "text"
+							}
+						],
+						"id": "01a299d3-8e00-75dd-8ea1-8bca47dd7eb4",
+						"type": "paragraph"
+					},
+					{
+						"content": [
+							{
+								"text": "Rhemon speichert beides getrennt. Das hat drei Vorteile:",
+								"type": "text"
+							}
+						],
+						"id": "01a299d3-8e00-75dd-8ea1-8bcb761320a2",
+						"type": "paragraph"
+					},
+					{
+						"id": "01a299d3-8e00-75dd-8ea1-8bccc8f19d69",
+						"items": [
+							{
+								"content": [
+									{
+										"text": "Leserinnen und Leser können die Gestaltung ausschalten und bekommen trotzdem den ganzen Artikel in einer sinnvollen Reihenfolge.",
+										"type": "text"
+									}
+								],
+								"id": "01a299d3-8e00-75dd-8ea1-8bcd093c776d"
+							},
+							{
+								"content": [
+									{
+										"text": "Die Suche und Hilfsmittel wie Screenreader arbeiten mit dem Inhalt, nicht mit einem Bild der Seite.",
+										"type": "text"
+									}
+								],
+								"id": "01a299d3-8e00-75dd-8ea1-8bceb3e16ecb"
+							},
+							{
+								"content": [
+									{
+										"text": "Autorinnen und Autoren können mutige Layouts ausprobieren, ohne dass Inhalt verloren geht.",
+										"type": "text"
+									}
+								],
+								"id": "01a299d3-8e00-75dd-8ea1-8bcf6898ddd9"
+							}
+						],
+						"ordered": false,
+						"type": "list"
+					}
+				],
+				"type": "text"
+			},
+			"01a299d3-8e00-75dd-8ea1-8bd0965112ca": {
+				"children": [
+					"01a299d3-8e00-75dd-8ea1-8bd133926683",
+					"01a299d3-8e00-75dd-8ea1-8bd2b2a357d0"
+				],
+				"type": "section"
+			},
+			"01a299d3-8e00-75dd-8ea1-8bd133926683": {
+				"content": [
+					{
+						"text": "Was Studio schon kann",
+						"type": "text"
+					}
+				],
+				"type": "heading"
+			},
+			"01a299d3-8e00-75dd-8ea1-8bd2b2a357d0": {
+				"blocks": [
+					{
+						"id": "01a299d3-8e00-75dd-8ea1-8bd3b6d69674",
+						"items": [
+							{
+								"content": [
+									{
+										"text": "Text:",
+										"type": "text",
+										"marks": [
+											{
+												"type": "emphasis"
+											}
+										]
+									},
+									{
+										"text": " Abschnitte mit Überschriften, Absätzen und Listen schreiben, Text formatieren und Links setzen.",
+										"type": "text"
+									}
+								],
+								"id": "01a299d3-8e00-75dd-8ea1-8bd49af05d26"
+							},
+							{
+								"content": [
+									{
+										"text": "Bilder:",
+										"type": "text",
+										"marks": [
+											{
+												"type": "emphasis"
+											}
+										]
+									},
+									{
+										"text": " Bilder im Format JPEG, PNG oder WebP hochladen, beschreiben, mit einer Bildunterschrift versehen und Angaben zu Urheberschaft, Quelle und Lizenz festhalten.",
+										"type": "text"
+									}
+								],
+								"id": "01a299d3-8e00-75dd-8ea1-8bd5270e4d34"
+							},
+							{
+								"content": [
+									{
+										"text": "Formen und Zeichnungen:",
+										"type": "text",
+										"marks": [
+											{
+												"type": "emphasis"
+											}
+										]
+									},
+									{
+										"text": " Rechtecke und Ellipsen einfügen, Pfade mit einem Zeichenstift anlegen oder frei zeichnen.",
+										"type": "text"
+									}
+								],
+								"id": "01a299d3-8e00-75dd-8ea1-8bd6ff34828a"
+							},
+							{
+								"content": [
+									{
+										"text": "Layout:",
+										"type": "text",
+										"marks": [
+											{
+												"type": "emphasis"
+											}
+										]
+									},
+									{
+										"text": " Elemente frei verschieben, in der Größe ändern, drehen, übereinanderlegen und gruppieren oder eine Gruppe automatisch in einer Zeile oder Spalte anordnen.",
+										"type": "text"
+									}
+								],
+								"id": "01a299d3-8e00-75dd-8ea1-8bd789f3463f"
+							},
+							{
+								"content": [
+									{
+										"text": "Verschiedene Bildschirme:",
+										"type": "text",
+										"marks": [
+											{
+												"type": "emphasis"
+											}
+										]
+									},
+									{
+										"text": " Große, mittlere und kleine Bildschirme getrennt gestalten. Ohne eigene Gestaltung zeigt ein kleiner Bildschirm den Inhalt in Lesereihenfolge.",
+										"type": "text"
+									}
+								],
+								"id": "01a299d3-8e00-75dd-8ea1-8bd845712e67"
+							},
+							{
+								"content": [
+									{
+										"text": "Entwürfe:",
+										"type": "text",
+										"marks": [
+											{
+												"type": "emphasis"
+											}
+										]
+									},
+									{
+										"text": " Deine Arbeit wird automatisch als privater Entwurf gespeichert. Andere sehen sie erst, wenn du sie veröffentlichst.",
+										"type": "text"
+									}
+								],
+								"id": "01a299d3-8e00-75dd-8ea1-8bd98e7b9e4d"
+							},
+							{
+								"content": [
+									{
+										"text": "Veröffentlichen:",
+										"type": "text",
+										"marks": [
+											{
+												"type": "emphasis"
+											}
+										]
+									},
+									{
+										"text": " Deine Änderung zusammenfassen, die Art des Textes wählen und die Lizenz bestätigen. Studio weist auf Probleme wie fehlende Bildbeschreibungen hin.",
+										"type": "text"
+									}
+								],
+								"id": "01a299d3-8e00-75dd-8ea1-8bdac9196ecb"
+							},
+							{
+								"content": [
+									{
+										"text": "Übersetzungen:",
+										"type": "text",
+										"marks": [
+											{
+												"type": "emphasis"
+											}
+										]
+									},
+									{
+										"text": " Eine Übersetzung mit einer Kopie eines vorhandenen Artikels beginnen.",
+										"type": "text"
+									}
+								],
+								"id": "01a299d3-8e00-75dd-8ea1-8bdbbf4b1706"
+							},
+							{
+								"content": [
+									{
+										"text": "Profilseite:",
+										"type": "text",
+										"marks": [
+											{
+												"type": "emphasis"
+											}
+										]
+									},
+									{
+										"text": " Eine öffentliche Seite für dein Profil gestalten.",
+										"type": "text"
+									}
+								],
+								"id": "01a299d3-8e00-75dd-8ea1-8bdc87ebbc4e"
+							}
+						],
+						"ordered": false,
+						"type": "list"
+					}
+				],
+				"type": "text"
+			},
+			"01a299d3-8e00-75dd-8ea1-8bddd7991d43": {
+				"children": [
+					"01a299d3-8e00-75dd-8ea1-8bdefabbd240",
+					"01a299d3-8e00-75dd-8ea1-8bdf5b7d266b"
+				],
+				"type": "section"
+			},
+			"01a299d3-8e00-75dd-8ea1-8bdefabbd240": {
+				"content": [
+					{
+						"text": "Was Studio noch nicht kann",
+						"type": "text"
+					}
+				],
+				"type": "heading"
+			},
+			"01a299d3-8e00-75dd-8ea1-8bdf5b7d266b": {
+				"blocks": [
+					{
+						"id": "01a299d3-8e00-75dd-8ea1-8be00afe45c7",
+						"items": [
+							{
+								"content": [
+									{
+										"text": "Quellen bearbeiten:",
+										"type": "text",
+										"marks": [
+											{
+												"type": "emphasis"
+											}
+										]
+									},
+									{
+										"text": " Quellen, die ein Artikel schon enthält, werden angezeigt und bleiben erhalten, aber du kannst keine hinzufügen oder ändern.",
+										"type": "text"
+									}
+								],
+								"id": "01a299d3-8e00-75dd-8ea1-8be1d24e31b9"
+							},
+							{
+								"content": [
+									{
+										"text": "Faktenboxen bearbeiten:",
+										"type": "text",
+										"marks": [
+											{
+												"type": "emphasis"
+											}
+										]
+									},
+									{
+										"text": " Sie werden nur angezeigt.",
+										"type": "text"
+									}
+								],
+								"id": "01a299d3-8e00-75dd-8ea1-8be274a48e1e"
+							},
+							{
+								"content": [
+									{
+										"text": "Gemeinsam bearbeiten:",
+										"type": "text",
+										"marks": [
+											{
+												"type": "emphasis"
+											}
+										]
+									},
+									{
+										"text": " Zwei Personen können nicht gleichzeitig am selben Entwurf arbeiten. Wurde ein Artikel inzwischen geändert, weist Studio darauf hin, und du entscheidest, wie es weitergeht. Nichts wird stillschweigend überschrieben.",
+										"type": "text"
+									}
+								],
+								"id": "01a299d3-8e00-75dd-8ea1-8be31b8660b9"
+							},
+							{
+								"content": [
+									{
+										"text": "Auf kleinen Bildschirmen arbeiten:",
+										"type": "text",
+										"marks": [
+											{
+												"type": "emphasis"
+											}
+										]
+									},
+									{
+										"text": " Studio braucht ein breites Fenster und ist für Maus und Tastatur gemacht. Die meisten Aktionen sind über die Tastatur oder ein Menü erreichbar, zum Zeichnen brauchst du aber ein Zeigegerät.",
+										"type": "text"
+									}
+								],
+								"id": "01a299d3-8e00-75dd-8ea1-8be4572a35d2"
+							},
+							{
+								"content": [
+									{
+										"text": "Überall zuverlässig arbeiten:",
+										"type": "text",
+										"marks": [
+											{
+												"type": "emphasis"
+											}
+										]
+									},
+									{
+										"text": " Studio wurde noch nicht systematisch mit Screenreadern oder auf Touchgeräten getestet, und automatische Tests decken nur eine Browser-Engine ab, Chromium.",
+										"type": "text"
+									}
+								],
+								"id": "01a299d3-8e00-75dd-8ea1-8be5adc213a6"
+							}
+						],
+						"ordered": false,
+						"type": "list"
+					}
+				],
+				"type": "text"
+			},
+			"01a299d3-8e00-75dd-8ea1-8be6b08020f6": {
+				"children": [
+					"01a299d3-8e00-75dd-8ea1-8be75d4d7e14",
+					"01a299d3-8e00-75dd-8ea1-8be866b82101"
+				],
+				"type": "section"
+			},
+			"01a299d3-8e00-75dd-8ea1-8be75d4d7e14": {
+				"content": [
+					{
+						"text": "Woran gearbeitet wird",
+						"type": "text"
+					}
+				],
+				"type": "heading"
+			},
+			"01a299d3-8e00-75dd-8ea1-8be866b82101": {
+				"blocks": [
+					{
+						"id": "01a299d3-8e00-75dd-8ea1-8be9d892aa2d",
+						"items": [
+							{
+								"content": [
+									{
+										"text": "Tabellen, Diagramme und mathematische Formeln.",
+										"type": "text"
+									}
+								],
+								"id": "01a299d3-8e00-75dd-8ea1-8bea57c7b093"
+							},
+							{
+								"content": [
+									{
+										"text": "Mehr Einfluss auf Typografie, Hintergründe, Farbverläufe und Schatten.",
+										"type": "text"
+									}
+								],
+								"id": "01a299d3-8e00-75dd-8ea1-8bebf2137431"
+							},
+							{
+								"content": [
+									{
+										"text": "Bilder zuschneiden, weitere Formen und Linien, die Elemente verbinden.",
+										"type": "text"
+									}
+								],
+								"id": "01a299d3-8e00-75dd-8ea1-8becf65408a2"
+							},
+							{
+								"content": [
+									{
+										"text": "Ein einfacher Editor für alle, die nur Text korrigieren oder ergänzen möchten. Er arbeitet an denselben Artikeln in Lesereihenfolge und lässt die Gestaltung unberührt.",
+										"type": "text"
+									}
+								],
+								"id": "01a299d3-8e00-75dd-8ea1-8bed7ec528c1"
+							}
+						],
+						"ordered": false,
+						"type": "list"
+					}
+				],
+				"type": "text"
+			},
+			"01a299d3-8e00-75dd-8ea1-8bee4da752fc": {
+				"children": [
+					"01a299d3-8e00-75dd-8ea1-8bef19cc76fe",
+					"01a299d3-8e00-75dd-8ea1-8bf08922bb2b"
+				],
+				"type": "section"
+			},
+			"01a299d3-8e00-75dd-8ea1-8bef19cc76fe": {
+				"content": [
+					{
+						"text": "Was für später geplant ist",
+						"type": "text"
+					}
+				],
+				"type": "heading"
+			},
+			"01a299d3-8e00-75dd-8ea1-8bf08922bb2b": {
+				"blocks": [
+					{
+						"content": [
+							{
+								"text": "Karten, Zeitleisten, Video, Audio, gleichzeitiges Bearbeiten durch mehrere Personen, wiederverwendbare Komponenten und interaktive Elemente sind für später geplant. Ihre Reihenfolge ist offen, und Pläne können sich ändern.",
+								"type": "text"
+							}
+						],
+						"id": "01a299d3-8e00-75dd-8ea1-8bf1f63576a5",
+						"type": "paragraph"
+					},
+					{
+						"content": [
+							{
+								"text": "Die Seite Entwicklungsstand beschreibt den Rest von Rhemon.",
+								"type": "text"
+							}
+						],
+						"id": "01a299d3-8e00-75dd-8ea1-8bf201c95b0f",
+						"type": "paragraph"
+					}
+				],
+				"type": "text"
+			}
+		},
+		"root": "01a299d3-8e00-75dd-8ea1-8bbe065a8ff4",
+		"schema": 1,
+		"sources": {}
+	}
+}

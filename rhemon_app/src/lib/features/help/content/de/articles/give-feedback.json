@@ -1,0 +1,474 @@
+{
+	"slug": "give-feedback",
+	"category": "troubleshooting",
+	"related": ["report-content", "private-alpha"],
+	"updated_at": "2026-12-21T00:00:00Z",
+	"document": {
+		"nodes": {
+			"01a299d3-8e0e-7576-9f57-24b16e942220": {
+				"children": [
+					"01a299d3-8e0e-7576-9f57-24b29ffdec26",
+					"01a299d3-8e0e-7576-9f57-24b352a1a8b6",
+					"01a299d3-8e0e-7576-9f57-24b68a258d71",
+					"01a299d3-8e0e-7576-9f57-24c17a717ba2",
+					"01a299d3-8e0e-7576-9f57-24cebc6a3519",
+					"01a299d3-8e0e-7576-9f57-24d2ce5abbe2"
+				],
+				"type": "article"
+			},
+			"01a299d3-8e0e-7576-9f57-24b29ffdec26": {
+				"content": [
+					{
+						"text": "Feedback geben",
+						"type": "text"
+					}
+				],
+				"type": "heading"
+			},
+			"01a299d3-8e0e-7576-9f57-24b352a1a8b6": {
+				"blocks": [
+					{
+						"content": [
+							{
+								"text": "Wohin du Fehler, Ideen, Sicherheitsprobleme und rechtswidrige Inhalte meldest und wie du eine Meldung schreibst, mit der sich arbeiten lässt.",
+								"type": "text"
+							}
+						],
+						"id": "01a299d3-8e0e-7576-9f57-24b434fd27ea",
+						"type": "paragraph"
+					},
+					{
+						"content": [
+							{
+								"text": "Rhemon wird offen entwickelt, und Feedback ist der Weg, wie es besser wird. Verschiedene Arten von Feedback gehören an verschiedene Orte, weil sie von verschiedenen Menschen bearbeitet werden. Wähle den passenden.",
+								"type": "text"
+							}
+						],
+						"id": "01a299d3-8e0e-7576-9f57-24b5c6d20e92",
+						"type": "paragraph"
+					}
+				],
+				"type": "text"
+			},
+			"01a299d3-8e0e-7576-9f57-24b68a258d71": {
+				"children": [
+					"01a299d3-8e0e-7576-9f57-24b783b47a74",
+					"01a299d3-8e0e-7576-9f57-24b8d7baaccf"
+				],
+				"type": "section"
+			},
+			"01a299d3-8e0e-7576-9f57-24b783b47a74": {
+				"content": [
+					{
+						"text": "Wohin welches Feedback gehört",
+						"type": "text"
+					}
+				],
+				"type": "heading"
+			},
+			"01a299d3-8e0e-7576-9f57-24b8d7baaccf": {
+				"blocks": [
+					{
+						"content": [
+							{
+								"text": "Das Softwareprojekt nutzt GitHub. Der Betreiber einer Installation ist für die Konten und Inhalte auf dieser Installation verantwortlich. Meldungen zu Inhalten gehen deshalb an den Betreiber, nicht an das Softwareprojekt.",
+								"type": "text"
+							}
+						],
+						"id": "01a299d3-8e0e-7576-9f57-24b992a2af6f",
+						"type": "paragraph"
+					},
+					{
+						"id": "01a299d3-8e0e-7576-9f57-24baf61c9c2e",
+						"items": [
+							{
+								"content": [
+									{
+										"text": "Fehler in der Software:",
+										"type": "text",
+										"marks": [
+											{
+												"type": "emphasis"
+											}
+										]
+									},
+									{
+										"text": " Eröffne ein Issue im ",
+										"type": "text"
+									},
+									{
+										"marks": [
+											{
+												"href": "https://github.com/rhemonproject/rhemon/issues",
+												"type": "link"
+											}
+										],
+										"text": "Issue-Tracker",
+										"type": "text"
+									},
+									{
+										"text": ".",
+										"type": "text"
+									}
+								],
+								"id": "01a299d3-8e0e-7576-9f57-24bb0e449b93"
+							},
+							{
+								"content": [
+									{
+										"text": "Ideen und Fragen:",
+										"type": "text",
+										"marks": [
+											{
+												"type": "emphasis"
+											}
+										]
+									},
+									{
+										"text": " Starte einen Thread in den ",
+										"type": "text"
+									},
+									{
+										"marks": [
+											{
+												"href": "https://github.com/rhemonproject/rhemon/discussions",
+												"type": "link"
+											}
+										],
+										"text": "Diskussionen",
+										"type": "text"
+									},
+									{
+										"text": ".",
+										"type": "text"
+									}
+								],
+								"id": "01a299d3-8e0e-7576-9f57-24bc1c527788"
+							},
+							{
+								"content": [
+									{
+										"text": "Sicherheitslücken:",
+										"type": "text",
+										"marks": [
+											{
+												"type": "emphasis"
+											}
+										]
+									},
+									{
+										"text": " Melde sie privat über das ",
+										"type": "text"
+									},
+									{
+										"marks": [
+											{
+												"href": "https://github.com/rhemonproject/rhemon/security/advisories/new",
+												"type": "link"
+											}
+										],
+										"text": "Formular für Sicherheitshinweise",
+										"type": "text"
+									},
+									{
+										"text": ". Beschreibe eine Sicherheitslücke nicht in einem öffentlichen Issue oder einer öffentlichen Diskussion, weil andere sie ausnutzen könnten, bevor sie behoben ist.",
+										"type": "text"
+									}
+								],
+								"id": "01a299d3-8e0e-7576-9f57-24bd0efdd06b"
+							},
+							{
+								"content": [
+									{
+										"text": "Rechtswidrige Inhalte:",
+										"type": "text",
+										"marks": [
+											{
+												"type": "emphasis"
+											}
+										]
+									},
+									{
+										"text": " Nutze die Seite Inhalte melden, die unten auf jeder Seite verlinkt ist. Die Seite Rechtswidrige Inhalte melden erklärt, was danach geschieht.",
+										"type": "text"
+									}
+								],
+								"id": "01a299d3-8e0e-7576-9f57-24be65adf9e8"
+							},
+							{
+								"content": [
+									{
+										"text": "Fehler in einem Artikel:",
+										"type": "text",
+										"marks": [
+											{
+												"type": "emphasis"
+											}
+										]
+									},
+									{
+										"text": " Wo Rhemon Studio eingeschaltet ist, kannst du den Artikel selbst korrigieren oder eine frühere Version wiederherstellen. Standardmäßig ist es ausgeschaltet. Beschreibe den Fehler sonst dem Betreiber der Installation.",
+										"type": "text"
+									}
+								],
+								"id": "01a299d3-8e0e-7576-9f57-24bf502c976d"
+							}
+						],
+						"ordered": false,
+						"type": "list"
+					},
+					{
+						"content": [
+							{
+								"text": "Wenn du kein GitHub-Konto hast, schicke dein Feedback an den Betreiber der Installation. Der Betreiber kann es weitergeben.",
+								"type": "text"
+							}
+						],
+						"id": "01a299d3-8e0e-7576-9f57-24c068f66a71",
+						"type": "paragraph"
+					}
+				],
+				"type": "text"
+			},
+			"01a299d3-8e0e-7576-9f57-24c17a717ba2": {
+				"children": [
+					"01a299d3-8e0e-7576-9f57-24c28c2ec71d",
+					"01a299d3-8e0e-7576-9f57-24c3ce706337"
+				],
+				"type": "section"
+			},
+			"01a299d3-8e0e-7576-9f57-24c28c2ec71d": {
+				"content": [
+					{
+						"text": "Eine nützliche Fehlermeldung schreiben",
+						"type": "text"
+					}
+				],
+				"type": "heading"
+			},
+			"01a299d3-8e0e-7576-9f57-24c3ce706337": {
+				"blocks": [
+					{
+						"content": [
+							{
+								"text": "Eine gute Meldung lässt andere dasselbe Problem sehen. Gib an:",
+								"type": "text"
+							}
+						],
+						"id": "01a299d3-8e0e-7576-9f57-24c42d44821e",
+						"type": "paragraph"
+					},
+					{
+						"id": "01a299d3-8e0e-7576-9f57-24c5cff643e3",
+						"items": [
+							{
+								"content": [
+									{
+										"text": "Was passiert ist.",
+										"type": "text",
+										"marks": [
+											{
+												"type": "emphasis"
+											}
+										]
+									},
+									{
+										"text": " Beschreibe in wenigen Sätzen, was du gesehen hast.",
+										"type": "text"
+									}
+								],
+								"id": "01a299d3-8e0e-7576-9f57-24c680cfe0dc"
+							},
+							{
+								"content": [
+									{
+										"text": "Was du erwartet hast.",
+										"type": "text",
+										"marks": [
+											{
+												"type": "emphasis"
+											}
+										]
+									},
+									{
+										"text": " Sag, was stattdessen hätte passieren sollen.",
+										"type": "text"
+									}
+								],
+								"id": "01a299d3-8e0e-7576-9f57-24c7ef7bdac4"
+							},
+							{
+								"content": [
+									{
+										"text": "Schritte.",
+										"type": "text",
+										"marks": [
+											{
+												"type": "emphasis"
+											}
+										]
+									},
+									{
+										"text": " Liste auf, was du getan hast, der Reihe nach, ausgehend von einer Seite, die alle öffnen können.",
+										"type": "text"
+									}
+								],
+								"id": "01a299d3-8e0e-7576-9f57-24c8cfb396ee"
+							},
+							{
+								"content": [
+									{
+										"text": "Adresse der Seite.",
+										"type": "text",
+										"marks": [
+											{
+												"type": "emphasis"
+											}
+										]
+									},
+									{
+										"text": " Kopiere sie aus der Adressleiste deines Browsers.",
+										"type": "text"
+									}
+								],
+								"id": "01a299d3-8e0e-7576-9f57-24c98b484140"
+							},
+							{
+								"content": [
+									{
+										"text": "Browser und Gerät.",
+										"type": "text",
+										"marks": [
+											{
+												"type": "emphasis"
+											}
+										]
+									},
+									{
+										"text": " Nenne den Browser, möglichst mit Version, das Betriebssystem und ob du ein Telefon, ein Tablet oder einen Computer benutzt hast.",
+										"type": "text"
+									}
+								],
+								"id": "01a299d3-8e0e-7576-9f57-24cac6a8e733"
+							},
+							{
+								"content": [
+									{
+										"text": "Zeit.",
+										"type": "text",
+										"marks": [
+											{
+												"type": "emphasis"
+											}
+										]
+									},
+									{
+										"text": " Gib Datum und ungefähre Uhrzeit mit Zeitzone an, damit der Betreiber das Ereignis in den Protokollen findet.",
+										"type": "text"
+									}
+								],
+								"id": "01a299d3-8e0e-7576-9f57-24cbfb328c95"
+							},
+							{
+								"content": [
+									{
+										"text": "Screenshot.",
+										"type": "text",
+										"marks": [
+											{
+												"type": "emphasis"
+											}
+										]
+									},
+									{
+										"text": " Füge einen hinzu, wenn er hilft.",
+										"type": "text"
+									}
+								],
+								"id": "01a299d3-8e0e-7576-9f57-24ccfc25241b"
+							}
+						],
+						"ordered": true,
+						"type": "list"
+					},
+					{
+						"content": [
+							{
+								"text": "Prüfe den Screenshot, bevor du ihn sendest. Entferne oder verdecke personenbezogene Daten, etwa deine E-Mail-Adresse, Namen anderer Menschen und alles in anderen Browser-Tabs.",
+								"type": "text"
+							}
+						],
+						"id": "01a299d3-8e0e-7576-9f57-24cda6392c3d",
+						"type": "paragraph"
+					}
+				],
+				"type": "text"
+			},
+			"01a299d3-8e0e-7576-9f57-24cebc6a3519": {
+				"children": [
+					"01a299d3-8e0e-7576-9f57-24cfb3e5a84f",
+					"01a299d3-8e0e-7576-9f57-24d026e9bfbc"
+				],
+				"type": "section"
+			},
+			"01a299d3-8e0e-7576-9f57-24cfb3e5a84f": {
+				"content": [
+					{
+						"text": "Was nicht in eine Meldung gehört",
+						"type": "text"
+					}
+				],
+				"type": "heading"
+			},
+			"01a299d3-8e0e-7576-9f57-24d026e9bfbc": {
+				"blocks": [
+					{
+						"content": [
+							{
+								"text": "Nimm nie dein Passwort, einen Sitzungslink oder einen Bestätigungslink in eine Meldung auf. Nimm keine privaten Daten anderer Menschen auf. Meldungen auf GitHub sind öffentlich.",
+								"type": "text"
+							}
+						],
+						"id": "01a299d3-8e0e-7576-9f57-24d169d7a884",
+						"type": "paragraph"
+					}
+				],
+				"type": "text"
+			},
+			"01a299d3-8e0e-7576-9f57-24d2ce5abbe2": {
+				"children": [
+					"01a299d3-8e0e-7576-9f57-24d321c8b6d9",
+					"01a299d3-8e0e-7576-9f57-24d4f30f3099"
+				],
+				"type": "section"
+			},
+			"01a299d3-8e0e-7576-9f57-24d321c8b6d9": {
+				"content": [
+					{
+						"text": "Was danach geschieht",
+						"type": "text"
+					}
+				],
+				"type": "heading"
+			},
+			"01a299d3-8e0e-7576-9f57-24d4f30f3099": {
+				"blocks": [
+					{
+						"content": [
+							{
+								"text": "Jemand liest deine Meldung und stellt vielleicht eine Rückfrage. Nicht jede Idee lässt sich umsetzen, und nicht jede Meldung führt zu einer Änderung. Rhemon macht keine Zusagen zu Antwortzeiten.",
+								"type": "text"
+							}
+						],
+						"id": "01a299d3-8e0e-7576-9f57-24d5afd9e588",
+						"type": "paragraph"
+					}
+				],
+				"type": "text"
+			}
+		},
+		"root": "01a299d3-8e0e-7576-9f57-24b16e942220",
+		"schema": 1,
+		"sources": {}
+	}
+}

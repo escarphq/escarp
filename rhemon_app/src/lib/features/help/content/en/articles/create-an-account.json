@@ -2,7 +2,7 @@
 	"slug": "create-an-account",
 	"category": "getting-started",
 	"related": ["confirmation-email-missing", "password-and-sessions"],
-	"updated_at": "2026-12-18T00:00:00Z",
+	"updated_at": "2026-12-21T00:00:00Z",
 	"document": {
 		"schema": 1,
 		"root": "01a28e00-0017-7cf5-b00f-eab6b1785201",
@@ -87,7 +87,7 @@
 							{
 								"content": [
 									{
-										"text": "Choose a username with 3 to 32 letters, digits, underscores and periods. You can also add a display name in any language and script.",
+										"text": "Choose a username with 3 to 32 characters. Letters from A to Z, digits, underscores and periods are possible. You can also add a display name in any language and script.",
 										"type": "text"
 									}
 								],

@@ -9,15 +9,16 @@
 					"01a296ae-bbb1-717c-9127-abaae36c6df2",
 					"01a296ae-bbb1-717c-9127-abab722f93d1",
 					"01a296ae-bbb1-717c-9127-abaf29bf73c6",
-					"01a296ae-bbb1-717c-9127-abb8eba7cff8",
-					"01a296ae-bbb1-717c-9127-abc3bd872adb",
-					"01a296ae-bbb1-717c-9127-abc7795a75bf",
-					"01a296ae-bbb1-717c-9127-abcc79af6478",
-					"01a296ae-bbb1-717c-9127-abd647c15c68",
-					"01a296ae-bbb1-717c-9127-abdf45c85279",
-					"01a296ae-bbb1-717c-9127-abe6dc013b55",
-					"01a296ae-bbb1-717c-9127-abeb889fe0ba",
-					"01a296ae-bbb1-717c-9127-abf26417e5ab"
+					"01a296ae-bbb1-717c-9127-abb920281096",
+					"01a296ae-bbb1-717c-9127-abc5824a3412",
+					"01a296ae-bbb1-717c-9127-abc9fe6f2787",
+					"01a296ae-bbb1-717c-9127-abce8d59dba3",
+					"01a296ae-bbb1-717c-9127-abd8ff7941f9",
+					"01a296ae-bbb1-717c-9127-abe5f3f8a2c4",
+					"01a296ae-bbb1-717c-9127-abee15155446",
+					"01a296ae-bbb1-717c-9127-abf56b976e71",
+					"01a296ae-bbb1-717c-9127-abfaf3c77361",
+					"01a296ae-bbb1-717c-9127-ac012e9ecab1"
 				],
 				"type": "article"
 			},
@@ -156,7 +157,7 @@
 							{
 								"content": [
 									{
-										"text": "Use plain words. \"Used\" beats \"utilised\".",
+										"text": "Use plain words. \"Used\" beats \"utilized\".",
 										"type": "text"
 									}
 								],
@@ -174,11 +175,20 @@
 							{
 								"content": [
 									{
-										"text": "Make link texts meaningful: link the words that name the target, not \"click here\".",
+										"text": "Give dates that stay true. \"Since 2019\" and \"as of March 2026\" beat \"recently\" and \"currently\", because nobody knows when a reader will arrive.",
 										"type": "text"
 									}
 								],
 								"id": "01a296ae-bbb1-717c-9127-abb7b4f7b40d"
+							},
+							{
+								"content": [
+									{
+										"text": "Make link texts meaningful: link the words that name the target, not \"click here\".",
+										"type": "text"
+									}
+								],
+								"id": "01a296ae-bbb1-717c-9127-abb8eba7cff8"
 							}
 						],
 						"ordered": false,
@@ -187,14 +197,14 @@
 				],
 				"type": "text"
 			},
-			"01a296ae-bbb1-717c-9127-abb8eba7cff8": {
+			"01a296ae-bbb1-717c-9127-abb920281096": {
 				"children": [
-					"01a296ae-bbb1-717c-9127-abb920281096",
-					"01a296ae-bbb1-717c-9127-abba9d0a9b98"
+					"01a296ae-bbb1-717c-9127-abba9d0a9b98",
+					"01a296ae-bbb1-717c-9127-abbb752fffd9"
 				],
 				"type": "section"
 			},
-			"01a296ae-bbb1-717c-9127-abb920281096": {
+			"01a296ae-bbb1-717c-9127-abba9d0a9b98": {
 				"content": [
 					{
 						"text": "Neutral, not bland",
@@ -203,7 +213,7 @@
 				],
 				"type": "heading"
 			},
-			"01a296ae-bbb1-717c-9127-abba9d0a9b98": {
+			"01a296ae-bbb1-717c-9127-abbb752fffd9": {
 				"blocks": [
 					{
 						"content": [
@@ -221,7 +231,7 @@
 								"type": "text"
 							}
 						],
-						"id": "01a296ae-bbb1-717c-9127-abbb752fffd9",
+						"id": "01a296ae-bbb1-717c-9127-abbc0676ab38",
 						"type": "paragraph"
 					},
 					{
@@ -240,7 +250,7 @@
 								"type": "text"
 							}
 						],
-						"id": "01a296ae-bbb1-717c-9127-abbc0676ab38",
+						"id": "01a296ae-bbb1-717c-9127-abbd1ea2864e",
 						"type": "paragraph"
 					},
 					{
@@ -250,7 +260,7 @@
 								"type": "text"
 							}
 						],
-						"id": "01a296ae-bbb1-717c-9127-abbd1ea2864e",
+						"id": "01a296ae-bbb1-717c-9127-abbea717153d",
 						"type": "paragraph"
 					},
 					{
@@ -260,11 +270,11 @@
 								"type": "text"
 							}
 						],
-						"id": "01a296ae-bbb1-717c-9127-abbea717153d",
+						"id": "01a296ae-bbb1-717c-9127-abbf997e1f58",
 						"type": "paragraph"
 					},
 					{
-						"id": "01a296ae-bbb1-717c-9127-abbf997e1f58",
+						"id": "01a296ae-bbb1-717c-9127-abc0a8e5b730",
 						"items": [
 							{
 								"content": [
@@ -282,7 +292,7 @@
 										"type": "text"
 									}
 								],
-								"id": "01a296ae-bbb1-717c-9127-abc0a8e5b730"
+								"id": "01a296ae-bbb1-717c-9127-abc14dcde2f7"
 							},
 							{
 								"content": [
@@ -300,11 +310,30 @@
 										"type": "text"
 									}
 								],
-								"id": "01a296ae-bbb1-717c-9127-abc14dcde2f7"
+								"id": "01a296ae-bbb1-717c-9127-abc21d35d097"
 							}
 						],
 						"ordered": false,
 						"type": "list"
+					},
+					{
+						"content": [
+							{
+								"text": "Recommended.",
+								"type": "text",
+								"marks": [
+									{
+										"type": "emphasis"
+									}
+								]
+							},
+							{
+								"text": " Describe the subject instead of advising the reader. An article can say what a medical guideline recommends; it does not tell readers what to do.",
+								"type": "text"
+							}
+						],
+						"id": "01a296ae-bbb1-717c-9127-abc3bd872adb",
+						"type": "paragraph"
 					},
 					{
 						"content": [
@@ -322,20 +351,20 @@
 								"type": "text"
 							}
 						],
-						"id": "01a296ae-bbb1-717c-9127-abc21d35d097",
+						"id": "01a296ae-bbb1-717c-9127-abc42e97c6a5",
 						"type": "paragraph"
 					}
 				],
 				"type": "text"
 			},
-			"01a296ae-bbb1-717c-9127-abc3bd872adb": {
+			"01a296ae-bbb1-717c-9127-abc5824a3412": {
 				"children": [
-					"01a296ae-bbb1-717c-9127-abc42e97c6a5",
-					"01a296ae-bbb1-717c-9127-abc5824a3412"
+					"01a296ae-bbb1-717c-9127-abc6d1dfc151",
+					"01a296ae-bbb1-717c-9127-abc7795a75bf"
 				],
 				"type": "section"
 			},
-			"01a296ae-bbb1-717c-9127-abc42e97c6a5": {
+			"01a296ae-bbb1-717c-9127-abc6d1dfc151": {
 				"content": [
 					{
 						"text": "Technical terms",
@@ -344,7 +373,7 @@
 				],
 				"type": "heading"
 			},
-			"01a296ae-bbb1-717c-9127-abc5824a3412": {
+			"01a296ae-bbb1-717c-9127-abc7795a75bf": {
 				"blocks": [
 					{
 						"content": [
@@ -362,20 +391,20 @@
 								"type": "text"
 							}
 						],
-						"id": "01a296ae-bbb1-717c-9127-abc6d1dfc151",
+						"id": "01a296ae-bbb1-717c-9127-abc84d65051f",
 						"type": "paragraph"
 					}
 				],
 				"type": "text"
 			},
-			"01a296ae-bbb1-717c-9127-abc7795a75bf": {
+			"01a296ae-bbb1-717c-9127-abc9fe6f2787": {
 				"children": [
-					"01a296ae-bbb1-717c-9127-abc84d65051f",
-					"01a296ae-bbb1-717c-9127-abc9fe6f2787"
+					"01a296ae-bbb1-717c-9127-abca63e97e22",
+					"01a296ae-bbb1-717c-9127-abcb7a368355"
 				],
 				"type": "section"
 			},
-			"01a296ae-bbb1-717c-9127-abc84d65051f": {
+			"01a296ae-bbb1-717c-9127-abca63e97e22": {
 				"content": [
 					{
 						"text": "Opinions",
@@ -384,7 +413,7 @@
 				],
 				"type": "heading"
 			},
-			"01a296ae-bbb1-717c-9127-abc9fe6f2787": {
+			"01a296ae-bbb1-717c-9127-abcb7a368355": {
 				"blocks": [
 					{
 						"content": [
@@ -393,7 +422,7 @@
 								"type": "text"
 							}
 						],
-						"id": "01a296ae-bbb1-717c-9127-abca63e97e22",
+						"id": "01a296ae-bbb1-717c-9127-abcc79af6478",
 						"type": "paragraph"
 					},
 					{
@@ -403,20 +432,20 @@
 								"type": "text"
 							}
 						],
-						"id": "01a296ae-bbb1-717c-9127-abcb7a368355",
+						"id": "01a296ae-bbb1-717c-9127-abcd54faac2a",
 						"type": "paragraph"
 					}
 				],
 				"type": "text"
 			},
-			"01a296ae-bbb1-717c-9127-abcc79af6478": {
+			"01a296ae-bbb1-717c-9127-abce8d59dba3": {
 				"children": [
-					"01a296ae-bbb1-717c-9127-abcd54faac2a",
-					"01a296ae-bbb1-717c-9127-abce8d59dba3"
+					"01a296ae-bbb1-717c-9127-abcf53ee29f1",
+					"01a296ae-bbb1-717c-9127-abd01dbfc886"
 				],
 				"type": "section"
 			},
-			"01a296ae-bbb1-717c-9127-abcd54faac2a": {
+			"01a296ae-bbb1-717c-9127-abcf53ee29f1": {
 				"content": [
 					{
 						"text": "Controversial subjects",
@@ -425,7 +454,7 @@
 				],
 				"type": "heading"
 			},
-			"01a296ae-bbb1-717c-9127-abce8d59dba3": {
+			"01a296ae-bbb1-717c-9127-abd01dbfc886": {
 				"blocks": [
 					{
 						"content": [
@@ -443,7 +472,7 @@
 								"type": "text"
 							}
 						],
-						"id": "01a296ae-bbb1-717c-9127-abcf53ee29f1",
+						"id": "01a296ae-bbb1-717c-9127-abd184c69a95",
 						"type": "paragraph"
 					},
 					{
@@ -458,11 +487,11 @@
 								]
 							}
 						],
-						"id": "01a296ae-bbb1-717c-9127-abd01dbfc886",
+						"id": "01a296ae-bbb1-717c-9127-abd298c2c493",
 						"type": "paragraph"
 					},
 					{
-						"id": "01a296ae-bbb1-717c-9127-abd184c69a95",
+						"id": "01a296ae-bbb1-717c-9127-abd3b8374e7d",
 						"items": [
 							{
 								"content": [
@@ -471,7 +500,7 @@
 										"type": "text"
 									}
 								],
-								"id": "01a296ae-bbb1-717c-9127-abd298c2c493"
+								"id": "01a296ae-bbb1-717c-9127-abd44cf3d4ab"
 							},
 							{
 								"content": [
@@ -480,7 +509,7 @@
 										"type": "text"
 									}
 								],
-								"id": "01a296ae-bbb1-717c-9127-abd3b8374e7d"
+								"id": "01a296ae-bbb1-717c-9127-abd5cae9eb96"
 							},
 							{
 								"content": [
@@ -489,7 +518,7 @@
 										"type": "text"
 									}
 								],
-								"id": "01a296ae-bbb1-717c-9127-abd44cf3d4ab"
+								"id": "01a296ae-bbb1-717c-9127-abd647c15c68"
 							},
 							{
 								"content": [
@@ -498,7 +527,7 @@
 										"type": "text"
 									}
 								],
-								"id": "01a296ae-bbb1-717c-9127-abd5cae9eb96"
+								"id": "01a296ae-bbb1-717c-9127-abd730bb684e"
 							}
 						],
 						"ordered": false,
@@ -507,14 +536,130 @@
 				],
 				"type": "text"
 			},
-			"01a296ae-bbb1-717c-9127-abd647c15c68": {
+			"01a296ae-bbb1-717c-9127-abd8ff7941f9": {
 				"children": [
-					"01a296ae-bbb1-717c-9127-abd730bb684e",
-					"01a296ae-bbb1-717c-9127-abd8ff7941f9"
+					"01a296ae-bbb1-717c-9127-abd97f64f292",
+					"01a296ae-bbb1-717c-9127-abda06777b4b"
 				],
 				"type": "section"
 			},
-			"01a296ae-bbb1-717c-9127-abd730bb684e": {
+			"01a296ae-bbb1-717c-9127-abd97f64f292": {
+				"content": [
+					{
+						"text": "Uncertain knowledge",
+						"type": "text"
+					}
+				],
+				"type": "heading"
+			},
+			"01a296ae-bbb1-717c-9127-abda06777b4b": {
+				"blocks": [
+					{
+						"content": [
+							{
+								"text": "Research moves on, records have gaps, and experts sometimes do not know. An article is more reliable when it shows how certain something is.",
+								"type": "text"
+							}
+						],
+						"id": "01a296ae-bbb1-717c-9127-abdbe4f550e4",
+						"type": "paragraph"
+					},
+					{
+						"content": [
+							{
+								"text": "Recommended.",
+								"type": "text",
+								"marks": [
+									{
+										"type": "emphasis"
+									}
+								]
+							}
+						],
+						"id": "01a296ae-bbb1-717c-9127-abdcda9d3c82",
+						"type": "paragraph"
+					},
+					{
+						"id": "01a296ae-bbb1-717c-9127-abdd02084db9",
+						"items": [
+							{
+								"content": [
+									{
+										"text": "Say how well something is established: widely accepted, supported by first results, disputed or unknown.",
+										"type": "text"
+									}
+								],
+								"id": "01a296ae-bbb1-717c-9127-abde8c72dbd5"
+							},
+							{
+								"content": [
+									{
+										"text": "Do not turn a single study into settled knowledge. \"A 2024 study with 40 participants found...\" says more than \"Science has shown...\".",
+										"type": "text"
+									}
+								],
+								"id": "01a296ae-bbb1-717c-9127-abdf45c85279"
+							},
+							{
+								"content": [
+									{
+										"text": "Keep a researcher's caution. If a source writes \"suggests\" or gives a range, do not write \"proves\" or a single number.",
+										"type": "text"
+									}
+								],
+								"id": "01a296ae-bbb1-717c-9127-abe03a953575"
+							},
+							{
+								"content": [
+									{
+										"text": "Distinguish a dispute among experts from a dispute in public. A question can be hotly debated and still be well answered by research; say both.",
+										"type": "text"
+									}
+								],
+								"id": "01a296ae-bbb1-717c-9127-abe18cef25c4"
+							},
+							{
+								"content": [
+									{
+										"text": "Do not confuse a connection with a cause. Write that one thing caused another only if the sources say so.",
+										"type": "text"
+									}
+								],
+								"id": "01a296ae-bbb1-717c-9127-abe297eba3fd"
+							},
+							{
+								"content": [
+									{
+										"text": "Give the date of the state of knowledge where it may change.",
+										"type": "text"
+									}
+								],
+								"id": "01a296ae-bbb1-717c-9127-abe35d4aa171"
+							},
+							{
+								"content": [
+									{
+										"text": "Say when something is not known. \"The architect is unknown\" is information too.",
+										"type": "text"
+									}
+								],
+								"id": "01a296ae-bbb1-717c-9127-abe4d7e2b676"
+							}
+						],
+						"ordered": false,
+						"type": "list"
+					}
+				],
+				"type": "text"
+			},
+			"01a296ae-bbb1-717c-9127-abe5f3f8a2c4": {
+				"children": [
+					"01a296ae-bbb1-717c-9127-abe6dc013b55",
+					"01a296ae-bbb1-717c-9127-abe7d5ae1f96"
+				],
+				"type": "section"
+			},
+			"01a296ae-bbb1-717c-9127-abe6dc013b55": {
 				"content": [
 					{
 						"text": "Facts, interpretations and opinions",
@@ -523,7 +668,7 @@
 				],
 				"type": "heading"
 			},
-			"01a296ae-bbb1-717c-9127-abd8ff7941f9": {
+			"01a296ae-bbb1-717c-9127-abe7d5ae1f96": {
 				"blocks": [
 					{
 						"content": [
@@ -537,15 +682,15 @@
 								]
 							},
 							{
-								"text": " Keep these apart so readers can tell what is checkable and what is judgement.",
+								"text": " Keep these apart so readers can tell what is checkable and what is judgment.",
 								"type": "text"
 							}
 						],
-						"id": "01a296ae-bbb1-717c-9127-abd97f64f292",
+						"id": "01a296ae-bbb1-717c-9127-abe812cc0feb",
 						"type": "paragraph"
 					},
 					{
-						"id": "01a296ae-bbb1-717c-9127-abda06777b4b",
+						"id": "01a296ae-bbb1-717c-9127-abe9b6ebf43c",
 						"items": [
 							{
 								"content": [
@@ -563,7 +708,7 @@
 										"type": "text"
 									}
 								],
-								"id": "01a296ae-bbb1-717c-9127-abdbe4f550e4"
+								"id": "01a296ae-bbb1-717c-9127-abea833bdd0d"
 							},
 							{
 								"content": [
@@ -581,7 +726,7 @@
 										"type": "text"
 									}
 								],
-								"id": "01a296ae-bbb1-717c-9127-abdcda9d3c82"
+								"id": "01a296ae-bbb1-717c-9127-abeb889fe0ba"
 							},
 							{
 								"content": [
@@ -595,11 +740,11 @@
 										]
 									},
 									{
-										"text": " a personal judgement. Example: \"The chapel is the most beautiful building in the valley.\"",
+										"text": " a personal judgment. Example: \"The chapel is the most beautiful building in the valley.\"",
 										"type": "text"
 									}
 								],
-								"id": "01a296ae-bbb1-717c-9127-abdd02084db9"
+								"id": "01a296ae-bbb1-717c-9127-abec0edcc1b6"
 							}
 						],
 						"ordered": false,
@@ -612,20 +757,20 @@
 								"type": "text"
 							}
 						],
-						"id": "01a296ae-bbb1-717c-9127-abde8c72dbd5",
+						"id": "01a296ae-bbb1-717c-9127-abeddb5b12da",
 						"type": "paragraph"
 					}
 				],
 				"type": "text"
 			},
-			"01a296ae-bbb1-717c-9127-abdf45c85279": {
+			"01a296ae-bbb1-717c-9127-abee15155446": {
 				"children": [
-					"01a296ae-bbb1-717c-9127-abe03a953575",
-					"01a296ae-bbb1-717c-9127-abe18cef25c4"
+					"01a296ae-bbb1-717c-9127-abeffebe870c",
+					"01a296ae-bbb1-717c-9127-abf0bce4296c"
 				],
 				"type": "section"
 			},
-			"01a296ae-bbb1-717c-9127-abe03a953575": {
+			"01a296ae-bbb1-717c-9127-abeffebe870c": {
 				"content": [
 					{
 						"text": "Personal texts and fiction",
@@ -634,7 +779,7 @@
 				],
 				"type": "heading"
 			},
-			"01a296ae-bbb1-717c-9127-abe18cef25c4": {
+			"01a296ae-bbb1-717c-9127-abf0bce4296c": {
 				"blocks": [
 					{
 						"content": [
@@ -643,7 +788,7 @@
 								"type": "text"
 							}
 						],
-						"id": "01a296ae-bbb1-717c-9127-abe297eba3fd",
+						"id": "01a296ae-bbb1-717c-9127-abf1d2102da0",
 						"type": "paragraph"
 					},
 					{
@@ -662,7 +807,7 @@
 								"type": "text"
 							}
 						],
-						"id": "01a296ae-bbb1-717c-9127-abe35d4aa171",
+						"id": "01a296ae-bbb1-717c-9127-abf26417e5ab",
 						"type": "paragraph"
 					},
 					{
@@ -677,11 +822,11 @@
 								]
 							},
 							{
-								"text": " Keep facts recognisable inside personal texts. When an essay states a date, a figure or an event, it should be as accurate as in a factual article.",
+								"text": " Keep facts recognizable inside personal texts. When an essay states a date, a figure or an event, it should be as accurate as in a factual article.",
 								"type": "text"
 							}
 						],
-						"id": "01a296ae-bbb1-717c-9127-abe4d7e2b676",
+						"id": "01a296ae-bbb1-717c-9127-abf363e43b1a",
 						"type": "paragraph"
 					},
 					{
@@ -700,20 +845,20 @@
 								"type": "text"
 							}
 						],
-						"id": "01a296ae-bbb1-717c-9127-abe5f3f8a2c4",
+						"id": "01a296ae-bbb1-717c-9127-abf4c78e00cb",
 						"type": "paragraph"
 					}
 				],
 				"type": "text"
 			},
-			"01a296ae-bbb1-717c-9127-abe6dc013b55": {
+			"01a296ae-bbb1-717c-9127-abf56b976e71": {
 				"children": [
-					"01a296ae-bbb1-717c-9127-abe7d5ae1f96",
-					"01a296ae-bbb1-717c-9127-abe812cc0feb"
+					"01a296ae-bbb1-717c-9127-abf6eef37653",
+					"01a296ae-bbb1-717c-9127-abf73b0d79d2"
 				],
 				"type": "section"
 			},
-			"01a296ae-bbb1-717c-9127-abe7d5ae1f96": {
+			"01a296ae-bbb1-717c-9127-abf6eef37653": {
 				"content": [
 					{
 						"text": "Serious subjects",
@@ -722,7 +867,7 @@
 				],
 				"type": "heading"
 			},
-			"01a296ae-bbb1-717c-9127-abe812cc0feb": {
+			"01a296ae-bbb1-717c-9127-abf73b0d79d2": {
 				"blocks": [
 					{
 						"content": [
@@ -731,7 +876,7 @@
 								"type": "text"
 							}
 						],
-						"id": "01a296ae-bbb1-717c-9127-abe9b6ebf43c",
+						"id": "01a296ae-bbb1-717c-9127-abf88ced88ce",
 						"type": "paragraph"
 					},
 					{
@@ -750,20 +895,20 @@
 								"type": "text"
 							}
 						],
-						"id": "01a296ae-bbb1-717c-9127-abea833bdd0d",
+						"id": "01a296ae-bbb1-717c-9127-abf9a4e39fb0",
 						"type": "paragraph"
 					}
 				],
 				"type": "text"
 			},
-			"01a296ae-bbb1-717c-9127-abeb889fe0ba": {
+			"01a296ae-bbb1-717c-9127-abfaf3c77361": {
 				"children": [
-					"01a296ae-bbb1-717c-9127-abec0edcc1b6",
-					"01a296ae-bbb1-717c-9127-abeddb5b12da"
+					"01a296ae-bbb1-717c-9127-abfb765c38cb",
+					"01a296ae-bbb1-717c-9127-abfc215b5bb5"
 				],
 				"type": "section"
 			},
-			"01a296ae-bbb1-717c-9127-abec0edcc1b6": {
+			"01a296ae-bbb1-717c-9127-abfb765c38cb": {
 				"content": [
 					{
 						"text": "Living people and yourself",
@@ -772,7 +917,7 @@
 				],
 				"type": "heading"
 			},
-			"01a296ae-bbb1-717c-9127-abeddb5b12da": {
+			"01a296ae-bbb1-717c-9127-abfc215b5bb5": {
 				"blocks": [
 					{
 						"content": [
@@ -781,7 +926,7 @@
 								"type": "text"
 							}
 						],
-						"id": "01a296ae-bbb1-717c-9127-abee15155446",
+						"id": "01a296ae-bbb1-717c-9127-abfd79ea8924",
 						"type": "paragraph"
 					},
 					{
@@ -791,7 +936,7 @@
 								"type": "text"
 							}
 						],
-						"id": "01a296ae-bbb1-717c-9127-abeffebe870c",
+						"id": "01a296ae-bbb1-717c-9127-abfe55933e91",
 						"type": "paragraph"
 					},
 					{
@@ -801,7 +946,7 @@
 								"type": "text"
 							}
 						],
-						"id": "01a296ae-bbb1-717c-9127-abf0bce4296c",
+						"id": "01a296ae-bbb1-717c-9127-abff65a6840b",
 						"type": "paragraph"
 					},
 					{
@@ -820,20 +965,20 @@
 								"type": "text"
 							}
 						],
-						"id": "01a296ae-bbb1-717c-9127-abf1d2102da0",
+						"id": "01a296ae-bbb1-717c-9127-ac0079c0bff6",
 						"type": "paragraph"
 					}
 				],
 				"type": "text"
 			},
-			"01a296ae-bbb1-717c-9127-abf26417e5ab": {
+			"01a296ae-bbb1-717c-9127-ac012e9ecab1": {
 				"children": [
-					"01a296ae-bbb1-717c-9127-abf363e43b1a",
-					"01a296ae-bbb1-717c-9127-abf4c78e00cb"
+					"01a296ae-bbb1-717c-9127-ac020eba997c",
+					"01a296ae-bbb1-717c-9127-ac0338b1c278"
 				],
 				"type": "section"
 			},
-			"01a296ae-bbb1-717c-9127-abf363e43b1a": {
+			"01a296ae-bbb1-717c-9127-ac020eba997c": {
 				"content": [
 					{
 						"text": "Language of the article",
@@ -842,7 +987,7 @@
 				],
 				"type": "heading"
 			},
-			"01a296ae-bbb1-717c-9127-abf4c78e00cb": {
+			"01a296ae-bbb1-717c-9127-ac0338b1c278": {
 				"blocks": [
 					{
 						"content": [
@@ -860,7 +1005,7 @@
 								"type": "text"
 							}
 						],
-						"id": "01a296ae-bbb1-717c-9127-abf56b976e71",
+						"id": "01a296ae-bbb1-717c-9127-ac042aac12d4",
 						"type": "paragraph"
 					},
 					{
@@ -870,7 +1015,7 @@
 								"type": "text"
 							}
 						],
-						"id": "01a296ae-bbb1-717c-9127-abf6eef37653",
+						"id": "01a296ae-bbb1-717c-9127-ac059e0f49a3",
 						"type": "paragraph"
 					}
 				],

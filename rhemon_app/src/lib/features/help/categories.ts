@@ -96,3 +96,18 @@ export type HelpCategorySlug = keyof typeof HELP_CATEGORIES;
 export const HELP_CATEGORY_SLUGS = Object.keys(HELP_CATEGORIES) as HelpCategorySlug[];
 
 export const POLICIES_CATEGORY = 'policies-guidelines' satisfies HelpCategorySlug;
+
+export const LEADING_ENTRIES: Partial<Record<HelpCategorySlug, readonly string[]>> = {
+	'getting-started': [
+		'what-is-rhemon',
+		'getting-started',
+		'create-an-account',
+		'development-status'
+	],
+	'policies-guidelines': [
+		'community-guidelines',
+		'editorial-philosophy',
+		'what-belongs-on-rhemon',
+		'moderation'
+	]
+};

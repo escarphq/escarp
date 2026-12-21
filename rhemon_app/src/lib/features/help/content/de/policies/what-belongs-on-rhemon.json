@@ -3,20 +3,20 @@
 	"status": "draft",
 	"updated_at": "2026-12-21T00:00:00Z",
 	"document": {
-		"schema": 1,
-		"root": "01a28e00-0098-7a6a-9f61-33fc6b7e1517",
 		"nodes": {
-			"01a28e00-0098-7a6a-9f61-33fc6b7e1517": {
+			"01a299d3-8e39-7040-95d4-3b8d93dea338": {
 				"children": [
-					"01a28e00-0099-7ca8-8ec0-938dcd0e8af4",
-					"01a28e00-009b-7e89-9c36-705a7ffb0053",
-					"01a28e00-009c-7ee9-bb0a-0dea6eb4d4a6",
-					"01a28e00-00a0-7338-9617-c665f2127573",
-					"01a28e00-00a4-7b90-87dc-4d8f6d360dc8"
+					"01a299d3-8e39-7040-95d4-3b8e10226fe7",
+					"01a299d3-8e39-7040-95d4-3b8f79d0518c",
+					"01a299d3-8e39-7040-95d4-3b92fbdb4291",
+					"01a299d3-8e39-7040-95d4-3b97a146aace",
+					"01a299d3-8e39-7040-95d4-3b9e0879013d",
+					"01a299d3-8e39-7040-95d4-3ba297c22078",
+					"01a299d3-8e39-7040-95d4-3bad119f7fa3"
 				],
 				"type": "article"
 			},
-			"01a28e00-0099-7ca8-8ec0-938dcd0e8af4": {
+			"01a299d3-8e39-7040-95d4-3b8e10226fe7": {
 				"content": [
 					{
 						"text": "Was auf Rhemon gehört",
@@ -25,7 +25,7 @@
 				],
 				"type": "heading"
 			},
-			"01a28e00-009b-7e89-9c36-705a7ffb0053": {
+			"01a299d3-8e39-7040-95d4-3b8f79d0518c": {
 				"blocks": [
 					{
 						"content": [
@@ -34,20 +34,30 @@
 								"type": "text"
 							}
 						],
-						"id": "01a28e00-009a-7443-b8bf-6a6a1d4e1ba5",
+						"id": "01a299d3-8e39-7040-95d4-3b90e141aaad",
+						"type": "paragraph"
+					},
+					{
+						"content": [
+							{
+								"text": "Diese Seite gibt die kurze Antwort. Die Details und die verbindlichen Regeln stehen auf der Seite Artikelrichtlinien unter Richtlinien.",
+								"type": "text"
+							}
+						],
+						"id": "01a299d3-8e39-7040-95d4-3b91681e1b19",
 						"type": "paragraph"
 					}
 				],
 				"type": "text"
 			},
-			"01a28e00-009c-7ee9-bb0a-0dea6eb4d4a6": {
+			"01a299d3-8e39-7040-95d4-3b92fbdb4291": {
 				"children": [
-					"01a28e00-009d-7cfb-817f-75cdb377b6d2",
-					"01a28e00-009f-74ac-85e3-e41605b25675"
+					"01a299d3-8e39-7040-95d4-3b933c4e14c6",
+					"01a299d3-8e39-7040-95d4-3b9406bd60bf"
 				],
 				"type": "section"
 			},
-			"01a28e00-009d-7cfb-817f-75cdb377b6d2": {
+			"01a299d3-8e39-7040-95d4-3b933c4e14c6": {
 				"content": [
 					{
 						"text": "Dokumentierbare Themen",
@@ -56,60 +66,144 @@
 				],
 				"type": "heading"
 			},
-			"01a28e00-009f-74ac-85e3-e41605b25675": {
+			"01a299d3-8e39-7040-95d4-3b9406bd60bf": {
 				"blocks": [
 					{
 						"content": [
 							{
-								"text": "Ein Thema muss nicht relevant, beliebt oder kommerziell erfolgreich sein. Es muss sich zutreffend beschreiben lassen.",
+								"text": "Ein Thema muss nicht relevant, beliebt oder kommerziell erfolgreich sein. Es muss sich zutreffend beschreiben lassen, auf Grundlage dessen, was bekannt und dokumentiert ist. Eine berühmte Wissenschaftlerin passt, und ebenso ein lokales Jazztrio, eine Dorfkapelle, ein Spiel von zwei Personen oder die Geschichte einer einzelnen Straße.",
 								"type": "text"
 							}
 						],
-						"id": "01a28e00-009e-76ea-b2b4-2fb170565583",
+						"id": "01a299d3-8e39-7040-95d4-3b958c46438d",
+						"type": "paragraph"
+					},
+					{
+						"content": [
+							{
+								"text": "Rhemon verzichtet auf eine Prüfung der Wichtigkeit, weil sie bestimmt, woran man sich erinnert. Kleine Themen sind oft undokumentiert, nicht uninteressant.",
+								"type": "text"
+							}
+						],
+						"id": "01a299d3-8e39-7040-95d4-3b963cab90e7",
 						"type": "paragraph"
 					}
 				],
 				"type": "text"
 			},
-			"01a28e00-00a0-7338-9617-c665f2127573": {
+			"01a299d3-8e39-7040-95d4-3b97a146aace": {
 				"children": [
-					"01a28e00-00a1-7620-b86d-2a99a7e9af31",
-					"01a28e00-00a3-7493-b251-2ea45058d17d"
+					"01a299d3-8e39-7040-95d4-3b9838940806",
+					"01a299d3-8e39-7040-95d4-3b997b3fc740"
 				],
 				"type": "section"
 			},
-			"01a28e00-00a1-7620-b86d-2a99a7e9af31": {
+			"01a299d3-8e39-7040-95d4-3b9838940806": {
 				"content": [
 					{
-						"text": "Quellen",
+						"text": "Zwei Fragen vor dem Schreiben",
 						"type": "text"
 					}
 				],
 				"type": "heading"
 			},
-			"01a28e00-00a3-7493-b251-2ea45058d17d": {
+			"01a299d3-8e39-7040-95d4-3b997b3fc740": {
 				"blocks": [
+					{
+						"id": "01a299d3-8e39-7040-95d4-3b9af4efcb6e",
+						"items": [
+							{
+								"content": [
+									{
+										"text": "Lässt sich das Thema zutreffend beschreiben?",
+										"type": "text",
+										"marks": [
+											{
+												"type": "emphasis"
+											}
+										]
+									},
+									{
+										"text": " Wenn du etwas hast, worauf du dich stützen kannst, etwa eine Quelle, einen Registereintrag, ein Archiv oder das Werk selbst, lautet die Antwort meist ja.",
+										"type": "text"
+									}
+								],
+								"id": "01a299d3-8e39-7040-95d4-3b9b8cfe5ced"
+							},
+							{
+								"content": [
+									{
+										"text": "Können Lesende überprüfen, worauf es ankommt?",
+										"type": "text",
+										"marks": [
+											{
+												"type": "emphasis"
+											}
+										]
+									},
+									{
+										"text": " Aussagen, auf die es ankommt, müssen überprüfbar sein. Eine Lokalzeitung oder ein Programmheft kann genügen; siehe die Seite Quellen und Belege unter Richtlinien.",
+										"type": "text"
+									}
+								],
+								"id": "01a299d3-8e39-7040-95d4-3b9c7c036506"
+							}
+						],
+						"ordered": true,
+						"type": "list"
+					},
 					{
 						"content": [
 							{
-								"text": "Aussagen, auf die es ankommt, müssen überprüfbar sein.",
+								"text": "Wenn du unsicher bist, schreib den Artikel trotzdem. Er darf kurz sein, und andere können ihn ergänzen.",
 								"type": "text"
 							}
 						],
-						"id": "01a28e00-00a2-7ff6-a046-d92613318eb8",
+						"id": "01a299d3-8e39-7040-95d4-3b9d53b29b07",
 						"type": "paragraph"
 					}
 				],
 				"type": "text"
 			},
-			"01a28e00-00a4-7b90-87dc-4d8f6d360dc8": {
+			"01a299d3-8e39-7040-95d4-3b9e0879013d": {
 				"children": [
-					"01a28e00-00a5-7a00-8f5b-6b716beb3814",
-					"01a28e00-00a7-7b4f-a2e6-1a95d9c57594"
+					"01a299d3-8e39-7040-95d4-3b9f1fa0ad04",
+					"01a299d3-8e39-7040-95d4-3ba0b2d2947b"
 				],
 				"type": "section"
 			},
-			"01a28e00-00a5-7a00-8f5b-6b716beb3814": {
+			"01a299d3-8e39-7040-95d4-3b9f1fa0ad04": {
+				"content": [
+					{
+						"text": "Mehr als sachliche Artikel",
+						"type": "text"
+					}
+				],
+				"type": "heading"
+			},
+			"01a299d3-8e39-7040-95d4-3ba0b2d2947b": {
+				"blocks": [
+					{
+						"content": [
+							{
+								"text": "Auch Essays, kuratorische Texte, Interpretationen und Fiktion gehören auf Rhemon. Sie sagen am Anfang, um welche Art von Text es sich handelt, damit niemand eine Ansicht oder eine Erfindung für eine dokumentierte Tatsache hält.",
+								"type": "text"
+							}
+						],
+						"id": "01a299d3-8e39-7040-95d4-3ba114f0a060",
+						"type": "paragraph"
+					}
+				],
+				"type": "text"
+			},
+			"01a299d3-8e39-7040-95d4-3ba297c22078": {
+				"children": [
+					"01a299d3-8e39-7040-95d4-3ba3565e3e5d",
+					"01a299d3-8e39-7040-95d4-3ba4b80a7ad0"
+				],
+				"type": "section"
+			},
+			"01a299d3-8e39-7040-95d4-3ba3565e3e5d": {
 				"content": [
 					{
 						"text": "Grenzen",
@@ -118,22 +212,117 @@
 				],
 				"type": "heading"
 			},
-			"01a28e00-00a7-7b4f-a2e6-1a95d9c57594": {
+			"01a299d3-8e39-7040-95d4-3ba4b80a7ad0": {
 				"blocks": [
 					{
 						"content": [
 							{
-								"text": "Dass es keine Relevanzhürde gibt, heißt nicht, dass es keine Regeln gibt. Für Artikel gelten weiterhin Anforderungen an Qualität, Datenschutz und Moderation.",
+								"text": "Dass es keine Relevanzhürde gibt, heißt nicht, dass es keine Regeln gibt. Für Artikel gelten weiterhin Anforderungen an Qualität, Datenschutz und Moderation. Nicht auf Rhemon gehören:",
 								"type": "text"
 							}
 						],
-						"id": "01a28e00-00a6-7f3e-9653-be586cf99eca",
+						"id": "01a299d3-8e39-7040-95d4-3ba564144654",
+						"type": "paragraph"
+					},
+					{
+						"id": "01a299d3-8e39-7040-95d4-3ba6872474d3",
+						"items": [
+							{
+								"content": [
+									{
+										"text": "Themen, zu denen sich nichts zutreffend beschreiben oder überprüfen lässt;",
+										"type": "text"
+									}
+								],
+								"id": "01a299d3-8e39-7040-95d4-3ba728b647b1"
+							},
+							{
+								"content": [
+									{
+										"text": "Erfindungen, die als Tatsache dargestellt werden;",
+										"type": "text"
+									}
+								],
+								"id": "01a299d3-8e39-7040-95d4-3ba8ef469fa2"
+							},
+							{
+								"content": [
+									{
+										"text": "Seiten, die nur für etwas werben;",
+										"type": "text"
+									}
+								],
+								"id": "01a299d3-8e39-7040-95d4-3ba9280db815"
+							},
+							{
+								"content": [
+									{
+										"text": "private Informationen über Menschen und Angriffe auf sie;",
+										"type": "text"
+									}
+								],
+								"id": "01a299d3-8e39-7040-95d4-3baa3dedeaf9"
+							},
+							{
+								"content": [
+									{
+										"text": "Inhalte, die Rechte verletzen oder anderweitig rechtswidrig sind.",
+										"type": "text"
+									}
+								],
+								"id": "01a299d3-8e39-7040-95d4-3bab12869967"
+							}
+						],
+						"ordered": false,
+						"type": "list"
+					},
+					{
+						"content": [
+							{
+								"text": "Die Regeln hinter dieser Liste stehen auf den Seiten Artikelrichtlinien, Inhaltliche Integrität und Community-Richtlinien unter Richtlinien.",
+								"type": "text"
+							}
+						],
+						"id": "01a299d3-8e39-7040-95d4-3bacca2795da",
+						"type": "paragraph"
+					}
+				],
+				"type": "text"
+			},
+			"01a299d3-8e39-7040-95d4-3bad119f7fa3": {
+				"children": [
+					"01a299d3-8e39-7040-95d4-3bae8596f42e",
+					"01a299d3-8e39-7040-95d4-3bafd1cf0748"
+				],
+				"type": "section"
+			},
+			"01a299d3-8e39-7040-95d4-3bae8596f42e": {
+				"content": [
+					{
+						"text": "Dein eigenes Thema",
+						"type": "text"
+					}
+				],
+				"type": "heading"
+			},
+			"01a299d3-8e39-7040-95d4-3bafd1cf0748": {
+				"blocks": [
+					{
+						"content": [
+							{
+								"text": "Du darfst über dich, deine Band, deine Firma oder dein Dorf schreiben. Sag es in der Zusammenfassung und beschreibe das Thema wie jedes andere. Was du offenlegen musst, erklärt die Seite Inhaltliche Integrität unter Richtlinien.",
+								"type": "text"
+							}
+						],
+						"id": "01a299d3-8e39-7040-95d4-3bb0f8ce6d48",
 						"type": "paragraph"
 					}
 				],
 				"type": "text"
 			}
 		},
+		"root": "01a299d3-8e39-7040-95d4-3b8d93dea338",
+		"schema": 1,
 		"sources": {}
 	}
 }

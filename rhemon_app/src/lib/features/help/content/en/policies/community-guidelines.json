@@ -1,0 +1,1135 @@
+{
+	"slug": "community-guidelines",
+	"status": "draft",
+	"updated_at": "2026-12-21T00:00:00Z",
+	"document": {
+		"nodes": {
+			"01a299d3-8e20-700a-b750-43c8b864388a": {
+				"children": [
+					"01a299d3-8e20-700a-b750-43c9d3845299",
+					"01a299d3-8e20-700a-b750-43cac138c1e3",
+					"01a299d3-8e20-700a-b750-43cf1ce2688f",
+					"01a299d3-8e20-700a-b750-43d7ea7bf0eb",
+					"01a299d3-8e20-700a-b750-43de176ac58e",
+					"01a299d3-8e20-700a-b750-43eaee528983",
+					"01a299d3-8e20-700a-b750-43f76557d33d",
+					"01a299d3-8e20-700a-b750-43fc42ee511d",
+					"01a299d3-8e20-700a-b750-4409005dcdfd",
+					"01a299d3-8e20-700a-b750-44127d85aaa9",
+					"01a299d3-8e20-700a-b750-441872950f62",
+					"01a299d3-8e20-700a-b750-4422833204fe"
+				],
+				"type": "article"
+			},
+			"01a299d3-8e20-700a-b750-43c9d3845299": {
+				"content": [
+					{
+						"text": "Community guidelines",
+						"type": "text"
+					}
+				],
+				"type": "heading"
+			},
+			"01a299d3-8e20-700a-b750-43cac138c1e3": {
+				"blocks": [
+					{
+						"content": [
+							{
+								"text": "How we work together on shared articles, what is not acceptable and what you can do when something goes wrong.",
+								"type": "text"
+							}
+						],
+						"id": "01a299d3-8e20-700a-b750-43cb5cf52a15",
+						"type": "paragraph"
+					},
+					{
+						"content": [
+							{
+								"text": "On Rhemon, people who have never met work on the same articles. Edits go live immediately and stay in the public history with the name of the account that made them. That makes working together easy, and it makes a careless or hostile word easy to publish and hard to take back. These guidelines describe how we treat each other. They apply wherever you leave text or images on Rhemon: articles, edit summaries, reasons for an address change, usernames, display names, biographies, avatars and profile pages.",
+								"type": "text"
+							}
+						],
+						"id": "01a299d3-8e20-700a-b750-43ccbb268024",
+						"type": "paragraph"
+					},
+					{
+						"content": [
+							{
+								"text": "The rules on what an article may contain are on other pages. The Content integrity page in Policies covers vandalism, invented content, conflicts of interest, manipulation, privacy and copyright.",
+								"type": "text"
+							}
+						],
+						"id": "01a299d3-8e20-700a-b750-43cd0c9f26b1",
+						"type": "paragraph"
+					},
+					{
+						"content": [
+							{
+								"text": "The labels ",
+								"type": "text"
+							},
+							{
+								"text": "Binding",
+								"type": "text",
+								"marks": [
+									{
+										"type": "emphasis"
+									}
+								]
+							},
+							{
+								"text": ", ",
+								"type": "text"
+							},
+							{
+								"text": "Recommended",
+								"type": "text",
+								"marks": [
+									{
+										"type": "emphasis"
+									}
+								]
+							},
+							{
+								"text": " and ",
+								"type": "text"
+							},
+							{
+								"text": "Optional",
+								"type": "text",
+								"marks": [
+									{
+										"type": "emphasis"
+									}
+								]
+							},
+							{
+								"text": " are explained on the Editorial philosophy page in Policies.",
+								"type": "text"
+							}
+						],
+						"id": "01a299d3-8e20-700a-b750-43cef9a1f0d2",
+						"type": "paragraph"
+					}
+				],
+				"type": "text"
+			},
+			"01a299d3-8e20-700a-b750-43cf1ce2688f": {
+				"children": [
+					"01a299d3-8e20-700a-b750-43d0c018acf9",
+					"01a299d3-8e20-700a-b750-43d1a5037171"
+				],
+				"type": "section"
+			},
+			"01a299d3-8e20-700a-b750-43d0c018acf9": {
+				"content": [
+					{
+						"text": "Working together",
+						"type": "text"
+					}
+				],
+				"type": "heading"
+			},
+			"01a299d3-8e20-700a-b750-43d1a5037171": {
+				"blocks": [
+					{
+						"content": [
+							{
+								"text": "Nobody owns an article. Whoever starts one invites others to correct, extend and reshape it.",
+								"type": "text"
+							}
+						],
+						"id": "01a299d3-8e20-700a-b750-43d2efbb8316",
+						"type": "paragraph"
+					},
+					{
+						"content": [
+							{
+								"text": "Recommended.",
+								"type": "text",
+								"marks": [
+									{
+										"type": "emphasis"
+									}
+								]
+							},
+							{
+								"text": " Assume good faith. Most disagreements come from different knowledge, not from bad intent.",
+								"type": "text"
+							}
+						],
+						"id": "01a299d3-8e20-700a-b750-43d3801b8655",
+						"type": "paragraph"
+					},
+					{
+						"content": [
+							{
+								"text": "Recommended.",
+								"type": "text",
+								"marks": [
+									{
+										"type": "emphasis"
+									}
+								]
+							},
+							{
+								"text": " Welcome newcomers. A new account is not automatically a bad author, and a first edit may be clumsy. Explain kindly, fix what you can and point out how things work.",
+								"type": "text"
+							}
+						],
+						"id": "01a299d3-8e20-700a-b750-43d4ae8c2fef",
+						"type": "paragraph"
+					},
+					{
+						"content": [
+							{
+								"text": "Recommended.",
+								"type": "text",
+								"marks": [
+									{
+										"type": "emphasis"
+									}
+								]
+							},
+							{
+								"text": " Leave a trace others can follow. Say in the edit summary what you changed and why, especially when you remove or reverse something. A person whose text disappears without a word can only guess.",
+								"type": "text"
+							}
+						],
+						"id": "01a299d3-8e20-700a-b750-43d50904a2ce",
+						"type": "paragraph"
+					},
+					{
+						"content": [
+							{
+								"text": "Recommended.",
+								"type": "text",
+								"marks": [
+									{
+										"type": "emphasis"
+									}
+								]
+							},
+							{
+								"text": " Accept corrections. An edit to your text is not a judgment about you.",
+								"type": "text"
+							}
+						],
+						"id": "01a299d3-8e20-700a-b750-43d6ff425712",
+						"type": "paragraph"
+					}
+				],
+				"type": "text"
+			},
+			"01a299d3-8e20-700a-b750-43d7ea7bf0eb": {
+				"children": [
+					"01a299d3-8e20-700a-b750-43d845563ecf",
+					"01a299d3-8e20-700a-b750-43d997f08b8f"
+				],
+				"type": "section"
+			},
+			"01a299d3-8e20-700a-b750-43d845563ecf": {
+				"content": [
+					{
+						"text": "Discussing content",
+						"type": "text"
+					}
+				],
+				"type": "heading"
+			},
+			"01a299d3-8e20-700a-b750-43d997f08b8f": {
+				"blocks": [
+					{
+						"content": [
+							{
+								"text": "Rhemon has no discussion pages yet; they are in development. Until they exist, the edit summary is the only place on Rhemon to explain an edit to other authors. It is short, public and cannot be changed later, so write it calmly.",
+								"type": "text"
+							}
+						],
+						"id": "01a299d3-8e20-700a-b750-43dad0209469",
+						"type": "paragraph"
+					},
+					{
+						"content": [
+							{
+								"text": "Binding.",
+								"type": "text",
+								"marks": [
+									{
+										"type": "emphasis"
+									}
+								]
+							},
+							{
+								"text": " Talk about content, not about people. \"The register gives 1742, see the source\" helps. \"You obviously know nothing about this\" does not. Why: a claim is right or wrong whoever wrote it, and people stop contributing where they are belittled.",
+								"type": "text"
+							}
+						],
+						"id": "01a299d3-8e20-700a-b750-43db88724ea7",
+						"type": "paragraph"
+					},
+					{
+						"content": [
+							{
+								"text": "Recommended.",
+								"type": "text",
+								"marks": [
+									{
+										"type": "emphasis"
+									}
+								]
+							},
+							{
+								"text": " Argue from sources. In a factual article it does not matter who is louder, more senior or better known, but what can be checked.",
+								"type": "text"
+							}
+						],
+						"id": "01a299d3-8e20-700a-b750-43dc464235e4",
+						"type": "paragraph"
+					},
+					{
+						"content": [
+							{
+								"text": "Recommended.",
+								"type": "text",
+								"marks": [
+									{
+										"type": "emphasis"
+									}
+								]
+							},
+							{
+								"text": " Do not use article text to talk to other authors. Readers come for the subject, not for our disagreements.",
+								"type": "text"
+							}
+						],
+						"id": "01a299d3-8e20-700a-b750-43dd00eb1908",
+						"type": "paragraph"
+					}
+				],
+				"type": "text"
+			},
+			"01a299d3-8e20-700a-b750-43de176ac58e": {
+				"children": [
+					"01a299d3-8e20-700a-b750-43df056a6bf8",
+					"01a299d3-8e20-700a-b750-43e0f870f4e9"
+				],
+				"type": "section"
+			},
+			"01a299d3-8e20-700a-b750-43df056a6bf8": {
+				"content": [
+					{
+						"text": "When you disagree",
+						"type": "text"
+					}
+				],
+				"type": "heading"
+			},
+			"01a299d3-8e20-700a-b750-43e0f870f4e9": {
+				"blocks": [
+					{
+						"content": [
+							{
+								"text": "Disagreement is normal and often makes an article better. These steps settle most cases:",
+								"type": "text"
+							}
+						],
+						"id": "01a299d3-8e20-700a-b750-43e148f99c12",
+						"type": "paragraph"
+					},
+					{
+						"id": "01a299d3-8e20-700a-b750-43e243226273",
+						"items": [
+							{
+								"content": [
+									{
+										"text": "Read the edit summary and the source before you change anything back.",
+										"type": "text"
+									}
+								],
+								"id": "01a299d3-8e20-700a-b750-43e3fdca0a6f"
+							},
+							{
+								"content": [
+									{
+										"text": "Look for a wording both sides can accept. If good sources differ, the article can say so; see the Sources and references page in Policies.",
+										"type": "text"
+									}
+								],
+								"id": "01a299d3-8e20-700a-b750-43e491bddc2b"
+							},
+							{
+								"content": [
+									{
+										"text": "If your change is undone, do not simply repeat it. Explain it, add a source or try a different approach.",
+										"type": "text"
+									}
+								],
+								"id": "01a299d3-8e20-700a-b750-43e50bc03598"
+							},
+							{
+								"content": [
+									{
+										"text": "If you make no progress, leave the article for a while. Nothing is lost, because every version stays in the history.",
+										"type": "text"
+									}
+								],
+								"id": "01a299d3-8e20-700a-b750-43e6323d2220"
+							}
+						],
+						"ordered": true,
+						"type": "list"
+					},
+					{
+						"content": [
+							{
+								"text": "Binding.",
+								"type": "text",
+								"marks": [
+									{
+										"type": "emphasis"
+									}
+								]
+							},
+							{
+								"text": " Do not fight an edit war, that is, do not undo each other's changes again and again. This applies even if you are right. Why: readers get an article that keeps changing, and the argument moves nobody.",
+								"type": "text"
+							}
+						],
+						"id": "01a299d3-8e20-700a-b750-43e7827ebf41",
+						"type": "paragraph"
+					},
+					{
+						"content": [
+							{
+								"text": "Undoing vandalism is not an edit war. Differences of taste in design are covered on the Visual expression and editorial freedom page in Policies.",
+								"type": "text"
+							}
+						],
+						"id": "01a299d3-8e20-700a-b750-43e866aeb9b5",
+						"type": "paragraph"
+					},
+					{
+						"content": [
+							{
+								"text": "Rhemon has no procedure for deciding disputes about content, and moderators do not decide which view is right.",
+								"type": "text"
+							}
+						],
+						"id": "01a299d3-8e20-700a-b750-43e94e78977f",
+						"type": "paragraph"
+					}
+				],
+				"type": "text"
+			},
+			"01a299d3-8e20-700a-b750-43eaee528983": {
+				"children": [
+					"01a299d3-8e20-700a-b750-43eb0173c6fd",
+					"01a299d3-8e20-700a-b750-43eca755b6a9"
+				],
+				"type": "section"
+			},
+			"01a299d3-8e20-700a-b750-43eb0173c6fd": {
+				"content": [
+					{
+						"text": "Harassment and personal attacks",
+						"type": "text"
+					}
+				],
+				"type": "heading"
+			},
+			"01a299d3-8e20-700a-b750-43eca755b6a9": {
+				"blocks": [
+					{
+						"content": [
+							{
+								"text": "Binding.",
+								"type": "text",
+								"marks": [
+									{
+										"type": "emphasis"
+									}
+								]
+							},
+							{
+								"text": " Do not harass, threaten, insult or expose other people. This includes:",
+								"type": "text"
+							}
+						],
+						"id": "01a299d3-8e20-700a-b750-43ede96dd86d",
+						"type": "paragraph"
+					},
+					{
+						"id": "01a299d3-8e20-700a-b750-43eedf486189",
+						"items": [
+							{
+								"content": [
+									{
+										"text": "insults, mockery and contempt aimed at a person;",
+										"type": "text"
+									}
+								],
+								"id": "01a299d3-8e20-700a-b750-43ef64cb2f92"
+							},
+							{
+								"content": [
+									{
+										"text": "threats of any kind;",
+										"type": "text"
+									}
+								],
+								"id": "01a299d3-8e20-700a-b750-43f049f99ea2"
+							},
+							{
+								"content": [
+									{
+										"text": "following someone from article to article to undo or disparage their work;",
+										"type": "text"
+									}
+								],
+								"id": "01a299d3-8e20-700a-b750-43f10705c317"
+							},
+							{
+								"content": [
+									{
+										"text": "publishing private information about another contributor, such as their real name, employer or address, if they have not made it public on Rhemon themselves;",
+										"type": "text"
+									}
+								],
+								"id": "01a299d3-8e20-700a-b750-43f288aee481"
+							},
+							{
+								"content": [
+									{
+										"text": "sexual remarks or advances;",
+										"type": "text"
+									}
+								],
+								"id": "01a299d3-8e20-700a-b750-43f34c86a31b"
+							},
+							{
+								"content": [
+									{
+										"text": "calling on others to do any of this.",
+										"type": "text"
+									}
+								],
+								"id": "01a299d3-8e20-700a-b750-43f41a3fa36f"
+							}
+						],
+						"ordered": false,
+						"type": "list"
+					},
+					{
+						"content": [
+							{
+								"text": "Why: people contribute here in public and under a lasting name. Nobody should have to choose between their safety and their work on an article.",
+								"type": "text"
+							}
+						],
+						"id": "01a299d3-8e20-700a-b750-43f5ce7ff789",
+						"type": "paragraph"
+					},
+					{
+						"content": [
+							{
+								"text": "Criticism of an edit is not harassment, even if it is blunt. Correcting several mistakes by the same author is not either, as long as it is about the mistakes.",
+								"type": "text"
+							}
+						],
+						"id": "01a299d3-8e20-700a-b750-43f65de188c0",
+						"type": "paragraph"
+					}
+				],
+				"type": "text"
+			},
+			"01a299d3-8e20-700a-b750-43f76557d33d": {
+				"children": [
+					"01a299d3-8e20-700a-b750-43f8419d764f",
+					"01a299d3-8e20-700a-b750-43f9d31836cc"
+				],
+				"type": "section"
+			},
+			"01a299d3-8e20-700a-b750-43f8419d764f": {
+				"content": [
+					{
+						"text": "Discrimination",
+						"type": "text"
+					}
+				],
+				"type": "heading"
+			},
+			"01a299d3-8e20-700a-b750-43f9d31836cc": {
+				"blocks": [
+					{
+						"content": [
+							{
+								"text": "Binding.",
+								"type": "text",
+								"marks": [
+									{
+										"type": "emphasis"
+									}
+								]
+							},
+							{
+								"text": " Do not demean or exclude people because of who they are, for example because of their origin, skin color, religion, disability, age, gender, gender identity or sexual orientation. This applies to other contributors and to the people an article is about. Why: an encyclopedia for everyone cannot treat some of its readers and authors as worth less.",
+								"type": "text"
+							}
+						],
+						"id": "01a299d3-8e20-700a-b750-43fa7cf05e8a",
+						"type": "paragraph"
+					},
+					{
+						"content": [
+							{
+								"text": "Articles may and should document discrimination. Quoting or showing something hateful is legitimate when the article explains it, attributes it and needs it for the subject. Repeating it to hurt is not.",
+								"type": "text"
+							}
+						],
+						"id": "01a299d3-8e20-700a-b750-43fbf3c64d7b",
+						"type": "paragraph"
+					}
+				],
+				"type": "text"
+			},
+			"01a299d3-8e20-700a-b750-43fc42ee511d": {
+				"children": [
+					"01a299d3-8e20-700a-b750-43fd8d7855dd",
+					"01a299d3-8e20-700a-b750-43fe741829a8"
+				],
+				"type": "section"
+			},
+			"01a299d3-8e20-700a-b750-43fd8d7855dd": {
+				"content": [
+					{
+						"text": "Spam and abuse",
+						"type": "text"
+					}
+				],
+				"type": "heading"
+			},
+			"01a299d3-8e20-700a-b750-43fe741829a8": {
+				"blocks": [
+					{
+						"content": [
+							{
+								"text": "Binding.",
+								"type": "text",
+								"marks": [
+									{
+										"type": "emphasis"
+									}
+								]
+							},
+							{
+								"text": " Do not use Rhemon to distribute advertising or to occupy other people's time and space. This includes:",
+								"type": "text"
+							}
+						],
+						"id": "01a299d3-8e20-700a-b750-43ff40211c3c",
+						"type": "paragraph"
+					},
+					{
+						"id": "01a299d3-8e20-700a-b750-4400d3e030fd",
+						"items": [
+							{
+								"content": [
+									{
+										"text": "links added mainly to bring visitors to a site;",
+										"type": "text"
+									}
+								],
+								"id": "01a299d3-8e20-700a-b750-4401860d7b1a"
+							},
+							{
+								"content": [
+									{
+										"text": "the same promotional text or link in many articles;",
+										"type": "text"
+									}
+								],
+								"id": "01a299d3-8e20-700a-b750-44027845863d"
+							},
+							{
+								"content": [
+									{
+										"text": "series of articles or accounts created only to promote something;",
+										"type": "text"
+									}
+								],
+								"id": "01a299d3-8e20-700a-b750-4403758a5090"
+							},
+							{
+								"content": [
+									{
+										"text": "profiles used only as advertising space;",
+										"type": "text"
+									}
+								],
+								"id": "01a299d3-8e20-700a-b750-4404b1b17cf4"
+							},
+							{
+								"content": [
+									{
+										"text": "test edits in published articles;",
+										"type": "text"
+									}
+								],
+								"id": "01a299d3-8e20-700a-b750-4405a7626754"
+							},
+							{
+								"content": [
+									{
+										"text": "reports sent to harass someone or known to be untrue.",
+										"type": "text"
+									}
+								],
+								"id": "01a299d3-8e20-700a-b750-4406a99b5c38"
+							}
+						],
+						"ordered": false,
+						"type": "list"
+					},
+					{
+						"content": [
+							{
+								"text": "Why: every such edit has to be found and cleaned up by someone who wanted to do something better.",
+								"type": "text"
+							}
+						],
+						"id": "01a299d3-8e20-700a-b750-440736cd88e5",
+						"type": "paragraph"
+					},
+					{
+						"content": [
+							{
+								"text": "A link to a band's website in an article about that band is not spam. What counts is whether it helps the reader. Limits on how often an account can publish, restore or change addresses exist for the same reason; if you reach one, wait until it ends.",
+								"type": "text"
+							}
+						],
+						"id": "01a299d3-8e20-700a-b750-44084350f949",
+						"type": "paragraph"
+					}
+				],
+				"type": "text"
+			},
+			"01a299d3-8e20-700a-b750-4409005dcdfd": {
+				"children": [
+					"01a299d3-8e20-700a-b750-440a28c0c5f0",
+					"01a299d3-8e20-700a-b750-440bf34a442d"
+				],
+				"type": "section"
+			},
+			"01a299d3-8e20-700a-b750-440a28c0c5f0": {
+				"content": [
+					{
+						"text": "Harm to articles",
+						"type": "text"
+					}
+				],
+				"type": "heading"
+			},
+			"01a299d3-8e20-700a-b750-440bf34a442d": {
+				"blocks": [
+					{
+						"content": [
+							{
+								"text": "Four things damage articles rather than people. The rules for them are on the Content integrity page in Policies; in short:",
+								"type": "text"
+							}
+						],
+						"id": "01a299d3-8e20-700a-b750-440ceaeb71ff",
+						"type": "paragraph"
+					},
+					{
+						"id": "01a299d3-8e20-700a-b750-440d6323a211",
+						"items": [
+							{
+								"content": [
+									{
+										"text": "Vandalism:",
+										"type": "text",
+										"marks": [
+											{
+												"type": "emphasis"
+											}
+										]
+									},
+									{
+										"text": " do not damage articles on purpose. A mistake is not vandalism.",
+										"type": "text"
+									}
+								],
+								"id": "01a299d3-8e20-700a-b750-440ee3e04da6"
+							},
+							{
+								"content": [
+									{
+										"text": "Conflicts of interest:",
+										"type": "text",
+										"marks": [
+											{
+												"type": "emphasis"
+											}
+										]
+									},
+									{
+										"text": " you may write about yourself, your band or your company, but you say so.",
+										"type": "text"
+									}
+								],
+								"id": "01a299d3-8e20-700a-b750-440f87f672cc"
+							},
+							{
+								"content": [
+									{
+										"text": "Manipulation:",
+										"type": "text",
+										"marks": [
+											{
+												"type": "emphasis"
+											}
+										]
+									},
+									{
+										"text": " do not coordinate edits to push a view, and do not use several accounts to appear as several people.",
+										"type": "text"
+									}
+								],
+								"id": "01a299d3-8e20-700a-b750-4410ed67562e"
+							},
+							{
+								"content": [
+									{
+										"text": "Invented content:",
+										"type": "text",
+										"marks": [
+											{
+												"type": "emphasis"
+											}
+										]
+									},
+									{
+										"text": " do not pass off fiction as fact.",
+										"type": "text"
+									}
+								],
+								"id": "01a299d3-8e20-700a-b750-44115dbd0e3e"
+							}
+						],
+						"ordered": false,
+						"type": "list"
+					}
+				],
+				"type": "text"
+			},
+			"01a299d3-8e20-700a-b750-44127d85aaa9": {
+				"children": [
+					"01a299d3-8e20-700a-b750-4413981223e1",
+					"01a299d3-8e20-700a-b750-4414b9964c8e"
+				],
+				"type": "section"
+			},
+			"01a299d3-8e20-700a-b750-4413981223e1": {
+				"content": [
+					{
+						"text": "Sensitive content",
+						"type": "text"
+					}
+				],
+				"type": "heading"
+			},
+			"01a299d3-8e20-700a-b750-4414b9964c8e": {
+				"blocks": [
+					{
+						"content": [
+							{
+								"text": "An encyclopedia also covers war, abuse, illness, death, sexuality and extremism. Such subjects are welcome. How to treat them is described on the Writing style, Visual expression and editorial freedom, and Media and translation pages in Policies.",
+								"type": "text"
+							}
+						],
+						"id": "01a299d3-8e20-700a-b750-44158040f144",
+						"type": "paragraph"
+					},
+					{
+						"content": [
+							{
+								"text": "Binding.",
+								"type": "text",
+								"marks": [
+									{
+										"type": "emphasis"
+									}
+								]
+							},
+							{
+								"text": " Do not place shocking, sexual or violent content where it serves no purpose for the subject, and do not use it to provoke. Why: readers cannot prepare for something that has no connection with the article they opened.",
+								"type": "text"
+							}
+						],
+						"id": "01a299d3-8e20-700a-b750-4416dcfe113f",
+						"type": "paragraph"
+					},
+					{
+						"content": [
+							{
+								"text": "Recommended.",
+								"type": "text",
+								"marks": [
+									{
+										"type": "emphasis"
+									}
+								]
+							},
+							{
+								"text": " Remember that people affected by a subject may read or edit the article. A factual tone protects them, and it protects the article.",
+								"type": "text"
+							}
+						],
+						"id": "01a299d3-8e20-700a-b750-4417c529a6c5",
+						"type": "paragraph"
+					}
+				],
+				"type": "text"
+			},
+			"01a299d3-8e20-700a-b750-441872950f62": {
+				"children": [
+					"01a299d3-8e20-700a-b750-4419fdeae626",
+					"01a299d3-8e20-700a-b750-441a1379aa8f"
+				],
+				"type": "section"
+			},
+			"01a299d3-8e20-700a-b750-4419fdeae626": {
+				"content": [
+					{
+						"text": "When you see a problem",
+						"type": "text"
+					}
+				],
+				"type": "heading"
+			},
+			"01a299d3-8e20-700a-b750-441a1379aa8f": {
+				"blocks": [
+					{
+						"content": [
+							{
+								"text": "First decide what kind of problem it is. Most problems do not need a moderator.",
+								"type": "text"
+							}
+						],
+						"id": "01a299d3-8e20-700a-b750-441bc70a1517",
+						"type": "paragraph"
+					},
+					{
+						"id": "01a299d3-8e20-700a-b750-441cbad612e0",
+						"items": [
+							{
+								"content": [
+									{
+										"text": "A mistake, a weak passage, a bad edit or vandalism.",
+										"type": "text",
+										"marks": [
+											{
+												"type": "emphasis"
+											}
+										]
+									},
+									{
+										"text": " On Rhemon, authors solve this themselves: they correct the article or restore an earlier version. This needs no permission, only a verified account, and it stays traceable for everyone.",
+										"type": "text"
+									}
+								],
+								"id": "01a299d3-8e20-700a-b750-441d844c0cef"
+							},
+							{
+								"content": [
+									{
+										"text": "Content that may be unlawful.",
+										"type": "text",
+										"marks": [
+											{
+												"type": "emphasis"
+											}
+										]
+									},
+									{
+										"text": " Use the Report content page, linked at the bottom of every page, for infringed copyright, violated privacy or personality rights, or other unlawful content. Serious insults, threats and exposed private data can fall under this. Do not only edit the passage out: it stays readable in earlier versions until it is removed there.",
+										"type": "text"
+									}
+								],
+								"id": "01a299d3-8e20-700a-b750-441e6adfad73"
+							},
+							{
+								"content": [
+									{
+										"text": "Harassment or other conduct that breaks these guidelines but is not unlawful.",
+										"type": "text",
+										"marks": [
+											{
+												"type": "emphasis"
+											}
+										]
+									},
+									{
+										"text": " There is no way to report this on Rhemon yet.",
+										"type": "text"
+									}
+								],
+								"id": "01a299d3-8e20-700a-b750-441f4a1ff794"
+							}
+						],
+						"ordered": true,
+						"type": "list"
+					},
+					{
+						"content": [
+							{
+								"text": "In the third case, do not answer in kind. Correct what was done to the article, keep your edit summary factual and note the addresses of the versions concerned, because the history shows who published what and when. If you are not sure whether something is unlawful, you may report it and say so. If the operator of the installation has published a contact, you can write to them there. If you feel in danger, contact the police or a support service; Rhemon cannot help in an emergency.",
+								"type": "text"
+							}
+						],
+						"id": "01a299d3-8e20-700a-b750-4420ddbd7e36",
+						"type": "paragraph"
+					},
+					{
+						"content": [
+							{
+								"text": "In the browser, editing articles and restoring versions are switched on together with Rhemon Studio, which is off by default. Where Studio is off, you can read the history and report unlawful content in the browser, but not correct an article yourself.",
+								"type": "text"
+							}
+						],
+						"id": "01a299d3-8e20-700a-b750-44214a73f4c3",
+						"type": "paragraph"
+					}
+				],
+				"type": "text"
+			},
+			"01a299d3-8e20-700a-b750-4422833204fe": {
+				"children": [
+					"01a299d3-8e20-700a-b750-442332d04fb1",
+					"01a299d3-8e20-700a-b750-4424d773e56b"
+				],
+				"type": "section"
+			},
+			"01a299d3-8e20-700a-b750-442332d04fb1": {
+				"content": [
+					{
+						"text": "What can happen when rules are broken",
+						"type": "text"
+					}
+				],
+				"type": "heading"
+			},
+			"01a299d3-8e20-700a-b750-4424d773e56b": {
+				"blocks": [
+					{
+						"content": [
+							{
+								"text": "Any response should fit the problem. A clumsy edit gets a correction and a friendly explanation. These measures are possible; for the first two, what is said above about Rhemon Studio applies:",
+								"type": "text"
+							}
+						],
+						"id": "01a299d3-8e20-700a-b750-442503007a28",
+						"type": "paragraph"
+					},
+					{
+						"id": "01a299d3-8e20-700a-b750-4426fbd635e9",
+						"items": [
+							{
+								"content": [
+									{
+										"text": "Correction.",
+										"type": "text",
+										"marks": [
+											{
+												"type": "emphasis"
+											}
+										]
+									},
+									{
+										"text": " Any author fixes the problem and explains it.",
+										"type": "text"
+									}
+								],
+								"id": "01a299d3-8e20-700a-b750-442789a5cc35"
+							},
+							{
+								"content": [
+									{
+										"text": "Restoration.",
+										"type": "text",
+										"marks": [
+											{
+												"type": "emphasis"
+											}
+										]
+									},
+									{
+										"text": " Any author restores an earlier version.",
+										"type": "text"
+									}
+								],
+								"id": "01a299d3-8e20-700a-b750-4428a8b29f65"
+							},
+							{
+								"content": [
+									{
+										"text": "Removal.",
+										"type": "text",
+										"marks": [
+											{
+												"type": "emphasis"
+											}
+										]
+									},
+									{
+										"text": " The operator or authorized moderators permanently remove images and, in legal and protection cases, text from the current and earlier versions.",
+										"type": "text"
+									}
+								],
+								"id": "01a299d3-8e20-700a-b750-44293ba7cd5d"
+							}
+						],
+						"ordered": false,
+						"type": "list"
+					},
+					{
+						"content": [
+							{
+								"text": "Rhemon cannot suspend an account or protect an article yet; both functions are in development. Changes you make remain visible in the history under your account name.",
+								"type": "text"
+							}
+						],
+						"id": "01a299d3-8e20-700a-b750-442a5adaf435",
+						"type": "paragraph"
+					},
+					{
+						"content": [
+							{
+								"text": "Who moderates, what can be removed and how it is recorded is explained on the Moderation page in Policies.",
+								"type": "text"
+							}
+						],
+						"id": "01a299d3-8e20-700a-b750-442b1b0c90f4",
+						"type": "paragraph"
+					},
+					{
+						"content": [
+							{
+								"text": "Nobody is moderated for writing about an unknown subject, for an unusual design, for holding a minority view or for a mistake made in good faith.",
+								"type": "text"
+							}
+						],
+						"id": "01a299d3-8e20-700a-b750-442c6b4fad01",
+						"type": "paragraph"
+					}
+				],
+				"type": "text"
+			}
+		},
+		"root": "01a299d3-8e20-700a-b750-43c8b864388a",
+		"schema": 1,
+		"sources": {}
+	}
+}

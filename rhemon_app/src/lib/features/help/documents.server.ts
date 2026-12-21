@@ -5,7 +5,12 @@ import { findArticleTitle } from '#lib/features/documents/headings.ts';
 import { buildDocumentTree } from '#lib/features/documents/tree.ts';
 import type { ArticleDocument } from '#lib/features/documents/types.ts';
 import { getLocale, type Locale } from '#lib/paraglide/runtime.js';
-import { HELP_CATEGORY_SLUGS, POLICIES_CATEGORY, type HelpCategorySlug } from './categories.ts';
+import {
+	HELP_CATEGORY_SLUGS,
+	LEADING_ENTRIES,
+	POLICIES_CATEGORY,
+	type HelpCategorySlug
+} from './categories.ts';
 import { findMatchingDocuments } from './search.ts';
 import type { HelpDocument, HelpEntry, HelpTopic } from './types.ts';
 
@@ -41,7 +46,7 @@ export async function listHelpTopics(): Promise<HelpTopic[]> {
 	const documents = await loadDocuments();
 	return HELP_CATEGORY_SLUGS.map((category) => ({
 		category,
-		entries: documents.filter((document) => document.category === category).map(toEntry)
+		entries: listCategoryDocuments(documents, category).map(toEntry)
 	}));
 }
 
@@ -65,6 +70,18 @@ export async function findHelpDocument(
 
 export async function searchHelp(query: string): Promise<HelpEntry[]> {
 	return findMatchingDocuments(await loadDocuments(), query, getLocale()).map(toEntry);
+}
+
+function listCategoryDocuments(
+	documents: readonly StoredDocument[],
+	category: HelpCategorySlug
+): StoredDocument[] {
+	const leadingSlugs = LEADING_ENTRIES[category] ?? [];
+	const matching = documents.filter((document) => document.category === category);
+	return [
+		...leadingSlugs.flatMap((slug) => matching.filter((document) => document.slug === slug)),
+		...matching.filter(({ slug }) => !leadingSlugs.includes(slug))
+	];
 }
 
 async function loadDocuments(): Promise<StoredDocument[]> {

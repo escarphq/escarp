@@ -11,12 +11,13 @@
 					"01a296ae-bbbf-773a-a977-4e1d6fb0aa0b",
 					"01a296ae-bbbf-773a-a977-4e279bf1df54",
 					"01a296ae-bbbf-773a-a977-4e308fcc3aa7",
-					"01a296ae-bbbf-773a-a977-4e358e2083f5",
-					"01a296ae-bbbf-773a-a977-4e3bc9703d7f",
-					"01a296ae-bbbf-773a-a977-4e3f5db5ffe2",
-					"01a296ae-bbbf-773a-a977-4e486827fc37",
-					"01a296ae-bbbf-773a-a977-4e5627084ad0",
-					"01a296ae-bbbf-773a-a977-4e5c114c2ea8"
+					"01a296ae-bbbf-773a-a977-4e4ea09df2b0",
+					"01a296ae-bbbf-773a-a977-4e5455bc6f31",
+					"01a296ae-bbbf-773a-a977-4e5a0b33e07c",
+					"01a296ae-bbbf-773a-a977-4e5e182f9cd7",
+					"01a296ae-bbbf-773a-a977-4e679026a04c",
+					"01a296ae-bbbf-773a-a977-4e75a32f75ca",
+					"01a296ae-bbbf-773a-a977-4e7b71f3e910"
 				],
 				"type": "article"
 			},
@@ -283,14 +284,17 @@
 			"01a296ae-bbbf-773a-a977-4e308fcc3aa7": {
 				"children": [
 					"01a296ae-bbbf-773a-a977-4e3121d4e137",
-					"01a296ae-bbbf-773a-a977-4e326aa5d03c"
+					"01a296ae-bbbf-773a-a977-4e326aa5d03c",
+					"01a296ae-bbbf-773a-a977-4e358e2083f5",
+					"01a296ae-bbbf-773a-a977-4e3ab92eaa3e",
+					"01a296ae-bbbf-773a-a977-4e49f66160b8"
 				],
 				"type": "section"
 			},
 			"01a296ae-bbbf-773a-a977-4e3121d4e137": {
 				"content": [
 					{
-						"text": "Typografie und Farbe",
+						"text": "Visuell erklären",
 						"type": "text"
 					}
 				],
@@ -301,16 +305,7 @@
 					{
 						"content": [
 							{
-								"text": "Empfohlen.",
-								"type": "text",
-								"marks": [
-									{
-										"type": "emphasis"
-									}
-								]
-							},
-							{
-								"text": " Wenn du Text oder Hintergründe gestaltest, halte den Text lesbar. Strebe mindestens WCAG-AA-Kontrast an: 4,5:1 für Fließtext, 3:1 für großen Text und für Grafiken, die Bedeutung tragen. Warum: Geringer Kontrast schließt viele Lesende aus, darunter Menschen mit eingeschränktem Sehvermögen und alle, die in der Sonne auf dem Handy lesen.",
+								"text": "Ein Artikel auf Rhemon kann durch Anordnung, Bilder, Fakten, Formen und Zeichnungen erklären, nicht nur durch Fließtext. Ein Bild wird oft schneller verstanden als ein Absatz und seltener hinterfragt, deshalb braucht es dieselbe Sorgfalt wie ein Satz.",
 								"type": "text"
 							}
 						],
@@ -320,7 +315,7 @@
 					{
 						"content": [
 							{
-								"text": "Eine automatische Kontrastprüfung gibt es nicht, der Kontrast liegt also in deiner Verantwortung; ein kostenloses Kontrastprüfwerkzeug braucht nur Sekunden.",
+								"text": "Artikel können derzeit aus Text mit Überschriften und Listen, Bildern, Faktenkästen, Rechtecken, Ellipsen, Zeichnungen und Gruppen dieser Elemente bestehen. Rhemon Studio kann Faktenkästen bisher nur anzeigen, nicht bearbeiten. Tabellen, Diagramme und Formeln gibt es noch nicht als eigene Elemente; sie sind in Entwicklung. Die folgenden Hinweise gelten unabhängig davon, wie ein Diagramm oder eine Tabelle entstanden ist, zum Beispiel als hochgeladenes Bild.",
 								"type": "text"
 							}
 						],
@@ -340,7 +335,7 @@
 			"01a296ae-bbbf-773a-a977-4e36b7ef4871": {
 				"content": [
 					{
-						"text": "Bildkomposition",
+						"text": "Layout, das erklärt",
 						"type": "text"
 					}
 				],
@@ -360,7 +355,7 @@
 								]
 							},
 							{
-								"text": " Große Bilder, Collagen und asymmetrische Platzierungen sind willkommen. Lass Bilder atmen und sich überlappen, wenn das die Idee ist.",
+								"text": " Nutze die Anordnung für etwas, das im Thema steckt: einen Ablauf, einen Vergleich, die Teile eines Ganzen. Gib Gleichem gleich viel Raum und dieselbe Behandlung. Ein größeres Bild, eine kräftigere Farbe oder ein Platz ganz oben sagt „das ist wichtiger“, ob du es so meinst oder nicht.",
 								"type": "text"
 							}
 						],
@@ -379,11 +374,352 @@
 								]
 							},
 							{
-								"text": " Verdecke Text nicht mit Formen oder Bildern. Text wird unten an seinem Rahmen nie abgeschnitten, aber eine Form oder ein Bild darüber kann ihn trotzdem verdecken, und alles, was seitlich über die Fläche hinausragt, wird abgeschnitten. Halte Rahmen innerhalb der Fläche und prüfe das Ergebnis bei mehreren Bildschirmgrößen.",
+								"text": " Sag im Text, was die Anordnung zeigt, zum Beispiel „Die Kapelle wurde dreimal neu gebaut“ neben drei Bildern in einer Reihe. Dann geht ohne die Gestaltung nichts verloren.",
 								"type": "text"
 							}
 						],
 						"id": "01a296ae-bbbf-773a-a977-4e3947d28bee",
+						"type": "paragraph"
+					}
+				],
+				"type": "text"
+			},
+			"01a296ae-bbbf-773a-a977-4e3ab92eaa3e": {
+				"children": [
+					"01a296ae-bbbf-773a-a977-4e3bc9703d7f",
+					"01a296ae-bbbf-773a-a977-4e3c9a8d912a"
+				],
+				"type": "section"
+			},
+			"01a296ae-bbbf-773a-a977-4e3bc9703d7f": {
+				"content": [
+					{
+						"text": "Diagramme und Tabellen",
+						"type": "text"
+					}
+				],
+				"type": "heading"
+			},
+			"01a296ae-bbbf-773a-a977-4e3c9a8d912a": {
+				"blocks": [
+					{
+						"content": [
+							{
+								"text": "Verbindlich.",
+								"type": "text",
+								"marks": [
+									{
+										"type": "emphasis"
+									}
+								]
+							},
+							{
+								"text": " Stelle Zahlen nicht so dar, dass sie einen falschen Eindruck erwecken, zum Beispiel durch eine verzerrte oder stillschweigend abgeschnittene Skala, durch weggelassene Werte, die das Bild ändern würden, oder durch Symbole, deren Größe einen Unterschied übertreibt. Warum: Lesende erfassen ein Diagramm auf einen Blick und prüfen selten die Zahlen dahinter.",
+								"type": "text"
+							}
+						],
+						"id": "01a296ae-bbbf-773a-a977-4e3d22498d11",
+						"type": "paragraph"
+					},
+					{
+						"content": [
+							{
+								"text": "Empfohlen.",
+								"type": "text",
+								"marks": [
+									{
+										"type": "emphasis"
+									}
+								]
+							}
+						],
+						"id": "01a296ae-bbbf-773a-a977-4e3e53321adc",
+						"type": "paragraph"
+					},
+					{
+						"id": "01a296ae-bbbf-773a-a977-4e3f5db5ffe2",
+						"items": [
+							{
+								"content": [
+									{
+										"text": "Sag, was gezeigt wird, für welchen Ort und welchen Zeitraum.",
+										"type": "text"
+									}
+								],
+								"id": "01a296ae-bbbf-773a-a977-4e40919abad4"
+							},
+							{
+								"content": [
+									{
+										"text": "Beschrifte Achsen, Zeilen und Spalten und nenne die Einheiten. „Prozent“ und „Prozentpunkte“ sind verschiedene Dinge.",
+										"type": "text"
+									}
+								],
+								"id": "01a296ae-bbbf-773a-a977-4e41ae2a5225"
+							},
+							{
+								"content": [
+									{
+										"text": "Lass Balken bei null beginnen. Ist eine Skala abgeschnitten oder logarithmisch, sag das sichtbar.",
+										"type": "text"
+									}
+								],
+								"id": "01a296ae-bbbf-773a-a977-4e427cd3573e"
+							},
+							{
+								"content": [
+									{
+										"text": "Nenne die Quelle der Daten und ihr Datum in der Bildunterschrift oder direkt daneben, mit Beleg. Sag, wenn du Werte selbst berechnet oder zusammengeführt hast.",
+										"type": "text"
+									}
+								],
+								"id": "01a296ae-bbbf-773a-a977-4e4389059264"
+							},
+							{
+								"content": [
+									{
+										"text": "Zeige Schätzungen, Lücken und Unsicherheit als das, was sie sind.",
+										"type": "text"
+									}
+								],
+								"id": "01a296ae-bbbf-773a-a977-4e44ff7ab70d"
+							},
+							{
+								"content": [
+									{
+										"text": "Unterscheide Werte nicht nur durch Farbe; ergänze Beschriftungen oder Muster.",
+										"type": "text"
+									}
+								],
+								"id": "01a296ae-bbbf-773a-a977-4e454f10483c"
+							},
+							{
+								"content": [
+									{
+										"text": "Wähle eine Tabelle, wenn es auf genaue Werte ankommt, und ein Diagramm, wenn es auf die Entwicklung ankommt.",
+										"type": "text"
+									}
+								],
+								"id": "01a296ae-bbbf-773a-a977-4e46f802fc39"
+							}
+						],
+						"ordered": false,
+						"type": "list"
+					},
+					{
+						"content": [
+							{
+								"text": "Empfohlen.",
+								"type": "text",
+								"marks": [
+									{
+										"type": "emphasis"
+									}
+								]
+							},
+							{
+								"text": " Nenne das wichtigste Ergebnis und die wichtigsten Werte zusätzlich im Text. Schrift in einem Bild wird auf dem Handy winzig, und sie wird nicht vorgelesen. Wie du ein Diagramm im Alternativtext beschreibst, erklärt die Seite Medien und Übersetzung unter Richtlinien.",
+								"type": "text"
+							}
+						],
+						"id": "01a296ae-bbbf-773a-a977-4e47a6a1e014",
+						"type": "paragraph"
+					},
+					{
+						"content": [
+							{
+								"text": "Empfohlen.",
+								"type": "text",
+								"marks": [
+									{
+										"type": "emphasis"
+									}
+								]
+							},
+							{
+								"text": " Wenn du eine Tabelle oder ein Diagramm aus Text und Formen zusammensetzt, stelle jede Beschriftung in der Lesereihenfolge direkt vor ihren Wert. Die Leseansicht zeigt den Text ohne die Formen, er muss also allein verständlich sein.",
+								"type": "text"
+							}
+						],
+						"id": "01a296ae-bbbf-773a-a977-4e486827fc37",
+						"type": "paragraph"
+					}
+				],
+				"type": "text"
+			},
+			"01a296ae-bbbf-773a-a977-4e49f66160b8": {
+				"children": [
+					"01a296ae-bbbf-773a-a977-4e4acd700230",
+					"01a296ae-bbbf-773a-a977-4e4b403407c2"
+				],
+				"type": "section"
+			},
+			"01a296ae-bbbf-773a-a977-4e4acd700230": {
+				"content": [
+					{
+						"text": "Schaubilder, Karten und Rekonstruktionen",
+						"type": "text"
+					}
+				],
+				"type": "heading"
+			},
+			"01a296ae-bbbf-773a-a977-4e4b403407c2": {
+				"blocks": [
+					{
+						"content": [
+							{
+								"text": "Empfohlen.",
+								"type": "text",
+								"marks": [
+									{
+										"type": "emphasis"
+									}
+								]
+							},
+							{
+								"text": " Sag, um welche Art von Bild es sich handelt: vereinfacht, nicht maßstabsgetreu, rekonstruiert oder eine künstlerische Darstellung. Gib Karten ein Datum und eine Quelle und kennzeichne umstrittene Grenzen als umstritten.",
+								"type": "text"
+							}
+						],
+						"id": "01a296ae-bbbf-773a-a977-4e4cd5557584",
+						"type": "paragraph"
+					},
+					{
+						"content": [
+							{
+								"text": "Empfohlen.",
+								"type": "text",
+								"marks": [
+									{
+										"type": "emphasis"
+									}
+								]
+							},
+							{
+								"text": " Zeichne nur Verbindungen, die die Quellen stützen. Ein Pfeil ist eine Behauptung: Er sagt, dass eins zum anderen führt.",
+								"type": "text"
+							}
+						],
+						"id": "01a296ae-bbbf-773a-a977-4e4d2baff38a",
+						"type": "paragraph"
+					}
+				],
+				"type": "text"
+			},
+			"01a296ae-bbbf-773a-a977-4e4ea09df2b0": {
+				"children": [
+					"01a296ae-bbbf-773a-a977-4e4fd0744da7",
+					"01a296ae-bbbf-773a-a977-4e5084f0bab4"
+				],
+				"type": "section"
+			},
+			"01a296ae-bbbf-773a-a977-4e4fd0744da7": {
+				"content": [
+					{
+						"text": "Typografie und Farbe",
+						"type": "text"
+					}
+				],
+				"type": "heading"
+			},
+			"01a296ae-bbbf-773a-a977-4e5084f0bab4": {
+				"blocks": [
+					{
+						"content": [
+							{
+								"text": "Schriften, Textfarben und Hintergründe lassen sich noch nicht wählen; das ist in Entwicklung. Die Füllung von Formen und die Farbe von Zeichnungen schon. Eine Form hinter einem Text wirkt wie sein Hintergrund.",
+								"type": "text"
+							}
+						],
+						"id": "01a296ae-bbbf-773a-a977-4e513d7d53f1",
+						"type": "paragraph"
+					},
+					{
+						"content": [
+							{
+								"text": "Empfohlen.",
+								"type": "text",
+								"marks": [
+									{
+										"type": "emphasis"
+									}
+								]
+							},
+							{
+								"text": " Wenn du Text oder Hintergründe gestaltest, halte den Text lesbar. Strebe mindestens WCAG-AA-Kontrast an: 4,5:1 für Fließtext, 3:1 für großen Text und für Grafiken, die Bedeutung tragen. Warum: Geringer Kontrast schließt viele Lesende aus, darunter Menschen mit eingeschränktem Sehvermögen und alle, die in der Sonne auf dem Handy lesen.",
+								"type": "text"
+							}
+						],
+						"id": "01a296ae-bbbf-773a-a977-4e5231d18d4f",
+						"type": "paragraph"
+					},
+					{
+						"content": [
+							{
+								"text": "Eine automatische Kontrastprüfung gibt es nicht, der Kontrast liegt also in deiner Verantwortung; ein kostenloses Kontrastprüfwerkzeug braucht nur Sekunden.",
+								"type": "text"
+							}
+						],
+						"id": "01a296ae-bbbf-773a-a977-4e5386a95c01",
+						"type": "paragraph"
+					}
+				],
+				"type": "text"
+			},
+			"01a296ae-bbbf-773a-a977-4e5455bc6f31": {
+				"children": [
+					"01a296ae-bbbf-773a-a977-4e55fa3379bd",
+					"01a296ae-bbbf-773a-a977-4e5627084ad0"
+				],
+				"type": "section"
+			},
+			"01a296ae-bbbf-773a-a977-4e55fa3379bd": {
+				"content": [
+					{
+						"text": "Bildkomposition",
+						"type": "text"
+					}
+				],
+				"type": "heading"
+			},
+			"01a296ae-bbbf-773a-a977-4e5627084ad0": {
+				"blocks": [
+					{
+						"content": [
+							{
+								"text": "Empfohlen.",
+								"type": "text",
+								"marks": [
+									{
+										"type": "emphasis"
+									}
+								]
+							},
+							{
+								"text": " Große Bilder, Collagen und asymmetrische Platzierungen sind willkommen. Lass Bilder atmen und sich überlappen, wenn das die Idee ist.",
+								"type": "text"
+							}
+						],
+						"id": "01a296ae-bbbf-773a-a977-4e5735b69f3a",
+						"type": "paragraph"
+					},
+					{
+						"content": [
+							{
+								"text": "Empfohlen.",
+								"type": "text",
+								"marks": [
+									{
+										"type": "emphasis"
+									}
+								]
+							},
+							{
+								"text": " Verdecke Text nicht mit Formen oder Bildern. Text wird unten an seinem Rahmen nie abgeschnitten, aber eine Form oder ein Bild darüber kann ihn trotzdem verdecken, und alles, was seitlich über die Fläche hinausragt, wird abgeschnitten. Halte Rahmen innerhalb der Fläche und prüfe das Ergebnis bei mehreren Bildschirmgrößen.",
+								"type": "text"
+							}
+						],
+						"id": "01a296ae-bbbf-773a-a977-4e583b9ba1bd",
 						"type": "paragraph"
 					},
 					{
@@ -402,20 +738,20 @@
 								"type": "text"
 							}
 						],
-						"id": "01a296ae-bbbf-773a-a977-4e3ab92eaa3e",
+						"id": "01a296ae-bbbf-773a-a977-4e59798215b8",
 						"type": "paragraph"
 					}
 				],
 				"type": "text"
 			},
-			"01a296ae-bbbf-773a-a977-4e3bc9703d7f": {
+			"01a296ae-bbbf-773a-a977-4e5a0b33e07c": {
 				"children": [
-					"01a296ae-bbbf-773a-a977-4e3c9a8d912a",
-					"01a296ae-bbbf-773a-a977-4e3d22498d11"
+					"01a296ae-bbbf-773a-a977-4e5be6198d17",
+					"01a296ae-bbbf-773a-a977-4e5c114c2ea8"
 				],
 				"type": "section"
 			},
-			"01a296ae-bbbf-773a-a977-4e3c9a8d912a": {
+			"01a296ae-bbbf-773a-a977-4e5be6198d17": {
 				"content": [
 					{
 						"text": "Respektvolle Gestaltung ernster Themen",
@@ -424,7 +760,7 @@
 				],
 				"type": "heading"
 			},
-			"01a296ae-bbbf-773a-a977-4e3d22498d11": {
+			"01a296ae-bbbf-773a-a977-4e5c114c2ea8": {
 				"blocks": [
 					{
 						"content": [
@@ -442,20 +778,20 @@
 								"type": "text"
 							}
 						],
-						"id": "01a296ae-bbbf-773a-a977-4e3e53321adc",
+						"id": "01a296ae-bbbf-773a-a977-4e5de9efabbc",
 						"type": "paragraph"
 					}
 				],
 				"type": "text"
 			},
-			"01a296ae-bbbf-773a-a977-4e3f5db5ffe2": {
+			"01a296ae-bbbf-773a-a977-4e5e182f9cd7": {
 				"children": [
-					"01a296ae-bbbf-773a-a977-4e40919abad4",
-					"01a296ae-bbbf-773a-a977-4e41ae2a5225"
+					"01a296ae-bbbf-773a-a977-4e5ff009e792",
+					"01a296ae-bbbf-773a-a977-4e60b8a3fd64"
 				],
 				"type": "section"
 			},
-			"01a296ae-bbbf-773a-a977-4e40919abad4": {
+			"01a296ae-bbbf-773a-a977-4e5ff009e792": {
 				"content": [
 					{
 						"text": "Lesbarkeit und Barrierefreiheit",
@@ -464,7 +800,7 @@
 				],
 				"type": "heading"
 			},
-			"01a296ae-bbbf-773a-a977-4e41ae2a5225": {
+			"01a296ae-bbbf-773a-a977-4e60b8a3fd64": {
 				"blocks": [
 					{
 						"content": [
@@ -473,7 +809,7 @@
 								"type": "text"
 							}
 						],
-						"id": "01a296ae-bbbf-773a-a977-4e427cd3573e",
+						"id": "01a296ae-bbbf-773a-a977-4e61f986fb61",
 						"type": "paragraph"
 					},
 					{
@@ -492,7 +828,7 @@
 								"type": "text"
 							}
 						],
-						"id": "01a296ae-bbbf-773a-a977-4e4389059264",
+						"id": "01a296ae-bbbf-773a-a977-4e625bac7276",
 						"type": "paragraph"
 					},
 					{
@@ -502,17 +838,17 @@
 								"type": "text"
 							}
 						],
-						"id": "01a296ae-bbbf-773a-a977-4e44ff7ab70d",
+						"id": "01a296ae-bbbf-773a-a977-4e635958f672",
 						"type": "paragraph"
 					},
 					{
 						"content": [
 							{
-								"text": "Die Leseansicht ist ein Schalter bei gestalteten Artikeln. Jede Leserin kann die Gestaltung jederzeit ausschalten und bekommt den Inhalt in Lesereihenfolge, ohne freie Positionen, Flächengrößen oder Formen (Rechtecke und Ellipsen). Zeichnungen bleiben in der Lesereihenfolge sichtbar, als Bild dargestellt, wenn sie einen Alternativtext haben. Sie ist ein Sicherheitsnetz, damit du mutig sein kannst.",
+								"text": "Die Leseansicht ist ein Schalter bei gestalteten Artikeln. Jede Leserin kann die Gestaltung jederzeit ausschalten und bekommt den Inhalt in Lesereihenfolge, ohne freie Positionen, Flächengrößen oder Formen (Rechtecke und Ellipsen). Zeichnungen mit Alternativtext bleiben in der Lesereihenfolge sichtbar; Zeichnungen ohne ihn gelten als Dekoration und fallen weg. Die Leseansicht ist ein Sicherheitsnetz, damit du mutig sein kannst.",
 								"type": "text"
 							}
 						],
-						"id": "01a296ae-bbbf-773a-a977-4e454f10483c",
+						"id": "01a296ae-bbbf-773a-a977-4e647abb8e5c",
 						"type": "paragraph"
 					},
 					{
@@ -531,7 +867,7 @@
 								"type": "text"
 							}
 						],
-						"id": "01a296ae-bbbf-773a-a977-4e46f802fc39",
+						"id": "01a296ae-bbbf-773a-a977-4e65809731eb",
 						"type": "paragraph"
 					},
 					{
@@ -541,20 +877,20 @@
 								"type": "text"
 							}
 						],
-						"id": "01a296ae-bbbf-773a-a977-4e47a6a1e014",
+						"id": "01a296ae-bbbf-773a-a977-4e6678ab19d2",
 						"type": "paragraph"
 					}
 				],
 				"type": "text"
 			},
-			"01a296ae-bbbf-773a-a977-4e486827fc37": {
+			"01a296ae-bbbf-773a-a977-4e679026a04c": {
 				"children": [
-					"01a296ae-bbbf-773a-a977-4e49f66160b8",
-					"01a296ae-bbbf-773a-a977-4e4acd700230"
+					"01a296ae-bbbf-773a-a977-4e68bbc18bb0",
+					"01a296ae-bbbf-773a-a977-4e69447a7ad4"
 				],
 				"type": "section"
 			},
-			"01a296ae-bbbf-773a-a977-4e49f66160b8": {
+			"01a296ae-bbbf-773a-a977-4e68bbc18bb0": {
 				"content": [
 					{
 						"text": "Wann Rhemon eingreift",
@@ -563,7 +899,7 @@
 				],
 				"type": "heading"
 			},
-			"01a296ae-bbbf-773a-a977-4e4acd700230": {
+			"01a296ae-bbbf-773a-a977-4e69447a7ad4": {
 				"blocks": [
 					{
 						"content": [
@@ -581,7 +917,7 @@
 								"type": "text"
 							}
 						],
-						"id": "01a296ae-bbbf-773a-a977-4e4b403407c2",
+						"id": "01a296ae-bbbf-773a-a977-4e6af7a4bbeb",
 						"type": "paragraph"
 					},
 					{
@@ -591,11 +927,11 @@
 								"type": "text"
 							}
 						],
-						"id": "01a296ae-bbbf-773a-a977-4e4cd5557584",
+						"id": "01a296ae-bbbf-773a-a977-4e6b77383fcf",
 						"type": "paragraph"
 					},
 					{
-						"id": "01a296ae-bbbf-773a-a977-4e4d2baff38a",
+						"id": "01a296ae-bbbf-773a-a977-4e6c6f8b7016",
 						"items": [
 							{
 								"content": [
@@ -609,11 +945,11 @@
 										]
 									},
 									{
-										"text": " Eine Komposition, die einen falschen Zusammenhang nahelegt, zum Beispiel das Foto einer unbeteiligten Person neben der Beschreibung eines Verbrechens oder ein Diagramm mit manipulierter Skala.",
+										"text": " Eine Komposition, die einen falschen Zusammenhang nahelegt, zum Beispiel das Foto einer unbeteiligten Person neben der Beschreibung eines Verbrechens oder ein Diagramm mit verzerrter Skala.",
 										"type": "text"
 									}
 								],
-								"id": "01a296ae-bbbf-773a-a977-4e4ea09df2b0"
+								"id": "01a296ae-bbbf-773a-a977-4e6d30e3930e"
 							},
 							{
 								"content": [
@@ -631,7 +967,7 @@
 										"type": "text"
 									}
 								],
-								"id": "01a296ae-bbbf-773a-a977-4e4fd0744da7"
+								"id": "01a296ae-bbbf-773a-a977-4e6eff0cee7e"
 							},
 							{
 								"content": [
@@ -649,7 +985,7 @@
 										"type": "text"
 									}
 								],
-								"id": "01a296ae-bbbf-773a-a977-4e5084f0bab4"
+								"id": "01a296ae-bbbf-773a-a977-4e6f04ddb400"
 							},
 							{
 								"content": [
@@ -667,7 +1003,7 @@
 										"type": "text"
 									}
 								],
-								"id": "01a296ae-bbbf-773a-a977-4e513d7d53f1"
+								"id": "01a296ae-bbbf-773a-a977-4e70f08f9db0"
 							},
 							{
 								"content": [
@@ -685,7 +1021,7 @@
 										"type": "text"
 									}
 								],
-								"id": "01a296ae-bbbf-773a-a977-4e5231d18d4f"
+								"id": "01a296ae-bbbf-773a-a977-4e715fc23c74"
 							}
 						],
 						"ordered": false,
@@ -707,7 +1043,7 @@
 								"type": "text"
 							}
 						],
-						"id": "01a296ae-bbbf-773a-a977-4e5386a95c01",
+						"id": "01a296ae-bbbf-773a-a977-4e72478cd9bf",
 						"type": "paragraph"
 					},
 					{
@@ -726,7 +1062,7 @@
 								"type": "text"
 							}
 						],
-						"id": "01a296ae-bbbf-773a-a977-4e5455bc6f31",
+						"id": "01a296ae-bbbf-773a-a977-4e732b475a59",
 						"type": "paragraph"
 					},
 					{
@@ -745,20 +1081,20 @@
 								"type": "text"
 							}
 						],
-						"id": "01a296ae-bbbf-773a-a977-4e55fa3379bd",
+						"id": "01a296ae-bbbf-773a-a977-4e74156d0f1b",
 						"type": "paragraph"
 					}
 				],
 				"type": "text"
 			},
-			"01a296ae-bbbf-773a-a977-4e5627084ad0": {
+			"01a296ae-bbbf-773a-a977-4e75a32f75ca": {
 				"children": [
-					"01a296ae-bbbf-773a-a977-4e5735b69f3a",
-					"01a296ae-bbbf-773a-a977-4e583b9ba1bd"
+					"01a296ae-bbbf-773a-a977-4e761d669c5c",
+					"01a296ae-bbbf-773a-a977-4e773e69b35c"
 				],
 				"type": "section"
 			},
-			"01a296ae-bbbf-773a-a977-4e5735b69f3a": {
+			"01a296ae-bbbf-773a-a977-4e761d669c5c": {
 				"content": [
 					{
 						"text": "Die Gestaltung anderer",
@@ -767,7 +1103,7 @@
 				],
 				"type": "heading"
 			},
-			"01a296ae-bbbf-773a-a977-4e583b9ba1bd": {
+			"01a296ae-bbbf-773a-a977-4e773e69b35c": {
 				"blocks": [
 					{
 						"content": [
@@ -776,7 +1112,7 @@
 								"type": "text"
 							}
 						],
-						"id": "01a296ae-bbbf-773a-a977-4e59798215b8",
+						"id": "01a296ae-bbbf-773a-a977-4e78b5738531",
 						"type": "paragraph"
 					},
 					{
@@ -791,11 +1127,11 @@
 								]
 							},
 							{
-								"text": " Respektiere eine stimmige bestehende Gestaltung. Verbessere innerhalb davon. Gestalte einen Artikel nicht von Grund auf neu, wenn du keinen Grund hast, und nenne diesen Grund in der Zusammenfassung. Die Zusammenfassung ist der Ort, um miteinander zu sprechen.",
+								"text": " Respektiere eine stimmige bestehende Gestaltung. Verbessere innerhalb davon. Gestalte einen Artikel nicht von Grund auf neu, wenn du keinen Grund hast, und nenne diesen Grund in der Zusammenfassung.",
 								"type": "text"
 							}
 						],
-						"id": "01a296ae-bbbf-773a-a977-4e5a0b33e07c",
+						"id": "01a296ae-bbbf-773a-a977-4e79458f11cc",
 						"type": "paragraph"
 					},
 					{
@@ -814,20 +1150,20 @@
 								"type": "text"
 							}
 						],
-						"id": "01a296ae-bbbf-773a-a977-4e5be6198d17",
+						"id": "01a296ae-bbbf-773a-a977-4e7aace66c20",
 						"type": "paragraph"
 					}
 				],
 				"type": "text"
 			},
-			"01a296ae-bbbf-773a-a977-4e5c114c2ea8": {
+			"01a296ae-bbbf-773a-a977-4e7b71f3e910": {
 				"children": [
-					"01a296ae-bbbf-773a-a977-4e5de9efabbc",
-					"01a296ae-bbbf-773a-a977-4e5e182f9cd7"
+					"01a296ae-bbbf-773a-a977-4e7c70822397",
+					"01a296ae-bbbf-773a-a977-4e7d3c12f9c7"
 				],
 				"type": "section"
 			},
-			"01a296ae-bbbf-773a-a977-4e5de9efabbc": {
+			"01a296ae-bbbf-773a-a977-4e7c70822397": {
 				"content": [
 					{
 						"text": "Ideen für deine Gestaltung",
@@ -836,7 +1172,7 @@
 				],
 				"type": "heading"
 			},
-			"01a296ae-bbbf-773a-a977-4e5e182f9cd7": {
+			"01a296ae-bbbf-773a-a977-4e7d3c12f9c7": {
 				"blocks": [
 					{
 						"content": [
@@ -854,11 +1190,11 @@
 								"type": "text"
 							}
 						],
-						"id": "01a296ae-bbbf-773a-a977-4e5ff009e792",
+						"id": "01a296ae-bbbf-773a-a977-4e7e44d10e8e",
 						"type": "paragraph"
 					},
 					{
-						"id": "01a296ae-bbbf-773a-a977-4e60b8a3fd64",
+						"id": "01a296ae-bbbf-773a-a977-4e7f7108564b",
 						"items": [
 							{
 								"content": [
@@ -867,7 +1203,7 @@
 										"type": "text"
 									}
 								],
-								"id": "01a296ae-bbbf-773a-a977-4e61f986fb61"
+								"id": "01a296ae-bbbf-773a-a977-4e802678e6a2"
 							},
 							{
 								"content": [
@@ -876,7 +1212,7 @@
 										"type": "text"
 									}
 								],
-								"id": "01a296ae-bbbf-773a-a977-4e625bac7276"
+								"id": "01a296ae-bbbf-773a-a977-4e81d3da9740"
 							},
 							{
 								"content": [
@@ -885,7 +1221,7 @@
 										"type": "text"
 									}
 								],
-								"id": "01a296ae-bbbf-773a-a977-4e635958f672"
+								"id": "01a296ae-bbbf-773a-a977-4e82f39afcb1"
 							},
 							{
 								"content": [
@@ -894,7 +1230,7 @@
 										"type": "text"
 									}
 								],
-								"id": "01a296ae-bbbf-773a-a977-4e647abb8e5c"
+								"id": "01a296ae-bbbf-773a-a977-4e831b0c398d"
 							},
 							{
 								"content": [
@@ -903,7 +1239,7 @@
 										"type": "text"
 									}
 								],
-								"id": "01a296ae-bbbf-773a-a977-4e65809731eb"
+								"id": "01a296ae-bbbf-773a-a977-4e8430f9ca60"
 							},
 							{
 								"content": [
@@ -912,7 +1248,7 @@
 										"type": "text"
 									}
 								],
-								"id": "01a296ae-bbbf-773a-a977-4e6678ab19d2"
+								"id": "01a296ae-bbbf-773a-a977-4e85e94bf874"
 							}
 						],
 						"ordered": false,

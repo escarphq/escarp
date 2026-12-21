@@ -9,7 +9,7 @@
 					"01a296ae-bbc7-70c8-a43d-1552de747b91",
 					"01a296ae-bbc7-70c8-a43d-1553c6cb1236",
 					"01a296ae-bbc7-70c8-a43d-155706543764",
-					"01a296ae-bbc7-70c8-a43d-159a0a61417d"
+					"01a296ae-bbc7-70c8-a43d-159c1e67251b"
 				],
 				"type": "article"
 			},
@@ -104,9 +104,9 @@
 					"01a296ae-bbc7-70c8-a43d-1571b8f509ab",
 					"01a296ae-bbc7-70c8-a43d-1577bc0a3849",
 					"01a296ae-bbc7-70c8-a43d-157c09e29fc5",
-					"01a296ae-bbc7-70c8-a43d-1584be4b7468",
-					"01a296ae-bbc7-70c8-a43d-158ff118bc0e",
-					"01a296ae-bbc7-70c8-a43d-1595131863ed"
+					"01a296ae-bbc7-70c8-a43d-15858167ac72",
+					"01a296ae-bbc7-70c8-a43d-15912db2ba79",
+					"01a296ae-bbc7-70c8-a43d-1597e35e7709"
 				],
 				"type": "section"
 			},
@@ -153,7 +153,7 @@
 							{
 								"content": [
 									{
-										"text": "Your own media under a suitable free licence.",
+										"text": "Your own media under a suitable free license.",
 										"type": "text",
 										"marks": [
 											{
@@ -180,7 +180,7 @@
 										]
 									},
 									{
-										"text": " Media that its creator has released under one of these licences.",
+										"text": " Media that its creator has released under one of these licenses.",
 										"type": "text"
 									}
 								],
@@ -220,7 +220,7 @@
 								]
 							},
 							{
-								"text": " On Rhemon, use only media that falls into one of these kinds, and only if you actually hold the rights you claim, or the creator or rights holder really granted them. This is a rule of the platform; it says nothing about what the law may allow in other cases. Choose the licence honestly. Why: rights holders must be respected, and readers and reusers must be able to rely on what the credit says.",
+								"text": " On Rhemon, use only media that falls into one of these kinds, and only if you actually hold the rights you claim, or the creator or rights holder really granted them. This is a rule of the platform; it says nothing about what the law may allow in other cases. Choose the license honestly. Why: rights holders must be respected, and readers and reusers must be able to rely on what the credit says.",
 								"type": "text"
 							}
 						],
@@ -230,7 +230,7 @@
 					{
 						"content": [
 							{
-								"text": "Every image keeps its own licence, and that licence stays visible with the image. The article's licence, CC BY-SA 4.0, never transfers to the media in it. Different images in one article can carry different licences.",
+								"text": "Every image keeps its own license, and that license stays visible with the image. The article's license, CC BY-SA 4.0, never transfers to the media in it. Different images in one article can carry different licenses.",
 								"type": "text"
 							}
 						],
@@ -272,7 +272,7 @@
 							{
 								"content": [
 									{
-										"text": "A creator is required for the CC BY licences, and a source is required for public domain.",
+										"text": "A creator is required for the CC BY licenses, and a source is required for public domain.",
 										"type": "text"
 									}
 								],
@@ -444,7 +444,7 @@
 								]
 							},
 							{
-								"text": " Ask the artist or photographer to release an image under CC BY or CC BY-SA. Keep their written permission, such as an email, in case questions about the licence come up.",
+								"text": " Ask the artist or photographer to release an image under CC BY or CC BY-SA. Keep their written permission, such as an email, in case questions about the license come up.",
 								"type": "text"
 							}
 						],
@@ -503,7 +503,7 @@
 								]
 							},
 							{
-								"text": " Give the real creator and the real source. Do not claim other people's work as your own and do not guess a licence.",
+								"text": " Give the real creator and the real source. Do not claim other people's work as your own and do not guess a license.",
 								"type": "text"
 							}
 						],
@@ -522,7 +522,7 @@
 								]
 							},
 							{
-								"text": " Check creator, source and licence before you make a file available for use. Once it is shown publicly, in an article, as an avatar or on a public profile page, these details can no longer change. Until then you can withdraw it and correct them. Image credits are generated from this data, so you cannot change them freely in the article.",
+								"text": " Check creator, source and license before you make a file available for use. Once it is shown publicly, in an article, as an avatar or on a public profile page, these details can no longer change. Until then you can withdraw it and correct them. Image credits are generated from this data, so you cannot change them freely in the article.",
 								"type": "text"
 							}
 						],
@@ -572,7 +572,7 @@
 								]
 							},
 							{
-								"text": " Choose the free licence you are happy with for your own work. CC BY-SA matches the articles; CC0 gives the most freedom. Your own media always needs one of these licences.",
+								"text": " Choose the free license you are happy with for your own work. CC BY-SA matches the articles; CC0 gives the most freedom. Your own media always needs one of these licenses.",
 								"type": "text"
 							}
 						],
@@ -591,7 +591,7 @@
 								]
 							},
 							{
-								"text": " Do not publish recognisable photos of private people without their consent, unless they appear only incidentally, for example in a crowd at a public event. People who are public in a role, such as a musician on stage, can generally be shown in that role, as long as the photo does not intrude on their legitimate interests. Why: a person's image is part of their privacy.",
+								"text": " Do not publish recognizable photos of private people without their consent, unless they appear only incidentally, for example in a crowd at a public event. People who are public in a role, such as a musician on stage, can generally be shown in that role, as long as the photo does not intrude on their legitimate interests. Why: a person's image is part of their privacy.",
 								"type": "text"
 							}
 						],
@@ -610,7 +610,7 @@
 								]
 							},
 							{
-								"text": " Think about what a photo shows beyond its subject: neighbours, children, number plates. Crop the photo in your own image editor before uploading (Rhemon has no crop tool), or choose another image if in doubt.",
+								"text": " Think about what a photo shows beyond its subject: neighbors, children, number plates. Crop the photo in your own image editor before uploading (Rhemon has no crop tool), or choose another image if in doubt.",
 								"type": "text"
 							}
 						],
@@ -620,24 +620,43 @@
 					{
 						"content": [
 							{
-								"text": "Metadata is handled for you. Rhemon never serves your original file. It serves re-encoded copies that drop EXIF data, GPS location and colour profiles.",
+								"text": "Recommended.",
+								"type": "text",
+								"marks": [
+									{
+										"type": "emphasis"
+									}
+								]
+							},
+							{
+								"text": " Say in the caption when an image is not what it seems: edited beyond cropping and brightness, reconstructed, generated by a tool, or a symbolic picture that does not show the subject itself. Presenting a manipulated image as genuine is not allowed; see the Content integrity page in Policies.",
 								"type": "text"
 							}
 						],
 						"id": "01a296ae-bbc7-70c8-a43d-15837b41e488",
 						"type": "paragraph"
+					},
+					{
+						"content": [
+							{
+								"text": "Metadata is handled for you. Rhemon never serves your original file. It serves re-encoded copies that drop EXIF data, GPS location and color profiles.",
+								"type": "text"
+							}
+						],
+						"id": "01a296ae-bbc7-70c8-a43d-1584be4b7468",
+						"type": "paragraph"
 					}
 				],
 				"type": "text"
 			},
-			"01a296ae-bbc7-70c8-a43d-1584be4b7468": {
+			"01a296ae-bbc7-70c8-a43d-15858167ac72": {
 				"children": [
-					"01a296ae-bbc7-70c8-a43d-15858167ac72",
-					"01a296ae-bbc7-70c8-a43d-1586787e2c82"
+					"01a296ae-bbc7-70c8-a43d-1586787e2c82",
+					"01a296ae-bbc7-70c8-a43d-15870b7538c7"
 				],
 				"type": "section"
 			},
-			"01a296ae-bbc7-70c8-a43d-15858167ac72": {
+			"01a296ae-bbc7-70c8-a43d-1586787e2c82": {
 				"content": [
 					{
 						"text": "Alt text and captions",
@@ -646,7 +665,7 @@
 				],
 				"type": "heading"
 			},
-			"01a296ae-bbc7-70c8-a43d-1586787e2c82": {
+			"01a296ae-bbc7-70c8-a43d-15870b7538c7": {
 				"blocks": [
 					{
 						"content": [
@@ -655,7 +674,7 @@
 								"type": "text"
 							}
 						],
-						"id": "01a296ae-bbc7-70c8-a43d-15870b7538c7",
+						"id": "01a296ae-bbc7-70c8-a43d-1588eb783e37",
 						"type": "paragraph"
 					},
 					{
@@ -674,7 +693,7 @@
 								"type": "text"
 							}
 						],
-						"id": "01a296ae-bbc7-70c8-a43d-1588eb783e37",
+						"id": "01a296ae-bbc7-70c8-a43d-158996fa4726",
 						"type": "paragraph"
 					},
 					{
@@ -684,11 +703,11 @@
 								"type": "text"
 							}
 						],
-						"id": "01a296ae-bbc7-70c8-a43d-158996fa4726",
+						"id": "01a296ae-bbc7-70c8-a43d-158aa7f45c89",
 						"type": "paragraph"
 					},
 					{
-						"id": "01a296ae-bbc7-70c8-a43d-158aa7f45c89",
+						"id": "01a296ae-bbc7-70c8-a43d-158b1da71398",
 						"items": [
 							{
 								"content": [
@@ -697,7 +716,7 @@
 										"type": "text"
 									}
 								],
-								"id": "01a296ae-bbc7-70c8-a43d-158b1da71398"
+								"id": "01a296ae-bbc7-70c8-a43d-158c9da99898"
 							},
 							{
 								"content": [
@@ -706,7 +725,7 @@
 										"type": "text"
 									}
 								],
-								"id": "01a296ae-bbc7-70c8-a43d-158c9da99898"
+								"id": "01a296ae-bbc7-70c8-a43d-158d31e9408a"
 							}
 						],
 						"ordered": false,
@@ -724,11 +743,11 @@
 								]
 							},
 							{
-								"text": " Use a caption for context that sighted readers need too: who, where, when. A caption is not a replacement for alt text.",
+								"text": " For a chart or diagram, name its type, what it compares and the main finding, for example \"Bar chart: visitors per year from 2015 to 2024; the number doubles after 2019.\" You do not need to list every value.",
 								"type": "text"
 							}
 						],
-						"id": "01a296ae-bbc7-70c8-a43d-158d31e9408a",
+						"id": "01a296ae-bbc7-70c8-a43d-158ef92c410f",
 						"type": "paragraph"
 					},
 					{
@@ -743,24 +762,43 @@
 								]
 							},
 							{
-								"text": " Do not put information only in an image. If a chart or poster carries facts, state them in the text as well.",
+								"text": " Use a caption for context that sighted readers need too: who, where, when. A caption is not a replacement for alt text.",
 								"type": "text"
 							}
 						],
-						"id": "01a296ae-bbc7-70c8-a43d-158ef92c410f",
+						"id": "01a296ae-bbc7-70c8-a43d-158ff118bc0e",
+						"type": "paragraph"
+					},
+					{
+						"content": [
+							{
+								"text": "Recommended.",
+								"type": "text",
+								"marks": [
+									{
+										"type": "emphasis"
+									}
+								]
+							},
+							{
+								"text": " Do not put information only in an image. If a chart or poster carries facts, state them in the text as well. How to make charts honest and readable is described on the Visual expression and editorial freedom page in Policies.",
+								"type": "text"
+							}
+						],
+						"id": "01a296ae-bbc7-70c8-a43d-1590e88739d6",
 						"type": "paragraph"
 					}
 				],
 				"type": "text"
 			},
-			"01a296ae-bbc7-70c8-a43d-158ff118bc0e": {
+			"01a296ae-bbc7-70c8-a43d-15912db2ba79": {
 				"children": [
-					"01a296ae-bbc7-70c8-a43d-1590e88739d6",
-					"01a296ae-bbc7-70c8-a43d-15912db2ba79"
+					"01a296ae-bbc7-70c8-a43d-1592ba9d563b",
+					"01a296ae-bbc7-70c8-a43d-1593d5898740"
 				],
 				"type": "section"
 			},
-			"01a296ae-bbc7-70c8-a43d-1590e88739d6": {
+			"01a296ae-bbc7-70c8-a43d-1592ba9d563b": {
 				"content": [
 					{
 						"text": "Historical and sensitive images",
@@ -769,7 +807,7 @@
 				],
 				"type": "heading"
 			},
-			"01a296ae-bbc7-70c8-a43d-15912db2ba79": {
+			"01a296ae-bbc7-70c8-a43d-1593d5898740": {
 				"blocks": [
 					{
 						"content": [
@@ -787,7 +825,7 @@
 								"type": "text"
 							}
 						],
-						"id": "01a296ae-bbc7-70c8-a43d-1592ba9d563b",
+						"id": "01a296ae-bbc7-70c8-a43d-1594394ba97a",
 						"type": "paragraph"
 					},
 					{
@@ -806,7 +844,7 @@
 								"type": "text"
 							}
 						],
-						"id": "01a296ae-bbc7-70c8-a43d-1593d5898740",
+						"id": "01a296ae-bbc7-70c8-a43d-1595131863ed",
 						"type": "paragraph"
 					},
 					{
@@ -816,20 +854,20 @@
 								"type": "text"
 							}
 						],
-						"id": "01a296ae-bbc7-70c8-a43d-1594394ba97a",
+						"id": "01a296ae-bbc7-70c8-a43d-159633f022a5",
 						"type": "paragraph"
 					}
 				],
 				"type": "text"
 			},
-			"01a296ae-bbc7-70c8-a43d-1595131863ed": {
+			"01a296ae-bbc7-70c8-a43d-1597e35e7709": {
 				"children": [
-					"01a296ae-bbc7-70c8-a43d-159633f022a5",
-					"01a296ae-bbc7-70c8-a43d-1597e35e7709"
+					"01a296ae-bbc7-70c8-a43d-15984c68ccee",
+					"01a296ae-bbc7-70c8-a43d-15992d689743"
 				],
 				"type": "section"
 			},
-			"01a296ae-bbc7-70c8-a43d-159633f022a5": {
+			"01a296ae-bbc7-70c8-a43d-15984c68ccee": {
 				"content": [
 					{
 						"text": "Formats and removal",
@@ -838,7 +876,7 @@
 				],
 				"type": "heading"
 			},
-			"01a296ae-bbc7-70c8-a43d-1597e35e7709": {
+			"01a296ae-bbc7-70c8-a43d-15992d689743": {
 				"blocks": [
 					{
 						"content": [
@@ -847,34 +885,34 @@
 								"type": "text"
 							}
 						],
-						"id": "01a296ae-bbc7-70c8-a43d-15984c68ccee",
+						"id": "01a296ae-bbc7-70c8-a43d-159a0a61417d",
 						"type": "paragraph"
 					},
 					{
 						"content": [
 							{
-								"text": "Authorised staff can remove media for copyright, illegal content, privacy or other reasons. The action is logged and leaves an \"Image removed\" placeholder in the article. Removing an image does not remove the article.",
+								"text": "If an image is removed, the placeholder \"Image removed\" takes its place and the article stays. Who may remove images, and for which reasons, is described on the Moderation page in Policies.",
 								"type": "text"
 							}
 						],
-						"id": "01a296ae-bbc7-70c8-a43d-15992d689743",
+						"id": "01a296ae-bbc7-70c8-a43d-159bb8e45b6c",
 						"type": "paragraph"
 					}
 				],
 				"type": "text"
 			},
-			"01a296ae-bbc7-70c8-a43d-159a0a61417d": {
+			"01a296ae-bbc7-70c8-a43d-159c1e67251b": {
 				"children": [
-					"01a296ae-bbc7-70c8-a43d-159bb8e45b6c",
-					"01a296ae-bbc7-70c8-a43d-159c1e67251b",
-					"01a296ae-bbc7-70c8-a43d-15a389c5463d",
+					"01a296ae-bbc7-70c8-a43d-159d146200c9",
+					"01a296ae-bbc7-70c8-a43d-159e473ef774",
 					"01a296ae-bbc7-70c8-a43d-15a9c45adb51",
-					"01a296ae-bbc7-70c8-a43d-15adfb8110e9",
-					"01a296ae-bbc7-70c8-a43d-15b2741e967b"
+					"01a296ae-bbc7-70c8-a43d-15af40276134",
+					"01a296ae-bbc7-70c8-a43d-15b44db4cd7a",
+					"01a296ae-bbc7-70c8-a43d-15b91a1edfb5"
 				],
 				"type": "section"
 			},
-			"01a296ae-bbc7-70c8-a43d-159bb8e45b6c": {
+			"01a296ae-bbc7-70c8-a43d-159d146200c9": {
 				"content": [
 					{
 						"text": "Translation",
@@ -883,14 +921,14 @@
 				],
 				"type": "heading"
 			},
-			"01a296ae-bbc7-70c8-a43d-159c1e67251b": {
+			"01a296ae-bbc7-70c8-a43d-159e473ef774": {
 				"children": [
-					"01a296ae-bbc7-70c8-a43d-159d146200c9",
-					"01a296ae-bbc7-70c8-a43d-159e473ef774"
+					"01a296ae-bbc7-70c8-a43d-159ff07659d3",
+					"01a296ae-bbc7-70c8-a43d-15a087384899"
 				],
 				"type": "section"
 			},
-			"01a296ae-bbc7-70c8-a43d-159d146200c9": {
+			"01a296ae-bbc7-70c8-a43d-159ff07659d3": {
 				"content": [
 					{
 						"text": "Writing a good translation",
@@ -899,7 +937,7 @@
 				],
 				"type": "heading"
 			},
-			"01a296ae-bbc7-70c8-a43d-159e473ef774": {
+			"01a296ae-bbc7-70c8-a43d-15a087384899": {
 				"blocks": [
 					{
 						"content": [
@@ -914,44 +952,6 @@
 							},
 							{
 								"text": " Translate meaning, not words. A natural sentence in the target language is better than a literal copy of the original.",
-								"type": "text"
-							}
-						],
-						"id": "01a296ae-bbc7-70c8-a43d-159ff07659d3",
-						"type": "paragraph"
-					},
-					{
-						"content": [
-							{
-								"text": "Recommended.",
-								"type": "text",
-								"marks": [
-									{
-										"type": "emphasis"
-									}
-								]
-							},
-							{
-								"text": " Adapt for your readers: units, dates, explanations of local context. Keep the facts.",
-								"type": "text"
-							}
-						],
-						"id": "01a296ae-bbc7-70c8-a43d-15a087384899",
-						"type": "paragraph"
-					},
-					{
-						"content": [
-							{
-								"text": "Recommended.",
-								"type": "text",
-								"marks": [
-									{
-										"type": "emphasis"
-									}
-								]
-							},
-							{
-								"text": " Your first translated version should say what the source says. Note deliberate additions or omissions in its edit summary. After that, the translation is an article of its own and grows like any other.",
 								"type": "text"
 							}
 						],
@@ -970,38 +970,83 @@
 								]
 							},
 							{
-								"text": " Translate the sources too, where you can: keep the original source and add a translated title if it helps.",
+								"text": " Adapt for your readers: units, dates, explanations of local context. Keep the facts.",
 								"type": "text"
 							}
 						],
 						"id": "01a296ae-bbc7-70c8-a43d-15a2027ad3d6",
 						"type": "paragraph"
-					}
-				],
-				"type": "text"
-			},
-			"01a296ae-bbc7-70c8-a43d-15a389c5463d": {
-				"children": [
-					"01a296ae-bbc7-70c8-a43d-15a402130ec6",
-					"01a296ae-bbc7-70c8-a43d-15a559095aee"
-				],
-				"type": "section"
-			},
-			"01a296ae-bbc7-70c8-a43d-15a402130ec6": {
-				"content": [
-					{
-						"text": "Languages and variants",
-						"type": "text"
-					}
-				],
-				"type": "heading"
-			},
-			"01a296ae-bbc7-70c8-a43d-15a559095aee": {
-				"blocks": [
+					},
 					{
 						"content": [
 							{
-								"text": "Every article has a content language. Regional variants, such as pt-BR, es-419 or zh-Hans, are each their own content language. Write in the variant you know best.",
+								"text": "Recommended.",
+								"type": "text",
+								"marks": [
+									{
+										"type": "emphasis"
+									}
+								]
+							},
+							{
+								"text": " Do not make a statement stronger or weaker than it is in the source. \"May\" stays \"may\", an attributed opinion stays attributed, and a neutral word does not become a judging one.",
+								"type": "text"
+							}
+						],
+						"id": "01a296ae-bbc7-70c8-a43d-15a389c5463d",
+						"type": "paragraph"
+					},
+					{
+						"content": [
+							{
+								"text": "Recommended.",
+								"type": "text",
+								"marks": [
+									{
+										"type": "emphasis"
+									}
+								]
+							},
+							{
+								"text": " Look up names, titles and technical terms instead of inventing a translation. Use the form that is established in the target language, and add the original term if readers may need it.",
+								"type": "text"
+							}
+						],
+						"id": "01a296ae-bbc7-70c8-a43d-15a402130ec6",
+						"type": "paragraph"
+					},
+					{
+						"content": [
+							{
+								"text": "Recommended.",
+								"type": "text",
+								"marks": [
+									{
+										"type": "emphasis"
+									}
+								]
+							},
+							{
+								"text": " Quote carefully. Use a published translation of a quotation if there is one and name it. Otherwise translate it yourself and say so.",
+								"type": "text"
+							}
+						],
+						"id": "01a296ae-bbc7-70c8-a43d-15a559095aee",
+						"type": "paragraph"
+					},
+					{
+						"content": [
+							{
+								"text": "Recommended.",
+								"type": "text",
+								"marks": [
+									{
+										"type": "emphasis"
+									}
+								]
+							},
+							{
+								"text": " If you find a mistake while translating, do not carry it over. Correct it in the source article too, or mention it in the edit summary.",
 								"type": "text"
 							}
 						],
@@ -1011,7 +1056,16 @@
 					{
 						"content": [
 							{
-								"text": "The interface language, currently English or German, is separate from content languages. Articles can be written in many languages.",
+								"text": "Recommended.",
+								"type": "text",
+								"marks": [
+									{
+										"type": "emphasis"
+									}
+								]
+							},
+							{
+								"text": " Your first translated version should say what the source says. Note deliberate additions or omissions in its edit summary. After that, the translation is an article of its own and grows like any other.",
 								"type": "text"
 							}
 						],
@@ -1021,7 +1075,16 @@
 					{
 						"content": [
 							{
-								"text": "Each language version is an independent article that can grow on its own. A translation does not have to stay identical to its source, and it may cover local aspects the source lacks.",
+								"text": "Recommended.",
+								"type": "text",
+								"marks": [
+									{
+										"type": "emphasis"
+									}
+								]
+							},
+							{
+								"text": " Translate the sources too, where you can: keep the original source and add a translated title if it helps. A source in another language is fine; do not cite a translated source you have not seen.",
 								"type": "text"
 							}
 						],
@@ -1041,13 +1104,64 @@
 			"01a296ae-bbc7-70c8-a43d-15aad36c9b36": {
 				"content": [
 					{
-						"text": "Origin and attribution",
+						"text": "Languages and variants",
 						"type": "text"
 					}
 				],
 				"type": "heading"
 			},
 			"01a296ae-bbc7-70c8-a43d-15ab0732f27f": {
+				"blocks": [
+					{
+						"content": [
+							{
+								"text": "Every article has a content language. Regional variants, such as pt-BR, es-419 or zh-Hans, are each their own content language. Write in the variant you know best.",
+								"type": "text"
+							}
+						],
+						"id": "01a296ae-bbc7-70c8-a43d-15acc86ea286",
+						"type": "paragraph"
+					},
+					{
+						"content": [
+							{
+								"text": "The interface language, currently English or German, is separate from content languages. Articles can be written in many languages.",
+								"type": "text"
+							}
+						],
+						"id": "01a296ae-bbc7-70c8-a43d-15adfb8110e9",
+						"type": "paragraph"
+					},
+					{
+						"content": [
+							{
+								"text": "Each language version is an independent article that can grow on its own. A translation does not have to stay identical to its source, and it may cover local aspects the source lacks.",
+								"type": "text"
+							}
+						],
+						"id": "01a296ae-bbc7-70c8-a43d-15ae0164c46f",
+						"type": "paragraph"
+					}
+				],
+				"type": "text"
+			},
+			"01a296ae-bbc7-70c8-a43d-15af40276134": {
+				"children": [
+					"01a296ae-bbc7-70c8-a43d-15b0d09200a9",
+					"01a296ae-bbc7-70c8-a43d-15b1a54e1922"
+				],
+				"type": "section"
+			},
+			"01a296ae-bbc7-70c8-a43d-15b0d09200a9": {
+				"content": [
+					{
+						"text": "Origin and attribution",
+						"type": "text"
+					}
+				],
+				"type": "heading"
+			},
+			"01a296ae-bbc7-70c8-a43d-15b1a54e1922": {
 				"blocks": [
 					{
 						"content": [
@@ -1065,20 +1179,30 @@
 								"type": "text"
 							}
 						],
-						"id": "01a296ae-bbc7-70c8-a43d-15acc86ea286",
+						"id": "01a296ae-bbc7-70c8-a43d-15b2741e967b",
+						"type": "paragraph"
+					},
+					{
+						"content": [
+							{
+								"text": "If an article was created with Rhemon's own translation function, Rhemon records the source version and shows it with a link to its contributors. The function belongs to Rhemon Studio, like editing articles and restoring versions in the browser. Studio is switched off by default.",
+								"type": "text"
+							}
+						],
+						"id": "01a296ae-bbc7-70c8-a43d-15b39da5f5e6",
 						"type": "paragraph"
 					}
 				],
 				"type": "text"
 			},
-			"01a296ae-bbc7-70c8-a43d-15adfb8110e9": {
+			"01a296ae-bbc7-70c8-a43d-15b44db4cd7a": {
 				"children": [
-					"01a296ae-bbc7-70c8-a43d-15ae0164c46f",
-					"01a296ae-bbc7-70c8-a43d-15af40276134"
+					"01a296ae-bbc7-70c8-a43d-15b5348d66d2",
+					"01a296ae-bbc7-70c8-a43d-15b63ed10512"
 				],
 				"type": "section"
 			},
-			"01a296ae-bbc7-70c8-a43d-15ae0164c46f": {
+			"01a296ae-bbc7-70c8-a43d-15b5348d66d2": {
 				"content": [
 					{
 						"text": "Machine translation",
@@ -1087,7 +1211,7 @@
 				],
 				"type": "heading"
 			},
-			"01a296ae-bbc7-70c8-a43d-15af40276134": {
+			"01a296ae-bbc7-70c8-a43d-15b63ed10512": {
 				"blocks": [
 					{
 						"content": [
@@ -1096,7 +1220,7 @@
 								"type": "text"
 							}
 						],
-						"id": "01a296ae-bbc7-70c8-a43d-15b0d09200a9",
+						"id": "01a296ae-bbc7-70c8-a43d-15b7ce0d93b3",
 						"type": "paragraph"
 					},
 					{
@@ -1115,20 +1239,20 @@
 								"type": "text"
 							}
 						],
-						"id": "01a296ae-bbc7-70c8-a43d-15b1a54e1922",
+						"id": "01a296ae-bbc7-70c8-a43d-15b8edcc774a",
 						"type": "paragraph"
 					}
 				],
 				"type": "text"
 			},
-			"01a296ae-bbc7-70c8-a43d-15b2741e967b": {
+			"01a296ae-bbc7-70c8-a43d-15b91a1edfb5": {
 				"children": [
-					"01a296ae-bbc7-70c8-a43d-15b39da5f5e6",
-					"01a296ae-bbc7-70c8-a43d-15b44db4cd7a"
+					"01a296ae-bbc7-70c8-a43d-15bad7e0fcbb",
+					"01a296ae-bbc7-70c8-a43d-15bb1f43ae82"
 				],
 				"type": "section"
 			},
-			"01a296ae-bbc7-70c8-a43d-15b39da5f5e6": {
+			"01a296ae-bbc7-70c8-a43d-15bad7e0fcbb": {
 				"content": [
 					{
 						"text": "Linking language versions",
@@ -1137,16 +1261,16 @@
 				],
 				"type": "heading"
 			},
-			"01a296ae-bbc7-70c8-a43d-15b44db4cd7a": {
+			"01a296ae-bbc7-70c8-a43d-15bb1f43ae82": {
 				"blocks": [
 					{
 						"content": [
 							{
-								"text": "Translations are written as normal articles; see \"Origin and attribution\" for how to credit the source. You can link language versions to each other.",
+								"text": "Language versions can be linked to each other, so that readers can switch between them. Linking changes nothing in the articles themselves and appears in their public history. How to credit the source is explained under \"Origin and attribution\".",
 								"type": "text"
 							}
 						],
-						"id": "01a296ae-bbc7-70c8-a43d-15b5348d66d2",
+						"id": "01a296ae-bbc7-70c8-a43d-15bcab046dc3",
 						"type": "paragraph"
 					}
 				],

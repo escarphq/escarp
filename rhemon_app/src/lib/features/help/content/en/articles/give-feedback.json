@@ -1,0 +1,474 @@
+{
+	"slug": "give-feedback",
+	"category": "troubleshooting",
+	"related": ["report-content", "private-alpha"],
+	"updated_at": "2026-12-21T00:00:00Z",
+	"document": {
+		"nodes": {
+			"01a299d3-8e0e-7576-9f57-24b16e942220": {
+				"children": [
+					"01a299d3-8e0e-7576-9f57-24b29ffdec26",
+					"01a299d3-8e0e-7576-9f57-24b352a1a8b6",
+					"01a299d3-8e0e-7576-9f57-24b68a258d71",
+					"01a299d3-8e0e-7576-9f57-24c17a717ba2",
+					"01a299d3-8e0e-7576-9f57-24cebc6a3519",
+					"01a299d3-8e0e-7576-9f57-24d2ce5abbe2"
+				],
+				"type": "article"
+			},
+			"01a299d3-8e0e-7576-9f57-24b29ffdec26": {
+				"content": [
+					{
+						"text": "Give feedback",
+						"type": "text"
+					}
+				],
+				"type": "heading"
+			},
+			"01a299d3-8e0e-7576-9f57-24b352a1a8b6": {
+				"blocks": [
+					{
+						"content": [
+							{
+								"text": "Where to report errors, ideas, security problems and unlawful content, and how to write a report that can be acted on.",
+								"type": "text"
+							}
+						],
+						"id": "01a299d3-8e0e-7576-9f57-24b434fd27ea",
+						"type": "paragraph"
+					},
+					{
+						"content": [
+							{
+								"text": "Rhemon is developed in the open, and feedback is how it improves. Different kinds of feedback belong in different places, because they are handled by different people. Choose the one that fits.",
+								"type": "text"
+							}
+						],
+						"id": "01a299d3-8e0e-7576-9f57-24b5c6d20e92",
+						"type": "paragraph"
+					}
+				],
+				"type": "text"
+			},
+			"01a299d3-8e0e-7576-9f57-24b68a258d71": {
+				"children": [
+					"01a299d3-8e0e-7576-9f57-24b783b47a74",
+					"01a299d3-8e0e-7576-9f57-24b8d7baaccf"
+				],
+				"type": "section"
+			},
+			"01a299d3-8e0e-7576-9f57-24b783b47a74": {
+				"content": [
+					{
+						"text": "Where feedback belongs",
+						"type": "text"
+					}
+				],
+				"type": "heading"
+			},
+			"01a299d3-8e0e-7576-9f57-24b8d7baaccf": {
+				"blocks": [
+					{
+						"content": [
+							{
+								"text": "The software project uses GitHub. The operator of an installation is responsible for the accounts and content on that installation, so reports about content go to the operator, not to the software project.",
+								"type": "text"
+							}
+						],
+						"id": "01a299d3-8e0e-7576-9f57-24b992a2af6f",
+						"type": "paragraph"
+					},
+					{
+						"id": "01a299d3-8e0e-7576-9f57-24baf61c9c2e",
+						"items": [
+							{
+								"content": [
+									{
+										"text": "Errors in the software:",
+										"type": "text",
+										"marks": [
+											{
+												"type": "emphasis"
+											}
+										]
+									},
+									{
+										"text": " open an issue in the ",
+										"type": "text"
+									},
+									{
+										"marks": [
+											{
+												"href": "https://github.com/rhemonproject/rhemon/issues",
+												"type": "link"
+											}
+										],
+										"text": "issue tracker",
+										"type": "text"
+									},
+									{
+										"text": ".",
+										"type": "text"
+									}
+								],
+								"id": "01a299d3-8e0e-7576-9f57-24bb0e449b93"
+							},
+							{
+								"content": [
+									{
+										"text": "Ideas and questions:",
+										"type": "text",
+										"marks": [
+											{
+												"type": "emphasis"
+											}
+										]
+									},
+									{
+										"text": " start a thread in the ",
+										"type": "text"
+									},
+									{
+										"marks": [
+											{
+												"href": "https://github.com/rhemonproject/rhemon/discussions",
+												"type": "link"
+											}
+										],
+										"text": "discussions",
+										"type": "text"
+									},
+									{
+										"text": ".",
+										"type": "text"
+									}
+								],
+								"id": "01a299d3-8e0e-7576-9f57-24bc1c527788"
+							},
+							{
+								"content": [
+									{
+										"text": "Security vulnerabilities:",
+										"type": "text",
+										"marks": [
+											{
+												"type": "emphasis"
+											}
+										]
+									},
+									{
+										"text": " report them privately through the ",
+										"type": "text"
+									},
+									{
+										"marks": [
+											{
+												"href": "https://github.com/rhemonproject/rhemon/security/advisories/new",
+												"type": "link"
+											}
+										],
+										"text": "security advisory form",
+										"type": "text"
+									},
+									{
+										"text": ". Do not describe a vulnerability in a public issue or discussion, because others could abuse it before it is fixed.",
+										"type": "text"
+									}
+								],
+								"id": "01a299d3-8e0e-7576-9f57-24bd0efdd06b"
+							},
+							{
+								"content": [
+									{
+										"text": "Unlawful content:",
+										"type": "text",
+										"marks": [
+											{
+												"type": "emphasis"
+											}
+										]
+									},
+									{
+										"text": " use the Report content page, linked at the bottom of every page. The Report unlawful content page explains what happens next.",
+										"type": "text"
+									}
+								],
+								"id": "01a299d3-8e0e-7576-9f57-24be65adf9e8"
+							},
+							{
+								"content": [
+									{
+										"text": "Mistakes in an article:",
+										"type": "text",
+										"marks": [
+											{
+												"type": "emphasis"
+											}
+										]
+									},
+									{
+										"text": " where Rhemon Studio is switched on, you can correct the article or restore an earlier version yourself. It is switched off by default, so otherwise describe the mistake to the operator of the installation.",
+										"type": "text"
+									}
+								],
+								"id": "01a299d3-8e0e-7576-9f57-24bf502c976d"
+							}
+						],
+						"ordered": false,
+						"type": "list"
+					},
+					{
+						"content": [
+							{
+								"text": "If you do not have a GitHub account, send your feedback to the operator of the installation. The operator can pass it on.",
+								"type": "text"
+							}
+						],
+						"id": "01a299d3-8e0e-7576-9f57-24c068f66a71",
+						"type": "paragraph"
+					}
+				],
+				"type": "text"
+			},
+			"01a299d3-8e0e-7576-9f57-24c17a717ba2": {
+				"children": [
+					"01a299d3-8e0e-7576-9f57-24c28c2ec71d",
+					"01a299d3-8e0e-7576-9f57-24c3ce706337"
+				],
+				"type": "section"
+			},
+			"01a299d3-8e0e-7576-9f57-24c28c2ec71d": {
+				"content": [
+					{
+						"text": "Write a useful error report",
+						"type": "text"
+					}
+				],
+				"type": "heading"
+			},
+			"01a299d3-8e0e-7576-9f57-24c3ce706337": {
+				"blocks": [
+					{
+						"content": [
+							{
+								"text": "A good report lets someone else see the same problem. Include:",
+								"type": "text"
+							}
+						],
+						"id": "01a299d3-8e0e-7576-9f57-24c42d44821e",
+						"type": "paragraph"
+					},
+					{
+						"id": "01a299d3-8e0e-7576-9f57-24c5cff643e3",
+						"items": [
+							{
+								"content": [
+									{
+										"text": "What happened.",
+										"type": "text",
+										"marks": [
+											{
+												"type": "emphasis"
+											}
+										]
+									},
+									{
+										"text": " Describe what you saw, in a few sentences.",
+										"type": "text"
+									}
+								],
+								"id": "01a299d3-8e0e-7576-9f57-24c680cfe0dc"
+							},
+							{
+								"content": [
+									{
+										"text": "What you expected.",
+										"type": "text",
+										"marks": [
+											{
+												"type": "emphasis"
+											}
+										]
+									},
+									{
+										"text": " Say what should have happened instead.",
+										"type": "text"
+									}
+								],
+								"id": "01a299d3-8e0e-7576-9f57-24c7ef7bdac4"
+							},
+							{
+								"content": [
+									{
+										"text": "Steps.",
+										"type": "text",
+										"marks": [
+											{
+												"type": "emphasis"
+											}
+										]
+									},
+									{
+										"text": " List what you did, in order, starting from a page anyone can open.",
+										"type": "text"
+									}
+								],
+								"id": "01a299d3-8e0e-7576-9f57-24c8cfb396ee"
+							},
+							{
+								"content": [
+									{
+										"text": "Address of the page.",
+										"type": "text",
+										"marks": [
+											{
+												"type": "emphasis"
+											}
+										]
+									},
+									{
+										"text": " Copy it from the address bar of your browser.",
+										"type": "text"
+									}
+								],
+								"id": "01a299d3-8e0e-7576-9f57-24c98b484140"
+							},
+							{
+								"content": [
+									{
+										"text": "Browser and device.",
+										"type": "text",
+										"marks": [
+											{
+												"type": "emphasis"
+											}
+										]
+									},
+									{
+										"text": " Name the browser, its version if you know it, the operating system and whether it was a phone, tablet or computer.",
+										"type": "text"
+									}
+								],
+								"id": "01a299d3-8e0e-7576-9f57-24cac6a8e733"
+							},
+							{
+								"content": [
+									{
+										"text": "Time.",
+										"type": "text",
+										"marks": [
+											{
+												"type": "emphasis"
+											}
+										]
+									},
+									{
+										"text": " Give the date and approximate time, with your time zone, so that the operator can find the event in the logs.",
+										"type": "text"
+									}
+								],
+								"id": "01a299d3-8e0e-7576-9f57-24cbfb328c95"
+							},
+							{
+								"content": [
+									{
+										"text": "Screenshot.",
+										"type": "text",
+										"marks": [
+											{
+												"type": "emphasis"
+											}
+										]
+									},
+									{
+										"text": " Add one if it helps.",
+										"type": "text"
+									}
+								],
+								"id": "01a299d3-8e0e-7576-9f57-24ccfc25241b"
+							}
+						],
+						"ordered": true,
+						"type": "list"
+					},
+					{
+						"content": [
+							{
+								"text": "Check the screenshot before you send it. Remove or cover personal data, such as your email address, names of other people and anything in other browser tabs.",
+								"type": "text"
+							}
+						],
+						"id": "01a299d3-8e0e-7576-9f57-24cda6392c3d",
+						"type": "paragraph"
+					}
+				],
+				"type": "text"
+			},
+			"01a299d3-8e0e-7576-9f57-24cebc6a3519": {
+				"children": [
+					"01a299d3-8e0e-7576-9f57-24cfb3e5a84f",
+					"01a299d3-8e0e-7576-9f57-24d026e9bfbc"
+				],
+				"type": "section"
+			},
+			"01a299d3-8e0e-7576-9f57-24cfb3e5a84f": {
+				"content": [
+					{
+						"text": "What not to include",
+						"type": "text"
+					}
+				],
+				"type": "heading"
+			},
+			"01a299d3-8e0e-7576-9f57-24d026e9bfbc": {
+				"blocks": [
+					{
+						"content": [
+							{
+								"text": "Never include your password, a session link or a confirmation link in a report. Do not include private data of other people. Reports on GitHub are public.",
+								"type": "text"
+							}
+						],
+						"id": "01a299d3-8e0e-7576-9f57-24d169d7a884",
+						"type": "paragraph"
+					}
+				],
+				"type": "text"
+			},
+			"01a299d3-8e0e-7576-9f57-24d2ce5abbe2": {
+				"children": [
+					"01a299d3-8e0e-7576-9f57-24d321c8b6d9",
+					"01a299d3-8e0e-7576-9f57-24d4f30f3099"
+				],
+				"type": "section"
+			},
+			"01a299d3-8e0e-7576-9f57-24d321c8b6d9": {
+				"content": [
+					{
+						"text": "What happens next",
+						"type": "text"
+					}
+				],
+				"type": "heading"
+			},
+			"01a299d3-8e0e-7576-9f57-24d4f30f3099": {
+				"blocks": [
+					{
+						"content": [
+							{
+								"text": "Someone reads your report and may ask a question. Not every idea can be followed, and not every report leads to a change. Rhemon makes no promise about response times.",
+								"type": "text"
+							}
+						],
+						"id": "01a299d3-8e0e-7576-9f57-24d5afd9e588",
+						"type": "paragraph"
+					}
+				],
+				"type": "text"
+			}
+		},
+		"root": "01a299d3-8e0e-7576-9f57-24b16e942220",
+		"schema": 1,
+		"sources": {}
+	}
+}

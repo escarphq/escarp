@@ -1,23 +1,30 @@
 {
 	"slug": "what-is-rhemon",
 	"category": "getting-started",
-	"related": ["create-an-account", "read-and-navigate-articles"],
+	"related": [
+		"our-mission",
+		"development-status",
+		"getting-started",
+		"create-an-account",
+		"read-and-navigate-articles"
+	],
 	"updated_at": "2026-12-21T00:00:00Z",
 	"document": {
-		"schema": 1,
-		"root": "01a28e00-0001-762a-80ec-9383d9661a51",
 		"nodes": {
-			"01a28e00-0001-762a-80ec-9383d9661a51": {
+			"01a299d3-8dd3-7460-8a85-bc938eb0cf0d": {
 				"children": [
-					"01a28e00-0002-7448-91d9-c96408bae0b6",
-					"01a28e00-0004-777b-bf1c-2686b0100019",
-					"01a28e00-0005-7414-b9d8-7c0b6366f6f5",
-					"01a28e00-0009-7f78-b810-67974cdf5a2a",
-					"01a28e00-000e-7f11-99ec-b8a6bbdede0b"
+					"01a299d3-8dd3-7460-8a85-bc94362449b9",
+					"01a299d3-8dd3-7460-8a85-bc9592bd6bca",
+					"01a299d3-8dd3-7460-8a85-bc9789ef9b85",
+					"01a299d3-8dd3-7460-8a85-bc9d5409ba6e",
+					"01a299d3-8dd3-7460-8a85-bca1cb5b2c77",
+					"01a299d3-8dd4-7484-b9e9-62837cc63a09",
+					"01a299d3-8dd4-7484-b9e9-6288a72a73ce",
+					"01a299d3-8dd4-7484-b9e9-62913b52ef65"
 				],
 				"type": "article"
 			},
-			"01a28e00-0002-7448-91d9-c96408bae0b6": {
+			"01a299d3-8dd3-7460-8a85-bc94362449b9": {
 				"content": [
 					{
 						"text": "Was Rhemon ist",
@@ -26,7 +33,7 @@
 				],
 				"type": "heading"
 			},
-			"01a28e00-0004-777b-bf1c-2686b0100019": {
+			"01a299d3-8dd3-7460-8a85-bc9592bd6bca": {
 				"blocks": [
 					{
 						"content": [
@@ -35,20 +42,71 @@
 								"type": "text"
 							}
 						],
-						"id": "01a28e00-0003-749a-ba67-a8897257d17d",
+						"id": "01a299d3-8dd3-7460-8a85-bc9646efd56c",
 						"type": "paragraph"
 					}
 				],
 				"type": "text"
 			},
-			"01a28e00-0005-7414-b9d8-7c0b6366f6f5": {
+			"01a299d3-8dd3-7460-8a85-bc9789ef9b85": {
 				"children": [
-					"01a28e00-0006-7e3b-9a75-3338c37832bf",
-					"01a28e00-0008-7490-9319-f8b92cfec6d7"
+					"01a299d3-8dd3-7460-8a85-bc98bb1c5a7f",
+					"01a299d3-8dd3-7460-8a85-bc99c6c2c89a"
 				],
 				"type": "section"
 			},
-			"01a28e00-0006-7e3b-9a75-3338c37832bf": {
+			"01a299d3-8dd3-7460-8a85-bc98bb1c5a7f": {
+				"content": [
+					{
+						"text": "Wie Rhemon funktioniert",
+						"type": "text"
+					}
+				],
+				"type": "heading"
+			},
+			"01a299d3-8dd3-7460-8a85-bc99c6c2c89a": {
+				"blocks": [
+					{
+						"content": [
+							{
+								"text": "Rhemon ist eine Sammlung von Artikeln, die alle lesen können. Ein Artikel beschreibt ein Thema und zeigt, worauf seine Aussagen beruhen. Neben sachlichen Artikeln haben auch Essays, kuratorische Texte, Interpretationen und Fiktion ihren Platz. Ein Text, der kein sachlicher Artikel ist, sagt das auch.",
+								"type": "text"
+							}
+						],
+						"id": "01a299d3-8dd3-7460-8a85-bc9a37d5d734",
+						"type": "paragraph"
+					},
+					{
+						"content": [
+							{
+								"text": "Ein Artikel gehört niemandem allein. Änderungen werden sofort veröffentlicht, ohne vorherige Freigabe. Jede veröffentlichte Version bleibt mit Datum, Namen und Zusammenfassung in der öffentlichen Versionsgeschichte, sodass du sehen kannst, wie sich ein Artikel verändert hat. Muss ein Inhalt entfernt werden, etwa weil er rechtswidrig ist, steht an seiner Stelle ein Hinweis.",
+								"type": "text"
+							}
+						],
+						"id": "01a299d3-8dd3-7460-8a85-bc9b02b8d175",
+						"type": "paragraph"
+					},
+					{
+						"content": [
+							{
+								"text": "Artikel können eigens gestaltet sein. Die Gestaltung ersetzt nie den Inhalt: Text, Lesereihenfolge und Quellen bleiben zugänglich, und du kannst jederzeit zu einer schlichten Leseansicht wechseln.",
+								"type": "text"
+							}
+						],
+						"id": "01a299d3-8dd3-7460-8a85-bc9c6f1b5f38",
+						"type": "paragraph"
+					}
+				],
+				"type": "text"
+			},
+			"01a299d3-8dd3-7460-8a85-bc9d5409ba6e": {
+				"children": [
+					"01a299d3-8dd3-7460-8a85-bc9e710c3897",
+					"01a299d3-8dd3-7460-8a85-bc9fad6cef92"
+				],
+				"type": "section"
+			},
+			"01a299d3-8dd3-7460-8a85-bc9e710c3897": {
 				"content": [
 					{
 						"text": "Was hierher gehört",
@@ -57,128 +115,223 @@
 				],
 				"type": "heading"
 			},
-			"01a28e00-0008-7490-9319-f8b92cfec6d7": {
+			"01a299d3-8dd3-7460-8a85-bc9fad6cef92": {
 				"blocks": [
 					{
 						"content": [
 							{
-								"text": "Rhemon fragt nicht, ob ein Thema relevant genug ist, sondern nur, ob es sich zutreffend beschreiben und dort, wo es darauf ankommt, überprüfen lässt. Es spielt keine Rolle, ob ein Thema beliebt, kommerziell erfolgreich oder weithin bekannt ist.",
+								"text": "Rhemon fragt nicht, ob ein Thema relevant genug ist, sondern nur, ob es sich zutreffend beschreiben und dort, wo es darauf ankommt, überprüfen lässt. Es spielt keine Rolle, ob ein Thema beliebt, kommerziell erfolgreich oder weithin bekannt ist. Die Seite Was auf Rhemon gehört unter Richtlinien erklärt, wo die Grenzen liegen.",
 								"type": "text"
 							}
 						],
-						"id": "01a28e00-0007-7d10-a234-208c0455af58",
+						"id": "01a299d3-8dd3-7460-8a85-bca08b975864",
 						"type": "paragraph"
 					}
 				],
 				"type": "text"
 			},
-			"01a28e00-0009-7f78-b810-67974cdf5a2a": {
+			"01a299d3-8dd3-7460-8a85-bca1cb5b2c77": {
 				"children": [
-					"01a28e00-000a-7430-9dab-cf5dc433f68c",
-					"01a28e00-000d-70a0-9989-912499c66096"
+					"01a299d3-8dd3-7460-8a85-bca26bbca6c7",
+					"01a299d3-8dd3-7460-8a85-bca30d743f8c"
 				],
 				"type": "section"
 			},
-			"01a28e00-000a-7430-9dab-cf5dc433f68c": {
+			"01a299d3-8dd3-7460-8a85-bca26bbca6c7": {
 				"content": [
 					{
-						"text": "Lesen und mitmachen",
+						"text": "Was Rhemon von anderen Enzyklopädien unterscheidet",
 						"type": "text"
 					}
 				],
 				"type": "heading"
 			},
-			"01a28e00-000d-70a0-9989-912499c66096": {
+			"01a299d3-8dd3-7460-8a85-bca30d743f8c": {
 				"blocks": [
 					{
 						"content": [
 							{
-								"text": "Zum Lesen brauchst du kein Konto, und es gibt keine Werbung.",
+								"text": "Viele Enzyklopädien nehmen nur Themen auf, die bereits eine gewisse Aufmerksamkeit erhalten haben. Dafür gibt es gute Gründe: Aussagen lassen sich leichter überprüfen, und die Zahl der Artikel bleibt überschaubar. Rhemon entscheidet sich anders. Eine Dorfkapelle, eine Band aus der Nachbarschaft oder ein kleines Softwareprojekt kann einen eigenen Artikel haben, solange sich das Thema dokumentieren lässt.",
 								"type": "text"
 							}
 						],
-						"id": "01a28e00-000b-7967-9452-23a0357d63e1",
+						"id": "01a299d3-8dd4-7484-b9e9-6281bc5c9e8e",
 						"type": "paragraph"
 					},
 					{
 						"content": [
 							{
-								"text": "Bearbeitungen werden sofort veröffentlicht. Jede veröffentlichte Version bleibt in der Versionsgeschichte, sodass du immer sehen kannst, wie sich ein Artikel verändert hat.",
+								"text": "Diese Entscheidung hat ihren Preis. Zu einem kleinen Thema gibt es oft nur wenige Quellen und wenige Menschen, denen ein Fehler auffällt. Deshalb müssen auf Rhemon Aussagen, auf die es ankommt, überprüfbar sein, und deshalb bleibt jede Änderung sichtbar. Rhemon ersetzt keine anderen Enzyklopädien. Es bietet einen Ort für Themen, die sonst nicht aufgeschrieben würden.",
 								"type": "text"
 							}
 						],
-						"id": "01a28e00-000c-7875-a648-edd2250c727b",
+						"id": "01a299d3-8dd4-7484-b9e9-6282392c3fef",
 						"type": "paragraph"
 					}
 				],
 				"type": "text"
 			},
-			"01a28e00-000e-7f11-99ec-b8a6bbdede0b": {
+			"01a299d3-8dd4-7484-b9e9-62837cc63a09": {
 				"children": [
-					"01a28e00-000f-75ef-ae0c-fb0a50482b92",
-					"01a28e00-0016-7980-a766-1a85e6d504d7"
+					"01a299d3-8dd4-7484-b9e9-6284604f00d9",
+					"01a299d3-8dd4-7484-b9e9-6285c2c8034e"
 				],
 				"type": "section"
 			},
-			"01a28e00-000f-75ef-ae0c-fb0a50482b92": {
+			"01a299d3-8dd4-7484-b9e9-6284604f00d9": {
 				"content": [
 					{
-						"text": "Was du heute tun kannst",
+						"text": "Wer eine Installation betreibt",
 						"type": "text"
 					}
 				],
 				"type": "heading"
 			},
-			"01a28e00-0016-7980-a766-1a85e6d504d7": {
+			"01a299d3-8dd4-7484-b9e9-6285c2c8034e": {
 				"blocks": [
 					{
 						"content": [
 							{
-								"text": "Rhemon ist in einer frühen Entwicklungsphase. In der Webanwendung kannst du derzeit:",
+								"text": "Rhemon ist Software, die alle installieren und betreiben können. Wer das tut, ob Person oder Organisation, ist der Betreiber der Installation. Der Betreiber ist für ihre Konten und Inhalte verantwortlich und bearbeitet Meldungen über rechtswidrige Inhalte. Hat er Nutzungsbedingungen, eine Datenschutzerklärung oder ein Impressum veröffentlicht, sind sie unten auf jeder Seite verlinkt.",
 								"type": "text"
 							}
 						],
-						"id": "01a28e00-0010-7980-8cde-ca9afc7c8edf",
+						"id": "01a299d3-8dd4-7484-b9e9-6286681056ba",
 						"type": "paragraph"
 					},
 					{
-						"id": "01a28e00-0011-7603-83b1-239c5a2e4843",
+						"content": [
+							{
+								"text": "Das Rhemon-Projekt entwickelt die Software. Es betreibt keine Installationen anderer und bearbeitet keine Meldungen über deren Inhalte.",
+								"type": "text"
+							}
+						],
+						"id": "01a299d3-8dd4-7484-b9e9-62872b94bb81",
+						"type": "paragraph"
+					}
+				],
+				"type": "text"
+			},
+			"01a299d3-8dd4-7484-b9e9-6288a72a73ce": {
+				"children": [
+					"01a299d3-8dd4-7484-b9e9-62893b54154d",
+					"01a299d3-8dd4-7484-b9e9-628aafda9efc"
+				],
+				"type": "section"
+			},
+			"01a299d3-8dd4-7484-b9e9-62893b54154d": {
+				"content": [
+					{
+						"text": "Was frei ist",
+						"type": "text"
+					}
+				],
+				"type": "heading"
+			},
+			"01a299d3-8dd4-7484-b9e9-628aafda9efc": {
+				"blocks": [
+					{
+						"id": "01a299d3-8dd4-7484-b9e9-628bf7856f15",
 						"items": [
 							{
 								"content": [
 									{
-										"text": "veröffentlichte Artikel und ihre Versionsgeschichte lesen,",
+										"text": "Lesen:",
+										"type": "text",
+										"marks": [
+											{
+												"type": "emphasis"
+											}
+										]
+									},
+									{
+										"text": " Du brauchst kein Konto, und es gibt keine Werbung.",
 										"type": "text"
 									}
 								],
-								"id": "01a28e00-0012-7c0a-a1dd-91a91e21e4c2"
+								"id": "01a299d3-8dd4-7484-b9e9-628c1a8cf4ab"
 							},
 							{
 								"content": [
 									{
-										"text": "die Titel und Texte aller Artikel durchsuchen,",
+										"text": "Die Software:",
+										"type": "text",
+										"marks": [
+											{
+												"type": "emphasis"
+											}
+										]
+									},
+									{
+										"text": " Sie steht unter der ",
+										"type": "text"
+									},
+									{
+										"marks": [
+											{
+												"href": "https://www.gnu.org/licenses/agpl-3.0.html",
+												"type": "link"
+											}
+										],
+										"text": "GNU Affero General Public License, nur Version 3",
+										"type": "text"
+									},
+									{
+										"text": ". Du kannst den Quellcode nach ihren Bedingungen lesen, nutzen, ändern und weitergeben.",
 										"type": "text"
 									}
 								],
-								"id": "01a28e00-00ba-7fb1-a507-4628e6cb63f2"
+								"id": "01a299d3-8dd4-7484-b9e9-628d8dc34e35"
 							},
 							{
 								"content": [
 									{
-										"text": "einen zufälligen Artikel oder die zuletzt aktualisierten öffnen,",
+										"text": "Die Texte der Enzyklopädie:",
+										"type": "text",
+										"marks": [
+											{
+												"type": "emphasis"
+											}
+										]
+									},
+									{
+										"text": " Sie stehen unter ",
+										"type": "text"
+									},
+									{
+										"marks": [
+											{
+												"href": "https://creativecommons.org/licenses/by-sa/4.0/",
+												"type": "link"
+											}
+										],
+										"text": "CC BY-SA 4.0",
+										"type": "text"
+									},
+									{
+										"text": ". Du kannst sie weiterverwenden und bearbeiten, wenn du die Autorinnen und Autoren nennst und deine Fassung unter derselben Lizenz weitergibst.",
 										"type": "text"
 									}
 								],
-								"id": "01a28e00-0013-705f-ac1c-e44a246f176b"
+								"id": "01a299d3-8dd4-7484-b9e9-628e5d34e710"
 							},
 							{
 								"content": [
 									{
-										"text": "ein Konto erstellen und in den Einstellungen verwalten.",
+										"text": "Bilder und andere Medien:",
+										"type": "text",
+										"marks": [
+											{
+												"type": "emphasis"
+											}
+										]
+									},
+									{
+										"text": " Sie behalten ihre eigene Lizenz, die neben ihnen angezeigt wird.",
 										"type": "text"
 									}
 								],
-								"id": "01a28e00-0014-7719-ae4d-94ffb32c9c94"
+								"id": "01a299d3-8dd4-7484-b9e9-628fa67a95c6"
 							}
 						],
 						"ordered": false,
@@ -187,17 +340,112 @@
 					{
 						"content": [
 							{
-								"text": "Artikel im Browser zu schreiben ist noch nicht möglich.",
+								"text": "Die Einzelheiten stehen auf der Seite Lizenzierung der Inhalte unter Richtlinien.",
 								"type": "text"
 							}
 						],
-						"id": "01a28e00-0015-704b-ad8b-827147dd2f41",
+						"id": "01a299d3-8dd4-7484-b9e9-6290bd20c3aa",
+						"type": "paragraph"
+					}
+				],
+				"type": "text"
+			},
+			"01a299d3-8dd4-7484-b9e9-62913b52ef65": {
+				"children": [
+					"01a299d3-8dd4-7484-b9e9-62921ab09486",
+					"01a299d3-8dd4-7484-b9e9-6293948bdb64"
+				],
+				"type": "section"
+			},
+			"01a299d3-8dd4-7484-b9e9-62921ab09486": {
+				"content": [
+					{
+						"text": "Was du heute tun kannst",
+						"type": "text"
+					}
+				],
+				"type": "heading"
+			},
+			"01a299d3-8dd4-7484-b9e9-6293948bdb64": {
+				"blocks": [
+					{
+						"content": [
+							{
+								"text": "Rhemon ist in einer frühen Entwicklungsphase. In der Webanwendung kannst du derzeit:",
+								"type": "text"
+							}
+						],
+						"id": "01a299d3-8dd4-7484-b9e9-6294b7eefef4",
+						"type": "paragraph"
+					},
+					{
+						"id": "01a299d3-8dd4-7484-b9e9-629564be0ac7",
+						"items": [
+							{
+								"content": [
+									{
+										"text": "veröffentlichte Artikel, frühere Versionen und Übersetzungen lesen,",
+										"type": "text"
+									}
+								],
+								"id": "01a299d3-8dd4-7484-b9e9-6296d0a2fd36"
+							},
+							{
+								"content": [
+									{
+										"text": "die Titel und Texte aller Artikel durchsuchen,",
+										"type": "text"
+									}
+								],
+								"id": "01a299d3-8dd4-7484-b9e9-629736cbd231"
+							},
+							{
+								"content": [
+									{
+										"text": "einen zufälligen Artikel oder die zuletzt aktualisierten öffnen,",
+										"type": "text"
+									}
+								],
+								"id": "01a299d3-8dd4-7484-b9e9-62982c94e7d4"
+							},
+							{
+								"content": [
+									{
+										"text": "ein Konto erstellen, dein öffentliches Profil ausfüllen und beides in den Einstellungen verwalten,",
+										"type": "text"
+									}
+								],
+								"id": "01a299d3-8dd4-7484-b9e9-62990d8be021"
+							},
+							{
+								"content": [
+									{
+										"text": "rechtswidrige Inhalte melden.",
+										"type": "text"
+									}
+								],
+								"id": "01a299d3-8dd4-7484-b9e9-629a42f94c5d"
+							}
+						],
+						"ordered": false,
+						"type": "list"
+					},
+					{
+						"content": [
+							{
+								"text": "Artikel im Browser zu schreiben ist für die Öffentlichkeit noch nicht geöffnet. Die Seite Entwicklungsstand beschreibt, was verfügbar ist, woran gearbeitet wird und was geplant ist.",
+								"type": "text"
+							}
+						],
+						"id": "01a299d3-8dd4-7484-b9e9-629b92b529b6",
 						"type": "paragraph"
 					}
 				],
 				"type": "text"
 			}
 		},
+		"root": "01a299d3-8dd3-7460-8a85-bc938eb0cf0d",
+		"schema": 1,
 		"sources": {}
 	}
 }

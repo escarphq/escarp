@@ -15,7 +15,7 @@
 					"01a296ae-bb9a-7154-9065-e024f7790a3c",
 					"01a296ae-bb9a-7154-9065-e02ff9851f27",
 					"01a296ae-bb9a-7154-9065-e039694f3158",
-					"01a296ae-bb9a-7154-9065-e03e139d5c00"
+					"01a296ae-bb9a-7154-9065-e03fee8eabed"
 				],
 				"type": "article"
 			},
@@ -115,7 +115,7 @@
 					{
 						"content": [
 							{
-								"text": "Rhemon does not decide how your article looks. Experiment: unusual layouts, large images, your own colours, an article that feels like a magazine page or a small exhibition. Let the design suit the subject. A band can be loud. A memorial calls for calm.",
+								"text": "Rhemon does not decide how your article looks. Experiment: unusual layouts, large images, your own colors, an article that feels like a magazine page or a small exhibition. Let the design suit the subject. A band can be loud. A memorial calls for calm.",
 								"type": "text"
 							}
 						],
@@ -274,7 +274,7 @@
 										]
 									},
 									{
-										"text": " Add a source for quotations, for disputed claims, for health, legal or financial advice, and for anything that could hurt a real person if it were wrong. Surprising claims usually deserve one too. Simple facts about a small subject do not need a citation. A local newspaper, a venue programme or the band's own website can be a perfectly good source.",
+										"text": " Add a source for quotations, for disputed claims, for health, legal or financial advice, and for anything that could hurt a real person if it were wrong. Surprising claims usually deserve one too. Simple facts about a small subject do not need a citation. A local newspaper, a venue program or the band's own website can be a perfectly good source.",
 										"type": "text"
 									}
 								],
@@ -292,7 +292,7 @@
 										]
 									},
 									{
-										"text": " Hoaxes and made-up sources have no place here. Labelled fiction does.",
+										"text": " Hoaxes and made-up sources have no place here. Labeled fiction does.",
 										"type": "text"
 									}
 								],
@@ -328,7 +328,7 @@
 										]
 									},
 									{
-										"text": " Release your own photos under a free licence, or use public-domain material or freely licensed images. Give the real creator, source and licence; each image keeps its own licence. Add a short alt text that describes the image for people who cannot see it.",
+										"text": " Release your own photos under a free license, or use public-domain material or freely licensed images. Give the real creator, source and license; each image keeps its own license. Add a short alt text that describes the image for people who cannot see it.",
 										"type": "text"
 									}
 								],
@@ -346,7 +346,7 @@
 										]
 									},
 									{
-										"text": " If you are paid to write an article, or it is about you, your band, your company or someone close to you, or you have a business or personal tie to someone in it that could colour how you write, say so in your edit summary. A paid article also tells its readers. One honest sentence is enough.",
+										"text": " If you are paid to write an article, or it is about you, your band, your company or someone close to you, or you have a business or personal tie to someone in it that could color how you write, say so in your edit summary. A paid article also tells its readers. One honest sentence is enough.",
 										"type": "text"
 									}
 								],
@@ -364,7 +364,7 @@
 										]
 									},
 									{
-										"text": " Any reader can switch the design off, and small screens show your content in reading order. Make sure nothing important exists only as a position, a colour or a shape.",
+										"text": " Any reader can switch the design off, and small screens show your content in reading order. Make sure nothing important exists only as a position, a color or a shape. If you show numbers in a chart, keep the scale honest and name the source.",
 										"type": "text"
 									}
 								],
@@ -416,7 +416,7 @@
 					{
 						"content": [
 							{
-								"text": "What you publish on Rhemon is published under the Creative Commons licence CC BY-SA 4.0. That means:",
+								"text": "What you publish on Rhemon is published under the Creative Commons license CC BY-SA 4.0. That means:",
 								"type": "text"
 							}
 						],
@@ -438,7 +438,7 @@
 							{
 								"content": [
 									{
-										"text": "anyone may reuse and adapt it, as long as they credit the authors and share their version under the same licence.",
+										"text": "anyone may reuse and adapt it, as long as they credit the authors and share their version under the same license.",
 										"type": "text"
 									}
 								],
@@ -451,7 +451,7 @@
 					{
 						"content": [
 							{
-								"text": "Before you publish to an article for the first time, whether you create it, edit it or restore an earlier version, you confirm this once for that article. A translation is a new article and gets its own confirmation. The licence covers the text, not images or other media: each keeps its own.",
+								"text": "Before you publish to an article for the first time, whether you create it, edit it or restore an earlier version, you confirm this once for that article. A translation is a new article and gets its own confirmation. The license covers the text, not images or other media: each keeps its own.",
 								"type": "text"
 							}
 						],
@@ -502,7 +502,7 @@
 					{
 						"content": [
 							{
-								"text": "Fix it, and say what you fixed. If a version was better before, restore it.",
+								"text": "Fix it, and say what you fixed. If a version was better before, restore it. In the browser, editing articles and restoring versions are switched on together with Rhemon Studio, which is off by default.",
 								"type": "text"
 							}
 						],
@@ -512,24 +512,34 @@
 					{
 						"content": [
 							{
-								"text": "If content infringes your rights, violates someone's privacy or is otherwise unlawful, report it on the Report content page, linked at the bottom of every page.",
+								"text": "If you and another author disagree, explain your view in the edit summary instead of undoing each other's changes. The Community guidelines page in Policies describes how we treat each other and what to do about harassment or spam.",
 								"type": "text"
 							}
 						],
 						"id": "01a296ae-bb9a-7154-9065-e03d102cda8f",
 						"type": "paragraph"
+					},
+					{
+						"content": [
+							{
+								"text": "If content infringes your rights, violates someone's privacy or is otherwise unlawful, report it on the Report content page, linked at the bottom of every page.",
+								"type": "text"
+							}
+						],
+						"id": "01a296ae-bb9a-7154-9065-e03e139d5c00",
+						"type": "paragraph"
 					}
 				],
 				"type": "text"
 			},
-			"01a296ae-bb9a-7154-9065-e03e139d5c00": {
+			"01a296ae-bb9a-7154-9065-e03fee8eabed": {
 				"children": [
-					"01a296ae-bb9a-7154-9065-e03fee8eabed",
-					"01a296ae-bb9a-7154-9065-e040c072a1b8"
+					"01a296ae-bb9a-7154-9065-e040c072a1b8",
+					"01a296ae-bb9a-7154-9065-e041087e23d7"
 				],
 				"type": "section"
 			},
-			"01a296ae-bb9a-7154-9065-e03fee8eabed": {
+			"01a296ae-bb9a-7154-9065-e040c072a1b8": {
 				"content": [
 					{
 						"text": "Want the details?",
@@ -538,16 +548,16 @@
 				],
 				"type": "heading"
 			},
-			"01a296ae-bb9a-7154-9065-e040c072a1b8": {
+			"01a296ae-bb9a-7154-9065-e041087e23d7": {
 				"blocks": [
 					{
 						"content": [
 							{
-								"text": "The editorial guidelines explain everything in more depth: the Editorial philosophy, Article guidelines, Writing style, Sources and references, Visual expression and editorial freedom, Media and translation, and Content integrity pages in Policies.",
+								"text": "The editorial guidelines explain everything in more depth: the Editorial philosophy, What belongs on Rhemon, Article guidelines, Writing style, Sources and references, Visual expression and editorial freedom, Media and translation, and Content integrity pages in Policies.",
 								"type": "text"
 							}
 						],
-						"id": "01a296ae-bb9a-7154-9065-e041087e23d7",
+						"id": "01a296ae-bb9a-7154-9065-e04208521d4c",
 						"type": "paragraph"
 					},
 					{
@@ -557,7 +567,7 @@
 								"type": "text"
 							}
 						],
-						"id": "01a296ae-bb9a-7154-9065-e04208521d4c",
+						"id": "01a296ae-bb9a-7154-9065-e0437dbae1b8",
 						"type": "paragraph"
 					}
 				],

@@ -1,0 +1,579 @@
+{
+	"slug": "rhemon-studio",
+	"category": "studio",
+	"related": ["development-status", "getting-started"],
+	"updated_at": "2026-12-21T00:00:00Z",
+	"document": {
+		"nodes": {
+			"01a299d3-8e00-75dd-8ea1-8bbe065a8ff4": {
+				"children": [
+					"01a299d3-8e00-75dd-8ea1-8bbf5a343af5",
+					"01a299d3-8e00-75dd-8ea1-8bc0dcc0abd1",
+					"01a299d3-8e00-75dd-8ea1-8bc232314e36",
+					"01a299d3-8e00-75dd-8ea1-8bc7d9840072",
+					"01a299d3-8e00-75dd-8ea1-8bd0965112ca",
+					"01a299d3-8e00-75dd-8ea1-8bddd7991d43",
+					"01a299d3-8e00-75dd-8ea1-8be6b08020f6",
+					"01a299d3-8e00-75dd-8ea1-8bee4da752fc"
+				],
+				"type": "article"
+			},
+			"01a299d3-8e00-75dd-8ea1-8bbf5a343af5": {
+				"content": [
+					{
+						"text": "Rhemon Studio",
+						"type": "text"
+					}
+				],
+				"type": "heading"
+			},
+			"01a299d3-8e00-75dd-8ea1-8bc0dcc0abd1": {
+				"blocks": [
+					{
+						"content": [
+							{
+								"text": "Rhemon Studio is the editor for writing and designing articles. It is still being built and is not publicly available yet.",
+								"type": "text"
+							}
+						],
+						"id": "01a299d3-8e00-75dd-8ea1-8bc1ddc6c69d",
+						"type": "paragraph"
+					}
+				],
+				"type": "text"
+			},
+			"01a299d3-8e00-75dd-8ea1-8bc232314e36": {
+				"children": [
+					"01a299d3-8e00-75dd-8ea1-8bc328bc6a77",
+					"01a299d3-8e00-75dd-8ea1-8bc4f81333e4"
+				],
+				"type": "section"
+			},
+			"01a299d3-8e00-75dd-8ea1-8bc328bc6a77": {
+				"content": [
+					{
+						"text": "Where Studio stands",
+						"type": "text"
+					}
+				],
+				"type": "heading"
+			},
+			"01a299d3-8e00-75dd-8ea1-8bc4f81333e4": {
+				"blocks": [
+					{
+						"content": [
+							{
+								"text": "Studio is part of the Rhemon software, but it is switched off by default. While it is off, articles show no Edit link and the pages of Studio cannot be opened. The operator of an installation can switch it on to try it out.",
+								"type": "text"
+							}
+						],
+						"id": "01a299d3-8e00-75dd-8ea1-8bc55068b38b",
+						"type": "paragraph"
+					},
+					{
+						"content": [
+							{
+								"text": "If you try Studio, expect changes. Its interface is temporary, and it is only available in English. Keep important work in a second place as well.",
+								"type": "text"
+							}
+						],
+						"id": "01a299d3-8e00-75dd-8ea1-8bc62424ff5b",
+						"type": "paragraph"
+					}
+				],
+				"type": "text"
+			},
+			"01a299d3-8e00-75dd-8ea1-8bc7d9840072": {
+				"children": [
+					"01a299d3-8e00-75dd-8ea1-8bc83ef9a484",
+					"01a299d3-8e00-75dd-8ea1-8bc9284aa931"
+				],
+				"type": "section"
+			},
+			"01a299d3-8e00-75dd-8ea1-8bc83ef9a484": {
+				"content": [
+					{
+						"text": "Content and design are separate",
+						"type": "text"
+					}
+				],
+				"type": "heading"
+			},
+			"01a299d3-8e00-75dd-8ea1-8bc9284aa931": {
+				"blocks": [
+					{
+						"content": [
+							{
+								"text": "An article in Studio consists of two layers. The content is the text with its headings, lists and sources, and the images with their descriptions. The design determines where all of this appears and how it looks.",
+								"type": "text"
+							}
+						],
+						"id": "01a299d3-8e00-75dd-8ea1-8bca47dd7eb4",
+						"type": "paragraph"
+					},
+					{
+						"content": [
+							{
+								"text": "Rhemon stores both separately. That has three advantages:",
+								"type": "text"
+							}
+						],
+						"id": "01a299d3-8e00-75dd-8ea1-8bcb761320a2",
+						"type": "paragraph"
+					},
+					{
+						"id": "01a299d3-8e00-75dd-8ea1-8bccc8f19d69",
+						"items": [
+							{
+								"content": [
+									{
+										"text": "Readers can switch the design off and still get the whole article in a sensible order.",
+										"type": "text"
+									}
+								],
+								"id": "01a299d3-8e00-75dd-8ea1-8bcd093c776d"
+							},
+							{
+								"content": [
+									{
+										"text": "Search and assistive technology such as screen readers work with the content, not with a picture of the page.",
+										"type": "text"
+									}
+								],
+								"id": "01a299d3-8e00-75dd-8ea1-8bceb3e16ecb"
+							},
+							{
+								"content": [
+									{
+										"text": "Authors can try bold layouts without losing any content.",
+										"type": "text"
+									}
+								],
+								"id": "01a299d3-8e00-75dd-8ea1-8bcf6898ddd9"
+							}
+						],
+						"ordered": false,
+						"type": "list"
+					}
+				],
+				"type": "text"
+			},
+			"01a299d3-8e00-75dd-8ea1-8bd0965112ca": {
+				"children": [
+					"01a299d3-8e00-75dd-8ea1-8bd133926683",
+					"01a299d3-8e00-75dd-8ea1-8bd2b2a357d0"
+				],
+				"type": "section"
+			},
+			"01a299d3-8e00-75dd-8ea1-8bd133926683": {
+				"content": [
+					{
+						"text": "What Studio can already do",
+						"type": "text"
+					}
+				],
+				"type": "heading"
+			},
+			"01a299d3-8e00-75dd-8ea1-8bd2b2a357d0": {
+				"blocks": [
+					{
+						"id": "01a299d3-8e00-75dd-8ea1-8bd3b6d69674",
+						"items": [
+							{
+								"content": [
+									{
+										"text": "Text:",
+										"type": "text",
+										"marks": [
+											{
+												"type": "emphasis"
+											}
+										]
+									},
+									{
+										"text": " write sections with headings, paragraphs and lists, format text and add links.",
+										"type": "text"
+									}
+								],
+								"id": "01a299d3-8e00-75dd-8ea1-8bd49af05d26"
+							},
+							{
+								"content": [
+									{
+										"text": "Images:",
+										"type": "text",
+										"marks": [
+											{
+												"type": "emphasis"
+											}
+										]
+									},
+									{
+										"text": " upload JPEG, PNG and WebP images, describe them, add captions and record their creator, source and license.",
+										"type": "text"
+									}
+								],
+								"id": "01a299d3-8e00-75dd-8ea1-8bd5270e4d34"
+							},
+							{
+								"content": [
+									{
+										"text": "Shapes and drawings:",
+										"type": "text",
+										"marks": [
+											{
+												"type": "emphasis"
+											}
+										]
+									},
+									{
+										"text": " add rectangles and ellipses, draw paths with a pen tool or draw freehand.",
+										"type": "text"
+									}
+								],
+								"id": "01a299d3-8e00-75dd-8ea1-8bd6ff34828a"
+							},
+							{
+								"content": [
+									{
+										"text": "Layout:",
+										"type": "text",
+										"marks": [
+											{
+												"type": "emphasis"
+											}
+										]
+									},
+									{
+										"text": " move, resize, rotate, layer and group elements freely, or arrange a group in a row or column automatically.",
+										"type": "text"
+									}
+								],
+								"id": "01a299d3-8e00-75dd-8ea1-8bd789f3463f"
+							},
+							{
+								"content": [
+									{
+										"text": "Different screens:",
+										"type": "text",
+										"marks": [
+											{
+												"type": "emphasis"
+											}
+										]
+									},
+									{
+										"text": " design for large, medium and small screens separately. Without a design of its own, a small screen shows the content in reading order.",
+										"type": "text"
+									}
+								],
+								"id": "01a299d3-8e00-75dd-8ea1-8bd845712e67"
+							},
+							{
+								"content": [
+									{
+										"text": "Drafts:",
+										"type": "text",
+										"marks": [
+											{
+												"type": "emphasis"
+											}
+										]
+									},
+									{
+										"text": " your work is saved automatically as a private draft. Others see it only after you publish it.",
+										"type": "text"
+									}
+								],
+								"id": "01a299d3-8e00-75dd-8ea1-8bd98e7b9e4d"
+							},
+							{
+								"content": [
+									{
+										"text": "Publishing:",
+										"type": "text",
+										"marks": [
+											{
+												"type": "emphasis"
+											}
+										]
+									},
+									{
+										"text": " summarize your change, choose the kind of text and confirm the license. Studio points out problems such as missing image descriptions.",
+										"type": "text"
+									}
+								],
+								"id": "01a299d3-8e00-75dd-8ea1-8bdac9196ecb"
+							},
+							{
+								"content": [
+									{
+										"text": "Translations:",
+										"type": "text",
+										"marks": [
+											{
+												"type": "emphasis"
+											}
+										]
+									},
+									{
+										"text": " start a translation from a copy of an existing article.",
+										"type": "text"
+									}
+								],
+								"id": "01a299d3-8e00-75dd-8ea1-8bdbbf4b1706"
+							},
+							{
+								"content": [
+									{
+										"text": "Profile page:",
+										"type": "text",
+										"marks": [
+											{
+												"type": "emphasis"
+											}
+										]
+									},
+									{
+										"text": " design a public page for your profile.",
+										"type": "text"
+									}
+								],
+								"id": "01a299d3-8e00-75dd-8ea1-8bdc87ebbc4e"
+							}
+						],
+						"ordered": false,
+						"type": "list"
+					}
+				],
+				"type": "text"
+			},
+			"01a299d3-8e00-75dd-8ea1-8bddd7991d43": {
+				"children": [
+					"01a299d3-8e00-75dd-8ea1-8bdefabbd240",
+					"01a299d3-8e00-75dd-8ea1-8bdf5b7d266b"
+				],
+				"type": "section"
+			},
+			"01a299d3-8e00-75dd-8ea1-8bdefabbd240": {
+				"content": [
+					{
+						"text": "What Studio cannot do yet",
+						"type": "text"
+					}
+				],
+				"type": "heading"
+			},
+			"01a299d3-8e00-75dd-8ea1-8bdf5b7d266b": {
+				"blocks": [
+					{
+						"id": "01a299d3-8e00-75dd-8ea1-8be00afe45c7",
+						"items": [
+							{
+								"content": [
+									{
+										"text": "Edit sources:",
+										"type": "text",
+										"marks": [
+											{
+												"type": "emphasis"
+											}
+										]
+									},
+									{
+										"text": " sources that an article already contains are shown and kept, but you cannot add or change any.",
+										"type": "text"
+									}
+								],
+								"id": "01a299d3-8e00-75dd-8ea1-8be1d24e31b9"
+							},
+							{
+								"content": [
+									{
+										"text": "Edit fact boxes:",
+										"type": "text",
+										"marks": [
+											{
+												"type": "emphasis"
+											}
+										]
+									},
+									{
+										"text": " they are displayed only.",
+										"type": "text"
+									}
+								],
+								"id": "01a299d3-8e00-75dd-8ea1-8be274a48e1e"
+							},
+							{
+								"content": [
+									{
+										"text": "Edit together:",
+										"type": "text",
+										"marks": [
+											{
+												"type": "emphasis"
+											}
+										]
+									},
+									{
+										"text": " two people cannot work on the same draft at the same time. If an article was changed in the meantime, Studio says so and you decide how to continue. Nothing is overwritten silently.",
+										"type": "text"
+									}
+								],
+								"id": "01a299d3-8e00-75dd-8ea1-8be31b8660b9"
+							},
+							{
+								"content": [
+									{
+										"text": "Work on small screens:",
+										"type": "text",
+										"marks": [
+											{
+												"type": "emphasis"
+											}
+										]
+									},
+									{
+										"text": " Studio needs a wide window and is made for mouse and keyboard. Most actions can be reached from the keyboard or a menu, but drawing needs a pointing device.",
+										"type": "text"
+									}
+								],
+								"id": "01a299d3-8e00-75dd-8ea1-8be4572a35d2"
+							},
+							{
+								"content": [
+									{
+										"text": "Work reliably everywhere:",
+										"type": "text",
+										"marks": [
+											{
+												"type": "emphasis"
+											}
+										]
+									},
+									{
+										"text": " Studio has not been tested systematically with screen readers or on touch devices yet, and automated tests cover only one browser engine, Chromium.",
+										"type": "text"
+									}
+								],
+								"id": "01a299d3-8e00-75dd-8ea1-8be5adc213a6"
+							}
+						],
+						"ordered": false,
+						"type": "list"
+					}
+				],
+				"type": "text"
+			},
+			"01a299d3-8e00-75dd-8ea1-8be6b08020f6": {
+				"children": [
+					"01a299d3-8e00-75dd-8ea1-8be75d4d7e14",
+					"01a299d3-8e00-75dd-8ea1-8be866b82101"
+				],
+				"type": "section"
+			},
+			"01a299d3-8e00-75dd-8ea1-8be75d4d7e14": {
+				"content": [
+					{
+						"text": "What is being built",
+						"type": "text"
+					}
+				],
+				"type": "heading"
+			},
+			"01a299d3-8e00-75dd-8ea1-8be866b82101": {
+				"blocks": [
+					{
+						"id": "01a299d3-8e00-75dd-8ea1-8be9d892aa2d",
+						"items": [
+							{
+								"content": [
+									{
+										"text": "Tables, charts and mathematical formulas.",
+										"type": "text"
+									}
+								],
+								"id": "01a299d3-8e00-75dd-8ea1-8bea57c7b093"
+							},
+							{
+								"content": [
+									{
+										"text": "More control over typography, backgrounds, gradients and shadows.",
+										"type": "text"
+									}
+								],
+								"id": "01a299d3-8e00-75dd-8ea1-8bebf2137431"
+							},
+							{
+								"content": [
+									{
+										"text": "Image cropping, more shapes and lines that connect elements.",
+										"type": "text"
+									}
+								],
+								"id": "01a299d3-8e00-75dd-8ea1-8becf65408a2"
+							},
+							{
+								"content": [
+									{
+										"text": "A simple editor for people who only want to correct or add text. It works on the same articles in reading order and leaves the design untouched.",
+										"type": "text"
+									}
+								],
+								"id": "01a299d3-8e00-75dd-8ea1-8bed7ec528c1"
+							}
+						],
+						"ordered": false,
+						"type": "list"
+					}
+				],
+				"type": "text"
+			},
+			"01a299d3-8e00-75dd-8ea1-8bee4da752fc": {
+				"children": [
+					"01a299d3-8e00-75dd-8ea1-8bef19cc76fe",
+					"01a299d3-8e00-75dd-8ea1-8bf08922bb2b"
+				],
+				"type": "section"
+			},
+			"01a299d3-8e00-75dd-8ea1-8bef19cc76fe": {
+				"content": [
+					{
+						"text": "What is planned for later",
+						"type": "text"
+					}
+				],
+				"type": "heading"
+			},
+			"01a299d3-8e00-75dd-8ea1-8bf08922bb2b": {
+				"blocks": [
+					{
+						"content": [
+							{
+								"text": "Maps, timelines, video, audio, simultaneous editing by several people, reusable components and interactive elements are planned for later. Their order is open, and plans can change.",
+								"type": "text"
+							}
+						],
+						"id": "01a299d3-8e00-75dd-8ea1-8bf1f63576a5",
+						"type": "paragraph"
+					},
+					{
+						"content": [
+							{
+								"text": "The Development status page describes the rest of Rhemon.",
+								"type": "text"
+							}
+						],
+						"id": "01a299d3-8e00-75dd-8ea1-8bf201c95b0f",
+						"type": "paragraph"
+					}
+				],
+				"type": "text"
+			}
+		},
+		"root": "01a299d3-8e00-75dd-8ea1-8bbe065a8ff4",
+		"schema": 1,
+		"sources": {}
+	}
+}

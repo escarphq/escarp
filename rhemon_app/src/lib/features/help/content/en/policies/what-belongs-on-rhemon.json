@@ -3,20 +3,20 @@
 	"status": "draft",
 	"updated_at": "2026-12-21T00:00:00Z",
 	"document": {
-		"schema": 1,
-		"root": "01a28e00-0098-7a6a-9f61-33fc6b7e1517",
 		"nodes": {
-			"01a28e00-0098-7a6a-9f61-33fc6b7e1517": {
+			"01a299d3-8e39-7040-95d4-3b8d93dea338": {
 				"children": [
-					"01a28e00-0099-7ca8-8ec0-938dcd0e8af4",
-					"01a28e00-009b-7e89-9c36-705a7ffb0053",
-					"01a28e00-009c-7ee9-bb0a-0dea6eb4d4a6",
-					"01a28e00-00a0-7338-9617-c665f2127573",
-					"01a28e00-00a4-7b90-87dc-4d8f6d360dc8"
+					"01a299d3-8e39-7040-95d4-3b8e10226fe7",
+					"01a299d3-8e39-7040-95d4-3b8f79d0518c",
+					"01a299d3-8e39-7040-95d4-3b92fbdb4291",
+					"01a299d3-8e39-7040-95d4-3b97a146aace",
+					"01a299d3-8e39-7040-95d4-3b9e0879013d",
+					"01a299d3-8e39-7040-95d4-3ba297c22078",
+					"01a299d3-8e39-7040-95d4-3bad119f7fa3"
 				],
 				"type": "article"
 			},
-			"01a28e00-0099-7ca8-8ec0-938dcd0e8af4": {
+			"01a299d3-8e39-7040-95d4-3b8e10226fe7": {
 				"content": [
 					{
 						"text": "What belongs on Rhemon",
@@ -25,7 +25,7 @@
 				],
 				"type": "heading"
 			},
-			"01a28e00-009b-7e89-9c36-705a7ffb0053": {
+			"01a299d3-8e39-7040-95d4-3b8f79d0518c": {
 				"blocks": [
 					{
 						"content": [
@@ -34,20 +34,30 @@
 								"type": "text"
 							}
 						],
-						"id": "01a28e00-009a-7443-b8bf-6a6a1d4e1ba5",
+						"id": "01a299d3-8e39-7040-95d4-3b90e141aaad",
+						"type": "paragraph"
+					},
+					{
+						"content": [
+							{
+								"text": "This page gives the short answer. The details and the binding rules are on the Article guidelines page in Policies.",
+								"type": "text"
+							}
+						],
+						"id": "01a299d3-8e39-7040-95d4-3b91681e1b19",
 						"type": "paragraph"
 					}
 				],
 				"type": "text"
 			},
-			"01a28e00-009c-7ee9-bb0a-0dea6eb4d4a6": {
+			"01a299d3-8e39-7040-95d4-3b92fbdb4291": {
 				"children": [
-					"01a28e00-009d-7cfb-817f-75cdb377b6d2",
-					"01a28e00-009f-74ac-85e3-e41605b25675"
+					"01a299d3-8e39-7040-95d4-3b933c4e14c6",
+					"01a299d3-8e39-7040-95d4-3b9406bd60bf"
 				],
 				"type": "section"
 			},
-			"01a28e00-009d-7cfb-817f-75cdb377b6d2": {
+			"01a299d3-8e39-7040-95d4-3b933c4e14c6": {
 				"content": [
 					{
 						"text": "Documentable subjects",
@@ -56,60 +66,144 @@
 				],
 				"type": "heading"
 			},
-			"01a28e00-009f-74ac-85e3-e41605b25675": {
+			"01a299d3-8e39-7040-95d4-3b9406bd60bf": {
 				"blocks": [
 					{
 						"content": [
 							{
-								"text": "A subject does not have to be notable, popular or commercially successful. It has to be possible to describe it accurately.",
+								"text": "A subject does not have to be notable, popular or commercially successful. It has to be possible to describe it accurately, from what is known and documented. A famous scientist fits, and so do a local jazz trio, a village chapel, a two-person game or the history of one street.",
 								"type": "text"
 							}
 						],
-						"id": "01a28e00-009e-76ea-b2b4-2fb170565583",
+						"id": "01a299d3-8e39-7040-95d4-3b958c46438d",
+						"type": "paragraph"
+					},
+					{
+						"content": [
+							{
+								"text": "Rhemon drops the test of importance because it decides what is remembered. Small subjects are often undocumented, not uninteresting.",
+								"type": "text"
+							}
+						],
+						"id": "01a299d3-8e39-7040-95d4-3b963cab90e7",
 						"type": "paragraph"
 					}
 				],
 				"type": "text"
 			},
-			"01a28e00-00a0-7338-9617-c665f2127573": {
+			"01a299d3-8e39-7040-95d4-3b97a146aace": {
 				"children": [
-					"01a28e00-00a1-7620-b86d-2a99a7e9af31",
-					"01a28e00-00a3-7493-b251-2ea45058d17d"
+					"01a299d3-8e39-7040-95d4-3b9838940806",
+					"01a299d3-8e39-7040-95d4-3b997b3fc740"
 				],
 				"type": "section"
 			},
-			"01a28e00-00a1-7620-b86d-2a99a7e9af31": {
+			"01a299d3-8e39-7040-95d4-3b9838940806": {
 				"content": [
 					{
-						"text": "Sources",
+						"text": "Two questions before you write",
 						"type": "text"
 					}
 				],
 				"type": "heading"
 			},
-			"01a28e00-00a3-7493-b251-2ea45058d17d": {
+			"01a299d3-8e39-7040-95d4-3b997b3fc740": {
 				"blocks": [
+					{
+						"id": "01a299d3-8e39-7040-95d4-3b9af4efcb6e",
+						"items": [
+							{
+								"content": [
+									{
+										"text": "Can the subject be described accurately?",
+										"type": "text",
+										"marks": [
+											{
+												"type": "emphasis"
+											}
+										]
+									},
+									{
+										"text": " If you have something to go by, such as a source, a register entry, an archive or the work itself, the answer is usually yes.",
+										"type": "text"
+									}
+								],
+								"id": "01a299d3-8e39-7040-95d4-3b9b8cfe5ced"
+							},
+							{
+								"content": [
+									{
+										"text": "Can readers check what matters?",
+										"type": "text",
+										"marks": [
+											{
+												"type": "emphasis"
+											}
+										]
+									},
+									{
+										"text": " Claims that matter need to be checkable. A local newspaper or a venue program can be enough; see the Sources and references page in Policies.",
+										"type": "text"
+									}
+								],
+								"id": "01a299d3-8e39-7040-95d4-3b9c7c036506"
+							}
+						],
+						"ordered": true,
+						"type": "list"
+					},
 					{
 						"content": [
 							{
-								"text": "Claims that matter need to be checkable.",
+								"text": "If you are unsure, write the article anyway. It may be short, and others can extend it.",
 								"type": "text"
 							}
 						],
-						"id": "01a28e00-00a2-7ff6-a046-d92613318eb8",
+						"id": "01a299d3-8e39-7040-95d4-3b9d53b29b07",
 						"type": "paragraph"
 					}
 				],
 				"type": "text"
 			},
-			"01a28e00-00a4-7b90-87dc-4d8f6d360dc8": {
+			"01a299d3-8e39-7040-95d4-3b9e0879013d": {
 				"children": [
-					"01a28e00-00a5-7a00-8f5b-6b716beb3814",
-					"01a28e00-00a7-7b4f-a2e6-1a95d9c57594"
+					"01a299d3-8e39-7040-95d4-3b9f1fa0ad04",
+					"01a299d3-8e39-7040-95d4-3ba0b2d2947b"
 				],
 				"type": "section"
 			},
-			"01a28e00-00a5-7a00-8f5b-6b716beb3814": {
+			"01a299d3-8e39-7040-95d4-3b9f1fa0ad04": {
+				"content": [
+					{
+						"text": "More than factual articles",
+						"type": "text"
+					}
+				],
+				"type": "heading"
+			},
+			"01a299d3-8e39-7040-95d4-3ba0b2d2947b": {
+				"blocks": [
+					{
+						"content": [
+							{
+								"text": "Essays, curatorial texts, interpretations and fiction belong on Rhemon too. They say at the beginning what kind of text they are, so that nobody mistakes a view or an invention for documented fact.",
+								"type": "text"
+							}
+						],
+						"id": "01a299d3-8e39-7040-95d4-3ba114f0a060",
+						"type": "paragraph"
+					}
+				],
+				"type": "text"
+			},
+			"01a299d3-8e39-7040-95d4-3ba297c22078": {
+				"children": [
+					"01a299d3-8e39-7040-95d4-3ba3565e3e5d",
+					"01a299d3-8e39-7040-95d4-3ba4b80a7ad0"
+				],
+				"type": "section"
+			},
+			"01a299d3-8e39-7040-95d4-3ba3565e3e5d": {
 				"content": [
 					{
 						"text": "Limits",
@@ -118,22 +212,117 @@
 				],
 				"type": "heading"
 			},
-			"01a28e00-00a7-7b4f-a2e6-1a95d9c57594": {
+			"01a299d3-8e39-7040-95d4-3ba4b80a7ad0": {
 				"blocks": [
 					{
 						"content": [
 							{
-								"text": "The absence of a notability requirement is not an absence of rules. Articles remain subject to requirements for quality, privacy and moderation.",
+								"text": "The absence of a notability requirement is not an absence of rules. Articles remain subject to requirements for quality, privacy and moderation. These do not belong on Rhemon:",
 								"type": "text"
 							}
 						],
-						"id": "01a28e00-00a6-7f3e-9653-be586cf99eca",
+						"id": "01a299d3-8e39-7040-95d4-3ba564144654",
+						"type": "paragraph"
+					},
+					{
+						"id": "01a299d3-8e39-7040-95d4-3ba6872474d3",
+						"items": [
+							{
+								"content": [
+									{
+										"text": "subjects about which nothing can be described accurately or checked;",
+										"type": "text"
+									}
+								],
+								"id": "01a299d3-8e39-7040-95d4-3ba728b647b1"
+							},
+							{
+								"content": [
+									{
+										"text": "inventions presented as fact;",
+										"type": "text"
+									}
+								],
+								"id": "01a299d3-8e39-7040-95d4-3ba8ef469fa2"
+							},
+							{
+								"content": [
+									{
+										"text": "pages that only advertise something;",
+										"type": "text"
+									}
+								],
+								"id": "01a299d3-8e39-7040-95d4-3ba9280db815"
+							},
+							{
+								"content": [
+									{
+										"text": "private information about people, and attacks on them;",
+										"type": "text"
+									}
+								],
+								"id": "01a299d3-8e39-7040-95d4-3baa3dedeaf9"
+							},
+							{
+								"content": [
+									{
+										"text": "content that infringes rights or is otherwise unlawful.",
+										"type": "text"
+									}
+								],
+								"id": "01a299d3-8e39-7040-95d4-3bab12869967"
+							}
+						],
+						"ordered": false,
+						"type": "list"
+					},
+					{
+						"content": [
+							{
+								"text": "The rules behind this list are on the Article guidelines, Content integrity and Community guidelines pages in Policies.",
+								"type": "text"
+							}
+						],
+						"id": "01a299d3-8e39-7040-95d4-3bacca2795da",
+						"type": "paragraph"
+					}
+				],
+				"type": "text"
+			},
+			"01a299d3-8e39-7040-95d4-3bad119f7fa3": {
+				"children": [
+					"01a299d3-8e39-7040-95d4-3bae8596f42e",
+					"01a299d3-8e39-7040-95d4-3bafd1cf0748"
+				],
+				"type": "section"
+			},
+			"01a299d3-8e39-7040-95d4-3bae8596f42e": {
+				"content": [
+					{
+						"text": "Your own subject",
+						"type": "text"
+					}
+				],
+				"type": "heading"
+			},
+			"01a299d3-8e39-7040-95d4-3bafd1cf0748": {
+				"blocks": [
+					{
+						"content": [
+							{
+								"text": "You may write about yourself, your band, your company or your village. Say so in the edit summary, and describe the subject like any other. What to disclose is explained on the Content integrity page in Policies.",
+								"type": "text"
+							}
+						],
+						"id": "01a299d3-8e39-7040-95d4-3bb0f8ce6d48",
 						"type": "paragraph"
 					}
 				],
 				"type": "text"
 			}
 		},
+		"root": "01a299d3-8e39-7040-95d4-3b8d93dea338",
+		"schema": 1,
 		"sources": {}
 	}
 }
