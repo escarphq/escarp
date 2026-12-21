@@ -167,6 +167,7 @@ describe('Licence consent when restoring', () => {
 		const link = field?.querySelector('a');
 		expect(link?.getAttribute('href')).toBe('https://creativecommons.org/licenses/by-sa/4.0/');
 		expect(link?.getAttribute('rel')).toContain('license');
+		expect(link?.textContent?.trim()).toBe('Read the CC BY-SA 4.0 license (opens in a new tab)');
 		expect(dialog.contains(consentBox())).toBe(true);
 	});
 

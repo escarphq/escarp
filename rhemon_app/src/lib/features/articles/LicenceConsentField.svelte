@@ -64,9 +64,8 @@
 		{hint}
 		{#if terms.url}
 			<a href={terms.url} rel="external license noopener noreferrer" target="_blank">
-				{m.licence_consent_read({ shortName: terms.shortName })}<span class="visually-hidden">
-					{m.licence_consent_new_tab()}
-				</span>
+				{m.licence_consent_read({ shortName: terms.shortName })}
+				<span class="visually-hidden">{m.licence_consent_new_tab()}</span>
 			</a>
 		{/if}
 	</p>
