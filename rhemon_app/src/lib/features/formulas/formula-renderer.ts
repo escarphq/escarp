@@ -4,6 +4,7 @@ import { FormulaCache } from './formula-cache.ts';
 import { WORKER_READY, type FormulaRequest } from './formula-protocol.ts';
 import type { FormulaDisplay } from './math-tree.ts';
 import type { FormulaResult } from './render-formula.ts';
+import { RenderingAccounts } from './rendering-accounts.ts';
 
 export interface WorkerListeners {
 	receive: (message: unknown) => void;
@@ -27,6 +28,7 @@ export interface RenderingLimits {
 export interface RenderingBudget {
 	readonly deadline: number;
 	readonly signal: AbortSignal | undefined;
+	readonly source: string | undefined;
 	usedMs: number;
 }
 
@@ -46,6 +48,7 @@ export class FormulaRenderer {
 	readonly #connect: WorkerConnector;
 	readonly #limits: RenderingLimits;
 	readonly #cache = new FormulaCache();
+	readonly #accounts = new RenderingAccounts();
 	readonly #waiting: WaitingRequest[] = [];
 	#connection: WorkerConnection | undefined;
 	#opening: Promise<WorkerConnection | undefined> | undefined;
@@ -61,8 +64,8 @@ export class FormulaRenderer {
 		return (await this.#open()) !== undefined;
 	}
 
-	createBudget(signal?: AbortSignal): RenderingBudget {
-		return { deadline: performance.now() + this.#limits.waitingMs, signal, usedMs: 0 };
+	createBudget(signal?: AbortSignal, source?: string): RenderingBudget {
+		return { deadline: performance.now() + this.#limits.waitingMs, signal, source, usedMs: 0 };
 	}
 
 	render(
@@ -114,10 +117,18 @@ export class FormulaRenderer {
 
 	#takeNext(): WaitingRequest | undefined {
 		let position = 0;
+		let lowestUsage = Infinity;
 		this.#waiting.forEach(({ budget }, index) => {
-			if (budget.usedMs < this.#waiting[position].budget.usedMs) position = index;
+			const usage = this.#findUsage(budget);
+			if (usage >= lowestUsage) return;
+			position = index;
+			lowestUsage = usage;
 		});
 		return this.#waiting.splice(position, 1)[0];
+	}
+
+	#findUsage({ source, usedMs }: RenderingBudget): number {
+		return source === undefined ? usedMs : this.#accounts.findUsage(source);
 	}
 
 	async #process({ tex, display, budget }: WaitingRequest): Promise<FormulaResult | undefined> {
@@ -129,7 +140,9 @@ export class FormulaRenderer {
 		const answer = this.#receive(this.#limits.formulaMs);
 		connection.send({ tex, display });
 		const result = (await answer) as FormulaResult | undefined;
-		budget.usedMs += performance.now() - start;
+		const usedMs = performance.now() - start;
+		budget.usedMs += usedMs;
+		if (budget.source !== undefined) this.#accounts.charge(budget.source, usedMs);
 		if (result) {
 			this.#cache.store(tex, display, result);
 			return result;

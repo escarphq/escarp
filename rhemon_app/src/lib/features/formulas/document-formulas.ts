@@ -69,6 +69,23 @@ async function loadRenderer(): Promise<FormulaRenderer> {
 		: (await import('./browser-renderer.ts')).formulaRenderer;
 }
 
+function planRendering(uses: FormulaUse[]): FormulaUse[] {
+	let remainingSource = MAX_RENDERED_SOURCE_LENGTH;
+	return uses.slice(0, MAX_RENDERED_FORMULAS).filter(({ tex }) => {
+		if (tex.length > remainingSource) return false;
+		remainingSource -= tex.length;
+		return true;
+	});
+}
+
+async function identifyFormulas(uses: FormulaUse[]): Promise<string | undefined> {
+	const subtle = globalThis.crypto?.subtle;
+	if (!subtle) return undefined;
+	const keys = uses.map(({ tex, display }) => createFormulaKey(tex, display)).sort();
+	const digest = await subtle.digest('SHA-256', new TextEncoder().encode(JSON.stringify(keys)));
+	return Array.from(new Uint8Array(digest), (byte) => byte.toString(16).padStart(2, '0')).join('');
+}
+
 async function prepareRenderer(): Promise<FormulaRenderer | undefined> {
 	const renderer = await loadRenderer().catch(() => undefined);
 	return (await renderer?.prepare()) ? renderer : undefined;
@@ -85,13 +102,11 @@ export async function examineDocumentFormulas(
 	const examined = new Map<string, FormulaResult | undefined>(
 		uses.map(({ tex, display }) => [createFormulaKey(tex, display), undefined])
 	);
-	const budget = renderer.createBudget(signal);
-	let remainingSource = MAX_RENDERED_SOURCE_LENGTH;
+	const planned = planRendering(uses);
+	const budget = renderer.createBudget(signal, await identifyFormulas(planned));
 	let remainingElements = MAX_RENDERED_ELEMENTS;
-	for (const { tex, display, count } of uses.slice(0, MAX_RENDERED_FORMULAS)) {
+	for (const { tex, display, count } of planned) {
 		if (signal?.aborted || remainingElements <= 0) break;
-		if (tex.length > remainingSource) continue;
-		remainingSource -= tex.length;
 		const result = await renderer.render(tex, display, budget);
 		if (!result) break;
 		const elements = result.formula ? countMathElements(result.formula.children) : tex.length;

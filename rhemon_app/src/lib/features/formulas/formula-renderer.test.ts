@@ -46,8 +46,12 @@ function createRenderer(delays: Readonly<Record<string, number>> = {}) {
 	return { renderer, workers };
 }
 
-async function renderDocument(renderer: FormulaRenderer, formulas: string[]): Promise<number> {
-	const budget = renderer.createBudget();
+async function renderDocument(
+	renderer: FormulaRenderer,
+	formulas: string[],
+	source?: string
+): Promise<number> {
+	const budget = renderer.createBudget(undefined, source);
 	let rendered = 0;
 	for (const tex of formulas) {
 		const result = await renderer.render(tex, 'block', budget);
@@ -116,6 +120,20 @@ describe('FormulaRenderer', () => {
 		expect(await harmless).toBe(3);
 		expect(await Promise.all(costly)).toEqual([2, 2]);
 		expect(workers[0].received).toEqual(['s1', 't1', 'x', 'y', 'z', 's2', 't2']);
+	});
+
+	it('prefers documents whose earlier loads used the worker less', async () => {
+		const { renderer, workers } = createRenderer({ s1: 70, s2: 70, busy: 70 });
+		const first = renderDocument(renderer, ['s1'], 'costly');
+		await vi.runAllTimersAsync();
+		await first;
+		const busy = renderDocument(renderer, ['busy']);
+		const again = renderDocument(renderer, ['s2'], 'costly');
+		const fresh = renderDocument(renderer, ['x'], 'fresh');
+		await vi.runAllTimersAsync();
+
+		expect(await Promise.all([busy, again, fresh])).toEqual([1, 1, 1]);
+		expect(workers[0].received).toEqual(['s1', 'busy', 'x', 's2']);
 	});
 
 	it('serves many documents at once', async () => {
