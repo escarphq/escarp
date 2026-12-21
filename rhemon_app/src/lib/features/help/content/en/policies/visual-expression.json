@@ -11,13 +11,13 @@
 					"01a296ae-bbbf-773a-a977-4e1d6fb0aa0b",
 					"01a296ae-bbbf-773a-a977-4e279bf1df54",
 					"01a296ae-bbbf-773a-a977-4e308fcc3aa7",
-					"01a296ae-bbbf-773a-a977-4e4ea09df2b0",
-					"01a296ae-bbbf-773a-a977-4e5455bc6f31",
-					"01a296ae-bbbf-773a-a977-4e5a0b33e07c",
-					"01a296ae-bbbf-773a-a977-4e5e182f9cd7",
-					"01a296ae-bbbf-773a-a977-4e679026a04c",
-					"01a296ae-bbbf-773a-a977-4e75a32f75ca",
-					"01a296ae-bbbf-773a-a977-4e7b71f3e910"
+					"01a296ae-bbbf-773a-a977-4e4fd0744da7",
+					"01a296ae-bbbf-773a-a977-4e55fa3379bd",
+					"01a296ae-bbbf-773a-a977-4e5c114c2ea8",
+					"01a296ae-bbbf-773a-a977-4e60b8a3fd64",
+					"01a296ae-bbbf-773a-a977-4e69447a7ad4",
+					"01a296ae-bbbf-773a-a977-4e773e69b35c",
+					"01a296ae-bbbf-773a-a977-4e7d3c12f9c7"
 				],
 				"type": "article"
 			},
@@ -287,7 +287,7 @@
 					"01a296ae-bbbf-773a-a977-4e326aa5d03c",
 					"01a296ae-bbbf-773a-a977-4e358e2083f5",
 					"01a296ae-bbbf-773a-a977-4e3ab92eaa3e",
-					"01a296ae-bbbf-773a-a977-4e49f66160b8"
+					"01a296ae-bbbf-773a-a977-4e4acd700230"
 				],
 				"type": "section"
 			},
@@ -315,7 +315,7 @@
 					{
 						"content": [
 							{
-								"text": "Articles can currently consist of text with headings and lists, images, key facts, rectangles, ellipses, drawings and groups of these elements. Rhemon Studio can only display key facts so far; you edit them in the simple editor. Tables, charts and formulas do not exist as elements of their own yet; they are in development. The advice below applies however a chart or table was made, for example as an uploaded image.",
+								"text": "Articles can consist of text with headings, lists and quotes, images, key facts, tables, charts, formulas, shapes, drawings, connecting lines and groups of these elements. Rhemon Studio can only display key facts so far; you edit them in the simple editor. The advice below applies however a chart or table was made, also as an uploaded image.",
 								"type": "text"
 							}
 						],
@@ -537,24 +537,43 @@
 								]
 							},
 							{
-								"text": " If you arrange a table or chart from text and shapes, put each label directly before its value in the reading order. Reader view shows the text without the shapes, so it has to make sense on its own.",
+								"text": " Use the table and chart elements rather than images of them. Readers can then read the values, and screen readers announce them. Give every chart a title and a description.",
 								"type": "text"
 							}
 						],
 						"id": "01a296ae-bbbf-773a-a977-4e486827fc37",
 						"type": "paragraph"
+					},
+					{
+						"content": [
+							{
+								"text": "Recommended.",
+								"type": "text",
+								"marks": [
+									{
+										"type": "emphasis"
+									}
+								]
+							},
+							{
+								"text": " If you still arrange a table or chart from text and shapes, put each label directly before its value in the reading order. Reader view shows the text without the shapes, so it has to make sense on its own.",
+								"type": "text"
+							}
+						],
+						"id": "01a296ae-bbbf-773a-a977-4e49f66160b8",
+						"type": "paragraph"
 					}
 				],
 				"type": "text"
 			},
-			"01a296ae-bbbf-773a-a977-4e49f66160b8": {
+			"01a296ae-bbbf-773a-a977-4e4acd700230": {
 				"children": [
-					"01a296ae-bbbf-773a-a977-4e4acd700230",
-					"01a296ae-bbbf-773a-a977-4e4b403407c2"
+					"01a296ae-bbbf-773a-a977-4e4b403407c2",
+					"01a296ae-bbbf-773a-a977-4e4cd5557584"
 				],
 				"type": "section"
 			},
-			"01a296ae-bbbf-773a-a977-4e4acd700230": {
+			"01a296ae-bbbf-773a-a977-4e4b403407c2": {
 				"content": [
 					{
 						"text": "Diagrams, maps and reconstructions",
@@ -563,7 +582,7 @@
 				],
 				"type": "heading"
 			},
-			"01a296ae-bbbf-773a-a977-4e4b403407c2": {
+			"01a296ae-bbbf-773a-a977-4e4cd5557584": {
 				"blocks": [
 					{
 						"content": [
@@ -581,7 +600,7 @@
 								"type": "text"
 							}
 						],
-						"id": "01a296ae-bbbf-773a-a977-4e4cd5557584",
+						"id": "01a296ae-bbbf-773a-a977-4e4d2baff38a",
 						"type": "paragraph"
 					},
 					{
@@ -600,20 +619,20 @@
 								"type": "text"
 							}
 						],
-						"id": "01a296ae-bbbf-773a-a977-4e4d2baff38a",
+						"id": "01a296ae-bbbf-773a-a977-4e4ea09df2b0",
 						"type": "paragraph"
 					}
 				],
 				"type": "text"
 			},
-			"01a296ae-bbbf-773a-a977-4e4ea09df2b0": {
+			"01a296ae-bbbf-773a-a977-4e4fd0744da7": {
 				"children": [
-					"01a296ae-bbbf-773a-a977-4e4fd0744da7",
-					"01a296ae-bbbf-773a-a977-4e5084f0bab4"
+					"01a296ae-bbbf-773a-a977-4e5084f0bab4",
+					"01a296ae-bbbf-773a-a977-4e513d7d53f1"
 				],
 				"type": "section"
 			},
-			"01a296ae-bbbf-773a-a977-4e4fd0744da7": {
+			"01a296ae-bbbf-773a-a977-4e5084f0bab4": {
 				"content": [
 					{
 						"text": "Typography and color",
@@ -622,16 +641,16 @@
 				],
 				"type": "heading"
 			},
-			"01a296ae-bbbf-773a-a977-4e5084f0bab4": {
+			"01a296ae-bbbf-773a-a977-4e513d7d53f1": {
 				"blocks": [
 					{
 						"content": [
 							{
-								"text": "Fonts, text colors and backgrounds cannot be chosen yet; this is in development. The fill of shapes and the color of drawings can. A shape behind a text acts as its background.",
+								"text": "In Rhemon Studio you can choose fonts, text colors, backgrounds, gradients, borders and shadows. A shape behind a text also acts as its background.",
 								"type": "text"
 							}
 						],
-						"id": "01a296ae-bbbf-773a-a977-4e513d7d53f1",
+						"id": "01a296ae-bbbf-773a-a977-4e5231d18d4f",
 						"type": "paragraph"
 					},
 					{
@@ -650,30 +669,30 @@
 								"type": "text"
 							}
 						],
-						"id": "01a296ae-bbbf-773a-a977-4e5231d18d4f",
+						"id": "01a296ae-bbbf-773a-a977-4e5386a95c01",
 						"type": "paragraph"
 					},
 					{
 						"content": [
 							{
-								"text": "No automatic contrast check exists, so contrast is your responsibility; a free contrast checker takes seconds.",
+								"text": "Studio points out text whose contrast to its own background is too low. It does not see everything, for example text over an image or a shape, so check the contrast yourself as well; a free contrast checker takes seconds.",
 								"type": "text"
 							}
 						],
-						"id": "01a296ae-bbbf-773a-a977-4e5386a95c01",
+						"id": "01a296ae-bbbf-773a-a977-4e5455bc6f31",
 						"type": "paragraph"
 					}
 				],
 				"type": "text"
 			},
-			"01a296ae-bbbf-773a-a977-4e5455bc6f31": {
+			"01a296ae-bbbf-773a-a977-4e55fa3379bd": {
 				"children": [
-					"01a296ae-bbbf-773a-a977-4e55fa3379bd",
-					"01a296ae-bbbf-773a-a977-4e5627084ad0"
+					"01a296ae-bbbf-773a-a977-4e5627084ad0",
+					"01a296ae-bbbf-773a-a977-4e5735b69f3a"
 				],
 				"type": "section"
 			},
-			"01a296ae-bbbf-773a-a977-4e55fa3379bd": {
+			"01a296ae-bbbf-773a-a977-4e5627084ad0": {
 				"content": [
 					{
 						"text": "Image composition",
@@ -682,7 +701,7 @@
 				],
 				"type": "heading"
 			},
-			"01a296ae-bbbf-773a-a977-4e5627084ad0": {
+			"01a296ae-bbbf-773a-a977-4e5735b69f3a": {
 				"blocks": [
 					{
 						"content": [
@@ -700,7 +719,17 @@
 								"type": "text"
 							}
 						],
-						"id": "01a296ae-bbbf-773a-a977-4e5735b69f3a",
+						"id": "01a296ae-bbbf-773a-a977-4e583b9ba1bd",
+						"type": "paragraph"
+					},
+					{
+						"content": [
+							{
+								"text": "Cropping an image in Rhemon Studio only changes the part that is shown. The whole uploaded image stays publicly available, so cropping cannot hide anything, such as a face or a name in the background.",
+								"type": "text"
+							}
+						],
+						"id": "01a296ae-bbbf-773a-a977-4e59798215b8",
 						"type": "paragraph"
 					},
 					{
@@ -719,7 +748,7 @@
 								"type": "text"
 							}
 						],
-						"id": "01a296ae-bbbf-773a-a977-4e583b9ba1bd",
+						"id": "01a296ae-bbbf-773a-a977-4e5a0b33e07c",
 						"type": "paragraph"
 					},
 					{
@@ -738,20 +767,20 @@
 								"type": "text"
 							}
 						],
-						"id": "01a296ae-bbbf-773a-a977-4e59798215b8",
+						"id": "01a296ae-bbbf-773a-a977-4e5be6198d17",
 						"type": "paragraph"
 					}
 				],
 				"type": "text"
 			},
-			"01a296ae-bbbf-773a-a977-4e5a0b33e07c": {
+			"01a296ae-bbbf-773a-a977-4e5c114c2ea8": {
 				"children": [
-					"01a296ae-bbbf-773a-a977-4e5be6198d17",
-					"01a296ae-bbbf-773a-a977-4e5c114c2ea8"
+					"01a296ae-bbbf-773a-a977-4e5de9efabbc",
+					"01a296ae-bbbf-773a-a977-4e5e182f9cd7"
 				],
 				"type": "section"
 			},
-			"01a296ae-bbbf-773a-a977-4e5be6198d17": {
+			"01a296ae-bbbf-773a-a977-4e5de9efabbc": {
 				"content": [
 					{
 						"text": "Respectful design of serious subjects",
@@ -760,7 +789,7 @@
 				],
 				"type": "heading"
 			},
-			"01a296ae-bbbf-773a-a977-4e5c114c2ea8": {
+			"01a296ae-bbbf-773a-a977-4e5e182f9cd7": {
 				"blocks": [
 					{
 						"content": [
@@ -778,20 +807,20 @@
 								"type": "text"
 							}
 						],
-						"id": "01a296ae-bbbf-773a-a977-4e5de9efabbc",
+						"id": "01a296ae-bbbf-773a-a977-4e5ff009e792",
 						"type": "paragraph"
 					}
 				],
 				"type": "text"
 			},
-			"01a296ae-bbbf-773a-a977-4e5e182f9cd7": {
+			"01a296ae-bbbf-773a-a977-4e60b8a3fd64": {
 				"children": [
-					"01a296ae-bbbf-773a-a977-4e5ff009e792",
-					"01a296ae-bbbf-773a-a977-4e60b8a3fd64"
+					"01a296ae-bbbf-773a-a977-4e61f986fb61",
+					"01a296ae-bbbf-773a-a977-4e625bac7276"
 				],
 				"type": "section"
 			},
-			"01a296ae-bbbf-773a-a977-4e5ff009e792": {
+			"01a296ae-bbbf-773a-a977-4e61f986fb61": {
 				"content": [
 					{
 						"text": "Readability and accessibility",
@@ -800,7 +829,7 @@
 				],
 				"type": "heading"
 			},
-			"01a296ae-bbbf-773a-a977-4e60b8a3fd64": {
+			"01a296ae-bbbf-773a-a977-4e625bac7276": {
 				"blocks": [
 					{
 						"content": [
@@ -809,7 +838,7 @@
 								"type": "text"
 							}
 						],
-						"id": "01a296ae-bbbf-773a-a977-4e61f986fb61",
+						"id": "01a296ae-bbbf-773a-a977-4e635958f672",
 						"type": "paragraph"
 					},
 					{
@@ -828,7 +857,7 @@
 								"type": "text"
 							}
 						],
-						"id": "01a296ae-bbbf-773a-a977-4e625bac7276",
+						"id": "01a296ae-bbbf-773a-a977-4e647abb8e5c",
 						"type": "paragraph"
 					},
 					{
@@ -838,17 +867,17 @@
 								"type": "text"
 							}
 						],
-						"id": "01a296ae-bbbf-773a-a977-4e635958f672",
+						"id": "01a296ae-bbbf-773a-a977-4e65809731eb",
 						"type": "paragraph"
 					},
 					{
 						"content": [
 							{
-								"text": "Reader view is a switch on designed articles. Any reader can turn the design off at any time and get the content in reading order, without free positions, canvas sizes or shapes (rectangles and ellipses). Drawings with alt text stay visible in the reading order; drawings without it count as decoration and are left out. Reader view is a safety net, so you can be bold.",
+								"text": "Reader view is a switch on designed articles. Any reader can turn the design off at any time and get the content in reading order, without free positions, canvas sizes, styles or shapes. Images, tables, charts and formulas stay. Drawings with alt text stay visible in the reading order, scaled to the width of the column; without alt text they count as decoration and are left out. Connecting lines are not shown; only screen readers announce their alt text, so say in the text what a connection means. Reader view is a safety net, so you can be bold.",
 								"type": "text"
 							}
 						],
-						"id": "01a296ae-bbbf-773a-a977-4e647abb8e5c",
+						"id": "01a296ae-bbbf-773a-a977-4e6678ab19d2",
 						"type": "paragraph"
 					},
 					{
@@ -867,7 +896,7 @@
 								"type": "text"
 							}
 						],
-						"id": "01a296ae-bbbf-773a-a977-4e65809731eb",
+						"id": "01a296ae-bbbf-773a-a977-4e679026a04c",
 						"type": "paragraph"
 					},
 					{
@@ -877,20 +906,20 @@
 								"type": "text"
 							}
 						],
-						"id": "01a296ae-bbbf-773a-a977-4e6678ab19d2",
+						"id": "01a296ae-bbbf-773a-a977-4e68bbc18bb0",
 						"type": "paragraph"
 					}
 				],
 				"type": "text"
 			},
-			"01a296ae-bbbf-773a-a977-4e679026a04c": {
+			"01a296ae-bbbf-773a-a977-4e69447a7ad4": {
 				"children": [
-					"01a296ae-bbbf-773a-a977-4e68bbc18bb0",
-					"01a296ae-bbbf-773a-a977-4e69447a7ad4"
+					"01a296ae-bbbf-773a-a977-4e6af7a4bbeb",
+					"01a296ae-bbbf-773a-a977-4e6b77383fcf"
 				],
 				"type": "section"
 			},
-			"01a296ae-bbbf-773a-a977-4e68bbc18bb0": {
+			"01a296ae-bbbf-773a-a977-4e6af7a4bbeb": {
 				"content": [
 					{
 						"text": "When Rhemon steps in",
@@ -899,7 +928,7 @@
 				],
 				"type": "heading"
 			},
-			"01a296ae-bbbf-773a-a977-4e69447a7ad4": {
+			"01a296ae-bbbf-773a-a977-4e6b77383fcf": {
 				"blocks": [
 					{
 						"content": [
@@ -917,7 +946,7 @@
 								"type": "text"
 							}
 						],
-						"id": "01a296ae-bbbf-773a-a977-4e6af7a4bbeb",
+						"id": "01a296ae-bbbf-773a-a977-4e6c6f8b7016",
 						"type": "paragraph"
 					},
 					{
@@ -927,11 +956,11 @@
 								"type": "text"
 							}
 						],
-						"id": "01a296ae-bbbf-773a-a977-4e6b77383fcf",
+						"id": "01a296ae-bbbf-773a-a977-4e6d30e3930e",
 						"type": "paragraph"
 					},
 					{
-						"id": "01a296ae-bbbf-773a-a977-4e6c6f8b7016",
+						"id": "01a296ae-bbbf-773a-a977-4e6eff0cee7e",
 						"items": [
 							{
 								"content": [
@@ -949,7 +978,7 @@
 										"type": "text"
 									}
 								],
-								"id": "01a296ae-bbbf-773a-a977-4e6d30e3930e"
+								"id": "01a296ae-bbbf-773a-a977-4e6f04ddb400"
 							},
 							{
 								"content": [
@@ -967,7 +996,7 @@
 										"type": "text"
 									}
 								],
-								"id": "01a296ae-bbbf-773a-a977-4e6eff0cee7e"
+								"id": "01a296ae-bbbf-773a-a977-4e70f08f9db0"
 							},
 							{
 								"content": [
@@ -985,7 +1014,7 @@
 										"type": "text"
 									}
 								],
-								"id": "01a296ae-bbbf-773a-a977-4e6f04ddb400"
+								"id": "01a296ae-bbbf-773a-a977-4e715fc23c74"
 							},
 							{
 								"content": [
@@ -1003,7 +1032,7 @@
 										"type": "text"
 									}
 								],
-								"id": "01a296ae-bbbf-773a-a977-4e70f08f9db0"
+								"id": "01a296ae-bbbf-773a-a977-4e72478cd9bf"
 							},
 							{
 								"content": [
@@ -1021,7 +1050,7 @@
 										"type": "text"
 									}
 								],
-								"id": "01a296ae-bbbf-773a-a977-4e715fc23c74"
+								"id": "01a296ae-bbbf-773a-a977-4e732b475a59"
 							}
 						],
 						"ordered": false,
@@ -1043,7 +1072,7 @@
 								"type": "text"
 							}
 						],
-						"id": "01a296ae-bbbf-773a-a977-4e72478cd9bf",
+						"id": "01a296ae-bbbf-773a-a977-4e74156d0f1b",
 						"type": "paragraph"
 					},
 					{
@@ -1062,7 +1091,7 @@
 								"type": "text"
 							}
 						],
-						"id": "01a296ae-bbbf-773a-a977-4e732b475a59",
+						"id": "01a296ae-bbbf-773a-a977-4e75a32f75ca",
 						"type": "paragraph"
 					},
 					{
@@ -1081,20 +1110,20 @@
 								"type": "text"
 							}
 						],
-						"id": "01a296ae-bbbf-773a-a977-4e74156d0f1b",
+						"id": "01a296ae-bbbf-773a-a977-4e761d669c5c",
 						"type": "paragraph"
 					}
 				],
 				"type": "text"
 			},
-			"01a296ae-bbbf-773a-a977-4e75a32f75ca": {
+			"01a296ae-bbbf-773a-a977-4e773e69b35c": {
 				"children": [
-					"01a296ae-bbbf-773a-a977-4e761d669c5c",
-					"01a296ae-bbbf-773a-a977-4e773e69b35c"
+					"01a296ae-bbbf-773a-a977-4e78b5738531",
+					"01a296ae-bbbf-773a-a977-4e79458f11cc"
 				],
 				"type": "section"
 			},
-			"01a296ae-bbbf-773a-a977-4e761d669c5c": {
+			"01a296ae-bbbf-773a-a977-4e78b5738531": {
 				"content": [
 					{
 						"text": "Other people's design",
@@ -1103,7 +1132,7 @@
 				],
 				"type": "heading"
 			},
-			"01a296ae-bbbf-773a-a977-4e773e69b35c": {
+			"01a296ae-bbbf-773a-a977-4e79458f11cc": {
 				"blocks": [
 					{
 						"content": [
@@ -1112,7 +1141,7 @@
 								"type": "text"
 							}
 						],
-						"id": "01a296ae-bbbf-773a-a977-4e78b5738531",
+						"id": "01a296ae-bbbf-773a-a977-4e7aace66c20",
 						"type": "paragraph"
 					},
 					{
@@ -1131,7 +1160,7 @@
 								"type": "text"
 							}
 						],
-						"id": "01a296ae-bbbf-773a-a977-4e79458f11cc",
+						"id": "01a296ae-bbbf-773a-a977-4e7b71f3e910",
 						"type": "paragraph"
 					},
 					{
@@ -1150,20 +1179,20 @@
 								"type": "text"
 							}
 						],
-						"id": "01a296ae-bbbf-773a-a977-4e7aace66c20",
+						"id": "01a296ae-bbbf-773a-a977-4e7c70822397",
 						"type": "paragraph"
 					}
 				],
 				"type": "text"
 			},
-			"01a296ae-bbbf-773a-a977-4e7b71f3e910": {
+			"01a296ae-bbbf-773a-a977-4e7d3c12f9c7": {
 				"children": [
-					"01a296ae-bbbf-773a-a977-4e7c70822397",
-					"01a296ae-bbbf-773a-a977-4e7d3c12f9c7"
+					"01a296ae-bbbf-773a-a977-4e7e44d10e8e",
+					"01a296ae-bbbf-773a-a977-4e7f7108564b"
 				],
 				"type": "section"
 			},
-			"01a296ae-bbbf-773a-a977-4e7c70822397": {
+			"01a296ae-bbbf-773a-a977-4e7e44d10e8e": {
 				"content": [
 					{
 						"text": "Ideas for your design",
@@ -1172,7 +1201,7 @@
 				],
 				"type": "heading"
 			},
-			"01a296ae-bbbf-773a-a977-4e7d3c12f9c7": {
+			"01a296ae-bbbf-773a-a977-4e7f7108564b": {
 				"blocks": [
 					{
 						"content": [
@@ -1190,11 +1219,11 @@
 								"type": "text"
 							}
 						],
-						"id": "01a296ae-bbbf-773a-a977-4e7e44d10e8e",
+						"id": "01a296ae-bbbf-773a-a977-4e802678e6a2",
 						"type": "paragraph"
 					},
 					{
-						"id": "01a296ae-bbbf-773a-a977-4e7f7108564b",
+						"id": "01a296ae-bbbf-773a-a977-4e81d3da9740",
 						"items": [
 							{
 								"content": [
@@ -1203,7 +1232,7 @@
 										"type": "text"
 									}
 								],
-								"id": "01a296ae-bbbf-773a-a977-4e802678e6a2"
+								"id": "01a296ae-bbbf-773a-a977-4e82f39afcb1"
 							},
 							{
 								"content": [
@@ -1212,7 +1241,7 @@
 										"type": "text"
 									}
 								],
-								"id": "01a296ae-bbbf-773a-a977-4e81d3da9740"
+								"id": "01a296ae-bbbf-773a-a977-4e831b0c398d"
 							},
 							{
 								"content": [
@@ -1221,7 +1250,7 @@
 										"type": "text"
 									}
 								],
-								"id": "01a296ae-bbbf-773a-a977-4e82f39afcb1"
+								"id": "01a296ae-bbbf-773a-a977-4e8430f9ca60"
 							},
 							{
 								"content": [
@@ -1230,7 +1259,7 @@
 										"type": "text"
 									}
 								],
-								"id": "01a296ae-bbbf-773a-a977-4e831b0c398d"
+								"id": "01a296ae-bbbf-773a-a977-4e85e94bf874"
 							},
 							{
 								"content": [
@@ -1239,7 +1268,7 @@
 										"type": "text"
 									}
 								],
-								"id": "01a296ae-bbbf-773a-a977-4e8430f9ca60"
+								"id": "01a296ae-bbbf-773a-a977-4e8616164899"
 							},
 							{
 								"content": [
@@ -1248,7 +1277,7 @@
 										"type": "text"
 									}
 								],
-								"id": "01a296ae-bbbf-773a-a977-4e85e94bf874"
+								"id": "01a296ae-bbbf-773a-a977-4e8776d308c1"
 							}
 						],
 						"ordered": false,
