@@ -21,7 +21,25 @@ export const CONSOLE_SECTIONS: readonly ConsoleSection[] = [
 		label: m.console_accounts_title,
 		description: m.console_accounts_description,
 		route: '/console/accounts',
-		permissions: ['accounts.restrict', 'roles.assign']
+		permissions: ['accounts.admit', 'accounts.restrict', 'roles.assign']
+	},
+	{
+		label: m.console_invitations_title,
+		description: m.console_invitations_description,
+		route: '/console/invitations',
+		permissions: ['invitations.manage']
+	},
+	{
+		label: m.console_admissions_title,
+		description: m.console_admissions_description,
+		route: '/console/admissions',
+		permissions: ['accounts.admit']
+	},
+	{
+		label: m.console_access_title,
+		description: m.console_access_description,
+		route: '/console/access',
+		permissions: ['instance.configure']
 	},
 	{
 		label: m.console_protection_title,

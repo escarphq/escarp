@@ -21,12 +21,14 @@ const DETAIL_LABELS: ReadonlyMap<string, () => string> = new Map([
 	['address_replaced', m.console_audit_detail_address_replaced],
 	['addresses', m.console_audit_detail_addresses],
 	['addresses_unidentified', m.console_audit_detail_addresses_unidentified],
+	['admission_source', m.console_audit_detail_admission_source],
 	['article_id', m.console_audit_detail_article_id],
 	['author_id', m.console_audit_detail_author_id],
 	['biography_reset', m.console_audit_detail_biography_reset],
 	['case_reference', m.console_audit_detail_case_reference],
 	['category', m.console_audit_detail_category],
 	['confirm_irreversible', m.console_audit_detail_confirm_irreversible],
+	['current', m.console_audit_detail_current],
 	['display_name_reset', m.console_audit_detail_display_name_reset],
 	['document_redacted', m.console_audit_detail_document_redacted],
 	['document_unresolved', m.console_audit_detail_document_unresolved],
@@ -42,6 +44,7 @@ const DETAIL_LABELS: ReadonlyMap<string, () => string> = new Map([
 	['holders', m.console_audit_detail_holders],
 	['identity_adopted', m.console_audit_detail_identity_adopted],
 	['implied_sources', m.console_audit_detail_implied_sources],
+	['kind', m.console_audit_detail_kind],
 	['media', m.console_audit_detail_media],
 	['media_removals_queued', m.console_audit_detail_media_removals_queued],
 	['missing_addresses', m.console_audit_detail_missing_addresses],
@@ -50,6 +53,7 @@ const DETAIL_LABELS: ReadonlyMap<string, () => string> = new Map([
 	['owner_id', m.console_audit_detail_owner_id],
 	['permission', m.console_audit_detail_permission],
 	['permissions', m.console_audit_detail_permissions],
+	['previous', m.console_audit_detail_previous],
 	['previous_name', m.console_audit_detail_previous_name],
 	['protection_id', m.console_audit_detail_protection_id],
 	['re_resolved_revisions', m.console_audit_detail_re_resolved_revisions],
@@ -98,6 +102,34 @@ const COMMENT_STATE_LABELS: ReadonlyMap<string, () => string> = new Map([
 	['visible', m.console_audit_state_visible]
 ]);
 
+const INSTANCE_MODE_LABELS: ReadonlyMap<string, () => string> = new Map([
+	['public', m.console_access_public],
+	['private', m.console_access_private],
+	['open', m.console_access_registration_open],
+	['invitation_only', m.console_access_registration_invitation_only],
+	['closed', m.console_access_registration_closed]
+]);
+
+const VALUE_LABELS: ReadonlyMap<string, ReadonlyMap<string, () => string>> = new Map([
+	[
+		'admission_source',
+		new Map([
+			['invitation', m.console_admissions_source_invitation],
+			['administrator', m.console_admissions_source_administrator],
+			[COMMAND_LINE, m.console_admissions_source_command_line]
+		])
+	],
+	['current', INSTANCE_MODE_LABELS],
+	[
+		'kind',
+		new Map([
+			['personal', m.console_invitations_kind_personal],
+			['transferable', m.console_invitations_kind_transferable]
+		])
+	],
+	['previous', INSTANCE_MODE_LABELS]
+]);
+
 function describeEndTime(value: unknown): string {
 	if (value === null) return m.console_audit_value_no_end();
 	if (typeof value !== 'string' || Number.isNaN(Date.parse(value)))
@@ -115,6 +147,8 @@ function describeKnownValue(key: string, value: unknown): string {
 		return describeRedactionCategory(value);
 	}
 	if (key === 'source' && value === COMMAND_LINE) return m.console_audit_source_command_line();
+	const valueLabels = VALUE_LABELS.get(key);
+	if (valueLabels && typeof value === 'string') return valueLabels.get(value)?.() ?? value;
 	return describePlainValue(value);
 }
 

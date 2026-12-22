@@ -25,6 +25,8 @@
 
 	let { data, children }: LayoutProps = $props();
 
+	const UNKNOWN_ACCESS = 'unknown';
+
 	const accountSession = setAccountSession(new AccountSession());
 	setConsoleAccess(new ConsoleAccess());
 	const unreadNotifications = setUnreadNotifications(new UnreadNotifications());
@@ -38,6 +40,10 @@
 	$effect(() =>
 		unreadNotifications.follow(restricted ? null : (accountSession.account?.id ?? null))
 	);
+
+	$effect(() => {
+		document.documentElement.dataset.instanceAccess = data.instance?.access ?? UNKNOWN_ACCESS;
+	});
 
 	onMount(() => {
 		themePreference.load();

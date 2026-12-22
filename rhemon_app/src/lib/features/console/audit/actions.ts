@@ -12,6 +12,12 @@ const ACTION_LABELS: ReadonlyMap<string, Describe> = new Map([
 	['comment.removed', m.console_audit_action_comment_removed],
 	['comment.restored', m.console_audit_action_comment_restored],
 	['administrator.granted', m.console_audit_action_administrator_granted],
+	['admission.granted', m.console_audit_action_admission_granted],
+	['admission.withdrawn', m.console_audit_action_admission_withdrawn],
+	['invitation.created', m.console_audit_action_invitation_created],
+	['invitation.revoked', m.console_audit_action_invitation_revoked],
+	['instance.access_changed', m.console_audit_action_instance_access_changed],
+	['instance.registration_changed', m.console_audit_action_instance_registration_changed],
 	['role.created', m.console_audit_action_role_created],
 	['role.renamed', m.console_audit_action_role_renamed],
 	['role.deleted', m.console_audit_action_role_deleted],
@@ -31,6 +37,9 @@ const ACTION_LABELS: ReadonlyMap<string, Describe> = new Map([
 
 const DOMAIN_LABELS: ReadonlyMap<string, Describe> = new Map([
 	['account.*', m.console_audit_domain_account],
+	['admission.*', m.console_audit_domain_admission],
+	['invitation.*', m.console_audit_domain_invitation],
+	['instance.*', m.console_audit_domain_instance],
 	['article.*', m.console_audit_domain_article],
 	['comment.*', m.console_audit_domain_comment],
 	['role.*', m.console_audit_domain_role],
@@ -48,13 +57,17 @@ const TARGET_LABELS: ReadonlyMap<string, Describe> = new Map([
 	['report_case', m.console_audit_target_report_case],
 	['article', m.console_audit_target_article],
 	['comment', m.console_audit_target_comment],
-	['profile', m.console_audit_target_profile]
+	['profile', m.console_audit_target_profile],
+	['invitation', m.console_audit_target_invitation],
+	['instance', m.console_audit_target_instance]
 ]);
 
 const FILTERABLE_TARGETS = [
 	'article',
 	'comment',
 	'identity',
+	'invitation',
+	'instance',
 	'role',
 	'media',
 	'redaction',

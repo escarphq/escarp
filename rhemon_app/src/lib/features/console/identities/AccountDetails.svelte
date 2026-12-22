@@ -7,6 +7,7 @@
 	import { describeSettingsFailure } from '#lib/features/account-settings/failures.ts';
 	import { m } from '#lib/paraglide/messages.js';
 	import { getConsoleAccess } from '../console-access.svelte.ts';
+	import IdentityAdmission from '../admissions/IdentityAdmission.svelte';
 	import ConsolePanel from '../ConsolePanel.svelte';
 	import IdentityRestrictions from '../restrictions/IdentityRestrictions.svelte';
 	import IdentityRoles from '../roles/IdentityRoles.svelte';
@@ -57,6 +58,9 @@
 	{/if}
 	{#if identity}
 		<IdentityMarks {identity} />
+		{#if access.can('accounts.admit')}
+			<IdentityAdmission {identity} />
+		{/if}
 		{#if access.can('accounts.restrict')}
 			<IdentityRestrictions {identity} onchange={() => void load()} />
 		{/if}
