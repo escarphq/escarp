@@ -27,6 +27,8 @@ const NODE_COLOR_PATHS: Readonly<Record<string, readonly ColorPath[]>> = {
 	chart: [['series', EVERY_ITEM, 'color']]
 };
 
+const PALETTE_COLOR_PATH: ColorPath = ['palette', EVERY_ITEM, 'color'];
+
 export interface DocumentColor {
 	color: string;
 	uses: number;
@@ -77,6 +79,14 @@ export function listColorLocations(document: ArticleDocument): ColorLocation[] {
 	return locations;
 }
 
+export function listPaletteLocations(document: ArticleDocument): ColorLocation[] {
+	const locations: ColorLocation[] = [];
+	visitPath(document.nodes[document.root], PALETTE_COLOR_PATH, [], (path, color) =>
+		locations.push({ nodeId: document.root, path, color })
+	);
+	return locations;
+}
+
 export function normalizeColor(color: string): string {
 	return color.toLowerCase();
 }
@@ -111,7 +121,8 @@ function replaceAt(
 export function replaceColor(document: ArticleDocument, from: string, to: string): Operation[] {
 	const target = normalizeColor(from);
 	const changed = new Map<NodeId, Record<string, unknown>>();
-	for (const { nodeId, path, color } of listColorLocations(document)) {
+	const locations = [...listColorLocations(document), ...listPaletteLocations(document)];
+	for (const { nodeId, path, color } of locations) {
 		if (normalizeColor(color) !== target) continue;
 		const node = changed.get(nodeId) ?? { ...document.nodes[nodeId] };
 		const [field, ...rest] = path;

@@ -1,7 +1,12 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 
 import { describe, expect, it } from 'vitest';
-import { listColorLocations, listDocumentColors, replaceColor } from './color-fields.ts';
+import {
+	listColorLocations,
+	listDocumentColors,
+	listPaletteLocations,
+	replaceColor
+} from './color-fields.ts';
 import { resolveColor } from './colors.ts';
 import { applyTransaction } from './operations.ts';
 import type { ArticleDocument, DocumentNode } from './types.ts';
@@ -69,8 +74,8 @@ describe('color fields', () => {
 		for (const [path, document] of Object.entries(fixtures)) {
 			const found: string[] = [];
 			for (const [id, node] of Object.entries(document.nodes)) findColorStrings(node, id, found);
-			const located = listColorLocations(document).map(({ nodeId, path: steps }) =>
-				[nodeId, ...steps].join('.')
+			const located = [...listColorLocations(document), ...listPaletteLocations(document)].map(
+				({ nodeId, path: steps }) => [nodeId, ...steps].join('.')
 			);
 			expect(located.toSorted(), path).toEqual(found.toSorted());
 		}

@@ -6,6 +6,7 @@ import { page, userEvent } from 'vitest/browser';
 import { closePage, openPage, signInTestAccount } from '#lib/testing/page-harness.ts';
 import { generateUuidV7 } from '#lib/features/documents/ids.ts';
 import { insertShape } from '../canvas/actions.ts';
+import { readPalette } from './swatches.ts';
 import { FakeDraftServer, FakeLeases, FakeLocalDrafts } from '../drafts/fake-services.ts';
 import { createNewDocument } from '../drafts/new-document.ts';
 import { openDocument } from '../drafts/open-document.ts';
@@ -82,5 +83,40 @@ describe('document colors', () => {
 		await expect.element(page.getByRole('button', { name: '0055AA, uses: 2' })).toBeVisible();
 		session.editor.store.undo();
 		expect(listFills()).toEqual([fill, fill]);
+	});
+
+	it('saves, names and recolors a color and applies it from a color field', async () => {
+		await page.getByRole('tab', { name: 'Document' }).click();
+		await page.getByRole('button', { name: /, uses: 2$/ }).click();
+		await page.getByRole('button', { name: 'Save color' }).click();
+
+		const saved = page.getByRole('button', { name: /, saved, uses: 2$/ });
+		await expect.element(saved).toHaveAttribute('aria-pressed', 'true');
+		await page.getByRole('textbox', { name: 'Name' }).fill('Brand');
+		await userEvent.keyboard('{Enter}');
+		await expect.element(page.getByRole('button', { name: 'Brand, saved, uses: 2' })).toBeVisible();
+
+		await page.getByRole('textbox', { name: 'Color hex value' }).fill('0055AA');
+		await userEvent.keyboard('{Enter}');
+		expect(listFills()).toEqual(['#0055aa', '#0055aa']);
+		expect(readPalette(session.editor.document).map(({ color, name }) => [color, name])).toEqual([
+			['#0055aa', 'Brand']
+		]);
+
+		const [shapeId] = Object.entries(session.editor.document.nodes).find(
+			([, node]) => node.type === 'shape'
+		) ?? [''];
+		session.editor.store.commit({
+			label: 'Paint',
+			operations: [{ type: 'setNodeField', nodeId: shapeId, field: 'fill', value: '#ffffff' }]
+		});
+		session.editor.selection.replace([shapeId]);
+		await page.getByRole('tab', { name: 'Design' }).click();
+		await page
+			.getByRole('list', { name: /^Saved colors for / })
+			.first()
+			.getByRole('button', { name: 'Use Brand' })
+			.click();
+		expect(listFills()).toEqual(['#0055aa', '#0055aa']);
 	});
 });

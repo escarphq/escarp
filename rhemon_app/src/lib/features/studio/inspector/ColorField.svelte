@@ -1,8 +1,11 @@
 <!-- SPDX-License-Identifier: AGPL-3.0-only -->
 <script lang="ts">
 	import { m } from '#lib/paraglide/messages.js';
+	import { readPalette } from '../palette/swatches.ts';
+	import SavedColorPicks from '../palette/SavedColorPicks.svelte';
+	import { getStudioSession } from '../session/studio-session.svelte.ts';
 	import { tooltip } from '../ui/tooltip.ts';
-	import { formatHex, parseHexInput, type HexInput } from './fill.ts';
+	import { formatHex, parseHexInput, splitFill, type HexInput } from './fill.ts';
 
 	interface Props {
 		label: string;
@@ -14,6 +17,7 @@
 		onpreview: (color: string) => void;
 		oncancel: () => void;
 		oncommit: (input: HexInput) => void;
+		saved?: boolean;
 	}
 
 	const FALLBACK_PICKER_COLOR = '#000000';
@@ -27,8 +31,18 @@
 		reason,
 		onpreview,
 		oncancel,
-		oncommit
+		oncommit,
+		saved = true
 	}: Props = $props();
+
+	const { editor } = getStudioSession();
+
+	const swatches = $derived(saved && !disabled ? readPalette(editor.store.document) : []);
+
+	function applySwatch(swatchColor: string) {
+		const parts = splitFill(swatchColor);
+		if (parts) oncommit(parts);
+	}
 
 	const errorId = $props.id();
 
@@ -124,6 +138,9 @@
 	</div>
 	{#if invalid}
 		<p id={errorId} class="error">{m.studio_color_hex_error()}</p>
+	{/if}
+	{#if swatches.length > 0}
+		<SavedColorPicks {label} {swatches} onpick={applySwatch} />
 	{/if}
 </div>
 
