@@ -20,16 +20,43 @@ import { findTopZ } from './transforms.ts';
 
 const DUPLICATE_OFFSET = 16;
 
-function isCopyable(document: ArticleDocument, tree: DocumentTree, id: NodeId): boolean {
+const SECTION_FIELDS: ReadonlySet<string> = new Set(['type', 'children']);
+
+function isCopyableSection(node: DocumentNode): boolean {
+	return Array.isArray(node.children) && Object.keys(node).every((key) => SECTION_FIELDS.has(key));
+}
+
+function isCopyableOwnNode(node: DocumentNode | undefined, opensSection: boolean): boolean {
+	if (!node) return false;
+	if (node.type === 'section') return isCopyableSection(node);
+	if (node.type === 'heading' && !opensSection) return false;
+	return isCopyableNode(node);
+}
+
+export function isCopyableSubtree(
+	document: ArticleDocument,
+	tree: DocumentTree,
+	id: NodeId,
+	opensSection = false
+): boolean {
 	const node = document.nodes[id];
 	return (
-		node?.type !== 'heading' &&
-		isCopyableNode(node) &&
-		(tree.children.get(id) ?? []).every((child) => isCopyable(document, tree, child))
+		isCopyableOwnNode(node, opensSection) &&
+		(tree.children.get(id) ?? []).every((child, index) =>
+			isCopyableSubtree(document, tree, child, node.type === 'section' && index === 0)
+		)
 	);
 }
 
-function countCopiedPoints(document: ArticleDocument, tree: DocumentTree, id: NodeId): number {
+function isCopyable(document: ArticleDocument, tree: DocumentTree, id: NodeId): boolean {
+	return document.nodes[id]?.type !== 'section' && isCopyableSubtree(document, tree, id);
+}
+
+export function countCopiedPoints(
+	document: ArticleDocument,
+	tree: DocumentTree,
+	id: NodeId
+): number {
 	const { points } = document.nodes[id];
 	const own = Array.isArray(points) ? points.length : 0;
 	return (tree.children.get(id) ?? []).reduce(
@@ -119,18 +146,18 @@ function assignCopyIds(
 	return copies;
 }
 
-export function duplicateNodes(
+export interface SubtreeCopies {
+	readonly copyIds: ReadonlyMap<NodeId, NodeId>;
+	copy: (id: NodeId) => { nodeId: NodeId; nodes: Record<NodeId, DocumentNode> } | undefined;
+}
+
+export function prepareSubtreeCopies(
 	document: ArticleDocument,
-	ids: readonly NodeId[],
+	tree: DocumentTree,
+	roots: readonly NodeId[],
 	createId: () => NodeId
-): InsertNodeOperation[] {
-	const tree = buildDocumentTree(document);
-	const ordered = tree.order.filter((id) => ids.includes(id));
-	const ranks = new Map(
-		BREAKPOINTS.map((breakpoint) => [breakpoint, rankByLayer(document, ordered, breakpoint)])
-	);
-	const inserted = new Map<NodeId, number>();
-	const copyIds = assignCopyIds(document, tree, ordered, createId);
+): SubtreeCopies {
+	const copyIds = assignCopyIds(document, tree, roots, createId);
 
 	function copySubtree(id: NodeId, copies: Record<NodeId, DocumentNode>): NodeId[] {
 		const copyId = copyIds.get(id);
@@ -142,13 +169,36 @@ export function duplicateNodes(
 		return [copyId];
 	}
 
+	return {
+		copyIds,
+		copy: (id) => {
+			const nodes: Record<NodeId, DocumentNode> = {};
+			const [nodeId] = copySubtree(id, nodes);
+			return nodeId === undefined ? undefined : { nodeId, nodes };
+		}
+	};
+}
+
+export function duplicateNodes(
+	document: ArticleDocument,
+	ids: readonly NodeId[],
+	createId: () => NodeId
+): InsertNodeOperation[] {
+	const tree = buildDocumentTree(document);
+	const ordered = tree.order.filter((id) => ids.includes(id));
+	const ranks = new Map(
+		BREAKPOINTS.map((breakpoint) => [breakpoint, rankByLayer(document, ordered, breakpoint)])
+	);
+	const inserted = new Map<NodeId, number>();
+	const copies = prepareSubtreeCopies(document, tree, ordered, createId);
+
 	return ordered.flatMap((id) => {
 		const parent = [...tree.children].find(([, children]) => children.includes(id));
 		if (!parent) return [];
 		const [parentId, siblings] = parent;
-		const nodes: Record<NodeId, DocumentNode> = {};
-		const [nodeId] = copySubtree(id, nodes);
-		if (nodeId === undefined) return [];
+		const copied = copies.copy(id);
+		if (!copied) return [];
+		const { nodeId, nodes } = copied;
 		nodes[nodeId] = moveCopy(
 			nodes[nodeId],
 			document,

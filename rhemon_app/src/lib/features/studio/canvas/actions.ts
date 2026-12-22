@@ -8,6 +8,11 @@ import type { Frame, NodeId, ShapeKind } from '#lib/features/documents/types.ts'
 import { deleteNodes } from '../connectors/connections.ts';
 import type { CanvasEditor } from './canvas-editor.svelte.ts';
 import { describeDuplicateBlocker, duplicateNodes } from './duplicate.ts';
+import {
+	describeSectionDuplicateBlocker,
+	duplicateSection,
+	findEnclosingSection
+} from './section-duplicate.ts';
 import { normalizeRotation, type Point } from './geometry.ts';
 import {
 	placeLayers,
@@ -82,6 +87,29 @@ export function duplicateSelection(editor: CanvasEditor) {
 	const operations = duplicateNodes(editor.document, editor.selectedIds, generateUuidV7);
 	if (!editor.store.commit({ label: m.studio_command_duplicate(), operations })) return;
 	editor.selection.replace(operations.map((operation) => operation.nodeId));
+}
+
+function findSelectedSection(editor: CanvasEditor): NodeId | undefined {
+	const { document, tree, selection } = editor;
+	const [chosen] = selection.ids;
+	if (selection.ids.length === 1 && document.nodes[chosen]?.type === 'section') return chosen;
+	return editor.selectedIds.length === 0
+		? undefined
+		: findEnclosingSection(document, tree, editor.selectedIds);
+}
+
+export function describeSectionDuplicateSelectionBlocker(editor: CanvasEditor): string | undefined {
+	if (editor.readerPreview) return m.studio_blocker_reader_preview_duplicate();
+	return describeSectionDuplicateBlocker(editor.document, findSelectedSection(editor));
+}
+
+export function duplicateSelectedSection(editor: CanvasEditor) {
+	if (describeSectionDuplicateSelectionBlocker(editor) !== undefined) return;
+	const section = findSelectedSection(editor) as NodeId;
+	const selected = editor.selection.ids;
+	const { operations, copies } = duplicateSection(editor.document, section, generateUuidV7);
+	if (!editor.store.commit({ label: m.studio_command_duplicate_section(), operations })) return;
+	editor.selection.replace(selected.flatMap((id) => copies.get(id) ?? []));
 }
 
 export function nudgeSelection(editor: CanvasEditor, dx: number, dy: number) {

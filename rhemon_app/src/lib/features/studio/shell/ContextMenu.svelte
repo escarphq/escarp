@@ -37,6 +37,7 @@
 			entry('paste-style'),
 			entry('crop-image'),
 			entry('duplicate'),
+			entry('duplicate-section'),
 			separator('element-1'),
 			entry('layer-front'),
 			entry('layer-forward'),

@@ -148,6 +148,7 @@ export function createMenus(session: StudioSession, navigation: MenuNavigation):
 				entry('copy-style'),
 				entry('paste-style'),
 				entry('duplicate'),
+				entry('duplicate-section'),
 				entry('delete'),
 				separator('edit-2'),
 				entry('select-all'),

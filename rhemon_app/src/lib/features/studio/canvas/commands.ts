@@ -8,7 +8,9 @@ import {
 	deleteSelection,
 	addAutoLayoutToSelection,
 	describeDuplicateSelectionBlocker,
+	describeSectionDuplicateSelectionBlocker,
 	describeGroupSelectionBlocker,
+	duplicateSelectedSection,
 	duplicateSelection,
 	describeUngroupSelectionBlocker,
 	groupSelection,
@@ -109,6 +111,14 @@ export function createCanvasCommands(editor: CanvasEditor): Command[] {
 			isAvailable: () => describeDuplicateSelectionBlocker(editor) === undefined,
 			unavailableReason: () => describeDuplicateSelectionBlocker(editor),
 			run: () => duplicateSelection(editor)
+		},
+		{
+			id: 'duplicate-section',
+			changesDocument: true,
+			label: m.studio_command_duplicate_section(),
+			isAvailable: () => describeSectionDuplicateSelectionBlocker(editor) === undefined,
+			unavailableReason: () => describeSectionDuplicateSelectionBlocker(editor),
+			run: () => duplicateSelectedSection(editor)
 		},
 		{
 			id: 'select-all',
