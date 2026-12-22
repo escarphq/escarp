@@ -11119,13 +11119,15 @@ components:
           $ref: "#/components/schemas/ArticleReference"
         actor:
           type: object
-          required: [id, username]
+          required: [id, username, kind]
           properties:
             id:
               type: string
               format: uuid
             username:
               type: string
+            kind:
+              $ref: "#/components/schemas/IdentityKind"
         revision:
           description: Null unless `kind` is `article_changed`.
           oneOf:
@@ -11575,13 +11577,15 @@ components:
           $ref: "#/components/schemas/ContentLanguage"
         changed_by:
           type: object
-          required: [id, username]
+          required: [id, username, kind]
           properties:
             id:
               type: string
               format: uuid
             username:
               type: string
+            kind:
+              $ref: "#/components/schemas/IdentityKind"
         created_at:
           type: string
           format: date-time
@@ -11641,13 +11645,15 @@ components:
           description: >
             Null only for the neutral address that a command-line replay of a
             takedown register entry sets without an operator account.
-          required: [id, username]
+          required: [id, username, kind]
           properties:
             id:
               type: string
               format: uuid
             username:
               type: string
+            kind:
+              $ref: "#/components/schemas/IdentityKind"
         created_at:
           type: string
           format: date-time
@@ -11927,13 +11933,15 @@ components:
             - type: "null"
         changed_by:
           type: object
-          required: [id, username]
+          required: [id, username, kind]
           properties:
             id:
               type: string
               format: uuid
             username:
               type: string
+            kind:
+              $ref: "#/components/schemas/IdentityKind"
         created_at:
           type: string
           format: date-time
@@ -11964,13 +11972,15 @@ components:
           description: The current revision of the article when the kind changed.
         changed_by:
           type: object
-          required: [id, username]
+          required: [id, username, kind]
           properties:
             id:
               type: string
               format: uuid
             username:
               type: string
+            kind:
+              $ref: "#/components/schemas/IdentityKind"
         created_at:
           type: string
           format: date-time
@@ -12025,13 +12035,15 @@ components:
           description: >
             Null only for the neutral address that a command-line replay of a
             takedown register entry sets without an operator account.
-          required: [id, username]
+          required: [id, username, kind]
           properties:
             id:
               type: string
               format: uuid
             username:
               type: string
+            kind:
+              $ref: "#/components/schemas/IdentityKind"
         created_at:
           type: string
           format: date-time

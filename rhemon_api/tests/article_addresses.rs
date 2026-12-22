@@ -1002,13 +1002,14 @@ async fn publishes_the_address_history_in_pages(pool: PgPool) {
             "slug": "city",
             "reason": "Clearer address",
             "reason_redacted": false,
-            "changed_by": { "id": jane.as_uuid(), "username": "jane" },
+            "changed_by": { "id": jane.as_uuid(), "username": "jane", "kind": "bot" },
             "created_at": newest["created_at"]
         })
     );
     assert!(newest["created_at"].as_str().unwrap().ends_with('Z'));
     assert_eq!(first.body["changes"][1]["reason"], Value::Null);
     assert_eq!(first.body["changes"][1]["changed_by"]["username"], "john");
+    assert_eq!(first.body["changes"][1]["changed_by"]["kind"], "bot");
     assert_eq!(first.body["next_cursor"], first.body["changes"][1]["id"]);
 
     let cursor = first.body["next_cursor"].as_str().unwrap();
@@ -1190,6 +1191,7 @@ async fn combines_language_and_address_changes_without_repeating_any(pool: PgPoo
     let given = Some("Clearer address");
     assert_eq!(reasons, [None, given, given, None, None, None]);
     assert_eq!(changes[3]["changed_by"]["username"], "john");
+    assert_eq!(changes[3]["changed_by"]["kind"], "bot");
     assert_eq!(
         changes[5],
         json!({
@@ -1203,7 +1205,7 @@ async fn combines_language_and_address_changes_without_repeating_any(pool: PgPoo
             "slug": null,
             "reason": null,
             "reason_redacted": false,
-            "changed_by": { "id": jane.as_uuid(), "username": "jane" },
+            "changed_by": { "id": jane.as_uuid(), "username": "jane", "kind": "bot" },
             "created_at": changes[5]["created_at"]
         })
     );

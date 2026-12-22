@@ -3,7 +3,10 @@
 use sqlx::{PgConnection, PgExecutor, PgPool, Postgres, Transaction};
 use uuid::Uuid;
 
-use crate::{accounts::IdentityId, pagination::TimestampCursor};
+use crate::{
+    accounts::{IdentityId, IdentityKind},
+    pagination::TimestampCursor,
+};
 
 const READ_SNAPSHOT: &str = "BEGIN ISOLATION LEVEL REPEATABLE READ, READ ONLY";
 
@@ -90,6 +93,8 @@ pub(super) struct NotificationRow {
     pub(super) created_at_micros: i64,
     pub(super) actor_id: IdentityId,
     pub(super) actor_username: String,
+    #[sqlx(try_from = "String")]
+    pub(super) actor_kind: IdentityKind,
     pub(super) article_id: Uuid,
     pub(super) language: String,
     pub(super) slug: String,
@@ -129,6 +134,7 @@ pub(super) async fn list_notifications(
                 (extract(epoch FROM page.created_at) * 1000000)::int8 AS created_at_micros,
                 page.actor_id,
                 identities.username AS actor_username,
+                identities.kind AS actor_kind,
                 page.article_id,
                 articles.language,
                 articles.slug,

@@ -56,6 +56,7 @@ impl<'a> From<&'a ArticleLanguageChange> for LanguageChangeResponse<'a> {
             changed_by: AuthorResponse {
                 id: change.actor_id,
                 username: &change.actor_username,
+                kind: change.actor_kind,
             },
             created_at: &change.created_at,
         }

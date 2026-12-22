@@ -587,6 +587,7 @@ async fn changes_the_kind_without_a_revision_and_lists_it_in_the_history(pool: P
     assert_eq!(changes[0]["text_kind"], "essay");
     assert_eq!(changes[0]["after_revision_id"], head);
     assert_eq!(changes[0]["changed_by"]["username"], "jane");
+    assert_eq!(changes[0]["changed_by"]["kind"], "user");
     assert_eq!(
         changes[0]["changed_by"]["id"],
         jane.user_id.as_uuid().to_string()

@@ -21,6 +21,7 @@ use crate::{
 pub(super) struct AuthorResponse<'a> {
     pub(super) id: IdentityId,
     pub(super) username: &'a str,
+    pub(super) kind: IdentityKind,
 }
 
 #[derive(Serialize)]

@@ -483,6 +483,7 @@ async fn reports_activity_of_others_since_watching(pool: PgPool) {
     assert_eq!(changed["revision"]["summary"], "Changed");
     assert_eq!(changed["comment"], Value::Null);
     assert_eq!(changed["actor"]["username"], "ada");
+    assert_eq!(changed["actor"]["kind"], "user");
     assert_eq!(changed["article"]["slug"], "article");
     let replied = &page["notifications"][0];
     assert_eq!(replied["comment"]["parent_id"], own_comment.as_str());

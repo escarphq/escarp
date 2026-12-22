@@ -10,7 +10,7 @@ use super::{
     repository::{self, AddressChangeRow, NewAddressChange},
 };
 use crate::{
-    accounts::{AccountRestricted, ContributionError, IdentityId},
+    accounts::{AccountRestricted, ContributionError, IdentityId, IdentityKind},
     articles::{
         ArticleId, ArticleLookup, ArticleProtected, ArticleSlug, EditArticleError,
         FindArticleError, PageSize,
@@ -58,12 +58,20 @@ pub struct ArticleAddressChange {
     pub reason_redacted: bool,
     pub actor_id: Option<IdentityId>,
     pub actor_username: Option<String>,
+    pub actor_kind: Option<IdentityKind>,
     pub created_at: String,
 }
 
-impl From<AddressChangeRow> for ArticleAddressChange {
-    fn from(row: AddressChangeRow) -> Self {
-        Self {
+impl TryFrom<AddressChangeRow> for ArticleAddressChange {
+    type Error = sqlx::Error;
+
+    fn try_from(row: AddressChangeRow) -> Result<Self, Self::Error> {
+        let actor_kind = row
+            .actor_kind
+            .map(IdentityKind::try_from)
+            .transpose()
+            .map_err(|error| sqlx::Error::Decode(Box::new(error)))?;
+        Ok(Self {
             id: row.id,
             previous_language: ContentLanguage::from_stored(&row.previous_language),
             previous_address_id: row.previous_address_id,
@@ -75,8 +83,9 @@ impl From<AddressChangeRow> for ArticleAddressChange {
             reason_redacted: row.reason_redacted,
             actor_id: row.actor_id,
             actor_username: row.actor_username,
+            actor_kind,
             created_at: row.created_at,
-        }
+        })
     }
 }
 
@@ -306,8 +315,10 @@ pub async fn list_article_address_changes(
         fetch_limit(page_size),
     )
     .await?;
-    let mut changes: Vec<ArticleAddressChange> =
-        rows.into_iter().map(ArticleAddressChange::from).collect();
+    let mut changes = rows
+        .into_iter()
+        .map(ArticleAddressChange::try_from)
+        .collect::<Result<Vec<_>, _>>()?;
     let next_cursor = truncate_to_page(&mut changes, page_size).map(|change| change.id);
     Ok(ArticleAddressChangePage {
         article_id: article.id,

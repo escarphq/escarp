@@ -8,7 +8,7 @@ use uuid::Uuid;
 
 use super::repository::{self, EventRange, NotificationRow};
 use crate::{
-    accounts::IdentityId,
+    accounts::{IdentityId, IdentityKind},
     articles::{
         ArticleId, ArticleReference, PageSize, RevisionId, TextKind,
         discussions::{Comment, CommentId, find_comments},
@@ -24,6 +24,7 @@ const MAX_UNREAD_COUNT: i64 = 99;
 struct Actor {
     id: IdentityId,
     username: String,
+    kind: IdentityKind,
 }
 
 #[derive(Serialize)]
@@ -89,6 +90,7 @@ impl NotificationRow {
             actor: Actor {
                 id: self.actor_id,
                 username: self.actor_username,
+                kind: self.actor_kind,
             },
             revision: self
                 .summary

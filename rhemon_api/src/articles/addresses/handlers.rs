@@ -98,7 +98,8 @@ impl<'a> From<&'a ArticleAddressChange> for AddressChangeResponse<'a> {
             changed_by: change
                 .actor_id
                 .zip(change.actor_username.as_deref())
-                .map(|(id, username)| AuthorResponse { id, username }),
+                .zip(change.actor_kind)
+                .map(|((id, username), kind)| AuthorResponse { id, username, kind }),
             created_at: &change.created_at,
         }
     }

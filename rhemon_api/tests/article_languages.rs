@@ -757,12 +757,13 @@ async fn publishes_the_language_history_in_pages(pool: PgPool) {
             "id": newest["id"],
             "previous_language": "en",
             "language": "de-AT",
-            "changed_by": { "id": jane.as_uuid(), "username": "jane" },
+            "changed_by": { "id": jane.as_uuid(), "username": "jane", "kind": "bot" },
             "created_at": newest["created_at"]
         })
     );
     assert!(newest["created_at"].as_str().unwrap().ends_with('Z'));
     assert_eq!(first.body["changes"][1]["changed_by"]["username"], "john");
+    assert_eq!(first.body["changes"][1]["changed_by"]["kind"], "bot");
     assert_eq!(first.body["next_cursor"], first.body["changes"][1]["id"]);
 
     let cursor = first.body["next_cursor"].as_str().unwrap();

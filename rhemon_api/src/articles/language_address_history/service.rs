@@ -9,7 +9,7 @@ use super::repository::{
     TranslationEventRow,
 };
 use crate::{
-    accounts::IdentityId,
+    accounts::{IdentityId, IdentityKind},
     articles::{
         ArticleId, ArticleLookup, FindArticleError, PageSize, RevisionId, TextKind,
         TranslatedArticle, TranslationAction,
@@ -66,6 +66,7 @@ pub struct LanguageAddressChange {
     pub event: LanguageAddressEvent,
     pub actor_id: Option<IdentityId>,
     pub actor_username: Option<String>,
+    pub actor_kind: Option<IdentityKind>,
     pub created_at: String,
 }
 
@@ -79,11 +80,17 @@ impl TryFrom<LanguageAddressChangeRow> for LanguageAddressChange {
             (None, None, Some(Json(text_kind))) => LanguageAddressEvent::from(text_kind),
             (None, None, None) => return Err(sqlx::Error::RowNotFound),
         };
+        let actor_kind = row
+            .actor_kind
+            .map(IdentityKind::try_from)
+            .transpose()
+            .map_err(|error| sqlx::Error::Decode(Box::new(error)))?;
         Ok(Self {
             id: row.id,
             event,
             actor_id: row.actor_id,
             actor_username: row.actor_username,
+            actor_kind,
             created_at: row.created_at,
         })
     }

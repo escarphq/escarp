@@ -15,6 +15,7 @@ pub(super) struct LanguageAddressChangeRow {
     pub(super) text_kind: Option<Json<TextKindEventRow>>,
     pub(super) actor_id: Option<IdentityId>,
     pub(super) actor_username: Option<String>,
+    pub(super) actor_kind: Option<String>,
     pub(super) created_at: String,
 }
 
@@ -159,6 +160,7 @@ pub(super) async fn list_language_address_changes(
                 ) END AS text_kind,
                 page.actor_id,
                 identities.username AS actor_username,
+                identities.kind AS actor_kind,
                 to_char(page.created_at AT TIME ZONE 'UTC', 'YYYY-MM-DD\"T\"HH24:MI:SS\"Z\"')
                     AS created_at
          FROM page

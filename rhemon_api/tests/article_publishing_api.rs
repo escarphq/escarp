@@ -760,7 +760,7 @@ async fn changes_the_language_of_articles_of_other_accounts(pool: PgPool) {
     assert_eq!(changes.body["changes"].as_array().unwrap().len(), 1);
     assert_eq!(
         changes.body["changes"][0]["changed_by"],
-        json!({ "id": john.user_id.as_uuid(), "username": "john" })
+        json!({ "id": john.user_id.as_uuid(), "username": "john", "kind": "user" })
     );
 }
 
@@ -889,7 +889,7 @@ async fn changes_slugs_of_articles_of_other_accounts(pool: PgPool) {
     assert_eq!(change["reason"], "Describe the subject");
     assert_eq!(
         change["changed_by"],
-        json!({ "id": john.user_id.as_uuid(), "username": "john" })
+        json!({ "id": john.user_id.as_uuid(), "username": "john", "kind": "user" })
     );
 }
 

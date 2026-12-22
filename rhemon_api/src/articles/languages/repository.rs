@@ -4,7 +4,11 @@ use sqlx::PgConnection;
 use uuid::Uuid;
 
 use super::ArticleLanguageChangeId;
-use crate::{accounts::IdentityId, articles::ArticleId, content_language::ContentLanguage};
+use crate::{
+    accounts::{IdentityId, IdentityKind},
+    articles::ArticleId,
+    content_language::ContentLanguage,
+};
 
 #[derive(sqlx::FromRow)]
 pub(super) struct LanguageChangeRow {
@@ -13,6 +17,8 @@ pub(super) struct LanguageChangeRow {
     pub(super) language: String,
     pub(super) actor_id: IdentityId,
     pub(super) actor_username: String,
+    #[sqlx(try_from = "String")]
+    pub(super) actor_kind: IdentityKind,
     pub(super) created_at: String,
 }
 
@@ -55,6 +61,7 @@ pub(super) async fn list_language_changes(
                 article_language_changes.language,
                 article_language_changes.actor_id,
                 identities.username AS actor_username,
+                identities.kind AS actor_kind,
                 to_char(article_language_changes.created_at AT TIME ZONE 'UTC',
                         'YYYY-MM-DD\"T\"HH24:MI:SS\"Z\"') AS created_at
          FROM article_language_changes

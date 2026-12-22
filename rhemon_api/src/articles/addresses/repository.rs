@@ -45,6 +45,7 @@ pub(super) struct AddressChangeRow {
     pub(super) reason_redacted: bool,
     pub(super) actor_id: Option<IdentityId>,
     pub(super) actor_username: Option<String>,
+    pub(super) actor_kind: Option<String>,
     pub(super) created_at: String,
 }
 
@@ -210,6 +211,7 @@ pub(super) async fn list_address_changes(
                 article_address_changes.reason_redacted,
                 article_address_changes.actor_id,
                 identities.username AS actor_username,
+                identities.kind AS actor_kind,
                 to_char(article_address_changes.created_at AT TIME ZONE 'UTC',
                         'YYYY-MM-DD\"T\"HH24:MI:SS\"Z\"') AS created_at
          FROM article_address_changes

@@ -6,7 +6,7 @@ use uuid::Uuid;
 
 use super::repository::{self, LanguageChangeRow, NewLanguageChange};
 use crate::{
-    accounts::IdentityId,
+    accounts::{IdentityId, IdentityKind},
     articles::{
         ArticleId, ArticleLookup, FindArticleError, PageSize,
         repository::find_article_head,
@@ -43,6 +43,7 @@ pub struct ArticleLanguageChange {
     pub language: ContentLanguage,
     pub actor_id: IdentityId,
     pub actor_username: String,
+    pub actor_kind: IdentityKind,
     pub created_at: String,
 }
 
@@ -54,6 +55,7 @@ impl From<LanguageChangeRow> for ArticleLanguageChange {
             language: ContentLanguage::from_stored(&row.language),
             actor_id: row.actor_id,
             actor_username: row.actor_username,
+            actor_kind: row.actor_kind,
             created_at: row.created_at,
         }
     }

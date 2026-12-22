@@ -682,6 +682,7 @@ async fn links_and_unlinks_translations_with_history(pool: PgPool) {
     assert_eq!(members(&changes[1]), sorted(vec![alpha_id, beta_id]));
     for change in changes {
         assert_eq!(change["changed_by"]["username"], "jane");
+        assert_eq!(change["changed_by"]["kind"], "user");
         assert!(change["created_at"].is_string());
     }
 
