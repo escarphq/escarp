@@ -3,6 +3,7 @@
 import { render } from 'svelte/server';
 import { describe, expect, it, vi } from 'vitest';
 import type { ApiFetch } from '#lib/api/client.ts';
+import { readRenderedMarkup } from '#lib/testing/rendered-text.ts';
 import { load } from '../../../routes/+page.server.ts';
 import LeadArticle from './LeadArticle.svelte';
 import MorePreviews from './MorePreviews.svelte';
@@ -110,7 +111,7 @@ describe('home page', () => {
 		expect(body.match(/<img/g)).toHaveLength(2);
 		expect(body).toMatch(/<a href="\/articles\/de\/basalt" lang="de"/);
 		expect(more.body).toMatch(/<ol class="plain[^"]*">[\s\S]*Basalt ist fein\./);
-		expect(body.replaceAll(/<!--.*?-->/g, '').match(/Image: Ada, CC0 1\.0/g)).toHaveLength(2);
+		expect(readRenderedMarkup(body).match(/Image: Ada, CC0 1\.0/g)).toHaveLength(2);
 		expect(body).toContain('href="/articles"');
 	});
 });
