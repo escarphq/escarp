@@ -15,6 +15,7 @@ export const SERVER_LIMITS: RenderingLimits = {
 	startupMs: 5000,
 	formulaMs: 500,
 	documentMs: 1500,
+	sourceMs: 5000,
 	waitingMs: 3000
 };
 

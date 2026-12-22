@@ -22,6 +22,7 @@ export interface RenderingLimits {
 	startupMs: number;
 	formulaMs: number;
 	documentMs: number;
+	sourceMs: number;
 	waitingMs: number;
 }
 
@@ -97,10 +98,11 @@ export class FormulaRenderer {
 		});
 	}
 
-	#isSpent({ deadline, signal, usedMs }: RenderingBudget): boolean {
+	#isSpent({ deadline, signal, source, usedMs }: RenderingBudget): boolean {
 		return (
 			(signal?.aborted ?? false) ||
 			usedMs >= this.#limits.documentMs ||
+			(source !== undefined && this.#accounts.isOverdrawn(source, this.#limits.sourceMs)) ||
 			performance.now() >= deadline
 		);
 	}

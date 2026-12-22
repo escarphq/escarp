@@ -19,7 +19,7 @@ export async function load(event: PageLoadEvent) {
 	redirectToCurrentPath(event, resolveArticlePath(article));
 	const [media, formulas] = await Promise.all([
 		resolveDocumentMedia(fetch, article.document),
-		renderDocumentFormulas(article.document)
+		renderDocumentFormulas(article.document, `article:${article.id}`)
 	]);
 	return {
 		article,

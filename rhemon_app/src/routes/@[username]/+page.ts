@@ -24,7 +24,7 @@ export async function load({ params, url, fetch }: PageLoadEvent) {
 	if (content.status !== 'published') return { profile, content, media: {} };
 	const [media, formulas] = await Promise.all([
 		resolveDocumentMedia(fetch, content.document),
-		renderDocumentFormulas(content.document)
+		renderDocumentFormulas(content.document, `profile:${profile.username}`)
 	]);
 	return { profile, content, media, formulas };
 }

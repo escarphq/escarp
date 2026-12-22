@@ -14,21 +14,27 @@ function decay({ usedMs, updatedAt }: Account, now: number): number {
 
 export class RenderingAccounts {
 	readonly #accounts = new Map<string, Account>();
+	#forgotten: Account = { usedMs: 0, updatedAt: 0 };
 
 	findUsage(source: string): number {
+		const now = performance.now();
+		return decay(this.#accounts.get(source) ?? this.#forgotten, now);
+	}
+
+	isOverdrawn(source: string, limitMs: number): boolean {
 		const account = this.#accounts.get(source);
-		return account ? decay(account, performance.now()) : 0;
+		return account !== undefined && decay(account, performance.now()) >= limitMs;
 	}
 
 	charge(source: string, usedMs: number) {
 		const now = performance.now();
-		const account = this.#accounts.get(source);
-		const previousMs = account ? decay(account, now) : 0;
+		const previousMs = this.findUsage(source);
 		this.#accounts.delete(source);
 		this.#accounts.set(source, { usedMs: previousMs + usedMs, updatedAt: now });
-		for (const oldestSource of this.#accounts.keys()) {
+		for (const [oldestSource, oldest] of this.#accounts) {
 			if (this.#accounts.size <= MAX_ACCOUNTS) return;
 			this.#accounts.delete(oldestSource);
+			this.#forgotten = oldest;
 		}
 	}
 }

@@ -78,14 +78,6 @@ function planRendering(uses: FormulaUse[]): FormulaUse[] {
 	});
 }
 
-async function identifyFormulas(uses: FormulaUse[]): Promise<string | undefined> {
-	const subtle = globalThis.crypto?.subtle;
-	if (!subtle) return undefined;
-	const keys = uses.map(({ tex, display }) => createFormulaKey(tex, display)).sort();
-	const digest = await subtle.digest('SHA-256', new TextEncoder().encode(JSON.stringify(keys)));
-	return Array.from(new Uint8Array(digest), (byte) => byte.toString(16).padStart(2, '0')).join('');
-}
-
 async function prepareRenderer(): Promise<FormulaRenderer | undefined> {
 	const renderer = await loadRenderer().catch(() => undefined);
 	return (await renderer?.prepare()) ? renderer : undefined;
@@ -93,7 +85,8 @@ async function prepareRenderer(): Promise<FormulaRenderer | undefined> {
 
 export async function examineDocumentFormulas(
 	document: ArticleDocument,
-	signal?: AbortSignal
+	signal?: AbortSignal,
+	source?: string
 ): Promise<ExaminedFormulas> {
 	const uses = listFormulaUses(document);
 	if (uses.length === 0) return NO_FORMULAS;
@@ -103,7 +96,7 @@ export async function examineDocumentFormulas(
 		uses.map(({ tex, display }) => [createFormulaKey(tex, display), undefined])
 	);
 	const planned = planRendering(uses);
-	const budget = renderer.createBudget(signal, await identifyFormulas(planned));
+	const budget = renderer.createBudget(signal, source);
 	let remainingElements = MAX_RENDERED_ELEMENTS;
 	for (const { tex, display, count } of planned) {
 		if (signal?.aborted || remainingElements <= 0) break;
@@ -118,9 +111,12 @@ export async function examineDocumentFormulas(
 	return examined;
 }
 
-export async function renderDocumentFormulas(document: ArticleDocument): Promise<DocumentFormulas> {
+export async function renderDocumentFormulas(
+	document: ArticleDocument,
+	source?: string
+): Promise<DocumentFormulas> {
 	const rendered = new Map<string, RenderedFormula>();
-	for (const [key, result] of await examineDocumentFormulas(document)) {
+	for (const [key, result] of await examineDocumentFormulas(document, undefined, source)) {
 		if (result?.formula) rendered.set(key, result.formula);
 	}
 	return rendered;

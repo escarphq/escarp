@@ -12,6 +12,7 @@ export const BROWSER_LIMITS: RenderingLimits = {
 	startupMs: 30_000,
 	formulaMs: 1000,
 	documentMs: 2000,
+	sourceMs: 10_000,
 	waitingMs: 5000
 };
 

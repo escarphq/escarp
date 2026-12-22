@@ -65,7 +65,7 @@ export async function findHelpDocument(
 		...toEntry(found),
 		updatedAt: found.updatedAt,
 		document: found.document,
-		formulas: await renderDocumentFormulas(found.document),
+		formulas: await renderDocumentFormulas(found.document, `help:${kind}:${slug}`),
 		related: related.map(toEntry)
 	};
 }

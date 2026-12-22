@@ -8,6 +8,7 @@ const LIMITS: RenderingLimits = {
 	startupMs: 1000,
 	formulaMs: 100,
 	documentMs: 150,
+	sourceMs: 300,
 	waitingMs: 10_000
 };
 const STARTUP_MS = 5;
@@ -134,6 +135,30 @@ describe('FormulaRenderer', () => {
 
 		expect(await Promise.all([busy, again, fresh])).toEqual([1, 1, 1]);
 		expect(workers[0].received).toEqual(['s1', 'busy', 'x', 's2']);
+	});
+
+	it('stops rendering for a document that used up its share', async () => {
+		const delays = Object.fromEntries(
+			['a', 'b', 'c', 'd', 'e', 'f', 'g', 'h'].map((tex) => [tex, 70])
+		);
+		const { renderer } = createRenderer(delays);
+		const loads = [
+			['a', 'b'],
+			['c', 'd'],
+			['e', 'f'],
+			['g', 'h']
+		];
+		const rendered: number[] = [];
+		for (const formulas of loads) {
+			const load = renderDocument(renderer, formulas, 'heavy');
+			await vi.runAllTimersAsync();
+			rendered.push(await load);
+		}
+		const other = renderDocument(renderer, ['x'], 'other');
+		await vi.runAllTimersAsync();
+
+		expect(rendered).toEqual([2, 2, 1, 0]);
+		expect(await other).toBe(1);
 	});
 
 	it('serves many documents at once', async () => {

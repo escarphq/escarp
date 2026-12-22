@@ -10,6 +10,7 @@ const GENEROUS_LIMITS = {
 	startupMs: 60_000,
 	formulaMs: 60_000,
 	documentMs: 60_000,
+	sourceMs: 60_000,
 	waitingMs: 60_000
 };
 const FAKE_WORKER = `
