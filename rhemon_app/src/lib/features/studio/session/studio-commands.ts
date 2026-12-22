@@ -9,6 +9,16 @@ import { describePause } from '../drafts/messages.ts';
 import { createLayerCommands } from '../panels/layers/layer-commands.ts';
 import { canAddSource, describeSourceLimit } from '../sources/studio-sources.svelte.ts';
 import { copyStyle, pasteStyle } from '../style/style-clipboard.ts';
+import {
+	applyLastPreset,
+	createPresetFromSelection,
+	describeApplyLastPresetBlocker,
+	describeCreatePresetBlocker,
+	describeDetachPresetBlocker,
+	describeResetPresetBlocker,
+	detachSelectionFromPresets,
+	resetSelectionToPresets
+} from '../style-presets/preset-actions.ts';
 import { downloadDocument } from './download.ts';
 import type {
 	LeftPanelTab,
@@ -251,6 +261,44 @@ function createStyleCommands(session: StudioSession): Command[] {
 	];
 }
 
+function createStylePresetCommands(session: StudioSession): Command[] {
+	const { editor } = session;
+	return [
+		{
+			id: 'create-style-preset',
+			changesDocument: true,
+			label: m.studio_command_create_style_preset(),
+			isAvailable: () => describeCreatePresetBlocker(editor) === undefined,
+			unavailableReason: () => describeCreatePresetBlocker(editor),
+			run: () => createPresetFromSelection(session)
+		},
+		{
+			id: 'apply-last-style-preset',
+			changesDocument: true,
+			label: m.studio_command_apply_last_style_preset(),
+			isAvailable: () => describeApplyLastPresetBlocker(session) === undefined,
+			unavailableReason: () => describeApplyLastPresetBlocker(session),
+			run: () => applyLastPreset(session)
+		},
+		{
+			id: 'reset-style-preset',
+			changesDocument: true,
+			label: m.studio_command_reset_style_preset(),
+			isAvailable: () => describeResetPresetBlocker(editor) === undefined,
+			unavailableReason: () => describeResetPresetBlocker(editor),
+			run: () => resetSelectionToPresets(editor)
+		},
+		{
+			id: 'detach-style-preset',
+			changesDocument: true,
+			label: m.studio_command_detach_style_preset(),
+			isAvailable: () => describeDetachPresetBlocker(editor) === undefined,
+			unavailableReason: () => describeDetachPresetBlocker(editor),
+			run: () => detachSelectionFromPresets(editor)
+		}
+	];
+}
+
 function createDocumentCommands(session: StudioSession): Command[] {
 	return [
 		{
@@ -359,6 +407,7 @@ export function createStudioCommands(session: StudioSession): Command[] {
 		...createViewCommands(session),
 		...createClipboardCommands(session),
 		...createStyleCommands(session),
+		...createStylePresetCommands(session),
 		...createDocumentCommands(session),
 		...createLayerCommands(session)
 	];

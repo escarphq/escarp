@@ -7,7 +7,13 @@ import { getLocale } from '#lib/paraglide/runtime.js';
 import { isLockToggleUnlocking } from '../canvas/layer-edits.ts';
 import { toInlineLabel } from '../inline-label.ts';
 import type { StudioSession } from '../session/studio-session.svelte.ts';
-import { separator, type MenuAction, type MenuDefinition, type MenuEntry } from '../ui/menu.ts';
+import {
+	separator,
+	type MenuAction,
+	type MenuDefinition,
+	type MenuEntry,
+	type MenuSubmenu
+} from '../ui/menu.ts';
 
 export function commandEntry(
 	session: StudioSession,
@@ -64,6 +70,20 @@ export function listGroupEntries(session: StudioSession): MenuAction[] {
 		commandEntry(session, 'add-auto-layout'),
 		commandEntry(session, 'ungroup')
 	];
+}
+
+export function createStylePresetMenu(session: StudioSession): MenuSubmenu {
+	return {
+		kind: 'submenu',
+		id: 'style-presets',
+		label: m.studio_style_presets_list_title(),
+		entries: [
+			commandEntry(session, 'create-style-preset'),
+			commandEntry(session, 'apply-last-style-preset'),
+			commandEntry(session, 'reset-style-preset'),
+			commandEntry(session, 'detach-style-preset')
+		]
+	};
 }
 
 function listLanguageEntries(): MenuAction[] {
@@ -168,6 +188,7 @@ export function createMenus(session: StudioSession, navigation: MenuNavigation):
 				...listClipboardEntries(session),
 				entry('copy-style'),
 				entry('paste-style'),
+				createStylePresetMenu(session),
 				entry('duplicate'),
 				entry('duplicate-section'),
 				entry('delete'),

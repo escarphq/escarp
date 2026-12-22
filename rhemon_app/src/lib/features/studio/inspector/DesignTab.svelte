@@ -9,6 +9,7 @@
 	import ChartDesign from '../charts/ChartDesign.svelte';
 	import BackgroundSection from '../style/BackgroundSection.svelte';
 	import StyleSections from '../style/StyleSections.svelte';
+	import StylePresetSection from '../style-presets/StylePresetSection.svelte';
 	import AlignmentBar from './AlignmentBar.svelte';
 	import ArtboardSection from './ArtboardSection.svelte';
 	import DrawingSettings from './DrawingSettings.svelte';
@@ -59,6 +60,7 @@
 			<LayerOrderButtons />
 		{/snippet}
 	</SelectionHeader>
+	<StylePresetSection />
 	{#if kind === 'connector'}
 		{#if ids.length === 1}
 			<ConnectorEnds id={ids[0]} />

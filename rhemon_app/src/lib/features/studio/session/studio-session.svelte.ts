@@ -242,6 +242,7 @@ export class StudioSession {
 	chartDataId = $state<NodeId | undefined>();
 	mediaChoice = $state.raw<MediaChoice | undefined>();
 	copiedStyle = $state.raw<CopiedStyle | undefined>();
+	lastStylePresetId = $state<string | undefined>();
 	mediaDialog = $state.raw<MediaDialogRequest | undefined>();
 	tableEditor = $state.raw<TableEditor | undefined>();
 	#textEditor: TextEditor | undefined;

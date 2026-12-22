@@ -13,6 +13,7 @@
 	import { BREAKPOINT_LABELS, getStudioSession } from '../session/studio-session.svelte.ts';
 	import { listLanguageOptions } from '../drafts/languages.ts';
 	import DocumentColors from '../palette/DocumentColors.svelte';
+	import StylePresetList from '../style-presets/StylePresetList.svelte';
 	import ColumnGridSection from './ColumnGridSection.svelte';
 	import ProfileSection from '../profile/ProfileSection.svelte';
 	import FieldRow from '../ui/FieldRow.svelte';
@@ -170,6 +171,8 @@
 <ColumnGridSection id={editor.document.root} />
 
 <DocumentColors />
+
+<StylePresetList />
 
 <PanelSection title={m.studio_reading_order()}>
 	<p class="note">

@@ -6,6 +6,7 @@
 	import { separator, type MenuEntry } from '../ui/menu.ts';
 	import {
 		commandEntry,
+		createStylePresetMenu,
 		listClipboardEntries,
 		listGroupEntries,
 		listLayerEntries,
@@ -41,6 +42,7 @@
 			...listClipboardEntries(session),
 			entry('copy-style'),
 			entry('paste-style'),
+			createStylePresetMenu(session),
 			entry('crop-image'),
 			entry('duplicate'),
 			entry('duplicate-section'),
