@@ -12,7 +12,8 @@ use rhemon_api::{
         SearchEngineSetupError, SearchIndexingError, SearchState, rebuild_article_previews,
         rebuild_search_index, run_search_indexing,
     },
-    config::{Config, ConfigError},
+    background_tasks::BackgroundTasks,
+    config::{Config, ConfigError, EmailVerificationConfig},
     database,
     document_reads::DocumentReads,
     drafts,
@@ -34,8 +35,8 @@ use rhemon_api::{
 use sqlx::migrate::MigrateError;
 use tokio::net::TcpListener;
 
-const MISMATCH_SHUTDOWN_GRACE: Duration = Duration::from_secs(30);
-const MISMATCH_EXIT_CODE: i32 = 1;
+const FAILURE_SHUTDOWN_GRACE: Duration = Duration::from_secs(30);
+const FAILURE_EXIT_CODE: i32 = 1;
 
 const USAGE: &str = "usage: rhemon_api [migrate | grant-administrator <username> | \
     rebuild-search-index | rebuild-article-previews | init-redaction-register [--actor <username>] [--no-previous-register] | \
@@ -227,6 +228,8 @@ enum StartupError {
          serving removed content. After a restore, configure the original takedown register"
     )]
     RedactionRegisterMismatch,
+    #[error("the background task \"{0}\" stopped; the server shut down")]
+    BackgroundTaskStopped(&'static str),
     #[error("{0}")]
     OutstandingRemovals(#[source] OutstandingRemovalsError),
     #[error("failed to queue removals for the takedown register: {0}")]
@@ -494,41 +497,7 @@ async fn run(config: Config) -> Result<(), StartupError> {
         );
     }
 
-    let cleanup = tokio::spawn(accounts::run_registration_cleanup(
-        db.clone(),
-        config.email_verification.cleanup_interval,
-        config.email_verification.limit_window,
-    ));
-
-    let password_reset_cleanup = tokio::spawn(accounts::run_password_reset_cleanup(
-        db.clone(),
-        config.email_verification.cleanup_interval,
-        config.email_verification.limit_window,
-    ));
-
-    let session_cleanup = tokio::spawn(accounts::run_session_cleanup(
-        db.clone(),
-        config.sessions.cleanup_interval,
-    ));
-
     let media_state = Arc::new(MediaState::new(media_storage, &config.media));
-    let media_processing = tokio::spawn(media::run_media_processing(
-        db.clone(),
-        Arc::clone(&media_state),
-    ));
-    let media_cleanup = tokio::spawn(media::run_media_cleanup(
-        db.clone(),
-        Arc::clone(&media_state),
-    ));
-
-    let draft_cleanup = tokio::spawn(drafts::run_draft_cleanup(db.clone()));
-
-    let register_delivery = redaction_register.as_ref().map(|register| {
-        tokio::spawn(run_redaction_register_delivery(
-            db.clone(),
-            Arc::clone(register),
-        ))
-    });
 
     if config.reports.encryption_key.is_none() {
         tracing::warn!("the report form is disabled; RHEMON_REPORT_ENCRYPTION_KEY is not set");
@@ -538,7 +507,6 @@ async fn run(config: Config) -> Result<(), StartupError> {
     if !search.is_configured() {
         tracing::warn!("search is disabled; no search provider is configured");
     }
-    let search_indexing = tokio::spawn(run_search_indexing(db.clone(), Arc::clone(&search)));
 
     let listener = TcpListener::bind(config.bind_address)
         .await
@@ -558,9 +526,19 @@ async fn run(config: Config) -> Result<(), StartupError> {
         config.document_reads.memory_bytes,
     )))
     .with_drafts(&config.drafts)
-    .with_media(media_state)
-    .with_search(search)
+    .with_media(Arc::clone(&media_state))
+    .with_search(Arc::clone(&search))
     .with_reports(&config.reports);
+    let tasks = state.background_tasks().clone();
+    spawn_background_tasks(
+        &tasks,
+        &config.email_verification,
+        config.sessions.cleanup_interval,
+        &db,
+        &media_state,
+        &search,
+        redaction_register.as_ref(),
+    );
     let register_mismatch = RegisterMismatch::default();
     let state = state.with_register_mismatch(register_mismatch.clone());
     let state = match &redaction_register {
@@ -585,29 +563,80 @@ async fn run(config: Config) -> Result<(), StartupError> {
         tokio::select! {
             () = shutdown_signal() => {}
             () = register_monitor => {
-                tokio::spawn(stop_after_grace(MISMATCH_SHUTDOWN_GRACE, || {
-                    std::process::exit(MISMATCH_EXIT_CODE)
+                tokio::spawn(stop_after_grace(FAILURE_SHUTDOWN_GRACE, || {
+                    std::process::exit(FAILURE_EXIT_CODE)
+                }));
+            }
+            _ = tasks.supervise() => {
+                tokio::spawn(stop_after_grace(FAILURE_SHUTDOWN_GRACE, || {
+                    std::process::exit(FAILURE_EXIT_CODE)
                 }));
             }
         }
     };
     server::serve(listener, router, shutdown).await;
 
-    cleanup.abort();
-    password_reset_cleanup.abort();
-    session_cleanup.abort();
-    media_processing.abort();
-    media_cleanup.abort();
-    draft_cleanup.abort();
-    search_indexing.abort();
-    if let Some(delivery) = register_delivery {
-        delivery.abort();
-    }
+    tasks.abort_all();
     db.close().await;
     if register_mismatch.is_set() {
         return Err(StartupError::RedactionRegisterMismatch);
     }
+    if let Some(task) = tasks.stopped_task() {
+        return Err(StartupError::BackgroundTaskStopped(task));
+    }
     Ok(())
+}
+
+fn spawn_background_tasks(
+    tasks: &BackgroundTasks,
+    email_verification: &EmailVerificationConfig,
+    session_cleanup_interval: Duration,
+    db: &sqlx::PgPool,
+    media_state: &Arc<MediaState>,
+    search: &Arc<SearchState>,
+    redaction_register: Option<&Arc<RedactionRegister>>,
+) {
+    tasks.spawn(
+        "registration cleanup",
+        accounts::run_registration_cleanup(
+            db.clone(),
+            email_verification.cleanup_interval,
+            email_verification.limit_window,
+        ),
+    );
+    tasks.spawn(
+        "password reset cleanup",
+        accounts::run_password_reset_cleanup(
+            db.clone(),
+            email_verification.cleanup_interval,
+            email_verification.limit_window,
+        ),
+    );
+    tasks.spawn(
+        "session cleanup",
+        accounts::run_session_cleanup(db.clone(), session_cleanup_interval),
+    );
+    tasks.spawn(
+        "media processing",
+        media::run_media_processing(db.clone(), Arc::clone(media_state)),
+    );
+    tasks.spawn(
+        "media cleanup",
+        media::run_media_cleanup(db.clone(), Arc::clone(media_state)),
+    );
+    tasks.spawn("draft cleanup", drafts::run_draft_cleanup(db.clone()));
+    if search.is_configured() {
+        tasks.spawn(
+            "search indexing",
+            run_search_indexing(db.clone(), Arc::clone(search)),
+        );
+    }
+    if let Some(register) = redaction_register {
+        tasks.spawn(
+            "takedown register delivery",
+            run_redaction_register_delivery(db.clone(), Arc::clone(register)),
+        );
+    }
 }
 
 async fn shutdown_signal() {

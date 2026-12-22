@@ -5,6 +5,7 @@ pub mod accounts;
 pub mod app;
 pub mod articles;
 mod audit;
+pub mod background_tasks;
 mod caching;
 pub mod client_ip;
 pub mod config;

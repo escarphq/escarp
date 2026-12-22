@@ -34,6 +34,7 @@ use crate::{
         sessions::{SessionView, StartSessionError, StartedSession, private_json, start_session},
         users::{Account, find_account},
     },
+    background_tasks::BackgroundTasks,
     client_ip::TrustedProxies,
     config::{EmailVerificationConfig, RegistrationConfig, SessionConfig},
     error::ApiError,
@@ -77,8 +78,9 @@ impl AuthState {
         email_verification: &EmailVerificationConfig,
         sessions: &SessionConfig,
         mailer: Option<Mailer>,
+        tasks: &BackgroundTasks,
     ) -> Self {
-        let password_reset = PasswordResetState::new(db, email_verification, mailer.clone());
+        let password_reset = PasswordResetState::new(db, email_verification, mailer.clone(), tasks);
         let delivery_wake = mailer
             .zip(email_verification.recipient_hash_key.clone())
             .map(|(mailer, recipient_hash_key)| {
@@ -93,16 +95,21 @@ impl AuthState {
                     token_validity: registration.reservation_period,
                 };
                 let wake = Arc::new(Notify::new());
-                tokio::spawn(run_verification_email_delivery(
-                    db.clone(),
-                    mailer,
-                    settings,
-                    Arc::clone(&wake),
-                ));
+                tasks.spawn(
+                    "verification email delivery",
+                    run_verification_email_delivery(
+                        db.clone(),
+                        mailer,
+                        settings,
+                        Arc::clone(&wake),
+                    ),
+                );
                 wake
             });
         let pool = db.clone();
         let resend_queue = EmailRequestQueue::start(
+            tasks,
+            "verification email requests",
             email_verification.resend_queue_capacity,
             delivery_wake.clone(),
             move |ResendRequest { username, email }| {

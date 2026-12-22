@@ -28,6 +28,17 @@ async fn report_readiness(State(state): State<AppState>) -> Result<Json<HealthSt
             retry_after: None,
         });
     }
+    if let Some(task) = state.background_tasks.stopped_task() {
+        tracing::warn!(
+            task,
+            "readiness check failed because a background task stopped"
+        );
+        return Err(ApiError::ServiceUnavailable {
+            code: "background_task_stopped",
+            message: "a background task has stopped".to_owned(),
+            retry_after: None,
+        });
+    }
     database::verify_database_connection(&state.db)
         .await
         .map_err(ApiError::DatabaseUnavailable)?;

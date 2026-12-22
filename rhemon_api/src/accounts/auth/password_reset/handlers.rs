@@ -27,6 +27,7 @@ use crate::{
             handlers::{StatusResponse, record_client_request},
         },
     },
+    background_tasks::BackgroundTasks,
     config::EmailVerificationConfig,
     error::ApiError,
     mail::Mailer,
@@ -47,6 +48,7 @@ impl PasswordResetState {
         db: &PgPool,
         config: &EmailVerificationConfig,
         mailer: Option<Mailer>,
+        tasks: &BackgroundTasks,
     ) -> Self {
         let delivery_wake =
             mailer
@@ -59,16 +61,21 @@ impl PasswordResetState {
                         recipient_hash_key,
                     };
                     let wake = Arc::new(Notify::new());
-                    tokio::spawn(run_password_reset_email_delivery(
-                        db.clone(),
-                        mailer,
-                        settings,
-                        Arc::clone(&wake),
-                    ));
+                    tasks.spawn(
+                        "password reset email delivery",
+                        run_password_reset_email_delivery(
+                            db.clone(),
+                            mailer,
+                            settings,
+                            Arc::clone(&wake),
+                        ),
+                    );
                     wake
                 });
         let pool = db.clone();
         let requests = EmailRequestQueue::start(
+            tasks,
+            "password reset email requests",
             config.resend_queue_capacity,
             delivery_wake,
             move |email: EmailAddress| {

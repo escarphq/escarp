@@ -8,6 +8,7 @@ use crate::{
     account_export::AccountExports,
     accounts::{AllowedOrigin, AuthState, SessionSettings},
     articles::{ArticleState, SearchState},
+    background_tasks::BackgroundTasks,
     client_ip::TrustedProxies,
     config::{
         ArticleConfig, DraftConfig, EmailVerificationConfig, RegistrationConfig, ReportConfig,
@@ -41,6 +42,7 @@ pub struct AppState {
     pub(crate) reports: Arc<ReportState>,
     pub(crate) redaction_register: Option<Arc<RedactionRegister>>,
     pub(crate) register_mismatch: RegisterMismatch,
+    pub(crate) background_tasks: BackgroundTasks,
 }
 
 impl AppState {
@@ -53,6 +55,7 @@ impl AppState {
         trusted_proxies: TrustedProxies,
         mailer: Option<Mailer>,
     ) -> Self {
+        let background_tasks = BackgroundTasks::default();
         Self {
             auth: Arc::new(AuthState::new(
                 &db,
@@ -60,6 +63,7 @@ impl AppState {
                 email_verification,
                 sessions,
                 mailer,
+                &background_tasks,
             )),
             account_exports: Arc::new(AccountExports::default()),
             sessions: Arc::new(SessionSettings::new(sessions)),
@@ -75,11 +79,16 @@ impl AppState {
             search: Arc::new(SearchState::default()),
             redaction_register: None,
             register_mismatch: RegisterMismatch::default(),
+            background_tasks,
             reports: Arc::new(ReportState::new(
                 &ReportConfig::default(),
                 AllowedOrigin::of_url(&email_verification.public_app_url),
             )),
         }
+    }
+
+    pub fn background_tasks(&self) -> &BackgroundTasks {
+        &self.background_tasks
     }
 
     pub fn with_document_reads(mut self, document_reads: Arc<DocumentReads>) -> Self {

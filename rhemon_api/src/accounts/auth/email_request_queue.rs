@@ -7,6 +7,8 @@ use tokio::sync::{
     mpsc::{self, error::TrySendError},
 };
 
+use crate::background_tasks::BackgroundTasks;
+
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub(super) struct EmailRequestQueueFull;
 
@@ -16,6 +18,8 @@ pub(super) struct EmailRequestQueue<R> {
 
 impl<R: Send + 'static> EmailRequestQueue<R> {
     pub(super) fn start<F, Fut>(
+        tasks: &BackgroundTasks,
+        name: &'static str,
         capacity: NonZeroUsize,
         delivery_wake: Option<Arc<Notify>>,
         queue_email: F,
@@ -25,7 +29,7 @@ impl<R: Send + 'static> EmailRequestQueue<R> {
         Fut: Future<Output = Result<bool, sqlx::Error>> + Send,
     {
         let (requests, mut receiver) = mpsc::channel(capacity.get());
-        tokio::spawn(async move {
+        tasks.spawn(name, async move {
             while let Some(request) = receiver.recv().await {
                 match queue_email(request).await {
                     Ok(true) => {

@@ -153,6 +153,31 @@ mod tests {
     }
 
     #[tokio::test]
+    async fn readiness_fails_after_a_background_task_stopped() {
+        let db = PgPoolOptions::new()
+            .connect_lazy(UNREACHABLE_DATABASE_URL)
+            .unwrap();
+        let state = AppState::new(
+            db,
+            &RegistrationConfig::default(),
+            &EmailVerificationConfig::default(),
+            &SessionConfig::default(),
+            &ArticleConfig::default(),
+            TrustedProxies::default(),
+            None,
+        );
+        let tasks = state.background_tasks().clone();
+        tasks.spawn("returning", async {});
+        tasks.supervise().await;
+
+        let (status, _, body) = send_get(build_router(state), "/health/ready").await;
+
+        assert_eq!(status, StatusCode::SERVICE_UNAVAILABLE);
+        assert_eq!(body["error"]["code"], "background_task_stopped");
+        tasks.abort_all();
+    }
+
+    #[tokio::test]
     async fn unknown_route_returns_error_code() {
         let (status, _, body) = send_get(router_without_database(), "/does-not-exist").await;
 
