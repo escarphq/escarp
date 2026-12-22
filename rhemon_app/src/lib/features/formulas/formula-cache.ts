@@ -1,5 +1,6 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 
+import { FrequencySketch } from './frequency-sketch.ts';
 import { countMathElements, type FormulaDisplay } from './math-tree.ts';
 import type { FormulaResult } from './render-formula.ts';
 
@@ -26,6 +27,7 @@ function findFailureLifetime(failures: number): number {
 export class FormulaCache {
 	readonly #entries = new Map<string, CacheEntry>();
 	readonly #failures = new Map<string, number>();
+	readonly #frequencies = new FrequencySketch();
 	#totalWeight = 0;
 	#failureCharacters = 0;
 
@@ -33,20 +35,22 @@ export class FormulaCache {
 		const key = createFormulaKey(tex, display);
 		const entry = this.#entries.get(key);
 		if (!entry || entry.expiresAt <= performance.now()) return undefined;
+		this.#frequencies.increment(key);
 		this.#entries.delete(key);
 		this.#entries.set(key, entry);
 		return entry.result;
 	}
 
 	store(tex: string, display: FormulaDisplay, result: FormulaResult) {
-		this.#forgetFailures(createFormulaKey(tex, display));
-		this.#replace(tex, display, { result, expiresAt: Infinity });
+		const key = createFormulaKey(tex, display);
+		this.#forgetFailures(key);
+		this.#replace(key, tex, { result, expiresAt: Infinity }, false);
 	}
 
 	storeFailure(tex: string, display: FormulaDisplay, result: FormulaResult) {
-		const failures = this.#countFailure(createFormulaKey(tex, display));
-		const expiresAt = performance.now() + findFailureLifetime(failures);
-		this.#replace(tex, display, { result, expiresAt });
+		const key = createFormulaKey(tex, display);
+		const expiresAt = performance.now() + findFailureLifetime(this.#countFailure(key));
+		this.#replace(key, tex, { result, expiresAt }, true);
 	}
 
 	#countFailure(key: string): number {
@@ -65,18 +69,32 @@ export class FormulaCache {
 		if (this.#failures.delete(key)) this.#failureCharacters -= key.length;
 	}
 
-	#replace(tex: string, display: FormulaDisplay, entry: Omit<CacheEntry, 'weight'>) {
-		const key = createFormulaKey(tex, display);
+	#replace(key: string, tex: string, entry: Omit<CacheEntry, 'weight'>, forced: boolean) {
+		this.#frequencies.increment(key);
 		this.#remove(key);
 		const { formula } = entry.result;
 		const elements = formula ? countMathElements(formula.children) : 0;
 		const weight = 1 + elements + Math.ceil(tex.length / CHARACTERS_PER_ELEMENT);
+		const victims = this.#findVictims(key, weight, forced);
+		if (!victims) return;
+		for (const victim of victims) this.#remove(victim);
 		this.#entries.set(key, { ...entry, weight });
 		this.#totalWeight += weight;
-		for (const oldestKey of this.#entries.keys()) {
-			if (this.#totalWeight <= MAX_CACHED_ELEMENTS) return;
-			this.#remove(oldestKey);
+	}
+
+	#findVictims(key: string, weight: number, forced: boolean): string[] | undefined {
+		const frequency = this.#frequencies.estimate(key);
+		const now = performance.now();
+		const victims: string[] = [];
+		let excess = this.#totalWeight + weight - MAX_CACHED_ELEMENTS;
+		for (const [victimKey, victim] of this.#entries) {
+			if (excess <= 0) break;
+			const live = victim.expiresAt > now;
+			if (!forced && live && this.#frequencies.estimate(victimKey) >= frequency) return undefined;
+			victims.push(victimKey);
+			excess -= victim.weight;
 		}
+		return excess <= 0 ? victims : undefined;
 	}
 
 	#remove(key: string) {
