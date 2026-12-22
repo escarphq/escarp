@@ -169,9 +169,18 @@ describe('background', () => {
 		const { root } = session.editor.document;
 		await findProperty('Gradient').getByRole('button', { name: 'Add gradient' }).click();
 		const added = readStyle(root);
-		const stop = page.getByRole('slider', { name: 'Color stop 1' }).element();
+		const stop = page.getByRole('slider', { name: 'Color stop 1' }).element() as HTMLElement;
+		let pointerId = 0;
+		stop.addEventListener(
+			'pointerover',
+			(event) => {
+				pointerId = event.pointerId;
+			},
+			{ once: true }
+		);
+		await userEvent.hover(stop);
 		const { left, top, width, height } = stop.getBoundingClientRect();
-		const point = { clientX: left + width / 2, clientY: top + height / 2, pointerId: 1, button: 0 };
+		const point = { clientX: left + width / 2, clientY: top + height / 2, pointerId, button: 0 };
 		const move = (type: string, distance: number) =>
 			stop.dispatchEvent(
 				new PointerEvent(type, { ...point, clientX: point.clientX + distance, bubbles: true })

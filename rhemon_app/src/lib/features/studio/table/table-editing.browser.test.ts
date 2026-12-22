@@ -6,6 +6,7 @@ import { page, userEvent } from 'vitest/browser';
 import { toPlainText } from '#lib/features/documents/content.ts';
 import { generateUuidV7 } from '#lib/features/documents/ids.ts';
 import type { TableNode } from '#lib/features/documents/types.ts';
+import { dispatchPaste } from '#lib/testing/clipboard.ts';
 import { closePage, openPage, query, signInTestAccount } from '#lib/testing/page-harness.ts';
 import { FakeDraftServer, FakeLeases, FakeLocalDrafts } from '../drafts/fake-services.ts';
 import { createNewDocument } from '../drafts/new-document.ts';
@@ -90,13 +91,6 @@ async function dragCells(
 	await userEvent.dragAndDrop(source, cells, { sourcePosition, targetPosition });
 }
 
-function paste(content: Record<string, string>) {
-	const clipboardData = new DataTransfer();
-	for (const [type, value] of Object.entries(content)) clipboardData.setData(type, value);
-	const event = new ClipboardEvent('paste', { clipboardData, bubbles: true, cancelable: true });
-	document.activeElement?.dispatchEvent(event);
-}
-
 beforeEach(async () => {
 	localStorage.clear();
 	signInTestAccount();
@@ -154,7 +148,7 @@ describe('table editing', () => {
 		await userEvent.click(findCell(0, 0), { position: { x: 2, y: 2 } });
 		await expect.element(page.getByRole('textbox', { name: 'Cell text' })).toHaveFocus();
 		await userEvent.keyboard('{Escape}{ArrowDown}');
-		paste({
+		dispatchPaste(document.activeElement, {
 			'text/plain': 'ignored',
 			'text/html': `<meta><style>td { color: red }</style><table><tbody>
 				<tr><td><b>Bold</b></td><td><a href="javascript:alert(1)">Bad</a></td></tr>
@@ -177,7 +171,7 @@ describe('table editing', () => {
 		});
 
 		await userEvent.click(query('[data-table-editor] .cells'), { position: centerOf(0, 2) });
-		paste({ 'text/plain': '1\t2\n3\t4' });
+		dispatchPaste(document.activeElement, { 'text/plain': '1\t2\n3\t4' });
 		expect(readTexts()[0]).toEqual(['', '', '1', '2']);
 		expect(readTable().columns).toHaveLength(4);
 	});

@@ -80,6 +80,14 @@ async function openDocument(width: number, document: ArticleDocument): Promise<v
 	});
 }
 
+function measureLineGeometry(path: SVGPathElement): DOMRect {
+	const box = path.getBBox();
+	const toScreen = path.getScreenCTM() ?? new DOMMatrix();
+	const start = new DOMPoint(box.x, box.y).matrixTransform(toScreen);
+	const end = new DOMPoint(box.x + box.width, box.y + box.height).matrixTransform(toScreen);
+	return new DOMRect(start.x, start.y, end.x - start.x, end.y - start.y);
+}
+
 function listDrawnLines(): SVGPathElement[] {
 	return [...document.querySelectorAll<SVGPathElement>('.frame-connector svg path')].filter(
 		(path) => path.getBoundingClientRect().width > 0
@@ -98,7 +106,7 @@ describe.each(VIEWPORTS)('connectors at $width pixels', ({ width }) => {
 		const unit = canvas.width / CANVAS_WIDTH;
 		const source = findNode(SOURCE).getBoundingClientRect();
 		const target = findNode(TARGET).getBoundingClientRect();
-		const [line] = listDrawnLines().map((path) => path.getBoundingClientRect());
+		const [line] = listDrawnLines().map(measureLineGeometry);
 
 		expect(canvas.height).toBeCloseTo(CANVAS_HEIGHT * unit, 0);
 		expect(line.left).toBeCloseTo(source.left + source.width / 2, 0);

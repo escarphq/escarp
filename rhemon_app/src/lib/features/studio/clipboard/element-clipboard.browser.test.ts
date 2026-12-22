@@ -4,6 +4,7 @@ import type { Component } from 'svelte';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { page, userEvent } from 'vitest/browser';
 import type { ArticleDocument, NodeId } from '#lib/features/documents/types.ts';
+import { dispatchPaste } from '#lib/testing/clipboard.ts';
 import { closePage, openPage, signInTestAccount } from '#lib/testing/page-harness.ts';
 import { FakeDraftServer, FakeLeases, FakeLocalDrafts } from '../drafts/fake-services.ts';
 import { openDocument } from '../drafts/open-document.ts';
@@ -75,14 +76,6 @@ async function runFromEditMenu(entry: string) {
 
 function countNodes(): number {
 	return Object.keys(session.document.nodes).length;
-}
-
-function pastePayload(payload: string) {
-	const clipboardData = new DataTransfer();
-	clipboardData.setData(CLIPBOARD_TYPE, payload);
-	canvas
-		.element()
-		.dispatchEvent(new ClipboardEvent('paste', { clipboardData, bubbles: true, cancelable: true }));
 }
 
 beforeEach(async () => {
@@ -159,7 +152,9 @@ describe('shortcuts on the canvas', () => {
 	it('refuses foreign data without changing the document', async () => {
 		const before = session.document;
 
-		pastePayload('{"format":"rhemon-elements","version":1,"nodes":{"a":{"type":"script"}}}');
+		dispatchPaste(canvas.element(), {
+			[CLIPBOARD_TYPE]: '{"format":"rhemon-elements","version":1,"nodes":{"a":{"type":"script"}}}'
+		});
 
 		await expect.element(page.getByText(/cannot be pasted/)).toBeVisible();
 		expect(session.document).toBe(before);

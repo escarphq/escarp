@@ -3,6 +3,7 @@
 import type { Component } from 'svelte';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { page, userEvent } from 'vitest/browser';
+import { dispatchPaste } from '#lib/testing/clipboard.ts';
 import { closePage, openPage, query, signInTestAccount } from '#lib/testing/page-harness.ts';
 import { generateUuidV7 } from '#lib/features/documents/ids.ts';
 import { FakeDraftServer, FakeLeases, FakeLocalDrafts } from '../drafts/fake-services.ts';
@@ -57,14 +58,6 @@ function readChartNode() {
 	return chart;
 }
 
-function pasteText(text: string) {
-	const clipboardData = new DataTransfer();
-	clipboardData.setData('text/plain', text);
-	document.activeElement?.dispatchEvent(
-		new ClipboardEvent('paste', { clipboardData, bubbles: true, cancelable: true })
-	);
-}
-
 function countBars(): number {
 	return document.querySelectorAll('.stage .chart .bar').length;
 }
@@ -107,7 +100,9 @@ describe('chart editing', () => {
 
 	it('takes over a pasted table, reorders it by keyboard and keeps it when the type changes', async () => {
 		(page.getByRole('textbox', { name: 'Category in row 1' }).element() as HTMLElement).focus();
-		pasteText('Jahr\tNord\tSüd\n2019\t1,5\t2\n2020\t\t-3');
+		dispatchPaste(document.activeElement, {
+			'text/plain': 'Jahr\tNord\tSüd\n2019\t1,5\t2\n2020\t\t-3'
+		});
 		await expect.element(page.getByText('3 values pasted.')).toBeVisible();
 		await expect.poll(countBars).toBe(3);
 
@@ -134,7 +129,9 @@ describe('chart editing', () => {
 
 	it('keeps long tables usable without rendering every row', async () => {
 		(page.getByRole('textbox', { name: 'Category in row 1' }).element() as HTMLElement).focus();
-		pasteText(Array.from({ length: 300 }, (_, row) => `Place ${row + 1}\t${row}`).join('\n'));
+		dispatchPaste(document.activeElement, {
+			'text/plain': Array.from({ length: 300 }, (_, row) => `Place ${row + 1}\t${row}`).join('\n')
+		});
 		await expect.element(page.getByText('300 values pasted.')).toBeVisible();
 		await page.getByRole('button', { name: 'Edit data in a larger window' }).click();
 		expect(document.querySelectorAll('dialog [role="row"]').length).toBeLessThan(80);
