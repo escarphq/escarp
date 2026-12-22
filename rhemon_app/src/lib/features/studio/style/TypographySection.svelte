@@ -25,6 +25,7 @@
 	import StyleProperty from './StyleProperty.svelte';
 	import StyleSection from './StyleSection.svelte';
 	import { createStyleWriter } from './style-writer.ts';
+	import { DEFAULT_INK } from './default-colors.ts';
 
 	interface Props {
 		ids: readonly NodeId[];
@@ -36,7 +37,7 @@
 	const LINE_HEIGHT_STEP = 0.05;
 	const LINE_HEIGHT_LARGE_STEP = 0.2;
 	const PARAGRAPH_SPACING = 16;
-	const INITIAL_TEXT_COLOR = '#1c1917';
+	const INITIAL_TEXT_COLOR = DEFAULT_INK;
 	const DEFAULT_WEIGHT = 'default';
 	const MIXED_WEIGHT = 'mixed';
 	const ALIGNMENTS = [

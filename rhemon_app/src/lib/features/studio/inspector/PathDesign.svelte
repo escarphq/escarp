@@ -18,6 +18,7 @@
 	import Toggle from '../ui/Toggle.svelte';
 	import PaintSection from './PaintSection.svelte';
 	import StrokeSection from './StrokeSection.svelte';
+	import { DEFAULT_ACCENT_FILL } from '../style/default-colors.ts';
 
 	interface Props {
 		ids: readonly NodeId[];
@@ -28,7 +29,7 @@
 	const session = getStudioSession();
 	const { editor, drawing } = session;
 
-	const INITIAL_FILL = '#c2410c';
+	const INITIAL_FILL = DEFAULT_ACCENT_FILL;
 	const POINT_KINDS: readonly { value: PointKind; label: string }[] = [
 		{ value: 'corner', label: m.studio_path_point_corner() },
 		{ value: 'smooth', label: m.studio_path_point_smooth() }

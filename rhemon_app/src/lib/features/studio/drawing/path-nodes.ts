@@ -32,8 +32,9 @@ import {
 	roundPathPoint,
 	transformPathPoints
 } from './path-geometry.ts';
+import { DEFAULT_INK } from '../style/default-colors.ts';
 
-export const DEFAULT_STROKE: Stroke = { color: '#1c1917', width: 4 };
+export const DEFAULT_STROKE: Stroke = { color: DEFAULT_INK, width: 4 };
 export const MIN_PATH_SIZE = 8;
 const MIN_FRAME_SIZE = 0.01;
 

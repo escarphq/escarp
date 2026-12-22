@@ -16,6 +16,7 @@
 	import { patchShadow, readStyle, shareValue } from './style-edit.ts';
 	import StyleSection from './StyleSection.svelte';
 	import { createStyleWriter } from './style-writer.ts';
+	import { DEFAULT_SHADOW_COLOR } from './default-colors.ts';
 
 	interface Props {
 		ids: readonly NodeId[];
@@ -28,7 +29,7 @@
 		range: NumberRange;
 	}
 
-	const DEFAULT_SHADOW: Shadow = { x: 0, y: 8, blur: 24, color: '#00000040' };
+	const DEFAULT_SHADOW: Shadow = { x: 0, y: 8, blur: 24, color: DEFAULT_SHADOW_COLOR };
 	const SHADOW_KEY = 'shadow';
 	const OFFSETS: readonly LengthField[] = [
 		{ field: 'x', label: m.studio_shadow_x(), prefix: 'X', range: STYLE_LIMITS.shadowOffset },

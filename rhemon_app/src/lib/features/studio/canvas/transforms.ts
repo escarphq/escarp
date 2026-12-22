@@ -15,9 +15,10 @@ import type {
 } from '#lib/features/documents/types.ts';
 import { transferTop } from './document-end.ts';
 import type { Point } from './geometry.ts';
+import { DEFAULT_ACCENT_FILL } from '../style/default-colors.ts';
 
 export const NEW_SHAPE_SIZE = 160;
-export const NEW_SHAPE_FILL = '#c2410c';
+export const NEW_SHAPE_FILL = DEFAULT_ACCENT_FILL;
 
 export function translateFrames(
 	frames: ReadonlyMap<NodeId, Frame>,

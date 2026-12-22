@@ -4,6 +4,7 @@ import { mixColors } from '#lib/features/documents/color-contrast.ts';
 import { MAX_GRADIENT_STOPS } from '#lib/features/documents/limits.ts';
 import { MIN_GRADIENT_STOPS } from '#lib/features/documents/node-style.ts';
 import type { Gradient, GradientStop } from '#lib/features/documents/types.ts';
+import { DEFAULT_GRADIENT_END, DEFAULT_GRADIENT_START } from './default-colors.ts';
 
 export interface StopEdit {
 	gradient: Gradient;
@@ -22,8 +23,8 @@ export const DEFAULT_GRADIENT: Gradient = {
 	type: 'linear',
 	angle: DEFAULT_ANGLE,
 	stops: [
-		{ color: '#fde68a', position: 0 },
-		{ color: '#f97316', position: 1 }
+		{ color: DEFAULT_GRADIENT_START, position: 0 },
+		{ color: DEFAULT_GRADIENT_END, position: 1 }
 	]
 };
 

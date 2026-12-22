@@ -23,6 +23,7 @@ import type {
 import type { CanvasEditor } from '../canvas/canvas-editor.svelte.ts';
 import type { CommitOptions } from '../core/document-store.svelte.ts';
 import { insertConnector, isConnector, locateConnectable } from './connections.ts';
+import { DEFAULT_INK } from '../style/default-colors.ts';
 
 export type ConnectorEndName = 'from' | 'to';
 export type ConnectorMarkerField = 'start' | 'end';
@@ -36,7 +37,7 @@ export interface ConnectorStore {
 
 type ConnectorChange = Partial<ConnectorNode>;
 
-export const DEFAULT_CONNECTOR_STROKE: ConnectorStroke = { color: '#1c1917', width: 2 };
+export const DEFAULT_CONNECTOR_STROKE: ConnectorStroke = { color: DEFAULT_INK, width: 2 };
 export const DEFAULT_END_MARKER: ConnectorMarker = 'arrow';
 const CONNECTED_COUNT = 2;
 

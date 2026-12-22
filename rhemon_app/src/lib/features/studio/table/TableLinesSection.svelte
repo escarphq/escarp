@@ -14,6 +14,7 @@
 	import SelectField from '../ui/SelectField.svelte';
 	import type { TableEditor } from './table-editor.svelte.ts';
 	import { omitFields } from './table-model.ts';
+	import { DEFAULT_RULE } from '../style/default-colors.ts';
 
 	interface Props {
 		table: TableEditor;
@@ -21,7 +22,7 @@
 
 	const DEFAULT_WIDTH = 1;
 	const MIN_WIDTH = 0.5;
-	const DEFAULT_COLOR = '#7b8794';
+	const DEFAULT_COLOR = DEFAULT_RULE;
 	const LINE_KEY = 'lines';
 
 	const DISPLAYS: readonly { value: TableLineDisplay; label: string }[] = [

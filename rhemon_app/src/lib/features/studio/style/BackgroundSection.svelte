@@ -26,13 +26,14 @@
 	import StyleProperty from './StyleProperty.svelte';
 	import StyleSection from './StyleSection.svelte';
 	import { createStyleWriter } from './style-writer.ts';
+	import { DEFAULT_HIGHLIGHT } from './default-colors.ts';
 
 	interface Props {
 		ids: readonly NodeId[];
 		title?: string;
 	}
 
-	const INITIAL_COLOR = '#fef3c7';
+	const INITIAL_COLOR = DEFAULT_HIGHLIGHT;
 
 	let { ids, title = m.studio_style_background() }: Props = $props();
 

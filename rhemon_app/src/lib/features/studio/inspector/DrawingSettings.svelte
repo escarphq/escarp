@@ -6,6 +6,7 @@
 	import { getStudioSession } from '../session/studio-session.svelte.ts';
 	import PaintSection from './PaintSection.svelte';
 	import StrokeSection from './StrokeSection.svelte';
+	import { DEFAULT_ACCENT_FILL } from '../style/default-colors.ts';
 
 	interface Props {
 		tool: DrawingToolId;
@@ -15,7 +16,7 @@
 
 	const { drawing } = getStudioSession();
 
-	const INITIAL_FILL = '#c2410c';
+	const INITIAL_FILL = DEFAULT_ACCENT_FILL;
 
 	function setStroke(strokes: ReadonlyMap<DrawingToolId, Stroke | undefined>) {
 		drawing.style = { ...drawing.style, stroke: strokes.get(tool) };

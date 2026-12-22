@@ -12,12 +12,13 @@
 	import { patchBorder, readStyle, shareValue } from './style-edit.ts';
 	import StyleToggle from './StyleToggle.svelte';
 	import { createStyleWriter } from './style-writer.ts';
+	import { DEFAULT_INK } from './default-colors.ts';
 
 	interface Props {
 		ids: readonly NodeId[];
 	}
 
-	const DEFAULT_BORDER: Border = { color: '#1c1917', width: 2 };
+	const DEFAULT_BORDER: Border = { color: DEFAULT_INK, width: 2 };
 	const MIN_WIDTH = 0.5;
 	const LINES: readonly { value: BorderLine; label: string }[] = [
 		{ value: 'solid', label: m.studio_border_solid() },
