@@ -983,6 +983,20 @@ shows no link to that page.
 Rhemon does not provide these pages. The operator of each instance is
 responsible for their content and for deciding which of them the instance needs.
 
+### Source code
+
+| Variable                 | Default                                   |
+| ------------------------ | ----------------------------------------- |
+| `RHEMON_SOURCE_CODE_URL` | `https://github.com/rhemonproject/rhemon` |
+
+The footer links to the source code of the running version. Without a value it
+points to the official repository. If you run a modified version, set this
+variable to the address of your source code, because the AGPL requires that
+users of the instance can get the source of the version they use. The same
+rules as for the legal pages apply: a complete `http` or `https` address
+without credentials, and the web application does not start with an invalid
+one.
+
 ### Studio
 
 | Variable                | Default |
