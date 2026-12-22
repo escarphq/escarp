@@ -116,6 +116,10 @@ jobs:
       - name: Smoke test the production build
         run: pnpm --filter @rhemon/app test:production
 
+  audit:
+    name: Dependency audit
+    uses: ./.github/workflows/audit.yml
+
   docker:
     name: Docker images
     runs-on: ubuntu-latest
