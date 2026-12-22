@@ -1124,11 +1124,21 @@ without a restart and are changed with the commands below.
   account is admitted.
 - **Closed:** nobody can register, not even with a code.
 
-The web application does not support a private installation yet. It loads
-articles, search and profiles without the session, so on a private
-installation they do not load in the browser, even for admitted accounts. It
-also has no field for an invitation code and no page for invitation links. Until
-it does, private access and invitations work only through the API.
+On a private installation, the web application sends visitors who are not
+signed in or not admitted to an access page at `/access`. There they can sign
+in, enter an invitation code or, with open registration, create an account that
+waits for admission. Invitation links open `/invite`, which checks the code
+without using it up. Help pages, the report form, sign-in, registration, email
+confirmation and password reset stay reachable without an admission. An account
+that waits for admission can also open its account, preferences, security and
+sessions settings.
+
+The API decides who may read: the access page only guides people. Pages of a
+private installation are sent with `Cache-Control: private, no-store`. If the
+web application cannot read the settings from `GET /api/v1/instance`, it sends
+its pages the same way, shows no access page, and the API still refuses content
+to visitors without an admission. Caching on a public installation does not
+change.
 
 ### Commands
 
@@ -1541,8 +1551,9 @@ does not replace stopping every instance in step 2.
 
 ## Current limitations
 
-- Private installations and registration by invitation work only through the
-  API; the web application does not support them yet.
+- Invitations and admissions are managed with the commands in
+  [Access and registration](#access-and-registration) or through the API; the
+  web application has no pages for managing them yet.
 - Images can be uploaded in the editors, which are off by default, or through
   the API; the reader shows them once they are published.
 - Only JPEG, PNG and WebP images are supported; GIF, SVG, video and audio are

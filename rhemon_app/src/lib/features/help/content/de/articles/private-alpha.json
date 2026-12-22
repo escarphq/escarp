@@ -1,8 +1,14 @@
 {
 	"slug": "private-alpha",
 	"category": "getting-started",
-	"related": ["give-feedback", "development-status", "getting-started", "report-content"],
-	"updated_at": "2026-12-21T00:00:00Z",
+	"related": [
+		"give-feedback",
+		"development-status",
+		"getting-started",
+		"report-content",
+		"create-an-account"
+	],
+	"updated_at": "2026-12-22T00:00:00Z",
 	"document": {
 		"nodes": {
 			"01a299d3-8df2-7548-b90c-1dae44feaf73": {
@@ -552,7 +558,7 @@
 					{
 						"content": [
 							{
-								"text": "Ob und wie die Testphase auf eingeladene Menschen beschränkt wird, ist noch nicht entschieden. Zugang mit Einladung ist in der Webanwendung noch nicht möglich. Diese Seite sagt nichts zu Terminen, zur Zahl der Testenden oder zu Bewerbungen zu.",
+								"text": "Ob und wie die Testphase auf eingeladene Menschen beschränkt wird, ist noch nicht entschieden. Falls ja, brauchst du eine Einladung; die Seite Ein Konto erstellen erklärt, wie du sie nutzt. Diese Seite sagt nichts zu Terminen, zur Zahl der Testenden oder zu Bewerbungen zu.",
 								"type": "text"
 							}
 						],

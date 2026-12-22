@@ -1,23 +1,23 @@
 {
 	"slug": "create-an-account",
 	"category": "getting-started",
-	"related": ["confirmation-email-missing", "password-and-sessions"],
-	"updated_at": "2026-12-21T00:00:00Z",
+	"related": ["confirmation-email-missing", "password-and-sessions", "private-alpha"],
+	"updated_at": "2026-12-22T00:00:00Z",
 	"document": {
-		"schema": 1,
-		"root": "01a28e00-0017-7cf5-b00f-eab6b1785201",
 		"nodes": {
-			"01a28e00-0017-7cf5-b00f-eab6b1785201": {
+			"01a29bc4-92d7-7774-9b81-b45ba7bfc785": {
 				"children": [
-					"01a28e00-0018-72ba-a844-973cf0214936",
-					"01a28e00-001a-77a4-84a3-c831d857fb49",
-					"01a28e00-001b-7405-809a-236ef3d44303",
-					"01a28e00-0023-7849-9634-0a0c70abf9f3",
-					"01a28e00-0027-701d-a67d-ef960bf506bb"
+					"01a29bc4-92d7-7774-9b81-b45ca4a2ff06",
+					"01a29bc4-92d7-7774-9b81-b45d87deba61",
+					"01a29bc4-92d7-7774-9b81-b46095ca2b62",
+					"01a29bc4-92d7-7774-9b81-b468b7660b2f",
+					"01a29bc4-92d7-7774-9b81-b46c49cf66f2",
+					"01a29bc4-92d7-7774-9b81-b471628492d2",
+					"01a29bc4-92d7-7774-9b81-b47a39ca0af5"
 				],
 				"type": "article"
 			},
-			"01a28e00-0018-72ba-a844-973cf0214936": {
+			"01a29bc4-92d7-7774-9b81-b45ca4a2ff06": {
 				"content": [
 					{
 						"text": "Ein Konto erstellen",
@@ -26,7 +26,7 @@
 				],
 				"type": "heading"
 			},
-			"01a28e00-001a-77a4-84a3-c831d857fb49": {
+			"01a29bc4-92d7-7774-9b81-b45d87deba61": {
 				"blocks": [
 					{
 						"content": [
@@ -35,20 +35,30 @@
 								"type": "text"
 							}
 						],
-						"id": "01a28e00-0019-7bbf-90a7-b8a4a5ca8fc3",
+						"id": "01a29bc4-92d7-7774-9b81-b45e38d9e4d2",
+						"type": "paragraph"
+					},
+					{
+						"content": [
+							{
+								"text": "Solange Rhemon nur für eingeladene Personen zugänglich ist, brauchst du auch zum Lesen ein Konto. Der Abschnitt Mit einer Einladung erklärt, wie du hineinkommst.",
+								"type": "text"
+							}
+						],
+						"id": "01a29bc4-92d7-7774-9b81-b45fbd64f502",
 						"type": "paragraph"
 					}
 				],
 				"type": "text"
 			},
-			"01a28e00-001b-7405-809a-236ef3d44303": {
+			"01a29bc4-92d7-7774-9b81-b46095ca2b62": {
 				"children": [
-					"01a28e00-001c-75fd-abae-92639c936c74",
-					"01a28e00-0022-7f51-b19f-d1b6b26c71f4"
+					"01a29bc4-92d7-7774-9b81-b46146a512f2",
+					"01a29bc4-92d7-7774-9b81-b4620cea6a26"
 				],
 				"type": "section"
 			},
-			"01a28e00-001c-75fd-abae-92639c936c74": {
+			"01a29bc4-92d7-7774-9b81-b46146a512f2": {
 				"content": [
 					{
 						"text": "Registrieren",
@@ -57,10 +67,10 @@
 				],
 				"type": "heading"
 			},
-			"01a28e00-0022-7f51-b19f-d1b6b26c71f4": {
+			"01a29bc4-92d7-7774-9b81-b4620cea6a26": {
 				"blocks": [
 					{
-						"id": "01a28e00-001d-70f0-b253-77dbefd9da0a",
+						"id": "01a29bc4-92d7-7774-9b81-b463a34f79e8",
 						"items": [
 							{
 								"content": [
@@ -69,20 +79,20 @@
 										"type": "text"
 									},
 									{
+										"text": "Konto erstellen",
+										"type": "text",
 										"marks": [
 											{
 												"type": "strong"
 											}
-										],
-										"text": "Konto erstellen",
-										"type": "text"
+										]
 									},
 									{
 										"text": ". Öffne auf kleinen Bildschirmen zuerst das Menü.",
 										"type": "text"
 									}
 								],
-								"id": "01a28e00-001e-7f2d-b8cc-54e4b655a155"
+								"id": "01a29bc4-92d7-7774-9b81-b4643b15f34b"
 							},
 							{
 								"content": [
@@ -91,7 +101,7 @@
 										"type": "text"
 									}
 								],
-								"id": "01a28e00-001f-7a5c-9050-72dfb347ce86"
+								"id": "01a29bc4-92d7-7774-9b81-b465df23bd84"
 							},
 							{
 								"content": [
@@ -100,7 +110,7 @@
 										"type": "text"
 									}
 								],
-								"id": "01a28e00-0020-757e-ba22-a0533f4efb0b"
+								"id": "01a29bc4-92d7-7774-9b81-b466ad3aae2d"
 							},
 							{
 								"content": [
@@ -109,20 +119,20 @@
 										"type": "text"
 									},
 									{
+										"text": "Konto erstellen",
+										"type": "text",
 										"marks": [
 											{
 												"type": "strong"
 											}
-										],
-										"text": "Konto erstellen",
-										"type": "text"
+										]
 									},
 									{
 										"text": ".",
 										"type": "text"
 									}
 								],
-								"id": "01a28e00-0021-776d-802c-d4269accbe29"
+								"id": "01a29bc4-92d7-7774-9b81-b467476d2a4f"
 							}
 						],
 						"ordered": true,
@@ -131,14 +141,14 @@
 				],
 				"type": "text"
 			},
-			"01a28e00-0023-7849-9634-0a0c70abf9f3": {
+			"01a29bc4-92d7-7774-9b81-b468b7660b2f": {
 				"children": [
-					"01a28e00-0024-7ef6-a50a-c01882144bed",
-					"01a28e00-0026-766d-85cd-da6b123ca07c"
+					"01a29bc4-92d7-7774-9b81-b4692a3eddda",
+					"01a29bc4-92d7-7774-9b81-b46a612e9a77"
 				],
 				"type": "section"
 			},
-			"01a28e00-0024-7ef6-a50a-c01882144bed": {
+			"01a29bc4-92d7-7774-9b81-b4692a3eddda": {
 				"content": [
 					{
 						"text": "Ein sicheres Passwort wählen",
@@ -147,7 +157,7 @@
 				],
 				"type": "heading"
 			},
-			"01a28e00-0026-766d-85cd-da6b123ca07c": {
+			"01a29bc4-92d7-7774-9b81-b46a612e9a77": {
 				"blocks": [
 					{
 						"content": [
@@ -156,20 +166,20 @@
 								"type": "text"
 							}
 						],
-						"id": "01a28e00-0025-73ec-a118-0e251c9b8954",
+						"id": "01a29bc4-92d7-7774-9b81-b46b404c66c5",
 						"type": "paragraph"
 					}
 				],
 				"type": "text"
 			},
-			"01a28e00-0027-701d-a67d-ef960bf506bb": {
+			"01a29bc4-92d7-7774-9b81-b46c49cf66f2": {
 				"children": [
-					"01a28e00-0028-74df-b3c2-13901a2a713c",
-					"01a28e00-002b-7da4-b572-efdab6b7f659"
+					"01a29bc4-92d7-7774-9b81-b46d787be98e",
+					"01a29bc4-92d7-7774-9b81-b46e5bf92924"
 				],
 				"type": "section"
 			},
-			"01a28e00-0028-74df-b3c2-13901a2a713c": {
+			"01a29bc4-92d7-7774-9b81-b46d787be98e": {
 				"content": [
 					{
 						"text": "Die E-Mail-Adresse bestätigen",
@@ -178,7 +188,7 @@
 				],
 				"type": "heading"
 			},
-			"01a28e00-002b-7da4-b572-efdab6b7f659": {
+			"01a29bc4-92d7-7774-9b81-b46e5bf92924": {
 				"blocks": [
 					{
 						"content": [
@@ -187,20 +197,20 @@
 								"type": "text"
 							},
 							{
+								"text": "E-Mail-Adresse bestätigen",
+								"type": "text",
 								"marks": [
 									{
 										"type": "strong"
 									}
-								],
-								"text": "E-Mail-Adresse bestätigen",
-								"type": "text"
+								]
 							},
 							{
 								"text": ". Danach kannst du dich anmelden.",
 								"type": "text"
 							}
 						],
-						"id": "01a28e00-0029-7793-8bbe-cee2d21c70fd",
+						"id": "01a29bc4-92d7-7774-9b81-b46ffee987cc",
 						"type": "paragraph"
 					},
 					{
@@ -210,13 +220,196 @@
 								"type": "text"
 							}
 						],
-						"id": "01a28e00-002a-7eee-9a43-a3d653aaffc1",
+						"id": "01a29bc4-92d7-7774-9b81-b47025cd79f8",
+						"type": "paragraph"
+					}
+				],
+				"type": "text"
+			},
+			"01a29bc4-92d7-7774-9b81-b471628492d2": {
+				"children": [
+					"01a29bc4-92d7-7774-9b81-b472adedcdee",
+					"01a29bc4-92d7-7774-9b81-b473da459afe"
+				],
+				"type": "section"
+			},
+			"01a29bc4-92d7-7774-9b81-b472adedcdee": {
+				"content": [
+					{
+						"text": "Mit einer Einladung",
+						"type": "text"
+					}
+				],
+				"type": "heading"
+			},
+			"01a29bc4-92d7-7774-9b81-b473da459afe": {
+				"blocks": [
+					{
+						"content": [
+							{
+								"text": "Solange Rhemon nur für eingeladene Personen zugänglich ist, brauchst du zum Lesen und Mitarbeiten ein zugelassenes Konto. Rhemon zeigt dann die Seite ",
+								"type": "text"
+							},
+							{
+								"text": "Willkommen bei Rhemon",
+								"type": "text",
+								"marks": [
+									{
+										"type": "strong"
+									}
+								]
+							},
+							{
+								"text": ", auf der du dich anmelden oder einen Einladungscode eingeben kannst.",
+								"type": "text"
+							}
+						],
+						"id": "01a29bc4-92d7-7774-9b81-b474faef8ad9",
+						"type": "paragraph"
+					},
+					{
+						"id": "01a29bc4-92d7-7774-9b81-b47506c41683",
+						"items": [
+							{
+								"content": [
+									{
+										"text": "Öffne den Einladungslink, den du erhalten hast. Oder gib den Code unter ",
+										"type": "text"
+									},
+									{
+										"text": "Du hast eine Einladung?",
+										"type": "text",
+										"marks": [
+											{
+												"type": "strong"
+											}
+										]
+									},
+									{
+										"text": " ein und wähle ",
+										"type": "text"
+									},
+									{
+										"text": "Weiter",
+										"type": "text",
+										"marks": [
+											{
+												"type": "strong"
+											}
+										]
+									},
+									{
+										"text": ". Die Prüfung verbraucht den Code nicht.",
+										"type": "text"
+									}
+								],
+								"id": "01a29bc4-92d7-7774-9b81-b476cb5e9e6d"
+							},
+							{
+								"content": [
+									{
+										"text": "Erstelle dein Konto wie oben beschrieben. Eine Einladung, die an deine E-Mail-Adresse geschickt wurde, funktioniert nur mit dieser Adresse.",
+										"type": "text"
+									}
+								],
+								"id": "01a29bc4-92d7-7774-9b81-b477cdb3f4eb"
+							},
+							{
+								"content": [
+									{
+										"text": "Bestätige deine E-Mail-Adresse und melde dich an. Ein Konto, das mit einer Einladung erstellt wurde, ist sofort zugelassen.",
+										"type": "text"
+									}
+								],
+								"id": "01a29bc4-92d7-7774-9b81-b47843cae596"
+							}
+						],
+						"ordered": true,
+						"type": "list"
+					},
+					{
+						"content": [
+							{
+								"text": "Jede Einladung kann einmal verwendet werden. Ist eine Einladung abgelaufen, bitte die Person, die dich eingeladen hat, um eine neue.",
+								"type": "text"
+							}
+						],
+						"id": "01a29bc4-92d7-7774-9b81-b47973888b15",
+						"type": "paragraph"
+					}
+				],
+				"type": "text"
+			},
+			"01a29bc4-92d7-7774-9b81-b47a39ca0af5": {
+				"children": [
+					"01a29bc4-92d7-7774-9b81-b47bf5d484eb",
+					"01a29bc4-92d7-7774-9b81-b47c6e7fab5a"
+				],
+				"type": "section"
+			},
+			"01a29bc4-92d7-7774-9b81-b47bf5d484eb": {
+				"content": [
+					{
+						"text": "Auf Zugang warten",
+						"type": "text"
+					}
+				],
+				"type": "heading"
+			},
+			"01a29bc4-92d7-7774-9b81-b47c6e7fab5a": {
+				"blocks": [
+					{
+						"content": [
+							{
+								"text": "Wenn sich auf Rhemon auch ohne Einladung registrieren lässt, kannst du ein Konto ohne Einladung erstellen. Nutzen kannst du es, sobald es zugelassen wurde. Bis dahin zeigt Rhemon ",
+								"type": "text"
+							},
+							{
+								"text": "Dein Konto wartet auf Zugang",
+								"type": "text",
+								"marks": [
+									{
+										"type": "strong"
+									}
+								]
+							},
+							{
+								"text": ", und du kannst die Einstellungen zu Konto, Sicherheit und Sitzungen verwalten.",
+								"type": "text"
+							}
+						],
+						"id": "01a29bc4-92d7-7774-9b81-b47d3e6f7649",
+						"type": "paragraph"
+					},
+					{
+						"content": [
+							{
+								"text": "Zeigt Rhemon ",
+								"type": "text"
+							},
+							{
+								"text": "Registrierung geschlossen",
+								"type": "text",
+								"marks": [
+									{
+										"type": "strong"
+									}
+								]
+							},
+							{
+								"text": ", können derzeit keine neuen Konten erstellt werden.",
+								"type": "text"
+							}
+						],
+						"id": "01a29bc4-92d7-7774-9b81-b47e71fecc7c",
 						"type": "paragraph"
 					}
 				],
 				"type": "text"
 			}
 		},
+		"root": "01a29bc4-92d7-7774-9b81-b45ba7bfc785",
+		"schema": 1,
 		"sources": {}
 	}
 }
