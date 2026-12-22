@@ -73,6 +73,8 @@ services:
       dockerfile: rhemon_app/Dockerfile
     environment:
       ORIGIN: http://localhost:${RHEMON_APP_PORT:-3000}
+      ADDRESS_HEADER: X-Forwarded-For
+      XFF_DEPTH: "1"
       RHEMON_API_URL: http://api:8080
       RHEMON_TERMS_URL: ${RHEMON_TERMS_URL:-}
       RHEMON_PRIVACY_URL: ${RHEMON_PRIVACY_URL:-}

@@ -262,6 +262,13 @@ of reverse proxies. `X-Forwarded-For` is only evaluated for requests from these
 addresses; the Compose stack trusts all private IPv4 ranges (`10.0.0.0/8`,
 `172.16.0.0/12` and `192.168.0.0/16`). Rate limits group IPv6 clients by their `/64` network.
 
+The web application takes the client address from the last entry of
+`X-Forwarded-For` (`ADDRESS_HEADER` and `XFF_DEPTH` in `compose.yaml`). Caddy
+sets that header itself and discards one sent by the client, so the web
+application must only be reachable through Caddy. If another proxy sits in
+front of Caddy, every request appears to come from that proxy unless you add it
+to Caddy's `trusted_proxies` and raise `XFF_DEPTH` by one.
+
 ### HTTPS
 
 Caddy serves plain HTTP on port 80 unless `RHEMON_SITE_ADDRESS` names a
