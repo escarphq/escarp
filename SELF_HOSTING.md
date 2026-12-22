@@ -1569,8 +1569,9 @@ does not replace stopping every instance in step 2.
   matches the [redaction register](#redaction-register), and whether every
   background task is still running. If a task such as sending emails,
   processing images or updating the search index stops, it answers 503 with
-  the code `background_task_stopped`, and the API stops within 30 seconds so
-  that Docker Compose starts it again.
+  the code `background_task_stopped`, and the API stops within 30 seconds.
+  `compose.production.yaml` then starts it again; the development stack does
+  not.
 
 Both are served by the API outside `/api/`, so the Caddy configuration of the
 Compose stack does not forward them.
