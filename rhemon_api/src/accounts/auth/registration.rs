@@ -157,9 +157,15 @@ async fn reject_early(
 
 #[cfg(test)]
 mod tests {
+    use std::num::NonZeroUsize;
+
+    use sha2::{Digest, Sha256};
+
     use super::*;
 
     const PASSWORD: &str = "correct horse battery staple";
+    const INVITATION_CODE: &str = "RHMN-0123A-BCDEF-GHJKM-NPQRS";
+    const RESERVATION_PERIOD: Duration = Duration::from_secs(3600);
 
     fn parse(
         username: &str,
@@ -217,5 +223,52 @@ mod tests {
 
         assert!(!debug.contains(PASSWORD));
         assert!(!debug.contains("jane@example.com"));
+    }
+
+    async fn invitation_redeemer(pool: &PgPool) -> Option<uuid::Uuid> {
+        sqlx::query_scalar("SELECT redeemed_by FROM instance_invitations")
+            .fetch_one(pool)
+            .await
+            .unwrap()
+    }
+
+    #[sqlx::test(migrations = "../migrations")]
+    async fn busy_password_hashing_leaves_the_invitation_usable(pool: PgPool) {
+        sqlx::query("UPDATE instance_settings SET registration = 'invitation_only'")
+            .execute(&pool)
+            .await
+            .unwrap();
+        let symbols = INVITATION_CODE.trim_start_matches("RHMN").replace('-', "");
+        sqlx::query(
+            "INSERT INTO instance_invitations (id, code_hash, kind)
+             VALUES ($1, $2, 'transferable')",
+        )
+        .bind(uuid::Uuid::now_v7())
+        .bind(Sha256::digest(symbols.as_bytes()).to_vec())
+        .execute(&pool)
+        .await
+        .unwrap();
+        let invited = || {
+            parse("jane", None, "jane@example.com", PASSWORD)
+                .unwrap()
+                .with_invitation_code(INVITATION_CODE)
+        };
+        let hasher = PasswordHasher::new(NonZeroUsize::MIN, 0, Duration::ZERO);
+
+        let occupied = hasher.occupy_all_capacity();
+        let busy = register_user(&pool, &hasher, invited(), RESERVATION_PERIOD).await;
+        assert!(matches!(
+            busy,
+            Err(RegisterUserError::PasswordHashing(
+                PasswordHashingError::Busy
+            ))
+        ));
+        assert_eq!(invitation_redeemer(&pool).await, None);
+
+        drop(occupied);
+        let registered = register_user(&pool, &hasher, invited(), RESERVATION_PERIOD)
+            .await
+            .unwrap();
+        assert_eq!(invitation_redeemer(&pool).await, Some(registered.as_uuid()));
     }
 }
