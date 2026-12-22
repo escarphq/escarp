@@ -132,7 +132,7 @@ pub(super) struct ListedComment {
     pub(super) deleted: Option<CommentDeletion>,
     pub(super) deleted_at: Option<String>,
     pub(super) excerpt: Option<String>,
-    pub(super) excerpt_truncated: bool,
+    pub(super) excerpt_truncated: Option<bool>,
 }
 
 #[derive(Debug, Serialize)]

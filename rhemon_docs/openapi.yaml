@@ -10974,8 +10974,10 @@ components:
             Plain text with collapsed whitespace, at most 200 graphemes. Null
             unless the comment is visible.
         excerpt_truncated:
-          type: boolean
-          description: True when the text continues after the excerpt.
+          type: [boolean, "null"]
+          description: >
+            True when the text continues after the excerpt. Null unless the
+            comment is visible.
     CommentBody:
       type: array
       minItems: 1

@@ -1341,32 +1341,34 @@ async fn lists_media_for_the_moderation_team(pool: PgPool) {
         [&other, &private, &published].map(String::clone)
     );
     assert_eq!(body["next_cursor"], Value::Null);
+    for listed in body["media"].as_array().unwrap() {
+        let mut fields: Vec<&str> = listed
+            .as_object()
+            .unwrap()
+            .keys()
+            .map(String::as_str)
+            .collect();
+        fields.sort_unstable();
+        assert_eq!(
+            fields,
+            [
+                "byte_size",
+                "content_type",
+                "created_at",
+                "height",
+                "id",
+                "owner",
+                "released",
+                "removal_reason",
+                "removed_at",
+                "status",
+                "used_by",
+                "visibility",
+                "width"
+            ]
+        );
+    }
     let listed = &body["media"][2];
-    let mut fields: Vec<&str> = listed
-        .as_object()
-        .unwrap()
-        .keys()
-        .map(String::as_str)
-        .collect();
-    fields.sort_unstable();
-    assert_eq!(
-        fields,
-        [
-            "byte_size",
-            "content_type",
-            "created_at",
-            "height",
-            "id",
-            "owner",
-            "released",
-            "removal_reason",
-            "removed_at",
-            "status",
-            "used_by",
-            "visibility",
-            "width"
-        ]
-    );
     assert_eq!(
         listed["owner"],
         json!({ "id": jane.user_id.as_uuid(), "username": "jane" })

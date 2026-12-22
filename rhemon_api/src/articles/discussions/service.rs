@@ -426,7 +426,7 @@ impl From<ListedCommentRow> for ListedComment {
             state: row.state,
             deleted: row.deletion,
             deleted_at: row.deleted_at,
-            excerpt_truncated: excerpt.as_ref().is_some_and(|excerpt| excerpt.truncated),
+            excerpt_truncated: excerpt.as_ref().map(|excerpt| excerpt.truncated),
             excerpt: excerpt.map(|excerpt| excerpt.text),
         }
     }

@@ -1004,12 +1004,27 @@ async fn lists_comments_for_the_moderation_team(pool: PgPool) {
     let removed = app.comment(&jane, &maps, None, SECRET).await;
     let erased = app.comment(&jane, &maps, None, SECRET).await;
     let reply = app.comment(&bob, &maps, Some(&first), "Agreed").await;
+    let withdrawn = app.comment(&bob, &rivers, None, SECRET).await;
     app.remove(&admin, &removed, false)
         .await
         .expect(StatusCode::OK);
     app.remove(&admin, &erased, true)
         .await
         .expect(StatusCode::OK);
+    app.delete(&bob, &withdrawn)
+        .await
+        .expect(StatusCode::NO_CONTENT);
+    sqlx::query(
+        "UPDATE article_comments SET created_at = (
+             SELECT created_at FROM article_comments WHERE id = $1
+         )
+         WHERE id = $2",
+    )
+    .bind(Uuid::parse_str(&first).unwrap())
+    .bind(Uuid::parse_str(&long).unwrap())
+    .execute(&app.pool)
+    .await
+    .unwrap();
 
     app.read("/api/v1/comments")
         .await
@@ -1022,7 +1037,7 @@ async fn lists_comments_for_the_moderation_team(pool: PgPool) {
     assert_eq!(all.headers[CACHE_CONTROL], "private, no-store");
     assert_eq!(
         all.comment_ids(),
-        [&reply, &erased, &removed, &long, &first].map(String::clone)
+        [&withdrawn, &reply, &erased, &removed, &long, &first].map(String::clone)
     );
     assert_eq!(all.body["next_cursor"], Value::Null);
     assert!(!all.body.to_string().contains(SECRET));
@@ -1040,6 +1055,8 @@ async fn lists_comments_for_the_moderation_team(pool: PgPool) {
     assert_eq!(visible["state"], "visible");
     assert_eq!(visible["excerpt"], "First visible comment");
     assert_eq!(visible["excerpt_truncated"], false);
+    assert_eq!(by_id(&withdrawn)["deleted"], "author");
+    assert_eq!(by_id(&withdrawn)["state"], "erased");
     assert_eq!(visible["deleted"], Value::Null);
     assert_eq!(visible["deleted_at"], Value::Null);
     assert_eq!(
@@ -1063,22 +1080,22 @@ async fn lists_comments_for_the_moderation_team(pool: PgPool) {
         assert_eq!(hidden["deleted"], "moderator");
         assert!(hidden["deleted_at"].is_string());
         assert_eq!(hidden["excerpt"], Value::Null);
-        assert_eq!(hidden["excerpt_truncated"], false);
+        assert_eq!(hidden["excerpt_truncated"], Value::Null);
         assert_eq!(hidden["author"]["username"], "jane");
     }
 
     let filtered = [
         ("?state=visible".to_owned(), vec![&reply, &long, &first]),
         ("?state=removed".to_owned(), vec![&removed]),
-        ("?state=erased".to_owned(), vec![&erased]),
+        ("?state=erased".to_owned(), vec![&withdrawn, &erased]),
         (
             "?article=en:maps".to_owned(),
             vec![&reply, &erased, &removed, &first],
         ),
-        (format!("?article={rivers}"), vec![&long]),
+        (format!("?article={rivers}"), vec![&withdrawn, &long]),
         (
             format!("?author={}", bob.user_id.as_uuid()),
-            vec![&reply, &long],
+            vec![&withdrawn, &reply, &long],
         ),
         (
             format!(
@@ -1098,7 +1115,7 @@ async fn lists_comments_for_the_moderation_team(pool: PgPool) {
     }
 
     let mut paged = Vec::new();
-    let mut query = "?limit=2".to_owned();
+    let mut query = "?limit=1".to_owned();
     loop {
         let page = app
             .moderation_list(&admin, &query)
@@ -1108,7 +1125,7 @@ async fn lists_comments_for_the_moderation_team(pool: PgPool) {
         let Some(cursor) = page.body["next_cursor"].as_str() else {
             break;
         };
-        query = format!("?limit=2&cursor={cursor}");
+        query = format!("?limit=1&cursor={cursor}");
     }
     assert_eq!(paged, all.comment_ids());
 
