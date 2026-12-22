@@ -15,6 +15,8 @@ use crate::{
     permissions::{Permission, RoleError, authorize},
 };
 
+const COUNTED_REVISIONS: i64 = 1000;
+
 #[derive(Debug, Default)]
 pub(super) struct ModeratedMediaFilter {
     pub(super) owner: Option<IdentityId>,
@@ -27,6 +29,7 @@ pub(super) struct MediaUsage {
     revisions: i64,
     articles: i64,
     profiles: i64,
+    capped: bool,
 }
 
 #[derive(Debug, Serialize)]
@@ -71,9 +74,10 @@ impl From<ModeratedMediaRow> for ModeratedMedia {
             width: row.width,
             height: row.height,
             used_by: MediaUsage {
-                revisions: row.revisions,
+                revisions: row.revisions.min(COUNTED_REVISIONS),
                 articles: row.articles,
                 profiles: row.profiles,
+                capped: row.revisions > COUNTED_REVISIONS,
             },
         }
     }
@@ -108,6 +112,7 @@ pub(super) async fn list_media_for_moderation(
         filter,
         page.before.unwrap_or(Uuid::max()),
         page.fetch_limit(),
+        COUNTED_REVISIONS,
     )
     .await?;
     let next_cursor = page.truncate(&mut rows, |row| row.id);
@@ -115,4 +120,41 @@ pub(super) async fn list_media_for_moderation(
         media: rows.into_iter().map(ModeratedMedia::from).collect(),
         next_cursor,
     })
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    fn row(revisions: i64) -> ModeratedMediaRow {
+        ModeratedMediaRow {
+            id: Uuid::now_v7(),
+            owner_id: Uuid::now_v7(),
+            owner_username: "jane".to_owned(),
+            status: "ready".to_owned(),
+            visibility: "public".to_owned(),
+            released: true,
+            created_at: "2026-12-22T00:00:00Z".to_owned(),
+            removed_at: None,
+            removal_reason: None,
+            byte_size: 1,
+            content_type: None,
+            width: None,
+            height: None,
+            revisions,
+            articles: 1,
+            profiles: 0,
+        }
+    }
+
+    #[test]
+    fn caps_the_counted_revisions() {
+        let exact = ModeratedMedia::from(row(COUNTED_REVISIONS)).used_by;
+        assert_eq!(exact.revisions, COUNTED_REVISIONS);
+        assert!(!exact.capped);
+
+        let capped = ModeratedMedia::from(row(COUNTED_REVISIONS + 1)).used_by;
+        assert_eq!(capped.revisions, COUNTED_REVISIONS);
+        assert!(capped.capped);
+    }
 }

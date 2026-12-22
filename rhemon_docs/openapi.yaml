@@ -8584,17 +8584,28 @@ components:
           type: [integer, "null"]
         used_by:
           type: object
-          required: [revisions, articles, profiles]
+          required: [revisions, articles, profiles, capped]
           properties:
             revisions:
               type: integer
-              description: Article revisions that reference the media.
+              maximum: 1000
+              description: >
+                Article revisions that reference the media, counted up to
+                1000.
             articles:
               type: integer
-              description: Distinct articles of those revisions.
+              description: >
+                Distinct articles of the counted revisions. When `capped` is
+                true, only the newest revisions are counted, so this is a lower
+                bound.
             profiles:
               type: integer
               description: Accounts that use it as avatar or in their profile document.
+            capped:
+              type: boolean
+              description: >
+                True when more than 1000 revisions reference the media, so
+                `revisions` shows 1000 and `articles` may be too low.
     BotPage:
       type: object
       required: [bots, next_cursor]

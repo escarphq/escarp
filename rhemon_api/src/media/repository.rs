@@ -1120,6 +1120,7 @@ pub(super) async fn list_media_for_moderation(
     filter: &ModeratedMediaFilter,
     before: Uuid,
     limit: i64,
+    counted_revisions: i64,
 ) -> Result<Vec<ModeratedMediaRow>, sqlx::Error> {
     sqlx::query_as(concat!(
         "SELECT media.id,
@@ -1152,11 +1153,15 @@ pub(super) async fn list_media_for_moderation(
          ) AS media
          JOIN identities ON identities.id = media.owner_id
          CROSS JOIN LATERAL (
-             SELECT count(*) AS revisions,
-                    count(DISTINCT article_revisions.article_id) AS articles
-             FROM article_revision_media
-             JOIN article_revisions ON article_revisions.id = article_revision_media.revision_id
-             WHERE article_revision_media.media_id = media.id
+             SELECT count(*) AS revisions, count(DISTINCT used.article_id) AS articles
+             FROM (
+                 SELECT article_revision_media.revision_id
+                 FROM article_revision_media
+                 WHERE article_revision_media.media_id = media.id
+                 ORDER BY article_revision_media.revision_id DESC
+                 LIMIT $6
+             ) AS newest
+             JOIN article_revisions AS used ON used.id = newest.revision_id
          ) AS revision_usage
          CROSS JOIN LATERAL (
              SELECT count(*) AS profiles
@@ -1173,6 +1178,7 @@ pub(super) async fn list_media_for_moderation(
     .bind(filter.visibility.map(MediaVisibility::as_str))
     .bind(before)
     .bind(limit)
+    .bind(counted_revisions + 1)
     .fetch_all(db)
     .await
 }

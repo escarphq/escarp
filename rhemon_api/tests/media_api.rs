@@ -1383,14 +1383,14 @@ async fn lists_media_for_the_moderation_team(pool: PgPool) {
     );
     assert_eq!(
         listed["used_by"],
-        json!({ "revisions": 2, "articles": 1, "profiles": 0 })
+        json!({ "revisions": 2, "articles": 1, "profiles": 0, "capped": false })
     );
     let unused = &body["media"][1];
     assert_eq!(unused["visibility"], "unpublished");
     assert_eq!(unused["released"], false);
     assert_eq!(
         unused["used_by"],
-        json!({ "revisions": 0, "articles": 0, "profiles": 0 })
+        json!({ "revisions": 0, "articles": 0, "profiles": 0, "capped": false })
     );
 
     let removal = format!("/api/v1/media/{private}/removal");
