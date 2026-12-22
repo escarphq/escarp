@@ -11,6 +11,7 @@ use super::{
     replay::ReplayError,
     store::{EntryKind, EntryRef, RedactionRegister, RegisterError},
 };
+use crate::queues::{AFTER_REPEATED_FAILURES, QueueBacklog, queue_backlog_columns};
 
 fn encode(entry: Option<Entry>, id: Uuid) -> Result<Vec<u8>, sqlx::Error> {
     let entry = entry
@@ -160,4 +161,22 @@ pub async fn register_unregistered_removals(
     }
     while deliver_due_entries(db, register).await? > 0 {}
     Ok(queued)
+}
+
+pub(crate) async fn register_backlog(db: &PgPool) -> Result<QueueBacklog, sqlx::Error> {
+    sqlx::query_as(concat!(
+        "SELECT ",
+        queue_backlog_columns!("available_at"),
+        " FROM redaction_register_outbox
+         WHERE written_at IS NULL"
+    ))
+    .bind(AFTER_REPEATED_FAILURES)
+    .fetch_one(db)
+    .await
+}
+
+pub(crate) async fn has_outstanding_entries(db: &PgPool) -> Result<bool, sqlx::Error> {
+    sqlx::query_scalar("SELECT EXISTS (SELECT 1 FROM redaction_outstanding)")
+        .fetch_one(db)
+        .await
 }

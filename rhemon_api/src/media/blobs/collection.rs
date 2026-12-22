@@ -18,7 +18,7 @@ const MAX_RETIREMENT_BATCHES_PER_RUN: usize = 20;
 const RETIREMENT_STATEMENT_TIMEOUT: Duration = Duration::from_secs(30);
 const PARALLEL_DELETIONS: i64 = 4;
 const MAX_CONSECUTIVE_FAILURES: usize = 5;
-const STUCK_AFTER_ATTEMPTS: i32 = 8;
+pub(super) const STUCK_AFTER_ATTEMPTS: i32 = 8;
 const RETRY_BACKOFF: RetryBackoff = RetryBackoff {
     initial: Duration::from_secs(600),
     maximum: Duration::from_secs(24 * 3600),

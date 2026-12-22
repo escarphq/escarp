@@ -14,7 +14,7 @@ mod users;
 
 use axum::Router;
 
-pub(crate) use auth::{AllowedOrigin, AuthState, record_client_request};
+pub(crate) use auth::{AllowedOrigin, AuthState, password_reset_backlog, record_client_request};
 pub use auth::{
     OperatorPasswordReset, OperatorPasswordResetError, Password, PasswordError, PasswordHasher,
     PasswordHashingError, PasswordResetCleanup, PasswordResetEmailDeliveries,
@@ -72,7 +72,9 @@ pub use users::{
     request_verification_email, run_registration_cleanup, run_verification_email_delivery,
     send_verification_email,
 };
-pub(crate) use users::{ExportedAccount, find_exported_account, registration_is_expired};
+pub(crate) use users::{
+    ExportedAccount, email_verification_backlog, find_exported_account, registration_is_expired,
+};
 pub use users::{OperatorVerification, VerifyAccountError, verify_account_by_operator};
 
 pub(crate) fn routes() -> Router<crate::state::AppState> {

@@ -33,7 +33,7 @@ use uuid::Uuid;
 const CLIENT: &str = "198.51.100.7";
 const PASSWORD: &str = "correct horse battery staple";
 const UNLIMITED_REQUESTS: u32 = 1_000;
-const ALL_PERMISSIONS: [&str; 14] = [
+const ALL_PERMISSIONS: [&str; 15] = [
     "accounts.admit",
     "accounts.restrict",
     "articles.edit_protected",
@@ -48,6 +48,7 @@ const ALL_PERMISSIONS: [&str; 14] = [
     "reports.manage",
     "roles.assign",
     "roles.manage",
+    "system.view",
 ];
 
 #[derive(Clone)]
@@ -968,6 +969,7 @@ async fn guards_administrators_with_permissions_from_several_roles(pool: PgPool)
                 "media.remove",
                 "reports.manage",
                 "roles.assign",
+                "system.view",
             ],
         )
         .await;
@@ -1449,6 +1451,11 @@ async fn lists_identities_newest_first_and_shows_one(pool: PgPool) {
     let without_restrict = app.get(&restricted_path, &admitter).await;
     assert_eq!(without_restrict.status, StatusCode::OK);
     assert_eq!(without_restrict.body["restricted"], json!(null));
+    let listed = app.get("/api/v1/identities", &admitter).await;
+    assert_eq!(listed.status, StatusCode::OK);
+    for identity in listed.body["identities"].as_array().unwrap() {
+        assert_eq!(identity["restricted"], json!(null));
+    }
 
     for missing in [Uuid::now_v7().to_string(), "nobody".to_owned()] {
         let response = app
@@ -1462,6 +1469,10 @@ async fn lists_identities_newest_first_and_shows_one(pool: PgPool) {
             "query=al&cursor=1.00000000-0000-0000-0000-000000000000",
             "invalid_query",
         ),
+        (
+            "permission=reports.manage&cursor=1.00000000-0000-0000-0000-000000000000",
+            "invalid_query",
+        ),
     ] {
         let response = app
             .get(&format!("/api/v1/identities?{query}"), &admin)
@@ -1469,6 +1480,91 @@ async fn lists_identities_newest_first_and_shows_one(pool: PgPool) {
         assert_eq!(response.status, StatusCode::BAD_REQUEST, "{query}");
         assert_eq!(response.error_code(), code, "{query}");
     }
+}
+
+#[sqlx::test(migrations = "../migrations")]
+async fn shows_the_system_status_to_holders_of_system_view(pool: PgPool) {
+    let app = TestApp::new(pool);
+    let admin = app.administrator("alice").await;
+    let member = app.member("bob").await;
+    let observer = app.member("carol").await;
+    let observers = app.create_role(&admin, "Observers", &["system.view"]).await;
+    app.assign(&admin, observer.identity_id, &observers).await;
+
+    let denied = app.get("/api/v1/instance/status", &member).await;
+    assert_eq!(denied.status, StatusCode::FORBIDDEN);
+    assert_eq!(denied.error_code(), "permission_denied");
+
+    sqlx::query(
+        "INSERT INTO redaction_register_outbox (entry_id, kind, attempts, available_at)
+         VALUES (gen_random_uuid(), 'redaction', 5, now() - interval '1 hour'),
+                (gen_random_uuid(), 'redaction', 0, now() - interval '2 hours')",
+    )
+    .execute(&app.pool)
+    .await
+    .unwrap();
+    sqlx::query(
+        "INSERT INTO media_blob_deletions (sha256, generation, byte_size, next_attempt_at, attempts)
+         VALUES (sha256('quarantined'::bytea), gen_random_uuid(), 3, now() + interval '1 day', 0),
+                (sha256('stuck'::bytea), gen_random_uuid(), 3, now() + interval '1 hour', 8)",
+    )
+    .execute(&app.pool)
+    .await
+    .unwrap();
+
+    let status = app.get("/api/v1/instance/status", &observer).await;
+    assert_eq!(status.status, StatusCode::OK, "{}", status.body);
+    assert_eq!(status.cache_control.as_deref(), Some("no-store"));
+    let body = &status.body;
+    assert!(body["checked_at"].as_str().unwrap().ends_with('Z'));
+    assert_eq!(body["database"], json!({ "state": "ok" }));
+    assert_eq!(
+        body["search"],
+        json!({ "state": "disabled", "lag_seconds": null })
+    );
+    assert_eq!(body["register"], json!({ "state": "unavailable" }));
+    let queues = body["queues"].as_array().unwrap();
+    let names: Vec<&str> = queues
+        .iter()
+        .map(|queue| queue["name"].as_str().unwrap())
+        .collect();
+    assert_eq!(
+        names,
+        [
+            "email_verification",
+            "password_reset",
+            "media_processing",
+            "media_deletion",
+            "redaction_register"
+        ]
+    );
+    let queue = |name: &str| {
+        queues
+            .iter()
+            .find(|queue| queue["name"] == name)
+            .unwrap()
+            .clone()
+    };
+    assert_eq!(
+        queue("media_deletion"),
+        json!({ "name": "media_deletion", "pending": 1, "oldest_age_seconds": null, "state": "failing" })
+    );
+    let register = queue("redaction_register");
+    assert_eq!(register["pending"], 2);
+    assert_eq!(register["state"], "failing");
+    let overdue = register["oldest_age_seconds"].as_i64().unwrap();
+    assert!((7199..7300).contains(&overdue), "{overdue}");
+    for name in ["email_verification", "password_reset"] {
+        assert_eq!(
+            queue(name),
+            json!({ "name": name, "pending": null, "oldest_age_seconds": null, "state": "disabled" })
+        );
+    }
+    assert_eq!(
+        queue("media_processing"),
+        json!({ "name": "media_processing", "pending": 0, "oldest_age_seconds": null, "state": "ok" })
+    );
+    assert!(!body.to_string().contains("example.com"));
 }
 
 fn usernames(response: &ApiResponse) -> Vec<&str> {

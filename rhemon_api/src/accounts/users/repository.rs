@@ -9,6 +9,7 @@ use super::{
     EmailAddress,
     models::{Account, UserEmailId},
 };
+use crate::queues::{AFTER_ONE_FAILED_ATTEMPT, QueueBacklog, queue_backlog_columns};
 use crate::{
     accounts::{IdentityId, Username},
     database::violated_unique_constraint,
@@ -503,5 +504,16 @@ pub(crate) async fn find_account(
     )
     .bind(user_id)
     .fetch_optional(pool)
+    .await
+}
+
+pub(crate) async fn email_verification_backlog(db: &PgPool) -> Result<QueueBacklog, sqlx::Error> {
+    sqlx::query_as(concat!(
+        "SELECT ",
+        queue_backlog_columns!("available_at"),
+        " FROM email_verification_outbox"
+    ))
+    .bind(AFTER_ONE_FAILED_ATTEMPT)
+    .fetch_one(db)
     .await
 }

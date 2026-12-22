@@ -24,4 +24,5 @@ pub use register::{
 };
 pub(crate) use register::{
     enqueue_comment_removal_entry, enqueue_media_removal_entry, enqueue_redaction_entry,
+    has_outstanding_entries, register_backlog,
 };

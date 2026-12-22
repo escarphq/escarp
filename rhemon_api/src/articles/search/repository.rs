@@ -8,6 +8,7 @@ use uuid::Uuid;
 
 use super::{engine::IndexHandle, index_repository};
 use crate::articles::{ArticleId, RevisionId};
+use crate::queues::{AFTER_REPEATED_FAILURES, QueueBacklog, queue_backlog_columns};
 
 #[derive(sqlx::FromRow)]
 pub(super) struct CurrentArticleRow {
@@ -325,4 +326,15 @@ pub(super) async fn find_waiting_articles(
     .fetch_all(db)
     .await?;
     Ok(waiting.into_iter().collect())
+}
+
+pub(crate) async fn search_indexing_backlog(db: &PgPool) -> Result<QueueBacklog, sqlx::Error> {
+    sqlx::query_as(concat!(
+        "SELECT ",
+        queue_backlog_columns!("available_at"),
+        " FROM article_search_outbox"
+    ))
+    .bind(AFTER_REPEATED_FAILURES)
+    .fetch_one(db)
+    .await
 }

@@ -20,10 +20,11 @@ pub enum Permission {
     ReportsManage,
     RolesAssign,
     RolesManage,
+    SystemView,
 }
 
 impl Permission {
-    pub const ALL: [Self; 14] = [
+    pub const ALL: [Self; 15] = [
         Self::AccountsAdmit,
         Self::AccountsRestrict,
         Self::ArticlesEditProtected,
@@ -38,6 +39,7 @@ impl Permission {
         Self::ReportsManage,
         Self::RolesAssign,
         Self::RolesManage,
+        Self::SystemView,
     ];
 
     pub fn key(self) -> &'static str {
@@ -56,6 +58,7 @@ impl Permission {
             Self::InvitationsManage => "invitations.manage",
             Self::ArticlesEditProtected => "articles.edit_protected",
             Self::ArticlesProtect => "articles.protect",
+            Self::SystemView => "system.view",
         }
     }
 
@@ -77,6 +80,7 @@ impl Permission {
             Self::AccountsRestrict => "Restrict accounts and bots and lift restrictions.",
             Self::ArticlesEditProtected => "Change protected articles.",
             Self::ArticlesProtect => "Protect articles from changes and lift protections.",
+            Self::SystemView => "View the status of the database, search and background queues.",
         }
     }
 

@@ -13,6 +13,7 @@ mod repository;
 pub(crate) use handlers::{AuthState, record_client_request, routes};
 pub(crate) use origin::AllowedOrigin;
 pub use password::{Password, PasswordError, PasswordHasher, PasswordHashingError};
+pub(crate) use password_reset::password_reset_backlog;
 pub use password_reset::{
     OperatorPasswordReset, OperatorPasswordResetError, PasswordResetCleanup,
     PasswordResetEmailDeliveries, PasswordResetEmailSettings, clean_up_password_resets,

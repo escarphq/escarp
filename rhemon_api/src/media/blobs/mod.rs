@@ -12,6 +12,7 @@ use super::Checksum;
 pub use collection::{
     BlobDeletions, StuckBlobDeletions, delete_retired_blobs, retire_unreferenced_blobs,
 };
+pub(crate) use repository::media_deletion_backlog;
 pub(super) use repository::{lock_current_blobs, register_blobs};
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, sqlx::Type)]

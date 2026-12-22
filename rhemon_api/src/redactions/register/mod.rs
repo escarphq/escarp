@@ -25,6 +25,7 @@ pub use monitor::{RegisterMismatch, stop_after_grace, watch_redaction_register};
 pub use outbox::{QueueRemovalsError, register_unregistered_removals};
 pub(crate) use outbox::{
     enqueue_comment_removal_entry, enqueue_media_removal_entry, enqueue_redaction_entry,
+    has_outstanding_entries, register_backlog,
 };
 pub use replay::{ReplayError, ReplayReport, reapply_redactions};
 pub use store::{

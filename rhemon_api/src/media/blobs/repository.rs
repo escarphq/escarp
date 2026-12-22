@@ -4,8 +4,11 @@ use std::time::Duration;
 
 use sqlx::{PgConnection, PgExecutor, PgPool};
 
-use super::{BlobGeneration, BlobKey};
-use crate::media::Checksum;
+use super::{BlobGeneration, BlobKey, collection::STUCK_AFTER_ATTEMPTS};
+use crate::{
+    media::Checksum,
+    queues::{QueueBacklog, queue_backlog_columns},
+};
 
 #[derive(sqlx::FromRow)]
 struct BlobKeyRow {
@@ -251,4 +254,15 @@ fn key_from_row(row: BlobKeyRow) -> Option<BlobKey> {
         checksum: Checksum::from_slice(&row.sha256)?,
         generation: row.generation,
     })
+}
+
+pub(crate) async fn media_deletion_backlog(db: &PgPool) -> Result<QueueBacklog, sqlx::Error> {
+    sqlx::query_as(concat!(
+        "SELECT ",
+        queue_backlog_columns!("next_attempt_at"),
+        " FROM media_blob_deletions WHERE attempts > 0 OR next_attempt_at <= now()"
+    ))
+    .bind(STUCK_AFTER_ATTEMPTS)
+    .fetch_one(db)
+    .await
 }

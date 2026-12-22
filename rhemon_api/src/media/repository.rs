@@ -13,6 +13,7 @@ use super::{
     moderation::ModeratedMediaFilter,
     processing::ProcessedImage,
 };
+use crate::queues::{AFTER_REPEATED_FAILURES, QueueBacklog, queue_backlog_columns};
 use crate::{
     accounts::IdentityId,
     moderation::utc_timestamp,
@@ -1173,5 +1174,17 @@ pub(super) async fn list_media_for_moderation(
     .bind(before)
     .bind(limit)
     .fetch_all(db)
+    .await
+}
+
+pub(crate) async fn media_processing_backlog(db: &PgPool) -> Result<QueueBacklog, sqlx::Error> {
+    sqlx::query_as(concat!(
+        "SELECT ",
+        queue_backlog_columns!("available_at"),
+        " FROM media
+         WHERE status IN ('pending', 'processing')"
+    ))
+    .bind(AFTER_REPEATED_FAILURES)
+    .fetch_one(db)
     .await
 }

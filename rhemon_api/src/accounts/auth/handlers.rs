@@ -187,6 +187,10 @@ impl AuthState {
             })
     }
 
+    pub(crate) fn delivers_email(&self) -> bool {
+        self.delivery_wake.is_some()
+    }
+
     fn wake_verification_email_delivery(&self) {
         if let Some(wake) = &self.delivery_wake {
             wake.notify_one();

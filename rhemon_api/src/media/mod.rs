@@ -17,6 +17,7 @@ mod storage;
 mod validation;
 mod worker;
 
+pub(crate) use blobs::media_deletion_backlog;
 pub use blobs::{
     BlobDeletions, StuckBlobDeletions, delete_retired_blobs, retire_unreferenced_blobs,
 };
@@ -37,6 +38,7 @@ pub use models::{
     Attribution, Checksum, ImageFormat, Media, MediaId, MediaStatus, MediaVariant, MediaVisibility,
     RemovalReason, VariantFormat, VariantName,
 };
+pub(crate) use repository::media_processing_backlog;
 pub use service::{
     FindMediaError, MediaReferenceError, QuotaUsage, ReleaseMediaError, RemoveMediaError,
     UpdateAttributionError, UploadMediaError, VariantLocation, find_media, find_variant,

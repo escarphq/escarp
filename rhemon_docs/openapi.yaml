@@ -788,6 +788,107 @@ paths:
                     $ref: "#/components/schemas/InstanceAccess"
                   registration:
                     $ref: "#/components/schemas/RegistrationMode"
+  /api/v1/instance/status:
+    get:
+      operationId: getSystemStatus
+      summary: Get the system status
+      description: >
+        Requires `system.view`. Reports the state of the database, search, the
+        takedown register and the background queues, as seen by the instance
+        that answers. Administrators receive `system.view` with the next run of
+        `grant-administrator`. A queue is `delayed` when an item has been due
+        for more than 10 minutes and `failing` when an item has been tried too
+        often: twice for emails, five times for most other queues and eight
+        times for media deletions. The email queues only report their state,
+        so their counts cannot reveal which addresses have accounts.
+      tags: [instance]
+      security:
+        - sessionCookie: []
+      responses:
+        "200":
+          description: The system status.
+          headers:
+            Cache-Control:
+              $ref: "#/components/headers/NoStore"
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [checked_at, database, search, register, queues]
+                properties:
+                  checked_at:
+                    type: string
+                    format: date-time
+                    description: The database time of the check.
+                  database:
+                    type: object
+                    required: [state]
+                    properties:
+                      state:
+                        type: string
+                        const: ok
+                        description: The database answered; otherwise the request fails.
+                  search:
+                    type: object
+                    required: [state, lag_seconds]
+                    properties:
+                      state:
+                        type: string
+                        enum: [ok, delayed, failing, disabled]
+                        description: "`disabled` when no search engine is configured."
+                      lag_seconds:
+                        type: [integer, "null"]
+                        description: >
+                          How long the longest waiting article change has been
+                          due for indexing, or null if none is due.
+                  register:
+                    type: object
+                    required: [state]
+                    properties:
+                      state:
+                        type: string
+                        enum: [ok, unavailable, mismatch, outstanding]
+                        description: >
+                          `unavailable` without a configured takedown register,
+                          `mismatch` when it no longer matches the database and
+                          `outstanding` while removals still have to be
+                          reapplied.
+                  queues:
+                    type: array
+                    description: >
+                      Currently `email_verification`, `password_reset`,
+                      `media_processing`, `media_deletion`, `search_indexing`
+                      (only when a search engine is configured) and
+                      `redaction_register`. Clients must ignore queue names
+                      they do not know.
+                    items:
+                      type: object
+                      required: [name, pending, oldest_age_seconds, state]
+                      properties:
+                        name:
+                          type: string
+                        pending:
+                          type: [integer, "null"]
+                          description: >
+                            Items waiting, including retries that are not yet
+                            due; media deletions still in quarantine are not
+                            counted. Null for the email queues.
+                        oldest_age_seconds:
+                          type: [integer, "null"]
+                          description: >
+                            How long the longest waiting due item has been due,
+                            or null if no item is due. Null for the email
+                            queues.
+                        state:
+                          type: string
+                          enum: [ok, delayed, failing, disabled]
+                          description: >
+                            `disabled` for the email queues when no email
+                            delivery is configured.
+        "401":
+          $ref: "#/components/responses/Unauthenticated"
+        "403":
+          $ref: "#/components/responses/PermissionDenied"
   /api/v1/instance/settings:
     get:
       operationId: getInstanceSettings
@@ -9020,6 +9121,7 @@ components:
         - reports.manage
         - roles.assign
         - roles.manage
+        - system.view
     InstanceAccess:
       type: string
       enum: [private, public]

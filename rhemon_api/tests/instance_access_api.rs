@@ -77,11 +77,12 @@ const PERMISSIONS_BEFORE_INSTANCE_ACCESS: [&str; 10] = [
     "roles.assign",
     "roles.manage",
 ];
-const ADDED_PERMISSIONS: [&str; 4] = [
+const ADDED_PERMISSIONS: [&str; 5] = [
     "accounts.admit",
     "bots.manage",
     "instance.configure",
     "invitations.manage",
+    "system.view",
 ];
 const CONCURRENT_READERS: usize = 4;
 const WITHDRAWAL_ROUNDS: usize = 3;

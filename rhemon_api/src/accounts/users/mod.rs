@@ -14,9 +14,9 @@ pub use cleanup::{RegistrationCleanup, clean_up_registrations, run_registration_
 pub use email::{EmailAddress, EmailAddressError};
 pub(crate) use export::{ExportedAccount, find_exported_account};
 pub(crate) use models::Account;
-pub(crate) use repository::find_account;
 pub(super) use repository::lock_recipient;
 pub(crate) use repository::registration_is_expired;
+pub(crate) use repository::{email_verification_backlog, find_account};
 pub(super) use service::{CreateUserError, NewUser, create_user, reclaim_expired_registrations};
 pub use verification::{
     ConfirmEmailVerificationError, EmailVerificationLimits, EmailVerificationToken,

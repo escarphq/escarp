@@ -6,6 +6,7 @@ use sqlx::{PgConnection, PgPool};
 use uuid::Uuid;
 
 use crate::accounts::{EmailAddress, IdentityId, Username};
+use crate::queues::{AFTER_ONE_FAILED_ATTEMPT, QueueBacklog, queue_backlog_columns};
 
 pub(super) async fn insert_password_reset_request(
     pool: &PgPool,
@@ -344,4 +345,15 @@ pub(super) async fn delete_old_password_reset_deliveries(
     .execute(pool)
     .await?;
     Ok(result.rows_affected())
+}
+
+pub(crate) async fn password_reset_backlog(db: &PgPool) -> Result<QueueBacklog, sqlx::Error> {
+    sqlx::query_as(concat!(
+        "SELECT ",
+        queue_backlog_columns!("available_at"),
+        " FROM password_reset_outbox"
+    ))
+    .bind(AFTER_ONE_FAILED_ATTEMPT)
+    .fetch_one(db)
+    .await
 }

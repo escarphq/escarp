@@ -9,7 +9,7 @@ use tracing::{Level, Span};
 
 use crate::{
     account_export, accounts, articles, drafts, error::ApiError, health, instance, media,
-    permissions, redactions, reports, state::AppState,
+    permissions, redactions, reports, state::AppState, system_status,
 };
 
 pub fn build_router(state: AppState) -> Router {
@@ -24,6 +24,7 @@ pub fn build_router(state: AppState) -> Router {
         .merge(media::routes())
         .merge(redactions::routes())
         .merge(reports::routes())
+        .merge(system_status::routes())
         .fallback(respond_not_found)
         .layer(middleware::from_fn_with_state(
             state.clone(),

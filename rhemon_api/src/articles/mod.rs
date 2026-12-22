@@ -86,6 +86,7 @@ pub use restores::{
     RESTORES_PER_ACCOUNT, RestoreLimitExceeded, RestoreRevisionError, check_restore_allowance,
     check_restore_preconditions, restore_revision,
 };
+pub(crate) use search::search_indexing_backlog;
 pub use search::{
     ArticleSearch, ArticleSearchError, ArticleSearchPage, ArticleSearchResult, ExcerptSegment,
     SearchArticlesError, SearchCursor, SearchCursorError, SearchEngineError,

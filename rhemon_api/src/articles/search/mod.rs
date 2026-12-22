@@ -26,6 +26,7 @@ pub use query::{
     ArticleSearch, ArticleSearchError, SearchCursor, SearchCursorError, SearchPageSize,
     SearchPageSizeError,
 };
+pub(crate) use repository::search_indexing_backlog;
 pub use service::{
     ArticleSearchPage, ArticleSearchResult, SearchArticlesError, SearchState, search_articles,
 };
