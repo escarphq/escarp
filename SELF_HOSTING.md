@@ -1199,7 +1199,9 @@ container logs.
 
 An admission only allows an account to use a private installation. It grants
 no permissions and does not lift a restriction.
-Only user accounts with a confirmed email address can be admitted. A withdrawn
+`admit-account` and `admit-verified-accounts` only admit user accounts with a
+confirmed email address. An account that registers with an invitation code is
+admitted when it registers, before it confirms its address. A withdrawn
 admission applies to the next request; the account's sessions remain but only
 reach its own account and data. While the installation is public, admissions
 have no effect, so you can prepare them before the switch.
