@@ -54,7 +54,10 @@ import {
 	type SectionRank
 } from './insertion.ts';
 import { listEditorRows, type EditorRow } from './outline.ts';
-import { countCitations, planSourceRemoval } from './sources.ts';
+import {
+	countSourceCitations,
+	planSourceRemoval
+} from '#lib/features/studio/sources/source-removal.ts';
 import {
 	DocumentOutline,
 	planBlockMove,
@@ -516,7 +519,7 @@ export class SimpleEditor {
 	}
 
 	countCitations(sourceId: SourceId): number {
-		return countCitations(this.session.readCurrentDocument(), sourceId);
+		return countSourceCitations(this.session.readCurrentDocument(), sourceId);
 	}
 
 	removeSource(sourceId: SourceId): boolean {

@@ -8,7 +8,7 @@
 	import Dialog from '#lib/features/studio/ui/Dialog.svelte';
 	import { m } from '#lib/paraglide/messages.js';
 	import { getSimpleEditor } from './simple-editor.svelte.ts';
-	import { planSourceRemoval } from './sources.ts';
+	import { planSourceRemoval } from '#lib/features/studio/sources/source-removal.ts';
 
 	interface Props {
 		sourceId: SourceId;

@@ -6,7 +6,7 @@
 	import { canAddSource } from '#lib/features/studio/sources/studio-sources.svelte.ts';
 	import { m } from '#lib/paraglide/messages.js';
 	import { getSimpleEditor } from './simple-editor.svelte.ts';
-	import { countCitations } from './sources.ts';
+	import { countSourceCitations } from '#lib/features/studio/sources/source-removal.ts';
 
 	const simple = getSimpleEditor();
 	const { editor } = simple.session;
@@ -18,7 +18,7 @@
 		listSourceEntries(editor.document, editor.tree).map((source) => ({
 			...source,
 			editable: findCitableSource(editor.document, source.id) !== undefined,
-			citations: countCitations(editor.document, source.id)
+			citations: countSourceCitations(editor.document, source.id)
 		}))
 	);
 </script>
