@@ -905,3 +905,129 @@ async fn admits_every_verified_account_from_the_command_line(pool: PgPool) {
     assert_eq!(entries, i64::from(MANY_ACCOUNTS) + 1);
     assert_eq!(targets, entries);
 }
+
+#[sqlx::test(migrations = "../migrations")]
+async fn lists_verified_accounts_that_wait_for_admission(pool: PgPool) {
+    let app = TestApp::new(pool);
+    let ada = admitter(&app, "ada").await;
+    insert_user(&app.pool, "pending", false).await;
+    insert_invited_user(&app.pool, "invited", true).await;
+    insert_identity(&app.pool, "bot", "helperbot").await;
+    let waiting = insert_user(&app.pool, "waiting", true).await;
+    sqlx::query(
+        "INSERT INTO user_emails (id, user_id, address, normalized_address, verified_at)
+         VALUES (gen_random_uuid(), $1, 'waiting@example.org', 'waiting@example.org', now())",
+    )
+    .bind(waiting)
+    .execute(&app.pool)
+    .await
+    .unwrap();
+
+    let listed = app
+        .read(&format!("{ADMISSIONS}/pending"), Some(&ada))
+        .await
+        .expect(StatusCode::OK);
+    assert!(
+        listed.headers[CACHE_CONTROL]
+            .to_str()
+            .unwrap()
+            .contains("no-store")
+    );
+    let usernames: Vec<&str> = listed.body["accounts"]
+        .as_array()
+        .unwrap()
+        .iter()
+        .map(|account| account["username"].as_str().unwrap())
+        .collect();
+    assert_eq!(usernames, ["waiting", "ada"]);
+    let first = &listed.body["accounts"][0];
+    assert_eq!(first["id"], json!(waiting));
+    assert_eq!(first["display_name"], "waiting");
+    assert!(first["registered_at"].is_string());
+    assert!(first["verified_at"].is_string());
+    assert_eq!(first["restricted"], Value::Null);
+    assert!(first.get("email").is_none());
+
+    let page = app
+        .read(&format!("{ADMISSIONS}/pending?limit=1"), Some(&ada))
+        .await
+        .expect(StatusCode::OK);
+    assert_eq!(page.body["accounts"][0]["username"], "waiting");
+    let cursor = page.body["next_cursor"].as_str().unwrap();
+    let next = app
+        .read(
+            &format!("{ADMISSIONS}/pending?limit=1&cursor={cursor}"),
+            Some(&ada),
+        )
+        .await
+        .expect(StatusCode::OK);
+    assert_eq!(next.body["accounts"][0]["username"], "ada");
+    assert_eq!(next.body["next_cursor"], Value::Null);
+    let filtered = app
+        .read(&format!("{ADMISSIONS}/pending?username=WAIT"), Some(&ada))
+        .await
+        .expect(StatusCode::OK);
+    assert_eq!(filtered.body["accounts"].as_array().unwrap().len(), 1);
+    for query in ["username=a%25", "cursor=nope", "limit=0"] {
+        app.read(&format!("{ADMISSIONS}/pending?{query}"), Some(&ada))
+            .await
+            .expect(StatusCode::BAD_REQUEST);
+    }
+
+    restrict(&app.pool, waiting).await;
+    let mona = app.sign_in("mona").await;
+    app.hold(&mona, &["accounts.admit", "accounts.restrict"])
+        .await;
+    let restricted = app
+        .read(
+            &format!("{ADMISSIONS}/pending?username=waiting"),
+            Some(&mona),
+        )
+        .await
+        .expect(StatusCode::OK);
+    assert_eq!(restricted.body["accounts"][0]["restricted"], true);
+    let unrestricted = app
+        .read(&format!("{ADMISSIONS}/pending?username=ada"), Some(&mona))
+        .await
+        .expect(StatusCode::OK);
+    assert_eq!(unrestricted.body["accounts"][0]["restricted"], false);
+
+    admit(&app, &ada, waiting).await.expect(StatusCode::CREATED);
+    let after = app
+        .read(&format!("{ADMISSIONS}/pending"), Some(&ada))
+        .await
+        .expect(StatusCode::OK);
+    assert!(
+        after.body["accounts"]
+            .as_array()
+            .unwrap()
+            .iter()
+            .all(|account| account["username"] != "waiting")
+    );
+}
+
+#[sqlx::test(migrations = "../migrations")]
+async fn summarizes_admitted_and_waiting_accounts(pool: PgPool) {
+    let app = TestApp::new(pool);
+    let ada = admitter(&app, "ada").await;
+    insert_user(&app.pool, "pending", false).await;
+    insert_invited_user(&app.pool, "unconfirmed", false).await;
+    insert_invited_user(&app.pool, "invited", true).await;
+    insert_identity(&app.pool, "bot", "helperbot").await;
+    let waiting = insert_user(&app.pool, "waiting", true).await;
+    let summary = format!("{ADMISSIONS}/summary");
+
+    let before = app.read(&summary, Some(&ada)).await.expect(StatusCode::OK);
+    assert_eq!(before.body, json!({ "admitted": 1, "waiting": 2 }));
+    admit(&app, &ada, waiting).await.expect(StatusCode::CREATED);
+    let after = app.read(&summary, Some(&ada)).await.expect(StatusCode::OK);
+    assert_eq!(after.body, json!({ "admitted": 2, "waiting": 1 }));
+
+    let jane = app.sign_in("jane").await;
+    for path in [summary.clone(), format!("{ADMISSIONS}/pending")] {
+        app.read(&path, Some(&jane))
+            .await
+            .expect_error(StatusCode::FORBIDDEN, "permission_denied");
+        app.read(&path, None).await.expect(StatusCode::UNAUTHORIZED);
+    }
+}

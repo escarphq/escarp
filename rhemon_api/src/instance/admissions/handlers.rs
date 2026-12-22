@@ -29,6 +29,14 @@ pub(in crate::instance) fn routes() -> Router<AppState> {
     Router::new()
         .route("/api/v1/instance/admissions", get(show_admissions))
         .route(
+            "/api/v1/instance/admissions/pending",
+            get(show_pending_accounts),
+        )
+        .route(
+            "/api/v1/instance/admissions/summary",
+            get(show_admission_summary),
+        )
+        .route(
             "/api/v1/instance/admissions/{identity_id}",
             get(show_admission)
                 .put(grant_one_admission)
@@ -62,33 +70,75 @@ struct AdmissionListQuery {
 impl AdmissionListQuery {
     fn parse(self) -> Result<(AdmissionFilter, AdmissionPageRequest), ApiError> {
         let filter = AdmissionFilter {
-            username_prefix: parse_optional_parameter(
-                self.username.as_deref(),
-                parse_username_prefix,
-                "username must be the beginning of a username",
-            )?,
+            username_prefix: parse_username_filter(self.username.as_deref())?,
             source: parse_optional_parameter(
                 self.source.as_deref(),
                 parse_source,
                 "source must be invitation, administrator or command_line",
             )?,
         };
-        let before = self
-            .cursor
-            .as_deref()
-            .map(|cursor| {
-                TimestampCursor::parse(cursor).ok_or_else(|| {
-                    ApiError::invalid_request(
-                        "invalid_cursor",
-                        "cursor must be a value returned as next_cursor",
-                    )
-                })
-            })
-            .transpose()?;
-        let size = PageSize::parse(self.limit.as_deref())
-            .map_err(|error| ApiError::invalid_request("invalid_limit", error))?;
-        Ok((filter, AdmissionPageRequest { before, size }))
+        let page = parse_page(self.cursor.as_deref(), self.limit.as_deref())?;
+        Ok((filter, page))
     }
+}
+
+fn parse_username_filter(username: Option<&str>) -> Result<Option<String>, ApiError> {
+    parse_optional_parameter(
+        username,
+        parse_username_prefix,
+        "username must be the beginning of a username",
+    )
+}
+
+fn parse_page(cursor: Option<&str>, limit: Option<&str>) -> Result<AdmissionPageRequest, ApiError> {
+    let before = cursor
+        .map(|cursor| {
+            TimestampCursor::parse(cursor).ok_or_else(|| {
+                ApiError::invalid_request(
+                    "invalid_cursor",
+                    "cursor must be a value returned as next_cursor",
+                )
+            })
+        })
+        .transpose()?;
+    let size = PageSize::parse(limit)
+        .map_err(|error| ApiError::invalid_request("invalid_limit", error))?;
+    Ok(AdmissionPageRequest { before, size })
+}
+
+#[derive(Deserialize)]
+struct PendingAccountQuery {
+    username: Option<String>,
+    cursor: Option<String>,
+    limit: Option<String>,
+}
+
+async fn show_pending_accounts(
+    State(state): State<AppState>,
+    CurrentSession(session): CurrentSession,
+    query: Result<Query<PendingAccountQuery>, QueryRejection>,
+) -> Result<Response, ApiError> {
+    let Query(query) = query.map_err(|_| {
+        ApiError::invalid_request("invalid_query", "the query parameters are malformed")
+    })?;
+    let username_prefix = parse_username_filter(query.username.as_deref())?;
+    let page = parse_page(query.cursor.as_deref(), query.limit.as_deref())?;
+    let accounts = service::list_pending_accounts(
+        &state.db,
+        session.user_id,
+        username_prefix.as_deref(),
+        page,
+    )
+    .await?;
+    Ok(private_json(accounts))
+}
+
+async fn show_admission_summary(
+    State(state): State<AppState>,
+    CurrentSession(session): CurrentSession,
+) -> Result<Response, ApiError> {
+    let summary = service::summarize_admissions(&state.db, session.user_id).await?;
+    Ok(private_json(summary))
 }
 
 #[derive(Serialize)]

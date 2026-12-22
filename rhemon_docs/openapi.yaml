@@ -1697,6 +1697,88 @@ paths:
           $ref: "#/components/responses/Unauthenticated"
         "403":
           $ref: "#/components/responses/PermissionDenied"
+  /api/v1/instance/admissions/pending:
+    get:
+      operationId: listPendingAccounts
+      summary: List accounts waiting for admission
+      description: >
+        Requires `accounts.admit`. Lists verified accounts of people that have
+        no admission, newest registration first. These accounts lose access
+        while the instance is private. Unverified accounts and bots are never
+        listed. Email addresses are never returned.
+      tags: [instance]
+      security:
+        - sessionCookie: []
+      parameters:
+        - name: username
+          in: query
+          description: >
+            Only returns accounts whose username starts with this text,
+            compared without regard to case.
+          schema:
+            type: string
+            minLength: 1
+            maxLength: 32
+            pattern: "^[A-Za-z0-9_.]+$"
+        - $ref: "#/components/parameters/AccountCursor"
+        - $ref: "#/components/parameters/PageLimit"
+      responses:
+        "200":
+          description: One page of waiting accounts.
+          headers:
+            Cache-Control:
+              $ref: "#/components/headers/NoStore"
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [accounts, next_cursor]
+                properties:
+                  accounts:
+                    type: array
+                    items:
+                      $ref: "#/components/schemas/PendingAccount"
+                  next_cursor:
+                    type: [string, "null"]
+        "400":
+          $ref: "#/components/responses/InvalidPage"
+        "401":
+          $ref: "#/components/responses/Unauthenticated"
+        "403":
+          $ref: "#/components/responses/PermissionDenied"
+  /api/v1/instance/admissions/summary:
+    get:
+      operationId: summarizeAdmissions
+      summary: Count admitted and waiting accounts
+      description: >
+        Requires `accounts.admit`. Counts verified accounts of people with an
+        admission (`admitted`) and without one (`waiting`). Restricted
+        accounts are counted too.
+      tags: [instance]
+      security:
+        - sessionCookie: []
+      responses:
+        "200":
+          description: The counts.
+          headers:
+            Cache-Control:
+              $ref: "#/components/headers/NoStore"
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [admitted, waiting]
+                properties:
+                  admitted:
+                    type: integer
+                    minimum: 0
+                  waiting:
+                    type: integer
+                    minimum: 0
+        "401":
+          $ref: "#/components/responses/Unauthenticated"
+        "403":
+          $ref: "#/components/responses/PermissionDenied"
   /api/v1/instance/admissions/{identity_id}:
     parameters:
       - $ref: "#/components/parameters/IdentityId"
@@ -9753,6 +9835,32 @@ components:
         next_cursor:
           type: [string, "null"]
           format: uuid
+    PendingAccount:
+      type: object
+      required: [id, username, display_name, registered_at, verified_at, restricted]
+      properties:
+        id:
+          type: string
+          format: uuid
+        username:
+          type: string
+        display_name:
+          type: string
+          description: The username if the account has no profile.
+        registered_at:
+          type: string
+          format: date-time
+        verified_at:
+          type: [string, "null"]
+          format: date-time
+          description: >
+            When the first email address was confirmed. Null if no confirmed
+            address is stored.
+        restricted:
+          type: [boolean, "null"]
+          description: >
+            Whether an account restriction is active. `null` for callers without
+            `accounts.restrict`.
     FoundIdentity:
       type: object
       required: [id, username, display_name, kind, verified, restricted]

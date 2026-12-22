@@ -7,14 +7,14 @@ use uuid::Uuid;
 use super::{
     models::{
         AccountSelector, Admission, AdmissionFilter, AdmissionPage, AdmissionPageRequest,
-        AdmissionSource,
+        AdmissionSource, AdmissionSummary, PendingAccountPage,
     },
     repository,
 };
 use crate::{
     accounts::{IdentityId, Username, find_identity},
     instance::{InstanceAccess, read_settings},
-    permissions::{AuthorityChange, Permission, RoleError, authorize},
+    permissions::{AuthorityChange, Permission, RoleError, authorize, holds_permission},
 };
 
 const IDENTITY_TARGET: &str = "identity";
@@ -177,6 +177,47 @@ pub(super) async fn list_admissions(
         admissions,
         next_cursor,
     })
+}
+
+pub(super) async fn list_pending_accounts(
+    pool: &PgPool,
+    actor: IdentityId,
+    username_prefix: Option<&str>,
+    page: AdmissionPageRequest,
+) -> Result<PendingAccountPage, AdmissionError> {
+    authorize(pool, actor, &[Permission::AccountsAdmit]).await?;
+    let shows_restrictions = holds_permission(pool, actor, Permission::AccountsRestrict).await?;
+    let size = usize::from(page.size.get());
+    let mut accounts = repository::list_pending_accounts(
+        pool,
+        username_prefix,
+        page.before,
+        i64::from(page.size.get()) + 1,
+    )
+    .await?;
+    let has_more = accounts.len() > size;
+    accounts.truncate(size);
+    let next_cursor = accounts
+        .last()
+        .filter(|_| has_more)
+        .map(|account| account.cursor().to_string());
+    if !shows_restrictions {
+        for account in &mut accounts {
+            account.restricted = None;
+        }
+    }
+    Ok(PendingAccountPage {
+        accounts,
+        next_cursor,
+    })
+}
+
+pub(super) async fn summarize_admissions(
+    pool: &PgPool,
+    actor: IdentityId,
+) -> Result<AdmissionSummary, AdmissionError> {
+    authorize(pool, actor, &[Permission::AccountsAdmit]).await?;
+    Ok(repository::summarize_admissions(pool).await?)
 }
 
 fn select_by_username(username: &str) -> Result<AccountSelector, AdmissionError> {

@@ -76,6 +76,39 @@ impl Admission {
     }
 }
 
+#[derive(Debug, Serialize, sqlx::FromRow)]
+pub(super) struct PendingAccount {
+    pub(super) id: Uuid,
+    pub(super) username: String,
+    pub(super) display_name: String,
+    pub(super) registered_at: String,
+    pub(super) verified_at: Option<String>,
+    pub(super) restricted: Option<bool>,
+    #[serde(skip)]
+    pub(super) registered_at_micros: i64,
+}
+
+impl PendingAccount {
+    pub(super) fn cursor(&self) -> TimestampCursor {
+        TimestampCursor {
+            micros: self.registered_at_micros,
+            id: self.id,
+        }
+    }
+}
+
+#[derive(Debug, Serialize)]
+pub(super) struct PendingAccountPage {
+    pub(super) accounts: Vec<PendingAccount>,
+    pub(super) next_cursor: Option<String>,
+}
+
+#[derive(Debug, Serialize, sqlx::FromRow)]
+pub(super) struct AdmissionSummary {
+    pub(super) admitted: i64,
+    pub(super) waiting: i64,
+}
+
 pub(super) struct AdmissionFilter {
     pub(super) username_prefix: Option<String>,
     pub(super) source: Option<&'static str>,

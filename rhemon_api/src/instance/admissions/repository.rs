@@ -4,10 +4,11 @@ use sqlx::{PgConnection, PgExecutor, PgPool};
 use uuid::Uuid;
 
 use super::models::{
-    AccountSelector, Admission, AdmissionFilter, AdmissionSource, SelectedAccount,
+    AccountSelector, Admission, AdmissionFilter, AdmissionSource, AdmissionSummary, PendingAccount,
+    SelectedAccount,
 };
 use crate::{
-    accounts::IdentityId,
+    accounts::{IdentityId, restriction_is_active},
     moderation::{ActorReference, utc_timestamp},
     pagination::TimestampCursor,
 };
@@ -147,6 +148,66 @@ pub(super) async fn find_account(
     .bind(id)
     .bind(username)
     .fetch_optional(connection)
+    .await
+}
+
+pub(super) async fn list_pending_accounts(
+    pool: &PgPool,
+    username_prefix: Option<&str>,
+    before: Option<TimestampCursor>,
+    limit: i64,
+) -> Result<Vec<PendingAccount>, sqlx::Error> {
+    sqlx::query_as(concat!(
+        "SELECT identities.id, identities.username,
+                COALESCE(profiles.display_name, identities.username) AS display_name, ",
+        utc_timestamp!("users.created_at"),
+        " AS registered_at,
+                (extract(epoch FROM users.created_at) * 1000000)::int8 AS registered_at_micros,
+                (SELECT ",
+        utc_timestamp!("min(user_emails.verified_at)"),
+        "        FROM user_emails WHERE user_emails.user_id = users.id) AS verified_at,
+                EXISTS (
+                    SELECT 1 FROM account_restrictions
+                    WHERE account_restrictions.identity_id = users.id AND ",
+        restriction_is_active!(),
+        "       ) AS restricted
+         FROM users
+         JOIN identities ON identities.id = users.id
+         LEFT JOIN profiles ON profiles.identity_id = users.id
+         WHERE users.verification_deadline IS NULL
+           AND NOT EXISTS (
+               SELECT 1 FROM instance_admissions WHERE instance_admissions.identity_id = users.id
+           )
+           AND ($1::text IS NULL OR starts_with(identities.username, $1))
+           AND (users.created_at, users.id) < (
+               COALESCE('epoch'::timestamptz + $2 * interval '1 microsecond', 'infinity'),
+               $3
+           )
+         ORDER BY users.created_at DESC, users.id DESC
+         LIMIT $4"
+    ))
+    .bind(username_prefix)
+    .bind(before.map(|cursor| cursor.micros))
+    .bind(before.map_or(Uuid::max(), |cursor| cursor.id))
+    .bind(limit)
+    .fetch_all(pool)
+    .await
+}
+
+pub(super) async fn summarize_admissions(pool: &PgPool) -> Result<AdmissionSummary, sqlx::Error> {
+    sqlx::query_as(
+        "SELECT count(*) FILTER (WHERE admitted) AS admitted,
+                count(*) FILTER (WHERE NOT admitted) AS waiting
+         FROM (
+             SELECT EXISTS (
+                        SELECT 1 FROM instance_admissions
+                        WHERE instance_admissions.identity_id = users.id
+                    ) AS admitted
+             FROM users
+             WHERE users.verification_deadline IS NULL
+         ) AS accounts",
+    )
+    .fetch_one(pool)
     .await
 }
 
