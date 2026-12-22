@@ -1032,8 +1032,9 @@ roles and role assignments can only be changed where they affect accounts whose
 permissions do not exceed the caller's. Changes to roles are recorded in an
 audit log that the API cannot alter.
 
-To grant the first administrator, register and verify an account, which
-requires a configured mail transport, then run the following on the server:
+To grant the first administrator, register and verify an account, then run
+the following on the server. Without a working mail transport, confirm the
+account with `verify-account`, see [Account support](#account-support).
 
 ```sh
 rhemon_api grant-administrator <username>
@@ -1077,6 +1078,27 @@ change it and the role keeps its current permissions. Adding new permissions to
 a role held by several administrators needs a controlled migration step that is
 planned and reviewed separately for the installation; there is no general
 procedure for it yet.
+
+## Account support
+
+Two commands help when someone cannot help themselves. Run them with
+`docker compose exec api rhemon_api <command>`. Both are recorded in the audit
+log without an acting account.
+
+- `verify-account <username>` confirms the email address of a registration that
+  has not been confirmed yet, for example when the confirmation email does not
+  arrive. It only works while the registration has not expired, and refuses if
+  another account has already confirmed the same address.
+- `issue-password-reset <username>` prints a password reset link for a
+  confirmed account. The link can be used once within 30 minutes. The command
+  signs out every session of the account and makes earlier reset links stop
+  working. Nobody sets a password for someone else.
+
+The reset link is printed to the terminal and works like a password until it is
+used or expires. Do not run the command where its output is captured in logs,
+and give the link only to the account holder, through a channel you trust.
+Neither command admits an account to a private installation, see
+[Admissions](#admissions).
 
 ## Access and registration
 
@@ -1544,7 +1566,11 @@ does not replace stopping every instance in step 2.
 
 - `GET /health/live` reports whether the process is running.
 - `GET /health/ready` reports whether the database is reachable and still
-  matches the [redaction register](#redaction-register).
+  matches the [redaction register](#redaction-register), and whether every
+  background task is still running. If a task such as sending emails,
+  processing images or updating the search index stops, it answers 503 with
+  the code `background_task_stopped`, and the API stops within 30 seconds so
+  that Docker Compose starts it again.
 
 Both are served by the API outside `/api/`, so the Caddy configuration of the
 Compose stack does not forward them.
