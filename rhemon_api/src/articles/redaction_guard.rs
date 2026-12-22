@@ -209,8 +209,10 @@ pub(crate) struct DraftRedaction {
 
 pub(crate) async fn find_redactions_holding_draft(
     connection: &mut PgConnection,
+    subject_type: &str,
     subject: Uuid,
     draft: Uuid,
+    saved_at_micros: i64,
 ) -> Result<Vec<DraftRedaction>, sqlx::Error> {
     let redacted: bool =
         sqlx::query_scalar("SELECT EXISTS (SELECT 1 FROM redacted_elements WHERE subject_id = $1)")
@@ -237,9 +239,9 @@ pub(crate) async fn find_redactions_holding_draft(
              SELECT redactions.id, false
              FROM document_drafts
              JOIN redactions
-                 ON redactions.subject_id = $2
-                AND redactions.created_at > document_drafts.updated_at
-                AND redactions.created_at > COALESCE(document_drafts.redacted_at, '-infinity')
+                 ON redactions.subject_type = $4
+                AND redactions.subject_id = $2
+                AND redactions.created_at > 'epoch'::timestamptz + $5 * interval '1 microsecond'
              WHERE document_drafts.id = $1
                AND (
                    COALESCE(
@@ -261,6 +263,8 @@ pub(crate) async fn find_redactions_holding_draft(
     .bind(draft)
     .bind(subject)
     .bind(UUID_PATTERN)
+    .bind(subject_type)
+    .bind(saved_at_micros)
     .fetch_all(connection)
     .await
 }

@@ -438,22 +438,30 @@ pub(crate) async fn heal_stale_draft(
     subject: Uuid,
     kind: DraftKind,
 ) -> Result<bool, DraftRewriteError> {
-    let redaction_count: i64 =
-        sqlx::query_scalar("SELECT count(*) FROM redactions WHERE subject_id = $1")
-            .bind(subject)
-            .fetch_one(&mut *connection)
-            .await?;
+    let redaction_count: i64 = sqlx::query_scalar(
+        "SELECT count(*) FROM redactions WHERE subject_type = $1 AND subject_id = $2",
+    )
+    .bind(kind.as_str())
+    .bind(subject)
+    .fetch_one(&mut *connection)
+    .await?;
+    let saved_at = find_draft_saved_at(connection, draft).await?;
     let mut permit: Option<DocumentReadPermit> = None;
     let mut head: Option<(Document, DraftStep)> = None;
     let mut healed = false;
     let mut settled = BTreeSet::new();
-    for _ in 0..=redaction_count {
-        let redactions: Vec<DraftRedaction> =
-            find_redactions_holding_draft(connection, subject, draft.as_uuid())
-                .await?
-                .into_iter()
-                .filter(|found| !settled.contains(&found.redaction_id))
-                .collect();
+    for _ in 0..=redaction_count.saturating_mul(2) {
+        let redactions: Vec<DraftRedaction> = find_redactions_holding_draft(
+            connection,
+            kind.as_str(),
+            subject,
+            draft.as_uuid(),
+            saved_at,
+        )
+        .await?
+        .into_iter()
+        .filter(|found| !settled.contains(&found.redaction_id))
+        .collect();
         if redactions.is_empty() {
             break;
         }
@@ -486,6 +494,21 @@ pub(crate) async fn heal_stale_draft(
         }
     }
     Ok(healed)
+}
+
+async fn find_draft_saved_at(
+    connection: &mut PgConnection,
+    draft: DraftId,
+) -> Result<i64, sqlx::Error> {
+    sqlx::query_scalar(
+        "SELECT (extract(epoch FROM GREATEST(updated_at, COALESCE(redacted_at, '-infinity')))
+                 * 1000000)::bigint
+         FROM document_drafts
+         WHERE id = $1",
+    )
+    .bind(draft.as_uuid())
+    .fetch_one(connection)
+    .await
 }
 
 async fn reserve_draft_and_head<'a>(
