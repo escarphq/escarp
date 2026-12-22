@@ -161,6 +161,27 @@ describe('key facts in Studio', () => {
 		expect(saved.nodes[findFacts().id]).toEqual(session.document.nodes[findFacts().id]);
 	});
 
+	it('cite a new source from an entry', async () => {
+		await openStudio({ kind: 'new', id: 'new-1' });
+		session.panels.leftTab = 'insert';
+		await page.getByRole('button', { name: 'Key facts', exact: true }).click();
+		await expect.element(page.getByRole('textbox', { name: 'Label' })).toHaveFocus();
+		await userEvent.keyboard('Born');
+		await page.getByRole('button', { name: /^Cite source/ }).click();
+		const dialog = page.getByRole('dialog', { name: 'Cite a source' });
+		await dialog.getByRole('textbox', { name: 'Title' }).fill('Parish register');
+		await dialog.getByRole('button', { name: 'Insert citation' }).click();
+		await expect.element(dialog).not.toBeInTheDocument();
+		await expect.element(page.getByRole('textbox', { name: 'Label' })).toHaveFocus();
+		await userEvent.keyboard('{Escape}');
+
+		const [sourceId] = Object.keys(session.document.sources);
+		expect(findFacts().entries[0].label).toEqual([
+			{ type: 'text', text: 'Born' },
+			{ type: 'citation', id: expect.any(String) as string, sources: [sourceId] }
+		]);
+	});
+
 	it('keep citations and unknown fields from Studio to the simple editor and the reader', async () => {
 		await openStudio({ kind: 'article', article: createArticle(createFactsArticle()) });
 		const viewport = query('.viewport');
