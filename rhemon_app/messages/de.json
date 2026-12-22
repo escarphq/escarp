@@ -2093,6 +2093,7 @@
 	"studio_blocker_connect_selection": "Wähle genau zwei Elemente aus, um sie zu verbinden.",
 	"studio_blocker_duplicate_connector": "Ein Verbinder wird zusammen mit den beiden Elementen dupliziert, die er verbindet.",
 	"studio_blocker_duplicate_unsupported": "Einige der ausgewählten Elemente lassen sich noch nicht duplizieren.",
+	"studio_blocker_group_design_in_flow": "Wenn du die Gruppierung hier aufhebst, geht das Design der Gruppe verloren, etwa Hintergrund oder Rahmen. Entferne es zuerst im Design-Tab.",
 	"studio_blocker_group_unpreservable": "Diese Gruppe hat Einstellungen, die Studio nicht erhalten kann.",
 	"studio_blocker_medium_uses_wide": "Tablet verwendet das Desktop-Layout, solange es kein eigenes hat.",
 	"studio_blocker_missing_frames": "Einige Elemente haben nicht auf jeder Arbeitsfläche eine Position.",

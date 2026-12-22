@@ -94,6 +94,11 @@ function listOwnFreeLayouts(structure: Structure, containerId: NodeId): Resolved
 	});
 }
 
+function isPlacedFreely(structure: Structure, id: NodeId): boolean {
+	const containerId = structure.containers.get(id);
+	return containerId !== undefined && listOwnFreeLayouts(structure, containerId).length > 0;
+}
+
 function readFrames(structure: Structure, id: NodeId): Frames | undefined {
 	return structure.document.nodes[id]?.frames as Frames | undefined;
 }
@@ -232,10 +237,14 @@ export function describeUngroupBlocker(
 ): string | undefined {
 	const groups = ids.filter((id) => document.nodes[id]?.type === 'group');
 	if (groups.length === 0) return m.studio_blocker_select_group_to_ungroup();
+	const structure = readStructure(document);
 	for (const id of groups) {
 		const group = document.nodes[id] as GroupNode;
 		if (!hasOnlyGroupFields(group) || hasUnknownStyles(group) || hasUnknownLayouts(group)) {
 			return m.studio_blocker_group_unpreservable();
+		}
+		if (createBackdrop(group) && !isPlacedFreely(structure, id)) {
+			return m.studio_blocker_group_design_in_flow();
 		}
 	}
 	return undefined;

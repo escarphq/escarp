@@ -248,6 +248,27 @@ describe('ungroupNodes', () => {
 		expect(describeUngroupBlocker(styled, ['group'])).toBeUndefined();
 	});
 
+	it('refuses to drop the design of a group in a flowing layout', () => {
+		const flowing: ArticleDocument = {
+			schema: 1,
+			root: 'article',
+			nodes: {
+				article: { type: 'article', children: ['title', 'group'] },
+				title: { type: 'heading', content: [{ type: 'text', text: 'Title' }] },
+				group: { type: 'group', children: ['intro'] },
+				intro: { type: 'text', blocks: [] }
+			},
+			sources: {}
+		};
+		const styled = {
+			...flowing,
+			nodes: { ...flowing.nodes, group: { ...flowing.nodes.group, style: { radius: 8 } } }
+		};
+
+		expect(describeUngroupBlocker(flowing, ['group'])).toBeUndefined();
+		expect(describeUngroupBlocker(styled, ['group'])).toMatch(/lose the group's design/);
+	});
+
 	it('keeps the design of a group as a shape behind its elements', () => {
 		const document = createDocument();
 		const { document: grouped } = apply(document, groupNodes(document, ['intro'], 'group'));

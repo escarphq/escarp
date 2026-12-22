@@ -2093,6 +2093,7 @@
 	"studio_blocker_connect_selection": "Select exactly two elements to connect.",
 	"studio_blocker_duplicate_connector": "A connector is duplicated together with both elements it joins.",
 	"studio_blocker_duplicate_unsupported": "Some of the selected elements cannot be duplicated yet.",
+	"studio_blocker_group_design_in_flow": "Ungrouping here would lose the group's design, such as its background or border. Remove it in the design tab first.",
 	"studio_blocker_group_unpreservable": "This group has settings Studio cannot preserve.",
 	"studio_blocker_medium_uses_wide": "Medium uses the wide layout unless it has its own.",
 	"studio_blocker_missing_frames": "Some elements have no position on every canvas.",
