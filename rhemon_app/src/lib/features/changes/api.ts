@@ -10,6 +10,7 @@ import {
 	type ApiPath
 } from '#lib/api/client.ts';
 import {
+	readAuthor,
 	readNextCursor,
 	readSlug,
 	readString,
@@ -114,17 +115,10 @@ function readChange(value: unknown): Change | null {
 		kind,
 		createdAt,
 		article,
-		actor: readActor(value.actor),
+		actor: readAuthor(value.actor),
 		revision: readChangeRevision(value.revision),
 		details: readChangeDetails(kind, value.details)
 	};
-}
-
-export function readActor(value: unknown): RevisionAuthor | null {
-	if (!isRecord(value)) return null;
-	const id = readString(value.id);
-	const username = readString(value.username)?.trim();
-	return id === null || !username ? null : { id, username };
 }
 
 export function readChangeArticle(value: unknown): ChangeArticle | null {

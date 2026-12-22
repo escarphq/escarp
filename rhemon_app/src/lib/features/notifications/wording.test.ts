@@ -4,7 +4,7 @@ import { describe, expect, it } from 'vitest';
 import type { NotificationKind } from './api.ts';
 import { describeNotification, formatUnreadCount } from './wording.ts';
 
-const ACTOR = { id: 'a', username: 'grace' };
+const ACTOR = { id: 'a', username: 'grace', kind: 'user' as const };
 
 describe('describeNotification', () => {
 	it.each<[NotificationKind, string, string]>([

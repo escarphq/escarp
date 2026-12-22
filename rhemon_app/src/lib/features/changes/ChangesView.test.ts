@@ -9,7 +9,7 @@ import type { ChangesPageData } from './load.ts';
 vi.mock('$app/state', () => import('#lib/testing/page-state.ts'));
 vi.mock('$app/navigation', () => ({ invalidateAll: () => Promise.resolve() }));
 
-const NO_FILTER = { kind: null, language: null, cursor: null };
+const NO_FILTER = { kind: null, language: null, bots: null, cursor: null };
 
 function renderView(data: ChangesPageData): string {
 	return render(ChangesView, {
@@ -25,7 +25,7 @@ function renderView(data: ChangesPageData): string {
 describe('ChangesView', () => {
 	it('keeps the filter in a form that works without JavaScript', () => {
 		const html = renderView({
-			query: { kind: 'edited', language: 'de', cursor: null },
+			query: { kind: 'edited', language: 'de', bots: null, cursor: null },
 			changes: { changes: [createChange()], nextCursor: null }
 		});
 
@@ -49,7 +49,7 @@ describe('ChangesView', () => {
 
 	it('links older and newest pages and keeps the filter', () => {
 		const html = renderView({
-			query: { kind: 'edited', language: null, cursor: 'current' },
+			query: { kind: 'edited', language: null, bots: null, cursor: 'current' },
 			changes: { changes: [createChange()], nextCursor: 'next page' }
 		});
 
@@ -75,7 +75,7 @@ describe('ChangesView', () => {
 
 	it('explains an empty filtered list', () => {
 		const html = renderView({
-			query: { kind: 'created', language: null, cursor: null },
+			query: { kind: 'created', language: null, bots: null, cursor: null },
 			changes: { changes: [], nextCursor: null }
 		});
 
@@ -85,7 +85,7 @@ describe('ChangesView', () => {
 
 	it('explains an empty page after the last change', () => {
 		const html = renderView({
-			query: { kind: null, language: null, cursor: 'end' },
+			query: { kind: null, language: null, bots: null, cursor: 'end' },
 			changes: { changes: [], nextCursor: null }
 		});
 
@@ -95,7 +95,7 @@ describe('ChangesView', () => {
 
 	it('shows an error with a retry button and keeps the filter', () => {
 		const html = renderView({
-			query: { kind: 'edited', language: null, cursor: null },
+			query: { kind: 'edited', language: null, bots: null, cursor: null },
 			changes: null
 		});
 

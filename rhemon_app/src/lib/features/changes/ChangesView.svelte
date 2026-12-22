@@ -35,7 +35,7 @@
 </script>
 
 <div class="changes">
-	<ChangeFilters filter={query} action={basePath} />
+	<ChangeFilters filter={query} action={basePath} showsBotFilter={showsActor} />
 
 	{#if data.changes === null}
 		<p class="state" role="alert">

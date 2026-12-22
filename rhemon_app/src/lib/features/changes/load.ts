@@ -31,7 +31,8 @@ export async function loadChanges({
 	scope,
 	basePath
 }: ChangesRequest): Promise<ChangesPageData> {
-	const query = readChangeQuery(url.searchParams);
+	const parsed = readChangeQuery(url.searchParams);
+	const query = scope.kind === 'all' ? parsed : { ...parsed, bots: null };
 	if (!isCanonicalChangeQuery(url.searchParams, query)) {
 		redirect(REDIRECT_STATUS, appendSearch(basePath, query));
 	}

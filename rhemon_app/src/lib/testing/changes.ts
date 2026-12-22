@@ -58,7 +58,7 @@ export function createChange(overrides: Partial<Change> = {}): Change {
 		kind: 'edited',
 		createdAt: '2026-12-18T14:32:00Z',
 		article: createChangeArticle(),
-		actor: { id: ACTOR_ID, username: 'ada' },
+		actor: { id: ACTOR_ID, username: 'ada', kind: 'user' },
 		revision: {
 			id: REVISION_ID,
 			parentId: PARENT_ID,

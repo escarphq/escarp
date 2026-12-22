@@ -43,7 +43,7 @@ function createChange(change: Partial<AddressChange>): AddressChange {
 		previousSlug: 'granite',
 		slug: 'granite',
 		reason: null,
-		changedBy: { id: CHANGE_ID, username: 'ada' },
+		changedBy: { id: CHANGE_ID, username: 'ada', kind: 'user' },
 		createdAt: '2026-12-17T14:08:00Z',
 		...change
 	};
@@ -59,7 +59,7 @@ function createVersionChange(change: Partial<VersionChange>): VersionChange {
 		kind: 'linked',
 		article: createVersion({}),
 		linkedArticle: createVersion({ language: 'de', slug: 'granit', title: 'Granit' }),
-		changedBy: { id: CHANGE_ID, username: 'ada' },
+		changedBy: { id: CHANGE_ID, username: 'ada', kind: 'user' },
 		createdAt: '2026-12-17T14:08:00Z',
 		...change
 	};
@@ -213,7 +213,7 @@ describe('AddressHistory text kind', () => {
 			kind: 'text_kind',
 			previousTextKind: 'article',
 			textKind: 'curatorial',
-			changedBy: { id: CHANGE_ID, username: 'ada' },
+			changedBy: { id: CHANGE_ID, username: 'ada', kind: 'user' },
 			createdAt: '2026-12-17T14:08:00Z'
 		};
 

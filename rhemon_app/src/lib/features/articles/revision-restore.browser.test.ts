@@ -28,7 +28,7 @@ const ARTICLE_PATH = resolve('/articles/[[language=content_language]]/[slug]', A
 const oldRevision = {
 	id: OLD_REVISION_ID,
 	parentId: null,
-	author: { id: '0198f2d0-0000-7000-8000-000000000030', username: 'editor' },
+	author: { id: '0198f2d0-0000-7000-8000-000000000030', username: 'editor', kind: 'user' as const },
 	summary: 'Describe the grain size',
 	createdAt: '2026-11-05T09:15:00Z'
 };

@@ -52,6 +52,27 @@ const BADGES: BadgeSummary[] = BADGE_IDS.map((id) => ({
 	shownWithName: true
 }));
 
+const BOT_BADGE: BadgeSummary = {
+	id: 'bot',
+	name: 'Bot',
+	description: 'Automated account operated by a developer.',
+	category: 'official',
+	shownWithName: true
+};
+
+const BOT_PROFILE: Partial<PublicProfile> = {
+	username: 'linkfixbot',
+	displayName: 'Link fixer',
+	biography: '',
+	badges: [BOT_BADGE],
+	bot: {
+		description: 'Repairs broken links in the references of articles.',
+		sourceUrl: 'https://example.org/rhemon/linkfixbot/',
+		owner: 'ada',
+		state: 'active'
+	}
+};
+
 vi.mock('$app/state', () => import('#lib/testing/page-state.ts'));
 vi.mock('$app/env/public', () => ({
 	RHEMON_TERMS_URL: undefined,
@@ -154,6 +175,64 @@ describe('profile header', () => {
 			expect(centre('.biography')).toBe(centre('.avatar'));
 		}
 	);
+});
+
+describe('bot profile', () => {
+	it('labels the name with text that screen readers hear once', async () => {
+		signOutTestAccount();
+		await openProfile(WIDE_WIDTH, BOT_PROFILE);
+
+		const name = query('.profile-header h1');
+		expect(name.querySelector('.bot-label')?.textContent.trim()).toBe('Bot');
+		expect(name.querySelector('img[alt="Bot"]')).toBeNull();
+		expect(name.textContent.match(/\bBot\b/g)).toHaveLength(1);
+	});
+
+	it('shows the description, the operator and the source', async () => {
+		signOutTestAccount();
+		await openProfile(WIDE_WIDTH, BOT_PROFILE);
+
+		const header = query('.profile-header');
+		expect(header.textContent).toContain('Repairs broken links in the references of articles.');
+		expect(header.querySelector('.facts a[href="/@ada"]')?.textContent).toBe('ada');
+		expect(header.textContent).toContain('Operated by ada');
+		const source = header.querySelector<HTMLAnchorElement>(
+			'a[href="https://example.org/rhemon/linkfixbot/"]'
+		);
+		expect(source?.textContent).toBe('example.org/rhemon/linkfixbot');
+		expect(source?.rel).toContain('nofollow');
+		expect(header.textContent).not.toContain('paused');
+	});
+
+	it('says when the bot no longer works', async () => {
+		signOutTestAccount();
+		await openProfile(WIDE_WIDTH, {
+			...BOT_PROFILE,
+			bot: { ...BOT_PROFILE.bot!, state: 'retired' }
+		});
+
+		expect(query('.profile-header').textContent).toContain(
+			'This bot is retired and no longer makes changes.'
+		);
+	});
+
+	it.each([NARROW_WIDTH, 390])('fits a narrow page of %i pixels', async (width) => {
+		signOutTestAccount();
+		await openProfile(width, {
+			...BOT_PROFILE,
+			displayName: 'Bartholomew Featherstonehaugh-Wriothesley link repair assistant',
+			bot: {
+				...BOT_PROFILE.bot!,
+				sourceUrl: `https://example.org/${'very-long-repository-path-'.repeat(4)}`
+			}
+		});
+
+		expect(overflowsPage()).toBe(false);
+		const header = query('.profile-header').getBoundingClientRect();
+		expect(query('.profile-header .bot-label').getBoundingClientRect().right).toBeLessThanOrEqual(
+			header.right
+		);
+	});
 });
 
 describe('owner actions', () => {

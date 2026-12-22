@@ -4,6 +4,8 @@ import { isRecord } from '#lib/api/client.ts';
 
 export const BADGE_CATEGORIES = ['official', 'historical', 'community', 'summit'] as const;
 
+export const BOT_BADGE_ID = 'bot';
+
 export type BadgeCategory = (typeof BADGE_CATEGORIES)[number];
 
 export interface BadgeSummary {

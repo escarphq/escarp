@@ -13,6 +13,7 @@ import { readContentLanguage } from '#lib/features/documents/content-language.ts
 import { resolveImageCrop, resolveImageFit } from '#lib/features/documents/image-crop.ts';
 import type { ArticleDocument, ImageCrop, ImageFit } from '#lib/features/documents/types.ts';
 import { createResolvedMedia, readCredit, readVariants } from '#lib/features/media/api.ts';
+import { readIdentityKind, type IdentityKind } from '#lib/features/profiles/identity-kind.ts';
 import type { ResolvedMedia } from '#lib/features/reader/media.ts';
 import { readLicence, type Licence } from './licence.ts';
 import { readTextKind, type TextKind } from './text-kind.ts';
@@ -27,9 +28,13 @@ const VERSION_CHANGE_KINDS: ReadonlySet<string> = new Set(['translated', 'linked
 const UUID_PATTERN = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 const SLUG_PATTERN = /^[a-z0-9]+(-[a-z0-9]+)*$/;
 
-export interface RevisionAuthor {
+interface ActorReference {
 	id: string;
 	username: string;
+}
+
+export interface RevisionAuthor extends ActorReference {
+	kind: IdentityKind;
 }
 
 export interface RestoredRevision {
@@ -351,11 +356,17 @@ export function readNextCursor(value: unknown): string | null | undefined {
 	return typeof value === 'string' ? value : undefined;
 }
 
-function readAuthor(value: unknown): RevisionAuthor | null {
+function readActorReference(value: unknown): ActorReference | null {
 	if (!isRecord(value)) return null;
 	const id = readString(value.id);
 	const username = readString(value.username)?.trim();
 	return id === null || !username ? null : { id, username };
+}
+
+export function readAuthor(value: unknown): RevisionAuthor | null {
+	const actor = readActorReference(value);
+	if (actor === null || !isRecord(value)) return null;
+	return { ...actor, kind: readIdentityKind(value.kind) };
 }
 
 export function readRevision(value: unknown): RevisionInfo | null {
@@ -527,7 +538,14 @@ function readVersionChange(value: unknown): VersionChange | null {
 		return null;
 	}
 	const kind = value.kind as VersionChange['kind'];
-	return { id, kind, article, linkedArticle, changedBy: readAuthor(value.changed_by), createdAt };
+	return {
+		id,
+		kind,
+		article,
+		linkedArticle,
+		changedBy: readAuthor(value.changed_by),
+		createdAt
+	};
 }
 
 function readHistoryKind(value: unknown): string {

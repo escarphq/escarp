@@ -112,7 +112,7 @@ describe('text kind history entry', () => {
 						kind: 'text_kind' as const,
 						previousTextKind: 'article' as const,
 						textKind: 'essay' as const,
-						changedBy: { id, username: 'ada' },
+						changedBy: { id, username: 'ada', kind: 'user' as const },
 						createdAt: '2026-12-17T14:08:00Z'
 					}
 				]

@@ -73,6 +73,57 @@ describe('loadPublicProfile', () => {
 		expect(profile.badges.map(({ id }) => id)).toEqual(['summit']);
 	});
 
+	it('reads the public details of a bot', async () => {
+		const bot = {
+			description: 'Fixes broken links.',
+			source_url: 'https://example.org/linkfixbot',
+			owner: { username: 'ada' },
+			state: 'paused',
+			capabilities: ['articles.edit'],
+			created_at: '2026-12-20T10:00:00Z'
+		};
+
+		const profile = requireProfile(
+			await loadPublicProfile(respondWith(200, { user: { ...user, bot } }), 'linkfixbot')
+		);
+
+		expect(profile.bot).toEqual({
+			description: 'Fixes broken links.',
+			sourceUrl: 'https://example.org/linkfixbot',
+			owner: 'ada',
+			state: 'paused'
+		});
+	});
+
+	it('leaves out what it cannot read about a bot', async () => {
+		const bot = { source_url: 'http://example.org', owner: null, state: 'sleeping' };
+
+		const profile = requireProfile(
+			await loadPublicProfile(respondWith(200, { user: { ...user, bot } }), 'linkfixbot')
+		);
+
+		expect(profile.bot).toEqual({ description: '', sourceUrl: null, owner: null, state: null });
+	});
+
+	it.each(['javascript:alert(1)', 'https://user:secret@example.org/', 'not a url'])(
+		'drops the source %j of a bot',
+		async (sourceUrl) => {
+			const bot = { description: '', source_url: sourceUrl, owner: { username: 'ada' } };
+
+			const profile = requireProfile(
+				await loadPublicProfile(respondWith(200, { user: { ...user, bot } }), 'linkfixbot')
+			);
+
+			expect(profile.bot?.sourceUrl).toBeNull();
+		}
+	);
+
+	it('reads a profile without bot details as a person', async () => {
+		const profile = requireProfile(await loadPublicProfile(respondWith(200, { user }), 'ada'));
+
+		expect(profile.bot).toBeUndefined();
+	});
+
 	it('encodes the requested name', async () => {
 		const fetch = respondWith(404, { error: { code: 'not_found', message: '' } });
 		await loadPublicProfile(fetch, '../account');

@@ -31,6 +31,16 @@ describe('ChangeEntry', () => {
 		expect(readRenderedText(html, ' ')).toContain('Add the melting point');
 	});
 
+	it('labels a bot as a bot and a person not at all', () => {
+		const bot = renderEntry(
+			createChange({ actor: { id: 'bot', username: 'linkfixbot', kind: 'bot' } })
+		);
+
+		expect(readRenderedText(bot, ' ')).toMatch(/linkfixbot\s+Bot/);
+		expect(bot).toMatch(/<img class="icon[^"]*" [^>]*alt=""/);
+		expect(renderEntry(createChange())).not.toContain('bot-label');
+	});
+
 	it('links the revision and the comparison with its parent', () => {
 		const html = renderEntry(createChange());
 

@@ -78,7 +78,7 @@ const CHANGE: Change = {
 		title: 'Granite',
 		titleRedacted: false
 	},
-	actor: { id: '0198f2d0-0000-7000-8000-000000000301', username: 'ada' },
+	actor: { id: '0198f2d0-0000-7000-8000-000000000301', username: 'ada', kind: 'user' },
 	revision: null,
 	details: null
 };

@@ -60,7 +60,7 @@
 		{#if showsActor}
 			<span class="actor">
 				{#if change.actor}
-					<ProfileLink username={change.actor.username} />
+					<ProfileLink username={change.actor.username} kind={change.actor.kind} />
 				{:else}
 					{m.changes_unknown_account()}
 				{/if}

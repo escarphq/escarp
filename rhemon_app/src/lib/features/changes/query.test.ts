@@ -18,12 +18,13 @@ describe('readChangeQuery', () => {
 		expect(read('language=de&kind=restored&cursor=abc')).toEqual({
 			kind: 'restored',
 			language: 'de',
+			bots: null,
 			cursor: 'abc'
 		});
 	});
 
 	it('reads no filter from an empty address', () => {
-		expect(read('')).toEqual({ kind: null, language: null, cursor: null });
+		expect(read('')).toEqual({ kind: null, language: null, bots: null, cursor: null });
 	});
 
 	it.each([
@@ -34,7 +35,15 @@ describe('readChangeQuery', () => {
 		'language=und',
 		'language='
 	])('ignores %s', (search) => {
-		expect(read(search)).toEqual({ kind: null, language: null, cursor: null });
+		expect(read(search)).toEqual({ kind: null, language: null, bots: null, cursor: null });
+	});
+
+	it('reads the request to hide bots', () => {
+		expect(read('bots=exclude').bots).toBe('exclude');
+	});
+
+	it.each(['bots=include', 'bots=', 'bots=hide'])('shows bots for %s', (search) => {
+		expect(read(search).bots).toBeNull();
 	});
 
 	it.each(['cursor=', `cursor=${'a'.repeat(513)}`, 'cursor=a%00b'])(
@@ -46,42 +55,65 @@ describe('readChangeQuery', () => {
 });
 
 describe('isCanonicalChangeQuery', () => {
-	it.each(['', 'kind=edited', 'language=de&kind=edited&cursor=abc', 'other=1'])(
-		'accepts %j',
-		(search) => {
-			const params = new URLSearchParams(search);
+	it.each([
+		'',
+		'kind=edited',
+		'language=de&kind=edited&cursor=abc',
+		'language=de&bots=exclude',
+		'other=1'
+	])('accepts %j', (search) => {
+		const params = new URLSearchParams(search);
 
-			expect(isCanonicalChangeQuery(params, readChangeQuery(params))).toBe(true);
-		}
-	);
+		expect(isCanonicalChangeQuery(params, readChangeQuery(params))).toBe(true);
+	});
 
-	it.each(['kind=', 'kind=other', 'language=xx', 'cursor=', 'kind=edited&kind=created'])(
-		'rejects %j',
-		(search) => {
-			const params = new URLSearchParams(search);
+	it.each([
+		'kind=',
+		'kind=other',
+		'language=xx',
+		'cursor=',
+		'kind=edited&kind=created',
+		'bots=include',
+		'bots=',
+		'bots=exclude&bots=exclude'
+	])('rejects %j', (search) => {
+		const params = new URLSearchParams(search);
 
-			expect(isCanonicalChangeQuery(params, readChangeQuery(params))).toBe(false);
-		}
-	);
+		expect(isCanonicalChangeQuery(params, readChangeQuery(params))).toBe(false);
+	});
 });
 
 describe('building addresses', () => {
-	const query = { kind: 'edited', language: 'de', cursor: 'a b' } as const;
+	const query = { kind: 'edited', language: 'de', bots: null, cursor: 'a b' } as const;
 
 	it('keeps the filter and the cursor in the page address', () => {
 		expect(appendSearch('/changes', query)).toBe('/changes?language=de&kind=edited&cursor=a+b');
 	});
 
 	it('leaves the path alone without parameters', () => {
-		expect(appendSearch('/changes', { kind: null, language: null, cursor: null })).toBe('/changes');
+		expect(appendSearch('/changes', { kind: null, language: null, bots: null, cursor: null })).toBe(
+			'/changes'
+		);
 	});
 
 	it('adds the page size to the API request', () => {
 		expect(buildApiSearch(query, 50)).toBe('language=de&kind=edited&cursor=a+b&limit=50');
 	});
 
+	it('keeps the request to hide bots in the page and API addresses', () => {
+		const withoutBots = { ...query, bots: 'exclude' } as const;
+
+		expect(appendSearch('/changes', withoutBots)).toBe(
+			'/changes?language=de&kind=edited&bots=exclude&cursor=a+b'
+		);
+		expect(buildApiSearch(withoutBots, 50)).toBe(
+			'language=de&kind=edited&bots=exclude&cursor=a+b&limit=50'
+		);
+		expect(hasFilter({ kind: null, language: null, bots: 'exclude' })).toBe(true);
+	});
+
 	it('knows whether a filter is set', () => {
 		expect(hasFilter(query)).toBe(true);
-		expect(hasFilter({ kind: null, language: null })).toBe(false);
+		expect(hasFilter({ kind: null, language: null, bots: null })).toBe(false);
 	});
 });

@@ -25,6 +25,15 @@ function request(fetch: ApiFetch, search = '') {
 	});
 }
 
+function requestContributions(fetch: ApiFetch, search = '') {
+	return loadChanges({
+		fetch,
+		url: new URL(`https://rhemon.example/@ada/contributions${search}`),
+		scope: { kind: 'account', username: 'ada' },
+		basePath: '/@ada/contributions'
+	});
+}
+
 async function readRedirect(promise: Promise<unknown>) {
 	return promise.then(
 		() => undefined,
@@ -38,7 +47,7 @@ describe('loadChanges', () => {
 
 		const data = await request(fetch, '?kind=edited');
 
-		expect(data.query).toEqual({ kind: 'edited', language: null, cursor: null });
+		expect(data.query).toEqual({ kind: 'edited', language: null, bots: null, cursor: null });
 		expect(data.changes?.nextCursor).toBe('next');
 		expect(data.changes?.changes).toHaveLength(1);
 	});
@@ -49,6 +58,18 @@ describe('loadChanges', () => {
 		const redirect = await readRedirect(request(fetch, '?kind=other&language=de&cursor='));
 
 		expect(redirect).toMatchObject({ status: 307, location: '/changes?language=de' });
+		expect(fetch).not.toHaveBeenCalled();
+	});
+
+	it('drops the bot filter from contributions, where every change has one actor', async () => {
+		const fetch = respond(200, { changes: [], next_cursor: null });
+
+		const redirect = await readRedirect(requestContributions(fetch, '?kind=edited&bots=exclude'));
+
+		expect(redirect).toMatchObject({
+			status: 307,
+			location: '/@ada/contributions?kind=edited'
+		});
 		expect(fetch).not.toHaveBeenCalled();
 	});
 

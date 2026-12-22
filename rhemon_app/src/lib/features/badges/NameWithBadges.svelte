@@ -1,7 +1,8 @@
 <!-- SPDX-License-Identifier: AGPL-3.0-only -->
 <script lang="ts">
 	import BadgeMark from './BadgeMark.svelte';
-	import { isShownWithName, type BadgeSummary } from './types.ts';
+	import BotLabel from './BotLabel.svelte';
+	import { BOT_BADGE_ID, isShownWithName, type BadgeSummary } from './types.ts';
 
 	interface Props {
 		name: string;
@@ -18,7 +19,11 @@
 	{#if shown.length > 0}
 		<span class="badges">
 			{#each shown as badge (badge.id)}
-				<BadgeMark {badge} />
+				{#if badge.id === BOT_BADGE_ID}
+					<BotLabel />
+				{:else}
+					<BadgeMark {badge} />
+				{/if}
 			{/each}
 		</span>
 	{/if}

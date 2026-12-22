@@ -54,7 +54,7 @@ const document1: ArticleDocument = {
 const revision: RevisionInfo = {
 	id: OLD_REVISION_ID,
 	parentId: null,
-	author: { id: '01a28e00-0000-7000-8000-000000000009', username: 'editor' },
+	author: { id: '01a28e00-0000-7000-8000-000000000009', username: 'editor', kind: 'user' },
 	summary: '',
 	createdAt: '2026-11-05T09:15:00Z'
 };

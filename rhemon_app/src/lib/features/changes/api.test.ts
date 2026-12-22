@@ -42,7 +42,7 @@ describe('readChangePage', () => {
 				titleRedacted: false,
 				textKind: 'article'
 			},
-			actor: { id: ACTOR_ID, username: 'ada' },
+			actor: { id: ACTOR_ID, username: 'ada', kind: 'user' },
 			revision: {
 				id: REVISION_ID,
 				parentId: PARENT_ID,
@@ -208,6 +208,18 @@ describe('readChangePage', () => {
 		expect(readSingle({ actor: null })?.actor).toBeNull();
 	});
 
+	it('reads whether the actor is a bot', () => {
+		const actor = { id: ACTOR_ID, username: 'linkfixbot', kind: 'bot' };
+
+		expect(readSingle({ actor })?.actor).toEqual(actor);
+	});
+
+	it.each([undefined, null, 'robot', 3])('reads the actor kind %j as a user', (kind) => {
+		expect(readSingle({ actor: { id: ACTOR_ID, username: 'ada', kind } })?.actor?.kind).toBe(
+			'user'
+		);
+	});
+
 	it('does not accept an actor without a username', () => {
 		expect(readSingle({ actor: { id: ACTOR_ID, username: '  ' } })?.actor).toBeNull();
 	});
@@ -254,7 +266,7 @@ describe('loadChangePage', () => {
 		);
 	}
 
-	const QUERY = { kind: 'edited', language: 'de', cursor: 'next' } as const;
+	const QUERY = { kind: 'edited', language: 'de', bots: null, cursor: 'next' } as const;
 
 	it('requests the public list with the filter, cursor and page size', async () => {
 		const fetch = respond(200, { changes: [], next_cursor: null });
@@ -274,7 +286,7 @@ describe('loadChangePage', () => {
 		await loadChangePage(
 			fetch,
 			{ kind: 'account', username: 'a b' },
-			{ kind: null, language: null, cursor: null },
+			{ kind: null, language: null, bots: null, cursor: null },
 			10
 		);
 

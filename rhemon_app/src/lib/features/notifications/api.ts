@@ -10,8 +10,8 @@ import {
 } from '#lib/api/client.ts';
 import { readTimestamp } from '#lib/api/timestamps.ts';
 import { sendAccountChange } from '#lib/features/account-settings/api.ts';
-import { readString, type RevisionAuthor } from '#lib/features/articles/api.ts';
-import { readActor, readChangeArticle, type ChangeArticle } from '#lib/features/changes/api.ts';
+import { readAuthor, readString, type RevisionAuthor } from '#lib/features/articles/api.ts';
+import { readChangeArticle, type ChangeArticle } from '#lib/features/changes/api.ts';
 import { readCursorPage, type CursorPage } from '#lib/features/console/cursor-list.svelte.ts';
 import { readComment, type Comment } from '#lib/features/discussions/api.ts';
 
@@ -69,7 +69,7 @@ export function readNotification(value: unknown): AccountNotification | null {
 		createdAt,
 		read: value.read,
 		article,
-		actor: readActor(value.actor),
+		actor: readAuthor(value.actor),
 		revision: readRevision(value.revision),
 		comment: readComment(value.comment)
 	};

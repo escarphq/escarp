@@ -121,7 +121,9 @@
 			</time>
 		</a>
 		{#if revision.author}
-			<span class="author"><ProfileLink username={revision.author.username} /></span>
+			<span class="author">
+				<ProfileLink username={revision.author.username} kind={revision.author.kind} />
+			</span>
 		{/if}
 	</div>
 	<div class="text">{@render versionText(revision)}</div>

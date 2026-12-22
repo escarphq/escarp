@@ -25,7 +25,7 @@
 	</time>
 	{#snippet second()}
 		{#if revision.author}
-			<ProfileLink username={revision.author.username} />
+			<ProfileLink username={revision.author.username} kind={revision.author.kind} />
 		{/if}
 	{/snippet}
 </InlineMessage>

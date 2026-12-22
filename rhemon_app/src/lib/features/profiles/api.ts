@@ -24,6 +24,17 @@ export interface ProfileAvatar {
 	variants: readonly MediaVariant[];
 }
 
+const BOT_STATES = ['active', 'paused', 'disabled', 'retired'] as const;
+
+export type BotState = (typeof BOT_STATES)[number];
+
+export interface PublicBot {
+	description: string;
+	sourceUrl: string | null;
+	owner: string | null;
+	state: BotState | null;
+}
+
 export interface PublicProfile {
 	username: string;
 	displayName: string;
@@ -32,6 +43,7 @@ export interface PublicProfile {
 	avatar: ProfileAvatar | null;
 	registeredAt: string;
 	badges: readonly BadgeSummary[];
+	bot?: PublicBot;
 }
 
 export type ProfileDocumentLoad =
@@ -116,6 +128,24 @@ function readPublicProfile(body: unknown): PublicProfile | null {
 		defaultAvatarColor: readDefaultAvatarColor(body.user.default_avatar_color),
 		avatar: readProfileAvatar(body.user.avatar) ?? null,
 		registeredAt,
-		badges: body.user.badges.map(readBadgeSummary).filter((badge) => badge !== null)
+		badges: body.user.badges.map(readBadgeSummary).filter((badge) => badge !== null),
+		bot: readPublicBot(body.user.bot)
 	};
+}
+
+function readPublicBot(value: unknown): PublicBot | undefined {
+	if (!isRecord(value)) return undefined;
+	const { description, source_url: sourceUrl, owner, state } = value;
+	return {
+		description: typeof description === 'string' ? description : '',
+		sourceUrl: readSourceUrl(sourceUrl),
+		owner: isRecord(owner) && typeof owner.username === 'string' ? owner.username : null,
+		state: BOT_STATES.find((known) => known === state) ?? null
+	};
+}
+
+function readSourceUrl(value: unknown): string | null {
+	const url = typeof value === 'string' ? URL.parse(value) : null;
+	if (url === null || url.username !== '' || url.password !== '') return null;
+	return url.protocol === 'https:' ? url.href : null;
 }

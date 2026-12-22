@@ -7,6 +7,7 @@
 	import { m } from '#lib/paraglide/messages.js';
 	import type { PublicProfile } from './api.ts';
 	import Avatar from './Avatar.svelte';
+	import BotDetails from './BotDetails.svelte';
 
 	interface Props {
 		profile: PublicProfile;
@@ -38,7 +39,13 @@
 	{#if profile.biography}
 		<p class="biography" lang="" dir="auto">{profile.biography}</p>
 	{/if}
+	{#if profile.bot?.description}
+		<p class="biography" lang="" dir="auto">{profile.bot.description}</p>
+	{/if}
 	<div class="facts">
+		{#if profile.bot}
+			<BotDetails bot={profile.bot} />
+		{/if}
 		<p>
 			{m.profile_joined({ date: registrationFormat().format(new Date(profile.registeredAt)) })}
 		</p>

@@ -23,7 +23,7 @@ function createRevision(id: string, parentId: string | null): RevisionInfo {
 	return {
 		id,
 		parentId,
-		author: { id: 'editor', username: 'editor' },
+		author: { id: 'editor', username: 'editor', kind: 'user' },
 		summary: 'Describe the grain size',
 		createdAt: `2026-12-0${id.at(-1)}T09:15:00Z`
 	};

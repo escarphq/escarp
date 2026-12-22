@@ -44,7 +44,7 @@
 						{describeChangeKind(kind)}
 						<span aria-hidden="true">·</span>
 						{#if actor}
-							<ProfileLink username={actor.username} />
+							<ProfileLink username={actor.username} kind={actor.kind} />
 						{:else}
 							{m.changes_unknown_account()}
 						{/if}

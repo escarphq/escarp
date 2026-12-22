@@ -74,7 +74,7 @@ describe('loadArticleList', () => {
 						revision: {
 							id: REVISION_ID,
 							parentId: null,
-							author: revision.author,
+							author: { ...revision.author, kind: 'user' },
 							summary: 'Create the article',
 							createdAt: '2026-12-18T10:00:00Z'
 						}
@@ -92,6 +92,24 @@ describe('loadArticleList', () => {
 		});
 
 		expect(result).toEqual({ ok: false, failure: 'not-found' });
+	});
+
+	it('reads whether the author of the current revision is a bot', async () => {
+		const entry = (kind: unknown) => ({
+			id: ARTICLE_ID,
+			slug: 'granite',
+			title: 'Granite',
+			created_at: '2026-12-18T10:00:00Z',
+			updated_at: '2026-12-18T10:00:00Z',
+			revision: { ...revision, author: { ...revision.author, kind } }
+		});
+		const fetch = respondWith(200, { articles: [entry('bot'), entry('robot')], next_cursor: null });
+
+		const result = await loadArticleList(fetch, { cursor: null, limit: 10 });
+
+		expect(result.ok && result.value.articles.map(({ revision }) => revision.author?.kind)).toEqual(
+			['bot', 'user']
+		);
 	});
 
 	it('keeps entries whose author cannot be resolved', async () => {
@@ -495,7 +513,7 @@ describe('language and address changes', () => {
 		previousSlug: 'granite',
 		slug: 'granit',
 		reason: 'Use the local name',
-		changedBy: revision.author,
+		changedBy: { ...revision.author, kind: 'user' },
 		createdAt: '2026-12-18T10:00:00Z'
 	};
 
@@ -569,9 +587,47 @@ describe('language and address changes', () => {
 				kind: 'text_kind',
 				previousTextKind: 'article',
 				textKind: 'essay',
-				changedBy: revision.author,
+				changedBy: { ...revision.author, kind: 'user' },
 				createdAt: change.created_at
 			}
+		]);
+	});
+
+	it('reads whether the actor of a change is a bot', async () => {
+		const bot = { ...revision.author, kind: 'bot' };
+		const version = { article_id: SOURCE_ID, language: 'en', slug: 'granite', title: 'Granite' };
+		const changes = [
+			{ ...change, id: '1', changed_by: bot },
+			{ ...change, id: '2', changed_by: { ...bot, kind: 'robot' } },
+			{
+				id: '3',
+				kind: 'linked',
+				changed_by: bot,
+				created_at: change.created_at,
+				article: version,
+				linked_article: version
+			},
+			{
+				id: '4',
+				kind: 'text_kind',
+				previous_text_kind: 'article',
+				text_kind: 'essay',
+				changed_by: bot,
+				created_at: change.created_at
+			}
+		];
+
+		const load = await loadAddressChangePage(
+			respondWith(200, { changes, next_cursor: null }),
+			'granite',
+			null
+		);
+
+		expect(load.ok && load.value.changes.map((entry) => entry.changedBy?.kind)).toEqual([
+			'bot',
+			'user',
+			'bot',
+			'bot'
 		]);
 	});
 
@@ -603,7 +659,7 @@ describe('language and address changes', () => {
 				kind,
 				article: read(other),
 				linkedArticle: index === 2 ? null : read(version),
-				changedBy: revision.author,
+				changedBy: { ...revision.author, kind: 'user' },
 				createdAt: change.created_at
 			}))
 		);

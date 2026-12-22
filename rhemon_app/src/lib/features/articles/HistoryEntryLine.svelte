@@ -19,7 +19,7 @@
 	{#if author}
 		<span class="author">
 			<InlineMessage message={(name: string) => m.revision_author({ author: name })}>
-				<ProfileLink username={author.username} />
+				<ProfileLink username={author.username} kind={author.kind} />
 			</InlineMessage>
 		</span>
 	{/if}

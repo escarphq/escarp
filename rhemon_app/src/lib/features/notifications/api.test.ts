@@ -6,13 +6,21 @@ import { CHANGE_NOTIFICATION, COMMENT_ID, REPLY_NOTIFICATION } from '#lib/testin
 import { readNotification, readUnreadCount } from './api.ts';
 
 describe('readNotification', () => {
+	it('reads whether the actor is a bot and treats other values as a user', () => {
+		const kindOf = (kind: unknown) =>
+			readNotification({ ...CHANGE_NOTIFICATION, actor: { ...CHANGE_NOTIFICATION.actor, kind } })
+				?.actor?.kind;
+
+		expect([kindOf('bot'), kindOf('robot'), kindOf(undefined)]).toEqual(['bot', 'user', 'user']);
+	});
+
 	it('reads a new version of an article', () => {
 		expect(readNotification(CHANGE_NOTIFICATION)).toMatchObject({
 			id: 'n-change',
 			kind: 'article_changed',
 			read: false,
 			article: { slug: 'granite', title: 'Granite' },
-			actor: { username: 'grace' },
+			actor: { username: 'grace', kind: 'user' },
 			revision: { id: REVISION_ID, summary: 'Add the melting point', summaryRedacted: false },
 			comment: null
 		});

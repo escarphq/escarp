@@ -8,7 +8,7 @@ import { describeDocumentStatus } from './document-status.ts';
 const REVISION: RevisionInfo = {
 	id: '01a28861-2eb4-7eae-969b-b9d355036e99',
 	parentId: null,
-	author: { id: '01a28861-2eb4-7eae-969b-b9d355036e9a', username: 'ada' },
+	author: { id: '01a28861-2eb4-7eae-969b-b9d355036e9a', username: 'ada', kind: 'user' },
 	summary: '',
 	createdAt: '2026-12-18T10:30:00Z'
 };

@@ -7,22 +7,28 @@ export const CHANGES_PAGE_SIZE = 50;
 
 const MAX_CURSOR_LENGTH = 512;
 const CONTROL_CHARACTERS = /\p{Cc}/u;
+const EXCLUDE_BOTS = 'exclude';
+const QUERY_NAMES = ['kind', 'language', 'bots', 'cursor'] as const;
+
+export type BotFilter = typeof EXCLUDE_BOTS;
 
 export interface ChangeFilter {
 	kind: ChangeKind | null;
 	language: string | null;
+	bots: BotFilter | null;
 }
 
 export interface ChangeQuery extends ChangeFilter {
 	cursor: string | null;
 }
 
-export const NO_FILTER: ChangeFilter = { kind: null, language: null };
+export const NO_FILTER: ChangeFilter = { kind: null, language: null, bots: null };
 
 export function readChangeQuery(params: URLSearchParams): ChangeQuery {
 	return {
 		kind: readChangeKind(params.get('kind')) ?? null,
 		language: readLanguage(params.get('language')),
+		bots: params.get('bots') === EXCLUDE_BOTS ? EXCLUDE_BOTS : null,
 		cursor: readCursor(params.get('cursor'))
 	};
 }
@@ -31,13 +37,14 @@ export function isCanonicalChangeQuery(params: URLSearchParams, query: ChangeQue
 	return (
 		params.get('kind') === query.kind &&
 		params.get('language') === query.language &&
+		params.get('bots') === query.bots &&
 		params.get('cursor') === query.cursor &&
-		['kind', 'language', 'cursor'].every((name) => params.getAll(name).length <= 1)
+		QUERY_NAMES.every((name) => params.getAll(name).length <= 1)
 	);
 }
 
-export function hasFilter({ kind, language }: ChangeFilter): boolean {
-	return kind !== null || language !== null;
+export function hasFilter({ kind, language, bots }: ChangeFilter): boolean {
+	return kind !== null || language !== null || bots !== null;
 }
 
 export function buildChangeSearch(query: ChangeQuery): string {
@@ -55,10 +62,11 @@ export function appendSearch(path: string, query: ChangeQuery): string {
 	return search === '' ? path : `${path}?${search}`;
 }
 
-function createSearchParams({ kind, language, cursor }: ChangeQuery): URLSearchParams {
+function createSearchParams({ kind, language, bots, cursor }: ChangeQuery): URLSearchParams {
 	const params = new URLSearchParams();
 	if (language !== null) params.set('language', language);
 	if (kind !== null) params.set('kind', kind);
+	if (bots !== null) params.set('bots', bots);
 	if (cursor !== null) params.set('cursor', cursor);
 	return params;
 }

@@ -30,7 +30,7 @@ const ENTRY: ArticleListEntry = {
 	revision: {
 		id: '01a28e00-0000-7000-8000-000000000002',
 		parentId: null,
-		author: { id: '01a28e00-0000-7000-8000-000000000003', username: 'ada' },
+		author: { id: '01a28e00-0000-7000-8000-000000000003', username: 'ada', kind: 'user' },
 		summary: '',
 		createdAt: '2026-12-18T10:00:00Z'
 	}

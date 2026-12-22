@@ -63,7 +63,10 @@
 					</time>
 					{#snippet second()}
 						{#if article.revision.author}
-							<ProfileLink username={article.revision.author.username} />
+							<ProfileLink
+								username={article.revision.author.username}
+								kind={article.revision.author.kind}
+							/>
 						{/if}
 					{/snippet}
 				</InlineMessage>

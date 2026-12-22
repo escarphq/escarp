@@ -10,14 +10,19 @@
 	interface Props {
 		filter: ChangeFilter;
 		action: string;
+		showsBotFilter?: boolean;
 	}
 
-	let { filter, action }: Props = $props();
+	let { filter, action, showsBotFilter = true }: Props = $props();
 
 	const languageOptions = $derived(listLanguageFilterOptions());
 	const kindOptions = $derived([
 		{ value: '', label: m.changes_filter_all_kinds() },
 		...listChangeKindOptions()
+	]);
+	const botOptions = $derived([
+		{ value: '', label: m.changes_filter_bots_show() },
+		{ value: 'exclude', label: m.changes_filter_bots_hide() }
 	]);
 </script>
 
@@ -34,6 +39,14 @@
 		options={kindOptions}
 		value={filter.kind ?? ''}
 	/>
+	{#if showsBotFilter}
+		<SelectField
+			name="bots"
+			label={m.changes_filter_bots()}
+			options={botOptions}
+			value={filter.bots ?? ''}
+		/>
+	{/if}
 	<div class="actions">
 		<Button type="submit" variant="quiet" class="apply">{m.changes_filter_apply()}</Button>
 		{#if hasFilter(filter)}

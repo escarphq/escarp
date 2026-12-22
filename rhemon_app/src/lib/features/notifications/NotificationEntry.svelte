@@ -35,7 +35,7 @@
 <div class="entry">
 	<p id={sentenceId} class={['sentence', { unread: !notification.read }]}>
 		<InlineMessage message={describeNotification(notification)}>
-			{#if actor}<ProfileLink username={actor.username} />{/if}
+			{#if actor}<ProfileLink username={actor.username} kind={actor.kind} />{/if}
 			{#snippet second()}<ArticleVersionLink version={toArticleVersion(article)} />{/snippet}
 		</InlineMessage>
 	</p>
