@@ -11,6 +11,6 @@ pub(super) use handlers::routes;
 pub use kinds::{ChangeKind, ChangeKindError, ChangeKindFilter};
 pub(super) use repository::revision_kind;
 pub use service::{
-    Change, ChangeDetails, ChangeFilter, ChangeId, ChangePage, ChangedRevision, RevisionReference,
-    list_changes, list_contributions,
+    BotFilter, Change, ChangeDetails, ChangeFilter, ChangeId, ChangePage, ChangedRevision,
+    RevisionReference, list_changes, list_contributions,
 };

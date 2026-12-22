@@ -1015,3 +1015,130 @@ async fn retired_bots_keep_their_contributions(pool: PgPool) {
         json!(article.id)
     );
 }
+
+#[sqlx::test(migrations = "../migrations")]
+async fn revisions_and_changes_tell_bots_from_users(pool: PgPool) {
+    let app = bot_app(pool, without_cooldown());
+    let jane = app.sign_in("jane").await;
+    let article = publish_article(&app, &jane).await;
+    let (_, token) = writing_bot(&app, &jane, "typobot").await;
+    let published = edit_as_bot(&app, &token, &article)
+        .await
+        .expect(StatusCode::CREATED);
+    let revision = parse_id(&published.body["revision"]["id"]);
+    assert_eq!(published.body["revision"]["author"]["kind"], "bot");
+
+    let shown = app
+        .read(
+            &format!("/api/v1/articles/{}/revisions/{revision}", article.id),
+            None,
+        )
+        .await
+        .expect(StatusCode::OK);
+    assert_eq!(shown.body["revision"]["author"]["kind"], "bot");
+    let revisions = app
+        .read(&format!("/api/v1/articles/{}/revisions", article.id), None)
+        .await
+        .expect(StatusCode::OK);
+    let kinds: Vec<(&str, &str)> = revisions.body["revisions"]
+        .as_array()
+        .unwrap()
+        .iter()
+        .map(|revision| {
+            (
+                revision["author"]["username"].as_str().unwrap(),
+                revision["author"]["kind"].as_str().unwrap(),
+            )
+        })
+        .collect();
+    assert_eq!(kinds, vec![("typobot", "bot"), ("jane", "user")]);
+
+    let changes = app
+        .read("/api/v1/changes", None)
+        .await
+        .expect(StatusCode::OK);
+    let actors: Vec<(&str, &str)> = changes.body["changes"]
+        .as_array()
+        .unwrap()
+        .iter()
+        .map(|change| {
+            (
+                change["actor"]["username"].as_str().unwrap(),
+                change["actor"]["kind"].as_str().unwrap(),
+            )
+        })
+        .collect();
+    assert_eq!(actors, vec![("typobot", "bot"), ("jane", "user")]);
+
+    let contributions = app
+        .read("/api/v1/users/typobot/contributions", None)
+        .await
+        .expect(StatusCode::OK);
+    assert_eq!(contributions.body["changes"][0]["actor"]["kind"], "bot");
+}
+
+#[sqlx::test(migrations = "../migrations")]
+async fn the_change_feed_can_exclude_bots(pool: PgPool) {
+    let app = bot_app(pool, without_cooldown());
+    let jane = app.sign_in("jane").await;
+    let article = publish_article(&app, &jane).await;
+    let (_, token) = writing_bot(&app, &jane, "typobot").await;
+    let first = edit_as_bot(&app, &token, &article)
+        .await
+        .expect(StatusCode::CREATED);
+    let head = Article {
+        id: article.id,
+        head: parse_id(&first.body["revision"]["id"]),
+    };
+    let second = edit_as_bot(&app, &token, &head)
+        .await
+        .expect(StatusCode::CREATED);
+    let head = Article {
+        id: article.id,
+        head: parse_id(&second.body["revision"]["id"]),
+    };
+    let human = app
+        .write(
+            Method::POST,
+            &format!("/api/v1/articles/{}/revisions", head.id),
+            &jane,
+            revision_body(head.head, "Human edit"),
+        )
+        .await
+        .expect(StatusCode::CREATED);
+    let human = parse_id(&human.body["revision"]["id"]);
+
+    let everything = app
+        .read("/api/v1/changes?bots=include", None)
+        .await
+        .expect(StatusCode::OK);
+    assert_eq!(everything.body["changes"].as_array().unwrap().len(), 4);
+
+    let first_page = app
+        .read("/api/v1/changes?bots=exclude&limit=1", None)
+        .await
+        .expect(StatusCode::OK);
+    let changes = first_page.body["changes"].as_array().unwrap();
+    assert_eq!(changes.len(), 1);
+    assert_eq!(changes[0]["revision"]["id"], json!(human));
+    assert_eq!(changes[0]["actor"]["kind"], "user");
+    let cursor = first_page.body["next_cursor"].as_str().unwrap();
+
+    let second_page = app
+        .read(
+            &format!("/api/v1/changes?bots=exclude&limit=1&cursor={cursor}"),
+            None,
+        )
+        .await
+        .expect(StatusCode::OK);
+    let changes = second_page.body["changes"].as_array().unwrap();
+    assert_eq!(changes.len(), 1);
+    assert_eq!(changes[0]["revision"]["parent_id"], Value::Null);
+    assert_eq!(second_page.body["next_cursor"], Value::Null);
+
+    for query in ["bots=", "bots=only"] {
+        app.read(&format!("/api/v1/changes?{query}"), None)
+            .await
+            .expect_error(StatusCode::BAD_REQUEST, "invalid_query");
+    }
+}

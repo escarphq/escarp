@@ -12,6 +12,8 @@ const MAX_SOURCE_URL_LENGTH: usize = 2000;
 const MAX_TOKEN_NAME_CHARACTERS: usize = 60;
 const MAX_REQUEST_REASON_CHARACTERS: usize = 1000;
 const MAX_REQUEST_REASON_LINES: usize = 20;
+const MAX_MODERATION_TEXT_CHARACTERS: usize = 500;
+const MAX_MODERATION_TEXT_LINES: usize = 10;
 const TOKEN_LIFETIMES_IN_DAYS: [i32; 4] = [30, 90, 180, 365];
 pub(super) const DEFAULT_TOKEN_LIFETIME_IN_DAYS: i32 = 90;
 
@@ -35,6 +37,10 @@ pub(crate) enum BotInputError {
     Capability,
     #[error("reason must be plain text of 1 to 1000 characters")]
     Reason,
+    #[error("note must be plain text of 1 to 500 characters and at most 10 lines")]
+    Note,
+    #[error("reason must be plain text of 1 to 500 characters and at most 10 lines")]
+    DisableReason,
 }
 
 pub(crate) struct BotDetails {
@@ -163,6 +169,24 @@ pub(crate) fn parse_request_reason(input: &str) -> Result<String, BotInputError>
         MAX_REQUEST_REASON_LINES,
     )
     .ok_or(BotInputError::Reason)
+}
+
+pub(crate) fn parse_decision_note(input: &str) -> Result<String, BotInputError> {
+    parse_text(
+        input,
+        MAX_MODERATION_TEXT_CHARACTERS,
+        MAX_MODERATION_TEXT_LINES,
+    )
+    .ok_or(BotInputError::Note)
+}
+
+pub(crate) fn parse_disable_reason(input: &str) -> Result<String, BotInputError> {
+    parse_text(
+        input,
+        MAX_MODERATION_TEXT_CHARACTERS,
+        MAX_MODERATION_TEXT_LINES,
+    )
+    .ok_or(BotInputError::DisableReason)
 }
 
 fn parse_source_url(input: &str) -> Result<String, BotInputError> {

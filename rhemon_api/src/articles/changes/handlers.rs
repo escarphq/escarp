@@ -14,15 +14,14 @@ use serde::{Deserialize, Serialize};
 use uuid::Uuid;
 
 use super::{
-    Change, ChangeDetails, ChangeFilter, ChangeId, ChangeKind, ChangeKindFilter, ChangePage,
-    ChangedRevision, list_changes, list_contributions,
+    BotFilter, Change, ChangeDetails, ChangeFilter, ChangeId, ChangeKind, ChangeKindFilter,
+    ChangePage, ChangedRevision, list_changes, list_contributions,
 };
 use crate::{
-    accounts::Username,
+    accounts::{IdentityId, IdentityKind, Username},
     articles::{
         ArticleReference, PageSize,
         handlers::{parse_page_query, parse_page_size},
-        responses::AuthorResponse,
     },
     caching::respond_with_public_json,
     content_language::parse_language_filter,
@@ -43,6 +42,7 @@ pub(in crate::articles) fn routes() -> Router<AppState> {
 struct ChangeListQuery {
     kind: Option<String>,
     language: Option<String>,
+    bots: Option<String>,
     cursor: Option<String>,
     limit: Option<String>,
 }
@@ -64,6 +64,13 @@ fn parse_change_list_query(
         .transpose()
         .map_err(|error| ApiError::invalid_request("invalid_query", error))?
         .unwrap_or_default();
+    let bots = query
+        .bots
+        .as_deref()
+        .map(BotFilter::parse)
+        .transpose()
+        .map_err(|error| ApiError::invalid_request("invalid_query", error))?
+        .unwrap_or_default();
     let language = parse_language_filter(query.language.as_deref())?;
     let before = query
         .cursor
@@ -77,10 +84,21 @@ fn parse_change_list_query(
         })?;
     let page_size = parse_page_size(query.limit.as_deref())?;
     Ok(ChangeListRequest {
-        filter: ChangeFilter { kinds, language },
+        filter: ChangeFilter {
+            kinds,
+            language,
+            bots,
+        },
         before,
         page_size,
     })
+}
+
+#[derive(Serialize)]
+struct ChangeActorResponse<'a> {
+    id: IdentityId,
+    username: &'a str,
+    kind: IdentityKind,
 }
 
 #[derive(Serialize)]
@@ -89,7 +107,7 @@ struct ChangeResponse<'a> {
     kind: ChangeKind,
     created_at: &'a str,
     article: &'a ArticleReference,
-    actor: Option<AuthorResponse<'a>>,
+    actor: Option<ChangeActorResponse<'a>>,
     revision: Option<&'a ChangedRevision>,
     details: Option<&'a ChangeDetails>,
 }
@@ -104,7 +122,8 @@ impl<'a> From<&'a Change> for ChangeResponse<'a> {
             actor: change
                 .actor_id
                 .zip(change.actor_username.as_deref())
-                .map(|(id, username)| AuthorResponse { id, username }),
+                .zip(change.actor_kind)
+                .map(|((id, username), kind)| ChangeActorResponse { id, username, kind }),
             revision: change.revision.as_ref(),
             details: change.details.as_ref(),
         }

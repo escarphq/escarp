@@ -345,7 +345,7 @@ async fn creates_articles_authored_by_the_session_user(pool: PgPool) {
     assert_eq!(response.body["revision"]["summary"], "Create article");
     assert_eq!(
         response.body["revision"]["author"],
-        json!({ "id": jane.user_id.as_uuid(), "username": "jane" })
+        json!({ "id": jane.user_id.as_uuid(), "username": "jane", "kind": "user" })
     );
     assert_eq!(response.body["document"]["root"], ROOT);
     assert_eq!(response.body["document"]["sources"], json!({}));

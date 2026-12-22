@@ -4,8 +4,9 @@ use sqlx::{PgConnection, PgExecutor};
 use uuid::Uuid;
 
 use super::models::{
-    BotCapability, BotCapabilityRequestRow, BotGrantRow, BotRow, BotTokenRow, LockedBot,
-    PrincipalRow, PublicationStanding, TokenRevocationReason,
+    BotCapability, BotCapabilityRequestRow, BotGrantRow, BotListFilter, BotRequestDecisionRow,
+    BotRow, BotState, BotTokenRow, LockedBot, PrincipalRow, PublicationStanding,
+    TokenRevocationReason,
 };
 use crate::{
     accounts::{IdentityId, sessions::SessionId},
@@ -251,6 +252,190 @@ pub(super) async fn list_owner_bots(
     .bind(owner)
     .fetch_all(executor)
     .await
+}
+
+pub(super) async fn list_bots(
+    executor: impl PgExecutor<'_>,
+    filter: &BotListFilter,
+    before: Option<Uuid>,
+    limit: i64,
+) -> Result<Vec<BotRow>, sqlx::Error> {
+    sqlx::query_as(concat!(
+        "SELECT ",
+        bot_columns!(),
+        " WHERE ($1::uuid IS NULL OR bots.id < $1)
+           AND ($2::text IS NULL OR $2 = CASE
+                   WHEN bots.retired_at IS NOT NULL THEN 'retired'
+                   WHEN bots.disabled_at IS NOT NULL THEN 'disabled'
+                   WHEN bots.paused_at IS NOT NULL THEN 'paused'
+                   ELSE 'active'
+               END)
+           AND ($3::uuid IS NULL OR bots.owner_id = $3)
+           AND (NOT $4 OR EXISTS (
+                   SELECT 1 FROM bot_capability_requests
+                   WHERE bot_capability_requests.bot_id = bots.id
+                     AND bot_capability_requests.decided_at IS NULL))
+         ORDER BY bots.id DESC
+         LIMIT $5"
+    ))
+    .bind(before)
+    .bind(filter.state.map(BotState::key))
+    .bind(filter.owner)
+    .bind(filter.open_requests)
+    .bind(limit)
+    .fetch_all(executor)
+    .await
+}
+
+pub(super) async fn list_last_decisions(
+    executor: impl PgExecutor<'_>,
+    bots: &[Uuid],
+) -> Result<Vec<(Uuid, BotRequestDecisionRow)>, sqlx::Error> {
+    let rows: Vec<DecisionWithBot> = sqlx::query_as(concat!(
+        "SELECT DISTINCT ON (requests.bot_id, requests.capability)
+                requests.bot_id, requests.id, requests.capability, requests.reason, ",
+        utc_timestamp!("requests.requested_at"),
+        " AS requested_at, requests.decision, ",
+        utc_timestamp!("requests.decided_at"),
+        " AS decided_at, requests.decided_by, deciders.username AS decided_by_username,
+         requests.decision_note AS note
+         FROM bot_capability_requests AS requests
+         LEFT JOIN identities AS deciders ON deciders.id = requests.decided_by
+         WHERE requests.bot_id = ANY($1) AND requests.decided_at IS NOT NULL
+         ORDER BY requests.bot_id, requests.capability, requests.decided_at DESC, requests.id DESC"
+    ))
+    .bind(bots)
+    .fetch_all(executor)
+    .await?;
+    Ok(rows.into_iter().map(DecisionWithBot::split).collect())
+}
+
+#[derive(sqlx::FromRow)]
+struct DecisionWithBot {
+    bot_id: Uuid,
+    #[sqlx(flatten)]
+    decision: BotRequestDecisionRow,
+}
+
+impl DecisionWithBot {
+    fn split(self) -> (Uuid, BotRequestDecisionRow) {
+        (self.bot_id, self.decision)
+    }
+}
+
+pub(super) async fn insert_grant(
+    connection: &mut PgConnection,
+    bot: IdentityId,
+    capability: BotCapability,
+    actor: IdentityId,
+    note: Option<&str>,
+) -> Result<bool, sqlx::Error> {
+    let inserted = sqlx::query(
+        "INSERT INTO bot_capability_grants (id, bot_id, capability, granted_by, note)
+         VALUES ($1, $2, $3, $4, $5)
+         ON CONFLICT (bot_id, capability) WHERE ended_at IS NULL DO NOTHING",
+    )
+    .bind(Uuid::now_v7())
+    .bind(bot)
+    .bind(capability.key())
+    .bind(actor)
+    .bind(note)
+    .execute(connection)
+    .await?;
+    Ok(inserted.rows_affected() > 0)
+}
+
+pub(super) async fn end_grant(
+    connection: &mut PgConnection,
+    bot: IdentityId,
+    capability: BotCapability,
+    actor: IdentityId,
+) -> Result<bool, sqlx::Error> {
+    let ended = sqlx::query(
+        "UPDATE bot_capability_grants SET ended_at = now(), ended_by = $3
+         WHERE bot_id = $1 AND capability = $2 AND ended_at IS NULL",
+    )
+    .bind(bot)
+    .bind(capability.key())
+    .bind(actor)
+    .execute(connection)
+    .await?;
+    Ok(ended.rows_affected() > 0)
+}
+
+pub(super) async fn grant_open_request(
+    connection: &mut PgConnection,
+    bot: IdentityId,
+    capability: BotCapability,
+    actor: IdentityId,
+    note: Option<&str>,
+) -> Result<Option<Uuid>, sqlx::Error> {
+    sqlx::query_scalar(
+        "UPDATE bot_capability_requests
+         SET decided_at = now(), decided_by = $3, decision = 'granted', decision_note = $4
+         WHERE bot_id = $1 AND capability = $2 AND decided_at IS NULL
+         RETURNING id",
+    )
+    .bind(bot)
+    .bind(capability.key())
+    .bind(actor)
+    .bind(note)
+    .fetch_optional(connection)
+    .await
+}
+
+pub(super) async fn decline_open_request(
+    connection: &mut PgConnection,
+    bot: IdentityId,
+    request: Uuid,
+    actor: IdentityId,
+    note: &str,
+) -> Result<Option<String>, sqlx::Error> {
+    sqlx::query_scalar(
+        "UPDATE bot_capability_requests
+         SET decided_at = now(), decided_by = $3, decision = 'declined', decision_note = $4
+         WHERE id = $2 AND bot_id = $1 AND decided_at IS NULL
+         RETURNING capability",
+    )
+    .bind(bot)
+    .bind(request)
+    .bind(actor)
+    .bind(note)
+    .fetch_optional(connection)
+    .await
+}
+
+pub(super) async fn request_exists(
+    connection: &mut PgConnection,
+    bot: IdentityId,
+    request: Uuid,
+) -> Result<bool, sqlx::Error> {
+    sqlx::query_scalar(
+        "SELECT EXISTS (SELECT 1 FROM bot_capability_requests WHERE id = $2 AND bot_id = $1)",
+    )
+    .bind(bot)
+    .bind(request)
+    .fetch_one(connection)
+    .await
+}
+
+pub(super) async fn set_disabled(
+    connection: &mut PgConnection,
+    bot: IdentityId,
+    disablement: Option<(IdentityId, &str)>,
+) -> Result<(), sqlx::Error> {
+    sqlx::query(
+        "UPDATE bots
+         SET disabled_at = CASE WHEN $2::uuid IS NULL THEN NULL ELSE now() END,
+             disabled_by = $2, disabled_reason = $3, version = version + 1
+         WHERE id = $1",
+    )
+    .bind(bot)
+    .bind(disablement.map(|(actor, _)| actor))
+    .bind(disablement.map(|(_, reason)| reason))
+    .execute(connection)
+    .await?;
+    Ok(())
 }
 
 pub(super) async fn list_current_grants(

@@ -4,6 +4,7 @@ mod authentication;
 mod export;
 mod handlers;
 mod models;
+mod moderation;
 mod principal;
 mod repository;
 mod routes;
@@ -15,7 +16,9 @@ mod validation;
 use std::time::Duration;
 
 pub(crate) use authentication::{Contributor, authenticate_bots};
-pub(crate) use export::{list_exported_bot_tokens, list_exported_bots};
+pub(crate) use export::{
+    list_exported_bot_capability_requests, list_exported_bot_tokens, list_exported_bots,
+};
 pub(super) use handlers::routes;
 pub use models::{BotCapability, BotState, PublicBot};
 pub use principal::{BotPrincipal, BotPublicationError};

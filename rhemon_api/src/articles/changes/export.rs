@@ -4,7 +4,8 @@ use serde::Serialize;
 use sqlx::PgPool;
 
 use super::{
-    Change, ChangeDetails, ChangeFilter, ChangeId, ChangeKind, ChangeKindFilter, repository,
+    BotFilter, Change, ChangeDetails, ChangeFilter, ChangeId, ChangeKind, ChangeKindFilter,
+    repository,
 };
 use crate::{
     accounts::IdentityId,
@@ -41,6 +42,7 @@ pub(crate) async fn list_exported_article_changes(
     let filter = ChangeFilter {
         kinds: ChangeKindFilter::without_revisions(),
         language: None,
+        bots: BotFilter::Include,
     };
     let mut connection = pool.acquire().await?;
     let changes = repository::list_changes(

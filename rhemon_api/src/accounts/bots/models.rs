@@ -49,6 +49,21 @@ pub enum BotState {
 }
 
 impl BotState {
+    pub(super) const ALL: [Self; 4] = [Self::Active, Self::Paused, Self::Disabled, Self::Retired];
+
+    pub(super) fn key(self) -> &'static str {
+        match self {
+            Self::Active => "active",
+            Self::Paused => "paused",
+            Self::Disabled => "disabled",
+            Self::Retired => "retired",
+        }
+    }
+
+    pub(super) fn parse(key: &str) -> Option<Self> {
+        Self::ALL.into_iter().find(|state| state.key() == key)
+    }
+
     pub(super) fn of(row: &BotRow) -> Self {
         if row.retired_at.is_some() {
             Self::Retired
@@ -81,6 +96,12 @@ pub(super) struct BotRow {
     pub(super) version: i64,
     pub(super) active_tokens: i64,
     pub(super) last_used_at: Option<String>,
+}
+
+pub(crate) struct BotListFilter {
+    pub(crate) state: Option<BotState>,
+    pub(crate) open_requests: bool,
+    pub(crate) owner: Option<Uuid>,
 }
 
 #[derive(sqlx::FromRow)]
@@ -174,6 +195,65 @@ impl BotCapabilityRequest {
     }
 }
 
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize)]
+#[serde(rename_all = "snake_case")]
+pub enum BotRequestOutcome {
+    Granted,
+    Declined,
+    Withdrawn,
+}
+
+impl BotRequestOutcome {
+    fn parse(key: &str) -> Option<Self> {
+        match key {
+            "granted" => Some(Self::Granted),
+            "declined" => Some(Self::Declined),
+            "withdrawn" => Some(Self::Withdrawn),
+            _ => None,
+        }
+    }
+}
+
+#[derive(sqlx::FromRow)]
+pub(super) struct BotRequestDecisionRow {
+    pub(super) id: Uuid,
+    pub(super) capability: String,
+    pub(super) reason: String,
+    pub(super) requested_at: String,
+    pub(super) decision: String,
+    pub(super) decided_at: String,
+    pub(super) decided_by: Option<Uuid>,
+    pub(super) decided_by_username: Option<String>,
+    pub(super) note: Option<String>,
+}
+
+#[derive(Debug, Serialize)]
+pub struct BotRequestDecision {
+    pub id: Uuid,
+    pub capability: BotCapability,
+    pub reason: String,
+    pub requested_at: String,
+    pub decision: BotRequestOutcome,
+    pub decided_at: String,
+    pub decided_by: Option<ActorReference>,
+    pub note: Option<String>,
+}
+
+impl BotRequestDecision {
+    pub(super) fn from_row(row: BotRequestDecisionRow) -> Option<Self> {
+        Some(Self {
+            id: row.id,
+            capability: BotCapability::parse(&row.capability)?,
+            reason: row.reason,
+            requested_at: row.requested_at,
+            decision: BotRequestOutcome::parse(&row.decision)?,
+            decided_at: row.decided_at,
+            decided_by: ActorReference::from_columns(row.decided_by, row.decided_by_username),
+            note: row.note,
+        })
+    }
+}
+
 #[derive(Debug, Serialize)]
 pub struct Bot {
     pub id: IdentityId,
@@ -187,6 +267,7 @@ pub struct Bot {
     pub retired_at: Option<String>,
     pub capabilities: Vec<BotGrant>,
     pub open_requests: Vec<BotCapabilityRequest>,
+    pub last_decisions: Vec<BotRequestDecision>,
     pub active_tokens: i64,
     pub last_used_at: Option<String>,
     pub rules_version: String,
@@ -201,6 +282,9 @@ impl Bot {
         }
         for grant in &mut self.capabilities {
             grant.granted_by = None;
+        }
+        for decision in &mut self.last_decisions {
+            decision.decided_by = None;
         }
         self
     }

@@ -11,7 +11,7 @@ use super::{
     previews::{ArticlePreview, PreviewCrop, PreviewImage},
 };
 use crate::{
-    accounts::IdentityId,
+    accounts::{IdentityId, IdentityKind},
     content_language::ContentLanguage,
     licences::LicenceReference,
     media::{Attribution, MediaId, VariantView, variant_views},
@@ -24,10 +24,17 @@ pub(super) struct AuthorResponse<'a> {
 }
 
 #[derive(Serialize)]
+pub(super) struct RevisionAuthorResponse<'a> {
+    id: IdentityId,
+    username: &'a str,
+    kind: IdentityKind,
+}
+
+#[derive(Serialize)]
 pub(super) struct RevisionResponse<'a> {
     id: RevisionId,
     parent_id: Option<RevisionId>,
-    author: AuthorResponse<'a>,
+    author: RevisionAuthorResponse<'a>,
     summary: &'a str,
     created_at: &'a str,
     restored_from: Option<RestoredFromResponse<'a>>,
@@ -57,9 +64,10 @@ impl<'a> From<&'a RevisionMetadata> for RevisionResponse<'a> {
         Self {
             id: revision.id,
             parent_id: revision.parent_id,
-            author: AuthorResponse {
+            author: RevisionAuthorResponse {
                 id: revision.author.id,
                 username: &revision.author.username,
+                kind: revision.author.kind,
             },
             summary: &revision.summary,
             created_at: &revision.created_at,

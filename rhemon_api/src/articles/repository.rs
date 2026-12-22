@@ -13,7 +13,7 @@ use super::{
     RevisionMetadata, RevisionSummary, TextKind,
 };
 use crate::{
-    accounts::IdentityId,
+    accounts::{IdentityId, IdentityKind},
     content_language::{ContentLanguage, ContentLanguageFilter},
     licences::{CURRENT_LICENCE_KEY, CURRENT_TERMS_VERSION, LicenceReference},
     media::MediaId,
@@ -55,6 +55,8 @@ pub(super) struct RevisionRow {
     parent_revision_id: Option<RevisionId>,
     author_identity_id: IdentityId,
     author_username: String,
+    #[sqlx(try_from = "String")]
+    author_kind: IdentityKind,
     summary: String,
     created_at: String,
     restored_from_revision_id: Option<RevisionId>,
@@ -74,6 +76,7 @@ impl From<RevisionRow> for RevisionMetadata {
             author: RevisionAuthor {
                 id: row.author_identity_id,
                 username: row.author_username,
+                kind: row.author_kind,
             },
             summary: row.summary,
             created_at: row.created_at,
@@ -507,6 +510,7 @@ macro_rules! article_list_query {
                     article_revisions.parent_revision_id,
                     article_revisions.author_identity_id,
                     identities.username AS author_username,
+                    identities.kind AS author_kind,
                     article_revisions.summary,
                     to_char(article_revisions.created_at AT TIME ZONE 'UTC',
                             'YYYY-MM-DD\"T\"HH24:MI:SS\"Z\"') AS created_at,
@@ -647,6 +651,7 @@ pub(super) async fn find_article_revision(
                 article_revisions.parent_revision_id,
                 article_revisions.author_identity_id,
                 identities.username AS author_username,
+                identities.kind AS author_kind,
                 article_revisions.summary,
                 to_char(article_revisions.created_at AT TIME ZONE 'UTC',
                         'YYYY-MM-DD\"T\"HH24:MI:SS\"Z\"') AS created_at,
@@ -717,6 +722,7 @@ pub(super) async fn list_revisions(
                 article_revisions.parent_revision_id,
                 article_revisions.author_identity_id,
                 identities.username AS author_username,
+                identities.kind AS author_kind,
                 article_revisions.summary,
                 to_char(article_revisions.created_at AT TIME ZONE 'UTC',
                         'YYYY-MM-DD\"T\"HH24:MI:SS\"Z\"') AS created_at,

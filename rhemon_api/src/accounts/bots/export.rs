@@ -71,6 +71,46 @@ pub(crate) async fn list_exported_bots(
     Ok(ExportPage::from_rows(bots, |bot: &ExportedBot| bot.id))
 }
 
+#[derive(Serialize, sqlx::FromRow)]
+pub(crate) struct ExportedBotCapabilityRequest {
+    id: Uuid,
+    bot_id: Uuid,
+    capability: String,
+    reason: String,
+    requested_at: String,
+    decision: Option<String>,
+    decided_at: Option<String>,
+    decision_note: Option<String>,
+}
+
+pub(crate) async fn list_exported_bot_capability_requests(
+    pool: &PgPool,
+    owner: IdentityId,
+    before: Option<Uuid>,
+) -> Result<ExportPage<ExportedBotCapabilityRequest, Uuid>, sqlx::Error> {
+    let requests = sqlx::query_as(concat!(
+        "SELECT requests.id, requests.bot_id, requests.capability, requests.reason, ",
+        utc_timestamp!("requests.requested_at"),
+        " AS requested_at, requests.decision, ",
+        utc_timestamp!("requests.decided_at"),
+        " AS decided_at, requests.decision_note
+         FROM bot_capability_requests AS requests
+         JOIN bots ON bots.id = requests.bot_id
+         WHERE bots.owner_id = $1 AND requests.id < $2
+         ORDER BY requests.id DESC
+         LIMIT $3"
+    ))
+    .bind(owner)
+    .bind(before.unwrap_or(Uuid::max()))
+    .bind(EXPORT_PAGE_SIZE)
+    .fetch_all(pool)
+    .await?;
+    Ok(ExportPage::from_rows(
+        requests,
+        |request: &ExportedBotCapabilityRequest| request.id,
+    ))
+}
+
 pub(crate) async fn list_exported_bot_tokens(
     pool: &PgPool,
     owner: IdentityId,

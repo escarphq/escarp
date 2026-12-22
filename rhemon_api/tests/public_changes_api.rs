@@ -594,7 +594,7 @@ async fn lists_every_kind_of_change_once_with_its_details(pool: PgPool) {
         panic!("{}", page.body);
     };
 
-    let actor_of = |session: &Session, username: &str| json!({ "id": session.user_id.as_uuid(), "username": username });
+    let actor_of = |session: &Session, username: &str| json!({ "id": session.user_id.as_uuid(), "username": username, "kind": "user" });
     let source_reference = json!({
         "id": source,
         "language": "en",
@@ -780,6 +780,9 @@ async fn rejects_invalid_queries(pool: PgPool) {
             ("kind=moderated", "invalid_query"),
             ("kind=created,", "invalid_query"),
             ("kind=created&kind=edited", "invalid_query"),
+            ("bots=", "invalid_query"),
+            ("bots=only", "invalid_query"),
+            ("bots=exclude&bots=include", "invalid_query"),
             ("language=", "invalid_language"),
             ("language=xx", "invalid_language"),
             ("cursor=", "invalid_cursor"),

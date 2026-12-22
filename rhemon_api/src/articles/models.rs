@@ -7,7 +7,7 @@ use serde::{Serialize, Serializer};
 use uuid::Uuid;
 
 use super::{ArticleSlug, ArticleTitle, TextKind};
-use crate::accounts::IdentityId;
+use crate::accounts::{IdentityId, IdentityKind};
 use crate::content_language::ContentLanguage;
 use crate::licences::LicenceReference;
 use crate::pagination::TimestampCursor;
@@ -110,6 +110,7 @@ pub struct PublishedRevision {
 pub struct RevisionAuthor {
     pub id: IdentityId,
     pub username: String,
+    pub kind: IdentityKind,
 }
 
 #[derive(Debug, Clone, PartialEq, Eq)]

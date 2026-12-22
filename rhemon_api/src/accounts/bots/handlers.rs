@@ -2,7 +2,11 @@
 
 use axum::{
     Extension, Json, Router,
-    extract::{Path, State, rejection::JsonRejection},
+    body::Bytes,
+    extract::{
+        Path, Query, State,
+        rejection::{JsonRejection, QueryRejection},
+    },
     http::StatusCode,
     response::{IntoResponse, Response},
     routing::{get, post, put},
@@ -14,13 +18,14 @@ use uuid::Uuid;
 
 use super::{
     BotCapability, BotPrincipal, BotPublicationError, BotState,
-    models::{Bot, BotCapabilityRequest, BotToken},
+    models::{Bot, BotCapabilityRequest, BotListFilter, BotToken},
+    moderation,
     routes::INTROSPECTION_ROUTE,
     service::{self, BotError},
     settings::{BotRequestLimits, BotWriteBusy},
     validation::{
         BotChanges, BotDetails, BotInputError, NewBot, NewToken, parse_capability,
-        parse_request_reason,
+        parse_decision_note, parse_disable_reason, parse_request_reason,
     },
 };
 use crate::{
@@ -29,7 +34,7 @@ use crate::{
         private_json,
     },
     error::ApiError,
-    moderation::read_moderation_body,
+    moderation::{PageRequest, read_moderation_body, read_query},
     state::AppState,
 };
 
@@ -38,7 +43,7 @@ const BOT_WRITE_RETRY_AFTER: Duration = Duration::from_secs(5);
 
 pub(crate) fn routes() -> Router<AppState> {
     Router::new()
-        .route("/api/v1/bots", post(create_bot))
+        .route("/api/v1/bots", get(list_bots).post(create_bot))
         .route("/api/v1/account/bots", get(show_own_bots))
         .route("/api/v1/bots/{bot_id}", get(show_bot).patch(update_bot))
         .route(
@@ -60,6 +65,16 @@ pub(crate) fn routes() -> Router<AppState> {
             "/api/v1/bots/{bot_id}/capability-requests",
             post(request_capability),
         )
+        .route(
+            "/api/v1/bots/{bot_id}/grants/{capability}",
+            put(grant_capability).delete(revoke_capability),
+        )
+        .route(
+            "/api/v1/bots/{bot_id}/capability-requests/{request_id}/decline",
+            post(decline_request),
+        )
+        .route("/api/v1/bots/{bot_id}/disable", post(disable_bot))
+        .route("/api/v1/bots/{bot_id}/enable", post(enable_bot))
         .route(INTROSPECTION_ROUTE, get(show_principal))
 }
 
@@ -155,6 +170,9 @@ impl From<BotError> for ApiError {
             BotError::CredentialsChanged => Self::conflict("password_changed", error),
             BotError::CapabilityAlreadyGranted => Self::conflict("capability_granted", error),
             BotError::RequestPending => Self::conflict("request_pending", error),
+            BotError::RequestClosed => Self::conflict("request_closed", error),
+            BotError::OwnBotGrant => Self::forbidden("cannot_grant_own_bot", error),
+            BotError::OwnBotEnable => Self::forbidden("cannot_enable_own_bot", error),
             BotError::Contribution(error) => error.into(),
             BotError::Authority(error) => error.into(),
             BotError::TokenGeneration(error) => Self::internal(error),
@@ -172,6 +190,8 @@ impl From<BotInputError> for ApiError {
             BotInputError::Scope => "invalid_scope",
             BotInputError::Expiry => "invalid_expiry",
             BotInputError::Capability => "invalid_capability",
+            BotInputError::Note => "invalid_note",
+            BotInputError::DisableReason => "invalid_reason",
             BotInputError::Description
             | BotInputError::SourceUrl
             | BotInputError::TokenName
@@ -421,6 +441,162 @@ async fn request_capability(
     let request =
         service::request_capability(&state.db, session.user_id, bot, capability, &reason).await?;
     Ok(created(CapabilityRequestResponse { request }))
+}
+
+#[derive(Deserialize)]
+struct BotListQuery {
+    state: Option<String>,
+    request: Option<String>,
+    owner: Option<String>,
+    cursor: Option<String>,
+    limit: Option<String>,
+}
+
+#[derive(Serialize)]
+struct BotPageResponse {
+    bots: Vec<Bot>,
+    next_cursor: Option<Uuid>,
+}
+
+async fn list_bots(
+    State(state): State<AppState>,
+    CurrentSession(session): CurrentSession,
+    query: Result<Query<BotListQuery>, QueryRejection>,
+) -> Result<Response, ApiError> {
+    let query = read_query(query)?;
+    let invalid = |message: &'static str| ApiError::invalid_request("invalid_query", message);
+    let filter = BotListFilter {
+        state: query
+            .state
+            .as_deref()
+            .map(|state| {
+                BotState::parse(state)
+                    .ok_or_else(|| invalid("state must be active, paused, disabled or retired"))
+            })
+            .transpose()?,
+        open_requests: match query.request.as_deref() {
+            None => false,
+            Some("open") => true,
+            Some(_) => return Err(invalid("request must be open")),
+        },
+        owner: query
+            .owner
+            .as_deref()
+            .map(|owner| Uuid::try_parse(owner).map_err(|_| invalid("owner must be an account id")))
+            .transpose()?,
+    };
+    let page = PageRequest::parse(query.cursor.as_deref(), query.limit.as_deref())?;
+
+    let page = moderation::list_bots(&state.db, session.user_id, filter, page).await?;
+    Ok(private_json(BotPageResponse {
+        bots: page.bots,
+        next_cursor: page.next_cursor,
+    }))
+}
+
+#[derive(Deserialize)]
+#[serde(deny_unknown_fields)]
+struct OptionalNoteBody {
+    note: Option<String>,
+}
+
+#[derive(Deserialize)]
+#[serde(deny_unknown_fields)]
+struct NoteBody {
+    note: String,
+}
+
+#[derive(Deserialize)]
+#[serde(deny_unknown_fields)]
+struct DisableBody {
+    reason: String,
+}
+
+fn read_optional_note(body: &Bytes) -> Result<Option<String>, ApiError> {
+    if body.is_empty() {
+        return Ok(None);
+    }
+    let body: OptionalNoteBody = serde_json::from_slice(body).map_err(|_| {
+        ApiError::invalid_request(
+            "invalid_request_body",
+            "request body must be empty or a JSON object with note",
+        )
+    })?;
+    Ok(body.note.as_deref().map(parse_decision_note).transpose()?)
+}
+
+fn parse_capability_path(input: &str) -> Result<BotCapability, ApiError> {
+    parse_capability(input).map_err(|_| ApiError::NotFound)
+}
+
+async fn grant_capability(
+    State(state): State<AppState>,
+    CsrfProtectedSession(session): CsrfProtectedSession,
+    Path((bot_id, capability)): Path<(String, String)>,
+    body: Bytes,
+) -> Result<Response, ApiError> {
+    let bot = parse_id(&bot_id)?;
+    let capability = parse_capability_path(&capability)?;
+    let note = read_optional_note(&body)?;
+
+    let bot =
+        moderation::grant_capability(&state.db, session.user_id, bot, capability, note.as_deref())
+            .await?;
+    tracing::info!(bot_id = %bot.id.as_uuid(), capability = capability.key(), "bot capability granted");
+    Ok(private_json(BotResponse { bot }))
+}
+
+async fn revoke_capability(
+    State(state): State<AppState>,
+    CsrfProtectedSession(session): CsrfProtectedSession,
+    Path((bot_id, capability)): Path<(String, String)>,
+) -> Result<Response, ApiError> {
+    let bot = parse_id(&bot_id)?;
+    let capability = parse_capability_path(&capability)?;
+
+    let bot = moderation::revoke_capability(&state.db, session.user_id, bot, capability).await?;
+    tracing::info!(bot_id = %bot.id.as_uuid(), capability = capability.key(), "bot capability revoked");
+    Ok(private_json(BotResponse { bot }))
+}
+
+async fn decline_request(
+    State(state): State<AppState>,
+    CsrfProtectedSession(session): CsrfProtectedSession,
+    Path((bot_id, request_id)): Path<(String, String)>,
+    body: Result<Json<NoteBody>, JsonRejection>,
+) -> Result<Response, ApiError> {
+    let bot = parse_id(&bot_id)?;
+    let request = parse_id(&request_id)?;
+    let note = parse_decision_note(&read_moderation_body(body, "note")?.note)?;
+
+    let bot = moderation::decline_request(&state.db, session.user_id, bot, request, &note).await?;
+    tracing::info!(bot_id = %bot.id.as_uuid(), request_id = %request, "bot capability request declined");
+    Ok(private_json(BotResponse { bot }))
+}
+
+async fn disable_bot(
+    State(state): State<AppState>,
+    CsrfProtectedSession(session): CsrfProtectedSession,
+    Path(bot_id): Path<String>,
+    body: Result<Json<DisableBody>, JsonRejection>,
+) -> Result<Response, ApiError> {
+    let bot = parse_id(&bot_id)?;
+    let reason = parse_disable_reason(&read_moderation_body(body, "reason")?.reason)?;
+
+    let bot = moderation::disable_bot(&state.db, session.user_id, bot, &reason).await?;
+    tracing::info!(bot_id = %bot.id.as_uuid(), "bot disabled");
+    Ok(private_json(BotResponse { bot }))
+}
+
+async fn enable_bot(
+    State(state): State<AppState>,
+    CsrfProtectedSession(session): CsrfProtectedSession,
+    Path(bot_id): Path<String>,
+) -> Result<Response, ApiError> {
+    let bot = parse_id(&bot_id)?;
+    let bot = moderation::enable_bot(&state.db, session.user_id, bot).await?;
+    tracing::info!(bot_id = %bot.id.as_uuid(), "bot enabled");
+    Ok(private_json(BotResponse { bot }))
 }
 
 fn created<T: Serialize>(body: T) -> Response {

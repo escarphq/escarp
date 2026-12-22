@@ -4298,6 +4298,7 @@ paths:
       parameters:
         - $ref: "#/components/parameters/ChangeKinds"
         - $ref: "#/components/parameters/ContentLanguageFilter"
+        - $ref: "#/components/parameters/BotChangeFilter"
         - $ref: "#/components/parameters/ChangeCursor"
         - $ref: "#/components/parameters/PageLimit"
         - $ref: "#/components/parameters/IfNoneMatch"
@@ -5303,6 +5304,58 @@ paths:
         "429":
           $ref: "#/components/responses/RateLimited"
   /api/v1/bots:
+    get:
+      operationId: listBots
+      summary: List bots for the moderation team
+      description: >
+        Requires `bots.manage`. Lists all bots, newest first, in the
+        moderation view: moderators are named in `disabled`, `capabilities`
+        and `last_decisions`.
+      tags: [bots]
+      security:
+        - sessionCookie: []
+      parameters:
+        - name: state
+          in: query
+          description: Only returns bots in this state.
+          schema:
+            $ref: "#/components/schemas/BotState"
+        - name: request
+          in: query
+          description: With `open`, only returns bots with an open capability request.
+          schema:
+            type: string
+            const: open
+        - name: owner
+          in: query
+          description: Only returns bots of this account.
+          schema:
+            type: string
+            format: uuid
+        - $ref: "#/components/parameters/PageCursor"
+        - $ref: "#/components/parameters/PageLimit"
+      responses:
+        "200":
+          description: One page of bots.
+          headers:
+            Cache-Control:
+              $ref: "#/components/headers/NoStore"
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/BotPage"
+        "400":
+          description: >
+            An invalid filter (`invalid_query`), cursor (`invalid_cursor`) or
+            limit (`invalid_limit`).
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+        "401":
+          $ref: "#/components/responses/Unauthenticated"
+        "403":
+          $ref: "#/components/responses/PermissionDenied"
     post:
       operationId: createBot
       summary: Create a bot
@@ -5798,6 +5851,279 @@ paths:
           $ref: "#/components/responses/CsrfTokenInvalid"
         "404":
           $ref: "#/components/responses/NotFound"
+  /api/v1/bots/{bot_id}/grants/{capability}:
+    put:
+      operationId: grantBotCapability
+      summary: Grant a capability to a bot
+      description: >
+        Requires `bots.manage`. Grants the capability and closes an open
+        request for it as `granted`. Granting a capability the bot already
+        holds changes nothing. Moderators cannot grant capabilities to their
+        own bots. The owner sees the note. Recorded in the audit log as
+        `bot.capability_granted`, without the note.
+      tags: [bots]
+      security:
+        - sessionCookie: []
+          csrfToken: []
+      parameters:
+        - $ref: "#/components/parameters/BotId"
+        - $ref: "#/components/parameters/BotCapabilityPath"
+      requestBody:
+        required: false
+        content:
+          application/json:
+            schema:
+              type: object
+              additionalProperties: false
+              properties:
+                note:
+                  $ref: "#/components/schemas/BotModerationText"
+      responses:
+        "200":
+          description: The bot with its current capabilities.
+          headers:
+            Cache-Control:
+              $ref: "#/components/headers/NoStore"
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/BotResponse"
+        "400":
+          description: >
+            Malformed body (`invalid_request_body`) or an invalid note
+            (`invalid_note`).
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+        "401":
+          $ref: "#/components/responses/Unauthenticated"
+        "403":
+          description: >
+            The account lacks `bots.manage` (`permission_denied`) or the
+            `X-CSRF-Token` header is invalid (`csrf_token_invalid`), or the bot belongs to the moderator (`cannot_grant_own_bot`).
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+        "404":
+          $ref: "#/components/responses/NotFound"
+        "409":
+          description: "The bot is retired. Code: `bot_retired`."
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+    delete:
+      operationId: revokeBotCapability
+      summary: Revoke a capability of a bot
+      description: >
+        Requires `bots.manage`. Ends the current grant; publications that are
+        in progress fail with `missing_capability`. Revoking a capability the
+        bot does not hold changes nothing. Recorded in the audit log as
+        `bot.capability_revoked`.
+      tags: [bots]
+      security:
+        - sessionCookie: []
+          csrfToken: []
+      parameters:
+        - $ref: "#/components/parameters/BotId"
+        - $ref: "#/components/parameters/BotCapabilityPath"
+      responses:
+        "200":
+          description: The bot with its current capabilities.
+          headers:
+            Cache-Control:
+              $ref: "#/components/headers/NoStore"
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/BotResponse"
+        "401":
+          $ref: "#/components/responses/Unauthenticated"
+        "403":
+          description: >
+            The account lacks `bots.manage` (`permission_denied`) or the
+            `X-CSRF-Token` header is invalid (`csrf_token_invalid`).
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+        "404":
+          $ref: "#/components/responses/NotFound"
+  /api/v1/bots/{bot_id}/capability-requests/{request_id}/decline:
+    post:
+      operationId: declineBotCapabilityRequest
+      summary: Decline a capability request
+      description: >
+        Requires `bots.manage`. Closes an open request as `declined`. The
+        owner sees the note in `last_decisions`. Recorded in the audit log as
+        `bot.capability_request_declined`, without the note.
+      tags: [bots]
+      security:
+        - sessionCookie: []
+          csrfToken: []
+      parameters:
+        - $ref: "#/components/parameters/BotId"
+        - name: request_id
+          in: path
+          required: true
+          schema:
+            type: string
+            format: uuid
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              additionalProperties: false
+              required: [note]
+              properties:
+                note:
+                  $ref: "#/components/schemas/BotModerationText"
+      responses:
+        "200":
+          description: The bot with the decision.
+          headers:
+            Cache-Control:
+              $ref: "#/components/headers/NoStore"
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/BotResponse"
+        "400":
+          description: >
+            Malformed body (`invalid_request_body`) or an invalid note
+            (`invalid_note`).
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+        "401":
+          $ref: "#/components/responses/Unauthenticated"
+        "403":
+          description: >
+            The account lacks `bots.manage` (`permission_denied`) or the
+            `X-CSRF-Token` header is invalid (`csrf_token_invalid`).
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+        "404":
+          $ref: "#/components/responses/NotFound"
+        "409":
+          description: "The request was already decided or withdrawn. Code: `request_closed`."
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+  /api/v1/bots/{bot_id}/disable:
+    post:
+      operationId: disableBot
+      summary: Disable a bot
+      description: >
+        Requires `bots.manage`. A disabled bot keeps its tokens and
+        capabilities but every token answers `403 bot_inactive` until the
+        bot is enabled again; publications in progress fail. Disabling a
+        disabled bot changes nothing and keeps the first reason. The owner
+        sees the reason but not the moderator. Recorded in the audit log as
+        `bot.disabled`, without the reason.
+      tags: [bots]
+      security:
+        - sessionCookie: []
+          csrfToken: []
+      parameters:
+        - $ref: "#/components/parameters/BotId"
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              additionalProperties: false
+              required: [reason]
+              properties:
+                reason:
+                  $ref: "#/components/schemas/BotModerationText"
+      responses:
+        "200":
+          description: The disabled bot.
+          headers:
+            Cache-Control:
+              $ref: "#/components/headers/NoStore"
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/BotResponse"
+        "400":
+          description: >
+            Malformed body (`invalid_request_body`) or an invalid reason
+            (`invalid_reason`).
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+        "401":
+          $ref: "#/components/responses/Unauthenticated"
+        "403":
+          description: >
+            The account lacks `bots.manage` (`permission_denied`) or the
+            `X-CSRF-Token` header is invalid (`csrf_token_invalid`).
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+        "404":
+          $ref: "#/components/responses/NotFound"
+        "409":
+          description: "The bot is retired. Code: `bot_retired`."
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+  /api/v1/bots/{bot_id}/enable:
+    post:
+      operationId: enableBot
+      summary: Enable a disabled bot
+      description: >
+        Requires `bots.manage`. Enabling a bot that is not disabled changes
+        nothing. Moderators cannot enable their own bots. Recorded in the
+        audit log as `bot.enabled`.
+      tags: [bots]
+      security:
+        - sessionCookie: []
+          csrfToken: []
+      parameters:
+        - $ref: "#/components/parameters/BotId"
+      responses:
+        "200":
+          description: The enabled bot.
+          headers:
+            Cache-Control:
+              $ref: "#/components/headers/NoStore"
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/BotResponse"
+        "401":
+          $ref: "#/components/responses/Unauthenticated"
+        "403":
+          description: >
+            The account lacks `bots.manage` (`permission_denied`) or the
+            `X-CSRF-Token` header is invalid (`csrf_token_invalid`), or the bot belongs to the moderator (`cannot_enable_own_bot`).
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+        "404":
+          $ref: "#/components/responses/NotFound"
+        "409":
+          description: "The bot is retired. Code: `bot_retired`."
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
   /api/v1/bots/{bot_id}/capability-requests:
     post:
       operationId: requestBotCapability
@@ -6232,6 +6558,7 @@ paths:
             type: string
         - $ref: "#/components/parameters/ChangeKinds"
         - $ref: "#/components/parameters/ContentLanguageFilter"
+        - $ref: "#/components/parameters/BotChangeFilter"
         - $ref: "#/components/parameters/ChangeCursor"
         - $ref: "#/components/parameters/PageLimit"
         - $ref: "#/components/parameters/IfNoneMatch"
@@ -7294,6 +7621,23 @@ components:
       schema:
         type: string
         format: uuid
+    BotChangeFilter:
+      name: bots
+      in: query
+      description: >
+        With `exclude`, changes made by bots are left out. Any other value
+        than `include` or `exclude` answers `400 invalid_query`.
+      schema:
+        type: string
+        enum: [include, exclude]
+        default: include
+    BotCapabilityPath:
+      name: capability
+      in: path
+      required: true
+      description: An unknown capability answers `404`.
+      schema:
+        $ref: "#/components/schemas/BotCapability"
     BotTokenId:
       name: token_id
       in: path
@@ -7619,6 +7963,7 @@ components:
             - $ref: "#/components/schemas/ActorReference"
         note:
           type: [string, "null"]
+          description: The note of the moderator who granted it; the owner sees it too.
     BotCapabilityRequest:
       type: object
       required: [id, capability, reason, requested_at]
@@ -7633,6 +7978,51 @@ components:
         requested_at:
           type: string
           format: date-time
+    BotModerationText:
+      type: string
+      minLength: 1
+      maxLength: 500
+      description: Plain text with at most 10 lines.
+    BotRequestDecision:
+      type: object
+      required:
+        - id
+        - capability
+        - reason
+        - requested_at
+        - decision
+        - decided_at
+        - decided_by
+        - note
+      properties:
+        id:
+          type: string
+          format: uuid
+        capability:
+          $ref: "#/components/schemas/BotCapability"
+        reason:
+          type: string
+        requested_at:
+          type: string
+          format: date-time
+        decision:
+          type: string
+          enum: [granted, declined, withdrawn]
+          description: >
+            `withdrawn` means the request was closed because the bot was
+            retired.
+        decided_at:
+          type: string
+          format: date-time
+        decided_by:
+          description: >
+            Only shown to the moderation team; null for the owner and once the
+            account no longer exists.
+          oneOf:
+            - type: "null"
+            - $ref: "#/components/schemas/ActorReference"
+        note:
+          type: [string, "null"]
     Bot:
       type: object
       required:
@@ -7647,6 +8037,7 @@ components:
         - retired_at
         - capabilities
         - open_requests
+        - last_decisions
         - active_tokens
         - last_used_at
         - rules_version
@@ -7686,6 +8077,14 @@ components:
           type: array
           items:
             $ref: "#/components/schemas/BotCapabilityRequest"
+        last_decisions:
+          type: array
+          description: >
+            The latest closed request for each capability. It describes
+            requests only: a grant that was revoked later still shows as
+            `granted` here, while `capabilities` no longer lists it.
+          items:
+            $ref: "#/components/schemas/BotRequestDecision"
         active_tokens:
           type: integer
           minimum: 0
@@ -7710,6 +8109,17 @@ components:
       properties:
         bot:
           $ref: "#/components/schemas/Bot"
+    BotPage:
+      type: object
+      required: [bots, next_cursor]
+      properties:
+        bots:
+          type: array
+          items:
+            $ref: "#/components/schemas/Bot"
+        next_cursor:
+          type: [string, "null"]
+          format: uuid
     BotList:
       type: object
       required: [bots]
@@ -8469,6 +8879,8 @@ components:
         - admission
         - invitation
         - bots
+        - bot_licence_consents
+        - bot_capability_requests
         - bot_tokens
         - media
         - revisions
@@ -8754,6 +9166,79 @@ components:
               retired_at:
                 type: [string, "null"]
                 format: date-time
+        bot_licence_consents:
+          type: array
+          description: >
+            The licence confirmations recorded by those bots, with the same
+            fields as `licence_consents`.
+          items:
+            type: object
+            required:
+              - bot_id
+              - bot_username
+              - scope
+              - article_id
+              - revision_id
+              - licence
+              - confirmed_at
+            properties:
+              bot_id:
+                type: string
+                format: uuid
+              bot_username:
+                type: string
+              scope:
+                type: string
+                enum: [article, profile]
+              article_id:
+                type: [string, "null"]
+                format: uuid
+              revision_id:
+                type: [string, "null"]
+                format: uuid
+              licence:
+                $ref: "#/components/schemas/LicenceReference"
+              confirmed_at:
+                type: string
+                format: date-time
+        bot_capability_requests:
+          type: array
+          description: >
+            The capability requests for those bots with their decisions. The
+            deciding moderator is not included.
+          items:
+            type: object
+            required:
+              - id
+              - bot_id
+              - capability
+              - reason
+              - requested_at
+              - decision
+              - decided_at
+              - decision_note
+            properties:
+              id:
+                type: string
+                format: uuid
+              bot_id:
+                type: string
+                format: uuid
+              capability:
+                type: string
+              reason:
+                type: string
+              requested_at:
+                type: string
+                format: date-time
+              decision:
+                type: [string, "null"]
+                enum: [granted, declined, withdrawn, null]
+              decided_at:
+                type: [string, "null"]
+                format: date-time
+              decision_note:
+                type: [string, "null"]
         bot_tokens:
           type: array
           description: The tokens of those bots. Secrets are never included.
@@ -9918,9 +10403,11 @@ components:
           type: string
           description: >
             Bot actions are `bot.created`, `bot.retired`,
-            `bot.token_created`, `bot.token_revoked` and
-            `bot.tokens_revoked`; their target has the type `identity` and is
-            the bot.
+            `bot.token_created`, `bot.token_revoked`, `bot.tokens_revoked`,
+            `bot.capability_granted`, `bot.capability_revoked`,
+            `bot.capability_request_declined`, `bot.disabled` and
+            `bot.enabled`; their target has the type `identity` and is the
+            bot.
           examples: [role.created, role.assigned, administrator.granted]
         actor:
           description: Null for actions run on the server, such as granting the first administrator.
@@ -10668,6 +11155,10 @@ components:
         next_cursor:
           type: [string, "null"]
           format: uuid
+    IdentityKind:
+      type: string
+      enum: [user, bot]
+      description: Whether the identity is a person's account or a bot.
     Change:
       type: object
       required: [id, kind, created_at, article, actor, revision, details]
@@ -10689,13 +11180,15 @@ components:
             - object
             - "null"
           description: Null for changes without an existing account.
-          required: [id, username]
+          required: [id, username, kind]
           properties:
             id:
               type: string
               format: uuid
             username:
               type: string
+            kind:
+              $ref: "#/components/schemas/IdentityKind"
         revision:
           description: The published revision, or null for all other kinds.
           oneOf:
@@ -10969,13 +11462,15 @@ components:
           format: uuid
         author:
           type: object
-          required: [id, username]
+          required: [id, username, kind]
           properties:
             id:
               type: string
               format: uuid
             username:
               type: string
+            kind:
+              $ref: "#/components/schemas/IdentityKind"
         summary:
           type: string
           maxLength: 500

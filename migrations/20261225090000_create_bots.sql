@@ -89,6 +89,10 @@ CREATE UNIQUE INDEX bot_capability_requests_open_key
     ON bot_capability_requests (bot_id, capability)
     WHERE decided_at IS NULL;
 
+CREATE INDEX bot_capability_requests_decisions_idx
+    ON bot_capability_requests (bot_id, capability, decided_at DESC)
+    WHERE decided_at IS NOT NULL;
+
 CREATE TABLE bot_capability_grants (
     id UUID PRIMARY KEY,
     bot_id UUID NOT NULL REFERENCES bots (id),

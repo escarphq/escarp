@@ -12,7 +12,7 @@ use super::{
     },
 };
 use crate::{
-    accounts::{IdentityId, Username, find_active_identity_by_username},
+    accounts::{IdentityId, IdentityKind, Username, find_active_identity_by_username},
     articles::{
         ArticleId, ArticleReference, PageSize, RevisionId, TextKind,
         service::{fetch_limit, truncate_to_page},
@@ -37,10 +37,28 @@ impl From<Uuid> for ChangeId {
     }
 }
 
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Default)]
+pub enum BotFilter {
+    #[default]
+    Include,
+    Exclude,
+}
+
+impl BotFilter {
+    pub fn parse(value: &str) -> Result<Self, &'static str> {
+        match value {
+            "include" => Ok(Self::Include),
+            "exclude" => Ok(Self::Exclude),
+            _ => Err("bots must be include or exclude"),
+        }
+    }
+}
+
 #[derive(Debug, Clone, PartialEq, Eq, Default)]
 pub struct ChangeFilter {
     pub kinds: ChangeKindFilter,
     pub language: Option<ContentLanguageFilter>,
+    pub bots: BotFilter,
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize)]
@@ -91,6 +109,7 @@ pub struct Change {
     pub article: ArticleReference,
     pub actor_id: Option<IdentityId>,
     pub actor_username: Option<String>,
+    pub actor_kind: Option<IdentityKind>,
     pub revision: Option<ChangedRevision>,
     pub details: Option<ChangeDetails>,
 }
@@ -123,6 +142,11 @@ impl TryFrom<ChangeRow> for Change {
                 })
             }
         };
+        let actor_kind = row
+            .actor_kind
+            .map(IdentityKind::try_from)
+            .transpose()
+            .map_err(|error| sqlx::Error::Decode(Box::new(error)))?;
         Ok(Self {
             id: row.id,
             kind,
@@ -130,6 +154,7 @@ impl TryFrom<ChangeRow> for Change {
             article: row.article.0.into(),
             actor_id: row.actor_id,
             actor_username: row.actor_username,
+            actor_kind,
             revision: row.revision.map(|Json(revision)| revision.into()),
             details,
         })

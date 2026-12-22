@@ -22,7 +22,8 @@ impl IdentityId {
     }
 }
 
-#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize)]
+#[serde(rename_all = "lowercase")]
 pub enum IdentityKind {
     User,
     Bot,
@@ -44,6 +45,18 @@ impl IdentityKind {
         [Self::User, Self::Bot, Self::Organization, Self::System]
             .into_iter()
             .find(|kind| kind.as_str() == value)
+    }
+}
+
+#[derive(Debug, thiserror::Error)]
+#[error("unknown identity kind")]
+pub struct UnknownIdentityKind;
+
+impl TryFrom<String> for IdentityKind {
+    type Error = UnknownIdentityKind;
+
+    fn try_from(value: String) -> Result<Self, Self::Error> {
+        Self::parse(&value).ok_or(UnknownIdentityKind)
     }
 }
 

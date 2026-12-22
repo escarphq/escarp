@@ -32,8 +32,9 @@ pub use bots::{
     BotState, PublicBot,
 };
 pub(crate) use bots::{
-    BotWrite, Contributor, authenticate_bots, confirm_bot_publication, list_exported_bot_tokens,
-    list_exported_bots, list_owner_bot_ids,
+    BotWrite, Contributor, authenticate_bots, confirm_bot_publication,
+    list_exported_bot_capability_requests, list_exported_bot_tokens, list_exported_bots,
+    list_owner_bot_ids,
 };
 pub use identities::{IdentityId, IdentityKind, Username, UsernameError};
 pub(crate) use identities::{

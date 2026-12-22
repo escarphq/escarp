@@ -467,7 +467,7 @@ async fn restores_an_earlier_revision_as_a_new_one(pool: PgPool) {
     assert_eq!(restored.body["revision"]["summary"], "");
     assert_eq!(
         restored.body["revision"]["author"],
-        json!({ "id": john.user_id.as_uuid(), "username": "john" })
+        json!({ "id": john.user_id.as_uuid(), "username": "john", "kind": "user" })
     );
     assert_eq!(
         restored.body["revision"]["restored_from"],

@@ -51,7 +51,7 @@ const INTRO: &str = "00000000-0000-7000-8000-000000000003";
 const PARAGRAPH: &str = "00000000-0000-7000-8000-000000000004";
 const FRESH_PARAGRAPH: &str = "00000000-0000-7000-8000-0000000000cc";
 
-const SECTIONS: [&str; 22] = [
+const SECTIONS: [&str; 24] = [
     "format",
     "version",
     "exported_at",
@@ -66,6 +66,8 @@ const SECTIONS: [&str; 22] = [
     "admission",
     "invitation",
     "bots",
+    "bot_licence_consents",
+    "bot_capability_requests",
     "bot_tokens",
     "media",
     "revisions",
@@ -1424,4 +1426,88 @@ async fn withholds_drafts_with_connectors_until_they_are_saved_after_a_redaction
     .expect(StatusCode::OK);
     let saved = export_account(&app, &ada).await;
     assert!(entry_with_id(&saved, "drafts", draft)["document"].is_object());
+}
+
+#[sqlx::test(migrations = "../migrations")]
+async fn exports_the_licence_consents_of_owned_bots(pool: PgPool) {
+    let (app, _register) = new_app(pool);
+    let ada = app.sign_in("ada").await;
+    let grace = app.sign_in("grace").await;
+    let (article, revision) = publish_article(
+        &app,
+        &ada,
+        "Create article",
+        article_document("Text.", PARAGRAPH),
+    )
+    .await;
+    let bot = Uuid::now_v7();
+    sqlx::query("INSERT INTO identities (id, kind, username) VALUES ($1, 'bot', 'typobot')")
+        .bind(bot)
+        .execute(&app.pool)
+        .await
+        .unwrap();
+    sqlx::query("INSERT INTO bots (id, owner_id, description, rules_version) VALUES ($1, $2, 'Fixes typos', '1')")
+        .bind(bot)
+        .bind(ada.id())
+        .execute(&app.pool)
+        .await
+        .unwrap();
+    sqlx::query(
+        "INSERT INTO article_licence_consents
+             (id, account_id, article_id, licence_key, terms_version, revision_id)
+         VALUES (gen_random_uuid(), $1, $2, 'CC-BY-SA-4.0', '1', $3)",
+    )
+    .bind(bot)
+    .bind(article)
+    .bind(revision)
+    .execute(&app.pool)
+    .await
+    .unwrap();
+    sqlx::query(
+        "INSERT INTO profile_licence_consents (id, account_id, licence_key, terms_version)
+         VALUES (gen_random_uuid(), $1, 'CC-BY-SA-4.0', 'terms-1')",
+    )
+    .bind(bot)
+    .execute(&app.pool)
+    .await
+    .unwrap();
+
+    let export = export_account(&app, &ada).await;
+    let consents = entries(&export, "bot_licence_consents");
+    assert_eq!(consents.len(), 2);
+    assert_eq!(consents[0]["scope"], "profile");
+    assert_eq!(consents[1]["scope"], "article");
+    assert_eq!(consents[1]["article_id"], article.to_string());
+    assert_eq!(consents[1]["revision_id"], revision.to_string());
+    assert_eq!(consents[1]["licence"], licence());
+    for consent in consents {
+        assert_eq!(consent["bot_id"], bot.to_string());
+        assert_eq!(consent["bot_username"], "typobot");
+        assert_is_timestamp(&consent["confirmed_at"]);
+    }
+    assert_eq!(entries(&export, "licence_consents").len(), 1);
+    sqlx::query(
+        "INSERT INTO bot_capability_requests
+             (id, bot_id, capability, reason, requested_by, decided_at, decided_by, decision,
+              decision_note)
+         VALUES (gen_random_uuid(), $1, 'articles.edit', 'Fixes typos.', $2, now(),
+                 gen_random_uuid(), 'declined', 'Describe the edits first.')",
+    )
+    .bind(bot)
+    .bind(ada.id())
+    .execute(&app.pool)
+    .await
+    .unwrap();
+    let export = export_account(&app, &ada).await;
+    let requests = entries(&export, "bot_capability_requests");
+    assert_eq!(requests.len(), 1);
+    assert_eq!(requests[0]["bot_id"], bot.to_string());
+    assert_eq!(requests[0]["reason"], "Fixes typos.");
+    assert_eq!(requests[0]["decision"], "declined");
+    assert_eq!(requests[0]["decision_note"], "Describe the edits first.");
+    assert!(requests[0].get("decided_by").is_none());
+
+    let other = export_account(&app, &grace).await;
+    assert!(entries(&other, "bot_licence_consents").is_empty());
+    assert!(entries(&other, "bot_capability_requests").is_empty());
 }

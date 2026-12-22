@@ -10,8 +10,8 @@ use super::{
 use crate::{
     accounts::{
         ExportedAccount, IdentityId, find_exported_profile, find_exported_profile_document,
-        list_exported_badges, list_exported_bot_tokens, list_exported_bots,
-        list_exported_restrictions, list_exported_sessions,
+        list_exported_badges, list_exported_bot_capability_requests, list_exported_bot_tokens,
+        list_exported_bots, list_exported_restrictions, list_exported_sessions,
     },
     articles::{
         find_exported_read_marker, list_exported_article_changes, list_exported_comments,
@@ -19,7 +19,10 @@ use crate::{
     },
     drafts::read_exported_draft,
     instance::{find_exported_admission, find_exported_invitation},
-    licences::{list_exported_article_consents, list_exported_profile_consents},
+    licences::{
+        list_exported_article_consents, list_exported_bot_article_consents,
+        list_exported_bot_profile_consents, list_exported_profile_consents,
+    },
     media::list_exported_media,
     moderation::utc_timestamp,
     pagination::ExportPage,
@@ -141,6 +144,11 @@ async fn write_sections(
     let invitation = find_exported_invitation(pool, id).await?;
     write_member(writer, "invitation", invitation).await?;
     write_list(writer, "bots", |after| list_exported_bots(pool, id, after)).await?;
+    write_bot_consents(pool, id, writer).await?;
+    write_list(writer, "bot_capability_requests", |after| {
+        list_exported_bot_capability_requests(pool, id, after)
+    })
+    .await?;
     write_list(writer, "bot_tokens", |after| {
         list_exported_bot_tokens(pool, id, after)
     })
@@ -191,6 +199,25 @@ async fn write_consents(
     .await?;
     write_entries(writer, separator, |after| {
         list_exported_article_consents(pool, id.as_uuid(), after)
+    })
+    .await?;
+    writer.push_raw("]");
+    Ok(())
+}
+
+async fn write_bot_consents(
+    pool: &PgPool,
+    id: IdentityId,
+    writer: &mut ExportWriter,
+) -> Result<(), ExportError> {
+    begin_member(writer, "bot_licence_consents")?;
+    writer.push_raw("[");
+    let separator = write_entries(writer, "", |after| {
+        list_exported_bot_profile_consents(pool, id.as_uuid(), after)
+    })
+    .await?;
+    write_entries(writer, separator, |after| {
+        list_exported_bot_article_consents(pool, id.as_uuid(), after)
     })
     .await?;
     writer.push_raw("]");

@@ -8,8 +8,9 @@ use uuid::Uuid;
 
 use super::{
     models::{
-        Bot, BotCapability, BotCapabilityRequest, BotDisablement, BotGrant, BotOwner, BotRow,
-        BotState, BotToken, LockedBot, PublicBot, PublicBotOwner, TokenRevocationReason,
+        Bot, BotCapability, BotCapabilityRequest, BotDisablement, BotGrant, BotOwner,
+        BotRequestDecision, BotRow, BotState, BotToken, LockedBot, PublicBot, PublicBotOwner,
+        TokenRevocationReason,
     },
     repository::{self, NewBotRow, NewTokenRow},
     token::BotTokenSecret,
@@ -74,6 +75,12 @@ pub(crate) enum BotError {
     CapabilityAlreadyGranted,
     #[error("a request for this capability is already open")]
     RequestPending,
+    #[error("the request was already decided or withdrawn")]
+    RequestClosed,
+    #[error("moderators cannot grant capabilities to their own bots")]
+    OwnBotGrant,
+    #[error("moderators cannot enable their own bots")]
+    OwnBotEnable,
     #[error(transparent)]
     Contribution(#[from] ContributionError),
     #[error(transparent)]
@@ -537,7 +544,7 @@ async fn lock_own_bot(
     Ok((IdentityId::from_uuid(bot), locked))
 }
 
-async fn load_bot(connection: &mut PgConnection, bot: Uuid) -> Result<Bot, BotError> {
+pub(super) async fn load_bot(connection: &mut PgConnection, bot: Uuid) -> Result<Bot, BotError> {
     let row = repository::find_bot(&mut *connection, bot)
         .await?
         .ok_or(BotError::NotFound)?;
@@ -547,7 +554,7 @@ async fn load_bot(connection: &mut PgConnection, bot: Uuid) -> Result<Bot, BotEr
         .ok_or(BotError::NotFound)
 }
 
-async fn assemble_bots(
+pub(super) async fn assemble_bots(
     connection: &mut PgConnection,
     rows: Vec<BotRow>,
 ) -> Result<Vec<Bot>, sqlx::Error> {
@@ -562,6 +569,12 @@ async fn assemble_bots(
     for (bot, request) in repository::list_open_requests(&mut *connection, &ids).await? {
         if let Some(request) = BotCapabilityRequest::from_row(request) {
             requests.entry(bot).or_default().push(request);
+        }
+    }
+    let mut decisions: HashMap<Uuid, Vec<BotRequestDecision>> = HashMap::new();
+    for (bot, decision) in repository::list_last_decisions(&mut *connection, &ids).await? {
+        if let Some(decision) = BotRequestDecision::from_row(decision) {
+            decisions.entry(bot).or_default().push(decision);
         }
     }
     Ok(rows
@@ -595,6 +608,7 @@ async fn assemble_bots(
                 retired_at: row.retired_at,
                 capabilities: grants.remove(&id).unwrap_or_default(),
                 open_requests: requests.remove(&id).unwrap_or_default(),
+                last_decisions: decisions.remove(&id).unwrap_or_default(),
                 active_tokens: row.active_tokens,
                 last_used_at: row.last_used_at,
                 rules_version: row.rules_version,
@@ -605,7 +619,7 @@ async fn assemble_bots(
         .collect())
 }
 
-async fn record_bot_event(
+pub(super) async fn record_bot_event(
     connection: &mut PgConnection,
     actor: Option<IdentityId>,
     action: &'static str,

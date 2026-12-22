@@ -4,7 +4,7 @@ use serde::Deserialize;
 use sqlx::{PgConnection, Postgres, QueryBuilder, types::Json};
 use uuid::Uuid;
 
-use super::{ChangeFilter, ChangeId, ChangeKind};
+use super::{BotFilter, ChangeFilter, ChangeId, ChangeKind};
 use crate::{
     accounts::IdentityId,
     articles::validation::{NEUTRAL_ADDRESS_REASON, NEUTRAL_SLUG_PATTERN},
@@ -120,6 +120,7 @@ const PAGE_DETAILS: &str = "SELECT page.id,
             AS created_at,
         page.actor_id,
         identities.username AS actor_username,
+        identities.kind AS actor_kind,
         jsonb_build_object(
             'id', articles.id,
             'language', articles.language,
@@ -204,6 +205,7 @@ pub(super) struct ChangeRow {
     pub(super) created_at: String,
     pub(super) actor_id: Option<IdentityId>,
     pub(super) actor_username: Option<String>,
+    pub(super) actor_kind: Option<String>,
     pub(super) article: Json<ArticleReferenceRow>,
     pub(super) revision: Option<Json<ChangedRevisionRow>>,
     pub(super) address: Option<Json<AddressDetailsRow>>,
@@ -328,6 +330,12 @@ fn push_latest_changes(
         query
             .push(format_args!(" AND {actor_column} = "))
             .push_bind(account);
+    }
+    if filter.bots == BotFilter::Exclude {
+        query.push(format_args!(
+            " AND NOT EXISTS (SELECT 1 FROM identities AS actors
+                              WHERE actors.id = changes.{actor_column} AND actors.kind = 'bot')"
+        ));
     }
     if let Some(language) = &filter.language {
         query

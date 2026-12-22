@@ -940,7 +940,7 @@ async fn serves_articles_with_cache_headers(pool: PgPool) {
             "revision": {
                 "id": created.revision_id.as_uuid(),
                 "parent_id": null,
-                "author": { "id": author.as_uuid(), "username": "jane" },
+                "author": { "id": author.as_uuid(), "username": "jane", "kind": "bot" },
                 "summary": "Create article",
                 "created_at": created_at,
                 "restored_from": null,
@@ -1113,7 +1113,7 @@ async fn serves_article_lists(pool: PgPool) {
                 "revision": {
                     "id": newer.revision_id.as_uuid(),
                     "parent_id": null,
-                    "author": { "id": author.as_uuid(), "username": "jane" },
+                    "author": { "id": author.as_uuid(), "username": "jane", "kind": "bot" },
                     "summary": "Create article",
                     "created_at": created_at,
                     "restored_from": null,
