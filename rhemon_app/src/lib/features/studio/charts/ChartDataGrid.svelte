@@ -58,6 +58,7 @@
 	let scrollTop = $state(0);
 	let viewportHeight = $state(0);
 	let rowHeight = $state(INITIAL_ROW_HEIGHT);
+	let keepsSelectionOnRelease = false;
 
 	const rowCount = $derived(data.categories.length);
 	const seriesCount = $derived(data.series.length);
@@ -283,6 +284,13 @@
 		data-active={current || undefined}
 		value={current && draft !== undefined ? draft : readCell(position)}
 		oninput={(event) => (draft = event.currentTarget.value)}
+		onpointerdown={(event) => {
+			keepsSelectionOnRelease = document.activeElement !== event.currentTarget;
+		}}
+		onmouseup={(event) => {
+			if (keepsSelectionOnRelease) event.preventDefault();
+			keepsSelectionOnRelease = false;
+		}}
 		onfocus={(event) => {
 			active = position;
 			event.currentTarget.select();
