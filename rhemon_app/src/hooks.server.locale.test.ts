@@ -90,9 +90,7 @@ describe('handle', () => {
 		['/help', 'de', 'en'],
 		['/help/article/create-an-account', 'ar', 'en'],
 		['/help/de', 'en', 'de'],
-		['/help/de/article/create-an-account', 'ar', 'de'],
-		['/studio', 'de', 'en'],
-		['/studio/granite', 'de', 'en']
+		['/help/de/article/create-an-account', 'ar', 'de']
 	])('takes the language of %s from its address', async (pathname, preferred, language) => {
 		const headers = { cookie: `rhemon-locale=${preferred}`, 'accept-language': preferred };
 		const forwarded: (string | null)[] = [];
@@ -111,6 +109,12 @@ describe('handle', () => {
 		expect(html).toContain(pseudoTranslate(language as PseudoLocale, 'Random article'));
 		expect(forwarded).toEqual([headers.cookie]);
 		expect(response.headers.get('vary')).toBe('Cookie, Accept-Language');
+	});
+
+	it.each(['/studio', '/studio/granite'])('shows %s in the chosen language', async (pathname) => {
+		const response = await openPage({ cookie: 'rhemon-locale=de' }, () => '', pathname);
+
+		expect(readDocumentLocale(await response.text())).toBe('<html lang="de" dir="ltr">');
 	});
 
 	it('keeps shared caches from mixing languages', async () => {
