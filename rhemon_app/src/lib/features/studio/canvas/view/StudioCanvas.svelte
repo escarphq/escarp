@@ -24,6 +24,7 @@
 	import DrawingOverlay from '../../drawing/DrawingOverlay.svelte';
 	import DropHint from './DropHint.svelte';
 	import { measureNodeBounds } from './framing.ts';
+	import ColumnGridLayer from './ColumnGridLayer.svelte';
 	import GuideLayer from './GuideLayer.svelte';
 	import {
 		applyGuideDraft,
@@ -416,6 +417,7 @@
 			profile={session.profile?.header}
 		/>
 		{#if !editor.readerPreview}
+			<ColumnGridLayer {editor} />
 			<GuideLayer
 				{editor}
 				guides={session.guides}

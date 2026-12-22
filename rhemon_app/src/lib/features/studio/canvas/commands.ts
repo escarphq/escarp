@@ -220,6 +220,12 @@ export function createCanvasCommands(editor: CanvasEditor): Command[] {
 			run: () => (editor.gridSnapping = !editor.gridSnapping)
 		},
 		{
+			id: 'toggle-column-grid',
+			label: m.studio_command_column_grid(),
+			isAvailable: () => editor.columnGrid !== undefined,
+			run: () => (editor.columnGridVisible = !editor.columnGridVisible)
+		},
+		{
 			id: 'toggle-reader-preview',
 			label: m.studio_command_reader_preview(),
 			isAvailable: () => true,

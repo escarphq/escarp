@@ -7,6 +7,7 @@ import {
 	mapLayoutContainers,
 	resolveFrame,
 	resolveLayout,
+	resolveColumnGrid,
 	resolveLayouts,
 	type ResolvedLayout
 } from '#lib/features/documents/layout.ts';
@@ -23,6 +24,7 @@ import { DocumentStore } from '../core/document-store.svelte.ts';
 import { Selection } from '../core/selection.svelte.ts';
 import { canPerform, type CanvasAction } from '../elements/registry.ts';
 import { containsPoint, type Box, type Point, type Rect } from './geometry.ts';
+import { listColumns } from './column-grid.ts';
 import { collectFrames, collectHeights, findGrowth, makeRoomBelow, type Growth } from './growth.ts';
 import { listStackingOrder } from './layers.ts';
 import { mapLayerLocks, type LayerLock } from './locks.ts';
@@ -80,6 +82,7 @@ export class CanvasEditor {
 
 	breakpoint = $state<Breakpoint>('wide');
 	gridSnapping = $state(false);
+	columnGridVisible = $state(true);
 	readerPreview = $state(false);
 	hoveredId = $state<NodeId | undefined>(undefined);
 	textEdit = $state.raw<TextEditRequest | undefined>(undefined);
@@ -105,6 +108,10 @@ export class CanvasEditor {
 	readonly members: ReadonlySet<NodeId> = $derived(listScopeMembers(this.containers, this.scope));
 	readonly layouts = $derived(resolveLayouts(this.container));
 	readonly layout = $derived(this.layouts[this.breakpoint]);
+	readonly columnGrid = $derived(resolveColumnGrid(this.container, this.breakpoint));
+	readonly columns = $derived(
+		this.columnGrid && this.layout ? listColumns(this.columnGrid, this.layout.width) : []
+	);
 	readonly articleHeight = $derived(
 		findCanvas(this.document, this.document.root, this.breakpoint)?.height
 	);

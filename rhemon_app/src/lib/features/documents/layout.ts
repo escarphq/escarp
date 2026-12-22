@@ -1,11 +1,13 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 
+import { MAX_COLUMN_GRID_COUNT, MIN_COLUMN_GRID_COUNT } from './limits.ts';
 import type { DocumentTree } from './tree.ts';
 import type {
 	ArticleDocument,
 	AutoAlign,
 	AutoDirection,
 	Breakpoint,
+	ColumnGrid,
 	DocumentNode,
 	Frame,
 	Frames,
@@ -55,6 +57,12 @@ export interface ResolvedAutoLayout {
 }
 
 export type ResolvedAutoLayouts = Partial<Record<Breakpoint, ResolvedAutoLayout>>;
+
+export interface ResolvedColumnGrid {
+	count: number;
+	gutter: number;
+	margin: number;
+}
 
 function isRecord(value: unknown): value is Record<string, unknown> {
 	return typeof value === 'object' && value !== null;
@@ -133,6 +141,47 @@ export function resolveLayout(
 		height,
 		paddingBottom: container?.type !== 'group' && isSpacing(paddingBottom) ? paddingBottom : 0
 	};
+}
+
+function readColumnGrid(grid: unknown): ResolvedColumnGrid | undefined {
+	if (!isRecord(grid)) return undefined;
+	const { count, gutter = 0, margin = 0 } = grid;
+	if (typeof count !== 'number' || !Number.isInteger(count)) return undefined;
+	if (count < MIN_COLUMN_GRID_COUNT || count > MAX_COLUMN_GRID_COUNT) return undefined;
+	if (!isSpacing(gutter) || !isSpacing(margin)) return undefined;
+	return { count, gutter, margin };
+}
+
+export function resolveColumnGrid(
+	container: DocumentNode | undefined,
+	breakpoint: Breakpoint
+): ResolvedColumnGrid | undefined {
+	const own = findOwnLayout(container, breakpoint);
+	if (!own || !isFreeLayout(own.layout)) return undefined;
+	return readColumnGrid(own.layout.columnGrid);
+}
+
+export function withColumnGrid(
+	container: DocumentNode,
+	breakpoint: Breakpoint,
+	grid: ResolvedColumnGrid | undefined
+): Layouts | undefined {
+	const layouts = readLayouts(container);
+	const layout: unknown = layouts?.[breakpoint];
+	if (!layouts || !isRecord(layout) || !isFreeLayout(layout)) return undefined;
+	const next: FreeLayout = { ...layout };
+	if (grid) {
+		const current: unknown = layout.columnGrid;
+		const written: ColumnGrid = { ...(isRecord(current) ? current : {}), count: grid.count };
+		if (grid.gutter > 0) written.gutter = grid.gutter;
+		else delete written.gutter;
+		if (grid.margin > 0) written.margin = grid.margin;
+		else delete written.margin;
+		next.columnGrid = written;
+	} else {
+		delete next.columnGrid;
+	}
+	return { ...layouts, [breakpoint]: next };
 }
 
 export function resolveAutoLayout(

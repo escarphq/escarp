@@ -35,7 +35,8 @@ import { hitsPath } from '../drawing/path-nodes.ts';
 import { frameOperations } from './grouping.ts';
 import { RESIZE_HANDLES, resizeBox, type ResizeHandle } from './resize.ts';
 import { pickBoxes } from './scope.ts';
-import type { Guide, RulerGuide } from './snapping.ts';
+import { mergeSnapLines, type Guide, type RulerGuide } from './snapping.ts';
+import { collectColumnLines } from './column-grid.ts';
 import { translateFrames } from './transforms.ts';
 
 const PRIMARY_BUTTON = 0;
@@ -398,8 +399,13 @@ export class CanvasInteraction {
 		const targets = pickBoxes(editor.boxes, editor.members);
 		const ignored = [...moving, ...editor.connectors.keys()];
 		const rulerGuides = editor.scoped ? [] : this.#readRulerGuides();
+		const lines = collectSnapTargets(targets, ignored, editor.canvasArea, rulerGuides);
+		const columns =
+			editor.columnGridVisible && editor.canvasArea
+				? collectColumnLines(editor.columns, editor.canvasArea)
+				: undefined;
 		return {
-			lines: collectSnapTargets(targets, ignored, editor.canvasArea, rulerGuides),
+			lines: columns ? mergeSnapLines(lines, columns) : lines,
 			threshold: SNAP_DISTANCE / editor.screenScale,
 			gridSize: editor.gridSnapping ? GRID_SIZE : undefined
 		};

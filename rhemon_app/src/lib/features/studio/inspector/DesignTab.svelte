@@ -15,6 +15,7 @@
 	import EmptyHint from './EmptyHint.svelte';
 	import FigureImageSection from './FigureImageSection.svelte';
 	import FillSection from './FillSection.svelte';
+	import ColumnGridSection from './ColumnGridSection.svelte';
 	import GroupLayoutSection from './GroupLayoutSection.svelte';
 	import IssuesSection from './IssuesSection.svelte';
 	import LayerOrderButtons from './LayerOrderButtons.svelte';
@@ -82,6 +83,7 @@
 		<TableDesign id={ids[0]} />
 	{:else if kind === 'group' && ids.length === 1}
 		<GroupLayoutSection id={ids[0]} />
+		<ColumnGridSection id={ids[0]} />
 	{/if}
 	<StyleSections {ids} />
 	{#if placed.length > 0}

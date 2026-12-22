@@ -86,6 +86,7 @@
 	--studio-danger: #f0857c;
 	--studio-success: #6fcf97;
 	--studio-guide: #2fb0d8;
+	--studio-column-grid: color-mix(in srgb, var(--studio-accent) 8%, transparent);
 	color-scheme: dark;
 }
 
@@ -114,6 +115,7 @@
 	--studio-danger: #b33736;
 	--studio-success: #006e3b;
 	--studio-guide: #0b8fbf;
+	--studio-column-grid: color-mix(in srgb, var(--studio-accent) 10%, transparent);
 	--studio-shadow-menu: 0 8px 24px oklch(0% 0 0 / 0.14), 0 0 0 1px var(--studio-border-strong);
 	color-scheme: light;
 }
