@@ -514,8 +514,9 @@ async fn admit_contributor<'a>(
             Ok(None)
         }
         Contributor::Bot(principal) => {
+            let write = state.bots.begin_write(principal.bot)?;
             check_bot_publishing_allowance(&state.db, principal, &state.bots, publication).await?;
-            Ok(Some(state.bots.begin_write(principal.bot)?))
+            Ok(Some(write))
         }
     }
 }

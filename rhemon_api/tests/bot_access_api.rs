@@ -39,6 +39,14 @@ const BOT_DOCUMENT_WRITES: usize = 4;
 const SUMMARY: &str = "Fix a typo";
 
 fn bot_app(pool: PgPool, config: BotConfig) -> TestApp {
+    bot_app_with_document_writes(pool, config, BOT_DOCUMENT_WRITES)
+}
+
+fn bot_app_with_document_writes(
+    pool: PgPool,
+    config: BotConfig,
+    document_writes: usize,
+) -> TestApp {
     let mut app = TestApp::new(pool.clone());
     let sessions = SessionConfig {
         login_rate_limit_requests: GENEROUS_LIMIT,
@@ -48,7 +56,7 @@ fn bot_app(pool: PgPool, config: BotConfig) -> TestApp {
     let articles = ArticleConfig {
         creation_limit: GENEROUS_LIMIT,
         publish_limit: GENEROUS_LIMIT,
-        document_write_concurrency: NonZeroUsize::new(BOT_DOCUMENT_WRITES).unwrap(),
+        document_write_concurrency: NonZeroUsize::new(document_writes).unwrap(),
         ..ArticleConfig::default()
     };
     let state = AppState::new(
@@ -63,7 +71,7 @@ fn bot_app(pool: PgPool, config: BotConfig) -> TestApp {
     .with_drafts(&DraftConfig::default())
     .with_bots(BotSettings::new(
         &config,
-        NonZeroUsize::new(BOT_DOCUMENT_WRITES).unwrap(),
+        NonZeroUsize::new(document_writes).unwrap(),
     ));
     app.router = build_router(state);
     app
@@ -695,6 +703,29 @@ async fn bots_create_articles_with_the_capability(pool: PgPool) {
     .expect(StatusCode::CREATED);
     assert_eq!(created.body["revision"]["author"]["username"], "creatorbot");
     assert_eq!(revision_count(&app, bot).await, 1);
+}
+
+#[sqlx::test(migrations = "../migrations")]
+async fn bots_leave_a_single_document_write_to_people(pool: PgPool) {
+    let app = bot_app_with_document_writes(pool, without_cooldown(), 1);
+    let jane = app.sign_in("jane").await;
+    let article = publish_article(&app, &jane).await;
+    let (bot, token) = writing_bot(&app, &jane, "typobot").await;
+
+    let rejected = edit_as_bot(&app, &token, &article)
+        .await
+        .expect_error(StatusCode::SERVICE_UNAVAILABLE, "bot_writes_unavailable");
+    assert!(rejected.headers.get(RETRY_AFTER).is_none());
+    assert_eq!(revision_count(&app, bot).await, 0);
+
+    app.write(
+        Method::POST,
+        &format!("/api/v1/articles/{}/revisions", article.id),
+        &jane,
+        revision_body(article.head, SUMMARY),
+    )
+    .await
+    .expect(StatusCode::CREATED);
 }
 
 #[sqlx::test(migrations = "../migrations")]

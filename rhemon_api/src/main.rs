@@ -565,6 +565,13 @@ async fn run(config: Config) -> Result<(), StartupError> {
         tracing::warn!("search is disabled; no search provider is configured");
     }
 
+    let bots = BotSettings::new(&config.bots, config.articles.document_write_concurrency);
+    if !bots.accepts_document_writes() {
+        tracing::warn!(
+            "bots cannot write documents; RHEMON_ARTICLE_DOCUMENT_WRITE_CONCURRENCY is below 2"
+        );
+    }
+
     let listener = TcpListener::bind(config.bind_address)
         .await
         .map_err(StartupError::Bind)?;
@@ -582,10 +589,7 @@ async fn run(config: Config) -> Result<(), StartupError> {
     .with_document_reads(Arc::new(DocumentReads::new(
         config.document_reads.memory_bytes,
     )))
-    .with_bots(BotSettings::new(
-        &config.bots,
-        config.articles.document_write_concurrency,
-    ))
+    .with_bots(bots)
     .with_drafts(&config.drafts)
     .with_media(Arc::clone(&media_state))
     .with_search(Arc::clone(&search))

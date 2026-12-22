@@ -26,7 +26,6 @@ const READS_PER_OWNER: u32 = 600;
 const SEARCHES_PER_OWNER: u32 = 60;
 const REJECTED_TOKENS_PER_CLIENT: u32 = 30;
 const REJECTED_TOKEN_WINDOW: Duration = Duration::from_secs(10 * 60);
-const DEFAULT_DOCUMENT_WRITE_CONCURRENCY: usize = 2;
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub struct BotPublishingBudget {
@@ -67,6 +66,8 @@ pub(crate) enum BotWriteBusy {
     BotWriting,
     #[error("too many documents are being written by bots")]
     DocumentWrites,
+    #[error("bots cannot write documents on this server")]
+    DocumentWritesUnavailable,
 }
 
 pub struct BotSettings {
@@ -78,20 +79,13 @@ pub struct BotSettings {
     owner_searches: RateLimiter<IdentityId>,
     rejected_tokens: RateLimiter,
     document_writes: Semaphore,
+    document_write_share: usize,
     writing_bots: Mutex<HashSet<IdentityId>>,
-}
-
-impl Default for BotSettings {
-    fn default() -> Self {
-        Self::new(
-            &BotConfig::default(),
-            NonZeroUsize::new(DEFAULT_DOCUMENT_WRITE_CONCURRENCY).unwrap_or(NonZeroUsize::MIN),
-        )
-    }
 }
 
 impl BotSettings {
     pub fn new(config: &BotConfig, document_write_concurrency: NonZeroUsize) -> Self {
+        let document_write_share = document_write_concurrency.get() / 2;
         Self {
             limits: BotLimits {
                 bots_per_owner: i64::from(config.bots_per_account),
@@ -109,9 +103,14 @@ impl BotSettings {
             owner_reads: RateLimiter::new(READS_PER_OWNER, READ_WINDOW),
             owner_searches: RateLimiter::new(SEARCHES_PER_OWNER, READ_WINDOW),
             rejected_tokens: RateLimiter::new(REJECTED_TOKENS_PER_CLIENT, REJECTED_TOKEN_WINDOW),
-            document_writes: Semaphore::new((document_write_concurrency.get() / 2).max(1)),
+            document_writes: Semaphore::new(document_write_share),
+            document_write_share,
             writing_bots: Mutex::new(HashSet::new()),
         }
+    }
+
+    pub fn accepts_document_writes(&self) -> bool {
+        self.document_write_share > 0
     }
 
     pub(super) fn describe_limits(&self) -> BotRequestLimits {
@@ -159,6 +158,9 @@ impl BotSettings {
     }
 
     pub(crate) fn begin_write(&self, bot: IdentityId) -> Result<BotWrite<'_>, BotWriteBusy> {
+        if !self.accepts_document_writes() {
+            return Err(BotWriteBusy::DocumentWritesUnavailable);
+        }
         let mut writing = self
             .writing_bots
             .lock()
@@ -202,5 +204,56 @@ impl Drop for BotWrite<'_> {
             .lock()
             .unwrap_or_else(PoisonError::into_inner)
             .remove(&self.bot);
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use uuid::Uuid;
+
+    use super::*;
+
+    fn settings(document_write_concurrency: usize) -> BotSettings {
+        BotSettings::new(
+            &BotConfig::default(),
+            NonZeroUsize::new(document_write_concurrency).unwrap(),
+        )
+    }
+
+    fn bot() -> IdentityId {
+        IdentityId::from_uuid(Uuid::now_v7())
+    }
+
+    #[test]
+    fn leaves_the_only_document_write_to_people() {
+        let settings = settings(1);
+
+        assert!(!settings.accepts_document_writes());
+        assert!(matches!(
+            settings.begin_write(bot()),
+            Err(BotWriteBusy::DocumentWritesUnavailable)
+        ));
+    }
+
+    #[test]
+    fn gives_bots_at_most_half_of_the_document_writes() {
+        for (concurrency, share) in [(2, 1), (3, 1), (4, 2), (5, 2)] {
+            let settings = settings(concurrency);
+            let writes: Vec<_> = (0..share)
+                .map(|_| settings.begin_write(bot()).unwrap())
+                .collect();
+            let permits: Vec<_> = writes
+                .iter()
+                .map(|write| write.begin_document_write().unwrap())
+                .collect();
+            let extra = settings.begin_write(bot()).unwrap();
+
+            assert!(matches!(
+                extra.begin_document_write(),
+                Err(BotWriteBusy::DocumentWrites)
+            ));
+            drop(permits);
+            assert!(extra.begin_document_write().is_ok());
+        }
     }
 }

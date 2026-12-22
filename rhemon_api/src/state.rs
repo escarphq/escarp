@@ -11,8 +11,8 @@ use crate::{
     background_tasks::BackgroundTasks,
     client_ip::TrustedProxies,
     config::{
-        ArticleConfig, DraftConfig, EmailVerificationConfig, RegistrationConfig, ReportConfig,
-        SessionConfig,
+        ArticleConfig, BotConfig, DraftConfig, EmailVerificationConfig, RegistrationConfig,
+        ReportConfig, SessionConfig,
     },
     document_reads::DocumentReads,
     drafts::DraftState,
@@ -66,7 +66,10 @@ impl AppState {
                 mailer,
                 &background_tasks,
             )),
-            bots: Arc::new(BotSettings::default()),
+            bots: Arc::new(BotSettings::new(
+                &BotConfig::default(),
+                articles.document_write_concurrency,
+            )),
             account_exports: Arc::new(AccountExports::default()),
             sessions: Arc::new(SessionSettings::new(sessions)),
             articles: Arc::new(ArticleState::new(articles)),

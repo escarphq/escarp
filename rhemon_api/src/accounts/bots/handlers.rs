@@ -104,6 +104,11 @@ impl From<BotWriteBusy> for ApiError {
             BotWriteBusy::DocumentWrites => Self::ServiceBusy {
                 retry_after: BOT_WRITE_RETRY_AFTER,
             },
+            BotWriteBusy::DocumentWritesUnavailable => Self::ServiceUnavailable {
+                code: "bot_writes_unavailable",
+                message: error.to_string(),
+                retry_after: None,
+            },
         }
     }
 }

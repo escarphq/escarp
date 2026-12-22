@@ -2451,8 +2451,10 @@ paths:
         owner is restricted (`403 account_restricted`). All bots of one owner
         share one publishing budget (`429 rate_limited`), and each bot may have
         only one write in progress (`429 too_many_concurrent_requests`). Bots
-        use at most half of the document write capacity
-        (`503 service_busy`). The limits are listed by `showBotPrincipal`.
+        use at most half of the document write capacity, rounded down
+        (`503 service_busy`); where that is none, bots cannot write documents
+        (`503 bot_writes_unavailable`). The limits are listed by
+        `showBotPrincipal`.
       tags: [articles]
       security:
         - sessionCookie: []
@@ -2741,8 +2743,10 @@ paths:
         article at most once per cooldown window
         (`429 article_cooldown` with `Retry-After`), and each bot may have only
         one write in progress (`429 too_many_concurrent_requests`). Bots use at
-        most half of the document write capacity (`503 service_busy`). The
-        limits are listed by `showBotPrincipal`.
+        most half of the document write capacity, rounded down
+        (`503 service_busy`); where that is none, bots cannot write documents
+        (`503 bot_writes_unavailable`). The limits are listed by
+        `showBotPrincipal`.
       tags: [articles]
       security:
         - sessionCookie: []
@@ -14048,9 +14052,10 @@ components:
     DocumentWritesBusy:
       description: >
         The server is processing as many article documents as it allows at
-        once, or is receiving as many request bodies as its memory allows.
-        Bots may use only half of the document write capacity. Code:
-        `service_busy`.
+        once, or is receiving as many request bodies as its memory allows
+        (`service_busy`, with `Retry-After`). Bots may use only half of the
+        document write capacity, rounded down; where that is none, bot writes
+        are rejected with `bot_writes_unavailable` and no `Retry-After`.
       headers:
         Retry-After:
           $ref: "#/components/headers/RetryAfter"
