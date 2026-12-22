@@ -19,7 +19,12 @@ export interface ElementContent {
 	content: unknown;
 }
 
-const PRESENTATION_FIELDS: ReadonlySet<string> = new Set(['frames', 'layouts', 'style']);
+const PRESENTATION_FIELDS: ReadonlySet<string> = new Set([
+	'frames',
+	'layouts',
+	'style',
+	'stylePreset'
+]);
 
 const PRESENTATION_FIELDS_BY_TYPE: Readonly<Partial<Record<KnownNodeType, ReadonlySet<string>>>> = {
 	figure: new Set(['crop', 'fit']),

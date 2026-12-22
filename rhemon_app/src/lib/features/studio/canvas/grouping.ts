@@ -58,6 +58,7 @@ const GROUP_FIELDS: ReadonlySet<string> = new Set([
 	'layouts',
 	'frames',
 	'style',
+	'stylePreset',
 	'name',
 	'locked'
 ]);

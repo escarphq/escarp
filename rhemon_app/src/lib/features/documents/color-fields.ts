@@ -16,7 +16,15 @@ const STYLE_COLOR_PATHS: readonly ColorPath[] = [
 	['style', 'shadows', EVERY_ITEM, 'color']
 ];
 
+const PRESET_COLOR_PATHS: readonly ColorPath[] = STYLE_COLOR_PATHS.map((path) => [
+	'stylePresets',
+	EVERY_ITEM,
+	...path
+]);
+
 const NODE_COLOR_PATHS: Readonly<Record<string, readonly ColorPath[]>> = {
+	article: PRESET_COLOR_PATHS,
+	profile: PRESET_COLOR_PATHS,
 	shape: [['fill']],
 	path: [['fill'], ['stroke', 'color']],
 	connector: [['stroke', 'color']],

@@ -120,11 +120,11 @@ describe('duplicating named and locked nodes', () => {
 				locked: true,
 				frames: { wide }
 			},
-			shape: { ...document.nodes.shape, name: 'Backdrop', locked: true }
+			shape: { ...document.nodes.shape, name: 'Backdrop', locked: true, stylePreset: 'card' }
 		}
 	};
 
-	it('keeps names and column grids and drops locks', () => {
+	it('keeps names, style links and column grids and drops locks', () => {
 		let counter = 0;
 
 		const [operation] = duplicateNodes(named, ['group'], () => `copy-${(counter += 1)}`);
@@ -134,7 +134,7 @@ describe('duplicating named and locked nodes', () => {
 		expect(group).toMatchObject({ name: 'Card', layouts: { wide: { columnGrid: grid } } });
 		expect(group).not.toHaveProperty('locked');
 		const [child] = group.children as string[];
-		expect(operation.nodes[child]).toMatchObject({ name: 'Backdrop' });
+		expect(operation.nodes[child]).toMatchObject({ name: 'Backdrop', stylePreset: 'card' });
 		expect(operation.nodes[child]).not.toHaveProperty('locked');
 	});
 

@@ -337,6 +337,27 @@ describe('ungroupNodes', () => {
 		expect(listFrameViolations(released)).toEqual([]);
 	});
 
+	it('drops the style link of the group and keeps those of its elements', () => {
+		const document = createDocument();
+		const linked = {
+			...document,
+			nodes: { ...document.nodes, intro: { ...document.nodes.intro, stylePreset: 'quote' } }
+		};
+		const { document: grouped } = apply(linked, groupNodes(linked, ['intro'], 'group'));
+		const style = { radius: 8 };
+		const group = { ...grouped.nodes.group, style, stylePreset: 'card' };
+		const styled = { ...grouped, nodes: { ...grouped.nodes, group } };
+
+		expect(describeUngroupBlocker(styled, ['group'])).toBeUndefined();
+		const { document: released } = apply(
+			styled,
+			ungroupNodes(styled, ['group'], () => 'kept')
+		);
+		expect(released.nodes.kept).toMatchObject({ type: 'shape', style });
+		expect(released.nodes.kept).not.toHaveProperty('stylePreset');
+		expect(released.nodes.intro.stylePreset).toBe('quote');
+	});
+
 	it('refuses groups with fields Studio does not know', () => {
 		const document = createDocument();
 		const { document: grouped } = apply(document, groupNodes(document, ['intro'], 'group'));

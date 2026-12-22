@@ -69,16 +69,63 @@ const COLORED = createDocument({
 	}
 });
 
+const PRESET_STYLE = {
+	typography: { color: '#112233' },
+	background: {
+		color: '#ffeedd',
+		gradient: {
+			type: 'linear',
+			angle: 90,
+			stops: [
+				{ color: '#ffeedd', position: 0 },
+				{ color: '#445566', position: 1 }
+			]
+		}
+	},
+	border: { color: '#112233', width: 2 },
+	shadows: [{ x: 0, y: 4, blur: 8, color: '#ffeedd' }]
+} as const;
+
+const PRESETS = {
+	...COLORED,
+	nodes: {
+		...COLORED.nodes,
+		article: {
+			...COLORED.nodes.article,
+			stylePresets: [{ id: 'card', name: 'Card', style: PRESET_STYLE }]
+		}
+	}
+} as ArticleDocument;
+
+function expectEveryColorLocated(document: ArticleDocument, name: string) {
+	const found: string[] = [];
+	for (const [id, node] of Object.entries(document.nodes)) findColorStrings(node, id, found);
+	const located = [...listColorLocations(document), ...listPaletteLocations(document)].map(
+		({ nodeId, path: steps }) => [nodeId, ...steps].join('.')
+	);
+	expect(located.toSorted(), name).toEqual(found.toSorted());
+}
+
 describe('color fields', () => {
 	it('find every color in every fixture', () => {
-		for (const [path, document] of Object.entries(fixtures)) {
-			const found: string[] = [];
-			for (const [id, node] of Object.entries(document.nodes)) findColorStrings(node, id, found);
-			const located = [...listColorLocations(document), ...listPaletteLocations(document)].map(
-				({ nodeId, path: steps }) => [nodeId, ...steps].join('.')
-			);
-			expect(located.toSorted(), path).toEqual(found.toSorted());
-		}
+		for (const [path, document] of Object.entries(fixtures))
+			expectEveryColorLocated(document, path);
+	});
+
+	it('find every color in style presets', () => {
+		expectEveryColorLocated(PRESETS, 'style presets');
+	});
+
+	it('replace a color in style presets as well', () => {
+		const { document } = applyTransaction(PRESETS, {
+			label: 'Replace',
+			operations: replaceColor(PRESETS, '#FFEEDD', '#0055aa')
+		});
+		const [preset] = document.nodes.article.stylePresets as { style: unknown }[];
+
+		expect(JSON.stringify(preset.style)).not.toContain('#ffeedd');
+		expect(JSON.stringify(preset.style).match(/#0055aa/g)).toHaveLength(3);
+		expect(document.nodes.box.fill).toBe('#0055aa');
 	});
 
 	it('lists the colors of a document by how often they are used', () => {
