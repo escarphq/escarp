@@ -10,8 +10,9 @@ use super::{
 use crate::{
     accounts::{
         ExportedAccount, IdentityId, find_exported_profile, find_exported_profile_document,
-        list_exported_badges, list_exported_bot_capability_requests, list_exported_bot_tokens,
-        list_exported_bots, list_exported_restrictions, list_exported_sessions,
+        list_exported_badges, list_exported_bot_capability_grants,
+        list_exported_bot_capability_requests, list_exported_bot_tokens, list_exported_bots,
+        list_exported_restrictions, list_exported_sessions,
     },
     articles::{
         find_exported_read_marker, list_exported_article_changes, list_exported_comments,
@@ -147,6 +148,10 @@ async fn write_sections(
     write_bot_consents(pool, id, writer).await?;
     write_list(writer, "bot_capability_requests", |after| {
         list_exported_bot_capability_requests(pool, id, after)
+    })
+    .await?;
+    write_list(writer, "bot_capability_grants", |after| {
+        list_exported_bot_capability_grants(pool, id, after)
     })
     .await?;
     write_list(writer, "bot_tokens", |after| {

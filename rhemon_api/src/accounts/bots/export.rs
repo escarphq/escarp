@@ -111,6 +111,45 @@ pub(crate) async fn list_exported_bot_capability_requests(
     ))
 }
 
+#[derive(Serialize, sqlx::FromRow)]
+pub(crate) struct ExportedBotCapabilityGrant {
+    id: Uuid,
+    bot_id: Uuid,
+    capability: String,
+    granted_at: String,
+    note: Option<String>,
+    ended_at: Option<String>,
+    end_note: Option<String>,
+}
+
+pub(crate) async fn list_exported_bot_capability_grants(
+    pool: &PgPool,
+    owner: IdentityId,
+    before: Option<Uuid>,
+) -> Result<ExportPage<ExportedBotCapabilityGrant, Uuid>, sqlx::Error> {
+    let grants = sqlx::query_as(concat!(
+        "SELECT grants.id, grants.bot_id, grants.capability, ",
+        utc_timestamp!("grants.granted_at"),
+        " AS granted_at, grants.note, ",
+        utc_timestamp!("grants.ended_at"),
+        " AS ended_at, grants.end_note
+         FROM bot_capability_grants AS grants
+         JOIN bots ON bots.id = grants.bot_id
+         WHERE bots.owner_id = $1 AND grants.id < $2
+         ORDER BY grants.id DESC
+         LIMIT $3"
+    ))
+    .bind(owner)
+    .bind(before.unwrap_or(Uuid::max()))
+    .bind(EXPORT_PAGE_SIZE)
+    .fetch_all(pool)
+    .await?;
+    Ok(ExportPage::from_rows(
+        grants,
+        |grant: &ExportedBotCapabilityGrant| grant.id,
+    ))
+}
+
 pub(crate) async fn list_exported_bot_tokens(
     pool: &PgPool,
     owner: IdentityId,

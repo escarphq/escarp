@@ -17,7 +17,8 @@ use std::time::Duration;
 
 pub(crate) use authentication::{Contributor, authenticate_bots};
 pub(crate) use export::{
-    list_exported_bot_capability_requests, list_exported_bot_tokens, list_exported_bots,
+    list_exported_bot_capability_grants, list_exported_bot_capability_requests,
+    list_exported_bot_tokens, list_exported_bots,
 };
 pub(super) use handlers::routes;
 pub use models::{BotCapability, BotState, PublicBot};

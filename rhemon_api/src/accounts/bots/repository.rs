@@ -4,9 +4,9 @@ use sqlx::{PgConnection, PgExecutor};
 use uuid::Uuid;
 
 use super::models::{
-    BotCapability, BotCapabilityRequestRow, BotGrantRow, BotListFilter, BotRequestDecisionRow,
-    BotRow, BotState, BotTokenRow, LockedBot, PrincipalRow, PublicationStanding,
-    TokenRevocationReason,
+    BotCapability, BotCapabilityRequestRow, BotEndedGrantRow, BotGrantRow, BotListFilter,
+    BotRequestDecisionRow, BotRow, BotState, BotTokenRow, LockedBot, PrincipalRow,
+    PublicationStanding, TokenRevocationReason,
 };
 use crate::{
     accounts::{IdentityId, sessions::SessionId},
@@ -350,14 +350,16 @@ pub(super) async fn end_grant(
     bot: IdentityId,
     capability: BotCapability,
     actor: IdentityId,
+    note: Option<&str>,
 ) -> Result<bool, sqlx::Error> {
     let ended = sqlx::query(
-        "UPDATE bot_capability_grants SET ended_at = now(), ended_by = $3
+        "UPDATE bot_capability_grants SET ended_at = now(), ended_by = $3, end_note = $4
          WHERE bot_id = $1 AND capability = $2 AND ended_at IS NULL",
     )
     .bind(bot)
     .bind(capability.key())
     .bind(actor)
+    .bind(note)
     .execute(connection)
     .await?;
     Ok(ended.rows_affected() > 0)
@@ -468,6 +470,49 @@ struct GrantWithBot {
 
 impl GrantWithBot {
     fn split(self) -> (Uuid, BotGrantRow) {
+        (self.bot_id, self.grant)
+    }
+}
+
+pub(super) async fn list_ended_grants(
+    executor: impl PgExecutor<'_>,
+    bots: &[Uuid],
+) -> Result<Vec<(Uuid, BotEndedGrantRow)>, sqlx::Error> {
+    let rows: Vec<EndedGrantWithBot> = sqlx::query_as(concat!(
+        "SELECT DISTINCT ON (ended.bot_id, ended.capability)
+                ended.bot_id, ended.capability, ",
+        utc_timestamp!("ended.granted_at"),
+        " AS granted_at, ",
+        utc_timestamp!("ended.ended_at"),
+        " AS ended_at, ended.ended_by, enders.username AS ended_by_username,
+         ended.end_note AS note
+         FROM bot_capability_grants AS ended
+         LEFT JOIN identities AS enders ON enders.id = ended.ended_by
+         WHERE ended.bot_id = ANY($1)
+           AND ended.ended_at IS NOT NULL
+           AND NOT EXISTS (
+               SELECT 1 FROM bot_capability_grants AS current
+               WHERE current.bot_id = ended.bot_id
+                 AND current.capability = ended.capability
+                 AND current.ended_at IS NULL
+           )
+         ORDER BY ended.bot_id, ended.capability, ended.ended_at DESC, ended.id DESC"
+    ))
+    .bind(bots)
+    .fetch_all(executor)
+    .await?;
+    Ok(rows.into_iter().map(EndedGrantWithBot::split).collect())
+}
+
+#[derive(sqlx::FromRow)]
+struct EndedGrantWithBot {
+    bot_id: Uuid,
+    #[sqlx(flatten)]
+    grant: BotEndedGrantRow,
+}
+
+impl EndedGrantWithBot {
+    fn split(self) -> (Uuid, BotEndedGrantRow) {
         (self.bot_id, self.grant)
     }
 }

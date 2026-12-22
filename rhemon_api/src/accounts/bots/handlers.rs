@@ -557,11 +557,15 @@ async fn revoke_capability(
     State(state): State<AppState>,
     CsrfProtectedSession(session): CsrfProtectedSession,
     Path((bot_id, capability)): Path<(String, String)>,
+    body: Result<Option<Json<OptionalNoteBody>>, JsonRejection>,
 ) -> Result<Response, ApiError> {
     let bot = parse_id(&bot_id)?;
     let capability = parse_capability_path(&capability)?;
+    let note = read_optional_note(body)?;
 
-    let bot = moderation::revoke_capability(&state.db, session.user_id, bot, capability).await?;
+    let bot =
+        moderation::revoke_capability(&state.db, session.user_id, bot, capability, note.as_deref())
+            .await?;
     tracing::info!(bot_id = %bot.id.as_uuid(), capability = capability.key(), "bot capability revoked");
     Ok(private_json(BotResponse { bot }))
 }

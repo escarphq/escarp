@@ -151,20 +151,62 @@ async fn moderators_grant_and_revoke_capabilities(pool: PgPool) {
         Value::Null
     );
 
+    assert_eq!(owned.body["bot"]["ended_capabilities"], json!([]));
+
+    app.write(Method::DELETE, &grant_path, &mona, json!({ "note": 5 }))
+        .await
+        .expect_error(StatusCode::BAD_REQUEST, "invalid_request_body");
     let revoked = app
-        .write(Method::DELETE, &grant_path, &mona, Value::Null)
+        .write(
+            Method::DELETE,
+            &grant_path,
+            &mona,
+            json!({ "note": "Edits lacked summaries." }),
+        )
         .await
         .expect(StatusCode::OK);
-    assert_eq!(revoked.body["bot"]["capabilities"], json!([]));
+    let revoked = &revoked.body["bot"];
+    assert_eq!(revoked["capabilities"], json!([]));
+    let ended = &revoked["ended_capabilities"];
+    assert_eq!(ended.as_array().unwrap().len(), 1);
+    assert_eq!(ended[0]["capability"], "articles.edit");
+    assert_eq!(ended[0]["ended_by"]["username"], "mona");
+    assert_eq!(ended[0]["note"], "Edits lacked summaries.");
+    assert!(ended[0]["granted_at"].is_string());
+    assert!(ended[0]["ended_at"].is_string());
     app.write(Method::DELETE, &grant_path, &mona, Value::Null)
         .await
         .expect(StatusCode::OK);
+
+    let owned = app
+        .read(&format!("/api/v1/bots/{bot}"), Some(&jane))
+        .await
+        .expect(StatusCode::OK);
+    let ended = &owned.body["bot"]["ended_capabilities"][0];
+    assert_eq!(ended["note"], "Edits lacked summaries.");
+    assert_eq!(ended["ended_by"], Value::Null);
+
+    let granted_again = app
+        .write(Method::PUT, &grant_path, &mona, Value::Null)
+        .await
+        .expect(StatusCode::OK);
+    assert_eq!(granted_again.body["bot"]["ended_capabilities"], json!([]));
+    let revoked_again = app
+        .write(Method::DELETE, &grant_path, &mona, Value::Null)
+        .await
+        .expect(StatusCode::OK);
+    assert_eq!(
+        revoked_again.body["bot"]["ended_capabilities"][0]["note"],
+        Value::Null
+    );
 
     let entries = app.audit_entries(bot).await;
     assert_eq!(
         actions(&entries),
         [
             "bot.created",
+            "bot.capability_granted",
+            "bot.capability_revoked",
             "bot.capability_granted",
             "bot.capability_revoked"
         ]
@@ -176,6 +218,7 @@ async fn moderators_grant_and_revoke_capabilities(pool: PgPool) {
     assert_eq!(entries[1].1, Some(mona.user_id.as_uuid()));
     for (_, _, _, details) in &entries {
         assert!(!details.to_string().contains("source"));
+        assert!(!details.to_string().contains("summaries"));
     }
 }
 

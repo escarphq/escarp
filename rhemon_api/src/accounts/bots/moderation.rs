@@ -72,10 +72,11 @@ pub(crate) async fn revoke_capability(
     actor: IdentityId,
     bot: Uuid,
     capability: BotCapability,
+    note: Option<&str>,
 ) -> Result<Bot, BotError> {
     let (mut transaction, _) = begin_moderation(pool, actor, bot).await?;
     let id = IdentityId::from_uuid(bot);
-    if repository::end_grant(&mut transaction, id, capability, actor).await? {
+    if repository::end_grant(&mut transaction, id, capability, actor, note).await? {
         record_bot_event(
             &mut transaction,
             Some(actor),

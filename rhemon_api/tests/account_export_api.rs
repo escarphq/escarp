@@ -51,7 +51,7 @@ const INTRO: &str = "00000000-0000-7000-8000-000000000003";
 const PARAGRAPH: &str = "00000000-0000-7000-8000-000000000004";
 const FRESH_PARAGRAPH: &str = "00000000-0000-7000-8000-0000000000cc";
 
-const SECTIONS: [&str; 24] = [
+const SECTIONS: [&str; 25] = [
     "format",
     "version",
     "exported_at",
@@ -68,6 +68,7 @@ const SECTIONS: [&str; 24] = [
     "bots",
     "bot_licence_consents",
     "bot_capability_requests",
+    "bot_capability_grants",
     "bot_tokens",
     "media",
     "revisions",
@@ -1506,8 +1507,30 @@ async fn exports_the_licence_consents_of_owned_bots(pool: PgPool) {
     assert_eq!(requests[0]["decision"], "declined");
     assert_eq!(requests[0]["decision_note"], "Describe the edits first.");
     assert!(requests[0].get("decided_by").is_none());
+    sqlx::query(
+        "INSERT INTO bot_capability_grants
+             (id, bot_id, capability, granted_by, note, ended_at, ended_by, end_note)
+         VALUES (gen_random_uuid(), $1, 'articles.edit', gen_random_uuid(), 'Looks careful.',
+                 now(), gen_random_uuid(), 'Edits lacked summaries.')",
+    )
+    .bind(bot)
+    .execute(&app.pool)
+    .await
+    .unwrap();
+    let export = export_account(&app, &ada).await;
+    let grants = entries(&export, "bot_capability_grants");
+    assert_eq!(grants.len(), 1);
+    assert_eq!(grants[0]["bot_id"], bot.to_string());
+    assert_eq!(grants[0]["capability"], "articles.edit");
+    assert_eq!(grants[0]["note"], "Looks careful.");
+    assert_eq!(grants[0]["end_note"], "Edits lacked summaries.");
+    assert_is_timestamp(&grants[0]["granted_at"]);
+    assert_is_timestamp(&grants[0]["ended_at"]);
+    assert!(grants[0].get("granted_by").is_none());
+    assert!(grants[0].get("ended_by").is_none());
 
     let other = export_account(&app, &grace).await;
     assert!(entries(&other, "bot_licence_consents").is_empty());
     assert!(entries(&other, "bot_capability_requests").is_empty());
+    assert!(entries(&other, "bot_capability_grants").is_empty());
 }

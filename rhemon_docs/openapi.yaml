@@ -6225,9 +6225,11 @@ paths:
       summary: Revoke a capability of a bot
       description: >
         Requires `bots.manage`. Ends the current grant; publications that are
-        in progress fail with `missing_capability`. Revoking a capability the
-        bot does not hold changes nothing. Recorded in the audit log as
-        `bot.capability_revoked`.
+        in progress fail with `missing_capability`. The optional note explains
+        the revocation; the owner sees it in `ended_capabilities`. Revoking a
+        capability the bot does not hold changes nothing, including the note
+        of the earlier revocation. Recorded in the audit log as
+        `bot.capability_revoked`, without the note.
       tags: [bots]
       security:
         - sessionCookie: []
@@ -6235,6 +6237,16 @@ paths:
       parameters:
         - $ref: "#/components/parameters/BotId"
         - $ref: "#/components/parameters/BotCapabilityPath"
+      requestBody:
+        required: false
+        content:
+          application/json:
+            schema:
+              type: object
+              additionalProperties: false
+              properties:
+                note:
+                  $ref: "#/components/schemas/BotModerationText"
       responses:
         "200":
           description: The bot with its current capabilities.
@@ -6245,6 +6257,14 @@ paths:
             application/json:
               schema:
                 $ref: "#/components/schemas/BotResponse"
+        "400":
+          description: >
+            Malformed body (`invalid_request_body`) or an invalid note
+            (`invalid_note`).
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
         "401":
           $ref: "#/components/responses/Unauthenticated"
         "403":
@@ -8334,6 +8354,32 @@ components:
         note:
           type: [string, "null"]
           description: The note of the moderator who granted it; the owner sees it too.
+    BotEndedGrant:
+      type: object
+      required: [capability, granted_at, ended_at, ended_by, note]
+      properties:
+        capability:
+          $ref: "#/components/schemas/BotCapability"
+        granted_at:
+          type: string
+          format: date-time
+        ended_at:
+          type: string
+          format: date-time
+        ended_by:
+          description: >
+            Who revoked the grant or retired the bot. Only shown to the
+            moderation team; null for the owner and once the account no longer
+            exists.
+          oneOf:
+            - type: "null"
+            - $ref: "#/components/schemas/ActorReference"
+        note:
+          type: [string, "null"]
+          description: >
+            The note of the moderator who revoked it; the owner sees it too.
+            Null when the grant ended without a note, for example because the
+            bot was retired.
     BotCapabilityRequest:
       type: object
       required: [id, capability, reason, requested_at]
@@ -8406,6 +8452,7 @@ components:
         - disabled
         - retired_at
         - capabilities
+        - ended_capabilities
         - open_requests
         - last_decisions
         - active_tokens
@@ -8443,6 +8490,13 @@ components:
           description: The capabilities the bot currently holds.
           items:
             $ref: "#/components/schemas/BotGrant"
+        ended_capabilities:
+          type: array
+          description: >
+            The latest ended grant of each capability the bot no longer holds.
+            A capability disappears from this list when it is granted again.
+          items:
+            $ref: "#/components/schemas/BotEndedGrant"
         open_requests:
           type: array
           items:
@@ -9314,6 +9368,7 @@ components:
         - bots
         - bot_licence_consents
         - bot_capability_requests
+        - bot_capability_grants
         - bot_tokens
         - media
         - revisions
@@ -9671,6 +9726,40 @@ components:
                 type: [string, "null"]
                 format: date-time
               decision_note:
+                type: [string, "null"]
+        bot_capability_grants:
+          type: array
+          description: >
+            The capability grants of those bots, current and ended, with the
+            notes of the moderators. The moderators are not included.
+          items:
+            type: object
+            required:
+              - id
+              - bot_id
+              - capability
+              - granted_at
+              - note
+              - ended_at
+              - end_note
+            properties:
+              id:
+                type: string
+                format: uuid
+              bot_id:
+                type: string
+                format: uuid
+              capability:
+                type: string
+              granted_at:
+                type: string
+                format: date-time
+              note:
+                type: [string, "null"]
+              ended_at:
+                type: [string, "null"]
+                format: date-time
+              end_note:
                 type: [string, "null"]
         bot_tokens:
           type: array

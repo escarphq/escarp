@@ -8,9 +8,9 @@ use uuid::Uuid;
 
 use super::{
     models::{
-        Bot, BotCapability, BotCapabilityRequest, BotDisablement, BotGrant, BotOwner,
-        BotRequestDecision, BotRow, BotState, BotToken, LockedBot, PublicBot, PublicBotOwner,
-        TokenRevocationReason,
+        Bot, BotCapability, BotCapabilityRequest, BotDisablement, BotEndedGrant, BotGrant,
+        BotOwner, BotRequestDecision, BotRow, BotState, BotToken, LockedBot, PublicBot,
+        PublicBotOwner, TokenRevocationReason,
     },
     repository::{self, NewBotRow, NewTokenRow},
     token::BotTokenSecret,
@@ -565,6 +565,12 @@ pub(super) async fn assemble_bots(
             grants.entry(bot).or_default().push(grant);
         }
     }
+    let mut ended_grants: HashMap<Uuid, Vec<BotEndedGrant>> = HashMap::new();
+    for (bot, grant) in repository::list_ended_grants(&mut *connection, &ids).await? {
+        if let Some(grant) = BotEndedGrant::from_row(grant) {
+            ended_grants.entry(bot).or_default().push(grant);
+        }
+    }
     let mut requests: HashMap<Uuid, Vec<BotCapabilityRequest>> = HashMap::new();
     for (bot, request) in repository::list_open_requests(&mut *connection, &ids).await? {
         if let Some(request) = BotCapabilityRequest::from_row(request) {
@@ -607,6 +613,7 @@ pub(super) async fn assemble_bots(
                 disabled,
                 retired_at: row.retired_at,
                 capabilities: grants.remove(&id).unwrap_or_default(),
+                ended_capabilities: ended_grants.remove(&id).unwrap_or_default(),
                 open_requests: requests.remove(&id).unwrap_or_default(),
                 last_decisions: decisions.remove(&id).unwrap_or_default(),
                 active_tokens: row.active_tokens,

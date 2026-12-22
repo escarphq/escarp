@@ -169,6 +169,37 @@ impl BotGrant {
 }
 
 #[derive(sqlx::FromRow)]
+pub(super) struct BotEndedGrantRow {
+    pub(super) capability: String,
+    pub(super) granted_at: String,
+    pub(super) ended_at: String,
+    pub(super) ended_by: Option<Uuid>,
+    pub(super) ended_by_username: Option<String>,
+    pub(super) note: Option<String>,
+}
+
+#[derive(Debug, Serialize)]
+pub struct BotEndedGrant {
+    pub capability: BotCapability,
+    pub granted_at: String,
+    pub ended_at: String,
+    pub ended_by: Option<ActorReference>,
+    pub note: Option<String>,
+}
+
+impl BotEndedGrant {
+    pub(super) fn from_row(row: BotEndedGrantRow) -> Option<Self> {
+        Some(Self {
+            capability: BotCapability::parse(&row.capability)?,
+            granted_at: row.granted_at,
+            ended_at: row.ended_at,
+            ended_by: ActorReference::from_columns(row.ended_by, row.ended_by_username),
+            note: row.note,
+        })
+    }
+}
+
+#[derive(sqlx::FromRow)]
 pub(super) struct BotCapabilityRequestRow {
     pub(super) id: Uuid,
     pub(super) capability: String,
@@ -266,6 +297,7 @@ pub struct Bot {
     pub disabled: Option<BotDisablement>,
     pub retired_at: Option<String>,
     pub capabilities: Vec<BotGrant>,
+    pub ended_capabilities: Vec<BotEndedGrant>,
     pub open_requests: Vec<BotCapabilityRequest>,
     pub last_decisions: Vec<BotRequestDecision>,
     pub active_tokens: i64,
@@ -282,6 +314,9 @@ impl Bot {
         }
         for grant in &mut self.capabilities {
             grant.granted_by = None;
+        }
+        for ended in &mut self.ended_capabilities {
+            ended.ended_by = None;
         }
         for decision in &mut self.last_decisions {
             decision.decided_by = None;
