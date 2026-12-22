@@ -12,6 +12,7 @@ use super::{
     TextKind, TranslationSource,
     addresses::claim_address,
     limits::reserve_publication,
+    previews::record_article_preview,
     protections::require_editable,
     redaction_guard::{RedactionGuardError, check_redactions, copy_markers, reject_redacted_title},
     repository::{self, ArticleRevisionRow, NewRevision, TranslationSourceRow},
@@ -351,6 +352,7 @@ pub(crate) async fn create_article_in_transaction(
         &referenced_media(document),
     )
     .await?;
+    record_article_preview(&mut *transaction, article_id, document).await?;
     if let Some(source) = &source_article {
         if let Some(existing) =
             join_source_group(&mut *transaction, source, article_id, language, author).await?
@@ -466,6 +468,7 @@ pub(crate) async fn publish_revision_in_transaction(
     )
     .await?;
     repository::update_article_head(&mut *transaction, article, revision_id, &title).await?;
+    record_article_preview(&mut *transaction, article, document).await?;
 
     Ok(PublishedRevision {
         article_id: article,

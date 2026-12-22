@@ -9,6 +9,7 @@ use super::{
     Publication, PublishedRevision, PublishingAllowanceError, PublishingLimitExceeded,
     PublishingLimits, RevisionId, RevisionSummary,
     limits::reserve_publication,
+    previews::record_article_preview,
     protections::require_editable,
     redaction_guard::{
         RedactionGuardError, apply_stored_mappings, check_redactions, reject_redacted_title,
@@ -261,6 +262,7 @@ pub async fn restore_revision(
     )
     .await?;
     repository::update_article_head(&mut transaction, article_id, new_revision, &title).await?;
+    record_article_preview(&mut transaction, article_id, &document).await?;
     transaction.commit().await?;
 
     Ok(PublishedRevision {

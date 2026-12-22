@@ -24,6 +24,7 @@ use super::{
 };
 use crate::{
     accounts::IdentityId,
+    articles::{advance_served_content, derive_preview},
     audit::{AuditEvent, record_audit_event},
     document_reads::DocumentReads,
     drafts::{
@@ -446,6 +447,7 @@ async fn execute(
         repository::redact_address_reasons(&mut transaction, &addresses.reasons).await?;
     }
 
+    let head_preview = head_after.as_ref().map(derive_preview);
     if !holding.is_empty() {
         let head = match head_after {
             Some(head) => head,
@@ -475,7 +477,7 @@ async fn execute(
         .head_plan()
         .is_some_and(|head| head.treatment == Some(Treatment::Redacted))
     {
-        repository::advance_search_version(&mut transaction, request.article).await?;
+        advance_served_content(&mut transaction, request.article, head_preview.as_ref()).await?;
     }
     for id in &media {
         remove_media_in_transaction(

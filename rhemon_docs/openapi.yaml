@@ -2145,7 +2145,8 @@ paths:
         identifier. Pass `next_cursor` as `cursor` to request the following
         page. An article that is updated while a client pages through the list
         moves to the front, so it may be skipped or listed twice. Use a cursor
-        only with the `language` it was returned for.
+        only with the `language` it was returned for. With `include=preview`
+        every entry also carries a `preview` of its current revision.
       tags: [articles]
       parameters:
         - $ref: "#/components/parameters/ContentLanguageFilter"
@@ -2154,6 +2155,14 @@ paths:
           description: An opaque value returned as `next_cursor`.
           schema:
             type: string
+        - name: include
+          in: query
+          description: >
+            `preview` adds the `preview` field to every entry. Without this
+            parameter the entries have no `preview` field.
+          schema:
+            type: string
+            const: preview
         - name: limit
           in: query
           schema:
@@ -2186,8 +2195,9 @@ paths:
           $ref: "#/components/responses/NotModified"
         "400":
           description: >
-            Invalid query parameters. Codes: `invalid_query`, `invalid_cursor`,
-            `invalid_limit`, `invalid_language`.
+            Invalid query parameters. Codes: `invalid_query` (also for an
+            unknown `include` value), `invalid_cursor`, `invalid_limit`,
+            `invalid_language`.
           content:
             application/json:
               schema:
@@ -9151,6 +9161,79 @@ components:
           description: When the current revision was published.
         revision:
           $ref: "#/components/schemas/Revision"
+        preview:
+          description: >
+            Only present when the list was requested with `include=preview`.
+            Null when no preview of the current revision is available, for
+            example right after an upgrade until `rebuild-article-previews`
+            ran, or while a change to the article is being processed.
+          oneOf:
+            - $ref: "#/components/schemas/ArticlePreview"
+            - type: "null"
+    ArticlePreview:
+      type: object
+      description: >
+        Derived from the current revision as it is served, so redacted content
+        never appears. Previews are not marked immutable and follow the cache
+        rules of the list.
+      required: [excerpt, excerpt_truncated, image]
+      properties:
+        excerpt:
+          type: [string, "null"]
+          minLength: 1
+          maxLength: 1000
+          description: >
+            Plain text of the first paragraph in reading order, or of the
+            first quote when there is no paragraph, in the language of the
+            article. Headings, lists, captions, facts, tables, charts, formulas,
+            shapes, citations and source lists are never used; inline formulas
+            appear only through their alternative text. At most 200 grapheme
+            clusters and 1000 characters, cut before a space where possible. Null when the article
+            has no such text.
+        excerpt_truncated:
+          type: boolean
+          description: >
+            True when the text continues after the excerpt; clients show their
+            own ellipsis.
+        image:
+          description: >
+            The first figure in reading order whose crop can be shown, if its
+            media is public and ready. Null otherwise; a later figure is never
+            used instead of an unavailable one.
+          oneOf:
+            - $ref: "#/components/schemas/ArticlePreviewImage"
+            - type: "null"
+    ArticlePreviewImage:
+      type: object
+      required: [media_id, alt, crop, fit, width, height, variants, attribution]
+      properties:
+        media_id:
+          type: string
+          format: uuid
+        alt:
+          type: string
+          description: Alternative text of the figure; empty for decorative figures.
+        crop:
+          description: The crop chosen for the figure, or null for the whole image.
+          oneOf:
+            - $ref: "#/components/schemas/FigureCrop"
+            - type: "null"
+        fit:
+          type: [string, "null"]
+          enum: [contain, null]
+          description: Same meaning as `fit` on the figure.
+        width:
+          type: [integer, "null"]
+          description: Width of the original image after applying the EXIF orientation.
+        height:
+          type: [integer, "null"]
+        variants:
+          type: array
+          minItems: 1
+          items:
+            $ref: "#/components/schemas/MediaVariant"
+        attribution:
+          $ref: "#/components/schemas/MediaAttribution"
     ArticleSearchResult:
       type: object
       required: [id, slug, language, text_kind, title, updated_at, excerpt]
@@ -10163,34 +10246,36 @@ components:
         never changed. Invalid values are rejected with `invalid_figure`.
       properties:
         crop:
-          type: object
-          description: >
-            Visible region in shares of the original image. `x + width` and
-            `y + height` must not exceed 1. Omitted for the whole image.
-          required: [x, y, width, height]
-          properties:
-            x:
-              type: number
-              minimum: 0
-              maximum: 1
-            y:
-              type: number
-              minimum: 0
-              maximum: 1
-            width:
-              type: number
-              minimum: 0.01
-              maximum: 1
-            height:
-              type: number
-              minimum: 0.01
-              maximum: 1
+          $ref: "#/components/schemas/FigureCrop"
         fit:
           type: string
           const: contain
           description: >
             Shows the whole region inside the frame. When absent, the region
             fills the frame.
+    FigureCrop:
+      type: object
+      description: >
+        Visible region in shares of the original image. `x + width` and
+        `y + height` must not exceed 1. Omitted for the whole image.
+      required: [x, y, width, height]
+      properties:
+        x:
+          type: number
+          minimum: 0
+          maximum: 1
+        y:
+          type: number
+          minimum: 0
+          maximum: 1
+        width:
+          type: number
+          minimum: 0.01
+          maximum: 1
+        height:
+          type: number
+          minimum: 0.01
+          maximum: 1
     ShapeKind:
       type: string
       enum: [rectangle, ellipse, triangle, right-triangle, diamond,

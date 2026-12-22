@@ -260,9 +260,26 @@ pub(super) async fn skip_search_versions(db: &PgPool, version: i64) -> Result<()
         .execute(&mut *transaction)
         .await?;
     sqlx::query(
-        "UPDATE articles
-         SET search_version = 0
-         WHERE id IN (SELECT article_id FROM article_search_outbox)",
+        "WITH previous AS (
+             SELECT id, search_version
+             FROM articles
+             WHERE id IN (SELECT article_id FROM article_search_outbox)
+             FOR UPDATE
+         ),
+         skipped AS (
+             UPDATE articles
+             SET search_version = 0
+             FROM previous
+             WHERE articles.id = previous.id
+             RETURNING articles.id, articles.head_revision_id, articles.search_version,
+                       previous.search_version AS previous_version
+         )
+         UPDATE article_previews
+         SET search_version = skipped.search_version
+         FROM skipped
+         WHERE article_previews.article_id = skipped.id
+             AND article_previews.revision_id = skipped.head_revision_id
+             AND article_previews.search_version = skipped.previous_version",
     )
     .execute(&mut *transaction)
     .await?;

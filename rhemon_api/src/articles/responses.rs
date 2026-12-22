@@ -3,11 +3,19 @@
 use rhemon_core::document::Document;
 use serde::Serialize;
 
+use std::collections::HashMap;
+
 use super::{
     ArticleCursor, ArticleId, ArticlePage, ArticleRevision, ArticleSummary, RandomArticle,
     RestoredFrom, RevisionId, RevisionMetadata, RevisionPage, TextKind, TranslationSource,
+    previews::{ArticlePreview, PreviewCrop, PreviewImage},
 };
-use crate::{accounts::IdentityId, content_language::ContentLanguage, licences::LicenceReference};
+use crate::{
+    accounts::IdentityId,
+    content_language::ContentLanguage,
+    licences::LicenceReference,
+    media::{Attribution, MediaId, VariantView, variant_views},
+};
 
 #[derive(Serialize)]
 pub(super) struct AuthorResponse<'a> {
@@ -162,6 +170,52 @@ struct ArticleSummaryResponse<'a> {
     created_at: &'a str,
     updated_at: &'a str,
     revision: RevisionResponse<'a>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    preview: Option<Option<ArticlePreviewResponse<'a>>>,
+}
+
+#[derive(Serialize)]
+struct ArticlePreviewResponse<'a> {
+    excerpt: Option<&'a str>,
+    excerpt_truncated: bool,
+    image: Option<PreviewImageResponse<'a>>,
+}
+
+#[derive(Serialize)]
+struct PreviewImageResponse<'a> {
+    media_id: MediaId,
+    alt: &'a str,
+    crop: Option<PreviewCrop>,
+    fit: Option<&'static str>,
+    width: Option<u32>,
+    height: Option<u32>,
+    variants: Vec<VariantView>,
+    attribution: &'a Attribution,
+}
+
+impl<'a> From<&'a ArticlePreview> for ArticlePreviewResponse<'a> {
+    fn from(preview: &'a ArticlePreview) -> Self {
+        Self {
+            excerpt: preview.excerpt.as_deref(),
+            excerpt_truncated: preview.excerpt_truncated,
+            image: preview.image.as_ref().map(PreviewImageResponse::from),
+        }
+    }
+}
+
+impl<'a> From<&'a PreviewImage> for PreviewImageResponse<'a> {
+    fn from(image: &'a PreviewImage) -> Self {
+        Self {
+            media_id: image.media.id,
+            alt: &image.alt,
+            crop: image.crop,
+            fit: image.fit,
+            width: image.media.width,
+            height: image.media.height,
+            variants: variant_views(image.media.id, image.media.variants.clone()),
+            attribution: &image.media.attribution,
+        }
+    }
 }
 
 impl<'a> From<&'a ArticleSummary> for ArticleSummaryResponse<'a> {
@@ -176,6 +230,7 @@ impl<'a> From<&'a ArticleSummary> for ArticleSummaryResponse<'a> {
             created_at: &article.created_at,
             updated_at: &article.updated_at,
             revision: RevisionResponse::from(&article.revision),
+            preview: None,
         }
     }
 }
@@ -196,6 +251,19 @@ impl<'a> From<&'a ArticlePage> for ArticleListResponse<'a> {
                 .collect(),
             next_cursor: page.next_cursor,
         }
+    }
+}
+
+impl<'a> ArticleListResponse<'a> {
+    pub(super) fn with_previews(
+        page: &'a ArticlePage,
+        previews: &'a HashMap<ArticleId, ArticlePreview>,
+    ) -> Self {
+        let mut response = Self::from(page);
+        for article in &mut response.articles {
+            article.preview = Some(previews.get(&article.id).map(ArticlePreviewResponse::from));
+        }
+        response
     }
 }
 

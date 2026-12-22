@@ -24,7 +24,9 @@ use super::{
     check_restore_allowance, check_restore_preconditions, comparisons, create_article, discussions,
     errors::{reject_document, reject_request_body},
     find_article, find_random_article, find_revision, language_address_history, languages,
-    licence_consents, list_articles, list_revisions, notifications, protections, publish_revision,
+    licence_consents, list_articles, list_revisions, notifications,
+    previews::load_previews,
+    protections, publish_revision,
     responses::{
         ArticleListResponse, ArticleResponse, RandomArticleResponse, RevisionListResponse,
     },
@@ -46,6 +48,7 @@ use crate::{
 
 const MAX_WRITE_REQUEST_BYTES: usize = 8 * 1024 * 1024;
 const NO_STORE: HeaderValue = HeaderValue::from_static("no-store");
+const PREVIEW_INCLUDE: &str = "preview";
 
 pub(crate) fn routes() -> Router<AppState> {
     Router::new()
@@ -93,6 +96,7 @@ struct ArticleListQuery {
     language: Option<String>,
     cursor: Option<String>,
     limit: Option<String>,
+    include: Option<String>,
 }
 
 #[derive(Deserialize)]
@@ -237,11 +241,30 @@ async fn list_published_articles(
         .transpose()
         .map_err(|error| ApiError::invalid_request("invalid_cursor", error))?;
     let page_size = parse_page_size(query.limit.as_deref())?;
+    let includes_previews = match query.include.as_deref() {
+        None => false,
+        Some(PREVIEW_INCLUDE) => true,
+        Some(_) => {
+            return Err(ApiError::invalid_request(
+                "invalid_query",
+                "include must be preview",
+            ));
+        }
+    };
 
     let page = list_articles(&state.db, language.as_ref(), cursor, page_size)
         .await
         .map_err(ApiError::internal)?;
-    respond_with_public_json(&headers, &ArticleListResponse::from(&page))
+    if !includes_previews {
+        return respond_with_public_json(&headers, &ArticleListResponse::from(&page));
+    }
+    let previews = load_previews(&state.db, &page)
+        .await
+        .map_err(ApiError::internal)?;
+    respond_with_public_json(
+        &headers,
+        &ArticleListResponse::with_previews(&page, &previews),
+    )
 }
 
 async fn get_random_article(

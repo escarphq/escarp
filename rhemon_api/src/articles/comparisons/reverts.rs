@@ -17,6 +17,7 @@ use crate::{
         PublishingAllowanceError, PublishingLimitExceeded, PublishingLimits, RevisionId,
         RevisionSummary, StoredDocumentError,
         limits::reserve_publication,
+        previews::record_article_preview,
         protections::require_editable,
         redaction_guard::{RedactionGuardError, check_redactions, reject_redacted_title},
         repository::{self, NewRevision},
@@ -371,6 +372,7 @@ pub async fn publish_revert(
     )
     .await?;
     repository::update_article_head(&mut transaction, article_id, new_revision, &title).await?;
+    record_article_preview(&mut transaction, article_id, &document).await?;
     transaction.commit().await?;
 
     Ok(PublishedRevision {

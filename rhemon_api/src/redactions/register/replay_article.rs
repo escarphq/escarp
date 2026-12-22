@@ -16,7 +16,9 @@ use super::{
 };
 use crate::{
     accounts::IdentityId,
-    articles::{NEUTRAL_ADDRESS_REASON, load_stored_mappings},
+    articles::{
+        NEUTRAL_ADDRESS_REASON, advance_served_content, derive_preview, load_stored_mappings,
+    },
     audit::{AuditEvent, record_audit_event},
     document_reads::DocumentReads,
     drafts::{find_drafts_holding, find_drafts_of_article, rewrite_drafts_for_redaction},
@@ -708,6 +710,7 @@ pub(super) async fn replay_article(
             .as_ref()
             .is_none_or(|document| document.title_text().is_empty());
     }
+    let head_preview = head_after.as_ref().map(derive_preview);
     if !holding.is_empty() {
         let head_document = match head_after {
             Some(document) => document,
@@ -748,7 +751,7 @@ pub(super) async fn replay_article(
     }
 
     if advances_search {
-        repository::advance_search_version(connection, article_id).await?;
+        advance_served_content(connection, article_id, head_preview.as_ref()).await?;
     }
     if applied.title_redacted {
         sqlx::query("UPDATE articles SET title = '', title_redacted = true WHERE id = $1")

@@ -9,8 +9,8 @@ use rhemon_api::database::{MigrationStateError, RuntimeRoleError};
 use rhemon_api::{
     accounts, app,
     articles::{
-        SearchEngineSetupError, SearchIndexingError, SearchState, rebuild_search_index,
-        run_search_indexing,
+        SearchEngineSetupError, SearchIndexingError, SearchState, rebuild_article_previews,
+        rebuild_search_index, run_search_indexing,
     },
     config::{Config, ConfigError},
     database,
@@ -38,7 +38,7 @@ const MISMATCH_SHUTDOWN_GRACE: Duration = Duration::from_secs(30);
 const MISMATCH_EXIT_CODE: i32 = 1;
 
 const USAGE: &str = "usage: rhemon_api [migrate | grant-administrator <username> | \
-    rebuild-search-index | init-redaction-register [--actor <username>] [--no-previous-register] | \
+    rebuild-search-index | rebuild-article-previews | init-redaction-register [--actor <username>] [--no-previous-register] | \
     reapply-redactions --actor <username> | check-redaction-case <case_reference> | \
     show-instance-access | configure-instance-access [--access private|public] \
     [--registration closed|invitation-only|open] | admit-account <username> | \
@@ -53,6 +53,7 @@ enum Command {
         username: String,
     },
     RebuildSearchIndex,
+    RebuildArticlePreviews,
     InitRedactionRegister {
         actor: Option<String>,
         no_previous_register: bool,
@@ -77,6 +78,9 @@ impl Command {
             }
             [command] if command == "migrate" => Some(Self::Migrate),
             [command] if command == "rebuild-search-index" => Some(Self::RebuildSearchIndex),
+            [command] if command == "rebuild-article-previews" => {
+                Some(Self::RebuildArticlePreviews)
+            }
             [command, options @ ..] if command == "init-redaction-register" => {
                 Self::parse_init_options(options)
             }
@@ -158,6 +162,7 @@ async fn main() -> ExitCode {
             run_grant_administrator(config, &username).await
         }
         Command::RebuildSearchIndex => run_rebuild_search_index(config).await,
+        Command::RebuildArticlePreviews => run_rebuild_article_previews(config).await,
         Command::InitRedactionRegister {
             actor,
             no_previous_register,
@@ -211,6 +216,8 @@ enum StartupError {
     Search(#[source] SearchEngineSetupError),
     #[error("failed to request a new search index: {0}")]
     RebuildSearchIndex(#[source] SearchIndexingError),
+    #[error("failed to rebuild article previews: {0}")]
+    RebuildArticlePreviews(#[source] sqlx::Error),
     #[error("failed to set up the takedown register: {0}")]
     RedactionRegister(#[source] RegisterSetupError),
     #[error("{0}")]
@@ -383,6 +390,18 @@ async fn run_rebuild_search_index(config: Config) -> Result<(), StartupError> {
     db.close().await;
     requested.map_err(StartupError::RebuildSearchIndex)?;
     println!("a running server builds the new search index in the background");
+    Ok(())
+}
+
+async fn run_rebuild_article_previews(config: Config) -> Result<(), StartupError> {
+    let db = connect(&config).await?;
+    let rebuilt = rebuild_article_previews(&db).await;
+    db.close().await;
+    let rebuilt = rebuilt.map_err(StartupError::RebuildArticlePreviews)?;
+    println!(
+        "updated {} article previews; {} articles could not be read",
+        rebuilt.updated, rebuilt.unreadable
+    );
     Ok(())
 }
 
@@ -644,6 +663,11 @@ mod tests {
             Some(Command::RebuildSearchIndex)
         ));
         assert!(Command::parse(&arguments(&["rebuild-search-index", "now"])).is_none());
+        assert!(matches!(
+            Command::parse(&arguments(&["rebuild-article-previews"])),
+            Some(Command::RebuildArticlePreviews)
+        ));
+        assert!(Command::parse(&arguments(&["rebuild-article-previews", "all"])).is_none());
         assert!(Command::parse(&arguments(&["grant-administrator"])).is_none());
         assert!(Command::parse(&arguments(&["grant-administrator", "alice", "bob"])).is_none());
         assert!(Command::parse(&arguments(&["serve"])).is_none());

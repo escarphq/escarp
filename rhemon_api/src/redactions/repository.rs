@@ -672,19 +672,6 @@ pub(super) async fn redact_address_reasons(
     Ok(())
 }
 
-pub(super) async fn advance_search_version(
-    connection: &mut PgConnection,
-    article: Uuid,
-) -> Result<(), sqlx::Error> {
-    sqlx::query(
-        "UPDATE articles SET search_version = nextval('article_search_version_seq') WHERE id = $1",
-    )
-    .bind(article)
-    .execute(connection)
-    .await?;
-    Ok(())
-}
-
 pub(super) async fn find_register_status(
     connection: &mut PgConnection,
     redaction: Uuid,

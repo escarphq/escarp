@@ -13,6 +13,7 @@ mod licence_consents;
 mod limits;
 mod models;
 mod notifications;
+mod previews;
 mod protections;
 mod redaction_guard;
 mod repository;
@@ -67,6 +68,10 @@ pub use models::{
     RestoredFrom, RevisionAuthor, RevisionId, RevisionMetadata, RevisionPage, TranslationSource,
 };
 pub(crate) use notifications::find_exported_read_marker;
+pub use previews::{
+    ArticlePreview, PreviewCrop, PreviewImage, PreviewRebuild, rebuild_article_previews,
+};
+pub(crate) use previews::{advance_served_content, derive_preview};
 pub use protections::{ArticleProtected, EditArticleError};
 pub(crate) use redaction_guard::{
     RedactionContext, UUID_PATTERN, check_profile_document_resolved, check_redactions,

@@ -114,9 +114,18 @@ pub enum MediaIdListError {
 
 impl MediaIdList {
     pub fn parse(input: &str) -> Result<Self, MediaIdListError> {
+        let ids = input
+            .split(',')
+            .map(|entry| MediaId::parse(entry.trim()).ok_or(MediaIdListError::Malformed))
+            .collect::<Result<Vec<_>, _>>()?;
+        Self::from_ids(ids)
+    }
+
+    pub(crate) fn from_ids(
+        candidates: impl IntoIterator<Item = MediaId>,
+    ) -> Result<Self, MediaIdListError> {
         let mut ids: Vec<MediaId> = Vec::new();
-        for entry in input.split(',') {
-            let id = MediaId::parse(entry.trim()).ok_or(MediaIdListError::Malformed)?;
+        for id in candidates {
             if ids.contains(&id) {
                 continue;
             }
