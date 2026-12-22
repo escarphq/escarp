@@ -1160,7 +1160,19 @@ instead.
 Changes made with these commands are recorded in the audit log without an
 acting account. Accounts with the permissions `instance.configure`,
 `accounts.admit` and `invitations.manage` can make the same changes through
-the API.
+the API or in Console, the administration area at `/console`:
+
+| Console page                         | Permission           |
+| ------------------------------------ | -------------------- |
+| Access settings (`/console/access`)  | `instance.configure` |
+| Invitations (`/console/invitations`) | `invitations.manage` |
+| Admissions (`/console/admissions`)   | `accounts.admit`     |
+
+The admission of a single account can also be changed on its page under
+Accounts. Console shows the code and link of a new invitation only once, right
+after it is created. Before Rhemon becomes private, Console lists the
+consequences and asks for a confirmation. These changes are recorded in the
+audit log with the acting account.
 
 ### Making an installation private
 
@@ -1551,9 +1563,6 @@ does not replace stopping every instance in step 2.
 
 ## Current limitations
 
-- Invitations and admissions are managed with the commands in
-  [Access and registration](#access-and-registration) or through the API; the
-  web application has no pages for managing them yet.
 - Images can be uploaded in the editors, which are off by default, or through
   the API; the reader shows them once they are published.
 - Only JPEG, PNG and WebP images are supported; GIF, SVG, video and audio are
