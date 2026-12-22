@@ -103,7 +103,7 @@ describe('describeRevertFailure', () => {
 		['invalid_changes', 'Reload the page'],
 		['media_removed', 'images'],
 		['redacted_title', 'title'],
-		['unsupported_document', 'installation'],
+		['unsupported_document', 'cannot publish anymore'],
 		['unauthenticated', 'Sign in again'],
 		['rate_limited', 'many changes'],
 		['a_future_code', 'went wrong']
