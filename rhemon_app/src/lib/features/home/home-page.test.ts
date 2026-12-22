@@ -56,6 +56,46 @@ describe('home page', () => {
 		expect(changes.body).toContain('href="/changes"');
 	});
 
+	it('keeps the previews only on the entries it shows', async () => {
+		const listEntry = (index: number) => ({
+			id: `01a28e00-0000-7000-8000-0000000001${String(index).padStart(2, '0')}`,
+			slug: `a${index}`,
+			language: 'en',
+			title: `A${index}`,
+			created_at: '2026-12-20T10:00:00Z',
+			updated_at: '2026-12-20T10:00:00Z',
+			revision: {
+				id: `01a28e00-0000-7000-8000-0000000002${String(index).padStart(2, '0')}`,
+				parent_id: null,
+				author: null,
+				summary: '',
+				created_at: '2026-12-20T10:00:00Z'
+			},
+			preview: { excerpt: `Excerpt ${index}`, excerpt_truncated: false, image: null }
+		});
+		const listFetch: ApiFetch = (input) => {
+			const url = input instanceof Request ? input.url : input;
+			const { pathname } = new URL(url, 'https://rhemon.test');
+			return pathname === '/api/v1/articles'
+				? Promise.resolve(
+						Response.json({
+							articles: Array.from({ length: 12 }, (_, index) => listEntry(index)),
+							next_cursor: null
+						})
+					)
+				: fetch(input);
+		};
+
+		const data = await load({ fetch: listFetch } as unknown as Parameters<typeof load>[0]);
+
+		expect(data.previews.map(({ excerpt }) => excerpt)).toEqual(
+			Array.from({ length: 8 }, (_, index) => `Excerpt ${index}`)
+		);
+		expect(data.articles.ok && data.articles.value.articles).toHaveLength(12);
+		expect(JSON.stringify(data.articles)).not.toContain('Excerpt');
+		expect(JSON.stringify(data.previews.map(({ article }) => article))).not.toContain('Excerpt');
+	});
+
 	it('shows the lead image eagerly and further images lazily, without placeholders', () => {
 		const revision = { id: 'r', parentId: null, author: null, summary: '', createdAt: '' };
 		const article = (id: string, slug: string) => ({

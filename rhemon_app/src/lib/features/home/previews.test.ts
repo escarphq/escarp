@@ -2,7 +2,7 @@
 
 import { describe, expect, it } from 'vitest';
 import type { ArticleListEntry, ArticleListPreview } from '#lib/features/articles/api.ts';
-import { PREVIEW_LIMIT, selectArticlePreviews } from './previews.ts';
+import { omitPreview, PREVIEW_LIMIT, selectArticlePreviews } from './previews.ts';
 
 const IMAGE: NonNullable<ArticleListPreview['image']> = {
 	alt: 'A granite quarry',
@@ -30,7 +30,12 @@ describe('selectArticlePreviews', () => {
 
 		const [preview] = selectArticlePreviews([withImage]);
 
-		expect(preview).toEqual({ article: withImage, excerpt: 'Granite is a rock.', image: IMAGE });
+		expect(preview).toEqual({
+			article: omitPreview(withImage),
+			excerpt: 'Granite is a rock.',
+			image: IMAGE
+		});
+		expect(preview.article).not.toHaveProperty('preview');
 	});
 
 	it('shows articles without a preview as plain entries', () => {
@@ -39,9 +44,9 @@ describe('selectArticlePreviews', () => {
 		const textOnly = listEntry(4, { excerpt: 'Basalt is fine.' });
 
 		expect(selectArticlePreviews([missing, absent, textOnly])).toEqual([
-			{ article: missing, excerpt: '' },
+			{ article: omitPreview(missing), excerpt: '' },
 			{ article: absent, excerpt: '' },
-			{ article: textOnly, excerpt: 'Basalt is fine.' }
+			{ article: omitPreview(textOnly), excerpt: 'Basalt is fine.' }
 		]);
 	});
 

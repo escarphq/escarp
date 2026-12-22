@@ -11,8 +11,15 @@ export interface ArticlePreview {
 }
 
 export function selectArticlePreviews(articles: readonly ArticleListEntry[]): ArticlePreview[] {
-	return articles.slice(0, PREVIEW_LIMIT).map((article) => {
-		const { excerpt = '', image } = article.preview ?? {};
+	return articles.slice(0, PREVIEW_LIMIT).map((entry) => {
+		const { excerpt = '', image } = entry.preview ?? {};
+		const article = omitPreview(entry);
 		return image ? { article, excerpt, image } : { article, excerpt };
 	});
+}
+
+export function omitPreview(entry: ArticleListEntry): ArticleListEntry {
+	const withoutPreview = { ...entry };
+	delete withoutPreview.preview;
+	return withoutPreview;
 }
