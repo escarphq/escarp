@@ -12,7 +12,7 @@ use super::{
         remove_connectors, replace_with_marker,
     },
     elements::holds_retired_content,
-    names::{clear_names, clear_names_around, nodes_holding},
+    names::{clear_all_names, clear_names, clear_names_around, nodes_holding},
     redact_draft, remap_ids,
     root::{adopt_node_presentation, keep_root_style_shared_with},
     root_entries::{drop_dangling_style_preset_hints, rewrite_retired_root_entries},
@@ -39,6 +39,7 @@ pub struct DraftRewriteContext<'a> {
     pub attached_connectors: &'a BTreeSet<Id>,
     pub connected_ends: &'a BTreeSet<Id>,
     pub unnamed: &'a BTreeSet<Id>,
+    pub clears_all_names: bool,
 }
 
 #[derive(Debug, Clone, PartialEq)]
@@ -96,6 +97,9 @@ fn adopt_retired_presentation(draft: Document, context: &DraftRewriteContext<'_>
     }
     rewrite_redacted_connections(&mut parts, context, &replacements(context));
     clear_names(&mut parts.nodes, context.unnamed);
+    if context.clears_all_names {
+        clear_all_names(&mut parts.nodes);
+    }
     Document::from_parts(parts)
 }
 

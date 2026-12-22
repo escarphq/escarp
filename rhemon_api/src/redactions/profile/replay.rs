@@ -26,7 +26,10 @@ use crate::{
     articles::load_stored_mappings,
     audit::{AuditEvent, record_audit_event},
     document_reads::DocumentReads,
-    drafts::{DraftScan, find_drafts_holding, find_drafts_of_profile, root_style_of},
+    drafts::{
+        DraftScan, ReplayDrafts, clear_unreadable_draft_names, find_drafts_of_profile,
+        find_drafts_to_replay, root_style_of,
+    },
     redactions::{
         errors::RedactionError,
         models::{ElementSelection, OpenCopies},
@@ -70,6 +73,7 @@ struct Scope {
     attached_connectors: BTreeSet<Id>,
     connected_ends: BTreeSet<Id>,
     unnamed: BTreeSet<Id>,
+    clears_all_names: bool,
 }
 
 #[derive(Default)]
@@ -101,6 +105,7 @@ async fn redact_restored_document(
         Ok(loaded) => loaded,
         Err(RedactionError::UnsupportedDocument) => {
             scope.root_style.is_removed |= matches!(selection, ElementSelection::Everything);
+            scope.clears_all_names = true;
             return fallback_document();
         }
         Err(error) => return Err(error),
@@ -117,6 +122,7 @@ async fn redact_restored_document(
             if held.is_empty() {
                 let is_redacted =
                     is_document_redacted_for(connection, replay.identity, &scope.family).await?;
+                scope.clears_all_names |= !is_redacted;
                 return Ok(RestoredDocument {
                     unresolved: !is_redacted && !scope.retired.is_empty(),
                     ..RestoredDocument::default()
@@ -207,6 +213,7 @@ pub(in crate::redactions) async fn replay_profile(
         attached_connectors: BTreeSet::new(),
         connected_ends: BTreeSet::new(),
         unnamed: BTreeSet::new(),
+        clears_all_names: false,
     };
     let changes_document =
         !replay.is_repeated || targets.elements.is_some() || targets.withdraw_document;
@@ -220,14 +227,19 @@ pub(in crate::redactions) async fn replay_profile(
             redact_restored_document(connection, reads, &replay, stored, selection, &mut scope)
                 .await?
         }
-        _ => RestoredDocument::default(),
+        (None, Some(_)) => {
+            scope.clears_all_names = true;
+            RestoredDocument::default()
+        }
+        (_, None) => RestoredDocument::default(),
     };
     targets.withdraw_document |= restored.unresolved;
     let document_redacted = restored.document.is_some();
     let retired: Vec<Uuid> = scope.retired.iter().map(|id| id.as_uuid()).collect();
     let holding = if present {
-        find_drafts_holding(
+        find_drafts_to_replay(
             connection,
+            reads,
             &drafts,
             &DraftScan::new(
                 &scope.retired,
@@ -235,11 +247,12 @@ pub(in crate::redactions) async fn replay_profile(
                 &scope.connected_ends,
                 &scope.unnamed,
                 scope.root_style.is_removed.then(|| root_style_of(None)),
-            ),
+            )
+            .clearing_all_names(scope.clears_all_names),
         )
         .await?
     } else {
-        Vec::new()
+        ReplayDrafts::default()
     };
     let related_identifiers: Vec<String> = scope
         .family
@@ -254,7 +267,7 @@ pub(in crate::redactions) async fn replay_profile(
         "mapping": mapping_value(&scope.mapping),
         "related_identifiers": related_identifiers,
         "implied_sources": replay.recorded.get("implied_sources").cloned().unwrap_or(json!([])),
-        "drafts": holding.len(),
+        "drafts": holding.count(),
         "media_ids": replay.recorded.get("media_ids").cloned().unwrap_or(json!([])),
         "root_style_removed": scope.root_style.is_removed,
         "document_redacted": document_redacted,
@@ -299,6 +312,7 @@ pub(in crate::redactions) async fn replay_profile(
             attached_connectors: &scope.attached_connectors,
             connected_ends: &scope.connected_ends,
             unnamed: &scope.unnamed,
+            clears_all_names: scope.clears_all_names,
         };
         let applied = apply_profile_redaction(
             connection,
@@ -306,10 +320,12 @@ pub(in crate::redactions) async fn replay_profile(
             replay.replay_id,
             &application,
             restored.document,
-            &holding,
+            &holding.rewritten,
         )
         .await?;
-        rewritten_drafts = applied.drafts;
+        rewritten_drafts = applied.drafts
+            + clear_unreadable_draft_names(connection, replay.replay_id, &holding.names_cleared)
+                .await?;
         marker_owners.extend(applied.marker_owners.iter().map(|id| id.as_uuid()));
     }
     let markers: Vec<Uuid> = marker_owners.into_iter().collect();

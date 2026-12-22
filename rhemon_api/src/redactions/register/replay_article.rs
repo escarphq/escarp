@@ -22,8 +22,8 @@ use crate::{
     audit::{AuditEvent, record_audit_event},
     document_reads::DocumentReads,
     drafts::{
-        DraftScan, find_drafts_holding, find_drafts_of_article, rewrite_drafts_for_redaction,
-        root_style_of,
+        DraftScan, clear_unreadable_draft_names, find_drafts_of_article, find_drafts_to_replay,
+        rewrite_drafts_for_redaction, root_style_of,
     },
     media::{MediaId, replay_media_removal},
     redactions::{
@@ -104,6 +104,7 @@ struct Scope<'a> {
     attached_connectors: BTreeSet<Id>,
     connected_ends: BTreeSet<Id>,
     unnamed: BTreeSet<Id>,
+    clears_all_names: bool,
     cleared_summaries: BTreeSet<Uuid>,
     recorded: BTreeSet<Id>,
     family: BTreeSet<Id>,
@@ -189,6 +190,7 @@ async fn prepare_removal(
         Ok(read) => read,
         Err(RedactionError::UnsupportedDocument) => {
             scope.root_style.is_removed |= scope.everything;
+            scope.clears_all_names = true;
             return Ok(Prepared::Removal(Removal::MarkerDocument));
         }
         Err(error) => return Err(ReplayError::from(error)),
@@ -270,10 +272,13 @@ async fn decide_removal(
     let prepared = prepare_removal(connection, reads, scope, info, &allowed).await?;
     let decision = match prepared {
         Prepared::Removal(removal) => Decision::redacted(info.id, removal, clears_summary),
-        Prepared::TargetMissing if is_listed => Decision {
-            unresolved: true,
-            ..Decision::redacted(info.id, Removal::MarkerDocument, true)
-        },
+        Prepared::TargetMissing if is_listed => {
+            scope.clears_all_names = true;
+            Decision {
+                unresolved: true,
+                ..Decision::redacted(info.id, Removal::MarkerDocument, true)
+            }
+        }
         Prepared::TargetMissing | Prepared::NothingToRemove => return Ok(None),
     };
     Ok(Some(Decision {
@@ -296,6 +301,7 @@ async fn decide_head_remap(
             .filter_map(|id| Some((id.to_string(), json!(scope.mapping.get(*id)?.to_string()))))
             .collect(),
         Err(RedactionError::UnsupportedDocument) => {
+            scope.clears_all_names = true;
             return Ok(Decision::redacted(info.id, Removal::MarkerDocument, true));
         }
         Err(error) => return Err(ReplayError::from(error)),
@@ -324,7 +330,11 @@ async fn decide_head_remap(
             let allowed = scope.retired.clone();
             let removal = match prepare_removal(connection, reads, scope, info, &allowed).await? {
                 Prepared::Removal(removal) => removal,
-                Prepared::NothingToRemove | Prepared::TargetMissing => Removal::MarkerDocument,
+                Prepared::NothingToRemove => Removal::MarkerDocument,
+                Prepared::TargetMissing => {
+                    scope.clears_all_names = true;
+                    Removal::MarkerDocument
+                }
             };
             Ok(Decision::redacted(info.id, removal, true))
         }
@@ -353,6 +363,9 @@ async fn decide_treatments(
     if !listed.values().all(is_known_treatment) {
         return Err(ReplayError::InvalidEntry(entry.id));
     }
+    scope.clears_all_names |= listed
+        .keys()
+        .any(|revision| !infos.iter().any(|info| info.id == *revision));
     let holders = find_holders(connection, article_id, &scope.recorded).await?;
     let replayed_images: BTreeSet<Id> = repository::find_replayed_images(connection, scope.head)
         .await?
@@ -554,7 +567,8 @@ async fn scan_drafts_for(
         &scope.connected_ends,
         &scope.unnamed,
         kept_root_style,
-    ))
+    )
+    .clearing_all_names(scope.clears_all_names))
 }
 
 async fn open_scope<'a>(
@@ -581,6 +595,7 @@ async fn open_scope<'a>(
         attached_connectors: BTreeSet::new(),
         connected_ends: BTreeSet::new(),
         unnamed: BTreeSet::new(),
+        clears_all_names: false,
         cleared_summaries: entry.cleared_summaries(),
         family,
         removed_before: removed_before.into_iter().collect(),
@@ -633,7 +648,7 @@ pub(super) async fn replay_article(
     };
     let retired: Vec<Uuid> = scope.retired.iter().map(|id| id.as_uuid()).collect();
     let scan = scan_drafts_for(connection, reads, &scope, &infos, &decisions).await?;
-    let holding = find_drafts_holding(connection, &drafts, &scan).await?;
+    let holding = find_drafts_to_replay(connection, reads, &drafts, &scan).await?;
     let cleared_summaries: Vec<Uuid> = decisions
         .iter()
         .filter(|decision| decision.clears_summary)
@@ -653,7 +668,7 @@ pub(super) async fn replay_article(
         "addresses": addresses.addresses,
         "missing_addresses": addresses.missing,
         "address_change_reasons": addresses.reasons,
-        "drafts": holding.len(),
+        "drafts": holding.count(),
         "media_ids": entry.affected.get("media_ids").cloned().unwrap_or(json!([])),
         "root_style_removed": scope.root_style.is_removed,
         "media": entry.affected.get("media").cloned().unwrap_or(json!([])),
@@ -774,7 +789,7 @@ pub(super) async fn replay_article(
             .is_none_or(|document| document.title_text().is_empty());
     }
     let head_preview = head_after.as_ref().map(derive_preview);
-    if !holding.is_empty() {
+    if !holding.rewritten.is_empty() {
         let head_document = match head_after {
             Some(document) => document,
             None => load_head_or_marker(connection, reads, &infos, head).await?,
@@ -784,7 +799,7 @@ pub(super) async fn replay_article(
             Some(reads),
             replay_id,
             article_id,
-            &holding,
+            &holding.rewritten,
             &DraftRewriteContext {
                 head: &head_document,
                 retired: &scope.retired,
@@ -793,12 +808,15 @@ pub(super) async fn replay_article(
                 attached_connectors: &scope.attached_connectors,
                 connected_ends: &scope.connected_ends,
                 unnamed: &scope.unnamed,
+                clears_all_names: scope.clears_all_names,
             },
         )
         .await?;
         applied.drafts = report.rewritten;
         marker_owners.extend(report.markers.iter().map(|id| id.as_uuid()));
     }
+    applied.drafts +=
+        clear_unreadable_draft_names(connection, replay_id, &holding.names_cleared).await?;
     let markers: Vec<Uuid> = marker_owners.into_iter().collect();
     repository::insert_markers(connection, replay_id, article_id, &markers).await?;
 

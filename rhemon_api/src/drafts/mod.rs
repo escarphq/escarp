@@ -21,8 +21,9 @@ pub use models::{
 };
 pub use redaction::{DraftRewriteError, RewrittenDrafts};
 pub(crate) use redaction::{
-    DraftScan, count_unparseable_drafts, find_drafts_holding, find_drafts_of_article,
-    find_drafts_of_profile, rewrite_drafts_for_redaction, root_style_of,
+    DraftScan, ReplayDrafts, clear_unreadable_draft_names, find_drafts_holding,
+    find_drafts_of_article, find_drafts_of_profile, find_drafts_to_replay, find_unparseable_drafts,
+    rewrite_drafts_for_redaction, root_style_of,
 };
 pub use service::{
     CreateDraftError, DeleteDraftError, FindDraftError, PublishDraftError, SaveDraftError,

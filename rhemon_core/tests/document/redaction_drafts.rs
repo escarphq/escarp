@@ -68,6 +68,7 @@ impl Setup {
             attached_connectors: &self.attached_connectors,
             connected_ends: &self.connected_ends,
             unnamed: &self.unnamed,
+            clears_all_names: false,
         };
         rewrite_draft(draft, &context, first_step)
     }
@@ -354,6 +355,7 @@ fn profile_drafts_are_rewritten_as_profiles() {
         attached_connectors: &plan.attached_connectors,
         connected_ends: &plan.connected_ends,
         unnamed: &plan.unnamed,
+        clears_all_names: false,
     };
     let mut draft = profile;
     draft["nodes"][HISTORY_TEXT]["blocks"][0]["content"] = text_of(SECRET);
@@ -381,6 +383,7 @@ fn whole_revision_redactions_rewrite_drafts_to_markers() {
         attached_connectors: &plan.attached_connectors,
         connected_ends: &plan.connected_ends,
         unnamed: &plan.unnamed,
+        clears_all_names: false,
     };
     let mut draft = article_with_wide_layout();
     draft["nodes"][INTRO]["blocks"][0]["content"] = text_of(SECRET);

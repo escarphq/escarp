@@ -23,7 +23,7 @@ use crate::{
     audit::{AuditEvent, record_audit_event},
     document_reads::{DocumentReadPermit, DocumentReads},
     drafts::{
-        DraftId, DraftScan, count_unparseable_drafts, find_drafts_holding, find_drafts_of_profile,
+        DraftId, DraftScan, find_drafts_holding, find_drafts_of_profile, find_unparseable_drafts,
         rewrite_drafts_for_redaction, root_style_of,
     },
     media::{
@@ -80,6 +80,7 @@ pub(super) struct Application<'a> {
     pub(super) attached_connectors: &'a BTreeSet<Id>,
     pub(super) connected_ends: &'a BTreeSet<Id>,
     pub(super) unnamed: &'a BTreeSet<Id>,
+    pub(super) clears_all_names: bool,
 }
 
 pub(super) struct AppliedProfile {
@@ -339,7 +340,9 @@ async fn preview(
     let is_document_redacted = plan.loaded.take().is_some();
     let drafts = find_drafts_of_profile(&mut transaction, identity, false).await?;
     let holding = find_drafts_holding(&mut transaction, &drafts, &plan.draft_scan).await?;
-    let unparseable = count_unparseable_drafts(&mut transaction, reads, &holding).await?;
+    let unparseable = find_unparseable_drafts(&mut transaction, reads, &holding)
+        .await?
+        .len();
     let open_copies = find_open_copies(&mut transaction, identity, &retired_json(&plan)).await?;
     transaction.commit().await?;
     let is_public = plan
@@ -464,6 +467,7 @@ async fn execute(
         attached_connectors: &plan.attached_connectors,
         connected_ends: &plan.connected_ends,
         unnamed: &plan.unnamed,
+        clears_all_names: false,
     };
     let applied = apply_profile_redaction(
         &mut transaction,
@@ -634,6 +638,7 @@ pub(super) async fn apply_profile_redaction(
             attached_connectors: application.attached_connectors,
             connected_ends: application.connected_ends,
             unnamed: application.unnamed,
+            clears_all_names: application.clears_all_names,
         };
         let report = rewrite_drafts_for_redaction(
             connection,

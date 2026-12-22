@@ -13,6 +13,12 @@ pub(super) fn clear_names(nodes: &mut BTreeMap<Id, Node>, unnamed: &BTreeSet<Id>
     }
 }
 
+pub(super) fn clear_all_names(nodes: &mut BTreeMap<Id, Node>) {
+    for node in nodes.values_mut() {
+        node.name = None;
+    }
+}
+
 pub(super) fn nodes_holding(nodes: &BTreeMap<Id, Node>, ids: &HashSet<Id>) -> BTreeSet<Id> {
     nodes
         .iter()

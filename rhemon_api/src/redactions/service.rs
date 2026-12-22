@@ -28,7 +28,7 @@ use crate::{
     audit::{AuditEvent, record_audit_event},
     document_reads::DocumentReads,
     drafts::{
-        DraftRewriteError, count_unparseable_drafts, find_drafts_holding, find_drafts_of_article,
+        DraftRewriteError, find_drafts_holding, find_drafts_of_article, find_unparseable_drafts,
         rewrite_drafts_for_redaction,
     },
     media::{MediaId, lock_media, remove_media_in_transaction},
@@ -233,7 +233,9 @@ async fn preview(
     .await?;
     let drafts = find_drafts_of_article(&mut transaction, request.article, false).await?;
     let holding = find_drafts_holding(&mut transaction, &drafts, &plan.draft_scan).await?;
-    let unparseable = count_unparseable_drafts(&mut transaction, reads, &holding).await?;
+    let unparseable = find_unparseable_drafts(&mut transaction, reads, &holding)
+        .await?
+        .len();
     let open_copies =
         find_open_copies(&mut transaction, request.article, &plan.retired_json()).await?;
     let translations = repository::find_translations(
@@ -453,6 +455,7 @@ async fn execute(
             attached_connectors: &plan.attached_connectors,
             connected_ends: &plan.connected_ends,
             unnamed: &plan.unnamed,
+            clears_all_names: false,
         };
         let report = rewrite_drafts_for_redaction(
             &mut transaction,

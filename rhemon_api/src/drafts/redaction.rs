@@ -102,12 +102,13 @@ pub(crate) async fn find_drafts_of_profile(
         .await
 }
 
-#[derive(Debug, Default)]
+#[derive(Debug, Default, Clone)]
 pub(crate) struct DraftScan {
     retired: Vec<Uuid>,
     attached_connectors: Vec<Uuid>,
     connected_ends: Vec<String>,
     unnamed: Vec<Uuid>,
+    clears_all_names: bool,
     kept_root_style: Option<Value>,
 }
 
@@ -124,7 +125,15 @@ impl DraftScan {
             attached_connectors: attached_connectors.iter().map(|id| id.as_uuid()).collect(),
             connected_ends: connected_ends.iter().map(ToString::to_string).collect(),
             unnamed: unnamed.iter().map(|id| id.as_uuid()).collect(),
+            clears_all_names: false,
             kept_root_style,
+        }
+    }
+
+    pub(crate) fn clearing_all_names(self, clears_all_names: bool) -> Self {
+        Self {
+            clears_all_names,
+            ..self
         }
     }
 }
@@ -182,6 +191,16 @@ pub(crate) async fn find_drafts_holding(
                    SELECT 1
                    FROM unnest($6::uuid[]) AS unnamed (id)
                    WHERE document_drafts.document -> 'nodes' -> unnamed.id::text ? 'name'
+               )
+               OR $7 AND EXISTS (
+                   SELECT 1
+                   FROM jsonb_each(
+                       CASE WHEN jsonb_typeof(document_drafts.document -> 'nodes') = 'object'
+                           THEN document_drafts.document -> 'nodes'
+                           ELSE '{}'::jsonb
+                       END
+                   ) AS node
+                   WHERE jsonb_typeof(node.value) = 'object' AND node.value ? 'name'
                )
                OR $4::jsonb IS NOT NULL AND (
                    EXISTS (
@@ -261,16 +280,98 @@ pub(crate) async fn find_drafts_holding(
     .bind(&scan.kept_root_style)
     .bind(Value::from(scan.connected_ends.clone()))
     .bind(&scan.unnamed)
+    .bind(scan.clears_all_names)
     .fetch_all(connection)
     .await
 }
 
-pub(crate) async fn count_unparseable_drafts(
+#[derive(Debug, Default)]
+pub(crate) struct ReplayDrafts {
+    pub(crate) rewritten: Vec<DraftId>,
+    pub(crate) names_cleared: Vec<DraftId>,
+}
+
+impl ReplayDrafts {
+    pub(crate) fn count(&self) -> usize {
+        self.rewritten.len() + self.names_cleared.len()
+    }
+}
+
+pub(crate) async fn find_drafts_to_replay(
     connection: &mut PgConnection,
     reads: &DocumentReads,
     drafts: &[DraftId],
-) -> Result<usize, DraftRewriteError> {
-    let mut unparseable = 0;
+    scan: &DraftScan,
+) -> Result<ReplayDrafts, DraftRewriteError> {
+    let holding = find_drafts_holding(connection, drafts, scan).await?;
+    if !scan.clears_all_names {
+        return Ok(ReplayDrafts {
+            rewritten: holding,
+            names_cleared: Vec::new(),
+        });
+    }
+    let held =
+        find_drafts_holding(connection, drafts, &scan.clone().clearing_all_names(false)).await?;
+    let named_only: Vec<DraftId> = holding
+        .iter()
+        .filter(|draft| !held.contains(draft))
+        .copied()
+        .collect();
+    let unparseable = find_unparseable_drafts(connection, reads, &named_only).await?;
+    let (names_cleared, rewritten) = holding
+        .into_iter()
+        .partition(|draft| unparseable.contains(draft));
+    Ok(ReplayDrafts {
+        rewritten,
+        names_cleared,
+    })
+}
+
+pub(crate) async fn clear_unreadable_draft_names(
+    connection: &mut PgConnection,
+    redaction: Uuid,
+    drafts: &[DraftId],
+) -> Result<usize, sqlx::Error> {
+    if drafts.is_empty() {
+        return Ok(0);
+    }
+    let cleared = sqlx::query(
+        "UPDATE document_drafts
+         SET document = jsonb_set(
+                 document,
+                 '{nodes}',
+                 (
+                     SELECT jsonb_object_agg(
+                         node.key,
+                         CASE WHEN jsonb_typeof(node.value) = 'object'
+                             THEN node.value - 'name'
+                             ELSE node.value
+                         END
+                     )
+                     FROM jsonb_each(document -> 'nodes') AS node
+                 )
+             ),
+             version = version + 1,
+             redacted_version = version + 1,
+             redacted_at = (SELECT created_at FROM redactions WHERE id = $2),
+             updated_at = now()
+         WHERE id = ANY($1)
+           AND jsonb_typeof(document -> 'nodes') = 'object'
+           AND document -> 'nodes' <> '{}'::jsonb",
+    )
+    .bind(drafts)
+    .bind(redaction)
+    .execute(connection)
+    .await?;
+    Ok(usize::try_from(cleared.rows_affected()).unwrap_or(usize::MAX))
+}
+
+pub(crate) async fn find_unparseable_drafts(
+    connection: &mut PgConnection,
+    reads: &DocumentReads,
+    drafts: &[DraftId],
+) -> Result<Vec<DraftId>, DraftRewriteError> {
+    let mut unparseable = Vec::new();
     for draft in drafts {
         let size: Option<(i32, String)> =
             sqlx::query_as("SELECT document_bytes, kind FROM document_drafts WHERE id = $1")
@@ -293,7 +394,7 @@ pub(crate) async fn count_unparseable_drafts(
             rhemon_core::document::ValidationLevel::Draft,
         );
         if parsed.is_err() {
-            unparseable += 1;
+            unparseable.push(*draft);
         }
     }
     Ok(unparseable)
@@ -592,6 +693,7 @@ pub(crate) async fn heal_stale_draft(
             attached_connectors: &BTreeSet::new(),
             connected_ends: &BTreeSet::new(),
             unnamed: &BTreeSet::new(),
+            clears_all_names: false,
         };
         let rewritten =
             rewrite_draft_row(connection, redaction, subject, draft, &context, *first_step).await?;
