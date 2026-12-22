@@ -30,71 +30,65 @@
 </script>
 
 <EditorRowFrame {row}>
-	<div class="locked" role="group" aria-label={m.simple_locked_label()}>
+	<div class="simple-element locked" role="group" aria-label={m.simple_locked_label()}>
+		<div class="simple-element-title">
+			<Lock class="studio-icon" aria-hidden="true" />
+			<span>{m.simple_locked_label()}</span>
+			<span>{m.simple_locked_note()}</span>
+			<button
+				type="button"
+				class="simple-action"
+				onclick={() => void switchEditor(session, STUDIO_ROUTES)}
+			>
+				{m.simple_open_in_studio()}
+			</button>
+		</div>
 		<ul>
 			{#each elements as element (element.id)}
 				<li>
 					<element.icon class="studio-icon" aria-hidden="true" />
 					<span>
-						<strong>{element.label}</strong>
+						{element.label}
 						{#if element.detail && element.detail !== element.label}
-							· {element.detail}
+							<span class="detail">{element.detail}</span>
 						{/if}
 					</span>
 				</li>
 			{/each}
-			{#if more > 0}<li>{m.simple_locked_more({ count: more })}</li>{/if}
+			{#if more > 0}<li class="detail">{m.simple_locked_more({ count: more })}</li>{/if}
 		</ul>
-		<p>
-			<Lock class="studio-icon" aria-hidden="true" />
-			<span>
-				{m.simple_locked_note()}
-				<button type="button" onclick={() => void switchEditor(session, STUDIO_ROUTES)}>
-					{m.simple_open_in_studio()}
-				</button>
-			</span>
-		</p>
 	</div>
 </EditorRowFrame>
 
 <style>
 	.locked {
-		display: grid;
-		gap: var(--space-2);
-		padding: var(--space-3) var(--space-4);
-		border: var(--border-width-thin) dashed var(--color-control-border);
-		border-radius: var(--radius-md);
-		color: var(--color-text-muted);
-		font-family: var(--font-family-sans);
-		font-size: var(--font-size-sm);
-		line-height: var(--line-height-normal);
+		gap: 0;
+		padding-block: var(--space-1) var(--space-2);
 	}
 
 	ul {
 		display: flex;
 		flex-wrap: wrap;
-		gap: var(--space-1) var(--space-4);
+		gap: 0 var(--space-4);
 		margin: 0;
 		padding: 0;
+		padding-inline-start: calc(var(--size-icon) + var(--space-2));
 		list-style: none;
 	}
 
-	li,
-	p {
+	li {
 		display: flex;
+		align-items: center;
 		gap: var(--space-2);
 		min-inline-size: 0;
-		overflow-wrap: anywhere;
 	}
 
-	strong {
-		color: var(--color-text);
-		font-weight: var(--font-weight-medium);
+	li :global(.studio-icon) {
+		inline-size: var(--size-icon);
+		block-size: var(--size-icon);
 	}
 
-	button {
-		color: var(--color-accent);
-		text-decoration: underline;
-		text-underline-offset: 0.15em;
+	.detail {
+		color: var(--color-text-muted);
 	}
 </style>

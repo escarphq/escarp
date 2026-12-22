@@ -9,6 +9,7 @@
 	import ElementPreview from './ElementPreview.svelte';
 	import { toDocumentNode } from './fragments.ts';
 	import TextDifference from './TextDifference.svelte';
+	import WholeElement from './WholeElement.svelte';
 
 	interface Props {
 		change: Change;
@@ -52,9 +53,9 @@
 {:else if change.aspect === 'structure'}
 	<p class="note">{m.comparison_position_changed()}</p>
 {:else if change.aspect === 'node' && change.action === 'added'}
-	{@render element(change.after)}
+	<WholeElement action="added">{@render element(change.after)}</WholeElement>
 {:else if change.aspect === 'node' && change.action === 'removed'}
-	{@render element(change.before)}
+	<WholeElement action="removed">{@render element(change.before)}</WholeElement>
 {:else if !details}
 	{@render beforeAndAfter()}
 {:else if change.text === null}

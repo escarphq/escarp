@@ -59,9 +59,10 @@
 	ul {
 		display: grid;
 		gap: var(--space-1);
-		padding-inline-start: var(--space-4);
+		padding: 0;
 		color: var(--color-text-muted);
 		font-size: var(--font-size-sm);
+		list-style: none;
 	}
 
 	li {

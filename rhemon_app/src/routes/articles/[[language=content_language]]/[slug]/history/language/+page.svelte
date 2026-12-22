@@ -21,17 +21,13 @@
 	heading={m.language_history()}
 	explanation={m.language_history_explanation()}
 >
-	<CurrentAddressLine article={data.article} />
+	{#snippet margin()}
+		<CurrentAddressLine article={data.article} />
+		<p>
+			<a href={resolveHistoryPath(data.article)}>
+				{m.language_history_back()}
+			</a>
+		</p>
+	{/snippet}
 	<AddressHistory address={data.article} page={data.page} isFirstPage={data.isFirstPage} />
-	<p>
-		<a href={resolveHistoryPath(data.article)}>
-			{m.language_history_back()}
-		</a>
-	</p>
 </HistoryPage>
-
-<style>
-	p {
-		font-size: var(--font-size-sm);
-	}
-</style>

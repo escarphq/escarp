@@ -30,6 +30,18 @@
 		hint?: () => string;
 	}
 
+	const SHORT_FIELDS: ReadonlySet<SourceField> = new Set<SourceField>([
+		'place',
+		'edition',
+		'issued',
+		'volume',
+		'issue',
+		'page',
+		'doi',
+		'isbn',
+		'accessed'
+	]);
+
 	const DEFAULT_TYPE: SourceType = 'webpage';
 
 	const TYPE_LABELS: Readonly<Record<SourceType, () => string>> = {
@@ -106,33 +118,43 @@
 </script>
 
 <form {id} bind:this={form} class="fields" novalidate onsubmit={submit}>
-	<SelectField
-		label={m.simple_source_type()}
-		options={typeOptions}
-		value={type}
-		onchange={(next: string) => (type = next)}
-	/>
+	<div>
+		<SelectField
+			label={m.simple_source_type()}
+			options={typeOptions}
+			value={type}
+			onchange={(next: string) => (type = next)}
+		/>
+	</div>
 	{#each listSourceFields(type) as field, index (field)}
 		{@const problem = problems[field]}
-		<DialogField
-			label={describeLabel(field)}
-			hint={FIELD_TEXTS[field].hint?.()}
-			error={problem && PROBLEM_TEXTS[problem]()}
-			multiline={field === 'authors'}
-			type={field === 'url' ? 'url' : 'text'}
-			maxlength={MAX_SOURCE_FIELD_LENGTH}
-			autofocus={index === 0}
-			oninput={() => {
-				if (problem) problems = { ...problems, [field]: undefined };
-			}}
-			bind:value={values[field]}
-		/>
+		<div class={{ short: SHORT_FIELDS.has(field) }}>
+			<DialogField
+				label={describeLabel(field)}
+				hint={FIELD_TEXTS[field].hint?.()}
+				error={problem && PROBLEM_TEXTS[problem]()}
+				multiline={field === 'authors'}
+				type={field === 'url' ? 'url' : 'text'}
+				maxlength={MAX_SOURCE_FIELD_LENGTH}
+				autofocus={index === 0}
+				oninput={() => {
+					if (problem) problems = { ...problems, [field]: undefined };
+				}}
+				bind:value={values[field]}
+			/>
+		</div>
 	{/each}
 </form>
 
 <style>
 	.fields {
 		display: grid;
-		gap: var(--space-4);
+		grid-template-columns: repeat(auto-fill, minmax(min(100%, 10rem), 1fr));
+		align-items: start;
+		gap: var(--space-3) var(--space-4);
+	}
+
+	.fields > :not(.short) {
+		grid-column: 1 / -1;
 	}
 </style>

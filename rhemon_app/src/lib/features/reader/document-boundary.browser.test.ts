@@ -157,25 +157,13 @@ const PAGES = [
 		name: 'article',
 		open: openArticle,
 		type: 'article',
-		systemAreas: [
-			'.article-tabs',
-			'[aria-pressed]',
-			'.source-list',
-			'.article-footer',
-			'.site-footer'
-		]
+		systemAreas: ['.tab-bar', '[aria-pressed]', '.source-list', '.article-footer', '.site-footer']
 	},
 	{
 		name: 'revision',
 		open: openRevision,
 		type: 'article',
-		systemAreas: [
-			'.article-tabs',
-			'[aria-pressed]',
-			'.revision-notice',
-			'.source-list',
-			'.site-footer'
-		]
+		systemAreas: ['.tab-bar', '[aria-pressed]', '.revision-notice', '.source-list', '.site-footer']
 	},
 	{
 		name: 'profile',

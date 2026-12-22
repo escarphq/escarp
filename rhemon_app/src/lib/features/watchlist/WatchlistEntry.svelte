@@ -13,6 +13,7 @@
 	import { formatLanguageName } from '#lib/features/documents/language-name.ts';
 	import InlineMessage from '#lib/i18n/InlineMessage.svelte';
 	import { m } from '#lib/paraglide/messages.js';
+	import { getLocale } from '#lib/paraglide/runtime.js';
 	import {
 		describeWatchlistFailure,
 		unwatchArticle,
@@ -65,7 +66,7 @@
 	</button>
 {/snippet}
 
-<div class="entry">
+<div class={['entry', { removed }]}>
 	{#if removed}
 		<div class="actions">
 			<p id={labelId} class="muted">
@@ -76,7 +77,7 @@
 			{@render toggleButton(m.watchlist_undo())}
 		</div>
 	{:else}
-		<p class="line">
+		<p class="article">
 			<a
 				id={labelId}
 				class="title"
@@ -86,11 +87,11 @@
 			>
 				{displayArticleTitle(article.title)}
 			</a>
-			{#if article.language}
-				<span class="muted">{formatLanguageName(article.language)}</span>
+			{#if article.language && article.language !== getLocale()}
+				<span class="language">{formatLanguageName(article.language)}</span>
 			{/if}
 		</p>
-		<p class="muted">
+		<p class="changed">
 			<InlineMessage message={(date: string) => m.watchlist_last_changed({ date })}>
 				<time datetime={entry.lastChangedAt}>{formatRevisionTimestamp(entry.lastChangedAt)}</time>
 			</InlineMessage>
@@ -106,57 +107,63 @@
 		</div>
 	{/if}
 	{#if failure}
-		<FormAlert title={m.watchlist_change_failed()} message={failure} />
+		<div class="failure">
+			<FormAlert title={m.watchlist_change_failed()} message={failure} />
+		</div>
 	{/if}
 </div>
 
 <style>
 	.entry {
 		display: grid;
-		gap: var(--space-1);
-		min-inline-size: 0;
+		grid-template-columns: minmax(0, 1fr);
+		column-gap: var(--space-5);
+		align-items: baseline;
+		font-size: var(--font-size-sm);
 		overflow-wrap: anywhere;
 	}
 
-	.line {
+	.article {
 		display: flex;
 		flex-wrap: wrap;
 		align-items: baseline;
-		gap: var(--space-1) var(--space-3);
+		column-gap: var(--space-2);
 	}
 
 	.title {
-		color: var(--color-text);
 		font-weight: var(--font-weight-medium);
 		text-decoration: none;
 	}
 
 	.title:hover {
-		color: var(--color-accent);
 		text-decoration: underline;
+	}
+
+	.language,
+	.changed {
+		color: var(--color-text-muted);
+		font-size: var(--font-size-meta);
 	}
 
 	.muted {
 		color: var(--color-text-muted);
-		font-size: var(--font-size-sm);
 	}
 
 	.actions {
 		display: flex;
 		flex-wrap: wrap;
 		align-items: center;
-		gap: 0 var(--space-4);
-		font-size: var(--font-size-sm);
+		column-gap: var(--space-4);
+		font-size: var(--font-size-meta);
 	}
 
 	.actions a,
 	.actions button {
 		display: inline-flex;
 		align-items: center;
-		min-block-size: var(--size-control-sm);
-		color: var(--color-text-muted);
-		text-decoration: underline;
-		text-underline-offset: 0.15em;
+		min-block-size: var(--space-5);
+		color: var(--color-accent);
+		text-decoration: none;
 	}
 
 	.actions button {
@@ -168,10 +175,23 @@
 
 	.actions a:hover,
 	.actions button:hover {
-		color: var(--color-accent);
+		color: var(--color-accent-hover);
+		text-decoration: underline;
+		text-underline-offset: 0.15em;
 	}
 
 	.actions button[aria-disabled='true'] {
 		cursor: progress;
+	}
+
+	.failure {
+		grid-column: 1 / -1;
+		padding-block: var(--space-2);
+	}
+
+	@container watchlist (width >= 48rem) {
+		.entry:not(.removed) {
+			grid-template-columns: minmax(0, 1fr) 22rem max-content;
+		}
 	}
 </style>

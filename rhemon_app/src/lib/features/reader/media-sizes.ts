@@ -1,6 +1,10 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 
-import { resolveFrame, type ResolvedLayouts } from '#lib/features/documents/layout.ts';
+import {
+	resolveFrame,
+	type ResolvedLayout,
+	type ResolvedLayouts
+} from '#lib/features/documents/layout.ts';
 import type { ResolvedBackgroundImage } from '#lib/features/documents/node-style.ts';
 import type {
 	Breakpoint,
@@ -24,13 +28,21 @@ interface ViewportRange {
 	condition: string | undefined;
 	containerWidth: string;
 	flowWidth: string;
+	growsToDesign?: boolean;
 }
 
 const VIEWPORT_RANGES: readonly ViewportRange[] = [
 	{
 		breakpoint: 'wide',
-		condition: '(min-width: 72rem)',
-		containerWidth: '69rem',
+		condition: '(min-width: 96rem)',
+		containerWidth: '81rem',
+		flowWidth: '18rem',
+		growsToDesign: true
+	},
+	{
+		breakpoint: 'wide',
+		condition: '(min-width: 84rem)',
+		containerWidth: '81rem',
 		flowWidth: '18rem'
 	},
 	{
@@ -52,6 +64,23 @@ const VIEWPORT_RANGES: readonly ViewportRange[] = [
 		flowWidth: 'calc(100vw - 2rem)'
 	}
 ];
+
+export const CLASSIC_FIGURE_SIZES = [
+	'(min-width: 84rem) 21.5rem',
+	'(min-width: 67rem) calc((100vw - 19rem) * 0.33)',
+	'(min-width: 48rem) calc((100vw - 3rem) * 0.33)',
+	'calc(100vw - 2rem)'
+].join(', ');
+
+function growToDesign(containerWidth: string, layout: ResolvedLayout | undefined): string {
+	return layout ? `max(${containerWidth}, min(${layout.width}px, 100vw - 3rem))` : containerWidth;
+}
+
+function resolveContainerWidth(range: ViewportRange, layouts: ResolvedLayouts): string {
+	return range.growsToDesign
+		? growToDesign(range.containerWidth, layouts[range.breakpoint])
+		: range.containerWidth;
+}
 
 function frameShare(
 	frames: Frames | undefined,
@@ -83,7 +112,7 @@ function frameRatio(
 	return frame && frame.height > 0 ? frame.width / frame.height : undefined;
 }
 
-function measureDrawnScale(view: FigureImageView, boxRatio: number | undefined): number {
+export function measureDrawnScale(view: FigureImageView, boxRatio: number | undefined): number {
 	const { crop, fit, ratio } = view;
 	const widthScale = 1 / (crop?.width ?? 1);
 	if (boxRatio === undefined) return widthScale;
@@ -100,7 +129,9 @@ export function formatFigureSizes(
 	layouts: ResolvedLayouts,
 	view?: FigureImageView
 ): string {
-	return VIEWPORT_RANGES.map(({ breakpoint, condition, containerWidth, flowWidth }) => {
+	return VIEWPORT_RANGES.map((range) => {
+		const { breakpoint, condition, flowWidth } = range;
+		const containerWidth = resolveContainerWidth(range, layouts);
 		const share = frameShare(frames, layouts, breakpoint);
 		const box = share === undefined ? flowWidth : `calc(${containerWidth} * ${share})`;
 		const boxRatio = share === undefined ? undefined : frameRatio(frames, layouts, breakpoint);
@@ -116,7 +147,9 @@ export function formatBackgroundSizes(
 	frames: Frames | undefined,
 	layouts: ResolvedLayouts = {}
 ): string {
-	return VIEWPORT_RANGES.map(({ breakpoint, condition, containerWidth }) => {
+	return VIEWPORT_RANGES.map((range) => {
+		const { breakpoint, condition } = range;
+		const containerWidth = resolveContainerWidth(range, layouts);
 		const layout = layouts[breakpoint];
 		const frame = layout && resolveFrame(frames, layout);
 		const cover = image.fit === 'cover' ? coverShare(media, frame) : 1;

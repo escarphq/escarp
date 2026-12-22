@@ -1,7 +1,8 @@
 <!-- SPDX-License-Identifier: AGPL-3.0-only -->
 <script lang="ts">
 	import type { Snippet } from 'svelte';
-	import PageLayout from '#lib/components/layout/PageLayout.svelte';
+	import PageFrame from '#lib/components/encyclopedia/PageFrame.svelte';
+	import PageHeading from '#lib/components/encyclopedia/PageHeading.svelte';
 	import { getContentDirection } from '#lib/features/documents/content-language.ts';
 	import type { ArticleHeading } from './api.ts';
 	import ArticleHead from './ArticleHead.svelte';
@@ -15,6 +16,7 @@
 		heading: string;
 		explanation: string;
 		active?: 'history' | 'discussion' | null;
+		margin?: Snippet;
 		children: Snippet;
 	}
 
@@ -22,66 +24,63 @@
 		article,
 		pageTitle,
 		canonicalPath,
-		heading,
+		heading: view,
 		explanation,
 		active = 'history',
+		margin,
 		children
 	}: Props = $props();
 </script>
 
 <ArticleHead title={pageTitle} description="" {canonicalPath} indexable={false} />
 
-<PageLayout title={pageTitle}>
-	<div class="history-page">
+<PageFrame title={pageTitle} marginLabel={view} margin={notes}>
+	{#snippet tabs()}
 		<ArticleTabs address={article} {active} />
-		<header>
-			<h1
-				lang={isTitleMissing(article.title) ? undefined : article.language}
-				dir={isTitleMissing(article.title) ? undefined : getContentDirection(article.language)}
-			>
-				{displayArticleTitle(article.title)}
-			</h1>
-			<p>{heading}</p>
-		</header>
-		<p class="explanation">{explanation}</p>
-		{@render children()}
+	{/snippet}
+	{#snippet heading()}
+		<PageHeading
+			title={displayArticleTitle(article.title)}
+			lead={view}
+			language={isTitleMissing(article.title) ? undefined : article.language}
+			direction={isTitleMissing(article.title) ? undefined : getContentDirection(article.language)}
+		/>
+	{/snippet}
+	<div class="article-page">{@render children()}</div>
+</PageFrame>
+
+{#snippet notes()}
+	<div class="notes">
+		<p>{explanation}</p>
+		{@render margin?.()}
 	</div>
-</PageLayout>
+{/snippet}
 
 <style>
-	.history-page {
+	.article-page {
 		display: grid;
+		grid-template-columns: minmax(0, 1fr);
 		gap: var(--space-5);
-		max-inline-size: var(--measure-reading);
 	}
 
-	header {
+	.notes {
 		display: grid;
-		gap: var(--space-1);
-		overflow-wrap: anywhere;
+		gap: var(--space-4);
+		padding-block-start: var(--space-2);
+		border-block-start: var(--border-width-thin) solid var(--color-rule);
 	}
 
-	h1 {
-		font-size: var(--font-size-title);
-		font-weight: var(--font-weight-semibold);
-		letter-spacing: var(--letter-spacing-tight);
-		line-height: var(--line-height-tight);
-	}
-
-	@media (width < 48rem) {
-		h1 {
-			font-size: var(--font-size-2xl);
+	@media (width < 67rem) {
+		.notes {
+			border-block-start-color: var(--color-border);
 		}
 	}
 
-	header p {
-		color: var(--color-text-muted);
-		font-size: var(--font-size-lg);
+	.notes :global(a) {
+		text-decoration: none;
 	}
 
-	.explanation {
-		color: var(--color-text-muted);
-		font-size: var(--font-size-sm);
-		line-height: var(--line-height-normal);
+	.notes :global(a:hover) {
+		text-decoration: underline;
 	}
 </style>

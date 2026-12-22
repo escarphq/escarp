@@ -30,13 +30,16 @@
 		margin: 0;
 		padding: 0;
 		list-style: none;
-		border-block-start: var(--border-width-thin) solid var(--color-border);
+		border-block-start: var(--border-width-thin) solid var(--color-rule);
 	}
 
 	li {
 		display: grid;
 		gap: var(--space-1);
-		padding-block: var(--space-3);
-		border-block-end: var(--border-width-thin) solid var(--color-border);
+		padding-block: var(--space-2);
+	}
+
+	li + li {
+		border-block-start: var(--border-width-thin) solid var(--color-border);
 	}
 </style>

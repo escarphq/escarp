@@ -119,8 +119,8 @@ describe('watching an article', () => {
 		await vi.waitFor(() => expect(calls.map(({ path }) => path)).toContain(PATH));
 		await new Promise((resolve) => setTimeout(resolve, 100));
 
-		expect(document.querySelector('.article-tabs button')).toBeNull();
-		expect(document.querySelector('.article-tabs .tools')).toBeNull();
+		expect(document.querySelector('.tab-bar button')).toBeNull();
+		expect(document.querySelector('.tab-bar .tools')).toBeNull();
 		expect(document.querySelector('[role="alert"]')).toBeNull();
 	});
 
@@ -128,14 +128,14 @@ describe('watching an article', () => {
 		const calls = await openTabs({ [`GET ${PATH}`]: NOT_WATCHING }, { active: null });
 		await new Promise((resolve) => setTimeout(resolve, 100));
 
-		expect(document.querySelector('.article-tabs button')).toBeNull();
+		expect(document.querySelector('.tab-bar button')).toBeNull();
 		expect(calls.map(({ path }) => path)).not.toContain(PATH);
 	});
 
 	it('shows nothing and requests nothing when signed out', async () => {
 		const calls = await openSignedOut();
 
-		expect(document.querySelector('.article-tabs button')).toBeNull();
+		expect(document.querySelector('.tab-bar button')).toBeNull();
 		expect(calls.filter(({ path }) => /watchlist|notifications/.test(path))).toEqual([]);
 	});
 });

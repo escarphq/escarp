@@ -1,6 +1,7 @@
 <!-- SPDX-License-Identifier: AGPL-3.0-only -->
 <script lang="ts">
 	import { getContentDirection } from '#lib/features/documents/content-language.ts';
+	import { formatLanguageName } from '#lib/features/documents/language-name.ts';
 	import ProfileLink from '#lib/features/profiles/ProfileLink.svelte';
 	import InlineMessage from '#lib/i18n/InlineMessage.svelte';
 	import { m } from '#lib/paraglide/messages.js';
@@ -42,7 +43,17 @@
 			>
 				{displayArticleTitle(article.title)}
 			</a>
-			<TextKindLabel kind={article.textKind} />
+			<div class="facts">
+				{#if article.language}
+					<span>{formatLanguageName(article.language)}</span>
+				{/if}
+				<TextKindLabel kind={article.textKind} />
+			</div>
+			{#if article.revision.summaryRedacted}
+				<p class="summary">{m.revision_summary_removed()}</p>
+			{:else if article.revision.summary}
+				<p class="summary" lang={article.language} dir={direction}>{article.revision.summary}</p>
+			{/if}
 			<p class="meta">
 				<InlineMessage
 					message={(date: string, author: string) => describeLastChange(article, date, author)}
@@ -57,11 +68,6 @@
 					{/snippet}
 				</InlineMessage>
 			</p>
-			{#if article.revision.summaryRedacted}
-				<p class="summary">{m.revision_summary_removed()}</p>
-			{:else if article.revision.summary}
-				<p class="summary" lang={article.language} dir={direction}>{article.revision.summary}</p>
-			{/if}
 		</li>
 	{/each}
 </ol>
@@ -71,37 +77,76 @@
 		margin: 0;
 		padding: 0;
 		list-style: none;
+		container: article-list / inline-size;
 	}
 
 	li {
-		display: grid;
-		gap: var(--space-1);
-		padding-block: var(--space-3);
-		border-block-end: var(--border-width-thin) solid var(--color-border);
+		display: flex;
+		flex-wrap: wrap;
+		align-items: baseline;
+		gap: 0 var(--space-3);
+		padding-block: var(--space-2);
+		line-height: var(--line-height-normal);
+	}
+
+	li + li {
+		border-block-start: var(--border-width-thin) solid var(--color-border);
 	}
 
 	.title {
-		justify-self: self-start;
-		color: var(--color-text);
-		font-weight: var(--font-weight-medium);
+		font-weight: var(--font-weight-semibold);
 		text-decoration: none;
 		overflow-wrap: anywhere;
 	}
 
 	.title:hover {
-		color: var(--color-accent);
 		text-decoration: underline;
 	}
 
+	.facts,
 	.meta {
 		color: var(--color-text-muted);
-		font-size: var(--font-size-sm);
+		font-size: var(--font-size-meta);
+	}
+
+	.facts {
+		display: flex;
+		flex-wrap: wrap;
+		align-items: baseline;
+		gap: 0 var(--space-3);
+	}
+
+	.summary,
+	.meta {
+		flex-basis: 100%;
+		grid-column: 1 / -1;
 	}
 
 	.summary {
-		color: var(--color-text-muted);
 		font-size: var(--font-size-sm);
-		line-height: var(--line-height-normal);
 		overflow-wrap: anywhere;
+	}
+
+	@container article-list (width >= 52rem) {
+		li {
+			display: grid;
+			grid-template-columns: auto minmax(0, 1fr) 18rem;
+		}
+
+		.summary {
+			grid-column: 1 / 3;
+		}
+
+		.meta {
+			grid-area: 1 / 3 / span 2;
+		}
+	}
+
+	.meta :global(a) {
+		text-decoration: none;
+	}
+
+	.meta :global(a:hover) {
+		text-decoration: underline;
 	}
 </style>

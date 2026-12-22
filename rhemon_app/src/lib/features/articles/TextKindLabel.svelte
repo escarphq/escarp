@@ -20,14 +20,9 @@
 <style>
 	.text-kind-label {
 		justify-self: start;
-		padding: var(--space-1) var(--space-3);
-		border: var(--border-width-thin) solid var(--color-accent);
-		border-radius: var(--radius-full);
-		background-color: var(--color-surface-muted);
-		color: var(--color-text);
+		color: var(--color-text-muted);
 		font-family: var(--font-family-sans);
-		font-size: var(--font-size-sm);
-		font-weight: var(--font-weight-semibold);
+		font-size: var(--font-size-meta);
 		line-height: var(--line-height-snug);
 	}
 </style>

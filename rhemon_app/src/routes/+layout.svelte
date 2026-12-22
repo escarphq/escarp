@@ -9,6 +9,9 @@
 	import faviconPng from '#lib/assets/favicon-32.png';
 	import favicon from '#lib/assets/favicon.svg';
 	import AppShell from '#lib/components/shell/AppShell.svelte';
+	import { resolveArea, showsNavigationRail, usesSiteShell } from '#lib/components/shell/area.ts';
+	import EditorFrame from '#lib/components/shell/EditorFrame.svelte';
+	import EncyclopediaShell from '#lib/components/shell/EncyclopediaShell.svelte';
 	import { AccountSession, setAccountSession } from '#lib/features/auth/account-session.svelte.ts';
 	import { ConsoleAccess, setConsoleAccess } from '#lib/features/console/console-access.svelte.ts';
 	import {
@@ -36,11 +39,7 @@
 		void accountSession.refresh();
 	});
 
-	const STUDIO_ROUTE_PREFIX = '/studio';
-
-	const fullscreen = $derived(
-		page.error === null && (page.route.id?.startsWith(STUDIO_ROUTE_PREFIX) ?? false)
-	);
+	const area = $derived(resolveArea(page.route.id, page.error !== null, page.url.pathname));
 </script>
 
 <svelte:window onpageshow={reloadRestoredPage} />
@@ -50,10 +49,14 @@
 	<link rel="icon" href={favicon} type="image/svg+xml" />
 </svelte:head>
 
-{#if fullscreen}
+{#if area === 'studio'}
 	{@render children()}
-{:else}
-	<AppShell>
+{:else if area === 'editor'}
+	<EditorFrame>{@render children()}</EditorFrame>
+{:else if usesSiteShell(area)}
+	<EncyclopediaShell {area} rail={showsNavigationRail(page.route.id, page.error !== null, area)}>
 		{@render children()}
-	</AppShell>
+	</EncyclopediaShell>
+{:else}
+	<AppShell>{@render children()}</AppShell>
 {/if}

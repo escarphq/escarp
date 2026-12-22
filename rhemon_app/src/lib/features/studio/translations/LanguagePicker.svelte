@@ -155,7 +155,7 @@
 		min-inline-size: 0;
 		block-size: var(--studio-control-height);
 		padding-inline: var(--studio-gap-4);
-		border: 1px solid transparent;
+		border: 1px solid var(--studio-field-border, transparent);
 		border-radius: var(--studio-radius);
 		background-color: var(--studio-field);
 		color: var(--studio-text);
@@ -165,7 +165,7 @@
 	}
 
 	input:focus {
-		box-shadow: inset 0 0 0 1px var(--studio-accent);
+		box-shadow: inset 0 0 0 1px var(--studio-field-focus, var(--studio-accent));
 	}
 
 	input::placeholder {

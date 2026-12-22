@@ -18,9 +18,3 @@
 		{m.auth_resend_confirmed()} <a href={resolve('/login')}>{m.account_sign_in()}</a>
 	</p>
 </AuthPage>
-
-<style>
-	.alternate {
-		color: var(--color-text-muted);
-	}
-</style>

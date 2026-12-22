@@ -105,11 +105,12 @@
 	section {
 		display: grid;
 		gap: var(--space-3);
+		padding-block-start: var(--space-2);
+		border-block-start: var(--border-width-thin) solid var(--color-border);
 	}
 
 	h2 {
-		font-size: var(--font-size-lg);
-		font-weight: var(--font-weight-semibold);
+		font-size: var(--font-size-section);
 	}
 
 	form {
@@ -117,6 +118,8 @@
 		flex-wrap: wrap;
 		align-items: flex-end;
 		gap: var(--space-3);
+		max-inline-size: var(--measure-reading);
+		font-size: var(--font-size-sm);
 	}
 
 	.query {
@@ -145,7 +148,7 @@
 		flex-wrap: wrap;
 		align-items: center;
 		gap: var(--space-1) var(--space-3);
-		padding-block: var(--space-3);
+		padding-block: var(--space-2);
 		border-block-end: var(--border-width-thin) solid var(--color-border);
 	}
 

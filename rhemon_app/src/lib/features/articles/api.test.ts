@@ -131,6 +131,140 @@ describe('loadArticleList', () => {
 	});
 });
 
+describe('article list previews', () => {
+	const MEDIA_ID = '0193f1a0-0000-7000-8000-000000000009';
+	const variants = [
+		{ name: 'small', content_type: 'image/webp', width: 320, height: 160, byte_size: 1 },
+		{ name: 'medium', content_type: 'image/webp', width: 1280, height: 640, byte_size: 1 }
+	].map((variant) => ({
+		...variant,
+		url: `/api/v1/media/${MEDIA_ID}/variants/${variant.name}`
+	}));
+	const attribution = {
+		description: '',
+		creator: 'Ada',
+		source_url: null,
+		license: 'CC0-1.0',
+		license_url: null
+	};
+	const image = {
+		media_id: MEDIA_ID,
+		alt: 'A quarry',
+		crop: { x: 0.25, y: 0, width: 0.5, height: 1 },
+		fit: null,
+		width: 2000,
+		height: 1000,
+		variants,
+		attribution
+	};
+	const entry = {
+		id: ARTICLE_ID,
+		slug: 'granite',
+		language: 'en',
+		title: 'Granite',
+		created_at: '2026-12-18T10:00:00Z',
+		updated_at: '2026-12-18T10:00:00Z',
+		revision
+	};
+
+	async function readPreview(preview: unknown) {
+		const result = await loadArticleList(
+			respondWith(200, { articles: [{ ...entry, preview }], next_cursor: null }),
+			{ cursor: null, limit: 10, include: 'preview' }
+		);
+		if (!result.ok) throw new Error('The list was rejected');
+		return result.value.articles[0].preview;
+	}
+
+	it('asks for previews only when requested', async () => {
+		const fetch = respondWith(200, { articles: [], next_cursor: null });
+
+		await loadArticleList(fetch, { cursor: null, limit: 30, include: 'preview' });
+
+		expect(fetch).toHaveBeenCalledWith(
+			'/api/v1/articles?limit=30&include=preview',
+			expect.objectContaining({ credentials: 'omit' })
+		);
+	});
+
+	it('reads the excerpt, the image variants, the crop and the credit', async () => {
+		const preview = await readPreview({
+			excerpt: 'Granite is a rock.',
+			excerpt_truncated: false,
+			image
+		});
+
+		expect(preview).toEqual({
+			excerpt: 'Granite is a rock.',
+			image: {
+				alt: 'A quarry',
+				crop: { x: 0.25, y: 0, width: 0.5, height: 1 },
+				fit: 'cover',
+				media: {
+					src: `/api/v1/media/${MEDIA_ID}/variants/medium`,
+					width: 1280,
+					height: 640,
+					credit: {
+						author: 'Ada',
+						license: 'CC0 1.0',
+						licenseUrl: undefined,
+						sourceUrl: undefined
+					},
+					sources: [
+						{ url: `/api/v1/media/${MEDIA_ID}/variants/small`, width: 320 },
+						{ url: `/api/v1/media/${MEDIA_ID}/variants/medium`, width: 1280 }
+					]
+				}
+			}
+		});
+	});
+
+	it('adds an ellipsis to a truncated excerpt and keeps contained images whole', async () => {
+		const preview = await readPreview({
+			excerpt: 'Granite is a rock',
+			excerpt_truncated: true,
+			image: { ...image, crop: null, fit: 'contain' }
+		});
+
+		expect(preview?.excerpt).toBe('Granite is a rock\u2026');
+		expect(preview?.image?.fit).toBe('contain');
+		expect(preview?.image?.crop).toBeUndefined();
+	});
+
+	it('reads a missing excerpt and image as none', async () => {
+		expect(await readPreview({ excerpt: null, excerpt_truncated: true, image: null })).toEqual({
+			excerpt: ''
+		});
+	});
+
+	it('keeps a null preview and leaves out entries without one', async () => {
+		expect(await readPreview(null)).toBeNull();
+		const result = await loadArticleList(
+			respondWith(200, { articles: [entry], next_cursor: null }),
+			{ cursor: null, limit: 10 }
+		);
+		expect(result.ok && result.value.articles[0].preview).toBeUndefined();
+	});
+
+	it.each([
+		['a malformed preview', { excerpt: 5, excerpt_truncated: false, image: null }],
+		['a preview without the truncation flag', { excerpt: 'Text', image: null }]
+	])('treats %s as unavailable', async (_name, preview) => {
+		expect(await readPreview(preview)).toBeNull();
+	});
+
+	it.each([
+		['variants of another media file', { ...image, media_id: ARTICLE_ID }],
+		['no variants', { ...image, variants: [] }],
+		['no licence', { ...image, attribution: { ...attribution, license: null } }],
+		['a malformed alternative text', { ...image, alt: null }]
+	])('drops an image with %s but keeps the excerpt', async (_name, broken) => {
+		expect(await readPreview({ excerpt: 'Text', excerpt_truncated: false, image: broken })).toEqual(
+			{ excerpt: 'Text' }
+		);
+	});
+});
+
 describe('article language', () => {
 	const document = { schema: 1, root: ARTICLE_ID, nodes: {}, sources: {} };
 	const article = { id: ARTICLE_ID, slug: 'granite', title: 'Granite', revision, document };

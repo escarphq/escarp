@@ -23,8 +23,8 @@
 	.preference {
 		display: grid;
 		gap: var(--space-3);
-		padding-block: var(--space-4);
-		border-block-end: var(--border-width-thin) solid var(--color-border);
+		padding-block: var(--space-3);
+		border-block-start: var(--border-width-thin) solid var(--color-border);
 	}
 
 	.text {

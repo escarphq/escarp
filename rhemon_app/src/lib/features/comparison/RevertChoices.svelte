@@ -130,10 +130,6 @@
 		cursor: pointer;
 	}
 
-	.all {
-		padding-inline: var(--space-3);
-	}
-
 	input {
 		inline-size: var(--size-icon);
 		block-size: var(--size-icon);
@@ -142,20 +138,12 @@
 	}
 
 	.choices {
-		max-block-size: min(var(--size-change-list), 50dvh);
-		margin: 0;
-		padding: 0 var(--space-3);
-		border: var(--border-width-thin) solid var(--color-border);
-		border-radius: var(--radius-md);
+		padding: 0;
 		list-style: none;
-		overflow-y: auto;
 	}
 
 	li {
-		padding-block: var(--space-3);
-	}
-
-	li + li {
+		padding-block: var(--space-2);
 		border-block-start: var(--border-width-thin) solid var(--color-border);
 	}
 

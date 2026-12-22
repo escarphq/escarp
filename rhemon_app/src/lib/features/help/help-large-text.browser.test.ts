@@ -2,9 +2,10 @@
 
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { closePage, openPage, query, signOutTestAccount } from '#lib/testing/page-harness.ts';
+import { page as pageState } from '#lib/testing/page-state.ts';
 import HelpArticlePage from '../../../routes/help/[[lang=help_language]]/article/[slug]/+page.svelte';
 import HelpSearchPage from '../../../routes/help/[[lang=help_language]]/search/+page.svelte';
-import type { HelpDocument } from './types.ts';
+import type { HelpDocument, HelpTopic } from './types.ts';
 
 const LONG_WORD = 'Bestätigungsnachrichtenzustellung';
 const LONG_COMMAND = 'compose.yaml:/srv/rhemon/configuration/compose.production.yaml';
@@ -14,6 +15,9 @@ const SIZES: [number, string][] = [
 	[390, '200%'],
 	[1280, '100%']
 ];
+
+const HELP_ROUTE = '/help/[[lang=help_language]]';
+const DEFAULT_ROUTE = pageState.route.id;
 
 const ROOT = '0198f2d0-0000-7000-8000-000000000001';
 const HEADING = '0198f2d0-0000-7000-8000-000000000002';
@@ -51,13 +55,21 @@ const HELP_DOCUMENT: HelpDocument = {
 	}
 };
 
+const TOPICS: HelpTopic[] = [
+	{ category: 'self-hosting', entries: [{ ...HELP_DOCUMENT, title: LONG_WORD }] }
+];
+
 vi.mock('$app/state', () => import('#lib/testing/page-state.ts'));
 
-beforeEach(signOutTestAccount);
+beforeEach(() => {
+	pageState.route.id = HELP_ROUTE;
+	signOutTestAccount();
+});
 
 afterEach(async () => {
 	document.documentElement.style.fontSize = '';
 	await closePage();
+	pageState.route.id = DEFAULT_ROUTE;
 });
 
 describe.each(SIZES)('help pages at %i px and a font size of %s', (width, fontSize) => {
@@ -68,7 +80,7 @@ describe.each(SIZES)('help pages at %i px and a font size of %s', (width, fontSi
 	it('wrap long commands of an article', async () => {
 		await openPage(width, HelpArticlePage, {
 			params: { slug: HELP_DOCUMENT.slug },
-			data: { helpDocument: HELP_DOCUMENT },
+			data: { helpDocument: HELP_DOCUMENT, topics: TOPICS },
 			form: null
 		});
 
@@ -79,7 +91,7 @@ describe.each(SIZES)('help pages at %i px and a font size of %s', (width, fontSi
 	it('wrap a long search heading', async () => {
 		await openPage(width, HelpSearchPage, {
 			params: {},
-			data: { query: '', results: [] },
+			data: { query: '', results: [], topics: TOPICS },
 			form: null
 		});
 

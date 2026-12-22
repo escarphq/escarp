@@ -9,7 +9,10 @@ import {
 	type ApiResult
 } from '#lib/api/client.ts';
 import { readContentLanguage } from '#lib/features/documents/content-language.ts';
-import type { ArticleDocument } from '#lib/features/documents/types.ts';
+import { resolveImageCrop, resolveImageFit } from '#lib/features/documents/image-crop.ts';
+import type { ArticleDocument, ImageCrop, ImageFit } from '#lib/features/documents/types.ts';
+import { createResolvedMedia, readCredit, readVariants } from '#lib/features/media/api.ts';
+import type { ResolvedMedia } from '#lib/features/reader/media.ts';
 import { readLicence, type Licence } from './licence.ts';
 import { readTextKind, type TextKind } from './text-kind.ts';
 
@@ -130,6 +133,18 @@ export interface ArticleHead extends ArticleHeading {
 	headRevisionId: string;
 }
 
+export interface ArticleListImage {
+	media: ResolvedMedia;
+	alt: string;
+	crop?: ImageCrop;
+	fit: ImageFit;
+}
+
+export interface ArticleListPreview {
+	excerpt: string;
+	image?: ArticleListImage;
+}
+
 export interface ArticleListEntry {
 	id: string;
 	slug: string;
@@ -138,6 +153,7 @@ export interface ArticleListEntry {
 	createdAt: string;
 	updatedAt: string;
 	revision: RevisionInfo;
+	preview?: ArticleListPreview | null;
 	textKind?: TextKind;
 	titleRedacted?: boolean;
 }
@@ -150,6 +166,7 @@ export interface ArticleListPage {
 export interface ArticleListRequest {
 	cursor: string | null;
 	limit: number;
+	include?: 'preview';
 }
 
 export interface ArticleLink {
@@ -174,9 +191,10 @@ export function isUuid(value: string): boolean {
 
 export function loadArticle(
 	fetch: ApiFetch,
-	article: string
+	article: string,
+	signal?: AbortSignal
 ): Promise<ArticleLoad<PublishedArticle>> {
-	return loadResource(fetch, articlePath(article), readArticle);
+	return loadResource(fetch, articlePath(article), readArticle, undefined, signal);
 }
 
 export function loadCurrentArticle(
@@ -290,6 +308,7 @@ export function loadArticleList(
 ): Promise<ArticleLoad<ArticleListPage>> {
 	const query = new URLSearchParams({ limit: String(request.limit) });
 	if (request.cursor !== null) query.set('cursor', request.cursor);
+	if (request.include !== undefined) query.set('include', request.include);
 	return loadResource(fetch, `/api/v1/articles?${query.toString()}`, readArticleListPage);
 }
 
@@ -301,9 +320,10 @@ export async function loadResource<T>(
 	fetch: ApiFetch,
 	path: ApiPath,
 	read: (body: unknown) => T | null,
-	cache?: RequestCache
+	cache?: RequestCache,
+	signal?: AbortSignal
 ): Promise<ArticleLoad<T>> {
-	return interpretResult(await loadPublicApiJson(fetch, path, undefined, cache), read);
+	return interpretResult(await loadPublicApiJson(fetch, path, signal, cache), read);
 }
 
 function interpretResult<T>(result: ApiResult, read: (body: unknown) => T | null): ArticleLoad<T> {
@@ -573,9 +593,38 @@ function readArticleListEntry(value: unknown): ArticleListEntry | null {
 		createdAt,
 		updatedAt,
 		revision,
+		preview: readListPreview(value.preview),
 		textKind: readTextKind(value.text_kind),
 		titleRedacted: value.title_redacted === true ? true : undefined
 	};
+}
+
+const EXCERPT_ELLIPSIS = '\u2026';
+
+function readListPreview(value: unknown): ArticleListPreview | null | undefined {
+	if (value === undefined) return undefined;
+	if (!isRecord(value)) return null;
+	const { excerpt, excerpt_truncated: truncated } = value;
+	if (excerpt !== null && typeof excerpt !== 'string') return null;
+	if (typeof truncated !== 'boolean') return null;
+	const text = excerpt?.trim() ?? '';
+	const preview: ArticleListPreview = {
+		excerpt: text !== '' && truncated ? `${text}${EXCERPT_ELLIPSIS}` : text
+	};
+	const image = readListImage(value.image);
+	return image ? { ...preview, image } : preview;
+}
+
+function readListImage(value: unknown): ArticleListImage | undefined {
+	if (!isRecord(value) || typeof value.media_id !== 'string' || !isUuid(value.media_id)) {
+		return undefined;
+	}
+	if (typeof value.alt !== 'string') return undefined;
+	const credit = readCredit(value.attribution);
+	const media = createResolvedMedia(readVariants(value.media_id, value.variants), credit);
+	if (!media || !credit) return undefined;
+	const crop = resolveImageCrop(value.crop);
+	return { media, alt: value.alt, fit: resolveImageFit(value.fit), ...(crop ? { crop } : {}) };
 }
 
 function readArticleListPage(body: unknown): ArticleListPage | null {

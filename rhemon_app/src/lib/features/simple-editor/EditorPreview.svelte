@@ -1,5 +1,8 @@
 <!-- SPDX-License-Identifier: AGPL-3.0-only -->
 <script lang="ts">
+	import '#lib/features/reader/classic-edition.css';
+	import { hasDesignedLayout } from '#lib/features/documents/layout.ts';
+	import { buildDocumentTree } from '#lib/features/documents/tree.ts';
 	import ArticleDocument from '#lib/features/reader/ArticleDocument.svelte';
 	import { m } from '#lib/paraglide/messages.js';
 	import { getSimpleEditor } from './simple-editor.svelte.ts';
@@ -12,6 +15,10 @@
 
 	const { session } = getSimpleEditor();
 	const { store } = session.media;
+
+	const showsDesign = $derived(
+		!readerView && hasDesignedLayout(session.document, buildDocumentTree(session.document))
+	);
 </script>
 
 <section class="preview" aria-label={m.simple_preview_label()}>
@@ -22,12 +29,12 @@
 		describeMediaProblem={store.describeProblem}
 		resolveFormula={session.formulas.resolve}
 		{readerView}
+		edition={showsDesign ? undefined : 'classic'}
 	/>
 </section>
 
 <style>
 	.preview {
-		padding-block: var(--space-5) var(--space-7);
 		font-size: var(--font-size-md);
 		line-height: var(--line-height-normal);
 	}

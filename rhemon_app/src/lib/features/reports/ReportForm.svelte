@@ -263,10 +263,8 @@
 	}
 
 	.target {
-		padding: var(--space-3);
-		border-inline-start: var(--border-width-thick) solid var(--color-accent);
-		background-color: var(--color-surface-muted);
 		font-size: var(--font-size-sm);
+		font-weight: var(--font-weight-medium);
 	}
 
 	.privacy {
@@ -276,11 +274,16 @@
 
 	.confirmation {
 		display: grid;
-		gap: var(--space-3);
+		gap: var(--space-2);
+		font-family: var(--font-family-reading);
+		font-size: var(--font-size-reading);
+		line-height: var(--line-height-reading);
 	}
 
 	h3 {
-		font-size: var(--font-size-lg);
+		font-family: var(--font-family-sans);
+		font-size: var(--font-size-md);
+		line-height: var(--line-height-normal);
 	}
 
 	h3:focus {

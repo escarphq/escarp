@@ -1,75 +1,39 @@
 <!-- SPDX-License-Identifier: AGPL-3.0-only -->
 <script lang="ts">
+	import type { Snippet } from 'svelte';
 	import { resolve } from '$app/paths';
+	import TabBar from '#lib/components/encyclopedia/TabBar.svelte';
 	import { m } from '#lib/paraglide/messages.js';
 
 	interface Props {
 		unreadOnly: boolean;
+		tools?: Snippet;
 	}
 
-	let { unreadOnly }: Props = $props();
+	let { unreadOnly, tools }: Props = $props();
+
+	const tabs = $derived([
+		{
+			id: 'all',
+			label: m.notifications_filter_all(),
+			href: resolve('/notifications'),
+			current: !unreadOnly
+		},
+		{
+			id: 'unread',
+			label: m.notifications_unread(),
+			href: resolve('/notifications?unread=true'),
+			current: unreadOnly
+		}
+	]);
 </script>
 
-<nav
-	aria-label={m.notifications_filter_label()}
-	data-sveltekit-keepfocus
-	data-sveltekit-noscroll
-	data-sveltekit-replacestate
->
-	<ul>
-		<li>
-			<a href={resolve('/notifications')} aria-current={unreadOnly ? undefined : 'page'}>
-				{m.notifications_filter_all()}
-			</a>
-		</li>
-		<li>
-			<a
-				href={resolve('/notifications?unread=true')}
-				aria-current={unreadOnly ? 'page' : undefined}
-			>
-				{m.notifications_unread()}
-			</a>
-		</li>
-	</ul>
-</nav>
+<div class="filter" data-sveltekit-keepfocus data-sveltekit-noscroll data-sveltekit-replacestate>
+	<TabBar label={m.notifications_filter_label()} {tabs} {tools} />
+</div>
 
 <style>
-	ul {
-		display: flex;
-		gap: var(--space-5);
-		margin: 0;
-		padding: 0;
-		list-style: none;
-	}
-
-	a {
-		display: inline-flex;
-		align-items: center;
-		min-block-size: var(--size-control);
-		color: var(--color-text-muted);
-		font-size: var(--font-size-sm);
-		font-weight: var(--font-weight-medium);
-		text-decoration: none;
-		box-shadow: inset 0 calc(-1 * var(--border-width-thick)) 0 transparent;
-		transition:
-			color var(--duration-fast) var(--easing-standard),
-			box-shadow var(--duration-fast) var(--easing-standard);
-	}
-
-	a:hover {
-		color: var(--color-text);
-		box-shadow: inset 0 calc(-1 * var(--border-width-thick)) 0 var(--color-border);
-	}
-
-	a[aria-current='page'] {
-		color: var(--color-text);
-		font-weight: var(--font-weight-semibold);
-		box-shadow: inset 0 calc(-1 * var(--border-width-thick)) 0 var(--color-accent);
-	}
-
-	@media (forced-colors: active) {
-		a[aria-current='page'] {
-			border-block-end: var(--border-width-thick) solid Highlight;
-		}
+	.filter {
+		border-block-start: var(--border-width-thin) solid var(--color-rule);
 	}
 </style>

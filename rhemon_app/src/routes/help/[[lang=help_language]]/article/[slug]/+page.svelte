@@ -6,4 +6,4 @@
 	let { data }: PageProps = $props();
 </script>
 
-<HelpDocumentPage helpDocument={data.helpDocument} />
+<HelpDocumentPage helpDocument={data.helpDocument} topics={data.topics} />

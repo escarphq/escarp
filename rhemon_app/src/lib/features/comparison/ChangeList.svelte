@@ -1,14 +1,19 @@
 <!-- SPDX-License-Identifier: AGPL-3.0-only -->
 <script lang="ts">
-	import { getContentDirection } from '#lib/features/documents/content-language.ts';
 	import type { DocumentMedia } from '#lib/features/media/document-media.ts';
 	import { m } from '#lib/paraglide/messages.js';
 	import ActionLabel from './ActionLabel.svelte';
-	import type { Change, SectionReference } from './api.ts';
-	import { groupChanges } from './change-groups.ts';
+	import type { Change } from './api.ts';
+	import {
+		createSectionAnchor,
+		groupChanges,
+		listShownElements,
+		SOURCE_CHANGES_ANCHOR
+	} from './change-groups.ts';
 	import { collectSourceTitles } from './content-details.ts';
 	import ElementChangeEntry from './ElementChangeEntry.svelte';
 	import LayoutChanges from './LayoutChanges.svelte';
+	import SectionTitle from './SectionTitle.svelte';
 	import SourceChangeEntry from './SourceChangeEntry.svelte';
 
 	interface Props {
@@ -24,36 +29,29 @@
 	const onlyLayout = $derived(groups.sections.length === 0 && groups.sources.length === 0);
 </script>
 
-{#snippet sectionTitle(section: SectionReference | null)}
-	{#if section === null}
-		{m.comparison_section_start()}
-	{:else if section.title.trim() === ''}
-		{m.comparison_section_untitled()}
-	{:else}
-		<span lang={language} dir={getContentDirection(language)}>{section.title}</span>
-	{/if}
-{/snippet}
-
 {#if onlyLayout}
 	<p class="note">{m.comparison_text_unchanged()}</p>
 {/if}
 {#each groups.sections as group (group.key)}
-	<section>
+	{@const elements = listShownElements(group)}
+	<section id={createSectionAnchor(group)}>
 		<h3>
-			{@render sectionTitle(group.section)}
+			<SectionTitle section={group.section} {language} />
 			{#if group.sectionChange}
 				<ActionLabel change={group.sectionChange} />
 			{/if}
 		</h3>
-		<ul>
-			{#each group.elements as element (element.key)}
-				<ElementChangeEntry {element} {language} {sourceTitles} {media} />
-			{/each}
-		</ul>
+		{#if elements.length > 0}
+			<ul>
+				{#each elements as element (element.key)}
+					<ElementChangeEntry {element} {language} {sourceTitles} {media} />
+				{/each}
+			</ul>
+		{/if}
 	</section>
 {/each}
 {#if groups.sources.length > 0}
-	<section>
+	<section id={SOURCE_CHANGES_ANCHOR}>
 		<h3>{m.comparison_sources_title()}</h3>
 		<ul>
 			{#each groups.sources as change (change.id)}
@@ -68,9 +66,8 @@
 
 <style>
 	section {
-		display: grid;
-		grid-template-columns: minmax(0, 1fr);
-		gap: var(--space-3);
+		padding-block-start: var(--space-2);
+		border-block-start: var(--border-width-thin) solid var(--color-border);
 	}
 
 	h3 {
@@ -78,21 +75,18 @@
 		flex-wrap: wrap;
 		align-items: baseline;
 		gap: var(--space-1) var(--space-3);
-		font-size: var(--font-size-lg);
+		font-size: var(--font-size-md);
+		line-height: var(--line-height-snug);
 		overflow-wrap: anywhere;
 	}
 
-	h3 > span {
-		min-inline-size: 0;
-	}
-
 	ul {
-		margin: 0;
 		padding: 0;
 		list-style: none;
 	}
 
 	.note {
 		color: var(--color-text-muted);
+		font-size: var(--font-size-sm);
 	}
 </style>

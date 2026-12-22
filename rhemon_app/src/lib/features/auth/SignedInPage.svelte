@@ -2,7 +2,8 @@
 <script lang="ts">
 	import type { Snippet } from 'svelte';
 	import { page } from '$app/state';
-	import PageLayout from '#lib/components/layout/PageLayout.svelte';
+	import PageFrame from '#lib/components/encyclopedia/PageFrame.svelte';
+	import PageHeading from '#lib/components/encyclopedia/PageHeading.svelte';
 	import Notice from '#lib/components/ui/Notice.svelte';
 	import { m } from '#lib/paraglide/messages.js';
 	import { getAccountSession } from './account-session.svelte.ts';
@@ -24,12 +25,9 @@
 	<meta name="robots" content="noindex" />
 </svelte:head>
 
-<PageLayout {title}>
+<PageFrame {title}>
 	<div class="signed-in-page">
-		<header>
-			<h1>{title}</h1>
-			<p>{lead}</p>
-		</header>
+		<PageHeading {title} {lead} />
 		{#if session.status === 'signed-in'}
 			{@render children()}
 		{:else if session.status === 'signed-out'}
@@ -43,42 +41,17 @@
 			<p class="loading" role="status">{m.settings_checking_session()}</p>
 		{/if}
 	</div>
-</PageLayout>
+</PageFrame>
 
 <style>
 	.signed-in-page {
 		display: grid;
-		gap: var(--space-5);
-		max-inline-size: var(--measure-reading);
+		grid-template-columns: minmax(0, 1fr);
+		gap: var(--space-4);
 	}
 
-	.signed-in-page > :global(*) {
-		min-inline-size: 0;
-	}
-
-	header {
-		display: grid;
-		gap: var(--space-1);
-	}
-
-	h1 {
-		font-size: var(--font-size-title);
-		font-weight: var(--font-weight-semibold);
-		letter-spacing: var(--letter-spacing-tight);
-		line-height: var(--line-height-tight);
-		overflow-wrap: anywhere;
-	}
-
-	@media (width < 48rem) {
-		h1 {
-			font-size: var(--font-size-2xl);
-		}
-	}
-
-	header p,
 	.loading {
 		color: var(--color-text-muted);
 		font-size: var(--font-size-sm);
-		line-height: var(--line-height-normal);
 	}
 </style>

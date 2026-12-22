@@ -18,6 +18,10 @@ import Stage from './Stage.svelte';
 
 const ROOT = '0198f2d0-0000-7000-8000-000000000001';
 const HEADING = '0198f2d0-0000-7000-8000-000000000002';
+const TEXT = '0198f2d0-0000-7000-8000-000000000003';
+const FACTS = '0198f2d0-0000-7000-8000-000000000004';
+const SECTION = '0198f2d0-0000-7000-8000-000000000005';
+const SECTION_HEADING = '0198f2d0-0000-7000-8000-000000000006';
 const STUDIO_WINDOW_WIDTH = 1600;
 const THEME: ArtboardTheme = 'light';
 
@@ -41,8 +45,30 @@ const DOCUMENT: ArticleDocument = {
 	schema: 1,
 	root: ROOT,
 	nodes: {
-		[ROOT]: { type: 'profile', children: [HEADING] },
-		[HEADING]: { type: 'heading', content: [{ type: 'text', text: 'Shapes' }] }
+		[ROOT]: { type: 'profile', children: [HEADING, TEXT, FACTS, SECTION] },
+		[HEADING]: { type: 'heading', content: [{ type: 'text', text: 'Shapes' }] },
+		[TEXT]: {
+			type: 'text',
+			blocks: [
+				{
+					id: 'block',
+					type: 'paragraph',
+					content: [{ type: 'text', text: 'Shapes are everywhere. '.repeat(20) }]
+				}
+			]
+		},
+		[FACTS]: {
+			type: 'facts',
+			entries: [
+				{
+					id: 'entry',
+					label: [{ type: 'text', text: 'Favourite' }],
+					value: [{ type: 'text', text: 'Circle' }]
+				}
+			]
+		},
+		[SECTION]: { type: 'section', children: [SECTION_HEADING] },
+		[SECTION_HEADING]: { type: 'heading', content: [{ type: 'text', text: 'Circles' }] }
 	},
 	sources: {}
 };
@@ -52,12 +78,37 @@ vi.mock('$app/state', () => import('#lib/testing/page-state.ts'));
 function readHeaderArrangement() {
 	const header = getComputedStyle(query('.profile-header'));
 	const avatar = query('.profile-header .avatar').getBoundingClientRect();
-	const about = query('.profile-header .about').getBoundingClientRect();
+	const biography = query('.profile-header .biography').getBoundingClientRect();
 	return {
 		columnGap: header.columnGap,
 		columns: header.gridTemplateColumns.split(' ').length,
 		nameSize: getComputedStyle(query('.profile-header .name')).fontSize,
-		aboutStartsBelowAvatar: about.left === avatar.left
+		biographyStartsBelowAvatar: biography.left === avatar.left
+	};
+}
+
+function readFrameStyle() {
+	const name = getComputedStyle(query('.profile-header .name'));
+	const facts = getComputedStyle(query('.profile-header .facts'));
+	const content = getComputedStyle(query('.profile-view .content'));
+	return {
+		nameColor: name.color,
+		factsColor: facts.color,
+		factsSize: facts.fontSize,
+		rule: content.borderBlockStart,
+		documentStart: content.paddingBlockStart
+	};
+}
+
+function readDocumentArrangement() {
+	const place = (id: string) => query(`[data-node-id="${id}"]`).getBoundingClientRect();
+	const text = place(TEXT);
+	const facts = place(FACTS);
+	return {
+		edition: query('.article-document').dataset.edition,
+		headingSize: getComputedStyle(query(`[data-node-id="${HEADING}"] .heading`)).fontSize,
+		factsBesideText: facts.left >= text.right,
+		sectionBelowText: place(SECTION_HEADING).top >= text.bottom
 	};
 }
 
@@ -93,13 +144,17 @@ beforeEach(signInTestAccount);
 afterEach(closePage);
 
 describe.each(DEVICES)('profile preview at $width pixels', ({ breakpoint, width }) => {
-	it('arranges the header like the public page', async () => {
+	it('shows the frame like the public page', async () => {
 		await openPublicProfile(width);
 		const published = readHeaderArrangement();
+		const publishedStyle = readFrameStyle();
+		const publishedDocument = readDocumentArrangement();
 		await closePage();
 		signInTestAccount();
 		await openStudioPreview(breakpoint);
 		expect(query('.stage').offsetWidth).toBe(width);
 		expect(readHeaderArrangement()).toEqual(published);
+		expect(readFrameStyle()).toEqual(publishedStyle);
+		expect(readDocumentArrangement()).toEqual(publishedDocument);
 	});
 });

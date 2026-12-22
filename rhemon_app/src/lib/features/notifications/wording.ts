@@ -4,8 +4,6 @@ import { localizedNumberFormat } from '#lib/i18n/formatting.ts';
 import { m } from '#lib/paraglide/messages.js';
 import type { AccountNotification, UnreadCount } from './api.ts';
 
-const MAX_EXCERPT_CHARACTERS = 200;
-
 const countFormat = localizedNumberFormat();
 
 type Sentence = (actor: string, article: string) => string;
@@ -33,14 +31,6 @@ export function describeNotification(
 		case 'other':
 			return (_, article) => m.notifications_other({ article });
 	}
-}
-
-export function shortenText(text: string): string {
-	const plain = text.replace(/\s+/gu, ' ').trim();
-	const characters = [...plain];
-	if (characters.length <= MAX_EXCERPT_CHARACTERS) return plain;
-	const start = characters.slice(0, MAX_EXCERPT_CHARACTERS).join('');
-	return `${start.replace(/\s\S*$/u, '')} …`;
 }
 
 export function formatUnreadCount({ unread, capped }: UnreadCount): string {

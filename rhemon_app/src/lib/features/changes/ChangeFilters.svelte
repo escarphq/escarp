@@ -35,7 +35,7 @@
 		value={filter.kind ?? ''}
 	/>
 	<div class="actions">
-		<Button type="submit">{m.changes_filter_apply()}</Button>
+		<Button type="submit" variant="quiet" class="apply">{m.changes_filter_apply()}</Button>
 		{#if hasFilter(filter)}
 			<!-- eslint-disable-next-line svelte/no-navigation-without-resolve -->
 			<a href={action}>{m.changes_filter_reset()}</a>
@@ -45,15 +45,30 @@
 
 <style>
 	.filters {
+		--size-control: var(--size-control-sm);
+
 		display: flex;
 		flex-wrap: wrap;
-		align-items: end;
-		gap: var(--space-3) var(--space-4);
+		align-items: center;
+		gap: var(--space-2) var(--space-5);
+		font-size: var(--font-size-sm);
 	}
 
 	.filters :global(.field) {
-		flex: 1 1 12rem;
-		max-inline-size: 18rem;
+		flex-direction: row;
+		align-items: center;
+		gap: var(--space-2);
+	}
+
+	.filters :global(.field label) {
+		flex: none;
+		color: var(--color-text-muted);
+		font-weight: var(--font-weight-regular);
+	}
+
+	.filters :global(.field select) {
+		min-inline-size: 0;
+		padding-inline: var(--space-2);
 	}
 
 	.actions {
@@ -61,7 +76,45 @@
 		flex-wrap: wrap;
 		align-items: center;
 		gap: var(--space-2) var(--space-4);
-		font-size: var(--font-size-sm);
-		font-weight: var(--font-weight-medium);
+	}
+
+	.actions :global(.apply) {
+		padding-inline: 0;
+		border-inline-width: 0;
+		color: var(--color-accent);
+		font-weight: var(--font-weight-regular);
+	}
+
+	.actions :global(.apply:hover) {
+		background-color: transparent;
+		color: var(--color-accent-hover);
+		text-decoration: underline;
+		text-underline-offset: 0.15em;
+	}
+
+	.actions :global(a) {
+		text-decoration: none;
+	}
+
+	.actions :global(a:hover) {
+		text-decoration: underline;
+	}
+
+	@media (width < 48rem) {
+		.filters {
+			display: grid;
+			grid-template-columns: repeat(auto-fit, minmax(min(10rem, 100%), 1fr));
+			gap: var(--space-1) var(--space-3);
+		}
+
+		.filters :global(.field) {
+			flex-direction: column;
+			align-items: stretch;
+			gap: 0;
+		}
+
+		.actions {
+			grid-column: 1 / -1;
+		}
 	}
 </style>

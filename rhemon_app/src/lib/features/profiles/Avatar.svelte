@@ -12,7 +12,11 @@
 
 	let { defaultColor, variants, size = 'small' }: Props = $props();
 
-	const IMAGE_SIZES: Record<AvatarSize, string> = { small: '2rem', large: '4rem', profile: '6rem' };
+	const IMAGE_SIZES: Record<AvatarSize, string> = {
+		small: '2rem',
+		large: '6.5rem',
+		profile: '6rem'
+	};
 
 	let failedSource = $state<string | null>(null);
 
@@ -55,8 +59,8 @@
 	}
 
 	.large {
-		inline-size: var(--size-thumbnail);
-		block-size: var(--size-thumbnail);
+		inline-size: var(--size-profile-header-avatar, var(--size-thumbnail));
+		block-size: var(--size-profile-header-avatar, var(--size-thumbnail));
 	}
 
 	.profile {

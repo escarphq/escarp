@@ -208,7 +208,7 @@
 	.original {
 		display: grid;
 		gap: var(--studio-gap-1);
-		padding: var(--studio-gap-4) var(--studio-gap-5);
+		padding: var(--studio-original-padding, var(--studio-gap-4) var(--studio-gap-5));
 		border-radius: var(--studio-radius);
 		background-color: var(--studio-raised);
 		overflow-wrap: anywhere;

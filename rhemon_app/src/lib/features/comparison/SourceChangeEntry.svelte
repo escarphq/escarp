@@ -3,11 +3,11 @@
 	import { formatCitation } from '#lib/features/reader/citation-style.ts';
 	import CitationText from '#lib/features/reader/CitationText.svelte';
 	import { m } from '#lib/paraglide/messages.js';
-	import ActionLabel from './ActionLabel.svelte';
 	import type { Change } from './api.ts';
 	import BeforeAfter from './BeforeAfter.svelte';
+	import ChangeRow from './ChangeRow.svelte';
 	import { readSource, type SourceVersion } from './fragments.ts';
-	import { describeElement } from './labels.ts';
+	import WholeElement from './WholeElement.svelte';
 
 	interface Props {
 		change: Change;
@@ -36,45 +36,32 @@
 	</p>
 {/snippet}
 
-<li>
-	<h4>{describeElement(change)} <ActionLabel {change} /></h4>
+<ChangeRow changes={[change]}>
 	{#if change.truncated}
-		<p>{m.comparison_change_too_large()}</p>
+		<p class="note">{m.comparison_change_too_large()}</p>
 	{:else if change.action === 'added'}
-		{@render sourceText(current)}
+		<WholeElement action="added">{@render sourceText(current)}</WholeElement>
 	{:else if change.action === 'removed'}
-		{@render sourceText(previous)}
+		<WholeElement action="removed">{@render sourceText(previous)}</WholeElement>
 	{:else if looksUnchanged}
 		{@render sourceText(current)}
-		<p>{m.comparison_source_details()}</p>
+		<p class="note">{m.comparison_source_details()}</p>
 	{:else}
 		<BeforeAfter>
 			{#snippet before()}{@render sourceText(previous)}{/snippet}
 			{#snippet after()}{@render sourceText(current)}{/snippet}
 		</BeforeAfter>
 	{/if}
-</li>
+</ChangeRow>
 
 <style>
-	li {
-		display: grid;
-		grid-template-columns: minmax(0, 1fr);
-		gap: var(--space-2);
-		padding-block: var(--space-4);
-		border-block-start: var(--border-width-thin) solid var(--color-border);
-	}
-
-	h4 {
-		display: flex;
-		flex-wrap: wrap;
-		align-items: baseline;
-		gap: var(--space-1) var(--space-3);
-		font-size: var(--font-size-sm);
-	}
-
 	p {
 		font-size: var(--font-size-sm);
 		overflow-wrap: anywhere;
+	}
+
+	.note {
+		color: var(--color-text-muted);
 	}
 
 	.removed {

@@ -49,12 +49,23 @@
 <style>
 	section {
 		display: grid;
-		gap: var(--space-3);
+		gap: var(--space-2);
 		justify-items: start;
+		padding-block-start: var(--space-3);
+		border-block-start: var(--border-width-thin) solid var(--color-border);
+	}
+
+	section > :global(:last-child) {
+		margin-block-start: var(--space-2);
 	}
 
 	h3 {
-		font-size: var(--font-size-lg);
+		font-size: var(--font-size-md);
+		font-weight: var(--font-weight-semibold);
+	}
+
+	p {
+		font-size: var(--font-size-sm);
 	}
 
 	.muted {

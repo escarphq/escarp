@@ -14,9 +14,13 @@
 		children: Snippet;
 	}
 
+	const RULED_LEVEL = 2;
+
 	let { row, actionsLabel, actions, children }: Props = $props();
 
 	const simple = getSimpleEditor();
+
+	const ruled = $derived(row.kind === 'heading' && row.level === RULED_LEVEL);
 
 	function remember() {
 		if (row.kind !== 'locked') simple.remember(row.id);
@@ -24,7 +28,7 @@
 </script>
 
 <div
-	class={['row', row.kind, { grouped: row.grouped }]}
+	class={['row', row.kind, { grouped: row.grouped, ruled }]}
 	data-row-key={row.key}
 	data-row-kind={row.kind}
 	onfocusin={remember}
@@ -46,7 +50,7 @@
 <style>
 	.row {
 		display: grid;
-		grid-template-columns: minmax(0, 1fr) var(--size-control);
+		grid-template-columns: minmax(0, 1fr) var(--size-control-sm);
 		gap: var(--space-2);
 	}
 
@@ -55,26 +59,48 @@
 	}
 
 	.grouped .content {
-		padding-inline-start: var(--space-3);
-		border-inline-start: var(--border-width-thick) solid var(--color-border);
+		padding-inline-start: var(--space-4);
 	}
 
 	.heading {
-		margin-block-start: var(--space-4);
+		margin-block-start: var(--space-2);
 	}
 
 	.heading:first-child {
 		margin-block-start: 0;
 	}
 
+	.ruled {
+		margin-block-start: var(--space-4);
+	}
+
+	.ruled .content {
+		padding-block-start: var(--space-3);
+		border-block-start: var(--border-width-thin) solid var(--color-border);
+	}
+
+	.ruled .actions {
+		padding-block-start: var(--space-2);
+	}
+
 	.actions {
+		--studio-control-height: var(--size-control-sm);
+		--studio-icon-size: var(--size-icon);
+
 		display: grid;
 		align-content: start;
 	}
 
+	@media (width < 48rem) {
+		.row {
+			gap: 0;
+			margin-inline-end: calc(-1 * var(--space-3));
+		}
+	}
+
 	@media (hover: hover) {
 		.actions {
-			opacity: 0.6;
+			opacity: 0;
 			transition: opacity var(--duration-fast) var(--easing-standard);
 		}
 

@@ -27,6 +27,9 @@ export interface GroupedChanges {
 	layout: LayoutChange[];
 }
 
+export const SOURCE_CHANGES_ANCHOR = 'source-changes';
+export const LAYOUT_CHANGES_ANCHOR = 'layout-changes';
+
 const COMPARABLE_TYPES: ReadonlySet<string | null> = new Set([
 	'section',
 	'heading',
@@ -47,6 +50,18 @@ export function groupChanges(changes: readonly Change[]): GroupedChanges {
 		sources,
 		layout: countLayoutChanges(rest)
 	};
+}
+
+export function createSectionAnchor({ key }: SectionChanges): string {
+	return `changes-${key}`;
+}
+
+export function listShownElements({ sectionChange, elements }: SectionChanges): ElementChange[] {
+	return elements.filter(
+		({ nodeType, changes }) =>
+			nodeType !== 'heading' ||
+			changes.some(({ aspect, action }) => aspect !== 'node' || action !== sectionChange?.action)
+	);
 }
 
 export function isComparable({ target, nodeType, aspect }: Change): boolean {

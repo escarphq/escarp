@@ -2,7 +2,8 @@
 <script lang="ts">
 	import { resolve } from '$app/paths';
 	import { page } from '$app/state';
-	import PageLayout from '#lib/components/layout/PageLayout.svelte';
+	import PageFrame from '#lib/components/encyclopedia/PageFrame.svelte';
+	import PageHeading from '#lib/components/encyclopedia/PageHeading.svelte';
 	import ChangesView from '#lib/features/changes/ChangesView.svelte';
 	import { hasFilter } from '#lib/features/changes/query.ts';
 	import { m } from '#lib/paraglide/messages.js';
@@ -22,12 +23,9 @@
 	{/if}
 </svelte:head>
 
-<PageLayout title={m.changes_title()}>
+<PageFrame title={m.changes_title()}>
 	<div class="changes-page">
-		<header>
-			<h1>{m.changes_title()}</h1>
-			<p>{m.changes_lead()}</p>
-		</header>
+		<PageHeading title={m.changes_title()} lead={m.changes_lead()} />
 		<ChangesView
 			{data}
 			{basePath}
@@ -35,36 +33,12 @@
 			paginationLabel={m.changes_pages()}
 		/>
 	</div>
-</PageLayout>
+</PageFrame>
 
 <style>
 	.changes-page {
 		display: grid;
-		gap: var(--space-5);
-		max-inline-size: var(--measure-reading);
-	}
-
-	header {
-		display: grid;
-		gap: var(--space-1);
-	}
-
-	h1 {
-		font-size: var(--font-size-title);
-		font-weight: var(--font-weight-semibold);
-		letter-spacing: var(--letter-spacing-tight);
-		line-height: var(--line-height-tight);
-	}
-
-	@media (width < 48rem) {
-		h1 {
-			font-size: var(--font-size-2xl);
-		}
-	}
-
-	header p {
-		color: var(--color-text-muted);
-		font-size: var(--font-size-sm);
-		line-height: var(--line-height-normal);
+		grid-template-columns: minmax(0, 1fr);
+		gap: var(--space-4);
 	}
 </style>

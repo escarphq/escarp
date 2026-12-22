@@ -10,6 +10,10 @@ export interface ChangeDay {
 	changes: Change[];
 }
 
+export function repeatsPreviousArticle(changes: readonly Change[], index: number): boolean {
+	return index > 0 && changes[index - 1].article.id === changes[index].article.id;
+}
+
 export function groupChangesByDay(changes: readonly Change[]): ChangeDay[] {
 	const days: ChangeDay[] = [];
 	for (const change of changes) {

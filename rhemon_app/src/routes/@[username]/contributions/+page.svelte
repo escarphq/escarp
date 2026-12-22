@@ -2,7 +2,7 @@
 <script lang="ts">
 	import { resolve } from '$app/paths';
 	import { page } from '$app/state';
-	import PageLayout from '#lib/components/layout/PageLayout.svelte';
+	import PageFrame from '#lib/components/encyclopedia/PageFrame.svelte';
 	import ChangesView from '#lib/features/changes/ChangesView.svelte';
 	import { hasFilter } from '#lib/features/changes/query.ts';
 	import ProfileHeader from '#lib/features/profiles/ProfileHeader.svelte';
@@ -37,25 +37,28 @@
 	{/if}
 </svelte:head>
 
-<PageLayout {title}>
+{#snippet tabs()}
+	<ProfileTabs username={profile.username} active="contributions" />
+{/snippet}
+
+<PageFrame {title} {tabs}>
 	<div class="contributions-page">
 		<ProfileHeader {profile} introducesDocument />
-		<ProfileTabs username={profile.username} active="contributions" />
 		<div class="contributions">
-			<header>
-				<h1>{m.changes_contributions_title()}</h1>
-				<p>{m.changes_contributions_lead()}</p>
-			</header>
-			<ChangesView
-				{data}
-				{basePath}
-				emptyText={m.changes_contributions_empty()}
-				paginationLabel={m.changes_contributions_pages()}
-				showsActor={false}
-			/>
+			<h1>{m.changes_contributions_title()}</h1>
+			<p class="lead">{m.changes_contributions_lead()}</p>
+			<div class="changes">
+				<ChangesView
+					{data}
+					{basePath}
+					emptyText={m.changes_contributions_empty()}
+					paginationLabel={m.changes_contributions_pages()}
+					showsActor={false}
+				/>
+			</div>
 		</div>
 	</div>
-</PageLayout>
+</PageFrame>
 
 <style>
 	.contributions-page {
@@ -66,25 +69,40 @@
 
 	.contributions {
 		display: grid;
-		gap: var(--space-5);
-		max-inline-size: var(--measure-reading);
-	}
-
-	header {
-		display: grid;
-		gap: var(--space-1);
+		grid-template-columns: minmax(0, 1fr);
+		gap: var(--space-2);
+		padding-block-start: var(--space-4);
+		border-block-start: var(--border-width-thin) solid var(--color-rule);
 	}
 
 	h1 {
-		font-size: var(--font-size-2xl);
-		font-weight: var(--font-weight-semibold);
-		letter-spacing: var(--letter-spacing-tight);
-		line-height: var(--line-height-tight);
+		font-size: var(--font-size-section);
 	}
 
-	header p {
+	.lead {
 		color: var(--color-text-muted);
-		font-size: var(--font-size-sm);
-		line-height: var(--line-height-normal);
+		font-size: var(--font-size-meta);
+	}
+
+	.changes {
+		min-inline-size: 0;
+		margin-block-start: var(--space-2);
+	}
+
+	@media (width >= 67rem) {
+		.contributions {
+			grid-template-columns: var(--size-margin-column) minmax(0, 1fr);
+			grid-template-rows: auto 1fr;
+			column-gap: var(--gap-margin-column);
+		}
+
+		h1,
+		.changes {
+			grid-column: 2;
+		}
+
+		.lead {
+			grid-area: 1 / 1 / span 2;
+		}
 	}
 </style>

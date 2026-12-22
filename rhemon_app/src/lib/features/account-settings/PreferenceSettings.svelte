@@ -19,7 +19,7 @@
 	title={m.settings_preferences_title()}
 	description={m.settings_preferences_description()}
 >
-	<div class="preferences">
+	<div>
 		<PreferenceRow title={m.theme_label()} description={m.settings_preferences_theme()}>
 			<ThemeSelector value={theme.current} onchange={selectTheme} showLabels />
 		</PreferenceRow>
@@ -28,9 +28,3 @@
 		</PreferenceRow>
 	</div>
 </SettingsPanel>
-
-<style>
-	.preferences {
-		border-block-start: var(--border-width-thin) solid var(--color-border);
-	}
-</style>

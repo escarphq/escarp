@@ -11,7 +11,11 @@
 	let { data }: PageProps = $props();
 </script>
 
-<SimplePage title={m.studio_command_create_translation()}>
+<svelte:head>
+	<title>{m.studio_command_create_translation()} · Rhemon</title>
+</svelte:head>
+
+<SimplePage>
 	<h1>{m.studio_command_create_translation()}</h1>
 	{#key data}
 		<TranslationForm

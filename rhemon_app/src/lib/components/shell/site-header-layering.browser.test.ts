@@ -25,14 +25,6 @@ const CANVAS_SIZE = 1000;
 
 const OVERHANGING: Frame = { x: 0, y: -1500, width: 1000, height: 1800, z: 5 };
 const ROTATED: Frame = { ...OVERHANGING, rotation: 20 };
-const TURNED: Frame = {
-	x: -1500,
-	y: 0,
-	width: 4000,
-	height: 1000,
-	z: 5,
-	rotation: 90
-};
 const LOWER: Frame = { x: 100, y: 500, width: 400, height: 300, z: 1 };
 const UPPER: Frame = { x: 300, y: 600, width: 400, height: 300, z: 2 };
 
@@ -130,23 +122,25 @@ describe('account menu', () => {
 
 		await page.elementLocator(query('.account-menu .trigger')).click();
 
-		const menu = query('[role="menu"]');
+		const menu = query('.account-menu [role="menu"]');
 		await vi.waitFor(() => expect(listVisibleControls(menu)).toHaveLength(5));
 		expect(listBlockedControls(menu)).toEqual([]);
 	});
 });
 
-describe.each(VIEWPORTS)('language menu below a $breakpoint article', ({ width }) => {
-	it('opens above a shape that reaches into the footer', async () => {
-		await openUnboundedArticle(width, TURNED);
-		findNode(OVERHANGING_SHAPE).style.translate = '0 100vh';
+describe.each(VIEWPORTS.filter(({ width }) => width >= 768))(
+	'header preferences above a $breakpoint article',
+	({ width }) => {
+		it.each(['language', 'theme'])('open the %s menu above an overhanging shape', async (name) => {
+			await openUnboundedArticle(width, OVERHANGING);
 
-		await page.elementLocator(query('.language-menu .trigger')).click();
+			await page.elementLocator(query(`.site-header .${name}-menu .trigger`)).click();
 
-		const menu = query('.language-menu [role="menu"]');
-		const shape = findNode(OVERHANGING_SHAPE).getBoundingClientRect();
-		expect(shape.bottom).toBeGreaterThan(menu.getBoundingClientRect().bottom);
-		expect(menu.querySelectorAll('[role="menuitemradio"]').length).toBeGreaterThan(1);
-		expect(listBlockedControls(menu)).toEqual([]);
-	});
-});
+			const menu = query(`.site-header .${name}-menu [role="menu"]`);
+			const shape = findNode(OVERHANGING_SHAPE).getBoundingClientRect();
+			expect(shape.bottom).toBeGreaterThan(menu.getBoundingClientRect().bottom);
+			expect(menu.querySelectorAll('[role="menuitemradio"]').length).toBeGreaterThan(1);
+			expect(listBlockedControls(menu)).toEqual([]);
+		});
+	}
+);

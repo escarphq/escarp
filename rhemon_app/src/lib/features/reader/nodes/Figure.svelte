@@ -5,7 +5,6 @@
 	import { hasInlineContent } from '#lib/features/documents/content.ts';
 	import {
 		FULL_CROP,
-		measureCropAspectRatio,
 		resolveImageCrop,
 		resolveImageFit
 	} from '#lib/features/documents/image-crop.ts';
@@ -13,10 +12,11 @@
 	import { m } from '#lib/paraglide/messages.js';
 	import { getLocale, getTextDirection } from '#lib/paraglide/runtime.js';
 	import { findFrameLayouts, type NodeProps } from '../context.ts';
+	import CropBox from '../CropBox.svelte';
 	import Frame from '../Frame.svelte';
 	import InlineContent from '../InlineContent.svelte';
 	import type { MediaProblem, ResolvedMedia } from '../media.ts';
-	import { formatFigureSizes } from '../media-sizes.ts';
+	import { CLASSIC_FIGURE_SIZES, formatFigureSizes } from '../media-sizes.ts';
 
 	let { id, node, context }: NodeProps<FigureNode> = $props();
 
@@ -55,11 +55,12 @@
 			? { crop: crop ?? FULL_CROP, ratio: mediaRatio }
 			: undefined
 	);
-	const sizes = $derived(
-		srcset
-			? formatFigureSizes(node.frames, layouts, { crop, fit, ratio: mediaRatio ?? 1 })
-			: undefined
+	const figureSizes = $derived(
+		context.edition === 'classic'
+			? CLASSIC_FIGURE_SIZES
+			: formatFigureSizes(node.frames, layouts, { crop, fit, ratio: mediaRatio ?? 1 })
 	);
+	const sizes = $derived(srcset ? figureSizes : undefined);
 	const alt = $derived(node.decorative === true || typeof node.alt !== 'string' ? '' : node.alt);
 	const hasCaption = $derived(hasInlineContent(node.caption));
 	const priority = $derived(context.priorityFigureId === id);
@@ -91,18 +92,14 @@
 		{#if media}
 			{@const source = media}
 			{#if framing}
-				<div
-					class={['image-box', { contain: fit === 'contain' }]}
-					style:--media-width="{media.width}px"
-					style:--media-ratio={mediaRatio}
-					style:--box-ratio={measureCropAspectRatio(framing.crop, framing.ratio)}
-					style:--crop-x={framing.crop.x}
-					style:--crop-y={framing.crop.y}
-					style:--crop-width={framing.crop.width}
-					style:--crop-height={framing.crop.height}
+				<CropBox
+					crop={framing.crop}
+					mediaRatio={framing.ratio}
+					contain={fit === 'contain'}
+					mediaWidth={media.width}
 				>
 					{@render image(source, 'cropped-image')}
-				</div>
+				</CropBox>
 			{:else}
 				{@render image(source)}
 			{/if}
@@ -144,49 +141,6 @@
 		min-block-size: 0;
 		object-fit: cover;
 		background-color: var(--color-surface-muted);
-	}
-
-	.image-box {
-		--image-width: max(
-			100cqw / var(--crop-width),
-			100cqh * var(--media-ratio) / var(--crop-height)
-		);
-
-		position: relative;
-		container-type: size;
-		overflow: hidden;
-		inline-size: 100%;
-		max-inline-size: calc(var(--media-width) * var(--crop-width));
-		aspect-ratio: var(--box-ratio);
-		background-color: var(--color-surface-muted);
-	}
-
-	.image-box.contain {
-		--image-width: min(
-			100cqw / var(--crop-width),
-			100cqh * var(--media-ratio) / var(--crop-height)
-		);
-	}
-
-	.cropped-image {
-		position: absolute;
-		left: calc(
-			(100cqw - var(--crop-width) * var(--image-width)) / 2 - var(--crop-x) * var(--image-width)
-		);
-		top: calc(
-			(100cqh - var(--crop-height) * var(--image-width) / var(--media-ratio)) / 2 - var(--crop-y) *
-				var(--image-width) / var(--media-ratio)
-		);
-		inline-size: var(--image-width);
-		block-size: calc(var(--image-width) / var(--media-ratio));
-		max-inline-size: none;
-	}
-
-	.image-box.contain .cropped-image {
-		clip-path: inset(
-			calc(100% * var(--crop-y)) calc(100% * (1 - var(--crop-x) - var(--crop-width)))
-				calc(100% * (1 - var(--crop-y) - var(--crop-height))) calc(100% * var(--crop-x))
-		);
 	}
 
 	.unavailable {

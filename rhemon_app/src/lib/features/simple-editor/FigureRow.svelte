@@ -74,59 +74,64 @@
 </script>
 
 <EditorRowFrame {row} actionsLabel={m.simple_row_image_actions()} actions={listActions}>
-	<div class="figure" role="group" aria-label={m.studio_element_figure()}>
-		<div class="preview">
-			<MediaThumbnail
-				src={media?.status === 'ready' ? media.variants.at(-1)?.url : undefined}
-				broken={media === undefined && entry !== undefined && entry.kind !== 'loading'}
-				fit="contain"
-			/>
-		</div>
-		{#if condition}
-			{#if condition.tone !== 'public'}
-				<div class="condition">
-					<MediaStatus {condition} />
-					<p class="note">{condition.detail}</p>
-					{#if releasable && mediaId !== undefined}
-						<ActionButton onclick={() => (session.mediaDialog = { kind: 'release', mediaId })}>
-							{m.studio_media_release_for_publication()}
-						</ActionButton>
+	<div class="simple-element" role="group" aria-label={m.studio_element_figure()}>
+		<p class="simple-element-title">{m.studio_element_figure()}</p>
+		<div class="figure">
+			<div class="preview">
+				<MediaThumbnail
+					src={media?.status === 'ready' ? media.variants.at(-1)?.url : undefined}
+					broken={media === undefined && entry !== undefined && entry.kind !== 'loading'}
+					fit="contain"
+				/>
+			</div>
+			<div class="fields">
+				{#if condition}
+					{#if condition.tone !== 'public'}
+						<div class="condition">
+							<MediaStatus {condition} />
+							<p class="note">{condition.detail}</p>
+							{#if releasable && mediaId !== undefined}
+								<ActionButton onclick={() => (session.mediaDialog = { kind: 'release', mediaId })}>
+									{m.studio_media_release_for_publication()}
+								</ActionButton>
+							{/if}
+						</div>
 					{/if}
+				{:else}
+					<p class="note">{missingText}</p>
+				{/if}
+				<TextArea
+					label={m.studio_inspector_alt_text()}
+					rows={2}
+					maxlength={MAX_ALT_LENGTH}
+					hint={decorative ? undefined : m.simple_figure_alt_hint()}
+					disabled={decorative}
+					bind:value={() => alt, (value) => simple.setAlt(row.id, value)}
+				/>
+				<label class="decorative">
+					<input
+						type="checkbox"
+						checked={decorative}
+						onchange={(event) => {
+							session.finishTextEdit();
+							setFigureDecorative(session.editor, row.id, event.currentTarget.checked);
+						}}
+					/>
+					<span>{m.simple_figure_decorative()}</span>
+				</label>
+				<div class="caption">
+					<span class="caption-label" aria-hidden="true">{m.studio_text_target_caption()}</span>
+					<EditableField
+						target={{ id: row.id }}
+						class="caption-text"
+						label={m.studio_text_target_caption()}
+						placeholder={m.simple_figure_caption_placeholder()}
+						empty={!hasInlineContent(node.caption)}
+					>
+						<StaticInlines content={node.caption} {labelCitation} />
+					</EditableField>
 				</div>
-			{/if}
-		{:else}
-			<p class="note">{missingText}</p>
-		{/if}
-		<TextArea
-			label={m.studio_inspector_alt_text()}
-			rows={2}
-			maxlength={MAX_ALT_LENGTH}
-			hint={decorative ? undefined : m.simple_figure_alt_hint()}
-			disabled={decorative}
-			bind:value={() => alt, (value) => simple.setAlt(row.id, value)}
-		/>
-		<label class="decorative">
-			<input
-				type="checkbox"
-				checked={decorative}
-				onchange={(event) => {
-					session.finishTextEdit();
-					setFigureDecorative(session.editor, row.id, event.currentTarget.checked);
-				}}
-			/>
-			<span>{m.simple_figure_decorative()}</span>
-		</label>
-		<div class="caption">
-			<span class="caption-label" aria-hidden="true">{m.studio_text_target_caption()}</span>
-			<EditableField
-				target={{ id: row.id }}
-				class="caption-text"
-				label={m.studio_text_target_caption()}
-				placeholder={m.simple_figure_caption_placeholder()}
-				empty={!hasInlineContent(node.caption)}
-			>
-				<StaticInlines content={node.caption} {labelCitation} />
-			</EditableField>
+			</div>
 		</div>
 	</div>
 </EditorRowFrame>
@@ -134,25 +139,24 @@
 <style>
 	.figure {
 		display: grid;
-		gap: var(--space-3);
-		padding: var(--space-4);
-		border: var(--border-width-thin) solid var(--color-border);
-		border-radius: var(--radius-md);
-		background-color: var(--color-surface);
-		font-family: var(--font-family-sans);
-		font-size: var(--font-size-sm);
-		line-height: var(--line-height-normal);
-	}
-
-	.figure :global(textarea) {
-		min-block-size: var(--space-8);
+		grid-template-columns: 12rem minmax(0, 1fr);
+		gap: var(--space-3) var(--space-4);
 	}
 
 	.preview {
 		overflow: hidden;
-		block-size: min(18rem, 50vw);
-		border-radius: var(--radius-sm);
+		block-size: 9rem;
 		background-color: var(--color-surface-muted);
+	}
+
+	.fields {
+		display: grid;
+		align-content: start;
+		gap: var(--space-3);
+	}
+
+	.fields :global(textarea) {
+		min-block-size: var(--space-8);
 	}
 
 	.condition {
@@ -169,21 +173,27 @@
 		display: flex;
 		align-items: center;
 		gap: var(--space-2);
-		min-block-size: var(--size-control-sm);
+		min-block-size: 1.5rem;
 	}
 
 	.decorative input {
 		inline-size: var(--size-icon);
 		block-size: var(--size-icon);
-		accent-color: var(--color-action);
+		accent-color: var(--color-accent);
 	}
 
 	.caption {
 		display: grid;
-		gap: var(--space-2);
+		gap: var(--space-1);
 	}
 
 	.caption-label {
 		font-weight: var(--font-weight-medium);
+	}
+
+	@media (width < 40rem) {
+		.figure {
+			grid-template-columns: minmax(0, 1fr);
+		}
 	}
 </style>

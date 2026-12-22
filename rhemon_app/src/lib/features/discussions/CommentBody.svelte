@@ -59,7 +59,10 @@
 	.body {
 		display: grid;
 		gap: var(--space-2);
+		max-inline-size: var(--measure-reading);
 		overflow-wrap: anywhere;
+		font-family: var(--font-family-reading);
+		font-size: var(--font-size-reading);
 		line-height: var(--line-height-normal);
 	}
 

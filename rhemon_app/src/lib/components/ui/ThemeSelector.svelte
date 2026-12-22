@@ -1,11 +1,8 @@
 <!-- SPDX-License-Identifier: AGPL-3.0-only -->
 <script lang="ts">
-	import Monitor from '@lucide/svelte/icons/monitor';
-	import Moon from '@lucide/svelte/icons/moon';
-	import Sun from '@lucide/svelte/icons/sun';
-	import type { Component } from 'svelte';
 	import { m } from '#lib/paraglide/messages.js';
 	import { THEME_PREFERENCES, type ThemePreference } from '#lib/styles/theme.ts';
+	import { THEME_OPTIONS } from './theme-options.ts';
 
 	interface Props {
 		value?: ThemePreference;
@@ -13,17 +10,6 @@
 		label?: string;
 		showLabels?: boolean;
 	}
-
-	interface ThemeOption {
-		label: () => string;
-		icon: Component<{ class?: string; 'aria-hidden'?: boolean | 'true' | 'false' }>;
-	}
-
-	const THEME_OPTIONS: Record<ThemePreference, ThemeOption> = {
-		system: { label: m.theme_system, icon: Monitor },
-		light: { label: m.theme_light, icon: Sun },
-		dark: { label: m.theme_dark, icon: Moon }
-	};
 
 	const name = $props.id();
 
@@ -71,7 +57,7 @@
 		padding: var(--space-1);
 		border: none;
 		border-radius: var(--radius-md);
-		background-color: var(--color-surface-muted);
+		background-color: var(--theme-selector-background, var(--color-surface-muted));
 	}
 
 	.option {

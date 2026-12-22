@@ -24,6 +24,8 @@ import type {
 import type { FormulaResolver } from '#lib/features/formulas/math-tree.ts';
 import type { MediaProblemResolver, MediaResolver } from './media.ts';
 
+export type Edition = 'classic';
+
 export type BreakpointLengths = Partial<Record<Breakpoint, number>>;
 
 export interface RenderContext {
@@ -40,6 +42,7 @@ export interface RenderContext {
 	describeMediaProblem: MediaProblemResolver;
 	resolveFormula: FormulaResolver;
 	priorityFigureId: NodeId | undefined;
+	edition?: Edition;
 }
 
 export interface NodeProps<Node extends DocumentNode = DocumentNode> {
@@ -94,7 +97,8 @@ export function createRenderContext(
 	document: ArticleDocument,
 	resolveMedia: MediaResolver,
 	describeMediaProblem: MediaProblemResolver = () => undefined,
-	resolveFormula: FormulaResolver = () => undefined
+	resolveFormula: FormulaResolver = () => undefined,
+	edition?: Edition
 ): RenderContext {
 	const tree = buildDocumentTree(document);
 	const readingOrder = listReadingOrder(document, tree);
@@ -110,6 +114,7 @@ export function createRenderContext(
 		resolveMedia,
 		describeMediaProblem,
 		resolveFormula,
-		priorityFigureId: readingOrder.find((id) => document.nodes[id].type === 'figure')
+		priorityFigureId: readingOrder.find((id) => document.nodes[id].type === 'figure'),
+		edition
 	};
 }

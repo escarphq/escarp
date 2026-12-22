@@ -28,7 +28,6 @@ describe('ChangeEntry', () => {
 		expect(html).toMatch(/<a [^>]*href="\/articles\/en\/granite"[^>]*>\s*Granite\s*<\/a>/);
 		expect(html).toMatch(/<a href="[^"]*\/@ada"[^>]*>ada<\/a>/);
 		expect(readRenderedText(html, ' ')).toContain('Edited');
-		expect(readRenderedText(html, ' ')).toContain('by ada');
 		expect(readRenderedText(html, ' ')).toContain('Add the melting point');
 	});
 
@@ -57,7 +56,7 @@ describe('ChangeEntry', () => {
 	it('shows neutral text without an actor', () => {
 		const html = renderEntry(createChange({ actor: null }));
 
-		expect(readRenderedText(html, ' ')).toContain('by an unknown account');
+		expect(readRenderedText(html, ' ')).toContain('Unknown account');
 		expect(html).not.toContain('/@');
 	});
 
@@ -65,7 +64,7 @@ describe('ChangeEntry', () => {
 		const html = renderEntry(createChange(), false);
 
 		expect(html).not.toContain('/@ada');
-		expect(readRenderedText(html, ' ')).not.toContain('by ');
+		expect(readRenderedText(html, ' ')).not.toContain('Unknown account');
 	});
 
 	it('shows a redacted title and summary with neutral text', () => {
@@ -89,7 +88,16 @@ describe('ChangeEntry', () => {
 		);
 
 		expect(html).toMatch(/<a [^>]*lang="ar" dir="rtl"[^>]*>\s*غرانيت\s*<\/a>/);
-		expect(html).toMatch(/<p class="detail[^"]*" lang="ar" dir="rtl">Add the melting point<\/p>/);
+		expect(html).toMatch(/<p class="note[^"]*" lang="ar" dir="rtl">Add the melting point<\/p>/);
+	});
+
+	it('names the language only when it differs from the interface language', () => {
+		const german = createChangeArticle({ language: 'de', slug: 'granit', title: 'Granit' });
+
+		expect(readRenderedText(renderEntry(createChange({ article: german })), ' ')).toContain(
+			'Granit German'
+		);
+		expect(readRenderedText(renderEntry(createChange()), ' ')).not.toContain('English');
 	});
 
 	it('hints at restored, reverted and translated revisions', () => {
@@ -217,7 +225,7 @@ describe('ChangeEntry', () => {
 
 		expect(readRenderedText(html, ' ')).toContain('Other change');
 		expect(readRenderedText(html, ' ')).toContain('Granite');
-		expect(readRenderedText(html, ' ')).toContain('by ada');
+		expect(html).toMatch(/<a href="[^"]*\/@ada"[^>]*>ada<\/a>/);
 		expect(html).not.toContain('/revisions/');
 	});
 });

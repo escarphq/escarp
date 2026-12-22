@@ -10,7 +10,7 @@
 	} from '#lib/features/media/document-media.ts';
 	import { createRenderContext } from '#lib/features/reader/context.ts';
 	import InlineContent from '#lib/features/reader/InlineContent.svelte';
-	import NodeChildren from '#lib/features/reader/NodeChildren.svelte';
+	import NodeRenderer from '#lib/features/reader/NodeRenderer.svelte';
 	import { m } from '#lib/paraglide/messages.js';
 	import { createFragmentDocument } from './fragments.ts';
 	import InterfaceText from './InterfaceText.svelte';
@@ -30,9 +30,13 @@
 	});
 </script>
 
-<div class="preview" lang={language} dir={getContentDirection(language)}>
+<div
+	class={['preview', { figure: node.type === 'figure' }]}
+	lang={language}
+	dir={getContentDirection(language)}
+>
 	{#if node.type !== 'heading'}
-		<NodeChildren id={document.root} {context} />
+		<NodeRenderer id={document.root} {context} />
 	{:else if hasInlineContent(node.content)}
 		<p class="heading"><InlineContent content={node.content} {context} /></p>
 	{:else}
@@ -43,16 +47,22 @@
 <style>
 	.preview {
 		min-inline-size: 0;
+		max-inline-size: var(--measure-reading);
+		font-size: var(--font-size-reading);
 		overflow-wrap: anywhere;
 	}
 
-	.preview :global(img) {
-		max-block-size: var(--size-change-list);
-		inline-size: auto;
+	.preview :global(.facts) {
+		padding: 0;
+		border: 0;
+		background-color: transparent;
+	}
+
+	.figure {
+		max-inline-size: 24rem;
 	}
 
 	.heading {
-		font-size: var(--font-size-lg);
 		font-weight: var(--font-weight-semibold);
 		line-height: var(--line-height-snug);
 	}

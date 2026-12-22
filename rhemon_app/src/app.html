@@ -15,6 +15,15 @@
 				if (storedTheme === 'light' || storedTheme === 'dark') {
 					document.documentElement.dataset.theme = storedTheme;
 				}
+				let storedRail = null;
+				try {
+					storedRail = localStorage.getItem('rhemon-navigation-rail');
+				} catch {
+					storedRail = null;
+				}
+				if (storedRail === 'hidden') {
+					document.documentElement.dataset.navigationRail = storedRail;
+				}
 			}
 		</script>
 		%sveltekit.head%
@@ -22,5 +31,18 @@
 	<body data-sveltekit-preload-data="hover">
 		%rhemon.noscript%
 		<div style="display: contents">%sveltekit.body%</div>
+		<script nonce="%sveltekit.nonce%">
+			if (document.documentElement.dataset.navigationRail === 'hidden') {
+				for (const toggle of document.querySelectorAll('[data-hidden-rail-label]')) {
+					const label = toggle.getAttribute('data-hidden-rail-label');
+					toggle.setAttribute('aria-expanded', 'false');
+					toggle.setAttribute('aria-label', label);
+					toggle.setAttribute('title', label);
+					document
+						.getElementById(toggle.getAttribute('aria-controls'))
+						?.toggleAttribute('hidden', true);
+				}
+			}
+		</script>
 	</body>
 </html>

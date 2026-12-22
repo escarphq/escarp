@@ -33,12 +33,15 @@
 
 <style>
 	p {
-		display: flex;
-		flex-wrap: wrap;
-		align-items: baseline;
-		gap: var(--space-1) var(--space-3);
+		display: grid;
+		gap: var(--space-1);
 		font-size: var(--font-size-sm);
 		line-height: var(--line-height-normal);
+	}
+
+	span {
+		min-inline-size: 0;
+		overflow-wrap: anywhere;
 	}
 
 	strong {

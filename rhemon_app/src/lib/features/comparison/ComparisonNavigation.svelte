@@ -34,8 +34,16 @@
 	nav {
 		display: flex;
 		flex-wrap: wrap;
-		gap: var(--space-2) var(--space-5);
+		column-gap: var(--space-5);
 		font-size: var(--font-size-sm);
-		font-weight: var(--font-weight-medium);
+	}
+
+	a {
+		padding-block: var(--space-1);
+		text-decoration: none;
+	}
+
+	a:hover {
+		text-decoration: underline;
 	}
 </style>

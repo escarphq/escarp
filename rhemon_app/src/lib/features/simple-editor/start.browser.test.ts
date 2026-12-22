@@ -4,6 +4,7 @@ import { afterEach, expect, it, vi } from 'vitest';
 import { page } from 'vitest/browser';
 import StudioLoader from '#lib/features/studio/StudioLoader.svelte';
 import { closePage, openPage, query, signOutTestAccount } from '#lib/testing/page-harness.ts';
+import { page as pageState } from '#lib/testing/page-state.ts';
 import { SIMPLE_HOST } from './simple-host.ts';
 import SimpleStart from './SimpleStart.svelte';
 import { PHONE_WIDTH } from './testing.ts';
@@ -19,6 +20,7 @@ vi.mock('$app/navigation', () => ({
 afterEach(closePage);
 
 it('asks signed-out visitors to sign in before they edit', async () => {
+	pageState.route.id = '/edit/drafts/new';
 	signOutTestAccount();
 	await openPage(PHONE_WIDTH, StudioLoader, {
 		host: SIMPLE_HOST,
@@ -32,6 +34,7 @@ it('asks signed-out visitors to sign in before they edit', async () => {
 });
 
 it('lists drafts only after signing in and links to Studio', async () => {
+	pageState.route.id = '/edit';
 	signOutTestAccount();
 	await openPage(PHONE_WIDTH, SimpleStart, {});
 

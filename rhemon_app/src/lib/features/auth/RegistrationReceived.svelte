@@ -69,20 +69,24 @@
 <style>
 	.received {
 		display: grid;
-		gap: var(--space-6);
+		gap: var(--space-5);
 	}
 
 	.help {
 		display: grid;
-		gap: var(--space-3);
+		gap: var(--space-2);
+		padding-block-start: var(--space-2);
+		border-block-start: var(--border-width-thin) solid var(--color-border);
 	}
 
 	h2 {
-		font-size: var(--font-size-lg);
+		font-size: var(--font-size-md);
+		line-height: var(--line-height-normal);
 	}
 
 	p {
 		color: var(--color-text-muted);
+		font-size: var(--font-size-sm);
 	}
 
 	strong {

@@ -125,6 +125,7 @@
 	.article-language-menu {
 		position: relative;
 		min-inline-size: 0;
+		margin-inline-end: var(--tool-end-overhang, 0);
 	}
 
 	.trigger {
@@ -133,13 +134,13 @@
 		gap: var(--space-2);
 		max-inline-size: 100%;
 		min-block-size: var(--size-control-sm);
-		padding-inline: var(--space-3);
-		border: var(--border-width-thin) solid var(--color-control-border);
+		padding-inline: var(--tool-padding, var(--space-3));
+		border: var(--border-width-thin) solid var(--tool-border, var(--color-control-border));
 		border-radius: var(--radius-md);
-		background-color: var(--color-surface);
+		background-color: var(--tool-background, var(--color-surface));
 		color: var(--color-text);
 		font-size: var(--font-size-sm);
-		font-weight: var(--font-weight-medium);
+		font-weight: var(--tool-weight, var(--font-weight-medium));
 		cursor: pointer;
 		transition: background-color var(--duration-fast) var(--easing-standard);
 	}
@@ -173,7 +174,7 @@
 	.list {
 		position: absolute;
 		inset-block-start: calc(100% + var(--space-1));
-		inset-inline-end: 0;
+		inset-inline-end: calc(-1 * var(--tool-end-overhang, 0px));
 		z-index: var(--layer-overlay);
 		display: grid;
 		inline-size: max-content;

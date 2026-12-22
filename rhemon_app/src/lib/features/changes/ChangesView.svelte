@@ -45,9 +45,7 @@
 	{:else if changes.length === 0}
 		<p class="state">{emptyMessage}</p>
 	{:else}
-		<div class="log">
-			<ChangeLog {changes} {showsActor} />
-		</div>
+		<ChangeLog {changes} {showsActor} />
 	{/if}
 
 	{#if data.changes !== null && (!isFirstPage || nextCursor !== null)}
@@ -67,14 +65,14 @@
 <style>
 	.changes {
 		display: grid;
-		gap: var(--space-5);
-	}
-
-	.log {
-		min-inline-size: 0;
+		grid-template-columns: minmax(0, 1fr);
+		gap: var(--space-4);
 	}
 
 	.state {
+		padding-block-start: var(--space-3);
+		border-block-start: var(--border-width-thin) solid var(--color-rule);
 		color: var(--color-text-muted);
+		font-size: var(--font-size-sm);
 	}
 </style>

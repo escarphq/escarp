@@ -6,7 +6,8 @@ import { variables } from './env.ts';
 const PAGE_VARIABLES = [
 	'RHEMON_TERMS_URL',
 	'RHEMON_PRIVACY_URL',
-	'RHEMON_LEGAL_NOTICE_URL'
+	'RHEMON_LEGAL_NOTICE_URL',
+	'RHEMON_SOURCE_CODE_URL'
 ] as const;
 
 function readVariable(

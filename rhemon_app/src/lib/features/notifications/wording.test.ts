@@ -2,7 +2,7 @@
 
 import { describe, expect, it } from 'vitest';
 import type { NotificationKind } from './api.ts';
-import { describeNotification, formatUnreadCount, shortenText } from './wording.ts';
+import { describeNotification, formatUnreadCount } from './wording.ts';
 
 const ACTOR = { id: 'a', username: 'grace' };
 
@@ -19,23 +19,6 @@ describe('describeNotification', () => {
 	])('names what happened for %s with and without an actor', (kind, named, unnamed) => {
 		expect(describeNotification({ kind, actor: ACTOR })('grace', 'Granite')).toBe(named);
 		expect(describeNotification({ kind, actor: null })('', 'Granite')).toBe(unnamed);
-	});
-});
-
-describe('shortenText', () => {
-	it('joins lines and keeps short text', () => {
-		expect(shortenText(' Which\n\n source? ')).toBe('Which source?');
-	});
-
-	it('cuts long text between words', () => {
-		const shortened = shortenText('granite '.repeat(60));
-
-		expect(shortened).toMatch(/^(granite )+…$/);
-		expect(shortened.length).toBeLessThanOrEqual(202);
-	});
-
-	it('never splits a character of a long word', () => {
-		expect(shortenText('🪨'.repeat(300))).toBe(`${'🪨'.repeat(200)} …`);
 	});
 });
 

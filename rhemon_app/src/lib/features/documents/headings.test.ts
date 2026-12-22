@@ -98,6 +98,18 @@ describe('listContents', () => {
 		]);
 	});
 
+	it('lists subsections in reading order down to the requested depth', () => {
+		const document = createDocument({
+			article: { type: 'article', children: ['title', 'section-1'] },
+			title: heading('Title'),
+			...nestedSections(3)
+		});
+
+		const contents = listContents(document, buildDocumentTree(document), 2);
+
+		expect(contents.map(({ headingId }) => headingId)).toEqual(['heading-1', 'heading-2']);
+	});
+
 	it('marks headings that consist only of a redaction as removed', () => {
 		const document = createDocument({
 			article: { type: 'article', children: ['title', 'only', 'partial', 'blank'] },

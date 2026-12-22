@@ -1,7 +1,8 @@
 <!-- SPDX-License-Identifier: AGPL-3.0-only -->
 <script lang="ts">
 	import { resolve } from '$app/paths';
-	import PageLayout from '#lib/components/layout/PageLayout.svelte';
+	import PageFrame from '#lib/components/encyclopedia/PageFrame.svelte';
+	import PageHeading from '#lib/components/encyclopedia/PageHeading.svelte';
 	import { m } from '#lib/paraglide/messages.js';
 </script>
 
@@ -9,25 +10,17 @@
 	<meta name="robots" content="noindex" />
 </svelte:head>
 
-<PageLayout width="reading" title={m.navigation_random_article()}>
+<PageFrame title={m.navigation_random_article()}>
 	<div class="random">
-		<h1>{m.navigation_random_article()}</h1>
-		<p>{m.articles_random_empty()}</p>
+		<PageHeading title={m.navigation_random_article()} lead={m.articles_random_empty()} />
 		<p><a href={resolve('/')}>{m.articles_random_back()}</a></p>
 	</div>
-</PageLayout>
+</PageFrame>
 
 <style>
 	.random {
 		display: grid;
 		gap: var(--space-4);
-	}
-
-	h1 {
-		font-size: var(--font-size-2xl);
-	}
-
-	p {
-		color: var(--color-text-muted);
+		max-inline-size: var(--measure-reading);
 	}
 </style>

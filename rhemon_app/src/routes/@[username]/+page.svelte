@@ -3,7 +3,7 @@
 	import { RHEMON_STUDIO_ENABLED } from '$app/env/public';
 	import { resolve } from '$app/paths';
 	import { page } from '$app/state';
-	import PageLayout from '#lib/components/layout/PageLayout.svelte';
+	import PageFrame from '#lib/components/encyclopedia/PageFrame.svelte';
 	import { shortenDescription } from '#lib/features/articles/metadata.ts';
 	import Notice from '#lib/components/ui/Notice.svelte';
 	import RetryButton from '#lib/components/ui/RetryButton.svelte';
@@ -47,18 +47,21 @@
 	<meta property="profile:username" content={profile.username} />
 </svelte:head>
 
-{#snippet editLink()}
-	<a class="edit" href={resolve('/settings/profile')}>{m.profile_edit()}</a>
-	{#if RHEMON_STUDIO_ENABLED}
-		<a class="edit" href={resolve('/studio/drafts/profile')}>{m.profile_design_page()}</a>
-	{/if}
-{/snippet}
-
-{#snippet sections()}
+{#snippet tabs()}
 	<ProfileTabs username={profile.username} active="profile" />
 {/snippet}
 
-<PageLayout {title}>
+{#snippet ownerActions()}
+	<p class="owner-actions">
+		<a href={resolve('/settings/profile')}>{m.profile_edit()}</a>
+		{#if RHEMON_STUDIO_ENABLED}
+			<span class="separator" aria-hidden="true">·</span>
+			<a href={resolve('/studio/drafts/profile')}>{m.profile_design_page()}</a>
+		{/if}
+	</p>
+{/snippet}
+
+<PageFrame {title} {tabs}>
 	<ProfileView
 		{profile}
 		document={data.content.status === 'published' ? data.content.document : null}
@@ -66,43 +69,67 @@
 		resolveMedia={createMediaResolver(data.media)}
 		describeMediaProblem={createMediaProblemResolver(data.media)}
 		resolveFormula={data.formulas && createFormulaResolver(data.formulas)}
-		actions={isOwnProfile ? editLink : undefined}
-		{sections}
+		actions={isOwnProfile ? ownerActions : undefined}
 	/>
 	{#if data.content.status === 'published' && data.content.licence}
-		<footer class="document-state"><ProfileLicence licence={data.content.licence} /></footer>
+		<footer class="document-licence"><ProfileLicence licence={data.content.licence} /></footer>
 	{:else if data.content.status === 'unavailable'}
-		<div class="document-state">
+		<div class="document-notice">
 			<Notice title={m.profile_document_unavailable_title()}>
 				<p>{m.profile_document_unavailable_message()}</p>
 				<RetryButton />
 			</Notice>
 		</div>
 	{:else if isOwnProfile && data.content.status === 'none'}
-		<div class="document-state"><PrivateDocumentNotice /></div>
+		<div class="document-notice"><PrivateDocumentNotice /></div>
 	{/if}
-</PageLayout>
+</PageFrame>
 
 <style>
-	.edit {
+	.owner-actions {
+		display: flex;
+		flex-wrap: wrap;
+		justify-content: center;
+		font-size: var(--font-size-sm);
+	}
+
+	.owner-actions a {
 		display: inline-flex;
 		align-items: center;
-		min-block-size: var(--size-control);
-		padding-inline: var(--space-4);
-		border: var(--border-width-thin) solid var(--color-control-border);
-		border-radius: var(--radius-md);
-		background-color: var(--color-surface);
-		color: var(--color-text);
-		font-weight: var(--font-weight-medium);
+		min-block-size: var(--size-control-sm);
 		text-decoration: none;
 	}
 
-	.edit:hover {
-		background-color: var(--color-surface-muted);
-		color: var(--color-text);
+	.separator {
+		display: inline-flex;
+		align-items: center;
+		margin-inline: var(--space-2);
+		color: var(--color-text-muted);
 	}
 
-	.document-state {
-		margin-block-start: var(--space-6);
+	.owner-actions a:hover {
+		text-decoration: underline;
+	}
+
+	.document-licence,
+	.document-notice {
+		margin-block-start: var(--space-5);
+	}
+
+	.document-licence {
+		padding-block-start: var(--space-3);
+		border-block-start: var(--border-width-thin) solid var(--color-border);
+	}
+
+	.document-licence :global(.licence),
+	.document-notice :global(.notice) {
+		max-inline-size: var(--measure-reading);
+	}
+
+	@media (width >= 67rem) {
+		.document-licence,
+		.document-notice {
+			padding-inline-start: calc(var(--size-margin-column) + var(--gap-margin-column));
+		}
 	}
 </style>

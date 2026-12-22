@@ -27,113 +27,131 @@
 	<Avatar
 		defaultColor={profile.defaultAvatarColor}
 		variants={profile.avatar?.variants ?? []}
-		size="profile"
+		size="large"
 	/>
 	<div class="identity">
 		<svelte:element this={introducesDocument ? 'p' : 'h1'} class="name">
 			<NameWithBadges name={profile.displayName} badges={profile.badges} />
 		</svelte:element>
-		<p class="username">@{profile.username}</p>
+		<p class="username"><bdi>@{profile.username}</bdi></p>
 	</div>
-	{#if actions}
-		<div class="actions">{@render actions()}</div>
+	{#if profile.biography}
+		<p class="biography" lang="" dir="auto">{profile.biography}</p>
 	{/if}
-	<div class="about">
-		{#if profile.biography}
-			<p class="biography" lang="" dir="auto">{profile.biography}</p>
-		{/if}
-		<p class="detail">
+	<div class="facts">
+		<p>
 			{m.profile_joined({ date: registrationFormat().format(new Date(profile.registeredAt)) })}
 		</p>
 		{#if profile.avatar}
-			<p class="detail">
+			<p class="credit">
 				{m.profile_avatar_credit()}
 				<ImageCreditText credit={profile.avatar.credit} />
 			</p>
 		{/if}
 	</div>
+	{#if actions}
+		<div class="actions">{@render actions()}</div>
+	{/if}
 </header>
 
 <style>
 	.profile-header {
-		display: grid;
-		grid-template-columns: auto minmax(0, 1fr) auto;
+		--size-profile-header-avatar: 6.5rem;
+		--measure-profile-biography: 48ch;
+
+		display: flex;
+		flex-direction: column;
 		align-items: center;
-		gap: var(--space-4) var(--space-5);
+		gap: var(--space-3);
+		padding-block: var(--space-3) var(--space-2);
+		text-align: center;
 	}
 
 	.identity {
 		display: grid;
+		justify-items: center;
 		gap: var(--space-1);
+		max-inline-size: 100%;
+		margin-block-start: var(--space-1);
 	}
 
 	.name {
-		font-size: var(--font-size-3xl);
+		font-size: var(--font-size-page-title);
 		font-weight: var(--font-weight-semibold);
 		letter-spacing: var(--letter-spacing-tight);
 		line-height: var(--line-height-tight);
+		text-wrap: balance;
+	}
+
+	.name :global(.name-with-badges) {
+		justify-content: center;
+	}
+
+	.name :global(.badges) {
+		font-size: var(--font-size-md);
+		letter-spacing: normal;
 	}
 
 	.username {
 		color: var(--color-text-muted);
+		font-size: var(--font-size-md);
 		overflow-wrap: anywhere;
-	}
-
-	.about {
-		grid-column: 2 / -1;
-		display: grid;
-		gap: var(--space-2);
 	}
 
 	.biography {
-		max-inline-size: var(--measure-reading);
-		margin-block-end: var(--space-1);
-		line-height: var(--line-height-reading);
+		max-inline-size: min(100%, var(--measure-profile-biography));
+		font-family: var(--font-family-reading);
+		font-size: var(--font-size-reading);
+		line-height: var(--line-height-normal);
 		white-space: pre-line;
+		overflow-wrap: anywhere;
+		text-wrap: pretty;
+	}
+
+	.facts {
+		display: grid;
+		justify-items: center;
+		gap: var(--space-1);
+		max-inline-size: min(100%, var(--measure-profile-biography));
+		color: var(--color-text-muted);
+		font-size: var(--font-size-meta);
+		line-height: var(--line-height-snug);
 		overflow-wrap: anywhere;
 	}
 
-	.detail {
-		color: var(--color-text-muted);
+	.actions {
 		font-size: var(--font-size-sm);
-		overflow-wrap: anywhere;
+	}
+
+	.credit :global(a) {
+		color: inherit;
+	}
+
+	.credit :global(a[rel~='license']) {
+		white-space: nowrap;
+	}
+
+	.credit :global(a:hover) {
+		color: var(--color-text);
 	}
 
 	@media (width < 48rem) {
 		.profile-header {
-			grid-template-columns: auto minmax(0, 1fr);
-			column-gap: var(--space-4);
+			--size-profile-header-avatar: 5rem;
 		}
 
 		.name {
 			font-size: var(--font-size-2xl);
-		}
-
-		.actions {
-			grid-column: 1 / -1;
-		}
-
-		.about {
-			grid-column: 1 / -1;
 		}
 	}
 
 	@container profile-preview (width < 48rem) {
 		.profile-header {
-			grid-template-columns: auto minmax(0, 1fr);
-			column-gap: var(--space-4);
+			--size-profile-header-avatar: 5rem;
 		}
 
 		.name {
 			font-size: var(--font-size-2xl);
-		}
-
-		.actions {
-			grid-column: 1 / -1;
-		}
-
-		.about {
-			grid-column: 1 / -1;
 		}
 	}
 </style>

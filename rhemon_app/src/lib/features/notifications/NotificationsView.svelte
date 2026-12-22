@@ -76,14 +76,17 @@
 </script>
 
 <div class="notifications">
-	<div class="bar">
-		<NotificationFilter {unreadOnly} />
-		{#if hasUnread}
-			<Button pending={marking} onclick={markAllAsRead}>{m.notifications_mark_read()}</Button>
-		{:else if marked}
-			<p bind:this={confirmation} class="muted" tabindex="-1">{m.notifications_marked_read()}</p>
-		{/if}
-	</div>
+	<NotificationFilter {unreadOnly}>
+		{#snippet tools()}
+			{#if hasUnread}
+				<Button variant="quiet" class="mark-read" pending={marking} onclick={markAllAsRead}>
+					{m.notifications_mark_read()}
+				</Button>
+			{:else if marked}
+				<p bind:this={confirmation} class="muted" tabindex="-1">{m.notifications_marked_read()}</p>
+			{/if}
+		{/snippet}
+	</NotificationFilter>
 	{#if failure}
 		<FormAlert title={m.notifications_mark_failed()} message={failure} />
 	{/if}
@@ -108,20 +111,32 @@
 
 <style>
 	.notifications {
+		--list-entry-padding: var(--space-2);
+
 		display: grid;
-		gap: var(--space-3);
+		grid-template-columns: minmax(0, 1fr);
+		gap: var(--space-1);
+		container: notifications / inline-size;
 	}
 
-	.notifications > :global(*) {
-		min-inline-size: 0;
+	.notifications :global(.mark-read) {
+		min-block-size: var(--size-control-sm);
+		padding-inline: 0;
+		border-inline-width: 0;
+		color: var(--color-accent);
+		font-weight: var(--font-weight-regular);
 	}
 
-	.bar {
-		display: flex;
-		flex-wrap: wrap;
-		align-items: center;
-		justify-content: space-between;
-		gap: var(--space-2) var(--space-4);
+	.notifications :global(.mark-read:hover) {
+		background-color: transparent;
+		text-decoration: underline;
+		text-underline-offset: 0.15em;
+	}
+
+	.notifications :global(.cursor-list > div > button) {
+		min-block-size: var(--size-control-sm);
+		padding-inline: var(--space-3);
+		font-size: var(--font-size-sm);
 	}
 
 	.muted {

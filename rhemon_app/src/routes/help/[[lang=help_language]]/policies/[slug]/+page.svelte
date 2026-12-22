@@ -15,5 +15,6 @@
 
 <HelpDocumentPage
 	helpDocument={data.helpDocument}
+	topics={data.topics}
 	notice={data.helpDocument.draft ? draftNotice : undefined}
 />

@@ -142,7 +142,7 @@
 <style>
 	.versions {
 		display: grid;
-		gap: var(--space-4);
+		gap: var(--space-5);
 		min-inline-size: 0;
 	}
 
@@ -150,12 +150,15 @@
 		margin: 0;
 		padding: 0;
 		list-style: none;
-		border-block-start: var(--border-width-thin) solid var(--color-border);
+		border-block-start: var(--border-width-thin) solid var(--color-rule);
 	}
 
 	li {
-		padding-block: var(--space-3);
-		border-block-end: var(--border-width-thin) solid var(--color-border);
+		padding-block: var(--space-1);
+	}
+
+	li + li {
+		border-block-start: var(--border-width-thin) solid var(--color-border);
 	}
 
 	.note {

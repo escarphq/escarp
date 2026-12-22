@@ -25,7 +25,13 @@
 	const selected = untrack(
 		() => simple.textEditor && findSelectedCitation(simple.textEditor.state)?.data
 	);
-	const chosen = new SvelteSet<SourceId>(selected?.sources ?? []);
+	const requested = untrack(() =>
+		simple.dialog?.kind === 'citation' ? simple.dialog.sourceId : undefined
+	);
+	const chosen = new SvelteSet<SourceId>([
+		...(selected?.sources ?? []),
+		...(requested === undefined ? [] : [requested])
+	]);
 
 	const sources = $derived(
 		listSourceEntries(editor.document, editor.tree).filter(
@@ -84,6 +90,7 @@
 <Dialog
 	bind:element={dialog}
 	title={selected ? m.simple_citation_edit_title() : m.simple_citation_insert_title()}
+	fixedActions
 	onclose={() => simple.closeDialog()}
 >
 	{#if creating}
@@ -126,6 +133,7 @@
 				label={m.simple_citation_locator()}
 				hint={m.simple_citation_locator_hint()}
 				maxlength={MAX_LOCATOR_LENGTH}
+				autofocus={requested !== undefined}
 				bind:value={locator}
 			/>
 		</form>
@@ -196,7 +204,7 @@
 		inline-size: var(--size-icon);
 		block-size: var(--size-icon);
 		margin: 0;
-		accent-color: var(--color-action);
+		accent-color: var(--color-accent);
 	}
 
 	.title {

@@ -58,6 +58,12 @@ export const variables = defineEnvVars({
 		public: true,
 		description: 'Legal notice of this instance. Without it, the footer shows no such link.'
 	},
+	RHEMON_SOURCE_CODE_URL: {
+		schema: createPageUrlParser('RHEMON_SOURCE_CODE_URL'),
+		public: true,
+		description:
+			'Source code of the running version. Without it, the footer links to the official Rhemon repository.'
+	},
 	RHEMON_STUDIO_ENABLED: {
 		schema: parseStudioSwitch,
 		public: true,

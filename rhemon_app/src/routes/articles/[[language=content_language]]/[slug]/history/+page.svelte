@@ -18,6 +18,8 @@
 	heading={m.revision_history()}
 	explanation={m.revision_history_explanation()}
 >
-	<ArticleLanguageLine article={data.page} changedAt={data.addressChangedAt} />
+	{#snippet margin()}
+		<ArticleLanguageLine article={data.page} changedAt={data.addressChangedAt} />
+	{/snippet}
 	<RevisionHistory page={data.page} isFirstPage={data.isFirstPage} selected={data.selected} />
 </HistoryPage>

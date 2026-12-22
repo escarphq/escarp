@@ -34,9 +34,12 @@
 		align-items: center;
 		gap: var(--space-1);
 		min-inline-size: 0;
-		padding-inline: var(--space-1);
 		color: var(--color-text-muted);
-		font-size: var(--font-size-sm);
+	}
+
+	.save-status :global(.studio-icon) {
+		inline-size: 1em;
+		block-size: 1em;
 	}
 
 	.label {

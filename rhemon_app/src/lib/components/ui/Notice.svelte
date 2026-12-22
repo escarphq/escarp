@@ -30,15 +30,17 @@
 	.notice {
 		display: flex;
 		gap: var(--space-3);
-		padding: var(--space-3) var(--space-4);
-		border: var(--border-width-thin) solid var(--color-border);
+		padding: var(--notice-padding, var(--space-3) var(--space-4));
+		border: var(--border-width-thin) solid var(--notice-border, var(--color-border));
+		border-block-start-color: var(--notice-rule, var(--color-border));
 		border-radius: var(--radius-md);
-		background-color: var(--color-surface-muted);
+		background-color: var(--notice-background, var(--color-surface-muted));
 		font-size: var(--font-size-sm);
 	}
 
 	.danger {
-		border-color: var(--color-danger);
+		border-color: var(--notice-border, var(--color-danger));
+		border-block-start-color: var(--color-danger);
 	}
 
 	.notice :global(.notice-icon) {

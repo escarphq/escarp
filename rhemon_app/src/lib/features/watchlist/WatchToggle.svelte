@@ -31,13 +31,13 @@
 		align-items: center;
 		gap: var(--space-2);
 		min-block-size: var(--size-control-sm);
-		padding-inline: var(--space-3);
-		border: var(--border-width-thin) solid var(--color-control-border);
+		padding-inline: var(--tool-padding, var(--space-3));
+		border: var(--border-width-thin) solid var(--tool-border, var(--color-control-border));
 		border-radius: var(--radius-md);
-		background-color: var(--color-surface);
+		background-color: var(--tool-background, var(--color-surface));
 		color: var(--color-text);
 		font-size: var(--font-size-sm);
-		font-weight: var(--font-weight-medium);
+		font-weight: var(--tool-weight, var(--font-weight-medium));
 		cursor: pointer;
 		transition:
 			background-color var(--duration-fast) var(--easing-standard),
@@ -49,8 +49,9 @@
 	}
 
 	.watch-toggle[aria-pressed='true'] {
-		border-color: var(--color-accent);
-		color: var(--color-accent);
+		border-color: var(--tool-pressed-border, var(--color-accent));
+		background-color: var(--tool-pressed-background, var(--color-surface));
+		color: var(--tool-pressed-color, var(--color-accent));
 	}
 
 	.watch-toggle[aria-disabled='true'] {

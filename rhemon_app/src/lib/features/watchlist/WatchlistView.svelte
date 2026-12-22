@@ -34,12 +34,19 @@
 
 <style>
 	.watchlist {
+		--list-entry-padding: var(--space-1);
+		--list-rule: var(--color-rule);
+
 		display: grid;
+		grid-template-columns: minmax(0, 1fr);
 		gap: var(--space-2);
+		container: watchlist / inline-size;
 	}
 
-	.watchlist > :global(*) {
-		min-inline-size: 0;
+	.watchlist :global(.cursor-list > div > button) {
+		min-block-size: var(--size-control-sm);
+		padding-inline: var(--space-3);
+		font-size: var(--font-size-sm);
 	}
 
 	.hint {

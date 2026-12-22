@@ -8,7 +8,7 @@ import {
 	createSourceChangeBody
 } from '#lib/testing/comparison-fixtures.ts';
 import { readComparison } from './api.ts';
-import { groupChanges } from './change-groups.ts';
+import { groupChanges, listShownElements } from './change-groups.ts';
 
 function group(...changes: unknown[]) {
 	const comparison = readComparison(createComparisonBody(changes));
@@ -59,6 +59,35 @@ describe('groupChanges', () => {
 			section: { nodeId: 'geology' },
 			sectionChange: { action: 'added' }
 		});
+	});
+
+	it.each([
+		['added', 0],
+		['removed', 1]
+	])('names the heading of a new section once, heading %s', (action, shownHeadings) => {
+		const { sections } = group(
+			createChangeBody({
+				id: 'section',
+				target_id: 'geology',
+				node_type: 'section',
+				aspect: 'node',
+				action: 'added',
+				section: null
+			}),
+			createChangeBody({
+				id: 'heading',
+				target_id: 'heading',
+				node_type: 'heading',
+				aspect: 'node',
+				action
+			}),
+			createChangeBody({ id: 'text' })
+		);
+
+		expect(sections[0].elements).toHaveLength(2);
+		expect(
+			listShownElements(sections[0]).filter(({ nodeType }) => nodeType === 'heading')
+		).toHaveLength(shownHeadings);
 	});
 
 	it('separates layout, unknown elements and sources from the content', () => {

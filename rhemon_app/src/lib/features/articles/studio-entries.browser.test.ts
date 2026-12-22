@@ -24,6 +24,7 @@ vi.mock('$app/env/public', () => ({
 	RHEMON_TERMS_URL: undefined,
 	RHEMON_PRIVACY_URL: undefined,
 	RHEMON_LEGAL_NOTICE_URL: undefined,
+	RHEMON_SOURCE_CODE_URL: undefined,
 	RHEMON_STUDIO_ENABLED: true
 }));
 vi.mock('$app/state', () => import('#lib/testing/page-state.ts'));
@@ -40,8 +41,8 @@ afterEach(async () => {
 	vi.mocked(goto).mockClear();
 });
 
-function findLink(name: string): HTMLAnchorElement | undefined {
-	return Array.from(document.querySelectorAll('a')).find(
+function findLink(name: string, scope = 'a'): HTMLAnchorElement | undefined {
+	return Array.from(document.querySelectorAll<HTMLAnchorElement>(scope)).find(
 		(link) => link.textContent.trim() === name
 	);
 }
@@ -80,7 +81,7 @@ describe('editor entries', () => {
 		await openArticleTabs();
 		await openAccountMenu();
 
-		const link = findLink('Create article');
+		const link = findLink('Create article', '[role="menu"] a');
 		expect(link?.getAttribute('href')).toBe(resolve('/edit/drafts/new'));
 		expect(link?.getAttribute('role')).toBe('menuitem');
 	});

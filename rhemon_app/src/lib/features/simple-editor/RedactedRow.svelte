@@ -21,22 +21,8 @@
 	actionsLabel={m.simple_row_redacted_actions()}
 	actions={() => listBlockActions(simple, row)}
 >
-	<p class="redacted">
+	<p class="simple-element simple-element-title">
 		<ShieldOff class="studio-icon" aria-hidden="true" />
 		{m.studio_element_redacted()}
 	</p>
 </EditorRowFrame>
-
-<style>
-	.redacted {
-		display: flex;
-		align-items: center;
-		gap: var(--space-2);
-		padding: var(--space-3) var(--space-4);
-		border: var(--border-width-thin) solid var(--color-border);
-		border-radius: var(--radius-md);
-		color: var(--color-text-muted);
-		font-family: var(--font-family-sans);
-		font-size: var(--font-size-sm);
-	}
-</style>

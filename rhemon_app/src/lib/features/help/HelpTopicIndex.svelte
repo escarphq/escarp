@@ -28,11 +28,10 @@
 
 <div class="topic-index">
 	{#each availableTopics as { category, entries } (category)}
-		{@const { title, description, icon: Icon } = HELP_CATEGORIES[category]}
+		{@const { title, description } = HELP_CATEGORIES[category]}
 		<section aria-labelledby="topic-{category}">
-			<Icon class="topic-icon" aria-hidden="true" />
+			<h2 id="topic-{category}"><a href={resolveHelpCategoryPath(category)}>{title()}</a></h2>
 			<div class="topic">
-				<h2 id="topic-{category}"><a href={resolveHelpCategoryPath(category)}>{title()}</a></h2>
 				<p>{description()}</p>
 				<ul>
 					{#each entries.slice(0, PREVIEWED_ENTRIES) as entry (entry.slug)}
@@ -42,47 +41,37 @@
 			</div>
 		</section>
 	{/each}
+	{#if plannedTitles.length > 0}
+		<p class="planned">
+			{m.help_planned_topics({ titles: titleListFormat().format(plannedTitles) })}
+		</p>
+	{/if}
 </div>
-
-{#if plannedTitles.length > 0}
-	<p class="planned">
-		{m.help_planned_topics({ titles: titleListFormat().format(plannedTitles) })}
-	</p>
-{/if}
 
 <style>
 	.topic-index {
 		display: grid;
-		grid-template-columns: repeat(auto-fill, minmax(min(19rem, 100%), 1fr));
-		column-gap: var(--space-6);
+		grid-template-columns: minmax(0, 1fr);
+		border-block-start: var(--border-width-thin) solid var(--color-rule);
 	}
 
 	section {
 		display: grid;
-		grid-template-columns: var(--size-icon-lg) minmax(0, 1fr);
-		gap: var(--space-3);
-		align-content: start;
-		padding-block: var(--space-5) var(--space-6);
-		border-block-start: var(--border-width-thin) solid var(--color-border);
-	}
-
-	section :global(.topic-icon) {
-		inline-size: var(--size-icon-lg);
-		block-size: var(--size-icon-lg);
-		color: var(--color-brand-text);
-	}
-
-	.topic {
-		display: grid;
 		grid-template-columns: minmax(0, 1fr);
-		gap: var(--space-2);
+		gap: var(--space-1) var(--gap-margin-column);
+		padding-block: var(--space-3) var(--space-4);
 		overflow-wrap: anywhere;
 		hyphens: auto;
 		hyphenate-limit-chars: 12 4 4;
 	}
 
+	section + section {
+		border-block-start: var(--border-width-thin) solid var(--color-border);
+	}
+
 	h2 {
-		font-size: var(--font-size-lg);
+		font-size: var(--font-size-md);
+		line-height: var(--line-height-snug);
 	}
 
 	h2 a {
@@ -91,7 +80,14 @@
 	}
 
 	h2 a:hover {
+		color: var(--color-accent);
 		text-decoration: underline;
+	}
+
+	.topic {
+		display: grid;
+		grid-template-columns: minmax(0, 1fr);
+		gap: var(--space-2);
 	}
 
 	p {
@@ -100,22 +96,32 @@
 	}
 
 	ul {
-		display: grid;
-		gap: var(--space-2);
-		margin-block-start: var(--space-2);
+		max-inline-size: var(--measure-reading);
+		columns: 2 16rem;
+		column-gap: var(--space-6);
 		padding: 0;
 		list-style: none;
 		line-height: var(--line-height-snug);
 	}
 
-	.planned {
-		max-inline-size: var(--measure-reading);
-		padding-block-start: var(--space-4);
+	li {
+		padding-block: var(--space-1);
+		break-inside: avoid;
 	}
 
-	@media (width < 48rem) {
+	.planned {
+		max-inline-size: var(--measure-reading);
+		padding-block-start: var(--space-3);
+		border-block-start: var(--border-width-thin) solid var(--color-border);
+	}
+
+	@container help-page (width >= 64rem) {
 		section {
-			padding-block: var(--space-4) var(--space-5);
+			grid-template-columns: var(--size-margin-column) minmax(0, 1fr);
+		}
+
+		.planned {
+			margin-inline-start: calc(var(--size-margin-column) + var(--gap-margin-column));
 		}
 	}
 </style>

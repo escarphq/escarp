@@ -40,8 +40,8 @@
 	}
 
 	.large {
-		inline-size: var(--size-thumbnail);
-		block-size: var(--size-thumbnail);
+		inline-size: var(--size-profile-header-avatar, var(--size-thumbnail));
+		block-size: var(--size-profile-header-avatar, var(--size-thumbnail));
 	}
 
 	.profile {

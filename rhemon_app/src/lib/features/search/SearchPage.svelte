@@ -3,7 +3,8 @@
 	import { afterNavigate, invalidateAll } from '$app/navigation';
 	import { resolve } from '$app/paths';
 	import { navigating } from '$app/state';
-	import PageLayout from '#lib/components/layout/PageLayout.svelte';
+	import PageFrame from '#lib/components/encyclopedia/PageFrame.svelte';
+	import PageHeading from '#lib/components/encyclopedia/PageHeading.svelte';
 	import { m } from '#lib/paraglide/messages.js';
 	import type { ArticleSearchLoad } from './api.ts';
 	import { resolveSearchPath } from './links.ts';
@@ -43,9 +44,9 @@
 	<meta name="robots" content="noindex" />
 </svelte:head>
 
-<PageLayout width="reading" {title}>
+<PageFrame {title}>
 	<div class="search-page">
-		<h1>{m.search_title()}</h1>
+		<PageHeading title={m.search_title()} />
 		<SearchForm variant="prominent" value={query} />
 		<p class="visually-hidden" role="status">{searching ? m.search_pending() : ''}</p>
 		<section class={{ searching }} aria-label={m.search_results()} aria-busy={searching}>
@@ -83,18 +84,25 @@
 			{/if}
 		</section>
 	</div>
-</PageLayout>
+</PageFrame>
 
 <style>
-	.search-page,
-	section {
+	.search-page {
 		display: grid;
 		grid-template-columns: minmax(0, 1fr);
 		gap: var(--space-4);
 	}
 
+	.search-page > :global(.search-form) {
+		max-inline-size: calc(var(--measure-reading) + var(--space-8));
+	}
+
 	section {
-		margin-block-start: var(--space-3);
+		display: grid;
+		grid-template-columns: minmax(0, 1fr);
+		gap: var(--space-3);
+		padding-block-start: var(--space-2);
+		border-block-start: var(--border-width-thin) solid var(--color-rule);
 		transition: opacity var(--duration-fast) var(--easing-standard);
 	}
 
@@ -103,17 +111,15 @@
 		transition-delay: var(--duration-slow);
 	}
 
-	h1 {
-		font-size: var(--font-size-2xl);
-	}
-
 	h2 {
-		font-size: var(--font-size-lg);
+		font-size: var(--font-size-section);
 		overflow-wrap: anywhere;
 	}
 
 	p {
+		max-inline-size: var(--measure-reading);
 		color: var(--color-text-muted);
+		font-size: var(--font-size-sm);
 	}
 
 	nav {

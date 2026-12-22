@@ -1,6 +1,6 @@
 <!-- SPDX-License-Identifier: AGPL-3.0-only -->
 <script lang="ts">
-	import PageLayout from '#lib/components/layout/PageLayout.svelte';
+	import PageFrame from '#lib/components/encyclopedia/PageFrame.svelte';
 	import { resolveArticlePath } from '#lib/features/articles/address.ts';
 	import ArticleHead from '#lib/features/articles/ArticleHead.svelte';
 	import ArticleLicence from '#lib/features/articles/ArticleLicence.svelte';
@@ -30,7 +30,7 @@
 	indexable={false}
 />
 
-<PageLayout title={pageTitle}>
+<PageFrame title={pageTitle} flush>
 	<ArticleReader {article} media={data.media} formulas={data.formulas} active={null}>
 		{#snippet notice()}
 			<RevisionNotice
@@ -48,4 +48,4 @@
 			{/if}
 		{/snippet}
 	</ArticleReader>
-</PageLayout>
+</PageFrame>

@@ -175,6 +175,7 @@
 		icon={Plus}
 		label={m.simple_toolbar_insert()}
 		text={m.simple_toolbar_insert()}
+		hint={m.simple_toolbar_insert_hint()}
 		entries={listInsertable}
 		tabindex={tabindexOf('insert')}
 		data-tool="insert"
@@ -191,7 +192,8 @@
 	.divider {
 		flex: none;
 		inline-size: var(--border-width-thin);
-		block-size: var(--space-5);
+		block-size: var(--space-4);
+		margin-inline: var(--space-1);
 		background-color: var(--color-border);
 	}
 

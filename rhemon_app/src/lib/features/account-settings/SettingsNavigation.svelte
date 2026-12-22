@@ -24,47 +24,68 @@
 <style>
 	ul {
 		display: flex;
-		gap: var(--space-1);
+		flex-wrap: wrap;
+		column-gap: var(--space-4);
 		margin: 0;
 		padding: 0;
-		overflow-x: auto;
 		list-style: none;
-		scrollbar-width: none;
+		font-size: var(--font-size-sm);
 	}
 
 	a {
 		display: flex;
 		align-items: center;
 		min-block-size: var(--size-control);
-		padding-inline: var(--space-3);
-		border-radius: var(--radius-md);
+		border-block-start: var(--size-place-marker, var(--border-width-thick)) solid transparent;
 		color: var(--color-text-muted);
-		font-weight: var(--font-weight-medium);
+		line-height: var(--line-height-snug);
 		text-decoration: none;
-		white-space: nowrap;
-		transition:
-			background-color var(--duration-fast) var(--easing-standard),
-			color var(--duration-fast) var(--easing-standard);
+		overflow-wrap: anywhere;
 	}
 
 	a:hover {
-		background-color: var(--color-surface-muted);
-		color: var(--color-text);
+		color: var(--color-accent);
+		text-decoration: underline;
 	}
 
 	a[aria-current='page'] {
-		background-color: var(--color-surface-muted);
+		border-block-start-color: var(--color-place);
 		color: var(--color-text);
+		font-weight: var(--font-weight-semibold);
+		text-decoration: none;
 	}
 
-	@media (width >= 48rem) {
+	@media (width >= 67rem) {
 		ul {
-			flex-direction: column;
-			overflow-x: visible;
+			display: grid;
+			padding-block-start: var(--space-2);
+			border-block-start: var(--border-width-thin) solid var(--color-rule);
 		}
 
+		a {
+			position: relative;
+			min-block-size: var(--size-control-sm);
+			border-block-start: none;
+			color: var(--color-text);
+		}
+
+		a[aria-current='page']::before {
+			position: absolute;
+			inset-block: var(--space-1);
+			inset-inline-start: calc(-1 * var(--space-3));
+			inline-size: var(--size-place-marker, var(--border-width-thick));
+			background-color: var(--color-place);
+			content: '';
+		}
+	}
+
+	@media (forced-colors: active) {
 		a[aria-current='page'] {
-			box-shadow: inset var(--border-width-thick) 0 0 var(--color-brand-text);
+			border-block-start-color: Highlight;
+		}
+
+		a[aria-current='page']::before {
+			background-color: Highlight;
 		}
 	}
 </style>

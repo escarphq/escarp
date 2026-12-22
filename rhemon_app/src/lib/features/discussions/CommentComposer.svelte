@@ -224,35 +224,36 @@
 			<Button type="submit" variant="primary" pending={sending} disabled={!EditorField}>
 				{sending ? m.common_sending() : submitLabel}
 			</Button>
-			<Button onclick={cancel}>{m.discussion_cancel()}</Button>
+			<Button variant="quiet" onclick={cancel}>{m.discussion_cancel()}</Button>
 		</div>
 	</form>
 {/if}
 
 <style>
 	.prompt {
-		display: flex;
-		align-items: center;
-		inline-size: 100%;
-		min-block-size: var(--size-control-lg);
+		justify-self: start;
+		min-block-size: var(--size-control-sm);
 		padding-inline: var(--space-3);
 		border: var(--border-width-thin) solid var(--color-control-border);
 		border-radius: var(--radius-md);
 		background-color: var(--color-surface);
-		color: var(--color-text-muted);
-		font: inherit;
-		text-align: start;
-		cursor: text;
+		color: var(--color-text);
+		font-size: var(--font-size-sm);
+		font-weight: var(--font-weight-medium);
+		cursor: pointer;
 	}
 
 	.prompt:hover {
-		border-color: var(--color-text-muted);
+		background-color: var(--color-surface-muted);
 	}
 
 	.composer {
+		--size-control: var(--size-control-sm);
+
 		display: grid;
-		gap: var(--space-3);
-		min-inline-size: 0;
+		grid-template-columns: minmax(0, 1fr);
+		gap: var(--space-2);
+		font-size: var(--font-size-sm);
 	}
 
 	.loading {
@@ -267,10 +268,9 @@
 
 	.current {
 		display: grid;
-		gap: var(--space-2);
-		padding: var(--space-3);
-		border-inline-start: var(--border-width-thick) solid var(--color-border);
-		background-color: var(--color-surface-muted);
+		gap: var(--space-1);
+		padding-inline-start: var(--space-3);
+		border-inline-start: var(--border-width-thick) solid var(--color-control-border);
 	}
 
 	h3 {

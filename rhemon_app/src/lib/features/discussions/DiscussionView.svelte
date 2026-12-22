@@ -10,7 +10,7 @@
 	import { getConsoleAccess } from '#lib/features/console/console-access.svelte.ts';
 	import InlineMessage from '#lib/i18n/InlineMessage.svelte';
 	import { m } from '#lib/paraglide/messages.js';
-	import { loadComment, type Comment, type DiscussionPage } from './api.ts';
+	import { loadComment, type Comment, type DiscussionPage, type Thread } from './api.ts';
 	import CommentComposer from './CommentComposer.svelte';
 	import CommentItem from './CommentItem.svelte';
 	import { DiscussionState, setDiscussion } from './discussion-state.svelte.ts';
@@ -24,9 +24,10 @@
 		reference: string;
 		origin: string;
 		isFirstPage: boolean;
+		onthreadsready?: (threads: readonly Thread[]) => void;
 	}
 
-	let { page, address, reference, origin, isFirstPage }: Props = $props();
+	let { page, address, reference, origin, isFirstPage, onthreadsready }: Props = $props();
 
 	const discussion = setDiscussion(
 		new DiscussionState(
@@ -94,6 +95,7 @@
 	}
 
 	onMount(() => {
+		onthreadsready?.(discussion.threads);
 		void resolveLinkedComment();
 		const followHash = () => void resolveLinkedComment();
 		window.addEventListener('hashchange', followHash);
@@ -122,7 +124,7 @@
 
 	{#if session.status !== 'unknown'}
 		<section class="write" aria-labelledby="{headingId}-write">
-			<h2 id="{headingId}-write">{m.discussion_write_title()}</h2>
+			<h2 id="{headingId}-write" class="visually-hidden">{m.discussion_write_title()}</h2>
 			{#if session.status === 'signed-in'}
 				<CommentComposer
 					mode="new"
@@ -156,9 +158,9 @@
 	{/if}
 
 	<section class="comments" aria-labelledby="{headingId}-comments">
-		<h2 id="{headingId}-comments">{m.discussion_comments_title()}</h2>
+		<h2 id="{headingId}-comments" class="visually-hidden">{m.discussion_comments_title()}</h2>
 		{#if discussion.threads.length === 0}
-			<p class="note">{m.discussion_empty()}</p>
+			<p class="note empty">{m.discussion_empty()}</p>
 		{:else}
 			<ol>
 				{#each discussion.threads as thread (thread.comment.id)}
@@ -183,18 +185,18 @@
 <style>
 	.discussion {
 		display: grid;
-		gap: var(--space-5);
-		min-inline-size: 0;
+		grid-template-columns: minmax(0, 1fr);
+		gap: var(--space-4);
 	}
 
 	section {
 		display: grid;
-		gap: var(--space-3);
-		min-inline-size: 0;
+		grid-template-columns: minmax(0, 1fr);
+		gap: var(--space-2);
 	}
 
 	h2 {
-		font-size: var(--font-size-lg);
+		font-size: var(--font-size-md);
 		font-weight: var(--font-weight-semibold);
 	}
 
@@ -203,22 +205,26 @@
 		font-size: var(--font-size-sm);
 	}
 
-	.linked {
-		padding: var(--space-3);
-		border: var(--border-width-thin) solid var(--color-border);
-		border-radius: var(--radius-md);
+	.linked,
+	.empty {
+		padding-block-start: var(--space-3);
+		border-block-start: var(--border-width-thin) solid var(--color-rule);
 	}
 
 	ol {
+		display: grid;
+		gap: var(--space-5);
 		margin: 0;
 		padding: 0;
 		list-style: none;
-		border-block-start: var(--border-width-thin) solid var(--color-border);
 	}
 
 	li {
-		display: grid;
-		padding-block: var(--space-2);
-		border-block-end: var(--border-width-thin) solid var(--color-border);
+		padding-block-start: var(--space-3);
+		border-block-start: var(--border-width-thin) solid var(--color-border);
+	}
+
+	li:first-child {
+		border-block-start-color: var(--color-rule);
 	}
 </style>

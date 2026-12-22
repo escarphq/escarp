@@ -30,9 +30,3 @@
 		<p><a href={resolve('/verify-email/resend')}>{m.auth_resend_link()}</a></p>
 	{/snippet}
 </AuthPage>
-
-<style>
-	.alternate {
-		color: var(--color-text-muted);
-	}
-</style>

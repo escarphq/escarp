@@ -245,7 +245,7 @@
 <style>
 	.field {
 		display: grid;
-		gap: var(--space-2);
+		gap: var(--space-1);
 		min-inline-size: 0;
 	}
 
@@ -330,7 +330,8 @@
 		cursor: pointer;
 	}
 
-	.surface :global(.ProseMirror) {
+	.surface {
+		max-inline-size: var(--measure-reading);
 		min-block-size: 6rem;
 		max-block-size: 24rem;
 		overflow-y: auto;
@@ -339,39 +340,41 @@
 		border-radius: var(--radius-md);
 		background-color: var(--color-surface);
 		color: var(--color-text);
+		font-family: var(--font-family-reading);
+		font-size: var(--font-size-reading);
 		line-height: var(--line-height-normal);
 		white-space: pre-wrap;
 		overflow-wrap: anywhere;
 	}
 
-	.surface :global(.ProseMirror:focus-visible) {
+	.surface:focus-visible {
 		outline: var(--border-width-thick) solid var(--color-focus-ring);
 		outline-offset: calc(-1 * var(--border-width-thick));
 	}
 
-	.surface :global(.ProseMirror p),
-	.surface :global(.ProseMirror ul),
-	.surface :global(.ProseMirror ol) {
+	.surface :global(p),
+	.surface :global(ul),
+	.surface :global(ol) {
 		margin: 0;
 	}
 
-	.surface :global(.ProseMirror > * + *) {
+	.surface > :global(* + *) {
 		margin-block-start: var(--space-2);
 	}
 
-	.surface :global(.ProseMirror ul),
-	.surface :global(.ProseMirror ol) {
+	.surface :global(ul),
+	.surface :global(ol) {
 		padding-inline-start: var(--space-5);
 	}
 
-	.surface :global(.ProseMirror code) {
+	.surface :global(code) {
 		padding-inline: var(--space-1);
 		border-radius: var(--radius-sm);
 		background-color: var(--color-surface-muted);
 		font-size: 0.9em;
 	}
 
-	.surface :global(.ProseMirror a) {
+	.surface :global(a) {
 		color: var(--color-accent);
 		text-decoration: underline;
 	}
@@ -379,7 +382,7 @@
 	.hint,
 	.counter {
 		color: var(--color-text-muted);
-		font-size: var(--font-size-sm);
+		font-size: var(--font-size-meta);
 	}
 
 	.counter.over,

@@ -5,13 +5,21 @@
 
 	interface Props extends HTMLButtonAttributes {
 		label: string;
+		element?: HTMLButtonElement;
 		children: Snippet;
 	}
 
-	let { label, class: className, children, ...rest }: Props = $props();
+	let { label, element = $bindable(), class: className, children, ...rest }: Props = $props();
 </script>
 
-<button {...rest} type="button" class={['icon-button', className]} aria-label={label} title={label}>
+<button
+	bind:this={element}
+	{...rest}
+	type="button"
+	class={['icon-button', className]}
+	aria-label={label}
+	title={label}
+>
 	{@render children()}
 </button>
 

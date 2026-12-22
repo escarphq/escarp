@@ -102,7 +102,7 @@ describe.each(VIEWPORTS)('canvas height at $width pixels', ({ breakpoint, width 
 		if (expected !== undefined) {
 			expect(canvas.height).toBeCloseTo((expected * canvas.width) / 1200, 0);
 		}
-		for (const element of document.querySelectorAll('.frame')) {
+		for (const element of document.querySelectorAll('.canvas .frame')) {
 			expect(element.getBoundingClientRect().bottom).toBeLessThanOrEqual(canvas.bottom + ROUNDING);
 		}
 		expectPageToEndWithTheFooter();

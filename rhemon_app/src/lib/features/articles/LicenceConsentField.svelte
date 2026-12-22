@@ -78,10 +78,11 @@
 	.consent {
 		display: grid;
 		gap: var(--space-2);
-		padding: var(--space-3) var(--space-4);
-		border: var(--border-width-thin) solid var(--color-border);
+		padding: var(--consent-padding, var(--space-3) var(--space-4));
+		border: solid var(--color-border);
+		border-width: var(--consent-border-width, var(--border-width-thin));
 		border-radius: var(--radius-md);
-		background-color: var(--color-surface-muted);
+		background-color: var(--consent-background, var(--color-surface-muted));
 	}
 
 	.consent.invalid {

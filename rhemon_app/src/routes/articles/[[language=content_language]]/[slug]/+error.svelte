@@ -2,7 +2,8 @@
 <script lang="ts">
 	import { resolve } from '$app/paths';
 	import { page } from '$app/state';
-	import PageLayout from '#lib/components/layout/PageLayout.svelte';
+	import PageFrame from '#lib/components/encyclopedia/PageFrame.svelte';
+	import PageHeading from '#lib/components/encyclopedia/PageHeading.svelte';
 	import RetryButton from '#lib/components/ui/RetryButton.svelte';
 	import { resolveArticlePath } from '#lib/features/articles/address.ts';
 	import { m } from '#lib/paraglide/messages.js';
@@ -25,60 +26,50 @@
 		}
 		return m.article_not_found_title();
 	});
+	const message = $derived.by(() => {
+		if (unavailable) return m.article_unavailable_text();
+		if (!notFound) return m.error_page_generic_text();
+		if (page.route.id === REVISION_ROUTE) return m.revision_not_found_text();
+		if (page.route.id === COMPARISON_ROUTE) return m.comparison_not_found_text();
+		if (page.route.id === HISTORY_ROUTE) return m.revision_history_not_found();
+		if (page.route.id === LANGUAGE_HISTORY_ROUTE) return m.language_history_not_found();
+		return m.article_not_found_text();
+	});
 </script>
 
 <svelte:head>
 	<meta name="robots" content="noindex" />
 </svelte:head>
 
-<PageLayout width="reading" title={heading}>
-	<h1>{heading}</h1>
-	<p>
-		{#if unavailable}
-			{m.article_unavailable_text()}
-		{:else if notFound && page.route.id === REVISION_ROUTE}
-			{m.revision_not_found_text()}
-		{:else if notFound && page.route.id === COMPARISON_ROUTE}
-			{m.comparison_not_found_text()}
-		{:else if notFound && page.route.id === HISTORY_ROUTE}
-			{m.revision_history_not_found()}
-		{:else if notFound && page.route.id === LANGUAGE_HISTORY_ROUTE}
-			{m.language_history_not_found()}
-		{:else if notFound}
-			{m.article_not_found_text()}
-		{:else}
-			{m.error_page_generic_text()}
-		{/if}
-	</p>
-	<p class="links">
-		{#if unavailable}
-			<RetryButton />
-		{/if}
-		{#if notFound && page.params.slug && page.route.id !== null && page.route.id !== ARTICLE_ROUTE}
-			<a href={resolveArticlePath({ ...page.params, slug: page.params.slug })}>
-				{m.article_go_to()}
-			</a>
-		{/if}
-		<a href={resolve('/search')}>{m.common_search_site()}</a>
-		<a href={resolve('/')}>{m.common_go_home()}</a>
-	</p>
-</PageLayout>
+<PageFrame title={heading}>
+	<div class="problem">
+		<PageHeading title={heading} lead={message} />
+		<p class="links">
+			{#if unavailable}
+				<RetryButton />
+			{/if}
+			{#if notFound && page.params.slug && page.route.id !== null && page.route.id !== ARTICLE_ROUTE}
+				<a href={resolveArticlePath({ ...page.params, slug: page.params.slug })}>
+					{m.article_go_to()}
+				</a>
+			{/if}
+			<a href={resolve('/')}>{m.common_go_home()}</a>
+			<a href={resolve('/search')}>{m.common_search_site()}</a>
+		</p>
+	</div>
+</PageFrame>
 
 <style>
-	h1 {
-		margin-block-end: var(--space-3);
-		font-size: var(--font-size-2xl);
-	}
-
-	p {
-		color: var(--color-text-muted);
-		line-height: var(--line-height-reading);
+	.problem {
+		display: grid;
+		gap: var(--space-4);
+		max-inline-size: var(--measure-reading);
 	}
 
 	.links {
 		display: flex;
 		flex-wrap: wrap;
-		gap: var(--space-4);
-		margin-block-start: var(--space-4);
+		gap: var(--space-2) var(--space-5);
+		font-size: var(--font-size-sm);
 	}
 </style>

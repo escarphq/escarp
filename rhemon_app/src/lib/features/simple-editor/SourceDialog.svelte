@@ -38,6 +38,7 @@
 
 <Dialog
 	bind:element={dialog}
+	fixedActions
 	title={sourceId === undefined ? m.simple_sources_add() : m.simple_source_edit_title()}
 	onclose={() => simple.closeDialog()}
 >

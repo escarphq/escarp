@@ -28,6 +28,8 @@
 		display: grid;
 		gap: var(--space-5);
 		align-content: start;
+		padding-block-start: var(--space-2);
+		border-block-start: var(--border-width-thin) solid var(--color-rule);
 	}
 
 	header {
@@ -36,10 +38,12 @@
 	}
 
 	h2 {
-		font-size: var(--font-size-xl);
+		font-size: var(--font-size-section);
+		line-height: var(--line-height-snug);
 	}
 
 	header p {
 		color: var(--color-text-muted);
+		font-size: var(--font-size-sm);
 	}
 </style>

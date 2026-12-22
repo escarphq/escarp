@@ -7,13 +7,14 @@
 
 	interface Props {
 		operation: TextOperation;
+		separated?: boolean;
 		children: Snippet;
 	}
 
-	let { operation, children }: Props = $props();
+	let { operation, separated = false, children }: Props = $props();
 </script>
 
-{#if operation === 'insert'}<ins>
+{#if operation === 'insert'}<ins class={{ separated }}>
 		<InterfaceText class="visually-hidden">
 			[{m.comparison_text_added()}:
 		</InterfaceText>{@render children()}<span class="visually-hidden">]</span>
@@ -28,8 +29,7 @@
 	del {
 		border-radius: var(--radius-sm);
 		color: var(--color-text);
-		text-decoration-thickness: var(--border-width-thick);
-		box-decoration-break: clone;
+		text-decoration-thickness: var(--border-width-thin);
 	}
 
 	ins {
@@ -39,7 +39,7 @@
 		text-underline-offset: 0.2em;
 	}
 
-	:global(del) + ins {
+	.separated {
 		margin-inline-start: var(--space-1);
 	}
 

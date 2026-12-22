@@ -8,10 +8,11 @@
 
 	interface Props {
 		segment: TextSegment;
+		separated?: boolean;
 		sourceTitles: SourceTitles;
 	}
 
-	let { segment, sourceTitles }: Props = $props();
+	let { segment, separated, sourceTitles }: Props = $props();
 
 	const citation = $derived(segment.kind === 'citation' ? describeCitation(segment) : '');
 
@@ -23,7 +24,7 @@
 	}
 </script>
 
-<TextRun operation={segment.operation}>
+<TextRun operation={segment.operation} {separated}>
 	{#if segment.kind === 'text'}{segment.text}{:else if segment.kind === 'citation'}<span
 			class="citation"
 			lang={getLocale()}
@@ -42,7 +43,7 @@
 <style>
 	.citation {
 		color: var(--color-text-muted);
-		font-size: var(--font-size-xs);
+		font-size: var(--font-size-meta);
 	}
 
 	.redaction {

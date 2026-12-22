@@ -29,12 +29,9 @@
 
 	.draft {
 		margin-inline-start: var(--space-1);
-		padding-inline: var(--space-2);
-		border: var(--border-width-thin) solid var(--color-control-border);
-		border-radius: var(--radius-sm);
 		color: var(--color-text-muted);
-		font-size: var(--font-size-xs);
-		font-weight: var(--font-weight-medium);
+		font-size: var(--font-size-meta);
+		font-weight: var(--font-weight-regular);
 		white-space: nowrap;
 	}
 </style>

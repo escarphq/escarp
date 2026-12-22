@@ -62,8 +62,4 @@
 		font-weight: var(--font-weight-semibold);
 		overflow-wrap: anywhere;
 	}
-
-	.alternate {
-		color: var(--color-text-muted);
-	}
 </style>

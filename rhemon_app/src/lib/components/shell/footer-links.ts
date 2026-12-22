@@ -2,7 +2,12 @@
 
 import { resolve } from '$app/paths';
 import type { ResolvedPathname } from '$app/types';
-import { RHEMON_LEGAL_NOTICE_URL, RHEMON_PRIVACY_URL, RHEMON_TERMS_URL } from '$app/env/public';
+import {
+	RHEMON_LEGAL_NOTICE_URL,
+	RHEMON_PRIVACY_URL,
+	RHEMON_SOURCE_CODE_URL,
+	RHEMON_TERMS_URL
+} from '$app/env/public';
 import { resolveHelpEntryPath, resolveHelpHomePath } from '#lib/features/help/links.ts';
 import { m } from '#lib/paraglide/messages.js';
 
@@ -16,6 +21,12 @@ export interface FooterGroup {
 }
 
 export const REPOSITORY_URL = 'https://github.com/rhemonproject/rhemon';
+
+const CONTENT_LICENSING = { kind: 'policy', slug: 'content-licensing' } as const;
+
+export function resolveContentLicensingPath(): ResolvedPathname {
+	return resolveHelpEntryPath(CONTENT_LICENSING);
+}
 
 export function listFooterGroups(): FooterGroup[] {
 	return [
@@ -32,7 +43,11 @@ export function listFooterGroups(): FooterGroup[] {
 			links: [
 				{ label: m.footer_help, external: false, href: resolveHelpHomePath() },
 				helpLink(m.footer_self_hosting, { kind: 'article', slug: 'run-your-own-instance' }),
-				{ label: m.footer_source_code, external: true, href: REPOSITORY_URL }
+				{
+					label: m.footer_source_code,
+					external: true,
+					href: RHEMON_SOURCE_CODE_URL ?? REPOSITORY_URL
+				}
 			]
 		},
 		{
@@ -41,7 +56,7 @@ export function listFooterGroups(): FooterGroup[] {
 				helpLink(m.footer_community_guidelines, { kind: 'policy', slug: 'community-guidelines' }),
 				helpLink(m.footer_editorial_standards, { kind: 'policy', slug: 'editorial-philosophy' }),
 				helpLink(m.footer_inclusion, { kind: 'policy', slug: 'what-belongs-on-rhemon' }),
-				helpLink(m.footer_licensing, { kind: 'policy', slug: 'content-licensing' }),
+				helpLink(m.footer_licensing, CONTENT_LICENSING),
 				helpLink(m.footer_moderation, { kind: 'policy', slug: 'moderation' }),
 				{ label: m.footer_report, external: false, href: resolve('/report') }
 			]

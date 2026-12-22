@@ -28,48 +28,60 @@
 </script>
 
 {#snippet addressEntry(change: AddressChange)}
-	<HistoryEntryLine author={change.changedBy}>
-		<time datetime={change.createdAt}>{formatRevisionTimestamp(change.createdAt)}</time>
-	</HistoryEntryLine>
-	<AddressChangeText {change} />
+	<div class="entry">
+		<HistoryEntryLine author={change.changedBy}>
+			<time datetime={change.createdAt}>{formatRevisionTimestamp(change.createdAt)}</time>
+		</HistoryEntryLine>
+		<div class="change">
+			<AddressChangeText {change} />
+		</div>
+	</div>
 {/snippet}
 
 {#snippet versionEntry(change: VersionChange)}
-	<HistoryEntryLine author={change.changedBy}>
-		<time datetime={change.createdAt}>{formatRevisionTimestamp(change.createdAt)}</time>
-	</HistoryEntryLine>
-	<p>
-		{#if change.kind === 'unlinked'}
-			<InlineMessage message={(article: string) => m.language_history_unlinked({ article })}>
-				<ArticleVersionLink version={change.article} />
-			</InlineMessage>
-		{:else if change.linkedArticle}
-			{@const linked = change.linkedArticle}
-			<InlineMessage
-				message={(article: string, other: string) =>
-					change.kind === 'translated'
-						? m.language_history_translated({ article, source: other })
-						: m.language_history_linked({ article, other })}
-			>
-				<ArticleVersionLink version={change.article} />
-				{#snippet second()}<ArticleVersionLink version={linked} />{/snippet}
-			</InlineMessage>
-		{/if}
-	</p>
+	<div class="entry">
+		<HistoryEntryLine author={change.changedBy}>
+			<time datetime={change.createdAt}>{formatRevisionTimestamp(change.createdAt)}</time>
+		</HistoryEntryLine>
+		<div class="change">
+			<p>
+				{#if change.kind === 'unlinked'}
+					<InlineMessage message={(article: string) => m.language_history_unlinked({ article })}>
+						<ArticleVersionLink version={change.article} />
+					</InlineMessage>
+				{:else if change.linkedArticle}
+					{@const linked = change.linkedArticle}
+					<InlineMessage
+						message={(article: string, other: string) =>
+							change.kind === 'translated'
+								? m.language_history_translated({ article, source: other })
+								: m.language_history_linked({ article, other })}
+					>
+						<ArticleVersionLink version={change.article} />
+						{#snippet second()}<ArticleVersionLink version={linked} />{/snippet}
+					</InlineMessage>
+				{/if}
+			</p>
+		</div>
+	</div>
 {/snippet}
 
 {#snippet textKindEntry(change: TextKindChange)}
-	<HistoryEntryLine author={change.changedBy}>
-		<time datetime={change.createdAt}>{formatRevisionTimestamp(change.createdAt)}</time>
-	</HistoryEntryLine>
-	<p>
-		<InlineMessage
-			message={(previous: string, kind: string) => m.text_kind_changed({ previous, kind })}
-		>
-			<strong>{describeTextKind(change.previousTextKind)}</strong>
-			{#snippet second()}<strong>{describeTextKind(change.textKind)}</strong>{/snippet}
-		</InlineMessage>
-	</p>
+	<div class="entry">
+		<HistoryEntryLine author={change.changedBy}>
+			<time datetime={change.createdAt}>{formatRevisionTimestamp(change.createdAt)}</time>
+		</HistoryEntryLine>
+		<div class="change">
+			<p>
+				<InlineMessage
+					message={(previous: string, kind: string) => m.text_kind_changed({ previous, kind })}
+				>
+					<strong>{describeTextKind(change.previousTextKind)}</strong>
+					{#snippet second()}<strong>{describeTextKind(change.textKind)}</strong>{/snippet}
+				</InlineMessage>
+			</p>
+		</div>
+	</div>
 {/snippet}
 
 <HistoryList
@@ -99,6 +111,22 @@
 {/if}
 
 <style>
+	.entry {
+		display: grid;
+		grid-template-columns: minmax(0, 1fr);
+		gap: var(--space-1) var(--space-5);
+	}
+
+	.change {
+		min-inline-size: 0;
+	}
+
+	@media (width >= 48rem) {
+		.entry {
+			grid-template-columns: 21rem minmax(0, 1fr);
+		}
+	}
+
 	time {
 		font-weight: var(--font-weight-medium);
 	}

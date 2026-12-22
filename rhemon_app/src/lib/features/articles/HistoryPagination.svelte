@@ -28,4 +28,18 @@
 	nav > :global(a:last-child) {
 		margin-inline-start: auto;
 	}
+
+	:global([data-area='encyclopedia']) nav {
+		padding-block-start: var(--space-2);
+		border-block-start: var(--border-width-thin) solid var(--color-border);
+		font-weight: var(--font-weight-regular);
+	}
+
+	:global([data-area='encyclopedia']) nav > :global(a) {
+		padding-block: var(--space-1);
+	}
+
+	:global([data-area='encyclopedia']) nav > :global(a:not(:hover)) {
+		text-decoration: none;
+	}
 </style>

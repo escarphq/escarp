@@ -10,12 +10,16 @@ import {
 	query,
 	signOutTestAccount
 } from '#lib/testing/page-harness.ts';
+import { REPOSITORY_URL } from './footer-links.ts';
 import SearchPage from '../../../routes/search/+page.svelte';
 
-const PAGES = vi.hoisted(() => ({
-	RHEMON_TERMS_URL: 'https://wiki.example/terms',
-	RHEMON_PRIVACY_URL: 'https://wiki.example/privacy',
-	RHEMON_LEGAL_NOTICE_URL: 'https://wiki.example/legal-notice'
+const { PAGES, SOURCE_CODE } = vi.hoisted(() => ({
+	PAGES: {
+		RHEMON_TERMS_URL: 'https://wiki.example/terms',
+		RHEMON_PRIVACY_URL: 'https://wiki.example/privacy',
+		RHEMON_LEGAL_NOTICE_URL: 'https://wiki.example/legal-notice'
+	},
+	SOURCE_CODE: 'https://code.example/rhemon/tree/v1'
 }));
 
 const LONG_WORD = 'Nutzungsbedingungen';
@@ -23,7 +27,7 @@ const ICON_INSET = 20;
 const SUBPIXEL = 0.5;
 const PAGE_PROPS = { params: {}, data: { query: '', isFirstPage: true, search: null } };
 
-vi.mock('$app/env/public', () => PAGES);
+vi.mock('$app/env/public', () => ({ ...PAGES, RHEMON_SOURCE_CODE_URL: SOURCE_CODE }));
 vi.mock('$app/state', () => import('#lib/testing/page-state.ts'));
 
 function measureContentArea(element: HTMLElement) {
@@ -47,6 +51,18 @@ describe('configured legal links', () => {
 		expect(links.map(({ href, rel }) => [href, rel])).toEqual(
 			Object.values(PAGES).map((url) => [url, 'external'])
 		);
+	});
+
+	it('lead to the configured source code and keep GitHub on the official repository', async () => {
+		await openPage(1280, SearchPage, PAGE_PROPS);
+
+		const footer = page.getByRole('contentinfo');
+		await expect
+			.element(footer.getByRole('link', { name: 'Source code' }))
+			.toHaveAttribute('href', SOURCE_CODE);
+		await expect
+			.element(footer.getByRole('link', { name: 'Rhemon on GitHub' }))
+			.toHaveAttribute('href', REPOSITORY_URL);
 	});
 
 	it.each([

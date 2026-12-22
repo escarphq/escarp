@@ -31,12 +31,14 @@
 		flex-wrap: wrap;
 		align-items: baseline;
 		gap: var(--space-1) var(--space-3);
-		font-variant-numeric: tabular-nums;
+		font-size: var(--font-size-sm);
 	}
 
 	.author {
 		color: var(--color-text-muted);
-		font-size: var(--font-size-sm);
-		font-variant-numeric: normal;
+	}
+
+	.author > :global(a:not(:hover)) {
+		text-decoration: none;
 	}
 </style>

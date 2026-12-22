@@ -65,26 +65,33 @@
 		align-content: start;
 		gap: var(--space-1);
 		min-inline-size: 0;
-		padding: var(--space-3) var(--space-4);
-		border: var(--border-width-thin) solid var(--color-border);
-		border-radius: var(--radius-md);
+		padding-block-start: var(--space-2);
+		border-block-start: var(--border-width-thin) solid var(--color-rule);
+	}
+
+	@media (width < 48rem) {
+		.version + :global(.version) {
+			border-block-start-color: var(--color-border);
+		}
 	}
 
 	h2 {
 		color: var(--color-text-muted);
-		font-size: var(--font-size-xs);
+		font-size: var(--font-size-meta);
+		font-weight: var(--font-weight-regular);
 	}
 
 	.date {
-		font-weight: var(--font-weight-medium);
+		font-size: var(--font-size-md);
+		font-weight: var(--font-weight-semibold);
+		text-decoration: none;
+	}
+
+	.date:hover {
+		text-decoration: underline;
 	}
 
 	.current {
-		padding-inline: var(--space-2);
-		border: var(--border-width-thin) solid var(--color-accent);
-		border-radius: var(--radius-sm);
-		color: var(--color-accent);
-		font-size: var(--font-size-xs);
 		font-weight: var(--font-weight-semibold);
 	}
 
@@ -95,6 +102,5 @@
 
 	.missing {
 		color: var(--color-text-muted);
-		font-style: italic;
 	}
 </style>

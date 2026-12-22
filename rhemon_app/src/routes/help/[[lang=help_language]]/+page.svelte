@@ -1,5 +1,7 @@
 <!-- SPDX-License-Identifier: AGPL-3.0-only -->
 <script lang="ts">
+	import PageHeading from '#lib/components/encyclopedia/PageHeading.svelte';
+	import HelpColumns from '#lib/features/help/HelpColumns.svelte';
 	import HelpPage from '#lib/features/help/HelpPage.svelte';
 	import HelpTopicIndex from '#lib/features/help/HelpTopicIndex.svelte';
 	import { resolveHelpSearchPath } from '#lib/features/help/links.ts';
@@ -11,35 +13,31 @@
 </script>
 
 <HelpPage description={m.help_description()}>
-	<div class="intro">
-		<h1>{m.help_heading()}</h1>
-		<SearchForm variant="prominent" action={resolveHelpSearchPath()} label={m.help_search()} />
+	<div class="help-home">
+		<HelpColumns>
+			<PageHeading title={m.help_heading()} lead={m.help_description()} />
+			<div class="search">
+				<SearchForm variant="prominent" action={resolveHelpSearchPath()} label={m.help_search()} />
+			</div>
+		</HelpColumns>
+		<HelpTopicIndex topics={data.topics} />
 	</div>
-	<HelpTopicIndex topics={data.topics} />
 </HelpPage>
 
 <style>
-	.intro {
+	.help-home {
 		display: grid;
 		grid-template-columns: minmax(0, 1fr);
-		gap: var(--space-5);
-		max-inline-size: 44rem;
-		padding-block: var(--space-5) var(--space-6);
+		gap: var(--space-7);
 	}
 
-	h1 {
-		font-size: var(--font-size-4xl);
-		letter-spacing: var(--letter-spacing-tight);
+	.search {
+		max-inline-size: var(--measure-reading);
 	}
 
 	@media (width < 48rem) {
-		.intro {
-			gap: var(--space-4);
-			padding-block: var(--space-2) var(--space-3);
-		}
-
-		h1 {
-			font-size: var(--font-size-3xl);
+		.help-home {
+			gap: var(--space-6);
 		}
 	}
 </style>

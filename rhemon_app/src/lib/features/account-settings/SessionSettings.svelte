@@ -1,6 +1,5 @@
 <!-- SPDX-License-Identifier: AGPL-3.0-only -->
 <script lang="ts">
-	import { Monitor, Smartphone } from '@lucide/svelte';
 	import { onMount } from 'svelte';
 	import Button from '#lib/components/ui/Button.svelte';
 	import FormAlert from '#lib/features/auth/FormAlert.svelte';
@@ -13,8 +12,6 @@
 	import SettingsPanel from './SettingsPanel.svelte';
 	import StatusMessage from './StatusMessage.svelte';
 	import { describeUserAgent } from './user-agent.ts';
-
-	const MOBILE_USER_AGENT = /Mobile|Android|iPhone|iPad/;
 
 	let sessions = $state<SessionDetails[] | null>(null);
 	let loadError = $state<string | null>(null);
@@ -89,9 +86,7 @@
 
 		<ul class="sessions">
 			{#each sessions as session (session.id)}
-				{@const Icon = MOBILE_USER_AGENT.test(session.userAgent ?? '') ? Smartphone : Monitor}
 				<li class="session">
-					<Icon class="session-icon" aria-hidden="true" />
 					<div class="session-text">
 						<p class="device">
 							{describeUserAgent(session.userAgent)}
@@ -111,7 +106,8 @@
 					</div>
 					{#if !session.current}
 						<Button
-							variant="secondary"
+							variant="quiet"
+							class="revoke"
 							pending={revoking === session.id}
 							onclick={() => revoke(session)}
 						>
@@ -162,45 +158,54 @@
 		display: grid;
 		margin: 0;
 		padding: 0;
-		border-block-start: var(--border-width-thin) solid var(--color-border);
 		list-style: none;
 	}
 
 	.session {
 		display: grid;
-		grid-template-columns: auto minmax(0, 1fr) auto;
+		grid-template-columns: minmax(0, 1fr) auto;
 		gap: var(--space-3);
 		align-items: center;
-		padding-block: var(--space-3);
-		border-block-end: var(--border-width-thin) solid var(--color-border);
-	}
-
-	.session :global(.session-icon) {
-		inline-size: var(--size-icon-lg);
-		block-size: var(--size-icon-lg);
-		color: var(--color-text-muted);
+		padding-block: var(--space-2);
+		border-block-start: var(--border-width-thin) solid var(--color-border);
 	}
 
 	.session-text {
 		display: grid;
 		gap: var(--space-1);
+		padding-block: var(--space-1);
+	}
+
+	.session-text .muted {
+		font-size: var(--font-size-meta);
 	}
 
 	.device {
 		display: flex;
 		flex-wrap: wrap;
-		align-items: center;
-		gap: var(--space-1) var(--space-2);
+		align-items: baseline;
+		gap: var(--space-1) var(--space-3);
 		font-weight: var(--font-weight-medium);
 	}
 
 	.current {
+		color: var(--color-text-muted);
+		font-size: var(--font-size-meta);
+		font-weight: var(--font-weight-regular);
+	}
+
+	.session :global(.revoke) {
+		min-block-size: var(--size-control-sm);
+		margin-inline-end: calc(-1 * var(--space-2));
 		padding-inline: var(--space-2);
-		border: var(--border-width-thin) solid var(--color-success);
-		border-radius: var(--radius-full);
-		color: var(--color-success);
-		font-size: var(--font-size-xs);
-		font-weight: var(--font-weight-medium);
+		color: var(--color-accent);
+		font-size: var(--font-size-sm);
+		font-weight: var(--font-weight-regular);
+	}
+
+	.session :global(.revoke:hover) {
+		background-color: transparent;
+		text-decoration: underline;
 	}
 
 	.bulk {

@@ -5,6 +5,7 @@
 	import { resolve } from '$app/paths';
 	import { getAccountSession } from '#lib/features/auth/account-session.svelte.ts';
 	import { resolveSignInPath } from '#lib/features/auth/return-path.ts';
+	import TabBar from '#lib/components/encyclopedia/TabBar.svelte';
 	import type { ProtectionState } from '#lib/features/protection/api.ts';
 	import ProtectArticleLink from '#lib/features/protection/ProtectArticleLink.svelte';
 	import ProtectionNotice from '#lib/features/protection/ProtectionNotice.svelte';
@@ -42,110 +43,48 @@
 	);
 
 	const views = $derived([
-		{ id: 'article', label: m.article_tab_article(), href: resolveArticlePath(address) },
+		{
+			id: 'article',
+			label: m.article_tab_article(),
+			href: resolveArticlePath(address),
+			current: active === 'article'
+		},
 		{
 			id: 'discussion',
 			label: m.article_tab_discussion(),
-			href: resolveDiscussionPath(address)
+			href: resolveDiscussionPath(address),
+			current: active === 'discussion'
 		},
 		{
 			id: 'history',
 			label: m.article_tab_history(),
-			href: resolveHistoryPath(address)
-		}
-	] satisfies { id: ArticleView; label: string; href: string }[]);
+			href: resolveHistoryPath(address),
+			current: active === 'history'
+		},
+		...(RHEMON_STUDIO_ENABLED ? [{ id: 'edit', label: m.article_tab_edit(), href: editHref }] : [])
+	]);
+
+	const offersProtection = $derived(
+		session.status === 'signed-in' && protectionState?.protection === null
+	);
 </script>
 
-<div class="article-tabs">
-	<nav aria-label={m.article_tab_article()}>
-		<ul>
-			{#each views as view (view.id)}
-				<li>
-					<a href={view.href} aria-current={view.id === active ? 'page' : undefined}>
-						{view.label}
-					</a>
-				</li>
-			{/each}
-			{#if RHEMON_STUDIO_ENABLED}
-				<li>
-					<!-- eslint-disable-next-line svelte/no-navigation-without-resolve -->
-					<a href={editHref}>{m.article_tab_edit()}</a>
-				</li>
-			{/if}
-			{#if session.status === 'signed-in' && protectionState?.protection === null}
-				<ProtectArticleLink article={createArticleReference(address)} />
-			{/if}
-		</ul>
-	</nav>
-	{#if tools || watch.watching !== null}
-		<div class="tools">
-			{#if watch.watching !== null}
-				<WatchToggle {watch} />
-			{/if}
-			{@render tools?.()}
-		</div>
+{#snippet articleTools()}
+	{#if offersProtection}
+		<ProtectArticleLink article={createArticleReference(address)} />
 	{/if}
-</div>
+	{#if watch.watching !== null}
+		<WatchToggle {watch} />
+	{/if}
+	{@render tools?.()}
+{/snippet}
+
+<TabBar
+	label={m.article_tab_article()}
+	tabs={views}
+	tools={tools || offersProtection || watch.watching !== null ? articleTools : undefined}
+/>
 {#if watch.failure}
 	<WatchFailure failure={watch.failure} />
 {/if}
 <ProtectionNotice {address} bind:loadedState={protectionState} />
-
-<style>
-	.article-tabs {
-		display: flex;
-		flex-wrap: wrap;
-		align-items: flex-end;
-		justify-content: space-between;
-		gap: var(--space-2) var(--space-4);
-		border-block-end: var(--border-width-thin) solid var(--color-border);
-	}
-
-	ul {
-		display: flex;
-		flex-wrap: wrap;
-		gap: 0 var(--space-5);
-		margin: 0;
-		padding: 0;
-		list-style: none;
-	}
-
-	a {
-		display: inline-flex;
-		align-items: center;
-		min-block-size: var(--size-control);
-		color: var(--color-text-muted);
-		font-size: var(--font-size-sm);
-		font-weight: var(--font-weight-medium);
-		text-decoration: none;
-		box-shadow: inset 0 calc(-1 * var(--border-width-thick)) 0 transparent;
-		transition:
-			color var(--duration-fast) var(--easing-standard),
-			box-shadow var(--duration-fast) var(--easing-standard);
-	}
-
-	a:hover {
-		color: var(--color-text);
-		box-shadow: inset 0 calc(-1 * var(--border-width-thick)) 0 var(--color-border);
-	}
-
-	a[aria-current='page'] {
-		color: var(--color-text);
-		font-weight: var(--font-weight-semibold);
-		box-shadow: inset 0 calc(-1 * var(--border-width-thick)) 0 var(--color-accent);
-	}
-
-	@media (width < 40rem) {
-		ul {
-			column-gap: var(--space-4);
-		}
-	}
-
-	.tools {
-		display: flex;
-		flex-wrap: wrap;
-		align-items: center;
-		gap: var(--space-2);
-		padding-block-end: var(--space-2);
-	}
-</style>

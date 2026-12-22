@@ -4,11 +4,19 @@
 	import { resolveDiscussionPath } from '#lib/features/articles/address.ts';
 	import HistoryPage from '#lib/features/articles/HistoryPage.svelte';
 	import { displayArticleTitle } from '#lib/features/articles/title.ts';
+	import type { Thread } from '#lib/features/discussions/api.ts';
+	import DiscussionOutline from '#lib/features/discussions/DiscussionOutline.svelte';
 	import DiscussionView from '#lib/features/discussions/DiscussionView.svelte';
 	import { m } from '#lib/paraglide/messages.js';
 	import type { PageProps } from './$types';
 
 	let { data }: PageProps = $props();
+
+	let threads = $derived<readonly Thread[]>(data.discussion.threads);
+
+	function followThreads(live: readonly Thread[]) {
+		threads = live;
+	}
 </script>
 
 <HistoryPage
@@ -19,6 +27,9 @@
 	explanation={m.discussion_explanation()}
 	active="discussion"
 >
+	{#snippet margin()}
+		<DiscussionOutline {threads} />
+	{/snippet}
 	{#key data.discussion}
 		<DiscussionView
 			page={data.discussion}
@@ -26,6 +37,7 @@
 			reference={data.reference}
 			origin={page.url.origin}
 			isFirstPage={data.isFirstPage}
+			onthreadsready={followThreads}
 		/>
 	{/key}
 </HistoryPage>

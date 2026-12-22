@@ -11,11 +11,12 @@
 		label: string;
 		icon: StudioIcon;
 		text?: string;
+		hint?: string;
 		align?: 'start' | 'end';
 		entries: () => readonly ActionMenuEntry[];
 	}
 
-	let { label, icon: Icon, text, align = 'start', entries, ...rest }: Props = $props();
+	let { label, icon: Icon, text, hint, align = 'start', entries, ...rest }: Props = $props();
 
 	const menu = new Menu();
 	const listId = $props.id();
@@ -39,7 +40,7 @@
 		aria-haspopup="menu"
 		aria-expanded={menu.open}
 		aria-controls={menu.open ? listId : undefined}
-		{@attach tooltip(text === undefined ? { label } : undefined)}
+		{@attach tooltip(text === undefined || hint ? { label, detail: hint } : undefined)}
 		onmousedown={(event) => event.preventDefault()}
 		onclick={menu.toggle}
 		onkeydown={menu.handleTriggerKeydown}

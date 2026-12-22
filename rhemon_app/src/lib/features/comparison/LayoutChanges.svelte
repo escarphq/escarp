@@ -1,7 +1,7 @@
 <!-- SPDX-License-Identifier: AGPL-3.0-only -->
 <script lang="ts">
 	import { m } from '#lib/paraglide/messages.js';
-	import type { LayoutChange } from './change-groups.ts';
+	import { LAYOUT_CHANGES_ANCHOR, type LayoutChange } from './change-groups.ts';
 	import { describeAction, describeElement } from './labels.ts';
 
 	interface Props {
@@ -13,8 +13,8 @@
 	const total = $derived(changes.reduce((sum, { count }) => sum + count, 0));
 </script>
 
-<section aria-labelledby="layout-changes">
-	<h3 id="layout-changes">{m.comparison_layout_title()}</h3>
+<section aria-labelledby={LAYOUT_CHANGES_ANCHOR}>
+	<h3 id={LAYOUT_CHANGES_ANCHOR}>{m.comparison_layout_title()}</h3>
 	<p>{m.comparison_layout_explanation()}</p>
 	<details>
 		<summary>{m.comparison_layout_show({ count: total })}</summary>
@@ -32,11 +32,14 @@
 <style>
 	section {
 		display: grid;
-		gap: var(--space-2);
+		gap: var(--space-1);
+		padding-block-start: var(--space-2);
+		border-block-start: var(--border-width-thin) solid var(--color-border);
 	}
 
 	h3 {
-		font-size: var(--font-size-lg);
+		font-size: var(--font-size-md);
+		line-height: var(--line-height-snug);
 	}
 
 	p,

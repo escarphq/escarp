@@ -160,21 +160,26 @@
 	}
 
 	.sign-in:hover {
-		border-color: var(--color-border);
-		background-color: var(--color-surface-muted);
+		border-color: var(--chrome-hover-border, var(--color-border));
+		background-color: var(--chrome-hover-background, var(--color-surface-muted));
 		color: var(--color-text);
+		text-decoration: var(--chrome-hover-decoration, none);
+	}
+
+	.sign-in.outlined {
+		border-color: var(--sign-in-list-border, var(--color-control-border));
 	}
 
 	.filled {
-		border: var(--border-width-thin) solid transparent;
-		background-color: var(--color-action);
-		color: var(--color-on-action);
+		border: var(--border-width-thin) solid var(--register-border, transparent);
+		background-color: var(--register-background, var(--color-action));
+		color: var(--register-color, var(--color-on-action));
 		transition: background-color var(--duration-fast) var(--easing-standard);
 	}
 
 	.filled:hover {
-		background-color: var(--color-action-hover);
-		color: var(--color-on-action);
+		background-color: var(--register-hover-background, var(--color-action-hover));
+		color: var(--register-color, var(--color-on-action));
 	}
 
 	.outlined {

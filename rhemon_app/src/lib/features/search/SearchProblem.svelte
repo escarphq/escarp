@@ -55,11 +55,12 @@
 
 <style>
 	h2 {
-		font-size: var(--font-size-lg);
+		font-size: var(--font-size-section);
 	}
 
 	p {
 		color: var(--color-text-muted);
+		font-size: var(--font-size-sm);
 	}
 
 	.actions {

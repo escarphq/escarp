@@ -10,10 +10,10 @@
 	import DraftDecisionDialog from '#lib/features/studio/shell/DraftDecisionDialog.svelte';
 	import PublishDialog from '#lib/features/studio/shell/PublishDialog.svelte';
 	import RedactionNoticeDialog from '#lib/features/studio/shell/RedactionNoticeDialog.svelte';
-	import ActionButton from '#lib/features/studio/ui/ActionButton.svelte';
 	import { m } from '#lib/paraglide/messages.js';
 	import CitationDialog from './CitationDialog.svelte';
 	import EditorBar from './EditorBar.svelte';
+	import EditorOutline from './EditorOutline.svelte';
 	import EditorPreview from './EditorPreview.svelte';
 	import FactsRow from './FactsRow.svelte';
 	import FigureRow from './FigureRow.svelte';
@@ -107,50 +107,58 @@
 <svelte:window onkeydowncapture={handleShortcut} />
 
 <div class="studio simple-controls shell" onfocusout={handleFocusOut}>
-	<h1 class="visually-hidden">
-		{session.article ? m.simple_shell_heading_edit() : m.simple_shell_heading_new()}
-	</h1>
 	<EditorBar bind:this={bar} bind:readerView />
-	<div class="column"><StatusBanner /></div>
-	{#if simple.previewing}
-		<EditorPreview {readerView} />
-	{:else}
-		{#if simple.designed}
-			<p class="column note">{m.simple_designed_note()}</p>
-		{/if}
-		{#if translated}
-			<p class="column note">{m.simple_translation_note()}</p>
-		{/if}
-		<div
-			bind:this={simple.surface}
-			class="column surface"
-			role="group"
-			aria-label={m.simple_surface_label()}
-			tabindex="-1"
-			onkeydowncapture={(event) => simple.handleEditorKeydown(event)}
-		>
-			<div class="rows">
-				{#each simple.rows as row (row.key)}
-					{#if row.kind === 'heading'}
-						<HeadingRow {row} />
-					{:else if row.kind === 'locked'}
-						<LockedRow {row} />
-					{:else}
-						{@const Row = BLOCK_ROWS[row.kind]}
-						<Row {row} />
+	<main id="main-content" tabindex="-1">
+		<h1 class="visually-hidden">
+			{session.article ? m.simple_shell_heading_edit() : m.simple_shell_heading_new()}
+		</h1>
+		{#if simple.previewing}
+			<StatusBanner />
+			<EditorPreview {readerView} />
+		{:else}
+			<div class="workspace">
+				<div class="margin"><EditorOutline /></div>
+				<div class="sheet">
+					<StatusBanner />
+					{#if simple.designed}
+						<p class="note">{m.simple_designed_note()}</p>
 					{/if}
-				{/each}
+					{#if translated}
+						<p class="note">{m.simple_translation_note()}</p>
+					{/if}
+					<div
+						bind:this={simple.surface}
+						class="surface"
+						role="group"
+						aria-label={m.simple_surface_label()}
+						tabindex="-1"
+						onkeydowncapture={(event) => simple.handleEditorKeydown(event)}
+					>
+						<div class="rows">
+							{#each simple.rows as row (row.key)}
+								{#if row.kind === 'heading'}
+									<HeadingRow {row} />
+								{:else if row.kind === 'locked'}
+									<LockedRow {row} />
+								{:else}
+									{@const Row = BLOCK_ROWS[row.kind]}
+									<Row {row} />
+								{/if}
+							{/each}
+						</div>
+						<button
+							type="button"
+							class="simple-action add"
+							onclick={() => void simple.appendText()}
+						>
+							<Plus class="studio-icon" aria-hidden="true" />{m.simple_add_text()}
+						</button>
+						<SourceList />
+					</div>
+				</div>
 			</div>
-			<div>
-				<ActionButton onclick={() => void simple.appendText()}>
-					<span class="add">
-						<Plus class="studio-icon" aria-hidden="true" />{m.simple_add_text()}
-					</span>
-				</ActionButton>
-			</div>
-			<SourceList />
-		</div>
-	{/if}
+		{/if}
+	</main>
 	<p class="visually-hidden" aria-live="polite">{simple.announcement}</p>
 
 	{#if simple.textEditor && simple.textEditor.linkDraft !== undefined}
@@ -182,31 +190,37 @@
 
 <style>
 	.shell {
-		display: grid;
-		grid-template-columns: minmax(0, 1fr);
-		align-content: start;
-		gap: var(--space-4);
-		isolation: isolate;
-		inline-size: 100%;
+		min-block-size: 100dvh;
+	}
+
+	main {
 		max-inline-size: var(--width-content);
 		margin-inline: auto;
-		padding: var(--space-3) var(--space-5) var(--space-8);
+		padding: var(--space-4) var(--space-4) var(--space-7);
 	}
 
-	.column {
-		inline-size: 100%;
-		max-inline-size: calc(var(--measure-reading) + var(--size-control) + var(--space-2));
-		margin-inline: auto;
-		font-size: var(--font-size-reading);
+	main:focus,
+	.surface {
+		outline: none;
 	}
 
-	.column:has(:global(.banners:empty)) {
+	.workspace {
+		display: grid;
+		grid-template-columns: minmax(0, 1fr);
+	}
+
+	.margin {
 		display: none;
 	}
 
+	.sheet {
+		max-inline-size: calc(var(--measure-reading) + var(--size-control-sm) + var(--space-2));
+		font-size: var(--font-size-md);
+	}
+
 	.note {
-		padding: var(--space-3) var(--space-4);
-		border-inline-start: var(--border-width-thick) solid var(--color-control-border);
+		max-inline-size: var(--measure-reading);
+		margin-block-end: var(--space-4);
 		color: var(--color-text-muted);
 		font-size: var(--font-size-sm);
 	}
@@ -214,29 +228,45 @@
 	.surface {
 		display: grid;
 		grid-template-columns: minmax(0, 1fr);
-		gap: var(--space-5);
+		justify-items: start;
+		gap: var(--space-4);
 		font-family: var(--font-family-reading);
+		font-size: var(--font-size-reading);
 		line-height: var(--line-height-reading);
-		outline: none;
 	}
 
 	.rows {
 		display: grid;
 		grid-template-columns: minmax(0, 1fr);
 		gap: var(--space-4);
+		inline-size: 100%;
 	}
 
-	.add {
-		display: flex;
-		align-items: center;
-		gap: var(--space-2);
-		font-family: var(--font-family-sans);
-		font-size: var(--font-size-sm);
+	@media (width >= 48rem) {
+		main {
+			padding: var(--space-5) var(--space-5) var(--space-8);
+		}
+
+		.sheet {
+			--row-content-width: calc(100% - var(--size-control-sm) - var(--space-2));
+		}
 	}
 
-	@media (width < 48rem) {
-		.shell {
-			padding: 0 var(--space-4) var(--space-7);
+	@media (width >= 67rem) {
+		.workspace {
+			grid-template-columns: var(--size-margin-column) minmax(0, 1fr);
+			column-gap: var(--gap-margin-column);
+		}
+
+		.margin {
+			position: sticky;
+			inset-block-start: 7.5rem;
+			display: block;
+			align-self: start;
+			max-block-size: calc(100dvh - 9rem);
+			margin-inline-start: calc(-1 * var(--space-3));
+			padding-inline-start: var(--space-3);
+			overflow-y: auto;
 		}
 	}
 </style>

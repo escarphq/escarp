@@ -1,5 +1,6 @@
 <!-- SPDX-License-Identifier: AGPL-3.0-only -->
 <script lang="ts">
+	import '#lib/styles/encyclopedia.css';
 	import ArticleDocument from '#lib/features/reader/ArticleDocument.svelte';
 	import type { PublicProfile } from '#lib/features/profiles/api.ts';
 	import ProfileView from '#lib/features/profiles/ProfileView.svelte';
@@ -68,7 +69,7 @@
 	onloadcapture={measure}
 >
 	{#if editor.readerPreview && profile}
-		<div class="profile-preview">
+		<div class="profile-preview" data-area="encyclopedia">
 			<ProfileView
 				{profile}
 				document={editor.document}

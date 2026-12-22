@@ -5,7 +5,6 @@
 	import Plus from '@lucide/svelte/icons/plus';
 	import Trash2 from '@lucide/svelte/icons/trash-2';
 	import { hasInlineContent } from '#lib/features/documents/content.ts';
-	import ActionButton from '#lib/features/studio/ui/ActionButton.svelte';
 	import IconButton from '#lib/features/studio/ui/IconButton.svelte';
 	import { m } from '#lib/paraglide/messages.js';
 	import { createCitationLabeler } from './citation-marks.ts';
@@ -41,8 +40,8 @@
 	actionsLabel={m.simple_row_facts_actions()}
 	actions={() => listBlockActions(simple, row)}
 >
-	<div class="facts" role="group" aria-label={m.studio_element_facts()}>
-		<p class="title">{m.studio_element_facts()}</p>
+	<div class="simple-element facts" role="group" aria-label={m.studio_element_facts()}>
+		<p class="simple-element-title">{m.studio_element_facts()}</p>
 		{#if facts.length === 0}
 			<p class="empty">{m.simple_facts_empty()}</p>
 		{:else}
@@ -89,30 +88,21 @@
 			</ul>
 		{/if}
 		<div>
-			<ActionButton data-add-fact onclick={() => void simple.addFact(row.id)}>
-				<span class="add">
-					<Plus class="studio-icon" aria-hidden="true" />{m.simple_facts_add()}
-				</span>
-			</ActionButton>
+			<button
+				type="button"
+				class="simple-action"
+				data-add-fact
+				onclick={() => void simple.addFact(row.id)}
+			>
+				<Plus class="studio-icon" aria-hidden="true" />{m.simple_facts_add()}
+			</button>
 		</div>
 	</div>
 </EditorRowFrame>
 
 <style>
 	.facts {
-		display: grid;
-		gap: var(--space-3);
-		padding: var(--space-4);
-		border: var(--border-width-thin) solid var(--color-border);
-		border-radius: var(--radius-md);
-		background-color: var(--color-surface);
-		font-family: var(--font-family-sans);
-		font-size: var(--font-size-sm);
-		line-height: var(--line-height-normal);
-	}
-
-	.title {
-		font-weight: var(--font-weight-semibold);
+		gap: var(--space-1);
 	}
 
 	.empty {
@@ -120,8 +110,6 @@
 	}
 
 	ul {
-		display: grid;
-		gap: var(--space-3);
 		margin: 0;
 		padding: 0;
 		list-style: none;
@@ -129,30 +117,50 @@
 
 	li {
 		display: grid;
-		grid-template-columns: minmax(0, 1fr) minmax(0, 2fr) auto;
-		align-items: start;
-		gap: var(--space-2) var(--space-3);
-		padding-block-end: var(--space-3);
-		border-block-end: var(--border-width-thin) solid var(--color-border);
+		grid-template-columns: minmax(0, 2fr) minmax(0, 3fr) auto;
+		align-items: center;
+		gap: var(--space-1) var(--space-4);
+		padding-block: var(--space-1);
+		border-block-start: var(--border-width-thin) solid var(--color-border);
 	}
 
 	.fact-actions {
-		display: flex;
-	}
+		--studio-control-height-sm: 1.75rem;
 
-	.add {
 		display: flex;
-		align-items: center;
-		gap: var(--space-2);
 	}
 
 	@media (width < 40rem) {
 		li {
-			grid-template-columns: minmax(0, 1fr);
+			grid-template-columns: minmax(0, 1fr) auto;
+		}
+
+		li > :global(.fact-value) {
+			grid-row: 2;
+			grid-column: 1;
 		}
 
 		.fact-actions {
-			justify-content: end;
+			grid-row: 1 / 3;
+			grid-column: 2;
+		}
+	}
+
+	@media (hover: hover) {
+		.fact-actions {
+			opacity: 0;
+			transition: opacity var(--duration-fast) var(--easing-standard);
+		}
+
+		li:hover .fact-actions,
+		li:focus-within .fact-actions {
+			opacity: 1;
+		}
+	}
+
+	@media (pointer: coarse) {
+		.fact-actions {
+			--studio-control-height-sm: var(--size-control-sm);
 		}
 	}
 </style>

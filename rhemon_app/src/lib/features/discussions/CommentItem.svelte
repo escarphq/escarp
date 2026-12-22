@@ -24,9 +24,10 @@
 
 	interface Props {
 		comment: Comment;
+		onreply?: () => void;
 	}
 
-	let { comment }: Props = $props();
+	let { comment, onreply }: Props = $props();
 
 	const discussion = getDiscussion();
 	const session = getAccountSession();
@@ -34,6 +35,7 @@
 	const headerId = $derived(`comment-header-${comment.id}`);
 
 	let element = $state<HTMLElement>();
+	let replyButton = $state<HTMLButtonElement>();
 	let editing = $state(false);
 	let deleting = $state(false);
 	let removing = $state(false);
@@ -65,6 +67,10 @@
 	function hideRemovedBody() {
 		removedBody = null;
 		removedBodyFailure = null;
+	}
+
+	export function focusReply(): void {
+		replyButton?.focus();
 	}
 
 	async function focusComment() {
@@ -134,13 +140,13 @@
 		{#if comment.author}
 			<span class="author"><ProfileLink username={comment.author.username} /></span>
 		{:else if isLive}
-			<span class="author muted">{m.discussion_author_unknown()}</span>
+			<span class="author former">{m.discussion_author_unknown()}</span>
 		{/if}
 		<a class="time" href="#comment-{comment.id}">
 			<time datetime={comment.createdAt}>{formatRevisionTimestamp(comment.createdAt)}</time>
 		</a>
 		{#if comment.editedAt && isLive}
-			<span class="muted">
+			<span class="edited">
 				<InlineMessage message={(date: string) => m.discussion_edited({ date })}>
 					<time datetime={comment.editedAt}>{formatRevisionTimestamp(comment.editedAt)}</time>
 				</InlineMessage>
@@ -190,6 +196,18 @@
 
 	{#if !editing}
 		<ul class="actions" aria-label={m.discussion_actions()}>
+			{#if onreply}
+				<li>
+					<button
+						bind:this={replyButton}
+						type="button"
+						aria-describedby={headerId}
+						onclick={onreply}
+					>
+						{m.discussion_reply()}
+					</button>
+				</li>
+			{/if}
 			{#if isOwn && isLive && !comment.unsupported}
 				<li>
 					<button type="button" aria-describedby={headerId} onclick={() => (editing = true)}>
@@ -255,38 +273,62 @@
 
 <style>
 	article {
+		position: relative;
 		display: grid;
-		gap: var(--space-2);
+		grid-template-columns: minmax(0, max-content) minmax(0, 1fr);
+		gap: var(--space-1) var(--space-5);
 		min-inline-size: 0;
-		padding-block: var(--space-3);
 		scroll-margin-block-start: calc(var(--size-header) + var(--space-3));
 	}
 
-	article:focus-visible {
-		outline-offset: calc(-1 * var(--border-width-thick));
+	article > :global(*) {
+		grid-column: 1 / -1;
+		min-inline-size: 0;
 	}
 
-	article.target {
-		padding-inline: var(--space-3);
-		border-inline-start: var(--border-width-thick) solid var(--color-accent);
-		background-color: var(--color-surface-muted);
+	article:focus-visible {
+		outline-offset: var(--space-1);
+	}
+
+	article.target::before {
+		content: '';
+		position: absolute;
+		inset-block: 0;
+		inset-inline-start: calc(-1 * var(--space-3));
+		border-inline-start: var(--border-width-thick) solid var(--color-place);
 	}
 
 	header {
 		display: flex;
 		flex-wrap: wrap;
 		align-items: baseline;
-		gap: var(--space-1) var(--space-3);
-		font-size: var(--font-size-sm);
+		column-gap: var(--space-2);
+		color: var(--color-text-muted);
+		font-size: var(--font-size-meta);
+		line-height: var(--space-5);
 	}
 
 	.author {
+		color: var(--color-text);
+		font-size: var(--font-size-sm);
 		font-weight: var(--font-weight-semibold);
 		overflow-wrap: anywhere;
 	}
 
-	.time {
+	.author :global(a) {
+		text-decoration: none;
+	}
+
+	.author :global(a:hover) {
+		text-decoration: underline;
+	}
+
+	.former {
 		color: var(--color-text-muted);
+	}
+
+	.time {
+		color: inherit;
 		text-decoration: none;
 	}
 
@@ -295,54 +337,68 @@
 		text-decoration: underline;
 	}
 
-	.muted {
-		color: var(--color-text-muted);
+	.edited::before {
+		content: '·' / '';
+		margin-inline-end: var(--space-1);
 	}
 
 	.placeholder {
 		color: var(--color-text-muted);
+		font-size: var(--font-size-sm);
 		font-style: italic;
 	}
 
 	.removed-text {
 		display: grid;
-		gap: var(--space-2);
-		padding: var(--space-3);
-		border: var(--border-width-thin) dashed var(--color-control-border);
-		border-radius: var(--radius-md);
+		gap: var(--space-1);
+		padding-inline-start: var(--space-3);
+		border-inline-start: var(--border-width-thin) dashed var(--color-control-border);
 	}
 
 	.removed-text p {
-		font-size: var(--font-size-sm);
+		color: var(--color-text-muted);
+		font-size: var(--font-size-meta);
 	}
 
 	.actions {
 		display: flex;
 		flex-wrap: wrap;
-		gap: 0 var(--space-4);
+		column-gap: var(--space-4);
 		margin: 0;
 		padding: 0;
 		list-style: none;
-		font-size: var(--font-size-sm);
+		font-size: var(--font-size-meta);
 	}
 
 	.actions button,
 	.actions a {
 		display: inline-flex;
 		align-items: center;
-		min-block-size: var(--size-control-sm);
+		min-block-size: var(--space-5);
 		padding: 0;
 		border: 0;
 		background: none;
-		color: var(--color-text-muted);
+		color: var(--color-accent);
 		font: inherit;
-		text-decoration: underline;
-		text-underline-offset: 0.15em;
+		text-decoration: none;
 		cursor: pointer;
 	}
 
 	.actions button:hover,
 	.actions a:hover {
-		color: var(--color-accent);
+		color: var(--color-accent-hover);
+		text-decoration: underline;
+		text-underline-offset: 0.15em;
+	}
+
+	@container thread (width >= 38rem) {
+		article > header {
+			grid-column: 1;
+		}
+
+		article > .actions {
+			grid-row: 1;
+			grid-column: 2;
+		}
 	}
 </style>

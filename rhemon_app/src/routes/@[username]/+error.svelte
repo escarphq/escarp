@@ -2,8 +2,9 @@
 <script lang="ts">
 	import { resolve } from '$app/paths';
 	import { page } from '$app/state';
-	import PageLayout from '#lib/components/layout/PageLayout.svelte';
-	import Button from '#lib/components/ui/Button.svelte';
+	import PageFrame from '#lib/components/encyclopedia/PageFrame.svelte';
+	import PageHeading from '#lib/components/encyclopedia/PageHeading.svelte';
+	import RetryButton from '#lib/components/ui/RetryButton.svelte';
 	import { m } from '#lib/paraglide/messages.js';
 
 	const notFound = $derived(page.status === 404);
@@ -24,29 +25,30 @@
 	<meta name="robots" content="noindex" />
 </svelte:head>
 
-<PageLayout width="reading" title={heading}>
+<PageFrame title={heading}>
 	<div class="problem">
-		<h1>{heading}</h1>
-		<p>{message}</p>
-		{#if !notFound}
-			<div><Button onclick={() => location.reload()}>{m.profile_retry()}</Button></div>
-		{/if}
-		<p><a href={resolve('/')}>{m.profile_go_home()}</a></p>
+		<PageHeading title={heading} lead={message} />
+		<p class="links">
+			{#if !notFound}
+				<RetryButton />
+			{/if}
+			<a href={resolve('/')}>{m.profile_go_home()}</a>
+			<a href={resolve('/search')}>{m.common_search_site()}</a>
+		</p>
 	</div>
-</PageLayout>
+</PageFrame>
 
 <style>
 	.problem {
 		display: grid;
 		gap: var(--space-4);
+		max-inline-size: var(--measure-reading);
 	}
 
-	h1 {
-		font-size: var(--font-size-2xl);
-	}
-
-	p {
-		color: var(--color-text-muted);
-		line-height: var(--line-height-reading);
+	.links {
+		display: flex;
+		flex-wrap: wrap;
+		gap: var(--space-2) var(--space-5);
+		font-size: var(--font-size-sm);
 	}
 </style>

@@ -147,7 +147,7 @@ describe('contributions page', () => {
 			form: null
 		} as never);
 
-		const tabs = query('.profile-tabs');
+		const tabs = query('.tab-bar');
 		expect(tabs.querySelector('a[aria-current="page"]')?.getAttribute('href')).toBe(
 			'/@ada/contributions'
 		);

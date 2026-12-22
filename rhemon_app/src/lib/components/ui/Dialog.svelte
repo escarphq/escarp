@@ -59,6 +59,7 @@
 		border-radius: var(--radius-lg);
 		background-color: var(--color-surface);
 		color: var(--color-text);
+		font-size: var(--dialog-font-size, inherit);
 		box-shadow: var(--shadow-md);
 		overflow-y: auto;
 	}

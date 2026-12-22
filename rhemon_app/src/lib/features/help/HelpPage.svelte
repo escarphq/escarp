@@ -1,11 +1,10 @@
 <!-- SPDX-License-Identifier: AGPL-3.0-only -->
 <script lang="ts">
-	import ArrowLeft from '@lucide/svelte/icons/arrow-left';
 	import ChevronRight from '@lucide/svelte/icons/chevron-right';
 	import type { Snippet } from 'svelte';
 	import { resolve } from '$app/paths';
 	import { page } from '$app/state';
-	import PageLayout from '#lib/components/layout/PageLayout.svelte';
+	import PageFrame from '#lib/components/encyclopedia/PageFrame.svelte';
 	import { localizePathname } from '#lib/i18n/path-locale.ts';
 	import { m } from '#lib/paraglide/messages.js';
 	import { baseLocale, locales, type Locale } from '#lib/paraglide/runtime.js';
@@ -46,54 +45,51 @@
 	{/if}
 </svelte:head>
 
-<PageLayout title={documentTitle}>
-	<div class="help-page">
-		<div class="bar">
-			<nav aria-label={m.help_breadcrumbs()}>
-				<ol>
+{#snippet trail()}
+	<div class="help-bar">
+		<nav aria-label={m.help_breadcrumbs()}>
+			<ol>
+				<li>
+					<a
+						class="help-home"
+						href={helpPath}
+						aria-current={page.url.pathname === helpPath ? 'page' : undefined}
+					>
+						{m.footer_help()}
+					</a>
+				</li>
+				{#if category}
 					<li>
-						<a href={helpPath} aria-current={page.url.pathname === helpPath ? 'page' : undefined}>
-							{m.footer_help()}
-						</a>
+						<ChevronRight class="separator" aria-hidden="true" />
+						<a href={resolveHelpCategoryPath(category)}>{HELP_CATEGORIES[category].title()}</a>
 					</li>
-					{#if category}
-						<li>
-							<ChevronRight class="separator" aria-hidden="true" />
-							<a href={resolveHelpCategoryPath(category)}>{HELP_CATEGORIES[category].title()}</a>
-						</li>
-					{/if}
-				</ol>
-			</nav>
-			<a class="back" href={resolve('/')}>
-				<ArrowLeft class="back-icon" aria-hidden="true" />
-				{m.help_back()}
-			</a>
-		</div>
+				{/if}
+			</ol>
+		</nav>
+		<a class="back" href={resolve('/')}>{m.help_back()}</a>
+	</div>
+{/snippet}
+
+<PageFrame title={documentTitle} tabs={trail}>
+	<div class="help-page">
 		{@render children()}
 	</div>
-</PageLayout>
+</PageFrame>
 
 <style>
-	.help-page {
-		display: grid;
-		grid-template-columns: minmax(0, 1fr);
-		gap: var(--space-6);
-	}
-
-	.bar {
+	.help-bar {
 		display: flex;
 		flex-wrap: wrap;
 		align-items: center;
 		justify-content: space-between;
-		gap: var(--space-1) var(--space-5);
-		padding-block-end: var(--space-3);
-		border-block-end: var(--border-width-thin) solid var(--color-border);
+		column-gap: var(--space-5);
 		font-size: var(--font-size-sm);
 	}
 
 	ol {
 		display: flex;
 		flex-wrap: wrap;
+		align-items: center;
 		padding: 0;
 		list-style: none;
 	}
@@ -101,42 +97,52 @@
 	li {
 		display: flex;
 		align-items: center;
+		min-inline-size: 0;
 	}
 
-	.bar a {
-		display: inline-flex;
+	a {
+		display: flex;
 		align-items: center;
-		gap: var(--space-2);
-		min-block-size: var(--size-control-sm);
+		min-block-size: var(--size-control-lg);
+		border-block-start: var(--size-place-marker) solid transparent;
 		color: var(--color-text-muted);
 		text-decoration: none;
+		overflow-wrap: anywhere;
 	}
 
-	li:first-child a {
-		color: var(--color-text);
-		font-weight: var(--font-weight-semibold);
-	}
-
-	.bar a:hover {
+	a:hover {
 		color: var(--color-text);
 		text-decoration: underline;
 	}
 
-	.bar :global(.separator),
-	.bar :global(.back-icon) {
-		flex: none;
-		inline-size: var(--font-size-md);
-		block-size: var(--font-size-md);
+	.help-home {
+		border-block-start-color: var(--color-place);
+		color: var(--color-text);
+		font-weight: var(--font-weight-semibold);
 	}
 
-	.bar :global(.separator) {
+	.help-bar :global(.separator) {
+		flex: none;
+		inline-size: var(--size-icon);
+		block-size: var(--size-icon);
 		margin-inline: var(--space-2);
 		color: var(--color-text-muted);
 	}
 
+	.help-page {
+		container: help-page / inline-size;
+	}
+
 	@media (width < 48rem) {
-		.help-page {
-			gap: var(--space-5);
+		.back {
+			min-block-size: var(--size-control-sm);
+			border-block-start: 0;
+		}
+	}
+
+	@media (forced-colors: active) {
+		.help-home {
+			border-block-start-color: Highlight;
 		}
 	}
 </style>

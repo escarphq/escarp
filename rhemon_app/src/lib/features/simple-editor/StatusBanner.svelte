@@ -48,6 +48,12 @@
 	.banners {
 		display: grid;
 		gap: var(--space-2);
+		max-inline-size: var(--row-content-width, 100%);
+		font-size: var(--font-size-sm);
+	}
+
+	.banners:not(:empty) {
+		margin-block-end: var(--space-4);
 	}
 
 	.banner {
@@ -55,10 +61,9 @@
 		flex-wrap: wrap;
 		align-items: center;
 		gap: var(--space-2) var(--space-3);
-		padding: var(--space-3) var(--space-4);
-		border: var(--border-width-thin) solid var(--color-warning);
-		border-radius: var(--radius-md);
-		background-color: var(--color-surface);
+		padding-block: var(--space-2);
+		border-block-start: var(--border-width-thick) solid var(--color-warning);
+		border-block-end: var(--border-width-thin) solid var(--color-border);
 	}
 
 	.banner :global(.studio-icon) {
@@ -67,5 +72,6 @@
 
 	p {
 		flex: 1 1 14rem;
+		max-inline-size: var(--measure-reading);
 	}
 </style>

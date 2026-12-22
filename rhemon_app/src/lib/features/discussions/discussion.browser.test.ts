@@ -11,6 +11,7 @@ import {
 	signOutTestAccount
 } from '#lib/testing/page-harness.ts';
 import type { Comment, DiscussionPage, Thread } from './api.ts';
+import DiscussionPageRoute from '../../../routes/articles/[[language=content_language]]/[slug]/discussion/+page.svelte';
 import DiscussionView from './DiscussionView.svelte';
 
 const ADDRESS = { language: 'en', slug: 'granite' };
@@ -36,6 +37,7 @@ vi.mock('$app/env/public', () => ({
 	RHEMON_TERMS_URL: undefined,
 	RHEMON_PRIVACY_URL: undefined,
 	RHEMON_LEGAL_NOTICE_URL: undefined,
+	RHEMON_SOURCE_CODE_URL: undefined,
 	RHEMON_STUDIO_ENABLED: true
 }));
 vi.mock('$app/state', () => import('#lib/testing/page-state.ts'));
@@ -505,6 +507,30 @@ describe('own comments', () => {
 		expect(writes(calls)).toHaveLength(1);
 	});
 
+	it('disappear from the list of topics when they are deleted', async () => {
+		const { props } = openState({
+			[`DELETE /api/v1/comments/${OWN_ID}`]: () => new Response(null, { status: 204 })
+		});
+		const article = { id: ARTICLE_ID, language: 'en', slug: 'granite', title: 'Granite' };
+		await openPage(WIDE, DiscussionPageRoute, {
+			data: { article, reference: 'en:granite', discussion: props.page, isFirstPage: true },
+			params: { slug: 'granite' },
+			form: null
+		} as never);
+		const listTopics = () =>
+			[...query('nav[aria-label="Topics on this page"]').querySelectorAll('a')].map((link) =>
+				link.textContent.trim()
+			);
+		expect(listTopics()).toEqual(['Text a1', 'Text a2']);
+
+		await vi.waitFor(() => findButton('Delete'));
+		findButton('Delete').click();
+		await vi.waitFor(() => findButton('Delete comment'));
+		findButton('Delete comment').click();
+
+		await vi.waitFor(() => expect(listTopics()).toEqual(['Text a1', 'Comment deleted']));
+	});
+
 	it('offers no edit or delete on the comments of others', async () => {
 		await open(WIDE, {}, { threads: [thread(comment(ROOT_ID))] });
 
@@ -696,6 +722,17 @@ describe('unsent text', () => {
 });
 
 describe('keyboard and narrow screens', () => {
+	it('returns the focus to the reply action after cancelling', async () => {
+		await open(WIDE);
+		await vi.waitFor(() => findButton('Reply'));
+		findButton('Reply').click();
+		await waitForEditor();
+
+		findButton('Cancel').click();
+
+		await vi.waitFor(() => expect(document.activeElement).toBe(findButton('Reply')));
+	});
+
 	it('moves through the toolbar with arrow keys and keeps one tab stop', async () => {
 		await open(WIDE);
 		await vi.waitFor(() => findButton('Write a comment'));
@@ -753,11 +790,11 @@ describe('keyboard and narrow screens', () => {
 		signOutTestAccount();
 		await openPage(NARROW, ArticleTabs, { address: ADDRESS, active: 'discussion' as const });
 
-		const labels = Array.from(document.querySelectorAll('.article-tabs a')).map((a) =>
+		const labels = Array.from(document.querySelectorAll('.tab-bar a')).map((a) =>
 			a.textContent.trim()
 		);
 		expect(labels).toEqual(['Article', 'Discussion', 'History', 'Edit']);
-		expect(query('.article-tabs a[aria-current="page"]').textContent.trim()).toBe('Discussion');
+		expect(query('.tab-bar a[aria-current="page"]').textContent.trim()).toBe('Discussion');
 		expect(document.documentElement.scrollWidth).toBeLessThanOrEqual(NARROW);
 	});
 });

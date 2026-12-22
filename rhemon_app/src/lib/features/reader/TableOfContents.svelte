@@ -2,56 +2,70 @@
 <script lang="ts">
 	import { getContentDirection } from '#lib/features/documents/content-language.ts';
 	import { m } from '#lib/paraglide/messages.js';
-
-	interface ContentsEntry {
-		id: string;
-		title: string;
-		language?: string;
-	}
+	import type { ContentsEntry } from './contents.ts';
 
 	interface Props {
 		entries: ContentsEntry[];
+		collapsible?: boolean;
 	}
 
-	let { entries }: Props = $props();
+	const READING_LINE = 0.3;
+
+	let { entries, collapsible = false }: Props = $props();
 
 	let activeId = $state<string>();
 
+	const headingIds = $derived(
+		entries.flatMap(({ id, subentries = [] }) => [id, ...subentries.map((entry) => entry.id)])
+	);
+
 	$effect(() => {
+		if (collapsible) return;
+		const headings = headingIds.flatMap((id) => document.getElementById(id) ?? []);
 		const observer = new IntersectionObserver(
-			(observed) => {
-				for (const entry of observed) {
-					if (entry.isIntersecting) activeId = entry.target.id;
-				}
+			() => {
+				const readingLine = innerHeight * READING_LINE;
+				activeId = headings.findLast(
+					(heading) => heading.getBoundingClientRect().top <= readingLine
+				)?.id;
 			},
-			{ rootMargin: '0px 0px -70% 0px' }
+			{ rootMargin: `0px 0px -${(1 - READING_LINE) * 100}% 0px` }
 		);
-		for (const { id } of entries) {
-			const heading = document.getElementById(id);
-			if (heading) observer.observe(heading);
-		}
+		for (const heading of headings) observer.observe(heading);
 		return () => observer.disconnect();
 	});
 </script>
 
-<nav class="table-of-contents" aria-labelledby="contents-label">
-	<p id="contents-label" class="label">{m.reader_contents()}</p>
+{#snippet list(items: ContentsEntry[])}
 	<ol>
-		{#each entries as entry (entry.id)}
+		{#each items as { id, title, language, subentries } (id)}
 			<li>
 				<a
-					href="#{entry.id}"
-					lang={entry.language}
-					dir={getContentDirection(entry.language)}
-					class={{ active: entry.id === activeId }}
-					aria-current={entry.id === activeId ? 'location' : undefined}
+					href="#{id}"
+					lang={language}
+					dir={getContentDirection(language)}
+					class={{ active: id === activeId }}
+					aria-current={id === activeId ? 'location' : undefined}
 				>
-					{entry.title}
+					{title}
 				</a>
+				{#if subentries}{@render list(subentries)}{/if}
 			</li>
 		{/each}
 	</ol>
-</nav>
+{/snippet}
+
+{#if collapsible}
+	<details class="collapsible-contents">
+		<summary>{m.reader_contents()}</summary>
+		<nav aria-label={m.reader_contents()}>{@render list(entries)}</nav>
+	</details>
+{:else}
+	<nav class="table-of-contents" aria-labelledby="contents-label">
+		<p id="contents-label" class="label">{m.reader_contents()}</p>
+		{@render list(entries)}
+	</nav>
+{/if}
 
 <style>
 	.table-of-contents {

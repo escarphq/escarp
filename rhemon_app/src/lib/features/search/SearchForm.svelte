@@ -101,10 +101,11 @@
 	input::placeholder {
 		color: var(--color-text-muted);
 		opacity: 1;
+		text-overflow: ellipsis;
 	}
 
 	input:hover {
-		border-color: var(--color-text-muted);
+		border-color: var(--search-field-hover-border, var(--color-text-muted));
 	}
 
 	input:focus-visible {
@@ -118,7 +119,7 @@
 
 	.compact input {
 		block-size: var(--size-control);
-		background-color: var(--color-surface-muted);
+		background-color: var(--search-field-background, var(--color-surface-muted));
 		font-size: var(--font-size-sm);
 	}
 
@@ -163,23 +164,24 @@
 
 	.prominent button {
 		align-self: stretch;
-		margin: calc(-1 * var(--border-width-thin));
+		margin: var(--search-button-margin, calc(-1 * var(--border-width-thin)));
 		padding-inline: var(--space-5);
 		border: none;
+		border-inline-start: var(--search-button-divider, none);
 		border-radius: 0 var(--radius-md) var(--radius-md) 0;
-		background-color: var(--color-action);
-		color: var(--color-on-action);
+		background-color: var(--search-button-background, var(--color-action));
+		color: var(--search-button-color, var(--color-on-action));
 		font-weight: var(--font-weight-medium);
 		cursor: pointer;
 		transition: background-color var(--duration-fast) var(--easing-standard);
 	}
 
 	.prominent button:hover {
-		background-color: var(--color-action-hover);
+		background-color: var(--search-button-hover-background, var(--color-action-hover));
 	}
 
 	.prominent button:focus-visible {
-		outline-color: var(--color-on-action);
+		outline-color: var(--search-button-color, var(--color-on-action));
 		outline-offset: calc(-1 * var(--space-1));
 	}
 

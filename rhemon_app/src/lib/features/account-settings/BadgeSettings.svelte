@@ -180,9 +180,6 @@
 	.empty {
 		display: grid;
 		gap: var(--space-1);
-		padding: var(--space-5);
-		border: var(--border-width-thin) dashed var(--color-border);
-		border-radius: var(--radius-md);
 	}
 
 	.empty-title {
@@ -192,14 +189,11 @@
 	.preview {
 		display: grid;
 		gap: var(--space-2);
-		padding: var(--space-3) var(--space-4);
-		border-radius: var(--radius-md);
-		background-color: var(--color-surface-muted);
 	}
 
 	.preview-label {
 		color: var(--color-text-muted);
-		font-size: var(--font-size-sm);
+		font-size: var(--font-size-meta);
 	}
 
 	.preview-name {
@@ -213,13 +207,12 @@
 		display: grid;
 		margin: 0;
 		padding: 0;
-		border-block-start: var(--border-width-thin) solid var(--color-border);
 		list-style: none;
 	}
 
 	.badges li {
 		padding-block: var(--space-3);
-		border-block-end: var(--border-width-thin) solid var(--color-border);
+		border-block-start: var(--border-width-thin) solid var(--color-border);
 	}
 
 	.toggle {

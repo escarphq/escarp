@@ -15,6 +15,7 @@
 	import ProfileLink from '#lib/features/profiles/ProfileLink.svelte';
 	import InlineMessage from '#lib/i18n/InlineMessage.svelte';
 	import { m } from '#lib/paraglide/messages.js';
+	import { getLocale } from '#lib/paraglide/runtime.js';
 	import type { Change } from './api.ts';
 	import { toAddressChangeText, toArticleVersion } from './details.ts';
 	import { describeChangeKind } from './kinds.ts';
@@ -22,9 +23,10 @@
 	interface Props {
 		change: Change;
 		showsActor?: boolean;
+		repeatsArticle?: boolean;
 	}
 
-	let { change, showsActor = true }: Props = $props();
+	let { change, showsActor = true, repeatsArticle = false }: Props = $props();
 
 	const { article, revision, details } = $derived(change);
 	const direction = $derived(getContentDirection(article.language));
@@ -40,46 +42,46 @@
 	<time class="time" datetime={change.createdAt} title={formatRevisionTimestamp(change.createdAt)}>
 		{formatRevisionTime(change.createdAt)}
 	</time>
-	<div class="body">
-		<p class="line">
-			<a
-				class="title"
-				href={resolveArticlePath(article)}
-				lang={titleMissing ? undefined : article.language}
-				dir={titleMissing ? undefined : direction}
-			>
-				{title}
-			</a>
-			{#if article.language}
-				<span class="language">{formatLanguageName(article.language)}</span>
-			{/if}
-			<span class="kind">{describeChangeKind(change.kind)}</span>
-			{#if showsActor}
-				<span class="actor">
-					{#if change.actor}
-						<InlineMessage message={(name: string) => m.revision_author({ author: name })}>
-							<ProfileLink username={change.actor.username} />
-						</InlineMessage>
-					{:else}
-						{m.changes_by_unknown()}
-					{/if}
-				</span>
-			{/if}
-		</p>
+	<p class="article">
+		<a
+			class={['title', { repeated: repeatsArticle }]}
+			href={resolveArticlePath(article)}
+			lang={titleMissing ? undefined : article.language}
+			dir={titleMissing ? undefined : direction}
+		>
+			{title}
+		</a>
+		{#if article.language && article.language !== getLocale()}
+			<span class="language">{formatLanguageName(article.language)}</span>
+		{/if}
+	</p>
+	<p class="act">
+		<span class="kind">{describeChangeKind(change.kind)}</span>
+		{#if showsActor}
+			<span class="actor">
+				{#if change.actor}
+					<ProfileLink username={change.actor.username} />
+				{:else}
+					{m.changes_unknown_account()}
+				{/if}
+			</span>
+		{/if}
+	</p>
+	<div class="notes">
 		{#if revision?.summaryRedacted}
-			<p class="detail muted">{m.revision_summary_removed()}</p>
+			<p class="note removed">{m.revision_summary_removed()}</p>
 		{:else if revision?.summary}
-			<p class="detail" lang={article.language} dir={direction}>{revision.summary}</p>
+			<p class="note" lang={article.language} dir={direction}>{revision.summary}</p>
 		{/if}
 		{#if revision?.restoredFromRevisionId}
-			<p class="detail">
+			<p class="note">
 				<a href={resolveRevisionPath(article, revision.restoredFromRevisionId)}>
 					{m.changes_restored_from()}
 				</a>
 			</p>
 		{/if}
 		{#if revision?.revertedRevisionId}
-			<p class="detail">
+			<p class="note">
 				<a href={resolveRevisionPath(article, revision.revertedRevisionId)}>
 					{m.changes_reverted()}
 				</a>
@@ -87,7 +89,7 @@
 		{/if}
 		{#if revision?.translationSource}
 			{@const source = revision.translationSource}
-			<p class="detail">
+			<p class="note">
 				<a href={resolveRevisionPath({ slug: source.articleId }, source.revisionId)}>
 					{m.changes_translated_from()}
 				</a>
@@ -98,7 +100,7 @@
 		{:else if details?.type === 'text_kind' && details.previousTextKind && details.textKind}
 			{@const previousKind = details.previousTextKind}
 			{@const currentKind = details.textKind}
-			<p class="detail">
+			<p class="note">
 				<InlineMessage
 					message={(previous: string, kind: string) => m.text_kind_changed({ previous, kind })}
 				>
@@ -108,7 +110,7 @@
 			</p>
 		{:else if details?.type === 'translation'}
 			{@const linked = details.linkedArticle}
-			<p class="detail">
+			<p class="note">
 				{#if linked && change.kind === 'translation_unlinked'}
 					<InlineMessage message={(other: string) => m.changes_unlinked_from({ article: other })}>
 						<ArticleVersionLink version={toArticleVersion(linked)} />
@@ -122,98 +124,180 @@
 				{/if}
 			</p>
 		{/if}
-		{#if revision}
-			<p class="links">
-				<a href={resolveRevisionPath(article, revision.id)}>
-					{m.changes_revision()}
+	</div>
+	{#if revision}
+		<p class="links">
+			<a href={resolveRevisionPath(article, revision.id)}>
+				{m.changes_revision()}
+				{@render context()}
+			</a>
+			{#if revision.parentId}
+				<!-- eslint-disable-next-line svelte/no-navigation-without-resolve -->
+				<a href={resolveComparisonPath(article, { to: revision.id })}>
+					{m.changes_compare()}
 					{@render context()}
 				</a>
-				{#if revision.parentId}
-					<!-- eslint-disable-next-line svelte/no-navigation-without-resolve -->
-					<a href={resolveComparisonPath(article, { to: revision.id })}>
-						{m.changes_compare()}
-						{@render context()}
-					</a>
-				{/if}
-			</p>
-		{/if}
-	</div>
+			{/if}
+		</p>
+	{/if}
 </div>
 
 <style>
 	.entry {
 		display: grid;
-		grid-template-columns: var(--size-change-time) minmax(0, 1fr);
-		gap: var(--space-3);
-	}
-
-	.time {
-		color: var(--color-text-muted);
+		grid-template-columns: subgrid;
+		grid-column: 1 / -1;
+		align-items: baseline;
 		font-size: var(--font-size-sm);
-		font-variant-numeric: tabular-nums;
-		line-height: var(--line-height-normal);
+		line-height: var(--space-5);
+		overflow-wrap: anywhere;
 	}
 
-	.body {
-		display: grid;
-		gap: var(--space-1);
+	.entry > * {
 		min-inline-size: 0;
 	}
 
-	.line {
-		display: flex;
-		flex-wrap: wrap;
-		align-items: baseline;
-		gap: var(--space-1) var(--space-3);
-		overflow-wrap: anywhere;
+	.time {
+		grid-column: time;
+		color: var(--color-text-muted);
 	}
 
-	.title {
-		color: var(--color-text);
-		font-weight: var(--font-weight-medium);
+	.article {
+		grid-column: article / -1;
+	}
+
+	.entry :global(a) {
 		text-decoration: none;
 	}
 
-	.title:hover {
-		color: var(--color-accent);
+	.entry :global(a:hover) {
 		text-decoration: underline;
 	}
 
-	.language,
+	.title {
+		font-weight: var(--font-weight-medium);
+	}
+
+	.title:not(:last-child) {
+		margin-inline-end: var(--space-2);
+	}
+
+	.repeated {
+		color: var(--color-text-muted);
+		font-weight: var(--font-weight-regular);
+	}
+
+	.language {
+		color: var(--color-text-muted);
+		font-size: var(--font-size-meta);
+	}
+
+	.act {
+		grid-column: article;
+	}
+
 	.actor {
 		color: var(--color-text-muted);
-		font-size: var(--font-size-sm);
 	}
 
-	.kind {
-		padding-inline: var(--space-2);
-		border: var(--border-width-thin) solid var(--color-border);
-		border-radius: var(--radius-sm);
-		font-size: var(--font-size-xs);
-		font-weight: var(--font-weight-medium);
-		line-height: var(--line-height-normal);
+	.act:not(:has(~ .links)) {
+		grid-column: article / -1;
 	}
 
-	.detail,
+	.kind:not(:last-child)::after {
+		content: '·' / '';
+		margin-inline-start: var(--space-1);
+		color: var(--color-text-muted);
+	}
+
 	.links {
-		font-size: var(--font-size-sm);
-		line-height: var(--line-height-normal);
-		overflow-wrap: anywhere;
+		display: flex;
+		grid-row: 2;
+		grid-column: links;
+		gap: var(--space-3);
+		font-size: var(--font-size-meta);
 	}
 
-	.muted {
+	.notes {
+		display: flex;
+		flex-wrap: wrap;
+		grid-column: article / -1;
+		column-gap: var(--space-3);
+		line-height: var(--line-height-normal);
+	}
+
+	.notes:empty {
+		display: none;
+	}
+
+	.note {
+		min-inline-size: 0;
+		text-wrap: wrap;
+	}
+
+	.removed {
 		color: var(--color-text-muted);
 		font-style: italic;
 	}
 
-	.links {
-		display: flex;
-		flex-wrap: wrap;
-		gap: var(--space-1) var(--space-4);
-		font-weight: var(--font-weight-medium);
-	}
-
 	strong {
 		font-weight: var(--font-weight-semibold);
+	}
+
+	@container change-log (width < 21rem) {
+		.act {
+			grid-column: article / -1;
+		}
+
+		.links {
+			grid-row: auto;
+			grid-column: article / -1;
+		}
+	}
+
+	@container change-log (34rem <= width < 56rem) {
+		.article {
+			grid-column: article;
+		}
+
+		.act,
+		.act:not(:has(~ .links)) {
+			grid-column: act;
+		}
+
+		.links {
+			grid-row: 1;
+		}
+	}
+
+	@container change-log (width >= 56rem) {
+		.article {
+			grid-column: article;
+		}
+
+		.act {
+			display: contents;
+		}
+
+		.kind {
+			grid-column: kind;
+		}
+
+		.actor {
+			grid-column: actor;
+		}
+
+		.kind:not(:last-child)::after {
+			content: none;
+		}
+
+		.notes {
+			grid-column: notes;
+		}
+
+		.links {
+			grid-row: auto;
+			grid-column: links;
+		}
 	}
 </style>

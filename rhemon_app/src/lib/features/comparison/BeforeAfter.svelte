@@ -31,17 +31,16 @@
 	div {
 		display: grid;
 		grid-template-columns: minmax(0, 1fr);
-		gap: var(--space-2);
+		gap: var(--space-1);
 	}
 
 	dl {
-		gap: var(--space-4);
+		gap: var(--space-3) var(--space-6);
 	}
 
 	dt {
 		color: var(--color-text-muted);
-		font-size: var(--font-size-xs);
-		font-weight: var(--font-weight-semibold);
+		font-size: var(--font-size-meta);
 	}
 
 	dd {

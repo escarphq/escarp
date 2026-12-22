@@ -22,6 +22,7 @@
 		onopen?: () => void;
 		routes?: EditorRoutes;
 		emptyText?: string;
+		headingLevel?: 2 | 3;
 	}
 
 	const KIND_LABELS: Readonly<Record<DraftLocation['kind'], string>> = {
@@ -31,7 +32,12 @@
 		profile: m.studio_document_kind_profile()
 	};
 
-	let { onopen, routes = STUDIO_ROUTES, emptyText = m.studio_drafts_none() }: Props = $props();
+	let {
+		onopen,
+		routes = STUDIO_ROUTES,
+		emptyText = m.studio_drafts_none(),
+		headingLevel = 3
+	}: Props = $props();
 
 	let listing = $state.raw<DraftListing | undefined>();
 
@@ -49,7 +55,9 @@
 </script>
 
 <section class="drafts" aria-label={m.studio_drafts_title()} aria-busy={!listing}>
-	<h3>{m.studio_drafts_title()}</h3>
+	<svelte:element this={`h${headingLevel}`} class="heading">
+		{m.studio_drafts_title()}
+	</svelte:element>
 	{#if !listing}
 		<p class="note">{m.studio_drafts_loading()}</p>
 	{:else if listing.kind === 'signed-out'}
@@ -94,7 +102,7 @@
 		min-block-size: 0;
 	}
 
-	h3 {
+	.heading {
 		font-size: var(--studio-font-size);
 	}
 

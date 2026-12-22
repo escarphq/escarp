@@ -41,6 +41,7 @@ vi.mock('$app/env/public', () => ({
 	RHEMON_TERMS_URL: undefined,
 	RHEMON_PRIVACY_URL: undefined,
 	RHEMON_LEGAL_NOTICE_URL: undefined,
+	RHEMON_SOURCE_CODE_URL: undefined,
 	RHEMON_STUDIO_ENABLED: true
 }));
 vi.mock('$app/state', () => import('#lib/testing/page-state.ts'));
@@ -369,7 +370,7 @@ describe('multiple removals', () => {
 		expect(references[1]).toContain('A visible book');
 		expect(references[2]).toBe(SOURCE_PLACEHOLDER);
 		const citations = Array.from(
-			document.querySelectorAll('.article-document .canvas a[href^="#"]')
+			document.querySelectorAll('.article-document .canvas .citation a')
 		).map(readText);
 		expect(citations).toEqual(['[1]', '[2]', '[3]']);
 	});

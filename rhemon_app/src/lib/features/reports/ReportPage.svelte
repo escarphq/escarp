@@ -1,6 +1,7 @@
 <!-- SPDX-License-Identifier: AGPL-3.0-only -->
 <script lang="ts">
-	import PageLayout from '#lib/components/layout/PageLayout.svelte';
+	import PageFrame from '#lib/components/encyclopedia/PageFrame.svelte';
+	import PageHeading from '#lib/components/encyclopedia/PageHeading.svelte';
 	import Notice from '#lib/components/ui/Notice.svelte';
 	import InlineMessage from '#lib/i18n/InlineMessage.svelte';
 	import { m } from '#lib/paraglide/messages.js';
@@ -53,9 +54,9 @@
 	</ul>
 {/snippet}
 
-<PageLayout title={m.report_title()} width="reading">
+<PageFrame title={m.report_title()}>
 	<article class="report">
-		<h1>{m.report_title()}</h1>
+		<PageHeading title={m.report_title()} />
 		<p class="intro">{m.report_intro()}</p>
 
 		<section aria-labelledby="report-operator">
@@ -116,47 +117,63 @@
 			<p>{m.report_objection_text()}</p>
 		</section>
 	</article>
-</PageLayout>
+</PageFrame>
 
 <style>
 	.report {
 		display: grid;
 		grid-template-columns: minmax(0, 1fr);
 		gap: var(--space-6);
+		max-inline-size: var(--measure-reading);
 		overflow-wrap: anywhere;
 	}
 
-	h1 {
-		font-size: var(--font-size-3xl);
+	.intro {
+		margin-block-start: calc(-1 * var(--space-4));
+		font-family: var(--font-family-reading);
+		font-size: var(--font-size-reading);
+		line-height: var(--line-height-reading);
 	}
 
 	h2 {
-		font-size: var(--font-size-xl);
+		font-size: var(--font-size-section);
+		line-height: var(--line-height-snug);
 	}
 
 	h3 {
-		margin-block: var(--space-5) var(--space-2);
+		margin-block: var(--space-4) 0;
+		padding-block-start: var(--space-2);
+		border-block-start: var(--border-width-thin) solid var(--color-border);
 		font-size: var(--font-size-md);
-	}
-
-	.intro {
-		font-size: var(--font-size-lg);
 	}
 
 	section {
 		display: grid;
-		gap: var(--space-3);
+		gap: var(--space-2);
 		align-content: start;
+		padding-block-start: var(--space-2);
+		border-block-start: var(--border-width-thin) solid var(--color-border);
+	}
+
+	section:first-of-type {
+		border-block-start-color: var(--color-rule);
+	}
+
+	section > :is(p, ul) {
+		font-family: var(--font-family-reading);
+		font-size: var(--font-size-reading);
+		line-height: var(--line-height-reading);
 	}
 
 	ul {
 		display: grid;
-		gap: var(--space-2);
+		gap: var(--space-1);
 		margin: 0;
 		padding-inline-start: var(--space-5);
 	}
 
 	.contact-links {
+		gap: 0;
 		padding-inline-start: 0;
 		list-style: none;
 	}
@@ -167,9 +184,13 @@
 		min-block-size: var(--size-control-sm);
 	}
 
-	@media (width < 48rem) {
-		h1 {
-			font-size: var(--font-size-2xl);
+	section :global(form) {
+		margin-block-start: var(--space-2);
+	}
+
+	@media (width >= 67rem) {
+		.report {
+			margin-inline-start: calc(var(--size-margin-column) + var(--gap-margin-column));
 		}
 	}
 </style>

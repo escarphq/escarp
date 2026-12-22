@@ -6,6 +6,7 @@
 	import Redo2 from '@lucide/svelte/icons/redo-2';
 	import Undo2 from '@lucide/svelte/icons/undo-2';
 	import { goto } from '$app/navigation';
+	import EditorHeader from '#lib/components/shell/EditorHeader.svelte';
 	import { resolveArticlePath, resolveTranslationPath } from '#lib/features/articles/address.ts';
 	import ReaderViewToggle from '#lib/features/reader/ReaderViewToggle.svelte';
 	import { EDIT_ROUTES, STUDIO_ROUTES } from '#lib/features/studio/editor-routes.ts';
@@ -16,8 +17,8 @@
 	import { m } from '#lib/paraglide/messages.js';
 	import type { ActionMenuEntry } from './action-menu.ts';
 	import ActionMenu from './ActionMenu.svelte';
+	import EditorTitle from './EditorTitle.svelte';
 	import FormatToolbar from './FormatToolbar.svelte';
-	import SaveStatus from './SaveStatus.svelte';
 	import { getSimpleEditor } from './simple-editor.svelte.ts';
 	import { describeShortcut } from './toolbar.ts';
 
@@ -81,145 +82,188 @@
 	}
 </script>
 
-<div class="bar" data-editor-bar>
-	{#if simple.previewing}
-		<div class="reader-view"><ReaderViewToggle bind:pressed={readerView} /></div>
-	{:else}
-		<div class="format"><FormatToolbar bind:this={toolbar} /></div>
-		<div class="history">
-			<IconButton
-				icon={Undo2}
-				label={m.studio_menu_undo()}
-				shortcut={describeShortcut(apple, 'Z')}
-				disabled={!simple.undoable}
-				reason={m.studio_menubar_nothing_to_undo()}
-				onmousedown={(event: MouseEvent) => event.preventDefault()}
-				onclick={() => simple.undo()}
-			/>
-			<IconButton
-				icon={Redo2}
-				label={m.studio_menu_redo()}
-				shortcut={describeShortcut(apple, 'Z', true)}
-				disabled={!simple.redoable}
-				reason={m.studio_menubar_nothing_to_redo()}
-				onmousedown={(event: MouseEvent) => event.preventDefault()}
-				onclick={() => simple.redo()}
+{#snippet document()}
+	<div class="document">
+		<EditorTitle />
+		<div class="actions" role="group" aria-label={m.simple_bar_document()} data-editor-bar>
+			<span class="quiet">
+				<ActionButton onclick={() => simple.togglePreview()}>
+					<span class="with-icon">
+						{#if simple.previewing}
+							<Pencil class="studio-icon" aria-hidden="true" />
+							<span class="caption">{m.simple_bar_edit()}</span>
+						{:else}
+							<Eye class="studio-icon" aria-hidden="true" />
+							<span class="caption">{m.studio_menubar_preview()}</span>
+						{/if}
+					</span>
+				</ActionButton>
+			</span>
+			<span
+				class="publish"
+				{@attach tooltip(
+					publishReason ? { label: m.studio_command_publish(), detail: publishReason } : undefined
+				)}
+			>
+				<ActionButton
+					primary
+					aria-disabled={!publishable || undefined}
+					aria-haspopup="dialog"
+					title={publishReason}
+					onclick={() => {
+						if (publishable) commands.run('publish');
+					}}
+				>
+					{m.studio_command_publish()}
+				</ActionButton>
+			</span>
+			<ActionMenu
+				icon={EllipsisVertical}
+				label={m.simple_bar_more()}
+				align="end"
+				entries={listDocumentActions}
 			/>
 		</div>
-	{/if}
-	<div class="document" role="group" aria-label={m.simple_bar_document()}>
-		<SaveStatus />
-		<ActionButton onclick={() => simple.togglePreview()}>
-			<span class="with-icon">
-				{#if simple.previewing}
-					<Pencil class="studio-icon" aria-hidden="true" />
-					<span class="caption">{m.simple_bar_edit()}</span>
-				{:else}
-					<Eye class="studio-icon" aria-hidden="true" />
-					<span class="caption">{m.studio_menubar_preview()}</span>
-				{/if}
-			</span>
-		</ActionButton>
-		<span
-			{@attach tooltip(
-				publishReason ? { label: m.studio_command_publish(), detail: publishReason } : undefined
-			)}
-		>
-			<ActionButton
-				primary
-				aria-disabled={!publishable || undefined}
-				aria-haspopup="dialog"
-				title={publishReason}
-				onclick={() => {
-					if (publishable) commands.run('publish');
-				}}
-			>
-				{m.studio_command_publish()}
-			</ActionButton>
-		</span>
-		<ActionMenu
-			icon={EllipsisVertical}
-			label={m.simple_bar_more()}
-			align="end"
-			entries={listDocumentActions}
-		/>
 	</div>
-</div>
+{/snippet}
+
+{#snippet tools()}
+	<div class={['tools', { previewing: simple.previewing }]}>
+		<div class="tool-row" data-editor-bar>
+			{#if simple.previewing}
+				<p class="preview-note">
+					<strong>{m.simple_preview_label()}</strong>
+					<span>{m.simple_preview_note()}</span>
+				</p>
+				<ReaderViewToggle bind:pressed={readerView} />
+			{:else}
+				<div class="history">
+					<IconButton
+						icon={Undo2}
+						label={m.studio_menu_undo()}
+						shortcut={describeShortcut(apple, 'Z')}
+						disabled={!simple.undoable}
+						reason={m.studio_menubar_nothing_to_undo()}
+						onmousedown={(event: MouseEvent) => event.preventDefault()}
+						onclick={() => simple.undo()}
+					/>
+					<IconButton
+						icon={Redo2}
+						label={m.studio_menu_redo()}
+						shortcut={describeShortcut(apple, 'Z', true)}
+						disabled={!simple.redoable}
+						reason={m.studio_menubar_nothing_to_redo()}
+						onmousedown={(event: MouseEvent) => event.preventDefault()}
+						onclick={() => simple.redo()}
+					/>
+				</div>
+				<div class="format"><FormatToolbar bind:this={toolbar} /></div>
+			{/if}
+		</div>
+	</div>
+{/snippet}
+
+<EditorHeader {document} {tools} />
 
 <style>
-	.bar {
-		position: sticky;
-		inset-block-start: 0;
-		z-index: var(--studio-layer-chrome);
-		display: flex;
-		flex-wrap: wrap;
-		align-items: center;
-		justify-content: space-between;
-		gap: var(--space-1) var(--space-2);
-		padding-block: var(--space-2);
-		border-block-end: var(--border-width-thin) solid var(--color-border);
-		background-color: var(--color-background);
-	}
-
+	.document,
+	.actions,
 	.history,
-	.document {
-		display: flex;
-		align-items: center;
-		gap: var(--space-2);
-	}
-
-	.history {
-		gap: var(--space-1);
-		margin-inline-start: auto;
-	}
-
-	.document :global([aria-disabled='true']) {
-		opacity: 0.55;
-		cursor: not-allowed;
-	}
-
 	.with-icon {
 		display: flex;
 		align-items: center;
 		gap: var(--space-2);
 	}
 
-	@media (width < 40rem) {
-		.bar {
-			--studio-control-height: var(--size-control-sm);
-			--studio-gap-5: var(--space-2);
+	.document {
+		justify-content: space-between;
+		gap: var(--space-4);
+		min-block-size: calc(var(--size-control) + var(--space-2));
+	}
 
-			column-gap: 0;
-			padding-block: var(--space-1);
-		}
+	.actions {
+		flex: none;
+	}
 
+	.quiet {
+		--studio-raised: transparent;
+		--studio-border-strong: transparent;
+		--studio-gap-5: var(--space-3);
+	}
+
+	.publish :global([aria-disabled='true']) {
+		border-color: var(--color-control-border);
+		background-color: transparent;
+		color: var(--color-text-muted);
+		cursor: not-allowed;
+	}
+
+	.tools {
+		border-block-start: var(--border-width-thin) solid var(--color-border);
+	}
+
+	.tools.previewing {
+		background-color: var(--color-surface-muted);
+	}
+
+	.tool-row {
+		--studio-control-height: var(--size-control-sm);
+		--studio-icon-size: var(--size-icon);
+
+		display: flex;
+		align-items: center;
+		gap: var(--space-2);
+		max-inline-size: var(--width-content);
+		min-block-size: 2.5rem;
+		margin-inline: auto;
+		padding-inline: var(--space-4);
+	}
+
+	.previewing .tool-row {
+		flex-wrap: wrap;
+		justify-content: space-between;
+		gap: 0 var(--space-4);
+	}
+
+	.history {
+		gap: var(--space-1);
+		margin-inline-start: calc((var(--studio-icon-size) - var(--studio-control-height)) / 2);
+	}
+
+	.preview-note {
+		display: flex;
+		flex-wrap: wrap;
+		gap: 0 var(--space-3);
+		padding-block: var(--space-1);
+		font-size: var(--font-size-sm);
+	}
+
+	.preview-note span {
+		color: var(--color-text-muted);
+	}
+
+	@media (width < 48rem) {
 		.document {
-			order: -1;
-			flex: 1 1 100%;
+			flex-wrap: wrap;
+			gap: 0 var(--space-2);
+		}
+
+		.document > :global(:first-child) {
+			flex: 1 1 3.5rem;
+		}
+
+		.actions {
+			flex: 0 1 auto;
+			flex-wrap: wrap;
 			gap: var(--space-1);
-			min-inline-size: 0;
 		}
 
-		.document :global(.save-status) {
-			flex: 1;
-			padding-inline: 0;
-			font-size: var(--font-size-xs);
+		.quiet {
+			--studio-gap-5: calc((var(--size-control) - var(--studio-icon-size)) / 2);
 		}
 
-		.format,
-		.history {
-			--tool-count: 10;
-			--studio-control-height: min(
-				var(--size-control-sm),
-				(100vw - 2 * var(--space-4)) / var(--tool-count)
-			);
-
-			display: flex;
-			gap: 0;
-		}
-
-		.format {
-			flex: 1;
+		.publish {
+			--studio-gap-5: var(--space-2);
 		}
 
 		.with-icon .caption {
@@ -229,6 +273,41 @@
 			overflow: hidden;
 			clip-path: inset(50%);
 			white-space: nowrap;
+		}
+	}
+
+	@media (width >= 48rem) {
+		.tool-row {
+			padding-inline: var(--space-5);
+		}
+	}
+
+	@media (width >= 67rem) {
+		.tool-row {
+			padding-inline-start: calc(
+				var(--space-5) + var(--size-margin-column) + var(--gap-margin-column)
+			);
+		}
+	}
+
+	@media (width < 40rem) {
+		.tool-row:not(.previewing *) {
+			--tool-count: 10;
+			--studio-control-height: min(
+				var(--size-control-sm),
+				(100vw - 2 * var(--space-4)) / var(--tool-count)
+			);
+
+			gap: 0;
+		}
+
+		.history {
+			gap: 0;
+			margin-inline-start: 0;
+		}
+
+		.format {
+			flex: 1;
 		}
 	}
 </style>

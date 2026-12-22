@@ -68,13 +68,13 @@
 		display: grid;
 		margin: 0;
 		padding: 0;
-		border-block-start: var(--border-width-thin) solid var(--color-border);
+		border-block-start: var(--border-width-thin) solid var(--list-rule, var(--color-border));
 		list-style: none;
 	}
 
 	li {
 		min-inline-size: 0;
-		padding-block: var(--space-4);
+		padding-block: var(--list-entry-padding, var(--space-4));
 	}
 
 	li + li {

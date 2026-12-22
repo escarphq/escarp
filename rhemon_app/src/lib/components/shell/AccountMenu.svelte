@@ -147,6 +147,7 @@
 		gap: var(--space-2);
 		max-inline-size: var(--size-account-name);
 		block-size: var(--size-control);
+		margin-inline-end: var(--chrome-end-overhang, 0);
 		padding-inline: var(--space-1) var(--space-2);
 		border: var(--border-width-thin) solid transparent;
 		border-radius: var(--radius-full);
@@ -162,8 +163,12 @@
 
 	.trigger:hover,
 	.trigger[aria-expanded='true'] {
-		border-color: var(--color-border);
-		background-color: var(--color-surface-muted);
+		border-color: var(--chrome-hover-border, var(--color-border));
+		background-color: var(--chrome-hover-background, var(--color-surface-muted));
+	}
+
+	.trigger:hover .username {
+		text-decoration: var(--chrome-hover-decoration, none);
 	}
 
 	.avatar-frame {

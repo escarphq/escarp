@@ -244,9 +244,16 @@
 	}
 
 	.actions {
+		position: sticky;
+		inset-block-end: 0;
 		display: flex;
 		flex-wrap: wrap;
 		justify-content: flex-end;
 		gap: var(--space-2);
+		margin-inline: calc(-1 * var(--space-5));
+		margin-block-end: calc(-1 * var(--space-5));
+		padding: var(--space-3) var(--space-5);
+		border-block-start: var(--border-width-thin) solid var(--color-border);
+		background-color: var(--color-surface);
 	}
 </style>

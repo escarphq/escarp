@@ -74,7 +74,7 @@ export interface EditTarget {
 export type Caret = 'start' | 'end';
 
 export type EditorDialog =
-	| { kind: 'citation' }
+	| { kind: 'citation'; sourceId?: SourceId }
 	| { kind: 'source'; sourceId: SourceId | undefined }
 	| { kind: 'remove-source'; sourceId: SourceId }
 	| { kind: 'insert-image'; point: InsertionPoint }

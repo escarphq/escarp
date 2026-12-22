@@ -39,7 +39,7 @@
 <style>
 	.licence {
 		color: var(--color-text-muted);
-		font-size: var(--font-size-sm);
+		font-size: var(--font-size-meta);
 		overflow-wrap: anywhere;
 	}
 </style>

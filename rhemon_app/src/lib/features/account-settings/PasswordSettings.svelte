@@ -157,6 +157,7 @@
 	form {
 		display: grid;
 		gap: var(--space-5);
+		max-inline-size: var(--size-auth-column);
 	}
 
 	.actions {

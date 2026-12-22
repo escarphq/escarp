@@ -1,79 +1,159 @@
 <!-- SPDX-License-Identifier: AGPL-3.0-only -->
 <script lang="ts">
-	import PageLayout from '#lib/components/layout/PageLayout.svelte';
-	import Wordmark from '#lib/components/ui/Wordmark.svelte';
+	import { resolve } from '$app/paths';
+	import PageFrame from '#lib/components/encyclopedia/PageFrame.svelte';
+	import {
+		arrangePreviews,
+		groupFurtherArticles,
+		PREVIEW_GRID_COLUMNS
+	} from '#lib/features/home/arrangement.ts';
 	import ContributeInvitation from '#lib/features/home/ContributeInvitation.svelte';
-	import RecentlyUpdatedArticles from '#lib/features/home/RecentlyUpdatedArticles.svelte';
+	import DiscoverArticles from '#lib/features/home/DiscoverArticles.svelte';
+	import HomeSection from '#lib/features/home/HomeSection.svelte';
+	import LeadArticle from '#lib/features/home/LeadArticle.svelte';
+	import MorePreviews from '#lib/features/home/MorePreviews.svelte';
+	import RecentChanges from '#lib/features/home/RecentChanges.svelte';
 	import SearchForm from '#lib/features/search/SearchForm.svelte';
 	import { m } from '#lib/paraglide/messages.js';
+	import { getLocale } from '#lib/paraglide/runtime.js';
 	import type { PageProps } from './$types';
 
 	let { data }: PageProps = $props();
+
+	const arrangement = $derived(arrangePreviews(data.previews));
+	const hasFurtherPreviews = $derived(
+		arrangement.illustrated.length + arrangement.plain.length > 0
+	);
+	const previewed = $derived(new Set(data.previews.map(({ article }) => article.id)));
+	const furtherArticles = $derived(
+		groupFurtherArticles(
+			data.articles.ok ? data.articles.value.articles : [],
+			previewed,
+			getLocale()
+		)
+	);
+	const changes = $derived(data.changes.ok ? data.changes.value.changes : []);
+	const isEmpty = $derived(
+		data.articles.ok && !arrangement.lead && data.changes.ok && changes.length === 0
+	);
 </script>
 
 <svelte:head>
 	<meta name="description" content={m.home_description()} />
 </svelte:head>
 
-<PageLayout>
-	<div class="home">
-		<section class="portal" aria-labelledby="home-heading">
-			<h1 id="home-heading" class="wordmark"><Wordmark lockup="home" /></h1>
-			<p class="tagline">{m.home_tagline()}</p>
-			<p class="subtitle">{m.home_subtitle()}</p>
-			<div class="search">
-				<SearchForm variant="prominent" />
+<PageFrame>
+	<div class="home" style:--grid-columns={PREVIEW_GRID_COLUMNS}>
+		<header class="welcome">
+			<h1>{m.home_tagline()}</h1>
+			<p>{m.home_subtitle()}</p>
+			<div class="search"><SearchForm variant="prominent" /></div>
+		</header>
+
+		{#if arrangement.lead}
+			<div class="spotlight">
+				<LeadArticle
+					title={m.home_lead_recent_title()}
+					preview={arrangement.lead}
+					moreHref={hasFurtherPreviews ? undefined : resolve('/articles')}
+					moreLabel={m.home_recent_all()}
+				/>
+				<DiscoverArticles groups={furtherArticles} />
 			</div>
-		</section>
+			{#if hasFurtherPreviews}
+				<MorePreviews illustrated={arrangement.illustrated} plain={arrangement.plain} />
+			{/if}
+		{:else}
+			<div class="spotlight">
+				<HomeSection
+					id="recently-updated"
+					title={m.home_lead_recent_title()}
+					problem={data.articles.ok ? undefined : m.home_recent_failed()}
+				>
+					<p class="state">{m.articles_empty()}</p>
+				</HomeSection>
+				{#if isEmpty}
+					<ContributeInvitation />
+				{/if}
+			</div>
+		{/if}
 
-		<RecentlyUpdatedArticles result={data.recentlyUpdated} />
-
-		<ContributeInvitation />
+		{#if !isEmpty}
+			<div class="activity">
+				<RecentChanges {changes} failed={!data.changes.ok} />
+				<ContributeInvitation />
+			</div>
+		{/if}
 	</div>
-</PageLayout>
+</PageFrame>
 
 <style>
 	.home {
 		display: grid;
+		grid-template-columns: minmax(0, 1fr);
 		gap: var(--space-7);
+		container: home / inline-size;
 	}
 
-	.portal {
+	.welcome {
 		display: grid;
 		justify-items: center;
-		gap: var(--space-3);
-		padding-block: var(--space-4) var(--space-2);
+		gap: var(--space-2);
+		padding-block: var(--space-5) var(--space-2);
 		text-align: center;
 	}
 
-	.wordmark {
-		color: var(--color-text);
-		font-size: calc(var(--font-size-4xl) * 1.25);
-		line-height: 1;
+	h1 {
+		font-size: var(--font-size-3xl);
+		letter-spacing: var(--letter-spacing-tight);
+		line-height: var(--line-height-tight);
 	}
 
-	.tagline {
+	.welcome p {
 		color: var(--color-text-muted);
 		font-size: var(--font-size-lg);
 	}
 
-	.subtitle {
-		color: var(--color-text-muted);
-	}
-
 	.search {
+		--size-control-lg: var(--space-7);
+
 		inline-size: 100%;
-		max-inline-size: 44rem;
-		margin-block-start: var(--space-3);
+		max-inline-size: var(--measure-reading);
+		margin-block-start: var(--space-4);
+		text-align: start;
 	}
 
-	@media (width >= 48rem) {
-		.portal {
-			padding-block: var(--space-5) var(--space-4);
+	.spotlight,
+	.activity {
+		display: grid;
+		grid-template-columns: minmax(0, 1fr);
+		gap: var(--space-7) var(--space-6);
+		align-items: start;
+	}
+
+	@container home (width >= 48rem) {
+		.spotlight,
+		.activity {
+			grid-template-columns: repeat(var(--grid-columns), minmax(0, 1fr));
 		}
 
-		.wordmark {
-			font-size: calc(var(--font-size-4xl) * 1.875);
+		.spotlight > :global(:first-child),
+		.activity > :global(:first-child) {
+			grid-column: span calc(var(--grid-columns) - 1);
+		}
+	}
+
+	@media (width < 48rem) {
+		h1 {
+			font-size: var(--font-size-2xl);
+		}
+
+		.welcome {
+			padding-block-start: var(--space-2);
+		}
+
+		.welcome p {
+			font-size: var(--font-size-md);
 		}
 	}
 </style>

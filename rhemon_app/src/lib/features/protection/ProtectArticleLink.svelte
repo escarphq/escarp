@@ -14,9 +14,7 @@
 </script>
 
 {#if access.can('articles.protect')}
-	<li>
-		<a href={resolve('/console/protection/[article]', { article })}>{m.protection_start()}</a>
-	</li>
+	<a href={resolve('/console/protection/[article]', { article })}>{m.protection_start()}</a>
 {/if}
 
 <style>

@@ -8,7 +8,7 @@
 	import type { SourceTitles } from './content-details.ts';
 	import InterfaceText from './InterfaceText.svelte';
 	import SegmentText from './SegmentText.svelte';
-	import { buildTextBlocks, type TextParagraph } from './text-blocks.ts';
+	import { buildTextBlocks, type TextParagraph, type TextPart } from './text-blocks.ts';
 	import TextRun from './TextRun.svelte';
 
 	const WORD_SPACE = ' ';
@@ -26,6 +26,10 @@
 
 	let container = $state<HTMLElement>();
 
+	function isDeletion(part: TextPart | undefined): boolean {
+		return part?.kind === 'segment' && part.segment.operation === 'delete';
+	}
+
 	async function expand(key: string) {
 		expanded.add(key);
 		await tick();
@@ -42,6 +46,7 @@
 {#snippet paragraphText(paragraph: TextParagraph, blockKey: string)}
 	{#each paragraph.parts as part, index (index)}{@const key = `${blockKey}-${index}`}{#if part.kind === 'segment'}<SegmentText
 				segment={part.segment}
+				separated={isDeletion(paragraph.parts[index - 1])}
 				{sourceTitles}
 			/>{:else if expanded.has(key)}<span data-expanded={key} tabindex="-1">
 				{part.text}
@@ -87,6 +92,8 @@
 	}
 
 	p {
+		max-inline-size: var(--measure-reading);
+		font-size: var(--font-size-reading);
 		font-family: var(--font-family-reading);
 		line-height: var(--line-height-reading);
 		overflow-wrap: anywhere;
@@ -95,18 +102,18 @@
 
 	button {
 		min-block-size: var(--space-5);
-		padding-inline: var(--space-2);
-		border: var(--border-width-thin) dashed var(--color-control-border);
-		border-radius: var(--radius-sm);
+		padding: 0;
+		border: 0;
 		background-color: transparent;
-		color: var(--color-text-muted);
+		color: var(--color-accent);
 		font-family: var(--font-family-sans);
-		font-size: var(--font-size-xs);
+		font-size: var(--font-size-meta);
+		text-decoration: underline;
+		text-underline-offset: 0.2em;
 		cursor: pointer;
 	}
 
 	button:hover {
-		background-color: var(--color-surface-muted);
-		color: var(--color-text);
+		color: var(--color-accent-hover);
 	}
 </style>

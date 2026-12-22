@@ -73,14 +73,13 @@
 
 	.details {
 		display: grid;
-		border-block-start: var(--border-width-thin) solid var(--color-border);
 	}
 
 	.row {
 		display: grid;
 		gap: var(--space-1);
 		padding-block: var(--space-3);
-		border-block-end: var(--border-width-thin) solid var(--color-border);
+		border-block-start: var(--border-width-thin) solid var(--color-border);
 	}
 
 	dt {

@@ -22,7 +22,7 @@
 		</Notice>
 	{:else}
 		<SignInForm />
-		<p><a href={resolve('/forgot-password')}>{m.auth_login_forgot()}</a></p>
+		<p class="alternate"><a href={resolve('/forgot-password')}>{m.auth_login_forgot()}</a></p>
 	{/if}
 
 	{#snippet aside()}

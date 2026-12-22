@@ -125,6 +125,14 @@
 		if (result.ok) sync.learnLicenceConsent(result.value);
 	}
 
+	function focusInvalidField() {
+		void tick().then(() => dialog?.querySelector<HTMLElement>('[aria-invalid="true"]')?.focus());
+	}
+
+	function revealBlockers() {
+		void tick().then(() => dialog?.querySelector('[data-blockers]')?.scrollIntoView());
+	}
+
 	function requireConsent() {
 		consentChecked = false;
 		consentError = m.licence_consent_error();
@@ -152,7 +160,10 @@
 				sync.target.language === UNDETERMINED_LANGUAGE
 					? m.studio_failure_language_required()
 					: undefined;
-			if (slugError !== undefined || languageError !== undefined) return;
+			if (slugError !== undefined || languageError !== undefined) {
+				focusInvalidField();
+				return;
+			}
 			sync.setSlug(slug);
 		}
 		if (consent?.required && !consentChecked) {
@@ -164,6 +175,7 @@
 		if (blockers.length > 0) {
 			busy = false;
 			view = { kind: 'form' };
+			revealBlockers();
 			return;
 		}
 		session.publishing = true;
@@ -193,15 +205,18 @@
 				if (SLUG_CODES.some((code) => hasCode(outcome.failure, code))) {
 					slugError = describeFailure(outcome.failure);
 					view = { kind: 'form' };
+					focusInvalidField();
 					return;
 				}
 				if (hasCode(outcome.failure, 'language_required')) {
 					languageError = m.studio_failure_language_required();
 					view = { kind: 'form' };
+					focusInvalidField();
 					return;
 				}
 				if (showExistingTranslation(outcome.failure)) return;
 				view = blockers.length > 0 ? { kind: 'form' } : describeRejected(outcome.failure);
+				if (blockers.length > 0) revealBlockers();
 				return;
 			default:
 				view = outcome;
@@ -263,6 +278,7 @@
 	bind:element={dialog}
 	title={view.kind === 'published' ? m.studio_status_published_label() : m.studio_command_publish()}
 	locked={busy}
+	fixedActions
 	onclose={close}
 >
 	{#if view.kind === 'published'}
@@ -343,7 +359,7 @@
 			</p>
 		{/if}
 		{#if blockers.length > 0}
-			<div role="status" class="notice">
+			<div role="status" class="notice" data-blockers>
 				<p>{m.studio_publish_images_blocked()}</p>
 				<ul>
 					{#each blockers as blocker (blocker.mediaId)}
@@ -380,6 +396,12 @@
 				void publish();
 			}}
 		>
+			<div class="subject">
+				<p class="title" lang={session.language}>
+					{session.title.text.trim() || m.studio_untitled()}
+				</p>
+				<p id={publicationNoteId}>{publicationNote}</p>
+			</div>
 			{#if isNew}
 				<DialogField
 					label={m.studio_publish_field_address()}
@@ -436,7 +458,6 @@
 					error={consentError}
 				/>
 			{/if}
-			<p id={publicationNoteId} class="publication-note">{publicationNote}</p>
 		</form>
 	{/if}
 
@@ -501,8 +522,14 @@
 		background-color: var(--studio-raised);
 	}
 
-	.publication-note {
-		color: var(--studio-text-muted);
+	.subject {
+		display: grid;
+		gap: var(--studio-gap-1);
+	}
+
+	.title {
+		font-weight: var(--font-weight-semibold);
+		overflow-wrap: anywhere;
 	}
 
 	.notice a {
@@ -512,10 +539,8 @@
 	ul {
 		display: grid;
 		gap: var(--studio-gap-3);
-		max-block-size: 14rem;
 		margin: 0;
 		padding: 0;
-		overflow-y: auto;
 		list-style: none;
 	}
 
@@ -527,8 +552,13 @@
 
 	li {
 		display: flex;
+		flex-wrap: wrap;
 		align-items: center;
-		justify-content: space-between;
-		gap: var(--studio-gap-4);
+		gap: var(--studio-gap-2) var(--studio-gap-4);
+	}
+
+	li > span:first-child {
+		flex: 1 1 10rem;
+		overflow-wrap: anywhere;
 	}
 </style>

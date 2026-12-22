@@ -106,14 +106,20 @@
 	.row {
 		display: flex;
 		flex-wrap: wrap;
-		align-items: baseline;
-		gap: var(--space-1) var(--space-3);
+		align-items: center;
+		gap: 0 var(--space-3);
+		min-block-size: var(--size-control-sm);
 		min-inline-size: 0;
 	}
 
 	.title {
 		font-weight: var(--font-weight-medium);
+		text-decoration: none;
 		overflow-wrap: anywhere;
+	}
+
+	.title:hover {
+		text-decoration: underline;
 	}
 
 	.language,
@@ -123,11 +129,12 @@
 	}
 
 	.row > :global(.remove) {
-		align-self: center;
 		margin-inline-start: auto;
 		min-block-size: var(--size-control-sm);
-		padding-inline: var(--space-3);
+		padding-inline: var(--space-2);
+		margin-inline-end: calc(-1 * var(--space-2));
 		font-size: var(--font-size-sm);
+		font-weight: var(--font-weight-regular);
 	}
 
 	.current {
