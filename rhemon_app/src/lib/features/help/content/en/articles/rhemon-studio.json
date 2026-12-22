@@ -14,7 +14,7 @@
 					"01a299d3-8e00-75dd-8ea1-8bd2b2a357d0",
 					"01a299d3-8e00-75dd-8ea1-8bdbbf4b1706",
 					"01a299d3-8e00-75dd-8ea1-8bed7ec528c1",
-					"01a299d3-8e00-75dd-8ea1-8bf6a8614410"
+					"01a299d3-8e00-75dd-8ea1-8bf5ef28323a"
 				],
 				"type": "article"
 			},
@@ -73,7 +73,7 @@
 					{
 						"content": [
 							{
-								"text": "If you try Studio, expect changes. Its interface is temporary, and it is only available in English. The simple editor is available in English and German. Keep important work in a second place as well.",
+								"text": "If you try Studio, expect changes. Its interface is temporary. Both editors are available in English and German. Keep important work in a second place as well.",
 								"type": "text"
 							}
 						],
@@ -166,7 +166,7 @@
 					{
 						"content": [
 							{
-								"text": "Studio is for the design: free placement, layouts, styles, shapes and drawings, and for tables, charts and formulas. Both editors work on the same article and the same drafts, and you can switch between them. The simple editor leaves the existing design as it is; elements that only Studio can change are shown there as locked. New elements are placed below the existing ones.",
+								"text": "Studio is for the design: free placement, layouts, styles, shapes and drawings, and for tables, charts and formulas. You can also write text, add and cite sources and fill in key facts there, so a whole article can be written in Studio. Both editors work on the same article and the same drafts, and you can switch between them. The simple editor leaves the existing design as it is; elements that only Studio can change are shown there as locked. New elements are placed below the existing ones.",
 								"type": "text"
 							}
 						],
@@ -555,24 +555,6 @@
 							{
 								"content": [
 									{
-										"text": "Edit sources and key facts:",
-										"type": "text",
-										"marks": [
-											{
-												"type": "emphasis"
-											}
-										]
-									},
-									{
-										"text": " Studio shows and keeps them. Use the simple editor to change them.",
-										"type": "text"
-									}
-								],
-								"id": "01a299d3-8e00-75dd-8ea1-8bf1f63576a5"
-							},
-							{
-								"content": [
-									{
 										"text": "Tables, charts and formulas in the simple editor:",
 										"type": "text",
 										"marks": [
@@ -586,7 +568,7 @@
 										"type": "text"
 									}
 								],
-								"id": "01a299d3-8e00-75dd-8ea1-8bf201c95b0f"
+								"id": "01a299d3-8e00-75dd-8ea1-8bf1f63576a5"
 							},
 							{
 								"content": [
@@ -604,7 +586,7 @@
 										"type": "text"
 									}
 								],
-								"id": "01a299d3-8e00-75dd-8ea1-8bf3003afbb4"
+								"id": "01a299d3-8e00-75dd-8ea1-8bf201c95b0f"
 							},
 							{
 								"content": [
@@ -622,7 +604,7 @@
 										"type": "text"
 									}
 								],
-								"id": "01a299d3-8e00-75dd-8ea1-8bf4358e354c"
+								"id": "01a299d3-8e00-75dd-8ea1-8bf3003afbb4"
 							},
 							{
 								"content": [
@@ -640,7 +622,7 @@
 										"type": "text"
 									}
 								],
-								"id": "01a299d3-8e00-75dd-8ea1-8bf5ef28323a"
+								"id": "01a299d3-8e00-75dd-8ea1-8bf4358e354c"
 							}
 						],
 						"ordered": false,
@@ -649,14 +631,14 @@
 				],
 				"type": "text"
 			},
-			"01a299d3-8e00-75dd-8ea1-8bf6a8614410": {
+			"01a299d3-8e00-75dd-8ea1-8bf5ef28323a": {
 				"children": [
-					"01a299d3-8e00-75dd-8ea1-8bf7bfe7ce30",
-					"01a299d3-8e00-75dd-8ea1-8bf8fd253ad3"
+					"01a299d3-8e00-75dd-8ea1-8bf6a8614410",
+					"01a299d3-8e00-75dd-8ea1-8bf7bfe7ce30"
 				],
 				"type": "section"
 			},
-			"01a299d3-8e00-75dd-8ea1-8bf7bfe7ce30": {
+			"01a299d3-8e00-75dd-8ea1-8bf6a8614410": {
 				"content": [
 					{
 						"text": "What is planned for later",
@@ -665,7 +647,7 @@
 				],
 				"type": "heading"
 			},
-			"01a299d3-8e00-75dd-8ea1-8bf8fd253ad3": {
+			"01a299d3-8e00-75dd-8ea1-8bf7bfe7ce30": {
 				"blocks": [
 					{
 						"content": [
@@ -674,7 +656,7 @@
 								"type": "text"
 							}
 						],
-						"id": "01a299d3-8e00-75dd-8ea1-8bf924fde5b5",
+						"id": "01a299d3-8e00-75dd-8ea1-8bf8fd253ad3",
 						"type": "paragraph"
 					},
 					{
@@ -684,7 +666,7 @@
 								"type": "text"
 							}
 						],
-						"id": "01a299d3-8e00-75dd-8ea1-8bfa183836f9",
+						"id": "01a299d3-8e00-75dd-8ea1-8bf924fde5b5",
 						"type": "paragraph"
 					}
 				],

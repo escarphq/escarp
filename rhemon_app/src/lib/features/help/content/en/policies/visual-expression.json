@@ -315,7 +315,7 @@
 					{
 						"content": [
 							{
-								"text": "Articles can consist of text with headings, lists and quotes, images, key facts, tables, charts, formulas, shapes, drawings, connecting lines and groups of these elements. Rhemon Studio can only display key facts so far; you edit them in the simple editor. The advice below applies however a chart or table was made, also as an uploaded image.",
+								"text": "Articles can consist of text with headings, lists and quotes, images, key facts, tables, charts, formulas, shapes, drawings, connecting lines and groups of these elements. The advice below applies however a chart or table was made, also as an uploaded image.",
 								"type": "text"
 							}
 						],
