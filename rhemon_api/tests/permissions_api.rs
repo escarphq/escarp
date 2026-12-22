@@ -1362,6 +1362,115 @@ async fn combines_audit_log_filters_with_paging(pool: PgPool) {
     }
 }
 
+#[sqlx::test(migrations = "../migrations")]
+async fn lists_identities_newest_first_and_shows_one(pool: PgPool) {
+    let app = TestApp::new(pool);
+    let admin = app.administrator("alice").await;
+    let member = app.member("bob").await;
+    let unverified = app.register("carol").await;
+    let restricted = app.member("dave").await;
+    sqlx::query(
+        "INSERT INTO account_restrictions (id, identity_id, reason, created_by)
+         VALUES (gen_random_uuid(), $1, 'Repeated spam', $2)",
+    )
+    .bind(restricted.identity_id)
+    .bind(admin.identity_id)
+    .execute(&app.pool)
+    .await
+    .unwrap();
+    sqlx::query(
+        "UPDATE identities SET created_at = (SELECT created_at FROM identities WHERE id = $1)
+         WHERE id = $2",
+    )
+    .bind(member.identity_id)
+    .bind(unverified)
+    .execute(&app.pool)
+    .await
+    .unwrap();
+
+    let denied = app.get("/api/v1/identities", &member).await;
+    assert_eq!(denied.status, StatusCode::FORBIDDEN);
+    let path = format!("/api/v1/identities/{}", member.identity_id);
+    assert_eq!(app.get(&path, &member).await.status, StatusCode::FORBIDDEN);
+
+    let all = app.get("/api/v1/identities", &admin).await;
+    assert_eq!(all.status, StatusCode::OK, "{}", all.body);
+    assert_eq!(all.cache_control.as_deref(), Some("no-store"));
+    let mut tied = [member.identity_id.to_string(), unverified.to_string()];
+    tied.sort_unstable();
+    let expected_order = if tied[0] == unverified.to_string() {
+        ["dave", "bob", "carol", "alice"]
+    } else {
+        ["dave", "carol", "bob", "alice"]
+    };
+    assert_eq!(usernames(&all), expected_order);
+    assert_eq!(all.body["next_cursor"], json!(null));
+    assert!(!all.body.to_string().contains("example.com"));
+
+    let mut paged = Vec::new();
+    let mut query = "limit=1".to_owned();
+    loop {
+        let page = app
+            .get(&format!("/api/v1/identities?{query}"), &admin)
+            .await;
+        assert_eq!(page.status, StatusCode::OK, "{}", page.body);
+        paged.extend(usernames(&page).into_iter().map(str::to_owned));
+        let Some(cursor) = page.body["next_cursor"].as_str() else {
+            break;
+        };
+        query = format!("limit=1&cursor={cursor}");
+    }
+    assert_eq!(paged, expected_order);
+
+    let shown = app.get(&path, &admin).await;
+    assert_eq!(shown.status, StatusCode::OK, "{}", shown.body);
+    assert_eq!(shown.cache_control.as_deref(), Some("no-store"));
+    assert_eq!(shown.body["username"], "bob");
+    assert_eq!(shown.body["kind"], "user");
+    assert_eq!(shown.body["verified"], true);
+    assert_eq!(shown.body["restricted"], false);
+    assert!(shown.body["created_at"].is_string());
+    let restricted_path = format!("/api/v1/identities/{}", restricted.identity_id);
+    assert_eq!(
+        app.get(&restricted_path, &admin).await.body["restricted"],
+        true
+    );
+    let unverified_path = format!("/api/v1/identities/{unverified}");
+    assert_eq!(
+        app.get(&unverified_path, &admin).await.body["verified"],
+        false
+    );
+
+    let admitter = app.member("erin").await;
+    let admitters = app
+        .create_role(&admin, "Admitters", &["accounts.admit"])
+        .await;
+    app.assign(&admin, admitter.identity_id, &admitters).await;
+    let without_restrict = app.get(&restricted_path, &admitter).await;
+    assert_eq!(without_restrict.status, StatusCode::OK);
+    assert_eq!(without_restrict.body["restricted"], json!(null));
+
+    for missing in [Uuid::now_v7().to_string(), "nobody".to_owned()] {
+        let response = app
+            .get(&format!("/api/v1/identities/{missing}"), &admin)
+            .await;
+        assert_eq!(response.status, StatusCode::NOT_FOUND, "{missing}");
+    }
+    for (query, code) in [
+        ("cursor=later", "invalid_cursor"),
+        (
+            "query=al&cursor=1.00000000-0000-0000-0000-000000000000",
+            "invalid_query",
+        ),
+    ] {
+        let response = app
+            .get(&format!("/api/v1/identities?{query}"), &admin)
+            .await;
+        assert_eq!(response.status, StatusCode::BAD_REQUEST, "{query}");
+        assert_eq!(response.error_code(), code, "{query}");
+    }
+}
+
 fn usernames(response: &ApiResponse) -> Vec<&str> {
     response.body["identities"]
         .as_array()
@@ -1399,6 +1508,8 @@ async fn finds_identities_by_username_prefix(pool: PgPool) {
     assert_eq!(found.body["identities"][0]["restricted"], json!(null));
 
     let underscore = app.get("/api/v1/identities?query=jane_", &admin).await;
+    let created_at = underscore.body["identities"][0]["created_at"].clone();
+    assert!(created_at.is_string());
     assert_eq!(
         underscore.body,
         json!({ "identities": [{
@@ -1407,8 +1518,9 @@ async fn finds_identities_by_username_prefix(pool: PgPool) {
             "display_name": "jane_a",
             "kind": "user",
             "verified": true,
-            "restricted": false
-        }] })
+            "restricted": false,
+            "created_at": created_at
+        }], "next_cursor": null })
     );
     let unverified = app.get("/api/v1/identities?query=janeb", &admin).await;
     assert_eq!(unverified.body["identities"][0]["verified"], false);
@@ -1465,14 +1577,12 @@ async fn finds_identities_by_username_prefix(pool: PgPool) {
 
     let too_long = format!("query={}", "a".repeat(33));
     for query in [
-        "",
-        "query=",
-        "query=%20",
         "query=a%00",
         &too_long,
         "query=ja&limit=0",
         "query=ja&permission=roles.manage",
         "permission=nope",
+        "limit=101",
     ] {
         let response = app
             .get(&format!("/api/v1/identities?{query}"), &admin)

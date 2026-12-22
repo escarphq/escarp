@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 
 use sqlx::{PgConnection, PgExecutor};
+use uuid::Uuid;
 
 use super::{
     catalog::{Permission, PermissionSet},
@@ -9,6 +10,7 @@ use super::{
 use crate::{
     accounts::{IdentityId, restriction_is_active},
     database::violated_unique_constraint,
+    pagination::TimestampCursor,
 };
 
 const ROLE_NAME_UNIQUE_CONSTRAINT: &str = "roles_name_key";
@@ -120,6 +122,32 @@ pub(super) async fn find_identity_roles(
     })
 }
 
+macro_rules! found_identity_columns {
+    () => {
+        concat!(
+            "identities.id,
+             identities.username,
+             COALESCE(profiles.display_name, identities.username) AS display_name,
+             identities.kind,
+             (identities.kind = 'bot'
+                 OR (identities.kind = 'user'
+                     AND users.id IS NOT NULL
+                     AND users.verification_deadline IS NULL)) AS verified,
+             EXISTS (
+                 SELECT 1 FROM account_restrictions
+                 WHERE account_restrictions.identity_id = identities.id AND ",
+            restriction_is_active!(),
+            "    ) AS restricted,
+             to_char(identities.created_at AT TIME ZONE 'UTC', 'YYYY-MM-DD\"T\"HH24:MI:SS\"Z\"')
+                 AS created_at,
+             (extract(epoch FROM identities.created_at) * 1000000)::int8 AS created_at_micros
+             FROM identities
+             LEFT JOIN profiles ON profiles.identity_id = identities.id
+             LEFT JOIN users ON users.id = identities.id"
+        )
+    };
+}
+
 pub(super) async fn find_identities_by_prefix(
     executor: impl PgExecutor<'_>,
     username_prefix: &str,
@@ -128,23 +156,9 @@ pub(super) async fn find_identities_by_prefix(
 ) -> Result<Vec<FoundIdentity>, sqlx::Error> {
     sqlx::query_as(concat!(
         "SELECT * FROM (
-             SELECT identities.id,
-                    identities.username,
-                    COALESCE(profiles.display_name, identities.username) AS display_name,
-                    identities.kind,
-                    (identities.kind = 'bot'
-                        OR (identities.kind = 'user'
-                            AND users.id IS NOT NULL
-                            AND users.verification_deadline IS NULL)) AS verified,
-                    EXISTS (
-                        SELECT 1 FROM account_restrictions
-                        WHERE account_restrictions.identity_id = identities.id AND ",
-        restriction_is_active!(),
-        "           ) AS restricted
-             FROM identities
-             LEFT JOIN profiles ON profiles.identity_id = identities.id
-             LEFT JOIN users ON users.id = identities.id
-             WHERE identities.username LIKE $1
+             SELECT ",
+        found_identity_columns!(),
+        "    WHERE identities.username LIKE $1
          ) AS found
          WHERE $2::text IS NULL
              OR (found.kind = 'user'
@@ -163,6 +177,42 @@ pub(super) async fn find_identities_by_prefix(
     .bind(holder_of.map(Permission::key))
     .bind(limit)
     .fetch_all(executor)
+    .await
+}
+
+pub(super) async fn list_identities(
+    executor: impl PgExecutor<'_>,
+    before: Option<TimestampCursor>,
+    limit: i64,
+) -> Result<Vec<FoundIdentity>, sqlx::Error> {
+    sqlx::query_as(concat!(
+        "SELECT ",
+        found_identity_columns!(),
+        " WHERE (identities.created_at, identities.id) < (
+               COALESCE('epoch'::timestamptz + $1 * interval '1 microsecond', 'infinity'),
+               $2
+           )
+         ORDER BY identities.created_at DESC, identities.id DESC
+         LIMIT $3"
+    ))
+    .bind(before.map(|cursor| cursor.micros))
+    .bind(before.map_or(Uuid::max(), |cursor| cursor.id))
+    .bind(limit)
+    .fetch_all(executor)
+    .await
+}
+
+pub(super) async fn find_identity_overview(
+    executor: impl PgExecutor<'_>,
+    identity: Uuid,
+) -> Result<Option<FoundIdentity>, sqlx::Error> {
+    sqlx::query_as(concat!(
+        "SELECT ",
+        found_identity_columns!(),
+        " WHERE identities.id = $1"
+    ))
+    .bind(identity)
+    .fetch_optional(executor)
     .await
 }
 

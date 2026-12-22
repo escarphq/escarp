@@ -1318,15 +1318,17 @@ paths:
   /api/v1/identities:
     get:
       operationId: searchIdentities
-      summary: Search accounts and bots by username
+      summary: Search or list accounts and bots
       description: >
         Requires `accounts.admit`, `accounts.restrict`, `reports.manage` or
         `roles.assign`.
-        Returns the accounts and bots whose username starts with `query`, ordered by username. Every
-        character of `query` stands for itself. Unverified accounts are
-        included and marked with `verified: false`. Email addresses are never
-        returned. There are no further pages; a longer `query` narrows the
-        result.
+        With `query`, returns the accounts and bots whose username starts with
+        `query`, ordered by username. Every character of `query` stands for
+        itself; there are no further pages, a longer `query` narrows the
+        result. Without `query` and `permission`, lists all accounts and bots,
+        newest first, in pages: pass `next_cursor` as `cursor`. Unverified
+        accounts are included and marked with `verified: false`. Email
+        addresses are never returned.
       tags: [permissions]
       security:
         - sessionCookie: []
@@ -1335,7 +1337,6 @@ paths:
           in: query
           description: >
             The beginning of a username, compared without regard to case.
-            Required unless `permission` is given.
           schema:
             type: string
             maxLength: 32
@@ -1348,6 +1349,13 @@ paths:
           schema:
             type: string
             enum: [reports.manage]
+        - name: cursor
+          in: query
+          description: >
+            Continues the list after the page that returned this cursor. Only
+            allowed without `query` and `permission`.
+          schema:
+            type: string
         - $ref: "#/components/parameters/PageLimit"
       responses:
         "200":
@@ -1359,16 +1367,21 @@ paths:
             application/json:
               schema:
                 type: object
-                required: [identities]
+                required: [identities, next_cursor]
                 properties:
                   identities:
                     type: array
                     items:
                       $ref: "#/components/schemas/FoundIdentity"
+                  next_cursor:
+                    type: [string, "null"]
+                    description: >
+                      Cursor for the next page of the list, or null on its last
+                      page. Always null for a search.
         "400":
           description: >
-            `query`, `permission` or `limit` is missing or invalid. Code:
-            `invalid_query`.
+            `query`, `permission`, `cursor` or `limit` is invalid. Codes:
+            `invalid_query`, `invalid_cursor`.
           content:
             application/json:
               schema:
@@ -1377,6 +1390,37 @@ paths:
           $ref: "#/components/responses/Unauthenticated"
         "403":
           $ref: "#/components/responses/PermissionDenied"
+  /api/v1/identities/{identity_id}:
+    parameters:
+      - $ref: "#/components/parameters/IdentityId"
+    get:
+      operationId: getIdentity
+      summary: Get an account or bot
+      description: >
+        Requires `accounts.admit`, `accounts.restrict`, `reports.manage` or
+        `roles.assign`. Returns the same fields as the search. The admission
+        and the invitation it came from are available from
+        `/api/v1/instance/admissions/{identity_id}` and
+        `/api/v1/instance/invitations/{invitation_id}`.
+      tags: [permissions]
+      security:
+        - sessionCookie: []
+      responses:
+        "200":
+          description: The account or bot.
+          headers:
+            Cache-Control:
+              $ref: "#/components/headers/NoStore"
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/FoundIdentity"
+        "401":
+          $ref: "#/components/responses/Unauthenticated"
+        "403":
+          $ref: "#/components/responses/PermissionDenied"
+        "404":
+          $ref: "#/components/responses/NotFound"
   /api/v1/identities/{identity_id}/roles:
     parameters:
       - $ref: "#/components/parameters/IdentityId"
@@ -10064,7 +10108,7 @@ components:
             `accounts.restrict`.
     FoundIdentity:
       type: object
-      required: [id, username, display_name, kind, verified, restricted]
+      required: [id, username, display_name, kind, verified, restricted, created_at]
       properties:
         id:
           type: string
@@ -10085,6 +10129,9 @@ components:
           description: >
             Whether an account restriction is active. `null` for callers without
             `accounts.restrict`.
+        created_at:
+          type: string
+          format: date-time
     PermissionKeys:
       type: array
       uniqueItems: true

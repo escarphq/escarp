@@ -4,7 +4,10 @@ use serde::Serialize;
 use uuid::Uuid;
 
 use super::catalog::PermissionSet;
-use crate::accounts::{DisplayName, DisplayNameError};
+use crate::{
+    accounts::{DisplayName, DisplayNameError},
+    pagination::TimestampCursor,
+};
 
 const ADMINISTRATOR_ROLE_NAME: &str = "Administrator";
 
@@ -67,6 +70,18 @@ pub(crate) struct FoundIdentity {
     pub(crate) kind: String,
     pub(crate) verified: bool,
     pub(crate) restricted: Option<bool>,
+    pub(crate) created_at: String,
+    #[serde(skip)]
+    pub(crate) created_at_micros: i64,
+}
+
+impl FoundIdentity {
+    pub(crate) fn cursor(&self) -> TimestampCursor {
+        TimestampCursor {
+            micros: self.created_at_micros,
+            id: self.id,
+        }
+    }
 }
 
 #[cfg(test)]
