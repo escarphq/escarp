@@ -910,8 +910,11 @@ separate from the `RHEMON_ARTICLE_*` limits of the owner's own account. After
 an edit by one of them, the bots of that account wait
 `RHEMON_BOT_ARTICLE_COOLDOWN_SECONDS` before they edit the same article again;
 `0` turns this off. Bots use at most half of
-`RHEMON_ARTICLE_DOCUMENT_WRITE_CONCURRENCY`, and each bot writes one document
-at a time.
+`RHEMON_ARTICLE_DOCUMENT_WRITE_CONCURRENCY`, rounded down, and each bot writes
+one document at a time. With a value below `2`, bots can read but not write:
+the API logs `bots cannot write documents;
+RHEMON_ARTICLE_DOCUMENT_WRITE_CONCURRENCY is below 2` when it starts and
+answers bot writes with `503 bot_writes_unavailable`.
 
 Bot requests are also limited to 300 a minute per bot and 600 a minute for all
 bots of one account, of which 60 may be searches. These limits are fixed in the
@@ -1502,7 +1505,8 @@ and it is safe to run again at any time. It ends with
 
 ### Bots upgrade
 
-From this version on, accounts can create bots through the API, see
+From this version on, accounts can create bots in the Developer section of
+their settings or through the API, see
 [Bots](#bots) for their limits. A bot can only read until the moderation team
 grants it write access. New accounts can no longer register a username that
 ends in `bot`; existing accounts keep their names.
@@ -1525,9 +1529,14 @@ then, nobody holds every permission, so the installation cannot be made private
 (`last_administrator`) and the protection of the last administrator does
 not apply.
 
-The migrations of this version add indexes to comments, users, media and
-identities. While they are created, writes to these tables wait; on a small
-installation this is brief.
+The migrations `20261226090000`, `20261226090100` and `20261226090200` add six
+indexes to comments, users, media and identities. Each migration runs in one
+transaction and blocks writes, but not reads, to these tables while it builds
+its indexes. In a test with one CPU and 768 MB of memory, each migration took at
+most 45 ms with 50,000 comments, 10,000 accounts and 20,000 media files. With
+1 million comments and 200,000 accounts and media files, the comment migration
+took about 1.2 seconds. Large installations therefore see short pauses in
+writes while `migrate` runs.
 
 ### Runtime role upgrade
 
