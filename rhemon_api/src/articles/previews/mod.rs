@@ -4,6 +4,7 @@ mod extraction;
 mod repository;
 mod service;
 
+pub(in crate::articles) use extraction::shorten as shorten_excerpt;
 pub use service::{
     ArticlePreview, PreviewCrop, PreviewImage, PreviewRebuild, rebuild_article_previews,
 };

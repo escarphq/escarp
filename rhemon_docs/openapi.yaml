@@ -4047,6 +4047,81 @@ paths:
             application/json:
               schema:
                 $ref: "#/components/schemas/Error"
+  /api/v1/comments:
+    get:
+      operationId: listCommentsForModeration
+      summary: List comments for moderation
+      description: >
+        Requires `discussions.moderate`. Returns comments of every state,
+        newest first, with their author. Only visible comments carry an
+        excerpt of their text; removed and erased comments carry no text at
+        all. Use `/api/v1/comments/{comment_id}/moderation` for the full text
+        of a removed comment. Pass `next_cursor` as `cursor` to request the
+        following page.
+      tags: [discussions]
+      security:
+        - sessionCookie: []
+      parameters:
+        - name: article
+          in: query
+          required: false
+          description: Only comments on this article, given by id or `language:slug`.
+          schema:
+            type: string
+        - name: state
+          in: query
+          required: false
+          schema:
+            type: string
+            enum: [visible, removed, erased]
+        - name: author
+          in: query
+          required: false
+          description: Only comments by this identity.
+          schema:
+            type: string
+            format: uuid
+        - $ref: "#/components/parameters/CommentCursor"
+        - $ref: "#/components/parameters/PageLimit"
+      responses:
+        "200":
+          description: A page of comments.
+          headers:
+            Cache-Control:
+              schema:
+                type: string
+                const: private, no-store
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [comments, next_cursor]
+                properties:
+                  comments:
+                    type: array
+                    items:
+                      $ref: "#/components/schemas/ListedComment"
+                  next_cursor:
+                    type: [string, "null"]
+                    description: Cursor for the next page, or null on the last page.
+        "400":
+          description: >
+            Invalid input. Codes: `invalid_query`, `invalid_cursor`,
+            `invalid_limit`.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+        "401":
+          $ref: "#/components/responses/Unauthenticated"
+        "403":
+          $ref: "#/components/responses/PermissionDenied"
+        "404":
+          description: The article given as `article` does not exist.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
   /api/v1/comments/{comment_id}:
     get:
       operationId: getComment
@@ -10733,6 +10808,48 @@ components:
             deleted_at:
               type: [string, "null"]
               format: date-time
+    ListedComment:
+      type: object
+      required:
+        [id, article, parent_id, author, created_at, edited_at, state, deleted, deleted_at, excerpt, excerpt_truncated]
+      properties:
+        id:
+          type: string
+          format: uuid
+        article:
+          $ref: "#/components/schemas/ArticleReference"
+        parent_id:
+          type: [string, "null"]
+          format: uuid
+        author:
+          $ref: "#/components/schemas/ActorReference"
+        created_at:
+          type: string
+          format: date-time
+        edited_at:
+          type: [string, "null"]
+          format: date-time
+        state:
+          type: string
+          enum: [visible, removed, erased]
+          description: >
+            `removed` comments are hidden and can be restored; the text of
+            `erased` comments is gone for good.
+        deleted:
+          type: [string, "null"]
+          enum: [author, moderator, null]
+          description: Who deleted the comment, or null if it is visible.
+        deleted_at:
+          type: [string, "null"]
+          format: date-time
+        excerpt:
+          type: [string, "null"]
+          description: >
+            Plain text with collapsed whitespace, at most 200 graphemes. Null
+            unless the comment is visible.
+        excerpt_truncated:
+          type: boolean
+          description: True when the text continues after the excerpt.
     CommentBody:
       type: array
       minItems: 1

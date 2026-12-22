@@ -20,14 +20,19 @@ use uuid::Uuid;
 use super::{
     body::CommentBody,
     errors::reject_comment_field,
-    models::{CommentCursor, CommentId, ThreadPageSize},
+    models::{CommentCursor, CommentId, CommentListFilter, CommentState, ThreadPageSize},
     service::{self, CreatedComment},
 };
 use crate::{
-    accounts::{ContributorSession, CsrfProtectedSession, CurrentSession, private_json},
-    articles::handlers::{
-        PageQuery, parse_article_path, parse_page_query, parse_page_size, read_write_request,
-        respond_with_article_json,
+    accounts::{
+        ContributorSession, CsrfProtectedSession, CurrentSession, IdentityId, private_json,
+    },
+    articles::{
+        ArticleLookup,
+        handlers::{
+            PageQuery, parse_article_path, parse_page_query, parse_page_size, read_write_request,
+            respond_with_article_json,
+        },
     },
     caching::respond_with_public_json,
     error::ApiError,
@@ -55,6 +60,7 @@ pub(in crate::articles) fn routes() -> Router<AppState> {
                 .patch(edit_own_comment)
                 .delete(delete_own_comment),
         )
+        .route("/api/v1/comments", get(list_comments_for_moderation))
         .route("/api/v1/comments/{comment_id}/replies", get(show_replies))
         .route(
             "/api/v1/comments/{comment_id}/moderation",
@@ -80,6 +86,15 @@ struct CreateCommentRequest {
 struct EditCommentRequest {
     body: Value,
     version: i64,
+}
+
+#[derive(Deserialize)]
+struct CommentListQuery {
+    article: Option<String>,
+    state: Option<String>,
+    author: Option<String>,
+    cursor: Option<String>,
+    limit: Option<String>,
 }
 
 #[derive(Deserialize)]
@@ -256,6 +271,56 @@ async fn show_comment_for_moderation(
     let id = parse_comment_path(path)?;
     let comment = service::find_comment_for_moderation(&state.db, session.user_id, id).await?;
     Ok(([(CACHE_CONTROL, PRIVATE_NO_STORE)], Json(comment)).into_response())
+}
+
+async fn list_comments_for_moderation(
+    State(state): State<AppState>,
+    CurrentSession(session): CurrentSession,
+    query: Result<Query<CommentListQuery>, QueryRejection>,
+) -> Result<Response, ApiError> {
+    let Query(query) = parse_page_query(query)?;
+    let invalid_query = |message| ApiError::invalid_request("invalid_query", message);
+    let article = query
+        .article
+        .as_deref()
+        .map(|article| {
+            ArticleLookup::parse(article)
+                .ok_or_else(|| invalid_query("article must be an article id or language:slug"))
+        })
+        .transpose()?;
+    let state_filter = query
+        .state
+        .as_deref()
+        .map(|value| {
+            CommentState::parse(value)
+                .ok_or_else(|| invalid_query("state must be visible, removed or erased"))
+        })
+        .transpose()?;
+    let author = query
+        .author
+        .as_deref()
+        .map(|author| {
+            Uuid::try_parse(author)
+                .map(IdentityId::from_uuid)
+                .map_err(|_| invalid_query("author must be an identity id"))
+        })
+        .transpose()?;
+    let cursor = parse_cursor(query.cursor.as_deref())?;
+    let page_size = parse_page_size(query.limit.as_deref())?;
+    let filter = CommentListFilter {
+        state: state_filter,
+        author,
+    };
+    let page = service::list_comments_for_moderation(
+        &state.db,
+        session.user_id,
+        article.as_ref(),
+        &filter,
+        cursor,
+        page_size,
+    )
+    .await?;
+    Ok(([(CACHE_CONTROL, PRIVATE_NO_STORE)], Json(page)).into_response())
 }
 
 async fn remove_comment(

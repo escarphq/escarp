@@ -7,7 +7,10 @@ use uuid::Uuid;
 use super::{
     body::CommentBody,
     limits::{LONG_WINDOW, SHORT_WINDOW},
-    models::{Comment, CommentAuthor, CommentCursor, CommentDeletion, CommentId, ModeratedComment},
+    models::{
+        Comment, CommentAuthor, CommentCursor, CommentDeletion, CommentId, CommentListFilter,
+        CommentState, ModeratedComment,
+    },
     removals::{CommentRemovalEvent, CommentRemovalState},
 };
 use crate::{
@@ -570,5 +573,99 @@ pub(super) async fn find_stored_body(
     )
     .bind(id)
     .fetch_optional(executor)
+    .await
+}
+
+#[derive(sqlx::FromRow)]
+pub(super) struct ListedCommentRow {
+    pub(super) id: CommentId,
+    pub(super) parent_id: Option<CommentId>,
+    pub(super) author_id: Uuid,
+    pub(super) author_username: String,
+    pub(super) created_at: String,
+    pub(super) created_at_micros: i64,
+    pub(super) edited_at: Option<String>,
+    pub(super) state: CommentState,
+    pub(super) deletion: Option<CommentDeletion>,
+    pub(super) deleted_at: Option<String>,
+    pub(super) visible_body: Option<Json<CommentBody>>,
+    pub(super) article_id: Uuid,
+    pub(super) article_language: String,
+    pub(super) article_slug: String,
+    pub(super) article_title: String,
+    pub(super) article_title_redacted: bool,
+    pub(super) article_text_kind: String,
+}
+
+impl ListedCommentRow {
+    pub(super) fn cursor(&self) -> CommentCursor {
+        CommentCursor {
+            created_at_micros: self.created_at_micros,
+            id: self.id,
+        }
+    }
+}
+
+pub(super) async fn list_comments_for_moderation(
+    connection: &mut PgConnection,
+    article: Option<ArticleId>,
+    filter: &CommentListFilter,
+    before: Option<CommentCursor>,
+    limit: i64,
+) -> Result<Vec<ListedCommentRow>, sqlx::Error> {
+    sqlx::query_as(
+        "SELECT comments.*,
+                articles.language AS article_language,
+                articles.slug AS article_slug,
+                articles.title AS article_title,
+                articles.title_redacted AS article_title_redacted,
+                articles.text_kind AS article_text_kind
+         FROM (
+             SELECT comments.id,
+                    comments.article_id,
+                    comments.parent_id,
+                    comments.author_identity_id AS author_id,
+                    identities.username AS author_username,
+                    to_char(comments.created_at AT TIME ZONE 'UTC', 'YYYY-MM-DD\"T\"HH24:MI:SS\"Z\"')
+                        AS created_at,
+                    (extract(epoch FROM comments.created_at) * 1000000)::int8 AS created_at_micros,
+                    to_char(comments.edited_at AT TIME ZONE 'UTC', 'YYYY-MM-DD\"T\"HH24:MI:SS\"Z\"')
+                        AS edited_at,
+                    CASE
+                        WHEN comments.deletion IS NULL THEN 'visible'
+                        WHEN comments.body IS NULL THEN 'erased'
+                        ELSE 'removed'
+                    END AS state,
+                    comments.deletion,
+                    to_char(comments.deleted_at AT TIME ZONE 'UTC', 'YYYY-MM-DD\"T\"HH24:MI:SS\"Z\"')
+                        AS deleted_at,
+                    CASE WHEN comments.deletion IS NULL THEN comments.body END AS visible_body
+             FROM article_comments AS comments
+             JOIN identities ON identities.id = comments.author_identity_id
+             WHERE ($1::uuid IS NULL OR comments.article_id = $1)
+                 AND ($2::uuid IS NULL OR comments.author_identity_id = $2)
+                 AND (
+                     $3::text IS NULL
+                     OR ($3 = 'visible' AND comments.deletion IS NULL)
+                     OR ($3 = 'removed' AND comments.deletion IS NOT NULL AND comments.body IS NOT NULL)
+                     OR ($3 = 'erased' AND comments.body IS NULL)
+                 )
+                 AND (comments.created_at, comments.id) < (
+                     COALESCE('epoch'::timestamptz + $4 * interval '1 microsecond', 'infinity'),
+                     $5
+                 )
+             ORDER BY comments.created_at DESC, comments.id DESC
+             LIMIT $6
+         ) AS comments
+         JOIN articles ON articles.id = comments.article_id
+         ORDER BY comments.created_at_micros DESC, comments.id DESC",
+    )
+    .bind(article)
+    .bind(filter.author)
+    .bind(filter.state)
+    .bind(before.map(|cursor| cursor.created_at_micros))
+    .bind(before.map_or(Uuid::max(), |cursor| cursor.id.as_uuid()))
+    .bind(limit)
+    .fetch_all(connection)
     .await
 }

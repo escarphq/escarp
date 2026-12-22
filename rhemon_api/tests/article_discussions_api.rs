@@ -326,6 +326,12 @@ impl TestApp {
         .await
     }
 
+    async fn moderation_list(&self, session: &Session, query: &str) -> ApiResponse {
+        let path = format!("/api/v1/comments{query}");
+        self.send(Method::GET, &path, Some(session), false, None)
+            .await
+    }
+
     async fn moderation_view(&self, session: &Session, id: &str) -> ApiResponse {
         self.send(
             Method::GET,
@@ -980,6 +986,146 @@ async fn moderators_remove_and_restore_comments(pool: PgPool) {
         app.moderation_events().await,
         [removed(false), restored, removed(false), removed(true)]
     );
+}
+
+#[sqlx::test(migrations = "../migrations")]
+async fn lists_comments_for_the_moderation_team(pool: PgPool) {
+    let app = TestApp::new(pool);
+    let admin = app.sign_in_administrator("alice").await;
+    let jane = app.sign_in("jane").await;
+    let bob = app.sign_in("bob").await;
+    let maps = app.create_article(&jane, "maps").await;
+    let rivers = app.create_article(&bob, "rivers").await;
+    let long_text = "river ".repeat(300);
+    let first = app
+        .comment(&jane, &maps, None, "First   visible comment")
+        .await;
+    let long = app.comment(&bob, &rivers, None, long_text.trim_end()).await;
+    let removed = app.comment(&jane, &maps, None, SECRET).await;
+    let erased = app.comment(&jane, &maps, None, SECRET).await;
+    let reply = app.comment(&bob, &maps, Some(&first), "Agreed").await;
+    app.remove(&admin, &removed, false)
+        .await
+        .expect(StatusCode::OK);
+    app.remove(&admin, &erased, true)
+        .await
+        .expect(StatusCode::OK);
+
+    app.read("/api/v1/comments")
+        .await
+        .expect_error(StatusCode::UNAUTHORIZED, "unauthenticated");
+    app.moderation_list(&jane, "")
+        .await
+        .expect_error(StatusCode::FORBIDDEN, "permission_denied");
+
+    let all = app.moderation_list(&admin, "").await.expect(StatusCode::OK);
+    assert_eq!(all.headers[CACHE_CONTROL], "private, no-store");
+    assert_eq!(
+        all.comment_ids(),
+        [&reply, &erased, &removed, &long, &first].map(String::clone)
+    );
+    assert_eq!(all.body["next_cursor"], Value::Null);
+    assert!(!all.body.to_string().contains(SECRET));
+    let by_id = |id: &str| {
+        all.body["comments"]
+            .as_array()
+            .unwrap()
+            .iter()
+            .find(|comment| comment["id"] == id)
+            .unwrap()
+            .clone()
+    };
+
+    let visible = by_id(&first);
+    assert_eq!(visible["state"], "visible");
+    assert_eq!(visible["excerpt"], "First visible comment");
+    assert_eq!(visible["excerpt_truncated"], false);
+    assert_eq!(visible["deleted"], Value::Null);
+    assert_eq!(visible["deleted_at"], Value::Null);
+    assert_eq!(
+        visible["author"],
+        json!({ "id": jane.user_id, "username": "jane" })
+    );
+    assert_eq!(visible["article"]["id"], maps);
+    assert_eq!(visible["article"]["slug"], "maps");
+    assert_eq!(visible["article"]["language"], "en");
+    assert_eq!(by_id(&reply)["parent_id"], first);
+
+    let shortened = by_id(&long);
+    assert_eq!(shortened["excerpt_truncated"], true);
+    let excerpt = shortened["excerpt"].as_str().unwrap();
+    assert!(excerpt.chars().count() <= 200, "{excerpt}");
+    assert!(long_text.starts_with(excerpt));
+
+    for (id, state) in [(&removed, "removed"), (&erased, "erased")] {
+        let hidden = by_id(id);
+        assert_eq!(hidden["state"], state);
+        assert_eq!(hidden["deleted"], "moderator");
+        assert!(hidden["deleted_at"].is_string());
+        assert_eq!(hidden["excerpt"], Value::Null);
+        assert_eq!(hidden["excerpt_truncated"], false);
+        assert_eq!(hidden["author"]["username"], "jane");
+    }
+
+    let filtered = [
+        ("?state=visible".to_owned(), vec![&reply, &long, &first]),
+        ("?state=removed".to_owned(), vec![&removed]),
+        ("?state=erased".to_owned(), vec![&erased]),
+        (
+            "?article=en:maps".to_owned(),
+            vec![&reply, &erased, &removed, &first],
+        ),
+        (format!("?article={rivers}"), vec![&long]),
+        (
+            format!("?author={}", bob.user_id.as_uuid()),
+            vec![&reply, &long],
+        ),
+        (
+            format!(
+                "?article=en:maps&state=visible&author={}",
+                jane.user_id.as_uuid()
+            ),
+            vec![&first],
+        ),
+    ];
+    for (query, expected) in filtered {
+        let page = app
+            .moderation_list(&admin, &query)
+            .await
+            .expect(StatusCode::OK);
+        let expected: Vec<String> = expected.into_iter().cloned().collect();
+        assert_eq!(page.comment_ids(), expected, "{query}");
+    }
+
+    let mut paged = Vec::new();
+    let mut query = "?limit=2".to_owned();
+    loop {
+        let page = app
+            .moderation_list(&admin, &query)
+            .await
+            .expect(StatusCode::OK);
+        paged.extend(page.comment_ids());
+        let Some(cursor) = page.body["next_cursor"].as_str() else {
+            break;
+        };
+        query = format!("?limit=2&cursor={cursor}");
+    }
+    assert_eq!(paged, all.comment_ids());
+
+    app.moderation_list(&admin, "?article=en:nowhere")
+        .await
+        .expect_error(StatusCode::NOT_FOUND, "not_found");
+    for (query, code) in [
+        ("?state=hidden", "invalid_query"),
+        ("?author=jane", "invalid_query"),
+        ("?article=", "invalid_query"),
+        ("?limit=0", "invalid_limit"),
+        ("?cursor=later", "invalid_cursor"),
+    ] {
+        app.moderation_list(&admin, query)
+            .await
+            .expect_error(StatusCode::BAD_REQUEST, code);
+    }
 }
 
 #[sqlx::test(migrations = "../migrations")]

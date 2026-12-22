@@ -7,6 +7,7 @@ use uuid::{Uuid, Variant};
 use crate::{
     accounts::IdentityId,
     articles::{ArticleId, ArticleReference},
+    moderation::ActorReference,
     pagination::TimestampCursor,
 };
 
@@ -90,6 +91,53 @@ pub(super) struct Discussion {
     pub(super) article: ArticleReference,
     #[serde(rename = "comments")]
     pub(super) threads: Vec<CommentThread>,
+    pub(super) next_cursor: Option<CommentCursor>,
+}
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, sqlx::Type)]
+#[serde(rename_all = "lowercase")]
+#[sqlx(type_name = "text", rename_all = "lowercase")]
+pub(super) enum CommentState {
+    Visible,
+    Removed,
+    Erased,
+}
+
+impl CommentState {
+    pub(super) fn parse(input: &str) -> Option<Self> {
+        match input {
+            "visible" => Some(Self::Visible),
+            "removed" => Some(Self::Removed),
+            "erased" => Some(Self::Erased),
+            _ => None,
+        }
+    }
+}
+
+#[derive(Debug, Default)]
+pub(super) struct CommentListFilter {
+    pub(super) state: Option<CommentState>,
+    pub(super) author: Option<IdentityId>,
+}
+
+#[derive(Debug, Serialize)]
+pub(super) struct ListedComment {
+    pub(super) id: CommentId,
+    pub(super) article: ArticleReference,
+    pub(super) parent_id: Option<CommentId>,
+    pub(super) author: ActorReference,
+    pub(super) created_at: String,
+    pub(super) edited_at: Option<String>,
+    pub(super) state: CommentState,
+    pub(super) deleted: Option<CommentDeletion>,
+    pub(super) deleted_at: Option<String>,
+    pub(super) excerpt: Option<String>,
+    pub(super) excerpt_truncated: bool,
+}
+
+#[derive(Debug, Serialize)]
+pub(super) struct ListedCommentPage {
+    pub(super) comments: Vec<ListedComment>,
     pub(super) next_cursor: Option<CommentCursor>,
 }
 

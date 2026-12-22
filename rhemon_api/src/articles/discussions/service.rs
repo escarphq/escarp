@@ -10,19 +10,21 @@ use super::{
     body::CommentBody,
     limits::{CommentLimitExceeded, check_comment_usage},
     models::{
-        Comment, CommentCursor, CommentDeletion, CommentId, CommentThread, Discussion,
-        ModeratedComment, ReplyPage, ThreadPageSize,
+        Comment, CommentCursor, CommentDeletion, CommentId, CommentListFilter, CommentThread,
+        Discussion, ListedComment, ListedCommentPage, ModeratedComment, ReplyPage, ThreadPageSize,
     },
     removals::{CommentRemovalState, record_removal_event},
-    repository::{self, CommentRow, LockedCommentRow, NewComment, ThreadRow},
+    repository::{self, CommentRow, ListedCommentRow, LockedCommentRow, NewComment, ThreadRow},
 };
 use crate::{
     accounts::{AccountRestricted, ContributionError, IdentityId, require_unrestricted},
     articles::{
-        ArticleId, ArticleLookup, ArticleReference, FindArticleError, PageSize,
-        repository::find_article_head, service::fetch_limit,
+        ArticleId, ArticleLookup, ArticleReference, FindArticleError, PageSize, TextKind,
+        previews::shorten_excerpt, repository::find_article_head, service::fetch_limit,
     },
     audit::{AuditEvent, record_audit_event},
+    content_language::ContentLanguage,
+    moderation::ActorReference,
     permissions::{Permission, RoleError, authorize, authorize_in_transaction},
 };
 
@@ -365,6 +367,69 @@ pub(super) async fn find_comment_for_moderation(
         .await?
         .map(ModeratedComment::from)
         .ok_or(ModerateCommentError::NotFound)
+}
+
+pub(super) async fn list_comments_for_moderation(
+    db: &PgPool,
+    moderator: IdentityId,
+    article: Option<&ArticleLookup>,
+    filter: &CommentListFilter,
+    before: Option<CommentCursor>,
+    page_size: PageSize,
+) -> Result<ListedCommentPage, ModerateCommentError> {
+    authorize(db, moderator, &MODERATION_PERMISSION).await?;
+    let mut snapshot = db.begin_with(READ_SNAPSHOT).await?;
+    let article = match article {
+        Some(lookup) => Some(
+            find_article_head(&mut snapshot, lookup)
+                .await?
+                .ok_or(ModerateCommentError::NotFound)?
+                .id,
+        ),
+        None => None,
+    };
+    let fetched = i64::from(page_size.get()) + 1;
+    let mut rows =
+        repository::list_comments_for_moderation(&mut snapshot, article, filter, before, fetched)
+            .await?;
+    snapshot.commit().await?;
+    let next_cursor = truncate_to_page(&mut rows, page_size.get(), ListedCommentRow::cursor);
+    Ok(ListedCommentPage {
+        comments: rows.into_iter().map(ListedComment::from).collect(),
+        next_cursor,
+    })
+}
+
+impl From<ListedCommentRow> for ListedComment {
+    fn from(row: ListedCommentRow) -> Self {
+        let excerpt = row.visible_body.map(|Json(body)| {
+            let text = body.plain_text();
+            shorten_excerpt(&text.split_whitespace().collect::<Vec<_>>().join(" "))
+        });
+        Self {
+            id: row.id,
+            article: ArticleReference {
+                id: ArticleId::from(row.article_id),
+                language: ContentLanguage::from_stored(&row.article_language),
+                slug: row.article_slug,
+                title: row.article_title,
+                title_redacted: row.article_title_redacted,
+                text_kind: TextKind::from_stored(&row.article_text_kind),
+            },
+            parent_id: row.parent_id,
+            author: ActorReference {
+                id: row.author_id,
+                username: row.author_username,
+            },
+            created_at: row.created_at,
+            edited_at: row.edited_at,
+            state: row.state,
+            deleted: row.deletion,
+            deleted_at: row.deleted_at,
+            excerpt_truncated: excerpt.as_ref().is_some_and(|excerpt| excerpt.truncated),
+            excerpt: excerpt.map(|excerpt| excerpt.text),
+        }
+    }
 }
 
 pub(super) async fn remove_comment(

@@ -16,9 +16,9 @@ pub(crate) struct PreviewContent {
 }
 
 #[derive(Debug, Clone, PartialEq, Eq)]
-pub(super) struct Excerpt {
-    pub(super) text: String,
-    pub(super) truncated: bool,
+pub(in crate::articles) struct Excerpt {
+    pub(in crate::articles) text: String,
+    pub(in crate::articles) truncated: bool,
 }
 
 #[derive(Debug, Clone, PartialEq)]
@@ -115,7 +115,7 @@ fn readable_text(content: &[Inline]) -> Option<String> {
     (!collapsed.is_empty()).then_some(collapsed)
 }
 
-fn shorten(text: &str) -> Excerpt {
+pub(in crate::articles) fn shorten(text: &str) -> Excerpt {
     let grapheme_limit = text
         .grapheme_indices(true)
         .nth(MAX_EXCERPT_GRAPHEMES)
