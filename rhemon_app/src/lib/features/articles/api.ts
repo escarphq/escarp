@@ -4,6 +4,7 @@ import { error } from '@sveltejs/kit';
 import {
 	isRecord,
 	loadPublicApiJson,
+	selectReadCredentials,
 	type ApiFetch,
 	type ApiPath,
 	type ApiResult
@@ -220,7 +221,7 @@ export async function refreshArticleResponses(fetch: ApiFetch, article: string):
 	await Promise.allSettled(
 		paths.map((path) =>
 			fetch(path, {
-				credentials: 'omit',
+				credentials: selectReadCredentials(),
 				cache: 'reload',
 				headers: { Accept: 'application/json' },
 				signal

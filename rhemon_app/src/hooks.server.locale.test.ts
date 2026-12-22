@@ -20,6 +20,10 @@ const pseudoLocales = await vi.hoisted(async () => {
 
 vi.mock('@lucide/svelte', () => ({ ImageOff: () => undefined }));
 vi.mock('$app/env/private', () => ({ RHEMON_API_URL: 'http://api.internal:8080' }));
+vi.mock('#lib/server/instance-access.ts', async (importOriginal) => ({
+	...(await importOriginal<typeof import('#lib/server/instance-access.ts')>()),
+	loadInstanceSettings: () => Promise.resolve({ access: 'public', registration: 'open' })
+}));
 vi.mock('#lib/paraglide/messages.js', () => pseudoLocales.load('messages'));
 vi.mock('#lib/paraglide/runtime.js', () => pseudoLocales.load('runtime'));
 vi.mock('#lib/paraglide/server.js', () => pseudoLocales.load('server'));
@@ -45,7 +49,7 @@ async function openPage(
 	pathname = '/articles/granite'
 ): Promise<Response> {
 	const url = new URL(pathname, ORIGIN);
-	const event = { request: new Request(url, { headers }), url } as RequestEvent;
+	const event = { request: new Request(url, { headers }), url, locals: {} } as RequestEvent;
 	return handle({
 		event,
 		resolve: async (resolvedEvent, options) => {
@@ -82,7 +86,7 @@ describe('handle', () => {
 		const response = await openPage(headers);
 
 		expect(readDocumentLocale(await response.text())).toBe(
-			`<html lang="${language}" dir="${direction}">`
+			`<html lang="${language}" dir="${direction}" data-instance-access="public">`
 		);
 	});
 
@@ -105,7 +109,9 @@ describe('handle', () => {
 		);
 
 		const html = await response.text();
-		expect(readDocumentLocale(html)).toBe(`<html lang="${language}" dir="ltr">`);
+		expect(readDocumentLocale(html)).toBe(
+			`<html lang="${language}" dir="ltr" data-instance-access="public">`
+		);
 		expect(html).toContain(pseudoTranslate(language as PseudoLocale, 'Random article'));
 		expect(forwarded).toEqual([headers.cookie]);
 		expect(response.headers.get('vary')).toBe('Cookie, Accept-Language');
@@ -114,7 +120,9 @@ describe('handle', () => {
 	it.each(['/studio', '/studio/granite'])('shows %s in the chosen language', async (pathname) => {
 		const response = await openPage({ cookie: 'rhemon-locale=de' }, () => '', pathname);
 
-		expect(readDocumentLocale(await response.text())).toBe('<html lang="de" dir="ltr">');
+		expect(readDocumentLocale(await response.text())).toBe(
+			'<html lang="de" dir="ltr" data-instance-access="public">'
+		);
 	});
 
 	it('keeps shared caches from mixing languages', async () => {

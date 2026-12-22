@@ -2,6 +2,7 @@
 <script lang="ts">
 	import Button from '#lib/components/ui/Button.svelte';
 	import TextField from '#lib/components/ui/TextField.svelte';
+	import { describeInvitationFailure } from '#lib/features/instance-access/invitation-failures.ts';
 	import { m } from '#lib/paraglide/messages.js';
 	import { registerAccount, type VerificationEmailRequest } from './api.ts';
 	import { describeGeneralFailure } from './failures.ts';
@@ -24,7 +25,9 @@
 	type FieldErrors = Partial<Record<Field, string>>;
 
 	interface Props {
+		invitationCode?: string;
 		onregistered: (registration: VerificationEmailRequest) => void;
+		oninvitationrejected?: (message: string) => void;
 	}
 
 	const USERNAME_LENGTH = { min: USERNAME_MIN_LENGTH, max: USERNAME_MAX_LENGTH };
@@ -50,13 +53,17 @@
 			field: 'email',
 			message: m.auth_email_invalid
 		},
+		invitation_email_mismatch: {
+			field: 'email',
+			message: m.invitation_email_mismatch
+		},
 		invalid_password: {
 			field: 'password',
 			message: describePasswordLengthLimits
 		}
 	};
 
-	let { onregistered }: Props = $props();
+	let { invitationCode, onregistered, oninvitationrejected }: Props = $props();
 
 	let form = $state<HTMLFormElement>();
 	let username = $state('');
@@ -108,7 +115,8 @@
 			username,
 			displayName: normalizeDisplayName(displayName),
 			email: email.trim(),
-			password
+			password,
+			invitationCode
 		});
 		submitting = false;
 
@@ -118,13 +126,18 @@
 		}
 
 		const { failure } = result;
+		const invitationProblem = describeInvitationFailure(failure);
+		if (invitationProblem && oninvitationrejected) {
+			oninvitationrejected(invitationProblem);
+			return;
+		}
 		const fieldError = failure.kind === 'error' ? SERVER_FIELD_ERRORS[failure.code] : undefined;
 		if (fieldError) {
 			serverErrors = { [fieldError.field]: fieldError.message() };
 			await focusFirstInvalidField(form);
 			return;
 		}
-		formError = describeGeneralFailure(failure);
+		formError = invitationProblem ?? describeGeneralFailure(failure);
 	}
 </script>
 

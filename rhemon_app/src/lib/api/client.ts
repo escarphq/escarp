@@ -1,5 +1,7 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 
+import { browser } from '$app/env';
+
 export type ApiFailure =
 	| {
 			kind: 'error';
@@ -49,7 +51,19 @@ export function loadPublicApiJson(
 	signal?: AbortSignal,
 	cache: RequestCache = 'default'
 ): Promise<ApiResult> {
-	return sendApiRequest(path, { method: 'GET', fetch, cache, credentials: 'omit', signal });
+	return sendApiRequest(path, {
+		method: 'GET',
+		fetch,
+		cache,
+		credentials: selectReadCredentials(),
+		signal
+	});
+}
+
+export function selectReadCredentials(): RequestCredentials {
+	return browser && document.documentElement.dataset.instanceAccess !== 'public'
+		? 'same-origin'
+		: 'omit';
 }
 
 export function postApiJson(

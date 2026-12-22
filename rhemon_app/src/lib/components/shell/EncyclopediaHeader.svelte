@@ -22,6 +22,7 @@
 		area: Area;
 		railId?: string;
 		railOpen?: boolean;
+		restricted?: boolean;
 		onToggleRail?: () => void;
 	}
 
@@ -32,7 +33,7 @@
 		'/help/[[lang=help_language]]/search'
 	]);
 
-	let { area, railId, railOpen = true, onToggleRail }: Props = $props();
+	let { area, railId, railOpen = true, restricted = false, onToggleRail }: Props = $props();
 
 	const drawerId = $props.id();
 	const theme = getThemePreference();
@@ -43,15 +44,17 @@
 	const searchesHelp = $derived(area === 'help');
 	const searchAction = $derived(searchesHelp ? resolveHelpSearchPath() : resolve('/search'));
 	const searchLabel = $derived(searchesHelp ? m.help_search() : undefined);
-	const showsSearch = $derived(area !== 'account' && !ROUTES_WITH_OWN_SEARCH.has(page.route.id));
-	const showsAccount = $derived(area !== 'account');
+	const showsSearch = $derived(
+		!restricted && area !== 'account' && !ROUTES_WITH_OWN_SEARCH.has(page.route.id)
+	);
+	const showsAccount = $derived(!restricted && area !== 'account');
 
 	function selectTheme(preference: ThemePreference) {
 		theme.select(preference);
 	}
 </script>
 
-<header class="site-header">
+<header class={['site-header', { restricted }]}>
 	<div class="inner">
 		<div class="start">
 			{#if railId}
@@ -66,19 +69,21 @@
 					<Menu aria-hidden="true" />
 				</IconButton>
 			{/if}
-			<span class={['menu', { 'beside-rail': railId }]}>
-				<IconButton
-					bind:element={menuButton}
-					class="menu-button"
-					label={m.navigation_open_menu()}
-					aria-expanded={drawerOpen}
-					aria-controls={drawerId}
-					onclick={() => (drawerOpen = !drawerOpen)}
-				>
-					<Menu aria-hidden="true" />
-				</IconButton>
-				<NavigationDrawer id={drawerId} trigger={menuButton} bind:open={drawerOpen} />
-			</span>
+			{#if !restricted}
+				<span class={['menu', { 'beside-rail': railId }]}>
+					<IconButton
+						bind:element={menuButton}
+						class="menu-button"
+						label={m.navigation_open_menu()}
+						aria-expanded={drawerOpen}
+						aria-controls={drawerId}
+						onclick={() => (drawerOpen = !drawerOpen)}
+					>
+						<Menu aria-hidden="true" />
+					</IconButton>
+					<NavigationDrawer id={drawerId} trigger={menuButton} bind:open={drawerOpen} />
+				</span>
+			{/if}
 			<a
 				class="brand"
 				href={resolve('/')}
@@ -201,6 +206,12 @@
 		display: none;
 	}
 
+	.restricted .preferences {
+		display: flex;
+		align-items: center;
+		gap: var(--space-1);
+	}
+
 	.search-link {
 		display: grid;
 		place-items: center;
@@ -262,6 +273,12 @@
 
 		.preferences :global(.language-menu .trigger:is(:hover, [aria-expanded='true'])) {
 			background-color: var(--color-surface-muted);
+		}
+	}
+
+	@media (width < 67rem) {
+		.restricted .preferences :global(.language-menu :is(.current, .chevron)) {
+			display: none;
 		}
 	}
 

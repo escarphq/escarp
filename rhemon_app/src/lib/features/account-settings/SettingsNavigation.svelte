@@ -2,13 +2,21 @@
 <script lang="ts">
 	import { resolve } from '$app/paths';
 	import { page } from '$app/state';
+	import { isReachableWithoutAdmission } from '#lib/features/instance-access/gate.ts';
+	import { isPrivate } from '#lib/features/instance-access/instance.ts';
 	import { m } from '#lib/paraglide/messages.js';
 	import { SETTINGS_SECTIONS } from './sections.ts';
+
+	const sections = $derived(
+		isPrivate(page.data.instance) && page.data.admission === 'waiting'
+			? SETTINGS_SECTIONS.filter(({ route }) => isReachableWithoutAdmission(route, 'waiting'))
+			: SETTINGS_SECTIONS
+	);
 </script>
 
 <nav class="settings-navigation" aria-label={m.settings_title()}>
 	<ul>
-		{#each SETTINGS_SECTIONS as section (section.route)}
+		{#each sections as section (section.route)}
 			<li>
 				<a
 					href={resolve(section.route)}

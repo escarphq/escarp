@@ -15,6 +15,7 @@ export interface RegistrationRequest {
 	displayName: string | null;
 	email: string;
 	password: string;
+	invitationCode?: string;
 }
 
 export interface VerificationEmailRequest {
@@ -100,7 +101,8 @@ export function registerAccount(request: RegistrationRequest): Promise<ApiResult
 		username: request.username,
 		display_name: request.displayName ?? undefined,
 		email: request.email,
-		password: request.password
+		password: request.password,
+		invitation_code: request.invitationCode
 	});
 }
 

@@ -4,16 +4,21 @@ import type { RequestEvent } from '@sveltejs/kit';
 import type { Handle, HandleFetch } from '@sveltejs/kit/hooks';
 import { RHEMON_API_URL } from '$app/env/private';
 import { RHEMON_STUDIO_ENABLED } from '$app/env/public';
+import { isPrivate } from '#lib/features/instance-access/instance.ts';
 import { isEditorPath, isStudioPath } from '#lib/features/studio/studio-route.ts';
 import { findPathLocale } from '#lib/i18n/path-locale.ts';
 import { m } from '#lib/paraglide/messages.js';
 import { cookieName, getTextDirection, type Locale } from '#lib/paraglide/runtime.js';
 import { paraglideMiddleware } from '#lib/paraglide/server.js';
+import { loadInstanceSettings, selectSessionCookies } from '#lib/server/instance-access.ts';
 import { pageRateLimit } from '#lib/server/page-rate-limit.ts';
 
 const LANGUAGE_PLACEHOLDER = '%rhemon.lang%';
 const TEXT_DIRECTION_PLACEHOLDER = '%rhemon.dir%';
 const NOSCRIPT_PLACEHOLDER = '%rhemon.noscript%';
+const ACCESS_PLACEHOLDER = '%rhemon.access%';
+const UNKNOWN_ACCESS = 'unknown';
+const UNSHARED_RESPONSE = 'private, no-store';
 const API_PATH_PREFIX = '/api/';
 const PUBLIC_API_METHODS: ReadonlySet<string> = new Set(['GET', 'HEAD']);
 const UPSTREAM_TIMEOUT = { status: 504, code: 'upstream_timeout' };
@@ -27,19 +32,27 @@ export const handle: Handle = async ({ event, resolve }) => {
 	const rateLimited = pageRateLimit.limit(event);
 	if (rateLimited) return rateLimited;
 	const editor = isEditorPath(event.url.pathname);
+	event.locals.instance = loadInstanceSettings(RHEMON_API_URL);
 	const response = await paraglideMiddleware(createLocaleRequest(event), ({ locale }) =>
 		resolve(event, {
 			filterSerializedResponseHeaders: (name) => SERIALIZED_API_HEADERS.has(name),
-			transformPageChunk: ({ html }) =>
-				html
+			transformPageChunk: async ({ html }) => {
+				const settings = await event.locals.instance;
+				return html
 					.replace(LANGUAGE_PLACEHOLDER, locale)
 					.replace(TEXT_DIRECTION_PLACEHOLDER, getTextDirection(locale))
+					.replace(ACCESS_PLACEHOLDER, settings?.access ?? UNKNOWN_ACCESS)
 					.replace(NOSCRIPT_PLACEHOLDER, () =>
 						editor ? describeScriptRequirement(event.url.pathname, locale) : ''
-					)
+					);
+			}
 		})
 	);
 	if (editor) response.headers.set('x-robots-tag', 'noindex');
+	const settings = await event.locals.instance;
+	if (settings === null || isPrivate(settings)) {
+		response.headers.set('cache-control', UNSHARED_RESPONSE);
+	}
 	return response;
 };
 
@@ -71,6 +84,10 @@ export const handleFetch: HandleFetch = async ({ event, request, fetch }) => {
 	const headers = new Headers();
 	const accept = request.headers.get('accept');
 	if (accept) headers.set('accept', accept);
+	if (isPrivate(await event.locals.instance)) {
+		const sessionCookies = selectSessionCookies(event.request.headers.get('cookie'));
+		if (sessionCookies) headers.set('cookie', sessionCookies);
+	}
 	const upstreamRequest = new Request(`${RHEMON_API_URL}${url.pathname}${url.search}`, {
 		method: request.method,
 		headers,

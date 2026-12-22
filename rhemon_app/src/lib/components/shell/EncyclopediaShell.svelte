@@ -14,10 +14,11 @@
 	interface Props {
 		area: Area;
 		rail: boolean;
+		restricted?: boolean;
 		children: Snippet;
 	}
 
-	let { area, rail, children }: Props = $props();
+	let { area, rail, restricted = false, children }: Props = $props();
 
 	const railId = $props.id();
 
@@ -35,6 +36,7 @@
 		{area}
 		railId={rail ? railId : undefined}
 		{railOpen}
+		{restricted}
 		onToggleRail={toggleRail}
 	/>
 	<RestrictionNotice />

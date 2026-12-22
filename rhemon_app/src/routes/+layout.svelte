@@ -14,6 +14,7 @@
 	import EncyclopediaShell from '#lib/components/shell/EncyclopediaShell.svelte';
 	import { AccountSession, setAccountSession } from '#lib/features/auth/account-session.svelte.ts';
 	import { ConsoleAccess, setConsoleAccess } from '#lib/features/console/console-access.svelte.ts';
+	import { isPrivate } from '#lib/features/instance-access/instance.ts';
 	import {
 		setUnreadNotifications,
 		UnreadNotifications
@@ -22,7 +23,7 @@
 	import { ThemePreferenceState, setThemePreference } from '#lib/styles/theme-preference.svelte.ts';
 	import type { LayoutProps } from './$types';
 
-	let { children }: LayoutProps = $props();
+	let { data, children }: LayoutProps = $props();
 
 	const accountSession = setAccountSession(new AccountSession());
 	setConsoleAccess(new ConsoleAccess());
@@ -32,7 +33,11 @@
 	onNavigate(loadPageInOtherLocale);
 	afterNavigate(() => unreadNotifications.refreshAfterNavigation());
 
-	$effect(() => unreadNotifications.follow(accountSession.account?.id ?? null));
+	const restricted = $derived(isPrivate(data.instance) && data.admission !== 'admitted');
+
+	$effect(() =>
+		unreadNotifications.follow(restricted ? null : (accountSession.account?.id ?? null))
+	);
 
 	onMount(() => {
 		themePreference.load();
@@ -54,7 +59,11 @@
 {:else if area === 'editor'}
 	<EditorFrame>{@render children()}</EditorFrame>
 {:else if usesSiteShell(area)}
-	<EncyclopediaShell {area} rail={showsNavigationRail(page.route.id, page.error !== null, area)}>
+	<EncyclopediaShell
+		{area}
+		{restricted}
+		rail={!restricted && showsNavigationRail(page.route.id, page.error !== null, area)}
+	>
 		{@render children()}
 	</EncyclopediaShell>
 {:else}

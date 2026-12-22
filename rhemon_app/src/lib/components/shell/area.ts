@@ -9,7 +9,18 @@ const AREA_ROUTES: readonly (readonly [Area, readonly string[]])[] = [
 	['studio', ['/studio']],
 	['editor', ['/edit/[article]', '/edit/drafts', '/edit/translate']],
 	['help', ['/help']],
-	['account', ['/login', '/register', '/forgot-password', '/reset-password', '/verify-email']],
+	[
+		'account',
+		[
+			'/access',
+			'/invite',
+			'/login',
+			'/register',
+			'/forgot-password',
+			'/reset-password',
+			'/verify-email'
+		]
+	],
 	['settings', ['/settings']],
 	[
 		'encyclopedia',

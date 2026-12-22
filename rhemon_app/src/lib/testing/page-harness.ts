@@ -60,10 +60,16 @@ export function signOutTestAccount(): void {
 	);
 }
 
+export interface LayoutOptions {
+	data: Record<string, unknown>;
+	readySelector: string;
+}
+
 export async function openPage<Props extends Record<string, unknown>>(
 	width: number,
 	Page: Component<Props>,
-	props: Props
+	props: Props,
+	layout?: LayoutOptions
 ): Promise<void> {
 	await page.viewport(width, INITIAL_VIEWPORT_HEIGHT);
 	const children = createRawSnippet(() => {
@@ -78,9 +84,9 @@ export async function openPage<Props extends Record<string, unknown>>(
 	});
 	mounted = mount(RootLayout, {
 		target: document.body,
-		props: { params: {}, data: {}, children }
+		props: { params: {}, data: layout?.data ?? {}, children }
 	});
-	await vi.waitFor(() => query(expectedAccountControl));
+	await vi.waitFor(() => query(layout?.readySelector ?? expectedAccountControl));
 	await document.fonts.ready;
 	await page.viewport(width, query('.shell').offsetHeight);
 }

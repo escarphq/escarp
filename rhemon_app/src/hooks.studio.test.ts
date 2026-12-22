@@ -8,6 +8,10 @@ const studio = vi.hoisted(() => ({ RHEMON_STUDIO_ENABLED: false }));
 
 vi.mock('$app/env/public', () => studio);
 vi.mock('$app/env/private', () => ({ RHEMON_API_URL: 'http://api.internal:8080' }));
+vi.mock('#lib/server/instance-access.ts', async (importOriginal) => ({
+	...(await importOriginal<typeof import('#lib/server/instance-access.ts')>()),
+	loadInstanceSettings: () => Promise.resolve({ access: 'public', registration: 'open' })
+}));
 
 const { reroute } = await import('./hooks.ts');
 const { handle } = await import('./hooks.server.ts');
@@ -43,7 +47,11 @@ function rerouteTo(pathname: string): string | void {
 
 async function openPage(pathname: string): Promise<Response> {
 	const url = new URL(pathname, ORIGIN);
-	const event = { request: new Request(url, { headers: { 'accept-language': 'en' } }), url };
+	const event = {
+		request: new Request(url, { headers: { 'accept-language': 'en' } }),
+		url,
+		locals: {}
+	};
 	return handle({
 		event: event as RequestEvent,
 		resolve: async (_, options) =>
