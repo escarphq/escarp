@@ -41,7 +41,7 @@
 					{
 						"content": [
 							{
-								"text": "Die Seite Inhalte melden ist unten auf jeder Seite verlinkt. Nutze sie für Inhalte, die Urheberrechte verletzen, gegen Datenschutz oder Persönlichkeitsrechte verstoßen oder anderweitig rechtswidrig sind. Fehler und Meinungsverschiedenheiten sind kein Grund für eine Meldung: Wo Rhemon Studio eingeschaltet ist, kannst du den Artikel selbst korrigieren oder eine frühere Version wiederherstellen. Standardmäßig ist es ausgeschaltet; was du dann tun kannst, erklärt die Seite Feedback geben.",
+								"text": "Die Seite Inhalte melden ist unten auf jeder Seite verlinkt. Nutze sie für Inhalte, die Urheberrechte verletzen, gegen Datenschutz oder Persönlichkeitsrechte verstoßen oder anderweitig rechtswidrig sind. Fehler und Meinungsverschiedenheiten sind kein Grund für eine Meldung: Weise in der Diskussion des Artikels darauf hin. Mehr dazu erklärt die Seite Feedback geben.",
 								"type": "text"
 							}
 						],
@@ -102,7 +102,7 @@
 							{
 								"content": [
 									{
-										"text": "Gib deine E-Mail-Adresse ein, damit der Betreiber dir antworten kann.",
+										"text": "Gib deine E-Mail-Adresse ein, damit das Moderationsteam dir antworten kann.",
 										"type": "text"
 									}
 								],
@@ -136,7 +136,7 @@
 					{
 						"content": [
 							{
-								"text": "Du erhältst eine Vorgangsnummer, aber keine Bestätigungs-E-Mail. Notiere dir die Vorgangsnummer, falls du den Betreiber wegen deiner Meldung kontaktierst.",
+								"text": "Du erhältst eine Vorgangsnummer, aber keine Bestätigungs-E-Mail. Notiere dir die Vorgangsnummer, falls du das Moderationsteam wegen deiner Meldung kontaktierst.",
 								"type": "text"
 							}
 						],
@@ -146,7 +146,7 @@
 					{
 						"content": [
 							{
-								"text": "Meldungen bearbeitet der Betreiber der Installation. Deine Meldung samt E-Mail-Adresse wird verschlüsselt gespeichert und nur verwendet, um sie zu prüfen und zu beantworten. Deine Identität wird nicht automatisch an die Autorinnen und Autoren weitergegeben. Dringende Fälle, etwa offengelegte private Daten, werden zuerst bearbeitet.",
+								"text": "Meldungen bearbeitet das Moderationsteam. Deine Meldung samt E-Mail-Adresse wird verschlüsselt gespeichert und nur verwendet, um sie zu prüfen und zu beantworten. Deine Identität wird nicht automatisch an die Autorinnen und Autoren weitergegeben. Dringende Fälle, etwa offengelegte private Daten, werden zuerst bearbeitet.",
 								"type": "text"
 							}
 						],
@@ -177,7 +177,7 @@
 					{
 						"content": [
 							{
-								"text": "Entfernt der Betreiber Teile eines Artikels, tritt ein Platzhalter wie „Inhalt entfernt“ an ihre Stelle, im aktuellen Artikel und in früheren Versionen. Die Entfernung ist endgültig. Die Seite Moderation unter Richtlinien erklärt, was entfernt werden kann und was du danach siehst.",
+								"text": "Werden Teile eines Artikels entfernt, tritt ein Platzhalter wie „Inhalt entfernt“ an ihre Stelle, im aktuellen Artikel und in früheren Versionen. Die Entfernung ist endgültig. Die Seite Moderation unter Richtlinien erklärt, was entfernt werden kann und was du danach siehst.",
 								"type": "text"
 							}
 						],
@@ -218,7 +218,7 @@
 					{
 						"content": [
 							{
-								"text": "Wenn du mit einer Entscheidung nicht einverstanden bist, wende dich über den Kontakt auf der Seite Inhalte melden an den Betreiber und nenne deine Vorgangsnummer. Mehr dazu erklärt die Seite Moderation unter Richtlinien im Abschnitt „Widerspruch“.",
+								"text": "Wenn du mit einer Entscheidung nicht einverstanden bist, wende dich über den Kontakt auf der Seite Inhalte melden an das Moderationsteam und nenne deine Vorgangsnummer. Mehr dazu erklärt die Seite Moderation unter Richtlinien im Abschnitt „Widerspruch“.",
 								"type": "text"
 							}
 						],
@@ -249,7 +249,7 @@
 					{
 						"content": [
 							{
-								"text": "Manche Installationen nehmen Meldungen nicht selbst an. Die Seite zeigt dann die E-Mail-Adresse des Betreibers oder einen Link zu seinem eigenen Meldeformular.",
+								"text": "Ist das Formular nicht verfügbar, zeigt die Seite Inhalte melden stattdessen eine E-Mail-Adresse oder einen Link zu einem anderen Meldeformular.",
 								"type": "text"
 							}
 						],

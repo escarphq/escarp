@@ -1182,7 +1182,7 @@
 								]
 							},
 							{
-								"text": " Improve rather than delete. If an article is weak, fix what you can. If something is wrong, correct it or restore an earlier version, and say why. In the browser, editing articles and restoring versions are switched on together with Rhemon Studio, which is off by default.",
+								"text": " Improve rather than delete. If an article is weak, fix what you can. If something is wrong, correct it or restore an earlier version, and say why. Editing articles and restoring versions in the browser are not available yet. They come with Rhemon Studio.",
 								"type": "text"
 							}
 						],

@@ -63,7 +63,7 @@
 					{
 						"content": [
 							{
-								"text": "Studio und der einfache Editor sind Teil der Rhemon-Software, aber standardmäßig ausgeschaltet. Solange sie ausgeschaltet sind, zeigen Artikel keinen Link zum Bearbeiten, und die Seiten beider Editoren lassen sich nicht öffnen. Der Betreiber einer Installation kann sie zum Ausprobieren gemeinsam einschalten.",
+								"text": "Studio und der einfache Editor sind noch nicht verfügbar. Bis dahin zeigen Artikel keinen Link zum Bearbeiten, und die Seiten beider Editoren lassen sich nicht öffnen.",
 								"type": "text"
 							}
 						],

@@ -13,7 +13,7 @@
 					"01a299d3-8de2-737d-b509-ad7bdc5da19d",
 					"01a299d3-8de2-737d-b509-ad80a3e68291",
 					"01a299d3-8de2-737d-b509-ad862599f0e3",
-					"01a299d3-8de2-737d-b509-ad909e95c29f"
+					"01a299d3-8de2-737d-b509-ad8f649671db"
 				],
 				"type": "article"
 			},
@@ -41,7 +41,7 @@
 					{
 						"content": [
 							{
-								"text": "Rhemon ist in einer frühen Entwicklungsphase. Diese Seite beschreibt den Stand der Software. Die Installation, die du nutzt, kann eine ältere Version verwenden oder Teile ausgeschaltet haben.",
+								"text": "Rhemon ist in einer frühen Entwicklungsphase. Diese Seite beschreibt, was Rhemon heute kann und was als Nächstes kommt.",
 								"type": "text"
 							}
 						],
@@ -192,7 +192,7 @@
 										]
 									},
 									{
-										"text": " ein Formular für rechtswidrige Inhalte oder der Kontakt des Betreibers.",
+										"text": " ein Formular, um rechtswidrige Inhalte zu melden.",
 										"type": "text"
 									}
 								],
@@ -210,7 +210,7 @@
 										]
 									},
 									{
-										"text": " Betreiber können Konten über Rollen Berechtigungen geben, Meldungen bearbeiten, Bilder, Texte, Kommentare und andere Inhalte entfernen, Konten einschränken und Artikel schützen. Das meiste davon geschieht in Rhemon Console, dem Moderationsbereich der Webanwendung. Kommentare werden in der Diskussion selbst entfernt.",
+										"text": " Berechtigungen, die über Rollen vergeben werden, um Meldungen zu bearbeiten, Bilder, Texte, Kommentare und andere Inhalte zu entfernen, Konten einzuschränken und Artikel zu schützen. Das meiste davon geschieht in Rhemon Console, dem Moderationsbereich der Webanwendung. Kommentare werden in der Diskussion selbst entfernt.",
 										"type": "text"
 									}
 								],
@@ -219,7 +219,7 @@
 							{
 								"content": [
 									{
-										"text": "Rhemon selbst betreiben:",
+										"text": "Self-Hosting:",
 										"type": "text",
 										"marks": [
 											{
@@ -228,7 +228,7 @@
 										]
 									},
 									{
-										"text": " eine Konfiguration für den eigenen Computer und eine für eine öffentliche Installation, mit Anleitung.",
+										"text": " eine Konfiguration, um Rhemon auf dem eigenen Computer oder Server zu betreiben, mit Anleitung.",
 										"type": "text"
 									}
 								],
@@ -292,7 +292,7 @@
 										]
 									},
 									{
-										"text": " Die Seite Rhemon Studio beschreibt, wie weit Studio und der einfache Editor sind. Beide sind standardmäßig ausgeschaltet. Das Wiederherstellen früherer Versionen und das Rückgängigmachen einzelner Änderungen im Browser werden zusammen mit ihnen eingeschaltet.",
+										"text": " Die Seite Rhemon Studio beschreibt, wie weit Studio und der einfache Editor sind. Beide sind noch nicht verfügbar. Das Wiederherstellen früherer Versionen und das Rückgängigmachen einzelner Änderungen im Browser kommen mit ihnen.",
 										"type": "text"
 									}
 								],
@@ -376,7 +376,7 @@
 							{
 								"content": [
 									{
-										"text": "Es gibt noch keine offiziell veröffentlichte Version. Aktualisierungen können Änderungen bringen, die beim Betrieb Handarbeit erfordern.",
+										"text": "Es gibt noch keine offiziell veröffentlichte Version.",
 										"type": "text"
 									}
 								],
@@ -385,7 +385,7 @@
 							{
 								"content": [
 									{
-										"text": "Das Rhemon-Projekt betreibt noch keine öffentlich zugängliche Installation.",
+										"text": "Rhemon ist noch nicht öffentlich zugänglich.",
 										"type": "text"
 									}
 								],
@@ -403,7 +403,7 @@
 							{
 								"content": [
 									{
-										"text": "Betreiber können eine Installation privat schalten und die Registrierung nur mit Einladung erlauben. Die Webanwendung unterstützt das noch nicht, eine solche Installation lässt sich deshalb nur über die Programmierschnittstelle nutzen.",
+										"text": "Automatische Tests der Oberfläche laufen nur in Chromium. In anderen Browsern können Fehler auftreten, die noch niemand bemerkt hat.",
 										"type": "text"
 									}
 								],
@@ -412,20 +412,11 @@
 							{
 								"content": [
 									{
-										"text": "Automatische Tests der Oberfläche laufen nur in Chromium. In anderen Browsern können Fehler auftreten, die noch niemand bemerkt hat.",
-										"type": "text"
-									}
-								],
-								"id": "01a299d3-8de2-737d-b509-ad8e7729b966"
-							},
-							{
-								"content": [
-									{
 										"text": "Die Dokumente unter Richtlinien sind Entwürfe und noch nicht in Kraft.",
 										"type": "text"
 									}
 								],
-								"id": "01a299d3-8de2-737d-b509-ad8f649671db"
+								"id": "01a299d3-8de2-737d-b509-ad8e7729b966"
 							}
 						],
 						"ordered": false,
@@ -434,14 +425,14 @@
 				],
 				"type": "text"
 			},
-			"01a299d3-8de2-737d-b509-ad909e95c29f": {
+			"01a299d3-8de2-737d-b509-ad8f649671db": {
 				"children": [
-					"01a299d3-8de2-737d-b509-ad91fd393505",
-					"01a299d3-8de2-737d-b509-ad92e521f500"
+					"01a299d3-8de2-737d-b509-ad909e95c29f",
+					"01a299d3-8de2-737d-b509-ad91fd393505"
 				],
 				"type": "section"
 			},
-			"01a299d3-8de2-737d-b509-ad91fd393505": {
+			"01a299d3-8de2-737d-b509-ad909e95c29f": {
 				"content": [
 					{
 						"text": "Die Entwicklung verfolgen",
@@ -450,7 +441,7 @@
 				],
 				"type": "heading"
 			},
-			"01a299d3-8de2-737d-b509-ad92e521f500": {
+			"01a299d3-8de2-737d-b509-ad91fd393505": {
 				"blocks": [
 					{
 						"content": [
@@ -473,7 +464,7 @@
 								"type": "text"
 							}
 						],
-						"id": "01a299d3-8de3-75ce-8e1b-e7f1bf928e94",
+						"id": "01a299d3-8de2-737d-b509-ad92e521f500",
 						"type": "paragraph"
 					},
 					{
@@ -483,7 +474,7 @@
 								"type": "text"
 							}
 						],
-						"id": "01a299d3-8de3-75ce-8e1b-e7f227f59458",
+						"id": "01a299d3-8de3-75ce-8e1b-e7f1bf928e94",
 						"type": "paragraph"
 					}
 				],

@@ -1082,7 +1082,7 @@
 					{
 						"content": [
 							{
-								"text": "In the browser, you add, edit and cite sources in the simple editor. Rhemon Studio only shows the sources an article already has and keeps them. Both editors are switched off by default.",
+								"text": "In the browser, you add, edit and cite sources in the simple editor. Rhemon Studio only shows the sources an article already has and keeps them. Neither editor is available yet.",
 								"type": "text"
 							}
 						],

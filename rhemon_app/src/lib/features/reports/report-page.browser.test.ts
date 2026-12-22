@@ -73,9 +73,9 @@ describe('report page without a form', () => {
 		expect(main.querySelector('form')).toBeNull();
 		const email = main.querySelector<HTMLAnchorElement>('a[href^="mailto:"]');
 		expect(email?.href).toBe('mailto:reports@operator.example');
-		expect(email?.textContent).toBe('Email the operator');
+		expect(email?.textContent).toBe('Email the moderation team');
 		const form = main.querySelector<HTMLAnchorElement>('a[target="_blank"]');
-		expect(form?.textContent?.trim()).toBe("Open the operator's report form (opens in a new tab)");
+		expect(form?.textContent?.trim()).toBe('Open the report form (opens in a new tab)');
 		expect(form?.href).toBe('https://operator.example/report');
 		expect(form?.rel).toBe('external noopener noreferrer');
 		expect(main.querySelector('h1')?.textContent).toBe('Report content');
@@ -86,9 +86,7 @@ describe('report page without a form', () => {
 		await openReport(WITHOUT_CONTACT);
 
 		const main = query('main');
-		expect(main.textContent).toContain(
-			'The operator of this installation has not published a contact for reports yet.'
-		);
+		expect(main.textContent).toContain('No contact for reports has been published yet.');
 		expect(main.querySelector('a[href^="mailto:"]')).toBeNull();
 		expect(main.textContent).toContain('What to include');
 		expect(main.textContent).not.toMatch(DEADLINE_WORDING);

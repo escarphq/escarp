@@ -10,9 +10,9 @@
 					"01a299d3-8e0e-7576-9f57-24b29ffdec26",
 					"01a299d3-8e0e-7576-9f57-24b352a1a8b6",
 					"01a299d3-8e0e-7576-9f57-24b68a258d71",
-					"01a299d3-8e0e-7576-9f57-24c17a717ba2",
-					"01a299d3-8e0e-7576-9f57-24cebc6a3519",
-					"01a299d3-8e0e-7576-9f57-24d2ce5abbe2"
+					"01a299d3-8e0e-7576-9f57-24c068f66a71",
+					"01a299d3-8e0e-7576-9f57-24cda6392c3d",
+					"01a299d3-8e0e-7576-9f57-24d169d7a884"
 				],
 				"type": "article"
 			},
@@ -71,7 +71,7 @@
 					{
 						"content": [
 							{
-								"text": "The software project uses GitHub. The operator of an installation is responsible for the accounts and content on that installation, so reports about content go to the operator, not to the software project.",
+								"text": "Rhemon is developed on GitHub, and errors, ideas and security problems are handled there. Reports about content never belong on GitHub, because everything there is public.",
 								"type": "text"
 							}
 						],
@@ -207,7 +207,7 @@
 										]
 									},
 									{
-										"text": " where Rhemon Studio is switched on, you can correct the article or restore an earlier version yourself. It is switched off by default, so otherwise you can only point the mistake out to the operator of the installation.",
+										"text": " point them out in the discussion of the article. Once writing in the browser is available, you can also correct the article or restore an earlier version yourself.",
 										"type": "text"
 									}
 								],
@@ -216,28 +216,18 @@
 						],
 						"ordered": false,
 						"type": "list"
-					},
-					{
-						"content": [
-							{
-								"text": "If you do not have a GitHub account, use the contact that the operator of the installation has published for feedback, if there is one.",
-								"type": "text"
-							}
-						],
-						"id": "01a299d3-8e0e-7576-9f57-24c068f66a71",
-						"type": "paragraph"
 					}
 				],
 				"type": "text"
 			},
-			"01a299d3-8e0e-7576-9f57-24c17a717ba2": {
+			"01a299d3-8e0e-7576-9f57-24c068f66a71": {
 				"children": [
-					"01a299d3-8e0e-7576-9f57-24c28c2ec71d",
-					"01a299d3-8e0e-7576-9f57-24c3ce706337"
+					"01a299d3-8e0e-7576-9f57-24c17a717ba2",
+					"01a299d3-8e0e-7576-9f57-24c28c2ec71d"
 				],
 				"type": "section"
 			},
-			"01a299d3-8e0e-7576-9f57-24c28c2ec71d": {
+			"01a299d3-8e0e-7576-9f57-24c17a717ba2": {
 				"content": [
 					{
 						"text": "Write a useful error report",
@@ -246,7 +236,7 @@
 				],
 				"type": "heading"
 			},
-			"01a299d3-8e0e-7576-9f57-24c3ce706337": {
+			"01a299d3-8e0e-7576-9f57-24c28c2ec71d": {
 				"blocks": [
 					{
 						"content": [
@@ -255,11 +245,11 @@
 								"type": "text"
 							}
 						],
-						"id": "01a299d3-8e0e-7576-9f57-24c42d44821e",
+						"id": "01a299d3-8e0e-7576-9f57-24c3ce706337",
 						"type": "paragraph"
 					},
 					{
-						"id": "01a299d3-8e0e-7576-9f57-24c5cff643e3",
+						"id": "01a299d3-8e0e-7576-9f57-24c42d44821e",
 						"items": [
 							{
 								"content": [
@@ -277,7 +267,7 @@
 										"type": "text"
 									}
 								],
-								"id": "01a299d3-8e0e-7576-9f57-24c680cfe0dc"
+								"id": "01a299d3-8e0e-7576-9f57-24c5cff643e3"
 							},
 							{
 								"content": [
@@ -295,7 +285,7 @@
 										"type": "text"
 									}
 								],
-								"id": "01a299d3-8e0e-7576-9f57-24c7ef7bdac4"
+								"id": "01a299d3-8e0e-7576-9f57-24c680cfe0dc"
 							},
 							{
 								"content": [
@@ -313,7 +303,7 @@
 										"type": "text"
 									}
 								],
-								"id": "01a299d3-8e0e-7576-9f57-24c8cfb396ee"
+								"id": "01a299d3-8e0e-7576-9f57-24c7ef7bdac4"
 							},
 							{
 								"content": [
@@ -331,7 +321,7 @@
 										"type": "text"
 									}
 								],
-								"id": "01a299d3-8e0e-7576-9f57-24c98b484140"
+								"id": "01a299d3-8e0e-7576-9f57-24c8cfb396ee"
 							},
 							{
 								"content": [
@@ -349,7 +339,7 @@
 										"type": "text"
 									}
 								],
-								"id": "01a299d3-8e0e-7576-9f57-24cac6a8e733"
+								"id": "01a299d3-8e0e-7576-9f57-24c98b484140"
 							},
 							{
 								"content": [
@@ -363,11 +353,11 @@
 										]
 									},
 									{
-										"text": " Give the date and approximate time, with your time zone, so that the operator can find the event in the logs.",
+										"text": " Give the date and approximate time, with your time zone, so that the event can be found in the logs.",
 										"type": "text"
 									}
 								],
-								"id": "01a299d3-8e0e-7576-9f57-24cbfb328c95"
+								"id": "01a299d3-8e0e-7576-9f57-24cac6a8e733"
 							},
 							{
 								"content": [
@@ -385,7 +375,7 @@
 										"type": "text"
 									}
 								],
-								"id": "01a299d3-8e0e-7576-9f57-24ccfc25241b"
+								"id": "01a299d3-8e0e-7576-9f57-24cbfb328c95"
 							}
 						],
 						"ordered": true,
@@ -398,20 +388,20 @@
 								"type": "text"
 							}
 						],
-						"id": "01a299d3-8e0e-7576-9f57-24cda6392c3d",
+						"id": "01a299d3-8e0e-7576-9f57-24ccfc25241b",
 						"type": "paragraph"
 					}
 				],
 				"type": "text"
 			},
-			"01a299d3-8e0e-7576-9f57-24cebc6a3519": {
+			"01a299d3-8e0e-7576-9f57-24cda6392c3d": {
 				"children": [
-					"01a299d3-8e0e-7576-9f57-24cfb3e5a84f",
-					"01a299d3-8e0e-7576-9f57-24d026e9bfbc"
+					"01a299d3-8e0e-7576-9f57-24cebc6a3519",
+					"01a299d3-8e0e-7576-9f57-24cfb3e5a84f"
 				],
 				"type": "section"
 			},
-			"01a299d3-8e0e-7576-9f57-24cfb3e5a84f": {
+			"01a299d3-8e0e-7576-9f57-24cebc6a3519": {
 				"content": [
 					{
 						"text": "What not to include",
@@ -420,7 +410,7 @@
 				],
 				"type": "heading"
 			},
-			"01a299d3-8e0e-7576-9f57-24d026e9bfbc": {
+			"01a299d3-8e0e-7576-9f57-24cfb3e5a84f": {
 				"blocks": [
 					{
 						"content": [
@@ -429,20 +419,20 @@
 								"type": "text"
 							}
 						],
-						"id": "01a299d3-8e0e-7576-9f57-24d169d7a884",
+						"id": "01a299d3-8e0e-7576-9f57-24d026e9bfbc",
 						"type": "paragraph"
 					}
 				],
 				"type": "text"
 			},
-			"01a299d3-8e0e-7576-9f57-24d2ce5abbe2": {
+			"01a299d3-8e0e-7576-9f57-24d169d7a884": {
 				"children": [
-					"01a299d3-8e0e-7576-9f57-24d321c8b6d9",
-					"01a299d3-8e0e-7576-9f57-24d4f30f3099"
+					"01a299d3-8e0e-7576-9f57-24d2ce5abbe2",
+					"01a299d3-8e0e-7576-9f57-24d321c8b6d9"
 				],
 				"type": "section"
 			},
-			"01a299d3-8e0e-7576-9f57-24d321c8b6d9": {
+			"01a299d3-8e0e-7576-9f57-24d2ce5abbe2": {
 				"content": [
 					{
 						"text": "What happens next",
@@ -451,7 +441,7 @@
 				],
 				"type": "heading"
 			},
-			"01a299d3-8e0e-7576-9f57-24d4f30f3099": {
+			"01a299d3-8e0e-7576-9f57-24d321c8b6d9": {
 				"blocks": [
 					{
 						"content": [
@@ -460,7 +450,7 @@
 								"type": "text"
 							}
 						],
-						"id": "01a299d3-8e0e-7576-9f57-24d5afd9e588",
+						"id": "01a299d3-8e0e-7576-9f57-24d4f30f3099",
 						"type": "paragraph"
 					}
 				],

@@ -985,7 +985,7 @@
 					{
 						"content": [
 							{
-								"text": "In the third case, do not answer in kind. Correct what was done to the article, keep your edit summary factual and note the addresses of the versions concerned, because the history shows who published what and when. If you are not sure whether something is unlawful, you may report it and say so. If the operator of the installation has published a contact, you can write to them there. If you feel in danger, contact the police or a support service; Rhemon cannot help in an emergency.",
+								"text": "In the third case, do not answer in kind. Correct what was done to the article, keep your edit summary factual and note the addresses of the versions concerned, because the history shows who published what and when. If you are not sure whether something is unlawful, you may report it and say so. You can also write to the moderation team through the contact on the Report content page. If you feel in danger, contact the police or a support service; Rhemon cannot help in an emergency.",
 								"type": "text"
 							}
 						],
@@ -995,7 +995,7 @@
 					{
 						"content": [
 							{
-								"text": "In the browser, editing articles and restoring versions are switched on together with Rhemon Studio, which is off by default. Where Studio is off, you can read the history, compare versions and report unlawful content in the browser, but not correct an article yourself.",
+								"text": "Editing articles and restoring versions in the browser are not available yet. They come with Rhemon Studio. Until then, you can read the history, compare versions and report unlawful content in the browser, but not correct an article yourself.",
 								"type": "text"
 							}
 						],
@@ -1084,7 +1084,7 @@
 										]
 									},
 									{
-										"text": " The operator or authorized moderators permanently remove images and, in legal and protection cases, text from the current and earlier versions.",
+										"text": " Authorized moderators permanently remove images and, in legal and protection cases, text from the current and earlier versions.",
 										"type": "text"
 									}
 								],

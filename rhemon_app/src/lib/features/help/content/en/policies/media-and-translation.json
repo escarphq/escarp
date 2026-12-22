@@ -1185,7 +1185,7 @@
 					{
 						"content": [
 							{
-								"text": "If an article was created with Rhemon's own translation function, Rhemon records the source version and shows it with a link to its contributors. The function belongs to Rhemon Studio, like editing articles and restoring versions in the browser. Studio is switched off by default.",
+								"text": "If an article was created with Rhemon's own translation function, Rhemon records the source version and shows it with a link to its contributors. The function belongs to Rhemon Studio, like editing articles and restoring versions in the browser. Studio is not available yet.",
 								"type": "text"
 							}
 						],

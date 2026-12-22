@@ -41,7 +41,7 @@
 					{
 						"content": [
 							{
-								"text": "The Report content page is linked at the bottom of every page. Use it for content that infringes copyright, violates privacy or personality rights, or is otherwise unlawful. Mistakes and disagreements are no reason for a report: where Rhemon Studio is switched on, you can correct the article or restore an earlier version yourself. It is switched off by default; the Give feedback page explains what to do then.",
+								"text": "The Report content page is linked at the bottom of every page. Use it for content that infringes copyright, violates privacy or personality rights, or is otherwise unlawful. Mistakes and disagreements are no reason for a report: point them out in the discussion of the article. The Give feedback page explains more.",
 								"type": "text"
 							}
 						],
@@ -102,7 +102,7 @@
 							{
 								"content": [
 									{
-										"text": "Enter your email address, so that the operator can answer you.",
+										"text": "Enter your email address, so that the moderation team can answer you.",
 										"type": "text"
 									}
 								],
@@ -136,7 +136,7 @@
 					{
 						"content": [
 							{
-								"text": "You receive a case reference, but no confirmation email. Note the reference if you contact the operator about your report.",
+								"text": "You receive a case reference, but no confirmation email. Note the reference if you contact the moderation team about your report.",
 								"type": "text"
 							}
 						],
@@ -146,7 +146,7 @@
 					{
 						"content": [
 							{
-								"text": "The operator of the installation handles reports. Your report, including your email address, is stored encrypted and used only to assess and answer it. Your identity is not passed on to the authors automatically. Urgent cases, such as exposed private data, are handled first.",
+								"text": "The moderation team handles reports. Your report, including your email address, is stored encrypted and used only to assess and answer it. Your identity is not passed on to the authors automatically. Urgent cases, such as exposed private data, are handled first.",
 								"type": "text"
 							}
 						],
@@ -177,7 +177,7 @@
 					{
 						"content": [
 							{
-								"text": "If the operator removes parts of an article, a placeholder such as \"Content removed\" takes their place, in the current article and in earlier versions. The removal is permanent. The Moderation page in Policies explains what can be removed and what you see afterwards.",
+								"text": "If parts of an article are removed, a placeholder such as \"Content removed\" takes their place, in the current article and in earlier versions. The removal is permanent. The Moderation page in Policies explains what can be removed and what you see afterwards.",
 								"type": "text"
 							}
 						],
@@ -218,7 +218,7 @@
 					{
 						"content": [
 							{
-								"text": "If you disagree with a decision, contact the operator through the contact on the Report content page and quote your case reference. The Moderation page in Policies explains more under \"Objections\".",
+								"text": "If you disagree with a decision, contact the moderation team through the contact on the Report content page and quote your case reference. The Moderation page in Policies explains more under \"Objections\".",
 								"type": "text"
 							}
 						],
@@ -249,7 +249,7 @@
 					{
 						"content": [
 							{
-								"text": "Some installations do not accept reports themselves. The page then shows the operator's email address or a link to the operator's own report form.",
+								"text": "If the form is not available, the Report content page shows an email address or a link to another report form instead.",
 								"type": "text"
 							}
 						],

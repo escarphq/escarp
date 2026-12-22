@@ -54,7 +54,7 @@
 					{
 						"content": [
 							{
-								"text": "In the browser, editing articles and restoring versions are switched on together with Rhemon Studio, which is off by default.",
+								"text": "Editing articles and restoring versions in the browser are not available yet. They come with Rhemon Studio.",
 								"type": "text"
 							}
 						],

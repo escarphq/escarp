@@ -221,6 +221,16 @@
 						],
 						"id": "01a28e00-0096-73c2-a74e-b745e8d3c959",
 						"type": "paragraph"
+					},
+					{
+						"content": [
+							{
+								"text": "If you run your own installation, you are responsible for its accounts and content and handle reports about unlawful content. Publish your own terms of service, privacy policy and legal notice, and set their addresses in the configuration so that they are linked at the bottom of every page. The Help Center and the policies describe Rhemon itself; adapt them to your installation. The Rhemon team does not run other people's installations and does not handle reports about their content.",
+								"type": "text"
+							}
+						],
+						"id": "01a29b0d-1915-726e-8f08-95b198e8eaca",
+						"type": "paragraph"
 					}
 				],
 				"type": "text"

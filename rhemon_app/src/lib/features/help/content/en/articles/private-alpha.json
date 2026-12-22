@@ -189,7 +189,7 @@
 					{
 						"content": [
 							{
-								"text": "Rhemon is unfinished software. Expect errors, missing functions and changes without notice. Pages may be slow or unavailable, and the operator of the installation may restart or update it at any time.",
+								"text": "Rhemon is unfinished software. Expect errors, missing functions and changes without notice. Pages may be slow or unavailable, and Rhemon may be restarted or updated at any time.",
 								"type": "text"
 							}
 						],
@@ -271,7 +271,7 @@
 							{
 								"content": [
 									{
-										"text": "Whatever you publish is visible to everyone who has access to the installation.",
+										"text": "Whatever you publish is visible to everyone who uses Rhemon.",
 										"type": "text"
 									}
 								],
@@ -289,7 +289,7 @@
 							{
 								"content": [
 									{
-										"text": "Removal of content by the operator is permanent. Removed content is also taken out of earlier versions.",
+										"text": "Removal of content by the moderation team is permanent. Removed content is also taken out of earlier versions.",
 										"type": "text"
 									}
 								],
@@ -481,7 +481,7 @@
 							{
 								"content": [
 									{
-										"text": "Writing and designing articles, uploading images for articles or your profile picture, restoring earlier versions and undoing single changes. These functions come with Rhemon Studio and the simple editor, which exist in the code but are switched off by default.",
+										"text": "Writing and designing articles, uploading images for articles or your profile picture, restoring earlier versions and undoing single changes. These functions come with Rhemon Studio and the simple editor, which are not available yet.",
 										"type": "text"
 									}
 								],
@@ -552,7 +552,7 @@
 					{
 						"content": [
 							{
-								"text": "Rhemon can limit reading and registration to invited people, but the web application does not support this yet. Whether and how a test phase is limited to invited people is decided by the operator of the installation. This page makes no promise about dates, numbers of testers or applications.",
+								"text": "Whether and how the test phase is limited to invited people has not been decided yet. Access by invitation is not possible in the web application yet. This page makes no promise about dates, numbers of testers or applications.",
 								"type": "text"
 							}
 						],

@@ -985,7 +985,7 @@
 					{
 						"content": [
 							{
-								"text": "Antworte im dritten Fall nicht auf dieselbe Weise. Korrigiere, was am Artikel angerichtet wurde, halte deine Zusammenfassung sachlich und notiere dir die Adressen der betroffenen Versionen, denn die Versionsgeschichte zeigt, wer was wann veröffentlicht hat. Wenn du nicht sicher bist, ob etwas rechtswidrig ist, darfst du es melden und das dazusagen. Hat der Betreiber der Installation einen Kontakt veröffentlicht, kannst du ihm dort schreiben. Wenn du dich in Gefahr fühlst, wende dich an die Polizei oder eine Beratungsstelle; Rhemon kann im Notfall nicht helfen.",
+								"text": "Antworte im dritten Fall nicht auf dieselbe Weise. Korrigiere, was am Artikel angerichtet wurde, halte deine Zusammenfassung sachlich und notiere dir die Adressen der betroffenen Versionen, denn die Versionsgeschichte zeigt, wer was wann veröffentlicht hat. Wenn du nicht sicher bist, ob etwas rechtswidrig ist, darfst du es melden und das dazusagen. Du kannst dem Moderationsteam auch über den Kontakt auf der Seite Inhalte melden schreiben. Wenn du dich in Gefahr fühlst, wende dich an die Polizei oder eine Beratungsstelle; Rhemon kann im Notfall nicht helfen.",
 								"type": "text"
 							}
 						],
@@ -995,7 +995,7 @@
 					{
 						"content": [
 							{
-								"text": "Im Browser werden das Bearbeiten von Artikeln und das Wiederherstellen von Versionen zusammen mit Rhemon Studio eingeschaltet, das standardmäßig ausgeschaltet ist. Wo Studio ausgeschaltet ist, kannst du im Browser die Versionsgeschichte lesen, Versionen vergleichen und rechtswidrige Inhalte melden, aber einen Artikel nicht selbst korrigieren.",
+								"text": "Artikel bearbeiten und Versionen wiederherstellen ist im Browser noch nicht möglich. Beides kommt mit Rhemon Studio. Bis dahin kannst du im Browser die Versionsgeschichte lesen, Versionen vergleichen und rechtswidrige Inhalte melden, aber einen Artikel nicht selbst korrigieren.",
 								"type": "text"
 							}
 						],
@@ -1084,7 +1084,7 @@
 										]
 									},
 									{
-										"text": " Der Betreiber oder befugte Moderatorinnen und Moderatoren entfernen Bilder und, in rechtlichen Fällen und zum Schutz von Personen, Texte aus der aktuellen und aus früheren Versionen endgültig.",
+										"text": " Befugte Moderatorinnen und Moderatoren entfernen Bilder und, in rechtlichen Fällen und zum Schutz von Personen, Texte aus der aktuellen und aus früheren Versionen endgültig.",
 										"type": "text"
 									}
 								],

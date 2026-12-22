@@ -19,8 +19,8 @@
 					"01a299d3-8dd3-7460-8a85-bc9d5409ba6e",
 					"01a299d3-8dd3-7460-8a85-bca1cb5b2c77",
 					"01a299d3-8dd4-7484-b9e9-62837cc63a09",
-					"01a299d3-8dd4-7484-b9e9-6288a72a73ce",
-					"01a299d3-8dd4-7484-b9e9-62913b52ef65"
+					"01a299d3-8dd4-7484-b9e9-62872b94bb81",
+					"01a299d3-8dd4-7484-b9e9-6290bd20c3aa"
 				],
 				"type": "article"
 			},
@@ -79,7 +79,7 @@
 					{
 						"content": [
 							{
-								"text": "Nobody owns an article. Changes are published immediately, without an approval queue. Every published version stays in the public history with its date, its author and a summary, so you can see how an article has changed. If the operator has to remove content, for example because it is unlawful, a notice takes its place.",
+								"text": "Nobody owns an article. Changes are published immediately, without an approval queue. Every published version stays in the public history with its date, its author and a summary, so you can see how an article has changed. If content has to be removed, for example because it is unlawful, a notice takes its place.",
 								"type": "text"
 							}
 						],
@@ -181,7 +181,7 @@
 			"01a299d3-8dd4-7484-b9e9-6284604f00d9": {
 				"content": [
 					{
-						"text": "Who runs an installation",
+						"text": "Who is responsible",
 						"type": "text"
 					}
 				],
@@ -192,34 +192,24 @@
 					{
 						"content": [
 							{
-								"text": "Rhemon is software that anyone can install and run. The person or organization that does so is the operator of the installation. The operator is responsible for its accounts and content, and handles reports about unlawful content. If the operator has published terms, a privacy policy or a legal notice, they are linked at the bottom of every page.",
+								"text": "Rhemon is run by the Rhemon team. Reports about unlawful content are handled by the moderation team. Who is legally responsible for Rhemon is stated in the legal notice. The legal notice, the terms of service and the privacy policy are linked at the bottom of every page as soon as they are published.",
 								"type": "text"
 							}
 						],
 						"id": "01a299d3-8dd4-7484-b9e9-6286681056ba",
 						"type": "paragraph"
-					},
-					{
-						"content": [
-							{
-								"text": "The Rhemon project develops the software. It does not run other people's installations and does not handle reports about their content.",
-								"type": "text"
-							}
-						],
-						"id": "01a299d3-8dd4-7484-b9e9-62872b94bb81",
-						"type": "paragraph"
 					}
 				],
 				"type": "text"
 			},
-			"01a299d3-8dd4-7484-b9e9-6288a72a73ce": {
+			"01a299d3-8dd4-7484-b9e9-62872b94bb81": {
 				"children": [
-					"01a299d3-8dd4-7484-b9e9-62893b54154d",
-					"01a299d3-8dd4-7484-b9e9-628aafda9efc"
+					"01a299d3-8dd4-7484-b9e9-6288a72a73ce",
+					"01a299d3-8dd4-7484-b9e9-62893b54154d"
 				],
 				"type": "section"
 			},
-			"01a299d3-8dd4-7484-b9e9-62893b54154d": {
+			"01a299d3-8dd4-7484-b9e9-6288a72a73ce": {
 				"content": [
 					{
 						"text": "What is free",
@@ -228,10 +218,10 @@
 				],
 				"type": "heading"
 			},
-			"01a299d3-8dd4-7484-b9e9-628aafda9efc": {
+			"01a299d3-8dd4-7484-b9e9-62893b54154d": {
 				"blocks": [
 					{
-						"id": "01a299d3-8dd4-7484-b9e9-628bf7856f15",
+						"id": "01a299d3-8dd4-7484-b9e9-628aafda9efc",
 						"items": [
 							{
 								"content": [
@@ -249,7 +239,7 @@
 										"type": "text"
 									}
 								],
-								"id": "01a299d3-8dd4-7484-b9e9-628c1a8cf4ab"
+								"id": "01a299d3-8dd4-7484-b9e9-628bf7856f15"
 							},
 							{
 								"content": [
@@ -281,7 +271,7 @@
 										"type": "text"
 									}
 								],
-								"id": "01a299d3-8dd4-7484-b9e9-628d8dc34e35"
+								"id": "01a299d3-8dd4-7484-b9e9-628c1a8cf4ab"
 							},
 							{
 								"content": [
@@ -313,7 +303,7 @@
 										"type": "text"
 									}
 								],
-								"id": "01a299d3-8dd4-7484-b9e9-628e5d34e710"
+								"id": "01a299d3-8dd4-7484-b9e9-628d8dc34e35"
 							},
 							{
 								"content": [
@@ -331,7 +321,7 @@
 										"type": "text"
 									}
 								],
-								"id": "01a299d3-8dd4-7484-b9e9-628fa67a95c6"
+								"id": "01a299d3-8dd4-7484-b9e9-628e5d34e710"
 							}
 						],
 						"ordered": false,
@@ -344,20 +334,20 @@
 								"type": "text"
 							}
 						],
-						"id": "01a299d3-8dd4-7484-b9e9-6290bd20c3aa",
+						"id": "01a299d3-8dd4-7484-b9e9-628fa67a95c6",
 						"type": "paragraph"
 					}
 				],
 				"type": "text"
 			},
-			"01a299d3-8dd4-7484-b9e9-62913b52ef65": {
+			"01a299d3-8dd4-7484-b9e9-6290bd20c3aa": {
 				"children": [
-					"01a299d3-8dd4-7484-b9e9-62921ab09486",
-					"01a299d3-8dd4-7484-b9e9-6293948bdb64"
+					"01a299d3-8dd4-7484-b9e9-62913b52ef65",
+					"01a299d3-8dd4-7484-b9e9-62921ab09486"
 				],
 				"type": "section"
 			},
-			"01a299d3-8dd4-7484-b9e9-62921ab09486": {
+			"01a299d3-8dd4-7484-b9e9-62913b52ef65": {
 				"content": [
 					{
 						"text": "What you can do today",
@@ -366,7 +356,7 @@
 				],
 				"type": "heading"
 			},
-			"01a299d3-8dd4-7484-b9e9-6293948bdb64": {
+			"01a299d3-8dd4-7484-b9e9-62921ab09486": {
 				"blocks": [
 					{
 						"content": [
@@ -375,11 +365,11 @@
 								"type": "text"
 							}
 						],
-						"id": "01a299d3-8dd4-7484-b9e9-6294b7eefef4",
+						"id": "01a299d3-8dd4-7484-b9e9-6293948bdb64",
 						"type": "paragraph"
 					},
 					{
-						"id": "01a299d3-8dd4-7484-b9e9-629564be0ac7",
+						"id": "01a299d3-8dd4-7484-b9e9-6294b7eefef4",
 						"items": [
 							{
 								"content": [
@@ -388,7 +378,7 @@
 										"type": "text"
 									}
 								],
-								"id": "01a299d3-8dd4-7484-b9e9-6296d0a2fd36"
+								"id": "01a299d3-8dd4-7484-b9e9-629564be0ac7"
 							},
 							{
 								"content": [
@@ -397,7 +387,7 @@
 										"type": "text"
 									}
 								],
-								"id": "01a299d3-8dd4-7484-b9e9-629736cbd231"
+								"id": "01a299d3-8dd4-7484-b9e9-6296d0a2fd36"
 							},
 							{
 								"content": [
@@ -406,7 +396,7 @@
 										"type": "text"
 									}
 								],
-								"id": "01a299d3-8dd4-7484-b9e9-62982c94e7d4"
+								"id": "01a299d3-8dd4-7484-b9e9-629736cbd231"
 							},
 							{
 								"content": [
@@ -415,7 +405,7 @@
 										"type": "text"
 									}
 								],
-								"id": "01a299d3-8dd4-7484-b9e9-62990d8be021"
+								"id": "01a299d3-8dd4-7484-b9e9-62982c94e7d4"
 							},
 							{
 								"content": [
@@ -424,7 +414,7 @@
 										"type": "text"
 									}
 								],
-								"id": "01a299d3-8dd4-7484-b9e9-629a42f94c5d"
+								"id": "01a299d3-8dd4-7484-b9e9-62990d8be021"
 							}
 						],
 						"ordered": false,
@@ -437,7 +427,7 @@
 								"type": "text"
 							}
 						],
-						"id": "01a299d3-8dd4-7484-b9e9-629b92b529b6",
+						"id": "01a299d3-8dd4-7484-b9e9-629a42f94c5d",
 						"type": "paragraph"
 					}
 				],

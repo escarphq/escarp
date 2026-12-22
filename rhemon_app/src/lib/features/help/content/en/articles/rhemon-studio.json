@@ -63,7 +63,7 @@
 					{
 						"content": [
 							{
-								"text": "Studio and the simple editor are part of the Rhemon software, but they are switched off by default. While they are off, articles show no Edit link and the pages of both editors cannot be opened. The operator of an installation can switch them on together to try them out.",
+								"text": "Studio and the simple editor are not available yet. Until they are, articles show no Edit link and the pages of both editors cannot be opened.",
 								"type": "text"
 							}
 						],

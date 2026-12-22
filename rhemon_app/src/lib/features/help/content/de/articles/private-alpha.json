@@ -189,7 +189,7 @@
 					{
 						"content": [
 							{
-								"text": "Rhemon ist unfertige Software. Rechne mit Fehlern, fehlenden Funktionen und Änderungen ohne Vorankündigung. Seiten können langsam oder nicht erreichbar sein, und der Betreiber der Installation kann sie jederzeit neu starten oder aktualisieren.",
+								"text": "Rhemon ist unfertige Software. Rechne mit Fehlern, fehlenden Funktionen und Änderungen ohne Vorankündigung. Seiten können langsam oder nicht erreichbar sein, und Rhemon kann jederzeit neu gestartet oder aktualisiert werden.",
 								"type": "text"
 							}
 						],
@@ -271,7 +271,7 @@
 							{
 								"content": [
 									{
-										"text": "Alles, was du veröffentlichst, ist für alle sichtbar, die Zugang zur Installation haben.",
+										"text": "Alles, was du veröffentlichst, ist für alle sichtbar, die Rhemon nutzen.",
 										"type": "text"
 									}
 								],
@@ -289,7 +289,7 @@
 							{
 								"content": [
 									{
-										"text": "Das Entfernen von Inhalten durch den Betreiber ist dauerhaft. Entfernte Inhalte verschwinden auch aus früheren Versionen.",
+										"text": "Das Entfernen von Inhalten durch das Moderationsteam ist dauerhaft. Entfernte Inhalte verschwinden auch aus früheren Versionen.",
 										"type": "text"
 									}
 								],
@@ -481,7 +481,7 @@
 							{
 								"content": [
 									{
-										"text": "Artikel schreiben und gestalten, Bilder für Artikel oder dein Profilbild hochladen, frühere Versionen wiederherstellen und einzelne Änderungen rückgängig machen. Diese Funktionen gehören zu Rhemon Studio und dem einfachen Editor, die es im Code gibt, die aber standardmäßig ausgeschaltet sind.",
+										"text": "Artikel schreiben und gestalten, Bilder für Artikel oder dein Profilbild hochladen, frühere Versionen wiederherstellen und einzelne Änderungen rückgängig machen. Diese Funktionen gehören zu Rhemon Studio und dem einfachen Editor, die noch nicht verfügbar sind.",
 										"type": "text"
 									}
 								],
@@ -552,7 +552,7 @@
 					{
 						"content": [
 							{
-								"text": "Rhemon kann Lesen und Registrierung auf eingeladene Menschen beschränken, die Webanwendung unterstützt das aber noch nicht. Ob und wie eine Testphase auf eingeladene Menschen beschränkt wird, entscheidet der Betreiber der Installation. Diese Seite sagt nichts zu Terminen, zur Zahl der Testenden oder zu Bewerbungen zu.",
+								"text": "Ob und wie die Testphase auf eingeladene Menschen beschränkt wird, ist noch nicht entschieden. Zugang mit Einladung ist in der Webanwendung noch nicht möglich. Diese Seite sagt nichts zu Terminen, zur Zahl der Testenden oder zu Bewerbungen zu.",
 								"type": "text"
 							}
 						],

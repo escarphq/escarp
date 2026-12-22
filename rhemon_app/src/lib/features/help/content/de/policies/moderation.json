@@ -126,7 +126,7 @@
 					{
 						"content": [
 							{
-								"text": "Für die Moderation ist der Betreiber der Installation verantwortlich. Moderatorinnen und Moderatoren handeln mit Berechtigungen, die über Rollen vergeben werden. Jede Berechtigung deckt eine Aufgabe ab, zum Beispiel Meldungen bearbeiten, Bilder entfernen, Text entfernen oder das Audit-Protokoll lesen.",
+								"text": "Moderation ist auf Rhemon die Aufgabe des Moderationsteams. Seine Mitglieder handeln mit Berechtigungen, die über Rollen vergeben werden. Jede Berechtigung deckt eine Aufgabe ab, zum Beispiel Meldungen bearbeiten, Bilder entfernen, Text entfernen oder das Audit-Protokoll lesen.",
 								"type": "text"
 							}
 						],
@@ -403,7 +403,7 @@
 					{
 						"content": [
 							{
-								"text": "Im Browser werden das Bearbeiten von Artikeln und das Wiederherstellen von Versionen zusammen mit Rhemon Studio eingeschaltet, das standardmäßig ausgeschaltet ist. Wo Studio ausgeschaltet ist, kannst du die ersten beiden Schritte im Browser nicht gehen. Wohin du Fehler dann schickst, erklärt die Seite Feedback geben.",
+								"text": "Artikel bearbeiten und Versionen wiederherstellen ist im Browser noch nicht möglich. Beides kommt mit Rhemon Studio. Bis dahin kannst du die ersten beiden Schritte im Browser nicht gehen. Wo du auf Fehler hinweist, erklärt die Seite Feedback geben.",
 								"type": "text"
 							}
 						],
@@ -463,7 +463,7 @@
 					{
 						"content": [
 							{
-								"text": "Der Betreiber bearbeitet eine Meldung in diesen Schritten:",
+								"text": "Das Moderationsteam bearbeitet eine Meldung in diesen Schritten:",
 								"type": "text"
 							}
 						],
@@ -494,7 +494,7 @@
 							{
 								"content": [
 									{
-										"text": "Der Betreiber entscheidet über eine Maßnahme oder darüber, dass keine nötig ist.",
+										"text": "Das Moderationsteam entscheidet über eine Maßnahme oder darüber, dass keine nötig ist.",
 										"type": "text"
 									}
 								],
@@ -900,7 +900,7 @@
 					{
 						"content": [
 							{
-								"text": "Jede Entfernung durch den Betreiber oder die Moderation, jede Einschränkung und jeder Schutz, jede Änderung an Rollen und jeder Schritt bei der Bearbeitung einer Meldung wird in einem Audit-Protokoll festgehalten, mit dem handelnden Konto und dem Zeitpunkt. Einträge lassen sich über Rhemon weder ändern noch löschen und enthalten nie den entfernten Inhalt.",
+								"text": "Jede Entfernung, jede Einschränkung und jeder Schutz, jede Änderung an Rollen und jeder Schritt bei der Bearbeitung einer Meldung wird in einem Audit-Protokoll festgehalten, mit dem handelnden Konto und dem Zeitpunkt. Einträge lassen sich über Rhemon weder ändern noch löschen und enthalten nie den entfernten Inhalt.",
 								"type": "text"
 							}
 						],
@@ -951,7 +951,7 @@
 					{
 						"content": [
 							{
-								"text": "Wenn du mit einer Entscheidung über eine Meldung oder eine Entfernung nicht einverstanden bist, wende dich an den Betreiber. Den Kontakt zeigt die Seite Inhalte melden. Nenne die Vorgangsnummer, falls du eine hast, sonst die Adresse des Artikels und die Version. Schreib, was du an der Entscheidung für falsch hältst.",
+								"text": "Wenn du mit einer Entscheidung über eine Meldung oder eine Entfernung nicht einverstanden bist, wende dich an das Moderationsteam. Den Kontakt zeigt die Seite Inhalte melden. Nenne die Vorgangsnummer, falls du eine hast, sonst die Adresse des Artikels und die Version. Schreib, was du an der Entscheidung für falsch hältst.",
 								"type": "text"
 							}
 						],
@@ -970,7 +970,7 @@
 								]
 							},
 							{
-								"text": " Den Widerspruch sollte jemand prüfen, der die Entscheidung nicht getroffen hat, wo immer der Betreiber eine weitere Person dafür hat. Warum: Ein zweiter Blick findet Fehler, die dem ersten entgangen sind.",
+								"text": " Den Widerspruch sollte jemand prüfen, der die Entscheidung nicht getroffen hat, wann immer eine weitere Person dafür verfügbar ist. Warum: Ein zweiter Blick findet Fehler, die dem ersten entgangen sind.",
 								"type": "text"
 							}
 						],
@@ -1023,7 +1023,7 @@
 										]
 									},
 									{
-										"text": " Widersprüche laufen über den Kontakt des Betreibers.",
+										"text": " Widersprüche laufen über den Kontakt auf der Seite Inhalte melden.",
 										"type": "text"
 									}
 								],

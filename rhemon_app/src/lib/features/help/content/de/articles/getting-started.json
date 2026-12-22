@@ -502,7 +502,7 @@
 					{
 						"content": [
 							{
-								"text": "Korrigiere es und sag, was du korrigiert hast. Wenn eine Version vorher besser war, stelle sie wieder her. Im Browser werden das Bearbeiten von Artikeln und das Wiederherstellen von Versionen zusammen mit Rhemon Studio eingeschaltet, das standardmäßig ausgeschaltet ist.",
+								"text": "Korrigiere es und sag, was du korrigiert hast. Wenn eine Version vorher besser war, stelle sie wieder her. Artikel bearbeiten und Versionen wiederherstellen ist im Browser noch nicht möglich. Beides kommt mit Rhemon Studio.",
 								"type": "text"
 							}
 						],

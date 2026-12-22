@@ -502,7 +502,7 @@
 					{
 						"content": [
 							{
-								"text": "Fix it, and say what you fixed. If a version was better before, restore it. In the browser, editing articles and restoring versions are switched on together with Rhemon Studio, which is off by default.",
+								"text": "Fix it, and say what you fixed. If a version was better before, restore it. Editing articles and restoring versions in the browser are not available yet. They come with Rhemon Studio.",
 								"type": "text"
 							}
 						],

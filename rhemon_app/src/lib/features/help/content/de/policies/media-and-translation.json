@@ -1185,7 +1185,7 @@
 					{
 						"content": [
 							{
-								"text": "Wurde ein Artikel mit Rhemons eigener Übersetzungsfunktion angelegt, hält Rhemon die Quellversion fest und zeigt sie mit einem Link zu ihren Beitragenden an. Die Funktion gehört zu Rhemon Studio, wie das Bearbeiten von Artikeln und das Wiederherstellen von Versionen im Browser. Studio ist standardmäßig ausgeschaltet.",
+								"text": "Wurde ein Artikel mit Rhemons eigener Übersetzungsfunktion angelegt, hält Rhemon die Quellversion fest und zeigt sie mit einem Link zu ihren Beitragenden an. Die Funktion gehört zu Rhemon Studio, wie das Bearbeiten von Artikeln und das Wiederherstellen von Versionen im Browser. Studio ist noch nicht verfügbar.",
 								"type": "text"
 							}
 						],

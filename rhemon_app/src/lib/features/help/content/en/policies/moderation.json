@@ -126,7 +126,7 @@
 					{
 						"content": [
 							{
-								"text": "The operator of the installation is responsible for moderation. Moderators act under permissions that are granted through roles. Each permission covers one task, such as handling reports, removing images, removing text or reading the audit log.",
+								"text": "Moderation on Rhemon is the task of the moderation team. Its members act under permissions that are granted through roles. Each permission covers one task, such as handling reports, removing images, removing text or reading the audit log.",
 								"type": "text"
 							}
 						],
@@ -403,7 +403,7 @@
 					{
 						"content": [
 							{
-								"text": "In the browser, editing articles and restoring versions are switched on together with Rhemon Studio, which is off by default. Where Studio is off, you cannot take the first two steps in the browser. The Give feedback page explains where to send mistakes then.",
+								"text": "Editing articles and restoring versions in the browser are not available yet. They come with Rhemon Studio. Until then, you cannot take the first two steps in the browser. The Give feedback page explains where to point out mistakes.",
 								"type": "text"
 							}
 						],
@@ -463,7 +463,7 @@
 					{
 						"content": [
 							{
-								"text": "The operator handles a report in these steps:",
+								"text": "The moderation team handles a report in these steps:",
 								"type": "text"
 							}
 						],
@@ -494,7 +494,7 @@
 							{
 								"content": [
 									{
-										"text": "The operator decides on a measure, or that none is needed.",
+										"text": "The moderation team decides on a measure, or that none is needed.",
 										"type": "text"
 									}
 								],
@@ -900,7 +900,7 @@
 					{
 						"content": [
 							{
-								"text": "Every removal by the operator or a moderator, every restriction and protection, every change to roles and every step in handling a report is recorded in an audit log, with the account that acted and the time. Entries cannot be changed or deleted through Rhemon, and they never contain the removed content.",
+								"text": "Every removal, every restriction and protection, every change to roles and every step in handling a report is recorded in an audit log, with the account that acted and the time. Entries cannot be changed or deleted through Rhemon, and they never contain the removed content.",
 								"type": "text"
 							}
 						],
@@ -951,7 +951,7 @@
 					{
 						"content": [
 							{
-								"text": "If you disagree with a decision about a report or a removal, contact the operator. The Report content page shows the contact. Quote the case reference if you have one; otherwise name the address of the article and the version. Say what you think is wrong with the decision.",
+								"text": "If you disagree with a decision about a report or a removal, contact the moderation team. The Report content page shows the contact. Quote the case reference if you have one; otherwise name the address of the article and the version. Say what you think is wrong with the decision.",
 								"type": "text"
 							}
 						],
@@ -970,7 +970,7 @@
 								]
 							},
 							{
-								"text": " Someone who did not make the decision should review the objection, wherever the operator has another person who can. Why: a second look finds mistakes that the first one missed.",
+								"text": " Someone who did not make the decision should review the objection, whenever another person is available for it. Why: a second look finds mistakes that the first one missed.",
 								"type": "text"
 							}
 						],
@@ -1023,7 +1023,7 @@
 										]
 									},
 									{
-										"text": " Objections go through the operator's contact.",
+										"text": " Objections go through the contact on the Report content page.",
 										"type": "text"
 									}
 								],

@@ -13,7 +13,7 @@
 					"01a299d3-8de2-737d-b509-ad7bdc5da19d",
 					"01a299d3-8de2-737d-b509-ad80a3e68291",
 					"01a299d3-8de2-737d-b509-ad862599f0e3",
-					"01a299d3-8de2-737d-b509-ad909e95c29f"
+					"01a299d3-8de2-737d-b509-ad8f649671db"
 				],
 				"type": "article"
 			},
@@ -41,7 +41,7 @@
 					{
 						"content": [
 							{
-								"text": "Rhemon is in early development. This page describes the state of the software. The installation you are using may run an older version or have parts switched off.",
+								"text": "Rhemon is in early development. This page describes what Rhemon can do today and what comes next.",
 								"type": "text"
 							}
 						],
@@ -192,7 +192,7 @@
 										]
 									},
 									{
-										"text": " a form for unlawful content, or the contact of the operator.",
+										"text": " a form for reporting unlawful content.",
 										"type": "text"
 									}
 								],
@@ -210,7 +210,7 @@
 										]
 									},
 									{
-										"text": " operators can give accounts permissions through roles, handle reports, remove images, text, comments and other content, restrict accounts and protect articles. Most of this happens in Rhemon Console, the moderation area of the web application. Comments are removed in the discussion itself.",
+										"text": " permissions granted through roles to handle reports, remove images, text, comments and other content, restrict accounts and protect articles. Most of this happens in Rhemon Console, the moderation area of the web application. Comments are removed in the discussion itself.",
 										"type": "text"
 									}
 								],
@@ -219,7 +219,7 @@
 							{
 								"content": [
 									{
-										"text": "Running Rhemon yourself:",
+										"text": "Self-hosting:",
 										"type": "text",
 										"marks": [
 											{
@@ -228,7 +228,7 @@
 										]
 									},
 									{
-										"text": " a setup for your own computer and one for a public installation, with a guide.",
+										"text": " a setup for running Rhemon on your own computer or server, with a guide.",
 										"type": "text"
 									}
 								],
@@ -292,7 +292,7 @@
 										]
 									},
 									{
-										"text": " the Rhemon Studio page describes how far Studio and the simple editor are. Both are switched off by default. Restoring earlier versions and undoing single changes in the browser are switched on together with them.",
+										"text": " the Rhemon Studio page describes how far Studio and the simple editor are. Neither is available yet. Restoring earlier versions and undoing single changes in the browser come with them.",
 										"type": "text"
 									}
 								],
@@ -376,7 +376,7 @@
 							{
 								"content": [
 									{
-										"text": "There are no releases yet. Updates can bring changes that require manual work from operators.",
+										"text": "There are no releases yet.",
 										"type": "text"
 									}
 								],
@@ -385,7 +385,7 @@
 							{
 								"content": [
 									{
-										"text": "The Rhemon project does not run an installation that is open to the public yet.",
+										"text": "Rhemon is not open to the public yet.",
 										"type": "text"
 									}
 								],
@@ -403,7 +403,7 @@
 							{
 								"content": [
 									{
-										"text": "Operators can make an installation private and allow registration only by invitation. The web application does not support this yet, so such an installation can only be used through the programming interface.",
+										"text": "Automated tests of the interface run only in Chromium. Other browsers may show errors nobody has noticed yet.",
 										"type": "text"
 									}
 								],
@@ -412,20 +412,11 @@
 							{
 								"content": [
 									{
-										"text": "Automated tests of the interface run only in Chromium. Other browsers may show errors nobody has noticed yet.",
-										"type": "text"
-									}
-								],
-								"id": "01a299d3-8de2-737d-b509-ad8e7729b966"
-							},
-							{
-								"content": [
-									{
 										"text": "The documents in Policies are drafts and not in force yet.",
 										"type": "text"
 									}
 								],
-								"id": "01a299d3-8de2-737d-b509-ad8f649671db"
+								"id": "01a299d3-8de2-737d-b509-ad8e7729b966"
 							}
 						],
 						"ordered": false,
@@ -434,14 +425,14 @@
 				],
 				"type": "text"
 			},
-			"01a299d3-8de2-737d-b509-ad909e95c29f": {
+			"01a299d3-8de2-737d-b509-ad8f649671db": {
 				"children": [
-					"01a299d3-8de2-737d-b509-ad91fd393505",
-					"01a299d3-8de2-737d-b509-ad92e521f500"
+					"01a299d3-8de2-737d-b509-ad909e95c29f",
+					"01a299d3-8de2-737d-b509-ad91fd393505"
 				],
 				"type": "section"
 			},
-			"01a299d3-8de2-737d-b509-ad91fd393505": {
+			"01a299d3-8de2-737d-b509-ad909e95c29f": {
 				"content": [
 					{
 						"text": "Follow the development",
@@ -450,7 +441,7 @@
 				],
 				"type": "heading"
 			},
-			"01a299d3-8de2-737d-b509-ad92e521f500": {
+			"01a299d3-8de2-737d-b509-ad91fd393505": {
 				"blocks": [
 					{
 						"content": [
@@ -473,7 +464,7 @@
 								"type": "text"
 							}
 						],
-						"id": "01a299d3-8de3-75ce-8e1b-e7f1bf928e94",
+						"id": "01a299d3-8de2-737d-b509-ad92e521f500",
 						"type": "paragraph"
 					},
 					{
@@ -483,7 +474,7 @@
 								"type": "text"
 							}
 						],
-						"id": "01a299d3-8de3-75ce-8e1b-e7f227f59458",
+						"id": "01a299d3-8de3-75ce-8e1b-e7f1bf928e94",
 						"type": "paragraph"
 					}
 				],

@@ -9,10 +9,10 @@
 				"children": [
 					"01a299d3-8dda-7078-957b-e9031b427dc5",
 					"01a299d3-8dda-7078-957b-e904e5793b34",
-					"01a299d3-8dda-7078-957b-e907fdcb8fcc",
-					"01a299d3-8dda-7078-957b-e90c45d2db38",
-					"01a299d3-8dda-7078-957b-e918209842be",
-					"01a299d3-8dda-7078-957b-e9223e708dbf"
+					"01a299d3-8dda-7078-957b-e9063d6274da",
+					"01a299d3-8dda-7078-957b-e90bba1e784f",
+					"01a299d3-8dda-7078-957b-e9176eca5956",
+					"01a299d3-8dda-7078-957b-e9215f8ddd7c"
 				],
 				"type": "article"
 			},
@@ -36,28 +36,18 @@
 						],
 						"id": "01a299d3-8dda-7078-957b-e905720ffc53",
 						"type": "paragraph"
-					},
-					{
-						"content": [
-							{
-								"text": "On this page, \"we\" means the project that develops Rhemon, not the operator of the installation you are using.",
-								"type": "text"
-							}
-						],
-						"id": "01a299d3-8dda-7078-957b-e9063d6274da",
-						"type": "paragraph"
 					}
 				],
 				"type": "text"
 			},
-			"01a299d3-8dda-7078-957b-e907fdcb8fcc": {
+			"01a299d3-8dda-7078-957b-e9063d6274da": {
 				"children": [
-					"01a299d3-8dda-7078-957b-e908a97cea10",
-					"01a299d3-8dda-7078-957b-e909ebe945e0"
+					"01a299d3-8dda-7078-957b-e907fdcb8fcc",
+					"01a299d3-8dda-7078-957b-e908a97cea10"
 				],
 				"type": "section"
 			},
-			"01a299d3-8dda-7078-957b-e908a97cea10": {
+			"01a299d3-8dda-7078-957b-e907fdcb8fcc": {
 				"content": [
 					{
 						"text": "Why Rhemon exists",
@@ -66,7 +56,7 @@
 				],
 				"type": "heading"
 			},
-			"01a299d3-8dda-7078-957b-e909ebe945e0": {
+			"01a299d3-8dda-7078-957b-e908a97cea10": {
 				"blocks": [
 					{
 						"content": [
@@ -75,7 +65,7 @@
 								"type": "text"
 							}
 						],
-						"id": "01a299d3-8dda-7078-957b-e90a870c054c",
+						"id": "01a299d3-8dda-7078-957b-e909ebe945e0",
 						"type": "paragraph"
 					},
 					{
@@ -85,20 +75,20 @@
 								"type": "text"
 							}
 						],
-						"id": "01a299d3-8dda-7078-957b-e90bba1e784f",
+						"id": "01a299d3-8dda-7078-957b-e90a870c054c",
 						"type": "paragraph"
 					}
 				],
 				"type": "text"
 			},
-			"01a299d3-8dda-7078-957b-e90c45d2db38": {
+			"01a299d3-8dda-7078-957b-e90bba1e784f": {
 				"children": [
-					"01a299d3-8dda-7078-957b-e90dc0d3d3d8",
-					"01a299d3-8dda-7078-957b-e90ed333eaef"
+					"01a299d3-8dda-7078-957b-e90c45d2db38",
+					"01a299d3-8dda-7078-957b-e90dc0d3d3d8"
 				],
 				"type": "section"
 			},
-			"01a299d3-8dda-7078-957b-e90dc0d3d3d8": {
+			"01a299d3-8dda-7078-957b-e90c45d2db38": {
 				"content": [
 					{
 						"text": "What already applies",
@@ -107,7 +97,7 @@
 				],
 				"type": "heading"
 			},
-			"01a299d3-8dda-7078-957b-e90ed333eaef": {
+			"01a299d3-8dda-7078-957b-e90dc0d3d3d8": {
 				"blocks": [
 					{
 						"content": [
@@ -116,11 +106,11 @@
 								"type": "text"
 							}
 						],
-						"id": "01a299d3-8dda-7078-957b-e90fab2ee8ff",
+						"id": "01a299d3-8dda-7078-957b-e90ed333eaef",
 						"type": "paragraph"
 					},
 					{
-						"id": "01a299d3-8dda-7078-957b-e91076dcd970",
+						"id": "01a299d3-8dda-7078-957b-e90fab2ee8ff",
 						"items": [
 							{
 								"content": [
@@ -138,7 +128,7 @@
 										"type": "text"
 									}
 								],
-								"id": "01a299d3-8dda-7078-957b-e9118fe53ae2"
+								"id": "01a299d3-8dda-7078-957b-e91076dcd970"
 							},
 							{
 								"content": [
@@ -156,7 +146,7 @@
 										"type": "text"
 									}
 								],
-								"id": "01a299d3-8dda-7078-957b-e912f3d99039"
+								"id": "01a299d3-8dda-7078-957b-e9118fe53ae2"
 							},
 							{
 								"content": [
@@ -174,7 +164,7 @@
 										"type": "text"
 									}
 								],
-								"id": "01a299d3-8dda-7078-957b-e91384ef402e"
+								"id": "01a299d3-8dda-7078-957b-e912f3d99039"
 							},
 							{
 								"content": [
@@ -192,7 +182,7 @@
 										"type": "text"
 									}
 								],
-								"id": "01a299d3-8dda-7078-957b-e91464c3bbc4"
+								"id": "01a299d3-8dda-7078-957b-e91384ef402e"
 							},
 							{
 								"content": [
@@ -210,7 +200,7 @@
 										"type": "text"
 									}
 								],
-								"id": "01a299d3-8dda-7078-957b-e91510d02962"
+								"id": "01a299d3-8dda-7078-957b-e91464c3bbc4"
 							},
 							{
 								"content": [
@@ -228,7 +218,7 @@
 										"type": "text"
 									}
 								],
-								"id": "01a299d3-8dda-7078-957b-e91614919fee"
+								"id": "01a299d3-8dda-7078-957b-e91510d02962"
 							},
 							{
 								"content": [
@@ -242,11 +232,11 @@
 										]
 									},
 									{
-										"text": " The source code is public under the AGPL-3.0-only license. Anyone can run an installation without connecting it to services of the Rhemon project.",
+										"text": " The source code is public under the AGPL-3.0-only license. Anyone can run Rhemon on their own server, without depending on us.",
 										"type": "text"
 									}
 								],
-								"id": "01a299d3-8dda-7078-957b-e9176eca5956"
+								"id": "01a299d3-8dda-7078-957b-e91614919fee"
 							}
 						],
 						"ordered": false,
@@ -255,14 +245,14 @@
 				],
 				"type": "text"
 			},
-			"01a299d3-8dda-7078-957b-e918209842be": {
+			"01a299d3-8dda-7078-957b-e9176eca5956": {
 				"children": [
-					"01a299d3-8dda-7078-957b-e9194c6d0cec",
-					"01a299d3-8dda-7078-957b-e91a3e3e44a8"
+					"01a299d3-8dda-7078-957b-e918209842be",
+					"01a299d3-8dda-7078-957b-e9194c6d0cec"
 				],
 				"type": "section"
 			},
-			"01a299d3-8dda-7078-957b-e9194c6d0cec": {
+			"01a299d3-8dda-7078-957b-e918209842be": {
 				"content": [
 					{
 						"text": "What we are working towards",
@@ -271,7 +261,7 @@
 				],
 				"type": "heading"
 			},
-			"01a299d3-8dda-7078-957b-e91a3e3e44a8": {
+			"01a299d3-8dda-7078-957b-e9194c6d0cec": {
 				"blocks": [
 					{
 						"content": [
@@ -280,11 +270,11 @@
 								"type": "text"
 							}
 						],
-						"id": "01a299d3-8dda-7078-957b-e91b3e3f0dd1",
+						"id": "01a299d3-8dda-7078-957b-e91a3e3e44a8",
 						"type": "paragraph"
 					},
 					{
-						"id": "01a299d3-8dda-7078-957b-e91cc5ab1f49",
+						"id": "01a299d3-8dda-7078-957b-e91b3e3f0dd1",
 						"items": [
 							{
 								"content": [
@@ -302,7 +292,7 @@
 										"type": "text"
 									}
 								],
-								"id": "01a299d3-8dda-7078-957b-e91dcf093351"
+								"id": "01a299d3-8dda-7078-957b-e91cc5ab1f49"
 							},
 							{
 								"content": [
@@ -316,11 +306,11 @@
 										]
 									},
 									{
-										"text": " You should be able to take your content with you. Today, articles can be read through a public interface, and you can download the data of your own account in the settings. There is no export of a whole installation yet.",
+										"text": " You should be able to take your content with you. Today, articles can be read through a public interface, and you can download the data of your own account in the settings. A download of all articles at once does not exist yet.",
 										"type": "text"
 									}
 								],
-								"id": "01a299d3-8dda-7078-957b-e91edf6d62b2"
+								"id": "01a299d3-8dda-7078-957b-e91dcf093351"
 							},
 							{
 								"content": [
@@ -334,11 +324,11 @@
 										]
 									},
 									{
-										"text": " We want to run the project's own installation in Europe. It is not open to the public yet. Everyone else who runs Rhemon chooses their own provider.",
+										"text": " We want Rhemon to run on servers in Europe. Rhemon is not open to the public yet.",
 										"type": "text"
 									}
 								],
-								"id": "01a299d3-8dda-7078-957b-e91f3f75abd2"
+								"id": "01a299d3-8dda-7078-957b-e91edf6d62b2"
 							},
 							{
 								"content": [
@@ -356,7 +346,7 @@
 										"type": "text"
 									}
 								],
-								"id": "01a299d3-8dda-7078-957b-e920be9744c0"
+								"id": "01a299d3-8dda-7078-957b-e91f3f75abd2"
 							},
 							{
 								"content": [
@@ -374,7 +364,7 @@
 										"type": "text"
 									}
 								],
-								"id": "01a299d3-8dda-7078-957b-e9215f8ddd7c"
+								"id": "01a299d3-8dda-7078-957b-e920be9744c0"
 							}
 						],
 						"ordered": false,
@@ -383,14 +373,14 @@
 				],
 				"type": "text"
 			},
-			"01a299d3-8dda-7078-957b-e9223e708dbf": {
+			"01a299d3-8dda-7078-957b-e9215f8ddd7c": {
 				"children": [
-					"01a299d3-8dda-7078-957b-e9239e039906",
-					"01a299d3-8dda-7078-957b-e9244d5b65b5"
+					"01a299d3-8dda-7078-957b-e9223e708dbf",
+					"01a299d3-8dda-7078-957b-e9239e039906"
 				],
 				"type": "section"
 			},
-			"01a299d3-8dda-7078-957b-e9239e039906": {
+			"01a299d3-8dda-7078-957b-e9223e708dbf": {
 				"content": [
 					{
 						"text": "Hold us to it",
@@ -399,7 +389,7 @@
 				],
 				"type": "heading"
 			},
-			"01a299d3-8dda-7078-957b-e9244d5b65b5": {
+			"01a299d3-8dda-7078-957b-e9239e039906": {
 				"blocks": [
 					{
 						"content": [
@@ -422,7 +412,7 @@
 								"type": "text"
 							}
 						],
-						"id": "01a299d3-8dda-7078-957b-e92501d85fad",
+						"id": "01a299d3-8dda-7078-957b-e9244d5b65b5",
 						"type": "paragraph"
 					}
 				],

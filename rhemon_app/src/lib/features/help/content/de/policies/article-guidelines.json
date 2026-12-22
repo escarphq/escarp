@@ -1182,7 +1182,7 @@
 								]
 							},
 							{
-								"text": " Verbessere, statt zu löschen. Wenn ein Artikel schwach ist, korrigiere, was du kannst. Wenn etwas falsch ist, korrigiere es oder stelle eine frühere Version wieder her, und sag warum. Im Browser werden das Bearbeiten von Artikeln und das Wiederherstellen von Versionen zusammen mit Rhemon Studio eingeschaltet, das standardmäßig ausgeschaltet ist.",
+								"text": " Verbessere, statt zu löschen. Wenn ein Artikel schwach ist, korrigiere, was du kannst. Wenn etwas falsch ist, korrigiere es oder stelle eine frühere Version wieder her, und sag warum. Artikel bearbeiten und Versionen wiederherstellen ist im Browser noch nicht möglich. Beides kommt mit Rhemon Studio.",
 								"type": "text"
 							}
 						],

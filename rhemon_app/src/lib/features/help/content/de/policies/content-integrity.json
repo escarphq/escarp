@@ -54,7 +54,7 @@
 					{
 						"content": [
 							{
-								"text": "Im Browser werden das Bearbeiten von Artikeln und das Wiederherstellen von Versionen zusammen mit Rhemon Studio eingeschaltet, das standardmäßig ausgeschaltet ist.",
+								"text": "Artikel bearbeiten und Versionen wiederherstellen ist im Browser noch nicht möglich. Beides kommt mit Rhemon Studio.",
 								"type": "text"
 							}
 						],

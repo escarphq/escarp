@@ -221,6 +221,16 @@
 						],
 						"id": "01a28e00-0096-73c2-a74e-b745e8d3c959",
 						"type": "paragraph"
+					},
+					{
+						"content": [
+							{
+								"text": "Wer eine eigene Installation betreibt, ist für ihre Konten und Inhalte verantwortlich und bearbeitet Meldungen über rechtswidrige Inhalte. Veröffentliche eigene Nutzungsbedingungen, eine Datenschutzerklärung und ein Impressum und trage ihre Adressen in der Konfiguration ein, damit sie unten auf jeder Seite verlinkt sind. Der Hilfebereich und die Richtlinien beschreiben Rhemon selbst; passe sie an deine Installation an. Das Rhemon-Team betreibt keine Installationen anderer und bearbeitet keine Meldungen über deren Inhalte.",
+								"type": "text"
+							}
+						],
+						"id": "01a29b0d-1915-726e-8f08-95b198e8eaca",
+						"type": "paragraph"
 					}
 				],
 				"type": "text"
