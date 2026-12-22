@@ -8,7 +8,7 @@ use serde_json::{Value, json};
 use crate::{
     fixtures::*,
     redaction::{assert_secret_gone, ids, redacted, redaction_of},
-    redaction_drafts::Setup,
+    redaction_drafts::{Setup, serialized},
     remap::id_of,
 };
 
@@ -431,5 +431,43 @@ fn whole_revisions_lose_every_field_beside_the_removed_elements() {
         for step in [DraftStep::ElementWise, DraftStep::Redaction] {
             assert_eq!(setup.rewrite(&changed, step).document, setup.head);
         }
+    }
+}
+
+#[test]
+fn drafts_without_retired_elements_lose_the_removed_root_style() {
+    let mut source = styled(ARTICLE, json!({ "background": background() }));
+    source["note"] = json!(SECRET_NOTE);
+    source["nodes"][ARTICLE]["note"] = json!(SECRET_NOTE);
+    let outcome = redaction_of(source.clone(), &RedactionTargets::Everything).unwrap();
+    let setup = Setup {
+        retired: outcome.plan.retired,
+        mapping: outcome.mapping,
+        head: outcome.document,
+        retires_root_style: true,
+    };
+    let own_heading = id(0xa80);
+    let mut draft = source.clone();
+    draft["nodes"] = json!({
+        ARTICLE: source["nodes"][ARTICLE].clone(),
+        &own_heading: heading("Own title")
+    });
+    draft["nodes"][ARTICLE]["children"] = json!([own_heading]);
+    draft["sources"] = json!({});
+    assert!(
+        parse(draft.clone())
+            .positional_ids()
+            .is_disjoint(&setup.retired)
+    );
+
+    for step in [DraftStep::ElementWise, DraftStep::Redaction] {
+        let rewrite = setup.rewrite(&draft, step);
+
+        assert_eq!(rewrite.step, step);
+        let json = serialized(&rewrite);
+        assert!(json.contains("Own title"));
+        assert!(!json.contains(SECRET_NOTE));
+        assert!(!json.contains(BACKGROUND_MEDIA));
+        assert!(rewrite.document.extra().is_empty());
     }
 }

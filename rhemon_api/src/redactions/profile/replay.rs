@@ -30,7 +30,7 @@ use crate::{
     redactions::{
         errors::RedactionError,
         models::{ElementSelection, OpenCopies},
-        plan::{RootStyleRemoval, map_redact_error, recorded_family},
+        plan::{RootStyleRemoval, map_redact_error, recorded_family, uuids},
         repository::{self as redaction_repository, NewReplay},
         service::mapping_value,
     },
@@ -67,6 +67,7 @@ struct Scope {
     retired: BTreeSet<Id>,
     mapping: IdMapping,
     root_style: RootStyleRemoval,
+    attached_connectors: BTreeSet<Id>,
 }
 
 #[derive(Default)]
@@ -124,6 +125,7 @@ async fn redact_restored_document(
     };
     let redacted = RedactionPlan::new(&loaded.document, &targets).and_then(|plan| {
         scope.root_style.absorb(&plan);
+        scope.attached_connectors.extend(plan.attached_connectors);
         scope.mapping = scope.mapping.extended_for(plan.retired.iter().copied());
         let mapping = &scope.mapping;
         scope.retired.extend(
@@ -192,6 +194,7 @@ pub(in crate::redactions) async fn replay_profile(
         mapping: replay.mapping.extended_for(recorded.iter().copied()),
         retired: recorded,
         root_style: RootStyleRemoval::recorded(targets.removes_everything(), replay.recorded),
+        attached_connectors: BTreeSet::new(),
     };
     let changes_document =
         !replay.is_repeated || targets.elements.is_some() || targets.withdraw_document;
@@ -215,7 +218,8 @@ pub(in crate::redactions) async fn replay_profile(
             connection,
             &drafts,
             &retired,
-            &scope.root_style.backgrounds(),
+            &uuids(&scope.attached_connectors),
+            scope.root_style.is_removed,
         )
         .await?
     } else {

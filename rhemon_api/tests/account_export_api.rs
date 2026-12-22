@@ -1375,3 +1375,51 @@ async fn withholds_drafts_of_an_article_whose_elements_were_all_removed(pool: Pg
     let export = export_account(&app, &bob).await;
     assert!(entry_with_id(&export, "drafts", later)["document"].is_object());
 }
+
+#[sqlx::test(migrations = "../migrations")]
+async fn withholds_drafts_with_connectors_until_they_are_saved_after_a_redaction(pool: PgPool) {
+    const SHAPE: &str = "00000000-0000-7000-8000-0000000000d3";
+    const CONNECTOR: &str = "00000000-0000-7000-8000-0000000000d4";
+    let (app, _register) = new_app(pool);
+    let ada = app.sign_in("ada").await;
+    let (article, revision) =
+        publish_article(&app, &ada, "", article_document("Text.", PARAGRAPH)).await;
+    let mut document = article_document("Text.", FRESH_PARAGRAPH);
+    document["nodes"][ROOT]["children"] = json!([HEADING, INTRO, SHAPE, CONNECTOR]);
+    document["nodes"][SHAPE] = json!({ "type": "shape", "shape": "rectangle", "fill": "#336699" });
+    document["nodes"][CONNECTOR] = json!({
+        "type": "connector",
+        "from": { "node": INTRO },
+        "to": { "node": SHAPE },
+        "stroke": { "color": "#112233", "width": 2 },
+        "alt": SECRET
+    });
+    let draft = create_draft(
+        &app,
+        &ada,
+        json!({
+            "kind": "article",
+            "article_id": article,
+            "base_revision_id": revision,
+            "document": document.clone()
+        }),
+    )
+    .await;
+
+    let affected = json!({ "related_identifiers": [], "unresolved_revisions": 0 });
+    insert_redaction(&app, "article", article, affected).await;
+    let export = export_account(&app, &ada).await;
+    assert!(!export.to_string().contains(SECRET));
+    assert_withheld(&export, draft);
+
+    app.write(
+        Method::PUT,
+        &format!("/api/v1/drafts/{draft}"),
+        &ada,
+        json!({ "version": 1, "document": document }),
+    )
+    .await
+    .expect(StatusCode::OK);
+    let saved = export_account(&app, &ada).await;
+    assert!(entry_with_id(&saved, "drafts", draft)["document"].is_object());
+}

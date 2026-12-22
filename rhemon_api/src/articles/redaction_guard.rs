@@ -200,11 +200,18 @@ pub(crate) fn parse_mapping(value: &Value) -> Option<IdMapping> {
 pub(crate) const UUID_PATTERN: &str =
     "[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}";
 
+#[derive(sqlx::FromRow)]
+pub(crate) struct DraftRedaction {
+    pub(crate) redaction_id: Uuid,
+    pub(crate) holds_retired_id: bool,
+    pub(crate) follows_draft: bool,
+}
+
 pub(crate) async fn find_redactions_holding_draft(
     connection: &mut PgConnection,
     subject: Uuid,
     draft: Uuid,
-) -> Result<Vec<Uuid>, sqlx::Error> {
+) -> Result<Vec<DraftRedaction>, sqlx::Error> {
     let redacted: bool =
         sqlx::query_scalar("SELECT EXISTS (SELECT 1 FROM redacted_elements WHERE subject_id = $1)")
             .bind(subject)
@@ -213,18 +220,43 @@ pub(crate) async fn find_redactions_holding_draft(
     if !redacted {
         return Ok(Vec::new());
     }
-    sqlx::query_scalar(
-        "SELECT redacted_elements.redaction_id
-         FROM document_drafts
-         CROSS JOIN LATERAL regexp_matches(document_drafts.document::text, $3, 'g')
-             AS found (match)
-         JOIN redacted_elements
-             ON redacted_elements.subject_id = $2
-            AND redacted_elements.element_id = found.match[1]::uuid
-         JOIN redactions ON redactions.id = redacted_elements.redaction_id
-         WHERE document_drafts.id = $1
-         GROUP BY redacted_elements.redaction_id, redactions.created_at
-         ORDER BY redactions.created_at, redacted_elements.redaction_id",
+    sqlx::query_as(
+        "SELECT found.redaction_id,
+                bool_or(found.holds_retired_id) AS holds_retired_id,
+                bool_or(NOT found.holds_retired_id) AS follows_draft
+         FROM (
+             SELECT redacted_elements.redaction_id, true AS holds_retired_id
+             FROM document_drafts
+             CROSS JOIN LATERAL regexp_matches(document_drafts.document::text, $3, 'g')
+                 AS found (match)
+             JOIN redacted_elements
+                 ON redacted_elements.subject_id = $2
+                AND redacted_elements.element_id = found.match[1]::uuid
+             WHERE document_drafts.id = $1
+             UNION
+             SELECT redactions.id, false
+             FROM document_drafts
+             JOIN redactions
+                 ON redactions.subject_id = $2
+                AND redactions.created_at > document_drafts.updated_at
+                AND redactions.created_at > COALESCE(document_drafts.redacted_at, '-infinity')
+             WHERE document_drafts.id = $1
+               AND (
+                   COALESCE(
+                       (redactions.affected ->> 'root_style_removed')::boolean,
+                       redactions.targets ->> 'elements' = 'all',
+                       false
+                   )
+                   OR jsonb_path_exists(
+                       document_drafts.document,
+                       '$.nodes.* ? (@.type == \"connector\")',
+                       '{}', true
+                   )
+               )
+         ) AS found
+         JOIN redactions ON redactions.id = found.redaction_id
+         GROUP BY found.redaction_id, redactions.created_at
+         ORDER BY redactions.created_at, found.redaction_id",
     )
     .bind(draft)
     .bind(subject)
@@ -241,7 +273,8 @@ pub(crate) async fn may_draft_hold_redacted_content(
 ) -> Result<bool, sqlx::Error> {
     sqlx::query_scalar(
         "WITH draft AS (
-             SELECT document::text AS document, created_at
+             SELECT document::text AS document, document AS value, created_at, updated_at,
+                    redacted_at
              FROM document_drafts
              WHERE id = $3
          ),
@@ -276,6 +309,17 @@ pub(crate) async fn may_draft_hold_redacted_content(
                  FROM draft
                  CROSS JOIN LATERAL regexp_matches(draft.document, $4, 'g') AS found (match)
                  JOIN removed ON removed.identifier = found.match[1]
+             ) OR EXISTS (
+                 SELECT 1
+                 FROM draft
+                 JOIN redactions
+                     ON redactions.subject_type = $1
+                    AND redactions.subject_id = $2
+                    AND redactions.created_at > draft.updated_at
+                    AND redactions.created_at > COALESCE(draft.redacted_at, '-infinity')
+                 WHERE jsonb_path_exists(
+                     draft.value, '$.nodes.* ? (@.type == \"connector\")', '{}', true
+                 )
              )
          )",
     )

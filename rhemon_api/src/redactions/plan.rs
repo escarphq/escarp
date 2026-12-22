@@ -66,6 +66,7 @@ pub(super) struct Plan {
     pub(super) implied_sources: BTreeSet<Id>,
     pub(super) media: BTreeSet<Uuid>,
     pub(super) root_style: RootStyleRemoval,
+    pub(super) attached_connectors: BTreeSet<Id>,
     pub(super) mapping: IdMapping,
     pub(super) everything: bool,
     pub(super) digest: String,
@@ -98,36 +99,26 @@ impl Plan {
 #[derive(Debug, Clone, Default)]
 pub(super) struct RootStyleRemoval {
     pub(super) is_removed: bool,
-    backgrounds: BTreeSet<Uuid>,
 }
 
 impl RootStyleRemoval {
     pub(super) fn recorded(everything: bool, affected: &Value) -> Self {
-        let is_removed = everything
-            && affected
-                .get("root_style_removed")
-                .and_then(Value::as_bool)
-                .unwrap_or(true);
-        let backgrounds = if is_removed {
-            uuids_of(affected, "media_ids").into_iter().collect()
-        } else {
-            BTreeSet::new()
-        };
         Self {
-            is_removed,
-            backgrounds,
+            is_removed: everything
+                && affected
+                    .get("root_style_removed")
+                    .and_then(Value::as_bool)
+                    .unwrap_or(true),
         }
     }
 
     pub(super) fn absorb(&mut self, plan: &RedactionPlan) {
         self.is_removed |= plan.removes_root_style;
-        self.backgrounds
-            .extend(plan.root_media.iter().map(|id| id.as_uuid()));
     }
+}
 
-    pub(super) fn backgrounds(&self) -> Vec<Uuid> {
-        self.backgrounds.iter().copied().collect()
-    }
+pub(super) fn uuids(ids: &BTreeSet<Id>) -> Vec<Uuid> {
+    ids.iter().map(|id| id.as_uuid()).collect()
 }
 
 pub(super) fn selected_revisions(
@@ -352,6 +343,7 @@ struct Closure {
     implied: BTreeSet<Id>,
     media: BTreeSet<Uuid>,
     root_style: RootStyleRemoval,
+    attached_connectors: BTreeSet<Id>,
     contained: BTreeSet<Uuid>,
     head_heading: Option<Id>,
     digests: BTreeMap<Uuid, Vec<ElementDigest>>,
@@ -361,6 +353,7 @@ impl Closure {
     fn absorb(&mut self, revision: Uuid, plan: RedactionPlan) -> Result<(), RedactionError> {
         self.contained.insert(revision);
         self.root_style.absorb(&plan);
+        self.attached_connectors.extend(plan.attached_connectors);
         self.implied.extend(plan.implied_sources);
         self.media.extend(plan.media.iter().map(|id| id.as_uuid()));
         self.retired.extend(plan.retired);
@@ -550,6 +543,7 @@ pub(super) async fn compute_plan(
         implied,
         media,
         root_style,
+        attached_connectors,
         contained,
         head_heading,
         mut digests,
@@ -658,6 +652,7 @@ pub(super) async fn compute_plan(
         implied_sources: implied,
         media,
         root_style,
+        attached_connectors,
         mapping,
         everything,
         digest,

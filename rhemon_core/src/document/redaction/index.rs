@@ -1,12 +1,11 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 
-use std::collections::BTreeSet;
+use std::collections::{BTreeSet, HashMap};
 
 use super::{
     RedactError, RedactionPlan,
     elements::{citations, inner_element_ids},
     plan::{Analysis, Edits, ImpliedSources, RootStyle},
-    root::holds_root_style,
 };
 use crate::document::{Document, Id, Node, NodeKind, content::contents};
 
@@ -57,7 +56,7 @@ impl RetirementIndex {
         }
         Self {
             root: document.root(),
-            holds_root_style: holds_root_style(document),
+            holds_root_style: document.holds_root_style(),
             heading: document
                 .node(document.root())
                 .and_then(|root| root.children().first().copied()),
@@ -133,10 +132,26 @@ impl RetirementIndex {
                 scan.keep(node);
             }
         }
+        let positions: HashMap<Id, usize> = if connectors.is_empty() {
+            HashMap::new()
+        } else {
+            self.nodes
+                .iter()
+                .enumerate()
+                .map(|(position, node)| (node.id, position))
+                .collect()
+        };
+        let mut attached_connectors = BTreeSet::new();
         for (connector, ends) in connectors {
             if targets.contains(&connector) || ends.iter().any(|end| vanished.contains(end)) {
                 scan.edits.removed_connectors.insert(connector);
                 scan.retired.insert(connector);
+            } else if ends.iter().any(|end| {
+                positions
+                    .get(end)
+                    .is_some_and(|&position| self.holds_retired(position, &scan.retired))
+            }) {
+                attached_connectors.insert(connector);
             }
         }
         let target_sources: BTreeSet<Id> = self
@@ -166,7 +181,22 @@ impl RetirementIndex {
             implied_sources,
             media: scan.media,
             root_media,
+            attached_connectors,
         })
+    }
+
+    fn holds_retired(&self, root: usize, retired: &BTreeSet<Id>) -> bool {
+        let mut pending = vec![root];
+        while let Some(position) = pending.pop() {
+            let Some(node) = self.nodes.get(position) else {
+                continue;
+            };
+            if retired.contains(&node.id) || node.inner_ids.iter().any(|id| retired.contains(id)) {
+                return true;
+            }
+            pending.extend(&node.children);
+        }
+        false
     }
 }
 

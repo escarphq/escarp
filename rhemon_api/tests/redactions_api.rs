@@ -2351,3 +2351,267 @@ async fn runs_only_one_completion_check_at_a_time(pool: PgPool) {
     assert_eq!(busy.status, StatusCode::SERVICE_UNAVAILABLE);
     assert_eq!(busy.error_code(), "service_busy");
 }
+
+const OWN_HEADING: &str = "00000000-0000-7000-8000-0000000000d1";
+const OWN_INTRO: &str = "00000000-0000-7000-8000-0000000000d2";
+const SHAPE: &str = "00000000-0000-7000-8000-0000000000d3";
+const CONNECTOR: &str = "00000000-0000-7000-8000-0000000000d4";
+const SECRET_COLOR: &str = "#5ec2e7";
+const SECRET_RELATION: &str = "Secret relation to a private person.";
+
+fn with_root_style(mut document: Value, color: &str) -> Value {
+    document["nodes"][ROOT]["style"] = json!({ "background": { "color": color } });
+    document
+}
+
+fn own_document() -> Value {
+    json!({
+        "schema": 1,
+        "root": ROOT,
+        "nodes": {
+            ROOT: { "type": "article", "children": [OWN_HEADING, OWN_INTRO] },
+            OWN_HEADING: { "type": "heading", "content": [{ "type": "text", "text": "Own" }] },
+            OWN_INTRO: {
+                "type": "text",
+                "blocks": [{
+                    "type": "paragraph",
+                    "id": FRESH_BLOCK,
+                    "content": [{ "type": "text", "text": "Own text." }]
+                }]
+            }
+        }
+    })
+}
+
+fn connected_document(body: Option<(&str, &str)>) -> Value {
+    let (block, text) = body.unwrap_or((FRESH_BLOCK, "Own text."));
+    let mut document = document_with_block("Rhemon", text, block);
+    document["nodes"][ROOT]["children"] = json!([HEADING, INTRO, SHAPE, CONNECTOR]);
+    document["nodes"][SHAPE] = json!({ "type": "shape", "shape": "rectangle", "fill": "#336699" });
+    document["nodes"][CONNECTOR] = json!({
+        "type": "connector",
+        "from": { "node": INTRO },
+        "to": { "node": SHAPE },
+        "stroke": { "color": "#112233", "width": 2 },
+        "alt": SECRET_RELATION
+    });
+    document
+}
+
+impl TestApp {
+    async fn create_draft(
+        &self,
+        session: &Session,
+        article: &str,
+        base: &str,
+        document: Value,
+    ) -> String {
+        let created = self
+            .send(
+                Method::POST,
+                "/api/v1/drafts",
+                Some(session),
+                Some(&json!({
+                    "kind": "article",
+                    "article_id": article,
+                    "base_revision_id": base,
+                    "document": document
+                })),
+            )
+            .await;
+        assert_eq!(created.status, StatusCode::CREATED, "{}", created.body);
+        created.body["draft"]["id"].as_str().unwrap().to_owned()
+    }
+
+    async fn draft_document(&self, draft: &str) -> Value {
+        sqlx::query_scalar("SELECT document FROM document_drafts WHERE id = $1")
+            .bind(Uuid::parse_str(draft).unwrap())
+            .fetch_one(&self.pool)
+            .await
+            .unwrap()
+    }
+
+    async fn store_draft_before_the_redactions(&self, draft: &str, document: Value) -> i64 {
+        sqlx::query_scalar(
+            "UPDATE document_drafts
+             SET document = $2,
+                 redacted_at = NULL,
+                 redacted_version = NULL,
+                 created_at = (SELECT min(created_at) FROM redactions) - interval '1 second',
+                 updated_at = (SELECT min(created_at) FROM redactions) - interval '1 second'
+             WHERE id = $1
+             RETURNING version",
+        )
+        .bind(Uuid::parse_str(draft).unwrap())
+        .bind(document)
+        .fetch_one(&self.pool)
+        .await
+        .unwrap()
+    }
+
+    async fn save_draft(
+        &self,
+        session: &Session,
+        draft: &str,
+        version: i64,
+        document: Value,
+    ) -> ApiResponse {
+        self.send(
+            Method::PUT,
+            &format!("/api/v1/drafts/{draft}"),
+            Some(session),
+            Some(&json!({ "version": version, "document": document })),
+        )
+        .await
+    }
+}
+
+#[sqlx::test(migrations = "../migrations")]
+async fn removes_the_root_style_from_drafts_without_retired_elements(pool: PgPool) {
+    let app = TestApp::new(pool);
+    let fixture = app.fixture("rootstyle").await;
+    let styled = app
+        .publish(
+            &fixture.admin,
+            &fixture.article,
+            &fixture.head,
+            with_root_style(document("Rhemon", "Styled."), SECRET_COLOR),
+        )
+        .await;
+    assert_eq!(styled.status, StatusCode::CREATED, "{}", styled.body);
+    let styled = styled.body["revision"]["id"].as_str().unwrap().to_owned();
+    let head = app
+        .publish_text(&fixture.admin, &fixture.article, &styled, "Corrected text.")
+        .await;
+    let own = with_root_style(own_document(), SECRET_COLOR);
+    let draft = app
+        .create_draft(&fixture.admin, &fixture.article, &head, own.clone())
+        .await;
+
+    let response = app
+        .execute(
+            &fixture.admin,
+            &request(
+                Uuid::now_v7(),
+                &fixture.article,
+                &json!({ "revisions": [styled], "elements": "all" }),
+            ),
+        )
+        .await;
+
+    assert_eq!(response.status, StatusCode::CREATED, "{}", response.body);
+    assert_eq!(response.body["affected"]["drafts"], 1);
+    let rewritten = app.draft_document(&draft).await;
+    assert!(rewritten.to_string().contains("Own text."));
+    assert!(!rewritten.to_string().contains(SECRET_COLOR));
+
+    let version = app
+        .store_draft_before_the_redactions(&draft, own.clone())
+        .await;
+    let healing = app
+        .save_draft(&fixture.admin, &draft, version, own.clone())
+        .await;
+    assert_eq!(healing.status, StatusCode::CONFLICT, "{}", healing.body);
+    assert_eq!(healing.body["error"]["details"]["reason"], "redaction");
+    let healed = app.draft_document(&draft).await;
+    assert!(healed.to_string().contains("Own text."));
+    assert!(!healed.to_string().contains(SECRET_COLOR));
+
+    let current = healing.body["error"]["details"]["current_version"]
+        .as_i64()
+        .unwrap();
+    let restyled = app.save_draft(&fixture.admin, &draft, current, own).await;
+    assert_eq!(restyled.status, StatusCode::OK, "{}", restyled.body);
+    assert!(
+        app.draft_document(&draft)
+            .await
+            .to_string()
+            .contains(SECRET_COLOR)
+    );
+}
+
+#[sqlx::test(migrations = "../migrations")]
+async fn clears_connector_descriptions_of_removed_text_that_drafts_deleted(pool: PgPool) {
+    let app = TestApp::new(pool);
+    let admin = app.sign_in_administrator("admin_connector").await;
+    let created = app
+        .send(
+            Method::POST,
+            "/api/v1/articles",
+            Some(&admin),
+            Some(&json!({
+                "slug": "connector",
+                "language": "en",
+                "summary": "Create article",
+                "document": connected_document(Some((PARAGRAPH, SECRET)))
+            })),
+        )
+        .await;
+    assert_eq!(created.status, StatusCode::CREATED, "{}", created.body);
+    let article = created.body["id"].as_str().unwrap().to_owned();
+    let head = created.body["revision"]["id"].as_str().unwrap().to_owned();
+    let deleted = connected_document(None);
+    let draft = app
+        .create_draft(&admin, &article, &head, deleted.clone())
+        .await;
+
+    let response = app
+        .execute(
+            &admin,
+            &request(
+                Uuid::now_v7(),
+                &article,
+                &json!({ "revisions": [head], "elements": [PARAGRAPH] }),
+            ),
+        )
+        .await;
+
+    assert_eq!(response.status, StatusCode::CREATED, "{}", response.body);
+    assert_eq!(response.body["affected"]["drafts"], 1);
+    let rewritten = app.draft_document(&draft).await;
+    assert!(rewritten.to_string().contains("Own text."));
+    assert_eq!(rewritten["nodes"][CONNECTOR]["type"], "connector");
+    assert!(!rewritten.to_string().contains(SECRET_RELATION));
+
+    let version = app
+        .store_draft_before_the_redactions(&draft, deleted.clone())
+        .await;
+    let healing = app.save_draft(&admin, &draft, version, deleted).await;
+    assert_eq!(healing.status, StatusCode::CONFLICT, "{}", healing.body);
+    assert_eq!(healing.body["error"]["details"]["reason"], "redaction");
+    let healed = app.draft_document(&draft).await;
+    assert!(healed.to_string().contains("Own text."));
+    assert!(!healed.to_string().contains(SECRET_RELATION));
+}
+
+#[sqlx::test(migrations = "../migrations")]
+async fn saves_drafts_untouched_by_a_later_redaction_after_one_check(pool: PgPool) {
+    let app = TestApp::new(pool);
+    let fixture = app.fixture("untouched").await;
+    let own = connected_document(None);
+    let draft = app
+        .create_draft(&fixture.admin, &fixture.article, &fixture.head, own.clone())
+        .await;
+    let response = app
+        .execute(
+            &fixture.admin,
+            &request(
+                Uuid::now_v7(),
+                &fixture.article,
+                &paragraph_targets(&fixture),
+            ),
+        )
+        .await;
+    assert_eq!(response.status, StatusCode::CREATED, "{}", response.body);
+    assert_eq!(response.body["affected"]["drafts"], 0);
+
+    let saved = app.save_draft(&fixture.admin, &draft, 1, own).await;
+
+    assert_eq!(saved.status, StatusCode::OK, "{}", saved.body);
+    assert!(
+        app.draft_document(&draft)
+            .await
+            .to_string()
+            .contains(SECRET_RELATION)
+    );
+}

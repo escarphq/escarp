@@ -419,3 +419,57 @@ fn drafts_with_own_text_beside_removed_text_take_the_description_of_the_head() {
         }
     }
 }
+
+#[test]
+fn plans_list_connectors_attached_to_retired_content() {
+    let source = with_element(
+        with_connector(connector(HISTORY_TEXT, FACTS)),
+        OTHER_CONNECTOR,
+        connector(FIGURE, SHAPE),
+    );
+
+    let paragraph = redacted(source.clone(), &[HISTORY_PARAGRAPH]);
+    assert_eq!(paragraph.plan.attached_connectors, ids(&[CONNECTOR]));
+
+    let removed = redacted(source, &[HISTORY]);
+    assert!(removed.plan.attached_connectors.is_empty());
+    assert!(removed.plan.retired.contains(&id_of(CONNECTOR)));
+}
+
+#[test]
+fn drafts_lose_descriptions_of_removed_text_they_deleted_or_moved() {
+    let published = with_connector(connector(HISTORY_TEXT, FACTS));
+    let setup = Setup::redacting(published.clone(), &[HISTORY_PARAGRAPH]);
+    let own_block = paragraph_node(CELL, text_of("own text"))["blocks"][0].clone();
+    let mut deleted = published.clone();
+    deleted["nodes"][HISTORY_TEXT]["blocks"] = json!([own_block]);
+    let mut moved = deleted.clone();
+    moved["nodes"][INTRO]["blocks"]
+        .as_array_mut()
+        .unwrap()
+        .push(published["nodes"][HISTORY_TEXT]["blocks"][0].clone());
+
+    for draft in [deleted, moved] {
+        for step in [DraftStep::ElementWise, DraftStep::Redaction] {
+            let rewrite = setup.rewrite(&draft, step);
+
+            assert_eq!(rewrite.step, step);
+            let value = serde_json::to_value(&rewrite.document).unwrap();
+            assert!(value.to_string().contains("own text"));
+            assert_eq!(value["nodes"][CONNECTOR]["type"], "connector");
+            assert!(!value.to_string().contains(SECRET));
+        }
+    }
+}
+
+#[test]
+fn drafts_keep_descriptions_the_redaction_did_not_touch() {
+    let published = with_connector(connector(FIGURE, FACTS));
+    let setup = Setup::redacting(published.clone(), &[HISTORY_PARAGRAPH]);
+
+    let rewrite = setup.rewrite(&published, DraftStep::ElementWise);
+
+    assert_eq!(rewrite.step, DraftStep::ElementWise);
+    assert_eq!(rewrite.document, setup.head);
+    assert!(serialized(&rewrite).contains(SECRET));
+}

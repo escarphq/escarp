@@ -13,7 +13,7 @@ use super::{
     },
     elements::holds_retired_content,
     redact_draft, remap_ids,
-    root::adopt_root_style,
+    root::{adopt_node_presentation, adopt_root_style},
 };
 use crate::document::{
     Block, BlockKind, Chart, Document, FactEntry, Formula, Id, Inline, InlineKind, ListItem, Node,
@@ -218,11 +218,21 @@ fn rewrite_retired_elements(
 }
 
 fn rewrite_redacted_connections(parts: &mut Parts, head: &Document, fresh: &HashSet<Id>) {
-    let affected = find_connections(parts, |end| {
-        holds_retired_content(&parts.nodes, end, |id| fresh.contains(&id))
-    });
+    let is_fresh = |id: Id| fresh.contains(&id);
+    let mut affected: BTreeSet<Id> = find_connections(&parts.nodes, |end| {
+        holds_retired_content(&parts.nodes, end, is_fresh)
+    })
+    .into_iter()
+    .collect();
+    affected.extend(find_connections(head.nodes(), |end| {
+        holds_retired_content(head.nodes(), end, is_fresh)
+    }));
     for id in affected {
-        let Some(node) = parts.nodes.get_mut(&id) else {
+        let Some(node) = parts
+            .nodes
+            .get_mut(&id)
+            .filter(|node| matches!(node.kind, NodeKind::Connector(_)))
+        else {
             continue;
         };
         clear_connection(node);
@@ -264,8 +274,7 @@ fn rewrite_retired_nodes(
                     node.kind = head_node.kind.clone();
                     overwritten.insert(id);
                 }
-                node.style = head_node.style.clone();
-                node.extra = head_node.extra.clone();
+                adopt_node_presentation(node, head_node);
             }
             continue;
         }

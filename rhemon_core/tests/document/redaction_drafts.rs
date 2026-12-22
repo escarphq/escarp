@@ -390,3 +390,34 @@ fn element_wise_rewrites_drop_locators_of_fully_redacted_citations() {
     assert_eq!(rewrite.step, DraftStep::ElementWise);
     assert!(!serialized(&rewrite).contains("LOCATOR-SECRET"));
 }
+
+#[test]
+fn retired_nodes_take_the_unknown_presentation_fields_of_the_head() {
+    const GROUP: &str = "00000000-0000-7000-8000-000000000a03";
+    const GROUP_SHAPE: &str = "00000000-0000-7000-8000-000000000a04";
+    let mut clean = with_element(
+        article(),
+        GROUP,
+        json!({
+            "type": "group",
+            "children": [GROUP_SHAPE],
+            "layouts": { "wide": { "mode": "free", "width": 400, "height": 200 } }
+        }),
+    );
+    clean["nodes"][GROUP_SHAPE] = json!({
+        "type": "shape",
+        "shape": "ellipse",
+        "fill": "#ff9900",
+        "frames": { "wide": { "x": 0, "y": 0, "width": 100, "height": 40, "z": 0 } }
+    });
+    let mut draft = clean.clone();
+    draft["nodes"][GROUP]["layouts"]["wide"]["note"] = json!(SECRET);
+    draft["nodes"][GROUP_SHAPE]["frames"]["wide"]["note"] = json!(SECRET);
+    let setup = Setup::remapping(clean, &[GROUP]);
+
+    let rewrite = setup.rewrite(&draft, DraftStep::ElementWise);
+
+    assert_eq!(rewrite.step, DraftStep::ElementWise);
+    assert_eq!(rewrite.document, setup.head);
+    assert!(!serialized(&rewrite).contains(SECRET));
+}

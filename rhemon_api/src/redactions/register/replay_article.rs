@@ -26,7 +26,9 @@ use crate::{
     redactions::{
         errors::RedactionError,
         models::Category,
-        plan::{RootStyleRemoval, ids_value, map_redact_error, read_revision, recorded_family},
+        plan::{
+            RootStyleRemoval, ids_value, map_redact_error, read_revision, recorded_family, uuids,
+        },
         repository::{self, AddressInfo, ArticleRow, RevisionInfo},
         service::{find_open_copies, mapping_value, remap_head, uuids_of},
     },
@@ -98,6 +100,7 @@ struct Scope<'a> {
     head: Uuid,
     everything: bool,
     root_style: RootStyleRemoval,
+    attached_connectors: BTreeSet<Id>,
     cleared_summaries: BTreeSet<Uuid>,
     recorded: BTreeSet<Id>,
     family: BTreeSet<Id>,
@@ -220,6 +223,7 @@ async fn prepare_removal(
         }
     };
     scope.root_style.absorb(&plan);
+    scope.attached_connectors.extend(plan.attached_connectors);
     scope.retire(plan.retired);
     Ok(Prepared::Removal(Removal::Targets(targets)))
 }
@@ -513,6 +517,7 @@ async fn open_scope<'a>(
         head,
         everything: entry.targets_everything(),
         root_style: RootStyleRemoval::recorded(entry.targets_everything(), &entry.affected),
+        attached_connectors: BTreeSet::new(),
         cleared_summaries: entry.cleared_summaries(),
         family,
         removed_before: removed_before.into_iter().collect(),
@@ -568,7 +573,8 @@ pub(super) async fn replay_article(
         connection,
         &drafts,
         &retired,
-        &scope.root_style.backgrounds(),
+        &uuids(&scope.attached_connectors),
+        scope.root_style.is_removed,
     )
     .await?;
     let cleared_summaries: Vec<Uuid> = decisions

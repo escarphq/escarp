@@ -17,7 +17,7 @@ use super::{
     },
     plan::{
         DocumentChange, Plan, Treatment, compute_plan, find_related_identifiers,
-        find_renamed_elements, map_redact_error, read_revision, selected_revisions,
+        find_renamed_elements, map_redact_error, read_revision, selected_revisions, uuids,
     },
     register::enqueue_redaction_entry,
     repository::{self, ArticleRow, NewRedaction, StoredRedaction},
@@ -237,7 +237,8 @@ async fn preview(
         &mut transaction,
         &drafts,
         &retired,
-        &plan.root_style.backgrounds(),
+        &uuids(&plan.attached_connectors),
+        plan.root_style.is_removed,
     )
     .await?;
     let unparseable = count_unparseable_drafts(&mut transaction, reads, &holding).await?;
@@ -375,7 +376,8 @@ async fn execute(
         &mut transaction,
         &drafts,
         &retired_uuids,
-        &plan.root_style.backgrounds(),
+        &uuids(&plan.attached_connectors),
+        plan.root_style.is_removed,
     )
     .await?;
 

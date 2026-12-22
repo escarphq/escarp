@@ -3,7 +3,7 @@
 use std::collections::BTreeSet;
 
 use rhemon_core::document::{
-    CURRENT_SCHEMA_VERSION, Document, DraftRewrite, DraftRewriteContext, DraftStep, Id,
+    CURRENT_SCHEMA_VERSION, Document, DraftRewrite, DraftRewriteContext, DraftStep, Id, NodeKind,
     ValidationLevel, redaction_fallback_document, rewrite_draft,
 };
 use serde_json::Value;
@@ -15,8 +15,8 @@ use crate::{
     accounts::IdentityId,
     accounts::{find_current_profile_document_bytes, find_current_profile_document_value},
     articles::{
-        RedactionContext, UUID_PATTERN, find_head_document, find_head_document_bytes,
-        find_redactions_holding_draft, load_redaction_context,
+        DraftRedaction, RedactionContext, UUID_PATTERN, find_head_document,
+        find_head_document_bytes, find_redactions_holding_draft, load_redaction_context,
     },
     document_reads::{DocumentReadPermit, DocumentReads, DocumentReadsBusy},
     media::{RetainedMedia, referenced_media, replace_draft_media},
@@ -106,13 +106,15 @@ pub(crate) async fn find_drafts_holding(
     connection: &mut PgConnection,
     drafts: &[DraftId],
     retired: &[Uuid],
-    retired_backgrounds: &[Uuid],
+    attached_connectors: &[Uuid],
+    retires_root_style: bool,
 ) -> Result<Vec<DraftId>, sqlx::Error> {
     if drafts.is_empty() || retired.is_empty() {
         return Ok(Vec::new());
     }
-    let retired_keys: Value = retired
+    let scanned_keys: Value = retired
         .iter()
+        .chain(attached_connectors)
         .map(|id| (id.to_string(), Value::Bool(true)))
         .collect::<serde_json::Map<_, _>>()
         .into();
@@ -126,15 +128,34 @@ pub(crate) async fn find_drafts_holding(
                    FROM regexp_matches(document_drafts.document::text, $3, 'g') AS found (match)
                    WHERE $2::jsonb ? found.match[1]
                )
-               OR document_drafts.document -> 'nodes' -> (document_drafts.document ->> 'root')
-                   #>> '{style,background,image,media}' = ANY($4::uuid[]::text[])
+               OR $4 AND (
+                   jsonb_path_exists(
+                       document_drafts.document,
+                       '$.keyvalue() ? (!(@.key == \"schema\" || @.key == \"root\"
+                           || @.key == \"nodes\" || @.key == \"sources\"))',
+                       '{}', true
+                   )
+                   OR jsonb_path_exists(
+                       document_drafts.document -> 'nodes' -> (document_drafts.document ->> 'root'),
+                       '$.keyvalue() ? (!(@.key == \"type\" || @.key == \"children\"
+                           || @.key == \"layouts\"))',
+                       '{}', true
+                   )
+                   OR jsonb_path_exists(
+                       document_drafts.document -> 'nodes' -> (document_drafts.document ->> 'root')
+                           -> 'layouts',
+                       '$.*.keyvalue() ? (!(@.key == \"mode\" || @.key == \"width\"
+                           || @.key == \"height\" || @.key == \"paddingBottom\"))',
+                       '{}', true
+                   )
+               )
            )
          ORDER BY document_drafts.id",
     )
     .bind(drafts)
-    .bind(retired_keys)
+    .bind(scanned_keys)
     .bind(UUID_PATTERN)
-    .bind(retired_backgrounds)
+    .bind(retires_root_style)
     .fetch_all(connection)
     .await
 }
@@ -242,10 +263,19 @@ async fn rewrite_draft_row(
         (_, Some(source)) => RetainedMedia::ArticleRevision(source),
         (_, None) => RetainedMedia::None,
     };
+    let stored = Document::from_value_with(
+        row.document.clone(),
+        context.head.kind(),
+        ValidationLevel::Draft,
+    )
+    .ok()
+    .map(|validated| validated.document);
     let mut step = first_step;
     let rewrite = loop {
         let mut rewrite = rewrite_draft(&row.document, context, step);
-        if serde_json::to_value(&rewrite.document).ok().as_ref() == Some(&row.document) {
+        if stored.as_ref() == Some(&rewrite.document)
+            || serde_json::to_value(&rewrite.document).ok().as_ref() == Some(&row.document)
+        {
             return Ok(None);
         }
         if matches!(rewrite.step, DraftStep::HeadReplacement) {
@@ -263,7 +293,9 @@ async fn rewrite_draft_row(
             }
         }
     };
-    let existing_owners = stored_marker_owners(row.document, context.head);
+    let existing_owners = stored
+        .map(|document| document.marker_owners())
+        .unwrap_or_default();
     let introduced: BTreeSet<Id> = rewrite
         .marker_owners
         .difference(&existing_owners)
@@ -272,12 +304,6 @@ async fn rewrite_draft_row(
     write_rewrite(connection, redaction, draft, &rewrite).await?;
     insert_draft_markers(connection, redaction, subject, &introduced).await?;
     Ok(Some(introduced))
-}
-
-fn stored_marker_owners(stored: Value, head: &Document) -> BTreeSet<Id> {
-    Document::from_value_with(stored, head.kind(), ValidationLevel::Draft)
-        .map(|validated| validated.document.marker_owners())
-        .unwrap_or_default()
 }
 
 async fn attach_head_media(
@@ -412,18 +438,22 @@ pub(crate) async fn heal_stale_draft(
     subject: Uuid,
     kind: DraftKind,
 ) -> Result<bool, DraftRewriteError> {
-    let redaction_count: i64 = sqlx::query_scalar(
-        "SELECT count(DISTINCT redaction_id) FROM redacted_elements WHERE subject_id = $1",
-    )
-    .bind(subject)
-    .fetch_one(&mut *connection)
-    .await?;
+    let redaction_count: i64 =
+        sqlx::query_scalar("SELECT count(*) FROM redactions WHERE subject_id = $1")
+            .bind(subject)
+            .fetch_one(&mut *connection)
+            .await?;
     let mut permit: Option<DocumentReadPermit> = None;
     let mut head: Option<(Document, DraftStep)> = None;
     let mut healed = false;
+    let mut settled = BTreeSet::new();
     for _ in 0..=redaction_count {
-        let redactions =
-            find_redactions_holding_draft(connection, subject, draft.as_uuid()).await?;
+        let redactions: Vec<DraftRedaction> =
+            find_redactions_holding_draft(connection, subject, draft.as_uuid())
+                .await?
+                .into_iter()
+                .filter(|found| !settled.contains(&found.redaction_id))
+                .collect();
         if redactions.is_empty() {
             break;
         }
@@ -449,10 +479,11 @@ pub(crate) async fn heal_stale_draft(
         };
         let rewritten =
             rewrite_draft_row(connection, redaction, subject, draft, &context, *first_step).await?;
-        if rewritten.is_none() {
-            break;
+        if rewritten.is_some() {
+            healed = true;
+        } else {
+            settled.insert(redaction);
         }
-        healed = true;
     }
     Ok(healed)
 }
@@ -484,18 +515,29 @@ async fn first_redaction_holding_draft(
     draft: DraftId,
     kind: DraftKind,
     subject: Uuid,
-    redactions: &[Uuid],
+    redactions: &[DraftRedaction],
 ) -> Result<Option<(Uuid, RedactionContext)>, sqlx::Error> {
-    let positional = draft_positional_ids(connection, draft, kind).await?;
-    for redaction in redactions {
-        let Some(context) = load_redaction_context(connection, *redaction, subject).await? else {
+    let document = load_draft_document(connection, draft, kind).await?;
+    let positional = document.as_ref().map(Document::positional_ids);
+    for found in redactions {
+        let Some(context) = load_redaction_context(connection, found.redaction_id, subject).await?
+        else {
             continue;
         };
-        let holds = positional
-            .as_ref()
-            .is_none_or(|positional| !positional.is_disjoint(&context.retired));
-        if holds {
-            return Ok(Some((*redaction, context)));
+        let holds_retired_id = found.holds_retired_id
+            && positional
+                .as_ref()
+                .is_none_or(|positional| !positional.is_disjoint(&context.retired));
+        let holds_removed_presentation = found.follows_draft
+            && document.as_ref().is_some_and(|document| {
+                context.retires_root_style && document.holds_root_style()
+                    || document
+                        .nodes()
+                        .values()
+                        .any(|node| matches!(node.kind, NodeKind::Connector(_)))
+            });
+        if holds_retired_id || holds_removed_presentation {
+            return Ok(Some((found.redaction_id, context)));
         }
     }
     Ok(None)
@@ -521,11 +563,11 @@ async fn load_heal_head(
     }
 }
 
-async fn draft_positional_ids(
+async fn load_draft_document(
     connection: &mut PgConnection,
     draft: DraftId,
     kind: DraftKind,
-) -> Result<Option<BTreeSet<Id>>, sqlx::Error> {
+) -> Result<Option<Document>, sqlx::Error> {
     let stored: Value = sqlx::query_scalar("SELECT document FROM document_drafts WHERE id = $1")
         .bind(draft)
         .fetch_one(connection)
@@ -533,6 +575,6 @@ async fn draft_positional_ids(
     Ok(
         Document::from_value_with(stored, kind.document_kind(), ValidationLevel::Draft)
             .ok()
-            .map(|validated| validated.document.positional_ids()),
+            .map(|validated| validated.document),
     )
 }

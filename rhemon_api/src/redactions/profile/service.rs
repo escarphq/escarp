@@ -36,6 +36,7 @@ use crate::{
         models::{ElementSelection, MAX_MAPPING_PAIRS, OpenCopies},
         plan::{
             RootStyleRemoval, element_digests, find_related_identifiers, hex, map_redact_error,
+            uuids,
         },
         repository as redaction_repository,
     },
@@ -60,6 +61,7 @@ struct ProfilePlan<'a> {
     implied_sources: BTreeSet<Id>,
     media: BTreeSet<Uuid>,
     root_style: RootStyleRemoval,
+    attached_connectors: BTreeSet<Id>,
     mapping: IdMapping,
     everything: bool,
     element_digests: Vec<crate::redactions::models::ElementDigest>,
@@ -224,6 +226,7 @@ async fn compute_plan<'a>(
     let mut media = BTreeSet::new();
     let mut digests = Vec::new();
     let mut root_style = RootStyleRemoval::default();
+    let mut attached_connectors = BTreeSet::new();
     let mut everything = false;
     if let (Some(elements), Some(stored)) = (&targets.elements, &stored) {
         let document = load_document(connection, reads, identity, stored).await?;
@@ -247,6 +250,7 @@ async fn compute_plan<'a>(
             return Err(RedactionError::TargetNotFound);
         }
         root_style.absorb(&plan);
+        attached_connectors = plan.attached_connectors;
         retired = plan.retired;
         media = plan.media.iter().map(|id| id.as_uuid()).collect();
         let is_public = stored.visibility == "public";
@@ -268,6 +272,7 @@ async fn compute_plan<'a>(
         implied_sources: implied,
         media,
         root_style,
+        attached_connectors,
         mapping,
         everything,
         element_digests: digests,
@@ -318,7 +323,8 @@ async fn preview(
         &mut transaction,
         &drafts,
         &retired,
-        &plan.root_style.backgrounds(),
+        &uuids(&plan.attached_connectors),
+        plan.root_style.is_removed,
     )
     .await?;
     let unparseable = count_unparseable_drafts(&mut transaction, reads, &holding).await?;
@@ -390,7 +396,8 @@ async fn execute(
         &mut transaction,
         &drafts,
         &retired_uuids,
-        &plan.root_style.backgrounds(),
+        &uuids(&plan.attached_connectors),
+        plan.root_style.is_removed,
     )
     .await?;
     let document_redacted = plan.loaded.is_some();

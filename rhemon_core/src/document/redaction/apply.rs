@@ -42,7 +42,9 @@ pub(super) fn apply_edits(parts: &mut Parts, edits: &Edits) -> Result<(), Redact
             || edits.redacted_contents.contains(&id)
             || edits.replaced_lists.contains(&id)
     };
-    for id in find_connections(parts, |end| loses_content(&parts.nodes, end, is_retired)) {
+    for id in find_connections(&parts.nodes, |end| {
+        loses_content(&parts.nodes, end, is_retired)
+    }) {
         if let Some(node) = parts.nodes.get_mut(&id) {
             clear_connection(node);
         }
@@ -326,9 +328,11 @@ pub(super) fn drop_locators_of_redacted_sources(parts: &mut Parts) {
     }
 }
 
-pub(super) fn find_connections(parts: &Parts, is_affected: impl Fn(Id) -> bool) -> Vec<Id> {
-    let connections: Vec<(Id, [Id; 2])> = parts
-        .nodes
+pub(super) fn find_connections(
+    nodes: &BTreeMap<Id, Node>,
+    is_affected: impl Fn(Id) -> bool,
+) -> Vec<Id> {
+    let connections: Vec<(Id, [Id; 2])> = nodes
         .iter()
         .filter_map(|(&id, node)| match &node.kind {
             NodeKind::Connector(connector) => Some((id, connector.end_nodes())),

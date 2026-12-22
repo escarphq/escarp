@@ -2,7 +2,6 @@
 
 use std::collections::{BTreeMap, BTreeSet};
 
-use super::root::holds_root_style;
 use crate::document::{
     Block, BlockKind, Document, Id, Inline, InlineKind, Node, NodeKind,
     content::{Content, contents},
@@ -155,7 +154,7 @@ impl Document {
 
     pub fn is_fully_removed(&self) -> bool {
         self.holds_only_removed_elements()
-            && !holds_root_style(self)
+            && !self.holds_root_style()
             && self
                 .nodes()
                 .values()
