@@ -5,13 +5,14 @@
 	import { isReachableWithoutAdmission } from '#lib/features/instance-access/gate.ts';
 	import { isPrivate } from '#lib/features/instance-access/instance.ts';
 	import { m } from '#lib/paraglide/messages.js';
-	import { SETTINGS_SECTIONS } from './sections.ts';
+	import { findSettingsSection, SETTINGS_SECTIONS } from './sections.ts';
 
 	const sections = $derived(
 		isPrivate(page.data.instance) && page.data.admission === 'waiting'
 			? SETTINGS_SECTIONS.filter(({ route }) => isReachableWithoutAdmission(route, 'waiting'))
 			: SETTINGS_SECTIONS
 	);
+	const current = $derived(findSettingsSection(page.route.id));
 </script>
 
 <nav class="settings-navigation" aria-label={m.settings_title()}>
@@ -20,7 +21,11 @@
 			<li>
 				<a
 					href={resolve(section.route)}
-					aria-current={page.route.id === section.route ? 'page' : undefined}
+					aria-current={current === section
+						? page.route.id === section.route
+							? 'page'
+							: 'true'
+						: undefined}
 				>
 					{section.label()}
 				</a>
@@ -56,7 +61,7 @@
 		text-decoration: underline;
 	}
 
-	a[aria-current='page'] {
+	a[aria-current] {
 		border-block-start-color: var(--color-place);
 		color: var(--color-text);
 		font-weight: var(--font-weight-semibold);
@@ -77,7 +82,7 @@
 			color: var(--color-text);
 		}
 
-		a[aria-current='page']::before {
+		a[aria-current]::before {
 			position: absolute;
 			inset-block: var(--space-1);
 			inset-inline-start: calc(-1 * var(--space-3));
@@ -88,11 +93,11 @@
 	}
 
 	@media (forced-colors: active) {
-		a[aria-current='page'] {
+		a[aria-current] {
 			border-block-start-color: Highlight;
 		}
 
-		a[aria-current='page']::before {
+		a[aria-current]::before {
 			background-color: Highlight;
 		}
 	}

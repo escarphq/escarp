@@ -3,9 +3,11 @@
 import type { RouteId } from '$app/types';
 import { m } from '#lib/paraglide/messages.js';
 
+type SettingsRoute = Exclude<Extract<RouteId, `/settings/${string}`>, `${string}[${string}`>;
+
 export interface SettingsSection {
 	label: () => string;
-	route: Extract<RouteId, `/settings/${string}`>;
+	route: SettingsRoute;
 }
 
 export const SETTINGS_SECTIONS: readonly SettingsSection[] = [
@@ -14,9 +16,12 @@ export const SETTINGS_SECTIONS: readonly SettingsSection[] = [
 	{ label: m.settings_security_title, route: '/settings/security' },
 	{ label: m.settings_sessions_title, route: '/settings/sessions' },
 	{ label: m.settings_badges_title, route: '/settings/badges' },
-	{ label: m.settings_preferences_title, route: '/settings/preferences' }
+	{ label: m.settings_preferences_title, route: '/settings/preferences' },
+	{ label: m.settings_developer_title, route: '/settings/developer' }
 ];
 
 export function findSettingsSection(routeId: string | null): SettingsSection | undefined {
-	return SETTINGS_SECTIONS.find((section) => section.route === routeId);
+	return SETTINGS_SECTIONS.find(
+		(section) => section.route === routeId || routeId?.startsWith(`${section.route}/`)
+	);
 }

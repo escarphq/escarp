@@ -43,12 +43,18 @@ describe('pages of a private instance', () => {
 		expect(isReachableWithoutAdmission(route, 'waiting')).toBe(true);
 	});
 
-	it.each(['/settings/profile', '/settings/badges', '/', '/articles', '/notifications'] as const)(
-		'keep %s from accounts that wait for access',
-		(route) => {
-			expect(isReachableWithoutAdmission(route, 'waiting')).toBe(false);
-		}
-	);
+	it.each([
+		'/settings/profile',
+		'/settings/badges',
+		'/settings/developer',
+		'/settings/developer/new',
+		'/settings/developer/[bot]',
+		'/',
+		'/articles',
+		'/notifications'
+	] as const)('keep %s from accounts that wait for access', (route) => {
+		expect(isReachableWithoutAdmission(route, 'waiting')).toBe(false);
+	});
 
 	it('keep account settings closed when the access could not be checked', () => {
 		expect(isReachableWithoutAdmission('/settings/account', 'unavailable')).toBe(false);

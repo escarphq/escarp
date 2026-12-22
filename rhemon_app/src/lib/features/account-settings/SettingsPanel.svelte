@@ -5,17 +5,18 @@
 	interface Props {
 		title: string;
 		description?: string;
+		heading?: HTMLHeadingElement;
 		children: Snippet;
 	}
 
-	let { title, description, children }: Props = $props();
+	let { title, description, heading = $bindable(), children }: Props = $props();
 
 	const headingId = $props.id();
 </script>
 
 <section class="panel" aria-labelledby={headingId}>
 	<header>
-		<h2 id={headingId}>{title}</h2>
+		<h2 id={headingId} bind:this={heading} tabindex="-1">{title}</h2>
 		{#if description}
 			<p>{description}</p>
 		{/if}
