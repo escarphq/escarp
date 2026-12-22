@@ -23,8 +23,8 @@ use crate::{
     audit::{AuditEvent, record_audit_event},
     document_reads::{DocumentReadPermit, DocumentReads},
     drafts::{
-        DraftId, count_unparseable_drafts, find_drafts_holding, find_drafts_of_profile,
-        rewrite_drafts_for_redaction,
+        DraftId, DraftScan, count_unparseable_drafts, find_drafts_holding, find_drafts_of_profile,
+        rewrite_drafts_for_redaction, root_style_of,
     },
     media::{
         find_profile_document_media, lock_media, referenced_media,
@@ -36,7 +36,6 @@ use crate::{
         models::{ElementSelection, MAX_MAPPING_PAIRS, OpenCopies},
         plan::{
             RootStyleRemoval, element_digests, find_related_identifiers, hex, map_redact_error,
-            uuids,
         },
         repository as redaction_repository,
     },
@@ -62,6 +61,8 @@ struct ProfilePlan<'a> {
     media: BTreeSet<Uuid>,
     root_style: RootStyleRemoval,
     attached_connectors: BTreeSet<Id>,
+    connected_ends: BTreeSet<Id>,
+    draft_scan: DraftScan,
     mapping: IdMapping,
     everything: bool,
     element_digests: Vec<crate::redactions::models::ElementDigest>,
@@ -75,6 +76,8 @@ pub(super) struct Application<'a> {
     pub(super) retired: &'a BTreeSet<Id>,
     pub(super) mapping: &'a IdMapping,
     pub(super) retires_root_style: bool,
+    pub(super) attached_connectors: &'a BTreeSet<Id>,
+    pub(super) connected_ends: &'a BTreeSet<Id>,
 }
 
 pub(super) struct AppliedProfile {
@@ -227,6 +230,8 @@ async fn compute_plan<'a>(
     let mut digests = Vec::new();
     let mut root_style = RootStyleRemoval::default();
     let mut attached_connectors = BTreeSet::new();
+    let mut connected_ends = BTreeSet::new();
+    let mut draft_scan = DraftScan::default();
     let mut everything = false;
     if let (Some(elements), Some(stored)) = (&targets.elements, &stored) {
         let document = load_document(connection, reads, identity, stored).await?;
@@ -250,7 +255,14 @@ async fn compute_plan<'a>(
             return Err(RedactionError::TargetNotFound);
         }
         root_style.absorb(&plan);
+        draft_scan = DraftScan::new(
+            &plan.retired,
+            &plan.attached_connectors,
+            &plan.connected_ends,
+            root_style.is_removed.then(|| root_style_of(None)),
+        );
         attached_connectors = plan.attached_connectors;
+        connected_ends = plan.connected_ends;
         retired = plan.retired;
         media = plan.media.iter().map(|id| id.as_uuid()).collect();
         let is_public = stored.visibility == "public";
@@ -273,6 +285,8 @@ async fn compute_plan<'a>(
         media,
         root_style,
         attached_connectors,
+        connected_ends,
+        draft_scan,
         mapping,
         everything,
         element_digests: digests,
@@ -318,15 +332,7 @@ async fn preview(
     let mut plan = compute_plan(&mut transaction, reads, identity, &request.targets, true).await?;
     let is_document_redacted = plan.loaded.take().is_some();
     let drafts = find_drafts_of_profile(&mut transaction, identity, false).await?;
-    let retired: Vec<Uuid> = plan.retired.iter().map(|id| id.as_uuid()).collect();
-    let holding = find_drafts_holding(
-        &mut transaction,
-        &drafts,
-        &retired,
-        &uuids(&plan.attached_connectors),
-        plan.root_style.is_removed,
-    )
-    .await?;
+    let holding = find_drafts_holding(&mut transaction, &drafts, &plan.draft_scan).await?;
     let unparseable = count_unparseable_drafts(&mut transaction, reads, &holding).await?;
     let open_copies = find_open_copies(&mut transaction, identity, &retired_json(&plan)).await?;
     transaction.commit().await?;
@@ -397,14 +403,7 @@ async fn execute(
         return Err(RedactionError::Changed);
     }
     let retired_uuids: Vec<Uuid> = plan.retired.iter().map(|id| id.as_uuid()).collect();
-    let holding = find_drafts_holding(
-        &mut transaction,
-        &drafts,
-        &retired_uuids,
-        &uuids(&plan.attached_connectors),
-        plan.root_style.is_removed,
-    )
-    .await?;
+    let holding = find_drafts_holding(&mut transaction, &drafts, &plan.draft_scan).await?;
     let document_redacted = plan.loaded.is_some();
     let related_identifiers = find_related_identifiers(
         &mut transaction,
@@ -456,6 +455,8 @@ async fn execute(
         retired: &plan.retired,
         mapping: &plan.mapping,
         retires_root_style: plan.root_style.is_removed,
+        attached_connectors: &plan.attached_connectors,
+        connected_ends: &plan.connected_ends,
     };
     let applied = apply_profile_redaction(
         &mut transaction,
@@ -623,6 +624,8 @@ pub(super) async fn apply_profile_redaction(
             retired: application.retired,
             mapping: application.mapping,
             retires_root_style: application.retires_root_style,
+            attached_connectors: application.attached_connectors,
+            connected_ends: application.connected_ends,
         };
         let report = rewrite_drafts_for_redaction(
             connection,

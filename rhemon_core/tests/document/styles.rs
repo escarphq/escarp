@@ -318,10 +318,8 @@ fn whole_revisions_lose_the_background_of_the_root() {
     assert_secret_gone(&outcome, BACKGROUND_MEDIA);
 
     let setup = Setup {
-        retired: outcome.plan.retired,
-        mapping: outcome.mapping,
-        head: outcome.document,
         retires_root_style: true,
+        ..Setup::of_plan(outcome.plan, outcome.mapping, outcome.document)
     };
     for step in [DraftStep::ElementWise, DraftStep::Redaction] {
         let rewrite = setup.rewrite(&source, step);
@@ -342,28 +340,68 @@ fn retired_nodes_in_drafts_take_the_style_of_the_head() {
     assert_eq!(rewrite.document, setup.head);
 }
 
+fn beside_a_kept_head(removed: &Value, published: &Value) -> Setup {
+    let plan = RedactionPlan::new(&parse(removed.clone()), &RedactionTargets::Everything).unwrap();
+    let mapping = IdMapping::fresh_for(plan.retired.iter().copied());
+    let head = parse(remap_ids(published, &mapping));
+    Setup {
+        retires_root_style: true,
+        ..Setup::of_plan(plan, mapping, head)
+    }
+}
+
 #[test]
 fn drafts_lose_the_root_style_of_a_revision_removed_beside_a_kept_head() {
     let mut removed = styled(ARTICLE, json!({ "background": background() }));
-    removed["nodes"][ARTICLE]["note"] = json!("secret note");
-    let plan = RedactionPlan::new(&parse(removed.clone()), &RedactionTargets::Everything).unwrap();
-    let mapping = IdMapping::fresh_for(plan.retired.iter().copied());
+    removed["nodes"][ARTICLE]["note"] = json!(SECRET_NOTE);
     let published = styled(ARTICLE, json!({ "background": { "color": "#123456" } }));
-    let setup = Setup {
-        head: parse(remap_ids(&published, &mapping)),
-        retired: plan.retired,
-        mapping,
-        retires_root_style: true,
-    };
+    let setup = beside_a_kept_head(&removed, &published);
 
     for step in [DraftStep::ElementWise, DraftStep::Redaction] {
         let rewrite = setup.rewrite(&removed, step);
 
         assert_eq!(rewrite.step, step);
         let root = rewrite.document.node(id_of(ARTICLE)).unwrap();
+        assert_eq!(root.style, None);
+        assert!(root.extra.is_empty());
+    }
+}
+
+#[test]
+fn drafts_keep_the_root_style_they_share_with_a_kept_head_and_take_nothing_else() {
+    let mut published = styled(ARTICLE, json!({ "background": { "color": "#123456" } }));
+    published["kept"] = json!("shared");
+    published["nodes"][ARTICLE]["kept"] = json!("shared");
+    published["nodes"][ARTICLE]["only_in_head"] = json!("head");
+    let mut removed = published.clone();
+    removed["note"] = json!(SECRET_NOTE);
+    removed["nodes"][ARTICLE]["note"] = json!(SECRET_NOTE);
+    removed["nodes"][ARTICLE]
+        .as_object_mut()
+        .unwrap()
+        .remove("only_in_head");
+    let setup = beside_a_kept_head(&removed, &published);
+    let bare = article();
+
+    for step in [DraftStep::ElementWise, DraftStep::Redaction] {
+        let rewrite = setup.rewrite(&removed, step);
+        let root = rewrite.document.node(id_of(ARTICLE)).unwrap();
         let head_root = setup.head.node(id_of(ARTICLE)).unwrap();
         assert_eq!(root.style, head_root.style);
+        assert_eq!(
+            root.extra,
+            json!({ "kept": "shared" }).as_object().unwrap().clone()
+        );
+        assert_eq!(
+            rewrite.document.extra(),
+            json!({ "kept": "shared" }).as_object().unwrap()
+        );
+
+        let rewrite = setup.rewrite(&bare, step);
+        let root = rewrite.document.node(id_of(ARTICLE)).unwrap();
+        assert_eq!(root.style, None, "{step:?}");
         assert!(root.extra.is_empty());
+        assert!(rewrite.document.extra().is_empty());
     }
 }
 
@@ -422,12 +460,7 @@ fn whole_revisions_lose_every_field_beside_the_removed_elements() {
         assert_secret_gone(&outcome, SECRET_NOTE);
         assert_eq!(outcome.plan.removes_root_style, position < 4, "{position}");
 
-        let setup = Setup {
-            retired: outcome.plan.retired,
-            mapping: outcome.mapping,
-            head: outcome.document,
-            retires_root_style: outcome.plan.removes_root_style,
-        };
+        let setup = Setup::of_plan(outcome.plan, outcome.mapping, outcome.document);
         for step in [DraftStep::ElementWise, DraftStep::Redaction] {
             assert_eq!(setup.rewrite(&changed, step).document, setup.head);
         }
@@ -441,10 +474,8 @@ fn drafts_without_retired_elements_lose_the_removed_root_style() {
     source["nodes"][ARTICLE]["note"] = json!(SECRET_NOTE);
     let outcome = redaction_of(source.clone(), &RedactionTargets::Everything).unwrap();
     let setup = Setup {
-        retired: outcome.plan.retired,
-        mapping: outcome.mapping,
-        head: outcome.document,
         retires_root_style: true,
+        ..Setup::of_plan(outcome.plan, outcome.mapping, outcome.document)
     };
     let own_heading = id(0xa80);
     let mut draft = source.clone();

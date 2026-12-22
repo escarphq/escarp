@@ -350,3 +350,28 @@ fn retired_cells_in_drafts_take_the_state_of_the_head() {
     assert!(!json.contains("#ffeeaa"));
     assert!(json.contains("own edit"));
 }
+
+#[test]
+fn unknown_fields_of_rows_columns_and_lines_leave_with_their_table() {
+    let mut source = with_table(table());
+    let node = &mut source["nodes"][TABLE];
+    node["rows"][0]["note"] = json!(SECRET);
+    node["columns"][1]["note"] = json!(SECRET);
+    node["lines"]["note"] = json!(SECRET);
+    node["rows"][1]["cells"][0]["note"] = json!(SECRET);
+
+    let outcome = redacted(source.clone(), &[TABLE]);
+    assert_eq!(outcome.node(TABLE), &json!({ "type": "redacted" }));
+    assert_secret_gone(&outcome, SECRET);
+
+    let cell = redacted(source.clone(), &[LEFT]);
+    assert_eq!(
+        cell.node(TABLE)["rows"][1]["cells"][0],
+        json!({ "id": cell.fresh(LEFT), "content": [{ "type": "redaction" }] })
+    );
+
+    let setup = Setup::remapping(with_table(table()), &[TABLE]);
+    let rewrite = setup.rewrite(&source, DraftStep::ElementWise);
+    assert_eq!(rewrite.step, DraftStep::ElementWise);
+    assert_eq!(rewrite.document, setup.head);
+}

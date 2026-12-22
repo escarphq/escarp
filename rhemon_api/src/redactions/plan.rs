@@ -22,6 +22,7 @@ use super::{
 use crate::{
     articles::load_stored_mappings,
     document_reads::{DocumentReadPermit, DocumentReads},
+    drafts::{DraftScan, root_style_of},
 };
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -67,6 +68,8 @@ pub(super) struct Plan {
     pub(super) media: BTreeSet<Uuid>,
     pub(super) root_style: RootStyleRemoval,
     pub(super) attached_connectors: BTreeSet<Id>,
+    pub(super) connected_ends: BTreeSet<Id>,
+    pub(super) draft_scan: DraftScan,
     pub(super) mapping: IdMapping,
     pub(super) everything: bool,
     pub(super) digest: String,
@@ -115,10 +118,6 @@ impl RootStyleRemoval {
     pub(super) fn absorb(&mut self, plan: &RedactionPlan) {
         self.is_removed |= plan.removes_root_style;
     }
-}
-
-pub(super) fn uuids(ids: &BTreeSet<Id>) -> Vec<Uuid> {
-    ids.iter().map(|id| id.as_uuid()).collect()
 }
 
 pub(super) fn selected_revisions(
@@ -344,6 +343,7 @@ struct Closure {
     media: BTreeSet<Uuid>,
     root_style: RootStyleRemoval,
     attached_connectors: BTreeSet<Id>,
+    connected_ends: BTreeSet<Id>,
     contained: BTreeSet<Uuid>,
     head_heading: Option<Id>,
     digests: BTreeMap<Uuid, Vec<ElementDigest>>,
@@ -354,6 +354,7 @@ impl Closure {
         self.contained.insert(revision);
         self.root_style.absorb(&plan);
         self.attached_connectors.extend(plan.attached_connectors);
+        self.connected_ends.extend(plan.connected_ends);
         self.implied.extend(plan.implied_sources);
         self.media.extend(plan.media.iter().map(|id| id.as_uuid()));
         self.retired.extend(plan.retired);
@@ -544,6 +545,7 @@ pub(super) async fn compute_plan(
         media,
         root_style,
         attached_connectors,
+        connected_ends,
         contained,
         head_heading,
         mut digests,
@@ -566,15 +568,31 @@ pub(super) async fn compute_plan(
     }
 
     let mut head_mapping = None;
-    if !retired.is_empty()
-        && treatments.get(&head).map(|entry| entry.1) != Some(DocumentChange::Redact)
-    {
-        let (document, _permit) = read_revision(connection, reads, by_id[&head]).await?;
-        let held: Map<String, Value> = document
-            .positional_ids()
-            .intersection(&retired)
-            .map(|id| (id.to_string(), Value::Null))
-            .collect();
+    let mut draft_scan = DraftScan::default();
+    if !retired.is_empty() {
+        let is_head_redacted =
+            treatments.get(&head).map(|entry| entry.1) == Some(DocumentChange::Redact);
+        let head_read = if is_head_redacted {
+            None
+        } else {
+            Some(read_revision(connection, reads, by_id[&head]).await?)
+        };
+        let kept_head = head_read.as_ref().map(|(document, _permit)| document);
+        draft_scan = DraftScan::new(
+            &retired,
+            &attached_connectors,
+            &connected_ends,
+            root_style.is_removed.then(|| root_style_of(kept_head)),
+        );
+        let held: Map<String, Value> = kept_head
+            .map(|document| {
+                document
+                    .positional_ids()
+                    .intersection(&retired)
+                    .map(|id| (id.to_string(), Value::Null))
+                    .collect()
+            })
+            .unwrap_or_default();
         if !held.is_empty() {
             head_mapping = Some(held);
             match treatments.get_mut(&head) {
@@ -653,6 +671,8 @@ pub(super) async fn compute_plan(
         media,
         root_style,
         attached_connectors,
+        connected_ends,
+        draft_scan,
         mapping,
         everything,
         digest,

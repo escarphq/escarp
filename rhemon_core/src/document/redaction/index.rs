@@ -154,6 +154,7 @@ impl RetirementIndex {
                 attached_connectors.insert(connector);
             }
         }
+        let connected_ends = self.holders_of(&scan.retired);
         let target_sources: BTreeSet<Id> = self
             .sources
             .iter()
@@ -182,7 +183,24 @@ impl RetirementIndex {
             media: scan.media,
             root_media,
             attached_connectors,
+            connected_ends,
         })
+    }
+
+    pub fn holders_of(&self, ids: &BTreeSet<Id>) -> BTreeSet<Id> {
+        let mut holds = vec![false; self.nodes.len()];
+        for (position, node) in self.nodes.iter().enumerate().rev() {
+            holds[position] = node.connected.is_none()
+                && (ids.contains(&node.id)
+                    || node.inner_ids.iter().any(|id| ids.contains(id))
+                    || node.children.iter().any(|&child| holds[child]));
+        }
+        self.nodes
+            .iter()
+            .zip(holds)
+            .filter(|(_, holds)| *holds)
+            .map(|(node, _)| node.id)
+            .collect()
     }
 
     fn holds_retired(&self, root: usize, retired: &BTreeSet<Id>) -> bool {

@@ -3,8 +3,8 @@
 use std::collections::BTreeSet;
 
 use rhemon_core::document::{
-    Document, DocumentKind, Id, IdMapping, RedactionPlan, RedactionTargets, redact,
-    redaction_fallback_document,
+    Document, DocumentKind, Id, IdMapping, RedactionPlan, RedactionTargets, RetirementIndex,
+    redact, redaction_fallback_document,
 };
 use serde_json::{Value, json};
 use sqlx::PgConnection;
@@ -26,11 +26,11 @@ use crate::{
     articles::load_stored_mappings,
     audit::{AuditEvent, record_audit_event},
     document_reads::DocumentReads,
-    drafts::{find_drafts_holding, find_drafts_of_profile},
+    drafts::{DraftScan, find_drafts_holding, find_drafts_of_profile, root_style_of},
     redactions::{
         errors::RedactionError,
         models::{ElementSelection, OpenCopies},
-        plan::{RootStyleRemoval, map_redact_error, recorded_family, uuids},
+        plan::{RootStyleRemoval, map_redact_error, recorded_family},
         repository::{self as redaction_repository, NewReplay},
         service::mapping_value,
     },
@@ -68,6 +68,7 @@ struct Scope {
     mapping: IdMapping,
     root_style: RootStyleRemoval,
     attached_connectors: BTreeSet<Id>,
+    connected_ends: BTreeSet<Id>,
 }
 
 #[derive(Default)]
@@ -135,6 +136,7 @@ async fn redact_restored_document(
         );
         redact(&loaded.document, &targets, mapping)
     });
+    scope.connected_ends = RetirementIndex::new(&loaded.document).holders_of(&scope.retired);
     match redacted {
         Ok(document) => Ok(RestoredDocument {
             document: Some(document),
@@ -195,6 +197,7 @@ pub(in crate::redactions) async fn replay_profile(
         retired: recorded,
         root_style: RootStyleRemoval::recorded(targets.removes_everything(), replay.recorded),
         attached_connectors: BTreeSet::new(),
+        connected_ends: BTreeSet::new(),
     };
     let changes_document =
         !replay.is_repeated || targets.elements.is_some() || targets.withdraw_document;
@@ -217,9 +220,12 @@ pub(in crate::redactions) async fn replay_profile(
         find_drafts_holding(
             connection,
             &drafts,
-            &retired,
-            &uuids(&scope.attached_connectors),
-            scope.root_style.is_removed,
+            &DraftScan::new(
+                &scope.retired,
+                &scope.attached_connectors,
+                &scope.connected_ends,
+                scope.root_style.is_removed.then(|| root_style_of(None)),
+            ),
         )
         .await?
     } else {
@@ -280,6 +286,8 @@ pub(in crate::redactions) async fn replay_profile(
             retired: &scope.retired,
             mapping: &scope.mapping,
             retires_root_style: scope.root_style.is_removed,
+            attached_connectors: &scope.attached_connectors,
+            connected_ends: &scope.connected_ends,
         };
         let applied = apply_profile_redaction(
             connection,

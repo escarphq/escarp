@@ -20,35 +20,41 @@ pub struct Setup {
     pub mapping: IdMapping,
     pub head: Document,
     pub retires_root_style: bool,
+    pub attached_connectors: BTreeSet<Id>,
+    pub connected_ends: BTreeSet<Id>,
 }
 
 impl Setup {
+    pub fn of_plan(plan: RedactionPlan, mapping: IdMapping, head: Document) -> Self {
+        Self {
+            retired: plan.retired,
+            mapping,
+            head,
+            retires_root_style: plan.removes_root_style,
+            attached_connectors: plan.attached_connectors,
+            connected_ends: plan.connected_ends,
+        }
+    }
+
     pub fn redacting(published: Value, ids: &[&str]) -> Self {
         let document = parse(published);
         let targets = RedactionTargets::Elements(ids.iter().map(|id| id_of(id)).collect());
         let plan = RedactionPlan::new(&document, &targets).unwrap();
         let mapping = IdMapping::fresh_for(plan.retired.iter().copied());
         let head = redact(&document, &targets, &mapping).unwrap();
-        Self {
-            retired: plan.retired,
-            mapping,
-            head,
-            retires_root_style: false,
-        }
+        Self::of_plan(plan, mapping, head)
     }
 
     pub fn remapping(published: Value, ids: &[&str]) -> Self {
-        let document = parse(published.clone());
+        Self::beside(&published, &published, ids)
+    }
+
+    pub fn beside(removed: &Value, published: &Value, ids: &[&str]) -> Self {
         let targets = RedactionTargets::Elements(ids.iter().map(|id| id_of(id)).collect());
-        let plan = RedactionPlan::new(&document, &targets).unwrap();
+        let plan = RedactionPlan::new(&parse(removed.clone()), &targets).unwrap();
         let mapping = IdMapping::fresh_for(plan.retired.iter().copied());
-        let head = parse(remap_ids(&published, &mapping));
-        Self {
-            retired: plan.retired,
-            mapping,
-            head,
-            retires_root_style: false,
-        }
+        let head = parse(remap_ids(published, &mapping));
+        Self::of_plan(plan, mapping, head)
     }
 
     pub fn rewrite(&self, draft: &Value, first_step: DraftStep) -> DraftRewrite {
@@ -57,6 +63,8 @@ impl Setup {
             retired: &self.retired,
             mapping: &self.mapping,
             retires_root_style: self.retires_root_style,
+            attached_connectors: &self.attached_connectors,
+            connected_ends: &self.connected_ends,
         };
         rewrite_draft(draft, &context, first_step)
     }
@@ -340,6 +348,8 @@ fn profile_drafts_are_rewritten_as_profiles() {
         retired: &plan.retired,
         mapping: &mapping,
         retires_root_style: false,
+        attached_connectors: &plan.attached_connectors,
+        connected_ends: &plan.connected_ends,
     };
     let mut draft = profile;
     draft["nodes"][HISTORY_TEXT]["blocks"][0]["content"] = text_of(SECRET);
@@ -364,6 +374,8 @@ fn whole_revision_redactions_rewrite_drafts_to_markers() {
         retired: &plan.retired,
         mapping: &mapping,
         retires_root_style: true,
+        attached_connectors: &plan.attached_connectors,
+        connected_ends: &plan.connected_ends,
     };
     let mut draft = article_with_wide_layout();
     draft["nodes"][INTRO]["blocks"][0]["content"] = text_of(SECRET);

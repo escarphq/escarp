@@ -20,6 +20,7 @@ pub struct RedactionPlan {
     pub root_media: BTreeSet<Id>,
     pub removes_root_style: bool,
     pub attached_connectors: BTreeSet<Id>,
+    pub connected_ends: BTreeSet<Id>,
 }
 
 impl RedactionPlan {
@@ -44,6 +45,7 @@ impl From<Analysis> for RedactionPlan {
             root_media: analysis.root_media,
             removes_root_style: analysis.edits.removes_root_style,
             attached_connectors: analysis.attached_connectors,
+            connected_ends: analysis.connected_ends,
         }
     }
 }
@@ -99,4 +101,5 @@ pub(super) struct Analysis {
     pub(super) media: BTreeSet<Id>,
     pub(super) root_media: BTreeSet<Id>,
     pub(super) attached_connectors: BTreeSet<Id>,
+    pub(super) connected_ends: BTreeSet<Id>,
 }

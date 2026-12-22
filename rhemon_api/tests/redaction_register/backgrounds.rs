@@ -83,6 +83,20 @@ async fn removes_the_background_of_a_removed_revision_from_drafts(pool: PgPool) 
             }),
         )
         .await;
+    let reader = app.sign_in("jane").await;
+    let shared = with_background(with_own_ids(&document("Rhemon", OWN_TEXT)), kept);
+    let shared_draft = app
+        .create_draft(
+            &reader,
+            &json!({
+                "kind": "article",
+                "article_id": article,
+                "base_revision_id": revisions[1],
+                "document": shared
+            }),
+        )
+        .await;
+    let shared = app.read_draft(&reader, &shared_draft).await["document"].clone();
     app.initialize_register("admin_background").await;
     app.snapshot().await;
 
@@ -93,18 +107,32 @@ async fn removes_the_background_of_a_removed_revision_from_drafts(pool: PgPool) 
 
     assert_eq!(executed.status, StatusCode::CREATED, "{}", executed.body);
     assert_eq!(executed.body["affected"]["drafts"], 1);
-    let head = app.stored_document(&revisions[1]).await;
     let rewritten = app.read_draft(&admin, &draft).await["document"].clone();
-    assert_eq!(root_style(&rewritten), root_style(&head));
+    assert!(root_style(&rewritten).is_null());
     assert!(rewritten.to_string().contains(OWN_TEXT));
 
+    assert_eq!(
+        app.read_draft(&reader, &shared_draft).await["document"],
+        shared
+    );
+
     app.restore(true).await;
-    assert!(app.only_draft().await.contains(&removed.to_string()));
     let report = app.replay("admin_background").await;
 
     assert_eq!(report.entries[0].drafts, 1, "{report}");
+    let scanned: Option<String> = sqlx::query_scalar(
+        "SELECT affected ->> 'drafts' FROM redactions WHERE replay_of IS NOT NULL",
+    )
+    .fetch_one(&app.pool)
+    .await
+    .unwrap();
+    assert_eq!(scanned.as_deref(), Some("1"));
     let replayed = app.read_draft(&admin, &draft).await;
     assert_eq!(replayed["document"], rewritten);
+    assert_eq!(
+        app.read_draft(&reader, &shared_draft).await["document"],
+        shared
+    );
 }
 
 #[sqlx::test(migrations = "../migrations")]
@@ -203,7 +231,7 @@ async fn replays_the_removal_of_a_background_that_outlived_the_elements(pool: Pg
 }
 
 #[sqlx::test(migrations = "../migrations")]
-async fn drafts_lose_only_a_background_that_moderation_removed(pool: PgPool) {
+async fn drafts_take_no_background_from_a_moderated_head(pool: PgPool) {
     let app = TestApp::new(pool);
     let admin = app.sign_in_administrator("admin_moderated").await;
     let removed = app.insert_media(&admin, "ready").await;
@@ -240,10 +268,7 @@ async fn drafts_lose_only_a_background_that_moderation_removed(pool: PgPool) {
 
     assert_eq!(executed.status, StatusCode::CREATED, "{}", executed.body);
     let rewritten = app.read_draft(&admin, &draft).await["document"].clone();
-    assert_eq!(
-        root_style(&rewritten),
-        &json!({ "background": { "color": "#123456" } })
-    );
+    assert!(root_style(&rewritten).is_null());
     assert!(rewritten.to_string().contains(OWN_TEXT));
 
     app.restore(true).await;
@@ -251,6 +276,54 @@ async fn drafts_lose_only_a_background_that_moderation_removed(pool: PgPool) {
 
     let replayed = app.read_draft(&admin, &draft).await;
     assert_eq!(replayed["document"], rewritten);
+}
+
+#[sqlx::test(migrations = "../migrations")]
+async fn drafts_take_a_head_style_without_its_moderated_background(pool: PgPool) {
+    let app = TestApp::new(pool);
+    let admin = app.sign_in_administrator("admin_node_style").await;
+    let moderated = app.insert_media(&admin, "ready").await;
+    let mut head = document("Rhemon", "Corrected.");
+    head["nodes"][INTRO]["style"] = json!({
+        "background": { "color": "#123456", "image": { "media": moderated, "fit": "cover" } }
+    });
+    let (article, revisions) = app
+        .publish_revisions(&admin, "node-style", [document("Rhemon", SECRET), head])
+        .await;
+    let draft = app
+        .create_draft(
+            &admin,
+            &json!({
+                "kind": "article",
+                "article_id": article,
+                "base_revision_id": revisions[1],
+                "document": document("Rhemon", OWN_TEXT)
+            }),
+        )
+        .await;
+    app.initialize_register("admin_node_style").await;
+    let moderation = app.remove_media(&admin, moderated).await;
+    assert!(moderation.status.is_success(), "{}", moderation.body);
+
+    let targets = json!({ "revisions": [revisions[0]], "elements": "all" });
+    let executed = app
+        .execute(&admin, &request(Uuid::now_v7(), &article, &targets))
+        .await;
+
+    assert_eq!(executed.status, StatusCode::CREATED, "{}", executed.body);
+    assert_eq!(executed.body["affected"]["drafts"], 1);
+    let rewritten = app.read_draft(&admin, &draft).await["document"].clone();
+    let text = rewritten["nodes"]
+        .as_object()
+        .unwrap()
+        .values()
+        .find(|node| node["type"] == "text")
+        .unwrap();
+    assert_eq!(
+        text["style"],
+        json!({ "background": { "color": "#123456" } })
+    );
+    assert!(!rewritten.to_string().contains(&moderated.to_string()));
 }
 
 #[sqlx::test(migrations = "../migrations")]

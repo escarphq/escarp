@@ -4,7 +4,7 @@ use std::collections::{BTreeMap, BTreeSet};
 
 use rhemon_core::document::{
     Document, DocumentKind, DraftRewriteContext, Id, IdMapping, RedactError, RedactionPlan,
-    RedactionTargets, redact, redaction_fallback_document,
+    RedactionTargets, RetirementIndex, redact, redaction_fallback_document,
 };
 use serde_json::{Map, Value, json};
 use sqlx::PgConnection;
@@ -21,14 +21,15 @@ use crate::{
     },
     audit::{AuditEvent, record_audit_event},
     document_reads::DocumentReads,
-    drafts::{find_drafts_holding, find_drafts_of_article, rewrite_drafts_for_redaction},
+    drafts::{
+        DraftScan, find_drafts_holding, find_drafts_of_article, rewrite_drafts_for_redaction,
+        root_style_of,
+    },
     media::{MediaId, replay_media_removal},
     redactions::{
         errors::RedactionError,
         models::Category,
-        plan::{
-            RootStyleRemoval, ids_value, map_redact_error, read_revision, recorded_family, uuids,
-        },
+        plan::{RootStyleRemoval, ids_value, map_redact_error, read_revision, recorded_family},
         repository::{self, AddressInfo, ArticleRow, RevisionInfo},
         service::{find_open_copies, mapping_value, remap_head, uuids_of},
     },
@@ -101,6 +102,7 @@ struct Scope<'a> {
     everything: bool,
     root_style: RootStyleRemoval,
     attached_connectors: BTreeSet<Id>,
+    connected_ends: BTreeSet<Id>,
     cleared_summaries: BTreeSet<Uuid>,
     recorded: BTreeSet<Id>,
     family: BTreeSet<Id>,
@@ -219,11 +221,19 @@ async fn prepare_removal(
         Ok(plan) => plan,
         Err(error) => {
             warn_about_fallback(scope.entry, info.id, error);
+            let removed = match &targets {
+                RedactionTargets::Elements(held) => held.clone(),
+                RedactionTargets::Everything => document.positional_ids(),
+            };
+            scope
+                .connected_ends
+                .extend(RetirementIndex::new(&document).holders_of(&removed));
             return Ok(Prepared::Removal(Removal::MarkerDocument));
         }
     };
     scope.root_style.absorb(&plan);
     scope.attached_connectors.extend(plan.attached_connectors);
+    scope.connected_ends.extend(plan.connected_ends);
     scope.retire(plan.retired);
     Ok(Prepared::Removal(Removal::Targets(targets)))
 }
@@ -496,6 +506,52 @@ async fn move_to_neutral_address(
     Err(ReplayError::Randomness)
 }
 
+async fn scan_drafts_for(
+    connection: &mut PgConnection,
+    reads: &DocumentReads,
+    scope: &Scope<'_>,
+    infos: &[RevisionInfo],
+    decisions: &[Decision],
+) -> Result<DraftScan, ReplayError> {
+    if scope.retired.is_empty() {
+        return Ok(DraftScan::default());
+    }
+    let removes_head_style = decisions.iter().any(|decision| {
+        decision.revision == scope.head
+            && matches!(
+                decision.change,
+                Change::Redact(
+                    Removal::MarkerDocument | Removal::Targets(RedactionTargets::Everything)
+                )
+            )
+    });
+    let kept_root_style = if scope.root_style.is_removed {
+        let head_info = infos
+            .iter()
+            .find(|info| info.id == scope.head)
+            .filter(|_| !removes_head_style);
+        let read = match head_info {
+            Some(info) => match read_revision(connection, reads, info).await {
+                Ok(read) => Some(read),
+                Err(RedactionError::UnsupportedDocument) => None,
+                Err(error) => return Err(ReplayError::from(error)),
+            },
+            None => None,
+        };
+        Some(root_style_of(
+            read.as_ref().map(|(document, _permit)| document),
+        ))
+    } else {
+        None
+    };
+    Ok(DraftScan::new(
+        &scope.retired,
+        &scope.attached_connectors,
+        &scope.connected_ends,
+        kept_root_style,
+    ))
+}
+
 async fn open_scope<'a>(
     connection: &mut PgConnection,
     entry: &'a RedactionEntry,
@@ -518,6 +574,7 @@ async fn open_scope<'a>(
         everything: entry.targets_everything(),
         root_style: RootStyleRemoval::recorded(entry.targets_everything(), &entry.affected),
         attached_connectors: BTreeSet::new(),
+        connected_ends: BTreeSet::new(),
         cleared_summaries: entry.cleared_summaries(),
         family,
         removed_before: removed_before.into_iter().collect(),
@@ -569,14 +626,8 @@ pub(super) async fn replay_article(
         None => AddressReplay::default(),
     };
     let retired: Vec<Uuid> = scope.retired.iter().map(|id| id.as_uuid()).collect();
-    let holding = find_drafts_holding(
-        connection,
-        &drafts,
-        &retired,
-        &uuids(&scope.attached_connectors),
-        scope.root_style.is_removed,
-    )
-    .await?;
+    let scan = scan_drafts_for(connection, reads, &scope, &infos, &decisions).await?;
+    let holding = find_drafts_holding(connection, &drafts, &scan).await?;
     let cleared_summaries: Vec<Uuid> = decisions
         .iter()
         .filter(|decision| decision.clears_summary)
@@ -733,6 +784,8 @@ pub(super) async fn replay_article(
                 retired: &scope.retired,
                 mapping: &scope.mapping,
                 retires_root_style: scope.root_style.is_removed,
+                attached_connectors: &scope.attached_connectors,
+                connected_ends: &scope.connected_ends,
             },
         )
         .await?;

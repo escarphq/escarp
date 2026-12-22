@@ -2589,7 +2589,8 @@ async fn clears_connector_descriptions_of_removed_text_that_drafts_deleted(pool:
 async fn saves_drafts_untouched_by_a_later_redaction_after_one_check(pool: PgPool) {
     let app = TestApp::new(pool);
     let fixture = app.fixture("untouched").await;
-    let own = connected_document(None);
+    let mut own = connected_document(None);
+    own["nodes"][CONNECTOR]["from"]["node"] = json!(HEADING);
     let draft = app
         .create_draft(&fixture.admin, &fixture.article, &fixture.head, own.clone())
         .await;
@@ -2615,4 +2616,194 @@ async fn saves_drafts_untouched_by_a_later_redaction_after_one_check(pool: PgPoo
             .to_string()
             .contains(SECRET_RELATION)
     );
+}
+
+const COPIED_CONNECTOR: &str = "00000000-0000-7000-8000-0000000000d5";
+const KEPT_COLOR: &str = "#2a9d8f";
+
+#[sqlx::test(migrations = "../migrations")]
+async fn clears_copied_connectors_to_content_the_head_lost(pool: PgPool) {
+    let app = TestApp::new(pool);
+    let admin = app.sign_in_administrator("admin_copied").await;
+    let created = app
+        .send(
+            Method::POST,
+            "/api/v1/articles",
+            Some(&admin),
+            Some(&json!({
+                "slug": "copied",
+                "language": "en",
+                "summary": "Create article",
+                "document": connected_document(Some((PARAGRAPH, SECRET)))
+            })),
+        )
+        .await;
+    assert_eq!(created.status, StatusCode::CREATED, "{}", created.body);
+    let article = created.body["id"].as_str().unwrap().to_owned();
+    let head = created.body["revision"]["id"].as_str().unwrap().to_owned();
+    let mut copied = connected_document(None);
+    let connector = copied["nodes"]
+        .as_object_mut()
+        .unwrap()
+        .remove(CONNECTOR)
+        .unwrap();
+    copied["nodes"][COPIED_CONNECTOR] = connector;
+    copied["nodes"][ROOT]["children"] = json!([HEADING, INTRO, SHAPE, COPIED_CONNECTOR]);
+    let draft = app
+        .create_draft(&admin, &article, &head, copied.clone())
+        .await;
+
+    let response = app
+        .execute(
+            &admin,
+            &request(
+                Uuid::now_v7(),
+                &article,
+                &json!({ "revisions": [head], "elements": [PARAGRAPH] }),
+            ),
+        )
+        .await;
+
+    assert_eq!(response.status, StatusCode::CREATED, "{}", response.body);
+    assert_eq!(response.body["affected"]["drafts"], 1);
+    let rewritten = app.draft_document(&draft).await;
+    assert!(rewritten.to_string().contains("Own text."));
+    assert_eq!(rewritten["nodes"][COPIED_CONNECTOR]["type"], "connector");
+    assert!(!rewritten.to_string().contains(SECRET_RELATION));
+
+    let version = app
+        .store_draft_before_the_redactions(&draft, copied.clone())
+        .await;
+    let healing = app.save_draft(&admin, &draft, version, copied).await;
+    assert_eq!(healing.status, StatusCode::CONFLICT, "{}", healing.body);
+    assert_eq!(healing.body["error"]["details"]["reason"], "redaction");
+    assert!(
+        !app.draft_document(&draft)
+            .await
+            .to_string()
+            .contains(SECRET_RELATION)
+    );
+}
+
+#[sqlx::test(migrations = "../migrations")]
+async fn counts_and_rewrites_only_drafts_whose_root_style_the_redaction_removed(pool: PgPool) {
+    let app = TestApp::new(pool);
+    let fixture = app.fixture("rootcount").await;
+    let styled = app
+        .publish(
+            &fixture.admin,
+            &fixture.article,
+            &fixture.head,
+            with_root_style(document("Rhemon", "Styled."), SECRET_COLOR),
+        )
+        .await;
+    assert_eq!(styled.status, StatusCode::CREATED, "{}", styled.body);
+    let styled = styled.body["revision"]["id"].as_str().unwrap().to_owned();
+    let kept = app
+        .publish(
+            &fixture.admin,
+            &fixture.article,
+            &styled,
+            with_root_style(document("Rhemon", "Corrected text."), KEPT_COLOR),
+        )
+        .await;
+    assert_eq!(kept.status, StatusCode::CREATED, "{}", kept.body);
+    let head = kept.body["revision"]["id"].as_str().unwrap().to_owned();
+    let shared = with_root_style(own_document(), KEPT_COLOR);
+    let shared_draft = app
+        .create_draft(&fixture.admin, &fixture.article, &head, shared)
+        .await;
+    let shared = app.draft_document(&shared_draft).await;
+    let author = app.sign_in("rootcount_author").await;
+    let removed_draft = app
+        .create_draft(
+            &author,
+            &fixture.article,
+            &head,
+            with_root_style(own_document(), SECRET_COLOR),
+        )
+        .await;
+    let redaction = request(
+        Uuid::now_v7(),
+        &fixture.article,
+        &json!({ "revisions": [styled], "elements": "all" }),
+    );
+    let mut dry_run = redaction.clone();
+    dry_run["dry_run"] = json!(true);
+    let preview = app.redact(&fixture.admin, &dry_run).await;
+    assert_eq!(preview.status, StatusCode::OK, "{}", preview.body);
+    assert_eq!(preview.body["drafts"]["drafts"], 1);
+
+    let response = app.execute(&fixture.admin, &redaction).await;
+
+    assert_eq!(response.status, StatusCode::CREATED, "{}", response.body);
+    assert_eq!(response.body["affected"]["drafts"], 1);
+    assert_eq!(app.draft_document(&shared_draft).await, shared);
+    let rewritten = app.draft_document(&removed_draft).await.to_string();
+    assert!(rewritten.contains("Own text."));
+    assert!(!rewritten.contains(SECRET_COLOR));
+    assert!(!rewritten.contains(KEPT_COLOR));
+}
+
+fn with_connector_id(mut document: Value, id: &str) -> Value {
+    let nodes = document["nodes"].as_object_mut().unwrap();
+    let connector = nodes.remove(CONNECTOR).unwrap();
+    nodes.insert(id.to_owned(), connector);
+    document["nodes"][ROOT]["children"] = json!([HEADING, INTRO, SHAPE, id]);
+    document
+}
+
+#[sqlx::test(migrations = "../migrations")]
+async fn clears_connectors_to_text_removed_only_from_an_earlier_revision(pool: PgPool) {
+    let app = TestApp::new(pool);
+    let admin = app.sign_in_administrator("admin_earlier").await;
+    for (slug, connector) in [("same", CONNECTOR), ("new", COPIED_CONNECTOR)] {
+        let created = app
+            .send(
+                Method::POST,
+                "/api/v1/articles",
+                Some(&admin),
+                Some(&json!({
+                    "slug": slug,
+                    "language": "en",
+                    "summary": "Create article",
+                    "document": connected_document(Some((PARAGRAPH, SECRET)))
+                })),
+            )
+            .await;
+        assert_eq!(created.status, StatusCode::CREATED, "{}", created.body);
+        let article = created.body["id"].as_str().unwrap().to_owned();
+        let first = created.body["revision"]["id"].as_str().unwrap().to_owned();
+        let mut corrected = connected_document(Some((PARAGRAPH, "Corrected text.")));
+        corrected["nodes"]
+            .as_object_mut()
+            .unwrap()
+            .remove(CONNECTOR);
+        corrected["nodes"][ROOT]["children"] = json!([HEADING, INTRO, SHAPE]);
+        let published = app.publish(&admin, &article, &first, corrected).await;
+        assert_eq!(published.status, StatusCode::CREATED, "{}", published.body);
+        let own = with_connector_id(connected_document(None), connector);
+        let draft = app.create_draft(&admin, &article, &first, own).await;
+
+        let response = app
+            .execute(
+                &admin,
+                &request(
+                    Uuid::now_v7(),
+                    &article,
+                    &json!({ "revisions": [first], "elements": [PARAGRAPH] }),
+                ),
+            )
+            .await;
+
+        assert_eq!(response.status, StatusCode::CREATED, "{}", response.body);
+        assert_eq!(response.body["affected"]["drafts"], 1, "{connector}");
+        let rewritten = app.draft_document(&draft).await;
+        assert!(rewritten.to_string().contains("Own text."));
+        assert_eq!(rewritten["nodes"][connector]["type"], "connector");
+        assert!(
+            !rewritten.to_string().contains(SECRET_RELATION),
+            "{connector}"
+        );
+    }
 }

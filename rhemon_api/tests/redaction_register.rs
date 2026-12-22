@@ -8,6 +8,8 @@ mod addresses;
 mod backgrounds;
 #[path = "redaction_register/comments.rs"]
 mod comments;
+#[path = "redaction_register/connectors.rs"]
+mod connectors;
 #[path = "redaction_register/replay.rs"]
 mod replay;
 #[path = "redaction_register/support.rs"]

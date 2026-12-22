@@ -102,19 +102,51 @@ pub(crate) async fn find_drafts_of_profile(
         .await
 }
 
+#[derive(Debug, Default)]
+pub(crate) struct DraftScan {
+    retired: Vec<Uuid>,
+    attached_connectors: Vec<Uuid>,
+    connected_ends: Vec<String>,
+    kept_root_style: Option<Value>,
+}
+
+impl DraftScan {
+    pub(crate) fn new(
+        retired: &BTreeSet<Id>,
+        attached_connectors: &BTreeSet<Id>,
+        connected_ends: &BTreeSet<Id>,
+        kept_root_style: Option<Value>,
+    ) -> Self {
+        Self {
+            retired: retired.iter().map(|id| id.as_uuid()).collect(),
+            attached_connectors: attached_connectors.iter().map(|id| id.as_uuid()).collect(),
+            connected_ends: connected_ends.iter().map(ToString::to_string).collect(),
+            kept_root_style,
+        }
+    }
+}
+
+pub(crate) fn root_style_of(head: Option<&Document>) -> Value {
+    let root = head
+        .and_then(|head| head.node(head.root()))
+        .and_then(|root| serde_json::to_value(root).ok())
+        .unwrap_or_else(|| Value::Object(serde_json::Map::new()));
+    let extra = head.map_or_else(serde_json::Map::new, |head| head.extra().clone());
+    serde_json::json!({ "extra": extra, "root": root })
+}
+
 pub(crate) async fn find_drafts_holding(
     connection: &mut PgConnection,
     drafts: &[DraftId],
-    retired: &[Uuid],
-    attached_connectors: &[Uuid],
-    retires_root_style: bool,
+    scan: &DraftScan,
 ) -> Result<Vec<DraftId>, sqlx::Error> {
-    if drafts.is_empty() || retired.is_empty() {
+    if drafts.is_empty() || scan.retired.is_empty() {
         return Ok(Vec::new());
     }
-    let scanned_keys: Value = retired
+    let scanned_keys: Value = scan
+        .retired
         .iter()
-        .chain(attached_connectors)
+        .chain(&scan.attached_connectors)
         .map(|id| (id.to_string(), Value::Bool(true)))
         .collect::<serde_json::Map<_, _>>()
         .into();
@@ -128,25 +160,54 @@ pub(crate) async fn find_drafts_holding(
                    FROM regexp_matches(document_drafts.document::text, $3, 'g') AS found (match)
                    WHERE $2::jsonb ? found.match[1]
                )
-               OR $4 AND (
-                   jsonb_path_exists(
-                       document_drafts.document,
-                       '$.keyvalue() ? (!(@.key == \"schema\" || @.key == \"root\"
-                           || @.key == \"nodes\" || @.key == \"sources\"))',
-                       '{}', true
+               OR jsonb_path_exists(
+                   document_drafts.document,
+                   '$.nodes.* ? (@.type == \"connector\"
+                       && (@.from.node == $ends[*] || @.to.node == $ends[*])
+                       && (exists(@.keyvalue() ? (!(@.key == \"type\" || @.key == \"from\"
+                               || @.key == \"to\" || @.key == \"route\" || @.key == \"stroke\"
+                               || @.key == \"start\" || @.key == \"end\" || @.key == \"z\"
+                               || @.key == \"frames\" || @.key == \"style\")))
+                           || exists(@.from.keyvalue() ? (!(@.key == \"node\" || @.key == \"side\")))
+                           || exists(@.to.keyvalue() ? (!(@.key == \"node\" || @.key == \"side\")))
+                           || exists(@.stroke.keyvalue() ? (!(@.key == \"color\"
+                               || @.key == \"width\" || @.key == \"line\")))))',
+                   jsonb_build_object('ends', $5::jsonb),
+                   true
+               )
+               OR $4::jsonb IS NOT NULL AND (
+                   EXISTS (
+                       SELECT 1
+                       FROM jsonb_each(
+                           document_drafts.document - 'schema' - 'root' - 'nodes' - 'sources'
+                       ) AS field
+                       WHERE $4::jsonb -> 'extra' -> field.key IS DISTINCT FROM field.value
                    )
-                   OR jsonb_path_exists(
-                       document_drafts.document -> 'nodes' -> (document_drafts.document ->> 'root'),
-                       '$.keyvalue() ? (!(@.key == \"type\" || @.key == \"children\"
-                           || @.key == \"layouts\"))',
-                       '{}', true
+                   OR EXISTS (
+                       SELECT 1
+                       FROM jsonb_each(
+                           (document_drafts.document -> 'nodes'
+                               -> (document_drafts.document ->> 'root'))
+                               - 'type' - 'children' - 'layouts'
+                       ) AS field
+                       WHERE $4::jsonb -> 'root' -> field.key IS DISTINCT FROM field.value
                    )
-                   OR jsonb_path_exists(
-                       document_drafts.document -> 'nodes' -> (document_drafts.document ->> 'root')
-                           -> 'layouts',
-                       '$.*.keyvalue() ? (!(@.key == \"mode\" || @.key == \"width\"
-                           || @.key == \"height\" || @.key == \"paddingBottom\"))',
-                       '{}', true
+                   OR EXISTS (
+                       SELECT 1
+                       FROM jsonb_each(
+                           document_drafts.document -> 'nodes'
+                               -> (document_drafts.document ->> 'root') -> 'layouts'
+                       ) AS layout
+                       CROSS JOIN LATERAL jsonb_each(
+                           CASE WHEN layout.value ->> 'mode' = 'free'
+                               THEN layout.value - 'mode' - 'width' - 'height' - 'paddingBottom'
+                               ELSE layout.value - 'mode'
+                           END
+                       ) AS field
+                       WHERE $4::jsonb -> 'root' -> 'layouts' -> layout.key -> 'mode'
+                               IS DISTINCT FROM layout.value -> 'mode'
+                           OR $4::jsonb -> 'root' -> 'layouts' -> layout.key -> field.key
+                               IS DISTINCT FROM field.value
                    )
                )
            )
@@ -155,7 +216,8 @@ pub(crate) async fn find_drafts_holding(
     .bind(drafts)
     .bind(scanned_keys)
     .bind(UUID_PATTERN)
-    .bind(retires_root_style)
+    .bind(&scan.kept_root_style)
+    .bind(Value::from(scan.connected_ends.clone()))
     .fetch_all(connection)
     .await
 }
@@ -484,6 +546,8 @@ pub(crate) async fn heal_stale_draft(
             retired: &stored.retired,
             mapping: &stored.mapping,
             retires_root_style: stored.retires_root_style,
+            attached_connectors: &BTreeSet::new(),
+            connected_ends: &BTreeSet::new(),
         };
         let rewritten =
             rewrite_draft_row(connection, redaction, subject, draft, &context, *first_step).await?;

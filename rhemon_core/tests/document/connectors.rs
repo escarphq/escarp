@@ -25,6 +25,7 @@ const GROUP_TEXT: &str = "00000000-0000-7000-8000-000000000f08";
 const GROUP_PARAGRAPH: &str = "00000000-0000-7000-8000-000000000f09";
 const GROUP_FACTS: &str = "00000000-0000-7000-8000-000000000f0a";
 const GROUP_ENTRY: &str = "00000000-0000-7000-8000-000000000f0b";
+const COPIED_CONNECTOR: &str = "00000000-0000-7000-8000-000000000f0c";
 const SECRET: &str = "secret relation";
 
 fn connector(from: &str, to: &str) -> Value {
@@ -472,4 +473,120 @@ fn drafts_keep_descriptions_the_redaction_did_not_touch() {
     assert_eq!(rewrite.step, DraftStep::ElementWise);
     assert_eq!(rewrite.document, setup.head);
     assert!(serialized(&rewrite).contains(SECRET));
+}
+
+#[test]
+fn drafts_lose_descriptions_of_new_connectors_to_content_the_head_redacted() {
+    let published = with_element(
+        with_connector(connector(HISTORY_TEXT, FACTS)),
+        OTHER_CONNECTOR,
+        connector(FIGURE, SHAPE),
+    );
+    let setup = Setup::redacting(published.clone(), &[HISTORY_PARAGRAPH]);
+    let mut duplicated = published.clone();
+    duplicated["nodes"][HISTORY_TEXT]["blocks"] =
+        json!([paragraph_node(CELL, text_of("own text"))["blocks"][0].clone()]);
+    duplicated["nodes"][COPIED_CONNECTOR] = connector(FACTS, HISTORY_TEXT);
+    duplicated["nodes"][ARTICLE]["children"]
+        .as_array_mut()
+        .unwrap()
+        .push(json!(COPIED_CONNECTOR));
+    let mut copied = duplicated.clone();
+    copied["nodes"].as_object_mut().unwrap().remove(CONNECTOR);
+    copied["nodes"][ARTICLE]["children"]
+        .as_array_mut()
+        .unwrap()
+        .retain(|child| child != CONNECTOR);
+
+    for draft in [duplicated, copied] {
+        for step in [DraftStep::ElementWise, DraftStep::Redaction] {
+            let rewrite = setup.rewrite(&draft, step);
+
+            assert_eq!(rewrite.step, step);
+            let value = serde_json::to_value(&rewrite.document).unwrap();
+            assert!(value.to_string().contains("own text"));
+            assert_eq!(value["nodes"][COPIED_CONNECTOR]["type"], "connector");
+            assert_eq!(value["nodes"][COPIED_CONNECTOR].get("alt"), None);
+            assert_eq!(value["nodes"][OTHER_CONNECTOR]["alt"], SECRET);
+        }
+    }
+}
+
+#[test]
+fn drafts_keep_the_description_of_reattached_connectors_only_while_it_equals_the_head() {
+    let mut clean = with_connector(connector(HISTORY_TEXT, FACTS));
+    clean["nodes"][CONNECTOR]["alt"] = json!("clean relation");
+    let setup = Setup::remapping(clean.clone(), &[HISTORY_PARAGRAPH]);
+    let mut reattached = clean;
+    reattached["nodes"][CONNECTOR]["from"]["node"] = json!(FIGURE);
+    reattached["nodes"][CONNECTOR]["to"]["node"] = json!(SHAPE);
+    let mut described = reattached.clone();
+    described["nodes"][CONNECTOR]["alt"] = json!(SECRET);
+
+    for (draft, expected) in [(reattached, Some("clean relation")), (described, None)] {
+        let rewrite = setup.rewrite(&draft, DraftStep::ElementWise);
+
+        assert_eq!(rewrite.step, DraftStep::ElementWise);
+        let value = serde_json::to_value(&rewrite.document).unwrap();
+        assert_eq!(value["nodes"][CONNECTOR]["from"]["node"], FIGURE);
+        assert_eq!(
+            value["nodes"][CONNECTOR].get("alt").and_then(Value::as_str),
+            expected
+        );
+    }
+}
+
+fn without_connector(mut document: Value, id: &str) -> Value {
+    document["nodes"].as_object_mut().unwrap().remove(id);
+    document["nodes"][ARTICLE]["children"]
+        .as_array_mut()
+        .unwrap()
+        .retain(|child| child != id);
+    document
+}
+
+#[test]
+fn drafts_lose_descriptions_of_text_removed_only_from_an_earlier_revision() {
+    let removed = with_element(
+        with_connector(connector(HISTORY_TEXT, FACTS)),
+        OTHER_CONNECTOR,
+        connector(FIGURE, SHAPE),
+    );
+    let mut edited = removed.clone();
+    edited["nodes"][HISTORY_TEXT]["blocks"][0]["content"] = text_of("edited text");
+    let mut reattached = edited.clone();
+    reattached["nodes"][CONNECTOR]["from"]["node"] = json!(FIGURE);
+    reattached["nodes"][CONNECTOR]["alt"] = json!("clean relation");
+    let mut kept = removed.clone();
+    kept["nodes"][HISTORY_TEXT]["blocks"] =
+        json!([paragraph_node(CELL, text_of("own text"))["blocks"][0].clone()]);
+    let mut moved = kept.clone();
+    moved["nodes"][INTRO]["blocks"]
+        .as_array_mut()
+        .unwrap()
+        .push(removed["nodes"][HISTORY_TEXT]["blocks"][0].clone());
+    let mut rewired = kept.clone();
+    rewired["nodes"][CONNECTOR]["from"]["node"] = json!(SHAPE);
+    let mut copied = without_connector(kept.clone(), CONNECTOR);
+    copied = with_element(copied, COPIED_CONNECTOR, connector(FACTS, HISTORY_TEXT));
+
+    for head in [without_connector(edited, CONNECTOR), reattached] {
+        let setup = Setup::beside(&removed, &head, &[HISTORY_PARAGRAPH]);
+        for (draft, connector) in [
+            (&kept, CONNECTOR),
+            (&moved, CONNECTOR),
+            (&rewired, CONNECTOR),
+            (&copied, COPIED_CONNECTOR),
+        ] {
+            for step in [DraftStep::ElementWise, DraftStep::Redaction] {
+                let rewrite = setup.rewrite(draft, step);
+
+                let value = serde_json::to_value(&rewrite.document).unwrap();
+                assert!(value.to_string().contains("own text"), "{connector}");
+                assert_eq!(value["nodes"][connector]["type"], "connector");
+                assert_eq!(value["nodes"][connector].get("alt"), None, "{connector}");
+                assert_eq!(value["nodes"][OTHER_CONNECTOR]["alt"], SECRET);
+            }
+        }
+    }
 }

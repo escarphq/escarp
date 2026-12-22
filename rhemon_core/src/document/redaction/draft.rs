@@ -13,7 +13,7 @@ use super::{
     },
     elements::holds_retired_content,
     redact_draft, remap_ids,
-    root::{adopt_node_presentation, adopt_root_style},
+    root::{adopt_node_presentation, keep_root_style_shared_with},
 };
 use crate::document::{
     Block, BlockKind, Chart, Document, FactEntry, Formula, Id, Inline, InlineKind, ListItem, Node,
@@ -34,6 +34,8 @@ pub struct DraftRewriteContext<'a> {
     pub retired: &'a BTreeSet<Id>,
     pub mapping: &'a IdMapping,
     pub retires_root_style: bool,
+    pub attached_connectors: &'a BTreeSet<Id>,
+    pub connected_ends: &'a BTreeSet<Id>,
 }
 
 #[derive(Debug, Clone, PartialEq)]
@@ -86,9 +88,9 @@ impl DraftRewrite {
 fn adopt_retired_presentation(draft: Document, context: &DraftRewriteContext<'_>) -> Document {
     let mut parts = draft.into_parts();
     if context.retires_root_style {
-        adopt_root_style(&mut parts, context.head);
+        keep_root_style_shared_with(&mut parts, context.head);
     }
-    rewrite_redacted_connections(&mut parts, context.head, &replacements(context));
+    rewrite_redacted_connections(&mut parts, context, &replacements(context));
     Document::from_parts(parts)
 }
 
@@ -217,32 +219,53 @@ fn rewrite_retired_elements(
     Ok(())
 }
 
-fn rewrite_redacted_connections(parts: &mut Parts, head: &Document, fresh: &HashSet<Id>) {
+fn rewrite_redacted_connections(
+    parts: &mut Parts,
+    context: &DraftRewriteContext<'_>,
+    fresh: &HashSet<Id>,
+) {
+    let head = context.head;
     let is_fresh = |id: Id| fresh.contains(&id);
-    let mut affected: BTreeSet<Id> = find_connections(&parts.nodes, |end| {
-        holds_retired_content(&parts.nodes, end, is_fresh)
-    })
-    .into_iter()
-    .collect();
+    let head_markers = head.marker_owners();
+    let is_fresh_marker = |id: Id| is_fresh(id) && head_markers.contains(&id);
+    let holds_fresh_content = |end: Id| {
+        context.connected_ends.contains(&end)
+            || holds_retired_content(&parts.nodes, end, is_fresh)
+            || holds_retired_content(head.nodes(), end, is_fresh_marker)
+    };
+    let mut affected: BTreeSet<Id> = find_connections(&parts.nodes, holds_fresh_content)
+        .into_iter()
+        .collect();
+    affected.extend(
+        context
+            .attached_connectors
+            .iter()
+            .filter(|id| parts.nodes.contains_key(id)),
+    );
     affected.extend(find_connections(head.nodes(), |end| {
         holds_retired_content(head.nodes(), end, is_fresh)
     }));
     for id in affected {
-        let Some(node) = parts
-            .nodes
-            .get_mut(&id)
-            .filter(|node| matches!(node.kind, NodeKind::Connector(_)))
-        else {
+        let head_connection = head.node(id).and_then(|head_node| match &head_node.kind {
+            NodeKind::Connector(head_connector) => Some((head_node, head_connector)),
+            _ => None,
+        });
+        let Some(node) = parts.nodes.get_mut(&id) else {
             continue;
         };
-        clear_connection(node);
-        if let Some(head_node) = head.node(id)
-            && let (NodeKind::Connector(connector), NodeKind::Connector(head_connector)) =
-                (&mut node.kind, &head_node.kind)
-            && connector.end_nodes() == head_connector.end_nodes()
-        {
-            connector.describe_like(head_connector);
-            node.extra.clone_from(&head_node.extra);
+        let NodeKind::Connector(connector) = &mut node.kind else {
+            continue;
+        };
+        match head_connection {
+            Some((head_node, head_connector))
+                if connector.end_nodes() == head_connector.end_nodes() =>
+            {
+                connector.describe_like(head_connector);
+                node.extra.clone_from(&head_node.extra);
+            }
+            Some((head_node, head_connector))
+                if connector.describes_like(head_connector) && node.extra == head_node.extra => {}
+            _ => clear_connection(node),
         }
     }
 }

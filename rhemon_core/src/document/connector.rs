@@ -90,6 +90,13 @@ impl Connector {
         self.stroke.extra.clone_from(&other.stroke.extra);
     }
 
+    pub(super) fn describes_like(&self, other: &Self) -> bool {
+        self.alt == other.alt
+            && self.from.extra == other.from.extra
+            && self.to.extra == other.to.extra
+            && self.stroke.extra == other.stroke.extra
+    }
+
     pub(super) fn clear_description(&mut self) {
         self.alt.clear();
         self.from.extra.clear();
