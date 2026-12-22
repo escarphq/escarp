@@ -363,6 +363,11 @@ async fn preview(
             .iter()
             .map(ToString::to_string)
             .collect(),
+        connectors_to_review: plan
+            .attached_connectors
+            .iter()
+            .map(ToString::to_string)
+            .collect(),
         open_copies,
     })
 }

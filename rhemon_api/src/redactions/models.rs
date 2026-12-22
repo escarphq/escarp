@@ -373,6 +373,7 @@ pub(super) struct DryRunResponse {
     pub(super) drafts: DraftPreview,
     pub(super) media_ids: Vec<Uuid>,
     pub(super) implied_sources: Vec<String>,
+    pub(super) connectors_to_review: Vec<String>,
     pub(super) renamed_elements: Vec<RenamedElement>,
     pub(super) open_copies: OpenCopies,
     pub(super) same_slug_addresses: Vec<Uuid>,

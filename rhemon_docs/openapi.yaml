@@ -8471,6 +8471,7 @@ components:
         - drafts
         - media_ids
         - implied_sources
+        - connectors_to_review
         - open_copies
       properties:
         dry_run_digest:
@@ -8527,6 +8528,11 @@ components:
           type: array
           items:
             type: string
+        connectors_to_review:
+          type: array
+          description: Connectors that stay but connect removed content. Their descriptions are kept; redact them too if they describe it.
+          items:
+            type: string
         open_copies:
           $ref: "#/components/schemas/OpenCopies"
     RedactionDryRun:
@@ -8538,6 +8544,7 @@ components:
         - drafts
         - media_ids
         - implied_sources
+        - connectors_to_review
         - renamed_elements
         - open_copies
         - same_slug_addresses
@@ -8602,6 +8609,11 @@ components:
             format: uuid
         implied_sources:
           type: array
+          items:
+            type: string
+        connectors_to_review:
+          type: array
+          description: Connectors that stay but connect removed content. Their descriptions are kept; redact them too if they describe it.
           items:
             type: string
             format: uuid

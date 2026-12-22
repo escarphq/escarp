@@ -2554,17 +2554,18 @@ async fn clears_connector_descriptions_of_removed_text_that_drafts_deleted(pool:
     let draft = app
         .create_draft(&admin, &article, &head, deleted.clone())
         .await;
+    let redaction = request(
+        Uuid::now_v7(),
+        &article,
+        &json!({ "revisions": [head], "elements": [PARAGRAPH] }),
+    );
+    let mut dry_run = redaction.clone();
+    dry_run["dry_run"] = json!(true);
+    let preview = app.redact(&admin, &dry_run).await;
+    assert_eq!(preview.status, StatusCode::OK, "{}", preview.body);
+    assert_eq!(preview.body["connectors_to_review"], json!([CONNECTOR]));
 
-    let response = app
-        .execute(
-            &admin,
-            &request(
-                Uuid::now_v7(),
-                &article,
-                &json!({ "revisions": [head], "elements": [PARAGRAPH] }),
-            ),
-        )
-        .await;
+    let response = app.execute(&admin, &redaction).await;
 
     assert_eq!(response.status, StatusCode::CREATED, "{}", response.body);
     assert_eq!(response.body["affected"]["drafts"], 1);

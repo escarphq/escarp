@@ -290,6 +290,11 @@ async fn preview(
             .iter()
             .map(ToString::to_string)
             .collect(),
+        connectors_to_review: plan
+            .attached_connectors
+            .iter()
+            .map(ToString::to_string)
+            .collect(),
         renamed_elements,
         open_copies,
         same_slug_addresses,

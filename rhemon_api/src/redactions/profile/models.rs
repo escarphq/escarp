@@ -177,5 +177,6 @@ pub(in crate::redactions) struct ProfileDryRunResponse {
     pub(super) drafts: ProfileDraftPreview,
     pub(super) media_ids: Vec<Uuid>,
     pub(super) implied_sources: Vec<String>,
+    pub(super) connectors_to_review: Vec<String>,
     pub(super) open_copies: OpenCopies,
 }
