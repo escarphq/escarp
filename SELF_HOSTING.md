@@ -1254,6 +1254,13 @@ address such as `removed-25686a698a06`, which can be changed afterwards.
 
 The register itself is never part of a backup and is never restored.
 
+Once the stack runs again, and after `reapply-redactions` if you use it, update
+the article previews so that the article list matches the restored articles:
+
+```sh
+docker compose exec api rhemon_api rebuild-article-previews
+```
+
 With S3 storage, copy the whole bucket with your provider's tools instead of the
 volume, also while every API instance is stopped, and restore it into the
 bucket the new installation uses.
@@ -1371,6 +1378,21 @@ nothing changes until you run `configure-instance-access`.
 After step 4, run `grant-administrator` once more so that the administrator
 receives `instance.configure`, `accounts.admit` and `invitations.manage`, see
 [New permissions after an upgrade](#new-permissions-after-an-upgrade).
+
+### Article previews upgrade
+
+From this version on, the article list shows a short preview of each article.
+New publications get their preview immediately; existing articles appear
+without one until you fill them in once after step 4:
+
+```sh
+docker compose exec api rhemon_api rebuild-article-previews
+```
+
+The command only fills in missing or outdated previews, one article at a time.
+It creates no versions, no entries in the recent changes and no notifications,
+and it is safe to run again at any time. It ends with
+`updated N article previews; M articles could not be read`.
 
 ### Runtime role upgrade
 
