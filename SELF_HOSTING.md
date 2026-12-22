@@ -854,6 +854,17 @@ per account in 15 minutes, and profile and badge changes to 30 per account in
 time, and an instance runs at most 4 exports at once. All of these limits are
 held in memory per instance.
 
+The web application limits page requests per client address: 30 at once, then
+5 per second. This covers pages, the data requests of in-app navigation and
+"not found" pages, but not `/api/*` and static assets. Over the limit, it
+answers `429 Too Many Requests` with `Retry-After`. IPv6 clients are grouped by
+their `/64` network. The client address comes from `X-Forwarded-For`, see
+[Reverse proxy](#reverse-proxy). The limit protects against load and is not a
+security boundary: it is held in memory per instance, so several instances
+multiply it, and if no address can be determined or 10,000 clients are already
+tracked, requests pass and a warning is logged. The values are fixed in the
+code.
+
 #### Articles
 
 | Variable                                       | Default               |
