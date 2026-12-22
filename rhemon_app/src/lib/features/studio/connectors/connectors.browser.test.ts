@@ -131,4 +131,23 @@ describe('Connect', () => {
 		await userEvent.keyboard('{Delete}');
 		expect(listConnectors()).toEqual([]);
 	});
+
+	it('moves an end from the inspector without a pointer', async () => {
+		const third = placeShape('rectangle', { x: 800, y: 700 });
+		session.editor.selection.replace([left, right]);
+		(canvas.element() as HTMLElement).focus();
+		await userEvent.keyboard('{Shift>}L{/Shift}');
+		const [[id]] = listConnectors();
+		const ends = page.getByRole('combobox', { name: 'Ends at' });
+		await expect.element(ends).toHaveValue(right);
+		await ends.selectOptions(third);
+
+		expect(listConnectors()).toEqual([[id, expect.objectContaining({ to: { node: third } })]]);
+		await expect.element(page.getByRole('combobox', { name: 'Starts at' })).toHaveValue(left);
+		await expect
+			.element(
+				page.getByRole('combobox', { name: 'Starts at' }).getByRole('option', { name: /Ellipse/ })
+			)
+			.toBeInTheDocument();
+	});
 });

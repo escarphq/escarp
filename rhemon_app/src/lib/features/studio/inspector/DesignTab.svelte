@@ -4,6 +4,7 @@
 	import MousePointer2 from '@lucide/svelte/icons/mouse-pointer-2';
 	import { isConnector } from '../connectors/connections.ts';
 	import ConnectorDesign from '../connectors/ConnectorDesign.svelte';
+	import ConnectorEnds from '../connectors/ConnectorEnds.svelte';
 	import { getStudioSession } from '../session/studio-session.svelte.ts';
 	import ChartDesign from '../charts/ChartDesign.svelte';
 	import BackgroundSection from '../style/BackgroundSection.svelte';
@@ -58,6 +59,9 @@
 		{/snippet}
 	</SelectionHeader>
 	{#if kind === 'connector'}
+		{#if ids.length === 1}
+			<ConnectorEnds id={ids[0]} />
+		{/if}
 		<ConnectorDesign {ids} store={editor.store} />
 	{:else}
 		<AlignmentBar />

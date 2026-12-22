@@ -15,7 +15,14 @@ import { groupNodes, ungroupNodes } from '../canvas/grouping.ts';
 import { CanvasInteraction } from '../canvas/interaction.svelte.ts';
 import { checkDocument } from '../checks/diagnostics.ts';
 import { describeNode } from '../elements/registry.ts';
-import { changeRoute, changeSide, changeStrokes, swapDirection } from './connector-actions.ts';
+import {
+	changeRoute,
+	changeSide,
+	changeStrokes,
+	listEndTargets,
+	reattachConnector,
+	swapDirection
+} from './connector-actions.ts';
 import { deleteNodes } from './connections.ts';
 import { ConnectorTool } from './connector-tool.svelte.ts';
 
@@ -176,6 +183,17 @@ describe('selected connectors', () => {
 		move(700, 400);
 		lift(700, 400);
 		expect(editor.document.nodes.link.to).toEqual({ node: 'backdrop' });
+	});
+
+	it('moves an end without a pointer to any element but its own other end', () => {
+		const { editor } = createStage(createDocument({ ...LINK, to: { node: 'b', side: 'top' } }));
+		expect(listEndTargets(editor, 'link', 'to')).toEqual(['backdrop', 'b', 'c']);
+		expect(listEndTargets(editor, 'link', 'from')).toEqual(['backdrop', 'a', 'c']);
+		editor.store.commit(reattachConnector(editor.document, 'link', 'to', { id: 'c' }));
+		expect(editor.document.nodes.link).toMatchObject({ from: { node: 'a' }, to: { node: 'c' } });
+		expect(editor.document.nodes.link.to).not.toHaveProperty('side');
+		editor.store.undo();
+		expect(editor.document.nodes.link.to).toEqual({ node: 'b', side: 'top' });
 	});
 
 	it('can still be deleted where it cannot be drawn', () => {

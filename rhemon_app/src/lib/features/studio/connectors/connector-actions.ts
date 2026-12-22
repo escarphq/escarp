@@ -2,6 +2,7 @@
 
 import { m } from '#lib/paraglide/messages.js';
 import { generateUuidV7 } from '#lib/features/documents/ids.ts';
+import { createConnectorSpace, resolveConnector } from '#lib/features/documents/connectors.ts';
 import { resolveLayout } from '#lib/features/documents/layout.ts';
 import {
 	setNodeField,
@@ -21,7 +22,7 @@ import type {
 } from '#lib/features/documents/types.ts';
 import type { CanvasEditor } from '../canvas/canvas-editor.svelte.ts';
 import type { CommitOptions } from '../core/document-store.svelte.ts';
-import { insertConnector, isConnector } from './connections.ts';
+import { insertConnector, isConnector, locateConnectable } from './connections.ts';
 
 export type ConnectorEndName = 'from' | 'to';
 export type ConnectorMarkerField = 'start' | 'end';
@@ -152,6 +153,20 @@ export function reattachConnector(
 				: { [end]: withSide({ ...node[end], node: target.id }, target.side) }
 		)
 	};
+}
+
+export function listEndTargets(editor: CanvasEditor, id: NodeId, end: ConnectorEndName): NodeId[] {
+	const connector = resolveConnector(editor.document.nodes[id]);
+	if (!connector) return [];
+	const { document, tree, breakpoint, containers, scope, members } = editor;
+	const space = createConnectorSpace(document, tree, breakpoint, containers);
+	const connectable = locateConnectable(space, scope, members);
+	const opposite = connector[end === 'from' ? 'to' : 'from'].node;
+	return tree.order.filter(
+		(candidate) =>
+			candidate === connector[end].node ||
+			(candidate !== opposite && candidate !== id && connectable.has(candidate))
+	);
 }
 
 export function swapDirection(document: ArticleDocument, ids: readonly NodeId[]): Transaction {
