@@ -2,7 +2,6 @@
 
 use axum::{
     Extension, Json, Router,
-    body::Bytes,
     extract::{
         Path, Query, State,
         rejection::{JsonRejection, QueryRejection},
@@ -512,17 +511,20 @@ struct DisableBody {
     reason: String,
 }
 
-fn read_optional_note(body: &Bytes) -> Result<Option<String>, ApiError> {
-    if body.is_empty() {
-        return Ok(None);
-    }
-    let body: OptionalNoteBody = serde_json::from_slice(body).map_err(|_| {
+fn read_optional_note(
+    body: Result<Option<Json<OptionalNoteBody>>, JsonRejection>,
+) -> Result<Option<String>, ApiError> {
+    let body = body.map_err(|_| {
         ApiError::invalid_request(
             "invalid_request_body",
             "request body must be empty or a JSON object with note",
         )
     })?;
-    Ok(body.note.as_deref().map(parse_decision_note).transpose()?)
+    Ok(body
+        .and_then(|Json(body)| body.note)
+        .as_deref()
+        .map(parse_decision_note)
+        .transpose()?)
 }
 
 fn parse_capability_path(input: &str) -> Result<BotCapability, ApiError> {
@@ -533,11 +535,11 @@ async fn grant_capability(
     State(state): State<AppState>,
     CsrfProtectedSession(session): CsrfProtectedSession,
     Path((bot_id, capability)): Path<(String, String)>,
-    body: Bytes,
+    body: Result<Option<Json<OptionalNoteBody>>, JsonRejection>,
 ) -> Result<Response, ApiError> {
     let bot = parse_id(&bot_id)?;
     let capability = parse_capability_path(&capability)?;
-    let note = read_optional_note(&body)?;
+    let note = read_optional_note(body)?;
 
     let bot =
         moderation::grant_capability(&state.db, session.user_id, bot, capability, note.as_deref())
