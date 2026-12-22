@@ -13,6 +13,7 @@ use crate::{
             password::{Password, PasswordHasher, PasswordHashingError},
             repository::{lock_user, set_password_hash},
         },
+        bots::{OwnerCredentialChange, revoke_owner_bot_tokens},
         secret_token::{generate_secret_token, hash_secret_token, is_well_formed_secret_token},
         sessions::revoke_all_sessions,
         users::lock_recipient,
@@ -153,6 +154,13 @@ pub async fn issue_password_reset_by_operator(
     )
     .await?;
     revoke_all_sessions(&mut *transaction, user_id).await?;
+    revoke_owner_bot_tokens(
+        &mut transaction,
+        user_id,
+        None,
+        OwnerCredentialChange::PasswordReset,
+    )
+    .await?;
     record_audit_event(
         &mut transaction,
         AuditEvent {
@@ -243,6 +251,13 @@ pub(super) async fn reset_password(
     }
     repository::invalidate_password_resets(&mut transaction, user_id).await?;
     revoke_all_sessions(&mut *transaction, user_id).await?;
+    revoke_owner_bot_tokens(
+        &mut transaction,
+        user_id,
+        Some(user_id),
+        OwnerCredentialChange::PasswordReset,
+    )
+    .await?;
     transaction.commit().await?;
     Ok(user_id)
 }

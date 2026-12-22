@@ -10,7 +10,8 @@ use super::{
 use crate::{
     accounts::{
         ExportedAccount, IdentityId, find_exported_profile, find_exported_profile_document,
-        list_exported_badges, list_exported_restrictions, list_exported_sessions,
+        list_exported_badges, list_exported_bot_tokens, list_exported_bots,
+        list_exported_restrictions, list_exported_sessions,
     },
     articles::{
         find_exported_read_marker, list_exported_article_changes, list_exported_comments,
@@ -139,6 +140,11 @@ async fn write_sections(
     write_member(writer, "admission", admission).await?;
     let invitation = find_exported_invitation(pool, id).await?;
     write_member(writer, "invitation", invitation).await?;
+    write_list(writer, "bots", |after| list_exported_bots(pool, id, after)).await?;
+    write_list(writer, "bot_tokens", |after| {
+        list_exported_bot_tokens(pool, id, after)
+    })
+    .await?;
     write_list(writer, "media", |after| {
         list_exported_media(pool, id, after)
     })

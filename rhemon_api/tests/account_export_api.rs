@@ -51,7 +51,7 @@ const INTRO: &str = "00000000-0000-7000-8000-000000000003";
 const PARAGRAPH: &str = "00000000-0000-7000-8000-000000000004";
 const FRESH_PARAGRAPH: &str = "00000000-0000-7000-8000-0000000000cc";
 
-const SECTIONS: [&str; 20] = [
+const SECTIONS: [&str; 22] = [
     "format",
     "version",
     "exported_at",
@@ -65,6 +65,8 @@ const SECTIONS: [&str; 20] = [
     "restrictions",
     "admission",
     "invitation",
+    "bots",
+    "bot_tokens",
     "media",
     "revisions",
     "article_changes",

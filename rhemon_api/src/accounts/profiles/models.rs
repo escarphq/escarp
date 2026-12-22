@@ -5,7 +5,7 @@ use uuid::Uuid;
 
 use super::DefaultAvatarColor;
 use crate::{
-    accounts::{IdentityId, badges::PublicBadge},
+    accounts::{IdentityId, PublicBot, badges::PublicBadge},
     media::{Attribution, MediaId, VariantView},
 };
 
@@ -69,4 +69,6 @@ pub(super) struct PublicUser {
     pub(super) avatar: Option<Avatar>,
     pub(super) registered_at: String,
     pub(super) badges: Vec<PublicBadge>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub(super) bot: Option<PublicBot>,
 }

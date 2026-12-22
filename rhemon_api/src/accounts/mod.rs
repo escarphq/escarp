@@ -2,6 +2,7 @@
 
 mod auth;
 mod badges;
+mod bots;
 mod email_layout;
 mod email_outbox;
 mod identities;
@@ -26,9 +27,11 @@ pub use badges::{
     AwardBadgeError, Badge, BadgeAward, BadgeCategory, BadgeOrigin, BadgeRevocation, HeldBadge,
     RevokeBadgeError, award_badge, list_held_badges, revoke_badge,
 };
+pub use bots::{BotCapability, BotLimits, BotSettings, BotState, PublicBot};
+pub(crate) use bots::{list_exported_bot_tokens, list_exported_bots};
 pub use identities::{IdentityId, IdentityKind, Username, UsernameError};
 pub(crate) use identities::{
-    find_active_identity, find_active_identity_by_username, find_identity,
+    find_active_identity, find_active_identity_by_username, find_identity, find_verified_user,
     find_verified_user_by_username,
 };
 pub use profiles::{
@@ -71,4 +74,5 @@ pub(crate) fn routes() -> Router<crate::state::AppState> {
         .merge(profiles::routes())
         .merge(badges::routes())
         .merge(restrictions::routes())
+        .merge(bots::routes())
 }

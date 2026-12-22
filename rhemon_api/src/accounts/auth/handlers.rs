@@ -22,7 +22,10 @@ use super::{
     login::{LogInError, VerifiedLogin, login_attempt_key, verify_login},
     origin::AllowedOrigin,
     password::{PasswordHasher, PasswordHashingError},
-    password_change::{ChangePasswordError, PasswordChange, change_password},
+    password_change::{
+        ChangePasswordError, ConfirmPasswordError, PasswordChange, change_password,
+        confirm_password,
+    },
     password_reset::{self, PasswordResetState},
     registration::{RegisterUserError, Registration, RegistrationError, register_user},
 };
@@ -160,6 +163,28 @@ impl AuthState {
 
     pub(crate) fn record_account_update(&self, user_id: IdentityId) -> Result<(), ApiError> {
         record_identity_request(&self.account_update_limiter, user_id)
+    }
+
+    pub(crate) async fn confirm_password(
+        &self,
+        pool: &PgPool,
+        identity: IdentityId,
+        password: String,
+    ) -> Result<String, ApiError> {
+        record_identity_request(&self.password_change_limiter, identity)?;
+        confirm_password(pool, &self.password_hasher, identity, password)
+            .await
+            .map_err(|error| match error {
+                ConfirmPasswordError::IncorrectPassword => {
+                    ApiError::invalid_request("incorrect_password", error)
+                }
+                ConfirmPasswordError::PasswordHashing(PasswordHashingError::Busy) => {
+                    ApiError::ServiceBusy {
+                        retry_after: self.hashing_retry_after,
+                    }
+                }
+                error => ApiError::internal(error),
+            })
     }
 
     fn wake_verification_email_delivery(&self) {
@@ -500,11 +525,14 @@ async fn log_in(
 struct PasswordChangeRequest {
     current_password: String,
     new_password: String,
+    #[serde(default)]
+    revoke_bot_tokens: bool,
 }
 
 #[derive(Serialize)]
 struct PasswordChangeResponse {
     revoked_sessions: u64,
+    revoked_bot_tokens: u64,
 }
 
 async fn update_password(
@@ -520,13 +548,14 @@ async fn update_password(
         )
     })?;
 
-    let revoked_sessions = change_password(
+    let outcome = change_password(
         &state.db,
         &state.auth.password_hasher,
         &session,
         PasswordChange {
             current_password: request.current_password,
             new_password: request.new_password,
+            revoke_bot_tokens: request.revoke_bot_tokens,
         },
     )
     .await
@@ -546,8 +575,12 @@ async fn update_password(
     })?;
     tracing::info!(
         identity_id = %session.user_id.as_uuid(),
-        revoked = revoked_sessions,
+        revoked = outcome.revoked_sessions,
+        revoked_bot_tokens = outcome.revoked_bot_tokens,
         "password changed"
     );
-    Ok(private_json(PasswordChangeResponse { revoked_sessions }))
+    Ok(private_json(PasswordChangeResponse {
+        revoked_sessions: outcome.revoked_sessions,
+        revoked_bot_tokens: outcome.revoked_bot_tokens,
+    }))
 }

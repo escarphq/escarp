@@ -6,7 +6,7 @@ use sqlx::PgPool;
 
 use crate::{
     account_export::AccountExports,
-    accounts::{AllowedOrigin, AuthState, SessionSettings},
+    accounts::{AllowedOrigin, AuthState, BotSettings, SessionSettings},
     articles::{ArticleState, SearchState},
     background_tasks::BackgroundTasks,
     client_ip::TrustedProxies,
@@ -28,6 +28,7 @@ use crate::{
 pub struct AppState {
     pub(crate) db: PgPool,
     pub(crate) auth: Arc<AuthState>,
+    pub(crate) bots: Arc<BotSettings>,
     pub(crate) account_exports: Arc<AccountExports>,
     pub(crate) sessions: Arc<SessionSettings>,
     pub(crate) articles: Arc<ArticleState>,
@@ -65,6 +66,7 @@ impl AppState {
                 mailer,
                 &background_tasks,
             )),
+            bots: Arc::new(BotSettings::default()),
             account_exports: Arc::new(AccountExports::default()),
             sessions: Arc::new(SessionSettings::new(sessions)),
             articles: Arc::new(ArticleState::new(articles)),
@@ -89,6 +91,11 @@ impl AppState {
 
     pub fn background_tasks(&self) -> &BackgroundTasks {
         &self.background_tasks
+    }
+
+    pub fn with_bots(mut self, bots: BotSettings) -> Self {
+        self.bots = Arc::new(bots);
+        self
     }
 
     pub fn with_document_reads(mut self, document_reads: Arc<DocumentReads>) -> Self {

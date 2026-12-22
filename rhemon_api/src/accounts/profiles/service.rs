@@ -12,6 +12,7 @@ use crate::{
     accounts::{
         AccountRestricted, ContributionError, IdentityId, IdentityKind, Username,
         badges::{PublicBadge, list_held_badges},
+        bots::find_public_bot,
         require_unrestricted,
     },
     media::{
@@ -120,6 +121,10 @@ pub(super) async fn find_public_user(
     };
     let badges = list_held_badges(&mut *snapshot, row.id, kind).await?;
     let avatar = find_avatar(&mut snapshot, row.avatar_media_id).await?;
+    let bot = match kind {
+        IdentityKind::Bot => find_public_bot(&mut snapshot, row.id).await?,
+        IdentityKind::User | IdentityKind::Organization | IdentityKind::System => None,
+    };
     snapshot.commit().await?;
     Ok(Some(PublicUser {
         default_avatar_color: row.id.into(),
@@ -129,6 +134,7 @@ pub(super) async fn find_public_user(
         biography: row.biography,
         registered_at: row.registered_at,
         badges: badges.iter().map(PublicBadge::from).collect(),
+        bot,
     }))
 }
 

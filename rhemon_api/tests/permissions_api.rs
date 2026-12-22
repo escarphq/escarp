@@ -33,12 +33,13 @@ use uuid::Uuid;
 const CLIENT: &str = "198.51.100.7";
 const PASSWORD: &str = "correct horse battery staple";
 const UNLIMITED_REQUESTS: u32 = 1_000;
-const ALL_PERMISSIONS: [&str; 13] = [
+const ALL_PERMISSIONS: [&str; 14] = [
     "accounts.admit",
     "accounts.restrict",
     "articles.edit_protected",
     "articles.protect",
     "audit_log.read",
+    "bots.manage",
     "content.redact",
     "discussions.moderate",
     "instance.configure",
@@ -619,7 +620,7 @@ async fn rejects_invalid_role_changes(pool: PgPool) {
 }
 
 #[sqlx::test(migrations = "../migrations")]
-async fn assigns_roles_to_verified_accounts_and_bots(pool: PgPool) {
+async fn assigns_roles_to_verified_accounts_only(pool: PgPool) {
     let app = TestApp::new(pool);
     let admin = app.administrator("alice").await;
     let member = app.member("mira").await;
@@ -643,14 +644,20 @@ async fn assigns_roles_to_verified_accounts_and_bots(pool: PgPool) {
         app.get("/api/v1/audit-log", &member).await.status,
         StatusCode::OK
     );
-    assert_eq!(
-        app.assign(&admin, bot, &role_id).await.status,
-        StatusCode::NO_CONTENT
-    );
+    let bot_assignment = app.assign(&admin, bot, &role_id).await;
+    assert_eq!(bot_assignment.status, StatusCode::CONFLICT);
+    assert_eq!(bot_assignment.error_code(), "identity_not_eligible");
     let bot_roles = app
         .get(&format!("/api/v1/identities/{bot}/roles"), &admin)
         .await;
-    assert_eq!(bot_roles.body["roles"][0]["name"], "Auditors");
+    assert_eq!(bot_roles.body["roles"], json!([]));
+    let inserted =
+        sqlx::query("INSERT INTO role_assignments (identity_id, role_id) VALUES ($1, $2::uuid)")
+            .bind(bot)
+            .bind(&role_id)
+            .execute(&app.pool)
+            .await;
+    assert!(inserted.is_err());
 
     let unverified = app.assign(&admin, pending, &role_id).await;
     assert_eq!(unverified.status, StatusCode::CONFLICT);
@@ -692,7 +699,7 @@ async fn assigns_roles_to_verified_accounts_and_bots(pool: PgPool) {
     assert_eq!(deleted.status, StatusCode::NO_CONTENT);
     let log = app.get("/api/v1/audit-log?limit=1", &admin).await;
     assert_eq!(log.body["entries"][0]["action"], "role.deleted");
-    assert_eq!(log.body["entries"][0]["details"]["holders"], json!([bot]));
+    assert_eq!(log.body["entries"][0]["details"]["holders"], json!([]));
 }
 
 #[sqlx::test(migrations = "../migrations")]
@@ -953,6 +960,7 @@ async fn guards_administrators_with_permissions_from_several_roles(pool: PgPool)
                 "articles.edit_protected",
                 "articles.protect",
                 "audit_log.read",
+                "bots.manage",
                 "content.redact",
                 "discussions.moderate",
                 "instance.configure",

@@ -10,7 +10,7 @@ use super::{
     repository::{self, WriteRoleError},
 };
 use crate::{
-    accounts::{IdentityId, find_active_identity, find_identity},
+    accounts::{IdentityId, find_identity, find_verified_user},
     audit::{AuditEvent, record_audit_event},
 };
 
@@ -29,7 +29,7 @@ pub enum RoleError {
     IdentityNotFound,
     #[error("the role is not assigned to this account or bot")]
     AssignmentNotFound,
-    #[error("only verified accounts and bots can hold roles")]
+    #[error("only verified accounts can hold roles")]
     IdentityNotEligible,
     #[error("a role with this name already exists")]
     NameTaken,
@@ -422,7 +422,7 @@ pub(crate) async fn assign_role(
 ) -> Result<(), RoleError> {
     let mut change = AuthorityChange::begin(pool, actor, Permission::RolesAssign).await?;
     let role = change.find_manageable_role(role_id).await?;
-    let identity_id = match find_active_identity(change.connection(), identity).await? {
+    let identity_id = match find_verified_user(change.connection(), identity).await? {
         Some(identity_id) => identity_id,
         None if find_identity(change.connection(), identity)
             .await?

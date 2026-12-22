@@ -84,7 +84,9 @@ pub(super) async fn find_effective_permissions(
         "SELECT DISTINCT role_permissions.permission
          FROM role_assignments
          JOIN role_permissions ON role_permissions.role_id = role_assignments.role_id
+         JOIN identities ON identities.id = role_assignments.identity_id
          WHERE role_assignments.identity_id = $1
+           AND identities.kind = 'user'
            AND NOT EXISTS (
                SELECT 1 FROM account_restrictions
                WHERE account_restrictions.identity_id = $1 AND ",

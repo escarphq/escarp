@@ -2,6 +2,7 @@
 
 const MIN_USERNAME_LENGTH: usize = 3;
 const MAX_USERNAME_LENGTH: usize = 32;
+const BOT_USERNAME_SUFFIX: &str = "bot";
 
 const RESERVED_USERNAMES: &[&str] = &[
     "abuse",
@@ -41,6 +42,8 @@ pub enum UsernameError {
     ConsecutivePeriods,
     #[error("username is reserved")]
     Reserved,
+    #[error("bot usernames must end with \"bot\"")]
+    MissingBotSuffix,
 }
 
 impl Username {
@@ -65,7 +68,23 @@ impl Username {
 
     pub fn parse_for_registration(input: &str) -> Result<Self, UsernameError> {
         let username = Self::parse(input)?;
-        if is_reserved_username(username.as_str()) {
+        let comparable = without_separators(username.as_str());
+        if is_reserved_name(&comparable) || comparable.ends_with(BOT_USERNAME_SUFFIX) {
+            return Err(UsernameError::Reserved);
+        }
+        Ok(username)
+    }
+
+    pub fn parse_for_bot(input: &str) -> Result<Self, UsernameError> {
+        let username = Self::parse(input)?;
+        let Some(base) = username.as_str().strip_suffix(BOT_USERNAME_SUFFIX) else {
+            return Err(UsernameError::MissingBotSuffix);
+        };
+        let comparable = without_separators(base);
+        if comparable.is_empty()
+            || is_reserved_name(&comparable)
+            || is_reserved_name(&without_separators(username.as_str()))
+        {
             return Err(UsernameError::Reserved);
         }
         Ok(username)
@@ -80,12 +99,15 @@ fn is_username_character(character: char) -> bool {
     character.is_ascii_lowercase() || character.is_ascii_digit() || matches!(character, '_' | '.')
 }
 
-fn is_reserved_username(username: &str) -> bool {
-    let without_separators: String = username
+fn without_separators(username: &str) -> String {
+    username
         .chars()
         .filter(|character| !matches!(character, '_' | '.'))
-        .collect();
-    RESERVED_USERNAMES.contains(&without_separators.as_str())
+        .collect()
+}
+
+fn is_reserved_name(comparable: &str) -> bool {
+    RESERVED_USERNAMES.contains(&comparable)
 }
 
 #[cfg(test)]
@@ -182,6 +204,54 @@ mod tests {
     fn parses_reserved_usernames_of_existing_accounts() {
         for input in ["rhemon", "rhe.mon"] {
             assert_eq!(Username::parse(input).unwrap().as_str(), input);
+        }
+    }
+
+    #[test]
+    fn reserves_the_bot_suffix_for_new_accounts() {
+        for input in [
+            "helperbot",
+            "Helper_Bot",
+            "helper.bot",
+            "robot",
+            "helper_b.o_t",
+        ] {
+            assert_eq!(
+                Username::parse_for_registration(input),
+                Err(UsernameError::Reserved)
+            );
+        }
+        assert!(Username::parse_for_registration("botanist").is_ok());
+        assert_eq!(Username::parse("helperbot").unwrap().as_str(), "helperbot");
+    }
+
+    #[test]
+    fn requires_the_bot_suffix_for_bots() {
+        for input in ["helper", "bot_helper", "helper_b.ot", "botanist"] {
+            assert_eq!(
+                Username::parse_for_bot(input),
+                Err(UsernameError::MissingBotSuffix)
+            );
+        }
+        for input in ["helperbot", "Typo_Fix_Bot", "link.checker.bot"] {
+            assert_eq!(
+                Username::parse_for_bot(input).unwrap().as_str(),
+                input.to_ascii_lowercase()
+            );
+        }
+    }
+
+    #[test]
+    fn rejects_bots_named_after_reserved_names() {
+        for input in [
+            "adminbot",
+            "moderator_bot",
+            "rhemon.bot",
+            "systembot",
+            "bot",
+            "_bot",
+        ] {
+            assert_eq!(Username::parse_for_bot(input), Err(UsernameError::Reserved));
         }
     }
 

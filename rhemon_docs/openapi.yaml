@@ -5109,7 +5109,8 @@ paths:
       description: >
         Requires the current password. On success every other session and every
         password reset token of the account is revoked; the current session
-        stays valid.
+        stays valid. Bot tokens of the account's bots are only revoked with
+        `revoke_bot_tokens`.
       tags: [account]
       security:
         - sessionCookie: []
@@ -5130,6 +5131,11 @@ paths:
                   format: password
                   minLength: 15
                   maxLength: 128
+                revoke_bot_tokens:
+                  type: boolean
+                  default: false
+                  description: >
+                    Also revokes every token of every bot the account owns.
       responses:
         "200":
           description: The password was changed.
@@ -5139,7 +5145,7 @@ paths:
           content:
             application/json:
               schema:
-                $ref: "#/components/schemas/RevokedSessions"
+                $ref: "#/components/schemas/PasswordChanged"
         "400":
           description: >
             Invalid input. Codes: `invalid_request_body`,
@@ -5167,6 +5173,565 @@ paths:
           headers:
             Retry-After:
               $ref: "#/components/headers/RetryAfter"
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+  /api/v1/bots:
+    post:
+      operationId: createBot
+      summary: Create a bot
+      description: >
+        Creates a bot owned by the authenticated account. The bot is an
+        identity of its own with the username given here, starts without
+        capabilities and without tokens, and is listed with the kind `bot`.
+        An account can own at most 5 bots that are not retired and create at
+        most 3 bots within 24 hours.
+      tags: [bots]
+      security:
+        - sessionCookie: []
+          csrfToken: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              additionalProperties: false
+              required: [username, description, rules]
+              properties:
+                username:
+                  type: string
+                  minLength: 3
+                  maxLength: 32
+                  pattern: "^[a-z0-9_]+(\\.[a-z0-9_]+)*bot$"
+                  description: >
+                    The username of the bot. It must end in `bot` and is
+                    compared without regard to case.
+                description:
+                  $ref: "#/components/schemas/BotDescription"
+                source_url:
+                  $ref: "#/components/schemas/BotSourceUrl"
+                rules:
+                  type: object
+                  additionalProperties: false
+                  required: [version]
+                  properties:
+                    version:
+                      type: string
+                      const: "1"
+                      description: The version of the bot rules the owner accepts.
+      responses:
+        "201":
+          description: The bot was created.
+          headers:
+            Cache-Control:
+              $ref: "#/components/headers/NoStore"
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/BotResponse"
+        "400":
+          description: >
+            Malformed body (`invalid_request_body`), an unusable username
+            (`invalid_username`, or `username_reserved` for a reserved name),
+            an invalid description or source URL (`invalid_bot`), or the
+            current bot rules were not accepted (`rules_not_accepted`).
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+        "401":
+          $ref: "#/components/responses/Unauthenticated"
+        "403":
+          $ref: "#/components/responses/ContributionForbidden"
+        "409":
+          description: >
+            The username is taken (`username_taken`), or the account already
+            owns 5 bots that are not retired (`bot_limit_reached`).
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+        "429":
+          description: >
+            The account created 3 bots within 24 hours. Code:
+            `creation_limit_reached`.
+          headers:
+            Retry-After:
+              $ref: "#/components/headers/RetryAfter"
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+  /api/v1/account/bots:
+    get:
+      operationId: listOwnBots
+      summary: List the bots of the authenticated account
+      description: >
+        Returns every bot the account owns, including retired ones, newest
+        first. The list is not paginated, because an account owns only a few
+        bots.
+      tags: [bots]
+      security:
+        - sessionCookie: []
+      responses:
+        "200":
+          description: The bots of the account.
+          headers:
+            Cache-Control:
+              $ref: "#/components/headers/NoStore"
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/BotList"
+        "401":
+          $ref: "#/components/responses/Unauthenticated"
+  /api/v1/bots/{bot_id}:
+    get:
+      operationId: getBot
+      summary: Get a bot
+      description: >
+        Returns the bot of the authenticated account. Bots of other accounts
+        answer `404`, except for holders of `bots.manage`, who can read every
+        bot.
+      tags: [bots]
+      security:
+        - sessionCookie: []
+      parameters:
+        - $ref: "#/components/parameters/BotId"
+      responses:
+        "200":
+          description: The bot.
+          headers:
+            Cache-Control:
+              $ref: "#/components/headers/NoStore"
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/BotResponse"
+        "401":
+          $ref: "#/components/responses/Unauthenticated"
+        "404":
+          $ref: "#/components/responses/NotFound"
+    patch:
+      operationId: updateBot
+      summary: Change the description or source URL of a bot
+      description: >
+        Only the owner can change a bot. Fields that are omitted stay
+        unchanged. `source_url` set to `null` or an empty string removes the
+        source URL. Bots of other accounts answer `404`.
+      tags: [bots]
+      security:
+        - sessionCookie: []
+          csrfToken: []
+      parameters:
+        - $ref: "#/components/parameters/BotId"
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              additionalProperties: false
+              required: [version]
+              properties:
+                version:
+                  type: integer
+                  format: int64
+                  description: The `version` of the bot the change is based on.
+                description:
+                  $ref: "#/components/schemas/BotDescription"
+                source_url:
+                  $ref: "#/components/schemas/BotSourceUrl"
+      responses:
+        "200":
+          description: The bot was changed.
+          headers:
+            Cache-Control:
+              $ref: "#/components/headers/NoStore"
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/BotResponse"
+        "400":
+          description: >
+            Malformed body (`invalid_request_body`), or an invalid description
+            or source URL (`invalid_bot`).
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+        "401":
+          $ref: "#/components/responses/Unauthenticated"
+        "403":
+          $ref: "#/components/responses/ContributionForbidden"
+        "404":
+          $ref: "#/components/responses/NotFound"
+        "409":
+          description: >
+            The bot was changed by another request (`bot_conflict`), or it is
+            retired (`bot_retired`).
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+  /api/v1/bots/{bot_id}/pause:
+    put:
+      operationId: pauseBot
+      summary: Pause a bot
+      description: >
+        Only the owner can pause a bot. Pausing a bot that is already paused
+        changes nothing. Bots of other accounts answer `404`.
+      tags: [bots]
+      security:
+        - sessionCookie: []
+          csrfToken: []
+      parameters:
+        - $ref: "#/components/parameters/BotId"
+      responses:
+        "200":
+          description: The bot is paused.
+          headers:
+            Cache-Control:
+              $ref: "#/components/headers/NoStore"
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/BotResponse"
+        "401":
+          $ref: "#/components/responses/Unauthenticated"
+        "403":
+          $ref: "#/components/responses/CsrfTokenInvalid"
+        "404":
+          $ref: "#/components/responses/NotFound"
+        "409":
+          description: "The bot is retired. Code: `bot_retired`."
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+    delete:
+      operationId: resumeBot
+      summary: Resume a paused bot
+      description: >
+        Only the owner can resume a bot. Resuming a bot that is not paused
+        changes nothing. A bot disabled by the moderation team stays disabled.
+        Restricted accounts cannot resume their bots. Bots of other accounts
+        answer `404`.
+      tags: [bots]
+      security:
+        - sessionCookie: []
+          csrfToken: []
+      parameters:
+        - $ref: "#/components/parameters/BotId"
+      responses:
+        "200":
+          description: The bot is no longer paused.
+          headers:
+            Cache-Control:
+              $ref: "#/components/headers/NoStore"
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/BotResponse"
+        "401":
+          $ref: "#/components/responses/Unauthenticated"
+        "403":
+          $ref: "#/components/responses/ContributionForbidden"
+        "404":
+          $ref: "#/components/responses/NotFound"
+        "409":
+          description: "The bot is retired. Code: `bot_retired`."
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+  /api/v1/bots/{bot_id}/retire:
+    post:
+      operationId: retireBot
+      summary: Retire a bot
+      description: >
+        Retiring is permanent. It revokes every token of the bot, ends its
+        capabilities and withdraws its open capability requests. The username
+        stays reserved. The owner and holders of `bots.manage` can retire a
+        bot; every other account gets `404`.
+      tags: [bots]
+      security:
+        - sessionCookie: []
+          csrfToken: []
+      parameters:
+        - $ref: "#/components/parameters/BotId"
+      responses:
+        "200":
+          description: The bot is retired.
+          headers:
+            Cache-Control:
+              $ref: "#/components/headers/NoStore"
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/BotResponse"
+        "401":
+          $ref: "#/components/responses/Unauthenticated"
+        "403":
+          $ref: "#/components/responses/CsrfTokenInvalid"
+        "404":
+          $ref: "#/components/responses/NotFound"
+        "409":
+          description: "The bot is already retired. Code: `bot_retired`."
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+  /api/v1/bots/{bot_id}/tokens:
+    get:
+      operationId: listBotTokens
+      summary: List the tokens of a bot
+      description: >
+        Only the owner can list the tokens, newest first. Active tokens are
+        always listed; tokens that expired or were revoked more than 30 days
+        ago are omitted, and at most 100 tokens are returned. Secrets are
+        never returned. Bots of other accounts answer `404`.
+      tags: [bots]
+      security:
+        - sessionCookie: []
+      parameters:
+        - $ref: "#/components/parameters/BotId"
+      responses:
+        "200":
+          description: The tokens of the bot.
+          headers:
+            Cache-Control:
+              $ref: "#/components/headers/NoStore"
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/BotTokenList"
+        "401":
+          $ref: "#/components/responses/Unauthenticated"
+        "404":
+          $ref: "#/components/responses/NotFound"
+    post:
+      operationId: createBotToken
+      summary: Create a token for a bot
+      description: >
+        Only the owner can create tokens, and only after confirming the
+        password of the account. The secret is returned only in this response
+        and cannot be shown again. A token consists of `rbt_`, followed by 64
+        lowercase hexadecimal characters and an 8-character CRC32 checksum.
+        Bearer authentication with these tokens is not available yet; it
+        follows in a later change. A bot can have at most 5 active tokens, and
+        an account can create at most 10 tokens within 24 hours. Bots of other
+        accounts answer `404`.
+      tags: [bots]
+      security:
+        - sessionCookie: []
+          csrfToken: []
+      parameters:
+        - $ref: "#/components/parameters/BotId"
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              additionalProperties: false
+              required: [name, scopes, current_password]
+              properties:
+                name:
+                  type: string
+                  minLength: 1
+                  maxLength: 60
+                  description: Plain text on a single line.
+                scopes:
+                  type: array
+                  uniqueItems: true
+                  items:
+                    $ref: "#/components/schemas/BotCapability"
+                  description: >
+                    The capabilities the token may use. They are limited by
+                    the capabilities the bot holds.
+                expires_in_days:
+                  type: [integer, "null"]
+                  enum: [30, 90, 180, 365, null]
+                  default: 90
+                  description: >
+                    The lifetime of the token in days. If omitted, the token
+                    expires after 90 days. `null` creates a token without
+                    expiry.
+                current_password:
+                  type: string
+                  format: password
+      responses:
+        "201":
+          description: The token was created.
+          headers:
+            Cache-Control:
+              $ref: "#/components/headers/NoStore"
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/CreatedBotToken"
+        "400":
+          description: >
+            Malformed body (`invalid_request_body`), an invalid name
+            (`invalid_bot`), unknown or duplicate scopes (`invalid_scope`), an
+            unsupported lifetime (`invalid_expiry`), or a wrong password
+            (`incorrect_password`).
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+        "401":
+          $ref: "#/components/responses/Unauthenticated"
+        "403":
+          $ref: "#/components/responses/ContributionForbidden"
+        "404":
+          $ref: "#/components/responses/NotFound"
+        "409":
+          description: >
+            The bot is retired (`bot_retired`) or disabled by the moderation
+            team (`bot_disabled`), it already has 5 active tokens
+            (`token_limit_reached`), or the password or session changed while
+            the request was processed (`password_changed`).
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+        "429":
+          description: >
+            The account created 10 tokens within 24 hours
+            (`creation_limit_reached`), or confirmed its password too often
+            (`rate_limited`).
+          headers:
+            Retry-After:
+              $ref: "#/components/headers/RetryAfter"
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+        "503":
+          description: "Password hashing is at capacity. Code: `service_busy`."
+          headers:
+            Retry-After:
+              $ref: "#/components/headers/RetryAfter"
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+    delete:
+      operationId: revokeAllBotTokens
+      summary: Revoke every token of a bot
+      description: >
+        The owner and holders of `bots.manage` can revoke the tokens; every
+        other account gets `404`. Revoking tokens that are already revoked
+        changes nothing.
+      tags: [bots]
+      security:
+        - sessionCookie: []
+          csrfToken: []
+      parameters:
+        - $ref: "#/components/parameters/BotId"
+      responses:
+        "200":
+          description: The tokens were revoked.
+          headers:
+            Cache-Control:
+              $ref: "#/components/headers/NoStore"
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/RevokedBotTokens"
+        "401":
+          $ref: "#/components/responses/Unauthenticated"
+        "403":
+          $ref: "#/components/responses/CsrfTokenInvalid"
+        "404":
+          $ref: "#/components/responses/NotFound"
+  /api/v1/bots/{bot_id}/tokens/{token_id}:
+    delete:
+      operationId: revokeBotToken
+      summary: Revoke a token of a bot
+      description: >
+        Only the owner can revoke a token. Revoking a token that is already
+        revoked changes nothing. Bots of other accounts and unknown tokens
+        answer `404`.
+      tags: [bots]
+      security:
+        - sessionCookie: []
+          csrfToken: []
+      parameters:
+        - $ref: "#/components/parameters/BotId"
+        - $ref: "#/components/parameters/BotTokenId"
+      responses:
+        "204":
+          description: The token is revoked.
+        "401":
+          $ref: "#/components/responses/Unauthenticated"
+        "403":
+          $ref: "#/components/responses/CsrfTokenInvalid"
+        "404":
+          $ref: "#/components/responses/NotFound"
+  /api/v1/bots/{bot_id}/capability-requests:
+    post:
+      operationId: requestBotCapability
+      summary: Request a capability for a bot
+      description: >
+        Only the owner can request a capability. The request stays open until
+        the moderation team decides on it. A bot can have one open request per
+        capability. Bots of other accounts answer `404`.
+      tags: [bots]
+      security:
+        - sessionCookie: []
+          csrfToken: []
+      parameters:
+        - $ref: "#/components/parameters/BotId"
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              additionalProperties: false
+              required: [capability, reason]
+              properties:
+                capability:
+                  $ref: "#/components/schemas/BotCapability"
+                reason:
+                  type: string
+                  minLength: 1
+                  maxLength: 1000
+                  description: Plain text with at most 20 lines.
+      responses:
+        "201":
+          description: The request was created.
+          headers:
+            Cache-Control:
+              $ref: "#/components/headers/NoStore"
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/CapabilityRequestResponse"
+        "400":
+          description: >
+            Malformed body (`invalid_request_body`), an unknown capability
+            (`invalid_capability`) or an invalid reason (`invalid_bot`).
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+        "401":
+          $ref: "#/components/responses/Unauthenticated"
+        "403":
+          $ref: "#/components/responses/ContributionForbidden"
+        "404":
+          $ref: "#/components/responses/NotFound"
+        "409":
+          description: >
+            The bot is retired (`bot_retired`) or disabled (`bot_disabled`),
+            it already holds the capability (`capability_granted`), or a
+            request for it is already open (`request_pending`).
           content:
             application/json:
               schema:
@@ -6579,6 +7144,20 @@ components:
         not determined.
       schema:
         type: string
+    BotId:
+      name: bot_id
+      in: path
+      required: true
+      schema:
+        type: string
+        format: uuid
+    BotTokenId:
+      name: token_id
+      in: path
+      required: true
+      schema:
+        type: string
+        format: uuid
     ChangeKinds:
       name: kind
       in: query
@@ -6732,6 +7311,287 @@ components:
         registered_at:
           type: string
           format: date-time
+    BotCapability:
+      type: string
+      enum: [articles.create, articles.edit]
+      description: >
+        What a bot may do. Capabilities are granted by the moderation team;
+        token scopes use the same values.
+    BotState:
+      type: string
+      enum: [active, paused, disabled, retired]
+      description: >
+        `paused` was set by the owner, `disabled` by the moderation team.
+        `retired` is permanent and takes precedence, then `disabled`, then
+        `paused`.
+    BotTokenState:
+      type: string
+      enum: [active, expired, revoked]
+    BotDescription:
+      type: string
+      description: >
+        Plain text of 1 to 500 characters and at most 10 lines. It must never
+        be interpreted as markup.
+    BotSourceUrl:
+      type: [string, "null"]
+      maxLength: 2000
+      description: >
+        An absolute `https` URL without credentials. `null` or an empty string
+        means that there is none.
+    BotOwner:
+      type: object
+      required: [id, username]
+      properties:
+        id:
+          type: string
+          format: uuid
+        username:
+          type: string
+    BotDisablement:
+      type: object
+      required: [disabled_at, disabled_by, reason]
+      properties:
+        disabled_at:
+          type: string
+          format: date-time
+        disabled_by:
+          description: >
+            Only shown to the moderation team; null for the owner and once the
+            account no longer exists.
+          oneOf:
+            - type: "null"
+            - $ref: "#/components/schemas/ActorReference"
+        reason:
+          type: string
+    BotGrant:
+      type: object
+      required: [capability, granted_at, granted_by, note]
+      properties:
+        capability:
+          $ref: "#/components/schemas/BotCapability"
+        granted_at:
+          type: string
+          format: date-time
+        granted_by:
+          description: >
+            Only shown to the moderation team; null for the owner and once the
+            account no longer exists.
+          oneOf:
+            - type: "null"
+            - $ref: "#/components/schemas/ActorReference"
+        note:
+          type: [string, "null"]
+    BotCapabilityRequest:
+      type: object
+      required: [id, capability, reason, requested_at]
+      properties:
+        id:
+          type: string
+          format: uuid
+        capability:
+          $ref: "#/components/schemas/BotCapability"
+        reason:
+          type: string
+        requested_at:
+          type: string
+          format: date-time
+    Bot:
+      type: object
+      required:
+        - id
+        - username
+        - owner
+        - description
+        - source_url
+        - state
+        - paused_at
+        - disabled
+        - retired_at
+        - capabilities
+        - open_requests
+        - active_tokens
+        - last_used_at
+        - rules_version
+        - created_at
+        - version
+      properties:
+        id:
+          type: string
+          format: uuid
+        username:
+          type: string
+        owner:
+          $ref: "#/components/schemas/BotOwner"
+        description:
+          $ref: "#/components/schemas/BotDescription"
+        source_url:
+          type: [string, "null"]
+          format: uri
+        state:
+          $ref: "#/components/schemas/BotState"
+        paused_at:
+          type: [string, "null"]
+          format: date-time
+        disabled:
+          oneOf:
+            - type: "null"
+            - $ref: "#/components/schemas/BotDisablement"
+        retired_at:
+          type: [string, "null"]
+          format: date-time
+        capabilities:
+          type: array
+          description: The capabilities the bot currently holds.
+          items:
+            $ref: "#/components/schemas/BotGrant"
+        open_requests:
+          type: array
+          items:
+            $ref: "#/components/schemas/BotCapabilityRequest"
+        active_tokens:
+          type: integer
+          minimum: 0
+        last_used_at:
+          type: [string, "null"]
+          format: date-time
+          description: When a token of the bot was last used.
+        rules_version:
+          type: string
+          description: The version of the bot rules the owner accepted.
+        created_at:
+          type: string
+          format: date-time
+        version:
+          type: integer
+          format: int64
+          minimum: 1
+          description: Increases with every change of the bot.
+    BotResponse:
+      type: object
+      required: [bot]
+      properties:
+        bot:
+          $ref: "#/components/schemas/Bot"
+    BotList:
+      type: object
+      required: [bots]
+      properties:
+        bots:
+          type: array
+          items:
+            $ref: "#/components/schemas/Bot"
+    BotToken:
+      type: object
+      required:
+        - id
+        - name
+        - scopes
+        - state
+        - last_four
+        - created_at
+        - expires_at
+        - last_used_at
+        - revoked_at
+        - revocation_reason
+      properties:
+        id:
+          type: string
+          format: uuid
+        name:
+          type: string
+        scopes:
+          type: array
+          items:
+            $ref: "#/components/schemas/BotCapability"
+        state:
+          $ref: "#/components/schemas/BotTokenState"
+        last_four:
+          type: string
+          minLength: 4
+          maxLength: 4
+          description: The last four characters of the token.
+        created_at:
+          type: string
+          format: date-time
+        expires_at:
+          type: [string, "null"]
+          format: date-time
+        last_used_at:
+          type: [string, "null"]
+          format: date-time
+        revoked_at:
+          type: [string, "null"]
+          format: date-time
+        revocation_reason:
+          type: [string, "null"]
+          enum: [owner, moderation, retired, password_reset, password_change, null]
+    CreatedBotToken:
+      type: object
+      required: [token, secret]
+      properties:
+        token:
+          $ref: "#/components/schemas/BotToken"
+        secret:
+          type: string
+          pattern: "^rbt_[0-9a-f]{64}[0-9a-f]{8}$"
+          description: Returned only once. Cannot be shown again.
+    BotTokenList:
+      type: object
+      required: [tokens]
+      properties:
+        tokens:
+          type: array
+          items:
+            $ref: "#/components/schemas/BotToken"
+    RevokedBotTokens:
+      type: object
+      required: [revoked]
+      properties:
+        revoked:
+          type: integer
+          minimum: 0
+    CapabilityRequestResponse:
+      type: object
+      required: [request]
+      properties:
+        request:
+          $ref: "#/components/schemas/BotCapabilityRequest"
+    PublicBot:
+      type: object
+      description: Present on the public profile of a bot.
+      required: [description, source_url, owner, state, capabilities, created_at]
+      properties:
+        description:
+          $ref: "#/components/schemas/BotDescription"
+        source_url:
+          type: [string, "null"]
+          format: uri
+        owner:
+          type: object
+          required: [username]
+          properties:
+            username:
+              type: string
+        state:
+          $ref: "#/components/schemas/BotState"
+        capabilities:
+          type: array
+          items:
+            $ref: "#/components/schemas/BotCapability"
+        created_at:
+          type: string
+          format: date-time
+    PasswordChanged:
+      type: object
+      required: [revoked_sessions, revoked_bot_tokens]
+      properties:
+        revoked_sessions:
+          type: integer
+          minimum: 0
+        revoked_bot_tokens:
+          type: integer
+          minimum: 0
+          description: Always 0 unless `revoke_bot_tokens` was true.
     Username:
       type: string
       minLength: 3
@@ -6861,6 +7721,8 @@ components:
           type: array
           items:
             $ref: "#/components/schemas/PublicBadge"
+        bot:
+          $ref: "#/components/schemas/PublicBot"
     Session:
       type: object
       required: [id, user_agent, created_at, last_seen_at, expires_at, current]
@@ -7174,6 +8036,7 @@ components:
         - articles.edit_protected
         - articles.protect
         - audit_log.read
+        - bots.manage
         - content.redact
         - discussions.moderate
         - instance.configure
@@ -7367,6 +8230,8 @@ components:
         - restrictions
         - admission
         - invitation
+        - bots
+        - bot_tokens
         - media
         - revisions
         - article_changes
@@ -7605,6 +8470,97 @@ components:
             redeemed_at:
               type: string
               format: date-time
+        bots:
+          type: array
+          description: The bots the account owns, without their capabilities.
+          items:
+            type: object
+            required:
+              - id
+              - username
+              - description
+              - source_url
+              - rules_version
+              - rules_accepted_at
+              - created_at
+              - paused_at
+              - disabled_at
+              - disabled_reason
+              - retired_at
+            properties:
+              id:
+                type: string
+                format: uuid
+              username:
+                type: string
+              description:
+                type: string
+              source_url:
+                type: [string, "null"]
+              rules_version:
+                type: string
+              rules_accepted_at:
+                type: string
+                format: date-time
+              created_at:
+                type: string
+                format: date-time
+              paused_at:
+                type: [string, "null"]
+                format: date-time
+              disabled_at:
+                type: [string, "null"]
+                format: date-time
+              disabled_reason:
+                type: [string, "null"]
+              retired_at:
+                type: [string, "null"]
+                format: date-time
+        bot_tokens:
+          type: array
+          description: The tokens of those bots. Secrets are never included.
+          items:
+            type: object
+            required:
+              - id
+              - bot_id
+              - name
+              - scopes
+              - last_four
+              - created_at
+              - expires_at
+              - last_used_at
+              - revoked_at
+              - revocation_reason
+            properties:
+              id:
+                type: string
+                format: uuid
+              bot_id:
+                type: string
+                format: uuid
+              name:
+                type: string
+              scopes:
+                type: array
+                items:
+                  $ref: "#/components/schemas/BotCapability"
+              last_four:
+                type: string
+              created_at:
+                type: string
+                format: date-time
+              expires_at:
+                type: [string, "null"]
+                format: date-time
+              last_used_at:
+                type: [string, "null"]
+                format: date-time
+              revoked_at:
+                type: [string, "null"]
+                format: date-time
+              revocation_reason:
+                type: [string, "null"]
         media:
           type: array
           items:
@@ -8722,6 +9678,11 @@ components:
           format: date-time
         action:
           type: string
+          description: >
+            Bot actions are `bot.created`, `bot.retired`,
+            `bot.token_created`, `bot.token_revoked` and
+            `bot.tokens_revoked`; their target has the type `identity` and is
+            the bot.
           examples: [role.created, role.assigned, administrator.granted]
         actor:
           description: Null for actions run on the server, such as granting the first administrator.

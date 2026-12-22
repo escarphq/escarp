@@ -2355,6 +2355,7 @@ dependencies = [
  "aes-gcm",
  "argon2",
  "axum",
+ "crc32fast",
  "dotenvy",
  "email_address 0.3.0",
  "fast_image_resize",

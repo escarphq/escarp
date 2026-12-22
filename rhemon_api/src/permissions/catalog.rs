@@ -11,6 +11,7 @@ pub enum Permission {
     ArticlesEditProtected,
     ArticlesProtect,
     AuditLogRead,
+    BotsManage,
     ContentRedact,
     DiscussionsModerate,
     InstanceConfigure,
@@ -22,12 +23,13 @@ pub enum Permission {
 }
 
 impl Permission {
-    pub const ALL: [Self; 13] = [
+    pub const ALL: [Self; 14] = [
         Self::AccountsAdmit,
         Self::AccountsRestrict,
         Self::ArticlesEditProtected,
         Self::ArticlesProtect,
         Self::AuditLogRead,
+        Self::BotsManage,
         Self::ContentRedact,
         Self::DiscussionsModerate,
         Self::InstanceConfigure,
@@ -43,6 +45,7 @@ impl Permission {
             Self::RolesManage => "roles.manage",
             Self::RolesAssign => "roles.assign",
             Self::AuditLogRead => "audit_log.read",
+            Self::BotsManage => "bots.manage",
             Self::MediaRemove => "media.remove",
             Self::ContentRedact => "content.redact",
             Self::DiscussionsModerate => "discussions.moderate",
@@ -59,8 +62,11 @@ impl Permission {
     pub fn description(self) -> &'static str {
         match self {
             Self::RolesManage => "Create, rename and delete roles and change their permissions.",
-            Self::RolesAssign => "Assign roles to accounts and bots and remove them.",
+            Self::RolesAssign => "Assign roles to accounts and remove them.",
             Self::AuditLogRead => "Read the audit log.",
+            Self::BotsManage => {
+                "Grant and revoke bot capabilities, disable, enable and retire bots."
+            }
             Self::MediaRemove => "Remove media so that it is no longer delivered.",
             Self::ContentRedact => "Irreversibly redact published content from stored history.",
             Self::DiscussionsModerate => "Remove and restore comments in discussions.",

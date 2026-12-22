@@ -1,0 +1,578 @@
+// SPDX-License-Identifier: AGPL-3.0-only
+
+use sqlx::{PgConnection, PgExecutor};
+use uuid::Uuid;
+
+use super::models::{
+    BotCapability, BotCapabilityRequestRow, BotGrantRow, BotRow, BotTokenRow, LockedBot,
+    TokenRevocationReason,
+};
+use crate::{
+    accounts::{IdentityId, sessions::SessionId},
+    moderation::utc_timestamp,
+};
+
+const OWNER_BOTS_LOCK_NAMESPACE: i32 = 0x626f_7473;
+const LISTED_TOKEN_RETENTION_DAYS: i32 = 30;
+const MAX_LISTED_TOKENS: i64 = 100;
+
+macro_rules! token_is_active {
+    () => {
+        "bot_tokens.revoked_at IS NULL
+         AND (bot_tokens.expires_at IS NULL OR bot_tokens.expires_at > now())"
+    };
+}
+
+macro_rules! token_columns {
+    () => {
+        concat!(
+            "id, name, scopes, last_four, ",
+            utc_timestamp!("created_at"),
+            " AS created_at, ",
+            utc_timestamp!("expires_at"),
+            " AS expires_at, COALESCE(expires_at <= now(), false) AS expired, ",
+            utc_timestamp!("last_used_at"),
+            " AS last_used_at, ",
+            utc_timestamp!("revoked_at"),
+            " AS revoked_at, revocation_reason"
+        )
+    };
+}
+
+macro_rules! bot_columns {
+    () => {
+        concat!(
+            "bots.id, identities.username, bots.owner_id, owners.username AS owner_username,
+             bots.description, bots.source_url, bots.rules_version, ",
+            utc_timestamp!("identities.created_at"),
+            " AS created_at, ",
+            utc_timestamp!("bots.paused_at"),
+            " AS paused_at, ",
+            utc_timestamp!("bots.disabled_at"),
+            " AS disabled_at, bots.disabled_by, disablers.username AS disabled_by_username,
+             bots.disabled_reason, ",
+            utc_timestamp!("bots.retired_at"),
+            " AS retired_at, bots.version,
+             (SELECT count(*) FROM bot_tokens
+              WHERE bot_tokens.bot_id = bots.id AND ",
+            token_is_active!(),
+            ") AS active_tokens,
+             (SELECT ",
+            utc_timestamp!("max(bot_tokens.last_used_at)"),
+            " FROM bot_tokens WHERE bot_tokens.bot_id = bots.id) AS last_used_at
+             FROM bots
+             JOIN identities ON identities.id = bots.id
+             JOIN identities AS owners ON owners.id = bots.owner_id
+             LEFT JOIN identities AS disablers ON disablers.id = bots.disabled_by"
+        )
+    };
+}
+
+pub(super) async fn lock_owner_bots(
+    connection: &mut PgConnection,
+    owner: IdentityId,
+) -> Result<(), sqlx::Error> {
+    sqlx::query("SELECT pg_advisory_xact_lock($1, $2)")
+        .bind(OWNER_BOTS_LOCK_NAMESPACE)
+        .bind(owner_lock_key(owner))
+        .execute(connection)
+        .await?;
+    Ok(())
+}
+
+fn owner_lock_key(owner: IdentityId) -> i32 {
+    let (high, low) = owner.as_uuid().as_u64_pair();
+    let folded = high ^ low;
+    (folded ^ (folded >> 32)) as i32
+}
+
+pub(super) async fn count_live_bots(
+    connection: &mut PgConnection,
+    owner: IdentityId,
+) -> Result<i64, sqlx::Error> {
+    sqlx::query_scalar("SELECT count(*) FROM bots WHERE owner_id = $1 AND retired_at IS NULL")
+        .bind(owner)
+        .fetch_one(connection)
+        .await
+}
+
+pub(super) async fn count_recent_bot_creations(
+    connection: &mut PgConnection,
+    owner: IdentityId,
+) -> Result<i64, sqlx::Error> {
+    sqlx::query_scalar(
+        "SELECT count(*) FROM bots
+         JOIN identities ON identities.id = bots.id
+         WHERE bots.owner_id = $1 AND identities.created_at > now() - interval '1 day'",
+    )
+    .bind(owner)
+    .fetch_one(connection)
+    .await
+}
+
+pub(super) struct NewBotRow<'a> {
+    pub(super) id: IdentityId,
+    pub(super) owner: IdentityId,
+    pub(super) description: &'a str,
+    pub(super) source_url: Option<&'a str>,
+    pub(super) rules_version: &'a str,
+}
+
+pub(super) async fn insert_bot(
+    connection: &mut PgConnection,
+    bot: &NewBotRow<'_>,
+) -> Result<(), sqlx::Error> {
+    sqlx::query(
+        "INSERT INTO bots (id, owner_id, description, source_url, rules_version)
+         VALUES ($1, $2, $3, $4, $5)",
+    )
+    .bind(bot.id)
+    .bind(bot.owner)
+    .bind(bot.description)
+    .bind(bot.source_url)
+    .bind(bot.rules_version)
+    .execute(connection)
+    .await?;
+    Ok(())
+}
+
+pub(super) async fn find_bot(
+    executor: impl PgExecutor<'_>,
+    bot: Uuid,
+) -> Result<Option<BotRow>, sqlx::Error> {
+    sqlx::query_as(concat!("SELECT ", bot_columns!(), " WHERE bots.id = $1"))
+        .bind(bot)
+        .fetch_optional(executor)
+        .await
+}
+
+pub(super) async fn list_owner_bots(
+    executor: impl PgExecutor<'_>,
+    owner: IdentityId,
+) -> Result<Vec<BotRow>, sqlx::Error> {
+    sqlx::query_as(concat!(
+        "SELECT ",
+        bot_columns!(),
+        " WHERE bots.owner_id = $1 ORDER BY bots.id DESC"
+    ))
+    .bind(owner)
+    .fetch_all(executor)
+    .await
+}
+
+pub(super) async fn list_current_grants(
+    executor: impl PgExecutor<'_>,
+    bots: &[Uuid],
+) -> Result<Vec<(Uuid, BotGrantRow)>, sqlx::Error> {
+    let rows: Vec<GrantWithBot> = sqlx::query_as(concat!(
+        "SELECT bot_capability_grants.bot_id, bot_capability_grants.capability, ",
+        utc_timestamp!("bot_capability_grants.granted_at"),
+        " AS granted_at, bot_capability_grants.granted_by,
+         granters.username AS granted_by_username, bot_capability_grants.note
+         FROM bot_capability_grants
+         LEFT JOIN identities AS granters ON granters.id = bot_capability_grants.granted_by
+         WHERE bot_capability_grants.bot_id = ANY($1)
+           AND bot_capability_grants.ended_at IS NULL
+         ORDER BY bot_capability_grants.capability"
+    ))
+    .bind(bots)
+    .fetch_all(executor)
+    .await?;
+    Ok(rows.into_iter().map(GrantWithBot::split).collect())
+}
+
+#[derive(sqlx::FromRow)]
+struct GrantWithBot {
+    bot_id: Uuid,
+    #[sqlx(flatten)]
+    grant: BotGrantRow,
+}
+
+impl GrantWithBot {
+    fn split(self) -> (Uuid, BotGrantRow) {
+        (self.bot_id, self.grant)
+    }
+}
+
+pub(super) async fn list_open_requests(
+    executor: impl PgExecutor<'_>,
+    bots: &[Uuid],
+) -> Result<Vec<(Uuid, BotCapabilityRequestRow)>, sqlx::Error> {
+    let rows: Vec<RequestWithBot> = sqlx::query_as(concat!(
+        "SELECT bot_id, id, capability, reason, ",
+        utc_timestamp!("requested_at"),
+        " AS requested_at
+         FROM bot_capability_requests
+         WHERE bot_id = ANY($1) AND decided_at IS NULL
+         ORDER BY id"
+    ))
+    .bind(bots)
+    .fetch_all(executor)
+    .await?;
+    Ok(rows.into_iter().map(RequestWithBot::split).collect())
+}
+
+#[derive(sqlx::FromRow)]
+struct RequestWithBot {
+    bot_id: Uuid,
+    #[sqlx(flatten)]
+    request: BotCapabilityRequestRow,
+}
+
+impl RequestWithBot {
+    fn split(self) -> (Uuid, BotCapabilityRequestRow) {
+        (self.bot_id, self.request)
+    }
+}
+
+pub(super) async fn lock_bot(
+    connection: &mut PgConnection,
+    bot: Uuid,
+) -> Result<Option<LockedBot>, sqlx::Error> {
+    sqlx::query_as(
+        "SELECT owner_id, paused_at IS NOT NULL AS paused, disabled_at IS NOT NULL AS disabled,
+                retired_at IS NOT NULL AS retired, version
+         FROM bots WHERE id = $1 FOR UPDATE",
+    )
+    .bind(bot)
+    .fetch_optional(connection)
+    .await
+}
+
+pub(super) async fn share_confirmed_owner(
+    connection: &mut PgConnection,
+    owner: IdentityId,
+    session: SessionId,
+    verified_hash: &str,
+) -> Result<bool, sqlx::Error> {
+    sqlx::query("SELECT 1 FROM users WHERE id = $1 FOR SHARE")
+        .bind(owner)
+        .fetch_optional(&mut *connection)
+        .await?;
+    sqlx::query_scalar(
+        "SELECT EXISTS (
+                SELECT 1 FROM password_credentials
+                WHERE user_id = $1 AND password_hash = $2
+            ) AND EXISTS (
+                SELECT 1 FROM sessions
+                WHERE id = $3 AND user_id = $1 AND expires_at > now()
+            )",
+    )
+    .bind(owner)
+    .bind(verified_hash)
+    .bind(session)
+    .fetch_one(connection)
+    .await
+}
+
+pub(super) async fn find_bot_owner(
+    executor: impl PgExecutor<'_>,
+    bot: Uuid,
+) -> Result<Option<IdentityId>, sqlx::Error> {
+    sqlx::query_scalar("SELECT owner_id FROM bots WHERE id = $1")
+        .bind(bot)
+        .fetch_optional(executor)
+        .await
+}
+
+pub(super) async fn update_bot_details(
+    connection: &mut PgConnection,
+    bot: IdentityId,
+    description: Option<&str>,
+    source_url: Option<Option<&str>>,
+) -> Result<(), sqlx::Error> {
+    sqlx::query(
+        "UPDATE bots
+         SET description = COALESCE($2, description),
+             source_url = CASE WHEN $3 THEN $4 ELSE source_url END,
+             version = version + 1
+         WHERE id = $1",
+    )
+    .bind(bot)
+    .bind(description)
+    .bind(source_url.is_some())
+    .bind(source_url.flatten())
+    .execute(connection)
+    .await?;
+    Ok(())
+}
+
+pub(super) async fn set_paused(
+    connection: &mut PgConnection,
+    bot: IdentityId,
+    paused: bool,
+) -> Result<(), sqlx::Error> {
+    sqlx::query(
+        "UPDATE bots
+         SET paused_at = CASE WHEN $2 THEN COALESCE(paused_at, now()) END,
+             version = version + 1
+         WHERE id = $1",
+    )
+    .bind(bot)
+    .bind(paused)
+    .execute(connection)
+    .await?;
+    Ok(())
+}
+
+pub(super) async fn retire_bot(
+    connection: &mut PgConnection,
+    bot: IdentityId,
+    actor: Option<IdentityId>,
+) -> Result<(), sqlx::Error> {
+    sqlx::query(
+        "UPDATE bots SET retired_at = now(), retired_by = $2, version = version + 1
+         WHERE id = $1",
+    )
+    .bind(bot)
+    .bind(actor)
+    .execute(connection)
+    .await?;
+    Ok(())
+}
+
+pub(super) async fn end_all_grants(
+    connection: &mut PgConnection,
+    bot: IdentityId,
+    actor: Option<IdentityId>,
+) -> Result<Vec<String>, sqlx::Error> {
+    sqlx::query_scalar(
+        "UPDATE bot_capability_grants SET ended_at = now(), ended_by = $2
+         WHERE bot_id = $1 AND ended_at IS NULL
+         RETURNING capability",
+    )
+    .bind(bot)
+    .bind(actor)
+    .fetch_all(connection)
+    .await
+}
+
+pub(super) async fn withdraw_open_requests(
+    connection: &mut PgConnection,
+    bot: IdentityId,
+    actor: Option<IdentityId>,
+) -> Result<(), sqlx::Error> {
+    sqlx::query(
+        "UPDATE bot_capability_requests
+         SET decided_at = now(), decided_by = $2, decision = 'withdrawn'
+         WHERE bot_id = $1 AND decided_at IS NULL",
+    )
+    .bind(bot)
+    .bind(actor)
+    .execute(connection)
+    .await?;
+    Ok(())
+}
+
+pub(super) async fn count_active_tokens(
+    connection: &mut PgConnection,
+    bot: IdentityId,
+) -> Result<i64, sqlx::Error> {
+    sqlx::query_scalar(concat!(
+        "SELECT count(*) FROM bot_tokens WHERE bot_id = $1 AND ",
+        token_is_active!()
+    ))
+    .bind(bot)
+    .fetch_one(connection)
+    .await
+}
+
+pub(super) async fn count_recent_token_creations(
+    connection: &mut PgConnection,
+    owner: IdentityId,
+) -> Result<i64, sqlx::Error> {
+    sqlx::query_scalar(
+        "SELECT count(*) FROM bot_tokens
+         JOIN bots ON bots.id = bot_tokens.bot_id
+         WHERE bots.owner_id = $1 AND bot_tokens.created_at > now() - interval '1 day'",
+    )
+    .bind(owner)
+    .fetch_one(connection)
+    .await
+}
+
+pub(super) struct NewTokenRow<'a> {
+    pub(super) id: Uuid,
+    pub(super) bot: IdentityId,
+    pub(super) name: &'a str,
+    pub(super) token_hash: &'a [u8],
+    pub(super) last_four: &'a str,
+    pub(super) scopes: Vec<&'static str>,
+    pub(super) created_by: IdentityId,
+    pub(super) expires_in_days: Option<i32>,
+}
+
+pub(super) async fn insert_token(
+    connection: &mut PgConnection,
+    token: &NewTokenRow<'_>,
+) -> Result<BotTokenRow, sqlx::Error> {
+    sqlx::query_as(concat!(
+        "INSERT INTO bot_tokens
+             (id, bot_id, name, token_hash, last_four, scopes, created_by, expires_at)
+         VALUES ($1, $2, $3, $4, $5, $6, $7, now() + make_interval(days => $8))
+         RETURNING ",
+        token_columns!()
+    ))
+    .bind(token.id)
+    .bind(token.bot)
+    .bind(token.name)
+    .bind(token.token_hash)
+    .bind(token.last_four)
+    .bind(&token.scopes)
+    .bind(token.created_by)
+    .bind(token.expires_in_days)
+    .fetch_one(connection)
+    .await
+}
+
+pub(super) async fn list_tokens(
+    executor: impl PgExecutor<'_>,
+    bot: Uuid,
+) -> Result<Vec<BotTokenRow>, sqlx::Error> {
+    sqlx::query_as(concat!(
+        "SELECT ",
+        token_columns!(),
+        " FROM bot_tokens
+         WHERE bot_id = $1
+           AND COALESCE(revoked_at, LEAST(expires_at, 'infinity'))
+               > now() - make_interval(days => $2)
+         ORDER BY id DESC
+         LIMIT $3"
+    ))
+    .bind(bot)
+    .bind(LISTED_TOKEN_RETENTION_DAYS)
+    .bind(MAX_LISTED_TOKENS)
+    .fetch_all(executor)
+    .await
+}
+
+pub(super) async fn revoke_token(
+    connection: &mut PgConnection,
+    bot: IdentityId,
+    token: Uuid,
+    actor: Option<IdentityId>,
+    reason: TokenRevocationReason,
+) -> Result<Option<bool>, sqlx::Error> {
+    sqlx::query_scalar(
+        "WITH target AS (
+             SELECT id, revoked_at IS NULL AS was_active
+             FROM bot_tokens WHERE id = $2 AND bot_id = $1
+             FOR UPDATE
+         ), revoked AS (
+             UPDATE bot_tokens SET revoked_at = now(), revoked_by = $3, revocation_reason = $4
+             FROM target
+             WHERE bot_tokens.id = target.id AND target.was_active
+         )
+         SELECT was_active FROM target",
+    )
+    .bind(bot)
+    .bind(token)
+    .bind(actor)
+    .bind(reason.as_str())
+    .fetch_optional(connection)
+    .await
+}
+
+pub(super) async fn revoke_all_tokens(
+    connection: &mut PgConnection,
+    bot: IdentityId,
+    actor: Option<IdentityId>,
+    reason: TokenRevocationReason,
+) -> Result<u64, sqlx::Error> {
+    let result = sqlx::query(
+        "UPDATE bot_tokens SET revoked_at = now(), revoked_by = $2, revocation_reason = $3
+         WHERE bot_id = $1 AND revoked_at IS NULL",
+    )
+    .bind(bot)
+    .bind(actor)
+    .bind(reason.as_str())
+    .execute(connection)
+    .await?;
+    Ok(result.rows_affected())
+}
+
+pub(super) async fn has_current_grant(
+    connection: &mut PgConnection,
+    bot: IdentityId,
+    capability: BotCapability,
+) -> Result<bool, sqlx::Error> {
+    sqlx::query_scalar(
+        "SELECT EXISTS (
+             SELECT 1 FROM bot_capability_grants
+             WHERE bot_id = $1 AND capability = $2 AND ended_at IS NULL)",
+    )
+    .bind(bot)
+    .bind(capability.key())
+    .fetch_one(connection)
+    .await
+}
+
+pub(super) async fn insert_capability_request(
+    connection: &mut PgConnection,
+    bot: IdentityId,
+    capability: BotCapability,
+    reason: &str,
+    requested_by: IdentityId,
+) -> Result<Option<BotCapabilityRequestRow>, sqlx::Error> {
+    sqlx::query_as(concat!(
+        "INSERT INTO bot_capability_requests (id, bot_id, capability, reason, requested_by)
+         VALUES ($1, $2, $3, $4, $5)
+         ON CONFLICT (bot_id, capability) WHERE decided_at IS NULL DO NOTHING
+         RETURNING id, capability, reason, ",
+        utc_timestamp!("requested_at"),
+        " AS requested_at"
+    ))
+    .bind(Uuid::now_v7())
+    .bind(bot)
+    .bind(capability.key())
+    .bind(reason)
+    .bind(requested_by)
+    .fetch_optional(connection)
+    .await
+}
+
+pub(super) async fn find_public_bot(
+    executor: impl PgExecutor<'_>,
+    bot: IdentityId,
+) -> Result<Option<PublicBotRow>, sqlx::Error> {
+    sqlx::query_as(concat!(
+        "SELECT bots.description, bots.source_url, owners.username AS owner_username, ",
+        utc_timestamp!("identities.created_at"),
+        " AS created_at,
+         bots.paused_at IS NOT NULL AS paused, bots.disabled_at IS NOT NULL AS disabled,
+         bots.retired_at IS NOT NULL AS retired,
+         ARRAY(SELECT capability FROM bot_capability_grants
+               WHERE bot_capability_grants.bot_id = bots.id
+                 AND bot_capability_grants.ended_at IS NULL
+               ORDER BY capability) AS capabilities
+         FROM bots
+         JOIN identities ON identities.id = bots.id
+         JOIN identities AS owners ON owners.id = bots.owner_id
+         WHERE bots.id = $1"
+    ))
+    .bind(bot)
+    .fetch_optional(executor)
+    .await
+}
+
+#[derive(sqlx::FromRow)]
+pub(super) struct PublicBotRow {
+    pub(super) description: String,
+    pub(super) source_url: Option<String>,
+    pub(super) owner_username: String,
+    pub(super) created_at: String,
+    pub(super) paused: bool,
+    pub(super) disabled: bool,
+    pub(super) retired: bool,
+    pub(super) capabilities: Vec<String>,
+}
+
+pub(super) async fn lock_owner_bot_rows(
+    connection: &mut PgConnection,
+    owner: IdentityId,
+) -> Result<Vec<IdentityId>, sqlx::Error> {
+    sqlx::query_scalar("SELECT id FROM bots WHERE owner_id = $1 ORDER BY id FOR UPDATE")
+        .bind(owner)
+        .fetch_all(connection)
+        .await
+}

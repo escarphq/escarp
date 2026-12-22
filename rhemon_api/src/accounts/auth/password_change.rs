@@ -7,11 +7,21 @@ use super::{
     password_reset::invalidate_password_resets,
     repository::{find_password_hash, lock_user, replace_password_hash},
 };
-use crate::accounts::sessions::{AuthenticatedSession, revoke_other_sessions};
+use crate::accounts::{
+    IdentityId,
+    bots::{OwnerCredentialChange, revoke_owner_bot_tokens},
+    sessions::{AuthenticatedSession, revoke_other_sessions},
+};
 
 pub(crate) struct PasswordChange {
     pub(crate) current_password: String,
     pub(crate) new_password: String,
+    pub(crate) revoke_bot_tokens: bool,
+}
+
+pub(crate) struct PasswordChangeOutcome {
+    pub(crate) revoked_sessions: u64,
+    pub(crate) revoked_bot_tokens: u64,
 }
 
 #[derive(Debug, thiserror::Error)]
@@ -35,7 +45,7 @@ pub(crate) async fn change_password(
     password_hasher: &PasswordHasher,
     session: &AuthenticatedSession,
     change: PasswordChange,
-) -> Result<u64, ChangePasswordError> {
+) -> Result<PasswordChangeOutcome, ChangePasswordError> {
     if change.new_password == change.current_password {
         return Err(ChangePasswordError::Unchanged);
     }
@@ -59,7 +69,48 @@ pub(crate) async fn change_password(
         return Err(ChangePasswordError::ConcurrentChange);
     }
     invalidate_password_resets(&mut transaction, session.user_id).await?;
-    let revoked = revoke_other_sessions(&mut *transaction, session.user_id, session.id).await?;
+    let revoked_sessions =
+        revoke_other_sessions(&mut *transaction, session.user_id, session.id).await?;
+    let revoked_bot_tokens = if change.revoke_bot_tokens {
+        revoke_owner_bot_tokens(
+            &mut transaction,
+            session.user_id,
+            Some(session.user_id),
+            OwnerCredentialChange::PasswordChange,
+        )
+        .await?
+    } else {
+        0
+    };
     transaction.commit().await?;
-    Ok(revoked)
+    Ok(PasswordChangeOutcome {
+        revoked_sessions,
+        revoked_bot_tokens,
+    })
+}
+
+#[derive(Debug, thiserror::Error)]
+pub(crate) enum ConfirmPasswordError {
+    #[error("the current password is incorrect")]
+    IncorrectPassword,
+    #[error(transparent)]
+    PasswordHashing(#[from] PasswordHashingError),
+    #[error(transparent)]
+    Database(#[from] sqlx::Error),
+}
+
+pub(crate) async fn confirm_password(
+    pool: &PgPool,
+    password_hasher: &PasswordHasher,
+    identity: IdentityId,
+    password: String,
+) -> Result<String, ConfirmPasswordError> {
+    let candidate =
+        PasswordCandidate::parse(password).ok_or(ConfirmPasswordError::IncorrectPassword)?;
+    let hash = find_password_hash(pool, identity).await?;
+    let verified = password_hasher
+        .verify_password(candidate, hash.clone())
+        .await?;
+    hash.filter(|_| verified)
+        .ok_or(ConfirmPasswordError::IncorrectPassword)
 }

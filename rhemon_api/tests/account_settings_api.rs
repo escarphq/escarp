@@ -603,7 +603,10 @@ async fn changes_the_password_and_revokes_other_sessions(pool: PgPool) {
 
     assert_eq!(response.status, StatusCode::OK);
     assert_eq!(response.headers[CACHE_CONTROL], "no-store");
-    assert_eq!(response.body, json!({ "revoked_sessions": 2 }));
+    assert_eq!(
+        response.body,
+        json!({ "revoked_sessions": 2, "revoked_bot_tokens": 0 })
+    );
     assert_eq!(
         app.get("/api/v1/account", &current).await.status,
         StatusCode::OK

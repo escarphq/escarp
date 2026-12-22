@@ -83,6 +83,23 @@ pub(crate) async fn find_identity(
         .await
 }
 
+pub(crate) async fn find_verified_user(
+    executor: impl PgExecutor<'_>,
+    id: Uuid,
+) -> Result<Option<IdentityId>, sqlx::Error> {
+    sqlx::query_scalar(
+        "SELECT identities.id
+         FROM identities
+         JOIN users ON users.id = identities.id
+         WHERE identities.id = $1
+           AND identities.kind = 'user'
+           AND users.verification_deadline IS NULL",
+    )
+    .bind(id)
+    .fetch_optional(executor)
+    .await
+}
+
 pub(crate) async fn find_verified_user_by_username(
     executor: impl PgExecutor<'_>,
     username: &Username,

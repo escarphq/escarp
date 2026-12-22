@@ -1,0 +1,354 @@
+// SPDX-License-Identifier: AGPL-3.0-only
+
+use axum::{
+    Json, Router,
+    extract::{Path, State, rejection::JsonRejection},
+    http::StatusCode,
+    response::{IntoResponse, Response},
+    routing::{get, post, put},
+};
+use serde::{Deserialize, Deserializer, Serialize};
+use uuid::Uuid;
+
+use super::{
+    models::{Bot, BotCapabilityRequest, BotToken},
+    service::{self, BotError},
+    validation::{
+        BotChanges, BotDetails, BotInputError, NewBot, NewToken, parse_capability,
+        parse_request_reason,
+    },
+};
+use crate::{
+    accounts::{
+        ContributorSession, CsrfProtectedSession, CurrentSession, UsernameError, private_json,
+    },
+    error::ApiError,
+    moderation::read_moderation_body,
+    state::AppState,
+};
+
+const INVALID_BOT: &str = "invalid_bot";
+
+pub(crate) fn routes() -> Router<AppState> {
+    Router::new()
+        .route("/api/v1/bots", post(create_bot))
+        .route("/api/v1/account/bots", get(show_own_bots))
+        .route("/api/v1/bots/{bot_id}", get(show_bot).patch(update_bot))
+        .route(
+            "/api/v1/bots/{bot_id}/pause",
+            put(pause_bot).delete(resume_bot),
+        )
+        .route("/api/v1/bots/{bot_id}/retire", post(retire_bot))
+        .route(
+            "/api/v1/bots/{bot_id}/tokens",
+            get(show_tokens)
+                .post(create_token)
+                .delete(revoke_all_tokens),
+        )
+        .route(
+            "/api/v1/bots/{bot_id}/tokens/{token_id}",
+            axum::routing::delete(revoke_token),
+        )
+        .route(
+            "/api/v1/bots/{bot_id}/capability-requests",
+            post(request_capability),
+        )
+}
+
+impl From<BotError> for ApiError {
+    fn from(error: BotError) -> Self {
+        match error {
+            BotError::NotFound => Self::NotFound,
+            BotError::UsernameTaken => Self::conflict("username_taken", error),
+            BotError::BotLimitReached(_) => Self::conflict("bot_limit_reached", error),
+            BotError::TokenLimitReached(_) => Self::conflict("token_limit_reached", error),
+            BotError::BotCreationLimitReached | BotError::TokenCreationLimitReached => {
+                Self::LimitReached {
+                    code: "creation_limit_reached",
+                    message: error.to_string(),
+                    retry_after: super::CREATION_LIMIT_RETRY_AFTER,
+                }
+            }
+            BotError::Disabled => Self::conflict("bot_disabled", error),
+            BotError::Retired => Self::conflict("bot_retired", error),
+            BotError::VersionConflict => Self::conflict("bot_conflict", error),
+            BotError::CredentialsChanged => Self::conflict("password_changed", error),
+            BotError::CapabilityAlreadyGranted => Self::conflict("capability_granted", error),
+            BotError::RequestPending => Self::conflict("request_pending", error),
+            BotError::Contribution(error) => error.into(),
+            BotError::Authority(error) => error.into(),
+            BotError::TokenGeneration(error) => Self::internal(error),
+            BotError::Database(error) => Self::internal(error),
+        }
+    }
+}
+
+impl From<BotInputError> for ApiError {
+    fn from(error: BotInputError) -> Self {
+        let code = match error {
+            BotInputError::Username(UsernameError::Reserved) => "username_reserved",
+            BotInputError::Username(_) => "invalid_username",
+            BotInputError::RulesNotAccepted => "rules_not_accepted",
+            BotInputError::Scope => "invalid_scope",
+            BotInputError::Expiry => "invalid_expiry",
+            BotInputError::Capability => "invalid_capability",
+            BotInputError::Description
+            | BotInputError::SourceUrl
+            | BotInputError::TokenName
+            | BotInputError::Reason => INVALID_BOT,
+        };
+        Self::invalid_request(code, error)
+    }
+}
+
+#[derive(Serialize)]
+struct BotResponse {
+    bot: Bot,
+}
+
+#[derive(Serialize)]
+struct BotsResponse {
+    bots: Vec<Bot>,
+}
+
+#[derive(Deserialize)]
+#[serde(deny_unknown_fields)]
+struct RulesAcceptance {
+    version: String,
+}
+
+#[derive(Deserialize)]
+#[serde(deny_unknown_fields)]
+struct CreateBotRequest {
+    username: String,
+    description: String,
+    source_url: Option<String>,
+    rules: RulesAcceptance,
+}
+
+async fn create_bot(
+    State(state): State<AppState>,
+    ContributorSession(session): ContributorSession,
+    body: Result<Json<CreateBotRequest>, JsonRejection>,
+) -> Result<Response, ApiError> {
+    let request = read_moderation_body(body, "username, description, source_url and rules")?;
+    let details = BotDetails::parse(&request.description, request.source_url.as_deref())?;
+    let bot = NewBot::parse(&request.username, details, &request.rules.version)?;
+
+    let bot = service::create_bot(&state.db, &state.bots.limits, session.user_id, bot).await?;
+    tracing::info!(bot_id = %bot.id.as_uuid(), "bot created");
+    Ok(created(BotResponse { bot }))
+}
+
+async fn show_own_bots(
+    State(state): State<AppState>,
+    CurrentSession(session): CurrentSession,
+) -> Result<Response, ApiError> {
+    let bots = service::list_own_bots(&state.db, session.user_id).await?;
+    Ok(private_json(BotsResponse { bots }))
+}
+
+async fn show_bot(
+    State(state): State<AppState>,
+    CurrentSession(session): CurrentSession,
+    Path(bot_id): Path<String>,
+) -> Result<Response, ApiError> {
+    let bot = parse_id(&bot_id)?;
+    let bot = service::find_bot_for_viewer(&state.db, session.user_id, bot).await?;
+    Ok(private_json(BotResponse { bot }))
+}
+
+#[derive(Deserialize)]
+#[serde(deny_unknown_fields)]
+struct UpdateBotRequest {
+    version: i64,
+    description: Option<String>,
+    #[serde(default, deserialize_with = "deserialize_present")]
+    source_url: Option<Option<String>>,
+}
+
+fn deserialize_present<'de, D: Deserializer<'de>, T: Deserialize<'de>>(
+    deserializer: D,
+) -> Result<Option<Option<T>>, D::Error> {
+    Option::deserialize(deserializer).map(Some)
+}
+
+async fn update_bot(
+    State(state): State<AppState>,
+    ContributorSession(session): ContributorSession,
+    Path(bot_id): Path<String>,
+    body: Result<Json<UpdateBotRequest>, JsonRejection>,
+) -> Result<Response, ApiError> {
+    let bot = parse_id(&bot_id)?;
+    let request = read_moderation_body(body, "version, description and source_url")?;
+    let changes = BotChanges::parse(
+        request.description.as_deref(),
+        request.source_url.as_ref().map(Option::as_deref),
+    )?;
+
+    let bot =
+        service::update_bot(&state.db, session.user_id, bot, changes, request.version).await?;
+    Ok(private_json(BotResponse { bot }))
+}
+
+async fn pause_bot(
+    State(state): State<AppState>,
+    CsrfProtectedSession(session): CsrfProtectedSession,
+    Path(bot_id): Path<String>,
+) -> Result<Response, ApiError> {
+    let bot = parse_id(&bot_id)?;
+    let bot = service::set_bot_paused(&state.db, session.user_id, bot, true).await?;
+    Ok(private_json(BotResponse { bot }))
+}
+
+async fn resume_bot(
+    State(state): State<AppState>,
+    CsrfProtectedSession(session): CsrfProtectedSession,
+    Path(bot_id): Path<String>,
+) -> Result<Response, ApiError> {
+    let bot = parse_id(&bot_id)?;
+    let bot = service::set_bot_paused(&state.db, session.user_id, bot, false).await?;
+    Ok(private_json(BotResponse { bot }))
+}
+
+async fn retire_bot(
+    State(state): State<AppState>,
+    CsrfProtectedSession(session): CsrfProtectedSession,
+    Path(bot_id): Path<String>,
+) -> Result<Response, ApiError> {
+    let bot = parse_id(&bot_id)?;
+    let bot = service::retire_bot(&state.db, session.user_id, bot).await?;
+    tracing::info!(bot_id = %bot.id.as_uuid(), "bot retired");
+    Ok(private_json(BotResponse { bot }))
+}
+
+#[derive(Deserialize)]
+#[serde(deny_unknown_fields)]
+struct CreateTokenRequest {
+    name: String,
+    scopes: Vec<String>,
+    #[serde(default, deserialize_with = "deserialize_present")]
+    expires_in_days: Option<Option<i64>>,
+    current_password: String,
+}
+
+#[derive(Serialize)]
+struct CreatedTokenResponse {
+    token: BotToken,
+    secret: String,
+}
+
+#[derive(Serialize)]
+struct TokensResponse {
+    tokens: Vec<BotToken>,
+}
+
+async fn create_token(
+    State(state): State<AppState>,
+    ContributorSession(session): ContributorSession,
+    Path(bot_id): Path<String>,
+    body: Result<Json<CreateTokenRequest>, JsonRejection>,
+) -> Result<Response, ApiError> {
+    let bot = parse_id(&bot_id)?;
+    let request = read_moderation_body(body, "name, scopes, expires_in_days and current_password")?;
+    let token = NewToken::parse(&request.name, &request.scopes, request.expires_in_days)?;
+    let verified_hash = state
+        .auth
+        .confirm_password(&state.db, session.user_id, request.current_password)
+        .await?;
+
+    let created_token = service::create_token(
+        &state.db,
+        &state.bots.limits,
+        &session,
+        &verified_hash,
+        bot,
+        token,
+    )
+    .await?;
+    tracing::info!(
+        bot_id = %bot,
+        token_id = %created_token.token.id,
+        "bot token created"
+    );
+    Ok(created(CreatedTokenResponse {
+        token: created_token.token,
+        secret: created_token.secret,
+    }))
+}
+
+async fn show_tokens(
+    State(state): State<AppState>,
+    CurrentSession(session): CurrentSession,
+    Path(bot_id): Path<String>,
+) -> Result<Response, ApiError> {
+    let bot = parse_id(&bot_id)?;
+    let tokens = service::list_tokens(&state.db, session.user_id, bot).await?;
+    Ok(private_json(TokensResponse { tokens }))
+}
+
+async fn revoke_token(
+    State(state): State<AppState>,
+    CsrfProtectedSession(session): CsrfProtectedSession,
+    Path((bot_id, token_id)): Path<(String, String)>,
+) -> Result<Response, ApiError> {
+    let bot = parse_id(&bot_id)?;
+    let token = parse_id(&token_id)?;
+    service::revoke_token(&state.db, session.user_id, bot, token).await?;
+    tracing::info!(bot_id = %bot, token_id = %token, "bot token revoked");
+    Ok(StatusCode::NO_CONTENT.into_response())
+}
+
+#[derive(Serialize)]
+struct RevokedTokensResponse {
+    revoked: u64,
+}
+
+async fn revoke_all_tokens(
+    State(state): State<AppState>,
+    CsrfProtectedSession(session): CsrfProtectedSession,
+    Path(bot_id): Path<String>,
+) -> Result<Response, ApiError> {
+    let bot = parse_id(&bot_id)?;
+    let revoked = service::revoke_all_bot_tokens(&state.db, session.user_id, bot).await?;
+    tracing::info!(bot_id = %bot, revoked, "bot tokens revoked");
+    Ok(private_json(RevokedTokensResponse { revoked }))
+}
+
+#[derive(Deserialize)]
+#[serde(deny_unknown_fields)]
+struct CapabilityRequestBody {
+    capability: String,
+    reason: String,
+}
+
+#[derive(Serialize)]
+struct CapabilityRequestResponse {
+    request: BotCapabilityRequest,
+}
+
+async fn request_capability(
+    State(state): State<AppState>,
+    ContributorSession(session): ContributorSession,
+    Path(bot_id): Path<String>,
+    body: Result<Json<CapabilityRequestBody>, JsonRejection>,
+) -> Result<Response, ApiError> {
+    let bot = parse_id(&bot_id)?;
+    let request = read_moderation_body(body, "capability and reason")?;
+    let capability = parse_capability(&request.capability)?;
+    let reason = parse_request_reason(&request.reason)?;
+
+    let request =
+        service::request_capability(&state.db, session.user_id, bot, capability, &reason).await?;
+    Ok(created(CapabilityRequestResponse { request }))
+}
+
+fn created<T: Serialize>(body: T) -> Response {
+    let mut response = private_json(body);
+    *response.status_mut() = StatusCode::CREATED;
+    response
+}
+
+fn parse_id(input: &str) -> Result<Uuid, ApiError> {
+    Uuid::try_parse(input).map_err(|_| ApiError::NotFound)
+}
