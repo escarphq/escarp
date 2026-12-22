@@ -136,6 +136,18 @@ behavior; if code seems to need a comment, simplify it instead. Migrations that
 have been applied keep their existing comments, because editing them would
 change their checksums.
 
+## User-facing text
+
+Interface texts, help pages, policies, emails and notifications speak about
+Rhemon as one encyclopedia. Name Rhemon, the moderation team or the community
+where it fits, and say what readers can do, for example "not available yet".
+Avoid unnecessary references to operators, instances, installations or server
+configuration; they belong in self-hosting and developer documentation, command
+line output, logs and the technical parts of Console. Error messages that need a
+technical term, legal statements and real roles such as administrator keep
+their terms. Do not suggest teams, response times or services that do not
+exist.
+
 ## Checks
 
 CI runs these checks, among others, so run them locally before you push to
