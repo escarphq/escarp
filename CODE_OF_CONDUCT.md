@@ -6,9 +6,8 @@ discussions, pull requests and their comments in the repositories of the
 that people with different backgrounds and levels of experience can work on
 Rhemon together.
 
-Conduct inside a Rhemon installation, including rhemon.org once it exists, is
-not covered here. Each installation has its own community guidelines, and its
-operator is responsible for them.
+Conduct on Rhemon itself, in articles, discussions and profiles, is not covered
+here. The community guidelines in the Rhemon Help Center apply there.
 
 ## What we expect
 

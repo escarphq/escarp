@@ -20,7 +20,7 @@ design and sharing of knowledge.
 
 ## Status
 
-Rhemon is in pre-alpha. There is no public instance and there are no releases.
+Rhemon is in pre-alpha. It is not open to the public yet and has no releases.
 The platform is not ready for production use, and breaking changes are
 expected.
 
@@ -45,7 +45,7 @@ deletion.
   articles are stored. It separates content from design.
 - **Rhemon Studio**: the visual article editor, part of the web application
   together with a simple editor for text, images and sources. Both are in
-  development and disabled unless an operator turns them on.
+  development and disabled by default.
 - **Rhemon Console**: the workspace for moderation and administration, part of
   the web application and still being extended.
 
