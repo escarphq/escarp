@@ -30,6 +30,12 @@ export function isValidName(text: string, maxCharacters: number): boolean {
 	);
 }
 
+export function cleanName(input: string, maxCharacters: number): string | undefined {
+	const allowed = [...input].filter((character) => !NAME_FORBIDDEN_CHARACTER.test(character));
+	const name = [...allowed.join('').trim()].slice(0, maxCharacters).join('').trim();
+	return isValidName(name, maxCharacters) ? name : undefined;
+}
+
 export function isLongerThan(text: string, maxCharacters: number): boolean {
 	return text.length > maxCharacters && [...text].length > maxCharacters;
 }

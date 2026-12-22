@@ -1,5 +1,6 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 
+import { m } from '#lib/paraglide/messages.js';
 import type { ConnectorGeometry } from '#lib/features/documents/connector-geometry.ts';
 import type { FactPart } from '#lib/features/documents/facts.ts';
 import {
@@ -24,6 +25,7 @@ import { canPerform, type CanvasAction } from '../elements/registry.ts';
 import { containsPoint, type Box, type Point, type Rect } from './geometry.ts';
 import { collectFrames, collectHeights, findGrowth, makeRoomBelow, type Growth } from './growth.ts';
 import { listStackingOrder } from './layers.ts';
+import { mapLayerLocks, type LayerLock } from './locks.ts';
 import {
 	findCommonContainer,
 	listScopeMembers,
@@ -54,6 +56,13 @@ const PREVIEW_WIDTHS: Readonly<Record<Breakpoint, number>> = {
 
 const PREFERRED_BREAKPOINTS: readonly Breakpoint[] = ['wide', 'medium', 'compact'];
 
+const LOCK_PROTECTED_ACTIONS: ReadonlySet<CanvasAction> = new Set([
+	'move',
+	'resize',
+	'rotate',
+	'delete'
+]);
+
 const IDENTITY_SCOPE: ScopeTransform = { origin: { x: 0, y: 0 }, unit: 1 };
 
 function describeLayoutMode(
@@ -80,6 +89,9 @@ export class CanvasEditor {
 
 	readonly document = $derived.by(() => this.store.document);
 	readonly tree = $derived(buildDocumentTree(this.document));
+	readonly locks: ReadonlyMap<NodeId, LayerLock> = $derived(
+		mapLayerLocks(this.document, this.tree)
+	);
 	readonly containers: ReadonlyMap<NodeId, NodeId> = $derived(
 		mapLayoutContainers(this.document, this.tree)
 	);
@@ -151,7 +163,20 @@ export class CanvasEditor {
 	can(id: NodeId, action: CanvasAction): boolean {
 		const node = this.document.nodes[id];
 		if (!node || !canPerform(node, 'canvas', action)) return false;
+		if (LOCK_PROTECTED_ACTIONS.has(action) && this.locks.has(id)) return false;
 		return action === 'select' || action === 'editText' || this.editable;
+	}
+
+	isLocked(id: NodeId): boolean {
+		return this.locks.has(id);
+	}
+
+	get selectionLocked(): boolean {
+		return this.selectedIds.some((id) => this.locks.has(id));
+	}
+
+	describeSelectionLock(): string | undefined {
+		return this.selectionLocked ? m.studio_blocker_locked() : undefined;
 	}
 
 	layoutOf(id: NodeId): ResolvedLayout | undefined {
@@ -275,6 +300,6 @@ export class CanvasEditor {
 		const order = this.layout
 			? this.stackingOrder
 			: listReadingOrder(this.document, this.tree).filter((id) => this.members.has(id));
-		return order.filter((id) => this.boxes.has(id)).reverse();
+		return order.filter((id) => this.boxes.has(id) && !this.locks.has(id)).reverse();
 	}
 }

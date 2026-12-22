@@ -60,6 +60,7 @@ export function listDeletableIds(editor: CanvasEditor): NodeId[] {
 
 export function collectMovableFrames(editor: CanvasEditor): Map<NodeId, Frame> {
 	const frames = new Map<NodeId, Frame>();
+	if (editor.selectionLocked) return frames;
 	for (const id of editor.selectedIds) {
 		const frame = editor.frameOf(id);
 		if (frame && editor.can(id, 'move')) frames.set(id, frame);
@@ -67,7 +68,12 @@ export function collectMovableFrames(editor: CanvasEditor): Map<NodeId, Frame> {
 	return frames;
 }
 
+export function describeDeleteBlocker(editor: CanvasEditor): string | undefined {
+	return editor.describeSelectionLock();
+}
+
 export function deleteSelection(editor: CanvasEditor) {
+	if (editor.selectionLocked) return;
 	const ids = listDeletableIds(editor);
 	if (ids.length === 0) return;
 	editor.store.commit({
@@ -125,11 +131,19 @@ export function nudgeSelection(editor: CanvasEditor, dx: number, dy: number) {
 }
 
 export function canShiftLayers(editor: CanvasEditor): boolean {
-	return editor.editable && editor.selectedIds.some((id) => editor.stackingOrder.includes(id));
+	return (
+		editor.editable &&
+		!editor.selectionLocked &&
+		editor.selectedIds.some((id) => editor.stackingOrder.includes(id))
+	);
+}
+
+export function describeShiftLayersBlocker(editor: CanvasEditor): string | undefined {
+	return editor.describeSelectionLock();
 }
 
 export function shiftSelectedLayers(editor: CanvasEditor, shift: LayerShift) {
-	if (!editor.layout || !editor.editable) return;
+	if (!canShiftLayers(editor) || !editor.layout) return;
 	const order = shiftLayers(editor.stackingOrder, new Set(editor.selectedIds), shift);
 	editor.store.commit({
 		label: LAYER_SHIFT_LABELS[shift],
@@ -189,6 +203,7 @@ export function updateFrame(editor: CanvasEditor, id: NodeId, frame: Frame, labe
 
 export function describeGroupSelectionBlocker(editor: CanvasEditor): string | undefined {
 	if (editor.readerPreview) return m.studio_blocker_reader_preview_group();
+	if (editor.selectionLocked) return m.studio_blocker_locked();
 	return describeGroupBlocker(editor.document, editor.selectedIds);
 }
 
@@ -214,6 +229,7 @@ export function addAutoLayoutToSelection(editor: CanvasEditor) {
 
 export function describeUngroupSelectionBlocker(editor: CanvasEditor): string | undefined {
 	if (editor.readerPreview) return m.studio_blocker_reader_preview_ungroup();
+	if (editor.selectionLocked) return m.studio_blocker_locked();
 	return describeUngroupBlocker(editor.document, editor.selectedIds);
 }
 
@@ -259,7 +275,12 @@ const LAYOUT_MODE_LABELS: Readonly<Record<GroupLayoutMode, string>> = {
 	}
 };
 
+export function describeGroupLayoutBlocker(editor: CanvasEditor, id: NodeId): string | undefined {
+	return editor.isLocked(id) ? m.studio_blocker_locked() : undefined;
+}
+
 export function changeGroupLayoutMode(editor: CanvasEditor, id: NodeId, mode: GroupLayoutMode) {
+	if (describeGroupLayoutBlocker(editor, id) !== undefined) return;
 	const box = editor.boxes.get(id);
 	const frame = editor.frameOf(id);
 	const size = frame ?? box;
@@ -275,6 +296,7 @@ export function changeAutoLayout(
 	id: NodeId,
 	settings: Partial<AutoLayoutSettings>
 ) {
+	if (describeGroupLayoutBlocker(editor, id) !== undefined) return;
 	const operations = updateAutoLayout(editor.document, id, editor.breakpoint, settings);
 	if (operations.length > 0)
 		editor.store.commit({ label: m.studio_history_change_auto_layout(), operations });

@@ -7,6 +7,8 @@ import {
 	collectMovableFrames,
 	deleteSelection,
 	addAutoLayoutToSelection,
+	describeDeleteBlocker,
+	describeShiftLayersBlocker,
 	describeDuplicateSelectionBlocker,
 	describeSectionDuplicateSelectionBlocker,
 	describeGroupSelectionBlocker,
@@ -55,6 +57,7 @@ function createNudgeCommands(editor: CanvasEditor): Command[] {
 			label: label(),
 			shortcuts: [{ key, shift }],
 			isAvailable: () => editor.editable && collectMovableFrames(editor).size > 0,
+			unavailableReason: () => editor.describeSelectionLock(),
 			run: () => nudgeSelection(editor, dx * step, dy * step)
 		}))
 	);
@@ -67,6 +70,7 @@ function createLayerCommands(editor: CanvasEditor): Command[] {
 		label: LAYER_SHIFT_LABELS[shift],
 		shortcuts: [LAYER_SHORTCUTS[shift]],
 		isAvailable: () => canShiftLayers(editor),
+		unavailableReason: () => describeShiftLayersBlocker(editor),
 		run: () => shiftSelectedLayers(editor, shift)
 	}));
 }
@@ -100,7 +104,9 @@ export function createCanvasCommands(editor: CanvasEditor): Command[] {
 			restoresFocus: true,
 			label: m.studio_command_delete(),
 			shortcuts: [{ key: 'delete' }, { key: 'backspace' }],
-			isAvailable: () => editor.editable && listDeletableIds(editor).length > 0,
+			isAvailable: () =>
+				editor.editable && !editor.selectionLocked && listDeletableIds(editor).length > 0,
+			unavailableReason: () => describeDeleteBlocker(editor),
 			run: () => deleteSelection(editor)
 		},
 		{

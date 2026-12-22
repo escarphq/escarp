@@ -58,7 +58,12 @@ import type { TextEditor, TextEditResult } from '../text/text-editor.svelte.ts';
 import { PublishedAddress } from './published-address.svelte.ts';
 import { PublishedTextKind } from './published-text-kind.svelte.ts';
 import { createStudioCommands } from './studio-commands.ts';
-import { readSingleKeyShortcuts, storeSingleKeyShortcuts } from './studio-preferences.ts';
+import { getLayerTreeState } from '../panels/layers/layer-tree-state.svelte.ts';
+import {
+	readLayerView,
+	readSingleKeyShortcuts,
+	storeSingleKeyShortcuts
+} from './studio-preferences.ts';
 import {
 	readStoredTheme,
 	storeTheme,
@@ -398,6 +403,7 @@ export class StudioSession {
 
 	restorePreferences() {
 		this.singleKeyShortcuts = readSingleKeyShortcuts();
+		getLayerTreeState(this).view = readLayerView();
 	}
 
 	setSingleKeyShortcuts(enabled: boolean) {

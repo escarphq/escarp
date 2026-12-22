@@ -11,7 +11,11 @@
 	import TextAlignStart from '@lucide/svelte/icons/text-align-start';
 	import { AUTO_LAYOUT_SPACING_MAX } from '#lib/features/documents/layout.ts';
 	import type { AutoAlign, GroupNode, NodeId } from '#lib/features/documents/types.ts';
-	import { changeAutoLayout, changeGroupLayoutMode } from '../canvas/actions.ts';
+	import {
+		changeAutoLayout,
+		changeGroupLayoutMode,
+		describeGroupLayoutBlocker
+	} from '../canvas/actions.ts';
 	import {
 		describeLayoutModeBlocker,
 		readGroupLayout,
@@ -51,7 +55,10 @@
 	const group = $derived(editor.document.nodes[id] as GroupNode | undefined);
 	const state = $derived(readGroupLayout(group, editor.breakpoint));
 	const reason = $derived(
-		editor.readerPreview ? PREVIEW_REASON : state.mode === 'unknown' ? UNKNOWN_REASON : undefined
+		editor.readerPreview
+			? PREVIEW_REASON
+			: (describeGroupLayoutBlocker(editor, id) ??
+					(state.mode === 'unknown' ? UNKNOWN_REASON : undefined))
 	);
 	const modeOptions = $derived(
 		MODES.map((option) => {

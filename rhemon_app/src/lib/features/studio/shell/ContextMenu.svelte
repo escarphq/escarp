@@ -4,7 +4,13 @@
 	import { getStudioSession, type ContextMenuRequest } from '../session/studio-session.svelte.ts';
 	import MenuList from '../ui/MenuList.svelte';
 	import { separator, type MenuEntry } from '../ui/menu.ts';
-	import { commandEntry, listClipboardEntries, listGroupEntries } from './menus.ts';
+	import {
+		commandEntry,
+		listClipboardEntries,
+		listGroupEntries,
+		listLayerEntries,
+		listLayerMoveEntries
+	} from './menus.ts';
 
 	interface Props {
 		request: ContextMenuRequest;
@@ -43,7 +49,9 @@
 			entry('layer-forward'),
 			entry('layer-backward'),
 			entry('layer-back'),
+			...listLayerMoveEntries(session),
 			separator('element-2'),
+			...listLayerEntries(session),
 			...listGroupEntries(session),
 			entry('connect'),
 			separator('element-3'),

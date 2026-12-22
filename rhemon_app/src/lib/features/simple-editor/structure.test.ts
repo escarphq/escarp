@@ -154,7 +154,7 @@ describe('blocks', () => {
 		expect(planBlockMove(outline(document), 'title', 'down')).toBeUndefined();
 	});
 
-	it('passes neighbouring locked elements in one step', () => {
+	it('passes neighbouring uneditable elements in one step', () => {
 		const document = article(['title', 'shape', 'chart', 'lead'], {
 			title: heading('Title'),
 			shape: { type: 'shape', shape: 'rectangle', fill: '#111111' },
@@ -232,7 +232,7 @@ describe('deletion', () => {
 });
 
 describe('rows', () => {
-	it('lists the elements in reading order and joins neighbouring locked ones', () => {
+	it('lists the elements in reading order and joins neighbouring uneditable ones', () => {
 		const document = article(['title', 'shape', 'chart', 'group', 'use'], {
 			title: heading('Title'),
 			shape: { type: 'shape', shape: 'rectangle', fill: '#111111' },
@@ -247,15 +247,48 @@ describe('rows', () => {
 		expect(
 			listEditorRows(document, buildDocumentTree(document)).map((row) => [
 				row.kind,
-				row.kind === 'locked' ? row.ids : row.id,
+				row.kind === 'uneditable' ? row.ids : row.id,
 				row.grouped
 			])
 		).toEqual([
 			['heading', 'title', false],
-			['locked', ['shape', 'chart', 'group'], false],
+			['uneditable', ['shape', 'chart', 'group'], false],
 			['text', 'inner', true],
 			['heading', 'use-heading', false],
 			['redacted', 'gone', false]
 		]);
+	});
+});
+
+describe('canvas locks', () => {
+	function lock(document: ArticleDocument, id: string): ArticleDocument {
+		return {
+			...document,
+			nodes: { ...document.nodes, [id]: { ...document.nodes[id], locked: true } }
+		};
+	}
+
+	it('keeps locked units in place and undeletable but leaves their text editable', () => {
+		const document = lock(createFlowArticle(), 'lead');
+		const locked = outline(document);
+
+		expect(planBlockMove(locked, 'lead', 'down')).toBeUndefined();
+		expect(canDelete(locked, 'lead')).toBe(false);
+		expect(planBlockMove(locked, 'origin-text', 'up')).toBeDefined();
+		expect(listEditorRows(document, buildDocumentTree(document))[1]).toMatchObject({
+			kind: 'text',
+			id: 'lead'
+		});
+	});
+
+	it('protects locked sections and sections that hold locked elements', () => {
+		const sectionLocked = outline(lock(createFlowArticle(), 'use'));
+		const childLocked = outline(lock(createFlowArticle(), 'age-text'));
+
+		expect(planSectionMove(sectionLocked, 'use', 'up')).toBeUndefined();
+		expect(planBlockMove(sectionLocked, 'use-text', 'up')).toBeUndefined();
+		expect(canDelete(childLocked, 'origin')).toBe(false);
+		expect(planHeadingRemoval(childLocked, 'age')).toBeUndefined();
+		expect(planSectionIndent(sectionLocked, 'use')).toBeUndefined();
 	});
 });

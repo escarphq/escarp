@@ -16,6 +16,7 @@
 	import type { HeadingRow } from './outline.ts';
 	import { getSimpleEditor, type SectionChange } from './simple-editor.svelte.ts';
 	import StaticInlines from './StaticInlines.svelte';
+	import { isRowLocked } from './structure.ts';
 
 	interface Props {
 		row: HeadingRow;
@@ -42,12 +43,14 @@
 	function listActions(): ActionMenuEntry[] {
 		const { sectionId } = row;
 		if (sectionId === undefined) return [];
+		const reason = isRowLocked(simple.outline, row) ? m.simple_locked_canvas() : undefined;
 		return CHANGES.map(({ change, label, icon }) => ({
 			id: change,
 			label: label(),
 			icon,
 			destructive: change === 'delete',
 			disabled: !simple.isSectionChangeAvailable(sectionId, change),
+			reason,
 			run: () => simple.changeSection(sectionId, change)
 		}));
 	}

@@ -4,7 +4,8 @@ import { MAX_SECTION_DEPTH } from '#lib/features/documents/limits.ts';
 import { deleteNode, moveNode, type Operation } from '#lib/features/documents/operations.ts';
 import { buildDocumentTree } from '#lib/features/documents/tree.ts';
 import type { ArticleDocument, DocumentNode, NodeId } from '#lib/features/documents/types.ts';
-import { canPerform, isLocked } from '#lib/features/studio/elements/registry.ts';
+import { canPerform, isUneditable } from '#lib/features/studio/elements/registry.ts';
+import type { EditorRow } from './outline.ts';
 import { holdsPreservedContent } from './unknown-content.ts';
 
 export type Direction = 'up' | 'down';
@@ -71,6 +72,19 @@ export class DocumentOutline {
 		return ids;
 	}
 
+	isLocked(id: NodeId): boolean {
+		for (let current: NodeId | undefined = id; current; current = this.parentOf(current)) {
+			if (this.node(current)?.locked === true) return true;
+		}
+		return false;
+	}
+
+	holdsLock(id: NodeId): boolean {
+		return (
+			this.isLocked(id) || this.listSubtree(id).some((member) => this.node(member)?.locked === true)
+		);
+	}
+
 	findSection(id: NodeId): NodeId | undefined {
 		for (let current: NodeId | undefined = id; current; current = this.parentOf(current)) {
 			if (this.isSection(current)) return current;
@@ -133,6 +147,14 @@ function moveTo(outline: DocumentOutline, id: NodeId, target: Place): Operation 
 	return moveNode(id, target.parentId, shifts ? target.index - 1 : target.index);
 }
 
+export function isRowLocked(outline: DocumentOutline, row: EditorRow): boolean {
+	if (row.kind === 'uneditable') return row.ids.some((id) => outline.isLocked(id));
+	if (row.kind === 'heading' && row.sectionId !== undefined) {
+		return outline.isLocked(row.sectionId) || outline.isLocked(row.id);
+	}
+	return outline.isLocked(row.id);
+}
+
 export function listProtectedNodes(outline: DocumentOutline, id: NodeId): NodeId[] {
 	return outline.listSubtree(id).filter((member) => {
 		const node = outline.document.nodes[member];
@@ -144,6 +166,7 @@ export function listProtectedNodes(outline: DocumentOutline, id: NodeId): NodeId
 export function canDelete(outline: DocumentOutline, id: NodeId): boolean {
 	const node = outline.node(id);
 	if (!node || id === outline.document.root || outline.isLeadingHeading(id)) return false;
+	if (outline.holdsLock(id)) return false;
 	return listProtectedNodes(outline, id).length === 0;
 }
 
@@ -158,12 +181,12 @@ function findNeighbour(
 	direction: Direction
 ): NodeId | undefined {
 	const step = direction === 'up' ? -1 : 1;
-	const isLockedUnit = (index: number) => {
+	const isUneditableUnit = (index: number) => {
 		const id = units.at(index);
-		return index >= 0 && id !== undefined && isLocked(outline.document.nodes[id], 'simple');
+		return index >= 0 && id !== undefined && isUneditable(outline.document.nodes[id], 'simple');
 	};
 	let index = position + step;
-	while (isLockedUnit(index) && isLockedUnit(index + step)) index += step;
+	while (isUneditableUnit(index) && isUneditableUnit(index + step)) index += step;
 	return index < 0 ? undefined : units.at(index);
 }
 
@@ -174,7 +197,7 @@ export function planBlockMove(
 ): Operation[] | undefined {
 	const units = outline.listUnits();
 	const position = units.indexOf(id);
-	if (position === -1 || outline.isLeadingHeading(id)) return undefined;
+	if (position === -1 || outline.isLeadingHeading(id) || outline.isLocked(id)) return undefined;
 	const neighbour = findNeighbour(outline, units, position, direction);
 	if (neighbour === undefined || outline.isTitle(neighbour)) return undefined;
 	const place = outline.placeOf(neighbour);
@@ -190,7 +213,7 @@ export function planBlockMove(
 
 function findSectionPlace(outline: DocumentOutline, sectionId: NodeId): Place | undefined {
 	const place = outline.placeOf(sectionId);
-	if (!place || !outline.isSection(sectionId)) return undefined;
+	if (!place || !outline.isSection(sectionId) || outline.isLocked(sectionId)) return undefined;
 	return SECTION_PARENTS.has(outline.document.nodes[place.parentId].type) ? place : undefined;
 }
 
@@ -220,11 +243,11 @@ export function planSectionIndent(
 	const target = before.findLast((id) => outline.isSection(id));
 	if (target === undefined) return undefined;
 	const depth = outline.sectionDepth(target) + outline.sectionHeight(sectionId);
-	if (depth > MAX_SECTION_DEPTH) return undefined;
+	if (depth > MAX_SECTION_DEPTH || outline.isLocked(target)) return undefined;
 	const start = outline.childrenOf(target).length;
-	return [...before.slice(before.indexOf(target) + 1), sectionId].map((id, offset) =>
-		moveNode(id, target, start + offset)
-	);
+	const moving = [...before.slice(before.indexOf(target) + 1), sectionId];
+	if (moving.some((id) => outline.isLocked(id))) return undefined;
+	return moving.map((id, offset) => moveNode(id, target, start + offset));
 }
 
 export function planSectionOutdent(
@@ -235,6 +258,9 @@ export function planSectionOutdent(
 	const parentPlace = place && findSectionPlace(outline, place.parentId);
 	if (!parentPlace) return undefined;
 	const followers = outline.childrenOf(place.parentId).slice(place.index + 1);
+	if (outline.isLocked(place.parentId) || followers.some((id) => outline.isLocked(id))) {
+		return undefined;
+	}
 	const start = outline.childrenOf(sectionId).length;
 	return [
 		...followers.map((id, offset) => moveNode(id, sectionId, start + offset)),
@@ -251,6 +277,7 @@ export function planHeadingRemoval(
 	const [headingId, ...content] = outline.childrenOf(sectionId);
 	const heading = outline.document.nodes[headingId];
 	if (heading?.type !== 'heading' || holdsPreservedContent(heading)) return undefined;
+	if (outline.holdsLock(sectionId)) return undefined;
 	const previous = outline.childrenOf(place.parentId)[place.index - 1];
 	const target = outline.isSection(previous)
 		? { parentId: previous, index: outline.childrenOf(previous).length }

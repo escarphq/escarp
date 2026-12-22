@@ -26,7 +26,7 @@ vi.mock('$app/navigation', () => ({
 
 afterEach(closePage);
 
-const LOCKED_ROW = 'locked-badge';
+const UNEDITABLE_ROW = 'uneditable-badge';
 const UNSUPPORTED_NODES = ['badge', 'mystery'];
 
 async function openRichArticle(width = DESKTOP_WIDTH) {
@@ -99,7 +99,7 @@ describe('opening an article', () => {
 			'lead',
 			'facts',
 			'picture',
-			LOCKED_ROW,
+			UNEDITABLE_ROW,
 			'origin-heading',
 			'origin-text'
 		]);
@@ -184,15 +184,15 @@ describe('editing text', () => {
 });
 
 describe('elements only Studio can edit', () => {
-	it('appear as locked and link to Studio', async () => {
+	it('appear as uneditable and link to Studio', async () => {
 		await openRichArticle();
 
-		const locked = findRow(LOCKED_ROW);
-		expect(locked.textContent).toContain('Shape');
-		expect(locked.textContent).toContain('Unknown element');
-		expect(locked.querySelector('[data-row-actions]')).toBeNull();
+		const uneditable = findRow(UNEDITABLE_ROW);
+		expect(uneditable.textContent).toContain('Shape');
+		expect(uneditable.textContent).toContain('Unknown element');
+		expect(uneditable.querySelector('[data-row-actions]')).toBeNull();
 		await expect
-			.element(page.elementLocator(locked).getByRole('button', { name: 'Open in Studio' }))
+			.element(page.elementLocator(uneditable).getByRole('button', { name: 'Open in Studio' }))
 			.toBeVisible();
 	});
 

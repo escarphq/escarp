@@ -36,7 +36,8 @@ import type {
 	Layouts,
 	NodeId
 } from '#lib/features/documents/types.ts';
-import { boundingRect, boxCenter, rotatePoint, unionRects, type Rect } from './geometry.ts';
+import { toParentFrame } from './container-frames.ts';
+import { boundingRect, unionRects, type Rect } from './geometry.ts';
 import { deleteNodes, isConnector, listInnerConnectors } from '../connectors/connections.ts';
 import { scalePathToFrame } from '../drawing/path-nodes.ts';
 import { listStackingOrder, setConnectorLayer } from './layers.ts';
@@ -277,29 +278,7 @@ function releaseFrame(
 			z: 0
 		});
 	}
-	const scale = groupFrame.width / groupLayout.width;
-	const groupRotation = groupFrame.rotation ?? 0;
-	const groupCenter = { x: groupFrame.width / 2, y: groupFrame.height / 2 };
-	const center = boxCenter({
-		x: childFrame.x * scale,
-		y: childFrame.y * scale,
-		width: childFrame.width * scale,
-		height: childFrame.height * scale
-	});
-	const rotated = rotatePoint(
-		{ x: center.x - groupCenter.x, y: center.y - groupCenter.y },
-		groupRotation
-	);
-	const width = childFrame.width * scale;
-	const height = childFrame.height * scale;
-	return {
-		...childFrame,
-		x: groupFrame.x + groupCenter.x + rotated.x - width / 2,
-		y: groupFrame.y + groupCenter.y + rotated.y - height / 2,
-		width,
-		height,
-		rotation: (childFrame.rotation ?? 0) + groupRotation
-	};
+	return toParentFrame(childFrame, groupFrame, groupLayout.width);
 }
 
 function createBackdrop({ style }: GroupNode): DocumentNode | undefined {

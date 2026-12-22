@@ -24,12 +24,12 @@ export interface BlockRow extends RowBase {
 	id: NodeId;
 }
 
-export interface LockedRow extends RowBase {
-	kind: 'locked';
+export interface UneditableRow extends RowBase {
+	kind: 'uneditable';
 	ids: readonly NodeId[];
 }
 
-export type EditorRow = HeadingRow | BlockRow | LockedRow;
+export type EditorRow = HeadingRow | BlockRow | UneditableRow;
 
 const BLOCK_KINDS: ReadonlySet<string> = new Set<BlockKind>(['text', 'figure', 'facts']);
 const DEFAULT_SECTION_LEVEL: HeadingLevel = 2;
@@ -51,10 +51,10 @@ export function listEditorRows(document: ArticleDocument, tree: DocumentTree): E
 
 	function lock(id: NodeId, grouped: boolean) {
 		const last = rows.at(-1);
-		if (last?.kind === 'locked' && last.grouped === grouped) {
+		if (last?.kind === 'uneditable' && last.grouped === grouped) {
 			rows[rows.length - 1] = { ...last, ids: [...last.ids, id] };
 		} else {
-			rows.push({ kind: 'locked', key: `locked-${id}`, ids: [id], grouped });
+			rows.push({ kind: 'uneditable', key: `uneditable-${id}`, ids: [id], grouped });
 		}
 	}
 

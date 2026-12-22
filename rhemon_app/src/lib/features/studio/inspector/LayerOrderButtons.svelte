@@ -23,7 +23,10 @@
 
 	const UNSTACKED_REASON = m.studio_layer_order_reason();
 
-	const reason = $derived(editor.editable ? UNSTACKED_REASON : session.freeLayoutReason());
+	const reason = $derived(
+		editor.describeSelectionLock() ??
+			(editor.editable ? UNSTACKED_REASON : session.freeLayoutReason())
+	);
 
 	function isAvailable(shift: LayerShift): boolean {
 		return session.commands.get(`layer-${shift}`)?.isAvailable() ?? false;

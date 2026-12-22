@@ -5,44 +5,67 @@
 	import Eye from '@lucide/svelte/icons/eye';
 	import Lock from '@lucide/svelte/icons/lock';
 	import LockOpen from '@lucide/svelte/icons/lock-open';
+	import PencilOff from '@lucide/svelte/icons/pencil-off';
+	import type { HTMLLiAttributes } from 'svelte/elements';
+	import { MAX_NODE_NAME_LENGTH } from '#lib/features/documents/limits.ts';
+	import type { LayerView } from '../../session/studio-preferences.ts';
 	import IconButton from '../../ui/IconButton.svelte';
 	import { tooltip } from '../../ui/tooltip.ts';
 	import { truncationTitle } from '../truncation-title.ts';
-	import type { LayerRow } from '../types.ts';
+	import type { DropZone, LayerRow } from '../types.ts';
 
 	interface Props {
 		row: LayerRow;
+		view: LayerView;
 		selected: boolean;
 		primary: boolean;
 		withinSelection: boolean;
 		selectable: boolean;
 		hovered: boolean;
 		focusable: boolean;
+		renaming: boolean;
+		drop: DropZone | undefined;
+		drag: Pick<
+			HTMLLiAttributes,
+			'draggable' | 'ondragstart' | 'ondragover' | 'ondragleave' | 'ondrop' | 'ondragend'
+		>;
 		onclick: (event: MouseEvent) => void;
+		ondblclick: (event: MouseEvent) => void;
 		onkeydown: (event: KeyboardEvent) => void;
 		onfocus: () => void;
 		onpointerenter: () => void;
 		onpointerleave: () => void;
+		ontogglelock: () => void;
+		onrename: (value: string) => void;
+		oncancelrename: () => void;
 	}
 
 	let {
 		row,
+		view,
 		selected,
 		primary,
 		withinSelection,
 		selectable,
 		hovered,
 		focusable,
+		renaming,
+		drop,
+		drag,
 		onclick,
+		ondblclick,
 		onkeydown,
 		onfocus,
 		onpointerenter,
-		onpointerleave
+		onpointerleave,
+		ontogglelock,
+		onrename,
+		oncancelrename
 	}: Props = $props();
 
 	const VISIBILITY_REASON = m.studio_layers_hiding_reason();
-	const LOCKING_REASON = m.studio_layers_locking_reason();
 	const FIRST_GUIDED_LEVEL = 1;
+	const hintId = $props.id();
 
 	const guideLevels = $derived(
 		Array.from(
@@ -50,17 +73,55 @@
 			(_, index) => index + FIRST_GUIDED_LEVEL
 		)
 	);
-	const lockedLeaf = $derived(row.locked && !row.hasChildren);
-	const lockedDetail = $derived(m.studio_layers_locked_detail({ type: row.typeLabel }));
+	const uneditableLeaf = $derived(row.uneditable && !row.hasChildren);
+	const uneditableDetail = $derived(m.studio_layers_uneditable_detail({ type: row.typeLabel }));
+	const unstacked = $derived(view === 'stacking' && row.parentId !== undefined && !row.stack);
+	const note = $derived(
+		row.note ??
+			(unstacked
+				? { label: m.studio_layers_unstacked_label(), detail: m.studio_layers_unstacked_detail() }
+				: undefined)
+	);
+	const stackDetail = $derived(
+		row.stack && view === 'reading' ? m.studio_layers_stack_detail(row.stack) : undefined
+	);
 	const spokenDetails = $derived(
 		[
 			row.typeLabel,
-			row.note?.detail,
-			lockedLeaf ? m.studio_layers_not_editable_spoken() : undefined
+			note?.detail,
+			stackDetail,
+			row.lock ? m.studio_layers_locked_spoken() : undefined,
+			uneditableLeaf ? m.studio_layers_not_editable_spoken() : undefined
 		]
 			.filter(Boolean)
 			.join(', ')
 	);
+
+	let committed = false;
+
+	const startRename = (input: HTMLInputElement) => {
+		committed = false;
+		input.focus();
+		input.select();
+	};
+
+	function finishRename(input: HTMLInputElement) {
+		if (committed) return;
+		committed = true;
+		onrename(input.value);
+	}
+
+	function handleRenameKeydown(event: KeyboardEvent) {
+		const input = event.currentTarget as HTMLInputElement;
+		if (event.key === 'Enter') {
+			event.preventDefault();
+			finishRename(input);
+		} else if (event.key === 'Escape') {
+			event.preventDefault();
+			committed = true;
+			oncancelrename();
+		}
+	}
 </script>
 
 <li
@@ -72,8 +133,10 @@
 			hovered,
 			'within-selection': withinSelection && !selected,
 			container: row.hasChildren,
-			'locked-leaf': lockedLeaf,
-			inert: !selectable
+			'uneditable-leaf': uneditableLeaf,
+			locked: row.lock !== undefined,
+			inert: !selectable,
+			[`drop-${drop}`]: drop !== undefined
 		}
 	]}
 	role="treeitem"
@@ -85,7 +148,9 @@
 	tabindex={focusable ? 0 : -1}
 	data-layer-id={row.id}
 	style:--layer-depth={row.depth}
+	{...drag}
 	{onclick}
+	{ondblclick}
 	{onkeydown}
 	{onfocus}
 	{onpointerenter}
@@ -102,17 +167,43 @@
 		<span class="toggle" aria-hidden="true"></span>
 	{/if}
 	<row.icon class="studio-icon type-icon" aria-hidden="true" />
-	<span class="label" {@attach truncationTitle(row.label)}>{row.label}</span>
-	{#if row.note}
-		<span
-			class="note"
-			{@attach tooltip({ label: row.note.label, detail: row.note.detail }, 'right')}
-		>
-			{row.note.label}
+	{#if renaming}
+		<input
+			class="rename"
+			type="text"
+			value={row.label}
+			maxlength={MAX_NODE_NAME_LENGTH}
+			aria-label={m.studio_layers_rename_label()}
+			aria-describedby={hintId}
+			data-layer-action
+			{@attach startRename}
+			{@attach tooltip(
+				{ label: m.studio_layers_rename_label(), detail: m.studio_layers_rename_hint() },
+				'right'
+			)}
+			onkeydown={handleRenameKeydown}
+			onblur={(event) => finishRename(event.currentTarget)}
+		/>
+		<span id={hintId} class="visually-hidden">{m.studio_layers_rename_hint()}</span>
+	{:else}
+		<span class="label" {@attach truncationTitle(row.label)}>{row.label}</span>
+	{/if}
+	{#if note && !renaming}
+		<span class="note" {@attach tooltip({ label: note.label, detail: note.detail }, 'right')}>
+			{note.label}
 		</span>
 	{/if}
 	<span class="visually-hidden">, {spokenDetails}</span>
 	<span class="actions" data-layer-action>
+		{#if row.stack && view === 'reading'}
+			<span
+				class="stack"
+				aria-hidden="true"
+				{@attach tooltip({ label: stackDetail ?? '' }, 'right')}
+			>
+				{m.studio_layers_stack_position(row.stack)}
+			</span>
+		{/if}
 		<IconButton
 			icon={Eye}
 			label={m.studio_layers_hide()}
@@ -123,25 +214,38 @@
 			disabled
 			reason={VISIBILITY_REASON}
 		/>
-		{#if lockedLeaf}
-			<span
-				class="locked"
-				{@attach tooltip({ label: m.studio_layers_not_editable(), detail: lockedDetail }, 'right')}
-				aria-hidden="true"
-			>
-				<Lock class="studio-icon" />
-			</span>
-		{:else}
+		{#if row.lockable && row.lock !== 'inherited'}
 			<IconButton
-				icon={LockOpen}
-				label={m.studio_layers_lock()}
+				class={row.lock === 'own' ? 'pinned' : undefined}
+				icon={row.lock === 'own' ? Lock : LockOpen}
+				label={row.lock === 'own' ? m.studio_layers_unlock() : m.studio_layers_lock()}
+				pressed={row.lock === 'own'}
 				size="sm"
 				placement="right"
 				tabindex={-1}
 				aria-hidden="true"
-				disabled
-				reason={LOCKING_REASON}
+				data-layer-lock
+				onclick={ontogglelock}
 			/>
+		{:else if row.lock === 'inherited'}
+			<span
+				class="indicator"
+				aria-hidden="true"
+				{@attach tooltip({ label: m.studio_layers_locked_inherited() }, 'right')}
+			>
+				<Lock class="studio-icon" />
+			</span>
+		{:else if uneditableLeaf}
+			<span
+				class="indicator"
+				{@attach tooltip(
+					{ label: m.studio_layers_not_editable(), detail: uneditableDetail },
+					'right'
+				)}
+				aria-hidden="true"
+			>
+				<PencilOff class="studio-icon" />
+			</span>
 		{/if}
 	</span>
 </li>
@@ -192,6 +296,29 @@
 		border-end-end-radius: var(--studio-indicator-width);
 		background-color: var(--studio-accent);
 		content: '';
+	}
+
+	.drop-before::after,
+	.drop-after::after {
+		position: absolute;
+		inset-inline: calc(var(--layer-inset) + var(--layer-depth) * var(--studio-tree-indent)) 0;
+		block-size: 2px;
+		background-color: var(--studio-accent);
+		content: '';
+		pointer-events: none;
+	}
+
+	.drop-before::after {
+		inset-block-start: -1px;
+	}
+
+	.drop-after::after {
+		inset-block-end: -1px;
+	}
+
+	.drop-into {
+		outline: 2px solid var(--studio-accent);
+		outline-offset: -2px;
 	}
 
 	.guide {
@@ -247,11 +374,24 @@
 		white-space: nowrap;
 	}
 
+	.rename {
+		flex: 1 1 auto;
+		min-inline-size: 0;
+		block-size: var(--studio-control-height-sm);
+		padding-inline: var(--studio-gap-2);
+		border: 1px solid var(--studio-accent);
+		border-radius: var(--studio-radius);
+		background-color: var(--studio-field);
+		color: var(--studio-text);
+		font: inherit;
+	}
+
 	.container .label {
 		font-weight: var(--font-weight-medium);
 	}
 
-	.locked-leaf .label {
+	.uneditable-leaf .label,
+	.locked .label {
 		color: var(--studio-text-muted);
 	}
 
@@ -276,12 +416,20 @@
 		display: none;
 	}
 
+	.actions > :global(.icon-button.pinned),
 	.row:hover .actions > :global(.icon-button),
 	.row:focus-visible .actions > :global(.icon-button) {
 		display: inline-grid;
 	}
 
-	.locked {
+	.stack {
+		padding-inline: var(--studio-gap-2);
+		color: var(--studio-text-subtle);
+		font-size: var(--studio-font-size-sm);
+		font-variant-numeric: tabular-nums;
+	}
+
+	.indicator {
 		display: grid;
 		place-items: center;
 		inline-size: var(--studio-control-height-sm);
@@ -289,7 +437,7 @@
 		color: var(--studio-text-subtle);
 	}
 
-	.locked :global(.studio-icon) {
+	.indicator :global(.studio-icon) {
 		inline-size: var(--studio-icon-size-sm);
 		block-size: var(--studio-icon-size-sm);
 	}

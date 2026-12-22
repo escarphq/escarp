@@ -43,7 +43,8 @@
 
 	const movableCount = $derived(collectMovableFrames(editor).size);
 	const lockReason = $derived(
-		describeFrameLock(editor.layoutMode, editor.breakpoint, movableCount > 0)
+		editor.describeSelectionLock() ??
+			describeFrameLock(editor.layoutMode, editor.breakpoint, movableCount > 0)
 	);
 	const toCanvas = $derived(movableCount === 1);
 </script>

@@ -77,6 +77,9 @@
 						<entry.icon class="studio-icon" aria-hidden="true" />
 					{/if}
 					{entry.label}
+					{#if entry.disabled && entry.reason}
+						<span class="reason">{entry.reason}</span>
+					{/if}
 				</button>
 			{/each}
 		</div>
@@ -172,6 +175,11 @@
 	.entry.destructive,
 	.entry.destructive :global(.studio-icon) {
 		color: var(--color-danger);
+	}
+
+	.reason {
+		color: var(--color-text-muted);
+		font-size: var(--font-size-xs);
 	}
 
 	.entry[aria-disabled],

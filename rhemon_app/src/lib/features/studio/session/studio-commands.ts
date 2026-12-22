@@ -6,6 +6,7 @@ import { zoomToNodes } from '../canvas/view/framing.ts';
 import type { Command } from '../core/commands.ts';
 import type { DraftSync } from '../drafts/draft-sync.svelte.ts';
 import { describePause } from '../drafts/messages.ts';
+import { createLayerCommands } from '../panels/layers/layer-commands.ts';
 import { canAddSource, describeSourceLimit } from '../sources/studio-sources.svelte.ts';
 import { copyStyle, pasteStyle } from '../style/style-clipboard.ts';
 import { downloadDocument } from './download.ts';
@@ -358,6 +359,7 @@ export function createStudioCommands(session: StudioSession): Command[] {
 		...createViewCommands(session),
 		...createClipboardCommands(session),
 		...createStyleCommands(session),
-		...createDocumentCommands(session)
+		...createDocumentCommands(session),
+		...createLayerCommands(session)
 	];
 }

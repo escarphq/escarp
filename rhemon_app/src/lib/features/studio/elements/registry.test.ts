@@ -9,7 +9,7 @@ import type { DocumentNode } from '#lib/features/documents/types.ts';
 import {
 	canPerform,
 	describeNode,
-	isLocked,
+	isUneditable,
 	resolveElement,
 	resolveElementIcon
 } from './registry.ts';
@@ -38,12 +38,12 @@ describe('element registry', () => {
 		expect(canPerform(removed, 'simple', 'delete')).toBe(true);
 	});
 
-	it('shows unknown node types as locked placeholders', () => {
+	it('shows unknown node types as uneditable placeholders', () => {
 		const timeline: DocumentNode = { type: 'timeline', events: [] };
 
 		expect(resolveElement(timeline).label).toBe('Unknown element');
-		expect(isLocked(timeline, 'canvas')).toBe(true);
-		expect(isLocked(timeline, 'simple')).toBe(true);
+		expect(isUneditable(timeline, 'canvas')).toBe(true);
+		expect(isUneditable(timeline, 'simple')).toBe(true);
 		expect(describeNode(timeline)).toBe('timeline');
 	});
 

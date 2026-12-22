@@ -33,7 +33,10 @@
 			return node !== undefined && canPerform(node, 'canvas', 'move');
 		})
 	);
-	const reason = $derived(describeFrameLock(editor.layoutMode, editor.breakpoint, movable));
+	const reason = $derived(
+		editor.describeSelectionLock() ??
+			describeFrameLock(editor.layoutMode, editor.breakpoint, movable)
+	);
 	const disabled = $derived(reason !== undefined || frames.length === 0);
 
 	function field(name: FrameField) {

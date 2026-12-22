@@ -1,16 +1,16 @@
 <!-- SPDX-License-Identifier: AGPL-3.0-only -->
 <script lang="ts">
-	import Lock from '@lucide/svelte/icons/lock';
+	import PencilOff from '@lucide/svelte/icons/pencil-off';
 	import { STUDIO_ROUTES } from '#lib/features/studio/editor-routes.ts';
 	import { resolveElement, resolveElementIcon } from '#lib/features/studio/elements/registry.ts';
 	import { switchEditor } from '#lib/features/studio/shell/switch-editor.ts';
 	import { m } from '#lib/paraglide/messages.js';
 	import EditorRowFrame from './EditorRowFrame.svelte';
-	import type { LockedRow } from './outline.ts';
+	import type { UneditableRow } from './outline.ts';
 	import { getSimpleEditor } from './simple-editor.svelte.ts';
 
 	interface Props {
-		row: LockedRow;
+		row: UneditableRow;
 	}
 
 	const MAX_LISTED = 5;
@@ -30,11 +30,11 @@
 </script>
 
 <EditorRowFrame {row}>
-	<div class="simple-element locked" role="group" aria-label={m.simple_locked_label()}>
+	<div class="simple-element uneditable" role="group" aria-label={m.simple_uneditable_label()}>
 		<div class="simple-element-title">
-			<Lock class="studio-icon" aria-hidden="true" />
-			<span>{m.simple_locked_label()}</span>
-			<span>{m.simple_locked_note()}</span>
+			<PencilOff class="studio-icon" aria-hidden="true" />
+			<span>{m.simple_uneditable_label()}</span>
+			<span>{m.simple_uneditable_note()}</span>
 			<button
 				type="button"
 				class="simple-action"
@@ -55,13 +55,13 @@
 					</span>
 				</li>
 			{/each}
-			{#if more > 0}<li class="detail">{m.simple_locked_more({ count: more })}</li>{/if}
+			{#if more > 0}<li class="detail">{m.simple_uneditable_more({ count: more })}</li>{/if}
 		</ul>
 	</div>
 </EditorRowFrame>
 
 <style>
-	.locked {
+	.uneditable {
 		gap: 0;
 		padding-block: var(--space-1) var(--space-2);
 	}

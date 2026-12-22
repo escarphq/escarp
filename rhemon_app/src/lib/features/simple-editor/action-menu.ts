@@ -8,6 +8,7 @@ export interface ActionMenuEntry {
 	label: string;
 	icon?: StudioIcon;
 	disabled?: boolean;
+	reason?: string;
 	pressed?: boolean;
 	destructive?: boolean;
 	run: () => void;

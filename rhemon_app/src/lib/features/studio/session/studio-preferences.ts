@@ -17,3 +17,23 @@ export function storeSingleKeyShortcuts(enabled: boolean) {
 		console.warn('The Studio shortcut setting could not be stored.', error);
 	}
 }
+
+const LAYER_VIEW_KEY = 'rhemon-studio-layer-view';
+
+export type LayerView = 'reading' | 'stacking';
+
+export function readLayerView(): LayerView {
+	try {
+		return localStorage.getItem(LAYER_VIEW_KEY) === 'stacking' ? 'stacking' : 'reading';
+	} catch {
+		return 'reading';
+	}
+}
+
+export function storeLayerView(view: LayerView) {
+	try {
+		localStorage.setItem(LAYER_VIEW_KEY, view);
+	} catch (error) {
+		console.warn('The Studio layer view could not be stored.', error);
+	}
+}

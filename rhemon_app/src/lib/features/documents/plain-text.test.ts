@@ -2,7 +2,7 @@
 
 import { describe, expect, it } from 'vitest';
 
-import { isValidName } from './plain-text.ts';
+import { cleanName, isValidName } from './plain-text.ts';
 
 const MAX_CHARACTERS = 5;
 
@@ -29,5 +29,18 @@ describe('isValidName', () => {
 
 	it.each(['a', ' Ch ', '\u200bx', '\u00e9', '😀😀😀😀😀', 'a\u200fb'])('accepts %j', (text) => {
 		expect(isValidName(text, MAX_CHARACTERS)).toBe(true);
+	});
+});
+
+describe('cleanName', () => {
+	it.each([
+		[' Hero ', 'Hero'],
+		['a\u202eb\u2066c', 'abc'],
+		['a\u2028b\u0007\ud800', 'ab'],
+		['abcd efgh', 'abcd'],
+		['\u202e \u200b', undefined],
+		['', undefined]
+	])('cleans %j', (input, expected) => {
+		expect(cleanName(input, MAX_CHARACTERS)).toBe(expected);
 	});
 });

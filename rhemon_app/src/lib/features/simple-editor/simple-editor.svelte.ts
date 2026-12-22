@@ -233,7 +233,7 @@ export class SimpleEditor {
 
 	#findRow(id: NodeId): HTMLElement | null | undefined {
 		const row = this.rows.find((candidate) =>
-			candidate.kind === 'locked' ? candidate.ids.includes(id) : candidate.id === id
+			candidate.kind === 'uneditable' ? candidate.ids.includes(id) : candidate.id === id
 		);
 		return row && this.surface?.querySelector(`[${ROW_ATTRIBUTE}="${CSS.escape(row.key)}"]`);
 	}
@@ -364,7 +364,7 @@ export class SimpleEditor {
 			this.activate({ id: last.id });
 			return undefined;
 		}
-		return this.insertText(last?.kind === 'locked' ? last.ids.at(-1) : last?.id);
+		return this.insertText(last?.kind === 'uneditable' ? last.ids.at(-1) : last?.id);
 	}
 
 	insertList(ordered: boolean) {
@@ -417,7 +417,7 @@ export class SimpleEditor {
 	}
 
 	#findRowBefore(id: NodeId): NodeId {
-		const ids = this.rows.flatMap((row) => (row.kind === 'locked' ? [] : [row.id]));
+		const ids = this.rows.flatMap((row) => (row.kind === 'uneditable' ? [] : [row.id]));
 		return ids[Math.max(ids.indexOf(id) - 1, 0)];
 	}
 

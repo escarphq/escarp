@@ -20,7 +20,7 @@
 	import HeadingRow from './HeadingRow.svelte';
 	import ImageDialog from './ImageDialog.svelte';
 	import LinkDialog from './LinkDialog.svelte';
-	import LockedRow from './LockedRow.svelte';
+	import UneditableRow from './UneditableRow.svelte';
 	import type { BlockKind, BlockRow } from './outline.ts';
 	import RedactedRow from './RedactedRow.svelte';
 	import RemoveSourceDialog from './RemoveSourceDialog.svelte';
@@ -138,8 +138,8 @@
 							{#each simple.rows as row (row.key)}
 								{#if row.kind === 'heading'}
 									<HeadingRow {row} />
-								{:else if row.kind === 'locked'}
-									<LockedRow {row} />
+								{:else if row.kind === 'uneditable'}
+									<UneditableRow {row} />
 								{:else}
 									{@const Row = BLOCK_ROWS[row.kind]}
 									<Row {row} />

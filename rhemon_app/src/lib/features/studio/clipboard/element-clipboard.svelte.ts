@@ -68,6 +68,8 @@ export class ElementClipboard {
 		const blocker = this.describeCopyBlocker();
 		if (blocker !== undefined) return blocker;
 		if (!editor.editable) return this.#session.freeLayoutReason();
+		const locked = editor.describeSelectionLock();
+		if (locked !== undefined) return locked;
 		const kept = editor.selectedIds.find((id) => !editor.can(id, 'delete'));
 		if (kept === undefined) return undefined;
 		return m.studio_clipboard_cut_kept({

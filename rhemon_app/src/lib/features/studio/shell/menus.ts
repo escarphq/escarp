@@ -4,6 +4,7 @@ import { INTERFACE_LANGUAGES } from '#lib/i18n/languages.ts';
 import { chooseLocale } from '#lib/i18n/locale-navigation.ts';
 import { m } from '#lib/paraglide/messages.js';
 import { getLocale } from '#lib/paraglide/runtime.js';
+import { isLockToggleUnlocking } from '../canvas/layer-edits.ts';
 import { toInlineLabel } from '../inline-label.ts';
 import type { StudioSession } from '../session/studio-session.svelte.ts';
 import { separator, type MenuAction, type MenuDefinition, type MenuEntry } from '../ui/menu.ts';
@@ -34,6 +35,26 @@ export function listClipboardEntries(session: StudioSession): MenuAction[] {
 		commandEntry(session, 'cut'),
 		commandEntry(session, 'copy'),
 		commandEntry(session, 'paste')
+	];
+}
+
+export function listLayerEntries(session: StudioSession): MenuAction[] {
+	const { editor } = session;
+	const unlocking = isLockToggleUnlocking(editor, editor.selection.ids);
+	return [
+		commandEntry(session, 'rename-layer'),
+		commandEntry(session, 'toggle-lock', {
+			label: unlocking ? m.studio_command_unlock() : undefined
+		})
+	];
+}
+
+export function listLayerMoveEntries(session: StudioSession): MenuAction[] {
+	return [
+		commandEntry(session, 'move-layer-up'),
+		commandEntry(session, 'move-layer-down'),
+		commandEntry(session, 'outdent-layer'),
+		commandEntry(session, 'indent-layer')
 	];
 }
 
@@ -150,6 +171,8 @@ export function createMenus(session: StudioSession, navigation: MenuNavigation):
 				entry('duplicate'),
 				entry('duplicate-section'),
 				entry('delete'),
+				separator('edit-4'),
+				...listLayerEntries(session),
 				separator('edit-2'),
 				entry('select-all'),
 				entry('clear-selection')
@@ -223,6 +246,8 @@ export function createMenus(session: StudioSession, navigation: MenuNavigation):
 				entry('layer-forward'),
 				entry('layer-backward'),
 				entry('layer-back'),
+				separator('arrange-3'),
+				...listLayerMoveEntries(session),
 				separator('arrange-1'),
 				...listGroupEntries(session),
 				separator('arrange-2'),

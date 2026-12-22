@@ -44,7 +44,19 @@
 		},
 		{
 			title: m.studio_menu_arrange(),
-			ids: ['layer-front', 'layer-forward', 'layer-backward', 'layer-back', 'connect']
+			ids: [
+				'layer-front',
+				'layer-forward',
+				'layer-backward',
+				'layer-back',
+				'move-layer-up',
+				'move-layer-down',
+				'outdent-layer',
+				'indent-layer',
+				'rename-layer',
+				'toggle-lock',
+				'connect'
+			]
 		},
 		{
 			title: m.studio_menu_view(),

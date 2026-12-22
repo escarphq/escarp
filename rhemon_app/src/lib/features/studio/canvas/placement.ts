@@ -169,6 +169,17 @@ function placeWithin(
 	return frames;
 }
 
+export function placeInContainer(
+	document: ArticleDocument,
+	container: Container,
+	layout: ResolvedLayout,
+	placed: readonly PlacedNode[]
+): ReadonlyMap<NodeId, Frame> {
+	return container.id === document.root
+		? placeBelow(document, container, layout, placed)
+		: placeWithin(document, container, layout, placed, undefined);
+}
+
 function attachFrames(
 	insertion: Insertion,
 	placements: ReadonlyMap<ResolvedLayout, LayoutFrames>

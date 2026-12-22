@@ -295,7 +295,7 @@ export function canPerform<Mode extends EditorMode>(
 	return capabilities[action];
 }
 
-export function isLocked(node: DocumentNode, mode: EditorMode): boolean {
+export function isUneditable(node: DocumentNode, mode: EditorMode): boolean {
 	return !Object.values(resolveElement(node).capabilities[mode]).some(Boolean);
 }
 

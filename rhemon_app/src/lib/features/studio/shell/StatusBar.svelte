@@ -9,6 +9,7 @@
 	import type { DrawingToolId } from '../drawing/drawing.svelte.ts';
 	import { isConnector } from '../connectors/connections.ts';
 	import { describeNode, resolveElement } from '../elements/registry.ts';
+	import { getLayerTreeState } from '../panels/layers/layer-tree-state.svelte.ts';
 	import { BREAKPOINT_LABELS, getStudioSession } from '../session/studio-session.svelte.ts';
 	import { findTool } from '../session/tools.ts';
 	import type { TableEditor } from '../table/table-editor.svelte.ts';
@@ -20,6 +21,7 @@
 
 	const session = getStudioSession();
 	const { editor, drawing } = session;
+	const layerTree = getLayerTreeState(session);
 
 	const PERCENT = 100;
 	const DRAWING_HINTS: Readonly<Record<DrawingToolId, () => string>> = {
@@ -72,6 +74,7 @@
 			};
 		}
 		if (notice) return { text: notice, informative: true };
+		if (layerTree.notice) return { text: layerTree.notice, informative: true };
 		if (session.textNotice) return { text: session.textNotice, informative: true };
 		if (session.uploadNotice) return { text: session.uploadNotice, informative: true };
 		const { heightProblem, limitProblem } = editor.store;
