@@ -891,6 +891,32 @@ around 110 MiB of memory while it is processed.
 and profile documents. Reads that do not fit wait briefly and are then answered
 with `503 service_busy` and a `Retry-After` header.
 
+#### Bots
+
+| Variable                              | Default               |
+| ------------------------------------- | --------------------- |
+| `RHEMON_BOT_LIMIT_PER_ACCOUNT`        | `5`                   |
+| `RHEMON_BOT_ARTICLE_CREATION_LIMIT`   | `10`                  |
+| `RHEMON_BOT_PUBLISH_LIMIT`            | `60`                  |
+| `RHEMON_BOT_SNAPSHOT_QUOTA_BYTES`     | `134217728` (128 MiB) |
+| `RHEMON_BOT_ARTICLE_COOLDOWN_SECONDS` | `600`                 |
+
+Each account may own `RHEMON_BOT_LIMIT_PER_ACCOUNT` bots that are not retired.
+All bots of one account together may create `RHEMON_BOT_ARTICLE_CREATION_LIMIT`
+articles and publish `RHEMON_BOT_PUBLISH_LIMIT` revisions, including new
+articles, within one hour, and store at most `RHEMON_BOT_SNAPSHOT_QUOTA_BYTES`
+of revisions within 24 hours. These limits are counted in the database and are
+separate from the `RHEMON_ARTICLE_*` limits of the owner's own account. After
+an edit by one of them, the bots of that account wait
+`RHEMON_BOT_ARTICLE_COOLDOWN_SECONDS` before they edit the same article again;
+`0` turns this off. Bots use at most half of
+`RHEMON_ARTICLE_DOCUMENT_WRITE_CONCURRENCY`, and each bot writes one document
+at a time.
+
+Bot requests are also limited to 300 a minute per bot and 600 a minute for all
+bots of one account, of which 60 may be searches. These limits are fixed in the
+code and held in memory per instance.
+
 #### Drafts
 
 | Variable                                 | Default             |
@@ -1065,6 +1091,7 @@ until the command runs again. Upgrades have added these permissions:
 | `instance.configure`      | changing access and registration                              |
 | `accounts.admit`          | admitting accounts to a private installation                  |
 | `invitations.manage`      | creating and revoking invitations                             |
+| `bots.manage`             | reviewing bots, granting write access and disabling bots      |
 
 Installations set up before one of them need to run the command once more for
 an existing administrator:
@@ -1471,6 +1498,17 @@ The command only fills in missing or outdated previews, one article at a time.
 It creates no versions, no entries in the recent changes and no notifications,
 and it is safe to run again at any time. It ends with
 `updated N article previews; M articles could not be read`.
+
+### Bots upgrade
+
+From this version on, accounts can create bots through the API, see
+[Bots](#bots) for their limits. A bot can only read until the moderation team
+grants it write access. New accounts can no longer register a username that
+ends in `bot`; existing accounts keep their names.
+
+After step 4, run `grant-administrator` once more so that the administrator
+receives `bots.manage`, see
+[New permissions after an upgrade](#new-permissions-after-an-upgrade).
 
 ### Runtime role upgrade
 
