@@ -35,6 +35,13 @@ pub struct RateLimited {
     pub retry_after: Duration,
 }
 
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub struct RateQuota {
+    pub limit: u32,
+    pub remaining: u32,
+    pub reset_after: Duration,
+}
+
 impl<K: Hash + Eq> RateLimiter<K> {
     pub fn new(max_requests: u32, window: Duration) -> Self {
         Self::with_capacity(max_requests, window, MAX_TRACKED_CLIENTS)
@@ -58,10 +65,32 @@ impl<K: Hash + Eq> RateLimiter<K> {
     }
 
     pub fn record_key(&self, key: K) -> Result<(), RateLimited> {
+        self.record_key_at(key, Instant::now()).map(drop)
+    }
+
+    pub fn record_key_with_quota(&self, key: K) -> Result<RateQuota, RateLimited> {
         self.record_key_at(key, Instant::now())
     }
 
-    fn record_key_at(&self, key: K, now: Instant) -> Result<(), RateLimited> {
+    pub fn check_key(&self, key: &K) -> Result<(), RateLimited> {
+        let now = Instant::now();
+        let windows = self.windows.lock().unwrap_or_else(PoisonError::into_inner);
+        match windows.get(key) {
+            Some(window)
+                if now.duration_since(window.started_at) < self.window
+                    && window.requests >= self.max_requests =>
+            {
+                Err(RateLimited {
+                    retry_after: self
+                        .window
+                        .saturating_sub(now.duration_since(window.started_at)),
+                })
+            }
+            _ => Ok(()),
+        }
+    }
+
+    fn record_key_at(&self, key: K, now: Instant) -> Result<RateQuota, RateLimited> {
         let mut windows = self.windows.lock().unwrap_or_else(PoisonError::into_inner);
 
         if !windows.contains_key(&key) && windows.len() >= self.capacity {
@@ -71,7 +100,11 @@ impl<K: Hash + Eq> RateLimiter<K> {
                     Overflow::Reject => Err(RateLimited {
                         retry_after: self.window,
                     }),
-                    Overflow::Admit => Ok(()),
+                    Overflow::Admit => Ok(RateQuota {
+                        limit: self.max_requests,
+                        remaining: self.max_requests,
+                        reset_after: self.window,
+                    }),
                 };
             }
         }
@@ -93,7 +126,13 @@ impl<K: Hash + Eq> RateLimiter<K> {
         }
 
         window.requests += 1;
-        Ok(())
+        Ok(RateQuota {
+            limit: self.max_requests,
+            remaining: self.max_requests.saturating_sub(window.requests),
+            reset_after: self
+                .window
+                .saturating_sub(now.duration_since(window.started_at)),
+        })
     }
 }
 
@@ -102,8 +141,12 @@ impl RateLimiter<IpAddr> {
         self.record_request_at(client, Instant::now())
     }
 
+    pub fn check_request(&self, client: IpAddr) -> Result<(), RateLimited> {
+        self.check_key(&rate_limit_key(client))
+    }
+
     fn record_request_at(&self, client: IpAddr, now: Instant) -> Result<(), RateLimited> {
-        self.record_key_at(rate_limit_key(client), now)
+        self.record_key_at(rate_limit_key(client), now).map(drop)
     }
 }
 
@@ -197,6 +240,29 @@ mod tests {
                 .record_request_at(ip("::ffff:198.51.100.7"), now)
                 .is_err()
         );
+    }
+
+    #[test]
+    fn reports_the_remaining_quota() {
+        let limiter = RateLimiter::new(2, Duration::from_secs(60));
+
+        let first = limiter.record_key_with_quota("jane").unwrap();
+        assert_eq!((first.limit, first.remaining), (2, 1));
+        assert!(first.reset_after <= Duration::from_secs(60));
+        let second = limiter.record_key_with_quota("jane").unwrap();
+        assert_eq!(second.remaining, 0);
+        assert!(limiter.record_key_with_quota("jane").is_err());
+    }
+
+    #[test]
+    fn checks_without_recording() {
+        let limiter = RateLimiter::new(1, Duration::from_secs(60));
+
+        assert!(limiter.check_request(ip("192.0.2.1")).is_ok());
+        assert!(limiter.check_request(ip("192.0.2.1")).is_ok());
+        limiter.record_request(ip("192.0.2.1")).unwrap();
+        assert!(limiter.check_request(ip("192.0.2.1")).is_err());
+        assert!(limiter.check_request(ip("192.0.2.2")).is_ok());
     }
 
     #[test]

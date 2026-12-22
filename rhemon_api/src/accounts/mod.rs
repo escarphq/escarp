@@ -27,8 +27,14 @@ pub use badges::{
     AwardBadgeError, Badge, BadgeAward, BadgeCategory, BadgeOrigin, BadgeRevocation, HeldBadge,
     RevokeBadgeError, award_badge, list_held_badges, revoke_badge,
 };
-pub use bots::{BotCapability, BotLimits, BotSettings, BotState, PublicBot};
-pub(crate) use bots::{list_exported_bot_tokens, list_exported_bots};
+pub use bots::{
+    BotCapability, BotLimits, BotPrincipal, BotPublicationError, BotPublishingBudget, BotSettings,
+    BotState, PublicBot,
+};
+pub(crate) use bots::{
+    BotWrite, Contributor, authenticate_bots, confirm_bot_publication, list_exported_bot_tokens,
+    list_exported_bots, list_owner_bot_ids,
+};
 pub use identities::{IdentityId, IdentityKind, Username, UsernameError};
 pub(crate) use identities::{
     find_active_identity, find_active_identity_by_username, find_identity, find_verified_user,

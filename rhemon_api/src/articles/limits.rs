@@ -5,9 +5,16 @@ use std::time::Duration;
 use sqlx::{PgConnection, PgPool};
 use tokio::sync::{Semaphore, SemaphorePermit};
 
-use super::repository::{self, PublishingUsage};
+use super::{
+    ArticleId,
+    repository::{self, PublishingUsage},
+};
 use crate::{
-    accounts::{AccountRestricted, ContributionError, IdentityId, require_unrestricted},
+    accounts::{
+        AccountRestricted, BotCapability, BotPrincipal, BotPublicationError, BotPublishingBudget,
+        BotSettings, ContributionError, IdentityId, confirm_bot_publication, list_owner_bot_ids,
+        require_unrestricted,
+    },
     config::ArticleConfig,
     rate_limit::{RateLimited, RateLimiter},
 };
@@ -46,10 +53,78 @@ impl From<&ArticleConfig> for PublishingLimits {
     }
 }
 
+impl From<&BotPublishingBudget> for PublishingLimits {
+    fn from(budget: &BotPublishingBudget) -> Self {
+        Self {
+            creations: budget.creations,
+            revisions: budget.revisions,
+            window: budget.window,
+            stored_bytes: budget.stored_bytes,
+            stored_bytes_window: budget.stored_bytes_window,
+        }
+    }
+}
+
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum Publication {
     Article,
     Revision,
+}
+
+impl Publication {
+    fn required_capability(self) -> BotCapability {
+        match self {
+            Self::Article => BotCapability::ArticlesCreate,
+            Self::Revision => BotCapability::ArticlesEdit,
+        }
+    }
+}
+
+#[derive(Clone, Copy)]
+pub(crate) enum Publisher<'a> {
+    Account {
+        author: IdentityId,
+        limits: &'a PublishingLimits,
+    },
+    Bot {
+        principal: &'a BotPrincipal,
+        settings: &'a BotSettings,
+    },
+}
+
+impl Publisher<'_> {
+    pub(crate) fn author(&self) -> IdentityId {
+        match self {
+            Self::Account { author, .. } => *author,
+            Self::Bot { principal, .. } => principal.bot,
+        }
+    }
+}
+
+#[derive(Debug, thiserror::Error)]
+#[error("the bots of this account edited the article recently")]
+pub struct ArticleCooldown {
+    pub retry_after: Duration,
+}
+
+#[derive(Debug, thiserror::Error)]
+pub(crate) enum PublisherError {
+    #[error(transparent)]
+    Allowance(#[from] PublishingAllowanceError),
+    #[error(transparent)]
+    Bot(#[from] BotPublicationError),
+}
+
+impl From<sqlx::Error> for PublisherError {
+    fn from(error: sqlx::Error) -> Self {
+        Self::Allowance(error.into())
+    }
+}
+
+impl From<ContributionError> for PublisherError {
+    fn from(error: ContributionError) -> Self {
+        Self::Allowance(error.into())
+    }
 }
 
 #[derive(Debug, thiserror::Error)]
@@ -159,8 +234,22 @@ pub async fn check_publishing_allowance(
     limits: &PublishingLimits,
 ) -> Result<(), PublishingAllowanceError> {
     let mut connection = db.acquire().await?;
-    let usage = repository::find_publishing_usage(&mut connection, author, limits).await?;
+    let usage = repository::find_publishing_usage(&mut connection, &[author], limits).await?;
     check_usage(&usage, publication, 0, limits)?;
+    Ok(())
+}
+
+pub(crate) async fn check_bot_publishing_allowance(
+    db: &PgPool,
+    principal: &BotPrincipal,
+    settings: &BotSettings,
+    publication: Publication,
+) -> Result<(), PublishingAllowanceError> {
+    let mut connection = db.acquire().await?;
+    let bots = list_owner_bot_ids(&mut connection, principal.owner).await?;
+    let limits = PublishingLimits::from(&settings.publishing);
+    let usage = repository::find_publishing_usage(&mut connection, &bots, &limits).await?;
+    check_usage(&usage, publication, 0, &limits)?;
     Ok(())
 }
 
@@ -180,9 +269,66 @@ pub(super) async fn reserve_publication(
     limits: &PublishingLimits,
 ) -> Result<(), PublishingAllowanceError> {
     lock_contributor(&mut *connection, author).await?;
-    let usage = repository::find_publishing_usage(connection, author, limits).await?;
+    let usage = repository::find_publishing_usage(connection, &[author], limits).await?;
     check_usage(&usage, publication, document_bytes, limits)?;
     Ok(())
+}
+
+pub(super) async fn reserve_publisher(
+    connection: &mut PgConnection,
+    publisher: Publisher<'_>,
+    publication: Publication,
+    document_bytes: u64,
+) -> Result<(), PublisherError> {
+    match publisher {
+        Publisher::Account { author, limits } => {
+            reserve_publication(connection, author, publication, document_bytes, limits).await?;
+        }
+        Publisher::Bot {
+            principal,
+            settings,
+        } => {
+            confirm_bot_publication(
+                &mut *connection,
+                principal,
+                publication.required_capability(),
+            )
+            .await?;
+            lock_contributor(&mut *connection, principal.owner).await?;
+            require_unrestricted(&mut *connection, principal.bot).await?;
+            let bots = list_owner_bot_ids(&mut *connection, principal.owner).await?;
+            let limits = PublishingLimits::from(&settings.publishing);
+            let usage = repository::find_publishing_usage(connection, &bots, &limits).await?;
+            check_usage(&usage, publication, document_bytes, &limits)
+                .map_err(PublishingAllowanceError::from)?;
+        }
+    }
+    Ok(())
+}
+
+pub(super) async fn find_article_cooldown(
+    connection: &mut PgConnection,
+    publisher: Publisher<'_>,
+    article: ArticleId,
+) -> Result<Option<ArticleCooldown>, sqlx::Error> {
+    let Publisher::Bot {
+        principal,
+        settings,
+    } = publisher
+    else {
+        return Ok(None);
+    };
+    let bots = list_owner_bot_ids(&mut *connection, principal.owner).await?;
+    let Some(seconds) = repository::find_seconds_since_edit_by(connection, article, &bots).await?
+    else {
+        return Ok(None);
+    };
+    let elapsed = Duration::try_from_secs_f64(seconds.max(0.0)).unwrap_or(Duration::ZERO);
+    Ok(settings
+        .article_cooldown
+        .checked_sub(elapsed)
+        .filter(|retry_after| !retry_after.is_zero())
+        .map(|retry_after| ArticleCooldown { retry_after }))
 }
 
 fn check_usage(

@@ -301,3 +301,23 @@ impl TokenRevocationReason {
         }
     }
 }
+
+#[derive(sqlx::FromRow)]
+pub(super) struct PrincipalRow {
+    pub(super) token_id: Uuid,
+    pub(super) bot_id: IdentityId,
+    pub(super) username: String,
+    pub(super) owner_id: IdentityId,
+    pub(super) scopes: Vec<String>,
+    pub(super) grants: Vec<String>,
+    pub(super) expires_at: Option<String>,
+    pub(super) used_recently: bool,
+    pub(super) inactive: bool,
+}
+
+#[derive(sqlx::FromRow)]
+pub(super) struct PublicationStanding {
+    pub(super) inactive: bool,
+    pub(super) scoped: bool,
+    pub(super) granted: bool,
+}

@@ -13,4 +13,4 @@ pub use models::{
 pub use service::{
     LicenceConsentError, LicenceConsentRequired, article_consent_status, profile_consent_status,
 };
-pub(crate) use service::{require_article_consent, require_profile_consent};
+pub(crate) use service::{has_current_consent, require_article_consent, require_profile_consent};

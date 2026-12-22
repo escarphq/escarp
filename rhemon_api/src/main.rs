@@ -8,7 +8,7 @@ use instance_commands::{InstanceCommand, InstanceCommandError};
 use rhemon_api::database::{MigrationStateError, RuntimeRoleError};
 use rhemon_api::{
     accounts::{
-        self, OperatorPasswordResetError, OperatorVerification, VerifyAccountError,
+        self, BotSettings, OperatorPasswordResetError, OperatorVerification, VerifyAccountError,
         issue_password_reset_by_operator, verify_account_by_operator,
     },
     app,
@@ -582,6 +582,10 @@ async fn run(config: Config) -> Result<(), StartupError> {
     .with_document_reads(Arc::new(DocumentReads::new(
         config.document_reads.memory_bytes,
     )))
+    .with_bots(BotSettings::new(
+        &config.bots,
+        config.articles.document_write_concurrency,
+    ))
     .with_drafts(&config.drafts)
     .with_media(Arc::clone(&media_state))
     .with_search(Arc::clone(&search))

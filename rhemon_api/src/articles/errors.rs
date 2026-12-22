@@ -94,6 +94,7 @@ impl From<CreateArticleError> for ApiError {
                 reject_taken_language(&error, article)
             }
             CreateArticleError::AccountRestricted(restricted) => restricted.into(),
+            CreateArticleError::Bot(error) => error.into(),
             CreateArticleError::LicenceConsent(error) => error.into(),
             CreateArticleError::StoredDocument(error) => Self::internal(error),
             CreateArticleError::Database(error) => Self::internal(error),
@@ -117,6 +118,12 @@ impl From<PublishRevisionError> for ApiError {
             PublishRevisionError::MediaNotReleased(id) => reject_unreleased_media(&error, id),
             PublishRevisionError::AccountRestricted(restricted) => restricted.into(),
             PublishRevisionError::ArticleProtected(protected) => protected.into(),
+            PublishRevisionError::Bot(error) => error.into(),
+            PublishRevisionError::ArticleCooldown(cooldown) => Self::LimitReached {
+                code: "article_cooldown",
+                message: cooldown.to_string(),
+                retry_after: cooldown.retry_after,
+            },
             PublishRevisionError::LicenceConsent(error) => error.into(),
             error => Self::internal(error),
         }

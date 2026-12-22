@@ -249,7 +249,7 @@ pub(super) fn author_lock_key(author: IdentityId) -> i32 {
 
 pub(super) async fn find_publishing_usage(
     connection: &mut PgConnection,
-    author: IdentityId,
+    authors: &[IdentityId],
     limits: &PublishingLimits,
 ) -> Result<PublishingUsage, sqlx::Error> {
     sqlx::query_as(
@@ -266,13 +266,29 @@ pub(super) async fn find_publishing_usage(
                     pg_column_size(document) AS stored_bytes,
                     extract(epoch FROM now() - created_at)::float8 AS age
              FROM article_revisions
-             WHERE author_identity_id = $1
+             WHERE author_identity_id = ANY($1)
                AND created_at > now() - make_interval(secs => GREATEST($2, $3))
          ) AS recent",
     )
-    .bind(author)
+    .bind(authors)
     .bind(limits.window.as_secs_f64())
     .bind(limits.stored_bytes_window.as_secs_f64())
+    .fetch_one(connection)
+    .await
+}
+
+pub(super) async fn find_seconds_since_edit_by(
+    connection: &mut PgConnection,
+    article: ArticleId,
+    authors: &[IdentityId],
+) -> Result<Option<f64>, sqlx::Error> {
+    sqlx::query_scalar(
+        "SELECT extract(epoch FROM now() - max(created_at))::float8
+         FROM article_revisions
+         WHERE article_id = $1 AND author_identity_id = ANY($2)",
+    )
+    .bind(article)
+    .bind(authors)
     .fetch_one(connection)
     .await
 }

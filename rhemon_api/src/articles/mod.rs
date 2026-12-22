@@ -58,10 +58,12 @@ pub use languages::{
     ArticleLanguageChange, ArticleLanguageChangeId, ArticleLanguageChangePage,
     list_article_language_changes,
 };
+pub use limits::ArticleCooldown;
 pub use limits::{
     ArticleState, Publication, PublishingAllowanceError, PublishingLimitExceeded, PublishingLimits,
     check_publishing_allowance,
 };
+pub(crate) use limits::{Publisher, check_bot_publishing_allowance};
 pub use models::{
     ArticleCursor, ArticleCursorError, ArticleId, ArticleLookup, ArticlePage, ArticleReference,
     ArticleRevision, ArticleSummary, PageSize, PageSizeError, PublishedRevision, RandomArticle,

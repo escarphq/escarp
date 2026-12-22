@@ -20,9 +20,9 @@ use crate::{
     },
     articles::{
         ArticleId, ArticleLookup, ArticleSlug, ArticleSlugError, CreateArticleError, NewArticle,
-        PublishRevisionError, PublishingLimits, RedactionGuardError, RevisionId, RevisionSummary,
-        TextKind, check_redactions, create_article_in_transaction, find_subject_of_revision,
-        lock_subject_for_creation, publish_revision_in_transaction,
+        PublishRevisionError, Publisher, PublishingLimits, RedactionGuardError, RevisionId,
+        RevisionSummary, TextKind, check_redactions, create_article_in_transaction,
+        find_subject_of_revision, lock_subject_for_creation, publish_revision_in_transaction,
     },
     content_language::ContentLanguage,
     document_reads::{DocumentReadPermit, DocumentReads, DocumentReadsBusy},
@@ -600,10 +600,12 @@ pub async fn publish_draft(
             &mut transaction,
             &ArticleLookup::Id(article_id),
             RevisionId::from(base),
-            owner,
+            Publisher::Account {
+                author: owner,
+                limits,
+            },
             &document,
             summary,
-            limits,
             licence,
         )
         .await
@@ -618,7 +620,10 @@ pub async fn publish_draft(
             create_article_in_transaction(
                 &mut transaction,
                 &NewArticle {
-                    author: owner,
+                    publisher: Publisher::Account {
+                        author: owner,
+                        limits,
+                    },
                     slug: &slug,
                     language: draft_language(&locked),
                     text_kind: locked.text_kind.as_deref().map(TextKind::from_stored),
@@ -627,7 +632,6 @@ pub async fn publish_draft(
                     translation_source: locked.translation_source_revision_id,
                     licence,
                 },
-                limits,
             )
             .await
             .map_err(PublishDraftError::Create)?

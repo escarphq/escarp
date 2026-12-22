@@ -1,18 +1,23 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 
 use axum::{
-    Json, Router,
+    Extension, Json, Router,
     extract::{Path, State, rejection::JsonRejection},
     http::StatusCode,
     response::{IntoResponse, Response},
     routing::{get, post, put},
 };
+use std::time::Duration;
+
 use serde::{Deserialize, Deserializer, Serialize};
 use uuid::Uuid;
 
 use super::{
+    BotCapability, BotPrincipal, BotPublicationError, BotState,
     models::{Bot, BotCapabilityRequest, BotToken},
+    routes::INTROSPECTION_ROUTE,
     service::{self, BotError},
+    settings::{BotRequestLimits, BotWriteBusy},
     validation::{
         BotChanges, BotDetails, BotInputError, NewBot, NewToken, parse_capability,
         parse_request_reason,
@@ -20,7 +25,8 @@ use super::{
 };
 use crate::{
     accounts::{
-        ContributorSession, CsrfProtectedSession, CurrentSession, UsernameError, private_json,
+        ContributorSession, CsrfProtectedSession, CurrentSession, IdentityId, UsernameError,
+        private_json,
     },
     error::ApiError,
     moderation::read_moderation_body,
@@ -28,6 +34,7 @@ use crate::{
 };
 
 const INVALID_BOT: &str = "invalid_bot";
+const BOT_WRITE_RETRY_AFTER: Duration = Duration::from_secs(5);
 
 pub(crate) fn routes() -> Router<AppState> {
     Router::new()
@@ -53,6 +60,79 @@ pub(crate) fn routes() -> Router<AppState> {
             "/api/v1/bots/{bot_id}/capability-requests",
             post(request_capability),
         )
+        .route(INTROSPECTION_ROUTE, get(show_principal))
+}
+
+impl From<BotPublicationError> for ApiError {
+    fn from(error: BotPublicationError) -> Self {
+        match error {
+            BotPublicationError::InvalidToken => Self::InvalidBearerToken,
+            BotPublicationError::Inactive => Self::forbidden("bot_inactive", error),
+            BotPublicationError::MissingCapability(_) => {
+                Self::forbidden("missing_capability", error)
+            }
+            BotPublicationError::OwnerConsentRequired => {
+                Self::forbidden("owner_consent_required", error)
+            }
+            BotPublicationError::Database(error) => Self::internal(error),
+        }
+    }
+}
+
+impl From<BotWriteBusy> for ApiError {
+    fn from(error: BotWriteBusy) -> Self {
+        match error {
+            BotWriteBusy::BotWriting => Self::LimitReached {
+                code: "too_many_concurrent_requests",
+                message: error.to_string(),
+                retry_after: BOT_WRITE_RETRY_AFTER,
+            },
+            BotWriteBusy::DocumentWrites => Self::ServiceBusy {
+                retry_after: BOT_WRITE_RETRY_AFTER,
+            },
+        }
+    }
+}
+
+#[derive(Serialize)]
+struct PrincipalResponse<'a> {
+    bot: PrincipalBot<'a>,
+    token: PrincipalToken<'a>,
+    limits: BotRequestLimits,
+}
+
+#[derive(Serialize)]
+struct PrincipalBot<'a> {
+    id: IdentityId,
+    username: &'a str,
+    state: BotState,
+    capabilities: &'a [BotCapability],
+}
+
+#[derive(Serialize)]
+struct PrincipalToken<'a> {
+    id: Uuid,
+    expires_at: Option<&'a str>,
+}
+
+async fn show_principal(
+    State(state): State<AppState>,
+    principal: Option<Extension<BotPrincipal>>,
+) -> Result<Response, ApiError> {
+    let Extension(principal) = principal.ok_or(ApiError::InvalidBearerToken)?;
+    Ok(private_json(PrincipalResponse {
+        bot: PrincipalBot {
+            id: principal.bot,
+            username: &principal.username,
+            state: BotState::Active,
+            capabilities: &principal.capabilities,
+        },
+        token: PrincipalToken {
+            id: principal.token,
+            expires_at: principal.expires_at.as_deref(),
+        },
+        limits: state.bots.describe_limits(),
+    }))
 }
 
 impl From<BotError> for ApiError {

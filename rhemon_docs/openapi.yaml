@@ -2148,6 +2148,9 @@ paths:
         only with the `language` it was returned for. With `include=preview`
         every entry also carries a `preview` of its current revision.
       tags: [articles]
+      security:
+        - {}
+        - botToken: []
       parameters:
         - $ref: "#/components/parameters/ContentLanguageFilter"
         - name: cursor
@@ -2210,10 +2213,25 @@ paths:
         the session. Any signed-in account may create articles. Translations
         are published through drafts; `translation_source_revision_id` is
         rejected here (`invalid_request_body`).
+
+        Bots need the capability `articles.create` in the scopes of the token
+        and a current grant of it from the moderation team
+        (`403 missing_capability`), and the owner of the bot must have
+        confirmed the current licence terms themselves
+        (`403 owner_consent_required`). The bot confirms the licence of the
+        article through the `licence` field. Bots must send a non-empty
+        `summary` (`400 summary_required`). A bot is rejected when it or its
+        owner is restricted (`403 account_restricted`). All bots of one owner
+        share one publishing budget (`429 rate_limited`), and each bot may have
+        only one write in progress (`429 too_many_concurrent_requests`). Bots
+        use at most half of the document write capacity
+        (`503 service_busy`). The limits are listed by `showBotPrincipal`.
       tags: [articles]
       security:
         - sessionCookie: []
           csrfToken: []
+        - botToken: []
+        - botToken: []
       requestBody:
         required: true
         content:
@@ -2252,7 +2270,7 @@ paths:
             Invalid input. Codes: `invalid_request_body`, `invalid_slug`,
             `invalid_language`, `language_required`, `invalid_text_kind`,
             `invalid_summary`, `invalid_title`, `unknown_content`,
-            `unavailable_media` and the
+            `unavailable_media`, `summary_required` (bots only) and the
             document validation codes such as
             `invalid_document`, `missing_frame`, `invalid_text` or
             `canvas_too_tall`. Document
@@ -2301,6 +2319,9 @@ paths:
         Returns the identifier, slug and language of a randomly chosen
         published article. Every request picks again.
       tags: [articles]
+      security:
+        - {}
+        - botToken: []
       parameters:
         - $ref: "#/components/parameters/ContentLanguageFilter"
       responses:
@@ -2356,6 +2377,9 @@ paths:
         Returns the current revision of an article with its document in the
         canonical format.
       tags: [articles]
+      security:
+        - {}
+        - botToken: []
       parameters:
         - $ref: "#/components/parameters/Article"
         - $ref: "#/components/parameters/IfNoneMatch"
@@ -2384,6 +2408,9 @@ paths:
         address, current revision and title of the article on every page. Pass
         `next_cursor` as `cursor` to request the following page.
       tags: [articles]
+      security:
+        - {}
+        - botToken: []
       parameters:
         - $ref: "#/components/parameters/Article"
         - name: cursor
@@ -2473,10 +2500,27 @@ paths:
         with the revision. A revision never changes the language or the slug
         of its article, not even with a new title; a `language` in the request
         is rejected with `invalid_request_body`.
+
+        Bots need the capability `articles.edit` in the scopes of the token
+        and a current grant of it from the moderation team
+        (`403 missing_capability`), and the owner of the bot must have
+        confirmed the current licence terms themselves
+        (`403 owner_consent_required`). The bot confirms the licence of the
+        article through the `licence` field. Bots must send a non-empty
+        `summary` (`400 summary_required`). Bots cannot change protected
+        articles (`403 article_protected`) and are rejected when the bot or its
+        owner is restricted (`403 account_restricted`). All bots of one owner
+        share one publishing budget (`429 rate_limited`), may edit the same
+        article at most once per cooldown window
+        (`429 article_cooldown` with `Retry-After`), and each bot may have only
+        one write in progress (`429 too_many_concurrent_requests`). Bots use at
+        most half of the document write capacity (`503 service_busy`). The
+        limits are listed by `showBotPrincipal`.
       tags: [articles]
       security:
         - sessionCookie: []
           csrfToken: []
+        - botToken: []
       parameters:
         - $ref: "#/components/parameters/Article"
       requestBody:
@@ -2502,7 +2546,8 @@ paths:
         "400":
           description: >
             Invalid input. Codes: `invalid_request_body`, `invalid_summary`,
-            `invalid_title`, `unknown_content`, `unavailable_media` and the
+            `invalid_title`, `unknown_content`, `unavailable_media`,
+            `summary_required` (bots only) and the
             document validation codes, including `canvas_too_tall`. Document
             errors carry the offending node or object in `details.location`
             when known.
@@ -2555,6 +2600,9 @@ paths:
         of their own, so `language` and `text_kind` are always the current
         values of the article.
       tags: [articles]
+      security:
+        - {}
+        - botToken: []
       parameters:
         - $ref: "#/components/parameters/Article"
         - name: revision
@@ -2692,6 +2740,9 @@ paths:
         changes beyond 4 MiB appear without their contents. Content that a
         redaction removed never appears.
       tags: [articles]
+      security:
+        - {}
+        - botToken: []
       parameters:
         - $ref: "#/components/parameters/Article"
         - name: to
@@ -3204,6 +3255,9 @@ paths:
         an article was created with is not a change. Pass `next_cursor` as
         `cursor` to request the following page.
       tags: [articles]
+      security:
+        - {}
+        - botToken: []
       parameters:
         - $ref: "#/components/parameters/Article"
         - name: cursor
@@ -3268,6 +3322,9 @@ paths:
         the language history. Pass `next_cursor` as `cursor` to request the
         following page.
       tags: [articles]
+      security:
+        - {}
+        - botToken: []
       parameters:
         - $ref: "#/components/parameters/Article"
         - name: cursor
@@ -3604,6 +3661,9 @@ paths:
         `en`, `en-GB` and `en-US` are different languages and can be linked
         side by side.
       tags: [articles]
+      security:
+        - {}
+        - botToken: []
       parameters:
         - $ref: "#/components/parameters/Article"
         - $ref: "#/components/parameters/IfNoneMatch"
@@ -4232,6 +4292,9 @@ paths:
         `next_cursor` as `cursor` to request the following page and use a
         cursor only with the filters it was returned for.
       tags: [articles]
+      security:
+        - {}
+        - botToken: []
       parameters:
         - $ref: "#/components/parameters/ChangeKinds"
         - $ref: "#/components/parameters/ContentLanguageFilter"
@@ -4301,6 +4364,9 @@ paths:
         never finds outdated content. Caches may keep a response for up to 60
         seconds.
       tags: [articles]
+      security:
+        - {}
+        - botToken: []
       parameters:
         - name: q
           in: query
@@ -5177,6 +5243,65 @@ paths:
             application/json:
               schema:
                 $ref: "#/components/schemas/Error"
+  /api/v1/bot:
+    get:
+      operationId: showBotPrincipal
+      summary: Show the authenticated bot
+      description: >
+        Returns the bot of the presented token, the token and the request and
+        publishing limits that apply to bots. Only bot tokens can use this
+        operation.
+      tags: [bots]
+      security:
+        - botToken: []
+      responses:
+        "200":
+          description: The bot, its token and its limits.
+          headers:
+            Cache-Control:
+              $ref: "#/components/headers/NoStore"
+            RateLimit-Limit:
+              $ref: "#/components/headers/RateLimitLimit"
+            RateLimit-Remaining:
+              $ref: "#/components/headers/RateLimitRemaining"
+            RateLimit-Reset:
+              $ref: "#/components/headers/RateLimitReset"
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/BotPrincipal"
+        "400":
+          description: >
+            The request carries a session cookie together with a bearer token
+            or several `Authorization` headers. Code: `ambiguous_credentials`.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+        "401":
+          description: >
+            The token is missing, invalid, revoked or expired. Code:
+            `invalid_token`.
+          headers:
+            WWW-Authenticate:
+              description: The challenge `Bearer error="invalid_token"`.
+              schema:
+                type: string
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+        "403":
+          description: >
+            The bot is paused, disabled or retired (`bot_inactive`), or its
+            owner has no admission on a private instance
+            (`instance_access_required`).
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+        "429":
+          $ref: "#/components/responses/RateLimited"
   /api/v1/bots:
     post:
       operationId: createBot
@@ -5520,8 +5645,8 @@ paths:
         password of the account. The secret is returned only in this response
         and cannot be shown again. A token consists of `rbt_`, followed by 64
         lowercase hexadecimal characters and an 8-character CRC32 checksum.
-        Bearer authentication with these tokens is not available yet; it
-        follows in a later change. A bot can have at most 5 active tokens, and
+        Bots authenticate with the secret as a bearer token; see the
+        `botToken` security scheme. A bot can have at most 5 active tokens, and
         an account can create at most 10 tokens within 24 hours. Bots of other
         accounts answer `404`.
       tags: [bots]
@@ -6049,6 +6174,9 @@ paths:
         usernames, accounts with an unverified email address and deleted
         accounts all give the same response.
       tags: [users]
+      security:
+        - {}
+        - botToken: []
       parameters:
         - name: username
           in: path
@@ -6092,6 +6220,9 @@ paths:
         usernames, accounts with an unverified email address and deleted
         accounts all give the same response.
       tags: [users]
+      security:
+        - {}
+        - botToken: []
       parameters:
         - name: username
           in: path
@@ -6141,6 +6272,9 @@ paths:
         without a profile document and withdrawn documents all give the same
         response.
       tags: [users]
+      security:
+        - {}
+        - botToken: []
       parameters:
         - name: username
           in: path
@@ -6327,6 +6461,9 @@ paths:
         including unpublished media of the caller, is `missing`. Duplicates
         are answered once; entries keep the order of their first occurrence.
       tags: [media]
+      security:
+        - {}
+        - botToken: []
       parameters:
         - $ref: "#/components/parameters/MediaIds"
       responses:
@@ -6349,6 +6486,9 @@ paths:
         Returns published media to everyone. Unpublished media is only
         returned to its uploader; to anyone else it does not exist.
       tags: [media]
+      security:
+        - {}
+        - botToken: []
       parameters:
         - $ref: "#/components/parameters/MediaId"
       responses:
@@ -6558,6 +6698,9 @@ paths:
         as its metadata. Variants are re-encoded without embedded metadata;
         the uploaded original is never delivered.
       tags: [media]
+      security:
+        - {}
+        - botToken: []
       parameters:
         - $ref: "#/components/parameters/MediaId"
         - name: variant
@@ -7268,6 +7411,33 @@ components:
       in: header
       name: X-CSRF-Token
       description: The `csrf_token` of the current session.
+    botToken:
+      type: http
+      scheme: bearer
+      description: >
+        Token of a bot, sent as `Authorization: Bearer <token>`. A token
+        consists of `rbt_`, followed by 64 lowercase hexadecimal characters
+        and an 8-character hexadecimal checksum. Only the `Authorization`
+        header is accepted, never a query parameter. Other authorization
+        schemes are ignored. A request with a bearer token must not carry a
+        session cookie or further `Authorization` headers
+        (`400 ambiguous_credentials`). Invalid,
+        revoked and expired tokens answer `401 invalid_token` with
+        `WWW-Authenticate: Bearer error="invalid_token"`; a client that
+        presents many rejected tokens is limited (`429 rate_limited`). A
+        paused, disabled or retired bot answers `403 bot_inactive`. Bots may
+        only use the operations that list this scheme; every other endpoint
+        answers `403 bot_not_permitted`. On a private instance a bot needs the
+        admission of its owner (`403 instance_access_required`). Responses to
+        authenticated bot requests carry `RateLimit-Limit`,
+        `RateLimit-Remaining` and `RateLimit-Reset` (seconds). Each bot may
+        make 300 requests a minute and all bots of one owner 600 requests a
+        minute, of which searches are limited to 60 a minute per owner; the
+        headers report the tighter limit. Every request with a valid token of
+        an active bot counts, including rejected ones. Responses to bot
+        requests vary on `Authorization`. Exceeding a limit answers
+        `429 rate_limited` with `Retry-After`. Publishing is bound by further
+        limits, see `createArticle` and `publishArticleRevision`.
   schemas:
     PendingVerification:
       type: object
@@ -7324,6 +7494,74 @@ components:
         `paused` was set by the owner, `disabled` by the moderation team.
         `retired` is permanent and takes precedence, then `disabled`, then
         `paused`.
+    BotPrincipal:
+      type: object
+      required: [bot, token, limits]
+      properties:
+        bot:
+          type: object
+          required: [id, username, state, capabilities]
+          properties:
+            id:
+              type: string
+              format: uuid
+            username:
+              type: string
+            state:
+              $ref: "#/components/schemas/BotState"
+              description: Always `active`, because other bots are rejected.
+            capabilities:
+              type: array
+              items:
+                $ref: "#/components/schemas/BotCapability"
+        token:
+          type: object
+          required: [id, expires_at]
+          properties:
+            id:
+              type: string
+              format: uuid
+            expires_at:
+              type: [string, "null"]
+              format: date-time
+        limits:
+          type: object
+          required: [requests, publishing]
+          properties:
+            requests:
+              type: object
+              required: [per_bot, per_owner, searches_per_owner, window_seconds]
+              properties:
+                per_bot:
+                  type: integer
+                per_owner:
+                  type: integer
+                searches_per_owner:
+                  type: integer
+                window_seconds:
+                  type: integer
+            publishing:
+              type: object
+              required:
+                - creations
+                - revisions
+                - window_seconds
+                - stored_bytes
+                - stored_bytes_window_seconds
+                - article_cooldown_seconds
+              properties:
+                creations:
+                  type: integer
+                revisions:
+                  type: integer
+                window_seconds:
+                  type: integer
+                stored_bytes:
+                  type: integer
+                stored_bytes_window_seconds:
+                  type: integer
+                article_cooldown_seconds:
+                  type: integer
     BotTokenState:
       type: string
       enum: [active, expired, revoked]
@@ -12744,6 +12982,18 @@ components:
                 quota_bytes:
                   type: integer
   headers:
+    RateLimitLimit:
+      description: Requests allowed in the current window by the tighter limit.
+      schema:
+        type: integer
+    RateLimitRemaining:
+      description: Requests left in the current window by the tighter limit.
+      schema:
+        type: integer
+    RateLimitReset:
+      description: Seconds until the window of the tighter limit ends.
+      schema:
+        type: integer
     RetryAfter:
       description: Seconds to wait before retrying.
       schema:
@@ -12785,7 +13035,12 @@ components:
         quota of stored revision bytes, within the configured window
         (`rate_limited`), or is already sending two request bodies to the
         article and draft write endpoints at once
-        (`too_many_concurrent_requests`, retry after `Retry-After`).
+        (`too_many_concurrent_requests`, retry after `Retry-After`). For
+        bots, the limits apply to all bots of the owner together
+        (`rate_limited`); a bot may also edit the same article only once per
+        cooldown window shared by the bots of its owner (`article_cooldown`),
+        and has one write in progress at a time
+        (`too_many_concurrent_requests`).
       headers:
         Retry-After:
           $ref: "#/components/headers/RetryAfter"
@@ -12797,7 +13052,8 @@ components:
       description: >
         The server is processing as many article documents as it allows at
         once, or is receiving as many request bodies as its memory allows.
-        Code: `service_busy`.
+        Bots may use only half of the document write capacity. Code:
+        `service_busy`.
       headers:
         Retry-After:
           $ref: "#/components/headers/RetryAfter"
@@ -12958,6 +13214,10 @@ components:
         The `X-CSRF-Token` header is missing or invalid
         (`csrf_token_invalid`), or the account is restricted
         (`account_restricted`; `details` contains `reason` and `expires_at`).
+        For bots, `missing_capability` means the token or a current grant of
+        the capability is missing, `owner_consent_required` means the owner
+        has not confirmed the current licence terms, and
+        `account_restricted` also applies when the owner is restricted.
       content:
         application/json:
           schema:
@@ -12969,7 +13229,10 @@ components:
         (`account_restricted`; `details` contains `reason` and `expires_at`),
         or an article is protected and the account lacks
         `articles.edit_protected` (`article_protected`; `details` contains
-        `expires_at`).
+        `expires_at`). Bots hold no permissions and are always rejected on
+        protected articles. Bot-specific codes are `missing_capability`,
+        `owner_consent_required` and `account_restricted` for a restricted
+        owner.
       content:
         application/json:
           schema:

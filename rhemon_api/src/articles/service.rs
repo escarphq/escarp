@@ -11,7 +11,9 @@ use super::{
     PublishingLimits, RandomArticle, RevisionId, RevisionMetadata, RevisionPage, RevisionSummary,
     TextKind, TranslationSource,
     addresses::claim_address,
-    limits::reserve_publication,
+    limits::{
+        ArticleCooldown, Publisher, PublisherError, find_article_cooldown, reserve_publisher,
+    },
     previews::record_article_preview,
     protections::require_editable,
     redaction_guard::{RedactionGuardError, check_redactions, copy_markers, reject_redacted_title},
@@ -19,7 +21,7 @@ use super::{
     translations::{join_source_group, lock_translation_source},
 };
 use crate::{
-    accounts::{AccountRestricted, IdentityId},
+    accounts::{AccountRestricted, BotPublicationError, IdentityId},
     content_language::{ContentLanguage, ContentLanguageFilter},
     document_reads::{DocumentReadPermit, DocumentReads, DocumentReadsBusy},
     licences::{LicenceConsentError, LicenceReference, require_article_consent},
@@ -61,6 +63,8 @@ pub enum CreateArticleError {
     LicenceConsent(LicenceConsentError),
     #[error(transparent)]
     AccountRestricted(#[from] AccountRestricted),
+    #[error(transparent)]
+    Bot(#[from] BotPublicationError),
     #[error(transparent)]
     Database(#[from] sqlx::Error),
 }
@@ -130,6 +134,15 @@ impl From<PublishingAllowanceError> for CreateArticleError {
     }
 }
 
+impl From<PublisherError> for CreateArticleError {
+    fn from(error: PublisherError) -> Self {
+        match error {
+            PublisherError::Allowance(error) => error.into(),
+            PublisherError::Bot(error) => error.into(),
+        }
+    }
+}
+
 #[derive(Debug, thiserror::Error)]
 pub enum PublishRevisionError {
     #[error("the article does not exist")]
@@ -158,6 +171,10 @@ pub enum PublishRevisionError {
     AccountRestricted(#[from] AccountRestricted),
     #[error(transparent)]
     ArticleProtected(#[from] ArticleProtected),
+    #[error(transparent)]
+    Bot(#[from] BotPublicationError),
+    #[error(transparent)]
+    ArticleCooldown(#[from] ArticleCooldown),
     #[error(transparent)]
     Database(#[from] sqlx::Error),
 }
@@ -210,6 +227,15 @@ impl From<PublishingAllowanceError> for PublishRevisionError {
     }
 }
 
+impl From<PublisherError> for PublishRevisionError {
+    fn from(error: PublisherError) -> Self {
+        match error {
+            PublisherError::Allowance(error) => error.into(),
+            PublisherError::Bot(error) => error.into(),
+        }
+    }
+}
+
 #[derive(Debug, thiserror::Error)]
 pub enum FindArticleError {
     #[error("the article or revision does not exist")]
@@ -223,7 +249,7 @@ pub enum FindArticleError {
 }
 
 pub(crate) struct NewArticle<'a> {
-    pub(crate) author: IdentityId,
+    pub(crate) publisher: Publisher<'a>,
     pub(crate) slug: &'a ArticleSlug,
     pub(crate) language: ContentLanguage,
     pub(crate) text_kind: Option<TextKind>,
@@ -245,11 +271,10 @@ pub async fn create_article(
     limits: &PublishingLimits,
     licence: Option<&LicenceReference>,
 ) -> Result<PublishedRevision, CreateArticleError> {
-    let mut transaction = db.begin().await?;
-    let published = create_article_in_transaction(
-        &mut transaction,
+    publish_new_article(
+        db,
         &NewArticle {
-            author,
+            publisher: Publisher::Account { author, limits },
             slug,
             language,
             text_kind: Some(text_kind),
@@ -258,9 +283,16 @@ pub async fn create_article(
             translation_source: None,
             licence,
         },
-        limits,
     )
-    .await?;
+    .await
+}
+
+pub(crate) async fn publish_new_article(
+    db: &PgPool,
+    article: &NewArticle<'_>,
+) -> Result<PublishedRevision, CreateArticleError> {
+    let mut transaction = db.begin().await?;
+    let published = create_article_in_transaction(&mut transaction, article).await?;
     transaction.commit().await?;
     Ok(published)
 }
@@ -268,10 +300,9 @@ pub async fn create_article(
 pub(crate) async fn create_article_in_transaction(
     transaction: &mut PgConnection,
     article: &NewArticle<'_>,
-    limits: &PublishingLimits,
 ) -> Result<PublishedRevision, CreateArticleError> {
     let &NewArticle {
-        author,
+        publisher,
         slug,
         language,
         text_kind,
@@ -288,13 +319,13 @@ pub(crate) async fn create_article_in_transaction(
     let encoded = repository::encode_document(document)?;
     let article_id = ArticleId::generate();
     let revision_id = RevisionId::generate();
+    let author = publisher.author();
 
-    reserve_publication(
+    reserve_publisher(
         &mut *transaction,
-        author,
+        publisher,
         Publication::Article,
         encoded_size(&encoded),
-        limits,
     )
     .await?;
     let source_article = match translation_source {
@@ -387,15 +418,35 @@ pub async fn publish_revision(
     limits: &PublishingLimits,
     licence: Option<&LicenceReference>,
 ) -> Result<PublishedRevision, PublishRevisionError> {
+    publish_revision_as(
+        db,
+        article,
+        base,
+        Publisher::Account { author, limits },
+        document,
+        summary,
+        licence,
+    )
+    .await
+}
+
+pub(crate) async fn publish_revision_as(
+    db: &PgPool,
+    article: &ArticleLookup,
+    base: RevisionId,
+    publisher: Publisher<'_>,
+    document: &Document,
+    summary: &RevisionSummary,
+    licence: Option<&LicenceReference>,
+) -> Result<PublishedRevision, PublishRevisionError> {
     let mut transaction = db.begin().await?;
     let published = publish_revision_in_transaction(
         &mut transaction,
         article,
         base,
-        author,
+        publisher,
         document,
         summary,
-        limits,
         licence,
     )
     .await?;
@@ -403,34 +454,35 @@ pub async fn publish_revision(
     Ok(published)
 }
 
-#[allow(clippy::too_many_arguments)]
 pub(crate) async fn publish_revision_in_transaction(
     transaction: &mut PgConnection,
     article: &ArticleLookup,
     base: RevisionId,
-    author: IdentityId,
+    publisher: Publisher<'_>,
     document: &Document,
     summary: &RevisionSummary,
-    limits: &PublishingLimits,
     licence: Option<&LicenceReference>,
 ) -> Result<PublishedRevision, PublishRevisionError> {
     reject_redacted_title(document)?;
     let title = ArticleTitle::from_document(document)?;
     let encoded = repository::encode_document(document)?;
     let revision_id = RevisionId::generate();
+    let author = publisher.author();
 
-    reserve_publication(
+    reserve_publisher(
         &mut *transaction,
-        author,
+        publisher,
         Publication::Revision,
         encoded_size(&encoded),
-        limits,
     )
     .await?;
     let (article, head) = repository::lock_article_head(&mut *transaction, article)
         .await?
         .ok_or(PublishRevisionError::NotFound)?;
     require_editable(&mut *transaction, article, author).await?;
+    if let Some(cooldown) = find_article_cooldown(&mut *transaction, publisher, article).await? {
+        return Err(cooldown.into());
+    }
     if head != base {
         return Err(PublishRevisionError::Conflict { head });
     }

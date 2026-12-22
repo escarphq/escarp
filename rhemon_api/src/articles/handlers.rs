@@ -19,24 +19,25 @@ use serde_json::Value;
 use uuid::Uuid;
 
 use super::{
-    ArticleCursor, ArticleId, ArticleLookup, ArticleRevision, ArticleSlug, PageSize, Publication,
-    RandomArticle, RevisionId, RevisionSummary, addresses, changes, check_publishing_allowance,
-    check_restore_allowance, check_restore_preconditions, comparisons, create_article, discussions,
+    ArticleCursor, ArticleId, ArticleLookup, ArticleRevision, ArticleSlug, NewArticle, PageSize,
+    Publication, Publisher, RandomArticle, RevisionId, RevisionSummary, addresses, changes,
+    check_bot_publishing_allowance, check_publishing_allowance, check_restore_allowance,
+    check_restore_preconditions, comparisons, discussions,
     errors::{reject_document, reject_request_body},
     find_article, find_random_article, find_revision, language_address_history, languages,
     licence_consents, list_articles, list_revisions, notifications,
     previews::load_previews,
-    protections, publish_revision,
+    protections,
     responses::{
         ArticleListResponse, ArticleResponse, RandomArticleResponse, RevisionListResponse,
     },
     restore_revision, search,
-    service::find_published_revision,
+    service::{find_published_revision, publish_new_article, publish_revision_as},
     text_kinds::{self, parse_requested_text_kind},
     translations, watchlist,
 };
 use crate::{
-    accounts::{ContributorSession, IdentityId},
+    accounts::{BotWrite, Contributor, ContributorSession, IdentityId},
     caching::{respond_with_public_json, respond_with_revalidated_json},
     content_language::{ContentLanguage, parse_language_filter, parse_requested_language},
     error::ApiError,
@@ -319,18 +320,17 @@ pub(super) fn parse_timestamp_cursor(
 
 async fn create_article_from_request(
     State(state): State<AppState>,
-    ContributorSession(session): ContributorSession,
+    contributor: Contributor,
     request: Request,
 ) -> Result<Response, ApiError> {
-    check_publishing_allowance(
-        &state.db,
-        session.user_id,
-        Publication::Article,
-        &state.articles.limits,
-    )
-    .await?;
+    let bot_write = admit_contributor(&state, &contributor, Publication::Article).await?;
     let expected = "slug, language, text_kind, summary and document";
-    let body = receive_write_body(&state, request, session.user_id, expected).await?;
+    let body =
+        receive_write_body(&state, request, contributor.responsible_account(), expected).await?;
+    let _bot_document_write = bot_write
+        .as_ref()
+        .map(BotWrite::begin_document_write)
+        .transpose()?;
     let _document_write = state.articles.begin_document_write()?;
     let request: CreateArticleRequest = body.parse_json(expected)?;
     if request.translation_source_revision_id.is_some() {
@@ -353,19 +353,21 @@ async fn create_article_from_request(
         .map(parse_requested_text_kind)
         .transpose()?
         .unwrap_or_default();
-    let summary = parse_summary(&request.summary)?;
+    let summary = parse_contributed_summary(&contributor, &request.summary)?;
     let document = parse_document(request.document)?;
 
-    let published = create_article(
+    let published = publish_new_article(
         &state.db,
-        session.user_id,
-        &slug,
-        language,
-        text_kind,
-        &document,
-        &summary,
-        &state.articles.limits,
-        request.licence.as_ref(),
+        &NewArticle {
+            publisher: publisher(&state, &contributor),
+            slug: &slug,
+            language,
+            text_kind: Some(text_kind),
+            document: &document,
+            summary: &summary,
+            translation_source: None,
+            licence: request.licence.as_ref(),
+        },
     )
     .await?;
     drop(document);
@@ -380,20 +382,19 @@ async fn create_article_from_request(
 
 async fn publish_article_revision(
     State(state): State<AppState>,
-    ContributorSession(session): ContributorSession,
+    contributor: Contributor,
     path: Result<Path<String>, PathRejection>,
     request: Request,
 ) -> Result<Response, ApiError> {
     let article = parse_article_path(path)?;
-    check_publishing_allowance(
-        &state.db,
-        session.user_id,
-        Publication::Revision,
-        &state.articles.limits,
-    )
-    .await?;
+    let bot_write = admit_contributor(&state, &contributor, Publication::Revision).await?;
     let expected = "base_revision_id, summary and document";
-    let body = receive_write_body(&state, request, session.user_id, expected).await?;
+    let body =
+        receive_write_body(&state, request, contributor.responsible_account(), expected).await?;
+    let _bot_document_write = bot_write
+        .as_ref()
+        .map(BotWrite::begin_document_write)
+        .transpose()?;
     let _document_write = state.articles.begin_document_write()?;
     let request: PublishRevisionRequest = body.parse_json(expected)?;
     if request.language.is_some() {
@@ -402,17 +403,16 @@ async fn publish_article_revision(
             "a revision cannot change the language of its article",
         ));
     }
-    let summary = parse_summary(&request.summary)?;
+    let summary = parse_contributed_summary(&contributor, &request.summary)?;
     let document = parse_document(request.document)?;
 
-    let published = publish_revision(
+    let published = publish_revision_as(
         &state.db,
         &article,
         RevisionId::from(request.base_revision_id),
-        session.user_id,
+        publisher(&state, &contributor),
         &document,
         &summary,
-        &state.articles.limits,
         request.licence.as_ref(),
     )
     .await?;
@@ -495,6 +495,56 @@ pub(super) async fn read_write_request<T: DeserializeOwned>(
         .await
         .map_err(|rejection| reject_request_body(&rejection, expected))?;
     Ok(body)
+}
+
+async fn admit_contributor<'a>(
+    state: &'a AppState,
+    contributor: &Contributor,
+    publication: Publication,
+) -> Result<Option<BotWrite<'a>>, ApiError> {
+    match contributor {
+        Contributor::Account(session) => {
+            check_publishing_allowance(
+                &state.db,
+                session.user_id,
+                publication,
+                &state.articles.limits,
+            )
+            .await?;
+            Ok(None)
+        }
+        Contributor::Bot(principal) => {
+            check_bot_publishing_allowance(&state.db, principal, &state.bots, publication).await?;
+            Ok(Some(state.bots.begin_write(principal.bot)?))
+        }
+    }
+}
+
+fn publisher<'a>(state: &'a AppState, contributor: &'a Contributor) -> Publisher<'a> {
+    match contributor {
+        Contributor::Account(session) => Publisher::Account {
+            author: session.user_id,
+            limits: &state.articles.limits,
+        },
+        Contributor::Bot(principal) => Publisher::Bot {
+            principal,
+            settings: &state.bots,
+        },
+    }
+}
+
+fn parse_contributed_summary(
+    contributor: &Contributor,
+    summary: &str,
+) -> Result<RevisionSummary, ApiError> {
+    let summary = parse_summary(summary)?;
+    if matches!(contributor, Contributor::Bot(_)) && summary.as_str().is_empty() {
+        return Err(ApiError::invalid_request(
+            "summary_required",
+            "bot contributions need a summary",
+        ));
+    }
+    Ok(summary)
 }
 
 pub(super) fn parse_summary(summary: &str) -> Result<RevisionSummary, ApiError> {

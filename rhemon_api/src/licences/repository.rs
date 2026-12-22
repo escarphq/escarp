@@ -30,6 +30,26 @@ pub(super) async fn count_article_consents(
     .await
 }
 
+pub(super) async fn has_current_consent(
+    executor: impl PgExecutor<'_>,
+    account: Uuid,
+) -> Result<bool, sqlx::Error> {
+    sqlx::query_scalar(
+        "SELECT EXISTS (
+                SELECT 1 FROM article_licence_consents
+                WHERE account_id = $1 AND licence_key = $2 AND terms_version = $3
+            ) OR EXISTS (
+                SELECT 1 FROM profile_licence_consents
+                WHERE account_id = $1 AND licence_key = $2 AND terms_version = $3
+            )",
+    )
+    .bind(account)
+    .bind(CURRENT_LICENCE_KEY)
+    .bind(CURRENT_TERMS_VERSION)
+    .fetch_one(executor)
+    .await
+}
+
 pub(super) async fn insert_article_consent(
     connection: &mut PgConnection,
     account: Uuid,

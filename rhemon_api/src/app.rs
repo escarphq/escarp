@@ -29,6 +29,10 @@ pub fn build_router(state: AppState) -> Router {
             state.clone(),
             instance::guard_private_instance,
         ))
+        .layer(middleware::from_fn_with_state(
+            state.clone(),
+            accounts::authenticate_bots,
+        ))
         .layer(PropagateRequestIdLayer::x_request_id())
         .layer(
             TraceLayer::new_for_http()

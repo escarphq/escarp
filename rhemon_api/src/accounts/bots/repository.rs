@@ -5,7 +5,7 @@ use uuid::Uuid;
 
 use super::models::{
     BotCapability, BotCapabilityRequestRow, BotGrantRow, BotRow, BotTokenRow, LockedBot,
-    TokenRevocationReason,
+    PrincipalRow, PublicationStanding, TokenRevocationReason,
 };
 use crate::{
     accounts::{IdentityId, sessions::SessionId},
@@ -15,6 +15,7 @@ use crate::{
 const OWNER_BOTS_LOCK_NAMESPACE: i32 = 0x626f_7473;
 const LISTED_TOKEN_RETENTION_DAYS: i32 = 30;
 const MAX_LISTED_TOKENS: i64 = 100;
+const TOKEN_USE_RESOLUTION_SECONDS: f64 = 60.0;
 
 macro_rules! token_is_active {
     () => {
@@ -66,6 +67,98 @@ macro_rules! bot_columns {
              LEFT JOIN identities AS disablers ON disablers.id = bots.disabled_by"
         )
     };
+}
+
+pub(super) async fn find_token_principal(
+    executor: impl PgExecutor<'_>,
+    token_hash: &[u8; 32],
+) -> Result<Option<PrincipalRow>, sqlx::Error> {
+    sqlx::query_as(concat!(
+        "SELECT bot_tokens.id AS token_id, bots.id AS bot_id, identities.username,
+                bots.owner_id, bot_tokens.scopes,
+                ARRAY(
+                    SELECT capability FROM bot_capability_grants
+                    WHERE bot_id = bots.id AND ended_at IS NULL
+                    ORDER BY capability
+                ) AS grants, ",
+        utc_timestamp!("bot_tokens.expires_at"),
+        " AS expires_at,
+                COALESCE(
+                    bot_tokens.last_used_at > now() - make_interval(secs => $2), false
+                ) AS used_recently,
+                bots.paused_at IS NOT NULL OR bots.disabled_at IS NOT NULL
+                    OR bots.retired_at IS NOT NULL AS inactive
+         FROM bot_tokens
+         JOIN bots ON bots.id = bot_tokens.bot_id
+         JOIN identities ON identities.id = bots.id
+         WHERE bot_tokens.token_hash = $1 AND ",
+        token_is_active!()
+    ))
+    .bind(token_hash.as_slice())
+    .bind(TOKEN_USE_RESOLUTION_SECONDS)
+    .fetch_optional(executor)
+    .await
+}
+
+pub(super) async fn record_token_use(
+    executor: impl PgExecutor<'_>,
+    token: Uuid,
+) -> Result<(), sqlx::Error> {
+    sqlx::query(
+        "UPDATE bot_tokens SET last_used_at = now()
+         WHERE id = $1 AND revoked_at IS NULL
+           AND (last_used_at IS NULL OR last_used_at <= now() - make_interval(secs => $2))",
+    )
+    .bind(token)
+    .bind(TOKEN_USE_RESOLUTION_SECONDS)
+    .execute(executor)
+    .await?;
+    Ok(())
+}
+
+pub(super) async fn share_bot(
+    connection: &mut PgConnection,
+    bot: IdentityId,
+) -> Result<(), sqlx::Error> {
+    sqlx::query("SELECT 1 FROM bots WHERE id = $1 FOR SHARE")
+        .bind(bot)
+        .fetch_optional(connection)
+        .await?;
+    Ok(())
+}
+
+pub(super) async fn find_publication_standing(
+    connection: &mut PgConnection,
+    token: Uuid,
+    capability: BotCapability,
+) -> Result<Option<PublicationStanding>, sqlx::Error> {
+    sqlx::query_as(concat!(
+        "SELECT bots.paused_at IS NOT NULL OR bots.disabled_at IS NOT NULL
+                    OR bots.retired_at IS NOT NULL AS inactive,
+                $2 = ANY(bot_tokens.scopes) AS scoped,
+                EXISTS (
+                    SELECT 1 FROM bot_capability_grants
+                    WHERE bot_id = bots.id AND capability = $2 AND ended_at IS NULL
+                ) AS granted
+         FROM bot_tokens
+         JOIN bots ON bots.id = bot_tokens.bot_id
+         WHERE bot_tokens.id = $1 AND ",
+        token_is_active!()
+    ))
+    .bind(token)
+    .bind(capability.key())
+    .fetch_optional(connection)
+    .await
+}
+
+pub(super) async fn list_owner_bot_ids(
+    executor: impl PgExecutor<'_>,
+    owner: IdentityId,
+) -> Result<Vec<IdentityId>, sqlx::Error> {
+    sqlx::query_scalar("SELECT id FROM bots WHERE owner_id = $1 ORDER BY id")
+        .bind(owner)
+        .fetch_all(executor)
+        .await
 }
 
 pub(super) async fn lock_owner_bots(

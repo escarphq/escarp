@@ -57,6 +57,13 @@ pub async fn profile_consent_status(
     Ok(counts.status())
 }
 
+pub(crate) async fn has_current_consent(
+    executor: impl PgExecutor<'_>,
+    account: Uuid,
+) -> Result<bool, sqlx::Error> {
+    repository::has_current_consent(executor, account).await
+}
+
 pub(crate) async fn require_article_consent(
     connection: &mut PgConnection,
     account: Uuid,

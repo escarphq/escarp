@@ -4,11 +4,17 @@ use std::{error::Error, time::Duration};
 
 use axum::{
     Json,
-    http::{HeaderValue, StatusCode, header::RETRY_AFTER},
+    http::{
+        HeaderValue, StatusCode,
+        header::{RETRY_AFTER, WWW_AUTHENTICATE},
+    },
     response::{IntoResponse, Response},
 };
 use serde::Serialize;
 use serde_json::{Map, Value};
+
+const INVALID_BEARER_TOKEN_CHALLENGE: HeaderValue =
+    HeaderValue::from_static("Bearer error=\"invalid_token\"");
 
 pub type ErrorDetails = Map<String, Value>;
 
@@ -26,6 +32,8 @@ pub enum ApiError {
     },
     #[error("{message}")]
     Unauthenticated { code: &'static str, message: String },
+    #[error("the token is invalid, revoked or expired")]
+    InvalidBearerToken,
     #[error("{message}")]
     Forbidden {
         code: &'static str,
@@ -157,7 +165,7 @@ impl ApiError {
             Self::NotFound => StatusCode::NOT_FOUND,
             Self::DatabaseUnavailable(_) => StatusCode::SERVICE_UNAVAILABLE,
             Self::InvalidRequest { .. } => StatusCode::BAD_REQUEST,
-            Self::Unauthenticated { .. } => StatusCode::UNAUTHORIZED,
+            Self::Unauthenticated { .. } | Self::InvalidBearerToken => StatusCode::UNAUTHORIZED,
             Self::Forbidden { .. } => StatusCode::FORBIDDEN,
             Self::Conflict { .. } => StatusCode::CONFLICT,
             Self::Gone { .. } => StatusCode::GONE,
@@ -187,6 +195,7 @@ impl ApiError {
             Self::PayloadTooLarge => "request_body_too_large",
             Self::RequestTimeout => "request_timeout",
             Self::RateLimited { .. } => "rate_limited",
+            Self::InvalidBearerToken => "invalid_token",
             Self::ServiceBusy { .. } => "service_busy",
             Self::Internal(_) => "internal_error",
         }
@@ -224,6 +233,7 @@ impl IntoResponse for ApiError {
             Self::ServiceUnavailable { retry_after, .. } => retry_after.map(retry_after_seconds),
             _ => None,
         };
+        let bearer_challenge = matches!(self, Self::InvalidBearerToken);
         let code = self.code();
         let message = self.to_string();
         let details = match self {
@@ -245,6 +255,11 @@ impl IntoResponse for ApiError {
             response
                 .headers_mut()
                 .insert(RETRY_AFTER, HeaderValue::from(seconds));
+        }
+        if bearer_challenge {
+            response
+                .headers_mut()
+                .insert(WWW_AUTHENTICATE, INVALID_BEARER_TOKEN_CHALLENGE);
         }
         response
     }

@@ -49,6 +49,11 @@ const DEFAULT_ARTICLE_LIMIT_WINDOW_SECONDS: u64 = SECONDS_PER_HOUR;
 const DEFAULT_ARTICLE_SNAPSHOT_QUOTA_BYTES: u64 = 256 * 1024 * 1024;
 const DEFAULT_ARTICLE_SNAPSHOT_QUOTA_WINDOW_SECONDS: u64 = 24 * SECONDS_PER_HOUR;
 const DEFAULT_ARTICLE_DOCUMENT_WRITE_CONCURRENCY: usize = 2;
+const DEFAULT_BOTS_PER_ACCOUNT: u32 = 5;
+const DEFAULT_BOT_ARTICLE_CREATION_LIMIT: u32 = 10;
+const DEFAULT_BOT_PUBLISH_LIMIT: u32 = 60;
+const DEFAULT_BOT_SNAPSHOT_QUOTA_BYTES: u64 = 128 * 1024 * 1024;
+const DEFAULT_BOT_ARTICLE_COOLDOWN_SECONDS: u64 = 10 * 60;
 const DEFAULT_DOCUMENT_READ_MEMORY_BYTES: u64 = 512 * 1024 * 1024;
 const MIN_DOCUMENT_READ_MEMORY_BYTES: u64 = 16 * 1024 * 1024;
 const DEFAULT_DRAFT_LIMIT: u32 = 100;
@@ -99,6 +104,7 @@ pub struct Config {
     pub email_verification: EmailVerificationConfig,
     pub sessions: SessionConfig,
     pub articles: ArticleConfig,
+    pub bots: BotConfig,
     pub document_reads: DocumentReadConfig,
     pub drafts: DraftConfig,
     pub media: MediaConfig,
@@ -222,6 +228,27 @@ impl Default for ArticleConfig {
                 DEFAULT_ARTICLE_DOCUMENT_WRITE_CONCURRENCY,
             )
             .unwrap_or(NonZeroUsize::MIN),
+        }
+    }
+}
+
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct BotConfig {
+    pub bots_per_account: u32,
+    pub article_creation_limit: u32,
+    pub publish_limit: u32,
+    pub snapshot_quota_bytes: u64,
+    pub article_cooldown: Duration,
+}
+
+impl Default for BotConfig {
+    fn default() -> Self {
+        Self {
+            bots_per_account: DEFAULT_BOTS_PER_ACCOUNT,
+            article_creation_limit: DEFAULT_BOT_ARTICLE_CREATION_LIMIT,
+            publish_limit: DEFAULT_BOT_PUBLISH_LIMIT,
+            snapshot_quota_bytes: DEFAULT_BOT_SNAPSHOT_QUOTA_BYTES,
+            article_cooldown: Duration::from_secs(DEFAULT_BOT_ARTICLE_COOLDOWN_SECONDS),
         }
     }
 }
@@ -448,6 +475,7 @@ impl Config {
             email_verification,
             sessions: SessionConfig::from_lookup(&lookup)?,
             articles: ArticleConfig::from_lookup(&lookup)?,
+            bots: BotConfig::from_lookup(&lookup)?,
             document_reads: DocumentReadConfig::from_lookup(&lookup)?,
             drafts: DraftConfig::from_lookup(&lookup)?,
             media: MediaConfig::from_lookup(&lookup)?,
@@ -951,6 +979,50 @@ impl ArticleConfig {
             snapshot_quota_bytes,
             snapshot_quota_window: Duration::from_secs(snapshot_quota_window_seconds),
             document_write_concurrency,
+        })
+    }
+}
+
+impl BotConfig {
+    fn from_lookup(lookup: &impl Fn(&str) -> Option<String>) -> Result<Self, ConfigError> {
+        let defaults = Self::default();
+        let bots_per_account = parse_or_default(
+            lookup,
+            "RHEMON_BOT_LIMIT_PER_ACCOUNT",
+            defaults.bots_per_account,
+        )?;
+        let article_creation_limit = parse_or_default(
+            lookup,
+            "RHEMON_BOT_ARTICLE_CREATION_LIMIT",
+            defaults.article_creation_limit,
+        )?;
+        let publish_limit =
+            parse_or_default(lookup, "RHEMON_BOT_PUBLISH_LIMIT", defaults.publish_limit)?;
+        let snapshot_quota_bytes = parse_or_default(
+            lookup,
+            "RHEMON_BOT_SNAPSHOT_QUOTA_BYTES",
+            defaults.snapshot_quota_bytes,
+        )?;
+        let article_cooldown_seconds = parse_or_default(
+            lookup,
+            "RHEMON_BOT_ARTICLE_COOLDOWN_SECONDS",
+            DEFAULT_BOT_ARTICLE_COOLDOWN_SECONDS,
+        )?;
+
+        require_positive("RHEMON_BOT_LIMIT_PER_ACCOUNT", bots_per_account.into())?;
+        require_positive(
+            "RHEMON_BOT_ARTICLE_CREATION_LIMIT",
+            article_creation_limit.into(),
+        )?;
+        require_positive("RHEMON_BOT_PUBLISH_LIMIT", publish_limit.into())?;
+        require_positive("RHEMON_BOT_SNAPSHOT_QUOTA_BYTES", snapshot_quota_bytes)?;
+
+        Ok(Self {
+            bots_per_account,
+            article_creation_limit,
+            publish_limit,
+            snapshot_quota_bytes,
+            article_cooldown: Duration::from_secs(article_cooldown_seconds),
         })
     }
 }
@@ -2115,6 +2187,52 @@ mod tests {
             ("RHEMON_ARTICLE_SNAPSHOT_QUOTA_WINDOW_SECONDS", "0"),
             ("RHEMON_ARTICLE_DOCUMENT_WRITE_CONCURRENCY", "0"),
             ("RHEMON_ARTICLE_PUBLISH_LIMIT", "many"),
+        ];
+
+        for (name, value) in cases {
+            let result = config_from(&[DATABASE_URL, (name, value)]);
+
+            assert_eq!(invalid_variable_name(result), name, "{value}");
+        }
+    }
+
+    #[test]
+    fn reads_bot_settings() {
+        let defaults = config_from(&[DATABASE_URL]).unwrap();
+        assert_eq!(defaults.bots, BotConfig::default());
+        assert_eq!(defaults.bots.bots_per_account, 5);
+        assert_eq!(defaults.bots.article_cooldown, Duration::from_secs(600));
+
+        let config = config_from(&[
+            DATABASE_URL,
+            ("RHEMON_BOT_LIMIT_PER_ACCOUNT", "2"),
+            ("RHEMON_BOT_ARTICLE_CREATION_LIMIT", "3"),
+            ("RHEMON_BOT_PUBLISH_LIMIT", "4"),
+            ("RHEMON_BOT_SNAPSHOT_QUOTA_BYTES", "1048576"),
+            ("RHEMON_BOT_ARTICLE_COOLDOWN_SECONDS", "0"),
+        ])
+        .unwrap();
+
+        assert_eq!(
+            config.bots,
+            BotConfig {
+                bots_per_account: 2,
+                article_creation_limit: 3,
+                publish_limit: 4,
+                snapshot_quota_bytes: 1_048_576,
+                article_cooldown: Duration::ZERO,
+            }
+        );
+    }
+
+    #[test]
+    fn rejects_invalid_bot_settings() {
+        let cases = [
+            ("RHEMON_BOT_LIMIT_PER_ACCOUNT", "0"),
+            ("RHEMON_BOT_ARTICLE_CREATION_LIMIT", "0"),
+            ("RHEMON_BOT_PUBLISH_LIMIT", "0"),
+            ("RHEMON_BOT_SNAPSHOT_QUOTA_BYTES", "0"),
+            ("RHEMON_BOT_ARTICLE_COOLDOWN_SECONDS", "-1"),
         ];
 
         for (name, value) in cases {

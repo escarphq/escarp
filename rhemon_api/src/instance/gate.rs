@@ -2,13 +2,17 @@
 
 use axum::{
     extract::{FromRequestParts, MatchedPath, Request, State},
-    http::{HeaderName, HeaderValue, header::CACHE_CONTROL},
+    http::{HeaderName, HeaderValue, header::CACHE_CONTROL, request::Parts},
     middleware::Next,
     response::{IntoResponse, Response},
 };
 
 use super::{InstanceAccess, is_admitted, public_routes::requires_admission, read_settings};
-use crate::{accounts::CurrentSession, error::ApiError, state::AppState};
+use crate::{
+    accounts::{BotPrincipal, CurrentSession, IdentityId},
+    error::ApiError,
+    state::AppState,
+};
 
 const PRIVATE_NO_STORE: HeaderValue = HeaderValue::from_static("private, no-store");
 const CROSS_ORIGIN_RESOURCE_POLICY: HeaderName =
@@ -43,10 +47,11 @@ pub(crate) async fn guard_private_instance(
 
 async fn authorize_visitor(state: &AppState, request: Request) -> Result<Request, ApiError> {
     let (mut parts, body) = request.into_parts();
-    let CurrentSession(session) =
-        <CurrentSession as FromRequestParts<AppState>>::from_request_parts(&mut parts, state)
-            .await?;
-    if !is_admitted(&state.db, session.user_id)
+    let responsible_account = match parts.extensions.get::<BotPrincipal>() {
+        Some(principal) => principal.owner,
+        None => visiting_account(&mut parts, state).await?,
+    };
+    if !is_admitted(&state.db, responsible_account)
         .await
         .map_err(ApiError::internal)?
     {
@@ -56,6 +61,12 @@ async fn authorize_visitor(state: &AppState, request: Request) -> Result<Request
         ));
     }
     Ok(Request::from_parts(parts, body))
+}
+
+async fn visiting_account(parts: &mut Parts, state: &AppState) -> Result<IdentityId, ApiError> {
+    let CurrentSession(session) =
+        <CurrentSession as FromRequestParts<AppState>>::from_request_parts(parts, state).await?;
+    Ok(session.user_id)
 }
 
 fn forbid_sharing(mut response: Response) -> Response {
