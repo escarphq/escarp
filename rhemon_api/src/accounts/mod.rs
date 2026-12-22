@@ -15,10 +15,11 @@ use axum::Router;
 
 pub(crate) use auth::{AllowedOrigin, AuthState, record_client_request};
 pub use auth::{
-    Password, PasswordError, PasswordHasher, PasswordHashingError, PasswordResetCleanup,
-    PasswordResetEmailDeliveries, PasswordResetEmailSettings, RegisterUserError, Registration,
-    RegistrationError, clean_up_password_resets, deliver_password_reset_emails, register_user,
-    request_password_reset, run_password_reset_cleanup,
+    OperatorPasswordReset, OperatorPasswordResetError, Password, PasswordError, PasswordHasher,
+    PasswordHashingError, PasswordResetCleanup, PasswordResetEmailDeliveries,
+    PasswordResetEmailSettings, RegisterUserError, Registration, RegistrationError,
+    clean_up_password_resets, deliver_password_reset_emails, issue_password_reset_by_operator,
+    register_user, request_password_reset, run_password_reset_cleanup,
 };
 pub(crate) use badges::list_exported_badges;
 pub use badges::{
@@ -62,6 +63,7 @@ pub use users::{
     send_verification_email,
 };
 pub(crate) use users::{ExportedAccount, find_exported_account, registration_is_expired};
+pub use users::{OperatorVerification, VerifyAccountError, verify_account_by_operator};
 
 pub(crate) fn routes() -> Router<crate::state::AppState> {
     auth::routes()

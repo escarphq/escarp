@@ -5,7 +5,7 @@ use std::time::Duration;
 use sqlx::{PgConnection, PgPool};
 use uuid::Uuid;
 
-use crate::accounts::{EmailAddress, IdentityId};
+use crate::accounts::{EmailAddress, IdentityId, Username};
 
 pub(super) async fn insert_password_reset_request(
     pool: &PgPool,
@@ -178,6 +178,47 @@ pub(super) async fn insert_password_reset_token(
     .bind(user_email_id)
     .bind(validity.as_secs_f64())
     .fetch_one(connection)
+    .await
+}
+
+pub(super) async fn lock_verified_email_by_username(
+    connection: &mut PgConnection,
+    username: &Username,
+) -> Result<Option<(IdentityId, Uuid)>, sqlx::Error> {
+    sqlx::query_as(
+        "SELECT users.id, user_emails.id
+         FROM identities
+         JOIN users ON users.id = identities.id
+         JOIN password_credentials ON password_credentials.user_id = users.id
+         JOIN user_emails ON user_emails.user_id = users.id
+         WHERE identities.username = $1
+           AND users.verification_deadline IS NULL
+           AND user_emails.verified_at IS NOT NULL
+         ORDER BY user_emails.is_primary DESC
+         LIMIT 1
+         FOR UPDATE OF users",
+    )
+    .bind(username.as_str())
+    .fetch_optional(connection)
+    .await
+}
+
+pub(super) async fn find_user_state(
+    connection: &mut PgConnection,
+    username: &Username,
+) -> Result<Option<(bool, bool)>, sqlx::Error> {
+    sqlx::query_as(
+        "SELECT users.verification_deadline IS NULL,
+                EXISTS (
+                    SELECT 1 FROM password_credentials
+                    WHERE password_credentials.user_id = users.id
+                )
+         FROM users
+         JOIN identities ON identities.id = users.id
+         WHERE identities.username = $1",
+    )
+    .bind(username.as_str())
+    .fetch_optional(connection)
     .await
 }
 

@@ -2,18 +2,22 @@
 
 use std::{fmt, time::Duration};
 
+use serde_json::json;
 use sqlx::PgPool;
 
 use super::repository::{self, ClaimedPasswordResetEmail};
-use crate::accounts::{
-    EmailAddress, IdentityId, RecipientHashKey,
-    auth::{
-        password::{Password, PasswordHasher, PasswordHashingError},
-        repository::{lock_user, set_password_hash},
+use crate::{
+    accounts::{
+        EmailAddress, IdentityId, RecipientHashKey, Username,
+        auth::{
+            password::{Password, PasswordHasher, PasswordHashingError},
+            repository::{lock_user, set_password_hash},
+        },
+        secret_token::{generate_secret_token, hash_secret_token, is_well_formed_secret_token},
+        sessions::revoke_all_sessions,
+        users::lock_recipient,
     },
-    secret_token::{generate_secret_token, hash_secret_token, is_well_formed_secret_token},
-    sessions::revoke_all_sessions,
-    users::lock_recipient,
+    audit::{AuditEvent, record_audit_event},
 };
 
 const TOKEN_VALIDITY: Duration = Duration::from_secs(30 * 60);
@@ -26,16 +30,16 @@ impl PasswordResetToken {
         generate_secret_token().map(Self)
     }
 
-    pub(super) fn as_str(&self) -> &str {
-        &self.0
-    }
-
     pub(super) fn parse(input: &str) -> Option<Self> {
         is_well_formed_secret_token(input).then(|| Self(input.to_owned()))
     }
 
     fn hash(&self) -> [u8; 32] {
         hash_secret_token(&self.0)
+    }
+
+    pub(super) fn link(&self, public_app_url: &str) -> String {
+        format!("{public_app_url}/reset-password#token={}", self.0)
     }
 }
 
@@ -80,6 +84,91 @@ pub(super) enum ResetPasswordError {
     PasswordHashing(#[from] PasswordHashingError),
     #[error(transparent)]
     Database(#[from] sqlx::Error),
+}
+
+pub struct OperatorPasswordReset {
+    link: String,
+    pub expires_at_utc: String,
+}
+
+impl OperatorPasswordReset {
+    pub fn link(&self) -> &str {
+        &self.link
+    }
+}
+
+impl fmt::Debug for OperatorPasswordReset {
+    fn fmt(&self, formatter: &mut fmt::Formatter<'_>) -> fmt::Result {
+        formatter
+            .debug_struct("OperatorPasswordReset")
+            .field("link", &"<redacted>")
+            .field("expires_at_utc", &self.expires_at_utc)
+            .finish()
+    }
+}
+
+#[derive(Debug, thiserror::Error)]
+pub enum OperatorPasswordResetError {
+    #[error("no user account has this username")]
+    UnknownAccount,
+    #[error("the account is not verified")]
+    AccountNotVerified,
+    #[error("the account has no verified email address")]
+    NoVerifiedEmailAddress,
+    #[error("the account has no password and signs in another way")]
+    NoPassword,
+    #[error("failed to generate a password reset token")]
+    Random(#[source] getrandom::Error),
+    #[error(transparent)]
+    Database(#[from] sqlx::Error),
+}
+
+pub async fn issue_password_reset_by_operator(
+    pool: &PgPool,
+    username: &str,
+    public_app_url: &str,
+) -> Result<OperatorPasswordReset, OperatorPasswordResetError> {
+    let username =
+        Username::parse(username).map_err(|_| OperatorPasswordResetError::UnknownAccount)?;
+    let mut transaction = pool.begin().await?;
+    let Some((user_id, email_id)) =
+        repository::lock_verified_email_by_username(&mut transaction, &username).await?
+    else {
+        return Err(
+            match repository::find_user_state(&mut transaction, &username).await? {
+                None => OperatorPasswordResetError::UnknownAccount,
+                Some((_, false)) => OperatorPasswordResetError::NoPassword,
+                Some((false, true)) => OperatorPasswordResetError::AccountNotVerified,
+                Some((true, true)) => OperatorPasswordResetError::NoVerifiedEmailAddress,
+            },
+        );
+    };
+    let token = PasswordResetToken::generate().map_err(OperatorPasswordResetError::Random)?;
+    repository::invalidate_password_resets(&mut transaction, user_id).await?;
+    let expires_at_utc = repository::insert_password_reset_token(
+        &mut transaction,
+        &token.hash(),
+        email_id,
+        TOKEN_VALIDITY,
+    )
+    .await?;
+    revoke_all_sessions(&mut *transaction, user_id).await?;
+    record_audit_event(
+        &mut transaction,
+        AuditEvent {
+            actor: None,
+            action: "account.password_reset_issued",
+            target_type: "identity",
+            target_id: user_id.as_uuid(),
+            details: json!({ "source": "command_line" }),
+        },
+    )
+    .await?;
+    transaction.commit().await?;
+    Ok(OperatorPasswordReset {
+        link: token.link(public_app_url),
+        expires_at_utc,
+    })
 }
 
 pub async fn request_password_reset(
@@ -169,7 +258,7 @@ mod tests {
     fn redacts_debug_output() {
         let token = PasswordResetToken::generate().unwrap();
 
-        assert!(!format!("{token:?}").contains(token.as_str()));
+        assert!(!format!("{token:?}").contains(&token.0));
     }
 
     #[sqlx::test(migrations = "../migrations")]

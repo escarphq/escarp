@@ -20,8 +20,9 @@ pub(crate) use repository::registration_is_expired;
 pub(super) use service::{CreateUserError, NewUser, create_user, reclaim_expired_registrations};
 pub use verification::{
     ConfirmEmailVerificationError, EmailVerificationLimits, EmailVerificationToken,
-    IssueEmailVerificationError, IssuedEmailVerification, RecipientHashKey, RecipientHashKeyError,
-    confirm_email_verification, issue_email_verification,
+    IssueEmailVerificationError, IssuedEmailVerification, OperatorVerification, RecipientHashKey,
+    RecipientHashKeyError, VerifyAccountError, confirm_email_verification,
+    issue_email_verification, verify_account_by_operator,
 };
 pub use verification_delivery::{
     VerificationEmailDeliveries, deliver_verification_emails, request_verification_email,

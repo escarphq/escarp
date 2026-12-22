@@ -11,4 +11,7 @@ pub use cleanup::{PasswordResetCleanup, clean_up_password_resets, run_password_r
 pub use delivery::{PasswordResetEmailDeliveries, deliver_password_reset_emails};
 pub(super) use handlers::{PasswordResetState, routes};
 pub(super) use repository::invalidate_password_resets;
-pub use service::{PasswordResetEmailSettings, request_password_reset};
+pub use service::{
+    OperatorPasswordReset, OperatorPasswordResetError, PasswordResetEmailSettings,
+    issue_password_reset_by_operator, request_password_reset,
+};

@@ -3,13 +3,17 @@
 use std::{fmt, time::Duration};
 
 use hmac::{Hmac, KeyInit, Mac};
+use serde_json::json;
 use sha2::Sha256;
 use sqlx::PgPool;
 
 use super::repository::{self, MarkEmailVerifiedError};
-use crate::accounts::{
-    IdentityId,
-    secret_token::{generate_secret_token, hash_secret_token, is_well_formed_secret_token},
+use crate::{
+    accounts::{
+        IdentityId, Username,
+        secret_token::{generate_secret_token, hash_secret_token, is_well_formed_secret_token},
+    },
+    audit::{AuditEvent, record_audit_event},
 };
 
 const MIN_RECIPIENT_HASH_KEY_BYTES: usize = 32;
@@ -219,6 +223,70 @@ pub async fn confirm_email_verification(
     repository::finish_user_verification(&mut transaction, user_id, email_id).await?;
     transaction.commit().await?;
     Ok(user_id)
+}
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum OperatorVerification {
+    Verified,
+    AlreadyVerified,
+}
+
+#[derive(Debug, thiserror::Error)]
+pub enum VerifyAccountError {
+    #[error("no user account has this username")]
+    UnknownAccount,
+    #[error("the registration has expired; the person has to register again")]
+    RegistrationExpired,
+    #[error("the account has no unverified email address")]
+    NoEmailAddress,
+    #[error("another account has already verified this email address")]
+    EmailAddressTaken,
+    #[error(transparent)]
+    Database(#[from] sqlx::Error),
+}
+
+pub async fn verify_account_by_operator(
+    pool: &PgPool,
+    username: &str,
+) -> Result<OperatorVerification, VerifyAccountError> {
+    let username = Username::parse(username).map_err(|_| VerifyAccountError::UnknownAccount)?;
+    let mut transaction = pool.begin().await?;
+    let registration = repository::lock_registration_by_username(&mut transaction, &username)
+        .await?
+        .ok_or(VerifyAccountError::UnknownAccount)?;
+    if registration.verified {
+        return Ok(OperatorVerification::AlreadyVerified);
+    }
+    if !registration.current {
+        return Err(VerifyAccountError::RegistrationExpired);
+    }
+    let user_id = registration.user_id;
+    let email_id = repository::find_unverified_primary_email(&mut transaction, user_id)
+        .await?
+        .ok_or(VerifyAccountError::NoEmailAddress)?;
+    let verified = repository::mark_email_verified(&mut transaction, email_id, user_id)
+        .await
+        .map_err(|error| match error {
+            MarkEmailVerifiedError::AddressTaken => VerifyAccountError::EmailAddressTaken,
+            MarkEmailVerifiedError::Database(error) => VerifyAccountError::Database(error),
+        })?;
+    if !verified {
+        return Err(VerifyAccountError::NoEmailAddress);
+    }
+    repository::finish_user_verification(&mut transaction, user_id, email_id).await?;
+    record_audit_event(
+        &mut transaction,
+        AuditEvent {
+            actor: None,
+            action: "account.verified",
+            target_type: "identity",
+            target_id: user_id.as_uuid(),
+            details: json!({ "source": "command_line" }),
+        },
+    )
+    .await?;
+    transaction.commit().await?;
+    Ok(OperatorVerification::Verified)
 }
 
 #[cfg(test)]

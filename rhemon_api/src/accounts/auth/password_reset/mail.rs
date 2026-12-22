@@ -12,10 +12,7 @@ pub(super) fn password_reset_message(
     issued: &IssuedPasswordReset,
     public_app_url: &str,
 ) -> EmailMessage {
-    let link = format!(
-        "{public_app_url}/reset-password#token={}",
-        issued.token.as_str()
-    );
+    let link = issued.token.link(public_app_url);
     let username = &issued.username;
     let expires_at = &issued.expires_at_utc;
 

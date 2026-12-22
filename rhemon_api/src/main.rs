@@ -7,7 +7,11 @@ use std::{io, process::ExitCode, sync::Arc, time::Duration};
 use instance_commands::{InstanceCommand, InstanceCommandError};
 use rhemon_api::database::{MigrationStateError, RuntimeRoleError};
 use rhemon_api::{
-    accounts, app,
+    accounts::{
+        self, OperatorPasswordResetError, OperatorVerification, VerifyAccountError,
+        issue_password_reset_by_operator, verify_account_by_operator,
+    },
+    app,
     articles::{
         SearchEngineSetupError, SearchIndexingError, SearchState, rebuild_article_previews,
         rebuild_search_index, run_search_indexing,
@@ -39,6 +43,7 @@ const FAILURE_SHUTDOWN_GRACE: Duration = Duration::from_secs(30);
 const FAILURE_EXIT_CODE: i32 = 1;
 
 const USAGE: &str = "usage: rhemon_api [migrate | grant-administrator <username> | \
+    verify-account <username> | issue-password-reset <username> | \
     rebuild-search-index | rebuild-article-previews | init-redaction-register [--actor <username>] [--no-previous-register] | \
     reapply-redactions --actor <username> | check-redaction-case <case_reference> | \
     show-instance-access | configure-instance-access [--access private|public] \
@@ -51,6 +56,12 @@ enum Command {
     Serve,
     Migrate,
     GrantAdministrator {
+        username: String,
+    },
+    VerifyAccount {
+        username: String,
+    },
+    IssuePasswordReset {
         username: String,
     },
     RebuildSearchIndex,
@@ -74,6 +85,14 @@ impl Command {
             [] => Some(Self::Serve),
             [command, username] if command == "grant-administrator" => {
                 Some(Self::GrantAdministrator {
+                    username: username.clone(),
+                })
+            }
+            [command, username] if command == "verify-account" => Some(Self::VerifyAccount {
+                username: username.clone(),
+            }),
+            [command, username] if command == "issue-password-reset" => {
+                Some(Self::IssuePasswordReset {
                     username: username.clone(),
                 })
             }
@@ -162,6 +181,10 @@ async fn main() -> ExitCode {
         Command::GrantAdministrator { username } => {
             run_grant_administrator(config, &username).await
         }
+        Command::VerifyAccount { username } => run_verify_account(config, &username).await,
+        Command::IssuePasswordReset { username } => {
+            run_issue_password_reset(config, &username).await
+        }
         Command::RebuildSearchIndex => run_rebuild_search_index(config).await,
         Command::RebuildArticlePreviews => run_rebuild_article_previews(config).await,
         Command::InitRedactionRegister {
@@ -219,6 +242,10 @@ enum StartupError {
     RebuildSearchIndex(#[source] SearchIndexingError),
     #[error("failed to rebuild article previews: {0}")]
     RebuildArticlePreviews(#[source] sqlx::Error),
+    #[error("failed to verify the account: {0}")]
+    VerifyAccount(#[source] VerifyAccountError),
+    #[error("failed to issue a password reset: {0}")]
+    IssuePasswordReset(#[source] OperatorPasswordResetError),
     #[error("failed to set up the takedown register: {0}")]
     RedactionRegister(#[source] RegisterSetupError),
     #[error("{0}")]
@@ -404,6 +431,36 @@ async fn run_rebuild_article_previews(config: Config) -> Result<(), StartupError
     println!(
         "updated {} article previews; {} articles could not be read",
         rebuilt.updated, rebuilt.unreadable
+    );
+    Ok(())
+}
+
+async fn run_verify_account(config: Config, username: &str) -> Result<(), StartupError> {
+    let db = connect(&config).await?;
+    let verified = verify_account_by_operator(&db, username).await;
+    db.close().await;
+    match verified.map_err(StartupError::VerifyAccount)? {
+        OperatorVerification::Verified => println!("the account {username} is now verified"),
+        OperatorVerification::AlreadyVerified => {
+            println!("the account {username} was already verified; nothing changed");
+        }
+    }
+    Ok(())
+}
+
+async fn run_issue_password_reset(config: Config, username: &str) -> Result<(), StartupError> {
+    let db = connect(&config).await?;
+    let issued =
+        issue_password_reset_by_operator(&db, username, &config.email_verification.public_app_url)
+            .await;
+    db.close().await;
+    let issued = issued.map_err(StartupError::IssuePasswordReset)?;
+    println!(
+        "password reset link for {username}, usable once until {}:\n{}\n\
+         every session of the account was signed out and earlier reset links stopped \
+         working. Give the link only to the account holder, through a channel you trust.",
+        issued.expires_at_utc,
+        issued.link()
     );
     Ok(())
 }
@@ -697,6 +754,16 @@ mod tests {
             Some(Command::RebuildArticlePreviews)
         ));
         assert!(Command::parse(&arguments(&["rebuild-article-previews", "all"])).is_none());
+        assert!(matches!(
+            Command::parse(&arguments(&["verify-account", "alice"])),
+            Some(Command::VerifyAccount { username }) if username == "alice"
+        ));
+        assert!(Command::parse(&arguments(&["verify-account"])).is_none());
+        assert!(matches!(
+            Command::parse(&arguments(&["issue-password-reset", "alice"])),
+            Some(Command::IssuePasswordReset { username }) if username == "alice"
+        ));
+        assert!(Command::parse(&arguments(&["issue-password-reset", "alice", "secret"])).is_none());
         assert!(Command::parse(&arguments(&["grant-administrator"])).is_none());
         assert!(Command::parse(&arguments(&["grant-administrator", "alice", "bob"])).is_none());
         assert!(Command::parse(&arguments(&["serve"])).is_none());

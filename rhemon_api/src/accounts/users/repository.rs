@@ -251,6 +251,45 @@ pub(super) async fn lock_unexpired_user(
     Ok(locked.is_some())
 }
 
+#[derive(sqlx::FromRow)]
+pub(super) struct LockedRegistration {
+    pub(super) user_id: IdentityId,
+    pub(super) verified: bool,
+    pub(super) current: bool,
+}
+
+pub(super) async fn lock_registration_by_username(
+    connection: &mut PgConnection,
+    username: &Username,
+) -> Result<Option<LockedRegistration>, sqlx::Error> {
+    sqlx::query_as(
+        "SELECT users.id AS user_id,
+                users.verification_deadline IS NULL AS verified,
+                (users.verification_deadline IS NULL
+                 OR users.verification_deadline > now()) AS current
+         FROM users
+         JOIN identities ON identities.id = users.id
+         WHERE identities.username = $1
+         FOR UPDATE OF users",
+    )
+    .bind(username.as_str())
+    .fetch_optional(connection)
+    .await
+}
+
+pub(super) async fn find_unverified_primary_email(
+    connection: &mut PgConnection,
+    user_id: IdentityId,
+) -> Result<Option<UserEmailId>, sqlx::Error> {
+    sqlx::query_scalar(
+        "SELECT id FROM user_emails
+         WHERE user_id = $1 AND is_primary AND verified_at IS NULL",
+    )
+    .bind(user_id)
+    .fetch_optional(connection)
+    .await
+}
+
 pub(super) async fn consume_email_verification_token(
     connection: &mut PgConnection,
     token_hash: &[u8],
