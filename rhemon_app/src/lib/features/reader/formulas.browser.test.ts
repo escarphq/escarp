@@ -3,6 +3,7 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import type { ArticleDocument, DocumentNode } from '#lib/features/documents/types.ts';
 import { renderDocumentFormulas } from '#lib/features/formulas/document-formulas.ts';
+import { m } from '#lib/paraglide/messages.js';
 import {
 	closePage,
 	createArticle,
@@ -15,6 +16,7 @@ import ArticlePage from '../../../routes/articles/[[language=content_language]]/
 
 const MATHML_NAMESPACE = 'http://www.w3.org/1998/Math/MathML';
 const LINE_TOLERANCE = 1;
+const PROBE_DISTANCE = 4;
 
 vi.mock('$app/state', () => import('#lib/testing/page-state.ts'));
 
@@ -92,9 +94,41 @@ const nodes: Record<string, DocumentNode> = {
 		tex: '\\int_0^\\infty e^{-x^2}\\,dx = \\frac{\\sqrt{\\pi}}{2} \\qquad \\begin{pmatrix} a & b \\\\ c & d \\end{pmatrix} \\quad \\sum_{i=1}^{n} \\left( \\frac{i}{2} \\right)^2'
 	}
 };
-const document: ArticleDocument = { schema: 1, root: 'article', nodes, sources: {} };
+const documentWithFormulas: ArticleDocument = { schema: 1, root: 'article', nodes, sources: {} };
 
-async function openDocument(width: number) {
+const OVERLAYS = [
+	'\\smash{\\colorbox{red}{\\rule{10em}{5em}}}',
+	'\\rule{6em}{0.1em}\\smash{\\llap{\\colorbox{red}{\\rule{6em}{6em}}}}',
+	'\\llap{\\colorbox{red}{\\rule{40em}{40em}}}'
+];
+const overlayDocument: ArticleDocument = {
+	schema: 1,
+	root: 'article',
+	nodes: {
+		article: { type: 'article', children: ['title', 'inline', 'block', 'after'] },
+		title: { type: 'heading', content: [{ type: 'text', text: 'Overlays' }] },
+		inline: {
+			type: 'text',
+			blocks: OVERLAYS.map((tex, index) => ({
+				id: `overlay-${index}`,
+				type: 'paragraph',
+				content: [
+					{ type: 'text', text: 'Text before ' },
+					{ type: 'math', tex },
+					{ type: 'text', text: ' text after' }
+				]
+			}))
+		},
+		block: { type: 'formula', tex: `x ${OVERLAYS.join(' ')}` },
+		after: {
+			type: 'text',
+			blocks: [{ id: 'after', type: 'paragraph', content: [{ type: 'text', text: 'Text below' }] }]
+		}
+	},
+	sources: {}
+};
+
+async function openDocument(width: number, document: ArticleDocument = documentWithFormulas) {
 	const article = createArticle(document);
 	await openPage(width, ArticlePage, {
 		params: { slug: article.slug },
@@ -104,6 +138,26 @@ async function openDocument(width: number) {
 
 function measureHeight(selector: string): number {
 	return query(selector).getBoundingClientRect().height;
+}
+
+function isScrollRegion(element: HTMLElement): boolean {
+	return (
+		element.getAttribute('role') === 'region' &&
+		element.tabIndex === 0 &&
+		element.scrollWidth > element.clientWidth
+	);
+}
+
+function listPointsAround(box: HTMLElement): [number, number][] {
+	const { left, right, top, bottom, width, height } = box.getBoundingClientRect();
+	const columns = [0.1, 0.5, 0.9].map((share) => left + width * share);
+	const middle = top + height / 2;
+	return [
+		...columns.map((x): [number, number] => [x, top - PROBE_DISTANCE]),
+		...columns.map((x): [number, number] => [x, bottom + PROBE_DISTANCE]),
+		[left - PROBE_DISTANCE, middle],
+		[right + PROBE_DISTANCE, middle]
+	];
 }
 
 describe('formulas in an article', () => {
@@ -140,8 +194,36 @@ describe('formulas in an article', () => {
 		expect(region?.tabIndex).toBe(0);
 		expect(region?.scrollWidth).toBeGreaterThan(region?.clientWidth ?? 0);
 		expect(findNode('matrix').getBoundingClientRect().width).toBeLessThanOrEqual(320);
-		expect(measureHeight('[data-node-id="long"]')).toBeGreaterThan(80);
+		const long = query('[data-node-id="long"] .inline-formula');
+		await expect
+			.poll(() => measureHeight('[data-node-id="long"]') > 80 || isScrollRegion(long))
+			.toBe(true);
 		expect(globalThis.document.documentElement.scrollWidth).toBeLessThanOrEqual(320);
+	});
+
+	it('scrolls only inline formulas that do not fit in their own labelled region', async () => {
+		await openDocument(320);
+
+		const huge = findNode('list').querySelectorAll<HTMLElement>('.inline-formula');
+		await expect.poll(() => Array.from(huge).every(isScrollRegion)).toBe(true);
+		expect(huge[0].getAttribute('aria-label')).toBe(m.reader_formula());
+		expect(findNode('text').querySelector('[role="region"]')).toBeNull();
+		expect(findNode('text').querySelector('[tabindex]')).toBeNull();
+	});
+
+	it.each([320, 1280])('paints formulas only inside their own box at %i pixels', async (width) => {
+		await openDocument(width, overlayDocument);
+
+		const boxes = [
+			...findNode('inline').querySelectorAll<HTMLElement>('.inline-formula'),
+			query('[data-node-id="block"] .formula-scroller')
+		];
+		expect(boxes).toHaveLength(OVERLAYS.length + 1);
+		for (const box of boxes) {
+			for (const [x, y] of listPointsAround(box)) {
+				expect(box.contains(globalThis.document.elementFromPoint(x, y))).toBe(false);
+			}
+		}
 	});
 
 	it.each([320, 1280])('never widens the page at %i pixels', async (width) => {
