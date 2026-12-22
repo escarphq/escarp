@@ -9,6 +9,7 @@ import { findPathLocale } from '#lib/i18n/path-locale.ts';
 import { m } from '#lib/paraglide/messages.js';
 import { cookieName, getTextDirection, type Locale } from '#lib/paraglide/runtime.js';
 import { paraglideMiddleware } from '#lib/paraglide/server.js';
+import { pageRateLimit } from '#lib/server/page-rate-limit.ts';
 
 const LANGUAGE_PLACEHOLDER = '%rhemon.lang%';
 const TEXT_DIRECTION_PLACEHOLDER = '%rhemon.dir%';
@@ -23,6 +24,8 @@ const retainedAbortChains = new Set<readonly Request[]>();
 const SERIALIZED_API_HEADERS: ReadonlySet<string> = new Set(['content-type', 'retry-after']);
 
 export const handle: Handle = async ({ event, resolve }) => {
+	const rateLimited = pageRateLimit.limit(event);
+	if (rateLimited) return rateLimited;
 	const editor = isEditorPath(event.url.pathname);
 	const response = await paraglideMiddleware(createLocaleRequest(event), ({ locale }) =>
 		resolve(event, {
