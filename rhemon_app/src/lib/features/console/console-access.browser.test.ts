@@ -45,8 +45,19 @@ describe('the console', () => {
 		expect(query('nav[aria-label="Console areas"]').textContent).toContain('Reports');
 	});
 
+	it('lists the moderation and system areas with their permissions', async () => {
+		serveAccount(() =>
+			grant(['bots.manage', 'discussions.moderate', 'media.remove', 'system.view'])
+		);
+		await openPage(1280, ConsolePage, {});
+		await expect.element(page.getByText('Your roles: Reviewer')).toBeVisible();
+		const areas = query('nav[aria-label="Console areas"]').textContent;
+		for (const area of ['Comments', 'Media', 'Bots', 'System']) expect(areas).toContain(area);
+		expect(areas).not.toContain('Reports');
+	});
+
 	it('refuses an account without any console permission', async () => {
-		serveAccount(() => grant(['media.remove']));
+		serveAccount(() => grant(['articles.edit_protected']));
 		await openPage(320, ConsolePage, {});
 		await expect.element(page.getByText('No access')).toBeVisible();
 		expect(document.querySelector('nav[aria-label="Console areas"]')).toBeNull();

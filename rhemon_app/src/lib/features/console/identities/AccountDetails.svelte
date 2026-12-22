@@ -6,12 +6,13 @@
 	import LoadFailure from '#lib/features/account-settings/LoadFailure.svelte';
 	import { describeSettingsFailure } from '#lib/features/account-settings/failures.ts';
 	import { m } from '#lib/paraglide/messages.js';
+	import { NOT_FOUND_STATUS } from '../action-outcome.ts';
 	import { getConsoleAccess } from '../console-access.svelte.ts';
 	import IdentityAdmission from '../admissions/IdentityAdmission.svelte';
 	import ConsolePanel from '../ConsolePanel.svelte';
 	import IdentityRestrictions from '../restrictions/IdentityRestrictions.svelte';
 	import IdentityRoles from '../roles/IdentityRoles.svelte';
-	import { findIdentity, type Identity } from './api.ts';
+	import { findIdentity, loadIdentity, type Identity } from './api.ts';
 	import IdentityMarks from './IdentityMarks.svelte';
 
 	interface Props {
@@ -34,6 +35,20 @@
 		if (result.ok) {
 			identity = result.value;
 			missing = result.value === null;
+		} else {
+			failure = result.failure;
+		}
+	}
+
+	async function refresh(current: Identity | null) {
+		if (current === null) return;
+		failure = null;
+		const result = await loadIdentity(current.id);
+		if (result.ok) {
+			identity = result.value;
+		} else if (result.failure.kind === 'error' && result.failure.status === NOT_FOUND_STATUS) {
+			identity = null;
+			missing = true;
 		} else {
 			failure = result.failure;
 		}
@@ -62,7 +77,7 @@
 			<IdentityAdmission {identity} />
 		{/if}
 		{#if access.can('accounts.restrict')}
-			<IdentityRestrictions {identity} onchange={() => void load()} />
+			<IdentityRestrictions {identity} onchange={() => void refresh(identity)} />
 		{/if}
 		{#if access.can('roles.assign')}
 			<IdentityRoles {identity} />

@@ -3,6 +3,7 @@
 	import { tick, type Snippet } from 'svelte';
 	import Button from '#lib/components/ui/Button.svelte';
 	import LoadFailure from '#lib/features/account-settings/LoadFailure.svelte';
+	import type { ApiFailure } from '#lib/api/client.ts';
 	import { describeSettingsFailure } from '#lib/features/account-settings/failures.ts';
 	import { m } from '#lib/paraglide/messages.js';
 	import type { CursorList } from './cursor-list.svelte.ts';
@@ -13,9 +14,17 @@
 		failureTitle: string;
 		empty: string;
 		entry: Snippet<[Item]>;
+		describeFailure?: (failure: ApiFailure) => string;
 	}
 
-	let { list, label, failureTitle, empty, entry }: Props = $props();
+	let {
+		list,
+		label,
+		failureTitle,
+		empty,
+		entry,
+		describeFailure = describeSettingsFailure
+	}: Props = $props();
 
 	let element = $state<HTMLUListElement>();
 
@@ -40,7 +49,7 @@
 	{#if list.failure}
 		<LoadFailure
 			title={failureTitle}
-			message={describeSettingsFailure(list.failure)}
+			message={describeFailure(list.failure)}
 			onretry={() => void list.retry()}
 		/>
 	{:else if list.items === null}

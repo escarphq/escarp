@@ -2,6 +2,7 @@
 
 import { isRecord } from '#lib/api/client.ts';
 import { m } from '#lib/paraglide/messages.js';
+import { describeCapability } from '../bots/labels.ts';
 import { describeRedactionCategory } from '../redactions/categories.ts';
 import { describeTargetType } from './actions.ts';
 import { formatRecordTime } from './format.ts';
@@ -25,9 +26,11 @@ const DETAIL_LABELS: ReadonlyMap<string, () => string> = new Map([
 	['article_id', m.console_audit_detail_article_id],
 	['author_id', m.console_audit_detail_author_id],
 	['biography_reset', m.console_audit_detail_biography_reset],
+	['capability', m.console_audit_detail_capability],
 	['case_reference', m.console_audit_detail_case_reference],
 	['category', m.console_audit_detail_category],
 	['confirm_irreversible', m.console_audit_detail_confirm_irreversible],
+	['count', m.console_audit_detail_count],
 	['current', m.console_audit_detail_current],
 	['display_name_reset', m.console_audit_detail_display_name_reset],
 	['document_redacted', m.console_audit_detail_document_redacted],
@@ -35,6 +38,7 @@ const DETAIL_LABELS: ReadonlyMap<string, () => string> = new Map([
 	['document_withdrawn', m.console_audit_detail_document_withdrawn],
 	['drafts', m.console_audit_detail_drafts],
 	['elements', m.console_audit_detail_elements],
+	['ended_capabilities', m.console_audit_detail_ended_capabilities],
 	['erased', m.console_audit_detail_erased],
 	['event', m.console_audit_detail_event],
 	['expires_at', m.console_audit_detail_expires_at],
@@ -62,10 +66,14 @@ const DETAIL_LABELS: ReadonlyMap<string, () => string> = new Map([
 	['remapped_revisions', m.console_audit_detail_remapped_revisions],
 	['replaced_protection_id', m.console_audit_detail_replaced_protection_id],
 	['replay_of', m.console_audit_detail_replay_of],
+	['request_id', m.console_audit_detail_request_id],
 	['restriction_id', m.console_audit_detail_restriction_id],
+	['revoked_tokens', m.console_audit_detail_revoked_tokens],
 	['role_created', m.console_audit_detail_role_created],
 	['role_id', m.console_audit_detail_role_id],
 	['role_name', m.console_audit_detail_role_name],
+	['rules_version', m.console_audit_detail_rules_version],
+	['scopes', m.console_audit_detail_scopes],
 	['skipped_revisions', m.console_audit_detail_skipped_revisions],
 	['source', m.console_audit_detail_source],
 	['state', m.console_audit_detail_state],
@@ -73,6 +81,7 @@ const DETAIL_LABELS: ReadonlyMap<string, () => string> = new Map([
 	['subject', m.console_audit_detail_subject],
 	['subject_missing', m.console_audit_detail_subject_missing],
 	['summaries', m.console_audit_detail_summaries],
+	['token_id', m.console_audit_detail_token_id],
 	['unchanged_revisions', m.console_audit_detail_unchanged_revisions],
 	['unresolved_revisions', m.console_audit_detail_unresolved_revisions]
 ]);
@@ -100,6 +109,14 @@ const COMMENT_STATE_LABELS: ReadonlyMap<string, () => string> = new Map([
 	['hidden', m.console_audit_state_hidden],
 	['erased', m.console_audit_state_erased],
 	['visible', m.console_audit_state_visible]
+]);
+
+const TOKEN_REVOCATION_LABELS: ReadonlyMap<string, () => string> = new Map([
+	['owner', m.console_audit_token_reason_owner],
+	['moderation', m.console_audit_token_reason_moderation],
+	['retired', m.console_audit_token_reason_retired],
+	['password_reset', m.console_audit_token_reason_password_reset],
+	['password_change', m.console_audit_token_reason_password_change]
 ]);
 
 const INSTANCE_MODE_LABELS: ReadonlyMap<string, () => string> = new Map([
@@ -143,8 +160,17 @@ function describeKnownValue(key: string, value: unknown): string {
 		return COMMENT_STATE_LABELS.get(value)?.() ?? value;
 	}
 	if (key === 'subject') return describeSubject(value) ?? describePlainValue(value);
+	const tokenReason =
+		key === 'reason' && typeof value === 'string' ? TOKEN_REVOCATION_LABELS.get(value) : undefined;
+	if (tokenReason) return tokenReason();
 	if ((key === 'category' || key === 'reason') && typeof value === 'string') {
 		return describeRedactionCategory(value);
+	}
+	if (key === 'capability' && typeof value === 'string') return describeCapability(value);
+	if (key === 'scopes' && Array.isArray(value) && value.every((item) => typeof item === 'string')) {
+		return value.length > 0
+			? value.map(describeCapability).join(', ')
+			: m.console_audit_value_none();
 	}
 	if (key === 'source' && value === COMMAND_LINE) return m.console_audit_source_command_line();
 	const valueLabels = VALUE_LABELS.get(key);

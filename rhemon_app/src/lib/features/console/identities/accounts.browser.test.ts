@@ -2,6 +2,7 @@
 
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { page, userEvent } from 'vitest/browser';
+import { page as appPage } from '$app/state';
 import { closePage, query } from '#lib/testing/page-harness.ts';
 import { openConsolePage } from '../testing/console-page.ts';
 import {
@@ -37,8 +38,18 @@ function describeIdentity(username: string, id = MALLORY_ID) {
 		display_name: 'Mallory',
 		kind: 'user',
 		verified: true,
-		restricted: restrictions.some(({ state }) => state === 'active')
+		restricted: restrictions.some(({ state }) => state === 'active'),
+		created_at: '2026-12-01T08:00:00Z'
 	};
+}
+
+let listed: Record<string, unknown>[];
+
+function answerIdentities(found: () => Record<string, unknown>[]): ApiAnswer {
+	return ({ path }) =>
+		path.includes('query=')
+			? Response.json({ identities: found(), next_cursor: null })
+			: Response.json({ identities: listed, next_cursor: null });
 }
 
 function createRestriction(changes: Record<string, unknown> = {}) {
@@ -61,7 +72,8 @@ function createRestriction(changes: Record<string, unknown> = {}) {
 function serve(own: string[], answers: Record<string, ApiAnswer> = {}): void {
 	calls = installFakeApi({
 		'GET /api/v1/account/permissions': answerPermissions(own),
-		'GET /api/v1/identities': () => Response.json({ identities: [describeIdentity('mallory')] }),
+		'GET /api/v1/identities': answerIdentities(() => [describeIdentity('mallory')]),
+		[`GET /api/v1/identities/${MALLORY_ID}`]: () => Response.json(describeIdentity('mallory')),
 		[`GET ${RESTRICTIONS_PATH}`]: () => Response.json({ restrictions, next_cursor: null }),
 		'GET /api/v1/roles': () => Response.json({ roles: [REVIEWERS, STEWARDS] }),
 		[`GET ${ROLES_PATH}`]: () => Response.json({ roles: heldRoles }),
@@ -79,6 +91,7 @@ function readFutureInput(days: number): string {
 beforeEach(() => {
 	restrictions = [];
 	heldRoles = [];
+	listed = [];
 });
 
 afterEach(closePage);
@@ -141,8 +154,7 @@ describe('restricting an account', () => {
 
 	it('does not offer to restrict the own account', async () => {
 		serve(['accounts.restrict'], {
-			'GET /api/v1/identities': () =>
-				Response.json({ identities: [describeIdentity('ada', OWN_ACCOUNT_ID)] }),
+			'GET /api/v1/identities': answerIdentities(() => [describeIdentity('ada', OWN_ACCOUNT_ID)]),
 			[`GET /api/v1/identities/${OWN_ACCOUNT_ID}/restrictions`]: () =>
 				Response.json({ restrictions: [], next_cursor: null })
 		});
@@ -251,8 +263,9 @@ describe('the accounts area', () => {
 
 	it('finds accounts whose restriction is hidden from the caller', async () => {
 		serve(['roles.assign'], {
-			'GET /api/v1/identities': () =>
-				Response.json({ identities: [{ ...describeIdentity('mallory'), restricted: null }] })
+			'GET /api/v1/identities': answerIdentities(() => [
+				{ ...describeIdentity('mallory'), restricted: null }
+			])
 		});
 		await openConsolePage(1280, AccountsOverview, {});
 		await userEvent.fill(page.getByLabelText('Username'), 'mal');
@@ -272,5 +285,53 @@ describe('the accounts area', () => {
 		await userEvent.click(page.getByRole('button', { name: 'Search accounts' }));
 		await expect.element(page.getByText('The search did not work')).toBeVisible();
 		expect(calls.some(({ path }) => path.startsWith('/api/v1/restrictions'))).toBe(false);
+	});
+});
+
+describe('the list of all accounts', () => {
+	it('lists accounts newest first and pages through them', async () => {
+		serve(['accounts.admit'], {
+			'GET /api/v1/identities': ({ path }) => {
+				const second = path.includes('cursor=next');
+				return Response.json({
+					identities: [
+						{
+							...describeIdentity(second ? 'grace' : 'linus', second ? 'g' : 'l'),
+							kind: second ? 'bot' : 'user',
+							restricted: null
+						}
+					],
+					next_cursor: second ? null : 'next'
+				});
+			}
+		});
+		await openConsolePage(320, AccountsOverview, {});
+		const section = page.getByRole('region', { name: 'All accounts' });
+
+		await expect.element(section.getByRole('link', { name: 'linus' })).toBeVisible();
+		await userEvent.click(section.getByRole('button', { name: 'Show more' }));
+		await expect.element(section.getByRole('link', { name: 'grace' })).toBeVisible();
+		await expect.element(section.getByText('Bot', { exact: true })).toBeVisible();
+		expect(calls.map(({ path }) => path)).toEqual(
+			expect.arrayContaining([
+				'/api/v1/identities?limit=25',
+				'/api/v1/identities?limit=25&cursor=next'
+			])
+		);
+		expect(document.documentElement.scrollWidth).toBe(320);
+	});
+
+	it('is not requested without a permission for accounts', async () => {
+		const route = appPage.route;
+		appPage.route = { id: '/console/accounts' };
+		try {
+			serve(['system.view']);
+			await openConsolePage(1280, AccountsOverview, {});
+
+			await expect.element(page.getByText('No access')).toBeVisible();
+			expect(calls.some(({ path }) => path.startsWith('/api/v1/identities'))).toBe(false);
+		} finally {
+			appPage.route = route;
+		}
 	});
 });

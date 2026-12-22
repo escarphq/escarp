@@ -8,11 +8,13 @@ import {
 	type ApiOutcome,
 	type ApiResult
 } from '#lib/api/client.ts';
+import { readOptionalTimestamp, readTimestamp } from '#lib/api/timestamps.ts';
 import { readCursorPage, type CursorPage } from '../cursor-list.svelte.ts';
 import { readActor, readIdentityReference, type IdentityReference } from '../identities/api.ts';
 import { readOptionalText } from '../notice/record.ts';
 import { isOneOf } from '../reports/types.ts';
 import { sendConsoleChange } from '../send-change.ts';
+import { readCount } from '../values.ts';
 
 export const ADMISSION_SOURCES = ['invitation', 'administrator', 'command_line'] as const;
 
@@ -32,7 +34,24 @@ export interface AdmissionFilter {
 	source: AdmissionSource | null;
 }
 
+export interface PendingAccount extends IdentityReference {
+	displayName: string;
+	registeredAt: string;
+	verifiedAt: string | null;
+	restricted: boolean | null;
+}
+
+export interface AdmissionSummary {
+	admitted: number;
+	waiting: number;
+}
+
 const ADMISSION_PAGE_SIZE = 25;
+const USERNAME_FILTER_PATTERN = /^[A-Za-z0-9_.]{0,32}$/;
+
+export function isUsernameFilter(username: string): boolean {
+	return USERNAME_FILTER_PATTERN.test(username);
+}
 
 export function readAdmission(value: unknown): Admission | null {
 	if (!isRecord(value)) return null;
@@ -50,6 +69,26 @@ export function readAdmission(value: unknown): Admission | null {
 		grantedBy,
 		grantedAt: value.granted_at
 	};
+}
+
+export function readPendingAccount(value: unknown): PendingAccount | null {
+	const reference = readIdentityReference(value);
+	if (reference === null || !isRecord(value)) return null;
+	const { display_name: displayName, restricted } = value;
+	const registeredAt = readTimestamp(value.registered_at);
+	const verifiedAt = readOptionalTimestamp(value.verified_at);
+	if (typeof displayName !== 'string' || registeredAt === null || verifiedAt === undefined) {
+		return null;
+	}
+	if (restricted !== null && typeof restricted !== 'boolean') return null;
+	return { ...reference, displayName, registeredAt, verifiedAt, restricted };
+}
+
+export function readAdmissionSummary(body: unknown): AdmissionSummary | null {
+	if (!isRecord(body)) return null;
+	const admitted = readCount(body.admitted);
+	const waiting = readCount(body.waiting);
+	return admitted === null || waiting === null ? null : { admitted, waiting };
 }
 
 function readAdmissionResponse(body: unknown): Admission | null | undefined {
@@ -72,6 +111,26 @@ export async function loadAdmissions(
 	return interpretResult(
 		await getApiJson(`/api/v1/instance/admissions?${query.toString()}`),
 		(body) => readCursorPage(body, 'admissions', readAdmission)
+	);
+}
+
+export async function loadPendingAccounts(
+	username: string,
+	cursor: string | null
+): Promise<ApiOutcome<CursorPage<PendingAccount>>> {
+	const query = new URLSearchParams({ limit: String(ADMISSION_PAGE_SIZE) });
+	if (username) query.set('username', username);
+	if (cursor !== null) query.set('cursor', cursor);
+	return interpretResult(
+		await getApiJson(`/api/v1/instance/admissions/pending?${query.toString()}`),
+		(body) => readCursorPage(body, 'accounts', readPendingAccount)
+	);
+}
+
+export async function loadAdmissionSummary(): Promise<ApiOutcome<AdmissionSummary>> {
+	return interpretResult(
+		await getApiJson('/api/v1/instance/admissions/summary'),
+		readAdmissionSummary
 	);
 }
 

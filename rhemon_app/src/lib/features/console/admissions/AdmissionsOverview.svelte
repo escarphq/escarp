@@ -18,16 +18,18 @@
 	import AdmitAccountForm from './AdmitAccountForm.svelte';
 	import {
 		ADMISSION_SOURCES,
+		isUsernameFilter,
 		loadAdmissions,
 		type Admission,
 		type AdmissionSource
 	} from './api.ts';
 	import { describeAdmissionSource } from './labels.ts';
+	import PendingAccounts from './PendingAccounts.svelte';
+	import { PendingAdmissions } from './pending.svelte.ts';
 	import PublicInstanceHint from './PublicInstanceHint.svelte';
 	import WithdrawAdmissionDialog from './WithdrawAdmissionDialog.svelte';
 
 	const ANY = '';
-	const USERNAME_PATTERN = /^[A-Za-z0-9_.]{0,32}$/;
 
 	const session = getAccountSession();
 
@@ -43,6 +45,7 @@
 	const list = new CursorList<Admission>((cursor) =>
 		loadAdmissions({ username, source: source || null }, cursor)
 	);
+	const pending = new PendingAdmissions();
 	const filtered = $derived(username !== '' || source !== ANY);
 
 	onMount(() => void list.reload());
@@ -55,9 +58,7 @@
 	function search(event: SubmitEvent) {
 		event.preventDefault();
 		const wanted = normalizeUsernameQuery(usernameInput);
-		usernameError = USERNAME_PATTERN.test(wanted)
-			? undefined
-			: m.console_admissions_filter_invalid();
+		usernameError = isUsernameFilter(wanted) ? undefined : m.console_admissions_filter_invalid();
 		if (usernameError) {
 			void focusFirstInvalidField(searchForm);
 			return;
@@ -69,6 +70,12 @@
 	function finishAdmitting(admitted: string) {
 		announcement = m.console_admissions_admitted_message({ username: admitted });
 		void list.reload();
+		void pending.reload();
+	}
+
+	function finishAdmittingPending(admitted: string) {
+		announcement = m.console_admissions_admitted_message({ username: admitted });
+		void list.reload();
 	}
 
 	async function finishWithdrawing(account: IdentityReference) {
@@ -76,7 +83,7 @@
 		announcement = m.console_admissions_withdrawn_message({ username: account.username });
 		await tick();
 		heading?.focus();
-		await list.reload();
+		await Promise.all([list.reload(), pending.reload()]);
 	}
 </script>
 
@@ -90,6 +97,7 @@
 	<PanelSection title={m.console_admissions_admit()}>
 		<AdmitAccountForm onadmitted={finishAdmitting} />
 	</PanelSection>
+	<PendingAccounts {pending} onadmitted={finishAdmittingPending} />
 	<PanelSection title={m.console_admissions_list_title()}>
 		<div class="filters">
 			<form bind:this={searchForm} novalidate role="search" onsubmit={search}>

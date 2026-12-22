@@ -7,6 +7,8 @@ import {
 	readAll,
 	type ApiOutcome
 } from '#lib/api/client.ts';
+import { readTimestamp } from '#lib/api/timestamps.ts';
+import { readCursorPage, type CursorPage } from '../cursor-list.svelte.ts';
 
 export interface IdentityReference {
 	id: string;
@@ -20,7 +22,12 @@ export interface Identity extends IdentityReference {
 	restricted: boolean | null;
 }
 
+export interface ListedIdentity extends Identity {
+	createdAt: string;
+}
+
 export const IDENTITY_SEARCH_LIMIT = 20;
+export const IDENTITY_PAGE_SIZE = 25;
 export const ASSIGNABLE_IDENTITY_LIMIT = 100;
 
 export function readIdentityReference(value: unknown): IdentityReference | null {
@@ -43,6 +50,13 @@ function readIdentity(value: unknown): Identity | null {
 	return { ...reference, displayName, kind, verified, restricted };
 }
 
+export function readListedIdentity(value: unknown): ListedIdentity | null {
+	const identity = readIdentity(value);
+	if (identity === null || !isRecord(value)) return null;
+	const createdAt = readTimestamp(value.created_at);
+	return createdAt === null ? null : { ...identity, createdAt };
+}
+
 export function readIdentities(body: unknown): Identity[] | null {
 	return isRecord(body) ? readAll(body.identities, readIdentity) : null;
 }
@@ -56,6 +70,23 @@ export async function searchIdentities(username: string): Promise<ApiOutcome<Ide
 	return interpretResult(
 		await getApiJson(`/api/v1/identities?${query.toString()}`),
 		readIdentities
+	);
+}
+
+export async function loadIdentityPage(
+	cursor: string | null
+): Promise<ApiOutcome<CursorPage<ListedIdentity>>> {
+	const query = new URLSearchParams({ limit: String(IDENTITY_PAGE_SIZE) });
+	if (cursor !== null) query.set('cursor', cursor);
+	return interpretResult(await getApiJson(`/api/v1/identities?${query.toString()}`), (body) =>
+		readCursorPage(body, 'identities', readListedIdentity)
+	);
+}
+
+export async function loadIdentity(identityId: string): Promise<ApiOutcome<Identity>> {
+	return interpretResult(
+		await getApiJson(`/api/v1/identities/${encodeURIComponent(identityId)}`),
+		readIdentity
 	);
 }
 

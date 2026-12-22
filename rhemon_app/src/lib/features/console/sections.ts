@@ -42,6 +42,24 @@ export const CONSOLE_SECTIONS: readonly ConsoleSection[] = [
 		permissions: ['instance.configure']
 	},
 	{
+		label: m.console_comments_title,
+		description: m.console_comments_description,
+		route: '/console/comments',
+		permissions: ['discussions.moderate']
+	},
+	{
+		label: m.console_media_title,
+		description: m.console_media_description,
+		route: '/console/media',
+		permissions: ['media.remove']
+	},
+	{
+		label: m.console_bots_title,
+		description: m.console_bots_description,
+		route: '/console/bots',
+		permissions: ['bots.manage']
+	},
+	{
 		label: m.console_protection_title,
 		description: m.console_protection_description,
 		route: '/console/protection',
@@ -58,6 +76,12 @@ export const CONSOLE_SECTIONS: readonly ConsoleSection[] = [
 		description: m.console_redactions_description,
 		route: '/console/redactions',
 		permissions: ['content.redact', 'audit_log.read']
+	},
+	{
+		label: m.console_system_title,
+		description: m.console_system_description,
+		route: '/console/system',
+		permissions: ['system.view']
 	},
 	{
 		label: m.console_audit_title,

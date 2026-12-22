@@ -1,7 +1,15 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 
 import { afterEach, describe, expect, it, vi } from 'vitest';
-import { findIdentity, normalizeUsernameQuery, readActor, readIdentities } from './api.ts';
+import {
+	findIdentity,
+	loadIdentity,
+	loadIdentityPage,
+	normalizeUsernameQuery,
+	readActor,
+	readIdentities,
+	readListedIdentity
+} from './api.ts';
 
 const identity = {
 	id: '1',
@@ -68,5 +76,40 @@ describe('findIdentity', () => {
 		expect(await findIdentity('Grace.H')).toMatchObject({ ok: true, value: { id: '2' } });
 		expect(await findIdentity('grac')).toEqual({ ok: true, value: null });
 		expect(requested[0]).toBe('/api/v1/identities?query=Grace.H&limit=20');
+	});
+});
+
+describe('readListedIdentity', () => {
+	it('requires the creation time', () => {
+		expect(readListedIdentity({ ...identity, created_at: '2026-12-01T08:00:00Z' })).toMatchObject({
+			username: 'grace',
+			createdAt: '2026-12-01T08:00:00Z'
+		});
+		expect(readListedIdentity(identity)).toBeNull();
+	});
+});
+
+describe('loadIdentityPage and loadIdentity', () => {
+	it('lists newest first by cursor and loads one account by its encoded id', async () => {
+		const requested: string[] = [];
+		vi.stubGlobal('fetch', (path: string) => {
+			requested.push(path);
+			return Promise.resolve(
+				path.startsWith('/api/v1/identities?')
+					? Response.json({
+							identities: [{ ...identity, created_at: '2026-12-01T08:00:00Z' }],
+							next_cursor: 'c2'
+						})
+					: Response.json(identity)
+			);
+		});
+
+		const page = await loadIdentityPage('c1');
+		expect(page.ok && page.value.nextCursor).toBe('c2');
+		expect(await loadIdentity('a/b')).toMatchObject({ ok: true, value: { username: 'grace' } });
+		expect(requested).toEqual([
+			'/api/v1/identities?limit=25&cursor=c1',
+			'/api/v1/identities/a%2Fb'
+		]);
 	});
 });

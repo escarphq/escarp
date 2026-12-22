@@ -21,11 +21,26 @@ import AdmissionsOverview from './AdmissionsOverview.svelte';
 const GRACE_ID = '0198f2d0-0000-7000-8000-000000000601';
 const LIST_PATH = '/api/v1/instance/admissions';
 const GRACE_PATH = `${LIST_PATH}/${GRACE_ID}`;
+const PENDING_PATH = `${LIST_PATH}/pending`;
+const SUMMARY_PATH = `${LIST_PATH}/summary`;
 
 vi.mock('$app/state', () => import('#lib/testing/page-state.ts'));
 
 let calls: ApiCall[];
 let admissions: Record<string, unknown>[];
+let waiting: Record<string, unknown>[];
+
+function createPendingAccount(changes: Record<string, unknown> = {}) {
+	return {
+		id: GRACE_ID,
+		username: 'grace',
+		display_name: 'Grace Hopper',
+		registered_at: '2026-12-19T10:00:00Z',
+		verified_at: '2026-12-19T10:05:00Z',
+		restricted: null,
+		...changes
+	};
+}
 
 function createAdmission(changes: Record<string, unknown> = {}) {
 	return {
@@ -53,12 +68,16 @@ function serve(answers: Record<string, ApiAnswer> = {}): void {
 		'GET /api/v1/identities': () => Response.json({ identities: [GRACE] }),
 		[`GET ${LIST_PATH}`]: () => Response.json({ admissions, next_cursor: null }),
 		[`GET ${GRACE_PATH}`]: () => Response.json({ admission: admissions[0] ?? null }),
+		[`GET ${PENDING_PATH}`]: () => Response.json({ accounts: waiting, next_cursor: null }),
+		[`GET ${SUMMARY_PATH}`]: () =>
+			Response.json({ admitted: admissions.length, waiting: waiting.length }),
 		...answers
 	});
 }
 
 beforeEach(() => {
 	admissions = [];
+	waiting = [];
 	appPage.data = { instance: { access: 'private', registration: 'invitation_only' } };
 });
 
@@ -172,5 +191,67 @@ describe('admission of an account', () => {
 		await expect.element(page.getByRole('heading', { name: 'Restrictions' })).toBeVisible();
 		expect(page.getByRole('heading', { name: 'Admission' }).elements()).toEqual([]);
 		expect(calls.some(({ path }) => path.startsWith(LIST_PATH))).toBe(false);
+	});
+});
+
+describe('accounts waiting for admission', () => {
+	it('admits a waiting account and refreshes the lists and counts', async () => {
+		waiting = [createPendingAccount()];
+		serve({
+			[`PUT ${GRACE_PATH}`]: () => {
+				waiting = [];
+				admissions = [createAdmission({ source: 'administrator' })];
+				return Response.json({ admission: admissions[0] }, { status: 201 });
+			}
+		});
+		await openConsolePage(1280, AdmissionsOverview, {});
+		const section = page.getByRole('region', { name: 'Waiting for admission' });
+		await expect.element(section.getByText('0 accounts admitted · 1 waiting')).toBeVisible();
+		await expect.element(section.getByText('Grace Hopper')).toBeVisible();
+
+		await userEvent.click(section.getByRole('button', { name: 'Admit account: grace' }));
+
+		await expect.element(page.getByText('grace is admitted.')).toBeVisible();
+		await expect.element(section.getByText('No account is waiting for admission.')).toBeVisible();
+		await expect.element(section.getByText('1 account admitted · 0 waiting')).toBeVisible();
+		await vi.waitFor(() =>
+			expect(document.activeElement?.textContent).toBe('Waiting for admission')
+		);
+		expect(listWrites(calls)).toEqual([
+			{ method: 'PUT', path: GRACE_PATH, csrfToken: CSRF_TOKEN, body: undefined }
+		]);
+	});
+
+	it('filters by username and shows a restriction only when it is known', async () => {
+		waiting = [
+			createPendingAccount(),
+			createPendingAccount({ id: 'other', username: 'mallory', restricted: true })
+		];
+		serve();
+		await openConsolePage(390, AdmissionsOverview, {});
+		const section = page.getByRole('region', { name: 'Waiting for admission' });
+		await expect.element(section.getByText('Restricted')).toBeVisible();
+		expect(section.getByText('Restricted').elements()).toHaveLength(1);
+
+		await userEvent.fill(section.getByLabelText('Username starts with'), '@gr');
+		await userEvent.click(section.getByRole('button', { name: 'Search' }));
+
+		await vi.waitFor(() =>
+			expect(calls.map(({ path }) => path)).toContain(`${PENDING_PATH}?limit=25&username=gr`)
+		);
+		expect(document.documentElement.scrollWidth).toBe(390);
+	});
+
+	it('explains a refusal and reloads the waiting accounts', async () => {
+		waiting = [createPendingAccount()];
+		serve({ [`PUT ${GRACE_PATH}`]: () => answerError(409, 'account_not_eligible') });
+		await openConsolePage(1280, AdmissionsOverview, {});
+		const section = page.getByRole('region', { name: 'Waiting for admission' });
+		await userEvent.click(section.getByRole('button', { name: 'Admit account: grace' }));
+
+		await expect.element(section.getByText(/Bots cannot be admitted/)).toBeVisible();
+		await vi.waitFor(() =>
+			expect(calls.filter(({ path }) => path.startsWith(PENDING_PATH))).toHaveLength(2)
+		);
 	});
 });
