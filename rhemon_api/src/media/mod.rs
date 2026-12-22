@@ -8,6 +8,7 @@ mod handlers;
 mod library;
 mod licenses;
 mod models;
+mod moderation;
 mod processing;
 mod repository;
 mod service;

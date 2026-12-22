@@ -10,10 +10,12 @@ use super::{
     MediaStatus, MediaVariant, MediaVisibility, RemovalReason, RetainedMedia, VariantFormat,
     VariantName,
     blobs::{BlobGeneration, BlobKey, lock_current_blobs, register_blobs},
+    moderation::ModeratedMediaFilter,
     processing::ProcessedImage,
 };
 use crate::{
     accounts::IdentityId,
+    moderation::utc_timestamp,
     pagination::{EXPORT_PAGE_SIZE, ExportPage},
 };
 
@@ -1090,4 +1092,86 @@ fn to_i64(value: u64) -> i64 {
 
 fn to_i32(value: u32) -> i32 {
     i32::try_from(value).unwrap_or(i32::MAX)
+}
+
+#[derive(sqlx::FromRow)]
+pub(super) struct ModeratedMediaRow {
+    pub(super) id: Uuid,
+    pub(super) owner_id: Uuid,
+    pub(super) owner_username: String,
+    pub(super) status: String,
+    pub(super) visibility: String,
+    pub(super) released: bool,
+    pub(super) created_at: String,
+    pub(super) removed_at: Option<String>,
+    pub(super) removal_reason: Option<String>,
+    pub(super) byte_size: i64,
+    pub(super) content_type: Option<String>,
+    pub(super) width: Option<i32>,
+    pub(super) height: Option<i32>,
+    pub(super) revisions: i64,
+    pub(super) articles: i64,
+    pub(super) profiles: i64,
+}
+
+pub(super) async fn list_media_for_moderation(
+    db: &PgPool,
+    filter: &ModeratedMediaFilter,
+    before: Uuid,
+    limit: i64,
+) -> Result<Vec<ModeratedMediaRow>, sqlx::Error> {
+    sqlx::query_as(concat!(
+        "SELECT media.id,
+                media.owner_id,
+                identities.username AS owner_username,
+                media.status,
+                media.visibility,
+                media.released_at IS NOT NULL AS released, ",
+        utc_timestamp!("media.created_at"),
+        " AS created_at, ",
+        utc_timestamp!("media.removed_at"),
+        " AS removed_at,
+                media.removal_reason,
+                media.byte_size,
+                media.content_type,
+                media.width,
+                media.height,
+                revision_usage.revisions,
+                revision_usage.articles,
+                profile_usage.profiles
+         FROM (
+             SELECT *
+             FROM media
+             WHERE ($1::uuid IS NULL OR owner_id = $1)
+                 AND ($2::text IS NULL OR status = $2)
+                 AND ($3::text IS NULL OR visibility = $3)
+                 AND id < $4
+             ORDER BY id DESC
+             LIMIT $5
+         ) AS media
+         JOIN identities ON identities.id = media.owner_id
+         CROSS JOIN LATERAL (
+             SELECT count(*) AS revisions,
+                    count(DISTINCT article_revisions.article_id) AS articles
+             FROM article_revision_media
+             JOIN article_revisions ON article_revisions.id = article_revision_media.revision_id
+             WHERE article_revision_media.media_id = media.id
+         ) AS revision_usage
+         CROSS JOIN LATERAL (
+             SELECT count(*) AS profiles
+             FROM (
+                 SELECT identity_id FROM profiles WHERE avatar_media_id = media.id
+                 UNION
+                 SELECT identity_id FROM profile_document_media WHERE media_id = media.id
+             ) AS users
+         ) AS profile_usage
+         ORDER BY media.id DESC"
+    ))
+    .bind(filter.owner)
+    .bind(filter.status.map(MediaStatus::as_str))
+    .bind(filter.visibility.map(MediaVisibility::as_str))
+    .bind(before)
+    .bind(limit)
+    .fetch_all(db)
+    .await
 }

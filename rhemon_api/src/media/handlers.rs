@@ -30,6 +30,7 @@ use super::{
     MediaState, MediaStatus, MediaVariant, MediaVisibility, OwnMediaFilter, PublicMediaCursor,
     ReleaseMediaError, ReleaseRequirementError, RemovalReason, RemoveMediaError, ResolvedMedia,
     UpdateAttributionError, UploadMediaError, VariantName, library,
+    moderation::{self, ModeratedMediaFilter},
     service::{self, VariantLocation},
 };
 use crate::{
@@ -37,6 +38,7 @@ use crate::{
         ContributorSession, CsrfProtectedSession, CurrentSession, IdentityId, private_json,
     },
     error::{ApiError, ErrorDetails},
+    moderation::PageRequest,
     pagination::PageSize,
     state::AppState,
 };
@@ -64,6 +66,7 @@ pub(crate) fn routes() -> Router<AppState> {
             get(list_public_media).post(upload_media.layer(DefaultBodyLimit::disable())),
         )
         .route("/api/v1/media/resolve", get(resolve_public_media))
+        .route("/api/v1/media/moderation", get(list_media_for_moderation))
         .route(
             "/api/v1/media/{media_id}",
             get(show_media).patch(update_media).delete(delete_media),
@@ -149,6 +152,15 @@ struct OwnMediaQuery {
     status: Option<String>,
     visibility: Option<String>,
     q: Option<String>,
+    cursor: Option<String>,
+    limit: Option<String>,
+}
+
+#[derive(Deserialize)]
+struct ModeratedMediaQuery {
+    owner: Option<String>,
+    status: Option<String>,
+    visibility: Option<String>,
     cursor: Option<String>,
     limit: Option<String>,
 }
@@ -473,30 +485,8 @@ async fn list_own_media(
 ) -> Result<Response, ApiError> {
     let Query(query) = parse_query(query)?;
     let filter = OwnMediaFilter {
-        status: query
-            .status
-            .as_deref()
-            .map(|status| {
-                MediaStatus::parse(status).ok_or_else(|| {
-                    ApiError::invalid_request(
-                        "invalid_status",
-                        "status must be uploading, pending, processing, ready, failed or removed",
-                    )
-                })
-            })
-            .transpose()?,
-        visibility: query
-            .visibility
-            .as_deref()
-            .map(|visibility| {
-                MediaVisibility::parse(visibility).ok_or_else(|| {
-                    ApiError::invalid_request(
-                        "invalid_visibility",
-                        "visibility must be unpublished or public",
-                    )
-                })
-            })
-            .transpose()?,
+        status: parse_status(query.status.as_deref())?,
+        visibility: parse_visibility(query.visibility.as_deref())?,
         search: parse_search(query.q.as_deref())?,
     };
     let cursor = query
@@ -517,6 +507,33 @@ async fn list_own_media(
         next_cursor: page.next_cursor,
     })
     .into_response())
+}
+
+async fn list_media_for_moderation(
+    State(state): State<AppState>,
+    CurrentSession(session): CurrentSession,
+    query: Result<Query<ModeratedMediaQuery>, QueryRejection>,
+) -> Result<Response, ApiError> {
+    let Query(query) = parse_query(query)?;
+    let filter = ModeratedMediaFilter {
+        owner: query
+            .owner
+            .as_deref()
+            .map(|owner| {
+                uuid::Uuid::try_parse(owner)
+                    .map(IdentityId::from_uuid)
+                    .map_err(|_| {
+                        ApiError::invalid_request("invalid_query", "owner must be an identity id")
+                    })
+            })
+            .transpose()?,
+        status: parse_status(query.status.as_deref())?,
+        visibility: parse_visibility(query.visibility.as_deref())?,
+    };
+    let page = PageRequest::parse(query.cursor.as_deref(), query.limit.as_deref())?;
+    let media =
+        moderation::list_media_for_moderation(&state.db, session.user_id, &filter, page).await?;
+    Ok(private_json(media))
 }
 
 async fn list_public_media(
@@ -607,6 +624,32 @@ fn parse_query<T>(query: Result<Query<T>, QueryRejection>) -> Result<Query<T>, A
     query.map_err(|_| {
         ApiError::invalid_request("invalid_query", "the query parameters are malformed")
     })
+}
+
+fn parse_status(status: Option<&str>) -> Result<Option<MediaStatus>, ApiError> {
+    status
+        .map(|status| {
+            MediaStatus::parse(status).ok_or_else(|| {
+                ApiError::invalid_request(
+                    "invalid_status",
+                    "status must be uploading, pending, processing, ready, failed or removed",
+                )
+            })
+        })
+        .transpose()
+}
+
+fn parse_visibility(visibility: Option<&str>) -> Result<Option<MediaVisibility>, ApiError> {
+    visibility
+        .map(|visibility| {
+            MediaVisibility::parse(visibility).ok_or_else(|| {
+                ApiError::invalid_request(
+                    "invalid_visibility",
+                    "visibility must be unpublished or public",
+                )
+            })
+        })
+        .transpose()
 }
 
 fn parse_search(query: Option<&str>) -> Result<Option<MediaSearch>, ApiError> {

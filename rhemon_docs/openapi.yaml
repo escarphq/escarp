@@ -6962,6 +6962,70 @@ paths:
                 $ref: "#/components/schemas/ResolvedMediaList"
         "400":
           $ref: "#/components/responses/InvalidMediaIds"
+  /api/v1/media/moderation:
+    get:
+      operationId: listMediaForModeration
+      summary: List media for the moderation team
+      description: >
+        Requires `media.remove`. Lists media of every owner, state and
+        visibility, newest first. Entries contain metadata and usage counts
+        only: no attribution, no description and no image, also not for
+        unpublished media.
+      tags: [media]
+      security:
+        - sessionCookie: []
+      parameters:
+        - name: owner
+          in: query
+          description: Only returns media of this identity.
+          schema:
+            type: string
+            format: uuid
+        - name: status
+          in: query
+          schema:
+            type: string
+            enum: [uploading, pending, processing, ready, failed, removed]
+        - name: visibility
+          in: query
+          schema:
+            type: string
+            enum: [unpublished, public]
+        - $ref: "#/components/parameters/PageCursor"
+        - $ref: "#/components/parameters/PageLimit"
+      responses:
+        "200":
+          description: One page of media.
+          headers:
+            Cache-Control:
+              $ref: "#/components/headers/NoStore"
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [media, next_cursor]
+                properties:
+                  media:
+                    type: array
+                    items:
+                      $ref: "#/components/schemas/ModeratedMedia"
+                  next_cursor:
+                    type: [string, "null"]
+                    format: uuid
+                    description: Cursor for the next page, or null on the last page.
+        "400":
+          description: >
+            An invalid filter (`invalid_query`, `invalid_status`,
+            `invalid_visibility`), cursor (`invalid_cursor`) or limit
+            (`invalid_limit`).
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+        "401":
+          $ref: "#/components/responses/Unauthenticated"
+        "403":
+          $ref: "#/components/responses/PermissionDenied"
   /api/v1/media/{media_id}:
     get:
       operationId: getMedia
@@ -8266,6 +8330,68 @@ components:
       properties:
         bot:
           $ref: "#/components/schemas/Bot"
+    ModeratedMedia:
+      type: object
+      required:
+        - id
+        - owner
+        - status
+        - visibility
+        - released
+        - created_at
+        - removed_at
+        - removal_reason
+        - byte_size
+        - content_type
+        - width
+        - height
+        - used_by
+      properties:
+        id:
+          type: string
+          format: uuid
+        owner:
+          $ref: "#/components/schemas/ActorReference"
+        status:
+          type: string
+          enum: [uploading, pending, processing, ready, failed, removed]
+        visibility:
+          type: string
+          enum: [unpublished, public]
+        released:
+          type: boolean
+        created_at:
+          type: string
+          format: date-time
+        removed_at:
+          type: [string, "null"]
+          format: date-time
+        removal_reason:
+          type: [string, "null"]
+          enum: [copyright, illegal, privacy, other, null]
+        byte_size:
+          type: integer
+          description: The size of the uploaded file in bytes.
+        content_type:
+          type: [string, "null"]
+          enum: [image/jpeg, image/png, image/webp, null]
+        width:
+          type: [integer, "null"]
+        height:
+          type: [integer, "null"]
+        used_by:
+          type: object
+          required: [revisions, articles, profiles]
+          properties:
+            revisions:
+              type: integer
+              description: Article revisions that reference the media.
+            articles:
+              type: integer
+              description: Distinct articles of those revisions.
+            profiles:
+              type: integer
+              description: Accounts that use it as avatar or in their profile document.
     BotPage:
       type: object
       required: [bots, next_cursor]

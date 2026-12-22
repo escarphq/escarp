@@ -1302,6 +1302,160 @@ async fn removes_media_with_permission_and_audit(pool: PgPool) {
 }
 
 #[sqlx::test(migrations = "../migrations")]
+async fn lists_media_for_the_moderation_team(pool: PgPool) {
+    let app = TestApp::new(pool, Backend::local());
+    let jane = app.sign_in("jane").await;
+    let bob = app.sign_in("bob").await;
+    let alice = app.sign_in("alice").await;
+    let published = app.upload_released(&jane, &png(16, 16)).await;
+    let private = app.upload_ready(&jane, &png(20, 20)).await;
+    let other = app.upload_ready(&bob, &png(24, 24)).await;
+    let created = app.create_article(&jane, "rhemon", &[&published]).await;
+    let root = created.json()["revision"]["id"].clone();
+    let revised = app
+        .publish_revision(&jane, "rhemon", &root, &[&published])
+        .await;
+    assert_eq!(revised.status, StatusCode::CREATED, "{:?}", revised.bytes);
+
+    let list = "/api/v1/media/moderation";
+    assert_eq!(app.get(list, None).await.status, StatusCode::UNAUTHORIZED);
+    let denied = app.get(list, Some(&jane)).await;
+    assert_eq!(denied.status, StatusCode::FORBIDDEN);
+    assert_eq!(denied.error_code(), "permission_denied");
+
+    grant_administrator(&app.pool, "alice").await.unwrap();
+    let all = app.get(list, Some(&alice)).await;
+    assert_eq!(all.status, StatusCode::OK, "{:?}", all.bytes);
+    assert_eq!(all.header(CACHE_CONTROL), "no-store");
+    let body = all.json();
+    let ids = |page: &Value| -> Vec<String> {
+        page["media"]
+            .as_array()
+            .unwrap()
+            .iter()
+            .map(|media| media["id"].as_str().unwrap().to_owned())
+            .collect()
+    };
+    assert_eq!(
+        ids(&body),
+        [&other, &private, &published].map(String::clone)
+    );
+    assert_eq!(body["next_cursor"], Value::Null);
+    let listed = &body["media"][2];
+    let mut fields: Vec<&str> = listed
+        .as_object()
+        .unwrap()
+        .keys()
+        .map(String::as_str)
+        .collect();
+    fields.sort_unstable();
+    assert_eq!(
+        fields,
+        [
+            "byte_size",
+            "content_type",
+            "created_at",
+            "height",
+            "id",
+            "owner",
+            "released",
+            "removal_reason",
+            "removed_at",
+            "status",
+            "used_by",
+            "visibility",
+            "width"
+        ]
+    );
+    assert_eq!(
+        listed["owner"],
+        json!({ "id": jane.user_id.as_uuid(), "username": "jane" })
+    );
+    assert_eq!(listed["status"], "ready");
+    assert_eq!(listed["visibility"], "public");
+    assert_eq!(listed["released"], true);
+    assert_eq!(listed["content_type"], "image/png");
+    assert_eq!(
+        (listed["width"].clone(), listed["height"].clone()),
+        (json!(16), json!(16))
+    );
+    assert_eq!(
+        listed["used_by"],
+        json!({ "revisions": 2, "articles": 1, "profiles": 0 })
+    );
+    let unused = &body["media"][1];
+    assert_eq!(unused["visibility"], "unpublished");
+    assert_eq!(unused["released"], false);
+    assert_eq!(
+        unused["used_by"],
+        json!({ "revisions": 0, "articles": 0, "profiles": 0 })
+    );
+
+    let removal = format!("/api/v1/media/{private}/removal");
+    let removed = app
+        .send_json(
+            Method::POST,
+            &removal,
+            &alice,
+            &json!({ "reason": "privacy" }),
+        )
+        .await;
+    assert_eq!(removed.status, StatusCode::NO_CONTENT);
+
+    let filtered = [
+        (format!("?owner={}", bob.user_id.as_uuid()), vec![&other]),
+        ("?visibility=unpublished".to_owned(), vec![&other, &private]),
+        ("?visibility=public".to_owned(), vec![&published]),
+        ("?status=removed".to_owned(), vec![&private]),
+        (
+            format!("?owner={}&status=ready", jane.user_id.as_uuid()),
+            vec![&published],
+        ),
+    ];
+    for (query, expected) in filtered {
+        let page = app.get(&format!("{list}{query}"), Some(&alice)).await;
+        assert_eq!(page.status, StatusCode::OK, "{query}");
+        let expected: Vec<String> = expected.into_iter().cloned().collect();
+        assert_eq!(ids(&page.json()), expected, "{query}");
+    }
+    let removed_entry = app
+        .get(&format!("{list}?status=removed"), Some(&alice))
+        .await;
+    assert_eq!(
+        removed_entry.json()["media"][0]["removal_reason"],
+        "privacy"
+    );
+    assert!(removed_entry.json()["media"][0]["removed_at"].is_string());
+
+    let mut paged = Vec::new();
+    let mut query = "?limit=1".to_owned();
+    loop {
+        let page = app
+            .get(&format!("{list}{query}"), Some(&alice))
+            .await
+            .json();
+        paged.extend(ids(&page));
+        let Some(cursor) = page["next_cursor"].as_str() else {
+            break;
+        };
+        query = format!("?limit=1&cursor={cursor}");
+    }
+    assert_eq!(paged, ids(&body));
+
+    for (query, code) in [
+        ("?owner=jane", "invalid_query"),
+        ("?status=hidden", "invalid_status"),
+        ("?visibility=secret", "invalid_visibility"),
+        ("?cursor=later", "invalid_cursor"),
+        ("?limit=0", "invalid_limit"),
+    ] {
+        let invalid = app.get(&format!("{list}{query}"), Some(&alice)).await;
+        assert_eq!(invalid.status, StatusCode::BAD_REQUEST, "{query}");
+        assert_eq!(invalid.error_code(), code, "{query}");
+    }
+}
+
+#[sqlx::test(migrations = "../migrations")]
 async fn cleans_up_abandoned_uploads_and_orphaned_staging(pool: PgPool) {
     let app = TestApp::new(pool, Backend::local());
     let jane = app.sign_in("jane").await;
