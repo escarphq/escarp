@@ -3302,3 +3302,177 @@ async fn clears_names_of_headings_the_head_no_longer_holds_in_drafts(pool: PgPoo
     let stored = app.stored_document(&first).await.to_string();
     assert!(!stored.contains(HEADING_NAME_SECRET), "{stored}");
 }
+
+const PRESET: &str = "00000000-0000-7000-8000-0000000000e6";
+const OTHER_PRESET: &str = "00000000-0000-7000-8000-0000000000e7";
+const DRAFT_PRESET: &str = "00000000-0000-7000-8000-0000000000e8";
+const THIRD_PRESET: &str = "00000000-0000-7000-8000-0000000000e9";
+const PRESET_SECRET: &str = "Style named after the private person";
+
+fn preset_style() -> Value {
+    json!({ "typography": { "font": "serif", "size": 28 }, "padding": 16 })
+}
+
+fn kept_presets() -> Value {
+    json!([{ "id": OTHER_PRESET, "name": "Card", "style": { "radius": 8 } }])
+}
+
+fn with_style_presets(mut document: Value, presets: Value, hinted: &str, preset: &str) -> Value {
+    let nodes = &mut document["nodes"];
+    nodes[ROOT]["stylePresets"] = presets;
+    nodes[hinted]["style"] = preset_style();
+    nodes[hinted]["stylePreset"] = json!(preset);
+    document
+}
+
+fn preset_document() -> Value {
+    let mut presets = kept_presets();
+    presets.as_array_mut().unwrap().insert(
+        0,
+        json!({ "id": PRESET, "name": PRESET_SECRET, "style": preset_style() }),
+    );
+    let mut styled = with_style_presets(document("Rhemon", "Plain text."), presets, INTRO, PRESET);
+    styled["sources"] = json!({});
+    styled
+}
+
+#[sqlx::test(migrations = "../migrations")]
+async fn removes_targeted_style_presets_and_rejects_their_ids(pool: PgPool) {
+    let app = TestApp::new(pool);
+    let admin = app.sign_in_administrator("admin_presets").await;
+    let created = app
+        .send(
+            Method::POST,
+            "/api/v1/articles",
+            Some(&admin),
+            Some(&json!({
+                "slug": "presets",
+                "language": "en",
+                "summary": "Create article",
+                "document": preset_document()
+            })),
+        )
+        .await;
+    assert_eq!(created.status, StatusCode::CREATED, "{}", created.body);
+    assert_eq!(created.body["document"], preset_document());
+    let article = created.body["id"].as_str().unwrap().to_owned();
+    let head = created.body["revision"]["id"].as_str().unwrap().to_owned();
+    let draft = app
+        .create_draft(&admin, &article, &head, preset_document())
+        .await;
+
+    let response = app
+        .execute(
+            &admin,
+            &request(
+                Uuid::now_v7(),
+                &article,
+                &json!({ "revisions": [head], "elements": [PRESET] }),
+            ),
+        )
+        .await;
+
+    assert_eq!(response.status, StatusCode::CREATED, "{}", response.body);
+    assert_eq!(response.body["affected"]["drafts"], 1);
+    let stored = app.stored_document(&head).await;
+    assert_eq!(stored["nodes"][ROOT]["stylePresets"], kept_presets());
+    assert_eq!(stored["nodes"][INTRO]["style"], preset_style());
+    assert!(stored["nodes"][INTRO].get("stylePreset").is_none());
+    assert_eq!(app.draft_document(&draft).await, stored);
+    let reintroduced = app
+        .publish(&admin, &article, &head, preset_document())
+        .await;
+    assert_eq!(reintroduced.status, StatusCode::CONFLICT);
+    assert_eq!(reintroduced.error_code(), "redacted_content");
+    let renamed = with_style_presets(
+        document("Rhemon", "Plain text."),
+        json!([{ "id": FRESH_BLOCK, "name": "Pull quote", "style": preset_style() }]),
+        INTRO,
+        FRESH_BLOCK,
+    );
+    let accepted = app.publish(&admin, &article, &head, renamed).await;
+    assert_eq!(accepted.status, StatusCode::CREATED, "{}", accepted.body);
+}
+
+#[sqlx::test(migrations = "../migrations")]
+async fn counts_only_drafts_whose_style_presets_the_head_lacks(pool: PgPool) {
+    let app = TestApp::new(pool);
+    let fixture = app.fixture("presetcount").await;
+    let styled = with_style_presets(
+        document("Rhemon", "Styled."),
+        json!([{ "id": PRESET, "name": PRESET_SECRET, "style": preset_style() }]),
+        INTRO,
+        PRESET,
+    );
+    let styled = app
+        .publish(&fixture.admin, &fixture.article, &fixture.head, styled)
+        .await;
+    assert_eq!(styled.status, StatusCode::CREATED, "{}", styled.body);
+    let styled = styled.body["revision"]["id"].as_str().unwrap().to_owned();
+    let mut head_presets = kept_presets();
+    head_presets
+        .as_array_mut()
+        .unwrap()
+        .push(json!({ "id": THIRD_PRESET, "name": "Quote", "style": preset_style() }));
+    let kept = with_style_presets(
+        document("Rhemon", "Corrected text."),
+        head_presets,
+        INTRO,
+        OTHER_PRESET,
+    );
+    let kept = app
+        .publish(&fixture.admin, &fixture.article, &styled, kept)
+        .await;
+    assert_eq!(kept.status, StatusCode::CREATED, "{}", kept.body);
+    let head = kept.body["revision"]["id"].as_str().unwrap().to_owned();
+    let shared_draft = app
+        .create_draft(
+            &fixture.admin,
+            &fixture.article,
+            &head,
+            with_style_presets(own_document(), kept_presets(), OWN_INTRO, OTHER_PRESET),
+        )
+        .await;
+    let shared = app.draft_document(&shared_draft).await;
+    let preset_author = app.sign_in("presetcount_own").await;
+    let preset_draft = app
+        .create_draft(
+            &preset_author,
+            &fixture.article,
+            &head,
+            with_style_presets(
+                own_document(),
+                json!([{ "id": DRAFT_PRESET, "name": PRESET_SECRET, "style": preset_style() }]),
+                OWN_INTRO,
+                DRAFT_PRESET,
+            ),
+        )
+        .await;
+    let redaction = request(
+        Uuid::now_v7(),
+        &fixture.article,
+        &json!({ "revisions": [styled], "elements": "all" }),
+    );
+    let mut dry_run = redaction.clone();
+    dry_run["dry_run"] = json!(true);
+    let preview = app.redact(&fixture.admin, &dry_run).await;
+    assert_eq!(preview.status, StatusCode::OK, "{}", preview.body);
+    assert_eq!(preview.body["drafts"]["drafts"], 1);
+
+    let response = app.execute(&fixture.admin, &redaction).await;
+
+    assert_eq!(response.status, StatusCode::CREATED, "{}", response.body);
+    assert_eq!(response.body["affected"]["drafts"], 1);
+    assert_eq!(app.draft_document(&shared_draft).await, shared);
+    let rewritten = app.draft_document(&preset_draft).await;
+    assert!(rewritten.to_string().contains("Own text."));
+    assert!(
+        !rewritten.to_string().contains(PRESET_SECRET),
+        "{rewritten}"
+    );
+    assert!(
+        !rewritten.to_string().contains("stylePreset"),
+        "{rewritten}"
+    );
+    assert_eq!(rewritten["nodes"][OWN_INTRO]["style"], preset_style());
+}

@@ -6,6 +6,7 @@ use super::{
     Breakpoint, Connector, Document, DocumentError, DocumentKind, ErrorCode, Id, Layout, Node,
     NodeKind,
     limits::{MAX_SECTION_DEPTH, MAX_TREE_DEPTH},
+    style_presets::validate_style_preset_hints,
 };
 
 pub(super) fn validate_structure(
@@ -23,7 +24,8 @@ pub(super) fn validate_structure(
         }
     }
     validate_frames(document)?;
-    validate_section_depth(document)
+    validate_section_depth(document)?;
+    validate_style_preset_hints(document)
 }
 
 fn validate_root(document: &Document, kind: DocumentKind) -> Result<(), DocumentError> {

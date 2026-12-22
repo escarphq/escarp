@@ -176,6 +176,7 @@ struct StyleRules {
     typography: bool,
     background: bool,
     background_color: bool,
+    background_image: bool,
     border: bool,
     radius: bool,
     padding: bool,
@@ -186,10 +187,16 @@ const FULL_STYLE: StyleRules = StyleRules {
     typography: true,
     background: true,
     background_color: true,
+    background_image: true,
     border: true,
     radius: true,
     padding: true,
     shadows: true,
+};
+
+const PRESET_STYLE: StyleRules = StyleRules {
+    background_image: false,
+    ..FULL_STYLE
 };
 
 const ROOT_STYLE: StyleRules = StyleRules {
@@ -257,15 +264,32 @@ fn style_rules(kind: &NodeKind) -> Option<&'static StyleRules> {
     }
 }
 
+pub(super) fn accepts_style(kind: &NodeKind) -> bool {
+    style_rules(kind).is_some()
+}
+
 pub(super) fn parse_style(
     value: Value,
     node: Id,
     kind: &NodeKind,
 ) -> Result<Option<Box<Style>>, DocumentError> {
-    let mut object = Object::from_value(value, ErrorCode::InvalidStyle, Some(node), "a style")?;
+    let object = Object::from_value(value, ErrorCode::InvalidStyle, Some(node), "a style")?;
     let Some(rules) = style_rules(kind) else {
         return Err(object.error(format!("{} nodes cannot have a style", kind.type_name())));
     };
+    let style = parse_style_object(object, rules, kind.type_name())?;
+    Ok(omit_default(style).map(Box::new))
+}
+
+pub(super) fn parse_preset_style(object: Object) -> Result<Style, DocumentError> {
+    parse_style_object(object, &PRESET_STYLE, "preset")
+}
+
+fn parse_style_object(
+    mut object: Object,
+    rules: &StyleRules,
+    owner: &str,
+) -> Result<Style, DocumentError> {
     for (key, is_allowed) in [
         ("typography", rules.typography),
         ("background", rules.background),
@@ -275,13 +299,10 @@ pub(super) fn parse_style(
         ("shadows", rules.shadows),
     ] {
         if !is_allowed && object.contains(key) {
-            return Err(object.error(format!(
-                "the style of this {} cannot have `{key}`",
-                kind.type_name()
-            )));
+            return Err(object.error(format!("the style of this {owner} cannot have `{key}`")));
         }
     }
-    let style = Style {
+    Ok(Style {
         typography: object
             .nested("typography")?
             .map(parse_typography)
@@ -289,7 +310,7 @@ pub(super) fn parse_style(
             .and_then(omit_default),
         background: object
             .nested("background")?
-            .map(|background| parse_background(background, rules.background_color))
+            .map(|background| parse_background(background, rules))
             .transpose()?
             .and_then(omit_default),
         border: object.nested("border")?.map(parse_border).transpose()?,
@@ -301,8 +322,7 @@ pub(super) fn parse_style(
             .unwrap_or(0.0),
         shadows: parse_shadows(&mut object)?,
         extra: object.into_fields(),
-    };
-    Ok(omit_default(style).map(Box::new))
+    })
 }
 
 pub(super) fn parse_line_style(object: &mut Object) -> Result<Option<LineStyle>, DocumentError> {
@@ -366,9 +386,12 @@ fn parse_typography(mut object: Object) -> Result<Typography, DocumentError> {
     })
 }
 
-fn parse_background(mut object: Object, allows_color: bool) -> Result<Background, DocumentError> {
-    if !allows_color && object.contains("color") {
+fn parse_background(mut object: Object, rules: &StyleRules) -> Result<Background, DocumentError> {
+    if !rules.background_color && object.contains("color") {
         return Err(object.error("shapes use `fill` instead of a background color"));
+    }
+    if !rules.background_image && object.contains("image") {
+        return Err(object.error("style presets cannot have a background image"));
     }
     Ok(Background {
         color: parse_optional_color(&mut object, "color")?,

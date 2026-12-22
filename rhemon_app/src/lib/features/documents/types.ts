@@ -249,6 +249,12 @@ export interface Swatch extends UnknownFields {
 	name?: string;
 }
 
+export interface StylePreset extends UnknownFields {
+	id: string;
+	name: string;
+	style: NodeStyle;
+}
+
 export interface LayerFields {
 	name?: string;
 	locked?: boolean;
@@ -259,7 +265,9 @@ export interface ArticleNode extends UnknownFields {
 	children: NodeId[];
 	layouts?: Layouts;
 	palette?: Swatch[];
+	stylePresets?: StylePreset[];
 	style?: NodeStyle;
+	stylePreset?: string;
 }
 
 export interface ProfileNode extends UnknownFields {
@@ -267,7 +275,9 @@ export interface ProfileNode extends UnknownFields {
 	children: NodeId[];
 	layouts?: Layouts;
 	palette?: Swatch[];
+	stylePresets?: StylePreset[];
 	style?: NodeStyle;
+	stylePreset?: string;
 }
 
 export interface SectionNode extends UnknownFields, LayerFields {
@@ -280,6 +290,7 @@ export interface GroupNode extends UnknownFields, LayerFields {
 	children: NodeId[];
 	layouts?: Layouts;
 	style?: NodeStyle;
+	stylePreset?: string;
 	frames?: Frames;
 }
 
@@ -287,6 +298,7 @@ export interface HeadingNode extends UnknownFields, LayerFields {
 	type: 'heading';
 	content: Inline[];
 	style?: NodeStyle;
+	stylePreset?: string;
 	frames?: Frames;
 }
 
@@ -294,6 +306,7 @@ export interface TextNode extends UnknownFields, LayerFields {
 	type: 'text';
 	blocks: TextBlock[];
 	style?: NodeStyle;
+	stylePreset?: string;
 	frames?: Frames;
 }
 
@@ -315,6 +328,7 @@ export interface FigureNode extends UnknownFields, LayerFields {
 	crop?: ImageCrop;
 	fit?: ImageFit;
 	style?: NodeStyle;
+	stylePreset?: string;
 	frames?: Frames;
 }
 
@@ -322,6 +336,7 @@ export interface FactsNode extends UnknownFields, LayerFields {
 	type: 'facts';
 	entries: FactEntry[];
 	style?: NodeStyle;
+	stylePreset?: string;
 	frames?: Frames;
 }
 
@@ -330,6 +345,7 @@ export interface ShapeNode extends UnknownFields, LayerFields {
 	shape: ShapeKind;
 	fill: string;
 	style?: NodeStyle;
+	stylePreset?: string;
 	frames?: Frames;
 }
 
@@ -360,6 +376,7 @@ export interface PathNode extends UnknownFields, LayerFields {
 	stroke?: Stroke;
 	alt?: string;
 	style?: NodeStyle;
+	stylePreset?: string;
 	frames?: Frames;
 }
 
@@ -402,6 +419,7 @@ export interface TableNode extends UnknownFields, LayerFields {
 	headerColumns?: number;
 	lines?: TableLines;
 	style?: NodeStyle;
+	stylePreset?: string;
 	frames?: Frames;
 }
 
@@ -441,6 +459,7 @@ export interface ChartNode extends UnknownFields, LayerFields {
 	legend?: ChartLegend;
 	caption?: Inline[];
 	style?: NodeStyle;
+	stylePreset?: string;
 	frames?: Frames;
 }
 
@@ -450,6 +469,7 @@ export interface FormulaNode extends UnknownFields, LayerFields {
 	alt?: string;
 	caption?: Inline[];
 	style?: NodeStyle;
+	stylePreset?: string;
 	frames?: Frames;
 }
 

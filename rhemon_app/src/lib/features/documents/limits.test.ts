@@ -48,6 +48,8 @@ describe('document limits', () => {
 		expect(limits.MAX_NODE_NAME_LENGTH).toBe(readCoreConstant('MAX_NODE_NAME_LENGTH'));
 		expect(limits.MAX_PALETTE_SWATCHES).toBe(readCoreConstant('MAX_PALETTE_SWATCHES'));
 		expect(limits.MAX_SWATCH_NAME_LENGTH).toBe(readCoreConstant('MAX_SWATCH_NAME_LENGTH'));
+		expect(limits.MAX_STYLE_PRESETS).toBe(readCoreConstant('MAX_STYLE_PRESETS'));
+		expect(limits.MAX_PRESET_NAME_LENGTH).toBe(readCoreConstant('MAX_PRESET_NAME_LENGTH'));
 		expect([limits.MIN_COLUMN_GRID_COUNT, limits.MAX_COLUMN_GRID_COUNT]).toEqual(
 			readCoreRange('COLUMN_GRID_COUNT_RANGE')
 		);

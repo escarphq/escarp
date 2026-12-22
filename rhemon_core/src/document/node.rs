@@ -7,7 +7,7 @@ use serde_json::{Map, Value};
 
 use super::{
     Block, Breakpoint, Chart, Connector, Crop, DocumentError, DocumentKind, ErrorCode, FigureFit,
-    Formula, Frame, Id, Inline, Layout, Path, Style, Swatch, Table,
+    Formula, Frame, Id, Inline, Layout, Path, Style, StylePreset, Swatch, Table,
     block::parse_blocks,
     chart::parse_chart,
     color::is_color,
@@ -19,9 +19,13 @@ use super::{
     inline::{has_visible_text, parse_content},
     layout::{GROUP_LAYOUTS, LayoutRules, ROOT_LAYOUTS, parse_frames, parse_layouts},
     limits::{MAX_NODE_NAME_LENGTH, MAX_NODES},
-    palette::{parse_palette, reject_palette},
+    palette::parse_palette,
     path::parse_path,
+    root_entries::reject_root_entries,
     style::parse_style,
+    style_presets::{
+        STYLE_PRESET_FIELD, STYLE_PRESETS_FIELD, parse_style_preset_hint, parse_style_presets,
+    },
     table::parse_table,
 };
 
@@ -33,6 +37,7 @@ pub struct Node {
     pub kind: NodeKind,
     pub frames: BTreeMap<Breakpoint, Frame>,
     pub style: Option<Box<Style>>,
+    pub style_preset: Option<Id>,
     pub name: Option<String>,
     pub locked: bool,
     pub extra: Map<String, Value>,
@@ -44,11 +49,13 @@ pub enum NodeKind {
         children: Vec<Id>,
         layouts: BTreeMap<Breakpoint, Layout>,
         palette: Vec<Swatch>,
+        style_presets: Vec<StylePreset>,
     },
     Profile {
         children: Vec<Id>,
         layouts: BTreeMap<Breakpoint, Layout>,
         palette: Vec<Swatch>,
+        style_presets: Vec<StylePreset>,
     },
     Section {
         children: Vec<Id>,
@@ -246,6 +253,24 @@ impl NodeKind {
         }
     }
 
+    pub fn style_presets(&self) -> &[StylePreset] {
+        match self {
+            Self::Article { style_presets, .. } | Self::Profile { style_presets, .. } => {
+                style_presets
+            }
+            _ => &[],
+        }
+    }
+
+    pub(super) fn style_presets_mut(&mut self) -> Option<&mut Vec<StylePreset>> {
+        match self {
+            Self::Article { style_presets, .. } | Self::Profile { style_presets, .. } => {
+                Some(style_presets)
+            }
+            _ => None,
+        }
+    }
+
     pub fn is_presentation(&self) -> bool {
         match self {
             Self::Shape { .. } => true,
@@ -273,11 +298,13 @@ impl Serialize for Node {
                 children,
                 layouts,
                 palette,
+                style_presets,
             }
             | NodeKind::Profile {
                 children,
                 layouts,
                 palette,
+                style_presets,
             } => {
                 map.serialize_entry("children", children)?;
                 if !layouts.is_empty() {
@@ -285,6 +312,9 @@ impl Serialize for Node {
                 }
                 if !palette.is_empty() {
                     map.serialize_entry("palette", palette)?;
+                }
+                if !style_presets.is_empty() {
+                    map.serialize_entry(STYLE_PRESETS_FIELD, style_presets)?;
                 }
             }
             NodeKind::Group { children, layouts } => {
@@ -342,6 +372,9 @@ impl Serialize for Node {
         if let Some(style) = &self.style {
             map.serialize_entry("style", style)?;
         }
+        if let Some(style_preset) = &self.style_preset {
+            map.serialize_entry(STYLE_PRESET_FIELD, style_preset)?;
+        }
         if let Some(name) = &self.name {
             map.serialize_entry(NAME_FIELD, name)?;
         }
@@ -365,11 +398,13 @@ pub(super) fn parse_node(
             children: parse_children(&mut object, id)?.unwrap_or_default(),
             layouts: parse_own_layouts(&mut object, id, &ROOT_LAYOUTS)?,
             palette: parse_palette(&mut object, id, context)?,
+            style_presets: parse_style_presets(&mut object, id, context)?,
         },
         "profile" => NodeKind::Profile {
             children: parse_children(&mut object, id)?.unwrap_or_default(),
             layouts: parse_own_layouts(&mut object, id, &ROOT_LAYOUTS)?,
             palette: parse_palette(&mut object, id, context)?,
+            style_presets: parse_style_presets(&mut object, id, context)?,
         },
         "section" => NodeKind::Section {
             children: parse_children(&mut object, id)?.unwrap_or_default(),
@@ -397,7 +432,7 @@ pub(super) fn parse_node(
         },
     };
     if !kind.is_unknown() {
-        reject_palette(&object, id, kind.type_name())?;
+        reject_root_entries(&object, id, kind.type_name())?;
     }
     if !kind.is_unknown() && object.contains("layouts") {
         return Err(DocumentError::new(
@@ -424,14 +459,15 @@ pub(super) fn parse_node(
         }
         None => BTreeMap::new(),
     };
-    let style = if kind.is_unknown() {
-        None
+    let (style, style_preset) = if kind.is_unknown() {
+        (None, None)
     } else {
-        object
+        let style = object
             .take("style")
             .map(|style| parse_style(style, id, &kind))
             .transpose()?
-            .flatten()
+            .flatten();
+        (style, parse_style_preset_hint(&mut object, id, &kind)?)
     };
     let (name, locked) = if kind.is_unknown() || matches!(kind, NodeKind::Redacted) {
         (None, false)
@@ -445,6 +481,7 @@ pub(super) fn parse_node(
         kind,
         frames,
         style,
+        style_preset,
         name,
         locked,
         extra: object.into_fields(),

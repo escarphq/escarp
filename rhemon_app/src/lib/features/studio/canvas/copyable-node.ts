@@ -26,7 +26,12 @@ import {
 } from '#lib/features/documents/paths.ts';
 import { isValidName } from '#lib/features/documents/plain-text.ts';
 import { isShapeKind } from '#lib/features/documents/shapes.ts';
-import type { DocumentNode, FigureNode, ImageCrop } from '#lib/features/documents/types.ts';
+import type {
+	ArticleDocument,
+	DocumentNode,
+	FigureNode,
+	ImageCrop
+} from '#lib/features/documents/types.ts';
 import { CHART_FIELDS, isConsistentChart, OPTIONAL_CHART_FIELDS } from './copyable-chart.ts';
 import {
 	areCopyableBlocks,
@@ -115,7 +120,8 @@ const LAYER: FieldRules = { name: isLayerName, locked: isFlag };
 const PLACED: FieldRules = {
 	...LAYER,
 	frames: createBreakpointRule(isCopyableFrame),
-	style: isRecord
+	style: isRecord,
+	stylePreset: isElementId
 };
 
 function createNodeRule(required: FieldRules, optional: FieldRules = PLACED): Rule {
@@ -226,6 +232,20 @@ export function withoutLock(node: DocumentNode): DocumentNode {
 	if (node.locked === undefined) return node;
 	const copy = { ...node };
 	delete copy.locked;
+	return copy;
+}
+
+function hasStylePreset(document: ArticleDocument, id: unknown): boolean {
+	const root = document.nodes[document.root];
+	const presets: unknown =
+		root.type === 'article' || root.type === 'profile' ? root.stylePresets : [];
+	return Array.isArray(presets) && presets.some((preset) => isRecord(preset) && preset.id === id);
+}
+
+export function withStylePresetOf(document: ArticleDocument, node: DocumentNode): DocumentNode {
+	if (node.stylePreset === undefined || hasStylePreset(document, node.stylePreset)) return node;
+	const copy = { ...node };
+	delete copy.stylePreset;
 	return copy;
 }
 

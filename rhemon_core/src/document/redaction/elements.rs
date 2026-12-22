@@ -2,7 +2,7 @@
 
 use std::collections::{BTreeMap, BTreeSet};
 
-use super::palette::swatch_ids;
+use super::root_entries::root_entry_ids;
 use crate::document::{
     Block, BlockKind, Document, Id, Inline, InlineKind, Node, NodeKind,
     content::{Content, contents},
@@ -62,7 +62,7 @@ impl Document {
             ids.insert(id);
             ids.extend(inner_element_ids(id, node));
         }
-        ids.extend(swatch_ids(self));
+        ids.extend(root_entry_ids(self));
         ids
     }
 

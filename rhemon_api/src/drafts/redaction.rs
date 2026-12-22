@@ -196,21 +196,23 @@ pub(crate) async fn find_drafts_holding(
                        FROM jsonb_each(
                            (document_drafts.document -> 'nodes'
                                -> (document_drafts.document ->> 'root'))
-                               - 'type' - 'children' - 'layouts' - 'palette'
+                               - 'type' - 'children' - 'layouts' - 'palette' - 'stylePresets'
                        ) AS field
                        WHERE $4::jsonb -> 'root' -> field.key IS DISTINCT FROM field.value
                    )
                    OR EXISTS (
                        SELECT 1
-                       FROM jsonb_path_query(
+                       FROM unnest(ARRAY['palette', 'stylePresets']) AS list (field)
+                       CROSS JOIN LATERAL jsonb_path_query(
                            document_drafts.document -> 'nodes'
-                               -> (document_drafts.document ->> 'root'),
-                           'lax $.palette[*]'
-                       ) AS swatch (value)
+                               -> (document_drafts.document ->> 'root') -> list.field,
+                           'lax $[*]'
+                       ) AS entry (value)
                        WHERE NOT EXISTS (
                            SELECT 1
-                           FROM jsonb_path_query($4::jsonb, 'lax $.root.palette[*]') AS kept (value)
-                           WHERE kept.value = swatch.value
+                           FROM jsonb_path_query($4::jsonb -> 'root' -> list.field, 'lax $[*]')
+                               AS kept (value)
+                           WHERE kept.value = entry.value
                        )
                    )
                    OR EXISTS (

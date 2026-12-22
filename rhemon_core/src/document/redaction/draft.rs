@@ -13,9 +13,9 @@ use super::{
     },
     elements::holds_retired_content,
     names::{clear_names, clear_names_around, nodes_holding},
-    palette::rewrite_retired_swatches,
     redact_draft, remap_ids,
     root::{adopt_node_presentation, keep_root_style_shared_with},
+    root_entries::{drop_dangling_style_preset_hints, rewrite_retired_root_entries},
 };
 use crate::document::{
     Block, BlockKind, Chart, Document, FactEntry, Formula, Id, Inline, InlineKind, ListItem, Node,
@@ -92,6 +92,7 @@ fn adopt_retired_presentation(draft: Document, context: &DraftRewriteContext<'_>
     let mut parts = draft.into_parts();
     if context.retires_root_style {
         keep_root_style_shared_with(&mut parts, context.head);
+        drop_dangling_style_preset_hints(&mut parts);
     }
     rewrite_redacted_connections(&mut parts, context, &replacements(context));
     clear_names(&mut parts.nodes, context.unnamed);
@@ -130,7 +131,7 @@ fn rewrite_element_wise(stored: &Value, context: &DraftRewriteContext<'_>) -> Op
     let touched = nodes_holding(&parts.nodes, &fresh);
     clear_names_around(&mut parts, &touched);
     rewrite_retired_elements(&mut parts, context.head, &fresh).ok()?;
-    rewrite_retired_swatches(&mut parts, context.head, &fresh);
+    rewrite_retired_root_entries(&mut parts, context.head, &fresh);
     let value = serde_json::to_value(Document::from_parts(parts)).ok()?;
     let document = Document::from_value_with(value, context.head.kind(), ValidationLevel::Draft)
         .ok()?

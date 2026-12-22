@@ -2,7 +2,7 @@
 
 use serde_json::{Map, Value};
 
-use super::palette::retain_head_swatches;
+use super::root_entries::{clear_root_entries, retain_head_root_entries};
 use crate::document::{ColumnGrid, Document, Layout, LayoutKind, Node, NodeKind, canonical::Parts};
 
 impl Document {
@@ -12,6 +12,7 @@ impl Document {
                 root.style.is_some()
                     || !root.extra.is_empty()
                     || !root.kind.palette().is_empty()
+                    || !root.kind.style_presets().is_empty()
                     || root
                         .kind
                         .layouts()
@@ -48,15 +49,16 @@ pub(super) fn keep_root_style_shared_with(parts: &mut Parts, head: &Document) {
     if root.style.as_ref() != head_root.and_then(|head_root| head_root.style.as_ref()) {
         root.style = None;
     }
+    if root.style_preset != head_root.and_then(|head_root| head_root.style_preset) {
+        root.style_preset = None;
+    }
     let Some(head_root) = head_root else {
-        if let Some(palette) = root.kind.palette_mut() {
-            palette.clear();
-        }
+        clear_root_entries(&mut root.kind);
         clear_root_style(parts);
         return;
     };
     keep_shared_fields(&mut root.extra, &head_root.extra);
-    retain_head_swatches(&mut root.kind, &head_root.kind);
+    retain_head_root_entries(&mut root.kind, &head_root.kind);
     let head_layouts = head_root.kind.layouts();
     for (breakpoint, layout) in root.kind.layouts_mut().into_iter().flatten() {
         let head_layout = head_layouts
@@ -81,6 +83,7 @@ fn keep_shared_fields(fields: &mut Map<String, Value>, head: &Map<String, Value>
 
 pub(super) fn adopt_node_presentation(node: &mut Node, head_node: &Node) {
     node.style.clone_from(&head_node.style);
+    node.style_preset = head_node.style_preset;
     node.name.clone_from(&head_node.name);
     node.locked = head_node.locked;
     node.extra.clone_from(&head_node.extra);

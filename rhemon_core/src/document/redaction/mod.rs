@@ -7,11 +7,11 @@ mod fallback;
 mod index;
 mod mapping;
 mod names;
-mod palette;
 mod plan;
 mod redact;
 mod remap;
 mod root;
+mod root_entries;
 
 pub use draft::{DraftRewrite, DraftRewriteContext, DraftStep, rewrite_draft};
 pub use fallback::redaction_fallback_document;

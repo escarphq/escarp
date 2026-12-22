@@ -34,6 +34,8 @@ pub const MAX_INLINE_MATH_LENGTH: usize = 2_000;
 pub const MAX_NODE_NAME_LENGTH: usize = 100;
 pub const MAX_PALETTE_SWATCHES: usize = 64;
 pub const MAX_SWATCH_NAME_LENGTH: usize = 60;
+pub const MAX_STYLE_PRESETS: usize = 50;
+pub const MAX_PRESET_NAME_LENGTH: usize = 60;
 
 pub const CANVAS_WIDTH_RANGE: RangeInclusive<u32> = 320..=4_000;
 pub const GROUP_WIDTH_RANGE: RangeInclusive<u32> = 1..=4_000;

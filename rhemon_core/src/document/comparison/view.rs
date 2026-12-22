@@ -192,7 +192,10 @@ fn visit_objects<'a>(
 }
 
 pub(super) fn aspect_of(node_type: &str, field: &str) -> Aspect {
-    if matches!(field, "frames" | "layouts" | "style" | "name" | "locked") {
+    if matches!(
+        field,
+        "frames" | "layouts" | "style" | "stylePreset" | "name" | "locked"
+    ) {
         return Aspect::Presentation;
     }
     match (node_type, field) {
@@ -209,7 +212,7 @@ pub(super) fn aspect_of(node_type: &str, field: &str) -> Aspect {
         )
         | ("formula", "tex" | "alt" | "caption")
         | ("connector", "from" | "to" | "alt") => Aspect::Content,
-        ("article" | "profile", "palette")
+        ("article" | "profile", "palette" | "stylePresets")
         | ("shape", "shape" | "fill")
         | ("path", "width" | "height" | "points" | "closed" | "stroke" | "fill")
         | ("figure", "crop" | "fit")

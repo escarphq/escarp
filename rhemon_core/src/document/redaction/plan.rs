@@ -97,7 +97,7 @@ pub(super) struct Edits {
     pub(super) replaced_citations: BTreeSet<Id>,
     pub(super) redacted_sources: BTreeSet<Id>,
     pub(super) removed_connectors: BTreeSet<Id>,
-    pub(super) removed_swatches: BTreeSet<Id>,
+    pub(super) removed_root_entries: BTreeSet<Id>,
     pub(super) removes_root_style: bool,
 }
 

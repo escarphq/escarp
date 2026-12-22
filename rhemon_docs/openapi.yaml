@@ -12250,6 +12250,31 @@ components:
                   identifier space of the document. Omitted when empty.
                 items:
                   $ref: "#/components/schemas/Swatch"
+              stylePresets:
+                type: array
+                maxItems: 50
+                description: >
+                  Reusable styles of the document, in the order the authors
+                  chose. Only the root node may carry it; other known node
+                  types reject it with `invalid_style`, nodes of unknown types
+                  preserve it as an unknown field. More than 50 presets are
+                  rejected with `limit_exceeded`. Readers never apply presets:
+                  every node keeps its full literal `style`. Preset identifiers
+                  share the identifier space of the document. Omitted when
+                  empty.
+                items:
+                  $ref: "#/components/schemas/StylePreset"
+              stylePreset:
+                type: string
+                format: uuid
+                description: >
+                  Identifier of the style preset of the same document that the
+                  node's style was taken from, as a link for editors. Allowed on
+                  every known node type that accepts a style; it must name a
+                  preset in the root's `stylePresets`, otherwise it is rejected
+                  with `invalid_style`. The node's `style` stays authoritative
+                  and may differ from the preset. Readers ignore the field. A
+                  redaction that removes the preset removes the field too.
             allOf:
               - if:
                   properties:
@@ -12397,6 +12422,36 @@ components:
             bidirectional embeddings, overrides and isolates (U+202A to
             U+202E, U+2066 to U+2069). Never shown to readers or indexed for
             search.
+    StylePreset:
+      type: object
+      description: >
+        A named, reusable style of the document. Malformed presets are rejected
+        with `invalid_style`, invalid identifiers with `invalid_id`,
+        identifiers used elsewhere in the document with `duplicate_id` and
+        names longer than 60 characters with `limit_exceeded`. Unknown fields
+        must be preserved unchanged.
+      required: [id, name, style]
+      properties:
+        id:
+          type: string
+          format: uuid
+        name:
+          type: string
+          minLength: 1
+          maxLength: 60
+          description: >
+            Needs at least one character that is neither whitespace nor an
+            invisible filler such as U+200B or U+3164, and no control
+            characters, line or paragraph separators (U+2028, U+2029) or
+            bidirectional embeddings, overrides and isolates (U+202A to
+            U+202E, U+2066 to U+2069). Never shown to readers or indexed for
+            search.
+        style:
+          allOf:
+            - $ref: "#/components/schemas/NodeStyle"
+          description: >
+            Accepts every style group, but a background must not have an
+            `image`. Defaults and empty groups are omitted.
     DocumentColor:
       type: string
       pattern: "^#(?:[0-9A-Fa-f]{6}|[0-9A-Fa-f]{8})$"

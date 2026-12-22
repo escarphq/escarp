@@ -169,6 +169,25 @@ describe('what is copied', () => {
 		expect(document.nodes.shape.locked).toBe(true);
 	});
 
+	it('keeps the literal style and drops hints to presets the target lacks', () => {
+		const preset = '019b3333-3333-7333-8333-333333333333';
+		const style = { border: { color: '#112233', width: 2 } };
+		const source = createDocument({ shape: { ...rectangle, style, stylePreset: preset } });
+		source.nodes.article = {
+			...source.nodes.article,
+			stylePresets: [{ id: preset, name: 'Card', style }]
+		};
+		const { content } = copy(source, ['shape']);
+
+		const within = paste(source, content);
+		const across = paste(createDocument({}), content);
+
+		expect(within.document.nodes[within.selected[0]].stylePreset).toBe(preset);
+		const copied = across.document.nodes[across.selected[0]];
+		expect(copied.style).toEqual(style);
+		expect(copied).not.toHaveProperty('stylePreset');
+	});
+
 	it('never carries removed content or removed sources', () => {
 		const { content, payload } = copy(redactionMarkers, listArticleMembers(redactionMarkers));
 

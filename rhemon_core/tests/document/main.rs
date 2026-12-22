@@ -25,6 +25,7 @@ mod redaction_drafts;
 mod remap;
 mod serialization;
 mod structure;
+mod style_presets;
 mod styles;
 mod tables;
 mod tree_depth;

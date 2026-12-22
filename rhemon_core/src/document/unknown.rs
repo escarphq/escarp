@@ -58,6 +58,8 @@ enum FieldOwner {
     Crop,
     Style(&'static str),
     Swatch,
+    StylePreset,
+    PresetStyle(&'static str),
     Table(&'static str),
     Chart(&'static str),
     Connector(&'static str),
@@ -156,20 +158,30 @@ fn node_fragments(node: &Node) -> Vec<Fragment<'_>> {
         push_fields(&mut fragments, FieldOwner::Frame(breakpoint), &frame.extra);
     }
     if let Some(style) = &node.style {
-        push_style(&mut fragments, style);
+        push_style(&mut fragments, style, FieldOwner::Style);
     }
     match &node.kind {
         NodeKind::Article {
-            layouts, palette, ..
+            layouts,
+            palette,
+            style_presets,
+            ..
         }
         | NodeKind::Profile {
-            layouts, palette, ..
+            layouts,
+            palette,
+            style_presets,
+            ..
         } => {
             for (&breakpoint, layout) in layouts {
                 push_layout(&mut fragments, breakpoint, layout);
             }
             for swatch in palette {
                 push_fields(&mut fragments, FieldOwner::Swatch, &swatch.extra);
+            }
+            for preset in style_presets {
+                push_fields(&mut fragments, FieldOwner::StylePreset, &preset.extra);
+                push_style(&mut fragments, &preset.style, FieldOwner::PresetStyle);
             }
         }
         NodeKind::Group { layouts, .. } => {
@@ -209,8 +221,12 @@ fn node_fragments(node: &Node) -> Vec<Fragment<'_>> {
     fragments
 }
 
-fn push_style<'a>(fragments: &mut Vec<Fragment<'a>>, style: &'a Style) {
-    let mut push = |path, fields| push_fields(fragments, FieldOwner::Style(path), fields);
+fn push_style<'a>(
+    fragments: &mut Vec<Fragment<'a>>,
+    style: &'a Style,
+    owner: fn(&'static str) -> FieldOwner,
+) {
+    let mut push = |path, fields| push_fields(fragments, owner(path), fields);
     push("style", &style.extra);
     if let Some(typography) = &style.typography {
         push("typography", &typography.extra);

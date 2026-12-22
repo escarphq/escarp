@@ -26,9 +26,11 @@ mod palette;
 mod path;
 mod reading;
 mod redaction;
+mod root_entries;
 mod source;
 mod structure;
 mod style;
+mod style_presets;
 mod table;
 mod unknown;
 
@@ -67,6 +69,7 @@ pub use style::{
     Background, BackgroundFit, BackgroundImage, Border, Font, LineStyle, Shadow, Style, TextAlign,
     Typography,
 };
+pub use style_presets::StylePreset;
 pub use table::{
     CellAlign, CellLook, CellVerticalAlign, LineVisibility, Table, TableCell, TableColumn,
     TableLines, TableRow,

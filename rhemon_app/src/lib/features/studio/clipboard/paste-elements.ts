@@ -13,6 +13,7 @@ import type {
 	NodeId,
 	Typography
 } from '#lib/features/documents/types.ts';
+import { withStylePresetOf } from '../canvas/copyable-node.ts';
 import { isConnector, remapConnector } from '../connectors/connections.ts';
 import { findDefaultTypography } from '../style/default-typography.ts';
 import { listChildren, type ClipboardContent } from './clipboard-content.ts';
@@ -131,7 +132,8 @@ export function pasteElements(
 	const copyOf = (id: NodeId) => copies.get(id)!;
 
 	function createNode(id: NodeId): DocumentNode {
-		const cited = remapCitations(content.nodes[id], sources.ids) as DocumentNode;
+		const pasted = withStylePresetOf(document, content.nodes[id]);
+		const cited = remapCitations(pasted, sources.ids) as DocumentNode;
 		const node = remintElementIds(cited, createId);
 		if (isConnector(node)) {
 			const { z, ...connector } = remapConnector(node, copies);

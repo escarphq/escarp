@@ -4,9 +4,9 @@ use super::{
     IdMapping, RetirementIndex,
     apply::apply_edits,
     names::clear_names,
-    palette::remove_swatches,
     plan::{ImpliedSources, RedactionTargets},
     remap_ids,
+    root_entries::remove_root_entries,
 };
 use crate::document::{Document, DocumentError, ErrorCode, Id, ValidationLevel};
 
@@ -68,7 +68,7 @@ fn redact_at(
     )?;
     let mut parts = document.clone().into_parts();
     apply_edits(&mut parts, &analysis.edits)?;
-    remove_swatches(&mut parts, &analysis.edits.removed_swatches);
+    remove_root_entries(&mut parts, &analysis.edits.removed_root_entries);
     clear_names(&mut parts.nodes, &analysis.unnamed);
     let edited = Document::from_parts(parts);
     let kept = edited.positional_ids();

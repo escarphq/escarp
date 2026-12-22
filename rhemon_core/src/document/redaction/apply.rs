@@ -95,6 +95,7 @@ pub(super) fn marker_node(
         kind: NodeKind::Redacted,
         frames,
         style: None,
+        style_preset: None,
         name: None,
         locked: false,
         extra: Map::new(),
@@ -153,6 +154,7 @@ pub(super) fn mark_heading(node: &mut Node) {
     };
     node.frames = bare_frames(&node.frames);
     node.style = None;
+    node.style_preset = None;
     node.name = None;
     node.extra.clear();
 }

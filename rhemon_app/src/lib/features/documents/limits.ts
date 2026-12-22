@@ -32,5 +32,7 @@ export const MAX_SHADOWS = 8;
 export const MAX_NODE_NAME_LENGTH = 100;
 export const MAX_PALETTE_SWATCHES = 64;
 export const MAX_SWATCH_NAME_LENGTH = 60;
+export const MAX_STYLE_PRESETS = 50;
+export const MAX_PRESET_NAME_LENGTH = 60;
 export const MIN_COLUMN_GRID_COUNT = 1;
 export const MAX_COLUMN_GRID_COUNT = 24;

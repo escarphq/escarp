@@ -5,8 +5,8 @@ use std::collections::{BTreeSet, HashMap};
 use super::{
     RedactError, RedactionPlan,
     elements::{citations, inner_element_ids},
-    palette::{swatch_ids, targeted_swatches},
     plan::{Analysis, Edits, ImpliedSources, RootStyle},
+    root_entries::{root_entry_ids, targeted_root_entries},
 };
 use crate::document::{Document, Id, Node, NodeKind, content::contents};
 
@@ -33,7 +33,7 @@ pub struct RetirementIndex {
     heading: Option<Id>,
     positional: BTreeSet<Id>,
     sources: BTreeSet<Id>,
-    swatches: BTreeSet<Id>,
+    root_entries: BTreeSet<Id>,
     nodes: Vec<IndexedNode>,
 }
 
@@ -65,7 +65,7 @@ impl RetirementIndex {
                 .and_then(|root| root.children().first().copied()),
             positional: document.positional_ids(),
             sources: document.sources().keys().copied().collect(),
-            swatches: swatch_ids(document).collect(),
+            root_entries: root_entry_ids(document).collect(),
             nodes,
         }
     }
@@ -186,9 +186,9 @@ impl RetirementIndex {
             ImpliedSources::Skip => BTreeSet::new(),
         };
         let mut edits = scan.edits;
-        edits.removed_swatches = targeted_swatches(&self.swatches, targets);
+        edits.removed_root_entries = targeted_root_entries(&self.root_entries, targets);
         let mut retired = scan.retired;
-        retired.extend(edits.removed_swatches.iter().copied());
+        retired.extend(edits.removed_root_entries.iter().copied());
         edits.redacted_sources = target_sources.union(&implied_sources).copied().collect();
         retired.extend(edits.redacted_sources.iter().copied());
         edited.extend(

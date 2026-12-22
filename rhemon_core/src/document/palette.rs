@@ -9,6 +9,7 @@ use super::{
     context::Context,
     fields::{Object, validate_name},
     limits::{MAX_PALETTE_SWATCHES, MAX_SWATCH_NAME_LENGTH},
+    root_entries::take_root_entries,
 };
 
 pub(super) const PALETTE_FIELD: &str = "palette";
@@ -28,37 +29,10 @@ pub(super) fn parse_palette(
     node: Id,
     context: &mut Context,
 ) -> Result<Vec<Swatch>, DocumentError> {
-    let Some(values) = object.take(PALETTE_FIELD) else {
-        return Ok(Vec::new());
-    };
-    let Value::Array(values) = values else {
-        return Err(invalid_style(node, "`palette` must be an array"));
-    };
-    if values.len() > MAX_PALETTE_SWATCHES {
-        return Err(DocumentError::new(
-            ErrorCode::LimitExceeded,
-            Some(node),
-            format!("a palette must not have more than {MAX_PALETTE_SWATCHES} swatches"),
-        ));
-    }
-    values
+    take_root_entries(object, PALETTE_FIELD, MAX_PALETTE_SWATCHES, node)?
         .into_iter()
         .map(|value| parse_swatch(value, node, context))
         .collect()
-}
-
-pub(super) fn reject_palette(
-    object: &Object,
-    node: Id,
-    type_name: &str,
-) -> Result<(), DocumentError> {
-    if object.contains(PALETTE_FIELD) {
-        return Err(invalid_style(
-            node,
-            &format!("{type_name} nodes cannot have a palette"),
-        ));
-    }
-    Ok(())
 }
 
 fn parse_swatch(value: Value, node: Id, context: &mut Context) -> Result<Swatch, DocumentError> {
@@ -75,8 +49,4 @@ fn parse_swatch(value: Value, node: Id, context: &mut Context) -> Result<Swatch,
         name,
         extra: swatch.into_fields(),
     })
-}
-
-fn invalid_style(node: Id, message: &str) -> DocumentError {
-    DocumentError::new(ErrorCode::InvalidStyle, Some(node), message)
 }
