@@ -260,7 +260,7 @@
 					{
 						"content": [
 							{
-								"text": "Choose a light or dark theme at the bottom of any page, or let Rhemon follow your system setting. You can also choose the language of menus, forms and the Help Center there. Articles keep their own language. Both choices apply to the browser you are using.",
+								"text": "Under Appearance at the top of any page, choose light or dark, or let Rhemon follow your system setting. You also choose the language of menus, forms and the Help Center there. On narrow screens, both are in the navigation. Articles keep their own language. Both choices apply to the browser you are using.",
 								"type": "text"
 							}
 						],

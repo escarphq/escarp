@@ -260,7 +260,7 @@
 					{
 						"content": [
 							{
-								"text": "Wähle unten auf jeder Seite ein helles oder dunkles Farbschema, oder lass Rhemon deiner Systemeinstellung folgen. Dort stellst du auch die Sprache für Menüs, Formulare und den Hilfebereich ein. Artikel behalten ihre eigene Sprache. Beides gilt für den Browser, den du gerade verwendest.",
+								"text": "Unter Darstellung oben auf jeder Seite wählst du hell oder dunkel oder lässt Rhemon deiner Systemeinstellung folgen. Dort stellst du auch die Sprache für Menüs, Formulare und den Hilfebereich ein. Auf schmalen Bildschirmen findest du beides in der Navigation. Artikel behalten ihre eigene Sprache. Beides gilt für den Browser, den du gerade verwendest.",
 								"type": "text"
 							}
 						],
