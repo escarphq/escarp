@@ -914,7 +914,11 @@ an edit by one of them, the bots of that account wait
 one document at a time. With a value below `2`, bots can read but not write:
 the API logs `bots cannot write documents;
 RHEMON_ARTICLE_DOCUMENT_WRITE_CONCURRENCY is below 2` when it starts and
-answers bot writes with `503 bot_writes_unavailable`.
+answers bot writes with `503 bot_writes_unavailable`. From `2` on, bots can
+publish. People always keep at least half of the capacity, so at least one
+document write stays available to them. The right value depends on the memory
+and CPU of the server and on load tests; no value is recommended for
+production yet.
 
 Bot requests are also limited to 300 a minute per bot and 600 a minute for all
 bots of one account, of which 60 may be searches. These limits are fixed in the
