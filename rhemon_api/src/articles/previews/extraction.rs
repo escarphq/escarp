@@ -87,10 +87,10 @@ fn readable_text(content: &[Inline]) -> Option<String> {
         .filter_map(|inline| match &inline.kind {
             InlineKind::Text { text, .. } => Some(text.as_str()),
             InlineKind::Math { alt, .. } if !alt.is_empty() => Some(alt.as_str()),
-            InlineKind::Math { .. }
-            | InlineKind::Citation { .. }
-            | InlineKind::Redaction
-            | InlineKind::Unknown { .. } => None,
+            InlineKind::Redaction => Some(" "),
+            InlineKind::Math { .. } | InlineKind::Citation { .. } | InlineKind::Unknown { .. } => {
+                None
+            }
         })
         .flat_map(str::chars);
     let mut collapsed = String::new();
@@ -352,6 +352,20 @@ mod tests {
         };
         let collapsed = readable_text(&[run("  river "), run(" delta\t"), run("lake")]);
         assert_eq!(collapsed.as_deref(), Some("river delta lake"));
+
+        let redaction = Inline {
+            kind: InlineKind::Redaction,
+            extra: serde_json::Map::new(),
+        };
+        let separated = readable_text(&[
+            redaction.clone(),
+            run("Contact"),
+            redaction.clone(),
+            run("today"),
+            redaction.clone(),
+        ]);
+        assert_eq!(separated.as_deref(), Some("Contact today"));
+        assert_eq!(readable_text(&[redaction]), None);
 
         let long = readable_text(&[run(&"word ".repeat(10_000))]).unwrap();
         assert!((COLLECTED_CHARACTERS..=COLLECTED_CHARACTERS + 1).contains(&long.chars().count()));
