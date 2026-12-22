@@ -452,6 +452,7 @@ async fn execute(
             retires_root_style: plan.root_style.is_removed,
             attached_connectors: &plan.attached_connectors,
             connected_ends: &plan.connected_ends,
+            unnamed: &plan.unnamed,
         };
         let report = rewrite_drafts_for_redaction(
             &mut transaction,
@@ -604,8 +605,9 @@ async fn rewrite_revisions(
                             .collect(),
                     )
                 };
-                let redacted =
+                let mut redacted =
                     redact(&document, &targets, &plan.mapping).map_err(map_redact_error)?;
+                redacted.clear_names(&plan.unnamed);
                 marker_owners.extend(redacted.marker_owners());
                 let encoded = encode(&redacted)?;
                 Some((encoded, redacted))

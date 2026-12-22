@@ -4,6 +4,7 @@ import { render } from 'svelte/server';
 import { describe, expect, it, vi } from 'vitest';
 import fieldNotes from '#lib/fixtures/documents/field-notes-profile.json';
 import granite from '#lib/fixtures/documents/granite.json';
+import platonicSolids from '#lib/fixtures/documents/platonic-solids.json';
 import { readRenderedMarkup } from '#lib/testing/rendered-text.ts';
 
 import type { ArticleDocument as Document } from '#lib/features/documents/types.ts';
@@ -48,6 +49,20 @@ describe('ArticleDocument', () => {
 		expect(/class="document-layout[^"]* free-wide designed/.test(profileBody)).toBe(!readerView);
 		expect(profileBody).toBe(articleBody);
 	});
+
+	it.each([false, true])(
+		'never renders layer names, locks, column grids or palettes, reader view %s',
+		(readerView) => {
+			const { body } = render(ArticleDocument, {
+				props: { document: platonicSolids, resolveMedia: () => undefined, readerView }
+			});
+
+			for (const hidden of ['Introduction', 'Backdrop', 'Edge link', 'Paper', 'columnGrid']) {
+				expect(body).not.toContain(hidden);
+			}
+			expect(body).not.toMatch(/locked|palette/);
+		}
+	);
 
 	it('delivers finished formulas without scripts and names headings in plain text', async () => {
 		const document: Document = {

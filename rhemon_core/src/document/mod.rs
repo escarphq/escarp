@@ -22,6 +22,7 @@ mod layout;
 pub mod limits;
 mod node;
 mod number;
+mod palette;
 mod path;
 mod reading;
 mod redaction;
@@ -51,8 +52,9 @@ pub use gradient::{Gradient, GradientKind, GradientStop};
 pub use id::Id;
 pub use inline::{Inline, InlineKind, Mark, MarkKind};
 pub use kind::DocumentKind;
-pub use layout::{AutoAlign, AutoDirection, Breakpoint, Frame, Layout, LayoutKind};
+pub use layout::{AutoAlign, AutoDirection, Breakpoint, ColumnGrid, Frame, Layout, LayoutKind};
 pub use node::{FactEntry, Node, NodeKind, ShapeKind};
+pub use palette::Swatch;
 pub use path::{Path, PathHandle, PathPoint, Stroke};
 pub use reading::{PassageRole, ReadingOrder, TextPassage};
 pub use redaction::{

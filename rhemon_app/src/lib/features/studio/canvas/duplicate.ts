@@ -15,7 +15,7 @@ import type {
 	NodeId
 } from '#lib/features/documents/types.ts';
 import { isConnector, remapConnector } from '../connectors/connections.ts';
-import { isCopyableNode } from './copyable-node.ts';
+import { isCopyableNode, withoutLock } from './copyable-node.ts';
 import { findTopZ } from './transforms.ts';
 
 const DUPLICATE_OFFSET = 16;
@@ -163,7 +163,7 @@ export function prepareSubtreeCopies(
 		const copyId = copyIds.get(id);
 		if (copyId === undefined) return [];
 		const children = (tree.children.get(id) ?? []).flatMap((child) => copySubtree(child, copies));
-		const original = remintElementIds(structuredClone(document.nodes[id]), createId);
+		const original = remintElementIds(structuredClone(withoutLock(document.nodes[id])), createId);
 		const node = isConnector(original) ? remapConnector(original, copyIds) : original;
 		copies[copyId] = Array.isArray(node.children) ? { ...node, children } : node;
 		return [copyId];

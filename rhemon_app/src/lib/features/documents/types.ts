@@ -21,11 +21,18 @@ export interface Frame extends UnknownFields {
 
 export type Frames = Partial<Record<Breakpoint, Frame>> & UnknownFields;
 
+export interface ColumnGrid extends UnknownFields {
+	count: number;
+	gutter?: number;
+	margin?: number;
+}
+
 export interface FreeLayout extends UnknownFields {
 	mode: 'free';
 	width: number;
 	height: number;
 	paddingBottom?: number;
+	columnGrid?: ColumnGrid;
 }
 
 export type AutoDirection = 'row' | 'column';
@@ -236,10 +243,22 @@ export interface NodeStyle extends UnknownFields {
 	shadows?: Shadow[];
 }
 
+export interface Swatch extends UnknownFields {
+	id: string;
+	color: string;
+	name?: string;
+}
+
+export interface LayerFields {
+	name?: string;
+	locked?: boolean;
+}
+
 export interface ArticleNode extends UnknownFields {
 	type: 'article';
 	children: NodeId[];
 	layouts?: Layouts;
+	palette?: Swatch[];
 	style?: NodeStyle;
 }
 
@@ -247,15 +266,16 @@ export interface ProfileNode extends UnknownFields {
 	type: 'profile';
 	children: NodeId[];
 	layouts?: Layouts;
+	palette?: Swatch[];
 	style?: NodeStyle;
 }
 
-export interface SectionNode extends UnknownFields {
+export interface SectionNode extends UnknownFields, LayerFields {
 	type: 'section';
 	children: NodeId[];
 }
 
-export interface GroupNode extends UnknownFields {
+export interface GroupNode extends UnknownFields, LayerFields {
 	type: 'group';
 	children: NodeId[];
 	layouts?: Layouts;
@@ -263,14 +283,14 @@ export interface GroupNode extends UnknownFields {
 	frames?: Frames;
 }
 
-export interface HeadingNode extends UnknownFields {
+export interface HeadingNode extends UnknownFields, LayerFields {
 	type: 'heading';
 	content: Inline[];
 	style?: NodeStyle;
 	frames?: Frames;
 }
 
-export interface TextNode extends UnknownFields {
+export interface TextNode extends UnknownFields, LayerFields {
 	type: 'text';
 	blocks: TextBlock[];
 	style?: NodeStyle;
@@ -286,7 +306,7 @@ export interface ImageCrop extends UnknownFields {
 
 export type ImageFit = 'cover' | 'contain';
 
-export interface FigureNode extends UnknownFields {
+export interface FigureNode extends UnknownFields, LayerFields {
 	type: 'figure';
 	media: AssetId;
 	alt: string;
@@ -298,14 +318,14 @@ export interface FigureNode extends UnknownFields {
 	frames?: Frames;
 }
 
-export interface FactsNode extends UnknownFields {
+export interface FactsNode extends UnknownFields, LayerFields {
 	type: 'facts';
 	entries: FactEntry[];
 	style?: NodeStyle;
 	frames?: Frames;
 }
 
-export interface ShapeNode extends UnknownFields {
+export interface ShapeNode extends UnknownFields, LayerFields {
 	type: 'shape';
 	shape: ShapeKind;
 	fill: string;
@@ -330,7 +350,7 @@ export interface Stroke extends UnknownFields {
 	width: number;
 }
 
-export interface PathNode extends UnknownFields {
+export interface PathNode extends UnknownFields, LayerFields {
 	type: 'path';
 	width: number;
 	height: number;
@@ -373,7 +393,7 @@ export interface TableLines extends UnknownFields {
 	width?: number;
 }
 
-export interface TableNode extends UnknownFields {
+export interface TableNode extends UnknownFields, LayerFields {
 	type: 'table';
 	caption?: Inline[];
 	columns: TableColumn[];
@@ -405,7 +425,7 @@ export interface ChartValueAxis extends UnknownFields {
 	max?: number;
 }
 
-export interface ChartNode extends UnknownFields {
+export interface ChartNode extends UnknownFields, LayerFields {
 	type: 'chart';
 	chart: ChartKind;
 	title: string;
@@ -424,7 +444,7 @@ export interface ChartNode extends UnknownFields {
 	frames?: Frames;
 }
 
-export interface FormulaNode extends UnknownFields {
+export interface FormulaNode extends UnknownFields, LayerFields {
 	type: 'formula';
 	tex: string;
 	alt?: string;
@@ -450,7 +470,7 @@ export interface ConnectorStroke extends UnknownFields {
 	line?: LineStyle;
 }
 
-export interface ConnectorNode extends UnknownFields {
+export interface ConnectorNode extends UnknownFields, LayerFields {
 	type: 'connector';
 	from: ConnectorEnd;
 	to: ConnectorEnd;

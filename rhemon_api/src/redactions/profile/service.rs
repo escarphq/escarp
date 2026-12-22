@@ -62,6 +62,7 @@ struct ProfilePlan<'a> {
     root_style: RootStyleRemoval,
     attached_connectors: BTreeSet<Id>,
     connected_ends: BTreeSet<Id>,
+    unnamed: BTreeSet<Id>,
     draft_scan: DraftScan,
     mapping: IdMapping,
     everything: bool,
@@ -78,6 +79,7 @@ pub(super) struct Application<'a> {
     pub(super) retires_root_style: bool,
     pub(super) attached_connectors: &'a BTreeSet<Id>,
     pub(super) connected_ends: &'a BTreeSet<Id>,
+    pub(super) unnamed: &'a BTreeSet<Id>,
 }
 
 pub(super) struct AppliedProfile {
@@ -231,6 +233,7 @@ async fn compute_plan<'a>(
     let mut root_style = RootStyleRemoval::default();
     let mut attached_connectors = BTreeSet::new();
     let mut connected_ends = BTreeSet::new();
+    let mut unnamed = BTreeSet::new();
     let mut draft_scan = DraftScan::default();
     let mut everything = false;
     if let (Some(elements), Some(stored)) = (&targets.elements, &stored) {
@@ -259,10 +262,12 @@ async fn compute_plan<'a>(
             &plan.retired,
             &plan.attached_connectors,
             &plan.connected_ends,
+            &plan.unnamed,
             root_style.is_removed.then(|| root_style_of(None)),
         );
         attached_connectors = plan.attached_connectors;
         connected_ends = plan.connected_ends;
+        unnamed = plan.unnamed;
         retired = plan.retired;
         media = plan.media.iter().map(|id| id.as_uuid()).collect();
         let is_public = stored.visibility == "public";
@@ -286,6 +291,7 @@ async fn compute_plan<'a>(
         root_style,
         attached_connectors,
         connected_ends,
+        unnamed,
         draft_scan,
         mapping,
         everything,
@@ -457,6 +463,7 @@ async fn execute(
         retires_root_style: plan.root_style.is_removed,
         attached_connectors: &plan.attached_connectors,
         connected_ends: &plan.connected_ends,
+        unnamed: &plan.unnamed,
     };
     let applied = apply_profile_redaction(
         &mut transaction,
@@ -626,6 +633,7 @@ pub(super) async fn apply_profile_redaction(
             retires_root_style: application.retires_root_style,
             attached_connectors: application.attached_connectors,
             connected_ends: application.connected_ends,
+            unnamed: application.unnamed,
         };
         let report = rewrite_drafts_for_redaction(
             connection,

@@ -2,6 +2,7 @@
 
 use std::collections::{BTreeMap, BTreeSet};
 
+use super::palette::swatch_ids;
 use crate::document::{
     Block, BlockKind, Document, Id, Inline, InlineKind, Node, NodeKind,
     content::{Content, contents},
@@ -61,6 +62,7 @@ impl Document {
             ids.insert(id);
             ids.extend(inner_element_ids(id, node));
         }
+        ids.extend(swatch_ids(self));
         ids
     }
 
@@ -158,7 +160,7 @@ impl Document {
             && self
                 .nodes()
                 .values()
-                .all(|node| node.style.is_none() && node.extra.is_empty())
+                .all(|node| node.style.is_none() && node.name.is_none() && node.extra.is_empty())
     }
 
     pub fn holds_only_removed_elements(&self) -> bool {

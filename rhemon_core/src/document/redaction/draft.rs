@@ -12,6 +12,8 @@ use super::{
         remove_connectors, replace_with_marker,
     },
     elements::holds_retired_content,
+    names::{clear_names, clear_names_around, nodes_holding},
+    palette::rewrite_retired_swatches,
     redact_draft, remap_ids,
     root::{adopt_node_presentation, keep_root_style_shared_with},
 };
@@ -36,6 +38,7 @@ pub struct DraftRewriteContext<'a> {
     pub retires_root_style: bool,
     pub attached_connectors: &'a BTreeSet<Id>,
     pub connected_ends: &'a BTreeSet<Id>,
+    pub unnamed: &'a BTreeSet<Id>,
 }
 
 #[derive(Debug, Clone, PartialEq)]
@@ -91,6 +94,7 @@ fn adopt_retired_presentation(draft: Document, context: &DraftRewriteContext<'_>
         keep_root_style_shared_with(&mut parts, context.head);
     }
     rewrite_redacted_connections(&mut parts, context, &replacements(context));
+    clear_names(&mut parts.nodes, context.unnamed);
     Document::from_parts(parts)
 }
 
@@ -122,7 +126,11 @@ fn rewrite_element_wise(stored: &Value, context: &DraftRewriteContext<'_>) -> Op
     let remapped = remap_ids(stored, context.mapping);
     let draft = parse_draft(remapped, context.head)?;
     let mut parts = draft.into_parts();
-    rewrite_retired_elements(&mut parts, context.head, &replacements(context)).ok()?;
+    let fresh = replacements(context);
+    let touched = nodes_holding(&parts.nodes, &fresh);
+    clear_names_around(&mut parts, &touched);
+    rewrite_retired_elements(&mut parts, context.head, &fresh).ok()?;
+    rewrite_retired_swatches(&mut parts, context.head, &fresh);
     let value = serde_json::to_value(Document::from_parts(parts)).ok()?;
     let document = Document::from_value_with(value, context.head.kind(), ValidationLevel::Draft)
         .ok()?
@@ -245,6 +253,7 @@ fn rewrite_redacted_connections(
     affected.extend(find_connections(head.nodes(), |end| {
         holds_retired_content(head.nodes(), end, is_fresh)
     }));
+    clear_names_around(parts, &affected);
     for id in affected {
         let head_connection = head.node(id).and_then(|head_node| match &head_node.kind {
             NodeKind::Connector(head_connector) => Some((head_node, head_connector)),
@@ -262,9 +271,13 @@ fn rewrite_redacted_connections(
             {
                 connector.describe_like(head_connector);
                 node.extra.clone_from(&head_node.extra);
+                node.name.clone_from(&head_node.name);
             }
             Some((head_node, head_connector))
-                if connector.describes_like(head_connector) && node.extra == head_node.extra => {}
+                if connector.describes_like(head_connector) && node.extra == head_node.extra =>
+            {
+                node.name.clone_from(&head_node.name);
+            }
             _ => clear_connection(node),
         }
     }
@@ -315,6 +328,7 @@ fn rewrite_retired_nodes(
         replace_with_marker(parts, id, marker);
     }
     removed_connectors.extend(find_loose_connectors(parts));
+    clear_names_around(parts, &removed_connectors);
     remove_connectors(parts, &removed_connectors);
     Ok(overwritten)
 }

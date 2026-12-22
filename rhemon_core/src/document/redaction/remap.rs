@@ -123,6 +123,9 @@ fn remap_node(node: &Value, mapping: &IdMapping) -> Value {
             remap_field(&mut remapped, "to", mapping, remap_connector_end);
         }
         Some("facts") => remap_array_field(&mut remapped, "entries", mapping, remap_entry),
+        Some("article" | "profile") => {
+            remap_array_field(&mut remapped, "palette", mapping, remap_swatch);
+        }
         _ => {}
     }
     Value::Object(remapped)
@@ -177,6 +180,15 @@ fn remap_content_owner(owner: &Value, mapping: &IdMapping) -> Value {
     let mut remapped = fields.clone();
     remap_field(&mut remapped, "id", mapping, remap_id);
     remap_array_field(&mut remapped, "content", mapping, remap_inline);
+    Value::Object(remapped)
+}
+
+fn remap_swatch(swatch: &Value, mapping: &IdMapping) -> Value {
+    let Value::Object(fields) = swatch else {
+        return swatch.clone();
+    };
+    let mut remapped = fields.clone();
+    remap_field(&mut remapped, "id", mapping, remap_id);
     Value::Object(remapped)
 }
 

@@ -95,6 +95,8 @@ pub(super) fn marker_node(
         kind: NodeKind::Redacted,
         frames,
         style: None,
+        name: None,
+        locked: false,
         extra: Map::new(),
     })
 }
@@ -151,6 +153,7 @@ pub(super) fn mark_heading(node: &mut Node) {
     };
     node.frames = bare_frames(&node.frames);
     node.style = None;
+    node.name = None;
     node.extra.clear();
 }
 
@@ -356,6 +359,7 @@ pub(super) fn clear_connection(node: &mut Node) {
     if let NodeKind::Connector(connector) = &mut node.kind {
         connector.clear_description();
     }
+    node.name = None;
     node.extra.clear();
 }
 

@@ -17,6 +17,7 @@ const NEW_BLOCK: &str = "00000000-0000-7000-8000-000000000a02";
 
 pub struct Setup {
     pub retired: BTreeSet<Id>,
+    pub unnamed: BTreeSet<Id>,
     pub mapping: IdMapping,
     pub head: Document,
     pub retires_root_style: bool,
@@ -28,6 +29,7 @@ impl Setup {
     pub fn of_plan(plan: RedactionPlan, mapping: IdMapping, head: Document) -> Self {
         Self {
             retired: plan.retired,
+            unnamed: plan.unnamed,
             mapping,
             head,
             retires_root_style: plan.removes_root_style,
@@ -65,6 +67,7 @@ impl Setup {
             retires_root_style: self.retires_root_style,
             attached_connectors: &self.attached_connectors,
             connected_ends: &self.connected_ends,
+            unnamed: &self.unnamed,
         };
         rewrite_draft(draft, &context, first_step)
     }
@@ -350,6 +353,7 @@ fn profile_drafts_are_rewritten_as_profiles() {
         retires_root_style: false,
         attached_connectors: &plan.attached_connectors,
         connected_ends: &plan.connected_ends,
+        unnamed: &plan.unnamed,
     };
     let mut draft = profile;
     draft["nodes"][HISTORY_TEXT]["blocks"][0]["content"] = text_of(SECRET);
@@ -376,6 +380,7 @@ fn whole_revision_redactions_rewrite_drafts_to_markers() {
         retires_root_style: true,
         attached_connectors: &plan.attached_connectors,
         connected_ends: &plan.connected_ends,
+        unnamed: &plan.unnamed,
     };
     let mut draft = article_with_wide_layout();
     draft["nodes"][INTRO]["blocks"][0]["content"] = text_of(SECRET);

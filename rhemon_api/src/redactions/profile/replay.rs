@@ -69,6 +69,7 @@ struct Scope {
     root_style: RootStyleRemoval,
     attached_connectors: BTreeSet<Id>,
     connected_ends: BTreeSet<Id>,
+    unnamed: BTreeSet<Id>,
 }
 
 #[derive(Default)]
@@ -127,6 +128,7 @@ async fn redact_restored_document(
     let redacted = RedactionPlan::new(&loaded.document, &targets).and_then(|plan| {
         scope.root_style.absorb(&plan);
         scope.attached_connectors.extend(plan.attached_connectors);
+        scope.unnamed.extend(plan.unnamed);
         scope.mapping = scope.mapping.extended_for(plan.retired.iter().copied());
         let mapping = &scope.mapping;
         scope.retired.extend(
@@ -136,7 +138,8 @@ async fn redact_restored_document(
         );
         redact(&loaded.document, &targets, mapping)
     });
-    scope.connected_ends = RetirementIndex::new(&loaded.document).holders_of(&scope.retired);
+    let index = RetirementIndex::new(&loaded.document);
+    scope.connected_ends = index.holders_of(&scope.retired);
     match redacted {
         Ok(document) => Ok(RestoredDocument {
             document: Some(document),
@@ -150,6 +153,11 @@ async fn redact_restored_document(
                 %error,
                 "profile replay falls back to the marker document"
             );
+            let removed = match &targets {
+                RedactionTargets::Elements(held) => held.clone(),
+                RedactionTargets::Everything => loaded.document.positional_ids(),
+            };
+            scope.unnamed.extend(index.unnamed_around(&removed));
             fallback_document()
         }
     }
@@ -198,6 +206,7 @@ pub(in crate::redactions) async fn replay_profile(
         root_style: RootStyleRemoval::recorded(targets.removes_everything(), replay.recorded),
         attached_connectors: BTreeSet::new(),
         connected_ends: BTreeSet::new(),
+        unnamed: BTreeSet::new(),
     };
     let changes_document =
         !replay.is_repeated || targets.elements.is_some() || targets.withdraw_document;
@@ -224,6 +233,7 @@ pub(in crate::redactions) async fn replay_profile(
                 &scope.retired,
                 &scope.attached_connectors,
                 &scope.connected_ends,
+                &scope.unnamed,
                 scope.root_style.is_removed.then(|| root_style_of(None)),
             ),
         )
@@ -288,6 +298,7 @@ pub(in crate::redactions) async fn replay_profile(
             retires_root_style: scope.root_style.is_removed,
             attached_connectors: &scope.attached_connectors,
             connected_ends: &scope.connected_ends,
+            unnamed: &scope.unnamed,
         };
         let applied = apply_profile_redaction(
             connection,

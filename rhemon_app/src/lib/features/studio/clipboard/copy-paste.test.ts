@@ -151,6 +151,24 @@ describe('what is copied', () => {
 		}
 	});
 
+	it('keeps layer names and drops locks', () => {
+		const shape = {
+			...rectangle,
+			name: 'Backdrop',
+			locked: true,
+			frames: { wide: createFrame(0, 0, 10, 10) }
+		};
+		const document = createDocument({ shape }, { wide: createFreeLayout(1200, 800) });
+
+		const { content } = copy(document, ['shape']);
+		const pasted = paste(document, content);
+
+		const copied = pasted.document.nodes[pasted.selected[0]];
+		expect(copied.name).toBe('Backdrop');
+		expect(copied).not.toHaveProperty('locked');
+		expect(document.nodes.shape.locked).toBe(true);
+	});
+
 	it('never carries removed content or removed sources', () => {
 		const { content, payload } = copy(redactionMarkers, listArticleMembers(redactionMarkers));
 

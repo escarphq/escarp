@@ -317,6 +317,26 @@ describe('ungroupNodes', () => {
 		expect(released.nodes.kept).toBeUndefined();
 	});
 
+	it('dissolves named and locked groups', () => {
+		const document = createDocument();
+		const { document: grouped } = apply(document, groupNodes(document, ['intro'], 'group'));
+		const named = {
+			...grouped,
+			nodes: {
+				...grouped.nodes,
+				group: { ...grouped.nodes.group, name: 'Card', locked: true }
+			}
+		};
+
+		expect(describeUngroupBlocker(named, ['group'])).toBeUndefined();
+		const { document: released } = apply(
+			named,
+			ungroupNodes(named, ['group'], () => 'kept')
+		);
+		expect(released.nodes.group).toBeUndefined();
+		expect(listFrameViolations(released)).toEqual([]);
+	});
+
 	it('refuses groups with fields Studio does not know', () => {
 		const document = createDocument();
 		const { document: grouped } = apply(document, groupNodes(document, ['intro'], 'group'));

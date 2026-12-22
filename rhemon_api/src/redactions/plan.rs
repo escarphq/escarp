@@ -69,6 +69,7 @@ pub(super) struct Plan {
     pub(super) root_style: RootStyleRemoval,
     pub(super) attached_connectors: BTreeSet<Id>,
     pub(super) connected_ends: BTreeSet<Id>,
+    pub(super) unnamed: BTreeSet<Id>,
     pub(super) draft_scan: DraftScan,
     pub(super) mapping: IdMapping,
     pub(super) everything: bool,
@@ -344,6 +345,7 @@ struct Closure {
     root_style: RootStyleRemoval,
     attached_connectors: BTreeSet<Id>,
     connected_ends: BTreeSet<Id>,
+    unnamed: BTreeSet<Id>,
     contained: BTreeSet<Uuid>,
     head_heading: Option<Id>,
     digests: BTreeMap<Uuid, Vec<ElementDigest>>,
@@ -355,6 +357,7 @@ impl Closure {
         self.root_style.absorb(&plan);
         self.attached_connectors.extend(plan.attached_connectors);
         self.connected_ends.extend(plan.connected_ends);
+        self.unnamed.extend(plan.unnamed);
         self.implied.extend(plan.implied_sources);
         self.media.extend(plan.media.iter().map(|id| id.as_uuid()));
         self.retired.extend(plan.retired);
@@ -546,6 +549,7 @@ pub(super) async fn compute_plan(
         root_style,
         attached_connectors,
         connected_ends,
+        unnamed,
         contained,
         head_heading,
         mut digests,
@@ -582,6 +586,7 @@ pub(super) async fn compute_plan(
             &retired,
             &attached_connectors,
             &connected_ends,
+            &unnamed,
             root_style.is_removed.then(|| root_style_of(kept_head)),
         );
         let held: Map<String, Value> = kept_head
@@ -672,6 +677,7 @@ pub(super) async fn compute_plan(
         root_style,
         attached_connectors,
         connected_ends,
+        unnamed,
         draft_scan,
         mapping,
         everything,

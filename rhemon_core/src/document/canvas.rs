@@ -266,16 +266,17 @@ impl Placement {
 
 fn find_free_layout(node: &Node, breakpoint: Breakpoint) -> Option<FreeLayout> {
     let (source, layout) = find_own_layout(node.kind.layouts()?, breakpoint)?;
-    match layout.kind {
+    match &layout.kind {
         LayoutKind::Free {
             width,
             height,
             padding_bottom,
+            ..
         } => Some(FreeLayout {
             source,
-            width: f64::from(width),
-            height: f64::from(height),
-            padding_bottom: f64::from(padding_bottom),
+            width: f64::from(*width),
+            height: f64::from(*height),
+            padding_bottom: f64::from(*padding_bottom),
         }),
         LayoutKind::Auto { .. } | LayoutKind::Unknown { .. } => None,
     }

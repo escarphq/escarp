@@ -236,7 +236,8 @@ fn accepts_frames_for_every_placeable_node() {
         LayoutKind::Free {
             width: 1200,
             height: 2400,
-            padding_bottom: 0
+            padding_bottom: 0,
+            column_grid: None
         }
     );
 }

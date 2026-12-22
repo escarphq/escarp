@@ -10,6 +10,8 @@ mod backgrounds;
 mod comments;
 #[path = "redaction_register/connectors.rs"]
 mod connectors;
+#[path = "redaction_register/names.rs"]
+mod names;
 #[path = "redaction_register/replay.rs"]
 mod replay;
 #[path = "redaction_register/support.rs"]

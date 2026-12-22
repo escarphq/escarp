@@ -107,6 +107,7 @@ pub(crate) struct DraftScan {
     retired: Vec<Uuid>,
     attached_connectors: Vec<Uuid>,
     connected_ends: Vec<String>,
+    unnamed: Vec<Uuid>,
     kept_root_style: Option<Value>,
 }
 
@@ -115,12 +116,14 @@ impl DraftScan {
         retired: &BTreeSet<Id>,
         attached_connectors: &BTreeSet<Id>,
         connected_ends: &BTreeSet<Id>,
+        unnamed: &BTreeSet<Id>,
         kept_root_style: Option<Value>,
     ) -> Self {
         Self {
             retired: retired.iter().map(|id| id.as_uuid()).collect(),
             attached_connectors: attached_connectors.iter().map(|id| id.as_uuid()).collect(),
             connected_ends: connected_ends.iter().map(ToString::to_string).collect(),
+            unnamed: unnamed.iter().map(|id| id.as_uuid()).collect(),
             kept_root_style,
         }
     }
@@ -175,6 +178,11 @@ pub(crate) async fn find_drafts_holding(
                    jsonb_build_object('ends', $5::jsonb),
                    true
                )
+               OR EXISTS (
+                   SELECT 1
+                   FROM unnest($6::uuid[]) AS unnamed (id)
+                   WHERE document_drafts.document -> 'nodes' -> unnamed.id::text ? 'name'
+               )
                OR $4::jsonb IS NOT NULL AND (
                    EXISTS (
                        SELECT 1
@@ -188,9 +196,22 @@ pub(crate) async fn find_drafts_holding(
                        FROM jsonb_each(
                            (document_drafts.document -> 'nodes'
                                -> (document_drafts.document ->> 'root'))
-                               - 'type' - 'children' - 'layouts'
+                               - 'type' - 'children' - 'layouts' - 'palette'
                        ) AS field
                        WHERE $4::jsonb -> 'root' -> field.key IS DISTINCT FROM field.value
+                   )
+                   OR EXISTS (
+                       SELECT 1
+                       FROM jsonb_path_query(
+                           document_drafts.document -> 'nodes'
+                               -> (document_drafts.document ->> 'root'),
+                           'lax $.palette[*]'
+                       ) AS swatch (value)
+                       WHERE NOT EXISTS (
+                           SELECT 1
+                           FROM jsonb_path_query($4::jsonb, 'lax $.root.palette[*]') AS kept (value)
+                           WHERE kept.value = swatch.value
+                       )
                    )
                    OR EXISTS (
                        SELECT 1
@@ -201,6 +222,7 @@ pub(crate) async fn find_drafts_holding(
                        CROSS JOIN LATERAL jsonb_each(
                            CASE WHEN layout.value ->> 'mode' = 'free'
                                THEN layout.value - 'mode' - 'width' - 'height' - 'paddingBottom'
+                                   - 'columnGrid'
                                ELSE layout.value - 'mode'
                            END
                        ) AS field
@@ -208,6 +230,24 @@ pub(crate) async fn find_drafts_holding(
                                IS DISTINCT FROM layout.value -> 'mode'
                            OR $4::jsonb -> 'root' -> 'layouts' -> layout.key -> field.key
                                IS DISTINCT FROM field.value
+                   )
+                   OR EXISTS (
+                       SELECT 1
+                       FROM jsonb_each(
+                           document_drafts.document -> 'nodes'
+                               -> (document_drafts.document ->> 'root') -> 'layouts'
+                       ) AS layout
+                       CROSS JOIN LATERAL jsonb_each(
+                           CASE WHEN layout.value ->> 'mode' = 'free'
+                                   AND jsonb_typeof(layout.value -> 'columnGrid') = 'object'
+                               THEN (layout.value -> 'columnGrid') - 'count' - 'gutter' - 'margin'
+                               ELSE '{}'::jsonb
+                           END
+                       ) AS field
+                       WHERE $4::jsonb -> 'root' -> 'layouts' -> layout.key -> 'mode'
+                               IS DISTINCT FROM layout.value -> 'mode'
+                           OR $4::jsonb -> 'root' -> 'layouts' -> layout.key -> 'columnGrid'
+                               -> field.key IS DISTINCT FROM field.value
                    )
                )
            )
@@ -218,6 +258,7 @@ pub(crate) async fn find_drafts_holding(
     .bind(UUID_PATTERN)
     .bind(&scan.kept_root_style)
     .bind(Value::from(scan.connected_ends.clone()))
+    .bind(&scan.unnamed)
     .fetch_all(connection)
     .await
 }
@@ -548,6 +589,7 @@ pub(crate) async fn heal_stale_draft(
             retires_root_style: stored.retires_root_style,
             attached_connectors: &BTreeSet::new(),
             connected_ends: &BTreeSet::new(),
+            unnamed: &BTreeSet::new(),
         };
         let rewritten =
             rewrite_draft_row(connection, redaction, subject, draft, &context, *first_step).await?;

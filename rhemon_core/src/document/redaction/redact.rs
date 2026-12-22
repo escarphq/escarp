@@ -3,6 +3,8 @@
 use super::{
     IdMapping, RetirementIndex,
     apply::apply_edits,
+    names::clear_names,
+    palette::remove_swatches,
     plan::{ImpliedSources, RedactionTargets},
     remap_ids,
 };
@@ -66,6 +68,8 @@ fn redact_at(
     )?;
     let mut parts = document.clone().into_parts();
     apply_edits(&mut parts, &analysis.edits)?;
+    remove_swatches(&mut parts, &analysis.edits.removed_swatches);
+    clear_names(&mut parts.nodes, &analysis.unnamed);
     let edited = Document::from_parts(parts);
     let kept = edited.positional_ids();
     if let Some(&missing) = analysis

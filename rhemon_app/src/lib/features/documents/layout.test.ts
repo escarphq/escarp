@@ -47,6 +47,15 @@ describe('readLayouts', () => {
 });
 
 describe('resolveLayout', () => {
+	it('ignores column grids and keeps them in the layouts', () => {
+		const layouts = { wide: { ...WIDE, columnGrid: { count: 12, gutter: 24, margin: 64 } } };
+
+		expect(resolveLayout(article(layouts), 'wide')).toEqual(
+			resolveLayout(article({ wide: WIDE }), 'wide')
+		);
+		expect(readLayouts(article(layouts))?.wide).toHaveProperty('columnGrid.count', 12);
+	});
+
 	it('uses the own wide layout for wide containers', () => {
 		expect(resolveLayout(article({ wide: WIDE, medium: MEDIUM }), 'wide')).toEqual({
 			source: 'wide',

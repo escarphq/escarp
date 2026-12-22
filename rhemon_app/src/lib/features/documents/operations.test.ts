@@ -117,6 +117,29 @@ describe('setNodeField', () => {
 		expect(restored).toEqual(document);
 	});
 
+	it('sets layer names, locks and palettes and keeps them through other edits', () => {
+		const document = createDocument();
+		const palette = [{ id: 'swatch', color: '#c2410c', name: 'Rust' }];
+		const layouts = {
+			wide: { mode: 'free', width: 1200, height: 1600, columnGrid: { count: 12, gutter: 24 } }
+		};
+		const { applied, restored } = roundTrip(document, {
+			label: 'Name and lock',
+			operations: [
+				setNodeField('backdrop', 'name', 'Backdrop'),
+				setNodeField('backdrop', 'locked', true),
+				setNodeField('article', 'palette', palette),
+				setNodeField('article', 'layouts', layouts),
+				setFrame('backdrop', 'wide', { x: 10, y: 0, width: 1200, height: 400, z: 0 }),
+				setNodeField('article', 'style', { radius: 4 })
+			]
+		});
+
+		expect(applied.document.nodes.backdrop).toMatchObject({ name: 'Backdrop', locked: true });
+		expect(applied.document.nodes.article).toMatchObject({ palette, layouts });
+		expect(restored).toEqual(document);
+	});
+
 	it('refuses structural fields', () => {
 		expect(() => applyOperation(createDocument(), setNodeField('history', 'children', []))).toThrow(
 			OperationError

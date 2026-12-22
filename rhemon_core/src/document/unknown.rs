@@ -45,6 +45,7 @@ enum Fragment<'a> {
 enum FieldOwner {
     Document,
     Layout(Breakpoint),
+    ColumnGrid(Breakpoint),
     Source,
     Node,
     Frame(Breakpoint),
@@ -56,6 +57,7 @@ enum FieldOwner {
     Stroke,
     Crop,
     Style(&'static str),
+    Swatch,
     Table(&'static str),
     Chart(&'static str),
     Connector(&'static str),
@@ -157,9 +159,20 @@ fn node_fragments(node: &Node) -> Vec<Fragment<'_>> {
         push_style(&mut fragments, style);
     }
     match &node.kind {
-        NodeKind::Article { layouts, .. }
-        | NodeKind::Profile { layouts, .. }
-        | NodeKind::Group { layouts, .. } => {
+        NodeKind::Article {
+            layouts, palette, ..
+        }
+        | NodeKind::Profile {
+            layouts, palette, ..
+        } => {
+            for (&breakpoint, layout) in layouts {
+                push_layout(&mut fragments, breakpoint, layout);
+            }
+            for swatch in palette {
+                push_fields(&mut fragments, FieldOwner::Swatch, &swatch.extra);
+            }
+        }
+        NodeKind::Group { layouts, .. } => {
             for (&breakpoint, layout) in layouts {
                 push_layout(&mut fragments, breakpoint, layout);
             }
@@ -281,7 +294,17 @@ fn push_layout<'a>(fragments: &mut Vec<Fragment<'a>>, breakpoint: Breakpoint, la
             mode,
             fields: &layout.extra,
         }),
-        LayoutKind::Free { .. } | LayoutKind::Auto { .. } => {
+        LayoutKind::Free { column_grid, .. } => {
+            push_fields(fragments, FieldOwner::Layout(breakpoint), &layout.extra);
+            if let Some(column_grid) = column_grid {
+                push_fields(
+                    fragments,
+                    FieldOwner::ColumnGrid(breakpoint),
+                    &column_grid.extra,
+                );
+            }
+        }
+        LayoutKind::Auto { .. } => {
             push_fields(fragments, FieldOwner::Layout(breakpoint), &layout.extra);
         }
     }

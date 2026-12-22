@@ -31,10 +31,14 @@ pub const MAX_CHART_LABEL_LENGTH: usize = 200;
 pub const MAX_CHART_UNIT_LENGTH: usize = 40;
 pub const MAX_FORMULA_LENGTH: usize = 5_000;
 pub const MAX_INLINE_MATH_LENGTH: usize = 2_000;
+pub const MAX_NODE_NAME_LENGTH: usize = 100;
+pub const MAX_PALETTE_SWATCHES: usize = 64;
+pub const MAX_SWATCH_NAME_LENGTH: usize = 60;
 
 pub const CANVAS_WIDTH_RANGE: RangeInclusive<u32> = 320..=4_000;
 pub const GROUP_WIDTH_RANGE: RangeInclusive<u32> = 1..=4_000;
 pub const AUTO_LAYOUT_SPACING_RANGE: RangeInclusive<u32> = 0..=1_000;
+pub const COLUMN_GRID_COUNT_RANGE: RangeInclusive<u32> = 1..=24;
 pub const CANVAS_HEIGHT_RANGE: RangeInclusive<u32> = 1..=100_000;
 pub const MAX_ARTICLE_CANVAS_HEIGHT: u32 = 50_000;
 pub const MAX_PROFILE_CANVAS_HEIGHT: u32 = 20_000;

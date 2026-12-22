@@ -304,6 +304,39 @@ pub(super) fn serialize_fields<M: SerializeMap>(
         .try_for_each(|(key, value)| map.serialize_entry(key, value))
 }
 
+const INVISIBLE_CHARACTERS: &[char] = &[
+    '\u{115F}', '\u{1160}', '\u{200B}', '\u{200C}', '\u{200D}', '\u{2060}', '\u{2800}', '\u{3164}',
+    '\u{FEFF}', '\u{FFA0}',
+];
+
+fn has_visible_character(text: &str) -> bool {
+    text.chars()
+        .any(|character| !character.is_whitespace() && !INVISIBLE_CHARACTERS.contains(&character))
+}
+
+fn is_spoofing_character(character: char) -> bool {
+    matches!(
+        character,
+        '\u{202A}'..='\u{202E}' | '\u{2066}'..='\u{2069}' | '\u{2028}' | '\u{2029}'
+    )
+}
+
+pub(super) fn validate_name(
+    name: &str,
+    max_length: usize,
+    object: &Object,
+) -> Result<(), DocumentError> {
+    if !has_visible_character(name) {
+        return Err(object.error("names must contain visible text"));
+    }
+    if name.chars().any(is_spoofing_character) {
+        return Err(object.error(
+            "names must not contain line separators or bidirectional formatting characters",
+        ));
+    }
+    validate_text(name, max_length, object)
+}
+
 pub(super) fn validate_text(
     text: &str,
     max_length: usize,

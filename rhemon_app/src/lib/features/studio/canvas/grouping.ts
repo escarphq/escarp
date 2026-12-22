@@ -56,7 +56,9 @@ const GROUP_FIELDS: ReadonlySet<string> = new Set([
 	'children',
 	'layouts',
 	'frames',
-	'style'
+	'style',
+	'name',
+	'locked'
 ]);
 const GROUP_STYLES: ReadonlySet<string> = new Set(STYLE_GROUPS.group);
 const UNGROUPABLE_TYPES: ReadonlySet<string> = new Set([

@@ -9,11 +9,14 @@ import { CONNECTOR_SIDES } from '#lib/features/documents/connector-geometry.ts';
 import { MIN_CROP_SIZE } from '#lib/features/documents/image-crop.ts';
 import { AUTO_LAYOUT_SPACING_MAX } from '#lib/features/documents/layout.ts';
 import {
+	MAX_COLUMN_GRID_COUNT,
 	MAX_FORMULA_LENGTH,
 	MAX_FRAME_POSITION,
 	MAX_FRAME_ROTATION,
 	MAX_FRAME_SIZE,
 	MAX_FRAME_Z,
+	MAX_NODE_NAME_LENGTH,
+	MIN_COLUMN_GRID_COUNT,
 	MIN_FRAME_Z
 } from '#lib/features/documents/limits.ts';
 import {
@@ -21,6 +24,7 @@ import {
 	MAX_STROKE_WIDTH,
 	MIN_PATH_POINTS
 } from '#lib/features/documents/paths.ts';
+import { isValidName } from '#lib/features/documents/plain-text.ts';
 import { isShapeKind } from '#lib/features/documents/shapes.ts';
 import type { DocumentNode, FigureNode, ImageCrop } from '#lib/features/documents/types.ts';
 import { CHART_FIELDS, isConsistentChart, OPTIONAL_CHART_FIELDS } from './copyable-chart.ts';
@@ -61,6 +65,8 @@ const isSpacing = createIntegerRule(0, AUTO_LAYOUT_SPACING_MAX);
 const isShare = createNumberRule({ min: 0, max: 1 });
 const isCropSize = createNumberRule({ min: MIN_CROP_SIZE, max: 1 });
 const isMarker = createChoiceRule(...CONNECTOR_MARKERS);
+const isLayerName: Rule = (value) =>
+	typeof value === 'string' && isValidName(value, MAX_NODE_NAME_LENGTH);
 
 export const isCopyableFrame: Rule = createRecordRule(
 	{ x: isPosition, y: isPosition, width: isSize, height: isSize, z: isLayer },
@@ -71,13 +77,21 @@ function createBreakpointRule(rule: Rule): Rule {
 	return createRecordRule({}, { compact: rule, medium: rule, wide: rule });
 }
 
+const isColumnGrid = createRecordRule(
+	{ count: createIntegerRule(MIN_COLUMN_GRID_COUNT, MAX_COLUMN_GRID_COUNT) },
+	{ gutter: isSpacing, margin: isSpacing }
+);
+
 const isGroupLayout = createVariantRule(
 	{
-		free: createRecordRule({
-			mode: isText,
-			width: createIntegerRule(1, MAX_GROUP_WIDTH),
-			height: createIntegerRule(1, MAX_GROUP_HEIGHT)
-		}),
+		free: createRecordRule(
+			{
+				mode: isText,
+				width: createIntegerRule(1, MAX_GROUP_WIDTH),
+				height: createIntegerRule(1, MAX_GROUP_HEIGHT)
+			},
+			{ columnGrid: isColumnGrid }
+		),
 		auto: createRecordRule({
 			mode: isText,
 			direction: createChoiceRule('row', 'column'),
@@ -96,7 +110,10 @@ const isConnectorEnd = createRecordRule(
 	{ side: createChoiceRule(...CONNECTOR_SIDES) }
 );
 
+const LAYER: FieldRules = { name: isLayerName, locked: isFlag };
+
 const PLACED: FieldRules = {
+	...LAYER,
 	frames: createBreakpointRule(isCopyableFrame),
 	style: isRecord
 };
@@ -169,6 +186,7 @@ const NODE_RULES: Readonly<Record<string, Rule>> = {
 			)
 		},
 		{
+			...LAYER,
 			route: createChoiceRule('elbow', 'curve'),
 			start: isMarker,
 			end: isMarker,
@@ -203,6 +221,13 @@ function isConsistent(node: DocumentNode): boolean {
 }
 
 const isKnownNode = createVariantRule(NODE_RULES);
+
+export function withoutLock(node: DocumentNode): DocumentNode {
+	if (node.locked === undefined) return node;
+	const copy = { ...node };
+	delete copy.locked;
+	return copy;
+}
 
 export function isCopyableNode(value: unknown): value is DocumentNode {
 	if (!isKnownNode(value)) return false;

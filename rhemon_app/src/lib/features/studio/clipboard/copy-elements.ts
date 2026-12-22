@@ -21,7 +21,7 @@ import type {
 	NodeId,
 	SourceId
 } from '#lib/features/documents/types.ts';
-import { isCopyableNode } from '../canvas/copyable-node.ts';
+import { isCopyableNode, withoutLock } from '../canvas/copyable-node.ts';
 import type { Box } from '../canvas/geometry.ts';
 import { isConnector } from '../connectors/connections.ts';
 import {
@@ -145,7 +145,7 @@ export function copyElements(
 
 	const nodes: Record<NodeId, DocumentNode> = {};
 	for (const id of [...copied].filter(isKept)) {
-		const { frames, ...node } = document.nodes[id];
+		const { frames, ...node } = withoutLock(document.nodes[id]);
 		nodes[id] = roots.includes(id) || frames === undefined ? node : { ...node, frames };
 		if (Array.isArray(node.children)) {
 			nodes[id].children = (tree.children.get(id) ?? []).filter(isKept);

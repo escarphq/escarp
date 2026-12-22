@@ -4,6 +4,7 @@
 
 mod canvas_heights;
 mod charts;
+mod column_grids;
 mod comparison;
 mod connectors;
 mod drafts;
@@ -11,7 +12,9 @@ mod figures;
 mod fixtures;
 mod formulas;
 mod groups;
+mod layer_names;
 mod markers;
+mod palettes;
 mod paths;
 mod profiles;
 mod quotes;

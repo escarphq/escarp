@@ -105,6 +105,69 @@ describe('duplicateNodes', () => {
 	});
 });
 
+describe('duplicating named and locked nodes', () => {
+	const grid = { count: 4, gutter: 8 };
+	const named: ArticleDocument = {
+		...document,
+		nodes: {
+			...document.nodes,
+			article: { ...document.nodes.article, children: ['group'] },
+			group: {
+				type: 'group',
+				children: ['shape'],
+				layouts: { wide: { mode: 'free', width: 100, height: 40, columnGrid: grid } },
+				name: 'Card',
+				locked: true,
+				frames: { wide }
+			},
+			shape: { ...document.nodes.shape, name: 'Backdrop', locked: true }
+		}
+	};
+
+	it('keeps names and column grids and drops locks', () => {
+		let counter = 0;
+
+		const [operation] = duplicateNodes(named, ['group'], () => `copy-${(counter += 1)}`);
+
+		expect(describeDuplicateBlocker(named, ['group'])).toBeUndefined();
+		const group = operation.nodes[operation.nodeId];
+		expect(group).toMatchObject({ name: 'Card', layouts: { wide: { columnGrid: grid } } });
+		expect(group).not.toHaveProperty('locked');
+		const [child] = group.children as string[];
+		expect(operation.nodes[child]).toMatchObject({ name: 'Backdrop' });
+		expect(operation.nodes[child]).not.toHaveProperty('locked');
+	});
+
+	it.each([
+		['a blank name', { name: '  ' }],
+		['a name of invisible characters', { name: '\u200b\u2060\u3164' }],
+		['a name of a byte order mark', { name: '\ufeff' }],
+		['a name with a control character', { name: 'a\u0007' }],
+		['a name with a bidirectional override', { name: 'Jane\u202eeoD' }],
+		['a name with a bidirectional isolate', { name: 'Jane\u2066Doe' }],
+		['a name with a line separator', { name: 'Jane\u2028Doe' }],
+		['a name that is too long', { name: 'n'.repeat(101) }],
+		['a lock that is not a flag', { locked: 'yes' }]
+	])('refuses %s', (_, fields) => {
+		const nodes = { ...document.nodes, shape: { ...document.nodes.shape, ...fields } };
+
+		expect(describeDuplicateBlocker({ ...document, nodes }, ['shape'])).toBeDefined();
+	});
+
+	it('refuses column grids outside the core limits', () => {
+		const group = named.nodes.group;
+		const nodes = {
+			...named.nodes,
+			group: {
+				...group,
+				layouts: { wide: { mode: 'free', width: 100, height: 40, columnGrid: { count: 25 } } }
+			}
+		};
+
+		expect(describeDuplicateBlocker({ ...named, nodes }, ['group'])).toBeDefined();
+	});
+});
+
 describe('duplicating charts', () => {
 	const citation = { type: 'citation', id: 'citation', sources: ['source'] };
 

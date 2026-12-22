@@ -6,29 +6,35 @@ use serde::{Serialize, Serializer, ser::SerializeMap};
 use serde_json::{Map, Value};
 
 use super::{
-    Block, Breakpoint, Chart, Connector, Crop, DocumentError, ErrorCode, FigureFit, Formula, Frame,
-    Id, Inline, Layout, Path, Style, Table,
+    Block, Breakpoint, Chart, Connector, Crop, DocumentError, DocumentKind, ErrorCode, FigureFit,
+    Formula, Frame, Id, Inline, Layout, Path, Style, Swatch, Table,
     block::parse_blocks,
     chart::parse_chart,
     color::is_color,
     connector::parse_connector,
     context::Context,
-    fields::{Object, serialize_fields},
+    fields::{Object, serialize_fields, validate_name},
     figure::parse_figure,
     formula::parse_formula,
     inline::{has_visible_text, parse_content},
     layout::{GROUP_LAYOUTS, LayoutRules, ROOT_LAYOUTS, parse_frames, parse_layouts},
-    limits::MAX_NODES,
+    limits::{MAX_NODE_NAME_LENGTH, MAX_NODES},
+    palette::{parse_palette, reject_palette},
     path::parse_path,
     style::parse_style,
     table::parse_table,
 };
+
+const NAME_FIELD: &str = "name";
+const LOCKED_FIELD: &str = "locked";
 
 #[derive(Debug, Clone, PartialEq)]
 pub struct Node {
     pub kind: NodeKind,
     pub frames: BTreeMap<Breakpoint, Frame>,
     pub style: Option<Box<Style>>,
+    pub name: Option<String>,
+    pub locked: bool,
     pub extra: Map<String, Value>,
 }
 
@@ -37,10 +43,12 @@ pub enum NodeKind {
     Article {
         children: Vec<Id>,
         layouts: BTreeMap<Breakpoint, Layout>,
+        palette: Vec<Swatch>,
     },
     Profile {
         children: Vec<Id>,
         layouts: BTreeMap<Breakpoint, Layout>,
+        palette: Vec<Swatch>,
     },
     Section {
         children: Vec<Id>,
@@ -224,6 +232,20 @@ impl NodeKind {
         }
     }
 
+    pub fn palette(&self) -> &[Swatch] {
+        match self {
+            Self::Article { palette, .. } | Self::Profile { palette, .. } => palette,
+            _ => &[],
+        }
+    }
+
+    pub(super) fn palette_mut(&mut self) -> Option<&mut Vec<Swatch>> {
+        match self {
+            Self::Article { palette, .. } | Self::Profile { palette, .. } => Some(palette),
+            _ => None,
+        }
+    }
+
     pub fn is_presentation(&self) -> bool {
         match self {
             Self::Shape { .. } => true,
@@ -247,9 +269,25 @@ impl Serialize for Node {
         let mut map = serializer.serialize_map(None)?;
         map.serialize_entry("type", self.kind.type_name())?;
         match &self.kind {
-            NodeKind::Article { children, layouts }
-            | NodeKind::Profile { children, layouts }
-            | NodeKind::Group { children, layouts } => {
+            NodeKind::Article {
+                children,
+                layouts,
+                palette,
+            }
+            | NodeKind::Profile {
+                children,
+                layouts,
+                palette,
+            } => {
+                map.serialize_entry("children", children)?;
+                if !layouts.is_empty() {
+                    map.serialize_entry("layouts", layouts)?;
+                }
+                if !palette.is_empty() {
+                    map.serialize_entry("palette", palette)?;
+                }
+            }
+            NodeKind::Group { children, layouts } => {
                 map.serialize_entry("children", children)?;
                 if !layouts.is_empty() {
                     map.serialize_entry("layouts", layouts)?;
@@ -304,6 +342,12 @@ impl Serialize for Node {
         if let Some(style) = &self.style {
             map.serialize_entry("style", style)?;
         }
+        if let Some(name) = &self.name {
+            map.serialize_entry(NAME_FIELD, name)?;
+        }
+        if self.locked {
+            map.serialize_entry(LOCKED_FIELD, &self.locked)?;
+        }
         serialize_fields(&mut map, &self.extra)?;
         map.end()
     }
@@ -320,10 +364,12 @@ pub(super) fn parse_node(
         "article" => NodeKind::Article {
             children: parse_children(&mut object, id)?.unwrap_or_default(),
             layouts: parse_own_layouts(&mut object, id, &ROOT_LAYOUTS)?,
+            palette: parse_palette(&mut object, id, context)?,
         },
         "profile" => NodeKind::Profile {
             children: parse_children(&mut object, id)?.unwrap_or_default(),
             layouts: parse_own_layouts(&mut object, id, &ROOT_LAYOUTS)?,
+            palette: parse_palette(&mut object, id, context)?,
         },
         "section" => NodeKind::Section {
             children: parse_children(&mut object, id)?.unwrap_or_default(),
@@ -350,6 +396,9 @@ pub(super) fn parse_node(
             node_type,
         },
     };
+    if !kind.is_unknown() {
+        reject_palette(&object, id, kind.type_name())?;
+    }
     if !kind.is_unknown() && object.contains("layouts") {
         return Err(DocumentError::new(
             ErrorCode::InvalidLayout,
@@ -384,6 +433,11 @@ pub(super) fn parse_node(
             .transpose()?
             .flatten()
     };
+    let (name, locked) = if kind.is_unknown() || matches!(kind, NodeKind::Redacted) {
+        (None, false)
+    } else {
+        parse_layer_fields(&mut object, id, &kind)?
+    };
     if matches!(kind, NodeKind::Redacted) {
         validate_redacted_marker(&object, &frames, id)?;
     }
@@ -391,8 +445,39 @@ pub(super) fn parse_node(
         kind,
         frames,
         style,
+        name,
+        locked,
         extra: object.into_fields(),
     })
+}
+
+fn parse_layer_fields(
+    object: &mut Object,
+    id: Id,
+    kind: &NodeKind,
+) -> Result<(Option<String>, bool), DocumentError> {
+    object.set_code(ErrorCode::InvalidNode);
+    let name = object.optional_string(NAME_FIELD)?;
+    let locked = object.optional_bool(LOCKED_FIELD)?.unwrap_or(false);
+    let is_root = DocumentKind::of_root(kind).is_some();
+    if is_root && name.is_some() {
+        return Err(DocumentError::new(
+            ErrorCode::InvalidNode,
+            Some(id),
+            "the root node cannot have a name; the title is its name",
+        ));
+    }
+    if is_root && locked {
+        return Err(DocumentError::new(
+            ErrorCode::InvalidNode,
+            Some(id),
+            "the root node cannot be locked",
+        ));
+    }
+    if let Some(name) = &name {
+        validate_name(name, MAX_NODE_NAME_LENGTH, object)?;
+    }
+    Ok((name, locked))
 }
 
 fn validate_redacted_marker(

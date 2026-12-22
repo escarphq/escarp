@@ -6,6 +6,8 @@ mod elements;
 mod fallback;
 mod index;
 mod mapping;
+mod names;
+mod palette;
 mod plan;
 mod redact;
 mod remap;

@@ -9900,6 +9900,44 @@ components:
                 $ref: "#/components/schemas/Layouts"
               style:
                 $ref: "#/components/schemas/NodeStyle"
+              name:
+                type: string
+                minLength: 1
+                maxLength: 100
+                description: >
+                  Layer name for editors. Allowed on every known node except
+                  the root and `redacted` nodes; on nodes of unknown types it is
+                  preserved as an unknown field. It needs at least one character
+                  that is neither whitespace nor an invisible filler such as
+                  U+200B or U+3164, and no control characters, line or
+                  paragraph separators (U+2028, U+2029) or bidirectional
+                  embeddings, overrides and isolates (U+202A to U+202E,
+                  U+2066 to U+2069). Names longer
+                  than 100 characters are rejected with `limit_exceeded`, other
+                  invalid names with `invalid_node`. Names are public in
+                  revisions and comparisons but are never shown to readers or
+                  indexed for search. A redaction removes the names of every
+                  node whose content it changes, including nodes that cite a
+                  removed source, and of their ancestors.
+              locked:
+                type: boolean
+                description: >
+                  Editing aid that protects the node against accidental changes
+                  in editors. The server never enforces it. Allowed where
+                  `name` is allowed; `false` is omitted from stored documents.
+              palette:
+                type: array
+                maxItems: 64
+                description: >
+                  Color swatches of the document, in the order the authors
+                  chose. Only the root node may carry it; other known node
+                  types reject it with `invalid_style`, nodes of unknown types
+                  preserve it as an unknown field. More than 64 swatches are
+                  rejected with `limit_exceeded`. Elements use literal colors,
+                  never references to swatches. Swatch identifiers share the
+                  identifier space of the document. Omitted when empty.
+                items:
+                  $ref: "#/components/schemas/Swatch"
             allOf:
               - if:
                   properties:
@@ -10022,6 +10060,31 @@ components:
           type: number
           minimum: -100000
           maximum: 100000
+    Swatch:
+      type: object
+      description: >
+        A named color of the document palette. Malformed swatches are rejected
+        with `invalid_style`, invalid identifiers with `invalid_id`,
+        identifiers used elsewhere in the document with `duplicate_id` and
+        names longer than 60 characters with `limit_exceeded`. Unknown fields must be preserved unchanged.
+      required: [id, color]
+      properties:
+        id:
+          type: string
+          format: uuid
+        color:
+          $ref: "#/components/schemas/DocumentColor"
+        name:
+          type: string
+          minLength: 1
+          maxLength: 60
+          description: >
+            Needs at least one character that is neither whitespace nor an
+            invisible filler such as U+200B or U+3164, and no control
+            characters, line or paragraph separators (U+2028, U+2029) or
+            bidirectional embeddings, overrides and isolates (U+202A to
+            U+202E, U+2066 to U+2069). Never shown to readers or indexed for
+            search.
     DocumentColor:
       type: string
       pattern: "^#(?:[0-9A-Fa-f]{6}|[0-9A-Fa-f]{8})$"
@@ -10603,6 +10666,32 @@ components:
             Minimum space kept below the lowest element. Only allowed in the
             free layouts of articles and profiles, not of groups. Omitted when
             0.
+        columnGrid:
+          $ref: "#/components/schemas/ColumnGrid"
+    ColumnGrid:
+      type: object
+      description: >
+        Column guides that editors show and snap to. Readers ignore them and
+        frames stay authoritative. Only free layouts may carry a column grid;
+        auto layouts reject it with `invalid_layout`, layouts of unknown modes
+        preserve it as an unknown field. Unknown fields must be preserved
+        unchanged.
+      required: [count]
+      properties:
+        count:
+          type: integer
+          minimum: 1
+          maximum: 24
+        gutter:
+          type: integer
+          minimum: 0
+          maximum: 1000
+          description: Space between columns in design pixels. Omitted when 0.
+        margin:
+          type: integer
+          minimum: 0
+          maximum: 1000
+          description: Space at both outer edges in design pixels. Omitted when 0.
     AutoLayout:
       type: object
       description: >

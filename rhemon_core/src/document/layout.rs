@@ -9,8 +9,9 @@ use super::{
     DocumentError, ErrorCode, Id,
     fields::{Object, serialize_fields},
     limits::{
-        AUTO_LAYOUT_SPACING_RANGE, CANVAS_HEIGHT_RANGE, CANVAS_WIDTH_RANGE, FRAME_POSITION_RANGE,
-        FRAME_ROTATION_RANGE, FRAME_Z_RANGE, GROUP_WIDTH_RANGE, MAX_FRAME_SIZE,
+        AUTO_LAYOUT_SPACING_RANGE, CANVAS_HEIGHT_RANGE, CANVAS_WIDTH_RANGE,
+        COLUMN_GRID_COUNT_RANGE, FRAME_POSITION_RANGE, FRAME_ROTATION_RANGE, FRAME_Z_RANGE,
+        GROUP_WIDTH_RANGE, MAX_FRAME_SIZE,
     },
     number::{is_zero, serialize_number},
 };
@@ -35,6 +36,7 @@ pub enum LayoutKind {
         width: u32,
         height: u32,
         padding_bottom: u32,
+        column_grid: Option<ColumnGrid>,
     },
     Auto {
         direction: AutoDirection,
@@ -45,6 +47,17 @@ pub enum LayoutKind {
     Unknown {
         mode: String,
     },
+}
+
+#[derive(Debug, Clone, PartialEq, Eq, Serialize)]
+pub struct ColumnGrid {
+    pub count: u32,
+    #[serde(skip_serializing_if = "is_zero_spacing")]
+    pub gutter: u32,
+    #[serde(skip_serializing_if = "is_zero_spacing")]
+    pub margin: u32,
+    #[serde(flatten)]
+    pub extra: Map<String, Value>,
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, Serialize)]
@@ -62,6 +75,8 @@ pub enum AutoAlign {
     End,
     Stretch,
 }
+
+const COLUMN_GRID_FIELD: &str = "columnGrid";
 
 pub(super) struct LayoutRules {
     width: RangeInclusive<u32>,
@@ -125,11 +140,15 @@ impl Serialize for Layout {
                 width,
                 height,
                 padding_bottom,
+                column_grid,
             } => {
                 map.serialize_entry("width", width)?;
                 map.serialize_entry("height", height)?;
                 if *padding_bottom != 0 {
                     map.serialize_entry("paddingBottom", padding_bottom)?;
+                }
+                if let Some(column_grid) = column_grid {
+                    map.serialize_entry("columnGrid", column_grid)?;
                 }
             }
             LayoutKind::Auto {
@@ -221,6 +240,9 @@ fn parse_layout(value: Value, node: Id, rules: &LayoutRules) -> Result<Layout, D
         "auto" => return Err(object.error("this node cannot use an auto layout")),
         _ => LayoutKind::Unknown { mode },
     };
+    if matches!(kind, LayoutKind::Auto { .. }) && object.contains(COLUMN_GRID_FIELD) {
+        return Err(object.error("only free layouts can have a column grid"));
+    }
     Ok(Layout {
         kind,
         extra: object.into_fields(),
@@ -259,10 +281,37 @@ fn parse_free_layout(
     } else {
         0
     };
+    let column_grid = object
+        .nested(COLUMN_GRID_FIELD)?
+        .map(parse_column_grid)
+        .transpose()?;
     Ok(LayoutKind::Free {
         width,
         height,
         padding_bottom,
+        column_grid,
+    })
+}
+
+fn parse_column_grid(mut object: Object) -> Result<ColumnGrid, DocumentError> {
+    let count = object.integer("count")?;
+    let count = u32::try_from(count)
+        .ok()
+        .filter(|count| COLUMN_GRID_COUNT_RANGE.contains(count))
+        .ok_or_else(|| {
+            object.error(format!(
+                "column grids must have between {} and {} columns",
+                COLUMN_GRID_COUNT_RANGE.start(),
+                COLUMN_GRID_COUNT_RANGE.end()
+            ))
+        })?;
+    let gutter = parse_optional_spacing(&mut object, "gutter")?;
+    let margin = parse_optional_spacing(&mut object, "margin")?;
+    Ok(ColumnGrid {
+        count,
+        gutter,
+        margin,
+        extra: object.into_fields(),
     })
 }
 
@@ -359,6 +408,10 @@ fn parse_frame(value: Value, node: Id) -> Result<Frame, DocumentError> {
         z,
         extra: object.into_fields(),
     })
+}
+
+fn is_zero_spacing(spacing: &u32) -> bool {
+    *spacing == 0
 }
 
 pub(super) fn is_frame_size(size: f64) -> bool {

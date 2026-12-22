@@ -97,6 +97,7 @@ fn confirm_licence(path: &str, body: &Value) -> Value {
     let publishes = path == "/api/v1/articles"
         || path.ends_with("/revisions")
         || path.ends_with("/restore")
+        || path.ends_with("/revert")
         || path.ends_with("/publish");
     let mut body = body.clone();
     if publishes && body.is_object() && body.get("licence").is_none() {
@@ -2806,4 +2807,498 @@ async fn clears_connectors_to_text_removed_only_from_an_earlier_revision(pool: P
             "{connector}"
         );
     }
+}
+
+const SWATCH: &str = "00000000-0000-7000-8000-0000000000e1";
+const OTHER_SWATCH: &str = "00000000-0000-7000-8000-0000000000e2";
+const NAME_SECRET: &str = "Layer about the private person";
+
+fn designed_document() -> Value {
+    let mut designed = document("Rhemon", "Plain text.");
+    designed["sources"] = json!({});
+    let nodes = &mut designed["nodes"];
+    nodes[ROOT]["layouts"] = json!({
+        "wide": {
+            "mode": "free",
+            "width": 1200,
+            "height": 800,
+            "columnGrid": { "count": 12, "gutter": 24, "margin": 64 }
+        }
+    });
+    nodes[ROOT]["palette"] = json!([
+        { "id": SWATCH, "color": "#1f4fd8", "name": "Accent" },
+        { "id": OTHER_SWATCH, "color": "#0b0d12cc" }
+    ]);
+    nodes[HEADING]["frames"] =
+        json!({ "wide": { "x": 40, "y": 40, "width": 600, "height": 80, "z": 1 } });
+    nodes[INTRO]["frames"] =
+        json!({ "wide": { "x": 40, "y": 160, "width": 600, "height": 200, "z": 2 } });
+    nodes[INTRO]["name"] = json!("Introduction");
+    nodes[INTRO]["locked"] = json!(true);
+    designed
+}
+
+fn named_document(body: &str, name: &str) -> Value {
+    let mut named = document("Rhemon", body);
+    named["nodes"][INTRO]["name"] = json!(name);
+    named
+}
+
+#[sqlx::test(migrations = "../migrations")]
+async fn keeps_layer_metadata_and_rejects_retired_swatches(pool: PgPool) {
+    let app = TestApp::new(pool);
+    let admin = app.sign_in_administrator("admin_palette").await;
+    let created = app
+        .send(
+            Method::POST,
+            "/api/v1/articles",
+            Some(&admin),
+            Some(&json!({
+                "slug": "palette",
+                "language": "en",
+                "summary": "Create article",
+                "document": designed_document()
+            })),
+        )
+        .await;
+    assert_eq!(created.status, StatusCode::CREATED, "{}", created.body);
+    let article = created.body["id"].as_str().unwrap().to_owned();
+    let head = created.body["revision"]["id"].as_str().unwrap().to_owned();
+    let read = app
+        .send(
+            Method::GET,
+            &format!("/api/v1/articles/{article}/revisions/{head}"),
+            None,
+            None,
+        )
+        .await;
+    assert_eq!(created.body["document"], designed_document());
+    assert_eq!(read.body["document"], designed_document());
+    assert_eq!(app.stored_document(&head).await, designed_document());
+
+    let response = app
+        .execute(
+            &admin,
+            &request(
+                Uuid::now_v7(),
+                &article,
+                &json!({ "revisions": [head], "elements": [SWATCH] }),
+            ),
+        )
+        .await;
+    assert_eq!(response.status, StatusCode::CREATED, "{}", response.body);
+    let stored = app.stored_document(&head).await;
+    assert_eq!(
+        stored["nodes"][ROOT]["palette"],
+        json!([{ "id": OTHER_SWATCH, "color": "#0b0d12cc" }])
+    );
+    assert_eq!(stored["nodes"][INTRO]["name"], "Introduction");
+
+    let reintroduced = app
+        .publish(&admin, &article, &head, designed_document())
+        .await;
+    assert_eq!(reintroduced.status, StatusCode::CONFLICT);
+    assert_eq!(reintroduced.error_code(), "redacted_content");
+    let mut renamed = designed_document();
+    renamed["nodes"][ROOT]["palette"][0]["id"] = json!(FRESH_BLOCK);
+    let accepted = app.publish(&admin, &article, &head, renamed).await;
+    assert_eq!(accepted.status, StatusCode::CREATED, "{}", accepted.body);
+}
+
+#[sqlx::test(migrations = "../migrations")]
+async fn removes_layer_names_from_rewritten_revisions_drafts_and_exports(pool: PgPool) {
+    let app = TestApp::new(pool);
+    let admin = app.sign_in_administrator("admin_names").await;
+    let created = app
+        .send(
+            Method::POST,
+            "/api/v1/articles",
+            Some(&admin),
+            Some(&json!({
+                "slug": "names",
+                "language": "en",
+                "summary": "Create article",
+                "document": named_document(SECRET, NAME_SECRET)
+            })),
+        )
+        .await;
+    assert_eq!(created.status, StatusCode::CREATED, "{}", created.body);
+    let article = created.body["id"].as_str().unwrap().to_owned();
+    let first = created.body["revision"]["id"].as_str().unwrap().to_owned();
+    let second = app
+        .publish(
+            &admin,
+            &article,
+            &first,
+            named_document("Corrected text.", "Neutral label"),
+        )
+        .await;
+    assert_eq!(second.status, StatusCode::CREATED, "{}", second.body);
+    let second = second.body["revision"]["id"].as_str().unwrap().to_owned();
+    app.create_draft(
+        &admin,
+        &article,
+        &second,
+        named_document("Draft text.", NAME_SECRET),
+    )
+    .await;
+    let export = app
+        .send(Method::GET, "/api/v1/account/export", Some(&admin), None)
+        .await;
+    assert!(export.body.to_string().contains(NAME_SECRET));
+
+    let response = app
+        .execute(
+            &admin,
+            &request(
+                Uuid::now_v7(),
+                &article,
+                &json!({ "revisions": [first], "elements": [PARAGRAPH] }),
+            ),
+        )
+        .await;
+    assert_eq!(response.status, StatusCode::CREATED, "{}", response.body);
+
+    let revision = app
+        .send(
+            Method::GET,
+            &format!("/api/v1/articles/{article}/revisions/{first}"),
+            None,
+            None,
+        )
+        .await;
+    assert_eq!(revision.status, StatusCode::OK);
+    assert!(
+        revision.body["document"]["nodes"][INTRO]
+            .get("name")
+            .is_none()
+    );
+    let comparison = app
+        .send(
+            Method::GET,
+            &format!("/api/v1/articles/{article}/comparison?from={first}&to={second}"),
+            None,
+            None,
+        )
+        .await;
+    assert_eq!(comparison.status, StatusCode::OK, "{}", comparison.body);
+    let export = app
+        .send(Method::GET, "/api/v1/account/export", Some(&admin), None)
+        .await;
+    assert_eq!(export.status, StatusCode::OK);
+
+    let reverted = app
+        .send(
+            Method::POST,
+            &format!("/api/v1/articles/{article}/revisions/{second}/revert"),
+            Some(&admin),
+            Some(&json!({
+                "base_revision_id": second,
+                "changes": [format!("node:{INTRO}:presentation")]
+            })),
+        )
+        .await;
+    assert_eq!(reverted.status, StatusCode::CREATED, "{}", reverted.body);
+    let head = app.head_of(&article).await;
+    assert!(
+        app.stored_document(&head).await["nodes"][INTRO]
+            .get("name")
+            .is_none()
+    );
+    let restored = app
+        .send(
+            Method::POST,
+            &format!("/api/v1/articles/{article}/revisions/{first}/restore"),
+            Some(&admin),
+            Some(&json!({ "base_revision_id": head })),
+        )
+        .await;
+    assert_eq!(restored.status, StatusCode::CREATED, "{}", restored.body);
+
+    for body in [
+        &revision.body,
+        &comparison.body,
+        &export.body,
+        &reverted.body,
+        &restored.body,
+    ] {
+        assert!(!body.to_string().contains(NAME_SECRET));
+    }
+}
+
+const SECTION_NAME_SECRET: &str = "Chapter on the private person";
+const KEPT_NAME: &str = "Title layer";
+const DRAFT_BLOCK: &str = "00000000-0000-7000-8000-0000000000e3";
+const DRAFT_TEXT: &str = "Own text of the draft.";
+
+fn named_section_document(body: &str) -> Value {
+    let mut sectioned = named_document(body, NAME_SECRET);
+    let nodes = &mut sectioned["nodes"];
+    nodes[ROOT]["children"] = json!([HEADING, SECTION]);
+    nodes[HEADING]["name"] = json!(KEPT_NAME);
+    nodes[SECTION] = json!({
+        "type": "section",
+        "name": SECTION_NAME_SECRET,
+        "children": [SECTION_HEADING, INTRO]
+    });
+    nodes[SECTION_HEADING] =
+        json!({ "type": "heading", "content": [{ "type": "text", "text": "History" }] });
+    sectioned
+}
+
+async fn redact_named_section_with_draft(pool: PgPool, slug: &str, draft: Value) -> (Value, Value) {
+    let app = TestApp::new(pool);
+    let admin = app.sign_in_administrator(&format!("admin_{slug}")).await;
+    let created = app
+        .send(
+            Method::POST,
+            "/api/v1/articles",
+            Some(&admin),
+            Some(&json!({
+                "slug": slug,
+                "language": "en",
+                "summary": "Create article",
+                "document": named_section_document(SECRET)
+            })),
+        )
+        .await;
+    assert_eq!(created.status, StatusCode::CREATED, "{}", created.body);
+    let article = created.body["id"].as_str().unwrap().to_owned();
+    let head = created.body["revision"]["id"].as_str().unwrap().to_owned();
+    let draft = app.create_draft(&admin, &article, &head, draft).await;
+
+    let response = app
+        .execute(
+            &admin,
+            &request(
+                Uuid::now_v7(),
+                &article,
+                &json!({ "revisions": [head], "elements": [PARAGRAPH] }),
+            ),
+        )
+        .await;
+
+    assert_eq!(response.status, StatusCode::CREATED, "{}", response.body);
+    assert_eq!(response.body["affected"]["drafts"], 1);
+    (
+        app.draft_document(&draft).await,
+        app.stored_document(&head).await,
+    )
+}
+
+fn assert_recorded_names_cleared(document: &Value) {
+    let serialized = document.to_string();
+    assert!(!serialized.contains(NAME_SECRET), "{document}");
+    assert!(!serialized.contains(SECTION_NAME_SECRET), "{document}");
+    assert_eq!(document["nodes"][HEADING]["name"], KEPT_NAME);
+}
+
+#[sqlx::test(migrations = "../migrations")]
+async fn clears_recorded_names_in_drafts_without_the_redacted_content(pool: PgPool) {
+    let mut draft = named_section_document(SECRET);
+    draft["nodes"][INTRO]["blocks"] = json!([{
+        "type": "paragraph",
+        "id": DRAFT_BLOCK,
+        "content": [{ "type": "text", "text": DRAFT_TEXT }]
+    }]);
+
+    let (rewritten, head) = redact_named_section_with_draft(pool, "unheld", draft).await;
+
+    assert_recorded_names_cleared(&head);
+    assert_recorded_names_cleared(&rewritten);
+    assert!(rewritten.to_string().contains(DRAFT_TEXT));
+}
+
+#[sqlx::test(migrations = "../migrations")]
+async fn clears_recorded_names_in_drafts_that_moved_the_redacted_content(pool: PgPool) {
+    let mut draft = named_section_document(SECRET);
+    draft["nodes"][ROOT]["children"] = json!([HEADING, SECTION, INTRO]);
+    draft["nodes"][SECTION]["children"] = json!([SECTION_HEADING]);
+
+    let (rewritten, head) = redact_named_section_with_draft(pool, "moved", draft).await;
+
+    assert_recorded_names_cleared(&head);
+    assert_recorded_names_cleared(&rewritten);
+    assert_eq!(
+        rewritten["nodes"][ROOT]["children"],
+        json!([HEADING, SECTION, INTRO])
+    );
+    assert!(!rewritten.to_string().contains(SECRET));
+}
+
+const THIRD_SWATCH: &str = "00000000-0000-7000-8000-0000000000e4";
+const DRAFT_SWATCH: &str = "00000000-0000-7000-8000-0000000000e5";
+const THIRD_COLOR: &str = "#264653";
+const GRID_SECRET: &str = "Grid note about the private person";
+
+fn laid_out(mut document: Value, palette: Value, grid: Value) -> Value {
+    let root = document["root"].as_str().unwrap().to_owned();
+    let children: Vec<String> = document["nodes"][&root]["children"]
+        .as_array()
+        .unwrap()
+        .iter()
+        .map(|child| child.as_str().unwrap().to_owned())
+        .collect();
+    for (index, child) in children.iter().enumerate() {
+        document["nodes"][child]["frames"] = json!({
+            "wide": { "x": 40, "y": 40 + 160 * index, "width": 600, "height": 120, "z": index + 1 }
+        });
+    }
+    let nodes = &mut document["nodes"];
+    nodes[&root]["layouts"] = json!({
+        "wide": { "mode": "free", "width": 1200, "height": 800, "columnGrid": grid }
+    });
+    nodes[&root]["palette"] = palette;
+    document
+}
+
+fn kept_palette() -> Value {
+    json!([
+        { "id": OTHER_SWATCH, "color": KEPT_COLOR },
+        { "id": THIRD_SWATCH, "color": THIRD_COLOR }
+    ])
+}
+
+#[sqlx::test(migrations = "../migrations")]
+async fn counts_only_drafts_whose_swatches_or_grid_fields_the_head_lacks(pool: PgPool) {
+    let app = TestApp::new(pool);
+    let fixture = app.fixture("palettecount").await;
+    let mut styled = document("Rhemon", "Styled.");
+    styled["nodes"][ROOT]["palette"] = json!([{ "id": SWATCH, "color": SECRET_COLOR }]);
+    let styled = app
+        .publish(&fixture.admin, &fixture.article, &fixture.head, styled)
+        .await;
+    assert_eq!(styled.status, StatusCode::CREATED, "{}", styled.body);
+    let styled = styled.body["revision"]["id"].as_str().unwrap().to_owned();
+    let kept = app
+        .publish(
+            &fixture.admin,
+            &fixture.article,
+            &styled,
+            laid_out(
+                document("Rhemon", "Corrected text."),
+                kept_palette(),
+                json!({ "count": 12 }),
+            ),
+        )
+        .await;
+    assert_eq!(kept.status, StatusCode::CREATED, "{}", kept.body);
+    let head = kept.body["revision"]["id"].as_str().unwrap().to_owned();
+    let shared_draft = app
+        .create_draft(
+            &fixture.admin,
+            &fixture.article,
+            &head,
+            laid_out(
+                own_document(),
+                json!([{ "id": THIRD_SWATCH, "color": THIRD_COLOR }]),
+                json!({ "count": 6, "gutter": 16 }),
+            ),
+        )
+        .await;
+    let shared = app.draft_document(&shared_draft).await;
+    let swatch_author = app.sign_in("palettecount_swatch").await;
+    let swatch_draft = app
+        .create_draft(
+            &swatch_author,
+            &fixture.article,
+            &head,
+            laid_out(
+                own_document(),
+                json!([{ "id": DRAFT_SWATCH, "color": SECRET_COLOR }]),
+                json!({ "count": 12 }),
+            ),
+        )
+        .await;
+    let grid_author = app.sign_in("palettecount_grid").await;
+    let grid_draft = app
+        .create_draft(
+            &grid_author,
+            &fixture.article,
+            &head,
+            laid_out(
+                own_document(),
+                kept_palette(),
+                json!({ "count": 12, "note": GRID_SECRET }),
+            ),
+        )
+        .await;
+    let redaction = request(
+        Uuid::now_v7(),
+        &fixture.article,
+        &json!({ "revisions": [styled], "elements": "all" }),
+    );
+    let mut dry_run = redaction.clone();
+    dry_run["dry_run"] = json!(true);
+    let preview = app.redact(&fixture.admin, &dry_run).await;
+    assert_eq!(preview.status, StatusCode::OK, "{}", preview.body);
+    assert_eq!(preview.body["drafts"]["drafts"], 2);
+
+    let response = app.execute(&fixture.admin, &redaction).await;
+
+    assert_eq!(response.status, StatusCode::CREATED, "{}", response.body);
+    assert_eq!(response.body["affected"]["drafts"], 2);
+    assert_eq!(app.draft_document(&shared_draft).await, shared);
+    let swatch = app.draft_document(&swatch_draft).await;
+    assert!(swatch.to_string().contains("Own text."));
+    assert!(!swatch.to_string().contains(SECRET_COLOR), "{swatch}");
+    let grid = app.draft_document(&grid_draft).await;
+    assert!(grid.to_string().contains("Own text."));
+    assert!(!grid.to_string().contains(GRID_SECRET), "{grid}");
+    assert_eq!(grid["nodes"][ROOT]["palette"], kept_palette());
+}
+
+const HEADING_NAME_SECRET: &str = "Heading about the private person";
+
+#[sqlx::test(migrations = "../migrations")]
+async fn clears_names_of_headings_the_head_no_longer_holds_in_drafts(pool: PgPool) {
+    let app = TestApp::new(pool);
+    let admin = app.sign_in_administrator("admin_lost_heading").await;
+    let mut sectioned = named_section_document(SECRET);
+    sectioned["nodes"][SECTION_HEADING]["name"] = json!(HEADING_NAME_SECRET);
+    let created = app
+        .send(
+            Method::POST,
+            "/api/v1/articles",
+            Some(&admin),
+            Some(&json!({
+                "slug": "lost-heading",
+                "language": "en",
+                "summary": "Create article",
+                "document": sectioned
+            })),
+        )
+        .await;
+    assert_eq!(created.status, StatusCode::CREATED, "{}", created.body);
+    let article = created.body["id"].as_str().unwrap().to_owned();
+    let first = created.body["revision"]["id"].as_str().unwrap().to_owned();
+    let published = app
+        .publish(
+            &admin,
+            &article,
+            &first,
+            document("Rhemon", "Corrected text."),
+        )
+        .await;
+    assert_eq!(published.status, StatusCode::CREATED, "{}", published.body);
+    let draft = app.create_draft(&admin, &article, &first, sectioned).await;
+
+    let response = app
+        .execute(
+            &admin,
+            &request(
+                Uuid::now_v7(),
+                &article,
+                &json!({ "revisions": [first], "elements": [SECTION_HEADING] }),
+            ),
+        )
+        .await;
+
+    assert_eq!(response.status, StatusCode::CREATED, "{}", response.body);
+    assert_eq!(response.body["affected"]["drafts"], 1);
+    let rewritten = app.draft_document(&draft).await.to_string();
+    assert!(!rewritten.contains(HEADING_NAME_SECRET), "{rewritten}");
+    assert!(!rewritten.contains(SECTION_NAME_SECRET), "{rewritten}");
+    let stored = app.stored_document(&first).await.to_string();
+    assert!(!stored.contains(HEADING_NAME_SECRET), "{stored}");
 }

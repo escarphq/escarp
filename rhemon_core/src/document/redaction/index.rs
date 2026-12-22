@@ -5,6 +5,7 @@ use std::collections::{BTreeSet, HashMap};
 use super::{
     RedactError, RedactionPlan,
     elements::{citations, inner_element_ids},
+    palette::{swatch_ids, targeted_swatches},
     plan::{Analysis, Edits, ImpliedSources, RootStyle},
 };
 use crate::document::{Document, Id, Node, NodeKind, content::contents};
@@ -17,6 +18,7 @@ struct IndexedContent {
 
 struct IndexedNode {
     id: Id,
+    parent: Option<usize>,
     children: Vec<usize>,
     protected: bool,
     inner_ids: Vec<Id>,
@@ -31,6 +33,7 @@ pub struct RetirementIndex {
     heading: Option<Id>,
     positional: BTreeSet<Id>,
     sources: BTreeSet<Id>,
+    swatches: BTreeSet<Id>,
     nodes: Vec<IndexedNode>,
 }
 
@@ -43,7 +46,7 @@ impl RetirementIndex {
                 continue;
             };
             let position = nodes.len();
-            nodes.push(index_node(id, node));
+            nodes.push(index_node(id, node, parent));
             if let Some(parent) = parent {
                 nodes[parent].children.push(position);
             }
@@ -62,6 +65,7 @@ impl RetirementIndex {
                 .and_then(|root| root.children().first().copied()),
             positional: document.positional_ids(),
             sources: document.sources().keys().copied().collect(),
+            swatches: swatch_ids(document).collect(),
             nodes,
         }
     }
@@ -106,6 +110,9 @@ impl RetirementIndex {
         }
         let mut vanished = BTreeSet::new();
         let mut connectors = Vec::new();
+        let mut kept = Vec::new();
+        let mut edited = BTreeSet::new();
+        let mut detached = Vec::new();
         let mut pending = vec![(0usize, false)];
         while let Some((position, ancestor_removed)) = pending.pop() {
             let Some(node) = self.nodes.get(position) else {
@@ -114,7 +121,7 @@ impl RetirementIndex {
             if let Some(ends) = node.connected
                 && !ancestor_removed
             {
-                connectors.push((node.id, ends));
+                connectors.push((position, ends));
                 continue;
             }
             if ancestor_removed {
@@ -123,13 +130,17 @@ impl RetirementIndex {
             let replaced = !ancestor_removed && targets.contains(&node.id) && !node.protected;
             if replaced {
                 scan.edits.replaced_nodes.insert(node.id);
+                detached.push(position);
             }
             let removed = ancestor_removed || replaced;
             pending.extend(node.children.iter().map(|&child| (child, removed)));
             if removed {
                 scan.remove(node);
             } else {
-                scan.keep(node);
+                kept.push(position);
+                if scan.keep(node) {
+                    edited.insert(position);
+                }
             }
         }
         let positions: HashMap<Id, usize> = if connectors.is_empty() {
@@ -142,16 +153,19 @@ impl RetirementIndex {
                 .collect()
         };
         let mut attached_connectors = BTreeSet::new();
-        for (connector, ends) in connectors {
+        for (position, ends) in connectors {
+            let connector = self.nodes[position].id;
             if targets.contains(&connector) || ends.iter().any(|end| vanished.contains(end)) {
                 scan.edits.removed_connectors.insert(connector);
                 scan.retired.insert(connector);
+                detached.push(position);
             } else if ends.iter().any(|end| {
                 positions
                     .get(end)
                     .is_some_and(|&position| self.holds_retired(position, &scan.retired))
             }) {
                 attached_connectors.insert(connector);
+                edited.insert(position);
             }
         }
         let connected_ends = self.holders_of(&scan.retired);
@@ -172,10 +186,17 @@ impl RetirementIndex {
             ImpliedSources::Skip => BTreeSet::new(),
         };
         let mut edits = scan.edits;
-        edits.redacted_sources = target_sources.union(&implied_sources).copied().collect();
+        edits.removed_swatches = targeted_swatches(&self.swatches, targets);
         let mut retired = scan.retired;
+        retired.extend(edits.removed_swatches.iter().copied());
+        edits.redacted_sources = target_sources.union(&implied_sources).copied().collect();
         retired.extend(edits.redacted_sources.iter().copied());
+        edited.extend(
+            kept.into_iter()
+                .filter(|&position| self.nodes[position].cites_any(&edits.redacted_sources)),
+        );
         Ok(Analysis {
+            unnamed: self.unnamed(&edited, &detached),
             edits,
             contains_target: !targets.is_disjoint(&self.positional),
             retired,
@@ -203,6 +224,55 @@ impl RetirementIndex {
             .collect()
     }
 
+    pub fn unnamed_around(&self, removed: &BTreeSet<Id>) -> BTreeSet<Id> {
+        let positions: HashMap<Id, usize> = self
+            .nodes
+            .iter()
+            .enumerate()
+            .map(|(position, node)| (node.id, position))
+            .collect();
+        let holds_removed = |end: &Id| {
+            positions
+                .get(end)
+                .is_some_and(|&position| self.holds_retired(position, removed))
+        };
+        let edited = self
+            .nodes
+            .iter()
+            .enumerate()
+            .filter(|(_, node)| {
+                removed.contains(&node.id)
+                    || node.inner_ids.iter().any(|id| removed.contains(id))
+                    || node.cites_any(removed)
+                    || node
+                        .connected
+                        .is_some_and(|ends| ends.iter().any(holds_removed))
+            })
+            .map(|(position, _)| position)
+            .collect();
+        self.unnamed(&edited, &[])
+    }
+
+    fn unnamed(&self, edited: &BTreeSet<usize>, detached: &[usize]) -> BTreeSet<Id> {
+        let mut unnamed: BTreeSet<Id> = edited
+            .iter()
+            .map(|&position| self.nodes[position].id)
+            .collect();
+        let mut visited = BTreeSet::new();
+        for &position in edited.iter().chain(detached) {
+            let mut current = self.nodes[position].parent;
+            while let Some(ancestor) = current {
+                if !visited.insert(ancestor) {
+                    break;
+                }
+                unnamed.insert(self.nodes[ancestor].id);
+                current = self.nodes[ancestor].parent;
+            }
+        }
+        unnamed.remove(&self.root);
+        unnamed
+    }
+
     fn holds_retired(&self, root: usize, retired: &BTreeSet<Id>) -> bool {
         let mut pending = vec![root];
         while let Some(position) = pending.pop() {
@@ -218,9 +288,20 @@ impl RetirementIndex {
     }
 }
 
-fn index_node(id: Id, node: &Node) -> IndexedNode {
+impl IndexedNode {
+    fn cites_any(&self, sources: &BTreeSet<Id>) -> bool {
+        self.contents
+            .iter()
+            .flat_map(|content| &content.citations)
+            .flat_map(|(_, cited)| cited)
+            .any(|source| sources.contains(source))
+    }
+}
+
+fn index_node(id: Id, node: &Node, parent: Option<usize>) -> IndexedNode {
     IndexedNode {
         id,
+        parent,
         children: Vec::new(),
         protected: matches!(
             node.kind,
@@ -267,7 +348,8 @@ impl Retirement<'_> {
         );
     }
 
-    fn keep(&mut self, node: &IndexedNode) {
+    fn keep(&mut self, node: &IndexedNode) -> bool {
+        let mut edited = false;
         for content in &node.contents {
             let replaced_list = content.list.filter(|list| self.targets.contains(list));
             self.edits.replaced_lists.extend(replaced_list);
@@ -276,6 +358,7 @@ impl Retirement<'_> {
             if removed {
                 self.edits.redacted_contents.insert(content.owner);
                 self.retired.insert(content.owner);
+                edited = true;
             }
             if removed && content.owner == node.id {
                 self.media.extend(&node.media);
@@ -287,10 +370,12 @@ impl Retirement<'_> {
                 } else if self.targets.contains(citation) {
                     self.edits.replaced_citations.insert(*citation);
                     self.retired.insert(*citation);
+                    edited = true;
                 } else {
                     self.cited_after.extend(sources.iter().copied());
                 }
             }
         }
+        edited
     }
 }

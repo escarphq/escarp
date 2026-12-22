@@ -45,5 +45,11 @@ describe('document limits', () => {
 		expect(limits.MAX_SHADOWS).toBe(readCoreConstant('MAX_SHADOWS'));
 		expect(limits.MAX_CHART_VALUE).toBe(readCoreRange('CHART_VALUE_RANGE')[1]);
 		expect([limits.MIN_FRAME_Z, limits.MAX_FRAME_Z]).toEqual(readCoreRange('FRAME_Z_RANGE'));
+		expect(limits.MAX_NODE_NAME_LENGTH).toBe(readCoreConstant('MAX_NODE_NAME_LENGTH'));
+		expect(limits.MAX_PALETTE_SWATCHES).toBe(readCoreConstant('MAX_PALETTE_SWATCHES'));
+		expect(limits.MAX_SWATCH_NAME_LENGTH).toBe(readCoreConstant('MAX_SWATCH_NAME_LENGTH'));
+		expect([limits.MIN_COLUMN_GRID_COUNT, limits.MAX_COLUMN_GRID_COUNT]).toEqual(
+			readCoreRange('COLUMN_GRID_COUNT_RANGE')
+		);
 	});
 });

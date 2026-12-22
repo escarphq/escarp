@@ -103,6 +103,7 @@ struct Scope<'a> {
     root_style: RootStyleRemoval,
     attached_connectors: BTreeSet<Id>,
     connected_ends: BTreeSet<Id>,
+    unnamed: BTreeSet<Id>,
     cleared_summaries: BTreeSet<Uuid>,
     recorded: BTreeSet<Id>,
     family: BTreeSet<Id>,
@@ -225,15 +226,16 @@ async fn prepare_removal(
                 RedactionTargets::Elements(held) => held.clone(),
                 RedactionTargets::Everything => document.positional_ids(),
             };
-            scope
-                .connected_ends
-                .extend(RetirementIndex::new(&document).holders_of(&removed));
+            let index = RetirementIndex::new(&document);
+            scope.connected_ends.extend(index.holders_of(&removed));
+            scope.unnamed.extend(index.unnamed_around(&removed));
             return Ok(Prepared::Removal(Removal::MarkerDocument));
         }
     };
     scope.root_style.absorb(&plan);
     scope.attached_connectors.extend(plan.attached_connectors);
     scope.connected_ends.extend(plan.connected_ends);
+    scope.unnamed.extend(plan.unnamed);
     scope.retire(plan.retired);
     Ok(Prepared::Removal(Removal::Targets(targets)))
 }
@@ -445,8 +447,10 @@ async fn apply_removal(
         return marker_document();
     };
     let (document, _permit) = read_revision(connection, reads, info).await?;
-    redact(&document, targets, &scope.mapping)
-        .map_err(|error| ReplayError::Revision(map_redact_error(error)))
+    let mut redacted = redact(&document, targets, &scope.mapping)
+        .map_err(|error| ReplayError::Revision(map_redact_error(error)))?;
+    redacted.clear_names(&scope.unnamed);
+    Ok(redacted)
 }
 
 fn neutral_slug(digits: usize) -> Result<String, ReplayError> {
@@ -548,6 +552,7 @@ async fn scan_drafts_for(
         &scope.retired,
         &scope.attached_connectors,
         &scope.connected_ends,
+        &scope.unnamed,
         kept_root_style,
     ))
 }
@@ -575,6 +580,7 @@ async fn open_scope<'a>(
         root_style: RootStyleRemoval::recorded(entry.targets_everything(), &entry.affected),
         attached_connectors: BTreeSet::new(),
         connected_ends: BTreeSet::new(),
+        unnamed: BTreeSet::new(),
         cleared_summaries: entry.cleared_summaries(),
         family,
         removed_before: removed_before.into_iter().collect(),
@@ -786,6 +792,7 @@ pub(super) async fn replay_article(
                 retires_root_style: scope.root_style.is_removed,
                 attached_connectors: &scope.attached_connectors,
                 connected_ends: &scope.connected_ends,
+                unnamed: &scope.unnamed,
             },
         )
         .await?;

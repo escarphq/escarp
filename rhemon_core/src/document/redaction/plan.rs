@@ -21,6 +21,7 @@ pub struct RedactionPlan {
     pub removes_root_style: bool,
     pub attached_connectors: BTreeSet<Id>,
     pub connected_ends: BTreeSet<Id>,
+    pub unnamed: BTreeSet<Id>,
 }
 
 impl RedactionPlan {
@@ -37,6 +38,11 @@ impl RedactionPlan {
 
 impl From<Analysis> for RedactionPlan {
     fn from(analysis: Analysis) -> Self {
+        let unnamed = analysis
+            .unnamed
+            .difference(&analysis.retired)
+            .copied()
+            .collect();
         Self {
             contains_target: analysis.contains_target,
             retired: analysis.retired,
@@ -46,6 +52,7 @@ impl From<Analysis> for RedactionPlan {
             removes_root_style: analysis.edits.removes_root_style,
             attached_connectors: analysis.attached_connectors,
             connected_ends: analysis.connected_ends,
+            unnamed,
         }
     }
 }
@@ -90,6 +97,7 @@ pub(super) struct Edits {
     pub(super) replaced_citations: BTreeSet<Id>,
     pub(super) redacted_sources: BTreeSet<Id>,
     pub(super) removed_connectors: BTreeSet<Id>,
+    pub(super) removed_swatches: BTreeSet<Id>,
     pub(super) removes_root_style: bool,
 }
 
@@ -102,4 +110,5 @@ pub(super) struct Analysis {
     pub(super) root_media: BTreeSet<Id>,
     pub(super) attached_connectors: BTreeSet<Id>,
     pub(super) connected_ends: BTreeSet<Id>,
+    pub(super) unnamed: BTreeSet<Id>,
 }

@@ -33,7 +33,12 @@
 				"wide": {
 					"mode": "free",
 					"width": 1200,
-					"height": 1600
+					"height": 1600,
+					"columnGrid": {
+						"count": 12,
+						"gutter": 24,
+						"margin": 64
+					}
 				}
 			},
 			"style": {
@@ -54,7 +59,18 @@
 						]
 					}
 				}
-			}
+			},
+			"palette": [
+				{
+					"id": "01a2a000-0000-7000-8000-0000000000d1",
+					"color": "#f7f4ec",
+					"name": "Paper"
+				},
+				{
+					"id": "01a2a000-0000-7000-8000-0000000000d2",
+					"color": "#1f4fd8cc"
+				}
+			]
 		},
 		"01a2a000-0000-7000-8000-000000000002": {
 			"type": "heading",
@@ -128,7 +144,8 @@
 					"height": 160,
 					"z": 0
 				}
-			}
+			},
+			"name": "Introduction"
 		},
 		"01a2a000-0000-7000-8000-00000000000c": {
 			"type": "text",
@@ -606,7 +623,9 @@
 					"height": 140,
 					"z": 1
 				}
-			}
+			},
+			"name": "Backdrop",
+			"locked": true
 		},
 		"01a2a000-0000-7000-8000-000000000009": {
 			"type": "shape",
@@ -658,7 +677,8 @@
 				"line": "dashed"
 			},
 			"end": "arrow",
-			"alt": "A section through a cube can be a triangle or a hexagon"
+			"alt": "A section through a cube can be a triangle or a hexagon",
+			"name": "Edge link"
 		}
 	}
 }

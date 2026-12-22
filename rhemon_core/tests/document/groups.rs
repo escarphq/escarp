@@ -106,7 +106,8 @@ fn reads_group_layouts() {
         LayoutKind::Free {
             width: 1,
             height: 1,
-            padding_bottom: 0
+            padding_bottom: 0,
+            column_grid: None
         }
     );
 }
