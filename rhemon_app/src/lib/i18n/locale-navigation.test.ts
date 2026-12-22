@@ -101,7 +101,9 @@ describe('loadPageInOtherLocale', () => {
 		page.cookie = 'rhemon-locale=de';
 		openDocument('en', '/help/article/create-an-account');
 
-		expect(navigate('/help/article/create-an-account', '/articles/granite')).toBeInstanceOf(Promise);
+		expect(navigate('/help/article/create-an-account', '/articles/granite')).toBeInstanceOf(
+			Promise
+		);
 	});
 
 	it('uses the browser language when nothing was chosen', () => {
