@@ -1092,6 +1092,7 @@ until the command runs again. Upgrades have added these permissions:
 | `accounts.admit`          | admitting accounts to a private installation                  |
 | `invitations.manage`      | creating and revoking invitations                             |
 | `bots.manage`             | reviewing bots, granting write access and disabling bots      |
+| `system.view`             | viewing the status of the database, search and queues         |
 
 Installations set up before one of them need to run the command once more for
 an existing administrator:
@@ -1509,6 +1510,24 @@ ends in `bot`; existing accounts keep their names.
 After step 4, run `grant-administrator` once more so that the administrator
 receives `bots.manage`, see
 [New permissions after an upgrade](#new-permissions-after-an-upgrade).
+
+### System status upgrade
+
+From this version on, `GET /api/v1/instance/status` reports the state of the
+database, search, the takedown register and the background queues, as seen by
+the API instance that answers. Without email delivery, the email queues show as
+`disabled`.
+
+After step 4, run `grant-administrator` once more so that the administrator
+receives `system.view`, see
+[New permissions after an upgrade](#new-permissions-after-an-upgrade). Until
+then, nobody holds every permission, so the installation cannot be made private
+(`last_administrator`) and the protection of the last administrator does
+not apply.
+
+The migrations of this version add indexes to comments, users, media and
+identities. While they are created, writes to these tables wait; on a small
+installation this is brief.
 
 ### Runtime role upgrade
 
