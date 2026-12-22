@@ -1,7 +1,7 @@
 <!-- SPDX-License-Identifier: AGPL-3.0-only -->
 <script lang="ts">
 	import { listKnownInlines } from '#lib/features/documents/content.ts';
-	import FormulaMath from '#lib/features/formulas/FormulaMath.svelte';
+	import InlineFormulaMath from '#lib/features/formulas/InlineFormulaMath.svelte';
 	import { m } from '#lib/paraglide/messages.js';
 	import { getLocale, getTextDirection } from '#lib/paraglide/runtime.js';
 	import type { KnownMark, SimpleMarkType } from '#lib/features/documents/types.ts';
@@ -47,7 +47,7 @@
 		/>{:else if inline.type === 'math'}{@const formula = context.resolveFormula(
 			inline.tex,
 			'inline'
-		)}{#if formula}<FormulaMath {formula} alt={inline.alt} />{:else}<code
+		)}{#if formula}<InlineFormulaMath {formula} alt={inline.alt} />{:else}<code
 				dir="ltr"
 				title={m.reader_formula_unrendered()}
 			>

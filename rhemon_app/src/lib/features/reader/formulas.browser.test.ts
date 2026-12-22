@@ -150,7 +150,7 @@ describe('formulas in an article', () => {
 		expect(findNode('list').querySelectorAll('math')).toHaveLength(2);
 		expect(globalThis.document.documentElement.scrollWidth).toBeLessThanOrEqual(width);
 		for (const math of findNode('list').querySelectorAll('math')) {
-			expect(math.getBoundingClientRect().right).toBeLessThanOrEqual(width);
+			expect(math.parentElement?.getBoundingClientRect().right).toBeLessThanOrEqual(width);
 		}
 	});
 });
