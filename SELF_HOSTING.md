@@ -1512,8 +1512,9 @@ and it is safe to run again at any time. It ends with
 From this version on, accounts can create bots in the Developer section of
 their settings or through the API, see
 [Bots](#bots) for their limits. A bot can only read until the moderation team
-grants it write access. New accounts can no longer register a username that
-ends in `bot`; existing accounts keep their names.
+grants it write access. Accounts with `bots.manage` review bots in Console at
+`/console/bots` or through the API. New accounts can no longer register a
+username that ends in `bot`; existing accounts keep their names.
 
 After step 4, run `grant-administrator` once more so that the administrator
 receives `bots.manage`, see
@@ -1523,8 +1524,8 @@ receives `bots.manage`, see
 
 From this version on, `GET /api/v1/instance/status` reports the state of the
 database, search, the takedown register and the background queues, as seen by
-the API instance that answers. Without email delivery, the email queues show as
-`disabled`.
+the API instance that answers. Accounts with `system.view` see it in Console at
+`/console/system`. Without email delivery, the email queues show as `disabled`.
 
 After step 4, run `grant-administrator` once more so that the administrator
 receives `system.view`, see
