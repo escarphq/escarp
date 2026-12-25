@@ -99,6 +99,22 @@ fn reports_exactly_the_names_and_descriptions_the_rewrite_clears() {
     assert!(!expected.iter().any(|(id, _)| *id == id_of(UNRELATED)));
 }
 
+#[test]
+fn records_the_names_of_unnamed_ancestors() {
+    let document = parse(presented_article());
+    let targets = RedactionTargets::Elements(ids(&[HISTORY_PARAGRAPH]));
+    let plan = RedactionPlan::new(&document, &targets).unwrap();
+    let mapping = IdMapping::fresh_for(plan.retired.iter().copied());
+
+    let (_, cleared) = redact_with_cleared(&document, &targets, &mapping).unwrap();
+
+    let cleared = cleared.outside(&plan.retired);
+    assert!(cleared.contains(&(id_of(HISTORY_TEXT), ClearedField::Name)));
+    assert!(cleared.contains(&(id_of(HISTORY), ClearedField::Name)));
+    assert!(!cleared.contains(&(id_of(INTRO), ClearedField::Name)));
+    assert!(!cleared.contains(&(id_of(TITLE), ClearedField::Name)));
+}
+
 fn head_and_variant(change: impl FnOnce(&mut Value)) -> (Value, Value) {
     let head = presented_article();
     let mut variant = head.clone();
