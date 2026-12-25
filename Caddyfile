@@ -1,10 +1,18 @@
 {
 	servers {
+		trusted_proxies static {$RHEMON_PROXY_TRUSTED_PROXIES}
 		timeouts {
 			read_header 10s
 			write 360s
 		}
 	}
+}
+
+(tls-automatic) {
+}
+
+(tls-internal) {
+	tls internal
 }
 
 (security_headers) {
@@ -20,6 +28,7 @@
 }
 
 {$RHEMON_SITE_ADDRESS::80} {
+	import tls-{$RHEMON_PROXY_TLS:automatic}
 	import security_headers
 
 	handle /api/* {

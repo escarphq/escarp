@@ -268,8 +268,19 @@ The web application takes the client address from the last entry of
 `X-Forwarded-For` (`ADDRESS_HEADER` and `XFF_DEPTH` in `compose.yaml`). Caddy
 sets that header itself and discards one sent by the client, so the web
 application must only be reachable through Caddy. If another proxy sits in
-front of Caddy, every request appears to come from that proxy unless you add it
-to Caddy's `trusted_proxies` and raise `XFF_DEPTH` by one.
+front of Caddy, every request appears to come from that proxy unless you list
+the address its connections arrive from in `RHEMON_PROXY_TRUSTED_PROXIES` and
+raise `XFF_DEPTH` by one. List only that exact address, such as
+`10.89.0.1/32`, never whole private ranges: every address listed there can set
+the client address Rhemon sees. That proxy must replace `X-Forwarded-For` with
+the client address instead of appending to it.
+
+A proxy in front of Caddy that terminates HTTPS itself can reach Caddy over
+HTTPS with `RHEMON_PROXY_TLS=internal`: Caddy then takes the certificate for
+the site address from its own authority instead of requesting one. The front
+proxy must send the site address as server name and trust the root certificate
+`/data/caddy/pki/authorities/local/root.crt` in the `caddy-data` volume, not the
+certificate Caddy presents, because Caddy renews that one every few hours.
 
 ### HTTPS
 
@@ -405,6 +416,8 @@ runtime role's password, proceed as above with a new
 | `RHEMON_APP_PORT`                      | `3000`                  | the port is taken; Compose only            |
 | `RHEMON_API_BIND_ADDRESS`              | `127.0.0.1:8080`        | the API runs without a container           |
 | `RHEMON_TRUSTED_PROXIES`               | none                    | behind a reverse proxy; set by Compose     |
+| `RHEMON_PROXY_TRUSTED_PROXIES`         | none                    | a proxy sits in front of Caddy             |
+| `RHEMON_PROXY_TLS` (`internal`)        | `automatic`             | a proxy in front of Caddy terminates HTTPS |
 | `RHEMON_LOG_FORMAT` (`text` or `json`) | `text`                  | you want another format than Compose sets  |
 | `RUST_LOG`                             | `info`                  | you need more or fewer log messages        |
 

@@ -86,6 +86,8 @@ services:
     image: caddy:2-alpine
     environment:
       RHEMON_SITE_ADDRESS: ${RHEMON_SITE_ADDRESS:-:80}
+      RHEMON_PROXY_TLS: ${RHEMON_PROXY_TLS:-automatic}
+      RHEMON_PROXY_TRUSTED_PROXIES: ${RHEMON_PROXY_TRUSTED_PROXIES:-}
     volumes:
       - ./Caddyfile:/etc/caddy/Caddyfile:ro
     ports:
