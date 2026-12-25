@@ -600,12 +600,16 @@ async fn publishes_a_private_draft_as_the_public_profile_document(pool: PgPool) 
         .expect(StatusCode::OK);
     assert_eq!(own.body, published.body);
 
+    assert_eq!(
+        published.body["profile_document"]["redaction_generation"],
+        0
+    );
+
     let public = app.read(JANE_DOCUMENT, None).await.expect(StatusCode::OK);
     let mut expected = published.body.clone();
-    expected["profile_document"]
-        .as_object_mut()
-        .unwrap()
-        .remove("visibility");
+    let expected_document = expected["profile_document"].as_object_mut().unwrap();
+    expected_document.remove("visibility");
+    expected_document.remove("redaction_generation");
     expected.as_object_mut().unwrap().remove("licence_consent");
     assert_eq!(public.body, expected);
     assert_eq!(public.headers[CACHE_CONTROL], "public, max-age=60");

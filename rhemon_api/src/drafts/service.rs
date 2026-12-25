@@ -20,9 +20,11 @@ use crate::{
     },
     articles::{
         ArticleId, ArticleLookup, ArticleSlug, ArticleSlugError, CreateArticleError, NewArticle,
-        PublishRevisionError, Publisher, PublishingLimits, RedactionGuardError, RevisionId,
-        RevisionSummary, TextKind, check_redactions, create_article_in_transaction,
-        find_subject_of_revision, lock_subject_for_creation, publish_revision_in_transaction,
+        PublishRevisionError, Publisher, PublishingLimits, RedactionGeneration,
+        RedactionGuardError, RedactionSubject, RevisionId, RevisionSummary, TextKind,
+        check_cleared_presentation, check_redactions, create_article_in_transaction,
+        find_redaction_generation, find_subject_of_revision, lock_subject_for_creation,
+        publish_revision_in_transaction,
     },
     content_language::ContentLanguage,
     document_reads::{DocumentReadPermit, DocumentReads, DocumentReadsBusy},
@@ -31,6 +33,7 @@ use crate::{
 };
 
 const MAX_TITLE_CHARACTERS: usize = 300;
+const BEGIN_READ_SNAPSHOT: &str = "BEGIN ISOLATION LEVEL REPEATABLE READ, READ ONLY";
 
 #[derive(Debug, thiserror::Error)]
 pub enum CreateDraftError {
@@ -239,6 +242,7 @@ pub async fn create_draft(
     owner: IdentityId,
     mut target: DraftTarget,
     document: Value,
+    redaction_generation: RedactionGeneration,
     limits: &DraftLimits,
 ) -> Result<SavedDraft, CreateDraftError> {
     let validated = Document::from_value_with(
@@ -271,6 +275,15 @@ pub async fn create_draft(
         &validated.document,
     )
     .await?;
+    if let Some(subject) = redaction_subject(target.kind(), subject) {
+        check_cleared_presentation(
+            &mut transaction,
+            subject,
+            &validated.document,
+            redaction_generation,
+        )
+        .await?;
+    }
     repository::insert_draft(
         &mut transaction,
         &NewDraft {
@@ -278,6 +291,7 @@ pub async fn create_draft(
             owner,
             kind: target.kind(),
             stored: &stored,
+            redaction_generation,
         },
     )
     .await?;
@@ -327,6 +341,14 @@ async fn find_creation_subject(
         } => find_subject_of_revision(connection, source_revision_id.as_uuid()).await,
         DraftTarget::Profile { .. } => Ok(Some(owner.as_uuid())),
     }
+}
+
+fn redaction_subject(kind: DraftKind, subject: Option<uuid::Uuid>) -> Option<RedactionSubject> {
+    let subject = subject?;
+    Some(match kind {
+        DraftKind::Article => RedactionSubject::Article(subject),
+        DraftKind::Profile => RedactionSubject::Profile(subject),
+    })
 }
 
 async fn find_saving_subject(
@@ -403,6 +425,7 @@ pub async fn save_draft(
     expected: DraftVersion,
     document: Value,
     changes: DraftChanges,
+    redaction_generation: RedactionGeneration,
     limits: &DraftLimits,
 ) -> Result<SavedDraft, SaveDraftError> {
     let Some(kind) = repository::find_kind(db, owner, draft).await? else {
@@ -448,6 +471,15 @@ pub async fn save_draft(
         &validated.document,
     )
     .await?;
+    if let Some(subject) = redaction_subject(locked.kind, subject) {
+        check_cleared_presentation(
+            &mut transaction,
+            subject,
+            &validated.document,
+            redaction_generation,
+        )
+        .await?;
+    }
     if stored.bytes > locked.document_bytes {
         let usage = repository::find_usage(&mut transaction, owner, Some(draft)).await?;
         if let Some(exceeded) = exceeded_usage(&usage, 0, stored.bytes, limits) {
@@ -462,7 +494,7 @@ pub async fn save_draft(
             change_profile_binding(&mut transaction, draft, &changes).await?;
         }
     }
-    repository::update_document(&mut transaction, draft, &stored).await?;
+    repository::update_document(&mut transaction, draft, &stored, redaction_generation).await?;
     let retained_media = match (locked.kind, locked.translation_source_revision_id) {
         (DraftKind::Profile, _) => RetainedMedia::OwnProfileDocument,
         (DraftKind::Article, Some(source)) => RetainedMedia::ArticleRevision(source.as_uuid()),
@@ -510,13 +542,19 @@ pub async fn find_draft(
     owner: IdentityId,
     draft: DraftId,
 ) -> Result<Draft, FindDraftError> {
-    let Some(row) = repository::find_draft(db, owner, draft).await? else {
-        let mut connection = db.acquire().await?;
-        return Err(find_missing_draft(&mut connection, owner, draft)
+    let mut snapshot = db.begin_with(BEGIN_READ_SNAPSHOT).await?;
+    let Some(row) = repository::find_draft(&mut *snapshot, owner, draft).await? else {
+        return Err(find_missing_draft(&mut snapshot, owner, draft)
             .await?
             .into());
     };
     let (metadata, document) = row.into_parts();
+    let redaction_generation =
+        match redaction_subject(metadata.kind, draft_subject(owner, &metadata)) {
+            Some(subject) => find_redaction_generation(&mut *snapshot, subject).await?,
+            None => RedactionGeneration::default(),
+        };
+    snapshot.commit().await?;
     let validated = Document::from_value_with(
         document,
         metadata.kind.document_kind(),
@@ -531,10 +569,21 @@ pub async fn find_draft(
     Ok(Draft {
         metadata,
         licence_consent,
+        redaction_generation,
         document: validated.document,
         diagnostics: validated.diagnostics,
         diagnostics_truncated: validated.diagnostics_truncated,
     })
+}
+
+fn draft_subject(owner: IdentityId, metadata: &DraftMetadata) -> Option<uuid::Uuid> {
+    match metadata.kind {
+        DraftKind::Profile => Some(owner.as_uuid()),
+        DraftKind::Article => metadata
+            .article_id
+            .or(metadata.translation_source.map(|source| source.article_id))
+            .map(|article| article.as_uuid()),
+    }
 }
 
 pub async fn list_drafts(
@@ -607,6 +656,7 @@ pub async fn publish_draft(
             &document,
             summary,
             licence,
+            locked.redaction_generation,
         )
         .await
         .map_err(PublishDraftError::Publish)?,
@@ -631,6 +681,7 @@ pub async fn publish_draft(
                     summary,
                     translation_source: locked.translation_source_revision_id,
                     licence,
+                    redaction_generation: locked.redaction_generation,
                 },
             )
             .await
@@ -717,13 +768,14 @@ pub async fn publish_profile_draft(
         draft_language(&locked),
         &document,
         licence,
+        locked.redaction_generation,
     )
     .await
     .map_err(PublishDraftError::PublishProfile)?;
     repository::insert_profile_publication(&mut transaction, draft, owner, expected, revision)
         .await?;
     repository::delete_draft(&mut transaction, draft).await?;
-    let published = find_own_profile_document(&mut *transaction, owner)
+    let published = find_own_profile_document(&mut transaction, owner)
         .await
         .map_err(PublishDraftError::FindProfile)?
         .ok_or(sqlx::Error::RowNotFound)?;

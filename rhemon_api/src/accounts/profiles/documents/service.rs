@@ -2,7 +2,7 @@
 
 use rhemon_core::document::{Document, DocumentError, DocumentKind, ErrorCode, ValidationLevel};
 use serde_json::Value;
-use sqlx::{PgConnection, PgExecutor, PgPool};
+use sqlx::{PgConnection, PgPool};
 use uuid::Uuid;
 
 use super::{
@@ -14,7 +14,10 @@ use crate::{
         AccountRestricted, ContributionError, IdentityId, Username,
         profiles::repository::lock_profile, require_unrestricted,
     },
-    articles::{RedactionGuardError, check_profile_document_resolved, check_redactions},
+    articles::{
+        RedactionGeneration, RedactionGuardError, RedactionSubject, check_cleared_presentation,
+        check_profile_document_resolved, check_redactions, find_redaction_generation,
+    },
     content_language::ContentLanguage,
     document_reads::{DocumentReadPermit, DocumentReads, DocumentReadsBusy},
     licences::{LicenceConsentError, LicenceReference, require_profile_consent},
@@ -140,11 +143,19 @@ impl From<MediaReferenceError> for ChangeProfileDocumentError {
 }
 
 pub(crate) async fn find_own_profile_document(
-    executor: impl PgExecutor<'_>,
+    connection: &mut PgConnection,
     identity: IdentityId,
 ) -> Result<Option<ProfileDocument>, FindProfileDocumentError> {
-    let row = repository::find_document(executor, identity).await?;
-    Ok(row.map(parse_document).transpose()?)
+    let generation = find_redaction_generation(&mut *connection, own_subject(identity)).await?;
+    let row = repository::find_document(connection, identity).await?;
+    Ok(row
+        .map(parse_document)
+        .transpose()?
+        .map(|document| document.with_redaction_generation(generation)))
+}
+
+fn own_subject(identity: IdentityId) -> RedactionSubject {
+    RedactionSubject::Profile(identity.as_uuid())
 }
 
 pub(crate) async fn find_current_profile_document_bytes(
@@ -174,7 +185,9 @@ pub async fn read_own_profile_document<'a>(
     reads: &'a DocumentReads,
     identity: IdentityId,
 ) -> Result<Option<(ProfileDocument, DocumentReadPermit<'a>)>, FindProfileDocumentError> {
-    read_profile_document(db, reads, ProfileDocumentLookup::Own(identity)).await
+    let generation = find_redaction_generation(db, own_subject(identity)).await?;
+    let read = read_profile_document(db, reads, ProfileDocumentLookup::Own(identity)).await?;
+    Ok(read.map(|(document, permit)| (document.with_redaction_generation(generation), permit)))
 }
 
 #[derive(Clone, Copy)]
@@ -230,6 +243,7 @@ pub(crate) async fn publish_profile_document_in_transaction(
     language: ContentLanguage,
     document: &Document,
     licence: Option<&LicenceReference>,
+    redaction_generation: RedactionGeneration,
 ) -> Result<ProfileRevisionId, PublishProfileDocumentError> {
     require_unrestricted(&mut *transaction, identity).await?;
     lock_profile(&mut *transaction, identity)
@@ -244,6 +258,13 @@ pub(crate) async fn publish_profile_document_in_transaction(
         });
     }
     check_redactions(&mut *transaction, identity.as_uuid(), document).await?;
+    check_cleared_presentation(
+        &mut *transaction,
+        own_subject(identity),
+        document,
+        redaction_generation,
+    )
+    .await?;
     check_document_against_current(&mut *transaction, identity, document).await?;
     require_profile_consent(&mut *transaction, identity.as_uuid(), licence).await?;
 
@@ -354,6 +375,7 @@ fn parse_document(row: ProfileDocumentRow) -> Result<ProfileDocument, StoredProf
         language: ContentLanguage::from_stored(&row.language),
         visibility: row.visibility,
         licence: LicenceReference::from_stored(row.licence_key, row.licence_terms_version),
+        redaction_generation: None,
         document: parse_stored_document(row.revision_id, row.document)?,
     })
 }

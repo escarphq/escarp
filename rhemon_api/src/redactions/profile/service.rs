@@ -3,8 +3,8 @@
 use std::collections::BTreeSet;
 
 use rhemon_core::document::{
-    Document, DocumentKind, DraftRewriteContext, Id, IdMapping, RedactionPlan, RedactionTargets,
-    ValidationLevel, redact, redaction_fallback_document,
+    ClearedPresentation, Document, DocumentKind, DraftRewriteContext, Id, IdMapping, RedactionPlan,
+    RedactionTargets, ValidationLevel, redact_with_cleared, redaction_fallback_document,
 };
 use serde_json::{Value, json};
 use sha2::{Digest, Sha256};
@@ -455,8 +455,17 @@ async fn execute(
         &retired_uuids,
     )
     .await?;
-    let redacted = redact_loaded_document(&plan)?;
+    let (redacted, cleared) = redact_loaded_document(&plan)?.unzip();
     plan.loaded = None;
+    if let Some(cleared) = cleared {
+        redaction_repository::insert_cleared_fields(
+            &mut transaction,
+            request.id,
+            identity.as_uuid(),
+            &cleared.outside(&plan.retired),
+        )
+        .await?;
+    }
     let application = Application {
         identity,
         stored_revision: plan.stored.as_ref().map(|stored| stored.revision_id),
@@ -542,7 +551,9 @@ async fn execute(
     )))
 }
 
-fn redact_loaded_document(plan: &ProfilePlan<'_>) -> Result<Option<Document>, RedactionError> {
+fn redact_loaded_document(
+    plan: &ProfilePlan<'_>,
+) -> Result<Option<(Document, ClearedPresentation)>, RedactionError> {
     let Some(loaded) = &plan.loaded else {
         return Ok(None);
     };
@@ -558,7 +569,7 @@ fn redact_loaded_document(plan: &ProfilePlan<'_>) -> Result<Option<Document>, Re
                 .collect(),
         )
     };
-    redact(&loaded.document, &targets, &plan.mapping)
+    redact_with_cleared(&loaded.document, &targets, &plan.mapping)
         .map(Some)
         .map_err(map_redact_error)
 }

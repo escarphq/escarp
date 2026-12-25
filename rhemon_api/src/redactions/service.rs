@@ -3,7 +3,8 @@
 use std::collections::BTreeSet;
 
 use rhemon_core::document::{
-    Document, DraftRewriteContext, Id, IdMapping, RedactionTargets, redact, remap_ids,
+    ClearedPresentation, Document, DraftRewriteContext, Id, IdMapping, RedactionTargets,
+    redact_with_cleared, remap_ids,
 };
 use serde_json::{Map, Value, json};
 use sqlx::{PgConnection, PgPool};
@@ -424,6 +425,7 @@ async fn execute(
     .await?;
 
     let mut marker_owners: BTreeSet<Id> = plan.mapping.pairs().map(|(_, fresh)| fresh).collect();
+    let mut cleared = ClearedPresentation::default();
     let head_after = rewrite_revisions(
         &mut transaction,
         reads,
@@ -431,6 +433,14 @@ async fn execute(
         request,
         &infos,
         &mut marker_owners,
+        &mut cleared,
+    )
+    .await?;
+    repository::insert_cleared_fields(
+        &mut transaction,
+        request.id,
+        request.article,
+        &cleared.outside(&plan.retired),
     )
     .await?;
 
@@ -580,6 +590,7 @@ async fn rewrite_revisions(
     request: &RedactionRequest,
     infos: &[repository::RevisionInfo],
     marker_owners: &mut BTreeSet<Id>,
+    cleared: &mut ClearedPresentation,
 ) -> Result<Option<Document>, RedactionError> {
     let mut head_after = None;
     for revision in &plan.revisions {
@@ -608,9 +619,12 @@ async fn rewrite_revisions(
                             .collect(),
                     )
                 };
-                let mut redacted =
-                    redact(&document, &targets, &plan.mapping).map_err(map_redact_error)?;
+                let (mut redacted, cleared_here) =
+                    redact_with_cleared(&document, &targets, &plan.mapping)
+                        .map_err(map_redact_error)?;
                 redacted.clear_names(&plan.unnamed);
+                cleared.extend(cleared_here);
+                cleared.add_names(&plan.unnamed);
                 marker_owners.extend(redacted.marker_owners());
                 let encoded = encode(&redacted)?;
                 Some((encoded, redacted))

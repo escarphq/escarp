@@ -20,9 +20,9 @@ use uuid::Uuid;
 
 use super::{
     ArticleCursor, ArticleId, ArticleLookup, ArticleRevision, ArticleSlug, NewArticle, PageSize,
-    Publication, Publisher, RandomArticle, RevisionId, RevisionSummary, addresses, changes,
-    check_bot_publishing_allowance, check_publishing_allowance, check_restore_allowance,
-    check_restore_preconditions, comparisons, discussions,
+    Publication, Publisher, RandomArticle, RedactionGeneration, RevisionId, RevisionSummary,
+    addresses, changes, check_bot_publishing_allowance, check_publishing_allowance,
+    check_restore_allowance, check_restore_preconditions, comparisons, discussions,
     errors::{reject_document, reject_request_body},
     find_article, find_random_article, find_revision, language_address_history, languages,
     licence_consents, list_articles, list_revisions, notifications,
@@ -127,6 +127,7 @@ struct PublishRevisionRequest {
     summary: String,
     document: Value,
     licence: Option<LicenceReference>,
+    redaction_generation: Option<u64>,
 }
 
 #[derive(Deserialize)]
@@ -367,6 +368,7 @@ async fn create_article_from_request(
             summary: &summary,
             translation_source: None,
             licence: request.licence.as_ref(),
+            redaction_generation: RedactionGeneration::default(),
         },
     )
     .await?;
@@ -414,6 +416,7 @@ async fn publish_article_revision(
         &document,
         &summary,
         request.licence.as_ref(),
+        RedactionGeneration::from_request(request.redaction_generation),
     )
     .await?;
     drop(document);

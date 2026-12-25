@@ -6,7 +6,7 @@ use uuid::Uuid;
 
 use crate::{
     accounts::ProfileRevisionId,
-    articles::{ArticleId, ArticleSlug, RevisionId, TextKind},
+    articles::{ArticleId, ArticleSlug, RedactionGeneration, RevisionId, TextKind},
     content_language::ContentLanguage,
     licences::ConsentStatus,
 };
@@ -161,6 +161,7 @@ pub struct DraftMetadata {
 pub struct Draft {
     pub metadata: DraftMetadata,
     pub licence_consent: ConsentStatus,
+    pub redaction_generation: RedactionGeneration,
     pub document: Document,
     pub diagnostics: Vec<Diagnostic>,
     pub diagnostics_truncated: bool,

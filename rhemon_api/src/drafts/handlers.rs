@@ -28,8 +28,8 @@ use crate::{
         ProfileRevisionId, respond_with_own_document,
     },
     articles::{
-        ArticleId, ArticleSlug, Publication, RevisionId, RevisionSummary, TextKind,
-        check_publishing_allowance, parse_requested_text_kind, receive_write_body,
+        ArticleId, ArticleSlug, Publication, RedactionGeneration, RevisionId, RevisionSummary,
+        TextKind, check_publishing_allowance, parse_requested_text_kind, receive_write_body,
         reject_request_body, respond_published, respond_replayed_publication,
     },
     content_language::{ContentLanguage, parse_requested_language},
@@ -85,6 +85,7 @@ struct CreateDraftRequest {
     text_kind: Option<String>,
     translation_source_revision_id: Option<Uuid>,
     document: Value,
+    redaction_generation: Option<u64>,
 }
 
 #[derive(Deserialize)]
@@ -95,6 +96,7 @@ struct SaveDraftRequest {
     slug: Option<String>,
     language: Option<String>,
     text_kind: Option<String>,
+    redaction_generation: Option<u64>,
 }
 
 #[derive(Deserialize)]
@@ -278,6 +280,7 @@ async fn create_draft_from_request(
         session.user_id,
         target,
         request.document,
+        RedactionGeneration::from_request(request.redaction_generation),
         &state.drafts.limits,
     )
     .await?;
@@ -321,6 +324,7 @@ async fn save_draft_from_request(
         version,
         request.document,
         changes,
+        RedactionGeneration::from_request(request.redaction_generation),
         &state.drafts.limits,
     )
     .await?;

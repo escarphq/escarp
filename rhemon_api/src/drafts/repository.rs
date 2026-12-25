@@ -12,7 +12,7 @@ use super::{
 };
 use crate::{
     accounts::{IdentityId, ProfileRevisionId},
-    articles::{ArticleId, ArticleSlug, RevisionId, TextKind},
+    articles::{ArticleId, ArticleSlug, RedactionGeneration, RevisionId, TextKind},
     content_language::ContentLanguage,
 };
 
@@ -23,6 +23,7 @@ pub(super) struct NewDraft<'a> {
     pub(super) owner: IdentityId,
     pub(super) kind: DraftKind,
     pub(super) stored: &'a StoredDraftDocument,
+    pub(super) redaction_generation: RedactionGeneration,
 }
 
 pub(super) struct StoredDraftDocument {
@@ -51,6 +52,7 @@ pub(super) struct LockedDraft {
     pub(super) language: Option<String>,
     pub(super) text_kind: Option<String>,
     pub(super) translation_source_revision_id: Option<RevisionId>,
+    pub(super) redaction_generation: RedactionGeneration,
 }
 
 impl LockedDraft {
@@ -246,8 +248,9 @@ pub(super) async fn insert_draft(
 ) -> Result<(), sqlx::Error> {
     sqlx::query(
         "INSERT INTO document_drafts
-             (id, owner_id, kind, schema_version, document, document_bytes, title)
-         VALUES ($1, $2, $3, $4, $5::jsonb, $6, $7)",
+             (id, owner_id, kind, schema_version, document, document_bytes, title,
+              redaction_generation)
+         VALUES ($1, $2, $3, $4, $5::jsonb, $6, $7, $8)",
     )
     .bind(draft.id)
     .bind(draft.owner)
@@ -256,6 +259,7 @@ pub(super) async fn insert_draft(
     .bind(&draft.stored.encoded)
     .bind(draft.stored.bytes)
     .bind(&draft.stored.title)
+    .bind(draft.redaction_generation)
     .execute(connection)
     .await?;
     Ok(())
@@ -417,7 +421,8 @@ pub(super) async fn lock_draft(
                 article_drafts.proposed_slug,
                 COALESCE(article_drafts.language, profile_drafts.language) AS language,
                 article_drafts.text_kind,
-                article_drafts.translation_source_revision_id
+                article_drafts.translation_source_revision_id,
+                document_drafts.redaction_generation
          FROM document_drafts
          LEFT JOIN article_drafts ON article_drafts.draft_id = document_drafts.id
          LEFT JOIN profile_drafts ON profile_drafts.draft_id = document_drafts.id
@@ -442,6 +447,7 @@ pub(super) async fn update_document(
     connection: &mut PgConnection,
     draft: DraftId,
     stored: &StoredDraftDocument,
+    redaction_generation: RedactionGeneration,
 ) -> Result<(), sqlx::Error> {
     sqlx::query(
         "UPDATE document_drafts
@@ -450,6 +456,7 @@ pub(super) async fn update_document(
              document = $3::jsonb,
              document_bytes = $4,
              title = $5,
+             redaction_generation = $6,
              updated_at = now()
          WHERE id = $1",
     )
@@ -458,6 +465,7 @@ pub(super) async fn update_document(
     .bind(&stored.encoded)
     .bind(stored.bytes)
     .bind(&stored.title)
+    .bind(redaction_generation)
     .execute(connection)
     .await?;
     Ok(())
@@ -591,7 +599,7 @@ pub(super) async fn find_metadata(
 }
 
 pub(super) async fn find_draft(
-    pool: &PgPool,
+    executor: impl PgExecutor<'_>,
     owner: IdentityId,
     draft: DraftId,
 ) -> Result<Option<DraftDocumentRow>, sqlx::Error> {
@@ -630,7 +638,7 @@ pub(super) async fn find_draft(
     )
     .bind(draft)
     .bind(owner)
-    .fetch_optional(pool)
+    .fetch_optional(executor)
     .await
 }
 

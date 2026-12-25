@@ -12,6 +12,8 @@ mod comments;
 mod connectors;
 #[path = "redaction_register/names.rs"]
 mod names;
+#[path = "redaction_register/presentation.rs"]
+mod presentation;
 #[path = "redaction_register/replay.rs"]
 mod replay;
 #[path = "redaction_register/support.rs"]
@@ -455,7 +457,8 @@ fn fresh_intro(document: &Value) -> &Value {
 
 const CASE: &str = "T-2027-004";
 const DEFAULT_SNAPSHOT: &str = "bak";
-const REPLACED_TABLES: [&str; 9] = [
+const REPLACED_TABLES: [&str; 10] = [
+    "redaction_cleared_fields",
     "redaction_markers",
     "redacted_elements",
     "redaction_revisions",
@@ -534,7 +537,8 @@ impl TestApp {
                      head_revision_id = b.head_revision_id, language = b.language, slug = b.slug
                  FROM bak_articles AS b WHERE b.id = a.id",
                 "UPDATE document_drafts AS d SET document = b.document, title = b.title,
-                     document_bytes = b.document_bytes, version = b.version
+                     document_bytes = b.document_bytes, version = b.version,
+                     redaction_generation = b.redaction_generation
                  FROM bak_document_drafts AS b WHERE b.id = d.id",
                 "UPDATE media AS m SET status = b.status, removal_reason = b.removal_reason,
                      removed_at = b.removed_at, byte_size = b.byte_size

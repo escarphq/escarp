@@ -186,6 +186,7 @@ async fn runtime_role_cannot_rewrite_redaction_records(owner: PgPool) {
             "redaction_revisions",
             "redacted_elements",
             "redaction_markers",
+            "redaction_cleared_fields",
             "redaction_register_identity",
             "comment_removal_events",
         ];

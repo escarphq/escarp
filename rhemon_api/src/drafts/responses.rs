@@ -8,7 +8,7 @@ use super::{
     Draft, DraftId, DraftKind, DraftMetadata, DraftTranslationSource, DraftVersion, SavedDraft,
 };
 use crate::{
-    articles::{ArticleId, RevisionId, TextKind},
+    articles::{ArticleId, RedactionGeneration, RevisionId, TextKind},
     content_language::ContentLanguage,
     licences::ConsentStatus,
 };
@@ -99,6 +99,7 @@ impl<'a> From<&'a [DraftMetadata]> for DraftListResponse<'a> {
 pub(super) struct DraftResponse<'a> {
     draft: DraftMetadataResponse<'a>,
     licence_consent: &'a ConsentStatus,
+    redaction_generation: RedactionGeneration,
     document: &'a Document,
     diagnostics: Vec<DiagnosticResponse>,
     diagnostics_truncated: bool,
@@ -109,6 +110,7 @@ impl<'a> From<&'a Draft> for DraftResponse<'a> {
         Self {
             draft: DraftMetadataResponse::from(&draft.metadata),
             licence_consent: &draft.licence_consent,
+            redaction_generation: draft.redaction_generation,
             document: &draft.document,
             diagnostics: draft
                 .diagnostics

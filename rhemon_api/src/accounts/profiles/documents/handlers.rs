@@ -21,6 +21,7 @@ use super::{
 };
 use crate::{
     accounts::{CsrfProtectedSession, CurrentSession, Username, private_json},
+    articles::RedactionGeneration,
     caching::respond_with_public_json,
     content_language::ContentLanguage,
     error::ApiError,
@@ -69,6 +70,8 @@ struct ProfileDocumentBody<'a> {
     #[serde(skip_serializing_if = "Option::is_none")]
     visibility: Option<ProfileDocumentVisibility>,
     licence: Option<&'a LicenceReference>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    redaction_generation: Option<RedactionGeneration>,
     document: &'a Document,
 }
 
@@ -80,6 +83,7 @@ impl<'a> ProfileDocumentBody<'a> {
             language: document.language,
             visibility: None,
             licence: document.licence.as_ref(),
+            redaction_generation: None,
             document: &document.document,
         }
     }
@@ -87,6 +91,7 @@ impl<'a> ProfileDocumentBody<'a> {
     fn own(document: &'a ProfileDocument) -> Self {
         Self {
             visibility: Some(document.visibility),
+            redaction_generation: document.redaction_generation,
             ..Self::public(document)
         }
     }

@@ -3,8 +3,9 @@
 use std::collections::{BTreeMap, BTreeSet};
 
 use rhemon_core::document::{
-    Document, DocumentKind, DraftRewriteContext, Id, IdMapping, RedactError, RedactionPlan,
-    RedactionTargets, RetirementIndex, redact, redaction_fallback_document,
+    ClearedPresentation, Document, DocumentKind, DraftRewriteContext, Id, IdMapping, RedactError,
+    RedactionPlan, RedactionTargets, RetirementIndex, redact, redact_with_cleared,
+    redaction_fallback_document,
 };
 use serde_json::{Map, Value, json};
 use sqlx::PgConnection;
@@ -455,14 +456,17 @@ async fn apply_removal(
     scope: &Scope<'_>,
     info: &RevisionInfo,
     removal: &Removal,
+    cleared: &mut ClearedPresentation,
 ) -> Result<Document, ReplayError> {
     let Removal::Targets(targets) = removal else {
         return marker_document();
     };
     let (document, _permit) = read_revision(connection, reads, info).await?;
-    let mut redacted = redact(&document, targets, &scope.mapping)
+    let (mut redacted, cleared_here) = redact_with_cleared(&document, targets, &scope.mapping)
         .map_err(|error| ReplayError::Revision(map_redact_error(error)))?;
     redacted.clear_names(&scope.unnamed);
+    cleared.extend(cleared_here);
+    cleared.add_names(&scope.unnamed);
     Ok(redacted)
 }
 
@@ -715,6 +719,7 @@ pub(super) async fn replay_article(
             .filter(|replacement| !recorded_replacements.contains(replacement))
             .map(|replacement| replacement.as_uuid()),
     );
+    let mut cleared = ClearedPresentation::default();
     let mut head_after: Option<Document> = None;
     let mut is_head_document_redacted = false;
     let mut advances_search = false;
@@ -729,7 +734,8 @@ pub(super) async fn replay_article(
                 document, encoded, ..
             } => (Some(*document), Some(encoded)),
             Change::Redact(removal) => {
-                let document = apply_removal(connection, reads, &scope, info, &removal).await?;
+                let document =
+                    apply_removal(connection, reads, &scope, info, &removal, &mut cleared).await?;
                 applied.fallbacks += usize::from(matches!(removal, Removal::MarkerDocument));
                 is_head_document_redacted |= is_head;
                 marker_owners.extend(document.marker_owners().into_iter().map(|id| id.as_uuid()));
@@ -766,6 +772,13 @@ pub(super) async fn replay_article(
             head_after = document;
         }
     }
+    repository::insert_cleared_fields(
+        connection,
+        replay_id,
+        article_id,
+        &cleared.outside(&scope.retired),
+    )
+    .await?;
 
     if !addresses.addresses.is_empty() {
         repository::redact_addresses(connection, replay_id, &addresses.addresses).await?;

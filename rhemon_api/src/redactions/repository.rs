@@ -1,5 +1,8 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 
+use std::collections::BTreeSet;
+
+use rhemon_core::document::{ClearedField, Id};
 use serde_json::{Map, Value};
 use sqlx::PgConnection;
 use uuid::Uuid;
@@ -580,6 +583,33 @@ pub(super) async fn insert_retired_elements(
     .bind(subject)
     .bind(redaction)
     .bind(elements)
+    .execute(connection)
+    .await?;
+    Ok(())
+}
+
+pub(super) async fn insert_cleared_fields(
+    connection: &mut PgConnection,
+    redaction: Uuid,
+    subject: Uuid,
+    fields: &BTreeSet<(Id, ClearedField)>,
+) -> Result<(), sqlx::Error> {
+    if fields.is_empty() {
+        return Ok(());
+    }
+    let (elements, names): (Vec<Uuid>, Vec<&str>) = fields
+        .iter()
+        .map(|(id, field)| (id.as_uuid(), field.as_str()))
+        .unzip();
+    sqlx::query(
+        "INSERT INTO redaction_cleared_fields (subject_id, element_id, field, redaction_id)
+         SELECT $1, cleared.element_id, cleared.field, $2
+         FROM unnest($3::uuid[], $4::text[]) AS cleared (element_id, field)",
+    )
+    .bind(subject)
+    .bind(redaction)
+    .bind(&elements)
+    .bind(&names)
     .execute(connection)
     .await?;
     Ok(())

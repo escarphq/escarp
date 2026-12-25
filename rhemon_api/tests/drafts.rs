@@ -4,6 +4,7 @@
 
 use std::borrow::Cow;
 
+use rhemon_api::articles::RedactionGeneration;
 use rhemon_api::licences::LicenceReference;
 use rhemon_api::{
     accounts::IdentityId,
@@ -189,9 +190,16 @@ async fn publish_article(
 }
 
 async fn draft(pool: &PgPool, owner: IdentityId, target: DraftTarget, body: Value) -> SavedDraft {
-    create_draft(pool, owner, target, body, &limits())
-        .await
-        .unwrap()
+    create_draft(
+        pool,
+        owner,
+        target,
+        body,
+        RedactionGeneration::default(),
+        &limits(),
+    )
+    .await
+    .unwrap()
 }
 
 async fn revision_count(pool: &PgPool) -> i64 {
@@ -337,9 +345,16 @@ async fn rejects_structurally_invalid_drafts(pool: PgPool) {
         (bad_link, ErrorCode::InvalidLink),
         (profile, ErrorCode::InvalidRoot),
     ] {
-        let error = create_draft(&pool, owner, new_article(None), body, &limits())
-            .await
-            .unwrap_err();
+        let error = create_draft(
+            &pool,
+            owner,
+            new_article(None),
+            body,
+            RedactionGeneration::default(),
+            &limits(),
+        )
+        .await
+        .unwrap_err();
         match error {
             CreateDraftError::InvalidDocument(error) => assert_eq!(error.code(), code),
             error => panic!("unexpected error {error:?}"),
@@ -374,6 +389,7 @@ async fn keeps_drafts_private_to_their_owner(pool: PgPool) {
             DraftVersion::FIRST,
             document("Rhemon", "Stolen."),
             DraftChanges::default(),
+            RedactionGeneration::default(),
             &limits()
         )
         .await,
@@ -430,6 +446,7 @@ async fn saves_only_on_the_current_version(pool: PgPool) {
         DraftVersion::FIRST,
         document("Rhemon", "Two."),
         DraftChanges::default(),
+        RedactionGeneration::default(),
         &limits(),
     )
     .await
@@ -444,6 +461,7 @@ async fn saves_only_on_the_current_version(pool: PgPool) {
         DraftVersion::FIRST,
         document("Rhemon", "Stale tab."),
         DraftChanges::default(),
+        RedactionGeneration::default(),
         &limits(),
     )
     .await;
@@ -478,6 +496,7 @@ async fn concurrent_autosaves_from_one_version_never_overwrite_each_other(pool: 
             DraftVersion::FIRST,
             document("Rhemon", "Tab A."),
             DraftChanges::default(),
+            RedactionGeneration::default(),
             &limits,
         ),
         save_draft(
@@ -488,6 +507,7 @@ async fn concurrent_autosaves_from_one_version_never_overwrite_each_other(pool: 
             DraftVersion::FIRST,
             document("Rhemon", "Tab B."),
             DraftChanges::default(),
+            RedactionGeneration::default(),
             &limits,
         ),
     );
@@ -519,6 +539,7 @@ async fn allows_one_draft_per_account_and_article(pool: PgPool) {
             jane,
             existing_article(&article),
             document("Rhemon", "A."),
+            RedactionGeneration::default(),
             &limits
         ),
         create_draft(
@@ -526,6 +547,7 @@ async fn allows_one_draft_per_account_and_article(pool: PgPool) {
             jane,
             existing_article(&article),
             document("Rhemon", "B."),
+            RedactionGeneration::default(),
             &limits
         ),
     );
@@ -596,6 +618,7 @@ async fn binds_drafts_to_revisions_of_their_article(pool: PgPool) {
             base_revision_id: other.revision_id,
         },
         document("Rhemon", "Text."),
+        RedactionGeneration::default(),
         &limits(),
     )
     .await;
@@ -622,6 +645,7 @@ async fn binds_drafts_to_revisions_of_their_article(pool: PgPool) {
                 DraftVersion::FIRST,
                 document("Rhemon", "Text."),
                 changes,
+                RedactionGeneration::default(),
                 &limits(),
             )
             .await
@@ -662,6 +686,7 @@ async fn binds_drafts_to_revisions_of_their_article(pool: PgPool) {
             base_revision_id: Some(rhemon.revision_id.as_uuid()),
             ..DraftChanges::default()
         },
+        RedactionGeneration::default(),
         &limits(),
     )
     .await;
@@ -681,6 +706,7 @@ async fn binds_drafts_to_revisions_of_their_article(pool: PgPool) {
             slug: Some(slug("better-name")),
             ..DraftChanges::default()
         },
+        RedactionGeneration::default(),
         &limits(),
     )
     .await
@@ -700,6 +726,7 @@ async fn enforces_draft_quotas_under_concurrency(pool: PgPool) {
         owner,
         new_article(None),
         document("Rhemon", "One."),
+        RedactionGeneration::default(),
         &limits,
     )
     .await
@@ -711,6 +738,7 @@ async fn enforces_draft_quotas_under_concurrency(pool: PgPool) {
             owner,
             new_article(None),
             document("Rhemon", "Two."),
+            RedactionGeneration::default(),
             &limits
         ),
         create_draft(
@@ -718,6 +746,7 @@ async fn enforces_draft_quotas_under_concurrency(pool: PgPool) {
             owner,
             new_article(None),
             document("Rhemon", "Three."),
+            RedactionGeneration::default(),
             &limits
         ),
     );
@@ -741,16 +770,38 @@ async fn limits_the_stored_bytes_of_an_account(pool: PgPool) {
         draft_limit: 10,
         quota_bytes: size * 2 + 50,
     };
-    let first = create_draft(&pool, owner, new_article(None), small.clone(), &limits)
-        .await
-        .unwrap();
-    create_draft(&pool, owner, new_article(None), small.clone(), &limits)
-        .await
-        .unwrap();
+    let first = create_draft(
+        &pool,
+        owner,
+        new_article(None),
+        small.clone(),
+        RedactionGeneration::default(),
+        &limits,
+    )
+    .await
+    .unwrap();
+    create_draft(
+        &pool,
+        owner,
+        new_article(None),
+        small.clone(),
+        RedactionGeneration::default(),
+        &limits,
+    )
+    .await
+    .unwrap();
 
     let large = document("Rhemon", &"x".repeat(200));
     assert!(matches!(
-        create_draft(&pool, owner, new_article(None), large.clone(), &limits).await,
+        create_draft(
+            &pool,
+            owner,
+            new_article(None),
+            large.clone(),
+            RedactionGeneration::default(),
+            &limits
+        )
+        .await,
         Err(CreateDraftError::QuotaExceeded(_))
     ));
     assert!(matches!(
@@ -762,6 +813,7 @@ async fn limits_the_stored_bytes_of_an_account(pool: PgPool) {
             DraftVersion::FIRST,
             large,
             DraftChanges::default(),
+            RedactionGeneration::default(),
             &limits
         )
         .await,
@@ -780,6 +832,7 @@ async fn limits_the_stored_bytes_of_an_account(pool: PgPool) {
         DraftVersion::FIRST,
         document("Rhemon", "S."),
         DraftChanges::default(),
+        RedactionGeneration::default(),
         &tighter,
     )
     .await;
@@ -823,6 +876,7 @@ async fn publishes_new_articles_from_drafts_with_strict_validation(pool: PgPool)
         DraftVersion::FIRST,
         document("Rhemon", "Body."),
         DraftChanges::default(),
+        RedactionGeneration::default(),
         &limits(),
     )
     .await
@@ -848,6 +902,7 @@ async fn publishes_new_articles_from_drafts_with_strict_validation(pool: PgPool)
             slug: Some(slug("rhemon")),
             ..DraftChanges::default()
         },
+        RedactionGeneration::default(),
         &limits(),
     )
     .await
@@ -985,6 +1040,7 @@ async fn keeps_drafts_whose_base_revision_is_stale(pool: PgPool) {
             base_revision_id: Some(head.revision_id.as_uuid()),
             ..DraftChanges::default()
         },
+        RedactionGeneration::default(),
         &limits(),
     )
     .await
@@ -1140,6 +1196,7 @@ async fn serializes_saving_deleting_and_publishing_one_draft(pool: PgPool) {
             DraftVersion::FIRST,
             document("Rhemon", "Edited."),
             DraftChanges::default(),
+            RedactionGeneration::default(),
             &draft_limits,
         ),
         delete_draft(&pool, owner, id, DraftVersion::FIRST),
@@ -1275,6 +1332,7 @@ async fn preserves_unknown_content_without_weakening_publication(pool: PgPool) {
         DraftVersion::FIRST,
         kept,
         DraftChanges::default(),
+        RedactionGeneration::default(),
         &limits(),
     )
     .await
@@ -1362,6 +1420,7 @@ async fn references_only_media_the_owner_may_use(pool: PgPool) {
             jane,
             new_article(None),
             with_figure(document("Rhemon", "Body."), media),
+            RedactionGeneration::default(),
             &limits(),
         )
         .await;
@@ -1392,6 +1451,7 @@ async fn keeps_references_to_media_removed_later(pool: PgPool) {
         DraftVersion::FIRST,
         with_figure(document("Rhemon", "Edited."), public),
         DraftChanges::default(),
+        RedactionGeneration::default(),
         &limits(),
     )
     .await;
@@ -1423,6 +1483,7 @@ async fn keeps_references_to_media_removed_later(pool: PgPool) {
         version(2),
         with_figure(document("Rhemon", "Edited."), replacement),
         DraftChanges::default(),
+        RedactionGeneration::default(),
         &limits(),
     )
     .await
@@ -1436,6 +1497,7 @@ async fn keeps_references_to_media_removed_later(pool: PgPool) {
         version(3),
         with_figure(document("Rhemon", "Edited."), public),
         DraftChanges::default(),
+        RedactionGeneration::default(),
         &limits(),
     )
     .await;
@@ -1743,7 +1805,15 @@ async fn media_cleanup_and_new_draft_references_never_conflict(pool: PgPool) {
             let body = with_figure(document("Rhemon", "Body."), *media);
             results.push((
                 *media,
-                create_draft(&pool, owner, new_article(None), body, &limits()).await,
+                create_draft(
+                    &pool,
+                    owner,
+                    new_article(None),
+                    body,
+                    RedactionGeneration::default(),
+                    &limits(),
+                )
+                .await,
             ));
         }
         results

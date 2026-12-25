@@ -29,6 +29,7 @@ use opensearch::{
     OpenSearch,
     http::{Method, StatusCode as EngineStatus, headers::HeaderMap as EngineHeaders},
 };
+use rhemon_api::articles::RedactionGeneration;
 use rhemon_api::licences::LicenceReference;
 use rhemon_api::{
     accounts::IdentityId,
@@ -1010,6 +1011,7 @@ async fn finds_drafts_only_after_publishing(pool: PgPool) {
             text_kind: TextKind::Article,
         },
         serde_json::to_value(document("Secret", "secretword")).unwrap(),
+        RedactionGeneration::default(),
         &limits,
     )
     .await
@@ -1022,6 +1024,7 @@ async fn finds_drafts_only_after_publishing(pool: PgPool) {
             base_revision_id: published.revision_id,
         },
         serde_json::to_value(document("Granite", "publicword")).unwrap(),
+        RedactionGeneration::default(),
         &limits,
     )
     .await
@@ -1034,6 +1037,7 @@ async fn finds_drafts_only_after_publishing(pool: PgPool) {
         edit.metadata.version,
         serde_json::to_value(document("Granite", "editedword")).unwrap(),
         DraftChanges::default(),
+        RedactionGeneration::default(),
         &limits,
     )
     .await

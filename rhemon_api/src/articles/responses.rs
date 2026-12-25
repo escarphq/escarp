@@ -7,7 +7,8 @@ use std::collections::HashMap;
 
 use super::{
     ArticleCursor, ArticleId, ArticlePage, ArticleRevision, ArticleSummary, RandomArticle,
-    RestoredFrom, RevisionId, RevisionMetadata, RevisionPage, TextKind, TranslationSource,
+    RedactionGeneration, RestoredFrom, RevisionId, RevisionMetadata, RevisionPage, TextKind,
+    TranslationSource,
     previews::{ArticlePreview, PreviewCrop, PreviewImage},
 };
 use crate::{
@@ -118,6 +119,7 @@ pub(super) struct ArticleResponse<'a> {
     translation_source: Option<TranslationSourceResponse<'a>>,
     revision: RevisionResponse<'a>,
     document: &'a Document,
+    redaction_generation: RedactionGeneration,
 }
 
 impl<'a> From<&'a ArticleRevision> for ArticleResponse<'a> {
@@ -135,6 +137,7 @@ impl<'a> From<&'a ArticleRevision> for ArticleResponse<'a> {
                 .map(TranslationSourceResponse::from),
             revision: RevisionResponse::from(&article.revision),
             document: &article.document,
+            redaction_generation: article.redaction_generation,
         }
     }
 }

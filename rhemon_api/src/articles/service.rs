@@ -16,7 +16,10 @@ use super::{
     },
     previews::record_article_preview,
     protections::require_editable,
-    redaction_guard::{RedactionGuardError, check_redactions, copy_markers, reject_redacted_title},
+    redaction_guard::{
+        RedactionGeneration, RedactionGuardError, RedactionSubject, check_cleared_presentation,
+        check_redactions, copy_markers, find_redaction_generation, reject_redacted_title,
+    },
     repository::{self, ArticleRevisionRow, NewRevision, TranslationSourceRow},
     translations::{join_source_group, lock_translation_source},
 };
@@ -257,6 +260,7 @@ pub(crate) struct NewArticle<'a> {
     pub(crate) summary: &'a RevisionSummary,
     pub(crate) translation_source: Option<RevisionId>,
     pub(crate) licence: Option<&'a LicenceReference>,
+    pub(crate) redaction_generation: RedactionGeneration,
 }
 
 #[allow(clippy::too_many_arguments)]
@@ -282,6 +286,7 @@ pub async fn create_article(
             summary,
             translation_source: None,
             licence,
+            redaction_generation: RedactionGeneration::default(),
         },
     )
     .await
@@ -310,6 +315,7 @@ pub(crate) async fn create_article_in_transaction(
         summary,
         translation_source,
         licence,
+        redaction_generation,
     } = article;
     if language == ContentLanguage::UNDETERMINED {
         return Err(CreateArticleError::LanguageRequired);
@@ -336,6 +342,15 @@ pub(crate) async fn create_article_in_transaction(
         .as_ref()
         .map_or(article_id.as_uuid(), |source| source.id.as_uuid());
     check_redactions(&mut *transaction, guarded_subject, document).await?;
+    if let Some(source) = &source_article {
+        check_cleared_presentation(
+            &mut *transaction,
+            RedactionSubject::Article(source.id.as_uuid()),
+            document,
+            redaction_generation,
+        )
+        .await?;
+    }
     check_document_against_base(&mut *transaction, document, translation_source).await?;
     repository::insert_article(
         &mut *transaction,
@@ -426,10 +441,12 @@ pub async fn publish_revision(
         document,
         summary,
         licence,
+        RedactionGeneration::default(),
     )
     .await
 }
 
+#[allow(clippy::too_many_arguments)]
 pub(crate) async fn publish_revision_as(
     db: &PgPool,
     article: &ArticleLookup,
@@ -438,6 +455,7 @@ pub(crate) async fn publish_revision_as(
     document: &Document,
     summary: &RevisionSummary,
     licence: Option<&LicenceReference>,
+    redaction_generation: RedactionGeneration,
 ) -> Result<PublishedRevision, PublishRevisionError> {
     let mut transaction = db.begin().await?;
     let published = publish_revision_in_transaction(
@@ -448,12 +466,14 @@ pub(crate) async fn publish_revision_as(
         document,
         summary,
         licence,
+        redaction_generation,
     )
     .await?;
     transaction.commit().await?;
     Ok(published)
 }
 
+#[allow(clippy::too_many_arguments)]
 pub(crate) async fn publish_revision_in_transaction(
     transaction: &mut PgConnection,
     article: &ArticleLookup,
@@ -462,6 +482,7 @@ pub(crate) async fn publish_revision_in_transaction(
     document: &Document,
     summary: &RevisionSummary,
     licence: Option<&LicenceReference>,
+    redaction_generation: RedactionGeneration,
 ) -> Result<PublishedRevision, PublishRevisionError> {
     reject_redacted_title(document)?;
     let title = ArticleTitle::from_document(document)?;
@@ -487,6 +508,13 @@ pub(crate) async fn publish_revision_in_transaction(
         return Err(PublishRevisionError::Conflict { head });
     }
     check_redactions(&mut *transaction, article.as_uuid(), document).await?;
+    check_cleared_presentation(
+        &mut *transaction,
+        RedactionSubject::Article(article.as_uuid()),
+        document,
+        redaction_generation,
+    )
+    .await?;
     check_document_against_base(&mut *transaction, document, Some(base)).await?;
     repository::insert_revision(
         &mut *transaction,
@@ -641,6 +669,8 @@ async fn read_stored_revision(
         None => None,
     };
     let revision = RevisionMetadata::from(row.revision);
+    let redaction_generation =
+        find_redaction_generation(db, RedactionSubject::Article(row.article_id.as_uuid())).await?;
     let stored = repository::load_revision_document(db, revision.id).await?;
     let document = parse_stored_document(revision.id, stored)?;
     Ok(ArticleRevision {
@@ -653,6 +683,7 @@ async fn read_stored_revision(
         translation_source,
         revision,
         document,
+        redaction_generation,
     })
 }
 

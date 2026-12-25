@@ -951,7 +951,8 @@ async fn serves_articles_with_cache_headers(pool: PgPool) {
             },
             "title_redacted": false,
             "translation_source": null,
-            "document": canonical(&document("Rhemon", "First version."))
+            "document": canonical(&document("Rhemon", "First version.")),
+            "redaction_generation": 0
         })
     );
 

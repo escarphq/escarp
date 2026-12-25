@@ -2,12 +2,53 @@
 
 use std::collections::BTreeSet;
 
-use rhemon_core::document::{Document, Id, IdMapping, remap_ids};
+use rhemon_core::document::{
+    ClearedField, Document, DocumentKind, Id, IdMapping, ValidationLevel, remap_ids,
+};
+use serde::Serialize;
 use serde_json::Value;
-use sqlx::PgConnection;
+use sqlx::{PgConnection, PgExecutor};
 use uuid::Uuid;
 
-use crate::error::ApiError;
+use crate::{accounts::find_current_profile_document_value, error::ApiError};
+
+#[derive(Debug, Clone, Copy, Default, PartialEq, Eq, PartialOrd, Ord, Serialize, sqlx::Type)]
+#[serde(transparent)]
+#[sqlx(transparent)]
+pub struct RedactionGeneration(i64);
+
+impl RedactionGeneration {
+    pub fn from_request(generation: Option<u64>) -> Self {
+        Self(generation.map_or(0, |generation| {
+            i64::try_from(generation).unwrap_or(i64::MAX)
+        }))
+    }
+
+    pub fn get(self) -> i64 {
+        self.0
+    }
+}
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub(crate) enum RedactionSubject {
+    Article(Uuid),
+    Profile(Uuid),
+}
+
+impl RedactionSubject {
+    fn kind(self) -> &'static str {
+        match self {
+            Self::Article(_) => "article",
+            Self::Profile(_) => "profile",
+        }
+    }
+
+    fn id(self) -> Uuid {
+        match self {
+            Self::Article(id) | Self::Profile(id) => id,
+        }
+    }
+}
 
 #[derive(Debug, thiserror::Error)]
 pub enum RedactionGuardError {
@@ -87,6 +128,98 @@ pub(crate) async fn check_redactions(
         return Err(RedactionGuardError::UnlistedMarker);
     }
     Ok(())
+}
+
+pub(crate) async fn find_redaction_generation(
+    executor: impl PgExecutor<'_>,
+    subject: RedactionSubject,
+) -> Result<RedactionGeneration, sqlx::Error> {
+    sqlx::query_scalar(
+        "SELECT count(DISTINCT COALESCE(replay_of, id))
+         FROM redactions
+         WHERE subject_type = $1 AND subject_id = $2",
+    )
+    .bind(subject.kind())
+    .bind(subject.id())
+    .fetch_one(executor)
+    .await
+}
+
+pub(crate) async fn check_cleared_presentation(
+    connection: &mut PgConnection,
+    subject: RedactionSubject,
+    document: &Document,
+    generation: RedactionGeneration,
+) -> Result<(), RedactionGuardError> {
+    let held = document.held_presentation();
+    if held.is_empty() {
+        return Ok(());
+    }
+    let (elements, fields): (Vec<Uuid>, Vec<&str>) = held
+        .iter()
+        .map(|(id, field)| (id.as_uuid(), field.as_str()))
+        .unzip();
+    let cleared: Vec<(Uuid, String)> = sqlx::query_as(
+        "WITH families AS (
+             SELECT COALESCE(replay_of, id) AS family, min(created_at) AS first_created_at
+             FROM redactions
+             WHERE subject_type = $1 AND subject_id = $2
+             GROUP BY 1
+         ),
+         ordinals AS (
+             SELECT family, row_number() OVER (ORDER BY first_created_at, family) AS ordinal
+             FROM families
+         )
+         SELECT DISTINCT cleared.element_id, cleared.field
+         FROM unnest($4::uuid[], $5::text[]) AS held (element_id, field)
+         JOIN redaction_cleared_fields AS cleared
+             ON cleared.subject_id = $2
+            AND cleared.element_id = held.element_id
+            AND cleared.field = held.field
+         JOIN redactions ON redactions.id = cleared.redaction_id
+         JOIN ordinals ON ordinals.family = COALESCE(redactions.replay_of, redactions.id)
+         WHERE ordinals.ordinal > $3",
+    )
+    .bind(subject.kind())
+    .bind(subject.id())
+    .bind(generation.get())
+    .bind(&elements)
+    .bind(&fields)
+    .fetch_all(&mut *connection)
+    .await?;
+    let cleared: BTreeSet<(Id, ClearedField)> = cleared
+        .into_iter()
+        .filter_map(|(element, field)| Some((Id::from(element), ClearedField::parse(&field)?)))
+        .collect();
+    if cleared.is_empty() {
+        return Ok(());
+    }
+    let head = find_current_document(connection, subject).await?;
+    if document.reintroduces_presentation(head.as_ref(), &cleared) {
+        return Err(RedactionGuardError::RedactedContent);
+    }
+    Ok(())
+}
+
+async fn find_current_document(
+    connection: &mut PgConnection,
+    subject: RedactionSubject,
+) -> Result<Option<Document>, sqlx::Error> {
+    let (stored, kind) = match subject {
+        RedactionSubject::Article(article) => (
+            find_head_document(connection, article).await?,
+            DocumentKind::Article,
+        ),
+        RedactionSubject::Profile(identity) => (
+            find_current_profile_document_value(connection, identity).await?,
+            DocumentKind::Profile,
+        ),
+    };
+    Ok(stored.and_then(|stored| {
+        Document::from_value_with(stored, kind, ValidationLevel::Publication)
+            .map(|validated| validated.document)
+            .ok()
+    }))
 }
 
 pub(crate) async fn check_profile_document_resolved(

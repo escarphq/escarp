@@ -14,6 +14,7 @@ use uuid::Uuid;
 use migrations::{apply_all_migrations, apply_migrations_before};
 
 const HARDENED_REPLAY_MIGRATION: i64 = 20_261_221_150_000;
+const CLEARED_PRESENTATION_MIGRATION: i64 = 20_261_227_090_000;
 const RESTRICT_VIOLATION: &str = "23001";
 const CHECK_VIOLATION: &str = "23514";
 const REMAP_PAIRS: usize = 10_000;
@@ -634,6 +635,16 @@ async fn keeps_redaction_records_immutable(pool: PgPool) {
         .await
         .unwrap();
     }
+    sqlx::query(
+        "INSERT INTO redaction_cleared_fields (subject_id, element_id, field, redaction_id)
+         VALUES ($1, $2, 'name', $3)",
+    )
+    .bind(fixture.article)
+    .bind(element)
+    .bind(redaction)
+    .execute(&mut *transaction)
+    .await
+    .unwrap();
     sqlx::query("INSERT INTO redaction_register_identity (register_id) VALUES (gen_random_uuid())")
         .execute(&mut *transaction)
         .await
@@ -645,6 +656,7 @@ async fn keeps_redaction_records_immutable(pool: PgPool) {
         "redaction_revisions",
         "redacted_elements",
         "redaction_markers",
+        "redaction_cleared_fields",
         "redaction_register_identity",
     ] {
         for statement in [
@@ -663,6 +675,7 @@ async fn keeps_redaction_records_immutable(pool: PgPool) {
         "UPDATE redaction_revisions SET treatment = 'redacted'",
         "UPDATE redacted_elements SET element_id = gen_random_uuid()",
         "UPDATE redaction_markers SET element_id = gen_random_uuid()",
+        "UPDATE redaction_cleared_fields SET field = 'description'",
         "UPDATE redaction_register_identity SET register_id = gen_random_uuid()",
     ] {
         let error = sqlx::query(statement).execute(&pool).await.unwrap_err();
@@ -1250,4 +1263,67 @@ async fn hardens_databases_that_already_hold_redactions(pool: PgPool) {
         update_error(&mut transaction, &clear_summary(fixture.head, redaction)).await,
         RESTRICT_VIOLATION
     );
+}
+
+#[sqlx::test(migrations = false)]
+async fn keeps_existing_drafts_and_redactions_when_recording_cleared_presentation(pool: PgPool) {
+    apply_migrations_before(&pool, CLEARED_PRESENTATION_MIGRATION).await;
+    let fixture = fixture(&pool, "cleared").await;
+    let mut transaction = pool.begin().await.unwrap();
+    insert_redaction(&mut transaction, fixture.article, &json!({})).await;
+    let draft = Uuid::now_v7();
+    let document = head_document(fixture.old_id);
+    sqlx::query(
+        "INSERT INTO document_drafts
+             (id, owner_id, kind, title, schema_version, document, document_bytes)
+         VALUES ($1, $2, 'article', 'Title', 1, $3, $4)",
+    )
+    .bind(draft)
+    .bind(fixture.author)
+    .bind(&document)
+    .bind(i32::try_from(document.to_string().len()).unwrap())
+    .execute(&mut *transaction)
+    .await
+    .unwrap();
+    sqlx::query(
+        "INSERT INTO article_drafts (draft_id, kind, owner_id, article_id, base_revision_id)
+         VALUES ($1, 'article', $2, $3, $4)",
+    )
+    .bind(draft)
+    .bind(fixture.author)
+    .bind(fixture.article)
+    .bind(fixture.head)
+    .execute(&mut *transaction)
+    .await
+    .unwrap();
+    transaction.commit().await.unwrap();
+
+    apply_all_migrations(&pool).await;
+
+    let generation: i64 =
+        sqlx::query_scalar("SELECT redaction_generation FROM document_drafts WHERE id = $1")
+            .bind(draft)
+            .fetch_one(&pool)
+            .await
+            .unwrap();
+    assert_eq!(generation, 0);
+    let cleared: i64 = sqlx::query_scalar("SELECT count(*) FROM redaction_cleared_fields")
+        .fetch_one(&pool)
+        .await
+        .unwrap();
+    assert_eq!(cleared, 0);
+    let error = sqlx::query("UPDATE document_drafts SET redaction_generation = -1")
+        .execute(&pool)
+        .await
+        .unwrap_err();
+    assert_eq!(error_code(&error), CHECK_VIOLATION);
+    let error = sqlx::query(
+        "INSERT INTO redaction_cleared_fields (subject_id, element_id, field, redaction_id)
+         SELECT subject_id, $1, 'value', id FROM redactions",
+    )
+    .bind(fixture.old_id)
+    .execute(&pool)
+    .await
+    .unwrap_err();
+    assert_eq!(error_code(&error), CHECK_VIOLATION);
 }

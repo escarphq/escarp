@@ -4,7 +4,9 @@ use rhemon_core::document::Document;
 use serde::{Deserialize, Serialize};
 use uuid::Uuid;
 
-use crate::{content_language::ContentLanguage, licences::LicenceReference};
+use crate::{
+    articles::RedactionGeneration, content_language::ContentLanguage, licences::LicenceReference,
+};
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, sqlx::Type)]
 #[serde(transparent)]
@@ -42,5 +44,15 @@ pub struct ProfileDocument {
     pub language: ContentLanguage,
     pub visibility: ProfileDocumentVisibility,
     pub licence: Option<LicenceReference>,
+    pub redaction_generation: Option<RedactionGeneration>,
     pub document: Document,
+}
+
+impl ProfileDocument {
+    pub(super) fn with_redaction_generation(self, generation: RedactionGeneration) -> Self {
+        Self {
+            redaction_generation: Some(generation),
+            ..self
+        }
+    }
 }

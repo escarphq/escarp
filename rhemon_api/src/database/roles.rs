@@ -157,7 +157,8 @@ pub async fn grant_runtime_privileges(pool: &PgPool, role: &str) -> Result<(), R
         format!(
             "REVOKE UPDATE, DELETE ON public.redactions, public.redaction_revisions, \
              public.redacted_elements, public.redaction_markers, \
-             public.redaction_register_identity, public.comment_removal_events \
+             public.redaction_cleared_fields, public.redaction_register_identity, \
+             public.comment_removal_events \
              FROM {quoted}"
         ),
     ];

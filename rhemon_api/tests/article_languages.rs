@@ -19,6 +19,7 @@ use axum::{
 };
 use http_body_util::BodyExt;
 use migrations::{apply_all_migrations, apply_migrations_before};
+use rhemon_api::articles::RedactionGeneration;
 use rhemon_api::licences::LicenceReference;
 use rhemon_api::{
     accounts::IdentityId,
@@ -412,6 +413,7 @@ async fn publishing_an_outdated_draft_keeps_a_corrected_language(pool: PgPool) {
             base_revision_id: article.revision_id,
         },
         document_value("Edited."),
+        RedactionGeneration::default(),
         &draft_limits(),
     )
     .await
@@ -515,6 +517,7 @@ async fn keeps_articles_with_language_slugs_editable(pool: PgPool) {
                 base_revision_id: edited.revision_id,
             },
             document_value("Drafted."),
+            RedactionGeneration::default(),
             &draft_limits(),
         )
         .await
@@ -953,6 +956,7 @@ async fn migrates_existing_articles_and_drafts_without_changing_them(pool: PgPoo
             language: Some(language("nl")),
             ..DraftChanges::default()
         },
+        RedactionGeneration::default(),
         &draft_limits(),
     )
     .await

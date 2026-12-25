@@ -2771,6 +2771,8 @@ paths:
                   $ref: "#/components/schemas/Document"
                 licence:
                   $ref: "#/components/schemas/LicenceReference"
+                redaction_generation:
+                  $ref: "#/components/schemas/RedactionGeneration"
       responses:
         "201":
           $ref: "#/components/responses/ArticlePublished"
@@ -2806,9 +2808,11 @@ paths:
             released for publication (`media_not_released`), with the media
             in `details.media_id`, the account has not confirmed the current
             licence for this article (`licence_consent_required`, see
-            `LicenceConsentRequired`), or the document holds an identifier
-            that a redaction retired (`redacted_content`, without identifiers)
-            or an empty title caused by a redaction (`redacted_title`). A
+            `LicenceConsentRequired`), the document holds an identifier that
+            a redaction retired or brings back a name or description that a
+            redaction after `redaction_generation` cleared
+            (`redacted_content`, without identifiers), or it has an empty
+            title caused by a redaction (`redacted_title`). A
             redaction marker that no redaction created answers
             `invalid_redaction_marker` with status 400.
           content:
@@ -4885,6 +4889,8 @@ paths:
                     (`invalid_draft_target`).
                 document:
                   $ref: "#/components/schemas/Document"
+                redaction_generation:
+                  $ref: "#/components/schemas/RedactionGeneration"
       responses:
         "201":
           description: The draft was created.
@@ -4920,10 +4926,13 @@ paths:
         "409":
           description: >
             The account already has a draft of this article or profile (`draft_exists`,
-            with `details.draft_id`), or the draft limit or quota is exhausted
+            with `details.draft_id`), the draft limit or quota is exhausted
             (`draft_quota_exceeded`, with `details.drafts`,
             `details.stored_bytes`, `details.draft_limit` and
-            `details.quota_bytes`).
+            `details.quota_bytes`), or the document holds an identifier that a
+            redaction retired or brings back a name or description that a
+            redaction after `redaction_generation` cleared
+            (`redacted_content`, without identifiers).
           content:
             application/json:
               schema:
@@ -5018,6 +5027,8 @@ paths:
                   $ref: "#/components/schemas/ContentLanguage"
                 text_kind:
                   $ref: "#/components/schemas/TextKind"
+                redaction_generation:
+                  $ref: "#/components/schemas/RedactionGeneration"
       responses:
         "200":
           description: The draft was saved.
@@ -5052,7 +5063,9 @@ paths:
             redaction rewrote the draft since the given version), was
             published (`draft_published`), the quota is exhausted
             (`draft_quota_exceeded`), or the document holds an identifier that
-            a redaction retired (`redacted_content`, without identifiers).
+            a redaction retired or brings back a name or description that a
+            redaction after `redaction_generation` cleared
+            (`redacted_content`, without identifiers).
             A redaction marker that no redaction created answers
             `invalid_redaction_marker` with status 400.
           content:
@@ -5204,7 +5217,9 @@ paths:
           description: >
             The draft has a newer version (`draft_conflict`, with
             `details.reason: redaction` after a redaction rewrote the draft),
-            the document holds an identifier that a redaction retired
+            the document holds an identifier that a redaction retired or
+            brings back a name or description that a redaction after the
+            `redaction_generation` of its last save cleared
             (`redacted_content`) or an empty title caused by one
             (`redacted_title`), was published by
             a different request (`draft_published`), cannot be read by this
@@ -11012,6 +11027,7 @@ components:
         - translation_source
         - revision
         - document
+        - redaction_generation
       properties:
         id:
           type: string
@@ -11037,6 +11053,20 @@ components:
           $ref: "#/components/schemas/Revision"
         document:
           $ref: "#/components/schemas/Document"
+        redaction_generation:
+          $ref: "#/components/schemas/RedactionGeneration"
+    RedactionGeneration:
+      type: integer
+      format: int64
+      minimum: 0
+      description: >
+        The number of redactions of the article or profile when the document
+        was read. Clients that edit the document send it back unchanged with
+        their next write; a missing value counts as 0. A write that brings
+        back a layer name or a connector description that a later redaction
+        cleared is rejected with `409 redacted_content`, unless the value
+        equals the one in the current document. The value stays the same
+        when redactions are applied again after a restore.
     ArticleReference:
       type: object
       description: The article a response belongs to, with its current address.
@@ -13940,10 +13970,12 @@ components:
       allOf:
         - $ref: "#/components/schemas/ProfileDocument"
         - type: object
-          required: [visibility]
+          required: [visibility, redaction_generation]
           properties:
             visibility:
               $ref: "#/components/schemas/ProfileDocumentVisibility"
+            redaction_generation:
+              $ref: "#/components/schemas/RedactionGeneration"
     DraftKind:
       type: string
       enum: [article, profile]
@@ -14069,12 +14101,20 @@ components:
     Draft:
       allOf:
         - type: object
-          required: [draft, licence_consent, document]
+          required: [draft, licence_consent, redaction_generation, document]
           properties:
             draft:
               $ref: "#/components/schemas/DraftMetadata"
             licence_consent:
               $ref: "#/components/schemas/LicenceConsentStatus"
+            redaction_generation:
+              description: >
+                The generation of the article or profile the draft belongs to,
+                read together with the draft; 0 for drafts of new articles
+                without a translation source. Publishing a draft checks the
+                generation sent with its last save.
+              allOf:
+                - $ref: "#/components/schemas/RedactionGeneration"
             document:
               $ref: "#/components/schemas/Document"
         - $ref: "#/components/schemas/Diagnostics"

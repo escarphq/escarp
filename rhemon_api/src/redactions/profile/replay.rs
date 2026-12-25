@@ -3,8 +3,8 @@
 use std::collections::BTreeSet;
 
 use rhemon_core::document::{
-    Document, DocumentKind, Id, IdMapping, RedactionPlan, RedactionTargets, RetirementIndex,
-    redact, redaction_fallback_document,
+    ClearedPresentation, Document, DocumentKind, Id, IdMapping, RedactionPlan, RedactionTargets,
+    RetirementIndex, redact_with_cleared, redaction_fallback_document,
 };
 use serde_json::{Value, json};
 use sqlx::PgConnection;
@@ -74,6 +74,7 @@ struct Scope {
     connected_ends: BTreeSet<Id>,
     unnamed: BTreeSet<Id>,
     clears_all_names: bool,
+    cleared: ClearedPresentation,
 }
 
 #[derive(Default)]
@@ -142,15 +143,18 @@ async fn redact_restored_document(
                 .into_iter()
                 .filter(|id| mapping.get(*id).is_some()),
         );
-        redact(&loaded.document, &targets, mapping)
+        redact_with_cleared(&loaded.document, &targets, mapping)
     });
     let index = RetirementIndex::new(&loaded.document);
     scope.connected_ends = index.holders_of(&scope.retired);
     match redacted {
-        Ok(document) => Ok(RestoredDocument {
-            document: Some(document),
-            ..RestoredDocument::default()
-        }),
+        Ok((document, cleared)) => {
+            scope.cleared = cleared;
+            Ok(RestoredDocument {
+                document: Some(document),
+                ..RestoredDocument::default()
+            })
+        }
         Err(error) => {
             let error = map_redact_error(error);
             tracing::warn!(
@@ -214,6 +218,7 @@ pub(in crate::redactions) async fn replay_profile(
         connected_ends: BTreeSet::new(),
         unnamed: BTreeSet::new(),
         clears_all_names: false,
+        cleared: ClearedPresentation::default(),
     };
     let changes_document =
         !replay.is_repeated || targets.elements.is_some() || targets.withdraw_document;
@@ -297,6 +302,13 @@ pub(in crate::redactions) async fn replay_profile(
         replay.replay_id,
         identity.as_uuid(),
         &retired,
+    )
+    .await?;
+    redaction_repository::insert_cleared_fields(
+        connection,
+        replay.replay_id,
+        identity.as_uuid(),
+        &scope.cleared.outside(&scope.retired),
     )
     .await?;
     let mut marker_owners: BTreeSet<Uuid> = replay.markers.iter().copied().collect();

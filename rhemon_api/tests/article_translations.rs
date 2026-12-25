@@ -10,6 +10,7 @@ mod undetermined_articles;
 use std::{borrow::Cow, collections::HashMap};
 
 use migrations::{apply_all_migrations, apply_migrations_before};
+use rhemon_api::articles::RedactionGeneration;
 use rhemon_api::licences::LicenceReference;
 use rhemon_api::{
     accounts::IdentityId,
@@ -199,6 +200,7 @@ async fn translate(
             text_kind: None,
         },
         document_value(article_slug),
+        RedactionGeneration::default(),
         &draft_limits(),
     )
     .await
@@ -616,6 +618,7 @@ async fn never_changes_the_source_or_the_history(pool: PgPool) {
             text_kind: None,
         },
         document_value("Berlin"),
+        RedactionGeneration::default(),
         &draft_limits(),
     )
     .await
