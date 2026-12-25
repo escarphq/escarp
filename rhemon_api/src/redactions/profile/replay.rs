@@ -23,7 +23,7 @@ use super::{
 };
 use crate::{
     accounts::IdentityId,
-    articles::{RedactionSubject, load_stored_mappings},
+    articles::{RedactionSubject, clearing_any_element, load_stored_mappings},
     audit::{AuditEvent, record_audit_event},
     document_reads::DocumentReads,
     drafts::{
@@ -305,11 +305,15 @@ pub(in crate::redactions) async fn replay_profile(
         &retired,
     )
     .await?;
+    let mut cleared_fields = scope.cleared.outside(&scope.retired);
+    if scope.clears_all_names && !scope.retired.is_empty() {
+        cleared_fields = clearing_any_element(cleared_fields);
+    }
     redaction_repository::insert_cleared_fields(
         connection,
         replay.replay_id,
         identity.as_uuid(),
-        &scope.cleared.outside(&scope.retired),
+        &cleared_fields,
     )
     .await?;
     let mut marker_owners: BTreeSet<Uuid> = replay.markers.iter().copied().collect();

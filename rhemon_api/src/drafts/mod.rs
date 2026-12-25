@@ -26,7 +26,8 @@ pub(crate) use redaction::{
     rewrite_drafts_for_redaction, root_style_of,
 };
 pub use service::{
-    CreateDraftError, DeleteDraftError, FindDraftError, PublishDraftError, SaveDraftError,
-    create_draft, delete_draft, find_draft, find_draft_kind, find_publication_replay, list_drafts,
-    publish_draft, publish_profile_draft, read_profile_publication_replay, save_draft,
+    CreateDraftError, DeleteDraftError, DraftHeadReservation, FindDraftError, PublishDraftError,
+    SaveDraftError, create_draft, delete_draft, find_draft, find_draft_kind,
+    find_publication_replay, list_drafts, publish_draft, publish_profile_draft, read_draft,
+    read_profile_publication_replay, reserve_draft_head, save_draft,
 };

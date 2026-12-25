@@ -130,15 +130,30 @@ pub(crate) async fn check_redactions(
     Ok(())
 }
 
+macro_rules! with_families {
+    ($query:literal) => {
+        concat!(
+            "WITH families AS (
+                 SELECT COALESCE(replay_of, id) AS family,
+                        (extract(epoch FROM min(created_at)) * 1000000)::bigint AS generation
+                 FROM redactions
+                 WHERE subject_type = $1 AND subject_id = $2
+                 GROUP BY 1
+             ) ",
+            $query
+        )
+    };
+}
+
+const ANY_ELEMENT: Uuid = Uuid::nil();
+
 pub(crate) async fn find_redaction_generation(
     executor: impl PgExecutor<'_>,
     subject: RedactionSubject,
 ) -> Result<RedactionGeneration, sqlx::Error> {
-    sqlx::query_scalar(
-        "SELECT count(DISTINCT COALESCE(replay_of, id))
-         FROM redactions
-         WHERE subject_type = $1 AND subject_id = $2",
-    )
+    sqlx::query_scalar(with_families!(
+        "SELECT COALESCE(max(generation), 0)::bigint FROM families"
+    ))
     .bind(subject.kind())
     .bind(subject.id())
     .fetch_one(executor)
@@ -149,56 +164,83 @@ pub(crate) async fn find_redaction_generation(
 pub(crate) struct ClearedFieldRecord {
     element: Id,
     field: ClearedField,
-    ordinal: RedactionGeneration,
+    generation: RedactionGeneration,
 }
 
 pub(crate) async fn find_cleared_fields(
     executor: impl PgExecutor<'_>,
     subject: RedactionSubject,
 ) -> Result<Vec<ClearedFieldRecord>, sqlx::Error> {
-    let rows: Vec<(Uuid, String, i64)> = sqlx::query_as(
-        "WITH families AS (
-             SELECT COALESCE(replay_of, id) AS family, min(created_at) AS first_created_at
-             FROM redactions
-             WHERE subject_type = $1 AND subject_id = $2
-             GROUP BY 1
-         ),
-         ordinals AS (
-             SELECT family, row_number() OVER (ORDER BY first_created_at, family) AS ordinal
-             FROM families
-         )
-         SELECT DISTINCT cleared.element_id, cleared.field, ordinals.ordinal
+    let rows: Vec<(Uuid, String, i64)> = sqlx::query_as(with_families!(
+        "SELECT DISTINCT cleared.element_id, cleared.field, families.generation
          FROM redaction_cleared_fields AS cleared
          JOIN redactions ON redactions.id = cleared.redaction_id
-         JOIN ordinals ON ordinals.family = COALESCE(redactions.replay_of, redactions.id)
+         JOIN families ON families.family = COALESCE(redactions.replay_of, redactions.id)
          WHERE cleared.subject_id = $2
-         ORDER BY 1, 2, 3",
-    )
+         ORDER BY 1, 2, 3"
+    ))
     .bind(subject.kind())
     .bind(subject.id())
     .fetch_all(executor)
     .await?;
     Ok(rows
         .into_iter()
-        .filter_map(|(element, field, ordinal)| {
+        .filter_map(|(element, field, generation)| {
             Some(ClearedFieldRecord {
                 element: Id::from(element),
                 field: ClearedField::parse(&field)?,
-                ordinal: RedactionGeneration(ordinal),
+                generation: RedactionGeneration(generation),
             })
         })
         .collect())
 }
 
+#[derive(Debug, Default, Clone, PartialEq, Eq)]
+pub(crate) struct ClearedSet {
+    fields: BTreeSet<(Id, ClearedField)>,
+    anywhere: BTreeSet<ClearedField>,
+}
+
+impl ClearedSet {
+    pub(crate) fn is_empty(&self) -> bool {
+        self.fields.is_empty() && self.anywhere.is_empty()
+    }
+
+    pub(crate) fn within(
+        &self,
+        held: &BTreeSet<(Id, ClearedField)>,
+    ) -> BTreeSet<(Id, ClearedField)> {
+        held.iter()
+            .filter(|entry| self.anywhere.contains(&entry.1) || self.fields.contains(entry))
+            .copied()
+            .collect()
+    }
+}
+
+pub(crate) fn cleared_between(
+    records: &[ClearedFieldRecord],
+    known: RedactionGeneration,
+    current: RedactionGeneration,
+) -> ClearedSet {
+    let mut cleared = ClearedSet::default();
+    for record in records
+        .iter()
+        .filter(|record| record.generation > known && record.generation <= current)
+    {
+        if record.element.as_uuid() == ANY_ELEMENT {
+            cleared.anywhere.insert(record.field);
+        } else {
+            cleared.fields.insert((record.element, record.field));
+        }
+    }
+    cleared
+}
+
 pub(crate) fn cleared_after(
     records: &[ClearedFieldRecord],
-    generation: RedactionGeneration,
-) -> BTreeSet<(Id, ClearedField)> {
-    records
-        .iter()
-        .filter(|record| record.ordinal > generation)
-        .map(|record| (record.element, record.field))
-        .collect()
+    known: RedactionGeneration,
+) -> ClearedSet {
+    cleared_between(records, known, RedactionGeneration(i64::MAX))
 }
 
 pub(crate) fn cleared_columns(
@@ -208,36 +250,45 @@ pub(crate) fn cleared_columns(
     for record in records {
         columns.0.push(record.element.as_uuid());
         columns.1.push(record.field.as_str());
-        columns.2.push(record.ordinal.get());
+        columns.2.push(record.generation.get());
     }
     columns
+}
+
+pub(crate) fn clearing_any_element(
+    mut fields: BTreeSet<(Id, ClearedField)>,
+) -> BTreeSet<(Id, ClearedField)> {
+    for field in [ClearedField::Name, ClearedField::Description] {
+        fields.insert((Id::from(ANY_ELEMENT), field));
+    }
+    fields
 }
 
 pub(crate) async fn check_cleared_presentation(
     connection: &mut PgConnection,
     subject: RedactionSubject,
     document: &Document,
-    generation: RedactionGeneration,
-) -> Result<(), RedactionGuardError> {
+    requested: RedactionGeneration,
+) -> Result<RedactionGeneration, RedactionGuardError> {
+    let current = find_redaction_generation(&mut *connection, subject).await?;
+    let generation = requested.min(current);
     let held = document.held_presentation();
     if held.is_empty() {
-        return Ok(());
+        return Ok(generation);
     }
-    let cleared: BTreeSet<(Id, ClearedField)> = cleared_after(
+    let cleared = cleared_after(
         &find_cleared_fields(&mut *connection, subject).await?,
         generation,
     )
-    .intersection(&held)
-    .copied()
-    .collect();
+    .within(&held);
     if cleared.is_empty() {
-        return Ok(());
+        return Ok(generation);
     }
     let head = find_current_document(connection, subject).await?;
     if document.reintroduces_presentation(head.as_ref(), &cleared) {
         return Err(RedactionGuardError::RedactedContent);
     }
-    Ok(())
+    Ok(generation)
 }
 
 pub(crate) async fn find_current_document(

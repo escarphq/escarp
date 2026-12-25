@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 
 use axum::{
-    Json, Router,
+    Extension, Json, Router,
     extract::{
         FromRequest, Path, Query, Request, State,
         rejection::{PathRejection, QueryRejection},
@@ -24,8 +24,9 @@ use super::{
     addresses, changes, check_bot_publishing_allowance, check_publishing_allowance,
     check_restore_allowance, check_restore_preconditions, comparisons, discussions,
     errors::{reject_document, reject_request_body},
-    find_article, find_random_article, find_revision, language_address_history, languages,
-    licence_consents, list_articles, list_revisions, notifications,
+    find_article, find_article_redaction_generation, find_random_article, find_revision,
+    language_address_history, languages, licence_consents, list_articles, list_revisions,
+    notifications,
     previews::load_previews,
     protections,
     responses::{
@@ -37,7 +38,9 @@ use super::{
     translations, watchlist,
 };
 use crate::{
-    accounts::{BotWrite, Contributor, ContributorSession, IdentityId},
+    accounts::{
+        BotPrincipal, BotWrite, Contributor, ContributorSession, CurrentSession, IdentityId,
+    },
     caching::{respond_with_public_json, respond_with_revalidated_json},
     content_language::{ContentLanguage, parse_language_filter, parse_requested_language},
     error::ApiError,
@@ -49,6 +52,7 @@ use crate::{
 
 const MAX_WRITE_REQUEST_BYTES: usize = 8 * 1024 * 1024;
 const NO_STORE: HeaderValue = HeaderValue::from_static("no-store");
+const PRIVATE_NO_STORE: HeaderValue = HeaderValue::from_static("private, no-store");
 const PREVIEW_INCLUDE: &str = "preview";
 
 pub(crate) fn routes() -> Router<AppState> {
@@ -59,6 +63,10 @@ pub(crate) fn routes() -> Router<AppState> {
         )
         .route("/api/v1/articles/random", get(get_random_article))
         .route("/api/v1/articles/{article}", get(get_article))
+        .route(
+            "/api/v1/articles/{article}/redaction-generation",
+            get(get_redaction_generation),
+        )
         .route(
             "/api/v1/articles/{article}/revisions",
             get(list_article_revisions).post(publish_article_revision),
@@ -179,6 +187,34 @@ async fn get_article(
         &article.slug,
         &ArticleResponse::from(&article),
     )
+}
+
+#[derive(Serialize)]
+struct RedactionGenerationResponse {
+    redaction_generation: RedactionGeneration,
+}
+
+async fn get_redaction_generation(
+    State(state): State<AppState>,
+    bot: Option<Extension<BotPrincipal>>,
+    session: Option<CurrentSession>,
+    path: Result<Path<String>, PathRejection>,
+) -> Result<Response, ApiError> {
+    if bot.is_none() && session.is_none() {
+        return Err(ApiError::unauthenticated(
+            "unauthenticated",
+            "a valid session or bot token is required",
+        ));
+    }
+    let lookup = parse_article_path(path)?;
+    let redaction_generation = find_article_redaction_generation(&state.db, &lookup).await?;
+    Ok((
+        [(CACHE_CONTROL, PRIVATE_NO_STORE)],
+        Json(RedactionGenerationResponse {
+            redaction_generation,
+        }),
+    )
+        .into_response())
 }
 
 async fn get_article_revision(

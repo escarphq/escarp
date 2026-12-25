@@ -6,7 +6,7 @@ use sqlx::PgPool;
 use uuid::Uuid;
 
 use super::{
-    CASE, HEADING, INTRO, PARAGRAPH, ROOT, SECRET, TestApp, document, profile_document,
+    CASE, HEADING, INTRO, PARAGRAPH, ROOT, SECRET, Session, TestApp, document, profile_document,
     profile_fixture, profile_request, request,
 };
 
@@ -192,7 +192,7 @@ enum RestoredDamage {
     TargetRemoved,
 }
 
-async fn replay_after_damaged_restore(app: &TestApp, damage: RestoredDamage) {
+async fn replay_after_damaged_restore(app: &TestApp, damage: RestoredDamage) -> (Session, String) {
     let admin = app.sign_in_administrator("admin_unread_names").await;
     let writer = app.sign_in("writer").await;
     let copier = app.sign_in("copier").await;
@@ -270,6 +270,7 @@ async fn replay_after_damaged_restore(app: &TestApp, damage: RestoredDamage) {
     assert!(!replaced.contains(LAYER_SECRET), "{replaced}");
     assert!(!replaced.contains(SECRET), "{replaced}");
     assert!(!replaced.contains("999"), "{replaced}");
+    (admin, article)
 }
 
 #[sqlx::test(migrations = "../migrations")]
@@ -282,6 +283,63 @@ async fn clears_every_draft_name_when_the_restored_revision_is_unreadable(pool: 
 async fn clears_every_draft_name_when_the_restored_revision_lacks_the_target(pool: PgPool) {
     let app = TestApp::new(pool);
     replay_after_damaged_restore(&app, RestoredDamage::TargetRemoved).await;
+}
+
+#[sqlx::test(migrations = "../migrations")]
+async fn rejects_stale_names_after_a_fallback_replay(pool: PgPool) {
+    let app = TestApp::new(pool);
+    let (admin, article) = replay_after_damaged_restore(&app, RestoredDamage::Unreadable).await;
+    let current = app
+        .send(
+            Method::GET,
+            &format!("/api/v1/articles/{article}"),
+            None,
+            None,
+        )
+        .await
+        .body;
+    let generation = app
+        .send(
+            Method::GET,
+            &format!("/api/v1/articles/{article}/redaction-generation"),
+            Some(&admin),
+            None,
+        )
+        .await
+        .body["redaction_generation"]
+        .as_u64()
+        .unwrap();
+    let mut stale = current["document"].clone();
+    stale["nodes"][GROUP]["name"] = json!(LAYER_SECRET);
+    let publish = |known: u64| {
+        json!({
+            "base_revision_id": current["revision"]["id"],
+            "summary": "Rename",
+            "document": stale,
+            "redaction_generation": known
+        })
+    };
+    let path = format!("/api/v1/articles/{article}/revisions");
+
+    let rejected = app
+        .send(
+            Method::POST,
+            &path,
+            Some(&admin),
+            Some(&publish(generation - 1)),
+        )
+        .await;
+    assert_eq!(rejected.status, StatusCode::CONFLICT, "{}", rejected.body);
+    assert_eq!(rejected.error_code(), "redacted_content");
+    let fresh = app
+        .send(
+            Method::POST,
+            &path,
+            Some(&admin),
+            Some(&publish(generation)),
+        )
+        .await;
+    assert_eq!(fresh.status, StatusCode::CREATED, "{}", fresh.body);
 }
 
 async fn replay_unreadable_profile(app: &TestApp, is_draft_readable: bool) {

@@ -6,7 +6,7 @@ use rhemon_core::document::Document;
 use serde::{Serialize, Serializer};
 use uuid::Uuid;
 
-use super::{ArticleSlug, ArticleTitle, RedactionGeneration, TextKind};
+use super::{ArticleSlug, ArticleTitle, TextKind};
 use crate::accounts::{IdentityId, IdentityKind};
 use crate::content_language::ContentLanguage;
 use crate::licences::LicenceReference;
@@ -144,7 +144,6 @@ pub struct ArticleRevision {
     pub translation_source: Option<TranslationSource>,
     pub revision: RevisionMetadata,
     pub document: Document,
-    pub redaction_generation: RedactionGeneration,
 }
 
 #[derive(Debug, Clone, PartialEq, Eq)]

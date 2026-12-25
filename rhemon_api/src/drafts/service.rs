@@ -25,9 +25,10 @@ use crate::{
         ArticleId, ArticleLookup, ArticleSlug, ArticleSlugError, CreateArticleError, NewArticle,
         PublishRevisionError, Publisher, PublishingLimits, RedactionGeneration,
         RedactionGuardError, RedactionSubject, RevisionId, RevisionSummary, TextKind,
-        check_cleared_presentation, check_redactions, cleared_after, create_article_in_transaction,
-        find_cleared_fields, find_head_document_bytes, find_redaction_generation,
-        find_subject_of_revision, lock_subject_for_creation, publish_revision_in_transaction,
+        check_cleared_presentation, check_redactions, cleared_after, cleared_between,
+        create_article_in_transaction, find_cleared_fields, find_head_document_bytes,
+        find_redaction_generation, find_subject_of_revision, lock_subject_for_creation,
+        publish_revision_in_transaction,
     },
     content_language::ContentLanguage,
     document_reads::{DocumentReadPermit, DocumentReads, DocumentReadsBusy},
@@ -280,15 +281,18 @@ pub async fn create_draft(
         &validated.document,
     )
     .await?;
-    if let Some(subject) = redaction_subject(target.kind(), subject) {
-        check_cleared_presentation(
-            &mut transaction,
-            subject,
-            &validated.document,
-            redaction_generation,
-        )
-        .await?;
-    }
+    let redaction_generation = match redaction_subject(target.kind(), subject) {
+        Some(subject) => {
+            check_cleared_presentation(
+                &mut transaction,
+                subject,
+                &validated.document,
+                redaction_generation,
+            )
+            .await?
+        }
+        None => RedactionGeneration::default(),
+    };
     repository::insert_draft(
         &mut transaction,
         &NewDraft {
@@ -476,15 +480,18 @@ pub async fn save_draft(
         &validated.document,
     )
     .await?;
-    if let Some(subject) = redaction_subject(locked.kind, subject) {
-        check_cleared_presentation(
-            &mut transaction,
-            subject,
-            &validated.document,
-            redaction_generation,
-        )
-        .await?;
-    }
+    let redaction_generation = match redaction_subject(locked.kind, subject) {
+        Some(subject) => {
+            check_cleared_presentation(
+                &mut transaction,
+                subject,
+                &validated.document,
+                redaction_generation,
+            )
+            .await?
+        }
+        None => RedactionGeneration::default(),
+    };
     if stored.bytes > locked.document_bytes {
         let usage = repository::find_usage(&mut transaction, owner, Some(draft)).await?;
         if let Some(exceeded) = exceeded_usage(&usage, 0, stored.bytes, limits) {
@@ -542,9 +549,70 @@ pub async fn delete_draft(
     Ok(())
 }
 
+pub struct DraftHeadReservation<'a> {
+    reserved_bytes: Option<i32>,
+    _permit: Option<DocumentReadPermit<'a>>,
+}
+
 pub async fn find_draft(
     db: &PgPool,
     reads: &DocumentReads,
+    owner: IdentityId,
+    draft: DraftId,
+) -> Result<Draft, FindDraftError> {
+    let head = reserve_draft_head(db, reads, owner, draft).await?;
+    read_draft(db, &head, owner, draft).await
+}
+
+pub async fn reserve_draft_head<'a>(
+    db: &PgPool,
+    reads: &'a DocumentReads,
+    owner: IdentityId,
+    draft: DraftId,
+) -> Result<DraftHeadReservation<'a>, FindDraftError> {
+    let unreserved = DraftHeadReservation {
+        reserved_bytes: None,
+        _permit: None,
+    };
+    let mut connection = db.acquire().await?;
+    let Some((subject, stored)) =
+        repository::find_draft_subject(&mut *connection, owner, draft).await?
+    else {
+        return Ok(unreserved);
+    };
+    let records = find_cleared_fields(&mut *connection, subject).await?;
+    if cleared_after(&records, stored).is_empty() {
+        return Ok(unreserved);
+    }
+    let head_bytes = find_subject_bytes(&mut connection, subject)
+        .await?
+        .unwrap_or(0);
+    drop(connection);
+    let permit = reads
+        .reserve(u64::try_from(head_bytes).unwrap_or(u64::MAX))
+        .await
+        .map_err(FindDraftError::Busy)?;
+    Ok(DraftHeadReservation {
+        reserved_bytes: Some(head_bytes),
+        _permit: Some(permit),
+    })
+}
+
+async fn find_subject_bytes(
+    connection: &mut PgConnection,
+    subject: RedactionSubject,
+) -> Result<Option<i32>, sqlx::Error> {
+    match subject {
+        RedactionSubject::Article(article) => find_head_document_bytes(connection, article).await,
+        RedactionSubject::Profile(identity) => {
+            find_current_profile_document_bytes(connection, identity).await
+        }
+    }
+}
+
+pub async fn read_draft(
+    db: &PgPool,
+    head: &DraftHeadReservation<'_>,
     owner: IdentityId,
     draft: DraftId,
 ) -> Result<Draft, FindDraftError> {
@@ -569,7 +637,7 @@ pub async fn find_draft(
             Some(subject) => {
                 find_served_generation(
                     &mut snapshot,
-                    reads,
+                    head,
                     subject,
                     &validated.document,
                     stored_generation,
@@ -604,29 +672,27 @@ async fn heal_stored_draft(
 
 async fn find_served_generation(
     connection: &mut PgConnection,
-    reads: &DocumentReads,
+    head: &DraftHeadReservation<'_>,
     subject: RedactionSubject,
     document: &Document,
     stored: RedactionGeneration,
 ) -> Result<RedactionGeneration, FindDraftError> {
     let current = find_redaction_generation(&mut *connection, subject).await?;
-    let cleared = cleared_after(
+    let cleared = cleared_between(
         &find_cleared_fields(&mut *connection, subject).await?,
         stored,
+        current,
     );
-    if document.held_presentation().is_disjoint(&cleared) {
+    if cleared.within(&document.held_presentation()).is_empty() {
         return Ok(current);
     }
-    let head_bytes = match subject {
-        RedactionSubject::Article(article) => find_head_document_bytes(connection, article).await?,
-        RedactionSubject::Profile(identity) => {
-            find_current_profile_document_bytes(connection, identity).await?
-        }
-    };
-    let _permit = reads
-        .reserve(u64::try_from(head_bytes.unwrap_or(0)).unwrap_or(u64::MAX))
-        .await
-        .map_err(FindDraftError::Busy)?;
+    let head_bytes = find_subject_bytes(connection, subject).await?.unwrap_or(0);
+    if head
+        .reserved_bytes
+        .is_none_or(|reserved| head_bytes > reserved)
+    {
+        return Ok(stored);
+    }
     let stale = find_stale_presentation(connection, subject, document, &cleared).await?;
     Ok(if stale.is_some() { stored } else { current })
 }

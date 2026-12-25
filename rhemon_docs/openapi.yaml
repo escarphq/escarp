@@ -2628,6 +2628,44 @@ paths:
           $ref: "#/components/responses/NotModified"
         "404":
           $ref: "#/components/responses/NotFound"
+  /api/v1/articles/{article}/redaction-generation:
+    get:
+      operationId: getArticleRedactionGeneration
+      summary: Get the redaction generation of an article
+      description: >
+        Returns the redaction generation of an article for clients that edit
+        it. Read the generation first and the document afterwards, and send
+        the generation you read before loading that document with the next
+        write based on it. Never refresh the generation without reloading the
+        document: a generation read after the document can be newer than the
+        document and lets a stale document through. Requires a signed-in
+        account or a bot token.
+      tags: [articles]
+      security:
+        - sessionCookie: []
+        - botToken: []
+      parameters:
+        - $ref: "#/components/parameters/Article"
+      responses:
+        "200":
+          description: The current redaction generation of the article.
+          headers:
+            Cache-Control:
+              schema:
+                type: string
+                const: private, no-store
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [redaction_generation]
+                properties:
+                  redaction_generation:
+                    $ref: "#/components/schemas/RedactionGeneration"
+        "401":
+          $ref: "#/components/responses/Unauthenticated"
+        "404":
+          $ref: "#/components/responses/NotFound"
   /api/v1/articles/{article}/revisions:
     get:
       operationId: listArticleRevisions
@@ -2772,6 +2810,12 @@ paths:
                 licence:
                   $ref: "#/components/schemas/LicenceReference"
                 redaction_generation:
+                  description: >
+                    The generation read before the document this write is based on:
+                    from `GET /api/v1/articles/{article}/redaction-generation` for
+                    published articles and translation sources, or from the draft.
+                    Read it first, then the document; never refresh it without reloading
+                    the document.
                   $ref: "#/components/schemas/RedactionGeneration"
       responses:
         "201":
@@ -4890,6 +4934,12 @@ paths:
                 document:
                   $ref: "#/components/schemas/Document"
                 redaction_generation:
+                  description: >
+                    The generation read before the document this write is based on:
+                    from `GET /api/v1/articles/{article}/redaction-generation` for
+                    published articles and translation sources, or from the draft.
+                    Read it first, then the document; never refresh it without reloading
+                    the document.
                   $ref: "#/components/schemas/RedactionGeneration"
       responses:
         "201":
@@ -5028,6 +5078,12 @@ paths:
                 text_kind:
                   $ref: "#/components/schemas/TextKind"
                 redaction_generation:
+                  description: >
+                    The generation read before the document this write is based on:
+                    from `GET /api/v1/articles/{article}/redaction-generation` for
+                    published articles and translation sources, or from the draft.
+                    Read it first, then the document; never refresh it without reloading
+                    the document.
                   $ref: "#/components/schemas/RedactionGeneration"
       responses:
         "200":
@@ -11027,7 +11083,6 @@ components:
         - translation_source
         - revision
         - document
-        - redaction_generation
       properties:
         id:
           type: string
@@ -11053,20 +11108,25 @@ components:
           $ref: "#/components/schemas/Revision"
         document:
           $ref: "#/components/schemas/Document"
-        redaction_generation:
-          $ref: "#/components/schemas/RedactionGeneration"
     RedactionGeneration:
       type: integer
       format: int64
       minimum: 0
       description: >
-        The number of redactions of the article or profile when the document
-        was read. Clients that edit the document send it back unchanged with
-        their next write; a missing value counts as 0. A write that brings
-        back a layer name or a connector description that a later redaction
-        cleared is rejected with `409 redacted_content`, unless the value
-        equals the one in the current document. The value stays the same
-        when redactions are applied again after a restore.
+        The time of the newest redaction of the article or profile, in
+        microseconds since the Unix epoch, or 0 without redactions. Keep it
+        as an exact integer; never round it. Read it before the document it
+        belongs to, either from
+        `GET /api/v1/articles/{article}/redaction-generation`, a draft or the
+        own profile document, and send that value unchanged with the next
+        write based on the document; a missing value counts as 0. Never
+        refresh it without reloading the document. A write that brings back
+        a layer name or a connector description that a redaction after this
+        generation cleared is rejected with `409 redacted_content`, unless
+        the value equals the one in the current document. Values above the
+        current generation count as the current generation. The value can
+        grow when redactions are applied again after a restore, so clients
+        that read it before the restore reload the document.
     ArticleReference:
       type: object
       description: The article a response belongs to, with its current address.

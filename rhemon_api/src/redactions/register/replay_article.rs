@@ -18,8 +18,8 @@ use super::{
 use crate::{
     accounts::IdentityId,
     articles::{
-        NEUTRAL_ADDRESS_REASON, RedactionSubject, advance_served_content, derive_preview,
-        load_stored_mappings,
+        NEUTRAL_ADDRESS_REASON, RedactionSubject, advance_served_content, clearing_any_element,
+        derive_preview, load_stored_mappings,
     },
     audit::{AuditEvent, record_audit_event},
     document_reads::DocumentReads,
@@ -780,13 +780,11 @@ pub(super) async fn replay_article(
             head_after = document;
         }
     }
-    repository::insert_cleared_fields(
-        connection,
-        replay_id,
-        article_id,
-        &cleared.outside(&scope.retired),
-    )
-    .await?;
+    let mut cleared_fields = cleared.outside(&scope.retired);
+    if (scope.clears_all_names || applied.fallbacks > 0) && !scope.retired.is_empty() {
+        cleared_fields = clearing_any_element(cleared_fields);
+    }
+    repository::insert_cleared_fields(connection, replay_id, article_id, &cleared_fields).await?;
 
     if !addresses.addresses.is_empty() {
         repository::redact_addresses(connection, replay_id, &addresses.addresses).await?;

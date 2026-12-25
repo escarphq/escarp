@@ -9,13 +9,14 @@ const SEARCH_ROUTE: &str = "/api/v1/search";
 const ARTICLE_CREATION_ROUTE: &str = "/api/v1/articles";
 const REVISION_PUBLICATION_ROUTE: &str = "/api/v1/articles/{article}/revisions";
 
-const READ_ROUTES: [&str; 17] = [
+const READ_ROUTES: [&str; 18] = [
     "/api/v1/articles",
     "/api/v1/articles/random",
     "/api/v1/articles/{article}",
     "/api/v1/articles/{article}/address-changes",
     "/api/v1/articles/{article}/comparison",
     "/api/v1/articles/{article}/language-changes",
+    "/api/v1/articles/{article}/redaction-generation",
     "/api/v1/articles/{article}/revisions",
     "/api/v1/articles/{article}/revisions/{revision}",
     "/api/v1/articles/{article}/translations",

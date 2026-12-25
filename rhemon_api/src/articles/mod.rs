@@ -76,11 +76,12 @@ pub use previews::{
 pub(crate) use previews::{advance_served_content, derive_preview};
 pub use protections::{ArticleProtected, EditArticleError};
 pub(crate) use redaction_guard::{
-    DraftRedaction, RedactionContext, RedactionSubject, UUID_PATTERN, check_cleared_presentation,
-    check_profile_document_resolved, check_redactions, cleared_after, cleared_columns,
-    find_cleared_fields, find_current_document, find_head_document, find_head_document_bytes,
-    find_redaction_generation, find_redactions_holding_draft, load_redaction_context,
-    load_stored_mappings, lock_subject_for_creation, may_draft_hold_redacted_content,
+    ClearedSet, DraftRedaction, RedactionContext, RedactionSubject, UUID_PATTERN,
+    check_cleared_presentation, check_profile_document_resolved, check_redactions, cleared_after,
+    cleared_between, cleared_columns, clearing_any_element, find_cleared_fields,
+    find_current_document, find_head_document, find_head_document_bytes, find_redaction_generation,
+    find_redactions_holding_draft, load_redaction_context, load_stored_mappings,
+    lock_subject_for_creation, may_draft_hold_redacted_content,
 };
 pub use redaction_guard::{RedactionGeneration, RedactionGuardError, find_subject_of_revision};
 pub use restores::{
@@ -97,8 +98,8 @@ pub use search::{
 };
 pub use service::{
     CreateArticleError, FindArticleError, PublishRevisionError, StoredDocumentError,
-    create_article, find_article, find_random_article, find_revision, list_articles,
-    list_revisions, publish_revision,
+    create_article, find_article, find_article_redaction_generation, find_random_article,
+    find_revision, list_articles, list_revisions, publish_revision,
 };
 pub(crate) use service::{
     NewArticle, article_exists, create_article_in_transaction, publish_revision_in_transaction,

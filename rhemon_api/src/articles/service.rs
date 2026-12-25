@@ -603,6 +603,21 @@ pub async fn find_article<'a>(
     find_article_revision(db, reads, article, None).await
 }
 
+pub async fn find_article_redaction_generation(
+    db: &PgPool,
+    article: &ArticleLookup,
+) -> Result<RedactionGeneration, FindArticleError> {
+    let mut connection = db.acquire().await?;
+    let head = repository::find_article_head(&mut connection, article)
+        .await?
+        .ok_or(FindArticleError::NotFound)?;
+    Ok(find_redaction_generation(
+        &mut *connection,
+        RedactionSubject::Article(head.id.as_uuid()),
+    )
+    .await?)
+}
+
 pub async fn find_revision<'a>(
     db: &PgPool,
     reads: &'a DocumentReads,
@@ -669,8 +684,6 @@ async fn read_stored_revision(
         None => None,
     };
     let revision = RevisionMetadata::from(row.revision);
-    let redaction_generation =
-        find_redaction_generation(db, RedactionSubject::Article(row.article_id.as_uuid())).await?;
     let stored = repository::load_revision_document(db, revision.id).await?;
     let document = parse_stored_document(revision.id, stored)?;
     Ok(ArticleRevision {
@@ -683,7 +696,6 @@ async fn read_stored_revision(
         translation_source,
         revision,
         document,
-        redaction_generation,
     })
 }
 

@@ -276,6 +276,15 @@ async fn bots_read_public_content_and_introspect(pool: PgPool) {
         .await
         .expect(StatusCode::OK);
     assert_eq!(searched.headers["ratelimit-remaining"], "298");
+    let generation = read_as_bot(
+        &app,
+        &format!("/api/v1/articles/{}/redaction-generation", article.id),
+        &token,
+    )
+    .await
+    .expect(StatusCode::OK);
+    assert_eq!(generation.body["redaction_generation"], 0);
+    assert_eq!(generation.headers["cache-control"], "private, no-store");
 
     let introspected = read_as_bot(&app, "/api/v1/bot", &token)
         .await
@@ -313,6 +322,12 @@ async fn bots_read_public_content_and_introspect(pool: PgPool) {
     app.read("/api/v1/bot", None)
         .await
         .expect_error(StatusCode::UNAUTHORIZED, "invalid_token");
+    app.read(
+        &format!("/api/v1/articles/{}/redaction-generation", article.id),
+        None,
+    )
+    .await
+    .expect_error(StatusCode::UNAUTHORIZED, "unauthenticated");
 }
 
 #[sqlx::test(migrations = "../migrations")]

@@ -3,9 +3,8 @@
 use std::collections::BTreeSet;
 
 use rhemon_core::document::{
-    CURRENT_SCHEMA_VERSION, ClearedField, Document, DocumentKind, DraftRewrite,
-    DraftRewriteContext, DraftStep, Id, NodeKind, ValidationLevel, redaction_fallback_document,
-    rewrite_draft,
+    CURRENT_SCHEMA_VERSION, Document, DocumentKind, DraftRewrite, DraftRewriteContext, DraftStep,
+    Id, NodeKind, ValidationLevel, redaction_fallback_document, rewrite_draft,
 };
 use serde_json::Value;
 use sqlx::PgConnection;
@@ -16,10 +15,10 @@ use crate::{
     accounts::IdentityId,
     accounts::{find_current_profile_document_bytes, find_current_profile_document_value},
     articles::{
-        DraftRedaction, RedactionContext, RedactionGeneration, RedactionSubject, UUID_PATTERN,
-        cleared_after, cleared_columns, find_cleared_fields, find_current_document,
-        find_head_document, find_head_document_bytes, find_redaction_generation,
-        find_redactions_holding_draft, load_redaction_context,
+        ClearedSet, DraftRedaction, RedactionContext, RedactionGeneration, RedactionSubject,
+        UUID_PATTERN, cleared_after, cleared_between, cleared_columns, find_cleared_fields,
+        find_current_document, find_head_document, find_head_document_bytes,
+        find_redaction_generation, find_redactions_holding_draft, load_redaction_context,
     },
     document_reads::{DocumentReadPermit, DocumentReads, DocumentReadsBusy},
     media::{RetainedMedia, referenced_media, replace_draft_media},
@@ -160,7 +159,7 @@ pub(crate) async fn find_drafts_holding(
         return Ok(Vec::new());
     }
     let cleared = find_cleared_fields(&mut *connection, subject).await?;
-    let (cleared_elements, cleared_fields, cleared_ordinals) = cleared_columns(&cleared);
+    let (cleared_elements, cleared_fields, cleared_generations) = cleared_columns(&cleared);
     let scanned_keys: Value = scan
         .retired
         .iter()
@@ -201,9 +200,19 @@ pub(crate) async fn find_drafts_holding(
                OR EXISTS (
                    SELECT 1
                    FROM unnest($8::uuid[], $9::text[], $10::bigint[])
-                       AS cleared (element_id, field, ordinal)
-                   WHERE cleared.ordinal > document_drafts.redaction_generation
-                     AND CASE WHEN cleared.field = 'name'
+                       AS cleared (element_id, field, generation)
+                   WHERE cleared.generation > document_drafts.redaction_generation
+                     AND CASE
+                         WHEN cleared.element_id = '00000000-0000-0000-0000-000000000000'
+                         THEN EXISTS (
+                             SELECT 1
+                             FROM jsonb_each(document_drafts.document -> 'nodes') AS node (id, value)
+                             WHERE CASE WHEN cleared.field = 'name'
+                                 THEN node.value ? 'name'
+                                 ELSE node.value ->> 'type' = 'connector'
+                             END
+                         )
+                         WHEN cleared.field = 'name'
                          THEN document_drafts.document -> 'nodes'
                              -> cleared.element_id::text ? 'name'
                          ELSE document_drafts.document -> 'nodes'
@@ -301,7 +310,7 @@ pub(crate) async fn find_drafts_holding(
     .bind(scan.clears_all_names)
     .bind(&cleared_elements)
     .bind(&cleared_fields)
-    .bind(&cleared_ordinals)
+    .bind(&cleared_generations)
     .fetch_all(connection)
     .await
 }
@@ -484,7 +493,7 @@ async fn rewrite_draft_row(
     draft: DraftId,
     context: &DraftRewriteContext<'_>,
     first_step: DraftStep,
-    cleared: &BTreeSet<(Id, ClearedField)>,
+    cleared: &ClearedSet,
 ) -> Result<Option<BTreeSet<Id>>, sqlx::Error> {
     let row: DraftRow = sqlx::query_as(
         "SELECT document_drafts.owner_id,
@@ -516,9 +525,10 @@ async fn rewrite_draft_row(
     let mut step = first_step;
     let rewrite = loop {
         let mut rewrite = rewrite_draft(&row.document, context, step);
+        let held = cleared.within(&rewrite.document.held_presentation());
         rewrite.document = rewrite
             .document
-            .without_reintroduced_presentation(Some(context.head), cleared);
+            .without_reintroduced_presentation(Some(context.head), &held);
         if stored.as_ref() == Some(&rewrite.document)
             || serde_json::to_value(&rewrite.document).ok().as_ref() == Some(&row.document)
         {
@@ -742,7 +752,7 @@ pub(crate) async fn heal_stale_draft(
             draft,
             &context,
             *first_step,
-            &BTreeSet::new(),
+            &ClearedSet::default(),
         )
         .await?;
         if rewritten.is_some() {
@@ -871,13 +881,9 @@ pub(crate) async fn find_stale_presentation(
     connection: &mut PgConnection,
     subject: RedactionSubject,
     document: &Document,
-    cleared: &BTreeSet<(Id, ClearedField)>,
+    cleared: &ClearedSet,
 ) -> Result<Option<Document>, sqlx::Error> {
-    let held: BTreeSet<(Id, ClearedField)> = document
-        .held_presentation()
-        .intersection(cleared)
-        .copied()
-        .collect();
+    let held = cleared.within(&document.held_presentation());
     if held.is_empty() {
         return Ok(None);
     }
@@ -897,15 +903,17 @@ pub(crate) async fn heal_stale_presentation(
     subject: Uuid,
     kind: DraftKind,
 ) -> Result<bool, DraftRewriteError> {
-    let generation: RedactionGeneration =
+    let redaction_subject = subject_of(kind.document_kind(), subject);
+    let current = find_redaction_generation(&mut *connection, redaction_subject).await?;
+    let stored: RedactionGeneration =
         sqlx::query_scalar("SELECT redaction_generation FROM document_drafts WHERE id = $1")
             .bind(draft)
             .fetch_one(&mut *connection)
             .await?;
-    let redaction_subject = subject_of(kind.document_kind(), subject);
-    let cleared = cleared_after(
+    let cleared = cleared_between(
         &find_cleared_fields(&mut *connection, redaction_subject).await?,
-        generation,
+        stored,
+        current,
     );
     if cleared.is_empty() {
         return Ok(false);
@@ -919,7 +927,6 @@ pub(crate) async fn heal_stale_presentation(
     else {
         return Ok(false);
     };
-    let current = find_redaction_generation(&mut *connection, redaction_subject).await?;
     write_healed_presentation(connection, draft, redaction_subject, &cleaned, current).await?;
     Ok(true)
 }

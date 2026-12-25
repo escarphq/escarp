@@ -12,7 +12,9 @@ use super::{
 };
 use crate::{
     accounts::{IdentityId, ProfileRevisionId},
-    articles::{ArticleId, ArticleSlug, RedactionGeneration, RevisionId, TextKind},
+    articles::{
+        ArticleId, ArticleSlug, RedactionGeneration, RedactionSubject, RevisionId, TextKind,
+    },
     content_language::ContentLanguage,
 };
 
@@ -601,6 +603,38 @@ pub(super) async fn find_metadata(
     .fetch_optional(executor)
     .await?;
     Ok(row.map(DraftMetadata::from))
+}
+
+pub(super) async fn find_draft_subject(
+    executor: impl PgExecutor<'_>,
+    owner: IdentityId,
+    draft: DraftId,
+) -> Result<Option<(RedactionSubject, RedactionGeneration)>, sqlx::Error> {
+    let row: Option<(String, Option<Uuid>, RedactionGeneration)> = sqlx::query_as(
+        "SELECT document_drafts.kind,
+                CASE WHEN document_drafts.kind = 'profile' THEN document_drafts.owner_id
+                     ELSE COALESCE(article_drafts.article_id, translation_sources.article_id)
+                END,
+                document_drafts.redaction_generation
+         FROM document_drafts
+         LEFT JOIN article_drafts ON article_drafts.draft_id = document_drafts.id
+         LEFT JOIN article_revisions AS translation_sources
+             ON translation_sources.id = article_drafts.translation_source_revision_id
+         WHERE document_drafts.id = $1 AND document_drafts.owner_id = $2",
+    )
+    .bind(draft)
+    .bind(owner)
+    .fetch_optional(executor)
+    .await?;
+    Ok(row.and_then(|(kind, subject, generation)| {
+        let subject = subject?;
+        let subject = if kind == DraftKind::Profile.as_str() {
+            RedactionSubject::Profile(subject)
+        } else {
+            RedactionSubject::Article(subject)
+        };
+        Some((subject, generation))
+    }))
 }
 
 pub(super) async fn find_draft(

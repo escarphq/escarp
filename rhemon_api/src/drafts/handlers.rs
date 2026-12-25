@@ -17,8 +17,8 @@ use uuid::Uuid;
 
 use super::{
     DraftChanges, DraftFilter, DraftId, DraftKind, DraftTarget, DraftVersion, create_draft,
-    delete_draft, find_draft, find_draft_kind, find_publication_replay, list_drafts, publish_draft,
-    publish_profile_draft, read_profile_publication_replay,
+    delete_draft, find_draft_kind, find_publication_replay, list_drafts, publish_draft,
+    publish_profile_draft, read_draft, read_profile_publication_replay, reserve_draft_head,
     responses::{DraftListResponse, DraftResponse, SavedDraftResponse},
     save_draft,
 };
@@ -257,8 +257,9 @@ async fn get_draft(
     path: Result<Path<String>, PathRejection>,
 ) -> Result<Response, ApiError> {
     let draft = parse_draft_path(path)?;
+    let head = reserve_draft_head(&state.db, &state.document_reads, session.user_id, draft).await?;
     let _document_work = state.drafts.begin_document_work()?;
-    let draft = find_draft(&state.db, &state.document_reads, session.user_id, draft).await?;
+    let draft = read_draft(&state.db, &head, session.user_id, draft).await?;
     Ok(Json(DraftResponse::from(&draft)).into_response())
 }
 
