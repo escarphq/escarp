@@ -5,6 +5,7 @@ export const TOKEN_ID = '0198f2d0-0000-7000-8000-000000000702';
 export const SECOND_TOKEN_ID = '0198f2d0-0000-7000-8000-000000000703';
 export const REQUEST_ID = '0198f2d0-0000-7000-8000-000000000704';
 export const TOKEN_SECRET = `rbt_${'a1'.repeat(32)}0badc0de`;
+export const RULES_VERSION = '2027-01-15';
 
 export function createBotJson(changes: Record<string, unknown> = {}): Record<string, unknown> {
 	return {
@@ -23,7 +24,8 @@ export function createBotJson(changes: Record<string, unknown> = {}): Record<str
 		last_decisions: [],
 		active_tokens: 0,
 		last_used_at: null,
-		rules_version: '1',
+		rules_version: RULES_VERSION,
+		rules_accepted: true,
 		created_at: '2026-12-20T10:00:00Z',
 		version: 1,
 		...changes

@@ -33,6 +33,7 @@ const ACTION_LABELS: ReadonlyMap<string, Describe> = new Map([
 	['bot.disabled', m.console_audit_action_bot_disabled],
 	['bot.enabled', m.console_audit_action_bot_enabled],
 	['bot.retired', m.console_audit_action_bot_retired],
+	['bot.rules_accepted', m.console_audit_action_bot_rules_accepted],
 	['bot.token_created', m.console_audit_action_bot_token_created],
 	['bot.token_revoked', m.console_audit_action_bot_token_revoked],
 	['bot.tokens_revoked', m.console_audit_action_bot_tokens_revoked],

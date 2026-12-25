@@ -48,6 +48,7 @@ const listed = {
 	active_tokens: 2,
 	last_used_at: null,
 	rules_version: '1',
+	rules_accepted: true,
 	created_at: '2026-12-19T10:00:00Z',
 	version: 4,
 	ended_capabilities: [
@@ -116,6 +117,21 @@ describe('listBotActions', () => {
 			grantRequests: false,
 			enable: false,
 			decline: true,
+			retire: true
+		});
+	});
+
+	it('offers no grants without consent to the current rules', () => {
+		const bot = readBot({ ...listed, rules_accepted: false });
+		if (bot === null) throw new Error('unreadable bot');
+		expect(bot.rulesAccepted).toBe(false);
+		expect(listBotActions(bot, MODERATOR_ID)).toMatchObject({
+			grantable: [],
+			grantRequests: false,
+			revoke: true,
+			decline: true,
+			enable: true,
+			revokeTokens: true,
 			retire: true
 		});
 	});

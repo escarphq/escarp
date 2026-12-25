@@ -113,6 +113,11 @@
 		{#if own}
 			<Notice title={m.console_bots_own_title()}>{m.console_bots_own_text()}</Notice>
 		{/if}
+		{#if current.state !== 'retired' && !current.rulesAccepted}
+			<Notice title={m.console_bots_rules_pending_title()}>
+				{m.console_bots_rules_pending()}
+			</Notice>
+		{/if}
 		<BotFacts bot={current} />
 		<BotCapabilities bot={current} {available} onaction={start} />
 		<BotDecisions decisions={current.lastDecisions} />

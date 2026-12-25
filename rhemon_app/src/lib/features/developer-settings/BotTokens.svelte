@@ -7,7 +7,7 @@
 	import SettingsPanel from '#lib/features/account-settings/SettingsPanel.svelte';
 	import StatusMessage from '#lib/features/account-settings/StatusMessage.svelte';
 	import { m } from '#lib/paraglide/messages.js';
-	import { loadBotTokens, type Bot, type BotToken } from './api.ts';
+	import { acceptsNewAccess, loadBotTokens, type Bot, type BotToken } from './api.ts';
 	import BotTokenEntry from './BotTokenEntry.svelte';
 	import CreateTokenDialog from './CreateTokenDialog.svelte';
 	import { describeBotFailure } from './failures.ts';
@@ -28,7 +28,7 @@
 	let heading = $state<HTMLHeadingElement>();
 
 	const activeTokens = $derived(tokens?.filter((token) => token.state === 'active') ?? []);
-	const canCreate = $derived(bot.state === 'active' || bot.state === 'paused');
+	const canCreate = $derived(acceptsNewAccess(bot));
 
 	onMount(() => {
 		void load();

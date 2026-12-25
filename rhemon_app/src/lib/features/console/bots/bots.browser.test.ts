@@ -64,6 +64,7 @@ function createBot(changes: Record<string, unknown> = {}) {
 		active_tokens: 2,
 		last_used_at: null,
 		rules_version: '1',
+		rules_accepted: true,
 		created_at: '2026-12-17T10:00:00Z',
 		version: 3,
 		...changes
@@ -178,6 +179,17 @@ describe('the bot details', () => {
 		await expect.element(page.getByRole('button', { name: /^Decline/ })).toBeVisible();
 		expect(page.getByRole('button', { name: /^Grant/ }).elements()).toEqual([]);
 		expect(page.getByRole('button', { name: 'Enable bot' }).elements()).toEqual([]);
+	});
+
+	it('offers no grants without consent to the current rules', async () => {
+		bot = createBot({ rules_accepted: false });
+		serve(['bots.manage']);
+		await openConsolePage(1280, BotDetails, { botId: BOT_ID });
+
+		await expect.element(page.getByText('No valid consent to the rules for bots')).toBeVisible();
+		await expect.element(page.getByRole('button', { name: /^Decline/ })).toBeVisible();
+		expect(page.getByRole('button', { name: /^Grant/ }).elements()).toEqual([]);
+		expect(listWrites(calls)).toEqual([]);
 	});
 
 	it('disables a bot only with a reason and never names the owner as moderator', async () => {

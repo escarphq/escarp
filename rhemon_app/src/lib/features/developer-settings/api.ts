@@ -11,7 +11,6 @@ import {
 import { readOptionalTimestamp, readTimestamp } from '#lib/api/timestamps.ts';
 import { sendAccountChange } from '#lib/features/account-settings/api.ts';
 
-const BOT_RULES_VERSION = '1';
 export const BOT_CAPABILITIES = ['articles.create', 'articles.edit'] as const;
 const BOT_STATES = ['active', 'paused', 'disabled', 'retired'] as const;
 const REQUEST_DECISIONS = ['granted', 'declined', 'withdrawn'] as const;
@@ -83,6 +82,12 @@ export interface Bot {
 	lastUsedAt: string | null;
 	createdAt: string;
 	version: number;
+	rulesAccepted: boolean;
+}
+
+export interface OwnBots {
+	bots: Bot[];
+	currentRulesVersion: string | null;
 }
 
 export interface BotToken {
@@ -121,22 +126,20 @@ export interface NewBotToken {
 	currentPassword: string;
 }
 
-export async function loadOwnBots(): Promise<ApiOutcome<Bot[]>> {
-	return interpretResult(await getApiJson('/api/v1/account/bots'), (body) =>
-		isRecord(body) ? readAll(body.bots, readBot) : null
-	);
+export async function loadOwnBots(): Promise<ApiOutcome<OwnBots>> {
+	return interpretResult(await getApiJson('/api/v1/account/bots'), readOwnBots);
 }
 
 export async function loadBot(botId: string): Promise<ApiOutcome<Bot>> {
 	return interpretResult(await getApiJson(botPath(botId)), readBotResponse);
 }
 
-export async function createBot(bot: NewBot): Promise<ApiOutcome<Bot>> {
+export async function createBot(bot: NewBot, rulesVersion: string): Promise<ApiOutcome<Bot>> {
 	const result = await sendAccountChange('POST', '/api/v1/bots', {
 		username: bot.username,
 		description: bot.description,
 		source_url: bot.sourceUrl,
-		rules: { version: BOT_RULES_VERSION }
+		rules: { version: rulesVersion }
 	});
 	return interpretResult(result, readBotResponse);
 }
@@ -222,8 +225,12 @@ export async function revokeAllBotTokens(botId: string): Promise<ApiOutcome<numb
 	);
 }
 
-export function acceptsRequests(bot: Bot): boolean {
+export function isUsable(bot: Bot): boolean {
 	return bot.state === 'active' || bot.state === 'paused';
+}
+
+export function acceptsNewAccess(bot: Bot): boolean {
+	return isUsable(bot) && bot.rulesAccepted;
 }
 
 function botPath(botId: string): ApiPath {
@@ -237,6 +244,17 @@ function isOneOf<Value extends string>(values: readonly Value[], value: unknown)
 function readOptionalString(value: unknown): string | null | undefined {
 	if (value === null) return null;
 	return typeof value === 'string' ? value : undefined;
+}
+
+function readOwnBots(body: unknown): OwnBots | null {
+	if (!isRecord(body)) return null;
+	const bots = readAll(body.bots, readBot);
+	const { current_rules_version: currentRulesVersion } = body;
+	if (bots === null) return null;
+	return {
+		bots,
+		currentRulesVersion: typeof currentRulesVersion === 'string' ? currentRulesVersion : null
+	};
 }
 
 function readBotResponse(body: unknown): Bot | null {
@@ -293,7 +311,8 @@ export function readBot(value: unknown): Bot | null {
 		activeTokens,
 		lastUsedAt,
 		createdAt,
-		version
+		version,
+		rulesAccepted: value.rules_accepted === true
 	};
 }
 

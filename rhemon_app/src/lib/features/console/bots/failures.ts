@@ -16,6 +16,8 @@ export function describeBotFailure(failure: ApiFailure): string {
 				return m.console_bots_own_enable();
 			case 'bot_retired':
 				return m.console_bots_retired_already();
+			case 'bot_rules_outdated':
+				return m.console_bots_rules_pending();
 			case 'request_closed':
 				return m.console_bots_request_closed();
 			case 'invalid_note':

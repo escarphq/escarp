@@ -75,6 +75,7 @@ export interface Bot {
 	activeTokens: number;
 	lastUsedAt: string | null;
 	rulesVersion: string;
+	rulesAccepted: boolean;
 	createdAt: string;
 	version: number;
 }
@@ -178,6 +179,7 @@ export function readBot(value: unknown): Bot | null {
 		activeTokens,
 		lastUsedAt,
 		rulesVersion,
+		rulesAccepted: value.rules_accepted === true,
 		createdAt,
 		version
 	};

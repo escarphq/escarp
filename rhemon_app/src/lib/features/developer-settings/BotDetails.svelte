@@ -7,7 +7,7 @@
 	import LoadFailure from '#lib/features/account-settings/LoadFailure.svelte';
 	import { isFailureCode } from '#lib/features/account-settings/failures.ts';
 	import { m } from '#lib/paraglide/messages.js';
-	import { loadBot, type Bot } from './api.ts';
+	import { isUsable, loadBot, type Bot } from './api.ts';
 	import BotCapabilities from './BotCapabilities.svelte';
 	import BotDescriptionForm from './BotDescriptionForm.svelte';
 	import BotStatus from './BotStatus.svelte';
@@ -63,6 +63,11 @@
 	{:else if bot === null}
 		<p class="muted" role="status">{m.settings_developer_bot_loading()}</p>
 	{:else}
+		{#if isUsable(bot) && !bot.rulesAccepted}
+			<Notice title={m.settings_developer_rules_pending_title()}>
+				{m.settings_developer_rules_pending()}
+			</Notice>
+		{/if}
 		<BotStatus {bot} onchange={replace} {reload} />
 		<BotDescriptionForm {bot} onchange={replace} {reload} />
 		<BotCapabilities {bot} {reload} />

@@ -6,7 +6,7 @@
 	import StatusMessage from '#lib/features/account-settings/StatusMessage.svelte';
 	import { formatDate } from '#lib/features/account-settings/format.ts';
 	import { m } from '#lib/paraglide/messages.js';
-	import { acceptsRequests, BOT_CAPABILITIES, type Bot, type BotCapability } from './api.ts';
+	import { acceptsNewAccess, BOT_CAPABILITIES, type Bot, type BotCapability } from './api.ts';
 	import CapabilityRequestForm from './CapabilityRequestForm.svelte';
 	import { describeCapability, describeCapabilityPurpose, describeDecision } from './labels.ts';
 
@@ -96,7 +96,7 @@
 						{/if}
 					</div>
 				{/if}
-				{#if !grant && !request && acceptsRequests(bot)}
+				{#if !grant && !request && acceptsNewAccess(bot)}
 					{#if requesting === capability}
 						<CapabilityRequestForm
 							botId={bot.id}

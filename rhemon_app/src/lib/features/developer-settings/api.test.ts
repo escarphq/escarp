@@ -5,6 +5,7 @@ import { CSRF_TOKEN, installFakeApi, listWrites } from '#lib/features/console/te
 import {
 	createBot,
 	createBotToken,
+	loadOwnBots,
 	readBot,
 	readBotToken,
 	requestCapability,
@@ -105,6 +106,15 @@ describe('readBot', () => {
 		expect(JSON.stringify(bot)).not.toContain('mod');
 	});
 
+	it.each([
+		[true, true],
+		[false, false],
+		['true', false],
+		[undefined, false]
+	])('reads the consent %j as accepted %j', (accepted, expected) => {
+		expect(readBot(createBotJson({ rules_accepted: accepted }))?.rulesAccepted).toBe(expected);
+	});
+
 	it('reads a bot from a server that does not report ended grants yet', () => {
 		const withoutEnded = createBotJson();
 		delete withoutEnded.ended_capabilities;
@@ -153,17 +163,35 @@ describe('readBotToken', () => {
 	);
 });
 
+describe('loadOwnBots', () => {
+	it.each([
+		['2027-01-15', '2027-01-15'],
+		[null, null],
+		[undefined, null],
+		[1, null]
+	])('reads the current rules version %j as %j', async (version, expected) => {
+		installFakeApi({
+			'GET /api/v1/account/bots': () =>
+				Response.json({ bots: [createBotJson()], current_rules_version: version })
+		});
+
+		const result = await loadOwnBots();
+
+		expect(result.ok && result.value.currentRulesVersion).toBe(expected);
+		expect(result.ok && result.value.bots.map(({ id }) => id)).toEqual([BOT_ID]);
+	});
+});
+
 describe('requests', () => {
 	it('creates a bot with the current rules version', async () => {
 		const calls = installFakeApi({
 			'POST /api/v1/bots': () => Response.json({ bot: createBotJson() }, { status: 201 })
 		});
 
-		const result = await createBot({
-			username: 'typo_fixbot',
-			description: 'Fixes common typos.',
-			sourceUrl: null
-		});
+		const result = await createBot(
+			{ username: 'typo_fixbot', description: 'Fixes common typos.', sourceUrl: null },
+			'2027-01-15'
+		);
 
 		expect(result.ok).toBe(true);
 		expect(listWrites(calls)).toEqual([
@@ -175,7 +203,7 @@ describe('requests', () => {
 					username: 'typo_fixbot',
 					description: 'Fixes common typos.',
 					source_url: null,
-					rules: { version: '1' }
+					rules: { version: '2027-01-15' }
 				}
 			}
 		]);

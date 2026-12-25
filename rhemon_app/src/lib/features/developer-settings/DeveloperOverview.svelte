@@ -2,17 +2,19 @@
 <script lang="ts">
 	import { onMount } from 'svelte';
 	import { resolve } from '$app/paths';
+	import Notice from '#lib/components/ui/Notice.svelte';
 	import LoadFailure from '#lib/features/account-settings/LoadFailure.svelte';
 	import SettingsPanel from '#lib/features/account-settings/SettingsPanel.svelte';
 	import { formatDate } from '#lib/features/account-settings/format.ts';
 	import StateMark from '#lib/features/console/StateMark.svelte';
 	import InlineMessage from '#lib/i18n/InlineMessage.svelte';
 	import { m } from '#lib/paraglide/messages.js';
-	import { loadOwnBots, type Bot } from './api.ts';
+	import { loadOwnBots, type OwnBots } from './api.ts';
 	import { describeBotFailure } from './failures.ts';
 	import { describeBotState } from './labels.ts';
 
-	let bots = $state.raw<Bot[] | null>(null);
+	let ownBots = $state.raw<OwnBots | null>(null);
+	const bots = $derived(ownBots?.bots ?? null);
 	let loadError = $state<string | null>(null);
 
 	onMount(() => {
@@ -22,7 +24,7 @@
 	async function load() {
 		loadError = null;
 		const result = await loadOwnBots();
-		if (result.ok) bots = result.value;
+		if (result.ok) ownBots = result.value;
 		else loadError = describeBotFailure(result.failure);
 	}
 </script>
@@ -32,11 +34,17 @@
 		title={m.settings_developer_title()}
 		description={m.settings_developer_description()}
 	>
-		<div>
-			<a class="create" href={resolve('/settings/developer/new')}>
-				{m.settings_developer_create()}
-			</a>
-		</div>
+		{#if ownBots?.currentRulesVersion === null}
+			<Notice title={m.settings_developer_rules_unavailable_title()}>
+				{m.settings_developer_rules_unavailable()}
+			</Notice>
+		{:else if ownBots}
+			<div>
+				<a class="create" href={resolve('/settings/developer/new')}>
+					{m.settings_developer_create()}
+				</a>
+			</div>
+		{/if}
 		{#if loadError}
 			<LoadFailure title={m.settings_developer_load_failed()} message={loadError} onretry={load} />
 		{:else if bots === null}

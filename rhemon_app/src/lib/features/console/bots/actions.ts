@@ -51,12 +51,13 @@ export function isOwnBot(bot: Bot, accountId: string | undefined): boolean {
 export function listBotActions(bot: Bot, accountId: string | undefined): BotActionAvailability {
 	const open = bot.state !== 'retired';
 	const own = isOwnBot(bot, accountId);
+	const grants = open && !own && bot.rulesAccepted;
 	const held = new Set(bot.capabilities.map(({ capability }) => capability));
 	return {
-		grantable: open && !own ? BOT_CAPABILITIES.filter((capability) => !held.has(capability)) : [],
+		grantable: grants ? BOT_CAPABILITIES.filter((capability) => !held.has(capability)) : [],
 		revoke: open,
 		decline: open,
-		grantRequests: open && !own,
+		grantRequests: grants,
 		disable: open && bot.disabled === null,
 		enable: open && bot.disabled !== null && !own,
 		retire: open,

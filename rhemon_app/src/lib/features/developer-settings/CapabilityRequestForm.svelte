@@ -57,7 +57,8 @@
 		failure = describeBotFailure(result.failure);
 		if (
 			isFailureCode(result.failure, 'request_pending') ||
-			isFailureCode(result.failure, 'capability_granted')
+			isFailureCode(result.failure, 'capability_granted') ||
+			isFailureCode(result.failure, 'bot_rules_outdated')
 		) {
 			await reload();
 		}

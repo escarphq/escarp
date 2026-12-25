@@ -26,6 +26,8 @@ export function describeBotFailure(failure: ApiFailure): string {
 				return m.settings_developer_request_pending();
 			case 'capability_granted':
 				return m.settings_developer_request_granted_already();
+			case 'bot_rules_outdated':
+				return m.settings_developer_rules_outdated();
 			case 'invalid_capability':
 			case 'invalid_scope':
 			case 'invalid_expiry':
@@ -40,7 +42,8 @@ export function isOutdatedBotFailure(failure: ApiFailure): boolean {
 		failure.kind === 'error' &&
 		(failure.code === 'not_found' ||
 			failure.code === 'bot_retired' ||
-			failure.code === 'bot_disabled')
+			failure.code === 'bot_disabled' ||
+			failure.code === 'bot_rules_outdated')
 	);
 }
 

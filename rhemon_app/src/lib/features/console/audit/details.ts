@@ -59,6 +59,7 @@ const DETAIL_LABELS: ReadonlyMap<string, () => string> = new Map([
 	['permissions', m.console_audit_detail_permissions],
 	['previous', m.console_audit_detail_previous],
 	['previous_name', m.console_audit_detail_previous_name],
+	['previous_rules_version', m.console_audit_detail_previous_rules_version],
 	['protection_id', m.console_audit_detail_protection_id],
 	['re_resolved_revisions', m.console_audit_detail_re_resolved_revisions],
 	['reason', m.console_audit_detail_reason],

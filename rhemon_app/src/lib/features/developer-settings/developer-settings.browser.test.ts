@@ -18,6 +18,7 @@ import {
 	createBotJson,
 	createTokenJson,
 	REQUEST_ID,
+	RULES_VERSION,
 	SECOND_TOKEN_ID,
 	TOKEN_ID,
 	TOKEN_SECRET
@@ -40,12 +41,14 @@ const PASSWORD = 'correct horse battery staple';
 const PHONE_WIDTH = 320;
 
 let bot: Record<string, unknown>;
+let currentRulesVersion: string | null;
 let tokens: Record<string, unknown>[];
 let calls: ApiCall[];
 
 function serve(answers: Record<string, ApiAnswer> = {}): void {
 	calls = installFakeApi({
-		'GET /api/v1/account/bots': () => Response.json({ bots: [bot] }),
+		'GET /api/v1/account/bots': () =>
+			Response.json({ bots: [bot], current_rules_version: currentRulesVersion }),
 		[`GET ${BOT_PATH}`]: () => Response.json({ bot }),
 		[`GET ${TOKENS_PATH}`]: () => Response.json({ tokens }),
 		...answers
@@ -70,6 +73,7 @@ function listStoredValues(): string {
 beforeEach(() => {
 	signInTestAccount();
 	bot = createBotJson();
+	currentRulesVersion = RULES_VERSION;
 	tokens = [];
 	goto.mockClear();
 });
@@ -95,11 +99,23 @@ describe('the developer overview', () => {
 			.element(page.getByRole('link', { name: 'Create bot' }))
 			.toHaveAttribute('href', '/settings/developer/new');
 		await expect
-			.element(
-				page.getByText('The developer documentation and the bot policy are not available yet.')
-			)
+			.element(page.getByText('The developer documentation is not available yet.'))
 			.toBeVisible();
 		expect(document.documentElement.scrollWidth).toBeLessThanOrEqual(PHONE_WIDTH);
+	});
+
+	it('explains why no bot can be created while there are no rules to accept', async () => {
+		currentRulesVersion = null;
+		serve();
+		await openPage(PHONE_WIDTH, DeveloperOverview, {});
+
+		await expect.element(page.getByText('Creating bots is not available yet')).toBeVisible();
+		await expect
+			.element(page.getByRole('list', { name: 'Your bots' }).getByRole('link'))
+			.toBeVisible();
+		expect(page.getByRole('link', { name: 'Create bot' }).query()).toBeNull();
+		expect(document.querySelector('[role="note"]')?.textContent).not.toMatch(/policy/i);
+		expect(document.querySelector('a[href*="bot-policy"]')).toBeNull();
 	});
 });
 
@@ -140,10 +156,36 @@ describe('creating a bot', () => {
 					username: 'typo_fixbot',
 					description: 'Fixes common typos.',
 					source_url: null,
-					rules: { version: '1' }
+					rules: { version: RULES_VERSION }
 				}
 			}
 		]);
+	});
+
+	it('shows no form while there are no rules to accept', async () => {
+		currentRulesVersion = null;
+		serve();
+		await openPage(1280, BotCreate, {});
+
+		await expect.element(page.getByText('Creating bots is not available yet')).toBeVisible();
+		expect(page.getByLabelText('Username').query()).toBeNull();
+		expect(page.getByRole('button', { name: 'Create bot' }).query()).toBeNull();
+		expect(listWrites(calls)).toEqual([]);
+	});
+
+	it('closes the form when the server stops accepting new bots', async () => {
+		serve({ 'POST /api/v1/bots': () => answerError(409, 'bot_rules_unavailable') });
+		await openPage(1280, BotCreate, {});
+		await fillBot();
+		await userEvent.click(
+			page.getByRole('checkbox', { name: 'I take responsibility for every edit this bot makes.' })
+		);
+
+		await userEvent.click(page.getByRole('button', { name: 'Create bot' }));
+
+		await expect.element(page.getByText('Creating bots is not available yet')).toBeVisible();
+		expect(page.getByLabelText('Username').query()).toBeNull();
+		expect(goto).not.toHaveBeenCalled();
 	});
 
 	it('explains the creation limit', async () => {
@@ -357,6 +399,44 @@ describe('the bot details', () => {
 				body: { capability: 'articles.edit', reason: 'Fixes typos. I review every run.' }
 			}
 		]);
+	});
+});
+
+describe('a bot without consent to the current rules', () => {
+	it('keeps its tokens revocable but offers no new tokens or requests', async () => {
+		bot = createBotJson({ rules_version: '1', rules_accepted: false, active_tokens: 1 });
+		tokens = [createTokenJson()];
+		serve({ [`DELETE ${TOKENS_PATH}/${TOKEN_ID}`]: () => new Response(null, { status: 204 }) });
+		await openDetails();
+
+		await expect.element(page.getByText('New tokens and write access are on hold')).toBeVisible();
+		await expect.element(page.getByText('Nightly run')).toBeVisible();
+		expect(page.getByRole('button', { name: 'Create token' }).query()).toBeNull();
+		expect(page.getByRole('button', { name: /^Request access/ }).query()).toBeNull();
+		await expect.element(page.getByRole('button', { name: /^Revoke/ }).first()).toBeVisible();
+		await expect.element(page.getByRole('button', { name: 'Pause bot' })).toBeVisible();
+		expect(document.querySelector('[role="note"]')?.textContent).not.toMatch(/policy/i);
+		expect(document.querySelector('a[href*="bot-policy"]')).toBeNull();
+	});
+
+	it('reloads the bot when the server refuses a request for missing consent', async () => {
+		serve({
+			[`POST ${BOT_PATH}/capability-requests`]: () => {
+				bot = { ...bot, rules_accepted: false };
+				return answerError(409, 'bot_rules_outdated');
+			}
+		});
+		await openDetails();
+
+		await userEvent.click(page.getByRole('button', { name: 'Request access for “Edit articles”' }));
+		await userEvent.fill(
+			page.getByLabelText('Why does the bot need “Edit articles”?'),
+			'Fixes typos.'
+		);
+		await userEvent.click(page.getByRole('button', { name: 'Send request' }));
+
+		await expect.element(page.getByText('New tokens and write access are on hold')).toBeVisible();
+		expect(page.getByRole('button', { name: /^Request access/ }).query()).toBeNull();
 	});
 });
 
