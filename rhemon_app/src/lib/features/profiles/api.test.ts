@@ -91,18 +91,33 @@ describe('loadPublicProfile', () => {
 			description: 'Fixes broken links.',
 			sourceUrl: 'https://example.org/linkfixbot',
 			owner: 'ada',
-			state: 'paused'
+			state: 'paused',
+			capabilities: ['articles.edit'],
+			createdAt: '2026-12-20T10:00:00Z'
 		});
 	});
 
 	it('leaves out what it cannot read about a bot', async () => {
-		const bot = { source_url: 'http://example.org', owner: null, state: 'sleeping' };
+		const bot = {
+			source_url: 'http://example.org',
+			owner: null,
+			state: 'sleeping',
+			capabilities: ['articles.delete', 7, 'articles.edit'],
+			created_at: 'yesterday'
+		};
 
 		const profile = requireProfile(
 			await loadPublicProfile(respondWith(200, { user: { ...user, bot } }), 'linkfixbot')
 		);
 
-		expect(profile.bot).toEqual({ description: '', sourceUrl: null, owner: null, state: null });
+		expect(profile.bot).toEqual({
+			description: '',
+			sourceUrl: null,
+			owner: null,
+			state: null,
+			capabilities: ['articles.edit'],
+			createdAt: null
+		});
 	});
 
 	it.each(['javascript:alert(1)', 'https://user:secret@example.org/', 'not a url'])(

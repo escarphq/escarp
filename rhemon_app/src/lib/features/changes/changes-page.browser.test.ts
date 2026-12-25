@@ -216,7 +216,14 @@ describe('contributions page', () => {
 					shownWithName: true
 				}
 			],
-			bot: { description: '', sourceUrl: null, owner: 'ada', state: 'active' }
+			bot: {
+				description: '',
+				sourceUrl: null,
+				owner: 'ada',
+				state: 'active',
+				capabilities: [],
+				createdAt: null
+			}
 		};
 		const { data } = createData(createEntries()) as unknown as { data: ChangesPageData };
 		await openPage(390, ContributionsPage, {

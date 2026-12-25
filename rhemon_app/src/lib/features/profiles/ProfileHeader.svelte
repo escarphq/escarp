@@ -17,6 +17,8 @@
 
 	let { profile, introducesDocument = false, actions }: Props = $props();
 
+	const createdAt = $derived(profile.bot?.createdAt ?? profile.registeredAt);
+
 	const registrationFormat = localizedDateTimeFormat({
 		month: 'long',
 		year: 'numeric',
@@ -47,7 +49,11 @@
 			<BotDetails bot={profile.bot} />
 		{/if}
 		<p>
-			{m.profile_joined({ date: registrationFormat().format(new Date(profile.registeredAt)) })}
+			{#if profile.bot}
+				{m.profile_bot_created({ date: registrationFormat().format(new Date(createdAt)) })}
+			{:else}
+				{m.profile_joined({ date: registrationFormat().format(new Date(createdAt)) })}
+			{/if}
 		</p>
 		{#if profile.avatar}
 			<p class="credit">

@@ -69,7 +69,9 @@ const BOT_PROFILE: Partial<PublicProfile> = {
 		description: 'Repairs broken links in the references of articles.',
 		sourceUrl: 'https://example.org/rhemon/linkfixbot/',
 		owner: 'ada',
-		state: 'active'
+		state: 'active',
+		capabilities: [],
+		createdAt: '2026-11-03T09:00:00Z'
 	}
 };
 
@@ -203,6 +205,40 @@ describe('bot profile', () => {
 		expect(source?.rel).toContain('nofollow');
 		expect(header.textContent).not.toContain('paused');
 	});
+
+	it('names the creation date instead of a join date', async () => {
+		signOutTestAccount();
+		await openProfile(WIDE_WIDTH, { ...BOT_PROFILE, registeredAt: '2026-12-01T09:00:00Z' });
+
+		const facts = query('.profile-header .facts').textContent;
+		expect(facts).toContain('Created in November 2026');
+		expect(facts).not.toContain('Joined');
+	});
+
+	it.each([
+		[[], 'Reads only and has no write access.'],
+		[['articles.edit'], 'May edit articles.'],
+		[['articles.create'], 'May create articles.'],
+		[['articles.create', 'articles.edit'], 'May create and edit articles.']
+	] as const)('states the write access of %j', async (capabilities, text) => {
+		signOutTestAccount();
+		await openProfile(WIDE_WIDTH, { ...BOT_PROFILE, bot: { ...BOT_PROFILE.bot!, capabilities } });
+
+		expect(query('.profile-header .facts').textContent).toContain(text);
+	});
+
+	it.each(['disabled', 'retired'] as const)(
+		'leaves out the write access of a %s bot',
+		async (state) => {
+			signOutTestAccount();
+			await openProfile(WIDE_WIDTH, {
+				...BOT_PROFILE,
+				bot: { ...BOT_PROFILE.bot!, state, capabilities: ['articles.edit'] }
+			});
+
+			expect(query('.profile-header .facts').textContent).not.toContain('May edit articles.');
+		}
+	);
 
 	it('says when the bot no longer works', async () => {
 		signOutTestAccount();

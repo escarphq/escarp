@@ -17,6 +17,16 @@
 		retired: m.profile_bot_retired
 	};
 
+	const showsAccess = $derived(bot.state !== 'disabled' && bot.state !== 'retired');
+	const accessText = $derived.by(() => {
+		const creates = bot.capabilities.includes('articles.create');
+		const edits = bot.capabilities.includes('articles.edit');
+		if (creates && edits) return m.profile_bot_access_create_edit();
+		if (creates) return m.profile_bot_access_create();
+		if (edits) return m.profile_bot_access_edit();
+		return m.profile_bot_access_read_only();
+	});
+
 	const stateText = $derived(
 		bot.state === null || bot.state === 'active' ? null : STATE_TEXTS[bot.state]()
 	);
@@ -25,6 +35,9 @@
 
 {#if stateText}
 	<p class="state">{stateText}</p>
+{/if}
+{#if showsAccess}
+	<p>{accessText}</p>
 {/if}
 {#if bot.owner}
 	<p>

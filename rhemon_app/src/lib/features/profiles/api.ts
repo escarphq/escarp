@@ -9,6 +9,7 @@ import {
 	type ApiFetch,
 	type ApiOutcome
 } from '#lib/api/client.ts';
+import { readTimestamp } from '#lib/api/timestamps.ts';
 import { readDocument } from '#lib/features/articles/api.ts';
 import { readLicence, type Licence } from '#lib/features/articles/licence.ts';
 import type { ImageCredit } from '#lib/features/articles/types.ts';
@@ -28,11 +29,17 @@ const BOT_STATES = ['active', 'paused', 'disabled', 'retired'] as const;
 
 export type BotState = (typeof BOT_STATES)[number];
 
+const BOT_CAPABILITIES = ['articles.create', 'articles.edit'] as const;
+
+export type BotCapability = (typeof BOT_CAPABILITIES)[number];
+
 export interface PublicBot {
 	description: string;
 	sourceUrl: string | null;
 	owner: string | null;
 	state: BotState | null;
+	capabilities: readonly BotCapability[];
+	createdAt: string | null;
 }
 
 export interface PublicProfile {
@@ -135,12 +142,16 @@ function readPublicProfile(body: unknown): PublicProfile | null {
 
 function readPublicBot(value: unknown): PublicBot | undefined {
 	if (!isRecord(value)) return undefined;
-	const { description, source_url: sourceUrl, owner, state } = value;
+	const { description, source_url: sourceUrl, owner, state, capabilities, created_at } = value;
 	return {
 		description: typeof description === 'string' ? description : '',
 		sourceUrl: readSourceUrl(sourceUrl),
 		owner: isRecord(owner) && typeof owner.username === 'string' ? owner.username : null,
-		state: BOT_STATES.find((known) => known === state) ?? null
+		state: BOT_STATES.find((known) => known === state) ?? null,
+		capabilities: BOT_CAPABILITIES.filter(
+			(known) => Array.isArray(capabilities) && capabilities.includes(known)
+		),
+		createdAt: readTimestamp(created_at)
 	};
 }
 
