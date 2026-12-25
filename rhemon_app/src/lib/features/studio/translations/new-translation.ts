@@ -6,7 +6,7 @@ import { resolve } from '$app/paths';
 import type { ApiFetch } from '#lib/api/client.ts';
 import {
 	isUuid,
-	loadArticleRevision,
+	loadEditableRevision,
 	requireLoaded,
 	type PublishedArticle
 } from '#lib/features/articles/api.ts';
@@ -43,5 +43,8 @@ export async function loadNewTranslation(
 	if (!isUuid(article) || revision === null || !isUuid(revision))
 		error(404, m.studio_error_article_not_found());
 	if (!isTranslationLanguage(language)) error(404, m.studio_error_language_not_found());
-	return { original: requireLoaded(await loadArticleRevision(fetch, article, revision)), language };
+	return {
+		original: requireLoaded(await loadEditableRevision(fetch, article, revision)),
+		language
+	};
 }

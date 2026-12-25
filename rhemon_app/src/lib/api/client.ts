@@ -60,6 +60,10 @@ export function loadPublicApiJson(
 	});
 }
 
+export function loadPrivateApiJson(fetch: ApiFetch, path: ApiPath): Promise<ApiResult> {
+	return sendApiRequest(path, { method: 'GET', fetch });
+}
+
 export function selectReadCredentials(): RequestCredentials {
 	return browser && document.documentElement.dataset.instanceAccess !== 'public'
 		? 'same-origin'

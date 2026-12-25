@@ -9,6 +9,8 @@ import {
 	loadArticle,
 	loadArticleRevision,
 	loadCurrentArticle,
+	loadEditableArticle,
+	loadEditableRevision,
 	loadLastAddressChange,
 	loadRandomArticle,
 	loadRevisionPage
@@ -317,6 +319,47 @@ describe('article language', () => {
 describe('redaction generation', () => {
 	const document = { schema: 1, root: ARTICLE_ID, nodes: {}, sources: {} };
 	const article = { id: ARTICLE_ID, slug: 'granite', title: 'Granite', revision, document };
+	const GENERATION = 1_798_761_600_123_457;
+
+	function respondInOrder(generation: Response) {
+		const requests: string[] = [];
+		const fetch = vi.fn<ApiFetch>((input) => {
+			const path = input instanceof Request ? input.url : String(input);
+			requests.push(path);
+			return Promise.resolve(
+				path.endsWith('/redaction-generation') ? generation.clone() : Response.json(article)
+			);
+		});
+		return { fetch, requests };
+	}
+
+	it('reads the generation before the article and keeps every microsecond', async () => {
+		const { fetch, requests } = respondInOrder(Response.json({ redaction_generation: GENERATION }));
+
+		const load = await loadEditableArticle(fetch, 'granite');
+
+		expect(requests).toEqual([
+			'/api/v1/articles/granite/redaction-generation',
+			'/api/v1/articles/granite'
+		]);
+		expect(load.ok && load.value.redactionGeneration).toBe(GENERATION);
+		expect(fetch.mock.calls[0][1]).toMatchObject({
+			credentials: 'same-origin',
+			cache: 'no-store'
+		});
+	});
+
+	it('reads the generation before a pinned revision', async () => {
+		const { fetch, requests } = respondInOrder(Response.json({ redaction_generation: GENERATION }));
+
+		const load = await loadEditableRevision(fetch, ARTICLE_ID, REVISION_ID, 'no-cache');
+
+		expect(requests).toEqual([
+			`/api/v1/articles/${ARTICLE_ID}/redaction-generation`,
+			`/api/v1/articles/${ARTICLE_ID}/revisions/${REVISION_ID}`
+		]);
+		expect(load.ok && load.value.redactionGeneration).toBe(GENERATION);
+	});
 
 	it.each([
 		[3, 3],
@@ -325,11 +368,32 @@ describe('redaction generation', () => {
 		[1.5, 0],
 		['2', 0]
 	])('reads %j as %j', async (sent, expected) => {
+		const { fetch } = respondInOrder(Response.json({ redaction_generation: sent }));
+		const load = await loadEditableArticle(fetch, 'granite');
+		expect(load.ok && load.value.redactionGeneration).toBe(expected);
+	});
+
+	it('uses 0 when no account is signed in', async () => {
+		const { fetch } = respondInOrder(new Response(null, { status: 401 }));
+		const load = await loadEditableArticle(fetch, 'granite');
+		expect(load.ok && load.value.redactionGeneration).toBe(0);
+	});
+
+	it('does not load the article when the generation is unavailable', async () => {
+		const { fetch, requests } = respondInOrder(new Response(null, { status: 503 }));
+		expect(await loadEditableArticle(fetch, 'granite')).toEqual({
+			ok: false,
+			failure: 'unavailable'
+		});
+		expect(requests).toHaveLength(1);
+	});
+
+	it('ignores a generation in a public article response', async () => {
 		const load = await loadCurrentArticle(
-			respondWith(200, { ...article, redaction_generation: sent }),
+			respondWith(200, { ...article, redaction_generation: 5 }),
 			'granite'
 		);
-		expect(load.ok && load.value.redactionGeneration).toBe(expected);
+		expect(load.ok && load.value.redactionGeneration).toBeUndefined();
 	});
 });
 

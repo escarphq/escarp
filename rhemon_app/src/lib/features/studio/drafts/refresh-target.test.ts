@@ -31,25 +31,30 @@ const TRANSLATION = {
 
 describe('refreshTarget', () => {
 	it('revalidates the original of a translation instead of reusing the opened copy', async () => {
-		const fetch = vi.fn<typeof globalThis.fetch>().mockResolvedValue(
-			Response.json({
-				id: ORIGINAL.id,
-				slug: ORIGINAL.slug,
-				language: 'en',
-				title: '',
-				revision: {
-					id: 'revision-1',
-					parent_id: null,
-					author: null,
-					summary: '',
-					created_at: '2026-12-18T12:00:00Z'
-				},
-				document: createNewDocument(generateUuidV7, 'article')
-			})
+		const fetch = vi.fn<typeof globalThis.fetch>(() =>
+			Promise.resolve(
+				Response.json({
+					id: ORIGINAL.id,
+					slug: ORIGINAL.slug,
+					language: 'en',
+					title: '',
+					revision: {
+						id: 'revision-1',
+						parent_id: null,
+						author: null,
+						summary: '',
+						created_at: '2026-12-18T12:00:00Z'
+					},
+					document: createNewDocument(generateUuidV7, 'article')
+				})
+			)
 		);
 		const refreshed = await refreshTarget(fetch, TRANSLATION);
-		expect(fetch.mock.calls[0][0]).toBe('/api/v1/articles/article-1/revisions/revision-1');
-		expect(fetch.mock.calls[0][1]?.cache).toBe('no-cache');
+		expect(fetch.mock.calls.map(([path]) => path)).toEqual([
+			'/api/v1/articles/article-1/redaction-generation',
+			'/api/v1/articles/article-1/revisions/revision-1'
+		]);
+		expect(fetch.mock.calls[1][1]?.cache).toBe('no-cache');
 		expect(refreshed).toMatchObject({
 			ok: true,
 			value: { id: 'new-1', translation: { language: 'de', original: { title: '' } } }

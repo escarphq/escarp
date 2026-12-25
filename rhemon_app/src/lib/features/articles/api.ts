@@ -3,6 +3,7 @@
 import { error } from '@sveltejs/kit';
 import {
 	isRecord,
+	loadPrivateApiJson,
 	loadPublicApiJson,
 	selectReadCredentials,
 	type ApiFetch,
@@ -72,7 +73,7 @@ export interface PublishedArticle {
 	title: string;
 	revision: RevisionInfo;
 	document: ArticleDocument;
-	redactionGeneration: number;
+	redactionGeneration?: number;
 	translationSource: TranslationSource | null;
 	textKind?: TextKind;
 	titleRedacted?: boolean;
@@ -209,6 +210,48 @@ export function loadCurrentArticle(
 	article: string
 ): Promise<ArticleLoad<PublishedArticle>> {
 	return loadResource(fetch, articlePath(article), readArticle, 'no-cache');
+}
+
+export async function loadEditableArticle(
+	fetch: ApiFetch,
+	article: string
+): Promise<ArticleLoad<PublishedArticle>> {
+	const generation = await loadRedactionGeneration(fetch, article);
+	if (!generation.ok) return generation;
+	const loaded = await loadCurrentArticle(fetch, article);
+	return withGeneration(loaded, generation.value);
+}
+
+export async function loadEditableRevision(
+	fetch: ApiFetch,
+	article: string,
+	revisionId: string,
+	cache?: RequestCache
+): Promise<ArticleLoad<PublishedArticle>> {
+	const generation = await loadRedactionGeneration(fetch, article);
+	if (!generation.ok) return generation;
+	const loaded = await loadArticleRevision(fetch, article, revisionId, cache);
+	return withGeneration(loaded, generation.value);
+}
+
+async function loadRedactionGeneration(
+	fetch: ApiFetch,
+	article: string
+): Promise<ArticleLoad<number>> {
+	const result = await loadPrivateApiJson(fetch, `${articlePath(article)}/redaction-generation`);
+	if (!result.ok && result.failure.kind === 'error' && result.failure.status === 401) {
+		return { ok: true, value: 0 };
+	}
+	return interpretResult(result, (body) =>
+		isRecord(body) ? readRedactionGeneration(body.redaction_generation) : null
+	);
+}
+
+function withGeneration(
+	load: ArticleLoad<PublishedArticle>,
+	redactionGeneration: number
+): ArticleLoad<PublishedArticle> {
+	return load.ok ? { ok: true, value: { ...load.value, redactionGeneration } } : load;
 }
 
 function articlePath(article: string): ApiPath {
@@ -438,7 +481,6 @@ export function readArticle(body: unknown): PublishedArticle | null {
 		title,
 		revision,
 		document,
-		redactionGeneration: readRedactionGeneration(body.redaction_generation),
 		translationSource,
 		textKind: readTextKind(body.text_kind),
 		titleRedacted: body.title_redacted === true ? true : undefined

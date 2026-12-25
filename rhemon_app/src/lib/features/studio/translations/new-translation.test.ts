@@ -52,7 +52,7 @@ function createQuery(parameters: Record<string, string>): URLSearchParams {
 }
 
 function mockFetch(response = Response.json(ARTICLE_RESPONSE)) {
-	return vi.fn<typeof fetch>().mockResolvedValue(response);
+	return vi.fn<typeof fetch>(() => Promise.resolve(response.clone()));
 }
 
 describe('resolveNewTranslationPath', () => {
@@ -107,10 +107,10 @@ describe('loadNewTranslation', () => {
 			language: 'de',
 			original: { id: ARTICLE_ID, revision: { id: REVISION_ID } }
 		});
-		expect(fetch).toHaveBeenCalledWith(
-			`/api/v1/articles/${ARTICLE_ID}/revisions/${REVISION_ID}`,
-			expect.anything()
-		);
+		expect(fetch.mock.calls.map(([path]) => path)).toEqual([
+			`/api/v1/articles/${ARTICLE_ID}/redaction-generation`,
+			`/api/v1/articles/${ARTICLE_ID}/revisions/${REVISION_ID}`
+		]);
 	});
 
 	it.each([

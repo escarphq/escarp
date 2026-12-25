@@ -152,7 +152,7 @@ function describeNewArticle(translation?: NewTranslation): DraftTarget {
 }
 
 function findPublishedGeneration(target: StudioTarget, profile: OwnProfileDocument | null): number {
-	if (target.kind === 'article') return target.article.redactionGeneration;
+	if (target.kind === 'article') return target.article.redactionGeneration ?? 0;
 	if (target.kind === 'new') return target.translation?.original.redactionGeneration ?? 0;
 	return profile?.redactionGeneration ?? 0;
 }
