@@ -772,9 +772,9 @@ What `chattr +a` protects:
   timer.
 - The API writes each entry to a staging file `<name>#1` first and then links
   it to its name. With `chattr +a`, the staging file cannot be removed and stays
-  as a second name of the same file; a repeated attempt to write an existing
-  entry leaves another `#<number>` file. These files take no extra space, and
-  the API ignores them.
+  as a second name of the same file, which takes no extra space. A repeated
+  attempt to write an existing entry leaves another `#<number>` file with a
+  small copy of the entry. The API ignores all of these files.
 - root can remove the attribute and then change or delete everything, and the
   register is lost with the disks of the server.
 
