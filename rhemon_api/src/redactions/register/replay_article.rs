@@ -18,7 +18,8 @@ use super::{
 use crate::{
     accounts::IdentityId,
     articles::{
-        NEUTRAL_ADDRESS_REASON, advance_served_content, derive_preview, load_stored_mappings,
+        NEUTRAL_ADDRESS_REASON, RedactionSubject, advance_served_content, derive_preview,
+        load_stored_mappings,
     },
     audit::{AuditEvent, record_audit_event},
     document_reads::DocumentReads,
@@ -652,7 +653,14 @@ pub(super) async fn replay_article(
     };
     let retired: Vec<Uuid> = scope.retired.iter().map(|id| id.as_uuid()).collect();
     let scan = scan_drafts_for(connection, reads, &scope, &infos, &decisions).await?;
-    let holding = find_drafts_to_replay(connection, reads, &drafts, &scan).await?;
+    let holding = find_drafts_to_replay(
+        connection,
+        reads,
+        &drafts,
+        &scan,
+        RedactionSubject::Article(article_id),
+    )
+    .await?;
     let cleared_summaries: Vec<Uuid> = decisions
         .iter()
         .filter(|decision| decision.clears_summary)

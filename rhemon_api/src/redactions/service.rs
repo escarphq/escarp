@@ -25,7 +25,7 @@ use super::{
 };
 use crate::{
     accounts::IdentityId,
-    articles::{advance_served_content, derive_preview},
+    articles::{RedactionSubject, advance_served_content, derive_preview},
     audit::{AuditEvent, record_audit_event},
     document_reads::DocumentReads,
     drafts::{
@@ -233,7 +233,13 @@ async fn preview(
     )
     .await?;
     let drafts = find_drafts_of_article(&mut transaction, request.article, false).await?;
-    let holding = find_drafts_holding(&mut transaction, &drafts, &plan.draft_scan).await?;
+    let holding = find_drafts_holding(
+        &mut transaction,
+        &drafts,
+        &plan.draft_scan,
+        RedactionSubject::Article(request.article),
+    )
+    .await?;
     let unparseable = find_unparseable_drafts(&mut transaction, reads, &holding)
         .await?
         .len();
@@ -372,7 +378,13 @@ async fn execute(
         return Err(RedactionError::Changed);
     }
     let retired_uuids: Vec<Uuid> = plan.retired.iter().map(|id| id.as_uuid()).collect();
-    let holding = find_drafts_holding(&mut transaction, &drafts, &plan.draft_scan).await?;
+    let holding = find_drafts_holding(
+        &mut transaction,
+        &drafts,
+        &plan.draft_scan,
+        RedactionSubject::Article(request.article),
+    )
+    .await?;
 
     let address_identity = repository::find_address_identity(&mut transaction).await?;
     let related_identifiers =

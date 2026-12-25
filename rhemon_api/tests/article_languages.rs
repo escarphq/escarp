@@ -423,7 +423,9 @@ async fn publishing_an_outdated_draft_keeps_a_corrected_language(pool: PgPool) {
     change(&pool, article.article_id, "und", "de", jane)
         .await
         .unwrap();
-    let stored = find_draft(&pool, jane, draft.metadata.id).await.unwrap();
+    let stored = find_draft(&pool, draft_reads(), jane, draft.metadata.id)
+        .await
+        .unwrap();
     assert_eq!(stored.metadata.language, language("de"));
     publish_draft(
         &pool,
@@ -920,7 +922,7 @@ async fn migrates_existing_articles_and_drafts_without_changing_them(pool: PgPoo
         assert!(history(&pool, published.article_id).await.is_empty());
     }
     for draft in [edit, reserved_edit, new_article] {
-        let stored = find_draft(&pool, jane, draft).await.unwrap();
+        let stored = find_draft(&pool, draft_reads(), jane, draft).await.unwrap();
         assert_eq!(stored.metadata.language, ContentLanguage::UNDETERMINED);
     }
 

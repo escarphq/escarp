@@ -157,6 +157,7 @@ impl From<FindDraftError> for ApiError {
             FindDraftError::NotFound => Self::NotFound,
             FindDraftError::Published(published) => reject_published_draft(&error, published),
             FindDraftError::StoredDocument { draft, code } => reject_unreadable_draft(draft, code),
+            FindDraftError::Busy(busy) => busy.into(),
             FindDraftError::Database(error) => Self::internal(error),
         }
     }

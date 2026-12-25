@@ -77,10 +77,10 @@ pub(crate) use previews::{advance_served_content, derive_preview};
 pub use protections::{ArticleProtected, EditArticleError};
 pub(crate) use redaction_guard::{
     DraftRedaction, RedactionContext, RedactionSubject, UUID_PATTERN, check_cleared_presentation,
-    check_profile_document_resolved, check_redactions, find_head_document,
-    find_head_document_bytes, find_redaction_generation, find_redactions_holding_draft,
-    load_redaction_context, load_stored_mappings, lock_subject_for_creation,
-    may_draft_hold_redacted_content,
+    check_profile_document_resolved, check_redactions, cleared_after, cleared_columns,
+    find_cleared_fields, find_current_document, find_head_document, find_head_document_bytes,
+    find_redaction_generation, find_redactions_holding_draft, load_redaction_context,
+    load_stored_mappings, lock_subject_for_creation, may_draft_hold_redacted_content,
 };
 pub use redaction_guard::{RedactionGeneration, RedactionGuardError, find_subject_of_revision};
 pub use restores::{

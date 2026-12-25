@@ -120,11 +120,16 @@ pub(super) struct DraftDocumentRow {
     #[sqlx(flatten)]
     metadata: DraftMetadataRow,
     pub(super) document: Value,
+    redaction_generation: RedactionGeneration,
 }
 
 impl DraftDocumentRow {
-    pub(super) fn into_parts(self) -> (DraftMetadata, Value) {
-        (DraftMetadata::from(self.metadata), self.document)
+    pub(super) fn into_parts(self) -> (DraftMetadata, Value, RedactionGeneration) {
+        (
+            DraftMetadata::from(self.metadata),
+            self.document,
+            self.redaction_generation,
+        )
     }
 }
 
@@ -626,7 +631,8 @@ pub(super) async fn find_draft(
                         'YYYY-MM-DD\"T\"HH24:MI:SS\"Z\"') AS updated_at,
                 to_char(document_drafts.redacted_at AT TIME ZONE 'UTC',
                         'YYYY-MM-DD\"T\"HH24:MI:SS\"Z\"') AS redacted_at,
-                document_drafts.document
+                document_drafts.document,
+                document_drafts.redaction_generation
          FROM document_drafts
          LEFT JOIN article_drafts ON article_drafts.draft_id = document_drafts.id
          LEFT JOIN articles ON articles.id = article_drafts.article_id

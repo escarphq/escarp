@@ -3,8 +3,9 @@
 use std::collections::BTreeSet;
 
 use rhemon_core::document::{
-    CURRENT_SCHEMA_VERSION, Document, DraftRewrite, DraftRewriteContext, DraftStep, Id, NodeKind,
-    ValidationLevel, redaction_fallback_document, rewrite_draft,
+    CURRENT_SCHEMA_VERSION, ClearedField, Document, DocumentKind, DraftRewrite,
+    DraftRewriteContext, DraftStep, Id, NodeKind, ValidationLevel, redaction_fallback_document,
+    rewrite_draft,
 };
 use serde_json::Value;
 use sqlx::PgConnection;
@@ -15,8 +16,10 @@ use crate::{
     accounts::IdentityId,
     accounts::{find_current_profile_document_bytes, find_current_profile_document_value},
     articles::{
-        DraftRedaction, RedactionContext, UUID_PATTERN, find_head_document,
-        find_head_document_bytes, find_redactions_holding_draft, load_redaction_context,
+        DraftRedaction, RedactionContext, RedactionGeneration, RedactionSubject, UUID_PATTERN,
+        cleared_after, cleared_columns, find_cleared_fields, find_current_document,
+        find_head_document, find_head_document_bytes, find_redaction_generation,
+        find_redactions_holding_draft, load_redaction_context,
     },
     document_reads::{DocumentReadPermit, DocumentReads, DocumentReadsBusy},
     media::{RetainedMedia, referenced_media, replace_draft_media},
@@ -151,10 +154,13 @@ pub(crate) async fn find_drafts_holding(
     connection: &mut PgConnection,
     drafts: &[DraftId],
     scan: &DraftScan,
+    subject: RedactionSubject,
 ) -> Result<Vec<DraftId>, sqlx::Error> {
     if drafts.is_empty() || scan.retired.is_empty() {
         return Ok(Vec::new());
     }
+    let cleared = find_cleared_fields(&mut *connection, subject).await?;
+    let (cleared_elements, cleared_fields, cleared_ordinals) = cleared_columns(&cleared);
     let scanned_keys: Value = scan
         .retired
         .iter()
@@ -191,6 +197,18 @@ pub(crate) async fn find_drafts_holding(
                    SELECT 1
                    FROM unnest($6::uuid[]) AS unnamed (id)
                    WHERE document_drafts.document -> 'nodes' -> unnamed.id::text ? 'name'
+               )
+               OR EXISTS (
+                   SELECT 1
+                   FROM unnest($8::uuid[], $9::text[], $10::bigint[])
+                       AS cleared (element_id, field, ordinal)
+                   WHERE cleared.ordinal > document_drafts.redaction_generation
+                     AND CASE WHEN cleared.field = 'name'
+                         THEN document_drafts.document -> 'nodes'
+                             -> cleared.element_id::text ? 'name'
+                         ELSE document_drafts.document -> 'nodes'
+                             -> cleared.element_id::text ->> 'type' = 'connector'
+                     END
                )
                OR $7 AND EXISTS (
                    SELECT 1
@@ -281,6 +299,9 @@ pub(crate) async fn find_drafts_holding(
     .bind(Value::from(scan.connected_ends.clone()))
     .bind(&scan.unnamed)
     .bind(scan.clears_all_names)
+    .bind(&cleared_elements)
+    .bind(&cleared_fields)
+    .bind(&cleared_ordinals)
     .fetch_all(connection)
     .await
 }
@@ -302,16 +323,22 @@ pub(crate) async fn find_drafts_to_replay(
     reads: &DocumentReads,
     drafts: &[DraftId],
     scan: &DraftScan,
+    subject: RedactionSubject,
 ) -> Result<ReplayDrafts, DraftRewriteError> {
-    let holding = find_drafts_holding(connection, drafts, scan).await?;
+    let holding = find_drafts_holding(connection, drafts, scan, subject).await?;
     if !scan.clears_all_names {
         return Ok(ReplayDrafts {
             rewritten: holding,
             names_cleared: Vec::new(),
         });
     }
-    let held =
-        find_drafts_holding(connection, drafts, &scan.clone().clearing_all_names(false)).await?;
+    let held = find_drafts_holding(
+        connection,
+        drafts,
+        &scan.clone().clearing_all_names(false),
+        subject,
+    )
+    .await?;
     let named_only: Vec<DraftId> = holding
         .iter()
         .filter(|draft| !held.contains(draft))
@@ -409,13 +436,21 @@ pub(crate) async fn rewrite_drafts_for_redaction(
     context: &DraftRewriteContext<'_>,
 ) -> Result<RewrittenDrafts, DraftRewriteError> {
     let mut report = RewrittenDrafts::default();
+    let records = if drafts.is_empty() {
+        Vec::new()
+    } else {
+        find_cleared_fields(&mut *connection, subject_of(context.head.kind(), subject)).await?
+    };
     for draft in drafts {
-        let size: Option<i32> =
-            sqlx::query_scalar("SELECT document_bytes FROM document_drafts WHERE id = $1")
-                .bind(draft)
-                .fetch_optional(&mut *connection)
-                .await?;
-        let Some(size) = size else { continue };
+        let size: Option<(i32, RedactionGeneration)> = sqlx::query_as(
+            "SELECT document_bytes, redaction_generation FROM document_drafts WHERE id = $1",
+        )
+        .bind(draft)
+        .fetch_optional(&mut *connection)
+        .await?;
+        let Some((size, generation)) = size else {
+            continue;
+        };
         let _permit = match reads {
             Some(reads) => Some(
                 reads
@@ -431,6 +466,7 @@ pub(crate) async fn rewrite_drafts_for_redaction(
             *draft,
             context,
             DraftStep::ElementWise,
+            &cleared_after(&records, generation),
         )
         .await?
         {
@@ -448,6 +484,7 @@ async fn rewrite_draft_row(
     draft: DraftId,
     context: &DraftRewriteContext<'_>,
     first_step: DraftStep,
+    cleared: &BTreeSet<(Id, ClearedField)>,
 ) -> Result<Option<BTreeSet<Id>>, sqlx::Error> {
     let row: DraftRow = sqlx::query_as(
         "SELECT document_drafts.owner_id,
@@ -479,6 +516,9 @@ async fn rewrite_draft_row(
     let mut step = first_step;
     let rewrite = loop {
         let mut rewrite = rewrite_draft(&row.document, context, step);
+        rewrite.document = rewrite
+            .document
+            .without_reintroduced_presentation(Some(context.head), cleared);
         if stored.as_ref() == Some(&rewrite.document)
             || serde_json::to_value(&rewrite.document).ok().as_ref() == Some(&row.document)
         {
@@ -695,8 +735,16 @@ pub(crate) async fn heal_stale_draft(
             unnamed: &BTreeSet::new(),
             clears_all_names: false,
         };
-        let rewritten =
-            rewrite_draft_row(connection, redaction, subject, draft, &context, *first_step).await?;
+        let rewritten = rewrite_draft_row(
+            connection,
+            redaction,
+            subject,
+            draft,
+            &context,
+            *first_step,
+            &BTreeSet::new(),
+        )
+        .await?;
         if rewritten.is_some() {
             healed = true;
         } else {
@@ -810,4 +858,108 @@ async fn load_draft_document(
             .ok()
             .map(|validated| validated.document),
     )
+}
+
+fn subject_of(kind: DocumentKind, subject: Uuid) -> RedactionSubject {
+    match kind {
+        DocumentKind::Article => RedactionSubject::Article(subject),
+        DocumentKind::Profile => RedactionSubject::Profile(subject),
+    }
+}
+
+pub(crate) async fn find_stale_presentation(
+    connection: &mut PgConnection,
+    subject: RedactionSubject,
+    document: &Document,
+    cleared: &BTreeSet<(Id, ClearedField)>,
+) -> Result<Option<Document>, sqlx::Error> {
+    let held: BTreeSet<(Id, ClearedField)> = document
+        .held_presentation()
+        .intersection(cleared)
+        .copied()
+        .collect();
+    if held.is_empty() {
+        return Ok(None);
+    }
+    let head = find_current_document(connection, subject).await?;
+    if !document.reintroduces_presentation(head.as_ref(), &held) {
+        return Ok(None);
+    }
+    Ok(Some(
+        document.without_reintroduced_presentation(head.as_ref(), &held),
+    ))
+}
+
+pub(crate) async fn heal_stale_presentation(
+    connection: &mut PgConnection,
+    reads: &DocumentReads,
+    draft: DraftId,
+    subject: Uuid,
+    kind: DraftKind,
+) -> Result<bool, DraftRewriteError> {
+    let generation: RedactionGeneration =
+        sqlx::query_scalar("SELECT redaction_generation FROM document_drafts WHERE id = $1")
+            .bind(draft)
+            .fetch_one(&mut *connection)
+            .await?;
+    let redaction_subject = subject_of(kind.document_kind(), subject);
+    let cleared = cleared_after(
+        &find_cleared_fields(&mut *connection, redaction_subject).await?,
+        generation,
+    );
+    if cleared.is_empty() {
+        return Ok(false);
+    }
+    let _permit = reserve_draft_and_head(connection, reads, draft, subject, kind).await?;
+    let Some(document) = load_draft_document(connection, draft, kind).await? else {
+        return Ok(false);
+    };
+    let Some(cleaned) =
+        find_stale_presentation(connection, redaction_subject, &document, &cleared).await?
+    else {
+        return Ok(false);
+    };
+    let current = find_redaction_generation(&mut *connection, redaction_subject).await?;
+    write_healed_presentation(connection, draft, redaction_subject, &cleaned, current).await?;
+    Ok(true)
+}
+
+async fn write_healed_presentation(
+    connection: &mut PgConnection,
+    draft: DraftId,
+    subject: RedactionSubject,
+    document: &Document,
+    generation: RedactionGeneration,
+) -> Result<(), sqlx::Error> {
+    let encoded =
+        serde_json::to_string(document).map_err(|error| sqlx::Error::Encode(Box::new(error)))?;
+    let bytes =
+        i32::try_from(encoded.len()).map_err(|error| sqlx::Error::Encode(Box::new(error)))?;
+    let schema_version = i32::try_from(CURRENT_SCHEMA_VERSION)
+        .map_err(|error| sqlx::Error::Encode(Box::new(error)))?;
+    sqlx::query(
+        "UPDATE document_drafts
+         SET document = $2::jsonb,
+             document_bytes = $3,
+             redaction_generation = $4,
+             schema_version = $7,
+             version = version + 1,
+             redacted_version = version + 1,
+             redacted_at = (
+                 SELECT max(created_at) FROM redactions
+                 WHERE subject_type = $5 AND subject_id = $6
+             ),
+             updated_at = now()
+         WHERE id = $1",
+    )
+    .bind(draft)
+    .bind(&encoded)
+    .bind(bytes)
+    .bind(generation)
+    .bind(subject.kind())
+    .bind(subject.id())
+    .bind(schema_version)
+    .execute(connection)
+    .await?;
+    Ok(())
 }

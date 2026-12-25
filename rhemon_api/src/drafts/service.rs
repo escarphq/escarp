@@ -9,22 +9,25 @@ use sqlx::{PgConnection, PgExecutor, PgPool};
 use super::{
     Draft, DraftChanges, DraftFilter, DraftId, DraftKind, DraftLimits, DraftMetadata,
     DraftPublication, DraftTarget, DraftUsage, DraftVersion, PublishedDraft, SavedDraft,
-    redaction::{DraftRewriteError, heal_stale_draft},
+    redaction::{
+        DraftRewriteError, find_stale_presentation, heal_stale_draft, heal_stale_presentation,
+    },
     repository::{self, LockedDraft, NewDraft, ProfilePublicationRow, StoredDraftDocument},
 };
 use crate::{
     accounts::{
         FindProfileDocumentError, IdentityId, ProfileDocument, ProfileRevisionId,
-        PublishProfileDocumentError, find_own_profile_document, find_profile_document_language,
+        PublishProfileDocumentError, find_current_profile_document_bytes,
+        find_own_profile_document, find_profile_document_language,
         publish_profile_document_in_transaction, read_own_profile_document,
     },
     articles::{
         ArticleId, ArticleLookup, ArticleSlug, ArticleSlugError, CreateArticleError, NewArticle,
         PublishRevisionError, Publisher, PublishingLimits, RedactionGeneration,
         RedactionGuardError, RedactionSubject, RevisionId, RevisionSummary, TextKind,
-        check_cleared_presentation, check_redactions, create_article_in_transaction,
-        find_redaction_generation, find_subject_of_revision, lock_subject_for_creation,
-        publish_revision_in_transaction,
+        check_cleared_presentation, check_redactions, cleared_after, create_article_in_transaction,
+        find_cleared_fields, find_head_document_bytes, find_redaction_generation,
+        find_subject_of_revision, lock_subject_for_creation, publish_revision_in_transaction,
     },
     content_language::ContentLanguage,
     document_reads::{DocumentReadPermit, DocumentReads, DocumentReadsBusy},
@@ -129,6 +132,8 @@ pub enum FindDraftError {
     Published(PublishedDraft),
     #[error("stored draft {} is not a valid document: {}", .draft.as_uuid(), .code.as_str())]
     StoredDocument { draft: DraftId, code: ErrorCode },
+    #[error(transparent)]
+    Busy(DocumentReadsBusy),
     #[error(transparent)]
     Database(#[from] sqlx::Error),
 }
@@ -459,7 +464,7 @@ pub async fn save_draft(
     }
     let subject = find_saving_subject(&mut transaction, owner, &locked).await?;
     if let Some(subject) = subject
-        && heal_stale_draft(&mut transaction, reads, draft, subject, locked.kind).await?
+        && heal_stored_draft(&mut transaction, reads, draft, subject, locked.kind).await?
     {
         let current = read_draft_version(&mut transaction, draft).await?;
         transaction.commit().await?;
@@ -539,6 +544,7 @@ pub async fn delete_draft(
 
 pub async fn find_draft(
     db: &PgPool,
+    reads: &DocumentReads,
     owner: IdentityId,
     draft: DraftId,
 ) -> Result<Draft, FindDraftError> {
@@ -548,13 +554,7 @@ pub async fn find_draft(
             .await?
             .into());
     };
-    let (metadata, document) = row.into_parts();
-    let redaction_generation =
-        match redaction_subject(metadata.kind, draft_subject(owner, &metadata)) {
-            Some(subject) => find_redaction_generation(&mut *snapshot, subject).await?,
-            None => RedactionGeneration::default(),
-        };
-    snapshot.commit().await?;
+    let (metadata, document, stored_generation) = row.into_parts();
     let validated = Document::from_value_with(
         document,
         metadata.kind.document_kind(),
@@ -564,6 +564,21 @@ pub async fn find_draft(
         draft,
         code: error.code(),
     })?;
+    let redaction_generation =
+        match redaction_subject(metadata.kind, draft_subject(owner, &metadata)) {
+            Some(subject) => {
+                find_served_generation(
+                    &mut snapshot,
+                    reads,
+                    subject,
+                    &validated.document,
+                    stored_generation,
+                )
+                .await?
+            }
+            None => RedactionGeneration::default(),
+        };
+    snapshot.commit().await?;
     let licence_consent =
         find_draft_consent_status(&mut *db.acquire().await?, owner, &metadata).await?;
     Ok(Draft {
@@ -574,6 +589,46 @@ pub async fn find_draft(
         diagnostics: validated.diagnostics,
         diagnostics_truncated: validated.diagnostics_truncated,
     })
+}
+
+async fn heal_stored_draft(
+    connection: &mut PgConnection,
+    reads: &DocumentReads,
+    draft: DraftId,
+    subject: uuid::Uuid,
+    kind: DraftKind,
+) -> Result<bool, DraftRewriteError> {
+    let healed = heal_stale_draft(connection, reads, draft, subject, kind).await?;
+    Ok(heal_stale_presentation(connection, reads, draft, subject, kind).await? || healed)
+}
+
+async fn find_served_generation(
+    connection: &mut PgConnection,
+    reads: &DocumentReads,
+    subject: RedactionSubject,
+    document: &Document,
+    stored: RedactionGeneration,
+) -> Result<RedactionGeneration, FindDraftError> {
+    let current = find_redaction_generation(&mut *connection, subject).await?;
+    let cleared = cleared_after(
+        &find_cleared_fields(&mut *connection, subject).await?,
+        stored,
+    );
+    if document.held_presentation().is_disjoint(&cleared) {
+        return Ok(current);
+    }
+    let head_bytes = match subject {
+        RedactionSubject::Article(article) => find_head_document_bytes(connection, article).await?,
+        RedactionSubject::Profile(identity) => {
+            find_current_profile_document_bytes(connection, identity).await?
+        }
+    };
+    let _permit = reads
+        .reserve(u64::try_from(head_bytes.unwrap_or(0)).unwrap_or(u64::MAX))
+        .await
+        .map_err(FindDraftError::Busy)?;
+    let stale = find_stale_presentation(connection, subject, document, &cleared).await?;
+    Ok(if stale.is_some() { stored } else { current })
 }
 
 fn draft_subject(owner: IdentityId, metadata: &DraftMetadata) -> Option<uuid::Uuid> {
@@ -628,7 +683,8 @@ pub async fn publish_draft(
     if locked.kind == DraftKind::Article {
         let subject = find_saving_subject(&mut transaction, owner, &locked).await?;
         if let Some(subject) = subject
-            && heal_stale_draft(&mut transaction, reads, draft, subject, DraftKind::Article).await?
+            && heal_stored_draft(&mut transaction, reads, draft, subject, DraftKind::Article)
+                .await?
         {
             let current = read_draft_version(&mut transaction, draft).await?;
             transaction.commit().await?;
@@ -735,7 +791,7 @@ pub async fn publish_profile_draft(
             }
         });
     }
-    if heal_stale_draft(
+    if heal_stored_draft(
         &mut transaction,
         reads,
         draft,

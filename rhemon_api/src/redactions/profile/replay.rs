@@ -23,7 +23,7 @@ use super::{
 };
 use crate::{
     accounts::IdentityId,
-    articles::load_stored_mappings,
+    articles::{RedactionSubject, load_stored_mappings},
     audit::{AuditEvent, record_audit_event},
     document_reads::DocumentReads,
     drafts::{
@@ -254,6 +254,7 @@ pub(in crate::redactions) async fn replay_profile(
                 scope.root_style.is_removed.then(|| root_style_of(None)),
             )
             .clearing_all_names(scope.clears_all_names),
+            RedactionSubject::Profile(identity.as_uuid()),
         )
         .await?
     } else {

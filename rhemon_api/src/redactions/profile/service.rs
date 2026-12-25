@@ -20,6 +20,7 @@ use super::{
 };
 use crate::{
     accounts::IdentityId,
+    articles::RedactionSubject,
     audit::{AuditEvent, record_audit_event},
     document_reads::{DocumentReadPermit, DocumentReads},
     drafts::{
@@ -339,7 +340,13 @@ async fn preview(
     let mut plan = compute_plan(&mut transaction, reads, identity, &request.targets, true).await?;
     let is_document_redacted = plan.loaded.take().is_some();
     let drafts = find_drafts_of_profile(&mut transaction, identity, false).await?;
-    let holding = find_drafts_holding(&mut transaction, &drafts, &plan.draft_scan).await?;
+    let holding = find_drafts_holding(
+        &mut transaction,
+        &drafts,
+        &plan.draft_scan,
+        RedactionSubject::Profile(identity.as_uuid()),
+    )
+    .await?;
     let unparseable = find_unparseable_drafts(&mut transaction, reads, &holding)
         .await?
         .len();
@@ -412,7 +419,13 @@ async fn execute(
         return Err(RedactionError::Changed);
     }
     let retired_uuids: Vec<Uuid> = plan.retired.iter().map(|id| id.as_uuid()).collect();
-    let holding = find_drafts_holding(&mut transaction, &drafts, &plan.draft_scan).await?;
+    let holding = find_drafts_holding(
+        &mut transaction,
+        &drafts,
+        &plan.draft_scan,
+        RedactionSubject::Profile(identity.as_uuid()),
+    )
+    .await?;
     let document_redacted = plan.loaded.is_some();
     let related_identifiers = find_related_identifiers(
         &mut transaction,

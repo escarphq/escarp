@@ -21,6 +21,8 @@ const GROUP: &str = "00000000-0000-7000-8000-0000000000d3";
 const SHAPE: &str = "00000000-0000-7000-8000-0000000000d4";
 const CONNECTOR: &str = "00000000-0000-7000-8000-0000000000d5";
 const SECRET_RELATION: &str = "Secret relation to a private person.";
+const NOTE: &str = "00000000-0000-7000-8000-0000000000d6";
+const NOTE_BLOCK: &str = "00000000-0000-7000-8000-0000000000d7";
 
 fn named(mut document: Value, name: &str) -> Value {
     document["nodes"][INTRO]["name"] = json!(name);
@@ -67,6 +69,29 @@ fn connected(mut document: Value) -> Value {
     document
 }
 
+fn with_note(mut document: Value) -> Value {
+    document["nodes"][ROOT]["children"]
+        .as_array_mut()
+        .unwrap()
+        .push(json!(NOTE));
+    document["nodes"][NOTE] = json!({
+        "type": "text",
+        "blocks": [{
+            "type": "paragraph",
+            "id": NOTE_BLOCK,
+            "content": [{ "type": "text", "text": "Unrelated private remark." }]
+        }]
+    });
+    document
+}
+
+fn moved_relation() -> Value {
+    let mut document = connected(document_with_block("Rhemon", "Draft text.", STALE_BLOCK));
+    document["nodes"][CONNECTOR]["from"] = json!({ "node": SHAPE });
+    document["nodes"][CONNECTOR]["to"] = json!({ "node": HEADING });
+    document
+}
+
 fn element_targets(revision: &str) -> Value {
     json!({ "revisions": [revision], "elements": [PARAGRAPH] })
 }
@@ -78,6 +103,16 @@ fn licence() -> Value {
 fn assert_redacted_content(response: &ApiResponse) {
     assert_eq!(response.status, StatusCode::CONFLICT, "{}", response.body);
     assert_eq!(response.error_code(), "redacted_content");
+}
+
+fn assert_redaction_conflict(response: &ApiResponse, current: i64) {
+    assert_eq!(response.status, StatusCode::CONFLICT, "{}", response.body);
+    assert_eq!(response.error_code(), "draft_conflict");
+    assert_eq!(response.body["error"]["details"]["reason"], "redaction");
+    assert_eq!(
+        response.body["error"]["details"]["current_version"],
+        current
+    );
 }
 
 fn revision_of(response: &ApiResponse) -> String {
@@ -161,6 +196,18 @@ impl TestApp {
         assert_eq!(current["redaction_generation"], 1);
         assert!(current["document"]["nodes"][INTRO].get("name").is_none());
         (article, current)
+    }
+
+    async fn store_stale_draft(&self, draft: &str, document: Value) {
+        sqlx::query(
+            "UPDATE document_drafts SET document = $2, redaction_generation = 0
+             WHERE id = $1::uuid",
+        )
+        .bind(draft)
+        .bind(document)
+        .execute(&self.pool)
+        .await
+        .unwrap();
     }
 
     async fn post(&self, session: &Session, path: &str, body: &Value) -> ApiResponse {
@@ -327,12 +374,11 @@ async fn checks_drafts_against_the_generation_of_their_last_save(pool: PgPool) {
         .await;
     assert_redacted_content(&stale_save);
 
-    sqlx::query("UPDATE document_drafts SET document = $2 WHERE id = $1::uuid")
-        .bind(&draft)
-        .bind(stale_article())
-        .execute(&app.pool)
-        .await
-        .unwrap();
+    app.store_stale_draft(&draft, stale_article()).await;
+    assert_eq!(
+        app.read_draft(&admin, &draft).await["redaction_generation"],
+        0
+    );
     let stale_publish = app
         .post(
             &admin,
@@ -340,7 +386,11 @@ async fn checks_drafts_against_the_generation_of_their_last_save(pool: PgPool) {
             &json!({ "version": 1, "summary": "Publish" }),
         )
         .await;
-    assert_redacted_content(&stale_publish);
+    assert_redaction_conflict(&stale_publish, 2);
+    let healed = app.read_draft(&admin, &draft).await;
+    assert_eq!(healed["redaction_generation"], 1);
+    assert_eq!(healed["draft"]["version"], 2);
+    assert!(healed["document"]["nodes"][INTRO].get("name").is_none());
 
     let fresh_save = app
         .send(
@@ -348,7 +398,7 @@ async fn checks_drafts_against_the_generation_of_their_last_save(pool: PgPool) {
             &path,
             Some(&admin),
             Some(&json!({
-                "version": 1,
+                "version": 2,
                 "document": stale_article(),
                 "redaction_generation": 1
             })),
@@ -359,10 +409,128 @@ async fn checks_drafts_against_the_generation_of_their_last_save(pool: PgPool) {
         .post(
             &admin,
             &format!("{path}/publish"),
-            &json!({ "version": 2, "summary": "Publish" }),
+            &json!({ "version": 3, "summary": "Publish" }),
         )
         .await;
     assert_eq!(published.status, StatusCode::CREATED, "{}", published.body);
+}
+
+#[sqlx::test(migrations = "../migrations")]
+async fn heals_stored_drafts_that_hold_cleared_names_on_save(pool: PgPool) {
+    let app = TestApp::new(pool);
+    let admin = app.sign_in_administrator("admin_heal_save").await;
+    let (article, current) = app.redacted_named_article(&admin, "heal-save").await;
+    let draft = app
+        .create_draft(
+            &admin,
+            &json!({
+                "kind": "article",
+                "article_id": article,
+                "base_revision_id": current["revision"]["id"],
+                "document": current["document"]
+            }),
+        )
+        .await;
+    app.store_stale_draft(&draft, named(current["document"].clone(), LAYER))
+        .await;
+    let path = format!("/api/v1/drafts/{draft}");
+    let edited = retitled(current["document"].clone(), "Rhemon edited");
+
+    let healing = app
+        .send(
+            Method::PUT,
+            &path,
+            Some(&admin),
+            Some(&json!({ "version": 1, "document": edited, "redaction_generation": 1 })),
+        )
+        .await;
+    assert_redaction_conflict(&healing, 2);
+    let healed = app.read_draft(&admin, &draft).await;
+    assert_eq!(healed["redaction_generation"], 1);
+    assert!(healed["document"]["nodes"][INTRO].get("name").is_none());
+    let stale_body = app
+        .send(
+            Method::PUT,
+            &path,
+            Some(&admin),
+            Some(&json!({ "version": 2, "document": stale_article(), "redaction_generation": 0 })),
+        )
+        .await;
+    assert_redacted_content(&stale_body);
+    let saved = app
+        .send(
+            Method::PUT,
+            &path,
+            Some(&admin),
+            Some(&json!({ "version": 2, "document": edited, "redaction_generation": 1 })),
+        )
+        .await;
+    assert_eq!(saved.status, StatusCode::OK, "{}", saved.body);
+}
+
+#[sqlx::test(migrations = "../migrations")]
+async fn clears_cleared_descriptions_from_drafts_by_element(pool: PgPool) {
+    let app = TestApp::new(pool);
+    let admin = app.sign_in_administrator("admin_moved_relation").await;
+    let article = app
+        .created_article(
+            &admin,
+            "moved-relation",
+            with_note(connected(document("Rhemon", SECRET))),
+        )
+        .await;
+    let created = app.read_article(&article).await;
+    let draft = app
+        .create_draft(
+            &admin,
+            &json!({
+                "kind": "article",
+                "article_id": article,
+                "base_revision_id": created["revision"]["id"],
+                "document": moved_relation()
+            }),
+        )
+        .await;
+    app.initialize_register("admin_moved_relation").await;
+    app.redact_paragraph(
+        &admin,
+        &article,
+        created["revision"]["id"].as_str().unwrap(),
+    )
+    .await;
+
+    let rewritten = app.read_draft(&admin, &draft).await;
+    assert!(
+        !rewritten.to_string().contains(SECRET_RELATION),
+        "{rewritten}"
+    );
+    assert_eq!(rewritten["redaction_generation"], 1);
+
+    app.store_stale_draft(&draft, moved_relation()).await;
+    assert_eq!(
+        app.read_draft(&admin, &draft).await["redaction_generation"],
+        0
+    );
+    let head = app.read_article(&article).await;
+    let executed = app
+        .execute(
+            &admin,
+            &request(
+                Uuid::now_v7(),
+                &article,
+                &json!({ "revisions": [head["revision"]["id"]], "elements": [NOTE_BLOCK] }),
+            ),
+        )
+        .await;
+    assert_eq!(executed.status, StatusCode::CREATED, "{}", executed.body);
+
+    let cleared = app.read_draft(&admin, &draft).await;
+    assert!(!cleared.to_string().contains(SECRET_RELATION), "{cleared}");
+    assert_eq!(
+        cleared["document"]["nodes"][CONNECTOR]["to"]["node"],
+        HEADING
+    );
+    assert_eq!(cleared["redaction_generation"], 2);
 }
 
 #[sqlx::test(migrations = "../migrations")]

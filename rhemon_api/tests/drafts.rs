@@ -306,7 +306,9 @@ async fn stores_incomplete_drafts_with_diagnostics(pool: PgPool) {
     );
     assert!(!saved.diagnostics_truncated);
 
-    let found = find_draft(&pool, owner, saved.metadata.id).await.unwrap();
+    let found = find_draft(&pool, draft_reads(), owner, saved.metadata.id)
+        .await
+        .unwrap();
     assert_eq!(found.metadata, saved.metadata);
     assert_eq!(found.diagnostics, saved.diagnostics);
     assert_eq!(
@@ -377,7 +379,7 @@ async fn keeps_drafts_private_to_their_owner(pool: PgPool) {
     let id = saved.metadata.id;
 
     assert!(matches!(
-        find_draft(&pool, john, id).await,
+        find_draft(&pool, draft_reads(), john, id).await,
         Err(FindDraftError::NotFound)
     ));
     assert!(matches!(
@@ -427,7 +429,11 @@ async fn keeps_drafts_private_to_their_owner(pool: PgPool) {
         1
     );
     assert_eq!(
-        find_draft(&pool, jane, id).await.unwrap().metadata.version,
+        find_draft(&pool, draft_reads(), jane, id)
+            .await
+            .unwrap()
+            .metadata
+            .version,
         DraftVersion::FIRST
     );
 }
@@ -473,7 +479,7 @@ async fn saves_only_on_the_current_version(pool: PgPool) {
         delete_draft(&pool, owner, id, DraftVersion::FIRST).await,
         Err(DeleteDraftError::Conflict { current }) if current == version(2)
     ));
-    let found = find_draft(&pool, owner, id).await.unwrap();
+    let found = find_draft(&pool, draft_reads(), owner, id).await.unwrap();
     assert_eq!(
         serde_json::to_value(&found.document).unwrap(),
         canonical(document("Rhemon", "Two."))
@@ -522,7 +528,7 @@ async fn concurrent_autosaves_from_one_version_never_overwrite_each_other(pool: 
         result,
         Err(SaveDraftError::Conflict { current }) if *current == version(2)
     )));
-    let found = find_draft(&pool, owner, id).await.unwrap();
+    let found = find_draft(&pool, draft_reads(), owner, id).await.unwrap();
     assert_eq!(found.metadata.version, version(2));
 }
 
@@ -887,7 +893,11 @@ async fn publishes_new_articles_from_drafts_with_strict_validation(pool: PgPool)
     ));
     assert_eq!(revision_count(&pool).await, 0);
     assert_eq!(
-        find_draft(&pool, owner, id).await.unwrap().metadata.version,
+        find_draft(&pool, draft_reads(), owner, id)
+            .await
+            .unwrap()
+            .metadata
+            .version,
         version(2)
     );
 
@@ -932,7 +942,7 @@ async fn publishes_new_articles_from_drafts_with_strict_validation(pool: PgPool)
     );
     assert_eq!(draft_count(&pool).await, 0);
     assert!(matches!(
-        find_draft(&pool, owner, id).await,
+        find_draft(&pool, draft_reads(), owner, id).await,
         Err(FindDraftError::Published(PublishedDraft::Article { article_id, revision_id }))
             if article_id == publication.article_id && revision_id == publication.revision_id
     ));
@@ -977,7 +987,11 @@ async fn keeps_drafts_whose_address_belongs_to_another_article(pool: PgPool) {
             ),
             "{taken}"
         );
-        assert!(find_draft(&pool, owner, saved.metadata.id).await.is_ok());
+        assert!(
+            find_draft(&pool, draft_reads(), owner, saved.metadata.id)
+                .await
+                .is_ok()
+        );
     }
     assert_eq!(revision_count(&pool).await, 1);
 }
@@ -1025,7 +1039,11 @@ async fn keeps_drafts_whose_base_revision_is_stale(pool: PgPool) {
             if current == head.revision_id
     ));
     assert_eq!(
-        find_draft(&pool, owner, id).await.unwrap().metadata.version,
+        find_draft(&pool, draft_reads(), owner, id)
+            .await
+            .unwrap()
+            .metadata
+            .version,
         DraftVersion::FIRST
     );
 
@@ -1265,7 +1283,11 @@ async fn rolls_back_failed_publications(pool: PgPool) {
         .unwrap();
     assert_eq!(receipts, 0);
     assert_eq!(
-        find_draft(&pool, owner, id).await.unwrap().metadata.version,
+        find_draft(&pool, draft_reads(), owner, id)
+            .await
+            .unwrap()
+            .metadata
+            .version,
         DraftVersion::FIRST
     );
 }
@@ -1275,7 +1297,9 @@ async fn preserves_unknown_content_without_weakening_publication(pool: PgPool) {
     let owner = insert_author(&pool, "jane").await;
     let with_poll = with_widget(document("Rhemon", "Body."), "Useful?");
     let saved = draft(&pool, owner, new_article(Some("rhemon")), with_poll.clone()).await;
-    let found = find_draft(&pool, owner, saved.metadata.id).await.unwrap();
+    let found = find_draft(&pool, draft_reads(), owner, saved.metadata.id)
+        .await
+        .unwrap();
     assert_eq!(
         serde_json::to_value(&found.document).unwrap()["nodes"][WIDGET],
         json!({ "type": "poll", "question": "Useful?" })

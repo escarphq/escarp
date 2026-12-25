@@ -14111,8 +14111,13 @@ components:
               description: >
                 The generation of the article or profile the draft belongs to,
                 read together with the draft; 0 for drafts of new articles
-                without a translation source. Publishing a draft checks the
-                generation sent with its last save.
+                without a translation source. If the stored draft still brings
+                back a name or description that a redaction after the
+                generation of its last save cleared, this is the generation of
+                its last save instead; the next save or publication then
+                removes these values from the stored draft and answers
+                `draft_conflict` with `details.reason: redaction`. Publishing a
+                draft checks the generation sent with its last save.
               allOf:
                 - $ref: "#/components/schemas/RedactionGeneration"
             document:

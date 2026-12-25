@@ -258,7 +258,7 @@ async fn get_draft(
 ) -> Result<Response, ApiError> {
     let draft = parse_draft_path(path)?;
     let _document_work = state.drafts.begin_document_work()?;
-    let draft = find_draft(&state.db, session.user_id, draft).await?;
+    let draft = find_draft(&state.db, &state.document_reads, session.user_id, draft).await?;
     Ok(Json(DraftResponse::from(&draft)).into_response())
 }
 
