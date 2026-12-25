@@ -31,6 +31,7 @@ const ORIGINAL: PublishedArticle = {
 		createdAt: '2026-12-18T10:00:00Z'
 	},
 	document: granite,
+	redactionGeneration: 0,
 	translationSource: null
 };
 

@@ -72,6 +72,7 @@ export interface PublishedArticle {
 	title: string;
 	revision: RevisionInfo;
 	document: ArticleDocument;
+	redactionGeneration: number;
 	translationSource: TranslationSource | null;
 	textKind?: TextKind;
 	titleRedacted?: boolean;
@@ -413,6 +414,10 @@ export function readDocument(value: unknown): ArticleDocument | null {
 	return value as ArticleDocument;
 }
 
+export function readRedactionGeneration(value: unknown): number {
+	return typeof value === 'number' && Number.isSafeInteger(value) && value >= 0 ? value : 0;
+}
+
 export function readArticle(body: unknown): PublishedArticle | null {
 	if (!isRecord(body)) return null;
 	const id = readString(body.id);
@@ -433,6 +438,7 @@ export function readArticle(body: unknown): PublishedArticle | null {
 		title,
 		revision,
 		document,
+		redactionGeneration: readRedactionGeneration(body.redaction_generation),
 		translationSource,
 		textKind: readTextKind(body.text_kind),
 		titleRedacted: body.title_redacted === true ? true : undefined

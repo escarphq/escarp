@@ -92,6 +92,7 @@ function storeDraft(
 	const translated = options.translated ?? true;
 	server.drafts.set(id, {
 		owner: ADA.id,
+		redactionGeneration: 0,
 		document: createNewDocument(() => crypto.randomUUID(), 'article'),
 		draft: {
 			id,
@@ -239,6 +240,7 @@ describe('unpublished changes', () => {
 	it('warns when the account has an unpublished draft of the original', async () => {
 		server.drafts.set('draft-original', {
 			owner: ADA.id,
+			redactionGeneration: 0,
 			document: createNewDocument(() => crypto.randomUUID(), 'article'),
 			draft: {
 				id: 'draft-original',

@@ -28,7 +28,7 @@ function localDraft(key: string, target: DraftTarget): LocalDraft {
 		key,
 		writer: 'tab',
 		updatedAt: Date.parse('2026-12-18T12:00:00Z'),
-		pending: { target, draft: null, title: key, document, attempt: null }
+		pending: { target, draft: null, title: key, document, redactionGeneration: 0, attempt: null }
 	};
 }
 
@@ -182,7 +182,8 @@ describe('loadOwnDrafts', () => {
 		await server.create(
 			`csrf-${ADA.id}`,
 			{ kind: 'new', slug: null, language: 'de' },
-			{ schema: 1, root: 'a', nodes: {}, sources: {} }
+			{ schema: 1, root: 'a', nodes: {}, sources: {} },
+			0
 		);
 		local.records.set(`${ADA.id} ${newArticleKey('n')}`, {
 			...localDraft(newArticleKey('n'), { kind: 'new', slug: null, language: 'fr' }),
@@ -203,7 +204,8 @@ describe('loadOwnDrafts', () => {
 		await server.create(
 			`csrf-${ADA.id}`,
 			{ kind: 'new', slug: null, language: 'de' },
-			{ schema: 1, root: 'a', nodes: {}, sources: {} }
+			{ schema: 1, root: 'a', nodes: {}, sources: {} },
+			0
 		);
 		local.available = false;
 		const listing = await loadOwnDrafts(server, local);

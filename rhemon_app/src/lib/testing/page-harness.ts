@@ -111,6 +111,7 @@ export function createArticle(document: ArticleDocument): PublishedArticle {
 			createdAt: '2026-12-01T12:00:00Z'
 		},
 		document,
+		redactionGeneration: 0,
 		translationSource: null
 	};
 }

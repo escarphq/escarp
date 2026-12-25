@@ -60,7 +60,7 @@ let server: FakeDraftServer;
 let local: FakeLocalDrafts;
 
 function createDraft(target: DraftTarget) {
-	return server.create(`csrf-${ADA.id}`, target, GRANITE);
+	return server.create(`csrf-${ADA.id}`, target, GRANITE, 0);
 }
 
 function loadStart(fetch: typeof globalThis.fetch) {
@@ -73,7 +73,14 @@ function describeLocalChanges(key: string, target: DraftTarget): LocalDraft {
 		key,
 		writer: 'tab',
 		updatedAt: Date.parse('2026-12-18T12:00:00Z'),
-		pending: { target, draft: null, title: 'Granit', document: GRANITE, attempt: null }
+		pending: {
+			target,
+			draft: null,
+			title: 'Granit',
+			document: GRANITE,
+			redactionGeneration: 0,
+			attempt: null
+		}
 	};
 }
 

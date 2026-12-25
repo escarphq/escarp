@@ -9,7 +9,7 @@ import {
 	type ApiOutcome,
 	type ApiResult
 } from '#lib/api/client.ts';
-import { readDocument } from '#lib/features/articles/api.ts';
+import { readDocument, readRedactionGeneration } from '#lib/features/articles/api.ts';
 import { CSRF_TOKEN_HEADER } from '#lib/features/auth/api.ts';
 import {
 	readLicenceConsentState,
@@ -25,6 +25,7 @@ export interface OwnProfileDocument {
 	language: string;
 	visibility: ProfileDocumentVisibility;
 	document: ArticleDocument;
+	redactionGeneration: number;
 }
 
 export interface OwnProfileDocumentLoad {
@@ -58,7 +59,8 @@ export function readOwnProfileDocument(body: unknown): OwnProfileDocument | null
 	if (typeof revisionId !== 'string' || typeof publishedAt !== 'string') return null;
 	if (typeof language !== 'string' || document === null) return null;
 	if (visibility !== 'public' && visibility !== 'private') return null;
-	return { revisionId, publishedAt, language, visibility, document };
+	const redactionGeneration = readRedactionGeneration(body.profile_document.redaction_generation);
+	return { revisionId, publishedAt, language, visibility, document, redactionGeneration };
 }
 
 function readOwnProfileDocumentLoad(body: unknown): OwnProfileDocumentLoad | null {

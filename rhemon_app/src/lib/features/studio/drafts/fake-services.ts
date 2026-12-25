@@ -45,6 +45,7 @@ interface StoredDraft {
 	owner: string;
 	draft: DraftMetadata;
 	document: ArticleDocument;
+	redactionGeneration: number;
 }
 
 interface Receipt {
@@ -74,6 +75,7 @@ export class FakeDraftServer implements DraftApi {
 	account: Account | null = ADA;
 	online = true;
 	headRevisionId = 'revision-1';
+	redactionGeneration = 0;
 	profile: OwnProfileDocument | null = null;
 	readonly versions = new Map<string, string>();
 	diagnostics: DraftDiagnostic[] = [];
@@ -81,6 +83,7 @@ export class FakeDraftServer implements DraftApi {
 	readonly licences: unknown[] = [];
 	readonly drafts = new Map<string, StoredDraft>();
 	readonly calls: Operation[] = [];
+	readonly sentGenerations: number[] = [];
 	readonly published: ArticleDocument[] = [];
 	readonly #receipts = new Map<string, Receipt>();
 	readonly #interruptions = new Map<Operation, Interruption[]>();
@@ -110,6 +113,10 @@ export class FakeDraftServer implements DraftApi {
 		const stored = this.find(id);
 		const draft = { ...stored.draft, version: stored.draft.version + 1 };
 		this.drafts.set(id, { ...stored, document, draft });
+	}
+
+	redact() {
+		this.redactionGeneration += 1;
 	}
 
 	publishElsewhere(id: string) {
@@ -150,14 +157,17 @@ export class FakeDraftServer implements DraftApi {
 				value: {
 					draft: found.draft,
 					document,
+					redactionGeneration: found.redactionGeneration,
 					diagnostics: this.diagnostics,
 					licenceConsent: this.licenceConsent
 				}
 			};
 		});
 
-	create: DraftApi['create'] = (csrfToken, target, document) =>
+	create: DraftApi['create'] = (csrfToken, target, document, redactionGeneration) =>
 		this.#write('create', csrfToken, (owner) => {
+			this.sentGenerations.push(redactionGeneration);
+			if (redactionGeneration < this.redactionGeneration) return this.#rejectStale();
 			const existing = [...this.drafts.values()].find(
 				(stored) =>
 					stored.owner === owner &&
@@ -170,14 +180,21 @@ export class FakeDraftServer implements DraftApi {
 				return { ok: false, failure };
 			}
 			const draft = this.#describe(`draft-${this.#nextId++}`, 1, target);
-			return this.#store({ owner, draft, document });
+			return this.#store({ owner, draft, document, redactionGeneration });
 		});
 
-	save: DraftApi['save'] = (csrfToken, { id, version }, target, document) =>
+	save: DraftApi['save'] = (csrfToken, { id, version }, target, document, redactionGeneration) =>
 		this.#write('save', csrfToken, (owner) => {
+			this.sentGenerations.push(redactionGeneration);
+			if (redactionGeneration < this.redactionGeneration) return this.#rejectStale();
 			const found = this.#requireVersion(id, version);
 			if ('kind' in found) return { ok: false, failure: found };
-			return this.#store({ owner, draft: this.#describe(id, version + 1, target), document });
+			return this.#store({
+				owner,
+				draft: this.#describe(id, version + 1, target),
+				document,
+				redactionGeneration
+			});
 		});
 
 	publish: DraftApi['publish'] = (csrfToken, { id, version }, request) =>
@@ -266,7 +283,8 @@ export class FakeDraftServer implements DraftApi {
 			publishedAt: '2026-12-18T12:00:00Z',
 			language: draft.language,
 			visibility: 'public',
-			document
+			document,
+			redactionGeneration: this.redactionGeneration
 		};
 		return { kind: 'profile', profile: this.profile };
 	}
@@ -286,6 +304,7 @@ export class FakeDraftServer implements DraftApi {
 				createdAt: '2026-12-18T12:00:00Z'
 			},
 			document,
+			redactionGeneration: this.redactionGeneration,
 			translationSource: null,
 			textKind: draft.textKind ?? undefined
 		};
@@ -313,6 +332,10 @@ export class FakeDraftServer implements DraftApi {
 		const stored = this.drafts.get(id);
 		if (stored) return stored.draft.translationSource;
 		return (target.kind === 'new' && target.translationSource) || null;
+	}
+
+	#rejectStale(): { ok: false; failure: ApiFailure } {
+		return { ok: false, failure: failWith(409, 'redacted_content') };
 	}
 
 	#store(stored: StoredDraft): DraftResult<SavedDraft> {

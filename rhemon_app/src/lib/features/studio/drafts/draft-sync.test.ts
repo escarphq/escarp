@@ -22,7 +22,13 @@ import {
 	FakeLeases,
 	FakeLocalDrafts
 } from './fake-services.ts';
-import { articleKey, draftKey, newArticleKey, PROFILE_KEY } from './local-drafts.ts';
+import {
+	articleKey,
+	draftKey,
+	newArticleKey,
+	PROFILE_KEY,
+	type PendingChanges
+} from './local-drafts.ts';
 import { createNewDocument, type DocumentType } from './new-document.ts';
 import { openDocument, type StudioTarget } from './open-document.ts';
 
@@ -40,6 +46,7 @@ const ARTICLE: PublishedArticle = {
 		createdAt: '2026-12-18T10:00:00Z'
 	},
 	document: GRANITE,
+	redactionGeneration: 0,
 	translationSource: null
 };
 const ARTICLE_TARGET: StudioTarget = { kind: 'article', article: ARTICLE };
@@ -537,6 +544,7 @@ describe('accounts', () => {
 			draft: { id: 'draft-1', version: 1 },
 			title: 'Elsewhere',
 			document: createNewDocument(() => `node-${++ids}`, 'article'),
+			redactionGeneration: 0,
 			attempt: null
 		};
 		local.records.set(`${ADA.id} ${key}`, {
@@ -747,6 +755,7 @@ describe('languages of articles', () => {
 				draft: null,
 				title: 'Basalt',
 				document: createNewDocument(() => `node-${++ids}`, 'article'),
+				redactionGeneration: 0,
 				attempt: null
 			}
 		});
@@ -1137,6 +1146,89 @@ describe('publishing', () => {
 	});
 });
 
+describe('redaction generation', () => {
+	const article = (redactionGeneration: number): StudioTarget => ({
+		kind: 'article',
+		article: { ...ARTICLE, redactionGeneration }
+	});
+
+	it('sends the generation of the loaded article with every create and save', async () => {
+		server.redactionGeneration = 4;
+		const { rename } = await open(article(4));
+		rename('One');
+		await elapse(SAVE_DELAY_MS);
+		rename('Two');
+		await elapse(SAVE_DELAY_MS);
+		expect(server.sentGenerations).toEqual([4, 4]);
+	});
+
+	it('sends the generation that the loaded draft was read with', async () => {
+		server.redactionGeneration = 2;
+		const first = await open(article(2));
+		first.rename('One');
+		await elapse(SAVE_DELAY_MS);
+		await close(first);
+		server.redact();
+		const { rename } = await open(article(3));
+		rename('Two');
+		await elapse(SAVE_DELAY_MS);
+		expect(server.sentGenerations).toEqual([2, 2]);
+	});
+
+	it('restores a local draft with the generation of the state it is based on', async () => {
+		server.redactionGeneration = 5;
+		const first = await open(article(2));
+		server.online = false;
+		first.rename('Offline');
+		await elapse(SAVE_DELAY_MS);
+		await close(first);
+		expect(local.find(ADA.id, KEY)?.pending?.redactionGeneration).toBe(2);
+		server.online = true;
+		const { sync } = await open(article(5));
+		await elapse(SAVE_DELAY_MS);
+		expect(sync.pause?.kind).toBe('redacted');
+		expect(server.sentGenerations).toEqual([2]);
+	});
+
+	it('treats a local draft stored without a generation as the oldest', async () => {
+		const stored: Partial<PendingChanges> = {
+			target: { kind: 'article', articleId: ARTICLE.id, baseRevisionId: 'revision-1' },
+			draft: null,
+			title: 'Granite',
+			document: GRANITE,
+			attempt: null
+		};
+		local.records.set(`${ADA.id} ${KEY}`, {
+			accountId: ADA.id,
+			key: KEY,
+			writer: 'other',
+			updatedAt: 0,
+			pending: stored as PendingChanges
+		});
+		const { sync } = await open(article(9), true);
+		await elapse(SAVE_DELAY_MS);
+		expect(server.sentGenerations).toEqual([0]);
+		expect(sync.unsaved).toBe(false);
+	});
+
+	it('takes the new generation when the document is reloaded after a rejection', async () => {
+		server.redactionGeneration = 1;
+		const onRedacted = vi.fn();
+		const stale = await open(article(0), false, { onRedacted });
+		stale.rename('One');
+		await elapse(SAVE_DELAY_MS);
+		expect(stale.sync.pause).toEqual({ kind: 'redacted', final: false });
+		expect(onRedacted).toHaveBeenCalledOnce();
+		await close(stale);
+		const reloaded = await open(article(1), false, { reloaded: true });
+		reloaded.rename('Two');
+		await elapse(SAVE_DELAY_MS);
+		expect(server.sentGenerations).toEqual([0, 1]);
+		expect(reloaded.sync.pause).toBeNull();
+		expect(readHeading(server.only().document)).toBe('Two');
+	});
+});
+
 describe('profile pages', () => {
 	function publishProfile(revisionId: string, language = 'de') {
 		const document = createNewDocument(() => `node-${++ids}`, 'profile');
@@ -1145,7 +1237,8 @@ describe('profile pages', () => {
 			publishedAt: '2026-12-18T09:00:00Z',
 			language,
 			visibility: 'private',
-			document
+			document,
+			redactionGeneration: 0
 		};
 		return document;
 	}
@@ -1310,7 +1403,7 @@ describe('translations', () => {
 			language,
 			translationSource: SOURCE
 		};
-		return server.create(`csrf-${ADA.id}`, target, document);
+		return server.create(`csrf-${ADA.id}`, target, document, 0);
 	}
 
 	it('creates no draft until the first change, then exactly one with the whole original', async () => {

@@ -5,6 +5,7 @@ import type { ArticleDocument } from '#lib/features/documents/types.ts';
 import { draftApi, readDraftTarget, type DraftMetadata } from './api.ts';
 
 const DOCUMENT: ArticleDocument = { schema: 1, root: 'a', nodes: {}, sources: {}, future: true };
+const GENERATION = 3;
 const METADATA = {
 	id: 'draft',
 	kind: 'article',
@@ -53,7 +54,7 @@ describe('draftApi', () => {
 	it('creates a draft of an article with its base revision', async () => {
 		const fetch = respondWith({ status: 201, body: { draft: METADATA, diagnostics: [] } });
 		const target = { kind: 'article', articleId: 'article', baseRevisionId: 'revision' } as const;
-		const result = await draftApi.create('token', target, DOCUMENT);
+		const result = await draftApi.create('token', target, DOCUMENT, GENERATION);
 		expect(result).toMatchObject({ ok: true, value: { draft: { version: 3 } } });
 		const request = readRequest(fetch);
 		expect(request).toMatchObject({ method: 'POST', headers: { 'X-CSRF-Token': 'token' } });
@@ -61,32 +62,47 @@ describe('draftApi', () => {
 			kind: 'article',
 			article_id: 'article',
 			base_revision_id: 'revision',
-			document: DOCUMENT
+			document: DOCUMENT,
+			redaction_generation: GENERATION
 		});
+	});
+
+	it('reads the redaction generation of a loaded draft and treats a missing one as the oldest', async () => {
+		respondWith(
+			{
+				status: 200,
+				body: { draft: METADATA, diagnostics: [], document: DOCUMENT, redaction_generation: 7 }
+			},
+			{ status: 200, body: { draft: METADATA, diagnostics: [], document: DOCUMENT } }
+		);
+		expect(await draftApi.load('draft')).toMatchObject({ value: { redactionGeneration: 7 } });
+		expect(await draftApi.load('draft')).toMatchObject({ value: { redactionGeneration: 0 } });
 	});
 
 	it('saves with the version it is based on', async () => {
 		const fetch = respondWith({ status: 200, body: { draft: METADATA, diagnostics: [] } });
 		const target = { kind: 'new', slug: 'granite', language: 'de' } as const;
-		await draftApi.save('token', { id: 'draft', version: 2 }, target, DOCUMENT);
+		await draftApi.save('token', { id: 'draft', version: 2 }, target, DOCUMENT, GENERATION);
 		const request = readRequest(fetch);
 		expect(request).toMatchObject({ method: 'PUT', url: '/api/v1/drafts/draft' });
 		expect(JSON.parse(request.body)).toEqual({
 			version: 2,
 			slug: 'granite',
 			language: 'de',
-			document: DOCUMENT
+			document: DOCUMENT,
+			redaction_generation: GENERATION
 		});
 	});
 
 	it('creates a draft of a new article with its language', async () => {
 		const fetch = respondWith({ status: 201, body: { draft: METADATA, diagnostics: [] } });
 		const target = { kind: 'new', slug: null, language: 'de' } as const;
-		await draftApi.create('token', target, DOCUMENT);
+		await draftApi.create('token', target, DOCUMENT, GENERATION);
 		expect(JSON.parse(readRequest(fetch).body)).toEqual({
 			kind: 'article',
 			language: 'de',
-			document: DOCUMENT
+			document: DOCUMENT,
+			redaction_generation: GENERATION
 		});
 	});
 
@@ -97,8 +113,8 @@ describe('draftApi', () => {
 			{ status: 200, body: { draft, diagnostics: [] } }
 		);
 		const target = { kind: 'new', slug: null, language: 'de', textKind: 'essay' } as const;
-		const created = await draftApi.create('token', target, DOCUMENT);
-		await draftApi.save('token', { id: 'draft', version: 1 }, target, DOCUMENT);
+		const created = await draftApi.create('token', target, DOCUMENT, GENERATION);
+		await draftApi.save('token', { id: 'draft', version: 1 }, target, DOCUMENT, GENERATION);
 		expect(JSON.parse(readRequest(fetch).body)).toMatchObject({ text_kind: 'essay' });
 		expect(JSON.parse(readRequest(fetch, 1).body)).toMatchObject({ text_kind: 'essay' });
 		expect(created.ok && readDraftTarget(created.value.draft)).toMatchObject({
@@ -112,8 +128,8 @@ describe('draftApi', () => {
 		const fetch = respondWith(saved, saved);
 		const article = { kind: 'article', articleId: 'article', baseRevisionId: 'revision' } as const;
 		const profile = { kind: 'profile', baseRevisionId: null, language: 'en' } as const;
-		await draftApi.create('token', article, DOCUMENT);
-		await draftApi.create('token', profile, DOCUMENT);
+		await draftApi.create('token', article, DOCUMENT, GENERATION);
+		await draftApi.create('token', profile, DOCUMENT, GENERATION);
 		for (const index of [0, 1]) {
 			expect(JSON.parse(readRequest(fetch, index).body)).not.toHaveProperty('text_kind');
 		}
@@ -125,25 +141,28 @@ describe('draftApi', () => {
 		const fetch = respondWith(saved, saved);
 		const target = { kind: 'profile', baseRevisionId: null, language: 'en' } as const;
 
-		const created = await draftApi.create('token', target, DOCUMENT);
+		const created = await draftApi.create('token', target, DOCUMENT, GENERATION);
 		await draftApi.save(
 			'token',
 			{ id: 'draft', version: 3 },
 			{ ...target, baseRevisionId: 'revision' },
-			DOCUMENT
+			DOCUMENT,
+			GENERATION
 		);
 
 		expect(created).toMatchObject({ value: { draft: { kind: 'profile', language: 'en' } } });
 		expect(JSON.parse(readRequest(fetch).body)).toEqual({
 			kind: 'profile',
 			language: 'en',
-			document: DOCUMENT
+			document: DOCUMENT,
+			redaction_generation: GENERATION
 		});
 		expect(JSON.parse(readRequest(fetch, 1).body)).toEqual({
 			version: 3,
 			base_revision_id: 'revision',
 			language: 'en',
-			document: DOCUMENT
+			document: DOCUMENT,
+			redaction_generation: GENERATION
 		});
 	});
 
@@ -188,7 +207,8 @@ describe('draftApi', () => {
 			'token',
 			{ id: 'draft', version: 2 },
 			{ kind: 'article', articleId: 'article', baseRevisionId: 'revision' },
-			DOCUMENT
+			DOCUMENT,
+			GENERATION
 		);
 		expect(saved).toMatchObject({
 			ok: true,
@@ -225,7 +245,13 @@ describe('draftApi', () => {
 	it('does not treat an unreadable response as a saved draft', async () => {
 		respondWith({ status: 200, body: { draft: { id: 'draft' } } });
 		const target = { kind: 'new', slug: null, language: 'und' } as const;
-		const result = await draftApi.save('token', { id: 'draft', version: 2 }, target, DOCUMENT);
+		const result = await draftApi.save(
+			'token',
+			{ id: 'draft', version: 2 },
+			target,
+			DOCUMENT,
+			GENERATION
+		);
 		expect(result).toMatchObject({ ok: false, failure: { code: 'unexpected_response' } });
 	});
 
@@ -241,12 +267,13 @@ describe('draftApi', () => {
 				language: 'de',
 				translationSource: { articleId: 'original', revisionId: 'original-revision' }
 			} as const;
-			await draftApi.create('token', target, DOCUMENT);
+			await draftApi.create('token', target, DOCUMENT, GENERATION);
 			expect(JSON.parse(readRequest(fetch).body)).toEqual({
 				kind: 'article',
 				language: 'de',
 				translation_source_revision_id: 'original-revision',
-				document: DOCUMENT
+				document: DOCUMENT,
+				redaction_generation: GENERATION
 			});
 		});
 
@@ -258,12 +285,13 @@ describe('draftApi', () => {
 				language: 'de',
 				translationSource: { articleId: 'original', revisionId: 'original-revision' }
 			} as const;
-			await draftApi.save('token', { id: 'draft', version: 1 }, target, DOCUMENT);
+			await draftApi.save('token', { id: 'draft', version: 1 }, target, DOCUMENT, GENERATION);
 			expect(JSON.parse(readRequest(fetch).body)).toEqual({
 				version: 1,
 				slug: 'granit',
 				language: 'de',
-				document: DOCUMENT
+				document: DOCUMENT,
+				redaction_generation: GENERATION
 			});
 		});
 

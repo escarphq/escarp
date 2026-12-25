@@ -104,8 +104,10 @@ export function decideRecovery(
 }
 
 function readPendingChanges(record: LocalDraft | null): PendingChanges | null {
-	const pending = record?.pending ?? null;
-	if (pending?.target.kind !== 'new') return pending;
+	const stored = record?.pending ?? null;
+	if (!stored) return null;
+	const pending = { ...stored, redactionGeneration: stored.redactionGeneration ?? 0 };
+	if (pending.target.kind !== 'new') return pending;
 	const { target } = pending;
 	return {
 		...pending,
@@ -147,6 +149,12 @@ function describeNewArticle(translation?: NewTranslation): DraftTarget {
 		textKind: original.textKind ?? DEFAULT_TEXT_KIND,
 		translationSource: { articleId: original.id, revisionId: original.revision.id }
 	};
+}
+
+function findPublishedGeneration(target: StudioTarget, profile: OwnProfileDocument | null): number {
+	if (target.kind === 'article') return target.article.redactionGeneration;
+	if (target.kind === 'new') return target.translation?.original.redactionGeneration ?? 0;
+	return profile?.redactionGeneration ?? 0;
 }
 
 function findPublishedDocument(target: StudioTarget): ArticleDocument | undefined {
@@ -291,6 +299,7 @@ async function openForAccount(
 				...base,
 				target: changes.target,
 				draft,
+				redactionGeneration: changes.redactionGeneration,
 				unsaved: true,
 				attempt,
 				pause
@@ -356,6 +365,9 @@ async function openForAccount(
 				...base,
 				target: server ? readDraftTarget(server.draft) : initialTarget(target, profile),
 				draft: server?.draft ?? null,
+				redactionGeneration: server
+					? server.redactionGeneration
+					: findPublishedGeneration(target, profile),
 				diagnostics: server?.diagnostics ?? [],
 				licenceConsent: server?.licenceConsent ?? profileConsent,
 				unsaved: false,

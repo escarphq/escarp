@@ -10,6 +10,7 @@ const PUBLISHED: OwnProfileDocument = {
 	publishedAt: '2026-12-18T09:00:00Z',
 	language: 'en',
 	visibility: 'public',
+	redactionGeneration: 0,
 	document: { schema: 1, root: 'root', nodes: {}, sources: {} }
 };
 

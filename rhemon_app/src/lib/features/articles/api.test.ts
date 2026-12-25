@@ -314,6 +314,25 @@ describe('article language', () => {
 	});
 });
 
+describe('redaction generation', () => {
+	const document = { schema: 1, root: ARTICLE_ID, nodes: {}, sources: {} };
+	const article = { id: ARTICLE_ID, slug: 'granite', title: 'Granite', revision, document };
+
+	it.each([
+		[3, 3],
+		[undefined, 0],
+		[-1, 0],
+		[1.5, 0],
+		['2', 0]
+	])('reads %j as %j', async (sent, expected) => {
+		const load = await loadCurrentArticle(
+			respondWith(200, { ...article, redaction_generation: sent }),
+			'granite'
+		);
+		expect(load.ok && load.value.redactionGeneration).toBe(expected);
+	});
+});
+
 describe('translation source', () => {
 	const document = { schema: 1, root: ARTICLE_ID, nodes: {}, sources: {} };
 	const article = { id: ARTICLE_ID, slug: 'granit', title: 'Granit', revision, document };

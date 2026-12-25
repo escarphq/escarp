@@ -92,6 +92,7 @@ export interface SyncStart {
 	draft: DraftMetadata | null;
 	diagnostics: readonly DraftDiagnostic[];
 	licenceConsent?: LicenceConsentState | null;
+	redactionGeneration: number;
 	unsaved: boolean;
 	attempt: SaveAttempt | null;
 	pause: SyncPause | null;
@@ -149,6 +150,7 @@ function bindingKey(target: DraftTarget, draft: DraftMetadata): string {
 export class DraftSync {
 	readonly #options: SyncOptions;
 	readonly #account: Account;
+	readonly #redactionGeneration: number;
 	#credentials: Credentials | null = null;
 	#key: string;
 	#attempt: SaveAttempt | null;
@@ -190,6 +192,7 @@ export class DraftSync {
 		const { start } = options;
 		this.#options = options;
 		this.#account = start.account;
+		this.#redactionGeneration = start.redactionGeneration;
 		this.#key = start.key;
 		this.#target = start.target;
 		this.#draft = start.draft;
@@ -567,7 +570,9 @@ export class DraftSync {
 		await this.storeNow();
 		if (this.#pause) return;
 		const result = await this.#authorized((csrfToken) =>
-			draft ? api.save(csrfToken, draft, target, document) : api.create(csrfToken, target, document)
+			draft
+				? api.save(csrfToken, draft, target, document, this.#redactionGeneration)
+				: api.create(csrfToken, target, document, this.#redactionGeneration)
 		);
 		if (!result) {
 			this.#attempt = earlier;
@@ -949,6 +954,7 @@ export class DraftSync {
 			draft: draft && { id: draft.id, version: draft.version },
 			title: readTitle(),
 			document: readDocument(),
+			redactionGeneration: this.#redactionGeneration,
 			attempt: this.#attempt
 		};
 	}

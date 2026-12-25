@@ -59,6 +59,7 @@ describe('describeDocumentStatus', () => {
 			publishedAt: REVISION.createdAt,
 			language: 'en',
 			visibility,
+			redactionGeneration: 0,
 			document: { schema: 1, root: 'root', nodes: {}, sources: {} }
 		};
 		const status = describeDocumentStatus({

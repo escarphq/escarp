@@ -15,7 +15,12 @@ import {
 	readTextKind,
 	type TextKind
 } from '#lib/features/articles/text-kind.ts';
-import { readArticle, readDocument, type PublishedArticle } from '#lib/features/articles/api.ts';
+import {
+	readArticle,
+	readDocument,
+	readRedactionGeneration,
+	type PublishedArticle
+} from '#lib/features/articles/api.ts';
 import {
 	CSRF_TOKEN_HEADER,
 	loadAccount,
@@ -69,6 +74,7 @@ export interface SavedDraft {
 
 export interface LoadedDraft extends SavedDraft {
 	document: ArticleDocument;
+	redactionGeneration: number;
 }
 
 export type DraftTarget =
@@ -109,13 +115,15 @@ export interface DraftApi {
 	create: (
 		csrfToken: string,
 		target: DraftTarget,
-		document: ArticleDocument
+		document: ArticleDocument,
+		redactionGeneration: number
 	) => Promise<DraftResult<SavedDraft>>;
 	save: (
 		csrfToken: string,
 		draft: Pick<DraftMetadata, 'id' | 'version'>,
 		target: DraftTarget,
-		document: ArticleDocument
+		document: ArticleDocument,
+		redactionGeneration: number
 	) => Promise<DraftResult<SavedDraft>>;
 	publish: (
 		csrfToken: string,
@@ -198,7 +206,12 @@ function readSavedDraft(body: unknown): SavedDraft | null {
 function readLoadedDraft(body: unknown): LoadedDraft | null {
 	const saved = readSavedDraft(body);
 	const document = isRecord(body) ? readDocument(body.document) : null;
-	return saved === null || document === null ? null : { ...saved, document };
+	if (saved === null || document === null || !isRecord(body)) return null;
+	return {
+		...saved,
+		document,
+		redactionGeneration: readRedactionGeneration(body.redaction_generation)
+	};
 }
 
 async function loadCredentials(): Promise<CredentialsLookup> {
@@ -299,22 +312,27 @@ export const draftApi: DraftApi = {
 		return interpretResult(await getApiJson(draftPath(id), limitDuration()), readLoadedDraft);
 	},
 
-	async create(csrfToken, target, document) {
+	async create(csrfToken, target, document, redactionGeneration) {
 		const result = await sendApiJson(
 			'POST',
 			'/api/v1/drafts',
-			{ ...describeCreation(target), document },
+			{ ...describeCreation(target), document, redaction_generation: redactionGeneration },
 			{ [CSRF_TOKEN_HEADER]: csrfToken },
 			limitDuration()
 		);
 		return interpretResult(result, readSavedDraft);
 	},
 
-	async save(csrfToken, draft, target, document) {
+	async save(csrfToken, draft, target, document, redactionGeneration) {
 		const result = await sendApiJson(
 			'PUT',
 			draftPath(draft.id),
-			{ version: draft.version, ...describeBinding(target), document },
+			{
+				version: draft.version,
+				...describeBinding(target),
+				document,
+				redaction_generation: redactionGeneration
+			},
 			{ [CSRF_TOKEN_HEADER]: csrfToken },
 			limitDuration()
 		);

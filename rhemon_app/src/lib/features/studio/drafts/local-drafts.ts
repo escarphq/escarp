@@ -18,6 +18,7 @@ export interface PendingChanges {
 	draft: StoredVersion | null;
 	title: string;
 	document: ArticleDocument;
+	redactionGeneration: number;
 	attempt: SaveAttempt | null;
 }
 

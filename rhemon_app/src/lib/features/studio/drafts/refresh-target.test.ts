@@ -11,6 +11,7 @@ const ORIGINAL: PublishedArticle = {
 	slug: 'granite',
 	language: 'en',
 	title: 'Granite',
+	redactionGeneration: 0,
 	translationSource: null,
 	revision: {
 		id: 'revision-1',

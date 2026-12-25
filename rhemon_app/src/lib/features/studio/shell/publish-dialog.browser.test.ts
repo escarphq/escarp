@@ -239,6 +239,7 @@ describe('licence consent of an existing article', () => {
 			slug: 'granite',
 			language: 'en',
 			title: 'Granite',
+			redactionGeneration: 0,
 			translationSource: null,
 			revision: {
 				id: 'revision-1',
@@ -330,6 +331,7 @@ describe('publishing a translation', () => {
 			slug: 'granite',
 			language: 'en',
 			title: 'Granite',
+			redactionGeneration: 0,
 			translationSource: null,
 			revision: {
 				id: 'revision-1',
