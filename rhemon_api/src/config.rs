@@ -378,6 +378,7 @@ pub struct ReportConfig {
 pub struct MailConfig {
     pub transport: MailTransportConfig,
     pub sender: Option<String>,
+    pub reply_to: Option<String>,
 }
 
 pub enum MailTransportConfig {
@@ -767,7 +768,11 @@ impl MailConfig {
                 return Err(ConfigError::MissingValue("RHEMON_MAIL_FROM"));
             }
         };
-        Ok(Self { transport, sender })
+        Ok(Self {
+            transport,
+            sender,
+            reply_to: lookup("RHEMON_MAIL_REPLY_TO"),
+        })
     }
 }
 
@@ -1977,6 +1982,7 @@ mod tests {
             ("RHEMON_MAIL_TRANSPORT", "smtp"),
             ("RHEMON_SMTP_URL", "smtps://user:secret@smtp.example:465"),
             ("RHEMON_MAIL_FROM", "Rhemon <noreply@rhemon.example>"),
+            ("RHEMON_MAIL_REPLY_TO", "Rhemon <contact@rhemon.example>"),
         ])
         .unwrap();
 
@@ -2000,6 +2006,10 @@ mod tests {
         assert_eq!(
             config.mail.sender.as_deref(),
             Some("Rhemon <noreply@rhemon.example>")
+        );
+        assert_eq!(
+            config.mail.reply_to.as_deref(),
+            Some("Rhemon <contact@rhemon.example>")
         );
     }
 
@@ -2055,6 +2065,7 @@ mod tests {
             if let Some(blank) = blank {
                 variables.push(("RHEMON_MAIL_FILE_DIRECTORY", blank));
                 variables.push(("RHEMON_MAIL_FROM", blank));
+                variables.push(("RHEMON_MAIL_REPLY_TO", blank));
             }
             let mail = config_from(&variables).unwrap().mail;
 
@@ -2064,6 +2075,7 @@ mod tests {
                     if directory == &PathBuf::from("mail-outbox")
             ));
             assert_eq!(mail.sender.as_deref(), Some("Rhemon <noreply@localhost>"));
+            assert_eq!(mail.reply_to, None);
         }
         assert!(
             DEFAULT_MAIL_FILE_SENDER

@@ -50,6 +50,7 @@ impl TestApp {
                 directory: outbox.clone(),
             },
             sender: Some("Rhemon <noreply@rhemon.test>".to_owned()),
+            reply_to: None,
         })
         .unwrap();
         let registration = RegistrationConfig {

@@ -72,6 +72,7 @@ impl Outbox {
                 directory: self.directory.clone(),
             },
             sender: Some("Rhemon <noreply@rhemon.test>".to_owned()),
+            reply_to: None,
         })
         .unwrap()
         .unwrap()

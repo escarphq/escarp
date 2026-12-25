@@ -17,6 +17,7 @@ const SMTP_SEND_TIMEOUT: Duration = Duration::from_secs(60);
 pub struct Mailer {
     transport: Transport,
     sender: Mailbox,
+    reply_to: Option<Mailbox>,
 }
 
 #[derive(Clone)]
@@ -38,6 +39,8 @@ pub enum MailerSetupError {
     MissingSender,
     #[error("invalid RHEMON_MAIL_FROM")]
     InvalidSender(#[source] AddressError),
+    #[error("invalid RHEMON_MAIL_REPLY_TO")]
+    InvalidReplyTo(#[source] AddressError),
     #[error("invalid RHEMON_SMTP_URL")]
     InvalidSmtpUrl(#[source] lettre::transport::smtp::Error),
     #[error("failed to create the mail file directory")]
@@ -103,7 +106,17 @@ impl Mailer {
             .ok_or(MailerSetupError::MissingSender)?
             .parse()
             .map_err(MailerSetupError::InvalidSender)?;
-        Ok(Some(Self { transport, sender }))
+        let reply_to = config
+            .reply_to
+            .as_deref()
+            .map(str::parse)
+            .transpose()
+            .map_err(MailerSetupError::InvalidReplyTo)?;
+        Ok(Some(Self {
+            transport,
+            sender,
+            reply_to,
+        }))
     }
 
     pub async fn send(&self, message: EmailMessage) -> Result<(), SendEmailError> {
@@ -111,8 +124,11 @@ impl Mailer {
             .recipient
             .parse()
             .map_err(SendEmailError::Recipient)?;
-        let email = Message::builder()
-            .from(self.sender.clone())
+        let mut builder = Message::builder().from(self.sender.clone());
+        if let Some(reply_to) = &self.reply_to {
+            builder = builder.reply_to(reply_to.clone());
+        }
+        let email = builder
             .to(recipient)
             .subject(message.subject)
             .multipart(
@@ -156,7 +172,37 @@ mod tests {
                 url: url.to_owned(),
             },
             sender: sender.map(str::to_owned),
+            reply_to: None,
         }
+    }
+
+    fn file_config(directory: &std::path::Path, reply_to: Option<&str>) -> MailConfig {
+        MailConfig {
+            transport: MailTransportConfig::File {
+                directory: directory.to_owned(),
+            },
+            sender: Some("Rhemon <accounts@rhemon.test>".to_owned()),
+            reply_to: reply_to.map(str::to_owned),
+        }
+    }
+
+    async fn send_test_message(config: &MailConfig) {
+        let mailer = Mailer::from_config(config).unwrap().unwrap();
+        mailer
+            .send(EmailMessage {
+                recipient: "jane@example.com".to_owned(),
+                subject: "Test",
+                text: "Test".to_owned(),
+                html: "<p>Test</p>".to_owned(),
+            })
+            .await
+            .unwrap();
+    }
+
+    fn read_single_message(directory: &std::path::Path) -> String {
+        let mut entries: Vec<_> = fs::read_dir(directory).unwrap().collect();
+        assert_eq!(entries.len(), 1);
+        fs::read_to_string(entries.pop().unwrap().unwrap().path()).unwrap()
     }
 
     #[test]
@@ -174,6 +220,7 @@ mod tests {
         let config = MailConfig {
             transport: MailTransportConfig::Disabled,
             sender: None,
+            reply_to: None,
         };
 
         assert!(Mailer::from_config(&config).unwrap().is_none());
@@ -197,6 +244,55 @@ mod tests {
             Mailer::from_config(&missing_sender),
             Err(MailerSetupError::MissingSender)
         ));
+    }
+
+    #[test]
+    fn rejects_invalid_reply_to_addresses() {
+        let directory = tempfile::tempdir().unwrap();
+        for invalid in [
+            "",
+            "not an address",
+            "contact@",
+            "a@b.test, c@d.test",
+            "contact@rhemon.test\r\nBcc: x@y.test",
+        ] {
+            assert!(
+                matches!(
+                    Mailer::from_config(&file_config(directory.path(), Some(invalid))),
+                    Err(MailerSetupError::InvalidReplyTo(_))
+                ),
+                "{invalid}"
+            );
+        }
+    }
+
+    #[tokio::test]
+    async fn adds_the_configured_reply_to_address() {
+        for reply_to in ["Rhemon <contact@rhemon.test>", "contact@rhemon.test"] {
+            let directory = tempfile::tempdir().unwrap();
+
+            send_test_message(&file_config(directory.path(), Some(reply_to))).await;
+
+            let message = read_single_message(directory.path());
+            assert!(
+                message.contains(&format!("Reply-To: {reply_to}\r\n")),
+                "{message}"
+            );
+            assert!(message.contains("From: Rhemon <accounts@rhemon.test>\r\n"));
+        }
+    }
+
+    #[tokio::test]
+    async fn omits_reply_to_without_configuration() {
+        let directory = tempfile::tempdir().unwrap();
+
+        send_test_message(&file_config(directory.path(), None)).await;
+
+        let message = read_single_message(directory.path());
+        assert!(
+            !message.to_ascii_lowercase().contains("reply-to:"),
+            "{message}"
+        );
     }
 
     #[tokio::test]

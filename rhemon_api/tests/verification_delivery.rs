@@ -64,6 +64,7 @@ fn mailer_for(directory: PathBuf) -> Mailer {
     Mailer::from_config(&MailConfig {
         transport: MailTransportConfig::File { directory },
         sender: Some("Rhemon <noreply@rhemon.test>".to_owned()),
+        reply_to: None,
     })
     .unwrap()
     .unwrap()
