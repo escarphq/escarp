@@ -5,7 +5,11 @@ use uuid::Uuid;
 
 use crate::{accounts::IdentityId, moderation::ActorReference};
 
-pub(crate) const CURRENT_BOT_RULES_VERSION: &str = "1";
+pub(crate) const CURRENT_BOT_RULES_VERSION: Option<&str> = None;
+
+pub(super) fn accepts_current_rules(current_rules: Option<&str>, accepted: &str) -> bool {
+    current_rules == Some(accepted)
+}
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord, Hash, Serialize)]
 pub enum BotCapability {
@@ -111,6 +115,7 @@ pub(super) struct LockedBot {
     pub(super) disabled: bool,
     pub(super) retired: bool,
     pub(super) version: i64,
+    pub(super) rules_version: String,
 }
 
 impl LockedBot {
@@ -303,6 +308,7 @@ pub struct Bot {
     pub active_tokens: i64,
     pub last_used_at: Option<String>,
     pub rules_version: String,
+    pub rules_accepted: bool,
     pub created_at: String,
     pub version: i64,
 }
@@ -432,6 +438,7 @@ pub(super) struct PrincipalRow {
     pub(super) expires_at: Option<String>,
     pub(super) used_recently: bool,
     pub(super) inactive: bool,
+    pub(super) rules_version: String,
 }
 
 #[derive(sqlx::FromRow)]
@@ -439,4 +446,5 @@ pub(super) struct PublicationStanding {
     pub(super) inactive: bool,
     pub(super) scoped: bool,
     pub(super) granted: bool,
+    pub(super) rules_version: String,
 }

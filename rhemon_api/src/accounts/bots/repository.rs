@@ -88,7 +88,8 @@ pub(super) async fn find_token_principal(
                     bot_tokens.last_used_at > now() - make_interval(secs => $2), false
                 ) AS used_recently,
                 bots.paused_at IS NOT NULL OR bots.disabled_at IS NOT NULL
-                    OR bots.retired_at IS NOT NULL AS inactive
+                    OR bots.retired_at IS NOT NULL AS inactive,
+                bots.rules_version
          FROM bot_tokens
          JOIN bots ON bots.id = bot_tokens.bot_id
          JOIN identities ON identities.id = bots.id
@@ -140,7 +141,8 @@ pub(super) async fn find_publication_standing(
                 EXISTS (
                     SELECT 1 FROM bot_capability_grants
                     WHERE bot_id = bots.id AND capability = $2 AND ended_at IS NULL
-                ) AS granted
+                ) AS granted,
+                bots.rules_version
          FROM bot_tokens
          JOIN bots ON bots.id = bot_tokens.bot_id
          WHERE bot_tokens.id = $1 AND ",
@@ -554,7 +556,7 @@ pub(super) async fn lock_bot(
 ) -> Result<Option<LockedBot>, sqlx::Error> {
     sqlx::query_as(
         "SELECT owner_id, paused_at IS NOT NULL AS paused, disabled_at IS NOT NULL AS disabled,
-                retired_at IS NOT NULL AS retired, version
+                retired_at IS NOT NULL AS retired, version, rules_version
          FROM bots WHERE id = $1 FOR UPDATE",
     )
     .bind(bot)
@@ -635,6 +637,19 @@ pub(super) async fn set_paused(
     .bind(paused)
     .execute(connection)
     .await?;
+    Ok(())
+}
+
+pub(super) async fn set_rules_version(
+    connection: &mut PgConnection,
+    bot: IdentityId,
+    rules_version: &str,
+) -> Result<(), sqlx::Error> {
+    sqlx::query("UPDATE bots SET rules_version = $2, version = version + 1 WHERE id = $1")
+        .bind(bot)
+        .bind(rules_version)
+        .execute(connection)
+        .await?;
     Ok(())
 }
 

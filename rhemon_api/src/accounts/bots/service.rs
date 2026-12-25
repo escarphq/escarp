@@ -10,7 +10,7 @@ use super::{
     models::{
         Bot, BotCapability, BotCapabilityRequest, BotDisablement, BotEndedGrant, BotGrant,
         BotOwner, BotRequestDecision, BotRow, BotState, BotToken, LockedBot, PublicBot,
-        PublicBotOwner, TokenRevocationReason,
+        PublicBotOwner, TokenRevocationReason, accepts_current_rules,
     },
     repository::{self, NewBotRow, NewTokenRow},
     token::BotTokenSecret,
@@ -81,6 +81,12 @@ pub(crate) enum BotError {
     OwnBotGrant,
     #[error("moderators cannot enable their own bots")]
     OwnBotEnable,
+    #[error("the bot rules are not available yet")]
+    RulesUnavailable,
+    #[error("the current bot rules must be accepted")]
+    RulesNotAccepted,
+    #[error("the owner of the bot must accept the current bot rules first")]
+    RulesOutdated,
     #[error(transparent)]
     Contribution(#[from] ContributionError),
     #[error(transparent)]
@@ -140,15 +146,19 @@ pub(crate) async fn create_bot(
         json!({ "owner_id": owner, "rules_version": bot.rules_version }),
     )
     .await?;
-    let created = load_bot(&mut transaction, id.as_uuid()).await?;
+    let created = load_bot(&mut transaction, id.as_uuid(), Some(&bot.rules_version)).await?;
     transaction.commit().await?;
     Ok(created.for_owner())
 }
 
-pub(crate) async fn list_own_bots(pool: &PgPool, owner: IdentityId) -> Result<Vec<Bot>, BotError> {
+pub(crate) async fn list_own_bots(
+    pool: &PgPool,
+    owner: IdentityId,
+    current_rules: Option<&str>,
+) -> Result<Vec<Bot>, BotError> {
     let mut connection = pool.acquire().await?;
     let rows = repository::list_owner_bots(&mut *connection, owner).await?;
-    Ok(assemble_bots(&mut connection, rows)
+    Ok(assemble_bots(&mut connection, rows, current_rules)
         .await?
         .into_iter()
         .map(Bot::for_owner)
@@ -159,6 +169,7 @@ pub(crate) async fn find_bot_for_viewer(
     pool: &PgPool,
     viewer: IdentityId,
     bot: Uuid,
+    current_rules: Option<&str>,
 ) -> Result<Bot, BotError> {
     let mut connection = pool.acquire().await?;
     let owner = repository::find_bot_owner(&mut *connection, bot)
@@ -168,7 +179,7 @@ pub(crate) async fn find_bot_for_viewer(
     if owner != viewer && !moderator {
         return Err(BotError::NotFound);
     }
-    let found = load_bot(&mut connection, bot).await?;
+    let found = load_bot(&mut connection, bot, current_rules).await?;
     Ok(if moderator { found } else { found.for_owner() })
 }
 
@@ -178,6 +189,7 @@ pub(crate) async fn update_bot(
     bot: Uuid,
     changes: BotChanges,
     version: i64,
+    current_rules: Option<&str>,
 ) -> Result<Bot, BotError> {
     let mut transaction = pool.begin().await?;
     let (id, locked) = lock_own_bot(&mut transaction, owner, bot).await?;
@@ -195,7 +207,7 @@ pub(crate) async fn update_bot(
         changes.source_url.as_ref().map(Option::as_deref),
     )
     .await?;
-    let updated = load_bot(&mut transaction, bot).await?;
+    let updated = load_bot(&mut transaction, bot, current_rules).await?;
     transaction.commit().await?;
     Ok(updated.for_owner())
 }
@@ -205,6 +217,7 @@ pub(crate) async fn set_bot_paused(
     owner: IdentityId,
     bot: Uuid,
     paused: bool,
+    current_rules: Option<&str>,
 ) -> Result<Bot, BotError> {
     let mut transaction = pool.begin().await?;
     let (id, locked) = lock_own_bot(&mut transaction, owner, bot).await?;
@@ -217,15 +230,53 @@ pub(crate) async fn set_bot_paused(
     if locked.paused != paused {
         repository::set_paused(&mut transaction, id, paused).await?;
     }
-    let changed = load_bot(&mut transaction, bot).await?;
+    let changed = load_bot(&mut transaction, bot, current_rules).await?;
     transaction.commit().await?;
     Ok(changed.for_owner())
+}
+
+pub(crate) async fn accept_bot_rules(
+    pool: &PgPool,
+    owner: IdentityId,
+    bot: Uuid,
+    accepted_rules: &str,
+    current_rules: Option<&str>,
+) -> Result<Bot, BotError> {
+    let mut transaction = pool.begin().await?;
+    let (id, locked) = lock_own_bot(&mut transaction, owner, bot).await?;
+    require_unrestricted(&mut transaction, owner).await?;
+    if locked.retired {
+        return Err(BotError::Retired);
+    }
+    let current_rules = current_rules.ok_or(BotError::RulesUnavailable)?;
+    if accepted_rules != current_rules {
+        return Err(BotError::RulesNotAccepted);
+    }
+    if locked.rules_version != current_rules {
+        repository::set_rules_version(&mut transaction, id, current_rules).await?;
+        record_bot_event(
+            &mut transaction,
+            Some(owner),
+            "bot.rules_accepted",
+            id,
+            json!({
+                "owner_id": owner,
+                "rules_version": current_rules,
+                "previous_rules_version": locked.rules_version,
+            }),
+        )
+        .await?;
+    }
+    let accepted = load_bot(&mut transaction, bot, Some(current_rules)).await?;
+    transaction.commit().await?;
+    Ok(accepted.for_owner())
 }
 
 pub(crate) async fn retire_bot(
     pool: &PgPool,
     actor: IdentityId,
     bot: Uuid,
+    current_rules: Option<&str>,
 ) -> Result<Bot, BotError> {
     let owner = find_actionable_bot_owner(pool, actor, bot).await?;
     let mut transaction = pool.begin().await?;
@@ -263,7 +314,7 @@ pub(crate) async fn retire_bot(
         }),
     )
     .await?;
-    let retired = load_bot(&mut transaction, bot).await?;
+    let retired = load_bot(&mut transaction, bot, current_rules).await?;
     transaction.commit().await?;
     Ok(if locked.owner_id == actor {
         retired.for_owner()
@@ -279,6 +330,7 @@ pub(crate) async fn create_token(
     verified_hash: &str,
     bot: Uuid,
     token: NewToken,
+    current_rules: Option<&str>,
 ) -> Result<CreatedToken, BotError> {
     let owner = session.user_id;
     let mut transaction = pool.begin().await?;
@@ -295,6 +347,7 @@ pub(crate) async fn create_token(
         BotState::Disabled => return Err(BotError::Disabled),
         BotState::Active | BotState::Paused => {}
     }
+    require_current_rules(&locked, current_rules)?;
     if repository::count_active_tokens(&mut transaction, id).await? >= limits.active_tokens_per_bot
     {
         return Err(BotError::TokenLimitReached(limits.active_tokens_per_bot));
@@ -458,6 +511,7 @@ pub(crate) async fn request_capability(
     bot: Uuid,
     capability: BotCapability,
     reason: &str,
+    current_rules: Option<&str>,
 ) -> Result<BotCapabilityRequest, BotError> {
     let mut transaction = pool.begin().await?;
     let (id, locked) = lock_own_bot(&mut transaction, owner, bot).await?;
@@ -467,6 +521,7 @@ pub(crate) async fn request_capability(
         BotState::Disabled => return Err(BotError::Disabled),
         BotState::Active | BotState::Paused => {}
     }
+    require_current_rules(&locked, current_rules)?;
     if repository::has_current_grant(&mut transaction, id, capability).await? {
         return Err(BotError::CapabilityAlreadyGranted);
     }
@@ -532,6 +587,17 @@ async fn moderates_bots(
     }
 }
 
+pub(super) fn require_current_rules(
+    locked: &LockedBot,
+    current_rules: Option<&str>,
+) -> Result<(), BotError> {
+    if accepts_current_rules(current_rules, &locked.rules_version) {
+        Ok(())
+    } else {
+        Err(BotError::RulesOutdated)
+    }
+}
+
 async fn lock_own_bot(
     connection: &mut PgConnection,
     owner: IdentityId,
@@ -544,11 +610,15 @@ async fn lock_own_bot(
     Ok((IdentityId::from_uuid(bot), locked))
 }
 
-pub(super) async fn load_bot(connection: &mut PgConnection, bot: Uuid) -> Result<Bot, BotError> {
+pub(super) async fn load_bot(
+    connection: &mut PgConnection,
+    bot: Uuid,
+    current_rules: Option<&str>,
+) -> Result<Bot, BotError> {
     let row = repository::find_bot(&mut *connection, bot)
         .await?
         .ok_or(BotError::NotFound)?;
-    assemble_bots(connection, vec![row])
+    assemble_bots(connection, vec![row], current_rules)
         .await?
         .pop()
         .ok_or(BotError::NotFound)
@@ -557,6 +627,7 @@ pub(super) async fn load_bot(connection: &mut PgConnection, bot: Uuid) -> Result
 pub(super) async fn assemble_bots(
     connection: &mut PgConnection,
     rows: Vec<BotRow>,
+    current_rules: Option<&str>,
 ) -> Result<Vec<Bot>, sqlx::Error> {
     let ids: Vec<Uuid> = rows.iter().map(|row| row.id.as_uuid()).collect();
     let mut grants: HashMap<Uuid, Vec<BotGrant>> = HashMap::new();
@@ -618,6 +689,7 @@ pub(super) async fn assemble_bots(
                 last_decisions: decisions.remove(&id).unwrap_or_default(),
                 active_tokens: row.active_tokens,
                 last_used_at: row.last_used_at,
+                rules_accepted: accepts_current_rules(current_rules, &row.rules_version),
                 rules_version: row.rules_version,
                 created_at: row.created_at,
                 version: row.version,

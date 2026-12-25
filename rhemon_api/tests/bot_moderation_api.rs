@@ -13,7 +13,7 @@ use axum::{
     extract::ConnectInfo,
     http::{Method, Request, StatusCode, header::AUTHORIZATION},
 };
-use moderation::{Session, TestApp, parse_id};
+use moderation::{BOT_RULES_VERSION, Session, TestApp, parse_id};
 use serde_json::{Value, json};
 use sha2::{Digest, Sha256};
 use sqlx::PgPool;
@@ -29,7 +29,7 @@ async fn new_bot(app: &TestApp, owner: &Session, username: &str) -> Uuid {
             json!({
                 "username": username,
                 "description": "Fixes common spelling mistakes.",
-                "rules": { "version": "1" }
+                "rules": { "version": BOT_RULES_VERSION }
             }),
         )
         .await
@@ -91,7 +91,7 @@ fn actions(entries: &[(String, Option<Uuid>, String, Value)]) -> Vec<&str> {
 
 #[sqlx::test(migrations = "../migrations")]
 async fn moderators_grant_and_revoke_capabilities(pool: PgPool) {
-    let app = TestApp::new(pool);
+    let app = TestApp::with_bot_rules(pool);
     let jane = app.sign_in("jane").await;
     let mona = app.sign_in("mona").await;
     app.hold(&mona, &["bots.manage"]).await;
@@ -224,7 +224,7 @@ async fn moderators_grant_and_revoke_capabilities(pool: PgPool) {
 
 #[sqlx::test(migrations = "../migrations")]
 async fn moderators_cannot_grant_or_enable_their_own_bots(pool: PgPool) {
-    let app = TestApp::new(pool);
+    let app = TestApp::with_bot_rules(pool);
     let mona = app.sign_in("mona").await;
     let max = app.sign_in("max").await;
     app.hold(&mona, &["bots.manage"]).await;
@@ -269,7 +269,7 @@ async fn moderators_cannot_grant_or_enable_their_own_bots(pool: PgPool) {
 
 #[sqlx::test(migrations = "../migrations")]
 async fn declined_requests_explain_the_decision_to_the_owner(pool: PgPool) {
-    let app = TestApp::new(pool);
+    let app = TestApp::with_bot_rules(pool);
     let jane = app.sign_in("jane").await;
     let mona = app.sign_in("mona").await;
     app.hold(&mona, &["bots.manage"]).await;
@@ -324,7 +324,7 @@ async fn declined_requests_explain_the_decision_to_the_owner(pool: PgPool) {
 
 #[sqlx::test(migrations = "../migrations")]
 async fn disabled_bots_lose_access_until_enabled(pool: PgPool) {
-    let app = TestApp::new(pool);
+    let app = TestApp::with_bot_rules(pool);
     let jane = app.sign_in("jane").await;
     let mona = app.sign_in("mona").await;
     app.hold(&mona, &["bots.manage"]).await;
@@ -420,7 +420,7 @@ async fn disabled_bots_lose_access_until_enabled(pool: PgPool) {
 
 #[sqlx::test(migrations = "../migrations")]
 async fn only_the_moderation_team_lists_and_moderates_bots(pool: PgPool) {
-    let app = TestApp::new(pool);
+    let app = TestApp::with_bot_rules(pool);
     let jane = app.sign_in("jane").await;
     let john = app.sign_in("john").await;
     let mona = app.sign_in("mona").await;
@@ -542,7 +542,7 @@ async fn only_the_moderation_team_lists_and_moderates_bots(pool: PgPool) {
 
 #[sqlx::test(migrations = "../migrations")]
 async fn rejects_invalid_bot_list_filters(pool: PgPool) {
-    let app = TestApp::new(pool);
+    let app = TestApp::with_bot_rules(pool);
     let mona = app.sign_in("mona").await;
     app.hold(&mona, &["bots.manage"]).await;
     for query in ["state=gone", "request=closed", "owner=jane"] {
@@ -550,4 +550,80 @@ async fn rejects_invalid_bot_list_filters(pool: PgPool) {
             .await
             .expect_error(StatusCode::BAD_REQUEST, "invalid_query");
     }
+}
+
+#[sqlx::test(migrations = "../migrations")]
+async fn moderators_cannot_grant_bots_without_current_rules(pool: PgPool) {
+    let app = TestApp::with_bot_rules(pool);
+    let jane = app.sign_in("jane").await;
+    let mona = app.sign_in("mona").await;
+    app.hold(&mona, &["bots.manage"]).await;
+    let bot = new_bot(&app, &jane, "typobot").await;
+    app.write(
+        Method::PUT,
+        &format!("/api/v1/bots/{bot}/grants/articles.create"),
+        &mona,
+        Value::Null,
+    )
+    .await
+    .expect(StatusCode::OK);
+    let request = request_capability(&app, &jane, bot).await;
+    sqlx::query("UPDATE bots SET rules_version = '1' WHERE id = $1")
+        .bind(bot)
+        .execute(&app.pool)
+        .await
+        .unwrap();
+
+    let listed = app
+        .read("/api/v1/bots?request=open", Some(&mona))
+        .await
+        .expect(StatusCode::OK);
+    assert_eq!(listed.body["bots"][0]["rules_accepted"], false);
+    app.write(
+        Method::PUT,
+        &format!("/api/v1/bots/{bot}/grants/articles.edit"),
+        &mona,
+        Value::Null,
+    )
+    .await
+    .expect_error(StatusCode::CONFLICT, "bot_rules_outdated");
+    let revoked = app
+        .write(
+            Method::DELETE,
+            &format!("/api/v1/bots/{bot}/grants/articles.create"),
+            &mona,
+            Value::Null,
+        )
+        .await
+        .expect(StatusCode::OK);
+    assert_eq!(revoked.body["bot"]["capabilities"], json!([]));
+
+    let disabled = app
+        .write(
+            Method::POST,
+            &format!("/api/v1/bots/{bot}/disable"),
+            &mona,
+            json!({ "reason": "Reverted by many editors." }),
+        )
+        .await
+        .expect(StatusCode::OK);
+    assert_eq!(disabled.body["bot"]["rules_accepted"], false);
+    app.write(
+        Method::POST,
+        &format!("/api/v1/bots/{bot}/enable"),
+        &mona,
+        Value::Null,
+    )
+    .await
+    .expect(StatusCode::OK);
+    let declined = app
+        .write(
+            Method::POST,
+            &format!("/api/v1/bots/{bot}/capability-requests/{request}/decline"),
+            &mona,
+            json!({ "note": "Accept the current bot rules first." }),
+        )
+        .await
+        .expect(StatusCode::OK);
+    assert_eq!(declined.body["bot"]["open_requests"], json!([]));
 }

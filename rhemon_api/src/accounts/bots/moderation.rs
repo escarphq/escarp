@@ -7,7 +7,7 @@ use uuid::Uuid;
 use super::{
     models::{Bot, BotCapability, BotListFilter, LockedBot},
     repository,
-    service::{BotError, assemble_bots, load_bot, record_bot_event},
+    service::{BotError, assemble_bots, load_bot, record_bot_event, require_current_rules},
 };
 use crate::{
     accounts::IdentityId,
@@ -25,6 +25,7 @@ pub(crate) async fn list_bots(
     actor: IdentityId,
     filter: BotListFilter,
     page: PageRequest,
+    current_rules: Option<&str>,
 ) -> Result<BotPage, BotError> {
     authorize(pool, actor, &[Permission::BotsManage]).await?;
     let mut connection = pool.acquire().await?;
@@ -32,7 +33,7 @@ pub(crate) async fn list_bots(
         repository::list_bots(&mut *connection, &filter, page.before, page.fetch_limit()).await?;
     let next_cursor = page.truncate(&mut rows, |row| row.id.as_uuid());
     Ok(BotPage {
-        bots: assemble_bots(&mut connection, rows).await?,
+        bots: assemble_bots(&mut connection, rows, current_rules).await?,
         next_cursor,
     })
 }
@@ -43,6 +44,7 @@ pub(crate) async fn grant_capability(
     bot: Uuid,
     capability: BotCapability,
     note: Option<&str>,
+    current_rules: Option<&str>,
 ) -> Result<Bot, BotError> {
     let (mut transaction, locked) = begin_moderation(pool, actor, bot).await?;
     if locked.owner_id == actor {
@@ -51,6 +53,7 @@ pub(crate) async fn grant_capability(
     if locked.retired {
         return Err(BotError::Retired);
     }
+    require_current_rules(&locked, current_rules)?;
     let id = IdentityId::from_uuid(bot);
     if repository::insert_grant(&mut transaction, id, capability, actor, note).await? {
         let request =
@@ -64,7 +67,7 @@ pub(crate) async fn grant_capability(
         )
         .await?;
     }
-    finish(transaction, bot).await
+    finish(transaction, bot, current_rules).await
 }
 
 pub(crate) async fn revoke_capability(
@@ -73,6 +76,7 @@ pub(crate) async fn revoke_capability(
     bot: Uuid,
     capability: BotCapability,
     note: Option<&str>,
+    current_rules: Option<&str>,
 ) -> Result<Bot, BotError> {
     let (mut transaction, _) = begin_moderation(pool, actor, bot).await?;
     let id = IdentityId::from_uuid(bot);
@@ -86,7 +90,7 @@ pub(crate) async fn revoke_capability(
         )
         .await?;
     }
-    finish(transaction, bot).await
+    finish(transaction, bot, current_rules).await
 }
 
 pub(crate) async fn decline_request(
@@ -95,6 +99,7 @@ pub(crate) async fn decline_request(
     bot: Uuid,
     request: Uuid,
     note: &str,
+    current_rules: Option<&str>,
 ) -> Result<Bot, BotError> {
     let (mut transaction, _) = begin_moderation(pool, actor, bot).await?;
     let id = IdentityId::from_uuid(bot);
@@ -117,7 +122,7 @@ pub(crate) async fn decline_request(
         json!({ "request_id": request, "capability": capability }),
     )
     .await?;
-    finish(transaction, bot).await
+    finish(transaction, bot, current_rules).await
 }
 
 pub(crate) async fn disable_bot(
@@ -125,6 +130,7 @@ pub(crate) async fn disable_bot(
     actor: IdentityId,
     bot: Uuid,
     reason: &str,
+    current_rules: Option<&str>,
 ) -> Result<Bot, BotError> {
     let (mut transaction, locked) = begin_moderation(pool, actor, bot).await?;
     if locked.retired {
@@ -142,13 +148,14 @@ pub(crate) async fn disable_bot(
         )
         .await?;
     }
-    finish(transaction, bot).await
+    finish(transaction, bot, current_rules).await
 }
 
 pub(crate) async fn enable_bot(
     pool: &PgPool,
     actor: IdentityId,
     bot: Uuid,
+    current_rules: Option<&str>,
 ) -> Result<Bot, BotError> {
     let (mut transaction, locked) = begin_moderation(pool, actor, bot).await?;
     if locked.owner_id == actor {
@@ -169,7 +176,7 @@ pub(crate) async fn enable_bot(
         )
         .await?;
     }
-    finish(transaction, bot).await
+    finish(transaction, bot, current_rules).await
 }
 
 async fn begin_moderation(
@@ -189,8 +196,9 @@ async fn begin_moderation(
 async fn finish(
     mut transaction: Transaction<'static, Postgres>,
     bot: Uuid,
+    current_rules: Option<&str>,
 ) -> Result<Bot, BotError> {
-    let changed = load_bot(&mut transaction, bot).await?;
+    let changed = load_bot(&mut transaction, bot, current_rules).await?;
     transaction.commit().await?;
     Ok(changed)
 }

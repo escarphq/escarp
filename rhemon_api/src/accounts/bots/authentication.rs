@@ -97,7 +97,7 @@ async fn admit_bot(
             retry_after: limited.retry_after,
         })?;
     let authentication = match presented {
-        Some(presented) => authenticate_token(&state.db, presented)
+        Some(presented) => authenticate_token(&state.db, presented, state.bots.rules_version())
             .await
             .map_err(ApiError::internal)?,
         None => TokenAuthentication::Rejected,
@@ -134,6 +134,12 @@ async fn admit_bot(
                 "the token or the bot lacks the capability {}",
                 capability.key()
             ),
+        ));
+    }
+    if matches!(access, BotAccess::Write(_)) && !principal.rules_accepted {
+        return Err(ApiError::forbidden(
+            "bot_rules_outdated",
+            "the owner of the bot must accept the current bot rules first",
         ));
     }
     Ok((principal, quota))

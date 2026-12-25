@@ -7,7 +7,7 @@
 mod moderation;
 
 use axum::http::{Method, StatusCode, header::CACHE_CONTROL};
-use moderation::{ApiResponse, PASSWORD, Session, TestApp, parse_id};
+use moderation::{ApiResponse, BOT_RULES_VERSION, PASSWORD, Session, TestApp, parse_id};
 use rhemon_api::accounts::{
     Registration, RegistrationError, UsernameError, issue_password_reset_by_operator,
 };
@@ -24,7 +24,7 @@ fn bot_body(username: &str) -> Value {
         "username": username,
         "description": DESCRIPTION,
         "source_url": SOURCE,
-        "rules": { "version": "1" }
+        "rules": { "version": BOT_RULES_VERSION }
     })
 }
 
@@ -94,7 +94,7 @@ async fn restrict(app: &TestApp, identity: Uuid) {
 
 #[sqlx::test(migrations = "../migrations")]
 async fn creates_a_bot_and_shows_it_on_its_public_profile(pool: PgPool) {
-    let app = TestApp::new(pool);
+    let app = TestApp::with_bot_rules(pool);
     let jane = app.sign_in("jane").await;
 
     let created = create_bot(&app, &jane, "Typo_Bot")
@@ -111,7 +111,8 @@ async fn creates_a_bot_and_shows_it_on_its_public_profile(pool: PgPool) {
     assert_eq!(bot["capabilities"], json!([]));
     assert_eq!(bot["open_requests"], json!([]));
     assert_eq!(bot["active_tokens"], 0);
-    assert_eq!(bot["rules_version"], "1");
+    assert_eq!(bot["rules_version"], BOT_RULES_VERSION);
+    assert_eq!(bot["rules_accepted"], true);
     assert_eq!(bot["version"], 1);
 
     let kind: String = sqlx::query_scalar("SELECT kind FROM identities WHERE id = $1")
@@ -150,6 +151,7 @@ async fn creates_a_bot_and_shows_it_on_its_public_profile(pool: PgPool) {
         .await
         .expect(StatusCode::OK);
     assert_eq!(own.headers[CACHE_CONTROL], "no-store");
+    assert_eq!(own.body["current_rules_version"], BOT_RULES_VERSION);
     assert_eq!(own.body["bots"][0]["id"], id.to_string());
 
     let entries = app.audit_entries(id).await;
@@ -158,13 +160,13 @@ async fn creates_a_bot_and_shows_it_on_its_public_profile(pool: PgPool) {
     assert_eq!(entries[0].1, Some(jane.id()));
     assert_eq!(
         entries[0].3,
-        json!({ "owner_id": jane.id(), "rules_version": "1" })
+        json!({ "owner_id": jane.id(), "rules_version": BOT_RULES_VERSION })
     );
 }
 
 #[sqlx::test(migrations = "../migrations")]
 async fn validates_bot_names_rules_and_details(pool: PgPool) {
-    let app = TestApp::new(pool);
+    let app = TestApp::with_bot_rules(pool);
     let jane = app.sign_in("jane").await;
 
     for (username, code) in [
@@ -243,7 +245,7 @@ async fn retire(app: &TestApp, owner: &Session, bot: &Value) {
 
 #[sqlx::test(migrations = "../migrations")]
 async fn limits_bots_per_owner_even_under_parallel_requests(pool: PgPool) {
-    let app = TestApp::new(pool);
+    let app = TestApp::with_bot_rules(pool);
     let jane = app.sign_in("jane").await;
     for index in 0..3 {
         insert_old_bot(&app, &jane, &format!("old{index}bot")).await;
@@ -280,7 +282,7 @@ async fn limits_bots_per_owner_even_under_parallel_requests(pool: PgPool) {
 
 #[sqlx::test(migrations = "../migrations")]
 async fn hides_foreign_bots_from_owner_endpoints(pool: PgPool) {
-    let app = TestApp::new(pool);
+    let app = TestApp::with_bot_rules(pool);
     let jane = app.sign_in("jane").await;
     let mallory = app.sign_in("mallory").await;
     let mona = app.sign_in("mona").await;
@@ -332,7 +334,7 @@ async fn hides_foreign_bots_from_owner_endpoints(pool: PgPool) {
 
 #[sqlx::test(migrations = "../migrations")]
 async fn names_moderators_only_to_the_moderation_team(pool: PgPool) {
-    let app = TestApp::new(pool);
+    let app = TestApp::with_bot_rules(pool);
     let jane = app.sign_in("jane").await;
     let mona = app.sign_in("mona").await;
     app.hold(&mona, &["bots.manage"]).await;
@@ -387,7 +389,7 @@ async fn names_moderators_only_to_the_moderation_team(pool: PgPool) {
 
 #[sqlx::test(migrations = "../migrations")]
 async fn protects_token_and_retirement_history(pool: PgPool) {
-    let app = TestApp::new(pool);
+    let app = TestApp::with_bot_rules(pool);
     let jane = app.sign_in("jane").await;
     let mallory = app.sign_in("mallory").await;
     let bot = new_bot(&app, &jane, "typobot").await;
@@ -463,7 +465,7 @@ async fn protects_token_and_retirement_history(pool: PgPool) {
 
 #[sqlx::test(migrations = "../migrations")]
 async fn creates_tokens_with_password_confirmation(pool: PgPool) {
-    let app = TestApp::new(pool);
+    let app = TestApp::with_bot_rules(pool);
     let jane = app.sign_in("jane").await;
     let bot = new_bot(&app, &jane, "typobot").await;
 
@@ -542,7 +544,7 @@ async fn creates_tokens_with_password_confirmation(pool: PgPool) {
 
 #[sqlx::test(migrations = "../migrations")]
 async fn limits_active_tokens_under_parallel_requests(pool: PgPool) {
-    let app = TestApp::new(pool);
+    let app = TestApp::with_bot_rules(pool);
     let jane = app.sign_in("jane").await;
     let bot = new_bot(&app, &jane, "typobot").await;
     insert_tokens(&app, &jane, bot, 4).await;
@@ -572,7 +574,7 @@ async fn limits_active_tokens_under_parallel_requests(pool: PgPool) {
 
 #[sqlx::test(migrations = "../migrations")]
 async fn revokes_tokens_and_retires_bots(pool: PgPool) {
-    let app = TestApp::new(pool);
+    let app = TestApp::with_bot_rules(pool);
     let jane = app.sign_in("jane").await;
     let bot = new_bot(&app, &jane, "typobot").await;
     let first = create_token(&app, &jane, bot, token_body(&[], None))
@@ -689,7 +691,7 @@ async fn revokes_tokens_and_retires_bots(pool: PgPool) {
 
 #[sqlx::test(migrations = "../migrations")]
 async fn updates_and_pauses_bots(pool: PgPool) {
-    let app = TestApp::new(pool);
+    let app = TestApp::with_bot_rules(pool);
     let jane = app.sign_in("jane").await;
     let bot = new_bot(&app, &jane, "typobot").await;
     let path = format!("/api/v1/bots/{bot}");
@@ -741,7 +743,7 @@ async fn updates_and_pauses_bots(pool: PgPool) {
 
 #[sqlx::test(migrations = "../migrations")]
 async fn requests_capabilities_once(pool: PgPool) {
-    let app = TestApp::new(pool);
+    let app = TestApp::with_bot_rules(pool);
     let jane = app.sign_in("jane").await;
     let bot = new_bot(&app, &jane, "typobot").await;
     let path = format!("/api/v1/bots/{bot}/capability-requests");
@@ -776,7 +778,7 @@ async fn requests_capabilities_once(pool: PgPool) {
 
 #[sqlx::test(migrations = "../migrations")]
 async fn restricted_owners_can_only_stop_their_bots(pool: PgPool) {
-    let app = TestApp::new(pool);
+    let app = TestApp::with_bot_rules(pool);
     let jane = app.sign_in("jane").await;
     let bot = new_bot(&app, &jane, "typobot").await;
     insert_tokens(&app, &jane, bot, 1).await;
@@ -833,7 +835,7 @@ async fn restricted_owners_can_only_stop_their_bots(pool: PgPool) {
 
 #[sqlx::test(migrations = "../migrations")]
 async fn rejects_tokens_confirmed_before_a_credential_change(pool: PgPool) {
-    let app = TestApp::new(pool);
+    let app = TestApp::with_bot_rules(pool);
     let jane = app.sign_in("jane").await;
     app.sign_in("mallory").await;
     let bot = new_bot(&app, &jane, "typobot").await;
@@ -884,7 +886,7 @@ async fn token_states(app: &TestApp, bot: Uuid) -> Vec<Option<String>> {
 
 #[sqlx::test(migrations = "../migrations")]
 async fn password_resets_and_requested_changes_revoke_bot_tokens(pool: PgPool) {
-    let app = TestApp::new(pool);
+    let app = TestApp::with_bot_rules(pool);
     let jane = app.sign_in("jane").await;
     let bot = new_bot(&app, &jane, "typobot").await;
     insert_tokens(&app, &jane, bot, 1).await;
@@ -951,4 +953,220 @@ async fn password_resets_and_requested_changes_revoke_bot_tokens(pool: PgPool) {
         .filter(|action| action == "bot.tokens_revoked")
         .collect();
     assert_eq!(actions.len(), 3);
+}
+
+async fn insert_bot_with_rules(app: &TestApp, owner: &Session, username: &str) -> Uuid {
+    insert_old_bot(app, owner, username).await;
+    sqlx::query_scalar("SELECT id FROM identities WHERE username = $1")
+        .bind(username)
+        .fetch_one(&app.pool)
+        .await
+        .unwrap()
+}
+
+async fn accept_rules(app: &TestApp, owner: &Session, bot: Uuid, version: &str) -> ApiResponse {
+    app.write(
+        Method::PUT,
+        &format!("/api/v1/bots/{bot}/rules"),
+        owner,
+        json!({ "version": version }),
+    )
+    .await
+}
+
+async fn request_edit(app: &TestApp, owner: &Session, bot: Uuid) -> ApiResponse {
+    app.write(
+        Method::POST,
+        &format!("/api/v1/bots/{bot}/capability-requests"),
+        owner,
+        json!({ "capability": "articles.edit", "reason": "Fixes typos." }),
+    )
+    .await
+}
+
+#[sqlx::test(migrations = "../migrations")]
+async fn holds_bots_back_until_the_rules_are_published(pool: PgPool) {
+    let app = TestApp::new(pool);
+    let jane = app.sign_in("jane").await;
+    let john = app.sign_in("john").await;
+
+    let own = app
+        .read("/api/v1/account/bots", Some(&jane))
+        .await
+        .expect(StatusCode::OK);
+    assert_eq!(own.body["current_rules_version"], Value::Null);
+    let mut invalid = bot_body("helper");
+    invalid["rules"]["version"] = json!("1");
+    app.write(Method::POST, "/api/v1/bots", &jane, invalid)
+        .await
+        .expect_error(StatusCode::CONFLICT, "bot_rules_unavailable");
+
+    let bot = insert_bot_with_rules(&app, &jane, "oldbot").await;
+    let own = app
+        .read("/api/v1/account/bots", Some(&jane))
+        .await
+        .expect(StatusCode::OK);
+    assert_eq!(own.body["bots"][0]["rules_version"], "1");
+    assert_eq!(own.body["bots"][0]["rules_accepted"], false);
+    accept_rules(&app, &jane, bot, "1")
+        .await
+        .expect_error(StatusCode::CONFLICT, "bot_rules_unavailable");
+    accept_rules(&app, &john, bot, "1")
+        .await
+        .expect(StatusCode::NOT_FOUND);
+    create_token(&app, &jane, bot, token_body(&[], None))
+        .await
+        .expect_error(StatusCode::CONFLICT, "bot_rules_outdated");
+    request_edit(&app, &jane, bot)
+        .await
+        .expect_error(StatusCode::CONFLICT, "bot_rules_outdated");
+
+    let detail = app
+        .read(&format!("/api/v1/bots/{bot}"), Some(&jane))
+        .await
+        .expect(StatusCode::OK);
+    let updated = app
+        .write(
+            Method::PATCH,
+            &format!("/api/v1/bots/{bot}"),
+            &jane,
+            json!({
+                "version": detail.body["bot"]["version"],
+                "description": "Still fixes typos."
+            }),
+        )
+        .await
+        .expect(StatusCode::OK);
+    assert_eq!(updated.body["bot"]["description"], "Still fixes typos.");
+    insert_tokens(&app, &jane, bot, 1).await;
+    let paused = app
+        .write(
+            Method::PUT,
+            &format!("/api/v1/bots/{bot}/pause"),
+            &jane,
+            Value::Null,
+        )
+        .await
+        .expect(StatusCode::OK);
+    assert_eq!(paused.body["bot"]["rules_accepted"], false);
+    app.write(
+        Method::DELETE,
+        &format!("/api/v1/bots/{bot}/pause"),
+        &jane,
+        Value::Null,
+    )
+    .await
+    .expect(StatusCode::OK);
+    app.read(&format!("/api/v1/bots/{bot}/tokens"), Some(&jane))
+        .await
+        .expect(StatusCode::OK);
+    let revoked = app
+        .write(
+            Method::DELETE,
+            &format!("/api/v1/bots/{bot}/tokens"),
+            &jane,
+            Value::Null,
+        )
+        .await
+        .expect(StatusCode::OK);
+    assert_eq!(revoked.body["revoked"], 1);
+    app.write(
+        Method::POST,
+        &format!("/api/v1/bots/{bot}/retire"),
+        &jane,
+        Value::Null,
+    )
+    .await
+    .expect(StatusCode::OK);
+}
+
+#[sqlx::test(migrations = "../migrations")]
+async fn owners_accept_the_current_rules_for_each_bot(pool: PgPool) {
+    let app = TestApp::with_bot_rules(pool);
+    let jane = app.sign_in("jane").await;
+    let john = app.sign_in("john").await;
+    let bot = insert_bot_with_rules(&app, &jane, "oldbot").await;
+
+    let detail = app
+        .read(&format!("/api/v1/bots/{bot}"), Some(&jane))
+        .await
+        .expect(StatusCode::OK);
+    assert_eq!(detail.body["bot"]["rules_accepted"], false);
+    let version = detail.body["bot"]["version"].as_i64().unwrap();
+    create_token(&app, &jane, bot, token_body(&[], None))
+        .await
+        .expect_error(StatusCode::CONFLICT, "bot_rules_outdated");
+    request_edit(&app, &jane, bot)
+        .await
+        .expect_error(StatusCode::CONFLICT, "bot_rules_outdated");
+
+    accept_rules(&app, &jane, bot, "1")
+        .await
+        .expect_error(StatusCode::BAD_REQUEST, "rules_not_accepted");
+    accept_rules(&app, &john, bot, BOT_RULES_VERSION)
+        .await
+        .expect(StatusCode::NOT_FOUND);
+    accept_rules(&app, &john, bot, "1")
+        .await
+        .expect(StatusCode::NOT_FOUND);
+    let accepted = accept_rules(&app, &jane, bot, BOT_RULES_VERSION)
+        .await
+        .expect(StatusCode::OK);
+    assert_eq!(accepted.headers[CACHE_CONTROL], "no-store");
+    assert_eq!(accepted.body["bot"]["rules_version"], BOT_RULES_VERSION);
+    assert_eq!(accepted.body["bot"]["rules_accepted"], true);
+    assert_eq!(accepted.body["bot"]["version"], version + 1);
+    let repeated = accept_rules(&app, &jane, bot, BOT_RULES_VERSION)
+        .await
+        .expect(StatusCode::OK);
+    assert_eq!(repeated.body["bot"]["version"], version + 1);
+
+    let entries: Vec<_> = app
+        .audit_entries(bot)
+        .await
+        .into_iter()
+        .filter(|entry| entry.0 == "bot.rules_accepted")
+        .collect();
+    assert_eq!(entries.len(), 1);
+    assert_eq!(entries[0].1, Some(jane.id()));
+    assert_eq!(
+        entries[0].3,
+        json!({
+            "owner_id": jane.id(),
+            "rules_version": BOT_RULES_VERSION,
+            "previous_rules_version": "1"
+        })
+    );
+
+    create_token(&app, &jane, bot, token_body(&[], None))
+        .await
+        .expect(StatusCode::CREATED);
+    request_edit(&app, &jane, bot)
+        .await
+        .expect(StatusCode::CREATED);
+}
+
+#[sqlx::test(migrations = "../migrations")]
+async fn keeps_rules_acceptance_from_restricted_owners_and_retired_bots(pool: PgPool) {
+    let app = TestApp::with_bot_rules(pool);
+    let jane = app.sign_in("jane").await;
+    let retired = insert_bot_with_rules(&app, &jane, "retiredbot").await;
+    let restricted = insert_bot_with_rules(&app, &jane, "oldbot").await;
+
+    app.write(
+        Method::POST,
+        &format!("/api/v1/bots/{retired}/retire"),
+        &jane,
+        Value::Null,
+    )
+    .await
+    .expect(StatusCode::OK);
+    accept_rules(&app, &jane, retired, BOT_RULES_VERSION)
+        .await
+        .expect_error(StatusCode::CONFLICT, "bot_retired");
+
+    restrict(&app, jane.id()).await;
+    accept_rules(&app, &jane, restricted, BOT_RULES_VERSION)
+        .await
+        .expect_error(StatusCode::FORBIDDEN, "account_restricted");
 }

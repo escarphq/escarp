@@ -50,6 +50,7 @@ pub(crate) fn routes() -> Router<AppState> {
             put(pause_bot).delete(resume_bot),
         )
         .route("/api/v1/bots/{bot_id}/retire", post(retire_bot))
+        .route("/api/v1/bots/{bot_id}/rules", put(accept_rules))
         .route(
             "/api/v1/bots/{bot_id}/tokens",
             get(show_tokens)
@@ -85,6 +86,7 @@ impl From<BotPublicationError> for ApiError {
             BotPublicationError::MissingCapability(_) => {
                 Self::forbidden("missing_capability", error)
             }
+            BotPublicationError::RulesOutdated => Self::forbidden("bot_rules_outdated", error),
             BotPublicationError::OwnerConsentRequired => {
                 Self::forbidden("owner_consent_required", error)
             }
@@ -126,6 +128,7 @@ struct PrincipalBot<'a> {
     username: &'a str,
     state: BotState,
     capabilities: &'a [BotCapability],
+    rules_accepted: bool,
 }
 
 #[derive(Serialize)]
@@ -145,6 +148,7 @@ async fn show_principal(
             username: &principal.username,
             state: BotState::Active,
             capabilities: &principal.capabilities,
+            rules_accepted: principal.rules_accepted,
         },
         token: PrincipalToken {
             id: principal.token,
@@ -177,6 +181,9 @@ impl From<BotError> for ApiError {
             BotError::RequestClosed => Self::conflict("request_closed", error),
             BotError::OwnBotGrant => Self::forbidden("cannot_grant_own_bot", error),
             BotError::OwnBotEnable => Self::forbidden("cannot_enable_own_bot", error),
+            BotError::RulesUnavailable => Self::conflict("bot_rules_unavailable", error),
+            BotError::RulesNotAccepted => Self::invalid_request("rules_not_accepted", error),
+            BotError::RulesOutdated => Self::conflict("bot_rules_outdated", error),
             BotError::Contribution(error) => error.into(),
             BotError::Authority(error) => error.into(),
             BotError::TokenGeneration(error) => Self::internal(error),
@@ -211,7 +218,8 @@ struct BotResponse {
 }
 
 #[derive(Serialize)]
-struct BotsResponse {
+struct OwnBotsResponse {
+    current_rules_version: Option<&'static str>,
     bots: Vec<Bot>,
 }
 
@@ -236,8 +244,17 @@ async fn create_bot(
     body: Result<Json<CreateBotRequest>, JsonRejection>,
 ) -> Result<Response, ApiError> {
     let request = read_moderation_body(body, "username, description, source_url and rules")?;
+    let current_rules = state
+        .bots
+        .rules_version()
+        .ok_or(BotError::RulesUnavailable)?;
     let details = BotDetails::parse(&request.description, request.source_url.as_deref())?;
-    let bot = NewBot::parse(&request.username, details, &request.rules.version)?;
+    let bot = NewBot::parse(
+        &request.username,
+        details,
+        &request.rules.version,
+        current_rules,
+    )?;
 
     let bot = service::create_bot(&state.db, &state.bots.limits, session.user_id, bot).await?;
     tracing::info!(bot_id = %bot.id.as_uuid(), "bot created");
@@ -248,8 +265,12 @@ async fn show_own_bots(
     State(state): State<AppState>,
     CurrentSession(session): CurrentSession,
 ) -> Result<Response, ApiError> {
-    let bots = service::list_own_bots(&state.db, session.user_id).await?;
-    Ok(private_json(BotsResponse { bots }))
+    let current_rules_version = state.bots.rules_version();
+    let bots = service::list_own_bots(&state.db, session.user_id, current_rules_version).await?;
+    Ok(private_json(OwnBotsResponse {
+        current_rules_version,
+        bots,
+    }))
 }
 
 async fn show_bot(
@@ -258,7 +279,9 @@ async fn show_bot(
     Path(bot_id): Path<String>,
 ) -> Result<Response, ApiError> {
     let bot = parse_id(&bot_id)?;
-    let bot = service::find_bot_for_viewer(&state.db, session.user_id, bot).await?;
+    let bot =
+        service::find_bot_for_viewer(&state.db, session.user_id, bot, state.bots.rules_version())
+            .await?;
     Ok(private_json(BotResponse { bot }))
 }
 
@@ -290,8 +313,15 @@ async fn update_bot(
         request.source_url.as_ref().map(Option::as_deref),
     )?;
 
-    let bot =
-        service::update_bot(&state.db, session.user_id, bot, changes, request.version).await?;
+    let bot = service::update_bot(
+        &state.db,
+        session.user_id,
+        bot,
+        changes,
+        request.version,
+        state.bots.rules_version(),
+    )
+    .await?;
     Ok(private_json(BotResponse { bot }))
 }
 
@@ -301,7 +331,14 @@ async fn pause_bot(
     Path(bot_id): Path<String>,
 ) -> Result<Response, ApiError> {
     let bot = parse_id(&bot_id)?;
-    let bot = service::set_bot_paused(&state.db, session.user_id, bot, true).await?;
+    let bot = service::set_bot_paused(
+        &state.db,
+        session.user_id,
+        bot,
+        true,
+        state.bots.rules_version(),
+    )
+    .await?;
     Ok(private_json(BotResponse { bot }))
 }
 
@@ -311,7 +348,14 @@ async fn resume_bot(
     Path(bot_id): Path<String>,
 ) -> Result<Response, ApiError> {
     let bot = parse_id(&bot_id)?;
-    let bot = service::set_bot_paused(&state.db, session.user_id, bot, false).await?;
+    let bot = service::set_bot_paused(
+        &state.db,
+        session.user_id,
+        bot,
+        false,
+        state.bots.rules_version(),
+    )
+    .await?;
     Ok(private_json(BotResponse { bot }))
 }
 
@@ -321,8 +365,29 @@ async fn retire_bot(
     Path(bot_id): Path<String>,
 ) -> Result<Response, ApiError> {
     let bot = parse_id(&bot_id)?;
-    let bot = service::retire_bot(&state.db, session.user_id, bot).await?;
+    let bot =
+        service::retire_bot(&state.db, session.user_id, bot, state.bots.rules_version()).await?;
     tracing::info!(bot_id = %bot.id.as_uuid(), "bot retired");
+    Ok(private_json(BotResponse { bot }))
+}
+
+async fn accept_rules(
+    State(state): State<AppState>,
+    ContributorSession(session): ContributorSession,
+    Path(bot_id): Path<String>,
+    body: Result<Json<RulesAcceptance>, JsonRejection>,
+) -> Result<Response, ApiError> {
+    let bot = parse_id(&bot_id)?;
+    let request = read_moderation_body(body, "version")?;
+
+    let bot = service::accept_bot_rules(
+        &state.db,
+        session.user_id,
+        bot,
+        &request.version,
+        state.bots.rules_version(),
+    )
+    .await?;
     Ok(private_json(BotResponse { bot }))
 }
 
@@ -368,6 +433,7 @@ async fn create_token(
         &verified_hash,
         bot,
         token,
+        state.bots.rules_version(),
     )
     .await?;
     tracing::info!(
@@ -442,8 +508,15 @@ async fn request_capability(
     let capability = parse_capability(&request.capability)?;
     let reason = parse_request_reason(&request.reason)?;
 
-    let request =
-        service::request_capability(&state.db, session.user_id, bot, capability, &reason).await?;
+    let request = service::request_capability(
+        &state.db,
+        session.user_id,
+        bot,
+        capability,
+        &reason,
+        state.bots.rules_version(),
+    )
+    .await?;
     Ok(created(CapabilityRequestResponse { request }))
 }
 
@@ -491,7 +564,14 @@ async fn list_bots(
     };
     let page = PageRequest::parse(query.cursor.as_deref(), query.limit.as_deref())?;
 
-    let page = moderation::list_bots(&state.db, session.user_id, filter, page).await?;
+    let page = moderation::list_bots(
+        &state.db,
+        session.user_id,
+        filter,
+        page,
+        state.bots.rules_version(),
+    )
+    .await?;
     Ok(private_json(BotPageResponse {
         bots: page.bots,
         next_cursor: page.next_cursor,
@@ -546,9 +626,15 @@ async fn grant_capability(
     let capability = parse_capability_path(&capability)?;
     let note = read_optional_note(body)?;
 
-    let bot =
-        moderation::grant_capability(&state.db, session.user_id, bot, capability, note.as_deref())
-            .await?;
+    let bot = moderation::grant_capability(
+        &state.db,
+        session.user_id,
+        bot,
+        capability,
+        note.as_deref(),
+        state.bots.rules_version(),
+    )
+    .await?;
     tracing::info!(bot_id = %bot.id.as_uuid(), capability = capability.key(), "bot capability granted");
     Ok(private_json(BotResponse { bot }))
 }
@@ -563,9 +649,15 @@ async fn revoke_capability(
     let capability = parse_capability_path(&capability)?;
     let note = read_optional_note(body)?;
 
-    let bot =
-        moderation::revoke_capability(&state.db, session.user_id, bot, capability, note.as_deref())
-            .await?;
+    let bot = moderation::revoke_capability(
+        &state.db,
+        session.user_id,
+        bot,
+        capability,
+        note.as_deref(),
+        state.bots.rules_version(),
+    )
+    .await?;
     tracing::info!(bot_id = %bot.id.as_uuid(), capability = capability.key(), "bot capability revoked");
     Ok(private_json(BotResponse { bot }))
 }
@@ -580,7 +672,15 @@ async fn decline_request(
     let request = parse_id(&request_id)?;
     let note = parse_decision_note(&read_moderation_body(body, "note")?.note)?;
 
-    let bot = moderation::decline_request(&state.db, session.user_id, bot, request, &note).await?;
+    let bot = moderation::decline_request(
+        &state.db,
+        session.user_id,
+        bot,
+        request,
+        &note,
+        state.bots.rules_version(),
+    )
+    .await?;
     tracing::info!(bot_id = %bot.id.as_uuid(), request_id = %request, "bot capability request declined");
     Ok(private_json(BotResponse { bot }))
 }
@@ -594,7 +694,14 @@ async fn disable_bot(
     let bot = parse_id(&bot_id)?;
     let reason = parse_disable_reason(&read_moderation_body(body, "reason")?.reason)?;
 
-    let bot = moderation::disable_bot(&state.db, session.user_id, bot, &reason).await?;
+    let bot = moderation::disable_bot(
+        &state.db,
+        session.user_id,
+        bot,
+        &reason,
+        state.bots.rules_version(),
+    )
+    .await?;
     tracing::info!(bot_id = %bot.id.as_uuid(), "bot disabled");
     Ok(private_json(BotResponse { bot }))
 }
@@ -605,7 +712,8 @@ async fn enable_bot(
     Path(bot_id): Path<String>,
 ) -> Result<Response, ApiError> {
     let bot = parse_id(&bot_id)?;
-    let bot = moderation::enable_bot(&state.db, session.user_id, bot).await?;
+    let bot =
+        moderation::enable_bot(&state.db, session.user_id, bot, state.bots.rules_version()).await?;
     tracing::info!(bot_id = %bot.id.as_uuid(), "bot enabled");
     Ok(private_json(BotResponse { bot }))
 }

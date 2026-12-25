@@ -11,7 +11,7 @@ use std::{
 use serde::Serialize;
 use tokio::sync::{Semaphore, SemaphorePermit};
 
-use super::{BotLimits, BotPrincipal};
+use super::{BotLimits, BotPrincipal, models::CURRENT_BOT_RULES_VERSION};
 use crate::{
     accounts::IdentityId,
     config::BotConfig,
@@ -74,6 +74,7 @@ pub struct BotSettings {
     pub(crate) limits: BotLimits,
     pub(crate) publishing: BotPublishingBudget,
     pub(crate) article_cooldown: Duration,
+    rules_version: Option<&'static str>,
     reads: RateLimiter<IdentityId>,
     owner_reads: RateLimiter<IdentityId>,
     owner_searches: RateLimiter<IdentityId>,
@@ -99,6 +100,7 @@ impl BotSettings {
                 stored_bytes_window: STORED_BYTES_WINDOW,
             },
             article_cooldown: config.article_cooldown,
+            rules_version: CURRENT_BOT_RULES_VERSION,
             reads: RateLimiter::new(READS_PER_BOT, READ_WINDOW),
             owner_reads: RateLimiter::new(READS_PER_OWNER, READ_WINDOW),
             owner_searches: RateLimiter::new(SEARCHES_PER_OWNER, READ_WINDOW),
@@ -107,6 +109,15 @@ impl BotSettings {
             document_write_share,
             writing_bots: Mutex::new(HashSet::new()),
         }
+    }
+
+    pub fn with_rules_version(mut self, rules_version: Option<&'static str>) -> Self {
+        self.rules_version = rules_version;
+        self
+    }
+
+    pub(crate) fn rules_version(&self) -> Option<&'static str> {
+        self.rules_version
     }
 
     pub fn accepts_document_writes(&self) -> bool {

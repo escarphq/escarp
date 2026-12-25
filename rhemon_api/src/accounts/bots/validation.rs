@@ -2,7 +2,7 @@
 
 use url::Url;
 
-use super::models::{BotCapability, CURRENT_BOT_RULES_VERSION};
+use super::models::BotCapability;
 use crate::{
     accounts::{Biography, Username, UsernameError},
     moderation::parse_text,
@@ -109,18 +109,26 @@ impl NewBot {
     pub(crate) fn parse(
         username: &str,
         details: BotDetails,
-        rules_version: &str,
+        accepted_rules: &str,
+        current_rules: &str,
     ) -> Result<Self, BotInputError> {
         let username = Username::parse_for_bot(username).map_err(BotInputError::Username)?;
-        if rules_version != CURRENT_BOT_RULES_VERSION {
-            return Err(BotInputError::RulesNotAccepted);
-        }
         Ok(Self {
             username,
             details,
-            rules_version: CURRENT_BOT_RULES_VERSION.to_owned(),
+            rules_version: parse_rules_acceptance(accepted_rules, current_rules)?.to_owned(),
         })
     }
+}
+
+fn parse_rules_acceptance<'a>(
+    accepted_rules: &str,
+    current_rules: &'a str,
+) -> Result<&'a str, BotInputError> {
+    if accepted_rules != current_rules {
+        return Err(BotInputError::RulesNotAccepted);
+    }
+    Ok(current_rules)
 }
 
 impl NewToken {
@@ -218,13 +226,14 @@ mod tests {
 
     #[test]
     fn requires_the_bot_suffix_and_current_rules() {
-        assert!(NewBot::parse("typobot", details(), "1").is_ok());
+        let bot = NewBot::parse("typobot", details(), "2026-12-31", "2026-12-31").unwrap();
+        assert_eq!(bot.rules_version, "2026-12-31");
         assert_eq!(
-            NewBot::parse("typo", details(), "1").err(),
+            NewBot::parse("typo", details(), "2026-12-31", "2026-12-31").err(),
             Some(BotInputError::Username(UsernameError::MissingBotSuffix))
         );
         assert_eq!(
-            NewBot::parse("typobot", details(), "0").err(),
+            NewBot::parse("typobot", details(), "1", "2026-12-31").err(),
             Some(BotInputError::RulesNotAccepted)
         );
     }

@@ -2445,7 +2445,8 @@ paths:
         and a current grant of it from the moderation team
         (`403 missing_capability`), and the owner of the bot must have
         confirmed the current licence terms themselves
-        (`403 owner_consent_required`). The bot confirms the licence of the
+        (`403 owner_consent_required`) and accepted the current bot rules for
+        the bot (`403 bot_rules_outdated`). The bot confirms the licence of the
         article through the `licence` field. Bots must send a non-empty
         `summary` (`400 summary_required`). A bot is rejected when it or its
         owner is restricted (`403 account_restricted`). All bots of one owner
@@ -2772,7 +2773,8 @@ paths:
         and a current grant of it from the moderation team
         (`403 missing_capability`), and the owner of the bot must have
         confirmed the current licence terms themselves
-        (`403 owner_consent_required`). The bot confirms the licence of the
+        (`403 owner_consent_required`) and accepted the current bot rules for
+        the bot (`403 bot_rules_outdated`). The bot confirms the licence of the
         article through the `licence` field. Bots must send a non-empty
         `summary` (`400 summary_required`). Bots cannot change protected
         articles (`403 article_protected`) and are rejected when the bot or its
@@ -5741,7 +5743,9 @@ paths:
         identity of its own with the username given here, starts without
         capabilities and without tokens, and is listed with the kind `bot`.
         An account can own at most 5 bots that are not retired and create at
-        most 3 bots within 24 hours.
+        most 3 bots within 24 hours. Bots can only be created once bot rules
+        are published (`409 bot_rules_unavailable`); the current version is
+        `current_rules_version` of `listOwnBots`.
       tags: [bots]
       security:
         - sessionCookie: []
@@ -5774,8 +5778,9 @@ paths:
                   properties:
                     version:
                       type: string
-                      const: "1"
-                      description: The version of the bot rules the owner accepts.
+                      description: >
+                        The version of the bot rules the owner accepts. It
+                        must equal the current version.
       responses:
         "201":
           description: The bot was created.
@@ -5802,8 +5807,9 @@ paths:
           $ref: "#/components/responses/ContributionForbidden"
         "409":
           description: >
-            The username is taken (`username_taken`), or the account already
-            owns 5 bots that are not retired (`bot_limit_reached`).
+            No bot rules are published yet (`bot_rules_unavailable`), the
+            username is taken (`username_taken`), or the account already owns
+            5 bots that are not retired (`bot_limit_reached`).
           content:
             application/json:
               schema:
@@ -5825,8 +5831,8 @@ paths:
       summary: List the bots of the authenticated account
       description: >
         Returns every bot the account owns, including retired ones, newest
-        first. The list is not paginated, because an account owns only a few
-        bots.
+        first, and the version of the current bot rules. The list is not
+        paginated, because an account owns only a few bots.
       tags: [bots]
       security:
         - sessionCookie: []
@@ -5839,7 +5845,7 @@ paths:
           content:
             application/json:
               schema:
-                $ref: "#/components/schemas/BotList"
+                $ref: "#/components/schemas/OwnBotList"
         "401":
           $ref: "#/components/responses/Unauthenticated"
   /api/v1/bots/{bot_id}:
@@ -6039,6 +6045,68 @@ paths:
             application/json:
               schema:
                 $ref: "#/components/schemas/Error"
+  /api/v1/bots/{bot_id}/rules:
+    put:
+      operationId: acceptBotRules
+      summary: Accept the current bot rules for a bot
+      description: >
+        The owner accepts the current bot rules for one bot. Until the owner
+        has accepted the current version, the bot gets no tokens, capability
+        requests or grants and cannot publish (`bot_rules_outdated`); reading
+        and managing the bot stay possible. Accepting a version the bot has
+        already accepted changes nothing. Bots of other accounts answer `404`.
+      tags: [bots]
+      security:
+        - sessionCookie: []
+          csrfToken: []
+      parameters:
+        - $ref: "#/components/parameters/BotId"
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              additionalProperties: false
+              required: [version]
+              properties:
+                version:
+                  type: string
+                  description: >
+                    The version of the bot rules the owner accepts. It must
+                    equal `current_rules_version` of `listOwnBots`.
+      responses:
+        "200":
+          description: The bot with the accepted rules.
+          headers:
+            Cache-Control:
+              $ref: "#/components/headers/NoStore"
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/BotResponse"
+        "400":
+          description: >
+            Malformed body (`invalid_request_body`), or the version is not the
+            current one (`rules_not_accepted`).
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+        "401":
+          $ref: "#/components/responses/Unauthenticated"
+        "403":
+          $ref: "#/components/responses/ContributionForbidden"
+        "404":
+          $ref: "#/components/responses/NotFound"
+        "409":
+          description: >
+            No bot rules are published yet (`bot_rules_unavailable`), or the
+            bot is retired (`bot_retired`).
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
   /api/v1/bots/{bot_id}/tokens:
     get:
       operationId: listBotTokens
@@ -6147,7 +6215,8 @@ paths:
         "409":
           description: >
             The bot is retired (`bot_retired`) or disabled by the moderation
-            team (`bot_disabled`), it already has 5 active tokens
+            team (`bot_disabled`), its owner has not accepted the current bot
+            rules for it (`bot_rules_outdated`), it already has 5 active tokens
             (`token_limit_reached`), or the password or session changed while
             the request was processed (`password_changed`).
           content:
@@ -6286,7 +6355,9 @@ paths:
         "404":
           $ref: "#/components/responses/NotFound"
         "409":
-          description: "The bot is retired. Code: `bot_retired`."
+          description: >
+            The bot is retired (`bot_retired`), or its owner has not accepted
+            the current bot rules for it (`bot_rules_outdated`).
           content:
             application/json:
               schema:
@@ -6578,8 +6649,10 @@ paths:
         "409":
           description: >
             The bot is retired (`bot_retired`) or disabled (`bot_disabled`),
-            it already holds the capability (`capability_granted`), or a
-            request for it is already open (`request_pending`).
+            its owner has not accepted the current bot rules for it
+            (`bot_rules_outdated`), it already holds the capability
+            (`capability_granted`), or a request for it is already open
+            (`request_pending`).
           content:
             application/json:
               schema:
@@ -8305,7 +8378,7 @@ components:
       properties:
         bot:
           type: object
-          required: [id, username, state, capabilities]
+          required: [id, username, state, capabilities, rules_accepted]
           properties:
             id:
               type: string
@@ -8319,6 +8392,11 @@ components:
               type: array
               items:
                 $ref: "#/components/schemas/BotCapability"
+            rules_accepted:
+              type: boolean
+              description: >
+                Whether the owner accepted the current bot rules for the bot.
+                Without that, the bot cannot publish (`bot_rules_outdated`).
         token:
           type: object
           required: [id, expires_at]
@@ -8529,6 +8607,7 @@ components:
         - active_tokens
         - last_used_at
         - rules_version
+        - rules_accepted
         - created_at
         - version
       properties:
@@ -8589,7 +8668,12 @@ components:
           description: When a token of the bot was last used.
         rules_version:
           type: string
-          description: The version of the bot rules the owner accepted.
+          description: The version of the bot rules the owner last accepted for the bot.
+        rules_accepted:
+          type: boolean
+          description: >
+            Whether `rules_version` is the version of the current bot rules.
+            It is `false` while no bot rules are published.
         created_at:
           type: string
           format: date-time
@@ -8688,10 +8772,15 @@ components:
         next_cursor:
           type: [string, "null"]
           format: uuid
-    BotList:
+    OwnBotList:
       type: object
-      required: [bots]
+      required: [current_rules_version, bots]
       properties:
+        current_rules_version:
+          type: [string, "null"]
+          description: >
+            The version of the current bot rules, or `null` while no bot rules
+            are published.
         bots:
           type: array
           items:
@@ -14490,8 +14579,9 @@ components:
         (`account_restricted`; `details` contains `reason` and `expires_at`).
         For bots, `missing_capability` means the token or a current grant of
         the capability is missing, `owner_consent_required` means the owner
-        has not confirmed the current licence terms, and
-        `account_restricted` also applies when the owner is restricted.
+        has not confirmed the current licence terms, `bot_rules_outdated`
+        means the owner has not accepted the current bot rules for the bot,
+        and `account_restricted` also applies when the owner is restricted.
       content:
         application/json:
           schema:
@@ -14505,8 +14595,8 @@ components:
         `articles.edit_protected` (`article_protected`; `details` contains
         `expires_at`). Bots hold no permissions and are always rejected on
         protected articles. Bot-specific codes are `missing_capability`,
-        `owner_consent_required` and `account_restricted` for a restricted
-        owner.
+        `owner_consent_required`, `bot_rules_outdated` and
+        `account_restricted` for a restricted owner.
       content:
         application/json:
           schema:

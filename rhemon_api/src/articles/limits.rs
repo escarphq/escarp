@@ -292,6 +292,7 @@ pub(super) async fn reserve_publisher(
                 &mut *connection,
                 principal,
                 publication.required_capability(),
+                settings.rules_version(),
             )
             .await?;
             lock_contributor(&mut *connection, principal.owner).await?;

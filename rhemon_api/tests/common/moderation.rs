@@ -14,13 +14,14 @@ use axum::{
 use http_body_util::BodyExt;
 use rhemon_api::{
     accounts::{
-        EmailVerificationLimits, IdentityId, PasswordHasher, RecipientHashKey, Registration,
-        confirm_email_verification, issue_email_verification, register_user,
+        BotSettings, EmailVerificationLimits, IdentityId, PasswordHasher, RecipientHashKey,
+        Registration, confirm_email_verification, issue_email_verification, register_user,
     },
     app::build_router,
     client_ip::TrustedProxies,
     config::{
-        ArticleConfig, DraftConfig, EmailVerificationConfig, RegistrationConfig, SessionConfig,
+        ArticleConfig, BotConfig, DraftConfig, EmailVerificationConfig, RegistrationConfig,
+        SessionConfig,
     },
     licences::{CURRENT_LICENCE_KEY, CURRENT_TERMS_VERSION},
     state::AppState,
@@ -31,6 +32,7 @@ use tower::ServiceExt;
 use uuid::Uuid;
 
 pub const PASSWORD: &str = "correct horse battery staple";
+pub const BOT_RULES_VERSION: &str = "test-rules";
 const CLIENT: &str = "198.51.100.7";
 const CSRF_HEADER: &str = "x-csrf-token";
 const UNLIMITED_REQUESTS: u32 = 1_000;
@@ -124,6 +126,14 @@ pub struct TestApp {
 
 impl TestApp {
     pub fn new(pool: PgPool) -> Self {
+        Self::build(pool, None)
+    }
+
+    pub fn with_bot_rules(pool: PgPool) -> Self {
+        Self::build(pool, Some(BOT_RULES_VERSION))
+    }
+
+    fn build(pool: PgPool, bot_rules: Option<&'static str>) -> Self {
         let sessions = SessionConfig {
             login_rate_limit_requests: UNLIMITED_REQUESTS,
             login_identifier_limit: UNLIMITED_REQUESTS,
@@ -143,7 +153,11 @@ impl TestApp {
             TrustedProxies::default(),
             None,
         )
-        .with_drafts(&DraftConfig::default());
+        .with_drafts(&DraftConfig::default())
+        .with_bots(
+            BotSettings::new(&BotConfig::default(), articles.document_write_concurrency)
+                .with_rules_version(bot_rules),
+        );
         Self {
             router: build_router(state),
             pool,

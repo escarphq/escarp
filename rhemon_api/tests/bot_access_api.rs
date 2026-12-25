@@ -17,7 +17,7 @@ use axum::{
     },
 };
 use http_body_util::BodyExt;
-use moderation::{ApiResponse, Session, TestApp, document, licence, parse_id};
+use moderation::{ApiResponse, BOT_RULES_VERSION, Session, TestApp, document, licence, parse_id};
 use rhemon_api::{
     accounts::{BotSettings, issue_password_reset_by_operator},
     app::build_router,
@@ -69,10 +69,10 @@ fn bot_app_with_document_writes(
         None,
     )
     .with_drafts(&DraftConfig::default())
-    .with_bots(BotSettings::new(
-        &config,
-        NonZeroUsize::new(document_writes).unwrap(),
-    ));
+    .with_bots(
+        BotSettings::new(&config, NonZeroUsize::new(document_writes).unwrap())
+            .with_rules_version(Some(BOT_RULES_VERSION)),
+    );
     app.router = build_router(state);
     app
 }
@@ -134,7 +134,7 @@ async fn new_bot(app: &TestApp, owner: &Session, username: &str) -> Uuid {
             json!({
                 "username": username,
                 "description": "Fixes common spelling mistakes.",
-                "rules": { "version": "1" }
+                "rules": { "version": BOT_RULES_VERSION }
             }),
         )
         .await
@@ -979,6 +979,11 @@ async fn revocations_during_a_publication_are_never_lost(pool: PgPool) {
             StatusCode::FORBIDDEN,
         ),
         (
+            "UPDATE bots SET rules_version = '1' WHERE id = $1",
+            "bot_rules_outdated",
+            StatusCode::FORBIDDEN,
+        ),
+        (
             "UPDATE bot_tokens SET revoked_at = now(), revocation_reason = 'owner'
              WHERE bot_id = $1",
             "invalid_token",
@@ -1007,6 +1012,14 @@ async fn revocations_during_a_publication_are_never_lost(pool: PgPool) {
         if code == "bot_inactive" {
             sqlx::query("UPDATE bots SET paused_at = NULL WHERE id = $1")
                 .bind(bot)
+                .execute(&app.pool)
+                .await
+                .unwrap();
+        }
+        if code == "bot_rules_outdated" {
+            sqlx::query("UPDATE bots SET rules_version = $2 WHERE id = $1")
+                .bind(bot)
+                .bind(BOT_RULES_VERSION)
                 .execute(&app.pool)
                 .await
                 .unwrap();
@@ -1187,4 +1200,61 @@ async fn the_change_feed_can_exclude_bots(pool: PgPool) {
             .await
             .expect_error(StatusCode::BAD_REQUEST, "invalid_query");
     }
+}
+
+#[sqlx::test(migrations = "../migrations")]
+async fn bots_without_current_rules_read_but_never_write(pool: PgPool) {
+    let app = bot_app(pool, without_cooldown());
+    let jane = app.sign_in("jane").await;
+    let article = publish_article(&app, &jane).await;
+    let (bot, token) = writing_bot(&app, &jane, "typobot").await;
+    sqlx::query("UPDATE bots SET rules_version = '1' WHERE id = $1")
+        .bind(bot)
+        .execute(&app.pool)
+        .await
+        .unwrap();
+
+    let introspected = read_as_bot(&app, "/api/v1/bot", &token)
+        .await
+        .expect(StatusCode::OK);
+    assert_eq!(introspected.body["bot"]["rules_accepted"], false);
+    read_as_bot(&app, &format!("/api/v1/articles/{}", article.id), &token)
+        .await
+        .expect(StatusCode::OK);
+    edit_as_bot(&app, &token, &article)
+        .await
+        .expect_error(StatusCode::FORBIDDEN, "bot_rules_outdated");
+    as_bot(
+        &app,
+        Method::POST,
+        "/api/v1/articles",
+        &token,
+        json!({
+            "slug": "made-by-a-bot",
+            "language": "en",
+            "summary": SUMMARY,
+            "document": document("article", "Bot"),
+            "licence": licence()
+        }),
+    )
+    .await
+    .expect_error(StatusCode::FORBIDDEN, "bot_rules_outdated");
+    assert_eq!(revision_count(&app, bot).await, 0);
+
+    app.write(
+        Method::PUT,
+        &format!("/api/v1/bots/{bot}/rules"),
+        &jane,
+        json!({ "version": BOT_RULES_VERSION }),
+    )
+    .await
+    .expect(StatusCode::OK);
+    let introspected = read_as_bot(&app, "/api/v1/bot", &token)
+        .await
+        .expect(StatusCode::OK);
+    assert_eq!(introspected.body["bot"]["rules_accepted"], true);
+    edit_as_bot(&app, &token, &article)
+        .await
+        .expect(StatusCode::CREATED);
+    assert_eq!(revision_count(&app, bot).await, 1);
 }
