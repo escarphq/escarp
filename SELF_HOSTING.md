@@ -174,6 +174,8 @@ them, every Compose command stops before it creates or starts anything:
 | `RHEMON_DATABASE_RUNTIME_PASSWORD`   | Database password of the API, see [Database](#database)  |
 | `RHEMON_REDACTION_REGISTER_STORAGE`  | See [Redaction register](#redaction-register)            |
 
+- `RHEMON_MAIL_REPLY_TO` is optional. Compose passes it to the API; see
+  [Email and SMTP](#email-and-smtp).
 - `RHEMON_SMTP_URL` must enforce TLS, with `smtps://` or with
   `?tls=required`; a plain `smtp://` URL sends without encryption.
   URL-encode special characters in the user name and password.
@@ -422,6 +424,7 @@ switches it back to `json`.
 | -------------------------------------------------- | ------------------------------------------------------------ |
 | `RHEMON_MAIL_TRANSPORT` (`none`, `file` or `smtp`) | `none`                                                       |
 | `RHEMON_MAIL_FROM`                                 | `Rhemon <noreply@localhost>` for `file`, required for `smtp` |
+| `RHEMON_MAIL_REPLY_TO`                             | none                                                         |
 | `RHEMON_MAIL_FILE_DIRECTORY`                       | `mail-outbox`                                                |
 | `RHEMON_SMTP_URL`                                  | required for `smtp`                                          |
 | `RHEMON_EMAIL_VERIFICATION_HASH_KEY`               | required for `file` and `smtp`                               |
@@ -434,6 +437,12 @@ switches it back to `json`.
 `smtp://user:password@host:587?tls=required`. With `RHEMON_MAIL_TRANSPORT=file`,
 emails are written to `RHEMON_MAIL_FILE_DIRECTORY` instead of being sent, which
 is meant for local development.
+
+`RHEMON_MAIL_FROM` is the sender of every email; today these are only account
+emails: email verification and password reset. `RHEMON_MAIL_REPLY_TO` is
+optional and sets the Reply-To address of every email, for example a mailbox
+that is read. Both take an address with or without a display name, such as
+`Rhemon <accounts@rhemon.example.org>`.
 
 Verification emails link to `RHEMON_PUBLIC_APP_URL/verify-email#token=…`; the
 page posts the token to `POST /api/v1/auth/email-verification/confirm` after the
