@@ -50,6 +50,7 @@ const HEADING: &str = "00000000-0000-7000-8000-000000000002";
 const INTRO: &str = "00000000-0000-7000-8000-000000000003";
 const PARAGRAPH: &str = "00000000-0000-7000-8000-000000000004";
 const FRESH_PARAGRAPH: &str = "00000000-0000-7000-8000-0000000000cc";
+const FRESH_CONNECTOR: &str = "00000000-0000-7000-8000-0000000000cd";
 
 const SECTIONS: [&str; 25] = [
     "format",
@@ -1081,6 +1082,97 @@ async fn withholds_drafts_that_hold_an_earlier_identifier_of_redacted_content(po
     let later = create_article_draft(&app, &bob, article, revision).await;
     let export = export_account(&app, &bob).await;
     assert!(entry_with_id(&export, "drafts", later)["document"].is_object());
+}
+
+async fn insert_cleared_field(app: &TestApp, article: Uuid, element: Uuid, field: &str) -> i64 {
+    let (redaction, generation): (Uuid, i64) = sqlx::query_as(
+        "INSERT INTO redactions
+             (id, actor_id, category, case_reference, subject_type, subject_id, targets, affected)
+         VALUES (gen_random_uuid(), gen_random_uuid(), 'privacy', 'T-2027-005', 'article', $1,
+                 '{}', '{\"unresolved_revisions\": 0}')
+         RETURNING id, (extract(epoch FROM created_at) * 1000000)::bigint",
+    )
+    .bind(article)
+    .fetch_one(&app.pool)
+    .await
+    .unwrap();
+    sqlx::query(
+        "INSERT INTO redaction_cleared_fields (subject_id, element_id, field, redaction_id)
+         VALUES ($1, $2, $3, $4)",
+    )
+    .bind(article)
+    .bind(element)
+    .bind(field)
+    .bind(redaction)
+    .execute(&app.pool)
+    .await
+    .unwrap();
+    generation
+}
+
+async fn set_draft_generation(app: &TestApp, draft: Uuid, generation: i64) {
+    sqlx::query("UPDATE document_drafts SET redaction_generation = $2 WHERE id = $1")
+        .bind(draft)
+        .bind(generation)
+        .execute(&app.pool)
+        .await
+        .unwrap();
+}
+
+#[sqlx::test(migrations = "../migrations")]
+async fn withholds_drafts_that_hold_cleared_names_or_descriptions(pool: PgPool) {
+    let (app, _register) = new_app(pool);
+    let ada = app.sign_in("ada").await;
+    let (article, revision) =
+        publish_article(&app, &ada, "", article_document("Text.", PARAGRAPH)).await;
+    let draft = create_article_draft(&app, &ada, article, revision).await;
+    let mut named = article_document("Fresh.", FRESH_PARAGRAPH);
+    named["nodes"][INTRO]["name"] = json!(SECRET);
+    replace_draft_document(&app, draft, named).await;
+
+    let intro = Uuid::parse_str(INTRO).unwrap();
+    let heading = Uuid::parse_str(HEADING).unwrap();
+    let generation = insert_cleared_field(&app, article, intro, "name").await;
+    assert_withheld(&export_account(&app, &ada).await, draft);
+    set_draft_generation(&app, draft, generation - 1).await;
+    assert_withheld(&export_account(&app, &ada).await, draft);
+    set_draft_generation(&app, draft, generation).await;
+    let known = export_account(&app, &ada).await;
+    assert!(entry_with_id(&known, "drafts", draft)["document"].is_object());
+
+    insert_cleared_field(&app, article, heading, "name").await;
+    let generation = insert_cleared_field(&app, article, heading, "description").await;
+    let unrelated = export_account(&app, &ada).await;
+    assert!(entry_with_id(&unrelated, "drafts", draft)["document"].is_object());
+
+    let (app, _second_register) = new_app(app.pool.clone());
+    let wildcard = insert_cleared_field(&app, article, Uuid::nil(), "name").await;
+    assert!(wildcard > generation);
+    assert_withheld(&export_account(&app, &ada).await, draft);
+    set_draft_generation(&app, draft, wildcard).await;
+    let known = export_account(&app, &ada).await;
+    assert!(entry_with_id(&known, "drafts", draft)["document"].is_object());
+
+    let connector = Uuid::parse_str(FRESH_CONNECTOR).unwrap();
+    let mut connected = article_document("Fresh.", FRESH_PARAGRAPH);
+    connected["nodes"][ROOT]["children"] = json!([HEADING, INTRO, FRESH_CONNECTOR]);
+    connected["nodes"][FRESH_CONNECTOR] = json!({
+        "type": "connector",
+        "from": { "node": HEADING },
+        "to": { "node": INTRO },
+        "description": SECRET
+    });
+    replace_draft_document(&app, draft, connected).await;
+    let described = insert_cleared_field(&app, article, connector, "description").await;
+    sqlx::query("UPDATE document_drafts SET updated_at = clock_timestamp() WHERE id = $1")
+        .bind(draft)
+        .execute(&app.pool)
+        .await
+        .unwrap();
+    assert_withheld(&export_account(&app, &ada).await, draft);
+    set_draft_generation(&app, draft, described).await;
+    let known = export_account(&app, &ada).await;
+    assert!(entry_with_id(&known, "drafts", draft)["document"].is_object());
 }
 
 #[sqlx::test(migrations = "../migrations")]

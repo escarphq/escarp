@@ -498,10 +498,10 @@ pub(crate) async fn may_draft_hold_redacted_content(
     subject: Uuid,
     draft: Uuid,
 ) -> Result<bool, sqlx::Error> {
-    sqlx::query_scalar(
-        "WITH draft AS (
+    sqlx::query_scalar(with_families!(
+        ", draft AS (
              SELECT document::text AS document, document AS value, created_at, updated_at,
-                    redacted_at
+                    redacted_at, redaction_generation
              FROM document_drafts
              WHERE id = $3
          ),
@@ -547,9 +547,31 @@ pub(crate) async fn may_draft_hold_redacted_content(
                  WHERE jsonb_path_exists(
                      draft.value, '$.nodes.* ? (@.type == \"connector\")', '{}', true
                  )
+             ) OR EXISTS (
+                 SELECT 1
+                 FROM draft
+                 JOIN redaction_cleared_fields AS cleared ON cleared.subject_id = $2
+                 JOIN redactions ON redactions.id = cleared.redaction_id
+                 JOIN families ON families.family = COALESCE(redactions.replay_of, redactions.id)
+                 WHERE families.generation > draft.redaction_generation
+                   AND CASE
+                       WHEN cleared.element_id = '00000000-0000-0000-0000-000000000000'
+                       THEN EXISTS (
+                           SELECT 1
+                           FROM jsonb_each(draft.value -> 'nodes') AS node (id, value)
+                           WHERE CASE WHEN cleared.field = 'name'
+                               THEN node.value ? 'name'
+                               ELSE node.value ->> 'type' = 'connector'
+                           END
+                       )
+                       WHEN cleared.field = 'name'
+                       THEN draft.value -> 'nodes' -> cleared.element_id::text ? 'name'
+                       ELSE draft.value -> 'nodes' -> cleared.element_id::text ->> 'type'
+                           = 'connector'
+                   END
              )
-         )",
-    )
+         )"
+    ))
     .bind(subject_type)
     .bind(subject)
     .bind(draft)
