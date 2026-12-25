@@ -739,10 +739,50 @@ server and its backups:
 - `RHEMON_REDACTION_REGISTER_RETENTION_DAYS` must be at least the age of the
   oldest backup or restore point you can restore, and at least 30.
 
-**Local directory.** `local` is meant for installations without S3. The
-directory must exist before the API starts, be on a host directory that only
-allows appending, for example with `chattr +a`, and be writable by user ID
-`10001`. Mount it into the `api` and `migrate` services with a
+**Local directory.** `local` is meant for installations without S3, such as
+test installations. A directory on the disks of the server itself does not keep
+the register off the server and protects it less than Object Lock; use S3 with
+Object Lock for an installation with real content.
+
+The API writes every entry to the subdirectory `redaction-register` of the
+configured directory. Create both before the API starts, owned by user ID
+`10001`, and make both append-only with `chattr +a`. A new subdirectory does
+not inherit the attribute, so a subdirectory that the API creates itself is not
+protected:
+
+```sh
+install -d -m 700 -o 10001 -g 10001 /srv/rhemon/redaction-register \
+  /srv/rhemon/redaction-register/redaction-register
+chattr +a /srv/rhemon/redaction-register \
+  /srv/rhemon/redaction-register/redaction-register
+```
+
+With rootless Docker, use the host user ID that user ID `10001` of the container
+maps to instead, for example `175536` if the subordinate user IDs of the user
+that runs Docker start at `165536`.
+
+What `chattr +a` protects:
+
+- Entries cannot be deleted or renamed, and neither directory can be removed,
+  except by root.
+- The content of an existing entry can still be changed or truncated by the
+  user that owns the files, because the attribute only protects the directory
+  entries. The API never opens an existing entry for writing. To protect the
+  content too, set `chattr +i` on finished entries as root, for example from a
+  timer.
+- The API writes each entry to a staging file `<name>#1` first and then links
+  it to its name. With `chattr +a`, the staging file cannot be removed and stays
+  as a second name of the same file; a repeated attempt to write an existing
+  entry leaves another `#<number>` file. These files take no extra space, and
+  the API ignores them.
+- root can remove the attribute and then change or delete everything, and the
+  register is lost with the disks of the server.
+
+With S3 Object Lock in compliance mode, by contrast, no user can change or
+delete a stored version of an entry until its retention period ends, including
+the owner of the bucket, and the register is stored off the server.
+
+Mount the directory into the `api` and `migrate` services with a
 `compose.override.yaml`, never as a Docker volume:
 
 ```yaml
