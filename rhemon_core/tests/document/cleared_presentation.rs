@@ -203,3 +203,39 @@ fn lists_the_names_and_descriptions_a_document_holds() {
     assert!(!held.contains(&(id_of(INTRO), ClearedField::Description)));
     assert_eq!(held.len(), NAMED.len() + 6);
 }
+
+#[test]
+fn clears_only_the_values_that_differ_from_the_head() {
+    let (head, stale) = head_and_variant(|document| {
+        document["nodes"][INTRO]["name"] = json!("Earlier layer");
+        document["nodes"][DETACHED]["alt"] = json!("Earlier relation");
+    });
+    let cleared: BTreeSet<(Id, ClearedField)> = [
+        (id_of(INTRO), ClearedField::Name),
+        (id_of(DETACHED), ClearedField::Description),
+        (id_of(KEPT), ClearedField::Name),
+        (id_of(KEPT), ClearedField::Description),
+    ]
+    .into();
+    let head = parse(head);
+
+    let cleaned = parse(stale).without_reintroduced_presentation(Some(&head), &cleared);
+
+    let value = serde_json::to_value(&cleaned).unwrap();
+    assert!(value["nodes"][INTRO].get("name").is_none());
+    assert!(!value.to_string().contains("Earlier relation"));
+    assert!(value["nodes"][DETACHED]["from"].get("anchor").is_none());
+    assert_eq!(
+        value["nodes"][DETACHED]["from"]["node"],
+        json!(HISTORY_TEXT)
+    );
+    assert_eq!(
+        value["nodes"][DETACHED]["name"],
+        json!("Founding relation label")
+    );
+    assert_eq!(
+        value["nodes"][KEPT],
+        serde_json::to_value(&head).unwrap()["nodes"][KEPT]
+    );
+    assert!(!cleaned.reintroduces_presentation(Some(&head), &cleared));
+}

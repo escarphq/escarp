@@ -80,20 +80,47 @@ impl Document {
         cleared: &BTreeSet<(Id, ClearedField)>,
     ) -> bool {
         cleared.iter().any(|&(id, field)| {
-            let Some(node) = self.node(id) else {
-                return false;
+            self.node(id)
+                .is_some_and(|node| reintroduces(node, head.and_then(|head| head.node(id)), field))
+        })
+    }
+
+    pub fn without_reintroduced_presentation(
+        &self,
+        head: Option<&Document>,
+        cleared: &BTreeSet<(Id, ClearedField)>,
+    ) -> Document {
+        let mut cleaned = self.clone();
+        let nodes = cleaned.nodes_mut();
+        for &(id, field) in cleared {
+            let Some(node) = nodes.get_mut(&id) else {
+                continue;
             };
-            let current = head.and_then(|head| head.node(id));
+            if !reintroduces(node, head.and_then(|head| head.node(id)), field) {
+                continue;
+            }
             match field {
-                ClearedField::Name => {
-                    node.name.is_some() && current.is_none_or(|current| current.name != node.name)
-                }
+                ClearedField::Name => node.name = None,
                 ClearedField::Description => {
-                    holds_description(node)
-                        && current.is_none_or(|current| !describes_alike(node, current))
+                    if let NodeKind::Connector(connector) = &mut node.kind {
+                        connector.clear_description();
+                    }
+                    node.extra.clear();
                 }
             }
-        })
+        }
+        cleaned
+    }
+}
+
+fn reintroduces(node: &Node, current: Option<&Node>, field: ClearedField) -> bool {
+    match field {
+        ClearedField::Name => {
+            node.name.is_some() && current.is_none_or(|current| current.name != node.name)
+        }
+        ClearedField::Description => {
+            holds_description(node) && current.is_none_or(|current| !describes_alike(node, current))
+        }
     }
 }
 
