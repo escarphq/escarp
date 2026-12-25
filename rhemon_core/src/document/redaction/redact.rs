@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 
 use super::{
-    IdMapping, RetirementIndex,
+    ClearedPresentation, IdMapping, RetirementIndex,
     apply::apply_edits,
     names::clear_names,
     plan::{ImpliedSources, RedactionTargets},
@@ -31,6 +31,14 @@ pub fn redact(
     targets: &RedactionTargets,
     mapping: &IdMapping,
 ) -> Result<Document, RedactError> {
+    redact_with_cleared(document, targets, mapping).map(|(redacted, _)| redacted)
+}
+
+pub fn redact_with_cleared(
+    document: &Document,
+    targets: &RedactionTargets,
+    mapping: &IdMapping,
+) -> Result<(Document, ClearedPresentation), RedactError> {
     redact_at(
         document,
         targets,
@@ -52,6 +60,7 @@ pub fn redact_draft(
         ValidationLevel::Draft,
         ImpliedSources::Skip,
     )
+    .map(|(redacted, _)| redacted)
 }
 
 fn redact_at(
@@ -60,16 +69,20 @@ fn redact_at(
     mapping: &IdMapping,
     level: ValidationLevel,
     implied: ImpliedSources,
-) -> Result<Document, RedactError> {
+) -> Result<(Document, ClearedPresentation), RedactError> {
     let analysis = RetirementIndex::new(document).analyze(
         &targets.resolve(document),
         implied,
         targets.root_style(),
     )?;
     let mut parts = document.clone().into_parts();
-    apply_edits(&mut parts, &analysis.edits)?;
+    let cleared_connectors = apply_edits(&mut parts, &analysis.edits)?;
     remove_root_entries(&mut parts, &analysis.edits.removed_root_entries);
     clear_names(&mut parts.nodes, &analysis.unnamed);
+    let mut cleared = ClearedPresentation::default();
+    cleared.add_names(&analysis.unnamed);
+    cleared.add_names(&cleared_connectors);
+    cleared.add_descriptions(&cleared_connectors);
     let edited = Document::from_parts(parts);
     let kept = edited.positional_ids();
     if let Some(&missing) = analysis
@@ -91,6 +104,6 @@ fn redact_at(
     let remaining = redacted.positional_ids();
     match analysis.retired.iter().find(|id| remaining.contains(id)) {
         Some(&id) => Err(RedactError::RetiredIdRemains(id)),
-        None => Ok(redacted),
+        None => Ok((redacted, cleared)),
     }
 }

@@ -12,7 +12,7 @@ use crate::document::{
 
 pub(super) type Containers = HashMap<Id, Id>;
 
-pub(super) fn apply_edits(parts: &mut Parts, edits: &Edits) -> Result<(), RedactError> {
+pub(super) fn apply_edits(parts: &mut Parts, edits: &Edits) -> Result<Vec<Id>, RedactError> {
     let containers = layout_containers(parts);
     let markers = edits
         .replaced_nodes
@@ -42,14 +42,15 @@ pub(super) fn apply_edits(parts: &mut Parts, edits: &Edits) -> Result<(), Redact
             || edits.redacted_contents.contains(&id)
             || edits.replaced_lists.contains(&id)
     };
-    for id in find_connections(&parts.nodes, |end| {
+    let cleared = find_connections(&parts.nodes, |end| {
         loses_content(&parts.nodes, end, is_retired)
-    }) {
-        if let Some(node) = parts.nodes.get_mut(&id) {
+    });
+    for id in &cleared {
+        if let Some(node) = parts.nodes.get_mut(id) {
             clear_connection(node);
         }
     }
-    Ok(())
+    Ok(cleared)
 }
 
 pub(super) fn layout_containers(parts: &Parts) -> Containers {

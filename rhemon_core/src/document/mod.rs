@@ -60,9 +60,9 @@ pub use palette::Swatch;
 pub use path::{Path, PathHandle, PathPoint, Stroke};
 pub use reading::{PassageRole, ReadingOrder, TextPassage};
 pub use redaction::{
-    DraftRewrite, DraftRewriteContext, DraftStep, IdMapping, MappingError, RedactError,
-    RedactionPlan, RedactionTargets, RetirementIndex, redact, redact_draft,
-    redaction_fallback_document, remap_ids, rewrite_draft,
+    ClearedField, ClearedPresentation, DraftRewrite, DraftRewriteContext, DraftStep, IdMapping,
+    MappingError, RedactError, RedactionPlan, RedactionTargets, RetirementIndex, redact,
+    redact_draft, redact_with_cleared, redaction_fallback_document, remap_ids, rewrite_draft,
 };
 pub use source::Source;
 pub use style::{

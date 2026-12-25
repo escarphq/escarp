@@ -4,6 +4,7 @@
 
 mod canvas_heights;
 mod charts;
+mod cleared_presentation;
 mod column_grids;
 mod comparison;
 mod connectors;
